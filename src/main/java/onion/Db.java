@@ -110,7 +110,7 @@ public final class Db {
          *
          * @param params bound in order to the `?` placeholders.
          */
-        public List query(String sql, Object... params) {
+        public List<Map<String, Object>> query(String sql, Object... params) {
             try (PreparedStatement statement = prepare(sql, params);
                  ResultSet results = statement.executeQuery()) {
                 return readAll(results, sql);
@@ -120,9 +120,9 @@ public final class Db {
         }
 
         /** The first row, or null when there are none. */
-        public Map queryOne(String sql, Object... params) {
-            List rows = query(sql, params);
-            return rows.isEmpty() ? null : (Map) rows.get(0);
+        public Map<String, Object> queryOne(String sql, Object... params) {
+            List<Map<String, Object>> rows = query(sql, params);
+            return rows.isEmpty() ? null : rows.get(0);
         }
 
         /** The first column of the first row, or null. What a COUNT or a MAX wants. */
@@ -232,7 +232,7 @@ public final class Db {
             return new RuntimeException("Db: " + what + " failed (" + e.getMessage() + "): " + sql, e);
         }
 
-        private static List readAll(ResultSet results, String sql) throws SQLException {
+        private static List<Map<String, Object>> readAll(ResultSet results, String sql) throws SQLException {
             ResultSetMetaData meta = results.getMetaData();
             int columns = meta.getColumnCount();
             List<String> labels = new ArrayList<>(columns);

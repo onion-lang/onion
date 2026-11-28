@@ -41,6 +41,31 @@ class DbSpec extends AbstractShellSpec {
       assert(Shell.Success("2:ada,grace") == result)
     }
 
+    it("lets a loop read a row by column label without annotating the row type (#3309)") {
+      val result = shell.run(
+        """
+          |class Test {
+          |public:
+          |  static def main(args: String[]): String {
+          |    val db = Db::connect("jdbc:h2:mem:typedrows;DB_CLOSE_DELAY=-1")
+          |    db.update("CREATE TABLE t (id INT, name VARCHAR(20))")
+          |    db.update("INSERT INTO t VALUES (1, 'a')")
+          |    db.update("INSERT INTO t VALUES (2, 'b')")
+          |    var out = ""
+          |    foreach r in db.query("SELECT * FROM t ORDER BY id") { out = out + r["NAME"] }
+          |    val one = db.queryOne("SELECT name FROM t WHERE id = ?", 2)
+          |    out = out + ":" + one["NAME"]
+          |    db.close()
+          |    return out
+          |  }
+          |}
+          |""".stripMargin,
+        "DbTypedRows.on",
+        Array()
+      )
+      assert(Shell.Success("ab:b") == result)
+    }
+
     it("binds parameters rather than pasting them, so a quote is just a character") {
       // The value below ends a string literal and starts a DROP if it is ever concatenated
       // into the SQL. Bound, it is only a name.

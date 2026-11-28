@@ -238,8 +238,13 @@ private[compiler] final class SimpleExpressionTypingSupport(
   }
 
   /** The element type of an expected `List[E]`, or null if `expected` is not one. */
+  private val ListLiteralTargets = Set("java.util.List", "java.util.Collection", "java.util.SequencedCollection", "java.lang.Iterable")
+
   private def expectedListElement(expected: Type): Type = expected match {
-    case app: AppliedClassType if app.raw.name == "java.util.List" && app.typeArguments.length == 1 =>
+    // A list literal is a `List`, so a `Collection[String]` or `Iterable[String]` target
+    // gives its element type too: `extends ArrayList[String]([])` (#3171).
+    case app: AppliedClassType if ListLiteralTargets.contains(app.raw.name) && app.typeArguments.length == 1 &&
+        !app.typeArguments(0).isInstanceOf[WildcardType] =>
       app.typeArguments(0)
     // `List[Int?]?`: the literal is never null, so the outer `?` only widens the target (#3001).
     case n: NullableType => expectedListElement(n.innerType)

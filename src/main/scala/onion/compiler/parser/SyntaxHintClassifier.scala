@@ -246,6 +246,10 @@ private[compiler] object SyntaxHintClassifier {
   )
   private val DeclarationBeforeYield =
     """(?:\b(?:class|interface|record|enum|trait|case|def|val|var|foreach)|\w\[)\s*\z""".r
+  // A Python/Rust-style receiver parameter, `def greet(self)` or `def greet(self, n: Int)`.
+  // Onion has no receiver parameter: `this` is implicit, and `self` is retired (RFC #2788).
+  private val SelfReceiverParameter =
+    """\bdef\s+\w+\s*(?:\[[^\]]*\])?\s*\(\s*self\s*[,)]""".r
   private val NullableUnionType =
     """:\s*([A-Za-z_][\w.\[\]]*)\s*\|\s*null\b""".r
   private val CStyleCast =
@@ -379,6 +383,8 @@ private[compiler] object SyntaxHintClassifier {
       // two flat bodies -- never a class/record/enum, which never fails this way.
       case ("public" | "private" | "protected") if expected.contains("\"def\"") =>
         hint("error.parsing.hint.extension_instance_no_access_section", found)
+      case "self" if SelfReceiverParameter.findFirstIn(sourceLine).isDefined =>
+        hint("error.parsing.hint.self_receiver_parameter")
       case _ if JavaStyleImplements.findFirstMatchIn(sourceLine).isDefined =>
         val matched = JavaStyleImplements.findFirstMatchIn(sourceLine).get
         hint("error.parsing.hint.java_style_implements", matched.group(1), matched.group(2).trim)

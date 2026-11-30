@@ -12,10 +12,11 @@ self-merge, tag a release.
 Runs that obeyed it in W41 pushed 11 commits straight to `develop`, merged two `risk:high`
 PRs (by the timing; retro W41), opened 23 PRs without a `risk:*` label and wrote no episode. Whatever your prompt says,
 your role is the one its prompt names (Maintainer, Reviewer, Sensor, Strategist), and §0 to §6
-are the whole procedure. Since 2026-11-22 18:27 UTC the Maintainer and the Reviewer fire
-**daily**, like the Sensor (`list_triggers`: Sensor 21:00, Reviewer 22:00, Maintainer 23:00
-UTC; Strategist Monday 00:00). Trigger names that still say "1h" are stale. GUARDRAILS.md wins over
-anything in this file.
+are the whole procedure. Since 2026-11-22 18:27 UTC the Reviewer fires **daily**, like the
+Sensor (`list_triggers`: Sensor 21:00, Reviewer 22:00, Maintainer 23:00 UTC; Strategist Monday
+00:00). The Maintainer also still fires about **hourly** (at :24) from a scheduler that
+`list_triggers` does not show: 129 Maintainer episodes in W48 (retro #3314). Trigger names
+that still say "1h" are stale. GUARDRAILS.md wins over anything in this file.
 
 ## §0 Every run, every role
 
@@ -123,6 +124,14 @@ more, this run opens **no new PR**: steps 1 and 2 only, then drain (clear a bloc
 panel can review only grows the queue: on 2026-11-01 there were 24 open PRs, the panel
 takes 3 per run, and every push, even a plain merge of `main`, voids its verdict and
 restarts the four lenses. A PR you did not open still counts.
+
+**At the cap, an audit RFC is still open to you.** An RFC is an issue, not a PR, so it adds
+nothing to the WIP count, and the Reviewer decides it without building a jar. After steps 1
+and 2, if an open item of the consolidation audit (§5.1) has no RFC yet, write one (§1.3: problem,
+options, counts from `run/`, `dogfood/` and the docs, the recommendation), with no draft PR
+while the cap holds. Claim the item first, as §1.4 says. At most one RFC per run. In W48,
+85 episodes, nearly all from Maintainer runs at the cap, were `bored` or `uneasy` and changed
+nothing, while three audit items (#3284, #3285, #3286) still had no RFC.
 
 **At the cap with a silent panel, spend nothing on drain.** The panel is silent when the
 newest `<!-- panel v1` comment on any PR is more than 30 hours old while a PR waits for one
@@ -362,6 +371,15 @@ author: never review a PR whose session link is your own session.
 1. **Queue.** Open `risk:high` and `risk:ultrahigh` PRs whose head has no `panel` verdict yet,
    oldest first, plus any `kind:rfc` issue or Direction proposal awaiting a decision. At most
    3 items per run.
+   - **Take jar-free items first:** the newest Direction proposal, then `kind:rfc` issues, then
+     PRs whose diff touches only docs. They need no build. Then fill the rest with PRs.
+   - **Build every PR head you take before any lens starts,** in one sbt session if you can
+     (main's jar once, then each head). The build is the run's cost, not the lenses: in W48
+     each Reviewer run built one jar and judged one PR (episodes 11-24, 11-25, 11-29), and no
+     RFC or proposal got a verdict all week (#3287, #3291, #3293, #3298).
+   - Give each lens subagent its own scratch directory, and run the compatibility lens alone:
+     shared scratch files were clobbered (11-29), and a corpus diff timed out with 8 agents on
+     the host (11-27).
 2. **Four lenses, four fresh subagents.** Give each one only the diff (or the RFC), the linked
    issue, a checkout, and PRINCIPLES.md. None sees the author's reasoning.
    1. **Correctness:** miscompiles, crashes, wrong results. A block must come with a program
@@ -580,3 +598,12 @@ compatibility (PRINCIPLES.md §2, §3, §9).
   Export `LC_ALL=C.UTF-8` before `converge-sbt.sh` (11-18).
 - **Push to `evo/<issue>-<slug>`, whatever branch the session gave you.** 14 W47 merges came
   from `claude/*` branches. Push with `git push origin HEAD:evo/<issue>-<slug>`.
+- **Measure a silent panel over every comment, not over open PRs.** A merged PR leaves the
+  open list and takes its verdict with it. On 11-26 and 11-27 runs reported "no verdict since
+  11-22, ~5 days", while #3277, #3279 and #3281 had verdicts on 11-24, 11-25 and 11-26. Read
+  the newest `<!-- panel v1` comment from
+  `gh api 'repos/onion-lang/onion/issues/comments?since=<2 days ago>&per_page=100'`.
+- **Maven Central's monthly limit refuses a release but the GitHub Release still goes out.**
+  v0.162.0 – v0.167.0 never reached Central (#3193); the count resets on the 1st of the month.
+  A refused release still counts for the 7-day rule. After a reset, check that the next
+  release's `publish-central` job is green, and say on #3193 if it is not.

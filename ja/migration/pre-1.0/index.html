@@ -2461,6 +2461,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#old-2732" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ラムダ式の中の old(...) はエラーになりました (#2732)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#3241" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5380,6 +5391,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#old-2732" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ラムダ式の中の old(...) はエラーになりました (#2732)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#3241" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -6388,13 +6410,27 @@ Onion も同じ動作になりました。</p>
 <li><strong><code>onion migrate</code> の規則はありません:</strong> 影響を受ける呼び出しを見つけるには多重定義の解決が必要です。
   また、どのメソッドのつもりかは書いた人にしか分かりません。表に各書き換えを示します。</li>
 </ul>
+<h2 id="old-2732">ラムダ式の中の <code>old(...)</code> はエラーになりました (#2732)<a class="headerlink" href="#old-2732" title="Permanent link">&para;</a></h2>
+<p><code>old(n)</code> は、メソッドに入ったときの <code>n</code> の値です。この値はメソッド自身のフレーム（局所変数の置き場所）に保存されます。
+ラムダ式には別のフレームがあります。そのため、<code>ensures</code> や <code>history</code> の中のラムダ式に書いた <code>old(...)</code> は E0107 になりました。
+以前は、既定の <code>--contracts check</code> ではコンパイルされて実行できました。<code>--contracts runtime</code> では <code>NoSuchFieldError</code> で落ちていました。</p>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-30-1"><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a><span class="c1">// 以前: コンパイルできた。現在: E0107</span>
+</span><span id="__span-30-2"><a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a><span class="kd">def</span><span class="w"> </span><span class="nf">raise</span><span class="p">(</span><span class="n">k</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">):</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="k">ensures</span><span class="w"> </span><span class="p">((</span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="nf">old</span><span class="p">(</span><span class="n">n</span><span class="p">)).</span><span class="nf">call</span><span class="p">(</span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-30-3"><a id="__codelineno-30-3" name="__codelineno-30-3" href="#__codelineno-30-3"></a><span class="c1">// 現在: 値を引数として渡す</span>
+</span><span id="__span-30-4"><a id="__codelineno-30-4" name="__codelineno-30-4" href="#__codelineno-30-4"></a><span class="kd">def</span><span class="w"> </span><span class="nf">raise</span><span class="p">(</span><span class="n">k</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">):</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="k">ensures</span><span class="w"> </span><span class="p">((</span><span class="n">o</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">o</span><span class="p">).</span><span class="nf">call</span><span class="p">(</span><span class="nf">old</span><span class="p">(</span><span class="n">n</span><span class="p">))</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="p">}</span>
+</span></code></pre></div>
+<ul>
+<li><strong>表示されるもの:</strong> <code>[E0107] old(...) はラムダ式の中では使えません</code> と、引数とその型から作ったヒントです。たとえば <code>((o: Int) -&gt; ...).call(old(n))</code> と表示されます。</li>
+<li><strong>今までどおり動くもの:</strong> ラムダ式の外の <code>old(...)</code>、ラムダ式の <code>call</code> に引数として渡す <code>old(...)</code>、<code>old(...)</code> を使わない契約の中のラムダ式です。</li>
+<li><strong><code>onion migrate</code> の規則はありません:</strong> 書き換えには、<code>old(...)</code> ごとに新しいラムダ式の引数と、その型と名前が必要です。ヒントに書き換えを示します。</li>
+</ul>
 <h2 id="3241">型引数の違う分岐が、期待される型で検査されるようになりました (#3241)<a class="headerlink" href="#3241" title="Permanent link">&para;</a></h2>
 <p>同じ総称クラスで型引数だけが違う二つの分岐は、原型（raw: 型引数のないクラス）に合流します。
 以前は、原型の値がどの期待される型にも合っていました。
 現在は、<code>if</code>・<code>select</code>・<code>try</code> に型引数つきの期待される型があれば、各分岐をその型で検査します。</p>
-<div class="language-onion highlight"><pre><span></span><code><span id="__span-30-1"><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a><span class="kd">val</span><span class="w"> </span><span class="n">other</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="p">[</span><span class="nc">String</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Option</span><span class="o">::</span><span class="nf">some</span><span class="p">(</span><span class="s2">"str"</span><span class="p">)</span>
-</span><span id="__span-30-2"><a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a><span class="kd">val</span><span class="w"> </span><span class="n">tail</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="p">[</span><span class="kt">Int</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Option</span><span class="o">::</span><span class="nf">none</span><span class="p">()</span>
-</span><span id="__span-30-3"><a id="__codelineno-30-3" name="__codelineno-30-3" href="#__codelineno-30-3"></a><span class="kd">val</span><span class="w"> </span><span class="n">c</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="p">[</span><span class="kt">Int</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">other</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">tail</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// 以前: コンパイルできた。現在: `other` で E0000</span>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-31-1"><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a><span class="kd">val</span><span class="w"> </span><span class="n">other</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="p">[</span><span class="nc">String</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Option</span><span class="o">::</span><span class="nf">some</span><span class="p">(</span><span class="s2">"str"</span><span class="p">)</span>
+</span><span id="__span-31-2"><a id="__codelineno-31-2" name="__codelineno-31-2" href="#__codelineno-31-2"></a><span class="kd">val</span><span class="w"> </span><span class="n">tail</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="p">[</span><span class="kt">Int</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Option</span><span class="o">::</span><span class="nf">none</span><span class="p">()</span>
+</span><span id="__span-31-3"><a id="__codelineno-31-3" name="__codelineno-31-3" href="#__codelineno-31-3"></a><span class="kd">val</span><span class="w"> </span><span class="n">c</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="p">[</span><span class="kt">Int</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">other</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">tail</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// 以前: コンパイルできた。現在: `other` で E0000</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -6438,8 +6474,8 @@ Onion も同じ動作になりました。</p>
 <p>同じジェネリッククラスで型引数が異なる分岐は、生のクラスに合流していました。
 生の値はどの <code>Option[Int]</code> にも入ります。今後の合流は <code>Option[?]</code> で、<code>Object</code> にだけ入ります。</p>
 <h1 id="3241_1">3241 が対象にしなかった位置も塞ぎます。<a class="headerlink" href="#3241_1" title="Permanent link">&para;</a></h1>
-<div class="language-onion highlight"><pre><span></span><code><span id="__span-31-1"><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a><span class="kd">val</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">other</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">tail</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// Option[?]</span>
-</span><span id="__span-31-2"><a id="__codelineno-31-2" name="__codelineno-31-2" href="#__codelineno-31-2"></a><span class="kd">val</span><span class="w"> </span><span class="n">c</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="p">[</span><span class="kt">Int</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="w">                 </span><span class="c1">// 以前: コンパイルできた。今後: E0000</span>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-32-1"><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a><span class="kd">val</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">other</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">tail</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// Option[?]</span>
+</span><span id="__span-32-2"><a id="__codelineno-32-2" name="__codelineno-32-2" href="#__codelineno-32-2"></a><span class="kd">val</span><span class="w"> </span><span class="n">c</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="p">[</span><span class="kt">Int</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="w">                 </span><span class="c1">// 以前: コンパイルできた。今後: E0000</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -6486,10 +6522,10 @@ Onion も同じ動作になりました。</p>
 以前は、後の多重定義にはまだ引数名がありませんでした。
 そのため、名前付き引数の解決から外れるか、仮の引数名に一致していました。
 現在、多重定義より上にある名前付きの呼び出しは、下にある呼び出しと同じ多重定義を選びます。</p>
-<div class="language-onion highlight"><pre><span></span><code><span id="__span-32-1"><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a><span class="kd">def</span><span class="w"> </span><span class="nf">a</span><span class="p">():</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">f</span><span class="p">(</span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span>
-</span><span id="__span-32-2"><a id="__codelineno-32-2" name="__codelineno-32-2" href="#__codelineno-32-2"></a><span class="kd">def</span><span class="w"> </span><span class="nf">f</span><span class="p">(</span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">):</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">100</span>
-</span><span id="__span-32-3"><a id="__codelineno-32-3" name="__codelineno-32-3" href="#__codelineno-32-3"></a><span class="kd">def</span><span class="w"> </span><span class="nf">f</span><span class="p">(</span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kt">Long</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">):</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">200</span>
-</span><span id="__span-32-4"><a id="__codelineno-32-4" name="__codelineno-32-4" href="#__codelineno-32-4"></a><span class="nf">println</span><span class="p">(</span><span class="nf">a</span><span class="p">())</span><span class="w">   </span><span class="c1">// 以前: 200。現在: 100（a() を f の下に書いたときと同じ）</span>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-33-1"><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a><span class="kd">def</span><span class="w"> </span><span class="nf">a</span><span class="p">():</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">f</span><span class="p">(</span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span>
+</span><span id="__span-33-2"><a id="__codelineno-33-2" name="__codelineno-33-2" href="#__codelineno-33-2"></a><span class="kd">def</span><span class="w"> </span><span class="nf">f</span><span class="p">(</span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">):</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">100</span>
+</span><span id="__span-33-3"><a id="__codelineno-33-3" name="__codelineno-33-3" href="#__codelineno-33-3"></a><span class="kd">def</span><span class="w"> </span><span class="nf">f</span><span class="p">(</span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kt">Long</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">):</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">200</span>
+</span><span id="__span-33-4"><a id="__codelineno-33-4" name="__codelineno-33-4" href="#__codelineno-33-4"></a><span class="nf">println</span><span class="p">(</span><span class="nf">a</span><span class="p">())</span><span class="w">   </span><span class="c1">// 以前: 200。現在: 100（a() を f の下に書いたときと同じ）</span>
 </span></code></pre></div>
 <table>
 <thead>

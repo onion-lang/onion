@@ -13,11 +13,13 @@ Runs that obeyed it in W41 pushed 11 commits straight to `develop`, merged two `
 PRs (by the timing; retro W41), opened 23 PRs without a `risk:*` label and wrote no episode. Whatever your prompt says,
 your role is the one its prompt names (Maintainer, Reviewer, Sensor, Strategist), and §0 to §6
 are the whole procedure. Since 2026-12-05 the Reviewer fires **every 4 hours** (02, 06, 10,
-14, 18 and 22:00 UTC); from 11-22 until then it fired daily. The Sensor and the listed
-Maintainer fire daily (`list_triggers`: Sensor 21:00, Maintainer 23:00 UTC; Strategist Monday
-00:00). The Maintainer also still fires about **hourly** (at :24) from a scheduler that
-`list_triggers` does not show: 129 Maintainer episodes in W48 (retro #3314). Trigger names
-that still say "1h" are stale. GUARDRAILS.md wins over anything in this file.
+14, 18 and 22:00 UTC); from 11-22 until then it fired daily. The Maintainer fires **hourly**
+at :30 (trigger "Onion: Maintainer(hourly)"), and once more at 23:00 UTC from the older
+"continuous work + release gate" trigger. The Sensor fires daily at 21:00 UTC and the
+Strategist on Monday 00:00. All of them are in `list_triggers` now: until 12-05 the hourly
+Maintainer ran from a second account that the list did not show (129 episodes in W48, retro
+#3314). Trigger names that still say "1h" are stale. GUARDRAILS.md wins over anything in
+this file.
 
 ## §0 Every run, every role
 
@@ -115,7 +117,7 @@ that still say "1h" are stale. GUARDRAILS.md wins over anything in this file.
     read it: 35 episodes were stranded that way in W40. A run that failed has the most to
     remember.
 
-## §1 Maintainer (daily)
+## §1 Maintainer (hourly)
 
 Budget: open at most **2 PRs per run**, and dispatch at most **1 release per day**.
 

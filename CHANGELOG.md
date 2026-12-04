@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.168.0] - 2026-12-04
+
+### Breaking
+
+- **`old(...)` inside a lambda of an `ensures` or a `history` is E0107 (#2732).**
+  - Before: it compiled and ran under the default `--contracts check`, and `--contracts runtime` crashed with `NoSuchFieldError`.
+  - Now: E0107, with a hint. Pass the value in as an argument: `((o: Int) -> n >= o).call(old(n))`.
+
+### Fixed
+
+- **A contract violation shows `this.n`, not `....n`.**
+  - Before: `requires this.n > k` failed as `requires ....n > k`.
+  - Now: the clause is printed as written.
+- **A record component default written as `do[M] { ... }` works.**
+  - Before: `new R(1)` was E0021, the default had vanished.
+  - Now: the default runs, as it does on a class or enum parameter.
+- **`onion migrate` on a big directory no longer says an old file "compiles as written" when the same error repeats (#3214).**
+  - Before: an error reported twice (a lambda checked against two overloads) counted twice toward the cap but was stored once, so the cap went unnoticed and `--check` exited 0 on a tree with old syntax.
+  - Now: the cap counts the errors that are kept, so it is detected and the file counts as "need a manual change". `-maxErrorReport n` likewise counts distinct errors.
+- **`--contracts runtime` guards a superclass `history` in subclass methods (#2731).**
+  - Before: a `Sub` method that wrote the inherited field broke the `history` with no `ContractViolation`.
+  - Now: it throws, like a `Base` method does, also when the superclass is generic (`extends Base[String]`).
+  - A subclass field with the same name shadows the superclass field, so the inherited `history` does not apply to it.
+
 ## [0.167.0] - 2026-11-25
 
 ### Breaking

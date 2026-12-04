@@ -12,8 +12,9 @@ self-merge, tag a release.
 Runs that obeyed it in W41 pushed 11 commits straight to `develop`, merged two `risk:high`
 PRs (by the timing; retro W41), opened 23 PRs without a `risk:*` label and wrote no episode. Whatever your prompt says,
 your role is the one its prompt names (Maintainer, Reviewer, Sensor, Strategist), and §0 to §6
-are the whole procedure. Since 2026-11-22 18:27 UTC the Reviewer fires **daily**, like the
-Sensor (`list_triggers`: Sensor 21:00, Reviewer 22:00, Maintainer 23:00 UTC; Strategist Monday
+are the whole procedure. Since 2026-12-05 the Reviewer fires **every 4 hours** (02, 06, 10,
+14, 18 and 22:00 UTC); from 11-22 until then it fired daily. The Sensor and the listed
+Maintainer fire daily (`list_triggers`: Sensor 21:00, Maintainer 23:00 UTC; Strategist Monday
 00:00). The Maintainer also still fires about **hourly** (at :24) from a scheduler that
 `list_triggers` does not show: 129 Maintainer episodes in W48 (retro #3314). Trigger names
 that still say "1h" are stale. GUARDRAILS.md wins over anything in this file.
@@ -365,7 +366,7 @@ none of them moved a PR.
    (`risk:high`, or `risk:ultrahigh` if it touches GUARDRAILS.md or PRINCIPLES.md) against
    this file, for example adding to Known pitfalls.
 
-## §4 Reviewer (daily)
+## §4 Reviewer (every 4 hours)
 
 The panel replaces the human approval the loop used to wait for. It is independent of the
 author: never review a PR whose session link is your own session.
@@ -594,8 +595,8 @@ compatibility (PRINCIPLES.md §2, §3, §9).
 - **A usage limit silences every role at once.** 10-22 14:39 to 10-23 20:30 UTC had no
   episode from any role, and the Reviewer and Sensor runs ended `USAGE_LIMIT_REACHED`. The
   first run after such a gap reads `list_triggers` and says on the Roadmap how long it was.
-- **Daily firings make every round a day.** Since 11-22 the Reviewer fires at 22:00 UTC and
-  the Maintainer at 23:00, so a block fix pushed at 23:00 is judged about 23 hours later. Push
+- **A block costs a round, and a round is hours, not minutes.** The Reviewer fires every 4
+  hours (daily from 11-22 to 12-05, when a fix pushed at 23:00 was judged 23 hours later). Push
   a block fix only after running the panel's reproduction and its neighbours on your jar: in
   W47 #3051 and #3138 took 7 blocks each, which at one round a day is a week per PR.
 - **A denied release dispatch is one denied call, not a rule.** On 11-20 and 11-21, 16 runs

@@ -58,7 +58,7 @@ PSEUDO_KEYWORDS = ("self", "super", "this")
 BUILTIN_CLASSES = (
     "Archive", "Args", "Assert", "Cli", "Codec", "Colls", "Config", "Csv", "DateTime",
     "Defect", "Files", "Format", "Future", "Hash", "Http", "IO", "Iterables", "Json",
-    "Maps", "Option", "Outcome", "Proc", "Rand", "Range", "Regex", "Residue", "Result",
+    "Option", "Outcome", "Proc", "Rand", "Range", "Regex", "Residue", "Result",
     "Shape", "Stats", "Strings", "Text", "Timing", "View", "Yaml",
 )
 

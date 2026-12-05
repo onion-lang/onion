@@ -86,7 +86,7 @@ java Hello
 | `PrimitivePredicate.on` | Filtering with a primitive predicate | `java.util.function.Predicate[Int]`, `removeIf` |
 | `PrimitiveFunctionalInterfaces.on` | Primitive-typed Java functional interfaces | `Predicate`, `Supplier`, `Function` with primitive type args |
 | `SortWithPrimitiveComparator.on` | Sorting with a primitive comparator | `java.util.Comparator[Int]`, primitive lambda bridging |
-| `CollectionUtilities.on` | Map/list utilities | `onion.Maps`, `onion.Iterables`, custom sort |
+| `CollectionUtilities.on` | Map/list utilities | `Map` methods (`mapValues`), custom sort |
 | `FizzBuzz.on` | Classic FizzBuzz | Loops, modulo, conditionals |
 | `Fibonacci.on` | Recursive vs. iterative Fibonacci | Recursion, loops, `Timing` |
 | `DataClass.on` | Record `equals`/`hashCode`/`copy` demo | Records, `toString`, `copy` |

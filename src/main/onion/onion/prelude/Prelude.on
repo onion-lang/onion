@@ -18,11 +18,157 @@ extension onion.Range {
   }
 }
 
+// What a Map can do beyond java.util.Map. A result map keeps the receiver's iteration
+// order. `getOrDefault`, `values` and `forEach` are java.util.Map's own methods.
 extension[K, V] Map[K, V] {
   // The entries of the map, in its iteration order.
   def toList(): List[Map.Entry[K, V]] {
     val out: List[Map.Entry[K, V]] = []
     foreach e in this.entrySet() { out.add(e) }
+    return out
+  }
+
+  // One value per entry, in iteration order; the same as `map`.
+  def toList[R](f: (K, V) -> R): List[R] {
+    val out: List[R] = new ArrayList[R]()
+    foreach e in this.entrySet() { out.add(f(e.getKey(), e.getValue())) }
+    return out
+  }
+
+  // One value per entry, in iteration order: m.map { k, v -> k + "=" + v }.
+  def map[R](f: (K, V) -> R): List[R] {
+    val out: List[R] = new ArrayList[R]()
+    foreach e in this.entrySet() { out.add(f(e.getKey(), e.getValue())) }
+    return out
+  }
+
+  // The value at `key`, or what `supplier` returns when the key is absent.
+  def getOrElse(key: K, supplier: () -> V): V {
+    if this.containsKey(key) { return this.get(key) }
+    return supplier()
+  }
+
+  // The keys as an unmodifiable list, in iteration order.
+  def keys(): List[K] = Collections::unmodifiableList(new ArrayList[K](this.keySet()))
+
+  // The entries whose key `p` accepts.
+  def filterKeys(p: K -> Boolean): Map[K, V] {
+    val out: Map[K, V] = new LinkedHashMap[K, V]()
+    foreach e in this.entrySet() { if p(e.getKey()) { out.put(e.getKey(), e.getValue()) } }
+    return out
+  }
+
+  // The entries whose value `p` accepts.
+  def filterValues(p: V -> Boolean): Map[K, V] {
+    val out: Map[K, V] = new LinkedHashMap[K, V]()
+    foreach e in this.entrySet() { if p(e.getValue()) { out.put(e.getKey(), e.getValue()) } }
+    return out
+  }
+
+  // The entries `p` accepts.
+  def filter(p: (K, V) -> Boolean): Map[K, V] {
+    val out: Map[K, V] = new LinkedHashMap[K, V]()
+    foreach e in this.entrySet() { if p(e.getKey(), e.getValue()) { out.put(e.getKey(), e.getValue()) } }
+    return out
+  }
+
+  // The same keys with `f` applied to each value; unmodifiable.
+  def mapValues[R](f: V -> R): Map[K, R] {
+    val out: Map[K, R] = new LinkedHashMap[K, R]()
+    foreach e in this.entrySet() { out.put(e.getKey(), f(e.getValue())) }
+    return Collections::unmodifiableMap(out)
+  }
+
+  // The same values under `f` of each key. When two keys become equal, the later entry wins.
+  def mapKeys[R](f: K -> R): Map[R, V] {
+    val out: Map[R, V] = new LinkedHashMap[R, V]()
+    foreach e in this.entrySet() { out.put(f(e.getKey()), e.getValue()) }
+    return out
+  }
+
+  // Keys and values swapped. When two entries share a value, the later entry wins.
+  def invert(): Map[V, K] {
+    val out: Map[V, K] = new LinkedHashMap[V, K]()
+    foreach e in this.entrySet() { out.put(e.getValue(), e.getKey()) }
+    return out
+  }
+
+  // How many entries `p` accepts.
+  def count(p: (K, V) -> Boolean): Int {
+    var n: Int = 0
+    foreach e in this.entrySet() { if p(e.getKey(), e.getValue()) { n += 1 } }
+    return n
+  }
+
+  // True if `p` accepts at least one entry.
+  def anyEntry(p: (K, V) -> Boolean): Boolean {
+    foreach e in this.entrySet() { if p(e.getKey(), e.getValue()) { return true } }
+    return false
+  }
+
+  // True if `p` accepts every entry; true for an empty map.
+  def allEntries(p: (K, V) -> Boolean): Boolean {
+    foreach e in this.entrySet() { if !p(e.getKey(), e.getValue()) { return false } }
+    return true
+  }
+
+  // A copy with the value at `key` replaced by `f` of it; an unchanged copy when the key is absent.
+  def update(key: K, f: V -> V): Map[K, V] {
+    val out: Map[K, V] = new LinkedHashMap[K, V](this)
+    if out.containsKey(key) { out.put(key, f(out.get(key))) }
+    return out
+  }
+
+  // The entries of both maps; `other`'s value wins for a key in both.
+  def merge(other: Map[K, V]): Map[K, V] {
+    val out: Map[K, V] = new LinkedHashMap[K, V](this)
+    out.putAll(other)
+    return out
+  }
+
+  // The entries of both maps; a key in both gets combine(this value, other's value).
+  def mergeWith(other: Map[K, V], combine: (V, V) -> V): Map[K, V] {
+    val out: Map[K, V] = new LinkedHashMap[K, V](this)
+    foreach e in other.entrySet() {
+      val key: K = e.getKey()
+      if out.containsKey(key) {
+        out.put(key, combine(out.get(key), e.getValue()))
+      } else {
+        out.put(key, e.getValue())
+      }
+    }
+    return out
+  }
+}
+
+// Grouping a List into a Map. The rest of a List's methods are still Java (onion.Colls).
+extension[T] List[T] {
+  // The elements under each key, in first-seen key order; the map and its lists are unmodifiable.
+  def groupBy[K](keyOf: T -> K): Map[K, List[T]] {
+    val out: Map[K, List[T]] = new LinkedHashMap[K, List[T]]()
+    foreach x in this {
+      val key: K = keyOf(x)
+      val bucket = out.get(key)
+      if bucket == null {
+        val fresh: List[T] = new ArrayList[T]()
+        fresh.add(x)
+        out.put(key, fresh)
+      } else {
+        bucket.add(x)
+      }
+    }
+    foreach e in out.entrySet() { e.setValue(Collections::unmodifiableList(e.getValue())) }
+    return Collections::unmodifiableMap(out)
+  }
+
+  // How many elements fall under each key, in first-seen key order.
+  def countBy[K](keyOf: T -> K): Map[K, Int] {
+    val out: Map[K, Int] = new LinkedHashMap[K, Int]()
+    foreach x in this {
+      val key: K = keyOf(x)
+      val seen: Int? = out.get(key)
+      out.put(key, if seen == null { 1 } else { seen + 1 })
+    }
     return out
   }
 }

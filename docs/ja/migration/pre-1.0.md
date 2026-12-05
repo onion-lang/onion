@@ -918,3 +918,33 @@ val u = a.union(b)                     // 現在
 - **`null`:** `Sets::` は `null` の Set を空の Set として扱っていました。`null` に対するメソッド呼び出しは `NullPointerException` を投げます。
 - **`a.containsAll(b)` と `a.forEach(f)`** は、以前と同じく JDK 自身のメソッドです。
 - **`onion migrate` の規則はありません。**
+
+## `onion.Maps` は削除されました。メソッドは Map に対して呼びます
+
+`Map` のメソッドは Onion で書かれるようになりました。Java のクラス `onion.Maps` はなくなりました（#3320）。
+
+```onion
+val big = Maps::filter(m, (k: String, v: Int) -> v > 1)   // 以前。現在: コンパイルエラー
+val big = m.filter { k, v -> v > 1 }                      // 現在
+```
+
+- **表示されるもの:** `Maps::` の呼び出しごとに、コンパイルエラーが出ます。
+- **直し方:** `Maps::name(m, ...)` を `m.name(...)` と書きます。`Maps::groupBy(xs, f)` と `Maps::countBy(xs, f)` は `xs.groupBy(f)` と `xs.countBy(f)` と書きます。レシーバのない呼び出しが一つあります。
+
+| 以前 | 現在 |
+|--------|-----|
+| `Maps::newMap()` | 型を宣言した `[:]`: `val m: Map[String, Int] = [:]` |
+
+- **四つの呼び出しは、`Maps::` の形とは違うものを返します。** メソッド呼び出しそのものは変わっていません。以前からこの結果を返していました。
+
+| 以前 | 現在 | 違い |
+|--------|-----|------------|
+| `Maps::keys(m)` | `m.keys()` | 変更不可のリスト。以前は変更可能でした |
+| `Maps::mapValues(m, f)` | `m.mapValues(f)` | 変更不可の Map。以前は変更可能でした |
+| `Maps::groupBy(xs, f)` | `xs.groupBy(f)` | 変更不可の Map と変更不可のリスト。以前は変更可能でした |
+| `Maps::values(m)` | `m.values()` | `java.util.Map` の、Map に連動するビュー。以前は変更可能なリストでした |
+
+  結果を変更したいときはコピーします: `new LinkedHashMap[String, Int](m.mapValues(f))`、`new ArrayList[Int](m.values())`。
+- **`null`:** `Maps::` は `null` の Map やリストを空として扱っていました。`null` に対するメソッド呼び出しは `NullPointerException` を投げます。`merge` と `mergeWith` の引数が `null` のときも同じです。
+- **`m.getOrDefault(k, d)`、`m.values()`、`m.forEach(f)`** は、以前と同じく JDK 自身のメソッドです。
+- **`onion migrate` の規則はありません。**

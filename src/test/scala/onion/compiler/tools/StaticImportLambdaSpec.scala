@@ -4,8 +4,9 @@ import onion.tools.Shell
 
 /**
  * Issue #2667: a static-imported function did not give an untyped lambda argument its
- * parameter types. `Maps::filterValues(m) { v -> v > 1 }` compiled, while the same call
- * after `import { onion.Maps::* }`, written `filterValues(m) { v -> v > 1 }`, was E0052.
+ * parameter types. `Colls::takeWhile(xs) { v -> v < 3 }` compiled, while the same call
+ * after `import { onion.Colls::* }`, written `takeWhile(xs) { v -> v < 3 }`, was E0052.
+ * (The issue was reported against `onion.Maps`, which is gone.)
  */
 class StaticImportLambdaSpec extends AbstractShellSpec {
   private def run(source: String): Shell.Result = shell.run(source, "None", Array())
@@ -13,61 +14,61 @@ class StaticImportLambdaSpec extends AbstractShellSpec {
   describe("An untyped lambda passed to a static-imported function") {
     it("takes its parameter types from a class-level import, as a trailing lambda") {
       val result = run(
-        """import { onion.Maps::* }
+        """import { onion.Colls::* }
           |class T {
           |public:
           |  static def main(args: String[]): Object {
-          |    val m = ["a": 1, "b": 2]
-          |    return filterValues(m) { v -> v > 1 }.toString()
+          |    val xs = [1, 2, 3]
+          |    return takeWhile(xs) { v -> v < 3 }.toString()
           |  }
           |}
           |""".stripMargin)
-      assert(result == Shell.Success("{b=2}"))
+      assert(result == Shell.Success("[1, 2]"))
     }
 
     it("takes its parameter types as a positional argument") {
       val result = run(
-        """import { onion.Maps::* }
+        """import { onion.Colls::* }
           |class T {
           |public:
           |  static def main(args: String[]): Object {
-          |    val m = ["a": 1, "b": 2]
-          |    return filterValues(m, (v) -> v > 1).toString()
+          |    val xs = [1, 2, 3]
+          |    return takeWhile(xs, (v) -> v < 3).toString()
           |  }
           |}
           |""".stripMargin)
-      assert(result == Shell.Success("{b=2}"))
+      assert(result == Shell.Success("[1, 2]"))
     }
 
     it("takes its parameter types from a single-method import") {
       val result = run(
-        """import { onion.Maps::filterValues }
+        """import { onion.Colls::takeWhile }
           |class T {
           |public:
           |  static def main(args: String[]): Object {
-          |    val m = ["a": 1, "b": 2]
-          |    return filterValues(m) { v -> v > 1 }.toString()
+          |    val xs = [1, 2, 3]
+          |    return takeWhile(xs) { v -> v < 3 }.toString()
           |  }
           |}
           |""".stripMargin)
-      assert(result == Shell.Success("{b=2}"))
+      assert(result == Shell.Success("[1, 2]"))
     }
 
     it("picks the imported class whose overload fits the other arguments") {
       val result = run(
         """import {
-          |  onion.Maps::*
+          |  onion.Strings::*
           |  onion.Colls::*
           |}
           |class T {
           |public:
           |  static def main(args: String[]): Object {
-          |    val m = ["a": 1, "b": 2]
-          |    return filter(m) { k, v -> k == "a" }.toString()
+          |    val xs = [1, 2, 3]
+          |    return count(xs) { v -> v > 1 }.toString()
           |  }
           |}
           |""".stripMargin)
-      assert(result == Shell.Success("{a=1}"))
+      assert(result == Shell.Success("2"))
     }
 
     it("works for Colls::sumBy") {
@@ -86,7 +87,7 @@ class StaticImportLambdaSpec extends AbstractShellSpec {
 
     it("still fails to compile when no imported function has that name") {
       val result = run(
-        """import { onion.Maps::* }
+        """import { onion.Colls::* }
           |class T {
           |public:
           |  static def main(args: String[]): Object {

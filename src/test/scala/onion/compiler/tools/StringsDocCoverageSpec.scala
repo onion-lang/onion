@@ -11,7 +11,7 @@ import org.scalatest.funspec.AnyFunSpec
  * `StringsExtensionCallShadowingSpec`/`StringsIsBlankExtensionCallShadowingSpec`/
  * `StringsJoinExtensionCallShadowingSpec`/`StringsReplaceExtensionCallShadowingSpec`/
  * `StringsEndsWithExtensionCallShadowingSpec`/`StringsContainsIsEmptyExtensionCallShadowingSpec`/
- * `StringsTrimStartsWithIndexOfExtensionCallShadowingSpec` -- but, unlike `Maps`/`Csv`,
+ * `StringsTrimStartsWithIndexOfExtensionCallShadowingSpec` -- but, unlike `Csv`,
  * it has never had a regression test checking that every member stays documented in both
  * docs/reference/stdlib.md and docs/ja/reference/stdlib.md using the `Strings::name` spelling.
  * Every public member is checked here so a future addition to onion.Strings fails the build

@@ -11,7 +11,7 @@ Onion's standard library consists of built-in modules and interfaces for common 
 | **Data stores** | `Db` (SQL over JDBC) |
 | **Archives** | `Archive` (zip, gzip) |
 | **Concurrency** | `Future`, `Concurrent` (pools, counters, locks, channels) |
-| **Collections** | `Colls` (lists: map/filter/fold, chunked/windowed, sumBy/maxBy), `Iterables`, `Maps`, [`Set` methods](#set-methods), `Range` (the `a..b`/`a..<b` literal type) |
+| **Collections** | `Colls` (lists: map/filter/fold, chunked/windowed, sumBy/maxBy), `Iterables`, [`Map` methods](#map-methods), [`Set` methods](#set-methods), `Range` (the `a..b`/`a..<b` literal type) |
 | **Text** | `Strings` (case, split, pad, parse), `Text` (wrap/indent/table), `Regex` |
 | **Numbers** | `Math`, `OnionMath` (hyperbolic trig, `clamp`, `hypot`), `Stats` (sum/average/median/stddev), `Format` (grouping, bytes, durations) |
 | **Data formats** | `Json`, `Yaml`, `Csv`, `Config` (dot-notation config access) |
@@ -2269,11 +2269,10 @@ so these five calls never actually reach `onion.Colls`'s versions, only the
 native ones. That is not observable here: `Colls`'s implementations are
 one-line pass-throughs to the same native method.
 
-`forEach` shadows the same way, for the same underlying reason as
-`Maps::forEach` documented above: `List` (via `Iterable`)
+`forEach` shadows the same way: `List` (via `Iterable`)
 already declares a matching one-arg instance `forEach(Consumer)` (a default
 method since Java 8), so `xs.forEach(action)` reaches the *native* method,
-never `onion.Colls::forEach`. Unlike `Maps`, though, that shadowing
+never `onion.Colls::forEach`. That shadowing
 hides no null-safety gap: `onion.Colls::forEach` performs no null check at
 all, so calling it directly on a null platform `List` also throws
 `NullPointerException` -- there is no null-safe form to fall back on here.
@@ -2906,7 +2905,7 @@ Regex::isValid(pattern): Boolean
 method chains (`s.matches(p)`, `s.replace(p, r)`, ...), but `java.lang.String`
 already declares instance methods with these exact names and arities, and an
 instance method always wins over an extension method of the same name -- the
-same hazard already documented for `Strings`/`Colls`/`Iterables`/`Maps`.
+same hazard already documented for `Strings`/`Colls`/`Iterables`.
 `find`, `findAll`, `findFirst`, `groups`, `groupsAll`, `quote`, `isValid` and
 `matchGroups` have no such collision and are not shadowed.
 
@@ -3000,142 +2999,77 @@ if (Regex::matches("hello123", "[a-z]+\\d+")) {
 
 ---
 
-## Maps Module
+## Map Methods
 
-Map utility functions.
+The methods a `Map` has beyond `java.util.Map`'s own, and the two `List` methods that
+build a map. They are written in Onion, in the prelude, and need no import. The
+receiver must not be `null`.
+They replaced the `onion.Maps` class: see [Migrating to 1.0](../migration/pre-1.0.md).
 
 ### Construction
 
 ```onion
-val m: Map[String, Int] = Maps::newMap()
-m.put("a", 1)
+val m: Map[String, Int] = ["a": 1, "b": 2]   // a LinkedHashMap: insertion order, mutable
+val empty: Map[String, Int] = [:]            // empty, mutable
 ```
 
 ### Access
 
-```onion
-Maps::getOrDefault(m, "a", 0)     // 1
-Maps::getOrDefault(m, "x", 0)     // 0
-```
-
-Result maps preserve insertion order (`LinkedHashMap`).
-
-### Access
-
-```onion
-Maps::getOrElse(m, "x", () -> compute())   // lazy default when absent
-Maps::keys(m)                              // List of keys, in order
-Maps::values(m)                            // List of values, in order
-```
-
-`getOrDefault`, `keys` and `values` are also usable as extension methods on the
-map itself, chaining into a pipeline like the rest of `Maps`:
-
-```onion
-m.getOrDefault("x", 0)   // same as Maps::getOrDefault(m, "x", 0)
-m.keys()                 // NOT the same as Maps::keys(m) -- see caveat below
-m.values()               // NOT onion.Maps's or onion.Colls's values() -- see caveat below
-```
-
-**Extension-call shadowing:** `onion.Colls` also declares `keys(Map)`/
-`values(Map)`/`mapValues(Map, Function1)` extension methods with the same
-erased signatures as `onion.Maps`'s, and `Colls` is registered ahead of
-`Maps` in the builtin extension container list -- but that registration
-order only decides `keys()` and `mapValues()`. `m.keys()` and
-`m.mapValues(...)` reach *`onion.Colls`*'s versions (`onion.Maps`'s
-versions of these two are never reachable by extension-call syntax at
-all); `Colls`'s results are **unmodifiable** (`ks.add(...)` throws
-`UnsupportedOperationException`).
-
-`m.values()` is different: it never reaches either extension container.
-`Map[K, V]` is backed by `java.util.Map`, which already declares an
-instance `values()` method taking no arguments, and an applicable
-instance method on the receiver's own type is always tried before any
-extension fallback -- `Colls` included. So `m.values()` reaches the
-**native `java.util.Map.values()`**, which returns a *live view* backed
-by the map, not a snapshot: removing through the view's iterator removes
-the entry from `m` itself, and mutating `m` afterward is visible through
-a `values()` view obtained earlier. Calling `.add(...)` on that view
-throws `UnsupportedOperationException` too (views don't support
-insertion), which happens to match `Colls`'s unmodifiable behavior on
-that one call but for an unrelated reason -- the live-view aliasing has
-no equivalent in either `Colls`'s unmodifiable snapshot or
-`Maps::values`'s mutable `ArrayList` snapshot. `Maps::keys`/`values`/
-`mapValues` called directly return a plain mutable
-`ArrayList`/`LinkedHashMap`. `getOrDefault` shadows the same way as
-`values()` -- `java.util.Map` also declares a matching two-arg
-`getOrDefault`, so `m.getOrDefault(k, d)` resolves to the native method
-rather than either extension too. For a non-null receiver that is
-invisible, since the native method and both extensions agree. It becomes
-observable for a receiver that is `null` at runtime but was never checked
-at compile time -- a "platform type" (per CLAUDE.md) read back from
-unparameterized Java interop carries no compile-time nullability
-tracking, so Onion's null-safety typechecking does not force a null check
-first. `onion.Maps::getOrDefault` is null-safe (a `null` map returns the
-default), but `m.getOrDefault(k, d)` on that same null map reaches the
-native method and throws `NullPointerException` instead -- call
-`Maps::getOrDefault(...)` directly to get the null-safe behavior on a
-value that might be null. `forEach` shadows the same way too: `java.util.Map`
-also declares a matching default instance method `forEach(BiConsumer)`
-(since Java 8), and a two-arg Onion lambda SAM-converts to `BiConsumer` the
-same way it converts to `onion.Maps::forEach`'s `Function2`, so
-`m.forEach(action)` reaches the **native `java.util.Map.forEach`** rather
-than `onion.Maps::forEach`. For a non-null receiver that is invisible, since
-both visit every (key, value) pair in iteration order. It becomes observable
-for a receiver that is `null` at runtime but was never checked at compile
-time (the same "platform type" hazard as above): `onion.Maps::forEach` is
-null-safe (a `null` map is a no-op), but `m.forEach(action)` on that same
-null map reaches the native method and throws `NullPointerException`
-instead -- call `Maps::forEach(...)` directly to get the null-safe behavior.
+| Call | Result |
+|------|--------|
+| `m.getOrElse("x") { compute() }` | the value at the key; the block runs only when the key is absent |
+| `m.keys()` | the keys as a `List`, in order; an unmodifiable snapshot |
+| `m.toList()` | the entries as a `List[Map.Entry[K, V]]`, in order |
+| `m.getOrDefault("x", 0)` | `java.util.Map`'s own method |
+| `m.values()` | `java.util.Map`'s own method: a live view of the map, not a snapshot |
 
 ### Transformation
 
+A result map keeps the receiver's iteration order.
+
 ```onion
-Maps::mapValues(m, (v: Int) -> v * 2)   // extension call m.mapValues(...) reaches onion.Colls's -- see caveat above
-Maps::mapKeys(m, (k: String) -> k.toUpperCase())
-Maps::filterValues(m, (v: Int) -> v > 0)
-Maps::filterKeys(m, (k: String) -> k.startsWith("a"))
-Maps::filter(m, (k: String, v: Int) -> v > 0)        // key+value predicate
-Maps::invert(m)                                       // swap keys and values
-Maps::map(m, (k: String, v: Int) -> k + "=" + v)      // entries -> List; m.map { k, v -> ... }
-Maps::toList(m, (k: String, v: Int) -> k + "=" + v)   // entries -> List (same as map)
-Maps::forEach(m, (k: String, v: Int) -> println(k))
+m.mapValues((v: Int) -> v * 2)                 // same keys, new values; unmodifiable
+m.mapKeys((k: String) -> k.toUpperCase())      // new keys; mutable. Equal new keys: the later entry wins
+m.filter((k: String, v: Int) -> v > 0)         // the accepted entries; mutable
+m.filterKeys((k: String) -> k.startsWith("a")) // by key; mutable
+m.filterValues((v: Int) -> v > 0)              // by value; mutable
+m.invert()                                     // keys and values swapped; mutable
+m.map((k: String, v: Int) -> k + "=" + v)      // one value per entry, as a mutable List
+m.toList((k: String, v: Int) -> k + "=" + v)   // the same as map
+m.forEach((k: String, v: Int) -> println(k))   // java.util.Map's own method
 ```
+
+A trailing lambda needs no parameter types: `m.map { k, v -> k + "=" + v }`.
 
 ### Querying
 
 ```onion
-Maps::count(m, (k: String, v: Int) -> v > 0)
-Maps::anyEntry(m, (k: String, v: Int) -> v < 0)
-Maps::allEntries(m, (k: String, v: Int) -> v >= 0)
+m.count((k: String, v: Int) -> v > 0)          // how many entries are accepted
+m.anyEntry((k: String, v: Int) -> v < 0)       // true if at least one is accepted
+m.allEntries((k: String, v: Int) -> v >= 0)    // true if every one is accepted (true when empty)
 ```
 
 ### Building from lists
 
 ```onion
-Maps::groupBy(items, (x: Item) -> x.category())   // Map[K, List[Item]]
-Maps::countBy(items, (x: Item) -> x.category())   // Map[K, Integer] frequency
+xs.groupBy((x: Item) -> x.category())   // Map[K, List[Item]]; the map and its lists are unmodifiable
+xs.countBy((x: Item) -> x.category())   // Map[K, Int] of frequencies; mutable
 ```
 
-**Extension-call shadowing:** `onion.Colls` also declares a `groupBy(List,
-Function1)` extension method with the same erased signature as
-`onion.Maps`'s, and `Colls` is registered ahead of `Maps` in the builtin
-extension container list, so `xs.groupBy(f)` always reaches onion.Colls's
-`groupBy` -- `onion.Maps`'s is never reachable by extension-call syntax at
-all. The two disagree on `null` and on mutability: `Colls::groupBy` throws
-`NullPointerException` on a `null` list and returns an **unmodifiable**
-`Map` of unmodifiable inner `List`s, while `Maps::groupBy` returns an empty
-mutable `Map` for a `null` list and mutable `ArrayList` buckets otherwise.
-Call `Maps::groupBy(...)` directly (not `xs.groupBy(...)`) to get
-`onion.Maps`'s mutable result.
+Keys appear in the order they are first seen. Both also work on an array.
 
 ### Combination
 
+Each returns a new mutable map and leaves the receiver unchanged.
+
 ```onion
-val merged = Maps::merge(a, b)                          // b wins on collisions
-Maps::mergeWith(a, b, (x: Int, y: Int) -> x + y)        // combine on collision
-Maps::update(m, "a", (v: Int) -> v + 1)                 // functional update
+m.merge(other)                                 // other's value wins for a key in both
+m.mergeWith(other, (x: Int, y: Int) -> x + y)  // a key in both gets combine(m's, other's)
+m.update("a", (v: Int) -> v + 1)               // one value replaced; a plain copy when the key is absent
 ```
+
+`m.merge(key, value, f)` with three arguments is `java.util.Map`'s own method, which
+changes `m`.
 
 ---
 

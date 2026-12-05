@@ -3,10 +3,10 @@ package onion.compiler.tools
 import onion.tools.Shell
 
 /**
- * The enriched Maps and Strings helpers are registered as builtin extension
- * methods on their receiver type (Map / String), so they can be written as
+ * A Map's methods (the prelude's Map extension) and the Strings helpers are builtin
+ * extension methods on their receiver type (Map / String), so they can be written as
  * method chains — `m.filter { ... }.mapValues { ... }`, `s.capitalize()` —
- * instead of only as static `Maps::` / `Strings::` calls. A user-declared
+ * instead of only as static `Strings::` calls. A user-declared
  * `extension` of the same name still shadows the builtin (see TextAnalyzer.on).
  */
 class StdlibMethodChainSpec extends AbstractShellSpec {
@@ -23,7 +23,7 @@ class StdlibMethodChainSpec extends AbstractShellSpec {
     assert(expect == shell.run(src, "StdlibChainStr.on", Array()))
   }
 
-  describe("Map method chaining (Maps extension)") {
+  describe("Map method chaining (the prelude's Map extension)") {
     it("chains filter and mapValues on a map") {
       runInt(
         "val m: Map[String, Int] = [\"a\": 1, \"b\": 2, \"c\": 3]\n" +

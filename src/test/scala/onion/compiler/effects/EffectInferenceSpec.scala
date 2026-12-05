@@ -45,6 +45,23 @@ class EffectInferenceSpec extends AnyFunSpec {
     }
   }
 
+  describe("the prelude's extension methods") {
+    it("are pure, like the Java helpers they sit beside") {
+      val eff = infer(
+        """class A {
+          |public:
+          |  static def evens(): List[Int] = (0..<10).step(2)
+          |  static def doubled(m: Map[String, Int]): Map[String, Int] = m.mapValues { v -> v * 2 }
+          |  static def byLength(xs: List[String]): Map[Int, List[String]] = xs.groupBy { s -> s.length() }
+          |  static def tally(xs: List[String]): Map[String, Int] = xs.countBy { s -> s }
+          |  static def listed(arr: Int[]): List[Int] = arr.toList()
+          |  static def big(s: Set[Int]): Set[Int] = s.filter { x -> x > 1 }
+          |}""".stripMargin)
+      for (name <- Seq("evens", "doubled", "byLength", "tally", "listed", "big"))
+        assert(eff(s"A#$name") == Set.empty, name)
+    }
+  }
+
   describe("transitivity") {
     it("joins effects across user calls") {
       val eff = infer(

@@ -1,7 +1,7 @@
 // WordStats — a small text-statistics tool built from the standard library:
 // tokenize with a string method chain, count word frequencies with countBy,
 // project the map to records with toList, and rank them with sortedBy. A
-// realistic data-processing pipeline exercising Strings, Maps, Colls, and records.
+// realistic data-processing pipeline exercising Strings, Map methods, Colls, and records.
 record WordCount(word: String, count: Int)
 
 def main(args: String[]): void {

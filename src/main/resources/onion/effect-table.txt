@@ -253,7 +253,6 @@ onion.ContractViolation#*=pure
 onion.Lossless#*=pure
 onion.LineShape#*=pure
 onion.MappedShape#*=pure
-onion.Maps#*=pure
 onion.Option#*=pure
 onion.Option$Some#*=pure
 onion.Option$None#*=pure
@@ -271,8 +270,20 @@ onion.Result$Ok#*=pure
 onion.Result$Err#*=pure
 onion.Scalars#*=pure
 onion.SepByShape#*=pure
-# Set's methods, written in Onion in the prelude (they replaced onion.Sets)
+# the prelude's extension methods, written in Onion (Set's replaced onion.Sets; Map's and
+# List's groupBy/countBy replaced onion.Maps)
 onion.prelude.Extension$Set_T#*=pure
+onion.prelude.Extension$Map_K_V#*=pure
+onion.prelude.Extension$List_T#*=pure
+onion.prelude.Extension$onion_Range#*=pure
+onion.prelude.Extension$int_Array#*=pure
+onion.prelude.Extension$long_Array#*=pure
+onion.prelude.Extension$double_Array#*=pure
+onion.prelude.Extension$float_Array#*=pure
+onion.prelude.Extension$boolean_Array#*=pure
+onion.prelude.Extension$char_Array#*=pure
+onion.prelude.Extension$byte_Array#*=pure
+onion.prelude.Extension$short_Array#*=pure
 onion.Shape#*=pure
 onion.Shapes#*=pure
 onion.Stats#*=pure

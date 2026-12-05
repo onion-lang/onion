@@ -67,7 +67,7 @@ class CollsDocCoverageSpec extends AnyFunSpec {
   /**
    * `flatMap`/`bind`/`zip`/`groupBy` on `List` are real `onion.Colls` members (caught by
    * the two whole-file checks above only by accident, because `Option`/`Result`/`Future`/
-   * `Outcome`/`Maps` happen to document their own same-named methods elsewhere in the
+   * `Outcome`/`Map` happen to document their own same-named methods elsewhere in the
    * file). Pin their presence in the Colls section itself so that coincidence is not the
    * only thing standing between this file and a real gap.
    */
@@ -101,7 +101,7 @@ class CollsDocCoverageSpec extends AnyFunSpec {
    * extension methods backed by `onion.Colls` (same fallback mechanism as
    * `flatMap`/`bind`/`zip`/`groupBy` above), but the whole-file checks miss their absence
    * by accident too: `forEach`/`count`/`contains` are documented for `Option`/`Result`/
-   * `Maps` elsewhere in the file, and `any`/`all`/`none`/`find`/`reverse` are common
+   * `Map` elsewhere in the file, and `any`/`all`/`none`/`find`/`reverse` are common
    * enough English words to appear in unrelated prose. Pin their presence in the Colls
    * section itself, spelled as an actual List call, so neither coincidence hides a real gap.
    */

@@ -11,7 +11,7 @@ Onionの標準ライブラリは、一般的な機能のための組み込みモ
 | **データストア** | `Db`（JDBC経由のSQL） |
 | **アーカイブ** | `Archive`（zip・gzip） |
 | **並行処理** | `Future`, `Concurrent`（プール・カウンタ・ロック・チャネル） |
-| **コレクション** | `Colls`（リスト: map/filter/fold, chunked/windowed, sumBy/maxBy）, `Iterables`, `Maps`, [`Set` のメソッド](#set-のメソッド), `Range`（`a..b`/`a..<b`リテラルの型） |
+| **コレクション** | `Colls`（リスト: map/filter/fold, chunked/windowed, sumBy/maxBy）, `Iterables`, [`Map` のメソッド](#map-のメソッド), [`Set` のメソッド](#set-のメソッド), `Range`（`a..b`/`a..<b`リテラルの型） |
 | **テキスト** | `Strings`（大小文字・分割・パディング・パース）, `Text`（wrap/indent/table）, `Regex` |
 | **数値** | `Math`, `OnionMath`（双曲線関数, `clamp`, `hypot`）, `Stats`（sum/average/median/stddev）, `Format`（桁区切り・bytes・duration） |
 | **データ形式** | `Json`, `Yaml`, `Csv`, `Config`（ドット記法での設定値アクセス） |
@@ -1600,93 +1600,73 @@ null 安全です（`Strings::equalsIgnoreCase(null, x) == false`、
 フォーム `null` になり得る場合は `Strings::equalsIgnoreCase(...)` /
 `Strings::lastIndexOf(...)` の静的呼び出し形式を使ってください。
 
-## Maps モジュール
+## Map のメソッド
 
-Map ユーティリティ（`onion.Maps`）。結果 Map は挿入順を保持（`LinkedHashMap`）。
+`java.util.Map` 自身のメソッドに加えて `Map` が持つメソッドと、Map を作る `List` の2つのメソッドです。Onion で書かれたプレリュード（最初から読み込まれるライブラリ）にあります。インポートは不要です。レシーバは `null` であってはいけません。`onion.Maps` クラスの代わりです。[1.0 への移行](../migration/pre-1.0.md)を参照してください。
 
-**拡張呼び出しのシャドーイング**: `onion.Colls` も `keys(Map)` / `values(Map)` /
-`mapValues(Map, Function1)` を同じ消去シグネチャで拡張メソッドとして宣言しており、
-組み込み拡張コンテナリストで `Colls` が `Maps` より先に登録されています -- ただし
-この登録順が効くのは `keys()` と `mapValues()` だけです。`m.keys()` /
-`m.mapValues(...)` は常に *`onion.Colls`* 側の実装に到達し、`onion.Maps` 側の
-この2つには拡張呼び出し構文からは一切到達できません。`Colls` の結果は
-**変更不可**（`ks.add(...)` は `UnsupportedOperationException` を投げる）です。
-
-`m.values()` は事情が異なり、どちらの拡張コンテナにも到達しません。
-`Map[K, V]` の実体は `java.util.Map` であり、これは引数なしのインスタンス
-メソッド `values()` を既に宣言しています。レシーバ自身の型に適用可能な
-インスタンスメソッドは、拡張メソッドへのフォールバック（`Colls` を含む）
-より常に先に試されるため、`m.values()` は **ネイティブの
-`java.util.Map.values()`** に到達します。これはスナップショットではなく
-map を裏で参照する *ライブビュー* を返すため、そのビューの iterator 経由で
-削除すると `m` 自体からエントリが削除され、あとから `m` を変更すると
-以前取得した `values()` ビューにもその変更が反映されます。このビューに
-対する `.add(...)` も `UnsupportedOperationException` を投げます（ビューは
-挿入をサポートしないため）が、これは `Colls` の変更不可な挙動とたまたま
-一致しているだけで理由は別物です -- このライブビューのエイリアシングは
-`Colls` の変更不可スナップショットにも `Maps::values` の変更可能な
-`ArrayList` スナップショットにも存在しません。直接呼んだ
-`Maps::keys`/`values`/`mapValues` は通常の **変更可能**な
-`ArrayList`/`LinkedHashMap` を返します。`getOrDefault` も `values()` と
-同様にシャドーイングされます -- `java.util.Map` も同じ2引数の
-`getOrDefault` を宣言しているため、`m.getOrDefault(k, d)` はどちらの
-拡張メソッドでもなくネイティブメソッドに解決されます。レシーバが
-非 null であればこれは見えません（ネイティブメソッドと両方の拡張実装が
-一致するため）。実行時には `null` だがコンパイル時にはチェックされて
-いなかったレシーバ（CLAUDE.md でいう「プラットフォーム型」-- 型引数の
-無い Java 相互運用から読み戻された値はコンパイル時の null 許容性
-追跡を持たない）に対しては、この違いが表面化します: `onion.Maps::getOrDefault`
-は null 安全（map が `null` ならデフォルト値を返す）ですが、同じ
-null な map に対する `m.getOrDefault(k, d)` はネイティブメソッドに
-到達し、代わりに `NullPointerException` を投げます -- null かもしれない
-値には `Maps::getOrDefault(...)` を直接呼んで null 安全な挙動を得て
-ください。`forEach` も同様にシャドーイングされます -- `java.util.Map` も
-同じ形の default メソッド `forEach(BiConsumer)`（Java 8 以降）を宣言して
-いるため、2引数の Onion ラムダは `onion.Maps::forEach` の `Function2` と
-同様に `BiConsumer` へ SAM 変換され、`m.forEach(action)` は
-`onion.Maps::forEach` ではなく **ネイティブの `java.util.Map.forEach`** に
-到達します。レシーバが非 null であればこれは見えません（どちらも
-反復順序ですべての (key, value) ペアを処理するため）。実行時には
-`null` だがコンパイル時にはチェックされていなかったレシーバ（上記と
-同じ「プラットフォーム型」の落とし穴）に対しては、この違いが表面化
-します: `onion.Maps::forEach` は null 安全（map が `null` なら何もしない）
-ですが、同じ null な map に対する `m.forEach(action)` はネイティブ
-メソッドに到達し、代わりに `NullPointerException` を投げます -- null 安全な
-挙動を得るには `Maps::forEach(...)` を直接呼んでください。
+### 生成
 
 ```onion
-val m: Map[String, Int] = Maps::newMap()
-Maps::getOrDefault(m, "a", 0)                 // あればその値、無ければデフォルト
-Maps::getOrElse(m, "x", () -> compute())      // 遅延デフォルト
-Maps::keys(m) / Maps::values(m)               // 変更可能なリスト; m.keys() / m.values() では到達不可
-m.getOrDefault("x", 0)                        // 拡張メソッドとしても呼べる（上と同じ）
-m.keys() / m.mapValues(f)                     // onion.Colls 側の実装 -- 変更不可
-m.values()                                    // ネイティブ java.util.Map.values() -- ライブビュー
-Maps::mapValues(m, (v: Int) -> v * 2) / Maps::mapKeys(m, (k: String) -> k.toUpperCase())
-Maps::filterValues(m, (v: Int) -> v > 0) / Maps::filterKeys(m, (k: String) -> k.startsWith("a"))
-Maps::filter(m, (k: String, v: Int) -> v > 0) // キー+値の述語
-Maps::invert(m)                               // キーと値を入れ替え
-Maps::map(m, (k: String, v: Int) -> k + "=" + v)     // エントリ -> List。m.map { k, v -> ... } とも書ける
-Maps::toList(m, (k: String, v: Int) -> k + "=" + v)  // エントリ -> List（map と同じ）
-Maps::forEach(m, (k: String, v: Int) -> println(k))
-Maps::count(m, p) / Maps::anyEntry(m, p) / Maps::allEntries(m, p)
-Maps::groupBy(items, keyOf)                   // Map[K, List]
-Maps::countBy(items, keyOf)                   // 頻度 Map[K, Integer]
-val merged = Maps::merge(a, b)                // 衝突時は b が優先
-Maps::mergeWith(a, b, (x: Int, y: Int) -> x + y)  // 衝突を結合
-Maps::update(m, "a", (v: Int) -> v + 1)       // 関数的更新
+val m: Map[String, Int] = ["a": 1, "b": 2]   // LinkedHashMap: 挿入順、変更可能
+val empty: Map[String, Int] = [:]            // 空で変更可能
 ```
 
-**拡張メソッドとしてのシャドーイング:** `onion.Colls` も `onion.Maps` と同じ消去
-シグネチャで `groupBy(List, Function1)` 拡張メソッドを宣言しており、組み込み拡張
-コンテナリストで `Colls` が `Maps` より先に登録されているため、`xs.groupBy(f)` は
-常に *onion.Colls 側の `groupBy`* に到達します -- `onion.Maps` 側は拡張メソッド
-構文からは到達できません。`null` と変更可能性の扱いが異なります:
-`Colls::groupBy` は `null` の List に対して `NullPointerException` を投げ、内側の
-List も含めて**変更不可**な `Map` を返しますが、`Maps::groupBy` は `null` の
-List に対して空の変更可能な `Map` を返し、それ以外は変更可能な `ArrayList` を
-バケツとして使います。`onion.Maps` 側の変更可能な結果が欲しい場合は
-`xs.groupBy(...)` ではなく `Maps::groupBy(...)` を直接呼び出してください。
+### アクセス
+
+| 呼び出し | 結果 |
+|------|--------|
+| `m.getOrElse("x") { compute() }` | キーの値。ブロックはキーがないときだけ実行されます |
+| `m.keys()` | キーの `List`（順序どおり）。変更不可のスナップショット |
+| `m.toList()` | エントリの `List[Map.Entry[K, V]]`（順序どおり） |
+| `m.getOrDefault("x", 0)` | `java.util.Map` 自身のメソッド |
+| `m.values()` | `java.util.Map` 自身のメソッド。スナップショットではなく、Map に連動するビュー |
+
+### 変換
+
+結果の Map はレシーバの反復順を保ちます。
+
+```onion
+m.mapValues((v: Int) -> v * 2)                 // 同じキーに新しい値。変更不可
+m.mapKeys((k: String) -> k.toUpperCase())      // 新しいキー。変更可能。キーが重なれば後のエントリが残る
+m.filter((k: String, v: Int) -> v > 0)         // 条件を満たすエントリ。変更可能
+m.filterKeys((k: String) -> k.startsWith("a")) // キーで絞る。変更可能
+m.filterValues((v: Int) -> v > 0)              // 値で絞る。変更可能
+m.invert()                                     // キーと値を入れ替え。変更可能
+m.map((k: String, v: Int) -> k + "=" + v)      // エントリごとに1つの値。変更可能な List
+m.toList((k: String, v: Int) -> k + "=" + v)   // map と同じ
+m.forEach((k: String, v: Int) -> println(k))   // java.util.Map 自身のメソッド
+```
+
+末尾ラムダなら引数の型は不要です: `m.map { k, v -> k + "=" + v }`。
+
+### 問い合わせ
+
+```onion
+m.count((k: String, v: Int) -> v > 0)          // 条件を満たすエントリの数
+m.anyEntry((k: String, v: Int) -> v < 0)       // 1つでも満たせば true
+m.allEntries((k: String, v: Int) -> v >= 0)    // すべて満たせば true（空なら true）
+```
+
+### リストから作る
+
+```onion
+xs.groupBy((x: Item) -> x.category())   // Map[K, List[Item]]。Map も中の List も変更不可
+xs.countBy((x: Item) -> x.category())   // 頻度の Map[K, Int]。変更可能
+```
+
+キーは最初に現れた順に並びます。どちらも配列に対して使えます。
+
+### 結合
+
+どれも新しい変更可能な Map を返します。レシーバは変わりません。
+
+```onion
+m.merge(other)                                 // 両方にあるキーは other の値が優先
+m.mergeWith(other, (x: Int, y: Int) -> x + y)  // 両方にあるキーは combine(m の値, other の値)
+m.update("a", (v: Int) -> v + 1)               // 1つの値を置き換え。キーがなければ単なるコピー
+```
+
+引数が3つの `m.merge(key, value, f)` は `java.util.Map` 自身のメソッドです。こちらは `m` を変更します。
 
 ## Set のメソッド
 
@@ -2373,11 +2353,10 @@ Colls::toList(args)               // Java配列（例: main の String[]）を L
 側のメソッドにしか届かない。ただしこれは観測できない差異である: `Colls` 側の
 実装はどれも同じネイティブメソッドへの1行委譲でしかないため。
 
-`forEach` も同じ理由でシャドーイングされる（上記の `Maps::forEach` と同様）: `List` は（`Iterable` 経由で）同じ形の1引数
+`forEach` も同じ理由でシャドーイングされる: `List` は（`Iterable` 経由で）同じ形の1引数
 インスタンスメソッド `forEach(Consumer)`（Java 8 以降の default メソッド）を
 宣言しているため、`xs.forEach(action)` は常に**ネイティブの**メソッドに到達し、
-`onion.Colls::forEach` には到達しない。ただし `Maps` とは null 安全性の
-話が逆になる: `onion.Colls::forEach` はそもそも null チェックを行わないため、
+`onion.Colls::forEach` には到達しない。null 安全性の差もない: `onion.Colls::forEach` はそもそも null チェックを行わないため、
 null なプラットフォーム型の `List` に対して直接呼び出しても同様に
 `NullPointerException` が発生する -- ここには頼れる null 安全な代替呼び出し方が
 無い。
@@ -3002,8 +2981,8 @@ Regex::isValid(pattern): Boolean
 `matches`、`replace`、`replaceFirst`、`split` は拡張呼び出しのメソッドチェーン
 （`s.matches(p)`、`s.replace(p, r)` など）としても書けるが、`java.lang.String`
 にはこれと同名・同じ引数の数のインスタンスメソッドが既にあり、インスタンス
-メソッドは常に同名の拡張メソッドより優先される -- `Strings`/`Colls`/`Iterables`/
-`Maps` で既に説明している問題と同じ現象。`find`、`findAll`、`findFirst`、
+メソッドは常に同名の拡張メソッドより優先される -- `Strings`/`Colls`/`Iterables`
+で既に説明している問題と同じ現象。`find`、`findAll`、`findFirst`、
 `groups`、`groupsAll`、`quote`、`isValid`、`matchGroups` はこの衝突が無く、
 シャドーイングされない。
 

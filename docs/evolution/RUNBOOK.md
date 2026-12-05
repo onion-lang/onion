@@ -14,8 +14,8 @@ PRs (by the timing; retro W41), opened 23 PRs without a `risk:*` label and wrote
 your role is the one its prompt names (Maintainer, Reviewer, Sensor, Strategist), and §0 to §6
 are the whole procedure. Since 2026-12-05 the Reviewer fires **every 4 hours** (02, 06, 10,
 14, 18 and 22:00 UTC); from 11-22 until then it fired daily. The Maintainer fires **hourly**
-at :30 (trigger "Onion: Maintainer(hourly)"), and once more at 23:00 UTC from the older
-"continuous work + release gate" trigger. The Sensor fires daily at 21:00 UTC and the
+at :30 (trigger "Onion: Maintainer(hourly)"); the older daily "continuous work + release
+gate" trigger is disabled since 12-05. The Sensor fires daily at 21:00 UTC and the
 Strategist on Monday 00:00. All of them are in `list_triggers` now: until 12-05 the hourly
 Maintainer ran from a second account that the list did not show (129 episodes in W48, retro
 #3314). Trigger names that still say "1h" are stale. GUARDRAILS.md wins over anything in

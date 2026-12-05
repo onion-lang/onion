@@ -506,13 +506,6 @@ private[compiler] final class MethodBodySupport(
    *  assignment rule, as `new C[T](..)` applies it (#2677, #2840). A `List[Number]` is not a
    *  `List[T]`, and a primitive boxes to an `Integer`, which fits no abstract `T`. */
   private def superSlotFits(formal: Type, param: Term): Boolean = {
-    // A Java wildcard slot (`ArrayList(Collection<? extends E>)`) keeps the erased match it
-    // had before: inference cannot yet make `List::of()` a `Collection[T]` (#3017). Onion
-    // declares no wildcards, so every Onion-declared `List[T]` slot is still checked.
-    val javaWildcardSlot = formal match {
-      case ap: TypedAST.AppliedClassType => ap.typeArguments.exists(_.isInstanceOf[TypedAST.WildcardType])
-      case _ => false
-    }
     val primitiveIntoVar = param != null && param.`type` != null && param.`type`.isBasicType &&
       (formal match {
         case _: TypedAST.TypeVariableType => true
@@ -525,8 +518,20 @@ private[compiler] final class MethodBodySupport(
     def concreteSlotFits: Boolean =
       TypeCheckingHelpers.containsTypeVariable(formal) || param == null || param.`type` == null ||
         TypeRelations.isConstructorArgAssignable(formal, param.`type`, bodyContext.table)
-    formal == null || javaWildcardSlot ||
+    formal == null ||
       (!primitiveIntoVar && concreteSlotFits && AssignabilitySupport.typeVariableSlotFits(formal, param, bodyContext.table))
+  }
+
+  /** A Java wildcard slot read at its bounds, as the expected type for retyping an argument:
+   *  `Collection[? extends String]` expects a `Collection[String]`, so `[]` and `List::of()`
+   *  infer a `List[String]`, which the wildcard slot then accepts (#3171). */
+  private def wildcardsAtBounds(formal: Type): Type = formal match {
+    case ap: TypedAST.AppliedClassType if ap.typeArguments.exists(_.isInstanceOf[TypedAST.WildcardType]) =>
+      TypedAST.AppliedClassType(ap.raw, ap.typeArguments.toList.map {
+        case w: TypedAST.WildcardType => w.lowerBound.getOrElse(w.upperBound)
+        case t => t
+      })
+    case _ => formal
   }
 
   /** Checks the constructor that `extends C[T](..)` resolved against its type-variable slots.
@@ -553,7 +558,7 @@ private[compiler] final class MethodBodySupport(
           val retyped = params0.clone()
           misfits.foreach { i =>
             if !formals(i).isBasicType then
-              typing.withSuppressedReporting(typed(args(i), context, formals(i))).foreach { term =>
+              typing.withSuppressedReporting(typed(args(i), context, wildcardsAtBounds(formals(i)))).foreach { term =>
                 if term.`type` != null then retyped(i) = term
               }
           }

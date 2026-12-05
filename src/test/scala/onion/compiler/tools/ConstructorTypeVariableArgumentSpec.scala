@@ -609,4 +609,89 @@ class ConstructorTypeVariableArgumentSpec extends AbstractShellSpec {
       assert(result == Shell.Success("[1, 2][1.5][][][3, null][h][j]"), out)
     }
   }
+
+  // #3171: a Java wildcard slot (`ArrayList(Collection<? extends E>)`) was matched by erasure
+  // only, so `extends ArrayList[String](List::of(1, 2))` compiled and threw a
+  // ClassCastException at the first read. `new ArrayList[String](List::of(1, 2))` was E0021.
+  describe("a Java wildcard slot of a superclass constructor (#3171)") {
+    def rejected(header: String): Unit = {
+      val src =
+        s"""import { java.util.* }
+           |$header
+           |class Test {
+           |public:
+           |  static def main(args: String[]): String = "ran"
+           |}
+           |""".stripMargin
+      val (result, out) = run(src)
+      assert(result == Shell.Failure(-1), out)
+      assert(out.contains("E0021"), out)
+    }
+
+    it("rejects a List[Int] for ArrayList[String]") {
+      val src =
+        """import { java.util.* }
+          |class S extends ArrayList[String](List::of(1, 2)) {
+          |public:
+          |  def first(): String = get(0)
+          |}
+          |class Test {
+          |public:
+          |  static def main(args: String[]): String = new S().first()
+          |}
+          |""".stripMargin
+      val (result, out) = run(src)
+      assert(result == Shell.Failure(-1), out)
+      assert(out.contains("E0021"), out)
+      assert(!out.contains("cannot be cast"), out)
+    }
+
+    it("rejects a List[Object] variable, a Map of the wrong value type, a nested factory and an Int literal") {
+      rejected("val zs: List[Object] = [\"q\"]\nclass B extends ArrayList[String](zs) {}")
+      rejected("class B extends HashMap[String, Int](Map::of(\"a\", \"b\")) {}")
+      rejected("class B extends ArrayList[String](Collections::unmodifiableList(List::of(1))) {}")
+      rejected("class B extends ArrayList[String]([1, 2]) {}")
+    }
+
+    it("still accepts empty factories, empty and matching literals, and matching variables") {
+      val src =
+        """import { java.util.* }
+          |class A1 extends ArrayList[String](List::of()) {}
+          |class A2 extends ArrayList[String](Collections::emptyList()) {}
+          |class A3 extends ArrayList[String]([]) {}
+          |class A4 extends ArrayList[String](["x"]) {}
+          |class A5 extends ArrayList[Number](List::of(1, 2)) {}
+          |class A6(ys: List[String]) extends ArrayList[String](ys) {}
+          |class A7 extends HashMap[String, Int](Map::of("a", 1)) {}
+          |class A8[T] extends ArrayList[T](List::of()) {}
+          |class A9 extends TreeSet[String](List::of("b", "a")) {}
+          |class Test {
+          |public:
+          |  static def main(args: String[]): String =
+          |    "" + new A1().size() + new A2().size() + new A3().size() + new A4().size() +
+          |      new A5().size() + new A6(["q"]).size() + new A7().get("a") + new A8[String]().size() +
+          |      new A9().first()
+          |}
+          |""".stripMargin
+      val (result, out) = run(src)
+      assert(result == Shell.Success("00012110a"), out)
+    }
+
+    it("lets a list literal take its element type from a Collection or Iterable target") {
+      val src =
+        """import { java.util.* }
+          |class Test {
+          |public:
+          |  static def main(args: String[]): String {
+          |    val it: Iterable[Object] = ["a"]
+          |    val c: Collection[Int?] = [1, null]
+          |    val e: Iterable[String] = []
+          |    return "" + it.iterator().next() + c.size() + e.iterator().hasNext()
+          |  }
+          |}
+          |""".stripMargin
+      val (result, out) = run(src)
+      assert(result == Shell.Success("a2false"), out)
+    }
+  }
 }

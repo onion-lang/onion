@@ -2,7 +2,7 @@
 // and statistics. Exercises: ADT enum with case methods, records, classes,
 // pattern matching, closures, collection pipelines (map/filter/fold/find/
 // sortedBy), string interpolation with #{}, nullable types, foreach,
-// |> pipeline, Colls::concat, extension methods on JVal, recursive types.
+// |> pipeline, list +, extension methods on JVal, recursive types.
 
 class JField {
   val key: String
@@ -145,7 +145,7 @@ public:
             val combined = o.fields().filter { f ->
               p.fields().find { g -> g.key() == f.key() } == null
             }
-            new JObj(Colls::concat(combined, p.fields()))
+            new JObj(combined + p.fields())
           else: this
         }
       else: other
@@ -251,7 +251,7 @@ def main(): void {
   IO::println("\n=== |> pipeline ===")
   val scoreCount = scores.values()
     .map { v -> v.asNum() ?: 0.0 }
-    |> Colls::sumBy { n -> n as Double }
+    |> Stats::sum
   IO::println("score sum via |>: #{scoreCount}")
 
   IO::println("\n=== string interpolation ===")
@@ -269,7 +269,7 @@ def main(): void {
   IO::println("\n=== build array with range ===")
   var rangeArr: List[JVal] = []
   foreach i: Int in 1..5 {
-    rangeArr = Colls::concat(rangeArr, [num_(i.doubleValue())])
+    rangeArr = rangeArr + [num_(i.doubleValue())]
   }
   IO::println(arr(rangeArr).toJson())
 }

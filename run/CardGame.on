@@ -164,8 +164,8 @@ class Deck {
 public:
   def this {
     this.cards = new ArrayList[Object]()
-    foreach suit: Object in Colls::toList(Suit::values()) {
-      foreach rank: Object in Colls::toList(Rank::values()) {
+    foreach suit: Object in Suit::values().toList {
+      foreach rank: Object in Rank::values().toList {
         cards << new Card((suit as Suit), (rank as Rank))
       }
     }

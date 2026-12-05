@@ -262,7 +262,7 @@ def printAircraftUtilization(results: List[FlightResult]): void {
     val prevFuel: Double? = fuelMap.get(id)
     fuelMap.put(id, if prevFuel != null { prevFuel + fr.fuelL() } else { fr.fuelL() })
   }
-  val keys: List[String] = Colls::toList(countMap.keySet()).sortedBy { k: String -> k }
+  val keys: List[String] = countMap.keySet().toList.sortedBy { k: String -> k }
   foreach id: String in keys {
     val cnt: Int = (countMap.get(id) ?: 0)
     val fuel: Double = (fuelMap.get(id) ?: 0.0)
@@ -328,7 +328,7 @@ def printTopOrigins(results: List[FlightResult]): void {
     val prev: Int? = countMap.get(code)
     countMap.put(code, if prev != null { prev + 1 } else { 1 })
   }
-  val sortedKeys: List[String] = Colls::toList(countMap.keySet()).sortedBy { k: String ->
+  val sortedKeys: List[String] = countMap.keySet().toList.sortedBy { k: String ->
     0 - (countMap.get(k) ?: 0)
   }
   foreach code: String in sortedKeys {

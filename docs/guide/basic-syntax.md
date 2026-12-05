@@ -243,7 +243,7 @@ buffer[0] = "a"
 val length: Int = buffer.length   // .length, not .size — arrays are the Java type
 ```
 
-`Colls::toList(args)` crosses over from an array into list-land when you want the
+`args.toList` crosses over from an array into list-land when you want the
 pipelines back.
 
 ## Expressions

@@ -66,15 +66,15 @@ java Hello
 | `Calculator.on` | GUI calculator | Swing, event handling |
 | `Bean.on` | JavaBean pattern | Serialization, getters/setters |
 | `OrderReport.on` | Larger data pipeline | Records, enums, collection pipelines |
-| `DeptReport.on` | CSV group-by/aggregate pipeline | Csv, records, `Maps::groupBy`, Stats |
+| `DeptReport.on` | CSV group-by/aggregate pipeline | Csv, records, `groupBy`, Stats |
 | `ExprEval.on` | Expression evaluator | Interfaces, polymorphism |
 | `AdtExpr.on` | Expression evaluator, as an ADT enum | `enum` `case` cases, `select`, exhaustiveness |
 | `StatsApp.on` | Statistics processing | Generics, extension methods |
 | `TodoManager.on` | Task manager | Records, enums, extension methods |
 | `ShapeProcessor.on` | Geometry shapes | Inheritance, extension methods |
 | `TextAnalyzer.on` | Text statistics | String/List extension methods |
-| `WordStats.on` | Word-frequency text statistics | Strings, `Maps::countBy`, records |
-| `LogSummary.on` | Shape-first log analysis | `record ... from re"..."`, `Maps::countBy` |
+| `WordStats.on` | Word-frequency text statistics | Strings, `countBy`, records |
+| `LogSummary.on` | Shape-first log analysis | `record ... from re"..."`, `countBy` |
 | `ConfigApp.on` | CLI + config file | Args, YAML, `derive!(Yaml)` |
 | `JsonApiClient.on` | JSON + HTTP client | Http, Json, records |
 | `AsyncDownloader.on` | Concurrent futures | Future, do-notation |

@@ -69,12 +69,6 @@ val lengths = lines
   .map { s -> s.length() }       // [10, 11]
 ```
 
-The same helpers are available as plain static calls:
-
-```onion
-Colls::map(xs, (x: Integer) -> (x as Int) * 2)
-```
-
 Batching and windowing helpers chain the same way:
 
 ```onion
@@ -102,7 +96,7 @@ r.contains(3)   // true
 Pass a lambda where a `Comparator` is expected:
 
 ```onion
-val xs = Colls::mutableListOf(3, 1, 2)
+val xs = [3, 1, 2]
 Collections::sort(xs, (a, b) -> (a as Int) - (b as Int))
 ```
 

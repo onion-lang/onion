@@ -243,7 +243,7 @@ buffer[0] = "a"
 val length: Int = buffer.length   // 配列は .size ではなく .length
 ```
 
-パイプラインを使いたくなったら `Colls::toList(args)` でリストに渡せます。
+パイプラインを使いたくなったら `args.toList` でリストに渡せます。
 
 ## 式
 

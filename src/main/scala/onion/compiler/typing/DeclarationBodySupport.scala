@@ -143,8 +143,10 @@ private[compiler] final class DeclarationBodySupport(
             typing.kernelNodeOf[ClassDefinition](node).foreach { definition =>
               unitContext.currentDefinition = definition
               typing.find(definition.name).foreach(unitContext.currentMapper = _)
-              typing.mapFromExtensionReceiver(node.receiverType).foreach { receiverType =>
-                methodBodySupport.predefineExtensionDefaults(m, receiverType, definition)
+              typing.openTypeParams(unitContext.currentTypeParams ++ typeParams(node)) {
+                typing.mapFromExtensionReceiver(node.receiverType).foreach { receiverType =>
+                  methodBodySupport.predefineExtensionDefaults(m, receiverType, definition)
+                }
               }
             }
           }
@@ -317,9 +319,11 @@ private[compiler] final class DeclarationBodySupport(
     unitContext.currentDefinition = definition
     typing.find(definition.name).foreach(unitContext.currentMapper = _)
 
-    typing.mapFromExtensionReceiver(node.receiverType).foreach { receiverType =>
-      for (methodNode <- node.methods) {
-        methodBodySupport.processExtensionMethodDeclaration(methodNode, receiverType, definition)
+    typing.openTypeParams(unitContext.currentTypeParams ++ typing.declaredTypeParams_.getOrElse(node, Seq())) {
+      typing.mapFromExtensionReceiver(node.receiverType).foreach { receiverType =>
+        for (methodNode <- node.methods) {
+          methodBodySupport.processExtensionMethodDeclaration(methodNode, receiverType, definition)
+        }
       }
     }
   }

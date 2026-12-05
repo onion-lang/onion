@@ -1,0 +1,92 @@
+// The Onion prelude: extension methods written in Onion and shipped in onion.jar.
+// Every program sees them without an import. The build compiles this file with the
+// compiler it has just built (build.sbt, "prelude"); each `extension` block below
+// must be listed in PreludeExtensionContainers (ExtensionMethodFallbackSupport.scala).
+module onion.prelude
+
+extension onion.Range {
+  // Every n-th value of the range, starting with its first: (0..<10).step(3) is [0, 3, 6, 9].
+  def step(n: Int): List[Int] {
+    if n <= 0 { throw new IllegalArgumentException("step must be positive, but was " + n) }
+    val out: List[Int] = []
+    var i: Int = 0
+    foreach x in this {
+      if i % n == 0 { out.add(x) }
+      i += 1
+    }
+    return out
+  }
+}
+
+extension[K, V] Map[K, V] {
+  // The entries of the map, in its iteration order.
+  def toList(): List[Map.Entry[K, V]] {
+    val out: List[Map.Entry[K, V]] = []
+    foreach e in this.entrySet() { out.add(e) }
+    return out
+  }
+}
+
+extension Int[] {
+  def toList(): List[Int] {
+    val out: List[Int] = []
+    foreach x in this { out.add(x) }
+    return out
+  }
+}
+
+extension Long[] {
+  def toList(): List[Long] {
+    val out: List[Long] = []
+    foreach x in this { out.add(x) }
+    return out
+  }
+}
+
+extension Double[] {
+  def toList(): List[Double] {
+    val out: List[Double] = []
+    foreach x in this { out.add(x) }
+    return out
+  }
+}
+
+extension Float[] {
+  def toList(): List[Float] {
+    val out: List[Float] = []
+    foreach x in this { out.add(x) }
+    return out
+  }
+}
+
+extension Boolean[] {
+  def toList(): List[Boolean] {
+    val out: List[Boolean] = []
+    foreach x in this { out.add(x) }
+    return out
+  }
+}
+
+extension Char[] {
+  def toList(): List[Char] {
+    val out: List[Char] = []
+    foreach x in this { out.add(x) }
+    return out
+  }
+}
+
+extension Byte[] {
+  def toList(): List[Byte] {
+    val out: List[Byte] = []
+    foreach x in this { out.add(x) }
+    return out
+  }
+}
+
+extension Short[] {
+  def toList(): List[Short] {
+    val out: List[Short] = []
+    foreach x in this { out.add(x) }
+    return out
+  }
+}

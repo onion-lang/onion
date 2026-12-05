@@ -884,15 +884,23 @@ private[compiler] final class ExtensionMethodFallbackSupport(
 
   /** `extension List[Int]` and `extension List[String]` can both declare `describe`: a block
    *  whose type arguments differ from the receiver's own (`List[Int]`) is not a candidate
-   *  (#2457). A raw receiver type, or a different class, is not compared. */
+   *  (#2457). A raw receiver type, or a different class, is not compared. A type argument
+   *  that mentions a type parameter (`extension[T] List[T]`) is left to inference. */
   private def receiverArgumentsMatch(declared: Type, actual: ClassType): Boolean =
     (declared, actual) match {
       case (d: AppliedClassType, a: AppliedClassType) if d.raw.name == a.raw.name && d.typeArguments.length == a.typeArguments.length =>
         d.typeArguments.zip(a.typeArguments).forall { (x, y) =>
-          TypeRules.isSuperType(x, y) && TypeRules.isSuperType(y, x)
+          mentionsTypeVariable(x) || (TypeRules.isSuperType(x, y) && TypeRules.isSuperType(y, x))
         }
       case _ => true
     }
+
+  private def mentionsTypeVariable(tp: Type): Boolean = tp match {
+    case _: TypeVariableType => true
+    case a: AppliedClassType => a.typeArguments.exists(mentionsTypeVariable)
+    case a: ArrayType => mentionsTypeVariable(a.component)
+    case _ => false
+  }
 
   /** A `T[]` receiver cannot bind `T` to a primitive, as in Java (#2458), so a primitive
    *  array (`Int[]`) is matched only against a receiver of exactly its own array type. */
@@ -964,6 +972,13 @@ private[compiler] object ExtensionMethodFallbackSupport {
    *  shadows these rather than colliding as an ambiguity). Kept as an ordered `Seq`
    *  rather than a `Set` so that registration order -- and with it, which container
    *  wins an overlap -- stays defined. */
+  /** The containers of the `extension` blocks in `src/main/onion/onion/prelude/Prelude.on`:
+   *  extension methods written in Onion, compiled into `onion.jar` by the build and visible
+   *  to every program without an import. One name per block in that file. */
+  val PreludeExtensionContainers: Seq[String] =
+    Seq("onion_Range", "Map_K_V", "int_Array", "long_Array", "double_Array", "float_Array",
+      "boolean_Array", "char_Array", "byte_Array", "short_Array").map("onion.prelude.Extension$" + _)
+
   val BuiltinExtensionContainers: Seq[String] =
-    Seq("onion.Colls", "onion.Iterables", "onion.Maps", "onion.Strings", "onion.Sets", "onion.Hash", "onion.Codec", "onion.Text", "onion.Stats", "onion.Format")
+    Seq("onion.Colls", "onion.Iterables", "onion.Maps", "onion.Strings", "onion.Sets", "onion.Hash", "onion.Codec", "onion.Text", "onion.Stats", "onion.Format") ++ PreludeExtensionContainers
 }

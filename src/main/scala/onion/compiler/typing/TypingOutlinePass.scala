@@ -648,6 +648,11 @@ final class TypingOutlinePass(private val typing: Typing, private val unitContex
     // resolver rather than the declared (raw-banning) one. `mapFromExtensionReceiver`
     // (rather than plain `mapFrom`) adds a dedicated hint for `extension List[T] { ... }`,
     // where `T` is meant as a fresh type parameter -- `extension` has no such syntax.
+    // The block's own type parameters (`extension[K, V] Map[K, V]`) are in scope for the
+    // receiver type and for every method. Each method carries them in front of its own, so
+    // the receiver is argument 0 of a generic static method and a call infers them from it.
+    val blockTypeParams = declaredTypeParams_.getOrElseUpdate(node, createTypeParams(node.typeParameters))
+    openTypeParams(typeParams_ ++ blockTypeParams) {
     typing.mapFromExtensionReceiver(node.receiverType).foreach { receiverType =>
       // Get the FQCN for the receiver type (for extension method lookup).
       // Primitive receivers are registered under their boxed class name because
@@ -661,20 +666,22 @@ final class TypingOutlinePass(private val typing: Typing, private val unitContex
 
       // Process each method in the extension
       for (method <- node.methods) {
-        processExtensionMethodDeclaration(method, receiverType, receiverFqcn)
+        processExtensionMethodDeclaration(method, receiverType, receiverFqcn, blockTypeParams)
       }
 
       // Add default constructor to container class
       definition.addDefaultConstructor
+    }
     }
   }
 
   private def processExtensionMethodDeclaration(
     node: AST.MethodDeclaration,
     receiverType: Type,
-    receiverFqcn: String
+    receiverFqcn: String,
+    blockTypeParams: Seq[TypeParam]
   ): Unit = {
-    val methodTypeParams = createTypeParams(node.typeParameters)
+    val methodTypeParams = blockTypeParams ++ createTypeParams(node.typeParameters)
     declaredTypeParams_(node) = methodTypeParams
 
     openTypeParams(typeParams_ ++ methodTypeParams) {

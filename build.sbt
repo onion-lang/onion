@@ -187,6 +187,29 @@ lazy val onionSettings = Seq(
       (dir / "java" ** "*.java").get()
     }
   }.taskValue,
+  // The prelude: Onion source under src/main/onion, compiled by the compiler this build
+  // has just compiled, and shipped as class files in onion.jar. The compiler finds the
+  // classes on its own classpath and offers their `extension` methods to every program.
+  Compile / resourceGenerators += Def.task {
+    val analysis = (Compile / compile).value
+    val classes = (Compile / classDirectory).value
+    val deps = (Compile / dependencyClasspath).value.map(_.data).map(fileConverter.value.toPath).map(_.toFile)
+    val resources = (Compile / unmanagedResourceDirectories).value
+    val sources = ((baseDirectory.value / "src" / "main" / "onion") ** "*.on").get()
+    val out = (Compile / resourceManaged).value
+    val s = streams.value
+    IO.delete(out / "onion" / "prelude")
+    IO.createDirectory(out)
+    if (sources.nonEmpty) {
+      val exit = Fork.java(
+        ForkOptions().withOutputStrategy(OutputStrategy.LoggedOutput(s.log)),
+        "-cp" :: Path.makeString((classes +: resources) ++ deps) ::
+        "onion.tools.CompilerFrontend" :: "-d" :: out.getAbsolutePath :: sources.map(_.getAbsolutePath).toList
+      )
+      if (exit != 0) sys.error("compiling the Onion prelude failed")
+    }
+    (out ** "*.class").get()
+  }.taskValue,
   Compile / packageBin / packageOptions := {
     val main = (Compile / mainClass).value
     val opts = (Compile / packageBin / packageOptions).value

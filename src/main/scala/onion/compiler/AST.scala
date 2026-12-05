@@ -349,7 +349,9 @@ object AST {
    * @param receiverType The type being extended
    * @param methods Methods to add to the type
    */
-  case class ExtensionDeclaration(location: Location, receiverType: TypeNode, methods: List[MethodDeclaration]) extends Toplevel
+  case class ExtensionDeclaration(location: Location, receiverType: TypeNode, methods: List[MethodDeclaration],
+    /** The block's own type parameters (`extension[K, V] Map[K, V]`), in scope for the receiver type and every method. */
+    typeParameters: List[TypeParameter] = Nil) extends Toplevel
   /** `instance Trait[Type] { ... }`. Lowered in Rewriting to a class implementing
     * the trait interface; the type-class registry/singleton machinery is layered
     * on in later stages. */

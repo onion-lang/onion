@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/assets/onion-logo.svg" width="128" height="128" alt="Onion logo: a cut onion with a green spark at its core"></p>
+
 ## Onion — typed tools for a messy world [![Build Status](https://github.com/onion-lang/onion/actions/workflows/scala.yml/badge.svg?branch=main)](https://github.com/onion-lang/onion/actions)
 
 Onion is a statically typed language for turning messy external data into checked,

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="t">
+  <title id="t">Onion</title>
+  <defs>
+    <!-- dry outer skin: peach highlight, amber body, russet edge -->
+    <radialGradient id="skin" cx="0.36" cy="0.30" r="0.80">
+      <stop offset="0" stop-color="#F3CDA2"/>
+      <stop offset="0.45" stop-color="#DE9A5C"/>
+      <stop offset="1" stop-color="#B0652E"/>
+    </radialGradient>
+    <!-- cut flesh: white, a little green-yellow toward the skin -->
+    <radialGradient id="flesh" cx="0.5" cy="0.5" r="0.6">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#F1F2DC"/>
+    </radialGradient>
+    <path id="bulb" d="M128 58 C152 66 224 88 224 144 C224 192 182 222 128 222 C74 222 32 192 32 144 C32 88 104 66 128 58 Z"/>
+    <clipPath id="in"><use href="#bulb"/></clipPath>
+  </defs>
+
+  <!-- root tuft -->
+  <g stroke="#C8A06A" stroke-width="2.4" stroke-linecap="round" fill="none">
+    <path d="M122 220 L117 232"/><path d="M128 221 L128 235"/><path d="M134 220 L140 231"/>
+  </g>
+
+  <!-- dry papery neck -->
+  <path d="M114 66 C120 52 121 40 119 26 C126 32 129 34 136 24 C135 40 137 52 142 66 C133 60 123 60 114 66 Z" fill="#DDB988"/>
+  <path d="M127 62 C127 50 126 40 124 32 M132 62 C132 50 133 40 134 30" stroke="#B98A52" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+
+  <!-- skin with its veins running neck to root -->
+  <use href="#bulb" fill="url(#skin)"/>
+  <g clip-path="url(#in)" stroke="#A85D28" stroke-opacity="0.55" stroke-width="1.5" fill="none">
+    <path d="M128 58 C104 92 104 190 128 222"/><path d="M128 58 C152 92 152 190 128 222"/>
+    <path d="M128 58 C78 86 76 192 128 222"/><path d="M128 58 C178 86 180 192 128 222"/>
+    <path d="M128 58 C52 80 46 194 128 222"/><path d="M128 58 C204 80 210 194 128 222"/>
+    <path d="M128 58 C28 74 18 196 128 222"/><path d="M128 58 C228 74 238 196 128 222"/>
+  </g>
+
+  <!-- the cut face: white flesh, layer after layer -->
+  <g transform="translate(128 146)">
+    <use href="#bulb" fill="url(#flesh)" transform="scale(0.80) translate(-128 -146)"/>
+    <g fill="none" stroke="#CFD79C" stroke-width="3.2">
+      <use href="#bulb" transform="scale(0.63) translate(-128 -146)" stroke-width="3.6"/>
+      <use href="#bulb" transform="scale(0.46) translate(-128 -146)" stroke-width="4.6"/>
+      <use href="#bulb" transform="scale(0.29) translate(-128 -146)" stroke-width="6.5"/>
+    </g>
+  </g>
+
+  <!-- the core: a spark, in the green of a new shoot -->
+  <path d="M128 127 C130 139 134 143 146 145 C134 147 130 151 128 163 C126 151 122 147 110 145 C122 143 126 139 128 127 Z" fill="#8DB33A"/>
+</svg>

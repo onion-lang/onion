@@ -1,0 +1,40 @@
+name: dependabot-auto-merge
+
+# Asks GitHub to merge a Dependabot pull request once its required checks are green.
+# It only *requests* the merge: the risk gate still computes the tier from the diff, so a
+# Dependabot PR that touches anything above `risk:low` waits for the panel like any other.
+# The request is made only after the VS Code extension builds, because no other check
+# builds `vscode-onion`.
+on: pull_request
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  build-extension:
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'onion-lang/onion'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: vscode-onion
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run compile
+      - run: npm run lint
+
+  auto-merge:
+    needs: build-extension
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Request auto-merge
+        run: gh pr merge --auto --merge "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,14 @@
+# Dependabot opens security updates only (no version updates: the limit below is 0).
+# All security updates of one directory arrive as one pull request instead of one each.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/vscode-onion"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+    groups:
+      vscode-onion-security:
+        applies-to: security-updates
+        patterns:
+          - "*"

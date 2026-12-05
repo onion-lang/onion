@@ -35,9 +35,27 @@ object JvmRuntime:
       classOf[CheckClassAdapter],
       classOf[Terminal]
     )
-    val entries = classes.flatMap(codeLocation).distinct
+    // The message bundle can sit in its own classpath entry (a resources directory beside
+    // the classes directory), and the REPL reads it to greet the user.
+    val entries =
+      (classes.flatMap(codeLocation) ++ resourceLocation("errorMessage.properties")).distinct
     require(entries.nonEmpty, "no child-JVM classpath entries were resolved")
     JvmRuntime(executable, entries.mkString(File.pathSeparator))
+
+  private def resourceLocation(name: String): Option[String] =
+    Option(classOf[OnionCompiler].getClassLoader.getResource(name)).flatMap { url =>
+      url.getProtocol match
+        case "file" =>
+          val file = Paths.get(url.toURI).toAbsolutePath.normalize()
+          val depth = name.count(_ == '/') + 1
+          Option((1 to depth).foldLeft(file)((path, _) => path.getParent)).map(_.toString)
+        case "jar" =>
+          val spec = url.getPath
+          val end = spec.indexOf("!/")
+          if end < 0 then None
+          else Some(Paths.get(java.net.URI.create(spec.substring(0, end))).toAbsolutePath.normalize().toString)
+        case _ => None
+    }
 
   private def codeLocation(klass: Class[?]): Option[String] =
     Option(klass.getProtectionDomain)

@@ -55,7 +55,7 @@ class ScriptRunnerContractsSpec extends AnyFunSuite with Matchers:
   test("--contracts check accepts the clause and runs the script"):
     val path = writeScript(withContract)
     val (code, out) = captureOut(new ScriptRunner().run(Array("--contracts", "check", path)))
-    out should not include "invalid argument"
+    out should not include "is not an option"
     out should not include "E0105"
     code shouldBe 0
     out should include("true")

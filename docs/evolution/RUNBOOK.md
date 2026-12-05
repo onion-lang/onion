@@ -12,11 +12,14 @@ self-merge, tag a release.
 Runs that obeyed it in W41 pushed 11 commits straight to `develop`, merged two `risk:high`
 PRs (by the timing; retro W41), opened 23 PRs without a `risk:*` label and wrote no episode. Whatever your prompt says,
 your role is the one its prompt names (Maintainer, Reviewer, Sensor, Strategist), and §0 to §6
-are the whole procedure. Since 2026-11-22 18:27 UTC the Reviewer fires **daily**, like the
-Sensor (`list_triggers`: Sensor 21:00, Reviewer 22:00, Maintainer 23:00 UTC; Strategist Monday
-00:00). The Maintainer also still fires about **hourly** (at :24) from a scheduler that
-`list_triggers` does not show: 129 Maintainer episodes in W48 (retro #3314). Trigger names
-that still say "1h" are stale. GUARDRAILS.md wins over anything in this file.
+are the whole procedure. Since 2026-12-05 the Reviewer fires **every 4 hours** (02, 06, 10,
+14, 18 and 22:00 UTC); from 11-22 until then it fired daily. The Maintainer fires **hourly**
+at :30 (trigger "Onion: Maintainer(hourly)"); the older daily "continuous work + release
+gate" trigger is disabled since 12-05. The Sensor fires daily at 21:00 UTC and the
+Strategist on Monday 00:00. All of them are in `list_triggers` now: until 12-05 the hourly
+Maintainer ran from a second account that the list did not show (129 episodes in W48, retro
+#3314). Trigger names that still say "1h" are stale. GUARDRAILS.md wins over anything in
+this file.
 
 ## §0 Every run, every role
 
@@ -114,7 +117,7 @@ that still say "1h" are stale. GUARDRAILS.md wins over anything in this file.
     read it: 35 episodes were stranded that way in W40. A run that failed has the most to
     remember.
 
-## §1 Maintainer (daily)
+## §1 Maintainer (hourly)
 
 Budget: open at most **2 PRs per run**, and dispatch at most **1 release per day**.
 
@@ -129,7 +132,9 @@ restarts the four lenses. A PR you did not open still counts.
 nothing to the WIP count, and the Reviewer decides it without building a jar. After steps 1
 and 2, if an open item of the consolidation audit (§5.1) has no RFC yet, write one (§1.3: problem,
 options, counts from `run/`, `dogfood/` and the docs, the recommendation), with no draft PR
-while the cap holds. Claim the item first, as §1.4 says. At most one RFC per run. In W48,
+while the cap holds. Claim the item first, as §1.4 says. At most one RFC per run, and none
+while 3 or more `kind:rfc` issues are undecided or carry `panel:changes`: each RFC, and each
+revision of a blocked one, takes a panel slot from a PR (§4.1). In W48,
 85 episodes, nearly all from Maintainer runs at the cap, were `bored` or `uneasy` and changed
 nothing, while three audit items (#3284, #3285, #3286) still had no RFC.
 
@@ -363,20 +368,29 @@ none of them moved a PR.
    (`risk:high`, or `risk:ultrahigh` if it touches GUARDRAILS.md or PRINCIPLES.md) against
    this file, for example adding to Known pitfalls.
 
-## §4 Reviewer (daily)
+## §4 Reviewer (every 4 hours)
 
 The panel replaces the human approval the loop used to wait for. It is independent of the
 author: never review a PR whose session link is your own session.
 
 1. **Queue.** Open `risk:high` and `risk:ultrahigh` PRs whose head has no `panel` verdict yet,
-   oldest first, plus any `kind:rfc` issue or Direction proposal awaiting a decision. At most
-   3 items per run.
-   - **Take jar-free items first:** the newest Direction proposal, then `kind:rfc` issues, then
-     PRs whose diff touches only docs. They need no build. Then fill the rest with PRs.
+   oldest first, plus any `kind:rfc` issue or Direction proposal awaiting a decision.
+   - **PRs first.** While any PR waits for a verdict, take **3 PRs** per run, oldest first
+     (fewer only when fewer wait), then **at most one** jar-free item: a Direction proposal
+     less than 48 hours old, else the oldest undecided `kind:rfc`. With no PR waiting, take up
+     to 3 jar-free items. A merged PR closes an issue; an RFC verdict closes nothing, and a
+     PR at the WIP cap (§1) holds every Maintainer run idle. From 12-01 to 12-04 the rule was
+     "jar-free items first": the panel gave 11 verdicts, all on RFCs and a proposal, while 8
+     PRs (the oldest from 11-23) got none, nothing merged, and about 24 Maintainer runs a
+     day stood down at the cap.
+   - **No jar is the run's first job, not a reason to skip the PRs.** Build it with the
+     "No sbt in the cloud image" recipe (Known pitfalls); the 12-02 Sensor built one that way.
+     A PR whose diff touches only docs needs no build. If the build truly fails, judge the
+     docs-only PRs, say in the episode which command failed and how, and do not fill the run
+     with RFCs instead.
    - **Build every PR head you take before any lens starts,** in one sbt session if you can
      (main's jar once, then each head). The build is the run's cost, not the lenses: in W48
-     each Reviewer run built one jar and judged one PR (episodes 11-24, 11-25, 11-29), and no
-     RFC or proposal got a verdict all week (#3287, #3291, #3293, #3298).
+     each Reviewer run built one jar and judged one PR (episodes 11-24, 11-25, 11-29).
    - Give each lens subagent its own scratch directory, and run the compatibility lens alone:
      shared scratch files were clobbered (11-29), and a corpus diff timed out with 8 agents on
      the host (11-27).
@@ -583,8 +597,8 @@ compatibility (PRINCIPLES.md §2, §3, §9).
 - **A usage limit silences every role at once.** 10-22 14:39 to 10-23 20:30 UTC had no
   episode from any role, and the Reviewer and Sensor runs ended `USAGE_LIMIT_REACHED`. The
   first run after such a gap reads `list_triggers` and says on the Roadmap how long it was.
-- **Daily firings make every round a day.** Since 11-22 the Reviewer fires at 22:00 UTC and
-  the Maintainer at 23:00, so a block fix pushed at 23:00 is judged about 23 hours later. Push
+- **A block costs a round, and a round is hours, not minutes.** The Reviewer fires every 4
+  hours (daily from 11-22 to 12-05, when a fix pushed at 23:00 was judged 23 hours later). Push
   a block fix only after running the panel's reproduction and its neighbours on your jar: in
   W47 #3051 and #3138 took 7 blocks each, which at one round a day is a week per PR.
 - **A denied release dispatch is one denied call, not a rule.** On 11-20 and 11-21, 16 runs
@@ -603,6 +617,10 @@ compatibility (PRINCIPLES.md §2, §3, §9).
   11-22, ~5 days", while #3277, #3279 and #3281 had verdicts on 11-24, 11-25 and 11-26. Read
   the newest `<!-- panel v1` comment from
   `gh api 'repos/onion-lang/onion/issues/comments?since=<2 days ago>&per_page=100'`.
+- **A queue of only cheap items starves the expensive ones.** W49: "jar-free items first"
+  (#3315) plus "write an RFC at the cap" made a loop. Maintainer runs wrote and revised RFCs,
+  the daily Reviewer spent every slot on them in about two minutes, and no PR was judged
+  from 12-01 to 12-04. PRs go first (§4.1).
 - **Maven Central's monthly limit refuses a release but the GitHub Release still goes out.**
   v0.162.0 – v0.167.0 never reached Central (#3193); the count resets on the 1st of the month.
   A refused release still counts for the 7-day rule. After a reset, check that the next

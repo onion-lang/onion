@@ -280,5 +280,76 @@ class IneffectiveTailRecursiveWarningSpec extends AnyFunSpec {
       assert(w16.forall(_.message.contains("non-group methods: a(String)")),
         s"the overload must be told apart from the group member a(Int): ${w16.map(_.message)}")
     }
+  
+    describe("a tail call to an annotated method through another object (#3257)") {
+      def w16(src: String) = {
+        val result = compileWarnings(src)
+        assert(!result.hasErrors, result.diagnostics)
+        result.diagnostics.warnings.filter(_.category.code == "W0016")
+      }
+
+      it("warns when every group call goes through a call's result") {
+        val ws = w16(
+          """
+            |class M {
+            |public:
+            |  def this { }
+            |  static def mk(): M { return new M() }
+            |private:
+            |  @TailRecursive def a(n: Int): Int {
+            |    if n <= 0 { return 0 }
+            |    return mk().b(n - 1)
+            |  }
+            |  @TailRecursive def b(n: Int): Int {
+            |    if n <= 0 { return 1 }
+            |    return mk().a(n - 1)
+            |  }
+            |}
+            |""".stripMargin)
+        assert(ws.map(_.message).exists(_.contains("'a'")), ws.map(_.message))
+        assert(ws.map(_.message).exists(_.contains("'b'")), ws.map(_.message))
+        assert(ws.forall(_.message.contains("another object")), ws.map(_.message))
+      }
+
+      it("warns for a call through a field (`next!!.sum2(..)`)") {
+        val ws = w16(
+          """
+            |class Node {
+            |  val next: Node?
+            |  val v: Int
+            |public:
+            |  def this(v: Int, n: Node?) { this.v = v; next = n }
+            |private:
+            |  @TailRecursive def sum(acc: Long): Long { if next == null { return acc + v }
+            |    return next!!.sum2(acc + v) }
+            |  @TailRecursive def sum2(acc: Long): Long { if next == null { return acc + v }
+            |    return next!!.sum(acc + v) }
+            |}
+            |""".stripMargin)
+        assert(ws.size == 2, ws.map(_.message))
+      }
+
+      it("stays silent for a call through another object to a method without the annotation") {
+        val ws = w16(
+          """
+            |class P {
+            |  val peer: P?
+            |public:
+            |  def this { peer = null }
+            |  def other(n: Int): Int = n
+            |private:
+            |  @TailRecursive def a(n: Int): Int {
+            |    if n <= 0 { return 0 }
+            |    return a(n - 1)
+            |  }
+            |  @TailRecursive def b(n: Int): Int {
+            |    if n <= 0 { return 0 }
+            |    return peer!!.other(n)
+            |  }
+            |}
+            |""".stripMargin)
+        assert(ws.isEmpty, ws.map(_.message))
+      }
+    }
   }
 }

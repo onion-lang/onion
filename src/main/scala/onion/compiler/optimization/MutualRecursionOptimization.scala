@@ -127,6 +127,14 @@ class MutualRecursionOptimization(config: CompilerConfig)
       }
     }
 
+    // A tail call to an annotated method through another object stays an ordinary
+    // call: only calls on `this` become jumps (#3251). The annotation promised a
+    // loop, so say it did not get one (#3257).
+    annotatedMethods.foreach { method =>
+      val foreign = TailCallGraphAnalysis.findForeignTailCalls(method).filter(c => annotatedMethods.exists(_ eq c))
+      if (foreign.nonEmpty) reportForeignReceiver(classDef, method, foreign)
+    }
+
     if (mutualGroups.isEmpty) {
       return classDef // No mutual recursion detected
     }
@@ -288,6 +296,14 @@ class MutualRecursionOptimization(config: CompilerConfig)
         s"deep recursion between these methods can still overflow the JVM stack"
       warnings += CompileWarning(sourceFile, method.location, WarningCategory.IneffectiveTailRecursive, message)
     }
+  }
+
+  private def reportForeignReceiver(classDef: ClassDefinition, method: MethodDefinition, callees: Set[MethodDefinition]): Unit = {
+    val sourceFile = Option(classDef.getSourceFile).getOrElse("")
+    val names = callees.toSeq.map(_.name).distinct.sorted.mkString(", ")
+    val message = s"method '${method.name}' is annotated @TailRecursive but its tail call to $names goes through " +
+      s"another object, not `this`, so it stays an ordinary call; deep recursion can still overflow the JVM stack"
+    warnings += CompileWarning(sourceFile, method.location, WarningCategory.IneffectiveTailRecursive, message)
   }
 
   private def reportLoneIneffective(classDef: ClassDefinition, method: MethodDefinition): Unit = {

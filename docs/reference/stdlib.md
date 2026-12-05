@@ -2107,7 +2107,8 @@ Text::wrap("吾輩は猫である。名前はまだ無い。", 10)
 ```
 
 Closing punctuation (`。`, `」`) never starts a line, and an opening bracket (`「`)
-never ends one.
+never ends one. Korean separates words with spaces, so a Korean word is never split:
+`Text::wrap("나는 학교에 갑니다", 10)` is `["나는", "학교에", "갑니다"]`.
 
 Each is also a builtin extension method on its receiver (`String` for
 `wrap`/`indent`/`dedent`, `List` for `table`):

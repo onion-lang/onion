@@ -31,5 +31,8 @@ class HttpResponseAccessorsSpec extends AbstractShellSpec {
     it("the fields still work") {
       assert(eval("""return "" + r.status + r.body""") == Shell.Success("201made"))
     }
+    it("prints its status and body size, not an object address (#3301)") {
+      assert(eval("""return "" + r""") == Shell.Success("Http.Response(201, 4 bytes)"))
+    }
   }
 }

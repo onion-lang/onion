@@ -286,7 +286,9 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
         fieldAccess |= Opcodes.ACC_ENUM
       val fieldType = asmType(field.`type`)
       val fieldSignature = GenericSignatureEncoder.fieldSignature(field.`type`)
-      cw.visitField(fieldAccess, field.name, fieldType.getDescriptor, fieldSignature, null)
+      val fv = cw.visitField(fieldAccess, field.name, fieldType.getDescriptor, fieldSignature, null)
+      OnionSignature.emitField(fv, field.`type`)
+      fv.visitEnd()
     
     // Generate constructors (not for interfaces)
     if !classDef.isInterface then
@@ -333,7 +335,7 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
       GenericSignatureEncoder.methodSignature(ctor.typeParameters, ctor.arguments, BasicType.VOID)
     val access = toAsmModifier(ctor.modifier) | (if ctor.isVararg then Opcodes.ACC_VARARGS else 0)
     val gen = MethodEmitter.newGenerator(cw, access, "<init>", AsmType.VOID_TYPE, argTypes, signature = ctorSignature)
-    NullabilityMetadata.emitParameters(gen, ctor.arguments)
+    OnionSignature.emitMethod(gen, ctor.arguments, BasicType.VOID)
 
     // Emit line number for constructor declaration
     if ctor.location != null then
@@ -474,6 +476,7 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
     // Just visit the method without any code (abstract method needs visitEnd but no code)
     val mv = cw.visitMethod(access, node.name, desc, methodSignature, exceptions)
     NullabilityMetadata.emitParameters(mv, node.arguments, dictionaryCount(node))
+    OnionSignature.emitMethod(mv, node.arguments, node.returnType)
     emitContract(mv, node)
     mv.visitEnd()
 
@@ -547,6 +550,7 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
       GenericSignatureEncoder.methodSignature(node.typeParameters, node.arguments, node.returnType)
     val gen = MethodEmitter.newGenerator(cw, access, node.name, returnType, argTypes, exceptions, methodSignature)
     NullabilityMetadata.emitParameters(gen, node.arguments, dictionaryCount(node))
+    OnionSignature.emitMethod(gen, node.arguments, node.returnType)
     emitContract(gen, node)
 
     // Bounds for every LocalVariableTable entry. Marked before anything else is emitted,

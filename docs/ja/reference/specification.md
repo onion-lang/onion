@@ -735,6 +735,83 @@ rest コレクタは `List[String]` とも書けます
 （`def main(files: List[String])` はすべての引数を受け取ります）。
 既定値は付けられません。位置が違うもの・既定値付きのものは E0095 です。
 
+## クラスファイル
+
+### OnionSignature 属性
+
+コンパイル済みのクラスは nullable 型を保ちます。戻り値型・パラメータ・フィールド・
+型引数の `T?` は、別のコンパイルがクラスファイルを読んでも `T?` のままです。
+
+```onion
+// Lib.on。先に `onionc -d out Lib.on` でコンパイルします
+class Lib {
+public:
+  static def maybe(s: String): String? = if s == "" { null } else { s }
+}
+```
+
+```onion
+// use.on。`-classpath out` を付けて実行します
+println(Lib::maybe("a").length())   // E0070。1 回のコンパイルと同じです
+```
+
+JVM のディスクリプタと `Signature` 属性は `T?` を表せません。
+そこでコンパイラは `OnionSignature` という名前のクラスファイル属性を書きます。
+
+- **場所:** メソッド、コンストラクタ、フィールドに付きます。
+- **条件:** メンバーの型に `?` が現れるときだけ書きます。それ以外のメンバーには付きません。
+- **内容:** シグネチャ文字列を UTF-8 で書きます。属性全体がこの文字列です。
+  定数プールのインデックスは含みません。
+
+文字列は、バージョン、コロン、メンバーの型の順です。
+
+```
+OnionSignature ::= Version ':' ( MethodType | Type )
+Version        ::= digit+
+MethodType     ::= '(' Type* ')' Type
+Type           ::= '?' NonNull | NonNull
+NonNull        ::= Primitive | 'V' | 'N' | ClassType | TypeVariable | ArrayType
+Primitive      ::= 'Z' | 'B' | 'S' | 'C' | 'I' | 'J' | 'F' | 'D'
+ClassType      ::= 'L' BinaryName ( '<' TypeArgument+ '>' )? ';'
+TypeVariable   ::= '!'? 'T' Name ';'
+ArrayType      ::= '[' Type
+TypeArgument   ::= '*' | '+' Type | '-' Type | Type
+```
+
+| 表記 | 意味 |
+|------|------|
+| 型の前の `?` | nullable（`T?`） |
+| `Z B S C I J F D` | `Boolean Byte Short Char Int Long Float Double` |
+| `V`、`N` | `void`、`Nothing` |
+| `Lpkg/Outer$Inner;` | クラス。JVM の内部名で書きます |
+| クラス名の後の `<...>` | 型引数 |
+| `TName;` | 型変数。前に `!` があれば non-null に狭めた型です |
+| `[` | 配列の 1 次元 |
+| `*`、`+T`、`-T` | ワイルドカード `?`、`? extends T`、`? super T` |
+
+`?`・`!`・`N` を除けば、JVM のシグネチャと同じ文法です。`?I` は `Int?` です。
+
+| 宣言 | 属性の文字列 |
+|------|--------------|
+| `def maybe(s: String): String?` | `1:(Ljava/lang/String;)?Ljava/lang/String;` |
+| `def f(xs: List[String?], n: Int): Map[String, T?]?` | `1:(Ljava/util/List<?Ljava/lang/String;>;I)?Ljava/util/Map<Ljava/lang/String;?TT;>;` |
+| `var note: String?` | `1:?Ljava/lang/String;` |
+
+バージョンは `1` です。古いリーダーが読めない変更をするときは、番号を変えます。
+
+**フォールバック規則。** 次のすべてを満たすときだけ、属性がメンバーの型になります。
+
+1. 文字列を構文解析でき、バージョンが既知である。
+2. 文字列中のクラスと型変数がすべて解決できる。
+3. 型を消去した結果が、メンバーのディスクリプタと一致する。
+
+満たさないときは、ディスクリプタと `Signature` からメンバーを読みます。
+これは Java のクラスを読むときと同じです。不正な属性でコンパイルが失敗することはありません。
+
+古い Onion コンパイラが書いたクラスファイルには、この属性がありません。
+その nullable パラメータは、当時のコンパイラが書いたパラメータ注釈
+`onion.internal.Nullable` から今も読み取ります。
+
 ## 警告
 
 `--warn off|on|error` でレベルを設定します。`--Wno codes` で特定の警告を抑制します。

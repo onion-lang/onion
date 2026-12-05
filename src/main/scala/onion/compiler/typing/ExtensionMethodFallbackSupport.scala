@@ -544,7 +544,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
       }
     }
 
-    val candidates = collectExtensionMethods(targetType, name, isBoxedPrimitive(target)).filter(_.arguments.length == args.length)
+    val candidates = collectExtensionMethods(targetType, name, isBoxedPrimitive(target)).filter(m => m.arguments.length - dictionaryCount(m) == args.length)
     if (candidates.isEmpty) arrayAsList(node, target, targetType, context) match {
       case Some((listTarget, listType)) =>
         break(tryExtensionMethodCallBidirectional(node, listTarget, listType, context, expected, untypedClosureIndices))
@@ -555,8 +555,10 @@ private[compiler] final class ExtensionMethodFallbackSupport(
     def attemptRanked(extMethod: ExtensionMethodDefinition): Option[(Term, Array[Type], Array[Type])] = {
       val container = extMethod.containerClass
       val receiverType = staticReceiver(target, extMethod).`type`
+      // A `[T: Trait]` method carries one trailing dictionary per constraint after its
+      // real parameters; they are filled after inference, not by the call (#3225).
       val statics = container.methods(name).filter { m =>
-        Modifier.isStatic(m.modifier) && m.arguments.length == args.length + 1 &&
+        Modifier.isStatic(m.modifier) && m.arguments.length == args.length + 1 + dictionaryCount(m) &&
           receiverKindMatches(m.arguments(0), receiverType)
       }
       // The static that implements this very overload, when the container has one with its
@@ -603,10 +605,13 @@ private[compiler] final class ExtensionMethodFallbackSupport(
             val staticArgs = Array(staticReceiver(target, extMethod)) ++ finalArgs
             val finalSubst = GenericMethodTypeArguments.infer(typing, node, method, staticArgs, classSubst, expected)
             val finalExpectedArgs = TypeSubst.paramArgs(method, classSubst, finalSubst)
-            calls.processParamsWithExpected(node, staticArgs, finalExpectedArgs).map { finalParams =>
+            calls.processParamsWithExpected(node, staticArgs, finalExpectedArgs).flatMap { processed =>
+              val slots = processed ++ new Array[Term](dictionaryCount(method))
+              calls.injectDictionaries(node, method, slots, classSubst, finalSubst, context)
+            }.map { finalParams =>
               val call = new CallStatic(container, method, finalParams)
               (TypeSubst.withCast(call, TypeSubst.result(method.returnType, classSubst, finalSubst)),
-                finalExpectedArgs.drop(1), finalArgs.map(_.`type`))
+                finalExpectedArgs.slice(1, args.length + 1), finalArgs.map(_.`type`))
             }
           }
         }
@@ -765,6 +770,8 @@ private[compiler] final class ExtensionMethodFallbackSupport(
   /** A parameter a lambda can be passed to (rule 1 on #2447): an Onion function type,
    *  `Object`, a type variable, or an interface with one abstract method (not counting
    *  `Object`'s). Never a primitive, an array, a class, or an interface like `List`. */
+  private def dictionaryCount(m: Method): Int = m.typeParameters.map(_.constraints.length).sum
+
   private def isLambdaSlot(param: Type): Boolean = param match {
     case _: TypeVariableType => true
     case ct: ClassType =>

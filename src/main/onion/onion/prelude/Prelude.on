@@ -27,6 +27,93 @@ extension[K, V] Map[K, V] {
   }
 }
 
+// What a Set can do beyond java.util.Set. A result set keeps the receiver's iteration
+// order. `containsAll` and `forEach` are java.util.Set's own methods.
+extension[T] Set[T] {
+  // The elements as an unmodifiable list, in iteration order.
+  def toList(): List[T] = Collections::unmodifiableList(new ArrayList[T](this))
+
+  // Every element of either set; unmodifiable.
+  def union(other: Set[T]): Set[T] {
+    val out: Set[T] = new LinkedHashSet[T](this)
+    out.addAll(other)
+    return Collections::unmodifiableSet(out)
+  }
+
+  // The elements that are in both sets; unmodifiable.
+  def intersection(other: Set[T]): Set[T] {
+    val out: Set[T] = new LinkedHashSet[T](this)
+    out.retainAll(other)
+    return Collections::unmodifiableSet(out)
+  }
+
+  // The elements that are not in `other`; unmodifiable.
+  def difference(other: Set[T]): Set[T] {
+    val out: Set[T] = new LinkedHashSet[T](this)
+    out.removeAll(other)
+    return Collections::unmodifiableSet(out)
+  }
+
+  // The elements that are in exactly one of the two sets: the receiver's first.
+  def symmetricDifference(other: Set[T]): Set[T] {
+    val out: Set[T] = new LinkedHashSet[T]()
+    foreach x in this { if !other.contains(x) { out.add(x) } }
+    foreach x in other { if !this.contains(x) { out.add(x) } }
+    return out
+  }
+
+  // True if every element is in `other`.
+  def isSubsetOf(other: Set[T]): Boolean = other.containsAll(this)
+
+  // True if every element of `other` is in the receiver.
+  def isSupersetOf(other: Set[T]): Boolean = this.containsAll(other)
+
+  // True if the two sets share no element.
+  def isDisjoint(other: Set[T]): Boolean {
+    foreach x in this { if other.contains(x) { return false } }
+    return true
+  }
+
+  // The distinct results of `f`, in the order they first appear.
+  def map[R](f: T -> R): Set[R] {
+    val out: Set[R] = new LinkedHashSet[R]()
+    foreach x in this { out.add(f(x)) }
+    return out
+  }
+
+  // The elements `p` accepts.
+  def filter(p: T -> Boolean): Set[T] {
+    val out: Set[T] = new LinkedHashSet[T]()
+    foreach x in this { if p(x) { out.add(x) } }
+    return out
+  }
+
+  // How many elements `p` accepts.
+  def count(p: T -> Boolean): Int {
+    var n: Int = 0
+    foreach x in this { if p(x) { n += 1 } }
+    return n
+  }
+
+  // True if `p` accepts at least one element.
+  def any(p: T -> Boolean): Boolean {
+    foreach x in this { if p(x) { return true } }
+    return false
+  }
+
+  // True if `p` accepts every element; true for an empty set.
+  def all(p: T -> Boolean): Boolean {
+    foreach x in this { if !p(x) { return false } }
+    return true
+  }
+
+  // The first element `p` accepts, or null.
+  def find(p: T -> Boolean): T {
+    foreach x in this { if p(x) { return x } }
+    return null
+  }
+}
+
 extension Int[] {
   def toList(): List[Int] {
     val out: List[Int] = []

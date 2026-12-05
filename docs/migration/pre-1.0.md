@@ -1027,3 +1027,30 @@ println(a())   // Before: 200. Now: 100, as when a() is declared below f
 - **Still fine:** a named call below its callee, and a call with positional arguments only.
 - **No `onion migrate` rule:** the silent case is found only by resolving the call the old
   way, and only you know which overload you meant. The table shows each edit.
+
+## `onion.Sets` is removed; call the method on the set
+
+A `Set`'s methods are written in Onion now, and the Java class `onion.Sets` is gone (#3320).
+
+```onion
+val u = Sets::union(a, b)              // Before. Now: a compile error
+val u = a.union(b)                     // Now
+```
+
+- **What you see:** a compile error at every `Sets::` call.
+- **To update:** write `Sets::name(a, ...)` as `a.name(...)`. Three calls have no receiver:
+
+| Before | Now |
+|--------|-----|
+| `Sets::of(1, 2, 3)` | `Set::of(1, 2, 3)` or `[1, 2, 3].toSet()` (both unmodifiable) |
+| `Sets::newSet[Int]()` | `new HashSet[Int]()` (`new LinkedHashSet[Int]()` to keep insertion order) |
+| `Sets::fromList(xs)` | `xs.toSet()` (unmodifiable; `new LinkedHashSet[Int](xs)` for a mutable copy) |
+
+- **Unmodifiable results:** `a.union(b)`, `a.intersection(b)`, `a.difference(b)` and
+  `a.toList()` return unmodifiable collections, as those calls already did. The `Sets::`
+  forms returned mutable ones. Copy the result when you need to change it:
+  `new LinkedHashSet[Int](a.union(b))`.
+- **`null`:** `Sets::` read a `null` set as an empty set. A method call on `null` throws
+  `NullPointerException`.
+- **`a.containsAll(b)` and `a.forEach(f)`** are the JDK's own methods, as before.
+- **No `onion migrate` rule.**

@@ -57,7 +57,7 @@ class StaticImportLambdaSpec extends AbstractShellSpec {
       val result = run(
         """import {
           |  onion.Maps::*
-          |  onion.Sets::*
+          |  onion.Colls::*
           |}
           |class T {
           |public:

@@ -50,34 +50,34 @@ class StdlibMethodChainSpec extends AbstractShellSpec {
     }
   }
 
-  describe("Set method chaining (Sets extension)") {
+  describe("Set method chaining (the prelude's Set extension)") {
     it("chains filter and map on a set (returning a Set)") {
       runInt(
-        "val s = onion.Sets::of(1, 2, 3, 4)\n" +
+        "val s = [1, 2, 3, 4].toSet\n" +
         "return s.filter { x -> (x as Int) > 1 }.map { x -> (x as Int) * 2 }.size()",
         Shell.Success(3))
     }
 
     it("set algebra reads as methods") {
       runInt(
-        "val a = onion.Sets::of(1, 2, 3, 4)\n" +
-        "val b = onion.Sets::of(3, 4, 5)\n" +
+        "val a = [1, 2, 3, 4].toSet\n" +
+        "val b = [3, 4, 5].toSet\n" +
         "return a.union(b).size() + a.intersection(b).size() + a.symmetricDifference(b).size()",
         Shell.Success(10))
     }
 
     it("set relations chain as booleans") {
       runInt(
-        "val a = onion.Sets::of(1, 2, 3, 4)\n" +
-        "val sub = if onion.Sets::of(1, 2).isSubsetOf(a) { 1 } else { 0 }\n" +
-        "val dis = if a.isDisjoint(onion.Sets::of(9)) { 10 } else { 0 }\n" +
+        "val a = [1, 2, 3, 4].toSet\n" +
+        "val sub = if [1, 2].toSet.isSubsetOf(a) { 1 } else { 0 }\n" +
+        "val dis = if a.isDisjoint([9].toSet) { 10 } else { 0 }\n" +
         "return sub + dis",
         Shell.Success(11))
     }
 
     it("a typed-lambda set.map resolves to the Set overload") {
       runInt(
-        "val s = onion.Sets::of(1, 2, 3)\n" +
+        "val s = [1, 2, 3].toSet\n" +
         "return s.map((x: Int) -> x * 2).size()",
         Shell.Success(3))
     }

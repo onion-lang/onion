@@ -138,7 +138,7 @@ val name: String? = ages.firstKey()   // K is String
 - `extension[T] List[T]` beside `extension List[Int]` makes a call on a `List[Int]`
   ambiguous (E0006), as `extension List` beside it does.
 
-Three extension methods ship with Onion and need no import. They are written in Onion
+These extension methods ship with Onion and need no import. They are written in Onion
 (`src/main/onion/onion/prelude/Prelude.on`):
 
 | Call | Result |
@@ -146,6 +146,7 @@ Three extension methods ship with Onion and need no import. They are written in 
 | `(0..<10).step(3)` | `[0, 3, 6, 9]`: every n-th value of a range |
 | `m.toList` on a `Map[K, V]` | `List[Map.Entry[K, V]]`, in the map's order |
 | `arr.toList` on an `Int[]`, `Double[]`, ... | `List[Int]`, `List[Double]`, ... |
+| `a.union(b)`, `a.filter { ... }`, ... on a `Set[T]` | see [Set Methods](../reference/stdlib.md#set-methods) |
 
 An `extension` of your own with the same name takes precedence over them.
 

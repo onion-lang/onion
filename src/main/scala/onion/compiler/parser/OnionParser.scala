@@ -806,6 +806,7 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
 
   private def extensionDecl(): AST.ExtensionDeclaration = {
     val t = expect(K.K_EXTENSION)
+    val tparams = if (kind(1) == K.LBRACKET) typeParams() else Nil
     val receiver = typ()
     expect(K.LBRACE)
     val methods = new ArrayBuffer[AST.MethodDeclaration]()
@@ -814,7 +815,7 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
       methods += methodDecl(mset)
     }
     expect(K.RBRACE)
-    AST.ExtensionDeclaration(p(t), receiver, methods.toList)
+    AST.ExtensionDeclaration(p(t), receiver, methods.toList, tparams)
   }
 
   private def instanceDecl(): AST.InstanceDeclaration = {

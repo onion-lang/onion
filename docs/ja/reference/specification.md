@@ -472,6 +472,15 @@ extension String {
 }
 ```
 
+ブロックは、キーワードの直後で型パラメータを宣言できます。型パラメータは、レシーバーの型と
+すべてのメソッドで使えます。呼び出しでは、レシーバーから推論されます。
+
+```onion
+extension[T extends Comparable[T]] List[T] {
+  def biggest(): T { ... }
+}
+```
+
 ### 型エイリアス
 
 ```onion

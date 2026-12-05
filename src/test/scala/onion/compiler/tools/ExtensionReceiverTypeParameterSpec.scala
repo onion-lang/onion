@@ -6,18 +6,10 @@ import onion.tools.Shell
 import java.io.StringReader
 
 /**
- * `extension List[T] { ... }` mirrors `class Box[T]`/`record R[T]` syntax as if
- * `T` were a fresh type parameter for the extension, but `extension_decl` (the
- * grammar production) has no leading `[T]` parameter list at all -- `T` is just
- * an ordinary, here-unresolvable type reference. The receiver as a whole then
- * failed to resolve with only the generic `[E0003] type List[T] is not found.
- * Check spelling or add an import.`, which is actively misleading: `List` is a
- * perfectly well-known type, so "check spelling" sends the reader looking in
- * the wrong place. `extension List { ... }` (raw, erasure-based, applying to
- * every instantiation) and `extension List[Int] { ... }` (one concrete
- * instantiation) are the two real options (`ExtensionGenericParamNameSpec`
- * already covers the latter working). This adds a dedicated hint naming both,
- * found while probing the compiler for gaps.
+ * `extension List[T] { ... }` uses `T` without declaring it. An `extension` block
+ * declares its type parameters after the keyword (`extension[T] List[T] { ... }`),
+ * so here `T` is an ordinary type reference that does not resolve: E0003, with a
+ * hint that shows where the declaration goes.
  */
 class ExtensionReceiverTypeParameterSpec extends AbstractShellSpec {
   private def newConfig: CompilerConfig = CompilerConfig(Seq("."), null, "UTF-8", "", 10)
@@ -52,12 +44,12 @@ class ExtensionReceiverTypeParameterSpec extends AbstractShellSpec {
       }
     }
 
-    it("hints at `extension List { ... }` / `extension List[Int] { ... }` instead of just 'check spelling'") {
+    it("hints at `extension[T] List[T] { ... }` / `extension List[Int] { ... }` instead of just 'check spelling'") {
       compile(src) match {
         case CompilationOutcome.Failure(errors) =>
           val messages = errors.map(_.message)
           assert(
-            messages.exists(_.contains("extension List")),
+            messages.exists(m => m.contains("extension[T] List[T]") && m.contains("extension List[Int]")),
             s"expected a hint naming `extension List { ... }`/`extension List[Int] { ... }`, got: $messages"
           )
         case other => fail(s"expected a compile failure, got: $other")

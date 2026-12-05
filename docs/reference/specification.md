@@ -501,6 +501,15 @@ extension String {
 }
 ```
 
+A block may declare type parameters after the keyword; they are in scope for the
+receiver type and every method, and are inferred from the receiver at a call:
+
+```onion
+extension[T extends Comparable[T]] List[T] {
+  def biggest(): T { ... }
+}
+```
+
 ### Type Aliases
 
 ```onion

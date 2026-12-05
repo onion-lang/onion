@@ -5,7 +5,8 @@ import onion.tools.Shell
 import java.io.StringReader
 
 /**
- * The builtin array pipelines (`map`, `filter`, `toList`, ...) take a `T[]`, which a
+ * `toList` is the exception: the prelude has one for each primitive array.
+ * The other builtin array pipelines (`map`, `filter`, ...) take a `T[]`, which a
  * primitive array (`Int[]`) cannot be, as in Java. A call on one is a single E0005,
  * not an E0000 reading "type Int[] is expected, but type Int[] is used" (#2458).
  */
@@ -29,8 +30,8 @@ class PrimitiveArrayPipelineSpec extends AbstractShellSpec {
       assert(errorCodes("val b = new Double[2]\nIO::println(b.filter { x -> x > 0.0 })\n") == Seq(Some("E0005")))
     }
 
-    it("toList is one E0005") {
-      assert(errorCodes("val b = new Int[2]\nIO::println(b.toList())\n") == Seq(Some("E0005")))
+    it("toList compiles: the prelude copies a primitive array into a List") {
+      assert(errorCodes("val b = new Int[2]\nIO::println(b.toList())\n") == Seq())
     }
   }
 
@@ -52,11 +53,11 @@ class PrimitiveArrayPipelineSpec extends AbstractShellSpec {
     }
 
     it("is left out for Char[], which has no Arrays::stream") {
-      val msg = errors("val b = new Char[2]\nIO::println(b.toList())\n").map(_.message).mkString
+      val msg = errors("val b = new Char[2]\nIO::println(b.map { x -> x })\n").map(_.message).mkString
       assert(!msg.contains("Arrays::stream"))
     }
 
-    for (elem <- Seq("Char", "Short", "Float", "Byte", "Boolean"); call <- Seq("map { x -> x }", "filter { x -> true }", "toList()"))
+    for (elem <- Seq("Char", "Short", "Float", "Byte", "Boolean"); call <- Seq("map { x -> x }", "filter { x -> true }"))
       it(s"is a copy into a List, never `wait`, for $elem[].$call") {
         val errs = errors(s"val b = new $elem[2]\nIO::println(b.$call)\n")
         assert(errs.map(_.errorCode) == Seq(Some("E0005")))

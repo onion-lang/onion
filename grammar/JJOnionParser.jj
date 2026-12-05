@@ -1642,11 +1642,12 @@ AST.ExtensionDeclaration extension_decl() : {
   AST.MethodDeclaration method;
   ArrayBuffer<AST.MethodDeclaration> methods = new ArrayBuffer<AST.MethodDeclaration>();
   int mset = 0;
+  List<AST.TypeParameter> tparams = scala.collection.immutable.List$.MODULE$.<AST.TypeParameter>empty();
 }{
-  t="extension" receiverType=type() "{"
+  t="extension" [tparams=type_params()] receiverType=type() "{"
     ({mset = 0;} [mset=modifiers()] method=method_decl(mset) {append(methods, method);})*
   "}" {
-    return new AST.ExtensionDeclaration(p(t), receiverType, toList(methods));
+    return new AST.ExtensionDeclaration(p(t), receiverType, toList(methods), tparams);
   }
 }
 

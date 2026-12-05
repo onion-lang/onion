@@ -17,7 +17,8 @@ public final class Text {
      * columns wide, counted as {@link #table} counts them (a full-width character
      * takes two). Lines break at spaces, and also before or after a full-width
      * character, so Japanese or Chinese text with no spaces wraps too; no space is
-     * added at such a break. Closing punctuation ({@code 。、」）}) never starts a
+     * added at such a break. Korean separates words with spaces, so a run of Hangul
+     * is never split. Closing punctuation ({@code 。、」）}) never starts a
      * line and an opening bracket ({@code 「（}) never ends one. A piece that cannot
      * be broken and is wider than {@code width} still occupies its own line.
      * Existing newlines are treated as hard breaks. Returns the wrapped lines.
@@ -83,19 +84,24 @@ public final class Text {
         List<String> pieces = new ArrayList<>();
         StringBuilder cur = new StringBuilder();
         boolean curWide = false;
+        boolean curHangul = false;
         boolean glueNext = false;
         for (int i = 0; i < word.length(); ) {
             int cp = word.codePointAt(i);
             i += Character.charCount(cp);
             boolean wide = isWide(cp);
+            boolean hangul = isHangul(cp);
             boolean breakHere = cur.length() > 0 && (wide || curWide)
-                && !glueNext && !isZeroWidth(cp) && NO_LINE_START.indexOf(cp) < 0;
+                && !(hangul && curHangul) && !glueNext && !isZeroWidth(cp) && NO_LINE_START.indexOf(cp) < 0;
             if (breakHere) {
                 pieces.add(cur.toString());
                 cur = new StringBuilder();
             }
             cur.appendCodePoint(cp);
-            if (!isZeroWidth(cp)) curWide = wide;
+            if (!isZeroWidth(cp)) {
+                curWide = wide;
+                curHangul = hangul;
+            }
             glueNext = NO_LINE_END.indexOf(cp) >= 0 || cp == 0x200D;
         }
         if (cur.length() > 0) pieces.add(cur.toString());
@@ -187,6 +193,11 @@ public final class Text {
             w += isWide(cp) ? 2 : 1;
         }
         return w;
+    }
+
+    /** Korean puts spaces between words, so Hangul breaks only there (CSS keep-all). */
+    private static boolean isHangul(int cp) {
+        return Character.UnicodeScript.of(cp) == Character.UnicodeScript.HANGUL;
     }
 
     private static boolean isZeroWidth(int cp) {

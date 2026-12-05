@@ -86,7 +86,7 @@ java Hello
 | `PrimitivePredicate.on` | プリミティブ述語によるフィルタリング | `java.util.function.Predicate[Int]`、`removeIf` |
 | `PrimitiveFunctionalInterfaces.on` | プリミティブ型のJava関数型インターフェース | プリミティブ型引数を持つ `Predicate`、`Supplier`、`Function` |
 | `SortWithPrimitiveComparator.on` | プリミティブ比較器によるソート | `java.util.Comparator[Int]`、プリミティブなラムダのブリッジ |
-| `CollectionUtilities.on` | Map/listのユーティリティ | `onion.Maps`、`onion.Iterables`、カスタムソート |
+| `CollectionUtilities.on` | Map/listのユーティリティ | `Map` のメソッド（`mapValues`）、カスタムソート |
 | `FizzBuzz.on` | 定番のFizzBuzz | ループ、剰余、条件分岐 |
 | `Fibonacci.on` | 再帰版と反復版のフィボナッチ数列 | 再帰、ループ、`Timing` |
 | `DataClass.on` | レコードの `equals`/`hashCode`/`copy` デモ | レコード、`toString`、`copy` |

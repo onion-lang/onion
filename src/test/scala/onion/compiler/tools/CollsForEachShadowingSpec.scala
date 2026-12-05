@@ -14,10 +14,9 @@ import onion.tools.Shell
  * to `Consumer` the same way it converts to `onion.Colls::forEach`'s
  * `Function1`, so `xs.forEach(action)` always reaches the *native*
  * `Iterable.forEach`, never `onion.Colls::forEach` -- the same shadowing
- * pattern already documented for `Maps::forEach`
- * (`MapsForEachShadowingSpec`).
+ * pattern as a `Map`'s `forEach` (`PreludeMapSpec`).
  *
- * Unlike that one, though, the shadowing hides no null-safety gap:
+ * The shadowing hides no null-safety gap:
  * `onion.Colls::forEach` performs no null check at all (a plain
  * `for (T element : list)` loop), so calling it *directly* on a null
  * platform `List` also throws `NullPointerException`, the same as the

@@ -27,7 +27,7 @@ class ArrayExtensionNoClosureSpec extends AbstractShellSpec {
 
     it("a split result flows into the collection pipeline via toList") {
       runInt(
-        "val freq = onion.Maps::countBy(Strings::words(\"the fox the dog the\").toList(), (w: String) -> w)\n" +
+        "val freq = Strings::words(\"the fox the dog the\").toList().countBy((w: String) -> w)\n" +
         "return freq.get(\"the\") as Int",
         Shell.Success(3))
     }

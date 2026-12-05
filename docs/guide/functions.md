@@ -146,6 +146,8 @@ These extension methods ship with Onion and need no import. They are written in 
 | `(0..<10).step(3)` | `[0, 3, 6, 9]`: every n-th value of a range |
 | `m.toList` on a `Map[K, V]` | `List[Map.Entry[K, V]]`, in the map's order |
 | `arr.toList` on an `Int[]`, `Double[]`, ... | `List[Int]`, `List[Double]`, ... |
+| `m.mapValues { ... }`, `m.filter { k, v -> ... }`, ... on a `Map[K, V]` | see [Map Methods](../reference/stdlib.md#map-methods) |
+| `xs.groupBy { ... }`, `xs.countBy { ... }` on a `List[T]` | a `Map` from each key to its elements, or to their count |
 | `a.union(b)`, `a.filter { ... }`, ... on a `Set[T]` | see [Set Methods](../reference/stdlib.md#set-methods) |
 
 An `extension` of your own with the same name takes precedence over them.

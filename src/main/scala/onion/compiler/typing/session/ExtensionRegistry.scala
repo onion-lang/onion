@@ -17,7 +17,7 @@ final class ExtensionRegistry {
 
   /**
    * User-declared extensions first, then the process-wide builtin layer. The builtins
-   * (Colls, Iterables, Maps, ...) are the same for every compilation, since their classes
+   * (Colls, Iterables, Strings, ...) are the same for every compilation, since their classes
    * come from the shared class table; computing them once and reading them here replaces a
    * reflective scan of ten stdlib classes that used to run on every compile that touched
    * an extension. Ordering is unchanged: builtins were appended lazily after the outline

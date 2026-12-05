@@ -116,6 +116,8 @@ Onionには、importなしで使える次の拡張メソッドが付いていま
 | `(0..<10).step(3)` | `[0, 3, 6, 9]`：範囲のn個ごとの値 |
 | `Map[K, V]` の `m.toList` | `List[Map.Entry[K, V]]`（マップの順序のまま） |
 | `Int[]`、`Double[]` などの `arr.toList` | `List[Int]`、`List[Double]` など |
+| `Map[K, V]` の `m.mapValues { ... }`、`m.filter { k, v -> ... }` など | [Map のメソッド](../reference/stdlib.md#map-のメソッド)を参照 |
+| `List[T]` の `xs.groupBy { ... }`、`xs.countBy { ... }` | キーごとの要素、またはその個数を持つ `Map` |
 | `Set[T]` の `a.union(b)`、`a.filter { ... }` など | [Set のメソッド](../reference/stdlib.md#set-のメソッド)を参照 |
 
 同じ名前の `extension` を自分で書くと、そちらが優先されます。

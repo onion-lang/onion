@@ -1054,3 +1054,37 @@ val u = a.union(b)                     // Now
   `NullPointerException`.
 - **`a.containsAll(b)` and `a.forEach(f)`** are the JDK's own methods, as before.
 - **No `onion migrate` rule.**
+
+## `onion.Maps` is removed; call the method on the map
+
+A `Map`'s methods are written in Onion now, and the Java class `onion.Maps` is gone (#3320).
+
+```onion
+val big = Maps::filter(m, (k: String, v: Int) -> v > 1)   // Before. Now: a compile error
+val big = m.filter { k, v -> v > 1 }                      // Now
+```
+
+- **What you see:** a compile error at every `Maps::` call.
+- **To update:** write `Maps::name(m, ...)` as `m.name(...)`, and `Maps::groupBy(xs, f)` /
+  `Maps::countBy(xs, f)` as `xs.groupBy(f)` / `xs.countBy(f)`. One call has no receiver:
+
+| Before | Now |
+|--------|-----|
+| `Maps::newMap()` | `[:]` with a declared type: `val m: Map[String, Int] = [:]` |
+
+- **Four calls return something else than the `Maps::` form did.** The method calls
+  themselves are unchanged: they already returned this.
+
+| Before | Now | Difference |
+|--------|-----|------------|
+| `Maps::keys(m)` | `m.keys()` | unmodifiable list, was mutable |
+| `Maps::mapValues(m, f)` | `m.mapValues(f)` | unmodifiable map, was mutable |
+| `Maps::groupBy(xs, f)` | `xs.groupBy(f)` | unmodifiable map of unmodifiable lists, was mutable |
+| `Maps::values(m)` | `m.values()` | `java.util.Map`'s live view, was a mutable list |
+
+  Copy the result when you need to change it: `new LinkedHashMap[String, Int](m.mapValues(f))`,
+  `new ArrayList[Int](m.values())`.
+- **`null`:** `Maps::` read a `null` map or list as an empty one. A method call on `null`
+  throws `NullPointerException`, and so does a `null` argument to `merge` or `mergeWith`.
+- **`m.getOrDefault(k, d)`, `m.values()` and `m.forEach(f)`** are the JDK's own methods, as before.
+- **No `onion migrate` rule.**

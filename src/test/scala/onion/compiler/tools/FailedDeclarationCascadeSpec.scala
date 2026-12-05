@@ -75,4 +75,36 @@ class FailedDeclarationCascadeSpec extends AnyFunSpec {
       assert(errors("val ok = [1, 2].size\nprintln(ok)\nprintln(ok + 1)\n").isEmpty)
     }
   }
+
+  describe("a foreach over a value whose type failed (#3321)") {
+    it("reports the root cause once, not the loop variable as undeclared") {
+      val messages = errors(
+        """val dir = Files::noSuchMethod("probe")
+          |val rows = file(dir + "/a.csv").csvRows()
+          |foreach r in rows { IO::println(r["n"]) }
+          |""".stripMargin)
+      assert(messages.length == 1, messages.mkString("; "))
+      assert(messages.head.contains("noSuchMethod"), messages.head)
+    }
+
+    it("stays silent when the collection expression itself fails") {
+      val messages = errors(
+        """val xs = [1, 2, 3]
+          |foreach x in xs.noSuchMethod() { println(x) }
+          |""".stripMargin)
+      assert(messages.length == 1, messages.mkString("; "))
+    }
+
+    it("stays silent for an annotated loop variable whose type is unknown") {
+      val messages = errors(
+        """foreach x: NoSuchType in [1, 2] { println(x) }
+          |""".stripMargin)
+      assert(messages.length == 1, messages.mkString("; "))
+    }
+
+    it("still reports a misspelled loop variable") {
+      val messages = errors("foreach x in [1, 2] { println(y) }\n")
+      assert(messages.exists(_.contains("y")), messages.mkString("; "))
+    }
+  }
 }

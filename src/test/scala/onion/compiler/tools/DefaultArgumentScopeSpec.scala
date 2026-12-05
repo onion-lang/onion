@@ -266,5 +266,25 @@ class DefaultArgumentScopeSpec extends AbstractShellSpec {
         """)
       assert(Shell.Success("6,2") == result)
     }
+
+    it("shares a var a closure captures and the block reassigns (#3308)") {
+      val result = run(
+        """
+          |class Test {
+          |public:
+          |  static def u(n: Int = { var a = 1
+          |    val f: () -> Int = () -> { a = a * 10; a }
+          |    f()
+          |    a + f() }): Int = n
+          |  static def w(x: Int, n: Int = { var a = x
+          |    a++
+          |    val g: () -> Int = () -> a
+          |    a = a + 100
+          |    g() }): Int = n
+          |  static def main(args: String[]): String = u() + "," + w(1)
+          |}
+        """)
+      assert(Shell.Success("110,102") == result)
+    }
   }
 }

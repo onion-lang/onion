@@ -66,15 +66,15 @@ java Hello
 | `Calculator.on` | GUI電卓 | Swing、イベント処理 |
 | `Bean.on` | JavaBeanパターン | シリアライズ、getter/setter |
 | `OrderReport.on` | より大きなデータパイプライン | レコード、enum、コレクションパイプライン |
-| `DeptReport.on` | CSVのグループ集計パイプライン | Csv、レコード、`Maps::groupBy`、Stats |
+| `DeptReport.on` | CSVのグループ集計パイプライン | Csv、レコード、`groupBy`、Stats |
 | `ExprEval.on` | 式評価器 | インターフェース、多態性 |
 | `AdtExpr.on` | 式評価器（ADT enumとして実装） | `enum` の `case`、select、網羅性検査 |
 | `StatsApp.on` | 統計処理 | ジェネリクス、拡張メソッド |
 | `TodoManager.on` | タスク管理 | レコード、enum、拡張メソッド |
 | `ShapeProcessor.on` | 図形ジオメトリ | 継承、拡張メソッド |
 | `TextAnalyzer.on` | テキスト統計 | 文字列/リストの拡張メソッド |
-| `WordStats.on` | 単語頻度のテキスト統計 | 文字列、`Maps::countBy`、レコード |
-| `LogSummary.on` | shape-firstなログ分析 | `record ... from re"..."`、`Maps::countBy` |
+| `WordStats.on` | 単語頻度のテキスト統計 | 文字列、`countBy`、レコード |
+| `LogSummary.on` | shape-firstなログ分析 | `record ... from re"..."`、`countBy` |
 | `ConfigApp.on` | CLI + 設定ファイル | 引数、YAML、`derive!(Yaml)` |
 | `JsonApiClient.on` | JSON + HTTPクライアント | Http、Json、レコード |
 | `AsyncDownloader.on` | 並行Future | Future、do記法 |

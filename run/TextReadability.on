@@ -206,9 +206,9 @@ analyzer.summary()
 IO::println("\n=== Word-frequency breakdown (Legal contract) ===")
 val legalWords = LEGAL.toLowerCase().split("[^a-z]+").toList()
                      .filter { w -> (w as String).length() > 2 }
-val freq = Maps::countBy(legalWords) { w -> w }
+val freq = legalWords.countBy { w -> w }
 record WordCount(word: String, count: Int)
-val wcs = Maps::toList(freq) { k, v -> new WordCount(k as String, v as Int) }
+val wcs = freq.toList { k, v -> new WordCount(k as String, v as Int) }
 val top10 = wcs.sortedByDescending { x -> (x as WordCount).count() }
                .filter { x -> (x as WordCount).count() > 1 }
 IO::println("  Repeated words:")

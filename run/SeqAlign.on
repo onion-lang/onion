@@ -101,7 +101,7 @@ def needlemanWunsch(a: String, b: String, scheme: ScoringScheme): AlignResult {
   }
 
   val alnLen: Int = alnA.length()
-  val matches: Int = Colls::range(0, alnLen)
+  val matches: Int = (0..<alnLen)
     .filter { k -> alnA.charAt(k) == alnB.charAt(k) && alnA.charAt(k) != '-' }
     .size
   val identity: Double = (matches as Double) / (alnLen as Double)
@@ -171,7 +171,7 @@ def smithWaterman(a: String, b: String, scheme: ScoringScheme): AlignResult {
   }
 
   val alnLen: Int = alnA.length()
-  val matches: Int = Colls::range(0, alnLen)
+  val matches: Int = (0..<alnLen)
     .filter { k -> alnA.charAt(k) == alnB.charAt(k) && alnA.charAt(k) != '-' }
     .size
   val identity: Double = if alnLen == 0 { 0.0 } else {

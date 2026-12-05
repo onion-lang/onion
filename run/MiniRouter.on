@@ -166,8 +166,8 @@ class Router {
   var notFoundCount: Int
 public:
   def this {
-    this.routes = Colls::mutableListOf[Object]()
-    this.log = Colls::mutableListOf[String]()
+    this.routes = []
+    this.log = []
     this.requestCount = 0
     this.errorCount = 0
     this.notFoundCount = 0

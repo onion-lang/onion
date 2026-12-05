@@ -335,7 +335,7 @@ def main(args: String[]): void {
   val byType: Map[String, List[Column]] =
     allCols.groupBy { c: Column -> c.dataType().sqlName().replaceAll("\\(.*", "") }
   val sortedTypeKeys: List[String] =
-    Colls::toList(byType.keySet()).sortedBy { k: String -> 0 - byType[k].size }
+    byType.keySet().toList.sortedBy { k: String -> 0 - byType[k].size }
   foreach typeName: String in sortedTypeKeys {
     println("  #{typeName.padEnd(15)} #{byType[typeName].size}")
   }

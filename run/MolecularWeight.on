@@ -269,7 +269,7 @@ IO::println("")
 // ─── Element statistics ───────────────────────────────────────────────────────
 
 IO::println("=== Periodic Table Subset Statistics ===")
-val allElements = Colls::toList(Element::values())
+val allElements = Element::values().toList
 val metals    = allElements.filter { e -> (e as Element).isMetal() }
 val halogens  = allElements.filter { e -> (e as Element).isHalogen() }
 val nobleGases= allElements.filter { e -> (e as Element).isNobleGas() }

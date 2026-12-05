@@ -198,7 +198,7 @@ public:
     IO::println("┌" + hr + "┐")
     IO::println("│        METRICS BOARD REPORT" + 25.repeat(" ") + "│")
     IO::println("├" + hr + "┤")
-    val names: List[String] = Colls::toList(this.series.keySet())
+    val names: List[String] = this.series.keySet().toList
     foreach n: String in names {
       val ms: MetricSeries = this.series[n] as MetricSeries
       val avg: Double = ms.average.rounded(2)
@@ -273,7 +273,7 @@ IO::println("Roundtrip: " + (back == pt))
 // ── pipeline + aggregate demo ─────────────────────────────────────────────────
 IO::println("")
 IO::println("Series summary:")
-val names2: List[String] = Colls::toList(board.series.keySet())
+val names2: List[String] = board.series.keySet().toList
 foreach sname: String in names2 {
   val ms2: MetricSeries = board.series[sname] as MetricSeries
   val sd: Double = ms2.stddev.rounded(3)

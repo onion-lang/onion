@@ -199,7 +199,7 @@ def section(title: String): void {
 }
 
 def printCounts(m: Map[String, Int], pad: Int): void {
-  val keys: List[String] = m.keySet() |> Colls::toList
+  val keys: List[String] = m.keySet().toList
   foreach k: String in keys {
     IO::println("  " + k.padRight(pad) + " " + (m[k] as Int).pad(4))
   }

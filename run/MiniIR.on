@@ -53,7 +53,7 @@ public:
   def vars(): List[String] = select this {
     case c is Const: []
     case v is Var:   [v.name()]
-    case b is BinOp: Colls::concat(b.left().vars(), b.right().vars()).distinct()
+    case b is BinOp: (b.left().vars() + b.right().vars()).distinct()
   }
 
   def isConst(): Boolean = select this {
@@ -224,7 +224,7 @@ public:
 
     // Collect all variables used (to the right of =), including final uses
     foreach i: Instr in instrs {
-      live = Colls::concat(live, i.uses())
+      live = live + i.uses()
     }
     live = live.distinct()
 

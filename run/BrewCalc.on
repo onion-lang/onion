@@ -297,7 +297,7 @@ allYeasts.add(new Yeast("LondonAle3", YeastFamily::Ale,   0.73))
 allYeasts.add(new Yeast("WLP830",     YeastFamily::Lager, 0.76))
 allYeasts.add(new Yeast("WLP650",     YeastFamily::Brett, 0.85))
 
-val grouped = Colls::groupBy(allYeasts, (y: Yeast) -> y.family().toString())
+val grouped = allYeasts.groupBy { y -> y.family().toString() }
 foreach (familyName, members) in grouped {
   val mList = members as List[Object]
   IO::println("  " + familyName + " (" + mList.size() + " yeast(s)):")

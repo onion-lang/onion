@@ -60,12 +60,6 @@ val lengths = lines
   .map { s -> s.length() }       // [10, 11]
 ```
 
-静的呼び出し形式でも使えます：
-
-```onion
-Colls::map(xs, (x: Integer) -> (x as Int) * 2)
-```
-
 バッチ分割・ウィンドウ化のヘルパーも同様にチェインできます：
 
 ```onion
@@ -93,7 +87,7 @@ r.contains(3)  // true
 `Comparator` が期待される箇所にラムダを渡せます：
 
 ```onion
-val xs = Colls::mutableListOf(3, 1, 2)
+val xs = [3, 1, 2]
 Collections::sort(xs, (a, b) -> (a as Int) - (b as Int))
 ```
 

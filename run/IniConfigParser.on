@@ -380,7 +380,7 @@ public:
   def allSections(): List[Object] {
     val seen: LinkedHashSet[Object] = new LinkedHashSet()
     foreach e: Object in entries { seen.add((e as ConfigEntry).section()) }
-    return Colls::toList(seen)
+    return seen.toList
   }
 
   def keysIn(section: String): List[Object] =
@@ -534,7 +534,7 @@ def main(): void {
   val entries: List[Object]     = parser.parse()
   val parseErrs: List[Object]   = parser.parseErrors()
 
-  val allErrors: List[Object]   = Colls::concat(lexErrs, parseErrs)
+  val allErrors: List[Object]   = lexErrs + parseErrs
   val store: ConfigStore = new ConfigStore(entries)
   val report: ConfigReport = new ConfigReport(store, allErrors)
 

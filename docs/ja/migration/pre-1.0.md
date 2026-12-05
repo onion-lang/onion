@@ -895,3 +895,26 @@ println(a())   // 以前: 200。現在: 100（a() を f の下に書いたとき
 - **今までどおり動くもの:** 呼び出し先より下にある名前付きの呼び出しと、位置引数だけの呼び出しです。
 - **`onion migrate` の規則はありません:** 黙って結果が変わる呼び出しは、以前の方法で解決しないと見つかりません。
   また、どの多重定義のつもりかは書いた人にしか分かりません。表に各書き換えを示します。
+
+## `onion.Sets` は削除されました。メソッドは Set に対して呼びます
+
+`Set` のメソッドは Onion で書かれるようになりました。Java のクラス `onion.Sets` はなくなりました（#3320）。
+
+```onion
+val u = Sets::union(a, b)              // 以前。現在: コンパイルエラー
+val u = a.union(b)                     // 現在
+```
+
+- **表示されるもの:** `Sets::` の呼び出しごとに、コンパイルエラーが出ます。
+- **直し方:** `Sets::name(a, ...)` を `a.name(...)` と書きます。レシーバのない呼び出しが三つあります。
+
+| 以前 | 現在 |
+|--------|-----|
+| `Sets::of(1, 2, 3)` | `Set::of(1, 2, 3)` または `[1, 2, 3].toSet()`（どちらも変更不可） |
+| `Sets::newSet[Int]()` | `new HashSet[Int]()`（挿入順を保つなら `new LinkedHashSet[Int]()`） |
+| `Sets::fromList(xs)` | `xs.toSet()`（変更不可。変更可能なコピーは `new LinkedHashSet[Int](xs)`） |
+
+- **変更不可の結果:** `a.union(b)`、`a.intersection(b)`、`a.difference(b)`、`a.toList()` は変更不可のコレクションを返します。これらの呼び出しは以前からそうでした。`Sets::` の形は変更可能なものを返していました。結果を変更したいときはコピーします: `new LinkedHashSet[Int](a.union(b))`。
+- **`null`:** `Sets::` は `null` の Set を空の Set として扱っていました。`null` に対するメソッド呼び出しは `NullPointerException` を投げます。
+- **`a.containsAll(b)` と `a.forEach(f)`** は、以前と同じく JDK 自身のメソッドです。
+- **`onion migrate` の規則はありません。**

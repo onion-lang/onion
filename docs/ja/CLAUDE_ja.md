@@ -186,7 +186,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 - `Args` - コマンドライン引数のパース
 - `Cli` - auto-CLI を支える低レベルランタイム（spec文字列のパース、型変換、usage テキスト生成）
 - `Colls` - コレクションのファクトリとパイプライン (map/filter/fold、chunked/windowed、sumBy/maxBy)
-- `Iterables`, `Maps`, `Sets` - イテレーションとマップ/セットのユーティリティ関数
+- `Iterables`, `Maps` - イテレーションとマップのユーティリティ関数（`Set` のメソッドは Onion で書かれています: `src/main/onion/onion/prelude/Prelude.on`）
 - `Text` - コンソール向けテキストレイアウト (wrap、indent、テーブル整形)
 - `OnionMath` - 双曲線三角関数、安全な丸め/クランプ、範囲付き乱数整数
 - `Stats` - 数値集計 (sum、average、median、stddev)

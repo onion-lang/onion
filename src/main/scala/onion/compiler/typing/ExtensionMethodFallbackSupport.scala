@@ -983,9 +983,16 @@ private[compiler] object ExtensionMethodFallbackSupport {
    *  extension methods written in Onion, compiled into `onion.jar` by the build and visible
    *  to every program without an import. One name per block in that file. */
   val PreludeExtensionContainers: Seq[String] =
-    Seq("onion_Range", "Map_K_V", "int_Array", "long_Array", "double_Array", "float_Array",
+    Seq("Set_T", "onion_Range", "Map_K_V", "int_Array", "long_Array", "double_Array", "float_Array",
       "boolean_Array", "char_Array", "byte_Array", "short_Array").map("onion.prelude.Extension$" + _)
 
+  /** The prelude containers that replaced a Java helper class and so are registered first:
+   *  their methods win over a same-signature method that `onion.Colls`/`onion.Iterables`
+   *  still declare (`union`, `intersection`, `difference`, `toList`, `map` on a `Set`). */
+  private val LeadingPreludeContainers: Seq[String] = Seq("onion.prelude.Extension$Set_T")
+
   val BuiltinExtensionContainers: Seq[String] =
-    Seq("onion.Colls", "onion.Iterables", "onion.Maps", "onion.Strings", "onion.Sets", "onion.Hash", "onion.Codec", "onion.Text", "onion.Stats", "onion.Format") ++ PreludeExtensionContainers
+    LeadingPreludeContainers ++
+      Seq("onion.Colls", "onion.Iterables", "onion.Maps", "onion.Strings", "onion.Hash", "onion.Codec", "onion.Text", "onion.Stats", "onion.Format") ++
+      PreludeExtensionContainers.filterNot(LeadingPreludeContainers.contains)
 }

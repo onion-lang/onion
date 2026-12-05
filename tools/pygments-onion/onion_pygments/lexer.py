@@ -59,7 +59,7 @@ BUILTIN_CLASSES = (
     "Archive", "Args", "Assert", "Cli", "Codec", "Colls", "Config", "Csv", "DateTime",
     "Defect", "Files", "Format", "Future", "Hash", "Http", "IO", "Iterables", "Json",
     "Maps", "Option", "Outcome", "Proc", "Rand", "Range", "Regex", "Residue", "Result",
-    "Sets", "Shape", "Stats", "Strings", "Text", "Timing", "View", "Yaml",
+    "Shape", "Stats", "Strings", "Text", "Timing", "View", "Yaml",
 )
 
 

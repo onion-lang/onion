@@ -82,7 +82,7 @@ java Hello
 | `ResultValidation.on` | エラーを伴う検証 | Option、Result |
 | `StaticImports.on` | 静的メソッドのインポート | `import { Class::method }` |
 | `UnitConverter.on` | CLI単位変換ツール | 拡張メソッド、Args |
-| `SetOperations.on` | 集合演算 | `onion.Sets`（和集合、積集合、差集合） |
+| `SetOperations.on` | 集合演算 | `Set` のメソッド（和集合、積集合、差集合） |
 | `PrimitivePredicate.on` | プリミティブ述語によるフィルタリング | `java.util.function.Predicate[Int]`、`removeIf` |
 | `PrimitiveFunctionalInterfaces.on` | プリミティブ型のJava関数型インターフェース | プリミティブ型引数を持つ `Predicate`、`Supplier`、`Function` |
 | `SortWithPrimitiveComparator.on` | プリミティブ比較器によるソート | `java.util.Comparator[Int]`、プリミティブなラムダのブリッジ |

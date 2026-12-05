@@ -208,7 +208,7 @@ All phases extend `Processor[A, B]` trait and can be composed using `andThen()`:
 - `Args` - Command-line argument parsing
 - `Cli` - Lower-level runtime behind auto-CLI (spec-string parsing, typed conversion, usage text)
 - `Colls` - Collection factories and pipelines (map/filter/fold, chunked/windowed, sumBy/maxBy)
-- `Iterables`, `Maps`, `Sets` - Iteration and map/set utility functions
+- `Iterables`, `Maps` - Iteration and map utility functions (a `Set`'s methods are written in Onion: `src/main/onion/onion/prelude/Prelude.on`)
 - `Text` - Console text layout (wrap, indent, aligned tables)
 - `OnionMath` - Hyperbolic trig, safe rounding/clamping, random Double
 - `Stats` - Numeric aggregation (sum, average, median, stddev)

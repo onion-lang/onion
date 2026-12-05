@@ -2077,7 +2077,7 @@ object TypedAST {
       // the codebase, including every generic *method* type parameter
       // used in extension-method overload resolution) falls straight
       // through to the pre-existing one-level unwrap below, UNCHANGED.
-      // Widening this check to every type variable regressed Sets::map/
+      // Widening this check to every type variable regressed a Set's map/
       // filter chaining: two method type parameters are, correctly,
       // distinct object instances per call site, so an identity match can
       // never succeed for them, and the stricter rejection broke a case

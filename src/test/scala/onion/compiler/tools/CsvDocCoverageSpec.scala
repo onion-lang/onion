@@ -11,7 +11,7 @@ import org.scalatest.funspec.AnyFunSpec
  * `*DocCoverageSpec`/`*ParitySpec` -- it has never had a regression test checking that every
  * member is still documented in both docs/reference/stdlib.md and docs/ja/reference/stdlib.md.
  * `Csv` is not in `ExtensionMethodFallbackSupport.BuiltinExtensionContainers`, so unlike
- * `Colls`/`Strings`/`Sets`/etc. it is called only ever as `Csv::name(...)`, never as an
+ * `Colls`/`Strings`/etc. it is called only ever as `Csv::name(...)`, never as an
  * extension method -- the simple `Csv::name` static-call spelling this guard looks for is the
  * only spelling that exists. Every public member is checked here so a future addition to
  * onion.Csv fails the build instead of silently staying undocumented.

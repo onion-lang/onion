@@ -11,7 +11,7 @@ Onionの標準ライブラリは、一般的な機能のための組み込みモ
 | **データストア** | `Db`（JDBC経由のSQL） |
 | **アーカイブ** | `Archive`（zip・gzip） |
 | **並行処理** | `Future`, `Concurrent`（プール・カウンタ・ロック・チャネル） |
-| **コレクション** | `Colls`（リスト: map/filter/fold, chunked/windowed, sumBy/maxBy）, `Iterables`, `Maps`, `Sets`, `Range`（`a..b`/`a..<b`リテラルの型） |
+| **コレクション** | `Colls`（リスト: map/filter/fold, chunked/windowed, sumBy/maxBy）, `Iterables`, `Maps`, [`Set` のメソッド](#set-のメソッド), `Range`（`a..b`/`a..<b`リテラルの型） |
 | **テキスト** | `Strings`（大小文字・分割・パディング・パース）, `Text`（wrap/indent/table）, `Regex` |
 | **数値** | `Math`, `OnionMath`（双曲線関数, `clamp`, `hypot`）, `Stats`（sum/average/median/stddev）, `Format`（桁区切り・bytes・duration） |
 | **データ形式** | `Json`, `Yaml`, `Csv`, `Config`（ドット記法での設定値アクセス） |
@@ -1688,92 +1688,47 @@ List に対して空の変更可能な `Map` を返し、それ以外は変更�
 バケツとして使います。`onion.Maps` 側の変更可能な結果が欲しい場合は
 `xs.groupBy(...)` ではなく `Maps::groupBy(...)` を直接呼び出してください。
 
-## Sets モジュール
+## Set のメソッド
 
-Set ユーティリティ（`onion.Sets`）。結果 Set は挿入順を保持し、集合演算は null 安全。
+`java.util.Set` 自身のメソッドに加えて、`Set` が持つメソッドです。Onion で書かれたプレリュード（最初から読み込まれるライブラリ）にあります。インポートは不要です。レシーバは `null` であってはいけません。`onion.Sets` クラスの代わりです。[1.0 への移行](../migration/pre-1.0.md)を参照してください。
 
-どのメソッドも `Set` の組み込み拡張メソッドとして呼び出せます（例: `Sets::union(a, b)` は `a.union(b)`）
--- **ただし `union`/`intersection`/`difference` は例外**: `onion.Colls` も同じ
-`(Set, Set)` 消去シグネチャでこの3つの名前の拡張メソッドを宣言しており、組み込み拡張コンテナ
-リストで `Colls` が `Sets` より先に登録されているため、`a.union(b)` / `a.intersection(b)` /
-`a.difference(b)` は常に *`onion.Colls`* 側の実装に到達し、`onion.Sets` 側のこの3つには拡張呼び出し
-構文からは一切到達できません。`Colls` の結果は **変更不可**（`Collections.unmodifiableSet`）、
-直接呼んだ `Sets::union`/`intersection`/`difference` は通常の **変更可能**な `LinkedHashSet` を
-返します。変更可能な結果が必要な場合は `Sets::` 形式を使ってください。
-
-**`Set` に対する `a.toList()` は `onion.Colls` の `toList(Set)` です**: これと
-`onion.Iterables` の `toList(Iterable)` はどちらも `Set` を受け取れますが、レシーバの型が
-より具体的な方が選ばれます（以前は `E0006` の曖昧エラーでした）。`onion.Sets` の
-`toList(Set)` は `Colls` と同じ消去シグネチャなので、`Colls` 側にシャドーイングされます。
-静的呼び出し形どうしは挙動が異なります: `Colls::toList` はコピーを
-`Collections.unmodifiableList` でラップし、`null` の Set には `NullPointerException` を
-投げますが、`Sets::toList` は通常の変更可能な `ArrayList` を返し、`null` は空として扱います。
-変更可能で null 安全なコピーが必要なときは `Sets::toList(a)` を呼んでください。
+### 生成
 
 ```onion
-a.toList()                             // = Colls::toList(a): 変更不可
-Sets::toList(a)                        // 変更可能; null 安全（null には空リスト）
-Colls::toList(a)                       // 変更不可; null には NullPointerException
+val a = Set::of(1, 2, 3)               // 変更不可（java.util.Set）
+val b = new HashSet[Int]()             // 空で変更可能
+val c = [1, 1, 2, 3].toSet()           // 重複を除く。最初に現れた順。変更不可
+a.toList()                             // List に戻す: 変更不可、反復順
 ```
+
+### 集合演算
+
+結果の Set はレシーバの反復順を保ちます。
+
+| 呼び出し | 結果 |
+|------|--------|
+| `a.union(b)` | どちらかにある要素すべて。変更不可 |
+| `a.intersection(b)` | 両方にある要素。変更不可 |
+| `a.difference(b)` | `a` の要素のうち `b` にないもの。変更不可 |
+| `a.symmetricDifference(b)` | どちらか一方だけにある要素。変更可能 |
+| `a.isSubsetOf(b)` | `a` の要素がすべて `b` にあれば `true` |
+| `a.isSupersetOf(b)` | `b` の要素がすべて `a` にあれば `true` |
+| `a.isDisjoint(b)` | 共通の要素がなければ `true` |
+| `a.containsAll(b)` | `java.util.Set` 自身のメソッド。引数が `null` なら `NullPointerException` を投げます |
+
+### 関数的な操作
 
 ```onion
-Sets::of(1, 2, 3) / Sets::newSet[Int]() / Sets::fromList([1, 1, 2]) / Sets::toList(a)
-Sets::union(a, b) / Sets::intersection(a, b) / Sets::difference(a, b)  // 変更可能; a.union(b) 等では到達不可
-a.union(b) / a.intersection(b) / a.difference(b)  // onion.Colls 側の実装 -- 変更不可
-Sets::symmetricDifference(a, b)               // どちらか一方だけに含まれる
-a.symmetricDifference(b)
-Sets::containsAll(a, b)                       // a が b の要素をすべて含む -- a.containsAll(b) では到達不可、下記参照
-a.containsAll(b)                              // java.util.Set のネイティブメソッド -- null で NullPointerException
-Sets::isSubsetOf(a, b) / Sets::isSupersetOf(a, b) / Sets::isDisjoint(a, b)
-a.isSubsetOf(b) / a.isSupersetOf(b) / a.isDisjoint(b)
-Sets::map(a, f)                               // NOT a.map(f) で到達不可 -- 下記参照
-Sets::filter(a, p) / Sets::find(a, p)
-a.filter(p) / a.find(p)
-Sets::forEach(a, (x: Int) -> println(x))      // NOT a.forEach(...) で到達不可 -- 下記参照
-Sets::count(a, p) / Sets::any(a, p) / Sets::all(a, p)
-a.count(p) / a.any(p) / a.all(p)
+a.map((x: Int) -> x * 2)               // 結果を重複なく集めた Set。変更可能
+a.filter((x: Int) -> x > 1)            // 条件を満たす要素の Set。変更可能
+a.count((x: Int) -> x > 1)             // 条件を満たす要素の数
+a.any((x: Int) -> x > 2)               // 1つでも満たせば true
+a.all((x: Int) -> x > 0)               // すべて満たせば true（空なら true）
+a.find((x: Int) -> x > 2)              // 条件を満たす最初の要素。なければ null
+a.forEach((x: Int) -> println(x))      // java.lang.Iterable 自身のメソッド
 ```
 
-**拡張呼び出しのシャドーイング:** `onion.Iterables` も同じ `(Set, Function1)` 消去
-シグネチャで `map` 拡張メソッドを宣言しており、組み込み拡張コンテナリストで
-`Iterables` が `Sets` より先に登録されているため、`a.map(f)` は常に
-*`onion.Iterables`* 側の `map` に到達し、`onion.Sets` 側の `map` には拡張呼び出し
-構文からは一切到達できません。どちらも結果を `LinkedHashSet`（挿入順保持）に
-集約するため、違いは `null` の扱いだけです: `Iterables::map` は `null` の Set に
-対して `NullPointerException` を投げ、`Sets::map` は空の Set を返します。
-null 安全な結果が必要な場合は `a.map(...)` ではなく `Sets::map(...)` を直接
-呼んでください。
-
-**`forEach` は他の onion モジュールではなく JDK にシャドーイングされます**:
-`Set` は `java.lang.Iterable` にも適合しており、`Iterable` はすでに default
-インスタンスメソッド `forEach(Consumer)` を宣言しています。拡張メソッドの
-フォールバック経路が参照される前にインスタンスメソッドが常に優先されるため
-（上記の `Maps::forEach` と同じシャドーイングのパターンです）、1引数の
-Onion ラムダは `onion.Sets::forEach` の `Function1` と同様に `Consumer` へ
-SAM 変換され、`a.forEach(action)` は常に **ネイティブの `Iterable.forEach`**
-に到達し、`onion.Sets::forEach` には到達しません。非 null のレシーバでは
-両者とも挿入順で全要素を訪問するため違いが見えませんが、コンパイル時には
-チェックされない「プラットフォーム型」が実行時に `null` だった場合に違いが
-現れます: `onion.Sets::forEach` は null 安全（`null` の Set は何もしない）
-ですが、同じ null な Set に対する `a.forEach(action)` はネイティブメソッドに
-到達して `NullPointerException` を投げます。null 安全な挙動を得るには
-`Sets::forEach(...)` を直接呼んでください。
-
-```onion
-a.forEach((x: Int) -> println(x))      // ネイティブの Iterable.forEach -- null の Set で NullPointerException
-Sets::forEach(a, (x: Int) -> println(x))  // onion.Sets の null 安全な結果
-```
-
-**`containsAll` のシャドーイング:** このリストの他のメソッドと異なり、
-`a.containsAll(b)` は `onion.Sets::containsAll` には一切到達しません --
-`java.util.Set`（`java.util.Collection` 由来）がすでにインスタンスメソッド
-`containsAll(Collection)` を宣言しており、拡張メソッドのフォールバック経路が
-参照される前に、インスタンスメソッドが常に優先されるためです。両者は `null`
-の扱いが異なります: `onion.Sets::containsAll` は null 安全（`null` の subset は
-「すべて含む」、`null` の container は「何も含まない」として扱う）ですが、
-ネイティブの `Set.containsAll` は `null` を渡すと `NullPointerException` を
-投げます。null 安全な結果が必要な場合は `a.containsAll(...)` ではなく
-`Sets::containsAll(...)` を直接呼んでください。
+`map` と `filter` は結果を `LinkedHashSet` に集めます。そのため、結果は要素が最初に作られた順を保ちます。
 
 ## Hash モジュール
 
@@ -2418,11 +2373,10 @@ Colls::toList(args)               // Java配列（例: main の String[]）を L
 側のメソッドにしか届かない。ただしこれは観測できない差異である: `Colls` 側の
 実装はどれも同じネイティブメソッドへの1行委譲でしかないため。
 
-`forEach` も同じ理由でシャドーイングされる（上記の `Maps::forEach`・
-`Sets::forEach` と同様）: `List` は（`Iterable` 経由で）同じ形の1引数
+`forEach` も同じ理由でシャドーイングされる（上記の `Maps::forEach` と同様）: `List` は（`Iterable` 経由で）同じ形の1引数
 インスタンスメソッド `forEach(Consumer)`（Java 8 以降の default メソッド）を
 宣言しているため、`xs.forEach(action)` は常に**ネイティブの**メソッドに到達し、
-`onion.Colls::forEach` には到達しない。ただし `Maps`/`Sets` とは null 安全性の
+`onion.Colls::forEach` には到達しない。ただし `Maps` とは null 安全性の
 話が逆になる: `onion.Colls::forEach` はそもそも null チェックを行わないため、
 null なプラットフォーム型の `List` に対して直接呼び出しても同様に
 `NullPointerException` が発生する -- ここには頼れる null 安全な代替呼び出し方が
@@ -3049,7 +3003,7 @@ Regex::isValid(pattern): Boolean
 （`s.matches(p)`、`s.replace(p, r)` など）としても書けるが、`java.lang.String`
 にはこれと同名・同じ引数の数のインスタンスメソッドが既にあり、インスタンス
 メソッドは常に同名の拡張メソッドより優先される -- `Strings`/`Colls`/`Iterables`/
-`Maps`/`Sets` で既に説明している問題と同じ現象。`find`、`findAll`、`findFirst`、
+`Maps` で既に説明している問題と同じ現象。`find`、`findAll`、`findFirst`、
 `groups`、`groupsAll`、`quote`、`isValid`、`matchGroups` はこの衝突が無く、
 シャドーイングされない。
 

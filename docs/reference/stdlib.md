@@ -11,7 +11,7 @@ Onion's standard library consists of built-in modules and interfaces for common 
 | **Data stores** | `Db` (SQL over JDBC) |
 | **Archives** | `Archive` (zip, gzip) |
 | **Concurrency** | `Future`, `Concurrent` (pools, counters, locks, channels) |
-| **Collections** | `Colls` (lists: map/filter/fold, chunked/windowed, sumBy/maxBy), `Iterables`, `Maps`, `Sets`, `Range` (the `a..b`/`a..<b` literal type) |
+| **Collections** | `Colls` (lists: map/filter/fold, chunked/windowed, sumBy/maxBy), `Iterables`, `Maps`, [`Set` methods](#set-methods), `Range` (the `a..b`/`a..<b` literal type) |
 | **Text** | `Strings` (case, split, pad, parse), `Text` (wrap/indent/table), `Regex` |
 | **Numbers** | `Math`, `OnionMath` (hyperbolic trig, `clamp`, `hypot`), `Stats` (sum/average/median/stddev), `Format` (grouping, bytes, durations) |
 | **Data formats** | `Json`, `Yaml`, `Csv`, `Config` (dot-notation config access) |
@@ -2270,10 +2270,10 @@ native ones. That is not observable here: `Colls`'s implementations are
 one-line pass-throughs to the same native method.
 
 `forEach` shadows the same way, for the same underlying reason as
-`Maps::forEach`/`Sets::forEach` documented above: `List` (via `Iterable`)
+`Maps::forEach` documented above: `List` (via `Iterable`)
 already declares a matching one-arg instance `forEach(Consumer)` (a default
 method since Java 8), so `xs.forEach(action)` reaches the *native* method,
-never `onion.Colls::forEach`. Unlike `Maps`/`Sets`, though, that shadowing
+never `onion.Colls::forEach`. Unlike `Maps`, though, that shadowing
 hides no null-safety gap: `onion.Colls::forEach` performs no null check at
 all, so calling it directly on a null platform `List` also throws
 `NullPointerException` -- there is no null-safe form to fall back on here.
@@ -2906,7 +2906,7 @@ Regex::isValid(pattern): Boolean
 method chains (`s.matches(p)`, `s.replace(p, r)`, ...), but `java.lang.String`
 already declares instance methods with these exact names and arities, and an
 instance method always wins over an extension method of the same name -- the
-same hazard already documented for `Strings`/`Colls`/`Iterables`/`Maps`/`Sets`.
+same hazard already documented for `Strings`/`Colls`/`Iterables`/`Maps`.
 `find`, `findAll`, `findFirst`, `groups`, `groupsAll`, `quote`, `isValid` and
 `matchGroups` have no such collision and are not shadowed.
 
@@ -3139,128 +3139,50 @@ Maps::update(m, "a", (v: Int) -> v + 1)                 // functional update
 
 ---
 
-## Sets Module
+## Set Methods
 
-Set utility functions. Result sets preserve insertion order (`LinkedHashSet`),
-and the set-algebra operations are null-safe.
+The methods a `Set` has beyond `java.util.Set`'s own. They are written in Onion, in
+the prelude, and need no import. The receiver must not be `null`.
+They replaced the `onion.Sets` class: see [Migrating to 1.0](../migration/pre-1.0.md).
 
 ### Construction
 
 ```onion
-val a = Sets::of(1, 2, 3)
-val b = Sets::newSet[Int]()
-val c = Sets::fromList([1, 1, 2, 3])   // distinct, first-seen order
-Sets::toList(a)                        // back to a List
-```
-
-**`a.toList()` on a `Set` is `onion.Colls`'s `toList(Set)`**: it and
-`onion.Iterables`'s `toList(Iterable)` both accept a `Set`, and the more
-specific receiver wins (before this, the call failed with `E0006` as
-ambiguous). `onion.Sets`'s `toList(Set)` has the same erased signature as
-`Colls`'s and is shadowed by it. The two static forms differ:
-`Colls::toList` wraps its copy in `Collections.unmodifiableList` and throws
-`NullPointerException` for a `null` set; `Sets::toList` returns a plain
-mutable `ArrayList` and treats `null` as empty. Call `Sets::toList(a)` when
-you need the mutable, null-safe copy.
-
-```onion
-a.toList()                             // = Colls::toList(a): unmodifiable
-Sets::toList(a)                        // mutable; null-safe (empty list for null)
-Colls::toList(a)                       // unmodifiable; throws NullPointerException for null
+val a = Set::of(1, 2, 3)               // unmodifiable (java.util.Set)
+val b = new HashSet[Int]()             // empty, mutable
+val c = [1, 1, 2, 3].toSet()           // distinct, first-seen order, unmodifiable
+a.toList()                             // back to a List: unmodifiable, iteration order
 ```
 
 ### Set algebra
 
-Every method below is also a builtin extension method on `Set`, callable as
-`a.union(b)` instead of `Sets::union(a, b)` -- **except `union`/`intersection`/
-`difference`**: `onion.Colls` also declares extension methods of those three
-names with the same erased `(Set, Set)` signature, and `Colls` is registered
-ahead of `Sets` in the builtin extension container list, so `a.union(b)`,
-`a.intersection(b)` and `a.difference(b)` always reach *`onion.Colls`*'s
-versions -- `onion.Sets`'s versions of these three are never reachable by
-extension-call syntax at all. `Colls`'s results are **unmodifiable**
-(`Collections.unmodifiableSet`); `Sets::union`/`intersection`/`difference`
-called directly return a plain **mutable** `LinkedHashSet`. Use the `Sets::`
-form when a mutable result is required.
+A result set keeps the receiver's iteration order.
 
-```onion
-Sets::union(a, b)                      // mutable; NOT reachable as a.union(b)
-Sets::intersection(a, b)               // mutable; NOT reachable as a.intersection(b)
-Sets::difference(a, b)                 // mutable; NOT reachable as a.difference(b)
-a.union(b)                             // onion.Colls's version instead -- unmodifiable
-a.intersection(b)                      // onion.Colls's version instead -- unmodifiable
-a.difference(b)                        // onion.Colls's version instead -- unmodifiable
-Sets::symmetricDifference(a, b)        // a.symmetricDifference(b) -- in exactly one of the two
-Sets::containsAll(a, b)                // NOT a.containsAll(b) -- see the shadowing note below
-Sets::isSubsetOf(a, b)                 // a.isSubsetOf(b) -- every element of a is in b
-Sets::isSupersetOf(a, b)               // a.isSupersetOf(b)
-Sets::isDisjoint(a, b)                 // a.isDisjoint(b) -- share no elements
-```
-
-**Extension-call shadowing:** unlike every other method in this list, `a.containsAll(b)`
-does not reach `onion.Sets::containsAll` at all -- `java.util.Set` (via
-`java.util.Collection`) already declares an instance method `containsAll(Collection)`,
-and an instance method always wins over an extension method before the extension
-fallback path is even consulted. The two disagree on `null`: `onion.Sets::containsAll`
-is null-safe (a `null` subset means "contains all," a `null` container means "contains
-none"), while native `Set.containsAll` throws `NullPointerException` for a `null`
-argument. Call `Sets::containsAll(...)` directly (not `a.containsAll(...)`) to get
-`onion.Sets`'s null-safe result.
-
-```onion
-a.containsAll(b)                       // java.util.Set's native method -- throws NullPointerException on null
-Sets::containsAll(a, null)             // true -- onion.Sets's null-safe result
-Sets::containsAll(null, b)             // false -- onion.Sets's null-safe result
-```
+| Call | Result |
+|------|--------|
+| `a.union(b)` | every element of either set; unmodifiable |
+| `a.intersection(b)` | the elements in both; unmodifiable |
+| `a.difference(b)` | the elements of `a` that are not in `b`; unmodifiable |
+| `a.symmetricDifference(b)` | the elements in exactly one of the two; mutable |
+| `a.isSubsetOf(b)` | `true` if every element of `a` is in `b` |
+| `a.isSupersetOf(b)` | `true` if every element of `b` is in `a` |
+| `a.isDisjoint(b)` | `true` if the two share no element |
+| `a.containsAll(b)` | `java.util.Set`'s own method; throws `NullPointerException` for a `null` argument |
 
 ### Functional operations
 
-These are also builtin extension methods on `Set` (`a.filter(...)`,
-`a.count(...)`, ...) -- **except `map` and `forEach`**, see the shadowing
-notes below:
-
 ```onion
-Sets::map(a, (x: Int) -> x * 2)        // NOT reachable as a.map(...) -- see below
-Sets::filter(a, (x: Int) -> x > 1)     // a.filter((x: Int) -> x > 1)
-Sets::forEach(a, (x: Int) -> println(x))  // NOT reachable as a.forEach(...) -- see below
-Sets::count(a, (x: Int) -> x > 1)      // a.count((x: Int) -> x > 1)
-Sets::any(a, (x: Int) -> x > 2)        // a.any((x: Int) -> x > 2)
-Sets::all(a, (x: Int) -> x > 0)        // a.all((x: Int) -> x > 0)
-Sets::find(a, (x: Int) -> x > 2)       // a.find((x: Int) -> x > 2) -- matching element or null
+a.map((x: Int) -> x * 2)               // Set of the distinct results; mutable
+a.filter((x: Int) -> x > 1)            // Set of the accepted elements; mutable
+a.count((x: Int) -> x > 1)             // how many elements are accepted
+a.any((x: Int) -> x > 2)               // true if at least one is accepted
+a.all((x: Int) -> x > 0)               // true if every one is accepted (true when empty)
+a.find((x: Int) -> x > 2)              // the first accepted element, or null
+a.forEach((x: Int) -> println(x))      // java.lang.Iterable's own method
 ```
 
-**Extension-call shadowing:** `onion.Iterables` also declares a `map(Set,
-Function1)` extension method with the same erased signature as
-`onion.Sets`'s, and `Iterables` is registered ahead of `Sets` in the builtin
-extension container list, so `a.map(f)` always reaches *`onion.Iterables`*'s
-`map` -- `onion.Sets`'s `map` is never reachable by extension-call syntax at
-all. Both collect into a `LinkedHashSet` (insertion order preserved, as
-promised above), so they only disagree on `null`: `Iterables::map` throws
-`NullPointerException` for a `null` set, while `Sets::map` returns an empty
-set. Call `Sets::map(...)` directly (not `a.map(...)`) to get `onion.Sets`'s
-null-safe result.
-
-**`forEach` is shadowed too, but by the JDK, not another onion module**:
-`Set` conforms to `java.lang.Iterable`, which already declares a default
-instance method `forEach(Consumer)`, and an instance method always wins
-over an extension method before the extension fallback path is even
-consulted -- the same shadowing pattern already documented for
-`Maps::forEach` above. A one-arg Onion lambda SAM-converts to `Consumer`
-the same way it converts to `onion.Sets::forEach`'s `Function1`, so
-`a.forEach(action)` always reaches the **native `Iterable.forEach`**,
-never `onion.Sets::forEach`. For a non-null receiver that is invisible,
-since both visit every element in iteration order. It becomes observable
-for a receiver that is `null` at runtime but was never checked at compile
-time (a "platform type"): `onion.Sets::forEach` is null-safe (a `null` set
-is a no-op), but `a.forEach(action)` on that same null set reaches the
-native method and throws `NullPointerException` instead -- call
-`Sets::forEach(...)` directly to get the null-safe behavior on a value
-that might be null.
-
-```onion
-a.forEach((x: Int) -> println(x))      // native Iterable.forEach -- throws NullPointerException on a null Set
-Sets::forEach(a, (x: Int) -> println(x))  // onion.Sets's null-safe result
-```
+`map` and `filter` collect into a `LinkedHashSet`, so the result keeps the order in
+which elements were first produced.
 
 ---
 

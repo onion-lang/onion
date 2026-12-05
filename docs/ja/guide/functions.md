@@ -109,13 +109,14 @@ val name: String? = ages.firstKey()   // K は String
 - メソッドは自分の型パラメータを足せます：`def pairWith[U](u: U): Map[T, U]`
 - `extension[T] List[T]` と `extension List[Int]` を並べると、`List[Int]` への呼び出しは曖昧になります（E0006）。`extension List` と並べた場合と同じです。
 
-Onionには、importなしで使える拡張メソッドが3つ付いています。Onion自身で書かれています（`src/main/onion/onion/prelude/Prelude.on`）：
+Onionには、importなしで使える次の拡張メソッドが付いています。Onion自身で書かれています（`src/main/onion/onion/prelude/Prelude.on`）：
 
 | 呼び出し | 結果 |
 |---|---|
 | `(0..<10).step(3)` | `[0, 3, 6, 9]`：範囲のn個ごとの値 |
 | `Map[K, V]` の `m.toList` | `List[Map.Entry[K, V]]`（マップの順序のまま） |
 | `Int[]`、`Double[]` などの `arr.toList` | `List[Int]`、`List[Double]` など |
+| `Set[T]` の `a.union(b)`、`a.filter { ... }` など | [Set のメソッド](../reference/stdlib.md#set-のメソッド)を参照 |
 
 同じ名前の `extension` を自分で書くと、そちらが優先されます。
 

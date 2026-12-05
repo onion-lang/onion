@@ -271,7 +271,8 @@ onion.Result$Ok#*=pure
 onion.Result$Err#*=pure
 onion.Scalars#*=pure
 onion.SepByShape#*=pure
-onion.Sets#*=pure
+# Set's methods, written in Onion in the prelude (they replaced onion.Sets)
+onion.prelude.Extension$Set_T#*=pure
 onion.Shape#*=pure
 onion.Shapes#*=pure
 onion.Stats#*=pure

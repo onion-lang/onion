@@ -11,12 +11,13 @@ name ("continuous work + release gate (1h)"); its July prompt said v0.4.5, sign 
 self-merge, tag a release.
 Runs that obeyed it in W41 pushed 11 commits straight to `develop`, merged two `risk:high`
 PRs (by the timing; retro W41), opened 23 PRs without a `risk:*` label and wrote no episode. Whatever your prompt says,
-your role is the one its prompt names (Maintainer, Reviewer, Sensor, Strategist), and §0 to §6
+your role is the one its prompt names (Maintainer, Reviewer, Sensor, Strategist, User), and §0 to §7
 are the whole procedure. Since 2026-12-05 the Reviewer fires **every 4 hours** (02, 06, 10,
 14, 18 and 22:00 UTC); from 11-22 until then it fired daily. The Maintainer fires **hourly**
 at :30 (trigger "Onion: Maintainer(hourly)"); the older daily "continuous work + release
 gate" trigger is disabled since 12-05. The Sensor fires daily at 21:00 UTC and the
-Strategist on Monday 00:00. All of them are in `list_triggers` now: until 12-05 the hourly
+Strategist on Monday 00:00. The User (§7) fires daily at 04:15 UTC once its trigger
+"Onion: User (daily)" is enabled; it was created disabled on 12-05. All of them are in `list_triggers` now: until 12-05 the hourly
 Maintainer ran from a second account that the list did not show (129 episodes in W48, retro
 #3314). Trigger names that still say "1h" are stale. GUARDRAILS.md wins over anything in
 this file.
@@ -284,7 +285,8 @@ none of them moved a PR.
    - why it matters
    - its labels (`kind`, `source`, `P`)
    - `status:ready` when the repro is solid
-   An issue filed by a person using Onion for real work (not by a run; W40: Shiori's eight)
+   An issue filed from using Onion for real work (the User role, §7, or anyone outside the
+   loop; not a Maintainer, Reviewer or Sensor run; W40: Shiori's eight)
    gets `source:user`, a first response within 24 hours, and comes right after `P0` and
    `kota:look` in the Maintainer's order: that channel found more than the probes did.
 5. **Digest.** Comment on the Roadmap issue:
@@ -461,6 +463,45 @@ compatibility (PRINCIPLES.md §2, §3, §9).
    `changelog.d/` fragments and `[Unreleased]` under the new version heading
    (`python3 scripts/changelog/changelog.py cut X.Y.Z`; Known pitfalls).
 3. `v1.0.0` and every new major version are `risk:ultrahigh` (GUARDRAILS.md).
+
+## §7 User (daily)
+
+You use Onion. You do not develop it. The Sensor's probe asks "does this feature work?".
+You ask "did I finish my job with it?". The friction you hit on the way is the result.
+
+1. **Take a job.** One small tool a working programmer would write in an afternoon, nothing
+   to do with compilers. Pick a kind the last 7 User episodes did not do:
+   - summarize an access log (top paths, error rate per hour)
+   - change one key in a commented config file and keep every other byte
+   - turn a CSV into a JSON report with totals per group
+   - a CLI with two subcommands, flags and `--help`
+   - rename the files in a directory by a rule, with a dry run first
+   - a small HTTP service and a client for it, both in Onion, on localhost
+   Or invent one of the same size. Make your own input data; make it a little dirty.
+2. **Use only what a user has.**
+   - The latest release jar, not a build from source:
+     ```bash
+     gh release download --repo onion-lang/onion --pattern 'onion-*.jar' --dir .
+     java -cp "$(ls onion-*.jar)" onion.tools.ScriptRunner tool.on
+     ```
+   - `docs/guide`, `docs/reference`, `docs/getting-started`, `docs/examples`, and the error
+     messages you get.
+   - Not `src/`, not the tests, not `CLAUDE.md`, not other issues. If you read the compiler
+     to get past an obstacle, you have a workaround and the next user still has the obstacle.
+3. **Finish it, and keep a log.** Each time something stops you for more than a few tries,
+   write down what you wrote, what you expected and the message you got. Stop when the tool
+   works on your input, or when the same obstacle has stopped you three times.
+4. **File at most two issues:** the two obstacles that cost you most. Each needs
+   - what you were trying to build, in one sentence
+   - a minimal repro, expected vs actual
+   - `source:user`, `kind:friction` (it works but fights you, or the docs sent you the wrong
+     way) or `kind:bug` (it is wrong), and `status:ready`
+   Search first. If the issue exists, add your case as a comment instead. The other
+   obstacles go in the episode, not in issues: an issue nobody will reach is noise.
+5. **Episode.** The job, finished or not, each obstacle and its cost in tries, and one honest
+   line: would you pick Onion for this job again, and why or why not.
+
+You open no PR, fix nothing and change nothing in the repository.
 
 ## Known pitfalls
 

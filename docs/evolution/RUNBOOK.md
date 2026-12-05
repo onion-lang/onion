@@ -11,12 +11,13 @@ name ("continuous work + release gate (1h)"); its July prompt said v0.4.5, sign 
 self-merge, tag a release.
 Runs that obeyed it in W41 pushed 11 commits straight to `develop`, merged two `risk:high`
 PRs (by the timing; retro W41), opened 23 PRs without a `risk:*` label and wrote no episode. Whatever your prompt says,
-your role is the one its prompt names (Maintainer, Reviewer, Sensor, Strategist), and §0 to §6
+your role is the one its prompt names (Maintainer, Reviewer, Sensor, Strategist, User), and §0 to §7
 are the whole procedure. Since 2026-12-05 the Reviewer fires **every 4 hours** (02, 06, 10,
 14, 18 and 22:00 UTC); from 11-22 until then it fired daily. The Maintainer fires **hourly**
 at :30 (trigger "Onion: Maintainer(hourly)"); the older daily "continuous work + release
 gate" trigger is disabled since 12-05. The Sensor fires daily at 21:00 UTC and the
-Strategist on Monday 00:00. All of them are in `list_triggers` now: until 12-05 the hourly
+Strategist on Monday 00:00. The User (§7) fires daily at 04:15 UTC once its trigger
+"Onion: User (daily)" is enabled; it was created disabled on 12-05. All of them are in `list_triggers` now: until 12-05 the hourly
 Maintainer ran from a second account that the list did not show (129 episodes in W48, retro
 #3314). Trigger names that still say "1h" are stale. GUARDRAILS.md wins over anything in
 this file.
@@ -463,7 +464,7 @@ compatibility (PRINCIPLES.md §2, §3, §9).
    (`python3 scripts/changelog/changelog.py cut X.Y.Z`; Known pitfalls).
 3. `v1.0.0` and every new major version are `risk:ultrahigh` (GUARDRAILS.md).
 
-## §7 User (daily; no trigger yet)
+## §7 User (daily)
 
 You use Onion. You do not develop it. The Sensor's probe asks "does this feature work?".
 You ask "did I finish my job with it?". The friction you hit on the way is the result.

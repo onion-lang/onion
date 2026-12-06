@@ -254,7 +254,7 @@ extension[T] Set[T] {
   }
 
   // The first element `p` accepts, or null.
-  def find(p: T -> Boolean): T {
+  def find(p: T -> Boolean): T? {
     foreach x in this { if p(x) { return x } }
     return null
   }

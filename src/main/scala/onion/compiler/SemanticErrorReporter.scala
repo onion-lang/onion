@@ -268,7 +268,7 @@ class SemanticErrorReporter(threshold: Int) {
         Some(format(message("suggestion.didYouMean"), Seq(ForeignCollectionNames(name))))
       } else if (name == "fold") {
         // `List` has the pipeline method `fold` (onion.Colls::fold(List, ...)), but every
-        // other Iterable (Map::values(), a Set, ...) only has `foldl` (onion.Iterables::
+        // other Iterable (Map::values(), a Set, ...) only has `foldl` (the prelude's Iterable
         // foldl) -- the one pipeline method where map/filter's List-and-Iterable symmetry
         // breaks (#2053). Reaching METHOD_NOT_FOUND for "fold" already means it isn't
         // resolvable on this receiver, so a bare name-similarity guess would otherwise

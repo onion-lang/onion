@@ -139,10 +139,86 @@ extension[K, V] Map[K, V] {
     }
     return out
   }
+
+  // A new map of what `f` makes of each entry, in iteration order. When two results share
+  // a key, the later one wins.
+  def mapMap[K2, V2](f: Map.Entry[K, V] -> Map.Entry[K2, V2]): Map[K2, V2] {
+    val out: Map[K2, V2] = new LinkedHashMap[K2, V2]()
+    foreach e in this.entrySet() {
+      val made = f(e)
+      out.put(made.getKey(), made.getValue())
+    }
+    return out
+  }
+}
+
+// What every Iterable can do: a range, a Deque, `m.values()`, and a List or a Set too.
+// A List and a Set have a `map`, `filter` and `toList` of their own, which win there.
+extension[T] Iterable[T] {
+  // The elements as a new mutable list, in iteration order.
+  def toList(): List[T] {
+    val out: List[T] = new ArrayList[T]()
+    foreach x in this { out.add(x) }
+    return out
+  }
+
+  // `f` of each element, as a new mutable list.
+  def map[R](f: T -> R): List[R] {
+    val out: List[R] = new ArrayList[R]()
+    foreach x in this { out.add(f(x)) }
+    return out
+  }
+
+  // The elements `p` accepts, as a new mutable list. A `null` from `p` counts as false.
+  def filter(p: T -> Boolean): List[T] {
+    val out: List[T] = new ArrayList[T]()
+    foreach x in this {
+      val keep: Boolean? = p.call(x)
+      if keep != null && keep { out.add(x) }
+    }
+    return out
+  }
+
+  // Folds from the left: f(...f(f(init, x1), x2)..., xn); `init` for no elements.
+  def foldl[R](init: R, f: (R, T) -> R): R {
+    var acc: R = init
+    foreach x in this { acc = f(acc, x) }
+    return acc
+  }
+
+  // True if `p` accepts at least one element. A `null` from `p` counts as false.
+  def exists(p: T -> Boolean): Boolean {
+    foreach x in this {
+      val yes: Boolean? = p.call(x)
+      if yes != null && yes { return true }
+    }
+    return false
+  }
+
+  // True if `p` accepts every element; true for no elements. A `null` from `p` counts as false.
+  def forAll(p: T -> Boolean): Boolean {
+    foreach x in this {
+      val yes: Boolean? = p.call(x)
+      if yes == null || !yes { return false }
+    }
+    return true
+  }
+}
+
+// Sorting a List whose elements have a natural order. The bound is why this is a block of
+// its own: `[new Object()].sort()` does not compile.
+extension[C extends Comparable] List[C] {
+  // A sorted mutable copy, in the elements' natural order; the receiver is unchanged.
+  def sort(): List[C] {
+    val out: List[C] = new ArrayList[C](this)
+    out.sort(null)
+    return out
+  }
 }
 
 // Grouping a List into a Map. The rest of a List's methods are still Java (onion.Colls).
 extension[T] List[T] {
+
   // The elements under each key, in first-seen key order; the map and its lists are unmodifiable.
   def groupBy[K](keyOf: T -> K): Map[K, List[T]] {
     val out: Map[K, List[T]] = new LinkedHashMap[K, List[T]]()

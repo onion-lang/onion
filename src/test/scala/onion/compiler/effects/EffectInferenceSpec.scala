@@ -56,8 +56,12 @@ class EffectInferenceSpec extends AnyFunSpec {
           |  static def tally(xs: List[String]): Map[String, Int] = xs.countBy { s -> s }
           |  static def listed(arr: Int[]): List[Int] = arr.toList()
           |  static def big(s: Set[Int]): Set[Int] = s.filter { x -> x > 1 }
+          |  static def squares(): List[Int] = (1..3).map { x -> x * x }
+          |  static def total(): Int = (1..3).foldl(0) { acc, x -> acc + x }
+          |  static def sorted(xs: List[Int]): List[Int] = xs.sort()
+          |  static def same(m: Map[String, Int]): Map[String, Int] = m.mapMap { e -> e }
           |}""".stripMargin)
-      for (name <- Seq("evens", "doubled", "byLength", "tally", "listed", "big"))
+      for (name <- Seq("evens", "doubled", "byLength", "tally", "listed", "big", "squares", "total", "sorted", "same"))
         assert(eff(s"A#$name") == Set.empty, name)
     }
   }

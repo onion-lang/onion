@@ -5,7 +5,7 @@ import onion.tools.Shell
 /**
  * Tests for collection pipelines: paren-less trailing lambdas plus the
  * builtin extension methods that back java.util.List/Iterable with
- * onion.Colls / onion.Iterables statics, with closure parameter types
+ * onion.Colls statics and the prelude's Iterable methods, with closure parameter types
  * inferred from the extension's signature.
  */
 class CollectionPipelineSpec extends AbstractShellSpec {

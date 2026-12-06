@@ -94,9 +94,9 @@ object Typing {
    * extensions ever have those set.) Before this, the same reflective scan over ten
    * classes ran inside each compilation that resolved an extension call.
    *
-   * Colls and Iterables overlap (both declare take(List, int)); a given
+   * Where two containers overlap (Colls and the prelude both declare toList(Set)), a given
    * receiver+name+erased-signature is registered once, first container wins, so
-   * `xs.take(2)` is not ambiguous. Explicit static calls are unaffected.
+   * `s.toList()` is not ambiguous. Explicit static calls are unaffected.
    */
   lazy val builtinExtensions: scala.collection.immutable.Map[String, List[ExtensionMethodDefinition]] = {
     val table = ClassTable.shared

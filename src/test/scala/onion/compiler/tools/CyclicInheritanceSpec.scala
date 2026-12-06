@@ -140,5 +140,30 @@ class CyclicInheritanceSpec extends AbstractShellSpec {
       assert(results.contains(Some("E0016")))
       assert(!results.contains(Some("I0000")))
     }
+  
+
+    it("adds no E0005 or E0000 for a correct call or assignment across the cycle (#3048)") {
+      val calls = codes(
+        """
+          |interface I conforms J { def a(): Int }
+          |interface J conforms I { def b(): Int }
+          |def use(i: I): Int = i.a() + i.b()
+          |println(1)
+          |""")
+      assert(calls.count(_ == Some("E0016")) == 2)
+      assert(calls.forall(_ == Some("E0016")), calls)
+      val conversions = codes(
+        """
+          |interface I conforms J { def a(): Int }
+          |interface J conforms I { def b(): Int }
+          |class C conforms I { public: def a(): Int = 1; def b(): Int = 2 }
+          |def take(j: J): Int = 1
+          |def use(i: I): Int { val j: J = i; return take(new C()) }
+          |val n: Int = "not an int"
+          |""")
+      assert(conversions.count(_ == Some("E0016")) == 3)
+      assert(conversions.count(_ == Some("E0000")) == 1, conversions)
+      assert(!conversions.contains(Some("E0005")))
+    }
   }
 }

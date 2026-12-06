@@ -495,7 +495,25 @@ class Typing(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Compi
     report(error, node.location, items*)
   }
   def report(error: SemanticError, location: Location, items: AnyRef*): Unit =
-    diagnostics.report(error, location, items)
+    if (!cascadesFromCycle(error, items)) diagnostics.report(error, location, items)
+
+  /** After E0016, a type mismatch or a missing method that names a type in the cycle only
+   *  repeats it, and its hint points the wrong way ("did you mean: a" for a correct call):
+   *  the cut edges make `I` lose `J`'s methods. Such an error is dropped (#3048). */
+  private def cascadesFromCycle(error: SemanticError, items: Seq[AnyRef]): Boolean =
+    cyclicDefinitions.nonEmpty && (error == SemanticError.INCOMPATIBLE_TYPE || error == SemanticError.METHOD_NOT_FOUND) && {
+      val cyclic = cyclicDefinitions.toSet[AnyRef]
+      def names(x: Any): Boolean = x match {
+        case t: AppliedClassType => cyclic.contains(t.raw) || t.typeArguments.exists(names)
+        case t: ArrayType => names(t.component)
+        case t: NullableType => names(t.innerType)
+        case t: ClassType => cyclic.contains(t)
+        case xs: Array[?] => xs.exists(names)
+        case xs: Iterable[?] => xs.exists(names)
+        case _ => false
+      }
+      items.exists(names)
+    }
   /** Like [[report]], in the file `sourceFile` rather than the unit being typed. */
   def reportIn(sourceFile: String, error: SemanticError, node: AST.Node, items: AnyRef*): Unit =
     diagnostics.reportIn(sourceFile, error, node.location, items)

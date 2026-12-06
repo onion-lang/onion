@@ -353,7 +353,14 @@ private[compiler] final class AssignabilitySupport(
         // one, not the `Function1` the desugaring made up (#2670).
         case _ if doBindMismatch(node, expected, actual.`type`).isDefined =>
           val (at, want, got) = doBindMismatch(node, expected, actual.`type`).get
-          bodyContext.report(INCOMPATIBLE_TYPE, at, want, got, SemanticErrorReporter.DoBindErrorTypeHint)
+          // `.mapError` only helps when both sides are `Result`s that differ in the error type
+          // (#3212); a `do[Option]` or a mixed-monad bind gets the plain message.
+          def isResult(t: Type): Boolean = t match {
+            case a: TypedAST.AppliedClassType => a.raw.name == "onion.Result"
+            case _ => false
+          }
+          if (isResult(want) && isResult(got)) bodyContext.report(INCOMPATIBLE_TYPE, at, want, got, SemanticErrorReporter.DoBindErrorTypeHint)
+          else bodyContext.report(INCOMPATIBLE_TYPE, at, want, got)
         case _ if expected == BasicType.BYTE && ConstantNarrowing.isHexEndingInB(actual) =>
           bodyContext.report(INCOMPATIBLE_TYPE, node, expected, actual.`type`, SemanticErrorReporter.HexDigitBHint)
         case _ =>

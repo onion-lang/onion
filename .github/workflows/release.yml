@@ -49,15 +49,15 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "release tag: $TAG"
       - name: Install sbt
-        uses: sbt/setup-sbt@v1
+        uses: sbt/setup-sbt@v1.5.16
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v4.4.0
         with:
           # sbt-dynver derives the version from the tag history, so the full
           # history (and existing tags) must be present.
           fetch-depth: 0
       - name: Setup JDK
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v4.9.1
         with:
           distribution: 'temurin'
           java-version: '21'
@@ -216,21 +216,21 @@ jobs:
           fi
       - name: Install sbt
         if: steps.secrets.outputs.available == 'true'
-        uses: sbt/setup-sbt@v1
+        uses: sbt/setup-sbt@v1.5.16
         with:
           # No build caches in this job (here or in setup-java below): what goes to
           # Central, permanently, is built from the tag's sources from scratch.
           disk-cache: false
       - name: Checkout the release tag
         if: steps.secrets.outputs.available == 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v4.4.0
         with:
           # The release job created the tag already (for a manual run, through the API).
           ref: refs/tags/${{ needs.release.outputs.tag }}
           fetch-depth: 0
       - name: Setup JDK
         if: steps.secrets.outputs.available == 'true'
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v4.9.1
         with:
           distribution: 'temurin'
           java-version: '21'
@@ -263,7 +263,7 @@ jobs:
           fi
       - name: Keep the staged bundle
         if: always() && steps.secrets.outputs.available == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v4.6.2
         with:
           name: maven-central-${{ needs.release.outputs.tag }}
           path: target/sona-staging

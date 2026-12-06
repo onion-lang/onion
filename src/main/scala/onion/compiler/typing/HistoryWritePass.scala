@@ -185,7 +185,8 @@ final class HistoryWritePass(typing: Typing, builtType: String => Option[onion.c
           c <- conjuncts(h) if fieldRelations(c, fields).isEmpty
           named = namesIn(c).filter(f => fields.contains(f) && fieldOwner(from, f) == fieldOwner(owner, f))
           if named.nonEmpty || callsAny(c, fields)
-          w <- writes.find(w => named.exists(w.ofField(m, _)))
+          // A history over method calls (`snap >= old(snap)`) names no field, so any write may break it (#3238).
+          w <- writes.find(w => if (named.isEmpty) fields.contains(w.field) else named.exists(w.ofField(m, _)))
         } unchecked += Unchecked(file, owner, m, w.field, None, line = lineOf(h), fieldType = None, at = w.node.location)
       }
     }

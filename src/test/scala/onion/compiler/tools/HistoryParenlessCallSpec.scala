@@ -53,4 +53,27 @@ class HistoryParenlessCallSpec extends AnyFunSpec {
         |}""".stripMargin
     assert(w24(src).isEmpty)
   }
+
+  private def inherited(history: String): String =
+    s"""class Base {
+       |protected:
+       |  var total: Int
+       |public:
+       |  def this { total = 0 }
+       |  def snap: Int = total
+       |  def sub(k: Int): void { total = total - k }
+       |}
+       |class Up extends Base {
+       |  history $history
+       |public:
+       |  def this { }
+       |}""".stripMargin
+
+  it("warns at an inherited writer for a history over a method call (#3238)") {
+    for (h <- Seq("snap >= old(snap)", "snap() >= old(snap())")) {
+      val ws = w24(inherited(h))
+      assert(ws.size == 1, s"$h: $ws")
+      assert(ws.head.contains("sub"), s"$h: $ws")
+    }
+  }
 }

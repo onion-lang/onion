@@ -24,7 +24,7 @@
         
       
       
-      <link rel="icon" href="../../../assets/images/favicon.png">
+      <link rel="icon" href="../../../assets/favicon.svg">
       <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
@@ -7754,16 +7754,19 @@ erasure されてしまう場合があります（ジェネリクスは erasure 
 <p>型名を解決できません。スペルとインポートを確認してください。</p>
 <div class="language-onion highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="kd">val</span><span class="w"> </span><span class="n">xs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="nc">ArrayLst</span><span class="p">[</span><span class="nc">String</span><span class="p">]()</span><span class="w">   </span><span class="c1">// E0003、ArrayList を提案</span>
 </span></code></pre></div>
-<p><code>extension</code> ブロックの受け取り型（receiver type）は <code>class Box[T]</code>/<code>record R[T]</code> と違い、
-自前の <code>[T]</code> 型パラメータリストを持ちません。そのためここに書いた識別子は新しい型パラメータとして
-宣言されるのではなく、通常の型参照として解決されます:</p>
-<div class="language-onion highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="kd">extension</span><span class="w"> </span><span class="nc">List</span><span class="p">[</span><span class="nc">T</span><span class="p">]</span><span class="w"> </span><span class="p">{</span><span class="w">               </span><span class="c1">// E0003: T は型ではない（"List[T]" の綴り間違いではない）</span>
-</span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="w">  </span><span class="kd">def</span><span class="w"> </span><span class="n">second</span><span class="p">:</span><span class="w"> </span><span class="nc">Object</span><span class="p">?</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">..</span><span class="p">.</span>
+<p><code>extension</code> ブロックは、キーワードの直後で型パラメータを宣言します。そこで宣言していない
+型引数は、通常の型参照として解決されます:</p>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="kd">extension</span><span class="w"> </span><span class="nc">List</span><span class="p">[</span><span class="nc">T</span><span class="p">]</span><span class="w"> </span><span class="p">{</span><span class="w">               </span><span class="c1">// E0003: T が宣言されていない</span>
+</span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="w">  </span><span class="kd">def</span><span class="w"> </span><span class="n">second</span><span class="p">:</span><span class="w"> </span><span class="nc">T</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kp">this</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
 </span><span id="__span-15-3"><a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="p">}</span>
+</span><span id="__span-15-4"><a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>
+</span><span id="__span-15-5"><a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="kd">extension</span><span class="p">[</span><span class="nc">T</span><span class="p">]</span><span class="w"> </span><span class="nc">List</span><span class="p">[</span><span class="nc">T</span><span class="p">]</span><span class="w"> </span><span class="p">{</span><span class="w">            </span><span class="c1">// OK</span>
+</span><span id="__span-15-6"><a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a><span class="w">  </span><span class="kd">def</span><span class="w"> </span><span class="n">second</span><span class="p">:</span><span class="w"> </span><span class="nc">T</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kp">this</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+</span><span id="__span-15-7"><a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>診断には、本当に使える2つの選択肢を示すヒントが付きます: <code>extension List { ... }</code> は
-<code>List</code> のすべての具体化を対象にします（型消去ベース）。<code>extension List[Int] { ... }</code> は
-1つの具体的な型だけを対象にします。</p>
+<p>診断には、2つの書き方を示すヒントが付きます: <code>extension[T] List[T] { ... }</code> は
+すべての <code>List</code> を対象にします。<code>extension List[Int] { ... }</code> は1つの具体的な型だけを
+対象にします。</p>
 <h3 id="e0004"><code>E0004</code> — フィールドが見つからない<a class="headerlink" href="#e0004" title="Permanent link">&para;</a></h3>
 <p>対象の型にその名前のフィールドが存在しません。スペルとフィールドの可視性を確認してください。</p>
 <div class="language-onion highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="kd">class</span><span class="w"> </span><span class="nc">Test</span><span class="w"> </span><span class="p">{</span>

@@ -24,7 +24,7 @@
         
       
       
-      <link rel="icon" href="../../assets/images/favicon.png">
+      <link rel="icon" href="../../assets/favicon.svg">
       <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
@@ -5422,7 +5422,7 @@ String[])</code>, <code>byte[]</code> for binary I/O, varargs:</p>
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="n">buffer</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"a"</span>
 </span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="kd">val</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">buffer</span><span class="p">.</span><span class="n">length</span><span class="w">     </span><span class="c1">// .length for an array, .size for a list</span>
 </span></code></pre></div>
-<p><code>Colls::toList(args)</code> converts one into a list when you want the pipelines back.</p>
+<p><code>args.toList</code> converts one into a list when you want the pipelines back.</p>
 <h3 id="null-type-and-nullable-types">Null Type and Nullable Types<a class="headerlink" href="#null-type-and-nullable-types" title="Permanent link">&para;</a></h3>
 <p>The <code>null</code> literal can be assigned to reference types. For better null safety, use nullable types (<code>T?</code>):</p>
 <div class="language-onion highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="c1">// Traditional (allows null implicitly)</span>

@@ -24,7 +24,7 @@
         
       
       
-      <link rel="icon" href="../../assets/images/favicon.png">
+      <link rel="icon" href="../../assets/favicon.svg">
       <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
@@ -4418,6 +4418,28 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#onionsets-is-removed-call-the-method-on-the-set" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        onion.Sets is removed; call the method on the set
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#onionmaps-is-removed-call-the-method-on-the-map" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        onion.Maps is removed; call the method on the map
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -5418,6 +5440,28 @@
     <span class="md-ellipsis">
       
         A named call above its callee binds by name, as a call below it does (#3110)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#onionsets-is-removed-call-the-method-on-the-set" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        onion.Sets is removed; call the method on the set
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#onionmaps-is-removed-call-the-method-on-the-map" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        onion.Maps is removed; call the method on the map
       
     </span>
   </a>
@@ -6702,6 +6746,112 @@ the overload a call below them picks.</p>
 <li><strong>No <code>onion migrate</code> rule:</strong> the silent case is found only by resolving the call the old
   way, and only you know which overload you meant. The table shows each edit.</li>
 </ul>
+<h2 id="onionsets-is-removed-call-the-method-on-the-set"><code>onion.Sets</code> is removed; call the method on the set<a class="headerlink" href="#onionsets-is-removed-call-the-method-on-the-set" title="Permanent link">&para;</a></h2>
+<p>A <code>Set</code>'s methods are written in Onion now, and the Java class <code>onion.Sets</code> is gone (#3320).</p>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-34-1"><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a><span class="kd">val</span><span class="w"> </span><span class="n">u</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Sets</span><span class="o">::</span><span class="nf">union</span><span class="p">(</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">)</span><span class="w">              </span><span class="c1">// Before. Now: a compile error</span>
+</span><span id="__span-34-2"><a id="__codelineno-34-2" name="__codelineno-34-2" href="#__codelineno-34-2"></a><span class="kd">val</span><span class="w"> </span><span class="n">u</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="nf">union</span><span class="p">(</span><span class="n">b</span><span class="p">)</span><span class="w">                     </span><span class="c1">// Now</span>
+</span></code></pre></div>
+<ul>
+<li><strong>What you see:</strong> a compile error at every <code>Sets::</code> call.</li>
+<li><strong>To update:</strong> write <code>Sets::name(a, ...)</code> as <code>a.name(...)</code>. Three calls have no receiver:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Before</th>
+<th>Now</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Sets::of(1, 2, 3)</code></td>
+<td><code>Set::of(1, 2, 3)</code> or <code>[1, 2, 3].toSet()</code> (both unmodifiable)</td>
+</tr>
+<tr>
+<td><code>Sets::newSet[Int]()</code></td>
+<td><code>new HashSet[Int]()</code> (<code>new LinkedHashSet[Int]()</code> to keep insertion order)</td>
+</tr>
+<tr>
+<td><code>Sets::fromList(xs)</code></td>
+<td><code>xs.toSet()</code> (unmodifiable; <code>new LinkedHashSet[Int](xs)</code> for a mutable copy)</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Unmodifiable results:</strong> <code>a.union(b)</code>, <code>a.intersection(b)</code>, <code>a.difference(b)</code> and
+  <code>a.toList()</code> return unmodifiable collections, as those calls already did. The <code>Sets::</code>
+  forms returned mutable ones. Copy the result when you need to change it:
+  <code>new LinkedHashSet[Int](a.union(b))</code>.</li>
+<li><strong><code>null</code>:</strong> <code>Sets::</code> read a <code>null</code> set as an empty set. A method call on <code>null</code> throws
+  <code>NullPointerException</code>.</li>
+<li><strong><code>a.containsAll(b)</code> and <code>a.forEach(f)</code></strong> are the JDK's own methods, as before.</li>
+<li><strong>No <code>onion migrate</code> rule.</strong></li>
+</ul>
+<h2 id="onionmaps-is-removed-call-the-method-on-the-map"><code>onion.Maps</code> is removed; call the method on the map<a class="headerlink" href="#onionmaps-is-removed-call-the-method-on-the-map" title="Permanent link">&para;</a></h2>
+<p>A <code>Map</code>'s methods are written in Onion now, and the Java class <code>onion.Maps</code> is gone (#3320).</p>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-35-1"><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a><span class="kd">val</span><span class="w"> </span><span class="n">big</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Maps</span><span class="o">::</span><span class="nf">filter</span><span class="p">(</span><span class="n">m</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="n">k</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="p">,</span><span class="w"> </span><span class="n">v</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w">   </span><span class="c1">// Before. Now: a compile error</span>
+</span><span id="__span-35-2"><a id="__codelineno-35-2" name="__codelineno-35-2" href="#__codelineno-35-2"></a><span class="kd">val</span><span class="w"> </span><span class="n">big</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">m</span><span class="p">.</span><span class="n">filter</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">k</span><span class="p">,</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">v</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">}</span><span class="w">                      </span><span class="c1">// Now</span>
+</span></code></pre></div>
+<ul>
+<li><strong>What you see:</strong> a compile error at every <code>Maps::</code> call.</li>
+<li><strong>To update:</strong> write <code>Maps::name(m, ...)</code> as <code>m.name(...)</code>, and <code>Maps::groupBy(xs, f)</code> /
+  <code>Maps::countBy(xs, f)</code> as <code>xs.groupBy(f)</code> / <code>xs.countBy(f)</code>. One call has no receiver:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Before</th>
+<th>Now</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Maps::newMap()</code></td>
+<td><code>[:]</code> with a declared type: <code>val m: Map[String, Int] = [:]</code></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Four calls return something else than the <code>Maps::</code> form did.</strong> The method calls
+  themselves are unchanged: they already returned this.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Before</th>
+<th>Now</th>
+<th>Difference</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Maps::keys(m)</code></td>
+<td><code>m.keys()</code></td>
+<td>unmodifiable list, was mutable</td>
+</tr>
+<tr>
+<td><code>Maps::mapValues(m, f)</code></td>
+<td><code>m.mapValues(f)</code></td>
+<td>unmodifiable map, was mutable</td>
+</tr>
+<tr>
+<td><code>Maps::groupBy(xs, f)</code></td>
+<td><code>xs.groupBy(f)</code></td>
+<td>unmodifiable map of unmodifiable lists, was mutable</td>
+</tr>
+<tr>
+<td><code>Maps::values(m)</code></td>
+<td><code>m.values()</code></td>
+<td><code>java.util.Map</code>'s live view, was a mutable list</td>
+</tr>
+</tbody>
+</table>
+<p>Copy the result when you need to change it: <code>new LinkedHashMap[String, Int](m.mapValues(f))</code>,
+  <code>new ArrayList[Int](m.values())</code>.
+- <strong><code>null</code>:</strong> <code>Maps::</code> read a <code>null</code> map or list as an empty one. A method call on <code>null</code>
+  throws <code>NullPointerException</code>, and so does a <code>null</code> argument to <code>merge</code> or <code>mergeWith</code>.
+- <strong><code>m.getOrDefault(k, d)</code>, <code>m.values()</code> and <code>m.forEach(f)</code></strong> are the JDK's own methods, as before.
+- <strong>No <code>onion migrate</code> rule.</strong></p>
 
 
 

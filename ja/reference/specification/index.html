@@ -24,7 +24,7 @@
         
       
       
-      <link rel="icon" href="../../../assets/images/favicon.png">
+      <link rel="icon" href="../../../assets/favicon.svg">
       <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
@@ -2432,10 +2432,27 @@
   <a href="#_29" class="md-nav__link">
     <span class="md-ellipsis">
       
-        警告
+        クラスファイル
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="クラスファイル">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#onionsignature" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OnionSignature 属性
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -2443,7 +2460,7 @@
   <a href="#_30" class="md-nav__link">
     <span class="md-ellipsis">
       
-        現在の制限
+        警告
       
     </span>
   </a>
@@ -2454,7 +2471,7 @@
   <a href="#_31" class="md-nav__link">
     <span class="md-ellipsis">
       
-        文法リファレンス
+        現在の制限
       
     </span>
   </a>
@@ -2463,6 +2480,17 @@
       
         <li class="md-nav__item">
   <a href="#_32" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        文法リファレンス
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_33" class="md-nav__link">
     <span class="md-ellipsis">
       
         次のステップ
@@ -5677,10 +5705,27 @@
   <a href="#_29" class="md-nav__link">
     <span class="md-ellipsis">
       
-        警告
+        クラスファイル
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="クラスファイル">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#onionsignature" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OnionSignature 属性
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -5688,7 +5733,7 @@
   <a href="#_30" class="md-nav__link">
     <span class="md-ellipsis">
       
-        現在の制限
+        警告
       
     </span>
   </a>
@@ -5699,7 +5744,7 @@
   <a href="#_31" class="md-nav__link">
     <span class="md-ellipsis">
       
-        文法リファレンス
+        現在の制限
       
     </span>
   </a>
@@ -5708,6 +5753,17 @@
       
         <li class="md-nav__item">
   <a href="#_32" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        文法リファレンス
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_33" class="md-nav__link">
     <span class="md-ellipsis">
       
         次のステップ
@@ -6138,45 +6194,51 @@ enum は sealed 階層であり <code>java.lang.Enum</code> ではないので�
 </span><span id="__span-19-2"><a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="w">  </span><span class="kd">def</span><span class="w"> </span><span class="nf">shout</span><span class="p">():</span><span class="w"> </span><span class="nc">String</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="kp">this</span><span class="p">.</span><span class="nf">toUpperCase</span><span class="p">()</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s2">"!"</span><span class="w"> </span><span class="p">}</span>
 </span><span id="__span-19-3"><a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a><span class="p">}</span>
 </span></code></pre></div>
+<p>ブロックは、キーワードの直後で型パラメータを宣言できます。型パラメータは、レシーバーの型と
+すべてのメソッドで使えます。呼び出しでは、レシーバーから推論されます。</p>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="kd">extension</span><span class="p">[</span><span class="nc">T</span><span class="w"> </span><span class="k">extends</span><span class="w"> </span><span class="nc">Comparable</span><span class="p">[</span><span class="nc">T</span><span class="p">]]</span><span class="w"> </span><span class="nc">List</span><span class="p">[</span><span class="nc">T</span><span class="p">]</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-20-2"><a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="w">  </span><span class="kd">def</span><span class="w"> </span><span class="nf">biggest</span><span class="p">():</span><span class="w"> </span><span class="nc">T</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-20-3"><a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a><span class="p">}</span>
+</span></code></pre></div>
 <h3 id="_17">型エイリアス<a class="headerlink" href="#_17" title="Permanent link">&para;</a></h3>
-<div class="language-onion highlight"><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="kd">type</span><span class="w"> </span><span class="nc">Names</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">List</span><span class="p">[</span><span class="nc">String</span><span class="p">]</span>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-21-1"><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="kd">type</span><span class="w"> </span><span class="nc">Names</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">List</span><span class="p">[</span><span class="nc">String</span><span class="p">]</span>
 </span></code></pre></div>
 <h3 id="_18">委譲<a class="headerlink" href="#_18" title="Permanent link">&para;</a></h3>
-<div class="language-onion highlight"><pre><span></span><code><span id="__span-21-1"><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="kd">class</span><span class="w"> </span><span class="nc">MyClass</span><span class="w"> </span><span class="k">conforms</span><span class="w"> </span><span class="nc">Interface</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-21-2"><a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="w">  </span><span class="k">forward</span><span class="w"> </span><span class="kd">val</span><span class="w"> </span><span class="n">member</span><span class="p">:</span><span class="w"> </span><span class="nc">Interface</span>
-</span><span id="__span-21-3"><a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a><span class="w">  </span><span class="o">..</span><span class="p">.</span>
-</span><span id="__span-21-4"><a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a><span class="p">}</span>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="kd">class</span><span class="w"> </span><span class="nc">MyClass</span><span class="w"> </span><span class="k">conforms</span><span class="w"> </span><span class="nc">Interface</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-22-2"><a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a><span class="w">  </span><span class="k">forward</span><span class="w"> </span><span class="kd">val</span><span class="w"> </span><span class="n">member</span><span class="p">:</span><span class="w"> </span><span class="nc">Interface</span>
+</span><span id="__span-22-3"><a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a><span class="w">  </span><span class="o">..</span><span class="p">.</span>
+</span><span id="__span-22-4"><a id="__codelineno-22-4" name="__codelineno-22-4" href="#__codelineno-22-4"></a><span class="p">}</span>
 </span></code></pre></div>
 <p><code>forward</code> は、インターフェースのメソッドをメンバーに自動的に委譲します。</p>
 <h2 id="_19">文と式<a class="headerlink" href="#_19" title="Permanent link">&para;</a></h2>
 <p>制御フロー構造は式です。ブロックは最後の式を評価し、<code>if</code>/<code>select</code>/<code>try</code> は値を生成し、
 ループは <code>void</code> を評価し、<code>return</code>/<code>throw</code>/<code>break</code>/<code>continue</code> はボトム型です。</p>
 <h3 id="_20">条件分岐<a class="headerlink" href="#_20" title="Permanent link">&para;</a></h3>
-<div class="language-onion highlight"><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="k">if</span><span class="w"> </span><span class="n">cond</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">cond2</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span>
-</span><span id="__span-22-2"><a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a><span class="kd">val</span><span class="w"> </span><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">ok</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="s2">"yes"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="s2">"no"</span><span class="w"> </span><span class="p">}</span>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-23-1"><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="k">if</span><span class="w"> </span><span class="n">cond</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">cond2</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-23-2"><a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a><span class="kd">val</span><span class="w"> </span><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">ok</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="s2">"yes"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="s2">"no"</span><span class="w"> </span><span class="p">}</span>
 </span></code></pre></div>
 <p>括弧付き条件内の代入が許可されます:
 <code>while (line = reader.readLine()) != null { ... }</code>。</p>
 <h3 id="_21">ループ<a class="headerlink" href="#_21" title="Permanent link">&para;</a></h3>
-<div class="language-onion highlight"><pre><span></span><code><span id="__span-23-1"><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="k">while</span><span class="w"> </span><span class="n">cond</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span>
-</span><span id="__span-23-2"><a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a><span class="k">do</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">while</span><span class="w"> </span><span class="n">cond</span><span class="w">                  </span><span class="c1">// 本体優先</span>
-</span><span id="__span-23-3"><a id="__codelineno-23-3" name="__codelineno-23-3" href="#__codelineno-23-3"></a><span class="k">for</span><span class="w"> </span><span class="kd">var</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span>
-</span><span id="__span-23-4"><a id="__codelineno-23-4" name="__codelineno-23-4" href="#__codelineno-23-4"></a><span class="k">foreach</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">collection</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span><span class="w">        </span><span class="c1">// 型はコレクションから推論</span>
-</span><span id="__span-23-5"><a id="__codelineno-23-5" name="__codelineno-23-5" href="#__codelineno-23-5"></a><span class="k">foreach</span><span class="w"> </span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="nc">Type</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">collection</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span>
-</span><span id="__span-23-6"><a id="__codelineno-23-6" name="__codelineno-23-6" href="#__codelineno-23-6"></a><span class="k">foreach</span><span class="w"> </span><span class="n">i</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="mi">0</span><span class="o">..&lt;</span><span class="n">n</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span>
-</span><span id="__span-23-7"><a id="__codelineno-23-7" name="__codelineno-23-7" href="#__codelineno-23-7"></a><span class="k">foreach</span><span class="w"> </span><span class="p">(</span><span class="n">k</span><span class="p">,</span><span class="w"> </span><span class="n">v</span><span class="p">)</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">map</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span>
-</span><span id="__span-23-8"><a id="__codelineno-23-8" name="__codelineno-23-8" href="#__codelineno-23-8"></a><span class="k">break</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="k">continue</span>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-24-1"><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="k">while</span><span class="w"> </span><span class="n">cond</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-24-2"><a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a><span class="k">do</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">while</span><span class="w"> </span><span class="n">cond</span><span class="w">                  </span><span class="c1">// 本体優先</span>
+</span><span id="__span-24-3"><a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a><span class="k">for</span><span class="w"> </span><span class="kd">var</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-24-4"><a id="__codelineno-24-4" name="__codelineno-24-4" href="#__codelineno-24-4"></a><span class="k">foreach</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">collection</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span><span class="w">        </span><span class="c1">// 型はコレクションから推論</span>
+</span><span id="__span-24-5"><a id="__codelineno-24-5" name="__codelineno-24-5" href="#__codelineno-24-5"></a><span class="k">foreach</span><span class="w"> </span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="nc">Type</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">collection</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-24-6"><a id="__codelineno-24-6" name="__codelineno-24-6" href="#__codelineno-24-6"></a><span class="k">foreach</span><span class="w"> </span><span class="n">i</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="mi">0</span><span class="o">..&lt;</span><span class="n">n</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-24-7"><a id="__codelineno-24-7" name="__codelineno-24-7" href="#__codelineno-24-7"></a><span class="k">foreach</span><span class="w"> </span><span class="p">(</span><span class="n">k</span><span class="p">,</span><span class="w"> </span><span class="n">v</span><span class="p">)</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">map</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-24-8"><a id="__codelineno-24-8" name="__codelineno-24-8" href="#__codelineno-24-8"></a><span class="k">break</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="k">continue</span>
 </span></code></pre></div>
 <h3 id="select">Select（パターンマッチング）<a class="headerlink" href="#select" title="Permanent link">&para;</a></h3>
-<div class="language-onion highlight"><pre><span></span><code><span id="__span-24-1"><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="k">select</span><span class="w"> </span><span class="n">expr</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-24-2"><a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a><span class="k">case</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">:</span><span class="w">                </span><span class="o">..</span><span class="p">.</span><span class="w">    </span><span class="c1">// 値ケース（任意の式）</span>
-</span><span id="__span-24-3"><a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a><span class="k">case</span><span class="w"> </span><span class="nc">Color</span><span class="o">::</span><span class="nc">RED</span><span class="p">:</span><span class="w">          </span><span class="o">..</span><span class="p">.</span><span class="w">    </span><span class="c1">// enum 定数（網羅性チェック）</span>
-</span><span id="__span-24-4"><a id="__codelineno-24-4" name="__codelineno-24-4" href="#__codelineno-24-4"></a><span class="k">case</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="k">is</span><span class="w"> </span><span class="nc">String</span><span class="p">:</span><span class="w">         </span><span class="o">..</span><span class="p">.</span><span class="w">    </span><span class="c1">// 型パターン、s を狭めて束縛</span>
-</span><span id="__span-24-5"><a id="__codelineno-24-5" name="__codelineno-24-5" href="#__codelineno-24-5"></a><span class="k">case</span><span class="w"> </span><span class="nc">Circle</span><span class="p">(</span><span class="n">r</span><span class="p">)</span><span class="w"> </span><span class="k">when</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">9</span><span class="p">:</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w">   </span><span class="c1">// record 分解 + ガード</span>
-</span><span id="__span-24-6"><a id="__codelineno-24-6" name="__codelineno-24-6" href="#__codelineno-24-6"></a><span class="k">case</span><span class="w"> </span><span class="nc">Rect</span><span class="p">(</span><span class="n">w</span><span class="p">,</span><span class="w"> </span><span class="n">_</span><span class="p">):</span><span class="w">          </span><span class="o">..</span><span class="p">.</span><span class="w">    </span><span class="c1">// _ はコンポーネントを無視</span>
-</span><span id="__span-24-7"><a id="__codelineno-24-7" name="__codelineno-24-7" href="#__codelineno-24-7"></a><span class="k">case</span><span class="w"> </span><span class="nf">re</span><span class="sr">"</span><span class="o">(</span><span class="se">\w</span><span class="o">+)</span><span class="sr">@</span><span class="o">(</span><span class="se">\w</span><span class="o">+)</span><span class="sr">"</span><span class="w"> </span><span class="p">(</span><span class="n">u</span><span class="p">,</span><span class="w"> </span><span class="n">h</span><span class="p">):</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="c1">// 正規表現パターン: キャプチャグループを束縛</span>
-</span><span id="__span-24-8"><a id="__codelineno-24-8" name="__codelineno-24-8" href="#__codelineno-24-8"></a><span class="k">else</span><span class="p">:</span><span class="w">                     </span><span class="o">..</span><span class="p">.</span>
-</span><span id="__span-24-9"><a id="__codelineno-24-9" name="__codelineno-24-9" href="#__codelineno-24-9"></a><span class="p">}</span>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-25-1"><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="k">select</span><span class="w"> </span><span class="n">expr</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-25-2"><a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a><span class="k">case</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">:</span><span class="w">                </span><span class="o">..</span><span class="p">.</span><span class="w">    </span><span class="c1">// 値ケース（任意の式）</span>
+</span><span id="__span-25-3"><a id="__codelineno-25-3" name="__codelineno-25-3" href="#__codelineno-25-3"></a><span class="k">case</span><span class="w"> </span><span class="nc">Color</span><span class="o">::</span><span class="nc">RED</span><span class="p">:</span><span class="w">          </span><span class="o">..</span><span class="p">.</span><span class="w">    </span><span class="c1">// enum 定数（網羅性チェック）</span>
+</span><span id="__span-25-4"><a id="__codelineno-25-4" name="__codelineno-25-4" href="#__codelineno-25-4"></a><span class="k">case</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="k">is</span><span class="w"> </span><span class="nc">String</span><span class="p">:</span><span class="w">         </span><span class="o">..</span><span class="p">.</span><span class="w">    </span><span class="c1">// 型パターン、s を狭めて束縛</span>
+</span><span id="__span-25-5"><a id="__codelineno-25-5" name="__codelineno-25-5" href="#__codelineno-25-5"></a><span class="k">case</span><span class="w"> </span><span class="nc">Circle</span><span class="p">(</span><span class="n">r</span><span class="p">)</span><span class="w"> </span><span class="k">when</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">9</span><span class="p">:</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w">   </span><span class="c1">// record 分解 + ガード</span>
+</span><span id="__span-25-6"><a id="__codelineno-25-6" name="__codelineno-25-6" href="#__codelineno-25-6"></a><span class="k">case</span><span class="w"> </span><span class="nc">Rect</span><span class="p">(</span><span class="n">w</span><span class="p">,</span><span class="w"> </span><span class="n">_</span><span class="p">):</span><span class="w">          </span><span class="o">..</span><span class="p">.</span><span class="w">    </span><span class="c1">// _ はコンポーネントを無視</span>
+</span><span id="__span-25-7"><a id="__codelineno-25-7" name="__codelineno-25-7" href="#__codelineno-25-7"></a><span class="k">case</span><span class="w"> </span><span class="nf">re</span><span class="sr">"</span><span class="o">(</span><span class="se">\w</span><span class="o">+)</span><span class="sr">@</span><span class="o">(</span><span class="se">\w</span><span class="o">+)</span><span class="sr">"</span><span class="w"> </span><span class="p">(</span><span class="n">u</span><span class="p">,</span><span class="w"> </span><span class="n">h</span><span class="p">):</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="c1">// 正規表現パターン: キャプチャグループを束縛</span>
+</span><span id="__span-25-8"><a id="__codelineno-25-8" name="__codelineno-25-8" href="#__codelineno-25-8"></a><span class="k">else</span><span class="p">:</span><span class="w">                     </span><span class="o">..</span><span class="p">.</span>
+</span><span id="__span-25-9"><a id="__codelineno-25-9" name="__codelineno-25-9" href="#__codelineno-25-9"></a><span class="p">}</span>
 </span></code></pre></div>
 <p><code>sealed</code> インターフェースと enum に対するマッチングは、<code>else</code> がない場合に
 網羅性をチェックします（E0042）。網羅的なマッチは式として使えます。</p>
@@ -6186,36 +6248,36 @@ enum は sealed 階層であり <code>java.lang.Enum</code> ではないので�
 コンパイル時に検証されます。不正な正規表現は E0059、キャプチャグループ/束縛数の
 不一致は E0060 です。</p>
 <h3 id="_22">例外<a class="headerlink" href="#_22" title="Permanent link">&para;</a></h3>
-<div class="language-onion highlight"><pre><span></span><code><span id="__span-25-1"><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="k">try</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span>
-</span><span id="__span-25-2"><a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a><span class="k">catch</span><span class="w"> </span><span class="n">e</span><span class="p">:</span><span class="w"> </span><span class="nc">IllegalArgumentException</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="nc">IllegalStateException</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span><span class="w">  </span><span class="c1">// 複数キャッチ</span>
-</span><span id="__span-25-3"><a id="__codelineno-25-3" name="__codelineno-25-3" href="#__codelineno-25-3"></a><span class="k">catch</span><span class="w"> </span><span class="n">e</span><span class="p">:</span><span class="w"> </span><span class="nc">Exception</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span>
-</span><span id="__span-25-4"><a id="__codelineno-25-4" name="__codelineno-25-4" href="#__codelineno-25-4"></a><span class="k">finally</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span>
-</span><span id="__span-25-5"><a id="__codelineno-25-5" name="__codelineno-25-5" href="#__codelineno-25-5"></a>
-</span><span id="__span-25-6"><a id="__codelineno-25-6" name="__codelineno-25-6" href="#__codelineno-25-6"></a><span class="k">try</span><span class="w"> </span><span class="p">(</span><span class="kd">val</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">open</span><span class="p">();</span><span class="w"> </span><span class="kd">val</span><span class="w"> </span><span class="n">w</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">openOther</span><span class="p">())</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// try-with-resources</span>
-</span><span id="__span-25-7"><a id="__codelineno-25-7" name="__codelineno-25-7" href="#__codelineno-25-7"></a><span class="k">throw</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="nc">IllegalStateException</span><span class="p">(</span><span class="s2">"message"</span><span class="p">)</span>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-26-1"><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="k">try</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-26-2"><a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a><span class="k">catch</span><span class="w"> </span><span class="n">e</span><span class="p">:</span><span class="w"> </span><span class="nc">IllegalArgumentException</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="nc">IllegalStateException</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span><span class="w">  </span><span class="c1">// 複数キャッチ</span>
+</span><span id="__span-26-3"><a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a><span class="k">catch</span><span class="w"> </span><span class="n">e</span><span class="p">:</span><span class="w"> </span><span class="nc">Exception</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-26-4"><a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a><span class="k">finally</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-26-5"><a id="__codelineno-26-5" name="__codelineno-26-5" href="#__codelineno-26-5"></a>
+</span><span id="__span-26-6"><a id="__codelineno-26-6" name="__codelineno-26-6" href="#__codelineno-26-6"></a><span class="k">try</span><span class="w"> </span><span class="p">(</span><span class="kd">val</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">open</span><span class="p">();</span><span class="w"> </span><span class="kd">val</span><span class="w"> </span><span class="n">w</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">openOther</span><span class="p">())</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// try-with-resources</span>
+</span><span id="__span-26-7"><a id="__codelineno-26-7" name="__codelineno-26-7" href="#__codelineno-26-7"></a><span class="k">throw</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="nc">IllegalStateException</span><span class="p">(</span><span class="s2">"message"</span><span class="p">)</span>
 </span></code></pre></div>
 <p>リソースは宣言の逆順で自動的にクローズされます。</p>
 <h3 id="_23">ラムダと関数値<a class="headerlink" href="#_23" title="Permanent link">&para;</a></h3>
-<div class="language-onion highlight"><pre><span></span><code><span id="__span-26-1"><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="kd">val</span><span class="w"> </span><span class="n">f</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">2</span><span class="w">          </span><span class="c1">// 裸パラメータ、式本体</span>
-</span><span id="__span-26-2"><a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a><span class="kd">val</span><span class="w"> </span><span class="n">g</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">a</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span>
-</span><span id="__span-26-3"><a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a><span class="n">list</span><span class="p">.</span><span class="n">map</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="p">}</span><span class="w">                 </span><span class="c1">// 末尾ラムダ</span>
-</span><span id="__span-26-4"><a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a><span class="nb">Future</span><span class="o">::</span><span class="n">async</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nf">compute</span><span class="p">()</span><span class="w"> </span><span class="p">}</span><span class="w">             </span><span class="c1">// 引数なしなら矢印も不要</span>
-</span><span id="__span-26-5"><a id="__codelineno-26-5" name="__codelineno-26-5" href="#__codelineno-26-5"></a><span class="kd">val</span><span class="w"> </span><span class="n">r</span><span class="p">:</span><span class="w"> </span><span class="nc">Runnable</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="nf">println</span><span class="p">(</span><span class="s2">"hi"</span><span class="p">)</span><span class="w">   </span><span class="c1">// SAM 変換</span>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-27-1"><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="kd">val</span><span class="w"> </span><span class="n">f</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">2</span><span class="w">          </span><span class="c1">// 裸パラメータ、式本体</span>
+</span><span id="__span-27-2"><a id="__codelineno-27-2" name="__codelineno-27-2" href="#__codelineno-27-2"></a><span class="kd">val</span><span class="w"> </span><span class="n">g</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">a</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span>
+</span><span id="__span-27-3"><a id="__codelineno-27-3" name="__codelineno-27-3" href="#__codelineno-27-3"></a><span class="n">list</span><span class="p">.</span><span class="n">map</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="p">}</span><span class="w">                 </span><span class="c1">// 末尾ラムダ</span>
+</span><span id="__span-27-4"><a id="__codelineno-27-4" name="__codelineno-27-4" href="#__codelineno-27-4"></a><span class="nb">Future</span><span class="o">::</span><span class="n">async</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nf">compute</span><span class="p">()</span><span class="w"> </span><span class="p">}</span><span class="w">             </span><span class="c1">// 引数なしなら矢印も不要</span>
+</span><span id="__span-27-5"><a id="__codelineno-27-5" name="__codelineno-27-5" href="#__codelineno-27-5"></a><span class="kd">val</span><span class="w"> </span><span class="n">r</span><span class="p">:</span><span class="w"> </span><span class="nc">Runnable</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="nf">println</span><span class="p">(</span><span class="s2">"hi"</span><span class="p">)</span><span class="w">   </span><span class="c1">// SAM 変換</span>
 </span></code></pre></div>
 <h3 id="do">Do 記法<a class="headerlink" href="#do" title="Permanent link">&para;</a></h3>
-<div class="language-onion highlight"><pre><span></span><code><span id="__span-27-1"><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="k">do</span><span class="p">[</span><span class="nb">Option</span><span class="p">]</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">getA</span><span class="p">();</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">getB</span><span class="p">();</span><span class="w"> </span><span class="k">yield</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="p">}</span>
-</span><span id="__span-27-2"><a id="__codelineno-27-2" name="__codelineno-27-2" href="#__codelineno-27-2"></a><span class="k">do</span><span class="p">[</span><span class="nb">Future</span><span class="p">]</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">fetch</span><span class="p">();</span><span class="w"> </span><span class="k">yield</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="nf">size</span><span class="p">()</span><span class="w"> </span><span class="p">}</span>
-</span><span id="__span-27-3"><a id="__codelineno-27-3" name="__codelineno-27-3" href="#__codelineno-27-3"></a><span class="k">do</span><span class="p">[</span><span class="nc">List</span><span class="p">]</span><span class="w">   </span><span class="p">{</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="p">[</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">];</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="p">[</span><span class="s2">"a"</span><span class="p">,</span><span class="w"> </span><span class="s2">"b"</span><span class="p">];</span><span class="w"> </span><span class="k">yield</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// 内包表記</span>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-28-1"><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a><span class="k">do</span><span class="p">[</span><span class="nb">Option</span><span class="p">]</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">getA</span><span class="p">();</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">getB</span><span class="p">();</span><span class="w"> </span><span class="k">yield</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-28-2"><a id="__codelineno-28-2" name="__codelineno-28-2" href="#__codelineno-28-2"></a><span class="k">do</span><span class="p">[</span><span class="nb">Future</span><span class="p">]</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">fetch</span><span class="p">();</span><span class="w"> </span><span class="k">yield</span><span class="w"> </span><span class="n">x</span><span class="p">.</span><span class="nf">size</span><span class="p">()</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-28-3"><a id="__codelineno-28-3" name="__codelineno-28-3" href="#__codelineno-28-3"></a><span class="k">do</span><span class="p">[</span><span class="nc">List</span><span class="p">]</span><span class="w">   </span><span class="p">{</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="p">[</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">];</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="p">[</span><span class="s2">"a"</span><span class="p">,</span><span class="w"> </span><span class="s2">"b"</span><span class="p">];</span><span class="w"> </span><span class="k">yield</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// 内包表記</span>
 </span></code></pre></div>
 <p><code>x &lt;- e; rest</code> は <code>e.bind((x) -&gt; rest)</code> に脱糖されます。<code>yield e2</code> の直前の束縛は
 <code>e.map((x) -&gt; e2)</code> になります。<code>bind</code>/<code>map</code> を持つ（インスタンスまたは拡張メソッド）
 任意の型が do 記法で使えます: <code>Option</code>、<code>Result</code>、<code>Future</code>、<code>List</code>（内包表記）、
 およびユーザー型。スクリプトのトップレベルでも動作します。</p>
 <h3 id="_24">スキーム接頭辞リテラル<a class="headerlink" href="#_24" title="Permanent link">&para;</a></h3>
-<div class="language-onion highlight"><pre><span></span><code><span id="__span-28-1"><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a><span class="kd">val</span><span class="w"> </span><span class="n">p</span><span class="w">    </span><span class="o">=</span><span class="w"> </span><span class="nf">re</span><span class="sr">"</span><span class="se">\d</span><span class="o">+</span><span class="sr">-</span><span class="se">\d</span><span class="o">+</span><span class="sr">"</span><span class="w">                        </span><span class="c1">// コンパイル済み Pattern（RAW: \\ エスケープなし）</span>
-</span><span id="__span-28-2"><a id="__codelineno-28-2" name="__codelineno-28-2" href="#__codelineno-28-2"></a><span class="kd">val</span><span class="w"> </span><span class="n">text</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">file</span><span class="sx">"notes.txt"</span><span class="p">.</span><span class="nf">text</span><span class="p">()</span><span class="w">             </span><span class="c1">// FileResource: text/lines/csv/csvRows/json/write/append</span>
-</span><span id="__span-28-3"><a id="__codelineno-28-3" name="__codelineno-28-3" href="#__codelineno-28-3"></a><span class="kd">val</span><span class="w"> </span><span class="n">rows</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">file</span><span class="sx">"data.csv"</span><span class="p">.</span><span class="nf">csvRows</span><span class="p">()</span><span class="w">           </span><span class="c1">// Map（ヘッダ -&gt; 値）の List、RFC 4180</span>
-</span><span id="__span-28-4"><a id="__codelineno-28-4" name="__codelineno-28-4" href="#__codelineno-28-4"></a><span class="kd">val</span><span class="w"> </span><span class="n">body</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">http</span><span class="sx">"https://api.example.com"</span><span class="p">.</span><span class="nf">get</span><span class="p">()</span><span class="w"> </span><span class="c1">// HttpResource: get/getJson/post/postJson/put/delete</span>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-29-1"><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a><span class="kd">val</span><span class="w"> </span><span class="n">p</span><span class="w">    </span><span class="o">=</span><span class="w"> </span><span class="nf">re</span><span class="sr">"</span><span class="se">\d</span><span class="o">+</span><span class="sr">-</span><span class="se">\d</span><span class="o">+</span><span class="sr">"</span><span class="w">                        </span><span class="c1">// コンパイル済み Pattern（RAW: \\ エスケープなし）</span>
+</span><span id="__span-29-2"><a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a><span class="kd">val</span><span class="w"> </span><span class="n">text</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">file</span><span class="sx">"notes.txt"</span><span class="p">.</span><span class="nf">text</span><span class="p">()</span><span class="w">             </span><span class="c1">// FileResource: text/lines/csv/csvRows/json/write/append</span>
+</span><span id="__span-29-3"><a id="__codelineno-29-3" name="__codelineno-29-3" href="#__codelineno-29-3"></a><span class="kd">val</span><span class="w"> </span><span class="n">rows</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">file</span><span class="sx">"data.csv"</span><span class="p">.</span><span class="nf">csvRows</span><span class="p">()</span><span class="w">           </span><span class="c1">// Map（ヘッダ -&gt; 値）の List、RFC 4180</span>
+</span><span id="__span-29-4"><a id="__codelineno-29-4" name="__codelineno-29-4" href="#__codelineno-29-4"></a><span class="kd">val</span><span class="w"> </span><span class="n">body</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">http</span><span class="sx">"https://api.example.com"</span><span class="p">.</span><span class="nf">get</span><span class="p">()</span><span class="w"> </span><span class="c1">// HttpResource: get/getJson/post/postJson/put/delete</span>
 </span></code></pre></div>
 <p><code>prefix"raw"</code> は、<strong>任意の識別子接頭辞</strong>に対する修飾なし呼び出し <code>prefix("raw")</code> の
 糖衣です。組み込みの <code>re</code>/<code>file</code>/<code>http</code>（デフォルト static import <code>onion.Resources</code> で解決）
@@ -6232,24 +6294,24 @@ enum は sealed 階層であり <code>java.lang.Enum</code> ではないので�
 <code>text</code>、<code>lines</code>、<code>json</code>、<code>csv</code>、<code>csvRows</code>、<code>http"…"</code> は <code>get</code>、<code>getJson</code>、
 <code>post</code>、<code>postJson</code>、<code>put</code>、<code>delete</code> —— どのゲッタを呼ぶかでパース方法が決まるため、
 読み方の集合が閉じています。<code>read(shape)</code> はこれを開きます。</p>
-<div class="language-onion highlight"><pre><span></span><code><span id="__span-29-1"><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a><span class="kd">record</span><span class="w"> </span><span class="nc">Pt</span><span class="p">(</span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-29-2"><a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a><span class="w">  </span><span class="kd">shape</span><span class="w"> </span><span class="n">doc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">json</span>
-</span><span id="__span-29-3"><a id="__codelineno-29-3" name="__codelineno-29-3" href="#__codelineno-29-3"></a><span class="w">  </span><span class="kd">shape</span><span class="w"> </span><span class="n">line</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">re</span><span class="sr">"</span><span class="o">(</span><span class="sr">-</span><span class="o">?</span><span class="se">\d</span><span class="o">+)</span><span class="sr">,</span><span class="o">(</span><span class="sr">-</span><span class="o">?</span><span class="se">\d</span><span class="o">+)</span><span class="sr">"</span>
-</span><span id="__span-29-4"><a id="__codelineno-29-4" name="__codelineno-29-4" href="#__codelineno-29-4"></a><span class="p">}</span>
-</span><span id="__span-29-5"><a id="__codelineno-29-5" name="__codelineno-29-5" href="#__codelineno-29-5"></a>
-</span><span id="__span-29-6"><a id="__codelineno-29-6" name="__codelineno-29-6" href="#__codelineno-29-6"></a><span class="kd">val</span><span class="w"> </span><span class="n">one</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="nf">file</span><span class="sx">"point.json"</span><span class="p">.</span><span class="nf">read</span><span class="p">(</span><span class="nc">Pt</span><span class="o">::</span><span class="nf">doc</span><span class="p">())</span><span class="w">        </span><span class="c1">// Outcome[Pt]</span>
-</span><span id="__span-29-7"><a id="__codelineno-29-7" name="__codelineno-29-7" href="#__codelineno-29-7"></a><span class="kd">val</span><span class="w"> </span><span class="n">many</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">file</span><span class="sx">"points.txt"</span><span class="p">.</span><span class="nf">eachLine</span><span class="p">(</span><span class="nc">Pt</span><span class="o">::</span><span class="nf">line</span><span class="p">())</span><span class="w">   </span><span class="c1">// List[Outcome[Pt]]</span>
-</span><span id="__span-29-8"><a id="__codelineno-29-8" name="__codelineno-29-8" href="#__codelineno-29-8"></a><span class="kd">val</span><span class="w"> </span><span class="n">api</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="nf">http</span><span class="sx">"https://example.com/p"</span><span class="p">.</span><span class="nf">read</span><span class="p">(</span><span class="nc">Pt</span><span class="o">::</span><span class="nf">doc</span><span class="p">())</span>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-30-1"><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a><span class="kd">record</span><span class="w"> </span><span class="nc">Pt</span><span class="p">(</span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-30-2"><a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a><span class="w">  </span><span class="kd">shape</span><span class="w"> </span><span class="n">doc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">json</span>
+</span><span id="__span-30-3"><a id="__codelineno-30-3" name="__codelineno-30-3" href="#__codelineno-30-3"></a><span class="w">  </span><span class="kd">shape</span><span class="w"> </span><span class="n">line</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">re</span><span class="sr">"</span><span class="o">(</span><span class="sr">-</span><span class="o">?</span><span class="se">\d</span><span class="o">+)</span><span class="sr">,</span><span class="o">(</span><span class="sr">-</span><span class="o">?</span><span class="se">\d</span><span class="o">+)</span><span class="sr">"</span>
+</span><span id="__span-30-4"><a id="__codelineno-30-4" name="__codelineno-30-4" href="#__codelineno-30-4"></a><span class="p">}</span>
+</span><span id="__span-30-5"><a id="__codelineno-30-5" name="__codelineno-30-5" href="#__codelineno-30-5"></a>
+</span><span id="__span-30-6"><a id="__codelineno-30-6" name="__codelineno-30-6" href="#__codelineno-30-6"></a><span class="kd">val</span><span class="w"> </span><span class="n">one</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="nf">file</span><span class="sx">"point.json"</span><span class="p">.</span><span class="nf">read</span><span class="p">(</span><span class="nc">Pt</span><span class="o">::</span><span class="nf">doc</span><span class="p">())</span><span class="w">        </span><span class="c1">// Outcome[Pt]</span>
+</span><span id="__span-30-7"><a id="__codelineno-30-7" name="__codelineno-30-7" href="#__codelineno-30-7"></a><span class="kd">val</span><span class="w"> </span><span class="n">many</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">file</span><span class="sx">"points.txt"</span><span class="p">.</span><span class="nf">eachLine</span><span class="p">(</span><span class="nc">Pt</span><span class="o">::</span><span class="nf">line</span><span class="p">())</span><span class="w">   </span><span class="c1">// List[Outcome[Pt]]</span>
+</span><span id="__span-30-8"><a id="__codelineno-30-8" name="__codelineno-30-8" href="#__codelineno-30-8"></a><span class="kd">val</span><span class="w"> </span><span class="n">api</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="nf">http</span><span class="sx">"https://example.com/p"</span><span class="p">.</span><span class="nf">read</span><span class="p">(</span><span class="nc">Pt</span><span class="o">::</span><span class="nf">doc</span><span class="p">())</span>
 </span></code></pre></div>
 <p>すべての defect がファイルパスまたは URL を持つので、失敗が<em>どの</em>リソースのものか
 分かります。ファイルが読めない、リクエストが失敗した場合も例外ではなく defect です。
 存在しないかもしれないものを読むのは、境界では普通のことだからです。</p>
 <p>メソッド名が <code>as</code> ではなく <code>read</code> なのは、<code>as</code> がキャスト用のキーワードだからです。</p>
 <h3 id="_25">パイプライン演算子<a class="headerlink" href="#_25" title="Permanent link">&para;</a></h3>
-<div class="language-onion highlight"><pre><span></span><code><span id="__span-30-1"><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a><span class="mi">5</span><span class="w"> </span><span class="o">|&gt;</span><span class="w"> </span><span class="n">double</span><span class="w">               </span><span class="c1">// double(5)</span>
-</span><span id="__span-30-2"><a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a><span class="mi">5</span><span class="w"> </span><span class="o">|&gt;</span><span class="w"> </span><span class="nf">add</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span><span class="w">               </span><span class="c1">// add(5, 3) — 第1引数注入</span>
-</span><span id="__span-30-3"><a id="__codelineno-30-3" name="__codelineno-30-3" href="#__codelineno-30-3"></a><span class="n">xs</span><span class="p">.</span><span class="n">map</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="p">}</span>
-</span><span id="__span-30-4"><a id="__codelineno-30-4" name="__codelineno-30-4" href="#__codelineno-30-4"></a><span class="w">  </span><span class="o">|&gt;</span><span class="w"> </span><span class="n">println</span><span class="w">              </span><span class="c1">// |&gt; の前の改行でパイプラインを継続</span>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-31-1"><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a><span class="mi">5</span><span class="w"> </span><span class="o">|&gt;</span><span class="w"> </span><span class="n">double</span><span class="w">               </span><span class="c1">// double(5)</span>
+</span><span id="__span-31-2"><a id="__codelineno-31-2" name="__codelineno-31-2" href="#__codelineno-31-2"></a><span class="mi">5</span><span class="w"> </span><span class="o">|&gt;</span><span class="w"> </span><span class="nf">add</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span><span class="w">               </span><span class="c1">// add(5, 3) — 第1引数注入</span>
+</span><span id="__span-31-3"><a id="__codelineno-31-3" name="__codelineno-31-3" href="#__codelineno-31-3"></a><span class="n">xs</span><span class="p">.</span><span class="n">map</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-31-4"><a id="__codelineno-31-4" name="__codelineno-31-4" href="#__codelineno-31-4"></a><span class="w">  </span><span class="o">|&gt;</span><span class="w"> </span><span class="n">println</span><span class="w">              </span><span class="c1">// |&gt; の前の改行でパイプラインを継続</span>
 </span></code></pre></div>
 <p><code>e |&gt; f(args...)</code> は <code>e</code> を第1引数として注入します。右辺は裸の関数名、
 修飾なし呼び出し、またはメソッド/static 呼び出しにできます。優先順位は
@@ -6280,12 +6342,12 @@ null でない <code>Comparable</code>（String、BigDecimal、LocalDate、<code
 <code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code> は <code>a.compareTo(b) &lt; 0</code> などを意味します。
 オペランドのいずれかが <code>String</code> の場合、<code>+</code> は文字列連結を行います。</p>
 <h2 id="_27">インポートとモジュール<a class="headerlink" href="#_27" title="Permanent link">&para;</a></h2>
-<div class="language-onion highlight"><pre><span></span><code><span id="__span-31-1"><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a><span class="kn">module</span><span class="w"> </span><span class="n">my</span><span class="p">.</span><span class="n">pkg</span>
-</span><span id="__span-31-2"><a id="__codelineno-31-2" name="__codelineno-31-2" href="#__codelineno-31-2"></a>
-</span><span id="__span-31-3"><a id="__codelineno-31-3" name="__codelineno-31-3" href="#__codelineno-31-3"></a><span class="kn">import</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-31-4"><a id="__codelineno-31-4" name="__codelineno-31-4" href="#__codelineno-31-4"></a><span class="w">  </span><span class="n">java</span><span class="p">.</span><span class="n">util</span><span class="p">.</span><span class="o">*</span>
-</span><span id="__span-31-5"><a id="__codelineno-31-5" name="__codelineno-31-5" href="#__codelineno-31-5"></a><span class="w">  </span><span class="n">java</span><span class="p">.</span><span class="n">lang</span><span class="p">.</span><span class="kt">Long</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nc">JLong</span><span class="p">;</span>
-</span><span id="__span-31-6"><a id="__codelineno-31-6" name="__codelineno-31-6" href="#__codelineno-31-6"></a><span class="p">}</span>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-32-1"><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a><span class="kn">module</span><span class="w"> </span><span class="n">my</span><span class="p">.</span><span class="n">pkg</span>
+</span><span id="__span-32-2"><a id="__codelineno-32-2" name="__codelineno-32-2" href="#__codelineno-32-2"></a>
+</span><span id="__span-32-3"><a id="__codelineno-32-3" name="__codelineno-32-3" href="#__codelineno-32-3"></a><span class="kn">import</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-32-4"><a id="__codelineno-32-4" name="__codelineno-32-4" href="#__codelineno-32-4"></a><span class="w">  </span><span class="n">java</span><span class="p">.</span><span class="n">util</span><span class="p">.</span><span class="o">*</span>
+</span><span id="__span-32-5"><a id="__codelineno-32-5" name="__codelineno-32-5" href="#__codelineno-32-5"></a><span class="w">  </span><span class="n">java</span><span class="p">.</span><span class="n">lang</span><span class="p">.</span><span class="kt">Long</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nc">JLong</span><span class="p">;</span>
+</span><span id="__span-32-6"><a id="__codelineno-32-6" name="__codelineno-32-6" href="#__codelineno-32-6"></a><span class="p">}</span>
 </span></code></pre></div>
 <p><code>onion.*</code>、<code>java.lang.*</code>、<code>java.io.*</code>、<code>java.util.*</code> はデフォルトでインポートされます
 （<code>onion.*</code> が優先）。存在しないクラスの単一クラスインポートはコンパイルエラーです。</p>
@@ -6298,8 +6360,8 @@ null でない <code>Comparable</code>（String、BigDecimal、LocalDate、<code
 <p>パラメータが CLI 変換可能な型（<code>String</code>、<code>Int</code>、<code>Long</code>、<code>Double</code>、<code>Float</code>、
 <code>Boolean</code>、<code>Short</code>、<code>Byte</code>）であるトップレベル <code>main</code> は、コマンドラインから
 パースされた引数で自動的に呼び出されます。</p>
-<div class="language-onion highlight"><pre><span></span><code><span id="__span-32-1"><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a><span class="kd">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">name</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="p">,</span><span class="w"> </span><span class="n">count</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="n">loud</span><span class="p">:</span><span class="w"> </span><span class="kt">Boolean</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="p">):</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span>
-</span><span id="__span-32-2"><a id="__codelineno-32-2" name="__codelineno-32-2" href="#__codelineno-32-2"></a><span class="c1">// $ onion greet.on world --count 5 --loud</span>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-33-1"><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a><span class="kd">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">name</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="p">,</span><span class="w"> </span><span class="n">count</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="n">loud</span><span class="p">:</span><span class="w"> </span><span class="kt">Boolean</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="p">):</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-33-2"><a id="__codelineno-33-2" name="__codelineno-33-2" href="#__codelineno-33-2"></a><span class="c1">// $ onion greet.on world --count 5 --loud</span>
 </span></code></pre></div>
 <p>必須パラメータは位置引数です。デフォルト付きパラメータは <code>--name</code> フラグになります
 （<code>Boolean</code> のデフォルトはプレゼンススイッチになります）。camelCase の名前は kebab-case
@@ -6311,8 +6373,8 @@ null でない <code>Comparable</code>（String、BigDecimal、LocalDate、<code
 導出されます。<code>onion</code> コマンドラインでは、スクリプトファイル以降のすべてが
 そのままスクリプトに渡されます。</p>
 <p>上記のスカラー限定の形に加えて、次の2つのパラメータ形も受け付けられます:</p>
-<div class="language-onion highlight"><pre><span></span><code><span id="__span-33-1"><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a><span class="kd">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">args</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="p">[]):</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span><span class="w">              </span><span class="c1">// 生の argv（未パース）</span>
-</span><span id="__span-33-2"><a id="__codelineno-33-2" name="__codelineno-33-2" href="#__codelineno-33-2"></a><span class="kd">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">cmd</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="p">,</span><span class="w"> </span><span class="n">files</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="p">[]):</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="c1">// スカラーの接頭列 + rest コレクタ</span>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-34-1"><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a><span class="kd">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">args</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="p">[]):</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span><span class="w">              </span><span class="c1">// 生の argv（未パース）</span>
+</span><span id="__span-34-2"><a id="__codelineno-34-2" name="__codelineno-34-2" href="#__codelineno-34-2"></a><span class="kd">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">cmd</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="p">,</span><span class="w"> </span><span class="n">files</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="p">[]):</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">..</span><span class="p">.</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="c1">// スカラーの接頭列 + rest コレクタ</span>
 </span></code></pre></div>
 <p>単一の <code>String[]</code> パラメータは、パースされていない生のコマンドライン引数を
 受け取ります（従来の Java 流のエントリーポイント）。それ以外がスカラーである
@@ -6326,10 +6388,120 @@ null でない <code>Comparable</code>（String、BigDecimal、LocalDate、<code
 リストとして受け取ります。<code>String[]</code> と同じく、唯一のパラメータにもできます
 （<code>def main(files: List[String])</code> はすべての引数を受け取ります）。
 既定値は付けられません。位置が違うもの・既定値付きのものは E0095 です。</p>
-<h2 id="_29">警告<a class="headerlink" href="#_29" title="Permanent link">&para;</a></h2>
+<h2 id="_29">クラスファイル<a class="headerlink" href="#_29" title="Permanent link">&para;</a></h2>
+<h3 id="onionsignature">OnionSignature 属性<a class="headerlink" href="#onionsignature" title="Permanent link">&para;</a></h3>
+<p>コンパイル済みのクラスは nullable 型を保ちます。戻り値型・パラメータ・フィールド・
+型引数の <code>T?</code> は、別のコンパイルがクラスファイルを読んでも <code>T?</code> のままです。</p>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-35-1"><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a><span class="c1">// Lib.on。先に `onionc -d out Lib.on` でコンパイルします</span>
+</span><span id="__span-35-2"><a id="__codelineno-35-2" name="__codelineno-35-2" href="#__codelineno-35-2"></a><span class="kd">class</span><span class="w"> </span><span class="nc">Lib</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-35-3"><a id="__codelineno-35-3" name="__codelineno-35-3" href="#__codelineno-35-3"></a><span class="kd">public</span><span class="p">:</span>
+</span><span id="__span-35-4"><a id="__codelineno-35-4" name="__codelineno-35-4" href="#__codelineno-35-4"></a><span class="w">  </span><span class="kd">static</span><span class="w"> </span><span class="kd">def</span><span class="w"> </span><span class="nf">maybe</span><span class="p">(</span><span class="n">s</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="p">):</span><span class="w"> </span><span class="nc">String</span><span class="p">?</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s2">""</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kc">null</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="p">}</span>
+</span><span id="__span-35-5"><a id="__codelineno-35-5" name="__codelineno-35-5" href="#__codelineno-35-5"></a><span class="p">}</span>
+</span></code></pre></div>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-36-1"><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a><span class="c1">// use.on。`-classpath out` を付けて実行します</span>
+</span><span id="__span-36-2"><a id="__codelineno-36-2" name="__codelineno-36-2" href="#__codelineno-36-2"></a><span class="nf">println</span><span class="p">(</span><span class="nc">Lib</span><span class="o">::</span><span class="nf">maybe</span><span class="p">(</span><span class="s2">"a"</span><span class="p">).</span><span class="nf">length</span><span class="p">())</span><span class="w">   </span><span class="c1">// E0070。1 回のコンパイルと同じです</span>
+</span></code></pre></div>
+<p>JVM のディスクリプタと <code>Signature</code> 属性は <code>T?</code> を表せません。
+そこでコンパイラは <code>OnionSignature</code> という名前のクラスファイル属性を書きます。</p>
+<ul>
+<li><strong>場所:</strong> メソッド、コンストラクタ、フィールドに付きます。</li>
+<li><strong>条件:</strong> メンバーの型に <code>?</code> が現れるときだけ書きます。それ以外のメンバーには付きません。</li>
+<li><strong>内容:</strong> シグネチャ文字列を UTF-8 で書きます。属性全体がこの文字列です。
+  定数プールのインデックスは含みません。</li>
+</ul>
+<p>文字列は、バージョン、コロン、メンバーの型の順です。</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-37-1"><a id="__codelineno-37-1" name="__codelineno-37-1" href="#__codelineno-37-1"></a>OnionSignature ::= Version ':' ( MethodType | Type )
+</span><span id="__span-37-2"><a id="__codelineno-37-2" name="__codelineno-37-2" href="#__codelineno-37-2"></a>Version        ::= digit+
+</span><span id="__span-37-3"><a id="__codelineno-37-3" name="__codelineno-37-3" href="#__codelineno-37-3"></a>MethodType     ::= '(' Type* ')' Type
+</span><span id="__span-37-4"><a id="__codelineno-37-4" name="__codelineno-37-4" href="#__codelineno-37-4"></a>Type           ::= '?' NonNull | NonNull
+</span><span id="__span-37-5"><a id="__codelineno-37-5" name="__codelineno-37-5" href="#__codelineno-37-5"></a>NonNull        ::= Primitive | 'V' | 'N' | ClassType | TypeVariable | ArrayType
+</span><span id="__span-37-6"><a id="__codelineno-37-6" name="__codelineno-37-6" href="#__codelineno-37-6"></a>Primitive      ::= 'Z' | 'B' | 'S' | 'C' | 'I' | 'J' | 'F' | 'D'
+</span><span id="__span-37-7"><a id="__codelineno-37-7" name="__codelineno-37-7" href="#__codelineno-37-7"></a>ClassType      ::= 'L' BinaryName ( '&lt;' TypeArgument+ '&gt;' )? ';'
+</span><span id="__span-37-8"><a id="__codelineno-37-8" name="__codelineno-37-8" href="#__codelineno-37-8"></a>TypeVariable   ::= '!'? 'T' Name ';'
+</span><span id="__span-37-9"><a id="__codelineno-37-9" name="__codelineno-37-9" href="#__codelineno-37-9"></a>ArrayType      ::= '[' Type
+</span><span id="__span-37-10"><a id="__codelineno-37-10" name="__codelineno-37-10" href="#__codelineno-37-10"></a>TypeArgument   ::= '*' | '+' Type | '-' Type | Type
+</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>表記</th>
+<th>意味</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>型の前の <code>?</code></td>
+<td>nullable（<code>T?</code>）</td>
+</tr>
+<tr>
+<td><code>Z B S C I J F D</code></td>
+<td><code>Boolean Byte Short Char Int Long Float Double</code></td>
+</tr>
+<tr>
+<td><code>V</code>、<code>N</code></td>
+<td><code>void</code>、<code>Nothing</code></td>
+</tr>
+<tr>
+<td><code>Lpkg/Outer$Inner;</code></td>
+<td>クラス。JVM の内部名で書きます</td>
+</tr>
+<tr>
+<td>クラス名の後の <code>&lt;...&gt;</code></td>
+<td>型引数</td>
+</tr>
+<tr>
+<td><code>TName;</code></td>
+<td>型変数。前に <code>!</code> があれば non-null に狭めた型です</td>
+</tr>
+<tr>
+<td><code>[</code></td>
+<td>配列の 1 次元</td>
+</tr>
+<tr>
+<td><code>*</code>、<code>+T</code>、<code>-T</code></td>
+<td>ワイルドカード <code>?</code>、<code>? extends T</code>、<code>? super T</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>?</code>・<code>!</code>・<code>N</code> を除けば、JVM のシグネチャと同じ文法です。<code>?I</code> は <code>Int?</code> です。</p>
+<table>
+<thead>
+<tr>
+<th>宣言</th>
+<th>属性の文字列</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>def maybe(s: String): String?</code></td>
+<td><code>1:(Ljava/lang/String;)?Ljava/lang/String;</code></td>
+</tr>
+<tr>
+<td><code>def f(xs: List[String?], n: Int): Map[String, T?]?</code></td>
+<td><code>1:(Ljava/util/List&lt;?Ljava/lang/String;&gt;;I)?Ljava/util/Map&lt;Ljava/lang/String;?TT;&gt;;</code></td>
+</tr>
+<tr>
+<td><code>var note: String?</code></td>
+<td><code>1:?Ljava/lang/String;</code></td>
+</tr>
+</tbody>
+</table>
+<p>バージョンは <code>1</code> です。古いリーダーが読めない変更をするときは、番号を変えます。</p>
+<p><strong>フォールバック規則。</strong> 次のすべてを満たすときだけ、属性がメンバーの型になります。</p>
+<ol>
+<li>文字列を構文解析でき、バージョンが既知である。</li>
+<li>文字列中のクラスと型変数がすべて解決できる。</li>
+<li>型を消去した結果が、メンバーのディスクリプタと一致する。</li>
+</ol>
+<p>満たさないときは、ディスクリプタと <code>Signature</code> からメンバーを読みます。
+これは Java のクラスを読むときと同じです。不正な属性でコンパイルが失敗することはありません。</p>
+<p>古い Onion コンパイラが書いたクラスファイルには、この属性がありません。
+その nullable パラメータは、当時のコンパイラが書いたパラメータ注釈
+<code>onion.internal.Nullable</code> から今も読み取ります。</p>
+<h2 id="_30">警告<a class="headerlink" href="#_30" title="Permanent link">&para;</a></h2>
 <p><code>--warn off|on|error</code> でレベルを設定します。<code>--Wno codes</code> で特定の警告を抑制します。
 注目: W0006 未使用パラメータ、W0012 null リテラルが非 nullable 型に流れる。</p>
-<h2 id="_30">現在の制限<a class="headerlink" href="#_30" title="Permanent link">&para;</a></h2>
+<h2 id="_31">現在の制限<a class="headerlink" href="#_31" title="Permanent link">&para;</a></h2>
 <ol>
 <li>ジェネリクスは消去ベース（型引数は不変 — 変性・ワイルドカード・reified 型情報は
    なし）。ただし、型パラメータの null 性はコンパイル時に追跡される</li>
@@ -6339,9 +6511,9 @@ null でない <code>Comparable</code>（String、BigDecimal、LocalDate、<code
 <p>コンパイラは、変異ファザー・クラッシュ再現コーパス・コード生成正当性テストによって
 「クラッシュしない／誤コンパイルしない」基準を維持しています。もしクラッシュや誤
 コンパイルに遭遇したら、最小の再現例を報告してください。</p>
-<h2 id="_31">文法リファレンス<a class="headerlink" href="#_31" title="Permanent link">&para;</a></h2>
+<h2 id="_32">文法リファレンス<a class="headerlink" href="#_32" title="Permanent link">&para;</a></h2>
 <p>完全な文法は <code>grammar/JJOnionParser.jj</code>（JavaCC）にあります。</p>
-<h2 id="_32">次のステップ<a class="headerlink" href="#_32" title="Permanent link">&para;</a></h2>
+<h2 id="_33">次のステップ<a class="headerlink" href="#_33" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../stdlib/">標準ライブラリ</a> - 組み込み関数とクラス</li>
 <li><a href="../compiler-architecture/">コンパイラアーキテクチャ</a> - コンパイラの仕組み</li>

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="t">
+  <title id="t">Onion</title>
+  <defs>
+    <path id="bulb" d="M128 70 C148 86 226 100 226 162 C226 208 184 234 128 234 C72 234 30 208 30 162 C30 100 108 86 128 70 Z"/>
+    <clipPath id="in"><use href="#bulb"/></clipPath>
+  </defs>
+
+  <!-- sprout: two small round leaves -->
+  <g fill="#BFE39A" stroke="#7FAE5C" stroke-width="5.5" stroke-linejoin="round">
+    <path d="M128 78 C112 72 100 58 102 36 C122 42 131 58 128 78 Z"/>
+    <path d="M128 78 C130 60 142 46 162 44 C163 62 150 76 128 78 Z"/>
+  </g>
+
+  <!-- soft, mochi-like bulb -->
+  <use href="#bulb" fill="#FCDDB3"/>
+  <g clip-path="url(#in)">
+    <ellipse cx="128" cy="266" rx="130" ry="58" fill="#F6C28E" opacity="0.6"/>
+    <ellipse cx="84" cy="118" rx="20" ry="10" fill="#FFFFFF" opacity="0.6" transform="rotate(-32 84 118)"/>
+    <!-- a hint of layers -->
+    <g fill="none" stroke="#F1B982" stroke-width="3.5" stroke-linecap="round">
+      <path d="M122 84 C56 102 44 198 98 240"/>
+      <path d="M134 84 C200 102 212 198 158 240"/>
+    </g>
+  </g>
+  <use href="#bulb" fill="none" stroke="#A5744D" stroke-width="5.5" stroke-linejoin="round"/>
+
+  <!-- face: small, low, wide apart -->
+  <g fill="#FFB3C1" opacity="0.75">
+    <ellipse cx="78" cy="188" rx="13" ry="8"/>
+    <ellipse cx="178" cy="188" rx="13" ry="8"/>
+  </g>
+  <g fill="#5A3A26">
+    <circle cx="98" cy="174" r="6.500"/>
+    <circle cx="158" cy="174" r="6.500"/>
+  </g>
+  <path d="M122 181 Q128 187 134 181" fill="none" stroke="#5A3A26" stroke-width="4" stroke-linecap="round"/>
+</svg>

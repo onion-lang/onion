@@ -24,7 +24,7 @@
         
       
       
-      <link rel="icon" href="../../assets/images/favicon.png">
+      <link rel="icon" href="../../assets/favicon.svg">
       <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
@@ -5660,7 +5660,7 @@
 - <code>Args</code> - コマンドライン引数のパース
 - <code>Cli</code> - auto-CLI を支える低レベルランタイム（spec文字列のパース、型変換、usage テキスト生成）
 - <code>Colls</code> - コレクションのファクトリとパイプライン (map/filter/fold、chunked/windowed、sumBy/maxBy)
-- <code>Iterables</code>, <code>Maps</code>, <code>Sets</code> - イテレーションとマップ/セットのユーティリティ関数
+- <code>Iterables</code> - イテレーションのユーティリティ関数（<code>Map</code> と <code>Set</code> のメソッドは Onion で書かれています: <code>src/main/onion/onion/prelude/Prelude.on</code>）
 - <code>Text</code> - コンソール向けテキストレイアウト (wrap、indent、テーブル整形)
 - <code>OnionMath</code> - 双曲線三角関数、安全な丸め/クランプ、範囲付き乱数整数
 - <code>Stats</code> - 数値集計 (sum、average、median、stddev)
@@ -6154,7 +6154,7 @@ Anthropic Messages API 経由で Claude を呼び出し、応答を <code>Shape<
 </tr>
 <tr>
 <td>標準ライブラリが配列を返す？</td>
-<td>いいえ - 標準ライブラリは常に<code>List</code>を受け取り、返す。配列は返さない（<code>Strings::split</code>、<code>Regex::findAll</code>、<code>Files::readLines</code>、<code>Rand::shuffle</code>、<code>Http</code>のヘッダー/パラメータ、<code>Future::all</code>）。配列が現れるのはJavaとの境界だけ：<code>main(args: String[])</code>、<code>byte[]</code>によるバイナリI/O、varargs。境界を越えるには<code>Colls::toList(args)</code>を使う</td>
+<td>いいえ - 標準ライブラリは常に<code>List</code>を受け取り、返す。配列は返さない（<code>Strings::split</code>、<code>Regex::findAll</code>、<code>Files::readLines</code>、<code>Rand::shuffle</code>、<code>Http</code>のヘッダー/パラメータ、<code>Future::all</code>）。配列が現れるのはJavaとの境界だけ：<code>main(args: String[])</code>、<code>byte[]</code>によるバイナリI/O、varargs。境界を越えるには<code>args.toList</code>を使う</td>
 </tr>
 <tr>
 <td><code>foreach (x : list)</code></td>

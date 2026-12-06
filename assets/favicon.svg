@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 27 216 216">
+  <!-- the logo (onion-logo.svg), cropped tight and drawn bolder so it reads at 16px -->
+  <defs>
+    <path id="bulb" d="M128 70 C148 86 226 100 226 162 C226 208 184 234 128 234 C72 234 30 208 30 162 C30 100 108 86 128 70 Z"/>
+    <clipPath id="in"><use href="#bulb"/></clipPath>
+  </defs>
+
+  <g fill="#B5E08A" stroke="#6FA34A" stroke-width="9" stroke-linejoin="round">
+    <path d="M128 80 C110 74 96 58 98 34 C122 40 132 58 128 80 Z"/>
+    <path d="M128 80 C130 60 144 44 166 42 C167 62 152 78 128 80 Z"/>
+  </g>
+
+  <use href="#bulb" fill="#FCDDB3"/>
+  <ellipse cx="128" cy="266" rx="130" ry="58" fill="#F6C28E" opacity="0.6" clip-path="url(#in)"/>
+  <use href="#bulb" fill="none" stroke="#96633D" stroke-width="10" stroke-linejoin="round"/>
+
+  <g fill="#FFA3B5" opacity="0.8">
+    <ellipse cx="74" cy="190" rx="16" ry="10"/>
+    <ellipse cx="182" cy="190" rx="16" ry="10"/>
+  </g>
+  <g fill="#5A3A26">
+    <circle cx="96" cy="168" r="12"/>
+    <circle cx="160" cy="168" r="12"/>
+  </g>
+  <path d="M119 181 Q128 191 137 181" fill="none" stroke="#5A3A26" stroke-width="7" stroke-linecap="round"/>
+</svg>

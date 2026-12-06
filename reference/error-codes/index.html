@@ -24,7 +24,7 @@
         
       
       
-      <link rel="icon" href="../../assets/images/favicon.png">
+      <link rel="icon" href="../../assets/favicon.svg">
       <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
@@ -7734,16 +7734,18 @@ method that dispatches internally.</p>
 <p>A type name could not be resolved.  Check spelling and imports.</p>
 <div class="language-onion highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="kd">val</span><span class="w"> </span><span class="n">xs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="nc">ArrayLst</span><span class="p">[</span><span class="nc">String</span><span class="p">]()</span><span class="w">   </span><span class="c1">// E0003, suggests ArrayList</span>
 </span></code></pre></div>
-<p>An <code>extension</code> block's receiver type has no <code>[T]</code> type-parameter list of its own
-(unlike <code>class Box[T]</code>/<code>record R[T]</code>), so a bare identifier written there is resolved
-as an ordinary type reference, not declared as a fresh type parameter:</p>
-<div class="language-onion highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="kd">extension</span><span class="w"> </span><span class="nc">List</span><span class="p">[</span><span class="nc">T</span><span class="p">]</span><span class="w"> </span><span class="p">{</span><span class="w">               </span><span class="c1">// E0003: T is not a type, not "List[T]" misspelled</span>
-</span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="w">  </span><span class="kd">def</span><span class="w"> </span><span class="n">second</span><span class="p">:</span><span class="w"> </span><span class="nc">Object</span><span class="p">?</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">..</span><span class="p">.</span>
+<p>An <code>extension</code> block declares its type parameters after the keyword. A type argument
+that is not declared there is resolved as an ordinary type reference:</p>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="kd">extension</span><span class="w"> </span><span class="nc">List</span><span class="p">[</span><span class="nc">T</span><span class="p">]</span><span class="w"> </span><span class="p">{</span><span class="w">               </span><span class="c1">// E0003: T is not declared</span>
+</span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="w">  </span><span class="kd">def</span><span class="w"> </span><span class="n">second</span><span class="p">:</span><span class="w"> </span><span class="nc">T</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kp">this</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
 </span><span id="__span-15-3"><a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="p">}</span>
+</span><span id="__span-15-4"><a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>
+</span><span id="__span-15-5"><a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="kd">extension</span><span class="p">[</span><span class="nc">T</span><span class="p">]</span><span class="w"> </span><span class="nc">List</span><span class="p">[</span><span class="nc">T</span><span class="p">]</span><span class="w"> </span><span class="p">{</span><span class="w">            </span><span class="c1">// OK</span>
+</span><span id="__span-15-6"><a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a><span class="w">  </span><span class="kd">def</span><span class="w"> </span><span class="n">second</span><span class="p">:</span><span class="w"> </span><span class="nc">T</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kp">this</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+</span><span id="__span-15-7"><a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The diagnostic adds a hint naming the two real options: <code>extension List { ... }</code>
-extends every instantiation of <code>List</code> (erasure-based), and <code>extension List[Int] { ... }</code>
-extends one concrete instantiation.</p>
+<p>The diagnostic adds a hint that shows both spellings: <code>extension[T] List[T] { ... }</code>
+for every <code>List</code>, and <code>extension List[Int] { ... }</code> for one concrete instantiation.</p>
 <h3 id="e0004-field-not-found"><code>E0004</code> — Field not found<a class="headerlink" href="#e0004-field-not-found" title="Permanent link">&para;</a></h3>
 <p>No field with that name exists on the target type.  Check spelling and field visibility.</p>
 <div class="language-onion highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="kd">class</span><span class="w"> </span><span class="nc">Test</span><span class="w"> </span><span class="p">{</span>

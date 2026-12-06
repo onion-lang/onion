@@ -408,9 +408,15 @@ final class TypingOutlinePass(private val typing: Typing, private val unitContex
           // A component written as an alias (`n: Name`, `type Name = JS` in another file) is named
           // by what it resolved to, so the message would never mention `Name` (#2530).
           val resolvedName = argType.displayName
+          // `D?` and `List[D]` too: the component is shown as written when an alias hides in it
+          // (#3159). Without one, the resolved name is the written one minus its packages.
           val shown = arg.typeRef.desc match {
             case AST.ReferenceType(written, _) if written != resolvedName && !resolvedName.endsWith("." + written) =>
               s"$written (= $resolvedName)"
+            case _: AST.NullableType | _: AST.ParameterizedType =>
+              val written = TypeCheckingHelpers.writtenForm(arg.typeRef.desc)
+              def bare(t: String) = t.replaceAll("\\b(?:[a-z_][A-Za-z0-9_]*\\.)+", "").replace(" ", "")
+              if (bare(written) == bare(resolvedName)) resolvedName else s"$written (= $resolvedName)"
             case _ => resolvedName
           }
           report(SemanticError.RECORD_FROM_COMPONENT_UNSUPPORTED, arg, arg.name, shown,

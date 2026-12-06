@@ -13,6 +13,18 @@ import onion.compiler.toolbox.Boxing
  */
 private[typing] object TypeCheckingHelpers {
 
+  /** A type descriptor as the source wrote it, for diagnostics (#3009, #3159). */
+  def writtenForm(desc: AST.TypeDescriptor): String = desc match {
+    case AST.PrimitiveType(kind) => kind.toString.capitalize
+    case AST.ParameterizedType(c, ps) => writtenForm(c) + ps.map(writtenForm).mkString("[", ", ", "]")
+    case AST.ArrayType(c) => writtenForm(c) + "[]"
+    case AST.NullableType(i) => writtenForm(i) + "?"
+    case AST.FunctionType(List(p @ (_: AST.PrimitiveType | _: AST.ReferenceType)), r) =>
+      writtenForm(p) + " -> " + writtenForm(r)
+    case AST.FunctionType(ps, r) => ps.map(writtenForm).mkString("(", ", ", ")") + " -> " + writtenForm(r)
+    case other => other.toString
+  }
+
   /**
    * Recursively check if a type contains any type variables.
    * Used for generic type inference and structural type matching.

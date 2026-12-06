@@ -248,16 +248,7 @@ final class TypingHeaderPass(private val typing: Typing, private val unitContext
   }
 
   /** The receiver type as the extension block wrote it, for diagnostics (#3009). */
-  private def writtenReceiver(desc: AST.TypeDescriptor): String = desc match {
-    case AST.PrimitiveType(kind) => kind.toString.capitalize
-    case AST.ParameterizedType(c, ps) => writtenReceiver(c) + ps.map(writtenReceiver).mkString("[", ", ", "]")
-    case AST.ArrayType(c) => writtenReceiver(c) + "[]"
-    case AST.NullableType(i) => writtenReceiver(i) + "?"
-    case AST.FunctionType(List(p @ (_: AST.PrimitiveType | _: AST.ReferenceType)), r) =>
-      writtenReceiver(p) + " -> " + writtenReceiver(r)
-    case AST.FunctionType(ps, r) => ps.map(writtenReceiver).mkString("(", ", ", ")") + " -> " + writtenReceiver(r)
-    case other => other.toString
-  }
+  private def writtenReceiver(desc: AST.TypeDescriptor): String = TypeCheckingHelpers.writtenForm(desc)
 
   private def extractTypeName(typeNode: AST.TypeNode): String = {
     typeNode.desc match {

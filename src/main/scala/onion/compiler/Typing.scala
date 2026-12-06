@@ -495,7 +495,52 @@ class Typing(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Compi
     report(error, node.location, items*)
   }
   def report(error: SemanticError, location: Location, items: AnyRef*): Unit =
-    diagnostics.report(error, location, items)
+    if (!cascadesFromCycle(error, items)) diagnostics.report(error, location, items)
+
+  /** After E0016, the cut supertype edges make `I` lose `J`'s methods and its conversion to
+   *  `J`, so a correct call or assignment across the cycle gets a wrong E0005/E0000 (#3048).
+   *  Only such an error is dropped: a missing method that some type in the cycle declares, on
+   *  a receiver that is or extends a cyclic type; or a mismatch between two types that are or
+   *  extend cyclic types. Any other error is kept. */
+  private def cascadesFromCycle(error: SemanticError, items: Seq[AnyRef]): Boolean =
+    cyclicDefinitions.nonEmpty && {
+      val cyclic = cyclicDefinitions.toSet[AnyRef]
+      def reachesCycle(x: Any, seen: Set[AnyRef]): Boolean = x match {
+        case t: AppliedClassType => reachesCycle(t.raw, seen)
+        case t: NullableType => reachesCycle(t.innerType, seen)
+        case t: ClassType if !seen.contains(t) =>
+          cyclic.contains(t) || {
+            val next = seen + t
+            (Option(t.superClass).toSeq ++ t.interfaces.toSeq).exists(reachesCycle(_, next))
+          }
+        case _ => false
+      }
+      def touches(x: Any) = reachesCycle(x, Set.empty)
+      if (error == SemanticError.METHOD_NOT_FOUND) items match {
+        case Seq(receiver, name: String, args*) =>
+          // a lookup through the cut supertype edge: the cycle declares the method
+          (touches(receiver) && cyclicDefinitions.exists(_.methods.exists(_.name == name))) ||
+          // or an argument fails only the cut conversion: a same-arity candidate whose
+          // mismatched parameters are all cyclic, given arguments that reach the cycle
+          (receiver match {
+            case r: ClassType =>
+              val argTypes: Seq[Any] = args.headOption match {
+                case Some(xs: Array[?]) => xs.toSeq
+                case Some(xs: Iterable[?]) => xs.toSeq
+                case _ => Seq.empty
+              }
+              r.methods(name).exists { m =>
+                val ps = m.arguments.toSeq
+                ps.size == argTypes.size && ps.zip(argTypes).exists((p, a) => touches(p) && touches(a)) &&
+                  ps.zip(argTypes).forall((p, a) => p == a || (touches(p) && touches(a)))
+              }
+            case _ => false
+          })
+        case _ => false
+      }
+      else if (error == SemanticError.INCOMPATIBLE_TYPE) items.size == 2 && items.forall(touches)
+      else false
+    }
   /** Like [[report]], in the file `sourceFile` rather than the unit being typed. */
   def reportIn(sourceFile: String, error: SemanticError, node: AST.Node, items: AnyRef*): Unit =
     diagnostics.reportIn(sourceFile, error, node.location, items)

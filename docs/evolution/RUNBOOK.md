@@ -422,7 +422,9 @@ author: never review a PR whose session link is your own session.
      comment (§1.2), the next Reviewer run starts a fifth fresh subagent, which reads the
      verdict and the rebuttal and decides. Its verdict replaces the blocking lens's.
 4. **Post-merge sweep (once a day).** Run the same panel over every `risk:low` PR merged in
-   the last 24 hours. On 2026-10-20 one such sweep of 12 merged PRs reproduced 6 real bugs.
+   the last 24 hours, and over every PR of a higher tier that merged with no panel verdict
+   (an owner's merge, GUARDRAILS "The owner's merge"). On 2026-10-20 one such sweep of 12
+   merged PRs reproduced 6 real bugs.
    Each finding becomes a `kind:bug` issue with its repro, labelled `status:ready`.
 
 ## §5 Pre-1.0 consolidation (while GUARDRAILS.md says `mode: consolidation`)

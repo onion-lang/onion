@@ -304,17 +304,29 @@ class SemanticErrorReporter(threshold: Int) {
       case None => withHexDigitB
     // `Proc::run(cmd)` with `cmd: List[String]` and `run(String...)`: the list is the only
     // thing missing an array, so show the call that works (#2773).
-    val listForVarargs: Option[TypedAST.ArrayType] =
+    val listForVarargs: Option[(TypedAST.Method, TypedAST.ArrayType)] =
       sameName.iterator.filter(m => m.isVararg && m.argumentCount == argTypes.length).flatMap { m =>
         (m.arguments.last, argTypes.last) match
           case (arr: TypedAST.ArrayType, actual) if arr.dimension == 1 && !arr.component.isBasicType && actual != null &&
               isListType(actual match { case n: TypedAST.NullableType => n.innerType; case o => o }) &&
               listElementsFit(actual, arr) && snippetCompiles(actual, arr) &&
-              m.arguments.init.zip(argTypes.init).forall { case (p, a) => argPassable(p, a) } => Some(arr)
+              m.arguments.init.zip(argTypes.init).forall { case (p, a) => argPassable(p, a) } => Some((m, arr))
           case _ => None
       }.nextOption()
     val withListHint = listForVarargs match
-      case Some(arr) =>
+      case Some((vm, arr)) =>
+        // The list hint's other arguments are checked without nullability, so one that is
+        // `T?` for a `T` parameter would be the next error, with no hint of its own (#3125).
+        val withNullable = nullableArg.map(Some(_)).getOrElse(
+          vm.arguments.init.indices.find { i =>
+            val p = vm.arguments(i)
+            argTypes(i) != null && argTypes(i).isNullable && !p.isNullable && !p.isInstanceOf[TypedAST.TypeVariableType]
+          }.map(i => (i, vm.arguments(i), argTypes(i)))
+        ) match
+          case Some((i, param, arg)) =>
+            val hint = format(message("suggestion.nullableArgument"), Seq((i + 1).toString, typeName(arg), typeName(param)))
+            Some(withHexDigitB.fold("")(_ + Systems.lineSeparator + "  ") + hint)
+          case None => withHexDigitB
         val written = onion.compiler.toolbox.TypeFormatting.componentWrittenForm(arr.component) + "[0]"
         // A `List[T]?` needs `!!` first, or the suggested call is itself E0070 (#2903).
         val receiver = if (argTypes.last.isNullable) "list!!" else "list"

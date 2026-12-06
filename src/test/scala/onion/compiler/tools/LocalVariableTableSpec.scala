@@ -125,4 +125,23 @@ class LocalVariableTableSpec extends AnyFunSpec {
         s"debug info was emitted despite being switched off: ${entries.map(_.name).mkString(", ")}")
     }
   }
+
+  describe("a compiler-made temporary (#3104)") {
+    it("is left out of the table, so a null message never names `symbol#0`") {
+      val src =
+        """record P(a: String, b: String)
+          |class T {
+          |public:
+          |  static def mk(): P? = null
+          |  static def main(args: String[]): void {
+          |    val (a, b) = (mk() as P)
+          |    IO::println(a + b)
+          |  }
+          |}
+          |""".stripMargin
+      val names = locals(method(classesOf(src), "T", "main")).map(_.name)
+      assert(names.contains("a") && names.contains("b"), names.mkString(", "))
+      assert(!names.exists(_.startsWith("symbol#")), names.mkString(", "))
+    }
+  }
 }

@@ -26,13 +26,13 @@ class CommandErrorMessageGrammarSpec extends AnyFunSuite with Matchers:
     englishMessage("error.command.noArgument", "-classpath") shouldBe
       "-classpath requires an argument."
 
-  test("error.command.invalidArgument reads 'is an invalid argument'"):
+  test("error.command.invalidArgument reads 'is not an option here'"):
     englishMessage("error.command.invalidArgument", "-bogus") shouldBe
-      "-bogus is an invalid argument."
+      "-bogus is not an option here."
 
-  test("error.command.requireNaturalNumber reads 'is required to be a natural number'"):
+  test("error.command.requireNaturalNumber says what the option takes"):
     englishMessage("error.command.requireNaturalNumber", "-maxErrorReport") shouldBe
-      "value of -maxErrorReport is required to be a natural number."
+      "-maxErrorReport takes a whole number, 1 or more."
 
   test("error.command.invalidEncoding reads 'is not a valid encoding name'"):
     englishMessage("error.command.invalidEncoding", "-encoding") shouldBe
@@ -41,9 +41,9 @@ class CommandErrorMessageGrammarSpec extends AnyFunSuite with Matchers:
   test("Japanese translations are unaffected (no articles in Japanese)"):
     val ja = MessageBundles.japanese
     MessageBundles.format(ja, "error.command.noArgument", "-classpath") should include("は引数を要求します")
-    MessageBundles.format(ja, "error.command.invalidArgument", "-bogus") should include("は不正な引数です")
+    MessageBundles.format(ja, "error.command.invalidArgument", "-bogus") should include("というオプションはありません")
     MessageBundles.format(ja, "error.command.requireNaturalNumber", "-maxErrorReport") should include(
-      "正の整数でなければなりません"
+      "1 以上の整数を入れてください"
     )
     MessageBundles.format(ja, "error.command.invalidEncoding", "-encoding") should include(
       "不正なエンコーディング名です"

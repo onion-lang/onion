@@ -10,6 +10,7 @@ package onion.tools
 import onion.compiler._
 import onion.compiler.CompilationOutcome.{Failure, Success}
 import onion.compiler.diagnostics.DiagnosticRenderer
+import onion.compiler.toolbox.Message
 import org.objectweb.asm.ClassReader
 import org.jline.reader._
 import org.jline.reader.impl.DefaultParser
@@ -240,7 +241,7 @@ class Repl(classpath: Seq[String]) {
         case _: UserInterruptException =>
           println("\n" + Colors.YELLOW + "Use :quit or Ctrl-D to exit" + Colors.RESET)
         case _: EndOfFileException =>
-          println(Colors.GREEN + "\nGoodbye!" + Colors.RESET)
+          println(Colors.GREEN + "\n" + Message("repl.goodbye") + Colors.RESET)
           running = false
       }
     }
@@ -254,7 +255,7 @@ class Repl(classpath: Seq[String]) {
       terminal.writer().flush()
       val line = readPlainInput(reader, terminal)
       if (line == null) {
-        println(Colors.GREEN + "\nGoodbye!" + Colors.RESET)
+        println(Colors.GREEN + "\n" + Message("repl.goodbye") + Colors.RESET)
         running = false
       } else {
         val trimmed = line.trim
@@ -297,15 +298,13 @@ class Repl(classpath: Seq[String]) {
   }
 
   private def printBanner(): Unit = {
-    println(s"""${Colors.CYAN}${Colors.BOLD}
-    |   ____        _
-    |  / __ \\____  (_)___  ____
-    | / / / / __ \\/ / __ \\/ __ \\
-    |/ /_/ / / / / / /_/ / / / /
-    |\\____/_/ /_/_/\\____/_/ /_/
-    |${Colors.RESET}
-    |${Colors.GREEN}Onion REPL v$VERSION${Colors.RESET}
-    |Type ${Colors.YELLOW}:help${Colors.RESET} for available commands.
+    val sprout = "\\|/"
+    val help = Colors.YELLOW + ":help" + Colors.RESET
+    println(s"""${Colors.GREEN}
+    |     $sprout
+    |   .-' '-.
+    |  (  o.o  )${Colors.RESET}   ${Colors.BOLD}Onion REPL v$VERSION${Colors.RESET}${Colors.GREEN}
+    |   '-...-'${Colors.RESET}    ${Message("repl.greeting", help)}
     |""".stripMargin)
   }
 
@@ -325,7 +324,7 @@ class Repl(classpath: Seq[String]) {
 
     cmd match {
       case ":quit" | ":exit" | ":q" =>
-        println(Colors.GREEN + "Goodbye!" + Colors.RESET)
+        println(Colors.GREEN + Message("repl.goodbye") + Colors.RESET)
         false
 
       case ":help" | ":h" | ":?" =>
@@ -440,8 +439,8 @@ class Repl(classpath: Seq[String]) {
         true
 
       case _ =>
-        println(Colors.RED + s"Unknown command: $cmd" + Colors.RESET)
-        println("Type :help for available commands.")
+        println(Colors.YELLOW + Message("repl.unknownCommand", cmd) + Colors.RESET)
+        println(Message("repl.helpHint", ":help"))
         true
     }
   }

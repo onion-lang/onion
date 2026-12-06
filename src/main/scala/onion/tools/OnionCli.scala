@@ -57,6 +57,8 @@ object OnionCli:
     args.headOption match
       case None =>
         err.print(Usage)
+        err.println()
+        err.println(onion.compiler.toolbox.Message("cli.firstStep"))
         2
       case Some("new") =>
         args.drop(1) match

@@ -51,6 +51,14 @@ private[compiler] final class MethodTargetTypingSupport(private val bodyContext:
       case _ => false
     })
 
+  /** The `bind`/`map` the rewriter makes from `x <- e` (or the final `map` before `yield`)
+   *  of a `do[M]` block (#3124). */
+  private def isDoBindStep(node: AST.Node, name: String): Boolean =
+    (name == "bind" || name == "map") && (node match {
+      case AST.MethodCall(_, _, _, List(c: AST.ClosureExpression), _) => c.isDoStep
+      case _ => false
+    })
+
   /** The receiver a method can be looked up on: an object type as is, a primitive boxed, a wildcard through its upper bound. */
   private def resolve(node: AST.Node, name: String, target: Term, targetType: Type, isNullablePrimitive: Boolean): Option[ResolvedMethodTarget] =
     targetType match {
@@ -60,6 +68,8 @@ private[compiler] final class MethodTargetTypingSupport(private val bodyContext:
         if (basicType == BasicType.VOID) {
           if (isDoStatementBind(node, name))
             bodyContext.report(CANNOT_CALL_METHOD_ON_PRIMITIVE, node, basicType, name, SemanticErrorReporter.DoStatementVoidHint)
+          else if (isDoBindStep(node, name))
+            bodyContext.report(CANNOT_CALL_METHOD_ON_PRIMITIVE, node, basicType, name, SemanticErrorReporter.DoBindVoidHint)
           else
             bodyContext.report(CANNOT_CALL_METHOD_ON_PRIMITIVE, node, basicType, name)
           None

@@ -522,18 +522,6 @@ private[compiler] final class MethodBodySupport(
       (!primitiveIntoVar && concreteSlotFits && AssignabilitySupport.typeVariableSlotFits(formal, param, bodyContext.table))
   }
 
-  /** A Java wildcard slot read at its bounds, as the expected type for retyping an argument:
-   *  `Collection[? extends String]` expects a `Collection[String]`, so `[]` and `List::of()`
-   *  infer a `List[String]`, which the wildcard slot then accepts (#3171). */
-  private def wildcardsAtBounds(formal: Type): Type = formal match {
-    case ap: TypedAST.AppliedClassType if ap.typeArguments.exists(_.isInstanceOf[TypedAST.WildcardType]) =>
-      TypedAST.AppliedClassType(ap.raw, ap.typeArguments.toList.map {
-        case w: TypedAST.WildcardType => w.lowerBound.getOrElse(w.upperBound)
-        case t => t
-      })
-    case _ => formal
-  }
-
   /** Checks the constructor that `extends C[T](..)` resolved against its type-variable slots.
    *  An argument that does not fit is typed again with its substituted slot as the expected
    *  type, whatever kind of expression it is (a generic call, a literal, a lambda). The
@@ -558,7 +546,7 @@ private[compiler] final class MethodBodySupport(
           val retyped = params0.clone()
           misfits.foreach { i =>
             if !formals(i).isBasicType then
-              typing.withSuppressedReporting(typed(args(i), context, wildcardsAtBounds(formals(i)))).foreach { term =>
+              typing.withSuppressedReporting(typed(args(i), context, TypeCheckingHelpers.wildcardsAtBounds(formals(i)))).foreach { term =>
                 if term.`type` != null then retyped(i) = term
               }
           }

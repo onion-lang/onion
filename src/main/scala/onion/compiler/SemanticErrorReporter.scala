@@ -691,6 +691,17 @@ class SemanticErrorReporter(threshold: Int) {
             case (p, "char") => Seq("int", "long", "float", "double").contains(p)
             case (p, n) => order.indexOf(p) >= order.indexOf(n) && order.contains(n) && order.contains(p)
         else load(boxedName(ab)).forall(param.isAssignableFrom)
+      // An array is fully known: only `Object`, `Cloneable`, `Serializable` or an array of the
+      // same shape takes it, never a `List` (#3133).
+      case arr: TypedAST.ArrayType =>
+        def arrayFits(t: TypedAST.Type, p: Class[?]): Boolean = t match
+          case at: TypedAST.ArrayType =>
+            p.isArray && (if at.dimension > 1 then arrayFits(at.base, p.getComponentType) else arrayFits(at.component, p.getComponentType))
+          case bt: TypedAST.BasicType => p.isPrimitive && p.getName == bt.name
+          case ct: TypedAST.ClassType => !p.isPrimitive && load(rawOf(ct).name).forall(p.isAssignableFrom)
+          case _ => true
+        param == classOf[Object] || param == classOf[java.io.Serializable] || param == classOf[Cloneable] ||
+          arrayFits(arr, param)
       case ct: TypedAST.ClassType =>
         val n = rawOf(ct).name
         if n.startsWith("onion.Function") then true

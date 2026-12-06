@@ -113,4 +113,20 @@ class StdlibNoLongerDefaultImportedHintSpec extends AbstractShellSpec {
       assert(!msgs.contains("no longer a default import"), s"hint should not fire for a qualified call, got: $msgs")
     }
   }
+
+  describe("#3163: the hint only names a class whose overload takes the arguments") {
+    it("does not point readText(Int) at Files::readText") {
+      val src = "def main(): void {\n  val f = readText(42)\n}\n"
+      assert(codesOf(src).contains("E0005"), codesOf(src).toString)
+      assert(!messagesOf(src).contains("Files::readText"), messagesOf(src))
+    }
+    it("does not point exit(String) at System::exit") {
+      val src = "def main(): void {\n  exit(\"bye\")\n}\n"
+      assert(!messagesOf(src).contains("System::exit"), messagesOf(src))
+    }
+    it("still hints at System::exit for a Long-free Int") {
+      val src = "def main(): void {\n  exit(2)\n}\n"
+      assert(messagesOf(src).contains("System::exit"), messagesOf(src))
+    }
+  }
 }

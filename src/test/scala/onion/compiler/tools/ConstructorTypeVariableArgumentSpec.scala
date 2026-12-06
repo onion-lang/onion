@@ -693,5 +693,22 @@ class ConstructorTypeVariableArgumentSpec extends AbstractShellSpec {
       val (result, out) = run(src)
       assert(result == Shell.Success("a2false"), out)
     }
+
+    it("lets `new ArrayList[String]([])` take an empty literal like `extends` does (#3312)") {
+      val src =
+        """import { java.util.* }
+          |class Test {
+          |public:
+          |  static def main(args: String[]): String {
+          |    val a = new ArrayList[String]([])
+          |    val b = new ArrayList[String](["x", "y"])
+          |    val m = new HashMap[String, Int]([:])
+          |    return "" + a.size() + b.size() + m.size()
+          |  }
+          |}
+          |""".stripMargin
+      val (result, out) = run(src)
+      assert(result == Shell.Success("020"), out)
+    }
   }
 }

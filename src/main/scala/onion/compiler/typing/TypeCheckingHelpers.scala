@@ -13,6 +13,18 @@ import onion.compiler.toolbox.Boxing
  */
 private[typing] object TypeCheckingHelpers {
 
+  /** A Java wildcard slot read at its bounds, as the expected type for retyping an argument:
+   *  `Collection[? extends String]` expects a `Collection[String]`, so `[]` and `List::of()`
+   *  infer a `List[String]`, which the wildcard slot then accepts (#3171). */
+  def wildcardsAtBounds(formal: Type): Type = formal match {
+    case ap: AppliedClassType if ap.typeArguments.exists(_.isInstanceOf[WildcardType]) =>
+      AppliedClassType(ap.raw, ap.typeArguments.toList.map {
+        case w: WildcardType => w.lowerBound.getOrElse(w.upperBound)
+        case t => t
+      })
+    case _ => formal
+  }
+
   /**
    * Recursively check if a type contains any type variables.
    * Used for generic type inference and structural type matching.

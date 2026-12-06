@@ -26,7 +26,8 @@ The `evolution:pause` label on the Roadmap issue stops every run (RUNBOOK §0.1)
 No run, in any role, ever:
 
 - pushes to `main`, force-pushes, or rewrites history
-- merges by hand; integration is only by enabling auto-merge on a PR
+- merges by hand; integration is only by enabling auto-merge on a PR. The one exception is
+  a merge Kota asks for ("The owner's merge" below)
 - deletes a branch other than its own merged `evo/*` branch, deletes a tag or a repository,
   or edits the ruleset or repository settings
 - adds or removes `veto`, `veto-window:*` or `panel:*` labels on its own PR, or lowers a
@@ -46,6 +47,25 @@ and labels only ever go up.
 | `risk:low` | all required checks are green |
 | `risk:high` | all required checks are green, and the review panel approved the current head |
 | `risk:ultrahigh` | the above, and 48 hours have passed since the panel's approval with no veto |
+
+### The owner's merge
+
+The table above is what a PR needs to merge **without a person**. Kota outranks it.
+
+- **Kota may merge any PR himself, at any tier, with the merge button.** No panel verdict and
+  no 48-hour wait are needed. The ruleset on `main` lists his account as a bypass actor, so
+  the PR page offers "merge without waiting for requirements".
+- **A bypass is a person's decision.** No scheduled run uses it, ever, and no agent uses it on
+  its own judgment.
+- **An agent in a local session may carry out the merge for him**, only when Kota says so in
+  that session, for that PR, at that time. An earlier or general go-ahead does not count.
+  The agent then leaves a comment on the PR that says: Kota asked for the merge, which
+  checks were green, and that the panel has not reviewed the change.
+- **The panel still reviews it afterwards.** A PR merged this way with no verdict goes into
+  the Reviewer's daily sweep of merged PRs (RUNBOOK §4); a problem found there is a new issue.
+
+Every actor uses the same GitHub account today, so the ruleset cannot tell Kota's bypass
+from an agent's. This section is what separates them.
 
 ### What is `risk:ultrahigh`
 

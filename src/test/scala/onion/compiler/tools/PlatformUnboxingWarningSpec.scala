@@ -237,7 +237,7 @@ class PlatformUnboxingWarningSpec extends AnyFunSpec {
         """
           |val xs: List[String] = ["a", "b"]
           |val n: Int = xs.fold(0) { acc, k -> if k == "a" { acc } else { acc + 1 } }
-          |val m: Int = Iterables::foldl(xs, 0, (acc, k) -> acc + k.length())
+          |val m: Int = xs.foldl(0, (acc, k) -> acc + k.length())
           |println(n + m)
           |""".stripMargin)
       assert(!result.hasErrors)
@@ -253,7 +253,7 @@ class PlatformUnboxingWarningSpec extends AnyFunSpec {
           |val xs: List[String] = ["a", "zz"]
           |val t: Int = xs.fold(0) { acc, k -> m.get(k) }
           |val r: Int = xs.reduce(0) { acc, k -> m.get(k) }
-          |val j: Int = Iterables::foldl(xs, 0, (acc, k) -> Json::getInt(Json::parse("{}"), "zz"))
+          |val j: Int = xs.foldl(0, (acc, k) -> Json::getInt(Json::parse("{}"), "zz"))
           |println(t + r + j)
           |""".stripMargin)
       assert(!result.hasErrors)

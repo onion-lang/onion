@@ -6,7 +6,7 @@ import onion.tools.Shell
 /**
  * `docs/reference/stdlib.md`'s Regex module section documents every
  * `Regex::...` static method but never mentions extension-call syntax at
- * all -- unlike the Strings/Colls/Iterables/Stats sections, which
+ * all -- unlike the Strings/Colls/Stats sections, which
  * all carry an explicit shadowing warning by now. `java.lang.String`
  * already declares instance methods named `matches`, `replace`,
  * `replaceFirst` and `split` with the same arity as their `onion.Regex`

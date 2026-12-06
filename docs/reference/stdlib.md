@@ -11,7 +11,7 @@ Onion's standard library consists of built-in modules and interfaces for common 
 | **Data stores** | `Db` (SQL over JDBC) |
 | **Archives** | `Archive` (zip, gzip) |
 | **Concurrency** | `Future`, `Concurrent` (pools, counters, locks, channels) |
-| **Collections** | `Colls` (lists: map/filter/fold, chunked/windowed, sumBy/maxBy), `Iterables`, [`Map` methods](#map-methods), [`Set` methods](#set-methods), `Range` (the `a..b`/`a..<b` literal type) |
+| **Collections** | `Colls` (lists: map/filter/fold, chunked/windowed, sumBy/maxBy), [`Iterable` methods](#iterable-methods), [`Map` methods](#map-methods), [`Set` methods](#set-methods), `Range` (the `a..b`/`a..<b` literal type) |
 | **Text** | `Strings` (case, split, pad, parse), `Text` (wrap/indent/table), `Regex` |
 | **Numbers** | `Math`, `OnionMath` (hyperbolic trig, `clamp`, `hypot`), `Stats` (sum/average/median/stddev), `Format` (grouping, bytes, durations) |
 | **Data formats** | `Json`, `Yaml`, `Csv`, `Config` (dot-notation config access) |
@@ -898,7 +898,7 @@ writer.close()
 
 The runtime type behind the range literals `a..b` (inclusive) and `a..<b` (exclusive),
 `onion.Range`. It is `Iterable[Int]`, so it works directly in `foreach` and with the
-`Iterables`/extension pipeline methods, but it also exposes its own small set of members:
+[`Iterable` methods](#iterable-methods), but it also exposes its own small set of members:
 
 ```onion
 val r = 2..5                 // Range(2..<6), inclusive endpoint folded in
@@ -916,109 +916,54 @@ val evens = (1..10).filter { x -> x % 2 == 0 }   // a List[Int]: [2, 4, 6, 8, 10
 evens.size                   // 5
 ```
 
-## Iterables Module
+## Iterable Methods
 
-Provided via `onion.Iterables` (Java interface).
-
-Access iteration utilities for collections and arrays:
-
-- `Iterables::map(list|iterable|set, f)` - a `List` for a list or any other `Iterable` (a range, `map.values()`), a `Set` for a set
-- `Iterables::mapMap(map, f)` - maps each `Map.Entry` through `f`, returning a new `Map` in the original insertion order
-- `Iterables::toList(iterable)` - materializes any `Iterable` (ranges included) into a `List`
-- `Iterables::filter(list|iterable, predicate)` - always a `List`
-- `Iterables::foldl(iterable, init, f)`
-- `Iterables::reduce(list, initial, reducer)`
-- `Iterables::exists(iterable, predicate)`
-- `Iterables::forAll(iterable, predicate)`
-- `Iterables::listOf(elements...)`
-- `Iterables::newList(size)` - a new empty `List` pre-sized for `size` elements
-- `Iterables::first(list)` / `Iterables::last(list)` - `null` if the list is empty
-- `Iterables::reverse(list)`
-- `Iterables::take(list, n)` / `Iterables::drop(list, n)`
-- `Iterables::sort(list, comparator)` / `Iterables::sort(list)` - the second overload requires `Comparable` elements
-
-Every method above (`listOf` and `newList` excepted -- they build a `List`
-rather than operate on one) is also a builtin extension method, callable as
-a chain on its first argument:
+The methods every `Iterable` has: a range, a `Deque`, `m.values()`, a `List`, a `Set`.
+They are written in Onion, in the prelude, and need no import. The receiver must not be `null`.
+They replaced the `onion.Iterables` class: see [Migrating to 1.0](../migration/pre-1.0.md).
 
 ```onion
-xs.map { x -> x * 2 }             // also Set/Iterable receivers
-m.mapMap((e) -> Colls::entry(e.getKey(), e.getValue() * 2))
-(1..5).toList()                   // ranges included
-xs.filter { x -> x > 0 }
-xs.foldl(0, (acc, x) -> acc + x)
-xs.reduce(0, (acc, x) -> acc + x)
-xs.exists { x -> x > 2 }
-xs.forAll { x -> x > 0 }
-xs.first() / xs.last()
-xs.reverse()
-xs.take(2) / xs.drop(1)
-xs.sort() / xs.sort(comparator)
+val r = 1..5
+r.toList()                                  // [1, 2, 3, 4, 5]; a new mutable List
+r.map((x: Int) -> x * 2)                    // [2, 4, 6, 8, 10]; a new mutable List
+r.filter((x: Int) -> x % 2 == 0)            // [2, 4]; a new mutable List
+r.foldl(0, (acc: Int, x: Int) -> acc + x)   // 15; the start value when there are no elements
+r.exists((x: Int) -> x > 4)                 // true if at least one element is accepted
+r.forAll((x: Int) -> x > 0)                 // true if every element is accepted (true when empty)
 ```
 
-**`map`/`filter`/`take`/`drop`/`reverse` are exceptions**: `onion.Colls` also
-declares `map(List, Function1)`/`filter(List, Function1)`/`take(List, int)`/
-`drop(List, int)`/`reverse(List)` extensions with the same erased signatures,
-and it is registered ahead of `onion.Iterables`, so `xs.map(f)`, `xs.filter(p)`,
-`xs.take(n)`, `xs.drop(n)` and `xs.reverse()` always reach *`onion.Colls`*'s
-versions, never `onion.Iterables`'s. The two disagree on edge cases:
+- `foldl` goes left to right: `f(f(f(init, x1), x2), x3)`.
+- `exists` and `forAll` stop at the first element that decides the answer.
+- A predicate that returns `null` counts as `false` in `filter`, `exists` and `forAll`.
+- A trailing lambda works too: `r.map { x -> x * 2 }`, `r.foldl(0) { acc, x -> acc + x }`.
 
-- `xs.map(f)` returns an **unmodifiable** list; `Iterables::map` returns a
-  plain mutable copy
-- `xs.filter(p)` calls `p` and auto-unboxes its `Boolean` result, throwing
-  **`NullPointerException`** if `p` returns `null`; `Iterables::filter` treats
-  a `null` result as "not kept" instead of throwing
-- a negative `n` -- both clamp (`take` gives an empty list, `drop` leaves the
-  list unchanged); `xs.drop(-1)` returns the same reference,
-  `Iterables::drop(xs, -1)` a copy
-- `n` at or past the list's size -- `xs.take(n)` / `xs.drop(n)` return the
-  **very same list reference**, not a copy; `Iterables::take`/`Iterables::drop`
-  always copy
-- `xs.reverse()` returns an **unmodifiable** list; `Iterables::reverse` returns
-  a plain mutable copy
+### `map`, `filter` and `toList` on a List or a Set
 
-Use the `Iterables::map`/`Iterables::filter`/`Iterables::take`/
-`Iterables::drop`/`Iterables::reverse` static-call form when you need
-mutable-copy or null-tolerant, size-safe semantics instead:
+A `List` and a `Set` have a `map`, `filter` or `toList` of their own. Which one a call
+reaches depends on the receiver's declared type:
+
+| Declared type | `map`, `filter` | `toList` |
+|---------------|-----------------|----------|
+| `List` | the List's: an unmodifiable `List` | a new mutable `List` |
+| `ArrayList`, `LinkedList`, another List class | a new mutable `List` | a new mutable `List` |
+| `Set`, `HashSet`, `TreeSet`, another Set class | the Set's: a mutable `Set` | the Set's: an unmodifiable `List` |
+| `Range`, `ArrayDeque`, `Collection`, `Iterable`, ... | a new mutable `List` | a new mutable `List` |
 
 ```onion
 val xs: List[Int] = [1, 2, 3]
-xs.map { x -> x * 2 }.add(8)   // throws UnsupportedOperationException (onion.Colls::map)
-Iterables::map(xs, (x) -> x * 2).add(8)  // ok, mutable copy (onion.Iterables::map)
-xs.filter { x -> null }        // throws NullPointerException (onion.Colls::filter)
-Iterables::filter(xs, (x) -> null)       // []  (onion.Iterables::filter, null is not-kept)
-xs.take(-1)                    // []      (onion.Colls::take, clamps instead of throwing)
-xs.take(xs.size() + 1) === xs  // true    (onion.Colls::take, same list reference)
-xs.reverse().add(4)            // throws UnsupportedOperationException (onion.Colls::reverse)
-Iterables::take(xs, -1)        // []      (onion.Iterables::take, clamps too)
+xs.map { x -> x * 2 }.add(8)        // throws UnsupportedOperationException
+xs.toList().add(8)                  // ok: a mutable copy, xs is unchanged
+(1..3).map { x -> x * 2 }.add(8)    // ok
 ```
 
-**`reduce` is shadowed too, but at compile time, not just runtime**: `onion.Colls`
-also declares a three-arg `reduce(List, Object, Function2)` extension with the
-same erased signature as `onion.Iterables`'s, so `xs.reduce(initial, f)` always
-reaches *`onion.Colls`*'s implementation -- `onion.Iterables`'s three-arg
-`reduce` is never reachable by extension-call syntax at all. Unlike
-`map`/`filter`/`take`/`drop`/`reverse` above, the two don't just disagree on
-runtime edge cases: `Colls::reduce`'s declared signature types `initial` and
-the return value as the actual generic `U`, so the accumulator gets a concrete
-inferred type (e.g. `Int`); `Iterables::reduce`'s declared signature erases
-both to plain `Object`. So `xs.reduce(0, (acc, x) -> acc + x)` above compiles
-and sums to an `Int` because it silently reaches `onion.Colls::reduce`, not
-`onion.Iterables::reduce` as its placement in this list suggests -- calling
-`Iterables::reduce` explicitly fails to compile instead:
+`exists`, `forAll` and `foldl` are the same for every receiver. `fold` is a `List` method:
+on any other iterable use `foldl`.
 
-```onion
-val xs: List[Int] = [1, 2, 3]
-xs.reduce(0, (acc, x) -> acc + x)                    // 6  (onion.Colls::reduce, acc: Int)
-Iterables::reduce(xs, 0, (acc, x) -> acc + x)         // [E0001] operator + is not applicable for type Object, Int
-```
+### `fold`, `reduce` and `foldl` start from your value
 
-**`fold`/`reduce`/`foldl` start from your value, so a primitive fold is not null**:
-`Colls::fold` and `Colls::reduce`'s 3-arg form (likewise `Iterables::foldl`) are
-Java generic methods (`<T, R> R fold(List<T>, R, Function2<R, T, R>)`), so their
-declared return type is the type variable `R`. When the initial value is a
-non-null primitive and the lambda only returns primitives, the result is
-non-null too, and assigning it to an `Int` gives no `[W0015]`:
+The result of `xs.fold(init, f)`, `xs.reduce(init, f)` and `foldl` is the start value or a
+value `f` returned. When the start value is a non-null primitive and the lambda only
+returns primitives, the result is not null, and assigning it to an `Int` gives no `[W0015]`:
 
 ```onion
 val total: Int = xs.fold(0) { a, b -> a + b }        // no warning
@@ -1030,37 +975,18 @@ A lambda that returns `null` still gets `[W0012]`, and a nullable initial value
 value such as `m.get(k)`, for a function value that is not a lambda, and for
 other generic statics such as `Colls::getOrDefault`.
 
-**`first`/`last` are shadowed too, but harmlessly**: `onion.Colls` also
-declares `first(List)`/`last(List)` extensions with the same erased
-signature as `onion.Iterables`'s, so `xs.first()`/`xs.last()` always reach
-*`onion.Colls`*'s versions -- `onion.Iterables`'s `first`/`last` are never
-reachable by extension-call syntax at all. Unlike every other name in this
-section, the two containers' implementations are **identical**
-(`list.isEmpty() ? null : list.get(0)`, and the equivalent for the last
-index), so the shadowing has no observable effect: `xs.first()` always
-equals `Iterables::first(xs)`, and likewise for `last`.
-
-**`sort`'s two-arg form is shadowed too, harder than any of the above**:
-`java.util.List` already declares an instance method `sort(Comparator)` (a
-default method since Java 8), and an instance method always wins over an
-extension method of the same name -- so `xs.sort(comparator)` never reaches
-`onion.Iterables::sort(List, Comparator)` at all. This isn't just a runtime
-edge case: native `List.sort` mutates the receiver **in place** and returns
-`void`, while `Iterables::sort` leaves the receiver untouched and returns a
-**new** sorted `List`. So `xs.sort(comparator)` compiles fine as a bare,
-unused statement (it destructively sorts `xs`), but fails to compile the
-moment its result is used as a value:
+### Sorting a List
 
 ```onion
 val xs: List[Int] = [3, 1, 2]
-xs.sort((a, b) -> a - b)              // xs is now [1, 2, 3] -- native List.sort, in place
-val ys = xs.sort((a, b) -> a - b)     // [E0000] type Object is expected, but type void is used
-Iterables::sort(xs, (a, b) -> a - b)  // ok -- new sorted copy, xs untouched
+xs.sort()                             // [1, 2, 3]; a new mutable List, xs is unchanged
+xs.sort((a, b) -> b - a)              // xs is now [3, 2, 1]: java.util.List's own method, in place
+val ys = xs.sort((a, b) -> a - b)     // [E0000]: that method returns void
 ```
 
-The no-arg form is unaffected: `List` declares no no-arg `sort()`, so
-`xs.sort()` always reaches `Iterables::sort(List)` and returns a new sorted
-copy, exactly as shown above.
+- `xs.sort()` uses the elements' natural order. They must be `Comparable`:
+  `[new Object()].sort()` is a compile error.
+- For a sorted copy by a key, use `xs.sortedBy { x -> key }`.
 
 ## Option Module
 
@@ -2240,7 +2166,10 @@ xs.slice(0, 2)                    // sublist [0, 2), clamped into range
 xs.sorted()                       // new List, ascending (elements must be Comparable)
 xs.sortedByDescending { x -> x }  // like sortedBy, but descending
 xs.head()                         // first element, or null if empty (alias for first)
+xs.first() / xs.last()            // first / last element, or null if empty
 xs.tail()                         // all but the first element (throws on an empty list)
+xs.take(2) / xs.drop(1)           // first n elements / all but the first n; n is clamped,
+                                  // and xs itself (no copy) comes back when nothing is cut
 xs.takeWhile { x -> x < 3 }       // longest leading run matching the predicate
 xs.dropWhile { x -> x < 3 }       // xs with that leading run removed
 xs.zip(ys)                        // [[x0, y0], [x1, y1], ...] - pairs, truncated to the shorter list
@@ -2905,7 +2834,7 @@ Regex::isValid(pattern): Boolean
 method chains (`s.matches(p)`, `s.replace(p, r)`, ...), but `java.lang.String`
 already declares instance methods with these exact names and arities, and an
 instance method always wins over an extension method of the same name -- the
-same hazard already documented for `Strings`/`Colls`/`Iterables`.
+same hazard already documented for `Strings`/`Colls`.
 `find`, `findAll`, `findFirst`, `groups`, `groupsAll`, `quote`, `isValid` and
 `matchGroups` have no such collision and are not shadowed.
 
@@ -3034,6 +2963,7 @@ m.filter((k: String, v: Int) -> v > 0)         // the accepted entries; mutable
 m.filterKeys((k: String) -> k.startsWith("a")) // by key; mutable
 m.filterValues((v: Int) -> v > 0)              // by value; mutable
 m.invert()                                     // keys and values swapped; mutable
+m.mapMap((e) -> Colls::entry(e.getValue(), e.getKey()))   // a new Map of what f makes of each entry; mutable
 m.map((k: String, v: Int) -> k + "=" + v)      // one value per entry, as a mutable List
 m.toList((k: String, v: Int) -> k + "=" + v)   // the same as map
 m.forEach((k: String, v: Int) -> println(k))   // java.util.Map's own method

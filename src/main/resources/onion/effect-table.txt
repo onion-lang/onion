@@ -243,7 +243,6 @@ onion.Csv#*=pure
 onion.Defect#*=pure
 onion.Format#*=pure
 onion.Hash#*=pure
-onion.Iterables#*=pure
 onion.Json#*=pure
 onion.Json$Value#*=pure
 onion.Json$JsonParseException#*=pure
@@ -271,10 +270,12 @@ onion.Result$Err#*=pure
 onion.Scalars#*=pure
 onion.SepByShape#*=pure
 # the prelude's extension methods, written in Onion (Set's replaced onion.Sets; Map's and
-# List's groupBy/countBy replaced onion.Maps)
+# List's groupBy/countBy replaced onion.Maps; Iterable's replaced onion.Iterables)
 onion.prelude.Extension$Set_T#*=pure
 onion.prelude.Extension$Map_K_V#*=pure
 onion.prelude.Extension$List_T#*=pure
+onion.prelude.Extension$List_C#*=pure
+onion.prelude.Extension$Iterable_T#*=pure
 onion.prelude.Extension$onion_Range#*=pure
 onion.prelude.Extension$int_Array#*=pure
 onion.prelude.Extension$long_Array#*=pure
@@ -298,7 +299,6 @@ onion.typeclass.Numeric$$BigInteger#*=pure
 onion.typeclass.Numeric$$BigDecimal#*=pure
 onion.Strings#*=pure
 onion.Text#*=pure
-onion.View#*=pure
 onion.XmapShape#*=pure
 onion.Yaml#*=pure
 onion.Yaml$YamlParseException#*=pure

@@ -12,8 +12,8 @@ import java.lang.reflect.Modifier
  * (`src/main/onion/onion/prelude/Prelude.on`, `extension[T] Set[T]`). They replaced the
  * Java class `onion.Sets`, which is gone.
  *
- * The prelude's container is registered ahead of `onion.Colls` and `onion.Iterables`, which
- * still declare `union`/`intersection`/`difference`/`toList`/`map` for a `Set`: the cases
+ * The prelude's container is registered ahead of `onion.Colls`, which
+ * still declares `union`/`intersection`/`difference`/`toList`/`map` for a `Set`: the cases
  * below that look at a result's mutability or class pin what those calls returned before.
  */
 class PreludeSetSpec extends AbstractShellSpec {

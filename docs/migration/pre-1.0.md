@@ -223,7 +223,7 @@ var ys: Iterable[Int] = (1..3).map { x -> x + 1 }
 ys = new java.util.TreeSet[Int]()
 ```
 
-- **What changed:** `Iterables::map(Iterable, f)` and `Iterables::filter(Iterable, p)` return
+- **What changed:** `map(f)` and `filter(p)` on an `Iterable` return
   `List[T]`. A list's or a set's own `map`/`filter` is unchanged.
 - **What you see:** `E0000 type List[Int] is expected, but type TreeSet[Int] is used`, with a
   hint to declare `var xs: Iterable[Int] = ...`.
@@ -1087,4 +1087,43 @@ val big = m.filter { k, v -> v > 1 }                      // Now
 - **`null`:** `Maps::` read a `null` map or list as an empty one. A method call on `null`
   throws `NullPointerException`, and so does a `null` argument to `merge` or `mergeWith`.
 - **`m.getOrDefault(k, d)`, `m.values()` and `m.forEach(f)`** are the JDK's own methods, as before.
+- **No `onion migrate` rule.**
+
+## `onion.Iterables` is removed; call the method on the value
+
+An `Iterable`'s methods are written in Onion now, and the Java class `onion.Iterables` is
+gone (#3320).
+
+```onion
+val evens = Iterables::filter(1..10, (x: Int) -> x % 2 == 0)   // Before. Now: a compile error
+val evens = (1..10).filter { x -> x % 2 == 0 }                 // Now
+```
+
+- **What you see:** a compile error at every `Iterables::` call, and at a bare `foldl(xs, 0, f)`,
+  `listOf(1, 2)` or `first(xs)`: `onion.Iterables` was a default static import.
+- **To update:** write `Iterables::name(x, ...)` as `x.name(...)`. Two calls have no receiver:
+
+| Before | Now |
+|--------|-----|
+| `Iterables::listOf(1, 2, 3)` | `[1, 2, 3]` |
+| `Iterables::newList(n)` | `[]` with a declared type: `val xs: List[Int] = []` |
+
+- **On a `List`, seven calls return something else than the `Iterables::` form did.** The
+  method calls themselves are unchanged: they already returned this.
+
+| Before | Now | Difference |
+|--------|-----|------------|
+| `Iterables::map(xs, f)` | `xs.map(f)` | unmodifiable list, was mutable |
+| `Iterables::filter(xs, p)` | `xs.filter(p)` | unmodifiable list, was mutable; a `null` from `p` throws `NullPointerException`, was `false` |
+| `Iterables::reverse(xs)` | `xs.reverse()` | unmodifiable list, was mutable |
+| `Iterables::take(xs, n)`, `Iterables::drop(xs, n)` | `xs.take(n)`, `xs.drop(n)` | `xs` itself when nothing is cut, was always a copy |
+| `Iterables::reduce(xs, init, f)` | `xs.reduce(init, f)` | typed by `init`, was `Object` |
+| `Iterables::sort(xs, comparator)` | `xs.sortedBy { x -> key }` | `xs.sort(comparator)` is `java.util.List`'s: in place, returns nothing |
+
+  Copy the result when you need to change it: `new ArrayList[Int](xs.map(f))`, or `xs.toList()`.
+- **`map`, `filter`, `toList`, `foldl`, `exists`, `forAll`, `mapMap` and `xs.sort()`** return
+  what the method calls returned before. One call changed: `filter` on a value declared as
+  a Set class (`HashSet`, `TreeSet`) returns a `Set`, as on a `Set`. It returned a `List`.
+- **`null`:** `Iterables::toList(null)` was an empty list. A method call on `null` throws
+  `NullPointerException`.
 - **No `onion migrate` rule.**

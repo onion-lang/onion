@@ -251,5 +251,21 @@ class RecordAliasComponentSpec extends AbstractShellSpec {
           |""".stripMargin)
       assert(Shell.Success("Ok[value=J(n=JS(v=3))]") == r)
     }
+
+    // #3159: `D?` and `List[D]` showed the resolved type, not the alias the user wrote.
+    it("names the alias in the E0061 message for a nullable or List component (#3159)") {
+      val out = compileAll(
+        "B.on" ->
+          """import { java.util.Date as D; }
+            |type Name = java.util.Date
+            |record J(b: D?, c: List[D], d: Name?) {
+            |  shape doc = json
+            |}
+            |""".stripMargin)
+      val msgs = out.swap.toOption.get.filter(_.startsWith("E0061"))
+      assert(msgs.exists(_.contains("D? (= java.util.Date?)")), msgs)
+      assert(msgs.exists(_.contains("List[D] (= java.util.List[java.util.Date])")), msgs)
+      assert(msgs.exists(_.contains("Name? (= java.util.Date?)")), msgs)
+    }
   }
 }

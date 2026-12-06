@@ -536,7 +536,9 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
   ): Unit =
     if config.emitDebugInfo then
       val methodEnd = gen.mark()
-      for entry <- localVars.declaredLocals do
+      // A compiler-made temporary (`symbol#0`) is left out: the JVM's null message would
+      // otherwise name it, and it appears nowhere in the source (#3104).
+      for entry <- localVars.declaredLocals if !entry.name.startsWith("symbol#") do
         gen.emitLocalVariableEntry(entry.name, entry.descriptor, methodStart, methodEnd, entry.slot)
 
   private def codeMethod(cw: ClassWriter, node: MethodDefinition, className: String): Unit =

@@ -122,12 +122,19 @@ this file.
 
 Budget: open at most **2 PRs per run**, and dispatch at most **1 release per day**.
 
-**WIP cap: 8 open PRs.** Count the open pull requests (`gh pr list --state open`). At 8 or
+**WIP cap: 8 open PRs.** Count the open pull requests that are not Dependabot's:
+```bash
+gh pr list --state open --limit 100 --json author \
+  --jq '[.[] | select(.author.login != "app/dependabot")] | length'
+```
+A Dependabot PR needs no panel and merges by itself when its checks are green
+(`.github/workflows/dependabot-auto-merge.yml`), so it takes none of the panel's time; on
+12-05 eight of them arrived at once and put the count at 12 with 4 PRs of the loop's own. At 8 or
 more, this run opens **no new PR**: steps 1 and 2 only, then drain (clear a block, merge
 `main` into a conflicted branch, nudge nothing else) and stop. Producing faster than the
 panel can review only grows the queue: on 2026-11-01 there were 24 open PRs, the panel
 takes 3 per run, and every push, even a plain merge of `main`, voids its verdict and
-restarts the four lenses. A PR you did not open still counts.
+restarts the four lenses. Any other PR you did not open still counts.
 
 **At the cap, an audit RFC is still open to you.** An RFC is an issue, not a PR, so it adds
 nothing to the WIP count, and the Reviewer decides it without building a jar. After steps 1

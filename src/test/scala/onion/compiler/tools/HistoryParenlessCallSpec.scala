@@ -74,6 +74,9 @@ class HistoryParenlessCallSpec extends AnyFunSpec {
       val ws = w24(inherited(h))
       assert(ws.size == 1, s"$h: $ws")
       assert(ws.head.contains("sub"), s"$h: $ws")
+      // The reason is the inherited method, not the history's form, which is already checked (#3358).
+      assert(ws.head.contains("`Up`"), s"$h: $ws")
+      assert(!ws.head.contains("x >= old(x)"), s"$h: $ws")
     }
   }
 }

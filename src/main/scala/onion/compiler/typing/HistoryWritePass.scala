@@ -187,7 +187,17 @@ final class HistoryWritePass(typing: Typing, builtType: String => Option[onion.c
           if named.nonEmpty || callsAny(c, fields)
           // A history over method calls (`snap >= old(snap)`) names no field, so any write may break it (#3238).
           w <- writes.find(w => if (named.isEmpty) fields.contains(w.field) else named.exists(w.ofField(m, _)))
-        } unchecked += Unchecked(file, owner, m, w.field, None, line = lineOf(h), fieldType = None, at = w.node.location)
+        } unchecked += {
+          // Such a history has the checked form already; what is missing is that `cls` inherits `m` (#3238).
+          if (named.isEmpty) {
+            val reason = caller match {
+              case Some((cn, cm)) => ("super", s"$cn.$cm")
+              case None           => ("inherited", cls.name)
+            }
+            Unchecked(file, owner, m, w.field, Some(onion.compiler.contracts.ExpressionText.of(c)), line = lineOf(h),
+              fieldType = None, reason = Some(reason), at = w.node.location, via = via.name)
+          } else Unchecked(file, owner, m, w.field, None, line = lineOf(h), fieldType = None, at = w.node.location)
+        }
       }
     }
   }

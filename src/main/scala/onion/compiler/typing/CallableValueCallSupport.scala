@@ -50,10 +50,11 @@ private[compiler] final class CallableValueCallSupport(
         case _ => return MethodFallbackLookup.NotFound
     }
 
-    if (!context.isStatic) {
+    locally {
       val owner = bodyContext.definition
       val field = MemberAccess.findField(owner, node.name)
-      if (field != null && MemberAccess.isMemberAccessible(field, owner)) {
+      if (field != null && MemberAccess.isMemberAccessible(field, owner) &&
+          (!context.isStatic || (field.modifier & AST.M_STATIC) != 0)) {
         field.`type` match
           case targetType: ObjectType =>
             val fieldTerm: Term =

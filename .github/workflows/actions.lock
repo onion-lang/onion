@@ -3,6 +3,9 @@
 # Docs: https://gh.io/actions-lockfile
 version: 'v0.0.3'
 workflows:
+    '.github/workflows/dependabot-auto-merge.yml':
+        - 'actions/checkout@v4.4.0'
+        - 'actions/setup-node@v4.4.0'
     '.github/workflows/docs.yml':
         - 'actions/checkout@v4.4.0'
         - 'actions/setup-python@v5.6.0'
@@ -47,6 +50,11 @@ dependencies:
         commit: 'sha1-cf277c60eb25467037889841efdb72551f06f6c3'
         owner_id: 44036562
         repo_id: 196057608
+    'actions/setup-node@v4.4.0':
+        ref: 'v4.4.0'
+        commit: 'sha1-49933ea5288caeca8642d1e84afbd3f7d6820020'
+        owner_id: 44036562
+        repo_id: 189476904
     'actions/setup-python@v5.6.0':
         ref: 'v5.6.0'
         commit: 'sha1-a26af69be951a213d495a4c3e4e4022e16d87065'

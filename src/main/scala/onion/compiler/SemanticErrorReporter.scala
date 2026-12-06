@@ -834,14 +834,19 @@ class SemanticErrorReporter(threshold: Int) {
 
     // `new StringBuilder(s)` with `s: String?`: the signature in the list fits once
     // nullability is set aside, so name the argument and the ways out, as E0005 does (#2877).
+    // With named arguments the written order is not the parameter order, so the call site
+    // passes the types by parameter slot (null = slot not supplied) and the hint reads those (#3132).
+    val slotTypes: Option[Array[TypedAST.Type]] =
+      if (items.length > 3 && items(3) != null) Some(asTypeArray(items(3))) else None
+    val hintTypes = slotTypes.getOrElse(argTypes)
     val nullableArg: Option[(Int, TypedAST.Type, TypedAST.Type)] =
-      if (items.length > 2) items(2).asInstanceOf[Array[TypedAST.ConstructorRef]].iterator
-        .filter(c => !c.isVararg && c.getArgs.length == argTypes.length && acceptsTypes(c.getArgs, false, argTypes))
+      if (items.length > 2 && !hintTypes.contains(null)) items(2).asInstanceOf[Array[TypedAST.ConstructorRef]].iterator
+        .filter(c => !c.isVararg && c.getArgs.length == hintTypes.length && acceptsTypes(c.getArgs, false, hintTypes))
         .flatMap { c =>
-          argTypes.indices.find { i =>
+          hintTypes.indices.find { i =>
             val p = c.getArgs(i)
-            argTypes(i) != null && argTypes(i).isNullable && !p.isNullable && !p.isInstanceOf[TypedAST.TypeVariableType]
-          }.map(i => (i, c.getArgs(i), argTypes(i)))
+            hintTypes(i) != null && hintTypes(i).isNullable && !p.isNullable && !p.isInstanceOf[TypedAST.TypeVariableType]
+          }.map(i => (i, c.getArgs(i), hintTypes(i)))
         }.nextOption()
       else None
     val withNullable = nullableArg match

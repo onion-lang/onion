@@ -165,5 +165,18 @@ class CyclicInheritanceSpec extends AbstractShellSpec {
       assert(conversions.count(_ == Some("E0000")) == 1, conversions)
       assert(!conversions.contains(Some("E0005")))
     }
+
+    it("keeps an E0005 the cycle does not cause, even when an argument has a cyclic type (#3048)") {
+      val results = codes(
+        """
+          |interface I conforms J { def a(): Int }
+          |interface J conforms I { def b(): Int }
+          |class K { public: def k(): Int = 1 }
+          |def use(i: I, k: K): Int = k.nope(i) + i.zzz()
+          |println(1)
+          |""")
+      assert(results.count(_ == Some("E0016")) == 2)
+      assert(results.count(_ == Some("E0005")) == 2, results)
+    }
   }
 }

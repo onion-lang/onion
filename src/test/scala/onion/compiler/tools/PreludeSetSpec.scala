@@ -145,6 +145,20 @@ class PreludeSetSpec extends AbstractShellSpec {
     it("find: the first accepted element, or null") {
       assert(Shell.Success("3 null") == eval("""return "" + a.find { x -> x > 2 } + " " + a.find { x -> x > 9 }"""))
     }
+
+    it("find: the result is nullable, so using it unchecked is E0070 (#3353)") {
+      val codes = errorCodes(
+        """val names: Set[String] = new java.util.HashSet[String](["ann", "bob"])
+          |val f = names.find { n -> n.startsWith("z") }
+          |println(f.length())""".stripMargin)
+      assert(codes.contains("E0070"), s"got $codes")
+    }
+
+    it("find: a nullable result still works with ?:") {
+      assert(Shell.Success("bob none") == eval(
+        """    val names: Set[String] = new LinkedHashSet[String](["ann", "bob"])
+          |    return (names.find { n -> n.startsWith("b") } ?: "none") + " " + (names.find { n -> n.startsWith("z") } ?: "none")""".stripMargin))
+    }
   }
 
   describe("the JDK's own methods are not replaced") {

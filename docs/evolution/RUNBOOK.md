@@ -66,13 +66,27 @@ this file.
    Strategist sends one with the Direction proposal. No other run notifies, except
    for a P0, a mistake that touched shared state, or a **silent role**. Never a status ping,
    never placeholder text.
-   A silent role is either: no panel verdict for 30 hours while a PR waits for one, or no
-   episode from any role for 30 hours. (It was 6 hours while the Maintainer and Reviewer fired
+   A silent role is one of three: no panel verdict for 30 hours while a PR waits for one, no
+   episode from any role for 30 hours, or a **stalled queue** (below). (It was 6 hours while the Maintainer and Reviewer fired
    hourly; with daily firings, 6 hours would flag every normal day.) The first run that sees it comments once on the Roadmap
    (when the last verdict or episode was, what is waiting) and sends one notification; later
    runs see the comment and do not repeat it. In W44 the panel was silent from 10-27 08:13 to
    10-31 11:40 UTC; 38 Maintainer runs recorded "queue saturated" and none said so, until Kota
    cleared the queue by hand on 11-01 and five regressions followed (retro #2584).
+   A **stalled queue** is an open PR whose current head has waited 48 hours for a verdict.
+   Verdicts elsewhere do not clear it: in W49 the panel posted one every day, all on RFCs, so
+   the 30-hour rule stayed quiet while six code PRs waited 5 to 9 days. This lists each
+   waiting PR and its hours:
+   ```bash
+   gh pr list --state open --limit 20 --json number,headRefOid --jq '.[] | "\(.number) \(.headRefOid)"' |
+   while read n sha; do
+     v=$(gh api "repos/onion-lang/onion/issues/$n/comments?per_page=100" \
+       --jq "[.[] | select(.body | contains(\"<!-- panel v1 sha=$sha\"))] | length")
+     [ "$v" = 0 ] && gh api "repos/onion-lang/onion/commits/$sha" \
+       --jq "\"#$n waits \(((now - (.commit.committer.date | fromdateiso8601)) / 3600) | floor)h\""
+   done
+   ```
+   Name the PRs and the longest wait in the Roadmap comment.
 6. **Perspective taking.** Before you publish anything a person will read (a PR, an issue, an
    error message, a doc, a digest), read it once as each of:
    - someone writing their first Onion script, who knows Java or Python but not Onion
@@ -301,6 +315,8 @@ none of them moved a PR.
    - issues opened
    - ultrahigh PRs in their veto window, with the time each one lands
    - what the panel blocked, and why
+   - the PRs waiting for a verdict and the longest wait in hours (the command in §0.5). At 48
+     hours or more the queue is stalled: put it under **Look here** and follow §0.5
    - a metrics snapshot: the dogfood result, open friction issues by priority, the share of
      last week's PRs that closed an issue, the share that were samples, and the CI result on
      `main`. The PR shares are one REST call (replace the date with 7 days ago):

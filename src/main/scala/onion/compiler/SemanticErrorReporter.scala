@@ -246,13 +246,14 @@ class SemanticErrorReporter(threshold: Int) {
         // private `lock`) is excluded: pointing at it would just trade this
         // error for an equally unhelpful FIELD_NOT_ACCESSIBLE.
         Some(format(message("suggestion.fieldNotMethod"), Seq(name)))
-      } else if (isUnqualifiedCall && FormerDefaultImportLookup.find(name, argTypes.length).isDefined) {
+      } else if (isUnqualifiedCall && FormerDefaultImportLookup.find(name, argTypes).isDefined) {
         // A bare call to a method that used to be default-imported (v0.10 narrowed the
         // set to pure classes -- CLAUDE.md's own migration note). Restricted to
         // genuinely unqualified calls: at that report site every other resolution path
         // (current class, top-level functions, static imports, callable values) has
-        // already failed, so a name+arity match here can only be this stdlib method.
-        val className = FormerDefaultImportLookup.find(name, argTypes.length).get
+        // already failed. Only when an overload takes these argument types (#3163), so the
+        // qualified call the hint names does not fail again.
+        val className = FormerDefaultImportLookup.find(name, argTypes).get
         Some(format(message("suggestion.stdlibNoLongerDefaultImported"), Seq(className, name)))
       } else if (isUnqualifiedCall && NotDefaultImportedLookup.find(name, argTypes).isDefined) {
         // `sum(xs)`, `sha256(s)`: pure helpers that were never default-imported (#2723).
@@ -627,22 +628,23 @@ class SemanticErrorReporter(threshold: Int) {
       classOf[onion.DateTime]
     )
 
-    // (name, arity) -> simple class name. A name/arity pair shared by two of these
-    // classes is dropped rather than guessed at.
-    private lazy val index: Map[(String, Int), String] = {
+    private lazy val index: Map[(String, Int), Seq[(String, Array[Class[?]])]] = {
       val entries = for {
         cls <- classes
         m <- cls.getMethods
         mods = m.getModifiers
         if java.lang.reflect.Modifier.isStatic(mods) && java.lang.reflect.Modifier.isPublic(mods)
         if m.getDeclaringClass == cls
-      } yield (m.getName, m.getParameterCount) -> cls.getSimpleName
-      entries.groupBy(_._1).collect {
-        case (key, matches) if matches.map(_._2).distinct.size == 1 => key -> matches.head._2
-      }
+      } yield (m.getName, m.getParameterCount) -> (cls.getSimpleName, m.getParameterTypes.asInstanceOf[Array[Class[?]]])
+      entries.groupBy(_._1).view.mapValues(_.map(_._2)).toMap
     }
 
-    def find(name: String, arity: Int): Option[String] = index.get((name, arity))
+    /** The one class whose `name` overload accepts `argTypes` (#3163); none if no or several classes do. */
+    def find(name: String, argTypes: Array[TypedAST.Type]): Option[String] =
+      val owners = index.getOrElse((name, argTypes.length), Seq.empty)
+        .filter { case (_, params) => params.indices.forall(i => javaParamAccepts(params(i), argTypes(i))) }
+        .map(_._1).distinct
+      if owners.size == 1 then Some(owners.head) else None
   }
 
   /** Pure stdlib classes outside the default static imports; same reflection scheme as above. */

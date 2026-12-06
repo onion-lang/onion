@@ -253,6 +253,9 @@ final class TypingHeaderPass(private val typing: Typing, private val unitContext
     case AST.ParameterizedType(c, ps) => writtenReceiver(c) + ps.map(writtenReceiver).mkString("[", ", ", "]")
     case AST.ArrayType(c) => writtenReceiver(c) + "[]"
     case AST.NullableType(i) => writtenReceiver(i) + "?"
+    case AST.FunctionType(List(p @ (_: AST.PrimitiveType | _: AST.ReferenceType)), r) =>
+      writtenReceiver(p) + " -> " + writtenReceiver(r)
+    case AST.FunctionType(ps, r) => ps.map(writtenReceiver).mkString("(", ", ", ")") + " -> " + writtenReceiver(r)
     case other => other.toString
   }
 

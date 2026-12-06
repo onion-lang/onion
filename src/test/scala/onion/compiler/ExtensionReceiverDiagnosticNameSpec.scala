@@ -29,6 +29,21 @@ class ExtensionReceiverDiagnosticNameSpec extends AnyFunSpec {
       assert(!msg.contains("List.int"), msg)
     }
 
+    it("names a function-typed receiver argument as written (#3237)") {
+      val msg = e0077(
+        """import { java.util.List; }
+          |extension List[Int -> Int] {
+          |  def shout(): Int { IO::println("x"); return 1 }
+          |}
+          |tool a(): void {
+          |  val fs: List[Int -> Int] = [(x: Int) -> x]
+          |  fs.shout()
+          |}
+          |""".stripMargin)
+      assert(msg.contains("List[Int -> Int].shout"), msg)
+      assert(!msg.contains("(int)"), msg)
+    }
+
     it("keeps an underscore in the receiver's name") {
       val msg = e0077(
         """record Big_Box(v: Int)

@@ -286,5 +286,19 @@ class DefaultArgumentScopeSpec extends AbstractShellSpec {
         """)
       assert(Shell.Success("110,102") == result)
     }
+
+    it("shares a block var that shadows an earlier parameter with its closure (#3362)") {
+      val result = run(
+        """
+          |class Test {
+          |public:
+          |  static def s(x: Int, n: Int = { var x = 1
+          |    val f: () -> Int = () -> { x = x + 10; x }
+          |    f(); x }): Int = n
+          |  static def main(args: String[]): String = s(9) + "," + s(9, 3)
+          |}
+        """)
+      assert(Shell.Success("11,3") == result)
+    }
   }
 }

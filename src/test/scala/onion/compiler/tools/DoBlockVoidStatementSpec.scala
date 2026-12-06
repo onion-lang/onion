@@ -43,5 +43,22 @@ class DoBlockVoidStatementSpec extends AbstractShellSpec {
         "None", Array())
       assert(Shell.Success(2) == result)
     }
+
+    it("a void value on the right of `<-` is reported without naming bind (#3124)") {
+      val msg = errors("val r: Option[Int] = do[Option] {\n  y <- println(\"hi\")\n  x <- Option::some(1)\n  yield x\n}\n").mkString("\n")
+      assert(msg.contains("<-"), msg)
+      assert(!msg.contains("bind"), msg)
+    }
+
+    it("a void value on the right of the last `<-` is reported without naming map (#3124)") {
+      val msg = errors("val r: Option[Int] = do[Option] {\n  x <- Option::some(1)\n  y <- println(\"hi\")\n  yield x\n}\n").mkString("\n")
+      assert(msg.contains("<-"), msg)
+      assert(!msg.contains("map"), msg)
+    }
+
+    it("leaves a user-written map on a void value with the plain message (#3124)") {
+      val msg = errors("def g(): void { }\nval x = g().map((v) -> v)\n").mkString("\n")
+      assert(msg.contains("map") && !msg.contains("<-"), msg)
+    }
   }
 }

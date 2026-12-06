@@ -166,6 +166,11 @@ object AST {
       * case-class field, so patterns and equality ignore it. */
     def isDoBind: Boolean = doBind_
     def asDoBind(): ClosureExpression = { doBind_ = true; this }
+    private var doStep_ = false
+    /** True for the lambda of a `bind`/`map` the rewriter builds from `x <- e` (or its final
+      * `map`) in a `do[M]` block, so a `void` receiver is reported as the do block's (#3124). */
+    def isDoStep: Boolean = doStep_
+    def asDoStep(): ClosureExpression = { doStep_ = true; this }
   }
   /** `this`. `spelledSelf` marks the retired spelling `self` (RFC #2788), which the type checker
     * reports as E0117; it is not a case-class field, so patterns and equality ignore it. */

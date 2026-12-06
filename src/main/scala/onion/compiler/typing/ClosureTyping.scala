@@ -19,6 +19,11 @@ final class ClosureTyping(
     val inferredTarget: ClassType =
       expected match {
         case ct: ClassType if node.typeRef.isRelaxed && ct.isInterface => ct
+        // A nullable function type `F?` hands its parameter types to the lambda like `F` (#3318).
+        case n: NullableType if node.typeRef.isRelaxed => n.unwrap match {
+          case ct: ClassType if ct.isInterface => ct
+          case _ => null
+        }
         case _ => null
       }
 

@@ -70,6 +70,14 @@ class SameNameScriptsSpec extends AnyFunSpec {
       val message = compileDetailed(files*).allErrors.map(_.message).mkString("\n")
       assert(message.contains("e2/y.on") && message.contains("j1/y.on"), message)
     }
+    it("with the script listed first, the E0008 still names both files (#3060)") {
+      val cls = "class yMain { public: def this {} }"
+      val files = Seq("e2/y.on" -> "println(\"two\")", "j1/y.on" -> cls)
+      val codes = compile(files*)
+      assert(codes == Seq("E0008"), codes)
+      val message = compileDetailed(files*).allErrors.map(_.message).mkString("\n")
+      assert(message.contains("e2/y.on") && message.contains("j1/y.on"), message)
+    }
     it("still compiles scripts with different names") {
       assert(compile("a.on" -> "println(\"one\")", "b.on" -> "println(\"two\")").isEmpty)
     }

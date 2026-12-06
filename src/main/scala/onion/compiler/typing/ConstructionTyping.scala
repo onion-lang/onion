@@ -918,7 +918,7 @@ final class ConstructionTyping(
       for (i <- malleableIndices) {
         val expectedType = formals(i)
         if (expectedType != null) {
-          typing.withSuppressedReporting(typed(args(i), context, expectedType)) match {
+          typing.withSuppressedReporting(typed(args(i), context, TypeCheckingHelpers.wildcardsAtBounds(expectedType))) match {
             case Some(term) if term.`type` != null && !(term.`type` eq params(i).`type`) =>
               updated(i) = term
               changed = true

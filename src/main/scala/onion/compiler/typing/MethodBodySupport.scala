@@ -951,8 +951,10 @@ private[compiler] final class MethodBodySupport(
     context.setMethod(method)
     context.setReassignedNames(bodyContext.assignedNames(expr))
     // A closure in the default shares a `var` it captures, as in a method body (#3308).
-    context.markAsBoxed(CapturedVariableScanner.scanElements(List(expr), args.take(i).map(_.name).toSet))
-    args.take(i).zip(prefixTypes).foreach { (a, t) => context.add(a.name, t, isMutable = false) }
+    // Captured names are boxed by binding: an earlier parameter is added unboxed, so a block
+    // `var` that shadows it is still boxed (#3362).
+    context.markAsBoxed(CapturedVariableScanner.scanElements(List(expr)))
+    args.take(i).zip(prefixTypes).foreach { (a, t) => context.addUnboxed(a.name, t, isMutable = false) }
     context.laterParameterNames = args.drop(i).map(_.name).toSet
     val triesBefore = bodyContext.tryCount
     val problemsBefore = bodyContext.problemCount

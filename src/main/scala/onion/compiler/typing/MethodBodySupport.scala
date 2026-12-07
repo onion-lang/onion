@@ -459,8 +459,23 @@ private[compiler] final class MethodBodySupport(
               params0.length >= cd.minArguments
           case _ => false
         }
+        lazy val varargMatch =
+          if params0 == null || params0.contains(null) then Seq.empty
+          else superVarargCandidates(targetClass, params0)
         if matched.length == 0 && params0 != null && !params0.contains(null) && defaultsCandidate then
           delegateFillingDefaults(params0)
+        else if matched.length == 0 && varargMatch.length == 1 then
+          // `extends V[String](s, s)` into `def this(xs: T...)` spreads the trailing
+          // arguments into the array, as `new V[String](s, s)` does (#3006).
+          val (ctor, args) = varargMatch.head
+          if !superConstructorAccessible(node, ctor) then reportInaccessibleSuperConstructor(node, ctor)
+          else
+            val init = new Super(targetClass, ctor.getArgs, args, node.selfDelegation)
+            finishConstructorBody(constructor, init, node.block, context, if node.primary then node.primaryAssignments else 0)
+        else if matched.length == 0 && varargMatch.length > 1 then
+          val c1 = varargMatch(0)._1
+          val c2 = varargMatch(1)._1
+          bodyContext.report(AMBIGUOUS_CONSTRUCTOR, node, Array[AnyRef](c1.affiliation, c1.getArgs), Array[AnyRef](c2.affiliation, c2.getArgs))
         else if matched.length == 0 then
           bodyContext.report(CONSTRUCTOR_NOT_FOUND, node, targetClass, termTypes(params), targetClass.constructors)
         else if matched.length > 1 then
@@ -589,6 +604,44 @@ private[compiler] final class MethodBodySupport(
       (candidates, Boxing.adaptArguments(bodyContext.table, params, formals))
     }
   }
+
+  /**
+   * The varargs constructors of `targetClass` that take `params` with the trailing ones
+   * spread into the array, each with its packed arguments. Mirrors the `new` path
+   * (ConstructionTyping.varargCandidates) for `extends B(..)` / `: this(..)` (#3006).
+   */
+  private def superVarargCandidates(targetClass: ClassType, params: Array[Term]): Seq[(ConstructorRef, Array[Term])] =
+    val table = bodyContext.table
+    val classSubst = TypeSubstitution.classSubstitution(targetClass)
+    val applied = targetClass.isInstanceOf[TypedAST.AppliedClassType]
+    def primitiveIntoTypeVariable(formal: Type, arg: Term): Boolean =
+      applied && arg.`type`.isBasicType && (formal match
+        case _: TypeVariableType => true
+        case n: NullableType => n.innerType.isInstanceOf[TypeVariableType]
+        case _ => false)
+    def fits(formal: Type, arg: Term): Boolean =
+      TypeRelations.isAssignableWithBoxing(formal, arg.`type`, table) &&
+        AssignabilitySupport.typeVariableSlotFits(formal, arg, table) &&
+        !primitiveIntoTypeVariable(formal, arg)
+    targetClass.constructors.toSeq.filter(_.isVararg).flatMap { c =>
+      val formals = c.getArgs.map(t =>
+        TypeSubstitution.substituteType(t, classSubst, scala.collection.immutable.Map.empty, defaultToBound = false))
+      val fixed = formals.length - 1
+      formals.lastOption match
+        case Some(arrayType: ArrayType) if params.length >= fixed &&
+            (0 until fixed).forall(i => fits(formals(i), params(i))) &&
+            params.drop(fixed).forall(p => fits(arrayType.base, p)) =>
+          val fixedArgs = Boxing.adaptArguments(table, params.take(fixed), formals.take(fixed))
+          val elements = params.drop(fixed).map { p =>
+            val unboxed = arrayType.base match
+              case _: BasicType if !p.isBasicType =>
+                Boxing.unboxedType(table, p.`type`).map(Boxing.unboxing(table, p, _)).getOrElse(p)
+              case _ => p
+            Boxing.adaptArgument(table, unboxed, arrayType.base)
+          }
+          Some((c, fixedArgs :+ (new NewArrayWithValues(arrayType, elements): Term)))
+        case _ => None
+    }
 
   def finishConstructorBody(
     constructor: ConstructorDefinition,

@@ -143,7 +143,14 @@ final class TypingHeaderPass(private val typing: Typing, private val unitContext
       declaration.loweredInstance match {
         case Some(traitType) if typing.loweredInstanceNames.contains(node.name) =>
           typing.report(SemanticError.DUPLICATE_TRAIT_INSTANCE, declaration, traitType.desc.toString)
-        case _ => typing.report(SemanticError.DUPLICATE_CLASS, declaration, node.name)
+        case _ =>
+          // The name is a script's container registered from an earlier file (#3060): name that file.
+          typing.topLevelContainerOwners.get(node.name) match {
+            case Some(owner) if !(owner eq unit) =>
+              typing.report(SemanticError.DUPLICATE_CLASS, declaration,
+                node.name + " " + Message("error.semantic.duplicatedClass.scriptAndClass", owner.sourceFile, unit.sourceFile))
+            case _ => typing.report(SemanticError.DUPLICATE_CLASS, declaration, node.name)
+          }
       }
     } else {
       if (declaration.loweredInstance.isDefined) typing.loweredInstanceNames += node.name

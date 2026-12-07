@@ -136,6 +136,10 @@ class SemanticErrorReporter(threshold: Int) {
 
   private def reportMethodNotFound(position: Location, items: Array[AnyRef]): Unit = {
     val targetType = items(0).asInstanceOf[TypedAST.Type]
+    if (items.length > 10 && items(10) == SemanticErrorReporter.DoBindVoidHint) {
+      problem(position, format(message("error.semantic.doBindValue"), Seq(typeName(targetType))))
+      return
+    }
     val name = asString(items(1))
     val argTypes = asTypeArray(items(2))
     val args = typeNames(argTypes)

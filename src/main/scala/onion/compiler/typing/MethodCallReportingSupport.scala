@@ -58,8 +58,17 @@ private[compiler] final class MethodCallReportingSupport(
         item.getName == "onion.OnionMath" && item.importsMethod("randomInt")
       })
     )
-    bodyContext.report(METHOD_NOT_FOUND, node, targetType, name, argTypes, java.lang.Boolean.valueOf(isUnqualifiedCall), extensionReceiverHint, inaccessibleFieldNamed, java.lang.Boolean.valueOf(calledStatically), enclosingStaticOwner, hexDigitBHint, randomIntMigrates)
+    // `x <- 42` in a do block: the rewriter's `bind`/`map` is not found on the right side's type (#3124).
+    val doBindValueHint: AnyRef = if (isDoBindStep(node, name)) SemanticErrorReporter.DoBindVoidHint else null
+    bodyContext.report(METHOD_NOT_FOUND, node, targetType, name, argTypes, java.lang.Boolean.valueOf(isUnqualifiedCall), extensionReceiverHint, inaccessibleFieldNamed, java.lang.Boolean.valueOf(calledStatically), enclosingStaticOwner, hexDigitBHint, randomIntMigrates, doBindValueHint)
   }
+
+  /** The `bind`/`map` the rewriter makes from `x <- e` (or the final `map` before `yield`) of a `do[M]` block. */
+  private[typing] def isDoBindStep(node: AST.Node, name: String): Boolean =
+    (name == "bind" || name == "map") && (node match {
+      case AST.MethodCall(_, _, _, List(c: AST.ClosureExpression), _) => c.isDoStep
+      case _ => false
+    })
 
   // `f(0xFFB)` where some `f` of that arity takes a Byte in that position: before #2324 the
   // literal was that Byte; now it is an Int, and the error should say so.

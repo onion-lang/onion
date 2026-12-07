@@ -62,6 +62,28 @@ class ExtensionNamedArgumentSpec extends AbstractShellSpec {
         """return ["a", "b"].pick(fallback = "z", i = 5)"""))
     }
 
+    it("bind by name through a safe call (#3405)") {
+      assert(Shell.Success("41") == run(f, """val s: String? = "s"
+          |    return "" + s?.f(y = 1, x = 4)""".stripMargin))
+    }
+
+    it("yield null through a safe call on null, running no argument (#3405)") {
+      assert(Shell.Success("null:") == run(
+        f + "\nclass G { public: static def g(sb: StringBuilder, t: String, v: Int): Int { sb.append(t); return v } }",
+        """val sb = new StringBuilder()
+          |    val s: String? = null
+          |    return "" + s?.f(y = G::g(sb, "Y", 1), x = G::g(sb, "X", 4)) + ":" + sb""".stripMargin))
+    }
+
+    it("evaluate in the order written through a safe call (#3405)") {
+      assert(Shell.Success("YX41") == run(
+        f + "\nclass G { public: static def g(sb: StringBuilder, t: String, v: Int): Int { sb.append(t); return v } }",
+        """val sb = new StringBuilder()
+          |    val s: String? = "s"
+          |    val r = s?.f(y = G::g(sb, "Y", 1), x = G::g(sb, "X", 4))
+          |    return sb.toString() + r""".stripMargin))
+    }
+
     it("report an unknown name as E0043") {
       assert(errorCodes(f + "\nval r: Int = \"s\".f(z = 1, x = 2)\n") == Seq("E0043"))
     }

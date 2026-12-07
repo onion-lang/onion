@@ -72,14 +72,17 @@ final class ContractPurityPass(typing: Typing) {
   /**
    * How many calls of the culprit's name the clause makes before the culprit itself, counting
    * only the calls the clause writes, in the order they finish. 0 when the culprit is not one
-   * of them (a call it reaches through an override, say), which keeps the first call of the name.
+   * of them and no written call of its name precedes it, which keeps the first call of the name.
    */
-  private def ordinal(sites: Seq[EffectInference.CallSite], culprit: EffectInference.CallSite): Int =
-    if (!culprit.written) 0
-    else {
-      val name = methodName(culprit.callee)
-      sites.takeWhile(_ ne culprit).count(s => s.written && methodName(s.callee) == name)
-    }
+  private def ordinal(sites: Seq[EffectInference.CallSite], culprit: EffectInference.CallSite): Int = {
+    val name = methodName(culprit.callee)
+    def written(s: EffectInference.CallSite) = s.written && methodName(s.callee) == name
+    val before = sites.takeWhile(_ ne culprit)
+    // A call reached through an override follows the written call that dispatches to it, so
+    // that call's position is the culprit's (#2958).
+    val anchor = if (culprit.written) Some(before.size) else Some(before.lastIndexWhere(written)).filter(_ >= 0)
+    anchor.fold(0)(i => before.take(i).count(written))
+  }
 
   /**
    * The location of the `n`th call to `name` in a clause's source, counting in the order the

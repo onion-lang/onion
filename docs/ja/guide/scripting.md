@@ -113,6 +113,8 @@ val hits = Access::parseAll(file"access.log".text())   // List[Access]、不正�
 val one  = Access::parse(line)                          // Access?（不一致なら null）
 ```
 
+`null` ではなく行が失敗した理由を知りたいときは `shape` 節を使います。どちらを使うかは shape ガイドの[表](shapes.md#from-re-or-shape)にあります。
+
 パターンが可逆（リテラル断片＋グループのみ）なら `format` も導出され、`parse∘format == id` が成り立ちます。
 
 ## シリアライズの導出（derive!）

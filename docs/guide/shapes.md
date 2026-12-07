@@ -3,6 +3,18 @@
 A **shape** describes how text and a typed value correspond. You declare it once; parsing,
 printing and the failure channel all come from that one description.
 
+## `from re"…"` or `shape`? {#from-re-or-shape}
+
+Both derive a parser for a record from a regex. They differ in what a failure gives you.
+
+| You need | Write |
+|---|---|
+| a value or `null`; skip bad lines | `record R(...) from re"…"` → `R::parse`, `R::parseAll` |
+| the reason a line failed, or `print` back | `record R(...) { shape name = re"…" }` → `R::name()` |
+| several formats for one record | several `shape` clauses (`from` can sit beside them) |
+
+In short: `from` when you only care about the matches; `shape` when you care about the rest.
+
 ## The problem it solves
 
 Reading a log line into a record has always been possible:

@@ -640,21 +640,21 @@ class SemanticErrorReporter(threshold: Int) {
       classOf[onion.DateTime]
     )
 
-    private lazy val index: Map[(String, Int), Seq[(String, Array[Class[?]])]] = {
+    private lazy val index: Map[(String, Int), Seq[(String, Array[Class[?]], Array[java.lang.reflect.Type])]] = {
       val entries = for {
         cls <- classes
         m <- cls.getMethods
         mods = m.getModifiers
         if java.lang.reflect.Modifier.isStatic(mods) && java.lang.reflect.Modifier.isPublic(mods)
         if m.getDeclaringClass == cls
-      } yield (m.getName, m.getParameterCount) -> (cls.getSimpleName, m.getParameterTypes.asInstanceOf[Array[Class[?]]])
+      } yield (m.getName, m.getParameterCount) -> (cls.getSimpleName, m.getParameterTypes.asInstanceOf[Array[Class[?]]], m.getGenericParameterTypes)
       entries.groupBy(_._1).view.mapValues(_.map(_._2)).toMap
     }
 
     /** The one class whose `name` overload accepts `argTypes` (#3163); none if no or several classes do. */
     def find(name: String, argTypes: Array[TypedAST.Type]): Option[String] =
       val owners = index.getOrElse((name, argTypes.length), Seq.empty)
-        .filter { case (_, params) => params.indices.forall(i => javaParamAccepts(params(i), argTypes(i))) }
+        .filter { case (_, params, generics) => params.indices.forall(i => javaParamAccepts(params(i), argTypes(i), generics(i))) }
         .map(_._1).distinct
       if owners.size == 1 then Some(owners.head) else None
   }
@@ -664,27 +664,27 @@ class SemanticErrorReporter(threshold: Int) {
     private val classes: Seq[Class[?]] =
       Seq(classOf[onion.Stats], classOf[onion.Hash], classOf[onion.Codec], classOf[onion.Format])
 
-    private lazy val index: Map[(String, Int), Seq[(String, Array[Class[?]])]] = {
+    private lazy val index: Map[(String, Int), Seq[(String, Array[Class[?]], Array[java.lang.reflect.Type])]] = {
       val entries = for {
         cls <- classes
         m <- cls.getMethods
         mods = m.getModifiers
         if java.lang.reflect.Modifier.isStatic(mods) && java.lang.reflect.Modifier.isPublic(mods)
         if m.getDeclaringClass == cls
-      } yield (m.getName, m.getParameterCount) -> (cls.getSimpleName, m.getParameterTypes.asInstanceOf[Array[Class[?]]])
+      } yield (m.getName, m.getParameterCount) -> (cls.getSimpleName, m.getParameterTypes.asInstanceOf[Array[Class[?]]], m.getGenericParameterTypes)
       entries.groupBy(_._1).view.mapValues(_.map(_._2)).toMap
     }
 
     /** The one class whose `name` overload accepts `argTypes`; none if no or several classes do. */
     def find(name: String, argTypes: Array[TypedAST.Type]): Option[String] =
       val owners = index.getOrElse((name, argTypes.length), Seq.empty)
-        .filter { case (_, params) => params.indices.forall(i => javaParamAccepts(params(i), argTypes(i))) }
+        .filter { case (_, params, generics) => params.indices.forall(i => javaParamAccepts(params(i), argTypes(i), generics(i))) }
         .map(_._1).distinct
       if owners.size == 1 then Some(owners.head) else None
   }
 
   /** Lenient: an unknown, generic or function-valued argument counts as accepted. */
-  private def javaParamAccepts(param: Class[?], arg: TypedAST.Type): Boolean = {
+  private def javaParamAccepts(param: Class[?], arg: TypedAST.Type, generic: java.lang.reflect.Type = null): Boolean = {
     val a = arg match
       case n: TypedAST.NullableType => n.innerType
       case other => other
@@ -718,7 +718,37 @@ class SemanticErrorReporter(threshold: Int) {
         val n = rawOf(ct).name
         if n.startsWith("onion.Function") then true
         else if param.isPrimitive then n == java.lang.reflect.Array.get(java.lang.reflect.Array.newInstance(param, 1), 0).getClass.getName
-        else load(n).forall(param.isAssignableFrom)
+        else load(n).forall(param.isAssignableFrom) && typeArgumentsFit(ct, param, generic)
+      case _ => true
+  }
+
+  /**
+   * `List[String]` for a parameter `List<T extends Number>`: the argument's type arguments must
+   * fit the parameter's bounds (#3133). Only checked when the argument's class is the parameter's
+   * own class, so the type arguments line up; anything not understood counts as fitting.
+   */
+  private def typeArgumentsFit(arg: TypedAST.ClassType, param: Class[?], generic: java.lang.reflect.Type): Boolean = {
+    def load(n: String): Option[Class[?]] = try Some(Class.forName(n)) catch case _: Throwable => None
+    (arg, generic) match
+      case (ap: TypedAST.AppliedClassType, pt: java.lang.reflect.ParameterizedType)
+          if ap.raw.name == param.getName && pt.getActualTypeArguments.length == ap.typeArguments.length =>
+        pt.getActualTypeArguments.indices.forall { i =>
+          val bound: Option[Class[?]] = pt.getActualTypeArguments()(i) match
+            case c: Class[?] => Some(c)
+            case tv: java.lang.reflect.TypeVariable[?] => tv.getBounds.headOption.collect { case c: Class[?] => c }
+            case w: java.lang.reflect.WildcardType => w.getUpperBounds.headOption.collect { case c: Class[?] => c }
+            case _ => None
+          val actual: Option[Class[?]] = ap.typeArguments(i) match
+            case n: TypedAST.NullableType => n.innerType match
+              case ct: TypedAST.ClassType => load(rawOf(ct).name)
+              case _ => None
+            case ct: TypedAST.ClassType => load(rawOf(ct).name)
+            case bt: TypedAST.BasicType if bt.name != "void" => load(boxedName(bt))
+            case _ => None
+          (bound, actual) match
+            case (Some(b), Some(a)) => b.isAssignableFrom(a)
+            case _ => true
+        }
       case _ => true
   }
 

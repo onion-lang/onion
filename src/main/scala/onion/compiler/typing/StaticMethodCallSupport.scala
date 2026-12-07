@@ -110,6 +110,13 @@ private[compiler] final class StaticMethodCallSupport(
       // left its type parameters unbound (-> Object). Re-type such arguments
       // against the single candidate's parameter types so the expected type
       // pins them, then retry the applicability check (issue #232).
+      // Java resolves among the accessible overloads only: a private `f(String)` must not hide a
+      // public `f(Object)` from a caller outside the class (#2981). When none is accessible the
+      // E0013 below stays.
+      def accessibleFirst(all: List[ApplicableMethod]): List[ApplicableMethod] = {
+        val accessible = all.filter(a => MemberAccess.isMemberAccessible(a.method, typing.currentDefinition))
+        if (accessible.nonEmpty) accessible else all
+      }
       val (parameters, applicable) =
         if (applicable0.isEmpty)
           calls.retypeArgumentsForExpected(typeRef, node.name, node.args, parameters0, context, calls.isStaticMethod, typeRef) match {
@@ -139,7 +146,7 @@ private[compiler] final class StaticMethodCallSupport(
         calls.reportMethodNotFound(node, typeRef, node.name, calls.types(parameters), calledStatically = true)
         None
       } else {
-        overloadSupport.selectMostSpecificApplicable(applicable, argTypes = calls.types(parameters)) match {
+        overloadSupport.selectMostSpecificApplicable(accessibleFirst(applicable), argTypes = calls.types(parameters)) match {
           case CandidateSelection.Selected(selected) =>
             finalizeSelection(selected)
           case CandidateSelection.Ambiguous(first, second) =>

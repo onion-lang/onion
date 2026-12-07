@@ -20,9 +20,20 @@ private[compiler] final class MethodInvocationBuilderSupport(
     classSubst: scala.collection.immutable.Map[String, Type],
     expected: Type
   ): Option[ResolvedMethodInvocation] =
-    calls.resolveMethodTypeArgs(node, method, params, typeArgs, classSubst, expected).map { methodSubst =>
+    calls.resolveMethodTypeArgs(node, method, withoutDictionarySlots(method, params), typeArgs, classSubst, expected).map { methodSubst =>
       ResolvedMethodInvocation(methodSubst, TypeSubst.paramArgs(method, classSubst, methodSubst))
     }
+
+  /** A named-argument call arrives with every parameter filled, including the trailing
+    * dictionary slots of a `[T: Trait]` method, defaulted to `Trait[T]?`. Inference must not
+    * read those as evidence about `T` (a positional call never has them), or `T` is pinned
+    * to itself (#3278). */
+  private def withoutDictionarySlots(method: Method, params: Array[Term]): Array[Term] = {
+    val dictCount = method.typeParameters.toSeq.map(_.constraints.length).sum
+    if (dictCount > 0 && params != null && params.length == method.argumentsWithDefaults.length && params.length >= dictCount)
+      params.take(params.length - dictCount)
+    else params
+  }
 
   def buildResolvedCall(
     node: AST.Node,

@@ -17,7 +17,8 @@ private[compiler] final class CallArgumentTypingSupport(
    *  `method` is known and Java-declared and parameter `index` (the vararg array's
    *  element when `element`) is declared as a concrete Java type; otherwise the
    *  ordinary path. */
-  private def assign(node: AST.Node, expected: Type, actual: Term, method: Method, index: Int, element: Boolean = false): Term =
+  private def assign(node: AST.Node, expected: Type, actual: Term, method: Method, index: Int, element: Boolean = false): Term = {
+    if (isDictionarySlot(method, index)) return actual
     if (actual.`type`.isNullType && method != null && isClassTypeVariable(method, index, element))
       ArgumentHelpers.primitiveOfNonNullBox(expected) match {
         // A parameter declared as a class type variable (`T1` in `Function1.call`, `E` in
@@ -33,6 +34,16 @@ private[compiler] final class CallArgumentTypingSupport(
     if (method != null && method.isJavaOrigin && !isClassTypeVariable(method, index, element))
       processAssignableForJavaCallee(node, expected, actual)
     else processAssignable(node, expected, actual)
+  }
+
+  /** A trailing dictionary slot of a `[T: Trait]` method, which a named-argument call carries
+   *  defaulted to `Trait[T]?`. It is filled with the instance afterwards, so it is not an
+   *  argument to check against `Trait[Int]?` (#3278). */
+  private def isDictionarySlot(method: Method, index: Int): Boolean =
+    method != null && !method.isVararg && {
+      val dictCount = method.typeParameters.toSeq.map(_.constraints.length).sum
+      dictCount > 0 && index >= method.argumentsWithDefaults.length - dictCount
+    }
 
   /** Whether the callee declares parameter `index` as one of its class's type variables
    *  (`E` in `List<E>.add(E)`). The caller chose that type as the receiver's type

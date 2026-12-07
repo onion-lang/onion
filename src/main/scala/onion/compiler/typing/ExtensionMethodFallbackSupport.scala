@@ -735,6 +735,10 @@ private[compiler] final class ExtensionMethodFallbackSupport(
           }
           calls.reportAmbiguousSignature(node, first.containerClass, name, first.arguments, second.containerClass, name,
             second.arguments, SemanticErrorReporter.LambdaOverloadHint)
+          // The tries above ran with errors suppressed, so an error inside a lambda body was
+          // never reported. E0084 hides this E0006, so type the call once against the first
+          // overload to let those errors stand (#3011).
+          if (hasErasureTwinExtension(targetType, name, target)) attempt(first)
           break(None)
       }
     }

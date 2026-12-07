@@ -400,8 +400,13 @@ final class TypingTypeSupport(private val typing: Typing) {
                     val satisfied = upper match {
                       case tv: TypedAST.TypeVariableType => TypeRules.isSuperTypeByIdentity(tv, checkedArg)
                       case _ =>
+                        val appliedMismatch = (appliedUpper, checkedArg) match {
+                          case (u: TypedAST.AppliedClassType, a: TypedAST.AppliedClassType) =>
+                            TypeRelations.appliedViewMismatch(typing.table_, u, a)
+                          case _ => false
+                        }
                         satisfiesObjectBound || (TypeRules.isAssignable(upper, checkedArg) &&
-                          !TypeRelations.ownViewRejects(typing.table_, appliedUpper, checkedArg))
+                          !TypeRelations.ownViewRejects(typing.table_, appliedUpper, checkedArg) && !appliedMismatch)
                     }
                     if (!satisfied) {
                       typing.report(INCOMPATIBLE_TYPE, typeNode, upper, arg)

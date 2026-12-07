@@ -221,6 +221,9 @@ private[compiler] final class SimpleExpressionTypingSupport(
           if (bind != null) bind.tp
           else Option(bodyContext.definition.field(id.name))
             .orElse(bodyContext.topLevelClass.flatMap(tc => Option(tc.field(id.name))))
+            // Only when neither has the name: a static inherited from a superclass (#3219),
+            // the same order a bare assignment resolves its field in.
+            .orElse(Option(bodyContext.definition.findField(id.name)))
             .filter(f => (f.modifier & AST.M_STATIC) != 0)
             .map(_.`type`).orNull
         targetType match {

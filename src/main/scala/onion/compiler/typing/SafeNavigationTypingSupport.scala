@@ -3,6 +3,7 @@ package onion.compiler.typing
 import onion.compiler.*
 import onion.compiler.SemanticError.*
 import onion.compiler.TypedAST.*
+import onion.compiler.toolbox.Boxing
 import onion.compiler.typing.session.TypingBodyContext
 
 import java.util.{TreeSet => JTreeSet}
@@ -73,7 +74,7 @@ private[compiler] final class SafeNavigationTypingSupport(
   /**
    * `x?.m(.., y -> ..)`: typed as `x.m(..)` on a non-null view of `x`, through the same
    * bidirectional inference the `.` path uses, then rebuilt as a safe call on `x` itself.
-   * The view is never emitted. Outer `None`: not handled here (a nullable primitive receiver),
+   * The view is never emitted. Outer `None`: not handled here (a receiver that is neither an object nor a nullable primitive),
    * so the eager path runs as before; `Some(None)`: handled, with its errors reported.
    */
   private def typeSafeMethodCallWithUntypedLambdas(
@@ -95,6 +96,17 @@ private[compiler] final class SafeNavigationTypingSupport(
           case other => other
         }
         Some(calls.typeMethodCallOnObject(plain, view, objectType, null, context, plainExpected).flatMap(asSafeCall(node, target, _)))
+      // `n?.ap { x -> .. }` on an `Int?`: the receiver is already boxed at run time, so the view
+      // is the boxed class, as for the eager path (#3150).
+      case basic: BasicType if basic != BasicType.VOID && target.`type`.isInstanceOf[NullableType] =>
+        val boxed = Boxing.boxedType(bodyContext.table, basic).asInstanceOf[ObjectType]
+        val view = new AsInstanceOf(node.target.location, target, boxed)
+        val plain = plainCallOf.computeIfAbsent(node, n => AST.MethodCall(n.location, n.target, n.name, n.args, n.typeArgs))
+        val plainExpected = expected match {
+          case n: NullableType => n.innerType
+          case other => other
+        }
+        Some(calls.typeMethodCallOnObject(plain, view, boxed, null, context, plainExpected).flatMap(asSafeCall(node, target, _)))
       case _ => None
     }
   }

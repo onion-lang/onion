@@ -143,6 +143,12 @@ class RawJoinSpec extends AbstractShellSpec {
     it("rejects add(2) too: the join's element type is unknown") {
       assert(Shell.Failure(-1) == lists("  xs.add(2)\n  return \"\" + xs.size()", "JoinAddInt.on"))
     }
+    it("rejects addAll(strs), which would put Strings into the List[Int] (#3348)") {
+      assert(Shell.Failure(-1) == lists("  xs.addAll(strs)\n  return \"\" + (ints.get(1) + 1)", "JoinAddAll.on"))
+    }
+    it("still takes containsAll and removeAll, which only read") {
+      assert(Shell.Success("truetrue") == lists("  return \"\" + xs.containsAll(strs) + xs.removeAll(ints)", "JoinContainsAll.on"))
+    }
     it("still reads and removes, as Java's List<?> does") {
       assert(Shell.Success("1110") == lists("  return \"\" + xs.get(0) + xs.size() + xs.remove(0) + xs.size()", "JoinRead.on"))
     }

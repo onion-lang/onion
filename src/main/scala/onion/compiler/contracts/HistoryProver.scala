@@ -132,13 +132,16 @@ object HistoryProver {
       if (method.args.size != intParams.size) return Unsupported
       if (shadowsField) return Unsupported
       val own: Env = (intFields.toSeq ++ intParams).map(n => n -> bb.fresh(W)).toMap
-      val pre: Env = own ++ aliases.collect { case (from, to) if own.contains(to) => from -> own(to) }
+      // The clauses name the overridden method's parameters; the body must not: a field of the same
+      // name stays a field there (#3134). So the aliases apply to the clauses' view only.
+      def viewed(env: Env): Env = env ++ aliases.collect { case (from, to) if env.contains(to) => from -> env(to) }
+      val pre: Env = viewed(own)
       val assumptions = (invariants ++ method.requires).map(cond(_, pre))
       if (assumptions.exists(_.isEmpty)) return Unsupported
-      val post = exec(method.block.elements, pre).getOrElse(return Unsupported)
+      val post = exec(method.block.elements, own).getOrElse(return Unsupported)
       val value = returned.getOrElse(return Unsupported)
       // `old(e)` is e at entry, so it is read from `pre`; a bare name is read from `post`.
-      val goals = ensures.map(e => condPost(e, pre, post + ("result" -> value)))
+      val goals = ensures.map(e => condPost(e, pre, viewed(post) + ("result" -> value)))
       if (goals.exists(_.isEmpty)) return Unsupported
       assumptions.flatten.foreach(bb.assertTrue)
       assumed.foreach(bb.assertTrue)

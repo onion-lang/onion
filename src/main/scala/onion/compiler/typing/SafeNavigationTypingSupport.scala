@@ -199,6 +199,11 @@ private[compiler] final class SafeNavigationTypingSupport(
     val candidates = new JTreeSet[Method](new MethodComparator)
     calls.collectMethodsMatching(targetType, node.name, candidates, calls.isInstanceMethod)
     if (candidates.isEmpty) {
+      // No instance method of that name: an extension method may take the named arguments (#3405).
+      calls.tryExtensionMethodCallWithNamedArgsForSafeNav(node, target, targetType, context, expected) match {
+        case Some(result) => return result
+        case None =>
+      }
       calls.reportMethodNotFound(node, targetType, node.name, Array[Type]())
       return None
     }

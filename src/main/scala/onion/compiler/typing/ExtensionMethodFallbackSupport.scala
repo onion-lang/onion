@@ -150,12 +150,39 @@ private[compiler] final class ExtensionMethodFallbackSupport(
     targetType: ObjectType,
     context: LocalContext,
     expected: Type
+  ): Option[Option[Term]] =
+    namedArgsExtensionCall(node, node.name, node.args, node.typeArgs, target, targetType, context, expected, safe = false)
+
+  /**
+   * The `?.` form of [[tryExtensionMethodCallWithNamedArgs]]: `s?.f(y = 2, x = 1)` on a
+   * `String?` (#3405). The call is built as a SafeStaticExtensionCall, so a null receiver
+   * yields null without running the arguments, as for a positional `s?.f(1, 2)`.
+   */
+  def tryExtensionMethodCallWithNamedArgsForSafeNav(
+    node: AST.SafeMethodCall,
+    target: Term,
+    targetType: ObjectType,
+    context: LocalContext,
+    expected: Type
+  ): Option[Option[Term]] =
+    namedArgsExtensionCall(node, node.name, node.args, node.typeArgs, target, targetType, context, expected, safe = true)
+
+  private def namedArgsExtensionCall(
+    node: AST.Node,
+    name: String,
+    nodeArgs: List[AST.Expression],
+    typeArgs: List[AST.TypeNode],
+    target: Term,
+    targetType: ObjectType,
+    context: LocalContext,
+    expected: Type,
+    safe: Boolean
   ): Option[Option[Term]] = {
     targetType match {
       case _: ClassType | _: ArrayType =>
       case _ => return None
     }
-    val all = collectExtensionMethods(targetType, node.name, isBoxedPrimitive(target)).filter(_.name == node.name)
+    val all = collectExtensionMethods(targetType, name, isBoxedPrimitive(target)).filter(_.name == name)
     val userDefined = all.filterNot(isBuiltinExtension)
     val pool = if (userDefined.nonEmpty) userDefined else all
     val chosen = pool.filter { m =>
@@ -170,34 +197,51 @@ private[compiler] final class ExtensionMethodFallbackSupport(
     val candidates = new java.util.TreeSet[Method](new MethodComparator)
     backing.foreach { case (_, m) => candidates.add(m) }
     val receiverArg: AST.Expression = AST.BooleanLiteral(node.location, false)
-    val args = receiverArg :: node.args
+    def receiverFor(ext: ExtensionMethodDefinition): Term =
+      staticReceiver(if (safe) nonNullableReceiverForLookup(target, ext) else target, ext)
+    val args = receiverArg :: nodeArgs
     val pretyped = new java.util.IdentityHashMap[AST.Expression, Term]()
-    pretyped.put(receiverArg, staticReceiver(target, backing.head._1))
+    pretyped.put(receiverArg, receiverFor(backing.head._1))
     val selection = overloadSupport.selectNamedArgumentMethod(candidates, args, context, _ => Map.empty, pretyped) match {
       case Some(found) => found
       case None => return Some(None)
     }
     Some(selection match {
       case CandidateSelection.NoMatch =>
-        ArgumentHelpers.findUnknownNamedArg(candidates.asScala, node.args) match {
+        ArgumentHelpers.findUnknownNamedArg(candidates.asScala, nodeArgs) match {
           case Some(named) =>
             typing.report(SemanticError.UNKNOWN_PARAMETER_NAME, named, named.name, ArgumentHelpers.parameterNameCandidates(candidates.asScala).filter(_ != "this"))
-          case None => calls.reportMethodNotFound(node, targetType, node.name, Array[Type]())
+          case None => calls.reportMethodNotFound(node, targetType, name, Array[Type]())
         }
         None
       case CandidateSelection.Ambiguous(first, second) =>
-        calls.reportAmbiguousMethod(node, first, second, node.name)
+        calls.reportAmbiguousMethod(node, first, second, name)
         None
       case CandidateSelection.Selected(staticMethod) =>
-        backing.find(_._2 eq staticMethod).foreach { case (ext, _) => pretyped.put(receiverArg, staticReceiver(target, ext)) }
+        backing.find(_._2 eq staticMethod).foreach { case (ext, _) => pretyped.put(receiverArg, receiverFor(ext)) }
         val containerClass = staticMethod.affiliation
         val classSubst = TypeSubstitution.classSubstitution(containerClass)
         calls.processNamedArguments(node, args, staticMethod, context, pretyped).flatMap { params =>
-          calls.buildResolvedCall(node, staticMethod, params, node.typeArgs, classSubst, expected, context)(
+          val names = staticMethod.argumentsWithDefaults.toSeq.map(_.name)
+          if (!safe) calls.buildResolvedCall(node, staticMethod, params, typeArgs, classSubst, expected, context)(
             expectedArgs => calls.processParamsWithExpected(node, params, expectedArgs, staticMethod)
-              .map(ArgumentHelpers.evaluateInWrittenOrder(args, staticMethod.argumentsWithDefaults.toSeq.map(_.name), _, context)),
+              .map(ArgumentHelpers.evaluateInWrittenOrder(args, names, _, context)),
             finalParams => new CallStatic(containerClass, staticMethod, finalParams)
           )
+          else {
+            val ext = backing.find(_._2 eq staticMethod).map(_._1).get
+            val receiverBasicType: Option[BasicType] = ext.receiverType match {
+              case bt: BasicType => Some(bt)
+              case _ => None
+            }
+            // The receiver comes from `target` in codegen (null check, then unbox), so the
+            // written-order temporaries go among the declared arguments, never slot 0.
+            calls.buildResolvedCall(node, staticMethod, params, typeArgs, classSubst, expected, context)(
+              expectedArgs => calls.processParamsWithExpected(node, params, expectedArgs, staticMethod)
+                .map(ps => ps.head +: ArgumentHelpers.evaluateInWrittenOrder(nodeArgs, names.drop(1), ps.tail, context)),
+              finalParams => new SafeStaticExtensionCall(node.location, target, containerClass, staticMethod, receiverBasicType, finalParams.tail)
+            )
+          }
         }
     })
   }

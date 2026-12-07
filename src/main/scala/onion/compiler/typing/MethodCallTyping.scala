@@ -463,6 +463,16 @@ final class MethodCallTyping(
       typing.withSuppressedReporting(methodCallFallbackSupport.tryExtensionMethodCallForSafeNav(node, target, targetType, params, context, expected))
     else methodCallFallbackSupport.tryExtensionMethodCallForSafeNav(node, target, targetType, params, context, expected)
 
+  /** Named arguments on a safe call (`s?.f(y = 2, x = 1)`) resolved against extension methods (#3405). */
+  private[typing] def tryExtensionMethodCallWithNamedArgsForSafeNav(
+    node: AST.SafeMethodCall,
+    target: Term,
+    targetType: ObjectType,
+    context: LocalContext,
+    expected: Type
+  ): Option[Option[Term]] =
+    methodCallFallbackSupport.tryExtensionMethodCallWithNamedArgsForSafeNav(node, target, targetType, context, expected)
+
   /** Resolve an operator convention method via an `extension` block; None on miss. */
   private[typing] def tryExtensionOperatorMethod(
     node: AST.Node,

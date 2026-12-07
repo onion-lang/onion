@@ -125,6 +125,23 @@ private[compiler] final class StaticMethodCallSupport(
               if (reapplicable.nonEmpty) (newParams, reapplicable) else (parameters0, applicable0)
             case None => (parameters0, applicable0)
           }
+        else if (accessibleFirst(applicable0).length == 1 && calls.hasMalleableArgs(node.args)) {
+          // `s(List[String])` / `s(Object)` with `Collections::emptyList()`: only `s(Object)`
+          // applies until the factory is pinned from the slot, as Java does (#3307, as #2841).
+          val only = accessibleFirst(applicable0).head.method
+          calls.retypeArgumentsForOverloads(typeRef, node.name, node.args, parameters0, context, calls.isStaticMethod, typeRef,
+            (ps, c) => (c ne only) && {
+              val r = accessibleFirst(overloadSupport.collectStaticApplicables(typeRef, candidates.asScala, node, ps, expected))
+              overloadSupport.selectMostSpecificApplicable(r, argTypes = calls.types(ps)) match {
+                case CandidateSelection.Selected(sel) => sel.method eq c
+                case _ => false
+              }
+            }) match {
+            case Some(newParams) =>
+              (newParams, overloadSupport.collectStaticApplicables(typeRef, candidates.asScala, node, newParams, expected))
+            case None => (parameters0, applicable0)
+          }
+        }
         else (parameters0, applicable0)
 
       def finalizeSelection(selected: ApplicableMethod): Option[Term] = {

@@ -43,4 +43,38 @@ class MethodGenericFactoryOverloadSpec extends AbstractShellSpec {
       assert(out.trim == "obj", out)
     }
   }
+
+  // #3307: the static and unqualified call forms resolve the same way.
+  private val classS =
+    """import { java.util.* }
+      |class S {
+      |public:
+      |  static def s(xs: List[String]): void { IO::println("list") }
+      |  static def s(o: Object): void { IO::println("obj") }
+      |  def f(xs: List[String]): void { IO::println("list") }
+      |  def f(o: Object): void { IO::println("obj") }
+      |  def g(): void { f(Collections::emptyList()) }
+      |  def k(): void { f("x") }
+      |}
+      |""".stripMargin
+
+  describe("the static and unqualified call forms (#3307)") {
+    it("picks the List overload in a static call") {
+      val (result, out) = run(classS + "S::s(Collections::emptyList())\n")
+      assert(result != Shell.Failure(-1), out)
+      assert(out.trim == "list", out)
+    }
+
+    it("picks the List overload in an unqualified call") {
+      val (result, out) = run(classS + "new S().g()\n")
+      assert(result != Shell.Failure(-1), out)
+      assert(out.trim == "list", out)
+    }
+
+    it("still picks Object for a String, statically and unqualified") {
+      val (result, out) = run(classS + "S::s(\"x\")\nnew S().k()\n")
+      assert(result != Shell.Failure(-1), out)
+      assert(out.trim.split("\\s+").toList == List("obj", "obj"), out)
+    }
+  }
 }

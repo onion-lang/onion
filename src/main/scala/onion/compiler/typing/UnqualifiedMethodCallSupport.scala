@@ -143,7 +143,17 @@ private[compiler] final class UnqualifiedMethodCallSupport(
             if (remethods.length > 0) (newParams, remethods) else (newParams, methods0)
           case None => (params0, methods0)
         }
-      } else (params0, methods0)
+      } else if (methods0.length == 1 && hasMalleable)
+        // `f(List[T])` / `f(Object)` with `Collections::emptyList()`, as `c.f(..)` does (#3307, #2841).
+        calls.retypeArgumentsForOverloads(targetType, node.name, node.args, params0, context, _ => true, null,
+          (ps, c) => (c ne methods0(0)) && {
+            val r = MethodResolution.findMethods(targetType, node.name, ps, bodyContext.table)
+            r.length == 1 && (r(0) eq c)
+          }) match {
+          case Some(newParams) => (newParams, MethodResolution.findMethods(targetType, node.name, newParams, bodyContext.table))
+          case None => (params0, methods0)
+        }
+      else (params0, methods0)
 
     // A method of the enclosing class comes before a same-named local, as on the
     // untyped-lambda path: when the class declares the callee and a closure is passed,

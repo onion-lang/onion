@@ -284,6 +284,18 @@ private[compiler] final class SimpleExpressionTypingSupport(
       case None => false
     })
 
+  /** W0012 for a `null` literal element in a non-nullable object slot (`["x", null]` as a
+   *  `List[String]`, `["b": null]` as a `Map[String, String]`): it would only crash at the
+   *  first read (#3260). Same warning, and same exemptions, as `val s: String = null`. */
+  private def warnNullIntoNonNull(node: AST.Node, term: Term, expectedSlot: Type): Unit =
+    if (term.`type`.isNullType && expectedSlot != null && !expectedSlot.isBasicType &&
+        !expectedSlot.isNullable && !expectedSlot.isNullType && !expectedSlot.isInstanceOf[WildcardType] &&
+        !TypeRelations.isBareNullableTypeVariable(expectedSlot) &&
+        !TypeCheckingHelpers.containsTypeVariable(expectedSlot)) {
+      bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
+      bodyContext.warningReporter.nullToNonNullable(node.location, expectedSlot.displayName)
+    }
+
   /**
    * Whether a literal's typed element/value fits the expected slot type: the one fit rule
    * shared by list and map literals. A nullable slot also accepts the non-null inner type
@@ -327,6 +339,7 @@ private[compiler] final class SimpleExpressionTypingSupport(
         } else if (nullIntoPrimitive(element, typedElement, expectedElem)) {
           failed = true
         } else {
+          warnNullIntoNonNull(element, typedElement, expectedElem)
           typedElements(index) = typedElement
           val normalizedType = normalizeListElementType(typedElement.`type`)
           if (normalizedType.isNullType) sawNull = true
@@ -598,6 +611,8 @@ private[compiler] final class SimpleExpressionTypingSupport(
         } else if (nullIntoPrimitive(keyExpr, typedKey, expectedKey) || nullIntoPrimitive(valueExpr, typedValue, expectedValue)) {
           failed = true
         } else {
+          warnNullIntoNonNull(keyExpr, typedKey, expectedKey)
+          warnNullIntoNonNull(valueExpr, typedValue, expectedValue)
           keys(index) = typedKey
           values(index) = typedValue
           val normalizedKey = normalizeListElementType(typedKey.`type`)

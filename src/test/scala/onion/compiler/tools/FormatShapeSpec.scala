@@ -165,6 +165,25 @@ class FormatShapeSpec extends AbstractShellSpec {
     }
   }
 
+  describe("printable on a YAML shape (#3028)") {
+    it("is false for a NaN or infinite component, which print refuses") {
+      val r = shell.run(
+        """
+          |record Q(name: String, score: Double) {
+          |  shape doc = yaml
+          |}
+          |class Test {
+          |public:
+          |  static def main(args: String[]): String {
+          |    val s = Q::doc()
+          |    return "" + s.printable(new Q("a", Double::NaN)) + s.printable(new Q("a", Double::POSITIVE_INFINITY)) + s.printable(new Q("a", 1.5))
+          |  }
+          |}
+          |""".stripMargin, "None", Array())
+      assert(Shell.Success("falsefalsetrue") == r)
+    }
+  }
+
   describe("several shapes, several formats, one record") {
     it("carries a regex shape and a json shape side by side") {
       // The thing `from re"..." derive!(Json)` can do only with fixed names, one each.

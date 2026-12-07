@@ -266,6 +266,21 @@ final class MappedShape<T> implements Shape<T> {
         return explode != null;
     }
 
+    /**
+     * A value whose document the format refuses to write (a NaN or an infinity in a YAML or JSON
+     * shape) is not printable: {@code printable} must be false whenever {@code print} would throw.
+     */
+    @Override
+    public boolean printable(T value) {
+        if (explode == null) return true;
+        try {
+            print(value);
+            return true;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
     @Override
     public String print(T value) {
         return codec.write(toTree(value));

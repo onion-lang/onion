@@ -315,12 +315,18 @@ private[compiler] final class MethodResolutionSupport(
   /** A parameter whose type is a bare wildcard came from a receiver whose type argument is
     * unknown (`ArrayList[?]`, the join of `ArrayList[Int]` and `ArrayList[String]`). As in
     * Java, only `null` fits it: `xs.add("s")` would put a String into the `List[Int]` (#3263).
-    * `? super X` still takes an `X`. */
+    * `? super X` still takes an `X`, and `addAll` over such a receiver takes no collection. */
   private def writesIntoUnknown(formal: Type, actual: Type): Boolean = formal match
     case w: WildcardType =>
       w.lowerBound match
         case Some(lb) => !actual.isNullType && !isAssignableWithBoxing(lb, actual)
         case None => !actual.isNullType
+    // `addAll(Collection[? extends E])` with E unknown: `Collection[? extends ?]` (#3348).
+    case applied: AppliedClassType if applied.typeArguments.exists(extendsUnknown) => !actual.isNullType
+    case _ => false
+
+  private def extendsUnknown(arg: Type): Boolean = arg match
+    case w: WildcardType => w.lowerBound.isEmpty && w.upperBound.isInstanceOf[WildcardType]
     case _ => false
 
   private def containsMethodTypeParam(tp: Type, methodTypeParams: Set[String]): Boolean = tp match

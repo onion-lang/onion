@@ -967,7 +967,10 @@ private[compiler] final class MethodBodySupport(
 
   /** `base`, or `base$2`, `base$3`, ... when an overload already took `base` for the same parameter types. */
   private def defaultMethodName(definition: ClassDefinition, base: String, params: Array[Type]): String = {
-    def taken(n: String) = definition.methods(n).exists(_.arguments.sameElements(params))
+    // Compared by erasure: `Int -> Int` and `String -> Int` are both `onion.Function1`, so two
+    // overloads over them would otherwise share one helper signature (E0035, #3168).
+    def erased(ts: Array[Type]) = ts.map(t => onion.compiler.generics.Erasure.asmType(t).getDescriptor).toList
+    def taken(n: String) = definition.methods(n).exists(m => erased(m.arguments) == erased(params))
     if !taken(base) then base
     else Iterator.from(2).map(k => s"$base$$$k").find(n => !taken(n)).get
   }

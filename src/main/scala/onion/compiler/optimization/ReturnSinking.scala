@@ -66,19 +66,38 @@ private[optimization] object ReturnSinking {
     case _ => None
   }
 
-  private def makeReturnBranch(loc: Location, value: Term): ActionStatement =
-    sinkReturn(value).getOrElse(new StatementBlock(loc, new Return(loc, value)))
+  private def makeReturnBranch(loc: Location, branch: (Seq[ActionStatement], Term)): ActionStatement = {
+    val (prefix, value) = branch
+    new StatementBlock(loc, (prefix.map(normalizeStatement) :+ returnOf(loc, value)): _*)
+  }
 
-  /** Extract the value assigned to local variable (frame, index) from a branch statement. */
-  private def extractBranchValue(stmt: ActionStatement, frame: Int, index: Int): Option[Term] = stmt match {
+  /** `return value`, sunk further when `value` is itself an if-expression, or a block
+   *  expression `{ stmt; f(..) }` whose statements run before its last value (#3164). */
+  private def returnOf(loc: Location, value: Term): ActionStatement = sinkReturn(value) match {
+    case Some(sunk) => sunk
+    case None => value match {
+      case begin: Begin if begin.terms.length >= 2 =>
+        val prefix = begin.terms.init.toSeq.map {
+          case st: StatementTerm => normalizeStatement(st.statement)
+          case t                 => new ExpressionActionStatement(t.location, t)
+        }
+        new StatementBlock(loc, (prefix :+ returnOf(loc, begin.terms.last)): _*)
+      case _ => new Return(loc, value)
+    }
+  }
+
+  /** Extract the value assigned to local variable (frame, index) from a branch statement,
+   *  with the statements that run before that assignment (#3164). */
+  private def extractBranchValue(stmt: ActionStatement, frame: Int, index: Int): Option[(Seq[ActionStatement], Term)] = stmt match {
     case exprStmt: ExpressionActionStatement =>
       exprStmt.term match {
         case setLocal: SetLocal if setLocal.frame == frame && setLocal.index == index =>
-          Some(setLocal.value)
+          Some((Seq.empty, setLocal.value))
         case _ => None
       }
-    case block: StatementBlock if block.statements.length == 1 =>
-      extractBranchValue(block.statements(0), frame, index)
+    case block: StatementBlock if block.statements.nonEmpty =>
+      val stmts = block.statements.toSeq
+      extractBranchValue(stmts.last, frame, index).map { case (inner, value) => (stmts.init ++ inner, value) }
     case _ => None
   }
 

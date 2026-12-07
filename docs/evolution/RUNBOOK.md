@@ -29,7 +29,9 @@ this file.
    (GUARDRAILS.md holds the authoritative kill switch and Never list; this step applies it.)
    If it carries `evolution:pause`, stop and report "paused".
 2. **Orient.** The newest Direction proposal labelled `panel:approved` (or, from before the
-   panel, `approved`) is the active direction, whatever its state, so list with `state=all`;
+   panel, `approved`) is the active direction, whatever its state, so list with `state=all`.
+   The gate labels PRs, not issues: a proposal whose newest `<!-- panel v1 proposal=<n> -->`
+   comment says `verdict: APPROVED` is approved even with no label (#3316 had none all of W49);
    issues it names, or that serve its bets, are in scope. The review panel decides proposals
    (§4); nobody waits for a human. A comment from Kota that redirects the loop always wins
    over a proposal. Read:
@@ -78,7 +80,7 @@ this file.
    the 30-hour rule stayed quiet while six code PRs waited 5 to 9 days. This lists each
    waiting PR and its hours:
    ```bash
-   gh pr list --state open --limit 20 --json number,headRefOid --jq '.[] | "\(.number) \(.headRefOid)"' |
+   gh api 'repos/onion-lang/onion/pulls?state=open&per_page=100' --jq '.[] | "\(.number) \(.head.sha)"' |
    while read n sha; do
      v=$(gh api "repos/onion-lang/onion/issues/$n/comments?per_page=100" \
        --jq "[.[] | select(.body | contains(\"<!-- panel v1 sha=$sha\"))] | length")
@@ -86,7 +88,9 @@ this file.
        --jq "\"#$n waits \(((now - (.commit.committer.date | fromdateiso8601)) / 3600) | floor)h\""
    done
    ```
-   Name the PRs and the longest wait in the Roadmap comment.
+   Name the PRs and the longest wait in the Roadmap comment. (Until 12-07 the first line was
+   `gh pr list`, which is GraphQL: a cloud session got 403, the loop printed nothing, and no
+   stall could be reported. The panel had blocked #3326 for exactly that.)
 6. **Perspective taking.** Before you publish anything a person will read (a PR, an issue, an
    error message, a doc, a digest), read it once as each of:
    - someone writing their first Onion script, who knows Java or Python but not Onion
@@ -306,10 +310,11 @@ none of them moved a PR.
    - why it matters
    - its labels (`kind`, `source`, `P`)
    - `status:ready` when the repro is solid
-   An issue filed from using Onion for real work (the User role, §7, or anyone outside the
-   loop; not a Maintainer, Reviewer or Sensor run; W40: Shiori's eight)
-   gets `source:user`, a first response within 24 hours, and comes right after `P0` and
-   `kota:look` in the Maintainer's order: that channel found more than the probes did.
+   An issue filed by a person using Onion for real work (anyone outside the loop; W40:
+   Shiori's eight) gets `source:user`, a first response within 24 hours, and comes right
+   after `P0` and `kota:look` in the Maintainer's order: that channel found more than the
+   probes did. No run of any role files `source:user`: the label counts people. The User
+   role (§7) files `source:dogfood`.
 5. **Digest.** Comment on the Roadmap issue:
    - PRs merged in the last 24h
    - issues opened
@@ -519,8 +524,9 @@ You ask "did I finish my job with it?". The friction you hit on the way is the r
 4. **File at most two issues:** the two obstacles that cost you most. Each needs
    - what you were trying to build, in one sentence
    - a minimal repro, expected vs actual
-   - `source:user`, `kind:friction` (it works but fights you, or the docs sent you the wrong
-     way) or `kind:bug` (it is wrong), and `status:ready`
+   - `source:dogfood`, `kind:friction` (it works but fights you, or the docs sent you the
+     wrong way) or `kind:bug` (it is wrong), and `status:ready`. Never `source:user`: that
+     label means a person filed it (§2.4), and the panel blocked #3329 for mixing the two
    Search first. If the issue exists, add your case as a comment instead. The other
    obstacles go in the episode, not in issues: an issue nobody will reach is noise.
 5. **Episode.** The job, finished or not, each obstacle and its cost in tries, and one honest
@@ -687,6 +693,16 @@ You open no PR, fix nothing and change nothing in the repository.
   (#3315) plus "write an RFC at the cap" made a loop. Maintainer runs wrote and revised RFCs,
   the daily Reviewer spent every slot on them in about two minutes, and no PR was judged
   from 12-01 to 12-04. PRs go first (§4.1).
+- **Auto-merge cannot be enabled on a PR that is already green.** `PUT pulls/<n>/ccr/auto_merge`
+  answers 422 "Pull request is in clean status" once every required check has passed, and a
+  run may not merge by hand. CI finishes in about 4 minutes now (12-06: #3368's checks ran
+  15:22 to 15:26; #3380 opened 23:57 and was green at 00:02), so a `risk:low` PR is clean
+  before a later step gets to it. On 12-06 nine green `risk:low` PRs sat open with no way in
+  (#1927, 19:39). **Enable auto-merge in the same step that opens the PR,** before anything
+  else. For a PR that is already clean: when `main` has moved, update its branch
+  (`gh api -X PUT repos/onion-lang/onion/pulls/<n>/update-branch`) and enable auto-merge
+  while the checks run again. That second recipe was not yet tried when this was written
+  (12-07); if it fails, say so on the Roadmap once and leave the PR for the owner's merge.
 - **Maven Central's monthly limit refuses a release but the GitHub Release still goes out.**
   v0.162.0 – v0.167.0 never reached Central (#3193); the count resets on the 1st of the month.
   A refused release still counts for the 7-day rule. After a reset, check that the next

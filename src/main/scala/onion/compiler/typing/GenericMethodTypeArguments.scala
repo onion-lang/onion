@@ -95,11 +95,15 @@ private[typing] object GenericMethodTypeArguments {
       // Nullability must be checked apart from assignability: Object accepts
       // T? by the top-type rule, so isAssignable can't reject String? for a
       // non-null Object bound on its own
+      // Read with its type arguments, not by erasure (#2864): a `Cat` that is an `Animal[Dog]`
+      // does not meet `Animal[Cat]`.
+      def meets(a: Type): Boolean =
+        TypeRules.isAssignable(upper, a) && !TypeRelations.ownViewRejects(typing.table_, upper, a)
       val ok = arg match {
         case n: NullableType =>
-          tp.nullability != Nullability.NonNull && TypeRules.isAssignable(upper, boxedTypeArg(n.innerType))
+          tp.nullability != Nullability.NonNull && meets(boxedTypeArg(n.innerType))
         case _ =>
-          TypeRules.isAssignable(upper, boxedTypeArg(arg))
+          meets(boxedTypeArg(arg))
       }
       if (!ok) {
         if (reportErrors) {

@@ -140,5 +140,10 @@ class StdlibNoLongerDefaultImportedHintSpec extends AbstractShellSpec {
       val src = "def main(): void {\n  val xs = [1, 2]\n  println(sum(xs))\n}\n"
       assert(messagesOf(src).contains("Stats::sum"), messagesOf(src))
     }
+    it("does not point sum(List[String]) at Stats::sum, whose element type must be a Number (#3133)") {
+      val src = "def main(): void {\n  val xs: List[String] = [\"a\"]\n  println(sum(xs))\n}\n"
+      assert(codesOf(src).contains("E0005"), codesOf(src).toString)
+      assert(!messagesOf(src).contains("Stats::sum"), messagesOf(src))
+    }
   }
 }

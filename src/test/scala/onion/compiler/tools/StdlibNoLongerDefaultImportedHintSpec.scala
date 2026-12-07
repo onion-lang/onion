@@ -129,4 +129,16 @@ class StdlibNoLongerDefaultImportedHintSpec extends AbstractShellSpec {
       assert(messagesOf(src).contains("System::exit"), messagesOf(src))
     }
   }
+
+  describe("#3133: an array argument is checked against the overload's parameter") {
+    it("does not point sum(Int[]) at Stats::sum, which takes no array") {
+      val src = "def main(): void {\n  val arr = new Int[3]\n  println(sum(arr))\n}\n"
+      assert(codesOf(src).contains("E0005"), codesOf(src).toString)
+      assert(!messagesOf(src).contains("Stats::sum"), messagesOf(src))
+    }
+    it("still points sum(List[Int]) at Stats::sum") {
+      val src = "def main(): void {\n  val xs = [1, 2]\n  println(sum(xs))\n}\n"
+      assert(messagesOf(src).contains("Stats::sum"), messagesOf(src))
+    }
+  }
 }

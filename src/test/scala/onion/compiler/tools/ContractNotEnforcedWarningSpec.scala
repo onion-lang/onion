@@ -95,4 +95,24 @@ class ContractNotEnforcedWarningSpec extends AnyFunSpec {
     val src = "class Plain {\npublic:\n  var n: Int\n  def this { n = 1 }\n}"
     assert(w26(src).isEmpty)
   }
+
+  it("names the file of a record invariant, even when the record is the first thing in its file") {
+    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.On, contracts = ContractMode.Runtime)
+    val a =
+      """class A {
+        |public:
+        |  def f(): Int = 1
+        |}""".stripMargin
+    val b =
+      """record R(a: Int) {
+        |  invariant a > 0
+        |}""".stripMargin
+    for (order <- Seq(Seq("A.on" -> a, "B.on" -> b), Seq("B.on" -> b, "A.on" -> a))) {
+      val sources = order.map { case (n, src) => new StreamInputSource(() => new StringReader(src), n) }
+      val r = new OnionCompiler(config).compileDetailed(sources)
+      assert(!r.hasErrors, r.diagnostics.toString)
+      val files = r.diagnostics.warnings.filter(_.category.code == "W0026").map(_.sourceFile)
+      assert(files.size == 1 && files.head == "B.on", files.toString)
+    }
+  }
 }

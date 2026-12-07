@@ -97,6 +97,7 @@ private[compiler] final class MethodBodySupport(
 
   /** W0026: a clause that `--contracts runtime` does not enforce. Never silent. */
   private def warnNotGuarded(method: MethodDefinition, at: AST.Node, why: String): Unit =
+    bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
     bodyContext.warningReporter.report(WarningCategory.ContractNotEnforced, at.location,
       s"the contract of '${method.name}' is not enforced at run time: $why")
 
@@ -605,6 +606,7 @@ private[compiler] final class MethodBodySupport(
     val checked = constructor.classType match {
       case d: ClassDefinition if bodyContext.contractMode == ContractMode.Runtime && d.invariantSources.nonEmpty =>
         if (containsReturn(block)) {
+          bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
           bodyContext.warningReporter.report(WarningCategory.ContractNotEnforced, block.location,
             s"the invariant of '${d.name}' is not checked when the object is built: the constructor has a return of its own")
           body

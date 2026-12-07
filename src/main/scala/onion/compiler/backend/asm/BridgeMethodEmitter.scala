@@ -81,7 +81,7 @@ final class BridgeMethodEmitter(private val codegen: AsmCodeGeneration) {
           // arguments (`n(x: JInteger)` for `n(x: T)` at `T = JInteger`), as in
           // Java; a primitive one (`n(x: Int)`) is bridged to only when no closer
           // candidate exists (#2559).
-          val implOpt =
+          val implOpt0 =
             if candidates.isEmpty then None
             else
               def exactCount(m: TypedAST.Method): Int =
@@ -93,6 +93,12 @@ final class BridgeMethodEmitter(private val codegen: AsmCodeGeneration) {
               if subst.nonEmpty && exactCount(best) < specializedArgs.length then
                 inheritedExact(classDef, rawMethod, specializedArgs, substituteClassParams(rawMethod.returnType)).orElse(Some(best))
               else Some(best)
+          // No own method: an inherited `n(x: Int?)` implements a non-generic interface's
+          // `n(x: Int)` when no superclass already runs code for that slot (#3198).
+          val implOpt =
+            if implOpt0.isEmpty && subst.isEmpty && !classDef.isInterface then
+              inheritedQuestionImpl(classDef, rawMethod, inheritedSlots)
+            else implOpt0
 
           implOpt.foreach { impl =>
             // In an interface only a default method (one with a body) has code to bridge to.
@@ -158,6 +164,29 @@ final class BridgeMethodEmitter(private val codegen: AsmCodeGeneration) {
           !Modifier.isAbstract(m.modifier) &&
           (Modifier.isPublic(m.modifier) || !Modifier.isPublic(slot.modifier)) &&
             isBridgeableReturn(slotReturn, m.returnType)
+        }
+      sup = rawOf(sup).superClass
+    None
+
+  // The nearest superclass method that differs from `slot` only by `?`, when it can
+  // run for the slot: concrete, visible, a bridgeable return, no unboxing (a `null`
+  // through the interface would throw), and no code already inherited for the slot.
+  private def inheritedQuestionImpl(
+    classDef: ClassDefinition, slot: TypedAST.Method, inheritedSlots: SlotOwners
+  ): Option[TypedAST.Method] =
+    if inheritedSlots.get((slot.name, paramDesc(slot.arguments))).exists(_._2.isDefined) then return None
+    var sup: TypedAST.ClassType = classDef.superClass
+    while sup != null do
+      val hit = rawOf(sup).methods.find { m =>
+        m.name == slot.name && isVisibleInstance(m) &&
+          m.arguments.length == slot.arguments.length &&
+          m.arguments.indices.forall(i => plain(m.arguments(i)).name == plain(slot.arguments(i)).name)
+      }
+      if hit.isDefined then
+        return hit.filter { m =>
+          !Modifier.isAbstract(m.modifier) && !keepsBaseSlot(m, slot) &&
+            (Modifier.isPublic(m.modifier) || !Modifier.isPublic(slot.modifier)) &&
+            isBridgeableReturn(slot.returnType, m.returnType)
         }
       sup = rawOf(sup).superClass
     None

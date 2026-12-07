@@ -901,10 +901,20 @@ class Rewriting(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Co
       // to the real name, which is what call-site resolution sees (#2990).
       val real = currentImports.collectFirst { case (alias, q) if alias == n => q }.getOrElse(n)
       val i = real.lastIndexOf('.'); if (i >= 0) real.substring(i + 1) else real
-    case AST.ParameterizedType(c, ps) => mangleInstanceClassName(c) + "$$" + ps.map(mangleInstanceClassName).mkString("$")
+    case AST.ParameterizedType(c, ps) => mangleInstanceClassName(c) + "$$" + ps.map(mangleInstanceArgument).mkString("$")
     case AST.ArrayType(c) => mangleInstanceClassName(c) + "Array"
     case AST.NullableType(i) => mangleInstanceClassName(i)
     case other => other.toString.replace("[", "$$").replace("]", "").replace(",", "$").replace(" ", "").replace(".", "_")
+  }
+
+  /** A trait application's type argument. A qualified name (`java.sql.Date`, or one an
+    * explicit import resolves to) keeps its package, so `Show[java.util.Date]` and
+    * `Show[java.sql.Date]` lower to two classes (#3082). A simple name keeps the short form. */
+  private def mangleInstanceArgument(arg: AST.TypeDescriptor): String = arg match {
+    case AST.ReferenceType(n, _) =>
+      val real = currentImports.collectFirst { case (alias, q) if alias == n => q }.getOrElse(n)
+      if (real.contains('.')) real.replace('.', '_') else real
+    case other => mangleInstanceClassName(other)
   }
 
   /** `Trait[TypeArgs]::method(args)` -> `new <mangled instance>().method(args)`.

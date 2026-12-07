@@ -81,6 +81,11 @@ class ExtensionErasureDuplicateCallSpec extends AbstractShellSpec {
       val member = codes(lambdaTwins + "IO::println(\"a\".p { x -> x.nope() })\n")
       assert(member.contains(Some("E0005")) && member.contains(Some("E0084")))
     }
+
+    it("still reports a type mismatch inside an untyped trailing lambda (#3011)") {
+      val src = lambdaTwins + "IO::println(\"a\".p { x -> val s: String = 3; x })\n"
+      assert(codes(src).sorted == Seq(Some("E0000"), Some("E0084")))
+    }
   }
 
   describe("extension overloads that differ after erasure") {

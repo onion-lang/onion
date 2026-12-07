@@ -1404,6 +1404,8 @@ final class ConstructionTyping(
     // "available constructors" list beneath it already shows.
     val written = scala.collection.mutable.ArrayBuffer[Term]()
     def suppliedTypes: Array[Type] = written.map(_.`type`).toArray
+    // The same types by parameter slot (null when a slot is not supplied), for E0021's hint (#3132).
+    def slotTypes: Array[Type] = result.map(t => if (t == null) null else t.`type`)
 
     var positionalIndex = 0
     var sawNamed = false
@@ -1466,7 +1468,7 @@ final class ConstructionTyping(
     val missingRequired = argsWithDefaults.indices.find(i => !filled(i) && argsWithDefaults(i).defaultValue.isEmpty)
     if (missingRequired.isDefined) {
       bodyContext.report(CONSTRUCTOR_NOT_FOUND, node, ctor.affiliation,
-        suppliedTypes, ctor.affiliation.constructors)
+        suppliedTypes, ctor.affiliation.constructors, slotTypes)
       return None
     }
 
@@ -1481,7 +1483,7 @@ final class ConstructionTyping(
           AssignabilitySupport.typeVariableSlotFits(formals(i), result(i), bodyContext.table) &&
           !primitiveIntoTypeVariable(typeRef, formals(i), result(i)))) {
       bodyContext.report(CONSTRUCTOR_NOT_FOUND, node, ctor.affiliation,
-        suppliedTypes, ctor.affiliation.constructors)
+        suppliedTypes, ctor.affiliation.constructors, slotTypes)
       return None
     }
     if (nullIntoPrimitiveTypeArgument(sources, result, argsWithDefaults.map(_.argType), formals)) return None

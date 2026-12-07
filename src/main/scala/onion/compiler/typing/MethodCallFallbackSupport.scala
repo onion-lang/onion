@@ -24,6 +24,15 @@ private[compiler] final class MethodCallFallbackSupport(
   ): Option[Term] =
     extensionMethodFallbackSupport.tryExtensionMethodCall(node, target, targetType, params, context, expected, reportIfNotFound)
 
+  def tryExtensionMethodCallWithNamedArgs(
+    node: AST.MethodCall,
+    target: Term,
+    targetType: ObjectType,
+    context: LocalContext,
+    expected: Type
+  ): Option[Option[Term]] =
+    extensionMethodFallbackSupport.tryExtensionMethodCallWithNamedArgs(node, target, targetType, context, expected)
+
   def hasErasureTwinExtension(targetType: ObjectType, name: String, target: Term = null): Boolean =
     extensionMethodFallbackSupport.hasErasureTwinExtension(targetType, name, target)
 

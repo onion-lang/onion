@@ -225,6 +225,10 @@ private[compiler] final class InstanceMethodCallSupport(
     val candidates = new JTreeSet[Method](new MethodComparator)
     calls.collectMethodsMatching(targetType, node.name, candidates, calls.isInstanceMethod)
     if (candidates.isEmpty) {
+      fallback.tryExtensionMethodCallWithNamedArgs(node, target, targetType, context, expected) match {
+        case Some(result) => return result
+        case None =>
+      }
       calls.reportMethodNotFound(node, targetType, node.name, Array[Type]())
       return None
     }

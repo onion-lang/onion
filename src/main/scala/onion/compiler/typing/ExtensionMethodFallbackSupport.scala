@@ -4,6 +4,7 @@ import onion.compiler.*
 import onion.compiler.TypedAST.*
 import onion.compiler.toolbox.Boxing
 import scala.util.boundary
+import scala.jdk.CollectionConverters.*
 import scala.util.boundary.break
 
 private[compiler] final class ExtensionMethodFallbackSupport(
@@ -134,6 +135,71 @@ private[compiler] final class ExtensionMethodFallbackSupport(
       case CandidateSelection.Selected(extMethod) =>
         buildExtensionCall(node, target, targetType, params, context, expected, extMethod)
     }
+  }
+
+  /**
+   * A call with named arguments that no instance method takes: `"s".f(y = 1, x = 4)` on an
+   * `extension String { def f(x: Int, y: Int) }` (#3248). The extension's backing static
+   * method names the receiver `this` and then the declared parameters, so the receiver is
+   * passed as an already-typed first argument and the named-argument rules of a static call
+   * apply. None when the receiver has no extension of that name, so the caller reports.
+   */
+  def tryExtensionMethodCallWithNamedArgs(
+    node: AST.MethodCall,
+    target: Term,
+    targetType: ObjectType,
+    context: LocalContext,
+    expected: Type
+  ): Option[Option[Term]] = {
+    targetType match {
+      case _: ClassType | _: ArrayType =>
+      case _ => return None
+    }
+    val all = collectExtensionMethods(targetType, node.name, isBoxedPrimitive(target)).filter(_.name == node.name)
+    val userDefined = all.filterNot(isBuiltinExtension)
+    val pool = if (userDefined.nonEmpty) userDefined else all
+    val chosen = pool.filter { m =>
+      pool.forall(o => (o eq m) || isMoreSpecificReceiver(m.receiverType, o.receiverType))
+    } match {
+      case Seq(single) => Seq(single)
+      case _ => pool
+    }
+    val backing = chosen.flatMap(m => backingStaticMethod(m).map(m -> _))
+    if (backing.isEmpty) return None
+
+    val candidates = new java.util.TreeSet[Method](new MethodComparator)
+    backing.foreach { case (_, m) => candidates.add(m) }
+    val receiverArg: AST.Expression = AST.BooleanLiteral(node.location, false)
+    val args = receiverArg :: node.args
+    val pretyped = new java.util.IdentityHashMap[AST.Expression, Term]()
+    pretyped.put(receiverArg, staticReceiver(target, backing.head._1))
+    val selection = overloadSupport.selectNamedArgumentMethod(candidates, args, context, _ => Map.empty, pretyped) match {
+      case Some(found) => found
+      case None => return Some(None)
+    }
+    Some(selection match {
+      case CandidateSelection.NoMatch =>
+        ArgumentHelpers.findUnknownNamedArg(candidates.asScala, node.args) match {
+          case Some(named) =>
+            typing.report(SemanticError.UNKNOWN_PARAMETER_NAME, named, named.name, ArgumentHelpers.parameterNameCandidates(candidates.asScala).filter(_ != "this"))
+          case None => calls.reportMethodNotFound(node, targetType, node.name, Array[Type]())
+        }
+        None
+      case CandidateSelection.Ambiguous(first, second) =>
+        calls.reportAmbiguousMethod(node, first, second, node.name)
+        None
+      case CandidateSelection.Selected(staticMethod) =>
+        backing.find(_._2 eq staticMethod).foreach { case (ext, _) => pretyped.put(receiverArg, staticReceiver(target, ext)) }
+        val containerClass = staticMethod.affiliation
+        val classSubst = TypeSubstitution.classSubstitution(containerClass)
+        calls.processNamedArguments(node, args, staticMethod, context, pretyped).flatMap { params =>
+          calls.buildResolvedCall(node, staticMethod, params, node.typeArgs, classSubst, expected, context)(
+            expectedArgs => calls.processParamsWithExpected(node, params, expectedArgs, staticMethod)
+              .map(ArgumentHelpers.evaluateInWrittenOrder(args, staticMethod.argumentsWithDefaults.toSeq.map(_.name), _, context)),
+            finalParams => new CallStatic(containerClass, staticMethod, finalParams)
+          )
+        }
+    })
   }
 
   /**

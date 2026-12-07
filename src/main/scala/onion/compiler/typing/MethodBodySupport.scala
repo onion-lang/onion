@@ -803,6 +803,27 @@ private[compiler] final class MethodBodySupport(
         }
       }
 
+  /** Names an extension method's backing static method (`this`, then the parameters) before
+   *  any body is typed, so a named call above the `extension` block resolves (#3248). */
+  def predefineExtensionParameterNames(node: AST.MethodDeclaration): Unit =
+    typing.kernelNodeOf[ExtensionMethodDefinition](node).foreach { extMethod =>
+      extMethod.containerClass match {
+        case definition: ClassDefinition =>
+          definition.methods(node.name).collectFirst {
+            case m: MethodDefinition if (m.modifier & AST.M_STATIC) != 0 &&
+                m.arguments.length == node.args.length + 1 && extMethod.arguments.length == node.args.length &&
+                m.arguments(0) == extMethod.receiverType &&
+                extMethod.arguments.indices.forall(i => m.arguments(i + 1) == extMethod.arguments(i)) => m
+          }.foreach { staticMethod =>
+            staticMethod.setArgumentsWithDefaults(
+              ("this" :: node.args.map(_.name)).zipWithIndex.map { case (name, i) =>
+                TypedAST.MethodArgument(name, staticMethod.arguments(i), None)
+              }.toArray)
+          }
+        case _ =>
+      }
+    }
+
   private def findStaticExtensionMethod(
     definition: ClassDefinition,
     node: AST.MethodDeclaration,

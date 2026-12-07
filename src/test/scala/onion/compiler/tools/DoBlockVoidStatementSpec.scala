@@ -60,5 +60,18 @@ class DoBlockVoidStatementSpec extends AbstractShellSpec {
       val msg = errors("def g(): void { }\nval x = g().map((v) -> v)\n").mkString("\n")
       assert(msg.contains("map") && !msg.contains("<-"), msg)
     }
+
+
+    it("a non-monad value on the right of `<-` is reported without naming bind or map (#3124)") {
+      val a = errors("val r: Option[Int] = do[Option] {\n  y <- 42\n  x <- Option::some(1)\n  yield x\n}\n").mkString("\n")
+      assert(a.contains("<-") && !a.contains("bind"), a)
+      val b = errors("val r: Option[Int] = do[Option] {\n  x <- Option::some(1)\n  y <- 42\n  yield x\n}\n").mkString("\n")
+      assert(b.contains("<-") && !b.contains("map"), b)
+    }
+
+    it("leaves a user-written bind on an Int with the plain message (#3124)") {
+      val msg = errors("val x = 42.bind((v) -> v)\n").mkString("\n")
+      assert(msg.contains("bind") && !msg.contains("<-"), msg)
+    }
   }
 }

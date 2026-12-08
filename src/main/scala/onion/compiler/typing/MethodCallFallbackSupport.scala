@@ -293,7 +293,9 @@ private[compiler] final class MethodCallFallbackSupport(
     val finalExpectedArgs = TypeSubst.paramArgs(method, classSubst, finalMethodSubst)
 
     for {
-      finalProcessedParams <- calls.prepareCallParams(node, argList, method, finalParams, finalExpectedArgs)
+      prepared <- calls.prepareCallParams(node, argList, method, finalParams, finalExpectedArgs)
+      // A `[T: Trait]` method's dictionaries, as the eager path injects them (#3228).
+      finalProcessedParams <- calls.injectDictionaries(node, method, prepared, classSubst, finalMethodSubst, context)
       call <- if (buildCall == null) Some(new Call(target, method, finalProcessedParams)) else buildCall(method, finalProcessedParams)
     } yield {
       val castType = TypeSubst.result(method.returnType, classSubst, finalMethodSubst)

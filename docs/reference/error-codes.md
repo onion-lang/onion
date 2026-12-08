@@ -1862,6 +1862,19 @@ public:
 Fix: write `this`. `onion migrate <path>` rewrites every `self` in the files you name,
 including the ones inside `#{...}` in strings.
 
+### `E0118` — A do-block step is not a value of the monad
+
+In a `do[M]` block, the right side of each `x <- e` and each bare statement must be a value
+of `M`. This code is the same whatever the step's type (before, a `void` step was E0040 and
+any other type E0005).
+
+```onion
+val r = do[Option] { x <- 42; yield x }   // E0118: 42 is an Int, not an Option
+```
+
+Fix: wrap the value (`x <- Option::some(42)`), or bind a plain value with `val` outside the
+block. Put a side effect in the `yield` block: `yield { println(".."); x }`.
+
 ### `E0058` — Label not found
 
 A labeled `break`/`continue` names a label that is not bound to any
@@ -2179,6 +2192,7 @@ up; see [Warnings](#warnings) above for the `W` codes.
 | `E0115` | `super.…(...)` calls an abstract method of … |
 | `E0116` | class … inherits a default …(…) from each of …, and none of them overrides the others |
 | `E0117` | `self` is retired; write `this` |
+| `E0118` | the right side of `<-` (or a statement) in a do block must be a value of the monad, but this one is … |
 
 ## See also
 

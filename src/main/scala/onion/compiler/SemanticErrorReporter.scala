@@ -140,6 +140,12 @@ class SemanticErrorReporter(threshold: Int) {
       problem(position, format(message("error.semantic.doBindValue"), Seq(typeName(targetType))))
       return
     }
+    if (items.length > 10 && items(10) == SemanticErrorReporter.DoStatementVoidHint) {
+      problem(position, appendSuggestion(
+        format(message("error.semantic.doStatementVoid"), Seq(typeName(targetType))),
+        Some(message("suggestion.doStatementVoid"))))
+      return
+    }
     val name = asString(items(1))
     val argTypes = asTypeArray(items(2))
     val args = typeNames(argTypes)

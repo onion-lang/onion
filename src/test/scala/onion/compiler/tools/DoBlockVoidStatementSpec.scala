@@ -73,5 +73,12 @@ class DoBlockVoidStatementSpec extends AbstractShellSpec {
       val msg = errors("val x = 42.bind((v) -> v)\n").mkString("\n")
       assert(msg.contains("bind") && !msg.contains("<-"), msg)
     }
+
+    it("a bare non-monad statement is reported as a do-block statement, not a bind call (#3124)") {
+      val msg = errors("val r: Option[Int] = do[Option] {\n  y <- Option::some(2)\n  42\n  x <- Option::some(1)\n  yield x\n}\n").mkString("\n")
+      assert(msg.contains("`x <- "), msg)
+      assert(msg.contains("Int"), msg)
+      assert(!msg.contains("bind"), msg)
+    }
   }
 }

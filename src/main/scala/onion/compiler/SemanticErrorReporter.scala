@@ -805,6 +805,15 @@ class SemanticErrorReporter(threshold: Int) {
    */
   private def reportClassNotFound(position: Location, items: Array[AnyRef]): Unit = {
     val name = asString(items(0))
+    // A missing type-class instance (#3409): a `[T: Show]` call reports
+    // "instance Show[String]", a ground `Show[Double]::m` the instance class
+    // `Show$$Double`. Neither is a typo or a missing import, so say what is missing.
+    missingInstance(name) match {
+      case Some((written, extra)) =>
+        problem(position, format(message("error.semantic.instanceNotFound"), Seq(written)) + extra)
+        return
+      case None =>
+    }
     val baseMessage = format(message("error.semantic.classNotFound"), Seq(name))
 
     val suggestion = if (items.length > 1) {
@@ -823,6 +832,21 @@ class SemanticErrorReporter(threshold: Int) {
 
     problem(position, appendSuggestion(appendSuggestion(baseMessage, suggestion), extensionHint))
   }
+
+  /** `instance Show[String] (cannot infer T)` -> (`Show[String]`, ` (cannot infer T)`);
+    * `Show$$Double` / `Eq$$Pair$Integer$String` -> `Show[Double]` / `Eq[Pair, Integer, String]`. */
+  private def missingInstance(name: String): Option[(String, String)] =
+    if (name.startsWith("instance ")) {
+      val rest = name.stripPrefix("instance ")
+      val end = rest.indexOf(']') + 1
+      if (end > 0) Some((rest.substring(0, end), rest.substring(end))) else None
+    } else {
+      val simple = name.substring(name.lastIndexOf('.') + 1)
+      val i = simple.indexOf("$$")
+      if (i > 0 && i + 2 < simple.length)
+        Some((simple.substring(0, i) + "[" + simple.substring(i + 2).split("\\$").mkString(", ") + "]", ""))
+      else None
+    }
 
   /**
    * Handles UNKNOWN_PARAMETER_NAME with optional suggestions for similar

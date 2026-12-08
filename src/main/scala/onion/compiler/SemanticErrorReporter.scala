@@ -814,6 +814,13 @@ class SemanticErrorReporter(threshold: Int) {
         return
       case None =>
     }
+    // `Iterables::`/`Sets::`/`Maps::` were removed; their functions are methods on the
+    // value now (#3426). "Add an import" would send the reader after an import that does
+    // not exist, and a name-similarity guess (`Int` for `Sets`) after nothing at all.
+    if (RemovedHelperClasses(name)) {
+      problem(position, format(message("error.semantic.removedHelperClass"), Seq(name)))
+      return
+    }
     val baseMessage = format(message("error.semantic.classNotFound"), Seq(name))
 
     val suggestion = if (items.length > 1) {
@@ -832,6 +839,9 @@ class SemanticErrorReporter(threshold: Int) {
 
     problem(position, appendSuggestion(appendSuggestion(baseMessage, suggestion), extensionHint))
   }
+
+  private val RemovedHelperClasses: Set[String] =
+    Set("Iterables", "Sets", "Maps", "onion.Iterables", "onion.Sets", "onion.Maps")
 
   /** `instance Show[String] (cannot infer T)` -> (`Show[String]`, ` (cannot infer T)`);
     * `Show$$Double` / `Eq$$Pair$Integer$String` -> `Show[Double]` / `Eq[Pair, Integer, String]`. */

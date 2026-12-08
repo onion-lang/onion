@@ -331,7 +331,10 @@ private[compiler] final class StaticMethodCallSupport(
     val finalExpectedArgs = TypeSubst.paramArgs(method, classSubst, finalMethodSubst)
 
     for {
-      finalProcessedParams <- calls.prepareCallParams(node, argList, method, finalParams, finalExpectedArgs)
+      prepared <- calls.prepareCallParams(node, argList, method, finalParams, finalExpectedArgs)
+      // An untyped lambda took this path and skipped the `[T: Trait]` dictionaries, so the
+      // instance was null at run time (#3228).
+      finalProcessedParams <- calls.injectDictionaries(node, method, prepared, classSubst, finalMethodSubst, context)
     } yield {
       val call = new CallStatic(typeRef, method, finalProcessedParams)
       val castType = TypeSubst.result(method.returnType, classSubst, finalMethodSubst)

@@ -209,7 +209,6 @@ All phases extend `Processor[A, B]` trait and can be composed using `andThen()`:
 - `Args` - Command-line argument parsing
 - `Cli` - Lower-level runtime behind auto-CLI (spec-string parsing, typed conversion, usage text)
 - `Colls` - Collection factories and pipelines (map/filter/fold, chunked/windowed, sumBy/maxBy)
-- An `Iterable`'s, a `Map`'s and a `Set`'s methods, and a `List`'s `sort`/`groupBy`/`countBy`, are written in Onion: `src/main/onion/onion/prelude/Prelude.on` (they replaced `Iterables`, `Maps`, `Sets`)
 - `Text` - Console text layout (wrap, indent, aligned tables)
 - `OnionMath` - Hyperbolic trig, safe rounding/clamping, random Double
 - `Stats` - Numeric aggregation (sum, average, median, stddev)
@@ -228,6 +227,7 @@ All phases extend `Processor[A, B]` trait and can be composed using `andThen()`:
 - `Lossless`, `Residue` - Round-trip-preserving lens pair for lossless shape parsing (`parseLossless`/`printLossless`)
 - `ConfigShape` - The `Shape[T]` backing `shape name = config`: a lossless shape over commented `key = value` documents
 - `ToolCli` - The runtime dispatch behind a top-level `tool` declaration's synthesized `main` (`--help`, `--contract`, `--plan`, flag/positional parsing)
+- An `Iterable`'s, a `Map`'s and a `Set`'s methods, and a `List`'s `sort`/`groupBy`/`countBy`, are written in Onion: `src/main/onion/onion/prelude/Prelude.on` (they replaced `Iterables`, `Maps`, `Sets`)
 
 **Batteries** (`batteries/<name>/`, e.g. `batteries/llm/`): optional libraries published as
 their own Maven artifact next to (never inside) `onion.jar`; a script pulls one in with

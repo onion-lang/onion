@@ -1850,7 +1850,10 @@ public:
 
 ```onion
 val r = do[Option] { x <- 42; yield x }   // E0118: 42 は Int で、Option ではない
+val s = do[Option] { x <- [1, 2]; yield x } // E0118: List は別のモナドで、Option ではない
 ```
+
+別のモナドの値も E0118 です。一つの `do` ブロックは一つのモナドだけを扱います。
 
 対処: 値を包んでください（`x <- Option::some(42)`）。普通の値はブロックの外で `val` に束縛します。
 副作用は `yield` ブロックに書いてください: `yield { println(".."); x }`。

@@ -1870,7 +1870,10 @@ any other type E0005).
 
 ```onion
 val r = do[Option] { x <- 42; yield x }   // E0118: 42 is an Int, not an Option
+val s = do[Option] { x <- [1, 2]; yield x } // E0118: a List is another monad, not an Option
 ```
+
+A step of another monad is E0118 too: each `do` block works in one monad.
 
 Fix: wrap the value (`x <- Option::some(42)`), or bind a plain value with `val` outside the
 block. Put a side effect in the `yield` block: `yield { println(".."); x }`.

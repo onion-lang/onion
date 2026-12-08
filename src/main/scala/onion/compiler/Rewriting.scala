@@ -2216,7 +2216,7 @@ class Rewriting(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Co
           AST.BlockExpression(yieldLoc, List(decl, inner))
         }
         val closureType = AST.TypeNode(binding.location, AST.ReferenceType("onion.Function1", true), true)
-        val closure = AST.ClosureExpression(binding.location, closureType, "call", List(arg), null, closureBody).asDoStep()
+        val closure = AST.ClosureExpression(binding.location, closureType, "call", List(arg), null, closureBody).asDoStep().inDoMonad(monadType)
         AST.MethodCall(binding.location, bindExpr, "map", List(closure))
 
       // Binding: x <- e1; rest => e1.bind((x) -> { rest })
@@ -2228,7 +2228,7 @@ class Rewriting(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Co
         val arg = AST.Argument(binding.location, binding.name, null, null, false)
         val closureBody = AST.BlockExpression(binding.location, List(restExpr))
         val closureType = AST.TypeNode(binding.location, AST.ReferenceType("onion.Function1", true), true)
-        val closure = AST.ClosureExpression(binding.location, closureType, "call", List(arg), null, closureBody).asDoBind().asDoStep()
+        val closure = AST.ClosureExpression(binding.location, closureType, "call", List(arg), null, closureBody).asDoBind().asDoStep().inDoMonad(monadType)
 
         // e1.bind(closure)
         AST.MethodCall(binding.location, bindExpr, "bind", List(closure))
@@ -2243,7 +2243,7 @@ class Rewriting(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Co
         val arg = AST.Argument(exprLoc, AST.DoStatementParameter, null, null, false)
         val closureBody = AST.BlockExpression(exprLoc, List(restExpr))
         val closureType = AST.TypeNode(exprLoc, AST.ReferenceType("onion.Function1", true), true)
-        val closure = AST.ClosureExpression(exprLoc, closureType, "call", List(arg), null, closureBody)
+        val closure = AST.ClosureExpression(exprLoc, closureType, "call", List(arg), null, closureBody).inDoMonad(monadType)
 
         // expr.bind(closure)
         AST.MethodCall(exprLoc, rewrittenExpr, "bind", List(closure))

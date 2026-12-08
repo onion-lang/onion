@@ -171,6 +171,11 @@ object AST {
       * `map`) in a `do[M]` block, so a `void` receiver is reported as the do block's (#3124). */
     def isDoStep: Boolean = doStep_
     def asDoStep(): ClosureExpression = { doStep_ = true; this }
+    private var doMonad_ : TypeNode = null
+    /** The `M` of the `do[M]` block whose step this lambda continues, or null outside one; the
+      * step's receiver must be a value of `M` (#3415). */
+    def doMonad: TypeNode = doMonad_
+    def inDoMonad(monad: TypeNode): ClosureExpression = { doMonad_ = monad; this }
   }
   /** `this`. `spelledSelf` marks the retired spelling `self` (RFC #2788), which the type checker
     * reports as E0117; it is not a case-class field, so patterns and equality ignore it. */

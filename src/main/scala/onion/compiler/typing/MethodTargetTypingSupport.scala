@@ -59,11 +59,39 @@ private[compiler] final class MethodTargetTypingSupport(private val bodyContext:
       case _ => false
     })
 
+  /** A `do[M]` step whose value is a class that is not an `M` (`x <- [1, 2]` in `do[Option]`):
+   *  its `bind`/`map` would be the other monad's, and the block would silently yield a value of
+   *  that type (#3415). A type variable, or an `M` that does not resolve, is not judged here. */
+  private def isStepOfAnotherMonad(node: AST.Node, name: String, receiver: ObjectType): Boolean =
+    (name == "bind" || name == "map") && (node match {
+      case AST.MethodCall(_, _, _, List(c: AST.ClosureExpression), _) if c.doMonad != null =>
+        (bodyContext.mapper.resolveNode(c.doMonad), receiver) match {
+          case (monad: ClassType, recv: ClassType)
+              if !monad.isInstanceOf[TypeVariableType] && !recv.isInstanceOf[TypeVariableType] =>
+            !conformsByName(recv, erasedName(monad), new java.util.HashSet[String]())
+          case _ => false
+        }
+      case _ => false
+    })
+
+  private def erasedName(t: ClassType): String = t match {
+    case a: AppliedClassType => a.raw.name
+    case c => c.name
+  }
+
+  private def conformsByName(t: ClassType, target: String, seen: java.util.Set[String]): Boolean =
+    t != null && seen.add(erasedName(t)) && (erasedName(t) == target ||
+      conformsByName(t.superClass, target, seen) || t.interfaces.exists(conformsByName(_, target, seen)))
+
   /** The receiver a method can be looked up on: an object type as is, a primitive boxed, a wildcard through its upper bound. */
   private def resolve(node: AST.Node, name: String, target: Term, targetType: Type, isNullablePrimitive: Boolean): Option[ResolvedMethodTarget] =
     targetType match {
       case objType: ObjectType =>
-        Some(ResolvedMethodTarget(target, objType))
+        if (isStepOfAnotherMonad(node, name, objType)) {
+          val hint = if (isDoStatementBind(node, name)) SemanticErrorReporter.DoStatementVoidHint else SemanticErrorReporter.DoBindVoidHint
+          bodyContext.report(DO_STEP_NOT_MONAD, node, objType, hint)
+          None
+        } else Some(ResolvedMethodTarget(target, objType))
       case basicType: BasicType =>
         if (basicType == BasicType.VOID) {
           if (isDoStatementBind(node, name))

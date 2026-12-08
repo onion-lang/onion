@@ -30,6 +30,19 @@ class DoStepErrorCodeSpec extends AbstractShellSpec {
     it("is E0118 for a bare Int statement") {
       assert(codes("val r = do[Option] { x <- Option::some(1); 42; yield x }\n") == Seq("E0118"))
     }
+    it("is E0118 for a List on the right of <- in do[Option] (#3415)") {
+      assert(codes("val r = do[Option] { x <- [1, 2]; yield x }\n") == Seq("E0118"))
+    }
+    it("is E0118 for a List step before a later step in do[Option] (#3415)") {
+      assert(codes("val r = do[Option] { x <- [1, 2]; y <- Option::some(3); yield x }\n") == Seq("E0118"))
+    }
+    it("is E0118 for an Option on the right of <- in do[List] (#3415)") {
+      assert(codes("val r = do[List] { x <- Option::some(1); yield x }\n") == Seq("E0118"))
+    }
+    it("still accepts steps of the block's own monad") {
+      assert(codes("val r = do[Option] { x <- Option::some(1); y <- Option::some(2); yield x + y }\n").isEmpty)
+      assert(codes("val r = do[List] { x <- [1, 2]; y <- [\"a\"]; yield x + y }\n").isEmpty)
+    }
     it("leaves a user-written bind on a void value as E0040") {
       assert(codes(voidFn + "val x = f().bind((v) -> v)\n") == Seq("E0040"))
     }

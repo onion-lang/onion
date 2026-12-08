@@ -64,7 +64,9 @@ private[compiler] final class MethodCallReportingSupport(
       if (isDoBindStep(node, name)) SemanticErrorReporter.DoBindVoidHint
       else if (isDoStatementBind(node, name)) SemanticErrorReporter.DoStatementVoidHint
       else null
-    bodyContext.report(METHOD_NOT_FOUND, node, targetType, name, argTypes, java.lang.Boolean.valueOf(isUnqualifiedCall), extensionReceiverHint, inaccessibleFieldNamed, java.lang.Boolean.valueOf(calledStatically), enclosingStaticOwner, hexDigitBHint, randomIntMigrates, doBindValueHint)
+    // One code for a non-monad do step, whatever its type (#3411).
+    if (doBindValueHint != null) bodyContext.report(DO_STEP_NOT_MONAD, node, targetType, doBindValueHint)
+    else bodyContext.report(METHOD_NOT_FOUND, node, targetType, name, argTypes, java.lang.Boolean.valueOf(isUnqualifiedCall), extensionReceiverHint, inaccessibleFieldNamed, java.lang.Boolean.valueOf(calledStatically), enclosingStaticOwner, hexDigitBHint, randomIntMigrates, null)
   }
 
   /** The `bind`/`map` the rewriter makes from `x <- e` (or the final `map` before `yield`) of a `do[M]` block. */

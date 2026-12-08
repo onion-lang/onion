@@ -67,9 +67,9 @@ private[compiler] final class MethodTargetTypingSupport(private val bodyContext:
       case basicType: BasicType =>
         if (basicType == BasicType.VOID) {
           if (isDoStatementBind(node, name))
-            bodyContext.report(CANNOT_CALL_METHOD_ON_PRIMITIVE, node, basicType, name, SemanticErrorReporter.DoStatementVoidHint)
+            bodyContext.report(DO_STEP_NOT_MONAD, node, basicType, SemanticErrorReporter.DoStatementVoidHint)
           else if (isDoBindStep(node, name))
-            bodyContext.report(CANNOT_CALL_METHOD_ON_PRIMITIVE, node, basicType, name, SemanticErrorReporter.DoBindVoidHint)
+            bodyContext.report(DO_STEP_NOT_MONAD, node, basicType, SemanticErrorReporter.DoBindVoidHint)
           else
             bodyContext.report(CANNOT_CALL_METHOD_ON_PRIMITIVE, node, basicType, name)
           None

@@ -136,16 +136,6 @@ class SemanticErrorReporter(threshold: Int) {
 
   private def reportMethodNotFound(position: Location, items: Array[AnyRef]): Unit = {
     val targetType = items(0).asInstanceOf[TypedAST.Type]
-    if (items.length > 10 && items(10) == SemanticErrorReporter.DoBindVoidHint) {
-      problem(position, format(message("error.semantic.doBindValue"), Seq(typeName(targetType))))
-      return
-    }
-    if (items.length > 10 && items(10) == SemanticErrorReporter.DoStatementVoidHint) {
-      problem(position, appendSuggestion(
-        format(message("error.semantic.doStatementVoid"), Seq(typeName(targetType))),
-        Some(message("suggestion.doStatementVoid"))))
-      return
-    }
     val name = asString(items(1))
     val argTypes = asTypeArray(items(2))
     val args = typeNames(argTypes)
@@ -1316,11 +1306,11 @@ class SemanticErrorReporter(threshold: Int) {
         problem(position, message("error.semantic.superInExtension"))
       case SemanticError.METHOD_NOT_FOUND =>
         reportMethodNotFound(position, items)
-      case SemanticError.CANNOT_CALL_METHOD_ON_PRIMITIVE if items.length > 2 && items(2) == SemanticErrorReporter.DoStatementVoidHint =>
+      case SemanticError.DO_STEP_NOT_MONAD if items.length > 1 && items(1) == SemanticErrorReporter.DoStatementVoidHint =>
         problem(position, appendSuggestion(
           format(message("error.semantic.doStatementVoid"), Seq(typeName(items(0)))),
           Some(message("suggestion.doStatementVoid"))))
-      case SemanticError.CANNOT_CALL_METHOD_ON_PRIMITIVE if items.length > 2 && items(2) == SemanticErrorReporter.DoBindVoidHint =>
+      case SemanticError.DO_STEP_NOT_MONAD =>
         problem(position, format(message("error.semantic.doBindValue"), Seq(typeName(items(0)))))
       case SemanticError.FIELD_NOT_FOUND =>
         reportFieldNotFound(position, items)

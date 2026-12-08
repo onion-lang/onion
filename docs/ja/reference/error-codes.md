@@ -1843,6 +1843,18 @@ public:
 対処: `this` と書いてください。`onion migrate <path>` は、指定したファイル中の `self` をすべて書き換えます。
 文字列の `#{...}` の中の `self` も対象です。
 
+### `E0118` — do ブロックの段がモナドの値ではない
+
+`do[M]` ブロックでは、`x <- e` の右辺と単独の文は、どれも `M` の値でなければなりません。
+段の型によらず、コードはこの一つです（以前は `void` なら E0040、それ以外の型なら E0005 でした）。
+
+```onion
+val r = do[Option] { x <- 42; yield x }   // E0118: 42 は Int で、Option ではない
+```
+
+対処: 値を包んでください（`x <- Option::some(42)`）。普通の値はブロックの外で `val` に束縛します。
+副作用は `yield` ブロックに書いてください: `yield { println(".."); x }`。
+
 ### `E0058` — ラベルが見つからない
 
 ラベル付きの `break`/`continue` が、囲んでいるどのループにも束縛されていない
@@ -2156,6 +2168,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `E0115` | `super.…(...)` calls an abstract method of … |
 | `E0116` | class … inherits a default …(…) from each of …, and none of them overrides the others |
 | `E0117` | `self` is retired; write `this` |
+| `E0118` | the right side of `<-` (or a statement) in a do block must be a value of the monad, but this one is … |
 
 ## 関連項目
 

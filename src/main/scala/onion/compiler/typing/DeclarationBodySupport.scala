@@ -100,6 +100,10 @@ private[compiler] final class DeclarationBodySupport(
           declaration match {
             case Some(m: MethodDefinition) =>
               m.defaultsHeldBackBy = roots; m.defaultsHeldBackVia = via; m.defaultsOmittableFrom = omittableFrom
+              // A call above it may still name its parameters (#3261); the defaults come later.
+              if m.arguments.length == args.length && !m.argumentsWithDefaults.exists(_.defaultValue.isDefined) then
+                m.setArgumentsWithDefaults(
+                  args.zipWithIndex.map { case (arg, i) => TypedAST.MethodArgument(arg.name, m.arguments(i), None) }.toArray)
             case Some(c: ConstructorDefinition) =>
               c.defaultsHeldBackBy = roots; c.defaultsHeldBackVia = via; c.defaultsOmittableFrom = omittableFrom
             case _ =>

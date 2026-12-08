@@ -242,7 +242,13 @@ private[compiler] final class CallArgumentTypingSupport(
 
     val missingRequired = argsWithDefaults.indices.find(i => !filled(i) && argsWithDefaults(i).defaultValue.isEmpty)
     if (missingRequired.isDefined) {
-      bodyContext.report(METHOD_NOT_FOUND, node, method.affiliation, method.name, argsWithDefaults.map(_.argType))
+      // A held-back default is not typed yet (#3261): report what the call gave, so the error
+      // carries the hint that names the later `val` the default waits for.
+      val pending = method match
+        case m: onion.compiler.TypedAST.MethodDefinition => m.defaultsPending
+        case _ => false
+      val reported = if pending then argsWithDefaults.indices.takeWhile(filled).map(argsWithDefaults(_).argType).toArray else argsWithDefaults.map(_.argType)
+      bodyContext.report(METHOD_NOT_FOUND, node, method.affiliation, method.name, reported)
       return None
     }
 

@@ -72,5 +72,34 @@ class NamedArgumentForwardDeclarationSpec extends AbstractShellSpec {
           |def main(args: String[]): Int = a(4)
           |""".stripMargin))
     }
+
+    // #3261: a callee whose default reads a later top-level `val` is held back until that
+    // `val`; its parameter names are known before that, so a call above it can name them.
+    it("binds a later function whose default reads a later top-level val") {
+      assert(Shell.Success(21) == run(
+        """def a(): Int = b(y = 1, x = 2)
+          |val base: Int = 100
+          |def b(x: Int, y: Int = base): Int = x * 10 + y
+          |def main(args: String[]): Int = a()
+          |""".stripMargin))
+    }
+
+    it("still cannot omit that held-back default above its val") {
+      assert(Shell.Failure(-1) == run(
+        """def a(): Int = b(x = 2)
+          |val base: Int = 100
+          |def b(x: Int, y: Int = base): Int = x * 10 + y
+          |def main(args: String[]): Int = a()
+          |""".stripMargin))
+    }
+
+    it("still rejects an unknown name on a held-back function") {
+      assert(Shell.Failure(-1) == run(
+        """def a(): Int = b(z = 1, x = 2)
+          |val base: Int = 100
+          |def b(x: Int, y: Int = base): Int = x * 10 + y
+          |def main(args: String[]): Int = a()
+          |""".stripMargin))
+    }
   }
 }

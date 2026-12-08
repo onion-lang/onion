@@ -309,7 +309,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
         val exactArity = applicableAll.filter(_.arguments.length == params.length)
         val applicable = if (exactArity.nonEmpty) exactArity else applicableAll
         // A user-declared `extension` shadows a builtin stdlib extension
-        // (onion.Colls / onion.Iterables) of the same name+arity: an explicit
+        // (onion.Colls, the prelude) of the same name+arity: an explicit
         // user extension expresses clear intent and should win rather than
         // collide as an ambiguity.
         val userDefined = applicable.filterNot(isBuiltinExtension)
@@ -852,7 +852,30 @@ private[compiler] final class ExtensionMethodFallbackSupport(
           break(None)
       }
     }
-    candidates.iterator.flatMap(attempt).nextOption()
+    preludeBySpecificity(candidates).iterator.flatMap(attempt).nextOption()
+  }
+
+  /** The candidates in the order they are tried, which is the order the receiver's
+   *  supertypes are walked in; a class reaches `Iterable` (through `AbstractCollection`)
+   *  before its own `Set`. The prelude's candidates keep their places among the others, but
+   *  among themselves the more specific receiver goes first: `aHashSet.map(f)` is `Set`'s
+   *  `map`, as it was when `onion.Iterables` held both overloads in one class. */
+  private def preludeBySpecificity(candidates: Seq[ExtensionMethodDefinition]): Seq[ExtensionMethodDefinition] = {
+    def inPrelude(m: ExtensionMethodDefinition): Boolean =
+      ExtensionMethodFallbackSupport.PreludeExtensionContainers.contains(m.containerClass.name)
+    val prelude = candidates.filter(inPrelude)
+    if (prelude.length < 2) candidates
+    else {
+      val remaining = scala.collection.mutable.ListBuffer.from(prelude)
+      val ordered = scala.collection.mutable.ListBuffer.empty[ExtensionMethodDefinition]
+      while (remaining.nonEmpty) {
+        val next = remaining.find(m => !remaining.exists(o => (o ne m) && isMoreSpecificReceiver(o.receiverType, m.receiverType))).getOrElse(remaining.head)
+        ordered += next
+        remaining -= next
+      }
+      val it = ordered.iterator
+      candidates.map(m => if (inPrelude(m)) it.next() else m)
+    }
   }
 
   /** -1 when parameters `a` rank above `b` the way class overloads do (subtypes, then the
@@ -1097,18 +1120,22 @@ private[compiler] object ExtensionMethodFallbackSupport {
    *  extension methods written in Onion, compiled into `onion.jar` by the build and visible
    *  to every program without an import. One name per block in that file. */
   val PreludeExtensionContainers: Seq[String] =
-    Seq("Set_T", "Map_K_V", "List_T", "onion_Range", "int_Array", "long_Array", "double_Array", "float_Array",
+    Seq("Set_T", "Map_K_V", "List_T", "List_C", "Iterable_T", "onion_Range", "int_Array", "long_Array", "double_Array", "float_Array",
       "boolean_Array", "char_Array", "byte_Array", "short_Array").map("onion.prelude.Extension$" + _)
 
   /** The prelude containers that replaced a Java helper class and so are registered first:
-   *  their methods win over a same-signature method that `onion.Colls`/`onion.Iterables`
-   *  still declare (`union`, `intersection`, `difference`, `toList`, `map` on a `Set`;
-   *  `keys`, `mapValues` on a `Map`; `groupBy` on a `List`). */
+   *  their methods win over a same-signature method that `onion.Colls` still declares
+   *  (`union`, `intersection`, `difference`, `toList` on a `Set`; `keys`, `mapValues` on a
+   *  `Map`; `groupBy` on a `List`). */
   private val LeadingPreludeContainers: Seq[String] =
     Seq("Set_T", "Map_K_V", "List_T").map("onion.prelude.Extension$" + _)
 
+  /** `Iterable`'s methods (`map`, `filter`, `toList`, `foldl`, `exists`, `forAll`) replaced
+   *  `onion.Iterables` and keep its place, right after `onion.Colls`. */
+  private val IterablePreludeContainer: String = "onion.prelude.Extension$Iterable_T"
+
   val BuiltinExtensionContainers: Seq[String] =
     LeadingPreludeContainers ++
-      Seq("onion.Colls", "onion.Iterables", "onion.Strings", "onion.Hash", "onion.Codec", "onion.Text", "onion.Stats", "onion.Format") ++
-      PreludeExtensionContainers.filterNot(LeadingPreludeContainers.contains)
+      Seq("onion.Colls", IterablePreludeContainer, "onion.Strings", "onion.Hash", "onion.Codec", "onion.Text", "onion.Stats", "onion.Format") ++
+      PreludeExtensionContainers.filterNot(c => LeadingPreludeContainers.contains(c) || c == IterablePreludeContainer)
 }

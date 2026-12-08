@@ -150,7 +150,7 @@ private[compiler] final class InstanceMethodCallSupport(
         // typed closure (`{ (n: Int) -> ... }`) reaches the extension lookup
         // rather than disappearing into the bidirectional re-inference path.
         // For reference receivers (e.g. List), bidirectional inference is
-        // left in charge: it resolves overloads like Colls.map vs Iterables.map
+        // left in charge: it resolves overloads like Colls.map vs the prelude's Iterable map
         // that would incorrectly surface as ambiguous if tried with typed params.
         if (target.`type`.isBasicType) {
           val ext = fallback.tryExtensionMethodCall(node, target, targetType, params, context, expected, reportIfNotFound = false)

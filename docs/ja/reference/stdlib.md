@@ -11,7 +11,7 @@ Onionの標準ライブラリは、一般的な機能のための組み込みモ
 | **データストア** | `Db`（JDBC経由のSQL） |
 | **アーカイブ** | `Archive`（zip・gzip） |
 | **並行処理** | `Future`, `Concurrent`（プール・カウンタ・ロック・チャネル） |
-| **コレクション** | `Colls`（リスト: map/filter/fold, chunked/windowed, sumBy/maxBy）, `Iterables`, [`Map` のメソッド](#map-のメソッド), [`Set` のメソッド](#set-のメソッド), `Range`（`a..b`/`a..<b`リテラルの型） |
+| **コレクション** | `Colls`（リスト: map/filter/fold, chunked/windowed, sumBy/maxBy）, [`Iterable` のメソッド](#iterable-のメソッド), [`Map` のメソッド](#map-のメソッド), [`Set` のメソッド](#set-のメソッド), `Range`（`a..b`/`a..<b`リテラルの型） |
 | **テキスト** | `Strings`（大小文字・分割・パディング・パース）, `Text`（wrap/indent/table）, `Regex` |
 | **数値** | `Math`, `OnionMath`（双曲線関数, `clamp`, `hypot`）, `Stats`（sum/average/median/stddev）, `Format`（桁区切り・bytes・duration） |
 | **データ形式** | `Json`, `Yaml`, `Csv`, `Config`（ドット記法での設定値アクセス） |
@@ -1632,6 +1632,7 @@ m.filter((k: String, v: Int) -> v > 0)         // 条件を満たすエントリ
 m.filterKeys((k: String) -> k.startsWith("a")) // キーで絞る。変更可能
 m.filterValues((v: Int) -> v > 0)              // 値で絞る。変更可能
 m.invert()                                     // キーと値を入れ替え。変更可能
+m.mapMap((e) -> Colls::entry(e.getValue(), e.getKey()))   // 各エントリから f が作ったエントリの新しい Map。変更可能
 m.map((k: String, v: Int) -> k + "=" + v)      // エントリごとに1つの値。変更可能な List
 m.toList((k: String, v: Int) -> k + "=" + v)   // map と同じ
 m.forEach((k: String, v: Int) -> println(k))   // java.util.Map 自身のメソッド
@@ -1924,8 +1925,8 @@ System::exit(1)  // エラー
 ## Range
 
 範囲リテラル `a..b`（両端を含む）と `a..<b`（終端を含まない）の実行時表現である
-`onion.Range`。`Iterable[Int]` なので `foreach` や `Iterables`／拡張呼び出し系の
-メソッドでそのまま使えるが、それに加えて独自のメンバーも持つ:
+`onion.Range`。`Iterable[Int]` なので `foreach` や [`Iterable` のメソッド](#iterable-のメソッド)で
+そのまま使えるが、それに加えて独自のメンバーも持つ:
 
 ```onion
 val r = 2..5                 // Range(2..<6)、両端を含む終端は内部で畳み込まれる
@@ -1943,107 +1944,54 @@ val evens = (1..10).filter { x -> x % 2 == 0 }   // List[Int]: [2, 4, 6, 8, 10]
 evens.size                   // 5
 ```
 
-## Iterables モジュール
+## Iterable のメソッド
 
-`onion.Iterables`（Java インターフェース）で提供。
-
-コレクションや配列向けのイテレーションユーティリティ:
-
-- `Iterables::map(list|iterable|set, f)` - リストやその他の`Iterable`（範囲、`map.values()`）なら`List`、セットなら`Set`を返します
-- `Iterables::mapMap(map, f)` - 各 `Map.Entry` を `f` で変換した新しい `Map` を返す。順序は元の挿入順のまま
-- `Iterables::toList(iterable)` - 任意の `Iterable`（範囲を含む）を `List` に実体化する
-- `Iterables::filter(list|iterable, predicate)` - 常に`List`を返します
-- `Iterables::foldl(iterable, init, f)`
-- `Iterables::reduce(list, initial, reducer)`
-- `Iterables::exists(iterable, predicate)`
-- `Iterables::forAll(iterable, predicate)`
-- `Iterables::listOf(elements...)`
-- `Iterables::newList(size)` - `size` 個分の容量を確保した空の `List`
-- `Iterables::first(list)` / `Iterables::last(list)` - リストが空なら `null`
-- `Iterables::reverse(list)`
-- `Iterables::take(list, n)` / `Iterables::drop(list, n)`
-- `Iterables::sort(list, comparator)` / `Iterables::sort(list)` - 後者は要素が `Comparable` であることが必要
-
-上記のメソッド（`listOf` と `newList` を除く -- これらは `List` を操作するの
-ではなく生成するため）は、いずれも組み込みの拡張メソッドとしても呼び出せ、
-第一引数に対するメソッドチェーンとして書ける:
+すべての `Iterable` が持つメソッドです。範囲、`Deque`、`m.values()`、`List`、`Set` で使えます。
+Onion で書かれたプレリュード（最初から読み込まれるライブラリ）にあります。インポートは不要です。
+レシーバは `null` であってはいけません。
+`onion.Iterables` クラスの代わりです。[1.0 への移行](../migration/pre-1.0.md)を参照してください。
 
 ```onion
-xs.map { x -> x * 2 }             // Set / Iterable レシーバでも同様
-m.mapMap((e) -> Colls::entry(e.getKey(), e.getValue() * 2))
-(1..5).toList()                   // 範囲(Range)も対象
-xs.filter { x -> x > 0 }
-xs.foldl(0, (acc, x) -> acc + x)
-xs.reduce(0, (acc, x) -> acc + x)
-xs.exists { x -> x > 2 }
-xs.forAll { x -> x > 0 }
-xs.first() / xs.last()
-xs.reverse()
-xs.take(2) / xs.drop(1)
-xs.sort() / xs.sort(comparator)
+val r = 1..5
+r.toList()                                  // [1, 2, 3, 4, 5]。新しい変更可能な List
+r.map((x: Int) -> x * 2)                    // [2, 4, 6, 8, 10]。新しい変更可能な List
+r.filter((x: Int) -> x % 2 == 0)            // [2, 4]。新しい変更可能な List
+r.foldl(0, (acc: Int, x: Int) -> acc + x)   // 15。要素がなければ初期値
+r.exists((x: Int) -> x > 4)                 // 条件を満たす要素が1つでもあれば true
+r.forAll((x: Int) -> x > 0)                 // すべての要素が条件を満たせば true（空でも true）
 ```
 
-**`map`/`filter`/`take`/`drop`/`reverse` は例外です**: `onion.Colls` にも消去後
-シグネチャが同じ `map(List, Function1)`/`filter(List, Function1)`/
-`take(List, int)`/`drop(List, int)`/`reverse(List)` 拡張メソッドがあり、
-`onion.Iterables` より先に登録されるため、`xs.map(f)`・`xs.filter(p)`・
-`xs.take(n)`・`xs.drop(n)`・`xs.reverse()` は常に *`onion.Colls`* 側に到達し、
-`onion.Iterables` 側には到達しません。両者はエッジケースで挙動が異なります:
+- `foldl` は左から順に畳み込みます: `f(f(f(init, x1), x2), x3)`。
+- `exists` と `forAll` は、答えが決まった要素で止まります。
+- `filter`、`exists`、`forAll` では、述語が返した `null` は `false` として扱います。
+- 末尾ラムダでも書けます: `r.map { x -> x * 2 }`、`r.foldl(0) { acc, x -> acc + x }`。
 
-- `xs.map(f)` は**変更不可 (unmodifiable)** なリストを返す。`Iterables::map`
-  は変更可能なコピーを返す
-- `xs.filter(p)` は `p` を呼び出した後にその `Boolean` 結果をアンボックスする
-  ため、`p` が `null` を返すと **`NullPointerException`** を投げる。
-  `Iterables::filter` は `null` を「保持しない」として扱い、例外を投げない
-- `n` が負の場合 -- どちらもクランプする（`take` は空リスト、`drop` は変更なし）。
-  `xs.drop(-1)` は同じ参照を返し、`Iterables::drop(xs, -1)` はコピーを返す
-- `n` がリストのサイズ以上の場合 -- `xs.take(n)` / `xs.drop(n)` はコピーで
-  はなく**同じリスト参照そのもの**を返す。`Iterables::take`/`Iterables::drop`
-  は必ずコピーする
-- `xs.reverse()` は**変更不可 (unmodifiable)** なリストを返す。
-  `Iterables::reverse` は変更可能なコピーを返す
+### List と Set での `map`、`filter`、`toList`
 
-変更可能なコピーや、`null` を許容しサイズに関して安全な挙動が必要な場合は
-`Iterables::map`/`Iterables::filter`/`Iterables::take`/`Iterables::drop`/
-`Iterables::reverse` の静的呼び出し形式を使ってください:
+`List` と `Set` は自分の `map`、`filter`、`toList` を持っています。
+どれが呼ばれるかは、レシーバの宣言された型で決まります。
+
+| 宣言された型 | `map`、`filter` | `toList` |
+|--------------|-----------------|----------|
+| `List` | List のもの: 変更不可の `List` | 新しい変更可能な `List` |
+| `ArrayList`、`LinkedList` などの List クラス | 新しい変更可能な `List` | 新しい変更可能な `List` |
+| `Set`、`HashSet`、`TreeSet` などの Set クラス | Set のもの: 変更可能な `Set` | Set のもの: 変更不可の `List` |
+| `Range`、`ArrayDeque`、`Collection`、`Iterable` など | 新しい変更可能な `List` | 新しい変更可能な `List` |
 
 ```onion
 val xs: List[Int] = [1, 2, 3]
-xs.map { x -> x * 2 }.add(8)   // UnsupportedOperationException を投げる（onion.Colls::map）
-Iterables::map(xs, (x) -> x * 2).add(8)  // OK、変更可能なコピー（onion.Iterables::map）
-xs.filter { x -> null }        // NullPointerException を投げる（onion.Colls::filter）
-Iterables::filter(xs, (x) -> null)       // []（onion.Iterables::filter。null は「保持しない」扱い）
-xs.take(-1)                    // []      （onion.Colls::take。例外ではなく空リストにクランプ）
-xs.take(xs.size() + 1) === xs  // true    （onion.Colls::take。同じリスト参照）
-xs.reverse().add(4)            // UnsupportedOperationException を投げる（onion.Colls::reverse）
-Iterables::take(xs, -1)        // []      （onion.Iterables::take。こちらもクランプ）
+xs.map { x -> x * 2 }.add(8)        // UnsupportedOperationException を投げます
+xs.toList().add(8)                  // OK。変更可能なコピーで、xs は変わりません
+(1..3).map { x -> x * 2 }.add(8)    // OK
 ```
 
-**`reduce` もシャドーイングされますが、実行時ではなくコンパイル時に現れます**:
-`onion.Colls` にも消去後シグネチャが同じ3引数の `reduce(List, Object, Function2)`
-拡張メソッドがあり、`xs.reduce(initial, f)` は常に *`onion.Colls`* 側の実装に
-到達します -- `onion.Iterables` の3引数 `reduce` は拡張呼び出し構文からは
-一切到達できません。上記の `map`/`filter`/`take`/`drop`/`reverse` と違い、
-両者は実行時のエッジケースだけでなく型で異なります: `Colls::reduce` の宣言
-シグネチャは `initial` と戻り値を実際のジェネリック型 `U` として型付けする
-ため、アキュムレータには具体的な型（例えば `Int`）が推論されますが、
-`Iterables::reduce` の宣言シグネチャは両方とも単なる `Object` に消去します。
-そのため上のコード例の `xs.reduce(0, (acc, x) -> acc + x)` がコンパイルでき
-`Int` を合計しているのは、このリストでの見た目とは異なり `onion.Iterables::reduce`
-ではなく `onion.Colls::reduce` に静かに到達しているからです -- `Iterables::reduce`
-を明示的に呼び出すとコンパイルが失敗します:
+`exists`、`forAll`、`foldl` はどのレシーバでも同じです。`fold` は `List` のメソッドです。
+ほかの Iterable では `foldl` を使います。
 
-```onion
-val xs: List[Int] = [1, 2, 3]
-xs.reduce(0, (acc, x) -> acc + x)                    // 6  （onion.Colls::reduce。acc は Int）
-Iterables::reduce(xs, 0, (acc, x) -> acc + x)         // [E0001] operator + is not applicable for type Object, Int
-```
+### `fold`、`reduce`、`foldl` は初期値から始まります
 
-**`fold`/`reduce`/`foldl` は初期値から始まるため、プリミティブだけの畳み込みは null になりません**:
-`Colls::fold` と `Colls::reduce` の3引数版（`Iterables::foldl` も同様）は Java の
-ジェネリックメソッド（`<T, R> R fold(List<T>, R, Function2<R, T, R>)`）なので、
-宣言上の戻り値の型は型変数 `R` です。初期値が null でないプリミティブで、
-ラムダがプリミティブだけを返すなら、結果も null ではありません。
+`xs.fold(init, f)`、`xs.reduce(init, f)`、`foldl` の結果は、初期値か `f` が返した値です。
+初期値が null でないプリミティブで、ラムダがプリミティブだけを返すなら、結果も null ではありません。
 `Int` へ代入しても `[W0015]` は出ません。
 
 ```onion
@@ -2058,36 +2006,18 @@ val t: Int = keys.fold(0) { a, k -> m.get(k) }      // [W0015]: Map.get は null
 - ラムダではない関数値を渡す
 - `Colls::getOrDefault` など、ほかのジェネリックな static メソッド
 
-**`first`/`last` もシャドーイングされますが、無害です**: `onion.Colls` にも
-消去後シグネチャが同じ `first(List)`/`last(List)` 拡張メソッドがあり、
-`xs.first()`/`xs.last()` は常に *`onion.Colls`* 側に到達します --
-`onion.Iterables` 側の `first`/`last` は拡張呼び出し構文からは一切到達でき
-ません。このセクションの他の名前と違い、両者の実装は**同一**です
-（`list.isEmpty() ? null : list.get(0)`、末尾側も同様）。そのためシャドー
-イングされていても挙動に影響はなく、`xs.first()` は常に `Iterables::first(xs)`
-と等しく、`last` も同様です。
-
-**`sort` の2引数版もシャドーイングされますが、これまでのどれよりも深刻です**:
-`java.util.List` は既にインスタンスメソッド `sort(Comparator)`（Java 8 以降の
-デフォルトメソッド）を宣言しており、インスタンスメソッドは同名の拡張メソッド
-に常に優先するため、`xs.sort(comparator)` は `onion.Iterables::sort(List,
-Comparator)` に一切到達しません。これは実行時のエッジケースにとどまりません:
-ネイティブの `List.sort` はレシーバを**破壊的に（in place で）**ソートして
-`void` を返しますが、`Iterables::sort` はレシーバに触れず**新しい**ソート済み
-`List` を返します。そのため `xs.sort(comparator)` は使い捨ての文としては問題
-なくコンパイルできます（`xs` を破壊的にソートするだけです）が、その結果を値
-として使おうとした瞬間にコンパイルエラーになります:
+### List のソート
 
 ```onion
 val xs: List[Int] = [3, 1, 2]
-xs.sort((a, b) -> a - b)              // xs は [1, 2, 3] に -- ネイティブ List.sort、in place
-val ys = xs.sort((a, b) -> a - b)     // [E0000] type Object is expected, but type void is used
-Iterables::sort(xs, (a, b) -> a - b)  // ok -- 新しいソート済みコピー、xs は変化しない
+xs.sort()                             // [1, 2, 3]。新しい変更可能な List で、xs は変わりません
+xs.sort((a, b) -> b - a)              // xs が [3, 2, 1] になります。java.util.List 自身のメソッドで、その場で並べ替えます
+val ys = xs.sort((a, b) -> a - b)     // [E0000]: このメソッドは void を返します
 ```
 
-引数無しの形は影響を受けません: `List` は引数無しの `sort()` を宣言していない
-ため、`xs.sort()` は常に `Iterables::sort(List)` に到達し、上記の通り新しい
-ソート済みコピーを返します。
+- `xs.sort()` は要素の自然順序を使います。要素は `Comparable` でなければなりません。
+  `[new Object()].sort()` はコンパイルエラーです。
+- キーで並べ替えたコピーが必要なら、`xs.sortedBy { x -> key }` を使います。
 
 ## Files モジュール
 
@@ -2324,7 +2254,10 @@ xs.slice(0, 2)                    // [0, 2) の部分リスト、範囲内にク
 xs.sorted()                       // 昇順の新しい List（要素は Comparable である必要がある）
 xs.sortedByDescending { x -> x }  // sortedBy と同様だが降順
 xs.head()                         // 先頭要素、空ならnull（first の別名）
+xs.first() / xs.last()            // 先頭 / 末尾の要素、空ならnull
 xs.tail()                         // 先頭要素を除いた残り（空リストでは例外）
+xs.take(2) / xs.drop(1)           // 先頭 n 個 / 先頭 n 個を除いた残り。n は範囲内に丸められる。
+                                  // 何も削らないときは xs そのもの（コピーなし）を返す
 xs.takeWhile { x -> x < 3 }       // 述語を満たす先頭の連続部分
 xs.dropWhile { x -> x < 3 }       // その先頭の連続部分を取り除いた残り
 xs.zip(ys)                        // [[x0, y0], [x1, y1], ...] - ペアのList、短い方に合わせて切り詰め
@@ -2981,7 +2914,7 @@ Regex::isValid(pattern): Boolean
 `matches`、`replace`、`replaceFirst`、`split` は拡張呼び出しのメソッドチェーン
 （`s.matches(p)`、`s.replace(p, r)` など）としても書けるが、`java.lang.String`
 にはこれと同名・同じ引数の数のインスタンスメソッドが既にあり、インスタンス
-メソッドは常に同名の拡張メソッドより優先される -- `Strings`/`Colls`/`Iterables`
+メソッドは常に同名の拡張メソッドより優先される -- `Strings`/`Colls`
 で既に説明している問題と同じ現象。`find`、`findAll`、`findFirst`、
 `groups`、`groupsAll`、`quote`、`isValid`、`matchGroups` はこの衝突が無く、
 シャドーイングされない。

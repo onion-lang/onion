@@ -50,7 +50,7 @@ def orEmpty(o: List[Int]?): List[Int] = o ?: []              // [] は List[Int]
 
 ## パイプライン
 
-`java.util.List` と `java.lang.Iterable` には `onion.Colls` / `onion.Iterables` のヘルパーが追加されており、トレイリングラムダでチェインできます：
+`java.util.List` と `java.lang.Iterable` にはヘルパーメソッド（`onion.Colls` とプレリュード）が追加されており、トレイリングラムダでチェインできます：
 
 ```onion
 val lines = ["alpha beta", "gamma", "alpha delta"]

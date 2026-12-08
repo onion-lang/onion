@@ -79,7 +79,7 @@ private[compiler] final class AssignabilitySupport(
    */
   private val foldFamily: Map[String, Set[String]] = Map(
     "onion.Colls" -> Set("fold", "reduce"),
-    "onion.Iterables" -> Set("foldl")
+    "onion.prelude.Extension$Iterable_T" -> Set("foldl")
   )
 
   private def isFoldFamilyCall(call: CallStatic): Boolean =

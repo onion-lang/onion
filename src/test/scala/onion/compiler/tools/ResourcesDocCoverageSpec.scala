@@ -6,7 +6,7 @@ import org.scalatest.funspec.AnyFunSpec
  * Coverage guard for the `Resources` module docs.
  *
  * `onion.Resources` is on the default static import list (`default-static-imports.txt`),
- * alongside `Strings`, `Iterables`, `Regex` and `Csv` -- so its three factory functions
+ * alongside `Strings`, `Regex` and `Csv` -- so its three factory functions
  * (`file`, `http`, `re`) resolve unqualified, exactly like the scheme-prefixed literals
  * (`file"…"`, `http"…"`, `re"…"`) they back. Every other default-imported class has its own
  * `## ClassName Module` section in `docs/reference/stdlib.md`, but `Resources` has never had

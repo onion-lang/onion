@@ -211,7 +211,7 @@ var ys: Iterable[Int] = (1..3).map { x -> x + 1 }
 ys = new java.util.TreeSet[Int]()
 ```
 
-- **変わったこと:** `Iterables::map(Iterable, f)` と `Iterables::filter(Iterable, p)` は `List[T]` を返します。リストやセット自身の `map` / `filter` は変わりません。
+- **変わったこと:** `Iterable` に対する `map(f)` と `filter(p)` は `List[T]` を返します。リストやセット自身の `map` / `filter` は変わりません。
 - **表示されるもの:** `E0000`（型が合わないという意味のエラー）が出ます。`var xs: Iterable[Int] = ...` と宣言するよう促すヒントが付きます。
 - **動作が変わるもの:** `Iterable` と `List` の両方に多重定義や拡張メソッドがある場合、結果に対する呼び出しは `List` の方を選びます。以前の選択を保つには、どちらかの名前を変えてください。
 - **再コンパイルが必要なもの:** 古い `onion.jar` に対してコンパイルしたクラスがこれらのメソッドを呼ぶと、再コンパイルするまで `NoSuchMethodError` を投げます。
@@ -947,4 +947,37 @@ val big = m.filter { k, v -> v > 1 }                      // 現在
   結果を変更したいときはコピーします: `new LinkedHashMap[String, Int](m.mapValues(f))`、`new ArrayList[Int](m.values())`。
 - **`null`:** `Maps::` は `null` の Map やリストを空として扱っていました。`null` に対するメソッド呼び出しは `NullPointerException` を投げます。`merge` と `mergeWith` の引数が `null` のときも同じです。
 - **`m.getOrDefault(k, d)`、`m.values()`、`m.forEach(f)`** は、以前と同じく JDK 自身のメソッドです。
+- **`onion migrate` の規則はありません。**
+
+## `onion.Iterables` は削除されました。メソッドは値に対して呼びます
+
+`Iterable` のメソッドは Onion で書かれるようになりました。Java のクラス `onion.Iterables` はなくなりました（#3320）。
+
+```onion
+val evens = Iterables::filter(1..10, (x: Int) -> x % 2 == 0)   // 以前。現在: コンパイルエラー
+val evens = (1..10).filter { x -> x % 2 == 0 }                 // 現在
+```
+
+- **表示されるもの:** `Iterables::` の呼び出しごとに、コンパイルエラーが出ます。`foldl(xs, 0, f)`、`listOf(1, 2)`、`first(xs)` のようにクラス名を付けない呼び出しも同じです。`onion.Iterables` は既定の static インポート（何も書かなくても使える static メソッド）でした。
+- **直し方:** `Iterables::name(x, ...)` を `x.name(...)` と書きます。レシーバのない呼び出しが二つあります。
+
+| 以前 | 現在 |
+|--------|-----|
+| `Iterables::listOf(1, 2, 3)` | `[1, 2, 3]` |
+| `Iterables::newList(n)` | 型を宣言した `[]`: `val xs: List[Int] = []` |
+
+- **`List` に対する七つの呼び出しは、`Iterables::` の形とは違うものを返します。** メソッド呼び出しそのものは変わっていません。以前からこの結果を返していました。
+
+| 以前 | 現在 | 違い |
+|--------|-----|------------|
+| `Iterables::map(xs, f)` | `xs.map(f)` | 変更不可のリスト。以前は変更可能でした |
+| `Iterables::filter(xs, p)` | `xs.filter(p)` | 変更不可のリスト。以前は変更可能でした。`p` が `null` を返すと `NullPointerException` を投げます。以前は `false` 扱いでした |
+| `Iterables::reverse(xs)` | `xs.reverse()` | 変更不可のリスト。以前は変更可能でした |
+| `Iterables::take(xs, n)`、`Iterables::drop(xs, n)` | `xs.take(n)`、`xs.drop(n)` | 何も削らないときは `xs` そのもの。以前は常にコピーでした |
+| `Iterables::reduce(xs, init, f)` | `xs.reduce(init, f)` | `init` の型になります。以前は `Object` でした |
+| `Iterables::sort(xs, comparator)` | `xs.sortedBy { x -> key }` | `xs.sort(comparator)` は `java.util.List` のメソッドです。その場で並べ替え、何も返しません |
+
+  結果を変更したいときはコピーします: `new ArrayList[Int](xs.map(f))`、または `xs.toList()`。
+- **`map`、`filter`、`toList`、`foldl`、`exists`、`forAll`、`mapMap`、`xs.sort()`** は、メソッド呼び出しが以前返していたものを返します。変わった呼び出しが一つあります。Set クラス（`HashSet`、`TreeSet`）として宣言された値の `filter` は、`Set` のときと同じく `Set` を返します。以前は `List` を返していました。
+- **`null`:** `Iterables::toList(null)` は空のリストでした。`null` に対するメソッド呼び出しは `NullPointerException` を投げます。
 - **`onion migrate` の規則はありません。**

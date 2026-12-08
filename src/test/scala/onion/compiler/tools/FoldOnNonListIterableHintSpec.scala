@@ -5,7 +5,7 @@ import java.io.StringReader
 
 /**
  * `List` has the pipeline method `fold` (`onion.Colls::fold(List, ...)`), but any other
- * `Iterable` (e.g. `Map::values()`, a `Set`) only has `foldl` (`onion.Iterables::foldl`) --
+ * `Iterable` (e.g. `Map::values()`, a `Set`) only has `foldl` (the prelude's `Iterable` extension) --
  * `fold`/`foldl` is the one pipeline method where `map`/`filter`'s List-and-Iterable symmetry
  * breaks (#2053). Calling `.fold(...)` on such a receiver fails with a plain METHOD_NOT_FOUND
  * whose name-similarity suggestion picks an unrelated same-receiver method (e.g. `add`)

@@ -902,19 +902,27 @@ class SemanticErrorReporter(threshold: Int) {
     val slotTypes: Option[Array[TypedAST.Type]] =
       if (items.length > 3 && items(3) != null) Some(asTypeArray(items(3))) else None
     val hintTypes = slotTypes.getOrElse(argTypes)
-    val nullableArg: Option[(Int, TypedAST.Type, TypedAST.Type)] =
+    // With named arguments the header lists the arguments as written, so a slot number would
+    // point at the wrong one: name the parameter instead (#3410).
+    val nullableArg: Option[(String, TypedAST.Type, TypedAST.Type)] =
       if (items.length > 2 && !hintTypes.contains(null)) items(2).asInstanceOf[Array[TypedAST.ConstructorRef]].iterator
         .filter(c => !c.isVararg && c.getArgs.length == hintTypes.length && acceptsTypes(c.getArgs, false, hintTypes))
         .flatMap { c =>
           hintTypes.indices.find { i =>
             val p = c.getArgs(i)
             hintTypes(i) != null && hintTypes(i).isNullable && !p.isNullable && !p.isInstanceOf[TypedAST.TypeVariableType]
-          }.map(i => (i, c.getArgs(i), hintTypes(i)))
+          }.map { i =>
+            val label = (slotTypes, c) match
+              case (Some(_), d: TypedAST.ConstructorDefinition) if i < d.argumentsWithDefaults.length =>
+                s"`${d.argumentsWithDefaults(i).name}`"
+              case _ => (i + 1).toString
+            (label, c.getArgs(i), hintTypes(i))
+          }
         }.nextOption()
       else None
     val withNullable = nullableArg match
-      case Some((i, param, arg)) =>
-        val hint = format(message("suggestion.nullableArgument"), Seq((i + 1).toString, typeName(arg), typeName(param)))
+      case Some((label, param, arg)) =>
+        val hint = format(message("suggestion.nullableArgument"), Seq(label, typeName(arg), typeName(param)))
         Some(suggestion.fold("")(_ + Systems.lineSeparator + "  ") + hint)
       case None => suggestion
 

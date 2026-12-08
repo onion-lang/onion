@@ -71,13 +71,26 @@ class NullableArgumentHintSpec extends AnyFunSpec with Diagrams {
     assert(!mentions(errs, 1))
   }
 
-  it("names the parameter slot of a nullable named argument (#3132)") {
+  private def mentionsName(errs: Seq[CompileError], name: String): Boolean =
+    errs.exists(e => e.message.contains(s"argument `$name`") || e.message.contains(s"引数 `$name`"))
+
+  it("names the parameter of a nullable named argument (#3132, #3410)") {
     val errs = errorsOf(
       """class Q(val a: String, val b: String)
         |val s: String? = "x"
         |val q = new Q(b = s, a = "y")""".stripMargin)
     assert(errs.exists(_.errorCode.contains("E0021")))
-    assert(mentions(errs, 2))
+    assert(mentionsName(errs, "b"))
+    assert(!mentions(errs, 1) && !mentions(errs, 2))
+  }
+
+  it("does not number a named argument by slot when the header lists it elsewhere (#3410)") {
+    val errs = errorsOf(
+      """class P { def this(a: String, b: Object?) { } }
+        |val s: String? = null
+        |new P(b = 1, a = s)""".stripMargin)
+    assert(errs.exists(_.errorCode.contains("E0021")))
+    assert(mentionsName(errs, "a"))
     assert(!mentions(errs, 1))
   }
 }

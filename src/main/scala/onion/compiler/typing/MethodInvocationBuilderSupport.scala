@@ -76,13 +76,21 @@ private[compiler] final class MethodInvocationBuilderSupport(
     * capture the slot (#2769). At most one candidate can match, because a second instance for
     * the same (trait, type) is rejected as E0097 (TypingDuplicationPass). */
   private def findInstanceClass(traitClass: ClassType, concrete: Type): Option[ClassType] = {
-    val mangled = instanceClassName(traitClass, concrete)
+    // A type argument written qualified mangles with its package (`Show$$java_sql_Date`, #3082);
+    // one written by its simple name keeps the short form. Try both: `declaredFor` picks the right one.
+    val qualified = concrete match {
+      case c: ClassType if !c.isInstanceOf[AppliedClassType] || c.asInstanceOf[AppliedClassType].typeArguments.isEmpty =>
+        val n = c match { case a: AppliedClassType => a.raw.name; case _ => c.name }
+        if (n.contains('.')) List(simpleName(traitClass.name) + "$$" + n.replace('.', '_')) else Nil
+      case _ => Nil
+    }
+    val names = instanceClassName(traitClass, concrete) :: qualified
     val module = typing.unit_.module
     val packages = List(if (module != null) module.name else null, packageOf(traitClass.name), packageOf(concrete.name), null).distinct
     val traitRaw = traitClass match { case a: AppliedClassType => a.raw; case c => c }
     val wanted = TraitInstanceKeys.typeArgumentName(concrete)
     packages.iterator
-      .flatMap(p => typing.load(typing.createFQCN(p, mangled)))
+      .flatMap(p => names.iterator.flatMap(m => typing.load(typing.createFQCN(p, m))))
       .find(c => TypeRules.isSuperType(traitRaw, c) && declaredFor(c, traitRaw, wanted))
   }
 

@@ -111,7 +111,7 @@ public final class Archive {
     }
 
     /** The entry names in a zip, sorted, without extracting anything. */
-    public static List entries(String zipPath) {
+    public static List<String> entries(String zipPath) {
         List<String> names = new ArrayList<>();
         try (ZipFile zip = new ZipFile(Paths.get(zipPath).toFile())) {
             zip.stream().filter(entry -> !entry.isDirectory())
@@ -141,7 +141,7 @@ public final class Archive {
      * <p>An entry whose target is the archive itself is refused too, before any entry is
      * written: extracting it would replace the file being read.
      */
-    public static List unzip(String zipPath, String targetDir) {
+    public static List<String> unzip(String zipPath, String targetDir) {
         Path target = Paths.get(targetDir).toAbsolutePath().normalize();
         List<String> written = new ArrayList<>();
         try {

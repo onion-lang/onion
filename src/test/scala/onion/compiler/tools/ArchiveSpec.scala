@@ -46,6 +46,30 @@ class ArchiveSpec extends AbstractShellSpec {
       assert(Shell.Success("2:a.txt,b.txt:alphabeta") == result)
     }
 
+    it("types entry names as String, so an element's methods resolve (#3425)") {
+      val result = shell.run(
+        """
+          |class Test {
+          |public:
+          |  static def main(args: String[]): String {
+          |    val dir = System::getProperty("java.io.tmpdir") + "/onion-zipnames-" + Rand::uuid()
+          |    Files::mkdirs(dir)
+          |    Files::writeText(dir + "/one.txt", "hello")
+          |    val zip = dir + "/out.zip"
+          |    Archive::zip(zip, [dir + "/one.txt"])
+          |    val names = Archive::entries(zip)
+          |    var total = 0
+          |    foreach n in Archive::unzip(zip, dir + "/x") { total = total + n.length() }
+          |    return names[0].length() + ":" + names[0].toUpperCase() + ":" + (total > 0)
+          |  }
+          |}
+          |""".stripMargin,
+        "ArchiveTypedNames.on",
+        Array()
+      )
+      assert(Shell.Success("7:ONE.TXT:true") == result)
+    }
+
     it("keeps relative paths when zipping a directory tree") {
       val result = shell.run(
         """

@@ -58,8 +58,12 @@ private[compiler] final class MethodCallReportingSupport(
         item.getName == "onion.OnionMath" && item.importsMethod("randomInt")
       })
     )
-    // `x <- 42` in a do block: the rewriter's `bind`/`map` is not found on the right side's type (#3124).
-    val doBindValueHint: AnyRef = if (isDoBindStep(node, name)) SemanticErrorReporter.DoBindVoidHint else null
+    // `x <- 42` in a do block: the rewriter's `bind`/`map` is not found on the right side's type;
+    // a bare `42` statement: the same for the rewriter's statement `bind` (#3124).
+    val doBindValueHint: AnyRef =
+      if (isDoBindStep(node, name)) SemanticErrorReporter.DoBindVoidHint
+      else if (isDoStatementBind(node, name)) SemanticErrorReporter.DoStatementVoidHint
+      else null
     bodyContext.report(METHOD_NOT_FOUND, node, targetType, name, argTypes, java.lang.Boolean.valueOf(isUnqualifiedCall), extensionReceiverHint, inaccessibleFieldNamed, java.lang.Boolean.valueOf(calledStatically), enclosingStaticOwner, hexDigitBHint, randomIntMigrates, doBindValueHint)
   }
 
@@ -67,6 +71,14 @@ private[compiler] final class MethodCallReportingSupport(
   private[typing] def isDoBindStep(node: AST.Node, name: String): Boolean =
     (name == "bind" || name == "map") && (node match {
       case AST.MethodCall(_, _, _, List(c: AST.ClosureExpression), _) => c.isDoStep
+      case _ => false
+    })
+
+  /** The `bind` the rewriter makes from a bare statement of a `do[M]` block: its closure
+   *  parameter is the reserved `AST.DoStatementParameter`. */
+  private[typing] def isDoStatementBind(node: AST.Node, name: String): Boolean =
+    name == "bind" && (node match {
+      case AST.MethodCall(_, _, _, List(AST.ClosureExpression(_, _, _, List(arg), _, _)), _) => arg.name == AST.DoStatementParameter
       case _ => false
     })
 

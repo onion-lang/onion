@@ -307,7 +307,8 @@ private[compiler] object DuplicationChecks {
     final case class BaseContract(
       patterns: Seq[ErasedParameterPattern], exact: Set[String], viaBridge: Boolean,
       plainNames: Seq[String], returnType: Type, signature: String,
-      args: Array[Type], concrete: Boolean, isFinal: Boolean, owner: String)
+      args: Array[Type], concrete: Boolean, isFinal: Boolean, owner: String,
+      specDesc: String = "", rawDesc: String = "")
     val baseContracts = mutable.HashMap[(String, Int), mutable.ArrayBuffer[BaseContract]]()
     val baseNames = mutable.HashSet[String]()
     val requestedKeys = instanceMethods.iterator.map(m => (m.name, m.arguments.length)).toSet
@@ -329,7 +330,8 @@ private[compiler] object DuplicationChecks {
               signature = signatureForm(contract.name, specializedArgs,
                 TypeSubstitution.substituteType(contract.returnType, viewSubst, emptyMethodSubst, defaultToBound = true)),
               args = contract.arguments, concrete = !Modifier.isAbstract(contract.modifier),
-              isFinal = Modifier.isFinal(contract.modifier), owner = view.raw.name)
+              isFinal = Modifier.isFinal(contract.modifier), owner = view.raw.name,
+              specDesc = erasedParamDescriptor(specializedArgs), rawDesc = erasedParamDescriptor(contract.arguments))
       }
     }
 
@@ -354,6 +356,21 @@ private[compiler] object DuplicationChecks {
         // Same name and arity in a supertype: show what the override would have to match.
         val nearMisses = candidates.iterator.map(_.signature).distinct.toArray
         typing.report(SemanticError.OVERRIDE_TARGET_NOT_FOUND, location, impl.name, paramDescriptor, clazz.name, baseNames.toArray, nearMisses)
+    }
+
+    // javac's name clash (#2681): `n(x: Object)` beside `n(x: String)` in a class that conforms
+    // to `G[String]` has the erasure of `G.n(T)` without overriding it; the bridge for `G.n`
+    // would then reach the wrong method. Only when a sibling is the real override.
+    for (impl <- instanceMethods; if impl.name != "<init>") {
+      val implExact = erasedParamDescriptor(impl.arguments)
+      baseContracts.getOrElse((impl.name, impl.arguments.length), mutable.ArrayBuffer.empty).find { c =>
+        c.viaBridge && c.rawDesc == implExact && c.specDesc != c.rawDesc &&
+          clazz.methods.exists(o => (o ne impl) && o.name == impl.name && !Modifier.isStatic(o.modifier) &&
+            o.arguments.length == impl.arguments.length && erasedParamDescriptor(o.arguments) == c.specDesc)
+      }.foreach { _ =>
+        val location = typing.lookupAST(impl.asInstanceOf[Node]).map(_.location).getOrElse(fallback)
+        typing.report(SemanticError.ERASURE_SIGNATURE_COLLISION, location, clazz, impl.name, implExact)
+      }
     }
 
     // An unmarked method that takes over an inherited method's code only because the two

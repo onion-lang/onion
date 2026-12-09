@@ -98,6 +98,11 @@ final class BridgeMethodEmitter(private val codegen: AsmCodeGeneration) {
           val implOpt =
             if implOpt0.isEmpty && subst.isEmpty && !classDef.isInterface then
               inheritedQuestionImpl(classDef, rawMethod, inheritedSlots)
+            // A generic interface's slot with no own method: an inherited exact override
+            // (`Base.n(x: JInteger)` for `G[JInteger].n(x: T)`) implements it (#3216).
+            else if implOpt0.isEmpty && subst.nonEmpty && !classDef.isInterface then
+              inheritedExact(classDef, rawMethod, rawMethod.arguments.map(substituteClassParams),
+                substituteClassParams(rawMethod.returnType))
             else implOpt0
 
           implOpt.foreach { impl =>

@@ -252,6 +252,20 @@ class RecordAliasComponentSpec extends AbstractShellSpec {
       assert(Shell.Success("Ok[value=J(n=JS(v=3))]") == r)
     }
 
+    // #2530 case 1: the record's file imports its own `String`, so the alias's `String` (java.lang)
+    // is not the component's `String`. It is E0061 at the component, never E0021 about a
+    // generated constructor.
+    it("is E0061, not E0021, when the record file shadows String") {
+      val out = compileAll(
+        "P.on" -> "module p\nclass String { }\n",
+        "A.on" -> "type Name = String\n",
+        "B.on" -> "import { p.String; }\nrecord T(tags: List[Name]) {\n  shape doc = json\n}\n")
+      assert(out.isLeft, out)
+      val codes = out.swap.toOption.get.map(_.takeWhile(_ != ' '))
+      assert(codes.contains("E0061"), codes)
+      assert(!codes.contains("E0021"), codes)
+    }
+
     // #3159: `D?` and `List[D]` showed the resolved type, not the alias the user wrote.
     it("names the alias in the E0061 message for a nullable or List component (#3159)") {
       val out = compileAll(

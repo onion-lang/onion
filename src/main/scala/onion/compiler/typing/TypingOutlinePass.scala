@@ -383,7 +383,16 @@ final class TypingOutlinePass(private val typing: Typing, private val unitContex
             // #2507); accept the component only when that agrees with the resolved type.
             val resolved = JsonShapeComponents.tagOfType(argType, isJsonRecord)
             val synthesized = node.synthesisArgTypes.lift(i).getOrElse(arg.typeRef)
-            val jsonReadable = resolved.isDefined && resolved == JsonShapeComponents.tagOfAst(synthesized)
+            // An alias from another file expands to a bare `String`, which this file may read
+            // as another class (`import { p.String }`): the generated bodies would then
+            // build the wrong type, so the component is rejected here (#2530).
+            val writtenDesc = TypeCheckingHelpers.writtenForm(arg.typeRef.desc)
+            val aliasStringShadowed =
+              argType.displayName.contains("java.lang.String") && !writtenDesc.contains("String") &&
+                !writtenDesc.contains("java.lang") &&
+                mapFrom(AST.TypeNode(arg.typeRef.location, AST.ReferenceType("String", false), arg.typeRef.isRelaxed))
+                  .exists(_.displayName != "java.lang.String")
+            val jsonReadable = !aliasStringShadowed && resolved.isDefined && resolved == JsonShapeComponents.tagOfAst(synthesized)
             // A scalar is readable by every format, except by a json shape that classified
             // it as something else: an alias Rewriting could not expand (`type N = JS`,
             // `JS` imported as java.lang.String) reads as a nested record there (#2517).

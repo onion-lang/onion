@@ -50,6 +50,7 @@ enum WarningCategory(val code: String, val description: String):
   case EnsuresNotProved extends WarningCategory("W0028", "A method can break its ensures; the solver found a counterexample")
   case OverrideBreaksContract extends WarningCategory("W0025", "An override can break the contract it inherits; the solver found a counterexample")
   case UnmarkedNullableOverride extends WarningCategory("W0029", "A method without `override` overrides an inherited one that differs from it only by `?`")
+  case UnknownImportPackage extends WarningCategory("W0031", "A wildcard import names a package that holds no class")
   case UnmarkedNullableOverload extends WarningCategory("W0030", "A method without `override` looks like an override of an inherited one that differs only by `?`, but is an overload")
 
 object WarningCategory:
@@ -85,7 +86,8 @@ object WarningCategory:
     "contract-trusted" -> WarningCategory.ContractTrusted,
     "ensures-not-proved" -> WarningCategory.EnsuresNotProved,
     "unmarked-nullable-override" -> WarningCategory.UnmarkedNullableOverride,
-    "unmarked-nullable-overload" -> WarningCategory.UnmarkedNullableOverload
+    "unmarked-nullable-overload" -> WarningCategory.UnmarkedNullableOverload,
+    "unknown-import-package" -> WarningCategory.UnknownImportPackage
   )
 
   def fromString(value: String): Option[WarningCategory] =

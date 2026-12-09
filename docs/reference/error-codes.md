@@ -2075,6 +2075,7 @@ pass reports it yet -- it can never actually appear in a build log.
 | `W0028` | a method can break its `ensures`: the solver found values for which the body ends with the clause false |
 | `W0029` | a method without `override` overrides an inherited method that differs from it only by `?` (`dec(k: Int?)` beside `Base.dec(k: Int)`), so a call through the base type runs it. Add `override`, or rename it to keep a separate method |
 | `W0030` | a method without `override` looks like an override of an inherited method that differs from it only by `?`, but is an overload (`dec(k: Int)` beside `Base.dec(k: Int?)`), so a call through the base type runs the base method. Make the parameter nullable (`Int?`) to override, or rename it to keep a separate method |
+| `W0031` | a wildcard import (`import { totally.nonexistent.pkg.* }`) names a package that holds no class in the JDK, on the classpath or in the sources. Check the spelling, or add the jar to the classpath. |
 
 ## Every diagnostic code
 

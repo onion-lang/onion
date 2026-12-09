@@ -17,6 +17,29 @@ final class ConstructionTyping(
   private val body: TypingBodyPass
 ) {
 
+  /**
+   * `m[1]` on a `Map[Long, V]`: widen a primitive index to the key's own primitive, as
+   * `val k: Long = 1` does. Boxed as it stands, the Int becomes an Integer, which never
+   * equals a Long key, so the lookup silently missed (#2825).
+   */
+  private def widenMapIndex(receiver: Type, index: Term): Term = {
+    val from = index.`type`
+    val keyType = receiver match {
+      case app: AppliedClassType if app.raw.name == "java.util.Map" && app.typeArguments.length == 2 =>
+        Some(app.typeArguments(0) match { case n: NullableType => n.innerType; case other => other })
+      case _ => None
+    }
+    keyType match {
+      case Some(key) if from.isInstanceOf[BasicType] && from != BasicType.VOID && from != BasicType.BOOLEAN =>
+        (key match { case bt: BasicType => Some(bt); case other => Boxing.unboxedType(bodyContext.table, other) }) match {
+          case Some(target) if target != BasicType.VOID && target != BasicType.BOOLEAN && target != from && TypeRules.isAssignable(target, from) =>
+            new AsInstanceOf(index.location, index, target)
+          case _ => index
+        }
+      case _ => index
+    }
+  }
+
   def typeIndexing(node: AST.Indexing, context: LocalContext): Option[Term] =
     for {
       target <- typed(node.lhs, context)
@@ -39,7 +62,7 @@ final class ConstructionTyping(
               bodyContext.report(TYPE_PARAMETER_MAY_BE_NULL, node.lhs, tv.displayName)
               None
             case objType: ObjectType =>
-              val params = Array(indexRaw)
+              val params = Array(widenMapIndex(target.`type`, indexRaw))
               tryFindMethod(node, objType, "get", params) match {
                 case Left(_) =>
                   bodyContext.report(METHOD_NOT_FOUND, node, target.`type`, "get", types(params))

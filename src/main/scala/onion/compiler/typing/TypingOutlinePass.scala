@@ -670,6 +670,11 @@ final class TypingOutlinePass(private val typing: Typing, private val unitContex
         case _ => receiverType.toString
       }
 
+      // The same type spelled two ways (`List` and `java.util.List`) is one receiver: the
+      // second block is a duplicate even though its written form differs (#2294).
+      if (!typing.claimExtensionReceiver(receiverType.toString, definition))
+        typing.report(SemanticError.DUPLICATE_EXTENSION_BLOCK, node, TypeCheckingHelpers.writtenForm(node.receiverType.desc))
+      else
       // Process each method in the extension
       for (method <- node.methods) {
         processExtensionMethodDeclaration(method, receiverType, receiverFqcn, blockTypeParams)

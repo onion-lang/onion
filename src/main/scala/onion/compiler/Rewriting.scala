@@ -118,6 +118,10 @@ class Rewriting(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Co
         currentImports = if (unit.imports == null) Nil else unit.imports.mapping
         cliAliases = aliasesByModule.getOrElse(moduleOf(unit), scala.collection.immutable.Map.empty)
         recordAliases = recordAliasesOf(unit, cliAliases)
+        cliEnums = unit.toplevels.collect {
+          case e: AST.EnumDeclaration if e.typeParameters.isEmpty && e.constants.nonEmpty && e.constants.forall(_.caseFields.isEmpty) =>
+            e.name -> e.constants.map(_.name)
+        }.toMap
         rewritten += rewrite(unit)
       } catch {
         // Rewriting-phase errors (desugar guards, do-notation, coherence, auto-CLI) are built with
@@ -191,6 +195,9 @@ class Rewriting(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Co
   // themselves: `tool greet(name: S)` with `type S = String` is a String parameter
   // (issue #2503).
   private var cliAliases: scala.collection.immutable.Map[String, AST.TypeDescriptor] = scala.collection.immutable.Map.empty
+  /** The plain enums this file declares, with their constant names: an auto-CLI `main` may take one (#2576). */
+  private var cliEnums: scala.collection.immutable.Map[String, List[String]] = scala.collection.immutable.Map.empty
+  private var cliEnumsAllowed = false
 
   /** `typeRef` with an alias chain at its top resolved (a cycle stops where it repeats). */
   private def dealiasForCli(typeRef: AST.TypeNode): AST.TypeNode = {
@@ -545,6 +552,12 @@ class Rewriting(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Co
   }
 
   private def appendAutoCliCall(toplevels: Buffer[AST.Toplevel]): Unit = {
+    cliEnumsAllowed = true
+    try appendAutoCliCall0(toplevels)
+    finally cliEnumsAllowed = false
+  }
+
+  private def appendAutoCliCall0(toplevels: Buffer[AST.Toplevel]): Unit = {
     val allScalar = (f: AST.FunctionDeclaration) => f.args.forall(a => cliKindOfArg(a).isDefined)
     // A main with required leading scalar parameters and a trailing String[] that
     // collects the remaining arguments, e.g. `def main(cmd: String, files: String[])`.
@@ -758,6 +771,7 @@ class Rewriting(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Co
     // text is already a `String?` (null when the flag is omitted), so `String?` needs no conversion.
     if (t != null) t.desc match {
       case AST.PrimitiveType(AST.KChar) => return Some("Char")
+      case AST.ReferenceType(n, _) if cliEnumsAllowed && cliEnums.contains(n) => return Some("enum:" + n)
       case AST.NullableType(inner @ (AST.ReferenceType("String", _) | AST.ReferenceType("java.lang.String", _))) =>
         return Some("String")
       case _ =>
@@ -778,6 +792,13 @@ class Rewriting(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Co
     def parseViaCli(method: String): AST.Expression =
       AST.StaticMethodCall(loc, cliType, method, List(AST.StringLiteral(loc, paramName), raw))
     if (kind == "Char") return parseViaCli("parseChar")
+    if (kind.startsWith("enum:")) {
+      // The flag names a constant, matched without regard to case; a bad one lists the choices.
+      val name = kind.stripPrefix("enum:")
+      val choices = AST.ListLiteral(loc, cliEnums(name).map(AST.StringLiteral(loc, _)))
+      val chosen = AST.StaticMethodCall(loc, cliType, "choice", List(AST.StringLiteral(loc, paramName), raw, choices))
+      return AST.StaticMethodCall(loc, AST.TypeNode(loc, AST.ReferenceType(name, false), false), "valueOf", List(chosen))
+    }
     ScalarConversions.byTag(kind) match {
       case Some(k) if !ScalarConversions.isIdentity(k) => parseViaCli(k.cliParseMethod)
       case _                                           => raw

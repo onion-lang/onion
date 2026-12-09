@@ -74,7 +74,12 @@ final class BridgeMethodEmitter(private val codegen: AsmCodeGeneration) {
                   own == target || takesOverSlot(m, rawMethod, own, target)
                 }
               else
-                m.arguments.indices.forall(i => isBridgeCompatible(m.arguments(i), specializedArgs(i)))
+                m.arguments.indices.forall(i => isBridgeCompatible(m.arguments(i), specializedArgs(i))) &&
+                  // A parameter the base declares nullable or boxed (not a type variable) is never
+                  // bridged to an own primitive one: a `null` through the base would throw (#3229).
+                  !(!Modifier.isAbstract(rawMethod.modifier) && m.arguments.indices.exists(i =>
+                    !isReferenceAsmType(asmType(m.arguments(i))) && isReferenceAsmType(asmType(rawMethod.arguments(i))) &&
+                      !rawMethod.arguments(i).isInstanceOf[TypeVariableType]))
             )
           }
           // The override is the overload whose parameters are the substituted type

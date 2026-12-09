@@ -120,7 +120,7 @@ private[compiler] final class UnqualifiedMethodCallSupport(
     // The most specific overload can be an inherited private one; like `this.f(..)` (#2818),
     // resolve among the accessible members first, so E0013 stays only when nothing else applies.
     val methods0 =
-      if (methods00.length == 1 && !MemberAccess.isMemberAccessible(methods00(0), targetType)) {
+      if (methods00.nonEmpty && methods00.exists(m => !MemberAccess.isMemberAccessible(m, targetType))) {
         val accessible = MethodResolution.findMethods(targetType, node.name, params0, bodyContext.table,
           m => MemberAccess.isMemberAccessible(m, targetType))
         if (accessible.length > 0) accessible else methods00

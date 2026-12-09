@@ -413,7 +413,9 @@ private[compiler] final class MethodBodySupport(
             reportInaccessibleSuperConstructor(node, ctor)
           case (ctor, params, sources) =>
             reportThisBeforeDelegation(params, sources.toSeq)
-            val init = new Super(targetClass, ctor.getArgs, params, node.selfDelegation)
+            // Run the named arguments in written order (#2801), as `new A(...)` does.
+            val ordered = ArgumentHelpers.evaluateInWrittenOrder(node.superInits, ctor.argumentsWithDefaults.toSeq.map(_.name), params, context)
+            val init = new Super(targetClass, ctor.getArgs, ordered, node.selfDelegation)
             finishConstructorBody(constructor, init, node.block, context, if node.primary then node.primaryAssignments else 0)
         }
       if ArgumentHelpers.hasNamedArguments(node.superInits) then

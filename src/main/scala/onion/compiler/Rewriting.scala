@@ -752,8 +752,18 @@ class Rewriting(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Co
   }
 
   /** The CLI conversion kind for a parameter type, or None when unsupported. */
-  private def cliKindOf(typeRef: AST.TypeNode): Option[String] =
-    ScalarConversions.ofAst(dealiasForCli(typeRef)).map(_.tag)
+  private def cliKindOf(typeRef: AST.TypeNode): Option[String] = {
+    val t = dealiasForCli(typeRef)
+    // A `Char` and an optional `String?` flag read from the command line too (#2576): the raw
+    // text is already a `String?` (null when the flag is omitted), so `String?` needs no conversion.
+    if (t != null) t.desc match {
+      case AST.PrimitiveType(AST.KChar) => return Some("Char")
+      case AST.NullableType(inner @ (AST.ReferenceType("String", _) | AST.ReferenceType("java.lang.String", _))) =>
+        return Some("String")
+      case _ =>
+    }
+    ScalarConversions.ofAst(t).map(_.tag)
+  }
 
   /** The scalar kind of a type as written (record synthesis dealiases its components first). */
   private def scalarKindOf(typeRef: AST.TypeNode): Option[String] =
@@ -767,6 +777,7 @@ class Rewriting(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Co
     val cliType = AST.TypeNode(loc, AST.ReferenceType("onion.Cli", true), false)
     def parseViaCli(method: String): AST.Expression =
       AST.StaticMethodCall(loc, cliType, method, List(AST.StringLiteral(loc, paramName), raw))
+    if (kind == "Char") return parseViaCli("parseChar")
     ScalarConversions.byTag(kind) match {
       case Some(k) if !ScalarConversions.isIdentity(k) => parseViaCli(k.cliParseMethod)
       case _                                           => raw

@@ -239,9 +239,9 @@ class OverrideTargetNotFoundSpec extends AbstractShellSpec {
     }
   }
   describe("an override of a non-generic base method that differs by `?` or by boxing (#2896)") {
-    // Through a non-generic supertype, `k: Int?` for an inherited `k: Int` (or the reverse)
-    // is bridged, so it overrides whatever the return type. `k: JInteger` for `k: Int` is
-    // not bridged: it is an overload, so `override` on it is E0068, as in Java.
+    // RFC #3291: an override takes the base's parameter types exactly. `k: Int?` for an
+    // inherited `k: Int` (or the reverse), like `k: JInteger` for `k: Int`, is another
+    // method, so `override` on it is E0068, as in Java.
     def program(baseParam: String, subParam: String, ret: String) = {
       def body(who: String) = ret match
         case "void" => s"""who = "$who""""
@@ -273,8 +273,10 @@ class OverrideTargetNotFoundSpec extends AbstractShellSpec {
             |""".stripMargin,
         "BridgedOverride.on", Array())
 
-    it("runs `override def f(k: Int?): void` through the base type") {
-      assert(whoRuns("Int", "Int?", "void") == onion.tools.Shell.Success("Up"))
+    it("reports E0068, naming `f(Int): void`, for `override def f(k: Int?): void` over `f(k: Int): void`") {
+      val results = errors(program("Int", "Int?", "void"))
+      val e0068 = results.filter(_._1.contains("E0068")).map(_._2)
+      assert(e0068.exists(_.contains("f(Int): void")), s"got: $results")
     }
 
     // Row 10 (panel block 7 on #3051): a bridge from `f(Int?)` to `f(Int): void` would unbox,
@@ -288,12 +290,16 @@ class OverrideTargetNotFoundSpec extends AbstractShellSpec {
       assert(whoRuns("Int?", "Int", "String") == onion.tools.Shell.Failure(-1))
     }
 
-    it("runs `override def f(k: Int?): String` over `f(k: Int): String`") {
-      assert(whoRuns("Int", "Int?", "String") == onion.tools.Shell.Success("Up"))
+    it("reports E0068, naming `f(Int): String`, for `override def f(k: Int?): String` over `f(k: Int): String`") {
+      val results = errors(program("Int", "Int?", "String"))
+      val e0068 = results.filter(_._1.contains("E0068")).map(_._2)
+      assert(e0068.exists(_.contains("f(Int): String")), s"got: $results")
     }
 
-    it("runs `override def f(k: Int?): Int` over `f(k: Int): Int`") {
-      assert(whoRuns("Int", "Int?", "Int") == onion.tools.Shell.Success("Up"))
+    it("reports E0068, naming `f(Int): Int`, for `override def f(k: Int?): Int` over `f(k: Int): Int`") {
+      val results = errors(program("Int", "Int?", "Int"))
+      val e0068 = results.filter(_._1.contains("E0068")).map(_._2)
+      assert(e0068.exists(_.contains("f(Int): Int")), s"got: $results")
     }
 
     // The base declares both `f(k: Int)` and `f(k: Int?)`; `Up` overrides only the second.
@@ -332,14 +338,15 @@ class OverrideTargetNotFoundSpec extends AbstractShellSpec {
       assert(bothOverloads("String") == onion.tools.Shell.Success("Base.f(Int);Up.f(Int?);"))
     }
 
-    // An exact inherited slot that is only abstract (`I.f(Int)` beside `J.f(Int?)`) still
-    // needs the `?` bridge: nothing else fills it (panel block on #3051 at 2bcde1e).
-    def abstractExactSlot(second: String, ret: String): onion.tools.Shell.Result = {
+    // An exact inherited slot that is only abstract (`I.f(Int)` beside `J.f(Int?)`): the
+    // `f(Int?)` override implements `J.f` only, and no `?` bridge fills `I.f(Int)`, so the
+    // class is E0037 (RFC #3291; panel block on #3051 at 2bcde1e bridged it).
+    def abstractExactSlot(second: String, ret: String): Seq[Option[String]] = {
       val (secondDecl, conformsClause) = second match
         case "interface" => (s"interface J { def f(k: Int?): $ret }", "conforms I, J")
         case _ => (s"abstract class J { public: def this {} abstract def f(k: Int?): $ret }", "extends J conforms I")
       val body = if ret == "void" then "who = \"C\"" else "who = \"C\"; return \"C\""
-      shell.run(
+      errors(
         s"""
            |interface I { def f(k: Int): $ret }
            |$secondDecl
@@ -353,26 +360,28 @@ class OverrideTargetNotFoundSpec extends AbstractShellSpec {
            |public:
            |  static def main(args: String[]): String { val c = new C(); val i: I = c; i.f(1); return c.who }
            |}
-           |""".stripMargin,
-        "AbstractExactSlot.on", Array())
+           |""".stripMargin).map(_._1)
     }
 
-    it("bridges `f(k: Int?)` to an abstract interface `f(k: Int)` beside `J.f(k: Int?)` (String)") {
-      assert(abstractExactSlot("interface", "String") == onion.tools.Shell.Success("C"))
+    it("reports E0037: `override def f(k: Int?)` leaves an abstract interface `f(k: Int)` beside `J.f(k: Int?)` (String)") {
+      val codes = abstractExactSlot("interface", "String")
+      assert(codes.contains(Some("E0037")) && !codes.contains(Some("E0068")), s"got: $codes")
     }
 
-    it("bridges `f(k: Int?)` to an abstract interface `f(k: Int)` beside `J.f(k: Int?)` (void)") {
-      assert(abstractExactSlot("interface", "void") == onion.tools.Shell.Success("C"))
+    it("reports E0037: `override def f(k: Int?)` leaves an abstract interface `f(k: Int)` beside `J.f(k: Int?)` (void)") {
+      val codes = abstractExactSlot("interface", "void")
+      assert(codes.contains(Some("E0037")) && !codes.contains(Some("E0068")), s"got: $codes")
     }
 
-    it("bridges `f(k: Int?)` to an abstract interface `f(k: Int)` beside an abstract class's `f(k: Int?)`") {
-      assert(abstractExactSlot("abstract", "String") == onion.tools.Shell.Success("C"))
+    it("reports E0037: `override def f(k: Int?)` leaves an abstract interface `f(k: Int)` beside an abstract class's `f(k: Int?)`") {
+      val codes = abstractExactSlot("abstract", "String")
+      assert(codes.contains(Some("E0037")) && !codes.contains(Some("E0068")), s"got: $codes")
     }
 
-    // The class's own slot `f(Int?)` is inherited with a body, but the slot the bridge
-    // fills, `I.f(Int)`, is still abstract: the bridge is the only code for it
-    // (panel block on #3051 at 17ebd20).
-    def concreteOwnAbstractTarget(provider: String): onion.tools.Shell.Result = {
+    // The class's own slot `f(Int?)` is inherited with a body, but `I.f(Int)` is still
+    // abstract and no `?` bridge fills it, so the class is E0037 (RFC #3291; panel block
+    // on #3051 at 17ebd20 bridged it).
+    def concreteOwnAbstractTarget(provider: String): Seq[Option[String]] = {
       val (decls, header) = provider match
         case "class" =>
           ("""interface I { def f(k: Int): String }
@@ -392,7 +401,7 @@ class OverrideTargetNotFoundSpec extends AbstractShellSpec {
              |  abstract def f(k: Int): String
              |}""".stripMargin, "extends A conforms J")
       val call = if provider == "abstract" then "val a: A = new D(); return a.f(1)" else "val i: I = new D(); return i.f(1)"
-      shell.run(
+      errors(
         s"""
            |$decls
            |class D $header {
@@ -404,24 +413,25 @@ class OverrideTargetNotFoundSpec extends AbstractShellSpec {
            |public:
            |  static def main(args: String[]): String { $call }
            |}
-           |""".stripMargin,
-        "ConcreteOwnAbstractTarget.on", Array())
+           |""".stripMargin).map(_._1)
     }
 
-    it("bridges to an abstract `I.f(k: Int)` when `f(k: Int?)` is inherited from a class") {
-      assert(concreteOwnAbstractTarget("class") == onion.tools.Shell.Success("D"))
+    it("reports E0037 for an abstract `I.f(k: Int)` when `f(k: Int?)` is inherited from a class") {
+      val codes = concreteOwnAbstractTarget("class")
+      assert(codes.contains(Some("E0037")) && !codes.contains(Some("E0068")), s"got: $codes")
     }
 
-    it("bridges to an abstract `I.f(k: Int)` when `f(k: Int?)` is an interface default") {
-      assert(concreteOwnAbstractTarget("default") == onion.tools.Shell.Success("D"))
+    it("reports E0037 for an abstract `I.f(k: Int)` when `f(k: Int?)` is an interface default") {
+      val codes = concreteOwnAbstractTarget("default")
+      assert(codes.contains(Some("E0037")) && !codes.contains(Some("E0068")), s"got: $codes")
     }
 
-    it("bridges to an abstract class's `f(k: Int)` when `f(k: Int?)` is an interface default") {
-      assert(concreteOwnAbstractTarget("abstract") == onion.tools.Shell.Success("D"))
+    it("reports E0037 for an abstract class's `f(k: Int)` when `f(k: Int?)` is an interface default") {
+      val codes = concreteOwnAbstractTarget("abstract")
+      assert(codes.contains(Some("E0037")) && !codes.contains(Some("E0068")), s"got: $codes")
     }
 
-    // A chain of `?` overrides: `B`'s bridge and its `f(Int?)` are one method, so `C`
-    // overriding either one overrides both (panel block 5 on #3051 at 1218324).
+    // A chain of `?`-different methods: with RFC #3291 `override` on either link is E0068.
     def chain(aParam: String, bParam: String, cParam: String): onion.tools.Shell.Result =
       shell.run(
         s"""
@@ -439,16 +449,17 @@ class OverrideTargetNotFoundSpec extends AbstractShellSpec {
            |""".stripMargin,
         "BridgeChain.on", Array())
 
-    // #3267: `C.f(Int)` must not take over `B.f(Int?)`: a `null` through `B` would reach the
-    // unboxing `C.f(Int)` and throw. A call through `B` with an `Int?` runs `B.f`.
-    it("keeps `B.f(Int?)` for an `Int?` call in a chain `f(Int)`, `f(Int?)`, `f(Int)`") {
-      assert(chain("Int", "Int?", "Int") == onion.tools.Shell.Success("CCCBB"))
+    it("reports E0068 for a chain `f(Int)`, `f(Int?)`, `f(Int)`: the middle method widens `Int`") {
+      assert(chain("Int", "Int?", "Int") == onion.tools.Shell.Failure(-1))
     }
 
-    it("lets a null through `B` reach `B.f` in a chain `f(Int)`, `f(Int?)`, `f(Int)`") {
+    // #3267: `C.f(Int)` must not take over `B.f(Int?)`: a `null` through `B` would reach the
+    // unboxing `C.f(Int)` and throw. With an unmarked `B.f(Int?)` (an overload), `C` overrides
+    // `A.f(Int)` only, and a `null` through `B` runs `B.f`.
+    it("lets a null through `B` reach an unmarked `B.f(Int?)` in a chain `f(Int)`, `f(Int?)`, `override f(Int)`") {
       val r = shell.run(
         """class A { public: def this {} def f(k: Int): String = "A" }
-          |class B extends A { public: def this {} override def f(k: Int?): String = "B" }
+          |class B extends A { public: def this {} def f(k: Int?): String = "B" }
           |class C extends B { public: def this {} override def f(k: Int): String = "C" }
           |def main(args: String[]): Int {
           |  val b: B = new C()
@@ -462,9 +473,9 @@ class OverrideTargetNotFoundSpec extends AbstractShellSpec {
       assert(chain("Int?", "Int", "Int?") == onion.tools.Shell.Failure(-1))
     }
 
-    // Differing only by `?` is the same slot, `override` or not: `override` is a check and
-    // never decides which method runs (panel block 6 on #3051). Before, an unmarked `void`
-    // or primitive-return method stayed an overload while a reference return overrode.
+    // RFC #3291: differing only by `?` is another method, `override` or not, so an unmarked
+    // `dec(k: Int?)` is an overload: an `Int` argument picks the base's exact `dec(Int)`
+    // through `Up` and through `Base` alike (W0030 says so at compile time).
     def unmarked(baseParam: String, subParam: String, ret: String): onion.tools.Shell.Result = {
       def body(who: String) = if ret == "void" then s"""{ who = who + "$who" }""" else s"""{ who = who + "$who"; return "$who" }"""
       shell.run(
@@ -483,12 +494,12 @@ class OverrideTargetNotFoundSpec extends AbstractShellSpec {
         "UnmarkedOverride.on", Array())
     }
 
-    it("runs an unmarked `f(k: Int?): void` beside a concrete base `f(k: Int)`") {
-      assert(unmarked("Int", "Int?", "void") == onion.tools.Shell.Success("UpUp"))
+    it("runs the base's `f(k: Int)` for an unmarked `f(k: Int?): void` overload, through either type") {
+      assert(unmarked("Int", "Int?", "void") == onion.tools.Shell.Success("BaseBase"))
     }
 
-    it("runs an unmarked `f(k: Int?): String` beside a concrete base `f(k: Int)`") {
-      assert(unmarked("Int", "Int?", "String") == onion.tools.Shell.Success("UpUp"))
+    it("runs the base's `f(k: Int)` for an unmarked `f(k: Int?): String` overload, through either type") {
+      assert(unmarked("Int", "Int?", "String") == onion.tools.Shell.Success("BaseBase"))
     }
 
     // #3053: a bridge would unbox, so a `null` through the base threw; it stays an overload.
@@ -496,7 +507,7 @@ class OverrideTargetNotFoundSpec extends AbstractShellSpec {
       assert(unmarked("Int?", "Int", "String") == onion.tools.Shell.Success("UpBase"))
     }
 
-    it("runs an unmarked `handle(code: Int?)` for an interface default `handle(code: Int)`") {
+    it("runs the interface default `handle(code: Int)` beside an unmarked `handle(code: Int?)` overload") {
       val result = shell.run(
         """
           |interface H { def handle(code: Int): String = "default" }
@@ -507,26 +518,27 @@ class OverrideTargetNotFoundSpec extends AbstractShellSpec {
           |}
           |""".stripMargin,
         "UnmarkedDefault.on", Array())
-      assert(result == onion.tools.Shell.Success("Mine"))
+      assert(result == onion.tools.Shell.Success("default"))
     }
 
     // A `?` bridge over a final method made the JVM reject the class (panel block 6 on #3051).
-    it("reports E0039 for `override def f(k: Int?)` over a final `f(k: Int)`") {
+    // With RFC #3291 there is no `?` override at all: `override` is E0068, not E0039.
+    it("reports E0068, not E0039, for `override def f(k: Int?)` over a final `f(k: Int)`") {
       val results = errors(
         """
           |class A { public: def this {} final def f(k: Int): void { println("A") } }
           |class B extends A { public: def this {} override def f(k: Int?): void { println("B") } }
           |""".stripMargin)
-      assert(results.map(_._1).contains(Some("E0039")), s"got: $results")
+      assert(results.map(_._1).contains(Some("E0068")) && !results.map(_._1).contains(Some("E0039")), s"got: $results")
     }
 
-    it("reports E0039 for an unmarked `f(k: Int?): String` beside a final `f(k: Int): String`") {
+    it("compiles an unmarked `f(k: Int?): String` beside a final `f(k: Int): String` as an overload") {
       val results = errors(
         """
           |class A { public: def this {} final def f(k: Int): String = "A" }
           |class B extends A { public: def this {} def f(k: Int?): String = "B" }
           |""".stripMargin)
-      assert(results.map(_._1).contains(Some("E0039")), s"got: $results")
+      assert(results.isEmpty, s"got: $results")
     }
 
     // Row 10: an own `f(Int)` beside an inherited final `f(Int?): void` is an overload, not
@@ -558,12 +570,12 @@ class OverrideTargetNotFoundSpec extends AbstractShellSpec {
       assert(result == onion.tools.Shell.Success("BA"), s"got: $result")
     }
 
-    it("reports E0039 for `setDaemon(on: Boolean?)` over the final JDK `Thread.setDaemon`") {
+    it("reports E0068, not E0039, for `override def setDaemon(on: Boolean?)` over the final JDK `Thread.setDaemon`") {
       val results = errors(
         """
           |class T extends Thread { public: def this {} override def setDaemon(on: Boolean?): void {} }
           |""".stripMargin)
-      assert(results.map(_._1).contains(Some("E0039")), s"got: $results")
+      assert(results.map(_._1).contains(Some("E0068")) && !results.map(_._1).contains(Some("E0039")), s"got: $results")
     }
 
     // The hint shows the base signature at the subclass's type arguments: following it
@@ -619,22 +631,18 @@ class OverrideTargetNotFoundSpec extends AbstractShellSpec {
   }
 
   // Panel block 7 on #3051 at d19ac02. Rows 10 and 11 of #2896's table.
-  describe("an own `f(Int)` beside an inherited `f(Int?)`, and `super` through a `?` bridge") {
-    def w29(src: String): Seq[String] = {
-      val config = onion.compiler.CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = onion.compiler.WarningLevel.On)
-      new OnionCompiler(config).compileDetailed(Seq(new StreamInputSource(() => new StringReader(src), "W29.on")))
-        .diagnostics.warnings.filter(_.category.code == "W0029").map(_.message)
-    }
-
-    // Row 11: `super.f(x)` in `C` reaches `B.f(Int?)`, which fills `A.f(Int)`'s slot with a
+  describe("an own `f(Int)` beside an inherited `f(Int?)`, and `super` beside a `?` overload") {
+    // Row 11: `super.f(x)` in `C` reached `B.f(Int?)`, which filled `A.f(Int)`'s slot with a
     // bridge. Calling the slot ran the bridge, which dispatched back into `C`: a stack overflow.
+    // With RFC #3291 `B.f(Int?)` is an overload (no bridge), so `super.f(x)` with an `Int`
+    // runs `A.f(Int)` exactly once.
     def superThroughBridge(ret: String): onion.tools.Shell.Result = {
       def tail(call: String) = if ret == "void" then call else s"return $call"
       def leaf(who: String) = if ret == "void" then s"""who = who + "$who"""" else s"""who = who + "$who"; return "$who""""
       shell.run(
         s"""
            |class A { public: var who: String; def this { who = "" } def f(x: Int): $ret { ${leaf("A")} } }
-           |class B extends A { public: def this {} override def f(x: Int?): $ret { who = who + "B"; ${tail("super.f(1)")} } }
+           |class B extends A { public: def this {} def f(x: Int?): $ret { who = who + "B"; ${tail("super.f(1)")} } }
            |class C extends B { public: def this {} override def f(x: Int): $ret { who = who + "C"; ${tail("super.f(x)")} } }
            |class Test {
            |public:
@@ -644,12 +652,12 @@ class OverrideTargetNotFoundSpec extends AbstractShellSpec {
         "SuperBridge.on", Array())
     }
 
-    it("runs the superclass's `?` override for `super.f(x)` (void)") {
-      assert(superThroughBridge("void") == onion.tools.Shell.Success("CBA"))
+    it("runs `A.f(Int)` for `super.f(x)` beside an unmarked `B.f(Int?)` overload (void)") {
+      assert(superThroughBridge("void") == onion.tools.Shell.Success("CA"))
     }
 
-    it("runs the superclass's `?` override for `super.f(x)` (String)") {
-      assert(superThroughBridge("String") == onion.tools.Shell.Success("CBA"))
+    it("runs `A.f(Int)` for `super.f(x)` beside an unmarked `B.f(Int?)` overload (String)") {
+      assert(superThroughBridge("String") == onion.tools.Shell.Success("CA"))
     }
 
     // Row 10: a bridge from `f(Int?)` to an own `f(Int)` would unbox, and a `null` through
@@ -717,34 +725,30 @@ class OverrideTargetNotFoundSpec extends AbstractShellSpec {
       assert(result == onion.tools.Shell.Success("Base"))
     }
 
-    // An unmarked method that takes over a `?`-different base method changes what a call
-    // through the base runs, with nothing in the source to say so: W0029.
-    it("warns W0029 for an unmarked `dec(k: Int?)` beside a concrete `dec(k: Int)`") {
-      val ws = w29(
+    // An unmarked method that differs from a base method only by `?` looks like an override
+    // but is an overload: a call through the base runs the base method. W0029 is retired
+    // into W0030 (RFC #3291).
+    it("warns W0030 for an unmarked `dec(k: Int?)` beside a concrete `dec(k: Int)`") {
+      val ws = w30(
         """
           |class Base { public: def this {} def dec(k: Int): void {} }
           |class Up extends Base { public: def this {} def dec(k: Int?): void {} }
           |""".stripMargin)
-      assert(ws.length == 1 && ws.head.contains("dec(Int): void") && ws.head.contains("override"), s"got: $ws")
+      assert(ws.length == 1 && ws.head.contains("dec(Int)") && ws.head.contains("Base"), s"got: $ws")
     }
 
-    it("does not warn W0029 with `override`, for an overload, or for an exact signature") {
-      val marked = w29(
-        """
-          |class Base { public: def this {} def dec(k: Int): void {} }
-          |class Up extends Base { public: def this {} override def dec(k: Int?): void {} }
-          |""".stripMargin)
-      val overload = w29(
-        """
-          |class Base { public: def this {} def f(k: Int?): void {} }
-          |class Up extends Base { public: def this {} def f(k: Int): void {} }
-          |""".stripMargin)
-      val exact = w29(
+    it("does not warn W0030 for an exact signature or an unrelated parameter type") {
+      val exact = w30(
         """
           |class Base { public: def this {} def dec(k: Int): void {} }
           |class Up extends Base { public: def this {} def dec(k: Int): void {} }
           |""".stripMargin)
-      assert(marked.isEmpty && overload.isEmpty && exact.isEmpty, s"got: $marked / $overload / $exact")
+      val unrelated = w30(
+        """
+          |class Base { public: def this {} def dec(k: Int): void {} }
+          |class Up extends Base { public: def this {} def dec(k: String): void {} }
+          |""".stripMargin)
+      assert(exact.isEmpty && unrelated.isEmpty, s"got: $exact / $unrelated")
     }
 
     // Panel block on #3227 at 43e4b8f: an unmarked `dec(k: Int): String` beside a concrete
@@ -767,7 +771,7 @@ class OverrideTargetNotFoundSpec extends AbstractShellSpec {
              |class Base { public: def this {} def dec(k: Int?): $ret $body }
              |class Up extends Base { public: def this {} def dec(k: Int): $ret $body }
              |""".stripMargin)
-        assert(ws.length == 1 && ws.head.contains(s"dec(Int?): $ret") && ws.head.contains("Base"), s"$ret: got: $ws")
+        assert(ws.length == 1 && ws.head.contains("dec(Int?)") && ws.head.contains("Base"), s"$ret: got: $ws")
     }
 
     it("runs the base method for `b.dec(1)` through the base, as W0030 says") {
@@ -784,7 +788,7 @@ class OverrideTargetNotFoundSpec extends AbstractShellSpec {
       assert(result == onion.tools.Shell.Success("BaseUpBase"))
     }
 
-    it("does not warn W0030 with a nullable parameter, beside an own `f(k: Int?)`, over a final base, or in the reverse direction") {
+    it("does not warn W0030 for an exact override, beside an own `f(k: Int?)`, or over a final base") {
       val overrides = w30(
         """
           |class Base { public: def this {} def f(k: Int?): String = "Base" }
@@ -800,18 +804,35 @@ class OverrideTargetNotFoundSpec extends AbstractShellSpec {
           |class Base { public: def this {} final def f(k: Int?): String = "Base" }
           |class Up extends Base { public: def this {} def f(k: Int): String = "Up" }
           |""".stripMargin)
-      val reverse = w30(
+      assert(overrides.isEmpty && sibling.isEmpty && finalBase.isEmpty,
+        s"got: $overrides / $sibling / $finalBase")
+    }
+
+    // RFC #3291: the reverse direction and boxing warn too.
+    it("warns W0030 for an unmarked `f(k: Int?)` or `f(k: JInteger)` beside a concrete `f(k: Int)`") {
+      for p <- Seq("Int?", "JInteger") do
+        val ws = w30(
+          s"""
+             |class Base { public: def this {} def f(k: Int): String = "Base" }
+             |class Up extends Base { public: def this {} def f(k: $p): String = "Up" }
+             |""".stripMargin)
+        assert(ws.length == 1 && ws.head.contains("f(Int)") && ws.head.contains("Base"), s"$p: got: $ws")
+    }
+
+    it("maps `--Wno W0029` to W0030") {
+      val config = onion.compiler.CompilerConfig(Seq("."), null, "UTF-8", "", 10,
+        warningLevel = onion.compiler.WarningLevel.On, suppressedWarnings = onion.compiler.WarningCategory.fromString("W0029").toSet)
+      val ws = new OnionCompiler(config).compileDetailed(Seq(new StreamInputSource(() => new StringReader(
         """
           |class Base { public: def this {} def f(k: Int): String = "Base" }
           |class Up extends Base { public: def this {} def f(k: Int?): String = "Up" }
-          |""".stripMargin)
-      assert(overrides.isEmpty && sibling.isEmpty && finalBase.isEmpty && reverse.isEmpty,
-        s"got: $overrides / $sibling / $finalBase / $reverse")
+          |""".stripMargin), "W29.on"))).diagnostics.warnings.map(_.category.code)
+      assert(!ws.contains("W0030"), s"got: $ws")
     }
 
     // Panel block 8 on #3051 at a2d2e98.
-    it("does not warn W0029 when the class also declares the base's exact `f(k: Int)`") {
-      val ws = w29(
+    it("does not warn W0030 when the class also declares the base's exact `f(k: Int)`") {
+      val ws = w30(
         """
           |class Base { public: def this {} def f(k: Int): void {} }
           |class Up extends Base {
@@ -824,11 +845,11 @@ class OverrideTargetNotFoundSpec extends AbstractShellSpec {
       assert(ws.isEmpty, s"got: $ws")
     }
 
-    it("keeps a `null` through a middle `f(k: Int?)` away from a subclass's `f(k: Int): void`") {
+    it("keeps a `null` through an unmarked middle `f(k: Int?)` away from a subclass's `f(k: Int): void`") {
       val result = shell.run(
         """
           |class Base { public: var who: String = ""; def this {} def f(k: Int): void { who = who + "Base" } }
-          |class Mid extends Base { public: def this {} override def f(k: Int?): void { who = who + "Mid" } }
+          |class Mid extends Base { public: def this {} def f(k: Int?): void { who = who + "Mid" } }
           |class Sub extends Mid { public: def this {} override def f(k: Int): void { who = who + "Sub" } }
           |class Test {
           |public:
@@ -844,11 +865,11 @@ class OverrideTargetNotFoundSpec extends AbstractShellSpec {
       assert(result == onion.tools.Shell.Success("MidSubMid"))
     }
 
-    it("fills an omitted argument of `super.f(x)` through a `?` bridge with the resolved method's default") {
+    it("fills an omitted argument of `super.f(x)` with the resolved `A.f(Int)`'s default beside an unmarked `B.f(Int?)`") {
       val result = shell.run(
         """
           |class A { public: def this {} def f(x: Int, y: Int = 5): String = "A" + x + "," + y }
-          |class B extends A { public: def this {} override def f(x: Int?, y: Int = 6): String = "B" + x + "," + y }
+          |class B extends A { public: def this {} def f(x: Int?, y: Int = 6): String = "B" + x + "," + y }
           |class C extends B {
           |public:
           |  def this {}
@@ -860,7 +881,7 @@ class OverrideTargetNotFoundSpec extends AbstractShellSpec {
           |}
           |""".stripMargin,
         "SuperDefaultThroughBridge.on", Array())
-      assert(result == onion.tools.Shell.Success("CB1,5|B1,9"))
+      assert(result == onion.tools.Shell.Success("CA1,5|A1,9"))
     }
   }
 }

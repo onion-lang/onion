@@ -7,7 +7,8 @@ import java.io.StringReader
   * has the boxed class (`n(x: Int)` for `n(x: JInteger)`), or the reverse, is an overload: no
   * bridge joins the two (#2896's row 5). A concrete class with no other implementation is
   * E0037 at compile time, not `AbstractMethodError` at the call (#2922). A generic supertype
-  * (`G[JInteger]` with `n(x: T)`) and a parameter that differs only by `?` are still bridged. */
+  * (`G[JInteger]` with `n(x: T)`) is still bridged; a parameter that differs only by `?` is
+  * another method too, so it is E0037 as well (RFC #3291). */
 class BoxedAbstractImplementationSpec extends AbstractShellSpec {
   private def outcome(src: String): (Seq[String], String) = {
     val buf = new java.io.ByteArrayOutputStream()
@@ -117,8 +118,8 @@ class BoxedAbstractImplementationSpec extends AbstractShellSpec {
           |""".stripMargin, "int 4")
     }
 
-    it("bridges n(Int?) for an interface's n(Int)") {
-      prints(
+    it("is E0037 for n(Int?) beside an interface's n(Int): `?` is not bridged (RFC #3291)") {
+      rejects(
         """interface I { def n(x: Int): String }
           |class C conforms I {
           |public:
@@ -127,7 +128,7 @@ class BoxedAbstractImplementationSpec extends AbstractShellSpec {
           |}
           |val i: I = new C
           |println(i.n(4))
-          |""".stripMargin, "nullable 4")
+          |""".stripMargin, "n(Int?)", "n(Int)")
     }
 
     it("accepts n(Int) when an exact n(JInteger) implements the interface") {

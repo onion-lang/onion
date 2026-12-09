@@ -2073,8 +2073,7 @@ pass reports it yet -- it can never actually appear in a build log.
 | `W0026` | a contract clause is not enforced at run time by `--contracts runtime`, with the reason (a warning, so a clause that is not guarded is never silent) |
 | `W0027` | the contract of a method is trusted, not verified (`@Trusted`): its body is not checked and callers rely on it; each use is listed |
 | `W0028` | a method can break its `ensures`: the solver found values for which the body ends with the clause false |
-| `W0029` | a method without `override` overrides an inherited method that differs from it only by `?` (`dec(k: Int?)` beside `Base.dec(k: Int)`), so a call through the base type runs it. Add `override`, or rename it to keep a separate method |
-| `W0030` | a method without `override` looks like an override of an inherited method that differs from it only by `?`, but is an overload (`dec(k: Int)` beside `Base.dec(k: Int?)`), so a call through the base type runs the base method. Make the parameter nullable (`Int?`) to override, or rename it to keep a separate method |
+| `W0030` | a method without `override` differs from an inherited concrete method only by `?` or boxing (`dec(k: Int?)` beside `Base.dec(k: Int)`, or the reverse), so it is a separate overload and a call through the base type runs the base method. An override takes the base's parameter types exactly: add `override` with them (`override def dec(k: Int)`), or rename the method to keep a separate one |
 | `W0031` | a wildcard import (`import { totally.nonexistent.pkg.* }`) names a package that holds no class in the JDK, on the classpath or in the sources. Check the spelling, or add the jar to the classpath. |
 
 ## Every diagnostic code

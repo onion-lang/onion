@@ -3,7 +3,8 @@ package onion.compiler.tools
 import onion.compiler.{CompilationOutcome, CompilerConfig, OnionCompiler, StreamInputSource}
 import java.io.StringReader
 
-/** An inherited method that differs from an interface slot only by `?` is bridged (#3198). */
+/** An inherited method that differs from an interface slot only by `?` is another method,
+  * not an implementation: E0037 (RFC #3291; #3198 bridged it). */
 class InheritedQuestionImplementationSpec extends AbstractShellSpec {
   private def outcome(src: String): (Seq[String], String) = {
     val buf = new java.io.ByteArrayOutputStream()
@@ -35,21 +36,15 @@ class InheritedQuestionImplementationSpec extends AbstractShellSpec {
     assert(out.contains(written) && out.contains(wanted), s"expected '$written' and '$wanted' in the hint, got:\n$out")
   }
 
-  private def prints(src: String, expected: String): Unit = {
-    val (codes, out) = outcome(src)
-    assert(codes.isEmpty, s"expected no compile error, got $codes\n$out")
-    assert(out.contains(expected), s"expected '$expected' in output, got:\n$out")
-  }
-
-  describe("an inherited method that differs only by ? implements an interface slot (#3198)") {
-    it("runs the inherited n(Int?) through the interface's n(Int)") {
-      prints(
+  describe("an inherited method that differs only by ? does not implement an interface slot (RFC #3291)") {
+    it("reports E0037 for an inherited n(Int?) beside the interface's n(Int)") {
+      rejects(
         """interface I { def n(x: Int): String }
           |class B { public: def this {} def n(x: Int?): String = "nb " + x }
           |class C extends B conforms I { public: def this {} }
           |val i: I = new C
           |println(i.n(4))
-          |""".stripMargin, "nb 4")
+          |""".stripMargin, "n(Int?)", "n(Int)")
     }
   }
 }

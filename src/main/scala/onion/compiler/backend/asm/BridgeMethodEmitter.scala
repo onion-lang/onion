@@ -164,10 +164,15 @@ final class BridgeMethodEmitter(private val codegen: AsmCodeGeneration) {
   ): Option[TypedAST.Method] =
     var sup: TypedAST.ClassType = if classDef.isInterface then null else classDef.superClass
     while sup != null do
+      // A generic superclass's method is seen at its type arguments: `Base[JInteger].n(x: U)`
+      // is `n(x: JInteger)` here (#3216).
+      val supSubst: Map[String, TypedAST.Type] = sup match
+        case applied: AppliedClassType => applied.raw.typeParameters.map(_.name).zip(applied.typeArguments).toMap
+        case _ => Map.empty
       val hit = rawOf(sup).methods.find { m =>
         m.name == slot.name && isVisibleInstance(m) &&
           m.arguments.length == args.length &&
-          m.arguments.indices.forall(i => plain(m.arguments(i)).name == plain(args(i)).name)
+          m.arguments.indices.forall(i => plain(substituteTypeVars(m.arguments(i), supSubst)).name == plain(args(i)).name)
       }
       // The nearest match decides, even an abstract one: it hides any farther body.
       if hit.isDefined then

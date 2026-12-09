@@ -1109,7 +1109,20 @@ public class JJOnionParser implements Parser {
       try {
         AST.Expression expr = exprParser.term();
         // A call left over after the term, as `(2)` in `#{ (1)(2) }`, is an error (#3166)
-        { int left = exprParser.getToken(1).kind; if (left != EOF && left != COMMA && left != EOL) throw new ParseException("Unexpected input in string interpolation"); }
+        // `,width` after the term pads it (#3207); anything else left over is an error (#3166)
+        int left = exprParser.getToken(1).kind;
+        int width = 0;
+        if (left == COMMA) {
+          int at = 2;
+          boolean neg = exprParser.getToken(at).kind == MINUS;
+          if (neg) at++;
+          Token num = exprParser.getToken(at);
+          if (num.kind != INTEGER) throw new ParseException("Unexpected input in string interpolation");
+          width = OnionParser.interpolationWidth(num.image, neg);
+          left = exprParser.getToken(at + 1).kind;
+        }
+        if (left != EOF && left != EOL) throw new ParseException("Unexpected input in string interpolation");
+        expr = OnionParser.withWidth(expr, width);
         needsBodyRewrite |= exprParser.needsBodyRewrite;
         append(expressions, expr);
       } catch (Exception e) {
@@ -1181,7 +1194,20 @@ public class JJOnionParser implements Parser {
       try {
         AST.Expression expr = exprParser.term();
         // A call left over after the term, as `(2)` in `#{ (1)(2) }`, is an error (#3166)
-        { int left = exprParser.getToken(1).kind; if (left != EOF && left != COMMA && left != EOL) throw new ParseException("Unexpected input in string interpolation"); }
+        // `,width` after the term pads it (#3207); anything else left over is an error (#3166)
+        int left = exprParser.getToken(1).kind;
+        int width = 0;
+        if (left == COMMA) {
+          int at = 2;
+          boolean neg = exprParser.getToken(at).kind == MINUS;
+          if (neg) at++;
+          Token num = exprParser.getToken(at);
+          if (num.kind != INTEGER) throw new ParseException("Unexpected input in string interpolation");
+          width = OnionParser.interpolationWidth(num.image, neg);
+          left = exprParser.getToken(at + 1).kind;
+        }
+        if (left != EOF && left != EOL) throw new ParseException("Unexpected input in string interpolation");
+        expr = OnionParser.withWidth(expr, width);
         needsBodyRewrite |= exprParser.needsBodyRewrite;
         append(expressions, expr);
       } catch (Exception e) {

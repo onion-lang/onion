@@ -21,3 +21,28 @@ class CliCharOptionalStringSpec extends AbstractShellSpec {
     }
   }
 }
+
+/** `main(mode: Mode = Mode::FAST)` reads an enum of the same file from the command line (#2576). */
+class CliEnumParameterSpec extends AbstractShellSpec {
+  private def run(args: String*) =
+    shell.run(
+      """enum Mode { FAST, SLOW }
+        |def main(mode: Mode = Mode::FAST): void {
+        |  val ok: Boolean = mode == Mode::SLOW
+        |  IO::println(mode)
+        |}
+        |""".stripMargin, "None", args.toArray)
+
+  describe("auto-CLI enum parameter") {
+    it("compiles and binds its default") {
+      assert(run().isInstanceOf[Shell.Success])
+    }
+    it("reads a constant name, without regard to case") {
+      assert(run("--mode", "slow").isInstanceOf[Shell.Success])
+    }
+    it("is still E0094 for a class that is not an enum of the file") {
+      val r = shell.run("class Foo { }\ndef main(f: Foo): void { }\n", "None", Array[String]())
+      assert(r == Shell.Failure(-1))
+    }
+  }
+}

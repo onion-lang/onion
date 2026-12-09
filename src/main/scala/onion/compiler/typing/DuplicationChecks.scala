@@ -344,7 +344,7 @@ private[compiler] object DuplicationChecks {
         clazz.methods.exists(o => (o ne impl) && o.name == impl.name && !Modifier.isStatic(o.modifier) &&
           o.arguments.length == impl.arguments.length && c.exact.contains(erasedParamDescriptor(o.arguments)))
       def bridged(c: BaseContract): Boolean =
-        if c.viaBridge then c.patterns.exists(implPattern.overlaps)
+        if c.viaBridge then c.patterns.exists(implPattern.overlaps) && !(c.concrete && unboxesDeclared(impl.arguments, c.args))
         else questionOnly(c.plainNames, c.returnType, c.args, c.concrete, impl)
       val overridesSomething = candidates.exists(c =>
         c.exact.contains(implExact) || (bridged(c) && !exactSibling(c)))
@@ -404,6 +404,12 @@ private[compiler] object DuplicationChecks {
   ): Boolean =
     basePlainNames == plainNames(impl.arguments) && bridgeableReturn(baseReturn, impl.returnType) &&
       !(baseConcrete && unboxes(impl.arguments, baseArgs))
+
+  // `unboxes`, for a generic base: only a parameter the base declares as a nullable or boxed type
+  // counts, not one that is a type variable (`G[JInteger].n(x: T)` over `n(x: Int)` is bridged
+  // on purpose, #2559). Through the base a `null` would reach the primitive and throw (#3229).
+  private def unboxesDeclared(own: Array[Type], inherited: Array[Type]): Boolean =
+    own.indices.exists(i => isPrimitiveJvm(own(i)) && !isPrimitiveJvm(inherited(i)) && !inherited(i).isInstanceOf[TypeVariableType])
 
   private def unboxes(own: Array[Type], inherited: Array[Type]): Boolean =
     own.indices.exists(i => isPrimitiveJvm(own(i)) && !isPrimitiveJvm(inherited(i)))

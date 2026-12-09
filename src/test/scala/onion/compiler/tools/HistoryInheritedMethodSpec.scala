@@ -325,10 +325,11 @@ class HistoryInheritedMethodSpec extends AnyFunSpec {
     assert(o.errors == Seq("E0109"), o.toString)
   }
 
-  it("accepts an override that calls a `super` method that only raises the field") {
+  // #2960: `n = n + 2` can wrap, and nothing proves it through `super`, so W0024 says so (no error).
+  it("warns W0024, not an error, for an override that calls a `super` method that only raises the field") {
     val o = compile(program("def bump(): void { n = n + 2 }", "override def bump(): void { super.bump() }"))
     assert(o.errors.isEmpty, o.toString)
-    assert(o.w24.isEmpty, o.toString)
+    assert(o.w24.exists(m => m.contains("Base.bump") && m.contains("super.bump")), o.toString)
   }
 
   it("warns W0024 for a `super` method whose write the syntax does not settle, without saying it is not overridden") {
@@ -423,6 +424,28 @@ class HistoryInheritedMethodSpec extends AnyFunSpec {
       val o = compile(program("def dec(k: Int): void { n = n - 1 }", "def dec(k: Long): void { }"))
       assert(o.errors == Seq("E0109"), o.toString)
       assert(o.messages.exists(m => m.contains("Base") && m.contains("dec")), o.toString)
+    }
+
+    // #2960: an override that only calls `super.inc()` runs `Base.inc`'s `n = n + 1`, which can wrap.
+    it("warns W0024 when an override reaches a raising write through super") {
+      val src =
+        """class Base {
+          |protected:
+          |  var n: Int
+          |public:
+          |  def this { n = 10 }
+          |  def inc(): void { n = n + 1 }
+          |  def get(): Int = n
+          |}
+          |class Up extends Base {
+          |  history n >= old(n)
+          |public:
+          |  def this { }
+          |  override def inc(): void { super.inc() }
+          |}
+          |val u = new Up(); u.inc(); println(u.get())""".stripMargin
+      val o = compile(src)
+      assert(o.w24.nonEmpty, o.toString)
     }
 
     // #2897: a primitive against its box is two JVM methods too, so `dec(Int)` does not hide

@@ -2127,6 +2127,8 @@ Colls::sortedBy(people) { p -> p.age() }
 // List/Iterable/arrays: xs.map { x -> x * 2 }.filter { x -> x > 0 }
 ```
 
+Write the pipeline form, `xs.map { }`. `Colls::map(xs, f)` is the function underneath it: on a `List` they are the same call, so the static spelling adds nothing. Factories with no pipeline twin (`listOf`, `mutableListOf`, `range`, `toList`) stay as shown.
+
 ### More factories: sets, maps, and empty collections
 
 ```onion

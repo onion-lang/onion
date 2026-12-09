@@ -401,6 +401,9 @@ class ExtensionOverloadLambdaSpec extends AbstractShellSpec {
           // The exact-type and typed-lambda advice does not apply to this tie.
           assert(!errs.head.message.contains("5L"), errs.head.message)
           assert(!errs.head.message.contains("Callable"), errs.head.message)
+          // A function type reads as written and the container is not the internal `Extension.String` (#2475).
+          assert(!errs.head.message.contains("Function1["), errs.head.message)
+          assert(!errs.head.message.contains("Extension."), errs.head.message)
         case other => fail(s"expected E0006, got $other")
       }
     }

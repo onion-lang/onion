@@ -1545,11 +1545,18 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
         }
         eols()
         expect(K.RPAREN)
-        eols()
-        expect(K.ARROW)
-        eols()
-        val r = returnType()
-        core = AST.FunctionType(fargs.toList, r.desc)
+        // `(Int -> Int)?` / `(Int -> Int)[]`: a grouped function type, as in the grammar.
+        val grouped = fargs.size == 1 && fargs.head.isInstanceOf[AST.FunctionType] &&
+          (kind(1) == K.QUESTION || ((kind(1) == K.LBRACKET || kind(1) == K.SAFE_INDEX) && kind(2) == K.RBRACKET))
+        if (grouped) {
+          core = fargs.head
+        } else {
+          eols()
+          expect(K.ARROW)
+          eols()
+          val r = returnType()
+          core = AST.FunctionType(fargs.toList, r.desc)
+        }
         loc = p(start)
       case _ =>
         val cty = rawType()

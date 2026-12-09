@@ -2423,6 +2423,13 @@ AST.TypeNode type_impl() : {
       ] {
         core = new AST.WildcardType(upperBound, lowerBound);
       }
+  // A parenthesized function type followed by `?` or `[]`: `(Int -> Int)?`, `((Int) -> Int)[]`.
+  // Only a function type may be grouped; `(String)?` still fails at the `?` (and gets a hint).
+  | LOOKAHEAD( "(" eols() function_type_scan() eols() ")" ( "?" | <SAFE_INDEX> | "[" "]" ) )
+      start="(" eols() arg=type() eols() ")" {
+        core = arg.desc();
+        loc = p(start);
+      }
   | LOOKAHEAD( "(" )
       start="(" eols()
         [ arg=type() { append(fargs, arg.desc()); } ("," eols() arg=type() { append(fargs, arg.desc()); })* ]
@@ -2450,6 +2457,14 @@ AST.TypeNode type_impl() : {
   {
     return new AST.TypeNode(loc, left, isRelaxed);
   }
+}
+
+// Recognizes a function type, `(A, B) -> R` or `A -> R`; used only inside a LOOKAHEAD.
+void function_type_scan() :{}{
+  ( LOOKAHEAD( "(" eols() [ type() ( "," eols() type() )* ] eols() ")" eols() <ARROW> )
+      "(" eols() [ type() ( "," eols() type() )* ] eols() ")" eols() <ARROW> eols() return_type()
+  | type_no_arrow() <ARROW> eols() return_type()
+  )
 }
 
 AST.TypeNode return_type() :{AST.TypeNode type;}{

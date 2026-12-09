@@ -59,4 +59,47 @@ class NullableFunctionTypeLambdaSpec extends AbstractShellSpec {
       assert(Shell.Success(536) == run(src, "NullableFnArrow.on"))
     }
   }
+
+  describe("calling a nullable function value directly after a null check (#3493)") {
+    it("a val local, a lambda argument, and a local copied from a field") {
+      val src =
+        """
+          |class Holder {
+          |public:
+          |  var cb: (Int -> Int)? = null
+          |  def this {}
+          |  def fire(s: Int): Int { val c = cb; return if c != null { c(s) } else { -1 } }
+          |}
+          |class Test {
+          |public:
+          |  static def main(args: String[]): Int {
+          |    val g: (Int -> Int)? = (x) -> x + 1
+          |    var r = 0
+          |    if g != null { r = g(1) }
+          |    val ap: ((Int -> Int) -> Int)? = (f) -> f.call(10)
+          |    if ap != null { r = r + ap { x -> x * 2 } }
+          |    val h = new Holder()
+          |    r = r + h.fire(5) * 100
+          |    h.cb = (x) -> x * 3
+          |    return r + h.fire(5) * 1000
+          |  }
+          |}
+          |""".stripMargin
+      assert(Shell.Success(15000 - 100 + 22) == run(src, "NullableFnDirectCall.on"))
+    }
+
+    it("an unchecked call is still E0070") {
+      val src =
+        """
+          |class Test {
+          |public:
+          |  static def main(args: String[]): Int {
+          |    val g: (Int -> Int)? = (x) -> x + 1
+          |    return g(1)
+          |  }
+          |}
+          |""".stripMargin
+      assert(Shell.Failure(-1) == run(src, "NullableFnUnchecked.on"))
+    }
+  }
 }

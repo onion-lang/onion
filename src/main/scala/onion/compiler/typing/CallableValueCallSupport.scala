@@ -44,8 +44,12 @@ private[compiler] final class CallableValueCallSupport(
     val local = context.lookup(node.name)
     if (local != null) {
       context.recordUsage(node.name)
-      local.tp match
-        case targetType: ObjectType => return callOnTarget(new RefLocal(local), targetType)
+      // A null check narrows `g: (A -> B)?` for `g(x)` as it does for `g.call(x)` (#3493).
+      val effective = context.getEffectiveType(node.name)
+      effective match
+        case targetType: ObjectType =>
+          val ref: Term = if (effective != local.tp) new AsInstanceOf(new RefLocal(local), targetType) else new RefLocal(local)
+          return callOnTarget(ref, targetType)
         case nullable: NullableType if hasCallMethod(nullable.innerType) => return reportNullable(nullable)
         case _ => return MethodFallbackLookup.NotFound
     }
@@ -55,12 +59,13 @@ private[compiler] final class CallableValueCallSupport(
       val field = MemberAccess.findField(owner, node.name)
       if (field != null && MemberAccess.isMemberAccessible(field, owner) &&
           (!context.isStatic || (field.modifier & AST.M_STATIC) != 0)) {
-        field.`type` match
+        val fieldTerm: Term =
+          if ((field.modifier & AST.M_STATIC) != 0) new RefStaticField(node.location, owner, field)
+          else new RefField(if (context.isClosure) new OuterThis(owner) else new This(owner), field)
+        context.getFieldNarrowing(node.name).getOrElse(field.`type`) match
           case targetType: ObjectType =>
-            val fieldTerm: Term =
-              if ((field.modifier & AST.M_STATIC) != 0) new RefStaticField(node.location, owner, field)
-              else new RefField(if (context.isClosure) new OuterThis(owner) else new This(owner), field)
-            return callOnTarget(fieldTerm, targetType)
+            val ref: Term = if (targetType != field.`type`) new AsInstanceOf(fieldTerm, targetType) else fieldTerm
+            return callOnTarget(ref, targetType)
           case nullable: NullableType if hasCallMethod(nullable.innerType) => return reportNullable(nullable)
           case _ =>
       }

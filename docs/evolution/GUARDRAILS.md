@@ -58,9 +58,12 @@ The table above is what a PR needs to merge **without a person**. Kota outranks 
 - **A bypass is a person's decision.** No scheduled run uses it, ever, and no agent uses it on
   its own judgment.
 - **An agent in a local session may carry out the merge for him**, only when Kota says so in
-  that session, for that PR, at that time. An earlier or general go-ahead does not count.
-  The agent then leaves a comment on the PR that says: Kota asked for the merge, which
-  checks were green, and that the panel has not reviewed the change.
+  that session. Either he names the PR, or he gives a dated standing order for a stated
+  class of PRs (for example, "merge CI-green PRs without asking", 2026-12-07). Without one of
+  those, a go-ahead does not count. A standing order never covers a PR that edits this file,
+  a red check, or `main` itself. The agent then leaves a comment on the PR that says: Kota
+  asked for the merge (or the standing order and its date), which checks were green, and
+  that the panel has not reviewed the change.
 - **The panel still reviews it afterwards.** A PR merged this way with no verdict goes into
   the Reviewer's daily sweep of merged PRs (RUNBOOK §4); a problem found there is a new issue.
 

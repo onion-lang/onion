@@ -359,11 +359,17 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
    * A bare identifier that isn't a local/field falls back to a zero-arg
    * method of the enclosing instance (`greet` resolving like `self.greet`),
    * mirroring the parens-optional convention an explicit receiver already
-   * gets (#2013). Static context has no implicit receiver to probe, so it's
-   * left to the existing static-field/top-level fallback.
+   * gets (#2013). Static context has no implicit receiver to probe, but a
+   * zero-arg static sibling needs none: `greet` calls it like `greet()` (#2299).
    */
   private def trySelfMethodQuiet(node: AST.Id, context: LocalContext): Option[Term] =
-    if (context.isStatic) None
+    if (context.isStatic) {
+      val hasStaticSibling = bodyContext.definition.methods(node.name)
+        .exists(m => (m.modifier & AST.M_STATIC) != 0 && m.arguments.isEmpty)
+      if (hasStaticSibling)
+        methodCallTyping.typeUnqualifiedMethodCall(AST.UnqualifiedMethodCall(node.location, node.name, Nil), context)
+      else None
+    }
     else methodCallTyping.tryMemberSelectionQuiet(
       AST.MemberSelection(node.location, AST.CurrentInstance(node.location), node.name),
       context

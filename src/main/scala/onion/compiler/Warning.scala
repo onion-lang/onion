@@ -87,7 +87,7 @@ object WarningCategory:
     "ensures-not-proved" -> WarningCategory.EnsuresNotProved,
     "w0029" -> WarningCategory.UnmarkedNullableOverload,
     "unmarked-nullable-override" -> WarningCategory.UnmarkedNullableOverload,
-    "unmarked-nullable-overload" -> WarningCategory.UnmarkedNullableOverload
+    "unmarked-nullable-overload" -> WarningCategory.UnmarkedNullableOverload,
     "unknown-import-package" -> WarningCategory.UnknownImportPackage
   )
 

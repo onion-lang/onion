@@ -580,7 +580,7 @@ class Rewriting(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Co
         case Some(a) =>
           throw new CompilationException(Seq(CompileError("", a.location,
             Message("error.semantic.mainParameterNotCliConvertible",
-              Array[Any](a.name, cliTypeDesc(a), ScalarConversions.supportedNames + ", String?, Char")),
+              Array[Any](a.name, cliTypeDesc(a), ScalarConversions.supportedNames)),
             Some(MAIN_PARAMETER_NOT_CLI_CONVERTIBLE.errorCode))))
         case None =>
           val lastIdx = f.args.length - 1

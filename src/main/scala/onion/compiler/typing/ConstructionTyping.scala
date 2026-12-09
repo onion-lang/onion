@@ -737,7 +737,19 @@ final class ConstructionTyping(
           TypeSubstitution.substituteType(t, classSubst, scala.collection.immutable.Map.empty, defaultToBound = false))
       case _ => c.getArgs
     }
-    val candidates = varargCandidates(typeRef, parameters)
+    val allFitting = varargCandidates(typeRef, parameters)
+    // Several fit: the one whose every formal is assignable to each rival's wins, as for a
+    // varargs method, so `W(String...)` beats `W(Object...)` for `new W("a", "b")` (#2868).
+    val candidates =
+      if (allFitting.length <= 1) allFitting
+      else {
+        val mostSpecific = allFitting.filter { case (c, cf, _) =>
+          allFitting.forall { case (d, df, _) =>
+            (d eq c) || (cf.length == df.length && cf.indices.forall(i => TypeRules.isAssignable(df(i), cf(i))))
+          }
+        }
+        if (mostSpecific.length == 1) mostSpecific else allFitting
+      }
     candidates match {
       case Seq() => None
       case Seq((ctor, formals, arrayType)) =>

@@ -959,16 +959,32 @@ class SemanticErrorReporter(threshold: Int) {
   private def reportAmbiguousMethod(position: Location, items: Array[AnyRef]): Unit = {
     val item1 = items(0).asInstanceOf[Array[AnyRef]]
     val item2 = items(1).asInstanceOf[Array[AnyRef]]
-    val target1 = objectTypeName(item1(0))
+    // A function type reads as written (`(Object) -> Object`), and the compiler's container for an
+    // extension block reads as `extension String` (#2475).
+    def written(tp: TypedAST.Type): String = tp match {
+      case a: TypedAST.AppliedClassType if """^onion\.Function\d+$""".r.matches(a.raw.name) && a.typeArguments.nonEmpty =>
+        val ps = a.typeArguments.dropRight(1).map(written)
+        (if (ps.length == 1 && !ps.head.startsWith("(")) ps.head else ps.mkString("(", ", ", ")")) + " -> " + written(a.typeArguments.last)
+      case other => onion.compiler.toolbox.TypeFormatting.sourceForm(other)
+    }
+    def container(item: AnyRef): String = {
+      val n = objectTypeName(item)
+      if (n.startsWith("Extension.")) "extension " + n.stripPrefix("Extension.") else n
+    }
+    val target1 = container(item1(0))
     val name1 = asString(item1(1))
-    val args1 = typeNames(asTypeArray(item1(2)))
-    val target2 = objectTypeName(item2(0))
+    val args1 = asTypeArray(item1(2)).map(written).mkString(", ")
+    val target2 = container(item2(0))
     val name2 = asString(item2(1))
-    val args2 = typeNames(asTypeArray(item2(2)))
+    val args2 = asTypeArray(item2(2)).map(written).mkString(", ")
     val baseMessage = format(message("error.semantic.ambiguousMethod"),
       Seq(target1, name1, args1, target2, name2, args2))
     val hint =
-      if (items.length > 2 && items(2) == SemanticErrorReporter.LambdaOverloadHint) Some(message("suggestion.lambdaOverloadAmbiguous"))
+      // Two overloads in different extension blocks (one wins on its parameters, the other on its
+      // receiver): an exact-type argument or a typed lambda changes neither, only a rename helps (#2475).
+      if (items.length > 2 && items(2) == SemanticErrorReporter.LambdaOverloadHint && item1(0) != item2(0))
+        Some(message("suggestion.lambdaOverloadReceiverTie"))
+      else if (items.length > 2 && items(2) == SemanticErrorReporter.LambdaOverloadHint) Some(message("suggestion.lambdaOverloadAmbiguous"))
       else if (items.length > 2) items(2) match
         case call: SemanticErrorReporter.AmbiguousCallArguments =>
           genericOverloadCastHint(name1, asTypeArray(item1(2)), call.firstVararg, asTypeArray(item2(2)), call.secondVararg, call.argTypes)

@@ -78,8 +78,13 @@ private[compiler] final class MethodBodySupport(
       case a: AppliedClassType => declared(a.raw)
       case _ => null
     }
-    Iterator.iterate(declared(definition.superClass))(d => declared(d.superClass))
-      .takeWhile(_ != null).flatMap(d => d.historySources.zip(d.histories)).toList
+    val supers = Iterator.iterate(declared(definition.superClass))(d => declared(d.superClass)).takeWhile(_ != null).toList
+    // An interface's `history` binds every implementation (#2735): the interfaces of this
+    // class and of its superclasses, and the interfaces they extend.
+    def interfacesOf(d: ClassDefinition, seen: Set[ClassDefinition]): List[ClassDefinition] =
+      d.interfaces.toList.map(declared).filter(i => i != null && !seen.contains(i)).flatMap(i => i :: interfacesOf(i, seen + i))
+    val ifaces = (definition :: supers).flatMap(d => interfacesOf(d, Set(d))).distinct
+    (supers ++ ifaces).distinct.flatMap(d => d.historySources.zip(d.histories))
   }
 
   private def inheritedHistorySources(definition: ClassDefinition): List[AST.Expression] =
@@ -169,9 +174,18 @@ private[compiler] final class MethodBodySupport(
     // then mean this class's field, which the clause is not about).
     val inheritedTerms: Seq[ActionStatement] = if (isStatic) Nil else inheritedHistories(definition).flatMap { case (s, declaredTerm) =>
       val start = bodyContext.problemCount
+      val savesStart = saves.length
       val terms = gctx.withHidden(args.map(_.name).toSet)(typeContractClauses(List(s), gctx, ContractScope.History))
-      if (bodyContext.problemCount != start) { bodyContext.dropProblemsSince(start); Nil }
-      else if (terms.exists(t => fieldsRead(t) != fieldsRead(declaredTerm))) Nil
+      // A clause that is left out must not leave its `old(..)` saves behind: they run at entry.
+      def dropSaves(): Unit = saves.remove(savesStart, saves.length - savesStart)
+      if (bodyContext.problemCount != start) { bodyContext.dropProblemsSince(start); dropSaves(); Nil }
+      else if (terms.exists(t => fieldsRead(t) != fieldsRead(declaredTerm))) { dropSaves(); Nil }
+      // A clause that calls this very method (`x() >= old(x())` guarding `x`) would run its own guard
+      // again and again; the method it observes through is left unguarded by it (#2735).
+      else if (terms.exists(t => TermWalk.exists(t, intoClosures = true) {
+        case c: Call => c.method.name == method.name && c.method.arguments.length == method.arguments.length
+        case _ => false
+      })) { dropSaves(); Nil }
       else terms.map(t => guard(t, s, "history"))
     }
     val pre: Seq[ActionStatement] = requiresTerms.zip(requires).map { case (t, s) => guard(t, s, "precondition") } ++
@@ -413,7 +427,9 @@ private[compiler] final class MethodBodySupport(
             reportInaccessibleSuperConstructor(node, ctor)
           case (ctor, params, sources) =>
             reportThisBeforeDelegation(params, sources.toSeq)
-            val init = new Super(targetClass, ctor.getArgs, params, node.selfDelegation)
+            // Run the named arguments in written order (#2801), as `new A(...)` does.
+            val ordered = ArgumentHelpers.evaluateInWrittenOrder(node.superInits, ctor.argumentsWithDefaults.toSeq.map(_.name), params, context)
+            val init = new Super(targetClass, ctor.getArgs, ordered, node.selfDelegation)
             finishConstructorBody(constructor, init, node.block, context, if node.primary then node.primaryAssignments else 0)
         }
       if ArgumentHelpers.hasNamedArguments(node.superInits) then

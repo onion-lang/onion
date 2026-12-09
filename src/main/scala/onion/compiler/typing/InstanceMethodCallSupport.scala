@@ -111,7 +111,7 @@ private[compiler] final class InstanceMethodCallSupport(
     // among accessible members only, so retry without the inaccessible ones (#2818); when
     // nothing else applies the E0013 below stays.
     val methods0 =
-      if (methods00.length == 1 && !MemberAccess.isMemberAccessible(methods00(0), bodyContext.definition)) {
+      if (methods00.nonEmpty && methods00.exists(m => !MemberAccess.isMemberAccessible(m, bodyContext.definition))) {
         val accessible = MethodResolution.findMethods(targetType, name, params0, bodyContext.table,
           m => MemberAccess.isMemberAccessible(m, bodyContext.definition))
         if (accessible.length > 0) accessible else methods00

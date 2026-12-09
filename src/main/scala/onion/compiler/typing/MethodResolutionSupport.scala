@@ -360,6 +360,12 @@ private[compiler] final class MethodResolutionSupport(
 
   private def structuralMatch(expected: Type, actual: Type, methodTypeParams: Set[String], nested: Boolean = false): Boolean =
     (expected, actual) match
+      // `T extends B` where `B` is another type parameter of the same method: what `B` binds to is
+      // not known here, so the bound is checked by the inference, not by this filter (#2987).
+      case (tv: TypeVariableType, _) if methodTypeParams.contains(tv.name) &&
+          (tv.upperBound match
+            case b: TypeVariableType => methodTypeParams.contains(b.name)
+            case _ => false) => true
       case (tv: TypeVariableType, _) if methodTypeParams.contains(tv.name) =>
         if actual.isBasicType then
           val boxedActual = onion.compiler.toolbox.Boxing.boxedType(table, actual.asInstanceOf[BasicType])

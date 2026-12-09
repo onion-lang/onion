@@ -210,6 +210,9 @@ private[compiler] final class UnqualifiedMethodCallSupport(
       // JVM rejects it at run time (IllegalAccessError). `this.f(..)`, named arguments and
       // a trailing lambda already say E0013; the bare positional call does too (#3012).
       if (!MemberAccess.isMemberAccessible(method, targetType)) {
+        // A top-level function of the same name is the only one in reach (#3160).
+        val topLevel = resolveTopLevelStaticCall(node, params, context, expected)
+        if (topLevel.isDefined) return topLevel
         bodyContext.report(SemanticError.METHOD_NOT_ACCESSIBLE, node, method.affiliation, method.name, method.arguments, targetType)
         return None
       }

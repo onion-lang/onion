@@ -155,7 +155,18 @@ final class BridgeMethodEmitter(private val codegen: AsmCodeGeneration) {
             isBridgeableReturn(slotReturn, m.returnType)
         }
       sup = rawOf(sup).superClass
-    None
+    // No superclass method: a default method of another interface can implement the slot
+    // (`H.n(x: JInteger)` for `G[JInteger].n(x: T)`), as in Java (#3454).
+    if classDef.isInterface then None
+    else
+      collectSupertypes(classDef).iterator.collect { case (iface, ifaceSubst) if iface.isInterface && (iface ne slot.affiliation) =>
+        rawOf(iface).methods.find { m =>
+          m.name == slot.name && !Modifier.isStatic(m.modifier) && !Modifier.isAbstract(m.modifier) &&
+            Modifier.isPublic(m.modifier) && m.arguments.length == args.length &&
+            m.arguments.indices.forall(i => plain(substituteTypeVars(m.arguments(i), ifaceSubst)).name == plain(args(i)).name) &&
+            isBridgeableReturn(slotReturn, substituteTypeVars(m.returnType, ifaceSubst))
+        }
+      }.collectFirst { case Some(m) => m }
 
   // The nearest generic superclass method whose parameters, read at the superclass's type
   // arguments, are the slot's (`B[JInteger].n(x: T)` for an interface's `n(x: JInteger)`):

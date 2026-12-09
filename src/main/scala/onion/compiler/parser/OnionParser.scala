@@ -30,6 +30,22 @@ import scala.collection.mutable.ArrayBuffer
  * without the buffered-lookahead artefacts the grammar has to work around.
  */
 object OnionParser {
+  /** The width of `#{x,N}` / `#{x,-N}` as a signed Int: positive pads on the left (right-aligned). */
+  def interpolationWidth(image: String, negative: Boolean): Int = {
+    val n = try image.replace("_", "").toInt catch { case _: NumberFormatException => 0 }
+    if (negative) -n else n
+  }
+
+  /** `#{x,w}` as `onion.Strings::padLeft("" + x, w)` (right-aligned), `#{x,-w}` as `padRight`. */
+  def withWidth(expr: AST.Expression, width: Int): AST.Expression =
+    if (width == 0) expr
+    else {
+      val loc = expr.location
+      val strings = AST.TypeNode(loc, AST.ReferenceType("onion.Strings", true), false)
+      val text = AST.Addition(loc, AST.StringLiteral(loc, ""), expr)
+      AST.StaticMethodCall(loc, strings, if (width > 0) "padLeft" else "padRight", List(text, AST.IntegerLiteral(loc, math.abs(width))))
+    }
+
 
   /** Raised when the fast parser gives up; the caller falls back to the JavaCC parser. */
   class Fail(msg: String) extends RuntimeException(msg, null, false, false)
@@ -2075,11 +2091,23 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
 
   def term(): AST.Expression = expression()
 
-  /** A call `(...)` left over after an interpolation's term (`#{ (1)(2) }`) is a syntax error, as
-   *  outside a string, never silently dropped (issue #3166). Any other leftover (`#{ 1 2 }`, `#{ 1; 2 }`) is too (#3207); only `,width` is still
-   *  ignored: existing `run/` samples rely on that. */
-  private[parser] def requireEnd(): Unit =
-    { val k = kind(1); if (k != K.EOF && k != K.COMMA && k != K.EOL) { recordExpected(K.EOF); throw fail } }
+  /** What may follow an interpolation's term: nothing, or `,width` (`#{x,8}` pads right-aligned to 8,
+   *  `#{x,-8}` left-aligned; #3207). Anything else (`#{ 1 2 }`, `#{ (1)(2) }`) is a syntax error,
+   *  never silently dropped (#3166). Returns the width, or 0 for none. */
+  private[parser] def requireEnd(): Int = {
+    var width = 0
+    if (kind(1) == K.COMMA) {
+      next()
+      val neg = kind(1) == K.MINUS
+      if (neg) next()
+      if (kind(1) != K.INTEGER) { recordExpected(K.INTEGER); throw fail }
+      width = OnionParser.interpolationWidth(image(1), neg)
+      next()
+    }
+    val k = kind(1)
+    if (k != K.EOF && k != K.EOL) { recordExpected(K.EOF); throw fail }
+    width
+  }
 
   private def assignable(): AST.Expression = {
     var a = pipeline()
@@ -3047,7 +3075,7 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
           if (isPlainIdentifier(exprStr)) AST.Id(Location(line, col, line, col + exprStr.length - 1), exprStr)
           else {
             val sub = new OnionParser(exprStr, line - 1, col - 1)
-            val parsed = try { val t = sub.term(); sub.requireEnd(); t } catch {
+            val parsed = try { val t = sub.term(); OnionParser.withWidth(t, sub.requireEnd()) } catch {
               case _: Exception =>
                 sub.deepestFailure().foreach { case (subLoc, foundImage, kinds) => adoptFailure(subLoc, foundImage, kinds) }
                 throw fail

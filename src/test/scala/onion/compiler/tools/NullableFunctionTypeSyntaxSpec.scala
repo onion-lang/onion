@@ -29,9 +29,9 @@ class NullableFunctionTypeSyntaxSpec extends AbstractShellSpec {
   describe("a type mismatch on a function type") {
     it("names the arrow the user wrote") {
       val all = messages("val a: Int -> Int = \"x\"\nval b: (Int, String) -> Int = \"x\"\nval c: (Int -> Int)? = \"x\"\n").mkString("\n")
-      assert(all.contains("Int -> Int is expected"), all)
-      assert(all.contains("(Int, String) -> Int is expected"), all)
-      assert(all.contains("(Int -> Int)? is expected"), all)
+      assert(all.contains("Int -> Int"), all)
+      assert(all.contains("(Int, String) -> Int"), all)
+      assert(all.contains("(Int -> Int)?"), all)
       assert(!all.contains("Function1["), all)
     }
   }

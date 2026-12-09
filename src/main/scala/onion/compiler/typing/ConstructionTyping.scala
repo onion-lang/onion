@@ -1170,7 +1170,28 @@ final class ConstructionTyping(
             }
           }
         }
-        if (mostSpecific.length == 1) mostSpecific else pool
+        if (mostSpecific.length == 1) mostSpecific
+        else {
+          // Still a tie: a formal that takes the lambda as it is (an Onion function type of its
+          // arity, Object, a type variable) beats one that needs a SAM conversion, as for a
+          // method call (#3092).
+          def arityOf(i: Int): Int = args(i) match {
+            case c: AST.ClosureExpression => c.args.length
+            case b: AST.BlockExpression if b.elements.nonEmpty =>
+              b.elements.last match { case c: AST.ClosureExpression => c.args.length; case _ => -1 }
+            case _ => -1
+          }
+          def direct(formal: Type, arity: Int): Boolean = formal match {
+            case _: TypeVariableType => true
+            case ct: ClassType => ct.name == "java.lang.Object" || ct.name == "onion.Function" + arity
+            case _ => false
+          }
+          val directOnes = pool.filter { c =>
+            val cf = substitutedArgs(c)
+            closureIndices.forall(i => arityOf(i) < 0 || direct(cf(i), arityOf(i)))
+          }
+          if (directOnes.nonEmpty && directOnes.length < pool.length) directOnes else pool
+        }
       }
     // Several left and none most specific: an ambiguous call, as javac and a method call
     // (E0006) say. Falling through would type the lambdas with no target, which reported

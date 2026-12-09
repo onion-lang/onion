@@ -286,7 +286,10 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
         fieldAccess |= Opcodes.ACC_ENUM
       val fieldType = asmType(field.`type`)
       val fieldSignature = GenericSignatureEncoder.fieldSignature(field.`type`)
-      val fv = cw.visitField(fieldAccess, field.name, fieldType.getDescriptor, fieldSignature, null)
+      val constant: AnyRef = field match
+        case fd: FieldDefinition if fd.constantValue != null && Modifier.isStatic(field.modifier) => fd.constantValue
+        case _ => null
+      val fv = cw.visitField(fieldAccess, field.name, fieldType.getDescriptor, fieldSignature, constant)
       OnionSignature.emitField(fv, field.`type`)
       fv.visitEnd()
     

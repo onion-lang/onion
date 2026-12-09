@@ -1798,6 +1798,10 @@ object SemanticErrorReporter {
       "error.semantic.duplicateExtensionMethod",
       Seq(items => typeName(items(0)), items => asString(items(1)), items => typeNames(asTypeArray(items(2))))
     ),
+    SemanticError.DUPLICATE_EXTENSION_BLOCK -> ErrorDef(
+      "error.semantic.duplicateExtensionBlock",
+      Seq(items => asString(items(0)))
+    ),
 
     // Access errors
     SemanticError.METHOD_NOT_ACCESSIBLE -> ErrorDef(

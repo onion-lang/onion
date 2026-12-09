@@ -448,6 +448,13 @@ class HistoryInheritedMethodSpec extends AnyFunSpec {
       assert(o.w24.nonEmpty, o.toString)
     }
 
+    // #2897: a primitive against its box is two JVM methods too, so `dec(Int)` does not hide
+    // an inherited `dec(JInteger)`.
+    it("does not hide an inherited method whose parameter is the box of the subclass's primitive") {
+      val o = compile(program("def dec(k: JInteger): void { n = n - 1 }", "def dec(k: Int): void { }"))
+      assert(o.errors == Seq("E0109"), o.toString)
+    }
+
     it("still lets an override with the same parameter types replace it") {
       val o = compile(program("def dec(k: Int): void { n = n - 1 }", "override def dec(k: Int): void { }"))
       assert(o.errors.isEmpty, o.toString)

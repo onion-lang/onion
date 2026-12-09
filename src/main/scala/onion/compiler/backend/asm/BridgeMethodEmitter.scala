@@ -254,7 +254,7 @@ final class BridgeMethodEmitter(private val codegen: AsmCodeGeneration) {
         // A chain with a reference return still bridges (row 7, `CCCCC`): its `f(Int?)`
         // joins the base's `f(Int)` slot. A `null` through the middle class still throws
         // there; that is left to a follow-up.
-        case Some(o) => (o eq t) && !(keepsBaseSlot(m, target) && !isCovariantReturn(target.returnType, m.returnType))
+        case Some(o) => (o eq t) && !keepsBaseSlot(m, target)
         case None => !keepsBaseSlot(m, target)
 
   // Row 10 of #2896's table: an own `f(Int)` (no code inherited for it) beside an

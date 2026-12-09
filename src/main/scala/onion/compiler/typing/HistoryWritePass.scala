@@ -291,7 +291,7 @@ final class HistoryWritePass(typing: Typing, builtType: String => Option[onion.c
   /**
    * Whether `sub` may override `base`: the same name and arity, and no parameter whose erased JVM
    * type differs from `base`'s (#2786). `dec(k: Long)` is an overload of `dec(k: Int)`, as E0068
-   * already says. A parameter that is a type variable, or a primitive against its box, could still
+   * already says. A parameter that is a type variable could still
    * match, so it counts as overriding, as it did before; without typed declarations, so does any
    * same-arity method.
    */
@@ -303,12 +303,10 @@ final class HistoryWritePass(typing: Typing, builtType: String => Option[onion.c
       case a: TypedAST.ArrayType => hasVariable(a.component)
       case _ => false
     }
-    def boxes(p: TypedAST.Type, c: TypedAST.Type): Boolean = (p, c) match {
-      case (b: TypedAST.BasicType, k: TypedAST.ClassType) => onion.compiler.toolbox.Boxing.boxedClassName(b).contains(k.name)
-      case _ => false
-    }
+    // `dec(Int)` beside an inherited `dec(JInteger)` is an overload, not an override: two JVM
+    // methods that never run through each other, so the inherited one stays reachable (#2897).
     def sameSlot(a: TypedAST.Type, b: TypedAST.Type): Boolean =
-      hasVariable(a) || hasVariable(b) || boxes(a, b) || boxes(b, a) ||
+      hasVariable(a) || hasVariable(b) ||
         onion.compiler.generics.Erasure.asmType(a).getDescriptor == onion.compiler.generics.Erasure.asmType(b).getDescriptor
     sub.name == base.name && sub.args.size == base.args.size && ((typedOf(sub), typedOf(base)) match {
       case (Some(s: TypedAST.Method), Some(b: TypedAST.Method)) if s.arguments.length == b.arguments.length =>

@@ -539,6 +539,16 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
       val fieldType = binding.tp
       val field = new FieldDefinition(node.location, AST.M_PUBLIC | AST.M_STATIC, klass, node.name, fieldType)
       field.readOnly = true
+      // A literal initializer is also the field's class-file constant (#2811).
+      field.constantValue = (node.init, fieldType) match {
+        case (AST.IntegerLiteral(_, v, _), BasicType.INT) => Int.box(v)
+        case (AST.LongLiteral(_, v), BasicType.LONG) => Long.box(v)
+        case (AST.DoubleLiteral(_, v), BasicType.DOUBLE) => Double.box(v)
+        case (AST.FloatLiteral(_, v), BasicType.FLOAT) => Float.box(v)
+        case (AST.BooleanLiteral(_, v), BasicType.BOOLEAN) => Int.box(if (v) 1 else 0)
+        case (AST.StringLiteral(_, v), t) if t.name == "java.lang.String" => v
+        case _ => null
+      }
       klass.add(field)
       val readLocal = new RefLocal(node.location, binding.frameIndex, binding.index, fieldType)
       val setField = new ExpressionActionStatement(new SetStaticField(node.location, klass, field, readLocal))

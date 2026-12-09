@@ -93,6 +93,18 @@ final class TypingHeaderPass(private val typing: Typing, private val unitContext
       if (!item.isOnDemand && missing(value))
         typing.report(SemanticError.CLASS_NOT_FOUND, unit.imports, value, importCandidates(value))
     }
+    // A wildcard import of a package that holds no class compiles silently and every use of it
+    // is then "not found" (#2198): say so once, at the import. A package a source file declares
+    // (`module p`) counts, as does a class table entry under it.
+    for ((key, value) <- unit.imports.mapping if key == "*") {
+      val pkg = value.stripSuffix(".*").stripSuffix("*").stripSuffix(".")
+      val declared = typing.table_.classes.values.exists(c => c.name.startsWith(pkg + "."))
+      if (pkg.nonEmpty && !declared && !typing.table_.packageExistsOnClasspath(pkg)) {
+        typing.warningReporter_.setSourceFile(unit.sourceFile)
+        typing.warningReporter_.report(WarningCategory.UnknownImportPackage, unit.imports.location,
+          s"the wildcard import `$pkg.*` names a package that holds no class: check the spelling, or the classpath")
+      }
+    }
     for ((_, writtenName) <- unit.imports.staticImports)
       if (missing(writtenName))
         typing.report(SemanticError.CLASS_NOT_FOUND, unit.imports, writtenName, importCandidates(writtenName))

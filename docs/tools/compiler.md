@@ -157,6 +157,7 @@ actually reports -- there is no pass yet that detects it, so suppressing it is a
 | `W0026` | `contract-not-enforced` | A contract clause is not enforced at run time by `--contracts runtime` |
 | `W0028` | `ensures-not-proved` | A method can break its `ensures`; the solver found a counterexample |
 | `W0030` | `unmarked-nullable-overload` | A method without `override` differs from an inherited one only by `?` or boxing, so it is an overload, not an override |
+| `W0031` | `unknown-import-package` | A wildcard import names a package that holds no class |
 | `W0027` | `contract-trusted` | A contract is relied on without being verified (`@Trusted`) |
 
 ### `--contract-seed <n>` / `--contract-samples <n>`

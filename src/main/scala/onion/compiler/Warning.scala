@@ -51,6 +51,7 @@ enum WarningCategory(val code: String, val description: String):
   case OverrideBreaksContract extends WarningCategory("W0025", "An override can break the contract it inherits; the solver found a counterexample")
   // W0029 is retired (#3291): `--Wno W0029` and its alias name W0030.
   case UnmarkedNullableOverload extends WarningCategory("W0030", "A method without `override` looks like an override of an inherited one that differs only by `?` or boxing, but is an overload")
+  case UnknownImportPackage extends WarningCategory("W0031", "A wildcard import names a package that holds no class")
 
 object WarningCategory:
   private val aliases: Map[String, WarningCategory] = Map(
@@ -87,6 +88,7 @@ object WarningCategory:
     "w0029" -> WarningCategory.UnmarkedNullableOverload,
     "unmarked-nullable-override" -> WarningCategory.UnmarkedNullableOverload,
     "unmarked-nullable-overload" -> WarningCategory.UnmarkedNullableOverload
+    "unknown-import-package" -> WarningCategory.UnknownImportPackage
   )
 
   def fromString(value: String): Option[WarningCategory] =

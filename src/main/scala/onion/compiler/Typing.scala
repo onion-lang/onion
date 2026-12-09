@@ -255,12 +255,14 @@ class Typing(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Compi
       new onion.compiler.typing.TypingHeaderPass(this, session.activate(unit)).checkImports()
     }
     val heldBoundChecks = processTypeParameters(source)
-    for(unit <- source) processOutline(unit)
+    // The outline's own type applications (a method bound, a field type, a superclass
+    // argument) are held too: `Box[MyNum]` may name a class declared later (#3087).
+    val heldOutlineChecks = for(unit <- source) yield { session.activate(unit); unit -> holdBoundChecks(processOutline(unit)) }
     cutInheritanceCycles()
     // A bound inside a type-parameter bound (`[T extends Num[String]]`) is checked only now:
     // `Num` may be declared later, so its own bounds were placeholders then, and an argument's
     // supertypes (`MyNum extends Number`) are known only after the outline (#2967).
-    for((unit, checks) <- heldBoundChecks) { session.activate(unit); checks.foreach(_()) }
+    for((unit, checks) <- heldBoundChecks ++ heldOutlineChecks) { session.activate(unit); checks.foreach(_()) }
     // Every unit's defaults are typed before any body, so a call may omit a default
     // declared later in its file or in another file (#2653).
     val bodyPasses = source.map(unit => unit -> new onion.compiler.typing.TypingBodyPass(this, session.activate(unit)))

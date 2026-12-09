@@ -388,6 +388,23 @@ class ExtensionOverloadLambdaSpec extends AbstractShellSpec {
       }
     }
 
+    it("gives a parameters-versus-receiver tie only the rename hint (#2475)") {
+      val src =
+        """extension Object { def z(f: (Object) -> void): String = "objfn" }
+          |extension String { def z(o: Object): String = "strobj" }
+          |IO::println("abc".z((x: Object) -> IO::print("")))
+          |""".stripMargin
+      val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
+      new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "t.on"))) match {
+        case CompilationOutcome.Failure(errs) =>
+          assert(errs.map(_.errorCode) == Seq(Some("E0006")))
+          // The exact-type and typed-lambda advice does not apply to this tie.
+          assert(!errs.head.message.contains("5L"), errs.head.message)
+          assert(!errs.head.message.contains("Callable"), errs.head.message)
+        case other => fail(s"expected E0006, got $other")
+      }
+    }
+
     // The panel's case on b191766: an untyped lambda's own position does not rank, so the
     // other argument decides (rule 4 on #2447), as on the class path.
     for (longFirst <- Seq(true, false)) {

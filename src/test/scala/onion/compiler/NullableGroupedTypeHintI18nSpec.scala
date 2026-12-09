@@ -12,11 +12,10 @@ import java.io.StringReader
  * locales, like every other hint in that match -- see
  * NullableUnionTypeHintI18nSpec for the same pattern.
  *
- * Onion has no grouped type `(T)`: the parser's `(` branch inside a type
- * always reads a function-type parameter list and then requires `->`, so
- * `(String)?` or `((Int) -> Int)?` both fail right at the `?` with "expecting
- * \"->\"" -- a plain `?` there, with nothing else in play, would otherwise
- * fall through to the unrelated ternary-operator hint.
+ * Only a function type can be parenthesized (`(Int -> Int)?`, #3285), so
+ * `(String)?` fails right at the `?` with "expecting \"->\"" -- a plain `?`
+ * there, with nothing else in play, would otherwise fall through to the
+ * unrelated ternary-operator hint.
  */
 class NullableGroupedTypeHintI18nSpec extends AnyFunSpec with Diagrams {
   private val key = "error.parsing.hint.nullable_grouped_type"

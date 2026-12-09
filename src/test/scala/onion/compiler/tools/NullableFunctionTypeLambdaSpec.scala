@@ -40,5 +40,23 @@ class NullableFunctionTypeLambdaSpec extends AbstractShellSpec {
           |""".stripMargin
       assert(Shell.Success(506) == run(src, "NullableFnArg.on"))
     }
+
+    it("written with the arrow, `(A -> B)?` (#3285)") {
+      val src =
+        """
+          |class Test {
+          |public:
+          |  static def f(g: ((Int) -> Int)?): Int = if g != null { g!!.call(4) } else { 0 }
+          |  static def main(args: String[]): Int {
+          |    val n: (Int -> Int)? = (x) -> x * 3
+          |    var m: (Int -> Int)? = null
+          |    val fs: (Int -> Int)[]? = null
+          |    val k = if fs == null { 30 } else { 0 }
+          |    return f(null) + f((x) -> x + 1) * 100 + (n?.call(2) ?: 0) + (m?.call(1) ?: 0) * 1000 + k
+          |  }
+          |}
+          |""".stripMargin
+      assert(Shell.Success(536) == run(src, "NullableFnArrow.on"))
+    }
   }
 }

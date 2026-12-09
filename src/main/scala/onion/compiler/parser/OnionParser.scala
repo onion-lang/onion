@@ -1545,8 +1545,10 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
         }
         eols()
         expect(K.RPAREN)
-        if (kind(1) == K.QUESTION && fargs.length == 1 && fargs.head.isInstanceOf[AST.FunctionType]) {
-          // `(A -> B)?`: the parentheses only group a function type so `?` applies to all of it (#3319).
+        // `(Int -> Int)?` / `(Int -> Int)[]`: a grouped function type, as in the grammar.
+        val grouped = fargs.size == 1 && fargs.head.isInstanceOf[AST.FunctionType] &&
+          (kind(1) == K.QUESTION || ((kind(1) == K.LBRACKET || kind(1) == K.SAFE_INDEX) && kind(2) == K.RBRACKET))
+        if (grouped) {
           core = fargs.head
         } else {
           eols()

@@ -284,6 +284,7 @@ final class ConstructionTyping(
             raw.constructors.toList.collect {
               case cd: ConstructorDefinition
                 if cd.getArgs.length == node.args.length ||
+                  (cd.isVararg && node.args.length >= cd.getArgs.length - 1) ||
                   (cd.argumentsWithDefaults != null && node.args.length < cd.argumentsWithDefaults.length && node.args.length >= cd.minArguments) =>
                 (cd, node.args)
             }
@@ -324,12 +325,20 @@ final class ConstructionTyping(
             }
           if (args == null) None
           else {
+            // A varargs constructor takes its trailing arguments one by one, so its array
+            // parameter stands for as many elements as there are arguments (#2868).
+            val formals: Array[Type] = candidate.getArgs match {
+              case fs if candidate.isVararg && fs.nonEmpty && fs.last.isInstanceOf[ArrayType] &&
+                  !(args.length == fs.length && args.last != null && args.last.`type`.isInstanceOf[ArrayType]) =>
+                fs.init ++ Array.fill(args.length - (fs.length - 1))(fs.last.asInstanceOf[ArrayType].component)
+              case fs => fs.take(args.length)
+            }
             val synthetic = new MethodDefinition(
               node.location,
               candidate.modifier,
               raw,
               "<init>",
-              candidate.getArgs.take(args.length),
+              formals,
               raw,
               null,
               typeParams

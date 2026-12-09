@@ -26,6 +26,10 @@ class NumericSumSpec extends AbstractShellSpec {
       assert(eval("""val xs: List[Int] = [1, 2, 4]
                     |return "" + xs.sum() + "|" + Stats::sum(xs) / 2""".stripMargin) == Shell.Success("7|3"))
     }
+    it("sums a range and an Iterable[Int] (#3492)") {
+      assert(eval("""val it: Iterable[Int] = [1, 2, 3]
+                    |return "" + (1..10).sum() + "|" + it.sum() + "|" + Stats::sum(1..<4)""".stripMargin) == Shell.Success("55|6|6"))
+    }
     it("throws on Int overflow") {
       assert(eval("""val big: List[Int] = [2147483647, 1]
                     |try { return "" + big.sum() } catch e: ArithmeticException { return "overflow" }""".stripMargin) == Shell.Success("overflow"))
@@ -52,12 +56,12 @@ class NumericSumSpec extends AbstractShellSpec {
   }
 
   describe("a failed call") {
-    it("lists sum(List[T]) without the hidden Numeric parameter") {
+    it("lists sum(Iterable[T]) without the hidden Numeric parameter") {
       val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10)
       val result = new OnionCompiler(config).compileDetailed(
         Seq(new StreamInputSource(() => new StringReader("val a = Stats::sum(5)\nprintln(a)\n"), "N.on")))
       val text = result.diagnostics.errors.map(_.fullMessage).mkString("\n")
-      assert(text.contains("sum(List[T])"), text)
+      assert(text.contains("sum(Iterable[T])"), text)
       assert(!text.contains("Numeric[T]"), text)
     }
   }

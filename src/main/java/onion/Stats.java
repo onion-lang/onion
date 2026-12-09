@@ -22,7 +22,7 @@ public final class Stats {
      * `ArithmeticException` on overflow, `BigDecimal` is exact. Null elements are skipped.
      * Onion fills the `Numeric` instance; a Java caller passes {@code Numeric.forInt()} etc.
      */
-    public static <T> T sum(List<T> nums, @onion.internal.Dictionary onion.typeclass.Numeric<T> numeric) {
+    public static <T> T sum(Iterable<T> nums, @onion.internal.Dictionary onion.typeclass.Numeric<T> numeric) {
         T total = numeric.zero();
         if (nums != null) {
             for (T n : nums) {

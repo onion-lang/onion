@@ -11,7 +11,7 @@ package onion.compiler
  * Semantic Error Codes for the Onion Compiler
  *
  * This object defines all semantic error types that can be reported during
- * type checking. Each error has a unique code (E0000-E0118) for identification
+ * type checking. Each error has a unique code (E0000-E0119) for identification
  * and i18n message lookup.
  *
  * == Error Categories ==
@@ -41,10 +41,10 @@ package onion.compiler
  *   - OVERRIDE_TARGET_NOT_FOUND, ABSTRACT_METHOD_WITH_BODY, OVERRIDE_RETURN_TYPE_MISMATCH, CONFLICTING_INTERFACE_DEFAULTS
  *   (E0017, E0024, E0056, E0064, E0065, E0074, E0075, and E0080 are retired codes, kept unassigned rather than reused.)
  *
- * '''Call and Value-Use Errors (E0019-E0020, E0040-E0041, E0071, E0091-E0092, E0118)'''
+ * '''Call and Value-Use Errors (E0019-E0020, E0040-E0041, E0071, E0091-E0092, E0118-E0119)'''
  *   - ILLEGAL_METHOD_CALL, CANNOT_RETURN_VALUE, CANNOT_CALL_METHOD_ON_PRIMITIVE
  *   - INVALID_METHOD_CALL_TARGET, STATIC_CALL_ON_INSTANCE, CLASS_USED_AS_VALUE
- *   - CANNOT_INSTANTIATE_PRIMITIVE_TYPE, DO_STEP_NOT_MONAD
+ *   - CANNOT_INSTANTIATE_PRIMITIVE_TYPE, DO_STEP_NOT_MONAD, MISSING_NUMERIC_INSTANCE
  *
  * '''Assignment and Declaration Errors (E0028, E0036, E0051-E0052, E0055, E0069, E0085, E0096)'''
  *   - LVALUE_REQUIRED, CANNOT_ASSIGN_TO_VAL, RETURN_TYPE_REQUIRED
@@ -421,6 +421,11 @@ object SemanticError {
    * E0005 from the `bind` call the rewriter makes.
    */
   case object DO_STEP_NOT_MONAD extends SemanticError(118)
+  /**
+   * `sum` (or another call whose type parameter is bound by the built-in `Numeric`) on elements that
+   * have no `Numeric` instance (RFC #2760). Before, it read as a missing type named `instance`.
+   */
+  case object MISSING_NUMERIC_INSTANCE extends SemanticError(119)
 }
 sealed abstract class SemanticError(val code: Int) {
   /** Returns the error code in format "E0001" */

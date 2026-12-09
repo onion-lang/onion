@@ -87,6 +87,32 @@ final class TypingTypeSupport(private val typing: Typing) {
    * keep raw types by leaving `banRaw` off, since `x is List[Int]` is not
    * expressible under erasure.
    */
+  private val FunctionSpelling = "Function(10|[0-9])".r
+
+  /** `Function1[A, B]` written in a type position: the arrow form says the same (#3319). */
+  private def warnFunctionTypeSpelling(typeNode: AST.TypeNode): Unit = {
+    def arrow(d: AST.TypeDescriptor): String = d match {
+      case AST.ParameterizedType(AST.ReferenceType(FunctionSpelling(n), false), ps) if ps.size == n.toInt + 1 =>
+        val args = ps.init.map(arrow)
+        val res = arrow(ps.last)
+        val shown = if (args.size == 1 && !ps.head.isInstanceOf[AST.FunctionType]) args.head else args.mkString("(", ", ", ")")
+        s"$shown -> $res"
+      case AST.ParameterizedType(c, ps) => arrow(c) + ps.map(arrow).mkString("[", ", ", "]")
+      case AST.ArrayType(c) => arrow(c) + "[]"
+      case other => other.toString
+    }
+    def spelled(d: AST.TypeDescriptor): Boolean = d match {
+      case AST.ParameterizedType(AST.ReferenceType(FunctionSpelling(n), false), ps) if ps.size == n.toInt + 1 => true
+      case AST.ParameterizedType(c, ps) => spelled(c) || ps.exists(spelled)
+      case AST.ArrayType(c) => spelled(c)
+      case AST.FunctionType(ps, r) => ps.exists(spelled) || spelled(r)
+      case _ => false
+    }
+    if (typeNode.location != null && spelled(typeNode.desc))
+      typing.warningReporter_.report(WarningCategory.FunctionTypeSpelling, typeNode.location,
+        s"`${typeNode.desc}` is the same type as `${arrow(typeNode.desc)}`; write the arrow form (`onion migrate` rewrites it)")
+  }
+
   def mapFrom(typeNode: AST.TypeNode, mapper: NameResolver, banRaw: Boolean): Option[Type] = {
     val mappedType = mapper.resolveNode(typeNode)
     if (mappedType == null) {
@@ -94,6 +120,7 @@ final class TypingTypeSupport(private val typing: Typing) {
       None
     } else {
       validateTypeApplication(typeNode, mappedType)
+      warnFunctionTypeSpelling(typeNode)
       if (banRaw) reportRawTypes(typeNode, typeNode.desc, mapper)
       Some(mappedType)
     }

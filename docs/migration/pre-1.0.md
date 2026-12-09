@@ -24,6 +24,17 @@ val sum = do[Option] { a <- getA(); b <- getB(); yield a + b }
 - **Update a whole project:** `onion migrate src/ tests/` (or any files and directories).
   It rewrites only a `do` block's `ret`, never a variable named `ret`, a string or a comment.
 
+## Unary `-` and `+` on a `Byte`, `Short` or `Char` give an `Int`
+
+`-b` on a `Byte` used to stay a `Byte` and wrap, so `-b` and `0 - b` disagreed. Now `-x` and `+x` are `Int`, as in Java and like `~x` and every binary operator.
+
+| You wrote | Before | Now |
+|---|---|---|
+| `val n: Byte = -b` | `Byte`, wraps | E0000: write `(-b) as Byte` |
+| `-c` for a `Char` | a `Char` holding `-97` | `Int` `-97` |
+| `val h: Byte = -128B` | works | works (a literal keeps its type) |
+
+
 ## `2147483648` needs a `-` directly in front
 
 The literal `2147483648` (and `9223372036854775808L`) is valid only as the whole operand of a
@@ -1106,3 +1117,13 @@ val evens = (1..10).filter { x -> x % 2 == 0 }                 // Now
 - **`null`:** `Iterables::toList(null)` was an empty list. A method call on `null` throws
   `NullPointerException`.
 - **No `onion migrate` rule.**
+
+## `sum` returns the element type (#2760)
+
+| Before | Now |
+|---|---|
+| `[1, 2, 4].sum()` is `7.0` | `7`, an `Int`; `Int` and `Long` throw `ArithmeticException` on overflow |
+| `Stats::sumInt(xs)`, `Stats::sumLong(ys)` | `Stats::sum(xs)`, `Stats::sum(ys)` |
+| `xs.sum()` used as a `Double` | `(xs.sum() as Double)` |
+| `sum` of a `List[Short]` or `List[Number]` | E0119: write `xs.sumBy { x -> x.doubleValue() }` |
+

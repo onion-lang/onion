@@ -638,14 +638,14 @@ Scalars::coerce("Int", [1, 2], null, "port")      // defect: expected Int, found
 
 ## 関数インターフェース
 
-ラムダとクロージャのための組み込み関数型。`f.call(args)`の代わりに`f(args)`として呼び出せます。
+ラムダとクロージャのための組み込み関数型です。矢印で書きます。`Int -> Int`、`(Int, Int) -> Int`、`() -> Int` です。nullable にするときは `(Int -> Int)?` と書きます。Java から見える実体は `onion.Function0` から `Function10` のインターフェースです。`f.call(args)`の代わりに`f(args)`として呼び出せます。
 
 ### Function0
 
 パラメータなしの関数：
 
 ```onion
-val func: Function0[Int] = () -> { return 42; }
+val func: () -> Int = () -> { return 42; }
 val result: Int = func()
 ```
 
@@ -654,7 +654,7 @@ val result: Int = func()
 1パラメータの関数：
 
 ```onion
-val double: Function1[Int, Int] = (x: Int) -> { return x * 2; }
+val double: Int -> Int = (x: Int) -> { return x * 2; }
 val result: Int = double(5)
 ```
 
@@ -663,7 +663,7 @@ val result: Int = double(5)
 2パラメータの関数：
 
 ```onion
-val add: Function2[Int, Int, Int] = (x: Int, y: Int) -> { return x + y; }
+val add: (Int, Int) -> Int = (x: Int, y: Int) -> { return x + y; }
 val result: Int = add(3, 7)
 ```
 
@@ -1762,28 +1762,17 @@ Codec::urlEncode("a b&c") / Codec::urlDecode(s)
 
 ## Stats モジュール
 
-数値リストの集計（`onion.Stats`）。汎用集計は `List[Int]`/`List[Long]`/`List[Double]` を受け付け倍精度で計算。`sumInt`/`sumLong` は整数精度を保持。
+数値リストの集計（`onion.Stats`）。`sum` は要素型のまま正確に合計します。ほかの集計は `List[Int]`/`List[Long]`/`List[Double]` を受け付け、倍精度で計算します。
 
 ```onion
 val xs: List[Int] = [10, 20, 30, 40]
-Stats::sum(xs)       // 100.0      Stats::sumInt(xs)   // 100
+xs.sum()             // 100   （Int: Stats::sum(xs) も同じ呼び出し）
 Stats::average(xs)   // 25.0       Stats::median(xs)   // 25.0
 Stats::min(xs) / Stats::max(xs)    // 10.0 / 40.0
 Stats::variance(xs) / Stats::stddev(xs)
-
-val ys: List[Long] = [10L, 20L, 30L, 40L]
-Stats::sumLong(ys)   // 100L   （Long: 整数精度を保持）
 ```
 
-メソッド呼び出しの形でも使えます（実際のコードではこちらが自然です）。ただし
-**メソッド形式も同じく倍精度**なので、`Int` のリストでも合計は `Double` になります。
-`Int` で受け取りたい場合は `Stats::sumInt` を使ってください。
-
-```onion
-val xs: List[Int] = [10, 20, 30, 40]
-xs.sum()             // 100.0  （Double: 汎用集計）
-Stats::sumInt(xs)    // 100    （Int）
-```
+`sum` が使えるのは `Int`・`Long`・`Double`・`Float`・`BigInteger`・`BigDecimal` のリストです（`onion.typeclass.Numeric` を使います）。`Int` と `Long` はオーバーフローで `ArithmeticException` を投げます。`BigDecimal` は正確で、`null` の要素は読み飛ばします。ほかの要素型（`Short`、`Number`）は E0119 です。`xs.sumBy { x -> x.doubleValue() }` と書いてください。`Int` のリストを `Double` で受け取るには `(xs.sum() as Double)` と書きます。
 
 **`min`/`max` は例外です**: `onion.Colls` にも消去後シグネチャが同じ
 `min(List)`/`max(List)` 拡張メソッドがあり、`onion.Stats` より先に登録される
@@ -1799,9 +1788,6 @@ val xs: List[Int] = [10, 20, 30, 40]
 xs.min()             // 10   （Int: onion.Colls::min であって onion.Stats::min ではない）
 Stats::min(xs)       // 10.0 （Double。空リストでも例外ではなく 0.0）
 ```
-
-`Int` を返す `sum()` のオーバーロードが無いのは型消去のためです。実行時には要素型が
-消えるので、`sum(List[Int])` と `sum(List[Double])` は同じ JVM シグネチャになります。
 
 ## Format モジュール
 

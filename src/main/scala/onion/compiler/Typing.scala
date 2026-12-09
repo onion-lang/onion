@@ -249,7 +249,10 @@ class Typing(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Compi
         }
       }
 
+  private[compiler] var unitCount: Int = 1
+
   def processBody(source: Seq[AST.CompilationUnit], environment: TypingEnvironment): Seq[ClassDefinition] = {
+    unitCount = source.size
     for(unit <- source) processHeader(unit)
     for(unit <- source) {
       new onion.compiler.typing.TypingHeaderPass(this, session.activate(unit)).checkImports()
@@ -567,6 +570,10 @@ class Typing(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Compi
   /** Loads a class the compiler itself depends on; throws if the classpath is broken. */
   def loadRequired(name: String): ClassType = table_.loadRequired(name)
   /** The top-level container class; absent when the unit has only type declarations. */
+  /** The top-level containers of the other source files compiled together with this one (#1931). */
+  def otherTopLevelClasses: List[ClassType] =
+    topLevelContainerOwners.keys.filter(_ != topClass).toList.sorted.flatMap(n => table_.load(n))
+
   def loadTopClass: Option[ClassType] = if (ownsTopClass) table_.load(topClass) else None
   /** Which unit's top-level code became each container class (`xMain`). */
   private[compiler] val topLevelContainerOwners = scala.collection.mutable.Map[String, AST.CompilationUnit]()

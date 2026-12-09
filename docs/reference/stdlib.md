@@ -698,14 +698,14 @@ conversion table, so a `shape`/`from re"..."` derivation and hand-written code u
 
 ## Function Interfaces
 
-Built-in function types for lambdas and closures. You can call them with `f(args)` as a shorthand for `f.call(args)`.
+Built-in function types for lambdas and closures. Write them as arrows: `Int -> Int`, `(Int, Int) -> Int`, `() -> Int`, and `(Int -> Int)?` for a nullable one. They are the interfaces `onion.Function0` to `Function10` that Java sees. You can call a value with `f(args)` as a shorthand for `f.call(args)`.
 
 ### Function0
 
 Function with no parameters:
 
 ```onion
-val func: Function0[Int] = () -> { return 42; }
+val func: () -> Int = () -> { return 42; }
 val result: Int = func()
 ```
 
@@ -714,7 +714,7 @@ val result: Int = func()
 Function with one parameter:
 
 ```onion
-val double: Function1[Int, Int] = (x: Int) -> { return x * 2; }
+val double: Int -> Int = (x: Int) -> { return x * 2; }
 val result: Int = double(5)
 ```
 
@@ -723,7 +723,7 @@ val result: Int = double(5)
 Function with two parameters:
 
 ```onion
-val add: Function2[Int, Int, Int] = (x: Int, y: Int) -> { return x + y; }
+val add: (Int, Int) -> Int = (x: Int, y: Int) -> { return x + y; }
 val result: Int = add(3, 7)
 ```
 
@@ -1937,30 +1937,23 @@ These are also builtin extension methods on `String`:
 
 ## Stats Module
 
-Numeric aggregation over a list of numbers (`onion.Stats`). The generic
-aggregates accept `List[Int]`, `List[Long]` or `List[Double]` and work in double
-precision; `sumInt` / `sumLong` keep integer precision.
+Numeric aggregation over a list of numbers (`onion.Stats`). `sum` is exact for the
+element type; the other aggregates accept `List[Int]`, `List[Long]` or `List[Double]` and
+work in double precision.
 
 ```onion
 val xs: List[Int] = [10, 20, 30, 40]
-Stats::sum(xs)       // 100.0      Stats::sumInt(xs)   // 100
+xs.sum()             // 100   (an Int; Stats::sum(xs) is the same call)
 Stats::average(xs)   // 25.0       Stats::median(xs)   // 25.0
 Stats::min(xs) / Stats::max(xs)    // 10.0 / 40.0
 Stats::variance(xs) / Stats::stddev(xs)
-
-val ys: List[Long] = [10L, 20L, 30L, 40L]
-Stats::sumLong(ys)   // 100L   (Long, exact precision)
 ```
 
-These are also reachable as method calls, which is the form most code reaches
-for. **The method form has the same double precision**, so a list of `Int`
-sums to a `Double` — use `Stats::sumInt` when you want an `Int` back:
-
-```onion
-val xs: List[Int] = [10, 20, 30, 40]
-xs.sum()             // 100.0  (Double — the generic aggregate)
-Stats::sumInt(xs)    // 100    (Int)
-```
+`sum` works on lists of `Int`, `Long`, `Double`, `Float`, `BigInteger` and `BigDecimal`
+(through `onion.typeclass.Numeric`). `Int` and `Long` throw `ArithmeticException` on
+overflow, `BigDecimal` is exact, and a `null` element is skipped. A list of any other
+element type (`Short`, `Number`) is E0119; write `xs.sumBy { x -> x.doubleValue() }`.
+For a `Double` total of an `Int` list, write `(xs.sum() as Double)`.
 
 **`min`/`max` are the exception**: `onion.Colls` also declares a
 `min(List)`/`max(List)` extension with the same erased signature, and it is
@@ -1976,10 +1969,6 @@ val xs: List[Int] = [10, 20, 30, 40]
 xs.min()             // 10   (Int — onion.Colls::min, not onion.Stats::min)
 Stats::min(xs)       // 10.0 (Double, and 0.0 rather than a throw for [])
 ```
-
-Type erasure is the reason there is no `Int`-returning `sum()` overload: the
-element type is gone at runtime, so `sum(List[Int])` and `sum(List[Double])`
-would be the same JVM signature.
 
 ## Format Module
 

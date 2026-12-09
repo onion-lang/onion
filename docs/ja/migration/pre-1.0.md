@@ -24,6 +24,17 @@ val sum = do[Option] { a <- getA(); b <- getB(); yield a + b }
 - **プロジェクト全体を書き換える:** `onion migrate src/ tests/`（ファイルやディレクトリを任意に指定できます）。
   書き換えるのは `do` ブロックの `ret` だけです。`ret` という名前の変数・文字列・コメントは変えません。
 
+## `Byte`・`Short`・`Char` への単項 `-` と `+` は `Int` になります
+
+以前は `Byte` の `-b` が `Byte` のままで、値が一周していました。そのため `-b` と `0 - b` の結果が食い違っていました。今は `-x` と `+x` は `Int` です。Java と同じで、`~x` や二項演算子とも揃います。
+
+| 書いたもの | 以前 | 今 |
+|---|---|---|
+| `val n: Byte = -b` | `Byte`（値が一周する） | E0000。`(-b) as Byte` と書いてください |
+| `Char` への `-c` | `-97` を持つ `Char` | `Int` の `-97` |
+| `val h: Byte = -128B` | 動く | 動く（リテラルは型を保つ） |
+
+
 ## `2147483648` の直前には `-` が必要になりました
 
 リテラル `2147483648`（と `9223372036854775808L`）は、`-2147483648` のように単項 `-` のオペランドそのものである場合だけ有効です。
@@ -977,3 +988,13 @@ val evens = (1..10).filter { x -> x % 2 == 0 }                 // 現在
 - **`map`、`filter`、`toList`、`foldl`、`exists`、`forAll`、`mapMap`、`xs.sort()`** は、メソッド呼び出しが以前返していたものを返します。変わった呼び出しが一つあります。Set クラス（`HashSet`、`TreeSet`）として宣言された値の `filter` は、`Set` のときと同じく `Set` を返します。以前は `List` を返していました。
 - **`null`:** `Iterables::toList(null)` は空のリストでした。`null` に対するメソッド呼び出しは `NullPointerException` を投げます。
 - **`onion migrate` の規則はありません。**
+
+## `sum` は要素型で返ります（#2760）
+
+| 以前 | 今 |
+|---|---|
+| `[1, 2, 4].sum()` は `7.0` | `7`（`Int`）。`Int` と `Long` はオーバーフローで `ArithmeticException` を投げます |
+| `Stats::sumInt(xs)`、`Stats::sumLong(ys)` | `Stats::sum(xs)`、`Stats::sum(ys)` |
+| `xs.sum()` を `Double` として使う | `(xs.sum() as Double)` |
+| `List[Short]` や `List[Number]` の `sum` | E0119。`xs.sumBy { x -> x.doubleValue() }` と書きます |
+

@@ -1016,3 +1016,27 @@ class MigrateCommandSpec extends AnyFunSuite with Matchers:
     result.stdout should not include "compiles as written"
     result.stdout should include("1 file(s) need a manual change")
     result.exitCode shouldBe 1
+
+  test("FunctionN[...] is rewritten as an arrow (#3319)") {
+    val (root, file) = script(
+      "val f: Function1[Int, Int] = (x: Int) -> x + 1\n" +
+        "val g: Function2[Int, Int, Int] = (a: Int, b: Int) -> a + b\n" +
+        "val h: Function0[String]? = null\n" +
+        "val k: List[Function1[Int, Function1[Int, Int]]] = []\n" +
+        "println(f(1) + g(1, 2))\n")
+    val result = invoke(root, file.toString)
+    result.exitCode shouldBe 0
+    val text = read(file)
+    text should include("val f: Int -> Int =")
+    text should include("val g: (Int, Int) -> Int =")
+    text should include("val h: (() -> String)? = null")
+    text should include("List[Int -> Int -> Int]")
+    text should not include "Function1["
+  }
+
+  test("a string that mentions FunctionN[...] is left alone (#3319)") {
+    val (root, file) = script("println(\"Function1[Int, Int]\")\n")
+    invoke(root, file.toString)
+    read(file) shouldBe "println(\"Function1[Int, Int]\")\n"
+  }
+

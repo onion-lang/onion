@@ -34,7 +34,12 @@ final class AssignmentTyping(
       // already reported, so stay silent rather than adding a misleading
       // "variable is not found" (#333).
       if (!context.isFailedDeclaration(id.name)) {
-        bodyContext.report(VARIABLE_NOT_FOUND, id, id.name, context.allNames.toArray)
+        // A plain primary-constructor parameter is not a field, so it cannot be assigned in a method
+        // either; say so, as for a read (#2515).
+        if (!context.isStatic && bodyContext.definition.findField(id.name) == null &&
+            bodyContext.definition.primaryParameterNames.contains(id.name))
+          bodyContext.report(VARIABLE_NOT_FOUND, id, id.name, context.allNames.toArray, null, java.lang.Boolean.TRUE)
+        else bodyContext.report(VARIABLE_NOT_FOUND, id, id.name, context.allNames.toArray)
       }
       return null
     }

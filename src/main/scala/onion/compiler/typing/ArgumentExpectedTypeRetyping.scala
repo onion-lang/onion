@@ -252,7 +252,10 @@ private[compiler] final class ArgumentExpectedTypeRetyping(
       case t => t
     }
     if (target.isBasicType) return params
-    val weak = args.indices.filter(i => params(i) != null && isTargetTypedClosure(args(i), nullableTarget))
+    // A nested generic factory (`unmodifiableList(emptyList())`) takes its type argument from the
+    // slot the outer call's target fixes, as a closure result does (#3307).
+    val weak = args.indices.filter(i => params(i) != null &&
+      (isTargetTypedClosure(args(i), nullableTarget) || isNestedGenericCall(args(i))))
     if (weak.isEmpty) return params
     val withoutWeak = params.clone()
     weak.foreach(withoutWeak(_) = null)
@@ -293,6 +296,11 @@ private[compiler] final class ArgumentExpectedTypeRetyping(
       }
     }
     if (updated == null) params else updated
+  }
+
+  private[typing] def isNestedGenericCall(e: AST.Expression): Boolean = e match {
+    case _: AST.StaticMethodCall | _: AST.UnqualifiedMethodCall => true
+    case _ => false
   }
 
   /** `() -> R` as `() -> R?`: the last type argument of a function type made nullable. */

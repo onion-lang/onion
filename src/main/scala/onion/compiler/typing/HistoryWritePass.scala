@@ -168,6 +168,14 @@ final class HistoryWritePass(typing: Typing, builtType: String => Option[onion.c
           // The syntax accepts `n = n + 1` under `>=`, but it can overflow: the solver is given the
           // inherited body too, as it is for a method the class declares itself (#2787). A method
           // reached through `super` is not replayed: the replay would run the override.
+          // Through `super` nothing proves it, so say so: the raise can wrap, and the override that
+          // only calls `super.inc()` is how E0112's own advice reads (#2960).
+          if (caller.nonEmpty && mine.nonEmpty && mine.forall(_.kind != Other) && intFieldNames(chain).contains(field)) {
+            val w = mine.head
+            val (c, cm) = caller.get
+            unchecked += Unchecked(file, owner, m, field, Some(s"$field $op old($field)"), line = lineOf(w.node),
+              fieldType = None, reason = Some(("super", s"$c.$cm")), at = w.node.location, via = via.name)
+          }
           if (caller.isEmpty && mine.nonEmpty && mine.forall(_.kind != Other) && collected != null && intFieldNames(chain).contains(field)) {
             val callees = chain.reverse.flatMap(methodsOf).map(x => x.name -> x).toMap
             HistoryProver.prove(m, field, op, intFieldNames(chain), chain.flatMap(_.invariants), callees, builtCallees(m)) match {

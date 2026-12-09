@@ -240,7 +240,7 @@ def run(): void {
   val wallStart = Timing::millis()
 
   // Run all fetches in parallel via mapAll
-  val worker: Function1[Resource, FetchResult] = (res: Resource) -> fetchResource(res, hits, misses, bytesAcc)
+  val worker: Resource -> FetchResult = (res: Resource) -> fetchResource(res, hits, misses, bytesAcc)
   val results: List[FetchResult] = pool.mapAll(resources, worker)
 
   val wallMs = Timing::elapsedMillis(wallStart)

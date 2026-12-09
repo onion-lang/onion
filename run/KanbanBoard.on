@@ -143,7 +143,7 @@ public:
     return hit as Task
   }
 
-  def mutate(id: Int, f: Function1[Task, Task]): void {
+  def mutate(id: Int, f: Task -> Task): void {
     var i: Int = 0
     while i < tasks.size {
       val t = tasks.get(i) as Task

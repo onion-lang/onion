@@ -123,7 +123,7 @@ record Route(
   method: HttpMethod,
   pattern: String,
   segments: List[Object],
-  handler: Function1[MatchedRequest, Response]
+  handler: MatchedRequest -> Response
 ) {
 public:
   def matchesRequest(req: Request): Boolean {
@@ -172,19 +172,19 @@ public:
     this.errorCount = 0
     this.notFoundCount = 0
   }
-  def addRoute(method: HttpMethod, path: String, h: Function1[MatchedRequest, Response]): void {
+  def addRoute(method: HttpMethod, path: String, h: MatchedRequest -> Response): void {
     routes.add(new Route(method, path, parseSegments(path), h))
   }
-  def get(path: String, h: Function1[MatchedRequest, Response]): void {
+  def get(path: String, h: MatchedRequest -> Response): void {
     addRoute(new GET(), path, h)
   }
-  def post(path: String, h: Function1[MatchedRequest, Response]): void {
+  def post(path: String, h: MatchedRequest -> Response): void {
     addRoute(new POST(), path, h)
   }
-  def put(path: String, h: Function1[MatchedRequest, Response]): void {
+  def put(path: String, h: MatchedRequest -> Response): void {
     addRoute(new PUT(), path, h)
   }
-  def delete(path: String, h: Function1[MatchedRequest, Response]): void {
+  def delete(path: String, h: MatchedRequest -> Response): void {
     addRoute(new DELETE(), path, h)
   }
   def dispatch(req: Request): Response {

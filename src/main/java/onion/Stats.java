@@ -7,7 +7,7 @@ import java.util.List;
 /**
  * Numeric aggregation over lists for Onion programs. The generic methods accept
  * any list of numbers (`List[Int]`, `List[Long]`, `List[Double]`, ...) and work
- * in double precision; the `sumInt` / `sumLong` variants keep integer precision.
+ * in double precision, except `sum`, which is exact for the element type.
  * Call as {@code Stats::average(nums)}.
  *
  * <p>Aggregates over an empty (or null) list return 0.0, except {@link #median}
@@ -17,34 +17,26 @@ public final class Stats {
     private Stats() {
     }
 
-    /** Sum of the values, in double precision. */
-    public static <T extends Number> double sum(List<T> nums) {
+    /**
+     * Sum of the values, exact for the element type: `Int` and `Long` throw
+     * `ArithmeticException` on overflow, `BigDecimal` is exact. Null elements are skipped.
+     * Onion fills the `Numeric` instance; a Java caller passes {@code Numeric.forInt()} etc.
+     */
+    public static <T> T sum(List<T> nums, @onion.internal.Dictionary onion.typeclass.Numeric<T> numeric) {
+        T total = numeric.zero();
+        if (nums != null) {
+            for (T n : nums) {
+                if (n != null) total = numeric.plus(total, n);
+            }
+        }
+        return total;
+    }
+
+    private static <T extends Number> double sumAsDouble(List<T> nums) {
         double total = 0.0;
         if (nums != null) {
             for (T n : nums) {
                 if (n != null) total += n.doubleValue();
-            }
-        }
-        return total;
-    }
-
-    /** Exact integer sum of a `List[Int]`; throws `ArithmeticException` on overflow. */
-    public static int sumInt(List<Integer> nums) {
-        int total = 0;
-        if (nums != null) {
-            for (Integer n : nums) {
-                if (n != null) total = Math.addExact(total, n);
-            }
-        }
-        return total;
-    }
-
-    /** Exact long sum of a `List[Long]`; throws `ArithmeticException` on overflow. */
-    public static long sumLong(List<Long> nums) {
-        long total = 0L;
-        if (nums != null) {
-            for (Long n : nums) {
-                if (n != null) total = Math.addExact(total, n);
             }
         }
         return total;
@@ -57,7 +49,7 @@ public final class Stats {
         for (T n : nums) {
             if (n != null) count++;
         }
-        return count == 0 ? 0.0 : sum(nums) / count;
+        return count == 0 ? 0.0 : sumAsDouble(nums) / count;
     }
 
     /** Smallest value, or 0.0 for an empty list. */

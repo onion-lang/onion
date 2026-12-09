@@ -1117,3 +1117,13 @@ val evens = (1..10).filter { x -> x % 2 == 0 }                 // Now
 - **`null`:** `Iterables::toList(null)` was an empty list. A method call on `null` throws
   `NullPointerException`.
 - **No `onion migrate` rule.**
+
+## `sum` returns the element type (#2760)
+
+| Before | Now |
+|---|---|
+| `[1, 2, 4].sum()` is `7.0` | `7`, an `Int`; `Int` and `Long` throw `ArithmeticException` on overflow |
+| `Stats::sumInt(xs)`, `Stats::sumLong(ys)` | `Stats::sum(xs)`, `Stats::sum(ys)` |
+| `xs.sum()` used as a `Double` | `(xs.sum() as Double)` |
+| `sum` of a `List[Short]` or `List[Number]` | E0119: write `xs.sumBy { x -> x.doubleValue() }` |
+

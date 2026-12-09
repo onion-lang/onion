@@ -185,6 +185,11 @@ private[compiler] final class MethodCallFallbackSupport(
       ci += 1
     }
 
+    // An inaccessible (inherited private) overload never wins over an accessible one (#3160).
+    if (buildCall == null && candidates.size > 1 &&
+        candidates.asScala.exists(m => MemberAccess.isMemberAccessible(m, typing.currentDefinition, target.`type`)))
+      candidates.removeIf(m => !MemberAccess.isMemberAccessible(m, typing.currentDefinition, target.`type`))
+
     if (candidates.isEmpty) {
       return extensionFallback(Array[Type]())
     }

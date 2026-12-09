@@ -315,7 +315,7 @@ object AsmRefs {
     }
   }
 
-  class AsmMethodRef(method: MethodNode, override val affiliation: TypedAST.ClassType, table: ClassTable, classEnv: Map[String, TypedAST.TypeVariableType], onionCompiled: Boolean = false) extends TypedAST.Method {
+  class AsmMethodRef(method: MethodNode, override val affiliation: TypedAST.ClassType, table: ClassTable, classEnv: Map[String, TypedAST.TypeVariableType], onionCompiled: Boolean = false, parameterNames: () => Option[Array[String]] = () => None) extends TypedAST.Method {
 
     /**
      * The `@onion.Contract` an Onion compilation wrote on this method (RFC #2557): its clauses as
@@ -419,8 +419,15 @@ object AsmRefs {
           if (args.exists(_.defaultValue.isDefined)) Some(args) else None
         }
       }
-    override def argumentsWithDefaults: Array[TypedAST.MethodArgument] =
-      if (dictionaryIndices.isEmpty) classFileDefaults.getOrElse(super.argumentsWithDefaults) else withDefaults
+    private lazy val namedArguments: Array[TypedAST.MethodArgument] = {
+      val base = if (dictionaryIndices.isEmpty) classFileDefaults.getOrElse(super.argumentsWithDefaults) else withDefaults
+      if (!onionCompiled) base
+      else parameterNames() match {
+        case Some(names) if names.length == base.length => base.zip(names).map { case (a, n) => a.copy(name = n) }
+        case _ => base
+      }
+    }
+    override def argumentsWithDefaults: Array[TypedAST.MethodArgument] = namedArguments
     // Keep the stored signature isolated from callers. Count-only queries need
     // not allocate the defensive array.
     override def arguments: Array[TypedAST.Type] = argTypes.clone()
@@ -492,6 +499,24 @@ object AsmRefs {
       source != null && source.endsWith(".on")
     }
 
+    /** The `MethodParameters` an Onion compilation wrote (#2635); ASM drops them with the debug info, so read them alone. */
+    private lazy val parameterNames: Map[(String, String), Array[String]] =
+      if (!onionCompiled) Map.empty
+      else {
+        val found = scala.collection.mutable.Map[(String, String), Array[String]]()
+        new ClassReader(classBytes).accept(new ClassVisitor(Opcodes.ASM9) {
+          override def visitMethod(access: Int, name: String, desc: String, sig: String, ex: Array[String]): MethodVisitor = {
+            val names = scala.collection.mutable.ArrayBuffer[String]()
+            new MethodVisitor(Opcodes.ASM9) {
+              override def visitParameter(n: String, flags: Int): Unit = names += n
+              override def visitEnd(): Unit = if (names.nonEmpty) found((name, desc)) = names.toArray
+            }
+          }
+        }, ClassReader.SKIP_CODE | ClassReader.SKIP_FRAMES)
+        found.toMap
+      }
+    private def parameterNamesOf(name: String, desc: String): Option[Array[String]] = parameterNames.get((name, desc))
+
     private val modifier_ = toOnionModifier(node.access)
     private def root: TypedAST.ClassType = if (node.name == "java/lang/Object") this else table.loadRequired("java.lang.Object")
     private val genericMapper = new SignatureTypeMapper(table, Map.empty, () => root)
@@ -516,7 +541,7 @@ object AsmRefs {
       // it apart (#2837), and the node was read without code, so read the candidates' bodies alone.
       val visibility = if (shadowed.isEmpty) Set.empty[(String, String)] else BridgeMethods.visibilityBridges(classBytes, node.name)
       for (method <- all if !(shadowed.contains(method) && !visibility.contains((method.name, method.desc)))) {
-        m.add(new AsmMethodRef(method, this, table, classEnv, onionCompiled))
+        m.add(new AsmMethodRef(method, this, table, classEnv, onionCompiled, () => parameterNamesOf(method.name, method.desc)))
       }
       m
     }

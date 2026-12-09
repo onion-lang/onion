@@ -12,6 +12,12 @@ final class ExtensionRegistry {
   def registerDeclaration(declaration: AST.ExtensionDeclaration, container: ClassDefinition): Unit =
     declarations += ((declaration, container))
 
+  private val receivers = HashMap[String, ClassDefinition]()
+
+  /** Claims a resolved receiver type for a container; false if another block already holds it (#2294). */
+  def claimReceiver(resolvedReceiver: String, container: ClassDefinition): Boolean =
+    receivers.getOrElseUpdate(resolvedReceiver, container) eq container
+
   def registerMethod(receiverFqcn: String, method: ExtensionMethodDefinition): Unit =
     methods.getOrElseUpdate(receiverFqcn, Buffer()) += method
 

@@ -614,6 +614,8 @@ class Typing(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Compi
   private[compiler] def registerExtensionDeclaration(decl: AST.ExtensionDeclaration, container: ClassDefinition): Unit = {
     session.global.extensions.registerDeclaration(decl, container)
   }
+  private[compiler] def claimExtensionReceiver(resolvedReceiver: String, container: ClassDefinition): Boolean =
+    session.global.extensions.claimReceiver(resolvedReceiver, container)
   private[compiler] def registerExtensionMethod(receiverFqcn: String, method: ExtensionMethodDefinition): Unit = {
     session.global.extensions.registerMethod(receiverFqcn, method)
   }

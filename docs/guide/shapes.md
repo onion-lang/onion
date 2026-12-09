@@ -15,6 +15,21 @@ Both derive a parser for a record from a regex. They differ in what a failure gi
 
 In short: `from` when you only care about the matches; `shape` when you care about the rest.
 
+## `derive!(Json, Yaml)` or `shape doc = json`? {#derive-or-json-shape}
+
+Both turn a record into JSON and back. They differ in reach and in what a failure gives you.
+
+| | `derive!(Json, Yaml)` | `shape doc = json` |
+|---|---|---|
+| Components | scalars and `T?` of a scalar | scalars, `T?`, `List`, nested records |
+| Failure | `null` | `Outcome` with every defect and its path |
+| Formats | JSON and YAML | JSON only |
+| Call | `User::toJson(u)`, `User::fromJson(s)` | `Doc::doc().print(d)`, `Doc::doc().parse(s)` |
+| Extras | `toMap` / `fromMap` | `jsonSchema()`, laws |
+
+- **`derive!(Json, Yaml)`:** a flat record of scalars, you want the one-line call, or you need YAML.
+- **`shape doc = json`:** the record has lists or nested records, you must say *why* an input failed, or you need a JSON Schema.
+
 ## The problem it solves
 
 Reading a log line into a record has always been possible:

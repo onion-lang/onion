@@ -249,7 +249,10 @@ class Typing(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Compi
         }
       }
 
+  private[compiler] var unitCount: Int = 1
+
   def processBody(source: Seq[AST.CompilationUnit], environment: TypingEnvironment): Seq[ClassDefinition] = {
+    unitCount = source.size
     for(unit <- source) processHeader(unit)
     for(unit <- source) {
       new onion.compiler.typing.TypingHeaderPass(this, session.activate(unit)).checkImports()

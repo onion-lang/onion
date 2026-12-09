@@ -290,6 +290,15 @@ private[compiler] final class SimpleExpressionTypingSupport(
   /** W0012 for a `null` literal element in a non-nullable object slot (`["x", null]` as a
    *  `List[String]`, `["b": null]` as a `Map[String, String]`): it would only crash at the
    *  first read (#3260). Same warning, and same exemptions, as `val s: String = null`. */
+  /** A class member reads a top-level val whose initializer runs only in its file's `start` (#3271). */
+  private def warnTopLevelValOtherEntry(node: AST.Node, tc: ClassType, f: FieldRef): Unit =
+    if (bodyContext.unitCount > 1 && (bodyContext.definition ne tc) &&
+        (f match { case d: FieldDefinition => d.constantValue == null; case _ => true })) {
+      bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
+      bodyContext.warningReporter.report(WarningCategory.TopLevelValOtherEntry, node.location,
+        s"`${f.name}` is a top-level val set only when this file's script runs; a class entered from another file reads its default (move it into a class as `static val`)")
+    }
+
   private def warnNullIntoNonNull(node: AST.Node, term: Term, expectedSlot: Type): Unit =
     if (term.`type`.isNullType && expectedSlot != null && !expectedSlot.isBasicType &&
         !expectedSlot.isNullable && !expectedSlot.isNullType && !expectedSlot.isInstanceOf[WildcardType] &&
@@ -463,8 +472,10 @@ private[compiler] final class SimpleExpressionTypingSupport(
           // top-level functions, main, and methods of other classes can all reach it.
           val topStatic = bodyContext.topLevelClass.flatMap { tc =>
             val f = tc.field(node.name)
-            if (f != null && (f.modifier & AST.M_STATIC) != 0) Some(new RefStaticField(node.location, tc, f))
-            else None
+            if (f != null && (f.modifier & AST.M_STATIC) != 0) {
+              warnTopLevelValOtherEntry(node, tc, f)
+              Some(new RefStaticField(node.location, tc, f))
+            } else None
           }
           topStatic match {
             case Some(term) =>

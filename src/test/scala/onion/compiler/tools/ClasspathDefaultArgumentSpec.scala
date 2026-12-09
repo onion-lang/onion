@@ -42,4 +42,34 @@ class ClasspathDefaultArgumentSpec extends AnyFunSpec {
       assert(r.isInstanceOf[CompilationOutcome.Failure])
     }
   }
+
+  private val cx =
+    """class Cx {
+      |public:
+      |  def this {}
+      |  def total(x: Int, y: Int = 1): Int = x * 10 + y
+      |  static def pad(s: String, width: Int = 4, ch: String = "."): String = s + width + ch
+      |}
+      |""".stripMargin
+
+  private def againstCx(kid: String): CompilationOutcome = {
+    val out = Files.createTempDirectory("onion-cp-named")
+    compile(Seq("."), "Cx.on" -> cx) match {
+      case CompilationOutcome.Success(classes) =>
+        CompiledClassWriter.writeAll(classes.map(c => c.copy(outputPath = out.toString)))
+      case other => fail(other.toString)
+    }
+    compile(Seq(out.toString), "Kid.on" -> kid)
+  }
+
+  describe("named arguments of a method read from the classpath (#2635)") {
+    it("takes them in any order, with a default left out") {
+      val r = againstCx("val c = new Cx()\nIO::println(c.total(y = 2, x = 3))\nIO::println(Cx::pad(ch = \"-\", s = \"a\"))\n")
+      assert(r.isInstanceOf[CompilationOutcome.Success], r.toString)
+    }
+    it("rejects a name the method does not have") {
+      val r = againstCx("val c = new Cx()\nIO::println(c.total(z = 2, x = 3))\n")
+      assert(r.isInstanceOf[CompilationOutcome.Failure])
+    }
+  }
 }

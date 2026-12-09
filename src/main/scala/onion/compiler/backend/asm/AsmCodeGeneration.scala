@@ -332,6 +332,13 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
     val outputPath = config.outputDirectory
     CompiledClass(classDef.name, outputPath, cw.toByteArray)
 
+  /**
+   * The declared parameter names, as the `MethodParameters` attribute, so a class read back from its
+   * class file can take a named argument (#2635). Only when the names line up with the descriptor.
+   */
+  private def emitParameterNames(mv: org.objectweb.asm.MethodVisitor, args: Array[MethodArgument], count: Int): Unit =
+    if args != null && args.length == count && count > 0 then args.foreach(a => mv.visitParameter(a.name, 0))
+
   private def codeConstructor(cw: ClassWriter, ctor: ConstructorDefinition, className: String): Unit =
     val argTypes = ctor.arguments.map(asmType)
     val ctorSignature =
@@ -478,6 +485,7 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
 
     // Just visit the method without any code (abstract method needs visitEnd but no code)
     val mv = cw.visitMethod(access, node.name, desc, methodSignature, exceptions)
+    emitParameterNames(mv, node.argumentsWithDefaults, argTypes.length)
     NullabilityMetadata.emitParameters(mv, node.arguments, dictionaryCount(node))
     OnionSignature.emitMethod(mv, node.arguments, node.returnType)
     emitContract(mv, node)
@@ -554,6 +562,7 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
     val methodSignature =
       GenericSignatureEncoder.methodSignature(node.typeParameters, node.arguments, node.returnType)
     val gen = MethodEmitter.newGenerator(cw, access, node.name, returnType, argTypes, exceptions, methodSignature)
+    emitParameterNames(gen, node.argumentsWithDefaults, argTypes.length)
     NullabilityMetadata.emitParameters(gen, node.arguments, dictionaryCount(node))
     OnionSignature.emitMethod(gen, node.arguments, node.returnType)
     emitContract(gen, node)

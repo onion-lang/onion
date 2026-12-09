@@ -173,16 +173,16 @@ class HashCodecStatsSpec extends AbstractShellSpec {
       runInt(
         "import { onion.Stats }",
         "val xs: List[Int] = [10, 20, 30, 40]\n" +
-        "return Stats::sumInt(xs) + (Stats::average(xs) as Int)",
+        "return Stats::sum(xs) + (Stats::average(xs) as Int)",
         Shell.Success(125)) // 100 + 25
     }
 
-    it("sums a List[Int] in double precision via the generic static form") {
+    it("sums a List[Int] exactly, as an Int (RFC #2760)") {
       runStr(
         "import { onion.Stats }",
         "val xs: List[Int] = [10, 20, 30, 40]\n" +
-        "return Double::toString(Stats::sum(xs))",
-        Shell.Success("100.0"))
+        "return Int::toString(Stats::sum(xs))",
+        Shell.Success("100"))
     }
 
     it("min, max and median in double precision") {
@@ -211,7 +211,7 @@ class HashCodecStatsSpec extends AbstractShellSpec {
       runStr(
         "import { onion.Stats }",
         "val xs: List[Long] = [10L, 20L, 30L]\n" +
-        "return Long::toString(Stats::sumLong(xs))",
+        "return Long::toString(Stats::sum(xs))",
         Shell.Success("60"))
     }
 
@@ -247,13 +247,13 @@ class HashCodecStatsSpec extends AbstractShellSpec {
         Shell.Success("2.0|1.0"))
     }
 
-    it("sumInt / sumLong throw on overflow instead of wrapping") {
+    it("sum throws on Int and Long overflow instead of wrapping") {
       runStr(
         "import { onion.Stats }",
         "var a: String = \"none\"\n" +
         "var b: String = \"none\"\n" +
-        "try { Stats::sumInt([2147483647, 1]); a = \"wrapped\" } catch e: ArithmeticException { a = \"overflow\" }\n" +
-        "try { Stats::sumLong([9223372036854775807L, 1L]); b = \"wrapped\" } catch e: ArithmeticException { b = \"overflow\" }\n" +
+        "try { Stats::sum([2147483647, 1]); a = \"wrapped\" } catch e: ArithmeticException { a = \"overflow\" }\n" +
+        "try { Stats::sum([9223372036854775807L, 1L]); b = \"wrapped\" } catch e: ArithmeticException { b = \"overflow\" }\n" +
         "return a + \"|\" + b",
         Shell.Success("overflow|overflow"))
     }

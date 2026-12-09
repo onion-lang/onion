@@ -1545,11 +1545,16 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
         }
         eols()
         expect(K.RPAREN)
-        eols()
-        expect(K.ARROW)
-        eols()
-        val r = returnType()
-        core = AST.FunctionType(fargs.toList, r.desc)
+        if (kind(1) == K.QUESTION && fargs.length == 1 && fargs.head.isInstanceOf[AST.FunctionType]) {
+          // `(A -> B)?`: the parentheses only group a function type so `?` applies to all of it (#3319).
+          core = fargs.head
+        } else {
+          eols()
+          expect(K.ARROW)
+          eols()
+          val r = returnType()
+          core = AST.FunctionType(fargs.toList, r.desc)
+        }
         loc = p(start)
       case _ =>
         val cty = rawType()
@@ -1902,8 +1907,25 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
   }
 
   /** The patterns select and destructuring share: `_`, `Name(...)` and `name is Type`; null when the next tokens are something else. */
+  /** `Result.Ok(` : a dotted name ending in a capitalised segment, then `(`; a Java record pattern (#1932). */
+  private def dottedConstructorAhead(): Boolean = {
+    if (kind(1) != K.ID) return false
+    var i = 2
+    while (kind(i) == K.DOT && kind(i + 1) == K.ID) i += 2
+    i > 2 && kind(i) == K.LPAREN && image(i - 1).nonEmpty && image(i - 1).charAt(0).isUpper
+  }
+
   private def structuredPatternOpt(k: Int): AST.Pattern = {
     if (k == K.ID && image(1) == "_") { val t = next(); return AST.WildcardPattern(p(t)) }
+    if (dottedConstructorAhead()) {
+      val t = next()
+      val name = new StringBuilder(c(t))
+      while (kind(1) == K.DOT) { next(); name.append('.').append(c(next())) }
+      expect(K.LPAREN)
+      val bindings = destructuringBindings()
+      expect(K.RPAREN)
+      return AST.DestructuringPattern(p(t), name.toString, bindings)
+    }
     if (isId(k) && kind(2) == K.LPAREN) {
       val t = id()
       expect(K.LPAREN)

@@ -126,7 +126,7 @@ public:
     val from: Int = Math::max(0, _items.size - n)
     return _items.subList(from, _items.size)
   }
-  def containsAny(pred: Function1[T, Boolean]): Boolean {
+  def containsAny(pred: T -> Boolean): Boolean {
     foreach item: Object in _items { if pred(item as T) { return true } }
     return false
   }

@@ -34,7 +34,7 @@ class NullableGroupedTypeHintI18nSpec extends AnyFunSpec with Diagrams {
     assert(text != en.getString(key))
   }
 
-  it("fires for a nullable arrow-syntax function type wrapped in parens") {
+  it("no longer fires for a nullable arrow-syntax function type wrapped in parens: it parses (#3319)") {
     val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
     val src =
       """
@@ -47,13 +47,8 @@ class NullableGroupedTypeHintI18nSpec extends AnyFunSpec with Diagrams {
         |  }
         |}
         |""".stripMargin
-    val msgs = new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-      case CompilationOutcome.Failure(errors) => errors.map(_.message).mkString("\n")
-      case _ => ""
-    }
-    // The example text is literal, identical in both bundles, so this
-    // assertion holds regardless of the JVM's default locale.
-    assert(msgs.contains("Function1"), s"expected the hint's `Function1[...]?` example, got: $msgs")
+    val outcome = new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on")))
+    assert(outcome.isInstanceOf[CompilationOutcome.Success], outcome.toString)
   }
 
   it("also fires for a plain (non-function) parenthesized type") {
@@ -73,6 +68,6 @@ class NullableGroupedTypeHintI18nSpec extends AnyFunSpec with Diagrams {
       case CompilationOutcome.Failure(errors) => errors.map(_.message).mkString("\n")
       case _ => ""
     }
-    assert(msgs.contains("Function1"), s"expected the hint's `Function1[...]?` example, got: $msgs")
+    assert(msgs.contains("(Int -> Int)?"), s"expected the hint's `(Int -> Int)?` example, got: $msgs")
   }
 }

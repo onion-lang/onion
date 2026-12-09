@@ -101,7 +101,7 @@ enum Rule {
   case MaxValue(max: Double)
   case Regex(pattern: String)
   case OneOf(choices: List[String])
-  case Custom(name: String, predicate: Function1[Value, Boolean])
+  case Custom(name: String, predicate: Value -> Boolean)
 public:
   def describe(): String = select this {
     case r is Required:  "required"

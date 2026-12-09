@@ -988,3 +988,13 @@ val evens = (1..10).filter { x -> x % 2 == 0 }                 // 現在
 - **`map`、`filter`、`toList`、`foldl`、`exists`、`forAll`、`mapMap`、`xs.sort()`** は、メソッド呼び出しが以前返していたものを返します。変わった呼び出しが一つあります。Set クラス（`HashSet`、`TreeSet`）として宣言された値の `filter` は、`Set` のときと同じく `Set` を返します。以前は `List` を返していました。
 - **`null`:** `Iterables::toList(null)` は空のリストでした。`null` に対するメソッド呼び出しは `NullPointerException` を投げます。
 - **`onion migrate` の規則はありません。**
+
+## `sum` は要素型で返ります（#2760）
+
+| 以前 | 今 |
+|---|---|
+| `[1, 2, 4].sum()` は `7.0` | `7`（`Int`）。`Int` と `Long` はオーバーフローで `ArithmeticException` を投げます |
+| `Stats::sumInt(xs)`、`Stats::sumLong(ys)` | `Stats::sum(xs)`、`Stats::sum(ys)` |
+| `xs.sum()` を `Double` として使う | `(xs.sum() as Double)` |
+| `List[Short]` や `List[Number]` の `sum` | E0119。`xs.sumBy { x -> x.doubleValue() }` と書きます |
+

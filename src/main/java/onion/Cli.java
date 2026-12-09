@@ -260,6 +260,13 @@ public final class Cli {
         return value.charAt(0);
     }
 
+    /** An enum flag: the constant named {@code value}, matched without regard to case; a bad one lists the choices. */
+    public static String choice(String name, String value, java.util.List<String> choices) {
+        for (String c : choices) if (c.equalsIgnoreCase(value)) return c;
+        die("invalid value for --" + kebab(name) + ": '" + value + "' (expected one of " + String.join(", ", choices) + ")");
+        return null; // unreachable
+    }
+
     public static long parseLong(String name, String value) {
         try {
             return Long.parseLong(value);

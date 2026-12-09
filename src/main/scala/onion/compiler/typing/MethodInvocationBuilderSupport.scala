@@ -127,7 +127,7 @@ private[compiler] final class MethodInvocationBuilderSupport(
     * instance for a ground type, or a forward of the caller's own dictionary
     * parameter when the type is still abstract (a constrained caller's type
     * parameter). None (with a reported error) when neither is available. */
-  private def resolveDictionary(node: AST.Node, traitClass: ClassType, concrete: Type, context: LocalContext): Option[Term] =
+  private def resolveDictionary(node: AST.Node, traitClass: ClassType, concrete: Type, context: LocalContext, callName: String = null): Option[Term] =
     concrete match {
       case tv: TypeVariableType =>
         // Forward the caller's dictionary parameter for this trait/type variable.
@@ -135,8 +135,14 @@ private[compiler] final class MethodInvocationBuilderSupport(
         if (fwd.isEmpty) typing.report(SemanticError.CLASS_NOT_FOUND, node, s"instance ${simpleName(traitClass.name)}[${tv.name}]")
         fwd
       case _ =>
-        val term = dictionaryInstanceTerm(node, traitClass, concrete)
-        if (term.isEmpty) typing.report(SemanticError.CLASS_NOT_FOUND, node, s"instance ${simpleName(traitClass.name)}[${simpleName(concrete.name)}]")
+        // An `Int?` element asks for the instance of `Int`: a null is skipped by the caller, never added (RFC #2760).
+        val inner = concrete match { case n: NullableType => n.innerType; case other => other }
+        val term = dictionaryInstanceTerm(node, traitClass, concrete).orElse(dictionaryInstanceTerm(node, traitClass, inner))
+        if (term.isEmpty) {
+          if (traitClass.name == "onion.typeclass.Numeric" && callName != null)
+            typing.report(SemanticError.MISSING_NUMERIC_INSTANCE, node, callName, onion.compiler.toolbox.TypeFormatting.sourceForm(concrete))
+          else typing.report(SemanticError.CLASS_NOT_FOUND, node, s"instance ${simpleName(traitClass.name)}[${simpleName(concrete.name)}]")
+        }
         term
     }
 
@@ -167,7 +173,7 @@ private[compiler] final class MethodInvocationBuilderSupport(
       if (concrete == null) {
         typing.report(SemanticError.CLASS_NOT_FOUND, node, s"instance ${simpleName(traitClass.name)}[$tpName] (cannot infer $tpName)")
         ok = false
-      } else resolveDictionary(node, traitClass, concrete, context) match {
+      } else resolveDictionary(node, traitClass, concrete, context, method.name) match {
         case Some(t) => result(realCount + i) = t
         case None => ok = false
       }
@@ -181,7 +187,13 @@ private[compiler] final class MethodInvocationBuilderSupport(
     classSubst: scala.collection.immutable.Map[String, Type],
     methodSubst: scala.collection.immutable.Map[String, Type]
   ): Term = {
-    val castType = TypeSubst.result(method.returnType, classSubst, methodSubst)
+    // A `List[Int?]` summed through `Numeric[Int]` is an `Int`: the nulls were skipped (RFC #2760).
+    val resultSubst = methodSubst.map {
+      case (name, n: NullableType) if method.typeParameters.exists(tp => tp.name == name && tp.constraints.exists(_.name == "onion.typeclass.Numeric")) =>
+        name -> n.innerType
+      case other => other
+    }
+    val castType = TypeSubst.result(method.returnType, classSubst, resultSubst)
     call match {
       case _: SafeCall | _: SafeFieldAccess | _: SafeStaticExtensionCall =>
         // Safe navigation yields null when the target is null: keep the

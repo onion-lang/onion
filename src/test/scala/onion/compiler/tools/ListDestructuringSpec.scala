@@ -27,7 +27,7 @@ class ListDestructuringSpec extends AbstractShellSpec {
   describe("destructuring a List") {
     it("takes partition's result apart, each half typed as a List") {
       assert(eval("""val (big, small) = [5, 1, 7, 2].partition { x -> x > 3 }
-                    |return "" + big + small + big.sum()""".stripMargin) == Shell.Success("[5, 7][1, 2]12.0"))
+                    |return "" + big + small + big.sum()""".stripMargin) == Shell.Success("[5, 7][1, 2]12"))
     }
     it("types each name as the element type") {
       assert(eval("""val (first, second) = ["ab", "c"]

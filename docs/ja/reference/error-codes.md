@@ -1858,6 +1858,17 @@ val s = do[Option] { x <- [1, 2]; yield x } // E0118: List は別のモナドで
 対処: 値を包んでください（`x <- Option::some(42)`）。普通の値はブロックの外で `val` に束縛します。
 副作用は `yield` ブロックに書いてください: `yield { println(".."); x }`。
 
+### `E0119` — `sum` に要素型の `Numeric` インスタンスが必要
+
+`sum` が使えるのは、要素型に `Numeric` インスタンスがあるリストです。`Int`、`Long`、`Double`、`Float`、`BigInteger`、`BigDecimal` が該当します。ほかの要素型（`Short`、`Number`、自作の型）は E0119 です。以前は `instance` という名前の型が見つからない、という読めない形で報告していました。
+
+```onion
+val xs: List[Short] = [1 as Short]
+xs.sum()   // E0119: sum には Short の Numeric インスタンスが必要
+```
+
+直し方: `Double` で合計するなら `xs.sumBy { x -> x.doubleValue() }` と書きます。または `import { onion.typeclass.Numeric }` のあとに `instance Numeric[Short] { ... }` を宣言します。
+
 ### `E0058` — ラベルが見つからない
 
 ラベル付きの `break`/`continue` が、囲んでいるどのループにも束縛されていない
@@ -2052,6 +2063,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `W0030` | `override` のないメソッドが、継承した具象メソッドと `?` かボックス化だけ違う（`Base.dec(k: Int)` に対する `dec(k: Int?)`、またはその逆）。これは別のオーバーロードで、基底型を通した呼び出しは基底のメソッドを実行する。オーバーライドは基底のパラメータ型をそのまま使うので、その型で `override` を付ける（`override def dec(k: Int)`）か、別のメソッドとして残すなら名前を変える |
 | `W0031` | ワイルドカード import（`import { totally.nonexistent.pkg.* }`）の package に、JDK・クラスパス・ソースのどこにもクラスがありません。綴りを確認するか、jar をクラスパスに追加してください。 |
 | `W0032` | リテラルでない初期化式を持つトップレベル `val` をクラスが読み、ビルドに複数ファイルがあります。値は自分のファイルのスクリプトが走るときだけ設定されるため、別ファイルから入ると `0`/`null` を読みます。クラスの `static val` に移してください。 |
+| `W0033` | 関数型を型の位置で `Function1[A, B]`（`Function0[R]`、`Function2[A, B, R]` なども）と書いています。`A -> B`、`() -> R`、`(A, B) -> R` と同じ型です。矢印の形で書いてください。`onion migrate` がすべての箇所を書き換えます。`onion.Function1[...]` のような修飾名や `import` では報告しません。 |
 
 ## 診断コード一覧
 
@@ -2173,6 +2185,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `E0116` | class … inherits a default …(…) from each of …, and none of them overrides the others |
 | `E0117` | `self` is retired; write `this` |
 | `E0118` | the right side of `<-` (or a statement) in a do block must be a value of the monad, but this one is … |
+| `E0119` | `sum` needs a `Numeric` instance for the element type: Int, Long, Double, Float, BigInteger and BigDecimal work; write `xs.sumBy { x -> x.doubleValue() }` for others |
 
 ## 関連項目
 

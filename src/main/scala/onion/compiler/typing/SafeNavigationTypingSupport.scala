@@ -36,6 +36,11 @@ private[compiler] final class SafeNavigationTypingSupport(
       // (MemberSelectionTypingSupport): (1) regular field/getter lookup; (2)
       // zero-arg extension method (property-style `def name: T`); (3) report error.
       calls.resolveMemberSelection(node, resolved.targetType, node.name, reportErrorIfMissing = false) match {
+        // A static getter reached through `?.` is the same error as `c?.greet()` (#2298);
+        // built as a SafeCall it was an invokevirtual on a static method.
+        case Some(ResolvedGetterSelection(method)) if (method.modifier & AST.M_STATIC) != 0 =>
+          calls.reportIllegalMethodCall(node, method, node.name)
+          None
         case Some(r) => Some(buildResolved(r))
         case None =>
           calls.tryZeroArgExtensionAccessForSafeNav(node, node.name, resolved.term, resolved.targetType, context, null).orElse {

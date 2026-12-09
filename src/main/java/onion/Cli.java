@@ -252,6 +252,14 @@ public final class Cli {
         }
     }
 
+    public static char parseChar(String name, String value) {
+        if (value.length() != 1) {
+            die("invalid value for --" + kebab(name) + ": '" + value + "' (expected Char, one character)");
+            return 0; // unreachable
+        }
+        return value.charAt(0);
+    }
+
     public static long parseLong(String name, String value) {
         try {
             return Long.parseLong(value);

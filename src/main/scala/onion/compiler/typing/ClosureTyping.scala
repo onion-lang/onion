@@ -857,8 +857,20 @@ final class ClosureTyping(
       sameOrBoxed(
         TypeCheckingHelpers.effectiveType(expected(i)),
         TypeCheckingHelpers.effectiveType(actual(i))
-      )
+      ) || nullableOptIn(TypeCheckingHelpers.effectiveType(expected(i)), actual(i))
     )
+  }
+
+  /** A lambda parameter written `v: Int?` takes the `null` a boxed Java slot (`V = Integer`) may
+    * pass: it matches that slot, and the parameter stays boxed (#3304). Only a primitive's
+    * nullable form qualifies; an un-annotated parameter still unboxes (#306). */
+  private def nullableOptIn(expected: Type, actual: Type): Boolean = actual match {
+    case n: NullableType => n.innerType match {
+      case _: BasicType if !expected.isInstanceOf[BasicType] =>
+        sameOrBoxed(expected, TypeCheckingHelpers.effectiveType(n.innerType))
+      case _ => false
+    }
+    case _ => false
   }
 
   private def sameOrBoxed(expected: Type, actual: Type): Boolean =

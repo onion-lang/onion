@@ -439,8 +439,22 @@ class OverrideTargetNotFoundSpec extends AbstractShellSpec {
            |""".stripMargin,
         "BridgeChain.on", Array())
 
-    it("dispatches a three-level chain `f(Int)`, `f(Int?)`, `f(Int)` to the last override") {
-      assert(chain("Int", "Int?", "Int") == onion.tools.Shell.Success("CCCCC"))
+    // #3267: `C.f(Int)` must not take over `B.f(Int?)`: a `null` through `B` would reach the
+    // unboxing `C.f(Int)` and throw. A call through `B` with an `Int?` runs `B.f`.
+    it("keeps `B.f(Int?)` for an `Int?` call in a chain `f(Int)`, `f(Int?)`, `f(Int)`") {
+      assert(chain("Int", "Int?", "Int") == onion.tools.Shell.Success("CCCBB"))
+    }
+
+    it("lets a null through `B` reach `B.f` in a chain `f(Int)`, `f(Int?)`, `f(Int)`") {
+      val r = shell.run(
+        """class A { public: def this {} def f(k: Int): String = "A" }
+          |class B extends A { public: def this {} override def f(k: Int?): String = "B" }
+          |class C extends B { public: def this {} override def f(k: Int): String = "C" }
+          |def main(args: String[]): Int {
+          |  val b: B = new C()
+          |  return b.f(null).length()
+          |}""".stripMargin, "None", Array())
+      assert(r == onion.tools.Shell.Success(1))
     }
 
     // #3053: the middle `override def f(x: Int)` over `f(x: Int?)` would unbox a `null`.

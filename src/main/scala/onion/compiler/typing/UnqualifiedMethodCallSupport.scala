@@ -522,12 +522,19 @@ private[compiler] final class UnqualifiedMethodCallSupport(
       recordCopy match { case Some(result) => return result; case None => }
     }
 
-    val candidates = new JTreeSet[Method](new MethodComparator)
-    calls.collectMethodsMatching(targetType, node.name, candidates, _ => true)
-    if (candidates.isEmpty) {
+    val allCandidates = new JTreeSet[Method](new MethodComparator)
+    calls.collectMethodsMatching(targetType, node.name, allCandidates, _ => true)
+    if (allCandidates.isEmpty) {
       calls.reportMethodNotFound(node, targetType, node.name, Array[Type]())
       return None
     }
+    // An inaccessible (inherited private) overload never wins over an accessible one, so
+    // select among the accessible ones when there are any (#3160).
+    val candidates =
+      val reachable = new JTreeSet[Method](new MethodComparator)
+      allCandidates.asScala.foreach(m =>
+        if (MemberAccess.isMemberAccessible(m, targetType) && MemberAccess.isMemberAccessible(m, bodyContext.definition)) reachable.add(m))
+      if (reachable.isEmpty) allCandidates else reachable
 
     val pretyped = new java.util.IdentityHashMap[AST.Expression, Term]()
     val selection = overloadSupport.selectNamedArgumentMethod(candidates, node.args, context, selfClassSubstitution(_), pretyped) match {

@@ -394,8 +394,14 @@ final class OperatorTyping(
         if (!reportNullableUnaryOperandIfPresent(node, term))
           bodyContext.report(INCOMPATIBLE_OPERAND_TYPE, node, symbol, Array[Type](term.`type`))
         None
-      } else if (term.`type` == BasicType.CHAR)
-        // `-c` / `+c` on a Char is an Int, as in Java; typed Char it held -97 and crashed in boxing (#2318)
+      } else if (term.isInstanceOf[ByteValue] && kind == UnaryTerm.Kind.MINUS) {
+        Some(new ByteValue(term.location, (-term.asInstanceOf[ByteValue].value).toByte))
+      } else if (term.isInstanceOf[ShortValue] && kind == UnaryTerm.Kind.MINUS) {
+        Some(new ShortValue(term.location, (-term.asInstanceOf[ShortValue].value).toShort))
+      } else if (term.`type` == BasicType.CHAR || term.`type` == BasicType.BYTE || term.`type` == BasicType.SHORT)
+        // `-x` / `+x` on a Char, Byte or Short is an Int, as in Java and like `~x` and binary operators:
+        // typed Char it held -97 and crashed in boxing (#2318); `-b` and `0 - b` now agree (#2317).
+        // A literal such as `-128B` is folded back to its own type by constant narrowing.
         Some(new UnaryTerm(kind, BasicType.INT, new AsInstanceOf(term, BasicType.INT)))
       else Some(new UnaryTerm(kind, term.`type`, term))
     }

@@ -913,7 +913,11 @@ class Rewriting(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Co
   private def mangleInstanceArgument(arg: AST.TypeDescriptor): String = arg match {
     case AST.ReferenceType(n, _) =>
       val real = currentImports.collectFirst { case (alias, q) if alias == n => q }.getOrElse(n)
-      if (real.contains('.')) real.replace('.', '_') else real
+      // `java.lang.String` and `String` name one type (java.lang is always imported), so they
+      // mangle alike; otherwise `Show[String]::show` misses `instance Show[java.lang.String]` (#3424).
+      val canonical =
+        if (real.startsWith("java.lang.") && !real.substring(10).contains('.')) real.substring(10) else real
+      if (canonical.contains('.')) canonical.replace('.', '_') else canonical
     case other => mangleInstanceClassName(other)
   }
 

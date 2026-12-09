@@ -676,11 +676,11 @@ def greet(): String = "Hi, #{this.name}"
   and inside `#{...}` in strings. It leaves comments, plain string text, `\#{self}` and
   `` `self` `` alone.
 
-## `override` must match the base method's types up to `?`
+## An override takes the base method's parameter types exactly
 
-An `override` whose parameter is `JInteger` where the base has `Int`, or whose return is
-`Int?` where the base returns `Int`, never overrode anything. It compiled as a new overload,
-and a call through the base type still ran the base method. Now it is **E0068** (#2896).
+`Int`, `Int?` and `JInteger` are three different parameter types. A method whose parameters
+differ from an inherited one only by `?` or boxing is a separate overload, never an override
+(#3291, #3282). Copy the base's signature to override it.
 
 ```onion
 class Base {
@@ -691,48 +691,27 @@ public:
 class Up extends Base {
 public:
   def this {}
-  override def dec(k: JInteger): void { println("Up") }   // Before: compiled. Now: E0068
+  override def dec(k: Int?): void { println("Up") }   // Before: overrode. Now: E0068
 }
-val b: Base = new Up(); b.dec(1)                           // Before: printed Base
 ```
 
-- **What you see:** **E0068** `method dec(JInteger) is marked override but does not override
-  any method ...`, followed by the base signature (`dec(Int): void`).
-- **Still fine:** `override def dec(k: Int?)` over `dec(k: Int)`, where the parameter differs
-  only by `?`, now really overrides. A boxed parameter through a generic supertype
-  (`G[JInteger]`) overrides too.
-- **To update:** to override, write the base types (`dec(k: Int)`, or `dec(k: Int?)`). To keep
-  a separate overload, remove `override` and give it parameter types that differ by more
-  than `?`, or another name.
-- **No `onion migrate` rule:** whether the method was meant to override or to overload is
-  your choice, and the two edits run different code. The error shows the base signature
-  instead.
+| You wrote | Before | Now |
+|---|---|---|
+| `override def dec(k: Int?)` over `dec(k: Int)` (or the reverse) | overrode | **E0068**, the hint names the base signature |
+| `def dec(k: Int?)` (no `override`) over a concrete `dec(k: Int)` | overrode, **W0029** | an overload: a call through `Base` runs `Base`'s method, **W0030** |
+| `def f(k: Int?)` for an abstract `f(k: Int)` | implemented it | **E0037**, the hint names the type to write |
+| `def apply(k: Int?)` for a Java `Function[JInteger, R]` | E0000 and E0006 | **E0037**: write `def apply(k: JInteger)` |
+| `override def setDaemon(on: Boolean?)` in a `Thread` subclass | E0039 | **E0068** |
 
-A method whose parameters differ from a base method's **only by `?`** is the same method
-now, with or without `override`:
-
-- **Before:** an unmarked `def dec(k: Int?): void` beside a base `dec(k: Int): void` was a
-  separate overload, and `b.dec(1)` through `Base` ran the base. With a reference return
-  (`String`), the same method already overrode. `override` changed nothing for a reference
-  return but decided the outcome for `void` and primitive returns.
-- **Now:** it overrides for every return type. `override` is a check, as for exact types,
-  and never decides which method runs. Without `override`, the compiler warns **W0029**
-  (`'dec(Int?)' overrides 'dec(Int): void' of Base ...`). Over a `final` base method this is
-  **E0039**, as for the exact types (`setDaemon(on: Boolean?)` in a `Thread` subclass included).
-- **The other direction is never an override (#3053):** an own `f(k: Int)` beside a base
-  `f(k: Int?)` is an overload for every return type, so `null` through `Base` reaches the
-  base method. Before, with a reference return (`String`) it overrode through a bridge that
-  unboxed, and `null` through `Base` threw. Marked `override`, it is **E0068**; make the
-  parameter `Int?` to override, or remove `override` to keep the overload.
-- **Unmarked, it now warns W0030**, since `b.f(1)` through `Base` silently changed from the
-  own method to the base one (`Up` → `Base`):
-  `'f(Int)' does not override 'f(Int?): String' of Base ...`. Make the parameter `Int?` to
-  override, or rename the method to keep the overload.
-- **Known exception:** a chain `A.f(Int)`, `B.f(Int?)` (`override`), `C.f(Int): String`
-  (`override`) still bridges, so `null` through `B` can still throw there.
-- **To silence W0029:** add `override` if the method is meant to replace the base one.
-- **To keep a separate overload:** rename the method (`decOrSkip(k: Int?)`). No `onion
-  migrate` rule: only you know whether the method was meant to replace the base one.
+- **The silent case:** an unmarked `dec(k: Int?)` beside a concrete `dec(k: Int)` still
+  compiles, but `b.dec(1)` through `Base` now runs `Base.dec`. Only **W0030** shows it.
+- **W0029 is retired.** `--Wno W0029` and `--Wno unmarked-nullable-override` now name W0030.
+- **Unchanged:** a Java reference parameter still accepts `?` (`equals(o: Object?)`), and a
+  generic supertype still bridges its type arguments (`n(x: Int)` for `G[JInteger].n(x: T)`).
+- **To update:** write the base's parameter types (`override def dec(k: Int)`). In the body,
+  a `null` check on that parameter becomes dead code; remove it.
+- **No `onion migrate` rule:** the edit changes the types the body sees (`Int` instead of
+  `Int?`), so it is not mechanical. E0068, E0037 and W0030 name the signature to write.
 
 ## A primitive parameter does not implement a boxed abstract method
 
@@ -751,9 +730,9 @@ val i: I = new C; println(i.n(4))   // Before: AbstractMethodError
 ```
 
 - **What you see:** **E0037** `class C must implement abstract method n(java.lang.Integer) ...`,
-  then `n(Int) does not implement it ... Declare n(JInteger) to implement it.`
+  then `n(Int) differs from it only by '?' or boxing ... declare n(JInteger) to implement it.`
 - **Still fine:** a generic supertype (`G[JInteger]` with `n(x: T)`), where `n(x: Int)` is
-  bridged, and a parameter that differs only by `?` (`n(x: Int?)` for `n(x: Int)`).
+  bridged. A parameter that differs only by `?` no longer implements it either (see above).
 - **To update:** write the supertype's parameter type (`def n(x: JInteger)`). Keep the
   `Int` method beside it if other code calls it.
 - **No `onion migrate` rule:** a program that hits this never ran the call through the

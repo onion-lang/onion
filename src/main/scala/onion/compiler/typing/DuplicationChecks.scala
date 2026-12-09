@@ -43,6 +43,39 @@ private[compiler] object DuplicationChecks {
     Erasure.asmType(inherited) == Erasure.asmType(own) ||
       (!inherited.isBasicType && !own.isBasicType && TypeRules.isSuperType(inherited, own))
 
+  // Whether `own` takes the base's parameter types exactly (#3291): the same JVM type, the
+  // same `?`, and the same spelling of a primitive (`Int?` and `JInteger` are two slots).
+  // A Java base (`platform`) says nothing about `?` on a reference, so either is accepted
+  // there; `Int?` for a Java `Integer` still is not (write `JInteger`).
+  private def sameParameterTypes(own: Array[Type], base: Array[Type], platform: Boolean): Boolean =
+    def unwrap(t: Type): Type = t match
+      case nt: NullableType => nt.unwrap
+      case other => other
+    own.length == base.length && own.indices.forall { i =>
+      val (o, b) = (own(i), base(i))
+      Erasure.asmType(o).getDescriptor == Erasure.asmType(b).getDescriptor &&
+        unwrap(o).isBasicType == unwrap(b).isBasicType &&
+        (o.isInstanceOf[NullableType] == b.isInstanceOf[NullableType] || (platform && !unwrap(o).isBasicType))
+    }
+
+  // Whether the two differ only by `?` or boxing (`Int`, `Int?`, `JInteger`): W0030.
+  private def sameUpToBoxing(own: Array[Type], base: Array[Type], typing: Typing): Boolean =
+    def loose(t: Type): String = t match
+      case nt: NullableType => loose(nt.unwrap)
+      case bt: BasicType if bt != BasicType.VOID => typing.boxedTypeArgument(bt).name
+      case other => other.name
+    own.length == base.length && own.indices.forall(i => loose(own(i)) == loose(base(i)))
+
+  // `Int?` where the slot (read at its type arguments) is a boxed class: `JInteger` is the
+  // spelling of that slot, `Int?` another method (#3291).
+  private def nullablePrimitiveForBoxed(own: Array[Type], base: Array[Type]): Boolean =
+    own.indices.exists(i => own(i) match
+      case nt: NullableType => nt.unwrap.isBasicType && !base(i).isBasicType && !base(i).isInstanceOf[TypeVariableType] &&
+        !(base(i) match { case b: NullableType => b.unwrap.isBasicType; case _ => false })
+      case _ => false)
+
+  private def isPlatform(owner: ClassType): Boolean = !owner.isInstanceOf[ClassDefinition]
+
   private def parameterPattern(args: Array[Type], typing: Typing): ErasedParameterPattern = {
     // Keep alternatives independent: materializing all complete signatures
     // would require 2^arity strings for primitive/boxed parameters.
@@ -205,21 +238,6 @@ private[compiler] object DuplicationChecks {
           val specializedKey = erasedParamDescriptor(specializedArgs)
           val erasedKey = typing.table_.erasedParamsOf(contract)(erasedParamDescriptor(contract.arguments))
           val exactImpl = implByErasedParams.get(specializedKey).orElse(implByErasedParams.get(erasedKey))
-          // A parameter differing only by `?` (`k: Int?` for `k: Int`) is the same slot, and
-          // codegen would bridge it: over a final method that is E0039, as for the exact
-          // types (#2896). The bridge itself is never emitted for a final target.
-          if exactImpl.isEmpty && Modifier.isFinal(contract.modifier) then
-            val specializedRet =
-              TypeSubstitution.substituteType(contract.returnType, viewSubst, emptyMethodSubst, defaultToBound = true)
-            implByName(contract.name).find(impl =>
-              impl.arguments.length == specializedArgs.length &&
-                questionOnly(plainNames(specializedArgs), specializedRet, specializedArgs, true, impl)
-            ).foreach { impl =>
-              val location = typing.lookupAST(impl.asInstanceOf[Node]).map(_.location)
-                .orElse(memberLocations.get(impl.name)).getOrElse(fallback)
-              val paramDescriptor = impl.arguments.map(_.name).mkString(", ")
-              typing.report(SemanticError.FINAL_METHOD_OVERRIDE, location, impl.name, paramDescriptor, view.raw.name)
-            }
           exactImpl.foreach { impl =>
             val specializedRet =
               TypeSubstitution.substituteType(contract.returnType, viewSubst, emptyMethodSubst, defaultToBound = true)
@@ -307,7 +325,8 @@ private[compiler] object DuplicationChecks {
     final case class BaseContract(
       patterns: Seq[ErasedParameterPattern], exact: Set[String], viaBridge: Boolean,
       plainNames: Seq[String], returnType: Type, signature: String,
-      args: Array[Type], concrete: Boolean, isFinal: Boolean, owner: String)
+      args: Array[Type], concrete: Boolean, isFinal: Boolean, owner: String,
+      specArgs: Array[Type], platform: Boolean)
     val baseContracts = mutable.HashMap[(String, Int), mutable.ArrayBuffer[BaseContract]]()
     val baseNames = mutable.HashSet[String]()
     val requestedKeys = instanceMethods.iterator.map(m => (m.name, m.arguments.length)).toSet
@@ -329,7 +348,8 @@ private[compiler] object DuplicationChecks {
               signature = signatureForm(contract.name, specializedArgs,
                 TypeSubstitution.substituteType(contract.returnType, viewSubst, emptyMethodSubst, defaultToBound = true)),
               args = contract.arguments, concrete = !Modifier.isAbstract(contract.modifier),
-              isFinal = Modifier.isFinal(contract.modifier), owner = view.raw.name)
+              isFinal = Modifier.isFinal(contract.modifier), owner = view.raw.name,
+              specArgs = specializedArgs, platform = isPlatform(view.raw))
       }
     }
 
@@ -344,10 +364,12 @@ private[compiler] object DuplicationChecks {
         clazz.methods.exists(o => (o ne impl) && o.name == impl.name && !Modifier.isStatic(o.modifier) &&
           o.arguments.length == impl.arguments.length && c.exact.contains(erasedParamDescriptor(o.arguments)))
       def bridged(c: BaseContract): Boolean =
-        if c.viaBridge then c.patterns.exists(implPattern.overlaps) && !(c.concrete && unboxesDeclared(impl.arguments, c.args))
-        else questionOnly(c.plainNames, c.returnType, c.args, c.concrete, impl)
+        c.patterns.exists(implPattern.overlaps) && !(c.concrete && unboxesDeclared(impl.arguments, c.args))
+      // Through a non-generic supertype an override takes the base's types exactly (#3291).
       val overridesSomething = candidates.exists(c =>
-        c.exact.contains(implExact) || (bridged(c) && !exactSibling(c)))
+        if c.viaBridge then
+          !nullablePrimitiveForBoxed(impl.arguments, c.specArgs) && (c.exact.contains(implExact) || (bridged(c) && !exactSibling(c)))
+        else sameParameterTypes(impl.arguments, c.specArgs, c.platform) && bridgeableReturn(c.returnType, impl.returnType))
       if !overridesSomething then
         val location = typing.lookupAST(impl.asInstanceOf[Node]).map(_.location).getOrElse(fallback)
         val paramDescriptor = impl.arguments.map(sourceForm).mkString(", ")
@@ -356,63 +378,43 @@ private[compiler] object DuplicationChecks {
         typing.report(SemanticError.OVERRIDE_TARGET_NOT_FOUND, location, impl.name, paramDescriptor, clazz.name, baseNames.toArray, nearMisses)
     }
 
-    // An unmarked method that takes over an inherited method's code only because the two
-    // differ by `?` (`dec(k: Int?)` beside `Base.dec(k: Int)`): it overrides, so a call
-    // through the base runs it. Say so, since nothing in the source does (W0029).
+    // An unmarked method that differs from an inherited concrete one only by `?` or boxing
+    // (`dec(k: Int?)` beside `Base.dec(k: Int)`, or the reverse): an overload, so a call
+    // through the base runs the base's method, though the two look like an override (W0030).
     if typing.reportingEnabled then
       for impl <- unmarkedMethods do
-        val implExact = erasedParamDescriptor(impl.arguments)
         val candidates = baseContracts.getOrElse((impl.name, impl.arguments.length), mutable.ArrayBuffer.empty[BaseContract])
-        // A slot of its own type inherited (row 3, a chain, or an abstract one): not this case.
-        // Nor when the class declares the base method's exact types itself (`f(Int)` beside
-        // `f(Int?)`): that sibling overrides the base, and this one is an overload (row 12).
+        def overrides(c: BaseContract): Boolean = sameParameterTypes(impl.arguments, c.specArgs, c.platform)
+        // A sibling with the base's exact types is that method's override; this one is an overload.
         def exactSibling(c: BaseContract): Boolean =
           clazz.methods.exists(o => (o ne impl) && o.name == impl.name && !Modifier.isStatic(o.modifier) &&
-            o.arguments.length == impl.arguments.length && c.exact.contains(erasedParamDescriptor(o.arguments)))
-        if !candidates.exists(_.exact.contains(implExact)) then
-          candidates.find(c => !c.viaBridge && c.concrete && !c.isFinal && !exactSibling(c) &&
-            questionOnly(c.plainNames, c.returnType, c.args, c.concrete, impl)).foreach { c =>
+            sameParameterTypes(o.arguments, c.specArgs, c.platform))
+        if !candidates.exists(c => c.viaBridge || overrides(c)) then
+          // `n(x: Int?)` beside `n(x: JInteger)` has the base's JVM descriptor, so the JVM runs it
+          // through the base anyway: no W0030, which would say otherwise (follow-up to #3291).
+          val implExact = erasedParamDescriptor(impl.arguments)
+          candidates.find(c => c.concrete && !c.isFinal && !exactSibling(c) && !c.exact.contains(implExact) &&
+            sameUpToBoxing(impl.arguments, c.specArgs, typing)).foreach { c =>
             val location = typing.lookupAST(impl.asInstanceOf[Node]).map(_.location).getOrElse(fallback)
             val own = s"${impl.name}(${impl.arguments.map(sourceForm).mkString(", ")})"
-            typing.warningReporter_.setSourceFile(typing.unit_.sourceFile)
-            typing.warningReporter_.report(WarningCategory.UnmarkedNullableOverride, location,
-              s"'$own' overrides '${c.signature}' of ${c.owner}, because the two differ only by '?'; " +
-                "a call through the base type runs it. Mark it 'override', or rename it to keep a separate method")
-          }
-        // The other direction (`dec(k: Int)` beside `Base.dec(k: Int?)`): an overload, so a
-        // call through the base runs the base method, though the two look like an override.
-        // Before #3053 it overrode with a reference return; say so, since nothing else does (W0030).
-        if !candidates.exists(_.exact.contains(implExact)) then
-          candidates.find(c => !c.viaBridge && c.concrete && !c.isFinal && !exactSibling(c) &&
-            c.plainNames == plainNames(impl.arguments) && unboxes(impl.arguments, c.args)).foreach { c =>
-            val location = typing.lookupAST(impl.asInstanceOf[Node]).map(_.location).getOrElse(fallback)
-            val own = s"${impl.name}(${impl.arguments.map(sourceForm).mkString(", ")})"
+            val base = s"${c.signature.takeWhile(_ != ')')})"
             typing.warningReporter_.setSourceFile(typing.unit_.sourceFile)
             typing.warningReporter_.report(WarningCategory.UnmarkedNullableOverload, location,
-              s"'$own' does not override '${c.signature}' of ${c.owner}, because its parameter is not nullable; " +
-                s"a call through ${c.owner} runs ${c.owner}'s method. Make the parameter nullable ('?') to override, " +
-                "or rename it to keep a separate method")
+              if java.util.Locale.getDefault.getLanguage == "ja" then
+                s"'$own' は ${c.owner} の '$base' をオーバーライドしません。オーバーライドは基底のパラメータ型をそのまま使うので、これは別のオーバーロードです。" +
+                  s"${c.owner} を通した呼び出しは ${c.owner} のメソッドを実行します。基底と同じ型で 'override' を付ける（override def $base）か、別のメソッドとして残すなら名前を変えてください"
+              else
+                s"'$own' does not override '$base' of ${c.owner}: an override takes the base's parameter types exactly, " +
+                  s"so this is a separate overload and a call through ${c.owner} runs ${c.owner}'s method. " +
+                  s"Add 'override' with the base's exact types (override def $base), or rename it to keep a separate method")
           }
   }
-
-  // Whether codegen bridges `impl` to the non-generic base method `c` (the same name, the
-  // same parameter types up to `?`), as `BridgeMethodEmitter` does: the return must pass
-  // through, and an own `f(Int)` beside a concrete `f(Int?)` is never bridged: a `null`
-  // through the base would throw (#2896 row 10, #3053).
-  private def questionOnly(
-    basePlainNames: Seq[String], baseReturn: Type, baseArgs: Array[Type], baseConcrete: Boolean, impl: Method
-  ): Boolean =
-    basePlainNames == plainNames(impl.arguments) && bridgeableReturn(baseReturn, impl.returnType) &&
-      !(baseConcrete && unboxes(impl.arguments, baseArgs))
 
   // `unboxes`, for a generic base: only a parameter the base declares as a nullable or boxed type
   // counts, not one that is a type variable (`G[JInteger].n(x: T)` over `n(x: Int)` is bridged
   // on purpose, #2559). Through the base a `null` would reach the primitive and throw (#3229).
   private def unboxesDeclared(own: Array[Type], inherited: Array[Type]): Boolean =
     own.indices.exists(i => isPrimitiveJvm(own(i)) && !isPrimitiveJvm(inherited(i)) && !inherited(i).isInstanceOf[TypeVariableType])
-
-  private def unboxes(own: Array[Type], inherited: Array[Type]): Boolean =
-    own.indices.exists(i => isPrimitiveJvm(own(i)) && !isPrimitiveJvm(inherited(i)))
 
   private def isPrimitiveJvm(tp: Type): Boolean =
     val sort = Erasure.asmType(tp).getSort
@@ -581,12 +583,12 @@ private[compiler] object DuplicationChecks {
           // implements the contract, and the call threw AbstractMethodError (#2922). Only a
           // parameter that differs by `?` alone (`Int?` for `Int`) is bridged there.
           val contractDescs = descriptorsOf(specializedArgs)
-          val contractPlain = plainNames(specializedArgs).toArray
+          // Against a non-generic supertype an implementation takes the contract's types exactly (#3291).
           def bridged(impl: Impl): Boolean =
-            viewSubst.nonEmpty || impl.descs.indices.forall(i =>
-              impl.descs(i) == contractDescs(i) || impl.plain(i) == contractPlain(i))
+            if viewSubst.nonEmpty then !nullablePrimitiveForBoxed(impl.args, specializedArgs)
+            else sameParameterTypes(impl.args, specializedArgs, isPlatform(view.raw))
           val candidates = implByNameAndArity.getOrElse((contract.name, specializedArgs.length), mutable.ArrayBuffer.empty)
-          val matching = candidates.filter(impl => pattern.accepts(impl.descs))
+          val matching = candidates.filter(impl => pattern.accepts(impl.descs) || sameUpToBoxing(impl.args, specializedArgs, typing))
           if !matching.exists(bridged) then
             val paramDescriptor = specializedArgs.map(_.name).mkString(", ")
             def shown(args: Array[Type]): String = s"${contract.name}(${args.map(sourceForm).mkString(", ")})"

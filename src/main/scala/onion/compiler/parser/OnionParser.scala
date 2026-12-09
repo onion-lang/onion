@@ -2076,10 +2076,10 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
   def term(): AST.Expression = expression()
 
   /** A call `(...)` left over after an interpolation's term (`#{ (1)(2) }`) is a syntax error, as
-   *  outside a string, never silently dropped (issue #3166). Other leftovers (`#{x,5}`) are still
+   *  outside a string, never silently dropped (issue #3166). Any other leftover (`#{ 1 2 }`, `#{ 1; 2 }`) is too (#3207); only `,width` is still
    *  ignored: existing `run/` samples rely on that. */
   private[parser] def requireEnd(): Unit =
-    if (kind(1) == K.LPAREN) { recordExpected(K.EOF); throw fail }
+    { val k = kind(1); if (k != K.EOF && k != K.COMMA && k != K.EOL) { recordExpected(K.EOF); throw fail } }
 
   private def assignable(): AST.Expression = {
     var a = pipeline()

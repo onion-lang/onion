@@ -638,14 +638,14 @@ Scalars::coerce("Int", [1, 2], null, "port")      // defect: expected Int, found
 
 ## 関数インターフェース
 
-ラムダとクロージャのための組み込み関数型。`f.call(args)`の代わりに`f(args)`として呼び出せます。
+ラムダとクロージャのための組み込み関数型です。矢印で書きます。`Int -> Int`、`(Int, Int) -> Int`、`() -> Int` です。nullable にするときは `(Int -> Int)?` と書きます。Java から見える実体は `onion.Function0` から `Function10` のインターフェースです。`f.call(args)`の代わりに`f(args)`として呼び出せます。
 
 ### Function0
 
 パラメータなしの関数：
 
 ```onion
-val func: Function0[Int] = () -> { return 42; }
+val func: () -> Int = () -> { return 42; }
 val result: Int = func()
 ```
 
@@ -654,7 +654,7 @@ val result: Int = func()
 1パラメータの関数：
 
 ```onion
-val double: Function1[Int, Int] = (x: Int) -> { return x * 2; }
+val double: Int -> Int = (x: Int) -> { return x * 2; }
 val result: Int = double(5)
 ```
 
@@ -663,7 +663,7 @@ val result: Int = double(5)
 2パラメータの関数：
 
 ```onion
-val add: Function2[Int, Int, Int] = (x: Int, y: Int) -> { return x + y; }
+val add: (Int, Int) -> Int = (x: Int, y: Int) -> { return x + y; }
 val result: Int = add(3, 7)
 ```
 

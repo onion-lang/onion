@@ -43,7 +43,7 @@ extension Long {
 
 enum Trampoline[T] {
   case Done(value: T)
-  case More(step: Function0[Trampoline[T]])
+  case More(step: () -> Trampoline[T])
 }
 
 // ── Runner and combinators ────────────────────────────────────────────────────
@@ -57,7 +57,7 @@ public:
       select cur {
         case d is Done: return d.value()
         case m is More:
-          val thunk: Function0[Trampoline[T]] = m.step()
+          val thunk: () -> Trampoline[T] = m.step()
           cur = thunk()
       }
     }
@@ -72,7 +72,7 @@ public:
       select cur {
         case d is Done: return count
         case m is More:
-          val thunk: Function0[Trampoline[T]] = m.step()
+          val thunk: () -> Trampoline[T] = m.step()
           cur = thunk()
           count++
       }
@@ -84,7 +84,7 @@ public:
   static def map[A, B](t: Trampoline[A], f: A -> B): Trampoline[B] = select t {
     case d is Done: new Done[B](f(d.value()))
     case m is More:
-      val inner: Function0[Trampoline[A]] = m.step()
+      val inner: () -> Trampoline[A] = m.step()
       new More[B](() -> Bounce::map[A, B](inner(), f))
   }
 
@@ -93,7 +93,7 @@ public:
     select t {
       case d is Done: f(d.value())
       case m is More:
-        val inner: Function0[Trampoline[A]] = m.step()
+        val inner: () -> Trampoline[A] = m.step()
         new More[B](() -> Bounce::flatMap[A, B](inner(), f))
     }
 }

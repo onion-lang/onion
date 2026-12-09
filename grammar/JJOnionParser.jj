@@ -340,6 +340,16 @@ public class JJOnionParser implements Parser {
    * how many newlines were buffered. We also exclude "else:" (select syntax) by
    * requiring the token after "else" to be "{" or "if".
    */
+  /** `Result.Ok(` : a dotted name ending in a capitalised segment, then "("; a Java record pattern (#1932). */
+  private boolean dottedConstructorAhead() {
+    if (getToken(1).kind != ID) return false;
+    int i = 2;
+    while (getToken(i).kind == DOT && getToken(i + 1).kind == ID) i += 2;
+    if (i <= 2 || getToken(i).kind != LPAREN) return false;
+    String last = getToken(i - 1).image;
+    return last.length() > 0 && Character.isUpperCase(last.charAt(0));
+  }
+
   private boolean elseFollows() {
     int i = 1;
     while (getToken(i).kind == EOL) i++;
@@ -2701,12 +2711,14 @@ AST.Pattern case_pattern() :{
 }
 
 AST.Pattern simple_pattern() :{
-  Token t, n; AST.Expression e; AST.TypeNode ty;
+  Token t, n; AST.Expression e; AST.TypeNode ty; StringBuilder dotted;
   List<AST.Pattern> bindings;
   ArrayBuffer<String> names = new ArrayBuffer<String>();
 }{
   LOOKAHEAD({getToken(1).kind == ID && getToken(1).image.equals("_")})
   t=<ID> { return new AST.WildcardPattern(p(t)); }
+| LOOKAHEAD({dottedConstructorAhead()})
+  t=<ID> {dotted = new StringBuilder(c(t));} ( "." n=<ID> {dotted.append('.').append(c(n));} )+ "(" bindings=destructuring_bindings() ")" { return new AST.DestructuringPattern(p(t), dotted.toString(), bindings); }
 | LOOKAHEAD(2, id() "(")
   t=id() "(" bindings=destructuring_bindings() ")" { return new AST.DestructuringPattern(p(t), c(t), bindings); }
 | LOOKAHEAD(2, id() "is")
@@ -2726,10 +2738,12 @@ AST.Pattern simple_pattern() :{
 // alternative mirrors simple_pattern()'s, so `is` nests the same way a
 // constructor pattern already does.
 AST.Pattern destructuring_field_pattern() :{
-  Token t; List<AST.Pattern> bindings; AST.TypeNode ty;
+  Token t, n; StringBuilder dotted; List<AST.Pattern> bindings; AST.TypeNode ty;
 }{
   LOOKAHEAD({getToken(1).kind == ID && getToken(1).image.equals("_")})
   t=<ID> { return new AST.WildcardPattern(p(t)); }
+| LOOKAHEAD({dottedConstructorAhead()})
+  t=<ID> {dotted = new StringBuilder(c(t));} ( "." n=<ID> {dotted.append('.').append(c(n));} )+ "(" bindings=destructuring_bindings() ")" { return new AST.DestructuringPattern(p(t), dotted.toString(), bindings); }
 | LOOKAHEAD(2, id() "(")
   t=id() "(" bindings=destructuring_bindings() ")" { return new AST.DestructuringPattern(p(t), c(t), bindings); }
 | LOOKAHEAD(2, id() "is")

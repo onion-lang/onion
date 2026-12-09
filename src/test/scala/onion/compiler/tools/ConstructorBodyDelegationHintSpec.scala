@@ -31,6 +31,20 @@ class ConstructorBodyDelegationHintSpec extends AbstractShellSpec {
       assert(msgs.contains(": this(s, s)"), s"expected the header-delegation hint, got: $msgs")
     }
 
+    // #2515: `: super(...)` in a secondary constructor's header.
+    it("hints at the extends clause for `def this(..): super(...)`") {
+      val msgs = messages(
+        """
+          |class Base(a: Int) { public: def this(a: Int, b: Int) { } }
+          |class Lru(val cap: Int) extends Base(1) {
+          |public:
+          |  def this(c: Int, d: Int): super(1, 2) { this.cap = c }
+          |}
+          |""".stripMargin)
+      assert(msgs.contains("extends"), s"expected the extends-clause hint, got: $msgs")
+      assert(msgs.contains("Hint") || msgs.contains("ヒント"), msgs)
+    }
+
     it("hints at the header form for a one-line `{ this(s, s) }`") {
       val msgs = messages(
         """

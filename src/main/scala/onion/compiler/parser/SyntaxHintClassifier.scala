@@ -417,6 +417,9 @@ private[compiler] object SyntaxHintClassifier {
         hint("error.parsing.hint.old_extends")
       case "(" if expected.contains("\"this\"") && !expected.contains("<ID>") =>
         hint("error.parsing.hint.old_super_init")
+      // `def this(cap: Int): super(16, 0.75f, true)`: the header may only delegate to `this(...)` (#2515).
+      case "super" if expected.contains("\"this\"") && !expected.contains("<ID>") =>
+        hint("error.parsing.hint.old_super_init")
       case "(" if ConstructorDelegationCall.findFirstMatchIn(textBefore(context, sourceLine)).exists(_.group(1) == "this") =>
         hint("error.parsing.hint.constructor_body_this_call")
       case "(" if ConstructorDelegationCall.findFirstMatchIn(textBefore(context, sourceLine)).exists(_.group(1) == "super") =>

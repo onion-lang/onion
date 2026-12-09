@@ -394,7 +394,10 @@ final class OperatorTyping(
         if (!reportNullableUnaryOperandIfPresent(node, term))
           bodyContext.report(INCOMPATIBLE_OPERAND_TYPE, node, symbol, Array[Type](term.`type`))
         None
-      } else Some(new UnaryTerm(kind, term.`type`, term))
+      } else if (term.`type` == BasicType.CHAR)
+        // `-c` / `+c` on a Char is an Int, as in Java; typed Char it held -97 and crashed in boxing (#2318)
+        Some(new UnaryTerm(kind, BasicType.INT, new AsInstanceOf(term, BasicType.INT)))
+      else Some(new UnaryTerm(kind, term.`type`, term))
     }
 
   /** ~x — integral operands only; byte/short/char promote to int like Java. */

@@ -71,6 +71,9 @@ private[compiler] object DuplicationChecks {
       case (ct: ClassType, bt: BasicType) if bt != BasicType.VOID &&
           typing.boxedTypeArgument(bt).name == ct.name =>
         true
+      // `Int?` is a nullable `java.lang.Integer`, the same slot as `JInteger` (#3179).
+      case (n: NullableType, ct: ClassType) if n.innerType.isInstanceOf[BasicType] =>
+        primitiveAwareSuperType(n.innerType, ct, typing)
       case _ => false
   }
 

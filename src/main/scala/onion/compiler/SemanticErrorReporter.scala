@@ -184,7 +184,7 @@ class SemanticErrorReporter(threshold: Int) {
         Some(format(message("suggestion.didYouMean"), Seq(ForeignStringNames(name))))
       } else if (sameName.nonEmpty) {
         val signatures = sameName.take(3).map { m =>
-          s"${m.name}(${m.arguments.map(typeName).mkString(", ")})"
+          s"${m.name}(${shownArguments(m).map(typeName).mkString(", ")})"
         }
         // A sibling whose name extends this one and takes these very arguments
         // (`Csv::stringify(mapRows)` -> `stringifyWithHeader`) is the likelier fix.
@@ -199,12 +199,12 @@ class SemanticErrorReporter(threshold: Int) {
           case _ => None
         sibling match
           case Some(m) =>
-            Some(format(message("suggestion.didYouMean"), Seq(s"${m.name}(${m.arguments.map(typeName).mkString(", ")})")))
+            Some(format(message("suggestion.didYouMean"), Seq(s"${m.name}(${shownArguments(m).map(typeName).mkString(", ")})")))
           case None =>
             Some(format(message("error.suggestion.candidates"), Seq(signatures.mkString(", "))))
       } else if (extensionReceiverCandidates.nonEmpty) {
         val signatures = extensionReceiverCandidates.take(3).map { m =>
-          s"this.${m.name}(${m.arguments.map(typeName).mkString(", ")})"
+          s"this.${m.name}(${shownArguments(m).map(typeName).mkString(", ")})"
         }
         Some(format(message("error.suggestion.candidates"), Seq(signatures.mkString(", "))))
       } else if (name == "f" && args == "String") {
@@ -671,16 +671,39 @@ class SemanticErrorReporter(threshold: Int) {
         mods = m.getModifiers
         if java.lang.reflect.Modifier.isStatic(mods) && java.lang.reflect.Modifier.isPublic(mods)
         if m.getDeclaringClass == cls
-      } yield (m.getName, m.getParameterCount) -> (cls.getSimpleName, m.getParameterTypes.asInstanceOf[Array[Class[?]]], m.getGenericParameterTypes)
+        // A trailing type-class dictionary (`@Dictionary Numeric<T>`) is filled by the compiler, not written (RFC #2760).
+        written = m.getParameterTypes.toSeq.reverse.dropWhile(_.getName.startsWith("onion.typeclass.")).reverse.length
+      } yield (m.getName, written) -> (cls.getSimpleName, m.getParameterTypes.take(written).asInstanceOf[Array[Class[?]]], m.getGenericParameterTypes.take(written))
       entries.groupBy(_._1).view.mapValues(_.map(_._2)).toMap
     }
 
     /** The one class whose `name` overload accepts `argTypes`; none if no or several classes do. */
+    private val numericElements = Set("int", "long", "double", "float", "java.lang.Integer", "java.lang.Long",
+      "java.lang.Double", "java.lang.Float", "java.math.BigInteger", "java.math.BigDecimal")
+
+    /** `sum` takes a `Numeric` dictionary: a list whose element type has no instance is not what it accepts (#3133). */
+    private def numericListOk(name: String, arg: TypedAST.Type): Boolean =
+      name != "sum" || (arg match
+        case n: TypedAST.NullableType => numericListOk(name, n.innerType)
+        case a: TypedAST.AppliedClassType if a.typeArguments.length == 1 =>
+          a.typeArguments(0) match
+            case n: TypedAST.NullableType => numericElements(n.innerType.name)
+            case t: TypedAST.TypeVariableType => true
+            case t => numericElements(t.name)
+        case _ => true)
+
     def find(name: String, argTypes: Array[TypedAST.Type]): Option[String] =
       val owners = index.getOrElse((name, argTypes.length), Seq.empty)
         .filter { case (_, params, generics) => params.indices.forall(i => javaParamAccepts(params(i), argTypes(i), generics(i))) }
+        .filter(_ => argTypes.forall(a => numericListOk(name, a)))
         .map(_._1).distinct
       if owners.size == 1 then Some(owners.head) else None
+  }
+
+  /** A method's parameters as written: the trailing type-class dictionaries the compiler fills are left out (RFC #2760). */
+  private def shownArguments(m: TypedAST.Method): Array[TypedAST.Type] = {
+    val hidden = m.typeParameters.toSeq.map(_.constraints.length).sum
+    if (hidden > 0 && m.arguments.length >= hidden) m.arguments.dropRight(hidden) else m.arguments
   }
 
   /** Lenient: an unknown, generic or function-valued argument counts as accepted. */
@@ -2025,6 +2048,10 @@ object SemanticErrorReporter {
     SemanticError.CURRENT_INSTANCE_NOT_AVAILABLE -> ErrorDef(
       "error.semantic.currentInstanceNotAvailable",
       Seq()
+    ),
+    SemanticError.MISSING_NUMERIC_INSTANCE -> ErrorDef(
+      "error.semantic.missingNumericInstance",
+      Seq(items => asString(items(0)), items => asString(items(1)))
     ),
     SemanticError.SELF_RETIRED -> ErrorDef(
       "error.semantic.selfRetired",

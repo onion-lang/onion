@@ -1878,6 +1878,20 @@ A step of another monad is E0118 too: each `do` block works in one monad.
 Fix: wrap the value (`x <- Option::some(42)`), or bind a plain value with `val` outside the
 block. Put a side effect in the `yield` block: `yield { println(".."); x }`.
 
+### `E0119` — `sum` needs a `Numeric` instance for the element type
+
+`sum` works on lists whose element type has a `Numeric` instance: `Int`, `Long`, `Double`,
+`Float`, `BigInteger` and `BigDecimal`. Another element type (`Short`, `Number`, a user type)
+is E0119. Before, it read as a missing type named `instance`.
+
+```onion
+val xs: List[Short] = [1 as Short]
+xs.sum()   // E0119: sum needs a Numeric instance for Short
+```
+
+Fix: `xs.sumBy { x -> x.doubleValue() }` for a `Double` total, or declare
+`instance Numeric[Short] { ... }` after `import { onion.typeclass.Numeric }`.
+
 ### `E0058` — Label not found
 
 A labeled `break`/`continue` names a label that is not bound to any
@@ -2198,6 +2212,7 @@ up; see [Warnings](#warnings) above for the `W` codes.
 | `E0116` | class … inherits a default …(…) from each of …, and none of them overrides the others |
 | `E0117` | `self` is retired; write `this` |
 | `E0118` | the right side of `<-` (or a statement) in a do block must be a value of the monad, but this one is … |
+| `E0119` | `sum` needs a `Numeric` instance for the element type: Int, Long, Double, Float, BigInteger and BigDecimal work; write `xs.sumBy { x -> x.doubleValue() }` for others |
 
 ## See also
 

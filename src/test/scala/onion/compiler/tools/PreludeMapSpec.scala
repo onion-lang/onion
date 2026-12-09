@@ -151,7 +151,7 @@ class PreludeMapSpec extends AbstractShellSpec {
     }
 
     it("map infers the element type for further List calls") {
-      assert(Shell.Success("60.0") == eval("""return "" + m.map { k, v -> v * 10 }.sum()"""))
+      assert(Shell.Success("60") == eval("""return "" + m.map { k, v -> v * 10 }.sum()"""))
     }
 
     it("map with a one-parameter lambda does not compile") {

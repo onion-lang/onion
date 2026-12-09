@@ -1858,6 +1858,17 @@ val s = do[Option] { x <- [1, 2]; yield x } // E0118: List は別のモナドで
 対処: 値を包んでください（`x <- Option::some(42)`）。普通の値はブロックの外で `val` に束縛します。
 副作用は `yield` ブロックに書いてください: `yield { println(".."); x }`。
 
+### `E0119` — `sum` に要素型の `Numeric` インスタンスが必要
+
+`sum` が使えるのは、要素型に `Numeric` インスタンスがあるリストです。`Int`、`Long`、`Double`、`Float`、`BigInteger`、`BigDecimal` が該当します。ほかの要素型（`Short`、`Number`、自作の型）は E0119 です。以前は `instance` という名前の型が見つからない、という読めない形で報告していました。
+
+```onion
+val xs: List[Short] = [1 as Short]
+xs.sum()   // E0119: sum には Short の Numeric インスタンスが必要
+```
+
+直し方: `Double` で合計するなら `xs.sumBy { x -> x.doubleValue() }` と書きます。または `import { onion.typeclass.Numeric }` のあとに `instance Numeric[Short] { ... }` を宣言します。
+
 ### `E0058` — ラベルが見つからない
 
 ラベル付きの `break`/`continue` が、囲んでいるどのループにも束縛されていない
@@ -2174,6 +2185,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `E0116` | class … inherits a default …(…) from each of …, and none of them overrides the others |
 | `E0117` | `self` is retired; write `this` |
 | `E0118` | the right side of `<-` (or a statement) in a do block must be a value of the monad, but this one is … |
+| `E0119` | `sum` needs a `Numeric` instance for the element type: Int, Long, Double, Float, BigInteger and BigDecimal work; write `xs.sumBy { x -> x.doubleValue() }` for others |
 
 ## 関連項目
 

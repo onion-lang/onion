@@ -60,6 +60,8 @@ final class MethodCallTyping(
   ): Option[Array[Term]] =
     argumentRetyping.retypeArgumentsForOverloads(sourceType, name, args, params, context, filter, receiverType, resolves)
 
+  private[typing] def isNestedGenericCall(e: AST.Expression): Boolean = argumentRetyping.isNestedGenericCall(e)
+
   /** See [[ArgumentExpectedTypeRetyping.retypeTargetTypedClosures]] (#3067). */
   private[typing] def retypeTargetTypedClosures(
     callNode: AST.Node,

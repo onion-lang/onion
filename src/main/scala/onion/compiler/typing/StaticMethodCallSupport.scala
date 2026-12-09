@@ -117,7 +117,8 @@ private[compiler] final class StaticMethodCallSupport(
         val accessible = all.filter(a => MemberAccess.isMemberAccessible(a.method, typing.currentDefinition))
         if (accessible.nonEmpty) accessible else all
       }
-      val (parameters, applicable) =
+      val (parameters, applicable) = {
+        val first =
         if (applicable0.isEmpty)
           calls.retypeArgumentsForExpected(typeRef, node.name, node.args, parameters0, context, calls.isStaticMethod, typeRef) match {
             case Some(newParams) =>
@@ -143,6 +144,13 @@ private[compiler] final class StaticMethodCallSupport(
           }
         }
         else (parameters0, applicable0)
+        // `unmodifiableList(emptyList())` into a `List[String]`: the target pins T = String before
+        // the nested factory has a type argument, so its `List[Object]` fits no candidate. Resolve
+        // without the target; the call then gives the factory its type argument from the slot (#3307).
+        if (first._2.isEmpty && expected != null && node.args.exists(calls.isNestedGenericCall))
+          (first._1, overloadSupport.collectStaticApplicables(typeRef, candidates.asScala, node, first._1, null))
+        else first
+      }
 
       def finalizeSelection(selected: ApplicableMethod): Option[Term] = {
         if (!ensureStaticMethodAccessible(node, selected.method)) return None

@@ -15,6 +15,21 @@
 
 一言でいえば、一致した行だけが要るなら `from`、それ以外も気にするなら `shape` です。
 
+## `derive!(Json, Yaml)` と `shape doc = json` {#derive-or-json-shape}
+
+どちらもレコードを JSON に変換し、元に戻します。違いは、扱える範囲と、失敗したときに返るものです。
+
+| | `derive!(Json, Yaml)` | `shape doc = json` |
+|---|---|---|
+| 成分 | スカラーと、スカラーの `T?` | スカラー、`T?`、`List`、入れ子のレコード |
+| 失敗 | `null` | すべての欠陥とそのパスを持つ `Outcome` |
+| 形式 | JSON と YAML | JSON のみ |
+| 呼び出し | `User::toJson(u)`、`User::fromJson(s)` | `Doc::doc().print(d)`、`Doc::doc().parse(s)` |
+| 付随機能 | `toMap` / `fromMap` | `jsonSchema()`、法則（law） |
+
+- **`derive!(Json, Yaml)`:** スカラーだけの平らなレコードで、1 行で呼びたいとき、または YAML が必要なときです。
+- **`shape doc = json`:** リストや入れ子のレコードがあるとき、入力が失敗した理由を示したいとき、JSON Schema が必要なときです。
+
 ## 何を解決するのか
 
 ログ行をレコードに読むこと自体は前からできました。

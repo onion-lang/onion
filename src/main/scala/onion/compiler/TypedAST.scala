@@ -741,6 +741,10 @@ object TypedAST {
     /** A top-level `val`: its field is not JVM-final (it is written once from `start`), yet the
       * language still forbids reassigning it (E0036). */
     var readOnly: Boolean = false
+    /** A top-level `val` whose initializer is a literal: the class file records it as the field's
+      * constant, so a read before the script's own code ran (another file is the entry point)
+      * still gives the value, not 0 (#2811). An `Integer`, `Long`, `Double`, `Float` or `String`. */
+    var constantValue: AnyRef = null
   }
 
   /**

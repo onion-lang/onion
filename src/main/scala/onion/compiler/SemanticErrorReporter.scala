@@ -968,7 +968,11 @@ class SemanticErrorReporter(threshold: Int) {
     val baseMessage = format(message("error.semantic.ambiguousMethod"),
       Seq(target1, name1, args1, target2, name2, args2))
     val hint =
-      if (items.length > 2 && items(2) == SemanticErrorReporter.LambdaOverloadHint) Some(message("suggestion.lambdaOverloadAmbiguous"))
+      // Two overloads in different extension blocks (one wins on its parameters, the other on its
+      // receiver): an exact-type argument or a typed lambda changes neither, only a rename helps (#2475).
+      if (items.length > 2 && items(2) == SemanticErrorReporter.LambdaOverloadHint && item1(0) != item2(0))
+        Some(message("suggestion.lambdaOverloadReceiverTie"))
+      else if (items.length > 2 && items(2) == SemanticErrorReporter.LambdaOverloadHint) Some(message("suggestion.lambdaOverloadAmbiguous"))
       else if (items.length > 2) items(2) match
         case call: SemanticErrorReporter.AmbiguousCallArguments =>
           genericOverloadCastHint(name1, asTypeArray(item1(2)), call.firstVararg, asTypeArray(item2(2)), call.secondVararg, call.argTypes)

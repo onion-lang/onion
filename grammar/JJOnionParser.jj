@@ -2436,10 +2436,19 @@ AST.TypeNode type_impl() : {
   | LOOKAHEAD( "(" )
       start="(" eols()
         [ arg=type() { append(fargs, arg.desc()); } ("," eols() arg=type() { append(fargs, arg.desc()); })* ]
-      eols() ")" eols() <ARROW> eols() r=return_type() {
-        core = new AST.FunctionType(toList(fargs), r.desc());
-        loc = p(start);
-      }
+      eols() ")"
+      ( LOOKAHEAD(<QUESTION>)
+        {
+          if (!(fargs.size() == 1 && fargs.apply(0) instanceof AST.FunctionType)) throw generateParseException();
+          // `(A -> B)?`: the parentheses only group a function type so `?` applies to all of it (#3319).
+          core = fargs.apply(0);
+          loc = p(start);
+        }
+      | eols() <ARROW> eols() r=return_type() {
+          core = new AST.FunctionType(toList(fargs), r.desc());
+          loc = p(start);
+        }
+      )
   | c=raw_type()
     [LOOKAHEAD(2) "[" arg=type() {append(args, arg.desc());} ("," arg=type() {append(args, arg.desc());})* "]" ] {
       core = args.size() > 0 ? new AST.ParameterizedType(c.desc(), toList(args)) : c.desc();

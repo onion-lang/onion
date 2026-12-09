@@ -16,6 +16,7 @@ final class TypingBodyContext(
   private val reportNode: (SemanticError, AST.Node, Seq[AnyRef]) => Unit,
   val warningReporter: WarningReporter,
   private val topLevelClassProvider: () => Option[ClassType] = () => None,
+  private val unitCountProvider: () => Int = () => 1,
   private val problemCountProvider: () => Int = () => 0,
   private val dropProblemsProvider: Int => Unit = _ => (),
   private val unitProvider: () => AST.CompilationUnit = () => null,
@@ -76,6 +77,8 @@ final class TypingBodyContext(
   def loadOption(name: String): Option[ClassType] = loadClassOption(name)
   /** The synthetic top-level (<File>Main) class hosting top-level functions and val/var, if loaded. */
   def topLevelClass: Option[ClassType] = topLevelClassProvider()
+  /** How many source files this compilation holds. */
+  def unitCount: Int = unitCountProvider()
 
   def report(error: SemanticError, node: AST.Node, items: AnyRef*): Unit =
     reportNode(error, node, items.toSeq)
@@ -104,6 +107,7 @@ object TypingBodyContext {
       reportNode = (error, node, items) => typing.report(error, node, items*),
       warningReporter = typing.warningReporter_,
       topLevelClassProvider = () => typing.loadTopClass,
+      unitCountProvider = () => typing.unitCount,
       problemCountProvider = () => typing.problemCount,
       dropProblemsProvider = start => typing.reporter_.dropProblemsSince(start)(_ => true),
       unitProvider = () => unitContext.unit,

@@ -465,21 +465,37 @@ private[compiler] final class UnqualifiedMethodCallSupport(
     params: Array[Term],
     context: LocalContext,
     expected: Type
-  ): Option[Term] =
-    bodyContext.topLevelClass match {
+  ): Option[Term] = {
+    def call(top: ClassType, method: Method): Option[Term] = {
+      val classSubst: scala.collection.immutable.Map[String, Type] = scala.collection.immutable.Map.empty
+      calls.buildResolvedCall(node, method, params, node.typeArgs, classSubst, expected, context)(
+        expectedArgs => calls.prepareCallParams(node, node.args, method, params, expectedArgs),
+        finalParams => new CallStatic(top, method, finalParams)
+      )
+    }
+    def staticMethodsOf(top: ClassType): Array[Method] =
+      MethodResolution.findMethods(top, node.name, params, bodyContext.table).filter(m => (m.modifier & AST.M_STATIC) != 0)
+    val own = bodyContext.topLevelClass match {
       case Some(top) if !(top eq bodyContext.definition) =>
-        val methods = MethodResolution.findMethods(top, node.name, params, bodyContext.table)
-          .filter(m => (m.modifier & AST.M_STATIC) != 0)
-        if (methods.length == 1) {
-          val method = methods(0)
-          val classSubst: scala.collection.immutable.Map[String, Type] = scala.collection.immutable.Map.empty
-          calls.buildResolvedCall(node, method, params, node.typeArgs, classSubst, expected, context)(
-            expectedArgs => calls.prepareCallParams(node, node.args, method, params, expectedArgs),
-            finalParams => new CallStatic(top, method, finalParams)
-          )
-        } else None
+        val methods = staticMethodsOf(top)
+        if (methods.length == 1) Some(call(top, methods(0))) else None
       case _ => None
     }
+    own match {
+      case Some(result) => result
+      case None =>
+        // A top-level `def` of another source file is in reach too, when exactly one file declares
+        // a function that applies: the file's own function always comes first (#1931).
+        val found = bodyContext.otherTopLevelClasses.flatMap { top =>
+          val methods = staticMethodsOf(top).filter(m => MemberAccess.isMemberAccessible(m, bodyContext.definition))
+          if (methods.length == 1) List((top, methods(0))) else Nil
+        }
+        found match {
+          case List((top, method)) => call(top, method)
+          case _ => None
+        }
+    }
+  }
 
   /**
    * `old(e)` in a contract. It is allowed in a postcondition and in a history; elsewhere it is

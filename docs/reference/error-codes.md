@@ -2076,6 +2076,7 @@ pass reports it yet -- it can never actually appear in a build log.
 | `W0030` | a method without `override` differs from an inherited concrete method only by `?` or boxing (`dec(k: Int?)` beside `Base.dec(k: Int)`, or the reverse), so it is a separate overload and a call through the base type runs the base method. An override takes the base's parameter types exactly: add `override` with them (`override def dec(k: Int)`), or rename the method to keep a separate one |
 | `W0031` | a wildcard import (`import { totally.nonexistent.pkg.* }`) names a package that holds no class in the JDK, on the classpath or in the sources. Check the spelling, or add the jar to the classpath. |
 | `W0032` | a class reads a top-level `val` whose initializer is not a literal, and the build holds more than one file. The value is set only when its own file's script runs, so a class entered from another file reads `0`/`null`. Move it into a class as `static val`. |
+| `W0033` | a function type is written `Function1[A, B]` (or `Function0[R]`, `Function2[A, B, R]`, ...) in a type position. It is the same type as `A -> B`, `() -> R`, `(A, B) -> R`; write the arrow form. `onion migrate` rewrites every place. Not reported for a qualified `onion.Function1[...]` or in an `import`. |
 
 ## Every diagnostic code
 

@@ -1178,11 +1178,11 @@ object TypedAST {
    * `method` with the receiver and the values already computed for the earlier slots;
    * it only ever appears as an element of a call's or constructor's argument array.
    */
-  class DefaultArgument(location: Location, val `type`: TypedAST.Type, val method: TypedAST.MethodDefinition, val index: Int)
+  class DefaultArgument(location: Location, val `type`: TypedAST.Type, val method: TypedAST.Method, val index: Int)
     extends Term(location) {
     /** The call computing this default, given the receiver (null for a static default method) and the earlier arguments. */
     def invocation(receiver: TypedAST.Term, earlier: Array[TypedAST.Term]): TypedAST.Term =
-      if (receiver == null) new CallStatic(location, method.classType, method, earlier)
+      if (receiver == null) new CallStatic(location, method.affiliation, method, earlier)
       else new Call(location, receiver, method, earlier)
   }
 

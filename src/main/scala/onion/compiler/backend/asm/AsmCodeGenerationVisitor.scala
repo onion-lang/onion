@@ -140,7 +140,7 @@ class AsmCodeGenerationVisitor(
       params(i) match
         case d: DefaultArgument =>
           val method = d.method
-          val owner = method.classType
+          val owner = method.affiliation
           val shape = callShape(method, owner.name)
           val isStatic = (method.modifier & Modifier.STATIC) != 0
           if !isStatic then

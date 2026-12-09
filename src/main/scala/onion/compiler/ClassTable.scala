@@ -50,6 +50,8 @@ class ClassTable(classPath: String, parent: Option[ClassTable] = None) {
   private val arrayClasses = new ConcurrentHashMap[String, TypedAST.ArrayType]
   private val missingClasses = ConcurrentHashMap.newKeySet[String]()
   private val table = new ClassFileTable(classPath)
+  /** See [[ClassFileTable.packageExists]]. */
+  def packageExistsOnClasspath(pkg: String): Boolean = table.packageExists(pkg)
 
   /**
    * Per-compilation memo for `AppliedTypeViews.collectAppliedViewsFrom`: the generic

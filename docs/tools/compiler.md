@@ -159,6 +159,7 @@ actually reports -- there is no pass yet that detects it, so suppressing it is a
 | `W0030` | `unmarked-nullable-overload` | A method without `override` differs from an inherited one only by `?` or boxing, so it is an overload, not an override |
 | `W0031` | `unknown-import-package` | A wildcard import names a package that holds no class |
 | `W0032` | `top-level-val-other-entry` | A class reads a non-constant top-level `val`; with several files another entry point sees the default |
+| `W0033` | `function-type-spelling` | A function type is written `Function1[A, B]`; write `A -> B` (`onion migrate` rewrites it) |
 | `W0027` | `contract-trusted` | A contract is relied on without being verified (`@Trusted`) |
 
 ### `--contract-seed <n>` / `--contract-samples <n>`

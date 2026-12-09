@@ -70,6 +70,11 @@ public final class Format {
             v /= 1024.0;
             unit++;
         }
+        // 1048575 B is 1023.999 KB, which one decimal rounds to "1024.0 KB": carry it over.
+        if (unit > 0 && unit < units.length - 1 && fixed(v, 1).equals("1024.0")) {
+            v /= 1024.0;
+            unit++;
+        }
         String text = unit == 0
             ? Long.toString((long) v) + " B"
             : fixed(v, 1) + " " + units[unit];

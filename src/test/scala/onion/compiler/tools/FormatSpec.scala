@@ -59,6 +59,12 @@ class FormatSpec extends AbstractShellSpec {
         Shell.Success("500 B|1.5 KB|5.0 MB"))
     }
 
+    it("rolls a size that rounds up to 1024.0 into the next unit (#3495)") {
+      runStr(
+        "return Format::bytes(1048575L) + \"|\" + Format::bytes(1073741823L) + \"|\" + Format::bytes(1023L) + \"|\" + Format::bytes(-1048575L)",
+        Shell.Success("1.0 MB|1.0 GB|1023 B|-1.0 MB"))
+    }
+
     it("renders durations from seconds") {
       runStr(
         "return Format::duration(3661L) + \"|\" + Format::duration(90061L) + \"|\" + Format::duration(0L)",

@@ -372,7 +372,7 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
               for j <- 0 until d.index do gen.loadLocal(slots(j))
               val defaultArgTypes = method.arguments.map(asmType)
               val descriptor = AsmType.getMethodDescriptor(asmType(method.returnType), defaultArgTypes*)
-              gen.visitMethodInsn(Opcodes.INVOKESTATIC, AsmUtil.internalName(method.classType.name), method.name, descriptor, method.classType.isInterface)
+              gen.visitMethodInsn(Opcodes.INVOKESTATIC, AsmUtil.internalName(method.affiliation.name), method.name, descriptor, method.affiliation.isInterface)
             case _ =>
               emitExpressionWithContext(gen, arg, className, localVars)
           adaptValueOnStack(gen, arg.`type`, superArgTypes(i))

@@ -98,6 +98,7 @@ final class BridgeMethodEmitter(private val codegen: AsmCodeGeneration) {
           val implOpt =
             if implOpt0.isEmpty && subst.isEmpty && !classDef.isInterface then
               inheritedQuestionImpl(classDef, rawMethod, inheritedSlots)
+                .orElse(inheritedGenericImpl(classDef, rawMethod, inheritedSlots))
             else implOpt0
 
           implOpt.foreach { impl =>
@@ -189,6 +190,36 @@ final class BridgeMethodEmitter(private val codegen: AsmCodeGeneration) {
             isBridgeableReturn(slot.returnType, m.returnType)
         }
       sup = rawOf(sup).superClass
+    None
+
+  // The nearest generic superclass method whose parameters, read at the superclass's type
+  // arguments, are the slot's (`B[JInteger].n(x: T)` for an interface's `n(x: JInteger)`):
+  // concrete and visible, with no code already inherited for the slot (#3182).
+  private def inheritedGenericImpl(
+    classDef: ClassDefinition, slot: TypedAST.Method, inheritedSlots: SlotOwners
+  ): Option[TypedAST.Method] =
+    if inheritedSlots.get((slot.name, paramDesc(slot.arguments))).exists(_._2.isDefined) then return None
+    var sup: TypedAST.ClassType = classDef.superClass
+    var outer: Map[String, TypedAST.Type] = Map.empty
+    while sup != null do
+      val raw = rawOf(sup)
+      val here: Map[String, TypedAST.Type] = sup match
+        case applied: AppliedClassType =>
+          raw.typeParameters.map(_.name).zip(applied.typeArguments.map(substituteTypeVars(_, outer))).toMap
+        case _ => Map.empty
+      val hit = raw.methods.find { m =>
+        m.name == slot.name && isVisibleInstance(m) &&
+          m.arguments.length == slot.arguments.length &&
+          m.arguments.indices.forall(i => plain(substituteTypeVars(m.arguments(i), here)).name == plain(slot.arguments(i)).name)
+      }
+      if hit.isDefined then
+        return hit.filter { m =>
+          !Modifier.isAbstract(m.modifier) &&
+            (Modifier.isPublic(m.modifier) || !Modifier.isPublic(slot.modifier)) &&
+            isBridgeableReturn(slot.returnType, m.returnType)
+        }
+      outer = here
+      sup = raw.superClass
     None
 
   private type Slot = (String, String)

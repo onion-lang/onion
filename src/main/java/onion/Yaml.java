@@ -359,6 +359,13 @@ public final class Yaml {
         String rawValue = valueStart <= trimmedLine.length() ? trimmedLine.substring(valueStart) : "";
         rawValue = stripComment(rawValue).trim();
 
+        // YAML 1.2 keys are unique; keeping the last would run a config with a pasted-twice key
+        // on its second value while the first looks in effect (#3002).
+        if (target.containsKey(key)) {
+            throw new YamlParseException(
+                "Duplicate key '" + key + "' (a key may appear once; the first value would be silently dropped)",
+                lineNumber);
+        }
         target.put(key, parseScalar(rawValue, lineNumber));
     }
 

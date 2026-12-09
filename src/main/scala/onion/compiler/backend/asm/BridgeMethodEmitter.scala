@@ -74,7 +74,12 @@ final class BridgeMethodEmitter(private val codegen: AsmCodeGeneration) {
                   own == target || takesOverSlot(m, rawMethod, own, target)
                 }
               else
-                m.arguments.indices.forall(i => isBridgeCompatible(m.arguments(i), specializedArgs(i)))
+                m.arguments.indices.forall(i => isBridgeCompatible(m.arguments(i), specializedArgs(i))) &&
+                  // A parameter the base declares nullable or boxed (not a type variable) is never
+                  // bridged to an own primitive one: a `null` through the base would throw (#3229).
+                  !(!Modifier.isAbstract(rawMethod.modifier) && m.arguments.indices.exists(i =>
+                    !isReferenceAsmType(asmType(m.arguments(i))) && isReferenceAsmType(asmType(rawMethod.arguments(i))) &&
+                      !rawMethod.arguments(i).isInstanceOf[TypeVariableType]))
             )
           }
           // The override is the overload whose parameters are the substituted type
@@ -98,6 +103,7 @@ final class BridgeMethodEmitter(private val codegen: AsmCodeGeneration) {
           val implOpt =
             if implOpt0.isEmpty && subst.isEmpty && !classDef.isInterface then
               inheritedQuestionImpl(classDef, rawMethod, inheritedSlots)
+                .orElse(inheritedGenericImpl(classDef, rawMethod, inheritedSlots))
             // A generic interface's slot with no own method: an inherited exact override
             // (`Base.n(x: JInteger)` for `G[JInteger].n(x: T)`) implements it (#3216).
             else if implOpt0.isEmpty && subst.nonEmpty && !classDef.isInterface then
@@ -196,6 +202,36 @@ final class BridgeMethodEmitter(private val codegen: AsmCodeGeneration) {
       sup = rawOf(sup).superClass
     None
 
+  // The nearest generic superclass method whose parameters, read at the superclass's type
+  // arguments, are the slot's (`B[JInteger].n(x: T)` for an interface's `n(x: JInteger)`):
+  // concrete and visible, with no code already inherited for the slot (#3182).
+  private def inheritedGenericImpl(
+    classDef: ClassDefinition, slot: TypedAST.Method, inheritedSlots: SlotOwners
+  ): Option[TypedAST.Method] =
+    if inheritedSlots.get((slot.name, paramDesc(slot.arguments))).exists(_._2.isDefined) then return None
+    var sup: TypedAST.ClassType = classDef.superClass
+    var outer: Map[String, TypedAST.Type] = Map.empty
+    while sup != null do
+      val raw = rawOf(sup)
+      val here: Map[String, TypedAST.Type] = sup match
+        case applied: AppliedClassType =>
+          raw.typeParameters.map(_.name).zip(applied.typeArguments.map(substituteTypeVars(_, outer))).toMap
+        case _ => Map.empty
+      val hit = raw.methods.find { m =>
+        m.name == slot.name && isVisibleInstance(m) &&
+          m.arguments.length == slot.arguments.length &&
+          m.arguments.indices.forall(i => plain(substituteTypeVars(m.arguments(i), here)).name == plain(slot.arguments(i)).name)
+      }
+      if hit.isDefined then
+        return hit.filter { m =>
+          !Modifier.isAbstract(m.modifier) &&
+            (Modifier.isPublic(m.modifier) || !Modifier.isPublic(slot.modifier)) &&
+            isBridgeableReturn(slot.returnType, m.returnType)
+        }
+      outer = here
+      sup = raw.superClass
+    None
+
   private type Slot = (String, String)
   // A slot's declaring method, and the method whose code runs for it (None = abstract).
   private type SlotOwners = Map[Slot, (TypedAST.Method, Option[TypedAST.Method])]
@@ -223,7 +259,7 @@ final class BridgeMethodEmitter(private val codegen: AsmCodeGeneration) {
         // A chain with a reference return still bridges (row 7, `CCCCC`): its `f(Int?)`
         // joins the base's `f(Int)` slot. A `null` through the middle class still throws
         // there; that is left to a follow-up.
-        case Some(o) => (o eq t) && !(keepsBaseSlot(m, target) && !isCovariantReturn(target.returnType, m.returnType))
+        case Some(o) => (o eq t) && !keepsBaseSlot(m, target)
         case None => !keepsBaseSlot(m, target)
 
   // Row 10 of #2896's table: an own `f(Int)` (no code inherited for it) beside an

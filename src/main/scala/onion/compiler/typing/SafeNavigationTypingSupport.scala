@@ -164,7 +164,15 @@ private[compiler] final class SafeNavigationTypingSupport(
       }
     }
 
-    val methods = MethodResolution.findMethods(targetType, name, params, bodyContext.table)
+    val methods00 = MethodResolution.findMethods(targetType, name, params, bodyContext.table)
+    // Java resolves among accessible members only: `a?.append(b)` must not stop at the
+    // package-private `append(AbstractStringBuilder)` when a public overload applies (#2981).
+    val methods =
+      if (methods00.length == 1 && !MemberAccess.isMemberAccessible(methods00(0), bodyContext.definition)) {
+        val accessible = MethodResolution.findMethods(targetType, name, params, bodyContext.table,
+          m => MemberAccess.isMemberAccessible(m, bodyContext.definition))
+        if (accessible.length > 0) accessible else methods00
+      } else methods00
     if (methods.length == 0) {
       // No instance method found; fall back to extension methods before reporting an error
       return calls.tryExtensionMethodCallForSafeNav(node, target, targetType, params, context, expected)

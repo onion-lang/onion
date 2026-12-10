@@ -1,11 +1,21 @@
 package onion.compiler.tools
 
 import onion.tools.Shell
+import onion.compiler.{CompilationOutcome, CompilerConfig, OnionCompiler, StreamInputSource}
+import java.io.StringReader
 
 /** A lambda takes its parameter types from `F?` as it does from `F` (#3318). */
 class NullableFunctionTypeLambdaSpec extends AbstractShellSpec {
 
   private def run(src: String, name: String): Shell.Result = shell.run(src, name, Array())
+
+  private def errorCodes(src: String): Seq[String] = {
+    val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
+    new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
+      case CompilationOutcome.Failure(errors) => errors.map(_.errorCode.getOrElse(""))
+      case _ => Seq.empty
+    }
+  }
 
   describe("an untyped lambda against a nullable function type") {
     it("in a declaration and an assignment") {
@@ -100,6 +110,23 @@ class NullableFunctionTypeLambdaSpec extends AbstractShellSpec {
           |}
           |""".stripMargin
       assert(Shell.Failure(-1) == run(src, "NullableFnUnchecked.on"))
+    }
+
+    it("a top-level var narrows for g(x) wherever it narrows for g.call(x)") {
+      assert(errorCodes(
+        """
+          |var v: (Int -> Int)? = (x) -> x * 9
+          |if v != null { println(v(2)) }
+          |""".stripMargin).isEmpty)
+      // A def that assigns the var keeps it un-narrowed, for g(x) as for g.call(x).
+      val reassigned =
+        """
+          |var v: (Int -> Int)? = (x) -> x * 9
+          |def clear(): void { v = null }
+          |if v != null { println(v.call(2)) }
+          |if v != null { println(v(2)) }
+          |""".stripMargin
+      assert(errorCodes(reassigned).count(_ == "E0070") == 2)
     }
   }
 }

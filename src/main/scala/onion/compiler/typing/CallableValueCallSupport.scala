@@ -62,7 +62,13 @@ private[compiler] final class CallableValueCallSupport(
         val fieldTerm: Term =
           if ((field.modifier & AST.M_STATIC) != 0) new RefStaticField(node.location, owner, field)
           else new RefField(if (context.isClosure) new OuterThis(owner) else new This(owner), field)
-        context.getFieldNarrowing(node.name).getOrElse(field.`type`) match
+        // A top-level `var` lives as a static field of the top-level class and is
+        // flow-narrowed by a null check, as a bare `v` or `v.call(x)` is (#3493).
+        val topLevelVarNarrowing =
+          if ((field.modifier & AST.M_STATIC) != 0 && bodyContext.topLevelClass.contains(field.affiliation))
+            context.getFlowNarrowing(node.name)
+          else None
+        context.getFieldNarrowing(node.name).orElse(topLevelVarNarrowing).getOrElse(field.`type`) match
           case targetType: ObjectType =>
             val ref: Term = if (targetType != field.`type`) new AsInstanceOf(fieldTerm, targetType) else fieldTerm
             return callOnTarget(ref, targetType)

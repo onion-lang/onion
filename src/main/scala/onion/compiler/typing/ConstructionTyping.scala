@@ -1104,6 +1104,8 @@ final class ConstructionTyping(
     * Used to disambiguate constructor overloads at a closure argument position
     * (e.g. Thread(Runnable) vs Thread(String) for `new Thread(() -> ...)`). */
   private def closureCanTarget(formal: Type, arity: Int): Boolean = formal match {
+    // A nullable function type `F?` takes a lambda as `F` does (#3514, as #3318 for methods).
+    case n: NullableType => closureCanTarget(n.innerType, arity)
     case target: ClassType =>
       val name = (target match { case a: AppliedClassType => a.raw; case _ => target }).name
       val ct = FunctionalInterfaces.functionalView(target)

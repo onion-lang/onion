@@ -46,6 +46,41 @@ class BoxedAbstractImplementationSpec extends AbstractShellSpec {
     assert(out.contains(expected), s"expected '$expected' in output, got:\n$out")
   }
 
+  describe("a call to the near miss E0037 names (#3494)") {
+    it("reports only E0037 for apply(Int?) beside Function[JInteger, _]'s apply, not E0006 at the call") {
+      val (codes, out) = outcome(
+        """import { java.util.function.Function; java.lang.Integer as JInteger }
+          |class R conforms Function[JInteger, String] {
+          |public:
+          |  def this {}
+          |  def apply(k: Int?): String = "k=" + k
+          |}
+          |println(new R().apply(1))
+          |""".stripMargin)
+      assert(codes == Seq("E0037"), s"expected only E0037, got $codes\n$out")
+      assert(out.contains("apply(JInteger)"), out)
+    }
+
+    it("keeps an unrelated E0006 in the same file") {
+      val (codes, out) = outcome(
+        """import { java.util.function.Function; java.lang.Integer as JInteger }
+          |class R conforms Function[JInteger, String] {
+          |public:
+          |  def this {}
+          |  def apply(k: Int?): String = "k=" + k
+          |}
+          |class O {
+          |public:
+          |  def this {}
+          |  def f(a: Int, b: Long): String = "il"
+          |  def f(a: Long, b: Int): String = "li"
+          |}
+          |println(new O().f(1, 2))
+          |""".stripMargin)
+      assert(codes.sorted == Seq("E0006", "E0037"), s"expected E0006 and E0037, got $codes\n$out")
+    }
+  }
+
   describe("a primitive/boxed parameter against a non-generic abstract method") {
     it("is E0037 for n(Int) beside an interface's n(JInteger) (#2922)") {
       rejects(

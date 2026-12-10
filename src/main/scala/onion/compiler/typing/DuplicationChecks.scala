@@ -613,6 +613,8 @@ private[compiler] object DuplicationChecks {
               case Some(nearMiss) =>
                 typing.report(SemanticError.UNIMPLEMENTED_ABSTRACT_METHOD, fallback, clazz.name, contract.name, paramDescriptor,
                   shown(nearMiss.args), shown(specializedArgs))
+                // A call that found both methods is E0006 only because of this mismatch (#3494).
+                typing.reporter_.dropAmbiguityExplainedBy(view.raw, clazz, contract.name, nearMiss.method.arguments)
               case None =>
                 typing.report(SemanticError.UNIMPLEMENTED_ABSTRACT_METHOD, fallback, clazz.name, contract.name, paramDescriptor)
       }

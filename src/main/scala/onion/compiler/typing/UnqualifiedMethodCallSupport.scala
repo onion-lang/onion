@@ -266,11 +266,12 @@ private[compiler] final class UnqualifiedMethodCallSupport(
     else {
       val local = context.lookup(node.name)
       if (local == null) None
-      else local.tp match {
+      else context.getEffectiveType(node.name) match {
         case targetType: ObjectType if targetType.methods("call").nonEmpty =>
           context.recordUsage(node.name)
+          val ref: Term = if (targetType != local.tp) new AsInstanceOf(new RefLocal(local), targetType) else new RefLocal(local)
           Some(fallback.typeCallWithBidirectionalInferenceCore(
-            node, "call", node.args, Nil, new RefLocal(local), targetType, context, expected, untypedClosureIndices
+            node, "call", node.args, Nil, ref, targetType, context, expected, untypedClosureIndices
           ))
         case nullable: NullableType if (nullable.innerType match {
               case o: ObjectType => o.methods("call").nonEmpty

@@ -48,6 +48,11 @@ class TextSpec extends AbstractShellSpec {
         Shell.Success("a\nb\n  c"))
     }
 
+    it("dedent strips only whitespace every line shares, not mixed tabs and spaces (#3509)") {
+      runStr("return Text::dedent(\"\\tx\\n  y\")", Shell.Success("\tx\n  y"))
+      runStr("return Text::dedent(\"\\t  a\\n\\t b\")", Shell.Success(" a\nb"))
+    }
+
     it("table aligns columns to their widest cell") {
       runStr(
         "val rows = [[\"Name\", \"Dept\"], [\"Alice\", \"Eng\"], [\"Bob\", \"Sales\"]]\n" +

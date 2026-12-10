@@ -1404,6 +1404,7 @@ class SemanticErrorReporter(threshold: Int) {
         problem(position, appendSuggestion(base,
           Some(format(message("error.suggestion.boxedParameterNotBridged"), Seq(asString(items(3)), asString(items(4)))))))
       case SemanticError.AMBIGUOUS_METHOD =>
+        noteAmbiguity(position, items)
         reportAmbiguousMethod(position, items)
       case SemanticError.AMBIGUOUS_CONSTRUCTOR =>
         reportAmbiguousConstructor(position, items)
@@ -1514,6 +1515,24 @@ class SemanticErrorReporter(threshold: Int) {
    *  it reported a fresh error, so a redundant outer method-not-found can be
    *  suppressed (issue #316). */
   def problemCount: Int = problems.length
+
+  // Each E0006's two candidates as (owner, name, parameter types), by where it was reported.
+  private val ambiguities = Buffer[(String, Location, Seq[(Any, Any, Array[_])])]()
+
+  private def noteAmbiguity(position: Location, items: Array[AnyRef]): Unit =
+    val sides = items.take(2).toSeq.collect { case Array(owner, name, args: Array[_]) => (owner, name, args) }
+    if sides.length == 2 then ambiguities += ((sourceFile, position, sides))
+
+  /** Drops each E0006 whose candidates were exactly `abstractOwner`'s abstract method and its
+   *  near miss `implOwner.name(implArgs)`: the E0037 that names the pair explains the call (#3494). */
+  def dropAmbiguityExplainedBy(abstractOwner: Any, implOwner: Any, name: String, implArgs: Array[_]): Unit =
+    val sites = ambiguities.collect {
+      case (file, location, sides) if sides.forall(_._2 == name) &&
+        sides.exists(s => s._1 == implOwner && s._3.sameElements(implArgs)) &&
+        sides.exists(_._1 == abstractOwner) => (file, location)
+    }.toSet
+    if sites.nonEmpty then
+      dropProblemsSince(0)(e => e.errorCode.contains("E0006") && sites.contains((e.sourceFile, e.location)))
 
   /** Drops the errors collected since `start` (a [[problemCount]] checkpoint) that `drop`
    *  accepts. Lets a caller keep an inner diagnostic and discard a redundant outer one (#2550). */

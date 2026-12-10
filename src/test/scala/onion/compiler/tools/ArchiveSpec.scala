@@ -358,5 +358,27 @@ class ArchiveSpec extends AbstractShellSpec {
       assert(Files.readString(out.resolve("a.zip")) == "not a zip")
       assert(Files.readAllBytes(archive).toSeq == before)
     }
+
+    it("zip refuses two files with the same name before touching an existing zip") {
+      val work = Files.createTempDirectory("onion-zip-dup")
+      Files.createDirectories(work.resolve("a")); Files.createDirectories(work.resolve("b"))
+      val a = work.resolve("a/x.txt"); val b = work.resolve("b/x.txt")
+      Files.writeString(a, "1"); Files.writeString(b, "2")
+      val zip = work.resolve("out.zip")
+      onion.Archive.zip(zip.toString, java.util.List.of(a.toString))
+      val before = Files.readAllBytes(zip).toSeq
+      val e = intercept[IllegalArgumentException] {
+        onion.Archive.zip(zip.toString, java.util.List.of(a.toString, b.toString))
+      }
+      assert(e.getMessage.contains("x.txt"), e.getMessage)
+      assert(e.getMessage.contains(a.toString) && e.getMessage.contains(b.toString), e.getMessage)
+      assert(Files.readAllBytes(zip).toSeq == before)
+
+      val fresh = work.resolve("fresh.zip")
+      intercept[IllegalArgumentException] {
+        onion.Archive.zip(fresh.toString, java.util.List.of(a.toString, b.toString))
+      }
+      assert(!Files.exists(fresh))
+    }
   }
 }

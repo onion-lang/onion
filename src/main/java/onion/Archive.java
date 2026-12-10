@@ -53,6 +53,7 @@ public final class Archive {
         // check after that point has already destroyed a source that is the zip itself.
         Path zipFile = Paths.get(zipPath);
         List<Path> sources = new ArrayList<>();
+        java.util.Map<String, Path> byName = new java.util.HashMap<>();
         for (Object entry : files) {
             Path source = Paths.get(String.valueOf(entry));
             if (!Files.isRegularFile(source)) {
@@ -62,6 +63,14 @@ public final class Archive {
             if (isSameFileQuietly(source, zipFile)) {
                 throw new IllegalArgumentException("Archive: could not zip " + source + " to " + zipPath
                     + " (source and target are the same file)");
+            }
+            // Entries are named by file name alone, so two sources with the same name
+            // would collide only after the zip had been truncated.
+            Path earlier = byName.putIfAbsent(source.getFileName().toString(), source);
+            if (earlier != null) {
+                throw new IllegalArgumentException("Archive: could not zip " + earlier + " and "
+                    + source + " to " + zipPath + " (both would be entry "
+                    + source.getFileName() + ")");
             }
             sources.add(source);
         }

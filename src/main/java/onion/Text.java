@@ -128,21 +128,28 @@ public final class Text {
     public static String dedent(String text) {
         if (text == null) return "";
         String[] lines = text.split("\n", -1);
-        int common = Integer.MAX_VALUE;
+        String common = null;
         for (String line : lines) {
             if (line.trim().isEmpty()) continue;
             int lead = 0;
             while (lead < line.length() && (line.charAt(lead) == ' ' || line.charAt(lead) == '\t')) {
                 lead++;
             }
-            common = Math.min(common, lead);
+            if (common == null) {
+                common = line.substring(0, lead);
+            } else {
+                int n = 0;
+                int max = Math.min(common.length(), lead);
+                while (n < max && common.charAt(n) == line.charAt(n)) n++;
+                common = common.substring(0, n);
+            }
         }
-        if (common == Integer.MAX_VALUE || common == 0) return text;
+        if (common == null || common.isEmpty()) return text;
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < lines.length; i++) {
             if (i > 0) sb.append('\n');
             String line = lines[i];
-            sb.append(line.length() >= common ? line.substring(common) : line);
+            sb.append(line.startsWith(common) ? line.substring(common.length()) : line);
         }
         return sb.toString();
     }

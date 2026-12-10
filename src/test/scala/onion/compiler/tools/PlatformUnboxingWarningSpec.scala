@@ -194,6 +194,32 @@ class PlatformUnboxingWarningSpec extends AnyFunSpec {
       assert(w15.isEmpty, s"unexpected W0015: ${w15.map(_.message)}")
     }
 
+    it("does not warn when Lock.withLock's lambda returns a non-null primitive (#3512)") {
+      val result = compileWarnings(
+        """
+          |val lock = Concurrent::lock()
+          |val n: Int = lock.withLock { 42 }
+          |val m: Int = lock.withLock { if n > 1 { n + 1 } else { 0 } }
+          |println(n + m)
+          |""".stripMargin)
+      assert(!result.hasErrors)
+      val w15 = result.diagnostics.warnings.filter(_.category.code == "W0015")
+      assert(w15.isEmpty, s"unexpected W0015: ${w15.map(_.message)}")
+    }
+
+    it("still warns when Lock.withLock's lambda returns a platform value (#3512)") {
+      val result = compileWarnings(
+        """
+          |val lock = Concurrent::lock()
+          |val m: java.util.Map[String, Integer] = new java.util.HashMap[String, Integer]()
+          |val n: Int = lock.withLock { m.get("missing") }
+          |println(n)
+          |""".stripMargin)
+      assert(!result.hasErrors)
+      val w15 = result.diagnostics.warnings.filter(_.category.code == "W0015")
+      assert(w15.length == 1, s"expected 1 W0015, got: ${result.diagnostics.warnings.map(_.message)}")
+    }
+
     it("names the source file even when it is the very first warning of the compilation (#2238)") {
       val result = compileWarnings(
         """

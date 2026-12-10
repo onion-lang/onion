@@ -102,6 +102,24 @@ private[compiler] final class AssignabilitySupport(
     case _ => false
   }
 
+  /**
+   * Instance methods whose result is exactly what their single lambda argument returned
+   * (#3512): `lock.withLock { 42 }` gives back the lambda's value or throws. A lambda that
+   * only returns boxed primitives makes the result non-null. A Java method that may also
+   * return null of its own is left out.
+   */
+  private val bodyResultFamily: Map[String, Set[String]] = Map(
+    "onion.Concurrent$Lock" -> Set("withLock")
+  )
+
+  private def isPrimitiveBodyResultCall(call: Call): Boolean =
+    call.parameters.length == 1 &&
+      bodyResultFamily.get(call.method.affiliation.name).exists(_.contains(call.method.name)) &&
+      (call.parameters(0) match {
+        case closure: NewClosure => returnsOnlyBoxedPrimitives(closure.block)
+        case _ => false
+      })
+
   private def containsTypeVariable(typeToCheck: Type): Boolean =
     TypeCheckingHelpers.containsTypeVariable(typeToCheck)
 
@@ -305,7 +323,16 @@ private[compiler] final class AssignabilitySupport(
             }
           case _ => false
         }
-        if (!isElvis && !isNonNullFunctionCall && !isNonNullTypeArgumentCall && !isPrimitiveFold) {
+        val isPrimitiveBodyResult = actual match {
+          case cast: AsInstanceOf =>
+            cast.target match {
+              case call: Call => isPrimitiveBodyResultCall(call)
+              case _ => false
+            }
+          case _ => false
+        }
+        if (!isElvis && !isNonNullFunctionCall && !isNonNullTypeArgumentCall && !isPrimitiveFold &&
+            !isPrimitiveBodyResult) {
           // Same reason as the nullToNonNullable call above (#2238): this can
           // be the first warning of the unit.
           bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)

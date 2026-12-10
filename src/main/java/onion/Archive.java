@@ -155,6 +155,16 @@ public final class Archive {
     public static List<String> unzip(String zipPath, String targetDir) {
         Path target = Paths.get(targetDir).toAbsolutePath().normalize();
         List<String> written = new ArrayList<>();
+        // The JDK's own exception names only the path, which does not say what is wrong.
+        for (Path p = target; p != null; p = p.getParent()) {
+            if (Files.exists(p)) {
+                if (!Files.isDirectory(p)) {
+                    throw new RuntimeException("Archive: could not extract " + zipPath
+                        + " (not a directory: " + p + ")");
+                }
+                break;
+            }
+        }
         try {
             Files.createDirectories(target);
             try (ZipFile zip = new ZipFile(Paths.get(zipPath).toFile())) {

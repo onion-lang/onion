@@ -266,6 +266,19 @@ class ArchiveSpec extends AbstractShellSpec {
       assert(e3.getMessage.contains("not a directory: " + src), e3.getMessage)
     }
 
+    it("unzip into an existing file names the file that is not a directory (#3507)") {
+      val work = Files.createTempDirectory("onion-unzip-into-file")
+      val src = work.resolve("a.txt")
+      Files.writeString(src, "x")
+      val zip = work.resolve("ok.zip").toString
+      onion.Archive.zip(zip, java.util.List.of(src.toString))
+      val e1 = intercept[RuntimeException] { onion.Archive.unzip(zip, src.toString) }
+      assert(e1.getMessage.contains("not a directory: " + src), e1.getMessage)
+      val e2 = intercept[RuntimeException] { onion.Archive.unzip(zip, src.resolve("sub").toString) }
+      assert(e2.getMessage.contains("not a directory: " + src), e2.getMessage)
+      assert(Files.readString(src) == "x")
+    }
+
     it("gzipFile and gunzipFile say which path is missing") {
       val work = Files.createTempDirectory("onion-gzip-missing")
       val src = work.resolve("a.txt")

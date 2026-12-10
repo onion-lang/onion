@@ -74,6 +74,7 @@ public final class Archive {
             }
             sources.add(source);
         }
+        checkZipTarget(zipPath);
         try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(zipFile))) {
             for (Path source : sources) {
                 writeEntry(out, source.getFileName().toString(), source);
@@ -90,6 +91,7 @@ public final class Archive {
         if (!Files.isDirectory(root)) {
             throw new IllegalArgumentException("Archive: not a directory: " + directory);
         }
+        checkZipTarget(zipPath);
         Path zipFile = Paths.get(zipPath);
         try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(zipFile))) {
             List<Path> sources = new ArrayList<>();
@@ -267,11 +269,27 @@ public final class Archive {
         } catch (IOException e) {
             // cannot compare; the transfer itself reports any real problem
         }
-        Path parent = Paths.get(target).toAbsolutePath().getParent();
-        if (parent != null && !Files.isDirectory(parent)) {
-            String why = Files.exists(parent) ? "not a directory: " : "no such directory: ";
+        String why = missingParent(target);
+        if (why != null) {
             throw new RuntimeException("Archive: could not " + verb + " " + source + " to " + target
-                + " (" + why + parent + ")");
+                + " (" + why + ")");
+        }
+    }
+
+    /**
+     * Why a file cannot be created at {@code target} because of its parent directory, or null.
+     * The JDK's own exception names only the target, which reads as if the target were wrong.
+     */
+    private static String missingParent(String target) {
+        Path parent = Paths.get(target).toAbsolutePath().getParent();
+        if (parent == null || Files.isDirectory(parent)) return null;
+        return (Files.exists(parent) ? "not a directory: " : "no such directory: ") + parent;
+    }
+
+    private static void checkZipTarget(String zipPath) {
+        String why = missingParent(zipPath);
+        if (why != null) {
+            throw new RuntimeException("Archive: could not write " + zipPath + " (" + why + ")");
         }
     }
 

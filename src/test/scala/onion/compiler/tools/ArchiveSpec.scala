@@ -247,6 +247,25 @@ class ArchiveSpec extends AbstractShellSpec {
       assert(unzipError.getMessage.contains(missing), unzipError.getMessage)
     }
 
+    it("zip and zipDir into a missing or non-directory parent name that parent (#3503)") {
+      val work = Files.createTempDirectory("onion-zip-missing-dir")
+      val src = work.resolve("a.txt")
+      Files.writeString(src, "x")
+      val noDir = work.resolve("nodir")
+      val e1 = intercept[RuntimeException] {
+        onion.Archive.zip(noDir.resolve("out.zip").toString, java.util.List.of(src.toString))
+      }
+      assert(e1.getMessage.contains("no such directory: " + noDir), e1.getMessage)
+      val e2 = intercept[RuntimeException] {
+        onion.Archive.zipDir(noDir.resolve("out.zip").toString, work.toString)
+      }
+      assert(e2.getMessage.contains("no such directory: " + noDir), e2.getMessage)
+      val e3 = intercept[RuntimeException] {
+        onion.Archive.zip(src.resolve("out.zip").toString, java.util.List.of(src.toString))
+      }
+      assert(e3.getMessage.contains("not a directory: " + src), e3.getMessage)
+    }
+
     it("gzipFile and gunzipFile say which path is missing") {
       val work = Files.createTempDirectory("onion-gzip-missing")
       val src = work.resolve("a.txt")

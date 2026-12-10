@@ -222,7 +222,14 @@ public final class Concurrent {
 
         public void acquire() { lock.lock(); }
 
-        public void release() { lock.unlock(); }
+        /** Releases a lock this thread took with {@link #acquire}. */
+        public void release() {
+            if (!lock.isHeldByCurrentThread()) {
+                throw new IllegalStateException(
+                    "Concurrent: release() without a matching acquire() on this thread");
+            }
+            lock.unlock();
+        }
 
         /** Takes the lock only if it is free. Returns whether it was taken. */
         public boolean tryAcquire() { return lock.tryLock(); }

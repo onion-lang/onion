@@ -212,6 +212,28 @@ class ConcurrentSpec extends AbstractShellSpec {
       )
       assert(Shell.Success("released") == result)
     }
+
+    it("explains a release() the caller does not hold, instead of a bare JDK exception (#3511)") {
+      val result = shell.run(
+        """
+          |class Test {
+          |public:
+          |  static def main(args: String[]): String {
+          |    val lock = Concurrent::lock()
+          |    try {
+          |      lock.release()
+          |    } catch e: IllegalStateException {
+          |      return e.message()
+          |    }
+          |    return "no exception"
+          |  }
+          |}
+          |""".stripMargin,
+        "ConcurrentLockRelease.on",
+        Array()
+      )
+      assert(Shell.Success("Concurrent: release() without a matching acquire() on this thread") == result)
+    }
   }
 
   describe("Concurrent.Channel") {

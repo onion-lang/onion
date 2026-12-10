@@ -61,6 +61,15 @@ object CapturedVariableScanner {
 
 
   /**
+   * The names a closure inside `node` assigns (at any nesting depth), minus each
+   * closure's own parameters. A flow narrowing of such a var is unsound: calling the
+   * closure can reassign it after the check (#3500).
+   */
+  def assignedInClosures(node: AST.Node, assignedNames: AST.Node => Set[String]): Set[String] =
+    if (node == null) Set.empty
+    else findClosures(node).iterator.flatMap(c => assignedNames(c.body) -- c.args.map(_.name)).toSet
+
+  /**
    * Find all closure expressions in a block (recursively)
    */
   private def findClosures(node: AST.Node): List[AST.ClosureExpression] = {

@@ -128,5 +128,36 @@ class NullableFunctionTypeLambdaSpec extends AbstractShellSpec {
           |""".stripMargin
       assert(errorCodes(reassigned).count(_ == "E0070") == 2)
     }
+    it("a var a lambda assigns is not narrowed, for g(x) or g.call(x) (#3500)") {
+      for (call <- Seq("g(1)", "g.call(1)")) {
+        val local =
+          s"""
+            |def m(): void {
+            |  var g: (Int -> Int)? = (x: Int) -> x
+            |  val k: () -> Int = () -> { g = null; 0 }
+            |  if g != null { k(); IO::println($call) }
+            |}
+            |m()
+            |""".stripMargin
+        assert(errorCodes(local).contains("E0070"), call)
+        val topLevel =
+          s"""
+            |var g: (Int -> Int)? = (x: Int) -> x
+            |val k: () -> Int = () -> { g = null; 0 }
+            |if g != null { k(); IO::println($call) }
+            |""".stripMargin
+        assert(errorCodes(topLevel).contains("E0070"), call)
+      }
+      // A var only read by a lambda still narrows.
+      assert(errorCodes(
+        """
+          |def m(): void {
+          |  var g: (Int -> Int)? = (x: Int) -> x
+          |  val k: () -> Int = () -> g!!.call(0)
+          |  if g != null { IO::println(g(1) + k()) }
+          |}
+          |m()
+          |""".stripMargin).isEmpty)
+    }
   }
 }

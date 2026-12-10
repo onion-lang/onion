@@ -835,6 +835,7 @@ private[compiler] final class MethodBodySupport(
     val arguments = staticMethod.arguments
     val assigned = if (node.block == null) node.args.map(_.name).toSet else bodyContext.assignedNames(node.block)
     context.setReassignedNames(assigned)
+    context.addClosureAssignedNames(CapturedVariableScanner.assignedInClosures(node.block, bodyContext.assignedNames))
     val shared = CapturedVariableScanner.sharedParameters(node.args.map(_.name), node.block, assigned)
     context.markAsBoxed(shared)
     for ((arg, i) <- node.args.zipWithIndex) {
@@ -926,6 +927,7 @@ private[compiler] final class MethodBodySupport(
     // Share the reassigned-name set with local `var` declarations so a var
     // never reassigned in this body can be smart-cast (issue #273).
     context.setReassignedNames(assigned)
+    context.addClosureAssignedNames(CapturedVariableScanner.assignedInClosures(body, bodyContext.assignedNames))
     val shared = CapturedVariableScanner.sharedParameters(args.map(_.name), body, assigned)
     context.markAsBoxed(shared)
     var i = 0
@@ -1030,6 +1032,7 @@ private[compiler] final class MethodBodySupport(
     if isStatic then context.setStatic(true)
     context.setMethod(method)
     context.setReassignedNames(bodyContext.assignedNames(expr))
+    context.addClosureAssignedNames(CapturedVariableScanner.assignedInClosures(expr, bodyContext.assignedNames))
     // A closure in the default shares a `var` it captures, as in a method body (#3308).
     // Captured names are boxed by binding: an earlier parameter is added unboxed, so a block
     // `var` that shadows it is still boxed (#3362).

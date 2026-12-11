@@ -64,7 +64,7 @@ public final class Codec {
         return sb.toString();
     }
 
-    /** Decodes a hex string (even length, case-insensitive) back to text (UTF-8).
+    /** Decodes a hex string (even length, ASCII digits only, case-insensitive) back to text (UTF-8).
      *  @throws IllegalArgumentException on odd length or a non-hex character */
     public static String hexDecode(String hex) {
         if (hex == null || hex.isEmpty()) return "";
@@ -74,8 +74,8 @@ public final class Codec {
         }
         byte[] bytes = new byte[len / 2];
         for (int i = 0; i + 1 < len; i += 2) {
-            int hi = Character.digit(hex.charAt(i), 16);
-            int lo = Character.digit(hex.charAt(i + 1), 16);
+            int hi = hexValue(hex.charAt(i));
+            int lo = hexValue(hex.charAt(i + 1));
             if (hi < 0 || lo < 0) {
                 throw new IllegalArgumentException("invalid hex digit near index " + i + ": \"" + hex.substring(i, i + 2) + "\"");
             }
@@ -117,6 +117,12 @@ public final class Codec {
         if (to < text.length() && Character.isHighSurrogate(text.charAt(to - 1))
             && Character.isLowSurrogate(text.charAt(to))) to++;
         return (from > 0 ? "..." : "") + text.substring(from, to) + (to < text.length() ? "..." : "");
+    }
+
+    /** The value of an ASCII hex digit, or -1. Unlike {@code Character.digit}, a fullwidth or
+     *  other non-ASCII digit is not a hex digit. */
+    private static int hexValue(char c) {
+        return isAsciiHex(c) ? Character.digit(c, 16) : -1;
     }
 
     private static boolean isAsciiHex(char c) {

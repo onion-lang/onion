@@ -379,8 +379,10 @@ public final class OnionMath {
      * @param min the minimum value
      * @param max the maximum value
      * @return the clamped value
+     * @throws IllegalArgumentException if {@code min > max}
      */
     public static double clamp(double value, double min, double max) {
+        if (min > max) throw new IllegalArgumentException("clamp: min (" + min + ") > max (" + max + ")");
         return java.lang.Math.max(min, java.lang.Math.min(max, value));
     }
 
@@ -390,8 +392,10 @@ public final class OnionMath {
      * @param min the minimum value
      * @param max the maximum value
      * @return the clamped value
+     * @throws IllegalArgumentException if {@code min > max}
      */
     public static int clampInt(int value, int min, int max) {
+        if (min > max) throw new IllegalArgumentException("clampInt: min (" + min + ") > max (" + max + ")");
         return java.lang.Math.max(min, java.lang.Math.min(max, value));
     }
 

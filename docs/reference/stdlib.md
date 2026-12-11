@@ -382,6 +382,8 @@ val c1: Double = OnionMath::clamp(15.0, 0.0, 10.0)  // 10.0
 val c2: Int = OnionMath::clampInt(-5, 0, 10)        // 0
 ```
 
+Swapped bounds (`min > max`) throw `IllegalArgumentException`.
+
 ### OnionMath::hypot
 
 Hypotenuse without intermediate overflow/underflow:

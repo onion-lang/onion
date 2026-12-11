@@ -211,7 +211,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
         ArgumentHelpers.findUnknownNamedArg(candidates.asScala, nodeArgs) match {
           case Some(named) =>
             typing.report(SemanticError.UNKNOWN_PARAMETER_NAME, named, named.name, ArgumentHelpers.parameterNameCandidates(candidates.asScala).filter(_ != "this"))
-          case None => calls.reportMethodNotFound(node, targetType, name, Array[Type]())
+          case None => calls.reportMethodNotFound(node, targetType, name, Array[Type](), argDisplay = calls.untypedArgumentDisplay(nodeArgs, pretyped))
         }
         None
       case CandidateSelection.Ambiguous(first, second) =>

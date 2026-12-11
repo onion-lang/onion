@@ -152,8 +152,19 @@ private[compiler] final class MethodCallFallbackSupport(
 
     // Report the outer method-not-found only if no closure body already errored
     // (see #316): a broken closure body makes the outer report redundant.
+    // A lambda argument has no type of its own here; name every argument so the call does
+    // not read as `foo()` (#3538).
     def reportNotFound(argTypes: Array[Type]): Unit =
-      if (!closureBodyReportedError) calls.reportMethodNotFound(node, targetType, name, argTypes)
+      if (!closureBodyReportedError) {
+        val display =
+          if (!args.exists(a => a.isInstanceOf[AST.ClosureExpression] || a.isInstanceOf[AST.NamedArgument])) null
+          else {
+            val pretyped = new java.util.IdentityHashMap[AST.Expression, Term]()
+            args.zipWithIndex.foreach { case (a, i) => if (preliminaryParams(i) != null) pretyped.put(a, preliminaryParams(i)) }
+            calls.untypedArgumentDisplay(args, pretyped)
+          }
+        calls.reportMethodNotFound(node, targetType, name, argTypes, argDisplay = display)
+      }
 
     // Extension-method fallback only applies to an explicit `obj.m(...)` call
     // (AST.MethodCall). A synthesized `this`/`OuterThis` target from the

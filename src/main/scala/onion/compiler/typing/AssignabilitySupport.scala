@@ -333,30 +333,35 @@ private[compiler] final class AssignabilitySupport(
             case _ => false
           }
           isElvis || isNonNullFunctionCall || isNonNullTypeArgumentCall || isPrimitiveFold ||
-            isPrimitiveBodyResult || isBoxedPrimitive(actual) || isNonNullIfJoin(actual)
+            isPrimitiveBodyResult || isBoxedPrimitive(actual) || isNonNullJoin(actual)
         }
-        // An `if` expression's value is a temporary that every branch assigns (#3515):
-        // `if b { f(n) } else { n }` is non-null when each assigned value is.
-        def isNonNullIfJoin(actual: Term): Boolean = actual match {
-          case begin: Begin if begin.terms.length == 2 =>
-            (begin.terms(0), begin.terms(1)) match {
-              case (st: StatementTerm, ref: ResultRefLocal) =>
-                st.statement match {
-                  case ifs: IfStatement if ifs.elseStatement != null =>
-                    assignsNonNull(ifs.thenStatement, ref) && assignsNonNull(ifs.elseStatement, ref)
-                  case _ => false
-                }
-              case _ => false
+        // An `if` or `select` expression's value is a temporary that every branch
+        // assigns (#3515): `if b { f(n) } else { n }` and
+        // `select n { case 1: f(n) else: n }` are non-null when each assigned value
+        // is. A branch with statements before its value (`{ val q = 1; f(n) }`)
+        // is judged by that last value.
+        def isNonNullJoin(actual: Term): Boolean = actual match {
+          case begin: Begin if begin.terms.nonEmpty =>
+            (begin.terms.toSeq: @unchecked) match {
+              case Seq(st: StatementTerm, ref: ResultRefLocal) => assignsOnlyNonNull(st.statement, ref)
+              case _ :+ (_: ResultRefLocal) => false
+              case _ :+ last => knownNonNullBoxed(last)
             }
           case _ => false
         }
-        def assignsNonNull(statement: ActionStatement, ref: ResultRefLocal): Boolean = statement match {
-          case b: StatementBlock => b.statements.nonEmpty && assignsNonNull(b.statements.last, ref)
+        // Every assignment to the join's temporary stores a known non-null value.
+        // A statement kind not listed here counts as unknown, so the warning stays.
+        def assignsOnlyNonNull(statement: ActionStatement, ref: ResultRefLocal): Boolean = statement match {
+          case null => true
+          case b: StatementBlock => b.statements.forall(assignsOnlyNonNull(_, ref))
+          case ifs: IfStatement =>
+            assignsOnlyNonNull(ifs.thenStatement, ref) && assignsOnlyNonNull(ifs.elseStatement, ref)
           case e: ExpressionActionStatement =>
             e.term match {
               case set: SetLocal if set.index == ref.index && set.frame == ref.frame => knownNonNullBoxed(set.value)
-              case _ => false
+              case _ => true
             }
+          case _: NOP | _: Throw | _: Return | _: Break | _: Continue => true
           case _ => false
         }
         if (!knownNonNullBoxed(actual)) {

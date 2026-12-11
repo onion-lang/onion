@@ -5805,7 +5805,8 @@ integers are <code>Int</code>.</p>
 <code>f</code>/<code>F</code> for <code>Float</code>, <code>D</code> for explicit <code>Double</code>.</p>
 <p><strong>Strings:</strong> <code>"text"</code> with the usual escapes; <code>"""..."""</code> for multi-line.
 String interpolation embeds expressions with <code>#{expr}</code> (nested string
-literals inside the interpolation are allowed).</p>
+literals inside the interpolation are allowed). <code>#{expr,8}</code> pads the value to
+8 columns, right-aligned; <code>#{expr,-8}</code> left-aligns it.</p>
 <p><strong>Characters:</strong> <code>'A'</code>, <code>'\n'</code>. <strong>Booleans:</strong> <code>true</code>, <code>false</code>. <strong>Null:</strong> <code>null</code>.</p>
 <p><strong>Collection literals:</strong> <code>[1, 2, 3]</code> builds a <code>List</code>; <code>["a": 1, "b": 2]</code>
 builds an insertion-ordered <code>Map</code>; <code>[:]</code> is the empty map.</p>

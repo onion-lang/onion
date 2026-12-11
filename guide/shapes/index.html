@@ -3090,6 +3090,28 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#from-re-or-shape" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        from re"…" or shape?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#derive-or-json-shape" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        derive!(Json, Yaml) or shape doc = json?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-problem-it-solves" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4829,6 +4851,28 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#from-re-or-shape" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        from re"…" or shape?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#derive-or-json-shape" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        derive!(Json, Yaml) or shape doc = json?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-problem-it-solves" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5028,6 +5072,73 @@
 <h1 id="shapes">Shapes<a class="headerlink" href="#shapes" title="Permanent link">&para;</a></h1>
 <p>A <strong>shape</strong> describes how text and a typed value correspond. You declare it once; parsing,
 printing and the failure channel all come from that one description.</p>
+<h2 id="from-re-or-shape"><code>from re"…"</code> or <code>shape</code>?<a class="headerlink" href="#from-re-or-shape" title="Permanent link">&para;</a></h2>
+<p>Both derive a parser for a record from a regex. They differ in what a failure gives you.</p>
+<table>
+<thead>
+<tr>
+<th>You need</th>
+<th>Write</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a value or <code>null</code>; skip bad lines</td>
+<td><code>record R(...) from re"…"</code> → <code>R::parse</code>, <code>R::parseAll</code></td>
+</tr>
+<tr>
+<td>the reason a line failed, or <code>print</code> back</td>
+<td><code>record R(...) { shape name = re"…" }</code> → <code>R::name()</code></td>
+</tr>
+<tr>
+<td>several formats for one record</td>
+<td>several <code>shape</code> clauses (<code>from</code> can sit beside them)</td>
+</tr>
+</tbody>
+</table>
+<p>In short: <code>from</code> when you only care about the matches; <code>shape</code> when you care about the rest.</p>
+<h2 id="derive-or-json-shape"><code>derive!(Json, Yaml)</code> or <code>shape doc = json</code>?<a class="headerlink" href="#derive-or-json-shape" title="Permanent link">&para;</a></h2>
+<p>Both turn a record into JSON and back. They differ in reach and in what a failure gives you.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><code>derive!(Json, Yaml)</code></th>
+<th><code>shape doc = json</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Components</td>
+<td>scalars and <code>T?</code> of a scalar</td>
+<td>scalars, <code>T?</code>, <code>List</code>, nested records</td>
+</tr>
+<tr>
+<td>Failure</td>
+<td><code>null</code></td>
+<td><code>Outcome</code> with every defect and its path</td>
+</tr>
+<tr>
+<td>Formats</td>
+<td>JSON and YAML</td>
+<td>JSON only</td>
+</tr>
+<tr>
+<td>Call</td>
+<td><code>User::toJson(u)</code>, <code>User::fromJson(s)</code></td>
+<td><code>Doc::doc().print(d)</code>, <code>Doc::doc().parse(s)</code></td>
+</tr>
+<tr>
+<td>Extras</td>
+<td><code>toMap</code> / <code>fromMap</code></td>
+<td><code>jsonSchema()</code>, laws</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong><code>derive!(Json, Yaml)</code>:</strong> a flat record of scalars, you want the one-line call, or you need YAML.</li>
+<li><strong><code>shape doc = json</code>:</strong> the record has lists or nested records, you must say <em>why</em> an input failed, or you need a JSON Schema.</li>
+</ul>
 <h2 id="the-problem-it-solves">The problem it solves<a class="headerlink" href="#the-problem-it-solves" title="Permanent link">&para;</a></h2>
 <p>Reading a log line into a record has always been possible:</p>
 <div class="language-onion highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">record</span><span class="w"> </span><span class="nc">Access</span><span class="p">(</span><span class="n">ip</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="p">,</span><span class="w"> </span><span class="n">method</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="p">,</span><span class="w"> </span><span class="n">path</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">)</span>

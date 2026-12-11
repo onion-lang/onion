@@ -4045,6 +4045,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#unary-and-on-a-byte-short-or-char-give-an-int" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unary - and + on a Byte, Short or Char give an Int
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#2147483648-needs-a-directly-in-front" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4298,10 +4309,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#override-must-match-the-base-methods-types-up-to" class="md-nav__link">
+  <a href="#an-override-takes-the-base-methods-parameter-types-exactly" class="md-nav__link">
     <span class="md-ellipsis">
       
-        override must match the base method's types up to ?
+        An override takes the base method's parameter types exactly
       
     </span>
   </a>
@@ -4434,6 +4445,28 @@
     <span class="md-ellipsis">
       
         onion.Maps is removed; call the method on the map
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#onioniterables-is-removed-call-the-method-on-the-value" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        onion.Iterables is removed; call the method on the value
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sum-returns-the-element-type-2760" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        sum returns the element type (#2760)
       
     </span>
   </a>
@@ -5073,6 +5106,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#unary-and-on-a-byte-short-or-char-give-an-int" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unary - and + on a Byte, Short or Char give an Int
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#2147483648-needs-a-directly-in-front" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5326,10 +5370,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#override-must-match-the-base-methods-types-up-to" class="md-nav__link">
+  <a href="#an-override-takes-the-base-methods-parameter-types-exactly" class="md-nav__link">
     <span class="md-ellipsis">
       
-        override must match the base method's types up to ?
+        An override takes the base method's parameter types exactly
       
     </span>
   </a>
@@ -5468,6 +5512,28 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#onioniterables-is-removed-call-the-method-on-the-value" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        onion.Iterables is removed; call the method on the value
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sum-returns-the-element-type-2760" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        sum returns the element type (#2760)
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -5508,6 +5574,34 @@ compiling and means the same thing on later 1.x releases.</p>
 <li><strong>Update a whole project:</strong> <code>onion migrate src/ tests/</code> (or any files and directories).
   It rewrites only a <code>do</code> block's <code>ret</code>, never a variable named <code>ret</code>, a string or a comment.</li>
 </ul>
+<h2 id="unary-and-on-a-byte-short-or-char-give-an-int">Unary <code>-</code> and <code>+</code> on a <code>Byte</code>, <code>Short</code> or <code>Char</code> give an <code>Int</code><a class="headerlink" href="#unary-and-on-a-byte-short-or-char-give-an-int" title="Permanent link">&para;</a></h2>
+<p><code>-b</code> on a <code>Byte</code> used to stay a <code>Byte</code> and wrap, so <code>-b</code> and <code>0 - b</code> disagreed. Now <code>-x</code> and <code>+x</code> are <code>Int</code>, as in Java and like <code>~x</code> and every binary operator.</p>
+<table>
+<thead>
+<tr>
+<th>You wrote</th>
+<th>Before</th>
+<th>Now</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>val n: Byte = -b</code></td>
+<td><code>Byte</code>, wraps</td>
+<td>E0000: write <code>(-b) as Byte</code></td>
+</tr>
+<tr>
+<td><code>-c</code> for a <code>Char</code></td>
+<td>a <code>Char</code> holding <code>-97</code></td>
+<td><code>Int</code> <code>-97</code></td>
+</tr>
+<tr>
+<td><code>val h: Byte = -128B</code></td>
+<td>works</td>
+<td>works (a literal keeps its type)</td>
+</tr>
+</tbody>
+</table>
 <h2 id="2147483648-needs-a-directly-in-front"><code>2147483648</code> needs a <code>-</code> directly in front<a class="headerlink" href="#2147483648-needs-a-directly-in-front" title="Permanent link">&para;</a></h2>
 <p>The literal <code>2147483648</code> (and <code>9223372036854775808L</code>) is valid only as the whole operand of a
 unary <code>-</code>, as in <code>-2147483648</code>. Anywhere else it used to wrap silently to the minimum value.</p>
@@ -5753,7 +5847,7 @@ already a list.</p>
 </span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="n">ys</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">java</span><span class="p">.</span><span class="n">util</span><span class="p">.</span><span class="nc">TreeSet</span><span class="p">[</span><span class="kt">Int</span><span class="p">]()</span>
 </span></code></pre></div>
 <ul>
-<li><strong>What changed:</strong> <code>Iterables::map(Iterable, f)</code> and <code>Iterables::filter(Iterable, p)</code> return
+<li><strong>What changed:</strong> <code>map(f)</code> and <code>filter(p)</code> on an <code>Iterable</code> return
   <code>List[T]</code>. A list's or a set's own <code>map</code>/<code>filter</code> is unchanged.</li>
 <li><strong>What you see:</strong> <code>E0000 type List[Int] is expected, but type TreeSet[Int] is used</code>, with a
   hint to declare <code>var xs: Iterable[Int] = ...</code>.</li>
@@ -6204,10 +6298,10 @@ the auto-CLI (<code>def main(count: Int = 3)</code>) already did for the same in
   and inside <code>#{...}</code> in strings. It leaves comments, plain string text, <code>\#{self}</code> and
   <code>`self`</code> alone.</li>
 </ul>
-<h2 id="override-must-match-the-base-methods-types-up-to"><code>override</code> must match the base method's types up to <code>?</code><a class="headerlink" href="#override-must-match-the-base-methods-types-up-to" title="Permanent link">&para;</a></h2>
-<p>An <code>override</code> whose parameter is <code>JInteger</code> where the base has <code>Int</code>, or whose return is
-<code>Int?</code> where the base returns <code>Int</code>, never overrode anything. It compiled as a new overload,
-and a call through the base type still ran the base method. Now it is <strong>E0068</strong> (#2896).</p>
+<h2 id="an-override-takes-the-base-methods-parameter-types-exactly">An override takes the base method's parameter types exactly<a class="headerlink" href="#an-override-takes-the-base-methods-parameter-types-exactly" title="Permanent link">&para;</a></h2>
+<p><code>Int</code>, <code>Int?</code> and <code>JInteger</code> are three different parameter types. A method whose parameters
+differ from an inherited one only by <code>?</code> or boxing is a separate overload, never an override
+(#3291, #3282). Copy the base's signature to override it.</p>
 <div class="language-onion highlight"><pre><span></span><code><span id="__span-23-1"><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="kd">class</span><span class="w"> </span><span class="nc">Base</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-23-2"><a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a><span class="kd">public</span><span class="p">:</span>
 </span><span id="__span-23-3"><a id="__codelineno-23-3" name="__codelineno-23-3" href="#__codelineno-23-3"></a><span class="w">  </span><span class="kd">def</span><span class="w"> </span><span class="kp">this</span><span class="w"> </span><span class="p">{}</span>
@@ -6216,48 +6310,55 @@ and a call through the base type still ran the base method. Now it is <strong>E0
 </span><span id="__span-23-6"><a id="__codelineno-23-6" name="__codelineno-23-6" href="#__codelineno-23-6"></a><span class="kd">class</span><span class="w"> </span><span class="nc">Up</span><span class="w"> </span><span class="k">extends</span><span class="w"> </span><span class="nc">Base</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-23-7"><a id="__codelineno-23-7" name="__codelineno-23-7" href="#__codelineno-23-7"></a><span class="kd">public</span><span class="p">:</span>
 </span><span id="__span-23-8"><a id="__codelineno-23-8" name="__codelineno-23-8" href="#__codelineno-23-8"></a><span class="w">  </span><span class="kd">def</span><span class="w"> </span><span class="kp">this</span><span class="w"> </span><span class="p">{}</span>
-</span><span id="__span-23-9"><a id="__codelineno-23-9" name="__codelineno-23-9" href="#__codelineno-23-9"></a><span class="w">  </span><span class="kd">override</span><span class="w"> </span><span class="kd">def</span><span class="w"> </span><span class="nf">dec</span><span class="p">(</span><span class="n">k</span><span class="p">:</span><span class="w"> </span><span class="nc">JInteger</span><span class="p">):</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nf">println</span><span class="p">(</span><span class="s2">"Up"</span><span class="p">)</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// Before: compiled. Now: E0068</span>
+</span><span id="__span-23-9"><a id="__codelineno-23-9" name="__codelineno-23-9" href="#__codelineno-23-9"></a><span class="w">  </span><span class="kd">override</span><span class="w"> </span><span class="kd">def</span><span class="w"> </span><span class="nf">dec</span><span class="p">(</span><span class="n">k</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">?):</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nf">println</span><span class="p">(</span><span class="s2">"Up"</span><span class="p">)</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// Before: overrode. Now: E0068</span>
 </span><span id="__span-23-10"><a id="__codelineno-23-10" name="__codelineno-23-10" href="#__codelineno-23-10"></a><span class="p">}</span>
-</span><span id="__span-23-11"><a id="__codelineno-23-11" name="__codelineno-23-11" href="#__codelineno-23-11"></a><span class="kd">val</span><span class="w"> </span><span class="n">b</span><span class="p">:</span><span class="w"> </span><span class="nc">Base</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="nc">Up</span><span class="p">();</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="nf">dec</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w">                           </span><span class="c1">// Before: printed Base</span>
 </span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>You wrote</th>
+<th>Before</th>
+<th>Now</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>override def dec(k: Int?)</code> over <code>dec(k: Int)</code> (or the reverse)</td>
+<td>overrode</td>
+<td><strong>E0068</strong>, the hint names the base signature</td>
+</tr>
+<tr>
+<td><code>def dec(k: Int?)</code> (no <code>override</code>) over a concrete <code>dec(k: Int)</code></td>
+<td>overrode, <strong>W0029</strong></td>
+<td>an overload: a call through <code>Base</code> runs <code>Base</code>'s method, <strong>W0030</strong></td>
+</tr>
+<tr>
+<td><code>def f(k: Int?)</code> for an abstract <code>f(k: Int)</code></td>
+<td>implemented it</td>
+<td><strong>E0037</strong>, the hint names the type to write</td>
+</tr>
+<tr>
+<td><code>def apply(k: Int?)</code> for a Java <code>Function[JInteger, R]</code></td>
+<td>E0000 and E0006</td>
+<td><strong>E0037</strong>: write <code>def apply(k: JInteger)</code></td>
+</tr>
+<tr>
+<td><code>override def setDaemon(on: Boolean?)</code> in a <code>Thread</code> subclass</td>
+<td>E0039</td>
+<td><strong>E0068</strong></td>
+</tr>
+</tbody>
+</table>
 <ul>
-<li><strong>What you see:</strong> <strong>E0068</strong> <code>method dec(JInteger) is marked override but does not override
-  any method ...</code>, followed by the base signature (<code>dec(Int): void</code>).</li>
-<li><strong>Still fine:</strong> <code>override def dec(k: Int?)</code> over <code>dec(k: Int)</code>, where the parameter differs
-  only by <code>?</code>, now really overrides. A boxed parameter through a generic supertype
-  (<code>G[JInteger]</code>) overrides too.</li>
-<li><strong>To update:</strong> to override, write the base types (<code>dec(k: Int)</code>, or <code>dec(k: Int?)</code>). To keep
-  a separate overload, remove <code>override</code> and give it parameter types that differ by more
-  than <code>?</code>, or another name.</li>
-<li><strong>No <code>onion migrate</code> rule:</strong> whether the method was meant to override or to overload is
-  your choice, and the two edits run different code. The error shows the base signature
-  instead.</li>
-</ul>
-<p>A method whose parameters differ from a base method's <strong>only by <code>?</code></strong> is the same method
-now, with or without <code>override</code>:</p>
-<ul>
-<li><strong>Before:</strong> an unmarked <code>def dec(k: Int?): void</code> beside a base <code>dec(k: Int): void</code> was a
-  separate overload, and <code>b.dec(1)</code> through <code>Base</code> ran the base. With a reference return
-  (<code>String</code>), the same method already overrode. <code>override</code> changed nothing for a reference
-  return but decided the outcome for <code>void</code> and primitive returns.</li>
-<li><strong>Now:</strong> it overrides for every return type. <code>override</code> is a check, as for exact types,
-  and never decides which method runs. Without <code>override</code>, the compiler warns <strong>W0029</strong>
-  (<code>'dec(Int?)' overrides 'dec(Int): void' of Base ...</code>). Over a <code>final</code> base method this is
-  <strong>E0039</strong>, as for the exact types (<code>setDaemon(on: Boolean?)</code> in a <code>Thread</code> subclass included).</li>
-<li><strong>The other direction is never an override (#3053):</strong> an own <code>f(k: Int)</code> beside a base
-  <code>f(k: Int?)</code> is an overload for every return type, so <code>null</code> through <code>Base</code> reaches the
-  base method. Before, with a reference return (<code>String</code>) it overrode through a bridge that
-  unboxed, and <code>null</code> through <code>Base</code> threw. Marked <code>override</code>, it is <strong>E0068</strong>; make the
-  parameter <code>Int?</code> to override, or remove <code>override</code> to keep the overload.</li>
-<li><strong>Unmarked, it now warns W0030</strong>, since <code>b.f(1)</code> through <code>Base</code> silently changed from the
-  own method to the base one (<code>Up</code> → <code>Base</code>):
-  <code>'f(Int)' does not override 'f(Int?): String' of Base ...</code>. Make the parameter <code>Int?</code> to
-  override, or rename the method to keep the overload.</li>
-<li><strong>Known exception:</strong> a chain <code>A.f(Int)</code>, <code>B.f(Int?)</code> (<code>override</code>), <code>C.f(Int): String</code>
-  (<code>override</code>) still bridges, so <code>null</code> through <code>B</code> can still throw there.</li>
-<li><strong>To silence W0029:</strong> add <code>override</code> if the method is meant to replace the base one.</li>
-<li><strong>To keep a separate overload:</strong> rename the method (<code>decOrSkip(k: Int?)</code>). No <code>onion
-  migrate</code> rule: only you know whether the method was meant to replace the base one.</li>
+<li><strong>The silent case:</strong> an unmarked <code>dec(k: Int?)</code> beside a concrete <code>dec(k: Int)</code> still
+  compiles, but <code>b.dec(1)</code> through <code>Base</code> now runs <code>Base.dec</code>. Only <strong>W0030</strong> shows it.</li>
+<li><strong>W0029 is retired.</strong> <code>--Wno W0029</code> and <code>--Wno unmarked-nullable-override</code> now name W0030.</li>
+<li><strong>Unchanged:</strong> a Java reference parameter still accepts <code>?</code> (<code>equals(o: Object?)</code>), and a
+  generic supertype still bridges its type arguments (<code>n(x: Int)</code> for <code>G[JInteger].n(x: T)</code>).</li>
+<li><strong>To update:</strong> write the base's parameter types (<code>override def dec(k: Int)</code>). In the body,
+  a <code>null</code> check on that parameter becomes dead code; remove it.</li>
+<li><strong>No <code>onion migrate</code> rule:</strong> the edit changes the types the body sees (<code>Int</code> instead of
+  <code>Int?</code>), so it is not mechanical. E0068, E0037 and W0030 name the signature to write.</li>
 </ul>
 <h2 id="a-primitive-parameter-does-not-implement-a-boxed-abstract-method">A primitive parameter does not implement a boxed abstract method<a class="headerlink" href="#a-primitive-parameter-does-not-implement-a-boxed-abstract-method" title="Permanent link">&para;</a></h2>
 <p>A class method with <code>Int</code> where a non-generic interface or abstract class has <code>JInteger</code> (or
@@ -6273,9 +6374,9 @@ the supertype threw <code>AbstractMethodError</code>. Now the class is <strong>E
 </span></code></pre></div>
 <ul>
 <li><strong>What you see:</strong> <strong>E0037</strong> <code>class C must implement abstract method n(java.lang.Integer) ...</code>,
-  then <code>n(Int) does not implement it ... Declare n(JInteger) to implement it.</code></li>
+  then <code>n(Int) differs from it only by '?' or boxing ... declare n(JInteger) to implement it.</code></li>
 <li><strong>Still fine:</strong> a generic supertype (<code>G[JInteger]</code> with <code>n(x: T)</code>), where <code>n(x: Int)</code> is
-  bridged, and a parameter that differs only by <code>?</code> (<code>n(x: Int?)</code> for <code>n(x: Int)</code>).</li>
+  bridged. A parameter that differs only by <code>?</code> no longer implements it either (see above).</li>
 <li><strong>To update:</strong> write the supertype's parameter type (<code>def n(x: JInteger)</code>). Keep the
   <code>Int</code> method beside it if other code calls it.</li>
 <li><strong>No <code>onion migrate</code> rule:</strong> a program that hits this never ran the call through the
@@ -6852,6 +6953,114 @@ the overload a call below them picks.</p>
   throws <code>NullPointerException</code>, and so does a <code>null</code> argument to <code>merge</code> or <code>mergeWith</code>.
 - <strong><code>m.getOrDefault(k, d)</code>, <code>m.values()</code> and <code>m.forEach(f)</code></strong> are the JDK's own methods, as before.
 - <strong>No <code>onion migrate</code> rule.</strong></p>
+<h2 id="onioniterables-is-removed-call-the-method-on-the-value"><code>onion.Iterables</code> is removed; call the method on the value<a class="headerlink" href="#onioniterables-is-removed-call-the-method-on-the-value" title="Permanent link">&para;</a></h2>
+<p>An <code>Iterable</code>'s methods are written in Onion now, and the Java class <code>onion.Iterables</code> is
+gone (#3320).</p>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-36-1"><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a><span class="kd">val</span><span class="w"> </span><span class="n">evens</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Iterables</span><span class="o">::</span><span class="nf">filter</span><span class="p">(</span><span class="mi">1</span><span class="o">..</span><span class="mi">10</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w">   </span><span class="c1">// Before. Now: a compile error</span>
+</span><span id="__span-36-2"><a id="__codelineno-36-2" name="__codelineno-36-2" href="#__codelineno-36-2"></a><span class="kd">val</span><span class="w"> </span><span class="n">evens</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="mi">1</span><span class="o">..</span><span class="mi">10</span><span class="p">).</span><span class="n">filter</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">}</span><span class="w">                 </span><span class="c1">// Now</span>
+</span></code></pre></div>
+<ul>
+<li><strong>What you see:</strong> a compile error at every <code>Iterables::</code> call, and at a bare <code>foldl(xs, 0, f)</code>,
+  <code>listOf(1, 2)</code> or <code>first(xs)</code>: <code>onion.Iterables</code> was a default static import.</li>
+<li><strong>To update:</strong> write <code>Iterables::name(x, ...)</code> as <code>x.name(...)</code>. Two calls have no receiver:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Before</th>
+<th>Now</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Iterables::listOf(1, 2, 3)</code></td>
+<td><code>[1, 2, 3]</code></td>
+</tr>
+<tr>
+<td><code>Iterables::newList(n)</code></td>
+<td><code>[]</code> with a declared type: <code>val xs: List[Int] = []</code></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>On a <code>List</code>, seven calls return something else than the <code>Iterables::</code> form did.</strong> The
+  method calls themselves are unchanged: they already returned this.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Before</th>
+<th>Now</th>
+<th>Difference</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Iterables::map(xs, f)</code></td>
+<td><code>xs.map(f)</code></td>
+<td>unmodifiable list, was mutable</td>
+</tr>
+<tr>
+<td><code>Iterables::filter(xs, p)</code></td>
+<td><code>xs.filter(p)</code></td>
+<td>unmodifiable list, was mutable; a <code>null</code> from <code>p</code> throws <code>NullPointerException</code>, was <code>false</code></td>
+</tr>
+<tr>
+<td><code>Iterables::reverse(xs)</code></td>
+<td><code>xs.reverse()</code></td>
+<td>unmodifiable list, was mutable</td>
+</tr>
+<tr>
+<td><code>Iterables::take(xs, n)</code>, <code>Iterables::drop(xs, n)</code></td>
+<td><code>xs.take(n)</code>, <code>xs.drop(n)</code></td>
+<td><code>xs</code> itself when nothing is cut, was always a copy</td>
+</tr>
+<tr>
+<td><code>Iterables::reduce(xs, init, f)</code></td>
+<td><code>xs.reduce(init, f)</code></td>
+<td>typed by <code>init</code>, was <code>Object</code></td>
+</tr>
+<tr>
+<td><code>Iterables::sort(xs, comparator)</code></td>
+<td><code>xs.sortedBy { x -&gt; key }</code></td>
+<td><code>xs.sort(comparator)</code> is <code>java.util.List</code>'s: in place, returns nothing</td>
+</tr>
+</tbody>
+</table>
+<p>Copy the result when you need to change it: <code>new ArrayList[Int](xs.map(f))</code>, or <code>xs.toList()</code>.
+- <strong><code>map</code>, <code>filter</code>, <code>toList</code>, <code>foldl</code>, <code>exists</code>, <code>forAll</code>, <code>mapMap</code> and <code>xs.sort()</code></strong> return
+  what the method calls returned before. One call changed: <code>filter</code> on a value declared as
+  a Set class (<code>HashSet</code>, <code>TreeSet</code>) returns a <code>Set</code>, as on a <code>Set</code>. It returned a <code>List</code>.
+- <strong><code>null</code>:</strong> <code>Iterables::toList(null)</code> was an empty list. A method call on <code>null</code> throws
+  <code>NullPointerException</code>.
+- <strong>No <code>onion migrate</code> rule.</strong></p>
+<h2 id="sum-returns-the-element-type-2760"><code>sum</code> returns the element type (#2760)<a class="headerlink" href="#sum-returns-the-element-type-2760" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Before</th>
+<th>Now</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>[1, 2, 4].sum()</code> is <code>7.0</code></td>
+<td><code>7</code>, an <code>Int</code>; <code>Int</code> and <code>Long</code> throw <code>ArithmeticException</code> on overflow</td>
+</tr>
+<tr>
+<td><code>Stats::sumInt(xs)</code>, <code>Stats::sumLong(ys)</code></td>
+<td><code>Stats::sum(xs)</code>, <code>Stats::sum(ys)</code></td>
+</tr>
+<tr>
+<td><code>xs.sum()</code> used as a <code>Double</code></td>
+<td><code>(xs.sum() as Double)</code></td>
+</tr>
+<tr>
+<td><code>sum</code> of a <code>List[Short]</code> or <code>List[Number]</code></td>
+<td>E0119: write <code>xs.sumBy { x -&gt; x.doubleValue() }</code></td>
+</tr>
+</tbody>
+</table>
 
 
 

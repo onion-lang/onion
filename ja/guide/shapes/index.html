@@ -1188,6 +1188,28 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#from-re-or-shape" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        from re"…" と shape のどちらを使うか
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#derive-or-json-shape" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        derive!(Json, Yaml) と shape doc = json
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#_1" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4853,6 +4875,28 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#from-re-or-shape" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        from re"…" と shape のどちらを使うか
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#derive-or-json-shape" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        derive!(Json, Yaml) と shape doc = json
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#_1" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5052,6 +5096,73 @@
 <h1 id="shape">Shape<a class="headerlink" href="#shape" title="Permanent link">&para;</a></h1>
 <p><strong>shape</strong> は、テキストと型付き値の対応を記述します。一度宣言すれば、パース・書き戻し・
 失敗の伝え方が、そのひとつの記述から出てきます。</p>
+<h2 id="from-re-or-shape"><code>from re"…"</code> と <code>shape</code> のどちらを使うか<a class="headerlink" href="#from-re-or-shape" title="Permanent link">&para;</a></h2>
+<p>どちらも正規表現からレコードのパーサを導出します。違いは、失敗したときに何が返るかです。</p>
+<table>
+<thead>
+<tr>
+<th>必要なもの</th>
+<th>書き方</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>値か <code>null</code>。不正な行は読み飛ばす</td>
+<td><code>record R(...) from re"…"</code> → <code>R::parse</code>、<code>R::parseAll</code></td>
+</tr>
+<tr>
+<td>行が失敗した理由、または <code>print</code> で書き戻す</td>
+<td><code>record R(...) { shape name = re"…" }</code> → <code>R::name()</code></td>
+</tr>
+<tr>
+<td>1つのレコードに複数のフォーマット</td>
+<td><code>shape</code> 節を複数書く（<code>from</code> と並べても構いません）</td>
+</tr>
+</tbody>
+</table>
+<p>一言でいえば、一致した行だけが要るなら <code>from</code>、それ以外も気にするなら <code>shape</code> です。</p>
+<h2 id="derive-or-json-shape"><code>derive!(Json, Yaml)</code> と <code>shape doc = json</code><a class="headerlink" href="#derive-or-json-shape" title="Permanent link">&para;</a></h2>
+<p>どちらもレコードを JSON に変換し、元に戻します。違いは、扱える範囲と、失敗したときに返るものです。</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><code>derive!(Json, Yaml)</code></th>
+<th><code>shape doc = json</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>成分</td>
+<td>スカラーと、スカラーの <code>T?</code></td>
+<td>スカラー、<code>T?</code>、<code>List</code>、入れ子のレコード</td>
+</tr>
+<tr>
+<td>失敗</td>
+<td><code>null</code></td>
+<td>すべての欠陥とそのパスを持つ <code>Outcome</code></td>
+</tr>
+<tr>
+<td>形式</td>
+<td>JSON と YAML</td>
+<td>JSON のみ</td>
+</tr>
+<tr>
+<td>呼び出し</td>
+<td><code>User::toJson(u)</code>、<code>User::fromJson(s)</code></td>
+<td><code>Doc::doc().print(d)</code>、<code>Doc::doc().parse(s)</code></td>
+</tr>
+<tr>
+<td>付随機能</td>
+<td><code>toMap</code> / <code>fromMap</code></td>
+<td><code>jsonSchema()</code>、法則（law）</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong><code>derive!(Json, Yaml)</code>:</strong> スカラーだけの平らなレコードで、1 行で呼びたいとき、または YAML が必要なときです。</li>
+<li><strong><code>shape doc = json</code>:</strong> リストや入れ子のレコードがあるとき、入力が失敗した理由を示したいとき、JSON Schema が必要なときです。</li>
+</ul>
 <h2 id="_1">何を解決するのか<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h2>
 <p>ログ行をレコードに読むこと自体は前からできました。</p>
 <div class="language-onion highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">record</span><span class="w"> </span><span class="nc">Access</span><span class="p">(</span><span class="n">ip</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="p">,</span><span class="w"> </span><span class="n">method</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="p">,</span><span class="w"> </span><span class="n">path</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">)</span>

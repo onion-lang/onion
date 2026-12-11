@@ -4868,8 +4868,8 @@ of failing:</p>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kd">def</span><span class="w"> </span><span class="nf">orEmpty</span><span class="p">(</span><span class="n">o</span><span class="p">:</span><span class="w"> </span><span class="nc">List</span><span class="p">[</span><span class="kt">Int</span><span class="p">]?):</span><span class="w"> </span><span class="nc">List</span><span class="p">[</span><span class="kt">Int</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">o</span><span class="w"> </span><span class="o">?:</span><span class="w"> </span><span class="p">[]</span><span class="w">              </span><span class="c1">// [] is List[Int]</span>
 </span></code></pre></div>
 <h2 id="pipelines">Pipelines<a class="headerlink" href="#pipelines" title="Permanent link">&para;</a></h2>
-<p><code>java.util.List</code> and <code>java.lang.Iterable</code> are extended with the helpers
-from <code>onion.Colls</code> / <code>onion.Iterables</code>, so transformations chain with
+<p><code>java.util.List</code> and <code>java.lang.Iterable</code> are extended with helper methods
+(<code>onion.Colls</code> and the prelude), so transformations chain with
 trailing lambdas:</p>
 <div class="language-onion highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kd">val</span><span class="w"> </span><span class="n">lines</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"alpha beta"</span><span class="p">,</span><span class="w"> </span><span class="s2">"gamma"</span><span class="p">,</span><span class="w"> </span><span class="s2">"alpha delta"</span><span class="p">]</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>

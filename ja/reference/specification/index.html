@@ -5823,7 +5823,8 @@
 <p><strong>浮動小数点:</strong> <code>3.14</code>、<code>1.23e10</code>、<code>1_234.5</code> — デフォルトは <code>Double</code>。
 <code>f</code>/<code>F</code> で <code>Float</code>、<code>D</code> で明示的な <code>Double</code>。</p>
 <p><strong>文字列:</strong> <code>"text"</code>（通常のエスケープ付き）。<code>"""..."""</code> で複数行。
-文字列補間は <code>#{expr}</code> で式を埋め込みます（補間内の入れ子文字列リテラルも許可）。</p>
+文字列補間は <code>#{expr}</code> で式を埋め込みます（補間内の入れ子文字列リテラルも許可）。
+<code>#{expr,8}</code> は値を 8 桁に右寄せし、<code>#{expr,-8}</code> は左寄せします。</p>
 <p><strong>文字:</strong> <code>'A'</code>、<code>'\n'</code>。<strong>真偽値:</strong> <code>true</code>、<code>false</code>。<strong>Null:</strong> <code>null</code>。</p>
 <p><strong>コレクションリテラル:</strong> <code>[1, 2, 3]</code> は <code>List</code> を構築。<code>["a": 1, "b": 2]</code> は
 挿入順の <code>Map</code> を構築。<code>[:]</code> は空のマップ。</p>

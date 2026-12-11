@@ -5825,14 +5825,24 @@ actually reports -- there is no pass yet that detects it, so suppressing it is a
 <td>A method can break its <code>ensures</code>; the solver found a counterexample</td>
 </tr>
 <tr>
-<td><code>W0029</code></td>
-<td><code>unmarked-nullable-override</code></td>
-<td>A method without <code>override</code> overrides an inherited one that differs from it only by <code>?</code></td>
-</tr>
-<tr>
 <td><code>W0030</code></td>
 <td><code>unmarked-nullable-overload</code></td>
-<td>A method without <code>override</code> looks like an override of an inherited one that differs only by <code>?</code>, but is an overload</td>
+<td>A method without <code>override</code> differs from an inherited one only by <code>?</code> or boxing, so it is an overload, not an override</td>
+</tr>
+<tr>
+<td><code>W0031</code></td>
+<td><code>unknown-import-package</code></td>
+<td>A wildcard import names a package that holds no class</td>
+</tr>
+<tr>
+<td><code>W0032</code></td>
+<td><code>top-level-val-other-entry</code></td>
+<td>A class reads a non-constant top-level <code>val</code>; with several files another entry point sees the default</td>
+</tr>
+<tr>
+<td><code>W0033</code></td>
+<td><code>function-type-spelling</code></td>
+<td>A function type is written <code>Function1[A, B]</code>; write <code>A -&gt; B</code> (<code>onion migrate</code> rewrites it)</td>
 </tr>
 <tr>
 <td><code>W0027</code></td>

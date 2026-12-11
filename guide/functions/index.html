@@ -5596,6 +5596,10 @@ receiver type and for every method, and a call infers them from the receiver:</p
 <td><code>a.union(b)</code>, <code>a.filter { ... }</code>, ... on a <code>Set[T]</code></td>
 <td>see <a href="../../reference/stdlib/#set-methods">Set Methods</a></td>
 </tr>
+<tr>
+<td><code>(1..5).map { ... }</code>, <code>it.foldl(0) { acc, x -&gt; ... }</code>, ... on an <code>Iterable[T]</code></td>
+<td>see <a href="../../reference/stdlib/#iterable-methods">Iterable Methods</a></td>
+</tr>
 </tbody>
 </table>
 <p>An <code>extension</code> of your own with the same name takes precedence over them.</p>

@@ -3379,6 +3379,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#e0118-do" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        E0118 — do ブロックの段がモナドの値ではない
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#e0119-sum-numeric" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        E0119 — sum に要素型の Numeric インスタンスが必要
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#e0058" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -7415,6 +7437,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#e0118-do" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        E0118 — do ブロックの段がモナドの値ではない
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#e0119-sum-numeric" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        E0119 — sum に要素型の Numeric インスタンスが必要
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#e0058" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -8890,108 +8934,123 @@ JVM の検証器は <code>uninitializedThis</code> に対するフィールド�
 </span></code></pre></div>
 <p>対処: <code>this</code> と書いてください。<code>onion migrate &lt;path&gt;</code> は、指定したファイル中の <code>self</code> をすべて書き換えます。
 文字列の <code>#{...}</code> の中の <code>self</code> も対象です。</p>
+<h3 id="e0118-do"><code>E0118</code> — do ブロックの段がモナドの値ではない<a class="headerlink" href="#e0118-do" title="Permanent link">&para;</a></h3>
+<p><code>do[M]</code> ブロックでは、<code>x &lt;- e</code> の右辺と単独の文は、どれも <code>M</code> の値でなければなりません。
+段の型によらず、コードはこの一つです（以前は <code>void</code> なら E0040、それ以外の型なら E0005 でした）。</p>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-111-1"><a id="__codelineno-111-1" name="__codelineno-111-1" href="#__codelineno-111-1"></a><span class="kd">val</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">do</span><span class="p">[</span><span class="nb">Option</span><span class="p">]</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="mi">42</span><span class="p">;</span><span class="w"> </span><span class="k">yield</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// E0118: 42 は Int で、Option ではない</span>
+</span><span id="__span-111-2"><a id="__codelineno-111-2" name="__codelineno-111-2" href="#__codelineno-111-2"></a><span class="kd">val</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">do</span><span class="p">[</span><span class="nb">Option</span><span class="p">]</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="p">[</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">];</span><span class="w"> </span><span class="k">yield</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="c1">// E0118: List は別のモナドで、Option ではない</span>
+</span></code></pre></div>
+<p>別のモナドの値も E0118 です。一つの <code>do</code> ブロックは一つのモナドだけを扱います。</p>
+<p>対処: 値を包んでください（<code>x &lt;- Option::some(42)</code>）。普通の値はブロックの外で <code>val</code> に束縛します。
+副作用は <code>yield</code> ブロックに書いてください: <code>yield { println(".."); x }</code>。</p>
+<h3 id="e0119-sum-numeric"><code>E0119</code> — <code>sum</code> に要素型の <code>Numeric</code> インスタンスが必要<a class="headerlink" href="#e0119-sum-numeric" title="Permanent link">&para;</a></h3>
+<p><code>sum</code> が使えるのは、要素型に <code>Numeric</code> インスタンスがあるリストです。<code>Int</code>、<code>Long</code>、<code>Double</code>、<code>Float</code>、<code>BigInteger</code>、<code>BigDecimal</code> が該当します。ほかの要素型（<code>Short</code>、<code>Number</code>、自作の型）は E0119 です。以前は <code>instance</code> という名前の型が見つからない、という読めない形で報告していました。</p>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-112-1"><a id="__codelineno-112-1" name="__codelineno-112-1" href="#__codelineno-112-1"></a><span class="kd">val</span><span class="w"> </span><span class="n">xs</span><span class="p">:</span><span class="w"> </span><span class="nc">List</span><span class="p">[</span><span class="kt">Short</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mi">1</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">Short</span><span class="p">]</span>
+</span><span id="__span-112-2"><a id="__codelineno-112-2" name="__codelineno-112-2" href="#__codelineno-112-2"></a><span class="n">xs</span><span class="p">.</span><span class="nf">sum</span><span class="p">()</span><span class="w">   </span><span class="c1">// E0119: sum には Short の Numeric インスタンスが必要</span>
+</span></code></pre></div>
+<p>直し方: <code>Double</code> で合計するなら <code>xs.sumBy { x -&gt; x.doubleValue() }</code> と書きます。または <code>import { onion.typeclass.Numeric }</code> のあとに <code>instance Numeric[Short] { ... }</code> を宣言します。</p>
 <h3 id="e0058"><code>E0058</code> — ラベルが見つからない<a class="headerlink" href="#e0058" title="Permanent link">&para;</a></h3>
 <p>ラベル付きの <code>break</code>/<code>continue</code> が、囲んでいるどのループにも束縛されていない
 ラベルを指定しています。</p>
-<div class="language-onion highlight"><pre><span></span><code><span id="__span-111-1"><a id="__codelineno-111-1" name="__codelineno-111-1" href="#__codelineno-111-1"></a><span class="kd">class</span><span class="w"> </span><span class="nc">Test</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-111-2"><a id="__codelineno-111-2" name="__codelineno-111-2" href="#__codelineno-111-2"></a><span class="kd">public</span><span class="p">:</span>
-</span><span id="__span-111-3"><a id="__codelineno-111-3" name="__codelineno-111-3" href="#__codelineno-111-3"></a><span class="w">  </span><span class="kd">static</span><span class="w"> </span><span class="kd">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">args</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="p">[]):</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-111-4"><a id="__codelineno-111-4" name="__codelineno-111-4" href="#__codelineno-111-4"></a><span class="w">    </span><span class="k">foreach</span><span class="w"> </span><span class="n">i</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="mi">0</span><span class="o">..</span><span class="mi">3</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-111-5"><a id="__codelineno-111-5" name="__codelineno-111-5" href="#__codelineno-111-5"></a><span class="w">      </span><span class="k">break</span><span class="w"> </span><span class="n">nosuch</span><span class="w">   </span><span class="c1">// E0058: nosuch というラベルの付いた囲みループがない</span>
-</span><span id="__span-111-6"><a id="__codelineno-111-6" name="__codelineno-111-6" href="#__codelineno-111-6"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-111-7"><a id="__codelineno-111-7" name="__codelineno-111-7" href="#__codelineno-111-7"></a><span class="w">  </span><span class="p">}</span>
-</span><span id="__span-111-8"><a id="__codelineno-111-8" name="__codelineno-111-8" href="#__codelineno-111-8"></a><span class="p">}</span>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-113-1"><a id="__codelineno-113-1" name="__codelineno-113-1" href="#__codelineno-113-1"></a><span class="kd">class</span><span class="w"> </span><span class="nc">Test</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-113-2"><a id="__codelineno-113-2" name="__codelineno-113-2" href="#__codelineno-113-2"></a><span class="kd">public</span><span class="p">:</span>
+</span><span id="__span-113-3"><a id="__codelineno-113-3" name="__codelineno-113-3" href="#__codelineno-113-3"></a><span class="w">  </span><span class="kd">static</span><span class="w"> </span><span class="kd">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">args</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="p">[]):</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-113-4"><a id="__codelineno-113-4" name="__codelineno-113-4" href="#__codelineno-113-4"></a><span class="w">    </span><span class="k">foreach</span><span class="w"> </span><span class="n">i</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="mi">0</span><span class="o">..</span><span class="mi">3</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-113-5"><a id="__codelineno-113-5" name="__codelineno-113-5" href="#__codelineno-113-5"></a><span class="w">      </span><span class="k">break</span><span class="w"> </span><span class="n">nosuch</span><span class="w">   </span><span class="c1">// E0058: nosuch というラベルの付いた囲みループがない</span>
+</span><span id="__span-113-6"><a id="__codelineno-113-6" name="__codelineno-113-6" href="#__codelineno-113-6"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-113-7"><a id="__codelineno-113-7" name="__codelineno-113-7" href="#__codelineno-113-7"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-113-8"><a id="__codelineno-113-8" name="__codelineno-113-8" href="#__codelineno-113-8"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>対処: 対象のループにラベルを付ける（<code>outer: foreach ... { break outer }</code>）か、
 ラベルの綴りを修正してください。</p>
 <h2 id="_7">パターンマッチングエラー<a class="headerlink" href="#_7" title="Permanent link">&para;</a></h2>
 <h3 id="e0042"><code>E0042</code> — 網羅性のないパターンマッチング<a class="headerlink" href="#e0042" title="Permanent link">&para;</a></h3>
 <p>sealed 型に対する <code>select</code> がすべてのケースを網羅していません。</p>
-<div class="language-onion highlight"><pre><span></span><code><span id="__span-112-1"><a id="__codelineno-112-1" name="__codelineno-112-1" href="#__codelineno-112-1"></a><span class="kd">sealed</span><span class="w"> </span><span class="kd">interface</span><span class="w"> </span><span class="nb">Shape</span><span class="w"> </span><span class="p">{}</span>
-</span><span id="__span-112-2"><a id="__codelineno-112-2" name="__codelineno-112-2" href="#__codelineno-112-2"></a><span class="kd">record</span><span class="w"> </span><span class="nc">Circle</span><span class="p">(</span><span class="n">r</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">)</span><span class="w"> </span><span class="k">conforms</span><span class="w"> </span><span class="nb">Shape</span>
-</span><span id="__span-112-3"><a id="__codelineno-112-3" name="__codelineno-112-3" href="#__codelineno-112-3"></a><span class="kd">record</span><span class="w"> </span><span class="nc">Rect</span><span class="p">(</span><span class="n">w</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">,</span><span class="w"> </span><span class="n">h</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">)</span><span class="w"> </span><span class="k">conforms</span><span class="w"> </span><span class="nb">Shape</span>
-</span><span id="__span-112-4"><a id="__codelineno-112-4" name="__codelineno-112-4" href="#__codelineno-112-4"></a>
-</span><span id="__span-112-5"><a id="__codelineno-112-5" name="__codelineno-112-5" href="#__codelineno-112-5"></a><span class="k">select</span><span class="w"> </span><span class="n">shape</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-112-6"><a id="__codelineno-112-6" name="__codelineno-112-6" href="#__codelineno-112-6"></a><span class="w">  </span><span class="k">case</span><span class="w"> </span><span class="nc">Circle</span><span class="p">(</span><span class="n">r</span><span class="p">):</span><span class="w"> </span><span class="nf">println</span><span class="p">(</span><span class="s2">"circle"</span><span class="p">)</span>
-</span><span id="__span-112-7"><a id="__codelineno-112-7" name="__codelineno-112-7" href="#__codelineno-112-7"></a><span class="w">  </span><span class="c1">// Rect ケースが欠けている → E0042</span>
-</span><span id="__span-112-8"><a id="__codelineno-112-8" name="__codelineno-112-8" href="#__codelineno-112-8"></a><span class="p">}</span>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-114-1"><a id="__codelineno-114-1" name="__codelineno-114-1" href="#__codelineno-114-1"></a><span class="kd">sealed</span><span class="w"> </span><span class="kd">interface</span><span class="w"> </span><span class="nb">Shape</span><span class="w"> </span><span class="p">{}</span>
+</span><span id="__span-114-2"><a id="__codelineno-114-2" name="__codelineno-114-2" href="#__codelineno-114-2"></a><span class="kd">record</span><span class="w"> </span><span class="nc">Circle</span><span class="p">(</span><span class="n">r</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">)</span><span class="w"> </span><span class="k">conforms</span><span class="w"> </span><span class="nb">Shape</span>
+</span><span id="__span-114-3"><a id="__codelineno-114-3" name="__codelineno-114-3" href="#__codelineno-114-3"></a><span class="kd">record</span><span class="w"> </span><span class="nc">Rect</span><span class="p">(</span><span class="n">w</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">,</span><span class="w"> </span><span class="n">h</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">)</span><span class="w"> </span><span class="k">conforms</span><span class="w"> </span><span class="nb">Shape</span>
+</span><span id="__span-114-4"><a id="__codelineno-114-4" name="__codelineno-114-4" href="#__codelineno-114-4"></a>
+</span><span id="__span-114-5"><a id="__codelineno-114-5" name="__codelineno-114-5" href="#__codelineno-114-5"></a><span class="k">select</span><span class="w"> </span><span class="n">shape</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-114-6"><a id="__codelineno-114-6" name="__codelineno-114-6" href="#__codelineno-114-6"></a><span class="w">  </span><span class="k">case</span><span class="w"> </span><span class="nc">Circle</span><span class="p">(</span><span class="n">r</span><span class="p">):</span><span class="w"> </span><span class="nf">println</span><span class="p">(</span><span class="s2">"circle"</span><span class="p">)</span>
+</span><span id="__span-114-7"><a id="__codelineno-114-7" name="__codelineno-114-7" href="#__codelineno-114-7"></a><span class="w">  </span><span class="c1">// Rect ケースが欠けている → E0042</span>
+</span><span id="__span-114-8"><a id="__codelineno-114-8" name="__codelineno-114-8" href="#__codelineno-114-8"></a><span class="p">}</span>
 </span></code></pre></div>
 <h3 id="e0043"><code>E0043</code> — 未知の名前付き引数<a class="headerlink" href="#e0043" title="Permanent link">&para;</a></h3>
 <p>呼び出しが <code>name = value</code> 構文を使ったが、その名前が解決されたメソッド・
 コンストラクタ・関数のどのパラメータとも一致しません。</p>
-<div class="language-onion highlight"><pre><span></span><code><span id="__span-113-1"><a id="__codelineno-113-1" name="__codelineno-113-1" href="#__codelineno-113-1"></a><span class="kd">class</span><span class="w"> </span><span class="nc">T</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-113-2"><a id="__codelineno-113-2" name="__codelineno-113-2" href="#__codelineno-113-2"></a><span class="kd">public</span><span class="p">:</span>
-</span><span id="__span-113-3"><a id="__codelineno-113-3" name="__codelineno-113-3" href="#__codelineno-113-3"></a><span class="w">  </span><span class="kd">static</span><span class="w"> </span><span class="kd">def</span><span class="w"> </span><span class="nf">f</span><span class="p">(</span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">):</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">y</span>
-</span><span id="__span-113-4"><a id="__codelineno-113-4" name="__codelineno-113-4" href="#__codelineno-113-4"></a><span class="w">  </span><span class="kd">static</span><span class="w"> </span><span class="kd">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">args</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="p">[]):</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nf">f</span><span class="p">(</span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">nope</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// E0043: f に nope という名前のパラメータはない</span>
-</span><span id="__span-113-5"><a id="__codelineno-113-5" name="__codelineno-113-5" href="#__codelineno-113-5"></a><span class="p">}</span>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-115-1"><a id="__codelineno-115-1" name="__codelineno-115-1" href="#__codelineno-115-1"></a><span class="kd">class</span><span class="w"> </span><span class="nc">T</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-115-2"><a id="__codelineno-115-2" name="__codelineno-115-2" href="#__codelineno-115-2"></a><span class="kd">public</span><span class="p">:</span>
+</span><span id="__span-115-3"><a id="__codelineno-115-3" name="__codelineno-115-3" href="#__codelineno-115-3"></a><span class="w">  </span><span class="kd">static</span><span class="w"> </span><span class="kd">def</span><span class="w"> </span><span class="nf">f</span><span class="p">(</span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">):</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">y</span>
+</span><span id="__span-115-4"><a id="__codelineno-115-4" name="__codelineno-115-4" href="#__codelineno-115-4"></a><span class="w">  </span><span class="kd">static</span><span class="w"> </span><span class="kd">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">args</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="p">[]):</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nf">f</span><span class="p">(</span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">nope</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// E0043: f に nope という名前のパラメータはない</span>
+</span><span id="__span-115-5"><a id="__codelineno-115-5" name="__codelineno-115-5" href="#__codelineno-115-5"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>対処: 引数名のスペルを対象の宣言と照らし合わせてください。</p>
 <h3 id="e0044"><code>E0044</code> — 引数の重複<a class="headerlink" href="#e0044" title="Permanent link">&para;</a></h3>
 <p>同じパラメータが1回の呼び出しの中で2回束縛されています — 例えば、同じ呼び出し内で
 既に使われた名前を繰り返す名前付き引数などです。</p>
-<div class="language-onion highlight"><pre><span></span><code><span id="__span-114-1"><a id="__codelineno-114-1" name="__codelineno-114-1" href="#__codelineno-114-1"></a><span class="kd">class</span><span class="w"> </span><span class="nc">Test</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-114-2"><a id="__codelineno-114-2" name="__codelineno-114-2" href="#__codelineno-114-2"></a><span class="kd">public</span><span class="p">:</span>
-</span><span id="__span-114-3"><a id="__codelineno-114-3" name="__codelineno-114-3" href="#__codelineno-114-3"></a><span class="w">  </span><span class="kd">static</span><span class="w"> </span><span class="kd">def</span><span class="w"> </span><span class="nf">f</span><span class="p">(</span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">):</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">y</span>
-</span><span id="__span-114-4"><a id="__codelineno-114-4" name="__codelineno-114-4" href="#__codelineno-114-4"></a><span class="w">  </span><span class="kd">static</span><span class="w"> </span><span class="kd">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">args</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="p">[]):</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nf">f</span><span class="p">(</span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// E0044: x は既に束縛されている</span>
-</span><span id="__span-114-5"><a id="__codelineno-114-5" name="__codelineno-114-5" href="#__codelineno-114-5"></a><span class="p">}</span>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-116-1"><a id="__codelineno-116-1" name="__codelineno-116-1" href="#__codelineno-116-1"></a><span class="kd">class</span><span class="w"> </span><span class="nc">Test</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-116-2"><a id="__codelineno-116-2" name="__codelineno-116-2" href="#__codelineno-116-2"></a><span class="kd">public</span><span class="p">:</span>
+</span><span id="__span-116-3"><a id="__codelineno-116-3" name="__codelineno-116-3" href="#__codelineno-116-3"></a><span class="w">  </span><span class="kd">static</span><span class="w"> </span><span class="kd">def</span><span class="w"> </span><span class="nf">f</span><span class="p">(</span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">):</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">y</span>
+</span><span id="__span-116-4"><a id="__codelineno-116-4" name="__codelineno-116-4" href="#__codelineno-116-4"></a><span class="w">  </span><span class="kd">static</span><span class="w"> </span><span class="kd">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">args</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="p">[]):</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nf">f</span><span class="p">(</span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// E0044: x は既に束縛されている</span>
+</span><span id="__span-116-5"><a id="__codelineno-116-5" name="__codelineno-116-5" href="#__codelineno-116-5"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>対処: 重複した束縛を削除してください。</p>
 <h3 id="e0045"><code>E0045</code> — 名前付き引数の後の位置引数<a class="headerlink" href="#e0045" title="Permanent link">&para;</a></h3>
 <p>呼び出しで、名前付き引数の後に位置引数が置かれています。呼び出しが一度名前付き
 引数を使い始めたら、それ以降の引数もすべて名前で指定する必要があります —
 そうでなければ、位置引数がどのパラメータを埋めるのか曖昧になるためです。</p>
-<div class="language-onion highlight"><pre><span></span><code><span id="__span-115-1"><a id="__codelineno-115-1" name="__codelineno-115-1" href="#__codelineno-115-1"></a><span class="kd">class</span><span class="w"> </span><span class="nc">Test</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-115-2"><a id="__codelineno-115-2" name="__codelineno-115-2" href="#__codelineno-115-2"></a><span class="kd">public</span><span class="p">:</span>
-</span><span id="__span-115-3"><a id="__codelineno-115-3" name="__codelineno-115-3" href="#__codelineno-115-3"></a><span class="w">  </span><span class="kd">static</span><span class="w"> </span><span class="kd">def</span><span class="w"> </span><span class="nf">f</span><span class="p">(</span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">):</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">y</span>
-</span><span id="__span-115-4"><a id="__codelineno-115-4" name="__codelineno-115-4" href="#__codelineno-115-4"></a><span class="w">  </span><span class="kd">static</span><span class="w"> </span><span class="kd">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">args</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="p">[]):</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nf">f</span><span class="p">(</span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// E0045: 2 が名前付き引数の後に来ている</span>
-</span><span id="__span-115-5"><a id="__codelineno-115-5" name="__codelineno-115-5" href="#__codelineno-115-5"></a><span class="p">}</span>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-117-1"><a id="__codelineno-117-1" name="__codelineno-117-1" href="#__codelineno-117-1"></a><span class="kd">class</span><span class="w"> </span><span class="nc">Test</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-117-2"><a id="__codelineno-117-2" name="__codelineno-117-2" href="#__codelineno-117-2"></a><span class="kd">public</span><span class="p">:</span>
+</span><span id="__span-117-3"><a id="__codelineno-117-3" name="__codelineno-117-3" href="#__codelineno-117-3"></a><span class="w">  </span><span class="kd">static</span><span class="w"> </span><span class="kd">def</span><span class="w"> </span><span class="nf">f</span><span class="p">(</span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">):</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">y</span>
+</span><span id="__span-117-4"><a id="__codelineno-117-4" name="__codelineno-117-4" href="#__codelineno-117-4"></a><span class="w">  </span><span class="kd">static</span><span class="w"> </span><span class="kd">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">args</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="p">[]):</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nf">f</span><span class="p">(</span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1">// E0045: 2 が名前付き引数の後に来ている</span>
+</span><span id="__span-117-5"><a id="__codelineno-117-5" name="__codelineno-117-5" href="#__codelineno-117-5"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>対処: 残りの引数もすべて名前付きにするか、位置引数を先頭にまとめてください。</p>
 <h3 id="e0046"><code>E0046</code> — 分割宣言パターンの束縛数が一致しない<a class="headerlink" href="#e0046" title="Permanent link">&para;</a></h3>
 <p>分割宣言の <code>val</code>/<code>var (a, b, ...)</code>（またはネストした分割パターン）で指定した
 変数の数が、record のコンポーネント数と一致していません。</p>
-<div class="language-onion highlight"><pre><span></span><code><span id="__span-116-1"><a id="__codelineno-116-1" name="__codelineno-116-1" href="#__codelineno-116-1"></a><span class="kd">record</span><span class="w"> </span><span class="nc">Point</span><span class="p">(</span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">)</span>
-</span><span id="__span-116-2"><a id="__codelineno-116-2" name="__codelineno-116-2" href="#__codelineno-116-2"></a><span class="kd">class</span><span class="w"> </span><span class="nc">Test</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-116-3"><a id="__codelineno-116-3" name="__codelineno-116-3" href="#__codelineno-116-3"></a><span class="kd">public</span><span class="p">:</span>
-</span><span id="__span-116-4"><a id="__codelineno-116-4" name="__codelineno-116-4" href="#__codelineno-116-4"></a><span class="w">  </span><span class="kd">static</span><span class="w"> </span><span class="kd">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">args</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="p">[]):</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-116-5"><a id="__codelineno-116-5" name="__codelineno-116-5" href="#__codelineno-116-5"></a><span class="w">    </span><span class="kd">val</span><span class="w"> </span><span class="p">(</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="nc">Point</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w">   </span><span class="c1">// E0046: Point は2フィールドだが3つの束縛が指定された</span>
-</span><span id="__span-116-6"><a id="__codelineno-116-6" name="__codelineno-116-6" href="#__codelineno-116-6"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span>
-</span><span id="__span-116-7"><a id="__codelineno-116-7" name="__codelineno-116-7" href="#__codelineno-116-7"></a><span class="w">  </span><span class="p">}</span>
-</span><span id="__span-116-8"><a id="__codelineno-116-8" name="__codelineno-116-8" href="#__codelineno-116-8"></a><span class="p">}</span>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-118-1"><a id="__codelineno-118-1" name="__codelineno-118-1" href="#__codelineno-118-1"></a><span class="kd">record</span><span class="w"> </span><span class="nc">Point</span><span class="p">(</span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">)</span>
+</span><span id="__span-118-2"><a id="__codelineno-118-2" name="__codelineno-118-2" href="#__codelineno-118-2"></a><span class="kd">class</span><span class="w"> </span><span class="nc">Test</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-118-3"><a id="__codelineno-118-3" name="__codelineno-118-3" href="#__codelineno-118-3"></a><span class="kd">public</span><span class="p">:</span>
+</span><span id="__span-118-4"><a id="__codelineno-118-4" name="__codelineno-118-4" href="#__codelineno-118-4"></a><span class="w">  </span><span class="kd">static</span><span class="w"> </span><span class="kd">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">args</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="p">[]):</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-118-5"><a id="__codelineno-118-5" name="__codelineno-118-5" href="#__codelineno-118-5"></a><span class="w">    </span><span class="kd">val</span><span class="w"> </span><span class="p">(</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="nc">Point</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w">   </span><span class="c1">// E0046: Point は2フィールドだが3つの束縛が指定された</span>
+</span><span id="__span-118-6"><a id="__codelineno-118-6" name="__codelineno-118-6" href="#__codelineno-118-6"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span>
+</span><span id="__span-118-7"><a id="__codelineno-118-7" name="__codelineno-118-7" href="#__codelineno-118-7"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-118-8"><a id="__codelineno-118-8" name="__codelineno-118-8" href="#__codelineno-118-8"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>対処: 束縛の数を record のコンポーネント数に合わせてください。</p>
 <h3 id="e0047-record"><code>E0047</code> — record 型ではない<a class="headerlink" href="#e0047-record" title="Permanent link">&para;</a></h3>
 <p>分割宣言の <code>val</code>/<code>var (a, b, ...) = expr</code> が、record ではない型の値に対して
 使われたため、位置で束縛できるコンポーネントがありません。</p>
-<div class="language-onion highlight"><pre><span></span><code><span id="__span-117-1"><a id="__codelineno-117-1" name="__codelineno-117-1" href="#__codelineno-117-1"></a><span class="kd">class</span><span class="w"> </span><span class="nc">Test</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-117-2"><a id="__codelineno-117-2" name="__codelineno-117-2" href="#__codelineno-117-2"></a><span class="kd">public</span><span class="p">:</span>
-</span><span id="__span-117-3"><a id="__codelineno-117-3" name="__codelineno-117-3" href="#__codelineno-117-3"></a><span class="w">  </span><span class="kd">static</span><span class="w"> </span><span class="kd">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">args</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="p">[]):</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-117-4"><a id="__codelineno-117-4" name="__codelineno-117-4" href="#__codelineno-117-4"></a><span class="w">    </span><span class="kd">val</span><span class="w"> </span><span class="p">(</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"not a record"</span><span class="w">   </span><span class="c1">// E0047: String は record 型ではない</span>
-</span><span id="__span-117-5"><a id="__codelineno-117-5" name="__codelineno-117-5" href="#__codelineno-117-5"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span>
-</span><span id="__span-117-6"><a id="__codelineno-117-6" name="__codelineno-117-6" href="#__codelineno-117-6"></a><span class="w">  </span><span class="p">}</span>
-</span><span id="__span-117-7"><a id="__codelineno-117-7" name="__codelineno-117-7" href="#__codelineno-117-7"></a><span class="p">}</span>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-119-1"><a id="__codelineno-119-1" name="__codelineno-119-1" href="#__codelineno-119-1"></a><span class="kd">class</span><span class="w"> </span><span class="nc">Test</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-119-2"><a id="__codelineno-119-2" name="__codelineno-119-2" href="#__codelineno-119-2"></a><span class="kd">public</span><span class="p">:</span>
+</span><span id="__span-119-3"><a id="__codelineno-119-3" name="__codelineno-119-3" href="#__codelineno-119-3"></a><span class="w">  </span><span class="kd">static</span><span class="w"> </span><span class="kd">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">args</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="p">[]):</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-119-4"><a id="__codelineno-119-4" name="__codelineno-119-4" href="#__codelineno-119-4"></a><span class="w">    </span><span class="kd">val</span><span class="w"> </span><span class="p">(</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"not a record"</span><span class="w">   </span><span class="c1">// E0047: String は record 型ではない</span>
+</span><span id="__span-119-5"><a id="__codelineno-119-5" name="__codelineno-119-5" href="#__codelineno-119-5"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span>
+</span><span id="__span-119-6"><a id="__codelineno-119-6" name="__codelineno-119-6" href="#__codelineno-119-6"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-119-7"><a id="__codelineno-119-7" name="__codelineno-119-7" href="#__codelineno-119-7"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>対処: record の値を分割するか、通常の <code>val</code>/<code>var</code> で値全体を束縛してください。</p>
 <h3 id="e0059"><code>E0059</code> — 不正な正規表現リテラル<a class="headerlink" href="#e0059" title="Permanent link">&para;</a></h3>
 <p><code>re"..."</code> リテラル（裸の式、<code>select case</code>、<code>from re"..."</code> 句のいずれでも）が
 正しい正規表現になっていません。コンパイル時に検証されるため、不正なパターンは
 実行時に <code>PatternSyntaxException</code> をスローする代わりにここで捕捉されます。</p>
-<div class="language-onion highlight"><pre><span></span><code><span id="__span-118-1"><a id="__codelineno-118-1" name="__codelineno-118-1" href="#__codelineno-118-1"></a><span class="kd">val</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">re</span><span class="sr">"</span><span class="o">(</span><span class="sr">unclosed"</span><span class="w">   </span><span class="c1">// E0059: 不正な正規表現リテラル</span>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-120-1"><a id="__codelineno-120-1" name="__codelineno-120-1" href="#__codelineno-120-1"></a><span class="kd">val</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">re</span><span class="sr">"</span><span class="o">(</span><span class="sr">unclosed"</span><span class="w">   </span><span class="c1">// E0059: 不正な正規表現リテラル</span>
 </span></code></pre></div>
 <p>対処: パターンを修正してください。</p>
 <h3 id="e0060"><code>E0060</code> — 正規表現のキャプチャグループ数とバインディング数の不一致<a class="headerlink" href="#e0060" title="Permanent link">&para;</a></h3>
 <p><code>case re"..." (b1, b2, ...)</code> パターン（または <code>record ... from re"..."</code> 句）が、
 パターンのキャプチャグループ数とは異なる数のバインディング／成分を指定しています。</p>
-<div class="language-onion highlight"><pre><span></span><code><span id="__span-119-1"><a id="__codelineno-119-1" name="__codelineno-119-1" href="#__codelineno-119-1"></a><span class="k">select</span><span class="w"> </span><span class="s2">"x"</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-119-2"><a id="__codelineno-119-2" name="__codelineno-119-2" href="#__codelineno-119-2"></a><span class="w">  </span><span class="k">case</span><span class="w"> </span><span class="nf">re</span><span class="sr">"</span><span class="o">(</span><span class="se">\d</span><span class="o">+)</span><span class="sr">-</span><span class="o">(</span><span class="se">\d</span><span class="o">+)</span><span class="sr">"</span><span class="w"> </span><span class="p">(</span><span class="n">a</span><span class="p">):</span><span class="w"> </span><span class="n">a</span><span class="w">   </span><span class="c1">// E0060: パターンは2グループだが、バインディングは1個</span>
-</span><span id="__span-119-3"><a id="__codelineno-119-3" name="__codelineno-119-3" href="#__codelineno-119-3"></a><span class="w">  </span><span class="k">else</span><span class="p">:</span><span class="w"> </span><span class="s2">"no"</span>
-</span><span id="__span-119-4"><a id="__codelineno-119-4" name="__codelineno-119-4" href="#__codelineno-119-4"></a><span class="p">}</span>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-121-1"><a id="__codelineno-121-1" name="__codelineno-121-1" href="#__codelineno-121-1"></a><span class="k">select</span><span class="w"> </span><span class="s2">"x"</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-121-2"><a id="__codelineno-121-2" name="__codelineno-121-2" href="#__codelineno-121-2"></a><span class="w">  </span><span class="k">case</span><span class="w"> </span><span class="nf">re</span><span class="sr">"</span><span class="o">(</span><span class="se">\d</span><span class="o">+)</span><span class="sr">-</span><span class="o">(</span><span class="se">\d</span><span class="o">+)</span><span class="sr">"</span><span class="w"> </span><span class="p">(</span><span class="n">a</span><span class="p">):</span><span class="w"> </span><span class="n">a</span><span class="w">   </span><span class="c1">// E0060: パターンは2グループだが、バインディングは1個</span>
+</span><span id="__span-121-3"><a id="__codelineno-121-3" name="__codelineno-121-3" href="#__codelineno-121-3"></a><span class="w">  </span><span class="k">else</span><span class="p">:</span><span class="w"> </span><span class="s2">"no"</span>
+</span><span id="__span-121-4"><a id="__codelineno-121-4" name="__codelineno-121-4" href="#__codelineno-121-4"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>対処: バインディング（またはレコード成分）の数をパターンのキャプチャグループ数に
 合わせてください。</p>
 <h2 id="_8">パーサーエラー<a class="headerlink" href="#_8" title="Permanent link">&para;</a></h2>
 <p>パーサーエラーには <code>E</code> コードは付きません。出現したトークンと期待されるトークンが報告されます。</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-120-1"><a id="__codelineno-120-1" name="__codelineno-120-1" href="#__codelineno-120-1"></a>Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
+<div class="language-text highlight"><pre><span></span><code><span id="__span-122-1"><a id="__codelineno-122-1" name="__codelineno-122-1" href="#__codelineno-122-1"></a>Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 </span></code></pre></div>
 <h2 id="_9">警告<a class="headerlink" href="#_9" title="Permanent link">&para;</a></h2>
 <p><code>E</code> コードと異なり <code>W</code> コードは既定ではコンパイルを失敗させません（<code>--warn error</code> で
@@ -9120,12 +9179,20 @@ JVM の検証器は <code>uninitializedThis</code> に対するフィールド�
 <td>メソッドが <code>ensures</code> を破りうる。本体が節を偽にして終わる値をソルバーが見つけた</td>
 </tr>
 <tr>
-<td><code>W0029</code></td>
-<td><code>override</code> のないメソッドが、<code>?</code> だけ違う継承メソッドをオーバーライドしている（<code>Base.dec(k: Int)</code> に対する <code>dec(k: Int?)</code>）。基底型を通した呼び出しがこのメソッドを実行する。<code>override</code> を付けるか、別のメソッドとして残すなら名前を変える</td>
+<td><code>W0030</code></td>
+<td><code>override</code> のないメソッドが、継承した具象メソッドと <code>?</code> かボックス化だけ違う（<code>Base.dec(k: Int)</code> に対する <code>dec(k: Int?)</code>、またはその逆）。これは別のオーバーロードで、基底型を通した呼び出しは基底のメソッドを実行する。オーバーライドは基底のパラメータ型をそのまま使うので、その型で <code>override</code> を付ける（<code>override def dec(k: Int)</code>）か、別のメソッドとして残すなら名前を変える</td>
 </tr>
 <tr>
-<td><code>W0030</code></td>
-<td><code>override</code> のないメソッドが、<code>?</code> だけ違う継承メソッドのオーバーライドに見えるが、オーバーロードになっている（<code>Base.dec(k: Int?)</code> に対する <code>dec(k: Int)</code>）。基底型を通した呼び出しは基底のメソッドを実行する。オーバーライドするならパラメータを nullable（<code>Int?</code>）にし、別のメソッドとして残すなら名前を変える</td>
+<td><code>W0031</code></td>
+<td>ワイルドカード import（<code>import { totally.nonexistent.pkg.* }</code>）の package に、JDK・クラスパス・ソースのどこにもクラスがありません。綴りを確認するか、jar をクラスパスに追加してください。</td>
+</tr>
+<tr>
+<td><code>W0032</code></td>
+<td>リテラルでない初期化式を持つトップレベル <code>val</code> をクラスが読み、ビルドに複数ファイルがあります。値は自分のファイルのスクリプトが走るときだけ設定されるため、別ファイルから入ると <code>0</code>/<code>null</code> を読みます。クラスの <code>static val</code> に移してください。</td>
+</tr>
+<tr>
+<td><code>W0033</code></td>
+<td>関数型を型の位置で <code>Function1[A, B]</code>（<code>Function0[R]</code>、<code>Function2[A, B, R]</code> なども）と書いています。<code>A -&gt; B</code>、<code>() -&gt; R</code>、<code>(A, B) -&gt; R</code> と同じ型です。矢印の形で書いてください。<code>onion migrate</code> がすべての箇所を書き換えます。<code>onion.Function1[...]</code> のような修飾名や <code>import</code> では報告しません。</td>
 </tr>
 </tbody>
 </table>
@@ -9584,6 +9651,14 @@ JVM の検証器は <code>uninitializedThis</code> に対するフィールド�
 <tr>
 <td><code>E0117</code></td>
 <td><code>self</code> is retired; write <code>this</code></td>
+</tr>
+<tr>
+<td><code>E0118</code></td>
+<td>the right side of <code>&lt;-</code> (or a statement) in a do block must be a value of the monad, but this one is …</td>
+</tr>
+<tr>
+<td><code>E0119</code></td>
+<td><code>sum</code> needs a <code>Numeric</code> instance for the element type: Int, Long, Double, Float, BigInteger and BigDecimal work; write <code>xs.sumBy { x -&gt; x.doubleValue() }</code> for others</td>
 </tr>
 </tbody>
 </table>

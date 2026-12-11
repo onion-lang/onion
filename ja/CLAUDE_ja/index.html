@@ -5660,7 +5660,7 @@
 - <code>Args</code> - コマンドライン引数のパース
 - <code>Cli</code> - auto-CLI を支える低レベルランタイム（spec文字列のパース、型変換、usage テキスト生成）
 - <code>Colls</code> - コレクションのファクトリとパイプライン (map/filter/fold、chunked/windowed、sumBy/maxBy)
-- <code>Iterables</code> - イテレーションのユーティリティ関数（<code>Map</code> と <code>Set</code> のメソッドは Onion で書かれています: <code>src/main/onion/onion/prelude/Prelude.on</code>）
+- <code>Iterable</code>、<code>Map</code>、<code>Set</code> のメソッドと、<code>List</code> の <code>sort</code>/<code>groupBy</code>/<code>countBy</code> は Onion で書かれています: <code>src/main/onion/onion/prelude/Prelude.on</code>（<code>Iterables</code>、<code>Maps</code>、<code>Sets</code> の代わりです）
 - <code>Text</code> - コンソール向けテキストレイアウト (wrap、indent、テーブル整形)
 - <code>OnionMath</code> - 双曲線三角関数、安全な丸め/クランプ、範囲付き乱数整数
 - <code>Stats</code> - 数値集計 (sum、average、median、stddev)

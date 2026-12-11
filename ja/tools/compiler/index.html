@@ -5849,14 +5849,24 @@
 <td>メソッドが <code>ensures</code> を破りうる。ソルバーが反例を見つけた</td>
 </tr>
 <tr>
-<td><code>W0029</code></td>
-<td><code>unmarked-nullable-override</code></td>
-<td><code>override</code> のないメソッドが、<code>?</code> だけ違う継承メソッドをオーバーライドしている</td>
-</tr>
-<tr>
 <td><code>W0030</code></td>
 <td><code>unmarked-nullable-overload</code></td>
-<td><code>override</code> のないメソッドが、<code>?</code> だけ違う継承メソッドのオーバーライドに見えるが、オーバーロードになっている</td>
+<td><code>override</code> のないメソッドが、継承メソッドと <code>?</code> かボックス化だけ違うので、オーバーライドではなくオーバーロードになっている</td>
+</tr>
+<tr>
+<td><code>W0031</code></td>
+<td><code>unknown-import-package</code></td>
+<td>ワイルドカード import の package にクラスがありません</td>
+</tr>
+<tr>
+<td><code>W0033</code></td>
+<td><code>function-type-spelling</code></td>
+<td>関数型を <code>Function1[A, B]</code> と書いています。<code>A -&gt; B</code> と書いてください（<code>onion migrate</code> が書き換えます）</td>
+</tr>
+<tr>
+<td><code>W0032</code></td>
+<td><code>top-level-val-other-entry</code></td>
+<td>クラスが定数でないトップレベル <code>val</code> を読んでいます。複数ファイルでは別の入口からは既定値が見えます</td>
 </tr>
 <tr>
 <td><code>W0027</code></td>

@@ -199,6 +199,40 @@ class NetServerSpec extends AbstractShellSpec {
       assert(Shell.Success("handled") == result)
     }
 
+    it("reports a throwing handler in one line naming the request, not a raw JVM trace (#3516)") {
+      val err = new java.io.ByteArrayOutputStream()
+      val saved = System.err
+      System.setErr(new java.io.PrintStream(err, true, "UTF-8"))
+      val result =
+        try shell.run(
+          """
+            |class Test {
+            |public:
+            |  static def main(args: String[]): String {
+            |    val server = Server::start("localhost", 0)
+            |    server.handle("/boom", (req) -> throw new RuntimeException("kaboom"))
+            |    val r = Http::request("GET", "http://localhost:" + server.port() + "/boom?x=1")
+            |      .timeoutSeconds(5).send()
+            |    server.stop()
+            |    return select r {
+            |      case o is Result.Ok: "status " + o.value().status
+            |      case e is Result.Err: "err " + e.error().kind()
+            |    }
+            |  }
+            |}
+            |""".stripMargin,
+          "ServerHandlerReport.on",
+          Array()
+        )
+        finally System.setErr(saved)
+      assert(Shell.Success("status 500") == result)
+      val text = err.toString("UTF-8")
+      assert(text.contains("ServerHandlerReport.on:6: error in handler for GET /boom: RuntimeException: kaboom"), text)
+      assert(text.contains("--stacktrace"), text)
+      assert(!text.contains("jdk.httpserver"), text)
+      assert(!text.contains("\tat "), text)
+    }
+
     it("answers 500 instead of hanging when a handler throws an Error, not just a RuntimeException") {
       // dispatch() used to catch only RuntimeException, so a handler throwing a plain
       // Error (StackOverflowError, OutOfMemoryError, ...) left send() never called and

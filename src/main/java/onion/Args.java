@@ -24,6 +24,7 @@ import java.util.Map;
  *                    the script asks: if the script calls flag("name") and never
  *                    option("name"), the value goes back to positional(), in
  *                    its original place. Ask flag/option before positional().
+ *   -5, -3.14        a negative number on its own is a positional, not a flag
  *   -abc             short flags a, b, c (each registered under its own
  *                    single-character name, e.g. flag("a"); NOT an alias for
  *                    any same-named long flag, e.g. -v does not satisfy
@@ -59,6 +60,9 @@ public final class Args {
                 } else {
                     flags.add(body);
                 }
+            } else if (isNegativeNumber(arg)) {
+                // -3 or -2.5 on its own is a value, not the short flags "3" / "2", "." and "5".
+                positional.add(arg);
             } else if (arg.startsWith("-") && arg.length() > 1) {
                 for (int c = 1; c < arg.length(); c++) {
                     flags.add(String.valueOf(arg.charAt(c)));
@@ -79,6 +83,11 @@ public final class Args {
     private static boolean isValue(String token) {
         return !token.startsWith("-")
             || (token.length() > 1 && Character.isDigit(token.charAt(1)));
+    }
+
+    /** A whole negative number, {@code -5} or {@code -3.14}. */
+    private static boolean isNegativeNumber(String token) {
+        return token.matches("-\\d+(\\.\\d+)?");
     }
 
     /** A {@code --name value} pair that may really be a flag followed by a positional. */

@@ -1161,11 +1161,12 @@ class SemanticErrorReporter(threshold: Int) {
     val widenToIterable = items.length > 2 && items(2).isInstanceOf[SemanticErrorReporter.WidenToIterableHint]
     val primitiveTypeArgumentNull = items.length > 2 && items(2) == SemanticErrorReporter.PrimitiveTypeArgumentNullHint
     val doBindErrorType = items.length > 2 && items(2) == SemanticErrorReporter.DoBindErrorTypeHint
-    val voidInitializer: Option[String] =
+    val voidInitializerHint: Option[SemanticErrorReporter.VoidInitializerHint] =
       if (items.length > 2) items(2) match
-        case v: SemanticErrorReporter.VoidInitializerHint => Some(v.name)
+        case v: SemanticErrorReporter.VoidInitializerHint => Some(v)
         case _ => None
       else None
+    val voidInitializer: Option[String] = voidInitializerHint.map(_.name)
     val baseMessage = format(
       // "Consider a cast" is no advice on an `as` cast that was itself rejected, nor on the
       // widening case (a set or range is never a List at runtime either).
@@ -1180,7 +1181,9 @@ class SemanticErrorReporter(threshold: Int) {
       } else if (doBindErrorType) {
         Some(message("suggestion.doBindErrorType"))
       } else if (voidInitializer.isDefined) {
-        Some(format(message("suggestion.voidInitializer"), Seq(voidInitializer.get)))
+        // An `if`/`select` is not a call, so the hint must not send the reader looking for one (#3544).
+        val key = if (voidInitializerHint.get.isCall) "suggestion.voidInitializer" else "suggestion.voidInitializerExpression"
+        Some(format(message(key), Seq(voidInitializer.get)))
       } else if (primitiveTypeArgumentNull) {
         Some(format(message("suggestion.primitiveTypeArgumentNull"), Seq(typeName(expected))))
       } else if (widenToIterable) {
@@ -1627,7 +1630,7 @@ object SemanticErrorReporter {
 
   /** An extra (third) item on INCOMPATIBLE_TYPE: a `val`/`var` named `name` is initialized by a
     * call that returns `void`, so the hint says there is no value to store (#3528). */
-  private[compiler] final case class VoidInitializerHint(name: String)
+  private[compiler] final case class VoidInitializerHint(name: String, isCall: Boolean = true)
 
   /** An extra (third) item on INCOMPATIBLE_TYPE: `null` went into a slot typed by a class
    *  type variable whose type argument is a primitive (`xs.add(null)` on a `List[Int]`), so

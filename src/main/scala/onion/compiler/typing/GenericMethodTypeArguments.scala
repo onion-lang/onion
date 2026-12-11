@@ -495,7 +495,12 @@ private[typing] object GenericMethodTypeArguments {
         // Skip null actuals (untyped closures whose SAM parameter types are still
         // being inferred): remaining arguments stay aligned to their formals so a
         // determining argument after a closure is still unified (issue #256).
-        formalArgs.zip(args).foreach { (formal, actual) => if (actual != null) unify(formal, actual.`type`, callNode) }
+        // An empty `[]`/`[:]` literal carries no element type of its own (it is typed
+        // `List[Object]` until a slot retypes it), so it fixes nothing: a bounded `T` then
+        // defaults to its bound, as `Stats::median([])` with `T extends Number` needs (#3530).
+        formalArgs.zip(args).foreach { (formal, actual) =>
+          if (actual != null && !isEmptyCollectionLiteral(actual)) unify(formal, actual.`type`, callNode)
+        }
       }
 
       inferredFromArgs = inferred.toMap
@@ -547,6 +552,12 @@ private[typing] object GenericMethodTypeArguments {
         }
       }
 
+    }
+
+    private def isEmptyCollectionLiteral(t: Term): Boolean = t match {
+      case l: ListLiteral => l.elements.isEmpty
+      case m: MapLiteral => m.keys.isEmpty
+      case _ => false
     }
 
     private def fixedByCall(): Set[String] = {

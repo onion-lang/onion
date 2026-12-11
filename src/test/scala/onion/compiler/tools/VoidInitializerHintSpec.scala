@@ -39,6 +39,20 @@ class VoidInitializerHintSpec extends AnyFunSpec {
     }
   }
 
+  describe("a val or var initialized by a void expression that is not a call (#3544)") {
+    val cases = Seq(
+      ("val b = true\nval x = if b { println(\"a\") } else { println(\"b\") }", "x"),
+      ("val n = 1\nvar y = select n {\ncase 1: println(\"one\")\nelse: println(\"other\")\n}", "y")
+    )
+    cases.foreach { case (code, name) =>
+      it(s"says the expression has no value: `${code.replace("\n", "; ")}`") {
+        val messages = compile(code + "\n").allErrors.map(_.message)
+        assert(messages.exists(_.contains(Message("suggestion.voidInitializerExpression", name))), s"expected the expression hint, got: $messages")
+        assert(!messages.exists(_.contains(Message("suggestion.voidInitializer", name))), s"not a call: $messages")
+      }
+    }
+  }
+
   describe("a val initialized by a value") {
     it("compiles") {
       assert(compile("val r = 1 + 2\nprintln(r)\n").allErrors.isEmpty)

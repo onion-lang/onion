@@ -375,7 +375,7 @@ final class BlockElementLowering(
           if (inferred.`type`.isNullType && AST.hasModifier(node.modifiers, AST.M_DO_BINDING)) bodyContext.rootClass
           else inferred.`type`
         if (inferredType == BasicType.VOID) {
-          bodyContext.report(INCOMPATIBLE_TYPE, node.init, bodyContext.rootClass, inferredType, SemanticErrorReporter.VoidInitializerHint(node.name))
+          bodyContext.report(INCOMPATIBLE_TYPE, node.init, bodyContext.rootClass, inferredType, SemanticErrorReporter.VoidInitializerHint(node.name, BlockElementLowering.isCallExpression(node.init)))
           context.recordFailedDeclaration(node.name)
           return new NOP(node.location)
         }
@@ -986,4 +986,12 @@ final class BlockElementLowering(
         new StatementBlock(statements.toIndexedSeq*)
     }
   }
+}
+
+object BlockElementLowering {
+  /** Whether a `val`'s initializer is a call, which decides the wording of the void hint (#3544). */
+  private[typing] def isCallExpression(e: AST.Expression): Boolean = e match
+    case _: AST.MethodCall | _: AST.SafeMethodCall | _: AST.UnqualifiedMethodCall | _: AST.StaticMethodCall |
+         _: AST.TraitMethodCall | _: AST.SuperMethodCall => true
+    case _ => false
 }

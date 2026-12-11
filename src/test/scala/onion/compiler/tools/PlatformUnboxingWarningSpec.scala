@@ -269,6 +269,38 @@ class PlatformUnboxingWarningSpec extends AnyFunSpec {
       assert(w15.isEmpty, s"unexpected W0015: ${w15.map(_.message)}")
     }
 
+    it("does not warn when a guarded select arm is a function call (#3539)") {
+      val result = compileWarnings(
+        """
+          |def g(f: Int -> Int, n: Int): Int = select n {
+          |  case k when k > 2: f(k)
+          |  else: n
+          |}
+          |def h(f: Int -> Int, o: Object): Int = select o {
+          |  case s is String when s.length() > 1: f(s.length())
+          |  else: 0
+          |}
+          |println(g((x) -> x * 7, 3) + h((x) -> x, "ab"))
+          |""".stripMargin)
+      assert(!result.hasErrors, result.diagnostics.toString)
+      val w15 = result.diagnostics.warnings.filter(_.category.code == "W0015")
+      assert(w15.isEmpty, s"unexpected W0015: ${w15.map(_.message)}")
+    }
+
+    it("still warns when a guarded select arm is a platform value (#3539)") {
+      val result = compileWarnings(
+        """
+          |def g(mm: java.util.Map[String, Integer], n: Int): Int = select n {
+          |  case k when k > 2: mm.get("a")
+          |  else: n
+          |}
+          |println(g(new java.util.HashMap[String, Integer](), 1))
+          |""".stripMargin)
+      assert(!result.hasErrors)
+      val w15 = result.diagnostics.warnings.filter(_.category.code == "W0015")
+      assert(w15.length == 1, s"expected 1 W0015, got: ${result.diagnostics.warnings.map(_.message)}")
+    }
+
     it("still warns when a select arm or a block's last value is a platform value (#3515)") {
       val result = compileWarnings(
         """

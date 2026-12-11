@@ -718,6 +718,12 @@ object TypedAST {
     }
   }
 
+  /**
+   * `result = <default>` that a `select` emits only for the JVM verifier: every path that
+   * reaches the result assigns it again (#3539), so W0015 does not count it as a null.
+   */
+  class VerifierResultInit(term: TypedAST.Term) extends ExpressionActionStatement(null, term)
+
   class StatementTerm(location: Location, val statement: TypedAST.ActionStatement, val termType: TypedAST.Type) extends Term(location) {
     def this(statement: TypedAST.ActionStatement, termType: TypedAST.Type) = {
       this(null, statement, termType)

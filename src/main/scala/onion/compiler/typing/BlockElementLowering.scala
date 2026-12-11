@@ -375,7 +375,7 @@ final class BlockElementLowering(
           if (inferred.`type`.isNullType && AST.hasModifier(node.modifiers, AST.M_DO_BINDING)) bodyContext.rootClass
           else inferred.`type`
         if (inferredType == BasicType.VOID) {
-          bodyContext.report(INCOMPATIBLE_TYPE, node.init, bodyContext.rootClass, inferredType)
+          bodyContext.report(INCOMPATIBLE_TYPE, node.init, bodyContext.rootClass, inferredType, SemanticErrorReporter.VoidInitializerHint(node.name))
           context.recordFailedDeclaration(node.name)
           return new NOP(node.location)
         }

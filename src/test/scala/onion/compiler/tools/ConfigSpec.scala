@@ -576,6 +576,26 @@ class ConfigSpec extends AbstractShellSpec {
         )
         assert(Shell.Success("8080,true,b,none,v,w,none") == result)
       }
+
+      it("does not drop a trailing dot: \"database.\" names an empty key, not the parent (#3534)") {
+        val result = shell.run(
+          """
+            |class Test {
+            |public:
+            |  static def main(args: String[]): String {
+            |    val config = Config::parseJson("{\"database\": {\"host\": \"h\"}, \"x\": {\"\": 7}}");
+            |    return Config::getString(config, "database.", "none") + "," +
+            |      Config::hasPath(config, "database.") + "," +
+            |      Config::getInt(config, "x.", -1) + "," +
+            |      Config::getString(config, "database.host", "none");
+            |  }
+            |}
+            |""".stripMargin,
+          "None",
+          Array()
+        )
+        assert(Shell.Success("none,false,7,h") == result)
+      }
     }
   }
 }

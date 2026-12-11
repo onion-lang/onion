@@ -220,6 +220,70 @@ class PlatformUnboxingWarningSpec extends AnyFunSpec {
       assert(w15.length == 1, s"expected 1 W0015, got: ${result.diagnostics.warnings.map(_.message)}")
     }
 
+    it("does not warn when an if expression's branches are a function call and a primitive (#3515)") {
+      val result = compileWarnings(
+        """
+          |def m(f: Int -> Int, n: Int, b: Boolean): Int = if b { f(n) } else { n }
+          |def k(f: Int -> Int, n: Int, b: Boolean): Int {
+          |  val r: Int = if b { f(n) } else if n > 3 { n + 1 } else { 0 }
+          |  return r
+          |}
+          |println(m((x) -> x * 7, 2, true) + k((x) -> x, 1, false))
+          |""".stripMargin)
+      assert(!result.hasErrors)
+      val w15 = result.diagnostics.warnings.filter(_.category.code == "W0015")
+      assert(w15.isEmpty, s"unexpected W0015: ${w15.map(_.message)}")
+    }
+
+    it("still warns when an if expression's branch is a platform value (#3515)") {
+      val result = compileWarnings(
+        """
+          |val m: java.util.Map[String, Integer] = new java.util.HashMap[String, Integer]()
+          |def pick(b: Boolean, mm: java.util.Map[String, Integer]): Int = if b { mm.get("missing") } else { 0 }
+          |println(pick(false, m))
+          |""".stripMargin)
+      assert(!result.hasErrors)
+      val w15 = result.diagnostics.warnings.filter(_.category.code == "W0015")
+      assert(w15.length == 1, s"expected 1 W0015, got: ${result.diagnostics.warnings.map(_.message)}")
+    }
+
+    it("does not warn when a select's arms or a multi-statement branch are non-null (#3515)") {
+      val result = compileWarnings(
+        """
+          |def s(f: Int -> Int, n: Int): Int = select n {
+          |  case 1: f(n)
+          |  else: n
+          |}
+          |def t(f: Int -> Int, n: Int, b: Boolean): Int = if b { val q = 1; f(n + q) } else { n }
+          |def u(f: Int -> Int, n: Int): Int = select n {
+          |  case 1:
+          |    val q = 2
+          |    f(q)
+          |  case 2: n
+          |  else: 0
+          |}
+          |println(s((x) -> x, 1) + t((x) -> x, 2, true) + u((x) -> x, 1))
+          |""".stripMargin)
+      assert(!result.hasErrors)
+      val w15 = result.diagnostics.warnings.filter(_.category.code == "W0015")
+      assert(w15.isEmpty, s"unexpected W0015: ${w15.map(_.message)}")
+    }
+
+    it("still warns when a select arm or a block's last value is a platform value (#3515)") {
+      val result = compileWarnings(
+        """
+          |def s(mm: java.util.Map[String, Integer], n: Int): Int = select n {
+          |  case 1: mm.get("a")
+          |  else: n
+          |}
+          |def t(mm: java.util.Map[String, Integer], b: Boolean): Int = if b { val q = 1; mm.get("a") } else { 0 }
+          |println(s(new java.util.HashMap[String, Integer](), 2) + t(new java.util.HashMap[String, Integer](), false))
+          |""".stripMargin)
+      assert(!result.hasErrors)
+      val w15 = result.diagnostics.warnings.filter(_.category.code == "W0015")
+      assert(w15.length == 2, s"expected 2 W0015, got: ${result.diagnostics.warnings.map(_.message)}")
+    }
+
     it("names the source file even when it is the very first warning of the compilation (#2238)") {
       val result = compileWarnings(
         """

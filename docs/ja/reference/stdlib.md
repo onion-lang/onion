@@ -324,6 +324,8 @@ val c1: Double = OnionMath::clamp(15.0, 0.0, 10.0)  // 10.0
 val c2: Int = OnionMath::clampInt(-5, 0, 10)        // 0
 ```
 
+上下限が逆（`min > max`）のときは `IllegalArgumentException` を投げます。
+
 ### OnionMath::hypot
 
 オーバーフロー・アンダーフローを避けた斜辺の長さ：

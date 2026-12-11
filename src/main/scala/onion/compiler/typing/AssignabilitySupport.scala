@@ -253,86 +253,113 @@ private[compiler] final class AssignabilitySupport(
         // null-to-non-nullable trade-off above: warn rather than block.
         // An elvis already handled null: with a non-null fallback its (boxed)
         // result can never be null, so there is nothing to warn about.
-        val isElvis = actual match {
-          case b: BinaryTerm => b.kind == BinaryTerm.Kind.ELVIS
-          case _ => false
+        def knownNonNullBoxed(actual: Term): Boolean = {
+          val isElvis = actual match {
+            case b: BinaryTerm => b.kind == BinaryTerm.Kind.ELVIS
+            case _ => false
+          }
+          // A direct call through a FunctionN value (`f(x)`, desugared to
+          // `f.call(x)`) whose declared return type argument is a concrete,
+          // non-nullable type (not `T?`) can never actually produce null:
+          // every implementation autoboxes exactly that declared type on
+          // return. Unlike a true Java generic method (Colls::fold, whose type
+          // variable R is unified per call site and could be bound to
+          // anything, including a genuinely nullable type), a FunctionN's
+          // return type argument is fixed by the function's own Onion type, so
+          // the compiler already knows the result can't be null here.
+          val isNonNullFunctionCall = actual match {
+            case cast: AsInstanceOf =>
+              cast.target match {
+                case call: Call if call.method.name == "call" =>
+                  call.target.`type` match {
+                    case applied: AppliedClassType if applied.raw.name.startsWith("onion.Function") =>
+                      !applied.typeArguments.last.isNullable
+                    case _ => false
+                  }
+                case _ => false
+              }
+            case _ => false
+          }
+          // A read that cannot return null when the receiver's type argument is a
+          // non-nullable type the program wrote (`E` of `List[Int]`, `T` of
+          // `Option[Int]`): it returns an element that is there, or throws
+          // (#3071). This is an allowlist on purpose: a Java call that returns
+          // null to mean "nothing here" (`Deque.poll`, `TreeSet.floor`,
+          // `Map.get`, `Dictionary.get`, `AtomicReference.get`) keeps W0015,
+          // since its type variable is a platform type (null-safety.md).
+          val isNonNullTypeArgumentCall = actual match {
+            case cast: AsInstanceOf =>
+              cast.target match {
+                case call: Call =>
+                  call.method.returnType match {
+                    case tv: TypeVariableType
+                        if !call.method.typeParameters.exists(_.name == tv.name) &&
+                          isNonNullElementRead(call) =>
+                      val subst = TypeSubstitution.hierarchySubstitution(call.target.`type`, call.method.affiliation)
+                      subst.get(tv.name) match {
+                        case Some(_: NullableType) | None => false
+                        case Some(arg: TypeVariableType) => !arg.acceptsNullable
+                        case Some(_) => true
+                      }
+                    case _ => false
+                  }
+                case _ => false
+              }
+            case _ => false
+          }
+          // A fold (`xs.fold(0) { acc, x -> acc + x }` is `Colls::fold(xs, 0, f)`) whose
+          // start value is a primitive and whose lambda only ever returns a primitive:
+          // the running value is never null, so the unboxing warns about nothing the
+          // reader can act on (#3209). A lambda returning a platform value (`m.get(k)`)
+          // or a function value that is not a lambda keeps W0015.
+          val isPrimitiveFold = actual match {
+            case cast: AsInstanceOf =>
+              cast.target match {
+                case call: CallStatic if isFoldFamilyCall(call) =>
+                  isBoxedPrimitive(call.parameters(1)) && (call.parameters(2) match {
+                    case closure: NewClosure => returnsOnlyBoxedPrimitives(closure.block)
+                    case _ => false
+                  })
+                case _ => false
+              }
+            case _ => false
+          }
+          val isPrimitiveBodyResult = actual match {
+            case cast: AsInstanceOf =>
+              cast.target match {
+                case call: Call => isPrimitiveBodyResultCall(call)
+                case _ => false
+              }
+            case _ => false
+          }
+          isElvis || isNonNullFunctionCall || isNonNullTypeArgumentCall || isPrimitiveFold ||
+            isPrimitiveBodyResult || isBoxedPrimitive(actual) || isNonNullIfJoin(actual)
         }
-        // A direct call through a FunctionN value (`f(x)`, desugared to
-        // `f.call(x)`) whose declared return type argument is a concrete,
-        // non-nullable type (not `T?`) can never actually produce null:
-        // every implementation autoboxes exactly that declared type on
-        // return. Unlike a true Java generic method (Colls::fold, whose type
-        // variable R is unified per call site and could be bound to
-        // anything, including a genuinely nullable type), a FunctionN's
-        // return type argument is fixed by the function's own Onion type, so
-        // the compiler already knows the result can't be null here.
-        val isNonNullFunctionCall = actual match {
-          case cast: AsInstanceOf =>
-            cast.target match {
-              case call: Call if call.method.name == "call" =>
-                call.target.`type` match {
-                  case applied: AppliedClassType if applied.raw.name.startsWith("onion.Function") =>
-                    !applied.typeArguments.last.isNullable
+        // An `if` expression's value is a temporary that every branch assigns (#3515):
+        // `if b { f(n) } else { n }` is non-null when each assigned value is.
+        def isNonNullIfJoin(actual: Term): Boolean = actual match {
+          case begin: Begin if begin.terms.length == 2 =>
+            (begin.terms(0), begin.terms(1)) match {
+              case (st: StatementTerm, ref: ResultRefLocal) =>
+                st.statement match {
+                  case ifs: IfStatement if ifs.elseStatement != null =>
+                    assignsNonNull(ifs.thenStatement, ref) && assignsNonNull(ifs.elseStatement, ref)
                   case _ => false
                 }
               case _ => false
             }
           case _ => false
         }
-        // A read that cannot return null when the receiver's type argument is a
-        // non-nullable type the program wrote (`E` of `List[Int]`, `T` of
-        // `Option[Int]`): it returns an element that is there, or throws
-        // (#3071). This is an allowlist on purpose: a Java call that returns
-        // null to mean "nothing here" (`Deque.poll`, `TreeSet.floor`,
-        // `Map.get`, `Dictionary.get`, `AtomicReference.get`) keeps W0015,
-        // since its type variable is a platform type (null-safety.md).
-        val isNonNullTypeArgumentCall = actual match {
-          case cast: AsInstanceOf =>
-            cast.target match {
-              case call: Call =>
-                call.method.returnType match {
-                  case tv: TypeVariableType
-                      if !call.method.typeParameters.exists(_.name == tv.name) &&
-                        isNonNullElementRead(call) =>
-                    val subst = TypeSubstitution.hierarchySubstitution(call.target.`type`, call.method.affiliation)
-                    subst.get(tv.name) match {
-                      case Some(_: NullableType) | None => false
-                      case Some(arg: TypeVariableType) => !arg.acceptsNullable
-                      case Some(_) => true
-                    }
-                  case _ => false
-                }
+        def assignsNonNull(statement: ActionStatement, ref: ResultRefLocal): Boolean = statement match {
+          case b: StatementBlock => b.statements.nonEmpty && assignsNonNull(b.statements.last, ref)
+          case e: ExpressionActionStatement =>
+            e.term match {
+              case set: SetLocal if set.index == ref.index && set.frame == ref.frame => knownNonNullBoxed(set.value)
               case _ => false
             }
           case _ => false
         }
-        // A fold (`xs.fold(0) { acc, x -> acc + x }` is `Colls::fold(xs, 0, f)`) whose
-        // start value is a primitive and whose lambda only ever returns a primitive:
-        // the running value is never null, so the unboxing warns about nothing the
-        // reader can act on (#3209). A lambda returning a platform value (`m.get(k)`)
-        // or a function value that is not a lambda keeps W0015.
-        val isPrimitiveFold = actual match {
-          case cast: AsInstanceOf =>
-            cast.target match {
-              case call: CallStatic if isFoldFamilyCall(call) =>
-                isBoxedPrimitive(call.parameters(1)) && (call.parameters(2) match {
-                  case closure: NewClosure => returnsOnlyBoxedPrimitives(closure.block)
-                  case _ => false
-                })
-              case _ => false
-            }
-          case _ => false
-        }
-        val isPrimitiveBodyResult = actual match {
-          case cast: AsInstanceOf =>
-            cast.target match {
-              case call: Call => isPrimitiveBodyResultCall(call)
-              case _ => false
-            }
-          case _ => false
-        }
-        if (!isElvis && !isNonNullFunctionCall && !isNonNullTypeArgumentCall && !isPrimitiveFold &&
-            !isPrimitiveBodyResult) {
+        if (!knownNonNullBoxed(actual)) {
           // Same reason as the nullToNonNullable call above (#2238): this can
           // be the first warning of the unit.
           bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)

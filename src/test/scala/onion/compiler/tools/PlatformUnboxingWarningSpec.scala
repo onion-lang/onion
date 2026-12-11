@@ -220,6 +220,33 @@ class PlatformUnboxingWarningSpec extends AnyFunSpec {
       assert(w15.length == 1, s"expected 1 W0015, got: ${result.diagnostics.warnings.map(_.message)}")
     }
 
+    it("does not warn when an if expression's branches are a function call and a primitive (#3515)") {
+      val result = compileWarnings(
+        """
+          |def m(f: Int -> Int, n: Int, b: Boolean): Int = if b { f(n) } else { n }
+          |def k(f: Int -> Int, n: Int, b: Boolean): Int {
+          |  val r: Int = if b { f(n) } else if n > 3 { n + 1 } else { 0 }
+          |  return r
+          |}
+          |println(m((x) -> x * 7, 2, true) + k((x) -> x, 1, false))
+          |""".stripMargin)
+      assert(!result.hasErrors)
+      val w15 = result.diagnostics.warnings.filter(_.category.code == "W0015")
+      assert(w15.isEmpty, s"unexpected W0015: ${w15.map(_.message)}")
+    }
+
+    it("still warns when an if expression's branch is a platform value (#3515)") {
+      val result = compileWarnings(
+        """
+          |val m: java.util.Map[String, Integer] = new java.util.HashMap[String, Integer]()
+          |def pick(b: Boolean, mm: java.util.Map[String, Integer]): Int = if b { mm.get("missing") } else { 0 }
+          |println(pick(false, m))
+          |""".stripMargin)
+      assert(!result.hasErrors)
+      val w15 = result.diagnostics.warnings.filter(_.category.code == "W0015")
+      assert(w15.length == 1, s"expected 1 W0015, got: ${result.diagnostics.warnings.map(_.message)}")
+    }
+
     it("names the source file even when it is the very first warning of the compilation (#2238)") {
       val result = compileWarnings(
         """

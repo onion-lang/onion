@@ -7,6 +7,491 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.169.0] - 2026-12-11
+
+### Breaking
+
+- **`onion.Iterables` is gone; call the method on the value: `(1..10).filter { x -> x > 3 }` (#3320).**
+  - Before: `Iterables::map(it, f)`, `Iterables::foldl(it, 0, f)`, `Iterables::mapMap(m, f)`, `Iterables::sort(xs)`, `Iterables::listOf(1, 2)`, `Iterables::newList(n)`.
+  - Now: `it.map(f)`, `it.foldl(0, f)`, `m.mapMap(f)`, `xs.sort()`, `[1, 2]`, `[]` with a declared type. An `Iterables::` call is a compile error.
+  - A bare `foldl(xs, 0, f)`, `listOf(1, 2)` or `first(xs)` no longer resolves: `onion.Iterables` was a default static import.
+  - On a `List`, `xs.map(f)`, `xs.filter(p)` and `xs.reverse()` return unmodifiable lists, and `xs.take(n)`/`xs.drop(n)` can return `xs` itself, as those calls already did. The `Iterables::` forms returned mutable copies.
+  - `Iterables::toList(null)` was an empty list. A method call on `null` throws `NullPointerException`.
+- **`filter` on a value declared as a Set class (`HashSet`, `TreeSet`) returns a `Set`.**
+  - Before: a `List`, though the same call on a `Set` returned a `Set`.
+  - Now: a `Set` for both, as `map` already did.
+- **`onion.Maps` is gone; call the method on the map: `m.filter { k, v -> v > 1 }` (#3320).**
+  - Before: `Maps::filter(m, f)`, `Maps::mergeWith(a, b, f)`, `Maps::countBy(xs, f)`, `Maps::newMap()`.
+  - Now: `m.filter(f)`, `a.mergeWith(b, f)`, `xs.countBy(f)`, `[:]` with a declared type. A `Maps::` call is a compile error.
+  - `m.keys()`, `m.mapValues(f)` and `xs.groupBy(f)` return unmodifiable results, as those calls already did. The `Maps::` forms returned mutable ones.
+  - `m.values()` is `java.util.Map`'s live view, as it already was. `Maps::values(m)` returned a list.
+  - A `null` map or list is no longer read as an empty one: the call throws `NullPointerException`.
+- **`onion.Sets` is gone; call the method on the set: `a.symmetricDifference(b)` (#3320).**
+  - Before: `Sets::union(a, b)`, `Sets::filter(a, f)`, `Sets::of(1, 2)`, `Sets::newSet[Int]()`, `Sets::fromList(xs)`.
+  - Now: `a.union(b)`, `a.filter(f)`, `Set::of(1, 2)`, `new HashSet[Int]()`, `xs.toSet()`. A `Sets::` call is a compile error.
+  - `a.union(b)`, `a.intersection(b)`, `a.difference(b)` and `a.toList()` return unmodifiable results, as those calls already did. The `Sets::` forms returned mutable ones.
+  - A `null` set is no longer read as an empty set: the call throws `NullPointerException`.
+- **An override takes the base method's parameter types exactly: `Int`, `Int?` and `JInteger` are three types.**
+  - Before: `override def f(k: Int?)` over `f(k: Int)` overrode, and an unmarked one did too (W0029).
+  - Now: `override` there is E0068, an abstract slot is E0037, and an unmarked one is an overload with W0030. W0029 is retired. See `docs/migration/pre-1.0.md`.
+- **`xs.sum()` returns the list's own element type; `sumInt` and `sumLong` are removed.**
+  - Before: `[1, 2, 4].sum()` was `7.0`; `Stats::sumInt(xs)` gave `7`.
+  - Now: `xs.sum()` is `7`, an `Int`. `Int` and `Long` throw `ArithmeticException` on overflow. `BigDecimal` is exact. `null` elements are skipped.
+  - A `Double` total of an `Int` list: `(xs.sum() as Double)`.
+  - `Short`, `Byte` and `Number` lists are the new **E0119**; write `xs.sumBy { x -> x.doubleValue() }`.
+  - `sum` is `Stats.sum(List, Numeric)` for a Java caller; pass `Numeric.forInt()` and so on.
+- **Unary `-` and `+` on a `Byte`, `Short` or `Char` give an `Int`, as in Java.**
+  - Before: `val n: Byte = -b` compiled and wrapped, and `-b` differed from `0 - b`.
+  - Now: `-b` is an `Int`; write `(-b) as Byte`. `-128B` and `-32768S` literals keep their type. See `docs/migration/pre-1.0.md`.
+
+### Added
+
+- **An `extension` block can declare type parameters: `extension[K, V] Map[K, V] { ... }`.**
+  - Before: a method on a generic receiver could not name the receiver's type arguments (`extension List[T]` was E0003).
+  - Now: they are in scope for the receiver and every method, and a call infers them from the receiver. Bounds work as in a class.
+- **`(0..<10).step(3)`, `m.toList` on a map, and `arr.toList` on a primitive array.**
+  - Before: E0005 and E0004; the only spellings were `Colls::rangeWithStep` and `Maps::toList`.
+  - Now: all three work without an import. They are extension methods written in Onion and compiled into `onion.jar`.
+- **`Function1[A, B]` in a type position warns W0033; `onion migrate` rewrites it as an arrow.**
+  - `Function0[R]` → `() -> R`, `Function2[A, B, R]` → `(A, B) -> R`, `Function1[A, B]?` → `(A -> B)?`.
+  - `--Wno W0033` silences it. Not reported for `onion.Function1[...]` or in an `import`.
+- **`(Int -> Int)?` is a nullable function type, and errors print function types as arrows.**
+  - Before: `(Int -> Int)?` was a syntax error that sent you to `Function1[Int, Int]?`, and a mismatch said `type Function1[Int, Int] is expected`.
+  - Now: it parses, and the message says `type Int -> Int is expected` (`(Int, String) -> Int`, `(Int -> Int)?`).
+- **`(k, v: Int?) -> ...` takes the `null` Java passes, as in `m.compute("b", (k, v: Int?) -> ...)`.**
+  - Before: E0005. An un-annotated parameter still unboxes, so `removeIf(x -> x > 3)` is unchanged.
+- **`(Int -> Int)?` is a nullable function type.**
+  - Before: a syntax error; the hint said to write `Function1[Int, Int]?`.
+  - Now: it parses, as does `(Int -> Int)[]`. `(String)?` is still an error; write `String?`.
+- **W0032: a class reading a non-constant top-level `val` warns when the build has several files.**
+  - Before: another file as the entry point read `0`/`null`, silently.
+  - Now: the warning suggests a class `static val`. Single-file scripts and literal `val`s are unchanged.
+- **`"#{x,8}"` pads the value to 8 columns, right-aligned; `"#{x,-8}"` left-aligns it.**
+  - Before: `,8` was silently ignored, so the tables in `run/` samples were not aligned.
+  - Now: the value is padded with spaces; a wider value is left alone.
+  - Anything else after the term (`#{x,y}`, `#{ 1 2 }`) is a syntax error.
+- **A Java parameter marked `@onion.internal.Dictionary` is filled by the compiler** like the hidden parameter of a `[T: C]` method, and error candidates list `sum(List[T])` without it.
+- **A Java method can take a type-class dictionary that Onion fills in (#2760).**
+  - Mark its trailing parameter `@onion.internal.Dictionary Numeric<T> num`; an Onion caller then writes `Agg::total(xs)`.
+  - Without the mark, the same parameter stays an ordinary argument, as before.
+- **`def main(name: String? = null, c: Char = 'x')` reads both from the command line.**
+  - Before: E0094 for `String?` and `Char`.
+  - Now: `--name bob --c z` binds them; an omitted `--name` is `null`. 
+- **`def main(mode: Mode = Mode::FAST)` reads an enum declared in the same file from the command line.**
+  - Before: E0094.
+  - Now: `--mode slow` binds `Mode::SLOW` (case-insensitive); a bad value lists the choices. Enums from other files and `case`-enums are still E0094.
+- **A wildcard import of a package with no class warns (W0031).**
+  - Before: `import { totally.nonexistent.pkg.* }` compiled with no message.
+  - Now: a warning at the import, naming the package.
+- **`case Result.Ok(v):` destructures a Java record.**
+  - Before: `Result.Ok(v)` read as a member call, E0091; only `case o is Result.Ok:` worked.
+  - Now: the dotted name binds the record's components, also for `Option.Some(v)` and `Outcome.Bad(..)`. `select` stays exhaustive (E0042).
+- **A top-level `def` of one source file is callable from the other files of the build.**
+  - Before: `helper(1)` from `tests/x_test.on` or another `src/` file was E0005; helpers had to sit in a class.
+  - Now: it resolves when exactly one other file declares it. The file's own function wins; two declarations elsewhere stay E0005.
+
+### Changed
+
+- **A do-block step that is not a value of the monad is now always `E0118`.**
+  - Before: `y <- f()` with a `void` `f` was E0040; `x <- 42` was E0005. Same message, two borrowed codes.
+  - Now: both, and a bare non-monad statement, are E0118, documented in the error-code reference.
+- **An `Iterable`'s methods, a `Map`'s `mapMap` and a `List`'s `sort()` are written in Onion.**
+  - Before: Java code in `onion.Iterables`.
+  - Now: `extension[T] Iterable[T]` and its neighbours in the prelude. Results, iteration order and mutability are unchanged.
+- **A `Map`'s methods, and a `List`'s `groupBy` and `countBy`, are written in Onion.**
+  - Before: Java code in `onion.Maps` and `onion.Colls`.
+  - Now: `extension[K, V] Map[K, V]` and `extension[T] List[T]` in the prelude. Results and iteration order are unchanged.
+- **A `Set`'s methods are written in Onion.**
+  - Before: Java code in `onion.Sets`, `onion.Colls` and `onion.Iterables`.
+  - Now: one `extension[T] Set[T]` block in the prelude. Results and iteration order are unchanged.
+- **Samples and the stdlib reference write function types as arrows.**
+  - Before: `run/` and `reference/stdlib.md` used `Function1[Int, Int]` in 12 files.
+  - Now: `Int -> Int`, `(Int, Int) -> Int`, `() -> Int`. The types are the same; the stdlib page now says so.
+- **The stdlib reference says to write `xs.map { }`, not `Colls::map(xs, f)`.**
+  - They are the same call on a `List`. No warning and no removal.
+- **The guide says when to use `derive!(Json, Yaml)` and when `shape doc = json`.**
+  - E0062 now points at `shape doc = json` for lists and nested records.
+- **`def greet(self)` now says what to do (#3119).**
+  - Before: `Syntax error. Encountered "self", but expecting ")"`, with no hint.
+  - Now: the error adds a hint to drop `self` and use `this` in the body.
+- **Onion has a new logo, a favicon, and a gentler voice.**
+  - The REPL greets you (`Hi! Type :help to see what we can do.`), says `I do not know :foo yet.` for an unknown command, and `See you!` on exit. In a Japanese locale it speaks Japanese.
+  - `1 error is found.` is now `1 error to fix.`; with more, `3 errors. Start with the first one.`
+  - `-bogus is an invalid argument.` is now `-bogus is not an option here.`; `-maxErrorReport` says it `takes a whole number, 1 or more.`
+  - `onion` with no arguments ends its usage with `New here? Try: onion repl`.
+  - Error codes, positions and exit codes are unchanged.
+
+### Fixed
+
+- **`new R((x) -> x + 1)` compiles when the constructor parameter is `(Int -> Int)?`.**
+  - Before: E0052 "lambda parameter x must specify a type".
+  - Now: the lambda takes its parameter types from `F?`, as a method argument already did (#3318).
+- **`lock.release()` without a matching `acquire()` explains itself.**
+  - Before: a bare `java.lang.IllegalMonitorStateException` with no message.
+  - Now: `IllegalStateException: Concurrent: release() without a matching acquire() on this thread`.
+- **`Text::dedent` strips only the leading whitespace every line shares.**
+  - Before: `Text::dedent("\tx\n  y")` gave `x` / ` y`, removing a tab from one line and a space from the other.
+  - Now: the text comes back unchanged, as in Python's `textwrap.dedent`.
+- **`Archive::unzip` into an existing file says it is not a directory.**
+  - Before: `could not extract ok.zip (/work/a.txt)`.
+  - Now: `could not extract ok.zip (not a directory: /work/a.txt)`.
+- **`Proc::captureIn`/`runIn`/`execIn` name a missing working directory.**
+  - Before: `Cannot run program "ls" (in directory "/x") ... No such file or directory`, which blames the program.
+  - Now: `Proc: working directory does not exist: /x` (or `... is not a directory: ...`).
+- **`Archive::zip`/`zipDir` into a missing directory names that directory.**
+  - Before: `could not write nodir/out.zip (nodir/out.zip)`.
+  - Now: `could not write nodir/out.zip (no such directory: /abs/nodir)`, as `gzipFile` already said.
+- **`Archive::zip` refuses two files with the same name before it writes anything.**
+  - Before: it failed midway, left a half-written zip and destroyed any archive already at that path.
+  - Now: `IllegalArgumentException` naming both files; the target is untouched.
+- **`Format::bytes(1048575)` prints `1.0 MB`, not `1024.0 KB`.**
+  - A size just under a unit boundary now rolls into the next unit (likewise `1.0 GB`, `1.0 TB`).
+- **A call to `apply(k: Int?)` in a class implementing `Function[JInteger, _]` reports only E0037.**
+  - Before: E0006 (ambiguous) at the call, then E0037 with the real fix.
+  - Now: just E0037, whose hint says to declare `apply(JInteger)`.
+- **`g(1)` compiles after `if g != null` when `g` is a nullable function value.**
+  - Before: E0070, though `g.call(1)` in the same place compiled.
+  - Now: the null check narrows `g` for a direct call too; an unchecked `g(1)` is still E0070.
+- **A null check no longer narrows a `var` that a lambda assigns.**
+  - Before: `if g != null { clear(); g.call(1) }` compiled, then threw a null error when the lambda `clear` set `g = null`.
+  - Now: E0070, for `g(1)` and `g.call(1)` alike. A `var` a lambda only reads still narrows.
+- **`(1..10).sum()` and `sum()` on any `Iterable` compile.**
+  - Before: E0005, "did you mean: size"; only a `List` had `sum`.
+  - Now: `55`, with the same exact, element-typed sum as a `List`.
+- **A default method inherited from another interface implements a generic slot, even beside an own boxing overload.**
+  - Before: `G[JInteger].n` ran the own `n(x: Int)`.
+  - Now: `H`'s default `n(x: JInteger)` runs, as in Java.
+- **A call through `Iterables::`, `Sets::` or `Maps::` says the class was removed.**
+  - Before: E0003 "add an import", with a guess like `did you mean: Int`.
+  - Now: E0003 says to call the method on the value: `xs.foldl(0, f)`.
+- **`Archive::entries(zip)[0].length()` compiles: `entries` and `unzip` return `List[String]`.**
+  - Before: E0005 "a method applicable for E.length() is not found".
+- **`Show[String]::show` finds `instance Show[java.lang.String]`, and the other way round.**
+  - Before: E0003 "no instance Show[String] is declared", or the name `java_lang_String`.
+  - Now: both spellings name one instance, as they name one type.
+- **A `<-` step of another monad in a `do` block is now E0118.**
+  - Before: `do[Option] { x <- [1, 2]; yield x }` compiled and yielded the List `[1, 2]`.
+  - Now: E0118 at the step; each `do` block works in one monad.
+- **With named arguments, the E0021 nullable hint names the parameter.**
+  - Before: `new P(b = 1, a = s)` said "argument 1 is `String?`", though the header's argument 1 is `Int`.
+  - Now: "argument `a` is `String?`, but the parameter takes a non-null `String`".
+- **A missing type-class instance now says so.**
+  - Before: `E0003 type instance Show[String] is not found. Check spelling or add an import.`, and `Show[Double]::show(1.5)` named the internal class `Show$$Double`.
+  - Now: `E0003 no instance Show[Double] is declared. Declare one: instance Show[Double] { ... }`.
+- **`s?.f(y = 2, x = 1)` calls an extension method with named arguments.**
+  - Before: E0005, although `"q".f(y = 2, x = 1)` compiled.
+  - Now: it binds by name, as the plain call does; a null `s` gives `null` and runs no argument.
+- **W0026 for a record `invariant` names the right file.**
+  - Before: with the record first in its file, the warning named the previous file, or none (`:1:1:`).
+  - Now: it names the file that holds the record.
+- **A closure in a default-argument block shares a `var` that shadows an earlier parameter.**
+  - Before: `s(x: Int, n: Int = { var x = 1; f = () -> { x = x + 10; x }; f(); x })` returned `1`.
+  - Now: it returns `11`, as the same block does in a method body.
+- **`set.find { ... }` is typed `T?`, so an unchecked use is a compile error, not a crash.**
+  - Before: `names.find { n -> n.startsWith("z") }.length()` compiled, then threw on `null`.
+  - Now: E0070 at the call; handle the miss with `?.`, `?:` or an `if` check.
+- **`xs.addAll(strs)` is E0005 when `xs` joins an `ArrayList[Int]` and an `ArrayList[String]`.**
+  - Before: it compiled, then failed with a cast error when the `Int` list was read.
+  - Now: rejected at compile time, like `xs.add("s")` (#3263). `containsAll` and `removeAll` still compile.
+- **`Json::parse` keeps integers beyond `Long` and rejects `1e400`.**
+  - Before: `18446744073709551615` failed with "Invalid number format"; `1e400` became Infinity, then `null` on `stringify`.
+  - Now: the integer is read as a `BigInteger` and round-trips; `1e400` is "Number out of range".
+- **A `foreach` over a value that failed to type no longer reports its loop variable as "not found".**
+  - Before: the real error, then `E0002 local variable r is not found` at each use of `r`.
+  - Now: only the real error.
+- **`(0..<10).step(2)`, `m.toList()` and `arr.toList()` are `pure` inside a `tool`.**
+  - Before: each inferred `unknown`, so the tool needed `requires { unknown }` (E0077).
+  - Now: the prelude's extension methods are in the effect table as `pure`.
+- **A lambda gets its parameter types from a nullable function type (#3318).**
+  - Before: `val n: Function1[Int, Int]? = (x) -> x * 3` was E0052.
+  - Now: it compiles, as it does without the `?`.
+- **`new ArrayList[String]([])` compiles (#3312).**
+  - Before: E0021, because `[]` was typed as `List[Object]`.
+  - Now: `[]` takes its element type from the constructor slot, as it does after `extends`.
+- **`foreach r in db.query(..) { r["name"] }` compiles without annotating the row (#3309).**
+  - Before: E0005 naming a type variable `E`, because `query` returned a raw `List`.
+  - Now: `query` returns `List[Map[String, Object]]` and `queryOne` a `Map[String, Object]?`.
+- **`S::s(Collections::emptyList())` and an unqualified `f(Collections::emptyList())` pick the `List` overload (#3307).**
+  - Before: beside `s(List[String])` and `s(Object)`, both calls ran `s(Object)`.
+  - Now: the factory's element type is taken from the slot, as in Java and as `c.f(..)` already did.
+- **`val x: List[String] = Collections::unmodifiableList(Collections::emptyList())` compiles.**
+  - Before: E0005, or the `Object` overload when passed to `f(List[String])` / `f(Object)`.
+  - Now: the inner factory takes its type argument from the slot, as in Java.
+- **`println(r)` on an `Http.Response` shows its status and body size (#3301).**
+  - Before: `onion.Http$Response@5f7f2382`.
+  - Now: `Http.Response(200, 29 bytes)`, like `Server.Response`.
+- **`a.total(xs = [1, 2])` compiles when `total` is a `[T: Numeric]` method.**
+  - Before: E0000 "type Int is expected, but type T is used"; only the positional call worked.
+  - Now: the named call infers `T` and passes the instance, as the positional call does.
+- **A `null` through `B` no longer throws in a chain `A.f(Int)`, `B.f(Int?)`, `C.f(Int)`.**
+  - Before: `C.f(Int)` took over `B.f(Int?)`, so `b.f(null)` threw in the unboxing bridge.
+  - Now: `b.f(null)` runs `B.f`; `C.f(Int)` still runs for an `Int` call.
+- **`xs.add("s")` on a join of `ArrayList[Int]` and `ArrayList[String]` is now a compile error.**
+  - Before: it compiled, put a String into the `List[Int]`, and crashed later with "invalid type cast".
+  - Now: E0005 at the call; as with Java's `List<?>`, the join still reads, removes and takes `null`.
+- **A named call above a function whose default reads a later `val` compiles (#3261).**
+  - `def a() = b(y = 1, x = 2)` above `val base = 100` and `def b(x: Int, y: Int = base)`.
+  - Before: E0043 "unknown parameter name: y". Now: it binds by name, as when `b` comes first.
+  - Leaving `y` out there is still E0005, now with the hint naming `base`.
+- **A `null` element in a `List[String]` / `Map[_, String]` literal now gets W0012.**
+  - Before: `t(["x", null])` compiled silently, then crashed at the read.
+  - Now: W0012 points at the `null`, as for `val s: String = null`.
+- **`@TailRecursive` warns (W0016) when a tail call goes through another object.**
+  - Before: `return mk().b(n - 1)` or `return next!!.sum2(acc)` compiled silently and could overflow the stack.
+  - Now: W0016 says the call stays an ordinary call, because only calls on `this` become a loop.
+- **Named arguments work on extension methods: `"s".f(y = 1, x = 4)`.**
+  - Before: E0005 "a method applicable for String.f() is not found", in any order.
+  - Now: they bind by name as for a class method, also when the `extension` block comes after the call.
+- **A nullable target type now pins a generic factory's type arguments (#3242).**
+  - Before: `val b: Option[String]? = Option::none()` was E0000 ("`Option[Object]` is used"). A lambda with an early `return null` into such a target got a false W0012.
+  - Now: both compile with no warning, and a lambda ending in an `if`/`select`/`try` is checked against a nullable target too.
+- **A `history` over a method call (`history snap >= old(snap)`) now warns (W0024) at an inherited method that writes a field.**
+  - Before: no warning; the history was broken silently.
+  - Now: W0024 at the inherited writer says the subclass inherits it without overriding it, and suggests the override.
+- **E0077 names an extension on `List[Int -> Int]` as written (#3237).**
+  - Before: `calling List[(int) -> int].shout`.
+  - Now: `calling List[Int -> Int].shout`.
+- **A lambda with an early `return` keeps its inferred type when it holds another such lambda.**
+  - Before: `val f = () -> { val g = () -> { return "a" }; return g() }` then `val s: String = f()` was E0000 "String is expected, but Object is used".
+  - Now: it compiles; `f` returns `String`.
+- **`override def f(k: Int, ...)` over a generic base's `f(k: Int?, ...)` is E0068, as for a non-generic base.**
+  - Before: it compiled, then a `null` through the base threw in the bridge.
+  - Now: E0068; without `override` it is a separate overload and `null` reaches the base method.
+- **A `[T: Trait]` function called with an untyped lambda gets its instance.**
+  - Before: `g { x -> x + 1 }` or `C::k(3) { s -> s + "!" }` compiled, then failed with "null value used".
+  - Now: it runs, as the typed-lambda form `g((x: Int) -> x + 1)` already did.
+- **A `[T: Trait]` extension method takes an untyped trailing lambda.**
+  - Before: `"a".m { x -> x + 1 }` was E0005 ("did you mean: trim"); only `"a".m((x: Int) -> x + 1)` compiled.
+  - Now: both forms compile and pass the instance the lambda's result picks.
+- **`Y += 1` compiles on an inherited `Byte`/`Short`/`Char` static.**
+  - Before: E0000, `Byte` expected but `Int` used.
+  - Now: the result narrows, as it does for the class's own static.
+- **A lambda can read and write an inherited protected field of a Java superclass in another package (#3218).**
+  - Before: `() -> { K++; return K }` in a subclass compiled, then threw `IllegalAccessError`. This held for static fields (`K`, `Base::K = 40`) and instance fields (`inst = inst + 1`).
+  - Now: it runs, as the same lambda does in Java.
+- **An inherited `Base[JInteger].n(x: U)` implements `G[JInteger].n(x: T)` even when the class has its own `n(x: Int)`.**
+  - Before: the call through `G` ran the own `n(Int)`.
+  - Now: the inherited method runs, as in Java.
+- **An inherited `n(x: JInteger)` implements `G[JInteger]`'s `n(x: T)` when the class has no `n` of its own.**
+  - Before: it compiled, then `g.n(4)` threw `AbstractMethodError`.
+  - Now: the class bridges to the inherited method. The other two shapes in #3216 are not covered.
+- **The `.mapError` hint on a `do` block bind appears only for `do[Result]`.**
+  - Before: `do[Option]` and `do[Future]` blocks with a `Result` bind also said "convert with `.mapError`", and the example used names the user never wrote (`q(a)`).
+  - Now: only a `Result` bind whose error type differs gets the hint, with a generic `bind.mapError(toMyError)` example.
+- **`"#{ 1 2 }"` and `"#{ 1; 2 }"` are now syntax errors.**
+  - Before: the leftover `2` was dropped silently and the string printed `1`.
+  - Now: the leftover token is reported. `#{x,5}` is unchanged for now; it is still ignored.
+- **A trailing lambda can follow explicit type arguments: `Comparator::nullsFirst[String] { a, b -> a.compareTo(b) }` (#3200).**
+  - Before: a syntax error at the `{`; only `nullsFirst[String]((a, b) -> ...)` worked.
+  - Now: it is a call with the lambda as its argument, for `Type::m[T]`, `f[T]`, `obj.m[T]`, `obj?.m[T]` and `super.m[T]`.
+- **An inherited `n(x: Int?)` now implements an interface's `n(x: Int)`.**
+  - Before: it compiled, then the call through the interface threw `AbstractMethodError`.
+  - Now: the class gets a bridge, so `i.n(4)` runs the inherited method.
+- **An inherited generic `n(x: T)` from `B[JInteger]` implements an interface's `n(x: JInteger)`.**
+  - Before: it compiled, then `i.n(4)` threw `AbstractMethodError`.
+  - Now: the class gets a bridge to the inherited method.
+- **`def n(x: Int?)` overrides an inherited `n(x: JInteger)`.**
+  - Before: E0000 "type Int is expected, but type Int? is used", pointing at the method name.
+  - Now: it compiles; both parameters are a nullable `java.lang.Integer`.
+- **`class S extends ArrayList[String](List::of(1, 2))` is E0021.**
+  - Before: it compiled, then threw a ClassCastException at the first `get`.
+  - Now: E0021 at the `extends`, as `new ArrayList[String](List::of(1, 2))` already gave.
+- **A list literal takes its element type from a `Collection` or `Iterable` target.**
+  - Before: `val it: Iterable[Object] = ["a"]` was E0000.
+  - Now: it compiles, as `val xs: List[Object] = ["a"]` does.
+- **Two overloads over function types that both default a later parameter compile.**
+  - Before: E0035 on an internal `g$default$2$B` helper.
+  - Now: each overload gets its own default helper.
+- **A `@TailRecursive` group written `= if c { x } else { stmt; f(..) }` no longer overflows the stack (#3164).**
+  - Before: a statement before the tail call left the group unoptimized, with no W0016.
+  - Now: the group runs as a loop, as the `return` form does. A branch that declares a local still gets W0016.
+- **`readText(42)` no longer hints at `Files::readText(...)`.**
+  - Before: E0005 suggested qualifying the call, and the qualified call failed with E0005 again.
+  - Now: the "no longer a default import" hint appears only when a `Files`/`System`/`Http`/`DateTime`/`Runtime` overload takes the arguments.
+- **`foo { v -> v }` calls the accessible overload when the superclass also has a private one.**
+  - Before: E0013 on the inherited private overload.
+  - Now: the public overload is chosen, as for a positional call.
+- **`foo(x = 1)` calls the public `foo(Object)` when the superclass also has a private `foo(Int)`.**
+  - Before: E0013 on the private overload.
+  - Now: the accessible overload is chosen, as for a positional call.
+  - Still open in #3160: the untyped trailing lambda, the two-argument ambiguity and the top-level `log` shapes.
+- **`foo(1, 1)` calls the public `foo(Object, Int)` when the superclass also has a private `foo(Int, Object)`.**
+  - Before: E0006, ambiguous.
+  - Now: the accessible overload is chosen.
+- **A bare `log("x")` calls the top-level `log` when the superclass only has a private `log`.**
+  - Before: E0013 on the inherited private method.
+  - Now: the top-level function is called; E0013 stays when there is none.
+- **E0061 shows `D?` and `List[D]` as written when `D` is an alias (#3159).**
+  - Before: `b has type java.util.Date?`.
+  - Now: `b has type D? (= java.util.Date?)`.
+- **`n?.ap { x -> x + 1 }` compiles when `n` is an `Int?`.**
+  - Before: E0052, "lambda parameter x must specify a type".
+  - Now: the parameter is inferred, as for object receivers.
+- **W0025 is reported when an override reads a field named like the base's parameter.**
+  - Before: `override def f(x: Int): Int { return k }` got no warning if the base was `f(k: Int) ... ensures result >= 0` and `k` was also a field.
+  - Now: the warning appears, as it does when the field has another name.
+- **`sum(arr)` with an `Int[]` no longer hints `Stats::sum(...)` (#3133).**
+  - Before: the hint named `Stats::sum`, and following it gave another E0005.
+  - Now: no hint, since no `Stats::sum` takes an array.
+- **`sum(xs)` with `xs: List[String]` no longer hints `Stats::sum`.**
+  - Before: the hint, but `Stats::sum(xs)` then fails (E0005), since `sum` needs numbers.
+  - Now: no hint when the list's element type breaks the parameter's bound.
+- **E0021's nullable hint matches named arguments to parameters by name (#3132).**
+  - Before: `new P(b = s, a = o)` blamed `s` (argument 1) though `b` takes `Object?`.
+  - Now: the hint names the parameter the value goes to, or is omitted.
+- **The List-to-varargs hint also names a nullable fixed argument (#3125).**
+  - Before: `new K().f(n, xs)` with `n: Int?` and `xs: List[String]?`: following the hint left a second E0005 with no hint.
+  - Now: the first error also says argument 1 is `Int?` and how to fix it.
+- **A bare non-monad statement in a `do` block gets a do-block message.**
+  - Before: `42` between two binds said `E0005 a method applicable for Int.bind() is not found`.
+  - Now: "a do block statement must be `x <- expr` or a value of the monad, but this one is Int", with the `yield { ... }` hint.
+- **`y <- 42` in a `do` block names the do block, not a `bind` call.**
+  - Before: `[E0005]` on `Int.bind()` (or `map`), names the user never wrote.
+  - Now: "the right side of `<-` in a do block must be a value of the monad, but this one is Int."
+- **A `void` value on the right of `<-` in a `do` block names the do block (#3124).**
+  - Before: `[E0040] cannot call method bind on primitive type void.`
+  - Now: `the right side of `<-` in a do block must be a value of the monad, but this one is void.`
+- **A null record in `val (a, b) = ...` or `copy(..)` no longer names `symbol#0`.**
+  - Before: `null value used: Cannot invoke "P.a()" because "symbol#0" is null`.
+  - Now: `null value used: Cannot invoke "P.a()"`, at the right line.
+- **`new A((s) -> s + "!")` compiles when `A` has constructors over `Function1` and `java.util.function.Function`.**
+  - Before: E0022, ambiguous; a method with the same overloads already picked `Function1`.
+  - Now: the constructor takes `Function1` too.
+- **A class that meets a bound compiles when it is declared below the code that names it.**
+  - Before: `def f[U extends Box[MyNum2]]`, a `Box[MyNum2]` field or `extends Box[MyNum2]` was E0000 when `MyNum2 extends Number` came later in the file.
+  - Now: declaration order no longer matters.
+- **`instance Show[java.util.Date]` and `instance Show[java.sql.Date]` compile together.**
+  - Before: E0097 (or E0008 across two files), because both lowered to one class name.
+  - Now: each is its own instance, and each call reaches the right one.
+- **A `var` declared inside a block default argument can be assigned.**
+  - Before: `def t(n: Int = { var a = 0; a = 5; a })` gave E0036 "cannot assign to val a".
+  - Now: it compiles and `t()` is `5`, as in a method body.
+- **E0008 names both files when a class is listed after a script of the same container name.**
+  - Before: `onionc e2/y.on j1/y.on` (a script, then `class yMain`) gave a bare "duplicated class yMain".
+  - Now: the note names `e2/y.on` and `j1/y.on`, as it does with the files in the other order.
+- **`Text::wrap` no longer splits a Korean word.**
+  - Before: `Text::wrap("나는 학교에 갑니다", 10)` gave `["나는 학교", "에 갑니다"]`.
+  - Now: `["나는", "학교에", "갑니다"]`. Korean breaks only at spaces; Japanese and Chinese are unchanged.
+- **A cyclic `conforms` now reports only E0016.**
+  - Before: a correct call `i.b()` across the cycle also got E0005 with `did you mean: a`, and `val j: J = i` got E0000.
+  - Now: those follow-on errors are gone; fix the cycle and the call compiles.
+- **`k()` on a function-valued field compiles inside a top-level `def` or `static def` (#3043).**
+  - Before: E0005 with a hint to drop the parentheses.
+  - Now: the call runs, as `k.call()` already did. Instance fields in a `static def` are still rejected.
+- **`printable` is false for a NaN or infinite component of a YAML shape value.**
+  - Before: `printable` said true, then `print` threw.
+  - Now: `printable` is false whenever `print` would throw.
+- **A type mismatch inside an untyped trailing lambda passed to an E0084 extension name is reported.**
+  - Before: only E0084 showed; the `E0000` inside `"a".p { x -> val s: String = 3; x }` appeared after fixing it.
+  - Now: both are reported at once.
+- **`class P(s: String) extends V[String](s, s)` compiles when `V` has a `def this(xs: T...)` constructor.**
+  - Before: E0021, though `new V[String](s, s)` compiled.
+  - Now: the trailing arguments are spread into the array, as `new` does.
+- **`Yaml::parse` rejects a repeated key.**
+  - Before: `a: 1` then `a: 2` read as `{a=2}`, with no error.
+  - Now: `YamlParseException` names the key and its line. `Json::parse` still keeps the last value (RFC 8259 leaves it open).
+- **`w2(x, y)` compiles for `w2[B, T extends B]` when the caller passes its own `X` and `Y extends X`.**
+  - Before: E0005, "a function applicable for w2(X, Y) is not found".
+  - Now: the call is accepted; an unrelated type variable is still rejected.
+- **`p.f("a", "b")` picks the most specific accessible overload when a private one ties with a public one.**
+  - Before: E0006, ambiguous with the private `f(String, Object)`.
+  - Now: `f(Object, String)` is called, as in Java.
+- **`a?.append(b)` compiles for a `StringBuilder? a` and a `StringBuilder b`.**
+  - Before: E0013, because the most specific `append` is not accessible.
+  - Now: it takes the public overload, as `a.append(b)` does.
+- **`P::f("x")` calls the public `f(Object)` when `f(String)` is private.**
+  - Before: E0013, because the private `f(String)` was picked first.
+  - Now: only overloads the caller may name are considered, as in Java. Safe calls (`a?.m(..)`) are not covered yet.
+- **An override that only calls `super.inc()` gets W0024 under a subclass `history n >= old(n)`.**
+  - Before: clean build, although `n = n + 1` can overflow.
+  - Now: W0024 says the history is not checked for it.
+- **E0106 underlines the call that reaches an impure override, not an earlier pure call of the same name.**
+  - Before: `requires q.add(1) > 0 && p.add(1) > 0` blamed the pure `q.add(1)` when `p.add` can run `R.add`.
+  - Now: it points at `p.add(1)`.
+- **`dec(Int)` in a subclass no longer hides an inherited `dec(JInteger)` from a `history` check.**
+  - Before: the two counted as one method, so a history broken by `Base.dec` was not reported.
+  - Now: they are overloads, and the inherited one gets E0109 or W0024.
+- **`new Box(1, 2, 3)` infers `T` for a `def this(xs: T...)` constructor.**
+  - Before: E0066 raw type; only `new Box[Int](1, 2, 3)` worked.
+  - Now: `T` is inferred from the spread arguments, as for a generic varargs method.
+- **`new W("a", "b")` picks `W(String...)` over `W(Object...)`.**
+  - Before: E0022, ambiguous; a varargs method already picked the more specific overload.
+  - Now: the constructor does too.
+- **`G::f[Cat](new Cat())` is rejected when `f[C extends Animal[C]]` and `Cat` is an `Animal[Dog]`.**
+  - Before: it compiled, then threw `ClassCastException` at a line with no cast.
+  - Now: E0000 at the call, as javac reports it.
+- **`new H[Comparable[String]]()` is rejected when `H[A extends Comparable[A]]`.**
+  - Before: it compiled, because an applied interface argument was checked against the F-bound by erasure.
+  - Now: E0000, as javac reports it; `H[String]` still compiles.
+- **`c.f(Collections::emptyList())` picks `f(List[T])` over `f(Object)`, as Java does (qualified instance calls).**
+  - Before: `f(Object)` was chosen silently.
+  - Now: the factory's element type comes from the parameter, so `f(List[T])` is chosen.
+  - Static and unqualified calls still pick `f(Object)`; tracked in #3307.
+- **`m[1]` finds the entry when `m` is a `Map[Long, V]`.**
+  - Before: it compiled, then returned `null`, because the `Int` index never equals a `Long` key.
+  - Now: the index is widened to the key type, as `val k: Long = 1` does.
+- **A top-level `val` with a literal value reads that value from a class in another file's run.**
+  - Before: `val k = 5` in `A.on` read as `0` when `B.on` was the entry point.
+  - Now: `5`. A non-literal `val` is still set only when its own script runs.
+- **`class B extends A(b = f(), a = g())` runs `f()` before `g()`.**
+  - Before: arguments ran in the parameter order of `A`.
+  - Now: they run as written, like `new A(b = f(), a = g())`.
+- **An interface's `history` is enforced on its implementations under `--contracts runtime`.**
+  - Before: `setX(2)` after `setX(7)` broke `x() >= old(x())` with no error.
+  - Now: it throws `onion.ContractViolation`, as a class's own `history` does.
+- **`n(x: Object)` beside `n(x: String)` in a class that conforms to `G[String]` is rejected.**
+  - Before: it compiled, and `g.n("a")` ran the wrong method.
+  - Now: E0035 (erased signature collision), as javac's name clash.
+- **A default argument of a class read from `-classpath` or a jar can be omitted.**
+  - Before: `p.f()` against a compiled `def f(n: Int = 5)` was E0005 (the hint named `f$default$1`).
+  - Now: the call compiles and uses the default. Constructor defaults and named arguments of such a class still need the sources.
+- **A method of a class read from a class file takes named arguments.**
+  - Before: `c.total(y = 2, x = 3)` on a precompiled Onion class was an error (parameters were `arg0`, `arg1`).
+  - Now: Onion writes the parameter names (`MethodParameters`) and the reader uses them. A constructor of such a class still takes positional arguments only.
+- **A closed predicate that reads a top-level `val` is no longer called false at build time.**
+  - Before: E0113, because the build saw the `val` uninitialised.
+  - Now: the build skips it with a "did not run" warning.
+- **A json-shape record whose file imports its own `String` now gets E0061, not E0021.**
+  - Before: E0021 about a generated constructor.
+  - Now: E0061 at the component that uses another file's `String` alias.
+- **Assigning a plain constructor parameter in a method now says to declare it `var`.**
+  - Before: E0002 `local variable x is not found` with no hint (only a read had one).
+  - Now: the same hint as for a read.
+- **`def this(cap: Int): super(...)` gets a hint to use the `extends` clause.**
+  - Before: `Syntax error. Encountered "super", but expecting "this"`.
+  - Now: the same error plus a hint showing `class Sub(x: Int) extends Base(x)`.
+- **E0006 shows a function type as `(Object) -> Object` and an extension as `extension String`.**
+  - Before: `Function1[Object, Object]` and the internal `Extension.String`.
+  - Now: the form a program writes.
+- **The E0006 for two overloads in different `extension` blocks now suggests only the fix that applies: rename one.**
+  - Before: it also advised an exact-type argument (`5L`) and a typed `Callable` lambda, which change nothing there.
+  - Now: only the rename hint, in English and Japanese.
+- **`-c` on a `Char` is an `Int`, as in Java.**
+  - Before: typed `Char` but held -97, so `println(-c)` crashed while boxing.
+  - Now: `-c` and `+c` are `Int`; `val d: Char = -c` is a type error.
+- **A bare `greet` inside a static method calls the zero-arg static `greet()`.**
+  - Before: E0002 `local variable greet is not found`, though `greet()` worked.
+  - Now: both spellings call the static sibling.
+- **`c?.greet` on a static method is a compile error, as `c?.greet()` already is.**
+  - Before: it compiled, then failed at run time with `IncompatibleClassChangeError`.
+  - Now: the compiler rejects it.
+- **`extension List` and `extension java.util.List` in one file are now a duplicate block (E0102).**
+  - Before: two blocks registered, and every call failed with E0006 plus a misleading E0005.
+  - Now: the second block is rejected at its declaration, as for the same spelling twice.
+- **A nullable type (`T?`) survives separate compilation.**
+  - Before: a class read back from its class file lost the `?` of a return type, a field
+    and a type argument, so `Lib::maybe("a").length()` compiled and could throw
+    `NullPointerException`.
+  - Now: it is E0070, as in one compilation. The class file records the type in an
+    `OnionSignature` attribute; recompile a library to get it.
+
+### Documentation
+
+- **Samples and guides call collection methods on the value (#3320).**
+  - Before: `Colls::toList(args)`, `Colls::mutableListOf(3, 1, 2)`, `Maps::countBy(words) { ... }`.
+  - Now: `args.toList`, `[3, 1, 2]`, `words.countBy { ... }`.
+  - The collections guide no longer presents `Colls::map(xs, f)` as an alternative spelling.
+
 ## [0.168.0] - 2026-12-04
 
 ### Breaking

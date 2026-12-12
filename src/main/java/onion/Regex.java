@@ -150,7 +150,7 @@ public final class Regex {
         if (input == null) return "";
         if (pattern == null || replacement == null) return input;
         try {
-            return input.replaceAll(pattern, replacement);
+            return replaceAll("replace", compile("replace", pattern), input, replacement);
         } catch (PatternSyntaxException e) {
             throw invalidPattern("replace", pattern, e);
         }
@@ -163,7 +163,7 @@ public final class Regex {
         if (input == null) return "";
         if (pattern == null || replacement == null) return input;
         try {
-            return input.replaceFirst(pattern, replacement);
+            return replaceOnce("replaceFirst", compile("replaceFirst", pattern), input, replacement);
         } catch (PatternSyntaxException e) {
             throw invalidPattern("replaceFirst", pattern, e);
         }
@@ -276,13 +276,13 @@ public final class Regex {
     public static String replace(String input, Pattern pattern, String replacement) {
         if (input == null) return "";
         if (pattern == null || replacement == null) return input;
-        return pattern.matcher(input).replaceAll(replacement);
+        return replaceAll("replace", pattern, input, replacement);
     }
 
     public static String replaceFirst(String input, Pattern pattern, String replacement) {
         if (input == null) return "";
         if (pattern == null || replacement == null) return input;
-        return pattern.matcher(input).replaceFirst(replacement);
+        return replaceOnce("replaceFirst", pattern, input, replacement);
     }
 
     public static List<String> split(String input, Pattern pattern) {
@@ -317,6 +317,32 @@ public final class Regex {
         } catch (PatternSyntaxException e) {
             throw invalidPattern(caller, pattern, e);
         }
+    }
+
+    private static String replaceAll(String caller, Pattern pattern, String input, String replacement) {
+        try {
+            return pattern.matcher(input).replaceAll(replacement);
+        } catch (IllegalArgumentException | IndexOutOfBoundsException e) {
+            throw invalidReplacement(caller, replacement, e);
+        }
+    }
+
+    private static String replaceOnce(String caller, Pattern pattern, String input, String replacement) {
+        try {
+            return pattern.matcher(input).replaceFirst(replacement);
+        } catch (IllegalArgumentException | IndexOutOfBoundsException e) {
+            throw invalidReplacement(caller, replacement, e);
+        }
+    }
+
+    /**
+     * A replacement string with a bad {@code $} group reference or a trailing backslash: names
+     * the Onion function and the literal-dollar escape instead of leaking the JDK's message.
+     */
+    private static IllegalArgumentException invalidReplacement(String caller, String replacement, RuntimeException e) {
+        return new IllegalArgumentException(
+            "Regex::" + caller + ": invalid replacement \"" + replacement + "\" (" + e.getMessage()
+                + "); $1, $2, ... insert groups, and a literal $ is written \\\\$ in an Onion string", e);
     }
 
     private static IllegalArgumentException invalidPattern(String caller, String pattern, PatternSyntaxException e) {

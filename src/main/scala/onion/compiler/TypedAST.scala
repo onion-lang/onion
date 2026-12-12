@@ -2064,7 +2064,13 @@ object TypedAST {
         // nullable types too, so S? is a valid instantiation when S fits
         // the bound
         case (tv: TypedAST.TypeVariableType, r: TypedAST.NullableType) if tv.acceptsNullable =>
-          return isSuperType(tv.upperBound, r.innerType)
+          return isSuperType(tv.upperBound, r.innerType) || (r.innerType match
+            // `Int?` (a `List[Int?]`'s element) holds a boxed Integer, which an unbounded T
+            // takes: without this no generic extension applied to a `List[Int?]`.
+            case bt: TypedAST.BasicType => bt != TypedAST.BasicType.VOID && (tv.upperBound match
+              case ct: TypedAST.ClassType => ct.name == "java.lang.Object"
+              case _ => false)
+            case _ => false)
         // T ← T? : NOT allowed (requires explicit unwrap)
         case (_, _: TypedAST.NullableType) =>
           return false

@@ -188,6 +188,10 @@ class SemanticErrorReporter(threshold: Int) {
         // `Proc.Result`'s exit code is `status()`; Kotlin/Node say `exitCode`, Java `exitValue`,
         // Python `returncode`, Ruby `exitstatus`. Name similarity reaches none of them (#3554).
         Some(format(message("suggestion.didYouMean"), Seq("status")))
+      } else if (!calledStatically && foreignMemberName(targetType, name).isDefined) {
+        // Java's `BlockingQueue`/`ExecutorService` names on `Concurrent`'s channel and pool:
+        // similarity answered `take()` with `size` and `shutdown()` with nothing (#3556).
+        Some(format(message("suggestion.didYouMean"), Seq(foreignMemberName(targetType, name).get)))
       } else if (sameName.nonEmpty) {
         val signatures = sameName.take(3).map { m =>
           s"${m.name}(${shownArguments(m).map(typeName).mkString(", ")})"
@@ -504,6 +508,17 @@ class SemanticErrorReporter(threshold: Int) {
   /** Other languages' names for a finished process's exit code; `Proc.Result` calls it `status`. */
   private val ForeignExitCodeNames: Set[String] =
     Set("exitCode", "exitValue", "returncode", "returnCode", "exitStatus", "exitstatus")
+
+  /** Other libraries' method names, per runtime class, mapped to the Onion method that does that job. */
+  private val ForeignMemberNames: Map[String, Map[String, String]] = Map(
+    "onion.Concurrent$Channel" -> Map("take" -> "receive", "poll" -> "receiveTimeout", "put" -> "send", "offer" -> "trySend"),
+    "onion.Concurrent$Pool" -> Map("shutdown" -> "close", "shutdownNow" -> "close", "execute" -> "submit")
+  )
+
+  private def foreignMemberName(t: TypedAST.Type, name: String): Option[String] = t match
+    case n: TypedAST.NullableType => foreignMemberName(n.innerType, name)
+    case ct: TypedAST.ClassType => ForeignMemberNames.get(rawOf(ct).name).flatMap(_.get(name))
+    case _ => None
 
   private def isProcResultType(t: TypedAST.Type): Boolean = t match
     case n: TypedAST.NullableType => isProcResultType(n.innerType)

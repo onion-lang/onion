@@ -184,6 +184,10 @@ class SemanticErrorReporter(threshold: Int) {
         // name. Ahead of the same-name branch, which would otherwise answer `s.format(3)` with
         // the static `String.format` an instance call cannot reach.
         Some(format(message("suggestion.didYouMean"), Seq(ForeignStringNames(name))))
+      } else if (!calledStatically && argTypes.isEmpty && ForeignExitCodeNames.contains(name) && isProcResultType(targetType)) {
+        // `Proc.Result`'s exit code is `status()`; Kotlin/Node say `exitCode`, Java `exitValue`,
+        // Python `returncode`, Ruby `exitstatus`. Name similarity reaches none of them (#3554).
+        Some(format(message("suggestion.didYouMean"), Seq("status")))
       } else if (sameName.nonEmpty) {
         val signatures = sameName.take(3).map { m =>
           s"${m.name}(${shownArguments(m).map(typeName).mkString(", ")})"
@@ -496,6 +500,15 @@ class SemanticErrorReporter(threshold: Int) {
     "includes" -> "contains",
     "title" -> "capitalizeWords"
   )
+
+  /** Other languages' names for a finished process's exit code; `Proc.Result` calls it `status`. */
+  private val ForeignExitCodeNames: Set[String] =
+    Set("exitCode", "exitValue", "returncode", "returnCode", "exitStatus", "exitstatus")
+
+  private def isProcResultType(t: TypedAST.Type): Boolean = t match
+    case n: TypedAST.NullableType => isProcResultType(n.innerType)
+    case ct: TypedAST.ClassType => rawOf(ct).name == "onion.Proc$Result"
+    case _ => false
 
   private def isStringType(t: TypedAST.Type): Boolean = t match
     case n: TypedAST.NullableType => isStringType(n.innerType)

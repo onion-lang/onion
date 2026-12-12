@@ -119,8 +119,7 @@ class WarningReporter(
 
   def platformUnboxing(location: Location, boxedTypeName: String, primitiveTypeName: String): Unit = {
     report(WarningCategory.PlatformUnboxing, location,
-      s"boxed value of type '$boxedTypeName' is implicitly unboxed to non-null '$primitiveTypeName'; " +
-        s"if the platform value can be null (e.g. a missing Json key), this throws a NullPointerException at runtime")
+      onion.compiler.toolbox.Message("warning.W0015", boxedTypeName, primitiveTypeName))
   }
 
   def discardedBuilderResult(location: Location, className: String, methodName: String): Unit = {

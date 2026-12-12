@@ -45,7 +45,7 @@ private[compiler] final class MethodBodySupport(
     // each is a claim that nothing checked.
     if (method.annotations.contains("Trusted") && (requires.nonEmpty || ensures.nonEmpty))
       bodyContext.warningReporter.report(WarningCategory.ContractTrusted, block.location,
-        s"the contract of '${method.name}' is trusted, not verified: its body is not checked, and callers rely on it")
+        onion.compiler.toolbox.Message("warning.W0027", method.name))
     val definition = method.classType match { case d: ClassDefinition => Some(d); case _ => None }
     val classClauses = definition.exists(d => d.invariantSources.nonEmpty || d.historySources.nonEmpty || inheritedHistorySources(d).nonEmpty)
     // A public instance method of a class with an `invariant` or a `history` is a place where it must
@@ -56,7 +56,7 @@ private[compiler] final class MethodBodySupport(
     val splitGuards = bodyContext.contractMode == ContractMode.Runtime && needsGuard &&
       (ensures.isEmpty || method.postconditions.size == ensures.size) && refusal.isEmpty
     if (bodyContext.contractMode == ContractMode.Runtime && needsGuard && !splitGuards)
-      warnNotGuarded(method, block, refusal.getOrElse("the clause could not be typed"))
+      warnNotGuarded(method, block, refusal.getOrElse(onion.compiler.toolbox.Message("warning.W0026.untyped")))
     // With an `ensures` the body moves to `m$body` and `m` becomes the guard; otherwise a `requires`
     // is guarded in place at the top of the body.
     val guarded = if (splitGuards) translated else withRequiresGuards(method, requires, translated)
@@ -104,7 +104,7 @@ private[compiler] final class MethodBodySupport(
   private def warnNotGuarded(method: MethodDefinition, at: AST.Node, why: String): Unit =
     bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
     bodyContext.warningReporter.report(WarningCategory.ContractNotEnforced, at.location,
-      s"the contract of '${method.name}' is not enforced at run time: $why")
+      onion.compiler.toolbox.Message("warning.W0026", method.name, why))
 
   /**
    * The body keeps `context`'s frame and becomes the private method `name$body`. The method itself
@@ -677,7 +677,7 @@ private[compiler] final class MethodBodySupport(
         if (containsReturn(block)) {
           bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
           bodyContext.warningReporter.report(WarningCategory.ContractNotEnforced, block.location,
-            s"the invariant of '${d.name}' is not checked when the object is built: the constructor has a return of its own")
+            onion.compiler.toolbox.Message("warning.W0026.constructorReturn", d.name))
           body
         } else {
           val guards = d.invariants.zip(d.invariantSources).map { case (t, s) =>

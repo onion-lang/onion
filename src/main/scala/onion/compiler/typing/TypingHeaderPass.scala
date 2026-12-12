@@ -102,7 +102,7 @@ final class TypingHeaderPass(private val typing: Typing, private val unitContext
       if (pkg.nonEmpty && !declared && !typing.table_.packageExistsOnClasspath(pkg)) {
         typing.warningReporter_.setSourceFile(unit.sourceFile)
         typing.warningReporter_.report(WarningCategory.UnknownImportPackage, unit.imports.location,
-          s"the wildcard import `$pkg.*` names a package that holds no class: check the spelling, or the classpath")
+          onion.compiler.toolbox.Message("warning.W0031", pkg))
       }
     }
     for ((_, writtenName) <- unit.imports.staticImports)

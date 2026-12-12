@@ -62,10 +62,8 @@ final class EnsuresVerifyPass(
         case HistoryProver.Counterexample(before) =>
           val shown = before.toSeq.sortBy(_._1).map { case (k, v) => s"$k = $v" }.mkString(", ")
           // No bindings means the body breaks the ensures for any input (#3265).
-          val when = if (shown.isEmpty) "for every call" else s"for example when $shown"
-          report(unit.sourceFile, m.location,
-            s"'${m.name}' can break its ensures: $when. " +
-              "Strengthen its requires or an invariant, weaken the ensures, or fix the body")
+                    report(unit.sourceFile, m.location,
+            if (shown.isEmpty) onion.compiler.toolbox.Message("warning.W0028.everyCall", m.name) else onion.compiler.toolbox.Message("warning.W0028", m.name, shown))
         case HistoryProver.Unsupported =>
       }
     }

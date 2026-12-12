@@ -27,4 +27,36 @@ class WarningLocalizationSpec extends AnyFunSpec {
       assert(expected.contains("'java.lang.Integer'"))
     }
   }
+
+  describe("every warning text (#3542)") {
+    import scala.jdk.CollectionConverters.*
+    val keys = en.keySet().asScala.filter(_.matches("warning\\.W\\d{4}.*")).toSeq.sorted
+
+    it("covers the warnings reported by the compiler") {
+      for (code <- Seq("W0001", "W0003", "W0013", "W0014.one", "W0016.lone", "W0020", "W0026", "W0027", "W0028", "W0031", "W0032", "W0033"))
+        assert(keys.contains("warning." + code), code)
+    }
+
+    it("has a Japanese text for each English one") {
+      for (k <- keys) {
+        assert(ja.keySet().contains(k), k)
+        assert(en.getString(k) != ja.getString(k), k)
+      }
+    }
+
+    it("keeps the English wording the compiler printed before") {
+      val r = new onion.compiler.WarningReporter()
+      r.suspiciousInterpolation(null, "${x}")
+      r.discardedTopLevelStatements(null, 1000)
+      r.extensionMethodShadowed(null, "String", "trim", 0)
+      val ms = r.getWarnings.map(_.message)
+      if (onion.compiler.toolbox.Message.language != "ja") {
+        assert(ms(0) == "'${x}' looks like shell/Kotlin-style interpolation but is emitted literally; Onion interpolates with '#{expr}'")
+        assert(ms(1).startsWith("1000 top-level statements are ignored"))
+        assert(ms(2).startsWith("extension method 'trim' (0-arg) on 'String'"))
+      } else {
+        assert(ms(0).contains("'#{expr}'") && ms(1).contains("1000"))
+      }
+    }
+  }
 }

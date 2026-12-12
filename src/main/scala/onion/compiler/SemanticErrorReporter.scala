@@ -138,7 +138,9 @@ class SemanticErrorReporter(threshold: Int) {
     val targetType = items(0).asInstanceOf[TypedAST.Type]
     val name = asString(items(1))
     val argTypes = asTypeArray(items(2))
-    val args = typeNames(argTypes)
+    // Set only where the arguments were not all typed (a lambda or named argument, #3538):
+    // the display form of the argument list; `argTypes` is then empty and drives no hint.
+    val args = if (items.length > 10 && items(10) != null) asString(items(10)) else typeNames(argTypes)
     // Set only by an actually-unqualified call (UnqualifiedMethodCallSupport); every
     // other report site omits it, defaulting to false -- see FormerDefaultImportLookup.
     val isUnqualifiedCall = items.length > 3 && items(3) == java.lang.Boolean.TRUE

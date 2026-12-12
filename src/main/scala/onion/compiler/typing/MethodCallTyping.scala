@@ -321,9 +321,13 @@ final class MethodCallTyping(
     argTypes: Array[Type],
     isUnqualifiedCall: Boolean = false,
     extensionReceiverHint: ObjectType = null,
-    calledStatically: Boolean = false
+    calledStatically: Boolean = false,
+    argDisplay: String = null
   ): Unit =
-    methodCallReportingSupport.reportMethodNotFound(node, targetType, name, argTypes, isUnqualifiedCall, extensionReceiverHint, calledStatically)
+    methodCallReportingSupport.reportMethodNotFound(node, targetType, name, argTypes, isUnqualifiedCall, extensionReceiverHint, calledStatically, argDisplay)
+
+  private[typing] def untypedArgumentDisplay(args: List[AST.Expression], pretyped: java.util.IdentityHashMap[AST.Expression, Term]): String =
+    methodCallReportingSupport.untypedArgumentDisplay(args, pretyped)
 
   /** Error count so far; a checkpoint before typing a trailing-closure body and a
    *  comparison after tells whether the body itself reported an error, so a

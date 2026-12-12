@@ -287,7 +287,7 @@ record Person(name: String, age: Int) {
 ```
 
 この場合、成分名が文書のキーになります。キーの欠落は defect です
-（`derive!(Json)` は非null フィールドに `null` が入ったレコードを構築してしまいます）。
+（`derive!(Json)` の `fromJson` は、レコード全体として `null` を返します）。
 型の不一致も defect で、文書が壊れている場合は失敗した行を報告します——
 `Json.JsonParseException` が持っていて `derive!` の経路が捨てていた位置情報です。
 未知のフォーマット名は **E0076** です。
@@ -364,7 +364,8 @@ static メソッドと同名のアクセサは常に共存できるので、ど�
 
 `from-R?` メソッドは、パース失敗または型変換エラー時に `null` を返し、例外は投げません。
 `to-R` メソッドは整形式の文字列を生成します。ただし `toYaml` は、NaN または無限大の成分があると `IllegalArgumentException` を投げます。YAML ではそれを読み戻せないためです。
-スカラー成分に対してはラウンドトリップが成立します: `fromJson(toJson(v)) == v`。
+`toJson` はこの場合も例外を投げず、その成分を `null` と書きます。その結果を `fromJson` で読むと `null` が返ります。
+有限の値を持つスカラー成分に対しては、ラウンドトリップが成立します: `fromJson(toJson(v)) == v`。
 
 サポートされるコンポーネント型は8つのスカラー primitive です: `String`、`Int`、
 `Long`、`Double`、`Float`、`Boolean`、`Short`、`Byte`。それ以外の型の成分は **E0062** です。

@@ -301,7 +301,7 @@ record Person(name: String, age: Int) {
 ```
 
 Here the component names are the document keys. A missing key is a defect
-(`derive!(Json)` builds a record with a `null` non-nullable field instead), a
+(`derive!(Json)`'s `fromJson` returns `null` for the whole record instead), a
 wrongly-typed value is a defect, and a malformed document reports the line it
 failed on — the position `Json.JsonParseException` carries and the `derive!`
 path discards. An unrecognised format name is **E0076**.
@@ -387,7 +387,9 @@ in the stdlib — the macro itself does not change.
 `from-R?` methods return `null` on parse failure or a type-conversion error;
 they never throw. `to-R` methods produce a well-formed string, except that `toYaml`
 throws `IllegalArgumentException` for a NaN or infinite component, which YAML cannot read back.
-Round-trips hold for scalar components: `fromJson(toJson(v)) == v`.
+`toJson` does not throw there: it writes `null` for that component, and `fromJson` of the
+result returns `null`. Round-trips hold for scalar components with finite values:
+`fromJson(toJson(v)) == v`.
 
 Supported component types are the eight scalar primitives: `String`, `Int`,
 `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`. A component of any

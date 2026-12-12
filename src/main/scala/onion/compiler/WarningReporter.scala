@@ -124,8 +124,7 @@ class WarningReporter(
 
   def discardedBuilderResult(location: Location, className: String, methodName: String): Unit = {
     report(WarningCategory.DiscardedBuilderResult, location,
-      s"the result of '$className.$methodName' is discarded; '$className' is immutable, so this call has no effect " +
-        s"(use the returned value, e.g. 'val r = x.$methodName(...)')")
+      onion.compiler.toolbox.Message("warning.W0019", className, methodName))
   }
 
   def extensionMethodShadowed(location: Location, receiverName: String, methodName: String, arity: Int): Unit = {

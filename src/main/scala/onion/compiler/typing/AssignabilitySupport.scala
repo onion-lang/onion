@@ -356,6 +356,7 @@ private[compiler] final class AssignabilitySupport(
           case b: StatementBlock => b.statements.forall(assignsOnlyNonNull(_, ref))
           case ifs: IfStatement =>
             assignsOnlyNonNull(ifs.thenStatement, ref) && assignsOnlyNonNull(ifs.elseStatement, ref)
+          case _: VerifierResultInit => true
           case e: ExpressionActionStatement =>
             e.term match {
               case set: SetLocal if set.index == ref.index && set.frame == ref.frame => knownNonNullBoxed(set.value)

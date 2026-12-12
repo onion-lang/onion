@@ -59,4 +59,20 @@ class WarningLocalizationSpec extends AnyFunSpec {
       }
     }
   }
+
+  describe("W0019 discarded builder result") {
+    it("has an English and a Japanese text") {
+      assert(en.containsKey("warning.W0019"))
+      assert(ja.keySet().contains("warning.W0019"))
+      assert(en.getString("warning.W0019") != ja.getString("warning.W0019"))
+    }
+
+    it("is the text the compiler reports") {
+      val reporter = new onion.compiler.WarningReporter()
+      reporter.discardedBuilderResult(null, "Http.Request", "header")
+      val expected = onion.compiler.toolbox.Message("warning.W0019", "Http.Request", "header")
+      assert(reporter.getWarnings.map(_.message) == Seq(expected))
+      assert(expected.contains("'Http.Request.header'"))
+    }
+  }
 }

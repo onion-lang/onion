@@ -8,6 +8,7 @@
 package onion.compiler
 
 import scala.collection.mutable.Buffer
+import onion.compiler.toolbox.{Message => M}
 
 /**
  * Collects and manages compiler warnings.
@@ -53,68 +54,68 @@ class WarningReporter(
   // Convenience methods for each warning category
 
   def unusedVariable(location: Location, name: String): Unit = {
-    report(WarningCategory.UnusedVariable, location, s"unused variable '$name'")
+    report(WarningCategory.UnusedVariable, location, M("warning.W0001", name))
   }
 
   def unusedImport(location: Location, importName: String): Unit = {
-    report(WarningCategory.UnusedImport, location, s"unused import '$importName'")
+    report(WarningCategory.UnusedImport, location, M("warning.W0002", importName))
   }
 
   def unreachableCode(location: Location): Unit = {
-    report(WarningCategory.UnreachableCode, location, "unreachable code")
+    report(WarningCategory.UnreachableCode, location, M("warning.W0003"))
   }
 
   def deprecatedFeature(location: Location, feature: String, alternative: Option[String] = None): Unit = {
     val msg = alternative match {
-      case Some(alt) => s"'$feature' is deprecated, use '$alt' instead"
-      case None => s"'$feature' is deprecated"
+      case Some(alt) => M("warning.W0004", feature, alt)
+      case None => M("warning.W0004.noAlternative", feature)
     }
     report(WarningCategory.DeprecatedFeature, location, msg)
   }
 
   def shadowedVariable(location: Location, name: String, originalLocation: Location): Unit = {
-    val origLoc = if (originalLocation != null) s" (originally at line ${originalLocation.line})" else ""
-    report(WarningCategory.ShadowedVariable, location, s"variable '$name' shadows outer variable$origLoc")
+    val origLoc = if (originalLocation != null) M("warning.W0005.original", originalLocation.line.toString) else ""
+    report(WarningCategory.ShadowedVariable, location, M("warning.W0005", name, origLoc))
   }
 
   def unusedParameter(location: Location, name: String): Unit = {
-    report(WarningCategory.UnusedParameter, location, s"unused parameter '$name'")
+    report(WarningCategory.UnusedParameter, location, M("warning.W0006", name))
   }
 
   def emptyBlock(location: Location, blockType: String): Unit = {
-    report(WarningCategory.EmptyBlock, location, s"empty $blockType block")
+    report(WarningCategory.EmptyBlock, location, M("warning.W0007", blockType))
   }
 
   def redundantCast(location: Location, fromType: String, toType: String): Unit = {
-    report(WarningCategory.RedundantCast, location, s"redundant cast from '$fromType' to '$toType'")
+    report(WarningCategory.RedundantCast, location, M("warning.W0008", fromType, toType))
   }
 
   def possibleNullDereference(location: Location, expression: String): Unit = {
-    report(WarningCategory.PossibleNullDeref, location, s"possible null dereference: $expression")
+    report(WarningCategory.PossibleNullDeref, location, M("warning.W0009", expression))
   }
 
   def unnecessaryConversion(location: Location, fromType: String, toType: String): Unit = {
-    report(WarningCategory.UnnecessaryConversion, location, s"unnecessary conversion from '$fromType' to '$toType'")
+    report(WarningCategory.UnnecessaryConversion, location, M("warning.W0010", fromType, toType))
   }
 
   def nullToNonNullable(location: Location, typeName: String): Unit = {
     report(WarningCategory.NullToNonNullable, location,
-      s"null assigned where non-nullable '$typeName' is expected; declare the type as '$typeName?' or avoid null")
+      M("warning.W0012", typeName))
   }
 
   def uncheckedCast(location: Location, fromType: String, toType: String): Unit = {
-    report(WarningCategory.UncheckedCast, location, s"unchecked cast from '$fromType' to '$toType'")
+    report(WarningCategory.UncheckedCast, location, M("warning.W0011", fromType, toType))
   }
 
   def suspiciousInterpolation(location: Location, snippet: String): Unit = {
     report(WarningCategory.SuspiciousInterpolation, location,
-      s"'$snippet' looks like shell/Kotlin-style interpolation but is emitted literally; Onion interpolates with '#{expr}'")
+      M("warning.W0013", snippet))
   }
 
   def discardedTopLevelStatements(location: Location, count: Int): Unit = {
-    val plural = if (count == 1) "statement is" else "statements are"
+    val key = if (count == 1) "warning.W0014.one" else "warning.W0014.many"
     report(WarningCategory.DiscardedTopLevelStmts, location,
-      s"$count top-level $plural ignored because a main is defined; move the code into main to run it")
+      M(key, count.toString))
   }
 
   def platformUnboxing(location: Location, boxedTypeName: String, primitiveTypeName: String): Unit = {
@@ -124,13 +125,12 @@ class WarningReporter(
 
   def discardedBuilderResult(location: Location, className: String, methodName: String): Unit = {
     report(WarningCategory.DiscardedBuilderResult, location,
-      onion.compiler.toolbox.Message("warning.W0019", className, methodName))
+      M("warning.W0019", className, methodName))
   }
 
   def extensionMethodShadowed(location: Location, receiverName: String, methodName: String, arity: Int): Unit = {
     report(WarningCategory.ExtensionMethodShadowed, location,
-      s"extension method '$methodName' ($arity-arg) on '$receiverName' has the same name and arity as an existing " +
-        s"member, which always wins; this extension method is never called")
+      M("warning.W0020", Array[Any](receiverName, methodName, arity.toString)))
   }
 
   /** A library jar's `META-INF/onion/effect-table.txt` does not parse; it was ignored. */

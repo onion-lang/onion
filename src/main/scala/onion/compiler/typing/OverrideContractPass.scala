@@ -72,9 +72,7 @@ final class OverrideContractPass(report: (String, onion.compiler.Location, Strin
           HistoryProver.proveEnsures(asMethod, List(post), assumed, intFields, callees, aliases = aliases) match {
             case HistoryProver.Counterexample(before) =>
               val shown = before.toSeq.sortBy(_._1).map { case (k, v) => s"$k = $v" }.mkString(", ")
-              Some(s"'${sub.name}' can break the contract it inherits: for example when $shown. " +
-                "Its body must keep the effective postcondition whenever the effective precondition held; " +
-                "strengthen its requires, or weaken what it promises")
+              Some(onion.compiler.toolbox.Message("warning.W0025", sub.name, shown))
             case _ => None
           }
         }

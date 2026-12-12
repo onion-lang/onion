@@ -296,7 +296,7 @@ private[compiler] final class SimpleExpressionTypingSupport(
         (f match { case d: FieldDefinition => d.constantValue == null; case _ => true })) {
       bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
       bodyContext.warningReporter.report(WarningCategory.TopLevelValOtherEntry, node.location,
-        s"`${f.name}` is a top-level val set only when this file's script runs; a class entered from another file reads its default (move it into a class as `static val`)")
+        onion.compiler.toolbox.Message("warning.W0032", f.name))
     }
 
   private def warnNullIntoNonNull(node: AST.Node, term: Term, expectedSlot: Type): Unit =

@@ -166,6 +166,9 @@ public class JJOnionParser implements Parser {
   /** True while a record's brace body is being parsed (read by error recovery). */
   private boolean inRecordBody = false;
 
+  /** Number of `do[M] { ... }` blocks currently open (read by error recovery, #3540). */
+  private int doBlockDepth = 0;
+
   /**
    * Panic-mode skip for top-level error recovery. Consumes tokens while
    * tracking brace depth (relative to the error position) and stops:
@@ -180,8 +183,11 @@ public class JJOnionParser implements Parser {
     // Inside a record body a `;` or newline is no statement boundary: stopping there
     // would re-parse the rest of the clause list as top-level text and add a second,
     // unrelated error (#2382). Skip to the record's own closing brace instead.
-    boolean inRecord = inRecordBody;
+    // Likewise inside a `do[M] { ... }` block: stopping at the `;` after a rejected
+    // `val` re-parsed the block's `yield` as a top-level statement (#3540).
+    boolean inRecord = inRecordBody || doBlockDepth > 0;
     inRecordBody = false;
+    doBlockDepth = 0;
     while (true) {
       Token next = getToken(1);
       if (next == null || next.kind == 0) { // 0 is EOF
@@ -3339,7 +3345,8 @@ AST.DoExpression do_expression() :{
   List<Object> stmts;
 }{
   {enterDefault();}
-  t="do" "[" monadType=type() "]" "{" eols() stmts=do_clauses() eols() "}" {
+  t="do" "[" monadType=type() "]" "{" {doBlockDepth++;} eols() stmts=do_clauses() eols() "}" {
+    doBlockDepth--;
     leaveDefault();
     needsBodyRewrite = true;
     return new AST.DoExpression(p(t), monadType, stmts);

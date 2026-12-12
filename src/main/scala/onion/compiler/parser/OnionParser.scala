@@ -398,8 +398,11 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
    */
   private def skipToToplevelSyncPoint(): Boolean = {
     // Inside a record body a `;` or newline is no statement boundary (#2382); see JJOnionParser.
-    val inRecord = inRecordBody
+    // Likewise inside a `do[M] { ... }` block: stopping at the `;` after a rejected `val`
+    // re-parsed the block's `yield` as a top-level statement (#3540).
+    val inRecord = inRecordBody || doBlockDepth > 0
     inRecordBody = false
+    doBlockDepth = 0
     val eolIsSync = eolSignificant && modeStack.isEmpty && !inRecord
     var depth = 0
     while (true) {
@@ -418,6 +421,9 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
 
   /** True while a record's brace body is being parsed (read by error recovery). */
   private var inRecordBody = false
+
+  /** Number of `do[M] { ... }` blocks currently open (read by error recovery, #3540). */
+  private var doBlockDepth = 0
 
   /** A failure can strand any of the parser's stacks mid-nesting (an `enterSection` whose
    *  `leaveSection` never ran); recovery restarts from the top level, whose baseline is
@@ -532,10 +538,10 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
 
   // ---------------------------------------------------------------- speculation
 
-  private final class Mark(val pos: Int, val last: Token, val sig: Boolean, val depth: Int)
-  private def mark(): Mark = new Mark(pos, last, eolSignificant, modeStack.length)
+  private final class Mark(val pos: Int, val last: Token, val sig: Boolean, val depth: Int, val doDepth: Int)
+  private def mark(): Mark = new Mark(pos, last, eolSignificant, modeStack.length, doBlockDepth)
   private def reset(m: Mark): Unit = {
-    pos = m.pos; last = m.last; eolSignificant = m.sig; cur = null
+    pos = m.pos; last = m.last; eolSignificant = m.sig; cur = null; doBlockDepth = m.doDepth
     while (modeStack.length > m.depth) modeStack.remove(modeStack.length - 1)
   }
 
@@ -2842,10 +2848,12 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
     val monadType = typ()
     expect(K.RBRACKET)
     expect(K.LBRACE)
+    doBlockDepth += 1
     eols()
     val stmts = doClauses()
     eols()
     expect(K.RBRACE)
+    doBlockDepth -= 1
     leaveDefault()
     needsBodyRewrite = true
     AST.DoExpression(p(t), monadType, stmts)

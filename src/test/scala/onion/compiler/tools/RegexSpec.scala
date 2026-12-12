@@ -605,6 +605,121 @@ class RegexSpec extends AbstractShellSpec {
       }
     }
 
+    describe("invalid replacement") {
+      it("names Regex::replace for a missing group") {
+        val result = shell.run(
+          """
+            |import { onion.Regex; }
+            |class Test {
+            |public:
+            |  static def main(args: String[]): String {
+            |    try {
+            |      Regex::replace("2024-05", "(\\d+)-(\\d+)", "$3");
+            |      return "no-throw";
+            |    } catch e: IllegalArgumentException {
+            |      return e.getMessage();
+            |    }
+            |  }
+            |}
+            |""".stripMargin,
+          "None",
+          Array()
+        )
+        result match {
+          case Shell.Success(message) =>
+            val m = message.asInstanceOf[String]
+            assert(m.startsWith("Regex::replace: invalid replacement \"$3\""), m)
+            assert(m.contains("\\\\$"), m)
+          case other => fail(s"expected Shell.Success, got $other")
+        }
+      }
+
+      it("names Regex::replaceFirst for a bare dollar") {
+        val result = shell.run(
+          """
+            |import { onion.Regex; }
+            |class Test {
+            |public:
+            |  static def main(args: String[]): String {
+            |    try {
+            |      Regex::replaceFirst("cost 5", "\\d", "$");
+            |      return "no-throw";
+            |    } catch e: IllegalArgumentException {
+            |      return e.getMessage();
+            |    }
+            |  }
+            |}
+            |""".stripMargin,
+          "None",
+          Array()
+        )
+        result match {
+          case Shell.Success(message) =>
+            val m = message.asInstanceOf[String]
+            assert(m.startsWith("Regex::replaceFirst: invalid replacement"), m)
+            assert(m.contains("\\\\$"), m)
+          case other => fail(s"expected Shell.Success, got $other")
+        }
+      }
+
+      it("covers the Pattern overload of replace") {
+        val result = shell.run(
+          """
+            |import { onion.Regex; }
+            |class Test {
+            |public:
+            |  static def main(args: String[]): String {
+            |    try {
+            |      Regex::replace("cost 5", re"\d", "$");
+            |      return "no-throw";
+            |    } catch e: IllegalArgumentException {
+            |      return e.getMessage();
+            |    }
+            |  }
+            |}
+            |""".stripMargin,
+          "None",
+          Array()
+        )
+        result match {
+          case Shell.Success(message) =>
+            val m = message.asInstanceOf[String]
+            assert(m.startsWith("Regex::replace: invalid replacement"), m)
+            assert(m.contains("\\\\$"), m)
+          case other => fail(s"expected Shell.Success, got $other")
+        }
+      }
+
+      it("covers the Pattern overload of replaceFirst") {
+        val result = shell.run(
+          """
+            |import { onion.Regex; }
+            |class Test {
+            |public:
+            |  static def main(args: String[]): String {
+            |    try {
+            |      Regex::replaceFirst("a1", re"(\d)", "$2");
+            |      return "no-throw";
+            |    } catch e: IllegalArgumentException {
+            |      return e.getMessage();
+            |    }
+            |  }
+            |}
+            |""".stripMargin,
+          "None",
+          Array()
+        )
+        result match {
+          case Shell.Success(message) =>
+            val m = message.asInstanceOf[String]
+            assert(m.startsWith("Regex::replaceFirst: invalid replacement"), m)
+            assert(m.contains("\\\\$"), m)
+          case other => fail(s"expected Shell.Success, got $other")
+        }
+      }
+
+    }
+
     describe("utility") {
       it("quotes special characters") {
         val result = shell.run(

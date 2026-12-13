@@ -160,7 +160,12 @@ class SemanticErrorReporter(threshold: Int) {
     // A method with that exact name exists: show its signatures instead of
     // a (possibly misleading) name-similarity suggestion
     val sameName = targetType match
-      case obj: TypedAST.ObjectType => obj.methods.filter(_.name == name).toSeq
+      case obj: TypedAST.ObjectType =>
+        // Set by MethodCallReportingSupport: same-named methods the call site cannot
+        // access, which the `available:` hint must not offer (#3564).
+        val hidden: java.util.Set[?] =
+          if (items.length > 10 && items(10) != null) items(10).asInstanceOf[java.util.Set[?]] else java.util.Collections.emptySet()
+        obj.methods.filter(m => m.name == name && !hidden.contains(m)).toSeq
       case _ => Seq.empty
     // Set only for a bare call inside an `extension` block (UnqualifiedMethodCallSupport):
     // the receiver `self`/`this` is bound to, which `targetType` -- the synthetic

@@ -58,7 +58,20 @@ private[compiler] final class MethodCallReportingSupport(
         item.getName == "onion.OnionMath" && item.importsMethod("randomInt")
       })
     )
-    bodyContext.report(METHOD_NOT_FOUND, node, targetType, name, argTypes, java.lang.Boolean.valueOf(isUnqualifiedCall), extensionReceiverHint, inaccessibleFieldNamed, java.lang.Boolean.valueOf(calledStatically), enclosingStaticOwner, hexDigitBHint, randomIntMigrates)
+    // Same-named methods the call site cannot access (a private helper such as Db's
+    // `open(String, Properties)`): the `available:` hint must not offer them (#3564).
+    val inaccessibleSameName: java.util.Set[AnyRef] = {
+      val set = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap[AnyRef, java.lang.Boolean]())
+      targetType match {
+        case obj: ObjectType =>
+          obj.methods.filter(_.name == name).foreach { m =>
+            if (!MemberAccess.isMemberAccessible(m, bodyContext.definition)) set.add(m)
+          }
+        case _ =>
+      }
+      set
+    }
+    bodyContext.report(METHOD_NOT_FOUND, node, targetType, name, argTypes, java.lang.Boolean.valueOf(isUnqualifiedCall), extensionReceiverHint, inaccessibleFieldNamed, java.lang.Boolean.valueOf(calledStatically), enclosingStaticOwner, hexDigitBHint, randomIntMigrates, inaccessibleSameName)
   }
 
   // `f(0xFFB)` where some `f` of that arity takes a Byte in that position: before #2324 the

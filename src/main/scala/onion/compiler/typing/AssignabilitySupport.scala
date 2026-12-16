@@ -97,7 +97,7 @@ private[compiler] final class AssignabilitySupport(
     case i: IfStatement =>
       returnsOnlyBoxedPrimitives(i.thenStatement) &&
         (i.elseStatement == null || returnsOnlyBoxedPrimitives(i.elseStatement))
-    case r: Return => r.term != null && isBoxedPrimitive(r.term)
+    case r: Return => r.term != null && (isBoxedPrimitive(r.term) || isPrimitiveBodyResultTerm(r.term))
     case _: ExpressionActionStatement => true
     case _ => false
   }
@@ -122,6 +122,14 @@ private[compiler] final class AssignabilitySupport(
         case closure: NewClosure => returnsOnlyBoxedPrimitives(closure.block)
         case _ => false
       })
+
+  /** A nested body-result call (`Timing::measure { Timing::measure { 3 } }`, #3587), cast or not. */
+  private def isPrimitiveBodyResultTerm(term: Term): Boolean = term match {
+    case cast: AsInstanceOf => isPrimitiveBodyResultTerm(cast.target)
+    case call: Call => isPrimitiveBodyResultCall(call.method, call.parameters)
+    case call: CallStatic => isPrimitiveBodyResultCall(call.method, call.parameters)
+    case _ => false
+  }
 
   private def containsTypeVariable(typeToCheck: Type): Boolean =
     TypeCheckingHelpers.containsTypeVariable(typeToCheck)

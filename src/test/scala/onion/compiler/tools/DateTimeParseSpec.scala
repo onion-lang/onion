@@ -7,6 +7,26 @@ import onion.tools.Shell
  * loudly on unparseable input instead of silently returning epoch 0.
  */
 class DateTimeParseSpec extends AbstractShellSpec {
+  describe("week-based year letter Y (#3566)") {
+    it("refuses YYYY without a week field in format and parse, with a hint") {
+      val r = shell.run(
+        """def main(args: String[]): String {
+          |  val t = DateTime::of(2026, 12, 28)
+          |  var out = ""
+          |  try { out = DateTime::format(t, "YYYY-MM-dd") } catch e: IllegalArgumentException { out = if e.getMessage().contains("yyyy") { "hint" } else { "nohint" } }
+          |  try { DateTime::parse("2026-12-28", "YYYY-MM-dd"); out = out + " parsed" } catch e: IllegalArgumentException { out = out + " refused" }
+          |  return out + " " + DateTime::format(t, "yyyy-MM-dd") + " " + DateTime::format(t, "'YYYY' yyyy")
+          |}""".stripMargin, "None", Array())
+      assert(Shell.Success("hint refused 2026-12-28 YYYY 2026") == r)
+    }
+    it("keeps YYYY with a week field w") {
+      val r = shell.run(
+        """def main(args: String[]): String {
+          |  return DateTime::format(DateTime::of(2026, 12, 28), "YYYY-'W'ww")
+          |}""".stripMargin, "None", Array())
+      assert(Shell.Success("2027-W01") == r)
+    }
+  }
   describe("DateTime::parse") {
     it("parses a date-only pattern to midnight") {
       val r = shell.run(

@@ -326,6 +326,7 @@ public final class DateTime {
      */
     public static long of(int year, int month, int day, int hour, int minute, int second) {
         checkRange("month", month, 1, 12);
+        checkRange("day", day, 1, 31);
         checkRange("hour", hour, 0, 23);
         checkRange("minute", minute, 0, 59);
         checkRange("second", second, 0, 59);

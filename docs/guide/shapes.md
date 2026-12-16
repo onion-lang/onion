@@ -83,8 +83,8 @@ Access::common().parse("10.0.0.1 GET")
 // ip: ... no. The whole line did not match:
 //   expected "match of /(\S+) (\w+) (\S+) (\d+)/", found "10.0.0.1 GET"
 
-Access::common().parse("10.0.0.1 GET /x abc")
-//   status: expected Int, found abc      <- a broken field, not a non-match
+Access::common().parse("10.0.0.1 GET /x 99999999999")
+//   status: expected Int, found 99999999999      <- a broken field, not a non-match
 ```
 
 That distinction is the one `from re"..."` cannot express: it returns `null` for both.

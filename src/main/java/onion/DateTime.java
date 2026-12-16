@@ -325,8 +325,29 @@ public final class DateTime {
      * Creates epoch milliseconds from date and time components.
      */
     public static long of(int year, int month, int day, int hour, int minute, int second) {
+        checkRange("month", month, 1, 12);
+        checkRange("hour", hour, 0, 23);
+        checkRange("minute", minute, 0, 59);
+        checkRange("second", second, 0, 59);
+        if (year < Year.MIN_VALUE || year > Year.MAX_VALUE) {
+            throw new IllegalArgumentException("DateTime::of: year " + year + " is out of range");
+        }
+        YearMonth ym = YearMonth.of(year, month);
+        if (day < 1 || day > ym.lengthOfMonth()) {
+            String monthName = ym.getMonth().getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH);
+            throw new IllegalArgumentException(String.format(java.util.Locale.ROOT,
+                "DateTime::of: %04d-%02d-%02d is not a date (%s %d has %d days)",
+                year, month, day, monthName, year, ym.lengthOfMonth()));
+        }
         LocalDateTime ldt = LocalDateTime.of(year, month, day, hour, minute, second);
         return ldt.atZone(LOCAL).toInstant().toEpochMilli();
+    }
+
+    private static void checkRange(String field, int value, int min, int max) {
+        if (value < min || value > max) {
+            throw new IllegalArgumentException(
+                "DateTime::of: " + field + " " + value + " is out of range (" + min + "-" + max + ")");
+        }
     }
 
     // ========== Utility ==========

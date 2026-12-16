@@ -175,6 +175,7 @@ public final class Cli {
                 kinds[i] = 'p';
             }
         }
+        currentUsage = usageString(names, kinds);
         String[] result = new String[specs.length];
         List<String> positionals = new ArrayList<>();
         int argCount = args == null ? 0 : args.length;
@@ -247,14 +248,14 @@ public final class Cli {
         try {
             return Integer.parseInt(value);
         } catch (NumberFormatException e) {
-            die("invalid value for --" + kebab(name) + ": '" + value + "' (expected Int)");
+            die("invalid value for " + label(name) + ": '" + value + "' (expected Int)");
             return 0; // unreachable
         }
     }
 
     public static char parseChar(String name, String value) {
         if (value.length() != 1) {
-            die("invalid value for --" + kebab(name) + ": '" + value + "' (expected Char, one character)");
+            die("invalid value for " + label(name) + ": '" + value + "' (expected Char, one character)");
             return 0; // unreachable
         }
         return value.charAt(0);
@@ -263,7 +264,7 @@ public final class Cli {
     /** An enum flag: the constant named {@code value}, matched without regard to case; a bad one lists the choices. */
     public static String choice(String name, String value, java.util.List<String> choices) {
         for (String c : choices) if (c.equalsIgnoreCase(value)) return c;
-        die("invalid value for --" + kebab(name) + ": '" + value + "' (expected one of " + String.join(", ", choices) + ")");
+        die("invalid value for " + label(name) + ": '" + value + "' (expected one of " + String.join(", ", choices) + ")");
         return null; // unreachable
     }
 
@@ -271,7 +272,7 @@ public final class Cli {
         try {
             return Long.parseLong(value);
         } catch (NumberFormatException e) {
-            die("invalid value for --" + kebab(name) + ": '" + value + "' (expected Long)");
+            die("invalid value for " + label(name) + ": '" + value + "' (expected Long)");
             return 0L; // unreachable
         }
     }
@@ -280,7 +281,7 @@ public final class Cli {
         try {
             return Double.parseDouble(value);
         } catch (NumberFormatException e) {
-            die("invalid value for --" + kebab(name) + ": '" + value + "' (expected Double)");
+            die("invalid value for " + label(name) + ": '" + value + "' (expected Double)");
             return 0.0; // unreachable
         }
     }
@@ -289,7 +290,7 @@ public final class Cli {
         try {
             return Float.parseFloat(value);
         } catch (NumberFormatException e) {
-            die("invalid value for --" + kebab(name) + ": '" + value + "' (expected Float)");
+            die("invalid value for " + label(name) + ": '" + value + "' (expected Float)");
             return 0.0f; // unreachable
         }
     }
@@ -298,7 +299,7 @@ public final class Cli {
         try {
             return Short.parseShort(value);
         } catch (NumberFormatException e) {
-            die("invalid value for --" + kebab(name) + ": '" + value + "' (expected Short)");
+            die("invalid value for " + label(name) + ": '" + value + "' (expected Short)");
             return 0; // unreachable
         }
     }
@@ -307,7 +308,7 @@ public final class Cli {
         try {
             return Byte.parseByte(value);
         } catch (NumberFormatException e) {
-            die("invalid value for --" + kebab(name) + ": '" + value + "' (expected Byte)");
+            die("invalid value for " + label(name) + ": '" + value + "' (expected Byte)");
             return 0; // unreachable
         }
     }
@@ -317,7 +318,7 @@ public final class Cli {
         // Boolean.parseBoolean, so `--count=maybe` exited with an error while
         // `--loud=maybe` silently became false (issue #349).
         if (!Scalars.isBoolean(value)) {
-            die("invalid value for --" + kebab(name) + ": '" + value + "' (expected true or false)");
+            die("invalid value for " + label(name) + ": '" + value + "' (expected true or false)");
         }
         return Scalars.toBoolean(value);
     }
@@ -341,6 +342,7 @@ public final class Cli {
     }
 
     public static void requireArgs(String[] args, int required, String usage) {
+        currentUsage = "usage: " + scriptName() + " " + usage;
         int n = args == null ? 0 : args.length;
         // `--help` used to be handled only on the all-scalar path, so on the
         // rest-collector path it was silently consumed as a positional (#358).
@@ -358,8 +360,26 @@ public final class Cli {
         }
     }
 
+    /**
+     * The usage line of the command line being parsed, set by {@link #parse} and
+     * {@link #requireArgs}, so a bad value reported by a conversion helper shows the
+     * usage too, as every other auto-CLI error does (#3591). Null when neither ran.
+     */
+    private static volatile String currentUsage;
+
+    /**
+     * How an error names a parameter: a positional one arrives as {@code <name>}, spelled as
+     * the usage line shows it; a flag as {@code --kebab-name} (#3591).
+     */
+    static String label(String name) {
+        if (name.startsWith("<")) return name;
+        return "--" + kebab(name);
+    }
+
     private static void die(String message) {
         System.err.println("error: " + message);
+        String usage = currentUsage;
+        if (usage != null) System.err.println(usage);
         System.exit(1);
     }
 

@@ -245,6 +245,29 @@ class PlatformUnboxingWarningSpec extends AnyFunSpec {
       assert(w15.length == 1, s"expected 1 W0015, got: ${result.diagnostics.warnings.map(_.message)}")
     }
 
+    it("does not warn when Timing::measure nests another exempt call (#3587)") {
+      val result = compileWarnings(
+        """
+          |val c: Int = Timing::measure { Timing::measure { 3 } }
+          |println(c)
+          |""".stripMargin)
+      assert(!result.hasErrors)
+      val w15 = result.diagnostics.warnings.filter(_.category.code == "W0015")
+      assert(w15.isEmpty, s"unexpected W0015: ${w15.map(_.message)}")
+    }
+
+    it("still warns when the nested call's lambda returns a platform value (#3587)") {
+      val result = compileWarnings(
+        """
+          |val m: java.util.Map[String, Integer] = new java.util.HashMap[String, Integer]()
+          |val n: Int = Timing::measure { Timing::measure { m.get("missing") } }
+          |println(n)
+          |""".stripMargin)
+      assert(!result.hasErrors)
+      val w15 = result.diagnostics.warnings.filter(_.category.code == "W0015")
+      assert(w15.length == 1, s"expected 1 W0015, got: ${result.diagnostics.warnings.map(_.message)}")
+    }
+
     it("does not warn when an if expression's branches are a function call and a primitive (#3515)") {
       val result = compileWarnings(
         """

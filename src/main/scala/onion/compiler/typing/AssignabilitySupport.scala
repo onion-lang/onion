@@ -109,13 +109,16 @@ private[compiler] final class AssignabilitySupport(
    * return null of its own is left out.
    */
   private val bodyResultFamily: Map[String, Set[String]] = Map(
-    "onion.Concurrent$Lock" -> Set("withLock")
+    "onion.Concurrent$Lock" -> Set("withLock"),
+    // Static: `Timing::measure { .. }` and `Timing::measure("label") { .. }` (#3570).
+    "onion.Timing" -> Set("measure")
   )
 
-  private def isPrimitiveBodyResultCall(call: Call): Boolean =
-    call.parameters.length == 1 &&
-      bodyResultFamily.get(call.method.affiliation.name).exists(_.contains(call.method.name)) &&
-      (call.parameters(0) match {
+  /** The lambda is the call's last argument; any argument before it is not its result. */
+  private def isPrimitiveBodyResultCall(method: Method, parameters: Array[Term]): Boolean =
+    parameters.nonEmpty &&
+      bodyResultFamily.get(method.affiliation.name).exists(_.contains(method.name)) &&
+      (parameters.last match {
         case closure: NewClosure => returnsOnlyBoxedPrimitives(closure.block)
         case _ => false
       })
@@ -327,7 +330,8 @@ private[compiler] final class AssignabilitySupport(
           val isPrimitiveBodyResult = actual match {
             case cast: AsInstanceOf =>
               cast.target match {
-                case call: Call => isPrimitiveBodyResultCall(call)
+                case call: Call => isPrimitiveBodyResultCall(call.method, call.parameters)
+                case call: CallStatic => isPrimitiveBodyResultCall(call.method, call.parameters)
                 case _ => false
               }
             case _ => false

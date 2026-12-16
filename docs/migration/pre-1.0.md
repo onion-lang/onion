@@ -24,6 +24,17 @@ val sum = do[Option] { a <- getA(); b <- getB(); yield a + b }
 - **Update a whole project:** `onion migrate src/ tests/` (or any files and directories).
   It rewrites only a `do` block's `ret`, never a variable named `ret`, a string or a comment.
 
+## Unary `-` and `+` on a `Byte`, `Short` or `Char` give an `Int`
+
+`-b` on a `Byte` used to stay a `Byte` and wrap, so `-b` and `0 - b` disagreed. Now `-x` and `+x` are `Int`, as in Java and like `~x` and every binary operator.
+
+| You wrote | Before | Now |
+|---|---|---|
+| `val n: Byte = -b` | `Byte`, wraps | E0000: write `(-b) as Byte` |
+| `-c` for a `Char` | a `Char` holding `-97` | `Int` `-97` |
+| `val h: Byte = -128B` | works | works (a literal keeps its type) |
+
+
 ## `2147483648` needs a `-` directly in front
 
 The literal `2147483648` (and `9223372036854775808L`) is valid only as the whole operand of a
@@ -223,7 +234,7 @@ var ys: Iterable[Int] = (1..3).map { x -> x + 1 }
 ys = new java.util.TreeSet[Int]()
 ```
 
-- **What changed:** `Iterables::map(Iterable, f)` and `Iterables::filter(Iterable, p)` return
+- **What changed:** `map(f)` and `filter(p)` on an `Iterable` return
   `List[T]`. A list's or a set's own `map`/`filter` is unchanged.
 - **What you see:** `E0000 type List[Int] is expected, but type TreeSet[Int] is used`, with a
   hint to declare `var xs: Iterable[Int] = ...`.
@@ -676,11 +687,11 @@ def greet(): String = "Hi, #{this.name}"
   and inside `#{...}` in strings. It leaves comments, plain string text, `\#{self}` and
   `` `self` `` alone.
 
-## `override` must match the base method's types up to `?`
+## An override takes the base method's parameter types exactly
 
-An `override` whose parameter is `JInteger` where the base has `Int`, or whose return is
-`Int?` where the base returns `Int`, never overrode anything. It compiled as a new overload,
-and a call through the base type still ran the base method. Now it is **E0068** (#2896).
+`Int`, `Int?` and `JInteger` are three different parameter types. A method whose parameters
+differ from an inherited one only by `?` or boxing is a separate overload, never an override
+(#3291, #3282). Copy the base's signature to override it.
 
 ```onion
 class Base {
@@ -691,48 +702,27 @@ public:
 class Up extends Base {
 public:
   def this {}
-  override def dec(k: JInteger): void { println("Up") }   // Before: compiled. Now: E0068
+  override def dec(k: Int?): void { println("Up") }   // Before: overrode. Now: E0068
 }
-val b: Base = new Up(); b.dec(1)                           // Before: printed Base
 ```
 
-- **What you see:** **E0068** `method dec(JInteger) is marked override but does not override
-  any method ...`, followed by the base signature (`dec(Int): void`).
-- **Still fine:** `override def dec(k: Int?)` over `dec(k: Int)`, where the parameter differs
-  only by `?`, now really overrides. A boxed parameter through a generic supertype
-  (`G[JInteger]`) overrides too.
-- **To update:** to override, write the base types (`dec(k: Int)`, or `dec(k: Int?)`). To keep
-  a separate overload, remove `override` and give it parameter types that differ by more
-  than `?`, or another name.
-- **No `onion migrate` rule:** whether the method was meant to override or to overload is
-  your choice, and the two edits run different code. The error shows the base signature
-  instead.
+| You wrote | Before | Now |
+|---|---|---|
+| `override def dec(k: Int?)` over `dec(k: Int)` (or the reverse) | overrode | **E0068**, the hint names the base signature |
+| `def dec(k: Int?)` (no `override`) over a concrete `dec(k: Int)` | overrode, **W0029** | an overload: a call through `Base` runs `Base`'s method, **W0030** |
+| `def f(k: Int?)` for an abstract `f(k: Int)` | implemented it | **E0037**, the hint names the type to write |
+| `def apply(k: Int?)` for a Java `Function[JInteger, R]` | E0000 and E0006 | **E0037**: write `def apply(k: JInteger)` |
+| `override def setDaemon(on: Boolean?)` in a `Thread` subclass | E0039 | **E0068** |
 
-A method whose parameters differ from a base method's **only by `?`** is the same method
-now, with or without `override`:
-
-- **Before:** an unmarked `def dec(k: Int?): void` beside a base `dec(k: Int): void` was a
-  separate overload, and `b.dec(1)` through `Base` ran the base. With a reference return
-  (`String`), the same method already overrode. `override` changed nothing for a reference
-  return but decided the outcome for `void` and primitive returns.
-- **Now:** it overrides for every return type. `override` is a check, as for exact types,
-  and never decides which method runs. Without `override`, the compiler warns **W0029**
-  (`'dec(Int?)' overrides 'dec(Int): void' of Base ...`). Over a `final` base method this is
-  **E0039**, as for the exact types (`setDaemon(on: Boolean?)` in a `Thread` subclass included).
-- **The other direction is never an override (#3053):** an own `f(k: Int)` beside a base
-  `f(k: Int?)` is an overload for every return type, so `null` through `Base` reaches the
-  base method. Before, with a reference return (`String`) it overrode through a bridge that
-  unboxed, and `null` through `Base` threw. Marked `override`, it is **E0068**; make the
-  parameter `Int?` to override, or remove `override` to keep the overload.
-- **Unmarked, it now warns W0030**, since `b.f(1)` through `Base` silently changed from the
-  own method to the base one (`Up` → `Base`):
-  `'f(Int)' does not override 'f(Int?): String' of Base ...`. Make the parameter `Int?` to
-  override, or rename the method to keep the overload.
-- **Known exception:** a chain `A.f(Int)`, `B.f(Int?)` (`override`), `C.f(Int): String`
-  (`override`) still bridges, so `null` through `B` can still throw there.
-- **To silence W0029:** add `override` if the method is meant to replace the base one.
-- **To keep a separate overload:** rename the method (`decOrSkip(k: Int?)`). No `onion
-  migrate` rule: only you know whether the method was meant to replace the base one.
+- **The silent case:** an unmarked `dec(k: Int?)` beside a concrete `dec(k: Int)` still
+  compiles, but `b.dec(1)` through `Base` now runs `Base.dec`. Only **W0030** shows it.
+- **W0029 is retired.** `--Wno W0029` and `--Wno unmarked-nullable-override` now name W0030.
+- **Unchanged:** a Java reference parameter still accepts `?` (`equals(o: Object?)`), and a
+  generic supertype still bridges its type arguments (`n(x: Int)` for `G[JInteger].n(x: T)`).
+- **To update:** write the base's parameter types (`override def dec(k: Int)`). In the body,
+  a `null` check on that parameter becomes dead code; remove it.
+- **No `onion migrate` rule:** the edit changes the types the body sees (`Int` instead of
+  `Int?`), so it is not mechanical. E0068, E0037 and W0030 name the signature to write.
 
 ## A primitive parameter does not implement a boxed abstract method
 
@@ -751,9 +741,9 @@ val i: I = new C; println(i.n(4))   // Before: AbstractMethodError
 ```
 
 - **What you see:** **E0037** `class C must implement abstract method n(java.lang.Integer) ...`,
-  then `n(Int) does not implement it ... Declare n(JInteger) to implement it.`
+  then `n(Int) differs from it only by '?' or boxing ... declare n(JInteger) to implement it.`
 - **Still fine:** a generic supertype (`G[JInteger]` with `n(x: T)`), where `n(x: Int)` is
-  bridged, and a parameter that differs only by `?` (`n(x: Int?)` for `n(x: Int)`).
+  bridged. A parameter that differs only by `?` no longer implements it either (see above).
 - **To update:** write the supertype's parameter type (`def n(x: JInteger)`). Keep the
   `Int` method beside it if other code calls it.
 - **No `onion migrate` rule:** a program that hits this never ran the call through the
@@ -1027,3 +1017,113 @@ println(a())   // Before: 200. Now: 100, as when a() is declared below f
 - **Still fine:** a named call below its callee, and a call with positional arguments only.
 - **No `onion migrate` rule:** the silent case is found only by resolving the call the old
   way, and only you know which overload you meant. The table shows each edit.
+
+## `onion.Sets` is removed; call the method on the set
+
+A `Set`'s methods are written in Onion now, and the Java class `onion.Sets` is gone (#3320).
+
+```onion
+val u = Sets::union(a, b)              // Before. Now: a compile error
+val u = a.union(b)                     // Now
+```
+
+- **What you see:** a compile error at every `Sets::` call.
+- **To update:** write `Sets::name(a, ...)` as `a.name(...)`. Three calls have no receiver:
+
+| Before | Now |
+|--------|-----|
+| `Sets::of(1, 2, 3)` | `Set::of(1, 2, 3)` or `[1, 2, 3].toSet()` (both unmodifiable) |
+| `Sets::newSet[Int]()` | `new HashSet[Int]()` (`new LinkedHashSet[Int]()` to keep insertion order) |
+| `Sets::fromList(xs)` | `xs.toSet()` (unmodifiable; `new LinkedHashSet[Int](xs)` for a mutable copy) |
+
+- **Unmodifiable results:** `a.union(b)`, `a.intersection(b)`, `a.difference(b)` and
+  `a.toList()` return unmodifiable collections, as those calls already did. The `Sets::`
+  forms returned mutable ones. Copy the result when you need to change it:
+  `new LinkedHashSet[Int](a.union(b))`.
+- **`null`:** `Sets::` read a `null` set as an empty set. A method call on `null` throws
+  `NullPointerException`.
+- **`a.containsAll(b)` and `a.forEach(f)`** are the JDK's own methods, as before.
+- **No `onion migrate` rule.**
+
+## `onion.Maps` is removed; call the method on the map
+
+A `Map`'s methods are written in Onion now, and the Java class `onion.Maps` is gone (#3320).
+
+```onion
+val big = Maps::filter(m, (k: String, v: Int) -> v > 1)   // Before. Now: a compile error
+val big = m.filter { k, v -> v > 1 }                      // Now
+```
+
+- **What you see:** a compile error at every `Maps::` call.
+- **To update:** write `Maps::name(m, ...)` as `m.name(...)`, and `Maps::groupBy(xs, f)` /
+  `Maps::countBy(xs, f)` as `xs.groupBy(f)` / `xs.countBy(f)`. One call has no receiver:
+
+| Before | Now |
+|--------|-----|
+| `Maps::newMap()` | `[:]` with a declared type: `val m: Map[String, Int] = [:]` |
+
+- **Four calls return something else than the `Maps::` form did.** The method calls
+  themselves are unchanged: they already returned this.
+
+| Before | Now | Difference |
+|--------|-----|------------|
+| `Maps::keys(m)` | `m.keys()` | unmodifiable list, was mutable |
+| `Maps::mapValues(m, f)` | `m.mapValues(f)` | unmodifiable map, was mutable |
+| `Maps::groupBy(xs, f)` | `xs.groupBy(f)` | unmodifiable map of unmodifiable lists, was mutable |
+| `Maps::values(m)` | `m.values()` | `java.util.Map`'s live view, was a mutable list |
+
+  Copy the result when you need to change it: `new LinkedHashMap[String, Int](m.mapValues(f))`,
+  `new ArrayList[Int](m.values())`.
+- **`null`:** `Maps::` read a `null` map or list as an empty one. A method call on `null`
+  throws `NullPointerException`, and so does a `null` argument to `merge` or `mergeWith`.
+- **`m.getOrDefault(k, d)`, `m.values()` and `m.forEach(f)`** are the JDK's own methods, as before.
+- **No `onion migrate` rule.**
+
+## `onion.Iterables` is removed; call the method on the value
+
+An `Iterable`'s methods are written in Onion now, and the Java class `onion.Iterables` is
+gone (#3320).
+
+```onion
+val evens = Iterables::filter(1..10, (x: Int) -> x % 2 == 0)   // Before. Now: a compile error
+val evens = (1..10).filter { x -> x % 2 == 0 }                 // Now
+```
+
+- **What you see:** a compile error at every `Iterables::` call, and at a bare `foldl(xs, 0, f)`,
+  `listOf(1, 2)` or `first(xs)`: `onion.Iterables` was a default static import.
+- **To update:** write `Iterables::name(x, ...)` as `x.name(...)`. Two calls have no receiver:
+
+| Before | Now |
+|--------|-----|
+| `Iterables::listOf(1, 2, 3)` | `[1, 2, 3]` |
+| `Iterables::newList(n)` | `[]` with a declared type: `val xs: List[Int] = []` |
+
+- **On a `List`, seven calls return something else than the `Iterables::` form did.** The
+  method calls themselves are unchanged: they already returned this.
+
+| Before | Now | Difference |
+|--------|-----|------------|
+| `Iterables::map(xs, f)` | `xs.map(f)` | unmodifiable list, was mutable |
+| `Iterables::filter(xs, p)` | `xs.filter(p)` | unmodifiable list, was mutable; a `null` from `p` throws `NullPointerException`, was `false` |
+| `Iterables::reverse(xs)` | `xs.reverse()` | unmodifiable list, was mutable |
+| `Iterables::take(xs, n)`, `Iterables::drop(xs, n)` | `xs.take(n)`, `xs.drop(n)` | `xs` itself when nothing is cut, was always a copy |
+| `Iterables::reduce(xs, init, f)` | `xs.reduce(init, f)` | typed by `init`, was `Object` |
+| `Iterables::sort(xs, comparator)` | `xs.sortedBy { x -> key }` | `xs.sort(comparator)` is `java.util.List`'s: in place, returns nothing |
+
+  Copy the result when you need to change it: `new ArrayList[Int](xs.map(f))`, or `xs.toList()`.
+- **`map`, `filter`, `toList`, `foldl`, `exists`, `forAll`, `mapMap` and `xs.sort()`** return
+  what the method calls returned before. One call changed: `filter` on a value declared as
+  a Set class (`HashSet`, `TreeSet`) returns a `Set`, as on a `Set`. It returned a `List`.
+- **`null`:** `Iterables::toList(null)` was an empty list. A method call on `null` throws
+  `NullPointerException`.
+- **No `onion migrate` rule.**
+
+## `sum` returns the element type (#2760)
+
+| Before | Now |
+|---|---|
+| `[1, 2, 4].sum()` is `7.0` | `7`, an `Int`; `Int` and `Long` throw `ArithmeticException` on overflow |
+| `Stats::sumInt(xs)`, `Stats::sumLong(ys)` | `Stats::sum(xs)`, `Stats::sum(ys)` |
+| `xs.sum()` used as a `Double` | `(xs.sum() as Double)` |
+| `sum` of a `List[Short]` or `List[Number]` | E0119: write `xs.sumBy { x -> x.doubleValue() }` |
+

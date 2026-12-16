@@ -24,6 +24,24 @@ private[compiler] final class MethodCallFallbackSupport(
   ): Option[Term] =
     extensionMethodFallbackSupport.tryExtensionMethodCall(node, target, targetType, params, context, expected, reportIfNotFound)
 
+  def tryExtensionMethodCallWithNamedArgs(
+    node: AST.MethodCall,
+    target: Term,
+    targetType: ObjectType,
+    context: LocalContext,
+    expected: Type
+  ): Option[Option[Term]] =
+    extensionMethodFallbackSupport.tryExtensionMethodCallWithNamedArgs(node, target, targetType, context, expected)
+
+  def tryExtensionMethodCallWithNamedArgsForSafeNav(
+    node: AST.SafeMethodCall,
+    target: Term,
+    targetType: ObjectType,
+    context: LocalContext,
+    expected: Type
+  ): Option[Option[Term]] =
+    extensionMethodFallbackSupport.tryExtensionMethodCallWithNamedArgsForSafeNav(node, target, targetType, context, expected)
+
   def hasErasureTwinExtension(targetType: ObjectType, name: String, target: Term = null): Boolean =
     extensionMethodFallbackSupport.hasErasureTwinExtension(targetType, name, target)
 
@@ -134,8 +152,19 @@ private[compiler] final class MethodCallFallbackSupport(
 
     // Report the outer method-not-found only if no closure body already errored
     // (see #316): a broken closure body makes the outer report redundant.
+    // A lambda argument has no type of its own here; name every argument so the call does
+    // not read as `foo()` (#3538).
     def reportNotFound(argTypes: Array[Type]): Unit =
-      if (!closureBodyReportedError) calls.reportMethodNotFound(node, targetType, name, argTypes)
+      if (!closureBodyReportedError) {
+        val display =
+          if (!args.exists(a => a.isInstanceOf[AST.ClosureExpression] || a.isInstanceOf[AST.NamedArgument])) null
+          else {
+            val pretyped = new java.util.IdentityHashMap[AST.Expression, Term]()
+            args.zipWithIndex.foreach { case (a, i) => if (preliminaryParams(i) != null) pretyped.put(a, preliminaryParams(i)) }
+            calls.untypedArgumentDisplay(args, pretyped)
+          }
+        calls.reportMethodNotFound(node, targetType, name, argTypes, argDisplay = display)
+      }
 
     // Extension-method fallback only applies to an explicit `obj.m(...)` call
     // (AST.MethodCall). A synthesized `this`/`OuterThis` target from the
@@ -166,6 +195,11 @@ private[compiler] final class MethodCallFallbackSupport(
       if (calls.isInstanceMethod(allCandidates(ci))) candidates.add(allCandidates(ci))
       ci += 1
     }
+
+    // An inaccessible (inherited private) overload never wins over an accessible one (#3160).
+    if (buildCall == null && candidates.size > 1 &&
+        candidates.asScala.exists(m => MemberAccess.isMemberAccessible(m, typing.currentDefinition, target.`type`)))
+      candidates.removeIf(m => !MemberAccess.isMemberAccessible(m, typing.currentDefinition, target.`type`))
 
     if (candidates.isEmpty) {
       return extensionFallback(Array[Type]())
@@ -275,7 +309,9 @@ private[compiler] final class MethodCallFallbackSupport(
     val finalExpectedArgs = TypeSubst.paramArgs(method, classSubst, finalMethodSubst)
 
     for {
-      finalProcessedParams <- calls.prepareCallParams(node, argList, method, finalParams, finalExpectedArgs)
+      prepared <- calls.prepareCallParams(node, argList, method, finalParams, finalExpectedArgs)
+      // A `[T: Trait]` method's dictionaries, as the eager path injects them (#3228).
+      finalProcessedParams <- calls.injectDictionaries(node, method, prepared, classSubst, finalMethodSubst, context)
       call <- if (buildCall == null) Some(new Call(target, method, finalProcessedParams)) else buildCall(method, finalProcessedParams)
     } yield {
       val castType = TypeSubst.result(method.returnType, classSubst, finalMethodSubst)

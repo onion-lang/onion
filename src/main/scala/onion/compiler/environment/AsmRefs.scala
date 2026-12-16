@@ -1,6 +1,7 @@
 package onion.compiler.environment
 
 import onion.compiler.{TypedAST, Modifier, OnionTypeConversion, MultiTable, OrderedTable, ClassTable}
+import onion.compiler.backend.asm.OnionSignature
 import org.objectweb.asm.{ClassReader, ClassVisitor, MethodVisitor, Opcodes, Type}
 import org.objectweb.asm.signature.{SignatureReader, SignatureVisitor}
 import org.objectweb.asm.tree.{ClassNode, MethodNode, FieldNode}
@@ -273,7 +274,32 @@ object AsmRefs {
     }
   }
 
-  /** Re-applies the `T?` an Onion compilation recorded on a parameter (see NullabilityMetadata). */
+  /**
+   * How the names in an `OnionSignature` attribute resolve for one member: classes through the
+   * compilation's table, type variables through the member's own and its class's parameters.
+   */
+  private def signatureResolver(table: ClassTable, env: Map[String, TypedAST.TypeVariableType]): OnionSignature.Resolver =
+    new OnionSignature.Resolver {
+      def loadClass(name: String): TypedAST.ClassType = table.loadOrNull(name)
+      def typeVariable(name: String): TypedAST.TypeVariableType = env.getOrElse(name, null)
+      def array(component: TypedAST.Type, dimension: Int): TypedAST.Type = table.loadArray(component, dimension)
+      def root: TypedAST.ClassType = table.loadRequired("java.lang.Object")
+    }
+
+  /**
+   * A method's or constructor's types as its `OnionSignature` attribute gives them: the source
+   * of truth when present and readable. None for a Java class, an older Onion class or an
+   * attribute that cannot be used; the member is then read from its descriptor and Signature.
+   */
+  private def onionTypes(method: MethodNode, table: ClassTable, env: Map[String, TypedAST.TypeVariableType]): Option[(Array[TypedAST.Type], TypedAST.Type)] = {
+    val text = OnionSignature.find(method.attrs)
+    if (text == null) None else OnionSignature.readMethod(text, method.desc, signatureResolver(table, env))
+  }
+
+  /**
+   * Re-applies the `T?` an older Onion compilation recorded on a parameter with a marker
+   * annotation (see NullabilityMetadata); a current one writes an `OnionSignature` attribute.
+   */
   private def markNullable(method: MethodNode, args: Array[TypedAST.Type]): Array[TypedAST.Type] = {
     val marks = method.invisibleParameterAnnotations
     if (marks == null || marks.length != args.length) args
@@ -289,7 +315,7 @@ object AsmRefs {
     }
   }
 
-  class AsmMethodRef(method: MethodNode, override val affiliation: TypedAST.ClassType, table: ClassTable, classEnv: Map[String, TypedAST.TypeVariableType], onionCompiled: Boolean = false) extends TypedAST.Method {
+  class AsmMethodRef(method: MethodNode, override val affiliation: TypedAST.ClassType, table: ClassTable, classEnv: Map[String, TypedAST.TypeVariableType], onionCompiled: Boolean = false, parameterNames: () => Option[Array[String]] = () => None) extends TypedAST.Method {
 
     /**
      * The `@onion.Contract` an Onion compilation wrote on this method (RFC #2557): its clauses as
@@ -323,9 +349,14 @@ object AsmRefs {
     private val parsed =
       if (method.signature != null) mapper.parseMethod(method.signature, method.desc)
       else null
-    private val argTypes: Array[TypedAST.Type] = markNullable(method,
-      if (parsed == null) Type.getArgumentTypes(method.desc).map(bridge.toOnionType)
-      else parsed.arguments)
+    private val recorded = onionTypes(method, table, if (parsed == null) classEnv else parsed.env)
+    private val argTypes: Array[TypedAST.Type] = recorded match {
+      case Some((args, _)) => args
+      case None =>
+        markNullable(method,
+          if (parsed == null) Type.getArgumentTypes(method.desc).map(bridge.toOnionType)
+          else parsed.arguments)
+    }
     // The trailing parameters an Onion compilation marked as type-class dictionaries (#2768):
     // each is `Trait[T]?` for one `[T: Trait]` constraint, in declaration order.
     private val dictionaryIndices: Array[Int] = {
@@ -367,16 +398,47 @@ object AsmRefs {
         val default = if (dictionaryIndices.contains(i)) Some(new TypedAST.NullValue(null)) else None
         TypedAST.MethodArgument(s"arg$i", argTypes(i), default)
       }.toArray
-    override def argumentsWithDefaults: Array[TypedAST.MethodArgument] =
-      if (dictionaryIndices.isEmpty) super.argumentsWithDefaults else withDefaults
+    // An Onion-compiled class writes each default as a method `f$default$<i>$<Class>` taking the
+    // parameters before it (#2635); the class file records no more than that, so a default is
+    // found by that name and parameter prefix. The call then computes it on the same receiver.
+    private lazy val classFileDefaults: Option[Array[TypedAST.MethodArgument]] =
+      if (!onionCompiled || method.name.contains("$default$") || argTypes.isEmpty || method.name == "<init>" ||
+          method.name == "<clinit>") None
+      else {
+        val declared = affiliation.methods.filter(_.name.startsWith(method.name + "$default$"))
+        if (declared.isEmpty) None
+        else {
+          def erased(ts: Array[TypedAST.Type]) = ts.map(t => onion.compiler.generics.Erasure.asmType(t).getDescriptor).toList
+          val args = argTypes.indices.map { i =>
+            val tag = method.name + "$default$" + (i + 1) + "$"
+            val prefix = erased(argTypes.take(i))
+            val found = declared.find(m => m.name.startsWith(tag) && m.arguments.length == i && erased(m.arguments) == prefix)
+            TypedAST.MethodArgument(s"arg$i", argTypes(i),
+              found.map(m => new TypedAST.DefaultArgument(null, argTypes(i), m, i)))
+          }.toArray
+          if (args.exists(_.defaultValue.isDefined)) Some(args) else None
+        }
+      }
+    private lazy val namedArguments: Array[TypedAST.MethodArgument] = {
+      val base = if (dictionaryIndices.isEmpty) classFileDefaults.getOrElse(super.argumentsWithDefaults) else withDefaults
+      if (!onionCompiled) base
+      else parameterNames() match {
+        case Some(names) if names.length == base.length => base.zip(names).map { case (a, n) => a.copy(name = n) }
+        case _ => base
+      }
+    }
+    override def argumentsWithDefaults: Array[TypedAST.MethodArgument] = namedArguments
     // Keep the stored signature isolated from callers. Count-only queries need
     // not allocate the defensive array.
     override def arguments: Array[TypedAST.Type] = argTypes.clone()
     override def argumentCount: Int = argTypes.length
     override def argumentTypeAt(index: Int): TypedAST.Type = argTypes(index)
-    override val returnType: TypedAST.Type =
-      if (parsed == null) bridge.toOnionType(Type.getReturnType(method.desc))
-      else parsed.returnType
+    override val returnType: TypedAST.Type = recorded match {
+      case Some((_, result)) => result
+      case None =>
+        if (parsed == null) bridge.toOnionType(Type.getReturnType(method.desc))
+        else parsed.returnType
+    }
     val underlying: MethodNode = method
   }
 
@@ -384,9 +446,13 @@ object AsmRefs {
     override val modifier: Int = toOnionModifier(field.access)
     override val name: String = field.name
     private val mapper = new SignatureTypeMapper(table, classEnv, () => table.loadRequired("java.lang.Object"))
-    override val `type`: TypedAST.Type =
-      if (field.signature != null) mapper.parseField(field.signature, field.desc)
-      else new OnionTypeConversion(table).toOnionType(Type.getType(field.desc))
+    override val `type`: TypedAST.Type = {
+      val text = OnionSignature.find(field.attrs)
+      val recorded = if (text == null) None else OnionSignature.readField(text, field.desc, signatureResolver(table, classEnv))
+      recorded.getOrElse(
+        if (field.signature != null) mapper.parseField(field.signature, field.desc)
+        else new OnionTypeConversion(table).toOnionType(Type.getType(field.desc)))
+    }
     val underlying: FieldNode = field
   }
 
@@ -402,9 +468,13 @@ object AsmRefs {
     override val typeParameters: Array[TypedAST.TypeParameter] =
       if (parsed == null) Array()
       else parsed.typeParameters.clone()
-    private val args0 = markNullable(method,
-      if (parsed == null) Type.getArgumentTypes(method.desc).map(bridge.toOnionType)
-      else parsed.arguments)
+    private val args0 = onionTypes(method, table, if (parsed == null) classEnv else parsed.env) match {
+      case Some((args, _)) => args
+      case None =>
+        markNullable(method,
+          if (parsed == null) Type.getArgumentTypes(method.desc).map(bridge.toOnionType)
+          else parsed.arguments)
+    }
     override def getArgs: Array[TypedAST.Type] = args0.clone()
     val underlying: MethodNode = method
   }
@@ -413,7 +483,9 @@ object AsmRefs {
     private val node = {
       val cr = new ClassReader(classBytes)
       val n = new ClassNode()
-      cr.accept(n, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES)
+      // The prototype is what makes ASM hand the OnionSignature attributes over (in
+      // MethodNode.attrs / FieldNode.attrs) instead of skipping them as unknown.
+      cr.accept(n, OnionSignature.prototypes, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES)
       n
     }
 
@@ -426,6 +498,24 @@ object AsmRefs {
       }, ClassReader.SKIP_CODE | ClassReader.SKIP_FRAMES)
       source != null && source.endsWith(".on")
     }
+
+    /** The `MethodParameters` an Onion compilation wrote (#2635); ASM drops them with the debug info, so read them alone. */
+    private lazy val parameterNames: Map[(String, String), Array[String]] =
+      if (!onionCompiled) Map.empty
+      else {
+        val found = scala.collection.mutable.Map[(String, String), Array[String]]()
+        new ClassReader(classBytes).accept(new ClassVisitor(Opcodes.ASM9) {
+          override def visitMethod(access: Int, name: String, desc: String, sig: String, ex: Array[String]): MethodVisitor = {
+            val names = scala.collection.mutable.ArrayBuffer[String]()
+            new MethodVisitor(Opcodes.ASM9) {
+              override def visitParameter(n: String, flags: Int): Unit = names += n
+              override def visitEnd(): Unit = if (names.nonEmpty) found((name, desc)) = names.toArray
+            }
+          }
+        }, ClassReader.SKIP_CODE | ClassReader.SKIP_FRAMES)
+        found.toMap
+      }
+    private def parameterNamesOf(name: String, desc: String): Option[Array[String]] = parameterNames.get((name, desc))
 
     private val modifier_ = toOnionModifier(node.access)
     private def root: TypedAST.ClassType = if (node.name == "java/lang/Object") this else table.loadRequired("java.lang.Object")
@@ -451,7 +541,7 @@ object AsmRefs {
       // it apart (#2837), and the node was read without code, so read the candidates' bodies alone.
       val visibility = if (shadowed.isEmpty) Set.empty[(String, String)] else BridgeMethods.visibilityBridges(classBytes, node.name)
       for (method <- all if !(shadowed.contains(method) && !visibility.contains((method.name, method.desc)))) {
-        m.add(new AsmMethodRef(method, this, table, classEnv, onionCompiled))
+        m.add(new AsmMethodRef(method, this, table, classEnv, onionCompiled, () => parameterNamesOf(method.name, method.desc)))
       }
       m
     }

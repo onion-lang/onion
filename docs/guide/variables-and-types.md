@@ -92,7 +92,7 @@ buffer[0] = "a"
 val n = buffer.length     // .length for an array, .size for a list
 ```
 
-`Colls::toList(args)` converts one into a list when you want the pipelines back.
+`args.toList` converts one into a list when you want the pipelines back.
 
 ### Null Type and Nullable Types
 

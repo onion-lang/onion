@@ -132,7 +132,7 @@ object RuntimeErrorReporter {
       case Some(name) => name
       case None       => simpleName(t)
     }
-    val message = Option(t.getMessage).filter(_.nonEmpty)
+    val message = Option(t.getMessage).map(withoutSlotNames).filter(_.nonEmpty)
 
     val located = firstUserFrame(t)
     val frames = t.getStackTrace.filter(isUserFrame)
@@ -176,6 +176,14 @@ object RuntimeErrorReporter {
     }
     sb.toString
   }
+
+  /**
+   * Drops a JVM slot name (`because "<local4>" is null`) from a null message: a local with
+   * no LocalVariableTable entry, such as a compiler-made temporary or any local under
+   * `-g:none`, names nothing the user can find in the source (#3104).
+   */
+  private def withoutSlotNames(m: String): String =
+    m.replaceAll(""" because "<local\d+>" is null""", "")
 
   /**
    * The name the user wrote for a frame's method. A default argument is computed by a

@@ -569,9 +569,19 @@ public final class Json {
             String numStr = json.substring(start, position);
             try {
                 if (isFloat) {
-                    return Double.parseDouble(numStr);
-                } else {
+                    double d = Double.parseDouble(numStr);
+                    // JSON has no Infinity: a magnitude beyond Double would otherwise be
+                    // read as Infinity and written back as null (#3323).
+                    if (Double.isInfinite(d)) {
+                        throw new JsonParseException("Number out of range: " + numStr, start);
+                    }
+                    return d;
+                } else if (numStr.length() < 19 || (numStr.startsWith("-") && numStr.length() < 20)) {
                     return Long.parseLong(numStr);
+                } else {
+                    // An integer beyond Long (a 64-bit unsigned id) keeps its value (#3323).
+                    java.math.BigInteger b = new java.math.BigInteger(numStr);
+                    return b.bitLength() <= 63 ? (Object) b.longValue() : b;
                 }
             } catch (NumberFormatException e) {
                 throw new JsonParseException("Invalid number format", start);

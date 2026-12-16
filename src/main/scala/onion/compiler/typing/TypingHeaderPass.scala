@@ -93,6 +93,18 @@ final class TypingHeaderPass(private val typing: Typing, private val unitContext
       if (!item.isOnDemand && missing(value))
         typing.report(SemanticError.CLASS_NOT_FOUND, unit.imports, value, importCandidates(value))
     }
+    // A wildcard import of a package that holds no class compiles silently and every use of it
+    // is then "not found" (#2198): say so once, at the import. A package a source file declares
+    // (`module p`) counts, as does a class table entry under it.
+    for ((key, value) <- unit.imports.mapping if key == "*") {
+      val pkg = value.stripSuffix(".*").stripSuffix("*").stripSuffix(".")
+      val declared = typing.table_.classes.values.exists(c => c.name.startsWith(pkg + "."))
+      if (pkg.nonEmpty && !declared && !typing.table_.packageExistsOnClasspath(pkg)) {
+        typing.warningReporter_.setSourceFile(unit.sourceFile)
+        typing.warningReporter_.report(WarningCategory.UnknownImportPackage, unit.imports.location,
+          onion.compiler.toolbox.Message("warning.W0031", pkg))
+      }
+    }
     for ((_, writtenName) <- unit.imports.staticImports)
       if (missing(writtenName))
         typing.report(SemanticError.CLASS_NOT_FOUND, unit.imports, writtenName, importCandidates(writtenName))
@@ -143,7 +155,14 @@ final class TypingHeaderPass(private val typing: Typing, private val unitContext
       declaration.loweredInstance match {
         case Some(traitType) if typing.loweredInstanceNames.contains(node.name) =>
           typing.report(SemanticError.DUPLICATE_TRAIT_INSTANCE, declaration, traitType.desc.toString)
-        case _ => typing.report(SemanticError.DUPLICATE_CLASS, declaration, node.name)
+        case _ =>
+          // The name is a script's container registered from an earlier file (#3060): name that file.
+          typing.topLevelContainerOwners.get(node.name) match {
+            case Some(owner) if !(owner eq unit) =>
+              typing.report(SemanticError.DUPLICATE_CLASS, declaration,
+                node.name + " " + Message("error.semantic.duplicatedClass.scriptAndClass", owner.sourceFile, unit.sourceFile))
+            case _ => typing.report(SemanticError.DUPLICATE_CLASS, declaration, node.name)
+          }
       }
     } else {
       if (declaration.loweredInstance.isDefined) typing.loweredInstanceNames += node.name
@@ -248,13 +267,7 @@ final class TypingHeaderPass(private val typing: Typing, private val unitContext
   }
 
   /** The receiver type as the extension block wrote it, for diagnostics (#3009). */
-  private def writtenReceiver(desc: AST.TypeDescriptor): String = desc match {
-    case AST.PrimitiveType(kind) => kind.toString.capitalize
-    case AST.ParameterizedType(c, ps) => writtenReceiver(c) + ps.map(writtenReceiver).mkString("[", ", ", "]")
-    case AST.ArrayType(c) => writtenReceiver(c) + "[]"
-    case AST.NullableType(i) => writtenReceiver(i) + "?"
-    case other => other.toString
-  }
+  private def writtenReceiver(desc: AST.TypeDescriptor): String = TypeCheckingHelpers.writtenForm(desc)
 
   private def extractTypeName(typeNode: AST.TypeNode): String = {
     typeNode.desc match {

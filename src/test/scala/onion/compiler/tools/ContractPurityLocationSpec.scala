@@ -123,5 +123,28 @@ class ContractPurityLocationSpec extends AnyFunSpec {
       val at = e0106(src)
       assert(at == Seq((1, 54)), at.toString)
     }
+
+    // #2958: the effect comes through an override, reached by the call that can dispatch to it.
+    it("is the call that reaches an impure override, not an earlier pure call of the name") {
+      val src =
+        """record Q(v: Int) {
+          |public:
+          |  def add(o: Int): Int = v + o
+          |}
+          |class P {
+          |public:
+          |  def this {}
+          |  def add(o: Int): Int = o
+          |}
+          |class R extends P {
+          |public:
+          |  def this {}
+          |  override def add(o: Int): Int { println("side"); return o }
+          |}
+          |def f(q: Q, p: P): Int requires q.add(1) > 0 && p.add(1) > 0 { return 1 }
+          |println(f(new Q(1), new P()))""".stripMargin
+      val at = e0106(src)
+      assert(at == Seq((15, 51)), at.toString)
+    }
   }
 }

@@ -473,6 +473,7 @@ public final class ToolCli {
                 case "Long":    return Long.valueOf(raw.trim());
                 case "Double":  return Double.valueOf(raw.trim());
                 case "Float":   return Float.valueOf(raw.trim());
+                case "Char":    return raw.length() == 1 ? (Object) Character.valueOf(raw.charAt(0)) : CONVERSION_FAILED;
                 case "Short":   return Short.valueOf(raw.trim());
                 case "Byte":    return Byte.valueOf(raw.trim());
                 case "Boolean":

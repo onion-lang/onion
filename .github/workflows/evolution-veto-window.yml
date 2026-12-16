@@ -45,7 +45,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout the gate (base branch only)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v4.4.0
         with:
           sparse-checkout: .github/scripts
       - name: Evaluate

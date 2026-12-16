@@ -83,6 +83,9 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
      *  the enclosing instance: the closure class is not a subclass, so the JVM refuses the call
      *  (#2910). Each gets a synthetic accessor on the host, emitted with the host's methods. */
     val protectedAccessors = mutable.LinkedHashMap[TypedAST.Method, String]()
+    /** The same for protected fields a closure reads or writes (#3218): keyed by the field,
+     *  the class the access names, and whether it is a write. */
+    val protectedFieldAccessors = mutable.LinkedHashMap[(TypedAST.FieldRef, String, Boolean), String]()
     var lastVisitor: AsmCodeGenerationVisitor = null
     var lastVisitorGen: GeneratorAdapter = null
     var lastVisitorLocals: LocalVarContext = null
@@ -112,7 +115,54 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
         Some(st.protectedAccessors.getOrElseUpdate(method, "access$" + method.name + "$" + st.protectedAccessors.size))
       case _ => None
 
+  /** The name of the static host-class accessor a closure must call to read (`write = false`)
+   *  or write a protected field of a foreign-package superclass, or None when a direct access
+   *  is legal. `owner` is the class the access names. An instance field qualifies only when it
+   *  is reached through the host instance (`target` is the host type), as for methods.
+   *  A read accessor takes the instance (if any) and returns the value; a write accessor takes
+   *  the instance (if any) and the value, and returns nothing. */
+  private[asm] def protectedFieldAccessorFor(field: TypedAST.FieldRef, owner: String, write: Boolean, target: Option[TypedAST.Type]): Option[String] =
+    val st = state
+    val isStatic = Modifier.isStatic(field.modifier)
+    def throughHost = target.exists {
+      case ct: TypedAST.ClassType => ct.name == st.host.name
+      case _ => false
+    }
+    if st == null || !Modifier.isProtected(field.modifier) || st.host.isInterface then None
+    else if packageOf(field.affiliation.name) == packageOf(st.host.name) then None
+    else if !isStatic && !throughHost then None
+    else
+      val key = (field, owner, write)
+      Some(st.protectedFieldAccessors.getOrElseUpdate(key,
+        "access$" + (if write then "set$" else "get$") + field.name + "$" + st.protectedFieldAccessors.size))
+
+  /** The descriptor of the accessor `protectedFieldAccessorFor` names. */
+  private[asm] def protectedFieldAccessorDescriptor(field: TypedAST.FieldRef, write: Boolean): String =
+    val fieldType = asmType(field.`type`)
+    val self = if Modifier.isStatic(field.modifier) then Nil else List(AsmUtil.objectType(state.host.name))
+    if write then AsmType.getMethodDescriptor(AsmType.VOID_TYPE, (self :+ fieldType)*)
+    else AsmType.getMethodDescriptor(fieldType, self*)
+
+  /** The class whose code (methods and closures) is being generated. */
+  private[asm] def currentHostName: String = state.host.name
+
   private def emitProtectedAccessors(cw: ClassWriter, hostName: String): Unit =
+    for ((field, owner, write), accessor) <- state.protectedFieldAccessors do
+      val fieldType = asmType(field.`type`)
+      val ownerType = AsmUtil.objectType(owner)
+      val isStatic = Modifier.isStatic(field.modifier)
+      val desc = protectedFieldAccessorDescriptor(field, write)
+      val access = Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC
+      val gen = MethodEmitter.newGenerator(cw, access, accessor, AsmType.getReturnType(desc), AsmType.getArgumentTypes(desc))
+      gen.visitCode()
+      if !isStatic then gen.loadArg(0)
+      if write then
+        gen.loadArg(if isStatic then 0 else 1)
+        if isStatic then gen.putStatic(ownerType, field.name, fieldType) else gen.putField(ownerType, field.name, fieldType)
+      else
+        if isStatic then gen.getStatic(ownerType, field.name, fieldType) else gen.getField(ownerType, field.name, fieldType)
+      gen.returnValue()
+      gen.endMethod()
     for (method, accessor) <- state.protectedAccessors do
       val argTypes = method.arguments.map(asmType)
       val ret = asmType(method.returnType)
@@ -236,7 +286,12 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
         fieldAccess |= Opcodes.ACC_ENUM
       val fieldType = asmType(field.`type`)
       val fieldSignature = GenericSignatureEncoder.fieldSignature(field.`type`)
-      cw.visitField(fieldAccess, field.name, fieldType.getDescriptor, fieldSignature, null)
+      val constant: AnyRef = field match
+        case fd: FieldDefinition if fd.constantValue != null && Modifier.isStatic(field.modifier) => fd.constantValue
+        case _ => null
+      val fv = cw.visitField(fieldAccess, field.name, fieldType.getDescriptor, fieldSignature, constant)
+      OnionSignature.emitField(fv, field.`type`)
+      fv.visitEnd()
     
     // Generate constructors (not for interfaces)
     if !classDef.isInterface then
@@ -277,13 +332,20 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
     val outputPath = config.outputDirectory
     CompiledClass(classDef.name, outputPath, cw.toByteArray)
 
+  /**
+   * The declared parameter names, as the `MethodParameters` attribute, so a class read back from its
+   * class file can take a named argument (#2635). Only when the names line up with the descriptor.
+   */
+  private def emitParameterNames(mv: org.objectweb.asm.MethodVisitor, args: Array[MethodArgument], count: Int): Unit =
+    if args != null && args.length == count && count > 0 then args.foreach(a => mv.visitParameter(a.name, 0))
+
   private def codeConstructor(cw: ClassWriter, ctor: ConstructorDefinition, className: String): Unit =
     val argTypes = ctor.arguments.map(asmType)
     val ctorSignature =
       GenericSignatureEncoder.methodSignature(ctor.typeParameters, ctor.arguments, BasicType.VOID)
     val access = toAsmModifier(ctor.modifier) | (if ctor.isVararg then Opcodes.ACC_VARARGS else 0)
     val gen = MethodEmitter.newGenerator(cw, access, "<init>", AsmType.VOID_TYPE, argTypes, signature = ctorSignature)
-    NullabilityMetadata.emitParameters(gen, ctor.arguments)
+    OnionSignature.emitMethod(gen, ctor.arguments, BasicType.VOID)
 
     // Emit line number for constructor declaration
     if ctor.location != null then
@@ -317,7 +379,7 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
               for j <- 0 until d.index do gen.loadLocal(slots(j))
               val defaultArgTypes = method.arguments.map(asmType)
               val descriptor = AsmType.getMethodDescriptor(asmType(method.returnType), defaultArgTypes*)
-              gen.visitMethodInsn(Opcodes.INVOKESTATIC, AsmUtil.internalName(method.classType.name), method.name, descriptor, method.classType.isInterface)
+              gen.visitMethodInsn(Opcodes.INVOKESTATIC, AsmUtil.internalName(method.affiliation.name), method.name, descriptor, method.affiliation.isInterface)
             case _ =>
               emitExpressionWithContext(gen, arg, className, localVars)
           adaptValueOnStack(gen, arg.`type`, superArgTypes(i))
@@ -423,7 +485,9 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
 
     // Just visit the method without any code (abstract method needs visitEnd but no code)
     val mv = cw.visitMethod(access, node.name, desc, methodSignature, exceptions)
+    emitParameterNames(mv, node.argumentsWithDefaults, argTypes.length)
     NullabilityMetadata.emitParameters(mv, node.arguments, dictionaryCount(node))
+    OnionSignature.emitMethod(mv, node.arguments, node.returnType)
     emitContract(mv, node)
     mv.visitEnd()
 
@@ -483,7 +547,9 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
   ): Unit =
     if config.emitDebugInfo then
       val methodEnd = gen.mark()
-      for entry <- localVars.declaredLocals do
+      // A compiler-made temporary (`symbol#0`) is left out: the JVM's null message would
+      // otherwise name it, and it appears nowhere in the source (#3104).
+      for entry <- localVars.declaredLocals if !entry.name.startsWith("symbol#") do
         gen.emitLocalVariableEntry(entry.name, entry.descriptor, methodStart, methodEnd, entry.slot)
 
   private def codeMethod(cw: ClassWriter, node: MethodDefinition, className: String): Unit =
@@ -496,7 +562,9 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
     val methodSignature =
       GenericSignatureEncoder.methodSignature(node.typeParameters, node.arguments, node.returnType)
     val gen = MethodEmitter.newGenerator(cw, access, node.name, returnType, argTypes, exceptions, methodSignature)
+    emitParameterNames(gen, node.argumentsWithDefaults, argTypes.length)
     NullabilityMetadata.emitParameters(gen, node.arguments, dictionaryCount(node))
+    OnionSignature.emitMethod(gen, node.arguments, node.returnType)
     emitContract(gen, node)
 
     // Bounds for every LocalVariableTable entry. Marked before anything else is emitted,

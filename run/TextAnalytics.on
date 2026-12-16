@@ -110,13 +110,13 @@ public:
     val sentCount  = if sentences.size == 0 { 1 } else { sentences.size }
     val avgSentLen = wordCount * 1.0 / sentCount
 
-    val freq        = Maps::countBy(words as List[Object]) { w -> w }
+    val freq        = (words as List[Object]).countBy { w -> w }
     val uniqueWords = freq.size
 
     val uniqueRatio = if wordCount == 0 { 0.0 } else { uniqueWords * 1.0 / wordCount }
     val level       = readabilityLevel(avgSentLen, uniqueRatio)
 
-    val allFreqs = Maps::toList(freq) { k, v ->
+    val allFreqs = freq.toList { k, v ->
       new WordFreq(k as String, v as Int)
     }
     val topWords: List[WordFreq] =

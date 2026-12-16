@@ -9,6 +9,7 @@ edit_uri: edit/main/docs/
 theme:
   name: material
   language: en
+  favicon: assets/favicon.svg
   palette:
     # Light mode
     - media: "(prefers-color-scheme: light)"

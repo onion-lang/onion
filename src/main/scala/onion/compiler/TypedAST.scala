@@ -718,6 +718,12 @@ object TypedAST {
     }
   }
 
+  /**
+   * `result = <default>` that a `select` emits only for the JVM verifier: every path that
+   * reaches the result assigns it again (#3539), so W0015 does not count it as a null.
+   */
+  class VerifierResultInit(term: TypedAST.Term) extends ExpressionActionStatement(null, term)
+
   class StatementTerm(location: Location, val statement: TypedAST.ActionStatement, val termType: TypedAST.Type) extends Term(location) {
     def this(statement: TypedAST.ActionStatement, termType: TypedAST.Type) = {
       this(null, statement, termType)
@@ -741,6 +747,10 @@ object TypedAST {
     /** A top-level `val`: its field is not JVM-final (it is written once from `start`), yet the
       * language still forbids reassigning it (E0036). */
     var readOnly: Boolean = false
+    /** A top-level `val` whose initializer is a literal: the class file records it as the field's
+      * constant, so a read before the script's own code ran (another file is the entry point)
+      * still gives the value, not 0 (#2811). An `Integer`, `Long`, `Double`, `Float` or `String`. */
+    var constantValue: AnyRef = null
   }
 
   /**
@@ -1174,11 +1184,11 @@ object TypedAST {
    * `method` with the receiver and the values already computed for the earlier slots;
    * it only ever appears as an element of a call's or constructor's argument array.
    */
-  class DefaultArgument(location: Location, val `type`: TypedAST.Type, val method: TypedAST.MethodDefinition, val index: Int)
+  class DefaultArgument(location: Location, val `type`: TypedAST.Type, val method: TypedAST.Method, val index: Int)
     extends Term(location) {
     /** The call computing this default, given the receiver (null for a static default method) and the earlier arguments. */
     def invocation(receiver: TypedAST.Term, earlier: Array[TypedAST.Term]): TypedAST.Term =
-      if (receiver == null) new CallStatic(location, method.classType, method, earlier)
+      if (receiver == null) new CallStatic(location, method.affiliation, method, earlier)
       else new Call(location, receiver, method, earlier)
   }
 
@@ -2054,7 +2064,13 @@ object TypedAST {
         // nullable types too, so S? is a valid instantiation when S fits
         // the bound
         case (tv: TypedAST.TypeVariableType, r: TypedAST.NullableType) if tv.acceptsNullable =>
-          return isSuperType(tv.upperBound, r.innerType)
+          return isSuperType(tv.upperBound, r.innerType) || (r.innerType match
+            // `Int?` (a `List[Int?]`'s element) holds a boxed Integer, which an unbounded T
+            // takes: without this no generic extension applied to a `List[Int?]`.
+            case bt: TypedAST.BasicType => bt != TypedAST.BasicType.VOID && (tv.upperBound match
+              case ct: TypedAST.ClassType => ct.name == "java.lang.Object"
+              case _ => false)
+            case _ => false)
         // T ← T? : NOT allowed (requires explicit unwrap)
         case (_, _: TypedAST.NullableType) =>
           return false
@@ -2077,7 +2093,7 @@ object TypedAST {
       // the codebase, including every generic *method* type parameter
       // used in extension-method overload resolution) falls straight
       // through to the pre-existing one-level unwrap below, UNCHANGED.
-      // Widening this check to every type variable regressed Sets::map/
+      // Widening this check to every type variable regressed a Set's map/
       // filter chaining: two method type parameters are, correctly,
       // distinct object instances per call site, so an identity match can
       // never succeed for them, and the stricter rejection broke a case

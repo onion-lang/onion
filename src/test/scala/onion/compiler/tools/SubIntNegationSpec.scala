@@ -27,16 +27,16 @@ class SubIntNegationSpec extends AbstractShellSpec {
     assert(Shell.Success("-32768") == runString("val s: Short = -32768S; val o: Object = s; return o.toString()"))
   }
   it("negating a runtime Byte -128 wraps to -128, as the Byte type requires") {
-    assert(Shell.Success(-128) == runInt("val b: Byte = ((0 - 128) as Byte); val n: Byte = -b; val i: Int = n; return i"))
+    assert(Shell.Success(-128) == runInt("val b: Byte = ((0 - 128) as Byte); val n: Byte = ((-b) as Byte); val i: Int = n; return i"))
   }
   it("negating a runtime Short -32768 wraps to -32768") {
-    assert(Shell.Success(-32768) == runInt("val s: Short = ((0 - 32768) as Short); val n: Short = -s; val i: Int = n; return i"))
+    assert(Shell.Success(-32768) == runInt("val s: Short = ((0 - 32768) as Short); val n: Short = ((-s) as Short); val i: Int = n; return i"))
   }
   it("negating a Char gives the same Int as Java (-97 for 'a'), as before #2297") {
     assert(Shell.Success(-97) == runInt("val c: Char = 'a'; val i: Int = -c; return i"))
   }
   it("ordinary Byte and Short negation is unchanged") {
-    assert(Shell.Success(-5) == runInt("val b: Byte = 5B; val n: Byte = -b; val i: Int = n; return i"))
+    assert(Shell.Success(-5) == runInt("val b: Byte = 5B; val n: Byte = ((-b) as Byte); val i: Int = n; return i"))
     assert(Shell.Success(7) == runInt("val s: Short = -7S; val i: Int = s; return -i"))
     assert(Shell.Success(-127) == runInt("val b: Byte = -127B; val i: Int = b; return i"))
   }

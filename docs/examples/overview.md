@@ -66,15 +66,15 @@ java Hello
 | `Calculator.on` | GUI calculator | Swing, event handling |
 | `Bean.on` | JavaBean pattern | Serialization, getters/setters |
 | `OrderReport.on` | Larger data pipeline | Records, enums, collection pipelines |
-| `DeptReport.on` | CSV group-by/aggregate pipeline | Csv, records, `Maps::groupBy`, Stats |
+| `DeptReport.on` | CSV group-by/aggregate pipeline | Csv, records, `groupBy`, Stats |
 | `ExprEval.on` | Expression evaluator | Interfaces, polymorphism |
 | `AdtExpr.on` | Expression evaluator, as an ADT enum | `enum` `case` cases, `select`, exhaustiveness |
 | `StatsApp.on` | Statistics processing | Generics, extension methods |
 | `TodoManager.on` | Task manager | Records, enums, extension methods |
 | `ShapeProcessor.on` | Geometry shapes | Inheritance, extension methods |
 | `TextAnalyzer.on` | Text statistics | String/List extension methods |
-| `WordStats.on` | Word-frequency text statistics | Strings, `Maps::countBy`, records |
-| `LogSummary.on` | Shape-first log analysis | `record ... from re"..."`, `Maps::countBy` |
+| `WordStats.on` | Word-frequency text statistics | Strings, `countBy`, records |
+| `LogSummary.on` | Shape-first log analysis | `record ... from re"..."`, `countBy` |
 | `ConfigApp.on` | CLI + config file | Args, YAML, `derive!(Yaml)` |
 | `JsonApiClient.on` | JSON + HTTP client | Http, Json, records |
 | `AsyncDownloader.on` | Concurrent futures | Future, do-notation |
@@ -82,11 +82,11 @@ java Hello
 | `ResultValidation.on` | Validation with errors | Option, Result |
 | `StaticImports.on` | Static method imports | `import { Class::method }` |
 | `UnitConverter.on` | CLI unit converter | Extension methods, Args |
-| `SetOperations.on` | Set algebra | `onion.Sets` (union, intersection, difference) |
+| `SetOperations.on` | Set algebra | `Set` methods (union, intersection, difference) |
 | `PrimitivePredicate.on` | Filtering with a primitive predicate | `java.util.function.Predicate[Int]`, `removeIf` |
 | `PrimitiveFunctionalInterfaces.on` | Primitive-typed Java functional interfaces | `Predicate`, `Supplier`, `Function` with primitive type args |
 | `SortWithPrimitiveComparator.on` | Sorting with a primitive comparator | `java.util.Comparator[Int]`, primitive lambda bridging |
-| `CollectionUtilities.on` | Map/list utilities | `onion.Maps`, `onion.Iterables`, custom sort |
+| `CollectionUtilities.on` | Map/list utilities | `Map` methods (`mapValues`), custom sort |
 | `FizzBuzz.on` | Classic FizzBuzz | Loops, modulo, conditionals |
 | `Fibonacci.on` | Recursive vs. iterative Fibonacci | Recursion, loops, `Timing` |
 | `DataClass.on` | Record `equals`/`hashCode`/`copy` demo | Records, `toString`, `copy` |

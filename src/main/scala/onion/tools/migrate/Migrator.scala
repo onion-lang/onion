@@ -140,7 +140,7 @@ object Migrator:
     do token = lexer.getNextToken()
     images.toSeq
 
-  private def apply(source: String, edits: Seq[Edit]): String =
+  private[migrate] def apply(source: String, edits: Seq[Edit]): String =
     val out = new StringBuilder
     var cursor = 0
     edits.sortBy(_.offset).foreach { edit =>
@@ -575,6 +575,106 @@ object Migrator:
             else interpolationBodies(token).flatMap((start, body) => find(body).map(offset + start + _))
           }
       }
+
+  /**
+   * `Function1[A, B]` → `A -> B` (RFC #3319).
+   *
+   * `Function0[R]` is `() -> R`, `Function2[A, B, R]` is `(A, B) -> R`, and a function type
+   * that is a parameter, or is made nullable, is put in parentheses. Only a `FunctionN` token
+   * followed at once by `[` with N + 1 type arguments is rewritten; a qualified name
+   * (`onion.Function1[...]`) and a name a named file declares itself are left alone.
+   * Unlike the other rules this one cannot turn a program into another: the two spellings are
+   * one type, so `onion migrate` applies it without asking the compiler first.
+   */
+  object FunctionTypeToArrow:
+    private val Name = "Function(10|[0-9])".r
+    private val Spelled = """\bFunction(10|[0-9])\[""".r
+
+    def find(source: String, declared: Set[String] = Set.empty): Seq[Edit] =
+      val tokens =
+        try codeTokens(source)
+        catch case _: Exception => IndexedSeq.empty
+      val edits = mutable.ArrayBuffer[Edit]()
+      var skipUntil = -1
+      var i = 0
+      while i < tokens.length do
+        val token = tokens(i)
+        val start = offsetOf(source, token.beginLine, token.beginColumn)
+        token.image match
+          case Name(n) if !declared(token.image) && start.exists(_ >= skipUntil) && i + 1 < tokens.length
+              && tokens(i + 1).image == "[" && !(i > 0 && Set(".", "::")(tokens(i - 1).image)) =>
+            val from = start.get
+            val open = from + token.image.length
+            if source.startsWith("[", open) then
+              closing(source, open).foreach { close =>
+                val args = splitTop(source.substring(open + 1, close))
+                if args.length == n.toInt + 1 then
+                  val after = tokens.drop(i + 1).find(t => offsetOf(source, t.beginLine, t.beginColumn).exists(_ > close))
+                  val wrap = after.exists(t => t.image == "?" || t.image == "->")
+                  val text = convert(source.substring(from, close + 1))
+                  val (line, column) = lineColumnOf(source, from)
+                  edits += Edit(from, close + 1 - from, if wrap then s"($text)" else text, line, column,
+                    s"${source.substring(from, close + 1)} -> $text", subject = "`FunctionN`",
+                    oldSpelling = Some("the `FunctionN[...]` spelling of a function type"))
+                  skipUntil = close + 1
+              }
+          case _ => ()
+        i += 1
+      edits.toSeq
+
+    /** The offset of the `]` that closes the `[` at `open`. */
+    private def closing(source: String, open: Int): Option[Int] =
+      var depth = 0
+      var j = open
+      var found = Option.empty[Int]
+      while found.isEmpty && j < source.length do
+        source.charAt(j) match
+          case '[' => depth += 1
+          case ']' =>
+            depth -= 1
+            if depth == 0 then found = Some(j)
+          case _ => ()
+        j += 1
+      found
+
+    private def splitTop(text: String): Seq[String] =
+      val out = mutable.ArrayBuffer[String]()
+      val current = new StringBuilder
+      var depth = 0
+      text.foreach { ch =>
+        if ch == '[' || ch == '(' then depth += 1
+        if ch == ']' || ch == ')' then depth -= 1
+        if ch == ',' && depth == 0 then
+          out += current.toString.trim
+          current.clear()
+        else current += ch
+      }
+      out += current.toString.trim
+      out.toSeq
+
+    /** `text` with every well-formed `FunctionN[...]` in it written as an arrow, innermost first. */
+    private def convert(text: String): String =
+      Spelled.findAllMatchIn(text).toSeq.lastOption match
+        case None => text
+        case Some(m) =>
+          val n = m.group(1).toInt
+          val open = m.end - 1
+          closing(text, open) match
+            case None => text
+            case Some(close) =>
+              val args = splitTop(text.substring(open + 1, close))
+              if args.length != n + 1 then
+                // Not a function type: hide the name from the next round, then put it back.
+                val hidden = text.substring(0, m.start) + "Function@" + m.group(1) + text.substring(m.start + 8 + m.group(1).length)
+                convert(hidden).replace("Function@", "Function")
+              else
+                val (params, result) = (args.init, args.last)
+                val left =
+                  if n == 1 then (if params.head.contains("->") then s"(${params.head})" else params.head)
+                  else params.mkString("(", ", ", ")")
+                val arrow = s"$left -> $result"
+                val tail = text.substring(close + 1)
+                convert(text.substring(0, m.start) + (if tail.startsWith("?") then s"($arrow)" else arrow) + tail)
 
   /**
    * `law name(p: T) { e }` and `example [name] { e }` → a contract predicate (#2740).

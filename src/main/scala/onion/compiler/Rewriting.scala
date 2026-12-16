@@ -118,6 +118,10 @@ class Rewriting(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Co
         currentImports = if (unit.imports == null) Nil else unit.imports.mapping
         cliAliases = aliasesByModule.getOrElse(moduleOf(unit), scala.collection.immutable.Map.empty)
         recordAliases = recordAliasesOf(unit, cliAliases)
+        cliEnums = unit.toplevels.collect {
+          case e: AST.EnumDeclaration if e.typeParameters.isEmpty && e.constants.nonEmpty && e.constants.forall(_.caseFields.isEmpty) =>
+            e.name -> e.constants.map(_.name)
+        }.toMap
         rewritten += rewrite(unit)
       } catch {
         // Rewriting-phase errors (desugar guards, do-notation, coherence, auto-CLI) are built with
@@ -191,6 +195,9 @@ class Rewriting(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Co
   // themselves: `tool greet(name: S)` with `type S = String` is a String parameter
   // (issue #2503).
   private var cliAliases: scala.collection.immutable.Map[String, AST.TypeDescriptor] = scala.collection.immutable.Map.empty
+  /** The plain enums this file declares, with their constant names: an auto-CLI `main` may take one (#2576). */
+  private var cliEnums: scala.collection.immutable.Map[String, List[String]] = scala.collection.immutable.Map.empty
+  private var cliEnumsAllowed = false
 
   /** `typeRef` with an alias chain at its top resolved (a cycle stops where it repeats). */
   private def dealiasForCli(typeRef: AST.TypeNode): AST.TypeNode = {
@@ -545,6 +552,12 @@ class Rewriting(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Co
   }
 
   private def appendAutoCliCall(toplevels: Buffer[AST.Toplevel]): Unit = {
+    cliEnumsAllowed = true
+    try appendAutoCliCall0(toplevels)
+    finally cliEnumsAllowed = false
+  }
+
+  private def appendAutoCliCall0(toplevels: Buffer[AST.Toplevel]): Unit = {
     val allScalar = (f: AST.FunctionDeclaration) => f.args.forall(a => cliKindOfArg(a).isDefined)
     // A main with required leading scalar parameters and a trailing String[] that
     // collects the remaining arguments, e.g. `def main(cmd: String, files: String[])`.
@@ -752,8 +765,19 @@ class Rewriting(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Co
   }
 
   /** The CLI conversion kind for a parameter type, or None when unsupported. */
-  private def cliKindOf(typeRef: AST.TypeNode): Option[String] =
-    ScalarConversions.ofAst(dealiasForCli(typeRef)).map(_.tag)
+  private def cliKindOf(typeRef: AST.TypeNode): Option[String] = {
+    val t = dealiasForCli(typeRef)
+    // A `Char` and an optional `String?` flag read from the command line too (#2576): the raw
+    // text is already a `String?` (null when the flag is omitted), so `String?` needs no conversion.
+    if (t != null) t.desc match {
+      case AST.PrimitiveType(AST.KChar) => return Some("Char")
+      case AST.ReferenceType(n, _) if cliEnumsAllowed && cliEnums.contains(n) => return Some("enum:" + n)
+      case AST.NullableType(inner @ (AST.ReferenceType("String", _) | AST.ReferenceType("java.lang.String", _))) =>
+        return Some("String")
+      case _ =>
+    }
+    ScalarConversions.ofAst(t).map(_.tag)
+  }
 
   /** The scalar kind of a type as written (record synthesis dealiases its components first). */
   private def scalarKindOf(typeRef: AST.TypeNode): Option[String] =
@@ -767,6 +791,14 @@ class Rewriting(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Co
     val cliType = AST.TypeNode(loc, AST.ReferenceType("onion.Cli", true), false)
     def parseViaCli(method: String): AST.Expression =
       AST.StaticMethodCall(loc, cliType, method, List(AST.StringLiteral(loc, paramName), raw))
+    if (kind == "Char") return parseViaCli("parseChar")
+    if (kind.startsWith("enum:")) {
+      // The flag names a constant, matched without regard to case; a bad one lists the choices.
+      val name = kind.stripPrefix("enum:")
+      val choices = AST.ListLiteral(loc, cliEnums(name).map(AST.StringLiteral(loc, _)))
+      val chosen = AST.StaticMethodCall(loc, cliType, "choice", List(AST.StringLiteral(loc, paramName), raw, choices))
+      return AST.StaticMethodCall(loc, AST.TypeNode(loc, AST.ReferenceType(name, false), false), "valueOf", List(chosen))
+    }
     ScalarConversions.byTag(kind) match {
       case Some(k) if !ScalarConversions.isIdentity(k) => parseViaCli(k.cliParseMethod)
       case _                                           => raw
@@ -901,10 +933,24 @@ class Rewriting(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Co
       // to the real name, which is what call-site resolution sees (#2990).
       val real = currentImports.collectFirst { case (alias, q) if alias == n => q }.getOrElse(n)
       val i = real.lastIndexOf('.'); if (i >= 0) real.substring(i + 1) else real
-    case AST.ParameterizedType(c, ps) => mangleInstanceClassName(c) + "$$" + ps.map(mangleInstanceClassName).mkString("$")
+    case AST.ParameterizedType(c, ps) => mangleInstanceClassName(c) + "$$" + ps.map(mangleInstanceArgument).mkString("$")
     case AST.ArrayType(c) => mangleInstanceClassName(c) + "Array"
     case AST.NullableType(i) => mangleInstanceClassName(i)
     case other => other.toString.replace("[", "$$").replace("]", "").replace(",", "$").replace(" ", "").replace(".", "_")
+  }
+
+  /** A trait application's type argument. A qualified name (`java.sql.Date`, or one an
+    * explicit import resolves to) keeps its package, so `Show[java.util.Date]` and
+    * `Show[java.sql.Date]` lower to two classes (#3082). A simple name keeps the short form. */
+  private def mangleInstanceArgument(arg: AST.TypeDescriptor): String = arg match {
+    case AST.ReferenceType(n, _) =>
+      val real = currentImports.collectFirst { case (alias, q) if alias == n => q }.getOrElse(n)
+      // `java.lang.String` and `String` name one type (java.lang is always imported), so they
+      // mangle alike; otherwise `Show[String]::show` misses `instance Show[java.lang.String]` (#3424).
+      val canonical =
+        if (real.startsWith("java.lang.") && !real.substring(10).contains('.')) real.substring(10) else real
+      if (canonical.contains('.')) canonical.replace('.', '_') else canonical
+    case other => mangleInstanceClassName(other)
   }
 
   /** `Trait[TypeArgs]::method(args)` -> `new <mangled instance>().method(args)`.
@@ -2216,7 +2262,7 @@ class Rewriting(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Co
           AST.BlockExpression(yieldLoc, List(decl, inner))
         }
         val closureType = AST.TypeNode(binding.location, AST.ReferenceType("onion.Function1", true), true)
-        val closure = AST.ClosureExpression(binding.location, closureType, "call", List(arg), null, closureBody)
+        val closure = AST.ClosureExpression(binding.location, closureType, "call", List(arg), null, closureBody).asDoStep().inDoMonad(monadType)
         AST.MethodCall(binding.location, bindExpr, "map", List(closure))
 
       // Binding: x <- e1; rest => e1.bind((x) -> { rest })
@@ -2228,7 +2274,7 @@ class Rewriting(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Co
         val arg = AST.Argument(binding.location, binding.name, null, null, false)
         val closureBody = AST.BlockExpression(binding.location, List(restExpr))
         val closureType = AST.TypeNode(binding.location, AST.ReferenceType("onion.Function1", true), true)
-        val closure = AST.ClosureExpression(binding.location, closureType, "call", List(arg), null, closureBody).asDoBind()
+        val closure = AST.ClosureExpression(binding.location, closureType, "call", List(arg), null, closureBody).asDoBind().asDoStep().inDoMonad(monadType)
 
         // e1.bind(closure)
         AST.MethodCall(binding.location, bindExpr, "bind", List(closure))
@@ -2243,7 +2289,7 @@ class Rewriting(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Co
         val arg = AST.Argument(exprLoc, AST.DoStatementParameter, null, null, false)
         val closureBody = AST.BlockExpression(exprLoc, List(restExpr))
         val closureType = AST.TypeNode(exprLoc, AST.ReferenceType("onion.Function1", true), true)
-        val closure = AST.ClosureExpression(exprLoc, closureType, "call", List(arg), null, closureBody)
+        val closure = AST.ClosureExpression(exprLoc, closureType, "call", List(arg), null, closureBody).inDoMonad(monadType)
 
         // expr.bind(closure)
         AST.MethodCall(exprLoc, rewrittenExpr, "bind", List(closure))

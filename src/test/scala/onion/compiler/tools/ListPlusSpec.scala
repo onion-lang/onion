@@ -29,7 +29,7 @@ class ListPlusSpec extends AbstractShellSpec {
     }
     it("keeps the element type for further calls") {
       assert(eval("""val xs = [1, 2] + [3, 4]
-                    |return "" + xs.map { x -> x * 2 }.sum()""".stripMargin) == Shell.Success("20.0"))
+                    |return "" + xs.map { x -> x * 2 }.sum()""".stripMargin) == Shell.Success("20"))
     }
     it("leaves both operands unchanged") {
       assert(eval("""val a = [1]

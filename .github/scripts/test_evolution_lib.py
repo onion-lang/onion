@@ -72,6 +72,13 @@ class TierTest(unittest.TestCase):
         pr = {"labels": [{"name": "risk:high"}]}
         self.assertEqual(ev.effective_tier(pr, [f("CHANGELOG.md")])[0], "high")
 
+    def test_a_lower_label_loses_to_the_diff(self):
+        pr = {"labels": [{"name": "risk:low"}]}
+        self.assertEqual(ev.effective_tier(pr, [f(".github/workflows/scala.yml")])[0], "ultrahigh")
+        self.assertEqual(ev.effective_tier(pr, [f("grammar/JJOnionParser.jj")])[0], "high")
+        pr = {"labels": [{"name": "risk:high"}]}
+        self.assertEqual(ev.effective_tier(pr, [f("docs/evolution/GUARDRAILS.md")])[0], "ultrahigh")
+
 
 def comment(body, login="kmizu", assoc="OWNER", created="2026-10-21T00:00:00Z", updated=None):
     return {"body": body, "user": {"login": login}, "author_association": assoc,

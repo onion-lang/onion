@@ -43,7 +43,7 @@ class ScalarConversionSpec extends AbstractShellSpec {
           |class Test {
           |public:
           |  static def main(args: String[]): Boolean {
-          |    val v = new All("hi", -1, -2L, 1.5, 2.5f, true, (-3 as Short), (-4 as Byte))
+          |    val v = new All("hi", -1, -2L, 1.5, 2.5f, true, ((-3) as Short), ((-4) as Byte))
           |    return All::fromJson(All::toJson(v)) == v
           |  }
           |}

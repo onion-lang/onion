@@ -186,7 +186,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 - `Args` - コマンドライン引数のパース
 - `Cli` - auto-CLI を支える低レベルランタイム（spec文字列のパース、型変換、usage テキスト生成）
 - `Colls` - コレクションのファクトリとパイプライン (map/filter/fold、chunked/windowed、sumBy/maxBy)
-- `Iterables`, `Maps`, `Sets` - イテレーションとマップ/セットのユーティリティ関数
+- `Iterable`、`Map`、`Set` のメソッドと、`List` の `sort`/`groupBy`/`countBy` は Onion で書かれています: `src/main/onion/onion/prelude/Prelude.on`（`Iterables`、`Maps`、`Sets` の代わりです）
 - `Text` - コンソール向けテキストレイアウト (wrap、indent、テーブル整形)
 - `OnionMath` - 双曲線三角関数、安全な丸め/クランプ、範囲付き乱数整数
 - `Stats` - 数値集計 (sum、average、median、stddev)
@@ -549,7 +549,7 @@ try {
 | `list.set(i, v)` | `list[i] = v` - 代入も`[]`を使用 |
 | `arr.length()` | `arr.length` - 配列の長さはプロパティ、メソッドではない |
 | `list.size()` | `list.size` - これもプロパティ |
-| 標準ライブラリが配列を返す？ | いいえ - 標準ライブラリは常に`List`を受け取り、返す。配列は返さない（`Strings::split`、`Regex::findAll`、`Files::readLines`、`Rand::shuffle`、`Http`のヘッダー/パラメータ、`Future::all`）。配列が現れるのはJavaとの境界だけ：`main(args: String[])`、`byte[]`によるバイナリI/O、varargs。境界を越えるには`Colls::toList(args)`を使う |
+| 標準ライブラリが配列を返す？ | いいえ - 標準ライブラリは常に`List`を受け取り、返す。配列は返さない（`Strings::split`、`Regex::findAll`、`Files::readLines`、`Rand::shuffle`、`Http`のヘッダー/パラメータ、`Future::all`）。配列が現れるのはJavaとの境界だけ：`main(args: String[])`、`byte[]`によるバイナリI/O、varargs。境界を越えるには`args.toList`を使う |
 | `foreach (x : list)` | `foreach x: Type in list { }` - 構文が異なる |
 | `for (k, v) in map` | `foreach (k, v) in map { }` - マップのエントリをデストラクチャリング |
 | `val (a, b) = pair` は非サポート？ | ✓ 正しい - レコード（と`Map.Entry`）を位置ベースでデストラクチャリングする。可変にするには`var (x, y) = ...` |

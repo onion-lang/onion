@@ -9,6 +9,7 @@ class LocalFunctionShadowsImportSpec extends AbstractShellSpec {
   private def run(body: String): Shell.Result =
     shell.run(
       s"""
+         |import { onion.Colls::* }
          |class T {
          |public:
          |  static def main(args: String[]): String {
@@ -28,8 +29,8 @@ class LocalFunctionShadowsImportSpec extends AbstractShellSpec {
     }
   }
 
-  describe("a local function value and a default-imported static of the same name") {
-    it("calls the local `first`, not Iterables::first (#3075)") {
+  describe("a local function value and an imported static of the same name") {
+    it("calls the local `first`, not the imported Colls::first (#3075)") {
       val r = run(
         """    val first: (List[Int]) -> Int = (ys) -> 42
           |    return "" + first([1, 2, 3])""".stripMargin)
@@ -81,7 +82,8 @@ class LocalFunctionShadowsImportSpec extends AbstractShellSpec {
     }
     it("reports E0070 for a nullable local called with a lambda, instead of calling the import") {
       val codes = errorCodes(
-        """class T {
+        """import { onion.Colls::* }
+          |class T {
           |public:
           |  static def main(args: String[]): String {
           |    val map: Function2[List[Int], Function1[Int, Int], Int]? = null

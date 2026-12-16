@@ -210,7 +210,7 @@ def processTx(tx: Transaction, dayTotal: Double): TxResult {
 
 // ─── Dataset ──────────────────────────────────────────────────────────────────
 
-val txns = Colls::mutableListOf(
+val txns = [
   new Transaction("T01", "4111111111111111",  129.99, "TechStore",     "ELECTRONICS"),
   new Transaction("T02", "5500005555555559",   45.00, "CafeBloom",     "FOOD"),
   new Transaction("T03", "371449635398431",   890.00, "LuxuryHotel",   "TRAVEL"),
@@ -226,7 +226,7 @@ val txns = Colls::mutableListOf(
   new Transaction("T13", "6011111111111117",  670.00, "FurnitureHut",  "HOME"),
   new Transaction("T14", "5500005555555559",   88.00, "CafeBloom",     "FOOD"),
   new Transaction("T15", "4111111111111111", 1200.00, "AirlineApp",    "TRAVEL")         // will hit day limit
-)
+]
 
 // demonstrate do[Option] with a parsed transaction
 val dynTx: Option[Transaction] = buildTx("D01", "4111111111111111", "75.00", "OnlineShop", "RETAIL")
@@ -235,7 +235,7 @@ if dynTx != null && !dynTx.isEmpty() { txns.add(dynTx.get()) }
 // ─── Run the processor ────────────────────────────────────────────────────────
 
 var dayTotal: Double = 0.0
-val results: List[Object] = Colls::mutableListOf()
+val results: List[Object] = []
 
 foreach tx: Object in txns {
   val t = tx as Transaction
@@ -276,7 +276,7 @@ IO::println("  Net revenue        : #{netAmt.usd()}")
 IO::println("")
 IO::println("By Card Network:")
 val byType = results.groupBy { r -> (r as ProcessedTx).tx().cardType().label() }
-val networks = Colls::mutableListOf("Visa", "Mastercard", "Amex", "Discover", "Unknown")
+val networks = ["Visa", "Mastercard", "Amex", "Discover", "Unknown"]
 foreach lbl: Object in networks {
   val key = lbl as String
   val grp = byType.get(key)
@@ -312,7 +312,7 @@ IO::println("")
 IO::println("Top Merchants:")
 val byMerchant = approved.groupBy { r -> (r as ProcessedTx).tx().merchant() }
 val merchantKeys = approved.map { r -> (r as ProcessedTx).tx().merchant() }.distinct()
-val merchantStats: List[Object] = Colls::mutableListOf()
+val merchantStats: List[Object] = []
 foreach m: Object in merchantKeys {
   val key = m as String
   val grp = byMerchant.get(key)

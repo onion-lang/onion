@@ -262,7 +262,7 @@ foreach fe: Object in byDuration {
 }
 
 // Closure-based custom filter
-val filterIFR: Function1[FlightEntry, Boolean] = (e: FlightEntry) -> e.isIFR()
+val filterIFR: FlightEntry -> Boolean = (e: FlightEntry) -> e.isIFR()
 val ifrFlights = log.entries.filter { e -> filterIFR(e as FlightEntry) }
 IO::println("")
 IO::println("IFR flights: #{ifrFlights.size}")

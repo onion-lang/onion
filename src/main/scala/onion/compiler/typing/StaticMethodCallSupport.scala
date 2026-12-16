@@ -110,7 +110,15 @@ private[compiler] final class StaticMethodCallSupport(
       // left its type parameters unbound (-> Object). Re-type such arguments
       // against the single candidate's parameter types so the expected type
       // pins them, then retry the applicability check (issue #232).
-      val (parameters, applicable) =
+      // Java resolves among the accessible overloads only: a private `f(String)` must not hide a
+      // public `f(Object)` from a caller outside the class (#2981). When none is accessible the
+      // E0013 below stays.
+      def accessibleFirst(all: List[ApplicableMethod]): List[ApplicableMethod] = {
+        val accessible = all.filter(a => MemberAccess.isMemberAccessible(a.method, typing.currentDefinition))
+        if (accessible.nonEmpty) accessible else all
+      }
+      val (parameters, applicable) = {
+        val first =
         if (applicable0.isEmpty)
           calls.retypeArgumentsForExpected(typeRef, node.name, node.args, parameters0, context, calls.isStaticMethod, typeRef) match {
             case Some(newParams) =>
@@ -118,7 +126,31 @@ private[compiler] final class StaticMethodCallSupport(
               if (reapplicable.nonEmpty) (newParams, reapplicable) else (parameters0, applicable0)
             case None => (parameters0, applicable0)
           }
+        else if (accessibleFirst(applicable0).length == 1 && calls.hasMalleableArgs(node.args)) {
+          // `s(List[String])` / `s(Object)` with `Collections::emptyList()`: only `s(Object)`
+          // applies until the factory is pinned from the slot, as Java does (#3307, as #2841).
+          val only = accessibleFirst(applicable0).head.method
+          calls.retypeArgumentsForOverloads(typeRef, node.name, node.args, parameters0, context, calls.isStaticMethod, typeRef,
+            (ps, c) => (c ne only) && {
+              val r = accessibleFirst(overloadSupport.collectStaticApplicables(typeRef, candidates.asScala, node, ps, expected))
+              overloadSupport.selectMostSpecificApplicable(r, argTypes = calls.types(ps)) match {
+                case CandidateSelection.Selected(sel) => sel.method eq c
+                case _ => false
+              }
+            }) match {
+            case Some(newParams) =>
+              (newParams, overloadSupport.collectStaticApplicables(typeRef, candidates.asScala, node, newParams, expected))
+            case None => (parameters0, applicable0)
+          }
+        }
         else (parameters0, applicable0)
+        // `unmodifiableList(emptyList())` into a `List[String]`: the target pins T = String before
+        // the nested factory has a type argument, so its `List[Object]` fits no candidate. Resolve
+        // without the target; the call then gives the factory its type argument from the slot (#3307).
+        if (first._2.isEmpty && expected != null && node.args.exists(calls.isNestedGenericCall))
+          (first._1, overloadSupport.collectStaticApplicables(typeRef, candidates.asScala, node, first._1, null))
+        else first
+      }
 
       def finalizeSelection(selected: ApplicableMethod): Option[Term] = {
         if (!ensureStaticMethodAccessible(node, selected.method)) return None
@@ -139,7 +171,7 @@ private[compiler] final class StaticMethodCallSupport(
         calls.reportMethodNotFound(node, typeRef, node.name, calls.types(parameters), calledStatically = true)
         None
       } else {
-        overloadSupport.selectMostSpecificApplicable(applicable, argTypes = calls.types(parameters)) match {
+        overloadSupport.selectMostSpecificApplicable(accessibleFirst(applicable), argTypes = calls.types(parameters)) match {
           case CandidateSelection.Selected(selected) =>
             finalizeSelection(selected)
           case CandidateSelection.Ambiguous(first, second) =>
@@ -307,7 +339,10 @@ private[compiler] final class StaticMethodCallSupport(
     val finalExpectedArgs = TypeSubst.paramArgs(method, classSubst, finalMethodSubst)
 
     for {
-      finalProcessedParams <- calls.prepareCallParams(node, argList, method, finalParams, finalExpectedArgs)
+      prepared <- calls.prepareCallParams(node, argList, method, finalParams, finalExpectedArgs)
+      // An untyped lambda took this path and skipped the `[T: Trait]` dictionaries, so the
+      // instance was null at run time (#3228).
+      finalProcessedParams <- calls.injectDictionaries(node, method, prepared, classSubst, finalMethodSubst, context)
     } yield {
       val call = new CallStatic(typeRef, method, finalProcessedParams)
       val castType = TypeSubst.result(method.returnType, classSubst, finalMethodSubst)

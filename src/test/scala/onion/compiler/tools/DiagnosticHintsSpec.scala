@@ -269,5 +269,26 @@ class DiagnosticHintsSpec extends AnyFunSpec {
       val errors = callErrors("List[Int]", "[1]", "Proc::run(xs)")
       assert(errors.nonEmpty && errors.forall(!_.contains("toArray")), s"did not expect a toArray hint, got: $errors")
     }
+
+    // #3125: the hint fixes the List, so a nullable fixed argument must be named too, or the
+    // call it leads to is a hintless E0005.
+    it("also names a nullable fixed argument next to the List (#3125)") {
+      val errors = compile(
+        """
+          |class K { public: def f(a: Int, rest: String...): void { println(rest.length) } }
+          |class Test {
+          |public:
+          |  static def main(args: String[]): Int {
+          |    val xs: List[String]? = ["a"]
+          |    val n: Int? = 1
+          |    new K().f(n, xs)
+          |    return 0
+          |  }
+          |}
+        """.stripMargin
+      )
+      assert(errors.exists(_.contains("toArray(new String[0])")), s"expected a toArray hint, got: $errors")
+      assert(errors.exists(e => e.contains("argument 1") || e.contains("引数 1")), s"expected a nullable hint, got: $errors")
+    }
   }
 }

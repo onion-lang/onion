@@ -69,6 +69,7 @@ private[compiler] final class MethodResolutionSupport(
     def checkArg(idx: Int): Boolean =
       if methodTypeParams.nonEmpty && containsMethodTypeParam(argsWithTypeParams(idx), methodTypeParams) then
         structuralMatch(argsWithTypeParams(idx), params(idx).`type`, methodTypeParams)
+      else if writesIntoUnknown(expected(idx), params(idx).`type`) then false
       else
         isAssignableWithBoxing(expected(idx), params(idx).`type`) ||
           TypeRules.emptyCollectionLiteralAccepts(expected(idx), params(idx)) ||
@@ -311,6 +312,23 @@ private[compiler] final class MethodResolutionSupport(
   private def isAssignableWithBoxing(target: Type, source: Type): Boolean =
     TypeRelations.isAssignableWithBoxing(target, source, table)
 
+  /** A parameter whose type is a bare wildcard came from a receiver whose type argument is
+    * unknown (`ArrayList[?]`, the join of `ArrayList[Int]` and `ArrayList[String]`). As in
+    * Java, only `null` fits it: `xs.add("s")` would put a String into the `List[Int]` (#3263).
+    * `? super X` still takes an `X`, and `addAll` over such a receiver takes no collection. */
+  private def writesIntoUnknown(formal: Type, actual: Type): Boolean = formal match
+    case w: WildcardType =>
+      w.lowerBound match
+        case Some(lb) => !actual.isNullType && !isAssignableWithBoxing(lb, actual)
+        case None => !actual.isNullType
+    // `addAll(Collection[? extends E])` with E unknown: `Collection[? extends ?]` (#3348).
+    case applied: AppliedClassType if applied.typeArguments.exists(extendsUnknown) => !actual.isNullType
+    case _ => false
+
+  private def extendsUnknown(arg: Type): Boolean = arg match
+    case w: WildcardType => w.lowerBound.isEmpty && w.upperBound.isInstanceOf[WildcardType]
+    case _ => false
+
   private def containsMethodTypeParam(tp: Type, methodTypeParams: Set[String]): Boolean = tp match
     case tv: TypeVariableType => methodTypeParams.contains(tv.name)
     case applied: AppliedClassType => applied.typeArguments.exists(containsMethodTypeParam(_, methodTypeParams))
@@ -342,6 +360,12 @@ private[compiler] final class MethodResolutionSupport(
 
   private def structuralMatch(expected: Type, actual: Type, methodTypeParams: Set[String], nested: Boolean = false): Boolean =
     (expected, actual) match
+      // `T extends B` where `B` is another type parameter of the same method: what `B` binds to is
+      // not known here, so the bound is checked by the inference, not by this filter (#2987).
+      case (tv: TypeVariableType, _) if methodTypeParams.contains(tv.name) &&
+          (tv.upperBound match
+            case b: TypeVariableType => methodTypeParams.contains(b.name)
+            case _ => false) => true
       case (tv: TypeVariableType, _) if methodTypeParams.contains(tv.name) =>
         if actual.isBasicType then
           val boxedActual = onion.compiler.toolbox.Boxing.boxedType(table, actual.asInstanceOf[BasicType])

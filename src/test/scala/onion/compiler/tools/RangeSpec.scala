@@ -166,7 +166,7 @@ class RangeSpec extends AbstractShellSpec {
           |public:
           |  static def main(args: String[]): String {
           |    val r = 2147483646..2147483647
-          |    return "" + r.size + " " + Iterables::toList(r)
+          |    return "" + r.size + " " + r.toList()
           |  }
           |}
           |""".stripMargin,

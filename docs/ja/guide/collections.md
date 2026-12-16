@@ -50,7 +50,7 @@ def orEmpty(o: List[Int]?): List[Int] = o ?: []              // [] は List[Int]
 
 ## パイプライン
 
-`java.util.List` と `java.lang.Iterable` には `onion.Colls` / `onion.Iterables` のヘルパーが追加されており、トレイリングラムダでチェインできます：
+`java.util.List` と `java.lang.Iterable` にはヘルパーメソッド（`onion.Colls` とプレリュード）が追加されており、トレイリングラムダでチェインできます：
 
 ```onion
 val lines = ["alpha beta", "gamma", "alpha delta"]
@@ -58,12 +58,6 @@ val lines = ["alpha beta", "gamma", "alpha delta"]
 val lengths = lines
   .filter { s -> s.contains("alpha") }
   .map { s -> s.length() }       // [10, 11]
-```
-
-静的呼び出し形式でも使えます：
-
-```onion
-Colls::map(xs, (x: Integer) -> (x as Int) * 2)
 ```
 
 バッチ分割・ウィンドウ化のヘルパーも同様にチェインできます：
@@ -93,7 +87,7 @@ r.contains(3)  // true
 `Comparator` が期待される箇所にラムダを渡せます：
 
 ```onion
-val xs = Colls::mutableListOf(3, 1, 2)
+val xs = [3, 1, 2]
 Collections::sort(xs, (a, b) -> (a as Int) - (b as Int))
 ```
 

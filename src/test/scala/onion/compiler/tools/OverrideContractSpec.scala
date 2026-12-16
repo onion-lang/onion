@@ -89,6 +89,28 @@ class OverrideContractSpec extends AnyFunSpec {
     assert(w25(src).isEmpty)
   }
 
+  private def fieldNamed(field: String, body: String) =
+    s"""class P {
+       |public:
+       |  var $field: Int
+       |  def this { $field = 0 - 5 }
+       |  def f(k: Int): Int requires k >= 0 ensures result >= 0 { return k }
+       |}
+       |class C extends P {
+       |public:
+       |  override def f(x: Int): Int { $body }
+       |}""".stripMargin
+
+  it("warns when the body reads a field named like the base's parameter (#3134)") {
+    val ws = w25(fieldNamed("k", "return k"))
+    assert(ws.size == 1 && ws.head.contains("'f'"), ws.toString)
+    assert(w25(fieldNamed("m", "return m")).size == 1)
+  }
+
+  it("accepts a renamed parameter that keeps the promise when a field shares the base's name (#3134)") {
+    assert(w25(fieldNamed("k", "return x")).isEmpty)
+  }
+
   it("says nothing about a static method, which overrides nothing (#2753)") {
     val src = base2753 + "class C extends P {\npublic:\n  static def f(k: Int): Int { return 0 - 1 }\n}"
     assert(w25(src).isEmpty)

@@ -36,7 +36,7 @@ class EnsuresVerifySpec extends AnyFunSpec {
     val (ws, _) = run("class B {\npublic:\n  def this { }\n  def bump2(): Int ensures result <= 3 { return 9 }\n}")
     assert(ws.size == 1, ws.toString)
     assert(!ws.head.message.contains("when ."), ws.head.message)
-    assert(ws.head.message.contains("for every call"), ws.head.message)
+    assert(ws.head.message == onion.compiler.toolbox.Message("warning.W0028.everyCall", "bump2"), ws.head.message)
   }
 
   it("does not check a @Trusted method") {

@@ -43,7 +43,8 @@ integers are `Int`.
 
 **Strings:** `"text"` with the usual escapes; `"""..."""` for multi-line.
 String interpolation embeds expressions with `#{expr}` (nested string
-literals inside the interpolation are allowed).
+literals inside the interpolation are allowed). `#{expr,8}` pads the value to
+8 columns, right-aligned; `#{expr,-8}` left-aligns it.
 
 **Characters:** `'A'`, `'\n'`. **Booleans:** `true`, `false`. **Null:** `null`.
 
@@ -300,7 +301,7 @@ record Person(name: String, age: Int) {
 ```
 
 Here the component names are the document keys. A missing key is a defect
-(`derive!(Json)` builds a record with a `null` non-nullable field instead), a
+(`derive!(Json)`'s `fromJson` returns `null` for the whole record instead), a
 wrongly-typed value is a defect, and a malformed document reports the line it
 failed on — the position `Json.JsonParseException` carries and the `derive!`
 path discards. An unrecognised format name is **E0076**.
@@ -386,7 +387,9 @@ in the stdlib — the macro itself does not change.
 `from-R?` methods return `null` on parse failure or a type-conversion error;
 they never throw. `to-R` methods produce a well-formed string, except that `toYaml`
 throws `IllegalArgumentException` for a NaN or infinite component, which YAML cannot read back.
-Round-trips hold for scalar components: `fromJson(toJson(v)) == v`.
+`toJson` does not throw there: it writes `null` for that component, and `fromJson` of the
+result returns `null`. Round-trips hold for scalar components with finite values:
+`fromJson(toJson(v)) == v`.
 
 Supported component types are the eight scalar primitives: `String`, `Int`,
 `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`. A component of any
@@ -498,6 +501,15 @@ with `case` cases is a compile error.
 ```onion
 extension String {
   def shout(): String { return this.toUpperCase() + "!" }
+}
+```
+
+A block may declare type parameters after the keyword; they are in scope for the
+receiver type and every method, and are inferred from the receiver at a call:
+
+```onion
+extension[T extends Comparable[T]] List[T] {
+  def biggest(): T { ... }
 }
 ```
 
@@ -763,6 +775,82 @@ The rest collector may also be written `List[String]`
 arguments as a list. Like `String[]`, it may be the only parameter
 (`def main(files: List[String])` receives every argument), and it must
 have no default. A misplaced or defaulted one is E0095.
+
+## Class Files
+
+### The OnionSignature Attribute
+
+A compiled class keeps its nullable types. `T?` in a return type, a parameter, a field
+or a type argument is still `T?` when another compilation reads the class file.
+
+```onion
+// Lib.on, compiled first with `onionc -d out Lib.on`
+class Lib {
+public:
+  static def maybe(s: String): String? = if s == "" { null } else { s }
+}
+```
+
+```onion
+// use.on, run with `-classpath out`
+println(Lib::maybe("a").length())   // E0070, as in one compilation
+```
+
+A JVM descriptor and the JVM `Signature` attribute cannot say `T?`. The compiler
+therefore writes a class-file attribute named `OnionSignature`:
+
+- **Where:** on a method, a constructor or a field.
+- **When:** only when the member's type mentions `?`. Other members get no attribute.
+- **Content:** the signature text in UTF-8, filling the whole attribute. It holds no
+  constant-pool index.
+
+The text is a version, a colon, then the member's type:
+
+```
+OnionSignature ::= Version ':' ( MethodType | Type )
+Version        ::= digit+
+MethodType     ::= '(' Type* ')' Type
+Type           ::= '?' NonNull | NonNull
+NonNull        ::= Primitive | 'V' | 'N' | ClassType | TypeVariable | ArrayType
+Primitive      ::= 'Z' | 'B' | 'S' | 'C' | 'I' | 'J' | 'F' | 'D'
+ClassType      ::= 'L' BinaryName ( '<' TypeArgument+ '>' )? ';'
+TypeVariable   ::= '!'? 'T' Name ';'
+ArrayType      ::= '[' Type
+TypeArgument   ::= '*' | '+' Type | '-' Type | Type
+```
+
+| Text | Meaning |
+|------|---------|
+| `?` before a type | nullable (`T?`) |
+| `Z B S C I J F D` | `Boolean Byte Short Char Int Long Float Double` |
+| `V`, `N` | `void`, `Nothing` |
+| `Lpkg/Outer$Inner;` | a class, by its JVM internal name |
+| `<...>` after a class name | its type arguments |
+| `TName;` | a type variable; `!` before it means narrowed to non-null |
+| `[` | one array dimension |
+| `*`, `+T`, `-T` | the wildcards `?`, `? extends T`, `? super T` |
+
+Apart from `?`, `!` and `N`, this is the grammar of a JVM signature. `?I` is `Int?`.
+
+| Declaration | Attribute text |
+|-------------|----------------|
+| `def maybe(s: String): String?` | `1:(Ljava/lang/String;)?Ljava/lang/String;` |
+| `def f(xs: List[String?], n: Int): Map[String, T?]?` | `1:(Ljava/util/List<?Ljava/lang/String;>;I)?Ljava/util/Map<Ljava/lang/String;?TT;>;` |
+| `var note: String?` | `1:?Ljava/lang/String;` |
+
+The version is `1`. A change that an older reader could not understand gets a new number.
+
+**Fallback rule.** The attribute gives the member's types only when all of these hold:
+
+1. the text parses and its version is known;
+2. every class and type variable in it resolves;
+3. its erasure equals the member's descriptor.
+
+Otherwise the member is read from its descriptor and `Signature`, exactly as a Java
+class is. A bad attribute never fails a compilation.
+
+A class file from an older Onion compiler has no attribute. Its nullable parameters are
+still read from the `onion.internal.Nullable` parameter annotation that compiler wrote.
 
 ## Warnings
 

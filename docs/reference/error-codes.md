@@ -230,19 +230,21 @@ A type name could not be resolved.  Check spelling and imports.
 val xs = new ArrayLst[String]()   // E0003, suggests ArrayList
 ```
 
-An `extension` block's receiver type has no `[T]` type-parameter list of its own
-(unlike `class Box[T]`/`record R[T]`), so a bare identifier written there is resolved
-as an ordinary type reference, not declared as a fresh type parameter:
+An `extension` block declares its type parameters after the keyword. A type argument
+that is not declared there is resolved as an ordinary type reference:
 
 ```onion
-extension List[T] {               // E0003: T is not a type, not "List[T]" misspelled
-  def second: Object? = ...
+extension List[T] {               // E0003: T is not declared
+  def second: T = this[1]
+}
+
+extension[T] List[T] {            // OK
+  def second: T = this[1]
 }
 ```
 
-The diagnostic adds a hint naming the two real options: `extension List { ... }`
-extends every instantiation of `List` (erasure-based), and `extension List[Int] { ... }`
-extends one concrete instantiation.
+The diagnostic adds a hint that shows both spellings: `extension[T] List[T] { ... }`
+for every `List`, and `extension List[Int] { ... }` for one concrete instantiation.
 
 ### `E0004` — Field not found
 
@@ -1860,6 +1862,36 @@ public:
 Fix: write `this`. `onion migrate <path>` rewrites every `self` in the files you name,
 including the ones inside `#{...}` in strings.
 
+### `E0118` — A do-block step is not a value of the monad
+
+In a `do[M]` block, the right side of each `x <- e` and each bare statement must be a value
+of `M`. This code is the same whatever the step's type (before, a `void` step was E0040 and
+any other type E0005).
+
+```onion
+val r = do[Option] { x <- 42; yield x }   // E0118: 42 is an Int, not an Option
+val s = do[Option] { x <- [1, 2]; yield x } // E0118: a List is another monad, not an Option
+```
+
+A step of another monad is E0118 too: each `do` block works in one monad.
+
+Fix: wrap the value (`x <- Option::some(42)`), or bind a plain value with `val` outside the
+block. Put a side effect in the `yield` block: `yield { println(".."); x }`.
+
+### `E0119` — `sum` needs a `Numeric` instance for the element type
+
+`sum` works on lists whose element type has a `Numeric` instance: `Int`, `Long`, `Double`,
+`Float`, `BigInteger` and `BigDecimal`. Another element type (`Short`, `Number`, a user type)
+is E0119. Before, it read as a missing type named `instance`.
+
+```onion
+val xs: List[Short] = [1 as Short]
+xs.sum()   // E0119: sum needs a Numeric instance for Short
+```
+
+Fix: `xs.sumBy { x -> x.doubleValue() }` for a `Double` total, or declare
+`instance Numeric[Short] { ... }` after `import { onion.typeclass.Numeric }`.
+
 ### `E0058` — Label not found
 
 A labeled `break`/`continue` names a label that is not bound to any
@@ -2055,8 +2087,10 @@ pass reports it yet -- it can never actually appear in a build log.
 | `W0026` | a contract clause is not enforced at run time by `--contracts runtime`, with the reason (a warning, so a clause that is not guarded is never silent) |
 | `W0027` | the contract of a method is trusted, not verified (`@Trusted`): its body is not checked and callers rely on it; each use is listed |
 | `W0028` | a method can break its `ensures`: the solver found values for which the body ends with the clause false |
-| `W0029` | a method without `override` overrides an inherited method that differs from it only by `?` (`dec(k: Int?)` beside `Base.dec(k: Int)`), so a call through the base type runs it. Add `override`, or rename it to keep a separate method |
-| `W0030` | a method without `override` looks like an override of an inherited method that differs from it only by `?`, but is an overload (`dec(k: Int)` beside `Base.dec(k: Int?)`), so a call through the base type runs the base method. Make the parameter nullable (`Int?`) to override, or rename it to keep a separate method |
+| `W0030` | a method without `override` differs from an inherited concrete method only by `?` or boxing (`dec(k: Int?)` beside `Base.dec(k: Int)`, or the reverse), so it is a separate overload and a call through the base type runs the base method. An override takes the base's parameter types exactly: add `override` with them (`override def dec(k: Int)`), or rename the method to keep a separate one |
+| `W0031` | a wildcard import (`import { totally.nonexistent.pkg.* }`) names a package that holds no class in the JDK, on the classpath or in the sources. Check the spelling, or add the jar to the classpath. |
+| `W0032` | a class reads a top-level `val` whose initializer is not a literal, and the build holds more than one file. The value is set only when its own file's script runs, so a class entered from another file reads `0`/`null`. Move it into a class as `static val`. |
+| `W0033` | a function type is written `Function1[A, B]` (or `Function0[R]`, `Function2[A, B, R]`, ...) in a type position. It is the same type as `A -> B`, `() -> R`, `(A, B) -> R`; write the arrow form. `onion migrate` rewrites every place. Not reported for a qualified `onion.Function1[...]` or in an `import`. |
 
 ## Every diagnostic code
 
@@ -2177,6 +2211,8 @@ up; see [Warnings](#warnings) above for the `W` codes.
 | `E0115` | `super.…(...)` calls an abstract method of … |
 | `E0116` | class … inherits a default …(…) from each of …, and none of them overrides the others |
 | `E0117` | `self` is retired; write `this` |
+| `E0118` | the right side of `<-` (or a statement) in a do block must be a value of the monad, but this one is … |
+| `E0119` | `sum` needs a `Numeric` instance for the element type: Int, Long, Double, Float, BigInteger and BigDecimal work; write `xs.sumBy { x -> x.doubleValue() }` for others |
 
 ## See also
 

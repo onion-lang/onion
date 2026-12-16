@@ -108,6 +108,7 @@ object MigrateCommand:
           s"not ${oldSpelling(e)}; left as written"))
 
     var changed = 0
+    val arrowFiles = mutable.Set[Path]()
     var undecided = 0
     // Files that could not be read or migrated at all: never counted as up to date, and left
     // out of the joint compile, so while there is one it decides nothing.
@@ -129,7 +130,7 @@ object MigrateCommand:
       else
         try
           if !check then Files.writeString(file, result.text, UTF_8)
-          changed += 1
+          if !arrowFiles(file) then changed += 1
           texts(file) = result.text
           result.edits.foreach(e => out.println(s"${display(file)}:${e.line}:${e.column}: ${e.note}"))
         catch
@@ -191,6 +192,27 @@ object MigrateCommand:
       try Migrator.declaredTypes(Files.readString(file, UTF_8))
       catch case _: IOException => Set.empty
     }.toSet
+
+    // `FunctionN[...]` -> an arrow (#3319): one type, two spellings, so no compile decides it
+    // unless the rewrite would add an error the file did not have.
+    files.foreach { file =>
+      try
+        val source = Files.readString(file, UTF_8)
+        val edits = Migrator.FunctionTypeToArrow.find(source, declared)
+        if edits.nonEmpty then
+          val text = Migrator.apply(source, edits)
+          val before = Compile.check(Seq(file -> source), classpath).problems.size
+          val after = Compile.check(Seq(file -> text), classpath).problems.size
+          if after > before then
+            note(file, edits.head.line, edits.head.column,
+              "this `FunctionN[...]` could not be rewritten as an arrow without an error; left as written")
+          else
+            if !check then Files.writeString(file, text, UTF_8)
+            arrowFiles += file
+            edits.foreach(e => out.println(s"${display(file)}:${e.line}:${e.column}: ${e.note}"))
+      catch case _: Exception => ()
+    }
+    changed += arrowFiles.size
 
     files.foreach { file =>
       try

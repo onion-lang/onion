@@ -127,4 +127,30 @@ class RawJoinSpec extends AbstractShellSpec {
       assert(Shell.Success("20{a=1}") == r)
     }
   }
+
+  describe("a join of ArrayList[Int] and ArrayList[String] takes no element (#3263)") {
+    // Top-level statements do not run beside a `main`, so each case is one `main`.
+    def lists(body: String, name: String) = shell.run(
+      "import { java.util.ArrayList; }\n" +
+        "def main(args: String[]): String {\n" +
+        "  val ints = new ArrayList[Int](); ints.add(1)\n" +
+        "  val strs = new ArrayList[String]()\n" +
+        "  val xs = if 1 < 2 { ints } else { strs }\n" +
+        body + "\n}\n", name, Array())
+    it("rejects add(\"s\"), which would put a String into the List[Int]") {
+      assert(Shell.Failure(-1) == lists("  xs.add(\"s\")\n  return \"\" + (ints.get(1) + 1)", "JoinAddString.on"))
+    }
+    it("rejects add(2) too: the join's element type is unknown") {
+      assert(Shell.Failure(-1) == lists("  xs.add(2)\n  return \"\" + xs.size()", "JoinAddInt.on"))
+    }
+    it("rejects addAll(strs), which would put Strings into the List[Int] (#3348)") {
+      assert(Shell.Failure(-1) == lists("  xs.addAll(strs)\n  return \"\" + (ints.get(1) + 1)", "JoinAddAll.on"))
+    }
+    it("still takes containsAll and removeAll, which only read") {
+      assert(Shell.Success("truetrue") == lists("  return \"\" + xs.containsAll(strs) + xs.removeAll(ints)", "JoinContainsAll.on"))
+    }
+    it("still reads and removes, as Java's List<?> does") {
+      assert(Shell.Success("1110") == lists("  return \"\" + xs.get(0) + xs.size() + xs.remove(0) + xs.size()", "JoinRead.on"))
+    }
+  }
 }

@@ -328,14 +328,40 @@ public final class Server {
                 // or leave the client hanging on a socket that never answers. Answer 500
                 // first, then rethrow so the JVM still hears about it.
                 response = status(500, "Internal Server Error");
-                e.printStackTrace();
+                reportHandlerError(exchange, e);
                 fatal = e;
             } catch (Throwable e) {
                 response = status(500, "Internal Server Error");
-                e.printStackTrace();
+                reportHandlerError(exchange, e);
             }
             send(exchange, response);
             if (fatal != null) throw fatal;
+        }
+
+        /**
+         * Reports a handler failure the way the script runner reports an uncaught error:
+         * one line naming the script line and the request, instead of a raw trace full of
+         * JDK frames (#3516). {@code --stacktrace} (system property
+         * {@code onion.stacktrace}) restores the full trace.
+         */
+        private static void reportHandlerError(HttpExchange exchange, Throwable e) {
+            if (Boolean.getBoolean("onion.stacktrace")) {
+                e.printStackTrace();
+                return;
+            }
+            String where = System.getProperty("onion.cli.script", "<script>");
+            for (StackTraceElement f : e.getStackTrace()) {
+                String file = f.getFileName();
+                if (file != null && file.endsWith(".on") && f.getLineNumber() > 0) {
+                    where = file + ":" + f.getLineNumber();
+                    break;
+                }
+            }
+            String what = e.getClass().getSimpleName();
+            if (e.getMessage() != null && !e.getMessage().isEmpty()) what += ": " + e.getMessage();
+            System.err.println(where + ": error in handler for " + exchange.getRequestMethod() + " "
+                + exchange.getRequestURI().getPath() + ": " + what);
+            System.err.println("  (run with --stacktrace, or -Donion.stacktrace=true, for the full trace)");
         }
 
         private Handler route(String path) {

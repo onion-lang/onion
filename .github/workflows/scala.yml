@@ -12,13 +12,13 @@ jobs:
     timeout-minutes: 25
     steps:
     - name: Install sbt
-      uses: sbt/setup-sbt@v1
+      uses: sbt/setup-sbt@v1.5.16
       with:
         disk-cache: false
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@v4.4.0
     - name: Setup JDK
-      uses: actions/setup-java@v4
+      uses: actions/setup-java@v4.9.1
       with:
         distribution: 'temurin'
         java-version: '21'
@@ -48,13 +48,13 @@ jobs:
     timeout-minutes: 25
     steps:
     - name: Install sbt
-      uses: sbt/setup-sbt@v1
+      uses: sbt/setup-sbt@v1.5.16
       with:
         disk-cache: false
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@v4.4.0
     - name: Setup JDK
-      uses: actions/setup-java@v4
+      uses: actions/setup-java@v4.9.1
       with:
         distribution: 'temurin'
         java-version: '21'
@@ -72,6 +72,6 @@ jobs:
     timeout-minutes: 5
     steps:
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@v4.4.0
     - name: Test the evolution gate logic
       run: python3 .github/scripts/test_evolution_lib.py -v

@@ -155,6 +155,13 @@ public final class Http {
             }
             return null;
         }
+
+        /** The status and the body's size in UTF-8 bytes, e.g. {@code Http.Response(200, 29 bytes)} (#3301). */
+        @Override
+        public String toString() {
+            int size = body == null ? 0 : body.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+            return "Http.Response(" + status + ", " + size + " bytes)";
+        }
     }
 
     /**

@@ -45,7 +45,7 @@ private[compiler] final class MethodBodySupport(
     // each is a claim that nothing checked.
     if (method.annotations.contains("Trusted") && (requires.nonEmpty || ensures.nonEmpty))
       bodyContext.warningReporter.report(WarningCategory.ContractTrusted, block.location,
-        s"the contract of '${method.name}' is trusted, not verified: its body is not checked, and callers rely on it")
+        onion.compiler.toolbox.Message("warning.W0027", method.name))
     val definition = method.classType match { case d: ClassDefinition => Some(d); case _ => None }
     val classClauses = definition.exists(d => d.invariantSources.nonEmpty || d.historySources.nonEmpty || inheritedHistorySources(d).nonEmpty)
     // A public instance method of a class with an `invariant` or a `history` is a place where it must
@@ -56,7 +56,7 @@ private[compiler] final class MethodBodySupport(
     val splitGuards = bodyContext.contractMode == ContractMode.Runtime && needsGuard &&
       (ensures.isEmpty || method.postconditions.size == ensures.size) && refusal.isEmpty
     if (bodyContext.contractMode == ContractMode.Runtime && needsGuard && !splitGuards)
-      warnNotGuarded(method, block, refusal.getOrElse("the clause could not be typed"))
+      warnNotGuarded(method, block, refusal.getOrElse(onion.compiler.toolbox.Message("warning.W0026.untyped")))
     // With an `ensures` the body moves to `m$body` and `m` becomes the guard; otherwise a `requires`
     // is guarded in place at the top of the body.
     val guarded = if (splitGuards) translated else withRequiresGuards(method, requires, translated)
@@ -78,8 +78,13 @@ private[compiler] final class MethodBodySupport(
       case a: AppliedClassType => declared(a.raw)
       case _ => null
     }
-    Iterator.iterate(declared(definition.superClass))(d => declared(d.superClass))
-      .takeWhile(_ != null).flatMap(d => d.historySources.zip(d.histories)).toList
+    val supers = Iterator.iterate(declared(definition.superClass))(d => declared(d.superClass)).takeWhile(_ != null).toList
+    // An interface's `history` binds every implementation (#2735): the interfaces of this
+    // class and of its superclasses, and the interfaces they extend.
+    def interfacesOf(d: ClassDefinition, seen: Set[ClassDefinition]): List[ClassDefinition] =
+      d.interfaces.toList.map(declared).filter(i => i != null && !seen.contains(i)).flatMap(i => i :: interfacesOf(i, seen + i))
+    val ifaces = (definition :: supers).flatMap(d => interfacesOf(d, Set(d))).distinct
+    (supers ++ ifaces).distinct.flatMap(d => d.historySources.zip(d.histories))
   }
 
   private def inheritedHistorySources(definition: ClassDefinition): List[AST.Expression] =
@@ -97,8 +102,9 @@ private[compiler] final class MethodBodySupport(
 
   /** W0026: a clause that `--contracts runtime` does not enforce. Never silent. */
   private def warnNotGuarded(method: MethodDefinition, at: AST.Node, why: String): Unit =
+    bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
     bodyContext.warningReporter.report(WarningCategory.ContractNotEnforced, at.location,
-      s"the contract of '${method.name}' is not enforced at run time: $why")
+      onion.compiler.toolbox.Message("warning.W0026", method.name, why))
 
   /**
    * The body keeps `context`'s frame and becomes the private method `name$body`. The method itself
@@ -168,9 +174,18 @@ private[compiler] final class MethodBodySupport(
     // then mean this class's field, which the clause is not about).
     val inheritedTerms: Seq[ActionStatement] = if (isStatic) Nil else inheritedHistories(definition).flatMap { case (s, declaredTerm) =>
       val start = bodyContext.problemCount
+      val savesStart = saves.length
       val terms = gctx.withHidden(args.map(_.name).toSet)(typeContractClauses(List(s), gctx, ContractScope.History))
-      if (bodyContext.problemCount != start) { bodyContext.dropProblemsSince(start); Nil }
-      else if (terms.exists(t => fieldsRead(t) != fieldsRead(declaredTerm))) Nil
+      // A clause that is left out must not leave its `old(..)` saves behind: they run at entry.
+      def dropSaves(): Unit = saves.remove(savesStart, saves.length - savesStart)
+      if (bodyContext.problemCount != start) { bodyContext.dropProblemsSince(start); dropSaves(); Nil }
+      else if (terms.exists(t => fieldsRead(t) != fieldsRead(declaredTerm))) { dropSaves(); Nil }
+      // A clause that calls this very method (`x() >= old(x())` guarding `x`) would run its own guard
+      // again and again; the method it observes through is left unguarded by it (#2735).
+      else if (terms.exists(t => TermWalk.exists(t, intoClosures = true) {
+        case c: Call => c.method.name == method.name && c.method.arguments.length == method.arguments.length
+        case _ => false
+      })) { dropSaves(); Nil }
       else terms.map(t => guard(t, s, "history"))
     }
     val pre: Seq[ActionStatement] = requiresTerms.zip(requires).map { case (t, s) => guard(t, s, "precondition") } ++
@@ -412,7 +427,9 @@ private[compiler] final class MethodBodySupport(
             reportInaccessibleSuperConstructor(node, ctor)
           case (ctor, params, sources) =>
             reportThisBeforeDelegation(params, sources.toSeq)
-            val init = new Super(targetClass, ctor.getArgs, params, node.selfDelegation)
+            // Run the named arguments in written order (#2801), as `new A(...)` does.
+            val ordered = ArgumentHelpers.evaluateInWrittenOrder(node.superInits, ctor.argumentsWithDefaults.toSeq.map(_.name), params, context)
+            val init = new Super(targetClass, ctor.getArgs, ordered, node.selfDelegation)
             finishConstructorBody(constructor, init, node.block, context, if node.primary then node.primaryAssignments else 0)
         }
       if ArgumentHelpers.hasNamedArguments(node.superInits) then
@@ -458,8 +475,23 @@ private[compiler] final class MethodBodySupport(
               params0.length >= cd.minArguments
           case _ => false
         }
+        lazy val varargMatch =
+          if params0 == null || params0.contains(null) then Seq.empty
+          else superVarargCandidates(targetClass, params0)
         if matched.length == 0 && params0 != null && !params0.contains(null) && defaultsCandidate then
           delegateFillingDefaults(params0)
+        else if matched.length == 0 && varargMatch.length == 1 then
+          // `extends V[String](s, s)` into `def this(xs: T...)` spreads the trailing
+          // arguments into the array, as `new V[String](s, s)` does (#3006).
+          val (ctor, args) = varargMatch.head
+          if !superConstructorAccessible(node, ctor) then reportInaccessibleSuperConstructor(node, ctor)
+          else
+            val init = new Super(targetClass, ctor.getArgs, args, node.selfDelegation)
+            finishConstructorBody(constructor, init, node.block, context, if node.primary then node.primaryAssignments else 0)
+        else if matched.length == 0 && varargMatch.length > 1 then
+          val c1 = varargMatch(0)._1
+          val c2 = varargMatch(1)._1
+          bodyContext.report(AMBIGUOUS_CONSTRUCTOR, node, Array[AnyRef](c1.affiliation, c1.getArgs), Array[AnyRef](c2.affiliation, c2.getArgs))
         else if matched.length == 0 then
           bodyContext.report(CONSTRUCTOR_NOT_FOUND, node, targetClass, termTypes(params), targetClass.constructors)
         else if matched.length > 1 then
@@ -506,13 +538,6 @@ private[compiler] final class MethodBodySupport(
    *  assignment rule, as `new C[T](..)` applies it (#2677, #2840). A `List[Number]` is not a
    *  `List[T]`, and a primitive boxes to an `Integer`, which fits no abstract `T`. */
   private def superSlotFits(formal: Type, param: Term): Boolean = {
-    // A Java wildcard slot (`ArrayList(Collection<? extends E>)`) keeps the erased match it
-    // had before: inference cannot yet make `List::of()` a `Collection[T]` (#3017). Onion
-    // declares no wildcards, so every Onion-declared `List[T]` slot is still checked.
-    val javaWildcardSlot = formal match {
-      case ap: TypedAST.AppliedClassType => ap.typeArguments.exists(_.isInstanceOf[TypedAST.WildcardType])
-      case _ => false
-    }
     val primitiveIntoVar = param != null && param.`type` != null && param.`type`.isBasicType &&
       (formal match {
         case _: TypedAST.TypeVariableType => true
@@ -525,7 +550,7 @@ private[compiler] final class MethodBodySupport(
     def concreteSlotFits: Boolean =
       TypeCheckingHelpers.containsTypeVariable(formal) || param == null || param.`type` == null ||
         TypeRelations.isConstructorArgAssignable(formal, param.`type`, bodyContext.table)
-    formal == null || javaWildcardSlot ||
+    formal == null ||
       (!primitiveIntoVar && concreteSlotFits && AssignabilitySupport.typeVariableSlotFits(formal, param, bodyContext.table))
   }
 
@@ -553,7 +578,7 @@ private[compiler] final class MethodBodySupport(
           val retyped = params0.clone()
           misfits.foreach { i =>
             if !formals(i).isBasicType then
-              typing.withSuppressedReporting(typed(args(i), context, formals(i))).foreach { term =>
+              typing.withSuppressedReporting(typed(args(i), context, TypeCheckingHelpers.wildcardsAtBounds(formals(i)))).foreach { term =>
                 if term.`type` != null then retyped(i) = term
               }
           }
@@ -596,6 +621,44 @@ private[compiler] final class MethodBodySupport(
     }
   }
 
+  /**
+   * The varargs constructors of `targetClass` that take `params` with the trailing ones
+   * spread into the array, each with its packed arguments. Mirrors the `new` path
+   * (ConstructionTyping.varargCandidates) for `extends B(..)` / `: this(..)` (#3006).
+   */
+  private def superVarargCandidates(targetClass: ClassType, params: Array[Term]): Seq[(ConstructorRef, Array[Term])] =
+    val table = bodyContext.table
+    val classSubst = TypeSubstitution.classSubstitution(targetClass)
+    val applied = targetClass.isInstanceOf[TypedAST.AppliedClassType]
+    def primitiveIntoTypeVariable(formal: Type, arg: Term): Boolean =
+      applied && arg.`type`.isBasicType && (formal match
+        case _: TypeVariableType => true
+        case n: NullableType => n.innerType.isInstanceOf[TypeVariableType]
+        case _ => false)
+    def fits(formal: Type, arg: Term): Boolean =
+      TypeRelations.isAssignableWithBoxing(formal, arg.`type`, table) &&
+        AssignabilitySupport.typeVariableSlotFits(formal, arg, table) &&
+        !primitiveIntoTypeVariable(formal, arg)
+    targetClass.constructors.toSeq.filter(_.isVararg).flatMap { c =>
+      val formals = c.getArgs.map(t =>
+        TypeSubstitution.substituteType(t, classSubst, scala.collection.immutable.Map.empty, defaultToBound = false))
+      val fixed = formals.length - 1
+      formals.lastOption match
+        case Some(arrayType: ArrayType) if params.length >= fixed &&
+            (0 until fixed).forall(i => fits(formals(i), params(i))) &&
+            params.drop(fixed).forall(p => fits(arrayType.base, p)) =>
+          val fixedArgs = Boxing.adaptArguments(table, params.take(fixed), formals.take(fixed))
+          val elements = params.drop(fixed).map { p =>
+            val unboxed = arrayType.base match
+              case _: BasicType if !p.isBasicType =>
+                Boxing.unboxedType(table, p.`type`).map(Boxing.unboxing(table, p, _)).getOrElse(p)
+              case _ => p
+            Boxing.adaptArgument(table, unboxed, arrayType.base)
+          }
+          Some((c, fixedArgs :+ (new NewArrayWithValues(arrayType, elements): Term)))
+        case _ => None
+    }
+
   def finishConstructorBody(
     constructor: ConstructorDefinition,
     initializer: Super,
@@ -612,8 +675,9 @@ private[compiler] final class MethodBodySupport(
     val checked = constructor.classType match {
       case d: ClassDefinition if bodyContext.contractMode == ContractMode.Runtime && d.invariantSources.nonEmpty =>
         if (containsReturn(block)) {
+          bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
           bodyContext.warningReporter.report(WarningCategory.ContractNotEnforced, block.location,
-            s"the invariant of '${d.name}' is not checked when the object is built: the constructor has a return of its own")
+            onion.compiler.toolbox.Message("warning.W0026.constructorReturn", d.name))
           body
         } else {
           val guards = d.invariants.zip(d.invariantSources).map { case (t, s) =>
@@ -771,6 +835,7 @@ private[compiler] final class MethodBodySupport(
     val arguments = staticMethod.arguments
     val assigned = if (node.block == null) node.args.map(_.name).toSet else bodyContext.assignedNames(node.block)
     context.setReassignedNames(assigned)
+    context.addClosureAssignedNames(CapturedVariableScanner.assignedInClosures(node.block, bodyContext.assignedNames))
     val shared = CapturedVariableScanner.sharedParameters(node.args.map(_.name), node.block, assigned)
     context.markAsBoxed(shared)
     for ((arg, i) <- node.args.zipWithIndex) {
@@ -808,6 +873,27 @@ private[compiler] final class MethodBodySupport(
         }
       }
 
+  /** Names an extension method's backing static method (`this`, then the parameters) before
+   *  any body is typed, so a named call above the `extension` block resolves (#3248). */
+  def predefineExtensionParameterNames(node: AST.MethodDeclaration): Unit =
+    typing.kernelNodeOf[ExtensionMethodDefinition](node).foreach { extMethod =>
+      extMethod.containerClass match {
+        case definition: ClassDefinition =>
+          definition.methods(node.name).collectFirst {
+            case m: MethodDefinition if (m.modifier & AST.M_STATIC) != 0 &&
+                m.arguments.length == node.args.length + 1 && extMethod.arguments.length == node.args.length &&
+                m.arguments(0) == extMethod.receiverType &&
+                extMethod.arguments.indices.forall(i => m.arguments(i + 1) == extMethod.arguments(i)) => m
+          }.foreach { staticMethod =>
+            staticMethod.setArgumentsWithDefaults(
+              ("this" :: node.args.map(_.name)).zipWithIndex.map { case (name, i) =>
+                TypedAST.MethodArgument(name, staticMethod.arguments(i), None)
+              }.toArray)
+          }
+        case _ =>
+      }
+    }
+
   private def findStaticExtensionMethod(
     definition: ClassDefinition,
     node: AST.MethodDeclaration,
@@ -841,6 +927,7 @@ private[compiler] final class MethodBodySupport(
     // Share the reassigned-name set with local `var` declarations so a var
     // never reassigned in this body can be smart-cast (issue #273).
     context.setReassignedNames(assigned)
+    context.addClosureAssignedNames(CapturedVariableScanner.assignedInClosures(body, bodyContext.assignedNames))
     val shared = CapturedVariableScanner.sharedParameters(args.map(_.name), body, assigned)
     context.markAsBoxed(shared)
     var i = 0
@@ -944,8 +1031,13 @@ private[compiler] final class MethodBodySupport(
     val context = new LocalContext
     if isStatic then context.setStatic(true)
     context.setMethod(method)
-    context.setReassignedNames(Set.empty)
-    args.take(i).zip(prefixTypes).foreach { (a, t) => context.add(a.name, t, isMutable = false) }
+    context.setReassignedNames(bodyContext.assignedNames(expr))
+    context.addClosureAssignedNames(CapturedVariableScanner.assignedInClosures(expr, bodyContext.assignedNames))
+    // A closure in the default shares a `var` it captures, as in a method body (#3308).
+    // Captured names are boxed by binding: an earlier parameter is added unboxed, so a block
+    // `var` that shadows it is still boxed (#3362).
+    context.markAsBoxed(CapturedVariableScanner.scanElements(List(expr)))
+    args.take(i).zip(prefixTypes).foreach { (a, t) => context.addUnboxed(a.name, t, isMutable = false) }
     context.laterParameterNames = args.drop(i).map(_.name).toSet
     val triesBefore = bodyContext.tryCount
     val problemsBefore = bodyContext.problemCount
@@ -968,7 +1060,10 @@ private[compiler] final class MethodBodySupport(
 
   /** `base`, or `base$2`, `base$3`, ... when an overload already took `base` for the same parameter types. */
   private def defaultMethodName(definition: ClassDefinition, base: String, params: Array[Type]): String = {
-    def taken(n: String) = definition.methods(n).exists(_.arguments.sameElements(params))
+    // Compared by erasure: `Int -> Int` and `String -> Int` are both `onion.Function1`, so two
+    // overloads over them would otherwise share one helper signature (E0035, #3168).
+    def erased(ts: Array[Type]) = ts.map(t => onion.compiler.generics.Erasure.asmType(t).getDescriptor).toList
+    def taken(n: String) = definition.methods(n).exists(m => erased(m.arguments) == erased(params))
     if !taken(base) then base
     else Iterator.from(2).map(k => s"$base$$$k").find(n => !taken(n)).get
   }

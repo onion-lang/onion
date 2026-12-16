@@ -117,7 +117,7 @@ def main(): void {
   IO::println("")
   printSummary(players, results)
 
-  val allSurfaces: List[Surface] = Colls::toList(Surface::values())
+  val allSurfaces: List[Surface] = Surface::values().toList
   runSeasonSim(players, allSurfaces, bestOf5)
 }
 

@@ -38,4 +38,15 @@ class TypeClassExtensionMethodSpec extends AbstractShellSpec {
       assert(Shell.Success("aI3") == run(ext, "val s: String? = \"a\"\n return s?.k(3) ?: \"none\""))
     }
   }
+
+  describe("a [T: Trait] extension method called with an untyped trailing lambda (#3225)") {
+    val ext = "extension String { def m[T: Show](f: Int -> T): String = this + Show[T]::show(f(2)) }"
+    it("compiles and receives the instance the lambda's result picks") {
+      assert(Shell.Success("aI3") == run(ext, "\"a\".m { x -> x + 1 }"))
+      assert(Shell.Success("aS2!") == run(ext, "\"a\".m { x -> \"\" + x + \"!\" }"))
+    }
+    it("matches the typed-lambda form") {
+      assert(Shell.Success("aI3") == run(ext, "\"a\".m((x: Int) -> x + 1)"))
+    }
+  }
 }

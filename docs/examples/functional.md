@@ -628,7 +628,7 @@ import {
   java.util.function.Predicate
 }
 
-val numbers = Colls::mutableListOf(3, 1, 4, 1, 5, 9, 2, 6)
+val numbers = [3, 1, 4, 1, 5, 9, 2, 6]
 
 // Comparator[Int] with primitive Int parameters
 Collections::sort(numbers, (a: Int, b: Int) -> a - b)

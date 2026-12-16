@@ -30,6 +30,22 @@ import scala.collection.mutable.ArrayBuffer
  * without the buffered-lookahead artefacts the grammar has to work around.
  */
 object OnionParser {
+  /** The width of `#{x,N}` / `#{x,-N}` as a signed Int: positive pads on the left (right-aligned). */
+  def interpolationWidth(image: String, negative: Boolean): Int = {
+    val n = try image.replace("_", "").toInt catch { case _: NumberFormatException => 0 }
+    if (negative) -n else n
+  }
+
+  /** `#{x,w}` as `onion.Strings::padLeft("" + x, w)` (right-aligned), `#{x,-w}` as `padRight`. */
+  def withWidth(expr: AST.Expression, width: Int): AST.Expression =
+    if (width == 0) expr
+    else {
+      val loc = expr.location
+      val strings = AST.TypeNode(loc, AST.ReferenceType("onion.Strings", true), false)
+      val text = AST.Addition(loc, AST.StringLiteral(loc, ""), expr)
+      AST.StaticMethodCall(loc, strings, if (width > 0) "padLeft" else "padRight", List(text, AST.IntegerLiteral(loc, math.abs(width))))
+    }
+
 
   /** Raised when the fast parser gives up; the caller falls back to the JavaCC parser. */
   class Fail(msg: String) extends RuntimeException(msg, null, false, false)
@@ -382,8 +398,11 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
    */
   private def skipToToplevelSyncPoint(): Boolean = {
     // Inside a record body a `;` or newline is no statement boundary (#2382); see JJOnionParser.
-    val inRecord = inRecordBody
+    // Likewise inside a `do[M] { ... }` block: stopping at the `;` after a rejected `val`
+    // re-parsed the block's `yield` as a top-level statement (#3540).
+    val inRecord = inRecordBody || doBlockDepth > 0
     inRecordBody = false
+    doBlockDepth = 0
     val eolIsSync = eolSignificant && modeStack.isEmpty && !inRecord
     var depth = 0
     while (true) {
@@ -402,6 +421,9 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
 
   /** True while a record's brace body is being parsed (read by error recovery). */
   private var inRecordBody = false
+
+  /** Number of `do[M] { ... }` blocks currently open (read by error recovery, #3540). */
+  private var doBlockDepth = 0
 
   /** A failure can strand any of the parser's stacks mid-nesting (an `enterSection` whose
    *  `leaveSection` never ran); recovery restarts from the top level, whose baseline is
@@ -516,10 +538,10 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
 
   // ---------------------------------------------------------------- speculation
 
-  private final class Mark(val pos: Int, val last: Token, val sig: Boolean, val depth: Int)
-  private def mark(): Mark = new Mark(pos, last, eolSignificant, modeStack.length)
+  private final class Mark(val pos: Int, val last: Token, val sig: Boolean, val depth: Int, val doDepth: Int)
+  private def mark(): Mark = new Mark(pos, last, eolSignificant, modeStack.length, doBlockDepth)
   private def reset(m: Mark): Unit = {
-    pos = m.pos; last = m.last; eolSignificant = m.sig; cur = null
+    pos = m.pos; last = m.last; eolSignificant = m.sig; cur = null; doBlockDepth = m.doDepth
     while (modeStack.length > m.depth) modeStack.remove(modeStack.length - 1)
   }
 
@@ -806,6 +828,7 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
 
   private def extensionDecl(): AST.ExtensionDeclaration = {
     val t = expect(K.K_EXTENSION)
+    val tparams = if (kind(1) == K.LBRACKET) typeParams() else Nil
     val receiver = typ()
     expect(K.LBRACE)
     val methods = new ArrayBuffer[AST.MethodDeclaration]()
@@ -814,7 +837,7 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
       methods += methodDecl(mset)
     }
     expect(K.RBRACE)
-    AST.ExtensionDeclaration(p(t), receiver, methods.toList)
+    AST.ExtensionDeclaration(p(t), receiver, methods.toList, tparams)
   }
 
   private def instanceDecl(): AST.InstanceDeclaration = {
@@ -1528,11 +1551,18 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
         }
         eols()
         expect(K.RPAREN)
-        eols()
-        expect(K.ARROW)
-        eols()
-        val r = returnType()
-        core = AST.FunctionType(fargs.toList, r.desc)
+        // `(Int -> Int)?` / `(Int -> Int)[]`: a grouped function type, as in the grammar.
+        val grouped = fargs.size == 1 && fargs.head.isInstanceOf[AST.FunctionType] &&
+          (kind(1) == K.QUESTION || ((kind(1) == K.LBRACKET || kind(1) == K.SAFE_INDEX) && kind(2) == K.RBRACKET))
+        if (grouped) {
+          core = fargs.head
+        } else {
+          eols()
+          expect(K.ARROW)
+          eols()
+          val r = returnType()
+          core = AST.FunctionType(fargs.toList, r.desc)
+        }
         loc = p(start)
       case _ =>
         val cty = rawType()
@@ -1885,8 +1915,25 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
   }
 
   /** The patterns select and destructuring share: `_`, `Name(...)` and `name is Type`; null when the next tokens are something else. */
+  /** `Result.Ok(` : a dotted name ending in a capitalised segment, then `(`; a Java record pattern (#1932). */
+  private def dottedConstructorAhead(): Boolean = {
+    if (kind(1) != K.ID) return false
+    var i = 2
+    while (kind(i) == K.DOT && kind(i + 1) == K.ID) i += 2
+    i > 2 && kind(i) == K.LPAREN && image(i - 1).nonEmpty && image(i - 1).charAt(0).isUpper
+  }
+
   private def structuredPatternOpt(k: Int): AST.Pattern = {
     if (k == K.ID && image(1) == "_") { val t = next(); return AST.WildcardPattern(p(t)) }
+    if (dottedConstructorAhead()) {
+      val t = next()
+      val name = new StringBuilder(c(t))
+      while (kind(1) == K.DOT) { next(); name.append('.').append(c(next())) }
+      expect(K.LPAREN)
+      val bindings = destructuringBindings()
+      expect(K.RPAREN)
+      return AST.DestructuringPattern(p(t), name.toString, bindings)
+    }
     if (isId(k) && kind(2) == K.LPAREN) {
       val t = id()
       expect(K.LPAREN)
@@ -2074,11 +2121,23 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
 
   def term(): AST.Expression = expression()
 
-  /** A call `(...)` left over after an interpolation's term (`#{ (1)(2) }`) is a syntax error, as
-   *  outside a string, never silently dropped (issue #3166). Other leftovers (`#{x,5}`) are still
-   *  ignored: existing `run/` samples rely on that. */
-  private[parser] def requireEnd(): Unit =
-    if (kind(1) == K.LPAREN) { recordExpected(K.EOF); throw fail }
+  /** What may follow an interpolation's term: nothing, or `,width` (`#{x,8}` pads right-aligned to 8,
+   *  `#{x,-8}` left-aligned; #3207). Anything else (`#{ 1 2 }`, `#{ (1)(2) }`) is a syntax error,
+   *  never silently dropped (#3166). Returns the width, or 0 for none. */
+  private[parser] def requireEnd(): Int = {
+    var width = 0
+    if (kind(1) == K.COMMA) {
+      next()
+      val neg = kind(1) == K.MINUS
+      if (neg) next()
+      if (kind(1) != K.INTEGER) { recordExpected(K.INTEGER); throw fail }
+      width = OnionParser.interpolationWidth(image(1), neg)
+      next()
+    }
+    val k = kind(1)
+    if (k != K.EOF && k != K.EOL) { recordExpected(K.EOF); throw fail }
+    width
+  }
 
   private def assignable(): AST.Expression = {
     var a = pipeline()
@@ -2319,7 +2378,20 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
     if (kind(1) == K.LBRACE && (looksLike(trailingLambdaHead()) || !inCondition())) trailingLambda() else null
 
   private def typeArgsThenParen(): Boolean =
-    kind(1) == K.LBRACKET && looksLike { typeArguments(); eols(); expect(K.LPAREN) }
+    kind(1) == K.LBRACKET && looksLike { typeArguments(); if (!trailingLambdaAhead()) { eols(); expect(K.LPAREN) } }
+
+  /** After explicit type arguments: a call written with only a trailing lambda,
+   *  `C::m[T] { a -> ... }` anywhere, `C::m[T] { body }` outside a condition (#3200). */
+  private def trailingLambdaAhead(): Boolean =
+    kind(1) == K.LBRACE && (looksLike(trailingLambdaHead()) || !inCondition())
+
+  /** After explicit type arguments in a `::`/`super.`/bare call: `(`, or a trailing lambda with no parentheses. */
+  private def parenOrLambdaAhead(): Unit =
+    if (!trailingLambdaAhead()) expect(K.LPAREN)
+
+  /** The `(args)` after explicit type arguments, absent when only a trailing lambda follows. */
+  private def argsAfterTypeArgs(): List[AST.Expression] =
+    if (kind(1) == K.LPAREN) { next(); val es = terms(); expect(K.RPAREN); es } else Nil
 
   private def dotSuffix(e: AST.Expression): AST.Expression = {
     val t = expect(K.DOT)
@@ -2327,11 +2399,14 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
     val n = id()
     if (typeArgsThenParen()) {
       val tas = typeArguments()
-      eols()
-      expect(K.LPAREN)
-      eols()
-      var args = terms()
-      expect(K.RPAREN)
+      var args: List[AST.Expression] = Nil
+      if (!trailingLambdaAhead()) {
+        eols()
+        expect(K.LPAREN)
+        eols()
+        args = terms()
+        expect(K.RPAREN)
+      }
       val tl = trailingLambdaOpt()
       args = AST.appendToList(args, tl)
       AST.MethodCall(through(n), e, c(n), args, tas)
@@ -2356,11 +2431,14 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
     val n = id()
     if (typeArgsThenParen()) {
       val tas = typeArguments()
-      eols()
-      expect(K.LPAREN)
-      eols()
-      var args = terms()
-      expect(K.RPAREN)
+      var args: List[AST.Expression] = Nil
+      if (!trailingLambdaAhead()) {
+        eols()
+        expect(K.LPAREN)
+        eols()
+        args = terms()
+        expect(K.RPAREN)
+      }
       val tl = trailingLambdaOpt()
       args = AST.appendToList(args, tl)
       AST.SafeMethodCall(p(t), e, c(n), args, tas)
@@ -2436,9 +2514,9 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
       return AST.TraitMethodCall(through(n), ty, tas, c(n), es)
     }
     if (isBasicKind(kind(1))) {
-      if (looksLike { boxedClassType(); expect(K.COLON2); id(); typeArguments(); expect(K.LPAREN) }) {
+      if (looksLike { boxedClassType(); expect(K.COLON2); id(); typeArguments(); parenOrLambdaAhead() }) {
         val ty = boxedClassType(); expect(K.COLON2); val n = id(); val tas = typeArguments()
-        expect(K.LPAREN); var es = terms(); expect(K.RPAREN)
+        var es = argsAfterTypeArgs()
         es = AST.appendToList(es, trailingLambdaOpt())
         return AST.StaticMethodCall(through(n), ty, c(n), es, tas)
       }
@@ -2454,9 +2532,9 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
       }
     }
     if (isId(kind(1)) && kind(2) == K.DOT) {
-      if (looksLike { dottedClassType(); expect(K.COLON2); id(); typeArguments(); expect(K.LPAREN) }) {
+      if (looksLike { dottedClassType(); expect(K.COLON2); id(); typeArguments(); parenOrLambdaAhead() }) {
         val ty = dottedClassType(); expect(K.COLON2); val n = id(); val tas = typeArguments()
-        expect(K.LPAREN); var es = terms(); expect(K.RPAREN)
+        var es = argsAfterTypeArgs()
         es = AST.appendToList(es, trailingLambdaOpt())
         return AST.StaticMethodCall(through(n), ty, c(n), es, tas)
       }
@@ -2471,9 +2549,9 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
         return staticMemberOrCall(t, n, ty, trailingLambdaOpt())
       }
     }
-    if (looksLike { classType(); expect(K.COLON2); id(); typeArguments(); expect(K.LPAREN) }) {
+    if (looksLike { classType(); expect(K.COLON2); id(); typeArguments(); parenOrLambdaAhead() }) {
       val ty = classType(); expect(K.COLON2); val n = id(); val tas = typeArguments()
-      expect(K.LPAREN); var es = terms(); expect(K.RPAREN)
+      var es = argsAfterTypeArgs()
       es = AST.appendToList(es, trailingLambdaOpt())
       return AST.StaticMethodCall(through(n), ty, c(n), es, tas)
     }
@@ -2507,11 +2585,11 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
 
   private def primary(): AST.Expression = {
     if (kind(1) == K.K_SUPER) {
-      if (looksLike { expect(K.K_SUPER); eols(); expect(K.DOT); eols(); id(); typeArguments(); expect(K.LPAREN) }) {
+      if (looksLike { expect(K.K_SUPER); eols(); expect(K.DOT); eols(); id(); typeArguments(); parenOrLambdaAhead() }) {
         val t = next(); eols(); expect(K.DOT); eols()
         val n = id()
         val tas = typeArguments()
-        expect(K.LPAREN); var es = terms(); expect(K.RPAREN)
+        var es = argsAfterTypeArgs()
         es = AST.appendToList(es, trailingLambdaOpt())
         return AST.SuperMethodCall(p(t), c(n), es, tas)
       }
@@ -2528,10 +2606,10 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
   private def primaryRest(): AST.Expression = {
     val k = kind(1)
     if (isId(k)) {
-      if (kind(2) == K.LBRACKET && looksLike { id(); typeArguments(); expect(K.LPAREN) }) {
+      if (kind(2) == K.LBRACKET && looksLike { id(); typeArguments(); parenOrLambdaAhead() }) {
         val t = id()
         val tas = typeArguments()
-        expect(K.LPAREN); var es = terms(); expect(K.RPAREN)
+        var es = argsAfterTypeArgs()
         es = AST.appendToList(es, trailingLambdaOpt())
         return AST.UnqualifiedMethodCall(through(t), c(t), es, tas)
       }
@@ -2770,10 +2848,12 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
     val monadType = typ()
     expect(K.RBRACKET)
     expect(K.LBRACE)
+    doBlockDepth += 1
     eols()
     val stmts = doClauses()
     eols()
     expect(K.RBRACE)
+    doBlockDepth -= 1
     leaveDefault()
     needsBodyRewrite = true
     AST.DoExpression(p(t), monadType, stmts)
@@ -3027,7 +3107,7 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
           if (isPlainIdentifier(exprStr)) AST.Id(Location(line, col, line, col + exprStr.length - 1), exprStr)
           else {
             val sub = new OnionParser(exprStr, line - 1, col - 1)
-            val parsed = try { val t = sub.term(); sub.requireEnd(); t } catch {
+            val parsed = try { val t = sub.term(); OnionParser.withWidth(t, sub.requireEnd()) } catch {
               case _: Exception =>
                 sub.deepestFailure().foreach { case (subLoc, foundImage, kinds) => adoptFailure(subLoc, foundImage, kinds) }
                 throw fail

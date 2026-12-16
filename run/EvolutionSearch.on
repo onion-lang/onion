@@ -147,7 +147,7 @@ def runGA(
   popSize: Int,
   maxGen: Int,
   mutRate: Double,
-  fitnessOf: Function1[List[Int], Double],
+  fitnessOf: List[Int] -> Double,
   rng: Rng,
   verbose: Boolean
 ): RunStats {

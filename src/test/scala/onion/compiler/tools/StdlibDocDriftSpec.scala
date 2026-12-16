@@ -32,7 +32,7 @@ class StdlibDocDriftSpec extends AnyFunSpec {
     // JDK types usable without an onion.* counterpart
     "Math", "System", "Thread", "Runtime", "Integer", "Long", "Double", "Float",
     "Short", "Byte", "Boolean", "Character", "String", "Object", "Class", "Arrays",
-    "Collections", "Objects", "Optional", "Pattern", "Matcher", "StringBuilder",
+    "Collections", "Objects", "Optional", "Pattern", "Matcher", "StringBuilder", "Set",
     "LocalDate", "LocalDateTime", "Duration", "Instant", "BigInteger", "BigDecimal",
     // record types defined by the examples themselves; `derive!` synthesizes
     // `toJson`/`fromYaml`/… onto the USER's type, not onto an onion.* class

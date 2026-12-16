@@ -92,9 +92,32 @@ object TypeFormatting {
     case other => sourceForm(other)
   }
 
+  /** `onion.Function0` .. `onion.Function10` applied to `arity + 1` type arguments. */
+  private def isFunctionType(a: AppliedClassType): Boolean = {
+    val n = a.raw.name
+    n.startsWith("onion.Function") && n.length > "onion.Function".length &&
+      n.drop("onion.Function".length).forall(_.isDigit) &&
+      n.drop("onion.Function".length).toInt == a.typeArguments.length - 1
+  }
+
   def sourceForm(tp: TypedAST.Type): String = tp match {
     case null => "<unknown>"
-    case n: NullableType => sourceForm(n.innerType) + "?"
+    case n: NullableType =>
+      n.innerType match {
+        case f: AppliedClassType if isFunctionType(f) => "(" + sourceForm(f) + ")?"
+        case inner => sourceForm(inner) + "?"
+      }
+    // `onion.FunctionN[A.., R]` is shown as the arrow the user writes (#3319).
+    case a: AppliedClassType if isFunctionType(a) =>
+      val params = a.typeArguments.init.toList
+      val result = sourceForm(a.typeArguments.last)
+      params match {
+        case List(one) if !(one.isInstanceOf[AppliedClassType] && isFunctionType(one.asInstanceOf[AppliedClassType])) &&
+            !one.isInstanceOf[NullableType] || params.length == 1 && one.isInstanceOf[NullableType] &&
+            !one.asInstanceOf[NullableType].innerType.isInstanceOf[AppliedClassType] =>
+          sourceForm(one) + " -> " + result
+        case _ => params.map(sourceForm).mkString("(", ", ", ")") + " -> " + result
+      }
     case a: AppliedClassType =>
       val base = sourceClassName(a.raw.name)
       if (a.typeArguments.isEmpty) base

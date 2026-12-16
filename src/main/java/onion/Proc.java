@@ -64,7 +64,7 @@ public final class Proc {
         }
         try {
             ProcessBuilder builder = new ProcessBuilder(command);
-            if (dir != null) builder.directory(new File(dir));
+            if (dir != null) builder.directory(workingDirectory(dir));
             Process process = builder.start();
             // The child gets an empty stdin; left open, a command that reads it (cat, sort)
             // would wait forever
@@ -128,7 +128,7 @@ public final class Proc {
         }
         try {
             ProcessBuilder builder = new ProcessBuilder(command).inheritIO();
-            if (dir != null) builder.directory(new File(dir));
+            if (dir != null) builder.directory(workingDirectory(dir));
             // The child writes to the same handles directly, bypassing System.out/err; flush
             // what this script printed first (e.g. a prompt without a newline) so the two
             // outputs appear in the order they were produced.
@@ -144,6 +144,21 @@ public final class Proc {
     }
 
     // ========== Helpers ==========
+
+    /**
+     * The working directory for a *In call, checked up front: ProcessBuilder reports a missing
+     * one as "Cannot run program ...", which blames the program instead of the directory.
+     */
+    private static File workingDirectory(String dir) {
+        File d = new File(dir);
+        if (!d.exists()) {
+            throw new RuntimeException("Proc: working directory does not exist: " + dir);
+        }
+        if (!d.isDirectory()) {
+            throw new RuntimeException("Proc: working directory is not a directory: " + dir);
+        }
+        return d;
+    }
 
     private static String readAll(InputStream in) throws IOException {
         return new String(in.readAllBytes(), StandardCharsets.UTF_8);

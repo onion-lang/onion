@@ -26,7 +26,7 @@ final class ClosedPredicatePhase(config: CompilerConfig) extends CompilerPhase[S
   def name: String = "ClosedPredicate"
 
   /** `owner` is the class to look in; for a top-level function (`topLevel`) it is the unit's own top-level class. */
-  private final case class Candidate(owner: Option[String], name: String, arity: Int, sourceFile: String, location: onion.compiler.Location, topLevel: Boolean = false)
+  private final case class Candidate(owner: Option[String], name: String, arity: Int, sourceFile: String, location: onion.compiler.Location, topLevel: Boolean = false, readsGlobal: Option[String] = None)
 
   def run(classes: Seq[CompiledClass], ctx: PhaseContext): Seq[CompiledClass] = {
     if (config.contracts != ContractMode.Check || !config.runContracts) return classes
@@ -46,6 +46,8 @@ final class ClosedPredicatePhase(config: CompilerConfig) extends CompilerPhase[S
     try {
       for (c <- candidates) {
         // The build runs only what cannot reach the outside world (#2601); the rest is said, not run.
+        if (c.readsGlobal.isDefined) notRun(c, Message("warning.predicateNotRun.global", c.name, c.readsGlobal.get))
+        else {
         val (effects, from) = build.source(c.owner, c.name, c.arity, static = true)
         val (sampled, sampledFrom) = build.sampleEffects(c.owner, c.name, c.arity, static = true)
         if (effects.nonEmpty) notRun(c, BuildRun.notRunMessage(c.name, effects, from))
@@ -61,6 +63,7 @@ final class ClosedPredicatePhase(config: CompilerConfig) extends CompilerPhase[S
               case Left(type0) => errors += notSampled(c, type0)
               case Right(why)  => errors += falseOrThrew(c, why)
             }
+        }
         }
       }
     } finally thread.setContextClassLoader(previous)
@@ -96,7 +99,8 @@ final class ClosedPredicatePhase(config: CompilerConfig) extends CompilerPhase[S
   private def candidatesOf(unit: AST.CompilationUnit): Seq[Candidate] =
     unit.toplevels.flatMap {
       case f: AST.FunctionDeclaration if isBoolean(f.returnType) && assertsResult(f.ensures) =>
-        Seq(Candidate(Some(topClassOf(unit)), f.name, f.args.size, unit.sourceFile, f.location, topLevel = true))
+        Seq(Candidate(Some(topClassOf(unit)), f.name, f.args.size, unit.sourceFile, f.location, topLevel = true,
+          readsGlobal = readGlobal(unit, f)))
       case c: AST.ClassDeclaration =>
         (c.defaultSection.toSeq ++ c.sections).flatMap(_.members).collect {
           case m: AST.MethodDeclaration if qualifies(m) => Candidate(Some(c.name), m.name, m.args.size, unit.sourceFile, m.location)
@@ -107,6 +111,22 @@ final class ClosedPredicatePhase(config: CompilerConfig) extends CompilerPhase[S
         }
       case _ => Nil
     }
+
+  /** A top-level `val`/`var` the predicate reads: its value is set when the script's top-level code runs, which the build does not do (#2604). */
+  private def readGlobal(unit: AST.CompilationUnit, f: AST.FunctionDeclaration): Option[String] = {
+    val globals = unit.toplevels.collect {
+      case g: AST.GlobalVariableDeclaration => g.name
+      case v: AST.LocalVariableDeclaration  => v.name
+    }.toSet
+    if (globals.isEmpty || f.block == null) return None
+    var found: Option[String] = None
+    def visit(n: AST.Node): Unit = if (n != null && found.isEmpty) n match {
+      case AST.Id(_, name) if globals.contains(name) => found = Some(name)
+      case other => onion.compiler.ASTWalk.visitChildren(other)(visit)
+    }
+    visit(f.block)
+    found
+  }
 
   /** The class the compiler gives a unit's top-level code (`<file>Main`, inside the unit's module). */
   private def topClassOf(unit: AST.CompilationUnit): String = {

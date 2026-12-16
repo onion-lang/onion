@@ -100,6 +100,12 @@ public final class Strings {
     }
 
     // Padding and formatting
+    /** Right-aligns `str` in `length` columns with spaces (what `#{x,length}` in a string does). */
+    public static String padLeft(String str, int length) { return padLeft(str, length, ' '); }
+
+    /** Left-aligns `str` in `length` columns with spaces (what `#{x,-length}` in a string does). */
+    public static String padRight(String str, int length) { return padRight(str, length, ' '); }
+
     public static String padLeft(String str, int length, char padChar) {
         if (str == null) str = "";
         if (str.length() >= length) return str;

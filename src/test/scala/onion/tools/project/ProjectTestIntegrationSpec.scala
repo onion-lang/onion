@@ -69,7 +69,7 @@ class ProjectTestIntegrationSpec extends AnyFunSuite with Matchers:
         |1 tests, 1 passed, 0 failed
         |""".stripMargin
     val expectedErr =
-      """[W0006] tests/warning_test.on:1:10: warning: unused parameter 'args'
+      s"""[W0006] tests/warning_test.on:1:10: warning: ${onion.compiler.toolbox.Message("warning.W0006", "args")}
         |1 warning(s)
         |""".stripMargin
 
@@ -200,7 +200,7 @@ class ProjectTestIntegrationSpec extends AnyFunSuite with Matchers:
         |2 tests, 1 passed, 1 failed
         |""".stripMargin
     result.stderr shouldBe
-      """[W0006] tests/a_nonzero_test.on:1:10: warning: unused parameter 'args'
+      s"""[W0006] tests/a_nonzero_test.on:1:10: warning: ${onion.compiler.toolbox.Message("warning.W0006", "args")}
         |1 warning(s)
         |error: tests/a_nonzero_test.on: Test returned nonzero numeric result: 7
         |""".stripMargin

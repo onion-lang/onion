@@ -221,6 +221,9 @@ private[compiler] final class SimpleExpressionTypingSupport(
           if (bind != null) bind.tp
           else Option(bodyContext.definition.field(id.name))
             .orElse(bodyContext.topLevelClass.flatMap(tc => Option(tc.field(id.name))))
+            // Only when neither has the name: a static inherited from a superclass (#3219),
+            // the same order a bare assignment resolves its field in.
+            .orElse(Option(bodyContext.definition.findField(id.name)))
             .filter(f => (f.modifier & AST.M_STATIC) != 0)
             .map(_.`type`).orNull
         targetType match {
@@ -238,8 +241,13 @@ private[compiler] final class SimpleExpressionTypingSupport(
   }
 
   /** The element type of an expected `List[E]`, or null if `expected` is not one. */
+  private val ListLiteralTargets = Set("java.util.List", "java.util.Collection", "java.util.SequencedCollection", "java.lang.Iterable")
+
   private def expectedListElement(expected: Type): Type = expected match {
-    case app: AppliedClassType if app.raw.name == "java.util.List" && app.typeArguments.length == 1 =>
+    // A list literal is a `List`, so a `Collection[String]` or `Iterable[String]` target
+    // gives its element type too: `extends ArrayList[String]([])` (#3171).
+    case app: AppliedClassType if ListLiteralTargets.contains(app.raw.name) && app.typeArguments.length == 1 &&
+        !app.typeArguments(0).isInstanceOf[WildcardType] =>
       app.typeArguments(0)
     // `List[Int?]?`: the literal is never null, so the outer `?` only widens the target (#3001).
     case n: NullableType => expectedListElement(n.innerType)
@@ -278,6 +286,27 @@ private[compiler] final class SimpleExpressionTypingSupport(
         true
       case None => false
     })
+
+  /** W0012 for a `null` literal element in a non-nullable object slot (`["x", null]` as a
+   *  `List[String]`, `["b": null]` as a `Map[String, String]`): it would only crash at the
+   *  first read (#3260). Same warning, and same exemptions, as `val s: String = null`. */
+  /** A class member reads a top-level val whose initializer runs only in its file's `start` (#3271). */
+  private def warnTopLevelValOtherEntry(node: AST.Node, tc: ClassType, f: FieldRef): Unit =
+    if (bodyContext.unitCount > 1 && (bodyContext.definition ne tc) &&
+        (f match { case d: FieldDefinition => d.constantValue == null; case _ => true })) {
+      bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
+      bodyContext.warningReporter.report(WarningCategory.TopLevelValOtherEntry, node.location,
+        onion.compiler.toolbox.Message("warning.W0032", f.name))
+    }
+
+  private def warnNullIntoNonNull(node: AST.Node, term: Term, expectedSlot: Type): Unit =
+    if (term.`type`.isNullType && expectedSlot != null && !expectedSlot.isBasicType &&
+        !expectedSlot.isNullable && !expectedSlot.isNullType && !expectedSlot.isInstanceOf[WildcardType] &&
+        !TypeRelations.isBareNullableTypeVariable(expectedSlot) &&
+        !TypeCheckingHelpers.containsTypeVariable(expectedSlot)) {
+      bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
+      bodyContext.warningReporter.nullToNonNullable(node.location, expectedSlot.displayName)
+    }
 
   /**
    * Whether a literal's typed element/value fits the expected slot type: the one fit rule
@@ -322,6 +351,7 @@ private[compiler] final class SimpleExpressionTypingSupport(
         } else if (nullIntoPrimitive(element, typedElement, expectedElem)) {
           failed = true
         } else {
+          warnNullIntoNonNull(element, typedElement, expectedElem)
           typedElements(index) = typedElement
           val normalizedType = normalizeListElementType(typedElement.`type`)
           if (normalizedType.isNullType) sawNull = true
@@ -442,8 +472,10 @@ private[compiler] final class SimpleExpressionTypingSupport(
           // top-level functions, main, and methods of other classes can all reach it.
           val topStatic = bodyContext.topLevelClass.flatMap { tc =>
             val f = tc.field(node.name)
-            if (f != null && (f.modifier & AST.M_STATIC) != 0) Some(new RefStaticField(node.location, tc, f))
-            else None
+            if (f != null && (f.modifier & AST.M_STATIC) != 0) {
+              warnTopLevelValOtherEntry(node, tc, f)
+              Some(new RefStaticField(node.location, tc, f))
+            } else None
           }
           topStatic match {
             case Some(term) =>
@@ -593,6 +625,8 @@ private[compiler] final class SimpleExpressionTypingSupport(
         } else if (nullIntoPrimitive(keyExpr, typedKey, expectedKey) || nullIntoPrimitive(valueExpr, typedValue, expectedValue)) {
           failed = true
         } else {
+          warnNullIntoNonNull(keyExpr, typedKey, expectedKey)
+          warnNullIntoNonNull(valueExpr, typedValue, expectedValue)
           keys(index) = typedKey
           values(index) = typedValue
           val normalizedKey = normalizeListElementType(typedKey.`type`)

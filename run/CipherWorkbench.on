@@ -110,7 +110,7 @@ def printFrequency(text: String): void {
   val freq: Map[String, Int] = letterFrequency(text)
   val total: Int = sumMapValues(freq)
   IO::println("Letter frequencies (#{total} letters):")
-  val keys: List[String] = Colls::toList(freq.keySet())
+  val keys: List[String] = freq.keySet().toList
   val sorted: List[String] = keys.sortedBy { k -> 0 - (freq[k] ?: 0) }
   var shown: Int = 0
   foreach k: String in sorted {

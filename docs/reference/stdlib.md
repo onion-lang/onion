@@ -11,7 +11,7 @@ Onion's standard library consists of built-in modules and interfaces for common 
 | **Data stores** | `Db` (SQL over JDBC) |
 | **Archives** | `Archive` (zip, gzip) |
 | **Concurrency** | `Future`, `Concurrent` (pools, counters, locks, channels) |
-| **Collections** | `Colls` (lists: map/filter/fold, chunked/windowed, sumBy/maxBy), `Iterables`, `Maps`, `Sets`, `Range` (the `a..b`/`a..<b` literal type) |
+| **Collections** | `Colls` (lists: map/filter/fold, chunked/windowed, sumBy/maxBy), [`Iterable` methods](#iterable-methods), [`Map` methods](#map-methods), [`Set` methods](#set-methods), `Range` (the `a..b`/`a..<b` literal type) |
 | **Text** | `Strings` (case, split, pad, parse), `Text` (wrap/indent/table), `Regex` |
 | **Numbers** | `Math`, `OnionMath` (hyperbolic trig, `clamp`, `hypot`), `Stats` (sum/average/median/stddev), `Format` (grouping, bytes, durations) |
 | **Data formats** | `Json`, `Yaml`, `Csv`, `Config` (dot-notation config access) |
@@ -382,6 +382,8 @@ val c1: Double = OnionMath::clamp(15.0, 0.0, 10.0)  // 10.0
 val c2: Int = OnionMath::clampInt(-5, 0, 10)        // 0
 ```
 
+Swapped bounds (`min > max`) throw `IllegalArgumentException`.
+
 ### OnionMath::hypot
 
 Hypotenuse without intermediate overflow/underflow:
@@ -698,14 +700,14 @@ conversion table, so a `shape`/`from re"..."` derivation and hand-written code u
 
 ## Function Interfaces
 
-Built-in function types for lambdas and closures. You can call them with `f(args)` as a shorthand for `f.call(args)`.
+Built-in function types for lambdas and closures. Write them as arrows: `Int -> Int`, `(Int, Int) -> Int`, `() -> Int`, and `(Int -> Int)?` for a nullable one. They are the interfaces `onion.Function0` to `Function10` that Java sees. You can call a value with `f(args)` as a shorthand for `f.call(args)`.
 
 ### Function0
 
 Function with no parameters:
 
 ```onion
-val func: Function0[Int] = () -> { return 42; }
+val func: () -> Int = () -> { return 42; }
 val result: Int = func()
 ```
 
@@ -714,7 +716,7 @@ val result: Int = func()
 Function with one parameter:
 
 ```onion
-val double: Function1[Int, Int] = (x: Int) -> { return x * 2; }
+val double: Int -> Int = (x: Int) -> { return x * 2; }
 val result: Int = double(5)
 ```
 
@@ -723,7 +725,7 @@ val result: Int = double(5)
 Function with two parameters:
 
 ```onion
-val add: Function2[Int, Int, Int] = (x: Int, y: Int) -> { return x + y; }
+val add: (Int, Int) -> Int = (x: Int, y: Int) -> { return x + y; }
 val result: Int = add(3, 7)
 ```
 
@@ -898,7 +900,7 @@ writer.close()
 
 The runtime type behind the range literals `a..b` (inclusive) and `a..<b` (exclusive),
 `onion.Range`. It is `Iterable[Int]`, so it works directly in `foreach` and with the
-`Iterables`/extension pipeline methods, but it also exposes its own small set of members:
+[`Iterable` methods](#iterable-methods), but it also exposes its own small set of members:
 
 ```onion
 val r = 2..5                 // Range(2..<6), inclusive endpoint folded in
@@ -916,109 +918,54 @@ val evens = (1..10).filter { x -> x % 2 == 0 }   // a List[Int]: [2, 4, 6, 8, 10
 evens.size                   // 5
 ```
 
-## Iterables Module
+## Iterable Methods
 
-Provided via `onion.Iterables` (Java interface).
-
-Access iteration utilities for collections and arrays:
-
-- `Iterables::map(list|iterable|set, f)` - a `List` for a list or any other `Iterable` (a range, `map.values()`), a `Set` for a set
-- `Iterables::mapMap(map, f)` - maps each `Map.Entry` through `f`, returning a new `Map` in the original insertion order
-- `Iterables::toList(iterable)` - materializes any `Iterable` (ranges included) into a `List`
-- `Iterables::filter(list|iterable, predicate)` - always a `List`
-- `Iterables::foldl(iterable, init, f)`
-- `Iterables::reduce(list, initial, reducer)`
-- `Iterables::exists(iterable, predicate)`
-- `Iterables::forAll(iterable, predicate)`
-- `Iterables::listOf(elements...)`
-- `Iterables::newList(size)` - a new empty `List` pre-sized for `size` elements
-- `Iterables::first(list)` / `Iterables::last(list)` - `null` if the list is empty
-- `Iterables::reverse(list)`
-- `Iterables::take(list, n)` / `Iterables::drop(list, n)`
-- `Iterables::sort(list, comparator)` / `Iterables::sort(list)` - the second overload requires `Comparable` elements
-
-Every method above (`listOf` and `newList` excepted -- they build a `List`
-rather than operate on one) is also a builtin extension method, callable as
-a chain on its first argument:
+The methods every `Iterable` has: a range, a `Deque`, `m.values()`, a `List`, a `Set`.
+They are written in Onion, in the prelude, and need no import. The receiver must not be `null`.
+They replaced the `onion.Iterables` class: see [Migrating to 1.0](../migration/pre-1.0.md).
 
 ```onion
-xs.map { x -> x * 2 }             // also Set/Iterable receivers
-m.mapMap((e) -> Colls::entry(e.getKey(), e.getValue() * 2))
-(1..5).toList()                   // ranges included
-xs.filter { x -> x > 0 }
-xs.foldl(0, (acc, x) -> acc + x)
-xs.reduce(0, (acc, x) -> acc + x)
-xs.exists { x -> x > 2 }
-xs.forAll { x -> x > 0 }
-xs.first() / xs.last()
-xs.reverse()
-xs.take(2) / xs.drop(1)
-xs.sort() / xs.sort(comparator)
+val r = 1..5
+r.toList()                                  // [1, 2, 3, 4, 5]; a new mutable List
+r.map((x: Int) -> x * 2)                    // [2, 4, 6, 8, 10]; a new mutable List
+r.filter((x: Int) -> x % 2 == 0)            // [2, 4]; a new mutable List
+r.foldl(0, (acc: Int, x: Int) -> acc + x)   // 15; the start value when there are no elements
+r.exists((x: Int) -> x > 4)                 // true if at least one element is accepted
+r.forAll((x: Int) -> x > 0)                 // true if every element is accepted (true when empty)
 ```
 
-**`map`/`filter`/`take`/`drop`/`reverse` are exceptions**: `onion.Colls` also
-declares `map(List, Function1)`/`filter(List, Function1)`/`take(List, int)`/
-`drop(List, int)`/`reverse(List)` extensions with the same erased signatures,
-and it is registered ahead of `onion.Iterables`, so `xs.map(f)`, `xs.filter(p)`,
-`xs.take(n)`, `xs.drop(n)` and `xs.reverse()` always reach *`onion.Colls`*'s
-versions, never `onion.Iterables`'s. The two disagree on edge cases:
+- `foldl` goes left to right: `f(f(f(init, x1), x2), x3)`.
+- `exists` and `forAll` stop at the first element that decides the answer.
+- A predicate that returns `null` counts as `false` in `filter`, `exists` and `forAll`.
+- A trailing lambda works too: `r.map { x -> x * 2 }`, `r.foldl(0) { acc, x -> acc + x }`.
 
-- `xs.map(f)` returns an **unmodifiable** list; `Iterables::map` returns a
-  plain mutable copy
-- `xs.filter(p)` calls `p` and auto-unboxes its `Boolean` result, throwing
-  **`NullPointerException`** if `p` returns `null`; `Iterables::filter` treats
-  a `null` result as "not kept" instead of throwing
-- a negative `n` -- both clamp (`take` gives an empty list, `drop` leaves the
-  list unchanged); `xs.drop(-1)` returns the same reference,
-  `Iterables::drop(xs, -1)` a copy
-- `n` at or past the list's size -- `xs.take(n)` / `xs.drop(n)` return the
-  **very same list reference**, not a copy; `Iterables::take`/`Iterables::drop`
-  always copy
-- `xs.reverse()` returns an **unmodifiable** list; `Iterables::reverse` returns
-  a plain mutable copy
+### `map`, `filter` and `toList` on a List or a Set
 
-Use the `Iterables::map`/`Iterables::filter`/`Iterables::take`/
-`Iterables::drop`/`Iterables::reverse` static-call form when you need
-mutable-copy or null-tolerant, size-safe semantics instead:
+A `List` and a `Set` have a `map`, `filter` or `toList` of their own. Which one a call
+reaches depends on the receiver's declared type:
+
+| Declared type | `map`, `filter` | `toList` |
+|---------------|-----------------|----------|
+| `List` | the List's: an unmodifiable `List` | a new mutable `List` |
+| `ArrayList`, `LinkedList`, another List class | a new mutable `List` | a new mutable `List` |
+| `Set`, `HashSet`, `TreeSet`, another Set class | the Set's: a mutable `Set` | the Set's: an unmodifiable `List` |
+| `Range`, `ArrayDeque`, `Collection`, `Iterable`, ... | a new mutable `List` | a new mutable `List` |
 
 ```onion
 val xs: List[Int] = [1, 2, 3]
-xs.map { x -> x * 2 }.add(8)   // throws UnsupportedOperationException (onion.Colls::map)
-Iterables::map(xs, (x) -> x * 2).add(8)  // ok, mutable copy (onion.Iterables::map)
-xs.filter { x -> null }        // throws NullPointerException (onion.Colls::filter)
-Iterables::filter(xs, (x) -> null)       // []  (onion.Iterables::filter, null is not-kept)
-xs.take(-1)                    // []      (onion.Colls::take, clamps instead of throwing)
-xs.take(xs.size() + 1) === xs  // true    (onion.Colls::take, same list reference)
-xs.reverse().add(4)            // throws UnsupportedOperationException (onion.Colls::reverse)
-Iterables::take(xs, -1)        // []      (onion.Iterables::take, clamps too)
+xs.map { x -> x * 2 }.add(8)        // throws UnsupportedOperationException
+xs.toList().add(8)                  // ok: a mutable copy, xs is unchanged
+(1..3).map { x -> x * 2 }.add(8)    // ok
 ```
 
-**`reduce` is shadowed too, but at compile time, not just runtime**: `onion.Colls`
-also declares a three-arg `reduce(List, Object, Function2)` extension with the
-same erased signature as `onion.Iterables`'s, so `xs.reduce(initial, f)` always
-reaches *`onion.Colls`*'s implementation -- `onion.Iterables`'s three-arg
-`reduce` is never reachable by extension-call syntax at all. Unlike
-`map`/`filter`/`take`/`drop`/`reverse` above, the two don't just disagree on
-runtime edge cases: `Colls::reduce`'s declared signature types `initial` and
-the return value as the actual generic `U`, so the accumulator gets a concrete
-inferred type (e.g. `Int`); `Iterables::reduce`'s declared signature erases
-both to plain `Object`. So `xs.reduce(0, (acc, x) -> acc + x)` above compiles
-and sums to an `Int` because it silently reaches `onion.Colls::reduce`, not
-`onion.Iterables::reduce` as its placement in this list suggests -- calling
-`Iterables::reduce` explicitly fails to compile instead:
+`exists`, `forAll` and `foldl` are the same for every receiver. `fold` is a `List` method:
+on any other iterable use `foldl`.
 
-```onion
-val xs: List[Int] = [1, 2, 3]
-xs.reduce(0, (acc, x) -> acc + x)                    // 6  (onion.Colls::reduce, acc: Int)
-Iterables::reduce(xs, 0, (acc, x) -> acc + x)         // [E0001] operator + is not applicable for type Object, Int
-```
+### `fold`, `reduce` and `foldl` start from your value
 
-**`fold`/`reduce`/`foldl` start from your value, so a primitive fold is not null**:
-`Colls::fold` and `Colls::reduce`'s 3-arg form (likewise `Iterables::foldl`) are
-Java generic methods (`<T, R> R fold(List<T>, R, Function2<R, T, R>)`), so their
-declared return type is the type variable `R`. When the initial value is a
-non-null primitive and the lambda only returns primitives, the result is
-non-null too, and assigning it to an `Int` gives no `[W0015]`:
+The result of `xs.fold(init, f)`, `xs.reduce(init, f)` and `foldl` is the start value or a
+value `f` returned. When the start value is a non-null primitive and the lambda only
+returns primitives, the result is not null, and assigning it to an `Int` gives no `[W0015]`:
 
 ```onion
 val total: Int = xs.fold(0) { a, b -> a + b }        // no warning
@@ -1030,37 +977,18 @@ A lambda that returns `null` still gets `[W0012]`, and a nullable initial value
 value such as `m.get(k)`, for a function value that is not a lambda, and for
 other generic statics such as `Colls::getOrDefault`.
 
-**`first`/`last` are shadowed too, but harmlessly**: `onion.Colls` also
-declares `first(List)`/`last(List)` extensions with the same erased
-signature as `onion.Iterables`'s, so `xs.first()`/`xs.last()` always reach
-*`onion.Colls`*'s versions -- `onion.Iterables`'s `first`/`last` are never
-reachable by extension-call syntax at all. Unlike every other name in this
-section, the two containers' implementations are **identical**
-(`list.isEmpty() ? null : list.get(0)`, and the equivalent for the last
-index), so the shadowing has no observable effect: `xs.first()` always
-equals `Iterables::first(xs)`, and likewise for `last`.
-
-**`sort`'s two-arg form is shadowed too, harder than any of the above**:
-`java.util.List` already declares an instance method `sort(Comparator)` (a
-default method since Java 8), and an instance method always wins over an
-extension method of the same name -- so `xs.sort(comparator)` never reaches
-`onion.Iterables::sort(List, Comparator)` at all. This isn't just a runtime
-edge case: native `List.sort` mutates the receiver **in place** and returns
-`void`, while `Iterables::sort` leaves the receiver untouched and returns a
-**new** sorted `List`. So `xs.sort(comparator)` compiles fine as a bare,
-unused statement (it destructively sorts `xs`), but fails to compile the
-moment its result is used as a value:
+### Sorting a List
 
 ```onion
 val xs: List[Int] = [3, 1, 2]
-xs.sort((a, b) -> a - b)              // xs is now [1, 2, 3] -- native List.sort, in place
-val ys = xs.sort((a, b) -> a - b)     // [E0000] type Object is expected, but type void is used
-Iterables::sort(xs, (a, b) -> a - b)  // ok -- new sorted copy, xs untouched
+xs.sort()                             // [1, 2, 3]; a new mutable List, xs is unchanged
+xs.sort((a, b) -> b - a)              // xs is now [3, 2, 1]: java.util.List's own method, in place
+val ys = xs.sort((a, b) -> a - b)     // [E0000]: that method returns void
 ```
 
-The no-arg form is unaffected: `List` declares no no-arg `sort()`, so
-`xs.sort()` always reaches `Iterables::sort(List)` and returns a new sorted
-copy, exactly as shown above.
+- `xs.sort()` uses the elements' natural order. They must be `Comparable`:
+  `[new Object()].sort()` is a compile error.
+- For a sorted copy by a key, use `xs.sortedBy { x -> key }`.
 
 ## Option Module
 
@@ -2011,30 +1939,23 @@ These are also builtin extension methods on `String`:
 
 ## Stats Module
 
-Numeric aggregation over a list of numbers (`onion.Stats`). The generic
-aggregates accept `List[Int]`, `List[Long]` or `List[Double]` and work in double
-precision; `sumInt` / `sumLong` keep integer precision.
+Numeric aggregation over a list of numbers (`onion.Stats`). `sum` is exact for the
+element type; the other aggregates accept `List[Int]`, `List[Long]` or `List[Double]` and
+work in double precision.
 
 ```onion
 val xs: List[Int] = [10, 20, 30, 40]
-Stats::sum(xs)       // 100.0      Stats::sumInt(xs)   // 100
+xs.sum()             // 100   (an Int; Stats::sum(xs) is the same call)
 Stats::average(xs)   // 25.0       Stats::median(xs)   // 25.0
 Stats::min(xs) / Stats::max(xs)    // 10.0 / 40.0
 Stats::variance(xs) / Stats::stddev(xs)
-
-val ys: List[Long] = [10L, 20L, 30L, 40L]
-Stats::sumLong(ys)   // 100L   (Long, exact precision)
 ```
 
-These are also reachable as method calls, which is the form most code reaches
-for. **The method form has the same double precision**, so a list of `Int`
-sums to a `Double` — use `Stats::sumInt` when you want an `Int` back:
-
-```onion
-val xs: List[Int] = [10, 20, 30, 40]
-xs.sum()             // 100.0  (Double — the generic aggregate)
-Stats::sumInt(xs)    // 100    (Int)
-```
+`sum` works on lists of `Int`, `Long`, `Double`, `Float`, `BigInteger` and `BigDecimal`
+(through `onion.typeclass.Numeric`). `Int` and `Long` throw `ArithmeticException` on
+overflow, `BigDecimal` is exact, and a `null` element is skipped. A list of any other
+element type (`Short`, `Number`) is E0119; write `xs.sumBy { x -> x.doubleValue() }`.
+For a `Double` total of an `Int` list, write `(xs.sum() as Double)`.
 
 **`min`/`max` are the exception**: `onion.Colls` also declares a
 `min(List)`/`max(List)` extension with the same erased signature, and it is
@@ -2050,10 +1971,6 @@ val xs: List[Int] = [10, 20, 30, 40]
 xs.min()             // 10   (Int — onion.Colls::min, not onion.Stats::min)
 Stats::min(xs)       // 10.0 (Double, and 0.0 rather than a throw for [])
 ```
-
-Type erasure is the reason there is no `Int`-returning `sum()` overload: the
-element type is gone at runtime, so `sum(List[Int])` and `sum(List[Double])`
-would be the same JVM signature.
 
 ## Format Module
 
@@ -2107,7 +2024,8 @@ Text::wrap("吾輩は猫である。名前はまだ無い。", 10)
 ```
 
 Closing punctuation (`。`, `」`) never starts a line, and an opening bracket (`「`)
-never ends one.
+never ends one. Korean separates words with spaces, so a Korean word is never split:
+`Text::wrap("나는 학교에 갑니다", 10)` is `["나는", "학교에", "갑니다"]`.
 
 Each is also a builtin extension method on its receiver (`String` for
 `wrap`/`indent`/`dedent`, `List` for `table`):
@@ -2200,6 +2118,8 @@ Colls::sortedBy(people) { p -> p.age() }
 // List/Iterable/arrays: xs.map { x -> x * 2 }.filter { x -> x > 0 }
 ```
 
+Write the pipeline form, `xs.map { }`. `Colls::map(xs, f)` is the function underneath it: on a `List` they are the same call, so the static spelling adds nothing. Factories with no pipeline twin (`listOf`, `mutableListOf`, `range`, `toList`) stay as shown.
+
 ### More factories: sets, maps, and empty collections
 
 ```onion
@@ -2239,7 +2159,10 @@ xs.slice(0, 2)                    // sublist [0, 2), clamped into range
 xs.sorted()                       // new List, ascending (elements must be Comparable)
 xs.sortedByDescending { x -> x }  // like sortedBy, but descending
 xs.head()                         // first element, or null if empty (alias for first)
+xs.first() / xs.last()            // first / last element, or null if empty
 xs.tail()                         // all but the first element (throws on an empty list)
+xs.take(2) / xs.drop(1)           // first n elements / all but the first n; n is clamped,
+                                  // and xs itself (no copy) comes back when nothing is cut
 xs.takeWhile { x -> x < 3 }       // longest leading run matching the predicate
 xs.dropWhile { x -> x < 3 }       // xs with that leading run removed
 xs.zip(ys)                        // [[x0, y0], [x1, y1], ...] - pairs, truncated to the shorter list
@@ -2268,11 +2191,10 @@ so these five calls never actually reach `onion.Colls`'s versions, only the
 native ones. That is not observable here: `Colls`'s implementations are
 one-line pass-throughs to the same native method.
 
-`forEach` shadows the same way, for the same underlying reason as
-`Maps::forEach`/`Sets::forEach` documented above: `List` (via `Iterable`)
+`forEach` shadows the same way: `List` (via `Iterable`)
 already declares a matching one-arg instance `forEach(Consumer)` (a default
 method since Java 8), so `xs.forEach(action)` reaches the *native* method,
-never `onion.Colls::forEach`. Unlike `Maps`/`Sets`, though, that shadowing
+never `onion.Colls::forEach`. That shadowing
 hides no null-safety gap: `onion.Colls::forEach` performs no null check at
 all, so calling it directly on a null platform `List` also throws
 `NullPointerException` -- there is no null-safe form to fall back on here.
@@ -2905,7 +2827,7 @@ Regex::isValid(pattern): Boolean
 method chains (`s.matches(p)`, `s.replace(p, r)`, ...), but `java.lang.String`
 already declares instance methods with these exact names and arities, and an
 instance method always wins over an extension method of the same name -- the
-same hazard already documented for `Strings`/`Colls`/`Iterables`/`Maps`/`Sets`.
+same hazard already documented for `Strings`/`Colls`.
 `find`, `findAll`, `findFirst`, `groups`, `groupsAll`, `quote`, `isValid` and
 `matchGroups` have no such collision and are not shadowed.
 
@@ -2999,267 +2921,125 @@ if (Regex::matches("hello123", "[a-z]+\\d+")) {
 
 ---
 
-## Maps Module
+## Map Methods
 
-Map utility functions.
+The methods a `Map` has beyond `java.util.Map`'s own, and the two `List` methods that
+build a map. They are written in Onion, in the prelude, and need no import. The
+receiver must not be `null`.
+They replaced the `onion.Maps` class: see [Migrating to 1.0](../migration/pre-1.0.md).
 
 ### Construction
 
 ```onion
-val m: Map[String, Int] = Maps::newMap()
-m.put("a", 1)
+val m: Map[String, Int] = ["a": 1, "b": 2]   // a LinkedHashMap: insertion order, mutable
+val empty: Map[String, Int] = [:]            // empty, mutable
 ```
 
 ### Access
 
-```onion
-Maps::getOrDefault(m, "a", 0)     // 1
-Maps::getOrDefault(m, "x", 0)     // 0
-```
-
-Result maps preserve insertion order (`LinkedHashMap`).
-
-### Access
-
-```onion
-Maps::getOrElse(m, "x", () -> compute())   // lazy default when absent
-Maps::keys(m)                              // List of keys, in order
-Maps::values(m)                            // List of values, in order
-```
-
-`getOrDefault`, `keys` and `values` are also usable as extension methods on the
-map itself, chaining into a pipeline like the rest of `Maps`:
-
-```onion
-m.getOrDefault("x", 0)   // same as Maps::getOrDefault(m, "x", 0)
-m.keys()                 // NOT the same as Maps::keys(m) -- see caveat below
-m.values()               // NOT onion.Maps's or onion.Colls's values() -- see caveat below
-```
-
-**Extension-call shadowing:** `onion.Colls` also declares `keys(Map)`/
-`values(Map)`/`mapValues(Map, Function1)` extension methods with the same
-erased signatures as `onion.Maps`'s, and `Colls` is registered ahead of
-`Maps` in the builtin extension container list -- but that registration
-order only decides `keys()` and `mapValues()`. `m.keys()` and
-`m.mapValues(...)` reach *`onion.Colls`*'s versions (`onion.Maps`'s
-versions of these two are never reachable by extension-call syntax at
-all); `Colls`'s results are **unmodifiable** (`ks.add(...)` throws
-`UnsupportedOperationException`).
-
-`m.values()` is different: it never reaches either extension container.
-`Map[K, V]` is backed by `java.util.Map`, which already declares an
-instance `values()` method taking no arguments, and an applicable
-instance method on the receiver's own type is always tried before any
-extension fallback -- `Colls` included. So `m.values()` reaches the
-**native `java.util.Map.values()`**, which returns a *live view* backed
-by the map, not a snapshot: removing through the view's iterator removes
-the entry from `m` itself, and mutating `m` afterward is visible through
-a `values()` view obtained earlier. Calling `.add(...)` on that view
-throws `UnsupportedOperationException` too (views don't support
-insertion), which happens to match `Colls`'s unmodifiable behavior on
-that one call but for an unrelated reason -- the live-view aliasing has
-no equivalent in either `Colls`'s unmodifiable snapshot or
-`Maps::values`'s mutable `ArrayList` snapshot. `Maps::keys`/`values`/
-`mapValues` called directly return a plain mutable
-`ArrayList`/`LinkedHashMap`. `getOrDefault` shadows the same way as
-`values()` -- `java.util.Map` also declares a matching two-arg
-`getOrDefault`, so `m.getOrDefault(k, d)` resolves to the native method
-rather than either extension too. For a non-null receiver that is
-invisible, since the native method and both extensions agree. It becomes
-observable for a receiver that is `null` at runtime but was never checked
-at compile time -- a "platform type" (per CLAUDE.md) read back from
-unparameterized Java interop carries no compile-time nullability
-tracking, so Onion's null-safety typechecking does not force a null check
-first. `onion.Maps::getOrDefault` is null-safe (a `null` map returns the
-default), but `m.getOrDefault(k, d)` on that same null map reaches the
-native method and throws `NullPointerException` instead -- call
-`Maps::getOrDefault(...)` directly to get the null-safe behavior on a
-value that might be null. `forEach` shadows the same way too: `java.util.Map`
-also declares a matching default instance method `forEach(BiConsumer)`
-(since Java 8), and a two-arg Onion lambda SAM-converts to `BiConsumer` the
-same way it converts to `onion.Maps::forEach`'s `Function2`, so
-`m.forEach(action)` reaches the **native `java.util.Map.forEach`** rather
-than `onion.Maps::forEach`. For a non-null receiver that is invisible, since
-both visit every (key, value) pair in iteration order. It becomes observable
-for a receiver that is `null` at runtime but was never checked at compile
-time (the same "platform type" hazard as above): `onion.Maps::forEach` is
-null-safe (a `null` map is a no-op), but `m.forEach(action)` on that same
-null map reaches the native method and throws `NullPointerException`
-instead -- call `Maps::forEach(...)` directly to get the null-safe behavior.
+| Call | Result |
+|------|--------|
+| `m.getOrElse("x") { compute() }` | the value at the key; the block runs only when the key is absent |
+| `m.keys()` | the keys as a `List`, in order; an unmodifiable snapshot |
+| `m.toList()` | the entries as a `List[Map.Entry[K, V]]`, in order |
+| `m.getOrDefault("x", 0)` | `java.util.Map`'s own method |
+| `m.values()` | `java.util.Map`'s own method: a live view of the map, not a snapshot |
 
 ### Transformation
 
+A result map keeps the receiver's iteration order.
+
 ```onion
-Maps::mapValues(m, (v: Int) -> v * 2)   // extension call m.mapValues(...) reaches onion.Colls's -- see caveat above
-Maps::mapKeys(m, (k: String) -> k.toUpperCase())
-Maps::filterValues(m, (v: Int) -> v > 0)
-Maps::filterKeys(m, (k: String) -> k.startsWith("a"))
-Maps::filter(m, (k: String, v: Int) -> v > 0)        // key+value predicate
-Maps::invert(m)                                       // swap keys and values
-Maps::map(m, (k: String, v: Int) -> k + "=" + v)      // entries -> List; m.map { k, v -> ... }
-Maps::toList(m, (k: String, v: Int) -> k + "=" + v)   // entries -> List (same as map)
-Maps::forEach(m, (k: String, v: Int) -> println(k))
+m.mapValues((v: Int) -> v * 2)                 // same keys, new values; unmodifiable
+m.mapKeys((k: String) -> k.toUpperCase())      // new keys; mutable. Equal new keys: the later entry wins
+m.filter((k: String, v: Int) -> v > 0)         // the accepted entries; mutable
+m.filterKeys((k: String) -> k.startsWith("a")) // by key; mutable
+m.filterValues((v: Int) -> v > 0)              // by value; mutable
+m.invert()                                     // keys and values swapped; mutable
+m.mapMap((e) -> Colls::entry(e.getValue(), e.getKey()))   // a new Map of what f makes of each entry; mutable
+m.map((k: String, v: Int) -> k + "=" + v)      // one value per entry, as a mutable List
+m.toList((k: String, v: Int) -> k + "=" + v)   // the same as map
+m.forEach((k: String, v: Int) -> println(k))   // java.util.Map's own method
 ```
+
+A trailing lambda needs no parameter types: `m.map { k, v -> k + "=" + v }`.
 
 ### Querying
 
 ```onion
-Maps::count(m, (k: String, v: Int) -> v > 0)
-Maps::anyEntry(m, (k: String, v: Int) -> v < 0)
-Maps::allEntries(m, (k: String, v: Int) -> v >= 0)
+m.count((k: String, v: Int) -> v > 0)          // how many entries are accepted
+m.anyEntry((k: String, v: Int) -> v < 0)       // true if at least one is accepted
+m.allEntries((k: String, v: Int) -> v >= 0)    // true if every one is accepted (true when empty)
 ```
 
 ### Building from lists
 
 ```onion
-Maps::groupBy(items, (x: Item) -> x.category())   // Map[K, List[Item]]
-Maps::countBy(items, (x: Item) -> x.category())   // Map[K, Integer] frequency
+xs.groupBy((x: Item) -> x.category())   // Map[K, List[Item]]; the map and its lists are unmodifiable
+xs.countBy((x: Item) -> x.category())   // Map[K, Int] of frequencies; mutable
 ```
 
-**Extension-call shadowing:** `onion.Colls` also declares a `groupBy(List,
-Function1)` extension method with the same erased signature as
-`onion.Maps`'s, and `Colls` is registered ahead of `Maps` in the builtin
-extension container list, so `xs.groupBy(f)` always reaches onion.Colls's
-`groupBy` -- `onion.Maps`'s is never reachable by extension-call syntax at
-all. The two disagree on `null` and on mutability: `Colls::groupBy` throws
-`NullPointerException` on a `null` list and returns an **unmodifiable**
-`Map` of unmodifiable inner `List`s, while `Maps::groupBy` returns an empty
-mutable `Map` for a `null` list and mutable `ArrayList` buckets otherwise.
-Call `Maps::groupBy(...)` directly (not `xs.groupBy(...)`) to get
-`onion.Maps`'s mutable result.
+Keys appear in the order they are first seen. Both also work on an array.
 
 ### Combination
 
+Each returns a new mutable map and leaves the receiver unchanged.
+
 ```onion
-val merged = Maps::merge(a, b)                          // b wins on collisions
-Maps::mergeWith(a, b, (x: Int, y: Int) -> x + y)        // combine on collision
-Maps::update(m, "a", (v: Int) -> v + 1)                 // functional update
+m.merge(other)                                 // other's value wins for a key in both
+m.mergeWith(other, (x: Int, y: Int) -> x + y)  // a key in both gets combine(m's, other's)
+m.update("a", (v: Int) -> v + 1)               // one value replaced; a plain copy when the key is absent
 ```
+
+`m.merge(key, value, f)` with three arguments is `java.util.Map`'s own method, which
+changes `m`.
 
 ---
 
-## Sets Module
+## Set Methods
 
-Set utility functions. Result sets preserve insertion order (`LinkedHashSet`),
-and the set-algebra operations are null-safe.
+The methods a `Set` has beyond `java.util.Set`'s own. They are written in Onion, in
+the prelude, and need no import. The receiver must not be `null`.
+They replaced the `onion.Sets` class: see [Migrating to 1.0](../migration/pre-1.0.md).
 
 ### Construction
 
 ```onion
-val a = Sets::of(1, 2, 3)
-val b = Sets::newSet[Int]()
-val c = Sets::fromList([1, 1, 2, 3])   // distinct, first-seen order
-Sets::toList(a)                        // back to a List
-```
-
-**`a.toList()` on a `Set` is `onion.Colls`'s `toList(Set)`**: it and
-`onion.Iterables`'s `toList(Iterable)` both accept a `Set`, and the more
-specific receiver wins (before this, the call failed with `E0006` as
-ambiguous). `onion.Sets`'s `toList(Set)` has the same erased signature as
-`Colls`'s and is shadowed by it. The two static forms differ:
-`Colls::toList` wraps its copy in `Collections.unmodifiableList` and throws
-`NullPointerException` for a `null` set; `Sets::toList` returns a plain
-mutable `ArrayList` and treats `null` as empty. Call `Sets::toList(a)` when
-you need the mutable, null-safe copy.
-
-```onion
-a.toList()                             // = Colls::toList(a): unmodifiable
-Sets::toList(a)                        // mutable; null-safe (empty list for null)
-Colls::toList(a)                       // unmodifiable; throws NullPointerException for null
+val a = Set::of(1, 2, 3)               // unmodifiable (java.util.Set)
+val b = new HashSet[Int]()             // empty, mutable
+val c = [1, 1, 2, 3].toSet()           // distinct, first-seen order, unmodifiable
+a.toList()                             // back to a List: unmodifiable, iteration order
 ```
 
 ### Set algebra
 
-Every method below is also a builtin extension method on `Set`, callable as
-`a.union(b)` instead of `Sets::union(a, b)` -- **except `union`/`intersection`/
-`difference`**: `onion.Colls` also declares extension methods of those three
-names with the same erased `(Set, Set)` signature, and `Colls` is registered
-ahead of `Sets` in the builtin extension container list, so `a.union(b)`,
-`a.intersection(b)` and `a.difference(b)` always reach *`onion.Colls`*'s
-versions -- `onion.Sets`'s versions of these three are never reachable by
-extension-call syntax at all. `Colls`'s results are **unmodifiable**
-(`Collections.unmodifiableSet`); `Sets::union`/`intersection`/`difference`
-called directly return a plain **mutable** `LinkedHashSet`. Use the `Sets::`
-form when a mutable result is required.
+A result set keeps the receiver's iteration order.
 
-```onion
-Sets::union(a, b)                      // mutable; NOT reachable as a.union(b)
-Sets::intersection(a, b)               // mutable; NOT reachable as a.intersection(b)
-Sets::difference(a, b)                 // mutable; NOT reachable as a.difference(b)
-a.union(b)                             // onion.Colls's version instead -- unmodifiable
-a.intersection(b)                      // onion.Colls's version instead -- unmodifiable
-a.difference(b)                        // onion.Colls's version instead -- unmodifiable
-Sets::symmetricDifference(a, b)        // a.symmetricDifference(b) -- in exactly one of the two
-Sets::containsAll(a, b)                // NOT a.containsAll(b) -- see the shadowing note below
-Sets::isSubsetOf(a, b)                 // a.isSubsetOf(b) -- every element of a is in b
-Sets::isSupersetOf(a, b)               // a.isSupersetOf(b)
-Sets::isDisjoint(a, b)                 // a.isDisjoint(b) -- share no elements
-```
-
-**Extension-call shadowing:** unlike every other method in this list, `a.containsAll(b)`
-does not reach `onion.Sets::containsAll` at all -- `java.util.Set` (via
-`java.util.Collection`) already declares an instance method `containsAll(Collection)`,
-and an instance method always wins over an extension method before the extension
-fallback path is even consulted. The two disagree on `null`: `onion.Sets::containsAll`
-is null-safe (a `null` subset means "contains all," a `null` container means "contains
-none"), while native `Set.containsAll` throws `NullPointerException` for a `null`
-argument. Call `Sets::containsAll(...)` directly (not `a.containsAll(...)`) to get
-`onion.Sets`'s null-safe result.
-
-```onion
-a.containsAll(b)                       // java.util.Set's native method -- throws NullPointerException on null
-Sets::containsAll(a, null)             // true -- onion.Sets's null-safe result
-Sets::containsAll(null, b)             // false -- onion.Sets's null-safe result
-```
+| Call | Result |
+|------|--------|
+| `a.union(b)` | every element of either set; unmodifiable |
+| `a.intersection(b)` | the elements in both; unmodifiable |
+| `a.difference(b)` | the elements of `a` that are not in `b`; unmodifiable |
+| `a.symmetricDifference(b)` | the elements in exactly one of the two; mutable |
+| `a.isSubsetOf(b)` | `true` if every element of `a` is in `b` |
+| `a.isSupersetOf(b)` | `true` if every element of `b` is in `a` |
+| `a.isDisjoint(b)` | `true` if the two share no element |
+| `a.containsAll(b)` | `java.util.Set`'s own method; throws `NullPointerException` for a `null` argument |
 
 ### Functional operations
 
-These are also builtin extension methods on `Set` (`a.filter(...)`,
-`a.count(...)`, ...) -- **except `map` and `forEach`**, see the shadowing
-notes below:
-
 ```onion
-Sets::map(a, (x: Int) -> x * 2)        // NOT reachable as a.map(...) -- see below
-Sets::filter(a, (x: Int) -> x > 1)     // a.filter((x: Int) -> x > 1)
-Sets::forEach(a, (x: Int) -> println(x))  // NOT reachable as a.forEach(...) -- see below
-Sets::count(a, (x: Int) -> x > 1)      // a.count((x: Int) -> x > 1)
-Sets::any(a, (x: Int) -> x > 2)        // a.any((x: Int) -> x > 2)
-Sets::all(a, (x: Int) -> x > 0)        // a.all((x: Int) -> x > 0)
-Sets::find(a, (x: Int) -> x > 2)       // a.find((x: Int) -> x > 2) -- matching element or null
+a.map((x: Int) -> x * 2)               // Set of the distinct results; mutable
+a.filter((x: Int) -> x > 1)            // Set of the accepted elements; mutable
+a.count((x: Int) -> x > 1)             // how many elements are accepted
+a.any((x: Int) -> x > 2)               // true if at least one is accepted
+a.all((x: Int) -> x > 0)               // true if every one is accepted (true when empty)
+a.find((x: Int) -> x > 2)              // the first accepted element, or null
+a.forEach((x: Int) -> println(x))      // java.lang.Iterable's own method
 ```
 
-**Extension-call shadowing:** `onion.Iterables` also declares a `map(Set,
-Function1)` extension method with the same erased signature as
-`onion.Sets`'s, and `Iterables` is registered ahead of `Sets` in the builtin
-extension container list, so `a.map(f)` always reaches *`onion.Iterables`*'s
-`map` -- `onion.Sets`'s `map` is never reachable by extension-call syntax at
-all. Both collect into a `LinkedHashSet` (insertion order preserved, as
-promised above), so they only disagree on `null`: `Iterables::map` throws
-`NullPointerException` for a `null` set, while `Sets::map` returns an empty
-set. Call `Sets::map(...)` directly (not `a.map(...)`) to get `onion.Sets`'s
-null-safe result.
-
-**`forEach` is shadowed too, but by the JDK, not another onion module**:
-`Set` conforms to `java.lang.Iterable`, which already declares a default
-instance method `forEach(Consumer)`, and an instance method always wins
-over an extension method before the extension fallback path is even
-consulted -- the same shadowing pattern already documented for
-`Maps::forEach` above. A one-arg Onion lambda SAM-converts to `Consumer`
-the same way it converts to `onion.Sets::forEach`'s `Function1`, so
-`a.forEach(action)` always reaches the **native `Iterable.forEach`**,
-never `onion.Sets::forEach`. For a non-null receiver that is invisible,
-since both visit every element in iteration order. It becomes observable
-for a receiver that is `null` at runtime but was never checked at compile
-time (a "platform type"): `onion.Sets::forEach` is null-safe (a `null` set
-is a no-op), but `a.forEach(action)` on that same null set reaches the
-native method and throws `NullPointerException` instead -- call
-`Sets::forEach(...)` directly to get the null-safe behavior on a value
-that might be null.
-
-```onion
-a.forEach((x: Int) -> println(x))      // native Iterable.forEach -- throws NullPointerException on a null Set
-Sets::forEach(a, (x: Int) -> println(x))  // onion.Sets's null-safe result
-```
+`map` and `filter` collect into a `LinkedHashSet`, so the result keeps the order in
+which elements were first produced.
 
 ---
 

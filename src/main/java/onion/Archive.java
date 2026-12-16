@@ -53,6 +53,7 @@ public final class Archive {
         // check after that point has already destroyed a source that is the zip itself.
         Path zipFile = Paths.get(zipPath);
         List<Path> sources = new ArrayList<>();
+        java.util.Map<String, Path> byName = new java.util.HashMap<>();
         for (Object entry : files) {
             Path source = Paths.get(String.valueOf(entry));
             if (!Files.isRegularFile(source)) {
@@ -63,8 +64,17 @@ public final class Archive {
                 throw new IllegalArgumentException("Archive: could not zip " + source + " to " + zipPath
                     + " (source and target are the same file)");
             }
+            // Entries are named by file name alone, so two sources with the same name
+            // would collide only after the zip had been truncated.
+            Path earlier = byName.putIfAbsent(source.getFileName().toString(), source);
+            if (earlier != null) {
+                throw new IllegalArgumentException("Archive: could not zip " + earlier + " and "
+                    + source + " to " + zipPath + " (both would be entry "
+                    + source.getFileName() + ")");
+            }
             sources.add(source);
         }
+        checkZipTarget(zipPath);
         try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(zipFile))) {
             for (Path source : sources) {
                 writeEntry(out, source.getFileName().toString(), source);
@@ -81,6 +91,7 @@ public final class Archive {
         if (!Files.isDirectory(root)) {
             throw new IllegalArgumentException("Archive: not a directory: " + directory);
         }
+        checkZipTarget(zipPath);
         Path zipFile = Paths.get(zipPath);
         try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(zipFile))) {
             List<Path> sources = new ArrayList<>();
@@ -111,7 +122,7 @@ public final class Archive {
     }
 
     /** The entry names in a zip, sorted, without extracting anything. */
-    public static List entries(String zipPath) {
+    public static List<String> entries(String zipPath) {
         List<String> names = new ArrayList<>();
         try (ZipFile zip = new ZipFile(Paths.get(zipPath).toFile())) {
             zip.stream().filter(entry -> !entry.isDirectory())
@@ -141,9 +152,19 @@ public final class Archive {
      * <p>An entry whose target is the archive itself is refused too, before any entry is
      * written: extracting it would replace the file being read.
      */
-    public static List unzip(String zipPath, String targetDir) {
+    public static List<String> unzip(String zipPath, String targetDir) {
         Path target = Paths.get(targetDir).toAbsolutePath().normalize();
         List<String> written = new ArrayList<>();
+        // The JDK's own exception names only the path, which does not say what is wrong.
+        for (Path p = target; p != null; p = p.getParent()) {
+            if (Files.exists(p)) {
+                if (!Files.isDirectory(p)) {
+                    throw new RuntimeException("Archive: could not extract " + zipPath
+                        + " (not a directory: " + p + ")");
+                }
+                break;
+            }
+        }
         try {
             Files.createDirectories(target);
             try (ZipFile zip = new ZipFile(Paths.get(zipPath).toFile())) {
@@ -258,11 +279,27 @@ public final class Archive {
         } catch (IOException e) {
             // cannot compare; the transfer itself reports any real problem
         }
-        Path parent = Paths.get(target).toAbsolutePath().getParent();
-        if (parent != null && !Files.isDirectory(parent)) {
-            String why = Files.exists(parent) ? "not a directory: " : "no such directory: ";
+        String why = missingParent(target);
+        if (why != null) {
             throw new RuntimeException("Archive: could not " + verb + " " + source + " to " + target
-                + " (" + why + parent + ")");
+                + " (" + why + ")");
+        }
+    }
+
+    /**
+     * Why a file cannot be created at {@code target} because of its parent directory, or null.
+     * The JDK's own exception names only the target, which reads as if the target were wrong.
+     */
+    private static String missingParent(String target) {
+        Path parent = Paths.get(target).toAbsolutePath().getParent();
+        if (parent == null || Files.isDirectory(parent)) return null;
+        return (Files.exists(parent) ? "not a directory: " : "no such directory: ") + parent;
+    }
+
+    private static void checkZipTarget(String zipPath) {
+        String why = missingParent(zipPath);
+        if (why != null) {
+            throw new RuntimeException("Archive: could not write " + zipPath + " (" + why + ")");
         }
     }
 

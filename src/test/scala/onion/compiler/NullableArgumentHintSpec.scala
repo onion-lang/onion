@@ -57,4 +57,40 @@ class NullableArgumentHintSpec extends AnyFunSpec with Diagrams {
     assert(errs.exists(_.errorCode.contains("E0021")))
     assert(!errs.exists(e => e.message.contains("non-null") && e.message.contains("argument")))
   }
+
+  private def mentions(errs: Seq[CompileError], n: Int): Boolean =
+    errs.exists(e => e.message.contains(s"argument $n") || e.message.contains(s"引数 $n"))
+
+  it("does not blame a nullable argument that goes to a nullable parameter when arguments are named (#3132)") {
+    val errs = errorsOf(
+      """class P(val a: String, val b: Object?)
+        |val s: String? = "x"
+        |val o: Object = "y"
+        |val p = new P(b = s, a = o)""".stripMargin)
+    assert(errs.exists(_.errorCode.contains("E0021")))
+    assert(!mentions(errs, 1))
+  }
+
+  private def mentionsName(errs: Seq[CompileError], name: String): Boolean =
+    errs.exists(e => e.message.contains(s"argument `$name`") || e.message.contains(s"引数 `$name`"))
+
+  it("names the parameter of a nullable named argument (#3132, #3410)") {
+    val errs = errorsOf(
+      """class Q(val a: String, val b: String)
+        |val s: String? = "x"
+        |val q = new Q(b = s, a = "y")""".stripMargin)
+    assert(errs.exists(_.errorCode.contains("E0021")))
+    assert(mentionsName(errs, "b"))
+    assert(!mentions(errs, 1) && !mentions(errs, 2))
+  }
+
+  it("does not number a named argument by slot when the header lists it elsewhere (#3410)") {
+    val errs = errorsOf(
+      """class P { def this(a: String, b: Object?) { } }
+        |val s: String? = null
+        |new P(b = 1, a = s)""".stripMargin)
+    assert(errs.exists(_.errorCode.contains("E0021")))
+    assert(mentionsName(errs, "a"))
+    assert(!mentions(errs, 1))
+  }
 }

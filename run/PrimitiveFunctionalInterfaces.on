@@ -16,7 +16,7 @@ public:
     // Function[Int, Int] (java.util.function.Function) with primitive parameter and return
     val doubleIt: Function[Int, Int] = (x: Int) -> x * 2
 
-    val results = Colls::mutableListOf[String]()
+    val results: List[String] = []
     results.add("isPositive(5) = " + isPositive.test(5).toString())
     results.add("answer.get() = " + (answer.get() as Int).toString())
     results.add("doubleIt(21) = " + (doubleIt.apply(21) as Int).toString())

@@ -80,6 +80,11 @@ class ClosedPredicateSpec extends AnyFunSpec {
     }
   }
 
+  it("does not call a top-level predicate false because it reads an uninitialised top-level val (#2604)") {
+    val src = "val limit = 3\ndef withinLimit(): Boolean\n  ensures result\n  = limit == 3\nprintln(\"ran\")\n"
+    assert(!codes(src, ContractMode.Check).contains("E0113"))
+  }
+
   it("does nothing when contracts are off") {
     assert(!codes("def sums(): Boolean\n  = 1 + 1 == 3\n", ContractMode.Off).contains("E0113"))
   }

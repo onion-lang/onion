@@ -100,7 +100,7 @@ public:
   }
 
   // WHERE
-  def filter(pred: Function1[Row, Boolean]): Table {
+  def filter(pred: Row -> Boolean): Table {
     val t: Table = new Table(name, columns)
     foreach r: Row in rows {
       if pred(r) { t.addRow(r.getVals()) }

@@ -121,6 +121,9 @@ val hits = Access::parseAll(file"access.log".text())   // List[Access], bad line
 val one  = Access::parse(line)                          // Access? (null on no match)
 ```
 
+To learn why a line failed instead of getting `null`, use a `shape` clause. The shapes guide
+has a table of [which one to use](shapes.md#from-re-or-shape).
+
 ## Deriving Serialization with `derive!`
 
 `derive!(Json)` / `derive!(Yaml)` synthesize both directions of a format from the

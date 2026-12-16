@@ -3,6 +3,7 @@ package onion.compiler.typing
 import onion.compiler.*
 import onion.compiler.SemanticError.*
 import onion.compiler.TypedAST.*
+import onion.compiler.toolbox.Boxing
 import onion.compiler.typing.session.TypingBodyContext
 
 import java.util.{TreeSet => JTreeSet}
@@ -35,6 +36,11 @@ private[compiler] final class SafeNavigationTypingSupport(
       // (MemberSelectionTypingSupport): (1) regular field/getter lookup; (2)
       // zero-arg extension method (property-style `def name: T`); (3) report error.
       calls.resolveMemberSelection(node, resolved.targetType, node.name, reportErrorIfMissing = false) match {
+        // A static getter reached through `?.` is the same error as `c?.greet()` (#2298);
+        // built as a SafeCall it was an invokevirtual on a static method.
+        case Some(ResolvedGetterSelection(method)) if (method.modifier & AST.M_STATIC) != 0 =>
+          calls.reportIllegalMethodCall(node, method, node.name)
+          None
         case Some(r) => Some(buildResolved(r))
         case None =>
           calls.tryZeroArgExtensionAccessForSafeNav(node, node.name, resolved.term, resolved.targetType, context, null).orElse {
@@ -73,7 +79,7 @@ private[compiler] final class SafeNavigationTypingSupport(
   /**
    * `x?.m(.., y -> ..)`: typed as `x.m(..)` on a non-null view of `x`, through the same
    * bidirectional inference the `.` path uses, then rebuilt as a safe call on `x` itself.
-   * The view is never emitted. Outer `None`: not handled here (a nullable primitive receiver),
+   * The view is never emitted. Outer `None`: not handled here (a receiver that is neither an object nor a nullable primitive),
    * so the eager path runs as before; `Some(None)`: handled, with its errors reported.
    */
   private def typeSafeMethodCallWithUntypedLambdas(
@@ -95,6 +101,17 @@ private[compiler] final class SafeNavigationTypingSupport(
           case other => other
         }
         Some(calls.typeMethodCallOnObject(plain, view, objectType, null, context, plainExpected).flatMap(asSafeCall(node, target, _)))
+      // `n?.ap { x -> .. }` on an `Int?`: the receiver is already boxed at run time, so the view
+      // is the boxed class, as for the eager path (#3150).
+      case basic: BasicType if basic != BasicType.VOID && target.`type`.isInstanceOf[NullableType] =>
+        val boxed = Boxing.boxedType(bodyContext.table, basic).asInstanceOf[ObjectType]
+        val view = new AsInstanceOf(node.target.location, target, boxed)
+        val plain = plainCallOf.computeIfAbsent(node, n => AST.MethodCall(n.location, n.target, n.name, n.args, n.typeArgs))
+        val plainExpected = expected match {
+          case n: NullableType => n.innerType
+          case other => other
+        }
+        Some(calls.typeMethodCallOnObject(plain, view, boxed, null, context, plainExpected).flatMap(asSafeCall(node, target, _)))
       case _ => None
     }
   }
@@ -147,7 +164,15 @@ private[compiler] final class SafeNavigationTypingSupport(
       }
     }
 
-    val methods = MethodResolution.findMethods(targetType, name, params, bodyContext.table)
+    val methods00 = MethodResolution.findMethods(targetType, name, params, bodyContext.table)
+    // Java resolves among accessible members only: `a?.append(b)` must not stop at the
+    // package-private `append(AbstractStringBuilder)` when a public overload applies (#2981).
+    val methods =
+      if (methods00.length == 1 && !MemberAccess.isMemberAccessible(methods00(0), bodyContext.definition)) {
+        val accessible = MethodResolution.findMethods(targetType, name, params, bodyContext.table,
+          m => MemberAccess.isMemberAccessible(m, bodyContext.definition))
+        if (accessible.length > 0) accessible else methods00
+      } else methods00
     if (methods.length == 0) {
       // No instance method found; fall back to extension methods before reporting an error
       return calls.tryExtensionMethodCallForSafeNav(node, target, targetType, params, context, expected)
@@ -187,6 +212,11 @@ private[compiler] final class SafeNavigationTypingSupport(
     val candidates = new JTreeSet[Method](new MethodComparator)
     calls.collectMethodsMatching(targetType, node.name, candidates, calls.isInstanceMethod)
     if (candidates.isEmpty) {
+      // No instance method of that name: an extension method may take the named arguments (#3405).
+      calls.tryExtensionMethodCallWithNamedArgsForSafeNav(node, target, targetType, context, expected) match {
+        case Some(result) => return result
+        case None =>
+      }
       calls.reportMethodNotFound(node, targetType, node.name, Array[Type]())
       return None
     }

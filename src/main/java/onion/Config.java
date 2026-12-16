@@ -46,7 +46,9 @@ public class Config {
      * @return Value at path, or null if not found
      */
     public static Object get(Object config, String path) {
-        String[] keys = path.split("\\.");
+        // -1 keeps a trailing empty segment: "database." names the key "" under
+        // database, not database itself, as "a..b" already treats its empty middle key
+        String[] keys = path.split("\\.", -1);
         Object current = config;
         for (String key : keys) {
             if (current == null) return null;

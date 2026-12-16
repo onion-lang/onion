@@ -17,6 +17,29 @@ final class ConstructionTyping(
   private val body: TypingBodyPass
 ) {
 
+  /**
+   * `m[1]` on a `Map[Long, V]`: widen a primitive index to the key's own primitive, as
+   * `val k: Long = 1` does. Boxed as it stands, the Int becomes an Integer, which never
+   * equals a Long key, so the lookup silently missed (#2825).
+   */
+  private def widenMapIndex(receiver: Type, index: Term): Term = {
+    val from = index.`type`
+    val keyType = receiver match {
+      case app: AppliedClassType if app.raw.name == "java.util.Map" && app.typeArguments.length == 2 =>
+        Some(app.typeArguments(0) match { case n: NullableType => n.innerType; case other => other })
+      case _ => None
+    }
+    keyType match {
+      case Some(key) if from.isInstanceOf[BasicType] && from != BasicType.VOID && from != BasicType.BOOLEAN =>
+        (key match { case bt: BasicType => Some(bt); case other => Boxing.unboxedType(bodyContext.table, other) }) match {
+          case Some(target) if target != BasicType.VOID && target != BasicType.BOOLEAN && target != from && TypeRules.isAssignable(target, from) =>
+            new AsInstanceOf(index.location, index, target)
+          case _ => index
+        }
+      case _ => index
+    }
+  }
+
   def typeIndexing(node: AST.Indexing, context: LocalContext): Option[Term] =
     for {
       target <- typed(node.lhs, context)
@@ -39,7 +62,7 @@ final class ConstructionTyping(
               bodyContext.report(TYPE_PARAMETER_MAY_BE_NULL, node.lhs, tv.displayName)
               None
             case objType: ObjectType =>
-              val params = Array(indexRaw)
+              val params = Array(widenMapIndex(target.`type`, indexRaw))
               tryFindMethod(node, objType, "get", params) match {
                 case Left(_) =>
                   bodyContext.report(METHOD_NOT_FOUND, node, target.`type`, "get", types(params))
@@ -261,6 +284,7 @@ final class ConstructionTyping(
             raw.constructors.toList.collect {
               case cd: ConstructorDefinition
                 if cd.getArgs.length == node.args.length ||
+                  (cd.isVararg && node.args.length >= cd.getArgs.length - 1) ||
                   (cd.argumentsWithDefaults != null && node.args.length < cd.argumentsWithDefaults.length && node.args.length >= cd.minArguments) =>
                 (cd, node.args)
             }
@@ -301,12 +325,20 @@ final class ConstructionTyping(
             }
           if (args == null) None
           else {
+            // A varargs constructor takes its trailing arguments one by one, so its array
+            // parameter stands for as many elements as there are arguments (#2868).
+            val formals: Array[Type] = candidate.getArgs match {
+              case fs if candidate.isVararg && fs.nonEmpty && fs.last.isInstanceOf[ArrayType] &&
+                  !(args.length == fs.length && args.last != null && args.last.`type`.isInstanceOf[ArrayType]) =>
+                fs.init ++ Array.fill(args.length - (fs.length - 1))(fs.last.asInstanceOf[ArrayType].component)
+              case fs => fs.take(args.length)
+            }
             val synthetic = new MethodDefinition(
               node.location,
               candidate.modifier,
               raw,
               "<init>",
-              candidate.getArgs.take(args.length),
+              formals,
               raw,
               null,
               typeParams
@@ -714,7 +746,19 @@ final class ConstructionTyping(
           TypeSubstitution.substituteType(t, classSubst, scala.collection.immutable.Map.empty, defaultToBound = false))
       case _ => c.getArgs
     }
-    val candidates = varargCandidates(typeRef, parameters)
+    val allFitting = varargCandidates(typeRef, parameters)
+    // Several fit: the one whose every formal is assignable to each rival's wins, as for a
+    // varargs method, so `W(String...)` beats `W(Object...)` for `new W("a", "b")` (#2868).
+    val candidates =
+      if (allFitting.length <= 1) allFitting
+      else {
+        val mostSpecific = allFitting.filter { case (c, cf, _) =>
+          allFitting.forall { case (d, df, _) =>
+            (d eq c) || (cf.length == df.length && cf.indices.forall(i => TypeRules.isAssignable(df(i), cf(i))))
+          }
+        }
+        if (mostSpecific.length == 1) mostSpecific else allFitting
+      }
     candidates match {
       case Seq() => None
       case Seq((ctor, formals, arrayType)) =>
@@ -918,7 +962,7 @@ final class ConstructionTyping(
       for (i <- malleableIndices) {
         val expectedType = formals(i)
         if (expectedType != null) {
-          typing.withSuppressedReporting(typed(args(i), context, expectedType)) match {
+          typing.withSuppressedReporting(typed(args(i), context, TypeCheckingHelpers.wildcardsAtBounds(expectedType))) match {
             case Some(term) if term.`type` != null && !(term.`type` eq params(i).`type`) =>
               updated(i) = term
               changed = true
@@ -1060,6 +1104,8 @@ final class ConstructionTyping(
     * Used to disambiguate constructor overloads at a closure argument position
     * (e.g. Thread(Runnable) vs Thread(String) for `new Thread(() -> ...)`). */
   private def closureCanTarget(formal: Type, arity: Int): Boolean = formal match {
+    // A nullable function type `F?` takes a lambda as `F` does (#3514, as #3318 for methods).
+    case n: NullableType => closureCanTarget(n.innerType, arity)
     case target: ClassType =>
       val name = (target match { case a: AppliedClassType => a.raw; case _ => target }).name
       val ct = FunctionalInterfaces.functionalView(target)
@@ -1147,7 +1193,28 @@ final class ConstructionTyping(
             }
           }
         }
-        if (mostSpecific.length == 1) mostSpecific else pool
+        if (mostSpecific.length == 1) mostSpecific
+        else {
+          // Still a tie: a formal that takes the lambda as it is (an Onion function type of its
+          // arity, Object, a type variable) beats one that needs a SAM conversion, as for a
+          // method call (#3092).
+          def arityOf(i: Int): Int = args(i) match {
+            case c: AST.ClosureExpression => c.args.length
+            case b: AST.BlockExpression if b.elements.nonEmpty =>
+              b.elements.last match { case c: AST.ClosureExpression => c.args.length; case _ => -1 }
+            case _ => -1
+          }
+          def direct(formal: Type, arity: Int): Boolean = formal match {
+            case _: TypeVariableType => true
+            case ct: ClassType => ct.name == "java.lang.Object" || ct.name == "onion.Function" + arity
+            case _ => false
+          }
+          val directOnes = pool.filter { c =>
+            val cf = substitutedArgs(c)
+            closureIndices.forall(i => arityOf(i) < 0 || direct(cf(i), arityOf(i)))
+          }
+          if (directOnes.nonEmpty && directOnes.length < pool.length) directOnes else pool
+        }
       }
     // Several left and none most specific: an ambiguous call, as javac and a method call
     // (E0006) say. Falling through would type the lambdas with no target, which reported
@@ -1404,6 +1471,8 @@ final class ConstructionTyping(
     // "available constructors" list beneath it already shows.
     val written = scala.collection.mutable.ArrayBuffer[Term]()
     def suppliedTypes: Array[Type] = written.map(_.`type`).toArray
+    // The same types by parameter slot (null when a slot is not supplied), for E0021's hint (#3132).
+    def slotTypes: Array[Type] = result.map(t => if (t == null) null else t.`type`)
 
     var positionalIndex = 0
     var sawNamed = false
@@ -1466,7 +1535,7 @@ final class ConstructionTyping(
     val missingRequired = argsWithDefaults.indices.find(i => !filled(i) && argsWithDefaults(i).defaultValue.isEmpty)
     if (missingRequired.isDefined) {
       bodyContext.report(CONSTRUCTOR_NOT_FOUND, node, ctor.affiliation,
-        suppliedTypes, ctor.affiliation.constructors)
+        suppliedTypes, ctor.affiliation.constructors, slotTypes)
       return None
     }
 
@@ -1481,7 +1550,7 @@ final class ConstructionTyping(
           AssignabilitySupport.typeVariableSlotFits(formals(i), result(i), bodyContext.table) &&
           !primitiveIntoTypeVariable(typeRef, formals(i), result(i)))) {
       bodyContext.report(CONSTRUCTOR_NOT_FOUND, node, ctor.affiliation,
-        suppliedTypes, ctor.affiliation.constructors)
+        suppliedTypes, ctor.affiliation.constructors, slotTypes)
       return None
     }
     if (nullIntoPrimitiveTypeArgument(sources, result, argsWithDefaults.map(_.argType), formals)) return None

@@ -127,6 +127,14 @@ class MutualRecursionOptimization(config: CompilerConfig)
       }
     }
 
+    // A tail call to an annotated method through another object stays an ordinary
+    // call: only calls on `this` become jumps (#3251). The annotation promised a
+    // loop, so say it did not get one (#3257).
+    annotatedMethods.foreach { method =>
+      val foreign = TailCallGraphAnalysis.findForeignTailCalls(method).filter(c => annotatedMethods.exists(_ eq c))
+      if (foreign.nonEmpty) reportForeignReceiver(classDef, method, foreign)
+    }
+
     if (mutualGroups.isEmpty) {
       return classDef // No mutual recursion detected
     }
@@ -283,11 +291,16 @@ class MutualRecursionOptimization(config: CompilerConfig)
     val sourceFile = Option(classDef.getSourceFile).getOrElse("")
     val groupNames = group.map(_.name).mkString(", ")
     group.foreach { method =>
-      val message = s"method '${method.name}' is annotated @TailRecursive but its mutual-recursion " +
-        s"group ($groupNames) could not be optimized: $reason; without the state-machine rewrite, " +
-        s"deep recursion between these methods can still overflow the JVM stack"
+      val message = onion.compiler.toolbox.Message("warning.W0016.group", Array[Any](method.name, groupNames, reason))
       warnings += CompileWarning(sourceFile, method.location, WarningCategory.IneffectiveTailRecursive, message)
     }
+  }
+
+  private def reportForeignReceiver(classDef: ClassDefinition, method: MethodDefinition, callees: Set[MethodDefinition]): Unit = {
+    val sourceFile = Option(classDef.getSourceFile).getOrElse("")
+    val names = callees.toSeq.map(_.name).distinct.sorted.mkString(", ")
+    val message = onion.compiler.toolbox.Message("warning.W0016.foreign", method.name, names)
+    warnings += CompileWarning(sourceFile, method.location, WarningCategory.IneffectiveTailRecursive, message)
   }
 
   private def reportLoneIneffective(classDef: ClassDefinition, method: MethodDefinition): Unit = {
@@ -296,10 +309,9 @@ class MutualRecursionOptimization(config: CompilerConfig)
     val overridable = (m & AST.M_PRIVATE) == 0 && (m & AST.M_STATIC) == 0 && (m & AST.M_FINAL) == 0 &&
       !TailCallOptimization.ownerCannotBeExtended(method)
     val reason =
-      if (overridable) "it can be overridden; make it private, static or final"
-      else "its self-call is in a form that cannot be rewritten into a loop"
-    val message = s"method '${method.name}' is annotated @TailRecursive but could not be turned into a loop: " +
-      s"$reason; deep recursion can still overflow the JVM stack"
+      if (overridable) onion.compiler.toolbox.Message("warning.W0016.reason.overridable")
+      else onion.compiler.toolbox.Message("warning.W0016.reason.form")
+    val message = onion.compiler.toolbox.Message("warning.W0016.lone", method.name, reason)
     warnings += CompileWarning(sourceFile, method.location, WarningCategory.IneffectiveTailRecursive, message)
   }
 

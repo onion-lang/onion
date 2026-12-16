@@ -57,8 +57,8 @@ def orEmpty(o: List[Int]?): List[Int] = o ?: []              // [] is List[Int]
 
 ## Pipelines
 
-`java.util.List` and `java.lang.Iterable` are extended with the helpers
-from `onion.Colls` / `onion.Iterables`, so transformations chain with
+`java.util.List` and `java.lang.Iterable` are extended with helper methods
+(`onion.Colls` and the prelude), so transformations chain with
 trailing lambdas:
 
 ```onion
@@ -67,12 +67,6 @@ val lines = ["alpha beta", "gamma", "alpha delta"]
 val lengths = lines
   .filter { s -> s.contains("alpha") }
   .map { s -> s.length() }       // [10, 11]
-```
-
-The same helpers are available as plain static calls:
-
-```onion
-Colls::map(xs, (x: Integer) -> (x as Int) * 2)
 ```
 
 Batching and windowing helpers chain the same way:
@@ -102,7 +96,7 @@ r.contains(3)   // true
 Pass a lambda where a `Comparator` is expected:
 
 ```onion
-val xs = Colls::mutableListOf(3, 1, 2)
+val xs = [3, 1, 2]
 Collections::sort(xs, (a, b) -> (a as Int) - (b as Int))
 ```
 

@@ -19,6 +19,11 @@ final class ClosureTyping(
     val inferredTarget: ClassType =
       expected match {
         case ct: ClassType if node.typeRef.isRelaxed && ct.isInterface => ct
+        // A nullable function type `F?` hands its parameter types to the lambda like `F` (#3318).
+        case n: NullableType if node.typeRef.isRelaxed => n.unwrap match {
+          case ct: ClassType if ct.isInterface => ct
+          case _ => null
+        }
         case _ => null
       }
 
@@ -852,8 +857,20 @@ final class ClosureTyping(
       sameOrBoxed(
         TypeCheckingHelpers.effectiveType(expected(i)),
         TypeCheckingHelpers.effectiveType(actual(i))
-      )
+      ) || nullableOptIn(TypeCheckingHelpers.effectiveType(expected(i)), actual(i))
     )
+  }
+
+  /** A lambda parameter written `v: Int?` takes the `null` a boxed Java slot (`V = Integer`) may
+    * pass: it matches that slot, and the parameter stays boxed (#3304). Only a primitive's
+    * nullable form qualifies; an un-annotated parameter still unboxes (#306). */
+  private def nullableOptIn(expected: Type, actual: Type): Boolean = actual match {
+    case n: NullableType => n.innerType match {
+      case _: BasicType if !expected.isInstanceOf[BasicType] =>
+        sameOrBoxed(expected, TypeCheckingHelpers.effectiveType(n.innerType))
+      case _ => false
+    }
+    case _ => false
   }
 
   private def sameOrBoxed(expected: Type, actual: Type): Boolean =

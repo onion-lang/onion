@@ -66,15 +66,15 @@ java Hello
 | `Calculator.on` | GUI電卓 | Swing、イベント処理 |
 | `Bean.on` | JavaBeanパターン | シリアライズ、getter/setter |
 | `OrderReport.on` | より大きなデータパイプライン | レコード、enum、コレクションパイプライン |
-| `DeptReport.on` | CSVのグループ集計パイプライン | Csv、レコード、`Maps::groupBy`、Stats |
+| `DeptReport.on` | CSVのグループ集計パイプライン | Csv、レコード、`groupBy`、Stats |
 | `ExprEval.on` | 式評価器 | インターフェース、多態性 |
 | `AdtExpr.on` | 式評価器（ADT enumとして実装） | `enum` の `case`、select、網羅性検査 |
 | `StatsApp.on` | 統計処理 | ジェネリクス、拡張メソッド |
 | `TodoManager.on` | タスク管理 | レコード、enum、拡張メソッド |
 | `ShapeProcessor.on` | 図形ジオメトリ | 継承、拡張メソッド |
 | `TextAnalyzer.on` | テキスト統計 | 文字列/リストの拡張メソッド |
-| `WordStats.on` | 単語頻度のテキスト統計 | 文字列、`Maps::countBy`、レコード |
-| `LogSummary.on` | shape-firstなログ分析 | `record ... from re"..."`、`Maps::countBy` |
+| `WordStats.on` | 単語頻度のテキスト統計 | 文字列、`countBy`、レコード |
+| `LogSummary.on` | shape-firstなログ分析 | `record ... from re"..."`、`countBy` |
 | `ConfigApp.on` | CLI + 設定ファイル | 引数、YAML、`derive!(Yaml)` |
 | `JsonApiClient.on` | JSON + HTTPクライアント | Http、Json、レコード |
 | `AsyncDownloader.on` | 並行Future | Future、do記法 |
@@ -82,11 +82,11 @@ java Hello
 | `ResultValidation.on` | エラーを伴う検証 | Option、Result |
 | `StaticImports.on` | 静的メソッドのインポート | `import { Class::method }` |
 | `UnitConverter.on` | CLI単位変換ツール | 拡張メソッド、Args |
-| `SetOperations.on` | 集合演算 | `onion.Sets`（和集合、積集合、差集合） |
+| `SetOperations.on` | 集合演算 | `Set` のメソッド（和集合、積集合、差集合） |
 | `PrimitivePredicate.on` | プリミティブ述語によるフィルタリング | `java.util.function.Predicate[Int]`、`removeIf` |
 | `PrimitiveFunctionalInterfaces.on` | プリミティブ型のJava関数型インターフェース | プリミティブ型引数を持つ `Predicate`、`Supplier`、`Function` |
 | `SortWithPrimitiveComparator.on` | プリミティブ比較器によるソート | `java.util.Comparator[Int]`、プリミティブなラムダのブリッジ |
-| `CollectionUtilities.on` | Map/listのユーティリティ | `onion.Maps`、`onion.Iterables`、カスタムソート |
+| `CollectionUtilities.on` | Map/listのユーティリティ | `Map` のメソッド（`mapValues`）、カスタムソート |
 | `FizzBuzz.on` | 定番のFizzBuzz | ループ、剰余、条件分岐 |
 | `Fibonacci.on` | 再帰版と反復版のフィボナッチ数列 | 再帰、ループ、`Timing` |
 | `DataClass.on` | レコードの `equals`/`hashCode`/`copy` デモ | レコード、`toString`、`copy` |

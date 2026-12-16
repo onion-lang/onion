@@ -163,9 +163,11 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
           methodBodySupport.processTypeContracts(definition, node.invariants, node.histories)
           // A record is built by a constructor the compiler writes, which assigns the components and
           // runs no user code, so the `invariant` is not checked when one is built. Say so.
-          if (bodyContext.contractMode == ContractMode.Runtime && node.invariants.nonEmpty)
+          if (bodyContext.contractMode == ContractMode.Runtime && node.invariants.nonEmpty) {
+            bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
             bodyContext.warningReporter.report(WarningCategory.ContractNotEnforced, node.location,
-              s"the invariant of '${node.name}' is not checked when the record is built: its constructor is written by the compiler")
+              onion.compiler.toolbox.Message("warning.W0026.record", node.name))
+          }
           node.synthesizedMethods.foreach(processMethodDeclaration)
           // Type the bodies of user-defined members from the record body,
           // mirroring processEnumDeclaration.
@@ -357,11 +359,17 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
    * A bare identifier that isn't a local/field falls back to a zero-arg
    * method of the enclosing instance (`greet` resolving like `self.greet`),
    * mirroring the parens-optional convention an explicit receiver already
-   * gets (#2013). Static context has no implicit receiver to probe, so it's
-   * left to the existing static-field/top-level fallback.
+   * gets (#2013). Static context has no implicit receiver to probe, but a
+   * zero-arg static sibling needs none: `greet` calls it like `greet()` (#2299).
    */
   private def trySelfMethodQuiet(node: AST.Id, context: LocalContext): Option[Term] =
-    if (context.isStatic) None
+    if (context.isStatic) {
+      val hasStaticSibling = bodyContext.definition.methods(node.name)
+        .exists(m => (m.modifier & AST.M_STATIC) != 0 && m.arguments.isEmpty)
+      if (hasStaticSibling)
+        methodCallTyping.typeUnqualifiedMethodCall(AST.UnqualifiedMethodCall(node.location, node.name, Nil), context)
+      else None
+    }
     else methodCallTyping.tryMemberSelectionQuiet(
       AST.MemberSelection(node.location, AST.CurrentInstance(node.location), node.name),
       context
@@ -531,6 +539,16 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
       val fieldType = binding.tp
       val field = new FieldDefinition(node.location, AST.M_PUBLIC | AST.M_STATIC, klass, node.name, fieldType)
       field.readOnly = true
+      // A literal initializer is also the field's class-file constant (#2811).
+      field.constantValue = (node.init, fieldType) match {
+        case (AST.IntegerLiteral(_, v, _), BasicType.INT) => Int.box(v)
+        case (AST.LongLiteral(_, v), BasicType.LONG) => Long.box(v)
+        case (AST.DoubleLiteral(_, v), BasicType.DOUBLE) => Double.box(v)
+        case (AST.FloatLiteral(_, v), BasicType.FLOAT) => Float.box(v)
+        case (AST.BooleanLiteral(_, v), BasicType.BOOLEAN) => Int.box(if (v) 1 else 0)
+        case (AST.StringLiteral(_, v), t) if t.name == "java.lang.String" => v
+        case _ => null
+      }
       klass.add(field)
       val readLocal = new RefLocal(node.location, binding.frameIndex, binding.index, fieldType)
       val setField = new ExpressionActionStatement(new SetStaticField(node.location, klass, field, readLocal))

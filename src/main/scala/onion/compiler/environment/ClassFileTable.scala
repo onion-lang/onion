@@ -20,6 +20,24 @@ class ClassFileTable(classPathString: String) {
   private val classLoader: ClassLoader = createClassLoader(classPathString)
   private val bytesCache = new ConcurrentHashMap[String, Option[Array[Byte]]]()
 
+  /**
+   * Whether `pkg` (`java.util`) holds at least one class somewhere a program can reach: the JDK,
+   * the classpath (directories and jars, whether or not a jar records directory entries), or the
+   * running compiler (`onion.*`). Used to warn on a wildcard import that names nothing (#2198).
+   */
+  def packageExists(pkg: String): Boolean = {
+    val path = pkg.replace('.', '/')
+    if (pkg == "onion" || pkg.startsWith("onion.")) return true
+    if (ClassFileTable.jdkPackages.contains(pkg)) return true
+    if (classLoader.getResource(path) != null) return true
+    classPathString.split(File.pathSeparator, -1).iterator.filter(_.nonEmpty).exists { entry =>
+      val file = new File(entry)
+      if (file.isDirectory) new File(file, path).isDirectory
+      else if (file.isFile) ClassFileTable.jarPackages(file).contains(pkg)
+      else false
+    }
+  }
+
   private def createClassLoader(classPath: String): ClassLoader = {
     // `File.toURI` stats the path to decide on a trailing slash (directory vs jar), on
     // every entry of every compilation. The URL depends only on the path and that one
@@ -69,4 +87,23 @@ class ClassFileTable(classPathString: String) {
 
 object ClassFileTable {
   private val urls = new ConcurrentHashMap[String, java.net.URL]()
+
+  /** Every package of the boot layer's modules (`java.base`'s `java.util`, ...). */
+  private lazy val jdkPackages: Set[String] =
+    scala.jdk.CollectionConverters.CollectionHasAsScala(ModuleLayer.boot().modules()).asScala
+      .flatMap(m => scala.jdk.CollectionConverters.SetHasAsScala(m.getPackages).asScala).toSet
+
+  private val jarPackageCache = new ConcurrentHashMap[String, Set[String]]()
+
+  /** The packages that hold a `.class` entry in `jar`, found from the entry names. */
+  private def jarPackages(jar: File): Set[String] =
+    jarPackageCache.computeIfAbsent(jar.getPath + "@" + jar.lastModified, _ =>
+      try {
+        val zip = new java.util.zip.ZipFile(jar)
+        try
+          scala.jdk.CollectionConverters.EnumerationHasAsScala(zip.entries).asScala
+            .map(_.getName).filter(_.endsWith(".class")).filter(_.contains("/"))
+            .map(n => n.substring(0, n.lastIndexOf('/')).replace('/', '.')).toSet
+        finally zip.close()
+      } catch { case _: java.io.IOException => Set.empty[String] })
 }

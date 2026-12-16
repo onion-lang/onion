@@ -66,7 +66,7 @@ def slotsToList(al: AList[GanttSlot]): List[GanttSlot] {
   for var i: Int = 0; i < al.size; i++ {
     arr[i] = al.get(i)
   }
-  return Colls::toList(arr)
+  return arr.toList
 }
 
 // ── FCFS ──────────────────────────────────────────────────────────────────
@@ -102,7 +102,7 @@ public:
     while remaining.size > 0 {
       val rmArr = new Process[remaining.size]
       for var i: Int = 0; i < remaining.size; i++ { rmArr[i] = remaining.get(i) }
-      val all: List[Process] = Colls::toList(rmArr)
+      val all: List[Process] = rmArr.toList
       val ready: List[Process] = all.filter { p: Process -> p.arrival() <= clock }
       if ready.size == 0 {
         val nxt: Process = all.sortedBy { p: Process -> p.arrival() }[0]
@@ -173,7 +173,7 @@ public:
     while remaining.size > 0 {
       val rmArr = new Process[remaining.size]
       for var i: Int = 0; i < remaining.size; i++ { rmArr[i] = remaining.get(i) }
-      val all: List[Process] = Colls::toList(rmArr)
+      val all: List[Process] = rmArr.toList
       val ready: List[Process] = all.filter { p: Process -> p.arrival() <= clock }
       if ready.size == 0 {
         val nxt: Process = all.sortedBy { p: Process -> p.arrival() }[0]

@@ -166,6 +166,16 @@ object AST {
       * case-class field, so patterns and equality ignore it. */
     def isDoBind: Boolean = doBind_
     def asDoBind(): ClosureExpression = { doBind_ = true; this }
+    private var doStep_ = false
+    /** True for the lambda of a `bind`/`map` the rewriter builds from `x <- e` (or its final
+      * `map`) in a `do[M]` block, so a `void` receiver is reported as the do block's (#3124). */
+    def isDoStep: Boolean = doStep_
+    def asDoStep(): ClosureExpression = { doStep_ = true; this }
+    private var doMonad_ : TypeNode = null
+    /** The `M` of the `do[M]` block whose step this lambda continues, or null outside one; the
+      * step's receiver must be a value of `M` (#3415). */
+    def doMonad: TypeNode = doMonad_
+    def inDoMonad(monad: TypeNode): ClosureExpression = { doMonad_ = monad; this }
   }
   /** `this`. `spelledSelf` marks the retired spelling `self` (RFC #2788), which the type checker
     * reports as E0117; it is not a case-class field, so patterns and equality ignore it. */
@@ -349,7 +359,9 @@ object AST {
    * @param receiverType The type being extended
    * @param methods Methods to add to the type
    */
-  case class ExtensionDeclaration(location: Location, receiverType: TypeNode, methods: List[MethodDeclaration]) extends Toplevel
+  case class ExtensionDeclaration(location: Location, receiverType: TypeNode, methods: List[MethodDeclaration],
+    /** The block's own type parameters (`extension[K, V] Map[K, V]`), in scope for the receiver type and every method. */
+    typeParameters: List[TypeParameter] = Nil) extends Toplevel
   /** `instance Trait[Type] { ... }`. Lowered in Rewriting to a class implementing
     * the trait interface; the type-class registry/singleton machinery is layered
     * on in later stages. */

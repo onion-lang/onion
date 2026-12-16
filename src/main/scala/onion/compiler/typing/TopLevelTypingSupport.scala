@@ -78,6 +78,8 @@ private[compiler] final class TopLevelTypingSupport(
     context.setReassignedNames(
       if (unit.topLevelAssignedNames != null) unit.topLevelAssignedNames // recorded by the parser
       else blockElements.flatMap(AssignedVariableScanner.scan).toSet)
+    context.addClosureAssignedNames(blockElements.iterator.flatMap(e =>
+      CapturedVariableScanner.assignedInClosures(e, n => AssignedVariableScanner.scan(n))).toSet)
     context.add(argsBindingName, argsType)
     PreparedUnit(context, statements, fieldInitStatements, klass, argsType, startMethod)
   }

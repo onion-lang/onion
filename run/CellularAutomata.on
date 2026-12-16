@@ -13,7 +13,6 @@ import {
   java.util.HashMap;
   java.util.Collection;
   java.lang.Integer as JInteger;
-  onion.Colls::zip;
 }
 
 // ─── Extensions ────────────────────────────────────────────────────────────
@@ -330,7 +329,7 @@ def main(): void {
   }
 
   // zip: pair rule number with fingerprint; compute sum of rule*fp products
-  val paired: List[List[Object]] = zip(allRules, fps)
+  val paired: List[List[Object]] = allRules.zip(fps)
   var sumProduct: Long = 0L
   foreach pair: List[Object] in paired {
     val r:  Int = pair.get(0) as Int

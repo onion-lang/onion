@@ -182,5 +182,32 @@ class ProcSpec extends AbstractShellSpec {
       val result = scala.concurrent.Await.result(run, scala.concurrent.duration.Duration(30, "s"))
       assert(Shell.Success("0:[]") == result)
     }
+
+    it("names a missing or non-directory working directory, not the program (#3505)") {
+      val missing = new File(workDir, "onion-proc-missing-3505").getPath
+      val file = Files.createTempFile("onion-proc", ".txt").toString
+      val result = shell.run(
+        s"""
+          |class Test {
+          |public:
+          |  static def msg(dir: String, which: Int): String {
+          |    try {
+          |      if which == 0 { Proc::captureIn(dir, "ls") } else if which == 1 { Proc::runIn(dir, "ls") } else { Proc::execIn(dir, "ls") }
+          |      return "no error"
+          |    } catch e: Exception {
+          |      return e.getMessage()
+          |    }
+          |  }
+          |  static def main(args: String[]): String {
+          |    return msg(${lit(missing)}, 0) + "|" + msg(${lit(missing)}, 1) + "|" + msg(${lit(missing)}, 2) + "|" + msg(${lit(file)}, 0)
+          |  }
+          |}
+          |""".stripMargin,
+        "ProcMissingDir.on",
+        Array()
+      )
+      val gone = s"Proc: working directory does not exist: $missing"
+      assert(Shell.Success(s"$gone|$gone|$gone|Proc: working directory is not a directory: $file") == result)
+    }
   }
 }

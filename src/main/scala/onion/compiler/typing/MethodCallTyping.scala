@@ -47,6 +47,21 @@ final class MethodCallTyping(
   ): Option[Array[Term]] =
     argumentRetyping.retypeArguments(sourceType, name, args, params, context, filter, receiverType)
 
+  /** See [[ArgumentExpectedTypeRetyping.retypeArgumentsForOverloads]] (#2841). */
+  private[typing] def retypeArgumentsForOverloads(
+    sourceType: ObjectType,
+    name: String,
+    args: Seq[AST.Expression],
+    params: Array[Term],
+    context: LocalContext,
+    filter: Method => Boolean,
+    receiverType: Type,
+    resolves: (Array[Term], Method) => Boolean
+  ): Option[Array[Term]] =
+    argumentRetyping.retypeArgumentsForOverloads(sourceType, name, args, params, context, filter, receiverType, resolves)
+
+  private[typing] def isNestedGenericCall(e: AST.Expression): Boolean = argumentRetyping.isNestedGenericCall(e)
+
   /** See [[ArgumentExpectedTypeRetyping.retypeTargetTypedClosures]] (#3067). */
   private[typing] def retypeTargetTypedClosures(
     callNode: AST.Node,
@@ -306,9 +321,13 @@ final class MethodCallTyping(
     argTypes: Array[Type],
     isUnqualifiedCall: Boolean = false,
     extensionReceiverHint: ObjectType = null,
-    calledStatically: Boolean = false
+    calledStatically: Boolean = false,
+    argDisplay: String = null
   ): Unit =
-    methodCallReportingSupport.reportMethodNotFound(node, targetType, name, argTypes, isUnqualifiedCall, extensionReceiverHint, calledStatically)
+    methodCallReportingSupport.reportMethodNotFound(node, targetType, name, argTypes, isUnqualifiedCall, extensionReceiverHint, calledStatically, argDisplay)
+
+  private[typing] def untypedArgumentDisplay(args: List[AST.Expression], pretyped: java.util.IdentityHashMap[AST.Expression, Term]): String =
+    methodCallReportingSupport.untypedArgumentDisplay(args, pretyped)
 
   /** Error count so far; a checkpoint before typing a trailing-closure body and a
    *  comparison after tells whether the body itself reported an error, so a
@@ -449,6 +468,16 @@ final class MethodCallTyping(
     if (methodCallFallbackSupport.hasErasureTwinExtension(targetType, node.name, target))
       typing.withSuppressedReporting(methodCallFallbackSupport.tryExtensionMethodCallForSafeNav(node, target, targetType, params, context, expected))
     else methodCallFallbackSupport.tryExtensionMethodCallForSafeNav(node, target, targetType, params, context, expected)
+
+  /** Named arguments on a safe call (`s?.f(y = 2, x = 1)`) resolved against extension methods (#3405). */
+  private[typing] def tryExtensionMethodCallWithNamedArgsForSafeNav(
+    node: AST.SafeMethodCall,
+    target: Term,
+    targetType: ObjectType,
+    context: LocalContext,
+    expected: Type
+  ): Option[Option[Term]] =
+    methodCallFallbackSupport.tryExtensionMethodCallWithNamedArgsForSafeNav(node, target, targetType, context, expected)
 
   /** Resolve an operator convention method via an `extension` block; None on miss. */
   private[typing] def tryExtensionOperatorMethod(

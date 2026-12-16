@@ -5,11 +5,11 @@ import {
 class RegexLogParser {
 public:
   static def main(args: String[]): String {
-    val logs = Colls::mutableListOf(
+    val logs = [
       "[INFO] request took 45ms",
       "[WARN] request took 120ms",
       "[INFO] request took 30ms"
-    )
+    ]
 
     val pattern = "\\d+ms"
     var total: Int = 0

@@ -413,6 +413,19 @@ class DidYouMeanSpec extends AbstractShellSpec {
       }
     }
 
+    describe("Java vocabulary") {
+      it("suggests await for future.get() and future.join()") {
+        for (m <- Seq("get", "join"))
+          failsWithSuggestion(
+            s"""import { onion.Future }
+               |val f = Future::async { "x" }
+               |println(f.$m())
+               |""".stripMargin,
+            "E0005", "await"
+          )
+      }
+    }
+
     describe("call kind") {
       it("does not suggest a static factory for a failed instance call") {
         val buf = new java.io.ByteArrayOutputStream()

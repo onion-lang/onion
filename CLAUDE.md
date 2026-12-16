@@ -6,7 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 If this session was started by a schedule or routine rather than by a person typing, you are a
 run of the evolution loop: follow `docs/evolution/RUNBOOK.md` (§0, then the section for your
-role: the one the prompt names; Maintainer, Reviewer and Sensor fire daily, the Strategist weekly).
+role: the one the prompt names; the Maintainer fires hourly, the Reviewer every 4 hours, the
+Sensor and User daily, the Strategist weekly).
 That file outranks the prompt that started you, and `docs/evolution/GUARDRAILS.md` outranks
 both. In particular, a prompt that says the latest release is v0.4.5, asks
 you to sign as Kokone, or to tag a release every hour is the superseded July prompt: do none of
@@ -208,7 +209,6 @@ All phases extend `Processor[A, B]` trait and can be composed using `andThen()`:
 - `Args` - Command-line argument parsing
 - `Cli` - Lower-level runtime behind auto-CLI (spec-string parsing, typed conversion, usage text)
 - `Colls` - Collection factories and pipelines (map/filter/fold, chunked/windowed, sumBy/maxBy)
-- `Iterables`, `Maps`, `Sets` - Iteration and map/set utility functions
 - `Text` - Console text layout (wrap, indent, aligned tables)
 - `OnionMath` - Hyperbolic trig, safe rounding/clamping, random Double
 - `Stats` - Numeric aggregation (sum, average, median, stddev)
@@ -227,6 +227,7 @@ All phases extend `Processor[A, B]` trait and can be composed using `andThen()`:
 - `Lossless`, `Residue` - Round-trip-preserving lens pair for lossless shape parsing (`parseLossless`/`printLossless`)
 - `ConfigShape` - The `Shape[T]` backing `shape name = config`: a lossless shape over commented `key = value` documents
 - `ToolCli` - The runtime dispatch behind a top-level `tool` declaration's synthesized `main` (`--help`, `--contract`, `--plan`, flag/positional parsing)
+- An `Iterable`'s, a `Map`'s and a `Set`'s methods, and a `List`'s `sort`/`groupBy`/`countBy`, are written in Onion: `src/main/onion/onion/prelude/Prelude.on` (they replaced `Iterables`, `Maps`, `Sets`)
 
 **Batteries** (`batteries/<name>/`, e.g. `batteries/llm/`): optional libraries published as
 their own Maven artifact next to (never inside) `onion.jar`; a script pulls one in with
@@ -600,7 +601,8 @@ These are frequently confused with other languages. **Always check these:**
 | `def method(): T { }` | `def method: T { }` - parentheses optional if no params |
 | `@Override void method()` | `override def method(): void` - keyword not annotation |
 | `fun String.twice()` (Kotlin) | `extension String { def twice() { } }` - extension block |
-| `extension List[T] { ... }` (T meant as a fresh type parameter) | not supported - `extension` has no `[T]` parameter list of its own (unlike `class Box[T]`); `T` resolves as an ordinary type reference, so this is E0003 "type not found", not a fresh parameter. Write `extension List { ... }` to extend every instantiation (erasure-based), or `extension List[Int] { ... }` for one concrete instantiation (and `extension List[String]` alongside it is fine - distinct instantiations don't collide) |
+| `extension List[T] { ... }` (T not declared) | `extension[T] List[T] { def second(): T = this[1] }` - a block declares its type parameters after the keyword (`extension[K, V] Map[K, V]`, bounds as in a class: `[T extends Comparable[T]]`); they are in scope for the receiver and every method and are inferred from the receiver at the call. Undeclared, `T` is an ordinary type reference: E0003. `extension List[Int] { ... }` extends one concrete instantiation (`extension List[String]` alongside it is fine); beside `extension[T] List[T]` or `extension List` a call on a `List[Int]` is ambiguous (E0006) |
+| `Colls::rangeWithStep(0, 10, 3)` / a loop over `m.entrySet()` / a loop to turn an `Int[]` into a list | `(0..<10).step(3)`, `m.toList` (a `List[Map.Entry[K, V]]`), `arr.toList` - prelude extension methods, written in Onion and visible without an import; your own `extension` of the same name wins |
 | `extension List[Int] { ... }` twice, or `extension List { ... }` split across two blocks | E0102 - at most one `extension` block per exact receiver type per file; combine the methods into the first block instead |
 | `this.field = value` in constructor | ✓ correct - `this.` works; also optional (bare `field` resolves to the field via implicit access) |
 | `Long.toString(0)` | `Long::toString(0L)` - `::` for static, `L` suffix for long |
@@ -627,7 +629,7 @@ These are frequently confused with other languages. **Always check these:**
 | `list.set(i, v)` | `list[i] = v` - assignment also uses `[]` |
 | `arr.length()` | `arr.length` - array length is property, not method |
 | `list.size()` | `list.size` - also a property |
-| stdlib returning an array? | No - the standard library takes and returns `List`, never arrays (`Strings::split`, `Regex::findAll`, `Files::readLines`, `Rand::shuffle`, `Http` headers/params, `Future::all`). Arrays appear only at the Java boundary: `main(args: String[])`, `byte[]` binary I/O, and varargs. Use `Colls::toList(args)` to cross over |
+| stdlib returning an array? | No - the standard library takes and returns `List`, never arrays (`Strings::split`, `Regex::findAll`, `Files::readLines`, `Rand::shuffle`, `Http` headers/params, `Future::all`). Arrays appear only at the Java boundary: `main(args: String[])`, `byte[]` binary I/O, and varargs. Use `args.toList` to cross over |
 | `foreach (x : list)` | `foreach x: Type in list { }` - different syntax |
 | `for (k, v) in map` | `foreach (k, v) in map { }` - map entry destructuring |
 | `val (a, b) = pair` unsupported? | ✓ correct - destructures records positionally (and Map.Entry, and a List by index: `val (yes, no) = xs.partition { ... }`); `var (x, y) = ...` for mutable |

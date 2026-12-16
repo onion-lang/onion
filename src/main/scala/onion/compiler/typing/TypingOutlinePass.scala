@@ -383,7 +383,16 @@ final class TypingOutlinePass(private val typing: Typing, private val unitContex
             // #2507); accept the component only when that agrees with the resolved type.
             val resolved = JsonShapeComponents.tagOfType(argType, isJsonRecord)
             val synthesized = node.synthesisArgTypes.lift(i).getOrElse(arg.typeRef)
-            val jsonReadable = resolved.isDefined && resolved == JsonShapeComponents.tagOfAst(synthesized)
+            // An alias from another file expands to a bare `String`, which this file may read
+            // as another class (`import { p.String }`): the generated bodies would then
+            // build the wrong type, so the component is rejected here (#2530).
+            val writtenDesc = TypeCheckingHelpers.writtenForm(arg.typeRef.desc)
+            val aliasStringShadowed =
+              argType.displayName.contains("java.lang.String") && !writtenDesc.contains("String") &&
+                !writtenDesc.contains("java.lang") &&
+                mapFrom(AST.TypeNode(arg.typeRef.location, AST.ReferenceType("String", false), arg.typeRef.isRelaxed))
+                  .exists(_.displayName != "java.lang.String")
+            val jsonReadable = !aliasStringShadowed && resolved.isDefined && resolved == JsonShapeComponents.tagOfAst(synthesized)
             // A scalar is readable by every format, except by a json shape that classified
             // it as something else: an alias Rewriting could not expand (`type N = JS`,
             // `JS` imported as java.lang.String) reads as a nested record there (#2517).
@@ -408,9 +417,15 @@ final class TypingOutlinePass(private val typing: Typing, private val unitContex
           // A component written as an alias (`n: Name`, `type Name = JS` in another file) is named
           // by what it resolved to, so the message would never mention `Name` (#2530).
           val resolvedName = argType.displayName
+          // `D?` and `List[D]` too: the component is shown as written when an alias hides in it
+          // (#3159). Without one, the resolved name is the written one minus its packages.
           val shown = arg.typeRef.desc match {
             case AST.ReferenceType(written, _) if written != resolvedName && !resolvedName.endsWith("." + written) =>
               s"$written (= $resolvedName)"
+            case _: AST.NullableType | _: AST.ParameterizedType =>
+              val written = TypeCheckingHelpers.writtenForm(arg.typeRef.desc)
+              def bare(t: String) = t.replaceAll("\\b(?:[a-z_][A-Za-z0-9_]*\\.)+", "").replace(" ", "")
+              if (bare(written) == bare(resolvedName)) resolvedName else s"$written (= $resolvedName)"
             case _ => resolvedName
           }
           report(SemanticError.RECORD_FROM_COMPONENT_UNSUPPORTED, arg, arg.name, shown,
@@ -648,6 +663,11 @@ final class TypingOutlinePass(private val typing: Typing, private val unitContex
     // resolver rather than the declared (raw-banning) one. `mapFromExtensionReceiver`
     // (rather than plain `mapFrom`) adds a dedicated hint for `extension List[T] { ... }`,
     // where `T` is meant as a fresh type parameter -- `extension` has no such syntax.
+    // The block's own type parameters (`extension[K, V] Map[K, V]`) are in scope for the
+    // receiver type and for every method. Each method carries them in front of its own, so
+    // the receiver is argument 0 of a generic static method and a call infers them from it.
+    val blockTypeParams = declaredTypeParams_.getOrElseUpdate(node, createTypeParams(node.typeParameters))
+    openTypeParams(typeParams_ ++ blockTypeParams) {
     typing.mapFromExtensionReceiver(node.receiverType).foreach { receiverType =>
       // Get the FQCN for the receiver type (for extension method lookup).
       // Primitive receivers are registered under their boxed class name because
@@ -659,22 +679,29 @@ final class TypingOutlinePass(private val typing: Typing, private val unitContex
         case _ => receiverType.toString
       }
 
+      // The same type spelled two ways (`List` and `java.util.List`) is one receiver: the
+      // second block is a duplicate even though its written form differs (#2294).
+      if (!typing.claimExtensionReceiver(receiverType.toString, definition))
+        typing.report(SemanticError.DUPLICATE_EXTENSION_BLOCK, node, TypeCheckingHelpers.writtenForm(node.receiverType.desc))
+      else
       // Process each method in the extension
       for (method <- node.methods) {
-        processExtensionMethodDeclaration(method, receiverType, receiverFqcn)
+        processExtensionMethodDeclaration(method, receiverType, receiverFqcn, blockTypeParams)
       }
 
       // Add default constructor to container class
       definition.addDefaultConstructor
+    }
     }
   }
 
   private def processExtensionMethodDeclaration(
     node: AST.MethodDeclaration,
     receiverType: Type,
-    receiverFqcn: String
+    receiverFqcn: String,
+    blockTypeParams: Seq[TypeParam]
   ): Unit = {
-    val methodTypeParams = createTypeParams(node.typeParameters)
+    val methodTypeParams = blockTypeParams ++ createTypeParams(node.typeParameters)
     declaredTypeParams_(node) = methodTypeParams
 
     openTypeParams(typeParams_ ++ methodTypeParams) {

@@ -92,8 +92,8 @@ class HintMessageFormatSpec extends AbstractShellSpec {
     }
 
     it("prints single apostrophes, not doubled ones, in the nullable-function-type hint") {
-      val msgs = messages("var f: (() -> String)? = null\n").mkString("\n")
-      assert(msgs.contains("Function1"), s"expected the nullable-function-type hint, got: $msgs")
+      val msgs = messages("var f: (String)? = null\n").mkString("\n")
+      assert(msgs.contains("(Int -> Int)?"), s"expected the nullable-function-type hint, got: $msgs")
       assert(!msgs.contains("''"), s"hint leaked a doubled-quote escape: $msgs")
     }
 

@@ -24,6 +24,17 @@ val sum = do[Option] { a <- getA(); b <- getB(); yield a + b }
 - **プロジェクト全体を書き換える:** `onion migrate src/ tests/`（ファイルやディレクトリを任意に指定できます）。
   書き換えるのは `do` ブロックの `ret` だけです。`ret` という名前の変数・文字列・コメントは変えません。
 
+## `Byte`・`Short`・`Char` への単項 `-` と `+` は `Int` になります
+
+以前は `Byte` の `-b` が `Byte` のままで、値が一周していました。そのため `-b` と `0 - b` の結果が食い違っていました。今は `-x` と `+x` は `Int` です。Java と同じで、`~x` や二項演算子とも揃います。
+
+| 書いたもの | 以前 | 今 |
+|---|---|---|
+| `val n: Byte = -b` | `Byte`（値が一周する） | E0000。`(-b) as Byte` と書いてください |
+| `Char` への `-c` | `-97` を持つ `Char` | `Int` の `-97` |
+| `val h: Byte = -128B` | 動く | 動く（リテラルは型を保つ） |
+
+
 ## `2147483648` の直前には `-` が必要になりました
 
 リテラル `2147483648`（と `9223372036854775808L`）は、`-2147483648` のように単項 `-` のオペランドそのものである場合だけ有効です。
@@ -211,7 +222,7 @@ var ys: Iterable[Int] = (1..3).map { x -> x + 1 }
 ys = new java.util.TreeSet[Int]()
 ```
 
-- **変わったこと:** `Iterables::map(Iterable, f)` と `Iterables::filter(Iterable, p)` は `List[T]` を返します。リストやセット自身の `map` / `filter` は変わりません。
+- **変わったこと:** `Iterable` に対する `map(f)` と `filter(p)` は `List[T]` を返します。リストやセット自身の `map` / `filter` は変わりません。
 - **表示されるもの:** `E0000`（型が合わないという意味のエラー）が出ます。`var xs: Iterable[Int] = ...` と宣言するよう促すヒントが付きます。
 - **動作が変わるもの:** `Iterable` と `List` の両方に多重定義や拡張メソッドがある場合、結果に対する呼び出しは `List` の方を選びます。以前の選択を保つには、どちらかの名前を変えてください。
 - **再コンパイルが必要なもの:** 古い `onion.jar` に対してコンパイルしたクラスがこれらのメソッドを呼ぶと、再コンパイルするまで `NoSuchMethodError` を投げます。
@@ -601,11 +612,9 @@ def greet(): String = "Hi, #{this.name}"
 - **予約語のままです:** `self` は自由な名前にはなりません。`` `self` `` と書いたフィールドはこれまでどおり使えます。
 - **プロジェクト全体を更新するには:** `onion migrate src/ tests/` を実行します。コード中の `self` と、文字列の `#{...}` の中の `self` をすべて書き換えます。コメント、文字列の地の文、`\#{self}`、`` `self` `` はそのままです。
 
-## `override` は、`?` の違いを除いて基底メソッドと同じ型でなければならなくなりました
+## オーバーライドは基底メソッドのパラメータ型をそのまま使うようになりました
 
-基底が `Int` のところを `JInteger` にした `override` や、基底の戻り値が `Int` のところを `Int?` にした `override` は、何もオーバーライドしていませんでした。
-新しいオーバーロードとしてコンパイルされ、基底型を通した呼び出しは基底のメソッドを実行していました。
-今は **E0068** になります (#2896)。
+`Int`、`Int?`、`JInteger` は別々のパラメータ型です。継承したメソッドと `?` かボックス化だけが違うメソッドは、別のオーバーロードです。オーバーライドにはなりません（#3291、#3282）。オーバーライドするには、基底のシグネチャをそのまま書いてください。
 
 ```onion
 class Base {
@@ -616,25 +625,23 @@ public:
 class Up extends Base {
 public:
   def this {}
-  override def dec(k: JInteger): void { println("Up") }   // 以前: コンパイルできた。今: E0068
+  override def dec(k: Int?): void { println("Up") }   // 以前: オーバーライド。現在: E0068
 }
-val b: Base = new Up(); b.dec(1)                           // 以前: Base と表示された
 ```
 
-- **表示されるもの:** **E0068** `メソッド dec(JInteger) に override が付いていますが、...` と、基底のシグネチャ（`dec(Int): void`）です。
-- **これまでどおり動くもの:** `dec(k: Int)` に対する `override def dec(k: Int?)` は、パラメータが `?` だけ違うので、今は本当にオーバーライドします。ジェネリックな上位型（`G[JInteger]`）を通したボックス型のパラメータもオーバーライドします。
-- **直し方:** オーバーライドするなら、基底の型（`dec(k: Int)` か `dec(k: Int?)`）を書いてください。別のオーバーロードとして残すなら、`override` を外し、`?` 以外でも違うパラメータ型にするか、別の名前にしてください。
-- **`onion migrate` の規則はありません:** オーバーライドのつもりかオーバーロードのつもりかは、書いた人にしか決められません。二つの直し方は別のコードを実行します。そのため、エラーが基底のシグネチャを示します。
+| 書いたコード | 以前 | 現在 |
+|---|---|---|
+| `dec(k: Int)` に対する `override def dec(k: Int?)`（逆向きも） | オーバーライド | **E0068**。ヒントが基底のシグネチャを示します |
+| 具象の `dec(k: Int)` に対する `def dec(k: Int?)`（`override` なし） | オーバーライド、**W0029** | オーバーロード。`Base` を通した呼び出しは `Base` のメソッドを実行します。**W0030** |
+| 抽象の `f(k: Int)` に対する `def f(k: Int?)` | 実装した | **E0037**。ヒントが書くべき型を示します |
+| Java の `Function[JInteger, R]` に対する `def apply(k: Int?)` | E0000 と E0006 | **E0037**。`def apply(k: JInteger)` と書きます |
+| `Thread` のサブクラスでの `override def setDaemon(on: Boolean?)` | E0039 | **E0068** |
 
-パラメータが基底メソッドと **`?` だけ違う** メソッドは、`override` の有無にかかわらず、今は同じメソッドです。
-
-- **以前:** `override` のない `def dec(k: Int?): void` は、基底の `dec(k: Int): void` とは別のオーバーロードでした。`Base` を通した `b.dec(1)` は基底を実行していました。戻り値が参照型（`String`）なら、同じメソッドがすでにオーバーライドしていました。つまり `override` は、参照型の戻り値では何も変えず、`void` やプリミティブの戻り値では結果を決めていました。
-- **今:** どの戻り値型でもオーバーライドします。`override` は、型が完全に同じときと同じく検査だけをします。どのメソッドが実行されるかは決めません。`override` がなければ、コンパイラは **W0029** で警告します（`'dec(Int?)' overrides 'dec(Int): void' of Base ...`）。基底メソッドが `final` なら、型が完全に同じときと同じく **E0039** です（`Thread` のサブクラスの `setDaemon(on: Boolean?)` も含みます）。
-- **逆向きはオーバーライドになりません (#3053):** 基底の `f(k: Int?)` に対する自前の `f(k: Int)` は、戻り値の型にかかわらずオーバーロードです。そのため、`Base` を通した `null` は基底のメソッドに届きます。以前は戻り値が参照型 (`String`) だと、アンボックスするブリッジ経由でオーバーライドになり、`Base` を通した `null` で例外が出ました。`override` を付けると **E0068** です。オーバーライドするなら、パラメータを `Int?` にしてください。オーバーロードのままにするなら `override` を外してください。
-- **`override` がなければ、今は W0030 で警告します:** `Base` を通した `b.f(1)` が、警告なしに自前のメソッドから基底のメソッドに変わったためです（`Up` → `Base`）。メッセージは `'f(Int)' does not override 'f(Int?): String' of Base ...` です。オーバーライドするなら、パラメータを `Int?` にしてください。オーバーロードのままにするなら、メソッドの名前を変えてください。
-- **既知の例外:** `A.f(Int)`、`B.f(Int?)`（`override`）、`C.f(Int): String`（`override`）という継承の連鎖は、まだブリッジでつながります。そのため、`B` を通した `null` はそこで例外を出すことがあります。
-- **W0029 を消すには:** 基底のメソッドを置き換えるつもりなら、`override` を付けてください。
-- **別のオーバーロードとして残すには:** メソッドの名前を変えてください（`decOrSkip(k: Int?)`）。`onion migrate` の規則はありません。基底のメソッドを置き換えるつもりだったかどうかは、書いた人にしか分かりません。
+- **警告だけで変わる場合:** 具象の `dec(k: Int)` の横にある `override` なしの `dec(k: Int?)` は、今もコンパイルできます。ただし `Base` を通した `b.dec(1)` は `Base.dec` を実行するようになります。これを示すのは **W0030** だけです。
+- **W0029 は廃止しました。** `--Wno W0029` と `--Wno unmarked-nullable-override` は W0030 を指します。
+- **変わらないもの:** Java の参照型パラメータは今も `?` を受け付けます（`equals(o: Object?)`）。総称型（ジェネリック型）の上位型は、型引数への橋渡しを今も行います（`G[JInteger].n(x: T)` に対する `n(x: Int)`）。
+- **直し方:** 基底のパラメータ型を書きます（`override def dec(k: Int)`）。本体にあるそのパラメータの `null` 検査は不要になるので、削除してください。
+- **`onion migrate` の規則はありません:** この修正は本体から見える型を変えます（`Int?` が `Int` になる）。機械的な書き換えではありません。E0068、E0037、W0030 が書くべきシグネチャを示します。
 
 ## プリミティブ型のパラメータは、ボックス型の抽象メソッドを実装しなくなりました
 
@@ -653,7 +660,7 @@ val i: I = new C; println(i.n(4))   // 以前: AbstractMethodError
 ```
 
 - **表示されるもの:** **E0037** `クラス C は抽象メソッド n(java.lang.Integer) を実装するか、...` と、`n(Int) はこのメソッドを実装しません。... 実装するには n(JInteger) と宣言してください。` です。
-- **これまでどおり動くもの:** 総称型の上位型（`n(x: T)` を持つ `G[JInteger]`）では、`n(x: Int)` にブリッジが作られます。`?` だけ違うパラメータ（`n(x: Int)` に対する `n(x: Int?)`）も実装になります。
+- **これまでどおり動くもの:** 総称型の上位型（`n(x: T)` を持つ `G[JInteger]`）では、`n(x: Int)` にブリッジが作られます。`?` だけ違うパラメータも、実装にはならなくなりました（上の節を参照）。
 - **直し方:** 上位型のパラメータ型を書いてください（`def n(x: JInteger)`）。ほかのコードが `Int` のメソッドを呼んでいるなら、並べて残してかまいません。
 - **`onion migrate` の規則はありません:** これに当たるプログラムは、上位型を通した呼び出しを一度も実行できていません。また、二つのメソッドのどちらを実行すべきかは、書いた人にしか分かりません。そのため、ヒントが正しい書き方を示します。
 
@@ -895,3 +902,99 @@ println(a())   // 以前: 200。現在: 100（a() を f の下に書いたとき
 - **今までどおり動くもの:** 呼び出し先より下にある名前付きの呼び出しと、位置引数だけの呼び出しです。
 - **`onion migrate` の規則はありません:** 黙って結果が変わる呼び出しは、以前の方法で解決しないと見つかりません。
   また、どの多重定義のつもりかは書いた人にしか分かりません。表に各書き換えを示します。
+
+## `onion.Sets` は削除されました。メソッドは Set に対して呼びます
+
+`Set` のメソッドは Onion で書かれるようになりました。Java のクラス `onion.Sets` はなくなりました（#3320）。
+
+```onion
+val u = Sets::union(a, b)              // 以前。現在: コンパイルエラー
+val u = a.union(b)                     // 現在
+```
+
+- **表示されるもの:** `Sets::` の呼び出しごとに、コンパイルエラーが出ます。
+- **直し方:** `Sets::name(a, ...)` を `a.name(...)` と書きます。レシーバのない呼び出しが三つあります。
+
+| 以前 | 現在 |
+|--------|-----|
+| `Sets::of(1, 2, 3)` | `Set::of(1, 2, 3)` または `[1, 2, 3].toSet()`（どちらも変更不可） |
+| `Sets::newSet[Int]()` | `new HashSet[Int]()`（挿入順を保つなら `new LinkedHashSet[Int]()`） |
+| `Sets::fromList(xs)` | `xs.toSet()`（変更不可。変更可能なコピーは `new LinkedHashSet[Int](xs)`） |
+
+- **変更不可の結果:** `a.union(b)`、`a.intersection(b)`、`a.difference(b)`、`a.toList()` は変更不可のコレクションを返します。これらの呼び出しは以前からそうでした。`Sets::` の形は変更可能なものを返していました。結果を変更したいときはコピーします: `new LinkedHashSet[Int](a.union(b))`。
+- **`null`:** `Sets::` は `null` の Set を空の Set として扱っていました。`null` に対するメソッド呼び出しは `NullPointerException` を投げます。
+- **`a.containsAll(b)` と `a.forEach(f)`** は、以前と同じく JDK 自身のメソッドです。
+- **`onion migrate` の規則はありません。**
+
+## `onion.Maps` は削除されました。メソッドは Map に対して呼びます
+
+`Map` のメソッドは Onion で書かれるようになりました。Java のクラス `onion.Maps` はなくなりました（#3320）。
+
+```onion
+val big = Maps::filter(m, (k: String, v: Int) -> v > 1)   // 以前。現在: コンパイルエラー
+val big = m.filter { k, v -> v > 1 }                      // 現在
+```
+
+- **表示されるもの:** `Maps::` の呼び出しごとに、コンパイルエラーが出ます。
+- **直し方:** `Maps::name(m, ...)` を `m.name(...)` と書きます。`Maps::groupBy(xs, f)` と `Maps::countBy(xs, f)` は `xs.groupBy(f)` と `xs.countBy(f)` と書きます。レシーバのない呼び出しが一つあります。
+
+| 以前 | 現在 |
+|--------|-----|
+| `Maps::newMap()` | 型を宣言した `[:]`: `val m: Map[String, Int] = [:]` |
+
+- **四つの呼び出しは、`Maps::` の形とは違うものを返します。** メソッド呼び出しそのものは変わっていません。以前からこの結果を返していました。
+
+| 以前 | 現在 | 違い |
+|--------|-----|------------|
+| `Maps::keys(m)` | `m.keys()` | 変更不可のリスト。以前は変更可能でした |
+| `Maps::mapValues(m, f)` | `m.mapValues(f)` | 変更不可の Map。以前は変更可能でした |
+| `Maps::groupBy(xs, f)` | `xs.groupBy(f)` | 変更不可の Map と変更不可のリスト。以前は変更可能でした |
+| `Maps::values(m)` | `m.values()` | `java.util.Map` の、Map に連動するビュー。以前は変更可能なリストでした |
+
+  結果を変更したいときはコピーします: `new LinkedHashMap[String, Int](m.mapValues(f))`、`new ArrayList[Int](m.values())`。
+- **`null`:** `Maps::` は `null` の Map やリストを空として扱っていました。`null` に対するメソッド呼び出しは `NullPointerException` を投げます。`merge` と `mergeWith` の引数が `null` のときも同じです。
+- **`m.getOrDefault(k, d)`、`m.values()`、`m.forEach(f)`** は、以前と同じく JDK 自身のメソッドです。
+- **`onion migrate` の規則はありません。**
+
+## `onion.Iterables` は削除されました。メソッドは値に対して呼びます
+
+`Iterable` のメソッドは Onion で書かれるようになりました。Java のクラス `onion.Iterables` はなくなりました（#3320）。
+
+```onion
+val evens = Iterables::filter(1..10, (x: Int) -> x % 2 == 0)   // 以前。現在: コンパイルエラー
+val evens = (1..10).filter { x -> x % 2 == 0 }                 // 現在
+```
+
+- **表示されるもの:** `Iterables::` の呼び出しごとに、コンパイルエラーが出ます。`foldl(xs, 0, f)`、`listOf(1, 2)`、`first(xs)` のようにクラス名を付けない呼び出しも同じです。`onion.Iterables` は既定の static インポート（何も書かなくても使える static メソッド）でした。
+- **直し方:** `Iterables::name(x, ...)` を `x.name(...)` と書きます。レシーバのない呼び出しが二つあります。
+
+| 以前 | 現在 |
+|--------|-----|
+| `Iterables::listOf(1, 2, 3)` | `[1, 2, 3]` |
+| `Iterables::newList(n)` | 型を宣言した `[]`: `val xs: List[Int] = []` |
+
+- **`List` に対する七つの呼び出しは、`Iterables::` の形とは違うものを返します。** メソッド呼び出しそのものは変わっていません。以前からこの結果を返していました。
+
+| 以前 | 現在 | 違い |
+|--------|-----|------------|
+| `Iterables::map(xs, f)` | `xs.map(f)` | 変更不可のリスト。以前は変更可能でした |
+| `Iterables::filter(xs, p)` | `xs.filter(p)` | 変更不可のリスト。以前は変更可能でした。`p` が `null` を返すと `NullPointerException` を投げます。以前は `false` 扱いでした |
+| `Iterables::reverse(xs)` | `xs.reverse()` | 変更不可のリスト。以前は変更可能でした |
+| `Iterables::take(xs, n)`、`Iterables::drop(xs, n)` | `xs.take(n)`、`xs.drop(n)` | 何も削らないときは `xs` そのもの。以前は常にコピーでした |
+| `Iterables::reduce(xs, init, f)` | `xs.reduce(init, f)` | `init` の型になります。以前は `Object` でした |
+| `Iterables::sort(xs, comparator)` | `xs.sortedBy { x -> key }` | `xs.sort(comparator)` は `java.util.List` のメソッドです。その場で並べ替え、何も返しません |
+
+  結果を変更したいときはコピーします: `new ArrayList[Int](xs.map(f))`、または `xs.toList()`。
+- **`map`、`filter`、`toList`、`foldl`、`exists`、`forAll`、`mapMap`、`xs.sort()`** は、メソッド呼び出しが以前返していたものを返します。変わった呼び出しが一つあります。Set クラス（`HashSet`、`TreeSet`）として宣言された値の `filter` は、`Set` のときと同じく `Set` を返します。以前は `List` を返していました。
+- **`null`:** `Iterables::toList(null)` は空のリストでした。`null` に対するメソッド呼び出しは `NullPointerException` を投げます。
+- **`onion migrate` の規則はありません。**
+
+## `sum` は要素型で返ります（#2760）
+
+| 以前 | 今 |
+|---|---|
+| `[1, 2, 4].sum()` は `7.0` | `7`（`Int`）。`Int` と `Long` はオーバーフローで `ArithmeticException` を投げます |
+| `Stats::sumInt(xs)`、`Stats::sumLong(ys)` | `Stats::sum(xs)`、`Stats::sum(ys)` |
+| `xs.sum()` を `Double` として使う | `(xs.sum() as Double)` |
+| `List[Short]` や `List[Number]` の `sum` | E0119。`xs.sumBy { x -> x.doubleValue() }` と書きます |
+

@@ -162,7 +162,7 @@ def entry(ts: Long, lv: LogLevel, src: Source, tr: String, msg: String): LogEntr
   new LogEntry(ts, lv, src, tr, msg)
 
 def makeLog(): List[Object] {
-  val e: List[Object] = Colls::mutableListOf()
+  val e: List[Object] = []
 
   // Trace A: successful auth + DB query
   e.add(entry(0L,   LogLevel::Info,  Source::Gateway,    "TRACE-A", "Request received: GET /api/users"))
@@ -217,7 +217,7 @@ def makeLog(): List[Object] {
 
 def buildTraceGroups(entries: List[Object]): List[Object] {
   val byTrace = entries.groupBy { e -> (e as LogEntry).traceId() }
-  val groups: List[Object] = Colls::mutableListOf()
+  val groups: List[Object] = []
   foreach (k, v) in byTrace {
     groups.add(new TraceGroup(k as String, v as List[Object]))
   }

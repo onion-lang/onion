@@ -229,19 +229,22 @@ println(usrName)   // E0002、userName を提案
 val xs = new ArrayLst[String]()   // E0003、ArrayList を提案
 ```
 
-`extension` ブロックの受け取り型（receiver type）は `class Box[T]`/`record R[T]` と違い、
-自前の `[T]` 型パラメータリストを持ちません。そのためここに書いた識別子は新しい型パラメータとして
-宣言されるのではなく、通常の型参照として解決されます:
+`extension` ブロックは、キーワードの直後で型パラメータを宣言します。そこで宣言していない
+型引数は、通常の型参照として解決されます:
 
 ```onion
-extension List[T] {               // E0003: T は型ではない（"List[T]" の綴り間違いではない）
-  def second: Object? = ...
+extension List[T] {               // E0003: T が宣言されていない
+  def second: T = this[1]
+}
+
+extension[T] List[T] {            // OK
+  def second: T = this[1]
 }
 ```
 
-診断には、本当に使える2つの選択肢を示すヒントが付きます: `extension List { ... }` は
-`List` のすべての具体化を対象にします（型消去ベース）。`extension List[Int] { ... }` は
-1つの具体的な型だけを対象にします。
+診断には、2つの書き方を示すヒントが付きます: `extension[T] List[T] { ... }` は
+すべての `List` を対象にします。`extension List[Int] { ... }` は1つの具体的な型だけを
+対象にします。
 
 ### `E0004` — フィールドが見つからない
 
@@ -1840,6 +1843,32 @@ public:
 対処: `this` と書いてください。`onion migrate <path>` は、指定したファイル中の `self` をすべて書き換えます。
 文字列の `#{...}` の中の `self` も対象です。
 
+### `E0118` — do ブロックの段がモナドの値ではない
+
+`do[M]` ブロックでは、`x <- e` の右辺と単独の文は、どれも `M` の値でなければなりません。
+段の型によらず、コードはこの一つです（以前は `void` なら E0040、それ以外の型なら E0005 でした）。
+
+```onion
+val r = do[Option] { x <- 42; yield x }   // E0118: 42 は Int で、Option ではない
+val s = do[Option] { x <- [1, 2]; yield x } // E0118: List は別のモナドで、Option ではない
+```
+
+別のモナドの値も E0118 です。一つの `do` ブロックは一つのモナドだけを扱います。
+
+対処: 値を包んでください（`x <- Option::some(42)`）。普通の値はブロックの外で `val` に束縛します。
+副作用は `yield` ブロックに書いてください: `yield { println(".."); x }`。
+
+### `E0119` — `sum` に要素型の `Numeric` インスタンスが必要
+
+`sum` が使えるのは、要素型に `Numeric` インスタンスがあるリストです。`Int`、`Long`、`Double`、`Float`、`BigInteger`、`BigDecimal` が該当します。ほかの要素型（`Short`、`Number`、自作の型）は E0119 です。以前は `instance` という名前の型が見つからない、という読めない形で報告していました。
+
+```onion
+val xs: List[Short] = [1 as Short]
+xs.sum()   // E0119: sum には Short の Numeric インスタンスが必要
+```
+
+直し方: `Double` で合計するなら `xs.sumBy { x -> x.doubleValue() }` と書きます。または `import { onion.typeclass.Numeric }` のあとに `instance Numeric[Short] { ... }` を宣言します。
+
 ### `E0058` — ラベルが見つからない
 
 ラベル付きの `break`/`continue` が、囲んでいるどのループにも束縛されていない
@@ -2031,8 +2060,10 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `W0026` | `--contracts runtime` が実行時に守らない契約の節がある。理由を示す（守られない節が黙って残ることはない） |
 | `W0027` | メソッドの契約は `@Trusted` により、検証されず信じられている。本体は検査されず、呼び出し側はそれを前提にする。使うたびに一覧される |
 | `W0028` | メソッドが `ensures` を破りうる。本体が節を偽にして終わる値をソルバーが見つけた |
-| `W0029` | `override` のないメソッドが、`?` だけ違う継承メソッドをオーバーライドしている（`Base.dec(k: Int)` に対する `dec(k: Int?)`）。基底型を通した呼び出しがこのメソッドを実行する。`override` を付けるか、別のメソッドとして残すなら名前を変える |
-| `W0030` | `override` のないメソッドが、`?` だけ違う継承メソッドのオーバーライドに見えるが、オーバーロードになっている（`Base.dec(k: Int?)` に対する `dec(k: Int)`）。基底型を通した呼び出しは基底のメソッドを実行する。オーバーライドするならパラメータを nullable（`Int?`）にし、別のメソッドとして残すなら名前を変える |
+| `W0030` | `override` のないメソッドが、継承した具象メソッドと `?` かボックス化だけ違う（`Base.dec(k: Int)` に対する `dec(k: Int?)`、またはその逆）。これは別のオーバーロードで、基底型を通した呼び出しは基底のメソッドを実行する。オーバーライドは基底のパラメータ型をそのまま使うので、その型で `override` を付ける（`override def dec(k: Int)`）か、別のメソッドとして残すなら名前を変える |
+| `W0031` | ワイルドカード import（`import { totally.nonexistent.pkg.* }`）の package に、JDK・クラスパス・ソースのどこにもクラスがありません。綴りを確認するか、jar をクラスパスに追加してください。 |
+| `W0032` | リテラルでない初期化式を持つトップレベル `val` をクラスが読み、ビルドに複数ファイルがあります。値は自分のファイルのスクリプトが走るときだけ設定されるため、別ファイルから入ると `0`/`null` を読みます。クラスの `static val` に移してください。 |
+| `W0033` | 関数型を型の位置で `Function1[A, B]`（`Function0[R]`、`Function2[A, B, R]` なども）と書いています。`A -> B`、`() -> R`、`(A, B) -> R` と同じ型です。矢印の形で書いてください。`onion migrate` がすべての箇所を書き換えます。`onion.Function1[...]` のような修飾名や `import` では報告しません。 |
 
 ## 診断コード一覧
 
@@ -2153,6 +2184,8 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `E0115` | `super.…(...)` calls an abstract method of … |
 | `E0116` | class … inherits a default …(…) from each of …, and none of them overrides the others |
 | `E0117` | `self` is retired; write `this` |
+| `E0118` | the right side of `<-` (or a statement) in a do block must be a value of the monad, but this one is … |
+| `E0119` | `sum` needs a `Numeric` instance for the element type: Int, Long, Double, Float, BigInteger and BigDecimal work; write `xs.sumBy { x -> x.doubleValue() }` for others |
 
 ## 関連項目
 

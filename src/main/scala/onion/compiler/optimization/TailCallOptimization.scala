@@ -758,7 +758,7 @@ class TailCallOptimization(config: CompilerConfig)
     // of the arguments before it, which the multi-argument path below holds in temps.
     val newArgs: Array[Term] = callArgs.zipWithIndex.map {
       case (d: DefaultArgument, i) =>
-        val receiver = if (Modifier.isStatic(d.method.modifier)) null else new This(d.method.classType)
+        val receiver = if (Modifier.isStatic(d.method.modifier)) null else new This(d.method.affiliation)
         val earlier = Array.tabulate[Term](i)(j => new RefLocal(null, 0, slots.tempVarOffset + j, slots.paramTypes(j)))
         d.invocation(receiver, earlier)
       case (arg, _) => arg

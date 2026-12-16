@@ -168,6 +168,14 @@ final class HistoryWritePass(typing: Typing, builtType: String => Option[onion.c
           // The syntax accepts `n = n + 1` under `>=`, but it can overflow: the solver is given the
           // inherited body too, as it is for a method the class declares itself (#2787). A method
           // reached through `super` is not replayed: the replay would run the override.
+          // Through `super` nothing proves it, so say so: the raise can wrap, and the override that
+          // only calls `super.inc()` is how E0112's own advice reads (#2960).
+          if (caller.nonEmpty && mine.nonEmpty && mine.forall(_.kind != Other) && intFieldNames(chain).contains(field)) {
+            val w = mine.head
+            val (c, cm) = caller.get
+            unchecked += Unchecked(file, owner, m, field, Some(s"$field $op old($field)"), line = lineOf(w.node),
+              fieldType = None, reason = Some(("super", s"$c.$cm")), at = w.node.location, via = via.name)
+          }
           if (caller.isEmpty && mine.nonEmpty && mine.forall(_.kind != Other) && collected != null && intFieldNames(chain).contains(field)) {
             val callees = chain.reverse.flatMap(methodsOf).map(x => x.name -> x).toMap
             HistoryProver.prove(m, field, op, intFieldNames(chain), chain.flatMap(_.invariants), callees, builtCallees(m)) match {
@@ -185,8 +193,19 @@ final class HistoryWritePass(typing: Typing, builtType: String => Option[onion.c
           c <- conjuncts(h) if fieldRelations(c, fields).isEmpty
           named = namesIn(c).filter(f => fields.contains(f) && fieldOwner(from, f) == fieldOwner(owner, f))
           if named.nonEmpty || callsAny(c, fields)
-          w <- writes.find(w => named.exists(w.ofField(m, _)))
-        } unchecked += Unchecked(file, owner, m, w.field, None, line = lineOf(h), fieldType = None, at = w.node.location)
+          // A history over method calls (`snap >= old(snap)`) names no field, so any write may break it (#3238).
+          w <- writes.find(w => if (named.isEmpty) fields.contains(w.field) else named.exists(w.ofField(m, _)))
+        } unchecked += {
+          // Such a history has the checked form already; what is missing is that `cls` inherits `m` (#3238).
+          if (named.isEmpty) {
+            val reason = caller match {
+              case Some((cn, cm)) => ("super", s"$cn.$cm")
+              case None           => ("inherited", cls.name)
+            }
+            Unchecked(file, owner, m, w.field, Some(onion.compiler.contracts.ExpressionText.of(c)), line = lineOf(h),
+              fieldType = None, reason = Some(reason), at = w.node.location, via = via.name)
+          } else Unchecked(file, owner, m, w.field, None, line = lineOf(h), fieldType = None, at = w.node.location)
+        }
       }
     }
   }
@@ -272,7 +291,7 @@ final class HistoryWritePass(typing: Typing, builtType: String => Option[onion.c
   /**
    * Whether `sub` may override `base`: the same name and arity, and no parameter whose erased JVM
    * type differs from `base`'s (#2786). `dec(k: Long)` is an overload of `dec(k: Int)`, as E0068
-   * already says. A parameter that is a type variable, or a primitive against its box, could still
+   * already says. A parameter that is a type variable could still
    * match, so it counts as overriding, as it did before; without typed declarations, so does any
    * same-arity method.
    */
@@ -284,12 +303,10 @@ final class HistoryWritePass(typing: Typing, builtType: String => Option[onion.c
       case a: TypedAST.ArrayType => hasVariable(a.component)
       case _ => false
     }
-    def boxes(p: TypedAST.Type, c: TypedAST.Type): Boolean = (p, c) match {
-      case (b: TypedAST.BasicType, k: TypedAST.ClassType) => onion.compiler.toolbox.Boxing.boxedClassName(b).contains(k.name)
-      case _ => false
-    }
+    // `dec(Int)` beside an inherited `dec(JInteger)` is an overload, not an override: two JVM
+    // methods that never run through each other, so the inherited one stays reachable (#2897).
     def sameSlot(a: TypedAST.Type, b: TypedAST.Type): Boolean =
-      hasVariable(a) || hasVariable(b) || boxes(a, b) || boxes(b, a) ||
+      hasVariable(a) || hasVariable(b) ||
         onion.compiler.generics.Erasure.asmType(a).getDescriptor == onion.compiler.generics.Erasure.asmType(b).getDescriptor
     sub.name == base.name && sub.args.size == base.args.size && ((typedOf(sub), typedOf(base)) match {
       case (Some(s: TypedAST.Method), Some(b: TypedAST.Method)) if s.arguments.length == b.arguments.length =>

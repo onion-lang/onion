@@ -57,9 +57,9 @@ PSEUDO_KEYWORDS = ("self", "super", "this")
 #: Classes reachable without an import, worth marking as library rather than user code.
 BUILTIN_CLASSES = (
     "Archive", "Args", "Assert", "Cli", "Codec", "Colls", "Config", "Csv", "DateTime",
-    "Defect", "Files", "Format", "Future", "Hash", "Http", "IO", "Iterables", "Json",
-    "Maps", "Option", "Outcome", "Proc", "Rand", "Range", "Regex", "Residue", "Result",
-    "Sets", "Shape", "Stats", "Strings", "Text", "Timing", "View", "Yaml",
+    "Defect", "Files", "Format", "Future", "Hash", "Http", "IO", "Json",
+    "Option", "Outcome", "Proc", "Rand", "Range", "Regex", "Residue", "Result",
+    "Shape", "Stats", "Strings", "Text", "Timing", "Yaml",
 )
 
 

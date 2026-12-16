@@ -111,7 +111,7 @@ private[compiler] final class InstanceMethodCallSupport(
     // among accessible members only, so retry without the inaccessible ones (#2818); when
     // nothing else applies the E0013 below stays.
     val methods0 =
-      if (methods00.length == 1 && !MemberAccess.isMemberAccessible(methods00(0), bodyContext.definition)) {
+      if (methods00.nonEmpty && methods00.exists(m => !MemberAccess.isMemberAccessible(m, bodyContext.definition))) {
         val accessible = MethodResolution.findMethods(targetType, name, params0, bodyContext.table,
           m => MemberAccess.isMemberAccessible(m, bodyContext.definition))
         if (accessible.length > 0) accessible else methods00
@@ -129,6 +129,14 @@ private[compiler] final class InstanceMethodCallSupport(
             if (remethods.length > 0) (newParams, remethods) else (params0, methods0)
           case None => (params0, methods0)
         }
+      else if (methods0.length == 1 && calls.hasMalleableArgs(node.args))
+        // `f(List[T])` / `f(Object)` with `Collections::emptyList()`: the factory's element type is
+        // unpinned, so only `f(Object)` applies. Java pins it from the slot and takes `f(List)` (#2841).
+        calls.retypeArgumentsForOverloads(targetType, name, node.args, params0, context, calls.isInstanceMethod, target.`type`,
+          (ps, c) => { val r = MethodResolution.findMethods(targetType, name, ps, bodyContext.table); r.length == 1 && (r(0) eq c) && (c ne methods0(0)) }) match {
+          case Some(newParams) => (newParams, MethodResolution.findMethods(targetType, name, newParams, bodyContext.table))
+          case None => (params0, methods0)
+        }
       else (params0, methods0)
 
     if (methods.length == 0) {
@@ -142,7 +150,7 @@ private[compiler] final class InstanceMethodCallSupport(
         // typed closure (`{ (n: Int) -> ... }`) reaches the extension lookup
         // rather than disappearing into the bidirectional re-inference path.
         // For reference receivers (e.g. List), bidirectional inference is
-        // left in charge: it resolves overloads like Colls.map vs Iterables.map
+        // left in charge: it resolves overloads like Colls.map vs the prelude's Iterable map
         // that would incorrectly surface as ambiguous if tried with typed params.
         if (target.`type`.isBasicType) {
           val ext = fallback.tryExtensionMethodCall(node, target, targetType, params, context, expected, reportIfNotFound = false)
@@ -217,7 +225,11 @@ private[compiler] final class InstanceMethodCallSupport(
     val candidates = new JTreeSet[Method](new MethodComparator)
     calls.collectMethodsMatching(targetType, node.name, candidates, calls.isInstanceMethod)
     if (candidates.isEmpty) {
-      calls.reportMethodNotFound(node, targetType, node.name, Array[Type]())
+      fallback.tryExtensionMethodCallWithNamedArgs(node, target, targetType, context, expected) match {
+        case Some(result) => return result
+        case None =>
+      }
+      calls.reportMethodNotFound(node, targetType, node.name, Array[Type](), argDisplay = calls.untypedArgumentDisplay(node.args, null))
       return None
     }
 
@@ -232,7 +244,7 @@ private[compiler] final class InstanceMethodCallSupport(
           case Some(named) =>
             bodyContext.report(UNKNOWN_PARAMETER_NAME, named, named.name,
               ArgumentHelpers.parameterNameCandidates(candidates.asScala))
-          case None => calls.reportMethodNotFound(node, targetType, node.name, Array[Type]())
+          case None => calls.reportMethodNotFound(node, targetType, node.name, Array[Type](), argDisplay = calls.untypedArgumentDisplay(node.args, pretyped))
         }
         None
       case CandidateSelection.Ambiguous(first, second) =>

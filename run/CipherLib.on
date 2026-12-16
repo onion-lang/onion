@@ -139,7 +139,7 @@ def letterFrequency(text: String): Map[String, Int] {
 
 def topNFreq(freq: Map[String, Int], n: Int): String {
   // Collect letter keys, sort by descending count using sortedBy with negation
-  val letters: List[String] = Colls::toList(freq.keySet())
+  val letters: List[String] = freq.keySet().toList
   val sorted = letters.sortedBy { letter ->
     val cnt = freq.get(letter) as Int?
     if cnt == null { 0 } else { -(cnt) }

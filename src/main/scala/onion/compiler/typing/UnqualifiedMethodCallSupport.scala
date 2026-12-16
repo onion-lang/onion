@@ -120,7 +120,7 @@ private[compiler] final class UnqualifiedMethodCallSupport(
     // The most specific overload can be an inherited private one; like `this.f(..)` (#2818),
     // resolve among the accessible members first, so E0013 stays only when nothing else applies.
     val methods0 =
-      if (methods00.length == 1 && !MemberAccess.isMemberAccessible(methods00(0), targetType)) {
+      if (methods00.nonEmpty && methods00.exists(m => !MemberAccess.isMemberAccessible(m, targetType))) {
         val accessible = MethodResolution.findMethods(targetType, node.name, params0, bodyContext.table,
           m => MemberAccess.isMemberAccessible(m, targetType))
         if (accessible.length > 0) accessible else methods00
@@ -143,7 +143,17 @@ private[compiler] final class UnqualifiedMethodCallSupport(
             if (remethods.length > 0) (newParams, remethods) else (newParams, methods0)
           case None => (params0, methods0)
         }
-      } else (params0, methods0)
+      } else if (methods0.length == 1 && hasMalleable)
+        // `f(List[T])` / `f(Object)` with `Collections::emptyList()`, as `c.f(..)` does (#3307, #2841).
+        calls.retypeArgumentsForOverloads(targetType, node.name, node.args, params0, context, _ => true, null,
+          (ps, c) => (c ne methods0(0)) && {
+            val r = MethodResolution.findMethods(targetType, node.name, ps, bodyContext.table)
+            r.length == 1 && (r(0) eq c)
+          }) match {
+          case Some(newParams) => (newParams, MethodResolution.findMethods(targetType, node.name, newParams, bodyContext.table))
+          case None => (params0, methods0)
+        }
+      else (params0, methods0)
 
     // A method of the enclosing class comes before a same-named local, as on the
     // untyped-lambda path: when the class declares the callee and a closure is passed,
@@ -200,6 +210,9 @@ private[compiler] final class UnqualifiedMethodCallSupport(
       // JVM rejects it at run time (IllegalAccessError). `this.f(..)`, named arguments and
       // a trailing lambda already say E0013; the bare positional call does too (#3012).
       if (!MemberAccess.isMemberAccessible(method, targetType)) {
+        // A top-level function of the same name is the only one in reach (#3160).
+        val topLevel = resolveTopLevelStaticCall(node, params, context, expected)
+        if (topLevel.isDefined) return topLevel
         bodyContext.report(SemanticError.METHOD_NOT_ACCESSIBLE, node, method.affiliation, method.name, method.arguments, targetType)
         return None
       }
@@ -253,11 +266,12 @@ private[compiler] final class UnqualifiedMethodCallSupport(
     else {
       val local = context.lookup(node.name)
       if (local == null) None
-      else local.tp match {
+      else context.getEffectiveType(node.name) match {
         case targetType: ObjectType if targetType.methods("call").nonEmpty =>
           context.recordUsage(node.name)
+          val ref: Term = if (targetType != local.tp) new AsInstanceOf(new RefLocal(local), targetType) else new RefLocal(local)
           Some(fallback.typeCallWithBidirectionalInferenceCore(
-            node, "call", node.args, Nil, new RefLocal(local), targetType, context, expected, untypedClosureIndices
+            node, "call", node.args, Nil, ref, targetType, context, expected, untypedClosureIndices
           ))
         case nullable: NullableType if (nullable.innerType match {
               case o: ObjectType => o.methods("call").nonEmpty
@@ -452,21 +466,37 @@ private[compiler] final class UnqualifiedMethodCallSupport(
     params: Array[Term],
     context: LocalContext,
     expected: Type
-  ): Option[Term] =
-    bodyContext.topLevelClass match {
+  ): Option[Term] = {
+    def call(top: ClassType, method: Method): Option[Term] = {
+      val classSubst: scala.collection.immutable.Map[String, Type] = scala.collection.immutable.Map.empty
+      calls.buildResolvedCall(node, method, params, node.typeArgs, classSubst, expected, context)(
+        expectedArgs => calls.prepareCallParams(node, node.args, method, params, expectedArgs),
+        finalParams => new CallStatic(top, method, finalParams)
+      )
+    }
+    def staticMethodsOf(top: ClassType): Array[Method] =
+      MethodResolution.findMethods(top, node.name, params, bodyContext.table).filter(m => (m.modifier & AST.M_STATIC) != 0)
+    val own = bodyContext.topLevelClass match {
       case Some(top) if !(top eq bodyContext.definition) =>
-        val methods = MethodResolution.findMethods(top, node.name, params, bodyContext.table)
-          .filter(m => (m.modifier & AST.M_STATIC) != 0)
-        if (methods.length == 1) {
-          val method = methods(0)
-          val classSubst: scala.collection.immutable.Map[String, Type] = scala.collection.immutable.Map.empty
-          calls.buildResolvedCall(node, method, params, node.typeArgs, classSubst, expected, context)(
-            expectedArgs => calls.prepareCallParams(node, node.args, method, params, expectedArgs),
-            finalParams => new CallStatic(top, method, finalParams)
-          )
-        } else None
+        val methods = staticMethodsOf(top)
+        if (methods.length == 1) Some(call(top, methods(0))) else None
       case _ => None
     }
+    own match {
+      case Some(result) => result
+      case None =>
+        // A top-level `def` of another source file is in reach too, when exactly one file declares
+        // a function that applies: the file's own function always comes first (#1931).
+        val found = bodyContext.otherTopLevelClasses.flatMap { top =>
+          val methods = staticMethodsOf(top).filter(m => MemberAccess.isMemberAccessible(m, bodyContext.definition))
+          if (methods.length == 1) List((top, methods(0))) else Nil
+        }
+        found match {
+          case List((top, method)) => call(top, method)
+          case _ => None
+        }
+    }
+  }
 
   /**
    * `old(e)` in a contract. It is allowed in a postcondition and in a history; elsewhere it is
@@ -512,12 +542,19 @@ private[compiler] final class UnqualifiedMethodCallSupport(
       recordCopy match { case Some(result) => return result; case None => }
     }
 
-    val candidates = new JTreeSet[Method](new MethodComparator)
-    calls.collectMethodsMatching(targetType, node.name, candidates, _ => true)
-    if (candidates.isEmpty) {
+    val allCandidates = new JTreeSet[Method](new MethodComparator)
+    calls.collectMethodsMatching(targetType, node.name, allCandidates, _ => true)
+    if (allCandidates.isEmpty) {
       calls.reportMethodNotFound(node, targetType, node.name, Array[Type]())
       return None
     }
+    // An inaccessible (inherited private) overload never wins over an accessible one, so
+    // select among the accessible ones when there are any (#3160).
+    val candidates =
+      val reachable = new JTreeSet[Method](new MethodComparator)
+      allCandidates.asScala.foreach(m =>
+        if (MemberAccess.isMemberAccessible(m, targetType) && MemberAccess.isMemberAccessible(m, bodyContext.definition)) reachable.add(m))
+      if (reachable.isEmpty) allCandidates else reachable
 
     val pretyped = new java.util.IdentityHashMap[AST.Expression, Term]()
     val selection = overloadSupport.selectNamedArgumentMethod(candidates, node.args, context, selfClassSubstitution(_), pretyped) match {

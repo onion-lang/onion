@@ -283,4 +283,48 @@ class ConstructorVarargsSpec extends AbstractShellSpec {
       assert(Shell.Success("14,9,10") == result)
     }
   }
+
+  describe("A varargs parent constructor (#3006)") {
+    it("takes spread arguments through extends, as new does") {
+      val result = run(
+        """
+          |class V[T] {
+          |public:
+          |  val n: Int
+          |  def this(xs: T...) { this.n = xs.length }
+          |}
+          |class W {
+          |public:
+          |  val n: Int
+          |  def this(tag: String, xs: Int...) { this.n = xs.length * 10 + xs[0] }
+          |}
+          |class P(s: String) extends V[String](s, s)
+          |class S[T](t: T) extends V[T](t, t, t)
+          |class Q(u: Int) extends W("t", u, 5)
+          |class Test {
+          |public:
+          |  static def main(args: String[]): String {
+          |    return new P("a").n + "," + new S[String]("b").n + "," + new Q(4).n + "," + new V[String]("a", "b").n
+          |  }
+          |}
+          |""", "SuperCtorVarargs.on")
+      assert(Shell.Success("2,3,24,2") == result)
+    }
+
+    it("still rejects an argument that does not fit the element type") {
+      val result = run(
+        """
+          |class V[T] {
+          |public:
+          |  def this(xs: T...) { }
+          |}
+          |class P(u: Int) extends V[String]("a", u)
+          |class Test {
+          |public:
+          |  static def main(args: String[]): String = "x"
+          |}
+          |""", "SuperCtorVarargsBad.on")
+      assert(Shell.Failure(-1) == result)
+    }
+  }
 }

@@ -133,7 +133,7 @@ def makeScorecards(): List[Object] {
   val macaron  = new Dish("Matcha Macaron Tower",  "DESSERT")
   val ceviche  = new Dish("Tiger Milk Ceviche",    "APPETIZER")
 
-  val cards: List[Object] = Colls::mutableListOf()
+  val cards: List[Object] = []
   cards.add(new ScoreCard(alice,   ramen,    "Judge A",  9, 8, 9, 8))
   cards.add(new ScoreCard(alice,   ramen,    "Judge B",  8, 9, 8, 9))
   cards.add(new ScoreCard(alice,   ramen,    "Judge C",  9, 8, 7, 8))
@@ -162,7 +162,7 @@ def makeScorecards(): List[Object] {
 
 def computeRankings(cards: List[Object]): List[Object] {
   val byContestant = cards.groupBy { sc -> (sc as ScoreCard).contestant().name() }
-  val unsorted: List[Object] = Colls::mutableListOf()
+  val unsorted: List[Object] = []
 
   foreach (cname, scorecards) in byContestant {
     val cardList = scorecards as List[Object]
@@ -183,7 +183,7 @@ def computeRankings(cards: List[Object]): List[Object] {
   }
 
   val sorted = unsorted.sortedByDescending { r -> (r as ContestantSummary).avgScore() }
-  val ranked: List[Object] = Colls::mutableListOf()
+  val ranked: List[Object] = []
   var rank = 1
   foreach r: Object in sorted {
     val cs = r as ContestantSummary

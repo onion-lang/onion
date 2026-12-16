@@ -443,7 +443,7 @@ def runSearch(text: String, patterns: List[String]): void {
                  else { "found " + cnt + " time(s) at " +
                         pos.map { p -> "" + (p as Int) }.fold("") { acc, s -> if acc == "" { s as String } else { (acc as String) + ", " + (s as String) } }
                       }
-    IO::println("  pattern #{'"'}#{pat}#{'"'}: #{posStr}")
+    IO::println("  pattern \"#{pat}\": #{posStr}")
   }
 }
 
@@ -475,7 +475,7 @@ foreach i: Int in 0..<pairA.size {
   val s2 = pairB[i] as String
   val lcs = longestCommonSubstring(s1, s2)
   val lcsStr = if lcs.length() == 0 { "(none)" } else { '"' + lcs + '"' }
-  IO::println("  LCS(#{'"'}#{s1}#{'"'}, #{'"'}#{s2}#{'"'}) = #{lcsStr}")
+  IO::println("  LCS(\"#{s1}\", \"#{s2}\") = #{lcsStr}")
 }
 
 // 5) Repeating pattern detection
@@ -491,7 +491,7 @@ foreach t: String in texts {
   val cnt = sa.distinctSubstringCount()
   val lrs = sa.longestRepeatedSubstring()
   val lrsStr = if lrs != null { '"' + lrs + '"' } else { "(none)" }
-  IO::println("  #{'"'}#{t}#{'"'}: #{cnt} distinct, LRS=#{lrsStr}")
+  IO::println("  \"#{t}\": #{cnt} distinct, LRS=#{lrsStr}")
 }
 
 // 6) Interface polymorphism: SuffixArray vs NaiveSearcher
@@ -507,7 +507,7 @@ foreach searcher: StringSearcher in searchers {
   IO::println("  " + name + ":")
   foreach p: String in targetPatterns {
     val cnt = searcher.count(p)
-    IO::println("    count(#{'"'}#{p}#{'"'}) = #{cnt}")
+    IO::println("    count(\"#{p}\") = #{cnt}")
   }
   val lrs = searcher.longestRepeated()
   val lrsStr = if lrs != null { '"' + lrs + '"' } else { "(none)" }
@@ -553,7 +553,7 @@ section("Frequency analysis: 'aababcababc'")
 val freq = frequencyAnalysis("aababcababc", 2)
 val top = freq.filter { e -> (e as FreqEntry).count() <= 10 }
 foreach entry: FreqEntry in top {
-  IO::println("  #{'"'}#{entry.word()}#{'"'} x#{entry.count()}")
+  IO::println("  \"#{entry.word()}\" x#{entry.count()}")
 }
 
 IO::println("")

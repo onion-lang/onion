@@ -100,6 +100,10 @@ private[compiler] final class DeclarationBodySupport(
           declaration match {
             case Some(m: MethodDefinition) =>
               m.defaultsHeldBackBy = roots; m.defaultsHeldBackVia = via; m.defaultsOmittableFrom = omittableFrom
+              // A call above it may still name its parameters (#3261); the defaults come later.
+              if m.arguments.length == args.length && !m.argumentsWithDefaults.exists(_.defaultValue.isDefined) then
+                m.setArgumentsWithDefaults(
+                  args.zipWithIndex.map { case (arg, i) => TypedAST.MethodArgument(arg.name, m.arguments(i), None) }.toArray)
             case Some(c: ConstructorDefinition) =>
               c.defaultsHeldBackBy = roots; c.defaultsHeldBackVia = via; c.defaultsOmittableFrom = omittableFrom
             case _ =>
@@ -138,15 +142,20 @@ private[compiler] final class DeclarationBodySupport(
       case node: AST.InterfaceDeclaration =>
         methodJobs(node, typeParams(node), node.methods)
       case node: AST.ExtensionDeclaration =>
-        node.methods.flatMap { m =>
-          job(m.name, m.args) {
-            typing.kernelNodeOf[ClassDefinition](node).foreach { definition =>
-              unitContext.currentDefinition = definition
-              typing.find(definition.name).foreach(unitContext.currentMapper = _)
-              typing.mapFromExtensionReceiver(node.receiverType).foreach { receiverType =>
-                methodBodySupport.predefineExtensionDefaults(m, receiverType, definition)
-              }
+        def inExtension(body: (Type, ClassDefinition) => Unit): Unit =
+          typing.kernelNodeOf[ClassDefinition](node).foreach { definition =>
+            unitContext.currentDefinition = definition
+            typing.find(definition.name).foreach(unitContext.currentMapper = _)
+            typing.openTypeParams(unitContext.currentTypeParams ++ typeParams(node)) {
+              typing.mapFromExtensionReceiver(node.receiverType).foreach(body(_, definition))
             }
+          }
+        node.methods.flatMap { m =>
+          // A named call above the block needs the parameter names before any body is typed (#3248).
+          if (!m.args.exists(_.defaultValue != null))
+            methodBodySupport.predefineExtensionParameterNames(m)
+          job(m.name, m.args) {
+            inExtension((receiverType, definition) => methodBodySupport.predefineExtensionDefaults(m, receiverType, definition))
           }
         }
       case node: AST.FunctionDeclaration if node.block != null =>
@@ -317,9 +326,11 @@ private[compiler] final class DeclarationBodySupport(
     unitContext.currentDefinition = definition
     typing.find(definition.name).foreach(unitContext.currentMapper = _)
 
-    typing.mapFromExtensionReceiver(node.receiverType).foreach { receiverType =>
-      for (methodNode <- node.methods) {
-        methodBodySupport.processExtensionMethodDeclaration(methodNode, receiverType, definition)
+    typing.openTypeParams(unitContext.currentTypeParams ++ typing.declaredTypeParams_.getOrElse(node, Seq())) {
+      typing.mapFromExtensionReceiver(node.receiverType).foreach { receiverType =>
+        for (methodNode <- node.methods) {
+          methodBodySupport.processExtensionMethodDeclaration(methodNode, receiverType, definition)
+        }
       }
     }
   }

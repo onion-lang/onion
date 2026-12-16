@@ -138,7 +138,9 @@ class SemanticErrorReporter(threshold: Int) {
     val targetType = items(0).asInstanceOf[TypedAST.Type]
     val name = asString(items(1))
     val argTypes = asTypeArray(items(2))
-    val args = typeNames(argTypes)
+    // Set only where the arguments were not all typed (a lambda or named argument, #3538):
+    // the display form of the argument list; `argTypes` is then empty and drives no hint.
+    val args = if (items.length > 10 && items(10) != null) asString(items(10)) else typeNames(argTypes)
     // Set only by an actually-unqualified call (UnqualifiedMethodCallSupport); every
     // other report site omits it, defaulting to false -- see FormerDefaultImportLookup.
     val isUnqualifiedCall = items.length > 3 && items(3) == java.lang.Boolean.TRUE
@@ -182,9 +184,17 @@ class SemanticErrorReporter(threshold: Int) {
         // name. Ahead of the same-name branch, which would otherwise answer `s.format(3)` with
         // the static `String.format` an instance call cannot reach.
         Some(format(message("suggestion.didYouMean"), Seq(ForeignStringNames(name))))
+      } else if (!calledStatically && argTypes.isEmpty && ForeignExitCodeNames.contains(name) && isProcResultType(targetType)) {
+        // `Proc.Result`'s exit code is `status()`; Kotlin/Node say `exitCode`, Java `exitValue`,
+        // Python `returncode`, Ruby `exitstatus`. Name similarity reaches none of them (#3554).
+        Some(format(message("suggestion.didYouMean"), Seq("status")))
+      } else if (!calledStatically && foreignMemberName(targetType, name).isDefined) {
+        // Java's `BlockingQueue`/`ExecutorService` names on `Concurrent`'s channel and pool:
+        // similarity answered `take()` with `size` and `shutdown()` with nothing (#3556).
+        Some(format(message("suggestion.didYouMean"), Seq(foreignMemberName(targetType, name).get)))
       } else if (sameName.nonEmpty) {
         val signatures = sameName.take(3).map { m =>
-          s"${m.name}(${m.arguments.map(typeName).mkString(", ")})"
+          s"${m.name}(${shownArguments(m).map(typeName).mkString(", ")})"
         }
         // A sibling whose name extends this one and takes these very arguments
         // (`Csv::stringify(mapRows)` -> `stringifyWithHeader`) is the likelier fix.
@@ -199,12 +209,12 @@ class SemanticErrorReporter(threshold: Int) {
           case _ => None
         sibling match
           case Some(m) =>
-            Some(format(message("suggestion.didYouMean"), Seq(s"${m.name}(${m.arguments.map(typeName).mkString(", ")})")))
+            Some(format(message("suggestion.didYouMean"), Seq(s"${m.name}(${shownArguments(m).map(typeName).mkString(", ")})")))
           case None =>
             Some(format(message("error.suggestion.candidates"), Seq(signatures.mkString(", "))))
       } else if (extensionReceiverCandidates.nonEmpty) {
         val signatures = extensionReceiverCandidates.take(3).map { m =>
-          s"this.${m.name}(${m.arguments.map(typeName).mkString(", ")})"
+          s"this.${m.name}(${shownArguments(m).map(typeName).mkString(", ")})"
         }
         Some(format(message("error.suggestion.candidates"), Seq(signatures.mkString(", "))))
       } else if (name == "f" && args == "String") {
@@ -246,13 +256,14 @@ class SemanticErrorReporter(threshold: Int) {
         // private `lock`) is excluded: pointing at it would just trade this
         // error for an equally unhelpful FIELD_NOT_ACCESSIBLE.
         Some(format(message("suggestion.fieldNotMethod"), Seq(name)))
-      } else if (isUnqualifiedCall && FormerDefaultImportLookup.find(name, argTypes.length).isDefined) {
+      } else if (isUnqualifiedCall && FormerDefaultImportLookup.find(name, argTypes).isDefined) {
         // A bare call to a method that used to be default-imported (v0.10 narrowed the
         // set to pure classes -- CLAUDE.md's own migration note). Restricted to
         // genuinely unqualified calls: at that report site every other resolution path
         // (current class, top-level functions, static imports, callable values) has
-        // already failed, so a name+arity match here can only be this stdlib method.
-        val className = FormerDefaultImportLookup.find(name, argTypes.length).get
+        // already failed. Only when an overload takes these argument types (#3163), so the
+        // qualified call the hint names does not fail again.
+        val className = FormerDefaultImportLookup.find(name, argTypes).get
         Some(format(message("suggestion.stdlibNoLongerDefaultImported"), Seq(className, name)))
       } else if (isUnqualifiedCall && NotDefaultImportedLookup.find(name, argTypes).isDefined) {
         // `sum(xs)`, `sha256(s)`: pure helpers that were never default-imported (#2723).
@@ -267,7 +278,7 @@ class SemanticErrorReporter(threshold: Int) {
         Some(format(message("suggestion.didYouMean"), Seq(ForeignCollectionNames(name))))
       } else if (name == "fold") {
         // `List` has the pipeline method `fold` (onion.Colls::fold(List, ...)), but every
-        // other Iterable (Map::values(), a Set, ...) only has `foldl` (onion.Iterables::
+        // other Iterable (Map::values(), a Set, ...) only has `foldl` (the prelude's Iterable
         // foldl) -- the one pipeline method where map/filter's List-and-Iterable symmetry
         // breaks (#2053). Reaching METHOD_NOT_FOUND for "fold" already means it isn't
         // resolvable on this receiver, so a bare name-similarity guess would otherwise
@@ -303,17 +314,29 @@ class SemanticErrorReporter(threshold: Int) {
       case None => withHexDigitB
     // `Proc::run(cmd)` with `cmd: List[String]` and `run(String...)`: the list is the only
     // thing missing an array, so show the call that works (#2773).
-    val listForVarargs: Option[TypedAST.ArrayType] =
+    val listForVarargs: Option[(TypedAST.Method, TypedAST.ArrayType)] =
       sameName.iterator.filter(m => m.isVararg && m.argumentCount == argTypes.length).flatMap { m =>
         (m.arguments.last, argTypes.last) match
           case (arr: TypedAST.ArrayType, actual) if arr.dimension == 1 && !arr.component.isBasicType && actual != null &&
               isListType(actual match { case n: TypedAST.NullableType => n.innerType; case o => o }) &&
               listElementsFit(actual, arr) && snippetCompiles(actual, arr) &&
-              m.arguments.init.zip(argTypes.init).forall { case (p, a) => argPassable(p, a) } => Some(arr)
+              m.arguments.init.zip(argTypes.init).forall { case (p, a) => argPassable(p, a) } => Some((m, arr))
           case _ => None
       }.nextOption()
     val withListHint = listForVarargs match
-      case Some(arr) =>
+      case Some((vm, arr)) =>
+        // The list hint's other arguments are checked without nullability, so one that is
+        // `T?` for a `T` parameter would be the next error, with no hint of its own (#3125).
+        val withNullable = nullableArg.map(Some(_)).getOrElse(
+          vm.arguments.init.indices.find { i =>
+            val p = vm.arguments(i)
+            argTypes(i) != null && argTypes(i).isNullable && !p.isNullable && !p.isInstanceOf[TypedAST.TypeVariableType]
+          }.map(i => (i, vm.arguments(i), argTypes(i)))
+        ) match
+          case Some((i, param, arg)) =>
+            val hint = format(message("suggestion.nullableArgument"), Seq((i + 1).toString, typeName(arg), typeName(param)))
+            Some(withHexDigitB.fold("")(_ + Systems.lineSeparator + "  ") + hint)
+          case None => withHexDigitB
         val written = onion.compiler.toolbox.TypeFormatting.componentWrittenForm(arr.component) + "[0]"
         // A `List[T]?` needs `!!` first, or the suggested call is itself E0070 (#2903).
         val receiver = if (argTypes.last.isNullable) "list!!" else "list"
@@ -482,6 +505,26 @@ class SemanticErrorReporter(threshold: Int) {
     "title" -> "capitalizeWords"
   )
 
+  /** Other languages' names for a finished process's exit code; `Proc.Result` calls it `status`. */
+  private val ForeignExitCodeNames: Set[String] =
+    Set("exitCode", "exitValue", "returncode", "returnCode", "exitStatus", "exitstatus")
+
+  /** Other libraries' method names, per runtime class, mapped to the Onion method that does that job. */
+  private val ForeignMemberNames: Map[String, Map[String, String]] = Map(
+    "onion.Concurrent$Channel" -> Map("take" -> "receive", "poll" -> "receiveTimeout", "put" -> "send", "offer" -> "trySend"),
+    "onion.Concurrent$Pool" -> Map("shutdown" -> "close", "shutdownNow" -> "close", "execute" -> "submit")
+  )
+
+  private def foreignMemberName(t: TypedAST.Type, name: String): Option[String] = t match
+    case n: TypedAST.NullableType => foreignMemberName(n.innerType, name)
+    case ct: TypedAST.ClassType => ForeignMemberNames.get(rawOf(ct).name).flatMap(_.get(name))
+    case _ => None
+
+  private def isProcResultType(t: TypedAST.Type): Boolean = t match
+    case n: TypedAST.NullableType => isProcResultType(n.innerType)
+    case ct: TypedAST.ClassType => rawOf(ct).name == "onion.Proc$Result"
+    case _ => false
+
   private def isStringType(t: TypedAST.Type): Boolean = t match
     case n: TypedAST.NullableType => isStringType(n.innerType)
     case ct: TypedAST.ClassType => rawOf(ct).name == "java.lang.String"
@@ -627,22 +670,23 @@ class SemanticErrorReporter(threshold: Int) {
       classOf[onion.DateTime]
     )
 
-    // (name, arity) -> simple class name. A name/arity pair shared by two of these
-    // classes is dropped rather than guessed at.
-    private lazy val index: Map[(String, Int), String] = {
+    private lazy val index: Map[(String, Int), Seq[(String, Array[Class[?]], Array[java.lang.reflect.Type])]] = {
       val entries = for {
         cls <- classes
         m <- cls.getMethods
         mods = m.getModifiers
         if java.lang.reflect.Modifier.isStatic(mods) && java.lang.reflect.Modifier.isPublic(mods)
         if m.getDeclaringClass == cls
-      } yield (m.getName, m.getParameterCount) -> cls.getSimpleName
-      entries.groupBy(_._1).collect {
-        case (key, matches) if matches.map(_._2).distinct.size == 1 => key -> matches.head._2
-      }
+      } yield (m.getName, m.getParameterCount) -> (cls.getSimpleName, m.getParameterTypes.asInstanceOf[Array[Class[?]]], m.getGenericParameterTypes)
+      entries.groupBy(_._1).view.mapValues(_.map(_._2)).toMap
     }
 
-    def find(name: String, arity: Int): Option[String] = index.get((name, arity))
+    /** The one class whose `name` overload accepts `argTypes` (#3163); none if no or several classes do. */
+    def find(name: String, argTypes: Array[TypedAST.Type]): Option[String] =
+      val owners = index.getOrElse((name, argTypes.length), Seq.empty)
+        .filter { case (_, params, generics) => params.indices.forall(i => javaParamAccepts(params(i), argTypes(i), generics(i))) }
+        .map(_._1).distinct
+      if owners.size == 1 then Some(owners.head) else None
   }
 
   /** Pure stdlib classes outside the default static imports; same reflection scheme as above. */
@@ -650,27 +694,50 @@ class SemanticErrorReporter(threshold: Int) {
     private val classes: Seq[Class[?]] =
       Seq(classOf[onion.Stats], classOf[onion.Hash], classOf[onion.Codec], classOf[onion.Format])
 
-    private lazy val index: Map[(String, Int), Seq[(String, Array[Class[?]])]] = {
+    private lazy val index: Map[(String, Int), Seq[(String, Array[Class[?]], Array[java.lang.reflect.Type])]] = {
       val entries = for {
         cls <- classes
         m <- cls.getMethods
         mods = m.getModifiers
         if java.lang.reflect.Modifier.isStatic(mods) && java.lang.reflect.Modifier.isPublic(mods)
         if m.getDeclaringClass == cls
-      } yield (m.getName, m.getParameterCount) -> (cls.getSimpleName, m.getParameterTypes.asInstanceOf[Array[Class[?]]])
+        // A trailing type-class dictionary (`@Dictionary Numeric<T>`) is filled by the compiler, not written (RFC #2760).
+        written = m.getParameterTypes.toSeq.reverse.dropWhile(_.getName.startsWith("onion.typeclass.")).reverse.length
+      } yield (m.getName, written) -> (cls.getSimpleName, m.getParameterTypes.take(written).asInstanceOf[Array[Class[?]]], m.getGenericParameterTypes.take(written))
       entries.groupBy(_._1).view.mapValues(_.map(_._2)).toMap
     }
 
     /** The one class whose `name` overload accepts `argTypes`; none if no or several classes do. */
+    private val numericElements = Set("int", "long", "double", "float", "java.lang.Integer", "java.lang.Long",
+      "java.lang.Double", "java.lang.Float", "java.math.BigInteger", "java.math.BigDecimal")
+
+    /** `sum` takes a `Numeric` dictionary: a list whose element type has no instance is not what it accepts (#3133). */
+    private def numericListOk(name: String, arg: TypedAST.Type): Boolean =
+      name != "sum" || (arg match
+        case n: TypedAST.NullableType => numericListOk(name, n.innerType)
+        case a: TypedAST.AppliedClassType if a.typeArguments.length == 1 =>
+          a.typeArguments(0) match
+            case n: TypedAST.NullableType => numericElements(n.innerType.name)
+            case t: TypedAST.TypeVariableType => true
+            case t => numericElements(t.name)
+        case _ => true)
+
     def find(name: String, argTypes: Array[TypedAST.Type]): Option[String] =
       val owners = index.getOrElse((name, argTypes.length), Seq.empty)
-        .filter { case (_, params) => params.indices.forall(i => javaParamAccepts(params(i), argTypes(i))) }
+        .filter { case (_, params, generics) => params.indices.forall(i => javaParamAccepts(params(i), argTypes(i), generics(i))) }
+        .filter(_ => argTypes.forall(a => numericListOk(name, a)))
         .map(_._1).distinct
       if owners.size == 1 then Some(owners.head) else None
   }
 
+  /** A method's parameters as written: the trailing type-class dictionaries the compiler fills are left out (RFC #2760). */
+  private def shownArguments(m: TypedAST.Method): Array[TypedAST.Type] = {
+    val hidden = m.typeParameters.toSeq.map(_.constraints.length).sum
+    if (hidden > 0 && m.arguments.length >= hidden) m.arguments.dropRight(hidden) else m.arguments
+  }
+
   /** Lenient: an unknown, generic or function-valued argument counts as accepted. */
-  private def javaParamAccepts(param: Class[?], arg: TypedAST.Type): Boolean = {
+  private def javaParamAccepts(param: Class[?], arg: TypedAST.Type, generic: java.lang.reflect.Type = null): Boolean = {
     val a = arg match
       case n: TypedAST.NullableType => n.innerType
       case other => other
@@ -689,11 +756,52 @@ class SemanticErrorReporter(threshold: Int) {
             case (p, "char") => Seq("int", "long", "float", "double").contains(p)
             case (p, n) => order.indexOf(p) >= order.indexOf(n) && order.contains(n) && order.contains(p)
         else load(boxedName(ab)).forall(param.isAssignableFrom)
+      // An array is fully known: only `Object`, `Cloneable`, `Serializable` or an array of the
+      // same shape takes it, never a `List` (#3133).
+      case arr: TypedAST.ArrayType =>
+        def arrayFits(t: TypedAST.Type, p: Class[?]): Boolean = t match
+          case at: TypedAST.ArrayType =>
+            p.isArray && (if at.dimension > 1 then arrayFits(at.base, p.getComponentType) else arrayFits(at.component, p.getComponentType))
+          case bt: TypedAST.BasicType => p.isPrimitive && p.getName == bt.name
+          case ct: TypedAST.ClassType => !p.isPrimitive && load(rawOf(ct).name).forall(p.isAssignableFrom)
+          case _ => true
+        param == classOf[Object] || param == classOf[java.io.Serializable] || param == classOf[Cloneable] ||
+          arrayFits(arr, param)
       case ct: TypedAST.ClassType =>
         val n = rawOf(ct).name
         if n.startsWith("onion.Function") then true
         else if param.isPrimitive then n == java.lang.reflect.Array.get(java.lang.reflect.Array.newInstance(param, 1), 0).getClass.getName
-        else load(n).forall(param.isAssignableFrom)
+        else load(n).forall(param.isAssignableFrom) && typeArgumentsFit(ct, param, generic)
+      case _ => true
+  }
+
+  /**
+   * `List[String]` for a parameter `List<T extends Number>`: the argument's type arguments must
+   * fit the parameter's bounds (#3133). Only checked when the argument's class is the parameter's
+   * own class, so the type arguments line up; anything not understood counts as fitting.
+   */
+  private def typeArgumentsFit(arg: TypedAST.ClassType, param: Class[?], generic: java.lang.reflect.Type): Boolean = {
+    def load(n: String): Option[Class[?]] = try Some(Class.forName(n)) catch case _: Throwable => None
+    (arg, generic) match
+      case (ap: TypedAST.AppliedClassType, pt: java.lang.reflect.ParameterizedType)
+          if ap.raw.name == param.getName && pt.getActualTypeArguments.length == ap.typeArguments.length =>
+        pt.getActualTypeArguments.indices.forall { i =>
+          val bound: Option[Class[?]] = pt.getActualTypeArguments()(i) match
+            case c: Class[?] => Some(c)
+            case tv: java.lang.reflect.TypeVariable[?] => tv.getBounds.headOption.collect { case c: Class[?] => c }
+            case w: java.lang.reflect.WildcardType => w.getUpperBounds.headOption.collect { case c: Class[?] => c }
+            case _ => None
+          val actual: Option[Class[?]] = ap.typeArguments(i) match
+            case n: TypedAST.NullableType => n.innerType match
+              case ct: TypedAST.ClassType => load(rawOf(ct).name)
+              case _ => None
+            case ct: TypedAST.ClassType => load(rawOf(ct).name)
+            case bt: TypedAST.BasicType if bt.name != "void" => load(boxedName(bt))
+            case _ => None
+          (bound, actual) match
+            case (Some(b), Some(a)) => b.isAssignableFrom(a)
+            case _ => true
+        }
       case _ => true
   }
 
@@ -750,6 +858,22 @@ class SemanticErrorReporter(threshold: Int) {
    */
   private def reportClassNotFound(position: Location, items: Array[AnyRef]): Unit = {
     val name = asString(items(0))
+    // A missing type-class instance (#3409): a `[T: Show]` call reports
+    // "instance Show[String]", a ground `Show[Double]::m` the instance class
+    // `Show$$Double`. Neither is a typo or a missing import, so say what is missing.
+    missingInstance(name) match {
+      case Some((written, extra)) =>
+        problem(position, format(message("error.semantic.instanceNotFound"), Seq(written)) + extra)
+        return
+      case None =>
+    }
+    // `Iterables::`/`Sets::`/`Maps::` were removed; their functions are methods on the
+    // value now (#3426). "Add an import" would send the reader after an import that does
+    // not exist, and a name-similarity guess (`Int` for `Sets`) after nothing at all.
+    if (RemovedHelperClasses(name)) {
+      problem(position, format(message("error.semantic.removedHelperClass"), Seq(name)))
+      return
+    }
     val baseMessage = format(message("error.semantic.classNotFound"), Seq(name))
 
     val suggestion = if (items.length > 1) {
@@ -768,6 +892,24 @@ class SemanticErrorReporter(threshold: Int) {
 
     problem(position, appendSuggestion(appendSuggestion(baseMessage, suggestion), extensionHint))
   }
+
+  private val RemovedHelperClasses: Set[String] =
+    Set("Iterables", "Sets", "Maps", "onion.Iterables", "onion.Sets", "onion.Maps")
+
+  /** `instance Show[String] (cannot infer T)` -> (`Show[String]`, ` (cannot infer T)`);
+    * `Show$$Double` / `Eq$$Pair$Integer$String` -> `Show[Double]` / `Eq[Pair, Integer, String]`. */
+  private def missingInstance(name: String): Option[(String, String)] =
+    if (name.startsWith("instance ")) {
+      val rest = name.stripPrefix("instance ")
+      val end = rest.indexOf(']') + 1
+      if (end > 0) Some((rest.substring(0, end), rest.substring(end))) else None
+    } else {
+      val simple = name.substring(name.lastIndexOf('.') + 1)
+      val i = simple.indexOf("$$")
+      if (i > 0 && i + 2 < simple.length)
+        Some((simple.substring(0, i) + "[" + simple.substring(i + 2).split("\\$").mkString(", ") + "]", ""))
+      else None
+    }
 
   /**
    * Handles UNKNOWN_PARAMETER_NAME with optional suggestions for similar
@@ -832,19 +974,32 @@ class SemanticErrorReporter(threshold: Int) {
 
     // `new StringBuilder(s)` with `s: String?`: the signature in the list fits once
     // nullability is set aside, so name the argument and the ways out, as E0005 does (#2877).
-    val nullableArg: Option[(Int, TypedAST.Type, TypedAST.Type)] =
-      if (items.length > 2) items(2).asInstanceOf[Array[TypedAST.ConstructorRef]].iterator
-        .filter(c => !c.isVararg && c.getArgs.length == argTypes.length && acceptsTypes(c.getArgs, false, argTypes))
+    // With named arguments the written order is not the parameter order, so the call site
+    // passes the types by parameter slot (null = slot not supplied) and the hint reads those (#3132).
+    val slotTypes: Option[Array[TypedAST.Type]] =
+      if (items.length > 3 && items(3) != null) Some(asTypeArray(items(3))) else None
+    val hintTypes = slotTypes.getOrElse(argTypes)
+    // With named arguments the header lists the arguments as written, so a slot number would
+    // point at the wrong one: name the parameter instead (#3410).
+    val nullableArg: Option[(String, TypedAST.Type, TypedAST.Type)] =
+      if (items.length > 2 && !hintTypes.contains(null)) items(2).asInstanceOf[Array[TypedAST.ConstructorRef]].iterator
+        .filter(c => !c.isVararg && c.getArgs.length == hintTypes.length && acceptsTypes(c.getArgs, false, hintTypes))
         .flatMap { c =>
-          argTypes.indices.find { i =>
+          hintTypes.indices.find { i =>
             val p = c.getArgs(i)
-            argTypes(i) != null && argTypes(i).isNullable && !p.isNullable && !p.isInstanceOf[TypedAST.TypeVariableType]
-          }.map(i => (i, c.getArgs(i), argTypes(i)))
+            hintTypes(i) != null && hintTypes(i).isNullable && !p.isNullable && !p.isInstanceOf[TypedAST.TypeVariableType]
+          }.map { i =>
+            val label = (slotTypes, c) match
+              case (Some(_), d: TypedAST.ConstructorDefinition) if i < d.argumentsWithDefaults.length =>
+                s"`${d.argumentsWithDefaults(i).name}`"
+              case _ => (i + 1).toString
+            (label, c.getArgs(i), hintTypes(i))
+          }
         }.nextOption()
       else None
     val withNullable = nullableArg match
-      case Some((i, param, arg)) =>
-        val hint = format(message("suggestion.nullableArgument"), Seq((i + 1).toString, typeName(arg), typeName(param)))
+      case Some((label, param, arg)) =>
+        val hint = format(message("suggestion.nullableArgument"), Seq(label, typeName(arg), typeName(param)))
         Some(suggestion.fold("")(_ + Systems.lineSeparator + "  ") + hint)
       case None => suggestion
 
@@ -857,16 +1012,32 @@ class SemanticErrorReporter(threshold: Int) {
   private def reportAmbiguousMethod(position: Location, items: Array[AnyRef]): Unit = {
     val item1 = items(0).asInstanceOf[Array[AnyRef]]
     val item2 = items(1).asInstanceOf[Array[AnyRef]]
-    val target1 = objectTypeName(item1(0))
+    // A function type reads as written (`(Object) -> Object`), and the compiler's container for an
+    // extension block reads as `extension String` (#2475).
+    def written(tp: TypedAST.Type): String = tp match {
+      case a: TypedAST.AppliedClassType if """^onion\.Function\d+$""".r.matches(a.raw.name) && a.typeArguments.nonEmpty =>
+        val ps = a.typeArguments.dropRight(1).map(written)
+        (if (ps.length == 1 && !ps.head.startsWith("(")) ps.head else ps.mkString("(", ", ", ")")) + " -> " + written(a.typeArguments.last)
+      case other => onion.compiler.toolbox.TypeFormatting.sourceForm(other)
+    }
+    def container(item: AnyRef): String = {
+      val n = objectTypeName(item)
+      if (n.startsWith("Extension.")) "extension " + n.stripPrefix("Extension.") else n
+    }
+    val target1 = container(item1(0))
     val name1 = asString(item1(1))
-    val args1 = typeNames(asTypeArray(item1(2)))
-    val target2 = objectTypeName(item2(0))
+    val args1 = asTypeArray(item1(2)).map(written).mkString(", ")
+    val target2 = container(item2(0))
     val name2 = asString(item2(1))
-    val args2 = typeNames(asTypeArray(item2(2)))
+    val args2 = asTypeArray(item2(2)).map(written).mkString(", ")
     val baseMessage = format(message("error.semantic.ambiguousMethod"),
       Seq(target1, name1, args1, target2, name2, args2))
     val hint =
-      if (items.length > 2 && items(2) == SemanticErrorReporter.LambdaOverloadHint) Some(message("suggestion.lambdaOverloadAmbiguous"))
+      // Two overloads in different extension blocks (one wins on its parameters, the other on its
+      // receiver): an exact-type argument or a typed lambda changes neither, only a rename helps (#2475).
+      if (items.length > 2 && items(2) == SemanticErrorReporter.LambdaOverloadHint && item1(0) != item2(0))
+        Some(message("suggestion.lambdaOverloadReceiverTie"))
+      else if (items.length > 2 && items(2) == SemanticErrorReporter.LambdaOverloadHint) Some(message("suggestion.lambdaOverloadAmbiguous"))
       else if (items.length > 2) items(2) match
         case call: SemanticErrorReporter.AmbiguousCallArguments =>
           genericOverloadCastHint(name1, asTypeArray(item1(2)), call.firstVararg, asTypeArray(item2(2)), call.secondVararg, call.argTypes)
@@ -1020,10 +1191,16 @@ class SemanticErrorReporter(threshold: Int) {
     val widenToIterable = items.length > 2 && items(2).isInstanceOf[SemanticErrorReporter.WidenToIterableHint]
     val primitiveTypeArgumentNull = items.length > 2 && items(2) == SemanticErrorReporter.PrimitiveTypeArgumentNullHint
     val doBindErrorType = items.length > 2 && items(2) == SemanticErrorReporter.DoBindErrorTypeHint
+    val voidInitializerHint: Option[SemanticErrorReporter.VoidInitializerHint] =
+      if (items.length > 2) items(2) match
+        case v: SemanticErrorReporter.VoidInitializerHint => Some(v)
+        case _ => None
+      else None
+    val voidInitializer: Option[String] = voidInitializerHint.map(_.name)
     val baseMessage = format(
       // "Consider a cast" is no advice on an `as` cast that was itself rejected, nor on the
       // widening case (a set or range is never a List at runtime either).
-      message(if (listArrayCast.isDefined || widenToIterable || primitiveTypeArgumentNull || doBindErrorType || castSource.isDefined || contractClause.isDefined) "error.semantic.incompatibleType.noCast" else "error.semantic.incompatibleType"),
+      message(if (listArrayCast.isDefined || widenToIterable || primitiveTypeArgumentNull || doBindErrorType || voidInitializer.isDefined || castSource.isDefined || contractClause.isDefined) "error.semantic.incompatibleType.noCast" else "error.semantic.incompatibleType"),
       Seq(written(expected), written(actual) + (if (sourceNullable) "?" else ""))
     )
     val hint =
@@ -1033,6 +1210,10 @@ class SemanticErrorReporter(threshold: Int) {
         Some(message("suggestion.hexDigitB"))
       } else if (doBindErrorType) {
         Some(message("suggestion.doBindErrorType"))
+      } else if (voidInitializer.isDefined) {
+        // An `if`/`select` is not a call, so the hint must not send the reader looking for one (#3544).
+        val key = if (voidInitializerHint.get.isCall) "suggestion.voidInitializer" else "suggestion.voidInitializerExpression"
+        Some(format(message(key), Seq(voidInitializer.get)))
       } else if (primitiveTypeArgumentNull) {
         Some(format(message("suggestion.primitiveTypeArgumentNull"), Seq(typeName(expected))))
       } else if (widenToIterable) {
@@ -1238,10 +1419,12 @@ class SemanticErrorReporter(threshold: Int) {
         problem(position, message("error.semantic.superInExtension"))
       case SemanticError.METHOD_NOT_FOUND =>
         reportMethodNotFound(position, items)
-      case SemanticError.CANNOT_CALL_METHOD_ON_PRIMITIVE if items.length > 2 && items(2) == SemanticErrorReporter.DoStatementVoidHint =>
+      case SemanticError.DO_STEP_NOT_MONAD if items.length > 1 && items(1) == SemanticErrorReporter.DoStatementVoidHint =>
         problem(position, appendSuggestion(
           format(message("error.semantic.doStatementVoid"), Seq(typeName(items(0)))),
           Some(message("suggestion.doStatementVoid"))))
+      case SemanticError.DO_STEP_NOT_MONAD =>
+        problem(position, format(message("error.semantic.doBindValue"), Seq(typeName(items(0)))))
       case SemanticError.FIELD_NOT_FOUND =>
         reportFieldNotFound(position, items)
       case SemanticError.LABEL_NOT_FOUND =>
@@ -1261,6 +1444,7 @@ class SemanticErrorReporter(threshold: Int) {
         problem(position, appendSuggestion(base,
           Some(format(message("error.suggestion.boxedParameterNotBridged"), Seq(asString(items(3)), asString(items(4)))))))
       case SemanticError.AMBIGUOUS_METHOD =>
+        noteAmbiguity(position, items)
         reportAmbiguousMethod(position, items)
       case SemanticError.AMBIGUOUS_CONSTRUCTOR =>
         reportAmbiguousConstructor(position, items)
@@ -1372,6 +1556,24 @@ class SemanticErrorReporter(threshold: Int) {
    *  suppressed (issue #316). */
   def problemCount: Int = problems.length
 
+  // Each E0006's two candidates as (owner, name, parameter types), by where it was reported.
+  private val ambiguities = Buffer[(String, Location, Seq[(Any, Any, Array[_])])]()
+
+  private def noteAmbiguity(position: Location, items: Array[AnyRef]): Unit =
+    val sides = items.take(2).toSeq.collect { case Array(owner, name, args: Array[_]) => (owner, name, args) }
+    if sides.length == 2 then ambiguities += ((sourceFile, position, sides))
+
+  /** Drops each E0006 whose candidates were exactly `abstractOwner`'s abstract method and its
+   *  near miss `implOwner.name(implArgs)`: the E0037 that names the pair explains the call (#3494). */
+  def dropAmbiguityExplainedBy(abstractOwner: Any, implOwner: Any, name: String, implArgs: Array[_]): Unit =
+    val sites = ambiguities.collect {
+      case (file, location, sides) if sides.forall(_._2 == name) &&
+        sides.exists(s => s._1 == implOwner && s._3.sameElements(implArgs)) &&
+        sides.exists(_._1 == abstractOwner) => (file, location)
+    }.toSet
+    if sites.nonEmpty then
+      dropProblemsSince(0)(e => e.errorCode.contains("E0006") && sites.contains((e.sourceFile, e.location)))
+
   /** Drops the errors collected since `start` (a [[problemCount]] checkpoint) that `drop`
    *  accepts. Lets a caller keep an inner diagnostic and discard a redundant outer one (#2550). */
   def dropProblemsSince(start: Int)(drop: CompileError => Boolean): Unit = {
@@ -1456,6 +1658,10 @@ object SemanticErrorReporter {
     * the block's first bind, so the hint says to convert it with `.mapError` (#2670). */
   private[compiler] case object DoBindErrorTypeHint
 
+  /** An extra (third) item on INCOMPATIBLE_TYPE: a `val`/`var` named `name` is initialized by a
+    * call that returns `void`, so the hint says there is no value to store (#3528). */
+  private[compiler] final case class VoidInitializerHint(name: String, isCall: Boolean = true)
+
   /** An extra (third) item on INCOMPATIBLE_TYPE: `null` went into a slot typed by a class
    *  type variable whose type argument is a primitive (`xs.add(null)` on a `List[Int]`), so
    *  the hint names the nullable type argument that accepts it (#2872). */
@@ -1484,6 +1690,9 @@ object SemanticErrorReporter {
   /** An extra (third) item on CANNOT_CALL_METHOD_ON_PRIMITIVE: the void value is a bare
    *  statement of a `do[M]` block, which the rewriter turned into a `bind` call (#2715). */
   private[compiler] case object DoStatementVoidHint
+
+  /** The same, for the right side of a `<-` bind (or the final `map`) in a `do[M]` block (#3124). */
+  private[compiler] case object DoBindVoidHint
 
   /** An extra (third) item on AMBIGUOUS_METHOD: a lambda fits two overloaded extension
    *  methods equally, so the error says how to pick one (#2447). */
@@ -1690,6 +1899,10 @@ object SemanticErrorReporter {
     SemanticError.DUPLICATE_EXTENSION_METHOD -> ErrorDef(
       "error.semantic.duplicateExtensionMethod",
       Seq(items => typeName(items(0)), items => asString(items(1)), items => typeNames(asTypeArray(items(2))))
+    ),
+    SemanticError.DUPLICATE_EXTENSION_BLOCK -> ErrorDef(
+      "error.semantic.duplicateExtensionBlock",
+      Seq(items => asString(items(0)))
     ),
 
     // Access errors
@@ -1898,6 +2111,10 @@ object SemanticErrorReporter {
     SemanticError.CURRENT_INSTANCE_NOT_AVAILABLE -> ErrorDef(
       "error.semantic.currentInstanceNotAvailable",
       Seq()
+    ),
+    SemanticError.MISSING_NUMERIC_INSTANCE -> ErrorDef(
+      "error.semantic.missingNumericInstance",
+      Seq(items => asString(items(0)), items => asString(items(1)))
     ),
     SemanticError.SELF_RETIRED -> ErrorDef(
       "error.semantic.selfRetired",

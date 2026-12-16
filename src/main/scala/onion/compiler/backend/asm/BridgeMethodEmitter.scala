@@ -28,26 +28,6 @@ final class BridgeMethodEmitter(private val codegen: AsmCodeGeneration) {
     // Indexed by name: the search below ran over every method of the class for every
     // method of every generic supertype, with per-argument compatibility checks.
     val ownByName = ownMethods.groupBy(_.name)
-    // For each inherited (name, parameter descriptor) slot: a method declaring it, and
-    // the method whose code runs for it (None = abstract). The nearest superclass
-    // decides; an interface decides only a slot no superclass declares. A superclass's
-    // own `?` bridge counts: in `B extends A` with `override def f(x: Int?)` over
-    // `A.f(Int)`, both slots run `B.f(Int?)`, so they are one slot to a subclass.
-    val inheritedSlots = inheritedOwners(classDef)
-
-    // Whether `m` (own slot `own`) takes over the `?`-different slot `target` with a
-    // bridge (#2896's table):
-    // - `target` has no code: the bridge is its only code (rows 2 and 4);
-    // - `target` and `own` run the same inherited method: overriding one is
-    //   overriding both (a chain of `?` overrides);
-    // - both run different methods: no bridge, `target` keeps its own (row 3);
-    // - only `target` has code: a bridge, `override` or not. Differing only by `?`
-    //   is the same slot, so `override` stays a check and never decides what runs.
-    //   Except in the unboxing direction (own `f(Int)` over an inherited `f(Int?)`): a
-    //   `null` through the base would throw, so that stays as it was (row 10).
-    def takesOverSlot(m: TypedAST.Method, targetMethod: TypedAST.Method, own: String, target: String): Boolean =
-      takesOver(m, targetMethod, inheritedSlots.get((m.name, target)).flatMap(_._2), inheritedSlots.get((m.name, own)).flatMap(_._2))
-
     for (sourceRaw, subst) <- sources do
       def substituteClassParams(tp: TypedAST.Type): TypedAST.Type = substituteTypeVars(tp, subst)
 
@@ -62,26 +42,25 @@ final class BridgeMethodEmitter(private val codegen: AsmCodeGeneration) {
           val candidates = if sameName.isEmpty then Nil else sameName.filter { m =>
             !Modifier.isStatic(m.modifier) && m.arguments.length == specializedArgs.length && (
               if subst.isEmpty then
-                // A non-generic supertype: a covariant return override, as in
-                // Java, or a parameter that differs only by `?` (`k: Int?` for an
-                // inherited `k: Int`, #2896). `foo(x: JInteger)` beside an inherited
-                // `foo(x: Int)` is an overload, so arguments must match up to `?`.
-                m.arguments.indices.forall(i => plain(m.arguments(i)).name == plain(specializedArgs(i)).name) &&
-                isBridgeableReturn(rawMethod.returnType, m.returnType) && {
-                  // Whether a `?` bridge takes over the target slot: `takesOverSlot`.
-                  val own = paramDesc(m.arguments)
-                  val target = paramDesc(rawMethod.arguments)
-                  own == target || takesOverSlot(m, rawMethod, own, target)
-                }
+                // A non-generic supertype: only a covariant return override, as in
+                // Java. An override takes the base's parameter types exactly (#3291):
+                // `k: Int?` beside an inherited `k: Int` is an overload, never bridged.
+                paramDesc(m.arguments) == paramDesc(specializedArgs) &&
+                isBridgeableReturn(rawMethod.returnType, m.returnType)
               else
-                m.arguments.indices.forall(i => isBridgeCompatible(m.arguments(i), specializedArgs(i)))
+                m.arguments.indices.forall(i => isBridgeCompatible(m.arguments(i), specializedArgs(i))) &&
+                  // A parameter the base declares nullable or boxed (not a type variable) is never
+                  // bridged to an own primitive one: a `null` through the base would throw (#3229).
+                  !(!Modifier.isAbstract(rawMethod.modifier) && m.arguments.indices.exists(i =>
+                    !isReferenceAsmType(asmType(m.arguments(i))) && isReferenceAsmType(asmType(rawMethod.arguments(i))) &&
+                      !rawMethod.arguments(i).isInstanceOf[TypeVariableType]))
             )
           }
           // The override is the overload whose parameters are the substituted type
           // arguments (`n(x: JInteger)` for `n(x: T)` at `T = JInteger`), as in
           // Java; a primitive one (`n(x: Int)`) is bridged to only when no closer
           // candidate exists (#2559).
-          val implOpt =
+          val implOpt0 =
             if candidates.isEmpty then None
             else
               def exactCount(m: TypedAST.Method): Int =
@@ -93,6 +72,17 @@ final class BridgeMethodEmitter(private val codegen: AsmCodeGeneration) {
               if subst.nonEmpty && exactCount(best) < specializedArgs.length then
                 inheritedExact(classDef, rawMethod, specializedArgs, substituteClassParams(rawMethod.returnType)).orElse(Some(best))
               else Some(best)
+          // No own method: an inherited generic superclass method read at its type arguments
+          // implements a non-generic interface's slot (#3182).
+          val implOpt =
+            if implOpt0.isEmpty && subst.isEmpty && !classDef.isInterface then
+              inheritedGenericImpl(classDef, rawMethod, inheritedOwners(classDef))
+            // A generic interface's slot with no own method: an inherited exact override
+            // (`Base.n(x: JInteger)` for `G[JInteger].n(x: T)`) implements it (#3216).
+            else if implOpt0.isEmpty && subst.nonEmpty && !classDef.isInterface then
+              inheritedExact(classDef, rawMethod, rawMethod.arguments.map(substituteClassParams),
+                substituteClassParams(rawMethod.returnType))
+            else implOpt0
 
           implOpt.foreach { impl =>
             // In an interface only a default method (one with a body) has code to bridge to.
@@ -147,10 +137,15 @@ final class BridgeMethodEmitter(private val codegen: AsmCodeGeneration) {
   ): Option[TypedAST.Method] =
     var sup: TypedAST.ClassType = if classDef.isInterface then null else classDef.superClass
     while sup != null do
+      // A generic superclass's method is seen at its type arguments: `Base[JInteger].n(x: U)`
+      // is `n(x: JInteger)` here (#3216).
+      val supSubst: Map[String, TypedAST.Type] = sup match
+        case applied: AppliedClassType => applied.raw.typeParameters.map(_.name).zip(applied.typeArguments).toMap
+        case _ => Map.empty
       val hit = rawOf(sup).methods.find { m =>
         m.name == slot.name && isVisibleInstance(m) &&
           m.arguments.length == args.length &&
-          m.arguments.indices.forall(i => plain(m.arguments(i)).name == plain(args(i)).name)
+          m.arguments.indices.forall(i => plain(substituteTypeVars(m.arguments(i), supSubst)).name == plain(args(i)).name)
       }
       // The nearest match decides, even an abstract one: it hides any farther body.
       if hit.isDefined then
@@ -160,6 +155,47 @@ final class BridgeMethodEmitter(private val codegen: AsmCodeGeneration) {
             isBridgeableReturn(slotReturn, m.returnType)
         }
       sup = rawOf(sup).superClass
+    // No superclass method: a default method of another interface can implement the slot
+    // (`H.n(x: JInteger)` for `G[JInteger].n(x: T)`), as in Java (#3454).
+    if classDef.isInterface then None
+    else
+      collectSupertypes(classDef).iterator.collect { case (iface, ifaceSubst) if iface.isInterface && (iface ne slot.affiliation) =>
+        rawOf(iface).methods.find { m =>
+          m.name == slot.name && !Modifier.isStatic(m.modifier) && !Modifier.isAbstract(m.modifier) &&
+            Modifier.isPublic(m.modifier) && m.arguments.length == args.length &&
+            m.arguments.indices.forall(i => plain(substituteTypeVars(m.arguments(i), ifaceSubst)).name == plain(args(i)).name) &&
+            isBridgeableReturn(slotReturn, substituteTypeVars(m.returnType, ifaceSubst))
+        }
+      }.collectFirst { case Some(m) => m }
+
+  // The nearest generic superclass method whose parameters, read at the superclass's type
+  // arguments, are the slot's (`B[JInteger].n(x: T)` for an interface's `n(x: JInteger)`):
+  // concrete and visible, with no code already inherited for the slot (#3182).
+  private def inheritedGenericImpl(
+    classDef: ClassDefinition, slot: TypedAST.Method, inheritedSlots: SlotOwners
+  ): Option[TypedAST.Method] =
+    if inheritedSlots.get((slot.name, paramDesc(slot.arguments))).exists(_._2.isDefined) then return None
+    var sup: TypedAST.ClassType = classDef.superClass
+    var outer: Map[String, TypedAST.Type] = Map.empty
+    while sup != null do
+      val raw = rawOf(sup)
+      val here: Map[String, TypedAST.Type] = sup match
+        case applied: AppliedClassType =>
+          raw.typeParameters.map(_.name).zip(applied.typeArguments.map(substituteTypeVars(_, outer))).toMap
+        case _ => Map.empty
+      val hit = raw.methods.find { m =>
+        m.name == slot.name && isVisibleInstance(m) &&
+          m.arguments.length == slot.arguments.length &&
+          m.arguments.indices.forall(i => plain(substituteTypeVars(m.arguments(i), here)).name == plain(slot.arguments(i)).name)
+      }
+      if hit.isDefined then
+        return hit.filter { m =>
+          !Modifier.isAbstract(m.modifier) &&
+            (Modifier.isPublic(m.modifier) || !Modifier.isPublic(slot.modifier)) &&
+            isBridgeableReturn(slot.returnType, m.returnType)
+        }
+      outer = here
+      sup = raw.superClass
     None
 
   private type Slot = (String, String)
@@ -175,44 +211,11 @@ final class BridgeMethodEmitter(private val codegen: AsmCodeGeneration) {
     case applied: AppliedClassType => applied.raw
     case other => other
 
-  private def takesOver(
-    m: TypedAST.Method, target: TypedAST.Method,
-    targetOwner: Option[TypedAST.Method], ownOwner: Option[TypedAST.Method]
-  ): Boolean =
-    targetOwner match
-      case None => true
-      case Some(t) => ownOwner match
-        // A chain also obeys row 10: an own `f(Int)` never takes a concrete `f(Int?)`
-        // slot with a `void`/primitive return, even when a superclass's `?` bridge
-        // joined the two slots (`Base.f(Int)`, `Mid.f(Int?)`, `Sub.f(Int)`): a `null`
-        // through `Mid` would reach `Sub.f(Int)` and throw.
-        // A chain with a reference return still bridges (row 7, `CCCCC`): its `f(Int?)`
-        // joins the base's `f(Int)` slot. A `null` through the middle class still throws
-        // there; that is left to a follow-up.
-        case Some(o) => (o eq t) && !(keepsBaseSlot(m, target) && !isCovariantReturn(target.returnType, m.returnType))
-        case None => !keepsBaseSlot(m, target)
-
-  // Row 10 of #2896's table: an own `f(Int)` (no code inherited for it) beside an
-  // inherited concrete `f(Int?)` is an overload, whatever it returns: a bridge would
-  // unbox, and a `null` through the base would throw (#3053).
-  private[asm] def keepsBaseSlot(m: TypedAST.Method, target: TypedAST.Method): Boolean =
-    unboxes(m.arguments, target.arguments)
-
-  // Some parameter is a primitive where the inherited one is its boxed `?` form.
-  private def unboxes(own: Array[TypedAST.Type], inherited: Array[TypedAST.Type]): Boolean =
-    own.indices.exists(i => isPrimitive(asmType(own(i))) && !isPrimitive(asmType(inherited(i))))
-
-  private def isPrimitive(t: AsmType): Boolean = t.getSort != AsmType.OBJECT && t.getSort != AsmType.ARRAY
-
   private val ownersMemo = mutable.HashMap[TypedAST.ClassType, SlotOwners]()
 
-  // What an instance of `superClass` runs for `m`'s slot, when that is a `?` bridge's
-  // target (a method with other parameter types): `AsmCodeGeneration.superCallTarget`.
-  def superSlotTarget(superClass: TypedAST.ClassType, m: TypedAST.Method): Option[TypedAST.Method] =
-    if superClass == null || superClass.isInterface then None
-    else
-      val desc = paramDesc(m.arguments)
-      ownersOf(superClass).get((m.name, desc)).flatMap(_._2).filter(x => paramDesc(x.arguments) != desc)
+  // What an instance of `superClass` runs for `m`'s slot when that is another method.
+  // With no `?` bridges (#3291) a slot always runs a method of its own descriptor.
+  def superSlotTarget(superClass: TypedAST.ClassType, m: TypedAST.Method): Option[TypedAST.Method] = None
 
   // The slots `cls` inherits: from its superclass chain (with the bridges each level
   // emits), then from its interfaces for any slot no superclass declares.
@@ -230,8 +233,7 @@ final class BridgeMethodEmitter(private val codegen: AsmCodeGeneration) {
     cls.interfaces.foreach(addInterfaces)
     out.toMap
 
-  // The slots of an instance of `cls`: inherited ones, its own methods, and the `?`
-  // bridges it emits (the same rule as `emitBridges` for a non-generic supertype).
+  // The slots of an instance of `cls`: inherited ones and its own methods.
   private def ownersOf(cls0: TypedAST.ClassType): SlotOwners =
     val cls = rawOf(cls0)
     ownersMemo.get(cls) match
@@ -240,18 +242,7 @@ final class BridgeMethodEmitter(private val codegen: AsmCodeGeneration) {
         val inherited = inheritedOwners(cls)
         val out = mutable.LinkedHashMap.from(inherited)
         val own = cls.methods.filter(isVisibleInstance)
-        val ownSlots = own.map(m => (m.name, paramDesc(m.arguments))).toSet
         own.foreach { m => out((m.name, paramDesc(m.arguments))) = (m, if Modifier.isAbstract(m.modifier) then None else Some(m)) }
-        for
-          m <- own if !Modifier.isAbstract(m.modifier)
-          ownSlot = (m.name, paramDesc(m.arguments))
-          (slot, (sample, targetOwner)) <- inherited
-          if slot._1 == m.name && !ownSlots.contains(slot) && sample.arguments.length == m.arguments.length
-          if m.arguments.indices.forall(i => plain(m.arguments(i)).name == plain(sample.arguments(i)).name)
-          if isBridgeableReturn(sample.returnType, m.returnType)
-          if !Modifier.isFinal(sample.modifier)
-          if takesOver(m, sample, targetOwner, inherited.get(ownSlot).flatMap(_._2))
-        do out(slot) = (sample, Some(m))
         val result = out.toMap
         ownersMemo(cls) = result
         result

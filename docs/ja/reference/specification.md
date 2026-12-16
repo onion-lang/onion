@@ -41,6 +41,7 @@ val         var         when        while
 
 **文字列:** `"text"`（通常のエスケープ付き）。`"""..."""` で複数行。
 文字列補間は `#{expr}` で式を埋め込みます（補間内の入れ子文字列リテラルも許可）。
+`#{expr,8}` は値を 8 桁に右寄せし、`#{expr,-8}` は左寄せします。
 
 **文字:** `'A'`、`'\n'`。**真偽値:** `true`、`false`。**Null:** `null`。
 
@@ -286,7 +287,7 @@ record Person(name: String, age: Int) {
 ```
 
 この場合、成分名が文書のキーになります。キーの欠落は defect です
-（`derive!(Json)` は非null フィールドに `null` が入ったレコードを構築してしまいます）。
+（`derive!(Json)` の `fromJson` は、レコード全体として `null` を返します）。
 型の不一致も defect で、文書が壊れている場合は失敗した行を報告します——
 `Json.JsonParseException` が持っていて `derive!` の経路が捨てていた位置情報です。
 未知のフォーマット名は **E0076** です。
@@ -363,7 +364,8 @@ static メソッドと同名のアクセサは常に共存できるので、ど�
 
 `from-R?` メソッドは、パース失敗または型変換エラー時に `null` を返し、例外は投げません。
 `to-R` メソッドは整形式の文字列を生成します。ただし `toYaml` は、NaN または無限大の成分があると `IllegalArgumentException` を投げます。YAML ではそれを読み戻せないためです。
-スカラー成分に対してはラウンドトリップが成立します: `fromJson(toJson(v)) == v`。
+`toJson` はこの場合も例外を投げず、その成分を `null` と書きます。その結果を `fromJson` で読むと `null` が返ります。
+有限の値を持つスカラー成分に対しては、ラウンドトリップが成立します: `fromJson(toJson(v)) == v`。
 
 サポートされるコンポーネント型は8つのスカラー primitive です: `String`、`Int`、
 `Long`、`Double`、`Float`、`Boolean`、`Short`、`Byte`。それ以外の型の成分は **E0062** です。
@@ -469,6 +471,15 @@ enum は sealed 階層であり `java.lang.Enum` ではないので、`values()`
 ```onion
 extension String {
   def shout(): String { return this.toUpperCase() + "!" }
+}
+```
+
+ブロックは、キーワードの直後で型パラメータを宣言できます。型パラメータは、レシーバーの型と
+すべてのメソッドで使えます。呼び出しでは、レシーバーから推論されます。
+
+```onion
+extension[T extends Comparable[T]] List[T] {
+  def biggest(): T { ... }
 }
 ```
 
@@ -725,6 +736,83 @@ rest コレクタは `List[String]` とも書けます
 リストとして受け取ります。`String[]` と同じく、唯一のパラメータにもできます
 （`def main(files: List[String])` はすべての引数を受け取ります）。
 既定値は付けられません。位置が違うもの・既定値付きのものは E0095 です。
+
+## クラスファイル
+
+### OnionSignature 属性
+
+コンパイル済みのクラスは nullable 型を保ちます。戻り値型・パラメータ・フィールド・
+型引数の `T?` は、別のコンパイルがクラスファイルを読んでも `T?` のままです。
+
+```onion
+// Lib.on。先に `onionc -d out Lib.on` でコンパイルします
+class Lib {
+public:
+  static def maybe(s: String): String? = if s == "" { null } else { s }
+}
+```
+
+```onion
+// use.on。`-classpath out` を付けて実行します
+println(Lib::maybe("a").length())   // E0070。1 回のコンパイルと同じです
+```
+
+JVM のディスクリプタと `Signature` 属性は `T?` を表せません。
+そこでコンパイラは `OnionSignature` という名前のクラスファイル属性を書きます。
+
+- **場所:** メソッド、コンストラクタ、フィールドに付きます。
+- **条件:** メンバーの型に `?` が現れるときだけ書きます。それ以外のメンバーには付きません。
+- **内容:** シグネチャ文字列を UTF-8 で書きます。属性全体がこの文字列です。
+  定数プールのインデックスは含みません。
+
+文字列は、バージョン、コロン、メンバーの型の順です。
+
+```
+OnionSignature ::= Version ':' ( MethodType | Type )
+Version        ::= digit+
+MethodType     ::= '(' Type* ')' Type
+Type           ::= '?' NonNull | NonNull
+NonNull        ::= Primitive | 'V' | 'N' | ClassType | TypeVariable | ArrayType
+Primitive      ::= 'Z' | 'B' | 'S' | 'C' | 'I' | 'J' | 'F' | 'D'
+ClassType      ::= 'L' BinaryName ( '<' TypeArgument+ '>' )? ';'
+TypeVariable   ::= '!'? 'T' Name ';'
+ArrayType      ::= '[' Type
+TypeArgument   ::= '*' | '+' Type | '-' Type | Type
+```
+
+| 表記 | 意味 |
+|------|------|
+| 型の前の `?` | nullable（`T?`） |
+| `Z B S C I J F D` | `Boolean Byte Short Char Int Long Float Double` |
+| `V`、`N` | `void`、`Nothing` |
+| `Lpkg/Outer$Inner;` | クラス。JVM の内部名で書きます |
+| クラス名の後の `<...>` | 型引数 |
+| `TName;` | 型変数。前に `!` があれば non-null に狭めた型です |
+| `[` | 配列の 1 次元 |
+| `*`、`+T`、`-T` | ワイルドカード `?`、`? extends T`、`? super T` |
+
+`?`・`!`・`N` を除けば、JVM のシグネチャと同じ文法です。`?I` は `Int?` です。
+
+| 宣言 | 属性の文字列 |
+|------|--------------|
+| `def maybe(s: String): String?` | `1:(Ljava/lang/String;)?Ljava/lang/String;` |
+| `def f(xs: List[String?], n: Int): Map[String, T?]?` | `1:(Ljava/util/List<?Ljava/lang/String;>;I)?Ljava/util/Map<Ljava/lang/String;?TT;>;` |
+| `var note: String?` | `1:?Ljava/lang/String;` |
+
+バージョンは `1` です。古いリーダーが読めない変更をするときは、番号を変えます。
+
+**フォールバック規則。** 次のすべてを満たすときだけ、属性がメンバーの型になります。
+
+1. 文字列を構文解析でき、バージョンが既知である。
+2. 文字列中のクラスと型変数がすべて解決できる。
+3. 型を消去した結果が、メンバーのディスクリプタと一致する。
+
+満たさないときは、ディスクリプタと `Signature` からメンバーを読みます。
+これは Java のクラスを読むときと同じです。不正な属性でコンパイルが失敗することはありません。
+
+古い Onion コンパイラが書いたクラスファイルには、この属性がありません。
+その nullable パラメータは、当時のコンパイラが書いたパラメータ注釈
+`onion.internal.Nullable` から今も読み取ります。
 
 ## 警告
 

@@ -48,6 +48,11 @@ class TextSpec extends AbstractShellSpec {
         Shell.Success("a\nb\n  c"))
     }
 
+    it("dedent strips only whitespace every line shares, not mixed tabs and spaces (#3509)") {
+      runStr("return Text::dedent(\"\\tx\\n  y\")", Shell.Success("\tx\n  y"))
+      runStr("return Text::dedent(\"\\t  a\\n\\t b\")", Shell.Success(" a\nb"))
+    }
+
     it("table aligns columns to their widest cell") {
       runStr(
         "val rows = [[\"Name\", \"Dept\"], [\"Alice\", \"Eng\"], [\"Bob\", \"Sales\"]]\n" +
@@ -92,6 +97,15 @@ class TextSpec extends AbstractShellSpec {
 
     it("breaks between a full-width character and a Latin word without adding a space") {
       assert(wrapped("Onionは静的型付けの言語です", 12) == "Onionは静的|型付けの言語|です")
+    }
+
+    it("breaks Korean only at spaces, never between syllables of a word (#3058)") {
+      assert(wrapped("나는 학교에 갑니다", 10) == "나는|학교에|갑니다")
+      assert(wrapped("나는 학교에 갑니다", 13) == "나는 학교에|갑니다")
+    }
+
+    it("still lets a Korean word wider than the line take its own line (#3058)") {
+      assert(wrapped("가나다라마바 사", 4) == "가나다라마바|사")
     }
 
     it("keeps Latin-only wrapping unchanged") {

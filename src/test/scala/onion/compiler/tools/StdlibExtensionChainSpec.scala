@@ -73,7 +73,7 @@ class StdlibExtensionChainSpec extends AbstractShellSpec {
     it("a Stats result formats itself (Stats then Format)") {
       runStr(
         "val nums: List[Int] = [500, 1000, 36]\n" +
-        "return nums.sum().fixed(1)",
+        "return (nums.sum() as Double).fixed(1)",
         Shell.Success("1536.0"))
     }
   }

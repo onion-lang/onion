@@ -46,6 +46,30 @@ class ArchiveSpec extends AbstractShellSpec {
       assert(Shell.Success("2:a.txt,b.txt:alphabeta") == result)
     }
 
+    it("types entry names as String, so an element's methods resolve (#3425)") {
+      val result = shell.run(
+        """
+          |class Test {
+          |public:
+          |  static def main(args: String[]): String {
+          |    val dir = System::getProperty("java.io.tmpdir") + "/onion-zipnames-" + Rand::uuid()
+          |    Files::mkdirs(dir)
+          |    Files::writeText(dir + "/one.txt", "hello")
+          |    val zip = dir + "/out.zip"
+          |    Archive::zip(zip, [dir + "/one.txt"])
+          |    val names = Archive::entries(zip)
+          |    var total = 0
+          |    foreach n in Archive::unzip(zip, dir + "/x") { total = total + n.length() }
+          |    return names[0].length() + ":" + names[0].toUpperCase() + ":" + (total > 0)
+          |  }
+          |}
+          |""".stripMargin,
+        "ArchiveTypedNames.on",
+        Array()
+      )
+      assert(Shell.Success("7:ONE.TXT:true") == result)
+    }
+
     it("keeps relative paths when zipping a directory tree") {
       val result = shell.run(
         """
@@ -223,6 +247,38 @@ class ArchiveSpec extends AbstractShellSpec {
       assert(unzipError.getMessage.contains(missing), unzipError.getMessage)
     }
 
+    it("zip and zipDir into a missing or non-directory parent name that parent (#3503)") {
+      val work = Files.createTempDirectory("onion-zip-missing-dir")
+      val src = work.resolve("a.txt")
+      Files.writeString(src, "x")
+      val noDir = work.resolve("nodir")
+      val e1 = intercept[RuntimeException] {
+        onion.Archive.zip(noDir.resolve("out.zip").toString, java.util.List.of(src.toString))
+      }
+      assert(e1.getMessage.contains("no such directory: " + noDir), e1.getMessage)
+      val e2 = intercept[RuntimeException] {
+        onion.Archive.zipDir(noDir.resolve("out.zip").toString, work.toString)
+      }
+      assert(e2.getMessage.contains("no such directory: " + noDir), e2.getMessage)
+      val e3 = intercept[RuntimeException] {
+        onion.Archive.zip(src.resolve("out.zip").toString, java.util.List.of(src.toString))
+      }
+      assert(e3.getMessage.contains("not a directory: " + src), e3.getMessage)
+    }
+
+    it("unzip into an existing file names the file that is not a directory (#3507)") {
+      val work = Files.createTempDirectory("onion-unzip-into-file")
+      val src = work.resolve("a.txt")
+      Files.writeString(src, "x")
+      val zip = work.resolve("ok.zip").toString
+      onion.Archive.zip(zip, java.util.List.of(src.toString))
+      val e1 = intercept[RuntimeException] { onion.Archive.unzip(zip, src.toString) }
+      assert(e1.getMessage.contains("not a directory: " + src), e1.getMessage)
+      val e2 = intercept[RuntimeException] { onion.Archive.unzip(zip, src.resolve("sub").toString) }
+      assert(e2.getMessage.contains("not a directory: " + src), e2.getMessage)
+      assert(Files.readString(src) == "x")
+    }
+
     it("gzipFile and gunzipFile say which path is missing") {
       val work = Files.createTempDirectory("onion-gzip-missing")
       val src = work.resolve("a.txt")
@@ -333,6 +389,28 @@ class ArchiveSpec extends AbstractShellSpec {
       assert(written.size == 2)
       assert(Files.readString(out.resolve("a.zip")) == "not a zip")
       assert(Files.readAllBytes(archive).toSeq == before)
+    }
+
+    it("zip refuses two files with the same name before touching an existing zip") {
+      val work = Files.createTempDirectory("onion-zip-dup")
+      Files.createDirectories(work.resolve("a")); Files.createDirectories(work.resolve("b"))
+      val a = work.resolve("a/x.txt"); val b = work.resolve("b/x.txt")
+      Files.writeString(a, "1"); Files.writeString(b, "2")
+      val zip = work.resolve("out.zip")
+      onion.Archive.zip(zip.toString, java.util.List.of(a.toString))
+      val before = Files.readAllBytes(zip).toSeq
+      val e = intercept[IllegalArgumentException] {
+        onion.Archive.zip(zip.toString, java.util.List.of(a.toString, b.toString))
+      }
+      assert(e.getMessage.contains("x.txt"), e.getMessage)
+      assert(e.getMessage.contains(a.toString) && e.getMessage.contains(b.toString), e.getMessage)
+      assert(Files.readAllBytes(zip).toSeq == before)
+
+      val fresh = work.resolve("fresh.zip")
+      intercept[IllegalArgumentException] {
+        onion.Archive.zip(fresh.toString, java.util.List.of(a.toString, b.toString))
+      }
+      assert(!Files.exists(fresh))
     }
   }
 }

@@ -410,16 +410,26 @@ class LocalContext {
     usageTracker.clear()
   }
 
+  // Collections nest: inferring an inner lambda's return type while the outer
+  // one is still collecting must give the outer one its buffer back (#3235).
+  private var savedReturnTypeCollections: List[(mutable.Buffer[TypedAST.Type], Int)] = Nil
+
   def startReturnTypeCollection(): mutable.Buffer[TypedAST.Type] = {
+    savedReturnTypeCollections = (returnTypeCollector, returnTypeCollectionDepth) :: savedReturnTypeCollections
     val buf = mutable.ArrayBuffer[TypedAST.Type]()
     returnTypeCollector = buf
     returnTypeCollectionDepth = 0
     buf
   }
 
-  def stopReturnTypeCollection(): Unit = {
-    returnTypeCollector = null
-    returnTypeCollectionDepth = 0
+  def stopReturnTypeCollection(): Unit = savedReturnTypeCollections match {
+    case (buf, depth) :: rest =>
+      returnTypeCollector = buf
+      returnTypeCollectionDepth = depth
+      savedReturnTypeCollections = rest
+    case Nil =>
+      returnTypeCollector = null
+      returnTypeCollectionDepth = 0
   }
 
   def hasReturnTypeCollector: Boolean = returnTypeCollector != null
@@ -495,7 +505,13 @@ class LocalContext {
    * between the check and the guarded region (issues #288/#289).
    */
   def addFlowNarrowing(name: String, tp: TypedAST.Type): Unit =
-    flowNarrowings = flowNarrowings + (name -> tp)
+    if (!closureAssignedNames.contains(name)) flowNarrowings = flowNarrowings + (name -> tp)
+
+  // Names a lambda in the current body assigns. A call of that lambda between the null
+  // check and the use can null the var, so a check never narrows it (#3500).
+  private var closureAssignedNames: Set[String] = Set.empty
+  def addClosureAssignedNames(names: Set[String]): Unit =
+    closureAssignedNames = closureAssignedNames ++ names
 
   /**
    * Drops any flow-sensitive narrowing for a name. Called when the var is

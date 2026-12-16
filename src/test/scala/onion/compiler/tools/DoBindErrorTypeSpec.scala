@@ -33,4 +33,21 @@ class DoBindErrorTypeSpec extends AbstractShellSpec {
       assert(es.head.location.line == 5, es.head.location.toString)
     }
   }
+
+  describe("the .mapError hint (#3212)") {
+    it("is absent in a do[Option] block with a Result bind") {
+      val es = errors(
+        "def p(s: String): Option[Int] = Option::some(1)\n" +
+        "def q(s: Int): Result[Int, String] = Result::ok(2)\n" +
+        "val r = do[Option] {\n  a <- p(\"x\")\n  b <- q(a)\n  yield a + b\n}\n")
+      assert(es.size == 1, es.map(_.message).mkString("\n"))
+      assert(!es.head.message.contains("mapError"), es.head.message)
+    }
+
+    it("stays in a do[Result] block, without made-up names") {
+      val es = errors(src)
+      assert(es.head.message.contains("mapError"), es.head.message)
+      assert(!es.head.message.contains("q(a)"), es.head.message)
+    }
+  }
 }

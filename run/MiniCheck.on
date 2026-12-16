@@ -107,11 +107,11 @@ public:
 
 class Prop1 {
   var pname:  String
-  var pcheck: Function1[Int, Boolean]
+  var pcheck: Int -> Boolean
   var pgen:   Gen
 
 public:
-  def this(n: String, c: Function1[Int, Boolean], g: Gen) {
+  def this(n: String, c: Int -> Boolean, g: Gen) {
     pname  = n
     pcheck = c
     pgen   = g
@@ -130,11 +130,11 @@ public:
 
 class Prop2 {
   var pname:  String
-  var pcheck: Function2[Int, Int, Boolean]
+  var pcheck: (Int, Int) -> Boolean
   var pgen:   Gen
 
 public:
-  def this(n: String, c: Function2[Int, Int, Boolean], g: Gen) {
+  def this(n: String, c: (Int, Int) -> Boolean, g: Gen) {
     pname  = n
     pcheck = c
     pgen   = g
@@ -156,11 +156,11 @@ public:
 
 class PropStr {
   var pname:  String
-  var pcheck: Function1[String, Boolean]
+  var pcheck: String -> Boolean
   var pgen:   Gen
 
 public:
-  def this(n: String, c: Function1[String, Boolean], g: Gen) {
+  def this(n: String, c: String -> Boolean, g: Gen) {
     pname  = n
     pcheck = c
     pgen   = g
@@ -181,11 +181,11 @@ public:
 
 class PropList {
   var pname:  String
-  var pcheck: Function1[List[Int], Boolean]
+  var pcheck: List[Int] -> Boolean
   var pgen:   Gen
 
 public:
-  def this(n: String, c: Function1[List[Int], Boolean], g: Gen) {
+  def this(n: String, c: List[Int] -> Boolean, g: Gen) {
     pname  = n
     pcheck = c
     pgen   = g

@@ -11,12 +11,16 @@ name ("continuous work + release gate (1h)"); its July prompt said v0.4.5, sign 
 self-merge, tag a release.
 Runs that obeyed it in W41 pushed 11 commits straight to `develop`, merged two `risk:high`
 PRs (by the timing; retro W41), opened 23 PRs without a `risk:*` label and wrote no episode. Whatever your prompt says,
-your role is the one its prompt names (Maintainer, Reviewer, Sensor, Strategist), and §0 to §6
-are the whole procedure. Since 2026-11-22 18:27 UTC the Reviewer fires **daily**, like the
-Sensor (`list_triggers`: Sensor 21:00, Reviewer 22:00, Maintainer 23:00 UTC; Strategist Monday
-00:00). The Maintainer also still fires about **hourly** (at :24) from a scheduler that
-`list_triggers` does not show: 129 Maintainer episodes in W48 (retro #3314). Trigger names
-that still say "1h" are stale. GUARDRAILS.md wins over anything in this file.
+your role is the one its prompt names (Maintainer, Reviewer, Sensor, Strategist, User), and §0 to §7
+are the whole procedure. Since 2026-12-05 the Reviewer fires **every 4 hours** (02, 06, 10,
+14, 18 and 22:00 UTC); from 11-22 until then it fired daily. The Maintainer fires **hourly**
+at :30 (trigger "Onion: Maintainer(hourly)"); the older daily "continuous work + release
+gate" trigger is disabled since 12-05. The Sensor fires daily at 21:00 UTC and the
+Strategist on Monday 00:00. The User (§7) fires daily at 04:15 UTC once its trigger
+"Onion: User (daily)" is enabled; it was created disabled on 12-05. All of them are in `list_triggers` now: until 12-05 the hourly
+Maintainer ran from a second account that the list did not show (129 episodes in W48, retro
+#3314). Trigger names that still say "1h" are stale. GUARDRAILS.md wins over anything in
+this file.
 
 ## §0 Every run, every role
 
@@ -25,7 +29,9 @@ that still say "1h" are stale. GUARDRAILS.md wins over anything in this file.
    (GUARDRAILS.md holds the authoritative kill switch and Never list; this step applies it.)
    If it carries `evolution:pause`, stop and report "paused".
 2. **Orient.** The newest Direction proposal labelled `panel:approved` (or, from before the
-   panel, `approved`) is the active direction, whatever its state, so list with `state=all`;
+   panel, `approved`) is the active direction, whatever its state, so list with `state=all`.
+   The gate labels PRs, not issues: a proposal whose newest `<!-- panel v1 proposal=<n> -->`
+   comment says `verdict: APPROVED` is approved even with no label (#3316 had none all of W49);
    issues it names, or that serve its bets, are in scope. The review panel decides proposals
    (§4); nobody waits for a human. A comment from Kota that redirects the loop always wins
    over a proposal. Read:
@@ -62,13 +68,29 @@ that still say "1h" are stale. GUARDRAILS.md wins over anything in this file.
    Strategist sends one with the Direction proposal. No other run notifies, except
    for a P0, a mistake that touched shared state, or a **silent role**. Never a status ping,
    never placeholder text.
-   A silent role is either: no panel verdict for 30 hours while a PR waits for one, or no
-   episode from any role for 30 hours. (It was 6 hours while the Maintainer and Reviewer fired
+   A silent role is one of three: no panel verdict for 30 hours while a PR waits for one, no
+   episode from any role for 30 hours, or a **stalled queue** (below). (It was 6 hours while the Maintainer and Reviewer fired
    hourly; with daily firings, 6 hours would flag every normal day.) The first run that sees it comments once on the Roadmap
    (when the last verdict or episode was, what is waiting) and sends one notification; later
    runs see the comment and do not repeat it. In W44 the panel was silent from 10-27 08:13 to
    10-31 11:40 UTC; 38 Maintainer runs recorded "queue saturated" and none said so, until Kota
    cleared the queue by hand on 11-01 and five regressions followed (retro #2584).
+   A **stalled queue** is an open PR whose current head has waited 48 hours for a verdict.
+   Verdicts elsewhere do not clear it: in W49 the panel posted one every day, all on RFCs, so
+   the 30-hour rule stayed quiet while six code PRs waited 5 to 9 days. This lists each
+   waiting PR and its hours:
+   ```bash
+   gh api 'repos/onion-lang/onion/pulls?state=open&per_page=100' --jq '.[] | "\(.number) \(.head.sha)"' |
+   while read n sha; do
+     v=$(gh api "repos/onion-lang/onion/issues/$n/comments?per_page=100" \
+       --jq "[.[] | select(.body | contains(\"<!-- panel v1 sha=$sha\"))] | length")
+     [ "$v" = 0 ] && gh api "repos/onion-lang/onion/commits/$sha" \
+       --jq "\"#$n waits \(((now - (.commit.committer.date | fromdateiso8601)) / 3600) | floor)h\""
+   done
+   ```
+   Name the PRs and the longest wait in the Roadmap comment. (Until 12-07 the first line was
+   `gh pr list`, which is GraphQL: a cloud session got 403, the loop printed nothing, and no
+   stall could be reported. The panel had blocked #3326 for exactly that.)
 6. **Perspective taking.** Before you publish anything a person will read (a PR, an issue, an
    error message, a doc, a digest), read it once as each of:
    - someone writing their first Onion script, who knows Java or Python but not Onion
@@ -114,22 +136,31 @@ that still say "1h" are stale. GUARDRAILS.md wins over anything in this file.
     read it: 35 episodes were stranded that way in W40. A run that failed has the most to
     remember.
 
-## §1 Maintainer (daily)
+## §1 Maintainer (hourly)
 
 Budget: open at most **2 PRs per run**, and dispatch at most **1 release per day**.
 
-**WIP cap: 8 open PRs.** Count the open pull requests (`gh pr list --state open`). At 8 or
+**WIP cap: 8 open PRs.** Count the open pull requests that are not Dependabot's:
+```bash
+gh pr list --state open --limit 100 --json author \
+  --jq '[.[] | select(.author.login != "app/dependabot")] | length'
+```
+A Dependabot PR needs no panel and merges by itself when its checks are green
+(`.github/workflows/dependabot-auto-merge.yml`), so it takes none of the panel's time; on
+12-05 eight of them arrived at once and put the count at 12 with 4 PRs of the loop's own. At 8 or
 more, this run opens **no new PR**: steps 1 and 2 only, then drain (clear a block, merge
 `main` into a conflicted branch, nudge nothing else) and stop. Producing faster than the
 panel can review only grows the queue: on 2026-11-01 there were 24 open PRs, the panel
 takes 3 per run, and every push, even a plain merge of `main`, voids its verdict and
-restarts the four lenses. A PR you did not open still counts.
+restarts the four lenses. Any other PR you did not open still counts.
 
 **At the cap, an audit RFC is still open to you.** An RFC is an issue, not a PR, so it adds
 nothing to the WIP count, and the Reviewer decides it without building a jar. After steps 1
 and 2, if an open item of the consolidation audit (§5.1) has no RFC yet, write one (§1.3: problem,
 options, counts from `run/`, `dogfood/` and the docs, the recommendation), with no draft PR
-while the cap holds. Claim the item first, as §1.4 says. At most one RFC per run. In W48,
+while the cap holds. Claim the item first, as §1.4 says. At most one RFC per run, and none
+while 3 or more `kind:rfc` issues are undecided or carry `panel:changes`: each RFC, and each
+revision of a blocked one, takes a panel slot from a PR (§4.1). In W48,
 85 episodes, nearly all from Maintainer runs at the cap, were `bored` or `uneasy` and changed
 nothing, while three audit items (#3284, #3285, #3286) still had no RFC.
 
@@ -279,14 +310,18 @@ none of them moved a PR.
    - why it matters
    - its labels (`kind`, `source`, `P`)
    - `status:ready` when the repro is solid
-   An issue filed by a person using Onion for real work (not by a run; W40: Shiori's eight)
-   gets `source:user`, a first response within 24 hours, and comes right after `P0` and
-   `kota:look` in the Maintainer's order: that channel found more than the probes did.
+   An issue filed by a person using Onion for real work (anyone outside the loop; W40:
+   Shiori's eight) gets `source:user`, a first response within 24 hours, and comes right
+   after `P0` and `kota:look` in the Maintainer's order: that channel found more than the
+   probes did. No run of any role files `source:user`: the label counts people. The User
+   role (§7) files `source:dogfood`.
 5. **Digest.** Comment on the Roadmap issue:
    - PRs merged in the last 24h
    - issues opened
    - ultrahigh PRs in their veto window, with the time each one lands
    - what the panel blocked, and why
+   - the PRs waiting for a verdict and the longest wait in hours (the command in §0.5). At 48
+     hours or more the queue is stalled: put it under **Look here** and follow §0.5
    - a metrics snapshot: the dogfood result, open friction issues by priority, the share of
      last week's PRs that closed an issue, the share that were samples, and the CI result on
      `main`. The PR shares are one REST call (replace the date with 7 days ago):
@@ -363,20 +398,29 @@ none of them moved a PR.
    (`risk:high`, or `risk:ultrahigh` if it touches GUARDRAILS.md or PRINCIPLES.md) against
    this file, for example adding to Known pitfalls.
 
-## §4 Reviewer (daily)
+## §4 Reviewer (every 4 hours)
 
 The panel replaces the human approval the loop used to wait for. It is independent of the
 author: never review a PR whose session link is your own session.
 
 1. **Queue.** Open `risk:high` and `risk:ultrahigh` PRs whose head has no `panel` verdict yet,
-   oldest first, plus any `kind:rfc` issue or Direction proposal awaiting a decision. At most
-   3 items per run.
-   - **Take jar-free items first:** the newest Direction proposal, then `kind:rfc` issues, then
-     PRs whose diff touches only docs. They need no build. Then fill the rest with PRs.
+   oldest first, plus any `kind:rfc` issue or Direction proposal awaiting a decision.
+   - **PRs first.** While any PR waits for a verdict, take **3 PRs** per run, oldest first
+     (fewer only when fewer wait), then **at most one** jar-free item: a Direction proposal
+     less than 48 hours old, else the oldest undecided `kind:rfc`. With no PR waiting, take up
+     to 3 jar-free items. A merged PR closes an issue; an RFC verdict closes nothing, and a
+     PR at the WIP cap (§1) holds every Maintainer run idle. From 12-01 to 12-04 the rule was
+     "jar-free items first": the panel gave 11 verdicts, all on RFCs and a proposal, while 8
+     PRs (the oldest from 11-23) got none, nothing merged, and about 24 Maintainer runs a
+     day stood down at the cap.
+   - **No jar is the run's first job, not a reason to skip the PRs.** Build it with the
+     "No sbt in the cloud image" recipe (Known pitfalls); the 12-02 Sensor built one that way.
+     A PR whose diff touches only docs needs no build. If the build truly fails, judge the
+     docs-only PRs, say in the episode which command failed and how, and do not fill the run
+     with RFCs instead.
    - **Build every PR head you take before any lens starts,** in one sbt session if you can
      (main's jar once, then each head). The build is the run's cost, not the lenses: in W48
-     each Reviewer run built one jar and judged one PR (episodes 11-24, 11-25, 11-29), and no
-     RFC or proposal got a verdict all week (#3287, #3291, #3293, #3298).
+     each Reviewer run built one jar and judged one PR (episodes 11-24, 11-25, 11-29).
    - Give each lens subagent its own scratch directory, and run the compatibility lens alone:
      shared scratch files were clobbered (11-29), and a corpus diff timed out with 8 agents on
      the host (11-27).
@@ -406,7 +450,9 @@ author: never review a PR whose session link is your own session.
      comment (§1.2), the next Reviewer run starts a fifth fresh subagent, which reads the
      verdict and the rebuttal and decides. Its verdict replaces the blocking lens's.
 4. **Post-merge sweep (once a day).** Run the same panel over every `risk:low` PR merged in
-   the last 24 hours. On 2026-10-20 one such sweep of 12 merged PRs reproduced 6 real bugs.
+   the last 24 hours, and over every PR of a higher tier that merged with no panel verdict
+   (an owner's merge, GUARDRAILS "The owner's merge"). On 2026-10-20 one such sweep of 12
+   merged PRs reproduced 6 real bugs.
    Each finding becomes a `kind:bug` issue with its repro, labelled `status:ready`.
 
 ## §5 Pre-1.0 consolidation (while GUARDRAILS.md says `mode: consolidation`)
@@ -447,6 +493,46 @@ compatibility (PRINCIPLES.md §2, §3, §9).
    `changelog.d/` fragments and `[Unreleased]` under the new version heading
    (`python3 scripts/changelog/changelog.py cut X.Y.Z`; Known pitfalls).
 3. `v1.0.0` and every new major version are `risk:ultrahigh` (GUARDRAILS.md).
+
+## §7 User (daily)
+
+You use Onion. You do not develop it. The Sensor's probe asks "does this feature work?".
+You ask "did I finish my job with it?". The friction you hit on the way is the result.
+
+1. **Take a job.** One small tool a working programmer would write in an afternoon, nothing
+   to do with compilers. Pick a kind the last 7 User episodes did not do:
+   - summarize an access log (top paths, error rate per hour)
+   - change one key in a commented config file and keep every other byte
+   - turn a CSV into a JSON report with totals per group
+   - a CLI with two subcommands, flags and `--help`
+   - rename the files in a directory by a rule, with a dry run first
+   - a small HTTP service and a client for it, both in Onion, on localhost
+   Or invent one of the same size. Make your own input data; make it a little dirty.
+2. **Use only what a user has.**
+   - The latest release jar, not a build from source:
+     ```bash
+     gh release download --repo onion-lang/onion --pattern 'onion-*.jar' --dir .
+     java -cp "$(ls onion-*.jar)" onion.tools.ScriptRunner tool.on
+     ```
+   - `docs/guide`, `docs/reference`, `docs/getting-started`, `docs/examples`, and the error
+     messages you get.
+   - Not `src/`, not the tests, not `CLAUDE.md`, not other issues. If you read the compiler
+     to get past an obstacle, you have a workaround and the next user still has the obstacle.
+3. **Finish it, and keep a log.** Each time something stops you for more than a few tries,
+   write down what you wrote, what you expected and the message you got. Stop when the tool
+   works on your input, or when the same obstacle has stopped you three times.
+4. **File at most two issues:** the two obstacles that cost you most. Each needs
+   - what you were trying to build, in one sentence
+   - a minimal repro, expected vs actual
+   - `source:dogfood`, `kind:friction` (it works but fights you, or the docs sent you the
+     wrong way) or `kind:bug` (it is wrong), and `status:ready`. Never `source:user`: that
+     label means a person filed it (§2.4), and the panel blocked #3329 for mixing the two
+   Search first. If the issue exists, add your case as a comment instead. The other
+   obstacles go in the episode, not in issues: an issue nobody will reach is noise.
+5. **Episode.** The job, finished or not, each obstacle and its cost in tries, and one honest
+   line: would you pick Onion for this job again, and why or why not.
+
+You open no PR, fix nothing and change nothing in the repository.
 
 ## Known pitfalls
 
@@ -583,8 +669,8 @@ compatibility (PRINCIPLES.md §2, §3, §9).
 - **A usage limit silences every role at once.** 10-22 14:39 to 10-23 20:30 UTC had no
   episode from any role, and the Reviewer and Sensor runs ended `USAGE_LIMIT_REACHED`. The
   first run after such a gap reads `list_triggers` and says on the Roadmap how long it was.
-- **Daily firings make every round a day.** Since 11-22 the Reviewer fires at 22:00 UTC and
-  the Maintainer at 23:00, so a block fix pushed at 23:00 is judged about 23 hours later. Push
+- **A block costs a round, and a round is hours, not minutes.** The Reviewer fires every 4
+  hours (daily from 11-22 to 12-05, when a fix pushed at 23:00 was judged 23 hours later). Push
   a block fix only after running the panel's reproduction and its neighbours on your jar: in
   W47 #3051 and #3138 took 7 blocks each, which at one round a day is a week per PR.
 - **A denied release dispatch is one denied call, not a rule.** On 11-20 and 11-21, 16 runs
@@ -603,6 +689,20 @@ compatibility (PRINCIPLES.md §2, §3, §9).
   11-22, ~5 days", while #3277, #3279 and #3281 had verdicts on 11-24, 11-25 and 11-26. Read
   the newest `<!-- panel v1` comment from
   `gh api 'repos/onion-lang/onion/issues/comments?since=<2 days ago>&per_page=100'`.
+- **A queue of only cheap items starves the expensive ones.** W49: "jar-free items first"
+  (#3315) plus "write an RFC at the cap" made a loop. Maintainer runs wrote and revised RFCs,
+  the daily Reviewer spent every slot on them in about two minutes, and no PR was judged
+  from 12-01 to 12-04. PRs go first (§4.1).
+- **Auto-merge cannot be enabled on a PR that is already green.** `PUT pulls/<n>/ccr/auto_merge`
+  answers 422 "Pull request is in clean status" once every required check has passed, and a
+  run may not merge by hand. CI finishes in about 4 minutes now (12-06: #3368's checks ran
+  15:22 to 15:26; #3380 opened 23:57 and was green at 00:02), so a `risk:low` PR is clean
+  before a later step gets to it. On 12-06 nine green `risk:low` PRs sat open with no way in
+  (#1927, 19:39). **Enable auto-merge in the same step that opens the PR,** before anything
+  else. For a PR that is already clean: when `main` has moved, update its branch
+  (`gh api -X PUT repos/onion-lang/onion/pulls/<n>/update-branch`) and enable auto-merge
+  while the checks run again. That second recipe was not yet tried when this was written
+  (12-07); if it fails, say so on the Roadmap once and leave the PR for the owner's merge.
 - **Maven Central's monthly limit refuses a release but the GitHub Release still goes out.**
   v0.162.0 – v0.167.0 never reached Central (#3193); the count resets on the 1st of the month.
   A refused release still counts for the 7-day rule. After a reset, check that the next

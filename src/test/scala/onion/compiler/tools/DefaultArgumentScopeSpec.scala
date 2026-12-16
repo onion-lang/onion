@@ -250,4 +250,55 @@ class DefaultArgumentScopeSpec extends AbstractShellSpec {
       assert(errs.head.message.contains("later"))
     }
   }
+
+  describe("a block default with its own var (#3065)") {
+    it("assigns the var and passes the result") {
+      val result = run(
+        """
+          |class Test {
+          |public:
+          |  static def t(n: Int = { var a = 0
+          |    a = 5
+          |    a += 1
+          |    a }): Int = n
+          |  static def main(args: String[]): String = t() + "," + t(2)
+          |}
+        """)
+      assert(Shell.Success("6,2") == result)
+    }
+
+    it("shares a var a closure captures and the block reassigns (#3308)") {
+      val result = run(
+        """
+          |class Test {
+          |public:
+          |  static def u(n: Int = { var a = 1
+          |    val f: () -> Int = () -> { a = a * 10; a }
+          |    f()
+          |    a + f() }): Int = n
+          |  static def w(x: Int, n: Int = { var a = x
+          |    a++
+          |    val g: () -> Int = () -> a
+          |    a = a + 100
+          |    g() }): Int = n
+          |  static def main(args: String[]): String = u() + "," + w(1)
+          |}
+        """)
+      assert(Shell.Success("110,102") == result)
+    }
+
+    it("shares a block var that shadows an earlier parameter with its closure (#3362)") {
+      val result = run(
+        """
+          |class Test {
+          |public:
+          |  static def s(x: Int, n: Int = { var x = 1
+          |    val f: () -> Int = () -> { x = x + 10; x }
+          |    f(); x }): Int = n
+          |  static def main(args: String[]): String = s(9) + "," + s(9, 3)
+          |}
+        """)
+      assert(Shell.Success("11,3") == result)
+    }
+  }
 }

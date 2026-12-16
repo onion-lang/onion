@@ -45,7 +45,7 @@ private[compiler] final class MemberSelectionTypingSupport(
     // Resolution order: (1) regular field/getter lookup; (2) zero-arg extension
     // method (property-style `def name: T` in an `extension` block).  Extensions
     // come AFTER regular members so that a built-in like List.size() is not
-    // shadowed by a Colls/Iterables extension of the same name.
+    // shadowed by a Colls/prelude extension of the same name.
     calls.resolveMemberSelection(node, resolved.targetType, node.name, reportErrorIfMissing = false) match {
       case Some(r) => buildResolved(node, resolved, context, r, report = false, allowStaticSelf)
       case None => calls.tryZeroArgExtensionAccess(node, node.name, resolved.term, resolved.targetType, context, null)

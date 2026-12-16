@@ -422,7 +422,7 @@ def main(): void {
   IO::println("Shapes layer color distribution:")
   val stats: Map[String, Int] = canvas.colorStats(1)
   val total: Int = W * H
-  val keys: List[String] = Colls::toList(stats.keySet())
+  val keys: List[String] = stats.keySet().toList
   val sorted: List[String] = keys.sortedBy { k -> -(stats.get(k as String) as Int) }
   foreach k: String in sorted {
     val n: Int = stats.get(k) as Int

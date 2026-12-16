@@ -69,6 +69,8 @@ object ScriptRunner {
     // untouched trace for when the JVM detail is the point.
     val wantTrace = prefix.exists(_ == STACKTRACE)
     val runnerArgs = filteredArgs.filterNot(_ == STACKTRACE)
+    // A Server handler's failure is reported by the runtime itself (#3516); tell it too.
+    if (wantTrace) System.setProperty("onion.stacktrace", "true")
     try {
       // With ONION_DAEMON set, the compile happens in the resident daemon and only the run
       // happens here (the program must run in the user's own process). When the daemon

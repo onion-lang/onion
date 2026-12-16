@@ -4,6 +4,7 @@ import onion.compiler.*
 import onion.compiler.TypedAST.*
 import onion.compiler.toolbox.Boxing
 import scala.util.boundary
+import scala.jdk.CollectionConverters.*
 import scala.util.boundary.break
 
 private[compiler] final class ExtensionMethodFallbackSupport(
@@ -137,6 +138,115 @@ private[compiler] final class ExtensionMethodFallbackSupport(
   }
 
   /**
+   * A call with named arguments that no instance method takes: `"s".f(y = 1, x = 4)` on an
+   * `extension String { def f(x: Int, y: Int) }` (#3248). The extension's backing static
+   * method names the receiver `this` and then the declared parameters, so the receiver is
+   * passed as an already-typed first argument and the named-argument rules of a static call
+   * apply. None when the receiver has no extension of that name, so the caller reports.
+   */
+  def tryExtensionMethodCallWithNamedArgs(
+    node: AST.MethodCall,
+    target: Term,
+    targetType: ObjectType,
+    context: LocalContext,
+    expected: Type
+  ): Option[Option[Term]] =
+    namedArgsExtensionCall(node, node.name, node.args, node.typeArgs, target, targetType, context, expected, safe = false)
+
+  /**
+   * The `?.` form of [[tryExtensionMethodCallWithNamedArgs]]: `s?.f(y = 2, x = 1)` on a
+   * `String?` (#3405). The call is built as a SafeStaticExtensionCall, so a null receiver
+   * yields null without running the arguments, as for a positional `s?.f(1, 2)`.
+   */
+  def tryExtensionMethodCallWithNamedArgsForSafeNav(
+    node: AST.SafeMethodCall,
+    target: Term,
+    targetType: ObjectType,
+    context: LocalContext,
+    expected: Type
+  ): Option[Option[Term]] =
+    namedArgsExtensionCall(node, node.name, node.args, node.typeArgs, target, targetType, context, expected, safe = true)
+
+  private def namedArgsExtensionCall(
+    node: AST.Node,
+    name: String,
+    nodeArgs: List[AST.Expression],
+    typeArgs: List[AST.TypeNode],
+    target: Term,
+    targetType: ObjectType,
+    context: LocalContext,
+    expected: Type,
+    safe: Boolean
+  ): Option[Option[Term]] = {
+    targetType match {
+      case _: ClassType | _: ArrayType =>
+      case _ => return None
+    }
+    val all = collectExtensionMethods(targetType, name, isBoxedPrimitive(target)).filter(_.name == name)
+    val userDefined = all.filterNot(isBuiltinExtension)
+    val pool = if (userDefined.nonEmpty) userDefined else all
+    val chosen = pool.filter { m =>
+      pool.forall(o => (o eq m) || isMoreSpecificReceiver(m.receiverType, o.receiverType))
+    } match {
+      case Seq(single) => Seq(single)
+      case _ => pool
+    }
+    val backing = chosen.flatMap(m => backingStaticMethod(m).map(m -> _))
+    if (backing.isEmpty) return None
+
+    val candidates = new java.util.TreeSet[Method](new MethodComparator)
+    backing.foreach { case (_, m) => candidates.add(m) }
+    val receiverArg: AST.Expression = AST.BooleanLiteral(node.location, false)
+    def receiverFor(ext: ExtensionMethodDefinition): Term =
+      staticReceiver(if (safe) nonNullableReceiverForLookup(target, ext) else target, ext)
+    val args = receiverArg :: nodeArgs
+    val pretyped = new java.util.IdentityHashMap[AST.Expression, Term]()
+    pretyped.put(receiverArg, receiverFor(backing.head._1))
+    val selection = overloadSupport.selectNamedArgumentMethod(candidates, args, context, _ => Map.empty, pretyped) match {
+      case Some(found) => found
+      case None => return Some(None)
+    }
+    Some(selection match {
+      case CandidateSelection.NoMatch =>
+        ArgumentHelpers.findUnknownNamedArg(candidates.asScala, nodeArgs) match {
+          case Some(named) =>
+            typing.report(SemanticError.UNKNOWN_PARAMETER_NAME, named, named.name, ArgumentHelpers.parameterNameCandidates(candidates.asScala).filter(_ != "this"))
+          case None => calls.reportMethodNotFound(node, targetType, name, Array[Type](), argDisplay = calls.untypedArgumentDisplay(nodeArgs, pretyped))
+        }
+        None
+      case CandidateSelection.Ambiguous(first, second) =>
+        calls.reportAmbiguousMethod(node, first, second, name)
+        None
+      case CandidateSelection.Selected(staticMethod) =>
+        backing.find(_._2 eq staticMethod).foreach { case (ext, _) => pretyped.put(receiverArg, receiverFor(ext)) }
+        val containerClass = staticMethod.affiliation
+        val classSubst = TypeSubstitution.classSubstitution(containerClass)
+        calls.processNamedArguments(node, args, staticMethod, context, pretyped).flatMap { params =>
+          val names = staticMethod.argumentsWithDefaults.toSeq.map(_.name)
+          if (!safe) calls.buildResolvedCall(node, staticMethod, params, typeArgs, classSubst, expected, context)(
+            expectedArgs => calls.processParamsWithExpected(node, params, expectedArgs, staticMethod)
+              .map(ArgumentHelpers.evaluateInWrittenOrder(args, names, _, context)),
+            finalParams => new CallStatic(containerClass, staticMethod, finalParams)
+          )
+          else {
+            val ext = backing.find(_._2 eq staticMethod).map(_._1).get
+            val receiverBasicType: Option[BasicType] = ext.receiverType match {
+              case bt: BasicType => Some(bt)
+              case _ => None
+            }
+            // The receiver comes from `target` in codegen (null check, then unbox), so the
+            // written-order temporaries go among the declared arguments, never slot 0.
+            calls.buildResolvedCall(node, staticMethod, params, typeArgs, classSubst, expected, context)(
+              expectedArgs => calls.processParamsWithExpected(node, params, expectedArgs, staticMethod)
+                .map(ps => ps.head +: ArgumentHelpers.evaluateInWrittenOrder(nodeArgs, names.drop(1), ps.tail, context)),
+              finalParams => new SafeStaticExtensionCall(node.location, target, containerClass, staticMethod, receiverBasicType, finalParams.tail)
+            )
+          }
+        }
+    })
+  }
+
+  /**
    * Resolve an operator convention method (plus/minus/times/div/rem) defined via
    * an `extension` block on the receiver type and build the backing static call.
    * Used by the operator-overloading path (`a + b`) so extensions are consulted
@@ -199,7 +309,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
         val exactArity = applicableAll.filter(_.arguments.length == params.length)
         val applicable = if (exactArity.nonEmpty) exactArity else applicableAll
         // A user-declared `extension` shadows a builtin stdlib extension
-        // (onion.Colls / onion.Iterables) of the same name+arity: an explicit
+        // (onion.Colls, the prelude) of the same name+arity: an explicit
         // user extension expresses clear intent and should win rather than
         // collide as an ambiguity.
         val userDefined = applicable.filterNot(isBuiltinExtension)
@@ -544,7 +654,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
       }
     }
 
-    val candidates = collectExtensionMethods(targetType, name, isBoxedPrimitive(target)).filter(_.arguments.length == args.length)
+    val candidates = collectExtensionMethods(targetType, name, isBoxedPrimitive(target)).filter(m => m.arguments.length - dictionaryCount(m) == args.length)
     if (candidates.isEmpty) arrayAsList(node, target, targetType, context) match {
       case Some((listTarget, listType)) =>
         break(tryExtensionMethodCallBidirectional(node, listTarget, listType, context, expected, untypedClosureIndices))
@@ -555,8 +665,10 @@ private[compiler] final class ExtensionMethodFallbackSupport(
     def attemptRanked(extMethod: ExtensionMethodDefinition): Option[(Term, Array[Type], Array[Type])] = {
       val container = extMethod.containerClass
       val receiverType = staticReceiver(target, extMethod).`type`
+      // A `[T: Trait]` method carries one trailing dictionary per constraint after its
+      // real parameters; they are filled after inference, not by the call (#3225).
       val statics = container.methods(name).filter { m =>
-        Modifier.isStatic(m.modifier) && m.arguments.length == args.length + 1 &&
+        Modifier.isStatic(m.modifier) && m.arguments.length == args.length + 1 + dictionaryCount(m) &&
           receiverKindMatches(m.arguments(0), receiverType)
       }
       // The static that implements this very overload, when the container has one with its
@@ -603,10 +715,13 @@ private[compiler] final class ExtensionMethodFallbackSupport(
             val staticArgs = Array(staticReceiver(target, extMethod)) ++ finalArgs
             val finalSubst = GenericMethodTypeArguments.infer(typing, node, method, staticArgs, classSubst, expected)
             val finalExpectedArgs = TypeSubst.paramArgs(method, classSubst, finalSubst)
-            calls.processParamsWithExpected(node, staticArgs, finalExpectedArgs).map { finalParams =>
+            calls.processParamsWithExpected(node, staticArgs, finalExpectedArgs).flatMap { processed =>
+              val slots = processed ++ new Array[Term](dictionaryCount(method))
+              calls.injectDictionaries(node, method, slots, classSubst, finalSubst, context)
+            }.map { finalParams =>
               val call = new CallStatic(container, method, finalParams)
               (TypeSubst.withCast(call, TypeSubst.result(method.returnType, classSubst, finalSubst)),
-                finalExpectedArgs.drop(1), finalArgs.map(_.`type`))
+                finalExpectedArgs.slice(1, args.length + 1), finalArgs.map(_.`type`))
             }
           }
         }
@@ -730,10 +845,37 @@ private[compiler] final class ExtensionMethodFallbackSupport(
           }
           calls.reportAmbiguousSignature(node, first.containerClass, name, first.arguments, second.containerClass, name,
             second.arguments, SemanticErrorReporter.LambdaOverloadHint)
+          // The tries above ran with errors suppressed, so an error inside a lambda body was
+          // never reported. E0084 hides this E0006, so type the call once against the first
+          // overload to let those errors stand (#3011).
+          if (hasErasureTwinExtension(targetType, name, target)) attempt(first)
           break(None)
       }
     }
-    candidates.iterator.flatMap(attempt).nextOption()
+    preludeBySpecificity(candidates).iterator.flatMap(attempt).nextOption()
+  }
+
+  /** The candidates in the order they are tried, which is the order the receiver's
+   *  supertypes are walked in; a class reaches `Iterable` (through `AbstractCollection`)
+   *  before its own `Set`. The prelude's candidates keep their places among the others, but
+   *  among themselves the more specific receiver goes first: `aHashSet.map(f)` is `Set`'s
+   *  `map`, as it was when `onion.Iterables` held both overloads in one class. */
+  private def preludeBySpecificity(candidates: Seq[ExtensionMethodDefinition]): Seq[ExtensionMethodDefinition] = {
+    def inPrelude(m: ExtensionMethodDefinition): Boolean =
+      ExtensionMethodFallbackSupport.PreludeExtensionContainers.contains(m.containerClass.name)
+    val prelude = candidates.filter(inPrelude)
+    if (prelude.length < 2) candidates
+    else {
+      val remaining = scala.collection.mutable.ListBuffer.from(prelude)
+      val ordered = scala.collection.mutable.ListBuffer.empty[ExtensionMethodDefinition]
+      while (remaining.nonEmpty) {
+        val next = remaining.find(m => !remaining.exists(o => (o ne m) && isMoreSpecificReceiver(o.receiverType, m.receiverType))).getOrElse(remaining.head)
+        ordered += next
+        remaining -= next
+      }
+      val it = ordered.iterator
+      candidates.map(m => if (inPrelude(m)) it.next() else m)
+    }
   }
 
   /** -1 when parameters `a` rank above `b` the way class overloads do (subtypes, then the
@@ -765,6 +907,8 @@ private[compiler] final class ExtensionMethodFallbackSupport(
   /** A parameter a lambda can be passed to (rule 1 on #2447): an Onion function type,
    *  `Object`, a type variable, or an interface with one abstract method (not counting
    *  `Object`'s). Never a primitive, an array, a class, or an interface like `List`. */
+  private def dictionaryCount(m: Method): Int = m.typeParameters.map(_.constraints.length).sum
+
   private def isLambdaSlot(param: Type): Boolean = param match {
     case _: TypeVariableType => true
     case ct: ClassType =>
@@ -884,15 +1028,23 @@ private[compiler] final class ExtensionMethodFallbackSupport(
 
   /** `extension List[Int]` and `extension List[String]` can both declare `describe`: a block
    *  whose type arguments differ from the receiver's own (`List[Int]`) is not a candidate
-   *  (#2457). A raw receiver type, or a different class, is not compared. */
+   *  (#2457). A raw receiver type, or a different class, is not compared. A type argument
+   *  that mentions a type parameter (`extension[T] List[T]`) is left to inference. */
   private def receiverArgumentsMatch(declared: Type, actual: ClassType): Boolean =
     (declared, actual) match {
       case (d: AppliedClassType, a: AppliedClassType) if d.raw.name == a.raw.name && d.typeArguments.length == a.typeArguments.length =>
         d.typeArguments.zip(a.typeArguments).forall { (x, y) =>
-          TypeRules.isSuperType(x, y) && TypeRules.isSuperType(y, x)
+          mentionsTypeVariable(x) || (TypeRules.isSuperType(x, y) && TypeRules.isSuperType(y, x))
         }
       case _ => true
     }
+
+  private def mentionsTypeVariable(tp: Type): Boolean = tp match {
+    case _: TypeVariableType => true
+    case a: AppliedClassType => a.typeArguments.exists(mentionsTypeVariable)
+    case a: ArrayType => mentionsTypeVariable(a.component)
+    case _ => false
+  }
 
   /** A `T[]` receiver cannot bind `T` to a primitive, as in Java (#2458), so a primitive
    *  array (`Int[]`) is matched only against a receiver of exactly its own array type. */
@@ -964,6 +1116,26 @@ private[compiler] object ExtensionMethodFallbackSupport {
    *  shadows these rather than colliding as an ambiguity). Kept as an ordered `Seq`
    *  rather than a `Set` so that registration order -- and with it, which container
    *  wins an overlap -- stays defined. */
+  /** The containers of the `extension` blocks in `src/main/onion/onion/prelude/Prelude.on`:
+   *  extension methods written in Onion, compiled into `onion.jar` by the build and visible
+   *  to every program without an import. One name per block in that file. */
+  val PreludeExtensionContainers: Seq[String] =
+    Seq("Set_T", "Map_K_V", "List_T", "List_C", "Iterable_T", "onion_Range", "int_Array", "long_Array", "double_Array", "float_Array",
+      "boolean_Array", "char_Array", "byte_Array", "short_Array").map("onion.prelude.Extension$" + _)
+
+  /** The prelude containers that replaced a Java helper class and so are registered first:
+   *  their methods win over a same-signature method that `onion.Colls` still declares
+   *  (`union`, `intersection`, `difference`, `toList` on a `Set`; `keys`, `mapValues` on a
+   *  `Map`; `groupBy` on a `List`). */
+  private val LeadingPreludeContainers: Seq[String] =
+    Seq("Set_T", "Map_K_V", "List_T").map("onion.prelude.Extension$" + _)
+
+  /** `Iterable`'s methods (`map`, `filter`, `toList`, `foldl`, `exists`, `forAll`) replaced
+   *  `onion.Iterables` and keep its place, right after `onion.Colls`. */
+  private val IterablePreludeContainer: String = "onion.prelude.Extension$Iterable_T"
+
   val BuiltinExtensionContainers: Seq[String] =
-    Seq("onion.Colls", "onion.Iterables", "onion.Maps", "onion.Strings", "onion.Sets", "onion.Hash", "onion.Codec", "onion.Text", "onion.Stats", "onion.Format")
+    LeadingPreludeContainers ++
+      Seq("onion.Colls", IterablePreludeContainer, "onion.Strings", "onion.Hash", "onion.Codec", "onion.Text", "onion.Stats", "onion.Format") ++
+      PreludeExtensionContainers.filterNot(c => LeadingPreludeContainers.contains(c) || c == IterablePreludeContainer)
 }

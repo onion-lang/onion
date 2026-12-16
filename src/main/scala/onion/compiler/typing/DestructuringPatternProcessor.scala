@@ -20,7 +20,7 @@ private[typing] class DestructuringPatternProcessor(private val typing: Typing) 
    * Find the getter method for a field in a record type.
    * Records expose fields as zero-argument methods.
    */
-  def findFieldGetter(classDef: ClassDefinition, fieldName: String): Option[Method] = {
+  def findFieldGetter(classDef: ObjectType, fieldName: String): Option[Method] = {
     val getters = classDef.methods(fieldName)
     if (getters.isEmpty) None
     else Some(getters.find(m => m.arguments.isEmpty).getOrElse(getters.head))
@@ -41,14 +41,27 @@ private[typing] class DestructuringPatternProcessor(private val typing: Typing) 
   ): Option[(Term, PatternBindingInfo)] = boundary {
     val AST.DestructuringPattern(_, constructor, fieldPatterns) = dp
 
-    def resolveRecordClass(node: AST.Node, name: String): ClassDefinition = {
+    // An Onion record, or a Java record (`Result.Ok`, #1932) written with its dotted name.
+    def resolveRecordClass(node: AST.Node, name: String): ClassType = {
       typing.load(name) match {
         case Some(classDef: ClassDefinition) =>
           classDef
         case _ =>
-          typing.report(NOT_A_RECORD_TYPE, node, name)
-          break(None)
+          val javaRecord = typing.mapFrom(AST.TypeNode(node.location, AST.ReferenceType(name, false), false)) match {
+            case Some(ct: ClassType) if ct.superClass != null && ct.superClass.name == "java.lang.Record" => Some(ct)
+            case _ => None
+          }
+          javaRecord.getOrElse {
+            typing.report(NOT_A_RECORD_TYPE, node, name)
+            break(None)
+          }
       }
+    }
+
+    // A Java record's components are its instance fields, in declaration order.
+    def componentsOf(ct: ClassType): Array[FieldRef] = ct match {
+      case _: ClassDefinition => ct.fields
+      case _ => ct.fields.filter(f => (f.modifier & AST.M_STATIC) == 0)
     }
 
     // Recursive helper to process nested field patterns at any depth
@@ -72,7 +85,7 @@ private[typing] class DestructuringPatternProcessor(private val typing: Typing) 
         val nestedClassDef = resolveRecordClass(nested, ctorName)
         val nestedType = nestedClassDef
 
-        val nestedFields = nestedClassDef.fields
+        val nestedFields = componentsOf(nestedClassDef)
         if (fieldPats.length != nestedFields.length) {
           typing.report(WRONG_BINDING_COUNT, nested, Int.box(nestedFields.length), Int.box(fieldPats.length), ctorName)
           break(None)
@@ -159,7 +172,7 @@ private[typing] class DestructuringPatternProcessor(private val typing: Typing) 
     val appliedRecordType = TypeSubst.specializeFromScrutinee(recordType.asInstanceOf[ClassType], bind.tp, typing)
 
     // Get fields in order (records store fields in insertion order)
-    val fields = classDef.fields
+    val fields = componentsOf(classDef)
     val fieldCount = fields.length
 
     // Check binding count matches field count

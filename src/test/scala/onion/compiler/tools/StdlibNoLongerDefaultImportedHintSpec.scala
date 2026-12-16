@@ -113,4 +113,37 @@ class StdlibNoLongerDefaultImportedHintSpec extends AbstractShellSpec {
       assert(!msgs.contains("no longer a default import"), s"hint should not fire for a qualified call, got: $msgs")
     }
   }
+
+  describe("#3163: the hint only names a class whose overload takes the arguments") {
+    it("does not point readText(Int) at Files::readText") {
+      val src = "def main(): void {\n  val f = readText(42)\n}\n"
+      assert(codesOf(src).contains("E0005"), codesOf(src).toString)
+      assert(!messagesOf(src).contains("Files::readText"), messagesOf(src))
+    }
+    it("does not point exit(String) at System::exit") {
+      val src = "def main(): void {\n  exit(\"bye\")\n}\n"
+      assert(!messagesOf(src).contains("System::exit"), messagesOf(src))
+    }
+    it("still hints at System::exit for a Long-free Int") {
+      val src = "def main(): void {\n  exit(2)\n}\n"
+      assert(messagesOf(src).contains("System::exit"), messagesOf(src))
+    }
+  }
+
+  describe("#3133: an array argument is checked against the overload's parameter") {
+    it("does not point sum(Int[]) at Stats::sum, which takes no array") {
+      val src = "def main(): void {\n  val arr = new Int[3]\n  println(sum(arr))\n}\n"
+      assert(codesOf(src).contains("E0005"), codesOf(src).toString)
+      assert(!messagesOf(src).contains("Stats::sum"), messagesOf(src))
+    }
+    it("still points sum(List[Int]) at Stats::sum") {
+      val src = "def main(): void {\n  val xs = [1, 2]\n  println(sum(xs))\n}\n"
+      assert(messagesOf(src).contains("Stats::sum"), messagesOf(src))
+    }
+    it("does not point sum(List[String]) at Stats::sum, whose element type must be a Number (#3133)") {
+      val src = "def main(): void {\n  val xs: List[String] = [\"a\"]\n  println(sum(xs))\n}\n"
+      assert(codesOf(src).contains("E0005"), codesOf(src).toString)
+      assert(!messagesOf(src).contains("Stats::sum"), messagesOf(src))
+    }
+  }
 }

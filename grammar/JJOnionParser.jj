@@ -166,6 +166,9 @@ public class JJOnionParser implements Parser {
   /** True while a record's brace body is being parsed (read by error recovery). */
   private boolean inRecordBody = false;
 
+  /** Number of `do[M] { ... }` blocks currently open (read by error recovery, #3540). */
+  private int doBlockDepth = 0;
+
   /**
    * Panic-mode skip for top-level error recovery. Consumes tokens while
    * tracking brace depth (relative to the error position) and stops:
@@ -180,8 +183,11 @@ public class JJOnionParser implements Parser {
     // Inside a record body a `;` or newline is no statement boundary: stopping there
     // would re-parse the rest of the clause list as top-level text and add a second,
     // unrelated error (#2382). Skip to the record's own closing brace instead.
-    boolean inRecord = inRecordBody;
+    // Likewise inside a `do[M] { ... }` block: stopping at the `;` after a rejected
+    // `val` re-parsed the block's `yield` as a top-level statement (#3540).
+    boolean inRecord = inRecordBody || doBlockDepth > 0;
     inRecordBody = false;
+    doBlockDepth = 0;
     while (true) {
       Token next = getToken(1);
       if (next == null || next.kind == 0) { // 0 is EOF
@@ -340,6 +346,16 @@ public class JJOnionParser implements Parser {
    * how many newlines were buffered. We also exclude "else:" (select syntax) by
    * requiring the token after "else" to be "{" or "if".
    */
+  /** `Result.Ok(` : a dotted name ending in a capitalised segment, then "("; a Java record pattern (#1932). */
+  private boolean dottedConstructorAhead() {
+    if (getToken(1).kind != ID) return false;
+    int i = 2;
+    while (getToken(i).kind == DOT && getToken(i + 1).kind == ID) i += 2;
+    if (i <= 2 || getToken(i).kind != LPAREN) return false;
+    String last = getToken(i - 1).image;
+    return last.length() > 0 && Character.isUpperCase(last.charAt(0));
+  }
+
   private boolean elseFollows() {
     int i = 1;
     while (getToken(i).kind == EOL) i++;
@@ -1109,7 +1125,20 @@ public class JJOnionParser implements Parser {
       try {
         AST.Expression expr = exprParser.term();
         // A call left over after the term, as `(2)` in `#{ (1)(2) }`, is an error (#3166)
-        if (exprParser.getToken(1).kind == LPAREN) throw new ParseException("Unexpected input in string interpolation");
+        // `,width` after the term pads it (#3207); anything else left over is an error (#3166)
+        int left = exprParser.getToken(1).kind;
+        int width = 0;
+        if (left == COMMA) {
+          int at = 2;
+          boolean neg = exprParser.getToken(at).kind == MINUS;
+          if (neg) at++;
+          Token num = exprParser.getToken(at);
+          if (num.kind != INTEGER) throw new ParseException("Unexpected input in string interpolation");
+          width = OnionParser.interpolationWidth(num.image, neg);
+          left = exprParser.getToken(at + 1).kind;
+        }
+        if (left != EOF && left != EOL) throw new ParseException("Unexpected input in string interpolation");
+        expr = OnionParser.withWidth(expr, width);
         needsBodyRewrite |= exprParser.needsBodyRewrite;
         append(expressions, expr);
       } catch (Exception e) {
@@ -1181,7 +1210,20 @@ public class JJOnionParser implements Parser {
       try {
         AST.Expression expr = exprParser.term();
         // A call left over after the term, as `(2)` in `#{ (1)(2) }`, is an error (#3166)
-        if (exprParser.getToken(1).kind == LPAREN) throw new ParseException("Unexpected input in string interpolation");
+        // `,width` after the term pads it (#3207); anything else left over is an error (#3166)
+        int left = exprParser.getToken(1).kind;
+        int width = 0;
+        if (left == COMMA) {
+          int at = 2;
+          boolean neg = exprParser.getToken(at).kind == MINUS;
+          if (neg) at++;
+          Token num = exprParser.getToken(at);
+          if (num.kind != INTEGER) throw new ParseException("Unexpected input in string interpolation");
+          width = OnionParser.interpolationWidth(num.image, neg);
+          left = exprParser.getToken(at + 1).kind;
+        }
+        if (left != EOF && left != EOL) throw new ParseException("Unexpected input in string interpolation");
+        expr = OnionParser.withWidth(expr, width);
         needsBodyRewrite |= exprParser.needsBodyRewrite;
         append(expressions, expr);
       } catch (Exception e) {
@@ -1642,11 +1684,12 @@ AST.ExtensionDeclaration extension_decl() : {
   AST.MethodDeclaration method;
   ArrayBuffer<AST.MethodDeclaration> methods = new ArrayBuffer<AST.MethodDeclaration>();
   int mset = 0;
+  List<AST.TypeParameter> tparams = scala.collection.immutable.List$.MODULE$.<AST.TypeParameter>empty();
 }{
-  t="extension" receiverType=type() "{"
+  t="extension" [tparams=type_params()] receiverType=type() "{"
     ({mset = 0;} [mset=modifiers()] method=method_decl(mset) {append(methods, method);})*
   "}" {
-    return new AST.ExtensionDeclaration(p(t), receiverType, toList(methods));
+    return new AST.ExtensionDeclaration(p(t), receiverType, toList(methods), tparams);
   }
 }
 
@@ -2396,13 +2439,29 @@ AST.TypeNode type_impl() : {
       ] {
         core = new AST.WildcardType(upperBound, lowerBound);
       }
+  // A parenthesized function type followed by `?` or `[]`: `(Int -> Int)?`, `((Int) -> Int)[]`.
+  // Only a function type may be grouped; `(String)?` still fails at the `?` (and gets a hint).
+  | LOOKAHEAD( "(" eols() function_type_scan() eols() ")" ( "?" | <SAFE_INDEX> | "[" "]" ) )
+      start="(" eols() arg=type() eols() ")" {
+        core = arg.desc();
+        loc = p(start);
+      }
   | LOOKAHEAD( "(" )
       start="(" eols()
         [ arg=type() { append(fargs, arg.desc()); } ("," eols() arg=type() { append(fargs, arg.desc()); })* ]
-      eols() ")" eols() <ARROW> eols() r=return_type() {
-        core = new AST.FunctionType(toList(fargs), r.desc());
-        loc = p(start);
-      }
+      eols() ")"
+      ( LOOKAHEAD(<QUESTION>)
+        {
+          if (!(fargs.size() == 1 && fargs.apply(0) instanceof AST.FunctionType)) throw generateParseException();
+          // `(A -> B)?`: the parentheses only group a function type so `?` applies to all of it (#3319).
+          core = fargs.apply(0);
+          loc = p(start);
+        }
+      | eols() <ARROW> eols() r=return_type() {
+          core = new AST.FunctionType(toList(fargs), r.desc());
+          loc = p(start);
+        }
+      )
   | c=raw_type()
     [LOOKAHEAD(2) "[" arg=type() {append(args, arg.desc());} ("," arg=type() {append(args, arg.desc());})* "]" ] {
       core = args.size() > 0 ? new AST.ParameterizedType(c.desc(), toList(args)) : c.desc();
@@ -2423,6 +2482,14 @@ AST.TypeNode type_impl() : {
   {
     return new AST.TypeNode(loc, left, isRelaxed);
   }
+}
+
+// Recognizes a function type, `(A, B) -> R` or `A -> R`; used only inside a LOOKAHEAD.
+void function_type_scan() :{}{
+  ( LOOKAHEAD( "(" eols() [ type() ( "," eols() type() )* ] eols() ")" eols() <ARROW> )
+      "(" eols() [ type() ( "," eols() type() )* ] eols() ")" eols() <ARROW> eols() return_type()
+  | type_no_arrow() <ARROW> eols() return_type()
+  )
 }
 
 AST.TypeNode return_type() :{AST.TypeNode type;}{
@@ -2674,12 +2741,14 @@ AST.Pattern case_pattern() :{
 }
 
 AST.Pattern simple_pattern() :{
-  Token t, n; AST.Expression e; AST.TypeNode ty;
+  Token t, n; AST.Expression e; AST.TypeNode ty; StringBuilder dotted;
   List<AST.Pattern> bindings;
   ArrayBuffer<String> names = new ArrayBuffer<String>();
 }{
   LOOKAHEAD({getToken(1).kind == ID && getToken(1).image.equals("_")})
   t=<ID> { return new AST.WildcardPattern(p(t)); }
+| LOOKAHEAD({dottedConstructorAhead()})
+  t=<ID> {dotted = new StringBuilder(c(t));} ( "." n=<ID> {dotted.append('.').append(c(n));} )+ "(" bindings=destructuring_bindings() ")" { return new AST.DestructuringPattern(p(t), dotted.toString(), bindings); }
 | LOOKAHEAD(2, id() "(")
   t=id() "(" bindings=destructuring_bindings() ")" { return new AST.DestructuringPattern(p(t), c(t), bindings); }
 | LOOKAHEAD(2, id() "is")
@@ -2699,10 +2768,12 @@ AST.Pattern simple_pattern() :{
 // alternative mirrors simple_pattern()'s, so `is` nests the same way a
 // constructor pattern already does.
 AST.Pattern destructuring_field_pattern() :{
-  Token t; List<AST.Pattern> bindings; AST.TypeNode ty;
+  Token t, n; StringBuilder dotted; List<AST.Pattern> bindings; AST.TypeNode ty;
 }{
   LOOKAHEAD({getToken(1).kind == ID && getToken(1).image.equals("_")})
   t=<ID> { return new AST.WildcardPattern(p(t)); }
+| LOOKAHEAD({dottedConstructorAhead()})
+  t=<ID> {dotted = new StringBuilder(c(t));} ( "." n=<ID> {dotted.append('.').append(c(n));} )+ "(" bindings=destructuring_bindings() ")" { return new AST.DestructuringPattern(p(t), dotted.toString(), bindings); }
 | LOOKAHEAD(2, id() "(")
   t=id() "(" bindings=destructuring_bindings() ")" { return new AST.DestructuringPattern(p(t), c(t), bindings); }
 | LOOKAHEAD(2, id() "is")
@@ -3007,8 +3078,8 @@ AST.Expression dot_suffix(AST.Expression e) : {
   List<AST.TypeNode> tas = (List<AST.TypeNode>)AST.NIL(); AST.ClosureExpression tl = null;
 }{
   t="." eols() n=id() (
-      LOOKAHEAD( type_arguments() eols() "(" )
-        tas=type_arguments() eols() "(" eols() args=terms() ")"
+      LOOKAHEAD( type_arguments() ( eols() "(" | type_args_lambda_ahead() ) )
+        tas=type_arguments() [ LOOKAHEAD( eols() "(" ) eols() "(" eols() args=terms() ")" ]
         tl=trailing_lambda_opt()
           { args = AST.appendToList(args, tl); tl = null; e = new AST.MethodCall(through(n), e, c(n), args, tas); }
     | LOOKAHEAD(1) "(" eols() args=terms() ")"
@@ -3032,8 +3103,8 @@ AST.Expression safe_access_suffix(AST.Expression e) : {
   List<AST.TypeNode> tas = (List<AST.TypeNode>)AST.NIL(); AST.ClosureExpression tl = null;
 }{
   t=<SAFE_ACCESS> eols() n=id() (
-      LOOKAHEAD( type_arguments() eols() "(" )
-        tas=type_arguments() eols() "(" eols() args=terms() ")"
+      LOOKAHEAD( type_arguments() ( eols() "(" | type_args_lambda_ahead() ) )
+        tas=type_arguments() [ LOOKAHEAD( eols() "(" ) eols() "(" eols() args=terms() ")" ]
         tl=trailing_lambda_opt()
           { args = AST.appendToList(args, tl); tl = null; e = new AST.SafeMethodCall(p(t), e, c(n), args, tas); }
     | LOOKAHEAD(1) "(" eols() args=terms() ")"
@@ -3064,7 +3135,7 @@ AST.Expression static_access_primary() : {
   LOOKAHEAD( class_type() type_arguments() "::" ) ty=class_type() tas=type_arguments() t="::" n=id() "(" es=terms() ")"
     tl=trailing_lambda_opt()
     { es = AST.appendToList(es, tl); needsBodyRewrite = true; return new AST.TraitMethodCall(through(n), ty, tas, c(n), es); }
-| LOOKAHEAD( boxed_class_type() "::" id() type_arguments() "(" ) ty=boxed_class_type() t="::" n=id() tas=type_arguments() "(" es=terms() ")"
+| LOOKAHEAD( boxed_class_type() "::" id() type_arguments() ( "(" | type_args_lambda_ahead() ) ) ty=boxed_class_type() t="::" n=id() tas=type_arguments() [ LOOKAHEAD(1) "(" es=terms() ")" ]
     tl=trailing_lambda_opt()
     { es = AST.appendToList(es, tl); return new AST.StaticMethodCall(through(n), ty, c(n), es, tas); }
 | LOOKAHEAD( boxed_class_type() "::" id() "(" ) ty=boxed_class_type() t="::" n=id() "(" es=terms() ")"
@@ -3073,7 +3144,7 @@ AST.Expression static_access_primary() : {
 | LOOKAHEAD( boxed_class_type() "::" ) ty=boxed_class_type() t="::" n=id()
     tl=trailing_lambda_opt()
     { return staticMemberOrCall(t, n, ty, tl); }
-| LOOKAHEAD( dotted_class_type() "::" id() type_arguments() "(" ) ty=dotted_class_type() t="::" n=id() tas=type_arguments() "(" es=terms() ")"
+| LOOKAHEAD( dotted_class_type() "::" id() type_arguments() ( "(" | type_args_lambda_ahead() ) ) ty=dotted_class_type() t="::" n=id() tas=type_arguments() [ LOOKAHEAD(1) "(" es=terms() ")" ]
     tl=trailing_lambda_opt()
     { es = AST.appendToList(es, tl); return new AST.StaticMethodCall(through(n), ty, c(n), es, tas); }
 | LOOKAHEAD( dotted_class_type() "::" id() "(" ) ty=dotted_class_type() t="::" n=id() "(" es=terms() ")"
@@ -3082,7 +3153,7 @@ AST.Expression static_access_primary() : {
 | LOOKAHEAD( dotted_class_type() "::" ) ty=dotted_class_type() t="::" n=id()
     tl=trailing_lambda_opt()
     { return staticMemberOrCall(t, n, ty, tl); }
-| LOOKAHEAD( class_type() "::" id() type_arguments() "(" ) ty=class_type() t="::" n=id() tas=type_arguments() "(" es=terms()  ")"
+| LOOKAHEAD( class_type() "::" id() type_arguments() ( "(" | type_args_lambda_ahead() ) ) ty=class_type() t="::" n=id() tas=type_arguments() [ LOOKAHEAD(1) "(" es=terms() ")" ]
     tl=trailing_lambda_opt()
     { es = AST.appendToList(es, tl); return new AST.StaticMethodCall(through(n), ty, c(n), es, tas); }
 | LOOKAHEAD(4) ty=class_type() t="::" n=id() "(" es=terms()  ")"
@@ -3108,8 +3179,8 @@ AST.Expression primary() : {
   AST.BlockExpression body;
   AST.ClosureExpression tl = null;
 }{
-  LOOKAHEAD( "super" eols() "." eols() id() type_arguments() "(" )
-    t="super" eols() "." eols() n=id() tas=type_arguments() "(" es=terms() ")"
+  LOOKAHEAD( "super" eols() "." eols() id() type_arguments() ( "(" | type_args_lambda_ahead() ) )
+    t="super" eols() "." eols() n=id() tas=type_arguments() [ LOOKAHEAD(1) "(" es=terms() ")" ]
     tl=trailing_lambda_opt()
     { es = AST.appendToList(es, tl); return new AST.SuperMethodCall(p(t), c(n), es, tas); }
 | t="super" eols() "." eols() n=id() [LOOKAHEAD(2) "(" es=terms() ")"]
@@ -3133,7 +3204,7 @@ AST.Expression primary_rest() : {
   AST.BlockExpression body;
   AST.ClosureExpression tl = null;
 }{
-  LOOKAHEAD( id() type_arguments() "(" ) t=id() tas=type_arguments() "(" es=terms() ")"
+  LOOKAHEAD( id() type_arguments() ( "(" | type_args_lambda_ahead() ) ) t=id() tas=type_arguments() [ LOOKAHEAD(1) "(" es=terms() ")" ]
     tl=trailing_lambda_opt()
     { es = AST.appendToList(es, tl); return new AST.UnqualifiedMethodCall(through(t), c(t), es, tas); }
 | LOOKAHEAD(2) t=id() "(" es=terms() ")"
@@ -3274,7 +3345,8 @@ AST.DoExpression do_expression() :{
   List<Object> stmts;
 }{
   {enterDefault();}
-  t="do" "[" monadType=type() "]" "{" eols() stmts=do_clauses() eols() "}" {
+  t="do" "[" monadType=type() "]" "{" {doBlockDepth++;} eols() stmts=do_clauses() eols() "}" {
+    doBlockDepth--;
     leaveDefault();
     needsBodyRewrite = true;
     return new AST.DoExpression(p(t), monadType, stmts);
@@ -3348,6 +3420,15 @@ AST.ClosureExpression trailing_lambda_opt() :{ AST.ClosureExpression tl = null; 
   [ LOOKAHEAD(trailing_lambda_head()) tl=trailing_lambda() ]
   [ LOOKAHEAD({ tl == null && bareTrailingBlockAhead() }) tl=trailing_lambda() ]
   { return tl; }
+}
+
+// Look-ahead, after explicit type arguments, for a call written with only a trailing lambda:
+// `C::m[T] { a -> ... }` anywhere, `C::m[T] { body }` outside a condition (#3200). The
+// arrow-less test reads only the condition state, not a token: in a syntactic scan
+// getToken(1) would peek at the wrong place.
+void type_args_lambda_ahead() :{}{
+  LOOKAHEAD( trailing_lambda_head() ) trailing_lambda_head()
+| LOOKAHEAD({ !inCondition() }) "{"
 }
 
 // Look-ahead for trailing lambda: { [args] -> ... }

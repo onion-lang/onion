@@ -375,7 +375,7 @@ final class BlockElementLowering(
           if (inferred.`type`.isNullType && AST.hasModifier(node.modifiers, AST.M_DO_BINDING)) bodyContext.rootClass
           else inferred.`type`
         if (inferredType == BasicType.VOID) {
-          bodyContext.report(INCOMPATIBLE_TYPE, node.init, bodyContext.rootClass, inferredType)
+          bodyContext.report(INCOMPATIBLE_TYPE, node.init, bodyContext.rootClass, inferredType, SemanticErrorReporter.VoidInitializerHint(node.name, BlockElementLowering.isCallExpression(node.init)))
           context.recordFailedDeclaration(node.name)
           return new NOP(node.location)
         }
@@ -699,12 +699,15 @@ final class BlockElementLowering(
       bodyContext.report(DUPLICATE_LOCAL_VARIABLE, arg, arg.name)
     } else if (arg.typeRef == null) {
       // `foreach x in xs`: no annotation, so x takes the collection's element type.
+      // The collection failed to type (already reported): the name cannot be bound,
+      // so remember it and keep its uses silent instead of a spurious E0002 (#3321).
       if (collection != null) context.add(arg.name, inferredElementType(collection.`type`), isMutable)
+      else context.recordFailedDeclaration(arg.name)
     } else typing.mapFrom(arg.typeRef) match { // raw-exempt: `foreach (k,v)` desugars to a raw Map$Entry placeholder that refineElementType restores
       case Some(annotated) =>
         val elementType = if (collection == null) annotated else refineElementType(annotated, collection.`type`)
         context.add(arg.name, elementType, isMutable)
-      case None => ()
+      case None => context.recordFailedDeclaration(arg.name) // E0003 already reported
     }
   }
 
@@ -983,4 +986,12 @@ final class BlockElementLowering(
         new StatementBlock(statements.toIndexedSeq*)
     }
   }
+}
+
+object BlockElementLowering {
+  /** Whether a `val`'s initializer is a call, which decides the wording of the void hint (#3544). */
+  private[typing] def isCallExpression(e: AST.Expression): Boolean = e match
+    case _: AST.MethodCall | _: AST.SafeMethodCall | _: AST.UnqualifiedMethodCall | _: AST.StaticMethodCall |
+         _: AST.TraitMethodCall | _: AST.SuperMethodCall => true
+    case _ => false
 }

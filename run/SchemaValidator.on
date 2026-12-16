@@ -101,7 +101,7 @@ enum Rule {
   case MaxValue(max: Double)
   case Regex(pattern: String)
   case OneOf(choices: List[String])
-  case Custom(name: String, predicate: Function1[Value, Boolean])
+  case Custom(name: String, predicate: Value -> Boolean)
 public:
   def describe(): String = select this {
     case r is Required:  "required"
@@ -455,7 +455,7 @@ foreach (k, v) in productFieldCounts {
 
 IO::println("")
 IO::println("Top violated fields:")
-val allEntries: List[Map.Entry[String, Object]] = Colls::toList(allCounts.entrySet())
+val allEntries: List[Map.Entry[String, Object]] = allCounts.entrySet().toList
 val sorted: List[Map.Entry[String, Object]] = allEntries.sortedBy { e ->
   -((e.getValue()) as Int)
 }

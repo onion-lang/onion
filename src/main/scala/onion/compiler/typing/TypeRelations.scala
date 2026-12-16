@@ -46,6 +46,23 @@ private[typing] object TypeRelations {
         !boxSupertypeAccepts(table, e, a) && views.forall(v => argumentsDisjoint(e, v))
     case _ => false
 
+  /** An applied type argument `actual` (`Comparable[String]`) against an applied F-bound
+   *  (`Comparable[Comparable[String]]`): its view of the bound's class must carry exactly
+   *  the bound's type arguments, as a type argument is invariant. Only concrete types on
+   *  both sides decide; a type variable, a wildcard or an unrelated class leaves the old
+   *  rule alone (#2861). */
+  def appliedViewMismatch(table: ClassTable, expected: AppliedClassType, actual: AppliedClassType): Boolean =
+    !TypeCheckingHelpers.containsTypeVariable(expected) && !TypeCheckingHelpers.containsTypeVariable(actual) && {
+      val views = (if sameClass(expected.raw, actual.raw) then Seq(actual)
+        else table.appliedViewsOf(actual)(AppliedTypeViews.collectAppliedViewsFrom(actual))
+          .collect { case (raw, view) if sameClass(raw, expected.raw) => view }.toSeq)
+      views.nonEmpty && views.forall(v =>
+        v.typeArguments.length == expected.typeArguments.length &&
+          !v.typeArguments.exists(_.isInstanceOf[WildcardType]) &&
+          !expected.typeArguments.exists(_.isInstanceOf[WildcardType]) &&
+          !sameTypeArguments(expected.typeArguments.toSeq, v.typeArguments.toSeq, table))
+    }
+
   /** Some type argument of `expected` and of the class's own `view` can share no value:
    *  `Comparable[String]` against `Comparable[Integer]`. Related arguments
    *  (`Iterable[Object]` against `Iterable[String]`, `Map[String, String]` against

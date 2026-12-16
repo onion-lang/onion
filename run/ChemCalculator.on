@@ -266,7 +266,7 @@ var allSymbols: List[String] = []
 var ci = 0
 while ci < compounds.size {
   val syms = (compounds.get(ci) as Compound).elementSymbols()
-  allSymbols = Colls::concat(allSymbols, syms)
+  allSymbols = allSymbols + syms
   ci = ci + 1
 }
 val uniqueSymbols = allSymbols.distinct()

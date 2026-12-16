@@ -1,16 +1,12 @@
-import {
-  onion.Sets;
-}
-
 class SetOperations {
 public:
   static def main(args: String[]): String {
-    val a = Sets::of("apple", "banana", "cherry")
-    val b = Sets::of("banana", "cherry", "date")
+    val a = ["apple", "banana", "cherry"].toSet
+    val b = ["banana", "cherry", "date"].toSet
 
-    val union = Sets::union(a, b)
-    val intersection = Sets::intersection(a, b)
-    val diff = Sets::difference(a, b)
+    val union = a.union(b)
+    val intersection = a.intersection(b)
+    val diff = a.difference(b)
 
     return "union=" + union.toString() +
            " intersection=" + intersection.toString() +

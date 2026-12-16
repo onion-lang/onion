@@ -173,4 +173,19 @@ class RuntimeErrorReporterSpec extends AnyFunSpec {
       assert(out.contains("odd"), out)
     }
   }
+
+  describe("a null message about an unnamed value (#3104)") {
+    it("drops the JVM's slot name, which points at nothing in the source") {
+      val npe = new NullPointerException("Cannot invoke \"P.a()\" because \"<local4>\" is null")
+      val out = RuntimeErrorReporter.render(withTrace(npe, scriptFrames: _*), "a.on")
+      assert(!out.contains("<local4>"), out)
+      assert(out.contains("Cannot invoke \"P.a()\""), out)
+    }
+
+    it("keeps a name the user wrote") {
+      val npe = new NullPointerException("Cannot invoke \"String.length()\" because \"s\" is null")
+      val out = RuntimeErrorReporter.render(withTrace(npe, scriptFrames: _*), "a.on")
+      assert(out.contains("because \"s\" is null"), out)
+    }
+  }
 }

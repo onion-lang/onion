@@ -118,6 +118,41 @@ extension String {
 println("hello".shout())   // HELLO!
 ```
 
+A block declares its own type parameters after the keyword. They are in scope for the
+receiver type and for every method, and a call infers them from the receiver:
+
+```onion
+extension[K, V] Map[K, V] {
+  def firstKey(): K? {
+    foreach e in this.entrySet() { return e.getKey() }
+    return null
+  }
+}
+
+val ages: Map[String, Int] = ["ann": 31]
+val name: String? = ages.firstKey()   // K is String
+```
+
+- A bound is written as in a class: `extension[T extends Comparable[T]] List[T]`.
+- A method may add its own: `def pairWith[U](u: U): Map[T, U]`.
+- `extension[T] List[T]` beside `extension List[Int]` makes a call on a `List[Int]`
+  ambiguous (E0006), as `extension List` beside it does.
+
+These extension methods ship with Onion and need no import. They are written in Onion
+(`src/main/onion/onion/prelude/Prelude.on`):
+
+| Call | Result |
+|---|---|
+| `(0..<10).step(3)` | `[0, 3, 6, 9]`: every n-th value of a range |
+| `m.toList` on a `Map[K, V]` | `List[Map.Entry[K, V]]`, in the map's order |
+| `arr.toList` on an `Int[]`, `Double[]`, ... | `List[Int]`, `List[Double]`, ... |
+| `m.mapValues { ... }`, `m.filter { k, v -> ... }`, ... on a `Map[K, V]` | see [Map Methods](../reference/stdlib.md#map-methods) |
+| `xs.groupBy { ... }`, `xs.countBy { ... }` on a `List[T]` | a `Map` from each key to its elements, or to their count |
+| `a.union(b)`, `a.filter { ... }`, ... on a `Set[T]` | see [Set Methods](../reference/stdlib.md#set-methods) |
+| `(1..5).map { ... }`, `it.foldl(0) { acc, x -> ... }`, ... on an `Iterable[T]` | see [Iterable Methods](../reference/stdlib.md#iterable-methods) |
+
+An `extension` of your own with the same name takes precedence over them.
+
 ## Return Statements
 
 ### Explicit Return

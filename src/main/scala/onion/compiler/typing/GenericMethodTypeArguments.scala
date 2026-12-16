@@ -12,6 +12,21 @@ private[typing] object GenericMethodTypeArguments {
    * unified with both String and String? infers String?. Returns null when
    * the bindings are genuinely incompatible.
    */
+  /** `Int?` and its boxed `Integer` (or `Integer?`) are one binding: a `List[Int?]` receiver
+   *  binds `T` to `Int?`, and a closure parameter or an `Int` argument then gives the boxed
+   *  form, which made every generic extension on a `List[Int?]` E0005/E0000. The `Int?` that
+   *  came first is kept, so overload choice later sees what it saw before. */
+  private def mergeBoxedNullable(a: Type, b: Type, typing: Typing): Type = {
+    def boxed(t: Type): Type = t match {
+      case n: NullableType if n.innerType.isBasicType && n.innerType != BasicType.VOID => typing.boxedTypeArgument(n.innerType)
+      case n: NullableType => n.innerType
+      case bt: BasicType if bt != BasicType.VOID => typing.boxedTypeArgument(bt)
+      case other => other
+    }
+    val nullable = a.isInstanceOf[NullableType] || b.isInstanceOf[NullableType]
+    if (nullable && (boxed(a) eq boxed(b))) (if (a.isInstanceOf[NullableType]) a else b) else null
+  }
+
   private def mergeNullability(a: Type, b: Type): Type = (a, b) match {
     case (an: NullableType, bn) if an.innerType eq bn => an
     case (an, bn: NullableType) if bn.innerType eq an => bn
@@ -95,11 +110,15 @@ private[typing] object GenericMethodTypeArguments {
       // Nullability must be checked apart from assignability: Object accepts
       // T? by the top-type rule, so isAssignable can't reject String? for a
       // non-null Object bound on its own
+      // Read with its type arguments, not by erasure (#2864): a `Cat` that is an `Animal[Dog]`
+      // does not meet `Animal[Cat]`.
+      def meets(a: Type): Boolean =
+        TypeRules.isAssignable(upper, a) && !TypeRelations.ownViewRejects(typing.table_, upper, a)
       val ok = arg match {
         case n: NullableType =>
-          tp.nullability != Nullability.NonNull && TypeRules.isAssignable(upper, boxedTypeArg(n.innerType))
+          tp.nullability != Nullability.NonNull && meets(boxedTypeArg(n.innerType))
         case _ =>
-          TypeRules.isAssignable(upper, boxedTypeArg(arg))
+          meets(boxedTypeArg(arg))
       }
       if (!ok) {
         if (reportErrors) {
@@ -360,7 +379,10 @@ private[typing] object GenericMethodTypeArguments {
           inferred.get(tv.name) match {
             case Some(prev) =>
               if (!(prev eq bound)) {
-                val merged = mergeNullability(prev, bound)
+                val merged = mergeNullability(prev, bound) match {
+                  case null => mergeBoxedNullable(prev, bound, typing)
+                  case m => m
+                }
                 if (merged != null) inferred += tv.name -> merged
                 else if (!returnContext && !viaView && boundByView.contains(tv.name) &&
                     isSuperTypeForBounds(prev, bound)) {
@@ -452,6 +474,10 @@ private[typing] object GenericMethodTypeArguments {
             // infers, instead of leaving T to default to Object (#2594).
             case bt: BasicType if bt != BasicType.VOID && !bt.isNullType =>
               unify(apf, typing.boxedTypeArgument(bt), position, returnContext)
+            // A nullable expected return (`val b: Option[String]? = Option::none()`) pins the
+            // type arguments through the type inside the `?` (#3242).
+            case n: TypedAST.NullableType if returnContext =>
+              unify(apf, n.innerType, position, returnContext)
             case _ =>
         case _ =>
     }
@@ -487,7 +513,12 @@ private[typing] object GenericMethodTypeArguments {
         // Skip null actuals (untyped closures whose SAM parameter types are still
         // being inferred): remaining arguments stay aligned to their formals so a
         // determining argument after a closure is still unified (issue #256).
-        formalArgs.zip(args).foreach { (formal, actual) => if (actual != null) unify(formal, actual.`type`, callNode) }
+        // An empty `[]`/`[:]` literal carries no element type of its own (it is typed
+        // `List[Object]` until a slot retypes it), so it fixes nothing: a bounded `T` then
+        // defaults to its bound, as `Stats::median([])` with `T extends Number` needs (#3530).
+        formalArgs.zip(args).foreach { (formal, actual) =>
+          if (actual != null && !isEmptyCollectionLiteral(actual)) unify(formal, actual.`type`, callNode)
+        }
       }
 
       inferredFromArgs = inferred.toMap
@@ -539,6 +570,12 @@ private[typing] object GenericMethodTypeArguments {
         }
       }
 
+    }
+
+    private def isEmptyCollectionLiteral(t: Term): Boolean = t match {
+      case l: ListLiteral => l.elements.isEmpty
+      case m: MapLiteral => m.keys.isEmpty
+      case _ => false
     }
 
     private def fixedByCall(): Set[String] = {

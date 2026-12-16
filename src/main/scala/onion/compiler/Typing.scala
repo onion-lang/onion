@@ -94,9 +94,9 @@ object Typing {
    * extensions ever have those set.) Before this, the same reflective scan over ten
    * classes ran inside each compilation that resolved an extension call.
    *
-   * Colls and Iterables overlap (both declare take(List, int)); a given
+   * Where two containers overlap (Colls and the prelude both declare toList(Set)), a given
    * receiver+name+erased-signature is registered once, first container wins, so
-   * `xs.take(2)` is not ambiguous. Explicit static calls are unaffected.
+   * `s.toList()` is not ambiguous. Explicit static calls are unaffected.
    */
   lazy val builtinExtensions: scala.collection.immutable.Map[String, List[ExtensionMethodDefinition]] = {
     val table = ClassTable.shared
@@ -249,14 +249,24 @@ class Typing(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Compi
         }
       }
 
+  private[compiler] var unitCount: Int = 1
+
   def processBody(source: Seq[AST.CompilationUnit], environment: TypingEnvironment): Seq[ClassDefinition] = {
+    unitCount = source.size
     for(unit <- source) processHeader(unit)
     for(unit <- source) {
       new onion.compiler.typing.TypingHeaderPass(this, session.activate(unit)).checkImports()
     }
     val heldBoundChecks = processTypeParameters(source)
-    for(unit <- source) processOutline(unit)
+    // A bound inside a member type (a method bound, a field type, a superclass argument) also
+    // waits for every unit's outline: `MyNum2 extends Number` is known only once its own unit
+    // has been outlined, which may come after the member that names it (#3087).
+    val heldMemberChecks = for(unit <- source) yield {
+      session.activate(unit)
+      unit -> holdBoundChecks(processOutline(unit))
+    }
     cutInheritanceCycles()
+    for((unit, checks) <- heldMemberChecks) { session.activate(unit); checks.foreach(_()) }
     // A bound inside a type-parameter bound (`[T extends Num[String]]`) is checked only now:
     // `Num` may be declared later, so its own bounds were placeholders then, and an argument's
     // supertypes (`MyNum extends Number`) are known only after the outline (#2967).
@@ -495,7 +505,52 @@ class Typing(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Compi
     report(error, node.location, items*)
   }
   def report(error: SemanticError, location: Location, items: AnyRef*): Unit =
-    diagnostics.report(error, location, items)
+    if (!cascadesFromCycle(error, items)) diagnostics.report(error, location, items)
+
+  /** After E0016, the cut supertype edges make `I` lose `J`'s methods and its conversion to
+   *  `J`, so a correct call or assignment across the cycle gets a wrong E0005/E0000 (#3048).
+   *  Only such an error is dropped: a missing method that some type in the cycle declares, on
+   *  a receiver that is or extends a cyclic type; or a mismatch between two types that are or
+   *  extend cyclic types. Any other error is kept. */
+  private def cascadesFromCycle(error: SemanticError, items: Seq[AnyRef]): Boolean =
+    cyclicDefinitions.nonEmpty && {
+      val cyclic = cyclicDefinitions.toSet[AnyRef]
+      def reachesCycle(x: Any, seen: Set[AnyRef]): Boolean = x match {
+        case t: AppliedClassType => reachesCycle(t.raw, seen)
+        case t: NullableType => reachesCycle(t.innerType, seen)
+        case t: ClassType if !seen.contains(t) =>
+          cyclic.contains(t) || {
+            val next = seen + t
+            (Option(t.superClass).toSeq ++ t.interfaces.toSeq).exists(reachesCycle(_, next))
+          }
+        case _ => false
+      }
+      def touches(x: Any) = reachesCycle(x, Set.empty)
+      if (error == SemanticError.METHOD_NOT_FOUND) items match {
+        case Seq(receiver, name: String, args*) =>
+          // a lookup through the cut supertype edge: the cycle declares the method
+          (touches(receiver) && cyclicDefinitions.exists(_.methods.exists(_.name == name))) ||
+          // or an argument fails only the cut conversion: a same-arity candidate whose
+          // mismatched parameters are all cyclic, given arguments that reach the cycle
+          (receiver match {
+            case r: ClassType =>
+              val argTypes: Seq[Any] = args.headOption match {
+                case Some(xs: Array[?]) => xs.toSeq
+                case Some(xs: Iterable[?]) => xs.toSeq
+                case _ => Seq.empty
+              }
+              r.methods(name).exists { m =>
+                val ps = m.arguments.toSeq
+                ps.size == argTypes.size && ps.zip(argTypes).exists((p, a) => touches(p) && touches(a)) &&
+                  ps.zip(argTypes).forall((p, a) => p == a || (touches(p) && touches(a)))
+              }
+            case _ => false
+          })
+        case _ => false
+      }
+      else if (error == SemanticError.INCOMPATIBLE_TYPE) items.size == 2 && items.forall(touches)
+      else false
+    }
   /** Like [[report]], in the file `sourceFile` rather than the unit being typed. */
   def reportIn(sourceFile: String, error: SemanticError, node: AST.Node, items: AnyRef*): Unit =
     diagnostics.reportIn(sourceFile, error, node.location, items)
@@ -515,6 +570,10 @@ class Typing(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Compi
   /** Loads a class the compiler itself depends on; throws if the classpath is broken. */
   def loadRequired(name: String): ClassType = table_.loadRequired(name)
   /** The top-level container class; absent when the unit has only type declarations. */
+  /** The top-level containers of the other source files compiled together with this one (#1931). */
+  def otherTopLevelClasses: List[ClassType] =
+    topLevelContainerOwners.keys.filter(_ != topClass).toList.sorted.flatMap(n => table_.load(n))
+
   def loadTopClass: Option[ClassType] = if (ownsTopClass) table_.load(topClass) else None
   /** Which unit's top-level code became each container class (`xMain`). */
   private[compiler] val topLevelContainerOwners = scala.collection.mutable.Map[String, AST.CompilationUnit]()
@@ -562,6 +621,8 @@ class Typing(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Compi
   private[compiler] def registerExtensionDeclaration(decl: AST.ExtensionDeclaration, container: ClassDefinition): Unit = {
     session.global.extensions.registerDeclaration(decl, container)
   }
+  private[compiler] def claimExtensionReceiver(resolvedReceiver: String, container: ClassDefinition): Boolean =
+    session.global.extensions.claimReceiver(resolvedReceiver, container)
   private[compiler] def registerExtensionMethod(receiverFqcn: String, method: ExtensionMethodDefinition): Unit = {
     session.global.extensions.registerMethod(receiverFqcn, method)
   }

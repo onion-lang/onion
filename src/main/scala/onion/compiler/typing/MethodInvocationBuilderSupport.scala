@@ -20,9 +20,20 @@ private[compiler] final class MethodInvocationBuilderSupport(
     classSubst: scala.collection.immutable.Map[String, Type],
     expected: Type
   ): Option[ResolvedMethodInvocation] =
-    calls.resolveMethodTypeArgs(node, method, params, typeArgs, classSubst, expected).map { methodSubst =>
+    calls.resolveMethodTypeArgs(node, method, withoutDictionarySlots(method, params), typeArgs, classSubst, expected).map { methodSubst =>
       ResolvedMethodInvocation(methodSubst, TypeSubst.paramArgs(method, classSubst, methodSubst))
     }
+
+  /** A named-argument call arrives with every parameter filled, including the trailing
+    * dictionary slots of a `[T: Trait]` method, defaulted to `Trait[T]?`. Inference must not
+    * read those as evidence about `T` (a positional call never has them), or `T` is pinned
+    * to itself (#3278). */
+  private def withoutDictionarySlots(method: Method, params: Array[Term]): Array[Term] = {
+    val dictCount = method.typeParameters.toSeq.map(_.constraints.length).sum
+    if (dictCount > 0 && params != null && params.length == method.argumentsWithDefaults.length && params.length >= dictCount)
+      params.take(params.length - dictCount)
+    else params
+  }
 
   def buildResolvedCall(
     node: AST.Node,
@@ -65,13 +76,21 @@ private[compiler] final class MethodInvocationBuilderSupport(
     * capture the slot (#2769). At most one candidate can match, because a second instance for
     * the same (trait, type) is rejected as E0097 (TypingDuplicationPass). */
   private def findInstanceClass(traitClass: ClassType, concrete: Type): Option[ClassType] = {
-    val mangled = instanceClassName(traitClass, concrete)
+    // A type argument written qualified mangles with its package (`Show$$java_sql_Date`, #3082);
+    // one written by its simple name keeps the short form. Try both: `declaredFor` picks the right one.
+    val qualified = concrete match {
+      case c: ClassType if !c.isInstanceOf[AppliedClassType] || c.asInstanceOf[AppliedClassType].typeArguments.isEmpty =>
+        val n = c match { case a: AppliedClassType => a.raw.name; case _ => c.name }
+        if (n.contains('.')) List(simpleName(traitClass.name) + "$$" + n.replace('.', '_')) else Nil
+      case _ => Nil
+    }
+    val names = instanceClassName(traitClass, concrete) :: qualified
     val module = typing.unit_.module
     val packages = List(if (module != null) module.name else null, packageOf(traitClass.name), packageOf(concrete.name), null).distinct
     val traitRaw = traitClass match { case a: AppliedClassType => a.raw; case c => c }
     val wanted = TraitInstanceKeys.typeArgumentName(concrete)
     packages.iterator
-      .flatMap(p => typing.load(typing.createFQCN(p, mangled)))
+      .flatMap(p => names.iterator.flatMap(m => typing.load(typing.createFQCN(p, m))))
       .find(c => TypeRules.isSuperType(traitRaw, c) && declaredFor(c, traitRaw, wanted))
   }
 
@@ -108,7 +127,7 @@ private[compiler] final class MethodInvocationBuilderSupport(
     * instance for a ground type, or a forward of the caller's own dictionary
     * parameter when the type is still abstract (a constrained caller's type
     * parameter). None (with a reported error) when neither is available. */
-  private def resolveDictionary(node: AST.Node, traitClass: ClassType, concrete: Type, context: LocalContext): Option[Term] =
+  private def resolveDictionary(node: AST.Node, traitClass: ClassType, concrete: Type, context: LocalContext, callName: String = null): Option[Term] =
     concrete match {
       case tv: TypeVariableType =>
         // Forward the caller's dictionary parameter for this trait/type variable.
@@ -116,8 +135,14 @@ private[compiler] final class MethodInvocationBuilderSupport(
         if (fwd.isEmpty) typing.report(SemanticError.CLASS_NOT_FOUND, node, s"instance ${simpleName(traitClass.name)}[${tv.name}]")
         fwd
       case _ =>
-        val term = dictionaryInstanceTerm(node, traitClass, concrete)
-        if (term.isEmpty) typing.report(SemanticError.CLASS_NOT_FOUND, node, s"instance ${simpleName(traitClass.name)}[${simpleName(concrete.name)}]")
+        // An `Int?` element asks for the instance of `Int`: a null is skipped by the caller, never added (RFC #2760).
+        val inner = concrete match { case n: NullableType => n.innerType; case other => other }
+        val term = dictionaryInstanceTerm(node, traitClass, concrete).orElse(dictionaryInstanceTerm(node, traitClass, inner))
+        if (term.isEmpty) {
+          if (traitClass.name == "onion.typeclass.Numeric" && callName != null)
+            typing.report(SemanticError.MISSING_NUMERIC_INSTANCE, node, callName, onion.compiler.toolbox.TypeFormatting.sourceForm(concrete))
+          else typing.report(SemanticError.CLASS_NOT_FOUND, node, s"instance ${simpleName(traitClass.name)}[${simpleName(concrete.name)}]")
+        }
         term
     }
 
@@ -148,7 +173,7 @@ private[compiler] final class MethodInvocationBuilderSupport(
       if (concrete == null) {
         typing.report(SemanticError.CLASS_NOT_FOUND, node, s"instance ${simpleName(traitClass.name)}[$tpName] (cannot infer $tpName)")
         ok = false
-      } else resolveDictionary(node, traitClass, concrete, context) match {
+      } else resolveDictionary(node, traitClass, concrete, context, method.name) match {
         case Some(t) => result(realCount + i) = t
         case None => ok = false
       }
@@ -162,7 +187,13 @@ private[compiler] final class MethodInvocationBuilderSupport(
     classSubst: scala.collection.immutable.Map[String, Type],
     methodSubst: scala.collection.immutable.Map[String, Type]
   ): Term = {
-    val castType = TypeSubst.result(method.returnType, classSubst, methodSubst)
+    // A `List[Int?]` summed through `Numeric[Int]` is an `Int`: the nulls were skipped (RFC #2760).
+    val resultSubst = methodSubst.map {
+      case (name, n: NullableType) if method.typeParameters.exists(tp => tp.name == name && tp.constraints.exists(_.name == "onion.typeclass.Numeric")) =>
+        name -> n.innerType
+      case other => other
+    }
+    val castType = TypeSubst.result(method.returnType, classSubst, resultSubst)
     call match {
       case _: SafeCall | _: SafeFieldAccess | _: SafeStaticExtensionCall =>
         // Safe navigation yields null when the target is null: keep the

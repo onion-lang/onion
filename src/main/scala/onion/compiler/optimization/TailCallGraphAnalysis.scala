@@ -37,7 +37,24 @@ private[optimization] object TailCallGraphAnalysis {
    * A tail call is a method call that appears directly in a return statement,
    * with no further computation after the call returns.
    */
-  def findTailCalls(method: MethodDefinition): Set[MethodDefinition] = {
+  def findTailCalls(method: MethodDefinition): Set[MethodDefinition] =
+    collectTailCalls(method, term => groupCall(term).map(_._1))
+
+  /**
+   * Methods called in tail position through another object (`mk().b(n)`, `next!!.b(n)`):
+   * an instance call whose receiver is not `this`. Such a call stays an ordinary call,
+   * so a `@TailRecursive` method making one gets no loop (#3257).
+   */
+  def findForeignTailCalls(method: MethodDefinition): Set[MethodDefinition] =
+    collectTailCalls(method, foreignCall)
+
+  private def foreignCall(term: Term): Option[MethodDefinition] = term match {
+    case c: Call if !c.target.isInstanceOf[This] =>
+      c.method match { case m: MethodDefinition => Some(m); case _ => None }
+    case _ => None
+  }
+
+  private def collectTailCalls(method: MethodDefinition, callee: Term => Option[MethodDefinition]): Set[MethodDefinition] = {
     val calls = mutable.Set[MethodDefinition]()
 
     val isVoid = method.returnType eq BasicType.VOID
@@ -50,11 +67,11 @@ private[optimization] object TailCallGraphAnalysis {
 
     def visitStatement(stmt: ActionStatement, tail: Boolean): Unit = {
       stmt match {
-        case bare if isVoid && tail && bareCall(bare).isDefined =>
-          bareCall(bare).foreach(calls += _)
+        case e: ExpressionActionStatement if isVoid && tail =>
+          callee(e.term).foreach(calls += _)
 
         case ret: Return if ret.term != null =>
-          groupCall(ret.term).foreach { case (targetMethod, _) => calls += targetMethod }
+          callee(ret.term).foreach(calls += _)
 
         case block: StatementBlock =>
           visitStatements(block.statements.toSeq, tail)

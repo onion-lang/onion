@@ -7,7 +7,8 @@ import java.io.StringReader
   * has the boxed class (`n(x: Int)` for `n(x: JInteger)`), or the reverse, is an overload: no
   * bridge joins the two (#2896's row 5). A concrete class with no other implementation is
   * E0037 at compile time, not `AbstractMethodError` at the call (#2922). A generic supertype
-  * (`G[JInteger]` with `n(x: T)`) and a parameter that differs only by `?` are still bridged. */
+  * (`G[JInteger]` with `n(x: T)`) is still bridged; a parameter that differs only by `?` is
+  * another method too, so it is E0037 as well (RFC #3291). */
 class BoxedAbstractImplementationSpec extends AbstractShellSpec {
   private def outcome(src: String): (Seq[String], String) = {
     val buf = new java.io.ByteArrayOutputStream()
@@ -43,6 +44,41 @@ class BoxedAbstractImplementationSpec extends AbstractShellSpec {
     val (codes, out) = outcome(src)
     assert(codes.isEmpty, s"expected no compile error, got $codes\n$out")
     assert(out.contains(expected), s"expected '$expected' in output, got:\n$out")
+  }
+
+  describe("a call to the near miss E0037 names (#3494)") {
+    it("reports only E0037 for apply(Int?) beside Function[JInteger, _]'s apply, not E0006 at the call") {
+      val (codes, out) = outcome(
+        """import { java.util.function.Function; java.lang.Integer as JInteger }
+          |class R conforms Function[JInteger, String] {
+          |public:
+          |  def this {}
+          |  def apply(k: Int?): String = "k=" + k
+          |}
+          |println(new R().apply(1))
+          |""".stripMargin)
+      assert(codes == Seq("E0037"), s"expected only E0037, got $codes\n$out")
+      assert(out.contains("apply(JInteger)"), out)
+    }
+
+    it("keeps an unrelated E0006 in the same file") {
+      val (codes, out) = outcome(
+        """import { java.util.function.Function; java.lang.Integer as JInteger }
+          |class R conforms Function[JInteger, String] {
+          |public:
+          |  def this {}
+          |  def apply(k: Int?): String = "k=" + k
+          |}
+          |class O {
+          |public:
+          |  def this {}
+          |  def f(a: Int, b: Long): String = "il"
+          |  def f(a: Long, b: Int): String = "li"
+          |}
+          |println(new O().f(1, 2))
+          |""".stripMargin)
+      assert(codes.sorted == Seq("E0006", "E0037"), s"expected E0006 and E0037, got $codes\n$out")
+    }
   }
 
   describe("a primitive/boxed parameter against a non-generic abstract method") {
@@ -117,8 +153,8 @@ class BoxedAbstractImplementationSpec extends AbstractShellSpec {
           |""".stripMargin, "int 4")
     }
 
-    it("bridges n(Int?) for an interface's n(Int)") {
-      prints(
+    it("is E0037 for n(Int?) beside an interface's n(Int): `?` is not bridged (RFC #3291)") {
+      rejects(
         """interface I { def n(x: Int): String }
           |class C conforms I {
           |public:
@@ -127,7 +163,7 @@ class BoxedAbstractImplementationSpec extends AbstractShellSpec {
           |}
           |val i: I = new C
           |println(i.n(4))
-          |""".stripMargin, "nullable 4")
+          |""".stripMargin, "n(Int?)", "n(Int)")
     }
 
     it("accepts n(Int) when an exact n(JInteger) implements the interface") {

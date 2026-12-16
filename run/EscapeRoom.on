@@ -169,12 +169,12 @@ public:
 class Leaderboard[T extends Scoreable](val entries: List[T]) {
 public:
   def top(n: Int): List[T] {
-    val sorted: List[T] = entries.sortedBy((e: T) -> 0 - e.score())
+    val sorted: List[T] = entries.sortedBy { e -> 0 - e.score() }
     return sorted.take(n)
   }
   def champion(): T? {
     if entries.size() == 0 { return null }
-    return entries.sortedBy((e: T) -> 0 - e.score()).get(0)
+    return entries.sortedBy { e -> 0 - e.score() }.get(0)
   }
 }
 
@@ -194,7 +194,7 @@ public:
   }
 
   def eventsFor(teamId: String): List[PuzzleEvent] {
-    return events.filter((e: PuzzleEvent) -> e.teamId() == teamId)
+    return events.filter { e -> e.teamId() == teamId }
   }
 
   def computeResult(teamId: String): SessionResult {
@@ -207,7 +207,7 @@ public:
     foreach ev: PuzzleEvent in teamEvents {
       select ev {
         case s is Solved: {
-          val puzzle: Puzzle? = puzzles.find((p: Puzzle) -> p.id() == s.puzzleId())
+          val puzzle: Puzzle? = puzzles.find { p -> p.id() == s.puzzleId() }
           if puzzle != null {
             totalPoints = totalPoints + (puzzle as Puzzle).scaledPoints(theme.difficultyMod())
           }
@@ -231,8 +231,8 @@ public:
   def getEvents(): List[PuzzleEvent] = events
 
   def buildLeaderboard(): Leaderboard[TeamScore] {
-    val results: List[SessionResult] = teams.map((t: Team) -> computeResult(t.id()))
-    val sorted: List[SessionResult] = results.sortedBy((r: SessionResult) -> 0 - r.totalPoints())
+    val results: List[SessionResult] = teams.map { t -> computeResult(t.id()) }
+    val sorted: List[SessionResult] = results.sortedBy { r -> 0 - r.totalPoints() }
     val scores: List[TeamScore] = new ArrayList[TeamScore]()
     var idx: Int = 1
     foreach r: SessionResult in sorted {
@@ -243,12 +243,12 @@ public:
   }
 
   def puzzleStats(): void {
-    val byPuzzle: Map[String, List[PuzzleEvent]] = events.groupBy((e: PuzzleEvent) -> e.puzzleId())
+    val byPuzzle: Map[String, List[PuzzleEvent]] = events.groupBy { e -> e.puzzleId() }
     IO::println("\n  Puzzle breakdown:")
     foreach (pid, evs) in byPuzzle {
-      val solves: Int = evs.count((e: PuzzleEvent) -> e is Solved)
-      val hints:  Int = evs.count((e: PuzzleEvent) -> e is Hinted)
-      val puzzle: Puzzle? = puzzles.find((p: Puzzle) -> p.id() == pid)
+      val solves: Int = evs.count { e -> e is Solved }
+      val hints:  Int = evs.count { e -> e is Hinted }
+      val puzzle: Puzzle? = puzzles.find { p -> p.id() == pid }
       val title: String = if puzzle != null { (puzzle as Puzzle).title() } else { pid }
       IO::println("    #{title.rpad(20)} solves=#{solves} hints=#{hints}")
     }
@@ -372,20 +372,20 @@ val rate: Int = solveRate(allEvents, 0, 0)
 IO::println("\n  Total solves across all teams: #{rate} / #{allEvents.size()} events")
 
 // Collection pipeline extras: partition by score
-val results: List[SessionResult] = teams.map((t: Team) -> session.computeResult(t.id()))
-val parts = results.partition((r: SessionResult) -> r.totalPoints() >= 500)
+val results: List[SessionResult] = teams.map { t -> session.computeResult(t.id()) }
+val parts = results.partition { r -> r.totalPoints() >= 500 }
 val highScores: List[Object] = parts[0] as List[Object]
 val lowScores:  List[Object] = parts[1] as List[Object]
-IO::println("  High-score teams (>=500 pts): #{highScores.map((r: Object) -> (r as SessionResult).teamId())}")
-IO::println("  Low-score teams  (<500 pts):  #{lowScores.map((r: Object) -> (r as SessionResult).teamId())}")
+IO::println("  High-score teams (>=500 pts): #{highScores.map { r -> (r as SessionResult).teamId() }}")
+IO::println("  Low-score teams  (<500 pts):  #{lowScores.map { r -> (r as SessionResult).teamId() }}")
 
 // Average penalty
-val totalPenalty: Int = results.fold(0, (acc: Int, r: SessionResult) -> acc + r.penaltySec())
+val totalPenalty: Int = results.fold(0) { acc, r -> acc + r.penaltySec() }
 val avgPenalty: Int = if results.size() > 0 { totalPenalty / results.size() } else { 0 }
 IO::println("  Average penalty: #{avgPenalty.toMinSec()}")
 
 // Zip puzzles with their difficulty for a summary
-val difficulties: List[Int] = puzzles.map((p: Puzzle) -> p.difficulty())
+val difficulties: List[Int] = puzzles.map { p -> p.difficulty() }
 val zipped: List[List[Object]] = puzzles.zip(difficulties)
 IO::println("\n  Puzzle difficulties:")
 foreach pair: List[Object] in zipped {

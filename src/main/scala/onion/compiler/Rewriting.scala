@@ -621,7 +621,7 @@ class Rewriting(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Co
           List(AST.Id(loc, "args"), AST.IntegerLiteral(loc, k), AST.StringLiteral(loc, usage))
         )
         val argExprs = f.args.zipWithIndex.map { case (a, i) =>
-          if (i < k) convertCliValue(loc, cliKindOf(a.typeRef).get, a.name, AST.Indexing(loc, AST.Id(loc, "args"), AST.IntegerLiteral(loc, i)))
+          if (i < k) convertCliValue(loc, cliKindOf(a.typeRef).get, "<" + a.name + ">", AST.Indexing(loc, AST.Id(loc, "args"), AST.IntegerLiteral(loc, i)))
           else {
             val rest = AST.StaticMethodCall(
               loc,
@@ -665,7 +665,9 @@ class Rewriting(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Co
             val bound = boundCliArguments(loc, f.args, "__cliArg")
             val argExprs = f.args.zipWithIndex.map { case (a, i) =>
               val raw = AST.Indexing(loc, AST.Id(loc, cliVar), AST.IntegerLiteral(loc, i))
-              val converted = convertCliValue(loc, cliKindOf(a.typeRef).get, a.name, raw)
+              // A positional is named `<a>` in its error, as the usage line shows it (#3591).
+              val label = if (a.defaultValue == null) "<" + a.name + ">" else a.name
+              val converted = convertCliValue(loc, cliKindOf(a.typeRef).get, label, raw)
               if (a.defaultValue == null) converted
               else AST.IfExpression(
                 loc,

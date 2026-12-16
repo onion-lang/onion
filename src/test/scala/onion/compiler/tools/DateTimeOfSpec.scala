@@ -31,6 +31,16 @@ class DateTimeOfSpec extends AbstractShellSpec {
       assert(message("DateTime::of(2026, 1, 1, 24, 0, 0)") ==
         Shell.Success("DateTime::of: hour 24 is out of range (0-23)"))
     }
+    it("reports a day below 1 as out of range, not as a double-dash date (#3586)") {
+      assert(message("DateTime::of(2026, 1, -1)") ==
+        Shell.Success("DateTime::of: day -1 is out of range (1-31)"))
+      assert(message("DateTime::of(2026, 1, 0)") ==
+        Shell.Success("DateTime::of: day 0 is out of range (1-31)"))
+    }
+    it("reports a day above 31 as out of range (#3586)") {
+      assert(message("DateTime::of(2026, 1, 32)") ==
+        Shell.Success("DateTime::of: day 32 is out of range (1-31)"))
+    }
     it("still accepts a valid date") {
       val r = shell.run(
         """def main(args: String[]): String {

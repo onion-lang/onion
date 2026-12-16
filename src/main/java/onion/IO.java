@@ -83,11 +83,26 @@ public class IO {
     }
 
     public static void print(Object o) {
-        System.out.print(o);
+        System.out.print(render(o));
     }
 
     public static void println(Object o) {
-        System.out.println(o);
+        System.out.println(render(o));
+    }
+
+    /** An array prints the way a List does ({@code [a, b, c]}), not as {@code [Ljava.lang.String;@1b6d3586}. */
+    private static Object render(Object o) {
+        if (o == null || !o.getClass().isArray()) return o;
+        if (o instanceof Object[] a) return java.util.Arrays.deepToString(a);
+        if (o instanceof int[] a) return java.util.Arrays.toString(a);
+        if (o instanceof long[] a) return java.util.Arrays.toString(a);
+        if (o instanceof double[] a) return java.util.Arrays.toString(a);
+        if (o instanceof boolean[] a) return java.util.Arrays.toString(a);
+        if (o instanceof char[] a) return java.util.Arrays.toString(a);
+        if (o instanceof byte[] a) return java.util.Arrays.toString(a);
+        if (o instanceof short[] a) return java.util.Arrays.toString(a);
+        if (o instanceof float[] a) return java.util.Arrays.toString(a);
+        return o;
     }
 
     public static String readLine() {

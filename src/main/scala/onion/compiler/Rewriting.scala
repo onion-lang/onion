@@ -475,12 +475,21 @@ class Rewriting(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Co
       }
       val (bindings, finalArgs) = bindCliArguments(loc, tool.args, callArgs, bound)
       val call = AST.UnqualifiedMethodCall(loc, tool.name, finalArgs)
-      // An Int-returning tool's result is the exit code; anything else exits 0.
+      // An Int-returning tool's result is the exit code. Any other non-void result is
+      // printed on stdout, then the tool exits 0 (#3579): before, it was dropped silently.
+      val isVoid = tool.returnType == null || (tool.returnType.desc match {
+        case AST.PrimitiveType(AST.KVoid) => true
+        case _ => false
+      })
+      val ioType = AST.TypeNode(loc, AST.ReferenceType("onion.IO", true), false)
       val body = bindings ++ (
         if (cliKindOf(tool.returnType).contains("Int"))
           List(AST.ReturnExpression(loc, call))
+        else if (isVoid)
+          List(call, AST.ReturnExpression(loc, AST.IntegerLiteral(loc, 0)))
         else
-          List(call, AST.ReturnExpression(loc, AST.IntegerLiteral(loc, 0))))
+          List(AST.StaticMethodCall(loc, ioType, "println", List(call)),
+            AST.ReturnExpression(loc, AST.IntegerLiteral(loc, 0))))
       statements += AST.IfExpression(loc,
         AST.Equal(loc, AST.MethodCall(loc, res, "tool", Nil), AST.IntegerLiteral(loc, index)),
         AST.BlockExpression(loc, body),

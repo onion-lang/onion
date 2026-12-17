@@ -2197,8 +2197,8 @@ Cli::kebab("makeSample")                // "make-sample": usage に表示する�
 Colls::listOf("a", "b", "c")            // 不変の List
 Colls::mutableListOf(1, 2, 3)           // ArrayList
 Colls::range(0, 5)                      // List [0,1,2,3,4]
-Colls::rangeWithStep(0, 10, 2)          // List [0,2,4,6,8]
-Colls::sortedBy(people) { p -> p.age() }
+(0..<10).step(2)                        // [0,2,4,6,8]: Colls::rangeWithStep の代わりに範囲と step で書く
+people.sortedBy { p -> p.age() }        // 年齢の昇順に並べた新しい List
 // map/filter/reduce/fold のパイプラインは List/Iterable/配列の拡張メソッド:
 // xs.map { x -> x * 2 }.filter { x -> x > 0 }
 ```

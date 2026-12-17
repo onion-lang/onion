@@ -211,7 +211,12 @@ class SemanticErrorReporter(threshold: Int) {
           case Some(m) =>
             Some(format(message("suggestion.didYouMean"), Seq(s"${m.name}(${shownArguments(m).map(typeName).mkString(", ")})")))
           case None =>
-            Some(format(message("error.suggestion.candidates"), Seq(signatures.mkString(", "))))
+            val candidates = format(message("error.suggestion.candidates"), Seq(signatures.mkString(", ")))
+            // `Rand::choice(1..6)`, `Rand::choice(m.keySet())`: a range or a Set is an Iterable
+            // but not the List every same-arity overload takes at that position (#3572).
+            if (iterablePassedForList(targetType, name, argTypes))
+              Some(candidates + Systems.lineSeparator + "  " + message("suggestion.iterableToList"))
+            else Some(candidates)
       } else if (extensionReceiverCandidates.nonEmpty) {
         val signatures = extensionReceiverCandidates.take(3).map { m =>
           s"this.${m.name}(${shownArguments(m).map(typeName).mkString(", ")})"
@@ -623,6 +628,29 @@ class SemanticErrorReporter(threshold: Int) {
           applied.typeArguments.head
       }
     case _ => None
+
+  private def iterablePassedForList(targetType: TypedAST.Type, name: String, argTypes: Array[TypedAST.Type]): Boolean =
+    targetType match
+      case obj: TypedAST.ObjectType =>
+        val sameArity = obj.methods.toSeq.filter(m => m.name == name && !m.isVararg && m.argumentCount == argTypes.length)
+        sameArity.nonEmpty && argTypes.indices.exists { i =>
+          isIterableNotList(argTypes(i)) && sameArity.forall(m => isListType(m.arguments(i)))
+        }
+      case _ => false
+
+  private def isIterableNotList(t: TypedAST.Type): Boolean = {
+    def loop(ct: TypedAST.ClassType, seen: Set[String]): Boolean =
+      if (ct == null) false
+      else {
+        val raw = rawOf(ct)
+        if (raw.name == "java.lang.Iterable") true
+        else if (seen.contains(raw.name)) false
+        else (Option(raw.superClass).toSeq ++ raw.interfaces).exists(loop(_, seen + raw.name))
+      }
+    t match
+      case ct: TypedAST.ClassType => !isListType(ct) && loop(ct, Set.empty)
+      case _ => false
+  }
 
   private def isListType(t: TypedAST.Type): Boolean = {
     def loop(ct: TypedAST.ClassType, seen: Set[String]): Boolean =

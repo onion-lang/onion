@@ -383,7 +383,23 @@ private[compiler] final class MethodBodySupport(
    */
   private def checkMissingReturn(returnType: Type, translated: ActionStatement, name: String, at: AST.Node): Unit =
     if (returnType != BasicType.VOID && !returnType.isBottomType && !definitelyReturns(translated))
-      bodyContext.report(MISSING_RETURN, at, name, returnType)
+      bodyContext.report(MISSING_RETURN, at, name, returnType, lastValueLine(returnType, translated))
+
+  /**
+   * The line of the body's last statement when it is an expression whose value fits the
+   * declared return type (#3605): the author expected it to be returned, as a lambda's
+   * last expression is. `null` (no hint) otherwise.
+   */
+  private def lastValueLine(returnType: Type, body: ActionStatement): Integer =
+    val last = body match
+      case b: StatementBlock => b.statements.lastOption
+      case s => Some(s)
+    last match
+      case Some(e: ExpressionActionStatement)
+          if e.term.`type` != null && e.term.`type` != BasicType.VOID &&
+             TypeRules.isAssignable(returnType, e.term.`type`) && e.location != null =>
+        Integer.valueOf(e.location.line)
+      case _ => null
 
   private def definitelyReturns(stmt: ActionStatement): Boolean = StatementReachability.definitelyReturns(stmt)
 

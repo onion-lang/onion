@@ -168,8 +168,13 @@ final class MappedShape<T> implements Shape<T> {
             Origin at = positionOf(text, codec.offsetOf(e), origin);
             return Outcome.bad(Defect.at(at, "", "valid " + codec.name(), messageOf(e)));
         }
-        if (doc == null) {
+        if (doc == null && text.isBlank()) {
             return Outcome.bad(Defect.at(origin, "", "valid " + codec.name(), "nothing"));
+        }
+        if (!(doc instanceof Map)) {
+            // An array, scalar or null where the record's object belongs: one defect saying
+            // so, as a nested record reports it, rather than every component "absent".
+            return Outcome.bad(Defect.at(origin, "", "object", describe(doc)));
         }
         return readFields(doc, new Where(text, origin, positions), "");
     }

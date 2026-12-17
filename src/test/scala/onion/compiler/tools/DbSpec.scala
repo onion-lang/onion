@@ -41,6 +41,33 @@ class DbSpec extends AbstractShellSpec {
       assert(Shell.Success("2:ada,grace") == result)
     }
 
+    it("refuses a List bound to one ? instead of silently matching nothing (#3565)") {
+      val result = shell.run(
+        """
+          |class Test {
+          |public:
+          |  static def main(args: String[]): String {
+          |    val db = Db::connect("jdbc:h2:mem:listparam;DB_CLOSE_DELAY=-1")
+          |    db.update("CREATE TABLE a (id INT)")
+          |    db.update("INSERT INTO a VALUES (?)", 1)
+          |    var out = ""
+          |    try {
+          |      db.query("SELECT * FROM a WHERE id IN (?)", [1, 2, 3])
+          |      out = "no error"
+          |    } catch e: IllegalArgumentException {
+          |      out = if e.getMessage().contains("parameter 1") && e.getMessage().contains("List") { "refused" } else { e.getMessage() }
+          |    }
+          |    db.close()
+          |    return out
+          |  }
+          |}
+          |""".stripMargin,
+        "DbListParam.on",
+        Array()
+      )
+      assert(Shell.Success("refused") == result)
+    }
+
     it("lets a loop read a row by column label without annotating the row type (#3309)") {
       val result = shell.run(
         """

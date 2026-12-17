@@ -689,10 +689,11 @@ class SemanticErrorReporter(threshold: Int) {
       if owners.size == 1 then Some(owners.head) else None
   }
 
-  /** Pure stdlib classes outside the default static imports; same reflection scheme as above. */
+  /** Stdlib classes that never were default static imports (pure ones, plus `Rand`/`Timing`, #3571); same scheme as above. */
   private object NotDefaultImportedLookup {
     private val classes: Seq[Class[?]] =
-      Seq(classOf[onion.Stats], classOf[onion.Hash], classOf[onion.Codec], classOf[onion.Format])
+      Seq(classOf[onion.Stats], classOf[onion.Hash], classOf[onion.Codec], classOf[onion.Format],
+        classOf[onion.Rand], classOf[onion.Timing])
 
     private lazy val index: Map[(String, Int), Seq[(String, Array[Class[?]], Array[java.lang.reflect.Type])]] = {
       val entries = for {

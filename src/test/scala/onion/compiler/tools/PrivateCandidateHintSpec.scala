@@ -46,7 +46,7 @@ class PrivateCandidateHintSpec extends AbstractShellSpec {
     }
     it("still lists public overloads") {
       val msgs = messagesOf("""println(Csv::stringify(42))""")
-      assert(msgs.contains("available:") || msgs.contains("利用可能"), msgs)
+      assert(msgs.contains("E0005") && msgs.contains("stringify(List"), msgs)
     }
   }
 }

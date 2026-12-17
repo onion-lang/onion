@@ -219,6 +219,18 @@ public final class Db {
         }
 
         private PreparedStatement prepare(String sql, Object[] params) throws SQLException {
+            if (params != null) {
+                for (int i = 0; i < params.length; i++) {
+                    // A JDBC driver binds a whole collection to one `?`: `IN (?)` with
+                    // [1, 2, 3] then matches nothing, and no one finds out (#3565).
+                    if (params[i] instanceof java.util.Collection<?>) {
+                        throw new IllegalArgumentException(
+                            "Db: parameter " + (i + 1) + " is a List, but one ? takes one value."
+                                + " Pass the values as separate arguments, and write one ? per"
+                                + " element for IN (?, ?, ?): " + sql);
+                    }
+                }
+            }
             PreparedStatement statement = connection.prepareStatement(sql);
             if (params != null) {
                 for (int i = 0; i < params.length; i++) {

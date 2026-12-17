@@ -2772,9 +2772,9 @@ hits.increment()
 val lock = Concurrent::lock()
 lock.withLock { /* … */ }         // 本体が例外を投げても解放される
 
-val chan = Concurrent::channel(16)   // 意図的に上限つき
-chan.send("work")
-val item = chan.receiveTimeout(1000) // 永久にブロックせず null を返す
+val chan: Concurrent.Channel[String] = Concurrent::channel(16)   // 意図的に上限つき
+chan.send("work")                   // chan.send(42) はコンパイルエラー
+val item = chan.receiveTimeout(1000) // String?。永久にブロックせず null を返す
 ```
 
 `acquire`/`release` の手動ペアより `withLock` を使ってください。ペアの間で例外が投げられると
@@ -2793,7 +2793,9 @@ API 一覧:
 - `lock.acquire()` / `lock.release()` - `withLock` が避けるための手動ペア
 - `lock.tryAcquire()` - ロックが空いているときだけ取得する。取得できたかを返す
 - `lock.isHeld()` - ロックが現在保持されているか
-- `Concurrent::channel(capacity)`
+- `Concurrent::channel(capacity)` - `Channel[T]` を返します。`T` は宣言型
+  (`val c: Concurrent.Channel[String] = ...`) か `Concurrent::channel[String](capacity)` で指定します。
+  指定しないと任意の値を受け付け、`receive()` は `Object` を返します
 - `chan.send(item)` / `chan.trySend(item)` - 満杯ならブロック / 満杯なら false を返す
 - `chan.receive()` / `chan.receiveTimeout(timeoutMillis)` - 何か届くまでブロック
   (クローズ済みで空になったら null) / タイムアウト後は null を返す

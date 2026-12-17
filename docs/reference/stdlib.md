@@ -2695,9 +2695,9 @@ hits.increment()
 val lock = Concurrent::lock()
 lock.withLock { /* … */ }         // releases even if the body throws
 
-val chan = Concurrent::channel(16)   // bounded on purpose
-chan.send("work")
-val item = chan.receiveTimeout(1000) // null rather than blocking forever
+val chan: Concurrent.Channel[String] = Concurrent::channel(16)   // bounded on purpose
+chan.send("work")                   // chan.send(42) is a compile error
+val item = chan.receiveTimeout(1000) // a String?, null rather than blocking forever
 ```
 
 Prefer `withLock` to `acquire`/`release`: a body that throws between a manual pair leaks
@@ -2716,7 +2716,9 @@ Full API:
 - `lock.acquire()` / `lock.release()` - the manual pair `withLock` exists to avoid
 - `lock.tryAcquire()` - takes the lock only if it is free; returns whether it was taken
 - `lock.isHeld()` - whether the lock is currently held
-- `Concurrent::channel(capacity)`
+- `Concurrent::channel(capacity)` - a `Channel[T]`; name `T` with the declared type
+  (`val c: Concurrent.Channel[String] = ...`) or `Concurrent::channel[String](capacity)`.
+  Left unnamed, the channel takes any value and `receive()` gives an `Object`
 - `chan.send(item)` / `chan.trySend(item)` - blocks while full vs. returns false instead
 - `chan.receive()` / `chan.receiveTimeout(timeoutMillis)` - blocks until something arrives
   (null once the channel is closed and drained) vs. returns null after the timeout

@@ -159,6 +159,23 @@ argument and the expected type, then return `1` from `main`. When a script decla
 several tools, the first argument selects one by name, subcommand-style, and the
 contract carries one entry per tool.
 
+A tool's return value is not printed. It decides the exit code:
+
+| Return type | Exit code | Output |
+|-------------|-----------|--------|
+| `Int` | the returned value (the OS keeps its low 8 bits, so `256` exits `0`) | none |
+| anything else, `void` included | `0` | none; the value is discarded |
+
+So `return lines.size` from a counting tool prints nothing and exits non-zero, which a
+shell or CI step reads as failure. Print the answer yourself and return `0`:
+
+```onion
+tool count(path: String): Int requires { read(path), console } {
+  println(Files::readLines(path).size)
+  return 0
+}
+```
+
 Every parameter of every `tool` must be one of the CLI-convertible types — `String`,
 `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte` — since there is no general
 way to parse an arbitrary type from a command-line string. A `tool` with a parameter of

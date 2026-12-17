@@ -1224,7 +1224,7 @@ record Point(x: Int, y: Int)
 Json::stringify(new Point(1, 2))                        // {"x":1,"y":2}
 
 // Set や Java の配列も、反復順の JSON 配列になる
-Json::stringify(Colls::toList(args))                    // ["a","b"]。Json::stringify(args) も同じ
+Json::stringify(args.toList)                            // ["a","b"]。Json::stringify(args) も同じ
 ```
 
 `getString` / `getInt` / `getLong` / `getDouble` / `getFloat` / `getBoolean` / `getShort` / `getByte` でキーから型別に取得します（見つからない・型不一致のときは null）。
@@ -2265,7 +2265,7 @@ xs.isEmpty()                      // 要素が1つもなければ true
 xs.size()                         // 要素数
 m.get("key")                      // "key" に対応する値、なければ null
 m.containsKey("key")              // "key" というエントリがあれば true
-Colls::toList(args)               // Java配列（例: main の String[]）を List に変換
+args.toList                       // Java配列（例: main の String[]）を List に変換
 ```
 
 `contains`・`isEmpty`・`size`・`get`・`containsKey` は `List`/`Set`/`Map` 自体のインスタンス

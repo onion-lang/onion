@@ -2112,8 +2112,8 @@ Collection factories and pipelines (`onion.Colls`):
 Colls::listOf("a", "b", "c")            // immutable List
 Colls::mutableListOf(1, 2, 3)           // ArrayList
 Colls::range(0, 5)                      // List [0,1,2,3,4]
-Colls::rangeWithStep(0, 10, 2)          // List [0,2,4,6,8]
-Colls::sortedBy(people) { p -> p.age() }
+(0..<10).step(2)                        // [0,2,4,6,8]: write the range with a step instead of Colls::rangeWithStep
+people.sortedBy { p -> p.age() }        // a new List, youngest first
 // map/filter/reduce/fold pipelines are extension methods on
 // List/Iterable/arrays: xs.map { x -> x * 2 }.filter { x -> x > 0 }
 ```

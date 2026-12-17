@@ -125,7 +125,7 @@ class SemanticErrorReporter(threshold: Int) {
       } else if (items.length > 3 && items(3) == java.lang.Boolean.TRUE) {
         Some(format(message("suggestion.ctorParamNotField"), Seq(name)))
       } else if (items.length > 2 && items(2) != null) {
-        Some(format(message("suggestion.didYouMean"), Seq(asString(items(2)))))
+        Some(format(message("suggestion.didYouMean"), Seq(items(2).toString)))
       } else if (items.length > 1) {
         val candidates = items(1).asInstanceOf[Array[String]]
         toolbox.Suggestions.formatSuggestion(name, candidates.toSeq)
@@ -1369,7 +1369,11 @@ class SemanticErrorReporter(threshold: Int) {
     val returnType = items(1).asInstanceOf[TypedAST.Type]
     val baseMessage = format(message("error.semantic.missingReturn"),
       Seq(asString(items(0)), typeName(returnType), indefiniteArticled(typeName(returnType))))
-    val hint = if (isJavaLangVoidClass(returnType)) Some(message("suggestion.voidClassReturnType")) else None
+    val hint =
+      if (isJavaLangVoidClass(returnType)) Some(message("suggestion.voidClassReturnType"))
+      else if (items.length > 2 && items(2) != null)
+        Some(format(message("suggestion.returnLastExpression"), Seq(items(2).toString)))
+      else None
     problem(position, appendSuggestion(baseMessage, hint))
   }
 
@@ -1997,7 +2001,7 @@ object SemanticErrorReporter {
       // items: callee, reason kind, outside-effect names. The reason is a message key, not a sentence.
       Seq(
         items => asString(items(0)),
-        items => format(message("error.semantic.contractNotPure.reason." + asString(items(1))), Seq(asString(items(2))))
+        items => format(message("error.semantic.contractNotPure.reason." + asString(items(1))), Seq(items(2).toString))
       )
     ),
     SemanticError.CONTRACT_MISPLACED -> ErrorDef(

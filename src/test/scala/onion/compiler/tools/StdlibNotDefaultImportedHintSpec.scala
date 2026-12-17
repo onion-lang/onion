@@ -46,4 +46,15 @@ class StdlibNotDefaultImportedHintSpec extends AbstractShellSpec {
       assert(msgs.contains("Stats::average"), msgs)
     }
   }
+
+  describe("#3571: Rand and Timing functions called bare") {
+    Seq("val n = millis()" -> "Timing::millis", "Timing::sleep(1L)\n  sleep(100L)" -> "Timing::sleep",
+        "val n = nextInt(10)" -> "Rand::nextInt", "val u = uuid()" -> "Rand::uuid").foreach { case (line, hint) =>
+      it(s"hints at $hint") {
+        val (codes, msgs) = messagesOf(s"def main(): void {\n  $line\n}\n")
+        assert(codes.contains("E0005"), codes.toString)
+        assert(msgs.contains(hint), msgs)
+      }
+    }
+  }
 }

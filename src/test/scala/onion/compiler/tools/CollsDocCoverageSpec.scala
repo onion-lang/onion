@@ -179,17 +179,17 @@ class CollsDocCoverageSpec extends AnyFunSpec {
   }
 
   /**
-   * `Colls::toList(array)` -- converting a Java array (e.g. `main(args: String[])`) into a
-   * `List` -- is the one crossing point CLAUDE.md itself calls out ("Use Colls::toList(args)
-   * to cross over"), but neither doc file ever showed the call.
+   * Converting a Java array (e.g. `main(args: String[])`) into a `List` is the one crossing
+   * point CLAUDE.md calls out ("Use args.toList to cross over"). Both doc files must show it,
+   * in the value-method form that replaced `Colls::toList(args)` (#3284).
    */
-  it("docs/reference/stdlib.md documents Colls::toList(array)") {
-    assert(read("docs/reference/stdlib.md").contains("Colls::toList("),
-      "docs/reference/stdlib.md never shows Colls::toList(...)")
+  it("docs/reference/stdlib.md documents args.toList") {
+    assert(read("docs/reference/stdlib.md").contains("args.toList"),
+      "docs/reference/stdlib.md never shows args.toList")
   }
 
-  it("docs/ja/reference/stdlib.md documents Colls::toList(array)") {
-    assert(read("docs/ja/reference/stdlib.md").contains("Colls::toList("),
-      "docs/ja/reference/stdlib.md never shows Colls::toList(...)")
+  it("docs/ja/reference/stdlib.md documents args.toList") {
+    assert(read("docs/ja/reference/stdlib.md").contains("args.toList"),
+      "docs/ja/reference/stdlib.md never shows args.toList")
   }
 }

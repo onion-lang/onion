@@ -158,9 +158,10 @@ private[compiler] final class AssignabilitySupport(
   /** Whether a boxed `actual` can never be null, so unboxing it needs no W0015. */
   /**
    * Whether Onion made this collection, so a non-null type argument on it can be trusted
-   * (RFC #3612): a list/map literal, a range, a local holding one, a field of an Onion class,
-   * or the result of an Onion-written or `onion.*` method. A Java call's result
-   * (`Arrays::asList(...)`, `map.values()`) is platform: it may hold nulls.
+   * (RFC #3612): a list/map literal, a range, a `val` holding one, or the result of a
+   * standard-library `onion.*` method. A Java call's result (`Arrays::asList(...)`,
+   * `map.values()`) is platform: it may hold nulls. So is a user method's result or a
+   * field: either may hand back a Java list, so neither is trusted.
    */
   def onionMadeCollection(term: Term): Boolean = term match {
     case null => false
@@ -168,7 +169,6 @@ private[compiler] final class AssignabilitySupport(
     case _: ListLiteral | _: MapLiteral => true
     case _ if isRange(term.`type`) => true
     case ref: RefLocal => ref.elementsNonNull
-    case f: RefField => f.field.affiliation.isInstanceOf[ClassDefinition]
     case call: Call => isOnionMethod(call.method)
     case call: CallStatic => isOnionMethod(call.method)
     case _ => false
@@ -180,7 +180,7 @@ private[compiler] final class AssignabilitySupport(
   }
 
   private def isOnionMethod(method: Method): Boolean =
-    method.isInstanceOf[MethodDefinition] || method.affiliation.isInstanceOf[ClassDefinition] ||
+    !method.isInstanceOf[MethodDefinition] && !method.affiliation.isInstanceOf[ClassDefinition] &&
       method.affiliation.name.startsWith("onion.")
 
   /** The receiver of an allowlisted element read (`xs[0]`, `xs.get(0)`), if `term` is one. */

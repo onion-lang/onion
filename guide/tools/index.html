@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -55,7 +55,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -5008,6 +5008,41 @@ parse as its declared type, or an unknown option each print a message naming the
 argument and the expected type, then return <code>1</code> from <code>main</code>. When a script declares
 several tools, the first argument selects one by name, subcommand-style, and the
 contract carries one entry per tool.</p>
+<p>A tool's return type decides what it prints and its exit code:</p>
+<table>
+<thead>
+<tr>
+<th>Return type</th>
+<th>Exit code</th>
+<th>Output</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Int</code></td>
+<td>the returned value (the OS keeps its low 8 bits, so <code>256</code> exits <code>0</code>)</td>
+<td>none</td>
+</tr>
+<tr>
+<td><code>void</code></td>
+<td><code>0</code></td>
+<td>none</td>
+</tr>
+<tr>
+<td>anything else (<code>String</code>, <code>Long</code>, <code>Boolean</code>, a record, ...)</td>
+<td><code>0</code></td>
+<td>the value, on one line of stdout</td>
+</tr>
+</tbody>
+</table>
+<p>So an <code>Int</code> is a status, not an answer: <code>return lines.size</code> from a counting tool prints
+nothing and exits non-zero, which a shell or CI step reads as failure. Print the answer
+yourself and return <code>0</code>:</p>
+<div class="language-onion highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kd">tool</span><span class="w"> </span><span class="nf">count</span><span class="p">(</span><span class="n">path</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="p">):</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="k">requires</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nf">read</span><span class="p">(</span><span class="n">path</span><span class="p">),</span><span class="w"> </span><span class="n">console</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span><span class="nf">println</span><span class="p">(</span><span class="nb">Files</span><span class="o">::</span><span class="nf">readLines</span><span class="p">(</span><span class="n">path</span><span class="p">).</span><span class="n">size</span><span class="p">)</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="p">}</span>
+</span></code></pre></div>
 <p>Every parameter of every <code>tool</code> must be one of the CLI-convertible types — <code>String</code>,
 <code>Int</code>, <code>Long</code>, <code>Double</code>, <code>Float</code>, <code>Boolean</code>, <code>Short</code>, <code>Byte</code> — since there is no general
 way to parse an arbitrary type from a command-line string. A <code>tool</code> with a parameter of
@@ -5020,12 +5055,12 @@ contract says the tool may do is what the compiler proved it cannot exceed.</p>
 <p>The payoff of checked capabilities. Because the compiler knows what the body can do,
 the CLI can report what a <em>particular invocation</em> would do — the declared effect set
 instantiated with the actual argument values — and exit without performing any of it:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>$<span class="w"> </span>onion<span class="w"> </span>ingest.on<span class="w"> </span>access.log<span class="w"> </span>/backup/access.log<span class="w"> </span>--plan
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>plan:<span class="w"> </span><span class="sb">`</span>ingest<span class="sb">`</span><span class="w"> </span>would
-</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">  </span><span class="nb">read</span><span class="w">    </span><span class="nv">src</span><span class="w"> </span><span class="o">=</span><span class="w"> </span>access.log
-</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">  </span>write<span class="w">   </span><span class="nv">dst</span><span class="w"> </span><span class="o">=</span><span class="w"> </span>/backup/access.log
-</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">  </span>console
-</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="o">(</span>nothing<span class="w"> </span>was<span class="w"> </span>executed<span class="o">)</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>$<span class="w"> </span>onion<span class="w"> </span>ingest.on<span class="w"> </span>access.log<span class="w"> </span>/backup/access.log<span class="w"> </span>--plan
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>plan:<span class="w"> </span><span class="sb">`</span>ingest<span class="sb">`</span><span class="w"> </span>would
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">  </span><span class="nb">read</span><span class="w">    </span><span class="nv">src</span><span class="w"> </span><span class="o">=</span><span class="w"> </span>access.log
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">  </span>write<span class="w">   </span><span class="nv">dst</span><span class="w"> </span><span class="o">=</span><span class="w"> </span>/backup/access.log
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">  </span>console
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="o">(</span>nothing<span class="w"> </span>was<span class="w"> </span>executed<span class="o">)</span>
 </span></code></pre></div>
 <p>A capability binds an effect to a <em>parameter</em>, so <code>write derived from dst = …</code> says the
 write goes through <code>dst</code> — not that the run touches exactly that path, since a body is
@@ -5036,7 +5071,7 @@ default from the contract. The honesty rules are strict in both directions. An a
 effect (<code>console</code>, <code>clock</code>, <code>env</code>, <code>rand</code>) is named bare. An operand the analysis
 cannot tie to a parameter is reported as <code>(operand not statically known)</code>, never
 guessed. And a body carrying <code>unknown</code> says so out loud:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>  unknown  — calls code the analysis cannot characterize; this plan is a lower bound
+<div class="language-text highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>  unknown  — calls code the analysis cannot characterize; this plan is a lower bound
 </span></code></pre></div>
 <p>A plan that quietly omitted what it could not characterize would be worse than no
 plan. This is what makes the dry run <em>trustworthy</em> rather than decorative: a CLI
@@ -5046,18 +5081,18 @@ requires knowing what the body does.</p>
 <p>A bare capability (<code>net</code>, <code>exec</code>, <code>env</code>, <code>read</code>, <code>write</code>) is not tied to a parameter,
 but its operand is often sitting in the source as a literal — the API host, the command
 a tool shells out to, the environment variable it reads. <code>--plan</code> prints those:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>$<span class="w"> </span>onion<span class="w"> </span>digest.on<span class="w"> </span>out/digest.md<span class="w"> </span>gh<span class="w"> </span>--plan
-</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>plan:<span class="w"> </span><span class="sb">`</span>digest<span class="sb">`</span><span class="w"> </span>would
-</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">  </span>write<span class="w">   </span>derived<span class="w"> </span>from<span class="w"> </span><span class="nv">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span>out/digest.md
-</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">  </span><span class="nb">exec</span><span class="w">    </span>gh<span class="w"> </span>…<span class="w"> </span>list<span class="w"> </span>--repo<span class="w"> </span>onion-lang/onion<span class="w"> </span>--state<span class="w"> </span>all<span class="w"> </span>--search<span class="w"> </span>…<span class="w"> </span>--json<span class="w"> </span>number,…
-</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="w">  </span>net<span class="w">     </span><span class="nv">$SLACK_WEBHOOK_URL</span>
-</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="w">  </span>net<span class="w">     </span>api.github.com
-</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="w">  </span>env<span class="w">     </span>SLACK_WEBHOOK_URL
-</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="w">  </span>env<span class="w">     </span>GITHUB_TOKEN
-</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="w">  </span>clock
-</span><span id="__span-7-10"><a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a><span class="w">  </span>console
-</span><span id="__span-7-11"><a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a><span class="o">(</span>nothing<span class="w"> </span>was<span class="w"> </span>executed<span class="p">;</span><span class="w"> </span>operands<span class="w"> </span>are<span class="w"> </span>the<span class="w"> </span>arguments<span class="w"> </span>the<span class="w"> </span>effects<span class="w"> </span>are
-</span><span id="__span-7-12"><a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a><span class="w"> </span>derived<span class="w"> </span>from,<span class="w"> </span>not<span class="w"> </span>necessarily<span class="w"> </span>the<span class="w"> </span>exact<span class="w"> </span>paths<span class="w"> </span>or<span class="w"> </span>hosts<span class="w"> </span>touched<span class="o">)</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>$<span class="w"> </span>onion<span class="w"> </span>digest.on<span class="w"> </span>out/digest.md<span class="w"> </span>gh<span class="w"> </span>--plan
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>plan:<span class="w"> </span><span class="sb">`</span>digest<span class="sb">`</span><span class="w"> </span>would
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="w">  </span>write<span class="w">   </span>derived<span class="w"> </span>from<span class="w"> </span><span class="nv">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span>out/digest.md
+</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="w">  </span><span class="nb">exec</span><span class="w">    </span>gh<span class="w"> </span>…<span class="w"> </span>list<span class="w"> </span>--repo<span class="w"> </span>onion-lang/onion<span class="w"> </span>--state<span class="w"> </span>all<span class="w"> </span>--search<span class="w"> </span>…<span class="w"> </span>--json<span class="w"> </span>number,…
+</span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="w">  </span>net<span class="w">     </span><span class="nv">$SLACK_WEBHOOK_URL</span>
+</span><span id="__span-8-6"><a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="w">  </span>net<span class="w">     </span>api.github.com
+</span><span id="__span-8-7"><a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="w">  </span>env<span class="w">     </span>SLACK_WEBHOOK_URL
+</span><span id="__span-8-8"><a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a><span class="w">  </span>env<span class="w">     </span>GITHUB_TOKEN
+</span><span id="__span-8-9"><a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a><span class="w">  </span>clock
+</span><span id="__span-8-10"><a id="__codelineno-8-10" name="__codelineno-8-10" href="#__codelineno-8-10"></a><span class="w">  </span>console
+</span><span id="__span-8-11"><a id="__codelineno-8-11" name="__codelineno-8-11" href="#__codelineno-8-11"></a><span class="o">(</span>nothing<span class="w"> </span>was<span class="w"> </span>executed<span class="p">;</span><span class="w"> </span>operands<span class="w"> </span>are<span class="w"> </span>the<span class="w"> </span>arguments<span class="w"> </span>the<span class="w"> </span>effects<span class="w"> </span>are
+</span><span id="__span-8-12"><a id="__codelineno-8-12" name="__codelineno-8-12" href="#__codelineno-8-12"></a><span class="w"> </span>derived<span class="w"> </span>from,<span class="w"> </span>not<span class="w"> </span>necessarily<span class="w"> </span>the<span class="w"> </span>exact<span class="w"> </span>paths<span class="w"> </span>or<span class="w"> </span>hosts<span class="w"> </span>touched<span class="o">)</span>
 </span></code></pre></div>
 <p>The compiler reads, from every call the tool can reach (its body, closures it creates,
 and the program's own methods it calls, transitively):</p>
@@ -5117,13 +5152,13 @@ parameter-bound capability (<code>write(out)</code>) the <code>derived from</cod
 operands of the same effect elsewhere in the body are listed beneath it.</p>
 <p>The same facts appear in <code>--contract</code> as one extra key per tool, present only when
 something is known — every existing key keeps its value and position:</p>
-<div class="language-json highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="nt">"staticOperands"</span><span class="p">:{</span><span class="nt">"net"</span><span class="p">:{</span><span class="nt">"known"</span><span class="p">:[</span><span class="s2">"$SLACK_WEBHOOK_URL"</span><span class="p">,</span><span class="s2">"api.github.com"</span><span class="p">],</span><span class="nt">"unresolved"</span><span class="p">:</span><span class="kc">false</span><span class="p">}}</span>
+<div class="language-json highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="nt">"staticOperands"</span><span class="p">:{</span><span class="nt">"net"</span><span class="p">:{</span><span class="nt">"known"</span><span class="p">:[</span><span class="s2">"$SLACK_WEBHOOK_URL"</span><span class="p">,</span><span class="s2">"api.github.com"</span><span class="p">],</span><span class="nt">"unresolved"</span><span class="p">:</span><span class="kc">false</span><span class="p">}}</span>
 </span></code></pre></div>
 <p><code>unresolved</code> is <code>true</code> when at least one call site of that effect had an operand the
 analysis could not determine. An <code>exec</code> entry also carries <code>commands</code>, each call site's
 full argument vector, with <code>null</code> for an argument that is not a literal — <code>known</code> stays
 the list of command names:</p>
-<div class="language-json highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="nt">"exec"</span><span class="p">:{</span><span class="nt">"known"</span><span class="p">:[</span><span class="s2">"gh"</span><span class="p">],</span><span class="nt">"unresolved"</span><span class="p">:</span><span class="kc">false</span><span class="p">,</span><span class="nt">"commands"</span><span class="p">:[[</span><span class="s2">"gh"</span><span class="p">,</span><span class="kc">null</span><span class="p">,</span><span class="s2">"list"</span><span class="p">,</span><span class="s2">"--repo"</span><span class="p">,</span><span class="s2">"onion-lang/onion"</span><span class="p">,</span><span class="s2">"--state"</span><span class="p">,</span><span class="s2">"all"</span><span class="p">,</span><span class="s2">"--search"</span><span class="p">,</span><span class="kc">null</span><span class="p">,</span><span class="s2">"--json"</span><span class="p">,</span><span class="s2">"number,title,author,url"</span><span class="p">,</span><span class="s2">"--limit"</span><span class="p">,</span><span class="s2">"100"</span><span class="p">]]}</span>
+<div class="language-json highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="nt">"exec"</span><span class="p">:{</span><span class="nt">"known"</span><span class="p">:[</span><span class="s2">"gh"</span><span class="p">],</span><span class="nt">"unresolved"</span><span class="p">:</span><span class="kc">false</span><span class="p">,</span><span class="nt">"commands"</span><span class="p">:[[</span><span class="s2">"gh"</span><span class="p">,</span><span class="kc">null</span><span class="p">,</span><span class="s2">"list"</span><span class="p">,</span><span class="s2">"--repo"</span><span class="p">,</span><span class="s2">"onion-lang/onion"</span><span class="p">,</span><span class="s2">"--state"</span><span class="p">,</span><span class="s2">"all"</span><span class="p">,</span><span class="s2">"--search"</span><span class="p">,</span><span class="kc">null</span><span class="p">,</span><span class="s2">"--json"</span><span class="p">,</span><span class="s2">"number,title,author,url"</span><span class="p">,</span><span class="s2">"--limit"</span><span class="p">,</span><span class="s2">"100"</span><span class="p">]]}</span>
 </span></code></pre></div>
 <h3 id="libraries-can-classify-their-own-calls">Libraries can classify their own calls<a class="headerlink" href="#libraries-can-classify-their-own-calls" title="Permanent link">&para;</a></h3>
 <p>A call into a library jar is <code>unknown</code> unless something says otherwise — and the
@@ -5131,19 +5166,19 @@ library itself can. A jar on the compile classpath (<code>-classpath</code>, a <
 directive, a project's <code>[dependencies]</code>) may ship an effect table at
 <code>META-INF/onion/effect-table.txt</code>, in the format of the built-in table, with an optional
 fixed operand per effect:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>onion.llm.Llm#ask=net:api.anthropic.com,env:ANTHROPIC_API_KEY
-</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>onion.llm.Llm#text=pure
+<div class="language-text highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>onion.llm.Llm#ask=net:api.anthropic.com,env:ANTHROPIC_API_KEY
+</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>onion.llm.Llm#text=pure
 </span></code></pre></div>
 <p>With that jar on the classpath, a tool calling <code>Llm::ask(...)</code> declares
 <code>requires { net, env, console }</code> — no <code>unknown</code> — and its plan names the host and the
 variable even though neither appears in the script:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>$<span class="w"> </span>onion<span class="w"> </span>ask.on<span class="w"> </span><span class="s2">"What is Onion?"</span><span class="w"> </span>--plan
-</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>plan:<span class="w"> </span><span class="sb">`</span>ask<span class="sb">`</span><span class="w"> </span>would
-</span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="w">  </span>net<span class="w">     </span>api.anthropic.com
-</span><span id="__span-11-4"><a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="w">  </span>env<span class="w">     </span>ANTHROPIC_API_KEY
-</span><span id="__span-11-5"><a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="w">  </span>console
-</span><span id="__span-11-6"><a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a><span class="o">(</span>nothing<span class="w"> </span>was<span class="w"> </span>executed<span class="p">;</span><span class="w"> </span>operands<span class="w"> </span>are<span class="w"> </span>the<span class="w"> </span>arguments<span class="w"> </span>the<span class="w"> </span>effects<span class="w"> </span>are
-</span><span id="__span-11-7"><a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="w"> </span>derived<span class="w"> </span>from,<span class="w"> </span>not<span class="w"> </span>necessarily<span class="w"> </span>the<span class="w"> </span>exact<span class="w"> </span>paths<span class="w"> </span>or<span class="w"> </span>hosts<span class="w"> </span>touched<span class="o">)</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>$<span class="w"> </span>onion<span class="w"> </span>ask.on<span class="w"> </span><span class="s2">"What is Onion?"</span><span class="w"> </span>--plan
+</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>plan:<span class="w"> </span><span class="sb">`</span>ask<span class="sb">`</span><span class="w"> </span>would
+</span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="w">  </span>net<span class="w">     </span>api.anthropic.com
+</span><span id="__span-12-4"><a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="w">  </span>env<span class="w">     </span>ANTHROPIC_API_KEY
+</span><span id="__span-12-5"><a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a><span class="w">  </span>console
+</span><span id="__span-12-6"><a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a><span class="o">(</span>nothing<span class="w"> </span>was<span class="w"> </span>executed<span class="p">;</span><span class="w"> </span>operands<span class="w"> </span>are<span class="w"> </span>the<span class="w"> </span>arguments<span class="w"> </span>the<span class="w"> </span>effects<span class="w"> </span>are
+</span><span id="__span-12-7"><a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a><span class="w"> </span>derived<span class="w"> </span>from,<span class="w"> </span>not<span class="w"> </span>necessarily<span class="w"> </span>the<span class="w"> </span>exact<span class="w"> </span>paths<span class="w"> </span>or<span class="w"> </span>hosts<span class="w"> </span>touched<span class="o">)</span>
 </span></code></pre></div>
 <p>The fixed operands also join <code>--contract</code>'s <code>staticOperands</code>, alongside any read off
 literals. A library may classify only classes whose class file is in its own jar

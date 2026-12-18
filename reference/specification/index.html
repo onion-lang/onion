@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -55,7 +55,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -6023,7 +6023,7 @@ format rather than a pattern:</p>
 </span><span id="__span-13-4"><a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>Here the component names are the document keys. A missing key is a defect
-(<code>derive!(Json)</code> builds a record with a <code>null</code> non-nullable field instead), a
+(<code>derive!(Json)</code>'s <code>fromJson</code> returns <code>null</code> for the whole record instead), a
 wrongly-typed value is a defect, and a malformed document reports the line it
 failed on — the position <code>Json.JsonParseException</code> carries and the <code>derive!</code>
 path discards. An unrecognised format name is <strong>E0076</strong>.</p>
@@ -6113,7 +6113,9 @@ in the stdlib — the macro itself does not change.</p>
 <p><code>from-R?</code> methods return <code>null</code> on parse failure or a type-conversion error;
 they never throw. <code>to-R</code> methods produce a well-formed string, except that <code>toYaml</code>
 throws <code>IllegalArgumentException</code> for a NaN or infinite component, which YAML cannot read back.
-Round-trips hold for scalar components: <code>fromJson(toJson(v)) == v</code>.</p>
+<code>toJson</code> does not throw there: it writes <code>null</code> for that component, and <code>fromJson</code> of the
+result returns <code>null</code>. Round-trips hold for scalar components with finite values:
+<code>fromJson(toJson(v)) == v</code>.</p>
 <p>Supported component types are the eight scalar primitives: <code>String</code>, <code>Int</code>,
 <code>Long</code>, <code>Double</code>, <code>Float</code>, <code>Boolean</code>, <code>Short</code>, <code>Byte</code>. A component of any
 other type is <strong>E0062</strong>. <code>derive!</code> may coexist with <code>from re"..."</code> on the

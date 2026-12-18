@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../../assets/favicon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -55,7 +55,7 @@
       
     
     
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -6030,7 +6030,7 @@
 </span><span id="__span-13-4"><a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>この場合、成分名が文書のキーになります。キーの欠落は defect です
-（<code>derive!(Json)</code> は非null フィールドに <code>null</code> が入ったレコードを構築してしまいます）。
+（<code>derive!(Json)</code> の <code>fromJson</code> は、レコード全体として <code>null</code> を返します）。
 型の不一致も defect で、文書が壊れている場合は失敗した行を報告します——
 <code>Json.JsonParseException</code> が持っていて <code>derive!</code> の経路が捨てていた位置情報です。
 未知のフォーマット名は <strong>E0076</strong> です。</p>
@@ -6111,7 +6111,8 @@ static メソッドと同名のアクセサは常に共存できるので、ど�
 登録するだけで済みます — マクロ自体は変更する必要がありません。</p>
 <p><code>from-R?</code> メソッドは、パース失敗または型変換エラー時に <code>null</code> を返し、例外は投げません。
 <code>to-R</code> メソッドは整形式の文字列を生成します。ただし <code>toYaml</code> は、NaN または無限大の成分があると <code>IllegalArgumentException</code> を投げます。YAML ではそれを読み戻せないためです。
-スカラー成分に対してはラウンドトリップが成立します: <code>fromJson(toJson(v)) == v</code>。</p>
+<code>toJson</code> はこの場合も例外を投げず、その成分を <code>null</code> と書きます。その結果を <code>fromJson</code> で読むと <code>null</code> が返ります。
+有限の値を持つスカラー成分に対しては、ラウンドトリップが成立します: <code>fromJson(toJson(v)) == v</code>。</p>
 <p>サポートされるコンポーネント型は8つのスカラー primitive です: <code>String</code>、<code>Int</code>、
 <code>Long</code>、<code>Double</code>、<code>Float</code>、<code>Boolean</code>、<code>Short</code>、<code>Byte</code>。それ以外の型の成分は <strong>E0062</strong> です。
 <code>derive!</code> は <code>from re"..."</code> と同じ record で共存できます。2つの機能は独立しています。</p>

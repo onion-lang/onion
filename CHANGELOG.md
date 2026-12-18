@@ -7,6 +7,119 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.170.0] - 2026-12-18
+
+### Changed
+
+- **E0067 points at a method's last line when that line is the value to return.**
+  - Before: `def f(): Int { val r = 3; r }` got E0067 with no pointer to `r`.
+  - Now: a hint says a method block does not return its last expression, names its line, and suggests writing `return` before it (#3605).
+- **A `tool` prints its result when the result is not `Int` or `void`.**
+  - Before: `tool name(): String { return "Ann" }` printed nothing and exited 0.
+  - Now: it prints `Ann` and exits 0. An `Int` result is still the exit code and is not printed.
+- **The stdlib reference's Colls section shows `people.sortedBy { }` and `(0..<10).step(2)`.**
+  - Before: it taught `Colls::sortedBy(people) { }` and `Colls::rangeWithStep(0, 10, 2)`.
+  - The static calls still work; the results are the same.
+
+### Fixed
+
+- **`println(args)` prints `[x, y]`, not `[Ljava.lang.String;@68dc098b`.**
+  - Applies to `println`/`print` of any array (`"a,b".split(",")`, `new Int[3]`).
+  - String interpolation (`"#{arr}"`) is unchanged for now.
+- **A bad value for a positional `main` argument names it as `<b>` and shows the usage.**
+  - Before: `onion add.on 1 two` said `invalid value for --b`, a flag that does not exist, with no usage line.
+  - Now: `error: invalid value for <b>: 'two' (expected Int)`, then `usage: add.on <a> <b> [--help]`. A bad flag value also shows the usage now.
+- **`val c: Int = Timing::measure { Timing::measure { 3 } }` no longer warns W0015.**
+  - Before: the outer call warned about unboxing a possibly-null value.
+  - Now: a nested `Timing::measure`/`withLock` whose own body is non-null counts as non-null.
+- **A json or yaml shape given an array, number or `null` instead of an object reports one defect.**
+  - Before: `Person::doc().parse("[1,2]")` listed every component as `found absent`, and `"null"` said `expected valid JSON`.
+  - Now: one defect, `expected object, found an array` (or `found 5`, `found null`).
+- **`Rand::choice(1..6)` now says how to pass a range or a Set where a List is expected.**
+  - Before: E0005 with `available: choice(List[T])` and nothing else.
+  - Now: a second hint line says to convert it first with `.toList()`, e.g. `(1..6).toList()`.
+- **A bare `millis()`, `nextInt(10)`, `uuid()` or `sleep(100L)` now says where the function lives.**
+  - Before: E0005 "not found", with no hint.
+  - Now: `hint: millis is a static member of Timing, which is not a default import -- call it as Timing::millis(...).`
+- **`val n: Int = Timing::measure { 42 }` no longer warns W0015 (#3570).**
+  - Before: a false "possible NullPointerException" warning, though the lambda returns an `Int`.
+  - Now: no warning when the lambda only returns primitives, with or without a label. A lambda returning a Java value (`m.get(k)`) still warns.
+- **`DateTime::of(2026, 2, 30)` says what is wrong, in Onion's words.**
+  - Before: `DateTimeException: Invalid date 'FEBRUARY 30'` (a raw JDK exception).
+  - Now: `IllegalArgumentException: DateTime::of: 2026-02-30 is not a date (February 2026 has 28 days)`; a bad month, hour, minute or second names the field and its range.
+  - **Catch change:** a `catch e: java.time.DateTimeException` no longer catches it; catch `IllegalArgumentException`. A day outside 1-31 says `day -1 is out of range (1-31)`.
+- **`DateTime::format(t, "YYYY-MM-dd")` is refused instead of printing the wrong year.**
+  - Before: `Y` (week-based year) printed 2026-12-28 as `2027-12-28`.
+  - Now: an IllegalArgumentException says "did you mean yyyy?". `DateTime::parse` checks too; `Y` with a week field `w` still works.
+- **`db.query("... IN (?)", [1, 2, 3])` fails with a message instead of returning no rows.**
+  - Before: the list was bound as one value; `IN (?)` silently matched nothing.
+  - Now: `IllegalArgumentException` says to pass separate arguments and write one `?` per element.
+- **E0005's `available:` hint no longer lists private methods.**
+  - Before: `Db::open("x")` offered `open(String, Properties)`, a private helper.
+  - Now: only methods the call site can access are listed.
+- **A bad `$` reference in a `Regex::replace` replacement names the function and the fix.**
+  - Before: `Regex::replace(s, "(a)", "$2")` failed with `index out of range: No group 2`.
+  - Now: `Regex::replace: invalid replacement "$2" (No group 2); ... a literal $ is written \\$ in an Onion string`. Same for `replaceFirst` and the `re"..."` overloads.
+- **Java names on a `Concurrent` channel or pool now hint Onion's method.**
+  - Before: `ch.take()` gave E0005 with `did you mean: size`; `pool.shutdown()` gave no hint.
+  - Now: `take`/`put`/`offer`/`poll` name `receive`/`send`/`trySend`/`receiveTimeout`; `shutdown`/`shutdownNow` name `close`.
+- **`r.exitCode()` on a `Proc::capture` result now hints `did you mean: status`.**
+  - Before: a bare E0005, also for `exitValue()`, `returncode()` and `exitStatus()`.
+  - Now: each names `status()`, Onion's exit-code accessor.
+- **`xs.filter { x -> x != null }` compiles when `xs` is a `List[Int?]` (#3552).**
+  - Before: E0005 for every generic extension (`filter`, `map`, `count`, your own `extension[T] List[T]`) on a list of `Int?`, `Long?` or another nullable primitive.
+  - Now: `T` is `Int?`, as it is `String?` for a `List[String?]`.
+- **The "no value" hint for `val x = if c { println(1) } else { ... }` no longer calls the `if` a call.**
+  - Before: `hint: this call returns no value (void)`, with the caret under `if`.
+  - Now: `hint: this expression has no value (void)`, suggesting each branch end in a value. A call keeps the old wording.
+- **W0015 prints in Japanese under a Japanese locale, as errors do.**
+  - Before: the W0015 text stayed English next to Japanese errors.
+  - Other warnings are still English; #3542 tracks them.
+- **W0019 prints in Japanese under a Japanese locale, as errors do.**
+  - Before: the W0019 text (a discarded immutable-builder result) stayed English.
+  - Other warnings still in English are tracked by #3542.
+- **Compiler warnings print in Japanese under a Japanese locale, like errors.**
+  - Before: W0001–W0033 (except W0015 and W0030) were English only.
+  - Now: each text comes from the message bundles; the English wording is unchanged.
+- **A `val` inside a `do[M] { ... }` block is reported once.**
+  - Before: a second error at the block's `yield` said `yield` works only inside a do block.
+  - Now: only the first error, which shows how to bind the value with `<-`.
+- **A guarded `select` arm (`case k when k > 2: f(k)`) into an `Int` no longer warns W0015.**
+  - Before: a false "possible NullPointerException" warning, though the same arm without `when` was silent.
+  - Now: guarded arms are checked like other arms; a Java value such as `m.get(k)` still warns.
+- **E0005 names a lambda argument instead of printing an empty call.**
+  - Before: `xs.sortBy { x -> x }` reported `List[Int].sortBy()`.
+  - Now: it reports `List[Int].sortBy(<lambda>)`; a named argument shows as `f = <lambda>`.
+- **`Args::parse` keeps a bare negative number as a positional.**
+  - Before: `onion calc.on -3 5` gave `positional()` = `[5]`; `-3` became the short flag `3`.
+  - Now: `positional()` = `[-3, 5]`. Short flags like `-v` are unchanged.
+- **`Config::get(c, "database.")` returns `null`, not the `database` object.**
+  - Before: a trailing dot was dropped, so `getString` returned the parent map's text instead of the default.
+  - Now: the empty last segment is a key like any other, as `"a..b"` already was.
+- **`future.get()` and `future.join()` now hint `did you mean: await`.**
+  - Before: E0005 suggested `map`, which does not wait for the result.
+- **`Stats::median([])` compiles and returns `0.0` (#3530).**
+  - Before: E0000, "type Number is expected, but type Object is used".
+  - Now: an empty `[]` passed to a Java method's bounded type variable takes the bound, as in an Onion generic method.
+- **`val r = println(1)` now says the call returns no value.**
+  - Before: `E0000 type Object is expected, but type void is used. Consider a cast ...`
+  - Now: the same E0000 without cast advice, plus a hint to drop `r =` and call it as a statement.
+- **`OnionMath::clamp(x, 10.0, 0.0)` now throws instead of returning `10.0`.**
+  - Before: swapped bounds (`min > max`) silently returned `min` for every value.
+  - Now: `IllegalArgumentException` naming both bounds, as Java's `Math.clamp` does. `clampInt` likewise.
+- **`Codec::hexDecode` rejects fullwidth and other non-ASCII digits.**
+  - Before: `Codec::hexDecode("４１")` returned `"A"`.
+  - Now: it throws `IllegalArgumentException` ("invalid hex digit"), as for any non-hex character.
+- **A `Server` handler that throws prints one line naming the request (#3516).**
+  - Before: a raw JVM trace with ten JDK frames, and no word of which request failed.
+  - Now: `app.on:3: error in handler for GET /boom: RuntimeException: kaboom`. The client still gets `500`; `--stacktrace` shows the full trace.
+- **`if b { f(n) } else { n }` into an `Int` no longer warns W0015.**
+  - Before: a false "possible NullPointerException" when a branch called an `Int -> Int` function.
+  - Now: no warning when every branch is a non-null value; a branch returning a Java value (`m.get(k)`) still warns.
+- **`val n: Int = lock.withLock { 42 }` no longer warns W0015 (#3512).**
+  - Before: a false "possible NullPointerException" warning, though the lambda returns an `Int`.
+  - Now: no warning when the lambda only returns primitives. A lambda returning a Java value (`m.get(k)`) still warns.
+
 ## [0.169.0] - 2026-12-11
 
 ### Breaking

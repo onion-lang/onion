@@ -77,6 +77,8 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
     patternMatchSupport.processNodes(nodes, typeRef, bind, context)
 
   def knownNonNullBoxed(actual: Term): Boolean = assignabilitySupport.knownNonNullBoxed(actual)
+  def onionMadeCollection(term: Term): Boolean = assignabilitySupport.onionMadeCollection(term)
+  def elementReadReceiver(term: Term): Option[Term] = assignabilitySupport.elementReadReceiver(term)
 
   def processAssignable(node: AST.Node, expected: Type, actual: Term, suppressNullWarning: Boolean = false): Term =
     assignabilitySupport.processAssignable(node, expected, actual, suppressNullWarning)

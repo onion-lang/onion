@@ -491,5 +491,37 @@ class PlatformUnboxingWarningSpec extends AnyFunSpec {
       val w15 = result.diagnostics.warnings.filter(_.category.code == "W0015")
       assert(w15.length == 2, s"expected 2 W0015, got: ${result.diagnostics.warnings.map(_.message)}")
     }
-  }
+  
+    it("still warns for an element of a list a Java call made (RFC #3612)") {
+      val result = compileWarnings(
+        """
+          |import { java.util.Arrays }
+          |def f(n: Int): Int = n
+          |val l = Arrays::asList(new Integer[2])
+          |foreach t in l { println(f(t)) }
+          |val v = l[0]
+          |println(f(v))
+          |""".stripMargin)
+      val w15 = result.diagnostics.warnings.filter(_.category.code == "W0015")
+      assert(w15.length == 2, s"expected 2 W0015, got: ${result.diagnostics.warnings.map(_.message)}")
+    }
+
+    it("does not warn for elements of a range, a literal kept in a val, or an Onion result (RFC #3612)") {
+      val result = compileWarnings(
+        """
+          |def f(n: Int): Int = n
+          |def nums(): List[Int] = [3, 4]
+          |val ys = [1, 2].map { x -> x * 2 }
+          |foreach a in ys { println(f(a)) }
+          |foreach b in nums() { println(f(b)) }
+          |val r = 1..3
+          |foreach c in r { println(f(c)) }
+          |val o = Option::some(1).get()
+          |println(f(o))
+          |""".stripMargin)
+      assert(!result.hasErrors, result.diagnostics.toString)
+      val w15 = result.diagnostics.warnings.filter(_.category.code == "W0015")
+      assert(w15.isEmpty, s"unexpected W0015: ${w15.map(_.message)}")
+    }
+}
 }

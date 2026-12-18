@@ -844,6 +844,8 @@ object TypedAST {
     private[compiler] def relocate(newIndex: Int): Unit = slot = newIndex
     /** The local is immutable and its boxed value is never null (#3610); read by W0015. */
     var knownNonNull: Boolean = false
+    /** The local holds a collection Onion made, so its element type can be trusted (RFC #3612). */
+    var elementsNonNull: Boolean = false
 
     def this(bind: ClosureLocalBinding) = {
       this(null, bind.frameIndex, bind.index, bind.tp)

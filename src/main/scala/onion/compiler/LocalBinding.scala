@@ -21,4 +21,9 @@ case class LocalBinding(index: Int, tp: TypedAST.Type, isMutable: Boolean, isBox
    * element of such a list in `foreach`. Not part of equality.
    */
   var knownNonNull: Boolean = false
+  /**
+   * An immutable local holding a collection Onion made (a literal, a range, an Onion or
+   * `onion.*` result), so its non-null type argument can be trusted (RFC #3612).
+   */
+  var elementsNonNull: Boolean = false
 }

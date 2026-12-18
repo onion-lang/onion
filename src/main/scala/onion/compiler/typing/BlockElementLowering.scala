@@ -389,8 +389,12 @@ final class BlockElementLowering(
         val mutable = !Modifier.isFinal(node.modifiers) && context.isReassigned(node.name)
         val index = context.add(node.name, inferredType, isMutable = mutable)
         // `val n = xs[0]` of a `List[Int]`: a later `f(n)` unboxes a value that is never null (#3610).
-        if (!mutable && isBoxType(inferredType) && body.knownNonNullBoxed(inferred))
+        // A Java list can hold null whatever its type says (`Arrays::asList(new Integer[2])`),
+        // so an element read counts only from a collection Onion made (RFC #3612).
+        if (!mutable && isBoxType(inferredType) && body.knownNonNullBoxed(inferred) &&
+            body.elementReadReceiver(inferred).forall(body.onionMadeCollection))
           context.markKnownNonNull(node.name)
+        if (!mutable && body.onionMadeCollection(inferred)) context.markElementsNonNull(node.name)
         // Likewise no W0001: the bind's lambda parameter was never checked for being unused.
         if (!AST.hasModifier(node.modifiers, AST.M_DO_BINDING))
           context.recordDeclaration(node.name, node.location)
@@ -707,7 +711,9 @@ final class BlockElementLowering(
       if (collection != null) {
         context.add(arg.name, inferredElementType(collection.`type`), isMutable)
         // `foreach s in [1, 2]`: the element of a `List[Int]` (or a range) is never null (#3610).
-        if (!isMutable && iterableElementType(collection.`type`).exists(isBoxType))
+        // Only when Onion made the collection: a Java `List<Integer>` may hold nulls (RFC #3612).
+        if (!isMutable && iterableElementType(collection.`type`).exists(isBoxType) &&
+            body.onionMadeCollection(collection))
           context.markKnownNonNull(arg.name)
       } else context.recordFailedDeclaration(arg.name)
     } else typing.mapFrom(arg.typeRef) match { // raw-exempt: `foreach (k,v)` desugars to a raw Map$Entry placeholder that refineElementType restores

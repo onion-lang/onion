@@ -302,6 +302,18 @@ class LocalContext {
     binding != null && !binding.isMutable && binding.knownNonNull
   }
 
+  /** Records that the immutable local `name` holds a collection Onion made (RFC #3612). */
+  def markElementsNonNull(name: String): Unit = {
+    val binding = contextFrame.scope.lookup(name)
+    if (binding != null && !binding.isMutable) binding.elementsNonNull = true
+  }
+
+  /** Whether `name` is an immutable local holding a collection Onion made (RFC #3612). */
+  def hasElementsNonNull(name: String): Boolean = {
+    val binding = contextFrame.lookupBinding(name)
+    binding != null && !binding.isMutable && binding.elementsNonNull
+  }
+
   def lookupOnlyCurrentScope(name: String): ClosureLocalBinding = {
     contextFrame.lookupOnlyCurrentScope(name)
   }

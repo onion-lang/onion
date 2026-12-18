@@ -451,6 +451,7 @@ private[compiler] final class SimpleExpressionTypingSupport(
       val effectiveType = context.getEffectiveType(node.name)
       val ref = new RefLocal(bind)
       ref.knownNonNull = context.isKnownNonNull(node.name)
+      ref.elementsNonNull = context.hasElementsNonNull(node.name)
       if (effectiveType != bind.tp) Some(new AsInstanceOf(ref, effectiveType))
       else Some(ref)
     } else if (context.laterParameterNames.contains(node.name)) {

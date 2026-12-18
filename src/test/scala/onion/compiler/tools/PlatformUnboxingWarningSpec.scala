@@ -459,5 +459,83 @@ class PlatformUnboxingWarningSpec extends AnyFunSpec {
         WarningLevel.Error)
       assert(result.hasErrors)
     }
-  }
+
+    it("does not warn for a local holding an element of a List[Int] (#3610)") {
+      val result = compileWarnings(
+        """
+          |def f(n: Int): Int = n
+          |val xs = [1, 2]
+          |foreach s in xs { println(f(s)) }
+          |foreach t in 1..3 { println(f(t)) }
+          |val n = xs[0]
+          |println(f(n))
+          |val m: Int = n
+          |println(m)
+          |""".stripMargin)
+      assert(!result.hasErrors)
+      val w15 = result.diagnostics.warnings.filter(_.category.code == "W0015")
+      assert(w15.isEmpty, s"unexpected W0015: ${w15.map(_.message)}")
+    }
+
+    it("still warns for a local holding a platform value or a reassigned one (#3610)") {
+      val result = compileWarnings(
+        """
+          |def f(n: Int): Int = n
+          |val map: java.util.Map[String, Integer] = new java.util.HashMap[String, Integer]()
+          |val a = map.get("missing")
+          |println(f(a))
+          |var b = [1][0]
+          |b = map.get("x")
+          |println(f(b))
+          |""".stripMargin)
+      val w15 = result.diagnostics.warnings.filter(_.category.code == "W0015")
+      assert(w15.length == 2, s"expected 2 W0015, got: ${result.diagnostics.warnings.map(_.message)}")
+    }
+  
+    it("still warns for an element of a list a Java call made (RFC #3612)") {
+      val result = compileWarnings(
+        """
+          |import { java.util.Arrays }
+          |def f(n: Int): Int = n
+          |val l = Arrays::asList(new Integer[2])
+          |foreach t in l { println(f(t)) }
+          |val v = l[0]
+          |println(f(v))
+          |""".stripMargin)
+      val w15 = result.diagnostics.warnings.filter(_.category.code == "W0015")
+      assert(w15.length == 2, s"expected 2 W0015, got: ${result.diagnostics.warnings.map(_.message)}")
+    }
+
+    it("still warns for an element of a user method's result or a field (RFC #3612)") {
+      val result = compileWarnings(
+        """
+          |import { java.util.* }
+          |def f(n: Int): Int = n
+          |def g(): List[Integer] = Arrays::asList(new Integer[2])
+          |def mk(): List[Int] { val m = new HashMap[String, Int](); val l = new ArrayList[Int](); l.add(m.get("x")); return l }
+          |class Holder { public: var xs: List[Int] = Arrays::asList(new Integer[1]) as List[Int] }
+          |foreach t in g() { println(f(t)) }
+          |foreach s in mk() { println(f(s)) }
+          |foreach u in new Holder().xs { println(f(u)) }
+          |""".stripMargin)
+      val w15 = result.diagnostics.warnings.filter(_.category.code == "W0015")
+      assert(w15.length == 3, s"expected 3 W0015, got: ${result.diagnostics.warnings.map(_.message)}")
+    }
+
+    it("does not warn for elements of a range, a literal kept in a val, or an onion.* result (RFC #3612)") {
+      val result = compileWarnings(
+        """
+          |def f(n: Int): Int = n
+          |val ys = [1, 2].map { x -> x * 2 }
+          |foreach a in ys { println(f(a)) }
+          |val r = 1..3
+          |foreach c in r { println(f(c)) }
+          |val o = Option::some(1).get()
+          |println(f(o))
+          |""".stripMargin)
+      assert(!result.hasErrors, result.diagnostics.toString)
+      val w15 = result.diagnostics.warnings.filter(_.category.code == "W0015")
+      assert(w15.isEmpty, s"unexpected W0015: ${w15.map(_.message)}")
+    }
+}
 }

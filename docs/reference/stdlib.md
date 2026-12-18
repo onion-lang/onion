@@ -1616,7 +1616,7 @@ record Point(x: Int, y: Int)
 Json::stringify(new Point(1, 2))       // {"x":1,"y":2}
 
 // A Set or a Java array is a JSON array too, in iteration order
-Json::stringify(Colls::toList(args))   // ["a","b"]; Json::stringify(args) gives the same
+Json::stringify(args.toList)           // ["a","b"]; Json::stringify(args) gives the same
 
 // Navigable wrapper: index with [] and convert with as-methods
 val v = Json::value(jsonText)
@@ -2118,7 +2118,7 @@ people.sortedBy { p -> p.age() }        // a new List, youngest first
 // List/Iterable/arrays: xs.map { x -> x * 2 }.filter { x -> x > 0 }
 ```
 
-Write the pipeline form, `xs.map { }`. `Colls::map(xs, f)` is the function underneath it: on a `List` they are the same call, so the static spelling adds nothing. Factories with no pipeline twin (`listOf`, `mutableListOf`, `range`, `toList`) stay as shown.
+Write the pipeline form, `xs.map { }`. `Colls::map(xs, f)` is the function underneath it: on a `List` they are the same call, so the static spelling adds nothing. Factories with no pipeline twin (`listOf`, `mutableListOf`, `range`) stay as shown; an array becomes a list with `args.toList`.
 
 ### More factories: sets, maps, and empty collections
 
@@ -2182,7 +2182,7 @@ xs.isEmpty()                      // true if xs has no elements
 xs.size()                         // element count
 m.get("key")                      // value for "key", or null if absent
 m.containsKey("key")              // true if the map has a "key" entry
-Colls::toList(args)               // a Java array (e.g. main's String[]) as a List
+args.toList                       // a Java array (e.g. main's String[]) as a List
 ```
 
 `contains`, `isEmpty`, `size`, `get` and `containsKey` are also plain instance methods on

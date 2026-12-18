@@ -46,7 +46,7 @@ class ConcurrentDocCoverageSpec extends AnyFunSpec {
       instanceNames(classOf[onion.Concurrent.Pool]) ++
       instanceNames(classOf[onion.Concurrent.Counter]) ++
       instanceNames(classOf[onion.Concurrent.Lock]) ++
-      instanceNames(classOf[onion.Concurrent.Channel])
+      instanceNames(classOf[onion.Concurrent.Channel[?]])
 
   it("actual onion.Concurrent (and Pool/Counter/Lock/Channel) exposes the names this guard assumes (sanity check)") {
     assert(actualNames.nonEmpty, "reflection on onion.Concurrent found no members -- the scan has rotted")

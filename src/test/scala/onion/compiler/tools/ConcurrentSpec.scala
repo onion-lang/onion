@@ -333,5 +333,60 @@ class ConcurrentSpec extends AbstractShellSpec {
       )
       assert(Shell.Success("refused") == result)
     }
+
+    it("carries one element type: a typed channel's receive needs no cast") {
+      val result = shell.run(
+        """
+          |class Test {
+          |public:
+          |  static def main(args: String[]): String {
+          |    val names: Concurrent.Channel[String] = Concurrent::channel(4)
+          |    names.send("ada")
+          |    val ints = Concurrent::channel[Int](4)
+          |    ints.send(2)
+          |    ints.send(3)
+          |    var sum = 0
+          |    sum += ints.receive()
+          |    val rest: List[Int] = ints.drain()
+          |    return names.receive().length + "," + sum + "," + rest[0]
+          |  }
+          |}
+          |""".stripMargin,
+        "ConcurrentTypedChannel.on",
+        Array()
+      )
+      assert(Shell.Success("3,2,3") == result)
+    }
+
+    it("rejects a send of the wrong type on a typed channel at compile time") {
+      val result = shell.run(
+        """
+          |val ch: Concurrent.Channel[String] = Concurrent::channel(4)
+          |ch.send(42)
+          |""".stripMargin,
+        "ConcurrentTypedChannelSend.on",
+        Array()
+      )
+      assert(Shell.Failure(-1) == result)
+    }
+
+    it("still accepts mixed values on a channel with no element type") {
+      val result = shell.run(
+        """
+          |class Test {
+          |public:
+          |  static def main(args: String[]): String {
+          |    val ch = Concurrent::channel(4)
+          |    ch.send("x")
+          |    ch.send(42)
+          |    return "" + ch.receive() + ch.receive()
+          |  }
+          |}
+          |""".stripMargin,
+        "ConcurrentUntypedChannel.on",
+        Array()
+      )
+      assert(Shell.Success("x42") == result)
+    }
   }
 }

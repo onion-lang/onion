@@ -14,4 +14,11 @@ package onion.compiler
  * @param isMutable Whether the variable is mutable
  * @param isBoxed Whether the variable is boxed (for closure capture of mutable vars)
  */
-case class LocalBinding(index: Int, tp: TypedAST.Type, isMutable: Boolean, isBoxed: Boolean = false)
+case class LocalBinding(index: Int, tp: TypedAST.Type, isMutable: Boolean, isBoxed: Boolean = false) {
+  /**
+   * An immutable local whose boxed value is known never to be null (#3610): it was
+   * initialized from a non-null element read (`xs[0]` of a `List[Int]`) or it is the
+   * element of such a list in `foreach`. Not part of equality.
+   */
+  var knownNonNull: Boolean = false
+}

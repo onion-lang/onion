@@ -842,6 +842,8 @@ object TypedAST {
     def index: Int = slot
     /** Moves this read to another local slot; see `MutualRecursionOptimization` (#2800). */
     private[compiler] def relocate(newIndex: Int): Unit = slot = newIndex
+    /** The local is immutable and its boxed value is never null (#3610); read by W0015. */
+    var knownNonNull: Boolean = false
 
     def this(bind: ClosureLocalBinding) = {
       this(null, bind.frameIndex, bind.index, bind.tp)

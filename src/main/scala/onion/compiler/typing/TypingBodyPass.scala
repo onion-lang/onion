@@ -76,6 +76,8 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
   def processNodes(nodes: Array[AST.Expression], typeRef: Type, bind: ClosureLocalBinding, context: LocalContext): Term =
     patternMatchSupport.processNodes(nodes, typeRef, bind, context)
 
+  def knownNonNullBoxed(actual: Term): Boolean = assignabilitySupport.knownNonNullBoxed(actual)
+
   def processAssignable(node: AST.Node, expected: Type, actual: Term, suppressNullWarning: Boolean = false): Term =
     assignabilitySupport.processAssignable(node, expected, actual, suppressNullWarning)
   def openClosure[A](context: LocalContext)(block: => A): A = {

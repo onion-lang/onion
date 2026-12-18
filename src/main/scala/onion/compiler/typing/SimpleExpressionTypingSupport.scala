@@ -449,8 +449,10 @@ private[compiler] final class SimpleExpressionTypingSupport(
     if (bind != null) {
       context.recordUsage(node.name)
       val effectiveType = context.getEffectiveType(node.name)
-      if (effectiveType != bind.tp) Some(new AsInstanceOf(new RefLocal(bind), effectiveType))
-      else Some(new RefLocal(bind))
+      val ref = new RefLocal(bind)
+      ref.knownNonNull = context.isKnownNonNull(node.name)
+      if (effectiveType != bind.tp) Some(new AsInstanceOf(ref, effectiveType))
+      else Some(ref)
     } else if (context.laterParameterNames.contains(node.name)) {
       // A default argument naming its own or a later parameter: those are not bound yet.
       bodyContext.report(VARIABLE_NOT_FOUND, node, node.name, context.allNames.toArray, null, null, java.lang.Boolean.TRUE)

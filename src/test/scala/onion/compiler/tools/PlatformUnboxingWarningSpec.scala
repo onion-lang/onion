@@ -459,5 +459,37 @@ class PlatformUnboxingWarningSpec extends AnyFunSpec {
         WarningLevel.Error)
       assert(result.hasErrors)
     }
+
+    it("does not warn for a local holding an element of a List[Int] (#3610)") {
+      val result = compileWarnings(
+        """
+          |def f(n: Int): Int = n
+          |val xs = [1, 2]
+          |foreach s in xs { println(f(s)) }
+          |foreach t in 1..3 { println(f(t)) }
+          |val n = xs[0]
+          |println(f(n))
+          |val m: Int = n
+          |println(m)
+          |""".stripMargin)
+      assert(!result.hasErrors)
+      val w15 = result.diagnostics.warnings.filter(_.category.code == "W0015")
+      assert(w15.isEmpty, s"unexpected W0015: ${w15.map(_.message)}")
+    }
+
+    it("still warns for a local holding a platform value or a reassigned one (#3610)") {
+      val result = compileWarnings(
+        """
+          |def f(n: Int): Int = n
+          |val map: java.util.Map[String, Integer] = new java.util.HashMap[String, Integer]()
+          |val a = map.get("missing")
+          |println(f(a))
+          |var b = [1][0]
+          |b = map.get("x")
+          |println(f(b))
+          |""".stripMargin)
+      val w15 = result.diagnostics.warnings.filter(_.category.code == "W0015")
+      assert(w15.length == 2, s"expected 2 W0015, got: ${result.diagnostics.warnings.map(_.message)}")
+    }
   }
 }

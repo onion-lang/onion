@@ -94,6 +94,10 @@ class LocalFrame(val parent: LocalFrame) {
   }
 
   /** Iterator over frame hierarchy starting from this frame */
+  /** The stored binding for `name` in this frame or an enclosing one, not a copy. */
+  def lookupBinding(name: String): LocalBinding =
+    frames.map(_.scope.lookup(name)).find(_ != null).orNull
+
   private def frames: Iterator[LocalFrame] =
     Iterator.iterate(this)(_.parent).takeWhile(_ != null)
 

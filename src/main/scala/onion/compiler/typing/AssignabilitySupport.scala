@@ -82,6 +82,34 @@ private[compiler] final class AssignabilitySupport(
     "onion.prelude.Extension$Iterable_T" -> Set("foldl")
   )
 
+  /**
+   * Aggregates of a collection (#3633): `xs.sum()` is `Stats::sum(xs, numeric)`, whose
+   * result starts at the standard `Numeric` instance's zero and only grows by its `plus`
+   * (null elements are skipped), so it is never null. `xs.max()`/`xs.min()` are
+   * `Colls::max`/`min`: they throw on an empty list and return an element, so they are
+   * non-null when Onion made the list with a non-null element type.
+   */
+  private def isNonNullAggregate(call: CallStatic): Boolean =
+    (call.method.affiliation.name, call.method.name, call.parameters.length) match {
+      case ("onion.Stats", "sum", 2) =>
+        call.parameters(1).`type` match {
+          case ct: ClassType => ct.name.startsWith("onion.typeclass.Numeric$$")
+          case _ => false
+        }
+      case ("onion.Colls", "max" | "min", 1) =>
+        val xs = call.parameters(0)
+        onionMadeCollection(xs) && (xs.`type` match {
+          case applied: AppliedClassType if applied.typeArguments.length == 1 =>
+            applied.typeArguments(0) match {
+              case _: NullableType => false
+              case tv: TypeVariableType => !tv.acceptsNullable
+              case _ => true
+            }
+          case _ => false
+        })
+      case _ => false
+    }
+
   private def isFoldFamilyCall(call: CallStatic): Boolean =
     call.parameters.length == 3 &&
       foldFamily.get(call.method.affiliation.name).exists(_.contains(call.method.name))
@@ -254,6 +282,7 @@ private[compiler] final class AssignabilitySupport(
     val isPrimitiveFold = actual match {
       case cast: AsInstanceOf =>
         cast.target match {
+          case call: CallStatic if isNonNullAggregate(call) => true
           case call: CallStatic if isFoldFamilyCall(call) =>
             isBoxedPrimitive(call.parameters(1)) && (call.parameters(2) match {
               case closure: NewClosure => returnsOnlyBoxedPrimitives(closure.block)

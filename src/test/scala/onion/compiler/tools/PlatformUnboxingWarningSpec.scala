@@ -158,6 +158,34 @@ class PlatformUnboxingWarningSpec extends AnyFunSpec {
       assert(result.diagnostics.warnings.filter(_.category.code == "W0015").isEmpty)
     }
 
+    it("does not warn for sum/max/min of a list or range Onion made (#3633)") {
+      val result = compileWarnings(
+        """
+          |val t: Int = [1, 2, 3].sum()
+          |val xs = [1, 2, 3]
+          |val m: Int = xs.max()
+          |val n: Int = xs.min()
+          |val d: Double = [1.5, 2.5].sum()
+          |val r: Int = (1..10).sum()
+          |println(t + m + n + d + r)
+          |""".stripMargin)
+      assert(!result.hasErrors)
+      val w15 = result.diagnostics.warnings.filter(_.category.code == "W0015")
+      assert(w15.isEmpty, s"unexpected W0015: ${w15.map(_.message)}")
+    }
+
+    it("still warns for max of a Java-made list, which may hold null (#3633)") {
+      val result = compileWarnings(
+        """
+          |import { java.util.Arrays }
+          |val ys: List[Int] = Arrays::asList(3, 1)
+          |val a: Int = ys.max()
+          |println(a)
+          |""".stripMargin)
+      assert(!result.hasErrors)
+      assert(result.diagnostics.warnings.exists(_.category.code == "W0015"))
+    }
+
     it("does not warn for List::fold's accumulator when every argument is a non-null Int (#3209)") {
       // onion.Colls::fold<T, R> returns the type variable R, but R is seeded by
       // the literal `0`, so the running total is never null.

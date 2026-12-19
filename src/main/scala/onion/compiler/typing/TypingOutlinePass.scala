@@ -831,8 +831,16 @@ final class TypingOutlinePass(private val typing: Typing, private val unitContex
     }
   }
 
+  /**
+   * A member's modifiers with the access of the section it is written in. An `internal`
+   * member takes no section access: it is visible in its module only, whatever the section,
+   * and is package-private on the JVM. An interface's members stay public.
+   */
+  private def withSectionAccess(declared: Int): Int =
+    if ((declared & AST.M_INTERNAL) != 0 && !definition_.isInterface) declared else declared | access_
+
   private def processFieldDeclaration(node: AST.FieldDeclaration): Unit = mapFrom(node.typeRef).foreach { typeRef =>
-    val modifier = node.modifiers | access_
+    val modifier = withSectionAccess(node.modifiers)
     val field = new FieldDefinition(node.location, modifier, definition_, node.name, typeRef)
     put(node, field)
     definition_.add(field)
@@ -855,7 +863,7 @@ final class TypingOutlinePass(private val typing: Typing, private val unitContex
           None
         } else mapFrom(node.returnType)
       for (args <- argsOption; returnType <- returnTypeOption) {
-        var modifier = node.modifiers | access_
+        var modifier = withSectionAccess(node.modifiers)
         if (node.block == null) {
           // A static method can never be abstract (the JVM rejects a method
           // carrying both ACC_STATIC and ACC_ABSTRACT); OR-ing in M_ABSTRACT
@@ -938,7 +946,7 @@ final class TypingOutlinePass(private val typing: Typing, private val unitContex
     constructorCount += 1
     val argsOption = typesOf(node.args)
     for (args <- argsOption) {
-      val modifier = node.modifiers | access_
+      val modifier = withSectionAccess(node.modifiers)
       val constructor = new ConstructorDefinition(node.location, modifier, definition_, args.toArray, null, null)
       constructor.vararg = node.args.lastOption.exists(_.isVararg)
       // The parameter names are known now, so a named call or delegation typed before this

@@ -181,6 +181,22 @@ class BankAccount {
 }
 ```
 
+`internal` を付けたメンバーは、書いたセクションに関係なく、同じモジュールの中でだけ見えます：
+
+```onion
+module app.core
+class Cache {
+  internal var hits: Int                  // app.core のどのクラスからも読み書きできる
+public:
+  def this { hits = 0 }
+  internal def reset(): void { hits = 0 } // 別のモジュールからは呼べない: E0013
+}
+```
+
+- JVM 上ではパッケージプライベート（アクセス修飾子なし）のメンバーになります。同じパッケージの Java コードからも使えます。
+- `internal class` は、同じモジュールの中でだけ名前を書けます（外では E0015）。
+- アクセス修飾子のない Java のメンバーやクラスも同じ規則です。パッケージと同じ名前のモジュールからだけ使えます。
+
 ## メソッド
 
 ### インスタンスメソッド

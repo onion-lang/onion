@@ -197,7 +197,10 @@ def this(params) { body }                // only in a class with no primary
 ```
 
 Members default to private; `public:` / `protected:` / `private:` sections
-set accessibility. `static def` declares static methods; `static val`
+set accessibility. An `internal` member takes no section access: it is visible
+in its module only and is package-private on the JVM, as an `internal` type is.
+A Java member or class with no access modifier is likewise used only from the
+module that has its package's name. `static def` declares static methods; `static val`
 constants. Field initializers run in declaration order, after the primary
 constructor has stored its parameters, and only in the primary constructor.
 Neither `this` nor a field may be read inside `: this(...)` or `extends B(...)`

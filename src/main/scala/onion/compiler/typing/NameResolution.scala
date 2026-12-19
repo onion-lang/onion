@@ -202,8 +202,23 @@ class NameResolver(private val context: NameResolutionContext, private val owner
     case a: ArrayType => inaccessibleNested(a.component)
     case a: AppliedClassType => inaccessibleNested(a.raw).orElse(a.typeArguments.iterator.flatMap(inaccessibleNested).nextOption())
     case d: ClassDefinition if (d.modifier & Modifier.NESTED_PRIVATE) != 0 && outermost(d.name) != outermost(owner) => Some(d)
+    // An `internal` type is named in its own module only
+    case c: ClassType if Modifier.isInternal(c.modifier) && packageOf(c.name) != ownerPackage => Some(c)
     case _ => None
   }
+
+  private def packageOf(name: String): String = {
+    val end = name.lastIndexOf('.')
+    if (end < 0) "" else name.substring(0, end)
+  }
+
+  /** The module of the code this resolver resolves names for. */
+  private def ownerPackage: String =
+    if (owner != null) packageOf(owner)
+    else {
+      val module = context.currentUnit.module
+      if (module == null) "" else module.name
+    }
 
   private def outermost(name: String): String =
     if (name == null) null

@@ -517,7 +517,10 @@ object AsmRefs {
       }
     private def parameterNamesOf(name: String, desc: String): Option[Array[String]] = parameterNames.get((name, desc))
 
-    private val modifier_ = toOnionModifier(node.access)
+    // A class that is not public is package-private: visible in its package only, as an
+    // `internal` Onion type is in its module
+    private val modifier_ =
+      toOnionModifier(node.access) | (if ((node.access & Opcodes.ACC_PUBLIC) == 0) Modifier.INTERNAL else 0)
     private def root: TypedAST.ClassType = if (node.name == "java/lang/Object") this else table.loadRequired("java.lang.Object")
     private val genericMapper = new SignatureTypeMapper(table, Map.empty, () => root)
     private lazy val classInfo =

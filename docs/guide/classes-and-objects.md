@@ -108,6 +108,22 @@ class BankAccount {
 }
 ```
 
+An `internal` member is visible in its module only, whatever section it is written in:
+
+```onion
+module app.core
+class Cache {
+  internal var hits: Int                  // any class of app.core reads and writes it
+public:
+  def this { hits = 0 }
+  internal def reset(): void { hits = 0 } // not callable from another module: E0013
+}
+```
+
+- It compiles to a package-private member, so Java code in the same package can use it too.
+- An `internal class` is named in its module only (E0015 elsewhere).
+- A Java member or class with no access modifier follows the same rule: usable from the module that has the package's name.
+
 ### Static Members
 
 Static members belong to the class, not instances:

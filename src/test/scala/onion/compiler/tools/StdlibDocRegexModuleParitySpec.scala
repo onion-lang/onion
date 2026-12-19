@@ -30,7 +30,7 @@ class StdlibDocRegexModuleParitySpec extends AnyFunSpec {
   }
 
   // Unique method names among the Pattern-typed overloads in
-  // src/main/java/onion/Regex.java's "Pattern overloads" section.
+  // src/main/onion/onion/Regex.on's "Pattern overloads" section.
   private val patternOverloadMethods = Seq(
     "matches", "find", "findAll", "findFirst",
     "groups", "groupsAll", "replace", "replaceFirst", "split"

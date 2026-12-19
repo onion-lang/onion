@@ -1,0 +1,127 @@
+module onion
+
+import {
+  java.util.concurrent.ThreadLocalRandom
+  java.util.ArrayList
+  java.util.Collections
+}
+
+/**
+ * Random number generation utilities.
+ *
+ * Usage:
+ *   val n = Rand::nextInt(100);          // 0-99
+ *   val d = Rand::nextDouble();          // 0.0-1.0
+ *   val b = Rand::nextBoolean();         // true/false
+ *   val item = Rand::choice(items);      // random element
+ *   val shuffled = Rand::shuffle(items); // shuffled copy
+ *   val id = Rand::uuid();               // UUID string
+ */
+class Rand {
+public:
+  // ========== Integer Random ==========
+
+  /** Returns a random int value. */
+  static def nextInt(): Int = ThreadLocalRandom::current().nextInt()
+
+  /** Returns a random int value between 0 (inclusive) and bound (exclusive). */
+  static def nextInt(bound: Int): Int {
+    try {
+      return ThreadLocalRandom::current().nextInt(bound)
+    } catch e: IllegalArgumentException {
+      throw new IllegalArgumentException("Rand::nextInt: bound must be positive, got " + bound, e)
+    }
+  }
+
+  /** Returns a random int value between min (inclusive) and max (exclusive). */
+  static def nextInt(min: Int, max: Int): Int {
+    try {
+      return ThreadLocalRandom::current().nextInt(min, max)
+    } catch e: IllegalArgumentException {
+      throw new IllegalArgumentException(
+        "Rand::nextInt: max must be greater than min, got min=" + min + ", max=" + max, e)
+    }
+  }
+
+  // ========== Long Random ==========
+
+  /** Returns a random long value. */
+  static def nextLong(): Long = ThreadLocalRandom::current().nextLong()
+
+  /** Returns a random long value between 0 (inclusive) and bound (exclusive). */
+  static def nextLong(bound: Long): Long {
+    try {
+      return ThreadLocalRandom::current().nextLong(bound)
+    } catch e: IllegalArgumentException {
+      throw new IllegalArgumentException("Rand::nextLong: bound must be positive, got " + bound, e)
+    }
+  }
+
+  // ========== Double Random ==========
+
+  /** Returns a random double value between 0.0 (inclusive) and 1.0 (exclusive). */
+  static def nextDouble(): Double = ThreadLocalRandom::current().nextDouble()
+
+  /** Returns a random double value between 0.0 (inclusive) and bound (exclusive). */
+  static def nextDouble(bound: Double): Double {
+    try {
+      return ThreadLocalRandom::current().nextDouble(bound)
+    } catch e: IllegalArgumentException {
+      throw new IllegalArgumentException(
+        "Rand::nextDouble: bound must be finite and positive, got " + bound, e)
+    }
+  }
+
+  /** Returns a random double value between min (inclusive) and max (exclusive). */
+  static def nextDouble(min: Double, max: Double): Double {
+    try {
+      return ThreadLocalRandom::current().nextDouble(min, max)
+    } catch e: IllegalArgumentException {
+      throw new IllegalArgumentException(
+        "Rand::nextDouble: max must be greater than min, got min=" + min + ", max=" + max, e)
+    }
+  }
+
+  // ========== Boolean Random ==========
+
+  /** Returns a random boolean value. */
+  static def nextBoolean(): Boolean = ThreadLocalRandom::current().nextBoolean()
+
+  // ========== List Operations ==========
+
+  /**
+   * Returns a random element from the list.
+   * Throws IllegalArgumentException if the list is null or empty.
+   */
+  static def choice[T](list: List[T]?): T {
+    if list == null || list.isEmpty() {
+      throw new IllegalArgumentException("Rand::choice: cannot choose from an empty or null list")
+    }
+    return list.get(nextInt(list.size()))
+  }
+
+  /** Returns a new shuffled ArrayList from the list. */
+  static def shuffle[T](list: List[T]?): ArrayList[T] {
+    val copy: ArrayList[T] = new ArrayList[T]()
+    if list != null { copy.addAll(list) }
+    Collections::shuffle(copy, ThreadLocalRandom::current())
+    return copy
+  }
+
+  /**
+   * Returns `n` distinct elements drawn at random without replacement.
+   * If `n` is at least the list size, returns a shuffled copy of all
+   * elements; a non-positive `n` yields an empty list.
+   */
+  static def sample[T](list: List[T]?, n: Int): ArrayList[T] {
+    val shuffled: ArrayList[T] = shuffle(list)
+    if n <= 0 { return new ArrayList[T]() }
+    if n >= shuffled.size() { return shuffled }
+    return new ArrayList[T](shuffled.subList(0, n))
+  }
+
+  // ========== UUID ==========
+
+  /** Generates a random UUID string. */
+  static def uuid(): String = java.util.UUID::randomUUID().toString()
+}

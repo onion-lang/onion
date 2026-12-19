@@ -5,7 +5,7 @@ import org.scalatest.funspec.AnyFunSpec
 /**
  * Drift guard for the "Timing Module" section of docs/reference/stdlib.md (and its
  * Japanese translation) against `onion.Timing`'s public API. Several public static
- * methods on the class (see src/main/java/onion/Timing.java) were never mentioned
+ * methods on the class (see src/main/onion/onion/Timing.on) were never mentioned
  * in either reference, making them undiscoverable without reading the Java source.
  */
 class StdlibDocTimingModuleParitySpec extends AnyFunSpec {

@@ -73,4 +73,11 @@ class ConstructorAccessSpec extends AbstractShellSpec {
       "def main(args: String[]): Int {\n  new Sub().mk(); new Sub().mk2()\n  return 2\n}\n",
       "None", Array()))
   }
+
+  // Java resolves `new` among the accessible constructors only: AssertionError(String) is
+  // private, so the public AssertionError(Object) is the one a String argument reaches.
+  it("skips an inaccessible constructor when an accessible one applies") {
+    assert(Shell.Success("m") == shell.run(
+      "def main(args: String[]): String = new AssertionError(\"m\").getMessage()\n", "None", Array()))
+  }
 }

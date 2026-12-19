@@ -1042,7 +1042,8 @@ private[compiler] final class MethodBodySupport(
     val classTag = definition.name.replace('.', '$')
     val name = defaultMethodName(definition, s"${owner.name}$$default$$${i + 1}$$$classTag", prefixTypes)
     val method = new MethodDefinition(
-      expr.location, access | (if isStatic then AST.M_STATIC else 0), definition, name,
+      // Synthetic: Java reflection and Java callers do not see it as a member of the class.
+      expr.location, access | (if isStatic then AST.M_STATIC else 0) | Modifier.SYNTHETIC, definition, name,
       prefixTypes, types(i), null, owner.typeParameters)
     val context = new LocalContext
     if isStatic then context.setStatic(true)

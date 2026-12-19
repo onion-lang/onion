@@ -83,6 +83,11 @@ Onion build. `Codec` was written and passed the same differential test, but had 
 | 7 | Overload resolution picks an inaccessible member: `new AssertionError(message)` chooses the private `AssertionError(String)` and fails with E0013. | Java skips the private constructor and takes the public `AssertionError(Object)`. | Fixed later: `new` resolves among accessible constructors first, as a method call does. |
 | 8 | A class cannot be declared inside a class. | `Args` (its result type is `Args.Parsed`) and other classes with nested types cannot keep their JVM names. | Not ported yet. |
 | 9 | The runtime error report took a standard-library frame for the user's own when its file was `.on`. | A failed `Assert::isTrue` was reported at a line of `Assert.on`. | Fixed here: `onion.*` frames are never the user's. |
+| 10 | A parameter typed `String` warns on a literal `null` (W0012); the Java class took it silently. | `Codec::base64Encode(null)` started to warn after the port. | Declare a parameter that handles `null` as `T?`. A nullable variable is then accepted too, which the Java class refused (E0005). |
+| 11 | A method whose first parameter is `T?` was not offered as a method on `T`. | `"x".base64Encode()` stopped compiling once the parameter became `String?`. | Fixed here: the receiver is matched against `T`. |
+| 12 | A `T?` value cannot be passed to a Java parameter, even one that takes `null`. | `Defect::at(origin, ...)` with a `null` origin does not port as written. | `origin as Origin`: the cast checks nothing at run time. |
+| 13 | No package-private members: `internal` compiles to a public JVM member, and Onion cannot call a package-private Java method. | `Scalars::integral` and `isStrictDecimal`, shared inside the library, had to become public. `Strings` calls the public `Regex::split` instead of the shared helper. | The two are now documented public methods. |
+| 14 | No wildcard types. | `join(List<?>, String)` cannot be written. | `join[T](parts: List[T]?, ...)`: the same erased signature. |
 
 **What worked without a compiler change**
 

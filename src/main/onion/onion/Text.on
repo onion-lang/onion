@@ -26,7 +26,7 @@ public:
    * ends one. A piece that cannot be broken and is wider than `width` still occupies
    * its own line. Existing newlines are treated as hard breaks. Returns the wrapped lines.
    */
-  static def wrap(text: String, width: Int): List[String] {
+  static def wrap(text: String?, width: Int): List[String] {
     val lines: List[String] = new ArrayList[String]()
     if text == null { return lines }
     val w = Math::max(1, width)
@@ -72,7 +72,7 @@ public:
   }
 
   /** Prefixes every line of `text` with `prefix`. */
-  static def indent(text: String, prefix: String): String {
+  static def indent(text: String?, prefix: String?): String {
     if text == null { return "" }
     val p = if prefix == null { "" } else { prefix }
     val lines = text.split("\n", -1)
@@ -88,7 +88,7 @@ public:
    * Removes the longest run of leading whitespace common to every non-blank
    * line — useful for cleaning up indented multi-line string literals.
    */
-  static def dedent(text: String): String {
+  static def dedent(text: String?): String {
     if text == null { return "" }
     val lines = text.split("\n", -1)
     var common = ""
@@ -125,7 +125,7 @@ public:
    * padded with empty cells. Widths are measured in terminal columns, so
    * full-width (CJK) characters count as two and combining marks as zero.
    */
-  static def table(rows: List[List[String]]): String {
+  static def table(rows: List[List[String]]?): String {
     if rows == null || rows.isEmpty() { return "" }
     var cols = 0
     foreach row: List[String] in rows {

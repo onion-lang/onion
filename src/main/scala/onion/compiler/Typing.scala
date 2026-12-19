@@ -117,7 +117,13 @@ object Typing {
       method <- container.methods
       if Modifier.isStatic(method.modifier) && Modifier.isPublic(method.modifier) && method.arguments.nonEmpty
     } {
-      val receiverName = method.arguments(0) match {
+      // A nullable first parameter (`text: String?`, as an Onion-written container declares
+      // one that takes null) is still an extension of `String`.
+      val firstParameter = method.arguments(0) match {
+        case nullable: TypedAST.NullableType => nullable.innerType
+        case other => other
+      }
+      val receiverName = firstParameter match {
         case applied: AppliedClassType => applied.raw.name
         case ct: ClassType => ct.name
         case _: ArrayType => ArrayExtensionReceiver

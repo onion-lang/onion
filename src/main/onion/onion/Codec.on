@@ -16,7 +16,7 @@ import {
 final class Codec {
 public:
   /** Encodes the UTF-8 bytes of `text` as a standard Base64 string. */
-  static def base64Encode(text: String): String {
+  static def base64Encode(text: String?): String {
     if text == null { return "" }
     return Base64::getEncoder().encodeToString(text.getBytes(StandardCharsets::UTF_8))
   }
@@ -27,7 +27,7 @@ public:
    *
    * @throws IllegalArgumentException on a non-Base64 character, or a bad length or padding
    */
-  static def base64Decode(encoded: String): String {
+  static def base64Decode(encoded: String?): String {
     if encoded == null || encoded.isEmpty() { return "" }
     val sb = new StringBuilder(encoded.length())
     for var i = 0; i < encoded.length(); i++ {
@@ -51,7 +51,7 @@ public:
   }
 
   /** Encodes the UTF-8 bytes of `text` as a lowercase hex string. */
-  static def hexEncode(text: String): String {
+  static def hexEncode(text: String?): String {
     if text == null { return "" }
     val bytes = text.getBytes(StandardCharsets::UTF_8)
     val sb = new StringBuilder(bytes.length * 2)
@@ -67,7 +67,7 @@ public:
    *
    * @throws IllegalArgumentException on odd length or a non-hex character
    */
-  static def hexDecode(hex: String): String {
+  static def hexDecode(hex: String?): String {
     if hex == null || hex.isEmpty() { return "" }
     val len = hex.length()
     if len % 2 != 0 {
@@ -87,7 +87,7 @@ public:
   }
 
   /** URL/percent-encodes `text` (application/x-www-form-urlencoded, UTF-8). */
-  static def urlEncode(text: String): String {
+  static def urlEncode(text: String?): String {
     if text == null { return "" }
     return URLEncoder::encode(text, StandardCharsets::UTF_8)
   }
@@ -97,7 +97,7 @@ public:
    *
    * @throws IllegalArgumentException on a % not followed by two hex digits
    */
-  static def urlDecode(text: String): String {
+  static def urlDecode(text: String?): String {
     if text == null { return "" }
     for var i = text.indexOf("%"); i >= 0; i = text.indexOf("%", i + 3) {
       if i + 2 >= text.length() || !isAsciiHex(text.charAt(i + 1)) || !isAsciiHex(text.charAt(i + 2)) {

@@ -227,7 +227,7 @@ All phases extend `Processor[A, B]` trait and can be composed using `andThen()`:
 - `Lossless`, `Residue` - Round-trip-preserving lens pair for lossless shape parsing (`parseLossless`/`printLossless`)
 - `ConfigShape` - The `Shape[T]` backing `shape name = config`: a lossless shape over commented `key = value` documents
 - `ToolCli` - The runtime dispatch behind a top-level `tool` declaration's synthesized `main` (`--help`, `--contract`, `--plan`, flag/positional parsing)
-- `Format`, `Stats`, `Hash`, `Text`, `Assert`, `OnionMath` and `Codec` are written in Onion too (`src/main/onion/onion/*.on`, `module onion`). The build compiles them first with a pinned released compiler (stage 0, `stage0Version` in `build.sbt`), so Java and Scala call them like any class; such a source may only use what that release compiles. Plan: `docs/design/self-hosting.md`
+- `Format`, `Stats`, `Hash`, `Text`, `Assert`, `OnionMath`, `Codec`, `Scalars` and `Strings` are written in Onion too (`src/main/onion/onion/*.on`, `module onion`). The build compiles them first with a pinned released compiler (stage 0, `stage0Version` in `build.sbt`), so Java and Scala call them like any class; such a source may only use what that release compiles, and only the Java library methods that release has. Plan: `docs/design/self-hosting.md`
 - An `Iterable`'s, a `Map`'s and a `Set`'s methods, and a `List`'s `sort`/`groupBy`/`countBy`, are written in Onion: `src/main/onion/onion/prelude/Prelude.on` (they replaced `Iterables`, `Maps`, `Sets`)
 
 **Batteries** (`batteries/<name>/`, e.g. `batteries/llm/`): optional libraries published as

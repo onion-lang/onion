@@ -109,6 +109,8 @@ Rules that follow:
 
 - **An Onion source in the build may only use what the pinned release compiles.** When
   stage 0 fails, the build says so and names the release.
+- **The same holds for the Java library it calls.** Stage 0 sees the released `onion.jar`,
+  so a Java method added in this checkout is not there yet.
 - **Java and Scala must not depend on how stage 0 compiled a class**, only on its
   signatures: the class that runs is the stage 1 one.
 - **A new public method on an Onion-written class is visible to Java and Scala at once**:

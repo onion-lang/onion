@@ -1,6 +1,6 @@
-# Self-hosting — the bootstrap (RFC)
+# Self-hosting — the bootstrap
 
-Status: **proposal, undecided.** This is step 3 of [the self-hosting plan](self-hosting.md).
+Status: **accepted (2026-12-19): option B, stage 0.** Not built yet. This is step 3 of [the self-hosting plan](self-hosting.md).
 
 ## Problem
 
@@ -60,7 +60,7 @@ stage 1: the compiler just built  →  compiles src/main/onion again  →  shipp
 
 A now for the standard library, B when the first compiler part is written.
 
-## Recommendation
+## Decision
 
 **B, directly.** A is cheaper this week but is thrown away: step 4 needs B, and B makes A
 unnecessary. The rule B adds is the ordinary rule of a self-hosted compiler.
@@ -70,7 +70,7 @@ Deliberately left out:
 - No hand-maintained stub classes for Onion-written code.
 - No reflection inside the standard library to dodge the build order.
 
-## Plan if B is accepted
+## Plan
 
 1. Add the stage 0 step to the build, pinned to the current release. Nothing else changes;
    the stage 1 step stays as it is.

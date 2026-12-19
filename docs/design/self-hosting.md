@@ -48,7 +48,7 @@ it has just built and ships the class files in `onion.jar`.
 | # | Gap | Effect | Workaround used |
 |---|---|---|---|
 | 1 | The compiler cannot name an Onion-written class at its own compile time (`classOf[onion.Stats]`). | The Scala build runs before the Onion build. | Look the class up by name at run time. This is the staging problem step 3 must solve in general. |
-| 2 | A context-bound method emits a helper, `sum$default$2$onion$Stats`, that is public and not marked synthetic. | Java reflection and Java callers see it as a member. | Filter `$` names where the stdlib is reflected on. Marking the helper `ACC_SYNTHETIC` is the real fix. |
+| 2 | A context-bound method emits a helper, `sum$default$2$onion$Stats`, that is public and not marked synthetic. | Java reflection and Java callers see it as a member. | Fixed later: the helper is now synthetic. |
 | 3 | The effect table needs a hand-written row for an Onion-written class. | The effects could be inferred from the source instead. | Keep the `onion.Format#*=pure` rows. |
 | 4 | Tests located stdlib classes by scanning `src/main/java/onion/*.java`. | A ported class looked deleted. | The scan now also reads `src/main/onion/onion/*.on` with `module onion`. |
 
@@ -79,7 +79,7 @@ the same differential test, but it waits: `Http.decodeUrl` calls `Codec.urlDecod
 |---|---|---|---|
 | 5 | A null check does not narrow a `var`: after `if common == null { ... } else { common.length() }` the else branch is still E0070. | Java code that starts a local at `null` and fills it in a loop does not port line for line. | A non-null `var` plus a `Boolean` flag. |
 | 6 | `type` is a reserved word. | `val type = ...` is a syntax error; the hint names the backtick escape. | Renamed the local. |
-| 7 | Overload resolution picks an inaccessible member: `new AssertionError(message)` chooses the private `AssertionError(String)` and fails with E0013. | Java skips the private constructor and takes the public `AssertionError(Object)`. | `new AssertionError(message as Object)`. |
+| 7 | Overload resolution picks an inaccessible member: `new AssertionError(message)` chooses the private `AssertionError(String)` and fails with E0013. | Java skips the private constructor and takes the public `AssertionError(Object)`. | Fixed later: `new` resolves among accessible constructors first, as a method call does. |
 | 8 | A class cannot be declared inside a class. | `Args` (its result type is `Args.Parsed`) and other classes with nested types cannot keep their JVM names. | Not ported yet. |
 | 9 | The runtime error report took a standard-library frame for the user's own when its file was `.on`. | A failed `Assert::isTrue` was reported at a line of `Assert.on`. | Fixed here: `onion.*` frames are never the user's. |
 

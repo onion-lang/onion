@@ -570,9 +570,21 @@ final class ConstructionTyping(
     }
     // With overloads, prefer the ones that check accepts: Java picks `this(Object)` for a
     // `List[Number]` when the other overload takes `List[T]`.
-    val constructors0 = ownViewAccepts(
+    val constructors00 = ownViewAccepts(
       typeRef.findConstructor(parameters0, (c: TypedAST.ConstructorRef) => typeVariableSlotsFit(c, parameters0)),
       parameters0)
+    // The most specific constructor can be one `new` may not name: `new AssertionError("m")`
+    // finds the private AssertionError(String). Java resolves among accessible members only,
+    // so retry among those, as a method call does (#2818); with none, the E0013 below stays.
+    val constructors0 =
+      if (constructors00.nonEmpty &&
+          constructors00.exists(c => !MemberAccess.isConstructorAccessibleByNew(c, bodyContext.definition))) {
+        val accessible = ownViewAccepts(
+          typeRef.findConstructor(parameters0, (c: TypedAST.ConstructorRef) =>
+            MemberAccess.isConstructorAccessibleByNew(c, bodyContext.definition) && typeVariableSlotsFit(c, parameters0)),
+          parameters0).filter(c => MemberAccess.isConstructorAccessibleByNew(c, bodyContext.definition))
+        if (accessible.nonEmpty) accessible else constructors00
+      } else constructors00
     // Exact matching is substitution-blind (an applied Pair[String, Integer]
     // still exposes (A, B)): retry against the substituted signatures with
     // boxing so 'new Pair[String, Integer]("x", 42)' boxes 42

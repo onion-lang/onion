@@ -3243,12 +3243,16 @@ AST.Expression primary_rest() : {
     // Handle: new Type[size] - array with size
     LOOKAHEAD(2) "[" eols() e=term() { append(sizes, e); } "]"
     ( LOOKAHEAD(2) "[" eols() e=term() { append(sizes, e); } "]" )*
+    // Trailing empty dimensions: new Int[n][] allocates n null rows of Int[]
+    ( LOOKAHEAD(2) "[" "]" { ty = new AST.TypeNode(ty.location(), new AST.ArrayType(ty.desc()), ty.isRelaxed()); } )*
     { return new AST.NewArray(p(t), ty, toList(sizes)); }
     // Handle: new Type?[size] - array of nullable elements ("?[" is one token)
   | LOOKAHEAD(2) <SAFE_INDEX> eols() e=term() { append(sizes, e); } "]"
     ( LOOKAHEAD(2) "[" eols() e=term() { append(sizes, e); } "]" )*
+    { ty = new AST.TypeNode(ty.location(), new AST.NullableType(ty.desc()), ty.isRelaxed()); }
+    ( LOOKAHEAD(2) "[" "]" { ty = new AST.TypeNode(ty.location(), new AST.ArrayType(ty.desc()), ty.isRelaxed()); } )*
     {
-      AST.TypeNode nty = new AST.TypeNode(ty.location(), new AST.NullableType(ty.desc()), ty.isRelaxed());
+      AST.TypeNode nty = ty;
       return new AST.NewArray(p(t), nty, toList(sizes));
     }
     // Handle: new Type() or new Type - object creation

@@ -285,6 +285,9 @@ import { java.util.ArrayList; }
 
 val list: ArrayList[String] = new ArrayList[String]()
 val array: String[] = new String[10]
+val grid: Int[][] = new Int[2][3]    // 2 rows of 3
+val rows: Int[][] = new Int[3][]     // 3 rows, each null until assigned
+rows[0] = new Int[5]
 ```
 
 ## Block Elements

@@ -154,7 +154,12 @@ final class ConstructionTyping(
       bodyContext.report(INCOMPATIBLE_TYPE, untypedArgs(badIndex), BasicType.INT, sizes(badIndex).`type`)
       return None
     }
-    val resultType = typing.loadArray(typeRefOpt.get, sizes.length)
+    // `new Int[n][]`: the parser hands the trailing empty dimensions over as an
+    // array element type; an array type is flat (component + dimension count).
+    val resultType = typeRefOpt.get match {
+      case element: ArrayType => typing.loadArray(element.component, element.dimension + sizes.length)
+      case element => typing.loadArray(element, sizes.length)
+    }
     Some(new NewArray(resultType, sizes))
   }
 

@@ -808,7 +808,8 @@ class AsmCodeGenerationVisitor(
       gen.invokeConstructor(classType, AsmMethod("<init>", AsmType.getMethodDescriptor(AsmType.VOID_TYPE, argTypes*)))
   
   override def visitNewArray(node: NewArray): Unit =
-    val componentType = asmType(node.arrayType.component)
+    // The element type of the outermost array: itself an array for `new Int[n][]`.
+    val componentType = asmType(node.arrayType.base)
     if node.parameters.length == 1 then
       visitTerm(node.parameters(0))
       gen.newArray(componentType)

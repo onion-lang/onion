@@ -224,7 +224,9 @@ private[compiler] final class MethodBodySupport(
       val violation = bodyContext.load("onion.ContractViolation")
       val ctor = violation.findConstructor(Array[Term](new StringValue(null, "", bodyContext.load("java.lang.String"))))
       val guards: Seq[ActionStatement] = method.preconditions.zip(sources).map { case (clause, source) =>
-        val message = s"${method.classType.name}.${method.name}() precondition failed: requires ${onion.compiler.contracts.ExpressionText.of(source)}"
+        // a top-level function lives in the script's synthesized class, whose name the reader never wrote (#3613)
+        val owner = if (bodyContext.topLevelClass.exists(_ eq method.classType)) "" else s"${method.classType.name}."
+        val message = s"${owner}${method.name}() precondition failed: requires ${onion.compiler.contracts.ExpressionText.of(source)}"
         val text = new StringValue(clause.location, message, bodyContext.load("java.lang.String"))
         val fail = new Throw(clause.location, new NewObject(clause.location, ctor(0), Array[Term](text)))
         new IfStatement(clause.location, new UnaryTerm(clause.location, UnaryTerm.Kind.NOT, BasicType.BOOLEAN, clause), fail, null)

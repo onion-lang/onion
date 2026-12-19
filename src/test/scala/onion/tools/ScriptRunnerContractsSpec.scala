@@ -87,6 +87,23 @@ class ScriptRunnerContractsSpec extends AnyFunSuite with Matchers:
     thrown.getMessage should include("precondition failed")
     thrown.getMessage should include("requires x > 0")
 
+  test("--contracts runtime names a top-level function without the script's class (#3613)"):
+    val path = writeScript(
+      """def half(x: Int): Int requires x % 2 == 0 = x / 2
+        |println(half(Integer::parseInt(args[0])))
+        |""".stripMargin)
+    val thrown = intercept[onion.compiler.exceptions.ScriptException]:
+      captureOut(new ScriptRunner().run(Array("--contracts", "runtime", path, "5")))
+    val chain = Iterator.iterate[Throwable](thrown)(_.getCause).takeWhile(_ != null).toList
+    val msg = chain.collectFirst { case v: onion.ContractViolation => v.getMessage }.getOrElse(fail(chain.toString))
+    msg should startWith("half() precondition failed")
+
+  test("--contracts runtime keeps the class name for a method in a class (#3613)"):
+    val path = writeScript(guarded)
+    val thrown = intercept[onion.compiler.exceptions.ScriptException]:
+      captureOut(new ScriptRunner().run(Array("--contracts", "runtime", path, "-3")))
+    thrown.getMessage should include("Check.positive() precondition failed")
+
   test("--contracts runtime lets a call that meets requires through"):
     val path = writeScript(guarded)
     val (code, out) = captureOut(new ScriptRunner().run(Array("--contracts", "runtime", path, "5")))

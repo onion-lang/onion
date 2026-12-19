@@ -40,7 +40,14 @@ object DocModel {
     parser.enableErrorRecovery(100)
     val unit = parser.unit()
     val comments = scanDocComments(sourceText)
-    val types = unit.toplevels.collect {
+    // A nested type reaches the top level as `Host$Name`; document it as it is written, `Host.Name`
+    def written[D <: AST.TypeDeclaration](d: D): D =
+      if (!onion.compiler.Modifier.isNested(d.modifiers)) d
+      else AST.renamed(d, d.name.replace('$', '.')).asInstanceOf[D]
+    val types = unit.toplevels.map {
+      case d: AST.TypeDeclaration => written(d)
+      case other => other
+    }.collect {
       case c: AST.ClassDeclaration     => buildClass(c, comments)
       case i: AST.InterfaceDeclaration => buildInterface(i, comments)
       case r: AST.RecordDeclaration    => buildRecord(r, comments)

@@ -105,7 +105,7 @@ class Rewriting(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Co
     val typeNamesByModule: scala.collection.immutable.Map[String, Set[String]] =
       source.groupBy(moduleOf).view.mapValues { units =>
         units.flatMap(_.toplevels).flatMap {
-          case e: AST.EnumDeclaration => e.name :: e.constants.collect { case c if c.caseFields.isDefined => c.name }
+          case e: AST.EnumDeclaration => e.name :: e.constants.collect { case c if c.caseFields.isDefined => AdtEnumLowering.caseName(e, c.name) }
           case d: AST.TypeDeclaration => List(d.name)
           case a: AST.TypeAliasDeclaration => List(a.name)
           case _ => Nil

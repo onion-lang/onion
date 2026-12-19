@@ -42,7 +42,12 @@ object NameResolver {
   private[compiler] val CommonDefaultImportNames: Seq[String] = Seq("String")
 }
 
-class NameResolver(private val context: NameResolutionContext) {
+/**
+ * @param owner the class this resolver resolves names for, by its JVM name (`pkg.Outer$Inner`),
+ *              or null for a resolver tied to no class. A simple name is looked up among the
+ *              types nested in the owner and in each class enclosing it before anywhere else.
+ */
+class NameResolver(private val context: NameResolutionContext, private val owner: String = null) {
   private def imports: Seq[ImportItem] = context.imports
 
   def resolveNode(typeNode: AST.TypeNode): Type = map(typeNode.desc)
@@ -180,6 +185,46 @@ class NameResolver(private val context: NameResolutionContext) {
 
   private lazy val scanMemo = context.table.importScanMemo(imports)
 
+  /**
+   * The type a simple name denotes inside the owner: one nested in the owner itself, or in a
+   * class that encloses it, innermost first. Nested types of this compilation only.
+   */
+  /** The class this resolver resolves names for, or null. */
+  def ownerClass: ClassType = if (owner == null) null else context.table.classes.getOrNull(owner)
+
+  /**
+   * A nested type written in a `private:` section (or before the first section) of its host
+   * that `tp` names and the owner may not: such a type is named only inside the top-level
+   * type that encloses it, as in Java. None when `tp` names no such type.
+   */
+  def inaccessibleNested(tp: Type): Option[ClassType] = tp match {
+    case n: NullableType => inaccessibleNested(n.innerType)
+    case a: ArrayType => inaccessibleNested(a.component)
+    case a: AppliedClassType => inaccessibleNested(a.raw).orElse(a.typeArguments.iterator.flatMap(inaccessibleNested).nextOption())
+    case d: ClassDefinition if (d.modifier & Modifier.NESTED_PRIVATE) != 0 && outermost(d.name) != outermost(owner) => Some(d)
+    case _ => None
+  }
+
+  private def outermost(name: String): String =
+    if (name == null) null
+    else {
+      val end = name.indexOf('$', name.lastIndexOf('.') + 1)
+      if (end < 0) name else name.substring(0, end)
+    }
+
+  private def nestedInOwner(name: String): ClassType = {
+    var host = owner
+    while (host != null) {
+      // Only a type declared in a body: a compiler-made class (`Extension$String`, an
+      // instance's `Show$Int`) has such a name too and is no nested type.
+      val found = context.table.classes.getOrNull(host + "$" + name)
+      if (found != null && Modifier.isNested(found.modifier)) return found
+      val end = host.lastIndexOf('$')
+      host = if (end > host.lastIndexOf('.')) host.substring(0, end) else null
+    }
+    null
+  }
+
   private def forName(name: String, qualified: Boolean): ClassType = {
     if (qualified) {
       val direct = context.table.loadOrNull(name)
@@ -189,7 +234,8 @@ class NameResolver(private val context: NameResolutionContext) {
         val module = context.currentUnit.module
         val moduleName = if (module != null) module.name else null
         val aliasFqcn = context.createFQCN(moduleName, name)
-        val local = context.table.lookup(aliasFqcn)
+        val nested = nestedInOwner(name)
+        val local = if (nested != null) nested else context.table.lookup(aliasFqcn)
         if (local != null) {
           local
         } else {

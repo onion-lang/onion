@@ -210,6 +210,27 @@ interface Greeter {
 本体を持つメソッドは JVM デフォルトメソッドにコンパイルされます。`sealed interface` は
 実装をコンパイル単位内に制限し、`select` での網羅性チェックを有効にします。
 
+### 入れ子の型
+
+クラス、レコード、enum の本体では、どのアクセスセクションにも `class`、`record`、
+`interface`、`enum` を宣言できます。
+
+```onion
+class Parser {
+public:
+  record Result(n: Int)
+  static def run(): Result = new Result(1)
+}
+val r: Parser.Result = Parser::run()
+```
+
+入れ子の型は static です。ホストのインスタンスを持たず、ホストの型パラメータも
+見えません。ホストの中（とその中の入れ子の型の中）では単純名が最初に解決されます。
+外では `Host.Name` と書きます。JVM 上はメンバークラス `Host$Name` になります。
+`private:` セクション、または最初のセクションより前に書いた入れ子の型は、それを囲む
+最も外側の型の中でだけ名前を書けます（E0015）。入れ子の `case` enum のケースは、
+その enum と同じホストの中に置かれます。インターフェースの本体では型を宣言できません。
+
 ### Records
 
 ```onion

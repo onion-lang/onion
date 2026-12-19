@@ -218,6 +218,28 @@ Methods with bodies compile to JVM default methods. `sealed interface`
 restricts implementations to the compilation unit and enables
 exhaustiveness checking in `select`.
 
+### Nested Types
+
+A class, record or enum body may declare `class`, `record`, `interface` and
+`enum` types, in any access section:
+
+```onion
+class Parser {
+public:
+  record Result(n: Int)
+  static def run(): Result = new Result(1)
+}
+val r: Parser.Result = Parser::run()
+```
+
+A nested type is static: it holds no instance of its host and does not see
+the host's type parameters. Inside the host (and inside the types nested in
+it) its simple name resolves first; outside it is `Host.Name`. It compiles
+to the member class `Host$Name`. A nested type written in a `private:`
+section, or before the first section, is named only inside the outermost
+type that encloses it (E0015). The cases of a nested `case` enum are nested
+in the same host as the enum. An interface body declares no types.
+
 ### Records
 
 ```onion

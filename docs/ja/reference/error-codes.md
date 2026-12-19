@@ -372,6 +372,17 @@ public:
 }
 ```
 
+`private:` セクションに書いた入れ子の型を、それを囲む最も外側の型の外で書いた場合も、
+同じコードを報告します。
+
+```onion
+class Outer {
+private:
+  record Secret(n: Int)
+}
+val s = new Outer.Secret(1)   // E0015: Secret は Outer に private
+```
+
 ### `E0016` — 継承関係が循環している
 
 クラスまたはインタフェースのスーパータイプ連鎖（`extends`/`conforms`）が、直接

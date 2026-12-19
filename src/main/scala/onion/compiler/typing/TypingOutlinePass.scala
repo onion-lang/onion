@@ -119,12 +119,21 @@ final class TypingOutlinePass(private val typing: Typing, private val unitContex
       case node: AST.InterfaceDeclaration => processInterfaceDeclaration(node)
       case node: AST.RecordDeclaration => processRecordDeclaration(node)
       case node: AST.EnumDeclaration => processEnumDeclaration(node)
-      case node: AST.ExtensionDeclaration => processExtensionDeclaration(node)
-      case node: AST.GlobalVariableDeclaration => processGlobalVariableDeclaration(node)
-      case node: AST.FunctionDeclaration => processFunctionDeclaration(node)
-      case node: AST.TypeAliasDeclaration => processTypeAliasDeclaration(node)
+      case node: AST.ExtensionDeclaration => atTopLevel(processExtensionDeclaration(node))
+      case node: AST.GlobalVariableDeclaration => atTopLevel(processGlobalVariableDeclaration(node))
+      case node: AST.FunctionDeclaration => atTopLevel(processFunctionDeclaration(node))
+      case node: AST.TypeAliasDeclaration => atTopLevel(processTypeAliasDeclaration(node))
       case _ =>
     }
+  }
+
+  /**
+   * A top-level declaration resolves names as the unit does, not as the type declared just
+   * before it: that type's resolver also sees the types nested in it.
+   */
+  private def atTopLevel(process: => Unit): Unit = {
+    typing.findTopClassMapper.foreach(unitContext.currentMapper = _)
+    process
   }
 
   private def processClassDeclaration(node: AST.ClassDeclaration): Unit = typing.kernelNodeOf[ClassDefinition](node).foreach { definition =>

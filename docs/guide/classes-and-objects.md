@@ -571,3 +571,35 @@ def kind(m: Msg): String = select m {
 The record joins the enum's sealed set, so `select` must still list it.
 For a generic enum, repeat its type parameters on both sides:
 `record Some[T](value: T) conforms Opt[T]`.
+
+## Nested Types
+
+A class, record or enum body may declare types: `class`, `record`, `interface` or `enum`.
+
+```onion
+class Parser {
+  record Pending(name: String, at: Int)      // before the first section: private
+
+public:
+  final class Result {
+    val count: Int
+  public:
+    def this(count: Int) { this.count = count }
+  }
+  enum Mode { STRICT, LOOSE }
+
+  static def run(mode: Mode): Result = new Result(new Pending("x", 1).at())
+}
+
+val r: Parser.Result = Parser::run(Parser.Mode::STRICT)
+```
+
+- **Name.** Inside the host, use the simple name (`Result`). Outside, qualify it (`Parser.Result`).
+- **No outer instance.** A nested type is like a Java `static` nested class. It does not see the host's fields or type parameters.
+- **Access.** The section decides. A nested type in a `private:` section, or before the first section, can be named only inside the outermost type that encloses it (else E0015).
+- **Host members.** Qualify the host's static members (`Parser::run(...)`). A `private` member stays private to its own type: the host and a nested type do not see each other's.
+- **Depth.** Nested types may declare nested types (`A.B.C`).
+- **Case enums.** The cases of a nested `case` enum sit beside it: `Draw.Shape` has `Draw.Circle`.
+- **Java.** The JVM name is `Parser$Result`; Java code writes `Parser.Result`.
+
+An interface body cannot declare types yet.

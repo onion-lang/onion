@@ -1,0 +1,53 @@
+module onion.compiler
+/* ************************************************************** *
+ *                                                                *
+ * Copyright (c) 2016-, Kota Mizushima, All rights reserved.      *
+ *                                                                *
+ *                                                                *
+ * This software is distributed under the modified BSD License.   *
+ * ************************************************************** */
+
+/**
+ * One static import: a class whose static members are callable by their bare name,
+ * all of them or the one method named.
+ *
+ * @author Kota Mizushima
+ */
+class StaticImportItem {
+  val className: String
+  val qualified: Boolean
+  val method: String?
+
+public:
+  def this(name: String, fqcn: Boolean): this(name, fqcn, null) { }
+
+  /** `methodName` null imports every static method of the class. */
+  def this(name: String, fqcn: Boolean, methodName: String?) {
+    this.className = name
+    this.qualified = fqcn
+    this.method = methodName
+  }
+
+  def name(): String = className
+
+  def fqcn(): Boolean = qualified
+
+  def methodName(): String? = method
+
+  /** The imported class's name. */
+  def getName(): String = className
+
+  /** Whether the name is fully qualified. */
+  def isFqcn(): Boolean = qualified
+
+  def getMethodName(): String? = method
+
+  /** Whether this item imports the class `name`. */
+  def `match`(name: String): Boolean {
+    if qualified { return className == name }
+    return className.lastIndexOf(name) == className.length() - name.length()
+  }
+
+  /** Whether this item imports the method `methodName`. */
+  def importsMethod(methodName: String): Boolean = method == null || method == methodName
+}

@@ -12,7 +12,7 @@ compiler itself.
 | Compiler | Scala | about 72,000 lines |
 | Standard library | Java | about 14,400 lines |
 | Standard library | Onion | `Format`, `Stats`, `Hash`, `Text`, `Assert`, `OnionMath`, `Codec`, `Scalars`, `Strings`, `Rand`, `Timing`, `Resources`, `Csv`, `Regex`, `Archive`, `HttpResource`, `ContractViolation`, `Residue`, the prelude, `Fraction`, `Vec2` |
-| Compiler | Onion | the scanner (`OnionScanner.on`, about 900 lines) |
+| Compiler | Onion | the scanner (`OnionScanner.on`, about 900 lines); `Modifier`, `StaticImportItem`, `StaticImportList`; in `toolbox`: `Inputs`, `Paths`, `Systems`, `SymbolGenerator`, and `Similarity` (the search behind "did you mean") |
 
 The build already has the hook this needs: it compiles `src/main/onion` with the compiler
 it has just built and ships the class files in `onion.jar`.

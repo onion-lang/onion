@@ -37,7 +37,7 @@ class EffectfulStdlibJavadocSpec extends AnyFunSpec {
     }
 
     it("still lets Regex's doc claim it, since Regex genuinely is a default import") {
-      val src = read("src/main/java/onion/Regex.java")
+      val src = read("src/main/onion/onion/Regex.on")
       assert(src.contains("can be used without import"))
     }
   }

@@ -1,0 +1,326 @@
+module onion
+
+import {
+  java.util.ArrayList
+  java.util.Arrays
+  java.util.List
+  java.util.concurrent.ConcurrentHashMap
+  java.util.regex.Matcher
+  java.util.regex.Pattern
+  java.util.regex.PatternSyntaxException
+}
+
+/**
+ * Regular expression utilities for Onion programs.
+ * All methods are static and can be used without import.
+ */
+final class Regex {
+  /** Compiled-pattern cache for matchGroups (patterns come from literals, so this stays small). */
+  static val MATCH_CACHE: ConcurrentHashMap[String, Pattern] = new ConcurrentHashMap[String, Pattern]()
+
+public:
+  /**
+   * Anchored pattern match used by the `case re"..."` select pattern:
+   * if the WHOLE input matches, returns the capture groups (index 0 is
+   * group 1); otherwise returns null. A group that did not participate in
+   * the match yields "".
+   */
+  static def matchGroups(input: String?, pattern: String?): List[String]? {
+    if input == null || pattern == null { return null }
+    val m = cached("matchGroups", pattern).matcher(input)
+    if !m.matches() { return null }
+    val result: List[String] = new ArrayList[String]()
+    for var i = 1; i <= m.groupCount(); i += 1 {
+      result.add(m.group(i) ?: "")
+    }
+    return result
+  }
+
+  /**
+   * Anchored match, like `matchGroups`, but for a single group and without the
+   * "" substitution: returns the group's captured text, or null both when the whole
+   * match fails and when the group did not participate in it. Used by
+   * `record ... from re"..."` synthesis to give a nullable (`T?`) component a
+   * real null for an unmatched optional group, rather than the non-null sentinel
+   * `matchGroups` uses for the (non-nullable) `case re"..." (a, b):` bindings.
+   */
+  static def captureGroup(input: String?, pattern: String?, group: Int): String? {
+    if input == null || pattern == null { return null }
+    val m = cached("captureGroup", pattern).matcher(input)
+    if group < 0 || group > m.groupCount() {
+      throw new IllegalArgumentException("Regex::captureGroup: group " + group +
+        " does not exist; pattern \"" + pattern + "\" has " + m.groupCount() + " group(s)")
+    }
+    if !m.matches() { return null }
+    return m.group(group)
+  }
+
+  // ========== Matching ==========
+
+  /** Returns true if the entire input matches the pattern. */
+  static def matches(input: String?, pattern: String?): Boolean {
+    if input == null || pattern == null { return false }
+    try {
+      return input.matches(pattern)
+    } catch e: PatternSyntaxException {
+      throw invalidPattern("matches", pattern, e)
+    }
+  }
+
+  /** Returns true if the pattern is found anywhere in the input. */
+  static def find(input: String?, pattern: String?): Boolean {
+    if input == null || pattern == null { return false }
+    return compile("find", pattern).matcher(input).find()
+  }
+
+  // ========== Extraction ==========
+
+  /** Finds all matches of the pattern in the input. */
+  static def findAll(input: String?, pattern: String?): List[String] {
+    if input == null || pattern == null { return new ArrayList[String]() }
+    return allMatches(compile("findAll", pattern).matcher(input))
+  }
+
+  /** Finds the first match of the pattern in the input, or "" if there is none. */
+  static def findFirst(input: String?, pattern: String?): String {
+    if input == null || pattern == null { return "" }
+    val matcher = compile("findFirst", pattern).matcher(input)
+    if matcher.find() { return matcher.group() }
+    return ""
+  }
+
+  /**
+   * Extracts the capture groups of the first match. Index 0 is the whole match;
+   * a group that did not participate yields "". Empty when there is no match.
+   */
+  static def groups(input: String?, pattern: String?): List[String] {
+    if input == null || pattern == null { return new ArrayList[String]() }
+    return firstGroups(compile("groups", pattern).matcher(input))
+  }
+
+  /** Extracts the capture groups of every match (see `groups`). */
+  static def groupsAll(input: String?, pattern: String?): List[List[String]] {
+    if input == null || pattern == null { return new ArrayList[List[String]]() }
+    return everyGroups(compile("groupsAll", pattern).matcher(input))
+  }
+
+  // ========== Replacement ==========
+
+  /** Replaces all matches of the pattern with the replacement. */
+  static def replace(input: String?, pattern: String?, replacement: String?): String {
+    if input == null { return "" }
+    if pattern == null || replacement == null { return input }
+    try {
+      return replaceEvery("replace", compile("replace", pattern), input, replacement)
+    } catch e: PatternSyntaxException {
+      throw invalidPattern("replace", pattern, e)
+    }
+  }
+
+  /** Replaces the first match of the pattern with the replacement. */
+  static def replaceFirst(input: String?, pattern: String?, replacement: String?): String {
+    if input == null { return "" }
+    if pattern == null || replacement == null { return input }
+    try {
+      return replaceOnce("replaceFirst", compile("replaceFirst", pattern), input, replacement)
+    } catch e: PatternSyntaxException {
+      throw invalidPattern("replaceFirst", pattern, e)
+    }
+  }
+
+  // ========== Splitting ==========
+
+  /**
+   * Splits the input by the pattern, keeping trailing empty strings: Java's
+   * `Pattern.split(input, -1)`, except that a zero-width match at the start or
+   * the end of the input adds no empty part. `split("a;b;;", ";")` keeps its two
+   * trailing empty strings.
+   */
+  static def split(input: String?, pattern: String?): List[String] {
+    if input == null || pattern == null { return new ArrayList[String]() }
+    try {
+      return splitKeepingTrailing(input, Pattern::compile(pattern))
+    } catch e: PatternSyntaxException {
+      throw invalidPattern("split", pattern, e)
+    }
+  }
+
+  /** Splits the input by the pattern with a limit, as Java's `String.split(regex, limit)`. */
+  static def split(input: String?, pattern: String?, limit: Int): List[String] {
+    if input == null || pattern == null { return new ArrayList[String]() }
+    try {
+      return new ArrayList[String](Arrays::asList(input.split(pattern, limit)))
+    } catch e: PatternSyntaxException {
+      throw invalidPattern("split", pattern, e)
+    }
+  }
+
+  // ========== Pattern overloads (interop with re"..." literals) ==========
+  // A re"..." literal is a java.util.regex.Pattern; these overloads let the
+  // shape-first regex literals be used with the Regex helpers directly.
+
+  static def matches(input: String?, pattern: Pattern?): Boolean {
+    if input == null || pattern == null { return false }
+    return pattern.matcher(input).matches()
+  }
+
+  static def find(input: String?, pattern: Pattern?): Boolean {
+    if input == null || pattern == null { return false }
+    return pattern.matcher(input).find()
+  }
+
+  static def findAll(input: String?, pattern: Pattern?): List[String] {
+    if input == null || pattern == null { return new ArrayList[String]() }
+    return allMatches(pattern.matcher(input))
+  }
+
+  static def findFirst(input: String?, pattern: Pattern?): String {
+    if input == null || pattern == null { return "" }
+    val matcher = pattern.matcher(input)
+    if matcher.find() { return matcher.group() }
+    return ""
+  }
+
+  static def groups(input: String?, pattern: Pattern?): List[String] {
+    if input == null || pattern == null { return new ArrayList[String]() }
+    return firstGroups(pattern.matcher(input))
+  }
+
+  static def groupsAll(input: String?, pattern: Pattern?): List[List[String]] {
+    if input == null || pattern == null { return new ArrayList[List[String]]() }
+    return everyGroups(pattern.matcher(input))
+  }
+
+  static def replace(input: String?, pattern: Pattern?, replacement: String?): String {
+    if input == null { return "" }
+    if pattern == null || replacement == null { return input }
+    return replaceEvery("replace", pattern, input, replacement)
+  }
+
+  static def replaceFirst(input: String?, pattern: Pattern?, replacement: String?): String {
+    if input == null { return "" }
+    if pattern == null || replacement == null { return input }
+    return replaceOnce("replaceFirst", pattern, input, replacement)
+  }
+
+  static def split(input: String?, pattern: Pattern?): List[String] {
+    if input == null || pattern == null { return new ArrayList[String]() }
+    return splitKeepingTrailing(input, pattern)
+  }
+
+  static def split(input: String?, pattern: Pattern?, limit: Int): List[String] {
+    if input == null || pattern == null { return new ArrayList[String]() }
+    return new ArrayList[String](Arrays::asList(pattern.split(input, limit)))
+  }
+
+  // ========== Utility ==========
+
+  /** Escapes special regex characters in a literal string. */
+  static def quote(literal: String?): String {
+    if literal == null { return "" }
+    return Pattern::quote(literal)
+  }
+
+  /** Returns true if the pattern is a valid regular expression. */
+  static def isValid(pattern: String?): Boolean {
+    if pattern == null { return false }
+    try {
+      Pattern::compile(pattern)
+      return true
+    } catch e: Exception {
+      return false
+    }
+  }
+
+private:
+  def this { }
+
+  static def cached(caller: String, pattern: String): Pattern {
+    val known = MATCH_CACHE.get(pattern)
+    if known != null { return known }
+    val compiled = compile(caller, pattern)
+    val raced = MATCH_CACHE.putIfAbsent(pattern, compiled)
+    if raced != null { return raced }
+    return compiled
+  }
+
+  static def allMatches(matcher: Matcher): List[String] {
+    val found: List[String] = new ArrayList[String]()
+    while matcher.find() { found.add(matcher.group()) }
+    return found
+  }
+
+  static def groupsOf(matcher: Matcher): List[String] {
+    val result: List[String] = new ArrayList[String]()
+    for var i = 0; i <= matcher.groupCount(); i += 1 {
+      result.add(matcher.group(i) ?: "")
+    }
+    return result
+  }
+
+  static def firstGroups(matcher: Matcher): List[String] {
+    if matcher.find() { return groupsOf(matcher) }
+    return new ArrayList[String]()
+  }
+
+  static def everyGroups(matcher: Matcher): List[List[String]] {
+    val all: List[List[String]] = new ArrayList[List[String]]()
+    while matcher.find() { all.add(groupsOf(matcher)) }
+    return all
+  }
+
+  static def splitKeepingTrailing(input: String, pattern: Pattern): List[String] {
+    val parts: List[String] = new ArrayList[String]()
+    val m = pattern.matcher(input)
+    var index = 0
+    while m.find() {
+      val zeroWidth = m.start() == m.end()
+      if zeroWidth && (m.start() == 0 || m.start() == input.length()) { continue }
+      parts.add(input.substring(index, m.start()))
+      index = m.end()
+    }
+    parts.add(input.substring(index))
+    return parts
+  }
+
+  static def compile(caller: String, pattern: String): Pattern {
+    try {
+      return Pattern::compile(pattern)
+    } catch e: PatternSyntaxException {
+      throw invalidPattern(caller, pattern, e)
+    }
+  }
+
+  static def replaceEvery(caller: String, pattern: Pattern, input: String, replacement: String): String {
+    try {
+      return pattern.matcher(input).replaceAll(replacement)
+    } catch e: IllegalArgumentException {
+      throw invalidReplacement(caller, replacement, e)
+    } catch e: IndexOutOfBoundsException {
+      throw invalidReplacement(caller, replacement, e)
+    }
+  }
+
+  static def replaceOnce(caller: String, pattern: Pattern, input: String, replacement: String): String {
+    try {
+      return pattern.matcher(input).replaceFirst(replacement)
+    } catch e: IllegalArgumentException {
+      throw invalidReplacement(caller, replacement, e)
+    } catch e: IndexOutOfBoundsException {
+      throw invalidReplacement(caller, replacement, e)
+    }
+  }
+
+  /**
+   * A replacement string with a bad `$` group reference or a trailing backslash: names
+   * the method and the replacement instead of the bare JDK message.
+   */
+  static def invalidReplacement(caller: String, replacement: String, e: RuntimeException): IllegalArgumentException =
+    new IllegalArgumentException(
+      "Regex::" + caller + ": invalid replacement \"" + replacement + "\" (" + e.getMessage() +
+        "); $1, $2, ... insert groups, and a literal $ is written \\\\$ in an Onion string", e)
+
+  static def invalidPattern(caller: String, pattern: String, e: PatternSyntaxException): IllegalArgumentException =
+    new IllegalArgumentException(
+      "Regex::" + caller + ": invalid pattern \"" + pattern + "\" (" + e.getDescription() + ")", e)
+}

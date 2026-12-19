@@ -21,8 +21,8 @@ class TimingFormatNanosDocParitySpec extends AnyFunSpec {
     assert(onion.Timing.formatNanos(1230000000L) == "1.23s")
   }
 
-  it("Timing.java's Javadoc example matches the actual unit signs") {
-    assert(read("src/main/java/onion/Timing.java").contains(
+  it("Timing.on's doc comment example matches the actual unit signs") {
+    assert(read("src/main/onion/onion/Timing.on").contains(
       """Examples: "500ns", "1.23us", "4.56ms", "1.23s""""))
   }
 

@@ -1,0 +1,178 @@
+module onion
+
+import {
+  java.util.Locale
+}
+
+/**
+ * Time measurement utilities for benchmarking and performance analysis.
+ *
+ * Usage:
+ *   val start = Timing::nanos();
+ *   // ... do work ...
+ *   val elapsed = Timing::elapsedNanos(start);
+ *   IO::println("Elapsed: " + Timing::formatNanos(elapsed));
+ */
+final class Timing {
+public:
+  /**
+   * Returns the current time in nanoseconds for elapsed time measurement.
+   * Uses System.nanoTime() for high precision.
+   */
+  static def nanos(): Long = System::nanoTime()
+
+  /** Returns the current time in milliseconds. */
+  static def millis(): Long = System::currentTimeMillis()
+
+  /**
+   * Returns the elapsed time in nanoseconds since the given start time.
+   * @param startNanos the start time from nanos()
+   */
+  static def elapsedNanos(startNanos: Long): Long = System::nanoTime() - startNanos
+
+  /**
+   * Returns the elapsed time in milliseconds since the given start time.
+   * @param startMillis the start time from millis()
+   */
+  static def elapsedMillis(startMillis: Long): Long = System::currentTimeMillis() - startMillis
+
+  /**
+   * Returns the elapsed time as a double in milliseconds.
+   * Useful for sub-millisecond precision.
+   * @param startNanos the start time from nanos()
+   */
+  static def elapsedMs(startNanos: Long): Double = (System::nanoTime() - startNanos) / 1000000.0
+
+  /**
+   * Formats nanoseconds to a human-readable string.
+   * Examples: "500ns", "1.23us", "4.56ms", "1.23s"
+   */
+  static def formatNanos(nanos: Long): String {
+    if nanos < 1000L {
+      return nanos + "ns"
+    } else if Math::round(nanos / 10.0) < 100000L {
+      return String::format(Locale::ROOT, "%.2fus", nanos / 1000.0)
+    } else if Math::round(nanos / 10000.0) < 100000L {
+      return String::format(Locale::ROOT, "%.2fms", nanos / 1000000.0)
+    } else {
+      return String::format(Locale::ROOT, "%.2fs", nanos / 1000000000.0)
+    }
+  }
+
+  /**
+   * Formats milliseconds to a human-readable string.
+   * Examples: "500ms", "1.23s", "2m30s"
+   */
+  static def formatMillis(millis: Long): String {
+    if millis < 1000L {
+      return millis + "ms"
+    } else if Math::round(millis / 10.0) < 6000L {
+      return String::format(Locale::ROOT, "%.2fs", millis / 1000.0)
+    } else {
+      // 59.995s+ would print "60.00s"; show 1m0s
+      val whole: Long = Math::max(millis, 60000L)
+      val mins: Long = whole / 60000L
+      val secs: Long = (whole % 60000L) / 1000L
+      return mins + "m" + secs + "s"
+    }
+  }
+
+  /**
+   * Sleeps for the specified number of milliseconds.
+   * A zero or negative duration returns immediately, so
+   * `sleep(deadline - millis())` is safe after the deadline has passed.
+   */
+  static def sleep(millis: Long): void {
+    if millis <= 0L { return }
+    try {
+      Thread::sleep(millis)
+    } catch e: InterruptedException {
+      Thread::currentThread().interrupt()
+    }
+  }
+
+  /**
+   * Sleeps for the specified number of nanoseconds.
+   * A zero or negative duration returns immediately.
+   */
+  static def sleepNanos(nanos: Long): void {
+    if nanos <= 0L { return }
+    try {
+      Thread::sleep(nanos / 1000000L, (nanos % 1000000L) as Int)
+    } catch e: InterruptedException {
+      Thread::currentThread().interrupt()
+    }
+  }
+
+  /**
+   * Measures execution time of a function and prints the result.
+   * Returns the function's return value.
+   *
+   * Usage:
+   *   val result = Timing::measure(() -> heavyComputation());
+   */
+  static def measure[T](fn: () -> T): T {
+    val start: Long = System::nanoTime()
+    val result: T = fn.call()
+    val elapsed: Long = System::nanoTime() - start
+    System::out.println("Elapsed: " + formatNanos(elapsed))
+    return result
+  }
+
+  /**
+   * Measures execution time of a function and prints with a label.
+   * Returns the function's return value.
+   *
+   * Usage:
+   *   val result = Timing::measure("task", () -> heavyComputation());
+   */
+  static def measure[T](label: String, fn: () -> T): T {
+    val start: Long = System::nanoTime()
+    val result: T = fn.call()
+    val elapsed: Long = System::nanoTime() - start
+    System::out.println(label + ": " + formatNanos(elapsed))
+    return result
+  }
+
+  /**
+   * Measures execution time of a void function and prints the result.
+   *
+   * Usage:
+   *   Timing::measureVoid(() -> { doSomething(); });
+   */
+  static def measureVoid(fn: Runnable): void {
+    val start: Long = System::nanoTime()
+    fn.run()
+    val elapsed: Long = System::nanoTime() - start
+    System::out.println("Elapsed: " + formatNanos(elapsed))
+  }
+
+  /**
+   * Measures execution time of a void function and prints with a label.
+   *
+   * Usage:
+   *   Timing::measureVoid("task", () -> { doSomething(); });
+   */
+  static def measureVoid(label: String, fn: Runnable): void {
+    val start: Long = System::nanoTime()
+    fn.run()
+    val elapsed: Long = System::nanoTime() - start
+    System::out.println(label + ": " + formatNanos(elapsed))
+  }
+
+  /**
+   * Measures execution time and returns elapsed nanoseconds.
+   * Does not print anything.
+   *
+   * Usage:
+   *   val elapsed = Timing::time(() -> heavyComputation());
+   */
+  static def time[T](fn: () -> T): Long {
+    val start: Long = System::nanoTime()
+    fn.call()
+    return System::nanoTime() - start
+  }
+
+private:
+  def this { }
+}

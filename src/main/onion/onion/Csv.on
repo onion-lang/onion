@@ -1,0 +1,234 @@
+module onion
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.LinkedHashMap
+  java.util.LinkedHashSet
+  java.util.List
+  java.util.Map
+}
+
+/**
+ * Self-contained CSV utilities (RFC 4180): quoted fields, embedded commas,
+ * embedded newlines, and doubled quotes are handled. No external dependencies,
+ * in the same spirit as `Json`.
+ *
+ * Example usage:
+ *   val rows = Csv::parse(Files::readText("data.csv"))      // List of List of String
+ *   val recs = Csv::parseWithHeader(text)                    // List of Map (header -> value)
+ *   val text = Csv::stringify(rows)
+ */
+final class Csv {
+public:
+  /**
+   * Parses CSV text into rows of fields. Handles RFC 4180 quoting:
+   * fields may be wrapped in double quotes, inside which commas, CR/LF and
+   * doubled quotes ("") are literal. A single newline at the very end of the
+   * text does not add a phantom extra row; a genuinely blank line -- including
+   * one at the end -- is parsed like any other line and becomes a row with one
+   * empty-string field, not dropped. A single leading UTF-8 byte-order mark
+   * (U+FEFF, as written by Excel's "CSV UTF-8") is an encoding marker and is
+   * skipped, so it never becomes part of the first field.
+   *
+   * Throws IllegalArgumentException if a quoted field is never closed.
+   */
+  static def parse(text: String?): List[List[String]] {
+    val rows: List[List[String]] = new ArrayList[List[String]]()
+    if text == null || text.isEmpty() { return rows }
+    var row: List[String] = new ArrayList[String]()
+    val field = new StringBuilder()
+    var inQuotes = false
+    var fieldStarted = false
+    var line = 1
+    var quoteStartLine = -1
+    var i = 0
+    if text.charAt(0) == '\uFEFF' { i = 1 }
+    val n = text.length()
+    while i < n {
+      val c = text.charAt(i)
+      if inQuotes {
+        if c == '"' {
+          if i + 1 < n && text.charAt(i + 1) == '"' {
+            field.append('"')
+            i += 2
+          } else {
+            inQuotes = false
+            i += 1
+          }
+        } else {
+          if c == '\n' { line += 1 }
+          field.append(c)
+          i += 1
+        }
+      } else if c == '"' && field.length() == 0 {
+        inQuotes = true
+        fieldStarted = true
+        quoteStartLine = line
+        i += 1
+      } else if c == ',' {
+        row.add(field.toString())
+        field.setLength(0)
+        fieldStarted = false
+        i += 1
+      } else if c == '\r' || c == '\n' {
+        // End of record. Swallow a CRLF pair as one terminator.
+        if c == '\r' && i + 1 < n && text.charAt(i + 1) == '\n' { i += 1 }
+        i += 1
+        line += 1
+        row.add(field.toString())
+        field.setLength(0)
+        fieldStarted = false
+        rows.add(row)
+        row = new ArrayList[String]()
+      } else {
+        field.append(c)
+        i += 1
+      }
+    }
+    if inQuotes {
+      throw new IllegalArgumentException("Csv: unterminated quoted field starting at line " + quoteStartLine)
+    }
+    if field.length() > 0 || fieldStarted || !row.isEmpty() {
+      row.add(field.toString())
+      rows.add(row)
+    }
+    return rows
+  }
+
+  /**
+   * Parses CSV text whose first row is a header, yielding one ordered map
+   * per data row (header name -> field value). Rows shorter than the header
+   * map missing fields to ""; extra fields are ignored.
+   *
+   * A header name that repeats (a blank one included) maps to its last
+   * column. In every row, each earlier column with that name must be empty or
+   * hold the same value as the last one.
+   *
+   * Throws IllegalArgumentException if an earlier column of a repeated header
+   * holds a different value in some row, since that value would be lost.
+   */
+  static def parseWithHeader(text: String?): List[Map[String, String]] {
+    val rows = parse(text)
+    val result: List[Map[String, String]] = new ArrayList[Map[String, String]]()
+    if rows.isEmpty() { return result }
+    val header = rows[0]
+    // A repeated header keeps the value of its last column. Each earlier column
+    // with that name is shadowed; it is an error only when it holds a value
+    // that differs from the kept one ("" when the row is too short to reach it).
+    val keptAt = new Int[header.size]
+    val last = new HashMap[String, Int]()
+    for var c = header.size - 1; c >= 0; c -= 1 {
+      if !last.containsKey(header[c]) { last.put(header[c], c) }
+      val k = last.get(header[c]).intValue()
+      keptAt[c] = if k == c { -1 } else { k }
+    }
+    for var r = 1; r < rows.size; r += 1 {
+      val row = rows[r]
+      for var c = 0; c < header.size && c < row.size; c += 1 {
+        if keptAt[c] < 0 || row[c].isEmpty() { continue }
+        val kept = if keptAt[c] < row.size { row[keptAt[c]] } else { "" }
+        if row[c] != kept {
+          val name = if header[c].isEmpty() { "a blank header" } else { "header \"" + header[c] + "\"" }
+          throw new IllegalArgumentException("Csv: " + name +
+            " appears in column " + (c + 1) + " and column " + (keptAt[c] + 1) +
+            " (the one kept), so data row " + r + " would lose its value in column " + (c + 1) +
+            "; rename one, or read the rows positionally with Csv::parse")
+        }
+      }
+    }
+    for var r = 1; r < rows.size; r += 1 {
+      val row = rows[r]
+      val rec: Map[String, String] = new LinkedHashMap[String, String]()
+      for var c = 0; c < header.size; c += 1 {
+        rec.put(header[c], if c < row.size { row[c] } else { "" })
+      }
+      result.add(rec)
+    }
+    return result
+  }
+
+  /**
+   * Serializes rows to CSV text. Fields containing a comma, quote or
+   * newline are quoted, with quotes doubled. Records are joined with \n.
+   */
+  static def stringify(rows: List[List[String]]): String {
+    val sb = new StringBuilder()
+    foreach row: List[String] in rows {
+      for var c = 0; c < row.size; c += 1 {
+        if c > 0 { sb.append(',') }
+        sb.append(quoteIfNeeded(row[c]))
+      }
+      sb.append('\n')
+    }
+    return sb.toString()
+  }
+
+  /**
+   * Serializes header-keyed records to CSV text (the inverse of
+   * `parseWithHeader`). The header row is taken from the union of keys
+   * across all records, in first-seen order; a record missing a column emits
+   * an empty field. Returns "" for an empty list.
+   */
+  static def stringifyWithHeader(records: List[Map[String, String]]?): String {
+    if records == null || records.isEmpty() { return "" }
+    val header: List[String] = new ArrayList[String]()
+    val seen = new LinkedHashSet[String]()
+    foreach rec: Map[String, String]? in records {
+      if rec != null {
+        foreach key: String in rec.keySet() {
+          if seen.add(key) { header.add(key) }
+        }
+      }
+    }
+    val rows: List[List[String]] = new ArrayList[List[String]]()
+    rows.add(header)
+    foreach rec: Map[String, String]? in records {
+      val row: List[String] = new ArrayList[String]()
+      foreach key: String in header {
+        val v: String? = if rec == null { null } else { rec.get(key) }
+        row.add(v ?: "")
+      }
+      rows.add(row)
+    }
+    return stringify(rows)
+  }
+
+  /**
+   * Extracts a single column (by zero-based index) from parsed rows. A row
+   * shorter than `index` contributes "".
+   */
+  static def column(rows: List[List[String]]?, index: Int): List[String] {
+    val result: List[String] = new ArrayList[String]()
+    if rows == null { return result }
+    foreach row: List[String] in rows {
+      result.add(if index >= 0 && index < row.size { row[index] } else { "" })
+    }
+    return result
+  }
+
+  /**
+   * Extracts a named column from header-keyed records (see
+   * `parseWithHeader`). A record without the column contributes "".
+   */
+  static def columnByName(records: List[Map[String, String]]?, name: String): List[String] {
+    val result: List[String] = new ArrayList[String]()
+    if records == null { return result }
+    foreach rec: Map[String, String]? in records {
+      val v: String? = if rec == null { null } else { rec.get(name) }
+      result.add(v ?: "")
+    }
+    return result
+  }
+
+private:
+  def this { }
+
+  static def quoteIfNeeded(field: String?): String {
+    if field == null { return "" }
+    val needs = field.indexOf(',') >= 0 || field.indexOf('"') >= 0 ||
+      field.indexOf('\n') >= 0 || field.indexOf('\r') >= 0
+    if !needs { return field }
+    return "\"" + field.replace("\"", "\"\"") + "\""
+  }
+}

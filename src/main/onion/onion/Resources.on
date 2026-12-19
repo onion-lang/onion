@@ -1,0 +1,30 @@
+module onion
+
+import {
+  java.util.regex.Pattern
+}
+
+/**
+ * Entry points behind Onion's scheme-prefixed string literals. The literal
+ * `file"x"` desugars to the unqualified call `file("x")`, which
+ * resolves here through the default static imports, so the literal and the
+ * function form are exactly equivalent, and dynamic values use the function:
+ *
+ *     val a = file"config.json"        // literal
+ *     val b = file(pathVariable)       // same thing, dynamic
+ *     val p = re"\d+"                  // compiled java.util.regex.Pattern
+ */
+final class Resources {
+public:
+  /** A file resource for the given path. */
+  static def file(path: String): FileResource = new FileResource(path)
+
+  /** An HTTP resource for the given URL. */
+  static def http(url: String): HttpResource = new HttpResource(url)
+
+  /** A compiled regular expression. */
+  static def re(pattern: String): Pattern = Pattern::compile(pattern)
+
+private:
+  def this { }
+}

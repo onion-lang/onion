@@ -5,7 +5,7 @@ import org.scalatest.funspec.AnyFunSpec
 /**
  * Drift guard for the "Rand Module" section of docs/reference/stdlib.md (and its
  * Japanese translation) against `onion.Rand`'s public API. Several public static
- * methods on the class (see src/main/java/onion/Rand.java) were never mentioned
+ * methods on the class (see src/main/onion/onion/Rand.on) were never mentioned
  * in either reference's Rand Module section, making them undiscoverable without
  * reading the Java source.
  */

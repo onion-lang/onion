@@ -22,13 +22,19 @@ import scala.jdk.CollectionConverters._
  */
 class EffectTableStdlibCoverageSpec extends AnyFunSpec {
 
+  /** The stdlib classes, by source: Java ones, and those written in Onion (`module onion`). */
   private def stdlibClassNames: Set[String] = {
-    val dir = Path.of("src/main/java/onion")
-    Files.list(dir).iterator().asScala
+    val java = Files.list(Path.of("src/main/java/onion")).iterator().asScala
       .map(_.getFileName.toString)
       .filter(_.endsWith(".java"))
       .map(_.stripSuffix(".java"))
       .toSet
+    val onion = Files.list(Path.of("src/main/onion/onion")).iterator().asScala
+      .filter(_.getFileName.toString.endsWith(".on"))
+      .filter(p => Files.readAllLines(p).asScala.exists(_.trim == "module onion"))
+      .map(_.getFileName.toString.stripSuffix(".on"))
+      .toSet
+    java ++ onion
   }
 
   private def registeredClasses: Set[String] = {
@@ -51,7 +57,7 @@ class EffectTableStdlibCoverageSpec extends AnyFunSpec {
       s"onion.typeclass classes with no effect-table.txt entry: ${missing.toSeq.sorted.mkString(", ")}")
   }
 
-  it("every src/main/java/onion/*.java class has an effect-table.txt entry") {
+  it("every onion.* stdlib class, written in Java or in Onion, has an effect-table.txt entry") {
     val classes = stdlibClassNames
     assert(classes.nonEmpty, "source scan found no onion.* stdlib classes — the scan has rotted")
     val missing = classes -- registeredClasses
@@ -84,14 +90,7 @@ class EffectTableStdlibCoverageSpec extends AnyFunSpec {
     // whether the nested class itself still exists is checked just below.
     val declared = """(?m)^onion\.([A-Za-z0-9_]+)[#$]""".r
       .findAllMatchIn(table).map(_.group(1)).toSet
-    val present = {
-      val out = scala.collection.mutable.Set[String]()
-      java.nio.file.Files.list(java.nio.file.Path.of("src/main/java/onion")).forEach { p =>
-        val n = p.getFileName.toString
-        if (n.endsWith(".java")) out += n.dropRight(5)
-      }
-      out.toSet
-    }
+    val present = stdlibClassNames
     assert((declared -- present).isEmpty,
       s"effect-table entries for classes that no longer exist: ${(declared -- present).mkString(", ")}")
   }

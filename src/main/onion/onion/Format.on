@@ -1,0 +1,126 @@
+module onion
+
+import {
+  java.util.Locale
+}
+
+/**
+ * Human-readable formatting of numbers, sizes and durations for Onion programs.
+ * All output is locale-independent (comma thousands separators, dot decimal
+ * point) so results are stable across environments. Call as `Format::bytes(1536)`.
+ */
+final class Format {
+public:
+  /**
+   * Formats an integer with comma thousands separators (digit grouping):
+   * 1234567 -> "1,234,567". This is the grouping formatter for whole numbers;
+   * `number` groups a `Double` with fixed decimals.
+   */
+  static def integer(value: Long): String {
+    val negative = value < 0L
+    val s = JLong::toString(value)
+    return group(if negative { s.substring(1) } else { s }, negative)
+  }
+
+  /** Formats with comma grouping and a fixed number of decimals: (1234.5678, 2) -> "1,234.57". */
+  static def number(value: Double, decimals: Int): String {
+    val text = fixed(value, decimals)
+    if !JDouble::isFinite(value) { return text }
+    val negative = text.startsWith("-")
+    val body = if negative { text.substring(1) } else { text }
+    val dot = body.indexOf(".")
+    val intPart = if dot < 0 { body } else { body.substring(0, dot) }
+    val fracPart = if dot < 0 { "" } else { body.substring(dot) }
+    return group(intPart, negative) + fracPart
+  }
+
+  /** Rounds to a fixed number of decimals (no grouping): (3.14159, 2) -> "3.14". */
+  static def fixed(value: Double, decimals: Int): String {
+    val d = Math::max(0, decimals)
+    val s = String::format(Locale::ROOT, "%." + d + "f", value)
+    if JDouble::isFinite(value) && s.startsWith("-") && isAllZeroDigits(s) {
+      return s.substring(1)
+    }
+    return s
+  }
+
+  /** Formats a 0..1 ratio as a percentage: (0.756, 1) -> "75.6%". */
+  static def percent(ratio: Double, decimals: Int): String = fixed(ratio * 100.0, decimals) + "%"
+
+  /** Human-readable byte size (1024-based): 1536 -> "1.5 KB", 500 -> "500 B". */
+  static def bytes(numBytes: Long): String {
+    val negative = numBytes < 0L
+    var v: Double = Math::abs(numBytes as Double)
+    val units = ["B", "KB", "MB", "GB", "TB", "PB"]
+    var unit = 0
+    while v >= 1024.0 && unit < units.size - 1 {
+      v /= 1024.0
+      unit += 1
+    }
+    // 1048575 B is 1023.999 KB, which one decimal rounds to "1024.0 KB": carry it over.
+    if unit > 0 && unit < units.size - 1 && fixed(v, 1) == "1024.0" {
+      v /= 1024.0
+      unit += 1
+    }
+    val text = if unit == 0 { JLong::toString(v as Long) + " B" } else { fixed(v, 1) + " " + units[unit] }
+    return if negative { "-" + text } else { text }
+  }
+
+  /** Human-readable duration from seconds: 3661 -> "1h 1m 1s", 0 -> "0s". */
+  static def duration(totalSeconds: Long): String {
+    val negative = totalSeconds < 0L
+    // Long.MIN_VALUE has no positive counterpart; its magnitude (2^63) is its own bit
+    // pattern read as unsigned, so unsigned div/rem handles every value, MIN_VALUE included.
+    val magnitude = if negative { -totalSeconds } else { totalSeconds }
+    val days = JLong::divideUnsigned(magnitude, 86400L)
+    val hours = JLong::divideUnsigned(JLong::remainderUnsigned(magnitude, 86400L), 3600L)
+    val minutes = JLong::divideUnsigned(JLong::remainderUnsigned(magnitude, 3600L), 60L)
+    val seconds = JLong::remainderUnsigned(magnitude, 60L)
+    val sb = new StringBuilder()
+    if days > 0L { sb.append(days).append("d ") }
+    if hours > 0L { sb.append(hours).append("h ") }
+    if minutes > 0L { sb.append(minutes).append("m ") }
+    if seconds > 0L || sb.length() == 0 { sb.append(seconds).append("s ") }
+    val text = sb.toString().trim()
+    return if negative { "-" + text } else { text }
+  }
+
+  /** English ordinal: 1 -> "1st", 2 -> "2nd", 3 -> "3rd", 11 -> "11th", 21 -> "21st". */
+  static def ordinal(n: Long): String {
+    val abs = Math::abs(n)
+    val lastTwo = abs % 100L
+    var suffix = "th"
+    if lastTwo < 11L || lastTwo > 13L {
+      select abs % 10L {
+        case 1L: suffix = "st"
+        case 2L: suffix = "nd"
+        case 3L: suffix = "rd"
+        else: suffix = "th"
+      }
+    }
+    return n + suffix
+  }
+
+private:
+  def this { }
+
+  static def isAllZeroDigits(s: String): Boolean {
+    for var i = 0; i < s.length(); i++ {
+      val c = s.charAt(i)
+      if c >= '1' && c <= '9' { return false }
+    }
+    return true
+  }
+
+  static def group(digits: String, negative: Boolean): String {
+    val sb = new StringBuilder()
+    var count = 0
+    for var i = digits.length() - 1; i >= 0; i-- {
+      sb.append(digits.charAt(i))
+      count += 1
+      if count % 3 == 0 && i > 0 { sb.append(',') }
+    }
+    if negative { sb.append('-') }
+    return sb.reverse().toString()
+  }
+}

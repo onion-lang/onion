@@ -119,6 +119,7 @@ final class TypingTypeSupport(private val typing: Typing) {
       typing.report(CLASS_NOT_FOUND, typeNode, typeNode.desc.toString, mapper.getCandidateClassNames(typeNode.desc))
       None
     } else {
+      mapper.inaccessibleNested(mappedType).foreach(hidden => typing.report(CLASS_NOT_ACCESSIBLE, typeNode, hidden, mapper.ownerClass))
       validateTypeApplication(typeNode, mappedType)
       warnFunctionTypeSpelling(typeNode)
       if (banRaw) reportRawTypes(typeNode, typeNode.desc, mapper)

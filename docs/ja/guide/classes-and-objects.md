@@ -509,6 +509,38 @@ class Empty[T] { public: def this {} }
 
 型引数は不変です（`Box[Dog]` は `Box[Animal]` ではありません。[変数と型](variables-and-types.md)を参照）。
 
+## 入れ子の型
+
+クラス、レコード、enum の本体の中で、型を宣言できます。宣言できるのは `class`、`record`、`interface`、`enum` です。
+
+```onion
+class Parser {
+  record Pending(name: String, at: Int)      // 最初のセクションより前: private
+
+public:
+  final class Result {
+    val count: Int
+  public:
+    def this(count: Int) { this.count = count }
+  }
+  enum Mode { STRICT, LOOSE }
+
+  static def run(mode: Mode): Result = new Result(new Pending("x", 1).at())
+}
+
+val r: Parser.Result = Parser::run(Parser.Mode::STRICT)
+```
+
+- **名前。** 外側の型（ホスト）の中では単純名（`Result`）で書きます。外では修飾します（`Parser.Result`）。
+- **外側のインスタンスは持ちません。** 入れ子の型は Java の `static` な入れ子クラスと同じです。ホストのフィールドや型パラメータは見えません。
+- **アクセス。** 書いたセクションで決まります。`private:` セクション、または最初のセクションより前に書いた型は、それを囲む最も外側の型の中でだけ名前を書けます（外では E0015）。
+- **ホストのメンバー。** ホストの static メンバーは修飾して書きます（`Parser::run(...)`）。`private` なメンバーは、その型だけのものです。ホストと入れ子の型は、互いの private なメンバーを見られません。
+- **深さ。** 入れ子の型の中に、さらに型を宣言できます（`A.B.C`）。
+- **case enum。** 入れ子の `case` enum のケースは、その enum の隣に置かれます。`Draw.Shape` のケースは `Draw.Circle` です。
+- **Java。** JVM 上の名前は `Parser$Result` です。Java からは `Parser.Result` と書きます。
+
+インターフェースの本体では、まだ型を宣言できません。
+
 ## 次のステップ
 
 - [継承](inheritance.md) - クラスの拡張とインターフェースの実装

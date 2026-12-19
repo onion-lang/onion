@@ -1,6 +1,6 @@
 package onion.compiler.rewrite
 
-import onion.compiler.{AST, CompileError, SemanticError}
+import onion.compiler.{AST, CompileError, Modifier, SemanticError}
 import onion.compiler.exceptions.CompilationException
 import onion.compiler.toolbox.Message
 
@@ -78,15 +78,22 @@ private[compiler] object AdtEnumLowering {
       enumDecl.invariants, enumDecl.histories
     )
 
+    // The cases of an enum nested in a type are nested in that type too, beside the enum.
+    val nestedBits = enumDecl.modifiers & Modifier.NESTED
     // One record per case; singleton -> zero-field record. All implement the enum.
     val recordDecls: List[AST.RecordDeclaration] = enumDecl.constants.filter(_.isCase).map { c =>
       val fields = c.caseFields.getOrElse(Nil)
       AST.recordDeclaration(
-        c.location, AST.M_PUBLIC, c.name, typeParams, fields, List(enumTypeNode),
+        c.location, AST.M_PUBLIC | nestedBits, caseName(enumDecl, c.name), typeParams, fields, List(enumTypeNode),
         null, Nil, Nil, Nil
       )
     }
 
     interfaceDecl :: recordDecls
   }
+
+  /** The name of a case's record: the case's own name, under the enum's host when the enum is nested. */
+  def caseName(enumDecl: AST.EnumDeclaration, name: String): String =
+    if (Modifier.isNested(enumDecl.modifiers)) enumDecl.name.substring(0, enumDecl.name.lastIndexOf('$') + 1) + name
+    else name
 }

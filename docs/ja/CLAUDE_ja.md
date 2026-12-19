@@ -584,6 +584,7 @@ try {
 | `case class Point(x: Int, y: Int)`（Scala風） | `record Point(x: Int, y: Int)` - 同じ考え方で、コンポーネントリストに`val`/`var`は書かない |
 | `point.x` でレコードフィールド | `point.x()` - レコードフィールドはメソッド（括弧必要） |
 | `point.copy(y=9)` は未サポート？ | ✓ 正しい - 名前付き部分コピー、`copy()`によるクローン、位置引数のコピーいずれも動作する |
+| 補助的な型を別のトップレベルクラスにする（または Java の `static class Inner`） | `class Parser { public: record Result(n: Int); enum Mode { STRICT, LOOSE } }` - クラス・レコード・enum の本体の中で `class`/`record`/`interface`/`enum` を宣言できます。ホストの中では `Result`、外では `Parser.Result`（JVM 上は `Parser$Result`）。常に static で、外側のインスタンスもホストの型パラメータも持ちません。`private:` セクション（または最初のセクションより前）の型は、最も外側の型の中でだけ名前を書けます（E0015）。インターフェースの本体では書けません |
 | メソッドを持つレコード？ | `record Fraction(num: Int, den: Int) { public: def plus(o: Fraction): Fraction = ...; static def of(...) ... }` - レコードは `{ access-section* }` 本体（インスタンス/静的/演算子メソッド、privateヘルパー）を持てる。メソッドからは生成されたアクセサが見える。ジェネリックなインターフェースを実装するジェネリックレコードでも動作する（`record Foo[T](v: T) conforms Bar[T]`） |
 | `enum Planet(mass: Double) { MERCURY(3.3) }` | ✓ 正しい - データを持つenum。`mass()` アクセサ、`values()`/`valueOf()` が使える |
 | ADT（直和型）のenum？ | `enum Shape { case Circle(radius: Double); case Square(side: Double); case Origin; public: def area(): Double = select this { case c is Circle: ...; case o is Origin: 0.0 } }` - `case` キーワードで宣言する各ケースがそれぞれのフィールドを持つ。sealedインターフェース＋ケースごとのrecordに脱糖され、`select` の網羅性チェック（E0042）が適用される。フィールドが無いケース（シングルトン）は `new Origin()` で作るゼロフィールドrecordになる。`case`-enumは `java.lang.Enum` ではなくsealed階層（`values()`/`ordinal()` は無い）。共有パラメータと `case` ケースの混在はエラー |

@@ -29,6 +29,20 @@ object Modifier {
   final val SYNTHETIC_RECORD = 8192  // Auto-generated record methods
   final val SYNTHETIC_INTERFACE_FORWARD = 16384  // Forwards to a superinterface's default method
   final val SYNTHETIC = 32768  // Compiler-generated member the source never names (ACC_SYNTHETIC)
+  // A type declared in another type's body, by the access of the section it was written in.
+  // Bit 16 is taken by AST.M_DO_BINDING.
+  final val NESTED_PUBLIC = 1 << 17
+  final val NESTED_PROTECTED = 1 << 18
+  final val NESTED_PRIVATE = 1 << 19
+  final val NESTED = NESTED_PUBLIC | NESTED_PROTECTED | NESTED_PRIVATE
+
+  /** The modifier bit of a nested type written in a section of this access (PUBLIC, PROTECTED or PRIVATE). */
+  def nestedIn(sectionAccess: Int): Int =
+    if (isPublic(sectionAccess)) NESTED_PUBLIC
+    else if (isProtected(sectionAccess)) NESTED_PROTECTED
+    else NESTED_PRIVATE
+
+  def isNested(modifier: Int): Boolean = check(modifier, NESTED)
 
   def check(modifier: Int, bitFlag: Int): Boolean = {
      (modifier & bitFlag) != 0

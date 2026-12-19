@@ -88,7 +88,7 @@ Onion build. `Codec` was written and passed the same differential test, but had 
 | 10 | A parameter typed `String` warns on a literal `null` (W0012); the Java class took it silently. | `Codec::base64Encode(null)` started to warn after the port. | Declare a parameter that handles `null` as `T?`. A nullable variable is then accepted too, which the Java class refused (E0005). |
 | 11 | A method whose first parameter is `T?` was not offered as a method on `T`. | `"x".base64Encode()` stopped compiling once the parameter became `String?`. | Fixed here: the receiver is matched against `T`. |
 | 12 | A `T?` value cannot be passed to a Java parameter, even one that takes `null`. | `Defect::at(origin, ...)` with a `null` origin does not port as written. | `origin as Origin`: the cast checks nothing at run time. |
-| 13 | No package-private members: `internal` compiles to a public JVM member, and Onion cannot call a package-private Java method. | `Scalars::integral` and `isStrictDecimal`, shared inside the library, had to become public. `Strings` calls the public `Regex::split` instead of the shared helper. | The two are now documented public methods. |
+| 13 | No package-private members: `internal` compiles to a public JVM member, and Onion cannot call a package-private Java method. | `Scalars::integral` and `isStrictDecimal`, shared inside the library, had to become public. `Strings` calls the public `Regex::split` instead of the shared helper. | The two are now documented public methods. Fixed later: an `internal` member is package-private, and a module reads the package-private Java members of its package. Usable in `src/main/onion` once stage 0 has it. |
 | 14 | No wildcard types. | `join(List<?>, String)` cannot be written. | `join[T](parts: List[T]?, ...)`: the same erased signature. |
 
 **What worked without a compiler change**
@@ -129,7 +129,7 @@ for each token.
 | 15 | No ragged array: `new Int[n][]` is a syntax error (`new Int[2][3]` works). | The keyword buckets, of different lengths, could not be `Int[][]`. | One flat `Int[]`: each bucket is a count and its entries. Fixed later: `new Int[n][]` compiles; the scanner can use it once the stage 0 pin has the fix. |
 | 16 | No local `def` inside a method (a lambda value works, and may assign the method's locals). | The unicode-escape decoder's two helper functions do not port as written. | Private methods over fields (`dLine`, `dColumn`, ...), to keep the loop free of closures. |
 | 17 | A backslash-`u` in a comment is decoded as a unicode escape, as in Java. | A comment that spells the escape breaks the file. | Reworded the comment. |
-| 18 | A class cannot read a package-private Java field. | `curLexState` of the generated token manager is one, so the subclass stays in Scala. | `OnionLexer` passes the state in. |
+| 18 | A class cannot read a package-private Java field. | `curLexState` of the generated token manager is one, so the subclass stays in Scala. | `OnionLexer` passes the state in. Fixed later, with gap 13. |
 
 **What worked without a compiler change**
 

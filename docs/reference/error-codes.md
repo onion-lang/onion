@@ -333,6 +333,9 @@ private:
 def main(args: String[]): void { IO::println(C::s()) }   // E0013
 ```
 
+An `internal` method is callable in its module only, and a Java method with no access
+modifier only from the module that has its package's name. From anywhere else both are E0013.
+
 ### `E0014` — Field not accessible
 
 A non-public field is read or written from outside its declaring class.
@@ -374,6 +377,9 @@ public:
   }
 }
 ```
+
+Naming such a class is E0015 too (`new Hidden()`, `val h: Hidden`), and so is naming a
+Java class that is not public from another package.
 
 The same code reports a nested type from a `private:` section that is named outside
 the outermost type enclosing it:

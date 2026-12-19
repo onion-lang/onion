@@ -261,7 +261,8 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
     
     // Generate class header
     // If class has no visibility modifiers, default to public
-    val classModifier = if (classDef.modifier & (Modifier.PUBLIC | Modifier.PROTECTED | Modifier.PRIVATE)) == 0 
+    // An `internal` type is visible in its module only: package-private on the JVM
+    val classModifier = if (classDef.modifier & (Modifier.PUBLIC | Modifier.PROTECTED | Modifier.PRIVATE | Modifier.INTERNAL)) == 0 
       then classDef.modifier | Modifier.PUBLIC 
       else classDef.modifier
     

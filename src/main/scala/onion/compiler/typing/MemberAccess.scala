@@ -25,6 +25,9 @@ private[typing] object MemberAccess {
     val modifier = member.modifier
     if (targetType == context) {
       true
+    } else if ((modifier & (AST.M_PUBLIC | AST.M_PROTECTED | AST.M_PRIVATE)) == 0) {
+      // Package access: an `internal` member, or a Java member with no access modifier
+      targetType != null && context != null && hasSamePackage(targetType, context)
     } else if (TypeRules.isSuperType(targetType, context)) {
       (modifier & AST.M_PROTECTED) != 0 || (modifier & AST.M_PUBLIC) != 0
     } else {

@@ -131,6 +131,7 @@ for each token.
 | 17 | A backslash-`u` in a comment is decoded as a unicode escape, as in Java. | A comment that spells the escape breaks the file. | Reworded the comment. |
 | 18 | A class cannot read a package-private Java field. | `curLexState` of the generated token manager is one, so the subclass stays in Scala. | `OnionLexer` passes the state in. Fixed later, with gap 13. |
 | 19 | A `catch` after a try-with-resources could not use the exception at its declared type: `catch e: IOException { why(e) }` failed to load with VerifyError. | `Archive` passes the caught `IOException` to two helpers. | Fixed here. The helpers take a `Throwable`, so the stage 0 build is valid too. |
+| 20 | `volatile` on a field was accepted and dropped. | `Cli` keeps its usage text in a `static volatile` field. | Fixed here. |
 
 **What worked without a compiler change**
 

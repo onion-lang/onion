@@ -1,0 +1,55 @@
+module onion
+
+import {
+  java.nio.charset.StandardCharsets
+  java.security.MessageDigest
+  java.security.NoSuchAlgorithmException
+}
+
+/**
+ * Cryptographic and checksum hash digests for Onion programs. Each method hashes
+ * the UTF-8 bytes of a string and returns the digest as a lowercase hex string.
+ * Call as `Hash::sha256("text")`.
+ *
+ * MD5 and SHA-1 are provided for checksums and interop with legacy systems;
+ * prefer SHA-256 or SHA-512 for security-sensitive uses.
+ *
+ * Every parameter is a non-null `String`: a value from a nullable boundary needs
+ * `Hash::md5(maybe ?: "")` at the call site.
+ */
+final class Hash {
+public:
+  /** MD5 digest as a 32-char hex string (checksums/interop; not collision-safe). */
+  static def md5(text: String): String = hexDigest("MD5", text)
+
+  /** SHA-1 digest as a 40-char hex string (interop; not collision-safe). */
+  static def sha1(text: String): String = hexDigest("SHA-1", text)
+
+  /** SHA-256 digest as a 64-char hex string. */
+  static def sha256(text: String): String = hexDigest("SHA-256", text)
+
+  /** SHA-512 digest as a 128-char hex string. */
+  static def sha512(text: String): String = hexDigest("SHA-512", text)
+
+private:
+  def this { }
+
+  static def hexDigest(algorithm: String, text: String): String {
+    // A Java caller may still pass null; it hashes as "".
+    val input = if text == null { "" } else { text }
+    try {
+      val md = MessageDigest::getInstance(algorithm)
+      val digest = md.digest(input.getBytes(StandardCharsets::UTF_8))
+      val sb = new StringBuilder(digest.length * 2)
+      foreach b: Byte in digest {
+        sb.append(Character::forDigit((b >> 4) & 0xF, 16))
+        sb.append(Character::forDigit(b & 0xF, 16))
+      }
+      return sb.toString()
+    } catch e: NoSuchAlgorithmException {
+      // Every JRE ships MD5/SHA-1/SHA-256/SHA-512, so this cannot happen for the
+      // algorithms above; surface it rather than swallowing it.
+      throw new RuntimeException("Unsupported hash algorithm: " + algorithm, e)
+    }
+  }
+}

@@ -149,7 +149,7 @@ class LambdaEarlyReturnTargetSpec extends AbstractShellSpec {
           |""".stripMargin,
         "EarlyReturnOk.on"
       )
-      assert(Shell.Success("Some[value=7] None[]") == result)
+      assert(Shell.Success("Some(value=7) None()") == result)
     }
 
     it("the last expression is a variable or a field access (#3234)") {
@@ -196,7 +196,7 @@ class LambdaEarlyReturnTargetSpec extends AbstractShellSpec {
           |""".stripMargin,
         "EarlyReturnVariableOk.on"
       )
-      assert(Shell.Success("Some[value=7] None[] 1x") == result)
+      assert(Shell.Success("Some(value=7) None() 1x") == result)
     }
   }
 }

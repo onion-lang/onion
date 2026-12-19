@@ -37,6 +37,9 @@ public sealed interface Outcome<T> permits Outcome.Ok, Outcome.Bad {
 
     /** A value that was read successfully. */
     record Ok<T>(T value) implements Outcome<T> {
+        @Override
+        public String toString() { return "Ok(value=" + value + ")"; }
+
         @Override public boolean isOk() { return true; }
         @Override public T get() { return value; }
         @Override public List<Defect> defects() { return Collections.emptyList(); }
@@ -44,6 +47,9 @@ public sealed interface Outcome<T> permits Outcome.Ok, Outcome.Bad {
 
     /** Every reason the value could not be read. Never empty. */
     record Bad<T>(List<Defect> defects) implements Outcome<T> {
+        @Override
+        public String toString() { return "Bad(defects=" + defects + ")"; }
+
         public Bad {
             if (defects == null || defects.isEmpty()) {
                 throw new IllegalArgumentException(

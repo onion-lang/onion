@@ -254,6 +254,59 @@ class NestedTypeSpec extends AbstractShellSpec {
     }
   }
 
+  describe("a type declared in an interface body") {
+    it("is public, nests beside the methods and joins the sealed hierarchy") {
+      val result = run(
+        """
+          |sealed interface Res[T, E] {
+          |  record Ok[T, E](value: T) conforms Res[T, E]
+          |  def isOk(): Boolean = this is Ok
+          |  record Err[T, E](error: E) conforms Res[T, E]
+          |  final class Util { public: static def one(): Int = 1 }
+          |  interface Visitor { def visit(n: Int): Int }
+          |}
+          |class Test1 {
+          |public:
+          |  static def score(r: Res[Int, String]): Int = select r {
+          |    case o is Res.Ok: o.value()
+          |    case e is Res.Err: e.error().length()
+          |  }
+          |  static def main(args: String[]): Int {
+          |    val a: Res[Int, String] = new Res.Ok[Int, String](30)
+          |    val b: Res[Int, String] = new Res.Err[Int, String]("bad")
+          |    val v: Res.Visitor = (n: Int) -> n * 100
+          |    var total: Int = score(a) + score(b) + v.visit(Res.Util::one())
+          |    if a.isOk() && !b.isOk() { total += 1000 }
+          |    if a.getClass().getName() == "Res$Ok" { total += 10000 }
+          |    return total
+          |  }
+          |}
+        """, "NestedInInterface.on")
+      assert(Shell.Success(11133) == result)
+    }
+
+    it("sees the interface's other nested types by simple name") {
+      val result = run(
+        """
+          |interface Tree {
+          |  record Leaf(n: Int) conforms Tree
+          |  record Node(l: Tree, r: Tree) conforms Tree {
+          |  public:
+          |    static def pair(a: Int, b: Int): Node = new Node(new Leaf(a), new Leaf(b))
+          |  }
+          |}
+          |class Test1 {
+          |public:
+          |  static def main(args: String[]): Int {
+          |    val n = Tree.Node::pair(4, 5)
+          |    return (n.l() as Tree.Leaf).n() * 10 + (n.r() as Tree.Leaf).n()
+          |  }
+          |}
+        """, "NestedInInterfaceSiblings.on")
+      assert(Shell.Success(45) == result)
+    }
+  }
+
   describe("a nested type in a private section") {
     val host =
       """

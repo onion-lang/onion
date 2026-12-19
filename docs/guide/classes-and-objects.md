@@ -602,4 +602,14 @@ val r: Parser.Result = Parser::run(Parser.Mode::STRICT)
 - **Case enums.** The cases of a nested `case` enum sit beside it: `Draw.Shape` has `Draw.Circle`.
 - **Java.** The JVM name is `Parser$Result`; Java code writes `Parser.Result`.
 
-An interface body cannot declare types yet.
+An interface body may declare types too. They are public, and they sit between the methods:
+
+```onion
+sealed interface Res[T, E] {
+  record Ok[T, E](value: T) conforms Res[T, E]
+  record Err[T, E](error: E) conforms Res[T, E]
+  def isOk(): Boolean = this is Ok
+}
+
+val r: Res[Int, String] = new Res.Ok[Int, String](3)
+```

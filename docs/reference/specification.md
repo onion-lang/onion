@@ -221,7 +221,8 @@ exhaustiveness checking in `select`.
 ### Nested Types
 
 A class, record or enum body may declare `class`, `record`, `interface` and
-`enum` types, in any access section:
+`enum` types, in any access section. An interface body may too; its nested
+types are public:
 
 ```onion
 class Parser {
@@ -238,7 +239,7 @@ it) its simple name resolves first; outside it is `Host.Name`. It compiles
 to the member class `Host$Name`. A nested type written in a `private:`
 section, or before the first section, is named only inside the outermost
 type that encloses it (E0015). The cases of a nested `case` enum are nested
-in the same host as the enum. An interface body declares no types.
+in the same host as the enum.
 
 ### Records
 

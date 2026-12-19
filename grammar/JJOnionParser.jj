@@ -622,6 +622,18 @@ public class JJOnionParser implements Parser {
     return k == K_CLASS || k == K_RECORD || k == K_INTERFACE || k == K_ENUM;
   }
 
+  /** In an interface body: does a nested type declaration, with its modifiers, begin here? */
+  private boolean nestedTypeAfterModifiers() {
+    if (typeHosts.isEmpty()) return false;
+    int i = 1;
+    while (true) {
+      int k = getToken(i).kind;
+      if (k == K_CLASS || k == K_RECORD || k == K_INTERFACE || k == K_ENUM) return true;
+      if (k != K_FINAL && k != K_INTERNAL && k != K_ABSTRACT && k != K_STATIC && k != K_SEALED) return false;
+      i++;
+    }
+  }
+
   private void drainHoistedTypes(ArrayBuffer<AST.Toplevel> tops) {
     for (AST.TypeDeclaration nested : hoistedTypes) append(tops, nested);
     hoistedTypes.clear();
@@ -2115,14 +2127,14 @@ AST.RecordDeclaration record_decl(int mset) : {
 }
 
 AST.InterfaceDeclaration interface_decl(int mset) : {
-  Token start, name;
+  Token start, name; int nmset;
   AST.TypeNode superType;
   AST.MethodDeclaration signature;
   ArrayBuffer<AST.TypeNode> superTypes = new ArrayBuffer<AST.TypeNode>();
   ArrayBuffer<AST.MethodDeclaration> signatures = new ArrayBuffer<AST.MethodDeclaration>();
   List<AST.TypeParameter> tparams = scala.collection.immutable.List$.MODULE$.<AST.TypeParameter>empty();
 }{
-  start = "interface" name = id() [tparams=type_params()]
+  start = "interface" name = id() { pushTypeHost(c(name)); } [tparams=type_params()]
   [ LOOKAHEAD({getToken(1).image.equals("conforms")}) <ID>
     superType = type() {append(superTypes, superType);}
     ("," superType = type() {append(superTypes, superType);})*
@@ -2133,12 +2145,15 @@ AST.InterfaceDeclaration interface_decl(int mset) : {
   { invariantClauses = new ArrayBuffer<AST.Expression>(); historyClauses = new ArrayBuffer<AST.Expression>(); }
   ( "{"
       ( LOOKAHEAD({typeClauseAhead()}) type_clause()
+      // A type nested in an interface is public, as its methods are
+      | LOOKAHEAD({nestedTypeAfterModifiers()}) {nmset = 0;} [nmset=modifiers()] nested_type_decl(nmset, AST.M_PUBLIC())
       | signature = interface_method_decl() {append(signatures, signature); }
       )*
     "}" [";"]
   | ";"
   | LOOKAHEAD({getToken(1).kind != LBRACE}) {}
   ) {
+    popTypeHost();
     return new AST.InterfaceDeclaration(
       p(start), mset, c(name), toList(superTypes), toList(signatures), tparams,
       toList(invariantClauses), toList(historyClauses)

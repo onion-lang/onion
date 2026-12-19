@@ -213,7 +213,8 @@ interface Greeter {
 ### 入れ子の型
 
 クラス、レコード、enum の本体では、どのアクセスセクションにも `class`、`record`、
-`interface`、`enum` を宣言できます。
+`interface`、`enum` を宣言できます。インターフェースの本体でも宣言できます。その型は
+public です。
 
 ```onion
 class Parser {
@@ -229,7 +230,7 @@ val r: Parser.Result = Parser::run()
 外では `Host.Name` と書きます。JVM 上はメンバークラス `Host$Name` になります。
 `private:` セクション、または最初のセクションより前に書いた入れ子の型は、それを囲む
 最も外側の型の中でだけ名前を書けます（E0015）。入れ子の `case` enum のケースは、
-その enum と同じホストの中に置かれます。インターフェースの本体では型を宣言できません。
+その enum と同じホストの中に置かれます。
 
 ### Records
 

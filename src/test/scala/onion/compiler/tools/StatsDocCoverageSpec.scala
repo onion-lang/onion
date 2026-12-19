@@ -27,6 +27,8 @@ class StatsDocCoverageSpec extends AnyFunSpec {
       .filter(m => java.lang.reflect.Modifier.isStatic(m.getModifiers))
       .filter(_.getDeclaringClass == c)
       .map(_.getName)
+      // Stats is written in Onion: a `$` name is a compiler-generated helper, not a member.
+      .filterNot(_.contains("$"))
     methodNames.toSet
   }
 

@@ -1,8 +1,16 @@
 # Onion-implemented library modules
 
-These modules are written in **Onion itself** (`.on`), demonstrating that Onion
-is expressive enough to host library code — records with methods, operator
-methods, generics, Java interop, and exceptions.
+These modules are written in **Onion itself** (`.on`). The build compiles them with the
+compiler it has just built and ships the class files in `onion.jar`.
+
+| File | What it is |
+|---|---|
+| `onion/prelude/Prelude.on` | The prelude: extension methods every program sees |
+| `onion/Format.on`, `onion/Stats.on` | Standard-library classes (`module onion`), ported from Java |
+| `onion/Fraction.on`, `onion/Vec2.on` | Example modules |
+
+Porting more of the standard library is tracked in
+[docs/design/self-hosting.md](../../../docs/design/self-hosting.md).
 
 The API documentation on the site is generated from these sources with
 `oniondoc`:

@@ -6,7 +6,7 @@ compiler it has just built and ships the class files in `onion.jar`.
 | File | What it is |
 |---|---|
 | `onion/prelude/Prelude.on` | The prelude: extension methods every program sees |
-| `onion/Format.on`, `onion/Stats.on`, `onion/Hash.on`, `onion/Text.on` | Standard-library classes (`module onion`), ported from Java |
+| `onion/Format.on`, `onion/Stats.on`, `onion/Hash.on`, `onion/Text.on`, `onion/Assert.on`, `onion/OnionMath.on` | Standard-library classes (`module onion`), ported from Java |
 | `onion/Fraction.on`, `onion/Vec2.on` | Example modules |
 
 Porting more of the standard library is tracked in

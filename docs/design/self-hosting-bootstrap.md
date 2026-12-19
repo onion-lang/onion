@@ -79,11 +79,26 @@ Deliberately left out:
    by-name lookups in the compiler with direct references.
 4. Document the pin bump in `docs/RELEASING.md`.
 
+## Tried: is the current release good enough for stage 0?
+
+Yes, with one line changed. `org.onion-lang:onion:0.170.0`, taken from Maven Central,
+compiled every file under `src/main/onion` on 2026-12-19:
+
+| Check | Result |
+|---|---|
+| Sources that compile unchanged | all but `Assert.on` |
+| `Assert.on` | E0013: it uses `new AssertionError(message)`, fixed after 0.170.0 (#3621). With `message as Object` it compiles. |
+| Class files identical to stage 1 | 21 of 22 |
+| The one that differs | `Stats.class`: the helper is synthetic only in stage 1 (#3621) |
+
+So the rule in option B is real and already bites: a source may not use a fix until a
+release carries it. And the stage 1 = stage 2 check is the right one; stage 0 = stage 1
+would fail today for a harmless reason.
+
 ## Open questions
 
-- **Which release is stage 0?** The ported classes need `static val` in a class and
-  `[T: Trait]` on a static method. The pin must be a release that has both, and that
-  includes the two fixes of #3621 if the sources rely on them.
+- **Which release is stage 0?** 0.170.0 works if `Assert.on` keeps its cast until the next
+  release. The alternative is to cut a release first and pin that.
 - **Offline builds.** Should the stage 0 jar be vendored instead of fetched?
 - **Incremental builds.** Stage 0 runs before `compile`; it must not rerun when no `.on`
   file changed.

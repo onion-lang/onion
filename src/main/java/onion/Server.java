@@ -283,6 +283,16 @@ public final class Server {
             return server.getAddress().getPort();
         }
 
+        /** "Server on localhost:8080", or "Server on port 8080" when every address is bound. */
+        @Override
+        public String toString() {
+            InetSocketAddress address = server.getAddress();
+            if (address.getAddress() == null || address.getAddress().isAnyLocalAddress()) {
+                return "Server on port " + address.getPort();
+            }
+            return "Server on " + address.getHostString() + ":" + address.getPort();
+        }
+
         /** Blocks until the process ends. What a `main` calls after wiring the routes. */
         public void await() {
             try {

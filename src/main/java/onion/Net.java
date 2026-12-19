@@ -317,6 +317,12 @@ public final class Net {
             return socket.isClosed();
         }
 
+        /** "Listener on port 8080". */
+        @Override
+        public String toString() {
+            return "Listener on port " + port();
+        }
+
         /** Idempotent. A blocked `accept` fails once this happens, which is how to stop one. */
         public void close() {
             try {

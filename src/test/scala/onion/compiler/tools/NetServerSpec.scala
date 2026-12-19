@@ -56,7 +56,7 @@ class NetServerSpec extends AbstractShellSpec {
           |class Test {
           |public:
           |  static def main(args: String[]): String {
-          |    val server = Server::start("localhost", 0)
+          |    val server = Server::start("127.0.0.1", 0)
           |    server.handle("/hello", (req) -> Server::text("hi " + req.method()))
           |    val conn = Net::connect("localhost", server.port())
           |    conn.writeLine("GET /hello HTTP/1.0")
@@ -82,7 +82,7 @@ class NetServerSpec extends AbstractShellSpec {
           |class Test {
           |public:
           |  static def main(args: String[]): String {
-          |    val server = Server::start("localhost", 0)
+          |    val server = Server::start("127.0.0.1", 0)
           |    val port = server.port()
           |    server.stop()
           |    if port > 0 && port <= 65535 { return "bound" }
@@ -102,7 +102,7 @@ class NetServerSpec extends AbstractShellSpec {
           |class Test {
           |public:
           |  static def main(args: String[]): String {
-          |    val server = Server::start("localhost", 0)
+          |    val server = Server::start("127.0.0.1", 0)
           |    server.handleAll((req) -> select req.path() {
           |      case "/health": Server::text("ok")
           |      else: Server::notFound()
@@ -146,7 +146,7 @@ class NetServerSpec extends AbstractShellSpec {
             |class Test {
             |public:
             |  static def main(args: String[]): String {
-            |    val server = Server::start("localhost", 0)
+            |    val server = Server::start("127.0.0.1", 0)
             |    server.handle("/hi", (req) -> Server::text("hello"))
             |    val conn = Net::connect("localhost", server.port())
             |    conn.writeLine("HEAD /hi HTTP/1.0")
@@ -180,7 +180,7 @@ class NetServerSpec extends AbstractShellSpec {
           |class Test {
           |public:
           |  static def main(args: String[]): String {
-          |    val server = Server::start("localhost", 0)
+          |    val server = Server::start("127.0.0.1", 0)
           |    server.handle("/boom", (req) -> throw new RuntimeException("deliberate"))
           |    val conn = Net::connect("localhost", server.port())
           |    conn.writeLine("GET /boom HTTP/1.0")
@@ -244,7 +244,7 @@ class NetServerSpec extends AbstractShellSpec {
           |class Test {
           |public:
           |  static def main(args: String[]): String {
-          |    val server = Server::start("localhost", 0)
+          |    val server = Server::start("127.0.0.1", 0)
           |    server.handle("/boom", (req) -> throw new StackOverflowError())
           |    val r = Http::request("GET", "http://localhost:" + server.port() + "/boom")
           |      .timeoutSeconds(5).send()
@@ -381,6 +381,30 @@ class NetServerSpec extends AbstractShellSpec {
         Array()
       )
       assert(Shell.Success("rejected") == result)
+    }
+  }
+
+  describe("printing a server or listener") {
+    it("shows the bound address and port, not Class@hash") {
+      val result = shell.run(
+        """
+          |class Test {
+          |public:
+          |  static def main(args: String[]): String {
+          |    val s = Server::start("127.0.0.1", 0)
+          |    val l = Net::listen(0)
+          |    val out = "" + s + "|" + l
+          |    val ok = out == "Server on 127.0.0.1:" + s.port() + "|Listener on port " + l.port()
+          |    s.stop()
+          |    l.close()
+          |    return if ok { "ok" } else { out }
+          |  }
+          |}
+          |""".stripMargin,
+        "ServerToString.on",
+        Array()
+      )
+      assert(Shell.Success("ok") == result)
     }
   }
 }

@@ -25,7 +25,8 @@ it has just built and ships the class files in `onion.jar`.
    Fix the compiler gaps the ports find. *(In progress: see step 2 findings.)*
 3. **Design the bootstrap (RFC).** A compiler part written in Onion needs an earlier
    compiler to build it. Decide the stages: a released `onion.jar` as stage 0, and a check
-   that stage 1 and stage 2 produce the same output.
+   that stage 1 and stage 2 produce the same output. *(Proposal:
+   [self-hosting-bootstrap.md](self-hosting-bootstrap.md).)*
 4. **Write the first compiler part in Onion.** The lexer is the first candidate: it has
    few dependencies, and a differential test can compare its tokens with the Scala lexer's.
 

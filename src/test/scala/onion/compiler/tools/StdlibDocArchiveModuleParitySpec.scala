@@ -5,7 +5,7 @@ import org.scalatest.funspec.AnyFunSpec
 /**
  * Drift guard for the "Archive" section of docs/reference/stdlib.md (and its Japanese
  * translation) against `onion.Archive`'s public API. `gunzipFile` (see
- * src/main/java/onion/Archive.java) sits right next to its documented sibling
+ * src/main/onion/onion/Archive.on) sits right next to its documented sibling
  * `gzipFile` but was never mentioned in either reference, making it undiscoverable
  * without reading the Java source.
  */

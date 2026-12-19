@@ -1,0 +1,10 @@
+module onion
+
+/**
+ * Thrown when a contract guard fails at run time (RFC #2557, design 7.4, `--contracts runtime`).
+ *
+ * It is an `AssertionError`, so a violation can be told from an ordinary exception, and it
+ * has no error code of its own: the message names the clause, the method and where it was written.
+ */
+class ContractViolation(message: String) extends AssertionError(message as Object) {
+}

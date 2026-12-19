@@ -1,0 +1,350 @@
+module onion
+
+import {
+  java.io.ByteArrayInputStream
+  java.io.ByteArrayOutputStream
+  java.io.EOFException
+  java.io.FileNotFoundException
+  java.io.IOException
+  java.io.InputStream
+  java.io.OutputStream
+  java.nio.file.NoSuchFileException
+  java.nio.file.Path
+  java.nio.file.Paths
+  java.nio.file.StandardCopyOption
+  java.util.ArrayList
+  java.util.Collections
+  java.util.HashMap
+  java.util.List
+  java.util.zip.GZIPInputStream
+  java.util.zip.GZIPOutputStream
+  java.util.zip.ZipEntry
+  java.util.zip.ZipFile
+  java.util.zip.ZipOutputStream
+  java.nio.file.Files as JFiles
+}
+
+/**
+ * Zip and gzip.
+ *
+ * Onion could read and write files but not archives, which is most of what a
+ * release, a backup or a log rotation actually touches.
+ *
+ * Usage:
+ *   Archive::zip("out.zip", ["a.txt", "b.txt"])
+ *   Archive::zipDir("site.zip", "site")
+ *   val names = Archive::entries("out.zip")
+ *   val written = Archive::unzip("out.zip", "extracted")
+ *
+ *   Archive::gzipFile("big.log", "big.log.gz")
+ *   val text = new String(Archive::gunzip(Files::readBytes("big.log.gz")))
+ *
+ * Tar is not here: it needs a dependency, and zip plus gzip covers what the JDK can do
+ * on its own.
+ */
+final class Archive {
+  static val BUFFER: Int = 8192
+
+public:
+  // ========== Zip ==========
+
+  /**
+   * Writes each path into a new zip, named by its file name alone.
+   * `files` is a List of path strings: Onion's stdlib takes Lists, not arrays.
+   */
+  static def zip[T](zipPath: String, files: List[T]?): void {
+    if files == null { throw new IllegalArgumentException("Archive: files must not be null") }
+    // Check everything before the zip is opened: opening it truncates the file, so a
+    // check after that point has already destroyed a source that is the zip itself.
+    val zipFile = Paths::get(zipPath)
+    val sources: List[Path] = new ArrayList[Path]()
+    val byName = new HashMap[String, Path]()
+    foreach entry: T in files {
+      val source = Paths::get(String::valueOf(entry as Object))
+      if !JFiles::isRegularFile(source) {
+        throw new IllegalArgumentException("Archive: not a file: " + source)
+      }
+      if isSameFileQuietly(source, zipFile) {
+        throw new IllegalArgumentException("Archive: could not zip " + source + " to " + zipPath +
+          " (source and target are the same file)")
+      }
+      // Entries are named by file name alone, so two sources with the same name
+      // would collide only after the zip had been truncated.
+      val earlier = byName.putIfAbsent(source.getFileName().toString(), source)
+      if earlier != null {
+        throw new IllegalArgumentException("Archive: could not zip " + earlier + " and " +
+          source + " to " + zipPath + " (both would be entry " +
+          source.getFileName() + ")")
+      }
+      sources.add(source)
+    }
+    checkZipTarget(zipPath)
+    try (val out = new ZipOutputStream(JFiles::newOutputStream(zipFile))) {
+      foreach source: Path in sources {
+        writeEntry(out, source.getFileName().toString(), source)
+      }
+    } catch e: IOException {
+      throw new RuntimeException("Archive: could not write " + zipPath +
+        " (" + e.getMessage() + ")", e)
+    }
+  }
+
+  /** Writes a directory tree into a new zip, keeping paths relative to that directory. */
+  static def zipDir(zipPath: String, directory: String): void {
+    val root = Paths::get(directory)
+    if !JFiles::isDirectory(root) {
+      throw new IllegalArgumentException("Archive: not a directory: " + directory)
+    }
+    checkZipTarget(zipPath)
+    val zipFile = Paths::get(zipPath)
+    try (val out = new ZipOutputStream(JFiles::newOutputStream(zipFile))) {
+      val sources: List[Path] = new ArrayList[Path]()
+      try (val walk = JFiles::walk(root)) {
+        val each = walk.iterator()
+        while each.hasNext() {
+          val p: Path = each.next()
+          // The archive being written is never one of its own entries.
+          if JFiles::isRegularFile(p) && !isSameFileQuietly(p, zipFile) { sources.add(p) }
+        }
+      }
+      Collections::sort(sources)
+      foreach source: Path in sources {
+        // Always '/': a zip written on Windows with backslashes is unreadable
+        // as a directory tree everywhere else.
+        val name = root.relativize(source).toString().replace('\\', '/')
+        writeEntry(out, name, source)
+      }
+    } catch e: IOException {
+      throw new RuntimeException("Archive: could not write " + zipPath +
+        " (" + e.getMessage() + ")", e)
+    }
+  }
+
+  /** The entry names in a zip, sorted, without extracting anything. */
+  static def entries(zipPath: String): List[String] {
+    val names: List[String] = new ArrayList[String]()
+    try (val zip = new ZipFile(Paths::get(zipPath).toFile())) {
+      val each = zip.entries()
+      while each.hasMoreElements() {
+        val entry: ZipEntry = each.nextElement()
+        if !entry.isDirectory() { names.add(entry.getName()) }
+      }
+    } catch e: IOException {
+      if isMissingFile(e) {
+        throw new RuntimeException("Archive: no such file: " + zipPath, e)
+      }
+      throw new RuntimeException("Archive: could not read " + zipPath +
+        " (" + e.getMessage() + ")", e)
+    }
+    Collections::sort(names)
+    return names
+  }
+
+  /**
+   * Extracts a zip into a directory and returns the paths written, sorted.
+   *
+   * Returned paths are always absolute, regardless of whether `targetDir` was
+   * given as a relative or absolute path: `targetDir` is resolved against the
+   * current directory and normalized before any entry is written.
+   *
+   * An entry whose name would land outside `targetDir` is refused. That is not
+   * hypothetical caution: a zip entry named `../../.ssh/authorized_keys` is the
+   * standard "zip slip" attack, and an extractor that resolves entry names naively
+   * writes exactly where it is told to.
+   *
+   * An entry whose target is the archive itself is refused too, before any entry is
+   * written: extracting it would replace the file being read.
+   */
+  static def unzip(zipPath: String, targetDir: String): List[String] {
+    val target = Paths::get(targetDir).toAbsolutePath().normalize()
+    val written: List[String] = new ArrayList[String]()
+    // The JDK's own exception names only the path, which does not say what is wrong.
+    val blocking = nearestExisting(target)
+    if blocking != null && !JFiles::isDirectory(blocking) {
+      throw new RuntimeException("Archive: could not extract " + zipPath +
+        " (not a directory: " + blocking + ")")
+    }
+    try {
+      JFiles::createDirectories(target)
+      try (val zip = new ZipFile(Paths::get(zipPath).toFile())) {
+        val ordered: List[ZipEntry] = new ArrayList[ZipEntry]()
+        val each = zip.entries()
+        while each.hasMoreElements() { ordered.add(each.nextElement()) }
+        Collections::sort(ordered, (a: ZipEntry, b: ZipEntry) -> a.getName().compareTo(b.getName()))
+        // Before anything is written: an entry that lands on the archive itself would
+        // replace the file being read, so refuse the whole extraction up front.
+        val source = Paths::get(zipPath)
+        foreach entry: ZipEntry in ordered {
+          val destination = target.resolve(entry.getName()).normalize()
+          if !entry.isDirectory() && destination.startsWith(target) && isSameFileQuietly(destination, source) {
+            throw new IllegalArgumentException("Archive: could not extract entry " +
+              entry.getName() + " of " + zipPath + " to " + destination +
+              " (source and target are the same file)")
+          }
+        }
+        foreach entry: ZipEntry in ordered {
+          val destination = target.resolve(entry.getName()).normalize()
+          if !destination.startsWith(target) {
+            throw new SecurityException(
+              "Archive: refusing to extract outside " + target + ": entry " + entry.getName())
+          }
+          if entry.isDirectory() {
+            JFiles::createDirectories(destination)
+            continue
+          }
+          JFiles::createDirectories(destination.getParent())
+          try (val in = zip.getInputStream(entry)) {
+            JFiles::copy(in, destination, StandardCopyOption::REPLACE_EXISTING)
+          }
+          written.add(destination.toString())
+        }
+      }
+    } catch e: IOException {
+      if isMissingFile(e) {
+        throw new RuntimeException("Archive: no such file: " + zipPath, e)
+      }
+      throw new RuntimeException("Archive: could not extract " + zipPath +
+        " (" + e.getMessage() + ")", e)
+    }
+    Collections::sort(written)
+    return written
+  }
+
+  // ========== Gzip ==========
+
+  /** Compresses bytes. A byte array on both sides: this is the Java boundary. */
+  static def gzip(data: Byte[]?): Byte[] {
+    if data == null { throw new IllegalArgumentException("Archive: data must not be null") }
+    val bytes = new ByteArrayOutputStream()
+    try (val out = new GZIPOutputStream(bytes)) {
+      out.write(data)
+    } catch e: IOException {
+      throw new RuntimeException("Archive: could not gzip (" + e.getMessage() + ")", e)
+    }
+    return bytes.toByteArray()
+  }
+
+  /** Decompresses bytes produced by `gzip`. */
+  static def gunzip(data: Byte[]?): Byte[] {
+    if data == null { throw new IllegalArgumentException("Archive: data must not be null") }
+    try (val in = new GZIPInputStream(new ByteArrayInputStream(data))) {
+      return in.readAllBytes()
+    } catch e: IOException {
+      throw new RuntimeException("Archive: could not gunzip (" + gunzipReason(e) + ")", e)
+    }
+  }
+
+  /** Compresses a file, streaming rather than reading it all into memory. */
+  static def gzipFile(source: String, target: String): void {
+    checkFileTransfer("gzip", source, target)
+    try (val in = JFiles::newInputStream(Paths::get(source)); val out = new GZIPOutputStream(JFiles::newOutputStream(Paths::get(target)))) {
+      transfer(in, out)
+    } catch e: IOException {
+      throw new RuntimeException("Archive: could not gzip " + source +
+        " (" + e.getMessage() + ")", e)
+    }
+  }
+
+  /** Decompresses a file, streaming. */
+  static def gunzipFile(source: String, target: String): void {
+    checkFileTransfer("gunzip", source, target)
+    try (val in = new GZIPInputStream(JFiles::newInputStream(Paths::get(source))); val out = JFiles::newOutputStream(Paths::get(target))) {
+      transfer(in, out)
+    } catch e: IOException {
+      throw new RuntimeException("Archive: could not gunzip " + source +
+        " (" + gunzipReason(e) + ")", e)
+    }
+  }
+
+private:
+  def this { }
+
+  // ========== Internals ==========
+
+  static def isSameFileQuietly(a: Path, b: Path): Boolean {
+    try {
+      return JFiles::isSameFile(a, b)
+    } catch e: IOException {
+      return false
+    }
+  }
+
+  /** The path itself, or its nearest parent, that exists; null when none does. */
+  static def nearestExisting(p: Path?): Path? {
+    if p == null { return null }
+    if JFiles::exists(p) { return p }
+    return nearestExisting(p.getParent())
+  }
+
+  /** Says which path is missing; the JDK's message is just the path, with no reason. */
+  static def checkFileTransfer(verb: String, source: String, target: String): void {
+    val src = Paths::get(source)
+    // Only a missing path or a directory is refused: /dev/stdin, /dev/null, FIFOs and
+    // <(...) are not regular files, but the JDK stream reads them fine.
+    if !JFiles::exists(src) || JFiles::isDirectory(src) {
+      val why = if JFiles::isDirectory(src) { "not a file: " } else { "no such file: " }
+      throw new RuntimeException("Archive: could not " + verb + " " + source + " to " + target +
+        " (" + why + source + ")")
+    }
+    var same = false
+    try {
+      same = JFiles::exists(Paths::get(target)) && JFiles::isSameFile(src, Paths::get(target))
+    } catch e: IOException {
+      // cannot compare; the transfer itself reports any real problem
+    }
+    if same {
+      throw new RuntimeException("Archive: could not " + verb + " " + source + " to " + target +
+        " (source and target are the same file)")
+    }
+    val why = missingParent(target)
+    if why != null {
+      throw new RuntimeException("Archive: could not " + verb + " " + source + " to " + target +
+        " (" + why + ")")
+    }
+  }
+
+  static def missingParent(target: String): String? {
+    val parent = Paths::get(target).toAbsolutePath().getParent()
+    if parent == null || JFiles::isDirectory(parent) { return null }
+    val kind = if JFiles::exists(parent) { "not a directory: " } else { "no such directory: " }
+    return kind + parent
+  }
+
+  static def checkZipTarget(zipPath: String): void {
+    val why = missingParent(zipPath)
+    if why != null {
+      throw new RuntimeException("Archive: could not write " + zipPath + " (" + why + ")")
+    }
+  }
+
+  /** A truncated stream ends in an EOFException with no message. */
+  static def gunzipReason(e: Throwable): String? {
+    if e.getMessage() == null && e is EOFException {
+      return "truncated or empty gzip data"
+    }
+    return e.getMessage()
+  }
+
+  static def isMissingFile(e: Throwable): Boolean = e is NoSuchFileException || e is FileNotFoundException
+
+  static def writeEntry(out: ZipOutputStream, name: String, source: Path): void {
+    val entry = new ZipEntry(name)
+    // A fixed timestamp, so zipping the same inputs twice produces the same bytes.
+    // A build artefact that differs run to run cannot be checksummed or cached.
+    entry.setTime(0L)
+    out.putNextEntry(entry)
+    try (val in = JFiles::newInputStream(source)) {
+      transfer(in, out)
+    }
+    out.closeEntry()
+  }
+
+  static def transfer(in: InputStream, out: OutputStream): void {
+    val buffer = new Byte[BUFFER]
+    var read = in.read(buffer)
+    while read != -1 {
+      out.write(buffer, 0, read)
+      read = in.read(buffer)
+    }
+  }
+}

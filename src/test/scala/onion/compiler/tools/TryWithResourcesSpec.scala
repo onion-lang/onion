@@ -745,5 +745,39 @@ class TryWithResourcesSpec extends AbstractShellSpec {
       )
       assert(Shell.Success("initFail,closed:r1,finally,caught:initFail") == result)
     }
+
+    it("should let the catch body use the exception at its declared type") {
+      // The close before the catch body stored its own failure into the caught
+      // exception's slot, so the slot was a Throwable to the verifier: VerifyError.
+      val result = shell.run(
+        """
+          |import { java.io.ByteArrayInputStream; java.io.IOException; }
+          |class Test {
+          |public:
+          |  static def why(e: IOException): String = "io:" + e.getMessage()
+          |  static def first(data: Byte[]): String {
+          |    try (val in = new ByteArrayInputStream(data)) {
+          |      return "read:" + in.read()
+          |    } catch e: IOException {
+          |      return why(e)
+          |    }
+          |  }
+          |  static def failing(): String {
+          |    var text = "none"
+          |    try (val in = new ByteArrayInputStream(new Byte[1])) {
+          |      throw new IOException("boom")
+          |    } catch e: IOException {
+          |      text = why(e)
+          |    }
+          |    return text
+          |  }
+          |  static def main(args: String[]): String = first(new Byte[1]) + "," + failing()
+          |}
+          |""".stripMargin,
+        "TryWithResourcesCatchType.on",
+        Array()
+      )
+      assert(Shell.Success("read:0,io:boom") == result)
+    }
   }
 }

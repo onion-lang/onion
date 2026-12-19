@@ -28,5 +28,5 @@ def main(top: Int = 3): void {
     y <- [10, 20]
     yield x * y
   }
-  Colls::take(grid, top) |> println
+  grid.take(top) |> println
 }

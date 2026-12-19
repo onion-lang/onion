@@ -66,12 +66,12 @@ public final class Concurrent {
     }
 
     /** A bounded queue. Bounded on purpose: an unbounded one hides a producer outrunning its consumer until memory runs out. */
-    public static Channel channel(int capacity) {
+    public static <T> Channel<T> channel(int capacity) {
         if (capacity < 1) {
             throw new IllegalArgumentException(
                 "Concurrent: a channel needs capacity of at least one, got " + capacity);
         }
-        return new Channel(capacity);
+        return new Channel<>(capacity);
     }
 
     // ========== Pool ==========
@@ -222,7 +222,14 @@ public final class Concurrent {
 
         public void acquire() { lock.lock(); }
 
-        public void release() { lock.unlock(); }
+        /** Releases a lock this thread took with {@link #acquire}. */
+        public void release() {
+            if (!lock.isHeldByCurrentThread()) {
+                throw new IllegalStateException(
+                    "Concurrent: release() without a matching acquire() on this thread");
+            }
+            lock.unlock();
+        }
 
         /** Takes the lock only if it is free. Returns whether it was taken. */
         public boolean tryAcquire() { return lock.tryLock(); }
@@ -233,8 +240,8 @@ public final class Concurrent {
     // ========== Channel ==========
 
     /** A bounded hand-off queue between threads. */
-    public static final class Channel {
-        private final BlockingQueue<Object> queue;
+    public static final class Channel<T> {
+        private final BlockingQueue<T> queue;
         private volatile boolean closed;
 
         Channel(int capacity) {
@@ -242,7 +249,7 @@ public final class Concurrent {
         }
 
         /** Blocks while the channel is full. */
-        public void send(Object item) {
+        public void send(T item) {
             if (item == null) {
                 // A null would be indistinguishable from "nothing arrived" on the way out.
                 throw new IllegalArgumentException("Concurrent: cannot send null on a channel");
@@ -257,7 +264,7 @@ public final class Concurrent {
         }
 
         /** Returns false rather than blocking when the channel is full. */
-        public boolean trySend(Object item) {
+        public boolean trySend(T item) {
             if (item == null) {
                 throw new IllegalArgumentException("Concurrent: cannot send null on a channel");
             }
@@ -266,10 +273,10 @@ public final class Concurrent {
         }
 
         /** Blocks until something arrives; returns null once the channel is closed and drained. */
-        public Object receive() {
+        public T receive() {
             try {
                 while (true) {
-                    Object item = queue.poll(25, TimeUnit.MILLISECONDS);
+                    T item = queue.poll(25, TimeUnit.MILLISECONDS);
                     if (item != null) return item;
                     // Read the flag first: anything sent before close() is already queued by now.
                     if (closed) return queue.poll();
@@ -281,7 +288,7 @@ public final class Concurrent {
         }
 
         /** Waits up to the timeout, then returns null. */
-        public Object receiveTimeout(long timeoutMillis) {
+        public T receiveTimeout(long timeoutMillis) {
             try {
                 return queue.poll(Math.max(0, timeoutMillis), TimeUnit.MILLISECONDS);
             } catch (InterruptedException e) {
@@ -300,8 +307,8 @@ public final class Concurrent {
         public boolean isClosed() { return closed; }
 
         /** Everything queued right now, leaving the channel empty. */
-        public List drain() {
-            List<Object> out = new ArrayList<>();
+        public List<T> drain() {
+            List<T> out = new ArrayList<>();
             queue.drainTo(out);
             return out;
         }

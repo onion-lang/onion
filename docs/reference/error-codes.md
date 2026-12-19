@@ -375,6 +375,17 @@ public:
 }
 ```
 
+The same code reports a nested type from a `private:` section that is named outside
+the outermost type enclosing it:
+
+```onion
+class Outer {
+private:
+  record Secret(n: Int)
+}
+val s = new Outer.Secret(1)   // E0015: Secret is private to Outer
+```
+
 ### `E0016` — Cyclic inheritance
 
 A class's or interface's supertype chain (`extends`/`conforms`) loops back on

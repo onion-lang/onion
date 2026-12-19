@@ -1,0 +1,107 @@
+module onion
+
+import {
+  java.util.ArrayList
+  java.util.Collections
+  onion.typeclass.Numeric
+}
+
+/**
+ * Numeric aggregation over lists for Onion programs. The generic methods accept
+ * any list of numbers (`List[Int]`, `List[Long]`, `List[Double]`, ...) and work
+ * in double precision, except `sum`, which is exact for the element type.
+ * Call as `Stats::average(nums)`.
+ *
+ * Aggregates over an empty (or null) list return 0.0.
+ */
+final class Stats {
+public:
+  /**
+   * Sum of the values, exact for the element type: `Int` and `Long` throw
+   * `ArithmeticException` on overflow, `BigDecimal` is exact. Null elements are skipped.
+   */
+  static def sum[T: Numeric](nums: Iterable[T]): T {
+    var total: T = Numeric[T]::zero()
+    if nums != null {
+      foreach n: T in nums {
+        if n != null { total = Numeric[T]::plus(total, n) }
+      }
+    }
+    return total
+  }
+
+  /** Arithmetic mean of the non-null values, or 0.0 for an empty list. */
+  static def average[T extends Number](nums: List[T]?): Double {
+    if nums == null || nums.isEmpty() { return 0.0 }
+    var count = 0
+    foreach n: T in nums {
+      if n != null { count += 1 }
+    }
+    return if count == 0 { 0.0 } else { sumAsDouble(nums) / count }
+  }
+
+  /** Smallest value, or 0.0 for an empty list. */
+  static def min[T extends Number](nums: List[T]?): Double {
+    if nums == null || nums.isEmpty() { return 0.0 }
+    var m = JDouble::POSITIVE_INFINITY
+    foreach n: T in nums {
+      if n != null { m = Math::min(m, n.doubleValue()) }
+    }
+    return if m == JDouble::POSITIVE_INFINITY { 0.0 } else { m }
+  }
+
+  /** Largest value, or 0.0 for an empty list. */
+  static def max[T extends Number](nums: List[T]?): Double {
+    if nums == null || nums.isEmpty() { return 0.0 }
+    var m = JDouble::NEGATIVE_INFINITY
+    foreach n: T in nums {
+      if n != null { m = Math::max(m, n.doubleValue()) }
+    }
+    return if m == JDouble::NEGATIVE_INFINITY { 0.0 } else { m }
+  }
+
+  /** Median value (mean of the two middle values for an even count), or 0.0. */
+  static def median[T extends Number](nums: List[T]?): Double {
+    if nums == null || nums.isEmpty() { return 0.0 }
+    val sorted: List[Double] = new ArrayList[Double](nums.size)
+    foreach n: T in nums {
+      if n != null { sorted.add(n.doubleValue()) }
+    }
+    if sorted.isEmpty() { return 0.0 }
+    Collections::sort(sorted)
+    val size = sorted.size
+    val mid = size / 2
+    if size % 2 == 1 { return sorted[mid] }
+    return (sorted[mid - 1] + sorted[mid]) / 2.0
+  }
+
+  /** Population variance, or 0.0 for an empty list. */
+  static def variance[T extends Number](nums: List[T]?): Double {
+    if nums == null || nums.isEmpty() { return 0.0 }
+    val mean = average(nums)
+    var acc = 0.0
+    var count = 0
+    foreach n: T in nums {
+      if n != null {
+        val d = n.doubleValue() - mean
+        acc += d * d
+        count += 1
+      }
+    }
+    return if count == 0 { 0.0 } else { acc / count }
+  }
+
+  /** Population standard deviation, or 0.0 for an empty list. */
+  static def stddev[T extends Number](nums: List[T]?): Double = Math::sqrt(variance(nums))
+
+private:
+  def this { }
+
+  static def sumAsDouble[T extends Number](nums: List[T]): Double {
+    var total = 0.0
+    foreach n: T in nums {
+      if n != null { total += n.doubleValue() }
+    }
+    return total
+  }
+}

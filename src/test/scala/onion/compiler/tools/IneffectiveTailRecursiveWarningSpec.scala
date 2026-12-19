@@ -308,7 +308,7 @@ class IneffectiveTailRecursiveWarningSpec extends AnyFunSpec {
             |""".stripMargin)
         assert(ws.map(_.message).exists(_.contains("'a'")), ws.map(_.message))
         assert(ws.map(_.message).exists(_.contains("'b'")), ws.map(_.message))
-        assert(ws.forall(_.message.contains("another object")), ws.map(_.message))
+        assert(ws.forall(w => w.message == onion.compiler.toolbox.Message("warning.W0016.foreign", if w.message.contains("'a'") then "a" else "b", if w.message.contains("'a'") then "b" else "a")), ws.map(_.message))
       }
 
       it("warns for a call through a field (`next!!.sum2(..)`)") {

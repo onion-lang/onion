@@ -1,0 +1,340 @@
+module onion
+
+/**
+ * Math module providing mathematical functions for Onion programs.
+ * All methods are static and can be called using `OnionMath::methodName()` syntax.
+ *
+ * ```onion
+ * val x = OnionMath::sin(3.14159 / 2)    // 1.0
+ * val y = OnionMath::sqrt(16.0)          // 4.0
+ * val z = OnionMath::pow(2.0, 10.0)      // 1024.0
+ * val r = OnionMath::random()            // 0.0 <= r < 1.0
+ * ```
+ */
+final class OnionMath {
+public:
+  // Constants
+  /** The mathematical constant pi (π) */
+  static val PI: Double = Math::PI
+
+  /** The mathematical constant e (Euler's number) */
+  static val E: Double = Math::E
+
+  // Trigonometric functions
+
+  /**
+   * Returns the trigonometric sine of an angle.
+   * @param x an angle, in radians
+   * @return the sine of the argument
+   */
+  static def sin(x: Double): Double = Math::sin(x)
+
+  /**
+   * Returns the trigonometric cosine of an angle.
+   * @param x an angle, in radians
+   * @return the cosine of the argument
+   */
+  static def cos(x: Double): Double = Math::cos(x)
+
+  /**
+   * Returns the trigonometric tangent of an angle.
+   * @param x an angle, in radians
+   * @return the tangent of the argument
+   */
+  static def tan(x: Double): Double = Math::tan(x)
+
+  /**
+   * Returns the arc sine of a value.
+   * @param x the value whose arc sine is to be returned
+   * @return the arc sine of the argument in radians
+   */
+  static def asin(x: Double): Double = Math::asin(x)
+
+  /**
+   * Returns the arc cosine of a value.
+   * @param x the value whose arc cosine is to be returned
+   * @return the arc cosine of the argument in radians
+   */
+  static def acos(x: Double): Double = Math::acos(x)
+
+  /**
+   * Returns the arc tangent of a value.
+   * @param x the value whose arc tangent is to be returned
+   * @return the arc tangent of the argument in radians
+   */
+  static def atan(x: Double): Double = Math::atan(x)
+
+  /**
+   * Returns the angle theta from the conversion of rectangular coordinates (x, y)
+   * to polar coordinates (r, theta).
+   * @param y the ordinate coordinate
+   * @param x the abscissa coordinate
+   * @return the theta component of the point (r, theta) in polar coordinates
+   */
+  static def atan2(y: Double, x: Double): Double = Math::atan2(y, x)
+
+  // Hyperbolic functions
+
+  /**
+   * Returns the hyperbolic sine of a value.
+   * @param x the number whose hyperbolic sine is to be returned
+   * @return the hyperbolic sine of x
+   */
+  static def sinh(x: Double): Double = Math::sinh(x)
+
+  /**
+   * Returns the hyperbolic cosine of a value.
+   * @param x the number whose hyperbolic cosine is to be returned
+   * @return the hyperbolic cosine of x
+   */
+  static def cosh(x: Double): Double = Math::cosh(x)
+
+  /**
+   * Returns the hyperbolic tangent of a value.
+   * @param x the number whose hyperbolic tangent is to be returned
+   * @return the hyperbolic tangent of x
+   */
+  static def tanh(x: Double): Double = Math::tanh(x)
+
+  // Exponential and logarithmic functions
+
+  /**
+   * Returns Euler's number e raised to the power of a value.
+   * @param x the exponent to raise e to
+   * @return the value e^x
+   */
+  static def exp(x: Double): Double = Math::exp(x)
+
+  /**
+   * Returns the natural logarithm (base e) of a value.
+   * @param x a value
+   * @return the natural logarithm of x
+   */
+  static def log(x: Double): Double = Math::log(x)
+
+  /**
+   * Returns the base 10 logarithm of a value.
+   * @param x a value
+   * @return the base 10 logarithm of x
+   */
+  static def log10(x: Double): Double = Math::log10(x)
+
+  /**
+   * Returns the value of the first argument raised to the power of the second argument.
+   * @param base the base
+   * @param exp the exponent
+   * @return the value base^exp
+   */
+  static def pow(base: Double, exp: Double): Double = Math::pow(base, exp)
+
+  /**
+   * Returns the correctly rounded positive square root of a value.
+   * @param x a value
+   * @return the positive square root of x
+   */
+  static def sqrt(x: Double): Double = Math::sqrt(x)
+
+  /**
+   * Returns the cube root of a value.
+   * @param x a value
+   * @return the cube root of x
+   */
+  static def cbrt(x: Double): Double = Math::cbrt(x)
+
+  // Absolute value functions
+
+  /**
+   * Returns the absolute value of a double value.
+   * @param x the argument whose absolute value is to be determined
+   * @return the absolute value of the argument
+   */
+  static def abs(x: Double): Double = Math::abs(x)
+
+  /**
+   * Returns the absolute value of a float value.
+   * @param x the argument whose absolute value is to be determined
+   * @return the absolute value of the argument
+   */
+  static def absFloat(x: Float): Float = Math::abs(x)
+
+  /**
+   * Returns the absolute value of an int value.
+   * @param x the argument whose absolute value is to be determined
+   * @return the absolute value of the argument
+   */
+  static def absInt(x: Int): Int = Math::abs(x)
+
+  /**
+   * Returns the absolute value of a long value.
+   * @param x the argument whose absolute value is to be determined
+   * @return the absolute value of the argument
+   */
+  static def absLong(x: Long): Long = Math::abs(x)
+
+  // Min/Max functions
+
+  /**
+   * Returns the smaller of two double values.
+   * @param a an argument
+   * @param b another argument
+   * @return the smaller of a and b
+   */
+  static def min(a: Double, b: Double): Double = Math::min(a, b)
+
+  /**
+   * Returns the smaller of two int values.
+   * @param a an argument
+   * @param b another argument
+   * @return the smaller of a and b
+   */
+  static def minInt(a: Int, b: Int): Int = Math::min(a, b)
+
+  /**
+   * Returns the smaller of two long values.
+   * @param a an argument
+   * @param b another argument
+   * @return the smaller of a and b
+   */
+  static def minLong(a: Long, b: Long): Long = Math::min(a, b)
+
+  /**
+   * Returns the greater of two double values.
+   * @param a an argument
+   * @param b another argument
+   * @return the greater of a and b
+   */
+  static def max(a: Double, b: Double): Double = Math::max(a, b)
+
+  /**
+   * Returns the greater of two int values.
+   * @param a an argument
+   * @param b another argument
+   * @return the greater of a and b
+   */
+  static def maxInt(a: Int, b: Int): Int = Math::max(a, b)
+
+  /**
+   * Returns the greater of two long values.
+   * @param a an argument
+   * @param b another argument
+   * @return the greater of a and b
+   */
+  static def maxLong(a: Long, b: Long): Long = Math::max(a, b)
+
+  // Rounding functions
+
+  /**
+   * Returns the largest (closest to positive infinity) double value
+   * that is less than or equal to the argument and is equal to a mathematical integer.
+   * @param x a value
+   * @return the largest double value that is less than or equal to x and is equal to an integer
+   */
+  static def floor(x: Double): Double = Math::floor(x)
+
+  /**
+   * Returns the smallest (closest to negative infinity) double value
+   * that is greater than or equal to the argument and is equal to a mathematical integer.
+   * @param x a value
+   * @return the smallest double value that is greater than or equal to x and is equal to an integer
+   */
+  static def ceil(x: Double): Double = Math::ceil(x)
+
+  /**
+   * Returns the closest long to the argument, with ties rounding to positive infinity.
+   * @param x a floating-point value to be rounded
+   * @return the value of the argument rounded to the nearest long value
+   */
+  static def round(x: Double): Long = Math::round(x)
+
+  /**
+   * Returns the closest int to the argument, with ties rounding to positive infinity.
+   * @param x a floating-point value to be rounded
+   * @return the value of the argument rounded to the nearest int value
+   */
+  static def roundFloat(x: Float): Int = Math::round(x)
+
+  // Random number generation
+
+  /**
+   * Returns a double value with a positive sign, greater than or equal to 0.0
+   * and less than 1.0.
+   * @return a pseudorandom double greater than or equal to 0.0 and less than 1.0
+   */
+  static def random(): Double = Math::random()
+
+  // A random Int in a range is Rand::nextInt(min, max), whose max is exclusive.
+  // OnionMath::randomInt, whose max was inclusive, was removed (#3069).
+
+  // Sign functions
+
+  /**
+   * Returns the signum function of the argument.
+   * @param x the floating-point value whose signum is to be returned
+   * @return the signum function of the argument (returns -1.0, 0.0, or 1.0)
+   */
+  static def signum(x: Double): Double = Math::signum(x)
+
+  /**
+   * Returns the signum function of the argument.
+   * @param x the floating-point value whose signum is to be returned
+   * @return the signum function of the argument (returns -1.0f, 0.0f, or 1.0f)
+   */
+  static def signumFloat(x: Float): Float = Math::signum(x)
+
+  // Conversion functions
+
+  /**
+   * Converts an angle measured in degrees to an approximately equivalent angle measured in radians.
+   * @param degrees an angle in degrees
+   * @return the measurement of the angle in radians
+   */
+  static def toRadians(degrees: Double): Double = Math::toRadians(degrees)
+
+  /**
+   * Converts an angle measured in radians to an approximately equivalent angle measured in degrees.
+   * @param radians an angle in radians
+   * @return the measurement of the angle in degrees
+   */
+  static def toDegrees(radians: Double): Double = Math::toDegrees(radians)
+
+  // Clamping (useful for games/graphics)
+
+  /**
+   * Clamps a value between a minimum and maximum.
+   * @param value the value to clamp
+   * @param min the minimum value
+   * @param max the maximum value
+   * @return the clamped value
+   * @throws IllegalArgumentException if `min > max`
+   */
+  static def clamp(value: Double, min: Double, max: Double): Double {
+    if min > max { throw new IllegalArgumentException("clamp: min (" + min + ") > max (" + max + ")") }
+    return Math::max(min, Math::min(max, value))
+  }
+
+  /**
+   * Clamps an int value between a minimum and maximum.
+   * @param value the value to clamp
+   * @param min the minimum value
+   * @param max the maximum value
+   * @return the clamped value
+   * @throws IllegalArgumentException if `min > max`
+   */
+  static def clampInt(value: Int, min: Int, max: Int): Int {
+    if min > max { throw new IllegalArgumentException("clampInt: min (" + min + ") > max (" + max + ")") }
+    return Math::max(min, Math::min(max, value))
+  }
+
+  // Hypotenuse
+
+  /**
+   * Returns sqrt(x^2 + y^2) without intermediate overflow or underflow.
+   * @param x a value
+   * @param y a value
+   * @return sqrt(x^2 + y^2)
+   */
+  static def hypot(x: Double, y: Double): Double = Math::hypot(x, y)
+
+private:
+  def this { }
+}

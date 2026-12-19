@@ -196,7 +196,40 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
       CapturedVariableCollector.reset()
       if previous == null then genState.remove() else genState.set(previous)
 
+  /** The nested types of this compilation, by the JVM name of the type whose body declares them. */
+  @volatile private var nestedTypesByHost: Map[String, Seq[TypedAST.ClassDefinition]] = Map.empty
+
+  private def hostName(nestedName: String): String = nestedName.substring(0, nestedName.lastIndexOf('$'))
+
+  /**
+   * The InnerClasses entries of a class: itself and each class enclosing it, outermost first,
+   * when it is a nested type, then the types its own body declares. Java reads these to
+   * resolve `Outer.Inner`, and reflection for `getSimpleName`/`getDeclaringClass`.
+   */
+  private def emitInnerClasses(cw: ClassWriter, classDef: ClassDefinition): Unit =
+    def entry(nested: ClassDefinition): Unit =
+      val internal = AsmUtil.internalName(nested.name)
+      var access = Opcodes.ACC_STATIC
+      if (nested.modifier & Modifier.NESTED_PUBLIC) != 0 then access |= Opcodes.ACC_PUBLIC
+      else if (nested.modifier & Modifier.NESTED_PROTECTED) != 0 then access |= Opcodes.ACC_PROTECTED
+      else access |= Opcodes.ACC_PRIVATE
+      if nested.isInterface then access |= Opcodes.ACC_INTERFACE | Opcodes.ACC_ABSTRACT
+      else
+        if Modifier.isFinal(nested.modifier) then access |= Opcodes.ACC_FINAL
+        if Modifier.isAbstract(nested.modifier) then access |= Opcodes.ACC_ABSTRACT
+        if Modifier.isEnum(nested.modifier) then access |= Opcodes.ACC_ENUM
+      val host = internal.substring(0, internal.lastIndexOf('$'))
+      cw.visitInnerClass(internal, host, internal.substring(host.length + 1), access)
+    def enclosing(nested: ClassDefinition): List[ClassDefinition] =
+      if !Modifier.isNested(nested.modifier) then Nil
+      else
+        val hosts = nestedTypesByHost.valuesIterator.flatten.find(_.name == hostName(nested.name)).toList
+        hosts.flatMap(enclosing) :+ nested
+    enclosing(classDef).foreach(entry)
+    nestedTypesByHost.getOrElse(classDef.name, Nil).foreach(entry)
+
   override def process(classes: Seq[TypedAST.ClassDefinition]): Seq[CompiledClass] =
+    nestedTypesByHost = classes.filter(c => Modifier.isNested(c.modifier)).groupBy(c => hostName(c.name))
     // Each class is generated against read-only typed structures and its own state, so
     // classes of one compilation are generated in parallel when there are enough of them
     // to pay for the hand-off; output order is the declaration order either way.
@@ -259,6 +292,7 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
 
     cw.visit(Opcodes.V17, access, name, classSignature, superName, interfaces)
     cw.visitSource(sourceFileName(classDef), null)
+    emitInnerClasses(cw, classDef)
 
     // Tag every record with its component names, in declaration order, via a runtime
     // annotation rather than an interface: onion.Json::stringify (and other reflection-
@@ -639,7 +673,10 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
           node.name match
             case "equals"   => emitRecordEquals(gen, className, components)
             case "hashCode" => emitRecordHashCode(gen, className, components)
-            case "toString" => emitRecordToString(gen, className, classDef.name, components)
+            case "toString" =>
+              // A nested record prints under its own name, not `Host$Name`
+              val printed = if Modifier.isNested(classDef.modifier) then classDef.name.substring(classDef.name.lastIndexOf('$') + 1) else classDef.name
+              emitRecordToString(gen, className, printed, components)
             case "copy"     => emitRecordCopy(gen, className, components)
             case _ => // Unknown synthetic record method, no-op
         case _ => // Not a record, no-op

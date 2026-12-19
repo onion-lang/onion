@@ -119,6 +119,23 @@ class ArgsSpec extends AbstractShellSpec {
       assert(Shell.Success("3") == result)
     }
 
+    it("keeps a bare negative number as a positional, not a short flag (#3536)") {
+      val result = shell.run(
+        """
+          |class Test {
+          |public:
+          |  static def main(args: String[]): String {
+          |    val o = Args::parse(args)
+          |    return o.flag("v") + ":" + o.flag("3") + ":" + o.positional()
+          |  }
+          |}
+          |""".stripMargin,
+        "ArgsNegativePositional.on",
+        Array("-v", "-3", "file.txt", "-2.5")
+      )
+      assert(Shell.Success("true:false:[-3, file.txt, -2.5]") == result)
+    }
+
     it("accepts a negative decimal as a --name value") {
       val result = shell.run(
         """

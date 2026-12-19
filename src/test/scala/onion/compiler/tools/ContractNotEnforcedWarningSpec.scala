@@ -82,13 +82,13 @@ class ContractNotEnforcedWarningSpec extends AnyFunSpec {
         |  }
         |}""".stripMargin
     val ws = w26(src)
-    assert(ws.size == 1 && ws.head.contains("return of its own"), ws.toString)
+    assert(ws.size == 1 && ws.head.contains(onion.compiler.toolbox.Message("warning.W0026.constructorReturn", "Account")), ws.toString)
   }
 
   it("names the invariant of a record, whose constructor the compiler writes") {
     val src = "record Range(lo: Int, hi: Int) {\n  invariant lo <= hi\n}"
     val ws = w26(src)
-    assert(ws.size == 1 && ws.head.contains("record"), ws.toString)
+    assert(ws.size == 1 && ws.head.contains(onion.compiler.toolbox.Message("warning.W0026.record", "Range")), ws.toString)
   }
 
   it("says nothing about a constructor when the class has no invariant") {

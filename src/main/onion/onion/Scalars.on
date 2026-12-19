@@ -1,0 +1,195 @@
+module onion
+
+import {
+  java.math.BigDecimal
+  java.math.BigInteger
+  java.util.regex.Pattern
+}
+
+/**
+ * Scalar conversions for boundary derivations, where the JDK's own parser is not strict
+ * enough to be used as one.
+ *
+ * Every `java.lang.X.parseX` rejects malformed input by throwing, except
+ * `Boolean.parseBoolean`, which maps everything that is not `"true"` to `false`. Used as a
+ * parser, that turns a malformed field into a valid-looking value, which is the one
+ * failure mode a parser must never have: `"maybe"`, `"yes"` and `"1"` all became `false`
+ * with nothing to indicate the data was wrong (issue #349).
+ */
+final class Scalars {
+  /**
+   * A plain decimal or scientific-notation number: optional sign, digits with an
+   * optional fraction, optional exponent. Nothing else.
+   *
+   * `Double.valueOf`/`Float.valueOf` also accept `NaN`, `Infinity`/`-Infinity`, a
+   * trailing `d`/`D`/`f`/`F` type suffix, and hex floating-point literals (`0x1.8p3`):
+   * all meaningful in Java source, none of them something a user typed into a form
+   * field, a CSV cell, or a config value (issue #2147).
+   */
+  static val STRICT_DECIMAL: Pattern = Pattern::compile("[+-]?(\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d+)?")
+
+  // A parameter typed `T?` is one a caller may pass null for, as the Java class this
+  // replaced allowed. `x as T` hands it on to a Java method unchanged: the cast checks nothing.
+
+public:
+  /**
+   * `"true"` or `"false"`, in any case. Anything else, including `null`, `"yes"`, `"1"`
+   * and `""`, is a parse failure.
+   *
+   * Throws `IllegalArgumentException`, the supertype of the `NumberFormatException` the
+   * numeric parsers throw, so a derivation catches both the same way.
+   */
+  static def toBoolean(value: String?): Boolean {
+    if value != null {
+      if value.equalsIgnoreCase("true") { return true }
+      if value.equalsIgnoreCase("false") { return false }
+    }
+    throw new IllegalArgumentException(
+      "expected true or false, found " + (if value == null { "null" } else { "'" + value + "'" }))
+  }
+
+  /**
+   * Reads `text` as the scalar kind named by `tag`, reporting a positioned defect rather
+   * than throwing.
+   *
+   * The tag vocabulary is the compiler-side conversion table's, so a shape and the
+   * derivations that generate one speak the same names.
+   *
+   * @param tag    one of String, Int, Long, Double, Float, Boolean, Short, Byte
+   * @param text   the text to read
+   * @param origin where that text came from, or `null`
+   * @param path   where in the value this belongs, used as the defect's path
+   */
+  static def read(tag: String, text: String?, origin: Origin?, path: String?): Outcome[Object] {
+    try {
+      select tag {
+        case "String":  return Outcome::ok(text as Object)
+        case "Int":     return Outcome::ok(JInteger::valueOf(text as String) as Object)
+        case "Long":    return Outcome::ok(JLong::valueOf(text as String) as Object)
+        case "Double":  return Outcome::ok(JDouble::valueOf(toStrictDecimal(text)) as Object)
+        case "Float":   return Outcome::ok(JFloat::valueOf(toStrictDecimal(text)) as Object)
+        case "Boolean": return Outcome::ok(JBoolean::valueOf(toBoolean(text)) as Object)
+        case "Short":   return Outcome::ok(JShort::valueOf(text as String) as Object)
+        case "Byte":    return Outcome::ok(JByte::valueOf(text as String) as Object)
+        else:
+          return Outcome::bad(Defect::at(origin as Origin, path as String, "a supported scalar type", tag))
+      }
+    } catch e: IllegalArgumentException {
+      // NumberFormatException is a subtype, so every numeric kind lands here too.
+      return Outcome::bad(Defect::at(origin as Origin, path as String, tag, text as String))
+    }
+  }
+
+  /**
+   * Coerces an already-parsed document value (from JSON, YAML, ...) to the scalar kind
+   * named by `tag`, reporting a positioned defect rather than throwing.
+   *
+   * Unlike `read`, the value arrives typed: a JSON number is already a `Number`, so this
+   * is a narrowing rather than a parse. A value of the wrong shape entirely (a string
+   * where an `Int` was required) is a defect, not a silent `null`.
+   */
+  static def coerce(tag: String, value: Object?, origin: Origin?, path: String?): Outcome[Object] {
+    if value == null { return Outcome::bad(Defect::at(origin as Origin, path as String, tag, "absent")) }
+    try {
+      select tag {
+        case "String":
+          if value is String { return Outcome::ok(value as Object) }
+        case "Boolean":
+          if value is JBoolean { return Outcome::ok(value as Object) }
+          if value is String && isBoolean(value as String) {
+            return Outcome::ok(JBoolean::valueOf(toBoolean(value as String)) as Object)
+          }
+        case "Int", "Long", "Double", "Float", "Short", "Byte":
+          if value is Number { return Outcome::ok(narrow(tag, value as Number)) }
+          if value is String { return read(tag, value as String, origin, path) }
+        else:
+          return Outcome::bad(Defect::at(origin as Origin, path as String, "a supported scalar type", tag))
+      }
+    } catch e: IllegalArgumentException {
+      return Outcome::bad(Defect::at(origin as Origin, path as String, tag, describe(value)))
+    }
+    return Outcome::bad(Defect::at(origin as Origin, path as String, tag, describe(value)))
+  }
+
+  /** Whether `value` is a boolean spelling `toBoolean` accepts. */
+  static def isBoolean(value: String?): Boolean {
+    return value != null && (value.equalsIgnoreCase("true") || value.equalsIgnoreCase("false"))
+  }
+
+  /**
+   * `n` as a `Long` when it is a whole number within `[min, max]`; `null` for a
+   * fraction, NaN, or a value outside the range. A document number must not wrap or
+   * truncate into a different, plausible number.
+   */
+  static def integral(n: Number?, min: Long, max: Long): JLong? {
+    if n == null { return null }
+    var v: Long = 0L
+    if n is JDouble || n is JFloat {
+      val d: Double = n.doubleValue()
+      if JDouble::isNaN(d) || JDouble::isInfinite(d) || d != Math::rint(d) { return null }
+      // 2^63 is the first double above Long.MAX_VALUE
+      if d < -9.223372036854775808E18 || d >= 9.223372036854775808E18 { return null }
+      v = d as Long
+    } else if n is BigInteger {
+      val b = n as BigInteger
+      if b.bitLength() > 63 { return null }
+      v = b.longValue()
+    } else if n is BigDecimal {
+      try {
+        v = (n as BigDecimal).longValueExact()
+      } catch e: ArithmeticException {
+        return null
+      }
+    } else {
+      v = n.longValue()
+    }
+    if v < min || v > max { return null }
+    return JLong::valueOf(v)
+  }
+
+  /** True when `text` is a plain decimal or scientific-notation number. */
+  static def isStrictDecimal(text: String?): Boolean {
+    return text != null && STRICT_DECIMAL.matcher(text as String).matches()
+  }
+
+private:
+  def this { }
+
+  static def narrow(tag: String, n: Number): Object {
+    select tag {
+      case "Int":
+        if integral(n, JInteger::MIN_VALUE as Long, JInteger::MAX_VALUE as Long) == null { return bad(tag, n) }
+        return JInteger::valueOf(n.intValue())
+      case "Long":
+        if integral(n, JLong::MIN_VALUE, JLong::MAX_VALUE) == null { return bad(tag, n) }
+        return JLong::valueOf(n.longValue())
+      case "Double": return JDouble::valueOf(n.doubleValue())
+      case "Float":  return JFloat::valueOf(n.floatValue())
+      case "Short":
+        if integral(n, JShort::MIN_VALUE as Long, JShort::MAX_VALUE as Long) == null { return bad(tag, n) }
+        return JShort::valueOf(n.shortValue())
+      else:
+        if integral(n, JByte::MIN_VALUE as Long, JByte::MAX_VALUE as Long) == null { return bad(tag, n) }
+        return JByte::valueOf(n.byteValue())
+    }
+  }
+
+  static def bad(tag: String, n: Number): Object {
+    throw new IllegalArgumentException(tag + ": " + n)
+  }
+
+  /** What was found, for a defect's `actual`: the value's shape, not a dump of it. */
+  static def describe(value: Object?): String {
+    if value is String { return "\"" + value + "\"" }
+    if value is java.util.Map { return "an object" }
+    if value is java.util.List { return "an array" }
+    return String::valueOf(value)
+  }
+
+  static def toStrictDecimal(text: String?): String {
+    if !isStrictDecimal(text) {
+      throw new IllegalArgumentException("not a decimal number: " + text)
+    }
+    return text as String
+  }
+}

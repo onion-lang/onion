@@ -87,6 +87,23 @@ class ScriptRunnerContractsSpec extends AnyFunSuite with Matchers:
     thrown.getMessage should include("precondition failed")
     thrown.getMessage should include("requires x > 0")
 
+  test("--contracts runtime names a top-level function without the script's class (#3613)"):
+    val path = writeScript(
+      """def half(x: Int): Int requires x % 2 == 0 = x / 2
+        |println(half(Integer::parseInt(args[0])))
+        |""".stripMargin)
+    val thrown = intercept[onion.compiler.exceptions.ScriptException]:
+      captureOut(new ScriptRunner().run(Array("--contracts", "runtime", path, "5")))
+    val chain = Iterator.iterate[Throwable](thrown)(_.getCause).takeWhile(_ != null).toList
+    val msg = chain.collectFirst { case v: onion.ContractViolation => v.getMessage }.getOrElse(fail(chain.toString))
+    msg should startWith("half() precondition failed")
+
+  test("--contracts runtime keeps the class name for a method in a class (#3613)"):
+    val path = writeScript(guarded)
+    val thrown = intercept[onion.compiler.exceptions.ScriptException]:
+      captureOut(new ScriptRunner().run(Array("--contracts", "runtime", path, "-3")))
+    thrown.getMessage should include("Check.positive() precondition failed")
+
   test("--contracts runtime lets a call that meets requires through"):
     val path = writeScript(guarded)
     val (code, out) = captureOut(new ScriptRunner().run(Array("--contracts", "runtime", path, "5")))
@@ -422,6 +439,19 @@ class ScriptRunnerContractsSpec extends AnyFunSuite with Matchers:
        |}
        |println(Calc::half($arg))
        |""".stripMargin
+
+  test("--contracts runtime names the values of the parameters a violated requires reads (#3613)"):
+    val path = writeScript(
+      """def half(x: Int, label: String): Int requires x % 2 == 0 = x / 2
+        |def first(xs: List[Int]): Int requires xs.size() > 0 ensures result == xs[0] = xs[0]
+        |try { half(5, "a") } catch e: AssertionError { println(e.getMessage()) }
+        |try { first([]) } catch e: AssertionError { println(e.getMessage()) }
+        |""".stripMargin)
+    val (code, out) = captureOut(new ScriptRunner().run(Array("--contracts", "runtime", path)))
+    code shouldBe 0
+    out should include("requires (x % 2) == 0    x = 5")
+    out should not include("label =")
+    out should include("xs = []")
 
   test("--contracts runtime guards a static method: a true ensures passes"):
     val path = writeScript(staticProgram("10"))

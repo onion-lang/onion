@@ -195,6 +195,8 @@ nav:
       - "Roadmap: v0.6-v0.8 (shipped)": design/roadmap.md
       - README Rewrite Proposal: design/readme-rewrite-proposal.md
       - Type Classes: design/type-classes.md
+      - "Self-hosting (plan)": design/self-hosting.md
+      - "Self-hosting: the bootstrap": design/self-hosting-bootstrap.md
       - Generics Design: GENERICS_DESIGN.md
       - Parser Refactoring: parser-refactoring.md
       - Quality Bar: quality-bar.md

@@ -375,7 +375,7 @@ final class BlockElementLowering(
           if (inferred.`type`.isNullType && AST.hasModifier(node.modifiers, AST.M_DO_BINDING)) bodyContext.rootClass
           else inferred.`type`
         if (inferredType == BasicType.VOID) {
-          bodyContext.report(INCOMPATIBLE_TYPE, node.init, bodyContext.rootClass, inferredType)
+          bodyContext.report(INCOMPATIBLE_TYPE, node.init, bodyContext.rootClass, inferredType, SemanticErrorReporter.VoidInitializerHint(node.name, BlockElementLowering.isCallExpression(node.init)))
           context.recordFailedDeclaration(node.name)
           return new NOP(node.location)
         }
@@ -388,6 +388,13 @@ final class BlockElementLowering(
         // always immutable regardless.
         val mutable = !Modifier.isFinal(node.modifiers) && context.isReassigned(node.name)
         val index = context.add(node.name, inferredType, isMutable = mutable)
+        // `val n = xs[0]` of a `List[Int]`: a later `f(n)` unboxes a value that is never null (#3610).
+        // A Java list can hold null whatever its type says (`Arrays::asList(new Integer[2])`),
+        // so an element read counts only from a collection Onion made (RFC #3612).
+        if (!mutable && isBoxType(inferredType) && body.knownNonNullBoxed(inferred) &&
+            body.elementReadReceiver(inferred).forall(body.onionMadeCollection))
+          context.markKnownNonNull(node.name)
+        if (!mutable && body.onionMadeCollection(inferred)) context.markElementsNonNull(node.name)
         // Likewise no W0001: the bind's lambda parameter was never checked for being unused.
         if (!AST.hasModifier(node.modifiers, AST.M_DO_BINDING))
           context.recordDeclaration(node.name, node.location)
@@ -701,8 +708,14 @@ final class BlockElementLowering(
       // `foreach x in xs`: no annotation, so x takes the collection's element type.
       // The collection failed to type (already reported): the name cannot be bound,
       // so remember it and keep its uses silent instead of a spurious E0002 (#3321).
-      if (collection != null) context.add(arg.name, inferredElementType(collection.`type`), isMutable)
-      else context.recordFailedDeclaration(arg.name)
+      if (collection != null) {
+        context.add(arg.name, inferredElementType(collection.`type`), isMutable)
+        // `foreach s in [1, 2]`: the element of a `List[Int]` (or a range) is never null (#3610).
+        // Only when Onion made the collection: a Java `List<Integer>` may hold nulls (RFC #3612).
+        if (!isMutable && iterableElementType(collection.`type`).exists(isBoxType) &&
+            body.onionMadeCollection(collection))
+          context.markKnownNonNull(arg.name)
+      } else context.recordFailedDeclaration(arg.name)
     } else typing.mapFrom(arg.typeRef) match { // raw-exempt: `foreach (k,v)` desugars to a raw Map$Entry placeholder that refineElementType restores
       case Some(annotated) =>
         val elementType = if (collection == null) annotated else refineElementType(annotated, collection.`type`)
@@ -758,6 +771,17 @@ final class BlockElementLowering(
           applied.typeArguments.head
       }
     case _ => None
+  }
+
+  private val boxTypeNames: Set[String] = Set(
+    "java.lang.Integer", "java.lang.Long", "java.lang.Double", "java.lang.Float",
+    "java.lang.Short", "java.lang.Byte", "java.lang.Character", "java.lang.Boolean"
+  )
+
+  /** A box class itself (`Integer`), not `Integer?` or a type variable. */
+  private def isBoxType(tp: Type): Boolean = tp match {
+    case ct: ClassType if !ct.isInstanceOf[AppliedClassType] => boxTypeNames.contains(ct.name)
+    case _ => false
   }
 
   private def processAssignable(node: AST.Node, expected: Type, term: Term): Term =
@@ -986,4 +1010,12 @@ final class BlockElementLowering(
         new StatementBlock(statements.toIndexedSeq*)
     }
   }
+}
+
+object BlockElementLowering {
+  /** Whether a `val`'s initializer is a call, which decides the wording of the void hint (#3544). */
+  private[typing] def isCallExpression(e: AST.Expression): Boolean = e match
+    case _: AST.MethodCall | _: AST.SafeMethodCall | _: AST.UnqualifiedMethodCall | _: AST.StaticMethodCall |
+         _: AST.TraitMethodCall | _: AST.SuperMethodCall => true
+    case _ => false
 }

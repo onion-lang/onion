@@ -210,6 +210,27 @@ interface Greeter {
 本体を持つメソッドは JVM デフォルトメソッドにコンパイルされます。`sealed interface` は
 実装をコンパイル単位内に制限し、`select` での網羅性チェックを有効にします。
 
+### 入れ子の型
+
+クラス、レコード、enum の本体では、どのアクセスセクションにも `class`、`record`、
+`interface`、`enum` を宣言できます。
+
+```onion
+class Parser {
+public:
+  record Result(n: Int)
+  static def run(): Result = new Result(1)
+}
+val r: Parser.Result = Parser::run()
+```
+
+入れ子の型は static です。ホストのインスタンスを持たず、ホストの型パラメータも
+見えません。ホストの中（とその中の入れ子の型の中）では単純名が最初に解決されます。
+外では `Host.Name` と書きます。JVM 上はメンバークラス `Host$Name` になります。
+`private:` セクション、または最初のセクションより前に書いた入れ子の型は、それを囲む
+最も外側の型の中でだけ名前を書けます（E0015）。入れ子の `case` enum のケースは、
+その enum と同じホストの中に置かれます。インターフェースの本体では型を宣言できません。
+
 ### Records
 
 ```onion
@@ -287,7 +308,7 @@ record Person(name: String, age: Int) {
 ```
 
 この場合、成分名が文書のキーになります。キーの欠落は defect です
-（`derive!(Json)` は非null フィールドに `null` が入ったレコードを構築してしまいます）。
+（`derive!(Json)` の `fromJson` は、レコード全体として `null` を返します）。
 型の不一致も defect で、文書が壊れている場合は失敗した行を報告します——
 `Json.JsonParseException` が持っていて `derive!` の経路が捨てていた位置情報です。
 未知のフォーマット名は **E0076** です。
@@ -364,7 +385,8 @@ static メソッドと同名のアクセサは常に共存できるので、ど�
 
 `from-R?` メソッドは、パース失敗または型変換エラー時に `null` を返し、例外は投げません。
 `to-R` メソッドは整形式の文字列を生成します。ただし `toYaml` は、NaN または無限大の成分があると `IllegalArgumentException` を投げます。YAML ではそれを読み戻せないためです。
-スカラー成分に対してはラウンドトリップが成立します: `fromJson(toJson(v)) == v`。
+`toJson` はこの場合も例外を投げず、その成分を `null` と書きます。その結果を `fromJson` で読むと `null` が返ります。
+有限の値を持つスカラー成分に対しては、ラウンドトリップが成立します: `fromJson(toJson(v)) == v`。
 
 サポートされるコンポーネント型は8つのスカラー primitive です: `String`、`Int`、
 `Long`、`Double`、`Float`、`Boolean`、`Short`、`Byte`。それ以外の型の成分は **E0062** です。

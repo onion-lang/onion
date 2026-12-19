@@ -166,6 +166,9 @@ public class JJOnionParser implements Parser {
   /** True while a record's brace body is being parsed (read by error recovery). */
   private boolean inRecordBody = false;
 
+  /** Number of `do[M] { ... }` blocks currently open (read by error recovery, #3540). */
+  private int doBlockDepth = 0;
+
   /**
    * Panic-mode skip for top-level error recovery. Consumes tokens while
    * tracking brace depth (relative to the error position) and stops:
@@ -180,8 +183,11 @@ public class JJOnionParser implements Parser {
     // Inside a record body a `;` or newline is no statement boundary: stopping there
     // would re-parse the rest of the clause list as top-level text and add a second,
     // unrelated error (#2382). Skip to the record's own closing brace instead.
-    boolean inRecord = inRecordBody;
+    // Likewise inside a `do[M] { ... }` block: stopping at the `;` after a rejected
+    // `val` re-parsed the block's `yield` as a top-level statement (#3540).
+    boolean inRecord = inRecordBody || doBlockDepth > 0;
     inRecordBody = false;
+    doBlockDepth = 0;
     while (true) {
       Token next = getToken(1);
       if (next == null || next.kind == 0) { // 0 is EOF
@@ -592,6 +598,35 @@ public class JJOnionParser implements Parser {
    */
   private ArrayBuffer<AST.Expression> invariantClauses = new ArrayBuffer<AST.Expression>();
   private ArrayBuffer<AST.Expression> historyClauses = new ArrayBuffer<AST.Expression>();
+
+  /**
+   * The class, record and enum bodies being parsed, innermost first, each by its JVM-style
+   * name ({@code Outer}, {@code Outer$Inner}). A type declared in such a body is a nested
+   * type: it is renamed {@code Host$Name} and hoisted to the top level of the unit.
+   */
+  private final java.util.ArrayDeque<String> typeHosts = new java.util.ArrayDeque<String>();
+  private final java.util.ArrayList<AST.TypeDeclaration> hoistedTypes = new java.util.ArrayList<AST.TypeDeclaration>();
+
+  private void pushTypeHost(String name) {
+    typeHosts.push(typeHosts.isEmpty() ? name : typeHosts.peek() + "$" + name);
+  }
+
+  private void popTypeHost() {
+    if (!typeHosts.isEmpty()) typeHosts.pop();
+  }
+
+  /** In a class, record or enum body: does a nested type declaration begin here? */
+  private boolean nestedTypeStart() {
+    if (typeHosts.isEmpty()) return false;
+    int k = getToken(1).kind;
+    return k == K_CLASS || k == K_RECORD || k == K_INTERFACE || k == K_ENUM;
+  }
+
+  private void drainHoistedTypes(ArrayBuffer<AST.Toplevel> tops) {
+    for (AST.TypeDeclaration nested : hoistedTypes) append(tops, nested);
+    hoistedTypes.clear();
+    typeHosts.clear();
+  }
 
   private boolean typeClauseAhead() {
     if (!(softAt(1, "invariant") || softAt(1, "history"))) return false;
@@ -1568,8 +1603,10 @@ AST.CompilationUnit unit() :{
   [imports=import_decl()]
   ( LOOKAHEAD({ getToken(1).kind != EOF })
     try {
-      top=top_level() {append(tops, top);}
+      top=top_level() {append(tops, top); drainHoistedTypes(tops);}
     } catch (ParseException e) {
+      hoistedTypes.clear();
+      typeHosts.clear();
       if (!errorRecoveryMode) { throw e; }
       Token errorToken = (e.currentToken != null && e.currentToken.next != null) ? e.currentToken.next : token;
       if (!collectError(errorToken, expectedSummary(e), expectedAll(e))) { throw e; }
@@ -1874,12 +1911,16 @@ AST.AccessSection default_section() : {
   AST.MemberDeclaration m; int mset; Location location;
 }{
   {mset = 0;}
-  ([mset=modifiers()] m=member_decl(mset) {
-     append(members, m); location = m.location();
-   }
+  ([mset=modifiers()]
+   ( LOOKAHEAD({nestedTypeStart()}) location=nested_type_decl(mset, AST.M_PRIVATE())
+   | m=member_decl(mset) { append(members, m); location = m.location(); }
+   )
   )
   ( LOOKAHEAD({typeClauseAhead()}) type_clause()
-  | {mset = 0;} [mset=modifiers()] m=member_decl(mset) {append(members, m);}
+  | {mset = 0;} [mset=modifiers()]
+    ( LOOKAHEAD({nestedTypeStart()}) nested_type_decl(mset, AST.M_PRIVATE())
+    | m=member_decl(mset) {append(members, m);}
+    )
   )*
   {return new AST.AccessSection(location, AST.M_PRIVATE(), toList(members));}
 }
@@ -1894,9 +1935,34 @@ AST.AccessSection access_section() :{
   |t="private"   {sectionType = AST.M_PRIVATE();}
   ) ":"
   ( LOOKAHEAD({typeClauseAhead()}) type_clause()
-  | {mset = 0;} [mset=modifiers()] m=member_decl(mset) {append(members, m);}
+  | {mset = 0;} [mset=modifiers()]
+    ( LOOKAHEAD({nestedTypeStart()}) nested_type_decl(mset, sectionType)
+    | m=member_decl(mset) {append(members, m);}
+    )
   )*
   {return new AST.AccessSection(p(t), sectionType, toList(members));}
+}
+
+/**
+ * A type declared in a class, record or enum body: {@code class}, {@code record},
+ * {@code interface} or {@code enum}. It holds no reference to an instance of its host
+ * (Java's static nested class). The declaration leaves the body here: it is renamed
+ * {@code Host$Name} and added to the unit's top level, after its host.
+ */
+Location nested_type_decl(int mset, int access) : {
+  AST.TypeDeclaration ty;
+  ArrayBuffer<AST.Expression> hostInvariants = invariantClauses;
+  ArrayBuffer<AST.Expression> hostHistories = historyClauses;
+  boolean hostInRecordBody = inRecordBody;
+}{
+  ( ty=class_decl(mset) | ty=record_decl(mset) | ty=interface_decl(mset) | ty=enum_decl(mset) )
+  {
+    invariantClauses = hostInvariants;
+    historyClauses = hostHistories;
+    inRecordBody = hostInRecordBody;
+    hoistedTypes.add(AST.nestedType(ty, typeHosts.peek(), access));
+    return ty.location();
+  }
 }
 
 AST.MemberDeclaration member_decl(int mset) :{AST.MemberDeclaration m;}{
@@ -1919,7 +1985,7 @@ AST.ClassDeclaration class_decl(int mset) : {
   List<AST.Expression> superArgs = null;
   Token pk; AST.Argument pa; int kind;
 }{
-  t1="class" t2=id() [tparams=type_params()]
+  t1="class" t2=id() { pushTypeHost(c(t2)); } [tparams=type_params()]
   [ "(" {primaryParams = new java.util.ArrayList<AST.Argument>(); primaryKinds = new java.util.ArrayList<Integer>();}
     [ {kind = 0;} [ (pk="val" {kind = 1;} | pk="var" {kind = 2;}) ] pa=argument() {primaryParams.add(pa); primaryKinds.add(kind);}
       ("," {kind = 0;} [ (pk="val" {kind = 1;} | pk="var" {kind = 2;}) ] pa=argument() {primaryParams.add(pa); primaryKinds.add(kind);})*
@@ -1978,6 +2044,7 @@ AST.ClassDeclaration class_decl(int mset) : {
       ));
       append(sec2s, new AST.AccessSection(p(t1), AST.M_PUBLIC(), toList(members)));
     }
+    popTypeHost();
     return new AST.ClassDeclaration(
       p(t1), mset, c(t2), ty1, toList(ty2s), sec3, toList(sec2s), tparams, hasPrimary,
       toList(invariantClauses), toList(historyClauses)
@@ -1998,7 +2065,7 @@ AST.RecordDeclaration record_decl(int mset) : {
   ArrayBuffer<AST.AccessSection> sections = new ArrayBuffer<AST.AccessSection>();
   Token st, srt;
 }{
-  t1="record" t2=id() [tparams=type_params()] "(" args=args() ")"
+  t1="record" t2=id() { pushTypeHost(c(t2)); } [tparams=type_params()] "(" args=args() ")"
   // Optional `from re"..."` clause (shape-first records). `from` is a soft keyword
   // recognized only when immediately followed by a regex literal, so it stays usable
   // as an ordinary identifier everywhere else. The raw regex body (no re"/" delimiters)
@@ -2038,6 +2105,7 @@ AST.RecordDeclaration record_decl(int mset) : {
     "}" {inRecordBody = false;}
   ]
   [";"] {
+    popTypeHost();
     return AST.recordDeclarationWithContracts(
       p(t1), mset, c(t2), tparams, args, toList(superTypes), fromRaw, toList(deriveBuf),
       toList(sections), toList(shapeBuf),
@@ -2119,7 +2187,7 @@ AST.EnumDeclaration enum_decl(int mset) : {
   // a sealed interface + records; a homogeneous enum becomes a java.lang.Enum,
   // which cannot be generic. Accepted here and rejected in Rewriting so the
   // message can say why rather than being a bare syntax error.
-  start = "enum" name = id() [tparams=type_params()] ["(" params = args() ")"] "{"
+  start = "enum" name = id() { pushTypeHost(c(name)); } [tparams=type_params()] ["(" params = args() ")"] "{"
   { invariantClauses = new ArrayBuffer<AST.Expression>(); historyClauses = new ArrayBuffer<AST.Expression>(); }
   (
     // Scala-3-style HETEROGENEOUS (ADT) enum: one-or-more `case`-keyword cases,
@@ -2142,6 +2210,7 @@ AST.EnumDeclaration enum_decl(int mset) : {
     (sec=access_section() {append(sections, sec);})*
   )
   "}" [";"] {
+    popTypeHost();
     return new AST.EnumDeclaration(
       p(start), mset, c(name), params, toList(constants), toList(sections), tparams,
       toList(invariantClauses), toList(historyClauses)
@@ -3237,12 +3306,16 @@ AST.Expression primary_rest() : {
     // Handle: new Type[size] - array with size
     LOOKAHEAD(2) "[" eols() e=term() { append(sizes, e); } "]"
     ( LOOKAHEAD(2) "[" eols() e=term() { append(sizes, e); } "]" )*
+    // Trailing empty dimensions: new Int[n][] allocates n null rows of Int[]
+    ( LOOKAHEAD(2) "[" "]" { ty = new AST.TypeNode(ty.location(), new AST.ArrayType(ty.desc()), ty.isRelaxed()); } )*
     { return new AST.NewArray(p(t), ty, toList(sizes)); }
     // Handle: new Type?[size] - array of nullable elements ("?[" is one token)
   | LOOKAHEAD(2) <SAFE_INDEX> eols() e=term() { append(sizes, e); } "]"
     ( LOOKAHEAD(2) "[" eols() e=term() { append(sizes, e); } "]" )*
+    { ty = new AST.TypeNode(ty.location(), new AST.NullableType(ty.desc()), ty.isRelaxed()); }
+    ( LOOKAHEAD(2) "[" "]" { ty = new AST.TypeNode(ty.location(), new AST.ArrayType(ty.desc()), ty.isRelaxed()); } )*
     {
-      AST.TypeNode nty = new AST.TypeNode(ty.location(), new AST.NullableType(ty.desc()), ty.isRelaxed());
+      AST.TypeNode nty = ty;
       return new AST.NewArray(p(t), nty, toList(sizes));
     }
     // Handle: new Type() or new Type - object creation
@@ -3339,7 +3412,8 @@ AST.DoExpression do_expression() :{
   List<Object> stmts;
 }{
   {enterDefault();}
-  t="do" "[" monadType=type() "]" "{" eols() stmts=do_clauses() eols() "}" {
+  t="do" "[" monadType=type() "]" "{" {doBlockDepth++;} eols() stmts=do_clauses() eols() "}" {
+    doBlockDepth--;
     leaveDefault();
     needsBodyRewrite = true;
     return new AST.DoExpression(p(t), monadType, stmts);

@@ -284,6 +284,9 @@ import { java.util.ArrayList; }
 
 val list: ArrayList[String] = new ArrayList[String]()
 val array: String[] = new String[10]
+val grid: Int[][] = new Int[2][3]    // 3要素の行が2つ
+val rows: Int[][] = new Int[3][]     // 行が3つ。代入するまで各行は null
+rows[0] = new Int[5]
 ```
 
 ## ブロック要素

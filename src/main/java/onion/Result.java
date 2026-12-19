@@ -14,6 +14,9 @@ public sealed interface Result<T, E> permits Result.Ok, Result.Err {
      */
     record Ok<T, E>(T value) implements Result<T, E> {
         @Override
+        public String toString() { return "Ok(value=" + value + ")"; }
+
+        @Override
         public boolean isOk() { return true; }
 
         @Override
@@ -82,6 +85,9 @@ public sealed interface Result<T, E> permits Result.Ok, Result.Err {
      * Represents an error result.
      */
     record Err<T, E>(E error) implements Result<T, E> {
+        @Override
+        public String toString() { return "Err(error=" + error + ")"; }
+
         @Override
         public boolean isOk() { return false; }
 

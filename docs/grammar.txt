@@ -44,8 +44,9 @@ interface_decl        ::= modifiers 'interface' id type_params?
                          '{' interface_method_sig* '}'
 record_decl           ::= modifiers 'record' id '(' args? ')'
 
-default_section       ::= member_decl*
-access_section        ::= access ':' (modifiers? member_decl)*
+default_section       ::= (modifiers? (member_decl | nested_type_decl))*
+access_section        ::= access ':' (modifiers? (member_decl | nested_type_decl))*
+nested_type_decl      ::= class_decl | record_decl | interface_decl | enum_decl
 
 member_decl           ::= field_decl
                        | delegated_field_decl

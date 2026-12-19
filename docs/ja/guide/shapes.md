@@ -83,8 +83,8 @@ Access::common().parse("10.0.0.1 GET")
 // 行全体が一致しない:
 //   expected "match of /(\S+) (\w+) (\S+) (\d+)/", found "10.0.0.1 GET"
 
-Access::common().parse("10.0.0.1 GET /x abc")
-//   status: expected Int, found abc      <- 不一致ではなく、壊れたフィールド
+Access::common().parse("10.0.0.1 GET /x 99999999999")
+//   status: expected Int, found 99999999999      <- 不一致ではなく、壊れたフィールド
 ```
 
 この区別こそ `from re"..."` が表現できないものです。どちらにも `null` を返します。

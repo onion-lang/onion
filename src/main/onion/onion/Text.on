@@ -1,0 +1,228 @@
+module onion
+
+import {
+  java.util.ArrayList
+}
+
+/**
+ * Text layout helpers for console output, help text and reports (`onion.Text`):
+ * word wrapping, indenting, dedenting and simple aligned tables. Complements
+ * `Format` (which formats numbers) and `Strings` (single-string ops).
+ */
+final class Text {
+  // Closing punctuation that must not start a line (kinsoku).
+  static val NO_LINE_START: String = "、。，．・：；？！ー）」』】〕〉》〙〗｝］…‥ゝゞヽヾ々〆ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ),.;:!?]}"
+  // Opening brackets that must not end a line.
+  static val NO_LINE_END: String = "（「『【〔〈《〘〖｛［(["
+
+public:
+  /**
+   * Greedily word-wraps `text` into lines at most `width` terminal columns wide,
+   * counted as `table` counts them (a full-width character takes two). Lines break
+   * at spaces, and also before or after a full-width character, so Japanese or
+   * Chinese text with no spaces wraps too; no space is added at such a break. Korean
+   * separates words with spaces, so a run of Hangul is never split. Closing
+   * punctuation (`。、」）`) never starts a line and an opening bracket (`「（`) never
+   * ends one. A piece that cannot be broken and is wider than `width` still occupies
+   * its own line. Existing newlines are treated as hard breaks. Returns the wrapped lines.
+   */
+  static def wrap(text: String?, width: Int): List[String] {
+    val lines: List[String] = new ArrayList[String]()
+    if text == null { return lines }
+    val w = Math::max(1, width)
+    foreach paragraph: String in text.split("\n", -1) {
+      var line = new StringBuilder()
+      var lineWidth = 0
+      foreach word: String in paragraph.trim().split("\\s+") {
+        if word.isEmpty() { continue }
+        var firstPiece = true
+        foreach piece: String in breakablePieces(word) {
+          val pw = displayWidth(piece)
+          val sep = if firstPiece && line.length() > 0 { 1 } else { 0 }
+          if line.length() == 0 {
+            line.append(piece)
+            lineWidth = pw
+          } else if lineWidth + sep + pw <= w {
+            if sep == 1 { line.append(' ') }
+            line.append(piece)
+            lineWidth += sep + pw
+          } else {
+            // An opening bracket left at the end of the line moves down with the piece.
+            var carry = ""
+            var cut = line.length()
+            while cut > 0 {
+              val cp = line.codePointBefore(cut)
+              if NO_LINE_END.indexOf(cp) < 0 { break }
+              cut -= Character::charCount(cp)
+            }
+            if cut > 0 && cut < line.length() {
+              carry = line.substring(cut)
+              line.setLength(cut)
+            }
+            lines.add(line.toString())
+            line = new StringBuilder(carry).append(piece)
+            lineWidth = displayWidth(carry) + pw
+          }
+          firstPiece = false
+        }
+      }
+      lines.add(line.toString())
+    }
+    return lines
+  }
+
+  /** Prefixes every line of `text` with `prefix`. */
+  static def indent(text: String?, prefix: String?): String {
+    if text == null { return "" }
+    val p = if prefix == null { "" } else { prefix }
+    val lines = text.split("\n", -1)
+    val sb = new StringBuilder()
+    for var i = 0; i < lines.length; i++ {
+      if i > 0 { sb.append('\n') }
+      sb.append(p).append(lines[i])
+    }
+    return sb.toString()
+  }
+
+  /**
+   * Removes the longest run of leading whitespace common to every non-blank
+   * line — useful for cleaning up indented multi-line string literals.
+   */
+  static def dedent(text: String?): String {
+    if text == null { return "" }
+    val lines = text.split("\n", -1)
+    var common = ""
+    var found = false
+    foreach line: String in lines {
+      if line.trim().isEmpty() { continue }
+      var lead = 0
+      while lead < line.length() && (line.charAt(lead) == ' ' || line.charAt(lead) == '\t') {
+        lead += 1
+      }
+      if !found {
+        common = line.substring(0, lead)
+        found = true
+      } else {
+        var n = 0
+        val max = Math::min(common.length(), lead)
+        while n < max && common.charAt(n) == line.charAt(n) { n += 1 }
+        common = common.substring(0, n)
+      }
+    }
+    if common.isEmpty() { return text }
+    val sb = new StringBuilder()
+    for var i = 0; i < lines.length; i++ {
+      if i > 0 { sb.append('\n') }
+      val line = lines[i]
+      sb.append(if line.startsWith(common) { line.substring(common.length()) } else { line })
+    }
+    return sb.toString()
+  }
+
+  /**
+   * Renders rows of cells as a left-justified text table: each column is padded
+   * to its widest cell and columns are separated by two spaces. Ragged rows are
+   * padded with empty cells. Widths are measured in terminal columns, so
+   * full-width (CJK) characters count as two and combining marks as zero.
+   */
+  static def table(rows: List[List[String]]?): String {
+    if rows == null || rows.isEmpty() { return "" }
+    var cols = 0
+    foreach row: List[String] in rows {
+      if row != null { cols = Math::max(cols, row.size) }
+    }
+    val widths = new Int[cols]
+    foreach row: List[String] in rows {
+      if row == null { continue }
+      for var c = 0; c < row.size; c++ {
+        val cell = if row[c] == null { "" } else { row[c] }
+        widths[c] = Math::max(widths[c], displayWidth(cell))
+      }
+    }
+    val sb = new StringBuilder()
+    for var r = 0; r < rows.size; r++ {
+      val row = rows[r]
+      if r > 0 { sb.append('\n') }
+      for var c = 0; c < cols; c++ {
+        val cell = if row != null && c < row.size && row[c] != null { row[c] } else { "" }
+        sb.append(cell)
+        if c < cols - 1 {
+          for var p = displayWidth(cell); p < widths[c]; p++ { sb.append(' ') }
+          sb.append("  ")
+        }
+      }
+    }
+    return sb.toString()
+  }
+
+private:
+  def this { }
+
+  // Splits one space-free word into the pieces a line may break between: a run of
+  // narrow characters stays whole, and each full-width character is its own piece.
+  // Closing punctuation and zero-width marks join the piece before them, and an
+  // opening bracket joins the piece after it.
+  static def breakablePieces(word: String): List[String] {
+    val pieces: List[String] = new ArrayList[String]()
+    var cur = new StringBuilder()
+    var curWide = false
+    var curHangul = false
+    var glueNext = false
+    var i = 0
+    while i < word.length() {
+      val cp = word.codePointAt(i)
+      i += Character::charCount(cp)
+      val wide = isWide(cp)
+      val hangul = isHangul(cp)
+      val breakHere = cur.length() > 0 && (wide || curWide) &&
+        !(hangul && curHangul) && !glueNext && !isZeroWidth(cp) && NO_LINE_START.indexOf(cp) < 0
+      if breakHere {
+        pieces.add(cur.toString())
+        cur = new StringBuilder()
+      }
+      cur.appendCodePoint(cp)
+      if !isZeroWidth(cp) {
+        curWide = wide
+        curHangul = hangul
+      }
+      glueNext = NO_LINE_END.indexOf(cp) >= 0 || cp == 0x200D
+    }
+    if cur.length() > 0 { pieces.add(cur.toString()) }
+    return pieces
+  }
+
+  // Terminal columns a string occupies: 2 per full-width character, 0 per combining mark, else 1.
+  static def displayWidth(s: String): Int {
+    var w = 0
+    var i = 0
+    while i < s.length() {
+      val cp = s.codePointAt(i)
+      i += Character::charCount(cp)
+      if isZeroWidth(cp) { continue }
+      w += if isWide(cp) { 2 } else { 1 }
+    }
+    return w
+  }
+
+  // Korean puts spaces between words, so Hangul breaks only there (CSS keep-all).
+  static def isHangul(cp: Int): Boolean =
+    Character.UnicodeScript::of(cp) == Character.UnicodeScript::HANGUL
+
+  static def isZeroWidth(cp: Int): Boolean {
+    val kind = Character::getType(cp)
+    return kind == Character::NON_SPACING_MARK || kind == Character::ENCLOSING_MARK ||
+      kind == Character::FORMAT
+  }
+
+  static def isWide(cp: Int): Boolean =
+    (cp >= 0x1100 && cp <= 0x115F) ||
+    (cp >= 0x2E80 && cp <= 0xA4CF && cp != 0x303F) ||
+    (cp >= 0xAC00 && cp <= 0xD7A3) ||
+    (cp >= 0xF900 && cp <= 0xFAFF) ||
+    (cp >= 0xFE30 && cp <= 0xFE6F) ||
+    (cp >= 0xFF00 && cp <= 0xFF60) ||
+    (cp >= 0xFFE0 && cp <= 0xFFE6) ||
+    (cp >= 0x1F300 && cp <= 0x1F64F) ||
+    (cp >= 0x1F900 && cp <= 0x1F9FF) ||
+    (cp >= 0x20000 && cp <= 0x3FFFD)
+}

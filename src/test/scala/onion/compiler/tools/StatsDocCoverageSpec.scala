@@ -27,6 +27,8 @@ class StatsDocCoverageSpec extends AnyFunSpec {
       .filter(m => java.lang.reflect.Modifier.isStatic(m.getModifiers))
       .filter(_.getDeclaringClass == c)
       .map(_.getName)
+      // Stats is written in Onion: a `$` name is a compiler-generated helper, not a member.
+      .filterNot(_.contains("$"))
     methodNames.toSet
   }
 
@@ -53,5 +55,12 @@ class StatsDocCoverageSpec extends AnyFunSpec {
       "docs/reference/stdlib.md's overview table should mention Stats")
     assert(read("docs/ja/reference/stdlib.md").contains("Stats"),
       "docs/ja/reference/stdlib.md's overview table should mention Stats")
+  }
+
+  // Stats is written in Onion: the helper behind `sum`'s type-class parameter is synthetic,
+  // so Java reflection and Java callers do not take it for a member.
+  it("marks the compiler-generated default helper synthetic") {
+    val helpers = classOf[onion.Stats].getDeclaredMethods.filter(_.getName.contains("$default$"))
+    assert(helpers.nonEmpty && helpers.forall(_.isSynthetic), helpers.map(_.getName).mkString(", "))
   }
 }

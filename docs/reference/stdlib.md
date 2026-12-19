@@ -382,6 +382,8 @@ val c1: Double = OnionMath::clamp(15.0, 0.0, 10.0)  // 10.0
 val c2: Int = OnionMath::clampInt(-5, 0, 10)        // 0
 ```
 
+Swapped bounds (`min > max`) throw `IllegalArgumentException`.
+
 ### OnionMath::hypot
 
 Hypotenuse without intermediate overflow/underflow:
@@ -695,6 +697,22 @@ Scalars::coerce("Int", [1, 2], null, "port")      // a defect: expected Int, fou
 Both `read` and `coerce` speak the same tag vocabulary as the compiler's own scalar
 conversion table, so a `shape`/`from re"..."` derivation and hand-written code using
 `Scalars` directly report defects the same way.
+
+### Scalars::isStrictDecimal and Scalars::integral
+
+The two checks `read` and `coerce` are built on.
+
+```onion
+Scalars::isStrictDecimal("1.5e3")   // true: sign, digits, fraction, exponent
+Scalars::isStrictDecimal("NaN")     // false, like "Infinity", "1.5f" and "0x1p3"
+Scalars::integral(42, 0L, 255L)     // 42
+Scalars::integral(42.5, 0L, 255L)   // null: not a whole number
+Scalars::integral(300, 0L, 255L)    // null: outside the range
+```
+
+- `isStrictDecimal(text)`: true for a plain decimal or scientific-notation number. `null` is false.
+- `integral(n, min, max)`: `n` as a `Long` when it is a whole number within `[min, max]`,
+  else `null`. A number never wraps or truncates into a different one.
 
 ## Function Interfaces
 
@@ -1614,7 +1632,7 @@ record Point(x: Int, y: Int)
 Json::stringify(new Point(1, 2))       // {"x":1,"y":2}
 
 // A Set or a Java array is a JSON array too, in iteration order
-Json::stringify(Colls::toList(args))   // ["a","b"]; Json::stringify(args) gives the same
+Json::stringify(args.toList)           // ["a","b"]; Json::stringify(args) gives the same
 
 // Navigable wrapper: index with [] and convert with as-methods
 val v = Json::value(jsonText)
@@ -2110,13 +2128,13 @@ Collection factories and pipelines (`onion.Colls`):
 Colls::listOf("a", "b", "c")            // immutable List
 Colls::mutableListOf(1, 2, 3)           // ArrayList
 Colls::range(0, 5)                      // List [0,1,2,3,4]
-Colls::rangeWithStep(0, 10, 2)          // List [0,2,4,6,8]
-Colls::sortedBy(people) { p -> p.age() }
+(0..<10).step(2)                        // [0,2,4,6,8]: write the range with a step instead of Colls::rangeWithStep
+people.sortedBy { p -> p.age() }        // a new List, youngest first
 // map/filter/reduce/fold pipelines are extension methods on
 // List/Iterable/arrays: xs.map { x -> x * 2 }.filter { x -> x > 0 }
 ```
 
-Write the pipeline form, `xs.map { }`. `Colls::map(xs, f)` is the function underneath it: on a `List` they are the same call, so the static spelling adds nothing. Factories with no pipeline twin (`listOf`, `mutableListOf`, `range`, `toList`) stay as shown.
+Write the pipeline form, `xs.map { }`. `Colls::map(xs, f)` is the function underneath it: on a `List` they are the same call, so the static spelling adds nothing. Factories with no pipeline twin (`listOf`, `mutableListOf`, `range`) stay as shown; an array becomes a list with `args.toList`.
 
 ### More factories: sets, maps, and empty collections
 
@@ -2180,7 +2198,7 @@ xs.isEmpty()                      // true if xs has no elements
 xs.size()                         // element count
 m.get("key")                      // value for "key", or null if absent
 m.containsKey("key")              // true if the map has a "key" entry
-Colls::toList(args)               // a Java array (e.g. main's String[]) as a List
+args.toList                       // a Java array (e.g. main's String[]) as a List
 ```
 
 `contains`, `isEmpty`, `size`, `get` and `containsKey` are also plain instance methods on
@@ -2693,9 +2711,9 @@ hits.increment()
 val lock = Concurrent::lock()
 lock.withLock { /* … */ }         // releases even if the body throws
 
-val chan = Concurrent::channel(16)   // bounded on purpose
-chan.send("work")
-val item = chan.receiveTimeout(1000) // null rather than blocking forever
+val chan: Concurrent.Channel[String] = Concurrent::channel(16)   // bounded on purpose
+chan.send("work")                   // chan.send(42) is a compile error
+val item = chan.receiveTimeout(1000) // a String?, null rather than blocking forever
 ```
 
 Prefer `withLock` to `acquire`/`release`: a body that throws between a manual pair leaks
@@ -2714,7 +2732,9 @@ Full API:
 - `lock.acquire()` / `lock.release()` - the manual pair `withLock` exists to avoid
 - `lock.tryAcquire()` - takes the lock only if it is free; returns whether it was taken
 - `lock.isHeld()` - whether the lock is currently held
-- `Concurrent::channel(capacity)`
+- `Concurrent::channel(capacity)` - a `Channel[T]`; name `T` with the declared type
+  (`val c: Concurrent.Channel[String] = ...`) or `Concurrent::channel[String](capacity)`.
+  Left unnamed, the channel takes any value and `receive()` gives an `Object`
 - `chan.send(item)` / `chan.trySend(item)` - blocks while full vs. returns false instead
 - `chan.receive()` / `chan.receiveTimeout(timeoutMillis)` - blocks until something arrives
   (null once the channel is closed and drained) vs. returns null after the timeout

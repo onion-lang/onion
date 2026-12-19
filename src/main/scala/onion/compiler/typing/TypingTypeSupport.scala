@@ -110,7 +110,7 @@ final class TypingTypeSupport(private val typing: Typing) {
     }
     if (typeNode.location != null && spelled(typeNode.desc))
       typing.warningReporter_.report(WarningCategory.FunctionTypeSpelling, typeNode.location,
-        s"`${typeNode.desc}` is the same type as `${arrow(typeNode.desc)}`; write the arrow form (`onion migrate` rewrites it)")
+        onion.compiler.toolbox.Message("warning.W0033", typeNode.desc.toString, arrow(typeNode.desc).toString))
   }
 
   def mapFrom(typeNode: AST.TypeNode, mapper: NameResolver, banRaw: Boolean): Option[Type] = {
@@ -119,6 +119,7 @@ final class TypingTypeSupport(private val typing: Typing) {
       typing.report(CLASS_NOT_FOUND, typeNode, typeNode.desc.toString, mapper.getCandidateClassNames(typeNode.desc))
       None
     } else {
+      mapper.inaccessibleNested(mappedType).foreach(hidden => typing.report(CLASS_NOT_ACCESSIBLE, typeNode, hidden, mapper.ownerClass))
       validateTypeApplication(typeNode, mappedType)
       warnFunctionTypeSpelling(typeNode)
       if (banRaw) reportRawTypes(typeNode, typeNode.desc, mapper)

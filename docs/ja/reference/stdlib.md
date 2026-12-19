@@ -324,6 +324,8 @@ val c1: Double = OnionMath::clamp(15.0, 0.0, 10.0)  // 10.0
 val c2: Int = OnionMath::clampInt(-5, 0, 10)        // 0
 ```
 
+上下限が逆（`min > max`）のときは `IllegalArgumentException` を投げます。
+
 ### OnionMath::hypot
 
 オーバーフロー・アンダーフローを避けた斜辺の長さ：
@@ -635,6 +637,22 @@ Scalars::coerce("Int", [1, 2], null, "port")      // defect: expected Int, found
 `read` と `coerce` はどちらもコンパイラ自身のスカラー変換テーブルと同じタグの語彙を
 使うため、`shape`/`from re"..."` による導出と `Scalars` を直接使う手書きコードは、
 同じ方法で defect を報告します。
+
+### Scalars::isStrictDecimal と Scalars::integral
+
+`read` と `coerce` の土台になっている 2 つの検査です。
+
+```onion
+Scalars::isStrictDecimal("1.5e3")   // true: 符号、数字、小数部、指数部
+Scalars::isStrictDecimal("NaN")     // false。"Infinity"、"1.5f"、"0x1p3" も同じです
+Scalars::integral(42, 0L, 255L)     // 42
+Scalars::integral(42.5, 0L, 255L)   // null: 整数ではありません
+Scalars::integral(300, 0L, 255L)    // null: 範囲の外です
+```
+
+- `isStrictDecimal(text)`: 通常の 10 進数か指数表記の数なら true です。`null` は false です。
+- `integral(n, min, max)`: `n` が `[min, max]` に収まる整数なら `Long` として返します。
+  そうでなければ `null` です。数が桁あふれや切り捨てで別の数になることはありません。
 
 ## 関数インターフェース
 
@@ -1222,7 +1240,7 @@ record Point(x: Int, y: Int)
 Json::stringify(new Point(1, 2))                        // {"x":1,"y":2}
 
 // Set や Java の配列も、反復順の JSON 配列になる
-Json::stringify(Colls::toList(args))                    // ["a","b"]。Json::stringify(args) も同じ
+Json::stringify(args.toList)                            // ["a","b"]。Json::stringify(args) も同じ
 ```
 
 `getString` / `getInt` / `getLong` / `getDouble` / `getFloat` / `getBoolean` / `getShort` / `getByte` でキーから型別に取得します（見つからない・型不一致のときは null）。
@@ -2195,8 +2213,8 @@ Cli::kebab("makeSample")                // "make-sample": usage に表示する�
 Colls::listOf("a", "b", "c")            // 不変の List
 Colls::mutableListOf(1, 2, 3)           // ArrayList
 Colls::range(0, 5)                      // List [0,1,2,3,4]
-Colls::rangeWithStep(0, 10, 2)          // List [0,2,4,6,8]
-Colls::sortedBy(people) { p -> p.age() }
+(0..<10).step(2)                        // [0,2,4,6,8]: Colls::rangeWithStep の代わりに範囲と step で書く
+people.sortedBy { p -> p.age() }        // 年齢の昇順に並べた新しい List
 // map/filter/reduce/fold のパイプラインは List/Iterable/配列の拡張メソッド:
 // xs.map { x -> x * 2 }.filter { x -> x > 0 }
 ```
@@ -2263,7 +2281,7 @@ xs.isEmpty()                      // 要素が1つもなければ true
 xs.size()                         // 要素数
 m.get("key")                      // "key" に対応する値、なければ null
 m.containsKey("key")              // "key" というエントリがあれば true
-Colls::toList(args)               // Java配列（例: main の String[]）を List に変換
+args.toList                       // Java配列（例: main の String[]）を List に変換
 ```
 
 `contains`・`isEmpty`・`size`・`get`・`containsKey` は `List`/`Set`/`Map` 自体のインスタンス
@@ -2770,9 +2788,9 @@ hits.increment()
 val lock = Concurrent::lock()
 lock.withLock { /* … */ }         // 本体が例外を投げても解放される
 
-val chan = Concurrent::channel(16)   // 意図的に上限つき
-chan.send("work")
-val item = chan.receiveTimeout(1000) // 永久にブロックせず null を返す
+val chan: Concurrent.Channel[String] = Concurrent::channel(16)   // 意図的に上限つき
+chan.send("work")                   // chan.send(42) はコンパイルエラー
+val item = chan.receiveTimeout(1000) // String?。永久にブロックせず null を返す
 ```
 
 `acquire`/`release` の手動ペアより `withLock` を使ってください。ペアの間で例外が投げられると
@@ -2791,7 +2809,9 @@ API 一覧:
 - `lock.acquire()` / `lock.release()` - `withLock` が避けるための手動ペア
 - `lock.tryAcquire()` - ロックが空いているときだけ取得する。取得できたかを返す
 - `lock.isHeld()` - ロックが現在保持されているか
-- `Concurrent::channel(capacity)`
+- `Concurrent::channel(capacity)` - `Channel[T]` を返します。`T` は宣言型
+  (`val c: Concurrent.Channel[String] = ...`) か `Concurrent::channel[String](capacity)` で指定します。
+  指定しないと任意の値を受け付け、`receive()` は `Object` を返します
 - `chan.send(item)` / `chan.trySend(item)` - 満杯ならブロック / 満杯なら false を返す
 - `chan.receive()` / `chan.receiveTimeout(timeoutMillis)` - 何か届くまでブロック
   (クローズ済みで空になったら null) / タイムアウト後は null を返す

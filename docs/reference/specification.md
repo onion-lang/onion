@@ -218,6 +218,28 @@ Methods with bodies compile to JVM default methods. `sealed interface`
 restricts implementations to the compilation unit and enables
 exhaustiveness checking in `select`.
 
+### Nested Types
+
+A class, record or enum body may declare `class`, `record`, `interface` and
+`enum` types, in any access section:
+
+```onion
+class Parser {
+public:
+  record Result(n: Int)
+  static def run(): Result = new Result(1)
+}
+val r: Parser.Result = Parser::run()
+```
+
+A nested type is static: it holds no instance of its host and does not see
+the host's type parameters. Inside the host (and inside the types nested in
+it) its simple name resolves first; outside it is `Host.Name`. It compiles
+to the member class `Host$Name`. A nested type written in a `private:`
+section, or before the first section, is named only inside the outermost
+type that encloses it (E0015). The cases of a nested `case` enum are nested
+in the same host as the enum. An interface body declares no types.
+
 ### Records
 
 ```onion
@@ -301,7 +323,7 @@ record Person(name: String, age: Int) {
 ```
 
 Here the component names are the document keys. A missing key is a defect
-(`derive!(Json)` builds a record with a `null` non-nullable field instead), a
+(`derive!(Json)`'s `fromJson` returns `null` for the whole record instead), a
 wrongly-typed value is a defect, and a malformed document reports the line it
 failed on — the position `Json.JsonParseException` carries and the `derive!`
 path discards. An unrecognised format name is **E0076**.
@@ -387,7 +409,9 @@ in the stdlib — the macro itself does not change.
 `from-R?` methods return `null` on parse failure or a type-conversion error;
 they never throw. `to-R` methods produce a well-formed string, except that `toYaml`
 throws `IllegalArgumentException` for a NaN or infinite component, which YAML cannot read back.
-Round-trips hold for scalar components: `fromJson(toJson(v)) == v`.
+`toJson` does not throw there: it writes `null` for that component, and `fromJson` of the
+result returns `null`. Round-trips hold for scalar components with finite values:
+`fromJson(toJson(v)) == v`.
 
 Supported component types are the eight scalar primitives: `String`, `Int`,
 `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`. A component of any

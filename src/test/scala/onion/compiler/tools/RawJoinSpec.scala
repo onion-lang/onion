@@ -73,7 +73,7 @@ class RawJoinSpec extends AbstractShellSpec {
           |val same: Option[Int] = if 1 > 2 { Option::some(4) } else { tail }
           |def main(args: String[]): String = show(x) + " " + o + " " + x.isDefined() + " " + same
           |""".stripMargin, "RawJoinOk.on")
-      assert(Shell.Success("Some[value=str] Some[value=str] true None[]") == r)
+      assert(Shell.Success("Some(value=str) Some(value=str) true None()") == r)
     }
   }
 

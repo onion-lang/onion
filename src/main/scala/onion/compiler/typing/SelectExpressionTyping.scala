@@ -324,7 +324,7 @@ final class SelectExpressionTyping(
       if (node.elseBlock == null && isExhaustive && resultVar != null) {
         // For exhaustive patterns, add unreachable fallback to satisfy JVM verifier
         // Set resultVar to a default value (this code should never execute)
-        new ExpressionActionStatement(new SetLocal(resultVar, body.defaultValue(resultType)))
+        new VerifierResultInit(new SetLocal(resultVar, body.defaultValue(resultType)))
       } else if (node.elseBlock == null) {
         null
       } else if (resultVar == null) {
@@ -441,7 +441,7 @@ final class SelectExpressionTyping(
     // so the result slot is given a definite value up front when any case is guarded.
     val resultInit: Seq[ActionStatement] =
       if (resultVar != null && caseBindingData.exists(_._3.exists(_.guardTerm != null)))
-        Seq(new ExpressionActionStatement(new SetLocal(resultVar, body.defaultValue(resultType))))
+        Seq(new VerifierResultInit(new SetLocal(resultVar, body.defaultValue(resultType))))
       else Nil
     val statement = new StatementBlock(condition.location, (init +: resultInit :+ branches)*)
 

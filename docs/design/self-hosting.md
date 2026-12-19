@@ -1,0 +1,140 @@
+# Self-hosting — plan and findings
+
+Status: **in progress.** Steps 1 and 3 are done. Step 2 continues. Step 4 has its first part: the scanner.
+
+The goal is to write more of Onion in Onion: first the standard library, then the
+compiler itself.
+
+## Where we are
+
+| Part | Written in | Size |
+|---|---|---|
+| Compiler | Scala | about 72,000 lines |
+| Standard library | Java | about 14,400 lines |
+| Standard library | Onion | `Format`, `Stats`, `Hash`, `Text`, `Assert`, `OnionMath`, `Codec`, `Scalars`, `Strings`, the prelude, `Fraction`, `Vec2` |
+| Compiler | Onion | the scanner (`OnionScanner.on`, about 900 lines) |
+
+The build already has the hook this needs: it compiles `src/main/onion` with the compiler
+it has just built and ships the class files in `onion.jar`.
+
+## Plan
+
+1. **Pilot port and gap list.** Rewrite two small pure classes in Onion, with the same
+   public API and the same tests. Record what could not be written. *(Done: this page.)*
+2. **Port the standard library in stages.** Pure classes first (`Hash`, `Text`, `Assert` and
+   `OnionMath` are done; then `Scalars`, `Strings`, `Colls`), then the ones that wrap I/O.
+   Fix the compiler gaps the ports find. *(In progress: see step 2 findings.)*
+3. **Design the bootstrap (RFC).** A compiler part written in Onion needs an earlier
+   compiler to build it. Decide the stages: a released `onion.jar` as stage 0, and a check
+   that stage 1 and stage 2 produce the same output. *(Decided:
+   [self-hosting-bootstrap.md](self-hosting-bootstrap.md).)*
+4. **Write the first compiler part in Onion.** The lexer is the first candidate: it has
+   few dependencies, and a differential test can compare its tokens with the Scala lexer's.
+   *(Done for the scanner: see step 4 findings.)*
+
+## Step 1 findings
+
+`onion.Format` and `onion.Stats` are now `src/main/onion/onion/Format.on` and `Stats.on`.
+
+**What worked without a compiler change**
+
+- The public JVM signatures are identical to the Java classes', checked with `javap`:
+  `public final class`, a private constructor, `public static` methods, generic bounds.
+- `static def sum[T: Numeric](nums: Iterable[T]): T` compiles to the same
+  `sum(Iterable, Numeric)` the Java class declared by hand with `@Dictionary`.
+- Java varargs (`String::format`), `StringBuilder` overloads, `Char` comparisons, unsigned
+  `Long` arithmetic and `select` on a `Long` all behave as in Java.
+- Every existing test passes unchanged, apart from the two source scans below.
+
+**Gaps found**
+
+| # | Gap | Effect | Workaround used |
+|---|---|---|---|
+| 1 | The compiler cannot name an Onion-written class at its own compile time (`classOf[onion.Stats]`). | The Scala build runs before the Onion build. | Look the class up by name at run time. Solved in step 3: the stage 0 build lets Scala and Java name the class directly. |
+| 2 | A context-bound method emits a helper, `sum$default$2$onion$Stats`, that is public and not marked synthetic. | Java reflection and Java callers see it as a member. | Fixed later: the helper is now synthetic. |
+| 3 | The effect table needs a hand-written row for an Onion-written class. | The effects could be inferred from the source instead. | Keep the `onion.Format#*=pure` rows. |
+| 4 | Tests located stdlib classes by scanning `src/main/java/onion/*.java`. | A ported class looked deleted. | The scan now also reads `src/main/onion/onion/*.on` with `module onion`. |
+
+**Speed**
+
+No measurable difference. Measured on the same JVM, after warm-up, with the Java and
+Onion class files swapped on the classpath:
+
+| Workload | Java | Onion |
+|---|---|---|
+| `Format::integer` + `bytes` + `duration`, 300,000 rounds | about 172 ms | about 180 ms |
+| `Stats::average` + `median` + `stddev` + `sum` on 1,000 `Int`s, 20,000 rounds | about 306 ms | about 296 ms |
+
+## Step 2 findings
+
+`onion.Hash`, `onion.Text`, `onion.Assert` and `onion.OnionMath` are now Onion sources.
+Their output is byte-identical to the Java classes' on a differential script, error messages included.
+
+**Porting order**
+
+At the time, a Java class could not call an Onion-written class: `javac` ran before the
+Onion build. `Codec` was written and passed the same differential test, but had to wait:
+`Http.decodeUrl` calls `Codec.urlDecode`. Step 3 removed the limit, and `Codec` moved with it.
+
+**Gaps found**
+
+| # | Gap | Effect | Workaround used |
+|---|---|---|---|
+| 5 | A null check does not narrow a `var`: after `if common == null { ... } else { common.length() }` the else branch is still E0070. | Java code that starts a local at `null` and fills it in a loop does not port line for line. | A non-null `var` plus a `Boolean` flag. |
+| 6 | `type` is a reserved word. | `val type = ...` is a syntax error; the hint names the backtick escape. | Renamed the local. |
+| 7 | Overload resolution picks an inaccessible member: `new AssertionError(message)` chooses the private `AssertionError(String)` and fails with E0013. | Java skips the private constructor and takes the public `AssertionError(Object)`. | Fixed later: `new` resolves among accessible constructors first, as a method call does. |
+| 8 | A class cannot be declared inside a class. | `Args` (its result type is `Args.Parsed`) and other classes with nested types cannot keep their JVM names. | Not ported yet. Fixed later: a class, record or enum body may declare types; usable once the stage 0 pin has it. |
+| 9 | The runtime error report took a standard-library frame for the user's own when its file was `.on`. | A failed `Assert::isTrue` was reported at a line of `Assert.on`. | Fixed here: `onion.*` frames are never the user's. |
+| 10 | A parameter typed `String` warns on a literal `null` (W0012); the Java class took it silently. | `Codec::base64Encode(null)` started to warn after the port. | Declare a parameter that handles `null` as `T?`. A nullable variable is then accepted too, which the Java class refused (E0005). |
+| 11 | A method whose first parameter is `T?` was not offered as a method on `T`. | `"x".base64Encode()` stopped compiling once the parameter became `String?`. | Fixed here: the receiver is matched against `T`. |
+| 12 | A `T?` value cannot be passed to a Java parameter, even one that takes `null`. | `Defect::at(origin, ...)` with a `null` origin does not port as written. | `origin as Origin`: the cast checks nothing at run time. |
+| 13 | No package-private members: `internal` compiles to a public JVM member, and Onion cannot call a package-private Java method. | `Scalars::integral` and `isStrictDecimal`, shared inside the library, had to become public. `Strings` calls the public `Regex::split` instead of the shared helper. | The two are now documented public methods. |
+| 14 | No wildcard types. | `join(List<?>, String)` cannot be written. | `join[T](parts: List[T]?, ...)`: the same erased signature. |
+
+**What worked without a compiler change**
+
+- `static val` in a class compiles to a `static final` field, public or private by its section.
+- Overloads by arity, and `Object?` parameters that accept `null`.
+- `foreach b: Byte in bytes`, shifts and masks on a `Byte`, `new Int[n]`, and Java's
+  `String[]` results (`split`) in `foreach`.
+- A nested Java class's static members: `Character.UnicodeScript::of(cp)`.
+- `try`/`catch` that rethrows with a cause.
+
+## Step 4 findings
+
+The scanner is now `src/main/onion/onion/compiler/parser/OnionScanner.on`. `OnionLexer`
+(Scala) keeps only the lexical state the generated parser switches, and asks the scanner
+for each token.
+
+| Check | Result |
+|---|---|
+| Same tokens as the Scala scanner it replaced | 626,442 inputs, 48.8 million tokens, no difference: every `.on` file in the repository, 12 mutations of each (cuts, insertions, unicode escapes), 200,000 random strings; kinds, images, positions and comment chains, in both lexical states |
+| Speed | the same: about 2.9 s for 61 million tokens, either way |
+| Stage 0 | 0.170.0 compiles it; the class file is identical to stage 1's |
+
+**How it stays buildable**
+
+- **Token kinds are looked up by image when the class loads** (`<ID>`, `"+="`), never
+  named as constants. Stage 0 compiles the file against the *released* parser classes; a
+  constant would be read from the wrong table. A new token needs one more lookup line.
+- **The stage 1 step runs the stage 0 scanner.** The compiler just built has no scanner of
+  its own until stage 1 has compiled one, so it lexes `src/main/onion` with the class
+  stage 0 produced. The stage 1 = stage 2 test is what catches a pinned compiler that
+  miscompiled it.
+
+**Gaps found**
+
+| # | Gap | Effect | Workaround used |
+|---|---|---|---|
+| 15 | No ragged array: `new Int[n][]` is a syntax error (`new Int[2][3]` works). | The keyword buckets, of different lengths, could not be `Int[][]`. | One flat `Int[]`: each bucket is a count and its entries. Fixed later: `new Int[n][]` compiles; the scanner can use it once the stage 0 pin has the fix. |
+| 16 | No local `def` inside a method (a lambda value works, and may assign the method's locals). | The unicode-escape decoder's two helper functions do not port as written. | Private methods over fields (`dLine`, `dColumn`, ...), to keep the loop free of closures. |
+| 17 | A backslash-`u` in a comment is decoded as a unicode escape, as in Java. | A comment that spells the escape breaks the file. | Reworded the comment. |
+| 18 | A class cannot read a package-private Java field. | `curLexState` of the generated token manager is one, so the subclass stays in Scala. | `OnionLexer` passes the state in. |
+
+**What worked without a compiler change**
+
+- `Char[]` scanning with `chars[i]`, char comparisons and `c - '0'` arithmetic.
+- `select c { case '+': ... }` over a `Char`, with `return` in each arm.
+- `static val` tables filled by private static methods, in declaration order.
+- Reading and writing the public fields of a Java object (`t.beginLine = ...`).
+

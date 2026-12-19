@@ -18,6 +18,25 @@ object AST {
   /** The closure parameter of the `bind` made from a bare statement of a do block. */
   val DoStatementParameter = "_unused"
   val M_DO_BINDING = 65536  // A local `val` the rewriter makes from a do-block bind; it warns as the bind's parameter would
+  /**
+   * A type declared in a class, record or enum body, as the parser hoists it to the top level:
+   * named `Host$Name`, with the access of the section it was written in kept in its modifiers
+   * (`Modifier.nestedIn`).
+   */
+  def nestedType(declaration: TypeDeclaration, host: String, access: Int): TypeDeclaration =
+    renamed(declaration, host + "$" + declaration.name, declaration.modifiers | Modifier.nestedIn(access))
+
+  /** The same declaration under another name. */
+  def renamed(declaration: TypeDeclaration, name: String): TypeDeclaration =
+    renamed(declaration, name, declaration.modifiers)
+
+  private def renamed(declaration: TypeDeclaration, name: String, modifiers: Int): TypeDeclaration =
+    declaration match {
+      case d: ClassDeclaration => d.copy(name = name, modifiers = modifiers)
+      case d: RecordDeclaration => d.copy(name = name, modifiers = modifiers)
+      case d: InterfaceDeclaration => d.copy(name = name, modifiers = modifiers)
+      case d: EnumDeclaration => d.copy(name = name, modifiers = modifiers)
+    }
   def hasModifier(bitFlags: Int, modifier: Int): Boolean = (bitFlags & modifier) != 0
   def append[A](buffer: scala.collection.mutable.Buffer[A], element: A): Unit = {
     buffer += element

@@ -15,7 +15,8 @@ private[compiler] final class MethodCallReportingSupport(
     argTypes: Array[Type],
     isUnqualifiedCall: Boolean = false,
     extensionReceiverHint: ObjectType = null,
-    calledStatically: Boolean = false
+    calledStatically: Boolean = false,
+    argDisplay: String = null
   ): Unit = {
     // `R::x()` where the clause `shape x = ...` clashed with component `x`: E0026 at the
     // clause already says what to rename, and the call is fixed by that rename (#2531).
@@ -58,6 +59,19 @@ private[compiler] final class MethodCallReportingSupport(
         item.getName == "onion.OnionMath" && item.importsMethod("randomInt")
       })
     )
+    // Same-named methods the call site cannot access (a private helper such as Db's
+    // `open(String, Properties)`): the `available:` hint must not offer them (#3564).
+    val inaccessibleSameName: java.util.Set[AnyRef] = {
+      val set = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap[AnyRef, java.lang.Boolean]())
+      targetType match {
+        case obj: ObjectType =>
+          obj.methods.filter(_.name == name).foreach { m =>
+            if (!MemberAccess.isMemberAccessible(m, bodyContext.definition)) set.add(m)
+          }
+        case _ =>
+      }
+      set
+    }
     // `x <- 42` in a do block: the rewriter's `bind`/`map` is not found on the right side's type;
     // a bare `42` statement: the same for the rewriter's statement `bind` (#3124).
     val doBindValueHint: AnyRef =
@@ -66,7 +80,25 @@ private[compiler] final class MethodCallReportingSupport(
       else null
     // One code for a non-monad do step, whatever its type (#3411).
     if (doBindValueHint != null) bodyContext.report(DO_STEP_NOT_MONAD, node, targetType, doBindValueHint)
-    else bodyContext.report(METHOD_NOT_FOUND, node, targetType, name, argTypes, java.lang.Boolean.valueOf(isUnqualifiedCall), extensionReceiverHint, inaccessibleFieldNamed, java.lang.Boolean.valueOf(calledStatically), enclosingStaticOwner, hexDigitBHint, randomIntMigrates, null)
+    else bodyContext.report(METHOD_NOT_FOUND, node, targetType, name, argTypes, java.lang.Boolean.valueOf(isUnqualifiedCall), extensionReceiverHint, inaccessibleFieldNamed, java.lang.Boolean.valueOf(calledStatically), enclosingStaticOwner, hexDigitBHint, randomIntMigrates, argDisplay, inaccessibleSameName)
+  }
+
+  /** The argument list E0005 prints for a call whose arguments were not all typed (a lambda or
+   *  named argument): a lambda shows as `<lambda>`, a named one as `name = ...`, a typed one by
+   *  its type and anything else as `?`, so `xs.sortBy { x -> x }` no longer reads as
+   *  `sortBy()` (#3538). */
+  private[typing] def untypedArgumentDisplay(
+    args: List[AST.Expression],
+    pretyped: java.util.IdentityHashMap[AST.Expression, Term]
+  ): String = {
+    def show(e: AST.Expression): String = e match {
+      case _: AST.ClosureExpression => "<lambda>"
+      case AST.NamedArgument(_, n, v) => s"$n = ${show(v)}"
+      case other =>
+        val t = if (pretyped == null) null else pretyped.get(other)
+        if (t != null && t.`type` != null) onion.compiler.toolbox.TypeFormatting.sourceForm(t.`type`) else "?"
+    }
+    args.map(show).mkString(", ")
   }
 
   /** The `bind`/`map` the rewriter makes from `x <- e` (or the final `map` before `yield`) of a `do[M]` block. */

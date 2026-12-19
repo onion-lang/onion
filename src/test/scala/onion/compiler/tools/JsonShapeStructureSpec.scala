@@ -380,4 +380,22 @@ class JsonShapeStructureSpec extends AbstractShellSpec {
       }
     }
   }
+  describe("a top-level value that is not an object (#3581)") {
+    it("reports one 'expected object' defect, not every component absent") {
+      val r = run(
+        """    var out = ""
+          |    foreach t: String in ["[1,2]", "5", "\"s\"", "null"] {
+          |      foreach d: Defect in Summary::doc().parse(t).defects() { out = out + d.path() + "|" + d.expected() + "|" + d.actual() + "\n" }
+          |    }
+          |    return out
+          |""".stripMargin, "String")
+      val expected = Seq(
+        "|object|an array",
+        "|object|5",
+        "|object|\"s\"",
+        "|object|null"
+      ).mkString("", "\n", "\n")
+      assert(Shell.Success(expected) == r)
+    }
+  }
 }

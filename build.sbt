@@ -7,6 +7,28 @@ import java.util.jar.{Attributes, Manifest}
 
 lazy val onion = (project in file(".")).settings(onionSettings, publishingSettings)
 
+// ---- stage 0 --------------------------------------------------------------------
+//
+// The Onion sources under src/main/onion are compiled twice (docs/design/self-hosting-bootstrap.md):
+//   stage 0: by a released compiler, pinned here, BEFORE Scala and Java are compiled, so
+//            both can call a class written in Onion like any other class file;
+//   stage 1: by the compiler this build has just built; this is what onion.jar ships.
+// So an Onion source in the build may only use what the pinned release can compile.
+// Bump the pin after a release (docs/RELEASING.md).
+val stage0Version = "0.170.0"
+
+// Exists only to resolve the pinned compiler and its dependencies; it has no sources and
+// the root project neither aggregates nor depends on it.
+lazy val stage0 = (project in file("bootstrap/stage0")).settings(
+  name := "onion-stage0",
+  scalaVersion := "3.3.7",
+  autoScalaLibrary := false,
+  libraryDependencies += "org.onion-lang" % "onion" % stage0Version
+)
+
+@transient
+lazy val stage0Classes = taskKey[File]("Compiles src/main/onion with the pinned released compiler")
+
 @transient
 lazy val dist = taskKey[Unit]("Builds a runnable distribution under target/dist")
 
@@ -172,6 +194,46 @@ lazy val onionSettings = Seq(
     "junit" % "junit" % "4.7" % "test",
     "org.scalatest" %% "scalatest" % "3.2.19" % "test"
   ),
+  stage0Classes := {
+    val conv = fileConverter.value
+    val cp = (stage0 / Compile / externalDependencyClasspath).value.map(_.data).map(conv.toPath).map(_.toFile)
+    val sources = ((baseDirectory.value / "src" / "main" / "onion") ** "*.on").get().sortBy(_.getAbsolutePath)
+    val out = target.value / "stage0-classes"
+    val stamp = target.value / "stage0-classes.stamp"
+    val s = streams.value
+    // Rerun only when a source, or the pin, changed.
+    val key = stage0Version + "\n" + sources.map(f => f.getAbsolutePath + " " + Hash.toHex(Hash(f))).mkString("\n")
+    if (!(out.exists && stamp.exists && IO.read(stamp) == key)) {
+      IO.delete(out)
+      IO.createDirectory(out)
+      if (sources.nonEmpty) {
+        s.log.info(s"stage 0: compiling ${sources.size} Onion sources with onion $stage0Version")
+        val exit = Fork.java(
+          ForkOptions().withOutputStrategy(OutputStrategy.LoggedOutput(s.log)),
+          "-cp" :: Path.makeString(cp) ::
+          "onion.tools.CompilerFrontend" :: "-d" :: out.getAbsolutePath :: sources.map(_.getAbsolutePath).toList
+        )
+        if (exit != 0) sys.error(
+          s"stage 0 failed: onion $stage0Version cannot compile src/main/onion. " +
+          "A source there may only use what that release supports (docs/design/self-hosting-bootstrap.md).")
+      }
+      IO.write(stamp, key)
+    }
+    out
+  },
+  // Scala and Java compile against the stage 0 classes; nothing that runs or ships sees
+  // them: at run time, in tests and in the jars the stage 1 classes take their place.
+  Compile / unmanagedClasspath += Attributed.blank(fileConverter.value.toVirtualFile(stage0Classes.value.toPath): xsbti.HashedVirtualFileRef),
+  Runtime / unmanagedClasspath := {
+    val conv = fileConverter.value
+    val dir = (target.value / "stage0-classes").toPath
+    (Runtime / unmanagedClasspath).value.filterNot(a => conv.toPath(a.data) == dir)
+  },
+  Test / unmanagedClasspath := {
+    val conv = fileConverter.value
+    val dir = (target.value / "stage0-classes").toPath
+    (Test / unmanagedClasspath).value.filterNot(a => conv.toPath(a.data) == dir)
+  },
   Compile / sourceGenerators += Def.task {
     val cp = (Compile / externalDependencyClasspath).value
     val dir = (Compile / sourceManaged).value
@@ -187,9 +249,10 @@ lazy val onionSettings = Seq(
       (dir / "java" ** "*.java").get()
     }
   }.taskValue,
-  // The prelude: Onion source under src/main/onion, compiled by the compiler this build
-  // has just compiled, and shipped as class files in onion.jar. The compiler finds the
-  // classes on its own classpath and offers their `extension` methods to every program.
+  // The prelude and the standard-library classes written in Onion: Onion source under
+  // src/main/onion, compiled by the compiler this build has just compiled, and shipped as
+  // class files in onion.jar. The compiler finds the classes on its own classpath and
+  // offers the prelude's `extension` methods to every program.
   Compile / resourceGenerators += Def.task {
     val analysis = (Compile / compile).value
     val classes = (Compile / classDirectory).value
@@ -198,7 +261,7 @@ lazy val onionSettings = Seq(
     val sources = ((baseDirectory.value / "src" / "main" / "onion") ** "*.on").get()
     val out = (Compile / resourceManaged).value
     val s = streams.value
-    IO.delete(out / "onion" / "prelude")
+    IO.delete((out ** "*.class").get())
     IO.createDirectory(out)
     if (sources.nonEmpty) {
       val exit = Fork.java(

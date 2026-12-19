@@ -154,7 +154,12 @@ final class ConstructionTyping(
       bodyContext.report(INCOMPATIBLE_TYPE, untypedArgs(badIndex), BasicType.INT, sizes(badIndex).`type`)
       return None
     }
-    val resultType = typing.loadArray(typeRefOpt.get, sizes.length)
+    // `new Int[n][]`: the parser hands the trailing empty dimensions over as an
+    // array element type; an array type is flat (component + dimension count).
+    val resultType = typeRefOpt.get match {
+      case element: ArrayType => typing.loadArray(element.component, element.dimension + sizes.length)
+      case element => typing.loadArray(element, sizes.length)
+    }
     Some(new NewArray(resultType, sizes))
   }
 
@@ -570,9 +575,21 @@ final class ConstructionTyping(
     }
     // With overloads, prefer the ones that check accepts: Java picks `this(Object)` for a
     // `List[Number]` when the other overload takes `List[T]`.
-    val constructors0 = ownViewAccepts(
+    val constructors00 = ownViewAccepts(
       typeRef.findConstructor(parameters0, (c: TypedAST.ConstructorRef) => typeVariableSlotsFit(c, parameters0)),
       parameters0)
+    // The most specific constructor can be one `new` may not name: `new AssertionError("m")`
+    // finds the private AssertionError(String). Java resolves among accessible members only,
+    // so retry among those, as a method call does (#2818); with none, the E0013 below stays.
+    val constructors0 =
+      if (constructors00.nonEmpty &&
+          constructors00.exists(c => !MemberAccess.isConstructorAccessibleByNew(c, bodyContext.definition))) {
+        val accessible = ownViewAccepts(
+          typeRef.findConstructor(parameters0, (c: TypedAST.ConstructorRef) =>
+            MemberAccess.isConstructorAccessibleByNew(c, bodyContext.definition) && typeVariableSlotsFit(c, parameters0)),
+          parameters0).filter(c => MemberAccess.isConstructorAccessibleByNew(c, bodyContext.definition))
+        if (accessible.nonEmpty) accessible else constructors00
+      } else constructors00
     // Exact matching is substitution-blind (an applied Pair[String, Integer]
     // still exposes (A, B)): retry against the substituted signatures with
     // boxing so 'new Pair[String, Integer]("x", 42)' boxes 42
@@ -1104,6 +1121,8 @@ final class ConstructionTyping(
     * Used to disambiguate constructor overloads at a closure argument position
     * (e.g. Thread(Runnable) vs Thread(String) for `new Thread(() -> ...)`). */
   private def closureCanTarget(formal: Type, arity: Int): Boolean = formal match {
+    // A nullable function type `F?` takes a lambda as `F` does (#3514, as #3318 for methods).
+    case n: NullableType => closureCanTarget(n.innerType, arity)
     case target: ClassType =>
       val name = (target match { case a: AppliedClassType => a.raw; case _ => target }).name
       val ct = FunctionalInterfaces.functionalView(target)

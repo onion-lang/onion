@@ -186,6 +186,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 - `Args` - コマンドライン引数のパース
 - `Cli` - auto-CLI を支える低レベルランタイム（spec文字列のパース、型変換、usage テキスト生成）
 - `Colls` - コレクションのファクトリとパイプライン (map/filter/fold、chunked/windowed、sumBy/maxBy)
+- `Format`、`Stats`、`Hash`、`Text`、`Assert`、`OnionMath`、`Codec`、`Scalars`、`Strings` も Onion で書かれています（`src/main/onion/onion/*.on`、`module onion`）。ビルドはまず、固定したリリース済みコンパイラでこれらをコンパイルします（stage 0、`build.sbt` の `stage0Version`）。そのため Java と Scala から普通のクラスとして呼べます。こうしたソースで使えるのは、そのリリースがコンパイルできる機能だけです。呼べる Java のライブラリも、そのリリースにあるメソッドだけです。計画: `docs/design/self-hosting.md`
 - `Iterable`、`Map`、`Set` のメソッドと、`List` の `sort`/`groupBy`/`countBy` は Onion で書かれています: `src/main/onion/onion/prelude/Prelude.on`（`Iterables`、`Maps`、`Sets` の代わりです）
 - `Text` - コンソール向けテキストレイアウト (wrap、indent、テーブル整形)
 - `OnionMath` - 双曲線三角関数、安全な丸め/クランプ、範囲付き乱数整数
@@ -322,7 +323,7 @@ Co-Authored-By: ...
   - `TailCallOptimization.scala` - 末尾再帰 → ループ変換
   - `MutualRecursionOptimization.scala` - `@TailRecursive` 相互再帰グループ → ステートマシン
 - **パーサー文法**: `grammar/JJOnionParser.jj`
-- **ランタイムライブラリ**: `src/main/java/onion/` (Javaインターフェース)
+- **ランタイムライブラリ**: `src/main/java/onion/` (Java)、`src/main/onion/onion/` (Onion)
 - **Batteries（オプションライブラリ）**: `batteries/` (例: `batteries/llm/`)
 - **ツール (CLI)**: `src/main/scala/onion/tools/`
 - **テスト**: `src/test/scala/onion/compiler/tools/`
@@ -583,6 +584,7 @@ try {
 | `case class Point(x: Int, y: Int)`（Scala風） | `record Point(x: Int, y: Int)` - 同じ考え方で、コンポーネントリストに`val`/`var`は書かない |
 | `point.x` でレコードフィールド | `point.x()` - レコードフィールドはメソッド（括弧必要） |
 | `point.copy(y=9)` は未サポート？ | ✓ 正しい - 名前付き部分コピー、`copy()`によるクローン、位置引数のコピーいずれも動作する |
+| 補助的な型を別のトップレベルクラスにする（または Java の `static class Inner`） | `class Parser { public: record Result(n: Int); enum Mode { STRICT, LOOSE } }` - クラス・レコード・enum の本体の中で `class`/`record`/`interface`/`enum` を宣言できます。ホストの中では `Result`、外では `Parser.Result`（JVM 上は `Parser$Result`）。常に static で、外側のインスタンスもホストの型パラメータも持ちません。`private:` セクション（または最初のセクションより前）の型は、最も外側の型の中でだけ名前を書けます（E0015）。インターフェースの本体では書けません |
 | メソッドを持つレコード？ | `record Fraction(num: Int, den: Int) { public: def plus(o: Fraction): Fraction = ...; static def of(...) ... }` - レコードは `{ access-section* }` 本体（インスタンス/静的/演算子メソッド、privateヘルパー）を持てる。メソッドからは生成されたアクセサが見える。ジェネリックなインターフェースを実装するジェネリックレコードでも動作する（`record Foo[T](v: T) conforms Bar[T]`） |
 | `enum Planet(mass: Double) { MERCURY(3.3) }` | ✓ 正しい - データを持つenum。`mass()` アクセサ、`values()`/`valueOf()` が使える |
 | ADT（直和型）のenum？ | `enum Shape { case Circle(radius: Double); case Square(side: Double); case Origin; public: def area(): Double = select this { case c is Circle: ...; case o is Origin: 0.0 } }` - `case` キーワードで宣言する各ケースがそれぞれのフィールドを持つ。sealedインターフェース＋ケースごとのrecordに脱糖され、`select` の網羅性チェック（E0042）が適用される。フィールドが無いケース（シングルトン）は `new Origin()` で作るゼロフィールドrecordになる。`case`-enumは `java.lang.Enum` ではなくsealed階層（`values()`/`ordinal()` は無い）。共有パラメータと `case` ケースの混在はエラー |

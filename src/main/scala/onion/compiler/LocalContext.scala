@@ -290,6 +290,30 @@ class LocalContext {
     (allNames.iterator.filter(names).map(name => name -> lookup(name).tp).toMap,
       narrowings.filter(e => names(e._1)), flowNarrowings.filter(e => names(e._1)))
 
+  /** Records that the immutable local `name` holds a boxed value that is never null (#3610). */
+  def markKnownNonNull(name: String): Unit = {
+    val binding = contextFrame.scope.lookup(name)
+    if (binding != null && !binding.isMutable) binding.knownNonNull = true
+  }
+
+  /** Whether a read of `name` is a known non-null boxed value (#3610). */
+  def isKnownNonNull(name: String): Boolean = {
+    val binding = contextFrame.lookupBinding(name)
+    binding != null && !binding.isMutable && binding.knownNonNull
+  }
+
+  /** Records that the immutable local `name` holds a collection Onion made (RFC #3612). */
+  def markElementsNonNull(name: String): Unit = {
+    val binding = contextFrame.scope.lookup(name)
+    if (binding != null && !binding.isMutable) binding.elementsNonNull = true
+  }
+
+  /** Whether `name` is an immutable local holding a collection Onion made (RFC #3612). */
+  def hasElementsNonNull(name: String): Boolean = {
+    val binding = contextFrame.lookupBinding(name)
+    binding != null && !binding.isMutable && binding.elementsNonNull
+  }
+
   def lookupOnlyCurrentScope(name: String): ClosureLocalBinding = {
     contextFrame.lookupOnlyCurrentScope(name)
   }

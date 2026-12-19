@@ -398,8 +398,11 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
    */
   private def skipToToplevelSyncPoint(): Boolean = {
     // Inside a record body a `;` or newline is no statement boundary (#2382); see JJOnionParser.
-    val inRecord = inRecordBody
+    // Likewise inside a `do[M] { ... }` block: stopping at the `;` after a rejected `val`
+    // re-parsed the block's `yield` as a top-level statement (#3540).
+    val inRecord = inRecordBody || doBlockDepth > 0
     inRecordBody = false
+    doBlockDepth = 0
     val eolIsSync = eolSignificant && modeStack.isEmpty && !inRecord
     var depth = 0
     while (true) {
@@ -418,6 +421,9 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
 
   /** True while a record's brace body is being parsed (read by error recovery). */
   private var inRecordBody = false
+
+  /** Number of `do[M] { ... }` blocks currently open (read by error recovery, #3540). */
+  private var doBlockDepth = 0
 
   /** A failure can strand any of the parser's stacks mid-nesting (an `enterSection` whose
    *  `leaveSection` never ran); recovery restarts from the top level, whose baseline is
@@ -532,10 +538,10 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
 
   // ---------------------------------------------------------------- speculation
 
-  private final class Mark(val pos: Int, val last: Token, val sig: Boolean, val depth: Int)
-  private def mark(): Mark = new Mark(pos, last, eolSignificant, modeStack.length)
+  private final class Mark(val pos: Int, val last: Token, val sig: Boolean, val depth: Int, val doDepth: Int)
+  private def mark(): Mark = new Mark(pos, last, eolSignificant, modeStack.length, doBlockDepth)
   private def reset(m: Mark): Unit = {
-    pos = m.pos; last = m.last; eolSignificant = m.sig; cur = null
+    pos = m.pos; last = m.last; eolSignificant = m.sig; cur = null; doBlockDepth = m.doDepth
     while (modeStack.length > m.depth) modeStack.remove(modeStack.length - 1)
   }
 
@@ -683,7 +689,12 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
     val module = if (kind(1) == K.K_MODULE) moduleDecl() else null
     val imports = if (kind(1) == K.K_IMPORT) importDecl() else null
     val tops = new ArrayBuffer[AST.Toplevel]()
-    while (kind(1) != K.EOF) tops += topLevel()
+    while (kind(1) != K.EOF) {
+      tops += topLevel()
+      tops ++= hoistedTypes
+      hoistedTypes.clear()
+      typeHosts.clear()
+    }
     if (tops.isEmpty) throw fail // the grammar demands at least one top-level element
     AST.CompilationUnit(new Location(1, 1), null, module, imports, tops.toList, needsBodyRewrite, AST.toScalaSet(unitAssigned))
   }
@@ -714,9 +725,15 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
     } catch { case _: Fail => if (!recover()) return partialUnit() }
     while (kind(1) != K.EOF) {
       val startPos = pos
-      try tops += topLevel()
-      catch {
+      try {
+        tops += topLevel()
+        tops ++= hoistedTypes
+        hoistedTypes.clear()
+        typeHosts.clear()
+      } catch {
         case _: Fail =>
+          hoistedTypes.clear()
+          typeHosts.clear()
           if (!recover()) return partialUnit()
           // A declaration keyword is a sync point the skip stops BEFORE; if the failed attempt
           // consumed nothing, re-parsing from the same token would loop forever — force one
@@ -1009,14 +1026,19 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
     // A body may open with a clause (`invariant n >= 0`); then the section starts at the first member.
     while (typeClauseAhead()) typeClause()
     var mset = if (isModifierKind(kind(1))) modifiers() else 0
-    val first = memberDecl(mset)
-    members += first
-    val location = first.location
-    while (isMemberStart(kind(1)) || typeClauseAhead()) {
+    val location =
+      if (nestedTypeStart()) nestedTypeDecl(mset, AST.M_PRIVATE)
+      else {
+        val first = memberDecl(mset)
+        members += first
+        first.location
+      }
+    while (isMemberStart(kind(1)) || typeClauseAhead() || nestedTypeStart()) {
       if (typeClauseAhead()) typeClause()
       else {
         mset = if (isModifierKind(kind(1))) modifiers() else 0
-        members += memberDecl(mset)
+        if (nestedTypeStart()) nestedTypeDecl(mset, AST.M_PRIVATE)
+        else members += memberDecl(mset)
       }
     }
     recordExpectedAll(K.K_VAL, K.K_VAR, K.K_FORWARD, K.K_DEF, K.ANNOTATION)
@@ -1035,15 +1057,56 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
     }
     expect(K.COLON)
     val members = new ArrayBuffer[AST.MemberDeclaration]()
-    while (isMemberStart(kind(1)) || typeClauseAhead()) {
+    while (isMemberStart(kind(1)) || typeClauseAhead() || nestedTypeStart()) {
       if (typeClauseAhead()) typeClause()
       else {
         val mset = if (isModifierKind(kind(1))) modifiers() else 0
-        members += memberDecl(mset)
+        if (nestedTypeStart()) nestedTypeDecl(mset, sectionType)
+        else members += memberDecl(mset)
       }
     }
     recordExpectedAll(K.K_VAL, K.K_VAR, K.K_FORWARD, K.K_DEF, K.ANNOTATION)
     AST.AccessSection(p(t), sectionType, members.toList)
+  }
+
+  /**
+   * The class, record and enum bodies being parsed, innermost last, each by its JVM-style
+   * name (`Outer`, `Outer$Inner`). The port of JJOnionParser's `typeHosts`.
+   */
+  private val typeHosts = new ArrayBuffer[String]()
+  private val hoistedTypes = new ArrayBuffer[AST.TypeDeclaration]()
+
+  private def pushTypeHost(name: String): Unit =
+    typeHosts += (if (typeHosts.isEmpty) name else typeHosts.last + "$" + name)
+
+  private def popTypeHost(): Unit =
+    if (typeHosts.nonEmpty) typeHosts.remove(typeHosts.length - 1)
+
+  /** In a class, record or enum body: does a nested type declaration begin here? */
+  private def nestedTypeStart(): Boolean = typeHosts.nonEmpty && {
+    val k = kind(1)
+    k == K.K_CLASS || k == K.K_RECORD || k == K.K_INTERFACE || k == K.K_ENUM
+  }
+
+  /**
+   * A type declared in a class, record or enum body. It leaves the body here: renamed
+   * `Host$Name`, it joins the unit's top level after its host. Returns its location.
+   */
+  private def nestedTypeDecl(mset: Int, access: Int): Location = {
+    val hostInvariants = invariantClauses.toList
+    val hostHistories = historyClauses.toList
+    val hostInRecordBody = inRecordBody
+    val declaration: AST.TypeDeclaration = kind(1) match {
+      case K.K_CLASS => classDecl(mset)
+      case K.K_RECORD => recordDecl(mset)
+      case K.K_INTERFACE => interfaceDecl(mset)
+      case _ => enumDecl(mset)
+    }
+    invariantClauses.clear(); invariantClauses ++= hostInvariants
+    historyClauses.clear(); historyClauses ++= hostHistories
+    inRecordBody = hostInRecordBody
+    hoistedTypes += AST.nestedType(declaration, typeHosts.last, access)
+    declaration.location
   }
 
   private def isAccessSectionStart(k: Int): Boolean = k == K.K_PUBLIC || k == K.K_PROTECTED || k == K.K_PRIVATE
@@ -1068,6 +1131,7 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
   private def classDecl(mset: Int): AST.ClassDeclaration = {
     val t1 = expect(K.K_CLASS)
     val t2 = id()
+    pushTypeHost(c(t2))
     val tparams = if (kind(1) == K.LBRACKET) typeParams() else Nil
     var primaryParams: ArrayBuffer[AST.Argument] = null
     var primaryKinds: ArrayBuffer[Int] = null
@@ -1144,6 +1208,7 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
         AST.BlockExpression(p(t1), assigns.toList, null), false, true, assigns.length)
       sec2s += AST.AccessSection(p(t1), AST.M_PUBLIC, members.toList)
     }
+    popTypeHost()
     AST.ClassDeclaration(p(t1), mset, c(t2), ty1, ty2s.toList, Option(sec1), sec2s.toList, tparams, hasPrimary,
       invariantClauses.toList, historyClauses.toList)
   }
@@ -1151,6 +1216,7 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
   private def recordDecl(mset: Int): AST.RecordDeclaration = {
     val t1 = expect(K.K_RECORD)
     val t2 = id()
+    pushTypeHost(c(t2))
     val tparams = if (kind(1) == K.LBRACKET) typeParams() else Nil
     expect(K.LPAREN)
     val args = argsList()
@@ -1198,6 +1264,7 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
       inRecordBody = false
     }
     accept(K.SEMI)
+    popTypeHost()
     AST.recordDeclarationWithContracts(p(t1), mset, c(t2), tparams, args, superTypes.toList, fromRaw, derives.toList,
       sections.toList, shapes.toList, invariantClauses.toList, historyClauses.toList)
   }
@@ -1252,6 +1319,7 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
   private def enumDecl(mset: Int): AST.EnumDeclaration = {
     val start = expect(K.K_ENUM)
     val name = id()
+    pushTypeHost(c(name))
     val tparams = if (kind(1) == K.LBRACKET) typeParams() else Nil
     val params = if (accept(K.LPAREN)) { val a = argsList(); expect(K.RPAREN); a } else Nil
     expect(K.LBRACE)
@@ -1272,6 +1340,7 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
     }
     expect(K.RBRACE)
     accept(K.SEMI)
+    popTypeHost()
     AST.EnumDeclaration(p(start), mset, c(name), params, constants.toList, sections.toList, tparams,
       invariantClauses.toList, historyClauses.toList)
   }
@@ -2730,17 +2799,26 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
       while (kind(1) == K.LBRACKET && kind(2) != K.RBRACKET) {
         next(); eols(); sizes += term(); expect(K.RBRACKET)
       }
+    // Trailing empty dimensions: `new Int[n][]` allocates n null rows of Int[]
+    def emptyDimensions(element: AST.TypeNode): AST.TypeNode = {
+      var result = element
+      while (kind(1) == K.LBRACKET && kind(2) == K.RBRACKET) {
+        next(); next()
+        result = AST.TypeNode(result.location, AST.ArrayType(result.desc), result.isRelaxed)
+      }
+      result
+    }
     if (kind(1) == K.LBRACKET && kind(2) != K.RBRACKET) {
       val sizes = new ArrayBuffer[AST.Expression]()
       moreSizes(sizes)
-      AST.NewArray(p(t), ty, sizes.toList)
+      AST.NewArray(p(t), emptyDimensions(ty), sizes.toList)
     } else if (kind(1) == K.SAFE_INDEX && kind(2) != K.RBRACKET) {
       next(); eols()
       val sizes = new ArrayBuffer[AST.Expression]()
       sizes += term()
       expect(K.RBRACKET)
       moreSizes(sizes)
-      val nty = AST.TypeNode(ty.location, AST.NullableType(ty.desc), ty.isRelaxed)
+      val nty = emptyDimensions(AST.TypeNode(ty.location, AST.NullableType(ty.desc), ty.isRelaxed))
       AST.NewArray(p(t), nty, sizes.toList)
     } else {
       var es: List[AST.Expression] = Nil
@@ -2842,10 +2920,12 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
     val monadType = typ()
     expect(K.RBRACKET)
     expect(K.LBRACE)
+    doBlockDepth += 1
     eols()
     val stmts = doClauses()
     eols()
     expect(K.RBRACE)
+    doBlockDepth -= 1
     leaveDefault()
     needsBodyRewrite = true
     AST.DoExpression(p(t), monadType, stmts)

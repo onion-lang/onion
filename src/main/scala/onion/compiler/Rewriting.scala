@@ -105,7 +105,7 @@ class Rewriting(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Co
     val typeNamesByModule: scala.collection.immutable.Map[String, Set[String]] =
       source.groupBy(moduleOf).view.mapValues { units =>
         units.flatMap(_.toplevels).flatMap {
-          case e: AST.EnumDeclaration => e.name :: e.constants.collect { case c if c.caseFields.isDefined => c.name }
+          case e: AST.EnumDeclaration => e.name :: e.constants.collect { case c if c.caseFields.isDefined => AdtEnumLowering.caseName(e, c.name) }
           case d: AST.TypeDeclaration => List(d.name)
           case a: AST.TypeAliasDeclaration => List(a.name)
           case _ => Nil
@@ -475,12 +475,21 @@ class Rewriting(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Co
       }
       val (bindings, finalArgs) = bindCliArguments(loc, tool.args, callArgs, bound)
       val call = AST.UnqualifiedMethodCall(loc, tool.name, finalArgs)
-      // An Int-returning tool's result is the exit code; anything else exits 0.
+      // An Int-returning tool's result is the exit code. Any other non-void result is
+      // printed on stdout, then the tool exits 0 (#3579): before, it was dropped silently.
+      val isVoid = tool.returnType == null || (tool.returnType.desc match {
+        case AST.PrimitiveType(AST.KVoid) => true
+        case _ => false
+      })
+      val ioType = AST.TypeNode(loc, AST.ReferenceType("onion.IO", true), false)
       val body = bindings ++ (
         if (cliKindOf(tool.returnType).contains("Int"))
           List(AST.ReturnExpression(loc, call))
+        else if (isVoid)
+          List(call, AST.ReturnExpression(loc, AST.IntegerLiteral(loc, 0)))
         else
-          List(call, AST.ReturnExpression(loc, AST.IntegerLiteral(loc, 0))))
+          List(AST.StaticMethodCall(loc, ioType, "println", List(call)),
+            AST.ReturnExpression(loc, AST.IntegerLiteral(loc, 0))))
       statements += AST.IfExpression(loc,
         AST.Equal(loc, AST.MethodCall(loc, res, "tool", Nil), AST.IntegerLiteral(loc, index)),
         AST.BlockExpression(loc, body),
@@ -621,7 +630,7 @@ class Rewriting(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Co
           List(AST.Id(loc, "args"), AST.IntegerLiteral(loc, k), AST.StringLiteral(loc, usage))
         )
         val argExprs = f.args.zipWithIndex.map { case (a, i) =>
-          if (i < k) convertCliValue(loc, cliKindOf(a.typeRef).get, a.name, AST.Indexing(loc, AST.Id(loc, "args"), AST.IntegerLiteral(loc, i)))
+          if (i < k) convertCliValue(loc, cliKindOf(a.typeRef).get, "<" + a.name + ">", AST.Indexing(loc, AST.Id(loc, "args"), AST.IntegerLiteral(loc, i)))
           else {
             val rest = AST.StaticMethodCall(
               loc,
@@ -665,7 +674,9 @@ class Rewriting(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Co
             val bound = boundCliArguments(loc, f.args, "__cliArg")
             val argExprs = f.args.zipWithIndex.map { case (a, i) =>
               val raw = AST.Indexing(loc, AST.Id(loc, cliVar), AST.IntegerLiteral(loc, i))
-              val converted = convertCliValue(loc, cliKindOf(a.typeRef).get, a.name, raw)
+              // A positional is named `<a>` in its error, as the usage line shows it (#3591).
+              val label = if (a.defaultValue == null) "<" + a.name + ">" else a.name
+              val converted = convertCliValue(loc, cliKindOf(a.typeRef).get, label, raw)
               if (a.defaultValue == null) converted
               else AST.IfExpression(
                 loc,

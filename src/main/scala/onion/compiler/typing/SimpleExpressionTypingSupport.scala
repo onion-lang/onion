@@ -296,7 +296,7 @@ private[compiler] final class SimpleExpressionTypingSupport(
         (f match { case d: FieldDefinition => d.constantValue == null; case _ => true })) {
       bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
       bodyContext.warningReporter.report(WarningCategory.TopLevelValOtherEntry, node.location,
-        s"`${f.name}` is a top-level val set only when this file's script runs; a class entered from another file reads its default (move it into a class as `static val`)")
+        onion.compiler.toolbox.Message("warning.W0032", f.name))
     }
 
   private def warnNullIntoNonNull(node: AST.Node, term: Term, expectedSlot: Type): Unit =
@@ -449,8 +449,11 @@ private[compiler] final class SimpleExpressionTypingSupport(
     if (bind != null) {
       context.recordUsage(node.name)
       val effectiveType = context.getEffectiveType(node.name)
-      if (effectiveType != bind.tp) Some(new AsInstanceOf(new RefLocal(bind), effectiveType))
-      else Some(new RefLocal(bind))
+      val ref = new RefLocal(bind)
+      ref.knownNonNull = context.isKnownNonNull(node.name)
+      ref.elementsNonNull = context.hasElementsNonNull(node.name)
+      if (effectiveType != bind.tp) Some(new AsInstanceOf(ref, effectiveType))
+      else Some(ref)
     } else if (context.laterParameterNames.contains(node.name)) {
       // A default argument naming its own or a later parameter: those are not bound yet.
       bodyContext.report(VARIABLE_NOT_FOUND, node, node.name, context.allNames.toArray, null, null, java.lang.Boolean.TRUE)

@@ -76,6 +76,10 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
   def processNodes(nodes: Array[AST.Expression], typeRef: Type, bind: ClosureLocalBinding, context: LocalContext): Term =
     patternMatchSupport.processNodes(nodes, typeRef, bind, context)
 
+  def knownNonNullBoxed(actual: Term): Boolean = assignabilitySupport.knownNonNullBoxed(actual)
+  def onionMadeCollection(term: Term): Boolean = assignabilitySupport.onionMadeCollection(term)
+  def elementReadReceiver(term: Term): Option[Term] = assignabilitySupport.elementReadReceiver(term)
+
   def processAssignable(node: AST.Node, expected: Type, actual: Term, suppressNullWarning: Boolean = false): Term =
     assignabilitySupport.processAssignable(node, expected, actual, suppressNullWarning)
   def openClosure[A](context: LocalContext)(block: => A): A = {
@@ -166,7 +170,7 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
           if (bodyContext.contractMode == ContractMode.Runtime && node.invariants.nonEmpty) {
             bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
             bodyContext.warningReporter.report(WarningCategory.ContractNotEnforced, node.location,
-              s"the invariant of '${node.name}' is not checked when the record is built: its constructor is written by the compiler")
+              onion.compiler.toolbox.Message("warning.W0026.record", node.name))
           }
           node.synthesizedMethods.foreach(processMethodDeclaration)
           // Type the bodies of user-defined members from the record body,

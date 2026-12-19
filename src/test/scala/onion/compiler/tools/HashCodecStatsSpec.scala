@@ -64,6 +64,17 @@ class HashCodecStatsSpec extends AbstractShellSpec {
         Shell.Success("rejected|rejected|0"))
     }
 
+    it("hexDecode rejects non-ASCII digits such as fullwidth or Arabic-Indic ones") {
+      runStr(
+        "import { onion.Codec }",
+        """var fw: String = "accepted"
+          |var ar: String = "accepted"
+          |try { Codec::hexDecode("\uFF14\uFF11") } catch e: IllegalArgumentException { fw = "rejected" }
+          |try { Codec::hexDecode("\u0664\u0661") } catch e: IllegalArgumentException { ar = "rejected" }
+          |return fw + "|" + ar + "|" + Codec::hexDecode("4a6B")""".stripMargin,
+        Shell.Success("rejected|rejected|Jk"))
+    }
+
     it("base64Decode skips line breaks and spaces, as in a file or wrapped CLI output") {
       runStr(
         "import { onion.Codec }",
@@ -224,7 +235,7 @@ class HashCodecStatsSpec extends AbstractShellSpec {
     }
 
     it("returns 0.0 from every aggregate over an empty list, per the documented contract") {
-      // Stats.java's class doc promises 0.0 (never NaN/exception) for sum, average,
+      // Stats.on's class doc promises 0.0 (never NaN/exception) for sum, average,
       // min, max, median, variance and stddev when the list is empty.
       runStr(
         "import { onion.Stats }",

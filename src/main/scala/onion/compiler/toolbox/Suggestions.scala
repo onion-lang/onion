@@ -31,7 +31,10 @@ object Suggestions {
   private val aliases: Map[String, Seq[String]] = Map(
     "length" -> Seq("size"),
     "size" -> Seq("length"),
-    "count" -> Seq("size", "length")
+    "count" -> Seq("size", "length"),
+    // java.util.concurrent.Future.get / CompletableFuture.join; onion.Future blocks with await
+    "get" -> Seq("await"),
+    "join" -> Seq("await")
   )
 
   def findSimilar(name: String, candidates: Seq[String], maxDistance: Int = 3): Option[String] = {

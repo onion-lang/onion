@@ -1,0 +1,129 @@
+# Self-hosting — the bootstrap
+
+Status: **built (2026-12-19): option B, stage 0.** This is step 3 of [the self-hosting plan](self-hosting.md).
+
+## Problem
+
+The build compiles in one order: Scala and Java first, then the Onion sources, with the
+compiler it has just built. So code flows one way only.
+
+| Caller | Callee written in Onion | Before stage 0 |
+|---|---|---|
+| Onion | yes | works |
+| Java standard library | yes | does not compile (`Http` calls `Codec`) |
+| Scala compiler | yes | by name only, never `classOf` |
+
+Two things were blocked by it:
+
+- **Most of the standard library.** `Codec`, `Scalars`, `Strings` and `Colls` are each
+  called by a Java class, so they cannot move.
+- **Every compiler part.** A lexer written in Onion would be called by the Scala parser.
+
+## Options
+
+### A. Layers
+
+Split the root project into layers that sbt builds in order:
+
+```
+core (Java the compiler needs)  →  compiler (Scala)  →  stdlib-onion (.on)  →  stdlib-java (Java that calls Onion)
+```
+
+- Unblocks a Java class calling an Onion class, when the Java class is in the last layer.
+- Needs no earlier compiler: every layer is built from this checkout.
+- Does not help the compiler: Scala still cannot call Onion.
+- Cost: each Java class must be sorted into `core` or `stdlib-java`, and the two must not
+  form a cycle through Onion.
+
+### B. Stage 0
+
+Compile the Onion sources **first**, with a released compiler:
+
+```
+stage 0: released onion.jar  →  compiles src/main/onion  →  class files
+build:   Scala + Java, with those class files on the classpath
+stage 1: the compiler just built  →  compiles src/main/onion again  →  shipped in onion.jar
+```
+
+- Unblocks both directions at once: Java and Scala see the Onion classes as ordinary
+  class files.
+- The stage 0 compiler is pinned by version in the repository and fetched from Maven
+  Central, like any dependency.
+- New rule: an Onion source in the build may only use syntax and library calls the pinned
+  release has. A new language feature reaches the compiler's own sources one release later.
+- Check: stage 1 output must equal the output of a stage 2 (the stage 1 compiler compiling
+  the same sources). CI fails when they differ.
+- Cost: a build that needs the network once (then the cache), and a pin to bump after each
+  release.
+
+### C. Both, in that order
+
+A now for the standard library, B when the first compiler part is written.
+
+## Decision
+
+**B, directly.** A is cheaper this week but is thrown away: step 4 needs B, and B makes A
+unnecessary. The rule B adds is the ordinary rule of a self-hosted compiler.
+
+Deliberately left out:
+
+- No hand-maintained stub classes for Onion-written code.
+- No reflection inside the standard library to dodge the build order.
+
+## Plan
+
+1. Add the stage 0 step to the build, pinned to the current release. Nothing else changes;
+   the stage 1 step stays as it is.
+2. Add the stage 1 = stage 2 check to CI.
+3. Move `Codec` (already written) as the first class a Java class calls. Replace the
+   by-name lookups in the compiler with direct references.
+4. Document the pin bump in `docs/RELEASING.md`.
+
+## Tried: is the current release good enough for stage 0?
+
+Yes, with one line changed. `org.onion-lang:onion:0.170.0`, taken from Maven Central,
+compiled every file under `src/main/onion` on 2026-12-19:
+
+| Check | Result |
+|---|---|
+| Sources that compile unchanged | all but `Assert.on` |
+| `Assert.on` | E0013: it uses `new AssertionError(message)`, fixed after 0.170.0 (#3621). With `message as Object` it compiles. |
+| Class files identical to stage 1 | 21 of 22 |
+| The one that differs | `Stats.class`: the helper is synthetic only in stage 1 (#3621) |
+
+So the rule in option B is real and already bites: a source may not use a fix until a
+release carries it. And the stage 1 = stage 2 check is the right one; stage 0 = stage 1
+would fail today for a harmless reason.
+
+## As built
+
+| Piece | Where |
+|---|---|
+| The pin | `stage0Version` in `build.sbt` (now `0.170.0`) |
+| Stage 0 output | `target/.../stage0-classes`: on the compile classpath only, never in a jar or a test. One exception runs it: the stage 1 step, for a compiler part written in Onion (the scanner) |
+| Stage 1 output | unchanged: compiled by the new compiler, shipped in `onion.jar` |
+| Fixpoint check | `BootstrapFixpointSpec`: stage 2 must equal stage 1 byte for byte; it runs with the tests |
+| First class to use it | `Codec`: `Http` (Java) and the compiler (Scala) call it directly |
+| First compiler part | `OnionScanner`: the Scala lexer calls it for every token |
+
+Rules that follow:
+
+- **An Onion source in the build may only use what the pinned release compiles.** When
+  stage 0 fails, the build says so and names the release.
+- **The same holds for the Java library it calls.** Stage 0 sees the released `onion.jar`,
+  so a Java method added in this checkout is not there yet.
+- **Java and Scala must not depend on how stage 0 compiled a class**, only on its
+  signatures: the class that runs is the stage 1 one.
+- **A new public method on an Onion-written class is visible to Java and Scala at once**:
+  stage 0 compiles today's sources, not the release's.
+- Stage 0 reruns only when a `.on` file or the pin changes.
+
+## Answered
+
+- **Which release is stage 0?** 0.170.0. `Assert.on` keeps `message as Object` until the
+  pin moves past the fix (#3621).
+- **Incremental builds.** Stage 0 is keyed on the pin and the sources' hashes.
+
+## Open questions
+
+- **Offline builds.** Should the stage 0 jar be vendored instead of fetched?

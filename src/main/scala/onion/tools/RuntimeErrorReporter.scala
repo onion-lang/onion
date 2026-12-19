@@ -19,7 +19,10 @@ object RuntimeErrorReporter {
 
   private val hiddenPrefixes = Seq(
     "java.base/", "java.", "jdk.", "sun.", "scala.",
-    "onion.tools.", "onion.compiler."
+    "onion.tools.", "onion.compiler.",
+    // The standard library: part of it is written in Onion, so its frames carry an
+    // `.on` file name too, and they are no more the user's than the Java ones.
+    "onion."
   )
 
   /**

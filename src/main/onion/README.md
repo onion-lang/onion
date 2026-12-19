@@ -1,8 +1,25 @@
 # Onion-implemented library modules
 
-These modules are written in **Onion itself** (`.on`), demonstrating that Onion
-is expressive enough to host library code — records with methods, operator
-methods, generics, Java interop, and exceptions.
+These modules are written in **Onion itself** (`.on`). The build compiles them twice:
+
+1. **Stage 0**, before Scala and Java: with the released compiler pinned in `build.sbt`
+   (`stage0Version`). Java and Scala compile against these class files.
+2. **Stage 1**, after: with the compiler just built. These class files ship in `onion.jar`.
+
+So a source here may only use what the pinned release can compile, and may only call
+the Java library methods that release has (stage 0 sees the released `onion.jar`, not this checkout's Java). If stage 0 fails on a
+new feature or fix, write the older form until the pin moves
+([the bootstrap](../../../docs/design/self-hosting-bootstrap.md)).
+
+| File | What it is |
+|---|---|
+| `onion/prelude/Prelude.on` | The prelude: extension methods every program sees |
+| `onion/Format.on`, `onion/Stats.on`, `onion/Hash.on`, `onion/Text.on`, `onion/Assert.on`, `onion/OnionMath.on`, `onion/Codec.on`, `onion/Scalars.on`, `onion/Strings.on` | Standard-library classes (`module onion`), ported from Java |
+| `onion/compiler/parser/OnionScanner.on` | The compiler's scanner: source text to tokens. Stage 0 builds it, and the stage 1 step runs that build once |
+| `onion/Fraction.on`, `onion/Vec2.on` | Example modules |
+
+Porting more of the standard library is tracked in
+[docs/design/self-hosting.md](../../../docs/design/self-hosting.md).
 
 The API documentation on the site is generated from these sources with
 `oniondoc`:

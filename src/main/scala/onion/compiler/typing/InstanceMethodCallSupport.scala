@@ -229,7 +229,7 @@ private[compiler] final class InstanceMethodCallSupport(
         case Some(result) => return result
         case None =>
       }
-      calls.reportMethodNotFound(node, targetType, node.name, Array[Type]())
+      calls.reportMethodNotFound(node, targetType, node.name, Array[Type](), argDisplay = calls.untypedArgumentDisplay(node.args, null))
       return None
     }
 
@@ -244,7 +244,7 @@ private[compiler] final class InstanceMethodCallSupport(
           case Some(named) =>
             bodyContext.report(UNKNOWN_PARAMETER_NAME, named, named.name,
               ArgumentHelpers.parameterNameCandidates(candidates.asScala))
-          case None => calls.reportMethodNotFound(node, targetType, node.name, Array[Type]())
+          case None => calls.reportMethodNotFound(node, targetType, node.name, Array[Type](), argDisplay = calls.untypedArgumentDisplay(node.args, pretyped))
         }
         None
       case CandidateSelection.Ambiguous(first, second) =>

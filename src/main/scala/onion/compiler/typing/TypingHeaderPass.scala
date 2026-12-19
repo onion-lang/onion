@@ -102,7 +102,7 @@ final class TypingHeaderPass(private val typing: Typing, private val unitContext
       if (pkg.nonEmpty && !declared && !typing.table_.packageExistsOnClasspath(pkg)) {
         typing.warningReporter_.setSourceFile(unit.sourceFile)
         typing.warningReporter_.report(WarningCategory.UnknownImportPackage, unit.imports.location,
-          s"the wildcard import `$pkg.*` names a package that holds no class: check the spelling, or the classpath")
+          onion.compiler.toolbox.Message("warning.W0031", pkg))
       }
     }
     for ((_, writtenName) <- unit.imports.staticImports)
@@ -169,7 +169,7 @@ final class TypingHeaderPass(private val typing: Typing, private val unitContext
       typing.table_.classes.add(node)
       typing.classDeclaringFiles(node.name) = unit.sourceFile
       typing.put(declaration, node)
-      typing.add(node.name, new NameResolver(NameResolutionContext.fromTyping(typing, imports)))
+      typing.add(node.name, new NameResolver(NameResolutionContext.fromTyping(typing, imports), node.name))
     }
   }
 
@@ -181,7 +181,7 @@ final class TypingHeaderPass(private val typing: Typing, private val unitContext
     } else {
       typing.table_.classes.add(node)
       typing.put(declaration, node)
-      typing.add(node.name, new NameResolver(NameResolutionContext.fromTyping(typing, imports)))
+      typing.add(node.name, new NameResolver(NameResolutionContext.fromTyping(typing, imports), node.name))
     }
   }
 
@@ -195,7 +195,7 @@ final class TypingHeaderPass(private val typing: Typing, private val unitContext
     } else {
       typing.table_.classes.add(node)
       typing.put(declaration, node)
-      typing.add(node.name, new NameResolver(NameResolutionContext.fromTyping(typing, imports)))
+      typing.add(node.name, new NameResolver(NameResolutionContext.fromTyping(typing, imports), node.name))
     }
   }
 
@@ -209,7 +209,7 @@ final class TypingHeaderPass(private val typing: Typing, private val unitContext
     } else {
       typing.table_.classes.add(node)
       typing.put(declaration, node)
-      typing.add(node.name, new NameResolver(NameResolutionContext.fromTyping(typing, imports)))
+      typing.add(node.name, new NameResolver(NameResolutionContext.fromTyping(typing, imports), node.name))
     }
   }
 
@@ -230,7 +230,7 @@ final class TypingHeaderPass(private val typing: Typing, private val unitContext
     } else {
       typing.table_.classes.add(node)
       typing.put(declaration, node)
-      typing.add(node.name, new NameResolver(NameResolutionContext.fromTyping(typing, imports)))
+      typing.add(node.name, new NameResolver(NameResolutionContext.fromTyping(typing, imports), node.name))
       // Register this as an extension declaration for later processing
       typing.registerExtensionDeclaration(declaration, node)
     }
@@ -318,6 +318,6 @@ final class TypingHeaderPass(private val typing: Typing, private val unitContext
     typing.table_.classes.add(node)
     node.addDefaultConstructor
     typing.put(unit, node)
-    typing.add(node.name, new NameResolver(NameResolutionContext.fromTyping(typing, imports)))
+    typing.add(node.name, new NameResolver(NameResolutionContext.fromTyping(typing, imports), node.name))
   }
 }

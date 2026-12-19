@@ -160,4 +160,45 @@ class NullableFunctionTypeLambdaSpec extends AbstractShellSpec {
           |""".stripMargin).isEmpty)
     }
   }
+
+  describe("an untyped lambda passed to a constructor whose parameter is `F?` (#3514)") {
+    it("for a record, a class and a primary constructor") {
+      val src =
+        """
+          |record R(f: (Int -> Int)?)
+          |class W {
+          |  val g: (Int -> Int)?
+          |public:
+          |  def this(f: (Int -> Int)?) { g = f }
+          |  def get(): Int = g?.call(1) ?: 0
+          |}
+          |class P(val f: (Int -> Int)?)
+          |class Test {
+          |public:
+          |  static def main(args: String[]): Int {
+          |    val r = new R((x) -> x + 1)
+          |    val w = new W((x) -> x * 3)
+          |    val p = new P((x) -> x + 2)
+          |    return (r.f()?.call(1) ?: 0) * 100 + w.get() * 10 + (p.f?.call(1) ?: 0)
+          |  }
+          |}
+          |""".stripMargin
+      assert(Shell.Success(233) == run(src, "NullableFnCtor.on"))
+    }
+
+    it("for a zero-parameter lambda") {
+      val src =
+        """
+          |record Btn(label: String, onClick: (() -> Int)?)
+          |class Test {
+          |public:
+          |  static def main(args: String[]): Int {
+          |    val b = new Btn("go", () -> 7)
+          |    return b.onClick()?.call() ?: 0
+          |  }
+          |}
+          |""".stripMargin
+      assert(Shell.Success(7) == run(src, "NullableFnCtor0.on"))
+    }
+  }
 }

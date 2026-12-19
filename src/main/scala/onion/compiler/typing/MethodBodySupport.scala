@@ -45,7 +45,7 @@ private[compiler] final class MethodBodySupport(
     // each is a claim that nothing checked.
     if (method.annotations.contains("Trusted") && (requires.nonEmpty || ensures.nonEmpty))
       bodyContext.warningReporter.report(WarningCategory.ContractTrusted, block.location,
-        s"the contract of '${method.name}' is trusted, not verified: its body is not checked, and callers rely on it")
+        onion.compiler.toolbox.Message("warning.W0027", method.name))
     val definition = method.classType match { case d: ClassDefinition => Some(d); case _ => None }
     val classClauses = definition.exists(d => d.invariantSources.nonEmpty || d.historySources.nonEmpty || inheritedHistorySources(d).nonEmpty)
     // A public instance method of a class with an `invariant` or a `history` is a place where it must
@@ -56,10 +56,10 @@ private[compiler] final class MethodBodySupport(
     val splitGuards = bodyContext.contractMode == ContractMode.Runtime && needsGuard &&
       (ensures.isEmpty || method.postconditions.size == ensures.size) && refusal.isEmpty
     if (bodyContext.contractMode == ContractMode.Runtime && needsGuard && !splitGuards)
-      warnNotGuarded(method, block, refusal.getOrElse("the clause could not be typed"))
+      warnNotGuarded(method, block, refusal.getOrElse(onion.compiler.toolbox.Message("warning.W0026.untyped")))
     // With an `ensures` the body moves to `m$body` and `m` becomes the guard; otherwise a `requires`
     // is guarded in place at the top of the body.
-    val guarded = if (splitGuards) translated else withRequiresGuards(method, requires, translated)
+    val guarded = if (splitGuards) translated else withRequiresGuards(method, requires, translated, args, context)
     val translatedBlock = addReturnNode(withPrologue(context, guarded), method.returnType)
     if (splitGuards) splitIntoBodyAndGuard(method, args, block, requires, ensures, translatedBlock, context)
     else {
@@ -104,7 +104,7 @@ private[compiler] final class MethodBodySupport(
   private def warnNotGuarded(method: MethodDefinition, at: AST.Node, why: String): Unit =
     bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
     bodyContext.warningReporter.report(WarningCategory.ContractNotEnforced, at.location,
-      s"the contract of '${method.name}' is not enforced at run time: $why")
+      onion.compiler.toolbox.Message("warning.W0026", method.name, why))
 
   /**
    * The body keeps `context`'s frame and becomes the private method `name$body`. The method itself
@@ -155,7 +155,11 @@ private[compiler] final class MethodBodySupport(
     def guard(clause: Term, source: AST.Expression, what: String): ActionStatement = {
       val keyword = if (what == "precondition") "requires" else if (what == "postcondition") "ensures" else if (what.startsWith("invariant")) "invariant" else "history"
       val message = s"${classType.name}.${method.name}() $what failed: $keyword ${onion.compiler.contracts.ExpressionText.of(source)}"
-      val fail = new Throw(clause.location, new NewObject(clause.location, ctor(0), Array[Term](new StringValue(clause.location, message, strings))))
+      val values = if (what == "precondition") parameterValues(source, args, gctx, clause.location) else Nil
+      val text = values.foldLeft[Term](new StringValue(clause.location, message, strings)) {
+        case (acc, (name, value)) => concat(concat(acc, new StringValue(clause.location, s"    $name = ", strings)), value)
+      }
+      val fail = new Throw(clause.location, new NewObject(clause.location, ctor(0), Array[Term](text)))
       new IfStatement(clause.location, new UnaryTerm(clause.location, UnaryTerm.Kind.NOT, BasicType.BOOLEAN, clause), fail, null)
     }
     val definition = classType.asInstanceOf[ClassDefinition]
@@ -218,19 +222,58 @@ private[compiler] final class MethodBodySupport(
    * fault, so it is thrown before any of the body runs. With any other mode the body is unchanged,
    * so a program compiled without the flag is byte-for-byte what it was.
    */
-  private def withRequiresGuards(method: MethodDefinition, sources: List[AST.Expression], body: ActionStatement): ActionStatement =
+  private def withRequiresGuards(
+    method: MethodDefinition,
+    sources: List[AST.Expression],
+    body: ActionStatement,
+    args: List[AST.Argument],
+    context: LocalContext
+  ): ActionStatement =
     if (bodyContext.contractMode != ContractMode.Runtime || method.preconditions.isEmpty) body
     else {
+      val stringType = bodyContext.load("java.lang.String")
       val violation = bodyContext.load("onion.ContractViolation")
-      val ctor = violation.findConstructor(Array[Term](new StringValue(null, "", bodyContext.load("java.lang.String"))))
+      val ctor = violation.findConstructor(Array[Term](new StringValue(null, "", stringType)))
       val guards: Seq[ActionStatement] = method.preconditions.zip(sources).map { case (clause, source) =>
-        val message = s"${method.classType.name}.${method.name}() precondition failed: requires ${onion.compiler.contracts.ExpressionText.of(source)}"
-        val text = new StringValue(clause.location, message, bodyContext.load("java.lang.String"))
+        // a top-level function lives in the script's synthesized class, whose name the reader never wrote (#3613)
+        val owner = if (bodyContext.topLevelClass.exists(_ eq method.classType)) "" else s"${method.classType.name}."
+        val message = s"${owner}${method.name}() precondition failed: requires ${onion.compiler.contracts.ExpressionText.of(source)}"
+        // the values of the parameters the clause names, as the design's example shows (`x = 5`, #3613)
+        val text = parameterValues(source, args, context, clause.location).foldLeft[Term](new StringValue(clause.location, message, stringType)) {
+          case (acc, (name, value)) => concat(concat(acc, new StringValue(clause.location, s"    $name = ", stringType)), value)
+        }
         val fail = new Throw(clause.location, new NewObject(clause.location, ctor(0), Array[Term](text)))
         new IfStatement(clause.location, new UnaryTerm(clause.location, UnaryTerm.Kind.NOT, BasicType.BOOLEAN, clause), fail, null)
       }
       new StatementBlock(body.location, (guards :+ body)*)
     }
+
+  /** The parameters `clause` names, in declaration order, each read as `String.valueOf(p)`. */
+  private def parameterValues(clause: AST.Expression, args: List[AST.Argument], context: LocalContext, location: Location): List[(String, Term)] = {
+    val named = scala.collection.mutable.Set[String]()
+    def walk(n: Any): Unit = n match {
+      case AST.Id(_, name) => named += name
+      case p: Product => p.productIterator.foreach(walk)
+      case it: Iterable[?] => it.foreach(walk)
+      case _ =>
+    }
+    walk(clause)
+    args.filter(a => named(a.name)).flatMap { a =>
+      typed(AST.Id(location, a.name), context, null).map(t => (a.name, valueOf(t)))
+    }
+  }
+
+  private def valueOf(term: Term): Term = {
+    val stringType = bodyContext.load("java.lang.String")
+    val boxed = if (term.isBasicType) Boxing.boxing(bodyContext.table, term) else term
+    val arg: Term = new AsInstanceOf(boxed, bodyContext.rootClass)
+    new CallStatic(stringType, stringType.findMethod("valueOf", Array[Term](arg))(0), Array[Term](arg))
+  }
+
+  private def concat(left: Term, right: Term): Term = {
+    val stringType = bodyContext.load("java.lang.String")
+    new Call(left, stringType.findMethod("concat", Array[Term](right))(0), Array[Term](right))
+  }
 
   /**
    * An abstract or interface method has no body, but a parameter may still declare a default
@@ -383,7 +426,23 @@ private[compiler] final class MethodBodySupport(
    */
   private def checkMissingReturn(returnType: Type, translated: ActionStatement, name: String, at: AST.Node): Unit =
     if (returnType != BasicType.VOID && !returnType.isBottomType && !definitelyReturns(translated))
-      bodyContext.report(MISSING_RETURN, at, name, returnType)
+      bodyContext.report(MISSING_RETURN, at, name, returnType, lastValueLine(returnType, translated))
+
+  /**
+   * The line of the body's last statement when it is an expression whose value fits the
+   * declared return type (#3605): the author expected it to be returned, as a lambda's
+   * last expression is. `null` (no hint) otherwise.
+   */
+  private def lastValueLine(returnType: Type, body: ActionStatement): Integer =
+    val last = body match
+      case b: StatementBlock => b.statements.lastOption
+      case s => Some(s)
+    last match
+      case Some(e: ExpressionActionStatement)
+          if e.term.`type` != null && e.term.`type` != BasicType.VOID &&
+             TypeRules.isAssignable(returnType, e.term.`type`) && e.location != null =>
+        Integer.valueOf(e.location.line)
+      case _ => null
 
   private def definitelyReturns(stmt: ActionStatement): Boolean = StatementReachability.definitelyReturns(stmt)
 
@@ -677,7 +736,7 @@ private[compiler] final class MethodBodySupport(
         if (containsReturn(block)) {
           bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
           bodyContext.warningReporter.report(WarningCategory.ContractNotEnforced, block.location,
-            s"the invariant of '${d.name}' is not checked when the object is built: the constructor has a return of its own")
+            onion.compiler.toolbox.Message("warning.W0026.constructorReturn", d.name))
           body
         } else {
           val guards = d.invariants.zip(d.invariantSources).map { case (t, s) =>
@@ -1026,7 +1085,8 @@ private[compiler] final class MethodBodySupport(
     val classTag = definition.name.replace('.', '$')
     val name = defaultMethodName(definition, s"${owner.name}$$default$$${i + 1}$$$classTag", prefixTypes)
     val method = new MethodDefinition(
-      expr.location, access | (if isStatic then AST.M_STATIC else 0), definition, name,
+      // Synthetic: Java reflection and Java callers do not see it as a member of the class.
+      expr.location, access | (if isStatic then AST.M_STATIC else 0) | Modifier.SYNTHETIC, definition, name,
       prefixTypes, types(i), null, owner.typeParameters)
     val context = new LocalContext
     if isStatic then context.setStatic(true)

@@ -718,6 +718,12 @@ object TypedAST {
     }
   }
 
+  /**
+   * `result = <default>` that a `select` emits only for the JVM verifier: every path that
+   * reaches the result assigns it again (#3539), so W0015 does not count it as a null.
+   */
+  class VerifierResultInit(term: TypedAST.Term) extends ExpressionActionStatement(null, term)
+
   class StatementTerm(location: Location, val statement: TypedAST.ActionStatement, val termType: TypedAST.Type) extends Term(location) {
     def this(statement: TypedAST.ActionStatement, termType: TypedAST.Type) = {
       this(null, statement, termType)
@@ -836,6 +842,10 @@ object TypedAST {
     def index: Int = slot
     /** Moves this read to another local slot; see `MutualRecursionOptimization` (#2800). */
     private[compiler] def relocate(newIndex: Int): Unit = slot = newIndex
+    /** The local is immutable and its boxed value is never null (#3610); read by W0015. */
+    var knownNonNull: Boolean = false
+    /** The local holds a collection Onion made, so its element type can be trusted (RFC #3612). */
+    var elementsNonNull: Boolean = false
 
     def this(bind: ClosureLocalBinding) = {
       this(null, bind.frameIndex, bind.index, bind.tp)
@@ -2058,7 +2068,13 @@ object TypedAST {
         // nullable types too, so S? is a valid instantiation when S fits
         // the bound
         case (tv: TypedAST.TypeVariableType, r: TypedAST.NullableType) if tv.acceptsNullable =>
-          return isSuperType(tv.upperBound, r.innerType)
+          return isSuperType(tv.upperBound, r.innerType) || (r.innerType match
+            // `Int?` (a `List[Int?]`'s element) holds a boxed Integer, which an unbounded T
+            // takes: without this no generic extension applied to a `List[Int?]`.
+            case bt: TypedAST.BasicType => bt != TypedAST.BasicType.VOID && (tv.upperBound match
+              case ct: TypedAST.ClassType => ct.name == "java.lang.Object"
+              case _ => false)
+            case _ => false)
         // T ← T? : NOT allowed (requires explicit unwrap)
         case (_, _: TypedAST.NullableType) =>
           return false

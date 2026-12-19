@@ -86,7 +86,11 @@ private[compiler] final class TopLevelTypingSupport(
 
   def processToplevels(toplevels: Seq[AST.Toplevel], prepared: PreparedUnit): Unit = {
     for (element <- toplevels) {
-      if (!element.isInstanceOf[AST.TypeDeclaration]) unitContext.currentDefinition = prepared.klass
+      if (!element.isInstanceOf[AST.TypeDeclaration]) {
+        unitContext.currentDefinition = prepared.klass
+        // Not the resolver of the type declared just before: that one sees its nested types too.
+        typing.findTopClassMapper.foreach(unitContext.currentMapper = _)
+      }
       element match {
         case node: AST.LocalVariableDeclaration if prepared.klass != null =>
           prepared.context.setMethod(prepared.startMethod)

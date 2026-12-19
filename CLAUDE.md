@@ -93,7 +93,8 @@ All phases extend `Processor[A, B]` trait and can be composed using `andThen()`:
 
 1. **Parsing** (`src/main/scala/onion/compiler/Parsing.scala`)
    - Fast path: the handwritten recursive-descent parser `parser/OnionParser.scala` over the
-     handwritten lexer `parser/OnionLexer.scala`; it must produce the same AST as the JavaCC
+     handwritten lexer (`parser/OnionLexer.scala`, whose scanner is written in Onion:
+     `src/main/onion/onion/compiler/parser/OnionScanner.on`); it must produce the same AST as the JavaCC
      parser for every accepted program, and gives up (`OnionParser.Fail`) on anything else
    - Fallback and specification: the JavaCC-generated parser from `grammar/JJOnionParser.jj`
      (parser class `JJOnionParser`, auto-generated in `sourceManaged/`) re-parses what the fast
@@ -227,6 +228,7 @@ All phases extend `Processor[A, B]` trait and can be composed using `andThen()`:
 - `Lossless`, `Residue` - Round-trip-preserving lens pair for lossless shape parsing (`parseLossless`/`printLossless`)
 - `ConfigShape` - The `Shape[T]` backing `shape name = config`: a lossless shape over commented `key = value` documents
 - `ToolCli` - The runtime dispatch behind a top-level `tool` declaration's synthesized `main` (`--help`, `--contract`, `--plan`, flag/positional parsing)
+- `Format`, `Stats`, `Hash`, `Text`, `Assert`, `OnionMath`, `Codec`, `Scalars` and `Strings` are written in Onion too (`src/main/onion/onion/*.on`, `module onion`). The build compiles them first with a pinned released compiler (stage 0, `stage0Version` in `build.sbt`), so Java and Scala call them like any class; such a source may only use what that release compiles, and only the Java library methods that release has. Plan: `docs/design/self-hosting.md`
 - An `Iterable`'s, a `Map`'s and a `Set`'s methods, and a `List`'s `sort`/`groupBy`/`countBy`, are written in Onion: `src/main/onion/onion/prelude/Prelude.on` (they replaced `Iterables`, `Maps`, `Sets`)
 
 **Batteries** (`batteries/<name>/`, e.g. `batteries/llm/`): optional libraries published as
@@ -399,7 +401,7 @@ If modifying the parser grammar (`grammar/JJOnionParser.jj`):
   - `TailCallOptimization.scala` - Tail recursion → loop transformation
   - `MutualRecursionOptimization.scala` - `@TailRecursive` mutual-recursion group → state machine
 - **Parser grammar**: `grammar/JJOnionParser.jj`
-- **Runtime library**: `src/main/java/onion/` (Java interfaces)
+- **Runtime library**: `src/main/java/onion/` (Java), `src/main/onion/onion/` (Onion)
 - **Batteries (optional libraries)**: `batteries/` (e.g. `batteries/llm/`)
 - **Tools (CLI)**: `src/main/scala/onion/tools/`
 - **Tests**: `src/test/scala/onion/compiler/tools/`
@@ -663,6 +665,7 @@ These are frequently confused with other languages. **Always check these:**
 | `case class Point(x: Int, y: Int)` (Scala) | `record Point(x: Int, y: Int)` - same idea, no `val`/`var` in the component list |
 | `point.x` for record field | `point.x()` - record fields are methods (need parens) |
 | `point.copy(y=9)` unsupported? | ✓ correct - named partial copy, `copy()` clone, positional all work |
+| a helper type as a separate top-level class (or Java's `static class Inner`) | `class Parser { public: record Result(n: Int); enum Mode { STRICT, LOOSE } }` - a class, record or enum body may declare `class`/`record`/`interface`/`enum` types. `Result` inside the host, `Parser.Result` outside (JVM `Parser$Result`). Always static: no outer instance, no host type parameters. A type in a `private:` section (or before the first section) is nameable only inside the outermost enclosing type (E0015). Not in an interface body |
 | record with methods? | `record Fraction(num: Int, den: Int) { public: def plus(o: Fraction): Fraction = ...; static def of(...) ... }` - a record may carry a `{ access-section* }` body (instance/static/operator methods, private helpers); methods see the generated accessors. Also works on a generic record implementing a generic interface (`record Foo[T](v: T) conforms Bar[T]`) |
 | `enum Planet(mass: Double) { MERCURY(3.3) }` | ✓ correct - data-carrying enums; `mass()` accessor, `values()`/`valueOf()` work |
 | ADT / sum-of-products enum? | `enum Shape { case Circle(radius: Double); case Square(side: Double); case Origin; public: def area(): Double = select this { case c is Circle: ...; case o is Origin: 0.0 } }` - `case`-keyword cases each carry their own fields; desugars to a sealed interface + one record per case, so `select` exhaustiveness (E0042) applies. Singleton case = zero-field record via `new Origin()`. A `case`-enum is a sealed hierarchy, not a `java.lang.Enum` (no `values()`/`ordinal()`); mixing shared params with `case` cases is an error |

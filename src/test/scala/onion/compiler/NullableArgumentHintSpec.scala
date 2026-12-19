@@ -35,7 +35,7 @@ class NullableArgumentHintSpec extends AnyFunSpec with Diagrams {
   }
 
   it("names the right position for a stdlib call") {
-    val errs = errorsOf("val s: String? = null\nprintln(pick(\"a\", 1))\nprintln(Strings::trim(s))")
+    val errs = errorsOf("val s: String? = null\nprintln(pick(\"a\", 1))\nprintln(Files::exists(s))")
     assert(errs.exists(_.errorCode.contains("E0005")))
     assert(errs.exists(e => e.message.contains("argument 1") || e.message.contains("引数 1")))
   }

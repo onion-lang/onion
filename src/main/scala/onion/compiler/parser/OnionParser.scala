@@ -1088,6 +1088,20 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
     k == K.K_CLASS || k == K.K_RECORD || k == K.K_INTERFACE || k == K.K_ENUM
   }
 
+  /** In an interface body: does a nested type declaration, with its modifiers, begin here? */
+  private def nestedTypeAfterModifiers(): Boolean = typeHosts.nonEmpty && {
+    var i = 1
+    var result = false
+    var going = true
+    while (going) {
+      val k = kind(i)
+      if (k == K.K_CLASS || k == K.K_RECORD || k == K.K_INTERFACE || k == K.K_ENUM) { result = true; going = false }
+      else if (k != K.K_FINAL && k != K.K_INTERNAL && k != K.K_ABSTRACT && k != K.K_STATIC && k != K.K_SEALED) going = false
+      else i += 1
+    }
+    result
+  }
+
   /**
    * A type declared in a class, record or enum body. It leaves the body here: renamed
    * `Host$Name`, it joins the unit's top level after its host. Returns its location.
@@ -1272,18 +1286,25 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
   private def interfaceDecl(mset: Int): AST.InterfaceDeclaration = {
     val start = expect(K.K_INTERFACE)
     val name = id()
+    pushTypeHost(c(name))
     val tparams = if (kind(1) == K.LBRACKET) typeParams() else Nil
     val superTypes = conformsClause()
     val signatures = new ArrayBuffer[AST.MethodDeclaration]()
     invariantClauses.clear(); historyClauses.clear()
     if (kind(1) == K.LBRACE) {
       next()
-      while (kind(1) == K.K_DEF || typeClauseAhead()) {
-        if (typeClauseAhead()) typeClause() else signatures += interfaceMethodDecl()
+      while (kind(1) == K.K_DEF || typeClauseAhead() || nestedTypeAfterModifiers()) {
+        if (typeClauseAhead()) typeClause()
+        else if (nestedTypeAfterModifiers()) {
+          // A type nested in an interface is public, as its methods are
+          val nested = if (isModifierKind(kind(1))) modifiers() else 0
+          nestedTypeDecl(nested, AST.M_PUBLIC)
+        } else signatures += interfaceMethodDecl()
       }
       expect(K.RBRACE)
       accept(K.SEMI)
     } else if (kind(1) == K.SEMI) next()
+    popTypeHost()
     AST.InterfaceDeclaration(p(start), mset, c(name), superTypes.toList, signatures.toList, tparams,
       invariantClauses.toList, historyClauses.toList)
   }

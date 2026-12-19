@@ -59,7 +59,7 @@ private[compiler] final class MethodBodySupport(
       warnNotGuarded(method, block, refusal.getOrElse(onion.compiler.toolbox.Message("warning.W0026.untyped")))
     // With an `ensures` the body moves to `m$body` and `m` becomes the guard; otherwise a `requires`
     // is guarded in place at the top of the body.
-    val guarded = if (splitGuards) translated else withRequiresGuards(method, requires, translated)
+    val guarded = if (splitGuards) translated else withRequiresGuards(method, requires, translated, args, context)
     val translatedBlock = addReturnNode(withPrologue(context, guarded), method.returnType)
     if (splitGuards) splitIntoBodyAndGuard(method, args, block, requires, ensures, translatedBlock, context)
     else {
@@ -155,7 +155,11 @@ private[compiler] final class MethodBodySupport(
     def guard(clause: Term, source: AST.Expression, what: String): ActionStatement = {
       val keyword = if (what == "precondition") "requires" else if (what == "postcondition") "ensures" else if (what.startsWith("invariant")) "invariant" else "history"
       val message = s"${classType.name}.${method.name}() $what failed: $keyword ${onion.compiler.contracts.ExpressionText.of(source)}"
-      val fail = new Throw(clause.location, new NewObject(clause.location, ctor(0), Array[Term](new StringValue(clause.location, message, strings))))
+      val values = if (what == "precondition") parameterValues(source, args, gctx, clause.location) else Nil
+      val text = values.foldLeft[Term](new StringValue(clause.location, message, strings)) {
+        case (acc, (name, value)) => concat(concat(acc, new StringValue(clause.location, s"    $name = ", strings)), value)
+      }
+      val fail = new Throw(clause.location, new NewObject(clause.location, ctor(0), Array[Term](text)))
       new IfStatement(clause.location, new UnaryTerm(clause.location, UnaryTerm.Kind.NOT, BasicType.BOOLEAN, clause), fail, null)
     }
     val definition = classType.asInstanceOf[ClassDefinition]
@@ -218,21 +222,58 @@ private[compiler] final class MethodBodySupport(
    * fault, so it is thrown before any of the body runs. With any other mode the body is unchanged,
    * so a program compiled without the flag is byte-for-byte what it was.
    */
-  private def withRequiresGuards(method: MethodDefinition, sources: List[AST.Expression], body: ActionStatement): ActionStatement =
+  private def withRequiresGuards(
+    method: MethodDefinition,
+    sources: List[AST.Expression],
+    body: ActionStatement,
+    args: List[AST.Argument],
+    context: LocalContext
+  ): ActionStatement =
     if (bodyContext.contractMode != ContractMode.Runtime || method.preconditions.isEmpty) body
     else {
+      val stringType = bodyContext.load("java.lang.String")
       val violation = bodyContext.load("onion.ContractViolation")
-      val ctor = violation.findConstructor(Array[Term](new StringValue(null, "", bodyContext.load("java.lang.String"))))
+      val ctor = violation.findConstructor(Array[Term](new StringValue(null, "", stringType)))
       val guards: Seq[ActionStatement] = method.preconditions.zip(sources).map { case (clause, source) =>
         // a top-level function lives in the script's synthesized class, whose name the reader never wrote (#3613)
         val owner = if (bodyContext.topLevelClass.exists(_ eq method.classType)) "" else s"${method.classType.name}."
         val message = s"${owner}${method.name}() precondition failed: requires ${onion.compiler.contracts.ExpressionText.of(source)}"
-        val text = new StringValue(clause.location, message, bodyContext.load("java.lang.String"))
+        // the values of the parameters the clause names, as the design's example shows (`x = 5`, #3613)
+        val text = parameterValues(source, args, context, clause.location).foldLeft[Term](new StringValue(clause.location, message, stringType)) {
+          case (acc, (name, value)) => concat(concat(acc, new StringValue(clause.location, s"    $name = ", stringType)), value)
+        }
         val fail = new Throw(clause.location, new NewObject(clause.location, ctor(0), Array[Term](text)))
         new IfStatement(clause.location, new UnaryTerm(clause.location, UnaryTerm.Kind.NOT, BasicType.BOOLEAN, clause), fail, null)
       }
       new StatementBlock(body.location, (guards :+ body)*)
     }
+
+  /** The parameters `clause` names, in declaration order, each read as `String.valueOf(p)`. */
+  private def parameterValues(clause: AST.Expression, args: List[AST.Argument], context: LocalContext, location: Location): List[(String, Term)] = {
+    val named = scala.collection.mutable.Set[String]()
+    def walk(n: Any): Unit = n match {
+      case AST.Id(_, name) => named += name
+      case p: Product => p.productIterator.foreach(walk)
+      case it: Iterable[?] => it.foreach(walk)
+      case _ =>
+    }
+    walk(clause)
+    args.filter(a => named(a.name)).flatMap { a =>
+      typed(AST.Id(location, a.name), context, null).map(t => (a.name, valueOf(t)))
+    }
+  }
+
+  private def valueOf(term: Term): Term = {
+    val stringType = bodyContext.load("java.lang.String")
+    val boxed = if (term.isBasicType) Boxing.boxing(bodyContext.table, term) else term
+    val arg: Term = new AsInstanceOf(boxed, bodyContext.rootClass)
+    new CallStatic(stringType, stringType.findMethod("valueOf", Array[Term](arg))(0), Array[Term](arg))
+  }
+
+  private def concat(left: Term, right: Term): Term = {
+    val stringType = bodyContext.load("java.lang.String")
+    new Call(left, stringType.findMethod("concat", Array[Term](right))(0), Array[Term](right))
+  }
 
   /**
    * An abstract or interface method has no body, but a parameter may still declare a default

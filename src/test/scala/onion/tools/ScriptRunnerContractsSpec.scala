@@ -440,6 +440,19 @@ class ScriptRunnerContractsSpec extends AnyFunSuite with Matchers:
        |println(Calc::half($arg))
        |""".stripMargin
 
+  test("--contracts runtime names the values of the parameters a violated requires reads (#3613)"):
+    val path = writeScript(
+      """def half(x: Int, label: String): Int requires x % 2 == 0 = x / 2
+        |def first(xs: List[Int]): Int requires xs.size() > 0 ensures result == xs[0] = xs[0]
+        |try { half(5, "a") } catch e: AssertionError { println(e.getMessage()) }
+        |try { first([]) } catch e: AssertionError { println(e.getMessage()) }
+        |""".stripMargin)
+    val (code, out) = captureOut(new ScriptRunner().run(Array("--contracts", "runtime", path)))
+    code shouldBe 0
+    out should include("requires (x % 2) == 0    x = 5")
+    out should not include("label =")
+    out should include("xs = []")
+
   test("--contracts runtime guards a static method: a true ensures passes"):
     val path = writeScript(staticProgram("10"))
     val (code, out) = captureOut(new ScriptRunner().run(Array("--contracts", "runtime", path)))

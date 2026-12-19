@@ -67,7 +67,7 @@ class BranchJoinTargetSpec extends AbstractShellSpec {
           |""".stripMargin,
         "JoinWellTyped.on"
       )
-      assert(Shell.Success("Some[value=4] None[] [] Some[value=str] null Some[value=str]") == result)
+      assert(Shell.Success("Some(value=4) None() [] Some(value=str) null Some(value=str)") == result)
     }
   }
 }

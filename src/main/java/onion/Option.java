@@ -13,6 +13,9 @@ public sealed interface Option<T> permits Option.Some, Option.None {
      */
     record Some<T>(T value) implements Option<T> {
         @Override
+        public String toString() { return "Some(value=" + value + ")"; }
+
+        @Override
         public boolean isDefined() { return true; }
 
         @Override
@@ -59,6 +62,9 @@ public sealed interface Option<T> permits Option.Some, Option.None {
      * Represents an absent value.
      */
     record None<T>() implements Option<T> {
+        @Override
+        public String toString() { return "None()"; }
+
         @Override
         public boolean isDefined() { return false; }
 

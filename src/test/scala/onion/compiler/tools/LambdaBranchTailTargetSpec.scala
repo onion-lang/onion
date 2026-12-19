@@ -82,7 +82,7 @@ class LambdaBranchTailTargetSpec extends AbstractShellSpec {
           |""".stripMargin,
         "BranchTailOk.on"
       )
-      assert(Shell.Success("4 Some[value=3] Some[value=str]") == result)
+      assert(Shell.Success("4 Some(value=3) Some(value=str)") == result)
     }
   }
 }

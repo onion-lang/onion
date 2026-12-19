@@ -249,7 +249,7 @@ class RecordAliasComponentSpec extends AbstractShellSpec {
           |  }
           |}
           |""".stripMargin)
-      assert(Shell.Success("Ok[value=J(n=JS(v=3))]") == r)
+      assert(Shell.Success("Ok(value=J(n=JS(v=3)))") == r)
     }
 
     // #2530 case 1: the record's file imports its own `String`, so the alias's `String` (java.lang)

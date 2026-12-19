@@ -28,7 +28,7 @@ class TargetTypedLambdaResultSpec extends AbstractShellSpec {
           |""".stripMargin,
         "FoldTarget.on"
       )
-      assert(Shell.Success("Some[value=2] Ok[value=2]") == result)
+      assert(Shell.Success("Some(value=2) Ok(value=2)") == result)
     }
 
     it("the empty branch runs and keeps the target's type argument") {
@@ -40,7 +40,7 @@ class TargetTypedLambdaResultSpec extends AbstractShellSpec {
           |""".stripMargin,
         "FoldEmpty.on"
       )
-      assert(Shell.Success("None[] 42") == result)
+      assert(Shell.Success("None() 42") == result)
     }
 
     it("with typed lambda parameters, a nullable target, and collection literals") {
@@ -54,7 +54,7 @@ class TargetTypedLambdaResultSpec extends AbstractShellSpec {
           |""".stripMargin,
         "FoldVariants.on"
       )
-      assert(Shell.Success("Some[value=3] Some[value=3] []") == result)
+      assert(Shell.Success("Some(value=3) Some(value=3) []") == result)
     }
 
     it("for a generic top-level function") {
@@ -65,7 +65,7 @@ class TargetTypedLambdaResultSpec extends AbstractShellSpec {
           |""".stripMargin,
         "ChooseTarget.on"
       )
-      assert(Shell.Success("Some[value=5]") == result)
+      assert(Shell.Success("Some(value=5)") == result)
     }
 
     it("a target that disagrees with the other lambda is still an error") {

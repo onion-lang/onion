@@ -27,7 +27,7 @@ public:
    * @throws AssertionError if values are not equal
    */
   static def equals(expected: Object?, actual: Object?, message: String): void {
-    if expected != actual { throw new AssertionError(message) }
+    if expected != actual { throw new AssertionError(message as Object) }
   }
 
   /**
@@ -43,7 +43,7 @@ public:
    * @throws AssertionError if values are equal
    */
   static def notEquals(unexpected: Object?, actual: Object?, message: String): void {
-    if unexpected == actual { throw new AssertionError(message) }
+    if unexpected == actual { throw new AssertionError(message as Object) }
   }
 
   // ========== Null checks ==========
@@ -61,7 +61,7 @@ public:
    * @throws AssertionError if value is null
    */
   static def notNull(value: Object?, message: String): void {
-    if value == null { throw new AssertionError(message) }
+    if value == null { throw new AssertionError(message as Object) }
   }
 
   /**
@@ -77,7 +77,7 @@ public:
    * @throws AssertionError if value is not null
    */
   static def isNull(value: Object?, message: String): void {
-    if value != null { throw new AssertionError(message) }
+    if value != null { throw new AssertionError(message as Object) }
   }
 
   // ========== Boolean checks ==========
@@ -95,7 +95,7 @@ public:
    * @throws AssertionError if condition is false
    */
   static def isTrue(condition: Boolean, message: String): void {
-    if !condition { throw new AssertionError(message) }
+    if !condition { throw new AssertionError(message as Object) }
   }
 
   /**
@@ -111,7 +111,7 @@ public:
    * @throws AssertionError if condition is true
    */
   static def isFalse(condition: Boolean, message: String): void {
-    if condition { throw new AssertionError(message) }
+    if condition { throw new AssertionError(message as Object) }
   }
 
   // ========== Fail ==========
@@ -129,6 +129,6 @@ public:
    * @throws AssertionError always
    */
   static def fail(message: String): void {
-    throw new AssertionError(message)
+    throw new AssertionError(message as Object)
   }
 }

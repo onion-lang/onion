@@ -1,19 +1,19 @@
 # Self-hosting — the bootstrap
 
-Status: **accepted (2026-12-19): option B, stage 0.** Not built yet. This is step 3 of [the self-hosting plan](self-hosting.md).
+Status: **built (2026-12-19): option B, stage 0.** This is step 3 of [the self-hosting plan](self-hosting.md).
 
 ## Problem
 
 The build compiles in one order: Scala and Java first, then the Onion sources, with the
 compiler it has just built. So code flows one way only.
 
-| Caller | Callee written in Onion | Today |
+| Caller | Callee written in Onion | Before stage 0 |
 |---|---|---|
 | Onion | yes | works |
 | Java standard library | yes | does not compile (`Http` calls `Codec`) |
 | Scala compiler | yes | by name only, never `classOf` |
 
-Two things are blocked by it:
+Two things were blocked by it:
 
 - **Most of the standard library.** `Codec`, `Scalars`, `Strings` and `Colls` are each
   called by a Java class, so they cannot move.
@@ -95,10 +95,32 @@ So the rule in option B is real and already bites: a source may not use a fix un
 release carries it. And the stage 1 = stage 2 check is the right one; stage 0 = stage 1
 would fail today for a harmless reason.
 
+## As built
+
+| Piece | Where |
+|---|---|
+| The pin | `stage0Version` in `build.sbt` (now `0.170.0`) |
+| Stage 0 output | `target/.../stage0-classes`: on the compile classpath only, never in a jar, a test or a run |
+| Stage 1 output | unchanged: compiled by the new compiler, shipped in `onion.jar` |
+| Fixpoint check | `BootstrapFixpointSpec`: stage 2 must equal stage 1 byte for byte; it runs with the tests |
+| First class to use it | `Codec`: `Http` (Java) and the compiler (Scala) call it directly |
+
+Rules that follow:
+
+- **An Onion source in the build may only use what the pinned release compiles.** When
+  stage 0 fails, the build says so and names the release.
+- **Java and Scala must not depend on how stage 0 compiled a class**, only on its
+  signatures: the class that runs is the stage 1 one.
+- **A new public method on an Onion-written class is visible to Java and Scala at once**:
+  stage 0 compiles today's sources, not the release's.
+- Stage 0 reruns only when a `.on` file or the pin changes.
+
+## Answered
+
+- **Which release is stage 0?** 0.170.0. `Assert.on` keeps `message as Object` until the
+  pin moves past the fix (#3621).
+- **Incremental builds.** Stage 0 is keyed on the pin and the sources' hashes.
+
 ## Open questions
 
-- **Which release is stage 0?** 0.170.0 works if `Assert.on` keeps its cast until the next
-  release. The alternative is to cut a release first and pin that.
 - **Offline builds.** Should the stage 0 jar be vendored instead of fetched?
-- **Incremental builds.** Stage 0 runs before `compile`; it must not rerun when no `.on`
-  file changed.

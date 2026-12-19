@@ -1,0 +1,143 @@
+module onion
+
+import {
+  java.nio.charset.StandardCharsets
+  java.util.Base64
+  java.util.Locale
+  java.net.URLEncoder
+  java.net.URLDecoder
+}
+
+/**
+ * Text encoding and decoding for Onion programs: Base64, hex, and URL/percent
+ * encoding. All methods operate on the UTF-8 bytes of a string and return a
+ * string. Call as `Codec::base64Encode("text")`.
+ */
+final class Codec {
+public:
+  /** Encodes the UTF-8 bytes of `text` as a standard Base64 string. */
+  static def base64Encode(text: String): String {
+    if text == null { return "" }
+    return Base64::getEncoder().encodeToString(text.getBytes(StandardCharsets::UTF_8))
+  }
+
+  /**
+   * Decodes a standard Base64 string back to text (UTF-8). Whitespace and a leading byte
+   * order mark are skipped, so text read from a file or wrapped at 76 columns decodes as is.
+   *
+   * @throws IllegalArgumentException on a non-Base64 character, or a bad length or padding
+   */
+  static def base64Decode(encoded: String): String {
+    if encoded == null || encoded.isEmpty() { return "" }
+    val sb = new StringBuilder(encoded.length())
+    for var i = 0; i < encoded.length(); i++ {
+      val c = encoded.charAt(i)
+      if c == ' ' || c == '\t' || c == '\r' || c == '\n' { continue }
+      if c == '\uFEFF' && i == 0 { continue }
+      val ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+        c == '+' || c == '/' || c == '='
+      if !ok {
+        throw new IllegalArgumentException(
+          "invalid Base64 character " + describeChar(encoded.codePointAt(i)) + " at index " + i)
+      }
+      sb.append(c)
+    }
+    try {
+      return new String(Base64::getDecoder().decode(sb.toString()), StandardCharsets::UTF_8)
+    } catch e: IllegalArgumentException {
+      throw new IllegalArgumentException(
+        "invalid Base64 length or padding: " + sb.length() + " character(s) after removing whitespace", e)
+    }
+  }
+
+  /** Encodes the UTF-8 bytes of `text` as a lowercase hex string. */
+  static def hexEncode(text: String): String {
+    if text == null { return "" }
+    val bytes = text.getBytes(StandardCharsets::UTF_8)
+    val sb = new StringBuilder(bytes.length * 2)
+    foreach b: Byte in bytes {
+      sb.append(Character::forDigit((b >> 4) & 0xF, 16))
+      sb.append(Character::forDigit(b & 0xF, 16))
+    }
+    return sb.toString()
+  }
+
+  /**
+   * Decodes a hex string (even length, ASCII digits only, case-insensitive) back to text (UTF-8).
+   *
+   * @throws IllegalArgumentException on odd length or a non-hex character
+   */
+  static def hexDecode(hex: String): String {
+    if hex == null || hex.isEmpty() { return "" }
+    val len = hex.length()
+    if len % 2 != 0 {
+      throw new IllegalArgumentException("hex string has odd length: " + len)
+    }
+    val bytes = new Byte[len / 2]
+    for var i = 0; i + 1 < len; i += 2 {
+      val hi = hexValue(hex.charAt(i))
+      val lo = hexValue(hex.charAt(i + 1))
+      if hi < 0 || lo < 0 {
+        throw new IllegalArgumentException(
+          "invalid hex digit near index " + i + ": \"" + hex.substring(i, i + 2) + "\"")
+      }
+      bytes[i / 2] = ((hi << 4) + lo) as Byte
+    }
+    return new String(bytes, StandardCharsets::UTF_8)
+  }
+
+  /** URL/percent-encodes `text` (application/x-www-form-urlencoded, UTF-8). */
+  static def urlEncode(text: String): String {
+    if text == null { return "" }
+    return URLEncoder::encode(text, StandardCharsets::UTF_8)
+  }
+
+  /**
+   * Decodes a URL/percent-encoded string (UTF-8).
+   *
+   * @throws IllegalArgumentException on a % not followed by two hex digits
+   */
+  static def urlDecode(text: String): String {
+    if text == null { return "" }
+    for var i = text.indexOf("%"); i >= 0; i = text.indexOf("%", i + 3) {
+      if i + 2 >= text.length() || !isAsciiHex(text.charAt(i + 1)) || !isAsciiHex(text.charAt(i + 2)) {
+        throw new IllegalArgumentException("invalid % escape at index " + i + " in \"" +
+          window(text, i) + "\": a % must be followed by two hex digits")
+      }
+    }
+    return URLDecoder::decode(text, StandardCharsets::UTF_8)
+  }
+
+private:
+  def this { }
+
+  // A character as an error message shows it: '!' when it is printable ASCII, else U+00A0,
+  // so an invisible one is never printed raw. An emoji is named by its code point
+  // (U+1F600), not by half of its surrogate pair.
+  static def describeChar(c: Int): String {
+    if c > 32 && c < 0x7F { return "'" + (c as Char) + "'" }
+    return String::format(Locale::ROOT, "U+%04X", c)
+  }
+
+  // `text` itself when short; otherwise 20 chars either side of the 3-char escape at `at`,
+  // with "..." where it was cut, so a 100 KB form body is not copied into a message.
+  // A cut never splits a surrogate pair: the window widens to keep the whole emoji.
+  static def window(text: String, at: Int): String {
+    if text.length() <= 60 { return text }
+    var from = Math::max(0, at - 20)
+    var to = Math::min(text.length(), at + 23)
+    if from > 0 && Character::isLowSurrogate(text.charAt(from)) &&
+        Character::isHighSurrogate(text.charAt(from - 1)) { from -= 1 }
+    if to < text.length() && Character::isHighSurrogate(text.charAt(to - 1)) &&
+        Character::isLowSurrogate(text.charAt(to)) { to += 1 }
+    return (if from > 0 { "..." } else { "" }) + text.substring(from, to) +
+      (if to < text.length() { "..." } else { "" })
+  }
+
+  // The value of an ASCII hex digit, or -1. Unlike Character.digit, a fullwidth or other
+  // non-ASCII digit is not a hex digit.
+  static def hexValue(c: Char): Int = if isAsciiHex(c) { Character::digit(c, 16) } else { -1 }
+
+  static def isAsciiHex(c: Char): Boolean =
+    (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+}

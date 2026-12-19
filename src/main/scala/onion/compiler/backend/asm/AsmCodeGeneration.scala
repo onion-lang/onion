@@ -317,6 +317,10 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
     val classIsEnum = Modifier.isEnum(classDef.modifier)
     for field <- classDef.fields do
       var fieldAccess = toAsmModifier(field.modifier)
+      // `volatile` is a field's flag only (on a method the same bit means a bridge), and
+      // the JVM refuses it together with final
+      if Modifier.isVolatile(field.modifier) && !Modifier.isFinal(field.modifier) then
+        fieldAccess |= Opcodes.ACC_VOLATILE
       if classIsEnum && Modifier.isStatic(field.modifier) && field.`type`.name == classDef.name then
         fieldAccess |= Opcodes.ACC_ENUM
       val fieldType = asmType(field.`type`)

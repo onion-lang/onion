@@ -100,10 +100,11 @@ would fail today for a harmless reason.
 | Piece | Where |
 |---|---|
 | The pin | `stage0Version` in `build.sbt` (now `0.170.0`) |
-| Stage 0 output | `target/.../stage0-classes`: on the compile classpath only, never in a jar, a test or a run |
+| Stage 0 output | `target/.../stage0-classes`: on the compile classpath only, never in a jar or a test. One exception runs it: the stage 1 step, for a compiler part written in Onion (the scanner) |
 | Stage 1 output | unchanged: compiled by the new compiler, shipped in `onion.jar` |
 | Fixpoint check | `BootstrapFixpointSpec`: stage 2 must equal stage 1 byte for byte; it runs with the tests |
 | First class to use it | `Codec`: `Http` (Java) and the compiler (Scala) call it directly |
+| First compiler part | `OnionScanner`: the Scala lexer calls it for every token |
 
 Rules that follow:
 

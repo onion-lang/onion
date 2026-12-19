@@ -26,6 +26,9 @@ object JvmRuntime:
 
     val classes = Vector(
       classOf[OnionCompiler],
+      // The compiler's Onion-written classes: beside the Scala ones in onion.jar, but in a
+      // classpath entry of their own when run from the build.
+      classOf[onion.compiler.parser.OnionScanner],
       classOf[scala.Option[?]],
       classOf[scala.deriving.Mirror],
       classOf[ClassReader],

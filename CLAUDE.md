@@ -227,7 +227,7 @@ All phases extend `Processor[A, B]` trait and can be composed using `andThen()`:
 - `Lossless`, `Residue` - Round-trip-preserving lens pair for lossless shape parsing (`parseLossless`/`printLossless`)
 - `ConfigShape` - The `Shape[T]` backing `shape name = config`: a lossless shape over commented `key = value` documents
 - `ToolCli` - The runtime dispatch behind a top-level `tool` declaration's synthesized `main` (`--help`, `--contract`, `--plan`, flag/positional parsing)
-- `Format` and `Stats` are written in Onion too (`src/main/onion/onion/Format.on`, `Stats.on`, `module onion`); the compiler's Scala code must look such a class up by name, never `classOf`. Plan: `docs/design/self-hosting.md`
+- `Format`, `Stats`, `Hash` and `Text` are written in Onion too (`src/main/onion/onion/*.on`, `module onion`); the compiler's Scala code must look such a class up by name, never `classOf`. Plan: `docs/design/self-hosting.md`
 - An `Iterable`'s, a `Map`'s and a `Set`'s methods, and a `List`'s `sort`/`groupBy`/`countBy`, are written in Onion: `src/main/onion/onion/prelude/Prelude.on` (they replaced `Iterables`, `Maps`, `Sets`)
 
 **Batteries** (`batteries/<name>/`, e.g. `batteries/llm/`): optional libraries published as

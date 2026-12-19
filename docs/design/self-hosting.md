@@ -1,6 +1,6 @@
 # Self-hosting — plan and findings
 
-Status: **in progress.** Step 1 is done; steps 2-4 are not started.
+Status: **in progress.** Step 1 is done, step 2 has started; steps 3-4 are not started.
 
 The goal is to write more of Onion in Onion: first the standard library, then the
 compiler itself.
@@ -11,7 +11,7 @@ compiler itself.
 |---|---|---|
 | Compiler | Scala | about 72,000 lines |
 | Standard library | Java | about 14,400 lines |
-| Standard library | Onion | `Format`, `Stats`, the prelude, `Fraction`, `Vec2` |
+| Standard library | Onion | `Format`, `Stats`, `Hash`, `Text`, the prelude, `Fraction`, `Vec2` |
 
 The build already has the hook this needs: it compiles `src/main/onion` with the compiler
 it has just built and ships the class files in `onion.jar`.
@@ -20,9 +20,9 @@ it has just built and ships the class files in `onion.jar`.
 
 1. **Pilot port and gap list.** Rewrite two small pure classes in Onion, with the same
    public API and the same tests. Record what could not be written. *(Done: this page.)*
-2. **Port the standard library in stages.** Pure classes first (`Text`, `Codec`, `Hash`,
-   `Scalars`, `OnionMath`, `Strings`, `Colls`), then the ones that wrap I/O. Fix the
-   compiler gaps the ports find.
+2. **Port the standard library in stages.** Pure classes first (`Hash` and `Text` are
+   done; then `Scalars`, `OnionMath`, `Strings`, `Colls`), then the ones that wrap I/O.
+   Fix the compiler gaps the ports find. *(In progress: see step 2 findings.)*
 3. **Design the bootstrap (RFC).** A compiler part written in Onion needs an earlier
    compiler to build it. Decide the stages: a released `onion.jar` as stage 0, and a check
    that stage 1 and stage 2 produce the same output.
@@ -61,3 +61,29 @@ Onion class files swapped on the classpath:
 |---|---|---|
 | `Format::integer` + `bytes` + `duration`, 300,000 rounds | about 172 ms | about 180 ms |
 | `Stats::average` + `median` + `stddev` + `sum` on 1,000 `Int`s, 20,000 rounds | about 306 ms | about 296 ms |
+
+## Step 2 findings
+
+`onion.Hash` and `onion.Text` are now `Hash.on` and `Text.on`. Their output is
+byte-identical to the Java classes' on a differential script, error messages included.
+
+**Porting order**
+
+A Java class cannot call an Onion-written class: `javac` runs before the Onion build. So a
+class is ported only after every Java class that calls it. `Codec` is written and passes
+the same differential test, but it waits: `Http.decodeUrl` calls `Codec.urlDecode`.
+
+**Gaps found**
+
+| # | Gap | Effect | Workaround used |
+|---|---|---|---|
+| 5 | A null check does not narrow a `var`: after `if common == null { ... } else { common.length() }` the else branch is still E0070. | Java code that starts a local at `null` and fills it in a loop does not port line for line. | A non-null `var` plus a `Boolean` flag. |
+| 6 | `type` is a reserved word. | `val type = ...` is a syntax error; the hint names the backtick escape. | Renamed the local. |
+
+**What worked without a compiler change**
+
+- `static val` in a class compiles to a `private static final` field.
+- `foreach b: Byte in bytes`, shifts and masks on a `Byte`, `new Int[n]`, and Java's
+  `String[]` results (`split`) in `foreach`.
+- A nested Java class's static members: `Character.UnicodeScript::of(cp)`.
+- `try`/`catch` that rethrows with a cause.

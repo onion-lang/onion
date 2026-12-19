@@ -1,6 +1,6 @@
 # Self-hosting — plan and findings
 
-Status: **in progress.** Step 1 is done, step 2 has started; steps 3-4 are not started.
+Status: **in progress.** Steps 1 and 3 are done. Step 2 continues. Step 4 has its first part: the scanner.
 
 The goal is to write more of Onion in Onion: first the standard library, then the
 compiler itself.
@@ -11,7 +11,8 @@ compiler itself.
 |---|---|---|
 | Compiler | Scala | about 72,000 lines |
 | Standard library | Java | about 14,400 lines |
-| Standard library | Onion | `Format`, `Stats`, `Hash`, `Text`, `Assert`, `OnionMath`, the prelude, `Fraction`, `Vec2` |
+| Standard library | Onion | `Format`, `Stats`, `Hash`, `Text`, `Assert`, `OnionMath`, `Codec`, `Scalars`, `Strings`, the prelude, `Fraction`, `Vec2` |
+| Compiler | Onion | the scanner (`OnionScanner.on`, about 900 lines) |
 
 The build already has the hook this needs: it compiles `src/main/onion` with the compiler
 it has just built and ships the class files in `onion.jar`.
@@ -29,6 +30,7 @@ it has just built and ships the class files in `onion.jar`.
    [self-hosting-bootstrap.md](self-hosting-bootstrap.md).)*
 4. **Write the first compiler part in Onion.** The lexer is the first candidate: it has
    few dependencies, and a differential test can compare its tokens with the Scala lexer's.
+   *(Done for the scanner: see step 4 findings.)*
 
 ## Step 1 findings
 
@@ -97,3 +99,42 @@ Onion build. `Codec` was written and passed the same differential test, but had 
   `String[]` results (`split`) in `foreach`.
 - A nested Java class's static members: `Character.UnicodeScript::of(cp)`.
 - `try`/`catch` that rethrows with a cause.
+
+## Step 4 findings
+
+The scanner is now `src/main/onion/onion/compiler/parser/OnionScanner.on`. `OnionLexer`
+(Scala) keeps only the lexical state the generated parser switches, and asks the scanner
+for each token.
+
+| Check | Result |
+|---|---|
+| Same tokens as the Scala scanner it replaced | 626,442 inputs, 48.8 million tokens, no difference: every `.on` file in the repository, 12 mutations of each (cuts, insertions, unicode escapes), 200,000 random strings; kinds, images, positions and comment chains, in both lexical states |
+| Speed | the same: about 2.9 s for 61 million tokens, either way |
+| Stage 0 | 0.170.0 compiles it; the class file is identical to stage 1's |
+
+**How it stays buildable**
+
+- **Token kinds are looked up by image when the class loads** (`<ID>`, `"+="`), never
+  named as constants. Stage 0 compiles the file against the *released* parser classes; a
+  constant would be read from the wrong table. A new token needs one more lookup line.
+- **The stage 1 step runs the stage 0 scanner.** The compiler just built has no scanner of
+  its own until stage 1 has compiled one, so it lexes `src/main/onion` with the class
+  stage 0 produced. The stage 1 = stage 2 test is what catches a pinned compiler that
+  miscompiled it.
+
+**Gaps found**
+
+| # | Gap | Effect | Workaround used |
+|---|---|---|---|
+| 15 | No ragged array: `new Int[n][]` is a syntax error (`new Int[2][3]` works). | The keyword buckets, of different lengths, could not be `Int[][]`. | One flat `Int[]`: each bucket is a count and its entries. |
+| 16 | No local `def` inside a method (a lambda value works, and may assign the method's locals). | The unicode-escape decoder's two helper functions do not port as written. | Private methods over fields (`dLine`, `dColumn`, ...), to keep the loop free of closures. |
+| 17 | A backslash-`u` in a comment is decoded as a unicode escape, as in Java. | A comment that spells the escape breaks the file. | Reworded the comment. |
+| 18 | A class cannot read a package-private Java field. | `curLexState` of the generated token manager is one, so the subclass stays in Scala. | `OnionLexer` passes the state in. |
+
+**What worked without a compiler change**
+
+- `Char[]` scanning with `chars[i]`, char comparisons and `c - '0'` arithmetic.
+- `select c { case '+': ... }` over a `Char`, with `return` in each arm.
+- `static val` tables filled by private static methods, in declaration order.
+- Reading and writing the public fields of a Java object (`t.beginLine = ...`).
+

@@ -1,0 +1,1061 @@
+module onion.compiler.parser
+
+/**
+ * The scanner behind `OnionLexer`: source text in, JavaCC `Token`s out. The first part of
+ * the compiler written in Onion (docs/design/self-hosting.md, step 4).
+ *
+ * It produces the same token stream as the generated `JJOnionParserTokenManager`: kinds,
+ * images, positions, special-token chains, and the two lexical states, which differ only in
+ * whether a newline is skipped or becomes an `EOL` token.
+ *
+ * Fidelity notes, each pinned by the token-golden comparison over `run/` and `src/test/run/`:
+ *  - Java unicode escapes are decoded before scanning, with `JavaCharStream`'s
+ *    backslash-parity rule and its column bookkeeping (`column += 4` per escape, tab stops
+ *    of 8), because the build generates the parser with `JAVA_UNICODE_ESCAPE=true`.
+ *  - Maximal munch, ties to the earlier-declared token: `//` beats `/=`, keywords beat `ID`,
+ *    `re"`/`file"`/`http"` beat the generic scheme string.
+ *  - A scheme string whose prefix is a keyword (`return"x"`) is re-cut into the keyword
+ *    followed by a string, exactly as the grammar's one lexical action does.
+ *  - A token that fails part-way falls back to its longest accepted prefix, and a character
+ *    that starts nothing is an `ERROR` token rather than an exception.
+ *
+ * Token kinds are looked up by image in the generated `tokenImage` table when the class
+ * loads, never named as constants: the build compiles this file with a released compiler
+ * first (stage 0), whose constants may be numbered differently from this checkout's.
+ */
+final class OnionScanner {
+  static val TAB_SIZE: Int = 8
+  static val IN_STATEMENT: Int = 1
+
+  static val IMAGES: String[] = JJOnionParserConstants::tokenImage
+
+  static val EOF: Int = kindOf("<EOF>")
+  static val EOL: Int = kindOf("<EOL>")
+  static val MULTI_LINE_COMMENT: Int = kindOf("<MULTI_LINE_COMMENT>")
+  static val LINE_COMMENT: Int = kindOf("<LINE_COMMENT>")
+  static val K_FIRST: Int = kindOf("\"abstract\"")
+  static val K_LAST: Int = kindOf("\"while\"")
+  static val K_VOID: Int = kindOf("<K_VOID>")
+  static val FIXED_LAST: Int = kindOf("\"?[\"")
+  static val INTEGER: Int = kindOf("<INTEGER>")
+  static val FLOAT: Int = kindOf("<FLOAT>")
+  static val CHARACTER: Int = kindOf("<CHARACTER>")
+  static val STRING: Int = kindOf("<STRING>")
+  static val MULTI_LINE_STRING: Int = kindOf("<MULTI_LINE_STRING>")
+  static val RE_STRING: Int = kindOf("<RE_STRING>")
+  static val FILE_STRING: Int = kindOf("<FILE_STRING>")
+  static val HTTP_STRING: Int = kindOf("<HTTP_STRING>")
+  static val SCHEME_STRING: Int = kindOf("<SCHEME_STRING>")
+  static val ID: Int = kindOf("<ID>")
+  static val QUOTED_ID: Int = kindOf("<QUOTED_ID>")
+  static val FQCN: Int = kindOf("<FQCN>")
+  static val ANNOTATION: Int = kindOf("<ANNOTATION>")
+  static val ERROR: Int = kindOf("<ERROR>")
+
+  static val PLUS: Int = kindOf("\"+\"")
+  static val MINUS: Int = kindOf("\"-\"")
+  static val STAR: Int = kindOf("\"*\"")
+  static val SLASH: Int = kindOf("\"/\"")
+  static val PERC: Int = kindOf("\"%\"")
+  static val LTEQ: Int = kindOf("\"<=\"")
+  static val GTEQ: Int = kindOf("\">=\"")
+  static val LT: Int = kindOf("\"<\"")
+  static val GT: Int = kindOf("\">\"")
+  static val ARROW: Int = kindOf("\"->\"")
+  static val DOTDOT_LT: Int = kindOf("\"..<\"")
+  static val DOTDOT: Int = kindOf("\"..\"")
+  static val LARROW: Int = kindOf("\"<-\"")
+  static val SUBTYPE: Int = kindOf("\"<:\"")
+  static val NOT: Int = kindOf("\"!\"")
+  static val AMP: Int = kindOf("\"&\"")
+  static val AND: Int = kindOf("\"&&\"")
+  static val BAR: Int = kindOf("\"|\"")
+  static val OR: Int = kindOf("\"||\"")
+  static val PIPELINE: Int = kindOf("\"|>\"")
+  static val EOR: Int = kindOf("\"^\"")
+  static val BN: Int = kindOf("\"~\"")
+  static val L2S: Int = kindOf("\"<<\"")
+  static val R2S: Int = kindOf("\">>\"")
+  static val R3S: Int = kindOf("\">>>\"")
+  static val ASSIGN: Int = kindOf("\"=\"")
+  static val EQ: Int = kindOf("\"==\"")
+  static val NOTEQ: Int = kindOf("\"!=\"")
+  static val NOT_NULL: Int = kindOf("\"!!\"")
+  static val REFEQ: Int = kindOf("\"===\"")
+  static val REFNOTEQ: Int = kindOf("\"!==\"")
+  static val ADDEQ: Int = kindOf("\"+=\"")
+  static val SUBEQ: Int = kindOf("\"-=\"")
+  static val MULEQ: Int = kindOf("\"*=\"")
+  static val DIVEQ: Int = kindOf("\"/=\"")
+  static val MODEQ: Int = kindOf("\"%=\"")
+  static val ANDEQ: Int = kindOf("\"&=\"")
+  static val OREQ: Int = kindOf("\"|=\"")
+  static val XOREQ: Int = kindOf("\"^=\"")
+  static val LSHIFTEQ: Int = kindOf("\"<<=\"")
+  static val RSHIFTEQ: Int = kindOf("\">>=\"")
+  static val URSHIFTEQ: Int = kindOf("\">>>=\"")
+  static val PLUSPLUS: Int = kindOf("\"++\"")
+  static val MINUSMINUS: Int = kindOf("\"--\"")
+  static val COLON: Int = kindOf("\":\"")
+  static val SEMI: Int = kindOf("\";\"")
+  static val COLON2: Int = kindOf("\"::\"")
+  static val SHARP: Int = kindOf("\"#\"")
+  static val DOT: Int = kindOf("\".\"")
+  static val ELLIPSIS: Int = kindOf("\"...\"")
+  static val LBRACE: Int = kindOf("\"{\"")
+  static val RBRACE: Int = kindOf("\"}\"")
+  static val BACK_QUOTE: Int = kindOf("\"`\"")
+  static val LPAREN: Int = kindOf("\"(\"")
+  static val RPAREN: Int = kindOf("\")\"")
+  static val COMMA: Int = kindOf("\",\"")
+  static val LBRACKET: Int = kindOf("\"[\"")
+  static val RBRACKET: Int = kindOf("\"]\"")
+  static val QUESTION: Int = kindOf("\"?\"")
+  static val ELVIS: Int = kindOf("\"?:\"")
+  static val SAFE_ACCESS: Int = kindOf("\"?.\"")
+  static val SAFE_INDEX: Int = kindOf("\"?[\"")
+
+  /** The image of each single-spelling token (keywords, operators); null for the rest. */
+  static val FIXED_IMAGES: String[] = fixedImages()
+
+  // Keyword lookup without hashing: the keywords are bucketed by length and first character
+  // (every bucket holds one to three words), and a candidate is compared character by
+  // character against the source. Identifiers are far more common than keywords, and most
+  // miss on an empty bucket. `void` and `Unit` share K_VOID.
+  //
+  // KW_BUCKETS is flat: a bucket is BUCKET_WIDTH ints, the number of words in it and then
+  // their indexes into KW_WORDS.
+  static val BUCKET_WIDTH: Int = 8
+  static val KW_WORDS: String[] = keywordWords()
+  static val KW_KINDS: Int[] = keywordKinds(KW_WORDS)
+  static val KW_BUCKETS: Int[] = keywordBuckets(KW_WORDS)
+
+  // ---------------------------------------------------------------- decoded input
+
+  // A source without a unicode escape (nearly all of them) is scanned in place and its
+  // positions are computed by a cursor that follows the tokens (they are emitted in order),
+  // instead of two ints per character up front. The escape path keeps the eager tables,
+  // because a decoded char's position is not a function of its index alone.
+  val text: String
+  val escapeMarker: String
+  val length: Int
+  val fast: Boolean
+  val chars: Char[]
+  val lines: Int[]
+  val cols: Int[]
+  var n: Int
+
+  // The position cursor of the fast path: the line/column JavaCharStream would have
+  // recorded for chars[cursorIndex], advanced with the same rules as `decode`.
+  var cursorIndex: Int
+  var cursorLine: Int
+  var cursorColumn: Int
+  var cursorPrevLF: Boolean
+
+  var pos: Int
+  var pendingSpecial: Token?
+
+  // The state of `decode`, which replays JavaCharStream.readChar.
+  var dLine: Int
+  var dColumn: Int
+  var dPrevCR: Boolean
+  var dPrevLF: Boolean
+  var dOut: Int
+
+  // Identifiers repeat within a file (`i`, `x`, `println`, the same locals over and over);
+  // a small open-addressing table hands the same String back instead of a copy per token.
+  val identTable: String[]
+
+public:
+  /**
+   * @param text         the source text
+   * @param escapeMarker the image of the ERROR token for an unsupported string escape
+   */
+  def this(text: String, escapeMarker: String) {
+    this.text = text
+    this.escapeMarker = escapeMarker
+    this.length = text.length()
+    this.fast = text.indexOf("\\u") < 0
+    this.identTable = new String[512]
+    this.cursorIndex = -1
+    this.cursorLine = 1
+    this.cursorColumn = 0
+    this.cursorPrevLF = false
+    this.pos = 0
+    this.pendingSpecial = null
+    if this.fast {
+      this.chars = text.toCharArray()
+      this.lines = new Int[0]
+      this.cols = new Int[0]
+      this.n = this.length
+    } else {
+      this.chars = new Char[this.length]
+      this.lines = new Int[this.length]
+      this.cols = new Int[this.length]
+      this.n = 0
+      this.n = decode()
+    }
+  }
+
+  /** The next token; `lexState` is the token manager's current lexical state. */
+  def nextToken(lexState: Int): Token {
+    pendingSpecial = null
+    while true {
+      if pos >= n { return finish(eofToken()) }
+      val c = chars[pos]
+      if c == ' ' || c == '\t' || c == '\f' {
+        pos += 1
+      } else if c == '\n' || c == '\r' {
+        val start = pos
+        pos += 1
+        if c == '\r' && pos < n && chars[pos] == '\n' { pos += 1 }
+        if lexState == IN_STATEMENT { return finish(make(EOL, start, pos)) }
+      } else if c == '/' && pos + 1 < n && chars[pos + 1] == '/' {
+        val start = pos
+        pos += 2
+        while pos < n && chars[pos] != '\n' && chars[pos] != '\r' { pos += 1 }
+        special(make(LINE_COMMENT, start, pos))
+      } else if c == '/' && pos + 1 < n && chars[pos + 1] == '*' {
+        val end = blockCommentEnd(pos + 2)
+        if end < 0 {
+          val slash = make(SLASH, pos, pos + 1)
+          pos += 1
+          return finish(slash)
+        }
+        special(make(MULTI_LINE_COMMENT, pos, end))
+        pos = end
+      } else {
+        return finish(scanToken())
+      }
+    }
+    return finish(eofToken())
+  }
+
+  /** The keyword kind of `chars[start, end)`, or -1 when it is not a keyword. */
+  static def keywordKind(chars: Char[], start: Int, end: Int): Int {
+    val len = end - start
+    val c0 = chars[start]
+    if len >= 32 || c0 >= 128 { return -1 }
+    val bucket = (len * 128 + c0) * BUCKET_WIDTH
+    val size = KW_BUCKETS[bucket]
+    for var bi = 1; bi <= size; bi++ {
+      val index = KW_BUCKETS[bucket + bi]
+      val w = KW_WORDS[index]
+      var j = 1
+      while j < len && chars[start + j] == w.charAt(j) { j += 1 }
+      if j == len { return KW_KINDS[index] }
+    }
+    return -1
+  }
+
+private:
+  // ---------------------------------------------------------------- tables
+
+  static def kindOf(image: String): Int {
+    val images = JJOnionParserConstants::tokenImage
+    for var i = 0; i < images.length; i++ {
+      if images[i] == image { return i }
+    }
+    throw new IllegalStateException("no token kind for " + image)
+  }
+
+  static def isQuoted(image: String): Boolean = image.length() >= 2 && image.charAt(0) == '"'
+
+  static def fixedImages(): String[] {
+    val a = new String[IMAGES.length]
+    for var kind = K_FIRST; kind <= FIXED_LAST; kind++ {
+      val image = IMAGES[kind]
+      if isQuoted(image) { a[kind] = image.substring(1, image.length() - 1) }
+    }
+    return a
+  }
+
+  static def keywordMap(): java.util.HashMap[String, JInteger] {
+    val m = new java.util.HashMap[String, JInteger]()
+    for var kind = K_FIRST; kind <= K_LAST; kind++ {
+      val image = IMAGES[kind]
+      if isQuoted(image) { m.put(image.substring(1, image.length() - 1), JInteger::valueOf(kind)) }
+    }
+    m.put("void", JInteger::valueOf(K_VOID))
+    m.put("Unit", JInteger::valueOf(K_VOID))
+    return m
+  }
+
+  static def keywordWords(): String[] {
+    val m = keywordMap()
+    val words = new String[m.size()]
+    var i = 0
+    foreach w: String in m.keySet() {
+      words[i] = w
+      i += 1
+    }
+    return words
+  }
+
+  static def keywordKinds(words: String[]): Int[] {
+    val m = keywordMap()
+    val kinds = new Int[words.length]
+    for var i = 0; i < words.length; i++ { kinds[i] = m.get(words[i]).intValue() }
+    return kinds
+  }
+
+  static def keywordBuckets(words: String[]): Int[] {
+    val b = new Int[32 * 128 * BUCKET_WIDTH]
+    for var i = 0; i < words.length; i++ {
+      val w = words[i]
+      val bucket = (w.length() * 128 + w.charAt(0)) * BUCKET_WIDTH
+      val size = b[bucket] + 1
+      if size >= BUCKET_WIDTH { throw new IllegalStateException("keyword bucket overflow at " + w) }
+      b[bucket] = size
+      b[bucket + size] = i
+    }
+    return b
+  }
+
+  static def isIdentStart(c: Char): Boolean =
+    (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_'
+
+  static def isIdentPart(c: Char): Boolean =
+    isIdentStart(c) || (c >= '0' && c <= '9')
+
+  static def isDigit(c: Char): Boolean = c >= '0' && c <= '9'
+
+  static def isHex(c: Char): Boolean = isDigit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+
+  // ---------------------------------------------------------------- positions
+
+  def advanceTo(index: Int): void {
+    if index < cursorIndex {
+      cursorIndex = -1
+      cursorLine = 1
+      cursorColumn = 0
+      cursorPrevLF = false
+    }
+    // `cursorPrevLF` doubles as "the next character starts a new line": a line terminator is
+    // counted on its own line and the character after it opens the next one. A CR followed by
+    // LF is one terminator: the CR defers to the LF (JavaCC's SimpleCharStream does the same).
+    var i = cursorIndex
+    var line = cursorLine
+    var col = cursorColumn
+    var newLine = cursorPrevLF
+    while i < index {
+      i += 1
+      val c = chars[i]
+      if newLine {
+        newLine = false
+        col = 1
+        line += 1
+      } else {
+        col += 1
+      }
+      if c == '\n' {
+        newLine = true
+      } else if c == '\r' {
+        newLine = !(i + 1 < n && chars[i + 1] == '\n')
+      } else if c == '\t' {
+        col -= 1
+        col += TAB_SIZE - (col % TAB_SIZE)
+      }
+    }
+    cursorIndex = i
+    cursorLine = line
+    cursorColumn = col
+    cursorPrevLF = newLine
+  }
+
+  def lineAt(index: Int): Int {
+    if fast {
+      advanceTo(index)
+      return cursorLine
+    }
+    return lines[index]
+  }
+
+  def columnAt(index: Int): Int {
+    if fast {
+      advanceTo(index)
+      return cursorColumn
+    }
+    return cols[index]
+  }
+
+  // Exactly JavaCharStream.UpdateLineColumn, minus the buffer bookkeeping.
+  def decodeUpdate(c: Char): void {
+    dColumn += 1
+    if dPrevLF {
+      dPrevLF = false
+      dColumn = 1
+      dLine += 1
+    } else if dPrevCR {
+      dPrevCR = false
+      if c == '\n' {
+        dPrevLF = true
+      } else {
+        dColumn = 1
+        dLine += 1
+      }
+    }
+    if c == '\r' {
+      dPrevCR = true
+    } else if c == '\n' {
+      dPrevLF = true
+    } else if c == '\t' {
+      dColumn -= 1
+      dColumn += TAB_SIZE - (dColumn % TAB_SIZE)
+    }
+  }
+
+  def decodeEmit(c: Char, l: Int, col: Int): void {
+    chars[dOut] = c
+    lines[dOut] = l
+    cols[dOut] = col
+    dOut += 1
+  }
+
+  /**
+   * Replays `JavaCharStream.readChar` over the raw text: unicode escapes become one char,
+   * every char gets the line/column the stream would have recorded for it.
+   */
+  def decode(): Int {
+    dLine = 1
+    dColumn = 0
+    dPrevCR = false
+    dPrevLF = false
+    dOut = 0
+    var i = 0
+    while i < length {
+      val c = text.charAt(i)
+      if c == '\\' {
+        var j = i
+        var count = 0
+        while j < length && text.charAt(j) == '\\' {
+          count += 1
+          j += 1
+        }
+        if j < length && text.charAt(j) == 'u' && (count & 1) == 1 {
+          // An odd run of backslashes and a `u`: the escape. Every backslash and the `u`
+          // pass through decodeUpdate; the decoded char takes the position recorded
+          // for the last backslash; the preceding backslashes stay literal.
+          var lastLine = 0
+          var lastCol = 0
+          for var k = 0; k < count; k++ {
+            decodeUpdate('\\')
+            if k < count - 1 {
+              decodeEmit('\\', dLine, dColumn)
+            } else {
+              lastLine = dLine
+              lastCol = dColumn
+            }
+          }
+          decodeUpdate('u')
+          j += 1
+          while j < length && text.charAt(j) == 'u' {
+            dColumn += 1
+            j += 1
+          }
+          if j + 4 > length {
+            throw new Error("Invalid escape character at line " + dLine + " column " + dColumn + ".")
+          }
+          var value = 0
+          for var h = 0; h < 4; h++ {
+            value = (value << 4) | hexval(text.charAt(j + h), dLine, dColumn)
+          }
+          dColumn += 4
+          decodeEmit(value as Char, lastLine, lastCol)
+          i = j + 4
+        } else {
+          for var k = 0; k < count; k++ {
+            decodeUpdate('\\')
+            decodeEmit('\\', dLine, dColumn)
+          }
+          i = j
+        }
+      } else {
+        decodeUpdate(c)
+        decodeEmit(c, dLine, dColumn)
+        i += 1
+      }
+    }
+    return dOut
+  }
+
+  static def hexval(c: Char, line: Int, column: Int): Int {
+    if c >= '0' && c <= '9' { return c - '0' }
+    if c >= 'a' && c <= 'f' { return c - 'a' + 10 }
+    if c >= 'A' && c <= 'F' { return c - 'A' + 10 }
+    throw new Error("Invalid escape character at line " + line + " column " + column + ".")
+  }
+
+  // ---------------------------------------------------------------- token construction
+
+  def special(t: Token): void {
+    val pending = pendingSpecial
+    if pending == null {
+      pendingSpecial = t
+    } else {
+      t.specialToken = pending
+      pending.next = t
+      pendingSpecial = t
+    }
+  }
+
+  def finish(t: Token): Token {
+    t.specialToken = pendingSpecial as Token
+    pendingSpecial = null
+    return t
+  }
+
+  def eofToken(): Token {
+    val t = Token::newToken(EOF, "")
+    // JavaCC reports the position of the last character it consumed.
+    if n > 0 {
+      t.beginLine = lineAt(n - 1)
+      t.beginColumn = columnAt(n - 1)
+      t.endLine = t.beginLine
+      t.endColumn = t.beginColumn
+    } else {
+      t.beginLine = 0
+      t.beginColumn = 0
+      t.endLine = 0
+      t.endColumn = 0
+    }
+    return t
+  }
+
+  /**
+   * An ERROR token carrying a sentinel `image` rather than the source text at `at`: for a
+   * failure the scanner itself diagnosed (an unsupported string escape) that needs a
+   * `found` value the syntax-error message can recognize, distinct from any real token
+   * spelling. Positioned at the single character `at`, like the one-character ERROR tokens
+   * `emit` produces for every other case.
+   */
+  def errorToken(image: String, at: Int): Token {
+    pos = at + 1
+    val t = Token::newToken(ERROR, image)
+    t.beginLine = lineAt(at)
+    t.beginColumn = columnAt(at)
+    t.endLine = t.beginLine
+    t.endColumn = t.beginColumn
+    return t
+  }
+
+  /** A token covering `[start, end)` of the decoded input. */
+  def make(kind: Int, start: Int, end: Int): Token {
+    // Keywords and operators have one spelling; their image is the shared constant.
+    var image = FIXED_IMAGES[kind]
+    if image == null {
+      if kind == ID {
+        image = internedIdentifier(start, end)
+      } else {
+        image = new String(chars, start, end - start)
+      }
+    }
+    val t = Token::newToken(kind, image)
+    t.beginLine = lineAt(start)
+    t.beginColumn = columnAt(start)
+    t.endLine = lineAt(end - 1)
+    t.endColumn = columnAt(end - 1)
+    return t
+  }
+
+  def internedIdentifier(start: Int, end: Int): String {
+    val len = end - start
+    var h = 0
+    for var i = start; i < end; i++ {
+      h = h * 31 + chars[i]
+    }
+    var slot = h & (identTable.length - 1)
+    for var probes = 0; probes < 4; probes++ {
+      val existing = identTable[slot]
+      if existing == null {
+        val fresh = new String(chars, start, len)
+        identTable[slot] = fresh
+        return fresh
+      }
+      if existing.length() == len {
+        var j = 0
+        while j < len && existing.charAt(j) == chars[start + j] { j += 1 }
+        if j == len { return existing }
+      }
+      slot = (slot + 1) & (identTable.length - 1)
+    }
+    return new String(chars, start, len)
+  }
+
+  def blockCommentEnd(from: Int): Int {
+    var i = from
+    while i + 1 < n {
+      if chars[i] == '*' && chars[i + 1] == '/' { return i + 2 }
+      i += 1
+    }
+    return -1
+  }
+
+  // ---------------------------------------------------------------- tokens
+
+  def scanToken(): Token {
+    val start = pos
+    val c = chars[pos]
+    if isIdentStart(c) { return identifierOrScheme(start) }
+    if c >= '0' && c <= '9' { return number(start) }
+    if c == '.' {
+      if pos + 1 < n && chars[pos + 1] >= '0' && chars[pos + 1] <= '9' { return number(start) }
+      return operator(start)
+    }
+    if c == '"' {
+      if pos + 2 < n && chars[pos + 1] == '"' && chars[pos + 2] == '"' {
+        val end = multiLineStringEnd(start + 3)
+        if end >= 0 { return emit(MULTI_LINE_STRING, start, end) }
+        // `"""` with no close: `""` is an empty STRING, and the third quote starts over.
+        return emit(STRING, start, start + 2)
+      }
+      val end = stringEnd(start + 1)
+      if end >= 0 { return emit(STRING, start, end) }
+      val escapeAt = invalidStringEscapeAt(start + 1)
+      if escapeAt >= 0 { return errorToken(escapeMarker, escapeAt) }
+      return emit(ERROR, start, start + 1)
+    }
+    if c == '\'' {
+      val end = characterEnd(start + 1)
+      if end >= 0 { return emit(CHARACTER, start, end) }
+      return emit(ERROR, start, start + 1)
+    }
+    if c == '`' {
+      var i = start + 1
+      while i < n && chars[i] != '`' { i += 1 }
+      if i < n && i > start + 1 { return emit(QUOTED_ID, start, i + 1) }
+      return emit(BACK_QUOTE, start, start + 1)
+    }
+    if c == '#' {
+      val end = fqcnEnd(start + 1)
+      if end >= 0 { return emit(FQCN, start, end) }
+      return emit(SHARP, start, start + 1)
+    }
+    if c == '@' {
+      var i = start + 1
+      while i < n && isIdentPart(chars[i]) { i += 1 }
+      if i > start + 1 { return emit(ANNOTATION, start, i) }
+      return emit(ERROR, start, start + 1)
+    }
+    return operator(start)
+  }
+
+  def emit(kind: Int, start: Int, end: Int): Token {
+    pos = end
+    return make(kind, start, end)
+  }
+
+  def isWord(start: Int, end: Int, word: String): Boolean {
+    if end - start != word.length() { return false }
+    for var i = 0; i < word.length(); i++ {
+      if chars[start + i] != word.charAt(i) { return false }
+    }
+    return true
+  }
+
+  def identifierOrScheme(start: Int): Token {
+    var i = start + 1
+    while i < n && isIdentPart(chars[i]) { i += 1 }
+    val kw = keywordKind(chars, start, i)
+    if i < n && chars[i] == '"' {
+      val end = rawStringEnd(i + 1)
+      if end >= 0 {
+        // A scheme string is the longest match. If its prefix is a keyword the grammar's
+        // lexical action gives the string back and emits the keyword alone.
+        if kw != -1 { return emit(kw, start, i) }
+        if isWord(start, i, "re") { return emit(RE_STRING, start, end) }
+        if isWord(start, i, "file") { return emit(FILE_STRING, start, end) }
+        if isWord(start, i, "http") { return emit(HTTP_STRING, start, end) }
+        return emit(SCHEME_STRING, start, end)
+      }
+    }
+    if kw != -1 { return emit(kw, start, i) }
+    return emit(ID, start, i)
+  }
+
+  /** `( ~["\"","\\","\n","\r"] | "\\" ~["\n","\r"] )* "\""` from `from`; the index after the close, or -1. */
+  def rawStringEnd(from: Int): Int {
+    var i = from
+    while i < n {
+      val c = chars[i]
+      if c == '"' { return i + 1 }
+      if c == '\n' || c == '\r' { return -1 }
+      if c == '\\' {
+        if i + 1 >= n || chars[i + 1] == '\n' || chars[i + 1] == '\r' { return -1 }
+        i += 2
+      } else {
+        i += 1
+      }
+    }
+    return -1
+  }
+
+  def multiLineStringEnd(from: Int): Int {
+    var i = from
+    while i + 2 < n {
+      if chars[i] == '"' && chars[i + 1] == '"' && chars[i + 2] == '"' { return i + 3 }
+      i += 1
+    }
+    return -1
+  }
+
+  /**
+   * The STRING body from `from` (just after the opening quote): the index after the closing
+   * quote of the longest accepted match, or -1. The only branch point is `#{`, which may be
+   * an interpolation or a literal `#` followed by `{`; the NFA keeps both alive, so both are
+   * tried and the longer accepted end wins.
+   */
+  def stringEnd(from: Int): Int {
+    var i = from
+    while i < n {
+      val c = chars[i]
+      if c == '"' { return i + 1 }
+      if c == '\n' || c == '\r' { return -1 }
+      if c == '\\' {
+        val next = escapeEnd(i, true)
+        if next < 0 { return -1 }
+        i = next
+      } else if c == '#' {
+        if i + 1 < n && chars[i + 1] == '{' {
+          val bodyEnd = interpBodyEnd(i + 2)
+          val viaInterp = if bodyEnd >= 0 { stringEnd(bodyEnd) } else { -1 }
+          val viaPlain = stringEnd(i + 1)
+          return Math::max(viaInterp, viaPlain)
+        }
+        i += 1
+      } else {
+        i += 1
+      }
+    }
+    return -1
+  }
+
+  /**
+   * Called only after `stringEnd` has already failed on the STRING body starting at `from`:
+   * the index of the backslash that caused it, when the cause was an escape sequence the
+   * grammar doesn't support (`\d`), distinct from a line that ends, or input that runs
+   * out, before any closing quote (genuinely unterminated). A dangling backslash with nothing
+   * after it is treated as the latter, not as this case, since there is no escape to name.
+   */
+  def invalidStringEscapeAt(from: Int): Int {
+    var i = from
+    while i < n {
+      val c = chars[i]
+      if c == '"' || c == '\n' || c == '\r' { return -1 }
+      if c == '\\' {
+        if i + 1 >= n { return -1 }
+        val next = escapeEnd(i, true)
+        if next < 0 { return i }
+        i = next
+      } else if c == '#' {
+        if i + 1 < n && chars[i + 1] == '{' {
+          val bodyEnd = interpBodyEnd(i + 2)
+          if bodyEnd < 0 { return -1 }
+          i = bodyEnd
+        } else {
+          i += 1
+        }
+      } else {
+        i += 1
+      }
+    }
+    return -1
+  }
+
+  /**
+   * After `#{`: INTERP_BODY then `}`; returns the index after `}` or -1.
+   *
+   * Brace nesting itself is unbounded here (a plain counter, unlike the finite unroll
+   * `INTERP_BODY` is forced into in `grammar/JJOnionParser.jj`) so this always finds the
+   * real end of the interpolation body and the enclosing STRING token is tokenized
+   * correctly regardless of nesting depth. The parser, which re-parses this same body once
+   * the token exists, is what enforces the depth limit, with a dedicated diagnostic
+   * (issue #1966: this function used to cap depth too and bail with -1, which sent a
+   * correctly nested but deep `#{...}` down the "maybe this `#{` is literal text" fallback,
+   * truncating the STRING token at the first unescaped quote inside the interpolation and
+   * misreporting it as unclosed).
+   */
+  def interpBodyEnd(from: Int): Int {
+    var i = from
+    var depth = 0
+    while i < n {
+      val c = chars[i]
+      if c == '}' {
+        if depth == 0 { return i + 1 }
+        depth -= 1
+        i += 1
+      } else if c == '{' {
+        depth += 1
+        i += 1
+      } else if c == '"' {
+        // INTERP_STRING body: the same shape as a raw string's.
+        val end = rawStringEnd(i + 1)
+        if end < 0 { return -1 }
+        i = end
+      } else if c == '\n' || c == '\r' {
+        return -1
+      } else {
+        i += 1
+      }
+    }
+    return -1
+  }
+
+  /**
+   * An escape starting at the backslash at `i` (inside CHARACTER or STRING): the index after
+   * it, or -1 when it is not one of the accepted forms.
+   */
+  def escapeEnd(i: Int, allowHash: Boolean): Int {
+    if i + 1 >= n { return -1 }
+    val c = chars[i + 1]
+    if c == 'n' || c == 't' || c == 'b' || c == 'r' || c == 'f' || c == '\\' || c == '\'' || c == '"' { return i + 2 }
+    if c == '#' && allowHash { return i + 2 }
+    if c >= '0' && c <= '7' {
+      var j = i + 2
+      val max = if c <= '3' { 3 } else { 2 }
+      var count = 1
+      while count < max && j < n && chars[j] >= '0' && chars[j] <= '7' {
+        j += 1
+        count += 1
+      }
+      return j
+    }
+    return -1
+  }
+
+  def characterEnd(from: Int): Int {
+    if from >= n { return -1 }
+    val c = chars[from]
+    if c == '\\' {
+      // Octal escapes are greedy in the regex, but the whole token still needs the closing
+      // quote; try the longest digit run first and fall back to shorter ones.
+      val d = if from + 1 < n { chars[from + 1] } else { '\0' }
+      if d >= '0' && d <= '7' {
+        var count = 1
+        val max = if d <= '3' { 3 } else { 2 }
+        while count < max && from + 1 + count < n && chars[from + 1 + count] >= '0' && chars[from + 1 + count] <= '7' { count += 1 }
+        for var k = count; k >= 1; k-- {
+          val close = from + 1 + k
+          if close < n && chars[close] == '\'' { return close + 1 }
+        }
+        return -1
+      }
+      val next = escapeEnd(from, false)
+      if next >= 0 && next < n && chars[next] == '\'' { return next + 1 }
+      return -1
+    }
+    if c == '\'' || c == '\n' || c == '\r' { return -1 }
+    if from + 1 < n && chars[from + 1] == '\'' { return from + 2 }
+    return -1
+  }
+
+  def fqcnEnd(from: Int): Int {
+    if from >= n || chars[from] != '<' { return -1 }
+    var i = from + 1
+    var expectId = true
+    while true {
+      if expectId {
+        if i < n && isIdentStart(chars[i]) {
+          i += 1
+          while i < n && isIdentPart(chars[i]) { i += 1 }
+          expectId = false
+        } else {
+          return -1
+        }
+      } else if i < n && chars[i] == '.' {
+        i += 1
+        expectId = true
+      } else if i < n && chars[i] == '>' {
+        return i + 1
+      } else {
+        return -1
+      }
+    }
+    return -1
+  }
+
+  // ---------------------------------------------------------------- numbers
+
+  def number(start: Int): Token {
+    val intEnd = integerEnd(start)
+    val floatEnd = floatEnd0(start)
+    if floatEnd > intEnd { return emit(FLOAT, start, floatEnd) }
+    return emit(INTEGER, start, intEnd)
+  }
+
+  /** End of the longest INTEGER match at `start`, or `start` if none. */
+  def integerEnd(start: Int): Int {
+    val c = chars[start]
+    var i = start
+    if c >= '1' && c <= '9' {
+      i += 1
+      while i < n && (isDigit(chars[i]) || chars[i] == '_') { i += 1 }
+    } else if c == '0' {
+      if start + 2 < n && (chars[start + 1] == 'x' || chars[start + 1] == 'X') && isHex(chars[start + 2]) {
+        i = start + 3
+        while i < n && (isHex(chars[i]) || chars[i] == '_') { i += 1 }
+      } else if start + 2 < n && chars[start + 1] == 'b' && (chars[start + 2] == '0' || chars[start + 2] == '1') {
+        i = start + 3
+        while i < n && (chars[i] == '0' || chars[i] == '1' || chars[i] == '_') { i += 1 }
+      } else {
+        i = start + 1
+        while i < n && ((chars[i] >= '0' && chars[i] <= '7') || chars[i] == '_') { i += 1 }
+      }
+    } else {
+      return start
+    }
+    if i < n && (chars[i] == 'B' || chars[i] == 'S' || chars[i] == 'L') { return i + 1 }
+    return i
+  }
+
+  /** End of the longest FLOAT match at `start`, or -1 if none. */
+  def floatEnd0(start: Int): Int {
+    if chars[start] == '.' {
+      val d = digitsEnd(start + 1)
+      if d == start + 1 { return -1 }
+      return withExponentAndSuffix(d, false, false)
+    }
+    var best = -1
+    // [0-9][0-9_]*
+    val i = digitsEnd(start)
+    // alt1: "." [0-9][0-9_]* (EXP)? ([FfDd])?
+    if i < n && chars[i] == '.' && i + 1 < n && isDigit(chars[i + 1]) {
+      val j = digitsEnd(i + 1)
+      best = Math::max(best, withExponentAndSuffix(j, false, false))
+    }
+    // alt3: EXP ([FfDd])?
+    best = Math::max(best, withExponentAndSuffix(i, true, false))
+    // alt4: (EXP)? [FfDd]
+    best = Math::max(best, withExponentAndSuffix(i, false, true))
+    return best
+  }
+
+  /** `[0-9][0-9_]*` from `from` (first char must be a digit); returns the end, or `from` if none. */
+  def digitsEnd(from: Int): Int {
+    if from >= n || !isDigit(chars[from]) { return from }
+    var i = from + 1
+    while i < n && (isDigit(chars[i]) || chars[i] == '_') { i += 1 }
+    return i
+  }
+
+  def withExponentAndSuffix(from: Int, exponentRequired: Boolean, suffixRequired: Boolean): Int {
+    var i = from
+    var hasExp = false
+    if i < n && (chars[i] == 'e' || chars[i] == 'E') {
+      var j = i + 1
+      if j < n && (chars[j] == '+' || chars[j] == '-') { j += 1 }
+      if j < n && isDigit(chars[j]) {
+        while j < n && isDigit(chars[j]) { j += 1 }
+        i = j
+        hasExp = true
+      }
+    }
+    if exponentRequired && !hasExp { return -1 }
+    val hasSuffix = i < n && (chars[i] == 'f' || chars[i] == 'F' || chars[i] == 'd' || chars[i] == 'D')
+    if suffixRequired && !hasSuffix { return -1 }
+    if hasSuffix { return i + 1 }
+    return i
+  }
+
+  // ---------------------------------------------------------------- operators
+
+  def tok(kind: Int, start: Int, len: Int): Token = emit(kind, start, start + len)
+
+  def operator(start: Int): Token {
+    val c = chars[start]
+    val c1 = if start + 1 < n { chars[start + 1] } else { '\0' }
+    val c2 = if start + 2 < n { chars[start + 2] } else { '\0' }
+    val c3 = if start + 3 < n { chars[start + 3] } else { '\0' }
+    select c {
+      case '+':
+        if c1 == '+' { return tok(PLUSPLUS, start, 2) }
+        if c1 == '=' { return tok(ADDEQ, start, 2) }
+        return tok(PLUS, start, 1)
+      case '-':
+        if c1 == '-' { return tok(MINUSMINUS, start, 2) }
+        if c1 == '=' { return tok(SUBEQ, start, 2) }
+        if c1 == '>' { return tok(ARROW, start, 2) }
+        return tok(MINUS, start, 1)
+      case '*':
+        if c1 == '=' { return tok(MULEQ, start, 2) }
+        return tok(STAR, start, 1)
+      case '/':
+        if c1 == '=' { return tok(DIVEQ, start, 2) }
+        return tok(SLASH, start, 1)
+      case '%':
+        if c1 == '=' { return tok(MODEQ, start, 2) }
+        return tok(PERC, start, 1)
+      case '<':
+        if c1 == '<' {
+          if c2 == '=' { return tok(LSHIFTEQ, start, 3) }
+          return tok(L2S, start, 2)
+        }
+        if c1 == '=' { return tok(LTEQ, start, 2) }
+        if c1 == '-' { return tok(LARROW, start, 2) }
+        if c1 == ':' { return tok(SUBTYPE, start, 2) }
+        return tok(LT, start, 1)
+      case '>':
+        if c1 == '>' {
+          if c2 == '>' {
+            if c3 == '=' { return tok(URSHIFTEQ, start, 4) }
+            return tok(R3S, start, 3)
+          }
+          if c2 == '=' { return tok(RSHIFTEQ, start, 3) }
+          return tok(R2S, start, 2)
+        }
+        if c1 == '=' { return tok(GTEQ, start, 2) }
+        return tok(GT, start, 1)
+      case '=':
+        if c1 == '=' {
+          if c2 == '=' { return tok(REFEQ, start, 3) }
+          return tok(EQ, start, 2)
+        }
+        return tok(ASSIGN, start, 1)
+      case '!':
+        if c1 == '=' {
+          if c2 == '=' { return tok(REFNOTEQ, start, 3) }
+          return tok(NOTEQ, start, 2)
+        }
+        if c1 == '!' { return tok(NOT_NULL, start, 2) }
+        return tok(NOT, start, 1)
+      case '&':
+        if c1 == '&' { return tok(AND, start, 2) }
+        if c1 == '=' { return tok(ANDEQ, start, 2) }
+        return tok(AMP, start, 1)
+      case '|':
+        if c1 == '|' { return tok(OR, start, 2) }
+        if c1 == '=' { return tok(OREQ, start, 2) }
+        if c1 == '>' { return tok(PIPELINE, start, 2) }
+        return tok(BAR, start, 1)
+      case '^':
+        if c1 == '=' { return tok(XOREQ, start, 2) }
+        return tok(EOR, start, 1)
+      case '~': return tok(BN, start, 1)
+      case ':':
+        if c1 == ':' { return tok(COLON2, start, 2) }
+        return tok(COLON, start, 1)
+      case ';': return tok(SEMI, start, 1)
+      case '.':
+        if c1 == '.' {
+          if c2 == '.' { return tok(ELLIPSIS, start, 3) }
+          if c2 == '<' { return tok(DOTDOT_LT, start, 3) }
+          return tok(DOTDOT, start, 2)
+        }
+        return tok(DOT, start, 1)
+      case '{': return tok(LBRACE, start, 1)
+      case '}': return tok(RBRACE, start, 1)
+      case '(': return tok(LPAREN, start, 1)
+      case ')': return tok(RPAREN, start, 1)
+      case ',': return tok(COMMA, start, 1)
+      case '[': return tok(LBRACKET, start, 1)
+      case ']': return tok(RBRACKET, start, 1)
+      case '?':
+        if c1 == ':' { return tok(ELVIS, start, 2) }
+        if c1 == '.' { return tok(SAFE_ACCESS, start, 2) }
+        if c1 == '[' { return tok(SAFE_INDEX, start, 2) }
+        return tok(QUESTION, start, 1)
+      else:
+        return tok(ERROR, start, 1)
+    }
+  }
+}

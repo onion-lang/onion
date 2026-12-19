@@ -48,7 +48,7 @@ it has just built and ships the class files in `onion.jar`.
 
 | # | Gap | Effect | Workaround used |
 |---|---|---|---|
-| 1 | The compiler cannot name an Onion-written class at its own compile time (`classOf[onion.Stats]`). | The Scala build runs before the Onion build. | Look the class up by name at run time. This is the staging problem step 3 must solve in general. |
+| 1 | The compiler cannot name an Onion-written class at its own compile time (`classOf[onion.Stats]`). | The Scala build runs before the Onion build. | Look the class up by name at run time. Solved in step 3: the stage 0 build lets Scala and Java name the class directly. |
 | 2 | A context-bound method emits a helper, `sum$default$2$onion$Stats`, that is public and not marked synthetic. | Java reflection and Java callers see it as a member. | Fixed later: the helper is now synthetic. |
 | 3 | The effect table needs a hand-written row for an Onion-written class. | The effects could be inferred from the source instead. | Keep the `onion.Format#*=pure` rows. |
 | 4 | Tests located stdlib classes by scanning `src/main/java/onion/*.java`. | A ported class looked deleted. | The scan now also reads `src/main/onion/onion/*.on` with `module onion`. |
@@ -70,9 +70,9 @@ Their output is byte-identical to the Java classes' on a differential script, er
 
 **Porting order**
 
-A Java class cannot call an Onion-written class: `javac` runs before the Onion build. So a
-class is ported only after every Java class that calls it. `Codec` is written and passes
-the same differential test, but it waits: `Http.decodeUrl` calls `Codec.urlDecode`.
+At the time, a Java class could not call an Onion-written class: `javac` ran before the
+Onion build. `Codec` was written and passed the same differential test, but had to wait:
+`Http.decodeUrl` calls `Codec.urlDecode`. Step 3 removed the limit, and `Codec` moved with it.
 
 **Gaps found**
 

@@ -724,10 +724,11 @@ class SemanticErrorReporter(threshold: Int) {
 
   /** Stdlib classes that never were default static imports (pure ones, plus `Rand`/`Timing`, #3571); same scheme as above. */
   private object NotDefaultImportedLookup {
-    // By name: some of these are written in Onion, so they are compiled after this file.
-    private lazy val classes: Seq[Class[?]] =
-      Seq("onion.Stats", "onion.Hash", "onion.Codec", "onion.Format", "onion.Rand", "onion.Timing")
-        .flatMap(n => scala.util.Try(Class.forName(n, false, getClass.getClassLoader): Class[?]).toOption)
+    // Stats, Hash, Codec and Format are written in Onion: the build compiles them first
+    // (stage 0), so they are named here like any other class.
+    private val classes: Seq[Class[?]] =
+      Seq(classOf[onion.Stats], classOf[onion.Hash], classOf[onion.Codec], classOf[onion.Format],
+        classOf[onion.Rand], classOf[onion.Timing])
 
     private lazy val index: Map[(String, Int), Seq[(String, Array[Class[?]], Array[java.lang.reflect.Type])]] = {
       val entries = for {

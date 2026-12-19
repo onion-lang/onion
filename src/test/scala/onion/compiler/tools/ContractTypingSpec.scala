@@ -121,17 +121,17 @@ class ContractTypingSpec extends AnyFunSpec {
     }
 
     it("marks the E0107 lambda hint as an example when the argument cannot be shown (#3240)") {
-      val src = "class A {\n  var s: String\npublic:\n  def f(): void ensures ((x: Int) -> x >= old(s.length())).call(s.length()) { s = s + \"!\" }\n}"
+      val src = "class A {\n  var s: String\npublic:\n  def f(): void ensures ((x: Int) -> x >= old(s.length() as Int)).call(s.length()) { s = s + \"!\" }\n}"
       val shown = compile(src, ContractMode.Check).filter(_.message.contains("old(")).map(_.message).mkString("\n")
       assert(codes(src).contains("E0107"), codes(src).toString)
-      // Locale-agnostic: the example's code, and no attempt to render `s.length()`.
+      // Locale-agnostic: the example's code, and no attempt to render the cast.
       assert(shown.contains("`((o: Int) -> n >= o).call(old(n))`"), shown)
       assert(!shown.contains("old(...))"), shown)
     }
 
     it("never prints a half-rendered argument in the E0107 lambda hint (#3240)") {
       val srcs = Seq(
-        "class A {\n  var n: Int\n  var s: String\npublic:\n  def f(): void ensures ((x: Int) -> x >= old(n + s.length())).call(n) { n = n + 1 }\n}")
+        "class A {\n  var n: Int\n  var s: String\npublic:\n  def f(): void ensures ((x: Int) -> x >= old(n + (s.length() as Int))).call(n) { n = n + 1 }\n}")
       for (src <- srcs) {
         val shown = compile(src, ContractMode.Check).filter(_.message.contains("old(")).map(_.message).mkString("\n")
         assert(codes(src).contains("E0107"), codes(src).toString)
@@ -139,6 +139,13 @@ class ContractTypingSpec extends AnyFunSpec {
         assert(!shown.contains("old(n + ...)"), shown)
         assert(shown.contains("`((o: Int) -> n >= o).call(old(n))`"), shown)
       }
+    }
+
+    it("shows a method call as written in the E0107 lambda hint (#3613)") {
+      val src = "class A {\n  var s: String\npublic:\n  def f(): void ensures ((x: Int) -> x >= old(s.length())).call(s.length()) { s = s + \"!\" }\n}"
+      val shown = compile(src, ContractMode.Check).filter(_.message.contains("old(")).map(_.message).mkString("\n")
+      assert(codes(src).contains("E0107"), codes(src).toString)
+      assert(shown.contains("((o: Int) -> ...).call(old(s.length()))"), shown)
     }
 
     it("shows `this` as written in the E0107 lambda hint (#3264)") {

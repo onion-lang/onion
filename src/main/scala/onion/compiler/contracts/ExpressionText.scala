@@ -20,6 +20,11 @@ object ExpressionText {
     case AST.Indexing(_, l, r)              => wrap(l) + "[" + of(r) + "]"
     case b: AST.BinaryExpression            => wrap(b.lhs) + " " + b.symbol + " " + wrap(b.rhs)
     case AST.UnqualifiedMethodCall(_, n, args, _) => n + args.map(of).mkString("(", ", ", ")")
+    case AST.NullLiteral(_)                 => "null"
+    case AST.MethodCall(_, t, n, args, Nil) =>
+      (if (t == null) "" else wrap(t) + ".") + n + args.map(of).mkString("(", ", ", ")")
+    case AST.StaticMethodCall(_, AST.TypeNode(_, AST.ReferenceType(tn, _), _), n, args, Nil) =>
+      tn + "::" + n + args.map(of).mkString("(", ", ", ")")
     case AST.MemberSelection(_, t, n)       => (if (t == null) "" else of(t) + ".") + n
     case _                                  => "..."
   }

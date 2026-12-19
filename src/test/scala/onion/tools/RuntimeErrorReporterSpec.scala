@@ -105,8 +105,8 @@ class RuntimeErrorReporterSpec extends AnyFunSpec {
     // A top-level statement runs inside the synthesized `start`; for `Assert::isTrue(...)`
     // written at the top level, that frame is the only one of the user's.
     val topLevelAssert = Seq(
-      ("onion.Assert", "isTrue", "Assert.java", 106),
-      ("onion.Assert", "isTrue", "Assert.java", 97),
+      ("onion.Assert", "isTrue", "Assert.on", 106),
+      ("onion.Assert", "isTrue", "Assert.on", 97),
       ("tMain", "start", "t.on", 3),
       ("tMain", "main", "t.on", -1),
       ("java.lang.reflect.Method", "invoke", "Method.java", 565)
@@ -117,13 +117,13 @@ class RuntimeErrorReporterSpec extends AnyFunSpec {
         withTrace(new AssertionError("Expected true but was false"), topLevelAssert: _*), "t.on")
       assert(out.startsWith("t.on:3: error: AssertionError: Expected true but was false"), out)
       assert(!out.contains(onion.compiler.toolbox.Message("runtime.noUserFrames")), out)
-      assert(!out.contains("Assert.java"), out)
+      assert(!out.contains("Assert.on"), out)
     }
 
     it("is reported at the assertion inside a function, never at the start wrapper") {
       val out = RuntimeErrorReporter.render(
         withTrace(new AssertionError("Expected <3> but was <2>"),
-          ("onion.Assert", "equals", "Assert.java", 30),
+          ("onion.Assert", "equals", "Assert.on", 30),
           ("tMain", "check", "t.on", 2),
           ("tMain", "start", "t.on", 5)), "t.on")
       assert(out.startsWith("t.on:2: error:"), out)
@@ -142,7 +142,7 @@ class RuntimeErrorReporterSpec extends AnyFunSpec {
       java.nio.file.Files.writeString(script, "println(\"a\")\nval x = 2\nAssert::isTrue(x == 3)   \n")
       val out = RuntimeErrorReporter.render(
         withTrace(new AssertionError("Expected true but was false"),
-          ("onion.Assert", "isTrue", "Assert.java", 106), ("sMain", "start", "s.on", 3)),
+          ("onion.Assert", "isTrue", "Assert.on", 106), ("sMain", "start", "s.on", 3)),
         script.toString)
       assert(out.linesIterator.toSeq.lift(1).contains("  3 | Assert::isTrue(x == 3)"), out)
     }

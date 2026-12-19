@@ -186,7 +186,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 - `Args` - コマンドライン引数のパース
 - `Cli` - auto-CLI を支える低レベルランタイム（spec文字列のパース、型変換、usage テキスト生成）
 - `Colls` - コレクションのファクトリとパイプライン (map/filter/fold、chunked/windowed、sumBy/maxBy)
-- `Format`、`Stats`、`Hash`、`Text` も Onion で書かれています（`src/main/onion/onion/*.on`、`module onion`）。コンパイラの Scala コードは、こうしたクラスを `classOf` ではなく名前で探す必要があります。計画: `docs/design/self-hosting.md`
+- `Format`、`Stats`、`Hash`、`Text`、`Assert`、`OnionMath` も Onion で書かれています（`src/main/onion/onion/*.on`、`module onion`）。コンパイラの Scala コードは、こうしたクラスを `classOf` ではなく名前で探す必要があります。計画: `docs/design/self-hosting.md`
 - `Iterable`、`Map`、`Set` のメソッドと、`List` の `sort`/`groupBy`/`countBy` は Onion で書かれています: `src/main/onion/onion/prelude/Prelude.on`（`Iterables`、`Maps`、`Sets` の代わりです）
 - `Text` - コンソール向けテキストレイアウト (wrap、indent、テーブル整形)
 - `OnionMath` - 双曲線三角関数、安全な丸め/クランプ、範囲付き乱数整数

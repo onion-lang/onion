@@ -1,0 +1,134 @@
+module onion
+
+/**
+ * Test assertion utilities for Onion programs.
+ *
+ * ```onion
+ * Assert::equals("hello", value)
+ * Assert::notNull(obj)
+ * Assert::isTrue(condition)
+ * Assert::fail("should not reach here")
+ * ```
+ */
+class Assert {
+public:
+  // ========== Equality ==========
+
+  /**
+   * Asserts that expected equals actual.
+   * @throws AssertionError if values are not equal
+   */
+  static def equals(expected: Object?, actual: Object?): void {
+    equals(expected, actual, "Expected <" + expected + "> but was <" + actual + ">")
+  }
+
+  /**
+   * Asserts that expected equals actual with custom message.
+   * @throws AssertionError if values are not equal
+   */
+  static def equals(expected: Object?, actual: Object?, message: String): void {
+    if expected != actual { throw new AssertionError(message as Object) }
+  }
+
+  /**
+   * Asserts that two values are not equal.
+   * @throws AssertionError if values are equal
+   */
+  static def notEquals(unexpected: Object?, actual: Object?): void {
+    notEquals(unexpected, actual, "Expected not <" + unexpected + "> but was equal")
+  }
+
+  /**
+   * Asserts that two values are not equal with custom message.
+   * @throws AssertionError if values are equal
+   */
+  static def notEquals(unexpected: Object?, actual: Object?, message: String): void {
+    if unexpected == actual { throw new AssertionError(message as Object) }
+  }
+
+  // ========== Null checks ==========
+
+  /**
+   * Asserts that value is not null.
+   * @throws AssertionError if value is null
+   */
+  static def notNull(value: Object?): void {
+    notNull(value, "Expected non-null value but was null")
+  }
+
+  /**
+   * Asserts that value is not null with custom message.
+   * @throws AssertionError if value is null
+   */
+  static def notNull(value: Object?, message: String): void {
+    if value == null { throw new AssertionError(message as Object) }
+  }
+
+  /**
+   * Asserts that value is null.
+   * @throws AssertionError if value is not null
+   */
+  static def isNull(value: Object?): void {
+    isNull(value, "Expected null but was <" + value + ">")
+  }
+
+  /**
+   * Asserts that value is null with custom message.
+   * @throws AssertionError if value is not null
+   */
+  static def isNull(value: Object?, message: String): void {
+    if value != null { throw new AssertionError(message as Object) }
+  }
+
+  // ========== Boolean checks ==========
+
+  /**
+   * Asserts that condition is true.
+   * @throws AssertionError if condition is false
+   */
+  static def isTrue(condition: Boolean): void {
+    isTrue(condition, "Expected true but was false")
+  }
+
+  /**
+   * Asserts that condition is true with custom message.
+   * @throws AssertionError if condition is false
+   */
+  static def isTrue(condition: Boolean, message: String): void {
+    if !condition { throw new AssertionError(message as Object) }
+  }
+
+  /**
+   * Asserts that condition is false.
+   * @throws AssertionError if condition is true
+   */
+  static def isFalse(condition: Boolean): void {
+    isFalse(condition, "Expected false but was true")
+  }
+
+  /**
+   * Asserts that condition is false with custom message.
+   * @throws AssertionError if condition is true
+   */
+  static def isFalse(condition: Boolean, message: String): void {
+    if condition { throw new AssertionError(message as Object) }
+  }
+
+  // ========== Fail ==========
+
+  /**
+   * Fails the test unconditionally.
+   * @throws AssertionError always
+   */
+  static def fail(): void {
+    fail("Test failed")
+  }
+
+  /**
+   * Fails the test unconditionally with custom message.
+   * @throws AssertionError always
+   */
+  static def fail(message: String): void {
+    throw new AssertionError(message as Object)
+  }
+}

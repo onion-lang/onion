@@ -2736,17 +2736,26 @@ final class OnionParser(text: String, lineBase: Int = 0, colBase: Int = 0) {
       while (kind(1) == K.LBRACKET && kind(2) != K.RBRACKET) {
         next(); eols(); sizes += term(); expect(K.RBRACKET)
       }
+    // Trailing empty dimensions: `new Int[n][]` allocates n null rows of Int[]
+    def emptyDimensions(element: AST.TypeNode): AST.TypeNode = {
+      var result = element
+      while (kind(1) == K.LBRACKET && kind(2) == K.RBRACKET) {
+        next(); next()
+        result = AST.TypeNode(result.location, AST.ArrayType(result.desc), result.isRelaxed)
+      }
+      result
+    }
     if (kind(1) == K.LBRACKET && kind(2) != K.RBRACKET) {
       val sizes = new ArrayBuffer[AST.Expression]()
       moreSizes(sizes)
-      AST.NewArray(p(t), ty, sizes.toList)
+      AST.NewArray(p(t), emptyDimensions(ty), sizes.toList)
     } else if (kind(1) == K.SAFE_INDEX && kind(2) != K.RBRACKET) {
       next(); eols()
       val sizes = new ArrayBuffer[AST.Expression]()
       sizes += term()
       expect(K.RBRACKET)
       moreSizes(sizes)
-      val nty = AST.TypeNode(ty.location, AST.NullableType(ty.desc), ty.isRelaxed)
+      val nty = emptyDimensions(AST.TypeNode(ty.location, AST.NullableType(ty.desc), ty.isRelaxed))
       AST.NewArray(p(t), nty, sizes.toList)
     } else {
       var es: List[AST.Expression] = Nil

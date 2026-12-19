@@ -638,6 +638,22 @@ Scalars::coerce("Int", [1, 2], null, "port")      // defect: expected Int, found
 使うため、`shape`/`from re"..."` による導出と `Scalars` を直接使う手書きコードは、
 同じ方法で defect を報告します。
 
+### Scalars::isStrictDecimal と Scalars::integral
+
+`read` と `coerce` の土台になっている 2 つの検査です。
+
+```onion
+Scalars::isStrictDecimal("1.5e3")   // true: 符号、数字、小数部、指数部
+Scalars::isStrictDecimal("NaN")     // false。"Infinity"、"1.5f"、"0x1p3" も同じです
+Scalars::integral(42, 0L, 255L)     // 42
+Scalars::integral(42.5, 0L, 255L)   // null: 整数ではありません
+Scalars::integral(300, 0L, 255L)    // null: 範囲の外です
+```
+
+- `isStrictDecimal(text)`: 通常の 10 進数か指数表記の数なら true です。`null` は false です。
+- `integral(n, min, max)`: `n` が `[min, max]` に収まる整数なら `Long` として返します。
+  そうでなければ `null` です。数が桁あふれや切り捨てで別の数になることはありません。
+
 ## 関数インターフェース
 
 ラムダとクロージャのための組み込み関数型です。矢印で書きます。`Int -> Int`、`(Int, Int) -> Int`、`() -> Int` です。nullable にするときは `(Int -> Int)?` と書きます。Java から見える実体は `onion.Function0` から `Function10` のインターフェースです。`f.call(args)`の代わりに`f(args)`として呼び出せます。

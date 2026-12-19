@@ -31,7 +31,7 @@ public:
   }
 
   /** Arithmetic mean of the non-null values, or 0.0 for an empty list. */
-  static def average[T extends Number](nums: List[T]): Double {
+  static def average[T extends Number](nums: List[T]?): Double {
     if nums == null || nums.isEmpty() { return 0.0 }
     var count = 0
     foreach n: T in nums {
@@ -41,7 +41,7 @@ public:
   }
 
   /** Smallest value, or 0.0 for an empty list. */
-  static def min[T extends Number](nums: List[T]): Double {
+  static def min[T extends Number](nums: List[T]?): Double {
     if nums == null || nums.isEmpty() { return 0.0 }
     var m = JDouble::POSITIVE_INFINITY
     foreach n: T in nums {
@@ -51,7 +51,7 @@ public:
   }
 
   /** Largest value, or 0.0 for an empty list. */
-  static def max[T extends Number](nums: List[T]): Double {
+  static def max[T extends Number](nums: List[T]?): Double {
     if nums == null || nums.isEmpty() { return 0.0 }
     var m = JDouble::NEGATIVE_INFINITY
     foreach n: T in nums {
@@ -61,7 +61,7 @@ public:
   }
 
   /** Median value (mean of the two middle values for an even count), or 0.0. */
-  static def median[T extends Number](nums: List[T]): Double {
+  static def median[T extends Number](nums: List[T]?): Double {
     if nums == null || nums.isEmpty() { return 0.0 }
     val sorted: List[Double] = new ArrayList[Double](nums.size)
     foreach n: T in nums {
@@ -76,7 +76,7 @@ public:
   }
 
   /** Population variance, or 0.0 for an empty list. */
-  static def variance[T extends Number](nums: List[T]): Double {
+  static def variance[T extends Number](nums: List[T]?): Double {
     if nums == null || nums.isEmpty() { return 0.0 }
     val mean = average(nums)
     var acc = 0.0
@@ -92,7 +92,7 @@ public:
   }
 
   /** Population standard deviation, or 0.0 for an empty list. */
-  static def stddev[T extends Number](nums: List[T]): Double = Math::sqrt(variance(nums))
+  static def stddev[T extends Number](nums: List[T]?): Double = Math::sqrt(variance(nums))
 
 private:
   def this { }

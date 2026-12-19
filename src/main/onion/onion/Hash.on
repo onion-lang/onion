@@ -20,21 +20,21 @@ import {
 final class Hash {
 public:
   /** MD5 digest as a 32-char hex string (checksums/interop; not collision-safe). */
-  static def md5(text: String): String = hexDigest("MD5", text)
+  static def md5(text: String?): String = hexDigest("MD5", text)
 
   /** SHA-1 digest as a 40-char hex string (interop; not collision-safe). */
-  static def sha1(text: String): String = hexDigest("SHA-1", text)
+  static def sha1(text: String?): String = hexDigest("SHA-1", text)
 
   /** SHA-256 digest as a 64-char hex string. */
-  static def sha256(text: String): String = hexDigest("SHA-256", text)
+  static def sha256(text: String?): String = hexDigest("SHA-256", text)
 
   /** SHA-512 digest as a 128-char hex string. */
-  static def sha512(text: String): String = hexDigest("SHA-512", text)
+  static def sha512(text: String?): String = hexDigest("SHA-512", text)
 
 private:
   def this { }
 
-  static def hexDigest(algorithm: String, text: String): String {
+  static def hexDigest(algorithm: String, text: String?): String {
     // A Java caller may still pass null; it hashes as "".
     val input = if text == null { "" } else { text }
     try {

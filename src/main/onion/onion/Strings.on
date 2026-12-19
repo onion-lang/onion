@@ -1,0 +1,386 @@
+module onion
+
+import {
+  java.util.ArrayList
+  java.util.List
+  java.util.Locale
+  java.util.regex.Pattern
+}
+
+/**
+ * String utility functions for Onion programs. Call as `Strings::trim(s)`, or as a
+ * method on the string: `s.trim()`.
+ *
+ * A `null` string is read as the empty string (or as "not found") rather than thrown on.
+ */
+final class Strings {
+public:
+  // Splitting and joining
+
+  static def split(str: String?, delimiter: String): List[String] {
+    if str == null { return new ArrayList[String]() }
+    return Regex::split(str, Pattern::compile(Pattern::quote(delimiter)))
+  }
+
+  static def splitRegex(str: String?, regex: String): List[String] {
+    if str == null { return new ArrayList[String]() }
+    return Regex::split(str, Pattern::compile(regex))
+  }
+
+  static def join[T](parts: List[T]?, delimiter: String): String {
+    if parts == null { return "" }
+    val sb = new StringBuilder()
+    var first = true
+    foreach part: T in parts {
+      if !first { sb.append(delimiter) }
+      first = false
+      if part == null { throw new NullPointerException() }
+      sb.append(part.toString())
+    }
+    return sb.toString()
+  }
+
+  // Transformation
+
+  static def trim(str: String?): String {
+    if str == null { return "" }
+    return str.trim()
+  }
+
+  static def upper(str: String?): String {
+    if str == null { return "" }
+    return str.toUpperCase(Locale::ROOT)
+  }
+
+  static def lower(str: String?): String {
+    if str == null { return "" }
+    return str.toLowerCase(Locale::ROOT)
+  }
+
+  static def replace(str: String?, target: String, replacement: String): String {
+    if str == null { return "" }
+    return str.replace(target, replacement)
+  }
+
+  static def replaceRegex(str: String?, regex: String, replacement: String): String {
+    if str == null { return "" }
+    return str.replaceAll(regex, replacement)
+  }
+
+  // Inspection
+
+  static def startsWith(str: String?, prefix: String): Boolean {
+    return str != null && str.startsWith(prefix)
+  }
+
+  static def endsWith(str: String?, suffix: String): Boolean {
+    return str != null && str.endsWith(suffix)
+  }
+
+  static def contains(str: String?, substring: String): Boolean {
+    return str != null && str.contains(substring)
+  }
+
+  static def isEmpty(str: String?): Boolean {
+    return str == null || str.isEmpty()
+  }
+
+  static def isBlank(str: String?): Boolean {
+    return str == null || str.trim().isEmpty()
+  }
+
+  // Extraction
+
+  static def substring(str: String?, start: Int): String {
+    if str == null || start >= str.length() { return "" }
+    return str.substring(if start < 0 { 0 } else { start })
+  }
+
+  static def substring(str: String?, start: Int, end: Int): String {
+    if str == null { return "" }
+    val from = if start < 0 { 0 } else { start }
+    if from >= str.length() { return "" }
+    val to = if end > str.length() { str.length() } else { end }
+    if to <= from { return "" }
+    return str.substring(from, to)
+  }
+
+  static def indexOf(str: String?, substring: String): Int {
+    if str == null { return -1 }
+    return str.indexOf(substring)
+  }
+
+  static def lastIndexOf(str: String?, substring: String): Int {
+    if str == null { return -1 }
+    return str.lastIndexOf(substring)
+  }
+
+  // Padding and formatting
+
+  /** Right-aligns `str` in `length` columns with spaces (what `#{x,length}` in a string does). */
+  static def padLeft(str: String?, length: Int): String = padLeft(str, length, ' ')
+
+  /** Left-aligns `str` in `length` columns with spaces (what `#{x,-length}` in a string does). */
+  static def padRight(str: String?, length: Int): String = padRight(str, length, ' ')
+
+  static def padLeft(str: String?, length: Int, padChar: Char): String {
+    val s = str ?: ""
+    if s.length() >= length { return s }
+    val sb = new StringBuilder()
+    for var i = s.length(); i < length; i++ {
+      sb.append(padChar)
+    }
+    sb.append(s)
+    return sb.toString()
+  }
+
+  static def padRight(str: String?, length: Int, padChar: Char): String {
+    val s = str ?: ""
+    if s.length() >= length { return s }
+    val sb = new StringBuilder(s)
+    while sb.length() < length {
+      sb.append(padChar)
+    }
+    return sb.toString()
+  }
+
+  static def repeat(str: String?, count: Int): String {
+    if str == null || count <= 0 { return "" }
+    return str.repeat(count)
+  }
+
+  // Conversion
+
+  static def lines(str: String?): List[String] {
+    if str == null { return new ArrayList[String]() }
+    return listOf(str.split("\\r?\\n"))
+  }
+
+  static def reverse(str: String?): String {
+    if str == null { return "" }
+    return new StringBuilder(str).reverse().toString()
+  }
+
+  // Case helpers
+
+  static def capitalize(str: String?): String {
+    if str == null { return "" }
+    if str.isEmpty() { return str }
+    return "" + Character::toUpperCase(str.charAt(0)) + str.substring(1)
+  }
+
+  static def decapitalize(str: String?): String {
+    if str == null { return "" }
+    if str.isEmpty() { return str }
+    return "" + Character::toLowerCase(str.charAt(0)) + str.substring(1)
+  }
+
+  /** Capitalizes the first letter of each whitespace-separated word. */
+  static def capitalizeWords(str: String?): String {
+    if str == null { return "" }
+    if str.isEmpty() { return str }
+    val sb = new StringBuilder(str.length())
+    var atStart = true
+    for var i = 0; i < str.length(); i++ {
+      val c = str.charAt(i)
+      if Character::isWhitespace(c) {
+        atStart = true
+        sb.append(c)
+      } else if atStart {
+        sb.append(Character::toUpperCase(c))
+        atStart = false
+      } else {
+        sb.append(Character::toLowerCase(c))
+      }
+    }
+    return sb.toString()
+  }
+
+  // Inspection extras
+
+  static def equalsIgnoreCase(a: String?, b: String?): Boolean {
+    if a == null { return b == null }
+    return a.equalsIgnoreCase(b as String)
+  }
+
+  static def containsIgnoreCase(str: String?, substring: String?): Boolean {
+    if str == null || substring == null { return false }
+    return str.toLowerCase(Locale::ROOT).contains(substring.toLowerCase(Locale::ROOT))
+  }
+
+  /** Counts non-overlapping occurrences of `substring` in `str`. */
+  static def count(str: String?, substring: String?): Int {
+    if str == null || substring == null || substring.isEmpty() { return 0 }
+    var n = 0
+    var from = 0
+    while true {
+      val idx = str.indexOf(substring, from)
+      if idx < 0 { break }
+      n++
+      from = idx + substring.length()
+    }
+    return n
+  }
+
+  // Trimming affixes
+
+  static def removePrefix(str: String?, prefix: String?): String {
+    if str == null { return "" }
+    if prefix != null && str.startsWith(prefix) { return str.substring(prefix.length()) }
+    return str
+  }
+
+  static def removeSuffix(str: String?, suffix: String?): String {
+    if str == null { return "" }
+    if suffix != null && str.endsWith(suffix) { return str.substring(0, str.length() - suffix.length()) }
+    return str
+  }
+
+  // Shaping
+
+  /** Truncates `str` to `maxLength` total characters, appending `suffix`. */
+  static def truncate(str: String?, maxLength: Int, suffix: String?): String {
+    if str == null { return "" }
+    val max = if maxLength < 0 { 0 } else { maxLength }
+    if str.length() <= max { return str }
+    val tail = suffix ?: ""
+    var keep = max - tail.length()
+    if keep <= 0 {
+      if tail.length() <= max { return tail }
+      var cut = max
+      if cut > 0 && Character::isHighSurrogate(tail.charAt(cut - 1)) && Character::isLowSurrogate(tail.charAt(cut)) { cut-- }
+      return tail.substring(0, cut)
+    }
+    if Character::isHighSurrogate(str.charAt(keep - 1)) && Character::isLowSurrogate(str.charAt(keep)) { keep-- }
+    return str.substring(0, keep) + tail
+  }
+
+  /** Pads `str` on both sides to reach `length`. */
+  static def center(str: String?, length: Int, padChar: Char): String {
+    val s = str ?: ""
+    if s.length() >= length { return s }
+    val total = length - s.length()
+    val left = total / 2
+    val right = total - left
+    val sb = new StringBuilder(length)
+    for var i = 0; i < left; i++ { sb.append(padChar) }
+    sb.append(s)
+    for var i = 0; i < right; i++ { sb.append(padChar) }
+    return sb.toString()
+  }
+
+  /** Returns `fallback` if `str` is null or blank, otherwise `str`. */
+  static def ifBlank(str: String?, fallback: String): String {
+    if str == null || str.trim().isEmpty() { return fallback }
+    return str
+  }
+
+  // Decomposition
+
+  /** Splits on runs of whitespace, dropping empty tokens. */
+  static def words(str: String?): List[String] {
+    if str == null { return new ArrayList[String]() }
+    val trimmed = str.trim()
+    if trimmed.isEmpty() { return new ArrayList[String]() }
+    return listOf(trimmed.split("\\s+"))
+  }
+
+  /** Returns each character as a single-character string; a surrogate pair (an emoji) stays one entry. */
+  static def chars(str: String?): List[String] {
+    val result = new ArrayList[String]()
+    if str == null { return result }
+    var i = 0
+    while i < str.length() {
+      val n = Character::charCount(str.codePointAt(i))
+      result.add(str.substring(i, i + n))
+      i += n
+    }
+    return result
+  }
+
+  // Null-safe parsing
+
+  /** Parses an int, or returns null if `str` is not a valid integer. */
+  static def toIntOrNull(str: String?): JInteger? {
+    if str == null { return null }
+    try {
+      return JInteger::valueOf(str.trim())
+    } catch e: NumberFormatException {
+      return null
+    }
+  }
+
+  /** Parses a long, or returns null if `str` is not a valid long. */
+  static def toLongOrNull(str: String?): JLong? {
+    if str == null { return null }
+    try {
+      return JLong::valueOf(str.trim())
+    } catch e: NumberFormatException {
+      return null
+    }
+  }
+
+  /**
+   * Parses a double, or returns null if `str` is not a plain decimal or
+   * scientific-notation number. Java literal forms (`1d`, `1f`, `0x1p3`, `NaN`,
+   * `Infinity`) are rejected, like `Scalars::read`.
+   */
+  static def toDoubleOrNull(str: String?): JDouble? {
+    if str == null { return null }
+    val trimmed = str.trim()
+    if !Scalars::isStrictDecimal(trimmed) { return null }
+    try {
+      return JDouble::valueOf(trimmed)
+    } catch e: NumberFormatException {
+      return null
+    }
+  }
+
+  /**
+   * Parses an int by the rules of `toIntOrNull`, throwing
+   * `NumberFormatException("not an integer: \"...\"")` when `str` is not one.
+   */
+  static def toInt(str: String?): Int {
+    val v = toIntOrNull(str)
+    if v == null { throw new NumberFormatException("not an integer: " + quoted(str)) }
+    return v.intValue()
+  }
+
+  /** Parses a long by the rules of `toLongOrNull`, throwing like `toInt`. */
+  static def toLong(str: String?): Long {
+    val v = toLongOrNull(str)
+    if v == null { throw new NumberFormatException("not an integer: " + quoted(str)) }
+    return v.longValue()
+  }
+
+  /**
+   * Parses a double by the rules of `toDoubleOrNull`, throwing
+   * `NumberFormatException("not a number: \"...\"")` when `str` is not one.
+   */
+  static def toDouble(str: String?): Double {
+    val v = toDoubleOrNull(str)
+    if v == null { throw new NumberFormatException("not a number: " + quoted(str)) }
+    return v.doubleValue()
+  }
+
+  /** Parses an int, or returns `fallback` if `str` is not a valid integer. */
+  static def toIntOr(str: String?, fallback: Int): Int {
+    val v = toIntOrNull(str)
+    if v == null { return fallback }
+    return v.intValue()
+  }
+
+private:
+  def this { }
+
+  static def quoted(str: String?): String {
+    if str == null { return "null" }
+    return "\"" + str + "\""
+  }
+
+  static def listOf(parts: String[]): List[String] {
+    val result = new ArrayList[String](parts.length)
+    foreach part: String in parts { result.add(part) }
+    return result
+  }
+}

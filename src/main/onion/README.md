@@ -6,14 +6,15 @@ These modules are written in **Onion itself** (`.on`). The build compiles them t
    (`stage0Version`). Java and Scala compile against these class files.
 2. **Stage 1**, after: with the compiler just built. These class files ship in `onion.jar`.
 
-So a source here may only use what the pinned release can compile. If stage 0 fails on a
+So a source here may only use what the pinned release can compile, and may only call
+the Java library methods that release has (stage 0 sees the released `onion.jar`, not this checkout's Java). If stage 0 fails on a
 new feature or fix, write the older form until the pin moves
 ([the bootstrap](../../../docs/design/self-hosting-bootstrap.md)).
 
 | File | What it is |
 |---|---|
 | `onion/prelude/Prelude.on` | The prelude: extension methods every program sees |
-| `onion/Format.on`, `onion/Stats.on`, `onion/Hash.on`, `onion/Text.on`, `onion/Assert.on`, `onion/OnionMath.on`, `onion/Codec.on` | Standard-library classes (`module onion`), ported from Java |
+| `onion/Format.on`, `onion/Stats.on`, `onion/Hash.on`, `onion/Text.on`, `onion/Assert.on`, `onion/OnionMath.on`, `onion/Codec.on`, `onion/Scalars.on`, `onion/Strings.on` | Standard-library classes (`module onion`), ported from Java |
 | `onion/Fraction.on`, `onion/Vec2.on` | Example modules |
 
 Porting more of the standard library is tracked in

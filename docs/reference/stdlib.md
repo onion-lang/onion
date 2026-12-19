@@ -698,6 +698,22 @@ Both `read` and `coerce` speak the same tag vocabulary as the compiler's own sca
 conversion table, so a `shape`/`from re"..."` derivation and hand-written code using
 `Scalars` directly report defects the same way.
 
+### Scalars::isStrictDecimal and Scalars::integral
+
+The two checks `read` and `coerce` are built on.
+
+```onion
+Scalars::isStrictDecimal("1.5e3")   // true: sign, digits, fraction, exponent
+Scalars::isStrictDecimal("NaN")     // false, like "Infinity", "1.5f" and "0x1p3"
+Scalars::integral(42, 0L, 255L)     // 42
+Scalars::integral(42.5, 0L, 255L)   // null: not a whole number
+Scalars::integral(300, 0L, 255L)    // null: outside the range
+```
+
+- `isStrictDecimal(text)`: true for a plain decimal or scientific-notation number. `null` is false.
+- `integral(n, min, max)`: `n` as a `Long` when it is a whole number within `[min, max]`,
+  else `null`. A number never wraps or truncates into a different one.
+
 ## Function Interfaces
 
 Built-in function types for lambdas and closures. Write them as arrows: `Int -> Int`, `(Int, Int) -> Int`, `() -> Int`, and `(Int -> Int)?` for a nullable one. They are the interfaces `onion.Function0` to `Function10` that Java sees. You can call a value with `f(args)` as a shorthand for `f.call(args)`.

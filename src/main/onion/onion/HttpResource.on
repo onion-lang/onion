@@ -1,0 +1,79 @@
+module onion
+
+import {
+  java.util.ArrayList
+  java.util.List
+}
+
+/**
+ * A URL as a typed resource. Created by the `http"url"` literal (or
+ * `http(url)`); the verb methods wrap `Http` so a fetch-and-parse
+ * pipeline is one expression:
+ *
+ *   val body  = http"https://example.com/health".get
+ *   val data  = http"https://api.example.com/users".getJson
+ *   val reply = http"https://api.example.com/jobs".postJson("{\"id\":1}")
+ */
+final class HttpResource {
+  val address: String
+
+public:
+  def this(url: String) { this.address = url }
+
+  /** The URL this resource names. */
+  def url(): String = address
+
+  /** GET; the response body. */
+  def get(): String = Http::get(address)
+
+  /** GET with headers, a list of "Name: value" strings. */
+  def get[H](headers: List[H]): String = Http::get(address, headers)
+
+  /** GET, and parse the body as JSON. */
+  def getJson(): Object = Json::parse(Http::get(address))
+
+  /** GET, and read the body through a shape: a value, or every reason there is not one. */
+  def read[T](shape: Shape[T]): Outcome[T] {
+    var body = ""
+    try {
+      body = get()
+    } catch e: Exception {
+      return Outcome::bad(Defect::at(Origin::atLine(address, 1), "", "a successful response", describe(e)))
+    }
+    return shape.parse(body, Origin::atLine(address, 1))
+  }
+
+  /** GET, and read each line of the body through a shape. */
+  def eachLine[T](shape: Shape[T]): List[Outcome[T]] {
+    var body = ""
+    try {
+      body = get()
+    } catch e: Exception {
+      val failed: List[Outcome[T]] = new ArrayList[Outcome[T]]()
+      val bad: Outcome[T] = Outcome::bad(Defect::at(Origin::atLine(address, 1), "", "a successful response", describe(e)))
+      failed.add(bad)
+      return failed
+    }
+    return shape.eachLine(body, Origin::atLine(address, 1))
+  }
+
+  def post(body: String): String = Http::post(address, body)
+
+  def postJson(jsonBody: String): String = Http::postJson(address, jsonBody)
+
+  def put(body: String): String = Http::put(address, body)
+
+  def delete(): String = Http::delete(address)
+
+  /** A request builder for this URL: `http"...".request("PATCH").header(..).send()`. */
+  def request(method: String): Http.Request = Http::request(method, address)
+
+  override def toString(): String = "http\"" + address + "\""
+
+private:
+  static def describe(e: Exception): String {
+    val m = e.getMessage()
+    if m == null || m.isEmpty() { return e.getClass().getSimpleName() }
+    return m
+  }
+}

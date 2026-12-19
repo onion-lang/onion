@@ -417,13 +417,17 @@ final class ControlFlowEmitter(
         gen.catchException(closeStart, closeEnd, throwableType)
         val caughtSlot = gen.newLocal(throwableType)
         gen.storeLocal(caughtSlot)
-        val hasPending = gen.newLabel()
-        gen.loadLocal(pendingSlot)
-        gen.ifNonNull(hasPending)
-        gen.loadLocal(caughtSlot)
-        gen.storeLocal(pendingSlot)
-        gen.goTo(afterClose)
-        gen.visitLabel(hasPending)
+        // A primary handed in is the exception already caught, so it is never null. Storing
+        // the close failure into its slot would also widen the slot to Throwable, and the
+        // catch body could no longer use `e` at its declared type (VerifyError).
+        if ownsPendingSlot then
+          val hasPending = gen.newLabel()
+          gen.loadLocal(pendingSlot)
+          gen.ifNonNull(hasPending)
+          gen.loadLocal(caughtSlot)
+          gen.storeLocal(pendingSlot)
+          gen.goTo(afterClose)
+          gen.visitLabel(hasPending)
         gen.loadLocal(pendingSlot)
         gen.loadLocal(caughtSlot)
         gen.invokeVirtual(

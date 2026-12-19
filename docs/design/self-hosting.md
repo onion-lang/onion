@@ -11,7 +11,7 @@ compiler itself.
 |---|---|---|
 | Compiler | Scala | about 72,000 lines |
 | Standard library | Java | about 14,400 lines |
-| Standard library | Onion | `Format`, `Stats`, `Hash`, `Text`, `Assert`, `OnionMath`, `Codec`, `Scalars`, `Strings`, `Rand`, `Timing`, `Resources`, `Csv`, `Regex`, the prelude, `Fraction`, `Vec2` |
+| Standard library | Onion | `Format`, `Stats`, `Hash`, `Text`, `Assert`, `OnionMath`, `Codec`, `Scalars`, `Strings`, `Rand`, `Timing`, `Resources`, `Csv`, `Regex`, `Archive`, `HttpResource`, `ContractViolation`, `Residue`, the prelude, `Fraction`, `Vec2` |
 | Compiler | Onion | the scanner (`OnionScanner.on`, about 900 lines) |
 
 The build already has the hook this needs: it compiles `src/main/onion` with the compiler
@@ -130,6 +130,7 @@ for each token.
 | 16 | No local `def` inside a method (a lambda value works, and may assign the method's locals). | The unicode-escape decoder's two helper functions do not port as written. | Private methods over fields (`dLine`, `dColumn`, ...), to keep the loop free of closures. |
 | 17 | A backslash-`u` in a comment is decoded as a unicode escape, as in Java. | A comment that spells the escape breaks the file. | Reworded the comment. |
 | 18 | A class cannot read a package-private Java field. | `curLexState` of the generated token manager is one, so the subclass stays in Scala. | `OnionLexer` passes the state in. Fixed later, with gap 13. |
+| 19 | A `catch` after a try-with-resources could not use the exception at its declared type: `catch e: IOException { why(e) }` failed to load with VerifyError. | `Archive` passes the caught `IOException` to two helpers. | Fixed here. The helpers take a `Throwable`, so the stage 0 build is valid too. |
 
 **What worked without a compiler change**
 

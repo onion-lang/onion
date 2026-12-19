@@ -16,6 +16,7 @@ new feature or fix, write the older form until the pin moves
 | `onion/prelude/Prelude.on` | The prelude: extension methods every program sees |
 | `onion/Format.on`, `onion/Stats.on`, `onion/Hash.on`, `onion/Text.on`, `onion/Assert.on`, `onion/OnionMath.on`, `onion/Codec.on`, `onion/Scalars.on`, `onion/Strings.on`, `onion/Rand.on`, `onion/Timing.on`, `onion/Resources.on`, `onion/Csv.on`, `onion/Regex.on`, `onion/Archive.on`, `onion/HttpResource.on`, `onion/ContractViolation.on`, `onion/Residue.on` | Standard-library classes (`module onion`), ported from Java |
 | `onion/compiler/parser/OnionScanner.on` | The compiler's scanner: source text to tokens. Stage 0 builds it, and the stage 1 step runs that build once |
+| `onion/compiler/Modifier.on`, `StaticImportItem.on`, `StaticImportList.on`, `onion/compiler/toolbox/*.on` | Small compiler parts with no Scala types in their signatures; Scala calls them like Java classes |
 | `onion/Fraction.on`, `onion/Vec2.on` | Example modules |
 
 Porting more of the standard library is tracked in

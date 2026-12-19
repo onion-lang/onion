@@ -1,0 +1,36 @@
+module onion.compiler
+/* ************************************************************** *
+ *                                                                *
+ * Copyright (c) 2016-, Kota Mizushima, All rights reserved.      *
+ *                                                                *
+ *                                                                *
+ * This software is distributed under the modified BSD License.   *
+ * ************************************************************** */
+
+import {
+  java.util.ArrayList
+}
+
+/**
+ * The static imports of one compilation unit, in the order they were written.
+ *
+ * @author Kota Mizushima
+ */
+class StaticImportList {
+  val items: ArrayList[StaticImportItem]
+
+public:
+  def this { this.items = new ArrayList[StaticImportItem]() }
+
+  def add(item: StaticImportItem): void { items.add(item) }
+
+  def get(index: Int): StaticImportItem = items[index]
+
+  def getItems(): StaticImportItem[] {
+    val all = new StaticImportItem[items.size]
+    for var i = 0; i < all.length; i += 1 { all[i] = items[i] }
+    return all
+  }
+
+  def size(): Int = items.size
+}

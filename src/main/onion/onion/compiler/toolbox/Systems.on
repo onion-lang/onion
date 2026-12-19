@@ -1,0 +1,30 @@
+module onion.compiler.toolbox
+/* ************************************************************** *
+ *                                                                *
+ * Copyright (c) 2016-, Kota Mizushima, All rights reserved.      *
+ *                                                                *
+ *                                                                *
+ * This software is distributed under the modified BSD License.   *
+ * ************************************************************** */
+
+/**
+ * @author Kota Mizushima
+ */
+final class Systems {
+public:
+  static def lineSeparator(): String = System::getProperty("line.separator")
+
+  static def lineSeparatorTimes(count: Int): String {
+    val separator = lineSeparator()
+    val all = new StringBuilder()
+    for var i = 0; i < count; i += 1 { all.append(separator) }
+    return all.toString()
+  }
+
+  static def pathSeparator(): String = System::getProperty("path.separator")
+
+  static def fileSeparator(): String = System::getProperty("file.separator")
+
+private:
+  def this { }
+}

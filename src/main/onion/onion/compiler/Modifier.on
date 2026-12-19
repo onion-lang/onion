@@ -1,0 +1,88 @@
+module onion.compiler
+/* ************************************************************** *
+ *                                                                *
+ * Copyright (c) 2016-, Kota Mizushima, All rights reserved.      *
+ *                                                                *
+ *                                                                *
+ * This software is distributed under the modified BSD License.   *
+ * ************************************************************** */
+
+/**
+ * The modifier bits of a class, member or local, and the tests over them.
+ *
+ * @author Kota Mizushima
+ */
+final class Modifier {
+public:
+  static val INTERNAL: Int = 1
+  static val SYNCHRONIZED: Int = 2
+  static val FINAL: Int = 4
+  static val ABSTRACT: Int = 8
+  static val VOLATILE: Int = 16
+  static val STATIC: Int = 32
+  static val INHERITED: Int = 64
+  static val PUBLIC: Int = 128
+  static val PROTECTED: Int = 256
+  static val PRIVATE: Int = 512
+  static val FORWARDED: Int = 1024
+  static val SEALED: Int = 2048
+  static val ENUM: Int = 4096
+  /** Auto-generated record methods. */
+  static val SYNTHETIC_RECORD: Int = 8192
+  /** Forwards to a superinterface's default method. */
+  static val SYNTHETIC_INTERFACE_FORWARD: Int = 16384
+  /** Compiler-generated member the source never names (ACC_SYNTHETIC). */
+  static val SYNTHETIC: Int = 32768
+  // A type declared in another type's body, by the access of the section it was written in.
+  // Bit 16 is taken by AST.M_DO_BINDING.
+  static val NESTED_PUBLIC: Int = 131072
+  static val NESTED_PROTECTED: Int = 262144
+  static val NESTED_PRIVATE: Int = 524288
+  static val NESTED: Int = 917504
+
+  /** The modifier bit of a nested type written in a section of this access (PUBLIC, PROTECTED or PRIVATE). */
+  static def nestedIn(sectionAccess: Int): Int {
+    if isPublic(sectionAccess) { return NESTED_PUBLIC }
+    if isProtected(sectionAccess) { return NESTED_PROTECTED }
+    return NESTED_PRIVATE
+  }
+
+  static def isNested(modifier: Int): Boolean = check(modifier, NESTED)
+
+  static def check(modifier: Int, bitFlag: Int): Boolean = (modifier & bitFlag) != 0
+
+  static def isInternal(modifier: Int): Boolean = check(modifier, INTERNAL)
+
+  static def isStatic(modifier: Int): Boolean = check(modifier, STATIC)
+
+  static def isSynchronized(modifier: Int): Boolean = check(modifier, SYNCHRONIZED)
+
+  static def isFinal(modifier: Int): Boolean = check(modifier, FINAL)
+
+  static def isAbstract(modifier: Int): Boolean = check(modifier, ABSTRACT)
+
+  static def isVolatile(modifier: Int): Boolean = check(modifier, VOLATILE)
+
+  static def isInherited(modifier: Int): Boolean = check(modifier, INHERITED)
+
+  static def isPublic(modifier: Int): Boolean = check(modifier, PUBLIC)
+
+  static def isProtected(modifier: Int): Boolean = check(modifier, PROTECTED)
+
+  static def isPrivate(modifier: Int): Boolean = check(modifier, PRIVATE)
+
+  static def isForwarded(modifier: Int): Boolean = check(modifier, FORWARDED)
+
+  static def isSealed(modifier: Int): Boolean = check(modifier, SEALED)
+
+  static def isEnum(modifier: Int): Boolean = check(modifier, ENUM)
+
+  static def isSyntheticRecord(modifier: Int): Boolean = check(modifier, SYNTHETIC_RECORD)
+
+  static def isSyntheticInterfaceForward(modifier: Int): Boolean = check(modifier, SYNTHETIC_INTERFACE_FORWARD)
+
+  static def isSynthetic(modifier: Int): Boolean = check(modifier, SYNTHETIC)
+
+private:
+  def this { }
+}

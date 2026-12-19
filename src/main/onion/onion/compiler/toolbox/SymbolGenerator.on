@@ -1,0 +1,35 @@
+module onion.compiler.toolbox
+/* ************************************************************** *
+ *                                                                *
+ * Copyright (c) 2016-, Kota Mizushima, All rights reserved.      *
+ *                                                                *
+ *                                                                *
+ * This software is distributed under the modified BSD License.   *
+ * ************************************************************** */
+
+/**
+ * Makes fresh names: the prefix followed by a running count.
+ *
+ * @author Kota Mizushima
+ */
+class SymbolGenerator {
+  val stem: String
+  var made: Int
+
+public:
+  def this(prefix: String) {
+    this.stem = prefix
+    this.made = 0
+  }
+
+  def prefix(): String = stem
+
+  /** How many names have been made. */
+  def count(): Int = made
+
+  def generate(): String {
+    val newSymbol = stem + made
+    made += 1
+    return newSymbol
+  }
+}

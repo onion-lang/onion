@@ -1,0 +1,44 @@
+module onion.compiler.toolbox
+/* ************************************************************** *
+ *                                                                *
+ * Copyright (c) 2016-, Kota Mizushima, All rights reserved.      *
+ *                                                                *
+ *                                                                *
+ * This software is distributed under the modified BSD License.   *
+ * ************************************************************** */
+
+import {
+  java.io.BufferedInputStream
+  java.io.BufferedOutputStream
+  java.io.BufferedReader
+  java.io.BufferedWriter
+  java.io.File
+  java.io.FileInputStream
+  java.io.FileOutputStream
+  java.io.FileReader
+  java.io.FileWriter
+  java.io.InputStreamReader
+  java.io.PrintWriter
+}
+
+/**
+ * Buffered readers, writers and streams over a file path.
+ *
+ * @author Kota Mizushima
+ */
+final class Inputs {
+public:
+  static def newReader(path: String): BufferedReader = new BufferedReader(new FileReader(new File(path)))
+
+  static def newReader(path: String, encoding: String): BufferedReader =
+    new BufferedReader(new InputStreamReader(new FileInputStream(new File(path)), encoding))
+
+  static def newWriter(path: String): PrintWriter = new PrintWriter(new BufferedWriter(new FileWriter(path)))
+
+  static def newInputStream(path: String): BufferedInputStream = new BufferedInputStream(new FileInputStream(path))
+
+  static def newOutputStream(path: String): BufferedOutputStream = new BufferedOutputStream(new FileOutputStream(path))
+
+private:
+  def this { }
+}

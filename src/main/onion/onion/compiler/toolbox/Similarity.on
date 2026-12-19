@@ -1,0 +1,119 @@
+module onion.compiler.toolbox
+/* ************************************************************** *
+ *                                                                *
+ * Copyright (c) 2016-, Kota Mizushima, All rights reserved.      *
+ *                                                                *
+ *                                                                *
+ * This software is distributed under the modified BSD License.   *
+ * ************************************************************** */
+
+import {
+  java.util.ArrayList
+  java.util.List
+}
+
+/**
+ * Finds the names closest to one that was not found: the search behind "did you mean".
+ * `Suggestions` is its Scala face.
+ */
+final class Similarity {
+public:
+  /**
+   * The candidate closest to `name`, or null when none is within `maxDistance` edits.
+   * Case is ignored. Ties go to the shorter candidate, then to the earlier one.
+   *
+   * A name that means the same thing in a neighbouring language but is spelled too
+   * differently for edit distance to connect (`length` and `size` are 6 edits apart)
+   * is a vocabulary mix-up rather than a typo, so it is matched first, by an explicit
+   * mapping; a candidate is only ever suggested when it is really among `candidates`.
+   */
+  static def nearest(name: String, candidates: List[String], maxDistance: Int): String? {
+    if name.isEmpty() || candidates.isEmpty() { return null }
+    val lowered = name.toLowerCase()
+    foreach alias: String in aliasesOf(lowered) {
+      foreach candidate: String in candidates {
+        if candidate.equalsIgnoreCase(alias) { return candidate }
+      }
+    }
+    var best: String? = null
+    var bestDistance = 0
+    var bestLength = 0
+    var found = false
+    foreach candidate: String in candidates {
+      val distance = levenshteinDistance(lowered, candidate.toLowerCase())
+      if distance <= maxDistance {
+        if !found || distance < bestDistance || (distance == bestDistance && candidate.length() < bestLength) {
+          best = candidate
+          bestDistance = distance
+          bestLength = candidate.length()
+          found = true
+        }
+      }
+    }
+    return best
+  }
+
+  /**
+   * Up to `maxResults` candidates within `maxDistance` edits of `name`, closest first;
+   * ties go to the shorter candidate, then to the earlier one. A candidate equal to
+   * `name` (case ignored) is left out.
+   */
+  static def nearestMany(name: String, candidates: List[String], maxResults: Int, maxDistance: Int): List[String] {
+    val result: List[String] = new ArrayList[String]()
+    if name.isEmpty() || candidates.isEmpty() { return result }
+    val lowered = name.toLowerCase()
+    val distances = new ArrayList[Int]()
+    foreach candidate: String in candidates {
+      val distance = levenshteinDistance(lowered, candidate.toLowerCase())
+      if distance <= maxDistance && distance > 0 {
+        // Insert after every entry that is not worse, so equal entries keep their order.
+        var at = result.size
+        while at > 0 && worse(distances[at - 1], result[at - 1].length(), distance, candidate.length()) { at -= 1 }
+        result.add(at, candidate)
+        distances.add(at, distance)
+      }
+    }
+    while result.size > maxResults && result.size > 0 { result.remove(result.size - 1) }
+    return result
+  }
+
+  /** Calculate the Levenshtein (edit) distance between two strings. */
+  static def levenshteinDistance(s1: String, s2: String): Int {
+    val m = s1.length()
+    val n = s2.length()
+    if m == 0 { return n }
+    if n == 0 { return m }
+    var prevRow = new Int[n + 1]
+    var currRow = new Int[n + 1]
+    for var j = 0; j <= n; j += 1 { prevRow[j] = j }
+    for var i = 1; i <= m; i += 1 {
+      currRow[0] = i
+      for var j = 1; j <= n; j += 1 {
+        val cost = if s1.charAt(i - 1) == s2.charAt(j - 1) { 0 } else { 1 }
+        // deletion, insertion, substitution
+        currRow[j] = Math::min(Math::min(prevRow[j] + 1, currRow[j - 1] + 1), prevRow[j - 1] + cost)
+      }
+      val temp = prevRow
+      prevRow = currRow
+      currRow = temp
+    }
+    return prevRow[n]
+  }
+
+private:
+  def this { }
+
+  /** Whether an entry (distance, length) ranks after another. */
+  static def worse(distance: Int, length: Int, otherDistance: Int, otherLength: Int): Boolean =
+    distance > otherDistance || (distance == otherDistance && length > otherLength)
+
+  static def aliasesOf(lowered: String): List[String] {
+    val names: List[String] = new ArrayList[String]()
+    if lowered == "length" { names.add("size") }
+    if lowered == "size" { names.add("length") }
+    if lowered == "count" { names.add("size"); names.add("length") }
+    // java.util.concurrent.Future.get / CompletableFuture.join; onion.Future blocks with await
+    if lowered == "get" || lowered == "join" { names.add("await") }
+    return names
+  }
+}

@@ -23,6 +23,15 @@ class ContractTextSpec extends AnyFunSpec {
     }
   }
 
+  describe("a clause with a method call, a static call or null (#3613)") {
+    for (clause <- Seq("xs.size() > 0", "(s != null) && !s.isEmpty()", "Math::abs(x) < 10", "a.b(1, y) == null"))
+      it(s"is shown as written and stored: $clause") {
+        val e = parse(clause)
+        assert(ExpressionText.of(e) == clause)
+        assert(ContractText.write(e) == Some(clause))
+      }
+  }
+
   describe("a clause the writer does not store") {
     it("omits a form it cannot print, rather than storing a different clause") {
       // a lambda is not a form contracts are written in

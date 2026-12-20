@@ -1629,17 +1629,27 @@ private:
   def traitDecl(mset: Int): AST.InterfaceDeclaration {
     val start = expect(K::K_TRAIT)
     val name = id()
+    pushTypeHost(c(name))
     val tparams = if kind(1) == K::LBRACKET { typeParams() } else { NO_TYPE_PARAMS }
     val superTypes = conformsClause()
     expect(K::LBRACE)
     val signatures = new ArrayList[AST.MethodDeclaration]()
     invariantClauses.clear()
     historyClauses.clear()
-    while kind(1) == K::K_DEF || typeClauseAhead() {
-      if typeClauseAhead() { typeClause() } else { signatures.add(interfaceMethodDecl()) }
+    while kind(1) == K::K_DEF || typeClauseAhead() || nestedTypeAfterModifiers() {
+      if typeClauseAhead() {
+        typeClause()
+      } else if nestedTypeAfterModifiers() {
+        // As in an interface: a type nested in a trait is public
+        val nested = optionalModifiers()
+        nestedTypeDecl(nested, AST::M_PUBLIC())
+      } else {
+        signatures.add(interfaceMethodDecl())
+      }
     }
     expect(K::RBRACE)
     accept(K::SEMI)
+    popTypeHost()
     return new AST.InterfaceDeclaration(p(start), mset, c(name), AST::listOf(superTypes), AST::listOf(signatures), tparams,
       AST::listOf(invariantClauses), AST::listOf(historyClauses))
   }

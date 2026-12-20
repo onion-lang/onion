@@ -216,7 +216,7 @@ interface Greeter {
 ### 入れ子の型
 
 クラス、レコード、enum の本体では、どのアクセスセクションにも `class`、`record`、
-`interface`、`enum` を宣言できます。インターフェースの本体でも宣言できます。その型は
+`interface`、`enum` を宣言できます。インターフェースとトレイトの本体でも宣言できます。その型は
 public です。
 
 ```onion

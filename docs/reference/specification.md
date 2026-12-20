@@ -224,8 +224,8 @@ exhaustiveness checking in `select`.
 ### Nested Types
 
 A class, record or enum body may declare `class`, `record`, `interface` and
-`enum` types, in any access section. An interface body may too; its nested
-types are public:
+`enum` types, in any access section. An interface or trait body may too; its
+nested types are public:
 
 ```onion
 class Parser {

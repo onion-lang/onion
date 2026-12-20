@@ -12,7 +12,7 @@ compiler itself.
 | Compiler | Scala | about 72,000 lines |
 | Standard library | Java | about 14,400 lines |
 | Standard library | Onion | `Format`, `Stats`, `Hash`, `Text`, `Assert`, `OnionMath`, `Codec`, `Scalars`, `Strings`, `Rand`, `Timing`, `Resources`, `Csv`, `Regex`, `Archive`, `HttpResource`, `ContractViolation`, `Residue`, the prelude, `Fraction`, `Vec2` |
-| Compiler | Onion | the scanner (`OnionScanner.on`, about 900 lines); `Modifier`, `StaticImportItem`, `StaticImportList`; in `toolbox`: `Inputs`, `Paths`, `Systems`, `SymbolGenerator`, and `Similarity` (the search behind "did you mean") |
+| Compiler | Onion | the parser (`OnionFastParser.on`, about 3,950 lines); the scanner (`OnionScanner.on`, about 900 lines); `Modifier`, `StaticImportItem`, `StaticImportList`; in `toolbox`: `Inputs`, `Paths`, `Systems`, `SymbolGenerator`, and `Similarity` (the search behind "did you mean") |
 
 The build already has the hook this needs: it compiles `src/main/onion` with the compiler
 it has just built and ships the class files in `onion.jar`.
@@ -139,4 +139,38 @@ for each token.
 - `select c { case '+': ... }` over a `Char`, with `return` in each arm.
 - `static val` tables filled by private static methods, in declaration order.
 - Reading and writing the public fields of a Java object (`t.beginLine = ...`).
+
+## The parser
+
+The handwritten parser is now `src/main/onion-late/onion/compiler/parser/OnionFastParser.on`.
+`OnionParser.scala` keeps what both parsers share and loads the Onion class by name.
+
+| Check | Result |
+|---|---|
+| Same AST as the JavaCC parser | the parity specs that held the Scala parser to it pass unchanged (1,328 cases) |
+| Speed | the same as the Scala parser it replaced: about 115 ms against 110 to 130 ms for 4.7 million characters, warmed up |
+| Fixpoint | the complete compiler recompiles the file to the same class files, byte for byte |
+
+**How it is built**
+
+- The parser builds this checkout's AST classes, which no released compiler has. So it
+  cannot be a stage 0 source. It is a **late source**: stage 1 compiles it after
+  everything else ([the bootstrap](self-hosting-bootstrap.md#late-sources)).
+- The compiler that compiles it does not have it yet, and parses with the JavaCC parser.
+
+**Gaps found**
+
+| # | Gap | Effect | Workaround used |
+|---|---|---|---|
+| 21 | An Onion class could not implement a compiler interface that returns a Scala type: `scala.collection.immutable.List` was loaded twice, as two types (E0000). | `getCollectedErrors()` of the parser. | Fixed here: `scala.` classes are shared like `java.` ones. |
+| 22 | Gap 12 again, at scale: a Scala constructor takes `null` for "absent", and a `T?` value cannot be passed to it. | About 60 AST constructor calls. | One `slot(x)` helper per type: a cast from `T?` to `T`. |
+| 23 | No `\$` escape in a string. | `"java.util.Map$Entry"` warns (W0013). | `"java.util.Map" + "$" + "Entry"`. |
+| 24 | A Scala case class has no defaults from Onion: every argument is written. | Long constructor calls. | Typed `static val` empties (`NO_TYPES`, `NO_ARGS`). |
+
+**What worked without a compiler change**
+
+- `new AST.IfExpression(...)` for a Scala case class, `AST::M_FINAL()` for an object's value.
+- A Java token's public fields, and `K::ID` constants in `select` cases.
+- A nested class in the parser's body, lambdas passed as `() -> void`, `try`/`finally`.
+- `catch e: OnionParser.Fail` for backtracking.
 

@@ -19,6 +19,11 @@ new feature or fix, write the older form until the pin moves
 | `onion/compiler/Modifier.on`, `StaticImportItem.on`, `StaticImportList.on`, `onion/compiler/toolbox/*.on` | Small compiler parts with no Scala types in their signatures; Scala calls them like Java classes |
 | `onion/Fraction.on`, `onion/Vec2.on` | Example modules |
 
+A compiler part that needs this build's own Scala or Java classes lives next door, in
+`src/main/onion-late/`: stage 1 compiles it last, so it may use the whole current
+language. The handwritten parser (`onion/compiler/parser/OnionFastParser.on`) is the
+first one.
+
 Porting more of the standard library is tracked in
 [docs/design/self-hosting.md](../../../docs/design/self-hosting.md).
 

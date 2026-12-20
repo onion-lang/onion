@@ -13,6 +13,8 @@ lazy val onion = (project in file(".")).settings(onionSettings, publishingSettin
 //   stage 0: by a released compiler, pinned here, BEFORE Scala and Java are compiled, so
 //            both can call a class written in Onion like any other class file;
 //   stage 1: by the compiler this build has just built; this is what onion.jar ships.
+// The sources under src/main/onion-late are compiled only by stage 1, after everything else:
+// they may use this build's own Scala and Java classes and the whole current language.
 // So an Onion source in the build may only use what the pinned release can compile.
 // Bump the pin after a release (docs/RELEASING.md).
 val stage0Version = "0.170.0"
@@ -270,6 +272,20 @@ lazy val onionSettings = Seq(
         "onion.tools.CompilerFrontend" :: "-d" :: out.getAbsolutePath :: sources.map(_.getAbsolutePath).toList
       )
       if (exit != 0) sys.error("compiling the Onion prelude failed")
+    }
+    // The late sources (src/main/onion-late): compiler parts written in Onion that use the
+    // Scala and Java classes of this very build, which no released compiler has. They are
+    // compiled last, by the compiler this build has just built. That compiler does not have
+    // them yet, so each must be optional to it: without the handwritten parser it parses
+    // with the JavaCC one, which gives the same tree.
+    val lateSources = ((baseDirectory.value / "src" / "main" / "onion-late") ** "*.on").get()
+    if (lateSources.nonEmpty) {
+      val exit = Fork.java(
+        ForkOptions().withOutputStrategy(OutputStrategy.LoggedOutput(s.log)),
+        "-cp" :: Path.makeString((classes +: resources) ++ deps) ::
+        "onion.tools.CompilerFrontend" :: "-d" :: out.getAbsolutePath :: lateSources.map(_.getAbsolutePath).toList
+      )
+      if (exit != 0) sys.error("compiling the late Onion sources failed")
     }
     (out ** "*.class").get()
   }.taskValue,

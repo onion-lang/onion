@@ -105,6 +105,29 @@ object TypeViews {
   def inOnion: TypeViews = if (chosen == null || StandIns.forced) null else chosen
 }
 
+/**
+ * Choosing among a call's overloads, as the compiler calls the version written in Onion
+ * (`src/main/onion-late/onion/compiler/typing/OnionOverloads.on`). [[MethodResolution]]
+ * delegates here and keeps its Scala bodies as the stand-in; each method is documented there.
+ */
+trait Overloads {
+  def requiresSpecializedViews(target: ClassType): Boolean
+  def collectCandidates(target: ObjectType, name: String): Array[Method]
+  /** The methods among `all` that a call with these arguments means: none, the one, or the ones that tie. */
+  def choose(all: Array[Method], params: Array[Term], views: TypingGlue.Views, table: ClassTable): Array[Method]
+}
+
+object Overloads {
+  private val chosen: Overloads =
+    if (System.getProperty("onion.overloads", "onion") == "scala") null
+    else
+      try Class.forName("onion.compiler.typing.OnionOverloads").getConstructor().newInstance().asInstanceOf[Overloads]
+      catch { case _: ClassNotFoundException => null }
+
+  /** The version written in Onion; null in the build step that compiles it, with `-Donion.overloads=scala` and inside [[StandIns.run]]. */
+  def inOnion: Overloads = if (chosen == null || StandIns.forced) null else chosen
+}
+
 object TypeRelationChecks {
   private val chosen: TypeRelationChecks =
     if (System.getProperty("onion.typerelations", "onion") == "scala") null
@@ -141,6 +164,28 @@ object TypingGlue {
     TypeSubstitution.substituteType(tp, classSubst, methodSubst, defaultToBound)
   /** A substitution has something for this name. */
   def binds(subst: Subst, name: String): Boolean = subst.contains(name)
+  type Views = scala.collection.immutable.Map[ClassType, AppliedClassType]
+  /** The view kept for this very class; null when there is none. */
+  def viewIn(views: Views, raw: ClassType): AppliedClassType = views.getOrElse(raw, null)
+  /** A class's view of `raw`, the first by class or name, from the table's memo; null when it has none. */
+  def cachedViewOf(table: ClassTable, target: ClassType, raw: ClassType): AppliedClassType =
+    table.appliedViewsOf(target)(AppliedTypeViews.collectAppliedViewsFrom(target))
+      .collectFirst { case (viewRaw, view) if TypeRelations.sameClass(viewRaw, raw) => view }.orNull
+  /** A class's view of `raw`: the one kept for that class, else the first of that name; null when it has none. */
+  def viewByClassOrName(target: ClassType, raw: ClassType): AppliedClassType = {
+    val views = AppliedTypeViews.collectAppliedViewsFrom(target)
+    views.get(raw).orElse(views.find((k, _) => k.name == raw.name).map(_._2)).orNull
+  }
+  def assignableWithBoxing(target: Type, source: Type, table: ClassTable): Boolean =
+    TypeRelations.isAssignableWithBoxing(target, source, table)
+  def emptyCollectionLiteralAccepts(expected: Type, argument: Term): Boolean =
+    TypeRules.emptyCollectionLiteralAccepts(expected, argument)
+  def isAllSuperType(left: Array[Type], right: Array[Type]): Boolean = TypeRules.isAllSuperType(left, right)
+  /** The argument is an int constant that fits the primitive type. */
+  def constantFits(primitive: BasicType, argument: Term): Boolean =
+    ConstantNarrowing.constantIntOf(argument).exists(v => ConstantNarrowing.fits(primitive, v))
+  def typeVariableSlotFits(slot: Type, argument: Term, table: ClassTable): Boolean =
+    AssignabilitySupport.typeVariableSlotFits(slot, argument, table)
   type Subst = scala.collection.immutable.Map[String, Type]
   val noSubst: Subst = scala.collection.immutable.Map.empty
   /** What a substitution has for a type variable's name; null when it has nothing. */

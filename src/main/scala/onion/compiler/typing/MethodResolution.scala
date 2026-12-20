@@ -100,6 +100,10 @@ private[compiler] object MethodResolution {
         target.findMethod(name, params)
 
   private def requiresSpecializedViews(target: ClassType): Boolean =
+    val inOnion = Overloads.inOnion
+    if inOnion != null then inOnion.requiresSpecializedViews(target) else standInRequiresSpecializedViews(target)
+
+  private def standInRequiresSpecializedViews(target: ClassType): Boolean =
     val visited = scala.collection.mutable.HashSet[String]()
 
     def loop(tp: ClassType): Boolean =
@@ -129,6 +133,11 @@ private[compiler] object MethodResolution {
    */
   def candidatesOf(target: ObjectType, name: String, table: ClassTable): Array[Method] =
     table.methodCandidatesOf(target, name) {
+      val inOnion = Overloads.inOnion
+      if inOnion != null then inOnion.collectCandidates(target, name) else standInCollectCandidates(target, name)
+    }
+
+  private def standInCollectCandidates(target: ObjectType, name: String): Array[Method] = {
       val candidates = new JTreeSet[Method](new MethodComparator)
       def collectMethods(tp: ObjectType): Unit =
         if tp == null then return
@@ -155,9 +164,11 @@ private[compiler] object MethodResolution {
     table: ClassTable,
     visible: Method => Boolean = null
   ): Array[Method] =
-    val support = new MethodResolutionSupport(views, params, table)
     val all0 = candidatesOf(target, name, table)
     val all = if visible == null then all0 else all0.filter(visible)
+    val inOnion = Overloads.inOnion
+    if inOnion != null then return inOnion.choose(all, params, views, table)
+    val support = new MethodResolutionSupport(views, params, table)
     // Java never narrows an int literal while resolving a call, so `println(75)` is println(int).
     // Narrowing (Onion's `takesByte(100)`) only rescues a call nothing else accepts.
     val applicableMethods =

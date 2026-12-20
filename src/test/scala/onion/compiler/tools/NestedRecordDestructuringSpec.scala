@@ -65,5 +65,23 @@ class NestedRecordDestructuringSpec extends AbstractShellSpec {
         """, "NestedRecordDestructuringSealed.on")
       assert(Shell.Success(27) == result)
     }
+
+    it("prefers a nested record over a top-level record of the same name") {
+      val result = run(
+        """
+          |record P(a: String, b: String)
+          |class H {
+          |public:
+          |  record P(a: Int, b: Int, c: Int)
+          |  static def f(o: Object): Int = select o { case P(a, b, c): a + b + c; else: -1 }
+          |  static def g(): Object = new P(1, 2, 3)
+          |}
+          |class Test2 {
+          |public:
+          |  static def main(args: String[]): Int = H::f(H::g())
+          |}
+        """, "NestedRecordShadowing.on")
+      assert(Shell.Success(6) == result)
+    }
   }
 }

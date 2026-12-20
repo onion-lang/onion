@@ -43,20 +43,18 @@ private[typing] class DestructuringPatternProcessor(private val typing: Typing) 
 
     // An Onion record, or a Java record (`Result.Ok`, #1932) written with its dotted name.
     def resolveRecordClass(node: AST.Node, name: String): ClassType = {
-      typing.load(name) match {
-        case Some(classDef: ClassDefinition) =>
-          classDef
+      // Scope-aware first, the way `new` and a type pattern resolve the name: a nested
+      // record (`Tok` inside its host, `Parser.Tok` outside, #3632) shadows a top-level
+      // record of the same name.
+      typing.mapFrom(AST.TypeNode(node.location, AST.ReferenceType(name, false), false)) match {
+        case Some(cd: ClassDefinition) => cd
+        case Some(ct: ClassType) if ct.superClass != null && ct.superClass.name == "java.lang.Record" => ct
         case _ =>
-          val javaRecord = typing.mapFrom(AST.TypeNode(node.location, AST.ReferenceType(name, false), false)) match {
-            // A nested Onion record (`Tok` inside its host, `Parser.Tok` outside, #3632):
-            // resolved the way a type pattern resolves it.
-            case Some(cd: ClassDefinition) if cd.isRecord => Some(cd)
-            case Some(ct: ClassType) if ct.superClass != null && ct.superClass.name == "java.lang.Record" => Some(ct)
-            case _ => None
-          }
-          javaRecord.getOrElse {
-            typing.report(NOT_A_RECORD_TYPE, node, name)
-            break(None)
+          typing.load(name) match {
+            case Some(classDef: ClassDefinition) => classDef
+            case _ =>
+              typing.report(NOT_A_RECORD_TYPE, node, name)
+              break(None)
           }
       }
     }

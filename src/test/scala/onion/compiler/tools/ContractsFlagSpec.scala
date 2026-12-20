@@ -14,7 +14,7 @@ import org.scalatest.funspec.AnyFunSpec
 class ContractsFlagSpec extends AnyFunSpec {
 
   private def mode(value: String): Option[ContractMode] =
-    CompilerOptions.parseContractMode(Some(ValuedParam(value)))
+    CompilerOptions.parseContractMode(Some(new ValuedParam(value)))
 
   private def captureErr(body: => Any): String = {
     val buf = new java.io.ByteArrayOutputStream()
@@ -51,13 +51,13 @@ class ContractsFlagSpec extends AnyFunSpec {
 
     it("rejects an unknown value and a missing value") {
       assert(mode("always").isEmpty)
-      assert(CompilerOptions.parseContractMode(Some(NoValuedParam)).isEmpty)
+      assert(CompilerOptions.parseContractMode(Some(new NoValuedParam())).isEmpty)
     }
   }
 
   describe("configFrom") {
     it("carries the mode into the compiler config") {
-      val opts: Map[String, CommandLineParam] = Map(CompilerOptions.CONTRACTS -> ValuedParam("check"))
+      val opts: Map[String, CommandLineParam] = Map(CompilerOptions.CONTRACTS -> new ValuedParam("check"))
       val config = CompilerOptions.configFrom(opts, outputDirectory = "", verbose = false)
       assert(config.map(_.contracts) == Some(ContractMode.Check))
     }

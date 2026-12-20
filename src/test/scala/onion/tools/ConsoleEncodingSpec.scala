@@ -1,6 +1,5 @@
 package onion.tools
 
-import onion.tools.ConsoleEncoding.{Decision, Mode}
 import org.scalatest.funsuite.AnyFunSuite
 import org.scalatest.matchers.should.Matchers
 
@@ -9,6 +8,15 @@ import org.scalatest.matchers.should.Matchers
  * (observed on Corretto 17 and Liberica 21 under a Japanese Windows locale).
  */
 class ConsoleEncodingSpec extends AnyFunSuite with Matchers:
+  private type Decision = ConsoleDecision
+  private def Decision(stdout: Boolean, stderr: Boolean): Decision = new ConsoleDecision(stdout, stderr)
+  private object Mode:
+    val Auto = ConsoleEncodingMode.AUTO
+    val Native = ConsoleEncodingMode.NATIVE
+    val Utf8 = ConsoleEncodingMode.UTF8
+  private type Mode = ConsoleEncodingMode
+  private def property(props: Map[String, String]): onion.Function1[String, String] = key => props.getOrElse(key, null)
+  private def console(terminal: Boolean): onion.Function0[java.lang.Boolean] = () => java.lang.Boolean.valueOf(terminal)
   private val Windows = "Windows 11"
 
   private def decide(
@@ -17,7 +25,7 @@ class ConsoleEncodingSpec extends AnyFunSuite with Matchers:
     os: String = Windows,
     terminal: Boolean = false
   ): Decision =
-    ConsoleEncoding.decide(mode, os, props.get, () => terminal)
+    ConsoleEncoding.decide(mode, os, property(props), console(terminal))
 
   // JDK 17: sun.std*.encoding exists only for a console handle.
   private val jdk17 = Map("native.encoding" -> "MS932", "file.encoding" -> "MS932")
@@ -62,12 +70,13 @@ class ConsoleEncodingSpec extends AnyFunSuite with Matchers:
     decide(jdk17Console, mode = Mode.Utf8) shouldBe Decision(true, true)
 
   test("parses the environment variable, warning about an unknown value"):
-    ConsoleEncoding.parseMode(null) shouldBe Right(Mode.Auto)
-    ConsoleEncoding.parseMode(" AUTO ") shouldBe Right(Mode.Auto)
-    ConsoleEncoding.parseMode("native") shouldBe Right(Mode.Native)
-    ConsoleEncoding.parseMode("UTF-8") shouldBe Right(Mode.Utf8)
-    ConsoleEncoding.parseMode("utf8") shouldBe Right(Mode.Utf8)
-    ConsoleEncoding.parseMode("sjis").left.toOption.get should include("ONION_CONSOLE_ENCODING=sjis")
+    ConsoleEncoding.parseMode(null) shouldBe Mode.Auto
+    ConsoleEncoding.parseMode(" AUTO ") shouldBe Mode.Auto
+    ConsoleEncoding.parseMode("native") shouldBe Mode.Native
+    ConsoleEncoding.parseMode("UTF-8") shouldBe Mode.Utf8
+    ConsoleEncoding.parseMode("utf8") shouldBe Mode.Utf8
+    ConsoleEncoding.parseMode("sjis") shouldBe null
+    ConsoleEncoding.unknownModeWarning("sjis") should include("ONION_CONSOLE_ENCODING=sjis")
 
   // Standard input: the charset onion.IO decodes it with.
   private def stdin(
@@ -76,7 +85,7 @@ class ConsoleEncodingSpec extends AnyFunSuite with Matchers:
     os: String = Windows,
     terminal: Boolean = false
   ): Option[String] =
-    ConsoleEncoding.decideStdin(mode, os, props.get, () => terminal)
+    Option(ConsoleEncoding.decideStdin(mode, os, property(props), console(terminal)))
 
   test("stdin on Windows: a pipe or a file is read as UTF-8 on every JDK"):
     stdin(jdk17) shouldBe Some("UTF-8")

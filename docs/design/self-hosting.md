@@ -736,3 +736,27 @@ compilation with the stand-ins never runs the Onion code there.
 |---|---|
 | Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
 | Same finding, message included | under `-Donion.standins=check` each finding is also held to the stand-in's |
+
+## Semantic error messages
+
+The text of every semantic error is written in Onion:
+`src/main/onion-late/onion/compiler/OnionSemanticMessages.on`. That is the message for each
+error code, filled from the items its report site passes, and the hint lines under it:
+"did you mean", the signatures of the same-named methods, the null-safety advice, the
+library class a bare call belongs to, and the rest.
+
+- About 90 errors share one table: a message key and how each argument is read from the
+  items (`s1` a string, `t0` a type, `T2` a type list, ...).
+- The errors with their own hints (`E0000`, `E0002`, `E0003`, `E0005`, `E0006`, `E0021`, ...)
+  have their own functions.
+- `SemanticErrorReporter` keeps the bookkeeping: the list of errors, duplicates, the cap,
+  the class and method being compiled. Its `standInMessage` is the Scala stand-in;
+  `-Donion.messages=scala` forces it.
+
+| Check | Result |
+|---|---|
+| Same class files, error codes and messages as the stand-in | the whole suite with `-Donion.standins=check` |
+
+One gap met: on a value typed `Object` (not `Object?`), Onion's `==` calls `equals`, so
+`items[2] == "write"` throws when the item is null. The messages compare items through
+`java.util.Objects::equals`.

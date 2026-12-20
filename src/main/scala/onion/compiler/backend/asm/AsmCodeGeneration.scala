@@ -236,8 +236,13 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
     val results: Seq[(CompiledClass, Seq[CompiledClass])] =
       if classes.length >= 2 && AsmCodeGeneration.parallelClasses then
         val arr = classes.toArray
+        // A worker thread does this thread's work, so it uses the Scala stand-ins when
+        // this thread is asked to (`StandIns.run`, a per-thread switch).
+        val standIns = onion.compiler.StandIns.forced
+        def generate(cd: TypedAST.ClassDefinition) =
+          if standIns then onion.compiler.StandIns.run(generateClassIsolated(cd)) else generateClassIsolated(cd)
         try
-          java.util.Arrays.stream(arr).parallel().map(cd => generateClassIsolated(cd)).toArray.toSeq
+          java.util.Arrays.stream(arr).parallel().map(cd => generate(cd)).toArray.toSeq
             .asInstanceOf[Seq[(CompiledClass, Seq[CompiledClass])]]
         catch
           case e: java.util.concurrent.CompletionException if e.getCause != null => throw e.getCause
@@ -470,18 +475,22 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
     gen.endMethod()
 
   /** values(): build a fresh array of the enum constants. */
-  private def emitEnumValues(gen: GeneratorAdapter, className: String, classDef: ClassDefinition): Unit =
-    val enumType = AsmUtil.objectType(className)
-    val constants = classDef.fields.filter { field =>
+  /** The names of an enum's constants (its static final fields of its own type), in declaration order. */
+  private def enumConstantNames(classDef: ClassDefinition): Array[String] =
+    classDef.fields.filter { field =>
       Modifier.isStatic(field.modifier) && Modifier.isFinal(field.modifier) &&
       field.`type`.name == classDef.name
-    }
+    }.map(_.name).toArray
+
+  private def emitEnumValues(gen: GeneratorAdapter, className: String, classDef: ClassDefinition): Unit =
+    val enumType = AsmUtil.objectType(className)
+    val constants = enumConstantNames(classDef)
     gen.push(constants.length)
     gen.newArray(enumType)
-    constants.zipWithIndex.foreach { case (field, i) =>
+    constants.zipWithIndex.foreach { case (name, i) =>
       gen.dup()
       gen.push(i)
-      gen.getStatic(enumType, field.name, enumType)
+      gen.getStatic(enumType, name, enumType)
       gen.arrayStore(enumType)
     }
 
@@ -668,20 +677,33 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
         emitStatementsWithContext(gen, node.block.statements, className, localVars)
       }
     else if isEnumHelper then
-      if node.name == "values" then emitEnumValues(gen, className, enumClassDef)
+      val inOnion = RecordMethodEmitter.inOnion
+      if node.name == "values" then
+        if inOnion != null then inOnion.emitEnumValues(gen, className, enumConstantNames(enumClassDef))
+        else emitEnumValues(gen, className, enumClassDef)
+      else if inOnion != null then inOnion.emitEnumValueOf(gen, className)
       else emitEnumValueOf(gen, className)
     else if isSyntheticRecord then
       // Generate synthetic record method bytecode
       node.classType match
         case classDef: ClassDefinition if classDef.isRecord =>
           val components = classDef.recordComponents.getOrElse(Array.empty[(String, Type)])
-          node.name match
+          // A nested record prints under its own name, not `Host$Name`
+          def printed = if Modifier.isNested(classDef.modifier) then classDef.name.substring(classDef.name.lastIndexOf('$') + 1) else classDef.name
+          val inOnion = RecordMethodEmitter.inOnion
+          if inOnion != null then
+            val names = components.map(_._1)
+            val types = components.map(_._2)
+            node.name match
+              case "equals"   => inOnion.emitEquals(gen, className, names, types)
+              case "hashCode" => inOnion.emitHashCode(gen, className, names, types)
+              case "toString" => inOnion.emitToString(gen, className, printed, names, types)
+              case "copy"     => inOnion.emitCopy(gen, className, types)
+              case _ => // Unknown synthetic record method, no-op
+          else node.name match
             case "equals"   => emitRecordEquals(gen, className, components)
             case "hashCode" => emitRecordHashCode(gen, className, components)
-            case "toString" =>
-              // A nested record prints under its own name, not `Host$Name`
-              val printed = if Modifier.isNested(classDef.modifier) then classDef.name.substring(classDef.name.lastIndexOf('$') + 1) else classDef.name
-              emitRecordToString(gen, className, printed, components)
+            case "toString" => emitRecordToString(gen, className, printed, components)
             case "copy"     => emitRecordCopy(gen, className, components)
             case _ => // Unknown synthetic record method, no-op
         case _ => // Not a record, no-op
@@ -1062,8 +1084,16 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
         gen.storeLocal(slot)
         gen.loadLocal(tempSlot) // Return the value
 
+  // The emitter of locals written in Onion; null where the Scala methods below do the work.
+  private val localsInOnion: LocalEmitter = LocalEmitter.create(
+    (gen: GeneratorAdapter, value: Term, className: String, localVars: LocalVarContext) => emitExpressionWithContext(gen, value, className, localVars))
+
   // Helper methods for visitor pattern
   def emitRefLocal(gen: GeneratorAdapter, ref: RefLocal, localVars: LocalVarContext): Unit =
+    if localsInOnion != null && !onion.compiler.StandIns.forced then localsInOnion.emitRefLocal(gen, ref, localVars)
+    else standInRefLocal(gen, ref, localVars)
+
+  private def standInRefLocal(gen: GeneratorAdapter, ref: RefLocal, localVars: LocalVarContext): Unit =
     localVars match
       case closureCtx: ClosureLocalVarContext =>
         // Use frameIndex to handle nested closures correctly
@@ -1115,6 +1145,10 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
           gen.loadLocal(slot)
           
   def emitSetLocal(gen: GeneratorAdapter, set: SetLocal, className: String, localVars: LocalVarContext): Unit =
+    if localsInOnion != null && !onion.compiler.StandIns.forced then localsInOnion.emitSetLocal(gen, set, className, localVars)
+    else standInSetLocal(gen, set, className, localVars)
+
+  private def standInSetLocal(gen: GeneratorAdapter, set: SetLocal, className: String, localVars: LocalVarContext): Unit =
     localVars match
       case closureCtx: ClosureLocalVarContext =>
         // Use frameIndex to handle nested closures correctly

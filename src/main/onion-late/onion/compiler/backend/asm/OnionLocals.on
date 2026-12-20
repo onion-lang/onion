@@ -1,0 +1,194 @@
+module onion.compiler.backend.asm
+
+import {
+  onion.compiler.ClosureLocalBinding
+  onion.compiler.TypedAST
+  org.objectweb.asm.Type as AsmType
+  org.objectweb.asm.commons.GeneratorAdapter
+  org.objectweb.asm.commons.Method as AsmMethod
+}
+
+/**
+ * The bytecode that reads and writes a local variable, written in Onion.
+ *
+ * A local lives in one of four places:
+ *
+ *   a parameter           loadArg / storeArg
+ *   a slot                loadLocal / storeLocal
+ *   a box                 a closure also writes it, so both share an object with a
+ *                         `value` field; the slot holds the box
+ *   a field of a closure  a variable the closure captured: the value itself, or the box
+ *
+ * An assignment leaves the assigned value on the stack: it is a term. A box cannot wait
+ * on the stack while the value runs a `try` (the JVM empties the stack on the way into a
+ * handler, #745), so then the value is computed into a local first.
+ *
+ * It writes the same instructions as the methods of `AsmCodeGeneration` it replaces,
+ * which stay as the stand-in for a compiler built without this class
+ * (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionLocals conforms LocalEmitter {
+  val host: LocalHost
+
+  static val OBJECT: AsmType = CodegenGlue::objectType("java.lang.Object")
+
+  /** The type of a box's `value` field: a value smaller than an int is an int on the stack, a reference is an Object. */
+  static def boxedValueType(tp: TypedAST.Type): AsmType {
+    if tp === TypedAST.BasicType::INT() || tp === TypedAST.BasicType::BOOLEAN() || tp === TypedAST.BasicType::BYTE() ||
+       tp === TypedAST.BasicType::SHORT() || tp === TypedAST.BasicType::CHAR() { return AsmType::INT_TYPE }
+    if tp === TypedAST.BasicType::LONG() { return AsmType::LONG_TYPE }
+    if tp === TypedAST.BasicType::DOUBLE() { return AsmType::DOUBLE_TYPE }
+    if tp === TypedAST.BasicType::FLOAT() { return AsmType::FLOAT_TYPE }
+    return OnionLocals::OBJECT
+  }
+
+  /** Copies the value on top of the stack under the one reference below it. */
+  static def copyUnder(gen: GeneratorAdapter, valueType: AsmType): void {
+    if valueType.getSize() == 2 { gen.dup2X1() } else { gen.dupX1() }
+  }
+
+  static def copy(gen: GeneratorAdapter, valueType: AsmType): void {
+    if valueType.getSize() == 2 { gen.dup2() } else { gen.dup() }
+  }
+
+  /** Reads a box's value; the box holds a reference as Object, so its static type is restored. */
+  static def unbox(gen: GeneratorAdapter, boxType: AsmType, tp: TypedAST.Type): void {
+    gen.getField(boxType, "value", boxedValueType(tp))
+    if !tp.isBasicType() { gen.checkCast(CodegenGlue::asmType(tp)) }
+  }
+
+  static def loadCaptured(gen: GeneratorAdapter, closure: ClosureLocalVarContext, binding: ClosureLocalBinding, fieldType: AsmType): void {
+    gen.loadThis()
+    gen.getField(CodegenGlue::objectType(closure.closureClassName()), closure.capturedFieldName(binding), fieldType)
+  }
+
+  /**
+   * An assignment to a boxed local: the first one creates the box, a later one updates its
+   * `value`. `slots` is where the box lives, `localVars` the context of the value.
+   */
+  def boxedSet(gen: GeneratorAdapter, set: TypedAST.SetLocal, className: String, localVars: LocalVarContext, slots: LocalVarContext): void {
+    val boxType = CodegenGlue::boxAsmType(set.`type`())
+    val valueType = boxedValueType(set.`type`())
+    val slot = CodegenGlue::slotOf(slots, set.index())
+    if slot >= 0 {
+      if TermContainsTry::contains(set.value()) {
+        host.emitValue(gen, set.value(), className, localVars)
+        val value = gen.newLocal(valueType)
+        gen.storeLocal(value)
+        gen.loadLocal(slot)
+        gen.loadLocal(value)
+        gen.putField(boxType, "value", valueType)
+        gen.loadLocal(value)
+      } else {
+        gen.loadLocal(slot)
+        host.emitValue(gen, set.value(), className, localVars)
+        copyUnder(gen, valueType)
+        gen.putField(boxType, "value", valueType)
+      }
+    } else {
+      host.emitValue(gen, set.value(), className, localVars)
+      val value = gen.newLocal(valueType)
+      gen.storeLocal(value)
+      gen.newInstance(boxType)
+      gen.dup()
+      gen.loadLocal(value)
+      val types = new AsmType[1]
+      types[0] = valueType
+      gen.invokeConstructor(boxType, new AsmMethod("<init>", CodegenGlue::methodDescriptor(AsmType::VOID_TYPE, types)))
+      gen.storeLocal(slots.allocateSlot(set.index(), boxType))
+      gen.loadLocal(value)
+    }
+  }
+
+  /** A read of a local that is the method's or closure's own. */
+  def refOwn(gen: GeneratorAdapter, ref: TypedAST.RefLocal, localVars: LocalVarContext): void {
+    if localVars.isParameter(ref.index()) {
+      gen.loadArg(ref.index())
+    } else if localVars.isBoxed(ref.index()) {
+      val boxType = CodegenGlue::boxAsmType(ref.`type`())
+      gen.loadLocal(CodegenGlue::slot(localVars, ref.index(), boxType))
+      unbox(gen, boxType, ref.`type`())
+    } else {
+      gen.loadLocal(CodegenGlue::slot(localVars, ref.index(), CodegenGlue::asmType(ref.`type`())))
+    }
+  }
+
+  /** A write of a local that is the method's or closure's own. A parameter's slot holds the argument itself, never a box. */
+  def setOwn(gen: GeneratorAdapter, set: TypedAST.SetLocal, className: String, localVars: LocalVarContext): void {
+    val valueType = CodegenGlue::asmType(set.`type`())
+    if localVars.isParameter(set.index()) {
+      host.emitValue(gen, set.value(), className, localVars)
+      copy(gen, valueType)
+      gen.storeArg(set.index())
+    } else if localVars.isBoxed(set.index()) {
+      boxedSet(gen, set, className, localVars, localVars)
+    } else {
+      host.emitValue(gen, set.value(), className, localVars)
+      copy(gen, valueType)
+      gen.storeLocal(CodegenGlue::slot(localVars, set.index(), valueType))
+    }
+  }
+
+public:
+  def this(host: LocalHost) {
+    this.host = host
+  }
+
+  def emitRefLocal(gen: GeneratorAdapter, ref: TypedAST.RefLocal, localVars: LocalVarContext): void {
+    select localVars {
+      case closure is ClosureLocalVarContext:
+        val binding = CodegenGlue::captured(closure, ref.frame(), ref.index())
+        if binding != null {
+          if binding.isBoxed() {
+            val boxType = CodegenGlue::boxAsmType(binding.tp())
+            loadCaptured(gen, closure, binding, boxType)
+            unbox(gen, boxType, binding.tp())
+          } else {
+            loadCaptured(gen, closure, binding, CodegenGlue::asmType(binding.tp()))
+          }
+        } else if ref.frame() == 0 {
+          refOwn(gen, ref, localVars)
+        } else {
+          throw new IllegalStateException("Non-captured variable with frame=" + ref.frame() + ", index=" + ref.index() + " in closure context")
+        }
+      else:
+        refOwn(gen, ref, localVars)
+    }
+  }
+
+  def emitSetLocal(gen: GeneratorAdapter, set: TypedAST.SetLocal, className: String, localVars: LocalVarContext): void {
+    select localVars {
+      case closure is ClosureLocalVarContext:
+        val binding = CodegenGlue::captured(closure, set.frame(), set.index())
+        if binding != null && binding.isBoxed() {
+          val boxType = CodegenGlue::boxAsmType(binding.tp())
+          val valueType = boxedValueType(set.`type`())
+          if TermContainsTry::contains(set.value()) {
+            host.emitValue(gen, set.value(), className, localVars)
+            val value = gen.newLocal(valueType)
+            gen.storeLocal(value)
+            loadCaptured(gen, closure, binding, boxType)
+            gen.loadLocal(value)
+            gen.putField(boxType, "value", valueType)
+            gen.loadLocal(value)
+          } else {
+            loadCaptured(gen, closure, binding, boxType)
+            host.emitValue(gen, set.value(), className, localVars)
+            copyUnder(gen, valueType)
+            gen.putField(boxType, "value", valueType)
+          }
+        } else if binding != null {
+          gen.loadThis()
+          host.emitValue(gen, set.value(), className, localVars)
+          copyUnder(gen, CodegenGlue::asmType(set.`type`()))
+          gen.putField(CodegenGlue::objectType(closure.closureClassName()), closure.capturedFieldName(binding), CodegenGlue::asmType(binding.tp()))
+        } else if set.frame() != 0 {
+          throw new IllegalStateException("Non-captured variable with frame=" + set.frame() + ", index=" + set.index() + " in closure context")
+        } else {
+          setOwn(gen, set, className, localVars)
+        }
+      else:
+        setOwn(gen, set, className, localVars)
+    }
+  }
+}

@@ -13,7 +13,12 @@ private[typing] object TypeRelations {
    *  of that class: `Comparable[JInteger]` fits `Integer`, `Comparable[String]` does not
    *  (#2561, #2594). A nullable type argument is matched by its non-null form:
    *  `Comparable[JInteger?]` fits `Integer`, as a `JInteger` value already does. */
-  def boxSupertypeAccepts(table: ClassTable, expected: ClassType, boxed: ClassType): Boolean = expected match {
+  def boxSupertypeAccepts(table: ClassTable, expected: ClassType, boxed: ClassType): Boolean = {
+    val inOnion = TypeRelationChecks.inOnion
+    if (inOnion != null) inOnion.boxSupertypeAccepts(table, expected, boxed) else standInBoxSupertypeAccepts(table, expected, boxed)
+  }
+
+  private def standInBoxSupertypeAccepts(table: ClassTable, expected: ClassType, boxed: ClassType): Boolean = expected match {
     case applied: AppliedClassType =>
       val views = table.appliedViewsOf(boxed)(AppliedTypeViews.collectAppliedViewsFrom(boxed))
       lazy val nonNullArgs = AppliedClassType(applied.raw, applied.typeArguments.toList.map {
@@ -33,7 +38,11 @@ private[typing] object TypeRelations {
    *  arguments its view contradicts (`Comparable[String]` for an `Integer` or a `JInteger`
    *  value), can hold no value of it (#2649). Only a concrete view decides: a raw generic
    *  class, a type variable on either side, or the class itself leave the old rule alone. */
-  def ownViewRejects(table: ClassTable, expected: Type, actual: Type): Boolean = (expected, actual) match
+  def ownViewRejects(table: ClassTable, expected: Type, actual: Type): Boolean =
+    val inOnion = TypeRelationChecks.inOnion
+    if inOnion != null then inOnion.ownViewRejects(table, expected, actual) else standInOwnViewRejects(table, expected, actual)
+
+  private def standInOwnViewRejects(table: ClassTable, expected: Type, actual: Type): Boolean = (expected, actual) match
     case (e: NullableType, a: NullableType) => ownViewRejects(table, e.innerType, a.innerType)
     case (e: NullableType, _) => ownViewRejects(table, e.innerType, actual)
     case (_, a: NullableType) => ownViewRejects(table, expected, a.innerType)
@@ -52,6 +61,10 @@ private[typing] object TypeRelations {
    *  both sides decide; a type variable, a wildcard or an unrelated class leaves the old
    *  rule alone (#2861). */
   def appliedViewMismatch(table: ClassTable, expected: AppliedClassType, actual: AppliedClassType): Boolean =
+    val inOnion = TypeRelationChecks.inOnion
+    if inOnion != null then inOnion.appliedViewMismatch(table, expected, actual) else standInAppliedViewMismatch(table, expected, actual)
+
+  private def standInAppliedViewMismatch(table: ClassTable, expected: AppliedClassType, actual: AppliedClassType): Boolean =
     !TypeCheckingHelpers.containsTypeVariable(expected) && !TypeCheckingHelpers.containsTypeVariable(actual) && {
       val views = (if sameClass(expected.raw, actual.raw) then Seq(actual)
         else table.appliedViewsOf(actual)(AppliedTypeViews.collectAppliedViewsFrom(actual))
@@ -104,6 +117,10 @@ private[typing] object TypeRelations {
    *  itself, never `Object` or another variable. Callers apply it at the top level
    *  only; inside a type-argument comparison arguments stay invariant. */
   def typeVariableFitsAppliedBound(expected: AppliedClassType, tv: TypeVariableType, table: ClassTable): Boolean =
+    val inOnion = TypeRelationChecks.inOnion
+    if inOnion != null then inOnion.typeVariableFitsAppliedBound(expected, tv, table) else standInTypeVariableFitsAppliedBound(expected, tv, table)
+
+  private def standInTypeVariableFitsAppliedBound(expected: AppliedClassType, tv: TypeVariableType, table: ClassTable): Boolean =
     // An F-bound names the variable through the placeholder frozen while the
     // bounds were resolved, so point that self-reference back at `tv` first.
     TypeSubstitution.substituteType(tv.upperBound, Map(tv.name -> tv), Map.empty, defaultToBound = false) match
@@ -121,7 +138,11 @@ private[typing] object TypeRelations {
    *  inside a type argument. The general rule reads a variable slot as "anything", which
    *  let `List[Integer]` through as a `List[X]` (#2976 panel). A bound with no type variable
    *  in it is left to the general rule. */
-  def boundVariablesFit(table: ClassTable, upper: Type, actual: Type): Boolean = (upper, actual) match
+  def boundVariablesFit(table: ClassTable, upper: Type, actual: Type): Boolean =
+    val inOnion = TypeRelationChecks.inOnion
+    if inOnion != null then inOnion.boundVariablesFit(table, upper, actual) else standInBoundVariablesFit(table, upper, actual)
+
+  private def standInBoundVariablesFit(table: ClassTable, upper: Type, actual: Type): Boolean = (upper, actual) match
     case (u: NullableType, _) => boundVariablesFit(table, u.innerType, actual)
     case (_, a: NullableType) => boundVariablesFit(table, upper, a.innerType)
     case (uv: TypeVariableType, a) => TypeRules.isSuperTypeByIdentity(uv, a)
@@ -172,6 +193,11 @@ private[typing] object TypeRelations {
     !(expected.isBasicType && actual.isNullType) && isAssignableWithBoxing(expected, actual, table)
 
   def isAssignableWithBoxing(expected: Type, actual: Type, table: ClassTable, topLevel: Boolean = true): Boolean =
+    val inOnion = TypeRelationChecks.inOnion
+    if inOnion != null then inOnion.isAssignableWithBoxing(expected, actual, table, topLevel)
+    else standInIsAssignableWithBoxing(expected, actual, table, topLevel)
+
+  private def standInIsAssignableWithBoxing(expected: Type, actual: Type, table: ClassTable, topLevel: Boolean): Boolean =
     if ownViewRejects(table, expected, actual) then false
     else if TypeRules.isAssignable(expected, actual) then true
     else if !expected.isBasicType && actual.isBasicType then

@@ -15,3 +15,16 @@ the typing through `InferenceHost`, a small Scala class.
 | Check | Result |
 |---|---|
 | Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+## Typing: which overload a call takes
+
+Choosing among applicable overloads is Onion code:
+`src/main/onion-late/onion/compiler/typing/OnionOverloadSpecificity.on`. It applies Java's
+phases (fixed arity first, `null` avoids primitive slots), ranks by the instantiated and
+then the declared parameter types, breaks a tie by boxing, and decides whether a static
+candidate applies at all. `-Donion.specificity=scala` forces the Scala stand-in, kept in
+`CallOverloadSupport`.
+
+| Check | Result |
+|---|---|
+| Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |

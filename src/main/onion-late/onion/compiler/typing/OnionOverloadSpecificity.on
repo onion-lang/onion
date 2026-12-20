@@ -1,0 +1,259 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.Arrays
+  java.util.Comparator
+  onion.compiler.ClassTable
+  onion.compiler.TypedAST
+}
+
+/**
+ * Which applicable overload a call takes, written in Onion.
+ *
+ *   fixed arity first      `List::of(1, 2, 3)` takes of(E, E, E) over of(E...)
+ *   null avoids primitives `f(null)` takes f(String) over f(int) (#2876)
+ *   most specific wins     by the instantiated, then the declared parameter types
+ *   boxing tie-break       an `Int` argument favours `int`, an `Integer` one `Object`
+ *
+ * It answers as `CallOverloadSupport` does, the Scala code that stays as the stand-in for a
+ * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionOverloadSpecificity conforms OverloadSpecificity {
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+  static def isTypeVariable(x: Object): Boolean = x is TypedAST.TypeVariableType
+  static def variable(x: Object): TypedAST.TypeVariableType = x as TypedAST.TypeVariableType
+  static def isArray(x: Object): Boolean = x is TypedAST.ArrayType
+  static def array(x: Object): TypedAST.ArrayType = x as TypedAST.ArrayType
+  static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
+  static def inner(x: Object): TypedAST.Type = (x as TypedAST.NullableType).innerType()
+  static def isClassType(x: Object): Boolean = x is TypedAST.ClassType
+  static def nameOf(x: Object): String = (x as TypedAST.Type).name()
+
+  /** Overload specificity: two nullable primitives rank by their primitives (#2730). */
+  static def superForSpecificity(left: TypedAST.Type, right: TypedAST.Type): Boolean {
+    if isNullable(left) && isNullable(right) && inner(left).isBasicType() && inner(right).isBasicType() {
+      return TypingGlue::isSuperType(inner(left), inner(right))
+    }
+    return TypingGlue::isSuperType(left, right)
+  }
+
+  static def isMoreSpecific(candidate: TypedAST.Type[], baseline: TypedAST.Type[], relevant: Int[]): Boolean {
+    if relevant.length > 0 {
+      foreach index in relevant {
+        if !(index < candidate.length && index < baseline.length && superForSpecificity(baseline[index], candidate[index])) { return false }
+      }
+      return true
+    }
+    return TypingGlue::isAllSuperType(baseline, candidate)
+  }
+
+  /** A candidate's declared parameter types with each type variable replaced by its bound. */
+  static def declaredErasure(a: ApplicableMethod): TypedAST.Type[] {
+    val args = a.method().arguments()
+    val out = new TypedAST.Type[args.length]
+    for var i: Int = 0; i < args.length; i++ {
+      val t = args[i]
+      out[i] = t
+      if isTypeVariable(t) {
+        out[i] = asType(variable(t).upperBound())
+      } else if isArray(t) {
+        val at = array(t)
+        if isTypeVariable(at.component()) {
+          out[i] = asType(at.table().loadArray(asType(variable(at.component()).upperBound()), at.dimension()))
+        }
+      }
+    }
+    return out
+  }
+
+  static def boxingTiebreak(a1: TypedAST.Type[], a2: TypedAST.Type[], argTypes: TypedAST.Type[]?): Int {
+    if argTypes == null { return 0 }
+    val actuals = argTypes as TypedAST.Type[]
+    if a1.length != actuals.length || a2.length != actuals.length { return 0 }
+    var oneBetter = false
+    var twoBetter = false
+    for var i: Int = 0; i < actuals.length; i++ {
+      val actual: TypedAST.Type? = actuals[i]
+      val f1 = a1[i]
+      val f2 = a2[i]
+      if actual != null {
+        val t = actual as TypedAST.Type
+        if t.isBasicType() {
+          if f1 === t && !(f2 === t) && !f2.isBasicType() { oneBetter = true }
+          else if f2 === t && !(f1 === t) && !f1.isBasicType() { twoBetter = true }
+        } else if !t.isNullType() && !t.isBottomType() {
+          if !f1.isBasicType() && f2.isBasicType() { oneBetter = true }
+          else if !f2.isBasicType() && f1.isBasicType() { twoBetter = true }
+        }
+      }
+    }
+    if oneBetter && !twoBetter { return -1 }
+    if twoBetter && !oneBetter { return 1 }
+    return 0
+  }
+
+  /** A varargs overload handed its array in the last slot is a fixed-arity call (#2955). */
+  static def fixedArity(a: ApplicableMethod, argTypes: TypedAST.Type[]?): Boolean {
+    if !a.method().isVararg() { return true }
+    if argTypes == null { return false }
+    val actuals = argTypes as TypedAST.Type[]
+    val expected = a.expectedArgs()
+    if actuals.length != expected.length || actuals.length == 0 { return false }
+    val last: TypedAST.Type? = actuals[actuals.length - 1]
+    if last == null { return false }
+    val l = last as TypedAST.Type
+    return l.isArrayType() && TypingGlue::isSuperType(expected[expected.length - 1], l)
+  }
+
+  static def nullFits(a: ApplicableMethod, actuals: TypedAST.Type[]): Boolean {
+    val expected = a.expectedArgs()
+    for var i: Int = 0; i < actuals.length; i++ {
+      val t: TypedAST.Type? = actuals[i]
+      if t != null && (t as TypedAST.Type).isNullType() && i < expected.length && expected[i].isBasicType() { return false }
+    }
+    return true
+  }
+
+  static def toArray(list: ArrayList[ApplicableMethod]): ApplicableMethod[] {
+    val out = new ApplicableMethod[list.size()]
+    for var i: Int = 0; i < out.length; i++ { out[i] = list.get(i) }
+    return out
+  }
+
+  def assignable(target: TypedAST.Type, source: TypedAST.Type, table: ClassTable): Boolean =
+    TypingGlue::assignableWithBoxing(target, source, table)
+
+  def applicableAt(method: TypedAST.Method, expectedArgs: TypedAST.Type[], index: Int, actual: TypedAST.Type, table: ClassTable): Boolean {
+    if !method.isVararg() || expectedArgs.length == 0 {
+      return index < expectedArgs.length && assignable(expectedArgs[index], actual, table)
+    }
+    val fixedCount = expectedArgs.length - 1
+    if index < fixedCount { return assignable(expectedArgs[index], actual, table) }
+    val last = expectedArgs[expectedArgs.length - 1]
+    if !last.isArrayType() { return false }
+    val component = array(last).base()
+    if index == fixedCount {
+      return (actual.isArrayType() && TypingGlue::isSuperType(last, actual)) || assignable(component, actual, table)
+    }
+    return assignable(component, actual, table)
+  }
+
+public:
+  def this { }
+
+  static def compareApplicable(a1: ApplicableMethod, a2: ApplicableMethod, relevant: Int[], argTypes: TypedAST.Type[]?): Int {
+    val oneMore = isMoreSpecific(a1.expectedArgs(), a2.expectedArgs(), relevant)
+    val twoMore = isMoreSpecific(a2.expectedArgs(), a1.expectedArgs(), relevant)
+    if oneMore && twoMore {
+      // Both instantiate to the same parameter types: the declared types decide (`E[]` over `E`).
+      val d1 = declaredErasure(a1)
+      val d2 = declaredErasure(a2)
+      if d1.length == d2.length && isMoreSpecific(d1, d2, relevant) && !isMoreSpecific(d2, d1, relevant) { return -1 }
+      if d1.length == d2.length && isMoreSpecific(d2, d1, relevant) && !isMoreSpecific(d1, d2, relevant) { return 1 }
+      // Still tied: a declaration-independent order, so every compilation picks the same one.
+      if new TypedAST.MethodComparator().compare(a2.method(), a1.method()) < 0 { return 1 }
+      return -1
+    }
+    if oneMore { return -1 }
+    if twoMore { return 1 }
+    return boxingTiebreak(a1.expectedArgs(), a2.expectedArgs(), argTypes)
+  }
+
+
+  def mostSpecific(applicable0: ApplicableMethod[], relevant: Int[], argTypes: TypedAST.Type[]?): ApplicableMethod[] {
+    // Java-style phasing: varargs only when no fixed-arity method applies.
+    var anyFixed = false
+    foreach a in applicable0 { if fixedArity(a, argTypes) { anyFixed = true } }
+    val phasedList = new ArrayList[ApplicableMethod]()
+    foreach a in applicable0 { if !anyFixed || fixedArity(a, argTypes) { phasedList.add(a) } }
+    var applicable = toArray(phasedList)
+    // `null` never fills a primitive slot: prefer the overloads it can (#2876).
+    if applicable.length >= 2 && argTypes != null {
+      val nullOk = new ArrayList[ApplicableMethod]()
+      foreach a in applicable { if nullFits(a, argTypes as TypedAST.Type[]) { nullOk.add(a) } }
+      if !nullOk.isEmpty() { applicable = toArray(nullOk) }
+    }
+    if applicable.length <= 1 { return applicable }
+    val source = applicable
+    val order = new SpecificityOrder(relevant, argTypes)
+    val copy = new ApplicableMethod[source.length]
+    for var i: Int = 0; i < source.length; i++ { copy[i] = source[i] }
+    Arrays::sort(copy, order)
+    if compareApplicable(copy[0], copy[1], relevant, argTypes) >= 0 {
+      val two = new ApplicableMethod[2]
+      two[0] = copy[0]
+      two[1] = copy[1]
+      return two
+    }
+    val one = new ApplicableMethod[1]
+    one[0] = copy[0]
+    return one
+  }
+
+  def preferDirectLambdaSlots(applicable: ApplicableMethod[], closureIndices: Int[], closureArities: Int[]): ApplicableMethod[] {
+    if applicable.length <= 1 || closureIndices.length == 0 { return applicable }
+    val filtered = new ArrayList[ApplicableMethod]()
+    foreach am in applicable {
+      var ok = true
+      for var k: Int = 0; k < closureIndices.length; k++ {
+        val i = closureIndices[k]
+        if i < am.expectedArgs().length {
+          val param = am.expectedArgs()[i]
+          val direct = isTypeVariable(param) || (isClassType(param) &&
+            (nameOf(param) == "java.lang.Object" || nameOf(param) == "onion.Function" + closureArities[k]))
+          if !direct { ok = false }
+        }
+      }
+      if ok { filtered.add(am) }
+    }
+    if !filtered.isEmpty() && filtered.size() < applicable.length { return toArray(filtered) }
+    return applicable
+  }
+
+  def isStaticApplicable(method: TypedAST.Method, expectedArgs: TypedAST.Type[], params: TypedAST.Term[], table: ClassTable): Boolean {
+    if method.isVararg() && expectedArgs.length > 0 {
+      val fixedCount = expectedArgs.length - 1
+      val last = expectedArgs[expectedArgs.length - 1]
+      if !last.isArrayType() { return false }
+      val component = array(last).base()
+      if params.length < fixedCount { return false }
+      for var i: Int = 0; i < fixedCount; i++ {
+        if !assignable(expectedArgs[i], params[i].`type`(), table) { return false }
+      }
+      if params.length == expectedArgs.length {
+        val lastParam = params[params.length - 1].`type`()
+        return (lastParam.isArrayType() && TypingGlue::isSuperType(last, lastParam)) || assignable(component, lastParam, table)
+      }
+      if params.length > expectedArgs.length {
+        for var i: Int = fixedCount; i < params.length; i++ {
+          if !assignable(component, params[i].`type`(), table) { return false }
+        }
+      }
+      return true
+    }
+    if params.length < method.minArguments() || params.length > expectedArgs.length { return false }
+    for var i: Int = 0; i < params.length; i++ {
+      if !(applicableAt(method, expectedArgs, i, params[i].`type`(), table) ||
+           TypingGlue::emptyCollectionLiteralAccepts(expectedArgs[i], params[i])) { return false }
+    }
+    return true
+  }
+}
+
+/** `sortWith`'s order over `compareApplicable`: less-than both ways, as Scala's `fromLessThan` reads it. */
+final class SpecificityOrder conforms Comparator[ApplicableMethod] {
+  val relevant: Int[]
+  val argTypes: TypedAST.Type[]?
+public:
+  def this(relevant: Int[], argTypes: TypedAST.Type[]?) {
+    this.relevant = relevant
+    this.argTypes = argTypes
+  }
+
+  def compare(a: ApplicableMethod, b: ApplicableMethod): Int {
+    if OnionOverloadSpecificity::compareApplicable(a, b, relevant, argTypes) < 0 { return -1 }
+    if OnionOverloadSpecificity::compareApplicable(b, a, relevant, argTypes) < 0 { return 1 }
+    return 0
+  }
+}

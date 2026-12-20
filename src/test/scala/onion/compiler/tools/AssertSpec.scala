@@ -39,6 +39,41 @@ class AssertSpec extends AbstractShellSpec {
         assert(Shell.Success("passed") == result)
       }
 
+      it("names both types when unequal values print the same (#3634)") {
+        val result = shell.run(
+          """
+            |class Test {
+            |public:
+            |  static def main(args: String[]): String {
+            |    val total: Long = 6L
+            |    try { Assert::equals(6, total) } catch e: AssertionError { return e.getMessage() }
+            |    return "no error"
+            |  }
+            |}
+            |""".stripMargin,
+          "None",
+          Array()
+        )
+        assert(Shell.Success("Expected <6> (Integer) but was <6> (Long)") == result)
+      }
+
+      it("keeps the plain message when the values print differently (#3634)") {
+        val result = shell.run(
+          """
+            |class Test {
+            |public:
+            |  static def main(args: String[]): String {
+            |    try { Assert::equals(3, 2) } catch e: AssertionError { return e.getMessage() }
+            |    return "no error"
+            |  }
+            |}
+            |""".stripMargin,
+          "None",
+          Array()
+        )
+        assert(Shell.Success("Expected <3> but was <2>") == result)
+      }
+
       it("throws for unequal values") {
         val result = shell.run(
           """

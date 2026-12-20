@@ -1,0 +1,252 @@
+module onion.compiler.backend.asm
+
+import {
+  java.util.ArrayList
+  onion.compiler.Modifier
+  onion.compiler.TypedAST
+  org.objectweb.asm.ClassWriter
+  org.objectweb.asm.Opcodes
+  org.objectweb.asm.Type as AsmType
+  org.objectweb.asm.commons.Method as AsmMethod
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/**
+ * A class file, written in Onion. In order:
+ *
+ *   1. the header: access flags, name, generic signature, superclass, interfaces
+ *   2. the source file and the InnerClasses entries
+ *   3. for a record, an annotation naming its components
+ *   4. the fields
+ *   5. the constructors, the static initializer and the methods (`OnionMembers`)
+ *   6. bridge methods, then the accessors its closures asked for
+ *   7. its closures, as nest members
+ *
+ * It writes the same class file as `AsmCodeGeneration.generateClass`, the Scala method it
+ * replaces, which stays as the stand-in for a compiler built without this class
+ * (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionClasses conforms ClassEmitter {
+  val host: ClassHost
+  val members: OnionMembers
+
+  /** The character that separates a nested type's name from its host's in a JVM name. */
+  static val DOLLAR: Int = 36
+
+  static def nameOf(x: Object): String = (x as TypedAST.Type).name()
+
+  /** The JVM access flags of an Onion modifier. */
+  static def access(modifier: Int): Int {
+    var flags: Int = 0
+    if Modifier::isPublic(modifier) { flags = flags | Opcodes::ACC_PUBLIC }
+    if Modifier::isProtected(modifier) { flags = flags | Opcodes::ACC_PROTECTED }
+    if Modifier::isPrivate(modifier) { flags = flags | Opcodes::ACC_PRIVATE }
+    if Modifier::isStatic(modifier) { flags = flags | Opcodes::ACC_STATIC }
+    if Modifier::isFinal(modifier) { flags = flags | Opcodes::ACC_FINAL }
+    if Modifier::isAbstract(modifier) { flags = flags | Opcodes::ACC_ABSTRACT }
+    if Modifier::isSynchronized(modifier) { flags = flags | Opcodes::ACC_SYNCHRONIZED }
+    if Modifier::isSynthetic(modifier) { flags = flags | Opcodes::ACC_SYNTHETIC }
+    return flags
+  }
+
+  /**
+   * The SourceFile attribute: the unit the class came from when typing recorded one, since a
+   * made-up `<SimpleName>.on` may name a file that does not exist (#346).
+   */
+  static def sourceFile(classDef: TypedAST.ClassDefinition): String {
+    val recorded = classDef.getSourceFile()
+    if recorded != null && recorded.length() > 0 { return recorded }
+    val name = nameOf(classDef)
+    return name.substring(name.lastIndexOf(".") + 1) + ".on"
+  }
+
+  static def hostOf(nestedName: String): String = nestedName.substring(0, nestedName.lastIndexOf(OnionClasses::DOLLAR))
+
+  static def innerClass(cw: ClassWriter, nested: TypedAST.ClassDefinition): void {
+    val jvmName = CodegenGlue::internalName(nameOf(nested))
+    var flags: Int = Opcodes::ACC_STATIC
+    if (nested.modifier() & Modifier::NESTED_PUBLIC) != 0 {
+      flags = flags | Opcodes::ACC_PUBLIC
+    } else if (nested.modifier() & Modifier::NESTED_PROTECTED) != 0 {
+      flags = flags | Opcodes::ACC_PROTECTED
+    } else {
+      flags = flags | Opcodes::ACC_PRIVATE
+    }
+    if nested.isInterface() {
+      flags = flags | Opcodes::ACC_INTERFACE | Opcodes::ACC_ABSTRACT
+    } else {
+      if Modifier::isFinal(nested.modifier()) { flags = flags | Opcodes::ACC_FINAL }
+      if Modifier::isAbstract(nested.modifier()) { flags = flags | Opcodes::ACC_ABSTRACT }
+      if Modifier::isEnum(nested.modifier()) { flags = flags | Opcodes::ACC_ENUM }
+    }
+    val hostName = jvmName.substring(0, jvmName.lastIndexOf(OnionClasses::DOLLAR))
+    cw.visitInnerClass(jvmName, hostName, jvmName.substring(hostName.length() + 1), flags)
+  }
+
+  /** A nested type and each type enclosing it, outermost first. */
+  def enclosing(nested: TypedAST.ClassDefinition, chain: ArrayList[TypedAST.ClassDefinition]): void {
+    if !Modifier::isNested(nested.modifier()) { return }
+    val outer = host.nestedType(hostOf(nameOf(nested)))
+    if outer != null { enclosing(outer, chain) }
+    chain.add(nested)
+  }
+
+  /**
+   * The InnerClasses entries: the class itself and each class enclosing it, then the types
+   * its own body declares. Java reads them to resolve `Outer.Inner`.
+   */
+  def innerClasses(cw: ClassWriter, classDef: TypedAST.ClassDefinition): void {
+    val chain = new ArrayList[TypedAST.ClassDefinition]()
+    enclosing(classDef, chain)
+    foreach nested in chain { innerClass(cw, nested) }
+    foreach nested in host.declaredIn(nameOf(classDef)) { innerClass(cw, nested) }
+  }
+
+  def fields(cw: ClassWriter, classDef: TypedAST.ClassDefinition): void {
+    val inEnum = Modifier::isEnum(classDef.modifier())
+    val all = classDef.fields()
+    for var i: Int = 0; i < all.length; i++ {
+      val field = all[i]
+      var flags: Int = access(field.modifier())
+      // `volatile` is a field's flag only, and the JVM refuses it together with final.
+      if Modifier::isVolatile(field.modifier()) && !Modifier::isFinal(field.modifier()) { flags = flags | Opcodes::ACC_VOLATILE }
+      // An enum's constants carry ACC_ENUM.
+      if inEnum && Modifier::isStatic(field.modifier()) && field.`type`().name() == nameOf(classDef) { flags = flags | Opcodes::ACC_ENUM }
+      var constant: Object? = null
+      val declared: Object = field
+      if (declared is TypedAST.FieldDefinition) && Modifier::isStatic(field.modifier()) {
+        constant = (declared as TypedAST.FieldDefinition).constantValue()
+      }
+      val fv = cw.visitField(flags, field.name(), CodegenGlue::asmType(field.`type`()).getDescriptor(),
+                             GenericSignatureEncoder::fieldSignature(field.`type`()), constant as Object)
+      OnionSignature::emitField(fv, field.`type`())
+      fv.visitEnd()
+    }
+  }
+
+  /** The synthetic methods through which the class's closures reach a protected member of its superclass. */
+  def accessors(cw: ClassWriter, className: String): void {
+    foreach accessor in host.accessors() {
+      if accessor.field() != null {
+        val field = accessor.field()
+        val fieldType = CodegenGlue::asmType(field.`type`())
+        val ownerType = CodegenGlue::objectType(accessor.owner())
+        val isStatic = Modifier::isStatic(field.modifier())
+        val descriptor = host.fieldAccessorDescriptor(field, accessor.write())
+        val gen = CodegenGlue::newMethod(cw, Opcodes::ACC_PUBLIC | Opcodes::ACC_STATIC | Opcodes::ACC_SYNTHETIC, accessor.name(),
+                                         AsmType::getReturnType(descriptor), AsmType::getArgumentTypes(descriptor), null, null)
+        gen.visitCode()
+        if !isStatic { gen.loadArg(0) }
+        if accessor.write() {
+          gen.loadArg(if isStatic { 0 } else { 1 })
+          if isStatic { gen.putStatic(ownerType, field.name(), fieldType) } else { gen.putField(ownerType, field.name(), fieldType) }
+        } else {
+          if isStatic { gen.getStatic(ownerType, field.name(), fieldType) } else { gen.getField(ownerType, field.name(), fieldType) }
+        }
+        gen.returnValue()
+        gen.endMethod()
+      } else {
+        val method = accessor.method()
+        val args = method.arguments()
+        val argTypes = new AsmType[args.length]
+        for var i: Int = 0; i < args.length; i++ { argTypes[i] = CodegenGlue::asmType(args[i]) }
+        val returnType = CodegenGlue::asmType(method.returnType())
+        val gen = CodegenGlue::newMethod(cw, Opcodes::ACC_PUBLIC | Opcodes::ACC_SYNTHETIC, accessor.name(), returnType, argTypes, null, null)
+        gen.visitCode()
+        gen.loadThis()
+        gen.loadArgs()
+        gen.invokeVirtual(CodegenGlue::objectType(className), new AsmMethod(method.name(), CodegenGlue::methodDescriptor(returnType, argTypes)))
+        gen.returnValue()
+        gen.endMethod()
+      }
+    }
+  }
+
+public:
+  def this(host: ClassHost) {
+    this.host = host
+    this.members = new OnionMembers(host)
+  }
+
+  def emitClass(classDef: TypedAST.ClassDefinition): Byte[] {
+    val cw = new RobustClassWriter(ClassWriter::COMPUTE_FRAMES)
+
+    // A class with no visibility is public; an `internal` one is package-private on the JVM.
+    val visibility = Modifier::PUBLIC | Modifier::PROTECTED | Modifier::PRIVATE | Modifier::INTERNAL
+    val modifier = if (classDef.modifier() & visibility) == 0 { classDef.modifier() | Modifier::PUBLIC } else { classDef.modifier() }
+    var flags: Int = access(modifier)
+    if classDef.isInterface() {
+      flags = flags | Opcodes::ACC_INTERFACE | Opcodes::ACC_ABSTRACT
+    } else if Modifier::isEnum(classDef.modifier()) {
+      // java.lang.Enum.valueOf insists on the ACC_ENUM class flag.
+      flags = flags | Opcodes::ACC_SUPER | Opcodes::ACC_ENUM
+    } else {
+      flags = flags | Opcodes::ACC_SUPER
+    }
+
+    val name = CodegenGlue::internalName(nameOf(classDef))
+    val hasSuperClass = !classDef.isInterface() && classDef.superClass() != null
+    val superName = if hasSuperClass { CodegenGlue::internalName(nameOf(classDef.superClass())) } else { "java/lang/Object" }
+    val interfaceNames = new ArrayList[String]()
+    foreach implemented in CollectionConverters::asJava(classDef.interfaces()) { interfaceNames.add(CodegenGlue::internalName(nameOf(implemented))) }
+    val interfaces = new String[interfaceNames.size()]
+    for var i: Int = 0; i < interfaces.length; i++ { interfaces[i] = interfaceNames.get(i) }
+
+    // An interface has no superclass in a class signature.
+    var extended: TypedAST.ClassType? = null
+    if !classDef.isInterface() { extended = classDef.superClass() }
+    val signature = GenericSignatureEncoder::classSignature(classDef.typeParameters(), extended as TypedAST.ClassType, classDef.interfaces())
+
+    cw.visit(Opcodes::V17, flags, name, signature, superName, interfaces)
+    cw.visitSource(sourceFile(classDef), null)
+    innerClasses(cw, classDef)
+
+    // A record names its components in an annotation: reflection-based code (onion.Json)
+    // recognizes a record by it. A marker interface would have been a second supertype.
+    if classDef.isRecord() {
+      val annotation = cw.visitAnnotation("Lonion/OnionRecordMarker;", true)
+      val names = annotation.visitArray("value")
+      val components = CodegenGlue::recordNames(classDef)
+      for var i: Int = 0; i < components.length; i++ { names.visit(null, components[i]) }
+      names.visitEnd()
+      annotation.visitEnd()
+    }
+
+    fields(cw, classDef)
+
+    if !classDef.isInterface() {
+      val constructors = classDef.constructors()
+      for var i: Int = 0; i < constructors.length; i++ {
+        members.emitConstructor(cw, constructors[i] as Object as TypedAST.ConstructorDefinition, name)
+      }
+    }
+
+    // An enum's constants are created by ordinary static-initializer statements.
+    val initializers = classDef.staticInitializers()
+    if initializers.length > 0 { members.emitStaticInitializer(cw, name, initializers) }
+
+    // An interface method with a body is a default method: it has code.
+    foreach method in CollectionConverters::asJava(classDef.methods()) {
+      val definition = method as Object as TypedAST.MethodDefinition
+      if Modifier::isAbstract(definition.modifier()) || (classDef.isInterface() && definition.getBlock() == null) {
+        members.emitAbstractMethod(cw, definition)
+      } else {
+        members.emitMethod(cw, definition, name)
+      }
+    }
+
+    host.emitBridges(cw, classDef)
+    // After the methods: writing them is what makes the closures that ask for accessors.
+    accessors(cw, name)
+
+    // The class's closures are its nest members, so they reach its private members (JEP 181).
+    val jvmName = name.replace(".", "/")
+    foreach closure in host.closureNames() {
+      val closureInternal = closure.replace(".", "/")
+      if closureInternal.startsWith(jvmName + "$" + "Closure") { cw.visitNestMember(closureInternal) }
+    }
+
+    cw.visitEnd()
+    return cw.toByteArray()
+  }
+}

@@ -493,3 +493,22 @@ in `AsmCodeGeneration`.
 | Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
 
 No new gap.
+
+## The class file
+
+A whole class file is put together by Onion code:
+`src/main/onion-late/onion/compiler/backend/asm/OnionClasses.on`. That is the header, the
+InnerClasses entries, a record's component annotation, the fields, the members (through
+`OnionMembers`), the accessors closures need and the nest members.
+`-Donion.classes=scala` forces the Scala stand-in, `AsmCodeGeneration.generateClass`.
+
+With this, every instruction and attribute of a class file an Onion program compiles to
+is written by Onion code. What stays in Scala in the backend is bookkeeping: which
+classes to generate and on which thread, the per-class state, the operand-stack tracker
+and the table of local slots.
+
+| Check | Result |
+|---|---|
+| Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+No new gap.

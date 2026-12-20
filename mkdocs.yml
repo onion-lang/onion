@@ -199,6 +199,7 @@ nav:
       - "Self-hosting: the bootstrap": design/self-hosting-bootstrap.md
       - "Self-hosting: the typing ports": design/self-hosting-typing.md
       - "Self-hosting: typing the declarations": design/self-hosting-declarations.md
+      - "Self-hosting: the tools": design/self-hosting-tools.md
       - Generics Design: GENERICS_DESIGN.md
       - Parser Refactoring: parser-refactoring.md
       - Quality Bar: quality-bar.md

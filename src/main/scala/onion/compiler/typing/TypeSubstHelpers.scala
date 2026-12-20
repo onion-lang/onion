@@ -44,7 +44,12 @@ private[typing] object TypeSubst {
     TypeSubstitution.substituteType(typ, classSubst, methodSubst, defaultToBound = false)
 
   /** Substitute all argument types of a method */
-  def args(method: Method, classSubst: Map[String, Type], methodSubst: Map[String, Type]): Array[Type] =
+  def args(method: Method, classSubst: Map[String, Type], methodSubst: Map[String, Type]): Array[Type] = {
+    val inOnion = TypeViews.inOnion
+    if (inOnion != null) inOnion.args(method, classSubst, methodSubst) else standInArgs(method, classSubst, methodSubst)
+  }
+
+  private def standInArgs(method: Method, classSubst: Map[String, Type], methodSubst: Map[String, Type]): Array[Type] =
     method.arguments.map(tp => apply(tp, classSubst, methodSubst))(using onion.compiler.TypedAST.typeTag)
 
   /**
@@ -54,7 +59,12 @@ private[typing] object TypeSubst {
    * nullable form of its bound (`Object?`), not `Object`, because a bare `[T]`
    * admits null (#2500). Overload selection keeps using [[args]].
    */
-  def paramArgs(method: Method, classSubst: Map[String, Type], methodSubst: Map[String, Type]): Array[Type] =
+  def paramArgs(method: Method, classSubst: Map[String, Type], methodSubst: Map[String, Type]): Array[Type] = {
+    val inOnion = TypeViews.inOnion
+    if (inOnion != null) inOnion.paramArgs(method, classSubst, methodSubst) else standInParamArgs(method, classSubst, methodSubst)
+  }
+
+  private def standInParamArgs(method: Method, classSubst: Map[String, Type], methodSubst: Map[String, Type]): Array[Type] =
     method.arguments.map { tp =>
       val substituted = apply(tp, classSubst, methodSubst)
       tp match {
@@ -100,7 +110,12 @@ private[typing] object TypeSubst {
     case _ => scrutinee
   }
 
-  def specializeFromScrutinee(matched: Type, scrutinee: Type): Type = (matched, scrutinee) match {
+  def specializeFromScrutinee(matched: Type, scrutinee: Type): Type = {
+    val inOnion = TypeViews.inOnion
+    if (inOnion != null) inOnion.specializeFromScrutinee(matched, scrutinee) else standInSpecializeFromScrutinee(matched, scrutinee)
+  }
+
+  private def standInSpecializeFromScrutinee(matched: Type, scrutinee: Type): Type = (matched, scrutinee) match {
     // The common case: the matched class *is* the scrutinee's own class (e.g.
     // destructuring `Wrap(v)` straight out of a `Wrap[Int]` scrutinee, no
     // sealed-hierarchy narrowing involved). The scrutinee's type arguments

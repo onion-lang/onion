@@ -43,6 +43,41 @@ object TypeSubstitutions {
   def inOnion: TypeSubstitutions = if (chosen == null || StandIns.forced) null else chosen
 }
 
+/** Where a join of two types reports that they have none. */
+trait JoinReport {
+  def incompatible(left: Type, right: Type): Unit
+}
+
+/**
+ * Questions about one type or the join of two, as the compiler calls the versions written
+ * in Onion (`src/main/onion-late/onion/compiler/typing/OnionTypeJoins.on`).
+ * [[TypeCheckingHelpers]] delegates here and keeps its Scala bodies as the stand-in; each
+ * method is documented there.
+ */
+trait TypeJoins {
+  def wildcardsAtBounds(formal: Type): Type
+  def containsTypeVariable(tp: Type): Boolean
+  def fitsTypeVariable(tv: TypeVariableType, actual: Type): Boolean
+  def joinsStrictly(table: ClassTable, upper: Type, other: Type): Boolean
+  def boundOf(tp: Type): Type
+  /** The least upper bound of two types; null, after a report, when they have none. */
+  def leastUpperBound(table: ClassTable, left: Type, right: Type, rootClass: ClassType, report: JoinReport): Type
+  def sameTypes(left: Array[Type], right: Array[Type]): Boolean
+  def sameOrBoxed(table: ClassTable, a: Type, b: Type): Boolean
+  def effectiveType(tp: Type): Type
+}
+
+object TypeJoins {
+  private val chosen: TypeJoins =
+    if (System.getProperty("onion.typejoins", "onion") == "scala") null
+    else
+      try Class.forName("onion.compiler.typing.OnionTypeJoins").getConstructor().newInstance().asInstanceOf[TypeJoins]
+      catch { case _: ClassNotFoundException => null }
+
+  /** The version written in Onion; null in the build step that compiles it, with `-Donion.typejoins=scala` and inside [[StandIns.run]]. */
+  def inOnion: TypeJoins = if (chosen == null || StandIns.forced) null else chosen
+}
+
 object TypeRelationChecks {
   private val chosen: TypeRelationChecks =
     if (System.getProperty("onion.typerelations", "onion") == "scala") null
@@ -67,6 +102,10 @@ object TypingGlue {
   def isAssignable(left: Type, right: Type): Boolean = TypeRules.isAssignable(left, right)
   def isSuperTypeByIdentity(left: Type, right: Type): Boolean = TypeRules.isSuperTypeByIdentity(left, right)
   def containsTypeVariable(tp: Type): Boolean = TypeCheckingHelpers.containsTypeVariable(tp)
+  /** The nullability of a type variable: "Nullable", "NonNull" or "Platform". */
+  def nullabilityOf(tv: TypeVariableType): String = tv.nullability.toString
+  /** A report that says nothing: for a join that may fail silently. */
+  val silent: JoinReport = (_, _) => ()
   def boxedType(table: ClassTable, primitive: BasicType): ClassType = Boxing.boxedType(table, primitive)
   type Subst = scala.collection.immutable.Map[String, Type]
   val noSubst: Subst = scala.collection.immutable.Map.empty

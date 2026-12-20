@@ -28,7 +28,12 @@ private[typing] object TypeCheckingHelpers {
   /** A Java wildcard slot read at its bounds, as the expected type for retyping an argument:
    *  `Collection[? extends String]` expects a `Collection[String]`, so `[]` and `List::of()`
    *  infer a `List[String]`, which the wildcard slot then accepts (#3171). */
-  def wildcardsAtBounds(formal: Type): Type = formal match {
+  def wildcardsAtBounds(formal: Type): Type = {
+    val inOnion = TypeJoins.inOnion
+    if (inOnion != null) inOnion.wildcardsAtBounds(formal) else standInWildcardsAtBounds(formal)
+  }
+
+  private def standInWildcardsAtBounds(formal: Type): Type = formal match {
     case ap: AppliedClassType if ap.typeArguments.exists(_.isInstanceOf[WildcardType]) =>
       AppliedClassType(ap.raw, ap.typeArguments.toList.map {
         case w: WildcardType => w.lowerBound.getOrElse(w.upperBound)
@@ -41,7 +46,12 @@ private[typing] object TypeCheckingHelpers {
    * Recursively check if a type contains any type variables.
    * Used for generic type inference and structural type matching.
    */
-  def containsTypeVariable(typ: Type): Boolean = typ match {
+  def containsTypeVariable(typ: Type): Boolean = {
+    val inOnion = TypeJoins.inOnion
+    if (inOnion != null) inOnion.containsTypeVariable(typ) else standInContainsTypeVariable(typ)
+  }
+
+  private def standInContainsTypeVariable(typ: Type): Boolean = typ match {
     case _: TypeVariableType => true
     case applied: AppliedClassType =>
       applied.typeArguments.exists(containsTypeVariable)
@@ -68,7 +78,12 @@ private[typing] object TypeCheckingHelpers {
   // and then threw a ClassCastException on the next read (#2308). A Java
   // (platform) type variable keeps the loose rule: on a raw receiver it is
   // never instantiated, and Java's own erasure accepts its bound there.
-  def fitsTypeVariable(tv: TypeVariableType, actual: Type): Boolean =
+  def fitsTypeVariable(tv: TypeVariableType, actual: Type): Boolean = {
+    val inOnion = TypeJoins.inOnion
+    if (inOnion != null) inOnion.fitsTypeVariable(tv, actual) else standInFitsTypeVariable(tv, actual)
+  }
+
+  private def standInFitsTypeVariable(tv: TypeVariableType, actual: Type): Boolean =
     tv.nullability == Nullability.Platform || isValueOf(tv, actual)
 
   private def isValueOf(tv: TypeVariableType, actual: Type): Boolean = actual match {
@@ -85,7 +100,12 @@ private[typing] object TypeCheckingHelpers {
   /** Whether `other` joins into `upper` as `lub` reads it: a type variable takes only its
    *  own values, and type arguments that mention one must match. Collection literals use
    *  it to join their elements, so `[t, u]` in `S[T, U]` is not a `List[T]` (#2332). */
-  def joinsStrictly(table: ClassTable, upper: Type, other: Type): Boolean =
+  def joinsStrictly(table: ClassTable, upper: Type, other: Type): Boolean = {
+    val inOnion = TypeJoins.inOnion
+    if (inOnion != null) inOnion.joinsStrictly(table, upper, other) else standInJoinsStrictly(table, upper, other)
+  }
+
+  private def standInJoinsStrictly(table: ClassTable, upper: Type, other: Type): Boolean =
     joinsInto(upper, other) && argumentsFit(table, upper, other)
 
   private def joinsInto(upper: Type, other: Type): Boolean =
@@ -108,7 +128,12 @@ private[typing] object TypeCheckingHelpers {
   // A bare `T` may hold null, so its bound joins as nullable: otherwise
   // `(if c { t } else { "s" }).toString()` lost E0057 and threw at run time.
   // Collection literals join their elements through it too (#2589 review).
-  def boundOf(t: Type): Type = t match {
+  def boundOf(t: Type): Type = {
+    val inOnion = TypeJoins.inOnion
+    if (inOnion != null) inOnion.boundOf(t) else standInBoundOf(t)
+  }
+
+  private def standInBoundOf(t: Type): Type = t match {
     case tv: TypeVariableType =>
       if (tv.nullability == Nullability.Nullable) NullableType.of(joinBound(tv)) else joinBound(tv)
     case n: NullableType => n.innerType match {
@@ -174,6 +199,19 @@ private[typing] object TypeCheckingHelpers {
    * @return The LUB type, or null if types are incompatible
    */
   def leastUpperBound(
+    table: ClassTable,
+    node: AST.Node,
+    left: Type,
+    right: Type,
+    rootClass: ClassType,
+    reportError: (AST.Node, Type, Type) => Unit
+  ): Type = {
+    val inOnion = TypeJoins.inOnion
+    if (inOnion != null) inOnion.leastUpperBound(table, left, right, rootClass, (l, r) => reportError(node, l, r))
+    else standInLeastUpperBound(table, node, left, right, rootClass, reportError)
+  }
+
+  private def standInLeastUpperBound(
     table: ClassTable,
     node: AST.Node,
     left: Type,
@@ -330,6 +368,11 @@ private[typing] object TypeCheckingHelpers {
    * Check if two type arrays are identical by reference equality.
    */
   def sameTypes(left: Array[Type], right: Array[Type]): Boolean = {
+    val inOnion = TypeJoins.inOnion
+    if (inOnion != null) inOnion.sameTypes(left, right) else standInSameTypes(left, right)
+  }
+
+  private def standInSameTypes(left: Array[Type], right: Array[Type]): Boolean = {
     if (left.length != right.length) return false
     left.indices.forall(i => left(i) eq right(i))
   }
@@ -339,6 +382,11 @@ private[typing] object TypeCheckingHelpers {
    * its boxed counterpart (e.g. `Int` <-> `java.lang.Integer`).
    */
   def sameOrBoxed(table: ClassTable, a: Type, b: Type): Boolean = {
+    val inOnion = TypeJoins.inOnion
+    if (inOnion != null) inOnion.sameOrBoxed(table, a, b) else standInSameOrBoxed(table, a, b)
+  }
+
+  private def standInSameOrBoxed(table: ClassTable, a: Type, b: Type): Boolean = {
     if (a eq b) return true
     (a, b) match {
       case (bt: BasicType, ct: ClassType) if bt != BasicType.VOID =>
@@ -353,7 +401,12 @@ private[typing] object TypeCheckingHelpers {
    * Normalize a type for structural matching: wildcard types collapse to their
    * effective bound (`? super T` -> `T`, `? extends T` -> `T`).
    */
-  def effectiveType(tp: Type): Type = tp match {
+  def effectiveType(tp: Type): Type = {
+    val inOnion = TypeJoins.inOnion
+    if (inOnion != null) inOnion.effectiveType(tp) else standInEffectiveType(tp)
+  }
+
+  private def standInEffectiveType(tp: Type): Type = tp match {
     case w: WildcardType => w.lowerBound.getOrElse(w.upperBound)
     case other => other
   }

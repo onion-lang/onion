@@ -606,3 +606,22 @@ order it meets them and Scala fills the map in that order, so it reads the same 
 | Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
 
 No new gap.
+
+## Typing: choosing among overloads
+
+Which method a call means is decided by Onion code:
+`src/main/onion-late/onion/compiler/typing/OnionOverloads.on`.
+
+1. Candidates: every method of that name on the receiver and above it.
+2. Applicable: those whose parameters take the arguments, with boxing, varargs, default
+   values and the method's own type parameters.
+3. Most specific: `f(String)` over `f(Object)`; two that tie are both returned (E0006).
+
+`-Donion.overloads=scala` forces the Scala stand-ins (`MethodResolution`,
+`MethodResolutionSupport`).
+
+| Check | Result |
+|---|---|
+| Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+One more reserved name met as a method name: `select`.

@@ -124,6 +124,16 @@ class ClassTable(classPath: String, parent: Option[ClassTable] = None) {
     if (cached != null) cached
     else { val fresh = compute; byMethod.put(method, fresh); fresh }
   }
+  /** [[specializedArgsOf]] in two steps, for a caller that cannot pass a block: what is known (or null), then what it computed. */
+  def specializedArgsIfKnown(views: AnyRef, method: TypedAST.Method): Array[TypedAST.Type] = {
+    val byMethod = specializedArgsMemo.get(views)
+    if (byMethod == null) null else byMethod.get(method)
+  }
+  def rememberSpecializedArgs(views: AnyRef, method: TypedAST.Method, args: Array[TypedAST.Type]): Unit = {
+    var byMethod = specializedArgsMemo.get(views)
+    if (byMethod == null) { byMethod = new java.util.IdentityHashMap[TypedAST.Method, Array[TypedAST.Type]](); specializedArgsMemo.put(views, byMethod) }
+    byMethod.put(method, args)
+  }
   private val typeParamNamesMemo = new java.util.IdentityHashMap[TypedAST.Method, Set[String]]()
   def typeParamNamesOf(method: TypedAST.Method): Set[String] = {
     val cached = typeParamNamesMemo.get(method)

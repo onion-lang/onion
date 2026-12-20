@@ -37,4 +37,13 @@ class EffectWalkerCompletenessSpec extends AnyFunSpec {
     assert(stale.isEmpty,
       s"handledNodes entries with no TypedAST declaration (remove them): ${stale.toSeq.sorted.mkString(", ")}")
   }
+
+  it("the walk written in Onion has an arm for every node handledNodes lists") {
+    val src = java.nio.file.Files.readString(
+      java.nio.file.Path.of("src/main/onion-late/onion/compiler/effects/OnionEffectWalk.on"))
+    val arms = """is TypedAST\.([A-Za-z0-9_]+):""".r.findAllMatchIn(src).map(_.group(1)).toSet
+    val missing = EffectInference.handledNodes -- arms
+    assert(missing.isEmpty,
+      s"nodes with no arm in OnionEffectWalk.on (add them there too): ${missing.toSeq.sorted.mkString(", ")}")
+  }
 }

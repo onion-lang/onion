@@ -1,0 +1,364 @@
+module onion.compiler.effects
+
+import {
+  java.util.ArrayList
+  onion.compiler.TypedAST
+}
+
+/**
+ * A statically known string, or what is known about it: the whole of it (`exact`), how
+ * it starts (`prefix`), or the environment variable it is read from (`env`).
+ */
+final class KnownString {
+  val kind: String
+  val value: String
+public:
+  def this(kind: String, value: String) {
+    this.kind = kind
+    this.value = value
+  }
+  def kind(): String = kind
+  def value(): String = value
+  def isExact(): Boolean = kind == "exact"
+  def isPrefix(): Boolean = kind == "prefix"
+  def isEnv(): Boolean = kind == "env"
+}
+
+/**
+ * The operands `--plan` reads off a call (FRICTION F11), written in Onion.
+ *
+ * For one external call and one of its effects, a small table says which argument is the
+ * operand, and a light resolver decides whether that argument is known. The resolver
+ * knows exactly these forms:
+ *
+ *   - a string literal
+ *   - a concatenation or interpolation whose leading part is a literal (a prefix);
+ *     only a URL's host is read off a prefix
+ *   - a local `val` of the same body, assigned exactly once, whose initializer is one of
+ *     these forms
+ *   - `System::getenv("NAME")`, rendered `$NAME` where it is used as an operand
+ *
+ * It answers as the Scala `StaticOperands.standInOperand`/`standInArgv`, which stay as
+ * the stand-in for a compiler built without this class (docs/design/self-hosting-bootstrap.md,
+ * "late sources").
+ */
+final class OnionStaticOperands conforms OperandReader {
+  /** Resolution depth bound: a `val` chain longer than this is not followed. */
+  static val FUEL: Int = 16
+
+  /** The JVM name of `Http.Request`, as an external call site names its class. */
+  static val REQUEST: String = "onion.Http" + "$" + "Request"
+
+  static def exact(v: String): KnownString = new KnownString("exact", v)
+  static def prefix(v: String): KnownString = new KnownString("prefix", v)
+  static def env(v: String): KnownString = new KnownString("env", v)
+
+  static def oneOf(name: String, names: String): Boolean {
+    foreach candidate in names.split(" ") { if candidate == name { return true } }
+    return false
+  }
+
+  static def filesReadPath(m: String): Boolean = oneOf(m, "readText readLines readBytes exists isDirectory isFile size list listFiles glob")
+  static def filesWritePath(m: String): Boolean = oneOf(m, "writeText writeBytes writeLines appendText delete mkdirs")
+  static def filesCopyLike(m: String): Boolean = oneOf(m, "copy copyDir move")
+  static def httpUrlFirst(m: String): Boolean = oneOf(m, "get post put delete postJson getResponse postResponse")
+  /** `Http.Request` methods that return a copy with the same URL (the builder steps). */
+  static def httpRequestStep(m: String): Boolean = oneOf(m, "header headers body timeoutSeconds timeoutMillis")
+
+  static def nameOf(t: Object): String = (t as TypedAST.Type).name()
+
+  static def isString(t: Object?): Boolean {
+    if t == null { return false }
+    if t is TypedAST.NullableType { return isString((t as TypedAST.NullableType).innerType()) }
+    return nameOf(t) == "java.lang.String"
+  }
+
+  static def stringParam(method: TypedAST.Method?, i: Int): Boolean {
+    if method == null { return false }
+    val arguments = method.arguments()
+    return i < arguments.length && isString(arguments[i])
+  }
+
+  static def exactOrEnv(s: KnownString?): String? {
+    if s == null { return null }
+    if s.isExact() && s.value().length() > 0 { return s.value() }
+    if s.isEnv() { return "$" + s.value() }
+    return null
+  }
+
+  static def path(s: KnownString?): String? = exactOrEnv(s)
+
+  static def envName(s: KnownString?): String? {
+    if s != null && s.isExact() && s.value().length() > 0 { return s.value() }
+    return null
+  }
+
+  /** The host (with port, without any user-info) of a known URL. A prefix counts only
+   *  when it already runs past the authority (`/`, `?` or `#` follows the host). */
+  static def host(s: KnownString?): String? {
+    if s == null { return null }
+    if s.isEnv() { return "$" + s.value() }
+    if s.isExact() { return authority(s.value(), true) }
+    return authority(s.value(), false)
+  }
+
+  /** Where the authority starts: just after `scheme://`, or -1 when the URL has no scheme. */
+  static def afterScheme(url: String): Int {
+    if url.length() == 0 || !isLetter(url.charAt(0)) { return -1 }
+    var i = 1
+    while i < url.length() && isSchemeChar(url.charAt(i)) { i++ }
+    if url.startsWith("://", i) { return i + 3 }
+    return -1
+  }
+
+  static def isLetter(c: Char): Boolean = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+
+  static def isSchemeChar(c: Char): Boolean =
+    isLetter(c) || (c >= '0' && c <= '9') || c == '+' || c == '.' || c == '-'
+
+  static def authority(url: String, complete: Boolean): String? {
+    val start = afterScheme(url)
+    if start < 0 { return null }
+    val rest = url.substring(start)
+    var end = -1
+    var i = 0
+    while end < 0 && i < rest.length() {
+      val c = rest.charAt(i)
+      if c == '/' || c == '?' || c == '#' { end = i }
+      i++
+    }
+    if end < 0 && !complete { return null }
+    val auth = if end < 0 { rest } else { rest.substring(0, end) }
+    val hostPort = auth.substring(auth.lastIndexOf('@') + 1)
+    return if hostPort.length() == 0 { null } else { hostPort }
+  }
+
+  static def calls(m: Object?, cls: String, name: String): Boolean {
+    if m == null { return false }
+    val method = m as TypedAST.Method
+    if method.name() != name { return false }
+    val affiliation: Object? = method.affiliation()
+    return affiliation != null && nameOf(affiliation) == cls
+  }
+
+  static def local(locals: Map[JInteger, TypedAST.Term], index: Int): TypedAST.Term? = locals.get(JInteger::valueOf(index))
+
+  static def resolve(t: Object?, locals: Map[JInteger, TypedAST.Term], depth: Int, fuel: Int): KnownString? {
+    if fuel <= 0 || t == null { return null }
+    if t is TypedAST.StringValue {
+      val v: Object? = (t as TypedAST.StringValue).value()
+      return if v == null { null } else { exact(v as String) }
+    }
+    if t is TypedAST.AsInstanceOf { return resolve((t as TypedAST.AsInstanceOf).target(), locals, depth, fuel - 1) }
+    if t is TypedAST.NonNullAssert { return resolve((t as TypedAST.NonNullAssert).target(), locals, depth, fuel - 1) }
+    if t is TypedAST.RefLocal {
+      val r = t as TypedAST.RefLocal
+      if r.frame() != depth { return null }
+      // The initializer was written at the body's top frame (depth 0).
+      return resolve(local(locals, r.index()), locals, 0, fuel - 1)
+    }
+    if t is TypedAST.CallStatic {
+      val c = t as TypedAST.CallStatic
+      if calls(c.method(), "java.lang.String", "valueOf") && c.parameters().length == 1 {
+        return resolve(c.parameters()[0], locals, depth, fuel - 1)
+      }
+      if calls(c.method(), "java.lang.System", "getenv") && c.parameters().length == 1 {
+        val name = resolve(c.parameters()[0], locals, depth, fuel - 1)
+        if name != null && name.isExact() && name.value().length() > 0 { return env(name.value()) }
+        return null
+      }
+      return null
+    }
+    if t is TypedAST.Call {
+      val c = t as TypedAST.Call
+      if calls(c.method(), "java.lang.String", "concat") && c.parameters().length == 1 {
+        return concat(resolve(c.target(), locals, depth, fuel - 1), resolve(c.parameters()[0], locals, depth, fuel - 1))
+      }
+      if calls(c.method(), "java.lang.StringBuilder", "toString") && c.parameters().length == 0 {
+        return builder(c.target(), locals, depth, fuel - 1)
+      }
+      return null
+    }
+    return null
+  }
+
+  /** A fresh `StringBuilder` chain, as string interpolation lowers to. */
+  static def builder(t: Object?, locals: Map[JInteger, TypedAST.Term], depth: Int, fuel: Int): KnownString? {
+    if fuel <= 0 || t == null { return null }
+    if t is TypedAST.NewObject {
+      val n = t as TypedAST.NewObject
+      val affiliation: Object? = n.constructor().affiliation()
+      if n.parameters().length == 0 && affiliation != null && nameOf(affiliation) == "java.lang.StringBuilder" { return exact("") }
+      return null
+    }
+    if t is TypedAST.Call {
+      val c = t as TypedAST.Call
+      if calls(c.method(), "java.lang.StringBuilder", "append") && c.parameters().length == 1 {
+        return concat(builder(c.target(), locals, depth, fuel - 1), resolve(c.parameters()[0], locals, depth, fuel - 1))
+      }
+    }
+    return null
+  }
+
+  /** Only an exact left part survives a concatenation; anything unknown after it turns
+   *  the result into a prefix, and anything unknown before it loses everything. */
+  static def concat(left: KnownString?, right: KnownString?): KnownString? {
+    if left == null { return null }
+    if left.isExact() {
+      if right != null && right.isExact() { return exact(left.value() + right.value()) }
+      return if left.value().length() > 0 { prefix(left.value()) } else { null }
+    }
+    if left.isPrefix() { return prefix(left.value()) }
+    return null
+  }
+
+  /** The URL an `Http.Request` receiver was built from: back through its builder steps
+   *  (`.header(..)`, `.body(..)`, ...) and once-assigned `val`s to `Http::request(m, url)`. */
+  static def httpRequest(t: Object?, locals: Map[JInteger, TypedAST.Term], depth: Int, fuel: Int): KnownString? {
+    if fuel <= 0 || t == null { return null }
+    if t is TypedAST.AsInstanceOf { return httpRequest((t as TypedAST.AsInstanceOf).target(), locals, depth, fuel - 1) }
+    if t is TypedAST.NonNullAssert { return httpRequest((t as TypedAST.NonNullAssert).target(), locals, depth, fuel - 1) }
+    if t is TypedAST.RefLocal {
+      val r = t as TypedAST.RefLocal
+      if r.frame() != depth { return null }
+      return httpRequest(local(locals, r.index()), locals, 0, fuel - 1)
+    }
+    if t is TypedAST.Call {
+      val c = t as TypedAST.Call
+      val m: Object? = c.method()
+      if m != null && httpRequestStep(c.method().name()) && calls(m, REQUEST, c.method().name()) {
+        return httpRequest(c.target(), locals, depth, fuel - 1)
+      }
+      return null
+    }
+    if t is TypedAST.CallStatic {
+      val c = t as TypedAST.CallStatic
+      if calls(c.method(), "onion.Http", "request") && c.parameters().length == 2 {
+        return resolve(c.parameters()[1], locals, depth, fuel - 1)
+      }
+    }
+    return null
+  }
+
+  /** The path/URL a `FileResource`/`HttpResource` receiver was built from. */
+  static def resource(t: Object?, locals: Map[JInteger, TypedAST.Term], depth: Int, factory: String,
+                      cls: String, fuel: Int): KnownString? {
+    if fuel <= 0 || t == null { return null }
+    if t is TypedAST.AsInstanceOf { return resource((t as TypedAST.AsInstanceOf).target(), locals, depth, factory, cls, fuel - 1) }
+    if t is TypedAST.NonNullAssert { return resource((t as TypedAST.NonNullAssert).target(), locals, depth, factory, cls, fuel - 1) }
+    if t is TypedAST.RefLocal {
+      val r = t as TypedAST.RefLocal
+      if r.frame() != depth { return null }
+      return resource(local(locals, r.index()), locals, 0, factory, cls, fuel - 1)
+    }
+    if t is TypedAST.CallStatic {
+      val c = t as TypedAST.CallStatic
+      if calls(c.method(), "onion.Resources", factory) && c.parameters().length == 1 {
+        return resolve(c.parameters()[0], locals, depth, fuel - 1)
+      }
+      return null
+    }
+    if t is TypedAST.NewObject {
+      val n = t as TypedAST.NewObject
+      val affiliation: Object? = n.constructor().affiliation()
+      if n.parameters().length == 1 && affiliation != null && nameOf(affiliation) == cls {
+        return resolve(n.parameters()[0], locals, depth, fuel - 1)
+      }
+    }
+    return null
+  }
+
+  /** The command name of a varargs `Proc` call: the first element of the packed array. */
+  static def command(args: TypedAST.Term[], index: Int, depth: Int, locals: Map[JInteger, TypedAST.Term]): String? {
+    if index >= args.length { return null }
+    val packed: Object? = args[index]
+    if packed is TypedAST.NewArrayWithValues {
+      val values = (packed as TypedAST.NewArrayWithValues).values()
+      if values.length > 0 { return exactOrEnv(resolve(values[0], locals, depth, FUEL)) }
+    }
+    return null
+  }
+
+  /** Where a `Proc` method takes its varargs command: 0, 1 for the `...In` forms, or -1. */
+  static def commandIndex(methodName: String): Int {
+    if oneOf(methodName, "capture run exec") { return 0 }
+    if oneOf(methodName, "captureIn runIn execIn") { return 1 }
+    return -1
+  }
+
+  static def operandOf(className: String, methodName: String, method: TypedAST.Method, target: TypedAST.Term,
+                       args: TypedAST.Term[], depth: Int, effect: String, locals: Map[JInteger, TypedAST.Term]): String? {
+    val m: TypedAST.Method? = method
+    val arg0 = if args.length > 0 { resolve(args[0], locals, depth, FUEL) } else { null }
+    if className == "onion.Files" {
+      if effect == "read" && filesReadPath(methodName) && stringParam(m, 0) { return path(arg0) }
+      if effect == "write" && filesWritePath(methodName) && stringParam(m, 0) { return path(arg0) }
+      if effect == "read" && filesCopyLike(methodName) && stringParam(m, 0) { return path(arg0) }
+      if effect == "write" && filesCopyLike(methodName) && stringParam(m, 1) {
+        return path(if args.length > 1 { resolve(args[1], locals, depth, FUEL) } else { null })
+      }
+      return null
+    }
+    if className == "onion.FileResource" && (effect == "read" || effect == "write") {
+      return path(resource(target, locals, depth, "file", "onion.FileResource", FUEL))
+    }
+    if className == "onion.Http" && effect == "net" && httpUrlFirst(methodName) && stringParam(m, 0) { return host(arg0) }
+    if className == "onion.HttpResource" && effect == "net" {
+      return host(resource(target, locals, depth, "http", "onion.HttpResource", FUEL))
+    }
+    if className == REQUEST && oneOf(methodName, "send sendOrThrow") && effect == "net" {
+      return host(httpRequest(target, locals, depth, FUEL))
+    }
+    if className == "onion.Net" && methodName == "connect" && effect == "net" && stringParam(m, 0) { return exactOrEnv(arg0) }
+    if className == "onion.Proc" && effect == "exec" && commandIndex(methodName) >= 0 {
+      return command(args, commandIndex(methodName), depth, locals)
+    }
+    if className == "java.lang.System" && methodName == "getenv" && effect == "env" && args.length == 1 { return envName(arg0) }
+    if className == "onion.Config" && methodName == "getEnv" && effect == "env" && stringParam(m, 0) { return envName(arg0) }
+    return null
+  }
+
+  /**
+   * The whole argument vector of a varargs `Proc` call whose command name is known: the
+   * name, then each further argument if it is an exact literal (or a once-assigned `val`
+   * of one), null otherwise. Null when there is no such vector.
+   */
+  static def argvOf(className: String, methodName: String, args: TypedAST.Term[], depth: Int,
+                    locals: Map[JInteger, TypedAST.Term]): List[String]? {
+    val index = commandIndex(methodName)
+    if index < 0 || className != "onion.Proc" || index >= args.length { return null }
+    val packed: Object? = args[index]
+    if !(packed is TypedAST.NewArrayWithValues) { return null }
+    val values = (packed as TypedAST.NewArrayWithValues).values()
+    if values.length == 0 { return null }
+    val name = command(args, index, depth, locals)
+    if name == null { return null }
+    val out = new ArrayList[String]()
+    out.add(name)
+    for var i: Int = 1; i < values.length; i++ {
+      val v = resolve(values[i], locals, depth, FUEL)
+      // An argument that is not a literal is null in the vector.
+      val literal: String? = if v != null && v.isExact() { v.value() } else { null }
+      out.add(literal as String)
+    }
+    return out
+  }
+
+public:
+  def this { }
+
+  /** The operand of the effect named `effect` at one call; null when it is not known. */
+  def operand(className: String, methodName: String, method: TypedAST.Method, target: TypedAST.Term,
+              args: TypedAST.Term[], depth: Int, effect: String, locals: Map[JInteger, TypedAST.Term]): String =
+    operandOf(className, methodName, method, target, args, depth, effect, locals) as String
+
+  /**
+   * The whole argument vector of a varargs `Proc` call whose command name is known: the
+   * name, then each further argument if it is an exact literal (or a once-assigned `val`
+   * of one), null otherwise. Null when there is no such vector.
+   */
+  def argv(className: String, methodName: String, args: TypedAST.Term[], depth: Int,
+           locals: Map[JInteger, TypedAST.Term]): List[String] {
+    return argvOf(className, methodName, args, depth, locals) as List[String]
+  }
+}

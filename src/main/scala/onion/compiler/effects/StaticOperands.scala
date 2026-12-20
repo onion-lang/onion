@@ -4,6 +4,7 @@ import onion.compiler.TypedAST
 import onion.compiler.TypedAST._
 
 import scala.collection.mutable
+import scala.jdk.CollectionConverters._
 
 /**
  * Statically known operands for `--plan` (FRICTION F11).
@@ -191,8 +192,31 @@ object StaticOperands {
 
   // ---- the operand table ---------------------------------------------------------
 
+  /** Locals as the reader written in Onion takes them. */
+  private def javaLocals(locals: Map[Int, Term]): java.util.Map[Integer, Term] = {
+    val out = new java.util.HashMap[Integer, Term]()
+    for ((k, v) <- locals) out.put(Integer.valueOf(k), v)
+    out
+  }
+
   private def operand(site: EffectInference.ExternalSite, effect: Effect,
                       locals: Map[Int, Term]): Option[String] = {
+    val reader = OperandReader.inOnion
+    if (reader == null) standInOperand(site, effect, locals)
+    else {
+      val found = Option(reader.operand(site.className, site.methodName, site.method, site.target,
+        site.args.toArray, site.depth, effect.name, javaLocals(locals)))
+      if (onion.compiler.StandIns.checking) {
+        val expected = standInOperand(site, effect, locals)
+        if (found != expected)
+          throw new IllegalStateException(s"the parts written in Onion and their Scala stand-ins disagree: the operand of ${site.className}#${site.methodName}, $found against $expected")
+      }
+      found
+    }
+  }
+
+  private def standInOperand(site: EffectInference.ExternalSite, effect: Effect,
+                             locals: Map[Int, Term]): Option[String] = {
     def arg(i: Int): Option[Str] =
       if (i < site.args.length) resolve(site.args(i), locals, site.depth, Fuel) else None
     def stringParam(i: Int): Boolean =
@@ -244,6 +268,22 @@ object StaticOperands {
    */
   private def procArgv(site: EffectInference.ExternalSite,
                        locals: Map[Int, Term]): Option[Seq[Option[String]]] = {
+    val reader = OperandReader.inOnion
+    if (reader == null) standInArgv(site, locals)
+    else {
+      val argv = reader.argv(site.className, site.methodName, site.args.toArray, site.depth, javaLocals(locals))
+      val found = Option(argv).map(_.asScala.toSeq.map(Option(_)))
+      if (onion.compiler.StandIns.checking) {
+        val expected = standInArgv(site, locals)
+        if (found != expected)
+          throw new IllegalStateException(s"the parts written in Onion and their Scala stand-ins disagree: the command line of ${site.className}#${site.methodName}, $found against $expected")
+      }
+      found
+    }
+  }
+
+  private def standInArgv(site: EffectInference.ExternalSite,
+                          locals: Map[Int, Term]): Option[Seq[Option[String]]] = {
     val index = site.methodName match {
       case "capture" | "run" | "exec"       => 0
       case "captureIn" | "runIn" | "execIn" => 1
@@ -381,4 +421,29 @@ object StaticOperands {
         resolve(n.parameters(0), locals, depth, fuel - 1)
       case _ => None
     }
+}
+
+/**
+ * What `--plan` reads off one external call, as the version written in Onion
+ * (`src/main/onion-late/onion/compiler/effects/OnionStaticOperands.on`, a late source
+ * loaded by name) answers it. [[StaticOperands]] keeps its Scala bodies as the stand-in.
+ */
+trait OperandReader {
+  /** The operand of the effect named `effect` at one call, or null when it is not known. */
+  def operand(className: String, methodName: String, method: TypedAST.Method, target: Term,
+              args: Array[Term], depth: Int, effect: String, locals: java.util.Map[Integer, Term]): String
+  /** A `Proc` call's argument vector (null for an argument that is not a literal), or null. */
+  def argv(className: String, methodName: String, args: Array[Term], depth: Int,
+           locals: java.util.Map[Integer, Term]): java.util.List[String]
+}
+
+object OperandReader {
+  private val chosen: OperandReader =
+    if (System.getProperty("onion.effects", "onion") == "scala") null
+    else
+      try Class.forName("onion.compiler.effects.OnionStaticOperands").getConstructor().newInstance().asInstanceOf[OperandReader]
+      catch { case _: ClassNotFoundException => null }
+
+  /** The reader written in Onion; null in the build step that compiles it, with `-Donion.effects=scala` and inside [[onion.compiler.StandIns.run]]. */
+  def inOnion: OperandReader = if (chosen == null || onion.compiler.StandIns.forced) null else chosen
 }

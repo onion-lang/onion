@@ -193,22 +193,53 @@ object EffectInference {
 
   /** A collector that has walked `unit`'s body. */
   private def walk(unit: Unit0, units: collection.Set[Unit0], classes: Seq[ClassDefinition],
-                   table: EffectTable.Table, callbacks: Boolean = false): Collector = {
-    val collector = new Collector(units, classes, table,
-      inConstructor = unit.isInstanceOf[ConstructorDefinition], owner = ownerOf(unit),
-      inClassInit = unit.isInstanceOf[ClassInit], callbacks = callbacks)
-    unit match {
-      case md: MethodDefinition =>
-        if (md.getBlock != null) collector.statement(md.getBlock)
-        else if (isRecordObjectMethod(md)) collector.recordObjectMethod(md)
-      case ctor: ConstructorDefinition =>
-        if (ctor.block != null) collector.statement(ctor.block)
-        collector.superInit(ctor)
-      case ClassInit(cls) =>
-        cls.staticInitializers.foreach(collector.statement)
-      case _ =>
+                   table: EffectTable.Table, callbacks: Boolean = false): EffectWalkState = {
+    collect(units, classes, table, unit.isInstanceOf[ConstructorDefinition], ownerOf(unit),
+            unit.isInstanceOf[ClassInit], callbacks) { collector =>
+      unit match {
+        case md: MethodDefinition =>
+          if (md.getBlock != null) collector.statement(md.getBlock)
+          else if (isRecordObjectMethod(md)) collector.recordObjectMethod(md)
+        case ctor: ConstructorDefinition =>
+          if (ctor.block != null) collector.statement(ctor.block)
+          collector.superInit(ctor)
+        case ClassInit(cls) =>
+          cls.staticInitializers.foreach(collector.statement)
+        case _ =>
+      }
     }
-    collector
+  }
+
+  /** What the walk over one unit finds; for the parity spec. */
+  private[effects] def walked(unit: Unit0, units: collection.Set[Unit0], classes: Seq[ClassDefinition],
+                              table: EffectTable.Table, callbacks: Boolean): EffectWalkState =
+    walk(unit, units, classes, table, callbacks)
+
+  /**
+   * Runs `drive` over a fresh walk and returns what it found: the walk written in Onion,
+   * or the Scala stand-in when that is absent or forced. With `-Donion.standins=check`
+   * both walk and must find the same.
+   */
+  private def collect(units: collection.Set[Unit0], classes: Seq[ClassDefinition], table: EffectTable.Table,
+                      inConstructor: Boolean, owner: ClassDefinition, inClassInit: Boolean,
+                      callbacks: Boolean)(drive: EffectWalk => scala.Unit): EffectWalkState = {
+    def standIn(): EffectWalkState = {
+      val state = new EffectWalkState
+      drive(new Collector(state, units, classes, table, inConstructor, owner, inClassInit, callbacks))
+      state
+    }
+    val walks = EffectWalks.inOnion
+    if (walks == null) standIn()
+    else {
+      val state = new EffectWalkState
+      drive(walks.create(state, units, classes, table, inConstructor, owner, inClassInit, callbacks))
+      if (onion.compiler.StandIns.checking) {
+        val difference = state.differenceFrom(onion.compiler.StandIns.run(standIn()))
+        if (difference != null)
+          throw new IllegalStateException(s"the parts written in Onion and their Scala stand-ins disagree: the effect walk, $difference")
+      }
+      state
+    }
   }
 
   /**
@@ -221,8 +252,7 @@ object EffectInference {
                 unitEffects: Map[Unit0, Set[Effect]],
                 table: EffectTable.Table = EffectTable.builtin,
                 owner: ClassDefinition = null, callbacks: Boolean = false): Seq[CallSite] = {
-    val collector = new Collector(unitEffects.keySet, classes, table, owner = owner, callbacks = callbacks)
-    collector.statement(body)
+    val collector = collect(unitEffects.keySet, classes, table, false, owner, false, callbacks)(_.statement(body))
     collector.rawSites.toSeq.map { raw =>
       CallSite(raw.location, raw.callee,
         raw.resolved.getOrElse(unitEffects.getOrElse(raw.internal, Set(Effect.Unknown))),
@@ -240,8 +270,7 @@ object EffectInference {
                   unitEffects: Map[Unit0, Set[Effect]],
                   table: EffectTable.Table = EffectTable.builtin,
                   owner: ClassDefinition = null, callbacks: Boolean = false): (Set[Effect], Seq[CallSite]) = {
-    val collector = new Collector(unitEffects.keySet, classes, table, owner = owner, callbacks = callbacks)
-    collector.term(term)
+    val collector = collect(unitEffects.keySet, classes, table, false, owner, false, callbacks)(_.term(term))
     val sites = collector.rawSites.toSeq.map { raw =>
       CallSite(raw.location, raw.callee,
         raw.resolved.getOrElse(unitEffects.getOrElse(raw.internal, Set(Effect.Unknown))),
@@ -278,18 +307,6 @@ object EffectInference {
     case a: TypedAST.ArrayType => typeName(a.component) + "[]"
     case other                 => other.name
   }
-
-  /** A recorded call: resolved effects for external callees, the unit for internal.
-   *  `className`/`member`/`target`/`args`/`depth` are kept for [[StaticOperands]]: the
-   *  callee's class, the called method (null for a constructor), the receiver (null
-   *  for a static call or constructor), the argument terms, and how many closures deep
-   *  the call sits in its body. */
-  private final case class RawSite(location: onion.compiler.Location, callee: String,
-                                   resolved: Option[Set[Effect]], internal: Unit0,
-                                   className: String = null, member: TypedAST.Method = null,
-                                   target: Term = null, args: Seq[Term] = Nil, depth: Int = 0,
-                                   tableOperands: Seq[(Effect, String)] = Nil,
-                                   written: Boolean = false)
 
   /**
    * One external (table-classified) call in a body, with what [[StaticOperands]] needs
@@ -335,16 +352,15 @@ object EffectInference {
    * `EffectWalkerCompletenessSpec` asserts the arms stay in sync with `TypedAST`,
    * because a missed node here means a silently dropped effect.
    */
-  private final class Collector(units: collection.Set[Unit0], classes: Seq[ClassDefinition],
+  private final class Collector(state: EffectWalkState, units: collection.Set[Unit0], classes: Seq[ClassDefinition],
                                 table: EffectTable.Table, inConstructor: Boolean = false,
                                 owner: ClassDefinition = null, inClassInit: Boolean = false,
-                                callbacks: Boolean = false) {
-    val effects = mutable.Set[Effect]()
-    val internalCallees = mutable.LinkedHashSet[Unit0]()
-    val rawSites = mutable.Buffer[RawSite]()
-    // For StaticOperands only; neither inference nor the capability check reads these.
-    val localWrites = mutable.Buffer[(Int, Term, Int)]()
-    val unsitedEffects = mutable.Set[Effect]()
+                                callbacks: Boolean = false) extends EffectWalk {
+    private val effects = state.effects
+    private val internalCallees = state.internalCallees
+    private val rawSites = state.rawSites
+    private val localWrites = state.localWrites
+    private val unsitedEffects = state.unsitedEffects
     private var depth = 0
 
     // Typed call terms are mostly built without locations (convenience constructors

@@ -1,0 +1,671 @@
+module onion.compiler.effects
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.HashSet
+  onion.compiler.Location
+  onion.compiler.Modifier
+  onion.compiler.TypedAST
+  onion.compiler.toolbox.TypeFormatting
+  scala.collection.Set as AnySet
+  scala.collection.immutable.Seq as ScalaSeq
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/** Makes the effect walks written in Onion; `EffectWalks` loads it by name. */
+final class OnionEffectWalks conforms EffectWalks {
+public:
+  def this { }
+
+  def create(state: EffectWalkState, units: AnySet[Object], classes: ScalaSeq[TypedAST.ClassDefinition],
+             table: EffectTable.Table, inConstructor: Boolean, owner: TypedAST.ClassDefinition,
+             inClassInit: Boolean, callbacks: Boolean): EffectWalk =
+    new OnionEffectWalk(state, units, classes, table, inConstructor, owner, inClassInit, callbacks)
+}
+
+/**
+ * The walk over one body that gathers its effects (issue #356), written in Onion.
+ *
+ * It finds, and writes into the state it is given:
+ *
+ *   - the effects of every library call, as the effect table classifies it
+ *     (`unknown` when the table does not know the callee);
+ *   - every program method or constructor it calls, for the fixed point to follow;
+ *   - every call site, with its location, for diagnostics and `--plan`;
+ *   - the writes to memory that outlives the call (`mutate`).
+ *
+ * A closure's body is charged to the body that creates it. A program value handed to
+ * library code can be called back (`toString`, `hashCode`, ...), so the hand-off reaches
+ * the program's overrides (#2601), when the caller asks for that.
+ *
+ * It answers as the Scala `Collector` in `EffectInference`, which stays as the stand-in for
+ * a compiler built without this class (docs/design/self-hosting-bootstrap.md, "late
+ * sources").
+ */
+final class OnionEffectWalk conforms EffectWalk {
+  val state: EffectWalkState
+  val units: AnySet[Object]
+  val classes: ScalaSeq[TypedAST.ClassDefinition]
+  val classList: List[TypedAST.ClassDefinition]
+  val table: EffectTable.Table
+  val inConstructor: Boolean
+  val owner: TypedAST.ClassDefinition?
+  val inClassInit: Boolean
+  val callbacks: Boolean
+  val userClasses: HashMap[String, TypedAST.ClassDefinition]
+  val compatibleCache: HashMap[String, List[TypedAST.ClassDefinition]]
+  val overrideCache: HashMap[String, List[TypedAST.MethodDefinition]]
+  var ownerChain: HashSet[String]?
+  var callbackMethods: Map[String, List[TypedAST.MethodDefinition]]?
+  var depth: Int
+  // Typed call terms are mostly built without locations, but many statements keep theirs.
+  // The nearest located node seen pins a call site to its statement's line.
+  var currentLoc: Location?
+
+  static val OBJECT: String = "java.lang.Object"
+  static val BUILDER: String = "java.lang.StringBuilder"
+
+  static def nameOf(t: Object): String = (t as TypedAST.Type).name()
+
+  static def noTerms(): TypedAST.Term[] = new TypedAST.Term[0]
+
+  /** What an operator or a map literal can call on an object operand: `+` `toString`, `==` `equals`, `<` `compareTo`, a key `hashCode`. */
+  static def operatorCallbacks(): Set[String] {
+    val names = new HashSet[String]()
+    names.add("toString")
+    names.add("equals")
+    names.add("compareTo")
+    names.add("hashCode")
+    return names
+  }
+
+  static def reference(m: TypedAST.Method): String = TypeFormatting::methodReference(m)
+
+  def here(nodeLoc: Location?): Location? = if nodeLoc != null { nodeLoc } else { currentLoc }
+
+  def noteLoc(nodeLoc: Location?): void {
+    if nodeLoc != null { currentLoc = nodeLoc }
+  }
+
+  def isUnit(x: Object?): Boolean = x != null && units.contains(x)
+
+  /** The program methods a class declares, in declaration order. */
+  static def methodsOf(c: TypedAST.ClassType): List[TypedAST.Method] = CollectionConverters::asJava(c.methods())
+
+  /** `name`'s program class and each program superclass: the JVM initializes a superclass first. */
+  def programChain(name: String): List[TypedAST.ClassDefinition] {
+    val out = new ArrayList[TypedAST.ClassDefinition]()
+    var next: TypedAST.ClassDefinition? = userClasses.get(name)
+    while next != null && !containsRef(out, next) {
+      out.add(next)
+      val sup: Object? = next.superClass()
+      next = if sup == null { null } else { userClasses.get(nameOf(sup)) }
+    }
+    return out
+  }
+
+  static def containsRef(list: List[TypedAST.ClassDefinition], x: Object): Boolean {
+    foreach e in list { if e === x { return true } }
+    return false
+  }
+
+  /** The owner and its superclasses are initialized before the owner's own code runs. */
+  def ownerInitialized(name: String): Boolean {
+    if ownerChain == null {
+      val names = new HashSet[String]()
+      val o = owner
+      if o != null { foreach cd in programChain(nameOf(o)) { names.add(nameOf(cd)) } }
+      ownerChain = names
+    }
+    return (ownerChain as HashSet[String]).contains(name)
+  }
+
+  def libraryCallbacks(): Map[String, List[TypedAST.MethodDefinition]] {
+    if callbackMethods == null { callbackMethods = EffectsGlue::libraryCallbacks(classes, units) }
+    return callbackMethods as Map[String, List[TypedAST.MethodDefinition]]
+  }
+
+  /**
+   * The first use of a program class from another class runs its static initializer, so
+   * the use carries the initializer's effects (#2601). Uses from inside the class itself
+   * come after the class is initialized, and need nothing.
+   */
+  def initializes(cls: Object?, location: Location?): void {
+    if cls == null { return }
+    foreach cd in programChain(nameOf(cls)) {
+      if cd.staticInitializers().length > 0 && !ownerInitialized(nameOf(cd)) {
+        val init = EffectsGlue::classInit(cd)
+        if state.callee(init) { state.internalSite(location as Location, nameOf(cd) + " (static initializer)", init, false) }
+      }
+    }
+  }
+
+  /** The program classes `v` can be an instance of; a cast (string concatenation casts to `Object`) narrows nothing. */
+  def valueClasses(v: TypedAST.Term): List[TypedAST.ClassDefinition] {
+    if v is TypedAST.AsInstanceOf {
+      val cast = v as TypedAST.AsInstanceOf
+      val inner: Object? = cast.target()
+      if inner != null {
+        val outer = new HashSet[TypedAST.ClassDefinition](compatible(cast.`type`()))
+        val out = new ArrayList[TypedAST.ClassDefinition]()
+        foreach cd in valueClasses(cast.target()) { if outer.contains(cd) { out.add(cd) } }
+        return out
+      }
+    }
+    return compatible(v.`type`())
+  }
+
+  /** `append(x)` on a chain that starts at `new StringBuilder()`, as interpolation lowers to. */
+  def freshBuilderAppend(c: TypedAST.Call): Boolean {
+    val m: Object? = c.method()
+    if m == null { return false }
+    val method = c.method()
+    if method.name() != "append" || c.parameters().length != 1 { return false }
+    val affiliation: Object? = method.affiliation()
+    if affiliation == null || nameOf(affiliation) != BUILDER { return false }
+    return toStringOnlyAppend(method) && freshBuilder(c.target())
+  }
+
+  /**
+   * The `append` overloads that call nothing on their argument but `toString`: a primitive,
+   * `String` or `Object` parameter. `append(CharSequence)` also calls `length()` and
+   * `charAt()`, which a program class can override, so it stays an ordinary library call
+   * (panel on #2815).
+   */
+  static def toStringOnlyAppend(m: TypedAST.Method): Boolean {
+    val arguments = m.arguments()
+    if arguments.length != 1 { return false }
+    val p: Object? = arguments[0]
+    if p == null { return false }
+    val tp = p as TypedAST.Type
+    return tp.isBasicType() || tp.name() == OBJECT || tp.name() == "java.lang.String"
+  }
+
+  def freshBuilder(t: Object?): Boolean {
+    if t is TypedAST.NewObject {
+      val n = t as TypedAST.NewObject
+      val affiliation: Object? = n.constructor().affiliation()
+      return n.parameters().length == 0 && affiliation != null && nameOf(affiliation) == BUILDER
+    }
+    if t is TypedAST.Call { return freshBuilderAppend(t as TypedAST.Call) }
+    return false
+  }
+
+  /** The program classes a value of type `tp` can be an instance of, including through type arguments. */
+  def compatible(tp: Object?): List[TypedAST.ClassDefinition] = compatibleIn(tp, new HashSet[Object]())
+
+  def compatibleIn(tp: Object?, seen: HashSet[Object]): List[TypedAST.ClassDefinition] {
+    if tp == null || seen.contains(tp) { return new ArrayList[TypedAST.ClassDefinition]() }
+    seen.add(tp)
+    try {
+      return compatibleOf(tp, seen)
+    } finally {
+      seen.remove(tp)
+    }
+  }
+
+  def compatibleOf(tp: Object, seen: HashSet[Object]): List[TypedAST.ClassDefinition] {
+    if tp is TypedAST.NullableType { return compatibleIn((tp as TypedAST.NullableType).unwrap(), seen) }
+    if tp is TypedAST.ArrayType { return compatibleIn((tp as TypedAST.ArrayType).component(), seen) }
+    if tp is TypedAST.AppliedClassType {
+      val applied = tp as TypedAST.AppliedClassType
+      val out = new ArrayList[TypedAST.ClassDefinition]()
+      addDistinct(out, compatibleIn(applied.raw(), seen))
+      foreach arg in applied.typeArguments() { addDistinct(out, compatibleIn(arg, seen)) }
+      return out
+    }
+    if tp is TypedAST.TypeVariableType {
+      val bound: Object? = (tp as TypedAST.TypeVariableType).upperBound()
+      return if bound == null { new ArrayList[TypedAST.ClassDefinition](classList) } else { compatibleIn(bound, seen) }
+    }
+    if tp is TypedAST.ClassType {
+      val name = nameOf(tp)
+      val cached = compatibleCache.get(name)
+      if cached != null { return cached }
+      val out = new ArrayList[TypedAST.ClassDefinition]()
+      foreach cd in classList { if inherits(cd, name) || name == OBJECT { out.add(cd) } }
+      compatibleCache.put(name, out)
+      return out
+    }
+    return new ArrayList[TypedAST.ClassDefinition]()
+  }
+
+  static def addDistinct(out: List[TypedAST.ClassDefinition], more: List[TypedAST.ClassDefinition]): void {
+    foreach cd in more { if !out.contains(cd) { out.add(cd) } }
+  }
+
+  /**
+   * Program values handed to library code can be called back: string concatenation calls
+   * `toString`, a map literal `hashCode`, `==` `equals`, and any library method may call
+   * what the value's class overrides. So the hand-off carries those overrides' effects
+   * (#2601, rule 3 on the issue). Only the build asks for this: it over-approximates.
+   */
+  def toLibrary(values: List[TypedAST.Term], location: Location?, only: Set[String]?): void {
+    if callbacks && !libraryCallbacks().isEmpty() {
+      foreach v in values {
+        val value: Object? = v
+        if value != null { handOff(valueClasses(v), location, only) }
+      }
+    }
+  }
+
+  /** Library code holds an instance of one of `owners`: it may call any library method they override. */
+  def handOff(owners: List[TypedAST.ClassDefinition], location: Location?, only: Set[String]?): void {
+    if !callbacks { return }
+    foreach cd in owners {
+      val methods = libraryCallbacks().get(nameOf(cd))
+      if methods != null {
+        foreach md in methods {
+          if only == null || only.contains(md.name()) {
+            val cb = EffectsGlue::callback(md)
+            if state.callee(cb) { state.internalSite(location as Location, reference(md), cb, false) }
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * The program `close()` methods a try-with-resources can call on `resource`: those of
+   * every program class the value can be an instance of.
+   */
+  def closes(resource: Object?, location: Location?): void {
+    if resource == null { return }
+    foreach cd in compatible((resource as TypedAST.Term).`type`()) {
+      foreach m in methodsOf(cd) {
+        if m is TypedAST.MethodDefinition && m.name() == "close" && m.arguments().length == 0 &&
+           !Modifier::isStatic(m.modifier()) && isUnit(m) {
+          if state.callee(m) { state.internalSite(location as Location, reference(m), m, false) }
+        }
+      }
+    }
+  }
+
+  /** Whether `cls` is `ancestor` or extends or conforms to it, by erased name. */
+  def inherits(cls: Object?, ancestor: String): Boolean = inheritsIn(cls, ancestor, new HashSet[String]())
+
+  def inheritsIn(cls: Object?, ancestor: String, seen: HashSet[String]): Boolean {
+    if cls == null { return false }
+    val c = cls as TypedAST.ClassType
+    if !seen.add(nameOf(c)) { return false }
+    if nameOf(c) == ancestor || inheritsIn(c.superClass(), ancestor, seen) { return true }
+    foreach i in CollectionConverters::asJava(c.interfaces()) {
+      if inheritsIn(i, ancestor, seen) { return true }
+    }
+    return false
+  }
+
+  /**
+   * The program's own methods a virtual call to `m` can run instead of `m`: those of the
+   * same name and arity in a class that extends or conforms to `m`'s class (#2601).
+   */
+  def overridesOf(m: TypedAST.Method): List[TypedAST.MethodDefinition] {
+    val affiliation: Object? = m.affiliation()
+    if affiliation == null || Modifier::isStatic(m.modifier()) || Modifier::isPrivate(m.modifier()) {
+      return new ArrayList[TypedAST.MethodDefinition]()
+    }
+    val owner = nameOf(affiliation)
+    val arity = m.arguments().length
+    val key = owner + "#" + m.name() + "/" + arity
+    val cached = overrideCache.get(key)
+    if cached != null { return cached }
+    val out = new ArrayList[TypedAST.MethodDefinition]()
+    foreach cd in classList {
+      if nameOf(cd) != owner && inherits(cd, owner) {
+        foreach om in methodsOf(cd) {
+          if om is TypedAST.MethodDefinition && om !== m && isUnit(om) && om.name() == m.name() &&
+             om.arguments().length == arity && !Modifier::isStatic(om.modifier()) {
+            out.add(om as TypedAST.MethodDefinition)
+          }
+        }
+      }
+    }
+    overrideCache.put(key, out)
+    return out
+  }
+
+  static def termList(first: Object?, rest: TypedAST.Term[]): List[TypedAST.Term] {
+    val out = new ArrayList[TypedAST.Term]()
+    if first != null { out.add(first as TypedAST.Term) }
+    foreach t in rest { out.add(t) }
+    return out
+  }
+
+  /** The operands an operator compiles to library calls on: those of an object type. */
+  static def objectOperands(operands: List[TypedAST.Term]): List[TypedAST.Term] {
+    val out = new ArrayList[TypedAST.Term]()
+    foreach o in operands {
+      val tp: Object? = o.`type`()
+      if tp != null && !(tp as TypedAST.Type).isBasicType() { out.add(o) }
+    }
+    return out
+  }
+
+  def method(m: TypedAST.Method, location: Location?, target: TypedAST.Term?, args: TypedAST.Term[]): void {
+    // A top-level function is named as written, not through its synthetic owner.
+    val callee = reference(m)
+    if Modifier::isStatic(m.modifier()) { initializes(m.affiliation(), location) }
+    if m is TypedAST.MethodDefinition && isUnit(m) {
+      state.callee(m)
+      state.internalSite(location as Location, callee, m, true)
+    } else {
+      // The compilation's table verdict (built-in + library tables), or Unknown.
+      val owner = nameOf(m.affiliation())
+      val eff = table.effectsOrUnknown(owner, m.name())
+      state.addEffects(eff)
+      state.externalSite(location as Location, callee, eff, owner, m, target as TypedAST.Term, args, depth,
+        table.operands(owner, m.name()), true)
+      toLibrary(termList(target, args), location, null)
+    }
+    // A call on a receiver dispatches: any override the program defines may run instead.
+    if target != null {
+      foreach om in overridesOf(m) {
+        state.callee(om)
+        state.internalSite(location as Location, reference(om), om, false)
+      }
+    }
+  }
+
+  def constructor(c: TypedAST.ConstructorRef, location: Location?, args: TypedAST.Term[]): void {
+    val owner = nameOf(c.affiliation())
+    val callee = "new " + owner
+    initializes(c.affiliation(), location)
+    val defined: Object? = programConstructor(c)
+    if defined != null {
+      // Built on a library superclass, the new object reaches library code before the
+      // program's constructor body runs; name its overrides here, where the call is.
+      val chain = programChain(owner)
+      if chain.size() > 0 {
+        val sup: Object? = chain.get(chain.size() - 1).superClass()
+        if sup != null && nameOf(sup) != OBJECT {
+          val first = new ArrayList[TypedAST.ClassDefinition]()
+          first.add(chain.get(0))
+          handOff(first, location, null)
+        }
+      }
+      state.callee(defined)
+      state.internalSite(location as Location, callee, defined, false)
+    } else {
+      val eff = table.effectsOrUnknown(owner, "<init>")
+      state.addEffects(eff)
+      state.externalSite(location as Location, callee, eff, owner, null as TypedAST.Method, null as TypedAST.Term, args, depth,
+        table.operands(owner, "<init>"), false)
+      toLibrary(termList(null, args), location, null)
+    }
+  }
+
+  /** The program's own constructor behind `c`. `new Box[String]()` refers to it through a
+   *  ref on the applied type, which is not the definition itself (#2601). */
+  def programConstructor(c: TypedAST.ConstructorRef): TypedAST.ConstructorDefinition? {
+    if c is TypedAST.ConstructorDefinition && isUnit(c) { return c as TypedAST.ConstructorDefinition }
+    val affiliation: Object? = c.affiliation()
+    if affiliation is TypedAST.AppliedClassType {
+      foreach candidate in (affiliation as TypedAST.AppliedClassType).raw().constructors() {
+        if candidate is TypedAST.ConstructorDefinition && isUnit(candidate) && sameTypes(candidate.getArgs(), c.getArgs()) {
+          return candidate as TypedAST.ConstructorDefinition
+        }
+      }
+    }
+    return null
+  }
+
+  static def sameTypes(a: TypedAST.Type[], b: TypedAST.Type[]): Boolean {
+    if a.length != b.length { return false }
+    for var i: Int = 0; i < a.length; i++ {
+      val x: Object? = a[i]
+      val y: Object? = b[i]
+      if x != y { return false }
+    }
+    return true
+  }
+
+  def statementOrNull(s: Object?): void {
+    if s != null { statement(s as TypedAST.ActionStatement) }
+  }
+
+  def termOrNull(t: Object?): void {
+    if t != null { term(t as TypedAST.Term) }
+  }
+
+public:
+  def this(state: EffectWalkState, units: AnySet[Object], classes: ScalaSeq[TypedAST.ClassDefinition],
+           table: EffectTable.Table, inConstructor: Boolean, owner: TypedAST.ClassDefinition?,
+           inClassInit: Boolean, callbacks: Boolean) {
+    this.state = state
+    this.units = units
+    this.classes = classes
+    this.classList = CollectionConverters::asJava(classes)
+    this.table = table
+    this.inConstructor = inConstructor
+    this.owner = owner
+    this.inClassInit = inClassInit
+    this.callbacks = callbacks
+    this.userClasses = new HashMap[String, TypedAST.ClassDefinition]()
+    foreach cd in this.classList { this.userClasses.put(nameOf(cd), cd) }
+    this.compatibleCache = new HashMap[String, List[TypedAST.ClassDefinition]]()
+    this.overrideCache = new HashMap[String, List[TypedAST.MethodDefinition]]()
+    this.ownerChain = null
+    this.callbackMethods = null
+    this.depth = 0
+    this.currentLoc = null
+  }
+
+  /**
+   * The edges of a record's generated `toString`/`hashCode`/`equals`: the same method of
+   * every program class a reference component can be an instance of, or, for a forward to
+   * an interface default, that default.
+   */
+  def recordObjectMethod(md: TypedAST.MethodDefinition): void {
+    val affiliation: Object? = md.affiliation()
+    if !(affiliation is TypedAST.ClassDefinition) { return }
+    val rec = affiliation as TypedAST.ClassDefinition
+    val arity = md.arguments().length
+    if Modifier::isSyntheticInterfaceForward(md.modifier()) {
+      val seen = new HashSet[String]()
+      val found = new ArrayList[TypedAST.MethodDefinition]()
+      foreach i in CollectionConverters::asJava(rec.interfaces()) { defaults(i, md.name(), arity, seen, found) }
+      foreach om in found {
+        if state.callee(om) { state.internalSite(md.location(), reference(om), om, false) }
+      }
+      return
+    }
+    foreach tp in EffectsGlue::recordComponentTypes(rec) {
+      if !(tp is TypedAST.BasicType) && !(tp is TypedAST.ArrayType) {
+        foreach cd in compatible(tp) {
+          foreach om in methodsOf(cd) {
+            if om is TypedAST.MethodDefinition && om !== md && isUnit(om) && om.name() == md.name() &&
+               om.arguments().length == arity && !Modifier::isStatic(om.modifier()) {
+              if state.callee(om) { state.internalSite(md.location(), reference(om), om, false) }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  def defaults(c: Object?, name: String, arity: Int, seen: HashSet[String], found: List[TypedAST.MethodDefinition]): void {
+    if c == null { return }
+    val cls = c as TypedAST.ClassType
+    if !seen.add(nameOf(cls)) { return }
+    foreach m in cls.methods(name) {
+      if m is TypedAST.MethodDefinition && (m as TypedAST.MethodDefinition).getBlock() != null && isUnit(m) && m.arguments().length == arity {
+        found.add(m as TypedAST.MethodDefinition)
+      }
+    }
+    foreach i in CollectionConverters::asJava(cls.interfaces()) { defaults(i, name, arity, seen, found) }
+  }
+
+  def superInit(ctor: TypedAST.ConstructorDefinition): void {
+    val sup: Object? = ctor.superInitializer()
+    if sup == null { return }
+    val init = ctor.superInitializer()
+    foreach t in init.terms() { term(t) }
+    val superName = nameOf(init.classType())
+    val cd: Object? = userClasses.get(superName)
+    if cd != null {
+      // Over-approximate: any of the user superclass's constructors.
+      foreach other in (cd as TypedAST.ClassDefinition).constructors() {
+        if other is TypedAST.ConstructorDefinition && isUnit(other) {
+          state.callee(other)
+        } else {
+          state.unsited(table.effectsOrUnknown(nameOf(other.affiliation()), "<init>"))
+        }
+      }
+    } else {
+      state.unsited(table.effectsOrUnknown(superName, "<init>"))
+      // The library constructor receives `this` (`Exception()` calls `fillInStackTrace()`)
+      // and its arguments, so it can call back whatever the object's class overrides (#2601).
+      if superName != OBJECT { handOff(compatible(ctor.classType()), ctor.location(), null) }
+      toLibrary(termList(null, init.terms()), ctor.location(), null)
+    }
+  }
+
+  def statement(s: TypedAST.ActionStatement): void {
+    val node: Object? = s
+    if node == null { return }
+    noteLoc(s.location())
+    select s {
+      case b is TypedAST.StatementBlock:
+        foreach inner in b.statements() { statementOrNull(inner) }
+      case e is TypedAST.ExpressionActionStatement: termOrNull(e.term())
+      case i is TypedAST.IfStatement:
+        termOrNull(i.condition()); statementOrNull(i.thenStatement()); statementOrNull(i.elseStatement())
+      case l is TypedAST.ConditionalLoop:
+        termOrNull(l.condition()); statementOrNull(l.stmt()); statementOrNull(l.update())
+      case r is TypedAST.Return: termOrNull(r.term())
+      case t is TypedAST.Throw:
+        termOrNull(t.term())
+        toLibrary(termList(t.term(), noTerms()), here(t.location()), null)
+      case y is TypedAST.Synchronized: termOrNull(y.term()); statementOrNull(y.statement())
+      case t is TypedAST.Try:
+        val resources = EffectsGlue::resources(t)
+        foreach r in resources { termOrNull(r) }
+        statementOrNull(t.tryStatement())
+        // Leaving the block calls each resource's `close()`: a program class's own runs then.
+        foreach r in resources { closes(r, here(t.location())) }
+        foreach handler in t.catchStatements() { statementOrNull(handler) }
+        statementOrNull(t.finallyStatement())
+      case b is TypedAST.Break: return
+      case c is TypedAST.Continue: return
+      case n is TypedAST.NOP: return
+      else:
+        // A statement this walk does not know cannot be vouched for. Never crash over it
+        // (no-crash bar); EffectWalkerCompletenessSpec keeps this arm dead.
+        state.unknownNode()
+    }
+  }
+
+  def term(t: TypedAST.Term): void {
+    val node: Object? = t
+    if node != null { noteLoc(t.location()) }
+    // A call usually has no location of its own; pin it to the nearest located node seen
+    // BEFORE its operands are walked, or the argument visited last would claim the site.
+    val entry = currentLoc
+    if node == null { return }
+    if t is TypedAST.Call && freshBuilderAppend(t as TypedAST.Call) {
+      // String interpolation: appends to a builder the expression made itself, so no
+      // memory anyone else can see changes. Like `+`, an object part may have its
+      // `toString` called back (#2605).
+      val c = t as TypedAST.Call
+      termOrNull(c.target())
+      foreach p in c.parameters() { termOrNull(p) }
+      toLibrary(objectOperands(termList(null, c.parameters())), entry, operatorCallbacks())
+      return
+    }
+    select t {
+      case c is TypedAST.Call:
+        termOrNull(c.target()); foreach p in c.parameters() { termOrNull(p) }
+        method(c.method(), entry, c.target(), c.parameters())
+      case c is TypedAST.SafeCall:
+        termOrNull(c.target()); foreach p in c.parameters() { termOrNull(p) }
+        method(c.method(), entry, c.target(), c.parameters())
+      case c is TypedAST.SafeStaticExtensionCall:
+        termOrNull(c.target()); foreach p in c.parameters() { termOrNull(p) }
+        method(c.method(), entry, null, noTerms())
+      case c is TypedAST.CallStatic:
+        foreach p in c.parameters() { termOrNull(p) }
+        method(c.method(), entry, null, c.parameters())
+      case c is TypedAST.CallSuper:
+        termOrNull(c.target()); foreach p in c.params() { termOrNull(p) }
+        method(c.method(), entry, null, noTerms())
+        // `super.m()` into library code hands it `this`, which it can call back (#2601).
+        if !(c.method() is TypedAST.MethodDefinition && isUnit(c.method())) {
+          toLibrary(termList(c.target(), c.params()), entry, null)
+        }
+      case n is TypedAST.NewObject:
+        foreach p in n.parameters() { termOrNull(p) }
+        constructor(n.constructor(), entry, n.parameters())
+      case n is TypedAST.NewClosure:
+        // Absorbed at the creation site. The closure body is one frame deeper, which is
+        // what `depth` tracks for the local-write bookkeeping.
+        depth = depth + 1
+        try { statementOrNull(n.block()) } finally { depth = depth - 1 }
+      case b is TypedAST.Begin: foreach inner in b.terms() { termOrNull(inner) }
+      case b is TypedAST.BinaryTerm:
+        termOrNull(b.lhs()); termOrNull(b.rhs())
+        // `+` on a string, `==` and `<` on objects compile to library calls on the operands.
+        val operands = new ArrayList[TypedAST.Term]()
+        operands.add(b.lhs())
+        operands.add(b.rhs())
+        toLibrary(objectOperands(operands), entry, operatorCallbacks())
+      case u is TypedAST.UnaryTerm: termOrNull(u.operand())
+      case a is TypedAST.ArrayLength: termOrNull(a.target())
+      case r is TypedAST.RefArray: termOrNull(r.target()); termOrNull(r.index())
+      case r is TypedAST.SafeRefArray: termOrNull(r.target()); termOrNull(r.index())
+      case s is TypedAST.SetArray:
+        termOrNull(s.target()); termOrNull(s.index()); termOrNull(s.value())
+        state.mutate()
+      case n is TypedAST.NonNullAssert: termOrNull(n.target())
+      case a is TypedAST.AsInstanceOf: termOrNull(a.target())
+      case i is TypedAST.InstanceOf: termOrNull(i.target())
+      case s is TypedAST.StatementTerm: statementOrNull(s.statement())
+      case s is TypedAST.SynchronizedTerm: termOrNull(s.lock()); termOrNull(s.body())
+      case r is TypedAST.RefField: termOrNull(r.target())
+      case r is TypedAST.SafeFieldAccess: termOrNull(r.target())
+      case s is TypedAST.SetField:
+        termOrNull(s.target()); termOrNull(s.value())
+        // A constructor filling in its own `this` is initialisation: nobody else holds the
+        // object yet, so `new C(..)` stays pure. Writing any other object is a mutation.
+        if !(inConstructor && s.target() is TypedAST.This) { state.mutate() }
+      case s is TypedAST.SetStaticField:
+        initializes(s.target(), here(s.location()))
+        termOrNull(s.value())
+        // A static initializer filling in its own class's fields is initialisation.
+        val target: Object? = s.target()
+        val o = owner
+        if !(inClassInit && o != null && target != null && nameOf(target) == nameOf(o)) { state.mutate() }
+      case s is TypedAST.SetLocal:
+        // A write whose relative frame equals the closure depth targets the body's own
+        // frame (frame 0 from the body itself, 1 from a closure directly inside it, ...).
+        if s.frame() == depth { state.localWrite(s.index(), s.value(), depth) }
+        termOrNull(s.value())
+      case l is TypedAST.ListLiteral: foreach e in l.elements() { termOrNull(e) }
+      case m is TypedAST.MapLiteral:
+        foreach k in m.keys() { termOrNull(k) }
+        foreach v in m.values() { termOrNull(v) }
+        toLibrary(termList(null, m.keys()), entry, operatorCallbacks())
+      case n is TypedAST.NewArray: foreach p in n.parameters() { termOrNull(p) }
+      case n is TypedAST.NewArrayWithValues: foreach v in n.values() { termOrNull(v) }
+      case r is TypedAST.RefStaticField: initializes(r.target(), here(r.location()))
+      case r is TypedAST.RefLocal: return
+      case r is TypedAST.This: return
+      case r is TypedAST.OuterThis: return
+      // An omitted argument runs its default method: the call has that method's effects.
+      case d is TypedAST.DefaultArgument: method(d.method(), entry, null, noTerms())
+      case v is TypedAST.BoolValue: return
+      case v is TypedAST.ByteValue: return
+      case v is TypedAST.ShortValue: return
+      case v is TypedAST.IntValue: return
+      case v is TypedAST.LongValue: return
+      case v is TypedAST.FloatValue: return
+      case v is TypedAST.DoubleValue: return
+      case v is TypedAST.CharacterValue: return
+      case v is TypedAST.StringValue: return
+      case v is TypedAST.NullValue: return
+      else:
+        // Same contract as the statement fallback: unknown, never a crash.
+        state.unknownNode()
+    }
+  }
+}

@@ -1,0 +1,315 @@
+module onion.compiler.backend.asm
+
+import {
+  onion.compiler.TypedAST
+  org.objectweb.asm.Opcodes
+  org.objectweb.asm.Type as AsmType
+  org.objectweb.asm.commons.GeneratorAdapter
+  org.objectweb.asm.commons.Method as AsmMethod
+}
+
+/**
+ * The bytecode of the terms that build or take apart a value, written in Onion: array
+ * access and creation, list and map literals, casts, `is`, `!!` and a sequence of terms.
+ *
+ *   xs[i]        push xs, push i, the array load of the element type
+ *   xs[i] = v    push xs, push i, push v, copy v under the two, the array store
+ *   [a, b]       new ArrayList(2); for each element: dup, push it boxed, add, pop
+ *   v as T       push v, then a primitive conversion, a box, an unbox or a checkcast
+ *
+ * An operand cannot stay on the stack while a later operand runs a `try`: the JVM empties
+ * the stack on the way into a handler. Where a later operand may contain one, each operand
+ * is kept in a local of its own and loaded again for the instruction.
+ *
+ * It writes the same instructions as `AsmCodeGenerationVisitor`, the Scala class whose
+ * methods it replaces, which keeps them as the stand-in for a compiler built without this
+ * class (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionValues conforms ValueEmitter {
+  val gen: GeneratorAdapter
+  val sink: TermSink
+
+  static val OBJECT: AsmType = CodegenGlue::objectType("java.lang.Object")
+  static val LIST: AsmType = CodegenGlue::objectType("java.util.ArrayList")
+  static val MAP: AsmType = CodegenGlue::objectType("java.util.LinkedHashMap")
+
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+
+  static def anyTry(terms: TypedAST.Term[]): Boolean {
+    for var i: Int = 0; i < terms.length; i++ {
+      if TermContainsTry::contains(terms[i]) { return true }
+    }
+    return false
+  }
+
+  /** Pushes a term; a primitive is boxed, as a collection's element must be. */
+  def boxed(term: TypedAST.Term): void {
+    sink.visit(term)
+    if term.`type`().isBasicType() { gen.box(CodegenGlue::asmType(term.`type`())) }
+  }
+
+  /** Moves the value on top of the stack into a new local and answers the local. */
+  def keep(tp: AsmType): Int {
+    val slot = gen.newLocal(tp)
+    gen.storeLocal(slot)
+    return slot
+  }
+
+  static def wrapperName(tp: TypedAST.Type): String {
+    if tp === TypedAST.BasicType::BOOLEAN() { return "java/lang/Boolean" }
+    if tp === TypedAST.BasicType::BYTE() { return "java/lang/Byte" }
+    if tp === TypedAST.BasicType::SHORT() { return "java/lang/Short" }
+    if tp === TypedAST.BasicType::CHAR() { return "java/lang/Character" }
+    if tp === TypedAST.BasicType::INT() { return "java/lang/Integer" }
+    if tp === TypedAST.BasicType::LONG() { return "java/lang/Long" }
+    if tp === TypedAST.BasicType::FLOAT() { return "java/lang/Float" }
+    if tp === TypedAST.BasicType::DOUBLE() { return "java/lang/Double" }
+    return "java/lang/Object"
+  }
+
+public:
+  def this(gen: GeneratorAdapter, sink: TermSink) {
+    this.gen = gen
+    this.sink = sink
+  }
+
+  def emitRefArray(node: TypedAST.RefArray): void {
+    val elementType = CodegenGlue::asmType(node.`type`())
+    sink.visit(node.target())
+    if TermContainsTry::contains(node.index()) {
+      val target = keep(CodegenGlue::asmType(node.target().`type`()))
+      sink.visit(node.index())
+      val index = keep(AsmType::INT_TYPE)
+      gen.loadLocal(target)
+      gen.loadLocal(index)
+    } else {
+      sink.visit(node.index())
+    }
+    gen.arrayLoad(elementType)
+  }
+
+  /** `target!!`: a NullPointerException for null, else the value itself. */
+  def emitNonNullAssert(node: TypedAST.NonNullAssert): void {
+    val ok = gen.newLabel()
+    sink.visit(node.target())
+    gen.dup()
+    gen.visitJumpInsn(Opcodes::IFNONNULL, ok)
+    gen.throwException(AsmType::getObjectType("java/lang/NullPointerException"),
+                       "expression evaluated to null (!! assertion failed)")
+    gen.visitLabel(ok)
+    // An `Int?` is a box at run time and its non-null type is the primitive.
+    if node.`type`().isBasicType() { gen.unbox(CodegenGlue::asmType(node.`type`())) }
+  }
+
+  /** `target?[index]`: null for a null array, else the element, boxed. */
+  def emitSafeRefArray(node: TypedAST.SafeRefArray): void {
+    val isNull = gen.newLabel()
+    val end = gen.newLabel()
+    val element = node.arrayType().base()
+    sink.visit(node.target())
+    gen.dup()
+    gen.visitJumpInsn(Opcodes::IFNULL, isNull)
+    if TermContainsTry::contains(node.index()) {
+      val target = keep(CodegenGlue::asmType(node.target().`type`()))
+      sink.visit(node.index())
+      val index = keep(AsmType::INT_TYPE)
+      gen.loadLocal(target)
+      gen.loadLocal(index)
+    } else {
+      sink.visit(node.index())
+    }
+    gen.arrayLoad(CodegenGlue::asmType(element))
+    if element.isBasicType() && !(element === TypedAST.BasicType::VOID()) { gen.box(CodegenGlue::asmType(element)) }
+    gen.goTo(end)
+    gen.visitLabel(isNull)
+    gen.pop()
+    gen.visitInsn(Opcodes::ACONST_NULL)
+    gen.visitLabel(end)
+  }
+
+  /** `target[index] = value`, leaving the value as the term's own. */
+  def emitSetArray(node: TypedAST.SetArray): void {
+    val valueType = CodegenGlue::asmType(node.`type`())
+    if TermContainsTry::contains(node.index()) || TermContainsTry::contains(node.value()) {
+      sink.visit(node.target())
+      val target = keep(CodegenGlue::asmType(node.target().`type`()))
+      sink.visit(node.index())
+      val index = keep(AsmType::INT_TYPE)
+      sink.visit(node.value())
+      val value = keep(valueType)
+      gen.loadLocal(target)
+      gen.loadLocal(index)
+      gen.loadLocal(value)
+      gen.arrayStore(valueType)
+      gen.loadLocal(value)
+    } else {
+      sink.visit(node.target())
+      sink.visit(node.index())
+      sink.visit(node.value())
+      if valueType.getSize() == 2 { gen.dup2X2() } else { gen.dupX2() }
+      gen.arrayStore(valueType)
+    }
+  }
+
+  /** A sequence of terms: every value but the last is dropped. */
+  def emitBegin(node: TypedAST.Begin): void {
+    val terms = node.terms()
+    for var i: Int = 0; i < terms.length; i++ {
+      sink.visit(terms[i])
+      if i < terms.length - 1 {
+        val tp = terms[i].`type`()
+        if tp.isBottomType() || tp === TypedAST.BasicType::VOID() {
+          // nothing was pushed
+        } else if tp === TypedAST.BasicType::LONG() || tp === TypedAST.BasicType::DOUBLE() {
+          gen.pop2()
+        } else {
+          gen.pop()
+        }
+      }
+    }
+  }
+
+  def emitAsInstanceOf(node: TypedAST.AsInstanceOf): void {
+    sink.visit(node.target())
+    val source = node.target().`type`()
+    val destination = node.destination()
+    if source.isBasicType() && destination.isBasicType() {
+      gen.cast(CodegenGlue::asmType(source), CodegenGlue::asmType(destination))
+    } else if source.isBasicType() {
+      gen.box(CodegenGlue::asmType(source))
+      gen.checkCast(CodegenGlue::asmType(destination))
+    } else if destination.isBasicType() {
+      // unbox writes the checkcast to the wrapper and the xxxValue() call.
+      gen.unbox(CodegenGlue::asmType(destination))
+      // It reads a Byte or Short through Number.intValue(), so a wider box needs narrowing.
+      if destination === TypedAST.BasicType::BYTE() {
+        gen.visitInsn(Opcodes::I2B)
+      } else if destination === TypedAST.BasicType::SHORT() {
+        gen.visitInsn(Opcodes::I2S)
+      }
+    } else {
+      gen.checkCast(CodegenGlue::asmType(destination))
+    }
+  }
+
+  def emitInstanceOf(node: TypedAST.InstanceOf): void {
+    sink.visit(node.target())
+    val checked = node.checked()
+    if checked.isBasicType() {
+      // `v is Long` asks about the wrapper class.
+      val source = node.target().`type`()
+      if source.isBasicType() { gen.box(CodegenGlue::asmType(source)) }
+      gen.instanceOf(AsmType::getObjectType(wrapperName(checked)))
+    } else {
+      gen.instanceOf(CodegenGlue::asmType(checked))
+    }
+  }
+
+  def emitListLiteral(node: TypedAST.ListLiteral): void {
+    val elements = node.elements()
+    val add = AsmMethod::getMethod("boolean add(Object)")
+    gen.newInstance(OnionValues::LIST)
+    gen.dup()
+    gen.push(elements.length)
+    gen.invokeConstructor(OnionValues::LIST, AsmMethod::getMethod("void <init>(int)"))
+    if anyTry(elements) {
+      val list = keep(OnionValues::LIST)
+      for var i: Int = 0; i < elements.length; i++ {
+        boxed(elements[i])
+        val element = keep(OnionValues::OBJECT)
+        gen.loadLocal(list)
+        gen.loadLocal(element)
+        gen.invokeVirtual(OnionValues::LIST, add)
+        gen.pop()
+      }
+      gen.loadLocal(list)
+    } else {
+      for var i: Int = 0; i < elements.length; i++ {
+        gen.dup()
+        boxed(elements[i])
+        gen.invokeVirtual(OnionValues::LIST, add)
+        gen.pop()
+      }
+    }
+  }
+
+  /** A LinkedHashMap, so the entries keep the order they are written in. */
+  def emitMapLiteral(node: TypedAST.MapLiteral): void {
+    val keys = node.keys()
+    val values = node.values()
+    val put = AsmMethod::getMethod("Object put(Object, Object)")
+    gen.newInstance(OnionValues::MAP)
+    gen.dup()
+    gen.invokeConstructor(OnionValues::MAP, AsmMethod::getMethod("void <init>()"))
+    if anyTry(keys) || anyTry(values) {
+      val map = keep(OnionValues::MAP)
+      for var i: Int = 0; i < keys.length; i++ {
+        boxed(keys[i])
+        val key = keep(OnionValues::OBJECT)
+        boxed(values[i])
+        val value = keep(OnionValues::OBJECT)
+        gen.loadLocal(map)
+        gen.loadLocal(key)
+        gen.loadLocal(value)
+        gen.invokeVirtual(OnionValues::MAP, put)
+        gen.pop()
+      }
+      gen.loadLocal(map)
+    } else {
+      for var i: Int = 0; i < keys.length; i++ {
+        gen.dup()
+        boxed(keys[i])
+        boxed(values[i])
+        gen.invokeVirtual(OnionValues::MAP, put)
+        gen.pop()
+      }
+    }
+  }
+
+  def emitNewArray(node: TypedAST.NewArray): void {
+    val sizes = node.parameters()
+    if sizes.length == 1 {
+      sink.visit(sizes[0])
+      // The element type of the outermost array: itself an array for `new Int[n][]`.
+      gen.newArray(CodegenGlue::asmType(node.arrayType().base()))
+      return
+    }
+    if anyTry(sizes) {
+      val slots = new Int[sizes.length]
+      for var i: Int = 0; i < sizes.length; i++ {
+        sink.visit(sizes[i])
+        slots[i] = keep(AsmType::INT_TYPE)
+      }
+      for var i: Int = 0; i < slots.length; i++ { gen.loadLocal(slots[i]) }
+    } else {
+      for var i: Int = 0; i < sizes.length; i++ { sink.visit(sizes[i]) }
+    }
+    gen.visitMultiANewArrayInsn(CodegenGlue::asmType(asType(node.arrayType())).getDescriptor(), sizes.length)
+  }
+
+  def emitNewArrayWithValues(node: TypedAST.NewArrayWithValues): void {
+    val values = node.values()
+    val componentType = CodegenGlue::asmType(node.arrayType().component())
+    gen.push(values.length)
+    gen.newArray(componentType)
+    if anyTry(values) {
+      val array = keep(CodegenGlue::asmType(asType(node.arrayType())))
+      for var i: Int = 0; i < values.length; i++ {
+        sink.visit(values[i])
+        val value = keep(componentType)
+        gen.loadLocal(array)
+        gen.push(i)
+        gen.loadLocal(value)
+        gen.arrayStore(componentType)
+      }
+      gen.loadLocal(array)
+    } else {
+      for var i: Int = 0; i < values.length; i++ {
+        gen.dup()
+        gen.push(i)
+        sink.visit(values[i])
+        gen.arrayStore(componentType)
+      }
+    }
+  }
+}

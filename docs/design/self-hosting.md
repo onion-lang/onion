@@ -419,3 +419,17 @@ a body, of a captured variable and of the "has a return" question.
 | Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
 
 No new gap. `self` joined the list of names a port must avoid: it is reserved (E0117).
+
+## Arrays, literals and casts
+
+The bytecode of the terms that build or take apart a value is written in Onion:
+`src/main/onion-late/onion/compiler/backend/asm/OnionValues.on`. It covers array access
+and creation, list and map literals, `as`, `is`, `!!` and a sequence of terms.
+`-Donion.values=scala` forces the Scala stand-in, which stays in
+`AsmCodeGenerationVisitor`.
+
+| Check | Result |
+|---|---|
+| Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+No new gap.

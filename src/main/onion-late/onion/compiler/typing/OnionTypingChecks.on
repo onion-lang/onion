@@ -2,6 +2,7 @@ module onion.compiler.typing
 
 import {
   java.lang.Integer as JInteger
+  onion.compiler.AST
   onion.compiler.TypedAST
 }
 
@@ -33,6 +34,39 @@ final class OnionTypingChecks conforms TypingChecks {
       else: return primitive
     }
   }
+
+  /** The last element of a block never falls through: a `throw`, `return`, `break`, `continue`, or an `if` whose two branches do not. */
+  static def blockNeverCompletes(block: AST.BlockExpression): Boolean {
+    val elements = block.elements()
+    return !elements.isEmpty() && neverCompletes(elements.last())
+  }
+
+  static def neverCompletes(node: Object): Boolean {
+    if node is AST.ThrowExpression || node is AST.ReturnExpression || node is AST.BreakExpression || node is AST.ContinueExpression { return true }
+    if node is AST.BlockExpression { return blockNeverCompletes(node as AST.BlockExpression) }
+    if node is AST.IfExpression {
+      val branch = node as AST.IfExpression
+      val otherwise: Object = branch.elseBlock()
+      return otherwise != null && blockNeverCompletes(branch.thenBlock()) && blockNeverCompletes(branch.elseBlock())
+    }
+    return false
+  }
+
+  static def describedName(descriptor: Object): String? {
+    if descriptor is AST.ReferenceType { return (descriptor as AST.ReferenceType).name() }
+    if descriptor is AST.ParameterizedType { return describedName((descriptor as AST.ParameterizedType).component()) }
+    return null
+  }
+
+  /** Onion library classes whose methods return a new value and leave the receiver as it was. */
+  static def isImmutableBuilder(className: String): Boolean {
+    val name = className.replace(DOLLAR, DOT)
+    return name == "onion.Http.Request" || name == "onion.Server.Response" || name == "onion.Shape" || name == "onion.Lossless" ||
+      name == "onion.Defect" || name == "onion.Origin" || name == "onion.llm.Claude"
+  }
+
+  static val DOLLAR: Char = 36 as Char
+  static val DOT: Char = 46 as Char
 
 public:
   def this { }
@@ -142,5 +176,36 @@ public:
       else:
         return tp.name()
     }
+  }
+
+  /**
+   * Whether a closure's body ends abruptly on every path, so it has no value of its own
+   * (`() -> { throw ... }`): such a closure waits for its expected type (#233).
+   */
+  def neverReturnsNormally(closure: AST.ClosureExpression): Boolean {
+    val body: Object = closure.body()
+    return body != null && blockNeverCompletes(closure.body())
+  }
+
+  /** The declared name of a supertype, `Base` for `extends Base[String]` too (#2888); null for none. */
+  def supertypeName(node: AST.TypeNode): String {
+    val name = describedName(node.desc())
+    return name as String
+  }
+
+  /**
+   * The receiver's class when `term` calls a method of an immutable library class that
+   * returns that same class: a builder step whose result is thrown away (W0019). Null otherwise.
+   */
+  def discardedBuilder(term: TypedAST.Term): String {
+    val none: String? = null
+    if !(term is TypedAST.Call) { return none as String }
+    val call = term as TypedAST.Call
+    val receiver: Object = call.target().`type`()
+    val result: Object = call.method().returnType()
+    if !(receiver is TypedAST.ClassType) || !(result is TypedAST.ClassType) { return none as String }
+    val name = (receiver as TypedAST.Type).name()
+    if !isImmutableBuilder(name) || name != (result as TypedAST.Type).name() { return none as String }
+    return name
   }
 }

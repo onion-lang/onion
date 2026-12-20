@@ -1,6 +1,6 @@
 package onion.compiler.typing
 
-import onion.compiler.StandIns
+import onion.compiler.{AST, StandIns}
 import onion.compiler.TypedAST.*
 
 /**
@@ -21,6 +21,12 @@ trait TypingChecks {
   def fits(target: BasicType, value: Int): Boolean
   /** The name of a type-class instance's type argument: fully qualified, boxed, nullability left out. */
   def typeArgumentName(tp: Type): String
+  /** Whether a closure's body ends abruptly on every path. */
+  def neverReturnsNormally(closure: AST.ClosureExpression): Boolean
+  /** The declared name of a supertype; null when it has none. */
+  def supertypeName(node: AST.TypeNode): String
+  /** The receiver's class when `term` is a discarded builder step (W0019); null otherwise. */
+  def discardedBuilder(term: Term): String
 }
 
 object TypingChecks {

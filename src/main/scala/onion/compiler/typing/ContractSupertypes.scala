@@ -9,7 +9,10 @@ import onion.compiler.AST
  * its mutators and clauses belong to the walk as well (#2888).
  */
 private[typing] object ContractSupertypes {
-  def name(t: AST.TypeNode): Option[String] = Option(t).map(_.desc).flatMap(nameOf)
+  def name(t: AST.TypeNode): Option[String] = {
+    val inOnion = TypingChecks.inOnion
+    if (inOnion != null && t != null) Option(inOnion.supertypeName(t)) else Option(t).map(_.desc).flatMap(nameOf)
+  }
 
   private def nameOf(d: AST.TypeDescriptor): Option[String] = d match {
     case AST.ReferenceType(n, _)        => Some(n)

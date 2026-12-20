@@ -31,7 +31,11 @@ final class ClosedPredicatePhase(config: CompilerConfig) extends CompilerPhase[S
   def run(classes: Seq[CompiledClass], ctx: PhaseContext): Seq[CompiledClass] = {
     if (config.contracts != ContractMode.Check || !config.runContracts) return classes
     val units = ctx.debugArtifacts.rewrittenUnits.getOrElse(return classes)
-    val candidates = units.flatMap(candidatesOf)
+    // Chosen here, on the compiling thread: the predicates run on a thread of their own.
+    val running = BuildRunning.inOnion
+    val candidates = units.flatMap(u =>
+      if (running == null) candidatesOf(u)
+      else BuildRunning.checked(candidatesInOnion(running, u), candidatesOf(u), s"the predicates of ${u.sourceFile}"))
     if (candidates.isEmpty) return classes
 
     val loader = new OnionClassLoader(classOf[OnionClassLoader].getClassLoader, config.classPath, classes)
@@ -52,7 +56,11 @@ final class ClosedPredicatePhase(config: CompilerConfig) extends CompilerPhase[S
         val (sampled, sampledFrom) = build.sampleEffects(c.owner, c.name, c.arity, static = true)
         if (effects.nonEmpty) notRun(c, BuildRun.notRunMessage(c.name, effects, from))
         else if (sampled.nonEmpty) notRun(c, BuildRun.notSampledMessage(c.name, sampled, sampledFrom.getOrElse("?")))
-        else build.timed(loader)(runOne(c, classes, loader)) match {
+        else build.timed(loader)(
+          if (running == null) runOne(c, classes, loader)
+          else BuildRunning.checked(running.runPredicate(new PredicateCandidate(c.owner.orNull, c.name, c.arity, c.sourceFile,
+            c.location, c.topLevel, c.readsGlobal.orNull), scala.jdk.CollectionConverters.SeqHasAsJava(classes.map(_.className)).asJava,
+            loader, config.contractSamples, config.contractSeed).toOption, runOne(c, classes, loader), s"the run of ${c.name}")) match {
           case None =>
             notRun(c, Message("warning.predicateNotRun.timeout", c.name, config.contractTimeoutMillis.toString))
           case Some(Left(e)) =>
@@ -95,6 +103,12 @@ final class ClosedPredicatePhase(config: CompilerConfig) extends CompilerPhase[S
     clauses.exists { case AST.Id(_, "result") => true; case _ => false }
 
   private def isBoolean(t: AST.TypeNode): Boolean = t != null && t.desc == AST.PrimitiveType(AST.KBoolean)
+
+  private def candidatesInOnion(running: BuildRunning, unit: AST.CompilationUnit): Seq[Candidate] = {
+    import scala.jdk.CollectionConverters._
+    running.candidates(unit).asScala.toSeq.map(p =>
+      Candidate(Option(p.owner), p.name, p.arity, p.sourceFile, p.location, p.topLevel, Option(p.readsGlobal)))
+  }
 
   private def candidatesOf(unit: AST.CompilationUnit): Seq[Candidate] =
     unit.toplevels.flatMap {

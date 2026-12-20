@@ -644,48 +644,6 @@ step (W0019).
 The Scala callers pass functions (`AST.TypeNode => Option[Type]`). The Onion code asks its
 questions through a plain interface instead, with null for "nothing".
 
-## Typing: the checks a class gets once its members are known
-
-Overriding, erasure collisions, unimplemented abstract methods, conflicting interface
-defaults and unreachable `catch` clauses are checked by Onion code:
-`src/main/onion-late/onion/compiler/typing/OnionDuplicationChecks.on` (E0037, E0039, E0067,
-E0068, E0083, E0104, E0116, W0030). `-Donion.duplicationchecks=scala` forces the Scala
-stand-in, `DuplicationChecks`. The Onion code reaches the typing in progress through
-`DuplicationHost`, a small Scala class.
-
-`-Donion.standins=check` now compares every error and warning in full (position, code and
-text), not only the error codes. That found three differences, none from a port: the
-order of two tied overloads depended on what the same process had compiled before. Both
-places now break the tie in a fixed order.
-
-| Check | Result |
-|---|---|
-| Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
-
-## Semantic error messages
-
-The text of every semantic error is written in Onion:
-`src/main/onion-late/onion/compiler/OnionSemanticMessages.on`. That is the message for each
-error code, filled from the items its report site passes, and the hint lines under it:
-"did you mean", the signatures of the same-named methods, the null-safety advice, the
-library class a bare call belongs to, and the rest.
-
-- About 90 errors share one table: a message key and how each argument is read from the
-  items (`s1` a string, `t0` a type, `T2` a type list, ...).
-- The errors with their own hints (`E0000`, `E0002`, `E0003`, `E0005`, `E0006`, `E0021`, ...)
-  have their own functions.
-- `SemanticErrorReporter` keeps the bookkeeping: the list of errors, duplicates, the cap,
-  the class and method being compiled. Its `standInMessage` is the Scala stand-in;
-  `-Donion.messages=scala` forces it.
-
-| Check | Result |
-|---|---|
-| Same class files, error codes and messages as the stand-in | the whole suite with `-Donion.standins=check` |
-
-One gap met: on a value typed `Object` (not `Object?`), Onion's `==` calls `equals`, so
-`items[2] == "write"` throws when the item is null. The messages compare items through
-`java.util.Objects::equals`.
-
 ## Contracts: clause text, overrides and the prover
 
 The contract logic of RFC #2557 is written in Onion:
@@ -711,3 +669,94 @@ the stand-in's: a counterexample only reaches a message, which the class files d
 | Same text, proof and counterexample | `ContractLogicParitySpec`: every expression and class in the repository's Onion sources, and 272 generated classes |
 
 More reserved names met as method names: `and`, `or`, `const`.
+
+## Reading library classes
+
+Reading the classes a program uses but does not define is written in Onion:
+`src/main/onion-late/onion/compiler/environment/OnionClassReading.on`.
+
+| Part | What it does |
+|---|---|
+| Class files | finds a class file or a package on the classpath, and keeps the bytes |
+| Signatures | reads a generic `Signature` attribute, or a reflected generic type, into the checker's types |
+| Bridges | drops a compiler-made bridge method (#2708) but keeps a visibility bridge (#2837) |
+| Onion facts | parameter names, `T?` and dictionary marks, and `@onion.Contract` clauses in a class file |
+
+`-Donion.classreading=scala` forces the Scala stand-ins (`ClassFileTable`, `AsmRefs`,
+`ReflectionRefs`, `BridgeMethods`). The member objects (`AsmMethodRef` and the like) stay in
+Scala: they implement Scala traits with lazy members, and ask the Onion code for each fact.
+
+| Check | Result |
+|---|---|
+| Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+| Same view of every class | `ClassReadingParitySpec`: 564 JDK and runtime classes read both ways, members and generic types compared |
+
+Two gaps met, both worked around:
+
+- `ClassType` is a Scala trait over a class, so Onion does not see it as a `Type`; a cast helper does.
+- `Class.getSuperclass()` is typed `Class[? super T]`, which does not fit a `Class[?]?` variable.
+
+## Typing: the checks a class gets once its members are known
+
+Overriding, erasure collisions, unimplemented abstract methods, conflicting interface
+defaults and unreachable `catch` clauses are checked by Onion code:
+`src/main/onion-late/onion/compiler/typing/OnionDuplicationChecks.on` (E0037, E0039, E0067,
+E0068, E0083, E0104, E0116, W0030). `-Donion.duplicationchecks=scala` forces the Scala
+stand-in, `DuplicationChecks`. The Onion code reaches the typing in progress through
+`DuplicationHost`, a small Scala class.
+
+`-Donion.standins=check` now compares every error and warning in full (position, code and
+text), not only the error codes. That found three differences, none from a port: the
+order of two tied overloads depended on what the same process had compiled before. Both
+places now break the tie in a fixed order.
+
+| Check | Result |
+|---|---|
+| Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+## What the build runs
+
+The code that runs a program's predicates and replays is written in Onion:
+`src/main/onion-late/onion/compiler/verification/OnionBuildRunning.on`.
+
+| Part | What it does |
+|---|---|
+| Predicates | finds each `static def p(...): Boolean ensures result`, runs it once or on every sample, and says why it failed (E0113) |
+| History replay | sets the fields to the solver's counterexample, calls the method, and checks the history (E0112) |
+| Shape round-trip | `parse(print(v))` for each sample a `Shape` can print (E0114) |
+
+`-Donion.buildrunning=scala` forces the Scala stand-ins (the bodies of `ClosedPredicatePhase`,
+`HistoryReproPhase` and `ShapeContractPhase`). What may run, and how long the build waits,
+stays in Scala (`BuildRun`): it asks the effect inference, which is not ported yet.
+
+The choice is made on the compiling thread, before the run starts its own thread, so a
+compilation with the stand-ins never runs the Onion code there.
+
+| Check | Result |
+|---|---|
+| Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+| Same finding, message included | under `-Donion.standins=check` each finding is also held to the stand-in's |
+
+## Semantic error messages
+
+The text of every semantic error is written in Onion:
+`src/main/onion-late/onion/compiler/OnionSemanticMessages.on`. That is the message for each
+error code, filled from the items its report site passes, and the hint lines under it:
+"did you mean", the signatures of the same-named methods, the null-safety advice, the
+library class a bare call belongs to, and the rest.
+
+- About 90 errors share one table: a message key and how each argument is read from the
+  items (`s1` a string, `t0` a type, `T2` a type list, ...).
+- The errors with their own hints (`E0000`, `E0002`, `E0003`, `E0005`, `E0006`, `E0021`, ...)
+  have their own functions.
+- `SemanticErrorReporter` keeps the bookkeeping: the list of errors, duplicates, the cap,
+  the class and method being compiled. Its `standInMessage` is the Scala stand-in;
+  `-Donion.messages=scala` forces it.
+
+| Check | Result |
+|---|---|
+| Same class files, error codes and messages as the stand-in | the whole suite with `-Donion.standins=check` |
+
+One gap met: on a value typed `Object` (not `Object?`), Onion's `==` calls `equals`, so
+`items[2] == "write"` throws when the item is null. The messages compare items through
+`java.util.Objects::equals`.

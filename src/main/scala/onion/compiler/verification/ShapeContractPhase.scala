@@ -39,6 +39,8 @@ final class ShapeContractPhase(config: CompilerConfig) extends CompilerPhase[Seq
     val errors = ArrayBuffer.empty[CompileError]
     val warnings = ArrayBuffer.empty[CompileWarning]
     val build = new BuildRun(config, ctx.debugArtifacts.typedClasses.getOrElse(Nil))
+    // Chosen here, on the compiling thread: the round-trip runs on a thread of its own.
+    running = BuildRunning.inOnion
     try {
       for (cc <- classes) {
         val clazz = try Some(Class.forName(cc.className, false, loader)) catch { case _: Throwable => None }
@@ -51,11 +53,21 @@ final class ShapeContractPhase(config: CompilerConfig) extends CompilerPhase[Seq
     classes
   }
 
+  private var running: BuildRunning = null
+
   private def isConcreteShape(c: Class[?]): Boolean =
+    if (running != null) BuildRunning.checked(running.isConcreteShape(c, ShapeName), standInIsConcreteShape(c), s"whether ${c.getName} is a shape")
+    else standInIsConcreteShape(c)
+
+  private def standInIsConcreteShape(c: Class[?]): Boolean =
     !c.isInterface && !Modifier.isAbstract(c.getModifiers) && c.getInterfaces.exists(_.getName == ShapeName)
 
   /** The `T` of `Shape<T>` as the class declares it, or none when it is not a plain class. */
   private def valueType(c: Class[?]): Option[Class[?]] =
+    if (running != null) BuildRunning.checked(Option(running.valueType(c, ShapeName)), standInValueType(c), s"the value type of ${c.getName}")
+    else standInValueType(c)
+
+  private def standInValueType(c: Class[?]): Option[Class[?]] =
     c.getGenericInterfaces.collectFirst {
       case p: ParameterizedType if p.getRawType.getTypeName == ShapeName => p.getActualTypeArguments.head
     }.collect { case k: Class[?] => k }
@@ -75,7 +87,11 @@ final class ShapeContractPhase(config: CompilerConfig) extends CompilerPhase[Seq
     }
     // A run that does not finish in time is given up on, so a looping `parse` cannot hang the build.
     // The run only computes its finding; it is recorded here, so a run given up on adds nothing later.
-    build.timed(loader)(runRoundTrip(c, tpe, loader)) match {
+    val inOnion = running
+    build.timed(loader)(
+      if (inOnion == null) runRoundTrip(c, tpe, loader)
+      else BuildRunning.checked(inOnion.runRoundTrip(c, tpe, ShapeName, entry.canPrint, entry.printable, entry.print, entry.parse,
+        config.contractSamples, config.contractSeed).toOption, runRoundTrip(c, tpe, loader), s"the round-trip of ${c.getName}")) match {
       case None =>
         warnings += CompileWarning(file, null, WarningCategory.PredicateNotRun,
           Message("warning.shapeNotRun.timeout", Array[Any](simple, config.contractTimeoutMillis.toString)))

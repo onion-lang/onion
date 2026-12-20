@@ -59,6 +59,11 @@ class TailCallOptimization(config: CompilerConfig)
     source: Seq[ClassDefinition],
     environment: OptimizationEnvironment
   ): Seq[ClassDefinition] = {
+    if (TailCallOptimization.inOnion) {
+      import scala.jdk.CollectionConverters._
+      TailCallOptimization.create(config).optimize(source.asJava)
+      return source
+    }
     source.foreach { classDef =>
       val mutualMembers = mutualRecursionMembers(classDef)
       classDef.methods.foreach {
@@ -801,6 +806,31 @@ class TailCallOptimization(config: CompilerConfig)
 }
 
 object TailCallOptimization {
+  // The phase is written in Onion (`OnionTailCallOptimization`, a late source, loaded by
+  // name). This class stands in for it in a compiler built without it, and with
+  // `-Donion.tco=scala`.
+  private val implementation: Option[java.lang.reflect.Constructor[?]] =
+    try Some(Class.forName("onion.compiler.optimization.OnionTailCallOptimization").getConstructor(classOf[CompilerConfig]))
+    catch { case _: ClassNotFoundException => None }
+
+  /** Whether the phase written in Onion is on the classpath; false only in the build step that compiles it. */
+  def isAvailable: Boolean = implementation.isDefined
+
+  private def inOnion: Boolean =
+    isAvailable && !standInOnThisThread.get() && System.getProperty("onion.tco", "onion") != "scala"
+
+  private val standInOnThisThread: ThreadLocal[java.lang.Boolean] = ThreadLocal.withInitial(() => java.lang.Boolean.FALSE)
+
+  /** Runs `body` with the Scala stand-in doing this thread's tail call optimization; for the parity spec. */
+  def withStandIn[A](body: => A): A = {
+    standInOnThisThread.set(java.lang.Boolean.TRUE)
+    try body finally standInOnThisThread.set(java.lang.Boolean.FALSE)
+  }
+
+  private def create(config: CompilerConfig): ClassOptimizer =
+    try implementation.get.newInstance(config).asInstanceOf[ClassOptimizer]
+    catch { case e: java.lang.reflect.InvocationTargetException => throw e.getCause }
+
   /** A method of a `final` class or a record has no subclass to override it (#3256). */
   def ownerCannotBeExtended(method: TypedAST.MethodDefinition): Boolean =
     method.classType match {

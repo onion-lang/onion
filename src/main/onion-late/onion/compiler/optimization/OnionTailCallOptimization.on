@@ -1,0 +1,614 @@
+module onion.compiler.optimization
+
+import {
+  java.util.ArrayList
+  onion.compiler.AST
+  onion.compiler.CompilerConfig
+  onion.compiler.Location
+  onion.compiler.Modifier
+  onion.compiler.TypedAST
+}
+
+/**
+ * Tail call optimization, written in Onion: a method that calls itself in tail position
+ * becomes a loop, so deep recursion does not grow the call stack.
+ *
+ *   def factorial(n: Int, acc: Int): Int {
+ *     if n <= 1 { return acc }
+ *     return factorial(n - 1, n * acc)
+ *   }
+ *
+ * becomes `while true { if n <= 1 { return acc }; t0 = n - 1; t1 = n * acc; n = t0; acc = t1 }`.
+ *
+ * It rewrites the same methods the same way as `TailCallOptimization`, the Scala phase it
+ * replaces, which stays as the stand-in for a compiler built without this class
+ * (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionTailCallOptimization conforms ClassOptimizer {
+  val config: CompilerConfig
+
+  /** A statement with its branch-final `result = v` turned into `return v`, and whether every path returns. */
+  record Sunk(statement: TypedAST.ActionStatement, returns: Boolean)
+
+public:
+  def this(config: CompilerConfig) {
+    this.config = config
+  }
+
+  def optimize(classes: List[TypedAST.ClassDefinition]): void {
+    foreach classDef in classes {
+      val mutualMembers = Glue::mutualRecursionMembers(classDef)
+      foreach m in Glue::methods(classDef) {
+        if m is TypedAST.MethodDefinition {
+          val methodDef = m as TypedAST.MethodDefinition
+          if isTailRecursive(methodDef, mutualMembers) {
+            trace("[TCO] Optimizing tail-recursive method: " + classDef.name() + "." + methodDef.name())
+            optimizeMethod(methodDef)
+          }
+        }
+      }
+    }
+  }
+
+private:
+  def trace(message: String): void {
+    if config.verbose() { System::err.println(message) }
+  }
+
+  def isTailRecursive(method: TypedAST.MethodDefinition, mutualMembers: List[TypedAST.MethodDefinition]): Boolean {
+    val block = method.getBlock()
+    if block == null || block.statements().length == 0 { return false }
+    // Only a method that cannot be overridden: a self-call is then never dispatched to a
+    // subclass. A loop in an overridable method would change which body runs.
+    if !isOptimizable(method) {
+      trace("[TCO] Skipping overridable method: " + nameOf(method.classType()) + "." + method.name())
+      return false
+    }
+    // A @TailRecursive method in a mutual-recursion cycle belongs to the next pass.
+    foreach member in mutualMembers {
+      if member === method {
+        trace("[TCO] Skipping @TailRecursive annotated method: " + nameOf(method.classType()) + "." + method.name())
+        return false
+      }
+    }
+    val hasTailCall = containsTailCall(block.statements(), method)
+    trace("[TCO] Method " + nameOf(method.classType()) + "." + method.name() + ": hasTailCall=" + hasTailCall)
+    return hasTailCall
+  }
+
+  /** Private, static or final, or a method of a class nothing can extend. */
+  static def isOptimizable(method: TypedAST.MethodDefinition): Boolean {
+    val m = method.modifier()
+    return (m & AST::M_PRIVATE()) != 0 || (m & AST::M_STATIC()) != 0 || (m & AST::M_FINAL()) != 0 ||
+      TailCallOptimization::ownerCannotBeExtended(method)
+  }
+
+  def containsTailCall(stmts: TypedAST.ActionStatement[], method: TypedAST.MethodDefinition): Boolean {
+    for var i: Int = 0; i < stmts.length; i++ {
+      val stmt = stmts[i]
+      var found = false
+      if stmt is TypedAST.Return {
+        val term = (stmt as TypedAST.Return).term()
+        found = term != null && isSelfCall(term, method)
+      } else if stmt is TypedAST.GuardedBody {
+        val statements = (stmt as TypedAST.GuardedBody).statements()
+        found = checkStatementForTailCall(statements[statements.length - 1], method)
+      } else if stmt is TypedAST.StatementBlock {
+        found = blockHasTailCall(stmt as TypedAST.StatementBlock, method)
+      } else if stmt is TypedAST.IfStatement {
+        val ifStmt = stmt as TypedAST.IfStatement
+        found = checkStatementForTailCall(ifStmt.thenStatement(), method) ||
+          (ifStmt.elseStatement() != null && checkStatementForTailCall(ifStmt.elseStatement(), method))
+      } else {
+        val inner = statementForm(stmt)
+        found = inner != null && statementHasTailCall(inner, method)
+      }
+      if found { return true }
+    }
+    return false
+  }
+
+  /**
+   * A tail call in statement position, counted exactly as transformStatement rewrites it:
+   * a `return f(..)` reached through blocks, `if`s and select statements. A bare `f(..)`
+   * whose value is discarded is not one; counting it wrapped the method in a loop that
+   * never rewrote the call, so the method never returned (#2405).
+   */
+  def statementHasTailCall(stmt: TypedAST.ActionStatement, method: TypedAST.MethodDefinition): Boolean {
+    if stmt is TypedAST.Return {
+      val term = (stmt as TypedAST.Return).term()
+      return term != null && isSelfCall(term, method)
+    }
+    val inner = statementForm(stmt)
+    if inner != null { return statementHasTailCall(inner, method) }
+    if stmt is TypedAST.StatementBlock {
+      val statements = (stmt as TypedAST.StatementBlock).statements()
+      for var i: Int = 0; i < statements.length; i++ {
+        if statementHasTailCall(statements[i], method) { return true }
+      }
+      return false
+    }
+    if stmt is TypedAST.IfStatement {
+      val ifStmt = stmt as TypedAST.IfStatement
+      return statementHasTailCall(ifStmt.thenStatement(), method) ||
+        (ifStmt.elseStatement() != null && statementHasTailCall(ifStmt.elseStatement(), method))
+    }
+    return false
+  }
+
+  /**
+   * A `select` in statement position is typed as an expression statement around its
+   * lowered statement, or, when a case yields a value, around `{ <that statement>; result }`
+   * whose value is discarded. Its cases' `return f(..)` are tail calls like an `if`
+   * statement's (#2405). Null for any other statement.
+   */
+  static def statementForm(stmt: TypedAST.ActionStatement): TypedAST.ActionStatement? {
+    if !(stmt is TypedAST.ExpressionActionStatement) { return null }
+    val term = (stmt as TypedAST.ExpressionActionStatement).term()
+    if term is TypedAST.StatementTerm { return (term as TypedAST.StatementTerm).statement() }
+    if !(term is TypedAST.Begin) { return null }
+    val begin = term as TypedAST.Begin
+    val terms = begin.terms()
+    if terms.length == 2 && terms[1] is TypedAST.ResultRefLocal {
+      if terms[0] is TypedAST.StatementTerm { return (terms[0] as TypedAST.StatementTerm).statement() }
+      return null
+    }
+    // A case body of several statements (`val m = n - 1` then `return f(m)`) is a
+    // sequence of statement terms whose value is discarded.
+    if terms.length == 0 { return null }
+    val statements = new ArrayList[TypedAST.ActionStatement]()
+    for var i: Int = 0; i < terms.length; i++ {
+      if !(terms[i] is TypedAST.StatementTerm) { return null }
+      statements.add((terms[i] as TypedAST.StatementTerm).statement())
+    }
+    return new TypedAST.StatementBlock(begin.location(), Glue::seq(statements))
+  }
+
+  /**
+   * A block has a tail call when a nested statement does, or when it ends in `result = f(..)`:
+   * the body of a `select` case with bindings is such a block (#2350).
+   */
+  def blockHasTailCall(block: TypedAST.StatementBlock, method: TypedAST.MethodDefinition): Boolean {
+    val statements = block.statements()
+    if containsTailCall(statements, method) { return true }
+    if statements.length == 0 { return false }
+    val last = statements[statements.length - 1]
+    return last is TypedAST.ExpressionActionStatement &&
+      (last as TypedAST.ExpressionActionStatement).term() is TypedAST.SetLocal &&
+      checkStatementForTailCall(last, method)
+  }
+
+  def checkStatementForTailCall(stmt: TypedAST.ActionStatement, method: TypedAST.MethodDefinition): Boolean {
+    if stmt is TypedAST.Return {
+      val term = (stmt as TypedAST.Return).term()
+      return term != null && isSelfCall(term, method)
+    }
+    if stmt is TypedAST.GuardedBody {
+      val statements = (stmt as TypedAST.GuardedBody).statements()
+      return checkStatementForTailCall(statements[statements.length - 1], method)
+    }
+    if stmt is TypedAST.StatementBlock { return blockHasTailCall(stmt as TypedAST.StatementBlock, method) }
+    if stmt is TypedAST.IfStatement {
+      val ifStmt = stmt as TypedAST.IfStatement
+      val thenResult = checkStatementForTailCall(ifStmt.thenStatement(), method)
+      val elseResult = ifStmt.elseStatement() != null && checkStatementForTailCall(ifStmt.elseStatement(), method)
+      return thenResult || elseResult
+    }
+    if stmt is TypedAST.ExpressionActionStatement {
+      return isSelfCall((stmt as TypedAST.ExpressionActionStatement).term(), method)
+    }
+    return false
+  }
+
+  /**
+   * A guarded method `m` runs its body as `m$body` (RFC #2557). A call to `m` from inside
+   * `m$body` is a self-call: it becomes the loop, so the guard is entered once, from outside.
+   */
+  static def namesSelf(target: String, own: String): Boolean = target == own || own == target + "$" + "body"
+
+  def isSelfCall(term: TypedAST.Term, method: TypedAST.MethodDefinition): Boolean {
+    if term is TypedAST.Call {
+      val call = term as TypedAST.Call
+      // `: Int = if c { boxed } else { f(..) }`: the whole `if` is unboxed (#2406)
+      val join = unboxedJoin(call)
+      if join != null { return checkStatementForTailCall(join, method) }
+      if !(call.method() is TypedAST.MethodDefinition) { return false }
+      val targetMethod = call.method() as TypedAST.MethodDefinition
+      // The receiver must be `this`: the same method on another instance
+      // (`next.sumAcc(...)`) is not self-recursion.
+      return call.target() is TypedAST.This &&
+        namesSelf(targetMethod.name(), method.name()) &&
+        nameOf(targetMethod.classType()) == nameOf(method.classType()) &&
+        argumentTypesMatch(targetMethod.arguments(), method.arguments())
+    }
+    if term is TypedAST.CallStatic {
+      val call = term as TypedAST.CallStatic
+      if !(call.method() is TypedAST.MethodDefinition) { return false }
+      val targetMethod = call.method() as TypedAST.MethodDefinition
+      return namesSelf(targetMethod.name(), method.name()) &&
+        nameOf(call.target()) == nameOf(method.classType()) &&
+        argumentTypesMatch(targetMethod.arguments(), method.arguments())
+    }
+    // An if-else expression, wrapped in a statement term
+    if term is TypedAST.StatementTerm { return checkStatementForTailCall((term as TypedAST.StatementTerm).statement(), method) }
+    if term is TypedAST.Begin {
+      // An if-else expression may be in any position
+      val terms = (term as TypedAST.Begin).terms()
+      for var i: Int = 0; i < terms.length; i++ {
+        if isSelfCall(terms[i], method) { return true }
+      }
+      return false
+    }
+    if term is TypedAST.SetLocal { return isSelfCall((term as TypedAST.SetLocal).value(), method) }
+    return false
+  }
+
+  // `ClassType` and `ObjectType` are Scala traits that extend the class `Type`; the JVM
+  // sees interfaces with no tie to it, so the type's own members need this cast.
+  static def asType(objectType: TypedAST.ObjectType): TypedAST.Type = objectType as TypedAST.Type
+  static def nameOf(objectType: TypedAST.ObjectType): String = asType(objectType).name()
+
+  static def argumentTypesMatch(args1: TypedAST.Type[], args2: TypedAST.Type[]): Boolean {
+    if args1.length != args2.length { return false }
+    for var i: Int = 0; i < args1.length; i++ {
+      if args1[i].name() != args2[i].name() { return false }
+    }
+    return true
+  }
+
+  // ---- the highest local slot a body uses ----
+
+  static def maxInTerms(ts: TypedAST.Term[]): Int {
+    var max = -1
+    for var i: Int = 0; i < ts.length; i++ { max = Math::max(max, maxInTerm(ts[i])) }
+    return max
+  }
+
+  static def maxInTerm(t: TypedAST.Term): Int {
+    if t is TypedAST.RefLocal { return (t as TypedAST.RefLocal).index() }
+    if t is TypedAST.SetLocal { val set = t as TypedAST.SetLocal; return Math::max(set.index(), maxInTerm(set.value())) }
+    if t is TypedAST.Call { val call = t as TypedAST.Call; return Math::max(maxInTerm(call.target()), maxInTerms(call.parameters())) }
+    if t is TypedAST.CallStatic { return maxInTerms((t as TypedAST.CallStatic).parameters()) }
+    if t is TypedAST.SafeCall { val call = t as TypedAST.SafeCall; return Math::max(maxInTerm(call.target()), maxInTerms(call.parameters())) }
+    if t is TypedAST.SafeStaticExtensionCall {
+      val call = t as TypedAST.SafeStaticExtensionCall
+      return Math::max(maxInTerm(call.target()), maxInTerms(call.parameters()))
+    }
+    if t is TypedAST.CallSuper { return maxInTerms((t as TypedAST.CallSuper).params()) }
+    if t is TypedAST.BinaryTerm { val bin = t as TypedAST.BinaryTerm; return Math::max(maxInTerm(bin.lhs()), maxInTerm(bin.rhs())) }
+    if t is TypedAST.UnaryTerm { return maxInTerm((t as TypedAST.UnaryTerm).operand()) }
+    if t is TypedAST.Begin { return maxInTerms((t as TypedAST.Begin).terms()) }
+    if t is TypedAST.StatementTerm { return maxInStatement((t as TypedAST.StatementTerm).statement()) }
+    if t is TypedAST.AsInstanceOf { return maxInTerm((t as TypedAST.AsInstanceOf).target()) }
+    if t is TypedAST.RefArray { val r = t as TypedAST.RefArray; return Math::max(maxInTerm(r.target()), maxInTerm(r.index())) }
+    if t is TypedAST.SafeRefArray { val r = t as TypedAST.SafeRefArray; return Math::max(maxInTerm(r.target()), maxInTerm(r.index())) }
+    if t is TypedAST.SetArray {
+      val s = t as TypedAST.SetArray
+      return Math::max(maxInTerm(s.target()), Math::max(maxInTerm(s.index()), maxInTerm(s.value())))
+    }
+    if t is TypedAST.RefField { return maxInTerm((t as TypedAST.RefField).target()) }
+    if t is TypedAST.SafeFieldAccess { return maxInTerm((t as TypedAST.SafeFieldAccess).target()) }
+    if t is TypedAST.SetField { val s = t as TypedAST.SetField; return Math::max(maxInTerm(s.target()), maxInTerm(s.value())) }
+    if t is TypedAST.ArrayLength { return maxInTerm((t as TypedAST.ArrayLength).target()) }
+    if t is TypedAST.InstanceOf { return maxInTerm((t as TypedAST.InstanceOf).target()) }
+    if t is TypedAST.NonNullAssert { return maxInTerm((t as TypedAST.NonNullAssert).target()) }
+    if t is TypedAST.NewObject { return maxInTerms((t as TypedAST.NewObject).parameters()) }
+    if t is TypedAST.NewArray { return maxInTerms((t as TypedAST.NewArray).parameters()) }
+    if t is TypedAST.NewArrayWithValues { return maxInTerms((t as TypedAST.NewArrayWithValues).values()) }
+    if t is TypedAST.ListLiteral { return maxInTerms((t as TypedAST.ListLiteral).elements()) }
+    if t is TypedAST.MapLiteral { val m = t as TypedAST.MapLiteral; return Math::max(maxInTerms(m.keys()), maxInTerms(m.values())) }
+    return -1
+  }
+
+  static def maxInStatements(statements: TypedAST.ActionStatement[]): Int {
+    var max = -1
+    for var i: Int = 0; i < statements.length; i++ { max = Math::max(max, maxInStatement(statements[i])) }
+    return max
+  }
+
+  static def maxInStatement(s: TypedAST.ActionStatement): Int {
+    if s is TypedAST.Return {
+      val term = (s as TypedAST.Return).term()
+      return if term != null { maxInTerm(term) } else { -1 }
+    }
+    if s is TypedAST.StatementBlock { return maxInStatements((s as TypedAST.StatementBlock).statements()) }
+    if s is TypedAST.IfStatement {
+      val ifStmt = s as TypedAST.IfStatement
+      val maxElse = if ifStmt.elseStatement() != null { maxInStatement(ifStmt.elseStatement()) } else { -1 }
+      return Math::max(maxInTerm(ifStmt.condition()), Math::max(maxInStatement(ifStmt.thenStatement()), maxElse))
+    }
+    if s is TypedAST.ConditionalLoop {
+      val loop = s as TypedAST.ConditionalLoop
+      val maxUpdate = if loop.update() != null { maxInStatement(loop.update()) } else { -1 }
+      return Math::max(maxInTerm(loop.condition()), Math::max(maxInStatement(loop.stmt()), maxUpdate))
+    }
+    if s is TypedAST.ExpressionActionStatement { return maxInTerm((s as TypedAST.ExpressionActionStatement).term()) }
+    return -1
+  }
+
+  // ---- the rewrite ----
+
+  /** Turns a tail-recursive method into a loop. */
+  def optimizeMethod(method: TypedAST.MethodDefinition): void {
+    val block = method.getBlock()
+    val paramTypes = method.arguments()
+    val paramCount = paramTypes.length
+    // A tail call stores the new arguments straight into the parameters' own slots, so
+    // every existing read of a parameter (inside `try`, a lambda's capture, any node)
+    // sees the current iteration's value without being rewritten (#2329).
+    //
+    // With two or more parameters the new arguments are first evaluated into temps, so
+    // each one still sees the old parameter values (`f(n - 1, n * acc)`). The temps come
+    // after every local already in the method's frame. A top-level function may have no
+    // frame; then the body is scanned.
+    var maxLocalIndex = Glue::maxFrameIndex(method)
+    if maxLocalIndex < 0 { maxLocalIndex = Math::max(maxInStatements(block.statements()), paramCount - 1) }
+    val tempVarOffset = maxLocalIndex + 1
+    if paramCount >= 2 { Glue::setTcoLoopVars(method, tempVarOffset) }
+
+    val transformed = new ArrayList[TypedAST.ActionStatement]()
+    val statements = block.statements()
+    for var i: Int = 0; i < statements.length; i++ {
+      transformed.add(transformStatement(statements[i], method, paramTypes, tempVarOffset))
+    }
+    // The type checker's default `return` at the end is unreachable after a tail call.
+    if transformed.size > 1 && transformed[transformed.size - 1] is TypedAST.Return { transformed.remove(transformed.size - 1) }
+
+    val loopBody = new TypedAST.StatementBlock(null, Glue::seq(transformed))
+    val loop = new TypedAST.ConditionalLoop(new TypedAST.BoolValue(null, true), loopBody)
+    val whole = new ArrayList[TypedAST.ActionStatement]()
+    whole.add(loop)
+    method.setBlock(new TypedAST.StatementBlock(null, Glue::seq(whole)))
+  }
+
+  /** One statement, with its tail calls replaced. */
+  def transformStatement(stmt: TypedAST.ActionStatement, method: TypedAST.MethodDefinition,
+                         paramTypes: TypedAST.Type[], tempVarOffset: Int): TypedAST.ActionStatement {
+    if stmt is TypedAST.Return && (stmt as TypedAST.Return).term() != null && isSelfCall((stmt as TypedAST.Return).term(), method) {
+      val term = (stmt as TypedAST.Return).term()
+      if term is TypedAST.Begin && (term as TypedAST.Begin).terms().length > 0 {
+        // Only a Begin's last term is in tail position: `return { t1; ...; tn }` becomes
+        // `t1; ...; return tn`. A self call in an earlier term stays a call.
+        return transformStatement(sinkReturnIntoBegin(term as TypedAST.Begin), method, paramTypes, tempVarOffset)
+      }
+      if term is TypedAST.Call {
+        val join = unboxedJoin(term as TypedAST.Call)
+        if join != null { return transformStatement(join, method, paramTypes, tempVarOffset) }
+      }
+      if term is TypedAST.StatementTerm && (term as TypedAST.StatementTerm).statement() is TypedAST.IfStatement {
+        // An explicit return of an `if` expression: both branches
+        return transformIf((term as TypedAST.StatementTerm).statement() as TypedAST.IfStatement, method, paramTypes, tempVarOffset)
+      }
+      val replaced = transformTailCall(term, paramTypes, tempVarOffset)
+      return if replaced != null { replaced } else { stmt }
+    }
+    if stmt is TypedAST.StatementBlock {
+      val block = stmt as TypedAST.StatementBlock
+      val statements = block.statements()
+      val transformed = new ArrayList[TypedAST.ActionStatement]()
+      for var i: Int = 0; i < statements.length; i++ {
+        transformed.add(transformStatement(statements[i], method, paramTypes, tempVarOffset))
+      }
+      return new TypedAST.StatementBlock(block.location(), Glue::seq(transformed))
+    }
+    if stmt is TypedAST.IfStatement { return transformIf(stmt as TypedAST.IfStatement, method, paramTypes, tempVarOffset) }
+    val inner = statementForm(stmt)
+    if inner != null {
+      val exprStmt = stmt as TypedAST.ExpressionActionStatement
+      val term = exprStmt.term()
+      val termType: TypedAST.Type =
+        if term is TypedAST.StatementTerm { (term as TypedAST.StatementTerm).termType() } else { TypedAST.BasicType::VOID() }
+      return new TypedAST.ExpressionActionStatement(exprStmt.location(),
+        new TypedAST.StatementTerm(term.location(), transformStatement(inner, method, paramTypes, tempVarOffset), termType))
+    }
+    // Any other statement stays. In particular `val r = self(args)` is never a tail
+    // call: its result is used by what follows.
+    return stmt
+  }
+
+  def transformIf(ifStmt: TypedAST.IfStatement, method: TypedAST.MethodDefinition,
+                  paramTypes: TypedAST.Type[], tempVarOffset: Int): TypedAST.ActionStatement {
+    val transformedThen = transformStatement(ifStmt.thenStatement(), method, paramTypes, tempVarOffset)
+    if ifStmt.elseStatement() == null {
+      return new TypedAST.IfStatement(ifStmt.location(), ifStmt.condition(), transformedThen, null)
+    }
+    return new TypedAST.IfStatement(ifStmt.location(), ifStmt.condition(), transformedThen,
+      transformStatement(ifStmt.elseStatement(), method, paramTypes, tempVarOffset))
+  }
+
+  static def asStatement(t: TypedAST.Term): TypedAST.ActionStatement =
+    if t is TypedAST.StatementTerm { (t as TypedAST.StatementTerm).statement() } else { new TypedAST.ExpressionActionStatement(t.location(), t) }
+
+  /**
+   * `return { t1; ...; tn }` as `t1; ...; return tn`. An if/select expression's value is
+   * typed as `{ <branches assign tmp>; tmp }`; there the return is sunk into each branch
+   * instead, so a self call at a branch's end becomes a tail call (#2330).
+   */
+  def sinkReturnIntoBegin(begin: TypedAST.Begin): TypedAST.ActionStatement {
+    val terms = begin.terms()
+    val n = terms.length
+    val statements = new ArrayList[TypedAST.ActionStatement]()
+    if n >= 2 && terms[n - 2] is TypedAST.StatementTerm && terms[n - 1] is TypedAST.ResultRefLocal {
+      val result = terms[n - 1] as TypedAST.ResultRefLocal
+      for var i: Int = 0; i < n - 2; i++ { statements.add(asStatement(terms[i])) }
+      val sunk = sinkReturn((terms[n - 2] as TypedAST.StatementTerm).statement(), result, null)
+      statements.add(sunk.statement())
+      if !sunk.returns() { statements.add(new TypedAST.Return(null, result)) }
+    } else {
+      for var i: Int = 0; i < n - 1; i++ { statements.add(asStatement(terms[i])) }
+      statements.add(new TypedAST.Return(null, terms[n - 1]))
+    }
+    return new TypedAST.StatementBlock(begin.location(), Glue::seq(statements))
+  }
+
+  /** Whether `owner` is the `java.lang` box class of the primitive `primitive`. */
+  static def isBoxClassOf(owner: TypedAST.Type, primitive: TypedAST.Type): Boolean {
+    val ownerName = owner.name()
+    if !(owner is TypedAST.ClassType) || !(primitive is TypedAST.BasicType) { return false }
+    val boxed: String? = Glue::boxedClassName(primitive as TypedAST.BasicType)
+    return boxed != null && boxed == ownerName
+  }
+
+  static def isUnboxMethodName(name: String): Boolean =
+    name == "booleanValue" || name == "byteValue" || name == "shortValue" || name == "charValue" ||
+      name == "intValue" || name == "longValue" || name == "floatValue" || name == "doubleValue"
+
+  /** `x.intValue()` (and the other primitive unboxings) on the `java.lang` box of the result. */
+  static def isUnboxCall(call: TypedAST.Call): Boolean =
+    call.parameters().length == 0 && isUnboxMethodName(call.method().name()) &&
+      isBoxClassOf(asType(call.method().affiliation()), call.`type`()) &&
+      isBoxClassOf(call.target().`type`(), call.`type`())
+
+  /** `Integer.valueOf(i)` (and the other boxings), the box of `primitive`; never a user method. */
+  static def isBoxCall(term: TypedAST.Term, primitive: TypedAST.Type): Boolean {
+    if !(term is TypedAST.CallStatic) { return false }
+    val box = term as TypedAST.CallStatic
+    return box.method().name() == "valueOf" && box.parameters().length == 1 &&
+      box.parameters()[0].`type`() == primitive && isBoxClassOf(asType(box.method().affiliation()), primitive)
+  }
+
+  /**
+   * `return unbox({ <branches assign tmp>; tmp })`, the shape of an if/select expression
+   * whose boxed join is unboxed to the method's primitive result, as `return`s sunk into
+   * the branches: `tmp = v` becomes `return unbox(v)`, and `tmp = box(f(..))` becomes
+   * `return f(..)`, a tail call (#2406). Null for any other shape.
+   */
+  def unboxedJoin(call: TypedAST.Call): TypedAST.ActionStatement? {
+    if !isUnboxCall(call) { return null }
+    if !(call.target() is TypedAST.Begin) { return null }
+    val begin = call.target() as TypedAST.Begin
+    val terms = begin.terms()
+    val n = terms.length
+    if !(n >= 2 && terms[n - 2] is TypedAST.StatementTerm && terms[n - 1] is TypedAST.ResultRefLocal) { return null }
+    val result = terms[n - 1] as TypedAST.ResultRefLocal
+    val sunk = sinkReturn((terms[n - 2] as TypedAST.StatementTerm).statement(), result, call)
+    val statements = new ArrayList[TypedAST.ActionStatement]()
+    for var i: Int = 0; i < n - 2; i++ { statements.add(asStatement(terms[i])) }
+    statements.add(sunk.statement())
+    if !sunk.returns() {
+      statements.add(new TypedAST.Return(null, new TypedAST.Call(call.location(), result, call.method(), new TypedAST.Term[0])))
+    }
+    return new TypedAST.StatementBlock(begin.location(), Glue::seq(statements))
+  }
+
+  /** The value a sunk return returns: itself, or unboxed as `unbox` (an unboxing call) does. */
+  static def returned(value: TypedAST.Term, unbox: TypedAST.Call?): TypedAST.Term {
+    if unbox == null { return value }
+    if isBoxCall(value, unbox.`type`()) { return (value as TypedAST.CallStatic).parameters()[0] }
+    return new TypedAST.Call(value.location(), value, unbox.method(), new TypedAST.Term[0])
+  }
+
+  /**
+   * Rewrites a branch's final `result = value` into `return value`. Answers the new
+   * statement and whether every path through it now returns (or throws); a path that
+   * does not falls through to the caller's `return result`.
+   */
+  def sinkReturn(stmt: TypedAST.ActionStatement, result: TypedAST.RefLocal, unbox: TypedAST.Call?): Sunk {
+    if stmt is TypedAST.ExpressionActionStatement {
+      val exprStmt = stmt as TypedAST.ExpressionActionStatement
+      if exprStmt.term() is TypedAST.SetLocal {
+        val set = exprStmt.term() as TypedAST.SetLocal
+        if set.frame() == result.frame() && set.index() == result.index() {
+          return new Sunk(new TypedAST.Return(exprStmt.location(), returned(set.value(), unbox)), true)
+        }
+      }
+      return new Sunk(stmt, false)
+    }
+    if stmt is TypedAST.GuardedCaseBlock {
+      // statements: taken = false; the case; if (!taken) rest. Sinking into the case is
+      // safe: once it ran, nothing after it does. Not claiming "always returns" keeps the
+      // caller's trailing `return result`, which is harmless.
+      val guarded = stmt as TypedAST.GuardedCaseBlock
+      val parts = guarded.statements()
+      val three = new ArrayList[TypedAST.ActionStatement]()
+      three.add(parts[0])
+      three.add(sinkReturn(parts[1], result, unbox).statement())
+      three.add(sinkReturn(parts[2], result, unbox).statement())
+      return new Sunk(new TypedAST.GuardedCaseBlock(guarded.location(), Glue::seq(three)), false)
+    }
+    if stmt is TypedAST.StatementBlock && (stmt as TypedAST.StatementBlock).statements().length > 0 {
+      val block = stmt as TypedAST.StatementBlock
+      val statements = block.statements()
+      val last = sinkReturn(statements[statements.length - 1], result, unbox)
+      val rebuilt = new ArrayList[TypedAST.ActionStatement]()
+      for var i: Int = 0; i < statements.length - 1; i++ { rebuilt.add(statements[i]) }
+      rebuilt.add(last.statement())
+      return new Sunk(new TypedAST.StatementBlock(block.location(), Glue::seq(rebuilt)), last.returns())
+    }
+    if stmt is TypedAST.IfStatement {
+      val ifStmt = stmt as TypedAST.IfStatement
+      val thenSunk = sinkReturn(ifStmt.thenStatement(), result, unbox)
+      if ifStmt.elseStatement() == null {
+        return new Sunk(new TypedAST.IfStatement(ifStmt.location(), ifStmt.condition(), thenSunk.statement(), null), false)
+      }
+      val elseSunk = sinkReturn(ifStmt.elseStatement(), result, unbox)
+      return new Sunk(new TypedAST.IfStatement(ifStmt.location(), ifStmt.condition(), thenSunk.statement(), elseSunk.statement()),
+        thenSunk.returns() && elseSunk.returns())
+    }
+    return new Sunk(stmt, stmt is TypedAST.Return || stmt is TypedAST.Throw)
+  }
+
+  /** The call a tail-position term makes, through Begin, statement terms and stores; null when there is none. */
+  static def extractCall(t: TypedAST.Term): TypedAST.Term? {
+    if t is TypedAST.Call || t is TypedAST.CallStatic { return t }
+    if t is TypedAST.Begin {
+      // Only the last term is the Begin's value
+      val terms = (t as TypedAST.Begin).terms()
+      return if terms.length == 0 { null } else { extractCall(terms[terms.length - 1]) }
+    }
+    if t is TypedAST.StatementTerm {
+      val statement = (t as TypedAST.StatementTerm).statement()
+      if statement is TypedAST.ExpressionActionStatement { return extractCall((statement as TypedAST.ExpressionActionStatement).term()) }
+      return null
+    }
+    if t is TypedAST.SetLocal { return extractCall((t as TypedAST.SetLocal).value()) }
+    return null
+  }
+
+  /**
+   * A tail call as parameter assignments. For `return method(a1, a2, ...)`:
+   * `t1 = a1; t2 = a2; ...` (every new value sees the old parameters), then
+   * `p1 = t1; p2 = t2; ...`, then `continue`. Null when `term` makes no call.
+   */
+  def transformTailCall(term: TypedAST.Term, paramTypes: TypedAST.Type[], tempVarOffset: Int): TypedAST.ActionStatement? {
+    val actualCall = extractCall(term)
+    if actualCall == null { return null }
+    val callArgs: TypedAST.Term[] =
+      if actualCall is TypedAST.Call { (actualCall as TypedAST.Call).parameters() } else { (actualCall as TypedAST.CallStatic).parameters() }
+    // An omitted defaulted argument is computed by its default method from the new values
+    // of the arguments before it, which the multi-argument path below holds in temps.
+    val newArgs = new TypedAST.Term[callArgs.length]
+    for var i: Int = 0; i < callArgs.length; i++ {
+      val arg = callArgs[i]
+      if arg is TypedAST.DefaultArgument {
+        val d = arg as TypedAST.DefaultArgument
+        val earlier = new TypedAST.Term[i]
+        for var j: Int = 0; j < i; j++ { earlier[j] = new TypedAST.RefLocal(null, 0, tempVarOffset + j, paramTypes[j]) }
+        newArgs[i] =
+          if Modifier::isStatic(d.method().modifier()) { d.invocation(null, earlier) }
+          else { d.invocation(new TypedAST.This(d.method().affiliation()), earlier) }
+      } else {
+        newArgs[i] = arg
+      }
+    }
+
+    // No argument: restart the loop with the current values
+    if newArgs.length == 0 { return new TypedAST.Continue() }
+    val assignments = new ArrayList[TypedAST.ActionStatement]()
+    if newArgs.length == 1 {
+      // One argument: assign the parameter directly
+      assignments.add(new TypedAST.ExpressionActionStatement(null, new TypedAST.SetLocal(null, 0, 0, paramTypes[0], newArgs[0])))
+    } else {
+      for var i: Int = 0; i < newArgs.length; i++ {
+        assignments.add(new TypedAST.ExpressionActionStatement(null,
+          new TypedAST.SetLocal(null, 0, tempVarOffset + i, paramTypes[i], newArgs[i])))
+      }
+      for var i: Int = 0; i < paramTypes.length; i++ {
+        val tempRef = new TypedAST.RefLocal(null, 0, tempVarOffset + i, paramTypes[i])
+        assignments.add(new TypedAST.ExpressionActionStatement(null, new TypedAST.SetLocal(null, 0, i, paramTypes[i], tempRef)))
+      }
+    }
+    assignments.add(new TypedAST.Continue())
+    return new TypedAST.StatementBlock(null, Glue::seq(assignments))
+  }
+}

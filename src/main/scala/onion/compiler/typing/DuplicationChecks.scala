@@ -129,6 +129,12 @@ private[compiler] object DuplicationChecks {
    * A same-named method with another descriptor is a different method and stays legal.
    */
   def checkInterfaceFinalObjectOverrides(typing: Typing, clazz: ClassDefinition, fallback: Location): Unit = {
+    val inOnion = DuplicationCheckers.inOnion
+    if inOnion != null then inOnion.interfaceFinalObjectOverrides(new DuplicationHost(typing), clazz, fallback)
+    else standInCheckInterfaceFinalObjectOverrides(typing, clazz, fallback)
+  }
+
+  private def standInCheckInterfaceFinalObjectOverrides(typing: Typing, clazz: ClassDefinition, fallback: Location): Unit = {
     val objectClass = typing.table_.rootClass
     val finals = objectClass.methods.filter(m => Modifier.isFinal(m.modifier) && !Modifier.isStatic(m.modifier))
     if finals.nonEmpty then
@@ -153,6 +159,17 @@ private[compiler] object DuplicationChecks {
    * named like a component, `wait(ms: Long)` beside `wait: Int`, is checked like any other.
    */
   def checkRecordFinalObjectOverrides(
+    typing: Typing,
+    clazz: ClassDefinition,
+    componentNames: Set[String],
+    fallback: Location
+  ): Unit = {
+    val inOnion = DuplicationCheckers.inOnion
+    if inOnion != null then inOnion.recordFinalObjectOverrides(new DuplicationHost(typing), clazz, componentNames, fallback)
+    else standInCheckRecordFinalObjectOverrides(typing, clazz, componentNames, fallback)
+  }
+
+  private def standInCheckRecordFinalObjectOverrides(
     typing: Typing,
     clazz: ClassDefinition,
     componentNames: Set[String],
@@ -201,6 +218,18 @@ private[compiler] object DuplicationChecks {
     fallback: Location,
     skipObject: Boolean = false,
     memberLocations: scala.collection.immutable.Map[String, Location] = scala.collection.immutable.Map.empty
+  ): Unit = {
+    val inOnion = DuplicationCheckers.inOnion
+    if inOnion != null then inOnion.overrideContracts(new DuplicationHost(typing), clazz, fallback, skipObject, memberLocations)
+    else standInCheckOverrideContracts(typing, clazz, fallback, skipObject, memberLocations)
+  }
+
+  private def standInCheckOverrideContracts(
+    typing: Typing,
+    clazz: ClassDefinition,
+    fallback: Location,
+    skipObject: Boolean,
+    memberLocations: scala.collection.immutable.Map[String, Location]
   ): Unit = {
     if clazz.isInterface then return
     val allViews = typing.table_.appliedViewsOf(clazz)(AppliedTypeViews.collectAppliedViewsFrom(clazz))
@@ -301,6 +330,12 @@ private[compiler] object DuplicationChecks {
    * when NO base method matches is the override rejected.
    */
   def checkOverrideTargets(typing: Typing, clazz: ClassDefinition, fallback: Location): Unit = {
+    val inOnion = DuplicationCheckers.inOnion
+    if inOnion != null then inOnion.overrideTargets(new DuplicationHost(typing), clazz, fallback)
+    else standInCheckOverrideTargets(typing, clazz, fallback)
+  }
+
+  private def standInCheckOverrideTargets(typing: Typing, clazz: ClassDefinition, fallback: Location): Unit = {
     if clazz.isInterface then return
 
     // Collect non-static, non-private instance methods declared here: the override-marked
@@ -463,6 +498,12 @@ private[compiler] object DuplicationChecks {
     argType: Type,
     catchBody: AST.BlockExpression
   ): Unit = {
+    val inOnion = DuplicationCheckers.inOnion
+    if (inOnion != null) {
+      val shadowedBy = inOnion.shadowingCatch(recClauses.map(_._2).toArray, catchTypes, validTypes, index, argType, catchBody)
+      if (shadowedBy != null) bodyContext.report(SemanticError.UNREACHABLE_CATCH_CLAUSE, argument, argType, shadowedBy)
+      return
+    }
     if (!validTypes(index)) return
     var j = 0
     var shadowedBy: Type = null
@@ -479,6 +520,12 @@ private[compiler] object DuplicationChecks {
   }
 
   def checkErasureSignatureCollisions(typing: Typing, clazz: ClassDefinition, fallback: Location): Unit = {
+    val inOnion = DuplicationCheckers.inOnion
+    if inOnion != null then inOnion.erasureSignatureCollisions(new DuplicationHost(typing), clazz, fallback)
+    else standInCheckErasureSignatureCollisions(typing, clazz, fallback)
+  }
+
+  private def standInCheckErasureSignatureCollisions(typing: Typing, clazz: ClassDefinition, fallback: Location): Unit = {
     val seen = mutable.HashMap[(String, String), Method]()
     // A script that lost its container name to a user class is already E0008 (#3060).
     if typing.scriptOverClassNames.contains(clazz.name) then return
@@ -506,6 +553,12 @@ private[compiler] object DuplicationChecks {
     * (#2835); javac rejects the class as "inherits unrelated defaults". A default that a more
     * specific interface overrides (`interface B conforms A`) does not count. */
   def checkConflictingInterfaceDefaults(typing: Typing, clazz: ClassDefinition, fallback: Location): Unit = {
+    val inOnion = DuplicationCheckers.inOnion
+    if inOnion != null then inOnion.conflictingInterfaceDefaults(new DuplicationHost(typing), clazz, fallback)
+    else standInCheckConflictingInterfaceDefaults(typing, clazz, fallback)
+  }
+
+  private def standInCheckConflictingInterfaceDefaults(typing: Typing, clazz: ClassDefinition, fallback: Location): Unit = {
     if Modifier.isAbstract(clazz.modifier) || clazz.isInterface then return
     val views = typing.table_.appliedViewsOf(clazz)(AppliedTypeViews.collectAppliedViewsFrom(clazz)) - clazz
     val interfaces = views.keys.filter(_.isInterface).toSeq
@@ -537,6 +590,12 @@ private[compiler] object DuplicationChecks {
   }
 
   def checkAbstractMethodImplementation(typing: Typing, clazz: ClassDefinition, fallback: Location): Unit = {
+    val inOnion = DuplicationCheckers.inOnion
+    if inOnion != null then inOnion.abstractMethodImplementation(new DuplicationHost(typing), clazz, fallback)
+    else standInCheckAbstractMethodImplementation(typing, clazz, fallback)
+  }
+
+  private def standInCheckAbstractMethodImplementation(typing: Typing, clazz: ClassDefinition, fallback: Location): Unit = {
     // Skip if the class is abstract or an interface
     if Modifier.isAbstract(clazz.modifier) || clazz.isInterface then return
 

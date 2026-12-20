@@ -294,6 +294,10 @@ private[compiler] final class CallOverloadSupport(
           val (d1, d2) = (declaredErasure(a1), declaredErasure(a2))
           if (d1.length == d2.length && isMoreSpecific(d1, d2, relevantIndices) && !isMoreSpecific(d2, d1, relevantIndices)) -1
           else if (d1.length == d2.length && isMoreSpecific(d2, d1, relevantIndices) && !isMoreSpecific(d1, d2, relevantIndices)) 1
+          // Neither is more specific even by its declared types (they differ only where an
+          // untyped lambda goes): the first in declaration-independent order wins, so the
+          // same call picks the same one in every compilation.
+          else if (new MethodComparator().compare(a2.method, a1.method) < 0) 1
           else -1
         }
         else if (oneMore) -1

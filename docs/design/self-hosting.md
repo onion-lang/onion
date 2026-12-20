@@ -643,3 +643,21 @@ step (W0019).
 
 The Scala callers pass functions (`AST.TypeNode => Option[Type]`). The Onion code asks its
 questions through a plain interface instead, with null for "nothing".
+
+## Typing: the checks a class gets once its members are known
+
+Overriding, erasure collisions, unimplemented abstract methods, conflicting interface
+defaults and unreachable `catch` clauses are checked by Onion code:
+`src/main/onion-late/onion/compiler/typing/OnionDuplicationChecks.on` (E0037, E0039, E0067,
+E0068, E0083, E0104, E0116, W0030). `-Donion.duplicationchecks=scala` forces the Scala
+stand-in, `DuplicationChecks`. The Onion code reaches the typing in progress through
+`DuplicationHost`, a small Scala class.
+
+`-Donion.standins=check` now compares every error and warning in full (position, code and
+text), not only the error codes. That found three differences, none from a port: the
+order of two tied overloads depended on what the same process had compiled before. Both
+places now break the tie in a fixed order.
+
+| Check | Result |
+|---|---|
+| Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |

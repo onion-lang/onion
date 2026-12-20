@@ -151,11 +151,15 @@ private[compiler] final class MethodCallReportingSupport(
   /** `argTypes` (null for a lambda argument) lets the error name an argument to cast (#2845). */
   def reportAmbiguousMethod(
     node: AST.Node,
-    first: Method,
-    second: Method,
+    first0: Method,
+    second0: Method,
     name: String = null,
     argTypes: Array[Type] = null
   ): Unit = {
+    // Two candidates that tie come out of a sort whose order among equals is not fixed: name
+    // them in one order, so the same program always gets the same message.
+    def key(m: Method): String = s"${m.affiliation.name}.${m.name}(${m.arguments.map(_.name).mkString(",")})"
+    val (first, second) = if (key(second0) < key(first0)) (second0, first0) else (first0, second0)
     val methodName = if (name != null) name else first.name
     val callInfo =
       if (argTypes == null) null

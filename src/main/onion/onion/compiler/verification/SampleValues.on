@@ -1,0 +1,200 @@
+module onion.compiler.verification
+
+import {
+  java.lang.reflect.Constructor
+  java.util.ArrayList
+  java.util.Random
+}
+
+/**
+ * Deterministic sample values for a parameter type, for property-based law checking.
+ *
+ *  - Deterministic: the same (type, count, seed) gives the same sequence every run. The
+ *    seed is a parameter so that a reported counterexample can be reproduced, and a run
+ *    widened to look for others (issue #346).
+ *  - At most `samples` values per type: boundary values first, then random ones.
+ *  - No NaN or infinity among the floating-point samples (they would be false
+ *    counterexamples under ==).
+ *  - A class with one constructor whose parameters all have samples is sampled too.
+ *  - Only java.lang and java.util are used; a reflection error skips the entry.
+ */
+final class SampleValues {
+  // guard against pathological recursive records
+  static val MAX_DEPTH: Int = 3
+
+public:
+  /**
+   * Up to `samples` values for the JVM type `t`, or null when the type is unsupported.
+   * Report `seed` with any counterexample so the run reproduces.
+   */
+  static def generate(t: Class[Object], samples: Int, seed: Long): List[Object]? = generateAt(t, 0, samples, seed)
+
+private:
+  static def generateAt(t: Class[Object], depth: Int, n: Int, seed: Long): List[Object]? {
+    if depth > MAX_DEPTH { return null }
+    val scalars = scalarValues(t, n, seed)
+    if scalars != null { return scalars }
+    return flatRecordValues(t, depth, n, seed)
+  }
+
+  static def isType(t: Class[Object], primitive: Object, boxed: String): Boolean = t === primitive || t.getName() == boxed
+
+  /** The samples of a primitive, its box, or String; null for any other type. */
+  static def scalarValues(t: Class[Object], n: Int, seed: Long): List[Object]? {
+    if isType(t, JInteger::TYPE, "java.lang.Integer") { return intValues(n, seed) }
+    if isType(t, JLong::TYPE, "java.lang.Long") { return longValues(n, seed) }
+    if isType(t, JShort::TYPE, "java.lang.Short") { return shortValues(n, seed) }
+    if isType(t, JByte::TYPE, "java.lang.Byte") { return byteValues(n, seed) }
+    if isType(t, JDouble::TYPE, "java.lang.Double") { return doubleValues(n, seed) }
+    if isType(t, JFloat::TYPE, "java.lang.Float") { return floatValues(n, seed) }
+    if isType(t, JBoolean::TYPE, "java.lang.Boolean") {
+      val values = new ArrayList[Object]()
+      values.add(JBoolean::TRUE)
+      values.add(JBoolean::FALSE)
+      return values
+    }
+    if t.getName() == "java.lang.String" { return stringValues(n, seed) }
+    return null
+  }
+
+  // Boundary values come first; the random fill uses a generator made for each list, so
+  // the order of calls does not change the results.
+
+  static def intValues(n: Int, seed: Long): List[Object] {
+    val boundary = [0, 1, -1, 2, -2, 10, -10, 100, -100, JInteger::MAX_VALUE, JInteger::MIN_VALUE]
+    val values = new ArrayList[Object]()
+    for var i: Int = 0; i < boundary.size && i < n; i++ { values.add(boundary[i]) }
+    val rng = new Random(seed)
+    while values.size < n { values.add(JInteger::valueOf(rng.nextInt())) }
+    return values
+  }
+
+  static def longValues(n: Int, seed: Long): List[Object] {
+    val boundary = [0L, 1L, -1L, 2L, -2L, 10L, -10L, 100L, -100L, JLong::MAX_VALUE, JLong::MIN_VALUE]
+    val values = new ArrayList[Object]()
+    for var i: Int = 0; i < boundary.size && i < n; i++ { values.add(boundary[i]) }
+    val rng = new Random(seed)
+    while values.size < n { values.add(JLong::valueOf(rng.nextLong())) }
+    return values
+  }
+
+  static def shortValues(n: Int, seed: Long): List[Object] {
+    val boundary = [0, 1, -1, 2, -2, 10, -10, 100, -100, 32767, -32768]
+    val values = new ArrayList[Object]()
+    for var i: Int = 0; i < boundary.size && i < n; i++ {
+      val v: Int = boundary[i]
+      values.add(JShort::valueOf(v as Short))
+    }
+    val rng = new Random(seed)
+    while values.size < n { values.add(JShort::valueOf((rng.nextInt(65536) - 32768) as Short)) }
+    return values
+  }
+
+  static def byteValues(n: Int, seed: Long): List[Object] {
+    val boundary = [0, 1, -1, 2, -2, 10, -10, 100, -100, 127, -128]
+    val values = new ArrayList[Object]()
+    for var i: Int = 0; i < boundary.size && i < n; i++ {
+      val v: Int = boundary[i]
+      values.add(JByte::valueOf(v as Byte))
+    }
+    val rng = new Random(seed)
+    while values.size < n {
+      val one = new Byte[1]
+      rng.nextBytes(one)
+      values.add(JByte::valueOf(one[0]))
+    }
+    return values
+  }
+
+  // nextDouble() is in [0.0, 1.0), so scaling by a large finite value gives no NaN or infinity.
+  static def doubleValues(n: Int, seed: Long): List[Object] {
+    val boundary = [0.0, 1.0, -1.0, 0.5, -0.5, 100.0, -100.0, JDouble::MAX_VALUE, -JDouble::MAX_VALUE]
+    val values = new ArrayList[Object]()
+    for var i: Int = 0; i < boundary.size && i < n; i++ { values.add(boundary[i]) }
+    val rng = new Random(seed)
+    while values.size < n { values.add(JDouble::valueOf((rng.nextDouble() - 0.5) * 2000000000000000.0)) }
+    return values
+  }
+
+  static def floatValues(n: Int, seed: Long): List[Object] {
+    val boundary = [0.0f, 1.0f, -1.0f, 0.5f, -0.5f, 100.0f, -100.0f, JFloat::MAX_VALUE, -JFloat::MAX_VALUE]
+    val values = new ArrayList[Object]()
+    for var i: Int = 0; i < boundary.size && i < n; i++ { values.add(boundary[i]) }
+    val rng = new Random(seed)
+    while values.size < n { values.add(JFloat::valueOf((rng.nextFloat() - 0.5f) * 20000000000.0f)) }
+    return values
+  }
+
+  // The delimiters and control characters (#2513) are what a text shape most often
+  // loses: without them a round-trip law over a comma-, tab- or newline-delimited format
+  // passes for a shape that corrupts ordinary input.
+  static def stringValues(n: Int, seed: Long): List[Object] {
+    val fixed = ["", "a", "abc", "  x  ", "0", "-1", "true", "null", "a:b", "日本語",
+      ",", "a,b", "\t", "\n", ";", "=", "|", "\""]
+    val values = new ArrayList[Object]()
+    for var i: Int = 0; i < fixed.size && i < n; i++ { values.add(fixed[i]) }
+    val rng = new Random(seed)
+    while values.size < n { values.add(randomString(rng, 16)) }
+    return values
+  }
+
+  // Printable ASCII (' ' to '~'), so punctuation shows up beyond the fixed samples too.
+  static def randomString(rng: Random, maxLen: Int): String {
+    val length = rng.nextInt(maxLen + 1)
+    val text = new StringBuilder(length)
+    for var i: Int = 0; i < length; i++ { text.append((32 + rng.nextInt(95)) as Char) }
+    return text.toString()
+  }
+
+  /** The class's constructor when it declares exactly one; null otherwise. */
+  static def soleConstructor(t: Class[Object]): Constructor[Object]? {
+    try {
+      val ctors = t.getDeclaredConstructors()
+      return if ctors.length == 1 { ctors[0] as Constructor[Object] } else { null }
+    } catch e: SecurityException {
+      return null
+    }
+  }
+
+  /**
+   * Instances of a class with exactly one constructor whose parameter types all have
+   * samples; null otherwise.
+   *
+   * Each component advances through its value list at its own stride, so components
+   * vary independently. The same index for every component would favour correlated
+   * tuples like x == y and, once truncated, hide counterexamples that need the
+   * components to differ.
+   */
+  static def flatRecordValues(t: Class[Object], depth: Int, n: Int, seed: Long): List[Object]? {
+    if t.isInterface() || t.isArray() || t.isPrimitive() { return null }
+    val ctor = soleConstructor(t)
+    if ctor == null { return null }
+    ctor.setAccessible(true)
+    val paramTypes = ctor.getParameterTypes()
+    // a constructor without parameters is not a data record
+    if paramTypes.length == 0 { return null }
+    val lists = new ArrayList[List[Object]]()
+    var maxLength = 0
+    for var i: Int = 0; i < paramTypes.length; i++ {
+      val values = generateAt(paramTypes[i] as Class[Object], depth + 1, n, seed)
+      // one unsupported parameter skips the whole record
+      if values == null { return null }
+      lists.add(values)
+      maxLength = Math::max(maxLength, values.size)
+    }
+    val instances = new ArrayList[Object]()
+    for var i: Int = 0; i < Math::min(n, maxLength); i++ {
+      val args = new Object[paramTypes.length]
+      for var p: Int = 0; p < args.length; p++ {
+        val values = lists[p]
+        args[p] = values[(i * (p + 1) + p) % values.size]
+      }
+      try {
+        instances.add(ctor.newInstance(args))
+      } catch e: Exception {
+        // this entry is skipped
+      }
+    }
+    return if instances.isEmpty() { null } else { instances }
+  }
+}

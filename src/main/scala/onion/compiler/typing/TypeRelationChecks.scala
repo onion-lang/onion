@@ -158,6 +158,30 @@ private[typing] object Narrowings {
   def inOnion: Narrowings = if (chosen == null || StandIns.forced) null else chosen
 }
 
+/**
+ * Whether a value fits a slot whose type mentions a type variable, as the compiler calls
+ * the version written in Onion (`src/main/onion-late/onion/compiler/typing/OnionAssignability.on`).
+ * [[AssignabilitySupport]]'s object delegates here and keeps its Scala bodies as the
+ * stand-in; each method is documented there.
+ */
+trait Assignability {
+  def structurallyAssignable(expected: Type, actual: Type, table: ClassTable, nested: Boolean): Boolean
+  def fitsWithoutConversion(expected: Type, actual: Type, table: ClassTable): Boolean
+  def typeVariableSlotFits(slot: Type, argument: Term, table: ClassTable): Boolean
+  def lambdaResultIsFree(term: Term): Boolean
+}
+
+object Assignability {
+  private val chosen: Assignability =
+    if (System.getProperty("onion.assignability", "onion") == "scala") null
+    else
+      try Class.forName("onion.compiler.typing.OnionAssignability").getConstructor().newInstance().asInstanceOf[Assignability]
+      catch { case _: ClassNotFoundException => null }
+
+  /** The version written in Onion; null in the build step that compiles it, with `-Donion.assignability=scala` and inside [[StandIns.run]]. */
+  def inOnion: Assignability = if (chosen == null || StandIns.forced) null else chosen
+}
+
 object TypeRelationChecks {
   private val chosen: TypeRelationChecks =
     if (System.getProperty("onion.typerelations", "onion") == "scala") null
@@ -220,6 +244,10 @@ object TypingGlue {
     TypeNarrowingAnalysis.NarrowingInfo(positive, negative, mutablePositive, mutableNegative)
   /** Both substitutions; the second wins where both have a name. */
   def merged(first: Subst, second: Subst): Subst = first ++ second
+  def superWildcardAccepts(actual: Type, lower: Type): Boolean = TypeRules.superWildcardAccepts(actual, lower)
+  def fitsTypeVariable(tv: TypeVariableType, actual: Type): Boolean = TypeCheckingHelpers.fitsTypeVariable(tv, actual)
+  def typeVariableFitsAppliedBound(expected: AppliedClassType, tv: TypeVariableType, table: ClassTable): Boolean =
+    TypeRelations.typeVariableFitsAppliedBound(expected, tv, table)
   type Subst = scala.collection.immutable.Map[String, Type]
   val noSubst: Subst = scala.collection.immutable.Map.empty
   /** What a substitution has for a type variable's name; null when it has nothing. */

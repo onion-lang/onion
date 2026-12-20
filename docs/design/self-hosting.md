@@ -12,7 +12,7 @@ compiler itself.
 | Compiler | Scala | about 72,000 lines |
 | Standard library | Java | about 14,400 lines |
 | Standard library | Onion | `Format`, `Stats`, `Hash`, `Text`, `Assert`, `OnionMath`, `Codec`, `Scalars`, `Strings`, `Rand`, `Timing`, `Resources`, `Csv`, `Regex`, `Archive`, `HttpResource`, `ContractViolation`, `Residue`, the prelude, `Fraction`, `Vec2` |
-| Compiler | Onion | the rewriting phase (`OnionRewriting.on`, about 2,700 lines); tail call optimization (`OnionTailCallOptimization.on`, about 600 lines); the parser (`OnionFastParser.on`, about 3,950 lines); the scanner (`OnionScanner.on`, about 900 lines); the syntax-error hints (`SyntaxHintRules.on` and `ControlFlowHintRules.on`, about 1,350 lines); the SAT solver and its proof checker behind contract checking (`SatSolver.on`, about 430 lines); `Modifier`, `StaticImportItem`, `StaticImportList`; in `toolbox`: `Inputs`, `Paths`, `Systems`, `SymbolGenerator`, and `Similarity` (the search behind "did you mean") |
+| Compiler | Onion | the rewriting phase (`OnionRewriting.on`, about 2,700 lines); the optimizations: tail calls (`OnionTailCallOptimization.on`, about 600 lines) and mutual recursion (`OnionMutualRecursionOptimization.on` and `TailCallGraph.on`, about 1,000 lines); the parser (`OnionFastParser.on`, about 3,950 lines); the scanner (`OnionScanner.on`, about 900 lines); the syntax-error hints (`SyntaxHintRules.on` and `ControlFlowHintRules.on`, about 1,350 lines); the SAT solver and its proof checker behind contract checking (`SatSolver.on`, about 430 lines); `Modifier`, `StaticImportItem`, `StaticImportList`; in `toolbox`: `Inputs`, `Paths`, `Systems`, `SymbolGenerator`, and `Similarity` (the search behind "did you mean") |
 
 The build already has the hook this needs: it compiles `src/main/onion` with the compiler
 it has just built and ships the class files in `onion.jar`.
@@ -272,4 +272,30 @@ It is the first part in Onion that works on the typed tree.
 |---|---|---|---|
 | 31 | A Scala trait that extends a class (`trait ClassType extends Type`) is an interface with no tie to the class. | `method.classType().name()` does not resolve; a `ClassType` is not accepted where a `Type` is wanted. | A cast helper, `asType(objectType)`. |
 | 32 | `x is I` narrows `x` to the interface `I` and hides the members of its declared class. | After `if !(owner is ClassType) { return }`, `owner.name()` no longer resolves. | Read what is needed before the check. |
+
+## Mutual recursion optimization
+
+The pass that merges a group of `@TailRecursive` methods into one state machine is now
+`OnionMutualRecursionOptimization.on`, with the call graph, the cycle search and the
+return sinking it shares with tail call optimization in `TailCallGraph.on`. Both
+optimization phases are now in Onion.
+
+- Late sources; the Scala `MutualRecursionOptimization` (with `TailCallGraphAnalysis`,
+  `StronglyConnectedComponents`, `ReturnSinking`) is the stand-in, forced by the same
+  `-Donion.tco=scala`.
+- A group of three or more whose members call several others may number its states in
+  another order than the Scala pass: that one follows hash order, this one the order
+  of the calls in the source.
+
+| Check | Result |
+|---|---|
+| Same class files and warnings as the Scala pass | every compile of the whole suite done both ways: 13,526 compiles, no difference |
+| Fixpoint | stage 1 and stage 2 give identical class files |
+
+**Gaps found**
+
+| # | Gap | Effect | Workaround used |
+|---|---|---|---|
+| 33 | `or` is a keyword, so `bitSet.or(other)` needs backticks. | A Java method named like a keyword reads oddly. | `` found.`or`(other) ``. |
+| 34 | No way to write a Scala function (`A => B`) or call a method with named arguments. | A walk with a predicate, and a constructor with eleven named arguments, stay in Scala. | `Glue::nodes(body)` gives the nodes as a list; `Glue::stateMachineMethod` builds the method. |
 

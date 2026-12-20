@@ -37,7 +37,7 @@ public:
 
   def optimize(classes: List[TypedAST.ClassDefinition]): void {
     foreach classDef in classes {
-      val mutualMembers = Glue::mutualRecursionMembers(classDef)
+      val mutualMembers = mutualRecursionMembers(classDef)
       foreach m in Glue::methods(classDef) {
         if m is TypedAST.MethodDefinition {
           val methodDef = m as TypedAST.MethodDefinition
@@ -53,6 +53,23 @@ public:
 private:
   def trace(message: String): void {
     if config.verbose() { System::err.println(message) }
+  }
+
+  /**
+   * `@TailRecursive` methods that tail-call each other in a cycle. The mutual recursion
+   * pass owns these; a lone self-recursive one is an ordinary loop.
+   */
+  static def mutualRecursionMembers(classDef: TypedAST.ClassDefinition): List[TypedAST.MethodDefinition] {
+    val annotated = new ArrayList[TypedAST.MethodDefinition]()
+    foreach m in Glue::methods(classDef) {
+      if m is TypedAST.MethodDefinition && (m as TypedAST.MethodDefinition).annotations().contains("TailRecursive") {
+        annotated.add(m as TypedAST.MethodDefinition)
+      }
+    }
+    val members = new ArrayList[TypedAST.MethodDefinition]()
+    if annotated.size < 2 { return members }
+    foreach group in TailCallGraph::groups(annotated, TailCallGraph::build(annotated)) { members.addAll(group) }
+    return members
   }
 
   def isTailRecursive(method: TypedAST.MethodDefinition, mutualMembers: List[TypedAST.MethodDefinition]): Boolean {

@@ -1,0 +1,328 @@
+module onion.compiler.optimization
+
+import {
+  java.util.ArrayList
+  java.util.IdentityHashMap
+  onion.compiler.Location
+  onion.compiler.TypedAST
+}
+
+/**
+ * Which methods a method calls in tail position, and the groups of methods that
+ * tail-call each other in a cycle. Members are told apart by identity: overloads share
+ * a name.
+ */
+final class TailCallGraph {
+public:
+  /** Each method with the methods of `methods` it tail-calls, in the order the body makes the calls. */
+  static def build(methods: List[TypedAST.MethodDefinition]): IdentityHashMap[TypedAST.MethodDefinition, List[TypedAST.MethodDefinition]] {
+    val graph = new IdentityHashMap[TypedAST.MethodDefinition, List[TypedAST.MethodDefinition]]()
+    foreach method in methods {
+      val callees = new ArrayList[TypedAST.MethodDefinition]()
+      foreach callee in findTailCalls(method) {
+        if has(methods, callee) { callees.add(callee) }
+      }
+      graph.put(method, callees)
+    }
+    return graph
+  }
+
+  static def has(methods: List[TypedAST.MethodDefinition], method: TypedAST.MethodDefinition): Boolean {
+    foreach m in methods {
+      if m === method { return true }
+    }
+    return false
+  }
+
+  static def positionOf(methods: List[TypedAST.MethodDefinition], method: TypedAST.MethodDefinition): Int {
+    for var i: Int = 0; i < methods.size; i++ {
+      if methods[i] === method { return i }
+    }
+    return -1
+  }
+
+  /**
+   * The strongly connected components of two or more methods (Tarjan's algorithm): the
+   * groups whose members tail-call each other in a cycle.
+   */
+  static def groups(methods: List[TypedAST.MethodDefinition],
+                    graph: IdentityHashMap[TypedAST.MethodDefinition, List[TypedAST.MethodDefinition]]): List[List[TypedAST.MethodDefinition]] {
+    val search = new SccSearch(methods, graph)
+    for var i: Int = 0; i < methods.size; i++ {
+      if !search.visited(i) { search.visit(i) }
+    }
+    return search.found()
+  }
+
+  /**
+   * The methods called in tail position: a call directly in a `return`, with nothing
+   * left to run after it, or, in a `void` method, a bare call that ends the method.
+   */
+  static def findTailCalls(method: TypedAST.MethodDefinition): List[TypedAST.MethodDefinition] = collect(method, false)
+
+  /**
+   * The methods called in tail position through another object (`mk().b(n)`,
+   * `next!!.b(n)`). Such a call stays an ordinary call, so a `@TailRecursive` method
+   * making one gets no loop (#3257).
+   */
+  static def findForeignTailCalls(method: TypedAST.MethodDefinition): List[TypedAST.MethodDefinition] = collect(method, true)
+
+  /**
+   * The callee of a call that can become a jump inside the group: a static call, or an
+   * instance call whose receiver is `this`. The merged loop runs on `this`, so a call
+   * through another object would drop the receiver, its side effects and its null check
+   * (#3251). Null for anything else.
+   */
+  static def groupCallee(term: TypedAST.Term): TypedAST.MethodDefinition? {
+    if term is TypedAST.Call {
+      val call = term as TypedAST.Call
+      if call.target() is TypedAST.This && call.method() is TypedAST.MethodDefinition { return call.method() as TypedAST.MethodDefinition }
+      return null
+    }
+    if term is TypedAST.CallStatic {
+      val call = term as TypedAST.CallStatic
+      if call.method() is TypedAST.MethodDefinition { return call.method() as TypedAST.MethodDefinition }
+    }
+    return null
+  }
+
+  /** The arguments of a call `groupCallee` accepts. */
+  static def groupArguments(term: TypedAST.Term): TypedAST.Term[] =
+    if term is TypedAST.Call { (term as TypedAST.Call).parameters() } else { (term as TypedAST.CallStatic).parameters() }
+
+  /** In a `void` method a tail call is a bare statement `f(..)`: its callee, when `stmt` is one (#3131). */
+  static def bareCallee(stmt: TypedAST.ActionStatement): TypedAST.MethodDefinition? =
+    if stmt is TypedAST.ExpressionActionStatement { groupCallee((stmt as TypedAST.ExpressionActionStatement).term()) } else { null }
+
+  /** Whether the statements from `from` on do nothing: none, or only bare `return`s. */
+  static def endsTail(stmts: TypedAST.ActionStatement[], from: Int): Boolean {
+    for var i: Int = from; i < stmts.length; i++ {
+      if !(stmts[i] is TypedAST.Return) || (stmts[i] as TypedAST.Return).term() != null { return false }
+    }
+    return true
+  }
+
+private:
+  static def foreignCallee(term: TypedAST.Term): TypedAST.MethodDefinition? {
+    if !(term is TypedAST.Call) { return null }
+    val call = term as TypedAST.Call
+    if !(call.target() is TypedAST.This) && call.method() is TypedAST.MethodDefinition { return call.method() as TypedAST.MethodDefinition }
+    return null
+  }
+
+  static def collect(method: TypedAST.MethodDefinition, foreign: Boolean): List[TypedAST.MethodDefinition] {
+    val calls = new ArrayList[TypedAST.MethodDefinition]()
+    if method.getBlock() != null {
+      val isVoid = method.returnType() === TypedAST.BasicType::VOID()
+      visitAll(ReturnSinks::normalizeMethodBody(method.getBlock()).statements(), true, isVoid, foreign, calls)
+    }
+    return calls
+  }
+
+  static def note(term: TypedAST.Term, foreign: Boolean, calls: List[TypedAST.MethodDefinition]): void {
+    val callee = if foreign { foreignCallee(term) } else { groupCallee(term) }
+    if callee != null && !has(calls, callee) { calls.add(callee) }
+  }
+
+  // `tail` is whether nothing runs after the statements in the method (#3131).
+  static def visitAll(stmts: TypedAST.ActionStatement[], tail: Boolean, isVoid: Boolean, foreign: Boolean,
+                      calls: List[TypedAST.MethodDefinition]): void {
+    for var i: Int = 0; i < stmts.length; i++ {
+      visit(stmts[i], tail && endsTail(stmts, i + 1), isVoid, foreign, calls)
+    }
+  }
+
+  static def visit(stmt: TypedAST.ActionStatement, tail: Boolean, isVoid: Boolean, foreign: Boolean,
+                   calls: List[TypedAST.MethodDefinition]): void {
+    if stmt is TypedAST.ExpressionActionStatement && isVoid && tail {
+      note((stmt as TypedAST.ExpressionActionStatement).term(), foreign, calls)
+    } else if stmt is TypedAST.Return {
+      val term = (stmt as TypedAST.Return).term()
+      if term != null { note(term, foreign, calls) }
+    } else if stmt is TypedAST.StatementBlock {
+      visitAll((stmt as TypedAST.StatementBlock).statements(), tail, isVoid, foreign, calls)
+    } else if stmt is TypedAST.IfStatement {
+      val ifStmt = stmt as TypedAST.IfStatement
+      visit(ifStmt.thenStatement(), tail, isVoid, foreign, calls)
+      if ifStmt.elseStatement() != null { visit(ifStmt.elseStatement(), tail, isVoid, foreign, calls) }
+    }
+  }
+}
+
+/** One run of Tarjan's algorithm over the methods, by position. */
+final class SccSearch {
+  val methods: List[TypedAST.MethodDefinition]
+  val graph: IdentityHashMap[TypedAST.MethodDefinition, List[TypedAST.MethodDefinition]]
+  val index: Int[]
+  val lowLink: Int[]
+  val onStack: Boolean[]
+  val stack: Int[]
+  var depth: Int
+  var next: Int
+  val components: ArrayList[List[TypedAST.MethodDefinition]]
+
+public:
+  def this(methods: List[TypedAST.MethodDefinition],
+           graph: IdentityHashMap[TypedAST.MethodDefinition, List[TypedAST.MethodDefinition]]) {
+    this.methods = methods
+    this.graph = graph
+    this.index = new Int[methods.size]
+    this.lowLink = new Int[methods.size]
+    this.onStack = new Boolean[methods.size]
+    this.stack = new Int[methods.size]
+    this.depth = 0
+    this.next = 0
+    this.components = new ArrayList[List[TypedAST.MethodDefinition]]()
+    for var i: Int = 0; i < methods.size; i++ { index[i] = -1 }
+  }
+
+  def visited(node: Int): Boolean = index[node] >= 0
+
+  def found(): List[List[TypedAST.MethodDefinition]] = components
+
+  def visit(node: Int): void {
+    index[node] = next
+    lowLink[node] = next
+    next = next + 1
+    stack[depth] = node
+    depth = depth + 1
+    onStack[node] = true
+    val successors = graph.get(methods[node])
+    if successors != null {
+      foreach callee in successors {
+        val successor = TailCallGraph::positionOf(methods, callee)
+        if successor >= 0 {
+          if index[successor] < 0 {
+            visit(successor)
+            lowLink[node] = Math::min(lowLink[node], lowLink[successor])
+          } else if onStack[successor] {
+            lowLink[node] = Math::min(lowLink[node], index[successor])
+          }
+        }
+      }
+    }
+    // The root of a component: pop it
+    if lowLink[node] == index[node] {
+      val component = new ArrayList[TypedAST.MethodDefinition]()
+      var popping = true
+      while popping {
+        depth = depth - 1
+        val w = stack[depth]
+        onStack[w] = false
+        component.add(methods[w])
+        if w == node { popping = false }
+      }
+      // Mutual recursion takes two methods
+      if component.size > 1 { components.add(component) }
+    }
+  }
+}
+
+/**
+ * Sinks a `return` into the branches of an if-expression body, so a tail call inside
+ * `= if c { f(..) } else { g(..) }` is a `return` the call-graph analysis can see (#3013).
+ *
+ * `return { if c { v = t1 } else { v = t2 }; v }` (the typed form of an if-expression
+ * used as a return value) becomes `if c { return t1 } else { return t2 }`.
+ */
+final class ReturnSinks {
+  /** The value a branch assigns to the result local, with the statements that run before it (#3164). */
+  record Branch(prefix: List[TypedAST.ActionStatement], value: TypedAST.Term)
+
+public:
+  static def normalizeMethodBody(block: TypedAST.StatementBlock): TypedAST.StatementBlock =
+    new TypedAST.StatementBlock(block.location(), Glue::seq(normalizeAll(block.statements())))
+
+private:
+  static def normalizeAll(statements: TypedAST.ActionStatement[]): List[TypedAST.ActionStatement] {
+    val normalized = new ArrayList[TypedAST.ActionStatement]()
+    for var i: Int = 0; i < statements.length; i++ { normalized.add(normalizeStatement(statements[i])) }
+    return normalized
+  }
+
+  static def normalizeStatement(stmt: TypedAST.ActionStatement): TypedAST.ActionStatement {
+    if stmt is TypedAST.Return {
+      val term = (stmt as TypedAST.Return).term()
+      if term == null { return stmt }
+      val sunk = sinkReturn(term)
+      return if sunk != null { sunk } else { stmt }
+    }
+    if stmt is TypedAST.StatementBlock {
+      val block = stmt as TypedAST.StatementBlock
+      return new TypedAST.StatementBlock(block.location(), Glue::seq(normalizeAll(block.statements())))
+    }
+    if stmt is TypedAST.IfStatement {
+      val ifStmt = stmt as TypedAST.IfStatement
+      val normalizedThen = normalizeStatement(ifStmt.thenStatement())
+      if ifStmt.elseStatement() == null { return new TypedAST.IfStatement(ifStmt.location(), ifStmt.condition(), normalizedThen, null) }
+      return new TypedAST.IfStatement(ifStmt.location(), ifStmt.condition(), normalizedThen, normalizeStatement(ifStmt.elseStatement()))
+    }
+    return stmt
+  }
+
+  /** `return <if-expression>` as an `if` whose branches return; null when `term` is not one. */
+  static def sinkReturn(term: TypedAST.Term): TypedAST.ActionStatement? {
+    if !(term is TypedAST.Begin) { return null }
+    val terms = (term as TypedAST.Begin).terms()
+    if terms.length != 2 || !(terms[0] is TypedAST.StatementTerm) || !(terms[1] is TypedAST.RefLocal) { return null }
+    val statement = (terms[0] as TypedAST.StatementTerm).statement()
+    val result = terms[1] as TypedAST.RefLocal
+    if !(statement is TypedAST.IfStatement) { return null }
+    val ifStmt = statement as TypedAST.IfStatement
+    if ifStmt.elseStatement() == null { return null }
+    val thenBranch = extractBranchValue(ifStmt.thenStatement(), result.frame(), result.index())
+    val elseBranch = extractBranchValue(ifStmt.elseStatement(), result.frame(), result.index())
+    if thenBranch == null || elseBranch == null { return null }
+    val loc = ifStmt.location()
+    return new TypedAST.IfStatement(loc, ifStmt.condition(), makeReturnBranch(loc, thenBranch), makeReturnBranch(loc, elseBranch))
+  }
+
+  static def makeReturnBranch(loc: Location, branch: Branch): TypedAST.ActionStatement {
+    val statements = new ArrayList[TypedAST.ActionStatement]()
+    foreach s in branch.prefix() { statements.add(normalizeStatement(s)) }
+    statements.add(returnOf(loc, branch.value()))
+    return new TypedAST.StatementBlock(loc, Glue::seq(statements))
+  }
+
+  /**
+   * `return value`, sunk further when `value` is itself an if-expression, or a block
+   * expression `{ stmt; f(..) }` whose statements run before its last value (#3164).
+   */
+  static def returnOf(loc: Location, value: TypedAST.Term): TypedAST.ActionStatement {
+    val sunk = sinkReturn(value)
+    if sunk != null { return sunk }
+    if value is TypedAST.Begin && (value as TypedAST.Begin).terms().length >= 2 {
+      val terms = (value as TypedAST.Begin).terms()
+      val statements = new ArrayList[TypedAST.ActionStatement]()
+      for var i: Int = 0; i < terms.length - 1; i++ {
+        val t = terms[i]
+        if t is TypedAST.StatementTerm { statements.add(normalizeStatement((t as TypedAST.StatementTerm).statement())) }
+        else { statements.add(new TypedAST.ExpressionActionStatement(t.location(), t)) }
+      }
+      statements.add(returnOf(loc, terms[terms.length - 1]))
+      return new TypedAST.StatementBlock(loc, Glue::seq(statements))
+    }
+    return new TypedAST.Return(loc, value)
+  }
+
+  static def extractBranchValue(stmt: TypedAST.ActionStatement, frame: Int, index: Int): Branch? {
+    if stmt is TypedAST.ExpressionActionStatement {
+      val term = (stmt as TypedAST.ExpressionActionStatement).term()
+      if term is TypedAST.SetLocal {
+        val set = term as TypedAST.SetLocal
+        if set.frame() == frame && set.index() == index { return new Branch(new ArrayList[TypedAST.ActionStatement](), set.value()) }
+      }
+      return null
+    }
+    if stmt is TypedAST.StatementBlock && (stmt as TypedAST.StatementBlock).statements().length > 0 {
+      val statements = (stmt as TypedAST.StatementBlock).statements()
+      val inner = extractBranchValue(statements[statements.length - 1], frame, index)
+      if inner == null { return null }
+      val prefix = new ArrayList[TypedAST.ActionStatement]()
+      for var i: Int = 0; i < statements.length - 1; i++ { prefix.add(statements[i]) }
+      prefix.addAll(inner.prefix())
+      return new Branch(prefix, inner.value())
+    }
+    return null
+  }
+}

@@ -144,7 +144,8 @@ All phases extend `Processor[A, B]` trait and can be composed using `andThen()`:
    - Prevents StackOverflowError for deep recursion (e.g., 10000+ calls)
    - Output: Optimized Typed AST
 
-5. **Mutual Recursion Optimization** (`src/main/scala/onion/compiler/optimization/MutualRecursionOptimization.scala`)
+5. **Mutual Recursion Optimization** (`src/main/onion-late/onion/compiler/optimization/OnionMutualRecursionOptimization.on` and `TailCallGraph.on`, written in Onion)
+   - `optimization/MutualRecursionOptimization.scala` (Scala) is its stand-in, **to be changed with it**, forced by the same `-Donion.tco=scala`
    - Runs after Tail Call Optimization, as a separate phase
    - Opt-in: converts a group of `@TailRecursive`-annotated methods that call each
      other (mutual recursion, detected as a strongly connected component) into a

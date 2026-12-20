@@ -816,12 +816,15 @@ object TailCallOptimization {
   /** Whether the phase written in Onion is on the classpath; false only in the build step that compiles it. */
   def isAvailable: Boolean = implementation.isDefined
 
-  private def inOnion: Boolean =
-    isAvailable && !standInOnThisThread.get() && System.getProperty("onion.tco", "onion") != "scala"
+  private def inOnion: Boolean = isAvailable && !standInForced
+
+  /** Whether the Scala stand-ins of the optimizations are asked for: `-Donion.tco=scala`, or [[withStandIn]]. */
+  private[optimization] def standInForced: Boolean =
+    standInOnThisThread.get() || System.getProperty("onion.tco", "onion") == "scala"
 
   private val standInOnThisThread: ThreadLocal[java.lang.Boolean] = ThreadLocal.withInitial(() => java.lang.Boolean.FALSE)
 
-  /** Runs `body` with the Scala stand-in doing this thread's tail call optimization; for the parity spec. */
+  /** Runs `body` with the Scala stand-ins doing this thread's tail call and mutual recursion optimization; for the parity spec. */
   def withStandIn[A](body: => A): A = {
     standInOnThisThread.set(java.lang.Boolean.TRUE)
     try body finally standInOnThisThread.set(java.lang.Boolean.FALSE)

@@ -1,0 +1,84 @@
+module onion.compiler.toolbox
+
+import {
+  onion.compiler.ClassTable
+  onion.compiler.TypedAST
+  org.objectweb.asm.Type as AsmType
+}
+
+/**
+ * Reading a JVM class as an Onion type, written in Onion.
+ *
+ *   int.class, Type.INT_TYPE           Int
+ *   String.class, Ljava/lang/String;   the class table's String
+ *   String[][].class, [[I              a two-dimensional array of the component
+ *
+ * It answers as `OnionTypeConversion` does, the Scala class that stays as the stand-in for
+ * a compiler built without this class (docs/design/self-hosting-bootstrap.md, "late
+ * sources"). A class the table cannot load is null.
+ */
+final class OnionTypeConversions conforms TypeConversions {
+  static def absent(): TypedAST.Type {
+    val none: TypedAST.Type? = null
+    return none as TypedAST.Type
+  }
+
+  static def missing(x: Object?): Boolean = x == null
+
+  /** A primitive class (`int`, `void`, ...) as its basic type. */
+  static def primitive(name: String): TypedAST.Type {
+    select name {
+      case "byte": return TypedAST.BasicType::BYTE()
+      case "short": return TypedAST.BasicType::SHORT()
+      case "char": return TypedAST.BasicType::CHAR()
+      case "int": return TypedAST.BasicType::INT()
+      case "long": return TypedAST.BasicType::LONG()
+      case "float": return TypedAST.BasicType::FLOAT()
+      case "double": return TypedAST.BasicType::DOUBLE()
+      case "boolean": return TypedAST.BasicType::BOOLEAN()
+      case "void": return TypedAST.BasicType::VOID()
+      else: return absent()
+    }
+  }
+
+public:
+  def this { }
+
+  def fromClass(table: ClassTable, klass: Class[Object]): TypedAST.Type {
+    if klass.isPrimitive() { return primitive(klass.getName()) }
+    if !klass.isArray() {
+      val symbol: Object? = table.loadOrNull(klass.getName())
+      return if symbol == null { absent() } else { symbol as TypedAST.Type }
+    }
+    var component: Class[Object] = klass
+    var dimension = 0
+    while component.isArray() {
+      component = component.getComponentType() as Class[Object]
+      dimension++
+    }
+    return table.loadArray(fromClass(table, component), dimension)
+  }
+
+  def fromAsm(table: ClassTable, asmType: AsmType): TypedAST.Type {
+    val sort = asmType.getSort()
+    if sort == AsmType::VOID { return TypedAST.BasicType::VOID() }
+    if sort == AsmType::BOOLEAN { return TypedAST.BasicType::BOOLEAN() }
+    if sort == AsmType::BYTE { return TypedAST.BasicType::BYTE() }
+    if sort == AsmType::SHORT { return TypedAST.BasicType::SHORT() }
+    if sort == AsmType::CHAR { return TypedAST.BasicType::CHAR() }
+    if sort == AsmType::INT { return TypedAST.BasicType::INT() }
+    if sort == AsmType::LONG { return TypedAST.BasicType::LONG() }
+    if sort == AsmType::FLOAT { return TypedAST.BasicType::FLOAT() }
+    if sort == AsmType::DOUBLE { return TypedAST.BasicType::DOUBLE() }
+    if sort == AsmType::OBJECT {
+      val symbol: Object? = table.loadOrNull(asmType.getClassName())
+      return if symbol == null { absent() } else { symbol as TypedAST.Type }
+    }
+    if sort == AsmType::ARRAY {
+      val componentType: Object? = fromAsm(table, asmType.getElementType())
+      if componentType == null { return absent() }
+      return table.loadArray(componentType as TypedAST.Type, asmType.getDimensions())
+    }
+    return absent()
+  }
+}

@@ -1,0 +1,146 @@
+module onion.compiler.typing
+
+import {
+  java.lang.Integer as JInteger
+  onion.compiler.TypedAST
+}
+
+/**
+ * Small questions typing asks of a typed tree or a type, written in Onion.
+ *
+ * It answers as `StatementReachability`, `ConstantNarrowing` and `TraitInstanceKeys` do,
+ * the Scala objects that stay as the stand-in for a compiler built without this class
+ * (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionTypingChecks conforms TypingChecks {
+  static def absent(): JInteger {
+    val none: JInteger? = null
+    return none as JInteger
+  }
+
+  static def isMinus(term: TypedAST.UnaryTerm): Boolean = term.kind().toString() == "MINUS"
+
+  static def boxedName(primitive: String): String {
+    select primitive {
+      case "int": return "java.lang.Integer"
+      case "long": return "java.lang.Long"
+      case "double": return "java.lang.Double"
+      case "float": return "java.lang.Float"
+      case "boolean": return "java.lang.Boolean"
+      case "byte": return "java.lang.Byte"
+      case "short": return "java.lang.Short"
+      case "char": return "java.lang.Character"
+      else: return primitive
+    }
+  }
+
+public:
+  def this { }
+
+  /**
+   * Whether a statement never completes normally. Sure answers only: a `false` for a
+   * statement that in fact never completes rejects no program, a wrong `true` would.
+   */
+  def definitelyReturns(statement: TypedAST.ActionStatement): Boolean {
+    select statement {
+      case r is TypedAST.Return: return true
+      case t is TypedAST.Throw: return true
+      case block is TypedAST.StatementBlock:
+        val statements = block.statements()
+        return statements.length > 0 && definitelyReturns(statements[statements.length - 1])
+      case branch is TypedAST.IfStatement:
+        return branch.elseStatement() != null && definitelyReturns(branch.thenStatement()) && definitelyReturns(branch.elseStatement())
+      case loop is TypedAST.ConditionalLoop:
+        // A loop with no condition, or the constant `true`, never ends by itself. A `break`
+        // in it makes this answer wrong on the safe side, so none is looked for.
+        val condition = loop.condition()
+        if condition == null { return true }
+        select condition {
+          case constant is TypedAST.BoolValue: return constant.value()
+          else: return false
+        }
+      case attempt is TypedAST.Try:
+        if attempt.finallyStatement() != null && definitelyReturns(attempt.finallyStatement()) { return true }
+        if !definitelyReturns(attempt.tryStatement()) { return false }
+        val handlers = attempt.catchStatements()
+        for var i: Int = 0; i < handlers.length; i++ {
+          if !definitelyReturns(handlers[i]) { return false }
+        }
+        return true
+      case locked is TypedAST.Synchronized:
+        return definitelyReturns(locked.statement())
+      case expression is TypedAST.ExpressionActionStatement:
+        return expression.term().`type`().isBottomType()
+      else:
+        return false
+    }
+  }
+
+  /** The value of `100` or `-100`: what may be narrowed to a Byte, Short or Char, as in Java's `byte b = 100`. */
+  def constantInt(term: TypedAST.Term): JInteger {
+    select term {
+      case literal is TypedAST.IntValue:
+        return JInteger::valueOf(literal.value())
+      case negation is TypedAST.UnaryTerm:
+        if !isMinus(negation) { return absent() }
+        val operand = negation.operand()
+        select operand {
+          case literal is TypedAST.IntValue: return JInteger::valueOf(-literal.value())
+          else: return absent()
+        }
+      else:
+        return absent()
+    }
+  }
+
+  /** Whether `term` is a literal such as `0xFFB`: a Byte before #2324, an Int now. */
+  def isHexEndingInB(term: TypedAST.Term): Boolean {
+    select term {
+      case literal is TypedAST.IntValue:
+        return literal.hexEndsInB()
+      case negation is TypedAST.UnaryTerm:
+        if !isMinus(negation) { return false }
+        val operand = negation.operand()
+        select operand {
+          case literal is TypedAST.IntValue: return literal.hexEndsInB()
+          else: return false
+        }
+      else:
+        return false
+    }
+  }
+
+  def fits(target: TypedAST.BasicType, value: Int): Boolean {
+    if target === TypedAST.BasicType::BYTE() { return value >= -128 && value <= 127 }
+    if target === TypedAST.BasicType::SHORT() { return value >= -32768 && value <= 32767 }
+    if target === TypedAST.BasicType::CHAR() { return value >= 0 && value <= 65535 }
+    return false
+  }
+
+  /**
+   * `java.lang.Integer` for `Int`, `pa.Point` for a record of `module pa`,
+   * `java.util.List[java.lang.String]` for a `List[String]`: two types that share a simple
+   * name never share an instance (#2770), and an applied type keeps its arguments (#2778).
+   */
+  def typeArgumentName(tp: TypedAST.Type): String {
+    select tp {
+      case primitive is TypedAST.BasicType:
+        return boxedName(primitive.name())
+      case applied is TypedAST.AppliedClassType:
+        val rawName = (applied.raw() as Object as TypedAST.Type).name()
+        val arguments = applied.typeArguments()
+        if arguments.length == 0 { return rawName }
+        val text = new StringBuilder()
+        text.append(rawName).append("[")
+        for var i: Int = 0; i < arguments.length; i++ {
+          if i > 0 { text.append(",") }
+          text.append(typeArgumentName(arguments[i]))
+        }
+        return text.append("]").toString()
+      case nullable is TypedAST.NullableType:
+        return typeArgumentName(nullable.innerType())
+      else:
+        return tp.name()
+    }
+  }
+}

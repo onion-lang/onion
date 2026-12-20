@@ -477,3 +477,19 @@ several threads, and `StandIns.run` is a per-thread switch: a worker thread did 
 it, so for a program of two or more classes the "stand-in" compilation used the Onion
 parts on those threads. A worker now inherits the switch. The whole suite was run again
 with the corrected check, over every part ported so far: no difference.
+
+## Constructors, methods and the static initializer
+
+The members of a class are written by Onion code:
+`src/main/onion-late/onion/compiler/backend/asm/OnionMembers.on`. For a method that is
+its header, the attributes a later compilation reads back (parameter names, nullability,
+contract clauses), its locals, its body or the code written for a body-less method, the
+default return and the LocalVariableTable. For a constructor it includes the call to the
+superclass's constructor. `-Donion.members=scala` forces the Scala stand-in, which stays
+in `AsmCodeGeneration`.
+
+| Check | Result |
+|---|---|
+| Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+No new gap.

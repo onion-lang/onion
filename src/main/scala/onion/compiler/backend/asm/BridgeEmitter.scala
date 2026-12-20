@@ -55,6 +55,23 @@ object CodegenGlue {
       .withParameters(isStatic = false, argTypes)
       .withBoxedVariables(frame)
 
+  def methodSignature(typeParameters: Array[TypedAST.TypeParameter], arguments: Array[TypedAST.Type], returnType: TypedAST.Type): String =
+    GenericSignatureEncoder.methodSignature(typeParameters, arguments, returnType)
+  /** Starts a method of the class `cw` writes; `exceptions` and `signature` may be null. */
+  def newMethod(cw: ClassWriter, access: Int, name: String, returnType: AsmType, argTypes: Array[AsmType],
+                exceptions: Array[String], signature: String): DebugGeneratorAdapter =
+    MethodEmitter.newGenerator(cw, access, name, returnType, argTypes, exceptions, signature)
+  /** The locals a tail-recursive method loops over, as their indexes; null for any other method. */
+  def tcoIndexes(node: TypedAST.MethodDefinition): Array[Int] = node.getTcoLoopVars.map(_.map(_._1).toArray).orNull
+  def tcoTypes(node: TypedAST.MethodDefinition): Array[TypedAST.Type] = node.getTcoLoopVars.map(_.map(_._2).toArray).orNull
+  /** The locals to describe in a method's LocalVariableTable. */
+  def debugLocals(localVars: LocalVarContext): Array[DebugLocal] = localVars.declaredLocals.toArray
+  /** A record's components, in order: their names and their types. */
+  def recordNames(classDef: TypedAST.ClassDefinition): Array[String] =
+    classDef.recordComponents.getOrElse(Array.empty[(String, TypedAST.Type)]).map(_._1)
+  def recordTypes(classDef: TypedAST.ClassDefinition): Array[TypedAST.Type] =
+    classDef.recordComponents.getOrElse(Array.empty[(String, TypedAST.Type)]).map(_._2)
+
   /** The slot of a local, or -1 when it has none yet. */
   def slotOf(localVars: LocalVarContext, index: Int): Int = localVars.slotOf(index).getOrElse(-1)
   /** The slot of a local, given one of this type when it has none yet. */

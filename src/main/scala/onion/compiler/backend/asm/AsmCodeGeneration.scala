@@ -341,22 +341,23 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
     if !classDef.isInterface then
       for ctorRef <- classDef.constructors do
         val ctor = ctorRef.asInstanceOf[ConstructorDefinition]
-        codeConstructor(cw, ctor, name)
+        if members != null then members.emitConstructor(cw, ctor, name) else codeConstructor(cw, ctor, name)
 
     // Enum constant initialization arrives as ordinary static-initializer
     // statements from typing (FIELD = new EnumType(name, ordinal, args...))
     val staticInitializers = classDef.staticInitializers
     if staticInitializers.nonEmpty then
-      codeStaticInitializer(cw, name, staticInitializers)
+      if members != null then members.emitStaticInitializer(cw, name, staticInitializers)
+      else codeStaticInitializer(cw, name, staticInitializers)
 
     // Generate methods. An interface method with a body is a JVM default
     // method: emitted with code and without ACC_ABSTRACT.
     for method <- classDef.methods do
       val methodDef = method.asInstanceOf[MethodDefinition]
       if Modifier.isAbstract(methodDef.modifier) || (classDef.isInterface && methodDef.getBlock == null) then
-        codeInterfaceMethod(cw, methodDef)
-      else
-        codeMethod(cw, methodDef, name)
+        if members != null then members.emitAbstractMethod(cw, methodDef) else codeInterfaceMethod(cw, methodDef)
+      else if members != null then members.emitMethod(cw, methodDef, name)
+      else codeMethod(cw, methodDef, name)
 
     bridgeMethodEmitter.emitBridges(cw, classDef)
     // After the methods: emitting them is what generates the closures that register accessors
@@ -1084,9 +1085,22 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
         gen.storeLocal(slot)
         gen.loadLocal(tempSlot) // Return the value
 
-  // The emitter of locals written in Onion; null where the Scala methods below do the work.
-  private val localsInOnion: LocalEmitter = LocalEmitter.create(
-    (gen: GeneratorAdapter, value: Term, className: String, localVars: LocalVarContext) => emitExpressionWithContext(gen, value, className, localVars))
+  // What the parts written in Onion ask of this class.
+  private val memberHost: MemberHost = new MemberHost {
+    def emitValue(gen: GeneratorAdapter, value: Term, className: String, localVars: LocalVarContext): Unit =
+      emitExpressionWithContext(gen, value, className, localVars)
+    def emitStatements(gen: GeneratorAdapter, statements: Array[ActionStatement], className: String, localVars: LocalVarContext): Unit =
+      emitStatementsWithContext(gen, statements, className, localVars)
+    def adapt(gen: GeneratorAdapter, actual: TypedAST.Type, expected: AsmType): Unit = adaptValueOnStack(gen, actual, expected)
+    def access(modifier: Int): Int = toAsmModifier(modifier)
+    def hasReturn(statements: Array[ActionStatement]): Boolean = AsmCodeGeneration.this.hasReturn(statements)
+    def verbose: Boolean = config.verbose
+    def debugInfo: Boolean = config.emitDebugInfo
+  }
+  // The emitters written in Onion; null where the Scala methods of this class do the work.
+  private val localsInOnion: LocalEmitter = LocalEmitter.create(memberHost)
+  private val membersInOnion: MemberEmitter = MemberEmitter.create(memberHost)
+  private def members: MemberEmitter = if onion.compiler.StandIns.forced then null else membersInOnion
 
   // Helper methods for visitor pattern
   def emitRefLocal(gen: GeneratorAdapter, ref: RefLocal, localVars: LocalVarContext): Unit =

@@ -829,17 +829,18 @@ Both tools' logic is written in Onion:
 - `src/main/onion-late/onion/tools/format/OnionSourceFormatting.on`: the formatter behind
   `onion fmt` and the language server's format-on-save, plus the token signature that proves a
   format changed only whitespace.
-- `src/main/onion-late/onion/tools/migrate/OnionMigrationRules.on`: every rewrite rule of
-  `onion migrate` (`ret` → `yield`, `self` → `this`, `OnionMath::randomInt` →
-  `Rand::nextInt`, `FunctionN[...]` → an arrow, `law`/`example` → a contract predicate), the
-  declared type names and the token signature.
+- `src/main/onion-late/onion/tools/migrate/OnionMigrationRules.on` and
+  `OnionMigrateCommand.on`: all of `onion migrate`, the rewrite rules (`ret` → `yield`,
+  `self` → `this`, `OnionMath::randomInt` → `Rand::nextInt`, `FunctionN[...]` → an arrow,
+  `law`/`example` → a contract predicate) and the command that decides by compiling which
+  rewrites to keep.
 
 Neither tool runs while the compiler builds its late sources, so nothing stands in for them:
-the Scala stand-ins were held to the Onion code over the whole suite with
-`-Donion.standins=check` (#3692) and then deleted. `OnionFormatter` (the entry point and the
-record of why the rules are what they are) and `Migrator` (the values the rules produce, and
-position arithmetic) remain; `MigrateCommand` (the compile-and-keep loop, file handling and
-messages) stays in Scala.
+the Scala rules were held to the Onion ones over the whole suite with
+`-Donion.standins=check` (#3692) and then deleted. What is left in Scala is how the CLI
+reaches them (`OnionFormatter`, `MigrateCommand`) and one call into the compiler
+(`MigrateGlue.check`); `OnionFormatter` also keeps the record of why the formatter's rules
+are what they are.
 
 | Check | Result |
 |---|---|

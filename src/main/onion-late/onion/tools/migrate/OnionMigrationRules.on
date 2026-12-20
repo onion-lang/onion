@@ -16,23 +16,11 @@ import {
  *
  * A rule works on the token stream, never on raw text, so a string or a comment holding the
  * old spelling is never touched, and everything outside the rewritten tokens is copied byte
- * for byte. Each rule's section below describes it in full; `Migrator` (Scala) holds the
- * values the rules produce and is how `onion migrate` reaches this class.
+ * for byte. Each rule's section below describes it in full; `OnionMigrateCommand` decides,
+ * by compiling, which of the places a rule finds really are the old spelling.
  */
-final class OnionMigrationRules conforms MigrationRules {
+final class OnionMigrationRules {
   // ---------------------------------------------------------------- values
-
-  /**
-   * One rewrite: `length` characters at `offset` become `replacement`. `places` holds the
-   * positions of the edits folded into it, as line, column, line, column, ...
-   */
-  record Ed(
-    offset: Int, length: Int, replacement: String, line: Int, column: Int, note: String,
-    subject: String, clause: Boolean, oldSpelling: String?, rewrittenAs: String, places: List[Int]
-  )
-
-  /** A place a rule left alone, with why. */
-  record Nt(line: Int, column: Int, message: String)
 
   /** A line and a column, as the lexer counts them. */
   record Pos(line: Int, column: Int)
@@ -53,10 +41,10 @@ final class OnionMigrationRules conforms MigrationRules {
     new Ed(offset, length, replacement, line, column, note, subject, false, null, DEFAULT_REWRITTEN_AS, new ArrayList[Int]())
 
   static def withOffset(e: Ed, offset: Int): Ed =
-    new Ed(offset, e.length(), e.replacement(), e.line(), e.column(), e.note(), e.subject(), e.clause(), e.oldSpelling() ?: "", e.rewrittenAs(), e.places())
+    new Ed(offset, e.length(), e.replacement(), e.line(), e.column(), e.note(), e.subject(), e.clause(), e.oldSpelling(), e.rewrittenAs(), e.places())
 
   static def withReplacement(e: Ed, replacement: String): Ed =
-    new Ed(e.offset(), e.length(), replacement, e.line(), e.column(), e.note(), e.subject(), e.clause(), e.oldSpelling() ?: "", e.rewrittenAs(), e.places())
+    new Ed(e.offset(), e.length(), replacement, e.line(), e.column(), e.note(), e.subject(), e.clause(), e.oldSpelling(), e.rewrittenAs(), e.places())
 
   static def withPlaces(e: Ed, places: List[Int]): Ed =
     new Ed(e.offset(), e.length(), e.replacement(), e.line(), e.column(), e.note(), e.subject(), e.clause(), e.oldSpelling(), e.rewrittenAs(), places)
@@ -69,10 +57,6 @@ final class OnionMigrationRules conforms MigrationRules {
     out.addAll(e.places())
     return out
   }
-
-  static def toScala(e: Ed): Object =
-    MigrationRules::edit(e.offset(), e.length(), e.replacement(), e.line(), e.column(), e.note(),
-      e.subject(), e.clause(), e.oldSpelling() ?: "", e.rewrittenAs(), e.places())
 
   /** `edits` by offset, keeping the order of equal ones. */
   static def byOffset(edits: List[Ed]): List[Ed] {
@@ -275,7 +259,7 @@ final class OnionMigrationRules conforms MigrationRules {
    * `onion.OnionMath::randomInt` is matched too. A `max` is rewritten only when it is a plain
    * decimal literal below `Int.MAX_VALUE`, or when it reads a variable or a call; any other
    * max (`2147483647`, `1 << 4`, `Integer::MAX_VALUE - 1`) is noted and left as written
-   * (#3116 block 8). `MigrateCommand` rewrites a call only where the compiler
+   * (#3116 block 8). `OnionMigrateCommand` rewrites a call only where the compiler
    * reported an error at its name (`reported`), and keeps the file only when it compiles
    * rewritten, so a user's own `OnionMath` or an inherited `randomInt` is never touched.
    */
@@ -754,7 +738,7 @@ final class OnionMigrationRules conforms MigrationRules {
    *
    * Only the two places the old grammar accepted are looked at: a record's body, and the top
    * level of a file. A top-level `example { e }` also reads today as a call of a function
-   * `example` with a trailing lambda, so, as for `ret`, `MigrateCommand` keeps a rewrite only
+   * `example` with a trailing lambda, so, as for `ret`, `OnionMigrateCommand` keeps a rewrite only
    * when the file does not compile as written and does compile rewritten.
    */
 
@@ -1070,7 +1054,7 @@ final class OnionMigrationRules conforms MigrationRules {
    * clause, followed by that clause's expression. Every `ret` in that place is a candidate.
    * Today `ret` is an ordinary name, and `ret a` there may also be a name `ret` declared
    * somewhere this file cannot see (an inherited method or field, another file), followed by
-   * a clause `a`. Only the compiler can tell, so `MigrateCommand` keeps a candidate only
+   * a clause `a`. Only the compiler can tell, so `OnionMigrateCommand` keeps a candidate only
    * when the file does not compile as written and does compile with it rewritten.
    *
    * A `ret` with another clause after it was never the keyword: it is noted and left alone.
@@ -1218,7 +1202,32 @@ final class OnionMigrationRules conforms MigrationRules {
 public:
   def this { }
 
-  def migrate(source: String, declared: Set[String], reported: Set[String]?): Object {
+  /**
+   * One rewrite: `length` characters at `offset` become `replacement`. `places` holds the
+   * positions of the edits folded into it, as line, column, line, column, ...
+   */
+  record Ed(
+    offset: Int, length: Int, replacement: String, line: Int, column: Int, note: String,
+    subject: String, clause: Boolean, oldSpelling: String?, rewrittenAs: String, places: List[Int]
+  )
+
+  /** A place a rule left alone, with why. */
+  record Nt(line: Int, column: Int, message: String)
+
+  /** `text` is the source with every edit applied; `notes` are places a rule left alone. */
+  record Res(text: String, edits: List[Ed], notes: List[Nt])
+
+  /** Where a position of a rewritten text was in the source, and the edit holding it. */
+  record Origin(line: Int, column: Int, edit: Ed?)
+
+
+  /**
+   * `declared` holds the type names other named files declare: a rewrite never writes a bare
+   * name one of them could capture. `reported` holds `line:column` of every error a compile
+   * reported in `source` as written, or is null before a compile has run: a removed library
+   * call is rewritten only at such a place (#3116 block 5).
+   */
+  static def migrateSource(source: String, declared: Set[String], reported: Set[String]?): Res {
     val found = clauses(source)
     val clauseEdits = found.edits()
     val notes: List[Nt] = new ArrayList[Nt]()
@@ -1271,20 +1280,14 @@ public:
     val allNotes: List[Nt] = new ArrayList[Nt](notes)
     allNotes.addAll(found.notes())
     allNotes.addAll(randomIntsFound.notes())
-    val scalaEdits: List[Object] = new ArrayList[Object]()
-    foreach e in sorted { scalaEdits.add(toScala(e)) }
-    val scalaNotes: List[Object] = new ArrayList[Object]()
-    foreach n in byPosition(allNotes) { scalaNotes.add(MigrationRules::note(n.line(), n.column(), n.message())) }
-    return MigrationRules::result(applyEdits(source, sorted), scalaEdits, scalaNotes)
+    return new Res(applyEdits(source, sorted), sorted, byPosition(allNotes))
   }
 
-  def functionTypes(source: String, declared: Set[String]): List[Object] {
-    val out: List[Object] = new ArrayList[Object]()
-    foreach e in functionTypesIn(source, declared) { out.add(toScala(e)) }
-    return out
-  }
+  /** `FunctionN[...]` written as an arrow (see the section above). */
+  static def functionTypes(source: String, declared: Set[String]): List[Ed] = functionTypesIn(source, declared)
 
-  def declaredTypes(source: String): Set[String] {
+  /** The names `source` declares a type under (`class`, `interface`, `record`, `enum`). */
+  static def declaredTypesOf(source: String): Set[String] {
     val names: Set[String] = new HashSet[String]()
     val tokens = tokensOrNone(source)
     for var i: Int = 0; i + 1 < tokens.size(); i++ {
@@ -1296,7 +1299,11 @@ public:
     return names
   }
 
-  def signature(source: String): List[String] {
+  /**
+   * The token images of `source`, comments included, for the before/after comparison: a
+   * migration may change exactly the tokens it rewrote and nothing else.
+   */
+  static def signatureOf(source: String): List[String] {
     val images: List[String] = new ArrayList[String]()
     val lexer = new OnionLexer(source)
     var token: Token = lexer.getNextToken()
@@ -1317,5 +1324,49 @@ public:
       }
     }
     return images
+  }
+
+  /** `source` with `edits` applied. */
+  static def applyAll(source: String, edits: List[Ed]): String = applyEdits(source, edits)
+
+  /** `source` with only the clause edits of `result` applied: what the other edits are checked against. */
+  static def withClausesOnly(source: String, result: Res): String {
+    val clauseEdits: List[Ed] = new ArrayList[Ed]()
+    foreach e in result.edits() {
+      if e.clause() { clauseEdits.add(e) }
+    }
+    return applyEdits(source, clauseEdits)
+  }
+
+  /** Whether `line`:`column` is one of the positions a compile error may name for `e`. */
+  static def hasPlace(e: Ed, line: Int, column: Int): Boolean {
+    val places = allPlaces(e)
+    for var k: Int = 0; k + 1 < places.size(); k = k + 2 {
+      if places[k] == line && places[k + 1] == column { return true }
+    }
+    return false
+  }
+
+  /**
+   * Where the character at `line`:`column` of `result.text()` was in `source`, and the edit
+   * whose replacement holds it, if one does: a compile of the rewritten text reports positions
+   * in that text, which was never written to disk (#2765). A position inside an edit maps to
+   * the edit's own start. Null when no character sits at that position.
+   */
+  static def origin(source: String, result: Res, line: Int, column: Int): Origin? {
+    val at = offsetOf(result.text(), line, column)
+    if at < 0 { return null }
+    var delta = 0
+    foreach e in byOffset(result.edits()) {
+      val from = e.offset() + delta
+      if at < from {
+        val p = lineColumnOf(source, at - delta)
+        return new Origin(p.line(), p.column(), null)
+      }
+      if at < from + e.replacement().length() { return new Origin(e.line(), e.column(), e) }
+      delta = delta + e.replacement().length() - e.length()
+    }
+    val p = lineColumnOf(source, at - delta)
+    return new Origin(p.line(), p.column(), null)
   }
 }

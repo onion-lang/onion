@@ -1,0 +1,706 @@
+module onion.tools.migrate
+
+import {
+  java.io.File
+  java.io.IOException
+  java.io.PrintStream
+  java.nio.charset.MalformedInputException
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.HashSet
+  java.util.LinkedHashMap
+  java.util.LinkedHashSet
+  java.util.Set
+}
+
+/**
+ * `onion migrate [--check] [-classpath <path>] <path>...`, written in Onion.
+ *
+ * Rewrites sources written before a pre-1.0 breaking change so they compile today, in place,
+ * and prints every change as `file:line:column: what`. The rules are in `OnionMigrationRules`; the
+ * migration guide (`docs/migration/pre-1.0.md`) names the command for each change it covers.
+ *
+ * Paths are required: a tool that edits code should not pick its own targets. A directory is
+ * walked for `.on` files, as `onion fmt` does.
+ *
+ * Whether a place a rule found really is the old spelling can depend on names declared
+ * outside the file, so the compiler decides (the rule is written down on #2442). A file that
+ * compiles on its own as written is never changed: its places are names, printed to stdout as
+ * a `note:`. The others are compiled together with every named file that could be read,
+ * against `-classpath` (default: none):
+ *  - no error in the file: its places are names another file declares, noted and left alone;
+ *  - every error in the joint compile, in any file, is at a place (`ret` not found, or not
+ *    applicable), and with its places rewritten the file has no error: it is rewritten;
+ *  - a file that does not parse as written, but does with its places rewritten, means
+ *    nothing as written: it is read with them rewritten, and kept so if it then has no error;
+ *  - anything else (an error anywhere that is not at a place, an error left after the rewrite, a
+ *    compile stopped before type checking, a named file that could not be read or migrated): its places are printed to stderr with that
+ *    error, the file is left as it was, the summary counts it as needing a manual change, and
+ *    the exit code is 1.
+ * An error that is not at a place proves nothing: it may come from another file named
+ * alongside (a duplicate class), and change which names are found.
+ *
+ * `--check` writes nothing and exits 1 if anything would change.
+ *
+ * Every file is re-lexed before it is written: the result must have the original's tokens and
+ * comments, except the rewritten ones. Anything else would be a bug in a rule, and the file is
+ * left alone and reported.
+ */
+final class OnionMigrateCommand conforms MigrateTool {
+  static val USAGE: String = "Usage: onion migrate [--check] [-classpath <path>] <path>..."
+
+  /** The arguments, or the error that stops the command. */
+  record Parsed(error: String?, check: Boolean, classpath: List[String], paths: List[Path])
+
+  static def parse(args: String[]): Parsed {
+    val paths: List[Path] = new ArrayList[Path]()
+    var check = false
+    var classpath: List[String] = new ArrayList[String]()
+    var i = 0
+    while i < args.length {
+      val arg = args[i]
+      if arg == "--check" {
+        check = true
+      } else if arg == "-classpath" || arg == "-cp" {
+        if i + 1 >= args.length { return new Parsed("migrate: " + arg + " needs a path", false, classpath, paths) }
+        i = i + 1
+        classpath = new ArrayList[String]()
+        foreach entry in args[i].split(File::pathSeparator) {
+          if !entry.isEmpty() { classpath.add(entry) }
+        }
+      } else if arg.startsWith("-") {
+        return new Parsed("migrate: unknown option: " + arg, false, classpath, paths)
+      } else {
+        paths.add(new File(arg).toPath())
+      }
+      i = i + 1
+    }
+    if paths.isEmpty() { return new Parsed("migrate: name the files or directories to migrate", false, classpath, paths) }
+    return new Parsed(null, check, classpath, paths)
+  }
+
+  static def realOrSelf(file: Path): Path {
+    try {
+      return file.toRealPath()
+    } catch e: IOException {
+      return file
+    }
+  }
+
+  /** Every file named, once, by path. One file under two spellings is one file. */
+  static def filesOf(paths: List[Path]): List[Path] {
+    val seen: Set[Path] = new HashSet[Path]()
+    val files: List[Path] = new ArrayList[Path]()
+    foreach path in paths {
+      foreach expanded in MigrateGlue::expand(path) {
+        val file = expanded.toAbsolutePath().normalize()
+        if seen.add(realOrSelf(file)) { files.add(file) }
+      }
+    }
+    val sorted: List[Path] = new ArrayList[Path]()
+    foreach f in files {
+      var at = sorted.size()
+      while at > 0 && sorted[at - 1].toString().compareTo(f.toString()) > 0 { at = at - 1 }
+      sorted.add(at, f)
+    }
+    return sorted
+  }
+
+public:
+  def this { }
+
+  def run(cwd: Path, args: String[], out: PrintStream, err: PrintStream): Int {
+    foreach a in args {
+      if a == "--help" || a == "-h" {
+        out.println(USAGE)
+        return 0
+      }
+    }
+    val parsed = parse(args)
+    val error = parsed.error()
+    if error != null {
+      err.println("error: " + error)
+      err.println(USAGE)
+      return 2
+    }
+    var missing = false
+    foreach path in parsed.paths() {
+      if !Files::exists(path) {
+        err.println("error: No such file or directory: " + path)
+        missing = true
+      }
+    }
+    if missing { return 2 }
+    val files = filesOf(parsed.paths())
+    if files.isEmpty() {
+      err.println("error: No .on files to migrate")
+      return 1
+    }
+    return new MigrateRun(files, parsed.check(), parsed.classpath(), cwd, out, err).migrate()
+  }
+}
+
+/** One run of `onion migrate` over the named files. */
+final class MigrateRun {
+  /** One compile error; `file` is the name it was compiled under, when the error has one. */
+  record Problem(file: String?, line: Int, column: Int, message: String, code: String?, clause: OnionMigrationRules.Ed?)
+
+  /**
+   * The errors of one compile, and whether it got as far as type checking. `capped` is true
+   * when the compiler stopped reporting at its error limit, so a file with no error here may
+   * only be one whose errors were cut off (#3115).
+   */
+  record Report(problems: List[Problem], typed: Boolean, capped: Boolean)
+
+  /** A file that does not compile on its own as written: its text and what the rules make of it. */
+  record Pending(source: String, result: OnionMigrationRules.Res)
+
+  static val FALSE_PREDICATE: String = "E0113"
+
+  /** How many times a nested removed call may be rewritten from the inside out. */
+  static val MAX_ROUNDS: Int = 32
+
+  static val MAX_ERRORS: Int = 1000
+
+  val files: List[Path]
+  val check: Boolean
+  val classpath: List[String]
+  val cwd: Path
+  val out: PrintStream
+  val err: PrintStream
+
+  var changed: Int
+  var undecided: Int
+  var failed: Boolean
+  val arrowFiles: Set[Path]
+  // Files that could not be read or migrated at all: never counted as up to date, and left
+  // out of the joint compile, so while there is one it decides nothing.
+  val leftOut: List[Path]
+  // The text each readable file has now: rewritten once decided, as read otherwise.
+  val texts: LinkedHashMap[Path, String]
+  // Files that do not compile on their own as written: the joint compile decides them.
+  val pending: LinkedHashMap[Path, Pending]
+  // Pending files that do not even parse as written, but do with `yield` (`ret [a, b]`): as
+  // written they mean nothing, so the joint compile reads them with `yield` from the start.
+  val unparsed: Set[Path]
+  var declared: Set[String]
+
+  def display(path: Path): String {
+    try {
+      return cwd.relativize(path.toAbsolutePath()).toString()
+    } catch e: IllegalArgumentException {
+      return path.toString()
+    }
+  }
+
+  def note(file: Path, line: Int, column: Int, message: String): void {
+    out.println(display(file) + ":" + line + ":" + column + ": note: " + message)
+  }
+
+  /** What a rule's edit replaced, for messages. */
+  static def oldSpelling(edit: OnionMigrationRules.Ed): String {
+    val spelled = edit.oldSpelling()
+    if spelled != null { return spelled }
+    if edit.clause() { return "the old " + edit.subject() + " clause" }
+    if edit.subject() == "`self`" { return "the retired spelling of `this`" }
+    return "the old do-block keyword"
+  }
+
+  def compilesAsWritten(file: Path, result: OnionMigrationRules.Res): void {
+    foreach e in result.edits() {
+      note(file, e.line(), e.column(), "the file compiles as written, so this " + e.subject() + " is a name, " +
+        "not " + oldSpelling(e) + "; left as written")
+    }
+  }
+
+  def rewrite(file: Path, source: String, result: OnionMigrationRules.Res): void {
+    if !preserved(source, result) {
+      err.println("error: Migrating " + display(file) + " would change more than the rewritten tokens; left untouched")
+      err.println("This is a bug in onion migrate. Please report it with the file.")
+      failed = true
+      return
+    }
+    try {
+      if !check { Files::writeString(file, result.text(), StandardCharsets::UTF_8) }
+      if !arrowFiles.contains(file) { changed = changed + 1 }
+      texts.put(file, result.text())
+      foreach e in result.edits() { out.println(display(file) + ":" + e.line() + ":" + e.column() + ": " + e.note()) }
+    } catch error: IOException {
+      err.println("error: Could not write " + display(file) + ": " + error.getMessage())
+      failed = true
+    }
+  }
+
+  def render(p: Problem): String {
+    val f = p.file()
+    if f == null { return p.message() }
+    return display(new File(f).toPath()) + ":" + p.line() + ":" + p.column() + ": " + p.message()
+  }
+
+  /** `stopped` is the error that kept the joint compile from type checking, if one did. */
+  def cannotTell(file: Path, result: OnionMigrationRules.Res, problems: List[Problem], stopped: Problem?): void {
+    undecided = undecided + 1
+    failed = true
+    // An error inside a rewritten clause is that clause's own: name it, and only it (#2765).
+    val all: List[Problem] = new ArrayList[Problem]()
+    foreach p in problems {
+      if !all.contains(p) { all.add(p) }
+    }
+    if stopped != null && !all.contains(stopped) { all.add(stopped) }
+    val inClauses: List[Problem] = new ArrayList[Problem]()
+    val offsets: Set[Int] = new HashSet[Int]()
+    foreach p in all {
+      val e = p.clause()
+      if e != null && p.file() == file.toString() && offsets.add(e.offset()) {
+        var at = inClauses.size()
+        while at > 0 && (inClauses[at - 1].clause() as OnionMigrationRules.Ed).offset() > e.offset() { at = at - 1 }
+        inClauses.add(at, p)
+      }
+    }
+    if !inClauses.isEmpty() {
+      foreach p in inClauses {
+        val e = p.clause() as OnionMigrationRules.Ed
+        val where = display(file) + ":" + e.line() + ":" + e.column()
+        if p.code() == FALSE_PREDICATE {
+          err.println(where + ": this " + e.subject() + " is false (" + FALSE_PREDICATE + "): it does not hold when the build runs it, " +
+            "so onion migrate left the file as written.")
+        } else {
+          err.println(where + ": this " + e.subject() + ", " + e.rewrittenAs() + ", does not compile, " +
+            "so onion migrate left the file as written: " + p.message())
+        }
+      }
+      err.println("  Fix or remove it, then run onion migrate again, or make the change by hand.")
+      return
+    }
+    val why = if stopped != null {
+      "The compiler reports another error, so it cannot tell, and onion migrate left it as written."
+    } else {
+      "The file does not compile rewritten either, so onion migrate left it as written."
+    }
+    foreach e in result.edits() {
+      err.println(display(file) + ":" + e.line() + ":" + e.column() + ": this " + e.subject() + " may be " + oldSpelling(e) + ". " + why)
+    }
+    if stopped != null {
+      err.println("  the other error: " + render(stopped))
+    } else if !problems.isEmpty() {
+      err.println("  first error rewritten: " + render(problems[0]))
+    }
+    err.println("  Fix that error and run onion migrate again, or make the change by hand. " +
+      "If the file uses classes from other files, name those files too, or pass -classpath.")
+  }
+
+  /** A named file was left out of the joint compile; it may declare this `ret`. */
+  def notRead(file: Path, result: OnionMigrationRules.Res): void {
+    undecided = undecided + 1
+    failed = true
+    foreach e in result.edits() {
+      err.println(display(file) + ":" + e.line() + ":" + e.column() + ": this " + e.subject() + " may be " + oldSpelling(e) + ". " +
+        "Another named file could not be migrated, and it may declare " + e.subject() + ", so onion migrate left this one as written.")
+    }
+    foreach skipped in leftOut { err.println("  left out: " + display(skipped)) }
+    err.println("  Fix the error reported for that file and run onion migrate again, or make the change by hand.")
+  }
+
+  /** Compiles `names` with `sources` together against the classpath, writing and running nothing. */
+  def compile(names: List[Path], sources: List[String]): Report {
+    val labels: List[String] = new ArrayList[String]()
+    foreach n in names { labels.add(n.toString()) }
+    val outcome = MigrateGlue::check(labels, sources, classpath, MAX_ERRORS)
+    val problems: List[Problem] = new ArrayList[Problem]()
+    foreach p in outcome.problems() {
+      val f: String? = p.file()
+      val c: String? = p.code()
+      problems.add(new Problem(f, p.line(), p.column(), p.message(), c, null))
+    }
+    return new Report(problems, outcome.typed(), problems.size() >= MAX_ERRORS)
+  }
+
+  def compileOne(file: Path, source: String): Report {
+    val names: List[Path] = new ArrayList[Path]()
+    names.add(file)
+    val sources: List[String] = new ArrayList[String]()
+    sources.add(source)
+    return compile(names, sources)
+  }
+
+  def readUtf8(file: Path): String = Files::readString(file, StandardCharsets::UTF_8)
+
+  /** The text of every readable file: rewritten for the files in `rewritten`, and for those read rewritten from the start. */
+  def unitReport(rewritten: Set[Path], readRewritten: Set[Path]): Report {
+    val names: List[Path] = new ArrayList[Path]()
+    val sources: List[String] = new ArrayList[String]()
+    foreach file in texts.keySet() {
+      names.add(file)
+      val p = pending.get(file)
+      if p != null {
+        sources.add(if rewritten.contains(file) || unparsed.contains(file) { p.result().text() } else { p.source() })
+      } else {
+        sources.add(texts.get(file) as String)
+      }
+    }
+    return located(compile(names, sources), readRewritten)
+  }
+
+  /**
+   * A compile reports positions in the text it compiled. For a file it read rewritten, that
+   * text is not on disk, so each position is mapped back to the file as written (#2765).
+   */
+  def located(report: Report, rewritten: Set[Path]): Report {
+    val problems: List[Problem] = new ArrayList[Problem]()
+    foreach p in report.problems() {
+      var mapped: Problem = p
+      var looking = true
+      foreach file in pending.keySet() {
+        if looking && rewritten.contains(file) && p.file() == file.toString() {
+          looking = false
+          val entry = pending.get(file) as Pending
+          val o = OnionMigrationRules::origin(entry.source(), entry.result(), p.line(), p.column())
+          if o != null {
+            val edit = o.edit()
+            val clause = if edit != null && edit.clause() { edit } else { null }
+            mapped = new Problem(p.file(), o.line(), o.column(), p.message(), p.code(), clause)
+          }
+        }
+      }
+      problems.add(mapped)
+    }
+    return new Report(problems, report.typed(), report.capped())
+  }
+
+  static def failing(problems: List[Problem], file: Path): List[Problem] {
+    val out: List[Problem] = new ArrayList[Problem]()
+    foreach p in problems {
+      val f = p.file()
+      if f == null || f == file.toString() { out.add(p) }
+    }
+    return out
+  }
+
+  static def atPlace(p: Problem, result: OnionMigrationRules.Res): Boolean {
+    if p.file() == null { return false }
+    foreach e in result.edits() {
+      if OnionMigrationRules::hasPlace(e, p.line(), p.column()) { return true }
+    }
+    return false
+  }
+
+  static def positions(report: Report, file: Path): Set[String] {
+    val out: Set[String] = new LinkedHashSet[String]()
+    foreach p in report.problems() {
+      if p.file() == file.toString() { out.add(p.line() + ":" + p.column()) }
+    }
+    return out
+  }
+
+  /** Whether some edit of `result` may be named by an error at `at` (`line:column`). */
+  static def namesPlace(result: OnionMigrationRules.Res, at: String): Boolean {
+    val colon = at.indexOf(":")
+    val line = Integer::parseInt(at.substring(0, colon))
+    val column = Integer::parseInt(at.substring(colon + 1))
+    foreach e in result.edits() {
+      if OnionMigrationRules::hasPlace(e, line, column) { return true }
+    }
+    return false
+  }
+
+  /**
+   * The migrated text lexes to the original tokens and comments, except for the rewrites.
+   *  - A clause edit (`law`, `example`) replaces whole tokens: the text with only those edits
+   *    applied must lex to the untouched pieces' tokens with each replacement's tokens between.
+   *  - Every other edit is checked against that text: exactly as many rewrites as there are
+   *    such edits were made inside its tokens. A rewrite may sit inside a string token, in the
+   *    code of a `#{...}`, so a token is compared by walking both images.
+   */
+  static def preserved(source: String, result: OnionMigrationRules.Res): Boolean {
+    try {
+      return clausesPreserved(source, result) && tokensPreserved(source, result)
+    } catch e: Exception {
+      return false
+    }
+  }
+
+  static def clausesPreserved(source: String, result: OnionMigrationRules.Res): Boolean {
+    val clauses: List[OnionMigrationRules.Ed] = new ArrayList[OnionMigrationRules.Ed]()
+    foreach e in result.edits() {
+      if e.clause() {
+        var at = clauses.size()
+        while at > 0 && clauses[at - 1].offset() > e.offset() { at = at - 1 }
+        clauses.add(at, e)
+      }
+    }
+    if clauses.isEmpty() { return true }
+    val expected: List[String] = new ArrayList[String]()
+    var cursor = 0
+    foreach e in clauses {
+      expected.addAll(OnionMigrationRules::signatureOf(source.substring(cursor, e.offset())))
+      expected.addAll(OnionMigrationRules::signatureOf(e.replacement()))
+      cursor = e.offset() + e.length()
+    }
+    expected.addAll(OnionMigrationRules::signatureOf(source.substring(cursor)))
+    return OnionMigrationRules::signatureOf(OnionMigrationRules::withClausesOnly(source, result)).equals(expected)
+  }
+
+  static def tokensPreserved(source: String, result: OnionMigrationRules.Res): Boolean {
+    var tokenEdits = 0
+    val froms: List[String] = new ArrayList[String]()
+    val tos: List[String] = new ArrayList[String]()
+    foreach e in result.edits() {
+      if !e.clause() {
+        tokenEdits = tokenEdits + 1
+        val from = source.substring(e.offset(), e.offset() + e.length())
+        var known = false
+        for var k: Int = 0; k < froms.size(); k++ {
+          if froms[k] == from && tos[k] == e.replacement() { known = true }
+        }
+        if !known {
+          froms.add(from)
+          tos.add(e.replacement())
+        }
+      }
+    }
+    val before = OnionMigrationRules::signatureOf(OnionMigrationRules::withClausesOnly(source, result))
+    val after = OnionMigrationRules::signatureOf(result.text())
+    if before.size() != after.size() { return false }
+    var sum = 0
+    for var k: Int = 0; k < before.size(); k++ {
+      val count = rewritesBetween(before[k], after[k], froms, tos)
+      if count < 0 { return false }
+      sum = sum + count
+    }
+    return sum == tokenEdits
+  }
+
+  /** How many rewrites turn `b` into `a`, or -1 if something else differs. */
+  static def rewritesBetween(b: String, a: String, froms: List[String], tos: List[String]): Int {
+    var i = 0
+    var j = 0
+    var count = 0
+    while i < b.length() || j < a.length() {
+      if i < b.length() && j < a.length() && b.charAt(i) == a.charAt(j) {
+        i = i + 1
+        j = j + 1
+      } else {
+        var found = -1
+        for var k: Int = 0; found < 0 && k < froms.size(); k++ {
+          if b.startsWith(froms[k], i) && a.startsWith(tos[k], j) { found = k }
+        }
+        if found < 0 { return -1 }
+        i = i + froms[found].length()
+        j = j + tos[found].length()
+        count = count + 1
+      }
+    }
+    return count
+  }
+
+public:
+  def this(files: List[Path], check: Boolean, classpath: List[String], cwd: Path, out: PrintStream, err: PrintStream) {
+    this.files = files
+    this.check = check
+    this.classpath = classpath
+    this.cwd = cwd
+    this.out = out
+    this.err = err
+    this.changed = 0
+    this.undecided = 0
+    this.failed = false
+    this.arrowFiles = new HashSet[Path]()
+    this.leftOut = new ArrayList[Path]()
+    this.texts = new LinkedHashMap[Path, String]()
+    this.pending = new LinkedHashMap[Path, Pending]()
+    this.unparsed = new HashSet[Path]()
+    this.declared = new HashSet[String]()
+  }
+
+  def migrate(): Int {
+    // The type names the named files declare: a rewrite must not write a bare name another
+    // file gives a meaning of its own (a class `Rand` beside a script that used OnionMath).
+    foreach file in files {
+      try {
+        declared.addAll(OnionMigrationRules::declaredTypesOf(readUtf8(file)))
+      } catch e: IOException { }
+    }
+
+    // `FunctionN[...]` -> an arrow (#3319): one type, two spellings, so no compile decides it
+    // unless the rewrite would add an error the file did not have.
+    foreach file in files {
+      try {
+        val source = readUtf8(file)
+        val edits = OnionMigrationRules::functionTypes(source, declared)
+        if !edits.isEmpty() {
+          val text = OnionMigrationRules::applyAll(source, edits)
+          val before = compileOne(file, source).problems().size()
+          val after = compileOne(file, text).problems().size()
+          if after > before {
+            note(file, edits[0].line(), edits[0].column(),
+              "this `FunctionN[...]` could not be rewritten as an arrow without an error; left as written")
+          } else {
+            if !check { Files::writeString(file, text, StandardCharsets::UTF_8) }
+            arrowFiles.add(file)
+            foreach e in edits { out.println(display(file) + ":" + e.line() + ":" + e.column() + ": " + e.note()) }
+          }
+        }
+      } catch e: Exception { }
+    }
+    changed = changed + arrowFiles.size()
+
+    foreach file in files {
+      try {
+        val source = readUtf8(file)
+        texts.put(file, source)
+        val result = OnionMigrationRules::migrateSource(source, declared, null)
+        foreach n in result.notes() { note(file, n.line(), n.column(), n.message()) }
+        if !result.edits().isEmpty() {
+          val alone = compileOne(file, source)
+          if alone.problems().isEmpty() {
+            compilesAsWritten(file, result)
+          } else {
+            pending.put(file, new Pending(source, result))
+            if !alone.typed() && compileOne(file, result.text()).typed() { unparsed.add(file) }
+          }
+        }
+      } catch e: MalformedInputException {
+        err.println("error: Could not migrate " + display(file) + ": it is not valid UTF-8; " +
+          "onion migrate reads UTF-8 only. Convert the file to UTF-8 and run onion migrate again.")
+        leftOut.add(file)
+        texts.remove(file)
+        failed = true
+      } catch e: IOException {
+        err.println("error: Could not migrate " + display(file) + ": " + e.getMessage())
+        leftOut.add(file)
+        texts.remove(file)
+        failed = true
+      } catch e: StackOverflowError {
+        err.println("error: Could not migrate " + display(file) + ": it nests too deeply; left untouched")
+        leftOut.add(file)
+        texts.remove(file)
+        failed = true
+      }
+    }
+
+    // A file may use classes, or a `ret`, another named file declares, so every undecided
+    // file is compiled together with every named file that could be read: once as written,
+    // once with the files that have errors rewritten. The first compile decides only if every
+    // error in it, in any file, is at a place: any other error (a class two unrelated scripts
+    // both declare, say) may be why a name is or is not found, so it proves nothing.
+    if !pending.isEmpty() && !leftOut.isEmpty() {
+      foreach file in pending.keySet() { notRead(file, (pending.get(file) as Pending).result()) }
+    } else if !pending.isEmpty() {
+      decide()
+    }
+
+    val upToDate = files.size() - changed - undecided - leftOut.size()
+    if check && changed > 0 {
+      out.println(changed + " file(s) would be migrated")
+    } else if changed > 0 {
+      out.println("Migrated " + changed + " of " + files.size() + " file(s)")
+    } else if upToDate > 0 || undecided + leftOut.size() == 0 {
+      out.println(upToDate + " file(s) already up to date")
+    }
+    if undecided > 0 { out.println(undecided + " file(s) need a manual change") }
+
+    if failed { return 1 }
+    if check && changed > 0 { return 1 }
+    return 0
+  }
+
+  /** The joint compile, for the files that do not compile on their own. */
+  def decide(): void {
+    val none: Set[Path] = new HashSet[Path]()
+    val asWritten = unitReport(none, unparsed)
+    var other: Problem? = null
+    foreach p in asWritten.problems() {
+      if other == null {
+        var placed = false
+        foreach file in pending.keySet() {
+          if !unparsed.contains(file) && p.file() == file.toString() && atPlace(p, (pending.get(file) as Pending).result()) { placed = true }
+        }
+        if !placed { other = p }
+      }
+    }
+    // A compile cut off at the error cap proves nothing about a file with no error in it.
+    val decides = asWritten.typed() && other == null && !asWritten.capped()
+    val candidates: Set[Path] = new LinkedHashSet[Path]()
+    foreach file in pending.keySet() {
+      if !unparsed.contains(file) && !failing(asWritten.problems(), file).isEmpty() { candidates.add(file) }
+    }
+    // A removed library call is rewritten only where the compiler reports it (#3116 block 5):
+    // a `randomInt` it resolved (a user's own `OnionMath`, an inherited method) keeps its
+    // meaning. The compiler reports an inner call before the call around it, so the rewrite
+    // goes in rounds: each round rewrites what the last compile reported at a rewrite's place.
+    var withYield = asWritten
+    if decides && !candidates.isEmpty() {
+      val full: HashMap[Path, OnionMigrationRules.Res] = new HashMap[Path, OnionMigrationRules.Res]()
+      foreach file in pending.keySet() { full.put(file, (pending.get(file) as Pending).result()) }
+      val reported: HashMap[Path, Set[String]] = new HashMap[Path, Set[String]]()
+      foreach file in candidates { reported.put(file, positions(asWritten, file)) }
+      val readRewritten: Set[Path] = new HashSet[Path](candidates)
+      readRewritten.addAll(unparsed)
+      var report = round(candidates, reported, readRewritten)
+      var rounds = 1
+      var more = true
+      while more && rounds < MAX_ROUNDS {
+        more = false
+        foreach file in candidates {
+          val known = reported.get(file) as Set[String]
+          val fresh: Set[String] = new LinkedHashSet[String]()
+          foreach at in positions(report, file) {
+            if !known.contains(at) && namesPlace(full.get(file) as OnionMigrationRules.Res, at) { fresh.add(at) }
+          }
+          if !fresh.isEmpty() {
+            more = true
+            val grown: Set[String] = new LinkedHashSet[String](known)
+            grown.addAll(fresh)
+            reported.put(file, grown)
+          }
+        }
+        if more {
+          report = round(candidates, reported, readRewritten)
+          rounds = rounds + 1
+        }
+      }
+      withYield = report
+    }
+    foreach file in pending.keySet() {
+      val entry = pending.get(file) as Pending
+      val source = entry.source()
+      val result = entry.result()
+      val mine = failing(asWritten.problems(), file)
+      if mine.isEmpty() && !unparsed.contains(file) && asWritten.typed() && !asWritten.capped() {
+        compilesAsWritten(file, result)
+      } else if !decides {
+        val first: Problem? = if asWritten.problems().isEmpty() { null } else { asWritten.problems()[0] }
+        cannotTell(file, result, asWritten.problems(), if other != null { other } else { first })
+      } else if unparsed.contains(file) {
+        val left = failing(withYield.problems(), file)
+        if left.isEmpty() && withYield.typed() {
+          rewrite(file, source, result)
+        } else {
+          cannotTell(file, result, left, null)
+        }
+      } else {
+        val left = failing(withYield.problems(), file)
+        if !left.isEmpty() {
+          cannotTell(file, result, left, null)
+        } else if !withYield.typed() {
+          val first: Problem? = if withYield.problems().isEmpty() { null } else { withYield.problems()[0] }
+          cannotTell(file, result, withYield.problems(), first)
+        } else {
+          rewrite(file, source, result)
+        }
+      }
+    }
+  }
+
+  /** Rewrites each candidate at the places reported so far, then compiles everything again. */
+  def round(candidates: Set[Path], reported: HashMap[Path, Set[String]], readRewritten: Set[Path]): Report {
+    foreach file in candidates {
+      val source = (pending.get(file) as Pending).source()
+      pending.put(file, new Pending(source, OnionMigrationRules::migrateSource(source, declared, reported.get(file))))
+    }
+    return unitReport(candidates, readRewritten)
+  }
+}

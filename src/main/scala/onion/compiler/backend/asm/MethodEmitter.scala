@@ -33,7 +33,7 @@ final class DebugGeneratorAdapter(access: Int, method: AsmMethod, methodVisitor:
     if (mv != null) mv.visitLocalVariable(name, descriptor, null, start, end, slot)
 
   /** Follows the operand stack for `break`/`continue` (#2932); null when not tracked. */
-  var stackTracker: OperandStackTracker = null
+  var stackTracker: StackTracking = null
 
   // Where each line-number entry so far starts, so a caller can avoid a second entry at the
   // same instruction: the JVM then reports the first entry for an exception thrown exactly
@@ -63,11 +63,10 @@ object MethodEmitter {
     signature: String = null
   ): DebugGeneratorAdapter = {
     val desc = AsmType.getMethodDescriptor(returnType, argTypes*)
-    val tracker = new OperandStackTracker(access, name, desc)
-    val mv = new TrackingMethodVisitor(cw.visitMethod(access, name, desc, signature, exceptions), tracker)
+    val mv = StackTrackers.track(cw.visitMethod(access, name, desc, signature, exceptions), access, name, desc)
     val asmMethod = AsmMethod(name, desc)
     val gen = new DebugGeneratorAdapter(access, asmMethod, mv)
-    gen.stackTracker = tracker
+    gen.stackTracker = mv
     gen.visitCode()
     gen
   }

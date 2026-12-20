@@ -93,7 +93,7 @@ object CodegenGlue {
   /** The depth of a loop lookup, or `absent`. */
   def depth(found: Option[Int], absent: Int): Int = found.getOrElse(absent)
 
-  private def tracker(gen: GeneratorAdapter): OperandStackTracker = gen match {
+  private def tracker(gen: GeneratorAdapter): StackTracking = gen match {
     case d: DebugGeneratorAdapter => d.stackTracker
     case _ => null
   }
@@ -108,7 +108,7 @@ object CodegenGlue {
   def popsDownTo(gen: GeneratorAdapter, loopDepth: Option[Int]): Array[Int] = {
     val t = tracker(gen)
     if (t == null || loopDepth.isEmpty) Array.emptyIntArray
-    else t.popsDownTo(loopDepth.get).map(_.toArray).getOrElse(Array.emptyIntArray)
+    else Option(t.popsDownTo(loopDepth.get)).getOrElse(Array.emptyIntArray)
   }
 
   /** `java.lang.Integer` for `Int`; null for `void`. */

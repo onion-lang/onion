@@ -373,9 +373,10 @@ object ClassTable {
    * `scala.` is here because the compiler's own classes (`onion.compiler.*`, shared) name
    * Scala library types in their signatures: loaded in two tables, `scala.collection.immutable.List`
    * was two different types, and an Onion class could not implement a compiler interface
-   * that returns one.
+   * that returns one. `org.objectweb.asm.` is here for the same reason: code generation's
+   * interfaces name ASM types, and the ASM the compiler runs on is the one a script runs on too.
    */
-  private val SharedPrefixes = Array("java.", "javax.", "jdk.", "sun.", "com.sun.", "onion.", "scala.")
+  private val SharedPrefixes = Array("java.", "javax.", "jdk.", "sun.", "com.sun.", "onion.", "scala.", "org.objectweb.asm.")
 
   def isSharedName(className: String): Boolean = {
     var i = 0

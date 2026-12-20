@@ -34,7 +34,7 @@ object RewritingPhase {
     System.getProperty("onion.rewriting", "onion") match {
       case "scala" => standIn(config, input)
       case "check" if isAvailable => checked(config, input)
-      case _ => if (isAvailable) inOnion(config, input) else standIn(config, input)
+      case _ => if (isAvailable && !onion.compiler.StandIns.forced) inOnion(config, input) else standIn(config, input)
     }
 
   private def standIn(config: CompilerConfig, input: Seq[AST.CompilationUnit]): Seq[AST.CompilationUnit] =

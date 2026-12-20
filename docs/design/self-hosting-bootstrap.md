@@ -148,6 +148,10 @@ Rules that follow:
   `OnionParser.create` loads `OnionFastParser` by name. Likewise `UnitRewriter` and
   `RewritingPhase` for `OnionRewriting`, `ClassOptimizer` for the two optimizations.
 - **A shipped compiler always has it.** The fixpoint spec fails if the class is missing.
+- **A stand-in is held to the Onion part.** `StandIns.run { ... }` makes the calling
+  thread use every Scala stand-in. `-Donion.standins=check` compiles each program a
+  second time that way and fails with an internal error when the class files or the
+  error codes differ. Run the test suite with it after porting a part.
 
 ## Answered
 

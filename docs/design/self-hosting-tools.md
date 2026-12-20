@@ -22,11 +22,16 @@ These are stage 0 sources. The Scala versions are gone.
 | Console encoding (`ONION_CONSOLE_ENCODING`) | `onion/tools/ConsoleEncoding.on` | `ConsoleEncoding.install()`, `decide`, `decideStdin`, `parseMode`; `ConsoleDecision`, `ConsoleEncodingMode` |
 | Command-line option parser | `onion/tools/option/CommandLineParser.on` | `CommandLineParser`, `OptionConfig`, `ParseSuccess`/`ParseFailure` (Java collections), `ValuedParam`/`NoValuedParam` |
 | Version string | `onion/tools/OnionVersion.on` | `OnionVersion.value` |
+| Runtime error report (`onion script.on`, `onion test`) | `onion/tools/RuntimeErrorReporter.on` | `render`; `firstUserFrame` and `sourceLine` return null for "none" |
+| Markdown example extractor (readiness checks) | `onion/tools/readiness/docs/MarkdownExampleExtractor.on` | `MarkdownExampleExtractor.extract`, `DocumentationDirectives.parse`; Java lists |
 
 Notes:
 
 - The option records are Java records: Scala matches them by type
   (`case Some(p: ValuedParam) => p.value()`), not by destructuring.
+- Example kinds are records (`CompileExample`, `RunExample`, `RejectExample(code)`,
+  `FragmentExample(reason)`): the pinned release has no nested types in an interface.
+- The runtime error report reads the `errorMessage` bundle itself, as the compiler's messages do.
 - `parseMode` returns null for a value it does not know; `unknownModeWarning` gives the warning.
 - Gotcha met: a function-typed parameter named like a static method of the same class
   (`consoleIsTerminal`) resolves the call `consoleIsTerminal()` to the method. Name them apart.

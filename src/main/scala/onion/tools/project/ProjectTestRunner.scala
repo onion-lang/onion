@@ -355,7 +355,7 @@ final class ProjectTestRunner private[project] (backend: ProjectTestBackend):
     source: ProjectSource,
     cause: Throwable
   ): Option[(String, Option[(Int, String)])] =
-    onion.tools.RuntimeErrorReporter.firstUserFrame(cause).map { frame =>
+    Option(onion.tools.RuntimeErrorReporter.firstUserFrame(cause)).map { frame =>
       val name = frame.getFileName
       val line = frame.getLineNumber
       def named(s: ProjectSource) =
@@ -369,7 +369,7 @@ final class ProjectTestRunner private[project] (backend: ProjectTestBackend):
       file match
         case Some(f) =>
           (s"${f.relative}:$line",
-            onion.tools.RuntimeErrorReporter.sourceLine(f.path, line).map(line -> _))
+            Option(onion.tools.RuntimeErrorReporter.sourceLine(f.path, line)).map(line -> _))
         case None => (s"$name:$line", None)
     }
 

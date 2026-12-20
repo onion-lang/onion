@@ -332,3 +332,20 @@ both ways with it and compares the class files byte for byte.
 | # | Gap | Effect | Workaround used |
 |---|---|---|---|
 | 35 | `internal` is a keyword. | A helper named after the JVM's "internal name" cannot be called `internal`. | Named it `slashed`. |
+
+## The walks over the typed tree
+
+`TermWalk` (the children of a typed node, and "does any node beneath satisfy this"),
+`TermContainsTry` (may this operand run a `try`) and `CapturedVariableCollector` (the
+outer locals and outer `this` a closure uses) are written in Onion:
+`src/main/onion-late/onion/compiler/OnionTermScans.on`. Typing, the optimizations and
+code generation all go through them. `-Donion.scans=scala` forces the Scala stand-ins.
+
+| Check | Result |
+|---|---|
+| Same class files as the Scala walks | `TailCallParitySpec` compiles every Onion source in the repository both ways: identical |
+| Fixpoint | stage 1 and stage 2 give identical class files |
+
+| # | Gap | Effect | Workaround used |
+|---|---|---|---|
+| 36 | `record` is a keyword. | A method cannot be called `record`. | Named it `note`. |

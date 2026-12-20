@@ -10,6 +10,11 @@ private[compiler] object CapturedVariableCollector {
   /** Returns the outer class type if the statement tree (including nested
    *  closures) contains an OuterThis reference. */
   def findOuterThis(stmt: ActionStatement): Option[ClassType] = {
+    val scans = onion.compiler.TermScans.inOnion
+    if (scans != null) Option(scans.outerThis(stmt)) else standInOuterThis(stmt)
+  }
+
+  private def standInOuterThis(stmt: ActionStatement): Option[ClassType] = {
     var found: Option[ClassType] = None
     def scanTerm(term: Term): Unit = if (found.isEmpty) term match {
       case o: OuterThis => found = Some(o.`type`)
@@ -44,7 +49,7 @@ private[compiler] object CapturedVariableCollector {
 
   // One child enumeration for the whole compiler: TermWalk lists each node class's children
   // explicitly (reflection only for a class it does not know).
-  private def productChildren(node: AnyRef): Seq[AnyRef] = onion.compiler.TermWalk.children(node)
+  private def productChildren(node: AnyRef): Seq[AnyRef] = onion.compiler.TermWalk.standInChildren(node)
 
   // A nested closure's captures are collected once for every enclosing closure (which relays
   // them) and once more when the nested closure itself is emitted; the walk is the same each
@@ -66,6 +71,14 @@ private[compiler] object CapturedVariableCollector {
   }
 
   private def collectUncached(stmt: ActionStatement, frame: onion.compiler.LocalFrame): Seq[ClosureLocalBinding] = {
+    val scans = onion.compiler.TermScans.inOnion
+    if (scans != null) {
+      import scala.jdk.CollectionConverters._
+      scans.captures(stmt, frame).asScala.toSeq
+    } else standInCollect(stmt, frame)
+  }
+
+  private def standInCollect(stmt: ActionStatement, frame: onion.compiler.LocalFrame): Seq[ClosureLocalBinding] = {
     // Use (frameIndex, index) as key to handle nested closures correctly
     val captured = mutable.LinkedHashMap[(Int, Int), ClosureLocalBinding]()
 

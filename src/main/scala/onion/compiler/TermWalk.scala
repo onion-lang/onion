@@ -33,9 +33,15 @@ object TermWalk:
     walk(statement, intoClosures, false, predicate)
 
   private def walk(node: AnyRef, intoClosures: Boolean, intoResources: Boolean, predicate: AnyRef => Boolean): Boolean =
+    val scans = TermScans.inOnion
+    if scans != null then scans.exists(node, intoClosures, intoResources, n => predicate(n))
+    else standInWalk(node, intoClosures, intoResources, predicate)
+
+  /** The walk in Scala: what [[exists]] does in a compiler built without the Onion one. */
+  private[compiler] def standInWalk(node: AnyRef, intoClosures: Boolean, intoResources: Boolean, predicate: AnyRef => Boolean): Boolean =
     def into(child: AnyRef): Boolean = child match
-      case t: Term => walk(t, intoClosures, intoResources, predicate)
-      case s: ActionStatement => walk(s, intoClosures, intoResources, predicate)
+      case t: Term => standInWalk(t, intoClosures, intoResources, predicate)
+      case s: ActionStatement => standInWalk(s, intoClosures, intoResources, predicate)
       case _ => false
     if predicate(node) then true
     else
@@ -43,7 +49,7 @@ object TermWalk:
         case _: NewClosure if !intoClosures => false
         case stmt: StatementTerm => into(stmt.statement)
         case t: Try if intoResources && t.resources != null && t.resources.exists((_, init) => into(init)) => true
-        case other => children(other).exists(into)
+        case other => standInChildren(other).exists(into)
 
   /**
    * The direct children of a node: every term and statement it holds. Written out per node
@@ -51,7 +57,18 @@ object TermWalk:
    * cost of a `Method.invoke` per accessor per node -- and the reflection stays only as the
    * fallback for a node class not listed here.
    */
-  private[compiler] def children(node: AnyRef): Seq[AnyRef] = node match
+  private[compiler] def children(node: AnyRef): Seq[AnyRef] =
+    val scans = TermScans.inOnion
+    if scans != null then scala.collection.immutable.ArraySeq.unsafeWrapArray(scans.children(node))
+    else standInChildren(node)
+
+  /** The children of a node class the Onion walk does not list: found through its accessors. */
+  def otherChildren(node: AnyRef): Array[AnyRef] = node match
+    case p: Product => p.productIterator.collect { case r: AnyRef => r }.toArray
+    case _ => reflectiveChildren(node).toArray
+
+  /** The children in Scala: what [[children]] answers in a compiler built without the Onion one. */
+  private[compiler] def standInChildren(node: AnyRef): Seq[AnyRef] = node match
     // leaves
     case _: RefLocal | _: This | _: OuterThis | _: NullValue | _: IntValue | _: LongValue | _: DoubleValue |
          _: FloatValue | _: BoolValue | _: ByteValue | _: ShortValue | _: CharacterValue | _: StringValue |

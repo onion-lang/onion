@@ -1,0 +1,285 @@
+module onion.compiler
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.IdentityHashMap
+  java.util.LinkedHashMap
+  java.util.function.Predicate
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/**
+ * The walks over the typed tree, written in Onion.
+ *
+ *   - `children` lists the terms and statements a node holds;
+ *   - `exists` asks a question of a node and everything beneath it. It stops at a
+ *     closure unless told otherwise: a closure compiles to its own method;
+ *   - `containsTry` tells code generation when operands already on the stack must be
+ *     saved, because a `try` clears the stack when it catches (#669);
+ *   - `captures` lists the outer locals a closure body uses, and `outerThis` the outer
+ *     `this` it refers to: both become fields of the closure's class.
+ *
+ * They answer exactly as `TermWalk`, `TermContainsTry` and `CapturedVariableCollector`,
+ * the Scala code they replace, which stays as the stand-in for a compiler built without
+ * this class (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionTermScans conforms TermScans {
+public:
+  def this {}
+
+  def children(node: Object): Object[] {
+    select node {
+      // leaves
+      case n is TypedAST.RefLocal: return NONE
+      case n is TypedAST.This: return NONE
+      case n is TypedAST.OuterThis: return NONE
+      case n is TypedAST.NullValue: return NONE
+      case n is TypedAST.IntValue: return NONE
+      case n is TypedAST.LongValue: return NONE
+      case n is TypedAST.DoubleValue: return NONE
+      case n is TypedAST.FloatValue: return NONE
+      case n is TypedAST.BoolValue: return NONE
+      case n is TypedAST.ByteValue: return NONE
+      case n is TypedAST.ShortValue: return NONE
+      case n is TypedAST.CharacterValue: return NONE
+      case n is TypedAST.StringValue: return NONE
+      case n is TypedAST.RefStaticField: return NONE
+      case n is TypedAST.NOP: return NONE
+      case n is TypedAST.Break: return NONE
+      case n is TypedAST.Continue: return NONE
+      case n is TypedAST.DefaultArgument: return NONE
+      // one child
+      case n is TypedAST.ArrayLength: return one(n.target())
+      case n is TypedAST.NonNullAssert: return one(n.target())
+      case n is TypedAST.AsInstanceOf: return one(n.target())
+      case n is TypedAST.InstanceOf: return one(n.target())
+      case n is TypedAST.RefField: return one(n.target())
+      case n is TypedAST.SafeFieldAccess: return one(n.target())
+      case n is TypedAST.SetLocal: return one(n.value())
+      case n is TypedAST.SetStaticField: return one(n.value())
+      case n is TypedAST.UnaryTerm: return one(n.operand())
+      case n is TypedAST.ExpressionActionStatement: return one(n.term())
+      case n is TypedAST.Return: return if n.term() == null { NONE } else { one(n.term()) }
+      case n is TypedAST.Throw: return one(n.term())
+      case n is TypedAST.StatementTerm: return one(n.statement())
+      case n is TypedAST.NewClosure: return one(n.block())
+      // two or three children
+      case n is TypedAST.RefArray: return two(n.target(), n.index())
+      case n is TypedAST.SafeRefArray: return two(n.target(), n.index())
+      case n is TypedAST.SetArray: return three(n.target(), n.index(), n.value())
+      case n is TypedAST.BinaryTerm: return two(n.lhs(), n.rhs())
+      case n is TypedAST.SetField: return two(n.target(), n.value())
+      case n is TypedAST.SynchronizedTerm: return two(n.lock(), n.body())
+      case n is TypedAST.Synchronized: return two(n.term(), n.statement())
+      case n is TypedAST.IfStatement:
+        return if n.elseStatement() == null { two(n.condition(), n.thenStatement()) } else { three(n.condition(), n.thenStatement(), n.elseStatement()) }
+      case n is TypedAST.ConditionalLoop:
+        return if n.update() == null { two(n.condition(), n.stmt()) } else { three(n.condition(), n.stmt(), n.update()) }
+      // arrays of children
+      case n is TypedAST.Begin: return all(n.terms())
+      case n is TypedAST.StatementBlock: return all(n.statements())
+      case n is TypedAST.Call: return after(n.target(), all(n.parameters()))
+      case n is TypedAST.SafeCall: return after(n.target(), all(n.parameters()))
+      case n is TypedAST.SafeStaticExtensionCall: return after(n.target(), all(n.parameters()))
+      case n is TypedAST.CallSuper: return after(n.target(), all(n.params()))
+      case n is TypedAST.CallStatic: return all(n.parameters())
+      case n is TypedAST.NewObject: return all(n.parameters())
+      case n is TypedAST.NewArray: return all(n.parameters())
+      case n is TypedAST.NewArrayWithValues: return all(n.values())
+      case n is TypedAST.ListLiteral: return all(n.elements())
+      case n is TypedAST.MapLiteral:
+        val keys = all(n.keys())
+        val values = all(n.values())
+        val both = new Object[keys.length + values.length]
+        System::arraycopy(keys, 0, both, 0, keys.length)
+        System::arraycopy(values, 0, both, keys.length, values.length)
+        return both
+      case n is TypedAST.Try:
+        // The resource initializers are not listed: `exists` enters them only when asked.
+        val parts = new ArrayList[Object]()
+        if n.tryStatement() != null { parts.add(n.tryStatement()) }
+        foreach handler in n.catchStatements() { parts.add(handler) }
+        if n.finallyStatement() != null { parts.add(n.finallyStatement()) }
+        return parts.toArray()
+      else:
+        // A node class this walk does not know: found through its accessors, in Scala.
+        return TermWalk::otherChildren(node)
+    }
+  }
+
+  def exists(node: Object, intoClosures: Boolean, intoResources: Boolean, predicate: Predicate[Object]): Boolean {
+    if predicate.test(node) { return true }
+    if node is TypedAST.NewClosure && !intoClosures { return false }
+    if node is TypedAST.StatementTerm {
+      return existsBelow((node as TypedAST.StatementTerm).statement(), intoClosures, intoResources, predicate)
+    }
+    if intoResources && node is TypedAST.Try {
+      val resources = (node as TypedAST.Try).resources()
+      if resources != null {
+        foreach resource in resources {
+          if existsBelow(resource._2(), intoClosures, intoResources, predicate) { return true }
+        }
+      }
+    }
+    foreach child in children(node) {
+      if existsBelow(child, intoClosures, intoResources, predicate) { return true }
+    }
+    return false
+  }
+
+  def containsTry(node: Object, memo: IdentityHashMap[Object, JBoolean]): Boolean {
+    val cached = memo.get(node)
+    if cached != null { return cached.booleanValue() }
+    var result = false
+    if node is TypedAST.Try {
+      result = true
+    } else if node is TypedAST.NewClosure {
+      // A closure body is its own method, with its own operand stack.
+      result = false
+    } else if node is TypedAST.StatementTerm {
+      result = containsTry((node as TypedAST.StatementTerm).statement(), memo)
+    } else {
+      foreach child in children(node) {
+        if !result && isNode(child) && containsTry(child, memo) { result = true }
+      }
+    }
+    memo.put(node, JBoolean::valueOf(result))
+    return result
+  }
+
+  def captures(body: TypedAST.ActionStatement, frame: LocalFrame): List[ClosureLocalBinding] {
+    val search = new CaptureSearch(this, frame)
+    search.statement(body)
+    return new ArrayList[ClosureLocalBinding](search.captured.values())
+  }
+
+  def outerThis(body: TypedAST.ActionStatement): TypedAST.ClassType {
+    val found: Object? = outerThisIn(body)
+    return found as TypedAST.ClassType
+  }
+
+  static def isNode(child: Object?): Boolean = child is TypedAST.Term || child is TypedAST.ActionStatement
+
+private:
+  static val NONE: Object[] = new Object[0]
+
+  static def one(a: Object?): Object[] {
+    val nodes = new Object[1]
+    nodes[0] = a as Object
+    return nodes
+  }
+
+  static def two(a: Object?, b: Object?): Object[] {
+    val nodes = new Object[2]
+    nodes[0] = a as Object
+    nodes[1] = b as Object
+    return nodes
+  }
+
+  static def three(a: Object?, b: Object?, c: Object?): Object[] {
+    val nodes = new Object[3]
+    nodes[0] = a as Object
+    nodes[1] = b as Object
+    nodes[2] = c as Object
+    return nodes
+  }
+
+  // An array of terms or statements is an array of objects to the JVM.
+  static def all(nodes: Object): Object[] = nodes as Object[]
+
+  static def after(first: Object, rest: Object[]): Object[] {
+    val nodes = new Object[rest.length + 1]
+    nodes[0] = first
+    System::arraycopy(rest, 0, nodes, 1, rest.length)
+    return nodes
+  }
+
+  def existsBelow(child: Object?, intoClosures: Boolean, intoResources: Boolean, predicate: Predicate[Object]): Boolean =
+    isNode(child) && exists(child as Object, intoClosures, intoResources, predicate)
+
+  // The first outer `this` under a node, a nested closure's included; null when there is none.
+  def outerThisIn(node: Object): Object? {
+    if node is TypedAST.OuterThis { return (node as TypedAST.OuterThis).`type`() }
+    foreach child in children(node) {
+      if isNode(child) {
+        val found = outerThisIn(child)
+        if found != null { return found }
+      }
+    }
+    return null
+  }
+}
+
+/** One closure body's captured locals, by (frame, slot), in the order they are first used. */
+final class CaptureSearch {
+  val scans: OnionTermScans
+  // The enclosing frame's bindings by slot: they say whether a captured local is mutable or boxed.
+  val known: HashMap[JInteger, ClosureLocalBinding] = new HashMap[JInteger, ClosureLocalBinding]()
+
+public:
+  val captured: LinkedHashMap[JLong, ClosureLocalBinding] = new LinkedHashMap[JLong, ClosureLocalBinding]()
+
+  def this(scans: OnionTermScans, frame: LocalFrame) {
+    this.scans = scans
+    if frame != null {
+      val bindings = frame.allBindings()
+      while bindings.hasNext() {
+        val binding = bindings.next()
+        if binding is ClosureLocalBinding {
+          known.put(JInteger::valueOf(binding.index()), binding as ClosureLocalBinding)
+        } else {
+          known.put(JInteger::valueOf(binding.index()), new ClosureLocalBinding(0, binding.index(), binding.tp(), binding.isMutable(), binding.isBoxed()))
+        }
+      }
+    }
+  }
+
+  def statement(node: TypedAST.ActionStatement): void {
+    if node is TypedAST.Try {
+      foreach resource in (node as TypedAST.Try).resources() { term(resource._2()) }
+    }
+    below(node)
+  }
+
+  def term(node: TypedAST.Term): void {
+    // Frame 0 is the closure's own: only a local of an outer frame is captured.
+    if node is TypedAST.RefLocal {
+      val read = node as TypedAST.RefLocal
+      if read.frame() > 0 { note(read.frame(), read.index(), read.`type`()) }
+    } else if node is TypedAST.SetLocal {
+      val write = node as TypedAST.SetLocal
+      if write.frame() > 0 { note(write.frame(), write.index(), write.`type`()) }
+      term(write.value())
+    } else if node is TypedAST.NewClosure {
+      // What a nested closure captures from beyond this one passes through this one:
+      // one frame closer here than it is there.
+      val closure = node as TypedAST.NewClosure
+      val nested = CollectionConverters::asJava(onion.compiler.backend.asm.CapturedVariableCollector::collect(closure.block(), closure.frame()))
+      foreach binding in nested {
+        val frame = binding.frameIndex() - 1
+        if frame > 0 { note(frame, binding.index(), binding.tp()) }
+      }
+    } else {
+      below(node)
+    }
+  }
+
+private:
+  def below(node: Object): void {
+    foreach child in scans.children(node) {
+      if child is TypedAST.Term {
+        term(child as TypedAST.Term)
+      } else if child is TypedAST.ActionStatement {
+        statement(child as TypedAST.ActionStatement)
+      }
+    }
+  }
+
+  def note(frame: Int, index: Int, tp: TypedAST.Type): void {
+    val key = JLong::valueOf(frame * 4294967296L + index)
+    if captured.containsKey(key) { return }
+    val base = known.get(JInteger::valueOf(index))
+    captured.put(key, new ClosureLocalBinding(frame, index, tp, base == null || base.isMutable(), base != null && base.isBoxed()))
+  }
+}

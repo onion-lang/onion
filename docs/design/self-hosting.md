@@ -773,3 +773,25 @@ library class a bare call belongs to, and the rest.
 One gap met: on a value typed `Object` (not `Object?`), Onion's `==` calls `equals`, so
 `items[2] == "write"` throws when the item is null. The messages compare items through
 `java.util.Objects::equals`.
+
+## How a diagnostic reads on the console
+
+How an error, a warning and a typed class read is written in Onion:
+`src/main/onion-late/onion/compiler/diagnostics/OnionDiagnosticText.on`.
+
+- An error: `file:line:col: [code] message`, the quoted source line (tabs expanded to the
+  parser's column model, UTF-8 first, then the platform charset) and `^`/`~~~` under the span.
+- A warning: `[code] file:line:col: warning: message`.
+- A class of `--dump-typed-ast`: its header, fields and methods.
+
+`DiagnosticRenderer` keeps the printing and its `standIn...` bodies;
+`-Donion.diagnostictext=scala` forces them. The text is made after the compilation that
+`-Donion.standins=check` repeats, so under check mode every rendering is also made by the
+stand-in and compared on the spot.
+
+| Check | Result |
+|---|---|
+| Same text as the stand-in | `DiagnosticTextParitySpec`: tabs, UTF-8 and Shift_JIS lines, unreadable files, spans, and every program in `run/` |
+| Same text over the suite | the whole suite with `-Donion.standins=check`: no difference |
+
+No new gap.

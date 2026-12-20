@@ -530,3 +530,21 @@ The first parts of type checking are written in Onion:
 | Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
 
 No new gap.
+
+## Typing: the relations between two types
+
+The rules that decide whether a value of one type may go where another is wanted are
+written in Onion: `src/main/onion-late/onion/compiler/typing/OnionTypeRelations.on`.
+They cover boxing and unboxing, the invariance of type arguments, wildcards, nullable
+types, and what a class's own view of an interface rules out (`Comparable[String]` for
+an `Int`). `-Donion.typerelations=scala` forces the Scala stand-in, `TypeRelations`.
+
+Where the Scala code matched on a pair of types at once, the Onion code asks one
+question at a time and returns early; the order of the questions is the order of the
+cases.
+
+| Check | Result |
+|---|---|
+| Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+No new gap.

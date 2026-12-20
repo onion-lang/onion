@@ -26,7 +26,8 @@ final class HistoryReproPhase(config: CompilerConfig) extends CompilerPhase[Seq[
   def name: String = "HistoryRepro"
 
   def run(classes: Seq[CompiledClass], ctx: PhaseContext): Seq[CompiledClass] = {
-    if (config.contracts != ContractMode.Check || !config.runContracts) return classes
+    // `runtime` is `check` plus guards, so it replays the same counterexamples (#3614, RFC #3630).
+    if ((config.contracts != ContractMode.Check && config.contracts != ContractMode.Runtime) || !config.runContracts) return classes
     val units = ctx.debugArtifacts.rewrittenUnits.getOrElse(return classes)
     // The classes this module is built against: their `@onion.Contract` is how a contract crosses a
     // module boundary (RFC #2557). A type this compilation defines itself is read from its own AST.
@@ -121,7 +122,11 @@ final class HistoryReproPhase(config: CompilerConfig) extends CompilerPhase[Seq[
       val args = r.method.args.map(a => Int.box(r.before.getOrElse(a.name, 0)).asInstanceOf[AnyRef])
       val field = findField(clazz, r.field).getOrElse(return false)
       val before = field.getInt(obj)
-      method.invoke(obj, args*)
+      try method.invoke(obj, args*)
+      catch {
+        // Under `--contracts runtime` the method's own guard trips on the bad state: that is the break.
+        case e: java.lang.reflect.InvocationTargetException if ownGuard(e.getCause, r) => return true
+      }
       val after = field.getInt(obj)
       r.op match {
         case ">=" => after < before
@@ -129,6 +134,13 @@ final class HistoryReproPhase(config: CompilerConfig) extends CompilerPhase[Seq[
         case _    => after != before
       }
     } catch { case _: Throwable => false }
+
+  /** Whether `t` is a contract guard of the method under replay, not one a callee or constructor raised. */
+  private def ownGuard(t: Throwable, r: Repro): Boolean =
+    t != null && t.getClass.getName == "onion.ContractViolation" &&
+      t.getStackTrace.find(_.getClassName != "onion.ContractViolation").exists { f =>
+        f.getMethodName == r.method.name && (f.getClassName == r.owner || f.getClassName == r.cls.name)
+      }
 
   private def findField(c: Class[?], name: String): Option[Field] = {
     var k: Class[?] = c

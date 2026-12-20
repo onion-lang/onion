@@ -227,8 +227,20 @@ class ScriptRunnerContractsSpec extends AnyFunSuite with Matchers:
        |println(c.n)
        |""".stripMargin
 
-  test("--contracts runtime keeps a history that holds"):
+  // #3614 / RFC #3630: `runtime` is `check` plus guards, so it reports the same E0112 counterexample.
+  test("--contracts runtime reports the history counterexample that check reports (E0112)"):
     val path = writeScript(monotone("n = n + 1"))
+    for mode <- Seq("check", "runtime") do
+      val (code, out) = captureOut(new ScriptRunner().run(Array("--contracts", mode, path)))
+      withClue(s"--contracts $mode: ") {
+        code should not be 0
+        out should include("E0112")
+        out should include("2147483647")
+      }
+
+  // A plain `n = n + 1` overflows at Int.MAX_VALUE, which E0112 reports in both modes (#3614).
+  test("--contracts runtime keeps a history that holds"):
+    val path = writeScript(monotone("if n < 100 { n = n + 1 }"))
     val (code, out) = captureOut(new ScriptRunner().run(Array("--contracts", "runtime", path)))
     code shouldBe 0
     out should include("6")
@@ -263,7 +275,8 @@ class ScriptRunnerContractsSpec extends AnyFunSuite with Matchers:
     assert(chain.exists(t => t.getMessage != null && t.getMessage.contains("history failed")), chain.map(_.getMessage).toString)
 
   // A superclass `history` binds its subclasses: a method of `Sub` that writes the inherited field is
-  // guarded like one of `Base` (#2731).
+  // guarded like one of `Base` (#2731). `set` hides its value from the solver, so the run-time guard,
+  // not E0112, is what these tests see (#3614).
   private def inherited(arg: String) =
     s"""class Base {
        |  history n >= old(n)
@@ -276,7 +289,7 @@ class ScriptRunnerContractsSpec extends AnyFunSuite with Matchers:
        |class Sub extends Base {
        |public:
        |  def this { }
-       |  def set(m: Int): void { n = m }
+       |  def set(m: Int): void { n = Integer::parseInt("" + m) }
        |}
        |val s = new Sub()
        |s.set(Integer::parseInt("$arg"))
@@ -309,7 +322,7 @@ class ScriptRunnerContractsSpec extends AnyFunSuite with Matchers:
        |$sub
        |public:
        |  def this { }
-       |  def set(m: Int): void { n = m }
+       |  def set(m: Int): void { n = Integer::parseInt("" + m) }
        |}
        |val s = new Sub()
        |s.set(Integer::parseInt("$arg"))

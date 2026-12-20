@@ -227,6 +227,26 @@ class NameResolver(private val context: NameResolutionContext, private val owner
       if (end < 0) name else name.substring(0, end)
     }
 
+  /**
+   * When the owner is a nested type and `name` is a type parameter of a class enclosing
+   * it, that host's simple name (`Box` for `class Box[T] { record Holder(x: T) }`):
+   * a nested type is static and never sees its host's type parameters (#3635).
+   */
+  def hostTypeParameterOwner(name: String): Option[String] = {
+    val self = ownerClass
+    if (self == null || !Modifier.isNested(self.modifier)) return None
+    var host = owner
+    while (true) {
+      val end = host.lastIndexOf('$')
+      if (end <= host.lastIndexOf('.')) return None
+      host = host.substring(0, end)
+      val hc = context.table.classes.getOrNull(host)
+      if (hc != null && hc.typeParameters.exists(_.name == name))
+        return Some(host.substring(host.lastIndexOf('.') + 1).replace('$', '.'))
+    }
+    None
+  }
+
   private def nestedInOwner(name: String): ClassType = {
     var host = owner
     while (host != null) {

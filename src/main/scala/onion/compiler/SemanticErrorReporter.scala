@@ -924,6 +924,8 @@ class SemanticErrorReporter(threshold: Int) {
     val extensionHint =
       if (items.length > 3 && items(2) == "extensionTypeParam")
         Some(format(message("suggestion.extensionReceiverTypeParameter"), Seq(asString(items(3)))))
+      else if (items.length > 5 && items(2) == "hostTypeParam")
+        Some(format(message("suggestion.hostTypeParameter"), Seq(asString(items(3)), asString(items(4)), asString(items(5)))))
       else None
 
     problem(position, appendSuggestion(appendSuggestion(baseMessage, suggestion), extensionHint))

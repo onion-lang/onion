@@ -696,6 +696,47 @@ Two gaps met, both worked around:
 - `ClassType` is a Scala trait over a class, so Onion does not see it as a `Type`; a cast helper does.
 - `Class.getSuperclass()` is typed `Class[? super T]`, which does not fit a `Class[?]?` variable.
 
+## Typing: the checks a class gets once its members are known
+
+Overriding, erasure collisions, unimplemented abstract methods, conflicting interface
+defaults and unreachable `catch` clauses are checked by Onion code:
+`src/main/onion-late/onion/compiler/typing/OnionDuplicationChecks.on` (E0037, E0039, E0067,
+E0068, E0083, E0104, E0116, W0030). `-Donion.duplicationchecks=scala` forces the Scala
+stand-in, `DuplicationChecks`. The Onion code reaches the typing in progress through
+`DuplicationHost`, a small Scala class.
+
+`-Donion.standins=check` now compares every error and warning in full (position, code and
+text), not only the error codes. That found three differences, none from a port: the
+order of two tied overloads depended on what the same process had compiled before. Both
+places now break the tie in a fixed order.
+
+| Check | Result |
+|---|---|
+| Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+## What the build runs
+
+The code that runs a program's predicates and replays is written in Onion:
+`src/main/onion-late/onion/compiler/verification/OnionBuildRunning.on`.
+
+| Part | What it does |
+|---|---|
+| Predicates | finds each `static def p(...): Boolean ensures result`, runs it once or on every sample, and says why it failed (E0113) |
+| History replay | sets the fields to the solver's counterexample, calls the method, and checks the history (E0112) |
+| Shape round-trip | `parse(print(v))` for each sample a `Shape` can print (E0114) |
+
+`-Donion.buildrunning=scala` forces the Scala stand-ins (the bodies of `ClosedPredicatePhase`,
+`HistoryReproPhase` and `ShapeContractPhase`). What may run, and how long the build waits,
+stays in Scala (`BuildRun`): it asks the effect inference, which is not ported yet.
+
+The choice is made on the compiling thread, before the run starts its own thread, so a
+compilation with the stand-ins never runs the Onion code there.
+
+| Check | Result |
+|---|---|
+| Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+| Same finding, message included | under `-Donion.standins=check` each finding is also held to the stand-in's |
+
 ## Effects: the walk over a body and the operands of `--plan`
 
 Effect inference (issue #356) reads each body through a walk now written in Onion:
@@ -719,3 +760,27 @@ Under `-Donion.standins=check` each walk and each operand is also held to the st
 most of what they find reaches only a diagnostic or `--plan`, which the class files do not show.
 
 One more reserved name met as a method name: `is`.
+
+## Semantic error messages
+
+The text of every semantic error is written in Onion:
+`src/main/onion-late/onion/compiler/OnionSemanticMessages.on`. That is the message for each
+error code, filled from the items its report site passes, and the hint lines under it:
+"did you mean", the signatures of the same-named methods, the null-safety advice, the
+library class a bare call belongs to, and the rest.
+
+- About 90 errors share one table: a message key and how each argument is read from the
+  items (`s1` a string, `t0` a type, `T2` a type list, ...).
+- The errors with their own hints (`E0000`, `E0002`, `E0003`, `E0005`, `E0006`, `E0021`, ...)
+  have their own functions.
+- `SemanticErrorReporter` keeps the bookkeeping: the list of errors, duplicates, the cap,
+  the class and method being compiled. Its `standInMessage` is the Scala stand-in;
+  `-Donion.messages=scala` forces it.
+
+| Check | Result |
+|---|---|
+| Same class files, error codes and messages as the stand-in | the whole suite with `-Donion.standins=check` |
+
+One gap met: on a value typed `Object` (not `Object?`), Onion's `==` calls `equals`, so
+`items[2] == "write"` throws when the item is null. The messages compare items through
+`java.util.Objects::equals`.

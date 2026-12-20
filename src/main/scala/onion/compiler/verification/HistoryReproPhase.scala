@@ -49,6 +49,8 @@ final class HistoryReproPhase(config: CompilerConfig) extends CompilerPhase[Seq[
     val warnings = ArrayBuffer.empty[CompileWarning]
     try {
       val build = new BuildRun(config, ctx.debugArtifacts.typedClasses.getOrElse(Nil))
+      // Chosen here, on the compiling thread: the replay runs on a thread of their own.
+      val running = BuildRunning.inOnion
       for (r <- repros) {
         val location = r.method.location
         // An inherited method is reported at the superclass's body, so the message names both classes
@@ -63,7 +65,14 @@ final class HistoryReproPhase(config: CompilerConfig) extends CompilerPhase[Seq[
           warnings += CompileWarning(r.sourceFile, location, WarningCategory.PredicateNotRun, message)
         val replayed =
           if (effects.nonEmpty) { notRun(BuildRun.replayNotRunMessage(r.method.name, r.history, effects)); false }
-          else build.timed(loader)(reproduce(r, loader)) match {
+          else build.timed(loader)(
+            if (running == null) reproduce(r, loader)
+            else {
+              import scala.jdk.CollectionConverters._
+              BuildRunning.checked(running.reproduce(r.cls.name, r.before.map { case (k, v) => k -> Integer.valueOf(v) }.asJava,
+                r.method.args.map(_.name).asJava, r.method.name, r.owner, r.field, r.op, loader), reproduce(r, loader),
+                s"the replay of ${r.method.name}")
+            }) match {
             case None =>
               notRun(BuildRun.replayTimeoutMessage(r.method.name, r.history, config.contractTimeoutMillis)); false
             case Some(result) => result.contains(true)

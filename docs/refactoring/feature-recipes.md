@@ -9,7 +9,9 @@ unavailable; ordinary environments may use `sbt` directly.
 1. Identify the owning family. Unsupported `switch` / `when` / `match` /
    `default` / `elif` / `unless` / `until` / `except` forms belong to
    `ControlFlowSyntaxHints`; other rules remain in `SyntaxHintClassifier` until
-   a cohesive family boundary is justified.
+   a cohesive family boundary is justified. Both sets of rules are Onion source:
+   `ControlFlowHintRules.on` and `SyntaxHintRules.on` under
+   `src/main/onion/onion/compiler/parser/`.
 2. Add a failing literal case to the owning direct spec. Add a
    `SyntaxHintClassifierSpec` case when the rule can collide across families.
 3. State which broader rule or family the new case must precede.

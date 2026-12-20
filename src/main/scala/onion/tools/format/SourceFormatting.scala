@@ -1,12 +1,10 @@
 package onion.tools.format
 
-import onion.compiler.StandIns
-
 /**
- * The formatter behind `onion fmt` and the language server's format-on-save, as the tools
- * call the part written in Onion (`src/main/onion-late/onion/tools/format/OnionSourceFormatting.on`,
- * a late source loaded by name). [[OnionFormatter]] keeps its Scala `standIn...` bodies as the
- * stand-in for a compiler built without the Onion class.
+ * The formatter behind `onion fmt` and the language server's format-on-save, written in Onion
+ * (`src/main/onion-late/onion/tools/format/OnionSourceFormatting.on`, a late source loaded by
+ * name). Neither tool runs while the compiler builds its late sources, so nothing stands in
+ * for it: a compiler without the class cannot format.
  */
 trait SourceFormatting {
   /** The formatted text of `source`; the same text when no rule applies. */
@@ -16,29 +14,13 @@ trait SourceFormatting {
 }
 
 object SourceFormatting {
-  private val chosen: SourceFormatting =
-    if (System.getProperty("onion.formatter", "onion") == "scala") null
-    else
-      try Class.forName("onion.tools.format.OnionSourceFormatting").getConstructor().newInstance().asInstanceOf[SourceFormatting]
-      catch { case _: ClassNotFoundException => null }
-
-  /** The formatter written in Onion; null in the build step that compiles it, with `-Donion.formatter=scala` and inside [[StandIns.run]]. */
-  def inOnion: SourceFormatting = if (chosen == null || StandIns.forced) null else chosen
-
-  /** The Onion answer, held to the stand-in's under `-Donion.standins=check`. */
-  def choose[A](inOnion: SourceFormatting => A, standIn: => A): A = {
-    val onion = SourceFormatting.inOnion
-    if (onion == null) standIn
-    else {
-      val answer = inOnion(onion)
-      if (StandIns.checking) {
-        val expected = StandIns.run(standIn)
-        if (answer != expected)
-          throw new IllegalStateException(s"the parts written in Onion and their Scala stand-ins disagree: the format\n$answer\nagainst\n$expected")
-      }
-      answer
+  /** The formatter; loaded on first use. */
+  lazy val rules: SourceFormatting =
+    try Class.forName("onion.tools.format.OnionSourceFormatting").getConstructor().newInstance().asInstanceOf[SourceFormatting]
+    catch {
+      case e: ClassNotFoundException =>
+        throw new IllegalStateException("this compiler was built without its formatter (onion.tools.format.OnionSourceFormatting)", e)
     }
-  }
 
   /** A `(kind, image)` pair for [[SourceFormatting.signature]]. */
   def pair(kind: Int, image: String): Object = (kind, image)

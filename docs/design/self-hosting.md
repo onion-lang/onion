@@ -834,14 +834,16 @@ Both tools' logic is written in Onion:
   `Rand::nextInt`, `FunctionN[...]` → an arrow, `law`/`example` → a contract predicate), the
   declared type names and the token signature.
 
-`OnionFormatter` and `Migrator` keep their `standIn...` bodies; `-Donion.formatter=scala` and
-`-Donion.migrate=scala` force them. Neither runs inside a compilation, so under
-`-Donion.standins=check` every answer is also made by the stand-in and compared on the spot.
-`MigrateCommand` (the compile-and-keep loop, file handling and messages) stays in Scala.
+Neither tool runs while the compiler builds its late sources, so nothing stands in for them:
+the Scala stand-ins were held to the Onion code over the whole suite with
+`-Donion.standins=check` (#3692) and then deleted. `OnionFormatter` (the entry point and the
+record of why the rules are what they are) and `Migrator` (the values the rules produce, and
+position arithmetic) remain; `MigrateCommand` (the compile-and-keep loop, file handling and
+messages) stays in Scala.
 
 | Check | Result |
 |---|---|
-| Same answers as the stand-in | `SourceFormattingParitySpec` and `MigrationRulesParitySpec`: the formatter's and each rule's edge cases, and every Onion source in the repository |
-| Same answers over the suite | the whole suite with `-Donion.standins=check`: no difference |
+| Same answers as the Scala rules, before they were deleted | #3692: parity specs over every Onion source in the repository, and the whole suite with `-Donion.standins=check` |
+| Behaviour | `OnionFormatterSpec`, `FormatCommandSpec`, `LspFormattingSpec`, `MigrateCommandSpec`, `OneRandomIntSpec` |
 
 No new gap.

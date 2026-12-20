@@ -16,9 +16,8 @@ import {
  *
  * A rule works on the token stream, never on raw text, so a string or a comment holding the
  * old spelling is never touched, and everything outside the rewritten tokens is copied byte
- * for byte. `Migrator`'s documentation gives each rule in full. This class answers as
- * `Migrator`'s `standIn...` methods do, the Scala code that stays as the stand-in for a
- * compiler built without it (docs/design/self-hosting-bootstrap.md, "late sources").
+ * for byte. Each rule's section below describes it in full; `Migrator` (Scala) holds the
+ * values the rules produce and is how `onion migrate` reaches this class.
  */
 final class OnionMigrationRules conforms MigrationRules {
   // ---------------------------------------------------------------- values
@@ -266,9 +265,35 @@ final class OnionMigrationRules conforms MigrationRules {
 
   // ---------------------------------------------------------------- OnionMath::randomInt
 
+  /**
+   * `OnionMath::randomInt(min, max)` → `Rand::nextInt(min, max + 1)` (#3069).
+   *
+   * `randomInt` included `max`; `Rand::nextInt` excludes it, so the rewrite adds one to the
+   * second argument. A decimal literal is incremented (`6` → `7`), an argument ending in
+   * `- 1` loses it (`n - 1` → `n`), an argument built only from names, literals, calls and
+   * `+ - * / %` gets `+ 1`, and anything else is parenthesized first (`(a ?: b) + 1`).
+   * `onion.OnionMath::randomInt` is matched too. A `max` is rewritten only when it is a plain
+   * decimal literal below `Int.MAX_VALUE`, or when it reads a variable or a call; any other
+   * max (`2147483647`, `1 << 4`, `Integer::MAX_VALUE - 1`) is noted and left as written
+   * (#3116 block 8). `MigrateCommand` rewrites a call only where the compiler
+   * reported an error at its name (`reported`), and keeps the file only when it compiles
+   * rewritten, so a user's own `OnionMath` or an inherited `randomInt` is never touched.
+   */
+
   static val RANDOM_INT: String = "`OnionMath::randomInt`"
 
-  /** How a file spells the old call and the new one (see `Migrator`). */
+  /**
+     * How a file spells the old call and the new one.
+     *  - `heads`: the qualifiers that name `onion.OnionMath` here: `OnionMath`, and any alias an
+     *    import gives it (`import { onion.OnionMath as OM; }`).
+     *  - `bare`: a bare `randomInt(...)` may be the old method through a static import
+     *    (`import { onion.OnionMath::* }`), and only there, unless the file names a `randomInt`
+     *    of its own anywhere (a `def`, a `val`, a parameter, a field).
+     *  - `rand`: `Rand`, or `onion.Rand` when this file, or another file named alongside it,
+     *    gives the name `Rand` a meaning of its own (a class, an import, a variable).
+     *  - `skipsBare`: the file imports `randomInt` statically but also names its own, so a bare
+     *    call may be either; each one the compiler reports is noted, never rewritten.
+     */
   record Spelling(heads: Set[String], bare: Boolean, rand: String, skipsBare: Boolean)
 
   /** A rewrite, or the note on why there is none (both null: no position to place it). */
@@ -572,6 +597,13 @@ final class OnionMigrationRules conforms MigrationRules {
 
   // ---------------------------------------------------------------- self -> this
 
+  /**
+   * `self` → `this` (RFC #2788, #2737). `self` is a reserved word that always meant the current
+   * instance, so every `self` code token is the old spelling, and so is every `self` in the
+   * code of a string's `#{...}`. Plain string text, raw and scheme strings, `\#{` escapes,
+   * comments and a backticked `` `self` `` are other tokens, and are left alone.
+   */
+
   static def selves(source: String): List[Int] {
     val out: List[Int] = new ArrayList[Int]()
     foreach token in tokensOrNone(source) {
@@ -709,6 +741,22 @@ final class OnionMigrationRules conforms MigrationRules {
   }
 
   // ---------------------------------------------------------------- law / example -> predicate
+
+  /**
+   * `law name(p: T) { e }` and `example [name] { e }` → a contract predicate (#2740).
+   *
+   * #2609 removed both clauses. A record's clause becomes
+   * `public: static def name(p: T): Boolean ensures result = e`, and a top-level `example`
+   * becomes `def name(): Boolean ensures result = e`, the forms the migration guide shows.
+   * A body of one expression becomes `= e`; a body of several statements stays a block, with
+   * `return` put in front of its last statement, as the old clause returned it. An `example`
+   * with no name is named `example1`, `example2`, ... in order, per record and per file.
+   *
+   * Only the two places the old grammar accepted are looked at: a record's body, and the top
+   * level of a file. A top-level `example { e }` also reads today as a call of a function
+   * `example` with a trailing lambda, so, as for `ret`, `MigrateCommand` keeps a rewrite only
+   * when the file does not compile as written and does compile rewritten.
+   */
 
   static val PAREN: Int = 0
   static val SQUARE: Int = 1
@@ -1014,6 +1062,20 @@ final class OnionMigrationRules conforms MigrationRules {
   }
 
   // ---------------------------------------------------------------- ret -> yield
+
+  /**
+   * `ret e` → `yield e` in a `do[M] { ... }` block (#2291).
+   *
+   * Before the change `ret` was a keyword, legal only at the start of a do block's final
+   * clause, followed by that clause's expression. Every `ret` in that place is a candidate.
+   * Today `ret` is an ordinary name, and `ret a` there may also be a name `ret` declared
+   * somewhere this file cannot see (an inherited method or field, another file), followed by
+   * a clause `a`. Only the compiler can tell, so `MigrateCommand` keeps a candidate only
+   * when the file does not compile as written and does compile with it rewritten.
+   *
+   * A `ret` with another clause after it was never the keyword: it is noted and left alone.
+   * The full rule is on #2442.
+   */
 
   static val NOT_AN_EXPRESSION: List[String] = [
     ".", "?.", "::", "=", "<-", ":", "->", ")", "]", "}", ";", ",", "++", "--",

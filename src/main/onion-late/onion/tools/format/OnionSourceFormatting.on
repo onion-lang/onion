@@ -13,9 +13,8 @@ import {
  *
  * It normalises the spacing of punctuation and reproduces every other byte of whitespace as
  * written: no reindenting, no moved line breaks, no rule on a bracket. `OnionFormatter`'s
- * documentation gives the reasons. It answers as `OnionFormatter`'s `standIn...` methods do,
- * the Scala code that stays as the stand-in for a compiler built without this class
- * (docs/design/self-hosting-bootstrap.md, "late sources").
+ * documentation gives the reasons; it is how `onion fmt` and the language server reach this
+ * class.
  */
 final class OnionSourceFormatting conforms SourceFormatting {
   /** Never a space before these: each binds to what precedes it. */

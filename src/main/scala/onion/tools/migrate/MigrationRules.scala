@@ -1,14 +1,12 @@
 package onion.tools.migrate
 
-import onion.compiler.StandIns
-
 import scala.jdk.javaapi.CollectionConverters
 
 /**
  * The rewrite rules behind `onion migrate`, as the tool calls the part written in Onion
  * (`src/main/onion-late/onion/tools/migrate/OnionMigrationRules.on`, a late source loaded by
- * name). [[Migrator]] keeps its Scala `standIn...` bodies as the stand-in for a compiler built
- * without the Onion class. Values cross as Java collections; [[Migrator.Edit]],
+ * name). `onion migrate` never runs while the compiler builds its late sources, so nothing
+ * stands in for it. Values cross as Java collections; [[Migrator.Edit]],
  * [[Migrator.Note]] and [[Migrator.Result]] are built by the helpers below.
  */
 trait MigrationRules {
@@ -26,29 +24,13 @@ trait MigrationRules {
 }
 
 object MigrationRules {
-  private val chosen: MigrationRules =
-    if (System.getProperty("onion.migrate", "onion") == "scala") null
-    else
-      try Class.forName("onion.tools.migrate.OnionMigrationRules").getConstructor().newInstance().asInstanceOf[MigrationRules]
-      catch { case _: ClassNotFoundException => null }
-
-  /** The rules written in Onion; null in the build step that compiles them, with `-Donion.migrate=scala` and inside [[StandIns.run]]. */
-  def inOnion: MigrationRules = if (chosen == null || StandIns.forced) null else chosen
-
-  /** The Onion answer, held to the stand-in's under `-Donion.standins=check`. */
-  def choose[A](inOnion: MigrationRules => A, standIn: => A): A = {
-    val onion = MigrationRules.inOnion
-    if (onion == null) standIn
-    else {
-      val answer = inOnion(onion)
-      if (StandIns.checking) {
-        val expected = StandIns.run(standIn)
-        if (answer != expected)
-          throw new IllegalStateException(s"the parts written in Onion and their Scala stand-ins disagree: the migration\n$answer\nagainst\n$expected")
-      }
-      answer
+  /** The rules; loaded on first use. */
+  lazy val rules: MigrationRules =
+    try Class.forName("onion.tools.migrate.OnionMigrationRules").getConstructor().newInstance().asInstanceOf[MigrationRules]
+    catch {
+      case e: ClassNotFoundException =>
+        throw new IllegalStateException("this compiler was built without its migration rules (onion.tools.migrate.OnionMigrationRules)", e)
     }
-  }
 
   // ---- Building the Scala values from Onion ----
 

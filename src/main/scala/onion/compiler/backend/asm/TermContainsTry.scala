@@ -34,9 +34,16 @@ private[asm] object TermContainsTry:
    * cannot (`false`) contain a `try` -- MethodDefinition.mayContainTry / NewClosure.mayContainTry.
    */
   def withKnown[T](mayContainTry: Boolean)(emit: => T): T =
+    val previous = enter(mayContainTry)
+    try emit finally leave(previous)
+
+  /** The two halves of [[withKnown]], for a caller that cannot pass a block: `leave` takes what `enter` returned. */
+  def enter(mayContainTry: Boolean): AnyRef =
     val previous = methodHasTry.get
     methodHasTry.set(if mayContainTry then null else java.lang.Boolean.FALSE)
-    try emit finally methodHasTry.set(previous)
+    previous
+
+  def leave(previous: AnyRef): Unit = methodHasTry.set(previous.asInstanceOf[java.lang.Boolean])
 
   // Codegen asks this for the right-hand side of every assignment and for every call
   // argument, at every nesting level, so a plain walk revisited the same subterms once per

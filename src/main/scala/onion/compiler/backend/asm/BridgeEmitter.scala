@@ -43,6 +43,22 @@ object CodegenGlue {
   def applied(raw: TypedAST.ClassType, arguments: java.util.List[TypedAST.Type]): TypedAST.Type =
     TypedAST.AppliedClassType(raw, arguments.asScala.toList)
   def nullable(tp: TypedAST.Type): TypedAST.Type = TypedAST.NullableType.of(tp)
+  def internalName(name: String): String = AsmUtil.internalName(name)
+  def methodDescriptor(returnType: AsmType, argTypes: Array[AsmType]): String = AsmType.getMethodDescriptor(returnType, argTypes*)
+  def ensureReturn(gen: GeneratorAdapter, returnType: AsmType, hasReturn: Boolean): Unit =
+    MethodEmitter.ensureReturn(gen, returnType, hasReturn)
+
+  /** The locals of a closure's method: its parameters, what it captured, and which of its own locals live in a box. */
+  def closureLocals(gen: GeneratorAdapter, className: String, captured: java.util.List[onion.compiler.ClosureLocalBinding],
+                    argTypes: Array[AsmType], frame: onion.compiler.LocalFrame): LocalVarContext =
+    new ClosureLocalVarContext(gen, className, captured.asScala.toSeq)
+      .withParameters(isStatic = false, argTypes)
+      .withBoxedVariables(frame)
+
+  /** Says whether the method about to be emitted may contain a `try`; the answer of [[leaveMethod]]'s argument. */
+  def enterMethod(mayContainTry: Boolean): AnyRef = TermContainsTry.enter(mayContainTry)
+  def leaveMethod(previous: AnyRef): Unit = TermContainsTry.leave(previous)
+
   /** The class of the box a captured local of this type lives in. */
   def boxAsmType(tp: TypedAST.Type): AsmType = AsmCodeGeneration.boxAsmType(tp)
 

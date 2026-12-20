@@ -58,3 +58,18 @@ stands beside, so its caches (`append` by type, `String.concat`) last as long.
 | Check | Result |
 |---|---|
 | Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+## Typing: `?:` and the operators
+
+- `a ?: b`: `OnionElvis.on` (`-Donion.elvis=scala` forces the stand-in)
+- the binary and unary operators (`==` `===` `+ - * / %` `< <= > >=` `<< >>` `& | ^`
+  `&& ||` `- + ~ !`), including operator methods, `compareTo` and the narrowing `&&` and
+  `||` give their right operand: `OnionOperatorTyping.on` (`-Donion.operators=scala`)
+
+`x++` and `x--` stay in `OperatorTyping` for now. The operator kinds cross into Onion as
+plain values that `BodyHost` turns back into terms, so the Onion code never names a Scala
+enum.
+
+| Check | Result |
+|---|---|
+| Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |

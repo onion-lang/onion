@@ -1,0 +1,154 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.LocalContext
+  onion.compiler.TypedAST
+}
+
+/**
+ * `a + b`, typed in Onion.
+ *
+ *   numeric           Int + Int, Integer + Long: unboxed, then widened
+ *   operator method   `v + w` calls `v.plus(w)` when neither side is a String
+ *   concatenation     "a" + x, through String.valueOf, so null reads "null"
+ *   anything else     E0001 (or the null-safety error for a nullable operand)
+ *
+ * It answers as `AdditionTyping` does, the Scala code that stays as the stand-in for a
+ * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionAdditions conforms Additions {
+  val host: BodyHost
+  var stringType: TypedAST.ClassType?
+  var cachedConcat: TypedAST.Method?
+  var cachedValueOf: TypedAST.Method?
+
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+  static def isObjectType(x: Object): Boolean = x is TypedAST.ObjectType
+  static def objectType(x: Object): TypedAST.ObjectType = x as TypedAST.ObjectType
+  static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
+  static def inner(x: Object): TypedAST.Type = (x as TypedAST.NullableType).innerType()
+  static def basic(x: Object): TypedAST.BasicType = x as TypedAST.BasicType
+  static def none(): TypedAST.Term {
+    val absent: TypedAST.Term? = null
+    return absent as TypedAST.Term
+  }
+  static def one(t: TypedAST.Term): TypedAST.Term[] {
+    val a = new TypedAST.Term[1]
+    a[0] = t
+    return a
+  }
+
+  def strings(): TypedAST.ClassType {
+    if stringType == null { stringType = host.load("java.lang.String") }
+    return stringType as TypedAST.ClassType
+  }
+
+  static def isString(t: TypedAST.Term): Boolean {
+    val tp = t.`type`()
+    if isObjectType(tp) { return tp.name() == "java.lang.String" }
+    if isNullable(tp) { return inner(tp).name() == "java.lang.String" }
+    return false
+  }
+
+  /** The numeric primitive of a term, boxed or not; null when it is not numeric. */
+  def numericBasicType(term: TypedAST.Term): TypedAST.BasicType? {
+    if term.isBasicType() {
+      val bt = basic(term.`type`())
+      return if host.isNumeric(bt) { bt } else { null }
+    }
+    val unboxed: TypedAST.BasicType? = host.unboxedType(term.`type`())
+    if unboxed != null && host.isNumeric(unboxed as TypedAST.BasicType) { return unboxed }
+    return null
+  }
+
+  def numericAddition(node: AST.Addition, left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term? {
+    val lb = numericBasicType(left)
+    val rb = numericBasicType(right)
+    if lb == null || rb == null { return null }
+    val l = if left.isBasicType() { left } else { host.unboxing(left, lb as TypedAST.BasicType) }
+    val r = if right.isBasicType() { right } else { host.unboxing(right, rb as TypedAST.BasicType) }
+    return host.numericAddition(node, l, r)
+  }
+
+  def plusOperator(node: AST.Addition, left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term? {
+    if left.`type`().isObjectType() && !isString(left) && !isString(right) {
+      return host.tryOperatorMethod(node, "+", left, right)
+    }
+    return null
+  }
+
+  /** A primitive boxed for concatenation; null (E0021 reported) for `void`. */
+  def boxForConcat(node: AST.Expression, term: TypedAST.Term): TypedAST.Term? {
+    if !term.isBasicType() { return term }
+    if host.isVoid(term.`type`()) {
+      val items = new Object[1]
+      items[0] = term.`type`()
+      host.report(host.IS_NOT_BOXABLE_TYPE(), node, items)
+      return null
+    }
+    return host.boxing(term)
+  }
+
+  /** `String.valueOf(Object)`: Java's concatenation reads null as "null" and never throws. */
+  def toStringCall(term: TypedAST.Term): TypedAST.Term {
+    val arg: TypedAST.Term = new TypedAST.AsInstanceOf(term, asType(host.rootClass()))
+    if cachedValueOf == null { cachedValueOf = strings().findMethod("valueOf", one(arg))[0] }
+    return new TypedAST.CallStatic(strings() as TypedAST.ObjectType, cachedValueOf as TypedAST.Method, one(arg))
+  }
+
+  def concatenation(node: AST.Addition, left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term? {
+    val lb = boxForConcat(node.lhs(), left)
+    val rb = boxForConcat(node.rhs(), right)
+    if lb == null || rb == null { return null }
+    val leftString = toStringCall(lb as TypedAST.Term)
+    val rightString = toStringCall(rb as TypedAST.Term)
+    val lt = leftString.`type`()
+    val leftStringType = if isNullable(lt) { objectType(inner(lt)) } else { objectType(lt) }
+    // `"a" + b + c` is the most common expression in a script: `concat` is fixed for a pass.
+    var concat: TypedAST.Method? = null
+    if asType(leftStringType) === asType(strings()) {
+      if cachedConcat == null { cachedConcat = host.findMethod(node, leftStringType, "concat", one(rightString)) }
+      concat = cachedConcat
+    } else {
+      concat = host.findMethod(node, leftStringType, "concat", one(rightString))
+    }
+    return new TypedAST.Call(leftString, concat as TypedAST.Method, one(rightString))
+  }
+
+  /** Concatenation only when one side is a String; otherwise E0001 rather than a surprising String. */
+  def concatenationOrReport(node: AST.Addition, left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term? {
+    if isString(left) || isString(right) { return concatenation(node, left, right) }
+    if !host.reportNullableOperandIfPresent(node, left, right) {
+      val types = new TypedAST.Type[2]
+      types[0] = left.`type`()
+      types[1] = right.`type`()
+      val items = new Object[2]
+      items[0] = node.symbol()
+      items[1] = types
+      host.report(host.INCOMPATIBLE_OPERAND_TYPE(), node, items)
+    }
+    return null
+  }
+
+public:
+  def this(host: BodyHost) {
+    this.host = host
+    this.stringType = null
+    this.cachedConcat = null
+    this.cachedValueOf = null
+  }
+
+  def typeAddition(node: AST.Addition, context: LocalContext): TypedAST.Term {
+    val left: TypedAST.Term? = host.typed(node.lhs(), context, null)
+    val right: TypedAST.Term? = host.typed(node.rhs(), context, null)
+    if left == null || right == null { return none() }
+    val l = left as TypedAST.Term
+    val r = right as TypedAST.Term
+    var result: TypedAST.Term? = numericAddition(node, l, r)
+    if result == null { result = plusOperator(node, l, r) }
+    if result == null { result = concatenationOrReport(node, l, r) }
+    if result == null { return none() }
+    return result as TypedAST.Term
+  }
+}

@@ -8,10 +8,29 @@ import onion.compiler.SemanticError.*
 import onion.compiler.TypedAST.*
 import onion.compiler.typing.session.TypingBodyContext
 
+/** `"a #{x} b"` typed. `OnionStringInterpolations.on` implements it; the class below is its stand-in. */
+trait StringInterpolations {
+  /** The `StringBuilder` chain; null when a part fails to type (its error reported). */
+  def typeInterpolation(node: AST.StringInterpolation, context: LocalContext): Term
+}
+
+object StringInterpolations {
+  private val chosen: Class[?] =
+    if (System.getProperty("onion.interpolation", "onion") == "scala") null
+    else
+      try Class.forName("onion.compiler.typing.OnionStringInterpolations")
+      catch { case _: ClassNotFoundException => null }
+  /** A fresh Onion part for one typing pass; null when absent or forced to the stand-in. */
+  def create(host: BodyHost): StringInterpolations =
+    if (chosen == null) null
+    else chosen.getConstructor(classOf[BodyHost]).newInstance(host).asInstanceOf[StringInterpolations]
+}
+
 final class StringInterpolationTyping(
   private val bodyContext: TypingBodyContext,
   private val body: TypingBodyPass
 ) {
+  private val inOnion: StringInterpolations = StringInterpolations.create(new BodyHost(bodyContext, body))
 
   // `StringBuilder.append` has a dozen overloads and every interpolated part resolved
   // them from scratch; the overload depends only on the part's type, so it is kept per
@@ -42,7 +61,11 @@ final class StringInterpolationTyping(
     if (constructors.isEmpty) null else constructors(0)
   }
 
-  def typeStringInterpolation(node: AST.StringInterpolation, context: LocalContext): Option[Term] = boundary {
+  def typeStringInterpolation(node: AST.StringInterpolation, context: LocalContext): Option[Term] =
+    if (inOnion != null && !StandIns.forced) Option(inOnion.typeInterpolation(node, context))
+    else standInTypeStringInterpolation(node, context)
+
+  private def standInTypeStringInterpolation(node: AST.StringInterpolation, context: LocalContext): Option[Term] = boundary {
     val typedExprs = node.expressions.map(e => typed(e, context).getOrElse(null))
     if (typedExprs.contains(null)) break(None)
 

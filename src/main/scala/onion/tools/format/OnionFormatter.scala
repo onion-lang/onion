@@ -94,6 +94,11 @@ object OnionFormatter:
   final case class FormatResult(text: String, changed: Boolean)
 
   def format(source: String): FormatResult =
+    val text = SourceFormatting.choose(_.format(source), standInFormat(source).text)
+    FormatResult(text, text != source)
+
+  /** The Scala stand-in for [[SourceFormatting.format]]. */
+  def standInFormat(source: String): FormatResult =
     val lexemes = lex(source)
     // A source with no real token and no comment -- whitespace only, or empty -- has no
     // lexeme for the loop below to visit, so it fell straight through to an empty
@@ -238,6 +243,14 @@ object OnionFormatter:
 
   /** Every token and comment image, in order — the invariant a format must not disturb. */
   def signature(source: String): Seq[(Int, String)] =
+    SourceFormatting.choose(
+      onion =>
+        scala.jdk.javaapi.CollectionConverters.asScala(onion.signature(source)).toSeq
+          .map(_.asInstanceOf[(Int, String)]),
+      standInSignature(source))
+
+  /** The Scala stand-in for [[SourceFormatting.signature]]. */
+  def standInSignature(source: String): Seq[(Int, String)] =
     val out = mutable.Buffer[(Int, String)]()
     val manager = new OnionLexer(source)
     var token = manager.getNextToken()

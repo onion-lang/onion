@@ -69,9 +69,9 @@ final class ControlExpressionTyping(
         for (i <- node.elements.indices) {
           val element = node.elements(i)
           if (i < lastIndex) {
-            val stmt = translate(element, context)
+            val stmt = FlowNarrowingGuard.typeElement(element, context, AssignedVariableScanner.scan(_))(translate(element, context))
             terms += statementTerm(stmt, BasicType.VOID, element.location)
-          } else {
+          } else FlowNarrowingGuard.typeElement(element, context, AssignedVariableScanner.scan(_)) {
             element match {
               case _: AST.LocalVariableDeclaration | _: AST.DestructuringDeclaration =>
                 val stmt = translate(element, context)
@@ -102,16 +102,13 @@ final class ControlExpressionTyping(
       val savedNarrowings = context.saveNarrowings()
 
       // Flow-sensitive narrowing for a reassignable `var` (issues #288/#289):
-      // safe inside a branch only when the var is not reassigned in the condition
-      // or within that branch.
+      // safe at the start of a branch when the condition does not reassign the
+      // var. Inside the branch it lasts until the var is reassigned
+      // (FlowNarrowingGuard, applied per block element).
       val condReassigned = AssignedVariableScanner.scan(node.condition)
-      def safeMutableNarrowings(m: Map[String, Type], branch: AST.BlockExpression): Map[String, Type] = {
+      def safeMutableNarrowings(m: Map[String, Type], branch: AST.BlockExpression): Map[String, Type] =
         if (m.isEmpty) Map.empty
-        else {
-          val branchReassigned = AssignedVariableScanner.scan(branch)
-          m.filter { case (name, _) => !condReassigned.contains(name) && !branchReassigned.contains(name) }
-        }
-      }
+        else m.filter { case (name, _) => !condReassigned.contains(name) }
 
       narrowing.positive.foreach { case (name, narrowedType) =>
         context.addNarrowing(name, narrowedType)

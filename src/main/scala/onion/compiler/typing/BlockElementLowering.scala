@@ -67,7 +67,7 @@ final class BlockElementLowering(
               bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
               bodyContext.warningReporter.unreachableCode(elem.location)
             }
-            val stmt = translate(elem, context)
+            val stmt = FlowNarrowingGuard.typeElement(elem, context, bodyContext.assignedNames)(translate(elem, context))
             statements += stmt
             if (!foundTerminating && isTerminating(stmt)) {
               foundTerminating = true
@@ -301,17 +301,13 @@ final class BlockElementLowering(
         val savedNarrowings = context.saveNarrowings()
 
         // Flow-sensitive narrowing for a reassignable `var` (issues #288/#289):
-        // apply it inside a branch only when the var is not reassigned in the
-        // condition or within that branch. A reassignment AFTER the branch does
-        // not invalidate the narrowing inside it.
+        // apply it at the start of a branch when the condition does not reassign
+        // the var. Inside the branch it lasts until the var is reassigned
+        // (FlowNarrowingGuard, applied per block element).
         val condReassigned = bodyContext.assignedNames(node.condition)
-        def safeMutableNarrowings(m: Map[String, Type], branch: AST.BlockExpression): Map[String, Type] = {
+        def safeMutableNarrowings(m: Map[String, Type], branch: AST.BlockExpression): Map[String, Type] =
           if (m.isEmpty) Map.empty
-          else {
-            val branchReassigned = bodyContext.assignedNames(branch)
-            m.filter { case (name, _) => !condReassigned.contains(name) && !branchReassigned.contains(name) }
-          }
-        }
+          else m.filter { case (name, _) => !condReassigned.contains(name) }
 
         // Apply positive narrowings for then-block
         narrowing.positive.foreach { case (name, tp) =>

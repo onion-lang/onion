@@ -349,6 +349,9 @@ final class AssignmentTyping(
     owner: ClassType, field: FieldRef, node: AST.Assignment, context: LocalContext
   ): Term = {
     val value = typed(node.rhs, context, field.`type`).getOrElse(null)
+    // A top-level `var` is flow-narrowed by its name, like a local; a
+    // reassignment ends that narrowing from here on.
+    context.clearFlowNarrowing(field.name)
     if (value == null) null
     else if (!MemberAccess.isMemberAccessible(field, bodyContext.definition)) {
       // An inherited private static is as unreachable bare as through `A::K` (#3155, #3175).

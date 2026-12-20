@@ -299,3 +299,18 @@ optimization phases are now in Onion.
 | 33 | `or` is a keyword, so `bitSet.or(other)` needs backticks. | A Java method named like a keyword reads oddly. | `` found.`or`(other) ``. |
 | 34 | No way to write a Scala function (`A => B`) or call a method with named arguments. | A walk with a predicate, and a constructor with eleven named arguments, stay in Scala. | `Glue::nodes(body)` gives the nodes as a list; `Glue::stateMachineMethod` builds the method. |
 
+
+## The AST walks behind typing
+
+`ASTWalk` (the children of a node) and `CapturedVariableScanner` (the variables a closure
+captures, which typing keeps in a box) are written in Onion:
+`src/main/onion-late/onion/compiler/OnionAstScans.on`, a late source. The Scala bodies
+stay as the stand-in; `-Donion.scans=scala` forces them.
+
+| Check | Result |
+|---|---|
+| Same answers as the Scala walks | `AstScansParitySpec` compares children, closures and captured names at every node of every Onion source in the repository (670 files): no difference |
+| Fixpoint | stage 1 and stage 2 give identical class files |
+
+No new gap: the port compiled on the first try. A `select` with one type pattern per
+node kind reads like the Scala `match` it replaces.

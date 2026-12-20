@@ -8,9 +8,18 @@ package onion.compiler
  *
  * Shared by [[CapturedVariableScanner]] and `typing.ReturnNodeDetector`, which each used to
  * carry an identical copy of this match.
+ *
+ * The walk itself is written in Onion ([[AstScans]]); the match below is its stand-in in a
+ * compiler built without it.
  */
 object ASTWalk {
-  def visitChildren(n: AST.Node)(visit: AST.Node => Unit): Unit = n match {
+  def visitChildren(n: AST.Node)(visit: AST.Node => Unit): Unit = {
+    val scans = AstScans.inOnion
+    if (scans != null) scans.visitChildren(n, visit(_)) else standIn(n)(visit)
+  }
+
+  /** The walk in Scala: what [[visitChildren]] does in a compiler built without the Onion one. */
+  def standIn(n: AST.Node)(visit: AST.Node => Unit): Unit = n match {
     case block: AST.BlockExpression =>
       block.elements.foreach(visit)
 

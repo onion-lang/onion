@@ -1,0 +1,263 @@
+module onion.compiler
+
+import {
+  java.util.ArrayList
+  java.util.HashSet
+  onion.compiler.rewrite.Glue
+  scala.collection.immutable.List as SList
+}
+
+/**
+ * The walks over the untyped AST that typing relies on, written in Onion.
+ *
+ *   - `visitChildren` calls a visitor on each direct child of a node, and nothing else:
+ *     a scan decides at each node whether to go deeper;
+ *   - `closures` lists the closures in a node, outermost only;
+ *   - `captured` names the variables those closures capture, which typing then keeps in
+ *     a box.
+ *
+ * They answer exactly as `onion.compiler.ASTWalk` and `onion.compiler.CapturedVariableScanner`,
+ * the Scala code they replace, which stays as the stand-in for a compiler built without
+ * this class.
+ *
+ * This file is compiled after the Scala and Java sources (docs/design/self-hosting-bootstrap.md,
+ * "late sources"), so it may use every class of the compiler and the whole language.
+ */
+final class OnionAstScans conforms AstScans {
+public:
+  def this {}
+
+  def visitChildren(node: AST.Node, visitor: NodeVisitor): void {
+    select node {
+      case n is AST.BlockExpression:
+        each(n.elements(), visitor)
+      case n is AST.IfExpression:
+        visitor.visit(n.condition())
+        visitor.visit(n.thenBlock())
+        if n.elseBlock() != null { visitor.visit(n.elseBlock()) }
+      case n is AST.WhileExpression:
+        visitor.visit(n.condition())
+        visitor.visit(n.block())
+      case n is AST.ForeachExpression:
+        visitor.visit(n.collection())
+        visitor.visit(n.statement())
+      case n is AST.ForExpression:
+        if n.init() != null { visitor.visit(n.init()) }
+        if n.condition() != null { visitor.visit(n.condition()) }
+        if n.update() != null { visitor.visit(n.update()) }
+        visitor.visit(n.block())
+      case n is AST.Assignment:
+        visitor.visit(n.lhs())
+        visitor.visit(n.rhs())
+      case n is AST.LocalVariableDeclaration:
+        if n.init() != null { visitor.visit(n.init()) }
+      case n is AST.BinaryExpression:
+        visitor.visit(n.lhs())
+        visitor.visit(n.rhs())
+      case n is AST.UnaryExpression:
+        visitor.visit(n.term())
+      case n is AST.MethodCall:
+        if n.target() != null { visitor.visit(n.target()) }
+        each(n.args(), visitor)
+      case n is AST.UnqualifiedMethodCall:
+        each(n.args(), visitor)
+      case n is AST.StaticMethodCall:
+        each(n.args(), visitor)
+      case n is AST.SuperMethodCall:
+        each(n.args(), visitor)
+      case n is AST.NewObject:
+        each(n.args(), visitor)
+      case n is AST.NewArray:
+        each(n.args(), visitor)
+      case n is AST.NewArrayWithValues:
+        each(n.values(), visitor)
+      case n is AST.ListLiteral:
+        each(n.elements(), visitor)
+      case n is AST.MapLiteral:
+        foreach entry in Glue::list(n.entries()) {
+          visitor.visit(entry._1())
+          visitor.visit(entry._2())
+        }
+      case n is AST.Cast:
+        visitor.visit(n.src())
+      case n is AST.IsInstance:
+        visitor.visit(n.target())
+      case n is AST.MemberSelection:
+        if n.target() != null { visitor.visit(n.target()) }
+      case n is AST.ReturnExpression:
+        if n.result() != null { visitor.visit(n.result()) }
+      case n is AST.ThrowExpression:
+        visitor.visit(n.target())
+      case n is AST.TryExpression:
+        each(n.resources(), visitor)
+        visitor.visit(n.tryBlock())
+        foreach clause in Glue::list(n.recClauses()) { visitor.visit(clause._2()) }
+        if n.finBlock() != null { visitor.visit(n.finBlock()) }
+      case n is AST.SynchronizedExpression:
+        visitor.visit(n.condition())
+        visitor.visit(n.block())
+      case n is AST.SelectExpression:
+        visitor.visit(n.condition())
+        foreach branch in Glue::list(n.cases()) {
+          each(branch._1(), visitor)
+          visitor.visit(branch._2())
+        }
+        if n.elseBlock() != null { visitor.visit(n.elseBlock()) }
+      case n is AST.StringInterpolation:
+        each(n.expressions(), visitor)
+      // `f = value` in a call's argument list: a lambda in `value` captures like a positional one (#3021).
+      case n is AST.NamedArgument:
+        visitor.visit(n.value())
+      // Every node below has children too; a missing case hid a lambda from the capture scan (#3024).
+      case n is AST.SafeMethodCall:
+        visitor.visit(n.target())
+        each(n.args(), visitor)
+      case n is AST.SafeMemberSelection:
+        visitor.visit(n.target())
+      case n is AST.TraitMethodCall:
+        each(n.args(), visitor)
+      case n is AST.DoWhileExpression:
+        visitor.visit(n.block())
+        visitor.visit(n.condition())
+      case n is AST.LabeledLoop:
+        visitor.visit(n.loop())
+      case n is AST.ForInitDeclaration:
+        visitor.visit(n.declaration())
+      case n is AST.ForInitExpression:
+        visitor.visit(n.expression())
+      case n is AST.ExpressionPattern:
+        visitor.visit(n.expr())
+      case n is AST.GuardedPattern:
+        visitor.visit(n.pattern())
+        visitor.visit(n.guard())
+      case n is AST.DestructuringPattern:
+        each(n.bindings(), visitor)
+      case n is AST.YieldStatement:
+        visitor.visit(n.expr())
+      case n is AST.DoExpression:
+        foreach statement in Glue::list(n.statements()) {
+          if statement is AST.Node { visitor.visit(statement as AST.Node) }
+        }
+      case n is AST.DoBinding:
+        visitor.visit(n.expr())
+      case n is AST.DestructuringDeclaration:
+        visitor.visit(n.init())
+      else:
+        // Literals, identifiers, closures: no children to visit.
+        return
+    }
+  }
+
+  def closures(node: AST.Node): java.util.List[AST.ClosureExpression] {
+    val found = new ArrayList[AST.ClosureExpression]()
+    new ClosureSearch(this, found).visit(node)
+    return found
+  }
+
+  /**
+   * A variable is captured when a closure refers to it and it is neither that closure's
+   * own parameter nor a parameter of the enclosing method (those already live in slots).
+   */
+  def captured(elements: java.util.List[AST.BlockElement], parameterNames: java.util.Set[String]): java.util.Set[String] {
+    val names = new HashSet[String]()
+    foreach element in elements {
+      foreach closure in closures(element) {
+        val own = new HashSet[String]()
+        foreach arg in Glue::list(closure.args()) { own.add(arg.name()) }
+        foreach name in references(closure.body(), new HashSet[String]()) {
+          if !own.contains(name) && !parameterNames.contains(name) { names.add(name) }
+        }
+      }
+    }
+    return names
+  }
+
+  /**
+   * The variables a closure body refers to, including those only a closure nested inside
+   * it (at any depth) refers to: the enclosing closure relays such a variable without
+   * naming it, and it still needs a box where it is declared.
+   */
+  def references(node: AST.Node, excluded: HashSet[String]): HashSet[String] {
+    val search = new ReferenceSearch(this, excluded)
+    search.visit(node)
+    return search.answer()
+  }
+
+private:
+  def each[T](nodes: SList[T], visitor: NodeVisitor): void {
+    foreach node in Glue::list(nodes) { visitor.visit(node as AST.Node) }
+  }
+}
+
+/** Collects closures, without going into one: a nested closure is handled with its parent. */
+final class ClosureSearch(val scans: OnionAstScans, val found: ArrayList[AST.ClosureExpression]) conforms NodeVisitor {
+public:
+  def visit(node: AST.Node): void {
+    if node is AST.ClosureExpression {
+      found.add(node as AST.ClosureExpression)
+    } else {
+      scans.visitChildren(node, this)
+    }
+  }
+}
+
+final class ReferenceSearch(val scans: OnionAstScans, val excluded: HashSet[String]) conforms NodeVisitor {
+  val result: HashSet[String] = new HashSet[String]()
+  // Names declared in this closure body.
+  val declared: HashSet[String] = new HashSet[String]()
+  // Names a nested closure refers to. A name declared here that a nested closure also
+  // uses stays in the answer: both must read and write the same box.
+  val relayed: HashSet[String] = new HashSet[String]()
+
+public:
+  def visit(node: AST.Node): void {
+    if node is AST.Id {
+      note((node as AST.Id).name())
+    } else if node is AST.UnqualifiedMethodCall {
+      // `f(x)` may call a local function value named `f`: the closure captures it as
+      // surely as a bare `f` would.
+      note((node as AST.UnqualifiedMethodCall).name())
+    } else if node is AST.Assignment {
+      val assignment = node as AST.Assignment
+      val target = assignment.lhs()
+      if target is AST.Id { note((target as AST.Id).name()) } else { visit(target) }
+      visit(assignment.rhs())
+      return
+    } else if node is AST.ClosureExpression {
+      val closure = node as AST.ClosureExpression
+      val inner = new HashSet[String](excluded)
+      foreach arg in Glue::list(closure.args()) { inner.add(arg.name()) }
+      val nested = scans.references(closure.body(), inner)
+      result.addAll(nested)
+      relayed.addAll(nested)
+      return
+    } else if node is AST.LocalVariableDeclaration {
+      val declaration = node as AST.LocalVariableDeclaration
+      declared.add(declaration.name())
+      if declaration.init() != null { visit(declaration.init()) }
+      return
+    } else if node is AST.TryExpression {
+      val attempt = node as AST.TryExpression
+      // A catch binding is local to the closure body, and so is a resource (#2164).
+      foreach clause in Glue::list(attempt.recClauses()) { declared.add(clause._1().name()) }
+      foreach resource in Glue::list(attempt.resources()) {
+        declared.add(resource.name())
+        if resource.init() != null { visit(resource.init()) }
+      }
+    }
+    scans.visitChildren(node, this)
+  }
+
+  def answer(): HashSet[String] {
+    val names = new HashSet[String](result)
+    foreach name in declared {
+      if !relayed.contains(name) { names.remove(name) }
+    }
+    return names
+  }
+
+private:
+  def note(name: String): void {
+    if !excluded.contains(name) { result.add(name) }
+  }
+}

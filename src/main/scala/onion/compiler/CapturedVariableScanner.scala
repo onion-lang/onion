@@ -1,10 +1,14 @@
 package onion.compiler
 
 import scala.collection.mutable
+import scala.jdk.CollectionConverters._
 
 /**
  * Scans untyped AST to find variables that are captured by closures.
  * This is used during typing to determine which mutable variables need to be boxed.
+ *
+ * The scans themselves are written in Onion ([[AstScans]]); the Scala ones below are their
+ * stand-in in a compiler built without them.
  */
 object CapturedVariableScanner {
 
@@ -35,6 +39,13 @@ object CapturedVariableScanner {
    * returns the set of variable names captured by closures within them.
    */
   def scanElements(elements: Seq[AST.BlockElement], parameterNames: Set[String] = Set.empty): Set[String] = {
+    val scans = AstScans.inOnion
+    if (scans != null) scans.captured(elements.asJava, parameterNames.asJava).asScala.toSet
+    else standIn(elements, parameterNames)
+  }
+
+  /** The scan in Scala: what [[scanElements]] does in a compiler built without the Onion one. */
+  def standIn(elements: Seq[AST.BlockElement], parameterNames: Set[String] = Set.empty): Set[String] = {
     val captured = mutable.Set[String]()
 
     // Find all closures across the elements
@@ -67,12 +78,17 @@ object CapturedVariableScanner {
    */
   def assignedInClosures(node: AST.Node, assignedNames: AST.Node => Set[String]): Set[String] =
     if (node == null) Set.empty
-    else findClosures(node).iterator.flatMap(c => assignedNames(c.body) -- c.args.map(_.name)).toSet
+    else closuresIn(node).iterator.flatMap(c => assignedNames(c.body) -- c.args.map(_.name)).toSet
+
+  private def closuresIn(node: AST.Node): List[AST.ClosureExpression] = {
+    val scans = AstScans.inOnion
+    if (scans != null) scans.closures(node).asScala.toList else findClosures(node)
+  }
 
   /**
    * Find all closure expressions in a block (recursively)
    */
-  private def findClosures(node: AST.Node): List[AST.ClosureExpression] = {
+  private[compiler] def findClosures(node: AST.Node): List[AST.ClosureExpression] = {
     val result = mutable.ListBuffer[AST.ClosureExpression]()
 
     // One function object for the whole walk: passing the local `visit` as an argument
@@ -83,7 +99,7 @@ object CapturedVariableScanner {
         result += closure
         // Don't descend into nested closures - they will be handled separately
       case _ =>
-        ASTWalk.visitChildren(n)(visitF)
+        ASTWalk.standIn(n)(visitF)
     }
     visitF = visit
 
@@ -159,7 +175,7 @@ object CapturedVariableScanner {
 
         case _ =>
       }
-      ASTWalk.visitChildren(n)(visitF)
+      ASTWalk.standIn(n)(visitF)
     }
     visitF = visit
 

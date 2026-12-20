@@ -285,6 +285,32 @@ class NestedTypeSpec extends AbstractShellSpec {
       assert(Shell.Success(11133) == result)
     }
 
+    it("works in a trait body as in an interface body") {
+      val source =
+        """
+          |trait Shape {
+          |  record Circle(r: Int) conforms Shape { public: def area(): Int = 3 * r * r }
+          |  def area(): Int
+          |  enum Kind { ROUND, FLAT }
+          |  record Sq(s: Int) conforms Shape { public: def area(): Int = s * s }
+          |}
+          |class Test1 {
+          |public:
+          |  static def main(args: String[]): Int {
+          |    val a: Shape = new Shape.Circle(2)
+          |    val b: Shape = new Shape.Sq(3)
+          |    return a.area() + b.area() + Shape.Kind::FLAT.ordinal() * 100
+          |  }
+          |}
+        """
+      assert(Shell.Success(121) == run(source, "NestedInTrait.on"))
+      val text = source.stripMargin
+      val fast =
+        try onion.compiler.parser.OnionParser.parse(text)
+        catch { case f: onion.compiler.parser.OnionParser.Fail => fail(s"the handwritten parser rejected the program: $f") }
+      assert(fast == new onion.compiler.parser.JJOnionParser(new java.io.StringReader(text)).unit())
+    }
+
     it("sees the interface's other nested types by simple name") {
       val result = run(
         """

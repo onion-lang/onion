@@ -555,7 +555,7 @@ val r: Parser.Result = Parser::run(Parser.Mode::STRICT)
 - **case enum。** 入れ子の `case` enum のケースは、その enum の隣に置かれます。`Draw.Shape` のケースは `Draw.Circle` です。
 - **Java。** JVM 上の名前は `Parser$Result` です。Java からは `Parser.Result` と書きます。
 
-インターフェースの本体でも型を宣言できます。その型は public で、メソッドの間に書きます。
+インターフェースの本体でも、トレイトの本体でも型を宣言できます。その型は public で、メソッドの間に書きます。
 
 ```onion
 sealed interface Res[T, E] {

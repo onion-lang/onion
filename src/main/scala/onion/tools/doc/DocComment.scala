@@ -37,7 +37,11 @@ object DocComment {
    * Parse a raw doc-comment comment block into a [[DocComment]]. The input may
    * or may not include the delimiters; both forms are handled.
    */
-  def parse(raw: String): DocComment = {
+  def parse(raw: String): DocComment =
+    DocGeneration.answer(_.parseComment(raw), standInParse(raw))
+
+  /** [[parse]] in Scala: the stand-in for the Onion code. */
+  def standInParse(raw: String): DocComment = {
     val lines = cleanLines(raw)
 
     // Split into body lines (before the first tag) and tag lines.

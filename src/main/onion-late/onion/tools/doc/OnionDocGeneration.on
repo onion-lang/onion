@@ -1,0 +1,675 @@
+module onion.tools.doc
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  onion.compiler.AST
+  onion.compiler.Location
+  onion.compiler.Modifier
+  onion.compiler.parser.OnionParser
+}
+
+/**
+ * `oniondoc` written in Onion: doc comments, the model of a file, markdown and the pages.
+ *
+ * It answers as the Scala `DocComment`, `DocModel`, `SignatureRenderer`, `Markdown` and
+ * `HtmlWriter` do; they stay as the stand-in for a build without this class
+ * (docs/design/self-hosting-tools.md).
+ */
+final class OnionDocGeneration conforms DocGeneration {
+
+  // ---- Text helpers ----
+
+  static def escape(s: String): String = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+  static def joined(parts: List[String], separator: String): String {
+    val out = new StringBuilder()
+    for var i: Int = 0; i < parts.size(); i++ {
+      if i > 0 { out.append(separator) }
+      out.append(parts[i])
+    }
+    return out.toString()
+  }
+
+  static def lines(text: String): List[String] {
+    val out = new ArrayList[String]()
+    val parts = text.replace("\r\n", "\n").replace("\r", "\n").split("\n", -1)
+    for var i: Int = 0; i < parts.length; i++ { out.add(parts[i]) }
+    return out
+  }
+
+  static def slot(d: DocComment?): DocComment = d as DocComment
+
+  // ---- Doc comments ----
+
+  /** The first whitespace-delimited token of `s`. */
+  static def firstToken(s: String): String {
+    val t = s.trim()
+    for var i: Int = 0; i < t.length(); i++ {
+      if Character::isWhitespace(t.charAt(i)) { return t.substring(0, i) }
+    }
+    return t
+  }
+
+  /** What follows the first token of `s`, trimmed. */
+  static def afterFirstToken(s: String): String {
+    val t = s.trim()
+    for var i: Int = 0; i < t.length(); i++ {
+      if Character::isWhitespace(t.charAt(i)) { return t.substring(i).trim() }
+    }
+    return ""
+  }
+
+  static def stripLeadingStar(line: String): String {
+    val l = line.replaceAll("^\\s+", "")
+    if l.startsWith("* ") { return l.substring(2) }
+    if l == "*" { return "" }
+    if l.startsWith("*") { return l.substring(1) }
+    return line.replaceAll("^\\s?", "")
+  }
+
+  static def cleanLines(raw: String?): List[String] {
+    val out = new ArrayList[String]()
+    if raw == null { return out }
+    var text = (raw as String).trim()
+    if text.startsWith("/**") { text = text.substring(3) }
+    else if text.startsWith("/*") { text = text.substring(2) }
+    if text.endsWith("*/") { text = text.substring(0, text.length() - 2) }
+    foreach line in lines(text) { out.add(stripLeadingStar(line)) }
+    return out
+  }
+
+  static def extractSummary(body: String): String {
+    if body.isEmpty() { return "" }
+    val index = body.indexOf("\n\n")
+    val first = if index >= 0 { body.substring(0, index) } else { body }
+    return first.replace("\n", " ").trim()
+  }
+
+  static def takesArgument(kind: String): Boolean = kind == "param" || kind == "throws" || kind == "exception"
+
+  static def comment(raw: String?): DocComment {
+    val bodyLines = new ArrayList[String]()
+    val tags = new ArrayList[DocTag]()
+    var current: StringBuilder? = null
+    var currentKind = ""
+    var currentArg = ""
+    var inTags = false
+    foreach line in cleanLines(raw) {
+      val trimmed = line.trim()
+      if trimmed.startsWith("@") {
+        if current != null { tags.add(new DocTag(currentKind, currentArg, (current as StringBuilder).toString().trim())) }
+        inTags = true
+        val afterAt = trimmed.substring(1)
+        currentKind = firstToken(afterAt)
+        val remainder = afterFirstToken(afterAt)
+        if takesArgument(currentKind) {
+          currentArg = firstToken(remainder)
+          current = new StringBuilder(afterFirstToken(remainder))
+        } else {
+          currentArg = ""
+          current = new StringBuilder(remainder)
+        }
+      } else if inTags {
+        if current != null { (current as StringBuilder).append(" ").append(trimmed) }
+      } else {
+        bodyLines.add(line)
+      }
+    }
+    if current != null { tags.add(new DocTag(currentKind, currentArg, (current as StringBuilder).toString().trim())) }
+    val body = joined(bodyLines, "\n").trim()
+    return DocGeneration::comment(extractSummary(body), body, tags)
+  }
+
+  static def tagsOf(d: DocComment, kind: String): List[DocTag] {
+    val out = new ArrayList[DocTag]()
+    foreach t in DocGeneration::list(d.tags()) {
+      if t.kind() == kind { out.add(t) }
+    }
+    return out
+  }
+
+  static def firstTag(d: DocComment, kind: String): DocTag? {
+    foreach t in DocGeneration::list(d.tags()) {
+      if t.kind() == kind { return t }
+    }
+    return null
+  }
+
+  static def throwsTags(d: DocComment): List[DocTag] {
+    val out = new ArrayList[DocTag]()
+    foreach t in DocGeneration::list(d.tags()) {
+      if t.kind() == "throws" || t.kind() == "exception" { out.add(t) }
+    }
+    return out
+  }
+
+  // ---- Signatures ----
+
+  static def renderDesc(desc: AST.TypeDescriptor?): String {
+    if desc == null { return "null" }
+    if desc is AST.PrimitiveType { return (desc as AST.PrimitiveType).kind().name() }
+    if desc is AST.ReferenceType { return simpleName((desc as AST.ReferenceType).name()) }
+    if desc is AST.ArrayType { return renderDesc((desc as AST.ArrayType).component()) + "[]" }
+    if desc is AST.NullableType { return renderDesc((desc as AST.NullableType).inner()) + "?" }
+    if desc is AST.ParameterizedType {
+      val p = desc as AST.ParameterizedType
+      return renderDesc(p.component()) + "[" + renderDescs(DocGeneration::list(p.params())) + "]"
+    }
+    if desc is AST.FunctionType {
+      val f = desc as AST.FunctionType
+      return "(" + renderDescs(DocGeneration::list(f.params())) + ") -> " + renderDesc(f.result())
+    }
+    if desc is AST.WildcardType {
+      val w = desc as AST.WildcardType
+      val upper: AST.TypeDescriptor? = DocGeneration::orNull(w.upperBound())
+      val lower: AST.TypeDescriptor? = DocGeneration::orNull(w.lowerBound())
+      if upper != null && lower == null { return "? extends " + renderDesc(upper) }
+      if upper == null && lower != null { return "? super " + renderDesc(lower) }
+      return "?"
+    }
+    return "null"
+  }
+
+  static def renderDescs(descs: List[AST.TypeDescriptor]): String {
+    val shown = new ArrayList[String]()
+    foreach d in descs { shown.add(renderDesc(d)) }
+    return joined(shown, ", ")
+  }
+
+  static def renderType(node: AST.TypeNode?): String = if node == null { "void" } else { renderDesc((node as AST.TypeNode).desc()) }
+
+  static def renderTypes(nodes: List[AST.TypeNode]): String {
+    val shown = new ArrayList[String]()
+    foreach n in nodes { shown.add(renderType(n)) }
+    return joined(shown, ", ")
+  }
+
+  static def simpleName(name: String): String {
+    val dot = name.lastIndexOf(".")
+    return if dot >= 0 && dot < name.length() - 1 { name.substring(dot + 1) } else { name }
+  }
+
+  static def renderArg(a: AST.Argument): String = a.name() + ": " + renderType(a.typeRef()) + (if a.isVararg() { "..." } else { "" })
+
+  static def renderArgs(args: List[AST.Argument]): String {
+    val shown = new ArrayList[String]()
+    foreach a in args { shown.add(renderArg(a)) }
+    return joined(shown, ", ")
+  }
+
+  static def renderTypeParams(params: List[AST.TypeParameter]): String {
+    if params.isEmpty() { return "" }
+    val names = new ArrayList[String]()
+    foreach p in params { names.add(p.name()) }
+    return "[" + joined(names, ", ") + "]"
+  }
+
+  static def visibility(modifiers: Int): String {
+    if AST::hasModifier(modifiers, AST::M_PRIVATE()) { return "private " }
+    if AST::hasModifier(modifiers, AST::M_PROTECTED()) { return "protected " }
+    if AST::hasModifier(modifiers, AST::M_PUBLIC()) { return "public " }
+    return ""
+  }
+
+  static def staticWord(modifiers: Int): String = if AST::hasModifier(modifiers, AST::M_STATIC()) { "static " } else { "" }
+  static def overrideWord(modifiers: Int): String = if AST::hasModifier(modifiers, AST::M_OVERRIDE()) { "override " } else { "" }
+  static def valOrVar(modifiers: Int): String = if AST::hasModifier(modifiers, AST::M_FINAL()) { "val" } else { "var" }
+
+  static def renderMethod(m: AST.MethodDeclaration): String =
+    visibility(m.modifiers()) + staticWord(m.modifiers()) + overrideWord(m.modifiers()) + "def " + m.name() +
+      renderTypeParams(DocGeneration::list(m.typeParameters())) + "(" + renderArgs(DocGeneration::list(m.args())) + "): " +
+      renderType(m.returnType())
+
+  static def conformsClause(interfaces: List[AST.TypeNode]): String =
+    if interfaces.isEmpty() { "" } else { " conforms " + renderTypes(interfaces) }
+
+  // ---- The model ----
+
+  /** The line each doc comment documents: the next line with code after the comment's end. */
+  static def scanComments(source: String): HashMap[Int, DocComment] {
+    val text = source.replace("\r\n", "\n").replace("\r", "\n")
+    val n = text.length()
+    val ends = new ArrayList[Int]()
+    val raws = new ArrayList[String]()
+    var i = 0
+    var line = 1
+    while i < n {
+      val c = text.charAt(i)
+      if c == '\n' {
+        line = line + 1
+        i = i + 1
+      } else if text.startsWith("/**", i) && !text.startsWith("/**/", i) {
+        val start = i
+        var j = i + 3
+        var current = line
+        while j < n && !text.startsWith("*/", j) {
+          if text.charAt(j) == '\n' { current = current + 1 }
+          j = j + 1
+        }
+        val end = if j < n { j + 2 } else { n }
+        ends.add(current)
+        raws.add(text.substring(start, end))
+        i = end
+        line = current
+      } else if text.startsWith("//", i) {
+        while i < n && text.charAt(i) != '\n' { i = i + 1 }
+      } else if text.startsWith("/*", i) {
+        var j = i + 2
+        while j < n && !text.startsWith("*/", j) {
+          if text.charAt(j) == '\n' { line = line + 1 }
+          j = j + 1
+        }
+        i = if j < n { j + 2 } else { n }
+      } else {
+        i = i + 1
+      }
+    }
+    val sourceLines = text.split("\n", -1)
+    val result = new HashMap[Int, DocComment]()
+    for var b: Int = 0; b < ends.size(); b++ {
+      var declaration = -1
+      var k = ends[b] + 1
+      while declaration < 0 && k < sourceLines.length {
+        val t = sourceLines[k - 1].trim()
+        if !t.isEmpty() && !t.startsWith("//") && !t.startsWith("*") { declaration = k }
+        k = k + 1
+      }
+      if declaration > 0 { result.put(declaration, comment(raws[b])) }
+    }
+    return result
+  }
+
+  static def lineOf(location: Location?): Int = if location == null { 0 } else { (location as Location).line() }
+
+  static def docAt(comments: HashMap[Int, DocComment], location: Location?): DocComment? =
+    if location == null { null } else { comments.get((location as Location).line()) }
+
+  static def member(kind: String, name: String, signature: String, location: Location?, comments: HashMap[Int, DocComment]): DocMember =
+    DocGeneration::member(kind, name, signature, lineOf(location), slot(docAt(comments, location)))
+
+  static def partition(
+    members: List[AST.MemberDeclaration],
+    comments: HashMap[Int, DocComment],
+    constructors: List[DocMember],
+    methods: List[DocMember],
+    fields: List[DocMember]
+  ): void {
+    foreach m in members {
+      if m is AST.MethodDeclaration {
+        val d = m as AST.MethodDeclaration
+        methods.add(member("method", d.name(), renderMethod(d), d.location(), comments))
+      } else if m is AST.FieldDeclaration {
+        val f = m as AST.FieldDeclaration
+        fields.add(member("field", f.name(),
+          visibility(f.modifiers()) + staticWord(f.modifiers()) + valOrVar(f.modifiers()) + " " + f.name() + ": " + renderType(f.typeRef()),
+          f.location(), comments))
+      } else if m is AST.DelegatedFieldDeclaration {
+        val f = m as AST.DelegatedFieldDeclaration
+        fields.add(member("field", f.name(),
+          visibility(f.modifiers()) + "forward " + valOrVar(f.modifiers()) + " " + f.name() + ": " + renderType(f.typeRef()),
+          f.location(), comments))
+      } else if m is AST.ConstructorDeclaration {
+        val c = m as AST.ConstructorDeclaration
+        constructors.add(member("constructor", "new",
+          visibility(c.modifiers()) + "def this(" + renderArgs(DocGeneration::list(c.args())) + ")", c.location(), comments))
+      }
+    }
+  }
+
+  static def sectionMembers(sections: List[AST.AccessSection]): List[AST.MemberDeclaration] {
+    val out = new ArrayList[AST.MemberDeclaration]()
+    foreach s in sections { out.addAll(DocGeneration::list(s.members())) }
+    return out
+  }
+
+  static def classType(c: AST.ClassDeclaration, comments: HashMap[Int, DocComment]): DocType {
+    val sections = new ArrayList[AST.AccessSection]()
+    val first: AST.AccessSection? = DocGeneration::orNull(c.defaultSection())
+    if first != null { sections.add(first as AST.AccessSection) }
+    sections.addAll(DocGeneration::list(c.sections()))
+    val constructors = new ArrayList[DocMember]()
+    val methods = new ArrayList[DocMember]()
+    val fields = new ArrayList[DocMember]()
+    partition(sectionMembers(sections), comments, constructors, methods, fields)
+    val superClass: AST.TypeNode? = c.superClass()
+    val signature = "class " + c.name() + renderTypeParams(DocGeneration::list(c.typeParameters())) +
+      (if superClass == null { "" } else { " extends " + renderType(superClass) }) +
+      conformsClause(DocGeneration::list(c.superInterfaces()))
+    return DocGeneration::docType("class", c.name(), signature, lineOf(c.location()), slot(docAt(comments, c.location())),
+      constructors, methods, fields)
+  }
+
+  static def interfaceType(i: AST.InterfaceDeclaration, comments: HashMap[Int, DocComment]): DocType {
+    val methods = new ArrayList[DocMember]()
+    foreach m in DocGeneration::list(i.methods()) { methods.add(member("method", m.name(), renderMethod(m), m.location(), comments)) }
+    val signature = "interface " + i.name() + renderTypeParams(DocGeneration::list(i.typeParameters())) +
+      conformsClause(DocGeneration::list(i.superInterfaces()))
+    return DocGeneration::docType("interface", i.name(), signature, lineOf(i.location()), slot(docAt(comments, i.location())),
+      new ArrayList[DocMember](), methods, new ArrayList[DocMember]())
+  }
+
+  static def recordType(r: AST.RecordDeclaration, comments: HashMap[Int, DocComment]): DocType {
+    val constructors = new ArrayList[DocMember]()
+    val methods = new ArrayList[DocMember]()
+    val fields = new ArrayList[DocMember]()
+    val args = DocGeneration::list(r.args())
+    foreach a in args { fields.add(member("field", a.name(), a.name() + ": " + renderType(a.typeRef()), a.location(), comments)) }
+    partition(sectionMembers(DocGeneration::list(r.sections())), comments, constructors, methods, fields)
+    val signature = "record " + r.name() + renderTypeParams(DocGeneration::list(r.typeParameters())) + "(" + renderArgs(args) + ")" +
+      conformsClause(DocGeneration::list(r.superInterfaces()))
+    return DocGeneration::docType("record", r.name(), signature, lineOf(r.location()), slot(docAt(comments, r.location())),
+      constructors, methods, fields)
+  }
+
+  static def enumType(e: AST.EnumDeclaration, comments: HashMap[Int, DocComment]): DocType {
+    val constructors = new ArrayList[DocMember]()
+    val methods = new ArrayList[DocMember]()
+    val fields = new ArrayList[DocMember]()
+    val names = new ArrayList[String]()
+    foreach k in DocGeneration::list(e.constants()) {
+      names.add(k.name())
+      fields.add(member("field", k.name(), k.name(), k.location(), comments))
+    }
+    partition(sectionMembers(DocGeneration::list(e.sections())), comments, constructors, methods, fields)
+    val params = DocGeneration::list(e.params())
+    val signature = "enum " + e.name() + (if params.isEmpty() { "" } else { "(" + renderArgs(params) + ")" }) +
+      " { " + joined(names, ", ") + " }"
+    return DocGeneration::docType("enum", e.name(), signature, lineOf(e.location()), slot(docAt(comments, e.location())),
+      constructors, methods, fields)
+  }
+
+  // ---- Markdown ----
+
+  static val ORDERED_ITEM: java.util.regex.Pattern = re"^(\d+)\.\s+(.*)$"
+
+  static def isFenceStart(s: String): Boolean = s.startsWith("```")
+
+  static def headingLevel(s: String): Int {
+    var hashes = 0
+    while hashes < s.length() && s.charAt(hashes) == '#' { hashes = hashes + 1 }
+    return if hashes >= 1 && hashes <= 6 && s.length() > hashes && s.charAt(hashes) == ' ' { hashes } else { 0 }
+  }
+
+  static def isUnorderedItem(s: String): Boolean = s.startsWith("- ") || s.startsWith("* ")
+  static def isOrderedItem(s: String): Boolean = ORDERED_ITEM.matcher(s.trim()).find()
+
+  static def itemContent(line: String, ordered: Boolean): String {
+    val t = line.trim()
+    if !ordered { return t.substring(2).trim() }
+    val m = ORDERED_ITEM.matcher(t)
+    return if m.matches() { m.group(2) } else { t }
+  }
+
+  static def startsBlock(t: String): Boolean =
+    headingLevel(t) != 0 || isFenceStart(t) || isUnorderedItem(t) || isOrderedItem(t)
+
+  static def toHtml(source: String?): String {
+    if source == null { return "" }
+    val all = lines(source as String)
+    val out = new StringBuilder()
+    var i = 0
+    while i < all.size() {
+      val trimmed = all[i].trim()
+      if trimmed.isEmpty() {
+        i = i + 1
+      } else if isFenceStart(trimmed) {
+        val lang = trimmed.substring(3).trim()
+        val code = new ArrayList[String]()
+        i = i + 1
+        while i < all.size() && !all[i].trim().startsWith("```") {
+          code.add(all[i])
+          i = i + 1
+        }
+        if i < all.size() { i = i + 1 }
+        out.append("<pre><code")
+        if !lang.isEmpty() { out.append(" class=\"language-").append(escape(lang)).append("\"") }
+        out.append(">").append(escape(joined(code, "\n"))).append("</code></pre>\n")
+      } else if headingLevel(trimmed) > 0 {
+        val level = headingLevel(trimmed)
+        var start = 0
+        while start < trimmed.length() && trimmed.charAt(start) == '#' { start = start + 1 }
+        out.append("<h").append(level).append(">").append(inline(trimmed.substring(start).trim())).append("</h").append(level).append(">\n")
+        i = i + 1
+      } else if isUnorderedItem(trimmed) || isOrderedItem(trimmed) {
+        val ordered = !isUnorderedItem(trimmed)
+        val tag = if ordered { "ol" } else { "ul" }
+        out.append("<").append(tag).append(">\n")
+        while i < all.size() && (if ordered { isOrderedItem(all[i].trim()) } else { isUnorderedItem(all[i].trim()) }) {
+          out.append("<li>").append(inline(itemContent(all[i], ordered))).append("</li>\n")
+          i = i + 1
+        }
+        out.append("</").append(tag).append(">\n")
+      } else {
+        val paragraph = new ArrayList[String]()
+        while i < all.size() && !all[i].trim().isEmpty() && !startsBlock(all[i].trim()) {
+          paragraph.add(all[i].trim())
+          i = i + 1
+        }
+        out.append("<p>").append(inline(joined(paragraph, " "))).append("</p>\n")
+      }
+    }
+    return out.toString()
+  }
+
+  /** Inline markup: code spans first, then links, bold and italics; all text escaped. */
+  static def inline(text: String): String {
+    val out = new StringBuilder()
+    val n = text.length()
+    var i = 0
+    while i < n {
+      val c = text.charAt(i)
+      if c == '`' {
+        val end = text.indexOf("`", i + 1)
+        if end >= 0 {
+          out.append("<code>").append(escape(text.substring(i + 1, end))).append("</code>")
+          i = end + 1
+        } else {
+          out.append(escape("`"))
+          i = i + 1
+        }
+      } else if c == '[' {
+        val next = linkEnd(text, i)
+        if next > 0 {
+          val close = text.indexOf("]", i + 1)
+          val url = text.substring(close + 2, next - 1)
+          out.append("<a href=\"").append(escape(url)).append("\">").append(inline(text.substring(i + 1, close))).append("</a>")
+          i = next
+        } else {
+          out.append(escape("["))
+          i = i + 1
+        }
+      } else if text.startsWith("**", i) {
+        val end = text.indexOf("**", i + 2)
+        if end >= 0 {
+          out.append("<strong>").append(inline(text.substring(i + 2, end))).append("</strong>")
+          i = end + 2
+        } else {
+          out.append(escape("*"))
+          i = i + 1
+        }
+      } else if c == '*' || c == '_' {
+        val end = text.indexOf(String::valueOf(c), i + 1)
+        if end > i + 1 {
+          out.append("<em>").append(inline(text.substring(i + 1, end))).append("</em>")
+          i = end + 1
+        } else {
+          out.append(escape(String::valueOf(c)))
+          i = i + 1
+        }
+      } else {
+        out.append(escape(String::valueOf(c)))
+        i = i + 1
+      }
+    }
+    return out.toString()
+  }
+
+  /** The index after `[text](url)` starting at `start`; 0 when there is no link there. */
+  static def linkEnd(text: String, start: Int): Int {
+    val close = text.indexOf("]", start + 1)
+    if close < 0 || close + 1 >= text.length() || text.charAt(close + 1) != '(' { return 0 }
+    val paren = text.indexOf(")", close + 2)
+    if paren < 0 { return 0 }
+    return paren + 1
+  }
+
+  // ---- Pages ----
+
+  static val CSS_LINES: List[String] = [
+    "body { font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif;",
+    "       margin: 0; color: #1b1f23; background: #fff; line-height: 1.55; }",
+    ".container { max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }",
+    "header { border-bottom: 1px solid #e1e4e8; margin-bottom: 1.5rem; }",
+    "h1 { font-size: 1.8rem; }",
+    "h2 { font-size: 1.3rem; border-bottom: 1px solid #eee; padding-bottom: .3rem; margin-top: 2rem; }",
+    "h3 { font-size: 1.05rem; margin: 1.4rem 0 .3rem; }",
+    "a { color: #0366d6; text-decoration: none; }",
+    "a:hover { text-decoration: underline; }",
+    "code { background: #f6f8fa; padding: .15em .4em; border-radius: 4px;",
+    "       font-family: \"SFMono-Regular\", Consolas, \"Liberation Mono\", Menlo, monospace; font-size: .9em; }",
+    "pre { background: #f6f8fa; padding: 1rem; border-radius: 6px; overflow-x: auto; }",
+    "pre code { background: none; padding: 0; }",
+    ".member { border-left: 3px solid #e1e4e8; padding: .2rem 0 .2rem 1rem; margin: 1rem 0; }",
+    ".sig { display: block; background: #f6f8fa; padding: .5rem .7rem; border-radius: 6px; margin-bottom: .4rem; }",
+    ".kind-tag { display: inline-block; font-size: .7rem; text-transform: uppercase; letter-spacing: .04em;",
+    "            background: #0366d6; color: #fff; padding: .1rem .45rem; border-radius: 3px; vertical-align: middle; }",
+    ".tags { margin: .4rem 0; }",
+    ".tags dt { font-weight: 600; }",
+    ".tags dd { margin: 0 0 .4rem 1rem; }",
+    ".type-list { list-style: none; padding: 0; }",
+    ".type-list li { margin: .35rem 0; }",
+    "footer { margin-top: 3rem; color: #6a737d; font-size: .85rem; }"
+  ]
+
+  static def page(title: String, body: String): String {
+    val out = new StringBuilder()
+    out.append("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n")
+    out.append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
+    out.append("<title>").append(escape(title)).append("</title>\n")
+    out.append("<style>\n").append(joined(CSS_LINES, "\n")).append("\n</style>\n")
+    out.append("</head>\n<body>\n<div class=\"container\">\n").append(body).append("\n")
+    out.append("<footer>Generated by oniondoc</footer>\n</div>\n</body>\n</html>\n")
+    return out.toString()
+  }
+
+  static def kindTag(kind: String): String = "<span class=\"kind-tag\">" + escape(kind) + "</span>"
+
+  static def typeTags(d: DocComment, out: StringBuilder): void {
+    val items = new ArrayList[String]()
+    val deprecated = firstTag(d, "deprecated")
+    if deprecated != null { items.add("<dt>Deprecated</dt><dd>" + escape(deprecated.desc()) + "</dd>\n") }
+    val since = firstTag(d, "since")
+    if since != null { items.add("<dt>Since</dt><dd>" + escape(since.desc()) + "</dd>\n") }
+    foreach t in tagsOf(d, "author") { items.add("<dt>Author</dt><dd>" + escape(t.desc()) + "</dd>\n") }
+    foreach t in tagsOf(d, "see") { items.add("<dt>See</dt><dd>" + escape(t.desc()) + "</dd>\n") }
+    if items.isEmpty() { return }
+    out.append("<dl class=\"tags\">\n")
+    foreach item in items { out.append(item) }
+    out.append("</dl>\n")
+  }
+
+  static def memberTags(d: DocComment, out: StringBuilder): void {
+    val params = tagsOf(d, "param")
+    val returns = firstTag(d, "return")
+    val thrown = throwsTags(d)
+    val deprecated = firstTag(d, "deprecated")
+    val since = firstTag(d, "since")
+    val see = tagsOf(d, "see")
+    if params.isEmpty() && returns == null && thrown.isEmpty() && deprecated == null && since == null && see.isEmpty() { return }
+    out.append("<dl class=\"tags\">\n")
+    if deprecated != null { out.append("<dt>Deprecated</dt><dd>").append(escape(deprecated.desc())).append("</dd>\n") }
+    if !params.isEmpty() {
+      out.append("<dt>Parameters</dt>\n")
+      foreach p in params { out.append("<dd><code>").append(escape(p.arg())).append("</code> — ").append(escape(p.desc())).append("</dd>\n") }
+    }
+    if returns != null { out.append("<dt>Returns</dt><dd>").append(escape(returns.desc())).append("</dd>\n") }
+    if !thrown.isEmpty() {
+      out.append("<dt>Throws</dt>\n")
+      foreach x in thrown { out.append("<dd><code>").append(escape(x.arg())).append("</code> — ").append(escape(x.desc())).append("</dd>\n") }
+    }
+    if since != null { out.append("<dt>Since</dt><dd>").append(escape(since.desc())).append("</dd>\n") }
+    foreach t in see { out.append("<dt>See</dt><dd>").append(escape(t.desc())).append("</dd>\n") }
+    out.append("</dl>\n")
+  }
+
+  static def memberSection(title: String, members: List[DocMember], out: StringBuilder): void {
+    if members.isEmpty() { return }
+    out.append("<h2>").append(title).append("</h2>\n")
+    foreach m in members {
+      out.append("<div class=\"member\">\n")
+      out.append("<code class=\"sig\">").append(escape(m.signature())).append("</code>\n")
+      val d: DocComment? = DocGeneration::orNull(m.doc())
+      if d != null {
+        if !d.body().isEmpty() { out.append(toHtml(d.body())).append("\n") }
+        memberTags(d as DocComment, out)
+      }
+      out.append("</div>\n")
+    }
+  }
+
+public:
+  def this { }
+
+  def parseComment(raw: String): DocComment = comment(raw)
+
+  def markdown(source: String): String = toHtml(source)
+
+  def model(sourceText: String, sourceName: String): DocFile {
+    val parser = OnionParser::create(sourceText)
+    parser.enableErrorRecovery(100)
+    val unit = parser.unit()
+    val comments = scanComments(sourceText)
+    val types = new ArrayList[DocType]()
+    foreach top in DocGeneration::list(unit.toplevels()) {
+      if top is AST.TypeDeclaration {
+        var d = top as AST.TypeDeclaration
+        // A nested type reaches the top level as `Host$Name`; document it as it is written, `Host.Name`
+        if Modifier::isNested(d.modifiers()) { d = AST::renamed(d, d.name().replace("$", ".")) }
+        if d is AST.ClassDeclaration { types.add(classType(d as AST.ClassDeclaration, comments)) }
+        else if d is AST.InterfaceDeclaration { types.add(interfaceType(d as AST.InterfaceDeclaration, comments)) }
+        else if d is AST.RecordDeclaration { types.add(recordType(d as AST.RecordDeclaration, comments)) }
+        else if d is AST.EnumDeclaration { types.add(enumType(d as AST.EnumDeclaration, comments)) }
+      }
+    }
+    return DocGeneration::file(sourceName, types)
+  }
+
+  def indexPage(files: List[DocFile]): String {
+    val out = new StringBuilder()
+    out.append("<header><h1>oniondoc</h1></header>\n")
+    foreach file in files {
+      val types = DocGeneration::list(file.types())
+      if !types.isEmpty() {
+        out.append("<h2>").append(escape(file.sourceName())).append("</h2>\n")
+        out.append("<ul class=\"type-list\">\n")
+        foreach t in types {
+          val d: DocComment? = DocGeneration::orNull(t.doc())
+          val summary = if d == null || d.summary().isEmpty() { "" } else { " — " + escape(d.summary()) }
+          out.append("<li>").append(kindTag(t.kind())).append(" <a href=\"").append(escape(t.name())).append(".html\">")
+            .append(escape(t.name())).append("</a>").append(summary).append("</li>\n")
+        }
+        out.append("</ul>\n")
+      }
+    }
+    return page("oniondoc", out.toString())
+  }
+
+  def typePage(docType: DocType): String {
+    val out = new StringBuilder()
+    out.append("<header>\n")
+    out.append("<h1>").append(kindTag(docType.kind())).append(" ").append(escape(docType.name())).append("</h1>\n")
+    out.append("<pre><code>").append(escape(docType.signature())).append("</code></pre>\n")
+    out.append("</header>\n")
+    out.append("<p><a href=\"index.html\">← Index</a></p>\n")
+    val d: DocComment? = DocGeneration::orNull(docType.doc())
+    if d != null {
+      if !d.body().isEmpty() { out.append(toHtml(d.body())).append("\n") }
+      typeTags(d as DocComment, out)
+    }
+    memberSection("Constructors", DocGeneration::list(docType.constructors()), out)
+    memberSection("Methods", DocGeneration::list(docType.methods()), out)
+    memberSection("Fields", DocGeneration::list(docType.fields()), out)
+    return page(docType.name(), out.toString())
+  }
+}

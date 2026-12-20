@@ -24,6 +24,17 @@ object EffectiveContract {
   final case class Effective(pre: Option[AST.Expression], post: Option[AST.Expression])
 
   def of(sup: Clauses, sub: Clauses): Effective = {
+    val logic = ContractLogic.inOnion
+    if (logic == null) standIn(sup, sub)
+    else {
+      import ContractLogic.javaList
+      val both = logic.effective(javaList(sup.requires), javaList(sup.ensures), javaList(sub.requires), javaList(sub.ensures))
+      ContractLogic.checked(Effective(Option(both(0)), Option(both(1))), standIn(sup, sub), "an effective contract")
+    }
+  }
+
+  /** The Scala stand-in for the Onion code ([[ContractLogic]]). */
+  def standIn(sup: Clauses, sub: Clauses): Effective = {
     val loc = (sup.requires ++ sup.ensures ++ sub.requires ++ sub.ensures).headOption.map(_.location).orNull
     val preSuper = conjunction(sup.requires, loc)
     val preSub = conjunction(sub.requires, loc)

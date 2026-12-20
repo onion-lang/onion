@@ -2,6 +2,7 @@ package onion.compiler.contracts
 
 import onion.compiler.AST
 import onion.compiler.contracts.smt.{BitBlast, Rup, Sat}
+import scala.jdk.CollectionConverters.*
 
 /**
  * Proves a `history` for one method by symbolic execution and the bit-vector solver (RFC #2557,
@@ -50,7 +51,20 @@ object HistoryProver {
 
   def prove(method: AST.MethodDeclaration, field: String, op: String, intFields: Set[String],
             invariants: Seq[AST.Expression], callees: Map[String, AST.MethodDeclaration] = Map.empty,
-            external: Map[(String, String), Callee] = Map.empty): Outcome =
+            external: Map[(String, String), Callee] = Map.empty): Outcome = {
+    val logic = ContractLogic.inOnion
+    if (logic == null) standInProve(method, field, op, intFields, invariants, callees, external)
+    else {
+      import ContractLogic.*
+      val answer = logic.prove(method, field, op, javaSet(intFields), javaList(invariants), callees.asJava, javaExternal(external)).toOutcome
+      checked(answer, standInProve(method, field, op, intFields, invariants, callees, external), s"the history proof of ${method.name}")
+    }
+  }
+
+  /** The Scala stand-in for the Onion code ([[ContractLogic]]). */
+  def standInProve(method: AST.MethodDeclaration, field: String, op: String, intFields: Set[String],
+                   invariants: Seq[AST.Expression], callees: Map[String, AST.MethodDeclaration],
+                   external: Map[(String, String), Callee]): Outcome =
     if (method.block == null || !intFields.contains(field)) Unsupported
     else {
       val first = new Run(method, field, op, intFields, invariants, callees, external, checkObligations = true)
@@ -71,7 +85,21 @@ object HistoryProver {
   def proveEnsures(method: AST.MethodDeclaration, ensures: Seq[AST.Expression], assume: Seq[AST.Expression],
                    intFields: Set[String], callees: Map[String, AST.MethodDeclaration] = Map.empty,
                    external: Map[(String, String), Callee] = Map.empty,
-                   aliases: Map[String, String] = Map.empty): Outcome =
+                   aliases: Map[String, String] = Map.empty): Outcome = {
+    val logic = ContractLogic.inOnion
+    if (logic == null) standInProveEnsures(method, ensures, assume, intFields, callees, external, aliases)
+    else {
+      import ContractLogic.*
+      val answer = logic.proveEnsures(method, javaList(ensures), javaList(assume), javaSet(intFields), callees.asJava,
+        javaExternal(external), aliases.asJava).toOutcome
+      checked(answer, standInProveEnsures(method, ensures, assume, intFields, callees, external, aliases), s"the ensures proof of ${method.name}")
+    }
+  }
+
+  /** The Scala stand-in for the Onion code ([[ContractLogic]]). */
+  def standInProveEnsures(method: AST.MethodDeclaration, ensures: Seq[AST.Expression], assume: Seq[AST.Expression],
+                          intFields: Set[String], callees: Map[String, AST.MethodDeclaration],
+                          external: Map[(String, String), Callee], aliases: Map[String, String]): Outcome =
     if (method.block == null || ensures.isEmpty) Unsupported
     else new Run(method, "", ">=", intFields, assume, callees, external, checkObligations = false).runEnsures(ensures, aliases)
 

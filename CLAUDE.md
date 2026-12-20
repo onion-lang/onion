@@ -686,6 +686,7 @@ These are frequently confused with other languages. **Always check these:**
 |-------|-----------------|
 | `x -> x * 2` | ✓ correct where an expected function type exists (`val h: Int -> Int = x -> x * 2`, a call argument); with none, an untyped param is E0052. Expression bodies work too |
 | `(x) -> expr` | ✓ correct - param types inferred from the expected function type |
+| a helper function inside a method? | `def fact(k: Int): Int { ... }` in a block - a local function: sees the locals around it, may call itself, is a function value (`val f: (Int) -> Int = fact`). Parentheses required; no default values, varargs or type parameters |
 | `lambda x: x * 2` (Python) | `(x) -> x * 2` - no `lambda` keyword, use an arrow lambda |
 | `func(arg)` for lambda | ✓ correct - function values are called directly |
 | lambda as `Runnable`/`Comparator` | ✓ correct - SAM conversion to Java functional interfaces |

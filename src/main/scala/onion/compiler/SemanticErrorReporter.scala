@@ -105,7 +105,7 @@ class SemanticErrorReporter(threshold: Int) {
   /**
    * Handles VARIABLE_NOT_FOUND with optional suggestions.
    */
-  private def reportVariableNotFound(position: Location, items: Array[AnyRef]): Unit = {
+  private def reportVariableNotFound(items: Array[AnyRef]): String = {
     val name = asString(items(0))
     val baseMessage = format(message("error.semantic.variableNotFound"), Seq(name))
 
@@ -131,10 +131,10 @@ class SemanticErrorReporter(threshold: Int) {
         toolbox.Suggestions.formatSuggestion(name, candidates.toSeq)
       } else None
 
-    problem(position, appendSuggestion(baseMessage, suggestion))
+    (appendSuggestion(baseMessage, suggestion))
   }
 
-  private def reportMethodNotFound(position: Location, items: Array[AnyRef]): Unit = {
+  private def reportMethodNotFound(items: Array[AnyRef]): String = {
     val targetType = items(0).asInstanceOf[TypedAST.Type]
     val name = asString(items(1))
     val argTypes = asTypeArray(items(2))
@@ -355,7 +355,7 @@ class SemanticErrorReporter(threshold: Int) {
     val heldBack = sameName.collectFirst {
       case m: TypedAST.MethodDefinition if m.defaultsPending && fitsLeadingParameters(m.arguments, m.defaultsOmittableFrom, argTypes) => (m.defaultsHeldBackBy, m.defaultsHeldBackVia)
     }
-    problem(position, appendSuggestion(baseMessage, withHeldBackDefault(withListHint, name, heldBack)))
+    (appendSuggestion(baseMessage, withHeldBackDefault(withListHint, name, heldBack)))
   }
 
   /**
@@ -856,7 +856,7 @@ class SemanticErrorReporter(threshold: Int) {
   private def isArrayLengthProperty(targetType: TypedAST.Type, name: String): Boolean =
     targetType.isArrayType && (name == "length" || name == "size")
 
-  private def reportFieldNotFound(position: Location, items: Array[AnyRef]): Unit = {
+  private def reportFieldNotFound(items: Array[AnyRef]): String = {
     val targetType = items(0).asInstanceOf[TypedAST.Type]
     val name = asString(items(1))
     val baseMessage = format(message("error.semantic.fieldNotFound"), Seq(typeName(targetType), name))
@@ -870,14 +870,14 @@ class SemanticErrorReporter(threshold: Int) {
         (obj.fields.map(_.name) ++ obj.methods.filter(m => m.arguments.isEmpty && !isDefaultArgumentMethod(m.name)).map(_.name)).distinct.toSeq
       case _ => Seq.empty
     val suggestion = streamToListHint(targetType, name).orElse(toolbox.Suggestions.formatSuggestion(name, candidates))
-    problem(position, appendSuggestion(baseMessage, suggestion))
+    (appendSuggestion(baseMessage, suggestion))
   }
 
   /**
    * Handles LABEL_NOT_FOUND with optional suggestions for similar labels
    * among the enclosing labeled loops.
    */
-  private def reportLabelNotFound(position: Location, items: Array[AnyRef]): Unit = {
+  private def reportLabelNotFound(items: Array[AnyRef]): String = {
     val name = asString(items(0))
     val baseMessage = format(message("error.semantic.labelNotFound"), Seq(name))
 
@@ -886,29 +886,27 @@ class SemanticErrorReporter(threshold: Int) {
       toolbox.Suggestions.formatSuggestion(name, candidates.toSeq)
     } else None
 
-    problem(position, appendSuggestion(baseMessage, suggestion))
+    (appendSuggestion(baseMessage, suggestion))
   }
 
   /**
    * Handles CLASS_NOT_FOUND with optional suggestions for similar class names.
    */
-  private def reportClassNotFound(position: Location, items: Array[AnyRef]): Unit = {
+  private def reportClassNotFound(items: Array[AnyRef]): String = {
     val name = asString(items(0))
     // A missing type-class instance (#3409): a `[T: Show]` call reports
     // "instance Show[String]", a ground `Show[Double]::m` the instance class
     // `Show$$Double`. Neither is a typo or a missing import, so say what is missing.
     missingInstance(name) match {
       case Some((written, extra)) =>
-        problem(position, format(message("error.semantic.instanceNotFound"), Seq(written)) + extra)
-        return
+        return format(message("error.semantic.instanceNotFound"), Seq(written)) + extra
       case None =>
     }
     // `Iterables::`/`Sets::`/`Maps::` were removed; their functions are methods on the
     // value now (#3426). "Add an import" would send the reader after an import that does
     // not exist, and a name-similarity guess (`Int` for `Sets`) after nothing at all.
     if (RemovedHelperClasses(name)) {
-      problem(position, format(message("error.semantic.removedHelperClass"), Seq(name)))
-      return
+      return format(message("error.semantic.removedHelperClass"), Seq(name))
     }
     val baseMessage = format(message("error.semantic.classNotFound"), Seq(name))
 
@@ -928,7 +926,7 @@ class SemanticErrorReporter(threshold: Int) {
         Some(format(message("suggestion.hostTypeParameter"), Seq(asString(items(3)), asString(items(4)), asString(items(5)))))
       else None
 
-    problem(position, appendSuggestion(appendSuggestion(baseMessage, suggestion), extensionHint))
+    (appendSuggestion(appendSuggestion(baseMessage, suggestion), extensionHint))
   }
 
   private val RemovedHelperClasses: Set[String] =
@@ -953,7 +951,7 @@ class SemanticErrorReporter(threshold: Int) {
    * Handles UNKNOWN_PARAMETER_NAME with optional suggestions for similar
    * parameter names.
    */
-  private def reportUnknownParameterName(position: Location, items: Array[AnyRef]): Unit = {
+  private def reportUnknownParameterName(items: Array[AnyRef]): String = {
     val name = asString(items(0))
     val baseMessage = format(message("error.semantic.unknownParameterName"), Seq(name))
 
@@ -962,14 +960,14 @@ class SemanticErrorReporter(threshold: Int) {
       toolbox.Suggestions.formatSuggestion(name, candidates.toSeq)
     } else None
 
-    problem(position, appendSuggestion(baseMessage, suggestion))
+    (appendSuggestion(baseMessage, suggestion))
   }
 
   /**
    * Handles OVERRIDE_TARGET_NOT_FOUND with optional suggestions for similar
    * method names among the base class's/interfaces' overridable methods.
    */
-  private def reportOverrideTargetNotFound(position: Location, items: Array[AnyRef]): Unit = {
+  private def reportOverrideTargetNotFound(items: Array[AnyRef]): String = {
     val name = asString(items(0))
     val paramDescriptor = asString(items(1))
     val className = asString(items(2))
@@ -986,13 +984,13 @@ class SemanticErrorReporter(threshold: Int) {
       toolbox.Suggestions.formatSuggestion(name, candidates.toSeq)
     } else None
 
-    problem(position, appendSuggestion(baseMessage, suggestion))
+    (appendSuggestion(baseMessage, suggestion))
   }
 
   /**
    * Handles CONSTRUCTOR_NOT_FOUND with available constructors display.
    */
-  private def reportConstructorNotFound(position: Location, items: Array[AnyRef]): Unit = {
+  private def reportConstructorNotFound(items: Array[AnyRef]): String = {
     val typeRef = items(0).asInstanceOf[TypedAST.Type]
     val argTypes = asTypeArray(items(1))
     val baseMessage = format(message("error.semantic.constructorNotFound"), Seq(typeName(typeRef), typeNames(argTypes)))
@@ -1041,13 +1039,13 @@ class SemanticErrorReporter(threshold: Int) {
         Some(suggestion.fold("")(_ + Systems.lineSeparator + "  ") + hint)
       case None => suggestion
 
-    problem(position, appendSuggestion(baseMessage, withHeldBackDefault(withNullable, s"class ${typeName(typeRef)}", heldBack)))
+    (appendSuggestion(baseMessage, withHeldBackDefault(withNullable, s"class ${typeName(typeRef)}", heldBack)))
   }
 
   /**
    * Handles AMBIGUOUS_METHOD with complex item structure.
    */
-  private def reportAmbiguousMethod(position: Location, items: Array[AnyRef]): Unit = {
+  private def reportAmbiguousMethod(items: Array[AnyRef]): String = {
     val item1 = items(0).asInstanceOf[Array[AnyRef]]
     val item2 = items(1).asInstanceOf[Array[AnyRef]]
     // A function type reads as written (`(Object) -> Object`), and the compiler's container for an
@@ -1082,7 +1080,7 @@ class SemanticErrorReporter(threshold: Int) {
             .orElse(genericOverloadCastHint(name2, asTypeArray(item2(2)), call.secondVararg, asTypeArray(item1(2)), call.firstVararg, call.argTypes))
         case _ => None
       else None
-    problem(position, appendSuggestion(baseMessage, hint))
+    (appendSuggestion(baseMessage, hint))
   }
 
   /**
@@ -1168,14 +1166,14 @@ class SemanticErrorReporter(threshold: Int) {
   /**
    * Handles AMBIGUOUS_CONSTRUCTOR with complex item structure.
    */
-  private def reportAmbiguousConstructor(position: Location, items: Array[AnyRef]): Unit = {
+  private def reportAmbiguousConstructor(items: Array[AnyRef]): String = {
     val item1 = items(0).asInstanceOf[Array[AnyRef]]
     val item2 = items(1).asInstanceOf[Array[AnyRef]]
     val target1 = objectTypeName(item1(0))
     val args1 = typeNames(asTypeArray(item1(1)))
     val target2 = objectTypeName(item2(0))
     val args2 = typeNames(asTypeArray(item2(1)))
-    problem(position, format(message("error.semantic.ambiguousConstructor"),
+    (format(message("error.semantic.ambiguousConstructor"),
       Seq(target1, args1, target2, args2)))
   }
 
@@ -1183,14 +1181,14 @@ class SemanticErrorReporter(threshold: Int) {
    * Handles NON_EXHAUSTIVE_PATTERN_MATCH with type array formatting.
    * Uses displayName to show generic type arguments in error messages.
    */
-  private def reportNonExhaustivePatternMatch(position: Location, items: Array[AnyRef]): Unit = {
+  private def reportNonExhaustivePatternMatch(items: Array[AnyRef]): String = {
     val sealedType = items(0).asInstanceOf[TypedAST.Type]
     // Missing cases are subtypes for sealed hierarchies, constant names for enums
     val missingNames = items(1).asInstanceOf[Array[?]].map {
       case t: TypedAST.Type => onion.compiler.toolbox.TypeFormatting.sourceForm(t)
       case other => String.valueOf(other)
     }.mkString(", ")
-    problem(position, format(message("error.semantic.nonExhaustivePatternMatch"),
+    (format(message("error.semantic.nonExhaustivePatternMatch"),
       Seq(onion.compiler.toolbox.TypeFormatting.sourceForm(sealedType), missingNames)))
   }
 
@@ -1198,7 +1196,7 @@ class SemanticErrorReporter(threshold: Int) {
    * Handles INCOMPATIBLE_TYPE with a null-safety hint when a nullable value
    * is used where a non-null type is expected.
    */
-  private def reportIncompatibleType(position: Location, items: Array[AnyRef]): Unit = {
+  private def reportIncompatibleType(items: Array[AnyRef]): String = {
     val expected = items(0).asInstanceOf[TypedAST.Type]
     val actual = items(1).asInstanceOf[TypedAST.Type]
     // `(list as String[])`/`(arr as List[String])`: a List can never be an array at
@@ -1302,7 +1300,7 @@ class SemanticErrorReporter(threshold: Int) {
           }
         case None => None
       }
-    problem(position, appendSuggestion(baseMessage, hint))
+    (appendSuggestion(baseMessage, hint))
   }
 
   // `item = o` with `o: Object?` into a `T` slot: `o!!` is an `Object`, still not
@@ -1340,10 +1338,10 @@ class SemanticErrorReporter(threshold: Int) {
    * it, "is not accessible" reads as a deliberate restriction rather than a missing
    * section a newcomer forgot to write.
    */
-  private def reportMethodNotAccessible(position: Location, items: Array[AnyRef]): Unit = {
+  private def reportMethodNotAccessible(items: Array[AnyRef]): String = {
     val baseMessage = format(message("error.semantic.methodNotAccessible"),
       Seq(objectTypeName(items(0)), asString(items(1)), typeNames(asTypeArray(items(2))), classTypeName(items(3))))
-    problem(position, appendSuggestion(baseMessage, Some(message(privateAccessHintKey(items(0))))))
+    (appendSuggestion(baseMessage, Some(message(privateAccessHintKey(items(0))))))
   }
 
   /**
@@ -1359,17 +1357,17 @@ class SemanticErrorReporter(threshold: Int) {
   /**
    * Handles FIELD_NOT_ACCESSIBLE with the same hint as [[reportMethodNotAccessible]].
    */
-  private def reportFieldNotAccessible(position: Location, items: Array[AnyRef]): Unit = {
+  private def reportFieldNotAccessible(items: Array[AnyRef]): String = {
     val baseMessage = format(message("error.semantic.fieldNotAccessible"),
       Seq(classTypeName(items(0)), asString(items(1)), classTypeName(items(2))))
-    problem(position, appendSuggestion(baseMessage, Some(message(privateAccessHintKey(items(0))))))
+    (appendSuggestion(baseMessage, Some(message(privateAccessHintKey(items(0))))))
   }
 
   /**
    * Handles MISSING_RETURN with a hint when the declared return type is the
    * capitalized `Void` class rather than Onion's value-less `void`.
    */
-  private def reportMissingReturn(position: Location, items: Array[AnyRef]): Unit = {
+  private def reportMissingReturn(items: Array[AnyRef]): String = {
     val returnType = items(1).asInstanceOf[TypedAST.Type]
     val baseMessage = format(message("error.semantic.missingReturn"),
       Seq(asString(items(0)), typeName(returnType), indefiniteArticled(typeName(returnType))))
@@ -1378,7 +1376,7 @@ class SemanticErrorReporter(threshold: Int) {
       else if (items.length > 2 && items(2) != null)
         Some(format(message("suggestion.returnLastExpression"), Seq(items(2).toString)))
       else None
-    problem(position, appendSuggestion(baseMessage, hint))
+    (appendSuggestion(baseMessage, hint))
   }
 
   /**
@@ -1386,12 +1384,12 @@ class SemanticErrorReporter(threshold: Int) {
    * MISSING_RETURN, for the `return;`/`return <void-expr>` shape of the
    * same underlying mistake.
    */
-  private def reportCannotReturnValue(position: Location, items: Array[AnyRef]): Unit = {
+  private def reportCannotReturnValue(items: Array[AnyRef]): String = {
     val baseMessage = message("error.semantic.cannotReturnValue")
     val hint =
       if (items.nonEmpty && isJavaLangVoidClass(items(0).asInstanceOf[TypedAST.Type])) Some(message("suggestion.voidClassReturnType"))
       else None
-    problem(position, appendSuggestion(baseMessage, hint))
+    (appendSuggestion(baseMessage, hint))
   }
 
   /**
@@ -1400,14 +1398,14 @@ class SemanticErrorReporter(threshold: Int) {
    * distinct enough from the generic non-lvalue case (e.g. `null = expr`) to
    * earn its own guidance.
    */
-  private def reportLvalueRequired(position: Location, items: Array[AnyRef]): Unit = {
+  private def reportLvalueRequired(items: Array[AnyRef]): String = {
     val baseMessage = message("error.semantic.lValueRequired")
     val hint = items.headOption match {
       case Some(java.lang.Boolean.TRUE) => Some(message("suggestion.safeNavAssignmentTarget"))
       case Some("indexing") => Some(message("suggestion.safeNavIndexingAssignmentTarget"))
       case _ => None
     }
-    problem(position, appendSuggestion(baseMessage, hint))
+    (appendSuggestion(baseMessage, hint))
   }
 
   /**
@@ -1416,7 +1414,7 @@ class SemanticErrorReporter(threshold: Int) {
    * `?.`, indexing (`b[i]`) hints at `?[` instead -- `?.` would be the wrong
    * operator to suggest for the indexing form.
    */
-  private def reportNullableMemberAccess(position: Location, items: Array[AnyRef]): Unit = {
+  private def reportNullableMemberAccess(items: Array[AnyRef]): String = {
     val typeName = asString(items(0))
     val key =
       if (items.length > 1 && items(1) == "indexing") "error.semantic.nullableIndexingAccess"
@@ -1438,7 +1436,7 @@ class SemanticErrorReporter(threshold: Int) {
     val hint =
       if (items.length > 1 && items(1) == "topLevelVar") Some(message("suggestion.topLevelVarNotNarrowed"))
       else None
-    problem(position, appendSuggestion(format(message(key), Seq(typeName)), hint))
+    (appendSuggestion(format(message(key), Seq(typeName)), hint))
   }
 
   // ========== Main report method ==========
@@ -1451,78 +1449,91 @@ class SemanticErrorReporter(threshold: Int) {
   def report(error: SemanticError, position: Location, items: Array[AnyRef]): Unit = {
     if (error == SemanticError.LAMBDA_ARITY_MISMATCH && position != null && !arityMismatchPositions.add((sourceFile, position))) return
     currentError = error
+    if (error == SemanticError.AMBIGUOUS_METHOD) noteAmbiguity(position, items)
 
+    val inOnion = SemanticMessages.inOnion
+    val rendered = if (inOnion == null) null else inOnion.render(error, items)
+    problem(position, if (rendered != null) rendered else standInMessage(error, items))
+
+    // The cap counts the errors kept, not the reports: a duplicate is stored once, so counting
+    // it would stop the compile below the cap and hide that it stopped (#3214).
+    if (problems.length >= threshold) {
+      throw new CompilationException(problems.toSeq)
+    }
+  }
+
+  /** The text of one error: the Scala stand-in for [[SemanticMessages]] written in Onion. */
+  def standInMessage(error: SemanticError, items: Array[AnyRef]): String = {
     error match {
       // Special cases that need custom handling
       case SemanticError.VARIABLE_NOT_FOUND =>
-        reportVariableNotFound(position, items)
+        reportVariableNotFound(items)
       case SemanticError.CURRENT_INSTANCE_NOT_AVAILABLE if items.nonEmpty && items(0) == java.lang.Boolean.TRUE =>
         // `super` inside an `extension` method: name the real reason (#2688).
-        problem(position, message("error.semantic.superInExtension"))
+        (message("error.semantic.superInExtension"))
       case SemanticError.METHOD_NOT_FOUND =>
-        reportMethodNotFound(position, items)
+        reportMethodNotFound(items)
       case SemanticError.DO_STEP_NOT_MONAD if items.length > 1 && items(1) == SemanticErrorReporter.DoStatementVoidHint =>
-        problem(position, appendSuggestion(
+        (appendSuggestion(
           format(message("error.semantic.doStatementVoid"), Seq(typeName(items(0)))),
           Some(message("suggestion.doStatementVoid"))))
       case SemanticError.DO_STEP_NOT_MONAD =>
-        problem(position, format(message("error.semantic.doBindValue"), Seq(typeName(items(0)))))
+        (format(message("error.semantic.doBindValue"), Seq(typeName(items(0)))))
       case SemanticError.FIELD_NOT_FOUND =>
-        reportFieldNotFound(position, items)
+        reportFieldNotFound(items)
       case SemanticError.LABEL_NOT_FOUND =>
-        reportLabelNotFound(position, items)
+        reportLabelNotFound(items)
       case SemanticError.CLASS_NOT_FOUND =>
-        reportClassNotFound(position, items)
+        reportClassNotFound(items)
       case SemanticError.CONSTRUCTOR_NOT_FOUND =>
-        reportConstructorNotFound(position, items)
+        reportConstructorNotFound(items)
       case SemanticError.UNKNOWN_PARAMETER_NAME =>
-        reportUnknownParameterName(position, items)
+        reportUnknownParameterName(items)
       case SemanticError.OVERRIDE_TARGET_NOT_FOUND =>
-        reportOverrideTargetNotFound(position, items)
+        reportOverrideTargetNotFound(items)
       case SemanticError.UNIMPLEMENTED_ABSTRACT_METHOD if items.length > 4 =>
         // The class has the method with a primitive where the contract has its boxed class,
         // or the reverse: name both spellings (#2922).
         val base = format(message("error.semantic.unimplementedAbstractMethod"), Seq(asString(items(0)), asString(items(1)), asString(items(2))))
-        problem(position, appendSuggestion(base,
+        (appendSuggestion(base,
           Some(format(message("error.suggestion.boxedParameterNotBridged"), Seq(asString(items(3)), asString(items(4)))))))
       case SemanticError.AMBIGUOUS_METHOD =>
-        noteAmbiguity(position, items)
-        reportAmbiguousMethod(position, items)
+        reportAmbiguousMethod(items)
       case SemanticError.AMBIGUOUS_CONSTRUCTOR =>
-        reportAmbiguousConstructor(position, items)
+        reportAmbiguousConstructor(items)
       case SemanticError.NON_EXHAUSTIVE_PATTERN_MATCH =>
-        reportNonExhaustivePatternMatch(position, items)
+        reportNonExhaustivePatternMatch(items)
       case SemanticError.INCOMPATIBLE_TYPE =>
-        reportIncompatibleType(position, items)
+        reportIncompatibleType(items)
       case SemanticError.MISSING_RETURN =>
-        reportMissingReturn(position, items)
+        reportMissingReturn(items)
       case SemanticError.CANNOT_RETURN_VALUE =>
-        reportCannotReturnValue(position, items)
+        reportCannotReturnValue(items)
       case SemanticError.LVALUE_REQUIRED =>
-        reportLvalueRequired(position, items)
+        reportLvalueRequired(items)
       case SemanticError.NULLABLE_MEMBER_ACCESS =>
-        reportNullableMemberAccess(position, items)
+        reportNullableMemberAccess(items)
       case SemanticError.METHOD_NOT_ACCESSIBLE =>
-        reportMethodNotAccessible(position, items)
+        reportMethodNotAccessible(items)
       case SemanticError.FIELD_NOT_ACCESSIBLE =>
-        reportFieldNotAccessible(position, items)
+        reportFieldNotAccessible(items)
       case SemanticError.DUPLICATE_METHOD
           if items.length > 3 && items(3).isInstanceOf[SemanticErrorReporter.RecordComponentClash] =>
-        reportRecordComponentClash(position, items)
+        reportRecordComponentClash(items)
       case SemanticError.DUPLICATE_GENERATED_METHOD
           if items.length > 3 && items(3).isInstanceOf[SemanticErrorReporter.GeneratedMethodClashesComponent] =>
         val clash = items(3).asInstanceOf[SemanticErrorReporter.GeneratedMethodClashesComponent]
-        problem(position, format(
+        (format(
           message("error.semantic.generatedMethodClashesComponent"),
           Seq(typeName(items(0)), asString(items(1)), typeName(clash.componentType))))
       case SemanticError.DUPLICATE_METHOD
           if items.length > 3 && items(3).isInstanceOf[SemanticErrorReporter.RecordAccessorRedefined] =>
-        reportRecordAccessorRedefined(position, items)
+        reportRecordAccessorRedefined(items)
       case SemanticError.DUPLICATE_METHOD
           if items.length > 3 && items(3).isInstanceOf[SemanticErrorReporter.RecordObjectMethodClash] =>
         val clash = items(3).asInstanceOf[SemanticErrorReporter.RecordObjectMethodClash]
         val args = typeNames(asTypeArray(items(2)))
-        problem(position, format(
+        (format(
           message(if (clash.isStatic) "error.semantic.recordObjectMethodStatic" else "error.semantic.recordObjectMethodPrivate"),
           Seq(typeName(items(0)), asString(items(1)), args)))
       // E0107 for `old(...)` in a lambda: the program ran before, so name the edit (#2732).
@@ -1533,27 +1544,21 @@ class SemanticErrorReporter(threshold: Int) {
         val hint =
           if (argText.contains("...") || argType == null) message("suggestion.oldInLambda.example")
           else format(message("suggestion.oldInLambda"), Seq(argText, argType))
-        problem(position, appendSuggestion(message("error.semantic.oldInLambda"), Some(hint)))
+        (appendSuggestion(message("error.semantic.oldInLambda"), Some(hint)))
       // E0110's second form (design 3.2, rule 2; #2599): a contract field written through another object.
       case SemanticError.CONTRACT_FIELD_NOT_VALUE if items.length > 2 && items(2) == "write" =>
-        problem(position, format(message("error.semantic.contractFieldWrittenOutside"), Seq(asString(items(0)), asString(items(1)))))
+        (format(message("error.semantic.contractFieldWrittenOutside"), Seq(asString(items(0)), asString(items(1)))))
 
       // Data-driven cases
       case _ =>
         errorDefs.get(error) match {
           case Some(defn) =>
             val args = defn.extractors.map(_.apply(items))
-            problem(position, format(message(defn.messageKey), args))
+            (format(message(defn.messageKey), args))
           case None =>
             // Fallback for any unmapped error
-            problem(position, s"Unknown error: $error")
+            (s"Unknown error: $error")
         }
-    }
-
-    // The cap counts the errors kept, not the reports: a duplicate is stored once, so counting
-    // it would stop the compile below the cap and hide that it stopped (#3214).
-    if (problems.length >= threshold) {
-      throw new CompilationException(problems.toSeq)
     }
   }
 
@@ -1564,13 +1569,13 @@ class SemanticErrorReporter(threshold: Int) {
    * generic "duplicated method definition" text would mislead.
    * Items: the record, the component name, (unused) argument types, the clash marker.
    */
-  private def reportRecordComponentClash(position: Location, items: Array[AnyRef]): Unit = {
+  private def reportRecordComponentClash(items: Array[AnyRef]): String = {
     val clash = items(3).asInstanceOf[SemanticErrorReporter.RecordComponentClash]
     val key =
       if (clash.otherReturnType) "error.semantic.recordComponentOtherReturnType"
       else if (clash.overridesFinal) "error.semantic.recordComponentOverridesFinalMethod"
       else "error.semantic.recordComponentClashesGeneratedMethod"
-    problem(position, format(
+    (format(
       message(key),
       Seq(typeName(items(0)), asString(items(1)), typeName(clash.componentType))
     ))
@@ -1582,9 +1587,9 @@ class SemanticErrorReporter(threshold: Int) {
    * "duplicated method definition" text does not say what it duplicates.
    * Items: the record, the method name, its (empty) argument types, the marker.
    */
-  private def reportRecordAccessorRedefined(position: Location, items: Array[AnyRef]): Unit = {
+  private def reportRecordAccessorRedefined(items: Array[AnyRef]): String = {
     val redefined = items(3).asInstanceOf[SemanticErrorReporter.RecordAccessorRedefined]
-    problem(position, format(
+    (format(
       message("error.semantic.recordBodyRedefinesAccessor"),
       Seq(typeName(items(0)), asString(items(1)), typeName(redefined.componentType))
     ))

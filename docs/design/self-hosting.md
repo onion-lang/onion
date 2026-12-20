@@ -696,6 +696,24 @@ Two gaps met, both worked around:
 - `ClassType` is a Scala trait over a class, so Onion does not see it as a `Type`; a cast helper does.
 - `Class.getSuperclass()` is typed `Class[? super T]`, which does not fit a `Class[?]?` variable.
 
+## Typing: the checks a class gets once its members are known
+
+Overriding, erasure collisions, unimplemented abstract methods, conflicting interface
+defaults and unreachable `catch` clauses are checked by Onion code:
+`src/main/onion-late/onion/compiler/typing/OnionDuplicationChecks.on` (E0037, E0039, E0067,
+E0068, E0083, E0104, E0116, W0030). `-Donion.duplicationchecks=scala` forces the Scala
+stand-in, `DuplicationChecks`. The Onion code reaches the typing in progress through
+`DuplicationHost`, a small Scala class.
+
+`-Donion.standins=check` now compares every error and warning in full (position, code and
+text), not only the error codes. That found three differences, none from a port: the
+order of two tied overloads depended on what the same process had compiled before. Both
+places now break the tie in a fixed order.
+
+| Check | Result |
+|---|---|
+| Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
 ## What the build runs
 
 The code that runs a program's predicates and replays is written in Onion:

@@ -1,0 +1,810 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.HashSet
+  java.util.LinkedHashMap
+  java.util.LinkedHashSet
+  onion.compiler.AST
+  onion.compiler.Location
+  onion.compiler.Modifier
+  onion.compiler.TypedAST
+  scala.collection.immutable.Map as Subst
+  scala.collection.immutable.Set as Names
+}
+
+/** For each parameter, the JVM descriptors that would fill it: the type's own and its box's or primitive's. */
+final class ParameterForms(val alternatives: ArrayList[HashSet[String]]) {
+public:
+  def accepts(actual: String[]): Boolean {
+    if actual.length != alternatives.size { return false }
+    for var i: Int = 0; i < actual.length; i++ {
+      if !alternatives[i].contains(actual[i]) { return false }
+    }
+    return true
+  }
+
+  def overlaps(other: ParameterForms): Boolean {
+    if other.alternatives.size != alternatives.size { return false }
+    for var i: Int = 0; i < alternatives.size; i++ {
+      var shared = false
+      foreach form in alternatives[i] {
+        if other.alternatives[i].contains(form) { shared = true }
+      }
+      if !shared { return false }
+    }
+    return true
+  }
+}
+
+/**
+ * A method of a supertype that a method here could override. `viaBridge`: the supertype
+ * is generic with its arguments given, so a boxed or primitive form is bridged to it;
+ * `concrete`: it has a body; `platform`: it comes from a class file, not from source.
+ */
+final class BaseContract(
+  val specialized: ParameterForms, val declared: ParameterForms,
+  val specDesc: String, val rawDesc: String, val viaBridge: Boolean,
+  val returnType: TypedAST.Type, val signature: String, val args: TypedAST.Type[],
+  val concrete: Boolean, val isFinal: Boolean, val owner: String,
+  val specArgs: TypedAST.Type[], val platform: Boolean) {
+public:
+  def exact(descriptor: String): Boolean = specDesc == descriptor || rawDesc == descriptor
+}
+
+/** A method that could implement a contract: its parameters erased, and as written. */
+final class Implementation(val descs: String[], val method: TypedAST.Method, val args: TypedAST.Type[]) { }
+
+/** An interface that declares a method, with that declaration. */
+final class Declarer(val owner: TypedAST.ClassType, val method: TypedAST.Method) { }
+
+/**
+ * The checks a class gets once its members are known, written in Onion.
+ *
+ *   override def f(x: Int)          needs an `f` to override in a supertype (E0068)
+ *   def toString(): Int             clashes with the inherited return type (E0104)
+ *   class C conforms I { }          must implement I's abstract methods (E0037)
+ *   def f(x: List[Int]) beside
+ *   def f(x: List[String])          have one JVM signature (E0067)
+ *   two interfaces' defaults        need a method here to choose (E0116)
+ *
+ * It answers as `DuplicationChecks` does, the Scala object that stays as the stand-in for
+ * a compiler built without this class (docs/design/self-hosting-bootstrap.md, "late
+ * sources").
+ */
+final class OnionDuplicationChecks conforms DuplicationCheckers {
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+  static def nameOf(x: Object): String = (x as TypedAST.Type).name()
+  static def isApplied(x: Object): Boolean = x is TypedAST.AppliedClassType
+  static def isTypeVariable(x: Object): Boolean = x is TypedAST.TypeVariableType
+  static def isClassType(x: Object): Boolean = x is TypedAST.ClassType
+  static def classType(x: Object): TypedAST.ClassType = x as TypedAST.ClassType
+  static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
+  static def inner(x: Object): TypedAST.Type = (x as TypedAST.NullableType).innerType()
+  static def isBasic(x: Object): Boolean = x is TypedAST.BasicType
+  static def isVoid(x: Object): Boolean = x === TypedAST.BasicType::VOID()
+
+  /** A primitive that has a box: any but `void`. */
+  static def isBoxable(x: Object): Boolean = isBasic(x) && !isVoid(x)
+
+  static def unwrap(tp: TypedAST.Type): TypedAST.Type = if isNullable(tp) { inner(tp) } else { tp }
+
+  static def isInstance(m: TypedAST.Method): Boolean = !Modifier::isStatic(m.modifier()) && !Modifier::isPrivate(m.modifier())
+
+  static def items(a: Object, b: Object): Object[] {
+    val result = new Object[2]
+    result[0] = a
+    result[1] = b
+    return result
+  }
+
+  static def items(a: Object, b: Object, c: Object): Object[] {
+    val result = new Object[3]
+    result[0] = a
+    result[1] = b
+    result[2] = c
+    return result
+  }
+
+  static def items(a: Object, b: Object, c: Object, d: Object): Object[] {
+    val result = new Object[4]
+    result[0] = a
+    result[1] = b
+    result[2] = c
+    result[3] = d
+    return result
+  }
+
+  static def items(a: Object, b: Object, c: Object, d: Object, e: Object): Object[] {
+    val result = new Object[5]
+    result[0] = a
+    result[1] = b
+    result[2] = c
+    result[3] = d
+    result[4] = e
+    return result
+  }
+
+  static def parameterNames(raw: TypedAST.ClassType): String[] {
+    val parameters = raw.typeParameters()
+    val names = new String[parameters.length]
+    for var i: Int = 0; i < names.length; i++ { names[i] = parameters[i].name() }
+    return names
+  }
+
+  /** The substitution a view gives its class's type parameters. */
+  static def substOf(view: TypedAST.AppliedClassType): Subst[String, TypedAST.Type] =
+    TypingGlue::substOf(parameterNames(view.raw()), view.typeArguments())
+
+  static def specialize(types: TypedAST.Type[], subst: Subst[String, TypedAST.Type]): TypedAST.Type[] {
+    val result = new TypedAST.Type[types.length]
+    for var i: Int = 0; i < types.length; i++ { result[i] = specializeOne(types[i], subst) }
+    return result
+  }
+
+  static def specializeOne(tp: TypedAST.Type, subst: Subst[String, TypedAST.Type]): TypedAST.Type =
+    TypingGlue::substitute(tp, subst, TypingGlue::noSubst(), true)
+
+  static def signatureKey(m: TypedAST.Method): String =
+    m.name() + "\n" + DuplicationHost::methodDescriptor(m.returnType(), m.arguments())
+
+  /** The parameter types' names, joined: `java.lang.String, int`. */
+  static def namesOf(args: TypedAST.Type[]): String {
+    val text = new StringBuilder()
+    for var i: Int = 0; i < args.length; i++ {
+      if i > 0 { text.append(", ") }
+      text.append(nameOf(args[i]))
+    }
+    return text.toString()
+  }
+
+  static def descriptorsOf(args: TypedAST.Type[]): String[] {
+    val result = new String[args.length]
+    for var i: Int = 0; i < args.length; i++ { result[i] = DuplicationHost::descriptor(args[i]) }
+    return result
+  }
+
+  static def boxedAlias(name: String): String? {
+    if name == "java.lang.Integer" { return "JInteger" }
+    if name == "java.lang.Long" { return "JLong" }
+    if name == "java.lang.Double" { return "JDouble" }
+    if name == "java.lang.Float" { return "JFloat" }
+    if name == "java.lang.Boolean" { return "JBoolean" }
+    if name == "java.lang.Byte" { return "JByte" }
+    if name == "java.lang.Short" { return "JShort" }
+    if name == "java.lang.Character" { return "JCharacter" }
+    return null
+  }
+
+  /** A type as written in source, keeping `JInteger` apart from `Int` (#2896). */
+  static def sourceForm(tp: TypedAST.Type): String {
+    if isNullable(tp) { return sourceForm(inner(tp)) + "?" }
+    if isClassType(tp) && !isApplied(tp) {
+      val alias = boxedAlias(nameOf(tp))
+      if alias != null { return alias as String }
+    }
+    return DuplicationHost::sourceForm(tp)
+  }
+
+  static def sourceForms(args: TypedAST.Type[]): String {
+    val text = new StringBuilder()
+    for var i: Int = 0; i < args.length; i++ {
+      if i > 0 { text.append(", ") }
+      text.append(sourceForm(args[i]))
+    }
+    return text.toString()
+  }
+
+  /** The same JVM type, or a covariant reference: what a bridge can pass on. */
+  static def bridgeableReturn(inherited: TypedAST.Type, own: TypedAST.Type): Boolean =
+    DuplicationHost::descriptor(inherited) == DuplicationHost::descriptor(own) ||
+      (!inherited.isBasicType() && !own.isBasicType() && TypingGlue::isSuperType(inherited, own))
+
+  /**
+   * `own` takes the base's parameter types exactly (#3291): the same JVM type, the same
+   * `?`, the same spelling of a primitive. A Java base says nothing about `?` on a reference.
+   */
+  static def sameParameterTypes(own: TypedAST.Type[], base: TypedAST.Type[], platform: Boolean): Boolean {
+    if own.length != base.length { return false }
+    for var i: Int = 0; i < own.length; i++ {
+      val o = own[i]
+      val b = base[i]
+      if DuplicationHost::descriptor(o) != DuplicationHost::descriptor(b) { return false }
+      if unwrap(o).isBasicType() != unwrap(b).isBasicType() { return false }
+      if isNullable(o) != isNullable(b) && !(platform && !unwrap(o).isBasicType()) { return false }
+    }
+    return true
+  }
+
+  static def loose(tp: TypedAST.Type, host: DuplicationHost): String {
+    if isNullable(tp) { return loose(inner(tp), host) }
+    if isBoxable(tp) { return nameOf(host.boxed(tp)) }
+    return nameOf(tp)
+  }
+
+  /** The two differ only by `?` or boxing (`Int`, `Int?`, `JInteger`). */
+  static def sameUpToBoxing(own: TypedAST.Type[], base: TypedAST.Type[], host: DuplicationHost): Boolean {
+    if own.length != base.length { return false }
+    for var i: Int = 0; i < own.length; i++ {
+      if loose(own[i], host) != loose(base[i], host) { return false }
+    }
+    return true
+  }
+
+  /** `Int?` where the slot is a boxed class: `JInteger` is that slot, `Int?` another method (#3291). */
+  static def nullablePrimitiveForBoxed(own: TypedAST.Type[], base: TypedAST.Type[]): Boolean {
+    for var i: Int = 0; i < own.length; i++ {
+      if isNullable(own[i]) && inner(own[i]).isBasicType() && !base[i].isBasicType() && !isTypeVariable(base[i]) &&
+          !(isNullable(base[i]) && inner(base[i]).isBasicType()) { return true }
+    }
+    return false
+  }
+
+  /** A primitive parameter where the base declares a nullable or boxed one: a `null` through the base would throw (#3229). */
+  static def unboxesDeclared(own: TypedAST.Type[], inherited: TypedAST.Type[]): Boolean {
+    for var i: Int = 0; i < own.length; i++ {
+      if DuplicationHost::isPrimitiveJvm(own[i]) && !DuplicationHost::isPrimitiveJvm(inherited[i]) && !isTypeVariable(inherited[i]) { return true }
+    }
+    return false
+  }
+
+  static def parameterForms(args: TypedAST.Type[], host: DuplicationHost): ParameterForms {
+    val perArg = new ArrayList[HashSet[String]]()
+    for var i: Int = 0; i < args.length; i++ {
+      val forms = new HashSet[String]()
+      forms.add(DuplicationHost::descriptor(args[i]))
+      if isBoxable(args[i]) {
+        forms.add(DuplicationHost::descriptor(host.boxed(args[i])))
+      } else if isClassType(args[i]) {
+        val primitive: Object = host.unboxed(classType(args[i]))
+        if primitive != null { forms.add(DuplicationHost::descriptor(asType(primitive))) }
+      }
+      perArg.add(forms)
+    }
+    return new ParameterForms(perArg)
+  }
+
+  static def primitiveAwareSuperType(implArg: TypedAST.Type, contractArg: TypedAST.Type, host: DuplicationHost): Boolean {
+    if TypingGlue::isSuperType(implArg, contractArg) { return true }
+    if isBoxable(implArg) && isClassType(contractArg) { return nameOf(host.boxed(implArg)) == nameOf(contractArg) }
+    if isClassType(implArg) && isBoxable(contractArg) { return nameOf(host.boxed(contractArg)) == nameOf(implArg) }
+    // `Int?` is a nullable `java.lang.Integer`, the same slot as `JInteger` (#3179).
+    if isNullable(implArg) && isClassType(contractArg) && isBasic(inner(implArg)) {
+      return primitiveAwareSuperType(inner(implArg), contractArg, host)
+    }
+    return false
+  }
+
+  static def assignableAcrossBoxing(contractType: TypedAST.Type, implType: TypedAST.Type, host: DuplicationHost): Boolean {
+    if TypingGlue::isAssignable(contractType, implType) { return true }
+    if isBoxable(contractType) && isClassType(implType) { return nameOf(host.boxed(contractType)) == nameOf(implType) }
+    if isClassType(contractType) && isBoxable(implType) { return nameOf(host.boxed(implType)) == nameOf(contractType) }
+    return false
+  }
+
+  /** The views of a class's supertypes: all its views but its own. */
+  static def supertypeViews(host: DuplicationHost, clazz: TypedAST.ClassDefinition): ArrayList[TypedAST.AppliedClassType] {
+    val all = host.supertypeViews(clazz)
+    val result = new ArrayList[TypedAST.AppliedClassType]()
+    for var i: Int = 0; i < all.length; i++ { result.add(all[i]) }
+    return result
+  }
+
+  static def instanceMethodsOf(host: DuplicationHost, clazz: TypedAST.ClassDefinition): ArrayList[TypedAST.Method] {
+    val all = host.methodsOf(clazz)
+    val result = new ArrayList[TypedAST.Method]()
+    for var i: Int = 0; i < all.length; i++ {
+      if isInstance(all[i]) { result.add(all[i]) }
+    }
+    return result
+  }
+
+  /** The final instance methods of a class, by name and descriptor. */
+  static def finalSignatures(host: DuplicationHost, owner: TypedAST.ClassType): HashSet[String] {
+    val result = new HashSet[String]()
+    val methods = host.methodsOf(owner)
+    for var i: Int = 0; i < methods.length; i++ {
+      if Modifier::isFinal(methods[i].modifier()) && !Modifier::isStatic(methods[i].modifier()) { result.add(signatureKey(methods[i])) }
+    }
+    return result
+  }
+
+  /** Another method here of that name and arity whose erased parameters are `descriptor`. */
+  static def hasSibling(methods: TypedAST.Method[], impl: TypedAST.Method, descriptor: String, alsoRaw: String?): Boolean {
+    for var i: Int = 0; i < methods.length; i++ {
+      val other = methods[i]
+      if !(other === impl) && other.name() == impl.name() && !Modifier::isStatic(other.modifier()) &&
+          other.arguments().length == impl.arguments().length {
+        val erased = DuplicationHost::paramDescriptor(other.arguments())
+        if erased == descriptor || (alsoRaw != null && erased == alsoRaw) { return true }
+      }
+    }
+    return false
+  }
+
+  static def candidatesFor(contracts: HashMap[String, ArrayList[BaseContract]], m: TypedAST.Method): ArrayList[BaseContract] {
+    val found = contracts[m.name() + "\n" + m.arguments().length]
+    return if found != null { found } else { new ArrayList[BaseContract]() }
+  }
+
+  static def unmarkedOverloadMessage(own: String, base: String, owner: String): String {
+    if java.util.Locale::getDefault().getLanguage() == "ja" {
+      return "'" + own + "' は " + owner + " の '" + base + "' をオーバーライドしません。オーバーライドは基底のパラメータ型をそのまま使うので、これは別のオーバーロードです。" +
+        owner + " を通した呼び出しは " + owner + " のメソッドを実行します。基底と同じ型で 'override' を付ける（override def " + base + "）か、別のメソッドとして残すなら名前を変えてください"
+    }
+    return "'" + own + "' does not override '" + base + "' of " + owner + ": an override takes the base's parameter types exactly, " +
+      "so this is a separate overload and a call through " + owner + " runs " + owner + "'s method. " +
+      "Add 'override' with the base's exact types (override def " + base + "), or rename it to keep a separate method"
+  }
+
+public:
+  def this { }
+
+  /**
+   * An interface method with the name and descriptor of a final `java.lang.Object` method
+   * (`notify()V`) makes the interface fail to load (#2572): E0039 at the method.
+   */
+  def interfaceFinalObjectOverrides(host: DuplicationHost, clazz: TypedAST.ClassDefinition, fallback: Location): void {
+    val objectClass = host.rootClass()
+    val finals = finalSignatures(host, objectClass)
+    if finals.isEmpty() { return }
+    foreach impl in instanceMethodsOf(host, clazz) {
+      if finals.contains(signatureKey(impl)) {
+        host.report(host.FINAL_METHOD_OVERRIDE(), host.locationOf(impl, fallback), items(impl.name(), namesOf(impl.arguments()), nameOf(objectClass)))
+      }
+    }
+  }
+
+  /**
+   * A record's body method with the full descriptor of a final Object method (#2533), or
+   * with an overridable one's name and parameters but another return (#2713). A component's
+   * own accessor is left to E0010.
+   */
+  def recordFinalObjectOverrides(host: DuplicationHost, clazz: TypedAST.ClassDefinition, componentNames: Names[String], fallback: Location): void {
+    val all = host.views(clazz)
+    var found: TypedAST.AppliedClassType? = null
+    for var i: Int = 0; i < all.length && found == null; i++ {
+      if nameOf(all[i].raw()) == "java.lang.Object" { found = all[i] }
+    }
+    if found == null { return }
+    val view = found as TypedAST.AppliedClassType
+    val own = instanceMethodsOf(host, clazz)
+
+    val finals = finalSignatures(host, view.raw())
+    if !finals.isEmpty() {
+      foreach impl in own {
+        val accessor = impl.arguments().length == 0 && componentNames.contains(impl.name())
+        if !accessor && finals.contains(signatureKey(impl)) {
+          host.report(host.FINAL_METHOD_OVERRIDE(), host.locationOf(impl, fallback), items(impl.name(), namesOf(impl.arguments()), nameOf(view.raw())))
+        }
+      }
+    }
+
+    val inherited = host.methodsOf(view.raw())
+    for var i: Int = 0; i < inherited.length; i++ {
+      val contract = inherited[i]
+      if !Modifier::isFinal(contract.modifier()) && isInstance(contract) {
+        foreach impl in own {
+          val accessor = impl.arguments().length == 0 && componentNames.contains(impl.name())
+          if impl.name() == contract.name() && !accessor &&
+              DuplicationHost::paramDescriptor(impl.arguments()) == DuplicationHost::paramDescriptor(contract.arguments()) &&
+              impl.returnType() != contract.returnType() {
+            val location = host.locationOf(impl, fallback)
+            if impl.returnType().isBasicType() || contract.returnType().isBasicType() {
+              host.report(host.OVERRIDE_RETURN_TYPE_MISMATCH(), location, items(impl.name(), impl.returnType(), view.raw(), contract.returnType()))
+            } else if !assignableAcrossBoxing(contract.returnType(), impl.returnType(), host) {
+              host.report(host.INCOMPATIBLE_TYPE(), location, items(contract.returnType(), impl.returnType()))
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /** Each method that overrides one of a supertype's takes its parameters and gives a compatible return. */
+  def overrideContracts(host: DuplicationHost, clazz: TypedAST.ClassDefinition, fallback: Location, skipObject: Boolean,
+                        memberLocations: Subst[String, Location]): void {
+    if clazz.isInterface() { return }
+    // A record keeps components named like Object's methods (`wait`), told apart by
+    // descriptor; only its interface and record-supertype contracts are checked.
+    val views = new ArrayList[TypedAST.AppliedClassType]()
+    foreach view in supertypeViews(host, clazz) {
+      if !(skipObject && nameOf(view.raw()) == "java.lang.Object") { views.add(view) }
+    }
+    if views.isEmpty() { return }
+
+    val implementations = instanceMethodsOf(host, clazz)
+    if implementations.isEmpty() { return }
+    // Most methods override nothing: index by name, and erase a name's methods only when
+    // an inherited contract asks for them. The last of two with one erasure wins.
+    val implByName = new HashMap[String, ArrayList[TypedAST.Method]]()
+    foreach impl in implementations {
+      var named = implByName[impl.name()]
+      if named == null {
+        named = new ArrayList[TypedAST.Method]()
+        implByName.put(impl.name(), named)
+      }
+      (named as ArrayList[TypedAST.Method]).add(impl)
+    }
+    val erasedByName = new HashMap[String, HashMap[String, TypedAST.Method]]()
+
+    foreach view in views {
+      val subst = substOf(view)
+      val contracts = host.methodsOf(view.raw())
+      for var c: Int = 0; c < contracts.length; c++ {
+        val contract = contracts[c]
+        if implByName.containsKey(contract.name()) && isInstance(contract) {
+          var byErasure = erasedByName[contract.name()]
+          if byErasure == null {
+            byErasure = new HashMap[String, TypedAST.Method]()
+            foreach m in implByName[contract.name()] { (byErasure as HashMap[String, TypedAST.Method]).put(host.erasedParamsOf(m), m) }
+            erasedByName.put(contract.name(), byErasure)
+          }
+          val erased = byErasure as HashMap[String, TypedAST.Method]
+          val specializedArgs = specialize(contract.arguments(), subst)
+          // An implementation may declare the specialized types (id(x: String) for
+          // Id[String]) or the erased ones (id(x: Object)).
+          var chosen: Object = erased[DuplicationHost::paramDescriptor(specializedArgs)]
+          if chosen == null { chosen = erased[host.erasedParamsOf(contract)] }
+          if chosen != null {
+            val impl = chosen as TypedAST.Method
+            val specializedRet = specializeOne(contract.returnType(), subst)
+            val location = host.locationOf(impl, memberLocations, fallback)
+
+            if Modifier::isFinal(contract.modifier()) {
+              host.report(host.FINAL_METHOD_OVERRIDE(), location, items(impl.name(), namesOf(impl.arguments()), nameOf(view.raw())))
+            }
+            val implArgs = impl.arguments()
+            for var i: Int = 0; i < specializedArgs.length && i < implArgs.length; i++ {
+              if !primitiveAwareSuperType(implArgs[i], specializedArgs[i], host) {
+                host.report(host.INCOMPATIBLE_TYPE(), location, items(specializedArgs[i], implArgs[i]))
+              }
+            }
+
+            // The JVM overrides by descriptor and a non-generic contract gets no bridge, so
+            // when either return type is primitive they must be the same (#2372). Through a
+            // generic supertype the bridge boxes a primitive return (#2549); it never
+            // unboxes or widens.
+            val boxedByBridge = view.raw().typeParameters().length > 0 && view.typeArguments().length > 0 &&
+              !Modifier::isAbstract(impl.modifier()) && !specializedRet.isBasicType() &&
+              isBoxable(impl.returnType()) && TypingGlue::isSuperType(specializedRet, host.boxed(impl.returnType()))
+            val descriptorClash = !isTypeVariable(contract.returnType()) && !boxedByBridge &&
+              (specializedRet.isBasicType() || impl.returnType().isBasicType()) && specializedRet != impl.returnType()
+            if descriptorClash {
+              host.report(host.OVERRIDE_RETURN_TYPE_MISMATCH(), location, items(impl.name(), impl.returnType(), view.raw(), specializedRet))
+            } else if !boxedByBridge && !assignableAcrossBoxing(specializedRet, impl.returnType(), host) {
+              host.report(host.INCOMPATIBLE_TYPE(), location, items(specializedRet, impl.returnType()))
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * Every method marked `override` overrides a method of a supertype: the same name and
+   * erased parameters, or a form a bridge connects (E0068 when none). Also javac's name
+   * clash (E0067, #2681) and the unmarked look-alike of an inherited method (W0030).
+   */
+  def overrideTargets(host: DuplicationHost, clazz: TypedAST.ClassDefinition, fallback: Location): void {
+    if clazz.isInterface() { return }
+    val instanceMethods = instanceMethodsOf(host, clazz)
+    if instanceMethods.isEmpty() { return }
+    val allMethods = host.methodsOf(clazz)
+
+    val requested = new HashSet[String]()
+    foreach m in instanceMethods { requested.add(m.name() + "\n" + m.arguments().length) }
+    val contracts = new HashMap[String, ArrayList[BaseContract]]()
+    val baseNames = new LinkedHashSet[String]()
+    foreach view in supertypeViews(host, clazz) {
+      val subst = substOf(view)
+      val inherited = host.methodsOf(view.raw())
+      for var c: Int = 0; c < inherited.length; c++ {
+        val contract = inherited[c]
+        if isInstance(contract) {
+          baseNames.add(contract.name())
+          val key = contract.name() + "\n" + contract.arguments().length
+          if requested.contains(key) {
+            val specializedArgs = specialize(contract.arguments(), subst)
+            var known = contracts[key]
+            if known == null {
+              known = new ArrayList[BaseContract]()
+              contracts.put(key, known)
+            }
+            val signature = contract.name() + "(" + sourceForms(specializedArgs) + "): " + sourceForm(specializeOne(contract.returnType(), subst))
+            (known as ArrayList[BaseContract]).add(new BaseContract(
+              parameterForms(specializedArgs, host), parameterForms(contract.arguments(), host),
+              DuplicationHost::paramDescriptor(specializedArgs), DuplicationHost::paramDescriptor(contract.arguments()),
+              !subst.isEmpty(), contract.returnType(), signature, contract.arguments(),
+              !Modifier::isAbstract(contract.modifier()), Modifier::isFinal(contract.modifier()), nameOf(view.raw()),
+              specializedArgs, !DuplicationHost::isDeclaredInSource(view.raw())))
+          }
+        }
+      }
+    }
+
+    foreach impl in instanceMethods {
+      if AST::hasModifier(impl.modifier(), AST::M_OVERRIDE()) {
+        val implForms = parameterForms(impl.arguments(), host)
+        val implExact = DuplicationHost::paramDescriptor(impl.arguments())
+        val candidates = candidatesFor(contracts, impl)
+        var overridesSomething = false
+        foreach c in candidates {
+          if !overridesSomething {
+            if c.viaBridge {
+              // A sibling that matches the base method exactly is its real override, so one
+              // reaching it only through boxing overrides nothing (#2681, #2921).
+              val bridged = (c.specialized.overlaps(implForms) || c.declared.overlaps(implForms)) &&
+                !(c.concrete && unboxesDeclared(impl.arguments(), c.args))
+              overridesSomething = !nullablePrimitiveForBoxed(impl.arguments(), c.specArgs) &&
+                (c.exact(implExact) || (bridged && !hasSibling(allMethods, impl, c.specDesc, c.rawDesc)))
+            } else {
+              // Through a non-generic supertype an override takes the base's types exactly (#3291).
+              overridesSomething = sameParameterTypes(impl.arguments(), c.specArgs, c.platform) && bridgeableReturn(c.returnType, impl.returnType())
+            }
+          }
+        }
+        if !overridesSomething {
+          // Same name and arity in a supertype: show what the override would have to match.
+          val shown = new LinkedHashSet[String]()
+          foreach c in candidates { shown.add(c.signature) }
+          host.report(host.OVERRIDE_TARGET_NOT_FOUND(), host.locationOf(impl, fallback),
+            items(impl.name(), sourceForms(impl.arguments()), nameOf(clazz),
+              DuplicationHost::inSetOrder(baseNames.toArray(new String[0])), shown.toArray(new String[0])))
+        }
+      }
+    }
+
+    // javac's name clash (#2681): `n(x: Object)` beside `n(x: String)` in a class that
+    // conforms to `G[String]` has the erasure of `G.n(T)` without overriding it. Only when
+    // a sibling is the real override.
+    foreach impl in instanceMethods {
+      if impl.name() != "<init>" {
+        val implExact = DuplicationHost::paramDescriptor(impl.arguments())
+        var clashes = false
+        foreach c in candidatesFor(contracts, impl) {
+          if !clashes && c.viaBridge && c.rawDesc == implExact && c.specDesc != c.rawDesc && hasSibling(allMethods, impl, c.specDesc, null) {
+            clashes = true
+          }
+        }
+        if clashes {
+          host.report(host.ERASURE_SIGNATURE_COLLISION(), host.locationOf(impl, fallback), items(clazz, impl.name(), implExact))
+        }
+      }
+    }
+
+    // An unmarked method that differs from an inherited concrete one only by `?` or boxing
+    // is an overload: a call through the base runs the base's method (W0030).
+    if !host.reportingEnabled() { return }
+    foreach impl in instanceMethods {
+      if !AST::hasModifier(impl.modifier(), AST::M_OVERRIDE()) {
+        val candidates = candidatesFor(contracts, impl)
+        var overrides = false
+        foreach c in candidates {
+          if c.viaBridge || sameParameterTypes(impl.arguments(), c.specArgs, c.platform) { overrides = true }
+        }
+        if !overrides {
+          // `n(x: Int?)` beside `n(x: JInteger)` has the base's JVM descriptor, so the JVM
+          // runs it through the base anyway: no warning.
+          val implExact = DuplicationHost::paramDescriptor(impl.arguments())
+          var warned = false
+          foreach c in candidates {
+            if !warned && c.concrete && !c.isFinal && !c.exact(implExact) && sameUpToBoxing(impl.arguments(), c.specArgs, host) {
+              // A sibling with the base's exact types is that method's override.
+              var exactSibling = false
+              for var i: Int = 0; i < allMethods.length; i++ {
+                val other = allMethods[i]
+                if !(other === impl) && other.name() == impl.name() && !Modifier::isStatic(other.modifier()) &&
+                    sameParameterTypes(other.arguments(), c.specArgs, c.platform) { exactSibling = true }
+              }
+              if !exactSibling {
+                warned = true
+                val own = impl.name() + "(" + sourceForms(impl.arguments()) + ")"
+                val close = c.signature.indexOf(")")
+                val base = (if close < 0 { c.signature } else { c.signature.substring(0, close) }) + ")"
+                host.warnUnmarkedOverload(host.locationOf(impl, fallback), unmarkedOverloadMessage(own, base, c.owner))
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * The type of an earlier `catch` clause that already takes `argType`, so clause `index`
+   * is never reached (E0083); null when none does. Alternatives of one `catch e: A | B`
+   * share a body, known by its location, and do not shadow each other.
+   */
+  def shadowingCatch(bodies: AST.BlockExpression[], catchTypes: TypedAST.Type[], validTypes: Boolean[], index: Int,
+                     argType: TypedAST.Type, catchBody: AST.BlockExpression): TypedAST.Type {
+    val none: TypedAST.Type? = null
+    if !validTypes[index] { return none as TypedAST.Type }
+    for var j: Int = 0; j < index; j++ {
+      if validTypes[j] && bodies[j].location() != catchBody.location() && TypingGlue::isSuperType(catchTypes[j], argType) {
+        return catchTypes[j]
+      }
+    }
+    return none as TypedAST.Type
+  }
+
+  /** Two methods of one class with the same name and erased descriptor cannot both be emitted (E0067). */
+  def erasureSignatureCollisions(host: DuplicationHost, clazz: TypedAST.ClassDefinition, fallback: Location): void {
+    if host.isScriptOverClass(nameOf(clazz)) { return }
+    val seen = new HashSet[String]()
+    val methods = host.methodsOf(clazz)
+    for var i: Int = 0; i < methods.length; i++ {
+      val m = methods[i]
+      if !seen.add(signatureKey(m)) {
+        host.report(host.ERASURE_SIGNATURE_COLLISION(), host.locationOf(m, fallback),
+          items(clazz, m.name(), DuplicationHost::methodDescriptor(m.returnType(), m.arguments())))
+      }
+    }
+  }
+
+  /**
+   * A concrete class whose interfaces give one method two unrelated defaults, with no
+   * class method to settle it, is E0116 (#2835). A default that a more specific interface
+   * overrides does not count.
+   */
+  def conflictingInterfaceDefaults(host: DuplicationHost, clazz: TypedAST.ClassDefinition, fallback: Location): void {
+    if Modifier::isAbstract(clazz.modifier()) || clazz.isInterface() { return }
+    val views = supertypeViews(host, clazz)
+    val interfaces = new ArrayList[TypedAST.ClassType]()
+    foreach view in views { if view.raw().isInterface() { interfaces.add(view.raw()) } }
+    if interfaces.size < 2 { return }
+
+    // Interface members by JVM identity: who declares each.
+    val declarers = new LinkedHashMap[String, ArrayList[Declarer]]()
+    foreach declaring in interfaces {
+      val methods = host.methodsOf(declaring)
+      for var i: Int = 0; i < methods.length; i++ {
+        if isInstance(methods[i]) {
+          val key = signatureKey(methods[i])
+          var known = declarers[key]
+          if known == null {
+            known = new ArrayList[Declarer]()
+            declarers.put(key, known)
+          }
+          (known as ArrayList[Declarer]).add(new Declarer(declaring, methods[i]))
+        }
+      }
+    }
+    var anyTwoBodies = false
+    foreach key in declarers.keySet() {
+      var bodies = 0
+      foreach d in declarers[key] { if !Modifier::isAbstract(d.method.modifier()) { bodies = bodies + 1 } }
+      if bodies >= 2 { anyTwoBodies = true }
+    }
+    if !anyTwoBodies { return }
+
+    // A method in the class or a superclass wins over every interface default.
+    val classChain = new HashSet[String]()
+    foreach m in instanceMethodsOf(host, clazz) { classChain.add(signatureKey(m)) }
+    foreach view in views {
+      if !view.raw().isInterface() {
+        val methods = host.methodsOf(view.raw())
+        for var i: Int = 0; i < methods.length; i++ {
+          if isInstance(methods[i]) { classChain.add(signatureKey(methods[i])) }
+        }
+      }
+    }
+
+    foreach key in declarers.keySet() {
+      if !classChain.contains(key) {
+        val all = declarers[key]
+        // Maximally specific: no other declaring interface is a subinterface of this one.
+        val specific = new ArrayList[Declarer]()
+        foreach d in all {
+          var overridden = false
+          foreach other in all {
+            if !(other.owner === d.owner) && TypingGlue::isSuperType(asType(d.owner), asType(other.owner)) && !TypingGlue::isSuperType(asType(other.owner), asType(d.owner)) { overridden = true }
+          }
+          if !overridden { specific.add(d) }
+        }
+        val withBody = new ArrayList[TypedAST.ClassType]()
+        foreach d in specific {
+          if !Modifier::isAbstract(d.method.modifier()) && !withBody.contains(d.owner) { withBody.add(d.owner) }
+        }
+        if withBody.size >= 2 {
+          val m = specific[0].method
+          val owners = new ArrayList[String]()
+          foreach owner in withBody { owners.add(nameOf(owner)) }
+          java.util.Collections::sort(owners)
+          val listed = new StringBuilder()
+          foreach owner in owners {
+            if listed.length() > 0 { listed.append(", ") }
+            listed.append(owner)
+          }
+          host.report(host.CONFLICTING_INTERFACE_DEFAULTS(), fallback, items(nameOf(clazz), m.name(), namesOf(m.arguments()), listed.toString()))
+        }
+      }
+    }
+  }
+
+  /** A concrete class implements every abstract method of its supertypes (E0037). */
+  def abstractMethodImplementation(host: DuplicationHost, clazz: TypedAST.ClassDefinition, fallback: Location): void {
+    if Modifier::isAbstract(clazz.modifier()) || clazz.isInterface() { return }
+    val views = supertypeViews(host, clazz)
+    if views.isEmpty() { return }
+
+    // Most classes extend Object and conform to nothing: no view has an abstract method.
+    var anyContract = false
+    foreach view in views {
+      val methods = host.methodsOf(view.raw())
+      for var i: Int = 0; i < methods.length; i++ {
+        if Modifier::isAbstract(methods[i].modifier()) && isInstance(methods[i]) { anyContract = true }
+      }
+    }
+    if !anyContract { return }
+
+    // The concrete methods of this class and of everything above it, by name and arity.
+    val implementations = new HashMap[String, ArrayList[Implementation]]()
+    foreach m in instanceMethodsOf(host, clazz) {
+      if !Modifier::isAbstract(m.modifier()) { register(implementations, m, m.arguments()) }
+    }
+    // Also under the view's type arguments: `Base[String]`'s `apply(T)` implements an
+    // inherited `Foo[String].apply(String)` though it erases to `apply(Object)`.
+    foreach view in views {
+      val subst = substOf(view)
+      val methods = host.methodsOf(view.raw())
+      for var i: Int = 0; i < methods.length; i++ {
+        val m = methods[i]
+        if isInstance(m) && !Modifier::isAbstract(m.modifier()) {
+          register(implementations, m, m.arguments())
+          if !subst.isEmpty() { register(implementations, m, specialize(m.arguments(), subst)) }
+        }
+      }
+    }
+
+    foreach view in views {
+      val subst = substOf(view)
+      val methods = host.methodsOf(view.raw())
+      for var i: Int = 0; i < methods.length; i++ {
+        val contract = methods[i]
+        if Modifier::isAbstract(contract.modifier()) && isInstance(contract) {
+          // Substitute, then erase: Picker[String].pick(T) is pick(String), not pick(Object).
+          val specializedArgs = specialize(contract.arguments(), subst)
+          val forms = parameterForms(specializedArgs, host)
+          val known = implementations[contract.name() + "\n" + specializedArgs.length]
+          var implemented = false
+          var nearMiss: Implementation? = null
+          if known != null {
+            foreach impl in known {
+              if forms.accepts(impl.descs) || sameUpToBoxing(impl.args, specializedArgs, host) {
+                if nearMiss == null { nearMiss = impl }
+                // A primitive or boxed difference is bridged only against a generic
+                // supertype (#2559); against a non-generic one an implementation takes the
+                // contract's types exactly (#2922, #3291).
+                val bridged = if !subst.isEmpty() { !nullablePrimitiveForBoxed(impl.args, specializedArgs) } else { sameParameterTypes(impl.args, specializedArgs, !DuplicationHost::isDeclaredInSource(view.raw())) }
+                if bridged { implemented = true }
+              }
+            }
+          }
+          if !implemented {
+            if nearMiss != null {
+              val near = nearMiss as Implementation
+              host.report(host.UNIMPLEMENTED_ABSTRACT_METHOD(), fallback, items(nameOf(clazz), contract.name(), namesOf(specializedArgs),
+                contract.name() + "(" + sourceForms(near.args) + ")", contract.name() + "(" + sourceForms(specializedArgs) + ")"))
+              // A call that found both methods is E0006 only because of this mismatch (#3494).
+              host.dropAmbiguityExplainedBy(view.raw(), clazz, contract.name(), near.method.arguments())
+            } else {
+              host.report(host.UNIMPLEMENTED_ABSTRACT_METHOD(), fallback, items(nameOf(clazz), contract.name(), namesOf(specializedArgs)))
+            }
+          }
+        }
+      }
+    }
+  }
+
+  def register(implementations: HashMap[String, ArrayList[Implementation]], m: TypedAST.Method, args: TypedAST.Type[]): void {
+    val key = m.name() + "\n" + m.arguments().length
+    var known = implementations[key]
+    if known == null {
+      known = new ArrayList[Implementation]()
+      implementations.put(key, known)
+    }
+    (known as ArrayList[Implementation]).add(new Implementation(descriptorsOf(args), m, args))
+  }
+}

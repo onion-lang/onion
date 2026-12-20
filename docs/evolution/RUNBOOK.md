@@ -178,6 +178,9 @@ none of them moved a PR.
    `gh run list --branch main --workflow scala.yml --limit 3` and the same for
    `dogfood.yml`. A failed `release` run is a release problem, not a red `main`.
    If it is, fixing it is the only job this run: file or reuse a `kind:bug` `P0` issue and fix it.
+   Also read the open `P0` issues: green CI does not mean a healthy `main`. On 12-13 a run saw
+   green CI on the reset `main` (#3563), fixed #3566 and opened #3568 against code that was
+   about to be replaced.
 2. **Merge your own work.**
    - Enable auto-merge on your open `evo/*` PRs (`gh pr merge --auto --merge`). A `risk:low`
      PR lands on green checks; a `risk:high` one once the panel approves its head; an
@@ -282,6 +285,10 @@ none of them moved a PR.
 
 ## §2 Sensor (daily)
 
+0. **Force-pushes.** Read `main`'s activity log for a force-push since the last Sensor run:
+   `gh api 'repos/onion-lang/onion/activity?ref=refs/heads/main&activity_type=force_push&per_page=3'`.
+   Report a new one on the Roadmap the same day, with the `before` and `after` commits. The
+   log shows the 12-12 reset as `b6006d3b` -> `9cf33206` (#3563).
 1. **Dogfood.** Run `dogfood/run.sh` (builds and tests every project under `dogfood/`, offline).
    A failure or awkwardness becomes a `kind:friction` or `kind:bug` issue with `source:dogfood`.
    When Maven Central answers HTTP 429 in the sandbox (every W41 run: 3 of 4 projects never
@@ -454,6 +461,9 @@ author: never review a PR whose session link is your own session.
    (an owner's merge, GUARDRAILS "The owner's merge"). On 2026-10-20 one such sweep of 12
    merged PRs reproduced 6 real bugs.
    Each finding becomes a `kind:bug` issue with its repro, labelled `status:ready`.
+   A burst too large for one run becomes a checklist issue the same day, one box per PR, that
+   later runs tick off. On 12-09 a run skipped 57 hand merges as "more than one run can
+   cover"; they shipped unread in v0.169.0 until #3574 listed them.
 
 ## §5 Pre-1.0 consolidation (while GUARDRAILS.md says `mode: consolidation`)
 
@@ -707,3 +717,8 @@ You open no PR, fix nothing and change nothing in the repository.
   v0.162.0 – v0.167.0 never reached Central (#3193); the count resets on the 1st of the month.
   A refused release still counts for the 7-day rule. After a reset, check that the next
   release's `publish-central` job is green, and say on #3193 if it is not.
+- **A lost history comes back by PR.** When `main` loses commits, do not wait for a person to
+  push them back. Branch from the last good commit, merge `main` into it, and open the PR
+  (`risk:ultrahigh`). Check that its tree is the good one:
+  `git rev-parse HEAD^{tree} <good>^{tree}` prints the same hash twice. 30 runs stood down
+  over 33 hours on #3563 because "only a human can restore it"; #3573 took one run.

@@ -12,7 +12,7 @@ compiler itself.
 | Compiler | Scala | about 72,000 lines |
 | Standard library | Java | about 14,400 lines |
 | Standard library | Onion | `Format`, `Stats`, `Hash`, `Text`, `Assert`, `OnionMath`, `Codec`, `Scalars`, `Strings`, `Rand`, `Timing`, `Resources`, `Csv`, `Regex`, `Archive`, `HttpResource`, `ContractViolation`, `Residue`, the prelude, `Fraction`, `Vec2` |
-| Compiler | Onion | the parser (`OnionFastParser.on`, about 3,950 lines); the scanner (`OnionScanner.on`, about 900 lines); the syntax-error hints (`SyntaxHintRules.on` and `ControlFlowHintRules.on`, about 1,350 lines); `Modifier`, `StaticImportItem`, `StaticImportList`; in `toolbox`: `Inputs`, `Paths`, `Systems`, `SymbolGenerator`, and `Similarity` (the search behind "did you mean") |
+| Compiler | Onion | the parser (`OnionFastParser.on`, about 3,950 lines); the scanner (`OnionScanner.on`, about 900 lines); the syntax-error hints (`SyntaxHintRules.on` and `ControlFlowHintRules.on`, about 1,350 lines); the SAT solver and its proof checker behind contract checking (`SatSolver.on`, about 430 lines); `Modifier`, `StaticImportItem`, `StaticImportList`; in `toolbox`: `Inputs`, `Paths`, `Systems`, `SymbolGenerator`, and `Similarity` (the search behind "did you mean") |
 
 The build already has the hook this needs: it compiles `src/main/onion` with the compiler
 it has just built and ships the class files in `onion.jar`.
@@ -197,4 +197,23 @@ only, so stage 0 compiles them. The Scala objects of the same job are four-line 
 - About 90 `static val` patterns as `re"..."` literals, with no escaping.
 - `if`/`return` chains in place of Scala's guarded `match`: one rule per `if`, in order.
 - A hint as a `List[String]` literal: `[key, m.group(1)]`.
+
+## The SAT solver
+
+Contract checking proves an `ensures` with a small CDCL SAT solver, and replays each
+"unsatisfiable" with an independent proof checker. Both are now `SatSolver.on`
+(`SatSolver`, `RupCheck`), in `src/main/onion`. `Sat` and `Rup` (Scala) keep their API
+and call them.
+
+| Check | Result |
+|---|---|
+| Same answers as the Scala solver | 60,400 random formulas, no difference: the same model, the same proof clause by clause, the same verdict on a corrupted proof, the same "unknown" at the conflict budget |
+| Speed | faster: about 300 ms against 480 ms for 25 hard formulas (150 variables), warmed up |
+| Stage 0 | 0.170.0 compiles it; no warnings |
+
+**Gaps found**
+
+| # | Gap | Effect | Workaround used |
+|---|---|---|---|
+| 27 | No `List[Int]` of primitives. | The trail and watch lists would box every literal. | A small `IntList` class over an `Int[]`; it is why the Onion solver is faster. |
 

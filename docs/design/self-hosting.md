@@ -670,6 +670,32 @@ the stand-in's: a counterexample only reaches a message, which the class files d
 
 More reserved names met as method names: `and`, `or`, `const`.
 
+## Reading library classes
+
+Reading the classes a program uses but does not define is written in Onion:
+`src/main/onion-late/onion/compiler/environment/OnionClassReading.on`.
+
+| Part | What it does |
+|---|---|
+| Class files | finds a class file or a package on the classpath, and keeps the bytes |
+| Signatures | reads a generic `Signature` attribute, or a reflected generic type, into the checker's types |
+| Bridges | drops a compiler-made bridge method (#2708) but keeps a visibility bridge (#2837) |
+| Onion facts | parameter names, `T?` and dictionary marks, and `@onion.Contract` clauses in a class file |
+
+`-Donion.classreading=scala` forces the Scala stand-ins (`ClassFileTable`, `AsmRefs`,
+`ReflectionRefs`, `BridgeMethods`). The member objects (`AsmMethodRef` and the like) stay in
+Scala: they implement Scala traits with lazy members, and ask the Onion code for each fact.
+
+| Check | Result |
+|---|---|
+| Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+| Same view of every class | `ClassReadingParitySpec`: 564 JDK and runtime classes read both ways, members and generic types compared |
+
+Two gaps met, both worked around:
+
+- `ClassType` is a Scala trait over a class, so Onion does not see it as a `Type`; a cast helper does.
+- `Class.getSuperclass()` is typed `Class[? super T]`, which does not fit a `Class[?]?` variable.
+
 ## Typing: the checks a class gets once its members are known
 
 Overriding, erasure collisions, unimplemented abstract methods, conflicting interface

@@ -1,0 +1,772 @@
+module onion.compiler.environment
+
+import {
+  java.io.File
+  java.io.IOException
+  java.net.URL
+  java.util.ArrayList
+  java.util.Collections
+  java.util.HashMap
+  java.util.HashSet
+  java.util.LinkedHashMap
+  java.util.concurrent.ConcurrentHashMap
+  java.util.zip.ZipFile
+  onion.compiler.ClassTable
+  onion.compiler.Modifier
+  onion.compiler.OnionTypeConversion
+  onion.compiler.TypedAST
+  org.objectweb.asm.ClassReader
+  org.objectweb.asm.ClassVisitor
+  org.objectweb.asm.MethodVisitor
+  org.objectweb.asm.Opcodes
+  org.objectweb.asm.Type as AsmType
+  org.objectweb.asm.signature.SignatureReader
+  org.objectweb.asm.signature.SignatureVisitor
+  org.objectweb.asm.tree.AnnotationNode
+  org.objectweb.asm.tree.ClassNode
+  org.objectweb.asm.tree.InnerClassNode
+  org.objectweb.asm.tree.MethodNode
+}
+
+/**
+ * Reading the classes a program uses but does not define, written in Onion:
+ *
+ *   - finding a class file, or a package, on the classpath;
+ *   - reading a generic `Signature` attribute (`<T:Ljava/lang/Object;>(TT;)Ljava/util/List<TT;>;`)
+ *     or a reflected generic type into the checker's types;
+ *   - telling a compiler-made bridge method from one the source can call;
+ *   - the facts an Onion compilation records in a class file: parameter names, `T?` and
+ *     type-class dictionary marks, and the `@onion.Contract` clauses.
+ *
+ * It answers as `ClassFileTable`, `AsmRefs`, `ReflectionRefs` and `BridgeMethods`, the Scala
+ * code that stays as the stand-in for a compiler built without this class
+ * (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionClassReading conforms ClassReading {
+public:
+  def this {}
+
+  def classFiles(classPath: String): ClassFiles = new OnionClassFiles(classPath)
+
+  def isShadowedBridge(method: MethodNode, siblings: java.util.List[MethodNode]): Boolean = Bridges::isShadowed(method, siblings)
+  def visibilityBridges(classBytes: Byte[], owner: String): java.util.Set[String] = Bridges::visibility(classBytes, owner)
+  def isShadowedReflectedBridge(method: java.lang.reflect.Method, siblings: java.lang.reflect.Method[]): Boolean =
+    Bridges::isShadowedReflected(method, siblings)
+
+  def signatures(table: ClassTable, baseEnv: java.util.Map[String, TypedAST.TypeVariableType], root: RootClass): Signatures =
+    new SignatureTypes(table, baseEnv, root)
+
+  def reflectedTypes(table: ClassTable): ReflectedTypes = new GenericTypes(table)
+
+  def onionCompiled(classBytes: Byte[]): Boolean {
+    val visitor = new SourceFileVisitor()
+    new ClassReader(classBytes).accept(visitor, ClassReader::SKIP_CODE | ClassReader::SKIP_FRAMES)
+    val source = visitor.source
+    return source != null && (source as String).endsWith(".on")
+  }
+
+  def parameterNames(classBytes: Byte[]): java.util.Map[String, String[]] {
+    val found = new HashMap[String, String[]]()
+    new ClassReader(classBytes).accept(new ParameterNamesVisitor(found), ClassReader::SKIP_CODE | ClassReader::SKIP_FRAMES)
+    return found
+  }
+
+  def markedParameters(method: MethodNode, count: Int, descriptor: String): Boolean[] {
+    val marks = method.invisibleParameterAnnotations
+    if marks == null || marks.length != count {
+      val none: Boolean[]? = null
+      return none as Boolean[]
+    }
+    val out = new Boolean[count]
+    for var i: Int = 0; i < count; i++ {
+      val list = marks[i]
+      if list != null {
+        foreach note in list {
+          if (note as AnnotationNode).desc == descriptor { out[i] = true }
+        }
+      }
+    }
+    return out
+  }
+
+  def contractTexts(method: MethodNode, key: String): java.util.List[String] {
+    val out = new ArrayList[String]()
+    val notes = method.invisibleAnnotations
+    if notes == null { return out }
+    var contract: AnnotationNode? = null
+    foreach note in notes {
+      if contract == null && (note as AnnotationNode).desc == "Lonion/Contract;" { contract = note as AnnotationNode }
+    }
+    if contract == null { return out }
+    val values = (contract as AnnotationNode).values
+    if values == null { return out }
+    // `values` alternates a name and its value; a value that is not a list is not a clause list.
+    for var i: Int = 0; i + 1 < values.size(); i = i + 2 {
+      val name: Object = values.get(i)
+      val texts: Object = values.get(i + 1)
+      if name is String && texts is java.util.List && (name as String) == key {
+        foreach text in texts as java.util.List[Object] { out.add(text.toString()) }
+      }
+    }
+    return out
+  }
+
+  def memberClassNames(node: ClassNode): java.util.List[String] {
+    val out = new ArrayList[String]()
+    val inner = node.innerClasses
+    if inner == null { return out }
+    foreach entry in inner {
+      val ic = entry as InnerClassNode
+      if ic.outerName != null && ic.outerName == node.name && ic.innerName != null { out.add(ic.name.replace('/', '.')) }
+    }
+    return out
+  }
+
+  def permittedSubclassNames(node: ClassNode): java.util.List[String] {
+    val out = new ArrayList[String]()
+    val permitted = node.permittedSubclasses
+    if permitted == null { return out }
+    foreach name in permitted { out.add((name as String).replace('/', '.')) }
+    return out
+  }
+
+  def modifiers(access: Int): Int {
+    var m = 0
+    if (access & Opcodes::ACC_PRIVATE) != 0 { m = m | Modifier::PRIVATE }
+    if (access & Opcodes::ACC_PROTECTED) != 0 { m = m | Modifier::PROTECTED }
+    if (access & Opcodes::ACC_PUBLIC) != 0 { m = m | Modifier::PUBLIC }
+    if (access & Opcodes::ACC_STATIC) != 0 { m = m | Modifier::STATIC }
+    if (access & Opcodes::ACC_SYNCHRONIZED) != 0 { m = m | Modifier::SYNCHRONIZED }
+    if (access & Opcodes::ACC_ABSTRACT) != 0 { m = m | Modifier::ABSTRACT }
+    if (access & Opcodes::ACC_FINAL) != 0 { m = m | Modifier::FINAL }
+    return m
+  }
+
+  def reflectedModifiers(flags: Int): Int {
+    var m = 0
+    if (flags & java.lang.reflect.Modifier::PRIVATE) != 0 { m = m | Modifier::PRIVATE }
+    if (flags & java.lang.reflect.Modifier::PROTECTED) != 0 { m = m | Modifier::PROTECTED }
+    if (flags & java.lang.reflect.Modifier::PUBLIC) != 0 { m = m | Modifier::PUBLIC }
+    if (flags & java.lang.reflect.Modifier::STATIC) != 0 { m = m | Modifier::STATIC }
+    if (flags & java.lang.reflect.Modifier::SYNCHRONIZED) != 0 { m = m | Modifier::SYNCHRONIZED }
+    if (flags & java.lang.reflect.Modifier::ABSTRACT) != 0 { m = m | Modifier::ABSTRACT }
+    if (flags & java.lang.reflect.Modifier::FINAL) != 0 { m = m | Modifier::FINAL }
+    return m
+  }
+}
+
+/** The `SourceFile` attribute of a class. */
+final class SourceFileVisitor extends ClassVisitor(Opcodes::ASM9) {
+public:
+  var source: String? = null
+  override def visitSource(file: String, debug: String): void { source = file }
+}
+
+/** The `MethodParameters` of every method, keyed by name and descriptor. */
+final class ParameterNamesVisitor(val found: HashMap[String, String[]]) extends ClassVisitor(Opcodes::ASM9) {
+public:
+  override def visitMethod(access: Int, name: String, desc: String, signature: String, exceptions: String[]): MethodVisitor =
+    new ParameterNameCollector(found, name + desc)
+}
+
+final class ParameterNameCollector(val found: HashMap[String, String[]], val key: String) extends MethodVisitor(Opcodes::ASM9) {
+  val names: ArrayList[String] = new ArrayList[String]()
+public:
+  override def visitParameter(name: String, access: Int): void { names.add(name) }
+  override def visitEnd(): void {
+    if !names.isEmpty() { found.put(key, names.toArray(new String[0])) }
+  }
+}
+
+/**
+ * The class files and packages one classpath reaches. A class file's bytes are read once;
+ * a classpath entry's URL and a jar's package list are kept for every compilation.
+ */
+final class OnionClassFiles conforms ClassFiles {
+  /** `File.toURI` stats the path to decide on a trailing slash, so the URL is kept by path and that bit. */
+  static val urls: ConcurrentHashMap[String, URL] = new ConcurrentHashMap[String, URL]()
+  static val jarPackageCache: ConcurrentHashMap[String, java.util.Set[String]] = new ConcurrentHashMap[String, java.util.Set[String]]()
+  /** What the cache holds for a class that is not there: no class file is empty. */
+  static val MISSING: Byte[] = new Byte[0]
+
+  val classPathString: String
+  val classLoader: ClassLoader
+  val bytesCache: ConcurrentHashMap[String, Byte[]] = new ConcurrentHashMap[String, Byte[]]()
+
+public:
+  def this(classPath: String) {
+    this.classPathString = classPath
+    this.classLoader = createClassLoader(classPath)
+  }
+
+  /**
+   * Whether `pkg` (`java.util`) holds at least one class somewhere a program can reach: the JDK,
+   * the classpath (directories and jars, whether or not a jar records directory entries), or the
+   * running compiler (`onion.*`). Used to warn on a wildcard import that names nothing (#2198).
+   */
+  def packageExists(pkg: String): Boolean {
+    val path = pkg.replace('.', '/')
+    if pkg == "onion" || pkg.startsWith("onion.") { return true }
+    if ReadingGlue::jdkPackages().contains(pkg) { return true }
+    if classLoader.getResource(path) != null { return true }
+    foreach entry in Strings::splitAll(classPathString, File::pathSeparator) {
+      if !entry.isEmpty() {
+        val file = new File(entry)
+        if file.isDirectory() {
+          if new File(file, path).isDirectory() { return true }
+        } else if file.isFile() {
+          if jarPackages(file).contains(pkg) { return true }
+        }
+      }
+    }
+    return false
+  }
+
+  /** The bytes of a class file, or null when the classpath has none. */
+  def loadBytes(className: String): Byte[] {
+    val cached = bytesCache.get(className)
+    if cached != null { return orNull(cached as Byte[]) }
+    val resourcePath = className.replace('.', '/') + ".class"
+    val input = classLoader.getResourceAsStream(resourcePath)
+    var loaded = MISSING
+    if input != null {
+      try {
+        loaded = input.readAllBytes()
+      } catch e: IOException {
+        loaded = MISSING
+      } finally {
+        input.close()
+      }
+    }
+    bytesCache.putIfAbsent(className, loaded)
+    return orNull(loaded)
+  }
+
+private:
+  static def orNull(bytes: Byte[]): Byte[] {
+    if bytes === MISSING {
+      val none: Byte[]? = null
+      return none as Byte[]
+    }
+    return bytes
+  }
+
+  static def createClassLoader(classPath: String): ClassLoader {
+    val found = new ArrayList[URL]()
+    foreach path in Strings::splitAll(classPath, File::pathSeparator) {
+      if !path.isEmpty() {
+        val file = new File(path)
+        val key = if file.isDirectory() { path + File::separator } else { path }
+        var url = urls.get(key)
+        if url == null {
+          urls.putIfAbsent(key, file.toURI().toURL())
+          url = urls.get(key)
+        }
+        found.add(url as URL)
+      }
+    }
+    return ReadingGlue::loader(found.toArray(new URL[0]), Thread::currentThread().getContextClassLoader())
+  }
+
+  /** The packages that hold a `.class` entry in `jar`, found from the entry names. */
+  static def jarPackages(jar: File): java.util.Set[String] {
+    val key = jar.getPath() + "@" + jar.lastModified()
+    val known = jarPackageCache.get(key)
+    if known != null { return known as java.util.Set[String] }
+    val packages = new HashSet[String]()
+    try {
+      val zip = new ZipFile(jar)
+      try {
+        val entries = zip.entries()
+        while entries.hasMoreElements() {
+          val n = entries.nextElement().getName()
+          if n.endsWith(".class") && n.contains("/") { packages.add(n.substring(0, n.lastIndexOf('/')).replace('/', '.')) }
+        }
+      } finally {
+        zip.close()
+      }
+    } catch e: IOException {
+      packages.clear()
+    }
+    val fixed = Collections::unmodifiableSet(packages)
+    jarPackageCache.putIfAbsent(key, fixed)
+    return jarPackageCache.get(key) as java.util.Set[String]
+  }
+}
+
+/** `String.split(sep, -1)`, as the stand-in splits a classpath: empty entries kept, then skipped by the caller. */
+final class Strings {
+public:
+  static def splitAll(text: String, separator: String): java.util.List[String] {
+    val out = new ArrayList[String]()
+    var from = 0
+    while true {
+      val at = text.indexOf(separator, from)
+      if at < 0 {
+        out.add(text.substring(from))
+        return out
+      }
+      out.add(text.substring(from, at))
+      from = at + separator.length()
+    }
+    return out
+  }
+}
+
+/**
+ * A bridge the compiler emitted for a generic or covariant override (`Integer.compareTo(Object)`
+ * next to `compareTo(Integer)`) is not a method the source can name (#2708): it is dropped. A
+ * visibility bridge (`StringBuilder.length()`) is the only public way into an inherited method,
+ * so it stays, even when an overload makes it look like a generic bridge (#2837).
+ */
+final class Bridges {
+public:
+  static def isShadowed(method: MethodNode, siblings: java.util.List[MethodNode]): Boolean {
+    if (method.access & Opcodes::ACC_BRIDGE) == 0 { return false }
+    val args = AsmType::getArgumentTypes(method.desc)
+    foreach other in siblings {
+      if (other.access & Opcodes::ACC_BRIDGE) == 0 && other.name == method.name && other.desc != method.desc {
+        val otherArgs = AsmType::getArgumentTypes(other.desc)
+        if otherArgs.length == args.length && sameShape(sorts(args), sorts(otherArgs)) { return true }
+      }
+    }
+    return false
+  }
+
+  /** The `name + descriptor` of every bridge in `classBytes` whose body calls the same method of another class with `invokespecial`. */
+  static def visibility(classBytes: Byte[], owner: String): java.util.Set[String] {
+    val found = new HashSet[String]()
+    new ClassReader(classBytes).accept(new VisibilityBridgeVisitor(owner, found), ClassReader::SKIP_DEBUG | ClassReader::SKIP_FRAMES)
+    return found
+  }
+
+  static def isShadowedReflected(method: java.lang.reflect.Method, siblings: java.lang.reflect.Method[]): Boolean {
+    if !method.isBridge() || isVisibilityBridge(method) { return false }
+    val args = method.getParameterTypes()
+    val desc = AsmType::getMethodDescriptor(method)
+    foreach other in siblings {
+      if !other.isBridge() && other.getName() == method.getName() && other.getParameterCount() == args.length &&
+          AsmType::getMethodDescriptor(other) != desc {
+        val mine = new Int[args.length]
+        for var i: Int = 0; i < args.length; i++ { mine[i] = AsmType::getType(args[i]).getSort() }
+        val params = other.getParameterTypes()
+        val theirs = new Int[params.length]
+        for var i: Int = 0; i < params.length; i++ { theirs[i] = AsmType::getType(params[i]).getSort() }
+        if sameShape(mine, theirs) { return true }
+      }
+    }
+    return false
+  }
+
+private:
+  /** Reflection has no method bodies: a visibility bridge re-declares, with the exact signature, a method of a non-public superclass. */
+  static def isVisibilityBridge(method: java.lang.reflect.Method): Boolean {
+    val desc = AsmType::getMethodDescriptor(method)
+    var c: Object? = method.getDeclaringClass().getSuperclass()
+    while c != null {
+      val k = c as Class[?]
+      if !java.lang.reflect.Modifier::isPublic(k.getModifiers()) {
+        foreach m in k.getDeclaredMethods() {
+          if m.getName() == method.getName() && AsmType::getMethodDescriptor(m) == desc { return true }
+        }
+      }
+      c = k.getSuperclass()
+    }
+    return false
+  }
+
+  static def sorts(types: AsmType[]): Int[] {
+    val out = new Int[types.length]
+    for var i: Int = 0; i < types.length; i++ { out[i] = types[i].getSort() }
+    return out
+  }
+
+  /** Reference parameters may differ (that is what a bridge erases); primitive ones may not. */
+  static def isReference(sort: Int): Boolean = sort == AsmType::OBJECT || sort == AsmType::ARRAY
+
+  static def sameShape(a: Int[], b: Int[]): Boolean {
+    for var i: Int = 0; i < a.length; i++ {
+      if !((isReference(a[i]) && isReference(b[i])) || a[i] == b[i]) { return false }
+    }
+    return true
+  }
+}
+
+final class VisibilityBridgeVisitor(val owner: String, val found: HashSet[String]) extends ClassVisitor(Opcodes::ASM9) {
+public:
+  override def visitMethod(access: Int, name: String, desc: String, signature: String, exceptions: String[]): MethodVisitor {
+    if (access & Opcodes::ACC_BRIDGE) == 0 {
+      val none: MethodVisitor? = null
+      return none as MethodVisitor
+    }
+    return new SuperCallVisitor(owner, name, desc, found)
+  }
+}
+
+final class SuperCallVisitor(val owner: String, val name: String, val desc: String, val found: HashSet[String]) extends MethodVisitor(Opcodes::ASM9) {
+public:
+  override def visitMethodInsn(opcode: Int, insnOwner: String, insnName: String, insnDesc: String, isInterface: Boolean): void {
+    if opcode == Opcodes::INVOKESPECIAL && insnOwner != owner && insnName == name && insnDesc == desc { found.add(name + desc) }
+  }
+}
+
+/** Where a type read from a signature goes. */
+interface TypeSink {
+  def take(t: Object): void
+}
+
+/** The answers a signature reader collects. */
+final class Parsed conforms ParsedClass, ParsedMethod {
+public:
+  var params: TypedAST.TypeParameter[] = new TypedAST.TypeParameter[0]
+  var scope: java.util.Map[String, TypedAST.TypeVariableType] = new LinkedHashMap[String, TypedAST.TypeVariableType]()
+  var superType: TypedAST.ClassType? = null
+  var interfaceList: java.util.List[TypedAST.ClassType] = new ArrayList[TypedAST.ClassType]()
+  var args: TypedAST.Type[] = new TypedAST.Type[0]
+  var result: TypedAST.Type? = null
+
+  def this {}
+
+  def typeParameters(): TypedAST.TypeParameter[] = params
+  def env(): java.util.Map[String, TypedAST.TypeVariableType] = scope
+  def superClass(): TypedAST.ClassType = superType as TypedAST.ClassType
+  def interfaces(): java.util.List[TypedAST.ClassType] = interfaceList
+  def arguments(): TypedAST.Type[] = args
+  def returnType(): TypedAST.Type = result as TypedAST.Type
+}
+
+/** Reading the `Signature` attribute of a class, a method or a field, with `baseEnv`'s type variables in scope. */
+final class SignatureTypes conforms Signatures {
+  val table: ClassTable
+  val baseEnv: java.util.Map[String, TypedAST.TypeVariableType]
+  val rootClass: RootClass
+
+public:
+  def this(table: ClassTable, baseEnv: java.util.Map[String, TypedAST.TypeVariableType], rootClass: RootClass) {
+    this.table = table
+    this.baseEnv = baseEnv
+    this.rootClass = rootClass
+  }
+
+  def root(): TypedAST.ClassType = rootClass.get()
+  def classTable(): ClassTable = table
+  def base(): java.util.Map[String, TypedAST.TypeVariableType] = baseEnv
+
+  /** `baseEnv` and each parameter as a type variable, bounded by its raw upper bound. */
+  def typeParamEnv(typeParams: java.util.List[TypedAST.TypeParameter]): java.util.Map[String, TypedAST.TypeVariableType] {
+    val env = new LinkedHashMap[String, TypedAST.TypeVariableType](baseEnv)
+    foreach tp in typeParams {
+      val bound: Object = ReadingGlue::upperOf(tp)
+      var upper = root()
+      if bound is TypedAST.AppliedClassType { upper = (bound as TypedAST.AppliedClassType).raw() }
+      else if bound is TypedAST.ClassType { upper = bound as TypedAST.ClassType }
+      env.put(tp.name(), ReadingGlue::typeVariable(tp.name(), upper))
+    }
+    return env
+  }
+
+  def parseClass(signature: String, fallbackSuper: String, fallbackInterfaces: java.util.List[String]): ParsedClass {
+    val visitor = new FormalSignatureVisitor(this)
+    new SignatureReader(signature).accept(visitor)
+    visitor.finishTypeParam()
+    val out = new Parsed()
+    out.params = visitor.typeParamsBuf.toArray(new TypedAST.TypeParameter[0])
+    out.scope = typeParamEnv(visitor.typeParamsBuf)
+    if visitor.parsedSuper != null { out.superType = visitor.parsedSuper }
+    else if fallbackSuper != null { out.superType = table.loadOrNull(fallbackSuper.replace('/', '.')) }
+    if !visitor.parsedInterfaces.isEmpty() { out.interfaceList = visitor.parsedInterfaces }
+    else {
+      val loaded = new ArrayList[TypedAST.ClassType]()
+      foreach n in fallbackInterfaces { loaded.add(table.loadOrNull(n.replace('/', '.'))) }
+      out.interfaceList = loaded
+    }
+    return out
+  }
+
+  def parseMethod(signature: String, descriptor: String): ParsedMethod {
+    val visitor = new FormalSignatureVisitor(this)
+    new SignatureReader(signature).accept(visitor)
+    val out = new Parsed()
+    out.scope = typeParamEnv(visitor.typeParamsBuf)
+    if visitor.argsBuf.isEmpty() && !visitor.returnSeen {
+      val bridge = new OnionTypeConversion(table)
+      val argTypes = AsmType::getArgumentTypes(descriptor)
+      val mapped = new TypedAST.Type[argTypes.length]
+      for var i: Int = 0; i < argTypes.length; i++ { mapped[i] = bridge.toOnionType(argTypes[i]) }
+      out.args = mapped
+      out.result = bridge.toOnionType(AsmType::getReturnType(descriptor))
+    } else {
+      out.params = visitor.typeParamsBuf.toArray(new TypedAST.TypeParameter[0])
+      out.args = visitor.argsBuf.toArray(new TypedAST.Type[0])
+      out.result = visitor.returned
+    }
+    return out
+  }
+
+  def parseField(signature: String, descriptor: String): TypedAST.Type {
+    val holder = new ArrayList[Object]()
+    new SignatureReader(signature).acceptType(new TypeRefVisitor(this, (t: Object) -> { holder.add(t) }, baseEnv))
+    if holder.isEmpty() || holder.get(0) == null { return new OnionTypeConversion(table).toOnionType(AsmType::getType(descriptor)) }
+    return holder.get(0) as TypedAST.Type
+  }
+}
+
+/**
+ * The `<T extends B, ...>` prefix a class or method signature may start with, then what follows:
+ * the superclass and interfaces of a class, the parameters and result of a method. Each bound is
+ * read against the parameters seen so far; the first bound is the upper bound.
+ */
+final class FormalSignatureVisitor(val types: SignatureTypes) extends SignatureVisitor(Opcodes::ASM9) {
+  var currentName: String? = null
+  var currentUpper: TypedAST.ClassType? = null
+  val tmpEnv: HashMap[String, TypedAST.TypeVariableType] = new HashMap[String, TypedAST.TypeVariableType](types.base())
+public:
+  val typeParamsBuf: ArrayList[TypedAST.TypeParameter] = new ArrayList[TypedAST.TypeParameter]()
+  var parsedSuper: TypedAST.ClassType? = null
+  val parsedInterfaces: ArrayList[TypedAST.ClassType] = new ArrayList[TypedAST.ClassType]()
+  val argsBuf: ArrayList[TypedAST.Type] = new ArrayList[TypedAST.Type]()
+  var returned: TypedAST.Type? = null
+  var returnSeen: Boolean = false
+
+  def finishTypeParam(): void {
+    if currentName == null { return }
+    val upper = if currentUpper == null { types.root() } else { currentUpper as TypedAST.ClassType }
+    typeParamsBuf.add(ReadingGlue::typeParameter(currentName as String, upper))
+    currentName = null
+    currentUpper = null
+  }
+
+  override def visitFormalTypeParameter(name: String): void {
+    finishTypeParam()
+    currentName = name
+    tmpEnv.put(name, ReadingGlue::typeVariable(name, types.root()))
+  }
+
+  override def visitClassBound(): SignatureVisitor = boundVisitor()
+  override def visitInterfaceBound(): SignatureVisitor = boundVisitor()
+
+  override def visitSuperclass(): SignatureVisitor {
+    finishTypeParam()
+    val next = types.typeParamEnv(typeParamsBuf)
+    return new TypeRefVisitor(types, (t: Object) -> {
+      parsedSuper = if t is TypedAST.ClassType { t as TypedAST.ClassType } else { null }
+    }, next)
+  }
+
+  override def visitInterface(): SignatureVisitor =
+    new TypeRefVisitor(types, (t: Object) -> {
+      if t is TypedAST.ClassType { parsedInterfaces.add(t as TypedAST.ClassType) }
+    }, types.typeParamEnv(typeParamsBuf))
+
+  override def visitParameterType(): SignatureVisitor {
+    finishTypeParam()
+    return new TypeRefVisitor(types, (t: Object) -> { argsBuf.add(t as TypedAST.Type) }, types.typeParamEnv(typeParamsBuf))
+  }
+
+  override def visitReturnType(): SignatureVisitor {
+    finishTypeParam()
+    return new TypeRefVisitor(types, (t: Object) -> {
+      returned = t as TypedAST.Type
+      returnSeen = t != null
+    }, types.typeParamEnv(typeParamsBuf))
+  }
+
+private:
+  def boundVisitor(): SignatureVisitor =
+    new TypeRefVisitor(types, (t: Object) -> {
+      if currentUpper == null {
+        if t is TypedAST.AppliedClassType { currentUpper = (t as TypedAST.AppliedClassType).raw() }
+        else if t is TypedAST.ClassType { currentUpper = t as TypedAST.ClassType }
+        else { currentUpper = types.root() }
+      }
+    }, new HashMap[String, TypedAST.TypeVariableType](tmpEnv))
+}
+
+/** One type in a signature: a primitive, a type variable, or a class with its arguments, maybe in an array. */
+final class TypeRefVisitor(val types: SignatureTypes, val sink: TypeSink, val env: java.util.Map[String, TypedAST.TypeVariableType])
+    extends SignatureVisitor(Opcodes::ASM9) {
+  var arrayDim: Int = 0
+  var internalName: String? = null
+  val innerNames: ArrayList[String] = new ArrayList[String]()
+  val typeArgs: ArrayList[TypedAST.Type] = new ArrayList[TypedAST.Type]()
+  var done: Boolean = false
+public:
+  override def visitArrayType(): SignatureVisitor {
+    arrayDim = arrayDim + 1
+    return this
+  }
+
+  override def visitBaseType(descriptor: Char): void {
+    var t: TypedAST.Type? = null
+    if descriptor == 'V' { t = TypedAST.BasicType::VOID() }
+    else if descriptor == 'Z' { t = TypedAST.BasicType::BOOLEAN() }
+    else if descriptor == 'B' { t = TypedAST.BasicType::BYTE() }
+    else if descriptor == 'S' { t = TypedAST.BasicType::SHORT() }
+    else if descriptor == 'C' { t = TypedAST.BasicType::CHAR() }
+    else if descriptor == 'I' { t = TypedAST.BasicType::INT() }
+    else if descriptor == 'J' { t = TypedAST.BasicType::LONG() }
+    else if descriptor == 'F' { t = TypedAST.BasicType::FLOAT() }
+    else if descriptor == 'D' { t = TypedAST.BasicType::DOUBLE() }
+    finish(t)
+  }
+
+  override def visitTypeVariable(name: String): void {
+    val known = env.get(name)
+    finish(if known != null { known } else { ReadingGlue::typeVariable(name, types.root()) })
+  }
+
+  override def visitClassType(name: String): void { internalName = name }
+  override def visitInnerClassType(name: String): void { innerNames.add(name) }
+
+  override def visitTypeArgument(): void { typeArgs.add(ReadingGlue::wildcard(Cast::asType(types.root()), Cast::none())) }
+
+  override def visitTypeArgument(wildcard: Char): SignatureVisitor =
+    new TypeRefVisitor(types, (t: Object) -> {
+      val bound = if t == null { Cast::asType(types.root()) } else { t as TypedAST.Type }
+      if wildcard == '+' { typeArgs.add(ReadingGlue::wildcard(bound, Cast::none())) }
+      else if wildcard == '-' { typeArgs.add(ReadingGlue::wildcard(Cast::asType(types.root()), bound)) }
+      else { typeArgs.add(bound) }
+    }, env)
+
+  override def visitEnd(): void {
+    if internalName == null {
+      finish(null)
+      return
+    }
+    var fullInternal = internalName as String
+    foreach inner in innerNames { fullInternal = fullInternal + "$" + inner }
+    val raw = types.classTable().loadOrNull(fullInternal.replace('/', '.'))
+    if raw == null {
+      finish(null)
+      return
+    }
+    if typeArgs.isEmpty() { finish(Cast::asType(raw)) } else { finish(Cast::asType(ReadingGlue::applied(raw, typeArgs))) }
+  }
+
+private:
+  def finish(t: TypedAST.Type?): void {
+    if done { return }
+    done = true
+    if t == null {
+      sink.take(null)
+      return
+    }
+    sink.take(if arrayDim == 0 { t } else { types.classTable().loadArray(t as TypedAST.Type, arrayDim) })
+  }
+}
+
+/** Reading a reflected generic type (`java.lang.reflect.Type`) into the checker's types. */
+final class GenericTypes conforms ReflectedTypes {
+  val table: ClassTable
+  val bridge: OnionTypeConversion
+
+public:
+  def this(table: ClassTable) {
+    this.table = table
+    this.bridge = new OnionTypeConversion(table)
+  }
+
+  def typeParameterEnv(typeParameters: TypedAST.TypeParameter[]): java.util.Map[String, TypedAST.TypeVariableType] {
+    val env = new LinkedHashMap[String, TypedAST.TypeVariableType]()
+    foreach tp in typeParameters {
+      val bound: Object = ReadingGlue::upperOf(tp)
+      var upper: TypedAST.ClassType? = null
+      if bound is TypedAST.AppliedClassType { upper = (bound as TypedAST.AppliedClassType).raw() }
+      else if bound is TypedAST.ClassType { upper = bound as TypedAST.ClassType }
+      else { upper = root() }
+      env.put(tp.name(), ReadingGlue::typeVariable(tp.name(), upper as TypedAST.ClassType))
+    }
+    return env
+  }
+
+  def typeParametersFrom(variables: java.lang.reflect.Type[], baseEnv: java.util.Map[String, TypedAST.TypeVariableType]): ParsedParameters {
+    val out = new Parsed()
+    val params = new TypedAST.TypeParameter[variables.length]
+    val env = new LinkedHashMap[String, TypedAST.TypeVariableType](baseEnv)
+    for var i: Int = 0; i < variables.length; i++ {
+      val tv = variables[i] as java.lang.reflect.TypeVariable[java.lang.reflect.GenericDeclaration]
+      val name = tv.getName()
+      val upper = erasedUpperBound(tv.getBounds(), env)
+      params[i] = ReadingGlue::typeParameter(name, upper)
+      env.put(name, ReadingGlue::typeVariable(name, upper))
+    }
+    out.params = params
+    out.scope = env
+    return out
+  }
+
+  def toOnionType(tp: java.lang.reflect.Type, env: java.util.Map[String, TypedAST.TypeVariableType]): TypedAST.Type {
+    val t = convert(tp, env)
+    return t as TypedAST.Type
+  }
+
+private:
+  def root(): TypedAST.ClassType = table.rootClass()
+
+  def erasedUpperBound(bounds: java.lang.reflect.Type[]?, env: java.util.Map[String, TypedAST.TypeVariableType]): TypedAST.ClassType {
+    if bounds == null || (bounds as java.lang.reflect.Type[]).length == 0 { return root() }
+    val mapped: Object = convert((bounds as java.lang.reflect.Type[])[0], env)
+    if mapped is TypedAST.AppliedClassType { return (mapped as TypedAST.AppliedClassType).raw() }
+    if mapped is TypedAST.TypeVariableType { return (mapped as TypedAST.TypeVariableType).upperBound() }
+    if mapped is TypedAST.ClassType { return mapped as TypedAST.ClassType }
+    return root()
+  }
+
+  def convert(tp: java.lang.reflect.Type, env: java.util.Map[String, TypedAST.TypeVariableType]): TypedAST.Type? {
+    if tp is Class[?] { return bridge.toOnionType(tp as Class[?]) }
+    if tp is java.lang.reflect.ParameterizedType {
+      val p = tp as java.lang.reflect.ParameterizedType
+      val raw = table.loadOrNull((p.getRawType() as Class[?]).getName())
+      val args = new ArrayList[TypedAST.Type]()
+      var missing = false
+      foreach a in p.getActualTypeArguments() {
+        val t = convert(a, env)
+        if t == null { missing = true }
+        args.add(t as TypedAST.Type)
+      }
+      if raw == null || missing { return null }
+      return ReadingGlue::applied(raw, args)
+    }
+    if tp is java.lang.reflect.TypeVariable[java.lang.reflect.GenericDeclaration] {
+      val v = tp as java.lang.reflect.TypeVariable[java.lang.reflect.GenericDeclaration]
+      val known = env.get(v.getName())
+      if known != null { return known }
+      return ReadingGlue::typeVariable(v.getName(), erasedUpperBound(v.getBounds(), env))
+    }
+    if tp is java.lang.reflect.GenericArrayType {
+      var component = (tp as java.lang.reflect.GenericArrayType).getGenericComponentType()
+      var dim = 1
+      while component is java.lang.reflect.GenericArrayType {
+        component = (component as java.lang.reflect.GenericArrayType).getGenericComponentType()
+        dim = dim + 1
+      }
+      val componentType = convert(component, env)
+      if componentType == null { return null }
+      return table.loadArray(componentType as TypedAST.Type, dim)
+    }
+    if tp is java.lang.reflect.WildcardType {
+      val w = tp as java.lang.reflect.WildcardType
+      val uppers = w.getUpperBounds()
+      val lowers = w.getLowerBounds()
+      var upper: TypedAST.Type = Cast::asType(root())
+      if uppers != null && uppers.length > 0 {
+        val t = convert(uppers[0], env)
+        if t != null { upper = t as TypedAST.Type }
+      }
+      var lower: TypedAST.Type? = null
+      if lowers != null && lowers.length > 0 { lower = convert(lowers[0], env) }
+      return ReadingGlue::wildcard(upper, lower as TypedAST.Type)
+    }
+    return Cast::asType(root())
+  }
+}
+
+/** A Scala trait extending a class is an unrelated interface to Onion: `ClassType` is cast to `Type` here. */
+final class Cast {
+public:
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+  static def none(): TypedAST.Type {
+    val absent: TypedAST.Type? = null
+    return absent as TypedAST.Type
+  }
+}

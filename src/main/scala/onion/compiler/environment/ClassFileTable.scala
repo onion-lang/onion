@@ -17,7 +17,13 @@ import onion.compiler.ExplicitClasspathClassLoader
  *
  */
 class ClassFileTable(classPathString: String) {
-  private val classLoader: ClassLoader = createClassLoader(classPathString)
+  // The class files are found by Onion code (ClassReading) unless this table is built for the
+  // Scala stand-ins; the Scala body below is kept for that case.
+  private val inOnion: ClassFiles = {
+    val reading = ClassReading.inOnion
+    if (reading == null) null else reading.classFiles(classPathString)
+  }
+  private val classLoader: ClassLoader = if (inOnion == null) createClassLoader(classPathString) else null
   private val bytesCache = new ConcurrentHashMap[String, Option[Array[Byte]]]()
 
   /**
@@ -25,7 +31,10 @@ class ClassFileTable(classPathString: String) {
    * the classpath (directories and jars, whether or not a jar records directory entries), or the
    * running compiler (`onion.*`). Used to warn on a wildcard import that names nothing (#2198).
    */
-  def packageExists(pkg: String): Boolean = {
+  def packageExists(pkg: String): Boolean =
+    if (inOnion != null) inOnion.packageExists(pkg) else standInPackageExists(pkg)
+
+  private def standInPackageExists(pkg: String): Boolean = {
     val path = pkg.replace('.', '/')
     if (pkg == "onion" || pkg.startsWith("onion.")) return true
     if (ClassFileTable.jdkPackages.contains(pkg)) return true
@@ -63,7 +72,10 @@ class ClassFileTable(classPathString: String) {
    * @param className fully qualified class name
    * @return byte array of the class file, or null if not found
    */
-  def loadBytes(className: String): Array[Byte] = {
+  def loadBytes(className: String): Array[Byte] =
+    if (inOnion != null) inOnion.loadBytes(className) else standInLoadBytes(className)
+
+  private def standInLoadBytes(className: String): Array[Byte] = {
     val cached = bytesCache.get(className)
     if (cached != null) return cached.orNull
 

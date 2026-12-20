@@ -21,7 +21,11 @@ object ReflectionRefs {
     JMod.SYNCHRONIZED -> Modifier.SYNCHRONIZED, JMod.ABSTRACT -> Modifier.ABSTRACT,
     JMod.FINAL -> Modifier.FINAL
   )
-  private def toOnionModifier(src: Int): Int =
+  private def toOnionModifier(src: Int): Int = {
+    val reading = ClassReading.inOnion
+    if (reading != null) reading.reflectedModifiers(src) else standInModifier(src)
+  }
+  private def standInModifier(src: Int): Int =
     reflectModifierMappings.foldLeft(0) { case (acc, (srcFlag, dstFlag)) =>
       if ((src & srcFlag) != 0) acc | dstFlag else acc
     }
@@ -35,7 +39,18 @@ object ReflectionRefs {
     // ClassTable.loadOrNull before the entry is cached, recursing forever (#125)
     private lazy val root = table.rootClass
 
-    def typeParamEnv(typeParams: Array[TypedAST.TypeParameter]): Map[String, TypedAST.TypeVariableType] =
+    /** The same reading written in Onion, or null when the stand-ins are asked for. */
+    private def inOnion: ReflectedTypes = {
+      val reading = ClassReading.inOnion
+      if (reading == null) null else reading.reflectedTypes(table)
+    }
+
+    def typeParamEnv(typeParams: Array[TypedAST.TypeParameter]): Map[String, TypedAST.TypeVariableType] = {
+      val types = inOnion
+      if (types != null) ReadingGlue.scalaEnv(types.typeParameterEnv(typeParams)) else standInTypeParamEnv(typeParams)
+    }
+
+    private def standInTypeParamEnv(typeParams: Array[TypedAST.TypeParameter]): Map[String, TypedAST.TypeVariableType] =
       typeParams.map { tp =>
         val upper = tp.upperBound match {
           case Some(ap: TypedAST.AppliedClassType) => ap.raw
@@ -46,6 +61,15 @@ object ReflectionRefs {
       }.toMap
 
     def typeParamsFrom(vars: Array[? <: TypeVariable[?]], baseEnv: Map[String, TypedAST.TypeVariableType]): (Array[TypedAST.TypeParameter], Map[String, TypedAST.TypeVariableType]) = {
+      val types = inOnion
+      if (types == null) standInTypeParamsFrom(vars, baseEnv)
+      else {
+        val parsed = types.typeParametersFrom(vars.asInstanceOf[Array[Type]], scala.jdk.CollectionConverters.MapHasAsJava(baseEnv).asJava)
+        (parsed.typeParameters(), ReadingGlue.scalaEnv(parsed.env()))
+      }
+    }
+
+    private def standInTypeParamsFrom(vars: Array[? <: TypeVariable[?]], baseEnv: Map[String, TypedAST.TypeVariableType]): (Array[TypedAST.TypeParameter], Map[String, TypedAST.TypeVariableType]) = {
       val params = new Array[TypedAST.TypeParameter](vars.length)
       val finalEnv = vars.zipWithIndex.foldLeft(baseEnv) { case (env, (tv, i)) =>
         val name = tv.getName
@@ -72,7 +96,12 @@ object ReflectionRefs {
     def toOnionTypeOpt(tp: Type, env: Map[String, TypedAST.TypeVariableType]): Option[TypedAST.Type] =
       Option(toOnionType(tp, env))
 
-    def toOnionType(tp: Type, env: Map[String, TypedAST.TypeVariableType]): TypedAST.Type = tp match {
+    def toOnionType(tp: Type, env: Map[String, TypedAST.TypeVariableType]): TypedAST.Type = {
+      val types = inOnion
+      if (types != null) types.toOnionType(tp, scala.jdk.CollectionConverters.MapHasAsJava(env).asJava) else standInToOnionType(tp, env)
+    }
+
+    private def standInToOnionType(tp: Type, env: Map[String, TypedAST.TypeVariableType]): TypedAST.Type = tp match {
       case c: Class[?] =>
         bridge.toOnionType(c)
       case p: ParameterizedType =>

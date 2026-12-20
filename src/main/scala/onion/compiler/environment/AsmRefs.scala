@@ -14,7 +14,11 @@ object AsmRefs {
     Opcodes.ACC_SYNCHRONIZED -> Modifier.SYNCHRONIZED, Opcodes.ACC_ABSTRACT -> Modifier.ABSTRACT,
     Opcodes.ACC_FINAL -> Modifier.FINAL
   )
-  private def toOnionModifier(access: Int): Int =
+  private def toOnionModifier(access: Int): Int = {
+    val reading = ClassReading.inOnion
+    if (reading != null) reading.modifiers(access) else standInModifier(access)
+  }
+  private def standInModifier(access: Int): Int =
     asmModifierMappings.foldLeft(0) { case (acc, (srcFlag, dstFlag)) =>
       if ((access & srcFlag) != 0) acc | dstFlag else acc
     }
@@ -182,7 +186,24 @@ object AsmRefs {
       env: Map[String, TypedAST.TypeVariableType]
     )
 
+    /** The same reading written in Onion, or null when the stand-ins are asked for. */
+    private def inOnion: Signatures = {
+      val reading = ClassReading.inOnion
+      if (reading == null) null
+      else reading.signatures(table, scala.jdk.CollectionConverters.MapHasAsJava(baseEnv).asJava, () => root)
+    }
+
     def parseClass(signature: String, fallbackSuper: String, fallbackIfaces: java.util.List[String]): ClassInfo = {
+      val signatures = inOnion
+      if (signatures == null) standInParseClass(signature, fallbackSuper, fallbackIfaces)
+      else {
+        import scala.jdk.CollectionConverters._
+        val parsed = signatures.parseClass(signature, fallbackSuper, fallbackIfaces)
+        ClassInfo(parsed.typeParameters(), parsed.superClass(), parsed.interfaces().asScala.toIndexedSeq, ReadingGlue.scalaEnv(parsed.env()))
+      }
+    }
+
+    private def standInParseClass(signature: String, fallbackSuper: String, fallbackIfaces: java.util.List[String]): ClassInfo = {
       var parsedSuper: TypedAST.ClassType = null
       val parsedIfaces = mutable.ArrayBuffer[TypedAST.ClassType]()
       val visitor = new FormalTypeParamsVisitor {
@@ -236,6 +257,15 @@ object AsmRefs {
     )
 
     def parseMethod(signature: String, desc: String): MethodInfo = {
+      val signatures = inOnion
+      if (signatures == null) standInParseMethod(signature, desc)
+      else {
+        val parsed = signatures.parseMethod(signature, desc)
+        MethodInfo(parsed.typeParameters(), parsed.arguments(), parsed.returnType(), ReadingGlue.scalaEnv(parsed.env()))
+      }
+    }
+
+    private def standInParseMethod(signature: String, desc: String): MethodInfo = {
       val argsBuf = mutable.ArrayBuffer[TypedAST.Type]()
       var return0: TypedAST.Type = null
       val visitor = new FormalTypeParamsVisitor {
@@ -264,6 +294,11 @@ object AsmRefs {
     }
 
     def parseField(signature: String, desc: String): TypedAST.Type = {
+      val signatures = inOnion
+      if (signatures == null) standInParseField(signature, desc) else signatures.parseField(signature, desc)
+    }
+
+    private def standInParseField(signature: String, desc: String): TypedAST.Type = {
       var result: TypedAST.Type = null
       val reader = new SignatureReader(signature)
       reader.acceptType(new TypeRefVisitor(t => result = t, baseEnv))
@@ -301,6 +336,16 @@ object AsmRefs {
    * annotation (see NullabilityMetadata); a current one writes an `OnionSignature` attribute.
    */
   private def markNullable(method: MethodNode, args: Array[TypedAST.Type]): Array[TypedAST.Type] = {
+    val reading = ClassReading.inOnion
+    if (reading == null) standInMarkNullable(method, args)
+    else {
+      val marked = reading.markedParameters(method, args.length, onion.compiler.backend.asm.NullabilityMetadata.NullableDescriptor)
+      if (marked == null) args
+      else args.zipWithIndex.map { case (arg, i) => if (marked(i)) TypedAST.NullableType.of(arg) else arg }
+    }
+  }
+
+  private def standInMarkNullable(method: MethodNode, args: Array[TypedAST.Type]): Array[TypedAST.Type] = {
     val marks = method.invisibleParameterAnnotations
     if (marks == null || marks.length != args.length) args
     else args.zipWithIndex.map { case (arg, i) =>
@@ -326,11 +371,13 @@ object AsmRefs {
       import scala.jdk.CollectionConverters._
       val note = Option(method.invisibleAnnotations).map(_.asScala).getOrElse(Nil)
         .find(_.desc == "Lonion/Contract;")
+      val reading = ClassReading.inOnion
       def clauses(name: String): List[onion.compiler.AST.Expression] =
-        note.flatMap(a => Option(a.values)).map(_.asScala.toList.grouped(2).collect {
-          case List(key: String, values: java.util.List[?]) if key == name => values.asScala.toList.map(_.toString)
-        }.flatten.toList).getOrElse(Nil).flatMap(onion.compiler.contracts.ContractText.read)
+        texts(name).flatMap(onion.compiler.contracts.ContractText.read)
       def texts(name: String): List[String] =
+        if (reading != null) reading.contractTexts(method, name).asScala.toList
+        else standInTexts(name)
+      def standInTexts(name: String): List[String] =
         note.flatMap(a => Option(a.values)).map(_.asScala.toList.grouped(2).collect {
           case List(key: String, values: java.util.List[?]) if key == name => values.asScala.toList.map(_.toString)
         }.flatten.toList).getOrElse(Nil)
@@ -360,6 +407,13 @@ object AsmRefs {
     // The trailing parameters an Onion compilation marked as type-class dictionaries (#2768):
     // each is `Trait[T]?` for one `[T: Trait]` constraint, in declaration order.
     private val dictionaryIndices: Array[Int] = {
+      val reading = ClassReading.inOnion
+      if (reading != null) {
+        val marked = reading.markedParameters(method, argTypes.length, onion.compiler.backend.asm.NullabilityMetadata.DictionaryDescriptor)
+        if (marked == null) Array() else argTypes.indices.filter(marked(_)).toArray
+      } else standInDictionaryIndices
+    }
+    private def standInDictionaryIndices: Array[Int] = {
       val marks = method.invisibleParameterAnnotations
       if (marks == null || marks.length != argTypes.length) Array()
       else argTypes.indices.filter { i =>
@@ -492,6 +546,10 @@ object AsmRefs {
     // Whether an Onion compilation wrote this class: its SourceFile attribute names a `.on`
     // file (codegen always emits one). SKIP_DEBUG above drops that attribute, so read it alone.
     private val onionCompiled: Boolean = {
+      val reading = ClassReading.inOnion
+      if (reading != null) reading.onionCompiled(classBytes) else standInOnionCompiled
+    }
+    private def standInOnionCompiled: Boolean = {
       var source: String = null
       new ClassReader(classBytes).accept(new ClassVisitor(Opcodes.ASM9) {
         override def visitSource(file: String, debug: String): Unit = source = file
@@ -502,6 +560,13 @@ object AsmRefs {
     /** The `MethodParameters` an Onion compilation wrote (#2635); ASM drops them with the debug info, so read them alone. */
     private lazy val parameterNames: Map[(String, String), Array[String]] =
       if (!onionCompiled) Map.empty
+      else if (ClassReading.inOnion != null) {
+        import scala.jdk.CollectionConverters._
+        ClassReading.inOnion.parameterNames(classBytes).asScala.toMap.map { case (key, names) =>
+          val at = key.indexOf('(')
+          (key.substring(0, at), key.substring(at)) -> names
+        }
+      }
       else {
         val found = scala.collection.mutable.Map[(String, String), Array[String]]()
         new ClassReader(classBytes).accept(new ClassVisitor(Opcodes.ASM9) {
@@ -598,14 +663,20 @@ object AsmRefs {
 
     override lazy val javaPermittedSubclassNames: Seq[String] = {
       import scala.jdk.CollectionConverters._
-      val permitted = node.permittedSubclasses
-      if (permitted == null) Nil else permitted.asScala.map(_.replace('/', '.')).toList
+      val reading = ClassReading.inOnion
+      if (reading != null) reading.permittedSubclassNames(node).asScala.toList
+      else {
+        val permitted = node.permittedSubclasses
+        if (permitted == null) Nil else permitted.asScala.map(_.replace('/', '.')).toList
+      }
     }
 
     override lazy val memberClassNames: Seq[String] = {
       import scala.jdk.CollectionConverters._
       val inner = node.innerClasses
-      if (inner == null) Nil
+      val reading = ClassReading.inOnion
+      if (reading != null) reading.memberClassNames(node).asScala.toList
+      else if (inner == null) Nil
       else inner.asScala.collect {
         case ic if ic.outerName == node.name && ic.innerName != null => ic.name.replace('/', '.')
       }.toList
@@ -626,7 +697,15 @@ object AsmRefs {
  * makes it look like a generic bridge: its body calls the superclass method with `invokespecial`.
  */
 private[environment] object BridgeMethods {
-  def isShadowedBridge(method: MethodNode, siblings: Iterable[MethodNode]): Boolean =
+  def isShadowedBridge(method: MethodNode, siblings: Iterable[MethodNode]): Boolean = {
+    val reading = ClassReading.inOnion
+    if (reading != null) {
+      import scala.jdk.CollectionConverters._
+      reading.isShadowedBridge(method, siblings.toSeq.asJava)
+    } else standInIsShadowedBridge(method, siblings)
+  }
+
+  private def standInIsShadowedBridge(method: MethodNode, siblings: Iterable[MethodNode]): Boolean =
     (method.access & Opcodes.ACC_BRIDGE) != 0 && {
       val args = Type.getArgumentTypes(method.desc)
       siblings.exists { other =>
@@ -639,6 +718,17 @@ private[environment] object BridgeMethods {
 
   /** The (name, descriptor) of every bridge in `classBytes` whose body calls the same method of another class with `invokespecial`. */
   def visibilityBridges(classBytes: Array[Byte], owner: String): Set[(String, String)] = {
+    val reading = ClassReading.inOnion
+    if (reading != null) {
+      import scala.jdk.CollectionConverters._
+      reading.visibilityBridges(classBytes, owner).asScala.map { key =>
+        val at = key.indexOf('(')
+        (key.substring(0, at), key.substring(at))
+      }.toSet
+    } else standInVisibilityBridges(classBytes, owner)
+  }
+
+  private def standInVisibilityBridges(classBytes: Array[Byte], owner: String): Set[(String, String)] = {
     val found = scala.collection.mutable.Set.empty[(String, String)]
     new ClassReader(classBytes).accept(new ClassVisitor(Opcodes.ASM9) {
       override def visitMethod(access: Int, name: String, desc: String, signature: String, exceptions: Array[String]): MethodVisitor =
@@ -651,7 +741,12 @@ private[environment] object BridgeMethods {
     found.toSet
   }
 
-  def isShadowedBridge(method: java.lang.reflect.Method, siblings: Array[java.lang.reflect.Method]): Boolean =
+  def isShadowedBridge(method: java.lang.reflect.Method, siblings: Array[java.lang.reflect.Method]): Boolean = {
+    val reading = ClassReading.inOnion
+    if (reading != null) reading.isShadowedReflectedBridge(method, siblings) else standInIsShadowedReflected(method, siblings)
+  }
+
+  private def standInIsShadowedReflected(method: java.lang.reflect.Method, siblings: Array[java.lang.reflect.Method]): Boolean =
     method.isBridge && !isVisibilityBridge(method) && {
       val args = method.getParameterTypes
       val desc = Type.getMethodDescriptor(method)

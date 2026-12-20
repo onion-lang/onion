@@ -161,7 +161,7 @@ final class TypingHeaderPass(private val typing: Typing, private val unitContext
             case Some(owner) if !(owner eq unit) =>
               typing.report(SemanticError.DUPLICATE_CLASS, declaration,
                 node.name + " " + Message("error.semantic.duplicatedClass.scriptAndClass", owner.sourceFile, unit.sourceFile))
-            case _ => typing.report(SemanticError.DUPLICATE_CLASS, declaration, node.name)
+            case _ => typing.report(SemanticError.DUPLICATE_CLASS, declaration, shownName(declaration.modifiers, node.name))
           }
       }
     } else {
@@ -173,11 +173,15 @@ final class TypingHeaderPass(private val typing: Typing, private val unitContext
     }
   }
 
+  /** A nested type's name as the source writes it (`Dup.X`), not the JVM's `Dup$X` (#3635). */
+  private def shownName(modifiers: Int, name: String): String =
+    if ((modifiers & Modifier.NESTED) != 0) name.replace('$', '.') else name
+
   private def registerInterface(declaration: AST.InterfaceDeclaration, moduleName: String, imports: Seq[ImportItem]): Unit = {
     val node = ClassDefinition.newInterface(declaration.location, declaration.modifiers, typing.createFQCN(moduleName, declaration.name), null)
     node.setSourceFile(Paths.nameOf(unit.sourceFile))
     if (typing.table_.lookup(node.name) != null) {
-      typing.report(SemanticError.DUPLICATE_CLASS, declaration, node.name)
+      typing.report(SemanticError.DUPLICATE_CLASS, declaration, shownName(declaration.modifiers, node.name))
     } else {
       typing.table_.classes.add(node)
       typing.put(declaration, node)
@@ -191,7 +195,7 @@ final class TypingHeaderPass(private val typing: Typing, private val unitContext
     val node = ClassDefinition.newClass(declaration.location, modifiers, typing.createFQCN(moduleName, declaration.name), null, null)
     node.setSourceFile(Paths.nameOf(unit.sourceFile))
     if (typing.table_.lookup(node.name) != null) {
-      typing.report(SemanticError.DUPLICATE_CLASS, declaration, node.name)
+      typing.report(SemanticError.DUPLICATE_CLASS, declaration, shownName(declaration.modifiers, node.name))
     } else {
       typing.table_.classes.add(node)
       typing.put(declaration, node)
@@ -205,7 +209,7 @@ final class TypingHeaderPass(private val typing: Typing, private val unitContext
     val node = ClassDefinition.newClass(declaration.location, modifiers, typing.createFQCN(moduleName, declaration.name), null, null)
     node.setSourceFile(Paths.nameOf(unit.sourceFile))
     if (typing.table_.lookup(node.name) != null) {
-      typing.report(SemanticError.DUPLICATE_CLASS, declaration, node.name)
+      typing.report(SemanticError.DUPLICATE_CLASS, declaration, shownName(declaration.modifiers, node.name))
     } else {
       typing.table_.classes.add(node)
       typing.put(declaration, node)

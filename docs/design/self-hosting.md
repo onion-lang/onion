@@ -644,6 +644,32 @@ step (W0019).
 The Scala callers pass functions (`AST.TypeNode => Option[Type]`). The Onion code asks its
 questions through a plain interface instead, with null for "nothing".
 
+## Contracts: clause text, overrides and the prover
+
+The contract logic of RFC #2557 is written in Onion:
+`src/main/onion-late/onion/compiler/contracts/OnionContracts.on`.
+
+| Part | What it does |
+|---|---|
+| Clause text | `n >= old(n)` as a guard's message, and as the text a class file stores |
+| Effective contract | an override's `requires` and `ensures`, built from both sides |
+| Prover | runs a body on symbolic 32-bit words and asks the solver whether a `history` or `ensures` can fail |
+| Circuit | the bit-vector gates the prover builds, as clauses for the solver |
+
+`-Donion.contracts.logic=scala` forces the Scala stand-ins (`ExpressionText`, `ContractText`,
+`EffectiveContract`, `HistoryProver`, `BitBlast`).
+
+The prover numbers the solver's variables in the stand-in's order, so both find the same
+counterexample, values included. Under `-Donion.standins=check` each answer is also held to
+the stand-in's: a counterexample only reaches a message, which the class files do not show.
+
+| Check | Result |
+|---|---|
+| Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+| Same text, proof and counterexample | `ContractLogicParitySpec`: every expression and class in the repository's Onion sources, and 272 generated classes |
+
+More reserved names met as method names: `and`, `or`, `const`.
+
 ## Typing: the checks a class gets once its members are known
 
 Overriding, erasure collisions, unimplemented abstract methods, conflicting interface

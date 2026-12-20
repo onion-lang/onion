@@ -1,0 +1,919 @@
+module onion.compiler.contracts
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.LinkedHashMap
+  onion.compiler.AST
+  onion.compiler.Location
+  onion.compiler.NodeVisitor
+  onion.compiler.OnionAstScans
+  onion.compiler.parser.OnionParser
+  onion.compiler.rewrite.Glue
+  onion.compiler.contracts.smt.SatSolver
+  onion.compiler.contracts.smt.RupCheck
+  scala.collection.immutable.List as SList
+}
+
+/**
+ * The contract logic of RFC #2557, written in Onion:
+ *
+ *   - a clause as the short text a reader recognises (`n >= 0`, `xs.size() > i`), the text
+ *     a compiled method stores its clauses as, and that text read back;
+ *   - the effective contract of an override: `pre_super || pre_sub`, and each `ensures`
+ *     guarded by its own side's `old(pre)`;
+ *   - the prover of a `history` or an `ensures`: the body is run on symbolic 32-bit words
+ *     and the solver is asked whether the clause can fail.
+ *
+ * It answers as `ExpressionText`, `ContractText`, `EffectiveContract` and `HistoryProver`,
+ * the Scala objects that stay as the stand-in for a compiler built without this class
+ * (docs/design/self-hosting-bootstrap.md, "late sources"). The prover numbers the solver's
+ * variables in the same order as the stand-in, so the two find the same counterexample.
+ */
+final class OnionContracts conforms ContractLogic {
+  static def absentExpression(): AST.Expression {
+    val none: AST.Expression? = null
+    return none as AST.Expression
+  }
+  static def absentText(): String {
+    val none: String? = null
+    return none as String
+  }
+
+public:
+  def this {}
+
+  def text(e: AST.Expression): String = ClauseText::of(e)
+
+  def read(text: String): AST.Expression {
+    val found = ClauseText::read(text)
+    return if found != null { found as AST.Expression } else { absentExpression() }
+  }
+
+  def write(e: AST.Expression): String {
+    val text = ClauseText::of(e)
+    if text.contains("...") { return absentText() }
+    val back = ClauseText::read(text)
+    if back == null || ClauseText::of(back as AST.Expression) != text { return absentText() }
+    return text
+  }
+
+  def effective(supRequires: java.util.List[AST.Expression], supEnsures: java.util.List[AST.Expression],
+                subRequires: java.util.List[AST.Expression], subEnsures: java.util.List[AST.Expression]): AST.Expression[] {
+    var loc: Location? = null
+    foreach clauses in [supRequires, supEnsures, subRequires, subEnsures] {
+      if loc == null && !clauses.isEmpty() { loc = clauses.get(0).location() }
+    }
+    val at = loc as Location
+    val preSuper = conjunction(supRequires, at)
+    val preSub = conjunction(subRequires, at)
+    // An absent precondition on either side is `true`, so the disjunction is `true`: no clause.
+    val both = new AST.Expression[2]
+    if preSuper != null && preSub != null { both[0] = new AST.LogicalOr(at, preSuper as AST.Expression, preSub as AST.Expression) }
+    val postSuperBody = conjunction(supEnsures, at)
+    val postSubBody = conjunction(subEnsures, at)
+    val postSuper = if postSuperBody != null { implies(preSuper, postSuperBody as AST.Expression, at) } else { absentExpression() }
+    val postSub = if postSubBody != null { implies(preSub, postSubBody as AST.Expression, at) } else { absentExpression() }
+    if postSuperBody != null && postSubBody != null { both[1] = new AST.LogicalAnd(at, postSuper, postSub) }
+    else if postSuperBody != null { both[1] = postSuper }
+    else if postSubBody != null { both[1] = postSub }
+    return both
+  }
+
+  def prove(method: AST.MethodDeclaration, field: String, op: String, intFields: java.util.Set[String],
+            invariants: java.util.List[AST.Expression], callees: java.util.Map[String, AST.MethodDeclaration],
+            external: java.util.Map[String, java.util.Map[String, HistoryProver.Callee]]): ProofResult {
+    if method.block() == null || !intFields.contains(field) { return ProofRun::unsupported() }
+    val first = new ProofRun(method, field, op, intFields, invariants, callees, external, true)
+    val answer = first.run()
+    // The callee obligations are a separate question, asked in a circuit of its own, so the
+    // negated obligation does not stay in the clauses of the history question.
+    if answer.kind() != ProofResult::Proved() { return answer }
+    return new ProofRun(method, field, op, intFields, invariants, callees, external, false).run()
+  }
+
+  def proveEnsures(method: AST.MethodDeclaration, ensures: java.util.List[AST.Expression], assume: java.util.List[AST.Expression],
+                   intFields: java.util.Set[String], callees: java.util.Map[String, AST.MethodDeclaration],
+                   external: java.util.Map[String, java.util.Map[String, HistoryProver.Callee]],
+                   aliases: java.util.Map[String, String]): ProofResult {
+    if method.block() == null || ensures.isEmpty() { return ProofRun::unsupported() }
+    return new ProofRun(method, "", ">=", intFields, assume, callees, external, false).runEnsures(ensures, aliases)
+  }
+
+private:
+  /** `a && b && ...`, or null for no clause (that is, `true`). */
+  def conjunction(clauses: java.util.List[AST.Expression], at: Location): AST.Expression? {
+    var result: AST.Expression? = null
+    foreach clause in clauses {
+      result = if result == null { clause } else { new AST.LogicalAnd(at, result as AST.Expression, clause) }
+    }
+    return result
+  }
+
+  /** `old(pre) => post`, written `!old(pre) || post`; with no precondition it is just `post`. */
+  def implies(pre: AST.Expression?, post: AST.Expression, at: Location): AST.Expression {
+    if pre == null { return post }
+    val args = new ArrayList[AST.Expression]()
+    args.add(pre as AST.Expression)
+    val old = new AST.UnqualifiedMethodCall(at, "old", AST::listOf(args), AST::emptyList())
+    return new AST.LogicalOr(at, new AST.Not(at, old), post)
+  }
+}
+
+/**
+ * A contract clause as the short source text a reader recognises, for the message of a
+ * run-time guard and for the `@onion.Contract` a compiled method carries. Only the forms
+ * contracts are written in are covered; any other form is shown as `...`.
+ */
+final class ClauseText {
+public:
+  static def of(e: AST.Expression): String {
+    select e {
+      case n is AST.Id: return n.name()
+      case n is AST.UnqualifiedFieldReference: return n.name()
+      case n is AST.IntegerLiteral: return "" + n.value()
+      case n is AST.CurrentInstance: return "this"
+      case n is AST.BooleanLiteral: return if n.value() { "true" } else { "false" }
+      case n is AST.StringLiteral: return "\"" + n.value() + "\""
+      case n is AST.Not: return "!" + wrap(n.term())
+      case n is AST.Negate: return "-" + wrap(n.term())
+      case n is AST.Indexing: return wrap(n.lhs()) + "[" + of(n.rhs()) + "]"
+      case n is AST.BinaryExpression: return wrap(n.lhs()) + " " + n.symbol() + " " + wrap(n.rhs())
+      case n is AST.UnqualifiedMethodCall: return n.name() + arguments(n.args())
+      case n is AST.NullLiteral: return "null"
+      case n is AST.MethodCall:
+        if !n.typeArgs().isEmpty() { return "..." }
+        return (if n.target() == null { "" } else { wrap(n.target()) + "." }) + n.name() + arguments(n.args())
+      case n is AST.StaticMethodCall:
+        if !n.typeArgs().isEmpty() || n.typeRef() == null { return "..." }
+        val desc: Object = n.typeRef().desc()
+        if !(desc is AST.ReferenceType) { return "..." }
+        return (desc as AST.ReferenceType).name() + "::" + n.name() + arguments(n.args())
+      case n is AST.MemberSelection:
+        return (if n.target() == null { "" } else { of(n.target()) + "." }) + n.name()
+      else:
+        return "..."
+    }
+  }
+
+  /** The expression a stored clause reads back as, or null when it does not parse as one. */
+  static def read(text: String): AST.Expression? {
+    try {
+      val unit = OnionParser::parse("val __contract = " + text + "\n")
+      foreach top in Glue::list(unit.toplevels()) {
+        if top is AST.LocalVariableDeclaration {
+          val local = top as AST.LocalVariableDeclaration
+          if local.name() == "__contract" && local.init() != null { return local.init() }
+        }
+      }
+      return null
+    } catch e: Throwable {
+      return null
+    }
+  }
+
+private:
+  /** Parenthesise an operand that is itself an operation, so the text keeps its meaning. */
+  static def wrap(e: AST.Expression): String =
+    if e is AST.BinaryExpression { "(" + of(e) + ")" } else { of(e) }
+
+  static def arguments(args: SList[AST.Expression]): String {
+    val out = new StringBuilder("(")
+    var first = true
+    foreach arg in Glue::list(args) {
+      if !first { out.append(", ") }
+      out.append(of(arg))
+      first = false
+    }
+    return out.append(")").toString()
+  }
+}
+
+/**
+ * Bit-vector arithmetic as a circuit of gates, turned into clauses by the Tseitin encoding.
+ * A word is `width` literals, least significant bit first; every operation wraps modulo
+ * 2^width as a JVM `int` does. One output per distinct gate: building `a AND b` twice
+ * returns the first output, so a comparison and a subtraction over the same words share
+ * their carry chain (#2748).
+ */
+final class Circuit {
+  var nextVar: Int = 1
+  val clauses: ArrayList[Int[]] = new ArrayList[Int[]]()
+  val andGates: HashMap[String, Int] = new HashMap[String, Int]()
+  val xorGates: HashMap[String, Int] = new HashMap[String, Int]()
+  var carryOut: Int = 0
+
+public:
+  val tru: Int
+  val fls: Int
+
+  def this {
+    val v = newVar()
+    clause1(v)
+    this.tru = v
+    this.fls = -v
+  }
+
+  def numVars(): Int = nextVar - 1
+  def allClauses(): ArrayList[Int[]] = clauses
+
+  def conj(a: Int, b: Int): Int {
+    if a == fls || b == fls { return fls }
+    if a == tru { return b }
+    if b == tru { return a }
+    if a == b { return a }
+    if a == -b { return fls }
+    val k = key(a, b)
+    val known = andGates.get(k)
+    if known != null { return known as Int }
+    val o = newVar()
+    clause2(-o, a)
+    clause2(-o, b)
+    clause3(o, -a, -b)
+    andGates.put(k, o)
+    return o
+  }
+
+  def disj(a: Int, b: Int): Int = -conj(-a, -b)
+
+  def xor(a: Int, b: Int): Int {
+    if a == fls { return b }
+    if b == fls { return a }
+    if a == tru { return -b }
+    if b == tru { return -a }
+    if a == b { return fls }
+    if a == -b { return tru }
+    // a XOR b = (-a) XOR (-b) = -((-a) XOR b): one gate for each pair of variables.
+    val flip = (a < 0) != (b < 0)
+    val x = Math::abs(a)
+    val y = Math::abs(b)
+    val k = key(x, y)
+    val known = xorGates.get(k)
+    var o = 0
+    if known != null {
+      o = known as Int
+    } else {
+      o = newVar()
+      clause3(-o, x, y)
+      clause3(-o, -x, -y)
+      clause3(o, -x, y)
+      clause3(o, x, -y)
+      xorGates.put(k, o)
+    }
+    return if flip { -o } else { o }
+  }
+
+  def ite(c: Int, t: Int, e: Int): Int {
+    val left = conj(c, t)
+    val right = conj(-c, e)
+    return disj(left, right)
+  }
+
+  def fresh(width: Int): Int[] {
+    val w = new Int[width]
+    for var i: Int = 0; i < width; i++ { w[i] = newVar() }
+    return w
+  }
+
+  def constant(width: Int, value: Long): Int[] {
+    val w = new Int[width]
+    for var i: Int = 0; i < width; i++ { w[i] = if ((value >>> i) & 1L) == 1L { tru } else { fls } }
+    return w
+  }
+
+  def bitNot(a: Int[]): Int[] {
+    val w = new Int[a.length]
+    for var i: Int = 0; i < a.length; i++ { w[i] = -a[i] }
+    return w
+  }
+
+  def add(a: Int[], b: Int[]): Int[] = addCarry(a, b, fls)
+  def sub(a: Int[], b: Int[]): Int[] = addCarry(a, bitNot(b), tru)
+  def neg(a: Int[]): Int[] = sub(constant(a.length, 0L), a)
+
+  def mul(a: Int[], b: Int[]): Int[] {
+    val w = a.length
+    var acc = constant(w, 0L)
+    for var i: Int = 0; i < w; i++ {
+      val shifted = new Int[w]
+      for var j: Int = 0; j < w; j++ { shifted[j] = if j < i { fls } else { a[j - i] } }
+      val masked = new Int[w]
+      for var j: Int = 0; j < w; j++ { masked[j] = conj(shifted[j], b[i]) }
+      acc = add(acc, masked)
+    }
+    return acc
+  }
+
+  def eq(a: Int[], b: Int[]): Int {
+    var acc = tru
+    for var i: Int = 0; i < a.length; i++ {
+      val differ = xor(a[i], b[i])
+      acc = conj(acc, -differ)
+    }
+    return acc
+  }
+
+  /** Unsigned `a < b`: the borrow out of `a - b`. */
+  def ult(a: Int[], b: Int[]): Int {
+    addCarry(a, bitNot(b), tru)
+    return -carryOut
+  }
+
+  /** Signed `a < b`: flip the sign bits and compare unsigned. */
+  def slt(a: Int[], b: Int[]): Int {
+    val w = a.length
+    val a2 = java.util.Arrays::copyOf(a, w)
+    a2[w - 1] = -a[w - 1]
+    val b2 = java.util.Arrays::copyOf(b, w)
+    b2[w - 1] = -b[w - 1]
+    return ult(a2, b2)
+  }
+
+  def mux(c: Int, t: Int[], e: Int[]): Int[] {
+    val w = new Int[t.length]
+    for var i: Int = 0; i < t.length; i++ { w[i] = ite(c, t[i], e[i]) }
+    return w
+  }
+
+  def assertTrue(lit: Int): void { clause1(lit) }
+
+  /** The unsigned value of `w` in `model`. */
+  def valueOf(model: Boolean[], w: Int[]): Long {
+    var acc = 0L
+    for var i: Int = 0; i < w.length; i++ {
+      val l = w[i]
+      val bit = if l > 0 { model[l] } else { !model[-l] }
+      if bit { acc = acc | (1L << i) }
+    }
+    return acc
+  }
+
+private:
+  def newVar(): Int {
+    val v = nextVar
+    nextVar = nextVar + 1
+    return v
+  }
+
+  def key(a: Int, b: Int): String = if a < b { a + "," + b } else { b + "," + a }
+
+  def clause1(a: Int): void {
+    val c = new Int[1]
+    c[0] = a
+    clauses.add(c)
+  }
+  def clause2(a: Int, b: Int): void {
+    val c = new Int[2]
+    c[0] = a
+    c[1] = b
+    clauses.add(c)
+  }
+  def clause3(a: Int, b: Int, c: Int): void {
+    val cl = new Int[3]
+    cl[0] = a
+    cl[1] = b
+    cl[2] = c
+    clauses.add(cl)
+  }
+
+  /** Sum of `a + b + carryIn`; the carry out is left in `carryOut`. */
+  def addCarry(a: Int[], b: Int[], carryIn: Int): Int[] {
+    var carry = carryIn
+    val out = new Int[a.length]
+    for var i: Int = 0; i < a.length; i++ {
+      val s = xor(xor(a[i], b[i]), carry)
+      val both = conj(a[i], b[i])
+      val through = conj(carry, xor(a[i], b[i]))
+      carry = disj(both, through)
+      out[i] = s
+    }
+    carryOut = carry
+    return out
+  }
+}
+
+/**
+ * One question put to the solver about one method: the body is run on symbolic words, and
+ * the solver is asked whether the invariants and the `requires` can hold before while the
+ * clause fails after. Anything the encoding does not understand (a loop, a call without a
+ * contract, a non-Int local) makes the answer "unsupported", never a guess.
+ */
+final class ProofRun {
+  static val W: Int = 32
+
+  val method: AST.MethodDeclaration
+  val field: String
+  val op: String
+  val intFields: java.util.Set[String]
+  val invariants: java.util.List[AST.Expression]
+  val callees: java.util.Map[String, AST.MethodDeclaration]
+  val external: java.util.Map[String, java.util.Map[String, HistoryProver.Callee]]
+  val checkObligations: Boolean
+  val bb: Circuit = new Circuit()
+  /** Conditions the solver may assume (a callee's `ensures`) and must establish (its `requires`). */
+  val assumed: ArrayList[Int] = new ArrayList[Int]()
+  val obligations: ArrayList[Int] = new ArrayList[Int]()
+  /** The value of a trailing `return e`, once seen: what an `ensures` calls `result`. */
+  var returned: Int[]? = null
+
+public:
+  static def unsupported(): ProofResult = new ProofResult(ProofResult::Unsupported(), null)
+  static def proved(): ProofResult = new ProofResult(ProofResult::Proved(), null)
+
+  def this(method: AST.MethodDeclaration, field: String, op: String, intFields: java.util.Set[String],
+           invariants: java.util.List[AST.Expression], callees: java.util.Map[String, AST.MethodDeclaration],
+           external: java.util.Map[String, java.util.Map[String, HistoryProver.Callee]], checkObligations: Boolean) {
+    this.method = method
+    this.field = field
+    this.op = op
+    this.intFields = intFields
+    this.invariants = invariants
+    this.callees = callees
+    this.external = external
+    this.checkObligations = checkObligations
+  }
+
+  def run(): ProofResult {
+    val args = Glue::list(method.args())
+    // A non-Int parameter may be read, so it is refused, unless it is the receiver of a call whose
+    // contract a built module gave us: it is not in the environment, so reading it as a value
+    // still ends in "unsupported".
+    foreach a in args {
+      if !isInt(a.typeRef()) && !isBuiltReceiver(a) { return unsupported() }
+    }
+    if shadowsField() { return unsupported() }
+    val pre = initial()
+    val assumptions = conditions(pre)
+    if assumptions == null { return unsupported() }
+    val post = exec(Glue::list(method.block().elements()), pre, true)
+    if post == null { return unsupported() }
+    val before = pre.get(field)
+    val after = (post as ProverEnv).get(field)
+    var holds = 0
+    if op == ">=" { holds = -bb.slt(after, before) }
+    else if op == "<=" { holds = -bb.slt(before, after) }
+    else { holds = bb.eq(after, before) }
+    val lits = assumptions as ArrayList[Int]
+    foreach lit in lits { bb.assertTrue(lit) }
+    foreach lit in assumed { bb.assertTrue(lit) }
+    if checkObligations {
+      // Can a callee's `requires` fail at a call, given the invariants, the caller's `requires`
+      // and the callees' `ensures`? If so the call is not understood: unsupported, never a guess.
+      if obligations.isEmpty() { return proved() }
+      var any = -obligations.get(0)
+      for var i: Int = 1; i < obligations.size(); i++ { any = bb.disj(any, -obligations.get(i)) }
+      bb.assertTrue(any)
+      val solver = solve()
+      if solver.run() == SatSolver::UNSATISFIABLE { return checkedProof(solver) }
+      return unsupported()
+    }
+    bb.assertTrue(-holds)
+    return answer(pre)
+  }
+
+  /** The body is run symbolically; `result` is the value of its trailing `return`. `aliases` maps a name the clauses use (an overridden method's parameter) to this method's own. */
+  def runEnsures(ensures: java.util.List[AST.Expression], aliases: java.util.Map[String, String]): ProofResult {
+    foreach a in Glue::list(method.args()) {
+      if !isInt(a.typeRef()) { return unsupported() }
+    }
+    if shadowsField() { return unsupported() }
+    val own = initial()
+    // The clauses name the overridden method's parameters; the body must not: a field of the same
+    // name stays a field there (#3134). So the aliases apply to the clauses' view only.
+    val pre = viewed(own, aliases)
+    val assumptions = conditions(pre)
+    if assumptions == null { return unsupported() }
+    val post = exec(Glue::list(method.block().elements()), own, true)
+    if post == null { return unsupported() }
+    if returned == null { return unsupported() }
+    // `old(e)` is e at entry, so it is read from `pre`; a bare name is read from `post`.
+    val postView = viewed(post as ProverEnv, aliases).bind("result", returned as Int[])
+    val goals = new ArrayList[Int]()
+    var missing = false
+    foreach e in ensures {
+      val g = condPost(e, pre, postView)
+      if g == 0 { missing = true } else { goals.add(g) }
+    }
+    if missing { return unsupported() }
+    val lits = assumptions as ArrayList[Int]
+    foreach lit in lits { bb.assertTrue(lit) }
+    foreach lit in assumed { bb.assertTrue(lit) }
+    var any = -goals.get(0)
+    for var i: Int = 1; i < goals.size(); i++ { any = bb.disj(any, -goals.get(i)) }
+    bb.assertTrue(any)
+    return answer(own)
+  }
+
+private:
+  def solve(): SatSolver = new SatSolver(bb.numVars(), bb.allClauses(), 5000)
+
+  def checkedProof(solver: SatSolver): ProofResult =
+    if RupCheck::check(bb.numVars(), bb.allClauses(), solver.proof()) { proved() } else { unsupported() }
+
+  /** Proved, a counterexample read from the model over the names of `env`, or unsupported. */
+  def answer(env: ProverEnv): ProofResult {
+    val solver = solve()
+    val outcome = solver.run()
+    if outcome == SatSolver::UNSATISFIABLE { return checkedProof(solver) }
+    if outcome == SatSolver::SATISFIABLE {
+      val model = solver.model()
+      val before = new LinkedHashMap[String, JInteger]()
+      foreach name in env.names() { before.put(name, JInteger::valueOf(bb.valueOf(model, env.get(name)) as Int)) }
+      return new ProofResult(ProofResult::Counterexample(), before)
+    }
+    return unsupported()
+  }
+
+  /** Each field and Int parameter bound to a fresh word, fields first. */
+  def initial(): ProverEnv {
+    var env = ProverEnv::empty()
+    foreach name in intFields { env = env.bind(name, bb.fresh(W)) }
+    foreach a in Glue::list(method.args()) {
+      if isInt(a.typeRef()) { env = env.bind(a.name(), bb.fresh(W)) }
+    }
+    return env
+  }
+
+  /** The invariants and the method's `requires` as literals over `pre`, or null when one is not understood. Every one is encoded, as the stand-in does. */
+  def conditions(pre: ProverEnv): ArrayList[Int]? {
+    val lits = new ArrayList[Int]()
+    var missing = false
+    foreach e in invariants {
+      val c = cond(e, pre)
+      if c == 0 { missing = true } else { lits.add(c) }
+    }
+    foreach e in Glue::list(method.`requires`()) {
+      val c = cond(e, pre)
+      if c == 0 { missing = true } else { lits.add(c) }
+    }
+    return if missing { null } else { lits }
+  }
+
+  def viewed(env: ProverEnv, aliases: java.util.Map[String, String]): ProverEnv {
+    var out = env
+    foreach entry in aliases.entrySet() {
+      if env.has(entry.getValue()) { out = out.bind(entry.getKey(), env.get(entry.getValue())) }
+    }
+    return out
+  }
+
+  /** A post-state condition: `old(e)` reads `pre`, everything else reads `post`; 0 when not understood. */
+  def condPost(e: AST.Expression, pre: ProverEnv, post: ProverEnv): Int {
+    select e {
+      case n is AST.LogicalAnd:
+        val a = condPost(n.lhs(), pre, post)
+        if a == 0 { return 0 }
+        val b = condPost(n.rhs(), pre, post)
+        return if b == 0 { 0 } else { bb.conj(a, b) }
+      case n is AST.LogicalOr:
+        val a = condPost(n.lhs(), pre, post)
+        if a == 0 { return 0 }
+        val b = condPost(n.rhs(), pre, post)
+        return if b == 0 { 0 } else { bb.disj(a, b) }
+      case n is AST.Not:
+        return -condPost(n.term(), pre, post)
+      case n is AST.UnqualifiedMethodCall:
+        // `old(c)` of a whole condition: c read entirely at entry
+        if n.name() == "old" && n.args().size() == 1 { return cond(n.args().head(), pre) }
+        return 0
+      case n is AST.BinaryExpression:
+        if !isCmp(n) { return 0 }
+        val a = exprPost(n.lhs(), pre, post)
+        if a == null { return 0 }
+        val b = exprPost(n.rhs(), pre, post)
+        if b == null { return 0 }
+        return compare(n, a as Int[], b as Int[])
+      else:
+        return 0
+    }
+  }
+
+  def isCmp(c: AST.BinaryExpression): Boolean =
+    c is AST.LessThan || c is AST.GreaterThan || c is AST.LessOrEqual || c is AST.GreaterOrEqual ||
+      c is AST.Equal || c is AST.NotEqual
+
+  def compare(c: AST.BinaryExpression, a: Int[], b: Int[]): Int {
+    if c is AST.LessThan { return bb.slt(a, b) }
+    if c is AST.GreaterThan { return bb.slt(b, a) }
+    if c is AST.LessOrEqual { return -bb.slt(b, a) }
+    if c is AST.GreaterOrEqual { return -bb.slt(a, b) }
+    if c is AST.Equal { return bb.eq(a, b) }
+    return -bb.eq(a, b)
+  }
+
+  def exprPost(e: AST.Expression, pre: ProverEnv, post: ProverEnv): Int[]? {
+    if e is AST.UnqualifiedMethodCall {
+      val call = e as AST.UnqualifiedMethodCall
+      if call.name() == "old" && call.args().size() == 1 { return expr(call.args().head(), pre) }
+      return expr(e, post)
+    }
+    if e is AST.Addition || e is AST.Subtraction || e is AST.Multiplication {
+      val b = e as AST.BinaryExpression
+      val l = exprPost(b.lhs(), pre, post)
+      if l == null { return null }
+      val r = exprPost(b.rhs(), pre, post)
+      if r == null { return null }
+      return arith(b, l as Int[], r as Int[])
+    }
+    if e is AST.Negate {
+      val t = exprPost((e as AST.Negate).term(), pre, post)
+      return if t == null { null } else { bb.neg(t as Int[]) }
+    }
+    return expr(e, post)
+  }
+
+  def arith(b: AST.BinaryExpression, l: Int[], r: Int[]): Int[] {
+    if b is AST.Addition { return bb.add(l, r) }
+    if b is AST.Subtraction { return bb.sub(l, r) }
+    return bb.mul(l, r)
+  }
+
+  /**
+   * Fields and parameters share one name space here, so a parameter named like a field would
+   * make `this.n = n` read as a no-op (#2602). Such a method is refused, as a shadowing local is.
+   */
+  def shadowsField(): Boolean {
+    foreach a in Glue::list(method.args()) {
+      if intFields.contains(a.name()) { return true }
+    }
+    return false
+  }
+
+  /** A parameter of a type some built module gave a contract for: only its methods are ever called. */
+  def isBuiltReceiver(a: AST.Argument): Boolean {
+    val name = referenceName(a.typeRef())
+    return name != null && external.containsKey(name)
+  }
+
+  def referenceName(t: AST.TypeNode?): String? {
+    if t == null { return null }
+    val desc: Object = (t as AST.TypeNode).desc()
+    return if desc is AST.ReferenceType { (desc as AST.ReferenceType).name() } else { null }
+  }
+
+  def isInt(t: AST.TypeNode?): Boolean {
+    if t == null { return false }
+    val desc: Object = (t as AST.TypeNode).desc()
+    return desc is AST.PrimitiveType && (desc as AST.PrimitiveType).kind() === AST::K_INT()
+  }
+
+  // ---- statements ------------------------------------------------------------------------
+
+  /**
+   * `top` is true only for the method's own block: a `return` ends the method only there. One
+   * inside an `if` branch would skip the rest of the body on that path, which the encoding does
+   * not model, so it is refused (#2602).
+   */
+  def exec(elements: java.util.List[AST.BlockElement], env: ProverEnv, top: Boolean): ProverEnv? {
+    var current = env
+    val count = elements.size()
+    for var i: Int = 0; i < count; i++ {
+      val next = step(elements.get(i), current, top && i == count - 1)
+      if next == null { return null }
+      current = next as ProverEnv
+    }
+    return current
+  }
+
+  def step(el: AST.BlockElement, env: ProverEnv, last: Boolean): ProverEnv? {
+    select el {
+      // A local of Int type: a fresh name bound to the symbolic value. A name that is already a
+      // field or parameter would shadow it, which the encoding does not track, so it is refused.
+      case n is AST.LocalVariableDeclaration:
+        if n.init() == null || !(n.typeRef() == null || isInt(n.typeRef())) { return null }
+        if env.has(n.name()) { return null }
+        val w = expr(n.init(), env)
+        return if w == null { null } else { env.bind(n.name(), w as Int[]) }
+      // A `return` as the last statement ends the body; the value must be one the encoder models.
+      case n is AST.ReturnExpression:
+        if !last { return null }
+        if n.result() == null { return env }
+        val w = expr(n.result(), env)
+        if w == null { return null }
+        returned = w
+        return env
+      case n is AST.Assignment:
+        val target = name(n.lhs())
+        if target == null || !env.has(target as String) { return null }
+        val w = expr(n.rhs(), env)
+        return if w == null { null } else { env.bind(target as String, w as Int[]) }
+      case n is AST.AdditionAssignment:
+        return update(n.lhs(), env, 0, n.rhs())
+      case n is AST.SubtractionAssignment:
+        return update(n.lhs(), env, 1, n.rhs())
+      case n is AST.MultiplicationAssignment:
+        return update(n.lhs(), env, 2, n.rhs())
+      case n is AST.PostIncrement:
+        return update(n.term(), env, 0, new AST.IntegerLiteral(null, 1, false))
+      case n is AST.PostDecrement:
+        return update(n.term(), env, 1, new AST.IntegerLiteral(null, 1, false))
+      case n is AST.IfExpression:
+        val cl = cond(n.condition(), env)
+        if cl == 0 { return null }
+        val t = exec(Glue::list(n.thenBlock().elements()), env, false)
+        if t == null { return null }
+        var e: ProverEnv? = env
+        if n.elseBlock() != null { e = exec(Glue::list(n.elseBlock().elements()), env, false) }
+        if e == null { return null }
+        val thenEnv = t as ProverEnv
+        val elseEnv = e as ProverEnv
+        var merged = ProverEnv::empty()
+        foreach k in env.names() { merged = merged.bind(k, bb.mux(cl, thenEnv.get(k), elseEnv.get(k))) }
+        return merged
+      else:
+        return null
+    }
+  }
+
+  /** `lhs op= rhs`: 0 adds, 1 subtracts, 2 multiplies. */
+  def update(lhs: AST.Expression, env: ProverEnv, op: Int, rhs: AST.Expression): ProverEnv? {
+    val target = name(lhs)
+    if target == null || !env.has(target as String) { return null }
+    val r = expr(rhs, env)
+    if r == null { return null }
+    val current = env.get(target as String)
+    val value = if op == 0 { bb.add(current, r as Int[]) } else if op == 1 { bb.sub(current, r as Int[]) } else { bb.mul(current, r as Int[]) }
+    return env.bind(target as String, value)
+  }
+
+  // ---- expressions -----------------------------------------------------------------------
+
+  def name(e: AST.Expression): String? {
+    if e is AST.Id { return (e as AST.Id).name() }
+    if e is AST.UnqualifiedFieldReference { return (e as AST.UnqualifiedFieldReference).name() }
+    if e is AST.MemberSelection {
+      val m = e as AST.MemberSelection
+      if m.target() is AST.CurrentInstance { return m.name() }
+    }
+    return null
+  }
+
+  def expr(e: AST.Expression, env: ProverEnv): Int[]? {
+    if e is AST.IntegerLiteral { return bb.constant(W, (e as AST.IntegerLiteral).value() as Long) }
+    if e is AST.Addition || e is AST.Subtraction || e is AST.Multiplication {
+      val b = e as AST.BinaryExpression
+      val l = expr(b.lhs(), env)
+      if l == null { return null }
+      val r = expr(b.rhs(), env)
+      if r == null { return null }
+      return arith(b, l as Int[], r as Int[])
+    }
+    if e is AST.Negate {
+      val t = expr((e as AST.Negate).term(), env)
+      return if t == null { null } else { bb.neg(t as Int[]) }
+    }
+    if e is AST.UnqualifiedMethodCall {
+      val c = e as AST.UnqualifiedMethodCall
+      return call(c.name(), Glue::list(c.args()), env)
+    }
+    if e is AST.MethodCall {
+      val c = e as AST.MethodCall
+      if c.target() is AST.Id { return memberCall((c.target() as AST.Id).name(), c.name(), Glue::list(c.args()), env) }
+    }
+    val n = name(e)
+    if n == null { return null }
+    return env.get(n as String)
+  }
+
+  /** Every argument encoded, in order; null when one is not understood. */
+  def actuals(args: java.util.List[AST.Expression], env: ProverEnv): ArrayList[Int[]]? {
+    val out = new ArrayList[Int[]]()
+    var missing = false
+    foreach arg in args {
+      val w = expr(arg, env)
+      if w == null { missing = true } else { out.add(w as Int[]) }
+    }
+    return if missing { null } else { out }
+  }
+
+  /**
+   * A call to a pure, contract-bearing `Int` method of the class. The result is a fresh word;
+   * the callee's `requires` become obligations and its `ensures` become assumptions, both over
+   * the actual arguments. Nothing else about the callee is used, so nothing is guessed.
+   */
+  def call(callee: String, args: java.util.List[AST.Expression], env: ProverEnv): Int[]? {
+    val found = callees.get(callee)
+    if found == null { return null }
+    val m = found as AST.MethodDeclaration
+    val params = Glue::list(m.args())
+    if params.size() != args.size() || !isInt(m.returnType()) { return null }
+    foreach a in params {
+      if !isInt(a.typeRef()) { return null }
+    }
+    if m.`ensures`().isEmpty() || !readsNoField(m) { return null }
+    val values = actuals(args, env)
+    if values == null { return null }
+    val names = new ArrayList[String]()
+    foreach a in params { names.add(a.name()) }
+    return contracted(names, values as ArrayList[Int[]], Glue::list(m.`requires`()), Glue::list(m.`ensures`()))
+  }
+
+  /**
+   * `s.step(k)` where `s` is a parameter whose declared type has a contract from a module built
+   * earlier. The receiver is another object, so the call cannot touch this object's fields, unless
+   * `s` is of this very class (it could then be this object): that case is not modelled.
+   */
+  def memberCall(receiver: String, callee: String, args: java.util.List[AST.Expression], env: ProverEnv): Int[]? {
+    var param: AST.Argument? = null
+    foreach a in Glue::list(method.args()) {
+      if param == null && a.name() == receiver { param = a }
+    }
+    if param == null { return null }
+    val typeName = referenceName((param as AST.Argument).typeRef())
+    if typeName == null { return null }
+    val methods = external.get(typeName)
+    if methods == null { return null }
+    val found = (methods as java.util.Map[String, HistoryProver.Callee]).get(callee)
+    if found == null { return null }
+    val c = found as HistoryProver.Callee
+    val names = Glue::list(c.params())
+    if names.size() != args.size() { return null }
+    val values = actuals(args, env)
+    if values == null { return null }
+    return contracted(names, values as ArrayList[Int[]], Glue::list(c.`requires`()), Glue::list(c.`ensures`()))
+  }
+
+  /** A fresh result; the callee's scope binds its parameters to the actuals and `result` to that word. */
+  def contracted(names: java.util.List[String], values: ArrayList[Int[]], requires: java.util.List[AST.Expression],
+                 ensures: java.util.List[AST.Expression]): Int[] {
+    val result = bb.fresh(W)
+    var scope = ProverEnv::empty()
+    val count = Math::min(names.size(), values.size())
+    for var i: Int = 0; i < count; i++ { scope = scope.bind(names.get(i), values.get(i)) }
+    scope = scope.bind("result", result)
+    foreach r in requires {
+      val c = cond(r, scope)
+      if c != 0 { obligations.add(c) }
+    }
+    foreach e in ensures {
+      val c = cond(e, scope)
+      if c != 0 { assumed.add(c) }
+    }
+    return result
+  }
+
+  /** The callee's body must not touch the object: no field is read or written. */
+  def readsNoField(m: AST.MethodDeclaration): Boolean {
+    if m.block() == null { return false }
+    foreach f in intFields {
+      if mentions(m.block(), f) { return false }
+    }
+    return true
+  }
+
+  def mentions(n: AST.Node, field: String): Boolean {
+    val search = new FieldMention(field)
+    search.visit(n)
+    return search.found
+  }
+
+  def cond(e: AST.Expression, env: ProverEnv): Int {
+    select e {
+      case n is AST.BooleanLiteral:
+        return if n.value() { bb.tru } else { bb.fls }
+      case n is AST.LogicalAnd:
+        val a = cond(n.lhs(), env)
+        if a == 0 { return 0 }
+        val b = cond(n.rhs(), env)
+        return if b == 0 { 0 } else { bb.conj(a, b) }
+      case n is AST.LogicalOr:
+        val a = cond(n.lhs(), env)
+        if a == 0 { return 0 }
+        val b = cond(n.rhs(), env)
+        return if b == 0 { 0 } else { bb.disj(a, b) }
+      case n is AST.Not:
+        return -cond(n.term(), env)
+      case n is AST.BinaryExpression:
+        if !isCmp(n) { return 0 }
+        val a = expr(n.lhs(), env)
+        if a == null { return 0 }
+        val b = expr(n.rhs(), env)
+        if b == null { return 0 }
+        return compare(n, a as Int[], b as Int[])
+      else:
+        return 0
+    }
+  }
+}
+
+/** Whether a node names a field: `n`, or `this.n`. A walk over the whole tree, closures included. */
+final class FieldMention conforms NodeVisitor {
+  val field: String
+  val scans: OnionAstScans = new OnionAstScans()
+public:
+  var found: Boolean = false
+
+  def this(field: String) {
+    this.field = field
+  }
+
+  def visit(x: AST.Node): void {
+    if x is AST.Id && (x as AST.Id).name() == field { found = true }
+    else if x is AST.UnqualifiedFieldReference && (x as AST.UnqualifiedFieldReference).name() == field { found = true }
+    else if x is AST.MemberSelection {
+      val m = x as AST.MemberSelection
+      if m.target() is AST.CurrentInstance && m.name() == field { found = true }
+    }
+    if !found { scans.visitChildren(x, this) }
+  }
+}

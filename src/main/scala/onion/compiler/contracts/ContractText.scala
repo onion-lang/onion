@@ -14,13 +14,27 @@ import onion.compiler.parser.OnionParser
 object ContractText {
   /** The text of `e`, or none when it would not read back as the same expression. */
   def write(e: AST.Expression): Option[String] = {
-    val text = ExpressionText.of(e)
+    val logic = ContractLogic.inOnion
+    if (logic == null) standInWrite(e)
+    else ContractLogic.checked(Option(logic.write(e)), standInWrite(e), "a stored clause")
+  }
+
+  /** The Scala stand-in for the Onion code ([[ContractLogic]]). */
+  def standInWrite(e: AST.Expression): Option[String] = {
+    val text = ExpressionText.standIn(e)
     if (text.contains("...")) None
-    else read(text).filter(same(_, e)).map(_ => text)
+    else standInRead(text).filter(same(_, e)).map(_ => text)
   }
 
   /** The expression a stored clause reads back as, or none when it does not parse as one. */
-  def read(text: String): Option[AST.Expression] =
+  def read(text: String): Option[AST.Expression] = {
+    val logic = ContractLogic.inOnion
+    if (logic == null) standInRead(text)
+    else ContractLogic.checked(Option(logic.read(text)), standInRead(text), "a clause read back")
+  }
+
+  /** The Scala stand-in for the Onion code ([[ContractLogic]]). */
+  def standInRead(text: String): Option[AST.Expression] =
     try {
       val unit = OnionParser.parse("val __contract = " + text + "\n")
       unit.toplevels.collectFirst {
@@ -29,7 +43,7 @@ object ContractText {
     } catch { case _: Throwable => None }
 
   /** Two clauses are the same when they print the same: the text is the contract's identity. */
-  private def same(a: AST.Expression, b: AST.Expression): Boolean = ExpressionText.of(a) == ExpressionText.of(b)
+  private def same(a: AST.Expression, b: AST.Expression): Boolean = ExpressionText.standIn(a) == ExpressionText.standIn(b)
 }
 
 /** The clauses a compiled method carries, as expressions (RFC #2557). */

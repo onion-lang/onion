@@ -1,0 +1,216 @@
+module onion.tools.daemon
+
+import {
+  java.io.ByteArrayOutputStream
+  java.io.DataInputStream
+  java.io.DataOutputStream
+  java.io.PrintStream
+  java.net.StandardProtocolFamily
+  java.net.UnixDomainSocketAddress
+  java.nio.channels.Channels
+  java.nio.channels.ClosedChannelException
+  java.nio.channels.ServerSocketChannel
+  java.nio.channels.SocketChannel
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+  java.nio.file.attribute.PosixFilePermissions
+  java.util.concurrent.atomic.AtomicBoolean
+  java.util.concurrent.atomic.AtomicLong
+  java.util.concurrent.atomic.AtomicReference
+}
+
+/**
+ * What the daemon runs for a request: an `onionc` command line, or the compile half of an
+ * `onion` script run. The compiler's side implements it (`onion.tools.daemon.CompilerWork`);
+ * output goes to `System.out`/`System.err`, which the daemon captures per request.
+ */
+interface DaemonWork {
+  /** Runs an `onionc` command line; returns its exit code. */
+  def compile(args: String[]): Int
+  /** Compiles an `onion` script command line: its exit code, and the classes to run when it is 0. */
+  def compileScript(args: String[]): ScriptOutcome
+}
+
+/** A script's compile: the exit code, and the classes to run (null when there is nothing to run). */
+record ScriptOutcome(exitCode: Int, bundle: ClassBundle?)
+
+/** The daemon's answer to `compile-script`: the response, and the bundle when there is something to run. */
+record ScriptCompile(response: DaemonResponse, bundle: ClassBundle?)
+
+/**
+ * The compile daemon: a resident JVM that runs `onionc` command lines sent to it over a
+ * Unix domain socket, so the JIT-compiled compiler and the shared class universe are reused
+ * across invocations instead of being rebuilt by a fresh JVM each time.
+ *
+ * One request at a time. Standard output and error are captured per request and sent back
+ * with the exit code; the daemon exits after `idleMillis` without a request, or on `stop`.
+ * The socket file lives in a directory only the user can read, and is removed on exit.
+ *
+ * Started on demand by `DaemonClient`; not meant to be run by hand, but
+ * `java -cp onion.jar onion.tools.daemon.OnionDaemon <socket-path> [idle-millis]` works.
+ */
+final class OnionDaemon {
+public:
+  static val DEFAULT_IDLE_MILLIS: Long = 30L * 60L * 1000L
+
+  static def main(args: String[]): void {
+    if args.length == 0 {
+      System::err.println("usage: OnionDaemon <socket-path> [idle-millis]")
+      System::exit(2)
+    }
+    val idle = if args.length > 1 { Long::parseLong(args[1]) } else { DEFAULT_IDLE_MILLIS }
+    serve(Path::of(args[0]), idle, compilerWork(), () -> { })
+    System::exit(0)
+  }
+
+  /** The compiler's implementation of the requests. */
+  static def compilerWork(): DaemonWork =
+    Class::forName("onion.tools.daemon.CompilerWork").getConstructor().newInstance() as DaemonWork
+
+  /** Serves until `stop` or `idleMillis` of inactivity. `ready` runs once the socket accepts connections. */
+  static def serve(socket: Path, idleMillis: Long, work: DaemonWork, ready: Runnable): void {
+    Files::createDirectories(socket.getParent())
+    restrictToOwner(socket.getParent())
+    Files::deleteIfExists(socket)
+    val server = ServerSocketChannel::open(StandardProtocolFamily::UNIX)
+    server.bind(UnixDomainSocketAddress::of(socket))
+    restrictToOwner(socket)
+    val lastActivity = new AtomicLong(System::currentTimeMillis())
+    val stopping = new AtomicBoolean(false)
+    val watchdog = new Thread(() -> {
+      try {
+        while !stopping.get() {
+          Thread::sleep(Math::min(idleMillis, 60000L))
+          if !stopping.get() && System::currentTimeMillis() - lastActivity.get() > idleMillis {
+            stopping.set(true)
+            // makes accept() throw, ending the loop below
+            server.close()
+          }
+        }
+      } catch e: InterruptedException {
+      }
+    }, "onion-daemon-idle")
+    watchdog.setDaemon(true)
+    watchdog.start()
+    ready.run()
+    try {
+      while !stopping.get() {
+        val channel: SocketChannel? = accept(server)
+        if channel == null {
+          stopping.set(true)
+        } else {
+          lastActivity.set(System::currentTimeMillis())
+          try {
+            if !handle(channel, work) { stopping.set(true) }
+          } catch e: Exception {
+          } finally {
+            try { channel.close() } catch e: Exception { }
+          }
+          lastActivity.set(System::currentTimeMillis())
+        }
+      }
+    } finally {
+      stopping.set(true)
+      try { server.close() } catch e: Exception { }
+      try { Files::deleteIfExists(socket) } catch e: Exception { }
+    }
+  }
+
+  /**
+   * The compile half of an `onion` script run: the classes come back to the client, which
+   * runs them. The bundle is null when there is nothing to run.
+   */
+  static synchronized def compileScript(work: DaemonWork, args: String[]): ScriptCompile {
+    val bundle = new AtomicReference[ClassBundle]()
+    val response = captured(() -> {
+      val outcome = work.compileScript(args)
+      val found: ClassBundle? = outcome.bundle()
+      if found != null { bundle.set(found) }
+      outcome.exitCode()
+    })
+    val result: ClassBundle? = bundle.get()
+    return new ScriptCompile(response, result)
+  }
+
+  /** Runs one `onionc` command line with its output captured. Serialized: the streams are process-wide. */
+  static def compile(work: DaemonWork, args: String[]): DaemonResponse = captured(() -> work.compile(args))
+
+private:
+  def this { }
+
+  static def accept(server: ServerSocketChannel): SocketChannel? {
+    try {
+      return server.accept()
+    } catch e: ClosedChannelException {
+      return null
+    }
+  }
+
+  /** Handles one connection; false when the client asked the daemon to stop. */
+  static def handle(channel: SocketChannel, work: DaemonWork): Boolean {
+    val in = new DataInputStream(Channels::newInputStream(channel))
+    val out = new DataOutputStream(Channels::newOutputStream(channel))
+    val request = DaemonProtocol::readRequest(in)
+    val command = request.command()
+    if command == "ping" {
+      DaemonProtocol::writeResponse(out, new DaemonResponse(0, "pong\n", ""))
+      return true
+    }
+    if command == "stop" {
+      DaemonProtocol::writeResponse(out, new DaemonResponse(0, "stopped\n", ""))
+      return false
+    }
+    if command == "compile" {
+      DaemonProtocol::writeResponse(out, compile(work, request.args()))
+      return true
+    }
+    if command == "compile-script" {
+      val result = compileScript(work, request.args())
+      DaemonProtocol::writeResponse(out, result.response())
+      val bundle: ClassBundle? = result.bundle()
+      if bundle != null { DaemonProtocol::writeBundle(out, bundle) }
+      return true
+    }
+    DaemonProtocol::writeResponse(out, new DaemonResponse(2, "", "unknown daemon command: " + command + "\n"))
+    return true
+  }
+
+  static synchronized def captured(body: () -> Int): DaemonResponse {
+    val outBytes = new ByteArrayOutputStream()
+    val errBytes = new ByteArrayOutputStream()
+    val outStream = new PrintStream(outBytes, true, StandardCharsets::UTF_8)
+    val errStream = new PrintStream(errBytes, true, StandardCharsets::UTF_8)
+    val previousOut = System::out
+    val previousErr = System::err
+    System::setOut(outStream)
+    System::setErr(errStream)
+    var code = -1
+    try {
+      code = body()
+    } catch e: Throwable {
+      if fatal(e) { throw e }
+      errStream.println("onion daemon: internal error: " + e)
+      code = -1
+    } finally {
+      System::setOut(previousOut)
+      System::setErr(previousErr)
+    }
+    outStream.flush()
+    errStream.flush()
+    return new DaemonResponse(code, outBytes.toString(StandardCharsets::UTF_8), errBytes.toString(StandardCharsets::UTF_8))
+  }
+
+  // What Scala's NonFatal lets through: a broken VM, a broken class path, an interrupt.
+  static def fatal(e: Throwable): Boolean =
+    e is VirtualMachineError || e is LinkageError || e is InterruptedException || e is ThreadDeath
+
+  static def restrictToOwner(path: Path): void {
+    try {
+      val perms = if Files::isDirectory(path) { "rwx------" } else { "rw-------" }
+      Files::setPosixFilePermissions(path, PosixFilePermissions::fromString(perms))
+    } catch e: Exception {
+      // not a POSIX file system (Windows): the user directory is private anyway
+    }
+  }
+}

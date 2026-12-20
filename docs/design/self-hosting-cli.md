@@ -23,6 +23,7 @@ These are stage 0 sources. The Scala versions are gone.
 | Command-line option parser | `onion/tools/option/CommandLineParser.on` | `CommandLineParser`, `OptionConfig`, `ParseSuccess`/`ParseFailure` (Java collections), `ValuedParam`/`NoValuedParam` |
 | Version string | `onion/tools/OnionVersion.on` | `OnionVersion.value` |
 | Runtime error report (`onion script.on`, `onion test`) | `onion/tools/RuntimeErrorReporter.on` | `render`; `firstUserFrame` and `sourceLine` return null for "none" |
+| Compile daemon (`ONION_DAEMON=1`) | `onion/tools/daemon/*.on` | `DaemonClient`, `OnionDaemon`, `DaemonProtocol`; the daemon runs requests through `CompilerWork` (Scala, loaded by name) |
 | Markdown example extractor (readiness checks) | `onion/tools/readiness/docs/MarkdownExampleExtractor.on` | `MarkdownExampleExtractor.extract`, `DocumentationDirectives.parse`; Java lists |
 
 Notes:
@@ -31,6 +32,9 @@ Notes:
   (`case Some(p: ValuedParam) => p.value()`), not by destructuring.
 - Example kinds are records (`CompileExample`, `RunExample`, `RejectExample(code)`,
   `FragmentExample(reason)`): the pinned release has no nested types in an interface.
+- The daemon cannot name the compiler (stage 0 sees only the release), so `OnionDaemon` loads
+  `onion.tools.daemon.CompilerWork` by name. That small Scala class runs `onionc` or the compile
+  half of `onion`, and converts classes to and from the wire records.
 - The runtime error report reads the `errorMessage` bundle itself, as the compiler's messages do.
 - `parseMode` returns null for a value it does not know; `unknownModeWarning` gives the warning.
 - Gotcha met: a function-typed parameter named like a static method of the same class

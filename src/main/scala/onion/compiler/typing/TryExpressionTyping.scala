@@ -11,14 +11,37 @@ import scala.util.boundary, boundary.break
  * Types `try` expressions (including try-with-resources and finally blocks)
  * and `synchronized` expressions.
  */
+/** `try` and `synchronized` typed. `OnionTryExpressions.on` implements it; [[TryExpressionTyping]] is its stand-in. */
+trait TryExpressions {
+  /** The typed expression; null when it fails (its error reported). */
+  def typeTry(node: AST.TryExpression, context: LocalContext, expected: Type): Term
+  def typeSynchronized(node: AST.SynchronizedExpression, context: LocalContext): Term
+}
+
+object TryExpressions {
+  private val chosen: Class[?] =
+    if (System.getProperty("onion.tryexpressions", "onion") == "scala") null
+    else
+      try Class.forName("onion.compiler.typing.OnionTryExpressions")
+      catch { case _: ClassNotFoundException => null }
+  def create(host: BodyHost): TryExpressions =
+    if (chosen == null) null
+    else chosen.getConstructor(classOf[BodyHost]).newInstance(host).asInstanceOf[TryExpressions]
+}
+
 final class TryExpressionTyping(
   private val typing: Typing,
   private val bodyContext: TypingBodyContext,
   private val body: TypingBodyPass,
   private val control: ControlExpressionTyping
 ) {
+  private val inOnion: TryExpressions = TryExpressions.create(new BodyHost(bodyContext, body))
 
-  def typeTryExpression(node: AST.TryExpression, context: LocalContext, expected: Type = null): Option[Term] = boundary {
+  def typeTryExpression(node: AST.TryExpression, context: LocalContext, expected: Type = null): Option[Term] =
+    if (inOnion != null && !StandIns.forced) Option(inOnion.typeTry(node, context, expected))
+    else standInTypeTryExpression(node, context, expected)
+
+  private def standInTypeTryExpression(node: AST.TryExpression, context: LocalContext, expected: Type): Option[Term] = boundary {
     // Thread the expected result type into the try body and each catch body so an
     // under-determined empty collection literal there (`try { [] } catch e { [1] }`)
     // target-types its element type from the expected type, mirroring if/else,
@@ -151,7 +174,11 @@ final class TryExpressionTyping(
     }
   }
 
-  def typeSynchronizedExpression(node: AST.SynchronizedExpression, context: LocalContext): Option[Term] = boundary {
+  def typeSynchronizedExpression(node: AST.SynchronizedExpression, context: LocalContext): Option[Term] =
+    if (inOnion != null && !StandIns.forced) Option(inOnion.typeSynchronized(node, context))
+    else standInTypeSynchronizedExpression(node, context)
+
+  private def standInTypeSynchronizedExpression(node: AST.SynchronizedExpression, context: LocalContext): Option[Term] = boundary {
     context.openScope {
       // Type the lock expression
       val lock = typed(node.condition, context).getOrElse(break(None))

@@ -582,3 +582,27 @@ with a reference, and of a type variable through its bound.
 
 One thing met: a `var` assigned in a loop is not narrowed by a later `== null` return, so
 the port casts where it reads it. Small enough to live with for now.
+
+## Typing: how a class sees its supertypes
+
+A class fixes the type arguments of what it extends: `class Names extends ArrayList[String]`
+is a `List[String]`. Collecting those views, and three things that read them, are written
+in Onion: `src/main/onion-late/onion/compiler/typing/OnionTypeViews.on`.
+
+- the interface that declares a lambda target's method (`UnaryOperator[String]` ->
+  `Function[String, String]`);
+- the type arguments of a class matched out of a scrutinee (`Some` out of an `Opt[Int]` is
+  a `Some[Int]`);
+- a method's argument types under a substitution.
+
+`-Donion.typeviews=scala` forces the Scala stand-ins (`AppliedTypeViews`,
+`FunctionalInterfaces`, `TypeSubst`).
+
+The views are still kept in a Scala map, one per class. The Onion code returns them in the
+order it meets them and Scala fills the map in that order, so it reads the same either way.
+
+| Check | Result |
+|---|---|
+| Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+No new gap.

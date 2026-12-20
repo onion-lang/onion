@@ -78,6 +78,33 @@ object TypeJoins {
   def inOnion: TypeJoins = if (chosen == null || StandIns.forced) null else chosen
 }
 
+/**
+ * How a class sees its supertypes, and what follows from it, as the compiler calls the
+ * versions written in Onion (`src/main/onion-late/onion/compiler/typing/OnionTypeViews.on`).
+ * [[AppliedTypeViews]], [[FunctionalInterfaces]] and [[TypeSubst]] delegate here and keep
+ * their Scala bodies as the stand-in; each method is documented there.
+ */
+trait TypeViews {
+  /** The views of a class, in the order they are met; a later one of the same class replaces an earlier one. */
+  def appliedViews(target: ClassType): Array[AppliedClassType]
+  def isPublicObjectMethod(m: Method): Boolean
+  def functionalView(target: ClassType): ClassType
+  def args(method: Method, classSubst: TypingGlue.Subst, methodSubst: TypingGlue.Subst): Array[Type]
+  def paramArgs(method: Method, classSubst: TypingGlue.Subst, methodSubst: TypingGlue.Subst): Array[Type]
+  def specializeFromScrutinee(matched: Type, scrutinee: Type): Type
+}
+
+object TypeViews {
+  private val chosen: TypeViews =
+    if (System.getProperty("onion.typeviews", "onion") == "scala") null
+    else
+      try Class.forName("onion.compiler.typing.OnionTypeViews").getConstructor().newInstance().asInstanceOf[TypeViews]
+      catch { case _: ClassNotFoundException => null }
+
+  /** The version written in Onion; null in the build step that compiles it, with `-Donion.typeviews=scala` and inside [[StandIns.run]]. */
+  def inOnion: TypeViews = if (chosen == null || StandIns.forced) null else chosen
+}
+
 object TypeRelationChecks {
   private val chosen: TypeRelationChecks =
     if (System.getProperty("onion.typerelations", "onion") == "scala") null
@@ -107,6 +134,13 @@ object TypingGlue {
   /** A report that says nothing: for a join that may fail silently. */
   val silent: JoinReport = (_, _) => ()
   def boxedType(table: ClassTable, primitive: BasicType): ClassType = Boxing.boxedType(table, primitive)
+  /** A class's views, one per class, in the order the compiler reads them; not cached. */
+  def viewsOf(target: ClassType): Array[AppliedClassType] =
+    AppliedTypeViews.collectAppliedViewsFrom(target).valuesIterator.toArray
+  def substitute(tp: Type, classSubst: Subst, methodSubst: Subst, defaultToBound: Boolean): Type =
+    TypeSubstitution.substituteType(tp, classSubst, methodSubst, defaultToBound)
+  /** A substitution has something for this name. */
+  def binds(subst: Subst, name: String): Boolean = subst.contains(name)
   type Subst = scala.collection.immutable.Map[String, Type]
   val noSubst: Subst = scala.collection.immutable.Map.empty
   /** What a substitution has for a type variable's name; null when it has nothing. */

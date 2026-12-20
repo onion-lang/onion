@@ -14,7 +14,12 @@ import onion.compiler.TypedAST.{AppliedClassType, ClassType, Method}
 private[compiler] object FunctionalInterfaces {
 
   /** `equals`/`hashCode`/`toString` redeclared abstract do not count (Java's rule, e.g. `Comparator.equals`). */
-  def isPublicObjectMethod(m: Method): Boolean = m.name match {
+  def isPublicObjectMethod(m: Method): Boolean = {
+    val inOnion = TypeViews.inOnion
+    if (inOnion != null) inOnion.isPublicObjectMethod(m) else standInIsPublicObjectMethod(m)
+  }
+
+  private def standInIsPublicObjectMethod(m: Method): Boolean = m.name match {
     case "equals" => m.arguments.length == 1 && m.arguments(0).name == "java.lang.Object"
     case "hashCode" | "toString" => m.arguments.isEmpty
     case _ => false
@@ -26,7 +31,7 @@ private[compiler] object FunctionalInterfaces {
   }
 
   private def declaredAbstracts(ct: ClassType): Seq[Method] =
-    rawOf(ct).methods.toSeq.filter(m => Modifier.isAbstract(m.modifier) && !isPublicObjectMethod(m))
+    rawOf(ct).methods.toSeq.filter(m => Modifier.isAbstract(m.modifier) && !standInIsPublicObjectMethod(m))
 
   /**
    * The type whose declared methods hold `target`'s functional method: `target` itself when it
@@ -36,6 +41,11 @@ private[compiler] object FunctionalInterfaces {
    * name exists, so callers keep their own handling of those cases.
    */
   def functionalView(target: ClassType): ClassType = {
+    val inOnion = TypeViews.inOnion
+    if (inOnion != null && target != null) inOnion.functionalView(target) else standInFunctionalView(target)
+  }
+
+  private def standInFunctionalView(target: ClassType): ClassType = {
     if (target == null || !rawOf(target).isInterface || declaredAbstracts(target).nonEmpty) target
     else {
       val views = AppliedTypeViews.collectAppliedViewsFrom(target)

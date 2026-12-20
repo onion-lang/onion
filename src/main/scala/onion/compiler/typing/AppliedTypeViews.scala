@@ -21,6 +21,15 @@ private[compiler] object AppliedTypeViews {
     else None
 
   def collectAppliedViewsFrom(target: ClassType): scala.collection.immutable.Map[ClassType, TypedAST.AppliedClassType] =
+    val inOnion = TypeViews.inOnion
+    if inOnion == null then standInCollectAppliedViewsFrom(target)
+    else
+      // Filled in the order the stand-in fills it, so the map reads in the same order.
+      val views = HashMap[ClassType, TypedAST.AppliedClassType]()
+      inOnion.appliedViews(target).foreach(view => views += view.raw -> view)
+      views.toMap
+
+  private def standInCollectAppliedViewsFrom(target: ClassType): scala.collection.immutable.Map[ClassType, TypedAST.AppliedClassType] =
     val views = HashMap[ClassType, TypedAST.AppliedClassType]()
     val visited = MutableSet[String]()
 

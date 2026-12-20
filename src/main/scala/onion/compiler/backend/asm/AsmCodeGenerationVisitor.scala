@@ -20,6 +20,9 @@ class AsmCodeGenerationVisitor(
   private val loops = new LoopContext
   private val controlFlow = new ControlFlowEmitter(gen, loops, localVars, asmType, visitTerm, visitStatement)
   private val termEmitter = new TermEmitter(gen, asmType, visitTerm)
+  // The emitter written in Onion for the terms that build or take apart a value; null where
+  // the Scala methods below (`standIn...`) do the work.
+  private val values: ValueEmitter = ValueEmitter.create(gen, t => visitTerm(t))
 
   // Track last emitted line to avoid duplicate visitLineNumber calls
   private var lastEmittedLine = -1
@@ -174,6 +177,9 @@ class AsmCodeGenerationVisitor(
     gen.arrayLength()
   
   override def visitRefArray(node: RefArray): Unit =
+    if values != null then values.emitRefArray(node) else standInRefArray(node)
+
+  private def standInRefArray(node: RefArray): Unit =
     if TermContainsTry.contains(node.index) then
       // See visitSetArray: the target can't stay live on the operand stack
       // across an index expression that runs its own try/catch, since the
@@ -197,6 +203,9 @@ class AsmCodeGenerationVisitor(
    * otherwise leave the value on the stack.
    */
   override def visitNonNullAssert(node: NonNullAssert): Unit =
+    if values != null then values.emitNonNullAssert(node) else standInNonNullAssert(node)
+
+  private def standInNonNullAssert(node: NonNullAssert): Unit =
     val okLabel = gen.newLabel()
     visitTerm(node.target)
     gen.dup()
@@ -221,6 +230,9 @@ class AsmCodeGenerationVisitor(
    *   end:
    */
   override def visitSafeRefArray(node: SafeRefArray): Unit =
+    if values != null then values.emitSafeRefArray(node) else standInSafeRefArray(node)
+
+  private def standInSafeRefArray(node: SafeRefArray): Unit =
     val nullLabel = gen.newLabel()
     val endLabel = gen.newLabel()
     visitTerm(node.target)
@@ -251,6 +263,9 @@ class AsmCodeGenerationVisitor(
     gen.visitLabel(endLabel)
   
   override def visitSetArray(node: SetArray): Unit =
+    if values != null then values.emitSetArray(node) else standInSetArray(node)
+
+  private def standInSetArray(node: SetArray): Unit =
     val valueType = asmType(node.`type`)
     if TermContainsTry.contains(node.index) || TermContainsTry.contains(node.value) then
       // See visitSetField: the target/index can't stay live on the operand
@@ -286,6 +301,9 @@ class AsmCodeGenerationVisitor(
       gen.arrayStore(valueType)
   
   override def visitBegin(node: Begin): Unit =
+    if values != null then values.emitBegin(node) else standInBegin(node)
+
+  private def standInBegin(node: Begin): Unit =
     for i <- node.terms.indices do
       visitTerm(node.terms(i))
       // Pop intermediate results except the last one
@@ -569,6 +587,9 @@ class AsmCodeGenerationVisitor(
     gen.visitLabel(endLabel)
 
   override def visitAsInstanceOf(node: AsInstanceOf): Unit =
+    if values != null then values.emitAsInstanceOf(node) else standInAsInstanceOf(node)
+
+  private def standInAsInstanceOf(node: AsInstanceOf): Unit =
     visitTerm(node.target)
     (node.target.`type`, node.destination) match
       case (from: BasicType, to: BasicType) =>
@@ -593,6 +614,9 @@ class AsmCodeGenerationVisitor(
         gen.checkCast(asmType(node.destination))
   
   override def visitInstanceOf(node: InstanceOf): Unit =
+    if values != null then values.emitInstanceOf(node) else standInInstanceOf(node)
+
+  private def standInInstanceOf(node: InstanceOf): Unit =
     visitTerm(node.target)
     node.checked match
       case bt: BasicType =>
@@ -617,6 +641,9 @@ class AsmCodeGenerationVisitor(
     case _                 => "java/lang/Object"
   
   override def visitListLiteral(node: ListLiteral): Unit =
+    if values != null then values.emitListLiteral(node) else standInListLiteral(node)
+
+  private def standInListLiteral(node: ListLiteral): Unit =
     // Create ArrayList
     val listType = AsmUtil.objectType(AsmUtil.JavaUtilArrayList)
     val listCtor = AsmMethod.getMethod("void <init>(int)")
@@ -659,6 +686,9 @@ class AsmCodeGenerationVisitor(
         gen.pop() // Pop boolean result
 
   override def visitMapLiteral(node: MapLiteral): Unit =
+    if values != null then values.emitMapLiteral(node) else standInMapLiteral(node)
+
+  private def standInMapLiteral(node: MapLiteral): Unit =
     // Create LinkedHashMap (preserves literal entry order)
     val mapType = AsmUtil.objectType(AsmUtil.JavaUtilLinkedHashMap)
     val mapCtor = AsmMethod.getMethod("void <init>()")
@@ -808,6 +838,9 @@ class AsmCodeGenerationVisitor(
       gen.invokeConstructor(classType, AsmMethod("<init>", AsmType.getMethodDescriptor(AsmType.VOID_TYPE, argTypes*)))
   
   override def visitNewArray(node: NewArray): Unit =
+    if values != null then values.emitNewArray(node) else standInNewArray(node)
+
+  private def standInNewArray(node: NewArray): Unit =
     // The element type of the outermost array: itself an array for `new Int[n][]`.
     val componentType = asmType(node.arrayType.base)
     if node.parameters.length == 1 then
@@ -833,6 +866,9 @@ class AsmCodeGenerationVisitor(
       gen.visitMultiANewArrayInsn(asmType(node.arrayType).getDescriptor, node.parameters.length)
 
   override def visitNewArrayWithValues(node: NewArrayWithValues): Unit =
+    if values != null then values.emitNewArrayWithValues(node) else standInNewArrayWithValues(node)
+
+  private def standInNewArrayWithValues(node: NewArrayWithValues): Unit =
     val componentType = asmType(node.arrayType.component)
     gen.push(node.values.length)
     gen.newArray(componentType)

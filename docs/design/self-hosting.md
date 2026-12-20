@@ -566,3 +566,19 @@ Onion code reads and builds one through `TypingGlue`.
 | Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
 
 No new gap.
+
+## Typing: the join of two types
+
+The least upper bound of two types (the type of an `if` with two branches, of a list
+literal's elements) and a handful of questions about one type are written in Onion:
+`src/main/onion-late/onion/compiler/typing/OnionTypeJoins.on`. That includes the nearest
+common ancestor of two classes, the join of `null` with a reference type, of a primitive
+with a reference, and of a type variable through its bound.
+`-Donion.typejoins=scala` forces the Scala stand-in, `TypeCheckingHelpers`.
+
+| Check | Result |
+|---|---|
+| Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+One thing met: a `var` assigned in a loop is not narrowed by a later `== null` return, so
+the port casts where it reads it. Small enough to live with for now.

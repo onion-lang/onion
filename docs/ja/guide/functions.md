@@ -22,6 +22,18 @@ def max(a: Int, b: Int): Int {            // 文ボディ
 }
 ```
 
+長いパラメータリストは複数行に分けられます。`(` の後、`,` の後、`)` の前で改行できます。
+
+```onion
+def volume(
+  width: Int,
+  height: Int,
+  depth: Int
+): Int = width * height * depth
+
+println(volume(2, 3, 4))  // 24
+```
+
 ## デフォルト引数と名前付き引数
 
 パラメータにデフォルト値を設定できます。呼び出し側は省略したり名前を指定して渡せます：

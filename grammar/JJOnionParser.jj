@@ -2579,8 +2579,10 @@ AST.Argument argument() :{Token t; AST.TypeNode type; AST.Expression defaultValu
   {return new AST.Argument(p(t), c(t), type, defaultValue, isVararg);}
 }
 
+// A parameter list may break across lines: after `(`, after a `,` and before `)`. A member's
+// header is read with newlines significant, so the breaks are skipped here by hand.
 List<AST.Argument> args() :{ArrayBuffer<AST.Argument> as = new ArrayBuffer<AST.Argument>(); AST.Argument a;}{
-  [a = argument() {append(as, a);} ("," a = argument() {append(as, a);})*] {return toList(as);}
+  eols() [a = argument() {append(as, a);} eols() ("," eols() a = argument() {append(as, a);} eols())*] {return toList(as);}
 }
 
 // Lambda parameters come in two shapes and the shape decides how a parameter's type is

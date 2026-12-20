@@ -189,7 +189,7 @@ only, so stage 0 compiles them. The Scala objects of the same job are four-line 
 
 | # | Gap | Effect | Workaround used |
 |---|---|---|---|
-| 25 | A parameter list cannot break across lines. | `classify` takes six parameters on one line. | None needed. |
+| 25 | A method's parameter list cannot break across lines. | `classify` takes six parameters on one line. | Fixed after this port (multi-line parameter lists); usable in `src/main/onion` once the pin moves. |
 | 26 | No tuple or multiple return. | The masking helper returned a text and a flag. | It fills a `Char[]` and returns the flag. |
 
 **What worked without a compiler change**

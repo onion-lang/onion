@@ -24,6 +24,18 @@ val sum: Int = add(5, 3)
 println(sum)  // 8
 ```
 
+A long parameter list may break across lines: after `(`, after a `,` and before `)`.
+
+```onion
+def volume(
+  width: Int,
+  height: Int,
+  depth: Int
+): Int = width * height * depth
+
+println(volume(2, 3, 4))  // 24
+```
+
 ### Function with No Parameters
 
 ```onion

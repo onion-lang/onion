@@ -68,7 +68,7 @@ function_decl         ::= modifiers 'def' id type_params?
 global_var_decl       ::= modifiers ('val' | 'var') id ':' type ['=' term] eos
 local_var_decl        ::= ('val' | 'var') id (':' type ['=' term] | '=' term) eos
 
-args                  ::= argument (',' argument)*
+args                  ::= argument (',' argument)*    -- line breaks allowed after '(' and ',' and before ')'
 argument              ::= id ':' type
 return_type           ::= 'Void' | type
 

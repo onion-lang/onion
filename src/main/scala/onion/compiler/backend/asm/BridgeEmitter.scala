@@ -43,6 +43,32 @@ object CodegenGlue {
   def applied(raw: TypedAST.ClassType, arguments: java.util.List[TypedAST.Type]): TypedAST.Type =
     TypedAST.AppliedClassType(raw, arguments.asScala.toList)
   def nullable(tp: TypedAST.Type): TypedAST.Type = TypedAST.NullableType.of(tp)
+  /** The class of the box a captured local of this type lives in. */
+  def boxAsmType(tp: TypedAST.Type): AsmType = AsmCodeGeneration.boxAsmType(tp)
+
+  /** The label of a loop lookup, or null. */
+  def label(found: Option[org.objectweb.asm.Label]): org.objectweb.asm.Label = found.orNull
+  /** The depth of a loop lookup, or `absent`. */
+  def depth(found: Option[Int], absent: Int): Int = found.getOrElse(absent)
+
+  private def tracker(gen: GeneratorAdapter): OperandStackTracker = gen match {
+    case d: DebugGeneratorAdapter => d.stackTracker
+    case _ => null
+  }
+
+  /** The operand stack's size now, or -1 when it is not known. */
+  def stackDepth(gen: GeneratorAdapter): Int = {
+    val t = tracker(gen)
+    if (t == null) -1 else t.depth
+  }
+
+  /** The instructions that drop what is on the operand stack above `loopDepth`; none when either is unknown. */
+  def popsDownTo(gen: GeneratorAdapter, loopDepth: Option[Int]): Array[Int] = {
+    val t = tracker(gen)
+    if (t == null || loopDepth.isEmpty) Array.emptyIntArray
+    else t.popsDownTo(loopDepth.get).map(_.toArray).getOrElse(Array.emptyIntArray)
+  }
+
   /** `java.lang.Integer` for `Int`; null for `void`. */
   def boxedClassName(primitive: TypedAST.BasicType): String = Boxing.boxedClassName(primitive).orNull
 }

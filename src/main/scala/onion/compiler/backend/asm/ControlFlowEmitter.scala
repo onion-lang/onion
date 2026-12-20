@@ -12,6 +12,43 @@ final class ControlFlowEmitter(
   visitTerm: Term => Unit,
   visitStatement: ActionStatement => Unit
 ) {
+  // The emitter written in Onion, when this build has it: one for this method. The Scala
+  // methods below (`standIn...`) are what runs in a compiler built without it.
+  private val inOnion: ControlFlow = ControlFlow.create(gen, loops, localVars, t => visitTerm(t), s => visitStatement(s))
+
+  def emitStatementBlock(node: StatementBlock): Unit =
+    if inOnion != null then inOnion.emitStatementBlock(node) else standInEmitStatementBlock(node)
+
+  def emitBreak(node: Break): Unit =
+    if inOnion != null then inOnion.emitBreak(node) else standInEmitBreak(node)
+
+  def emitContinue(node: Continue): Unit =
+    if inOnion != null then inOnion.emitContinue(node) else standInEmitContinue(node)
+
+  def emitExpressionActionStatement(node: ExpressionActionStatement): Unit =
+    if inOnion != null then inOnion.emitExpressionActionStatement(node) else standInEmitExpressionActionStatement(node)
+
+  def emitIfStatement(node: IfStatement): Unit =
+    if inOnion != null then inOnion.emitIfStatement(node) else standInEmitIfStatement(node)
+
+  def emitConditionalLoop(node: ConditionalLoop): Unit =
+    if inOnion != null then inOnion.emitConditionalLoop(node) else standInEmitConditionalLoop(node)
+
+  def emitReturn(node: Return): Unit =
+    if inOnion != null then inOnion.emitReturn(node) else standInEmitReturn(node)
+
+  def emitSynchronized(node: Synchronized): Unit =
+    if inOnion != null then inOnion.emitSynchronized(node) else standInEmitSynchronized(node)
+
+  def emitSynchronizedTerm(node: SynchronizedTerm): Unit =
+    if inOnion != null then inOnion.emitSynchronizedTerm(node) else standInEmitSynchronizedTerm(node)
+
+  def emitThrow(node: Throw): Unit =
+    if inOnion != null then inOnion.emitThrow(node) else standInEmitThrow(node)
+
+  def emitTry(node: Try): Unit =
+    if inOnion != null then inOnion.emitTry(node) else standInEmitTry(node)
+
   // Finally blocks of enclosing try-finally regions, innermost first. A `return`
   // inside a try/catch must run these before actually returning (the JVM does not
   // do it for us); each is emitted inline on the return path.
@@ -110,7 +147,7 @@ final class ControlFlowEmitter(
       cur = holeEnd
     gen.catchException(cur, end, tp)
 
-  def emitStatementBlock(node: StatementBlock): Unit =
+  private def standInEmitStatementBlock(node: StatementBlock): Unit =
     for stmt <- node.statements do
       visitStatement(stmt)
 
@@ -131,7 +168,7 @@ final class ControlFlowEmitter(
       pops <- t.popsDownTo(d)
     do pops.foreach(op => gen.visitInsn(op))
 
-  def emitBreak(node: Break): Unit =
+  private def standInEmitBreak(node: Break): Unit =
     val target = if (node.label != null) loops.endOf(node.label) else loops.currentEnd
     val depth = if (node.label != null) loops.finallyDepthOf(node.label) else loops.currentFinallyDepth
     target match
@@ -142,7 +179,7 @@ final class ControlFlowEmitter(
         gen.goTo(label)
       case None => throw new RuntimeException("Break statement outside of loop")
 
-  def emitContinue(node: Continue): Unit =
+  private def standInEmitContinue(node: Continue): Unit =
     val target = if (node.label != null) loops.startOf(node.label) else loops.currentStart
     val depth = if (node.label != null) loops.finallyDepthOf(node.label) else loops.currentFinallyDepth
     target match
@@ -152,7 +189,7 @@ final class ControlFlowEmitter(
         gen.goTo(label)
       case None => throw new RuntimeException("Continue statement outside of loop")
 
-  def emitExpressionActionStatement(node: ExpressionActionStatement): Unit =
+  private def standInEmitExpressionActionStatement(node: ExpressionActionStatement): Unit =
     node.term match
       case cast: AsInstanceOf if !cast.target.`type`.isBasicType && cast.destination.isBasicType =>
         // The result is discarded, so the cast's only effect would be to unbox
@@ -179,7 +216,7 @@ final class ControlFlowEmitter(
           case BasicType.LONG | BasicType.DOUBLE => gen.pop2()
           case _ => gen.pop()
 
-  def emitIfStatement(node: IfStatement): Unit =
+  private def standInEmitIfStatement(node: IfStatement): Unit =
     val elseLabel = gen.newLabel()
     val endLabel = gen.newLabel()
 
@@ -195,7 +232,7 @@ final class ControlFlowEmitter(
 
     gen.visitLabel(endLabel)
 
-  def emitConditionalLoop(node: ConditionalLoop): Unit =
+  private def standInEmitConditionalLoop(node: ConditionalLoop): Unit =
     if node.isPostTest then
       // do { body } while cond — body first; continue jumps to the check
       val bodyLabel = gen.newLabel()
@@ -244,7 +281,7 @@ final class ControlFlowEmitter(
 
   def emitNOP(node: NOP): Unit = ()
 
-  def emitReturn(node: Return): Unit =
+  private def standInEmitReturn(node: Return): Unit =
     if node.term != null then
       visitTerm(node.term)
       // A StatementTerm with BottomType has already transferred control on every
@@ -308,22 +345,22 @@ final class ControlFlowEmitter(
 
     gen.visitLabel(endLabel)
 
-  def emitSynchronized(node: Synchronized): Unit =
+  private def standInEmitSynchronized(node: Synchronized): Unit =
     emitSynchronizedBlock(node.term, BasicType.VOID) {
       visitStatement(node.statement)
     }
 
-  def emitSynchronizedTerm(node: SynchronizedTerm): Unit =
+  private def standInEmitSynchronizedTerm(node: SynchronizedTerm): Unit =
     emitSynchronizedBlock(node.lock, node.`type`) {
       // Evaluate body as an expression (leaves result on stack)
       visitTerm(node.body)
     }
 
-  def emitThrow(node: Throw): Unit =
+  private def standInEmitThrow(node: Throw): Unit =
     visitTerm(node.term)
     gen.throwException()
 
-  def emitTry(node: Try): Unit =
+  private def standInEmitTry(node: Try): Unit =
     // リソース用のスロットを予約し、いずれも未初期化状態(null)にしておく。実際の
     // 初期化子(initializer)の評価は emitResourceInit で保護領域の内側に遅延する
     // -- 初期化子自体が例外を投げた場合も、この try 文自身の catch/finally や、

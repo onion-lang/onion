@@ -1,0 +1,740 @@
+module onion.compiler.backend.asm
+
+import {
+  java.util.ArrayList
+  onion.compiler.ClosureLocalBinding
+  onion.compiler.TypedAST
+  org.objectweb.asm.Label
+  org.objectweb.asm.Opcodes
+  org.objectweb.asm.Type as AsmType
+  org.objectweb.asm.commons.GeneratorAdapter
+  org.objectweb.asm.commons.Method as AsmMethod
+}
+
+/** A stretch of bytecode, from `start` up to `end`. */
+record Region(start: Label, end: Label)
+
+/**
+ * The parts of a `finally` emitted early, on a `return`/`break`/`continue` path, that the
+ * enclosing try's own handlers must not cover: an exception thrown while the `finally`
+ * block itself runs belongs to whatever is outside the try (JLS 14.20.2), not to a
+ * sibling `catch` and not to the catch-all that would run the `finally` a second time.
+ *
+ * Each hole ends with a NOP, so the covered span after it is never empty: the JVM
+ * rejects a zero-length exception table range.
+ */
+final class Holes(val gen: GeneratorAdapter) {
+public:
+  val regions: ArrayList[Region] = new ArrayList[Region]()
+
+  def open(): Label = gen.mark()
+
+  def close(start: Label): void {
+    val end = gen.mark()
+    gen.visitInsn(Opcodes::NOP)
+    regions.add(new Region(start, end))
+  }
+}
+
+/** What must run when control leaves a try or synchronized early: its `finally`, a monitor release, a resource close. */
+interface FinallyCode {
+  def emit(holes: Holes): void
+}
+
+/** A `finally` still to run, with the holes its early emissions leave in the region it belongs to. */
+record Pending(code: FinallyCode, holes: Holes)
+
+/**
+ * The bytecode of the statements that move control, written in Onion: `if`, the loops,
+ * `break`/`continue`, `return`, `synchronized` and `try` with its catches, `finally` and
+ * resources.
+ *
+ * The JVM runs no `finally` by itself. A `return` inside a try must first emit, inline,
+ * every `finally` it leaves (`finallyStack`, innermost last); a `break`/`continue` those
+ * entered since its loop began.
+ *
+ * It writes the same instructions as `ControlFlowEmitter`, the Scala class it replaces,
+ * which stays as the stand-in for a compiler built without this class
+ * (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionControlFlow conforms ControlFlow {
+public:
+  val gen: GeneratorAdapter
+  val loops: LoopContext
+  val localVars: LocalVarContext
+  val terms: TermSink
+  val statements: StatementSink
+  var finallyStack: ArrayList[Pending] = new ArrayList[Pending]()
+
+  static val OBJECT: AsmType = AsmType::getType("Ljava/lang/Object;")
+  static val THROWABLE: AsmType = AsmType::getType("Ljava/lang/Throwable;")
+
+  def this(gen: GeneratorAdapter, loops: LoopContext, localVars: LocalVarContext, terms: TermSink, statements: StatementSink) {
+    this.gen = gen
+    this.loops = loops
+    this.localVars = localVars
+    this.terms = terms
+    this.statements = statements
+  }
+
+  def emitStatementBlock(node: TypedAST.StatementBlock): void {
+    foreach statement in node.statements() { statements.visit(statement) }
+  }
+
+  def emitBreak(node: TypedAST.Break): void {
+    val named = node.label() != null
+    val target = CodegenGlue::label(if named { loops.endOf(node.label()) } else { loops.currentEnd() })
+    if target == null { throw new RuntimeException("Break statement outside of loop") }
+    jumpOut(named, node.label(), target)
+  }
+
+  def emitContinue(node: TypedAST.Continue): void {
+    val named = node.label() != null
+    val target = CodegenGlue::label(if named { loops.startOf(node.label()) } else { loops.currentStart() })
+    if target == null { throw new RuntimeException("Continue statement outside of loop") }
+    jumpOut(named, node.label(), target)
+  }
+
+  def emitExpressionActionStatement(node: TypedAST.ExpressionActionStatement): void {
+    val term = node.term()
+    if term is TypedAST.AsInstanceOf {
+      val cast = term as TypedAST.AsInstanceOf
+      if !cast.target().`type`().isBasicType() && cast.destination().isBasicType() {
+        // The result is discarded, so the cast's only effect would be to unbox a
+        // reference to a primitive, which throws when a generic method's erased
+        // type-variable return is null (`Map[String, Int].put` returning the absent
+        // previous value). Emit the reference and pop it instead.
+        terms.visit(cast.target())
+        gen.pop()
+        return
+      }
+    }
+    terms.visit(term)
+    val tp = term.`type`()
+    if tp.isBottomType() {
+      // A wrapped statement (`throw`/`return`/`break`/`continue`) has transferred
+      // control and left nothing. A bottom-typed value (an erased generic call whose
+      // type argument was inferred as bottom) does leave a reference (#314).
+      if !(term is TypedAST.StatementTerm) { gen.pop() }
+    } else if tp === TypedAST.BasicType::VOID() {
+      // nothing on the stack
+    } else if tp === TypedAST.BasicType::LONG() || tp === TypedAST.BasicType::DOUBLE() {
+      gen.pop2()
+    } else {
+      gen.pop()
+    }
+  }
+
+  def emitIfStatement(node: TypedAST.IfStatement): void {
+    val otherwise = gen.newLabel()
+    val end = gen.newLabel()
+    terms.visit(node.condition())
+    gen.visitJumpInsn(Opcodes::IFEQ, otherwise)
+    statements.visit(node.thenStatement())
+    gen.visitJumpInsn(Opcodes::GOTO, end)
+    gen.visitLabel(otherwise)
+    if node.elseStatement() != null { statements.visit(node.elseStatement()) }
+    gen.visitLabel(end)
+  }
+
+  def emitConditionalLoop(node: TypedAST.ConditionalLoop): void {
+    if node.isPostTest() {
+      // do { body } while cond: the body first; `continue` jumps to the check.
+      val body = gen.newLabel()
+      val check = gen.newLabel()
+      val end = gen.newLabel()
+      loops.push(node.label(), check, end, finallyStack.size(), CodegenGlue::stackDepth(gen))
+      try {
+        gen.visitLabel(body)
+        statements.visit(node.stmt())
+        gen.visitLabel(check)
+        terms.visit(node.condition())
+        gen.visitJumpInsn(Opcodes::IFNE, body)
+        gen.visitLabel(end)
+      } finally {
+        loops.pop()
+      }
+    } else if node.update() != null {
+      // for: `continue` runs the update before the condition is tested again.
+      val check = gen.newLabel()
+      val next = gen.newLabel()
+      val end = gen.newLabel()
+      loops.push(node.label(), next, end, finallyStack.size(), CodegenGlue::stackDepth(gen))
+      try {
+        gen.visitLabel(check)
+        terms.visit(node.condition())
+        gen.visitJumpInsn(Opcodes::IFEQ, end)
+        statements.visit(node.stmt())
+        gen.visitLabel(next)
+        statements.visit(node.update())
+        gen.visitJumpInsn(Opcodes::GOTO, check)
+        gen.visitLabel(end)
+      } finally {
+        loops.pop()
+      }
+    } else {
+      val start = gen.newLabel()
+      val end = gen.newLabel()
+      loops.push(node.label(), start, end, finallyStack.size(), CodegenGlue::stackDepth(gen))
+      try {
+        gen.visitLabel(start)
+        terms.visit(node.condition())
+        gen.visitJumpInsn(Opcodes::IFEQ, end)
+        statements.visit(node.stmt())
+        gen.visitJumpInsn(Opcodes::GOTO, start)
+        gen.visitLabel(end)
+      } finally {
+        loops.pop()
+      }
+    }
+  }
+
+  def emitReturn(node: TypedAST.Return): void {
+    val term = node.term()
+    if term != null {
+      terms.visit(term)
+      // A bottom-typed statement term has already transferred control on every path
+      // (its inner `return`/`throw`), each running the pending finallies itself. The
+      // stack is empty after it: an `areturn` here would underflow it.
+      if term is TypedAST.StatementTerm && term.`type`().isBottomType() { return }
+    }
+    if !finallyStack.isEmpty() {
+      // Run the enclosing finally blocks before returning; the result waits in a local.
+      val slot = if term != null { storeResultIfNeeded(term.`type`()) } else { -1 }
+      runFinalliesDownTo(0)
+      if slot >= 0 { gen.loadLocal(slot) }
+    }
+    gen.returnValue()
+  }
+
+  def emitSynchronized(node: TypedAST.Synchronized): void {
+    synchronizedBlock(node.term(), TypedAST.BasicType::VOID() as TypedAST.Type, null, node.statement())
+  }
+
+  def emitSynchronizedTerm(node: TypedAST.SynchronizedTerm): void {
+    // The body is an expression: it leaves its result on the stack.
+    synchronizedBlock(node.lock(), node.`type`(), node.body(), null)
+  }
+
+  def emitThrow(node: TypedAST.Throw): void {
+    terms.visit(node.term())
+    gen.throwException()
+  }
+
+  def emitTry(node: TypedAST.Try): void {
+    new TryCode(this, node).emit()
+  }
+
+  // ---- shared with TryCode ----
+
+  /** Registers `code` as the innermost pending finally; `leave` must follow, in a `finally`. */
+  def enter(code: FinallyCode): Holes {
+    val holes = new Holes(gen)
+    finallyStack.add(new Pending(code, holes))
+    return holes
+  }
+
+  def leave(): void {
+    finallyStack.remove(finallyStack.size() - 1)
+  }
+
+  /**
+   * Like `gen.catchException(start, end, tp)`, but split around the holes, so an
+   * exception raised while this try's own finally runs on an early exit is not handed
+   * to this same handler.
+   */
+  def catchExcluding(start: Label, end: Label, holes: Holes, tp: AsmType): void {
+    var cursor = start
+    foreach hole in holes.regions {
+      gen.catchException(cursor, hole.start(), tp)
+      cursor = hole.end()
+    }
+    gen.catchException(cursor, end, tp)
+  }
+
+  /**
+   * Stores the exception a handler just caught (on the stack) into the catch binding and
+   * returns a slot that holds the exception itself. A binding a lambda captures lives in a
+   * box, as any captured local does, so the handler boxes the exception first (#2479).
+   */
+  def storeCaughtException(binding: ClosureLocalBinding): Int {
+    val exceptionType = CodegenGlue::asmType(binding.tp())
+    if !localVars.isBoxed(binding.index()) {
+      val slot = localVars.allocateSlot(binding.index(), exceptionType)
+      gen.storeLocal(slot)
+      return slot
+    }
+    val exceptionSlot = gen.newLocal(exceptionType)
+    gen.storeLocal(exceptionSlot)
+    val boxType = CodegenGlue::boxAsmType(binding.tp())
+    gen.newInstance(boxType)
+    gen.dup()
+    gen.loadLocal(exceptionSlot)
+    gen.invokeConstructor(boxType, new AsmMethod("<init>", "(Ljava/lang/Object;)V"))
+    gen.storeLocal(localVars.allocateSlot(binding.index(), boxType))
+    return exceptionSlot
+  }
+
+private:
+  // `break`/`continue`: drop what the enclosing expression pushed, run the finally
+  // blocks entered inside the loop, jump.
+  def jumpOut(named: Boolean, label: String, target: Label): void {
+    // A jump from inside an operand (`10 + (if c { continue } else { i })`) runs with the
+    // enclosing expression's operands still on the stack; the loop's labels expect the
+    // stack the loop started with (#2932).
+    val stackAtLoop = if named { loops.stackDepthOf(label) } else { loops.currentStackDepth() }
+    foreach pop in CodegenGlue::popsDownTo(gen, stackAtLoop) { gen.visitInsn(pop) }
+    val depth = CodegenGlue::depth(if named { loops.finallyDepthOf(label) } else { loops.currentFinallyDepth() }, -1)
+    if depth >= 0 { runFinalliesDownTo(depth) }
+    gen.goTo(target)
+  }
+
+  /**
+   * Emits the finally blocks entered since the stack was `depth` deep, innermost first.
+   * Each is emitted with only the outer ones pending, so a finally that itself exits
+   * does not run itself again.
+   */
+  def runFinalliesDownTo(depth: Int): void {
+    val pending = finallyStack
+    var count = pending.size()
+    while count > depth {
+      val innermost = pending[count - 1]
+      finallyStack = new ArrayList[Pending](pending.subList(0, count - 1))
+      innermost.code().emit(innermost.holes())
+      count = count - 1
+    }
+    finallyStack = pending
+  }
+
+  // The slot the result on the stack was moved to, or -1 when there is none to keep.
+  def storeResultIfNeeded(resultType: TypedAST.Type): Int {
+    if resultType === TypedAST.BasicType::VOID() || resultType.isBottomType() { return -1 }
+    val slot = gen.newLocal(CodegenGlue::asmType(resultType))
+    gen.storeLocal(slot)
+    return slot
+  }
+
+  // One of `bodyTerm` (an expression, whose value is the result) and `bodyStatement` is given.
+  def synchronizedBlock(lockTerm: TypedAST.Term, resultType: TypedAST.Type, bodyTerm: TypedAST.Term?, bodyStatement: TypedAST.ActionStatement?): void {
+    // The lock goes to a local: its expression is evaluated once.
+    val lockSlot = gen.newLocal(OBJECT)
+    terms.visit(lockTerm)
+    gen.storeLocal(lockSlot)
+
+    gen.loadLocal(lockSlot)
+    gen.monitorEnter()
+
+    val tryStart = gen.mark()
+    // Never an empty first span, should the body begin with the `return` that runs the release below.
+    gen.visitInsn(Opcodes::NOP)
+    // A `return`/`break`/`continue` inside the body must release the monitor too.
+    val holes = enter(new MonitorRelease(gen, lockSlot))
+    try {
+      if bodyTerm != null { terms.visit(bodyTerm) } else { statements.visit(bodyStatement as TypedAST.ActionStatement) }
+    } finally {
+      leave()
+    }
+    val tryEnd = gen.mark()
+
+    val resultSlot = storeResultIfNeeded(resultType)
+
+    // Normal exit: release the monitor and restore the result.
+    gen.loadLocal(lockSlot)
+    gen.monitorExit()
+    if resultSlot >= 0 { gen.loadLocal(resultSlot) }
+    val end = gen.newLabel()
+    gen.goTo(end)
+
+    // Exception: release the monitor and rethrow.
+    catchExcluding(tryStart, tryEnd, holes, THROWABLE)
+    gen.loadLocal(lockSlot)
+    gen.monitorExit()
+    gen.throwException()
+
+    gen.visitLabel(end)
+  }
+}
+
+/** Releases a monitor on an early exit; the release itself is outside the handler that would release it again. */
+final class MonitorRelease(val gen: GeneratorAdapter, val lockSlot: Int) conforms FinallyCode {
+public:
+  def emit(holes: Holes): void {
+    val start = holes.open()
+    gen.loadLocal(lockSlot)
+    gen.monitorExit()
+    holes.close(start)
+  }
+}
+
+/** A try's resource close and `finally`, as one early-exit step with no resources' close to keep covered. */
+final class WholeFinally(val code: TryCode, val catchOnly: Boolean) conforms FinallyCode {
+public:
+  def emit(holes: Holes): void {
+    val start = holes.open()
+    if catchOnly { code.emitCatchFinally() } else { code.emitFinallyWithResources(-1) }
+    holes.close(start)
+  }
+}
+
+/**
+ * The early exit of a try with resources: mark them closed, close them, then run the
+ * `finally`. Only the `finally` block is a hole: a failing `close()` must still reach
+ * this try's handlers, as it does on normal completion (JLS 14.20.3.1).
+ */
+final class ResourceFinally(val code: TryCode, val closedFlag: Int) conforms FinallyCode {
+public:
+  def emit(holes: Holes): void {
+    code.flow.gen.push(1)
+    code.flow.gen.storeLocal(closedFlag)
+    code.emitCloseResources(-1)
+    if code.node.finallyStatement() != null {
+      val start = holes.open()
+      code.flow.statements.visit(code.node.finallyStatement())
+      holes.close(start)
+    }
+  }
+}
+
+/** One `try` statement being emitted. */
+final class TryCode {
+public:
+  val flow: OnionControlFlow
+  val node: TypedAST.Try
+  val gen: GeneratorAdapter
+  // The slot of each resource itself, for the close() calls.
+  val resourceSlots: Int[]
+  // A resource a lambda captures lives in a box (#3031): its box's slot, or -1.
+  val resourceBoxSlots: Int[]
+
+  def this(flow: OnionControlFlow, node: TypedAST.Try) {
+    this.flow = flow
+    this.node = node
+    this.gen = flow.gen
+    this.resourceSlots = new Int[node.resources().length]
+    this.resourceBoxSlots = new Int[node.resources().length]
+  }
+
+  def emit(): void {
+    reserveResources()
+    val resources = node.resources().length > 0
+    if !resources && node.finallyStatement() == null {
+      tryCatch()
+    } else if node.catchTypes().length == 0 {
+      if resources { resourcesFinally() } else { tryFinally() }
+    } else {
+      if resources { resourcesCatchFinally() } else { tryCatchFinally() }
+    }
+  }
+
+  /**
+   * Closes the resources, last declared first. With a `primarySlot` (an exception
+   * already on its way) a failing close() is added to it as suppressed; without one the
+   * first failure is kept and thrown once every resource was tried. Either way a
+   * failing close() never stops the others.
+   */
+  def emitCloseResources(primarySlot: Int): void {
+    val count = node.resources().length
+    if count == 0 { return }
+    val ownsPending = primarySlot < 0
+    var pendingSlot = primarySlot
+    if ownsPending {
+      pendingSlot = gen.newLocal(OnionControlFlow::THROWABLE)
+      gen.visitInsn(Opcodes::ACONST_NULL)
+      gen.storeLocal(pendingSlot)
+    }
+
+    for var i: Int = count - 1; i >= 0; i-- {
+      val slot = resourceSlots[i]
+      // if (resource != null) resource.close()
+      val skipClose = gen.newLabel()
+      gen.loadLocal(slot)
+      gen.ifNull(skipClose)
+
+      val closeStart = gen.mark()
+      gen.loadLocal(slot)
+      gen.invokeInterface(AsmType::getType("Ljava/lang/AutoCloseable;"), new AsmMethod("close", "()V"))
+      val closeEnd = gen.mark()
+      val afterClose = gen.newLabel()
+      gen.goTo(afterClose)
+
+      gen.catchException(closeStart, closeEnd, OnionControlFlow::THROWABLE)
+      val caughtSlot = gen.newLocal(OnionControlFlow::THROWABLE)
+      gen.storeLocal(caughtSlot)
+      // A primary handed in is the exception already caught, so it is never null. Storing
+      // the close failure into its slot would also widen the slot to Throwable, and the
+      // catch body could no longer use `e` at its declared type (VerifyError).
+      if ownsPending {
+        val hasPending = gen.newLabel()
+        gen.loadLocal(pendingSlot)
+        gen.ifNonNull(hasPending)
+        gen.loadLocal(caughtSlot)
+        gen.storeLocal(pendingSlot)
+        gen.goTo(afterClose)
+        gen.visitLabel(hasPending)
+      }
+      gen.loadLocal(pendingSlot)
+      gen.loadLocal(caughtSlot)
+      gen.invokeVirtual(OnionControlFlow::THROWABLE, new AsmMethod("addSuppressed", "(Ljava/lang/Throwable;)V"))
+      gen.visitLabel(afterClose)
+
+      gen.visitLabel(skipClose)
+    }
+
+    if ownsPending {
+      val noPending = gen.newLabel()
+      gen.loadLocal(pendingSlot)
+      gen.ifNull(noPending)
+      gen.loadLocal(pendingSlot)
+      gen.throwException()
+      gen.visitLabel(noPending)
+    }
+  }
+
+  /** Resources are closed before the `finally` block runs, as in Java. */
+  def emitFinallyWithResources(primarySlot: Int): void {
+    emitCloseResources(primarySlot)
+    emitCatchFinally()
+  }
+
+  /** The user's `finally` alone: where the resources are closed already. */
+  def emitCatchFinally(): void {
+    if node.finallyStatement() != null { flow.statements.visit(node.finallyStatement()) }
+  }
+
+private:
+  // A slot for every resource, null until its initializer runs. The initializers run
+  // inside the protected region (`initResources`), so one that throws still gets this
+  // try's catch and finally, and the resources before it are closed (JLS 14.20.3.1).
+  def reserveResources(): void {
+    val resources = node.resources()
+    for var i: Int = 0; i < resources.length; i++ {
+      val binding = resources[i]._1()
+      val resourceType = CodegenGlue::asmType(binding.tp())
+      resourceBoxSlots[i] = -1
+      if flow.localVars.isBoxed(binding.index()) {
+        val slot = gen.newLocal(resourceType)
+        resourceSlots[i] = slot
+        gen.visitInsn(Opcodes::ACONST_NULL)
+        gen.storeLocal(slot)
+        val boxType = CodegenGlue::boxAsmType(binding.tp())
+        gen.newInstance(boxType)
+        gen.dup()
+        gen.visitInsn(Opcodes::ACONST_NULL)
+        gen.invokeConstructor(boxType, new AsmMethod("<init>", "(Ljava/lang/Object;)V"))
+        val boxSlot = flow.localVars.allocateSlot(binding.index(), boxType)
+        gen.storeLocal(boxSlot)
+        resourceBoxSlots[i] = boxSlot
+      } else {
+        // Registers the binding's slot, so the try body can refer to the resource.
+        val slot = flow.localVars.getOrAllocateSlot(binding.index(), resourceType)
+        resourceSlots[i] = slot
+        gen.visitInsn(Opcodes::ACONST_NULL)
+        gen.storeLocal(slot)
+      }
+    }
+  }
+
+  def initResources(): void {
+    val resources = node.resources()
+    for var i: Int = 0; i < resources.length; i++ {
+      flow.terms.visit(resources[i]._2())
+      gen.storeLocal(resourceSlots[i])
+      val boxSlot = resourceBoxSlots[i]
+      if boxSlot >= 0 {
+        gen.loadLocal(boxSlot)
+        gen.loadLocal(resourceSlots[i])
+        gen.putField(CodegenGlue::boxAsmType(resources[i]._1().tp()), "value", OnionControlFlow::OBJECT)
+      }
+    }
+  }
+
+  // The protected region. The NOP keeps it from being empty: `try {}` would make start
+  // equal end, which the JVM rejects ("Illegal exception table range").
+  def tryRegion(): Region {
+    val start = gen.mark()
+    gen.visitInsn(Opcodes::NOP)
+    flow.statements.visit(node.tryStatement())
+    return new Region(start, gen.mark())
+  }
+
+  // The same, with the resources initialized first and closed last, inside the region:
+  // a failing close() on normal completion gets this try's catch and finally like a
+  // body exception (JLS 14.20.3.1). `closedFlag` becomes 1 just before the close, so
+  // the handlers do not close a second time.
+  def tryRegionWithResources(closedFlag: Int): Region {
+    val start = gen.mark()
+    gen.visitInsn(Opcodes::NOP)
+    initResources()
+    flow.statements.visit(node.tryStatement())
+    gen.push(1)
+    gen.storeLocal(closedFlag)
+    emitCloseResources(-1)
+    return new Region(start, gen.mark())
+  }
+
+  // try { } catch: no finally, no resources.
+  def tryCatch(): void {
+    val region = tryRegion()
+    val end = gen.newLabel()
+    gen.goTo(end)
+    val catchTypes = node.catchTypes()
+    for var i: Int = 0; i < catchTypes.length; i++ {
+      gen.catchException(region.start(), region.end(), CodegenGlue::asmType(catchTypes[i].tp()))
+      flow.storeCaughtException(catchTypes[i])
+      flow.statements.visit(node.catchStatements()[i])
+      gen.goTo(end)
+    }
+    gen.visitLabel(end)
+  }
+
+  // try { } finally { }
+  def tryFinally(): void {
+    val holes = flow.enter(new WholeFinally(this, false))
+    var region: Region? = null
+    try { region = tryRegion() } finally { flow.leave() }
+    val covered = region as Region
+
+    // Normal completion: the finally, then on.
+    emitFinallyWithResources(-1)
+    val end = gen.newLabel()
+    gen.goTo(end)
+
+    // Exception: keep it, run the finally, rethrow.
+    flow.catchExcluding(covered.start(), covered.end(), holes, OnionControlFlow::THROWABLE)
+    val exSlot = gen.newLocal(OnionControlFlow::THROWABLE)
+    gen.storeLocal(exSlot)
+    emitFinallyWithResources(exSlot)
+    gen.loadLocal(exSlot)
+    gen.throwException()
+
+    gen.visitLabel(end)
+  }
+
+  // try (resources) { } [finally { }]
+  def resourcesFinally(): void {
+    val closedFlag = newClosedFlag()
+    val holes = flow.enter(new ResourceFinally(this, closedFlag))
+    var region: Region? = null
+    try { region = tryRegionWithResources(closedFlag) } finally { flow.leave() }
+    val covered = region as Region
+
+    // Normal completion: the resources are closed already; just the finally.
+    emitCatchFinally()
+    val end = gen.newLabel()
+    gen.goTo(end)
+
+    // Exception: from the body (resources still open: close them here) or from the
+    // close on normal completion (already closed: the flag says so).
+    flow.catchExcluding(covered.start(), covered.end(), holes, OnionControlFlow::THROWABLE)
+    val exSlot = gen.newLocal(OnionControlFlow::THROWABLE)
+    gen.storeLocal(exSlot)
+    closeUnlessClosed(closedFlag, exSlot)
+    emitCatchFinally()
+    gen.loadLocal(exSlot)
+    gen.throwException()
+
+    gen.visitLabel(end)
+  }
+
+  // try { } catch ... finally { }
+  def tryCatchFinally(): void {
+    val holes = flow.enter(new WholeFinally(this, false))
+    var region: Region? = null
+    try { region = tryRegion() } finally { flow.leave() }
+    val covered = region as Region
+
+    emitFinallyWithResources(-1)
+    val end = gen.newLabel()
+    gen.goTo(end)
+
+    val catchTypes = node.catchTypes()
+    for var i: Int = 0; i < catchTypes.length; i++ {
+      flow.catchExcluding(covered.start(), covered.end(), holes, CodegenGlue::asmType(catchTypes[i].tp()))
+      val slot = flow.storeCaughtException(catchTypes[i])
+      // The matched exception is the primary: a failing close() is suppressed onto it,
+      // and the catch body still runs.
+      emitCloseResources(slot)
+      catchBody(node.catchStatements()[i], end)
+    }
+
+    // Anything else: the finally, then rethrow.
+    flow.catchExcluding(covered.start(), covered.end(), holes, OnionControlFlow::THROWABLE)
+    val exSlot = gen.newLocal(OnionControlFlow::THROWABLE)
+    gen.storeLocal(exSlot)
+    emitFinallyWithResources(exSlot)
+    gen.loadLocal(exSlot)
+    gen.throwException()
+
+    gen.visitLabel(end)
+  }
+
+  // try (resources) { } catch ... [finally { }]
+  def resourcesCatchFinally(): void {
+    val closedFlag = newClosedFlag()
+    val holes = flow.enter(new ResourceFinally(this, closedFlag))
+    var region: Region? = null
+    try { region = tryRegionWithResources(closedFlag) } finally { flow.leave() }
+    val covered = region as Region
+
+    emitCatchFinally()
+    val end = gen.newLabel()
+    gen.goTo(end)
+
+    // A handler sees a body exception (resources still open: close them, the matched
+    // exception as primary) or the close failure itself (already closed).
+    val catchTypes = node.catchTypes()
+    for var i: Int = 0; i < catchTypes.length; i++ {
+      flow.catchExcluding(covered.start(), covered.end(), holes, CodegenGlue::asmType(catchTypes[i].tp()))
+      val slot = flow.storeCaughtException(catchTypes[i])
+      closeUnlessClosed(closedFlag, slot)
+      catchBody(node.catchStatements()[i], end)
+    }
+
+    flow.catchExcluding(covered.start(), covered.end(), holes, OnionControlFlow::THROWABLE)
+    val exSlot = gen.newLocal(OnionControlFlow::THROWABLE)
+    gen.storeLocal(exSlot)
+    closeUnlessClosed(closedFlag, exSlot)
+    emitCatchFinally()
+    gen.loadLocal(exSlot)
+    gen.throwException()
+
+    gen.visitLabel(end)
+  }
+
+  // A catch body, in a protected region of its own: a `return` in it, and an exception
+  // escaping it, complete the try statement too, so both run the user's finally
+  // (JLS 14.20.2).
+  def catchBody(body: TypedAST.ActionStatement, end: Label): void {
+    val start = gen.mark()
+    // Never an empty first span (see tryRegion).
+    gen.visitInsn(Opcodes::NOP)
+    val holes = flow.enter(new WholeFinally(this, true))
+    try { flow.statements.visit(body) } finally { flow.leave() }
+    val bodyEnd = gen.mark()
+    // Normal completion of the catch: the finally.
+    emitCatchFinally()
+    gen.goTo(end)
+
+    flow.catchExcluding(start, bodyEnd, holes, OnionControlFlow::THROWABLE)
+    val exSlot = gen.newLocal(OnionControlFlow::THROWABLE)
+    gen.storeLocal(exSlot)
+    emitCatchFinally()
+    gen.loadLocal(exSlot)
+    gen.throwException()
+  }
+
+  def newClosedFlag(): Int {
+    val closedFlag = gen.newLocal(AsmType::INT_TYPE)
+    gen.push(0)
+    gen.storeLocal(closedFlag)
+    return closedFlag
+  }
+
+  def closeUnlessClosed(closedFlag: Int, primarySlot: Int): void {
+    val alreadyClosed = gen.newLabel()
+    gen.loadLocal(closedFlag)
+    gen.ifZCmp(GeneratorAdapter::NE, alreadyClosed)
+    emitCloseResources(primarySlot)
+    gen.visitLabel(alreadyClosed)
+  }
+}

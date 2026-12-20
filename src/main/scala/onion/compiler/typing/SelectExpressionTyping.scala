@@ -802,12 +802,11 @@ final class SelectExpressionTyping(
         val savedNarrowings = context.saveNarrowings()
         val narrowing = body.extractNarrowing(guardAst, context)
         val guardReassigned = bodyContext.assignedNames(guardAst)
-        val bodyReassigned = bodyContext.assignedNames(thenBlock)
         narrowing.positive.foreach { case (name, tp) =>
           context.addNarrowing(name, tp)
         }
         narrowing.mutablePositive
-          .filter { case (name, _) => !guardReassigned.contains(name) && !bodyReassigned.contains(name) }
+          .filter { case (name, _) => !guardReassigned.contains(name) }
           .foreach { case (name, tp) => context.addFlowNarrowing(name, tp) }
         val result = typeBlockExpression(thenBlock, context, expected)
         context.restoreNarrowings(savedNarrowings)

@@ -229,6 +229,22 @@ def firstNonEmpty(lines: List[String]): String {
 }
 ```
 
+Inside the checked branch the narrowing lasts until the variable is reassigned.
+A statement that may reassign it (a nested `if`, a loop) ends the narrowing for
+what follows:
+
+```onion
+var shortest: String? = null
+foreach s: String in words {
+  if shortest == null {
+    shortest = s
+  } else {
+    if shortest.length() > s.length() { shortest = s }   // narrowed in the condition
+    // shortest is String? again here: the `if` above may have reassigned it
+  }
+}
+```
+
 This also covers the read-loop idiom `while (line = next()) != null { ... }`,
 where `line` is narrowed at the top of the loop body. A reassignment *after* the
 use does not undo the narrowing, but a `var` captured by a closure stays nullable

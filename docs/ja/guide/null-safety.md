@@ -177,6 +177,20 @@ def firstNonEmpty(lines: List[String]): String {
 }
 ```
 
+チェックされた分岐の中では、変数に再代入するまで絞り込みが続きます。再代入するかもしれない文（入れ子の `if` やループ）の後では、絞り込みは終わります。
+
+```onion
+var shortest: String? = null
+foreach s: String in words {
+  if shortest == null {
+    shortest = s
+  } else {
+    if shortest.length() > s.length() { shortest = s }   // 条件の中では絞り込まれる
+    // ここでは shortest は String? に戻る。上の `if` が再代入したかもしれないため
+  }
+}
+```
+
 定番の読み取りループ `while (line = next()) != null { ... }` も同様で、`line` はループ本体の先頭で絞り込まれます。使用の**後**の再代入は絞り込みを取り消しませんが、クロージャに捕捉された `var` はクロージャ内では nullable のままです（クロージャは変数が変わった後に実行されうるため）。
 
 ### 絞り込みが効く場所

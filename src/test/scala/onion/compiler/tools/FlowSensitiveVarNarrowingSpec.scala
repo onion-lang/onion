@@ -6,9 +6,9 @@ import onion.tools.Shell
  * Flow-sensitive smart cast for reassignable `var` locals (issues #288 / #289).
  *
  * A `var` narrows in the then-branch of `if v != null` (and the else of
- * `if v == null`) as long as `v` is not reassigned in the condition or WITHIN
- * that branch — a reassignment AFTER the branch does not invalidate the
- * narrowing inside it (#288). For `while ((v = e) != null) { body }`, `v` is
+ * `if v == null`) as long as `v` is not reassigned in the condition; inside the
+ * branch the narrowing lasts until `v` is reassigned. A reassignment AFTER the
+ * branch does not invalidate the narrowing inside it (#288). For `while ((v = e) != null) { body }`, `v` is
  * non-null at the top of every iteration, so it narrows at the start of the body
  * until reassigned there (#289). A reassignment between the check and the use
  * (in the condition or before the use) keeps `v` non-narrowed (unsafe). The
@@ -96,5 +96,58 @@ class FlowSensitiveVarNarrowingSpec extends AbstractShellSpec {
       "def main(args: String[]): Int { var s: String? = \"hi\"\n" +
         " if s != null { return s.length() }\n" +
         " return -1 }", "None", Array()))
+  }
+
+  // ---- a branch that reassigns the var keeps the narrowing up to the reassignment ----
+
+  it("narrows a var in a branch up to the point where the branch reassigns it") {
+    // The shape Java code takes when it starts a local at null and fills it in a
+    // loop. The whole else branch used to lose the narrowing because it assigns
+    // `common` further down.
+    assert(Shell.Success(2) == shell.run(
+      "def main(args: String[]): Int { var common: String? = null\n" +
+        " foreach s: String in [\"abc\", \"de\", \"fgh\"] {\n" +
+        "  if common == null { common = s }\n" +
+        "  else { if common.length() > s.length() { common = s } }\n" +
+        " }\n" +
+        " return if common == null { -1 } else { common.length() } }", "None", Array()))
+  }
+
+  it("a var may be reassigned from its own narrowed value") {
+    assert(Shell.Success(2) == shell.run(
+      "def main(args: String[]): Int { var s: String? = \" hi \"\n" +
+        " var n: Int = -1\n" +
+        " if s != null { s = s.trim() }\n" +
+        " if s != null { n = s.length() }\n" +
+        " return n }", "None", Array()))
+  }
+
+  it("a use after a nested branch that reassigns the var is not narrowed") {
+    assert(Shell.Failure(-1) == shell.run(
+      "def main(args: String[]): Int { var s: String? = \"hi\"\n" +
+        " if s != null { if args.length == 0 { s = null }\n" +
+        "  return s.length() }\n" +
+        " return -1 }", "None", Array()))
+  }
+
+  it("a while body does not keep the narrowing past a nested reassignment") {
+    // This compiled and failed at run time with a NullPointerException.
+    assert(Shell.Failure(-1) == shell.run(
+      "def main(args: String[]): Int { var p: String? = \"a\"\n" +
+        " var n: Int = 0\n" +
+        " while p != null { if args.length == 0 { p = null }\n" +
+        "  n = n + p.length()\n" +
+        "  p = null }\n" +
+        " return n }", "None", Array()))
+  }
+
+  it("a loop inside the guarded region that reassigns the var is not narrowed") {
+    // The second pass of the inner loop runs after `p = null`.
+    assert(Shell.Failure(-1) == shell.run(
+      "def main(args: String[]): Int { var p: String? = \"a\"\n" +
+        " var n: Int = 0\n" +
+        " if p != null { var i: Int = 0\n" +
+        "  while i < 2 { n = n + p.length(); p = null; i = i + 1 } }\n" +
+        " return n }", "None", Array()))
   }
 }

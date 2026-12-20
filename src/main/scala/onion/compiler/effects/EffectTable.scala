@@ -1,5 +1,7 @@
 package onion.compiler.effects
 
+import scala.jdk.CollectionConverters._
+
 import java.io.{BufferedReader, File, InputStream, InputStreamReader}
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.ConcurrentHashMap
@@ -87,6 +89,52 @@ object EffectTable {
    *  turn into a silently wrong `unknown`/`pure` verdict downstream. Throws
    *  [[MalformedTableException]] naming `source` and the line. */
   def parseLines(lines: Iterator[String], source: String = ResourcePath): Parsed = {
+    val reader = EffectTableReader.inOnion
+    if (reader == null) standInParseLines(lines, source)
+    else {
+      val all = lines.toSeq
+      val found = scala.util.Try(readWith(reader, all, source))
+      if (onion.compiler.StandIns.checking) {
+        val expected = scala.util.Try(standInParseLines(all.iterator, source))
+        def same(a: scala.util.Try[Parsed], b: scala.util.Try[Parsed]): Boolean = (a, b) match {
+          case (scala.util.Success(x), scala.util.Success(y)) => x == y
+          case (scala.util.Failure(x: MalformedTableException), scala.util.Failure(y: MalformedTableException)) =>
+            x.getMessage == y.getMessage
+          case _ => false
+        }
+        if (!same(found, expected)) EffectParts.disagree(s"the effect table $source")
+      }
+      found.get
+    }
+  }
+
+  /** Builds the table from what the parser written in Onion reads, as the stand-in does. */
+  private def readWith(reader: EffectTableReader, lines: Seq[String], source: String): Parsed = {
+    var exact = Map.empty[(String, String), Set[Effect]]
+    var wildcard = Map.empty[String, Set[Effect]]
+    var exactOps = Map.empty[(String, String), Seq[(Effect, String)]]
+    var wildcardOps = Map.empty[String, Seq[(Effect, String)]]
+    var firstLine = Map.empty[String, Int]
+    reader.read(lines.asJava, new EffectTableSink {
+      def entry(cls: String, method: String, effectNames: Array[String],
+                operandEffects: Array[String], operandValues: Array[String], line: Int): Unit = {
+        val effects = effectNames.map(n => Effect.parse(n).get).toSet
+        val operands = operandEffects.toSeq.map(n => Effect.parse(n).get).zip(operandValues.toSeq)
+        if (!firstLine.contains(cls)) firstLine += (cls -> line)
+        if (method == "*") {
+          wildcard += (cls -> effects)
+          if (operands.nonEmpty) wildcardOps += (cls -> operands) else wildcardOps -= cls
+        } else {
+          exact += ((cls, method) -> effects)
+          if (operands.nonEmpty) exactOps += ((cls, method) -> operands) else exactOps -= ((cls, method))
+        }
+      }
+      def fail(line: Int, detail: String): Unit = throw new MalformedTableException(source, line, detail)
+    })
+    Parsed(exact, wildcard, exactOps, wildcardOps, firstLine)
+  }
+
+  private def standInParseLines(lines: Iterator[String], source: String): Parsed = {
     var exact = Map.empty[(String, String), Set[Effect]]
     var wildcard = Map.empty[String, Set[Effect]]
     var exactOps = Map.empty[(String, String), Seq[(Effect, String)]]

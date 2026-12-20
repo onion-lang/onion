@@ -4,6 +4,7 @@ import onion.compiler.{Modifier, TypedAST}
 import onion.compiler.TypedAST._
 
 import scala.collection.mutable
+import scala.jdk.CollectionConverters._
 
 /**
  * Transitive effect inference over the typed AST (issue #356).
@@ -115,7 +116,26 @@ object EffectInference {
       edges(init) = collector.internalCallees.toSet
     }
 
-    // Fixed point: propagate through user-to-user edges until stable.
+    val fixpoint = EffectFixpoint.inOnion
+    val solved =
+      if (fixpoint == null) standInSolve(base, edges)
+      else {
+        val result = new java.util.LinkedHashMap[AnyRef, Set[Effect]]()
+        for ((u, e) <- base) result.put(u, e)
+        val links = new java.util.LinkedHashMap[AnyRef, java.util.List[AnyRef]]()
+        for ((u, deps) <- edges) links.put(u, java.util.List.of(deps.toSeq*))
+        fixpoint.solve(result, links)
+        val found = result.asScala.toMap
+        if (onion.compiler.StandIns.checking && found != standInSolve(base, edges))
+          EffectParts.disagree("the effects the fixed point infers")
+        found
+      }
+    (units, solved)
+  }
+
+  /** The fixed point in Scala: propagate through user-to-user edges until stable. */
+  private def standInSolve(base: collection.Map[Unit0, Set[Effect]],
+                           edges: collection.Map[Unit0, Set[Unit0]]): Map[Unit0, Set[Effect]] = {
     val result = mutable.LinkedHashMap[Unit0, Set[Effect]](base.toSeq: _*)
     var changed = true
     while (changed) {
@@ -132,7 +152,7 @@ object EffectInference {
       case cb: Callback => result(cb) = effectsOf(result, cb)
       case _ =>
     }
-    (units, result.toMap)
+    result.toMap
   }
 
   private val callbackCache =
@@ -148,6 +168,21 @@ object EffectInference {
       val cached = callbackCache.get(classes)
       if (cached != null) cached
       else {
+        val fixpoint = EffectFixpoint.inOnion
+        val result =
+          if (fixpoint == null) standInLibraryCallbacks(classes)
+          else {
+            val found = fixpoint.libraryCallbacks(classes.asJava).asScala.map { case (k, v) => k -> v.asScala.toSeq }.toMap
+            if (onion.compiler.StandIns.checking && found != standInLibraryCallbacks(classes))
+              EffectParts.disagree("the methods library code can call back")
+            found
+          }
+        callbackCache.put(classes, result)
+        result
+      }
+    }
+
+  private def standInLibraryCallbacks(classes: Seq[ClassDefinition]): Map[String, Seq[MethodDefinition]] = {
         val program = classes.map(_.name).toSet
         def libraryHas(c: TypedAST.ClassType, name: String, arity: Int, seen: mutable.Set[String]): Boolean =
           c != null && seen.add(c.name) && (
@@ -165,10 +200,8 @@ object EffectInference {
                 cd.interfaces.exists(libraryHas(_, md.name, md.arguments.length, mutable.Set()))) => md
           }.toSeq
         }.filter(_._2.nonEmpty).toMap
-        callbackCache.put(classes, result)
         result
-      }
-    }
+  }
 
   /**
    * A record's generated `toString`, `hashCode` or `equals`. It has no body to walk, but it
@@ -176,7 +209,18 @@ object EffectInference {
    * run; or, when an interface the record conforms to has a default for it, it forwards to
    * that default (#2601).
    */
-  private def isRecordObjectMethod(md: MethodDefinition): Boolean =
+  private def isRecordObjectMethod(md: MethodDefinition): Boolean = {
+    val fixpoint = EffectFixpoint.inOnion
+    if (fixpoint == null) standInIsRecordObjectMethod(md)
+    else {
+      val found = fixpoint.isRecordObjectMethod(md)
+      if (onion.compiler.StandIns.checking && found != standInIsRecordObjectMethod(md))
+        EffectParts.disagree(s"whether ${md.name} is a record's generated method")
+      found
+    }
+  }
+
+  private def standInIsRecordObjectMethod(md: MethodDefinition): Boolean =
     md.getBlock == null && (md.modifier & (Modifier.SYNTHETIC_RECORD | Modifier.SYNTHETIC_INTERFACE_FORWARD)) != 0 && (md.affiliation match {
       case cd: ClassDefinition => cd.isRecord
       case _                   => false
@@ -302,9 +346,19 @@ object EffectInference {
     "FloatValue", "DoubleValue", "CharacterValue", "StringValue", "NullValue"
   )
 
-  private def typeName(t: TypedAST.Type): String = t match {
+  private def typeName(t: TypedAST.Type): String = {
+    val text = EffectText.inOnion
+    if (text == null) standInTypeName(t)
+    else {
+      val found = text.typeName(t)
+      if (onion.compiler.StandIns.checking && found != standInTypeName(t)) EffectParts.disagree(s"the name of $t")
+      found
+    }
+  }
+
+  private def standInTypeName(t: TypedAST.Type): String = t match {
     case null                  => "?"
-    case a: TypedAST.ArrayType => typeName(a.component) + "[]"
+    case a: TypedAST.ArrayType => standInTypeName(a.component) + "[]"
     case other                 => other.name
   }
 

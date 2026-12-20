@@ -185,6 +185,11 @@ class ClassTable(classPath: String, parent: Option[ClassTable] = None) {
     // here by name would hand the next compilation an array of the *previous* `Transaction`.
     if ((this eq ClassTable.shared) && !isSharedComponent(component))
       return new TypedAST.ArrayType(component, dimension, this)
+    // An array of a shared class is the shared universe's array: `Boolean[]` here and the
+    // `boolean[]` a platform method declares must be one type, or every call that passes
+    // one to the other is compiled with a cast.
+    if (parent.isDefined && isInstanceOfShared(component))
+      return parent.get.loadArray(component, dimension)
     val arrayName = "[" * dimension + component.name
     val cached = arrayClasses.get(arrayName)
     if (cached != null) return cached
@@ -230,6 +235,16 @@ class ClassTable(classPath: String, parent: Option[ClassTable] = None) {
       case _: TypedAST.BasicType => true
       case array: TypedAST.ArrayType => isSharedComponent(array.component)
       case ct: TypedAST.ClassType => ClassTable.isSharedName(ct.name)
+      case _ => false
+    }
+
+  /** Whether `component` is a primitive or the very class object the shared universe holds. */
+  private def isInstanceOfShared(component: TypedAST.Type): Boolean =
+    component match {
+      case _: TypedAST.BasicType => true
+      case array: TypedAST.ArrayType => isInstanceOfShared(array.component)
+      case _: TypedAST.AppliedClassType => false
+      case ct: TypedAST.ClassType => ClassTable.isSharedName(ct.name) && (parent.get.lookup(ct.name) eq ct)
       case _ => false
     }
 
@@ -377,4 +392,16 @@ object ClassTable {
    * loader, which is exactly the set of classes that never change while it runs.
    */
   lazy val shared: ClassTable = new ClassTable("", None)
+
+  /**
+   * `-Donion.bootstrap.classpathFirst=true`: a class on `-classpath` wins over the compiler's
+   * own class of the same name, `onion.*` and `scala.*` included. No compilation shares the
+   * universe above then, since that is where the compiler's own classes come from.
+   *
+   * It exists for building the compiler with a released compiler: a compiler part written
+   * in Onion is compiled against the `onion.compiler.*` classes of the checkout, which the
+   * release does not have (docs/design/self-hosting-bootstrap.md). Read for each
+   * compilation, so a resident compiler honours it too.
+   */
+  def classpathFirst: Boolean = java.lang.Boolean.getBoolean("onion.bootstrap.classpathFirst")
 }

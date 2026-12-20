@@ -138,8 +138,11 @@ Rules that follow:
 
 - **The compiler must work without it.** The stage 1 step runs a compiler that does not
   have the late classes yet. For the parser the JavaCC parser stands in: same programs,
-  same AST. A part with no stand-in cannot be a late source until a release can be told
-  to prefer `-classpath` over its own classes.
+  same AST.
+- **A part with no stand-in waits for the next pin.** `-Donion.bootstrap.classpathFirst=true`
+  makes a class on `-classpath` win over the compiler's own (`onion.*`, `scala.*`). A
+  release that has it can compile a late source against this checkout's classes, and it
+  is a whole compiler: nothing has to stand in. 0.170.0 does not have it.
 - **Scala names an interface, never the class.** `FastParser` is the interface;
   `OnionParser.create` loads `OnionFastParser` by name.
 - **A shipped compiler always has it.** The fixpoint spec fails if the class is missing.

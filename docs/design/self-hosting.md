@@ -713,3 +713,26 @@ places now break the tie in a fixed order.
 | Check | Result |
 |---|---|
 | Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+## What the build runs
+
+The code that runs a program's predicates and replays is written in Onion:
+`src/main/onion-late/onion/compiler/verification/OnionBuildRunning.on`.
+
+| Part | What it does |
+|---|---|
+| Predicates | finds each `static def p(...): Boolean ensures result`, runs it once or on every sample, and says why it failed (E0113) |
+| History replay | sets the fields to the solver's counterexample, calls the method, and checks the history (E0112) |
+| Shape round-trip | `parse(print(v))` for each sample a `Shape` can print (E0114) |
+
+`-Donion.buildrunning=scala` forces the Scala stand-ins (the bodies of `ClosedPredicatePhase`,
+`HistoryReproPhase` and `ShapeContractPhase`). What may run, and how long the build waits,
+stays in Scala (`BuildRun`): it asks the effect inference, which is not ported yet.
+
+The choice is made on the compiling thread, before the run starts its own thread, so a
+compilation with the stand-ins never runs the Onion code there.
+
+| Check | Result |
+|---|---|
+| Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+| Same finding, message included | under `-Donion.standins=check` each finding is also held to the stand-in's |

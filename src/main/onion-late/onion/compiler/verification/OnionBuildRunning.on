@@ -1,0 +1,422 @@
+module onion.compiler.verification
+
+import {
+  java.lang.reflect.InvocationTargetException
+  java.lang.reflect.Method
+  java.util.ArrayList
+  java.util.HashSet
+  java.util.Objects
+  onion.compiler.AST
+  onion.compiler.NodeVisitor
+  onion.compiler.OnionAstScans
+  onion.compiler.rewrite.Glue
+  onion.compiler.toolbox.Message
+  onion.compiler.toolbox.Paths
+}
+
+/**
+ * What the build runs of a program (RFC #2557, design 7), written in Onion:
+ *
+ *   - the closed and sampled predicates (`static def p(x: Int): Boolean ensures result`):
+ *     found in the tree, run once or on every sample, and judged;
+ *   - a history counterexample replayed on the compiled class: the fields set to the values
+ *     the solver found, the method called, the history checked on the field before and after;
+ *   - the round-trip a `Shape` owes: `parse(print(v))` reads `v` back for each sample.
+ *
+ * It answers as `ClosedPredicatePhase`, `HistoryReproPhase` and `ShapeContractPhase`, whose
+ * Scala bodies stay as the stand-in for a compiler built without this class
+ * (docs/design/self-hosting-bootstrap.md, "late sources"). Those phases still decide what may
+ * run (only code without outside effects) and how long the build waits for it.
+ */
+final class OnionBuildRunning conforms BuildRunning {
+public:
+  def this {}
+
+  def candidates(unit: AST.CompilationUnit): java.util.List[PredicateCandidate] {
+    val out = new ArrayList[PredicateCandidate]()
+    foreach top in Glue::list(unit.toplevels()) {
+      if top is AST.FunctionDeclaration {
+        val f = top as AST.FunctionDeclaration
+        if isBoolean(f.returnType()) && assertsResult(Glue::list(f.`ensures`())) {
+          out.add(new PredicateCandidate(topClassOf(unit), f.name(), f.args().size(), unit.sourceFile(), f.location(), true,
+            readGlobal(unit, f)))
+        }
+      } else if top is AST.ClassDeclaration {
+        val c = top as AST.ClassDeclaration
+        val sections = new ArrayList[AST.AccessSection]()
+        val first = Glue::orNull(c.defaultSection())
+        if first != null { sections.add(first) }
+        sections.addAll(Glue::list(c.sections()))
+        addMethods(out, c.name(), sections, unit)
+      } else if top is AST.RecordDeclaration {
+        val r = top as AST.RecordDeclaration
+        addMethods(out, r.name(), Glue::list(r.sections()), unit)
+      }
+    }
+    return out
+  }
+
+  def runPredicate(candidate: PredicateCandidate, classes: java.util.List[String], loader: ClassLoader,
+                   samples: Int, seed: Long): Finding {
+    val owner = candidate.owner()
+    var found: Method? = null
+    foreach className in classes {
+      val owns = if owner == null { true }
+        else if candidate.topLevel() { className == owner }
+        else { className == owner || className.endsWith("." + owner) }
+      if found == null && owns {
+        try {
+          foreach m in Class::forName(className, false, loader).getDeclaredMethods() {
+            if found == null && m.getName() == candidate.name() && m.getParameterCount() == candidate.arity() &&
+                java.lang.reflect.Modifier::isStatic(m.getModifiers()) && m.getReturnType() == JBoolean::TYPE {
+              found = m
+            }
+          }
+        } catch e: Throwable {
+          // a class that does not load holds no predicate
+        }
+      }
+    }
+    if found == null { return none() }
+    val m = found as Method
+    m.setAccessible(true)
+    val types = m.getParameterTypes()
+    val perParam = new ArrayList[java.util.List[Object]?]()
+    foreach t in types { perParam.add(SampleValues::generate(t as Class[Object], samples, seed)) }
+    // A parameter that cannot be sampled must not pass silently: that would look like a predicate that held.
+    for var i: Int = 0; i < types.length; i++ {
+      if perParam.get(i) == null { return new Finding(Finding::NotChecked(), types[i].getSimpleName()) }
+    }
+    foreach args in combos(perParam, samples) {
+      val why = call(m, args, samples, seed)
+      if why != null { return new Finding(Finding::Broken(), why as String) }
+    }
+    return none()
+  }
+
+  def reproduce(className: String, before: java.util.Map[String, JInteger], argNames: java.util.List[String],
+                methodName: String, owner: String, field: String, op: String, loader: ClassLoader): Boolean {
+    try {
+      val clazz = Class::forName(className, true, loader)
+      val ctor = clazz.getDeclaredConstructor()
+      ctor.setAccessible(true)
+      val obj = ctor.newInstance()
+      foreach entry in before.entrySet() {
+        val target = findField(clazz, entry.getKey())
+        if target != null && !argNames.contains(entry.getKey()) { (target as java.lang.reflect.Field).setInt(obj, entry.getValue().intValue()) }
+      }
+      val method = findMethod(clazz, methodName, argNames.size())
+      if method == null { return false }
+      val args = new Object[argNames.size()]
+      for var i: Int = 0; i < argNames.size(); i++ {
+        val v = before.get(argNames.get(i))
+        args[i] = JInteger::valueOf(if v == null { 0 } else { (v as JInteger).intValue() })
+      }
+      val f = findField(clazz, field)
+      if f == null { return false }
+      val held = f as java.lang.reflect.Field
+      val start = held.getInt(obj)
+      try {
+        (method as Method).invoke(obj, args)
+      } catch e: java.lang.reflect.InvocationTargetException {
+        // Under `--contracts runtime` the method's own guard trips on the bad state: that is the break.
+        if ownGuard(e.getCause(), methodName, owner, className) { return true }
+        throw e
+      }
+      val end = held.getInt(obj)
+      if op == ">=" { return end < start }
+      if op == "<=" { return end > start }
+      return end != start
+    } catch e: Throwable {
+      return false
+    }
+  }
+
+  def isConcreteShape(c: Class[?], shape: String): Boolean {
+    if c.isInterface() || java.lang.reflect.Modifier::isAbstract(c.getModifiers()) { return false }
+    foreach i in c.getInterfaces() {
+      if i.getName() == shape { return true }
+    }
+    return false
+  }
+
+  def valueType(c: Class[?], shape: String): Class[?] {
+    foreach g in c.getGenericInterfaces() {
+      if g is java.lang.reflect.ParameterizedType {
+        val p = g as java.lang.reflect.ParameterizedType
+        if p.getRawType().getTypeName() == shape {
+          val arg: Object = p.getActualTypeArguments()[0]
+          return if arg is Class[?] { arg as Class[?] } else { absentClass() }
+        }
+      }
+    }
+    return absentClass()
+  }
+
+  def runRoundTrip(c: Class[?], valueType: Class[?], shape: String, canPrintName: String, printableName: String,
+                   printName: String, parseName: String, samples: Int, seed: Long): Finding {
+    var made: Object? = null
+    try {
+      val ctor = c.getDeclaredConstructor()
+      ctor.setAccessible(true)
+      made = ctor.newInstance()
+    } catch e: Throwable {
+      return new Finding(Finding::NotChecked(), "it has no no-argument constructor")
+    }
+    val values = SampleValues::generate(valueType as Class[Object], samples, seed)
+    if values == null { return new Finding(Finding::NotChecked(), "values of type " + valueType.getSimpleName() + " cannot be sampled") }
+    // The round-trip calls the interface's own methods, so the JVM dispatches each call to the
+    // instance method that implements it (or the library default): a static method or an
+    // unrelated overload of the same name is never run.
+    var iface: Class[?]? = null
+    foreach i in c.getInterfaces() {
+      if iface == null && i.getName() == shape { iface = i }
+    }
+    val owner = iface as Class[?]
+    val canPrint = owner.getMethod(canPrintName, new Class[?][0])
+    val print = own(owner, printName, Class::forName("java.lang.Object"))
+    val printable = own(owner, printableName, Class::forName("java.lang.Object"))
+    val parse = own(owner, parseName, Class::forName("java.lang.String"))
+    if print == null || parse == null { return new Finding(Finding::NotChecked(), "it does not declare parse and print") }
+    var canPrintNow = false
+    try {
+      canPrintNow = (canPrint.invoke(made, new Object[0]) as JBoolean).booleanValue()
+    } catch e: Throwable {
+      canPrintNow = false
+    }
+    if !canPrintNow { return none() }
+    foreach v in values as java.util.List[Object] {
+      val why = roundTrip(made as Object, print as Method, parse as Method, printable, v)
+      if why != null { return new Finding(Finding::Broken(), why as String) }
+    }
+    return none()
+  }
+
+private:
+  static def none(): Finding = new Finding(Finding::None(), "")
+
+  static def absentClass(): Class[?] {
+    val absent: Class[?]? = null
+    return absent as Class[?]
+  }
+
+  def addMethods(out: ArrayList[PredicateCandidate], owner: String, sections: java.util.List[AST.AccessSection], unit: AST.CompilationUnit): void {
+    foreach section in sections {
+      foreach member in Glue::list(section.members()) {
+        if member is AST.MethodDeclaration {
+          val m = member as AST.MethodDeclaration
+          if qualifies(m) {
+            out.add(new PredicateCandidate(owner, m.name(), m.args().size(), unit.sourceFile(), m.location(), false, absentText()))
+          }
+        }
+      }
+    }
+  }
+
+  static def absentText(): String {
+    val absent: String? = null
+    return absent as String
+  }
+
+  /** Only `ensures result` itself marks a predicate. `ensures result == (x > 0)` describes a function and is left alone. */
+  def assertsResult(clauses: java.util.List[AST.Expression]): Boolean {
+    foreach c in clauses {
+      if c is AST.Id && (c as AST.Id).name() == "result" { return true }
+    }
+    return false
+  }
+
+  def isBoolean(t: AST.TypeNode?): Boolean {
+    if t == null { return false }
+    val desc: Object = (t as AST.TypeNode).desc()
+    return desc is AST.PrimitiveType && (desc as AST.PrimitiveType).kind() === AST::K_BOOLEAN()
+  }
+
+  def qualifies(m: AST.MethodDeclaration): Boolean =
+    onion.compiler.Modifier::isStatic(m.modifiers()) && isBoolean(m.returnType()) && assertsResult(Glue::list(m.`ensures`()))
+
+  /** The class the compiler gives a unit's top-level code (`<file>Main`, inside the unit's module). */
+  def topClassOf(unit: AST.CompilationUnit): String {
+    val simple = Paths::cutExtension(unit.sourceFile()) + "Main"
+    val declared = unit.`module`()
+    return if declared != null { declared.name() + "." + simple } else { simple }
+  }
+
+  /** A top-level `val`/`var` the predicate reads: its value is set when the script's top-level code runs, which the build does not do (#2604). */
+  def readGlobal(unit: AST.CompilationUnit, f: AST.FunctionDeclaration): String {
+    val globals = new HashSet[String]()
+    foreach top in Glue::list(unit.toplevels()) {
+      if top is AST.GlobalVariableDeclaration { globals.add((top as AST.GlobalVariableDeclaration).name()) }
+      else if top is AST.LocalVariableDeclaration { globals.add((top as AST.LocalVariableDeclaration).name()) }
+    }
+    if globals.isEmpty() || f.block() == null { return absentText() }
+    val search = new GlobalRead(globals)
+    search.visit(f.block())
+    return if search.found != null { search.found as String } else { absentText() }
+  }
+
+  /** No parameters: one call. Otherwise a diagonal over the samples plus a one-at-a-time boundary sweep, capped. */
+  def combos(perParam: ArrayList[java.util.List[Object]?], cap: Int): ArrayList[Object[]] {
+    val out = new ArrayList[Object[]]()
+    val arity = perParam.size()
+    if arity == 0 {
+      out.add(new Object[0])
+      return out
+    }
+    var minLen = JInteger::MAX_VALUE
+    foreach values in perParam { minLen = Math::min(minLen, (values as java.util.List[Object]).size()) }
+    for var i: Int = 0; i < minLen; i++ {
+      val args = new Object[arity]
+      for var p: Int = 0; p < arity; p++ { args[p] = (perParam.get(p) as java.util.List[Object]).get(i) }
+      out.add(args)
+    }
+    for var p: Int = 0; p < arity; p++ {
+      val column = perParam.get(p) as java.util.List[Object]
+      for var k: Int = 0; k < column.size(); k++ {
+        val args = new Object[arity]
+        for var q: Int = 0; q < arity; q++ {
+          args[q] = if q == p { column.get(k) } else { (perParam.get(q) as java.util.List[Object]).get(0) }
+        }
+        out.add(args)
+      }
+    }
+    while out.size() > cap { out.remove(out.size() - 1) }
+    return out
+  }
+
+  /** null when the call returns true; otherwise why not, with the arguments and how to reproduce them. */
+  def call(m: Method, args: Object[], samples: Int, seed: Long): String? {
+    var shown = ""
+    if args.length > 0 {
+      val parts = new StringBuilder()
+      for var i: Int = 0; i < args.length; i++ {
+        if i > 0 { parts.append(", ") }
+        parts.append(show(args[i]))
+      }
+      val at = new Object[3]
+      at[0] = parts.toString()
+      at[1] = JLong::toString(seed)
+      at[2] = JInteger::toString(samples)
+      shown = Message::apply("error.semantic.predicateReason.at", at)
+    }
+    try {
+      val result = m.invoke(null, args) as JBoolean
+      if result.booleanValue() { return null }
+      return Message::apply("error.semantic.predicateReason.false", shown as Object)
+    } catch e: InvocationTargetException {
+      val cause: Throwable = if e.getCause() != null { e.getCause() } else { e }
+      val why = new Object[3]
+      why[0] = cause.getClass().getSimpleName()
+      why[1] = String::valueOf(cause.getMessage() as Object)
+      why[2] = shown
+      return Message::apply("error.semantic.predicateReason.threw", why)
+    } catch t: Throwable {
+      return Message::apply("error.semantic.predicateReason.threwBare", t.getClass().getSimpleName() as Object, shown as Object)
+    }
+  }
+
+  /** An argument's text for the report; a `toString` that throws must not stand in for the predicate failing. */
+  def show(a: Object?): String {
+    try {
+      return String::valueOf(a)
+    } catch e: Throwable {
+      return "<" + (a as Object).getClass().getSimpleName() + ": toString threw " + e.getClass().getSimpleName() + ">"
+    }
+  }
+
+  /** Whether `t` is a contract guard of the method under replay, not one a callee or constructor raised. */
+  static def ownGuard(t: Throwable?, methodName: String, owner: String, className: String): Boolean {
+    if t == null { return false }
+    val thrown = t as Throwable
+    if thrown.getClass().getName() != "onion.ContractViolation" { return false }
+    foreach frame in thrown.getStackTrace() {
+      if frame.getClassName() != "onion.ContractViolation" {
+        return frame.getMethodName() == methodName && (frame.getClassName() == owner || frame.getClassName() == className)
+      }
+    }
+    return false
+  }
+
+  static def findField(c: Class[?], name: String): java.lang.reflect.Field? {
+    var k: Object? = c
+    while k != null {
+      val here = k as Class[?]
+      try {
+        val f = here.getDeclaredField(name)
+        f.setAccessible(true)
+        return f
+      } catch e: NoSuchFieldException {
+        k = here.getSuperclass()
+      }
+    }
+    return null
+  }
+
+  static def findMethod(c: Class[?], name: String, arity: Int): Method? {
+    var k: Object? = c
+    while k != null {
+      val here = k as Class[?]
+      foreach m in here.getDeclaredMethods() {
+        if m.getName() == name && m.getParameterCount() == arity {
+          m.setAccessible(true)
+          return m
+        }
+      }
+      k = here.getSuperclass()
+    }
+    return null
+  }
+
+  static def own(iface: Class[?], name: String, param: Class[?]): Method? {
+    try {
+      val params = new Class[?][1]
+      params[0] = param
+      return iface.getMethod(name, params)
+    } catch e: NoSuchMethodException {
+      return null
+    }
+  }
+
+  /** null when `v` is not printable or round-trips; otherwise how it failed. */
+  def roundTrip(shape: Object, print: Method, parse: Method, printable: Method?, v: Object): String? {
+    val one = new Object[1]
+    one[0] = v
+    try {
+      if printable != null {
+        val admitted = ((printable as Method).invoke(shape, one) as JBoolean).booleanValue()
+        if !admitted { return null }
+      }
+      val text = print.invoke(shape, one) as String
+      val textArg = new Object[1]
+      textArg[0] = text
+      val back = parse.invoke(shape, textArg)
+      val isOk = (back.getClass().getMethod("isOk", new Class[?][0]).invoke(back, new Object[0]) as JBoolean).booleanValue()
+      val got: Object? = if isOk { back.getClass().getMethod("get", new Class[?][0]).invoke(back, new Object[0]) } else { null }
+      if isOk && Objects::equals(got, v) { return null }
+      return "for " + String::valueOf(v) + " the text \"" + text + "\" reads back as " + (if isOk { String::valueOf(got) } else { "a defect" })
+    } catch e: InvocationTargetException {
+      val cause: Throwable = if e.getCause() != null { e.getCause() } else { e }
+      return "for " + String::valueOf(v) + " it threw " + cause.getClass().getSimpleName()
+    } catch t: Throwable {
+      return "for " + String::valueOf(v) + " it threw " + t.getClass().getSimpleName()
+    }
+  }
+}
+
+/** Whether a predicate's body names one of the script's top-level variables; the first one found. */
+final class GlobalRead conforms NodeVisitor {
+  val globals: HashSet[String]
+  val scans: OnionAstScans = new OnionAstScans()
+public:
+  var found: String? = null
+
+  def this(globals: HashSet[String]) {
+    this.globals = globals
+  }
+
+  def visit(n: AST.Node): void {
+    if n == null || found != null { return }
+    if n is AST.Id && globals.contains((n as AST.Id).name()) { found = (n as AST.Id).name() }
+    else { scans.visitChildren(n, this) }
+  }
+}

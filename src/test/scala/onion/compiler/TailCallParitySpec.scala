@@ -1,15 +1,16 @@
 package onion.compiler
 
-import onion.compiler.optimization.TailCallOptimization
+import onion.compiler.optimization.{MutualRecursionOptimization, TailCallOptimization}
 
 import java.io.{File, StringReader}
 import org.scalatest.funspec.AnyFunSpec
 import scala.io.Source
 
 /**
- * Tail call optimization is written in Onion (`OnionTailCallOptimization`, a late source).
- * The Scala `TailCallOptimization` is its stand-in in the build step that compiles it, so
- * the two must turn the same methods into the same loops. This spec compiles every Onion
+ * The optimizations are written in Onion (`OnionTailCallOptimization` and
+ * `OnionMutualRecursionOptimization`, late sources). The Scala `TailCallOptimization` and
+ * `MutualRecursionOptimization` are their stand-ins in the build step that compiles them,
+ * so each pair must turn the same methods into the same loops. This spec compiles every Onion
  * source in the repository both ways and compares the class files byte for byte.
  */
 class TailCallParitySpec extends AnyFunSpec {
@@ -39,6 +40,22 @@ class TailCallParitySpec extends AnyFunSpec {
       val file = new File("count.on")
       val inOnion = classesOf(file, code)
       val inScala = TailCallOptimization.withStandIn(classesOf(file, code))
+      assert(inOnion.isDefined && inOnion == inScala)
+    }
+
+    it("a mutual-recursion group becomes the same state machine either way") {
+      val code =
+        """class Parity {
+          |  static @TailRecursive def isEven(n: Int): Boolean { if n == 0 { return true } return isOdd(n - 1) }
+          |  static @TailRecursive def isOdd(n: Int): Boolean { if n == 0 { return false } return isEven(n - 1) }
+          |public:
+          |  static def main(args: String[]): void { println(isEven(100000)) }
+          |}
+          |""".stripMargin
+      val file = new File("parity.on")
+      val inOnion = classesOf(file, code)
+      val inScala = TailCallOptimization.withStandIn(classesOf(file, code))
+      assert(MutualRecursionOptimization.isAvailable)
       assert(inOnion.isDefined && inOnion == inScala)
     }
 

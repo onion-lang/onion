@@ -1,0 +1,688 @@
+module onion.compiler.optimization
+
+import {
+  java.util.ArrayList
+  java.util.BitSet
+  java.util.IdentityHashMap
+  java.util.LinkedHashSet
+  java.util.TreeSet
+  onion.compiler.AST
+  onion.compiler.CompileWarning
+  onion.compiler.CompilerConfig
+  onion.compiler.TypedAST
+}
+
+/**
+ * Mutual recursion optimization, written in Onion: `@TailRecursive` methods that
+ * tail-call each other become one state machine, so the group no longer grows the stack.
+ *
+ *   @TailRecursive def isEven(n: Int): Boolean { if n == 0 { return true }; return isOdd(n - 1) }
+ *   @TailRecursive def isOdd(n: Int): Boolean { if n == 0 { return false }; return isEven(n - 1) }
+ *
+ * becomes one private static method `isOdd_isEven(n, state)`: a loop over
+ * `if state == 0 { ... } else if state == 1 { ... }`, where a tail call to another member
+ * assigns the parameters and the state and continues. Each member becomes a forwarder.
+ *
+ * A group that does not qualify is reported with W0016.
+ *
+ * It does the same as `MutualRecursionOptimization`, the Scala phase it replaces, which
+ * stays as the stand-in for a compiler built without this class.
+ */
+final class OnionMutualRecursionOptimization conforms ReportingClassOptimizer {
+  val config: CompilerConfig
+  val collected: ArrayList[CompileWarning]
+
+  /** A tail call's arguments as (parameter, value) steps in evaluation order, and the temporaries they used. */
+  record Stores(indices: Int[], values: TypedAST.Term[], temporaries: Int[])
+
+  /** A local read or write moved to another slot, with the slot it had. */
+  record Moved(node: TypedAST.Term, old: Int)
+
+public:
+  def this(config: CompilerConfig) {
+    this.config = config
+    this.collected = new ArrayList[CompileWarning]()
+  }
+
+  /** The warnings of the most recent `optimize`. */
+  def warnings(): List[CompileWarning] = collected
+
+  def optimize(classes: List[TypedAST.ClassDefinition]): void {
+    collected.clear()
+    foreach classDef in classes { optimizeClass(classDef) }
+  }
+
+private:
+  def trace(message: String): void {
+    if config.verbose() { System::err.println(message) }
+  }
+
+  def optimizeClass(classDef: TypedAST.ClassDefinition): void {
+    val annotated = new ArrayList[TypedAST.MethodDefinition]()
+    foreach m in Glue::methods(classDef) {
+      if m is TypedAST.MethodDefinition && (m as TypedAST.MethodDefinition).annotations().contains("TailRecursive") {
+        annotated.add(m as TypedAST.MethodDefinition)
+      }
+    }
+    if annotated.isEmpty() { return }
+
+    // Sink returns into if-expression branches, so the tail call in
+    // `= if c { f(..) } else { g(..) }` is a `return` the steps below can see.
+    foreach method in annotated {
+      if method.getBlock() != null { method.setBlock(ReturnSinks::normalizeMethodBody(method.getBlock())) }
+    }
+
+    val callGraph = TailCallGraph::build(annotated)
+    val mutualGroups = TailCallGraph::groups(annotated, callGraph)
+
+    // A lone method that still tail-calls itself was not turned into a loop by tail call
+    // optimization (overridable, or a shape it does not rewrite): the annotation asked
+    // for stack safety and did not get it (#3032).
+    foreach method in annotated {
+      var inGroup = false
+      foreach g in mutualGroups {
+        if TailCallGraph::has(g, method) { inGroup = true }
+      }
+      if !inGroup && TailCallGraph::has(callGraph.get(method), method) { reportLoneIneffective(classDef, method) }
+    }
+
+    // A tail call to an annotated method through another object stays an ordinary call:
+    // only calls on `this` become jumps (#3251). Say the loop was not made (#3257).
+    foreach method in annotated {
+      val foreign = new ArrayList[TypedAST.MethodDefinition]()
+      foreach callee in TailCallGraph::findForeignTailCalls(method) {
+        if TailCallGraph::has(annotated, callee) { foreign.add(callee) }
+      }
+      if !foreign.isEmpty() { reportForeignReceiver(classDef, method, foreign) }
+    }
+
+    foreach group in mutualGroups {
+      trace("[Mutual TCO] Detected mutual recursion group: " + names(group))
+      val error = validateGroup(group)
+      if error != null {
+        trace("[Mutual TCO] Cannot optimize: " + error)
+        reportIneffective(classDef, group, error)
+      } else {
+        trace("[Mutual TCO] Optimization will be applied")
+        transformGroup(classDef, group)
+      }
+    }
+  }
+
+  static def names(group: List[TypedAST.MethodDefinition]): String {
+    val joined = new StringBuilder()
+    foreach m in group {
+      if joined.length() > 0 { joined.append(", ") }
+      joined.append(m.name())
+    }
+    return joined.toString()
+  }
+
+  static def joined(items: Iterable[String]): String {
+    val text = new StringBuilder()
+    foreach item in items {
+      if text.length() > 0 { text.append(", ") }
+      text.append(item)
+    }
+    return text.toString()
+  }
+
+  static def isPrivate(method: TypedAST.MethodDefinition): Boolean = (method.modifier() & AST::M_PRIVATE()) != 0
+
+  /** Why the group cannot become a state machine; null when it can. */
+  def validateGroup(group: List[TypedAST.MethodDefinition]): String? {
+    // 1: every member private, so no public API changes
+    val nonPrivate = new ArrayList[TypedAST.MethodDefinition]()
+    foreach m in group {
+      if !isPrivate(m) { nonPrivate.add(m) }
+    }
+    if !nonPrivate.isEmpty() {
+      return "All methods must be private for mutual recursion optimization. Non-private: " + names(nonPrivate)
+    }
+    // 2: one return type
+    val returnTypes = new LinkedHashSet[String]()
+    foreach m in group { returnTypes.add(m.returnType().name()) }
+    if returnTypes.size > 1 { return "Methods have different return types: " + joined(returnTypes) }
+    // 3: one parameter list (count and types by position): the state machine has a
+    // single set of loop variables shared by every member.
+    val paramCounts = new LinkedHashSet[String]()
+    foreach m in group { paramCounts.add("" + m.arguments().length) }
+    if paramCounts.size > 1 { return "Methods have different parameter counts: " + joined(paramCounts) }
+    val paramCount = group[0].arguments().length
+    for var i: Int = 0; i < paramCount; i++ {
+      val paramTypes = new LinkedHashSet[String]()
+      foreach m in group { paramTypes.add(m.arguments()[i].name()) }
+      if paramTypes.size > 1 {
+        return "Methods have incompatible parameter lists: parameter " + i + " has different types: " + joined(paramTypes)
+      }
+    }
+    // 4: every tail call goes to a member
+    foreach method in group {
+      val external = new ArrayList[String]()
+      foreach callee in TailCallGraph::findTailCalls(method) {
+        if !TailCallGraph::has(group, callee) { external.add(signature(callee)) }
+      }
+      if !external.isEmpty() {
+        return "Method " + method.name() + " has tail calls to non-group methods: " + joined(external)
+      }
+    }
+    // 5: no member declares a local beyond its parameters. The merged method keeps each
+    // parameter in its slot; a body-declared local keeps its slot too, which is where
+    // the merged method puts its state and temporaries: invalid bytecode. The
+    // temporaries of out-of-order named arguments (#2800) and of a `copy(..)` receiver
+    // (#3098) are moved out of the way instead.
+    foreach method in group {
+      if referencesLocalBeyondParams(method.getBlock(), paramCount, compilerTemporaries(method.getBlock(), paramCount)) {
+        return "method " + method.name() + " declares a local variable beyond its parameter list, " +
+          "which the generated state machine method cannot give a non-overlapping slot"
+      }
+    }
+    return null
+  }
+
+  // `a(String)`: a bare name cannot tell an out-of-group overload from a group member.
+  static def signature(method: TypedAST.MethodDefinition): String {
+    val types = new ArrayList[String]()
+    val arguments = method.arguments()
+    for var i: Int = 0; i < arguments.length; i++ { types.add(sourceName(arguments[i])) }
+    return method.name() + "(" + joined(types) + ")"
+  }
+
+  // A boxed primitive in a type argument is written as the primitive (`List[Int]`).
+  static def typeArgName(tpe: TypedAST.Type): String {
+    val name = sourceName(tpe)
+    if name == "Integer" { return "Int" }
+    if name == "Character" { return "Char" }
+    return name
+  }
+
+  static def simpleName(name: String): String = name.substring(name.lastIndexOf(".") + 1)
+
+  // The way the source writes a type: simple class names, `Int[]` for arrays.
+  static def sourceName(tpe: TypedAST.Type): String {
+    val name = tpe.name()
+    val displayName = tpe.displayName()
+    if tpe is TypedAST.ArrayType {
+      val array = tpe as TypedAST.ArrayType
+      val text = new StringBuilder(sourceName(array.component()))
+      for var i: Int = 0; i < array.dimension(); i++ { text.append("[]") }
+      return text.toString()
+    }
+    if tpe is TypedAST.NullableType { return sourceName((tpe as TypedAST.NullableType).innerType()) + "?" }
+    if tpe is TypedAST.AppliedClassType {
+      val applied = tpe as TypedAST.AppliedClassType
+      val raw = simpleName((applied.raw() as TypedAST.Type).name())
+      val arguments = applied.typeArguments()
+      if arguments.length == 0 { return raw }
+      val written = new ArrayList[String]()
+      for var i: Int = 0; i < arguments.length; i++ { written.add(typeArgName(arguments[i])) }
+      return raw + "[" + joined(written) + "]"
+    }
+    if tpe is TypedAST.ClassType { return simpleName(name) }
+    return displayName
+  }
+
+  // ---- W0016 ----
+
+  static def sourceFileOf(classDef: TypedAST.ClassDefinition): String {
+    val file: String? = classDef.getSourceFile()
+    return if file != null { file } else { "" }
+  }
+
+  /** A `@TailRecursive` group that stays recursive: the annotation's promise is not kept. */
+  def reportIneffective(classDef: TypedAST.ClassDefinition, group: List[TypedAST.MethodDefinition], reason: String): void {
+    val groupNames = names(group)
+    foreach method in group {
+      val arguments = new ArrayList[Object]()
+      arguments.add(method.name())
+      arguments.add(groupNames)
+      arguments.add(reason)
+      collected.add(Glue::warning(sourceFileOf(classDef), method.location(), Glue::message("warning.W0016.group", arguments)))
+    }
+  }
+
+  def reportForeignReceiver(classDef: TypedAST.ClassDefinition, method: TypedAST.MethodDefinition,
+                            callees: List[TypedAST.MethodDefinition]): void {
+    val sorted = new TreeSet[String]()
+    foreach callee in callees { sorted.add(callee.name()) }
+    val arguments = new ArrayList[Object]()
+    arguments.add(method.name())
+    arguments.add(joined(sorted))
+    collected.add(Glue::warning(sourceFileOf(classDef), method.location(), Glue::message("warning.W0016.foreign", arguments)))
+  }
+
+  def reportLoneIneffective(classDef: TypedAST.ClassDefinition, method: TypedAST.MethodDefinition): void {
+    val m = method.modifier()
+    val overridable = (m & AST::M_PRIVATE()) == 0 && (m & AST::M_STATIC()) == 0 && (m & AST::M_FINAL()) == 0 &&
+      !TailCallOptimization::ownerCannotBeExtended(method)
+    val reason = Glue::message(if overridable { "warning.W0016.reason.overridable" } else { "warning.W0016.reason.form" }, new ArrayList[Object]())
+    val arguments = new ArrayList[Object]()
+    arguments.add(method.name())
+    arguments.add(reason)
+    collected.add(Glue::warning(sourceFileOf(classDef), method.location(), Glue::message("warning.W0016.lone", arguments)))
+  }
+
+  // ---- what a body uses ----
+
+  /**
+   * Whether `body` still touches the enclosing instance: `this`, the outer `this` of a
+   * nested class, or the implicit receiver of a field access or instance call. The state
+   * machine is a static method and has none.
+   */
+  static def referencesThis(body: TypedAST.StatementBlock): Boolean {
+    foreach node in Glue::nodes(body) {
+      if node is TypedAST.This || node is TypedAST.OuterThis { return true }
+    }
+    return false
+  }
+
+  /** Whether `body` reads or writes a local slot beyond the `paramCount` parameters, other than `except`. */
+  static def referencesLocalBeyondParams(body: TypedAST.StatementBlock, paramCount: Int, except: BitSet): Boolean {
+    foreach node in Glue::nodes(body) {
+      if node is TypedAST.RefLocal {
+        val ref = node as TypedAST.RefLocal
+        if ref.frame() == 0 && ref.index() >= paramCount && !except.get(ref.index()) { return true }
+      } else if node is TypedAST.SetLocal {
+        val set = node as TypedAST.SetLocal
+        if set.frame() == 0 && set.index() >= paramCount && !except.get(set.index()) { return true }
+      }
+    }
+    return false
+  }
+
+  /** The temporaries the compiler introduced in `body`: see the two methods below. */
+  static def compilerTemporaries(body: TypedAST.StatementBlock, paramCount: Int): BitSet {
+    val found = callArgumentTemporaries(body, paramCount)
+    found.`or`(copyReceiverTemporaries(body, paramCount))
+    return found
+  }
+
+  static def readsSlot(t: TypedAST.Term, index: Int): Boolean =
+    t is TypedAST.RefLocal && (t as TypedAST.RefLocal).frame() == 0 && (t as TypedAST.RefLocal).index() == index
+
+  /**
+   * The temporaries that hold a `copy(..)` receiver, so it runs once (#3098): a `Begin`
+   * of exactly a store to a slot past the parameters and a call on a read of that slot.
+   */
+  static def copyReceiverTemporaries(body: TypedAST.StatementBlock, paramCount: Int): BitSet {
+    val found = new BitSet()
+    foreach node in Glue::nodes(body) {
+      if node is TypedAST.Begin && (node as TypedAST.Begin).terms().length == 2 {
+        val terms = (node as TypedAST.Begin).terms()
+        if terms[0] is TypedAST.SetLocal {
+          val set = terms[0] as TypedAST.SetLocal
+          if set.frame() == 0 && set.index() >= paramCount {
+            if terms[1] is TypedAST.Call && readsSlot((terms[1] as TypedAST.Call).target(), set.index()) { found.set(set.index()) }
+            if terms[1] is TypedAST.SafeCall && readsSlot((terms[1] as TypedAST.SafeCall).target(), set.index()) { found.set(set.index()) }
+          }
+        }
+      }
+    }
+    return found
+  }
+
+  /** The temporaries of every call in `body` whose named arguments are out of order. */
+  static def callArgumentTemporaries(body: TypedAST.StatementBlock, paramCount: Int): BitSet {
+    val found = new BitSet()
+    foreach node in Glue::nodes(body) {
+      var params: TypedAST.Term[]? = null
+      if node is TypedAST.Call { params = (node as TypedAST.Call).parameters() }
+      else if node is TypedAST.SafeCall { params = (node as TypedAST.SafeCall).parameters() }
+      else if node is TypedAST.CallStatic { params = (node as TypedAST.CallStatic).parameters() }
+      else if node is TypedAST.CallSuper { params = (node as TypedAST.CallSuper).params() }
+      else if node is TypedAST.NewObject { params = (node as TypedAST.NewObject).parameters() }
+      else if node is TypedAST.SafeStaticExtensionCall { params = (node as TypedAST.SafeStaticExtensionCall).parameters() }
+      if params != null {
+        val stores = argumentStores(params as TypedAST.Term[], paramCount)
+        if stores != null {
+          val temporaries = stores.temporaries()
+          for var i: Int = 0; i < temporaries.length; i++ { found.set(temporaries[i]) }
+        }
+      }
+    }
+    return found
+  }
+
+  static def relocate(node: TypedAST.Term, index: Int): void {
+    if node is TypedAST.RefLocal { (node as TypedAST.RefLocal).relocate(index) }
+    else if node is TypedAST.SetLocal { (node as TypedAST.SetLocal).relocate(index) }
+  }
+
+  /**
+   * Moves every compiler temporary in the group's bodies to a slot of its own, after the
+   * state machine's parameters, state and tail-call temporaries (`2 * paramCount + 1`
+   * on). Each member numbers its locals from `paramCount`, which is where the state
+   * machine keeps its state, and two members can give one index different types. A
+   * temporary is never captured by a closure, so renaming every read and write of it is
+   * all it takes. Answers what was moved, for a group that falls back after this point.
+   */
+  static def relocateArgumentTemporaries(group: List[TypedAST.MethodDefinition], paramCount: Int): List[Moved] {
+    var next = 2 * paramCount + 1
+    val moved = new ArrayList[Moved]()
+    foreach method in group {
+      val temporaries = compilerTemporaries(method.getBlock(), paramCount)
+      if !temporaries.isEmpty() {
+        // target[t] is the new slot of temporary t, in ascending order of t
+        val target = new Int[temporaries.length()]
+        for var t: Int = temporaries.nextSetBit(0); t >= 0; t = temporaries.nextSetBit(t + 1) {
+          target[t] = next
+          next = next + 1
+        }
+        val seen = new IdentityHashMap[Object, Object]()
+        val nodes = new ArrayList[TypedAST.Term]()
+        foreach node in Glue::nodes(method.getBlock()) {
+          var index = -1
+          if node is TypedAST.RefLocal && (node as TypedAST.RefLocal).frame() == 0 { index = (node as TypedAST.RefLocal).index() }
+          if node is TypedAST.SetLocal && (node as TypedAST.SetLocal).frame() == 0 { index = (node as TypedAST.SetLocal).index() }
+          if index >= 0 && temporaries.get(index) && !seen.containsKey(node) {
+            seen.put(node, node)
+            nodes.add(node as TypedAST.Term)
+            moved.add(new Moved(node as TypedAST.Term, index))
+          }
+        }
+        // Every node is found before any is moved: a moved one could look like another temporary.
+        val start = moved.size - nodes.size
+        for var i: Int = 0; i < nodes.size; i++ { relocate(nodes[i], target[moved[start + i].old()]) }
+      }
+    }
+    return moved
+  }
+
+  static def isTemporaryStore(t: TypedAST.Term, paramCount: Int): Boolean =
+    t is TypedAST.SetLocal && (t as TypedAST.SetLocal).frame() == 0 && (t as TypedAST.SetLocal).index() >= paramCount
+
+  static def positionIn(values: Int[], value: Int): Int {
+    for var i: Int = 0; i < values.length; i++ {
+      if values[i] == value { return i }
+    }
+    return -1
+  }
+
+  /** The position in `temporaries` of the temporary `t` reads; -1 when it reads none. */
+  static def readsTemporary(t: TypedAST.Term, temporaries: Int[]): Int =
+    if t is TypedAST.RefLocal && (t as TypedAST.RefLocal).frame() == 0 { positionIn(temporaries, (t as TypedAST.RefLocal).index()) } else { -1 }
+
+  /**
+   * A call's arguments as (parameter index, value) steps, in the order the call
+   * evaluates them, with the temporaries' slots.
+   *
+   * Named arguments written out of parameter order arrive stored in temporaries: one
+   * argument is a `Begin` of `SetLocal(temporary, value)` stores, in written order, and
+   * each reordered parameter reads its temporary. The values go straight to their
+   * parameters instead, in the same order, so the temporaries disappear. Null when the
+   * arguments use a local slot in any other way; the check that follows reports it.
+   */
+  static def argumentStores(params: TypedAST.Term[], paramCount: Int): Stores? {
+    var first = -1
+    var begins = 0
+    for var i: Int = 0; i < params.length; i++ {
+      if params[i] is TypedAST.Begin {
+        val terms = (params[i] as TypedAST.Begin).terms()
+        var allStores = terms.length >= 2
+        for var j: Int = 0; j < terms.length - 1; j++ {
+          if !isTemporaryStore(terms[j], paramCount) { allStores = false }
+        }
+        if allStores {
+          if first < 0 { first = i }
+          begins = begins + 1
+        }
+      }
+    }
+    if begins == 0 {
+      val indices = new Int[params.length]
+      for var i: Int = 0; i < params.length; i++ { indices[i] = i }
+      return new Stores(indices, params, new Int[0])
+    }
+    if begins > 1 { return null }
+    val terms = (params[first] as TypedAST.Begin).terms()
+    val last = terms[terms.length - 1]
+    val temporaries = new Int[terms.length - 1]
+    for var j: Int = 0; j < temporaries.length; j++ {
+      val index = (terms[j] as TypedAST.SetLocal).index()
+      // each temporary is stored once
+      for var k: Int = 0; k < j; k++ {
+        if temporaries[k] == index { return null }
+      }
+      temporaries[j] = index
+    }
+    // Each temporary is read by exactly one parameter: `first` (through the Begin's last
+    // term) or another one, directly.
+    val slotOf = new Int[temporaries.length]
+    for var j: Int = 0; j < slotOf.length; j++ { slotOf[j] = -1 }
+    var reads = 0
+    var distinct = 0
+    for var i: Int = 0; i < params.length; i++ {
+      val read = readsTemporary(if i == first { last } else { params[i] }, temporaries)
+      if read >= 0 {
+        reads = reads + 1
+        if slotOf[read] < 0 { distinct = distinct + 1 }
+        slotOf[read] = i
+      }
+    }
+    if distinct != temporaries.length || reads != temporaries.length { return null }
+    val indices = new ArrayList[Int]()
+    val values = new ArrayList[TypedAST.Term]()
+    for var i: Int = 0; i < params.length; i++ {
+      if i == first {
+        for var j: Int = 0; j < temporaries.length; j++ {
+          indices.add(slotOf[j])
+          values.add((terms[j] as TypedAST.SetLocal).value())
+        }
+        if readsTemporary(last, temporaries) < 0 {
+          indices.add(first)
+          values.add(last)
+        }
+      } else if readsTemporary(params[i], temporaries) < 0 {
+        indices.add(i)
+        values.add(params[i])
+      }
+    }
+    val stepIndices = new Int[indices.size]
+    val stepValues = new TypedAST.Term[values.size]
+    for var i: Int = 0; i < stepIndices.length; i++ {
+      val index: Int = indices[i]
+      stepIndices[i] = index
+      stepValues[i] = values[i]
+    }
+    return new Stores(stepIndices, stepValues, temporaries)
+  }
+
+  // ---- the state machine ----
+
+  def transformGroup(classDef: TypedAST.ClassDefinition, group: List[TypedAST.MethodDefinition]): void {
+    // Each member's state is its position in the group. The checks above guarantee one parameter list.
+    val paramTypes = group[0].arguments()
+    val paramCount = paramTypes.length
+    val returnType = group[0].returnType()
+    val name = new StringBuilder()
+    foreach m in group {
+      if name.length() > 0 { name.append("_") }
+      name.append(m.name())
+    }
+    trace("[Mutual TCO] Creating state machine method: " + name)
+
+    // Compiler temporaries get slots of their own first
+    val moved = relocateArgumentTemporaries(group, paramCount)
+    val body = createStateMachineBody(group, paramCount, returnType)
+    val stateMachine = Glue::stateMachineMethod(classDef, name.toString(), paramTypes, returnType, body)
+
+    // The state machine is `private static`: it has no instance. Only tail calls to
+    // members are rewritten; a field read, `this` as a value or a call to another
+    // instance method survives into its body and would have no receiver. Fall back to
+    // the ordinary methods then, with a warning.
+    if referencesThis(stateMachine.getBlock()) {
+      foreach m in moved { relocate(m.node(), m.old()) }
+      reportIneffective(classDef, group,
+        "the group reads instance state (a field, or a call to another instance method, " +
+          "via an implicit or explicit `this`), which the generated state machine method " +
+          "-- always `private static` -- cannot access")
+      return
+    }
+
+    Glue::addMethod(classDef, stateMachine)
+    for var state: Int = 0; state < group.size; state++ {
+      val method = group[state]
+      method.setBlock(createForwarderBody(method, stateMachine, state, paramCount))
+      trace("[Mutual TCO] Replaced " + method.name() + " with forwarder (state " + state + ")")
+    }
+  }
+
+  static def block1(statement: TypedAST.ActionStatement): TypedAST.StatementBlock {
+    val statements = new ArrayList[TypedAST.ActionStatement]()
+    statements.add(statement)
+    return new TypedAST.StatementBlock(null, Glue::seq(statements))
+  }
+
+  /**
+   * `while true { if state == 0 { ... } else if state == 1 { ... } else { return default } }`.
+   *
+   * Slots: 0 until paramCount are the parameters, updated in place by each tail call;
+   * paramCount is the state; after it come the temporaries for a tail call's new
+   * arguments. A tail call assigns the parameter slots themselves, so every read of a
+   * parameter (in a `try`, a lambda's capture, anything) sees the current round's value
+   * with no rewriting (#2334).
+   */
+  def createStateMachineBody(group: List[TypedAST.MethodDefinition], paramCount: Int, returnType: TypedAST.Type): TypedAST.StatementBlock {
+    var chain: TypedAST.ActionStatement = createDefaultReturn(returnType)
+    // From the last state up
+    for var state: Int = group.size - 1; state >= 0; state-- {
+      val transformed = transformMethodBodyForStateMachine(group[state].getBlock(), group, paramCount, returnType)
+      chain = new TypedAST.IfStatement(null, Glue::stateIs(paramCount, state), transformed, chain)
+    }
+    return block1(new TypedAST.ConditionalLoop(new TypedAST.BoolValue(null, true), block1(chain)))
+  }
+
+  /** A member's new body: call the state machine in the member's state. */
+  static def createForwarderBody(original: TypedAST.MethodDefinition, stateMachine: TypedAST.MethodDefinition,
+                                 state: Int, paramCount: Int): TypedAST.StatementBlock {
+    val callParams = new TypedAST.Term[paramCount + 1]
+    for var i: Int = 0; i < paramCount; i++ { callParams[i] = new TypedAST.RefLocal(null, 0, i, original.arguments()[i]) }
+    callParams[paramCount] = new TypedAST.IntValue(state)
+    val call = new TypedAST.CallStatic(null, original.classType(), stateMachine, callParams)
+    val statements = new ArrayList[TypedAST.ActionStatement]()
+    if original.returnType() === TypedAST.BasicType::VOID() {
+      statements.add(new TypedAST.ExpressionActionStatement(null, call))
+      statements.add(new TypedAST.Return(null, null))
+    } else {
+      statements.add(new TypedAST.Return(null, call))
+    }
+    return new TypedAST.StatementBlock(null, Glue::seq(statements))
+  }
+
+  /** The state transition for a tail call to `target` with `params`; null when it is not one to make. */
+  def transitionFor(target: TypedAST.MethodDefinition, params: TypedAST.Term[], group: List[TypedAST.MethodDefinition],
+                    paramCount: Int): TypedAST.ActionStatement? {
+    val state = TailCallGraph::positionOf(group, target)
+    if state < 0 { return null }
+    for var i: Int = 0; i < params.length; i++ {
+      if params[i] is TypedAST.DefaultArgument { return null }
+    }
+    return transformTailCallToStateTransition(params, state, paramCount)
+  }
+
+  // `tail` is whether nothing runs after `stmt` in the member; a bare call there is a
+  // `void` member's tail call (#3131).
+  def transformStatement(stmt: TypedAST.ActionStatement, tail: Boolean, isVoid: Boolean,
+                         group: List[TypedAST.MethodDefinition], paramCount: Int): TypedAST.ActionStatement {
+    if stmt is TypedAST.ExpressionActionStatement && isVoid && tail && TailCallGraph::bareCallee(stmt) != null {
+      val term = (stmt as TypedAST.ExpressionActionStatement).term()
+      val transition = transitionFor(TailCallGraph::bareCallee(stmt) as TypedAST.MethodDefinition, TailCallGraph::groupArguments(term), group, paramCount)
+      return if transition != null { transition } else { stmt }
+    }
+    if stmt is TypedAST.Return && (stmt as TypedAST.Return).term() != null {
+      // A tail call to another member of the group becomes a state transition.
+      val term = (stmt as TypedAST.Return).term()
+      val target = TailCallGraph::groupCallee(term)
+      if target == null { return stmt }
+      val transition = transitionFor(target, TailCallGraph::groupArguments(term), group, paramCount)
+      return if transition != null { transition } else { stmt }
+    }
+    if stmt is TypedAST.StatementBlock {
+      val block = stmt as TypedAST.StatementBlock
+      return new TypedAST.StatementBlock(block.location(), Glue::seq(transformStatements(block.statements(), tail, isVoid, group, paramCount)))
+    }
+    if stmt is TypedAST.IfStatement {
+      val ifStmt = stmt as TypedAST.IfStatement
+      val transformedThen = transformStatement(ifStmt.thenStatement(), tail, isVoid, group, paramCount)
+      if ifStmt.elseStatement() == null { return new TypedAST.IfStatement(ifStmt.location(), ifStmt.condition(), transformedThen, null) }
+      return new TypedAST.IfStatement(ifStmt.location(), ifStmt.condition(), transformedThen,
+        transformStatement(ifStmt.elseStatement(), tail, isVoid, group, paramCount))
+    }
+    return stmt
+  }
+
+  // Each statement keeps its place. A tail call after an `if` with no `else` used to be
+  // moved into that `else`, so a `then` branch that did not return left the state with
+  // no transition, and the group returned the default value (#3107).
+  def transformStatements(stmts: TypedAST.ActionStatement[], tail: Boolean, isVoid: Boolean,
+                          group: List[TypedAST.MethodDefinition], paramCount: Int): ArrayList[TypedAST.ActionStatement] {
+    val transformed = new ArrayList[TypedAST.ActionStatement]()
+    for var i: Int = 0; i < stmts.length; i++ {
+      transformed.add(transformStatement(stmts[i], tail && TailCallGraph::endsTail(stmts, i + 1), isVoid, group, paramCount))
+    }
+    return transformed
+  }
+
+  /** A member's body with its tail calls to members as state transitions. */
+  def transformMethodBodyForStateMachine(body: TypedAST.StatementBlock, group: List[TypedAST.MethodDefinition],
+                                         paramCount: Int, returnType: TypedAST.Type): TypedAST.StatementBlock {
+    val isVoid = returnType === TypedAST.BasicType::VOID()
+    val statements = transformStatements(body.statements(), true, isVoid, group, paramCount)
+    // A `void` member may end without a `return`; in the merged loop that would start the
+    // next round in the same state, forever.
+    if isVoid { statements.add(new TypedAST.Return(null, null)) }
+    return new TypedAST.StatementBlock(null, Glue::seq(statements))
+  }
+
+  /**
+   * `t_i = arg_i` for each argument in evaluation order (named arguments run in written
+   * order, #2800), then `p_i = t_i`, then `state = target`, then `continue`.
+   */
+  static def transformTailCallToStateTransition(newArgs: TypedAST.Term[], targetState: Int, stateIndex: Int): TypedAST.ActionStatement {
+    val assignments = new ArrayList[TypedAST.ActionStatement]()
+    val tempOffset = stateIndex + 1
+    val stores = argumentStores(newArgs, stateIndex)
+    if stores != null {
+      val indices = stores.indices()
+      val values = stores.values()
+      for var k: Int = 0; k < indices.length; k++ {
+        val i = indices[k]
+        assignments.add(new TypedAST.ExpressionActionStatement(null,
+          new TypedAST.SetLocal(null, 0, tempOffset + i, newArgs[i].`type`(), values[k])))
+      }
+    } else {
+      for var i: Int = 0; i < newArgs.length; i++ {
+        assignments.add(new TypedAST.ExpressionActionStatement(null,
+          new TypedAST.SetLocal(null, 0, tempOffset + i, newArgs[i].`type`(), newArgs[i])))
+      }
+    }
+    for var i: Int = 0; i < newArgs.length; i++ {
+      val paramType = newArgs[i].`type`()
+      val tempRef = new TypedAST.RefLocal(null, 0, tempOffset + i, paramType)
+      assignments.add(new TypedAST.ExpressionActionStatement(null, new TypedAST.SetLocal(null, 0, i, paramType, tempRef)))
+    }
+    assignments.add(new TypedAST.ExpressionActionStatement(null,
+      new TypedAST.SetLocal(null, 0, stateIndex, TypedAST.BasicType::INT(), new TypedAST.IntValue(targetState))))
+    assignments.add(new TypedAST.Continue())
+    return new TypedAST.StatementBlock(null, Glue::seq(assignments))
+  }
+
+  /** `return` of the type's default value: the state dispatch's unreachable last branch. */
+  static def createDefaultReturn(returnType: TypedAST.Type): TypedAST.StatementBlock {
+    if returnType === TypedAST.BasicType::VOID() { return block1(new TypedAST.Return(null, null)) }
+    var value: TypedAST.Term = new TypedAST.NullValue()
+    if returnType === TypedAST.BasicType::INT() || returnType === TypedAST.BasicType::BYTE() ||
+       returnType === TypedAST.BasicType::SHORT() || returnType === TypedAST.BasicType::CHAR() {
+      value = new TypedAST.IntValue(0)
+    } else if returnType === TypedAST.BasicType::LONG() {
+      value = new TypedAST.LongValue(null, 0L)
+    } else if returnType === TypedAST.BasicType::FLOAT() {
+      value = new TypedAST.FloatValue(null, 0.0f)
+    } else if returnType === TypedAST.BasicType::DOUBLE() {
+      value = new TypedAST.DoubleValue(null, 0.0)
+    } else if returnType === TypedAST.BasicType::BOOLEAN() {
+      value = new TypedAST.BoolValue(null, false)
+    }
+    return block1(new TypedAST.Return(null, value))
+  }
+}

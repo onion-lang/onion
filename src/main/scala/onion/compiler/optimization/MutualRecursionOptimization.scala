@@ -83,6 +83,13 @@ class MutualRecursionOptimization(config: CompilerConfig)
     environment: OptimizationEnvironment
   ): Seq[ClassDefinition] = {
     warnings.clear()
+    if (MutualRecursionOptimization.isAvailable && !TailCallOptimization.standInForced) {
+      import scala.jdk.CollectionConverters._
+      val optimizer = MutualRecursionOptimization.create(config)
+      optimizer.optimize(source.asJava)
+      warnings ++= optimizer.warnings().asScala
+      return source
+    }
     source.map { classDef =>
       optimizeClass(classDef)
     }
@@ -911,3 +918,20 @@ class MutualRecursionOptimization(config: CompilerConfig)
     new StatementBlock(loc, new Return(loc, defaultValue))
   }
 }
+
+object MutualRecursionOptimization {
+  // The phase is written in Onion (`OnionMutualRecursionOptimization`, a late source,
+  // loaded by name). The class above stands in for it in a compiler built without it,
+  // and with `-Donion.tco=scala`.
+  private val implementation: Option[java.lang.reflect.Constructor[?]] =
+    try Some(Class.forName("onion.compiler.optimization.OnionMutualRecursionOptimization").getConstructor(classOf[CompilerConfig]))
+    catch { case _: ClassNotFoundException => None }
+
+  /** Whether the phase written in Onion is on the classpath; false only in the build step that compiles it. */
+  def isAvailable: Boolean = implementation.isDefined
+
+  private def create(config: CompilerConfig): ReportingClassOptimizer =
+    try implementation.get.newInstance(config).asInstanceOf[ReportingClassOptimizer]
+    catch { case e: java.lang.reflect.InvocationTargetException => throw e.getCause }
+}
+

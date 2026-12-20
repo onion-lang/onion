@@ -58,7 +58,12 @@ private[compiler] object TypeSubstitution {
    * @param tp The type to extract substitution from
    * @return A map from type parameter names to their actual type arguments
    */
-  def classSubstitution(tp: Type): scala.collection.immutable.Map[String, Type] = receiverView(tp) match {
+  def classSubstitution(tp: Type): scala.collection.immutable.Map[String, Type] = {
+    val inOnion = TypeSubstitutions.inOnion
+    if (inOnion != null) inOnion.classSubstitution(tp) else standInClassSubstitution(tp)
+  }
+
+  private def standInClassSubstitution(tp: Type): scala.collection.immutable.Map[String, Type] = receiverView(tp) match {
     case applied: TypedAST.AppliedClassType =>
       val rawParams = applied.raw.typeParameters
       val args = applied.typeArguments.map {
@@ -104,6 +109,12 @@ private[compiler] object TypeSubstitution {
    * variables collapse to their bounds.
    */
   def hierarchySubstitution(receiver: Type, declaring: TypedAST.ClassType, selfReceiver: Boolean = false): scala.collection.immutable.Map[String, Type] = {
+    val inOnion = TypeSubstitutions.inOnion
+    if (inOnion != null) inOnion.hierarchySubstitution(receiver, declaring, selfReceiver)
+    else standInHierarchySubstitution(receiver, declaring, selfReceiver)
+  }
+
+  private def standInHierarchySubstitution(receiver: Type, declaring: TypedAST.ClassType, selfReceiver: Boolean): scala.collection.immutable.Map[String, Type] = {
     def rawOf(ct: TypedAST.ClassType): TypedAST.ClassType = ct match {
       case a: TypedAST.AppliedClassType => a.raw
       case c => c
@@ -175,6 +186,17 @@ private[compiler] object TypeSubstitution {
    * @return The type with all applicable substitutions applied
    */
   def substituteType(
+    tp: Type,
+    classSubst: scala.collection.immutable.Map[String, Type],
+    methodSubst: scala.collection.immutable.Map[String, Type],
+    defaultToBound: Boolean
+  ): Type = {
+    val inOnion = TypeSubstitutions.inOnion
+    if (inOnion != null) inOnion.substituteType(tp, classSubst, methodSubst, defaultToBound)
+    else standInSubstituteType(tp, classSubst, methodSubst, defaultToBound)
+  }
+
+  private def standInSubstituteType(
     tp: Type,
     classSubst: scala.collection.immutable.Map[String, Type],
     methodSubst: scala.collection.immutable.Map[String, Type],

@@ -548,3 +548,21 @@ cases.
 | Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
 
 No new gap.
+
+## Typing: substituting type variables
+
+The substitution of type variables by types, which every use of a generic class or method
+goes through, is written in Onion:
+`src/main/onion-late/onion/compiler/typing/OnionTypeSubstitution.on`. It covers the
+substitution a receiver's type gives (`List[String]`: `T -> String`), the one a member
+inherited through `extends` clauses is read under, and applying a substitution to a type.
+`-Donion.typesubstitution=scala` forces the Scala stand-in, `TypeSubstitution`.
+
+A substitution is still a Scala immutable map, since all of typing passes it around; the
+Onion code reads and builds one through `TypingGlue`.
+
+| Check | Result |
+|---|---|
+| Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+No new gap.

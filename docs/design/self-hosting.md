@@ -625,3 +625,21 @@ Which method a call means is decided by Onion code:
 | Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
 
 One more reserved name met as a method name: `select`.
+
+## Typing: what a condition tells
+
+Reading a condition for the types it narrows is written in Onion:
+`src/main/onion-late/onion/compiler/typing/OnionNarrowings.on`. `x is String`, `x != null`,
+`x == null`, `&&`, `||` and `!` are covered, with a `var` reported apart from a `val`.
+`-Donion.narrowings=scala` forces the Scala stand-in, `TypeNarrowingAnalysis`.
+
+Three small checks joined `OnionTypingChecks.on` (`-Donion.typingchecks=scala`): a closure
+body that never returns normally, the declared name of a supertype, and a discarded builder
+step (W0019).
+
+| Check | Result |
+|---|---|
+| Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+The Scala callers pass functions (`AST.TypeNode => Option[Type]`). The Onion code asks its
+questions through a plain interface instead, with null for "nothing".

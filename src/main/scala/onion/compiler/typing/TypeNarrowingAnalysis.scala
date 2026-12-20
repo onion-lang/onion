@@ -55,6 +55,23 @@ private[typing] object TypeNarrowingAnalysis {
     fieldNarrow: String => Option[Type] = _ => None,
     fieldFlowNarrow: String => Option[Type] = _ => None
   ): NarrowingInfo = {
+    val inOnion = Narrowings.inOnion
+    if (inOnion != null)
+      inOnion.extract(condition, context, new NarrowingQuestions {
+        def typeOf(node: AST.TypeNode): Type = typeResolver(node).orNull
+        def fieldNarrowed(name: String): Type = fieldNarrow(name).orNull
+        def fieldFlowNarrowed(name: String): Type = fieldFlowNarrow(name).orNull
+      })
+    else standInExtractNarrowing(condition, context, typeResolver, fieldNarrow, fieldFlowNarrow)
+  }
+
+  private def standInExtractNarrowing(
+    condition: AST.Expression,
+    context: LocalContext,
+    typeResolver: AST.TypeNode => Option[Type],
+    fieldNarrow: String => Option[Type],
+    fieldFlowNarrow: String => Option[Type]
+  ): NarrowingInfo = {
     condition match {
       // x is SomeType -> narrow x to SomeType in then-branch
       case AST.IsInstance(_, AST.Id(_, name), typeRef) =>
@@ -101,8 +118,8 @@ private[typing] object TypeNarrowingAnalysis {
 
       // cond1 && cond2 -> both narrowings apply in then-branch
       case AST.LogicalAnd(_, left, right) =>
-        val leftNarrowing = extractNarrowing(left, context, typeResolver, fieldNarrow, fieldFlowNarrow)
-        val rightNarrowing = extractNarrowing(right, context, typeResolver, fieldNarrow, fieldFlowNarrow)
+        val leftNarrowing = standInExtractNarrowing(left, context, typeResolver, fieldNarrow, fieldFlowNarrow)
+        val rightNarrowing = standInExtractNarrowing(right, context, typeResolver, fieldNarrow, fieldFlowNarrow)
         NarrowingInfo(
           leftNarrowing.positive ++ rightNarrowing.positive, Map.empty,
           leftNarrowing.mutablePositive ++ rightNarrowing.mutablePositive, Map.empty
@@ -115,8 +132,8 @@ private[typing] object TypeNarrowingAnalysis {
       // `if x == null || x.isEmpty() { return } ; x.foo()` narrow x on the
       // fall-through (#302), mirroring the && then-branch narrowing (#294).
       case AST.LogicalOr(_, left, right) =>
-        val leftNarrowing = extractNarrowing(left, context, typeResolver, fieldNarrow, fieldFlowNarrow)
-        val rightNarrowing = extractNarrowing(right, context, typeResolver, fieldNarrow, fieldFlowNarrow)
+        val leftNarrowing = standInExtractNarrowing(left, context, typeResolver, fieldNarrow, fieldFlowNarrow)
+        val rightNarrowing = standInExtractNarrowing(right, context, typeResolver, fieldNarrow, fieldFlowNarrow)
         NarrowingInfo(
           Map.empty, leftNarrowing.negative ++ rightNarrowing.negative,
           Map.empty, leftNarrowing.mutableNegative ++ rightNarrowing.mutableNegative
@@ -124,7 +141,7 @@ private[typing] object TypeNarrowingAnalysis {
 
       // !cond -> swap polarity: if !(o is String) narrows o in the else branch
       case AST.Not(_, inner) =>
-        val innerNarrowing = extractNarrowing(inner, context, typeResolver, fieldNarrow, fieldFlowNarrow)
+        val innerNarrowing = standInExtractNarrowing(inner, context, typeResolver, fieldNarrow, fieldFlowNarrow)
         NarrowingInfo(
           innerNarrowing.negative, innerNarrowing.positive,
           innerNarrowing.mutableNegative, innerNarrowing.mutablePositive

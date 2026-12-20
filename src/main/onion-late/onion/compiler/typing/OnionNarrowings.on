@@ -1,0 +1,151 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.LocalContext
+  onion.compiler.TypedAST
+  scala.collection.immutable.Map as Subst
+}
+
+/**
+ * What a condition tells about the types of names, written in Onion.
+ *
+ *   x is String          x is a String where the condition holds
+ *   x != null            x: T? is a T where it holds
+ *   x == null            x: T? is a T where it does not hold
+ *   a && b               what both tell, where it holds
+ *   a || b               what both tell, where it does not hold
+ *   !a                   what `a` tells, the other way round
+ *
+ * A `val` is narrowed for the whole branch. A `var` is reported apart: the caller narrows
+ * it only while nothing assigns it (#288, #289).
+ *
+ * It answers as `TypeNarrowingAnalysis` does, the Scala object that stays as the stand-in
+ * for a compiler built without this class (docs/design/self-hosting-bootstrap.md, "late
+ * sources").
+ */
+final class OnionNarrowings conforms Narrowings {
+  static def none(): Subst[String, TypedAST.Type] = TypingGlue::noSubst()
+
+  static def one(name: String, tp: TypedAST.Type): Subst[String, TypedAST.Type] {
+    val names = new String[1]
+    val types = new TypedAST.Type[1]
+    names[0] = name
+    types[0] = tp
+    return TypingGlue::substOf(names, types)
+  }
+
+  static def nothing(): TypeNarrowingAnalysis.NarrowingInfo = TypingGlue::narrowing(none(), none(), none(), none())
+
+  static def isNullLiteral(e: Object): Boolean = e is AST.NullLiteral
+
+  /**
+   * The name a null check can narrow: `x`, `this.field`, or `this` itself (nullable only as
+   * the receiver of an `extension T?`). Null for anything else.
+   */
+  static def checkedName(e: Object): String? {
+    if e is AST.Id { return (e as AST.Id).name() }
+    if e is AST.MemberSelection {
+      val selection = e as AST.MemberSelection
+      val target: Object = selection.target()
+      return if target is AST.CurrentInstance { selection.name() } else { null }
+    }
+    if e is AST.CurrentInstance { return "this" }
+    return null
+  }
+
+  /** The check was written `this.field`: only a field, never a local of that name, is meant. */
+  static def namesField(e: Object): Boolean = e is AST.MemberSelection
+
+  /** The non-null form of a nullable type; null when the type is not nullable. */
+  static def nonNull(tp: Object): TypedAST.Type? {
+    if tp is TypedAST.NullableType { return (tp as TypedAST.NullableType).innerType() }
+    if tp is TypedAST.TypeVariableType {
+      val tv = tp as TypedAST.TypeVariableType
+      if TypingGlue::nullabilityOf(tv) == "Nullable" { return tv.nonNullView() as TypedAST.Type }
+    }
+    return null
+  }
+
+  static def holding(positive: Boolean, name: String, tp: TypedAST.Type): TypeNarrowingAnalysis.NarrowingInfo =
+    if positive { TypingGlue::narrowing(one(name, tp), none(), none(), none()) } else { TypingGlue::narrowing(none(), one(name, tp), none(), none()) }
+
+  static def whileUnassigned(positive: Boolean, name: String, tp: TypedAST.Type): TypeNarrowingAnalysis.NarrowingInfo =
+    if positive { TypingGlue::narrowing(none(), none(), one(name, tp), none()) } else { TypingGlue::narrowing(none(), none(), none(), one(name, tp)) }
+
+  def typeTest(name: String, typeRef: AST.TypeNode, context: LocalContext, ask: NarrowingQuestions): TypeNarrowingAnalysis.NarrowingInfo {
+    val binding: Object = context.lookup(name)
+    if binding == null || context.lookup(name).isMutable() { return nothing() }
+    val target: Object = ask.typeOf(typeRef)
+    if target == null { return nothing() }
+    return TypingGlue::narrowing(one(name, target as TypedAST.Type), none(), none(), none())
+  }
+
+  def nullCheck(operand: Object, context: LocalContext, positive: Boolean, ask: NarrowingQuestions): TypeNarrowingAnalysis.NarrowingInfo {
+    val name = checkedName(operand) as String
+    val fieldOnly = namesField(operand)
+    val binding: Object = if fieldOnly { null } else { context.lookup(name) }
+    if binding != null && context.lookup(name).isMutable() {
+      val narrowed: Object = nonNull(context.lookup(name).tp())
+      if narrowed == null { return nothing() }
+      return whileUnassigned(positive, name, narrowed as TypedAST.Type)
+    }
+    // No local of this name: it may be a `val` field reached implicitly, safe to narrow.
+    val narrowed: Object = if binding != null { nonNull(context.lookup(name).tp()) } else { ask.fieldNarrowed(name) }
+    if narrowed != null { return holding(positive, name, narrowed as TypedAST.Type) }
+    // A top-level `var` only the script's own straight-line code writes narrows like a
+    // `var` local (RFC #2031).
+    if binding != null || fieldOnly { return nothing() }
+    val flow: Object = ask.fieldFlowNarrowed(name)
+    if flow == null { return nothing() }
+    return whileUnassigned(positive, name, flow as TypedAST.Type)
+  }
+
+public:
+  def this { }
+
+  def extract(condition: AST.Expression, context: LocalContext, ask: NarrowingQuestions): TypeNarrowingAnalysis.NarrowingInfo {
+    if condition is AST.IsInstance {
+      val test = condition as AST.IsInstance
+      val target: Object = test.target()
+      if target is AST.Id { return typeTest((target as AST.Id).name(), test.typeRef(), context, ask) }
+      // `this` is an ordinary immutable local inside an `extension T { ... }` method.
+      if target is AST.CurrentInstance { return typeTest("this", test.typeRef(), context, ask) }
+      return nothing()
+    }
+    if condition is AST.NotEqual {
+      val comparison = condition as AST.NotEqual
+      if checkedName(comparison.lhs()) != null && isNullLiteral(comparison.rhs()) { return nullCheck(comparison.lhs(), context, true, ask) }
+      if isNullLiteral(comparison.lhs()) && checkedName(comparison.rhs()) != null { return nullCheck(comparison.rhs(), context, true, ask) }
+      return nothing()
+    }
+    if condition is AST.Equal {
+      val comparison = condition as AST.Equal
+      if checkedName(comparison.lhs()) != null && isNullLiteral(comparison.rhs()) { return nullCheck(comparison.lhs(), context, false, ask) }
+      if isNullLiteral(comparison.lhs()) && checkedName(comparison.rhs()) != null { return nullCheck(comparison.rhs(), context, false, ask) }
+      return nothing()
+    }
+    if condition is AST.LogicalAnd {
+      val both = condition as AST.LogicalAnd
+      val left = extract(both.lhs(), context, ask)
+      val right = extract(both.rhs(), context, ask)
+      return TypingGlue::narrowing(
+        TypingGlue::merged(left.positive(), right.positive()), none(),
+        TypingGlue::merged(left.mutablePositive(), right.mutablePositive()), none())
+    }
+    if condition is AST.LogicalOr {
+      // False only when both are: what each tells where it does not hold applies (#302).
+      val either = condition as AST.LogicalOr
+      val left = extract(either.lhs(), context, ask)
+      val right = extract(either.rhs(), context, ask)
+      return TypingGlue::narrowing(
+        none(), TypingGlue::merged(left.negative(), right.negative()),
+        none(), TypingGlue::merged(left.mutableNegative(), right.mutableNegative()))
+    }
+    if condition is AST.Not {
+      val negated = extract((condition as AST.Not).term(), context, ask)
+      return TypingGlue::narrowing(negated.negative(), negated.positive(), negated.mutableNegative(), negated.mutablePositive())
+    }
+    return nothing()
+  }
+}

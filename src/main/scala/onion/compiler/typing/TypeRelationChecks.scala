@@ -1,6 +1,6 @@
 package onion.compiler.typing
 
-import onion.compiler.{ClassTable, StandIns}
+import onion.compiler.{AST, ClassTable, LocalContext, StandIns}
 import onion.compiler.TypedAST.*
 import onion.compiler.toolbox.Boxing
 
@@ -128,6 +128,36 @@ object Overloads {
   def inOnion: Overloads = if (chosen == null || StandIns.forced) null else chosen
 }
 
+/** What reading a condition asks of the class being typed; each answers null for "nothing". */
+trait NarrowingQuestions {
+  /** The type a written type means. */
+  def typeOf(node: AST.TypeNode): Type
+  /** The non-null type of a `val` field of that name checked against null. */
+  def fieldNarrowed(name: String): Type
+  /** The same for a field that narrows only while nothing assigns it. */
+  def fieldFlowNarrowed(name: String): Type
+}
+
+/**
+ * What a condition tells about the types of names, as the compiler calls the version
+ * written in Onion (`src/main/onion-late/onion/compiler/typing/OnionNarrowings.on`).
+ * [[TypeNarrowingAnalysis]] delegates here and keeps its Scala body as the stand-in.
+ */
+private[typing] trait Narrowings {
+  def extract(condition: AST.Expression, context: LocalContext, ask: NarrowingQuestions): TypeNarrowingAnalysis.NarrowingInfo
+}
+
+private[typing] object Narrowings {
+  private val chosen: Narrowings =
+    if (System.getProperty("onion.narrowings", "onion") == "scala") null
+    else
+      try Class.forName("onion.compiler.typing.OnionNarrowings").getConstructor().newInstance().asInstanceOf[Narrowings]
+      catch { case _: ClassNotFoundException => null }
+
+  /** The version written in Onion; null in the build step that compiles it, with `-Donion.narrowings=scala` and inside [[StandIns.run]]. */
+  def inOnion: Narrowings = if (chosen == null || StandIns.forced) null else chosen
+}
+
 object TypeRelationChecks {
   private val chosen: TypeRelationChecks =
     if (System.getProperty("onion.typerelations", "onion") == "scala") null
@@ -186,6 +216,10 @@ object TypingGlue {
     ConstantNarrowing.constantIntOf(argument).exists(v => ConstantNarrowing.fits(primitive, v))
   def typeVariableSlotFits(slot: Type, argument: Term, table: ClassTable): Boolean =
     AssignabilitySupport.typeVariableSlotFits(slot, argument, table)
+  private[typing] def narrowing(positive: Subst, negative: Subst, mutablePositive: Subst, mutableNegative: Subst): TypeNarrowingAnalysis.NarrowingInfo =
+    TypeNarrowingAnalysis.NarrowingInfo(positive, negative, mutablePositive, mutableNegative)
+  /** Both substitutions; the second wins where both have a name. */
+  def merged(first: Subst, second: Subst): Subst = first ++ second
   type Subst = scala.collection.immutable.Map[String, Type]
   val noSubst: Subst = scala.collection.immutable.Map.empty
   /** What a substitution has for a type variable's name; null when it has nothing. */

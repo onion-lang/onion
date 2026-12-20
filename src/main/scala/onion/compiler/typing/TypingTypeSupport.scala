@@ -113,10 +113,33 @@ final class TypingTypeSupport(private val typing: Typing) {
         onion.compiler.toolbox.Message("warning.W0033", typeNode.desc.toString, arrow(typeNode.desc).toString))
   }
 
+  private def nestedSimpleName(mapper: NameResolver): String = {
+    val n = mapper.ownerClass.name
+    n.substring(n.lastIndexOf('$') + 1)
+  }
+
+  /** An unresolved bare name in `desc` that is a type parameter of the owner's host (#3635). */
+  private def hostTypeParameterHint(desc: AST.TypeDescriptor, mapper: NameResolver): Option[(String, String)] = {
+    def bare(d: AST.TypeDescriptor): Seq[String] = d match {
+      case AST.ReferenceType(n, false) => Seq(n)
+      case AST.ParameterizedType(c, ps) => bare(c) ++ ps.flatMap(bare)
+      case AST.ArrayType(c) => bare(c)
+      case AST.FunctionType(ps, r) => ps.flatMap(bare) ++ bare(r)
+      case AST.NullableType(c) => bare(c)
+      case _ => Nil
+    }
+    bare(desc).iterator.flatMap(n => mapper.hostTypeParameterOwner(n).map(n -> _)).nextOption()
+  }
+
   def mapFrom(typeNode: AST.TypeNode, mapper: NameResolver, banRaw: Boolean): Option[Type] = {
     val mappedType = mapper.resolveNode(typeNode)
     if (mappedType == null) {
-      typing.report(CLASS_NOT_FOUND, typeNode, typeNode.desc.toString, mapper.getCandidateClassNames(typeNode.desc))
+      hostTypeParameterHint(typeNode.desc, mapper) match {
+        case Some((tp, host)) =>
+          typing.report(CLASS_NOT_FOUND, typeNode, typeNode.desc.toString, Array[String](), "hostTypeParam", tp, host, nestedSimpleName(mapper))
+        case None =>
+          typing.report(CLASS_NOT_FOUND, typeNode, typeNode.desc.toString, mapper.getCandidateClassNames(typeNode.desc))
+      }
       None
     } else {
       mapper.inaccessibleNested(mappedType).foreach(hidden => typing.report(CLASS_NOT_ACCESSIBLE, typeNode, hidden, mapper.ownerClass))

@@ -696,6 +696,8 @@ Two gaps met, both worked around:
 - `ClassType` is a Scala trait over a class, so Onion does not see it as a `Type`; a cast helper does.
 - `Class.getSuperclass()` is typed `Class[? super T]`, which does not fit a `Class[?]?` variable.
 
+Later typing ports are described in [self-hosting-typing.md](self-hosting-typing.md).
+
 ## Typing: the checks a class gets once its members are known
 
 Overriding, erasure collisions, unimplemented abstract methods, conflicting interface

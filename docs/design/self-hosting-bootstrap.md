@@ -105,6 +105,7 @@ would fail today for a harmless reason.
 | Fixpoint check | `BootstrapFixpointSpec`: stage 2 must equal stage 1 byte for byte; it runs with the tests |
 | First class to use it | `Codec`: `Http` (Java) and the compiler (Scala) call it directly |
 | First compiler part | `OnionScanner`: the Scala lexer calls it for every token |
+| Late sources | `src/main/onion-late`: compiled by stage 1 only, after everything else (below) |
 
 Rules that follow:
 
@@ -117,6 +118,31 @@ Rules that follow:
 - **A new public method on an Onion-written class is visible to Java and Scala at once**:
   stage 0 compiles today's sources, not the release's.
 - Stage 0 reruns only when a `.on` file or the pin changes.
+
+## Late sources
+
+A compiler part that uses this checkout's Scala or Java classes cannot be a stage 0
+source. The released compiler runs on its own classes, and they win over `-classpath`:
+the parser needs `AST.nestedType`, which 0.170.0 does not have.
+
+Such a part goes in `src/main/onion-late`:
+
+| | `src/main/onion` | `src/main/onion-late` |
+|---|---|---|
+| Compiled by | stage 0, then stage 1 | stage 1 only, last |
+| May use | what the pinned release compiles | the whole current language and this build's classes |
+| Scala and Java reach it | directly, like any class | by name, through an interface they define |
+| Checked by | stage 1 = stage 2 | the complete compiler reproduces the class files |
+
+Rules that follow:
+
+- **The compiler must work without it.** The stage 1 step runs a compiler that does not
+  have the late classes yet. For the parser the JavaCC parser stands in: same programs,
+  same AST. A part with no stand-in cannot be a late source until a release can be told
+  to prefer `-classpath` over its own classes.
+- **Scala names an interface, never the class.** `FastParser` is the interface;
+  `OnionParser.create` loads `OnionFastParser` by name.
+- **A shipped compiler always has it.** The fixpoint spec fails if the class is missing.
 
 ## Answered
 

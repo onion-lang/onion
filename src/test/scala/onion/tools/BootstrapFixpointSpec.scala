@@ -23,9 +23,9 @@ class BootstrapFixpointSpec extends AnyFunSuite with Matchers:
     try stream.iterator().asScala.filter(p => Files.isRegularFile(p) && p.toString.endsWith(suffix)).toList.sorted
     finally stream.close()
 
-  test("stage 2 reproduces the stage 1 class files byte for byte"):
-    assume(Files.isDirectory(sourceRoot), s"$sourceRoot is not here; run from the repository root")
-    val sources = walk(sourceRoot, ".on")
+  private def reproduces(root: Path): Unit =
+    assume(Files.isDirectory(root), s"$root is not here; run from the repository root")
+    val sources = walk(root, ".on")
     sources should not be empty
 
     val stage2 = Files.createTempDirectory("onion-stage2")
@@ -43,3 +43,13 @@ class BootstrapFixpointSpec extends AnyFunSuite with Matchers:
         if java.util.Arrays.equals(stage1, Files.readAllBytes(file)) then None
         else Some(s"$name: stage 1 and stage 2 differ")
     differing shouldBe empty
+
+  test("stage 2 reproduces the stage 1 class files byte for byte"):
+    reproduces(sourceRoot)
+
+  // The late sources were compiled by a compiler that did not have them yet: it parsed them
+  // with the JavaCC parser. Here the complete compiler, parsing with the handwritten parser
+  // those sources define, must produce the same class files.
+  test("the complete compiler reproduces the late sources' class files byte for byte"):
+    onion.compiler.parser.OnionParser.isAvailable shouldBe true
+    reproduces(Paths.get("src", "main", "onion-late"))

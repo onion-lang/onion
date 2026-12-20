@@ -36,7 +36,7 @@ object DocModel {
    * @param sourceName a display name for the file (used in the model)
    */
   def fromSource(sourceText: String, sourceName: String): DocFile = {
-    val parser = new OnionParser(sourceText)
+    val parser = OnionParser.create(sourceText)
     parser.enableErrorRecovery(100)
     val unit = parser.unit()
     val comments = scanDocComments(sourceText)

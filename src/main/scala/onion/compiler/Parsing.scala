@@ -8,6 +8,7 @@ import _root_.onion.compiler.exceptions.CompilationException
 import _root_.onion.compiler.parser.{
   OnionLexer,
   OnionParser,
+  FastParser,
   ExpectedTokenFormatter,
   JJOnionParser,
   JJOnionParserConstants,
@@ -79,17 +80,17 @@ class Parsing(config: CompilerConfig) extends AnyRef
       // case a second, recovery-mode pass of the same parser owns the diagnostics: it
       // collects every syntax error (resynchronizing at top-level declarations between
       // them) instead of stopping at the first.
-      if (!Parsing.forceJavaCC) {
+      if (!Parsing.forceJavaCC && OnionParser.isAvailable) {
         val fast = try OnionParser.parse(sourceText) catch { case _: OnionParser.Fail => null }
         if (fast != null) {
           units += fast.copy(sourceFile = source.name)
           return
         }
 
-        val parser = new OnionParser(sourceText)
+        val parser = OnionParser.create(sourceText)
         parser.enableErrorRecovery(maxErrorsPerFile)
         val unit = parser.unit().copy(sourceFile = source.name)
-        if (parser.hasErrors) collectFastParseErrors(parser, source.name, sourceText, problems)
+        if (parser.hasErrors()) collectFastParseErrors(parser, source.name, sourceText, problems)
         else units += unit // the first pass's give-up was spurious; keep the good parse
         return
       }
@@ -139,13 +140,13 @@ class Parsing(config: CompilerConfig) extends AnyRef
    * message text and the hint classification are identical for the same diagnostic.
    */
   private def collectFastParseErrors(
-    parser: OnionParser,
+    parser: FastParser,
     fileName: String,
     sourceText: String,
     problems: ArrayBuffer[CompileError]
   ): Unit = {
     val images = JJOnionParserConstants.tokenImage
-    for (error <- parser.getCollectedErrors) {
+    for (error <- parser.getCollectedErrors()) {
       val expected = ExpectedTokenFormatter.formatKinds(error.expectedKinds, images)
       val expectedAll = ExpectedTokenFormatter.formatAllKinds(error.expectedKinds, images)
       val sourceContext = SourceContext.at(sourceText, error.line, error.column)

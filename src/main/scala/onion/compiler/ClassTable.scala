@@ -355,8 +355,12 @@ object ClassTable {
   /**
    * Prefixes whose classes are immutable for the life of the process and are resolved
    * from the compiler's own class loader: the platform, and Onion's runtime library.
+   * `scala.` is here because the compiler's own classes (`onion.compiler.*`, shared) name
+   * Scala library types in their signatures: loaded in two tables, `scala.collection.immutable.List`
+   * was two different types, and an Onion class could not implement a compiler interface
+   * that returns one.
    */
-  private val SharedPrefixes = Array("java.", "javax.", "jdk.", "sun.", "com.sun.", "onion.")
+  private val SharedPrefixes = Array("java.", "javax.", "jdk.", "sun.", "com.sun.", "onion.", "scala.")
 
   def isSharedName(className: String): Boolean = {
     var i = 0

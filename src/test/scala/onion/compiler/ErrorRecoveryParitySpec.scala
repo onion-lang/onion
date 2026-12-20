@@ -52,10 +52,10 @@ class ErrorRecoveryParitySpec extends AnyFunSpec {
   }
 
   private def fastErrors(src: String): List[Err] = {
-    val parser = new OnionParser(src)
+    val parser = OnionParser.create(src)
     parser.enableErrorRecovery(10)
     parser.unit()
-    parser.getCollectedErrors.map(e => Err(e.line, e.column, e.found))
+    parser.getCollectedErrors().map(e => Err(e.line, e.column, e.found))
   }
 
   /** Both engines report, and agree exactly on, the first error. */

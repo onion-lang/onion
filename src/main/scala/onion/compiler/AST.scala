@@ -43,6 +43,21 @@ object AST {
   }
 
   /** Append an element to an immutable list (returns new list) - used for trailing lambda */
+  // For the handwritten parser, which is written in Onion and collects into java.util lists.
+  def listOf[A](elements: java.util.List[A]): List[A] = {
+    if (elements.isEmpty) Nil
+    else {
+      var result: List[A] = Nil
+      var i = elements.size - 1
+      while (i >= 0) { result = elements.get(i) :: result; i -= 1 }
+      result
+    }
+  }
+  def emptyList[A]: List[A] = Nil
+  def optionOf[A](value: A): Option[A] = Option(value)
+  def noOption[A]: Option[A] = None
+  def pair[A, B](first: A, second: B): (A, B) = (first, second)
+
   /** For the parser: a Java set of names as an immutable Scala set. */
   def toScalaSet(names: java.util.Set[String]): Set[String] = {
     if (names.isEmpty) Set.empty // the common case: most blocks assign and capture nothing

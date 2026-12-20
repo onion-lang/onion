@@ -1,0 +1,209 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  onion.compiler.AST
+  onion.compiler.ClosureLocalBinding
+  onion.compiler.LocalContext
+  onion.compiler.TypedAST
+}
+
+/**
+ * `try` (with resources, catch clauses and finally) and `synchronized` expressions, typed in Onion.
+ *
+ *   resource    must be a non-null AutoCloseable (E0000, E0070)
+ *   catch       a non-null Throwable; an unreachable clause is W0030 / E0083
+ *   value       the join of the try block and every catch block; finally adds nothing
+ *   lock        a non-null object, not a primitive
+ *
+ * It answers as `TryExpressionTyping` does, the Scala code that stays as the stand-in for a
+ * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionTryExpressions conforms TryExpressions {
+  val host: BodyHost
+
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+  static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
+  static def nullable(x: Object): TypedAST.NullableType = x as TypedAST.NullableType
+  /** A nullable value handed to a Scala parameter that takes null. */
+  static def typeSlot(x: TypedAST.Type?): TypedAST.Type = x as TypedAST.Type
+  static def statementSlot(x: TypedAST.ActionStatement?): TypedAST.ActionStatement = x as TypedAST.ActionStatement
+  static def none(): TypedAST.Term {
+    val absent: TypedAST.Term? = null
+    return absent as TypedAST.Term
+  }
+  static def two(a: Object, b: Object): Object[] {
+    val xs = new Object[2]
+    xs[0] = a
+    xs[1] = b
+    return xs
+  }
+
+  def tryInScope(node: AST.TryExpression, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term {
+    // The expected type reaches the try and catch blocks, not finally (#301).
+    var branchExpected: TypedAST.Type? = null
+    if expected != null {
+      val e = expected as TypedAST.Type
+      if !e.isBottomType() && !host.isVoid(e) { branchExpected = e }
+    }
+    val resourceBindings = new ArrayList[ClosureLocalBinding]()
+    val resourceInits = new ArrayList[TypedAST.Term]()
+    val autoCloseable = host.load("java.lang.AutoCloseable")
+    var resourceFailed = false
+
+    val resources = node.resources()
+    for var r: Int = 0; r < resources.size(); r++ {
+      val resource = resources.apply(r)
+      val init: TypedAST.Term? = host.typed(resource.init(), context, null)
+      if init == null {
+        resourceFailed = true
+      } else {
+        val initTerm = init as TypedAST.Term
+        var resourceType: TypedAST.Type? = null
+        if resource.typeRef() != null { resourceType = host.mapFrom(resource.typeRef()) } else { resourceType = initTerm.`type`() }
+        if resourceType == null {
+          resourceFailed = true
+        } else {
+          val rt = resourceType as TypedAST.Type
+          // The variable is in scope for the try block even when its type is wrong.
+          val index = context.add(resource.name(), rt, false)
+          val binding = new ClosureLocalBinding(0, index, rt, false, false)
+          if isNullable(rt) {
+            host.report(host.NULLABLE_MEMBER_ACCESS(), resource, two(nullable(rt).displayName(), "resource"))
+            resourceFailed = true
+          } else if !TypingGlue::isSuperType(asType(autoCloseable), rt) {
+            host.report(host.INCOMPATIBLE_TYPE(), resource, two(autoCloseable, rt))
+            resourceFailed = true
+          } else {
+            resourceBindings.add(binding)
+            resourceInits.add(initTerm)
+          }
+        }
+      }
+    }
+    if resourceFailed { return none() }
+
+    val tryTerm0: TypedAST.Term? = host.typeBlockExpression(node.tryBlock(), context, typeSlot(branchExpected))
+    if tryTerm0 == null { return none() }
+    val tryTerm = tryTerm0 as TypedAST.Term
+
+    val count = host.catchCount(node)
+    val binds = new ClosureLocalBinding[count]
+    val catchTerms = new TypedAST.Term[count]
+    val catchTypes = new TypedAST.Type[count]
+    val catchTypesValid = new Boolean[count]
+    var failed = false
+    for var i: Int = 0; i < count; i++ {
+      val index = i
+      val catchTerm: TypedAST.Term? = host.inScope(context, () -> typeCatch(node, context, index, binds, catchTypes, catchTypesValid, branchExpected))
+      if catchTerm == null { failed = true } else { catchTerms[i] = catchTerm as TypedAST.Term }
+    }
+    if failed { return none() }
+
+    var resultType: TypedAST.Type? = null
+    if count == 0 {
+      resultType = tryTerm.`type`()
+    } else {
+      val types = new TypedAST.Type[count + 1]
+      types[0] = tryTerm.`type`()
+      for var i: Int = 0; i < count; i++ { types[i + 1] = catchTerms[i].`type`() }
+      resultType = host.foldLubAgainst(node, typeSlot(branchExpected), types)
+    }
+    if resultType == null { return none() }
+    val rt = resultType as TypedAST.Type
+
+    var resultVar: ClosureLocalBinding? = null
+    if !rt.isBottomType() && !host.isVoid(rt) {
+      resultVar = new ClosureLocalBinding(0, context.add(context.newName(), rt, true), rt, true, false)
+    }
+
+    val tryStmt = if resultVar == null { host.termToStatement(node.tryBlock(), tryTerm) }
+      else { host.assignBranch(node.tryBlock(), tryTerm, resultVar as ClosureLocalBinding, rt) }
+
+    val catchStatements = new TypedAST.ActionStatement[count]
+    for var i: Int = 0; i < count; i++ {
+      val catchBody = host.catchBody(node, i)
+      catchStatements[i] = if resultVar == null { host.termToStatement(catchBody, catchTerms[i]) }
+        else { host.assignBranch(catchBody, catchTerms[i], resultVar as ClosureLocalBinding, rt) }
+    }
+
+    var finallyStmt: TypedAST.ActionStatement? = null
+    if node.finBlock() != null {
+      val finallyTerm: TypedAST.Term? = host.typeBlockExpression(node.finBlock(), context, null)
+      if finallyTerm != null { finallyStmt = host.termToStatement(node.finBlock(), finallyTerm as TypedAST.Term) }
+    }
+
+    host.countTry()
+    val bindings = new ClosureLocalBinding[resourceBindings.size()]
+    val inits = new TypedAST.Term[resourceInits.size()]
+    for var i: Int = 0; i < bindings.length; i++ {
+      bindings[i] = resourceBindings.get(i)
+      inits[i] = resourceInits.get(i)
+    }
+    val statement = host.tryStatement(node.location(), bindings, inits, tryStmt, binds, catchStatements, statementSlot(finallyStmt))
+    if resultVar == null { return host.statementTerm(statement, rt, node.location()) }
+    val terms = new TypedAST.Term[2]
+    terms[0] = host.statementTerm(statement, host.voidType(), node.location())
+    terms[1] = new TypedAST.ResultRefLocal(resultVar as ClosureLocalBinding)
+    return new TypedAST.Begin(node.location(), terms)
+  }
+
+  /** One catch clause, in its own scope: the argument checked, the block typed; null when it fails. */
+  def typeCatch(node: AST.TryExpression, context: LocalContext, i: Int, binds: ClosureLocalBinding[],
+                catchTypes: TypedAST.Type[], catchTypesValid: Boolean[], branchExpected: TypedAST.Type?): TypedAST.Term {
+    val argument = host.catchArgument(node, i)
+    val catchBody = host.catchBody(node, i)
+    val argType = host.addArgument(argument, context)
+    catchTypes[i] = argType
+    val throwable = host.load("java.lang.Throwable")
+    if isNullable(argType) {
+      host.report(host.NULLABLE_MEMBER_ACCESS(), argument, two(nullable(argType).displayName(), "catchType"))
+      catchTypesValid[i] = false
+    } else if !TypingGlue::isSuperType(asType(throwable), argType) {
+      host.report(host.INCOMPATIBLE_TYPE(), argument, two(throwable, argType))
+      catchTypesValid[i] = false
+    } else {
+      catchTypesValid[i] = true
+    }
+    host.checkUnreachableCatchClause(node, catchTypes, catchTypesValid, i, argument, argType, catchBody)
+    binds[i] = context.lookupOnlyCurrentScope(argument.name())
+    val term: TypedAST.Term? = host.typeBlockExpression(catchBody, context, typeSlot(branchExpected))
+    if term == null { return none() }
+    return term as TypedAST.Term
+  }
+
+  def synchronizedInScope(node: AST.SynchronizedExpression, context: LocalContext): TypedAST.Term {
+    val lock0: TypedAST.Term? = host.typed(node.condition(), context, null)
+    if lock0 == null { return none() }
+    val lock = lock0 as TypedAST.Term
+    // A nullable lock gets the null-safety error, not a `synchronized(null)` that fails at run time.
+    if isNullable(lock.`type`()) {
+      host.report(host.NULLABLE_MEMBER_ACCESS(), node.condition(), two(nullable(lock.`type`()).displayName(), "synchronized"))
+      return none()
+    }
+    if lock.isBasicType() {
+      host.report(host.INCOMPATIBLE_TYPE(), node.condition(), two(host.load("java.lang.Object"), lock.`type`()))
+      return none()
+    }
+    val body: TypedAST.Term? = host.typeBlockExpression(node.block(), context, null)
+    if body == null { return none() }
+    return new TypedAST.SynchronizedTerm(node.location(), lock, body as TypedAST.Term)
+  }
+
+public:
+  def this(host: BodyHost) {
+    this.host = host
+  }
+
+  def typeTry(node: AST.TryExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    val result: TypedAST.Term? = host.inScope(context, () -> tryInScope(node, context, expected))
+    if result == null { return none() }
+    return result as TypedAST.Term
+  }
+
+  def typeSynchronized(node: AST.SynchronizedExpression, context: LocalContext): TypedAST.Term {
+    val result: TypedAST.Term? = host.inScope(context, () -> synchronizedInScope(node, context))
+    if result == null { return none() }
+    return result as TypedAST.Term
+  }
+}

@@ -61,6 +61,13 @@ object Migrator:
    * its meaning however the rest of the file fails.
    */
   def migrate(source: String, declared: Set[String] = Set.empty, reported: Option[Set[(Int, Int)]] = None): Result =
+    MigrationRules.choose(
+      _.migrate(source, MigrationRules.javaSet(declared),
+        reported.map(places => MigrationRules.javaSet(places.map((l, c) => s"$l:$c"))).orNull).asInstanceOf[Result],
+      standInMigrate(source, declared, reported))
+
+  /** The Scala stand-in for [[MigrationRules.migrate]]. */
+  def standInMigrate(source: String, declared: Set[String], reported: Option[Set[(Int, Int)]]): Result =
     val (clauses, clauseNotes) = LawExampleToPredicate.find(source)
     val insideClause = (offset: Int) => clauses.exists(c => offset >= c.offset && offset < c.offset + c.length)
     val (last, notLast) = RetToYield.find(source).filterNot((offset, _) => insideClause(offset)).partition(_._2)
@@ -125,6 +132,12 @@ object Migrator:
    * migration may change exactly the tokens it rewrote and nothing else.
    */
   def signature(source: String): Seq[String] =
+    MigrationRules.choose(
+      onion => scala.jdk.javaapi.CollectionConverters.asScala(onion.signature(source)).toSeq,
+      standInSignature(source))
+
+  /** The Scala stand-in for [[MigrationRules.signature]]. */
+  def standInSignature(source: String): Seq[String] =
     val images = mutable.Buffer[String]()
     val lexer = new OnionLexer(source)
     var token = lexer.getNextToken()
@@ -153,6 +166,12 @@ object Migrator:
 
   /** The names `source` declares a type under (`class`, `interface`, `record`, `enum`). */
   def declaredTypes(source: String): Set[String] =
+    MigrationRules.choose(
+      onion => scala.jdk.javaapi.CollectionConverters.asScala(onion.declaredTypes(source)).toSet,
+      standInDeclaredTypes(source))
+
+  /** The Scala stand-in for [[MigrationRules.declaredTypes]]. */
+  def standInDeclaredTypes(source: String): Set[String] =
     val tokens =
       try codeTokens(source)
       catch case _: Exception => IndexedSeq.empty
@@ -591,6 +610,13 @@ object Migrator:
     private val Spelled = """\bFunction(10|[0-9])\[""".r
 
     def find(source: String, declared: Set[String] = Set.empty): Seq[Edit] =
+      MigrationRules.choose(
+        onion => scala.jdk.javaapi.CollectionConverters.asScala(onion.functionTypes(source, MigrationRules.javaSet(declared)))
+          .toSeq.map(_.asInstanceOf[Edit]),
+        standInFind(source, declared))
+
+    /** The Scala stand-in for [[MigrationRules.functionTypes]]. */
+    def standInFind(source: String, declared: Set[String] = Set.empty): Seq[Edit] =
       val tokens =
         try codeTokens(source)
         catch case _: Exception => IndexedSeq.empty

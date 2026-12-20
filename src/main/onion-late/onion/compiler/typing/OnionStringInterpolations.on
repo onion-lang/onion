@@ -1,0 +1,167 @@
+module onion.compiler.typing
+
+import {
+  java.util.HashMap
+  onion.compiler.AST
+  onion.compiler.LocalContext
+  onion.compiler.TypedAST
+}
+
+/**
+ * `"a #{x} b"`, typed in Onion: a `StringBuilder` with one `append` per part and per
+ * expression, then `toString()`.
+ *
+ *   null part       appended as an Object, so it renders "null", not append(char[])
+ *   hidden append   a part whose best `append` the program may not call goes as an Object (#2816)
+ *   no append       a part with none is appended through its own `toString()`
+ *
+ * It answers as `StringInterpolationTyping` does, the Scala code that stays as the stand-in
+ * for a compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionStringInterpolations conforms StringInterpolations {
+  val host: BodyHost
+  // `append` depends only on the part's type: kept per type for the pass.
+  val appendMemo: HashMap[TypedAST.Type, TypedAST.Method[]]
+  var toStringMemo: TypedAST.Method[]?
+  var stringType: TypedAST.ClassType?
+  var sbType: TypedAST.ClassType?
+  var constructorLooked: Boolean
+  var noArgConstructor: TypedAST.ConstructorRef?
+
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+  static def isObjectType(x: Object): Boolean = x is TypedAST.ObjectType
+  static def objectType(x: Object): TypedAST.ObjectType = x as TypedAST.ObjectType
+  static def none(): TypedAST.Term {
+    val absent: TypedAST.Term? = null
+    return absent as TypedAST.Term
+  }
+  static def noTerms(): TypedAST.Term[] = new TypedAST.Term[0]
+  static def one(t: TypedAST.Term): TypedAST.Term[] {
+    val a = new TypedAST.Term[1]
+    a[0] = t
+    return a
+  }
+  static def two(a: Object, b: Object): Object[] {
+    val xs = new Object[2]
+    xs[0] = a
+    xs[1] = b
+    return xs
+  }
+  static def three(a: Object, b: Object, c: Object): Object[] {
+    val xs = new Object[3]
+    xs[0] = a
+    xs[1] = b
+    xs[2] = c
+    return xs
+  }
+
+  def appendFor(sb: TypedAST.ClassType, part: TypedAST.Term): TypedAST.Method[] {
+    val key = part.`type`()
+    val cached: TypedAST.Method[]? = appendMemo.get(key)
+    if cached != null { return cached as TypedAST.Method[] }
+    val found = sb.findMethod("append", one(part))
+    appendMemo.put(key, found)
+    return found
+  }
+
+  def sbToString(sb: TypedAST.ClassType): TypedAST.Method[] {
+    if toStringMemo == null { toStringMemo = sb.findMethod("toString", noTerms()) }
+    return toStringMemo as TypedAST.Method[]
+  }
+
+  def strings(): TypedAST.ClassType {
+    if stringType == null { stringType = host.load("java.lang.String") }
+    return stringType as TypedAST.ClassType
+  }
+
+  def builders(): TypedAST.ClassType {
+    if sbType == null { sbType = host.load("java.lang.StringBuilder") }
+    return sbType as TypedAST.ClassType
+  }
+
+  def constructor(): TypedAST.ConstructorRef? {
+    if !constructorLooked {
+      constructorLooked = true
+      val found = builders().findConstructor(noTerms())
+      noArgConstructor = if found.length == 0 { null } else { found[0] }
+    }
+    return noArgConstructor
+  }
+
+public:
+  def this(host: BodyHost) {
+    this.host = host
+    this.appendMemo = new HashMap[TypedAST.Type, TypedAST.Method[]]()
+    this.toStringMemo = null
+    this.stringType = null
+    this.sbType = null
+    this.constructorLooked = false
+    this.noArgConstructor = null
+  }
+
+  def typeInterpolation(node: AST.StringInterpolation, context: LocalContext): TypedAST.Term {
+    val expressions = node.expressions()
+    val typedExprs = new TypedAST.Term[expressions.size()]
+    var failed = false
+    for var i: Int = 0; i < typedExprs.length; i++ {
+      val t: TypedAST.Term? = host.typed(expressions.apply(i), context, null)
+      if t == null { failed = true } else { typedExprs[i] = t as TypedAST.Term }
+    }
+    if failed { return none() }
+
+    val stringType = strings()
+    val sbType = builders()
+    val ctor = constructor()
+    if ctor == null {
+      host.report(host.CONSTRUCTOR_NOT_FOUND(), node, three(sbType, new TypedAST.Type[0], sbType.constructors()))
+      return none()
+    }
+
+    var result: TypedAST.Term = new TypedAST.NewObject(ctor as TypedAST.ConstructorRef, noTerms())
+    val parts = node.parts()
+    for var i: Int = 0; i < parts.size(); i++ {
+      val text = parts.apply(i)
+      if !text.isEmpty() {
+        val part = new TypedAST.StringValue(node.location(), text, asType(stringType))
+        val appendMethods = appendFor(sbType, part)
+        if appendMethods.length > 0 { result = new TypedAST.Call(result, appendMethods[0], one(part)) }
+      }
+
+      if i < typedExprs.length {
+        // A null literal would match append(char[]) and fail at run time: append it as an Object.
+        val typedExpr: TypedAST.Term =
+          if typedExprs[i].`type`().isNullType() { new TypedAST.AsInstanceOf(typedExprs[i], asType(host.rootClass())) }
+          else { typedExprs[i] }
+        // The most specific `append` can be one the program may not call (#2816).
+        val direct = appendFor(sbType, typedExpr)
+        val expr: TypedAST.Term =
+          if direct.length > 0 && !host.isMemberAccessible(direct[0], host.definition()) { new TypedAST.AsInstanceOf(typedExpr, asType(host.rootClass())) }
+          else { typedExpr }
+        val appendMethods = if expr === typedExpr { direct } else { appendFor(sbType, expr) }
+        if appendMethods.length > 0 {
+          result = new TypedAST.Call(result, appendMethods[0], one(expr))
+        } else {
+          val t = expr.`type`()
+          if isObjectType(t) {
+            val toStringMethods = objectType(t).findMethod("toString", noTerms())
+            if toStringMethods.length > 0 {
+              val stringExpr = new TypedAST.Call(expr, toStringMethods[0], noTerms())
+              val appendString = appendFor(sbType, stringExpr)
+              if appendString.length > 0 { result = new TypedAST.Call(result, appendString[0], one(stringExpr)) }
+            }
+          } else {
+            host.report(host.INCOMPATIBLE_TYPE(), node, two(host.rootClass(), t))
+            return none()
+          }
+        }
+      }
+    }
+
+    val toStringMethods = sbToString(sbType)
+    if toStringMethods.length == 0 {
+      host.report(host.METHOD_NOT_FOUND(), node, three(sbType, "toString", new TypedAST.Type[0]))
+      return none()
+    }
+    return new TypedAST.Call(result, toStringMethods[0], noTerms())
+  }
+}

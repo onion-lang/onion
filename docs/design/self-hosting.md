@@ -695,3 +695,27 @@ Two gaps met, both worked around:
 
 - `ClassType` is a Scala trait over a class, so Onion does not see it as a `Type`; a cast helper does.
 - `Class.getSuperclass()` is typed `Class[? super T]`, which does not fit a `Class[?]?` variable.
+
+## Effects: the walk over a body and the operands of `--plan`
+
+Effect inference (issue #356) reads each body through a walk now written in Onion:
+`src/main/onion-late/onion/compiler/effects/OnionEffectWalk.on`.
+
+| Part | What it does |
+|---|---|
+| Effect walk | every library call's effects, the program methods a body calls, each call site with its line, writes to memory (`mutate`), and the overrides library code can call back |
+| Operand reader | `OnionStaticOperands.on`: the literal path, host, command line or variable name `--plan` shows for a call |
+
+`-Donion.effects=scala` forces the Scala stand-ins (the `Collector` in `EffectInference`, and
+`StaticOperands`' readers). The fixed point over the program, the effect table and the
+`--effects`/`--contract` rendering stay in Scala: they are Scala collections from end to end.
+
+| Check | Result |
+|---|---|
+| Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+| Same effects, callees and call sites | `EffectWalkParitySpec`: every body of every program in `run/`, `src/test/run` and `src/main/onion`, with and without call-backs |
+
+Under `-Donion.standins=check` each walk and each operand is also held to the stand-in's:
+most of what they find reaches only a diagnostic or `--plan`, which the class files do not show.
+
+One more reserved name met as a method name: `is`.

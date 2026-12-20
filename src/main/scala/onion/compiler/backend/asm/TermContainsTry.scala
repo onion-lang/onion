@@ -53,6 +53,11 @@ private[asm] object TermContainsTry:
     if !memo.get.isEmpty then memo.set(new java.util.IdentityHashMap[AnyRef, java.lang.Boolean]())
 
   private def containsNode(node: AnyRef): Boolean =
+    val scans = onion.compiler.TermScans.inOnion
+    if scans != null then scans.containsTry(node, memo.get) else standIn(node)
+
+  /** The detector in Scala: what answers in a compiler built without the Onion one. */
+  private def standIn(node: AnyRef): Boolean =
     val m = memo.get
     val cached = m.get(node)
     if cached != null then cached.booleanValue
@@ -60,11 +65,11 @@ private[asm] object TermContainsTry:
       val result = node match
         case _: Try => true
         case _: NewClosure => false
-        case stmt: StatementTerm => containsNode(stmt.statement)
+        case stmt: StatementTerm => standIn(stmt.statement)
         case other =>
-          onion.compiler.TermWalk.children(other).exists {
-            case t: Term => containsNode(t)
-            case s: ActionStatement => containsNode(s)
+          onion.compiler.TermWalk.standInChildren(other).exists {
+            case t: Term => standIn(t)
+            case s: ActionStatement => standIn(s)
             case _ => false
           }
       m.put(node, java.lang.Boolean.valueOf(result))

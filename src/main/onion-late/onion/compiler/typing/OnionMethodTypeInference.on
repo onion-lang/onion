@@ -1,0 +1,622 @@
+module onion.compiler.typing
+
+import {
+  java.util.HashMap
+  java.util.HashSet
+  java.util.LinkedHashMap
+  java.util.Map
+  java.util.Set
+  onion.compiler.AST
+  onion.compiler.TypedAST
+}
+
+/**
+ * The type arguments one call gives a generic method, written in Onion.
+ *
+ * Every formal parameter, and the expected return type when there is one, is unified with
+ * the actual: a type variable gets a binding, `? extends T` a lower limit, `? super T` an
+ * upper one. `constrainedOnly()` reads only what the call fixed; `withDefaults()` reads every
+ * parameter and checks the result against the bounds.
+ *
+ * It answers as `GenericMethodTypeArguments`' `Constraints` does, the Scala code that stays as
+ * the stand-in for a compiler built without this class (docs/design/self-hosting-bootstrap.md,
+ * "late sources").
+ */
+final class OnionMethodTypeInference conforms MethodTypeInference {
+public:
+  def this { }
+
+  def constraints(host: InferenceHost, method: TypedAST.Method, args: TypedAST.Term[]): InferenceConstraints =
+    new OnionConstraints(host, method, args)
+}
+
+final class OnionConstraints conforms InferenceConstraints {
+  val host: InferenceHost
+  val method: TypedAST.Method
+  val args: TypedAST.Term[]
+  val typeParams: TypedAST.TypeParameter[]
+  val rootClass: TypedAST.ClassType
+  val paramNames: HashSet[String]
+  val bounds: HashMap[String, TypedAST.Type]
+  val inferred: HashMap[String, TypedAST.Type]
+  val upperConstraints: HashMap[String, TypedAST.Type]
+  val lowerConstraints: HashMap[String, TypedAST.Type]
+  // Variables bound by a plain class's applied view (`Timestamp` as `Comparable[Date]`): such
+  // a binding is exact, and a bare `b: T` argument only has to fit it (#2845).
+  val boundByView: HashSet[String]
+  // The bindings the arguments fixed, before the expected return type is unified in.
+  var inferredFromArgs: HashMap[String, TypedAST.Type]
+  // Set once the constraints are collected and `withDefaults()` checks the bounds: a bound
+  // error is then kept with the call's term (#2538).
+  var finalInference: Boolean
+  var conflict: Boolean
+
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+  static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
+  static def inner(x: Object): TypedAST.Type = (x as TypedAST.NullableType).innerType()
+  static def isTypeVariable(x: Object): Boolean = x is TypedAST.TypeVariableType
+  static def variable(x: Object): TypedAST.TypeVariableType = x as TypedAST.TypeVariableType
+  static def isApplied(x: Object): Boolean = x is TypedAST.AppliedClassType
+  static def applied(x: Object): TypedAST.AppliedClassType = x as TypedAST.AppliedClassType
+  static def isArray(x: Object): Boolean = x is TypedAST.ArrayType
+  static def array(x: Object): TypedAST.ArrayType = x as TypedAST.ArrayType
+  static def isWildcard(x: Object): Boolean = x is TypedAST.WildcardType
+  static def wildcard(x: Object): TypedAST.WildcardType = x as TypedAST.WildcardType
+  static def isBasic(x: Object): Boolean = x is TypedAST.BasicType
+  static def isClassType(x: Object): Boolean = x is TypedAST.ClassType
+  static def classType(x: Object): TypedAST.ClassType = x as TypedAST.ClassType
+  static def nameOf(c: TypedAST.ClassType): String = (c as TypedAST.Type).name()
+  static def argumentsOf(a: TypedAST.AppliedClassType): TypedAST.Type[] = a.typeArguments()
+
+  def isPlainBasic(t: TypedAST.Type): Boolean = isBasic(t) && !host.isVoid(t)
+
+  /** `T?` and `T` for the same `T` are one binding, the nullable one; null when they differ otherwise. */
+  static def mergeNullability(a: TypedAST.Type, b: TypedAST.Type): TypedAST.Type? {
+    if isNullable(a) && inner(a) === b { return a }
+    if isNullable(b) && inner(b) === a { return b }
+    return null
+  }
+
+  def boxedForm(t: TypedAST.Type): TypedAST.Type {
+    if isNullable(t) {
+      val i = inner(t)
+      if i.isBasicType() && !host.isVoid(i) { return host.boxed(i) }
+      return i
+    }
+    if isPlainBasic(t) { return host.boxed(t) }
+    return t
+  }
+
+  /** `Int?` and its boxed `Integer` (or `Integer?`) are one binding; the one that came first is kept. */
+  def mergeBoxedNullable(a: TypedAST.Type, b: TypedAST.Type): TypedAST.Type? {
+    val nullable = isNullable(a) || isNullable(b)
+    if nullable && boxedForm(a) === boxedForm(b) { return if isNullable(a) { a } else { b } }
+    return null
+  }
+
+  static def mentionsTypeParam(t: TypedAST.Type, names: Set[String]): Boolean {
+    if isTypeVariable(t) { return names.contains(variable(t).name()) }
+    if isApplied(t) {
+      foreach a in argumentsOf(applied(t)) { if mentionsTypeParam(a, names) { return true } }
+      return false
+    }
+    if isArray(t) { return mentionsTypeParam(array(t).base(), names) }
+    if isNullable(t) { return mentionsTypeParam(inner(t), names) }
+    if isWildcard(t) {
+      val w = wildcard(t)
+      if mentionsTypeParam(w.upperBound(), names) { return true }
+      val lower = TypingGlue::lowerBound(w)
+      return lower != null && mentionsTypeParam(lower as TypedAST.Type, names)
+    }
+    return false
+  }
+
+  /** Whether `t` mentions any type variable, a method's or an enclosing class's. */
+  static def mentionsTypeVariable(t: TypedAST.Type): Boolean {
+    if isTypeVariable(t) { return true }
+    if isApplied(t) {
+      foreach a in argumentsOf(applied(t)) { if mentionsTypeVariable(a) { return true } }
+      return false
+    }
+    if isArray(t) { return mentionsTypeVariable(array(t).base()) }
+    if isNullable(t) { return mentionsTypeVariable(inner(t)) }
+    if isWildcard(t) {
+      val w = wildcard(t)
+      if mentionsTypeVariable(w.upperBound()) { return true }
+      val lower = TypingGlue::lowerBound(w)
+      return lower != null && mentionsTypeVariable(lower as TypedAST.Type)
+    }
+    return false
+  }
+
+  static def addTypeParamsIn(t: TypedAST.Type, names: Set[String], out: Set[String]): void {
+    if isTypeVariable(t) {
+      if names.contains(variable(t).name()) { out.add(variable(t).name()) }
+      return
+    }
+    if isApplied(t) {
+      foreach a in argumentsOf(applied(t)) { addTypeParamsIn(a, names, out) }
+      return
+    }
+    if isArray(t) { addTypeParamsIn(array(t).base(), names, out); return }
+    if isNullable(t) { addTypeParamsIn(inner(t), names, out); return }
+    if isWildcard(t) {
+      val w = wildcard(t)
+      addTypeParamsIn(w.upperBound(), names, out)
+      val lower = TypingGlue::lowerBound(w)
+      if lower != null { addTypeParamsIn(lower as TypedAST.Type, names, out) }
+    }
+  }
+
+  static def typeParamsIn(t: TypedAST.Type, names: Set[String]): HashSet[String] {
+    val out = new HashSet[String]()
+    addTypeParamsIn(t, names, out)
+    return out
+  }
+
+  def report(node: AST.Node, left: TypedAST.Type, right: TypedAST.Type): void {
+    host.incompatible(finalInference, node, left, right)
+  }
+
+  def isSuperTypeForBounds(left: TypedAST.Type, right: TypedAST.Type): Boolean {
+    if !left.isBasicType() && right.isBasicType() { return host.isSuperType(left, host.boxed(right)) }
+    return host.isSuperType(left, right)
+  }
+
+  // A limit takes a value only as the shared join rule does; a wildcard limit counts as its
+  // bound: `? super String?` is the limit `String?`, `?` and `? extends X` limit nothing.
+  def fitsBothLimits(upper0: TypedAST.Type, lower: TypedAST.Type): Boolean {
+    var upper: TypedAST.Type? = upper0
+    if isWildcard(upper0) {
+      val lb = host.lowerBound(wildcard(upper0))
+      upper = if lb == null { null } else { lb as TypedAST.Type }
+    }
+    if upper == null { return true }
+    val u = upper as TypedAST.Type
+    val l = if !u.isBasicType() && lower.isBasicType() { host.boxed(lower) } else { lower }
+    return host.joinsStrictly(u, l)
+  }
+
+  // A bound is read with its type arguments, not by erasure (#2780).
+  def isAssignableForBounds(left: TypedAST.Type, right: TypedAST.Type): Boolean {
+    val r = if !left.isBasicType() && right.isBasicType() { host.boxed(right) } else { right }
+    return host.isAssignable(left, r) && !host.ownViewRejects(left, r)
+  }
+
+  def addUpper(name: String, bound: TypedAST.Type?, position: AST.Node): void {
+    if bound == null { return }
+    val b = bound as TypedAST.Type
+    if b.isNullType() { return }
+    val prev: TypedAST.Type? = upperConstraints.get(name)
+    if prev == null {
+      upperConstraints.put(name, b)
+      return
+    }
+    val p = prev as TypedAST.Type
+    if isSuperTypeForBounds(p, b) { upperConstraints.put(name, b) }
+    else if isSuperTypeForBounds(b, p) { }
+    else { report(position, p, b) }
+  }
+
+  def addLower(name: String, bound: TypedAST.Type?): void {
+    if bound == null { return }
+    val b = bound as TypedAST.Type
+    if b.isNullType() { return }
+    val prev: TypedAST.Type? = lowerConstraints.get(name)
+    if prev == null {
+      lowerConstraints.put(name, b)
+      return
+    }
+    val p = prev as TypedAST.Type
+    if isSuperTypeForBounds(p, b) { }
+    else if isSuperTypeForBounds(b, p) { lowerConstraints.put(name, b) }
+    else { lowerConstraints.put(name, asType(rootClass)) }
+  }
+
+  def isOwnParam(t: TypedAST.Type): Boolean = isTypeVariable(t) && paramNames.contains(variable(t).name())
+
+  /** The type a type variable binds to for `actual`: boxed, widened, or `Int?` boxed inside (#2666). */
+  def bindingFor(name: String, actual: TypedAST.Type, returnContext: Boolean): TypedAST.Type {
+    // Type arguments are reference types: box primitives.
+    if isPlainBasic(actual) { return host.boxed(actual) }
+    // A smart-cast non-null view of a variable still binds the declared variable.
+    if isTypeVariable(actual) { return asType(variable(actual).widen()) }
+    if isNullable(actual) && returnContext {
+      val i = inner(actual)
+      if i.isBasicType() && !host.isVoid(i) {
+        val boxed = host.boxed(i)
+        val prev: TypedAST.Type? = inferred.get(name)
+        if prev != null {
+          val p = prev as TypedAST.Type
+          val same = if isNullable(p) { inner(p) === boxed } else { p === boxed }
+          if same { return TypingGlue::nullable(boxed) }
+        }
+      }
+    }
+    return actual
+  }
+
+  def unifyVariable(name: String, actual: TypedAST.Type, position: AST.Node, returnContext: Boolean, viaView: Boolean): void {
+    val bound = bindingFor(name, actual, returnContext)
+    val prev0: TypedAST.Type? = inferred.get(name)
+    if prev0 == null {
+      inferred.put(name, bound)
+      if viaView { boundByView.add(name) }
+      return
+    }
+    val prev = prev0 as TypedAST.Type
+    if prev === bound { return }
+    var merged: TypedAST.Type? = mergeNullability(prev, bound)
+    if merged == null { merged = mergeBoxedNullable(prev, bound) }
+    if merged != null {
+      inferred.put(name, merged as TypedAST.Type)
+    } else if !returnContext && !viaView && boundByView.contains(name) && isSuperTypeForBounds(prev, bound) {
+      // A bare `b: T` argument fits the view's exact binding: keep it.
+    } else if !returnContext && viaView && !boundByView.contains(name) && isSuperTypeForBounds(bound, prev) {
+      // The view comes after a bare `b: T` argument it accepts: the view decides.
+      inferred.put(name, bound)
+      boundByView.add(name)
+    } else if returnContext && bound === asType(rootClass) {
+      // An expected return that collapsed to Object constrains nothing (#1972).
+    } else if returnContext && inferredFromArgs.containsKey(name) {
+      // The expected type only disagrees with what the arguments fixed: the use site
+      // reports the one mismatch, the right way round (#2694).
+    } else {
+      report(position, prev, bound)
+    }
+  }
+
+  static def sameRawClass(c1: TypedAST.ClassType, c2: TypedAST.ClassType): Boolean =
+    c1 === c2 || nameOf(c1) == nameOf(c2)
+
+  def unifyArguments(formals: TypedAST.Type[], actuals: TypedAST.Type[], position: AST.Node, returnContext: Boolean, viewOfPlain: Boolean): void {
+    for var i: Int = 0; i < formals.length; i++ {
+      unify(formals[i], actuals[i], position, returnContext, viewOfPlain && isTypeVariable(formals[i]))
+    }
+  }
+
+  def unifyWithApplied(apf: TypedAST.AppliedClassType, apa: TypedAST.AppliedClassType, position: AST.Node, returnContext: Boolean, viewOfPlain: Boolean): void {
+    val f = argumentsOf(apf)
+    val a = argumentsOf(apa)
+    if sameRawClass(apf.raw(), apa.raw()) && f.length == a.length {
+      unifyArguments(f, a, position, returnContext, viewOfPlain)
+    }
+  }
+
+  def unifyApplied(apf: TypedAST.AppliedClassType, actual: TypedAST.Type, position: AST.Node, returnContext: Boolean): void {
+    if isApplied(actual) {
+      val apa = applied(actual)
+      if sameRawClass(apf.raw(), apa.raw()) {
+        unifyWithApplied(apf, apa, position, returnContext, false)
+        return
+      }
+      val view = host.viewOf(classType(apa), apf.raw())
+      if view != null {
+        unifyWithApplied(apf, applied(view), position, returnContext, false)
+        return
+      }
+      // The expected return type is a supertype of the formal return (`Collection[String]`
+      // for a `List[E]`): read the formal through its own view of that class (#3017).
+      if returnContext {
+        val up = host.viewOf(classType(apf), apa.raw())
+        if up != null {
+          val upArgs = argumentsOf(applied(up))
+          val actualArgs = argumentsOf(apa)
+          if upArgs.length == actualArgs.length {
+            for var i: Int = 0; i < upArgs.length; i++ { unify(upArgs[i], actualArgs[i], position, returnContext, false) }
+          }
+        }
+      }
+      return
+    }
+    if isClassType(actual) {
+      val view = host.viewOf(classType(actual), apf.raw())
+      if view != null { unifyWithApplied(apf, applied(view), position, returnContext, true) }
+      return
+    }
+    // A primitive argument is passed boxed: `id(5)` against `Comparable[T]` binds T = Integer (#2594).
+    if isPlainBasic(actual) && !actual.isNullType() {
+      unify(asType(apf), host.boxed(actual), position, returnContext, false)
+      return
+    }
+    // A nullable expected return pins the type arguments through the type inside the `?` (#3242).
+    if isNullable(actual) && returnContext {
+      unify(asType(apf), inner(actual), position, returnContext, false)
+    }
+  }
+
+  def unify(formal: TypedAST.Type, actual: TypedAST.Type, position: AST.Node, returnContext: Boolean, viaView: Boolean): void {
+    if actual.isNullType() { return }
+    if isWildcard(formal) {
+      val w = wildcard(formal)
+      val lb = host.lowerBound(w)
+      if lb != null {
+        val lower = lb as TypedAST.Type
+        if isOwnParam(lower) { addUpper(variable(lower).name(), actual, position) }
+        else { unify(lower, actual, position, returnContext, false) }
+      } else {
+        val upper = w.upperBound()
+        if isOwnParam(upper) { addLower(variable(upper).name(), actual) }
+        else { unify(upper, actual, position, returnContext, false) }
+      }
+      return
+    }
+    if isOwnParam(formal) {
+      unifyVariable(variable(formal).name(), actual, position, returnContext, viaView)
+      return
+    }
+    if isNullable(formal) {
+      // A nullable formal such as `T?` still binds its type variable, through the actual's non-null view.
+      val innerActual = if isNullable(actual) { inner(actual) } else { actual }
+      unify(inner(formal), innerActual, position, returnContext, false)
+      return
+    }
+    if isArray(formal) {
+      if isArray(actual) { unify(array(formal).base(), array(actual).base(), position, returnContext, false) }
+      return
+    }
+    if isApplied(formal) { unifyApplied(applied(formal), actual, position, returnContext) }
+  }
+
+  def typeOf(t: TypedAST.Term): TypedAST.Type = t.`type`()
+
+  def snapshot(m: HashMap[String, TypedAST.Type]): HashMap[String, TypedAST.Type] = new HashMap[String, TypedAST.Type](m)
+
+  /** `isAssignable` reads an applied target by erasure: a raw class must have that applied type among its views (#2594). */
+  def appliedViewFits(expected: TypedAST.Type, actual: TypedAST.Type): Boolean {
+    val target = if isNullable(expected) { inner(expected) } else { expected }
+    if isApplied(target) && isClassType(actual) && !isApplied(actual) {
+      return host.boxSupertypeAccepts(applied(target), classType(actual))
+    }
+    return true
+  }
+
+  /** Unifies every formal parameter, and the expected return type when known, against the actuals. */
+  def collect(): void {
+    val declared = method.arguments()
+    val formalArgs = new TypedAST.Type[declared.length]
+    for var i: Int = 0; i < declared.length; i++ { formalArgs[i] = host.substituteClass(declared[i], false) }
+    val callNode = host.callNode()
+    if method.isVararg() && formalArgs.length > 0 {
+      // Fixed parameters positionally, then the vararg component against each trailing
+      // argument (boxed), unless the caller already passes a packed array (#256).
+      val fixedCount = formalArgs.length - 1
+      for var i: Int = 0; i < fixedCount && i < args.length; i++ {
+        if args[i] != null { unify(formalArgs[i], typeOf(args[i]), callNode, false, false) }
+      }
+      val last: TypedAST.Term? = if args.length > 0 { args[args.length - 1] } else { null }
+      val packed = args.length == formalArgs.length && last != null && typeOf(last as TypedAST.Term).isArrayType()
+      if packed {
+        unify(formalArgs[formalArgs.length - 1], typeOf(last as TypedAST.Term), callNode, false, false)
+      } else {
+        val lastFormal = formalArgs[formalArgs.length - 1]
+        val component = if isArray(lastFormal) { array(lastFormal).base() } else { lastFormal }
+        for var i: Int = fixedCount; i < args.length; i++ {
+          if args[i] != null {
+            val t = typeOf(args[i])
+            val actualType = if t.isBasicType() { host.boxed(t) } else { t }
+            unify(component, actualType, callNode, false, false)
+          }
+        }
+      }
+    } else {
+      // Null actuals (untyped closures still being inferred) are skipped and keep positions
+      // aligned (#256); an empty `[]`/`[:]` fixes nothing (#3530).
+      for var i: Int = 0; i < formalArgs.length && i < args.length; i++ {
+        if args[i] != null && !host.isEmptyCollectionLiteral(args[i]) {
+          unify(formalArgs[i], typeOf(args[i]), callNode, false, false)
+        }
+      }
+    }
+
+    inferredFromArgs = snapshot(inferred)
+
+    val expected0: TypedAST.Type? = host.expectedReturn()
+    if expected0 != null {
+      val expectedReturn = expected0 as TypedAST.Type
+      val formalReturn = host.substituteClass(method.returnType(), false)
+      // Left-to-right: a return-type unification that only widens T to T? is reverted below.
+      val inferredBeforeReturn = snapshot(inferred)
+      // When the arguments fix every type parameter of the return type and that return
+      // already fits the expected type, the expected type adds nothing (#2594, #2857).
+      val argFixed = new HashMap[String, TypedAST.Type](lowerConstraints)
+      argFixed.putAll(inferred)
+      val names = typeParamsIn(formalReturn, paramNames)
+      var returnFitsArgs = !names.isEmpty()
+      foreach n in names { if !argFixed.containsKey(n) { returnFitsArgs = false } }
+      if returnFitsArgs {
+        val argReturn = host.substituteWith(formalReturn, argFixed, false)
+        returnFitsArgs = !expectedReturn.isBasicType() && host.isAssignable(expectedReturn, argReturn) && appliedViewFits(expectedReturn, argReturn)
+      }
+      if !returnFitsArgs { unify(formalReturn, expectedReturn, callNode, true, false) }
+      foreach name in inferredBeforeReturn.keySet() {
+        val before = inferredBeforeReturn.get(name) as TypedAST.Type
+        val after: TypedAST.Type? = inferred.get(name)
+        if after != null {
+          val a = after as TypedAST.Type
+          if !(a === before) {
+            val m = mergeNullability(before, a)
+            if m != null && (m as TypedAST.Type) === a { inferred.put(name, before) }
+          }
+        }
+      }
+    }
+  }
+
+  def informative(t: TypedAST.Term?): Boolean {
+    if t == null { return false }
+    val term = t as TypedAST.Term
+    if typeOf(term).isNullType() { return false }
+    return !host.isEmptyCollectionLiteral(term)
+  }
+
+  def fixedByCall(): HashSet[String] {
+    val result = new HashSet[String]()
+    val formals = method.arguments()
+    if formals.length > 0 {
+      for var i: Int = 0; i < args.length; i++ {
+        val index = if i < formals.length - 1 { i } else { formals.length - 1 }
+        if informative(args[i]) { addTypeParamsIn(formals[index], paramNames, result) }
+      }
+    }
+    if host.expectedReturn() != null { addTypeParamsIn(method.returnType(), paramNames, result) }
+    return result
+  }
+
+  def fixedOf(name: String): TypedAST.Type? {
+    val t: TypedAST.Type? = inferred.get(name)
+    if t != null { return t }
+    return lowerConstraints.get(name)
+  }
+
+public:
+  def this(host: InferenceHost, method: TypedAST.Method, args: TypedAST.Term[]) {
+    this.host = host
+    this.method = method
+    this.args = args
+    this.typeParams = method.typeParameters()
+    this.rootClass = host.rootClass()
+    this.paramNames = new HashSet[String]()
+    this.bounds = new HashMap[String, TypedAST.Type]()
+    this.inferred = new HashMap[String, TypedAST.Type]()
+    this.upperConstraints = new HashMap[String, TypedAST.Type]()
+    this.lowerConstraints = new HashMap[String, TypedAST.Type]()
+    this.boundByView = new HashSet[String]()
+    this.inferredFromArgs = new HashMap[String, TypedAST.Type]()
+    this.finalInference = false
+    this.conflict = false
+    foreach tp in typeParams {
+      paramNames.add(tp.name())
+      val upper0: TypedAST.Type? = host.upperBound(tp)
+      val upper = if upper0 == null { asType(rootClass) } else { upper0 as TypedAST.Type }
+      bounds.put(tp.name(), host.substituteClass(upper, true))
+    }
+  }
+
+  def limitsConflict(): Boolean = conflict
+
+  def constrainedOnly(): Map[String, TypedAST.Type] {
+    collect()
+    val result = new LinkedHashMap[String, TypedAST.Type]()
+    foreach tp in typeParams {
+      val t = fixedOf(tp.name())
+      if t != null { result.put(tp.name(), t as TypedAST.Type) }
+    }
+    return result
+  }
+
+  def withDefaults(): Map[String, TypedAST.Type] {
+    collect()
+    finalInference = true
+    val callNode = host.callNode()
+    // Parameters an argument or the expected type actually fixed; only those are re-checked
+    // against a chained bound.
+    val pinned = new HashSet[String]()
+    foreach n in fixedByCall() {
+      if inferred.containsKey(n) || lowerConstraints.containsKey(n) { pinned.add(n) }
+    }
+    val failedBound = new HashSet[String]()
+    foreach tp in typeParams {
+      val name = tp.name()
+      val bound0 = bounds.get(name) as TypedAST.Type
+      var bound = bound0
+      val upperC: TypedAST.Type? = upperConstraints.get(name)
+      if upperC != null {
+        val upper = upperC as TypedAST.Type
+        if isSuperTypeForBounds(bound0, upper) { bound = upper }
+        else if isSuperTypeForBounds(upper, bound0) { bound = bound0 }
+        else {
+          report(callNode, bound0, upper)
+          failedBound.add(name)
+        }
+      }
+
+      // `? super U` fixed an upper limit and `? extends U` a lower one: some U must fit both (#2431).
+      val lowerC: TypedAST.Type? = lowerConstraints.get(name)
+      if upperC != null && lowerC != null && !failedBound.contains(name) && !fitsBothLimits(upperC as TypedAST.Type, lowerC as TypedAST.Type) {
+        report(callNode, upperC as TypedAST.Type, lowerC as TypedAST.Type)
+        conflict = true
+        failedBound.add(name)
+      }
+
+      // The same for a value a plain `T` argument fixed, when the `? super T` limit mentions a
+      // type variable (#2695).
+      if upperC != null && !failedBound.contains(name) && mentionsTypeVariable(upperC as TypedAST.Type) {
+        val fixedArg: TypedAST.Type? = inferredFromArgs.get(name)
+        if fixedArg != null && !fitsBothLimits(upperC as TypedAST.Type, fixedArg as TypedAST.Type) {
+          report(callNode, upperC as TypedAST.Type, fixedArg as TypedAST.Type)
+          conflict = true
+          failedBound.add(name)
+        }
+      }
+
+      val fixedType = fixedOf(name)
+      val inferredType0 = if fixedType == null { bound } else { fixedType as TypedAST.Type }
+
+      // An F-bound (`T extends Comparable[T]`) is checked with `T` read as the fixed type (#2338).
+      val upperDeclared: TypedAST.Type? = host.upperBound(tp)
+      var selfBound = bound
+      if fixedType != null && upperDeclared != null && !upperConstraints.containsKey(name) {
+        val single = new HashSet[String]()
+        single.add(name)
+        if mentionsTypeParam(upperDeclared as TypedAST.Type, single) {
+          val fixed = fixedType as TypedAST.Type
+          val own = if isNullable(fixed) { host.boxed(inner(fixed)) } else { host.boxed(fixed) }
+          val subst = new HashMap[String, TypedAST.Type]()
+          subst.put(name, own)
+          selfBound = host.substituteWith(upperDeclared as TypedAST.Type, subst, true)
+        }
+      }
+      // A bound naming another parameter is checked once every argument is known, below (#2538).
+      val others = new HashSet[String](paramNames)
+      others.remove(name)
+      val chained = fixedType != null && upperDeclared != null && mentionsTypeParam(upperDeclared as TypedAST.Type, others)
+
+      // Nullable inferences meet the bound through their inner type and are rejected for
+      // non-null parameters.
+      var boundsOk = false
+      if isNullable(inferredType0) {
+        boundsOk = !host.isNonNull(tp) && meetsBound(inner(inferredType0), selfBound, bound, chained)
+      } else {
+        boundsOk = meetsBound(inferredType0, selfBound, bound, chained)
+      }
+      if !boundsOk {
+        report(callNode, selfBound, inferredType0)
+        failedBound.add(name)
+        inferred.put(name, bound)
+      } else {
+        inferred.put(name, inferredType0)
+      }
+    }
+
+    // A bound that names another of this method's type parameters (`[B, T extends B]`) is
+    // re-checked now that every argument is known (#2325), for a parameter something fixed.
+    val finalSubst = new LinkedHashMap[String, TypedAST.Type]()
+    foreach tp in typeParams { finalSubst.put(tp.name(), inferred.get(tp.name()) as TypedAST.Type) }
+    foreach tp in typeParams {
+      val upperDeclared: TypedAST.Type? = host.upperBound(tp)
+      if upperDeclared != null && pinned.contains(tp.name()) && !failedBound.contains(tp.name()) {
+        val others = new HashSet[String](paramNames)
+        others.remove(tp.name())
+        if mentionsTypeParam(upperDeclared as TypedAST.Type, others) {
+          val upper = host.substituteWith(upperDeclared as TypedAST.Type, finalSubst, true)
+          val arg = finalSubst.get(tp.name()) as TypedAST.Type
+          val argInner = if isNullable(arg) { inner(arg) } else { arg }
+          // A type variable reached through another parameter matches only itself (#2976).
+          if !isAssignableForBounds(upper, argInner) || !host.boundVariablesFit(upper, argInner) {
+            report(callNode, upper, arg)
+          }
+        }
+      }
+    }
+    return finalSubst
+  }
+
+  def meetsBound(t: TypedAST.Type, selfBound: TypedAST.Type, bound: TypedAST.Type, chained: Boolean): Boolean {
+    if chained { return true }
+    if isApplied(selfBound) && isTypeVariable(t) && !(selfBound === bound) {
+      return host.typeVariableFitsAppliedBound(applied(selfBound), variable(t))
+    }
+    return isAssignableForBounds(selfBound, t)
+  }
+}

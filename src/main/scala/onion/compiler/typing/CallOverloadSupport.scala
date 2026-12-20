@@ -20,6 +20,27 @@ private[typing] final case class ApplicableMethod(
   methodSubst: scala.collection.immutable.Map[String, Type]
 )
 
+/**
+ * Which applicable overload a call takes. `src/main/onion-late/onion/compiler/typing/
+ * OnionOverloadSpecificity.on` implements it; [[CallOverloadSupport]] keeps its Scala bodies
+ * as the stand-in. `mostSpecific` answers with no candidate (no match), one (chosen) or two
+ * (ambiguous).
+ */
+trait OverloadSpecificity {
+  def mostSpecific(applicable: Array[ApplicableMethod], relevant: Array[Int], argTypes: Array[Type]): Array[ApplicableMethod]
+  def preferDirectLambdaSlots(applicable: Array[ApplicableMethod], closureIndices: Array[Int], closureArities: Array[Int]): Array[ApplicableMethod]
+  def isStaticApplicable(method: Method, expectedArgs: Array[Type], params: Array[Term], table: ClassTable): Boolean
+}
+
+object OverloadSpecificity {
+  private val chosen: OverloadSpecificity =
+    if (System.getProperty("onion.specificity", "onion") == "scala") null
+    else
+      try Class.forName("onion.compiler.typing.OnionOverloadSpecificity").getConstructor().newInstance().asInstanceOf[OverloadSpecificity]
+      catch { case _: ClassNotFoundException => null }
+  def inOnion: OverloadSpecificity = if (chosen == null || StandIns.forced) null else chosen
+}
+
 private[compiler] final class CallOverloadSupport(
   typing: Typing,
   calls: MethodCallTyping
@@ -236,6 +257,16 @@ private[compiler] final class CallOverloadSupport(
   def preferDirectLambdaSlots(
     applicable: List[ApplicableMethod],
     closureArities: Map[Int, Int]
+  ): List[ApplicableMethod] = OverloadSpecificity.inOnion match {
+    case null => standInPreferDirectLambdaSlots(applicable, closureArities)
+    case onion =>
+      val (indices, arities) = closureArities.toArray.unzip
+      onion.preferDirectLambdaSlots(applicable.toArray, indices, arities).toList
+  }
+
+  private def standInPreferDirectLambdaSlots(
+    applicable: List[ApplicableMethod],
+    closureArities: Map[Int, Int]
   ): List[ApplicableMethod] = {
     if (applicable.length <= 1 || closureArities.isEmpty) return applicable
     def direct(param: Type, arity: Int): Boolean = param match {
@@ -253,6 +284,21 @@ private[compiler] final class CallOverloadSupport(
     applicable0: List[ApplicableMethod],
     relevantIndices: Seq[Int] = Nil,
     argTypes: Array[Type] = null
+  ): CandidateSelection[ApplicableMethod] = OverloadSpecificity.inOnion match {
+    case null => standInSelectMostSpecificApplicable(applicable0, relevantIndices, argTypes)
+    case onion =>
+      val chosen = onion.mostSpecific(applicable0.toArray, relevantIndices.toArray, argTypes)
+      chosen.length match {
+        case 0 => CandidateSelection.NoMatch
+        case 1 => CandidateSelection.Selected(chosen(0))
+        case _ => CandidateSelection.Ambiguous(chosen(0), chosen(1))
+      }
+  }
+
+  private def standInSelectMostSpecificApplicable(
+    applicable0: List[ApplicableMethod],
+    relevantIndices: Seq[Int],
+    argTypes: Array[Type]
   ): CandidateSelection[ApplicableMethod] = {
     // Java-style phasing: varargs are only considered when no fixed-arity
     // method is applicable (List.of(1,2,3) prefers of(E,E,E) over of(E...))
@@ -336,6 +382,15 @@ private[compiler] final class CallOverloadSupport(
     }
 
   private def isStaticApplicable(
+    method: Method,
+    expectedArgs: Array[Type],
+    params: Array[Term]
+  ): Boolean = OverloadSpecificity.inOnion match {
+    case null => standInIsStaticApplicable(method, expectedArgs, params)
+    case onion => onion.isStaticApplicable(method, expectedArgs, params, typing.table_)
+  }
+
+  private def standInIsStaticApplicable(
     method: Method,
     expectedArgs: Array[Type],
     params: Array[Term]

@@ -166,7 +166,7 @@ private[typing] object GenericMethodTypeArguments {
     expectedReturn: Type = null
   ): scala.collection.immutable.Map[String, Type] =
     if (method.typeParameters.isEmpty) scala.collection.immutable.Map.empty
-    else new Constraints(typing, callNode, method, args, classSubst, expectedReturn, reportErrors = true).constrainedOnly()
+    else constraints(typing, callNode, method, args, classSubst, expectedReturn, reportErrors = true).constrainedOnly()
 
   def explicit(
     typing: Typing,
@@ -200,7 +200,7 @@ private[typing] object GenericMethodTypeArguments {
     reportErrors: Boolean = true
   ): scala.collection.immutable.Map[String, Type] =
     if (method.typeParameters.isEmpty) scala.collection.immutable.Map.empty
-    else new Constraints(typing, callNode, method, args, classSubst, expectedReturn, reportErrors).withDefaults()
+    else constraints(typing, callNode, method, args, classSubst, expectedReturn, reportErrors).withDefaults()
 
   /**
    * `infer` for overload selection: `None` when this call leaves no type argument that meets
@@ -218,10 +218,43 @@ private[typing] object GenericMethodTypeArguments {
   ): Option[scala.collection.immutable.Map[String, Type]] =
     if (method.typeParameters.isEmpty) Some(scala.collection.immutable.Map.empty)
     else {
-      val constraints = new Constraints(typing, callNode, method, args, classSubst, expectedReturn, reportErrors = false)
-      val subst = constraints.withDefaults()
-      Option.unless(constraints.limitsConflict)(subst)
+      val run = constraints(typing, callNode, method, args, classSubst, expectedReturn, reportErrors = false)
+      val subst = run.withDefaults()
+      Option.unless(run.limitsConflict)(subst)
     }
+
+  /** One call's constraints, read either way: by the Onion inference, else by the stand-in below. */
+  private trait Run {
+    def constrainedOnly(): scala.collection.immutable.Map[String, Type]
+    def withDefaults(): scala.collection.immutable.Map[String, Type]
+    def limitsConflict: Boolean
+  }
+
+  /** The Onion answer as the stand-in gives it: a mutable map read out, so the order is the same. */
+  private final class OnionRun(run: InferenceConstraints) extends Run {
+    private def read(m: java.util.Map[String, Type]): scala.collection.immutable.Map[String, Type] = {
+      val out = HashMap[String, Type]()
+      m.forEach((k, v) => out += k -> v)
+      out.toMap
+    }
+    def constrainedOnly(): scala.collection.immutable.Map[String, Type] = read(run.constrainedOnly())
+    def withDefaults(): scala.collection.immutable.Map[String, Type] = read(run.withDefaults())
+    def limitsConflict: Boolean = run.limitsConflict()
+  }
+
+  private def constraints(
+    typing: Typing,
+    callNode: AST.Node,
+    method: Method,
+    args: Array[Term],
+    classSubst: scala.collection.immutable.Map[String, Type],
+    expectedReturn: Type,
+    reportErrors: Boolean
+  ): Run = MethodTypeInference.inOnion match {
+    case null => new Constraints(typing, callNode, method, args, classSubst, expectedReturn, reportErrors)
+    case onion =>
+      new OnionRun(onion.constraints(new InferenceHost(typing, callNode, reportErrors, classSubst, expectedReturn), method, args))
+  }
 
   /**
    * The type-argument constraints one call places on a generic method: every formal
@@ -248,7 +281,7 @@ private[typing] object GenericMethodTypeArguments {
     classSubst: scala.collection.immutable.Map[String, Type],
     expectedReturn: Type,
     reportErrors: Boolean
-  ) {
+  ) extends Run {
     val rootClass = typing.rootClass
     def reportError(node: AST.Node, error: SemanticError, items: AnyRef*): Unit =
       if (reportErrors) {

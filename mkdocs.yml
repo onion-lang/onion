@@ -197,6 +197,7 @@ nav:
       - Type Classes: design/type-classes.md
       - "Self-hosting (plan)": design/self-hosting.md
       - "Self-hosting: the bootstrap": design/self-hosting-bootstrap.md
+      - "Self-hosting: the typing ports": design/self-hosting-typing.md
       - Generics Design: GENERICS_DESIGN.md
       - Parser Refactoring: parser-refactoring.md
       - Quality Bar: quality-bar.md

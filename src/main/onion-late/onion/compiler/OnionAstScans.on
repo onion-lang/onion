@@ -155,6 +155,16 @@ public:
   }
 
   /**
+   * Whether a closure body holds a `return`, which decides how its result type is
+   * inferred. A return inside a nested closure belongs to that closure.
+   */
+  def containsReturn(node: AST.Node): Boolean {
+    val search = new ReturnSearch(this)
+    search.visit(node)
+    return search.found
+  }
+
+  /**
    * A variable is captured when a closure refers to it and it is neither that closure's
    * own parameter nor a parameter of the enclosing method (those already live in slots).
    */
@@ -199,6 +209,38 @@ public:
       scans.visitChildren(node, this)
     }
   }
+}
+
+final class ReturnSearch(val scans: OnionAstScans) conforms NodeVisitor {
+public:
+  var found: Boolean = false
+
+  def visit(node: AST.Node): void {
+    if node is AST.ReturnExpression {
+      found = true
+    } else if node is AST.ClosureExpression {
+      // A nested closure's returns are its own.
+    } else if unreached(node) {
+      // Not entered, as before the walk learned these nodes (#3024): a lambda with an
+      // early return drops its last expression (#3025), so seeing a return here would
+      // turn a correct result into `null`.
+    } else if node is AST.TryExpression {
+      val attempt = node as AST.TryExpression
+      visit(attempt.tryBlock())
+      foreach clause in Glue::list(attempt.recClauses()) { visit(clause._2()) }
+      if attempt.finBlock() != null { visit(attempt.finBlock()) }
+    } else {
+      scans.visitChildren(node, this)
+    }
+  }
+
+private:
+  def unreached(node: AST.Node): Boolean =
+    node is AST.DoWhileExpression || node is AST.LabeledLoop || node is AST.SafeMethodCall ||
+    node is AST.SafeMemberSelection || node is AST.TraitMethodCall || node is AST.ForInitDeclaration ||
+    node is AST.ForInitExpression || node is AST.ExpressionPattern || node is AST.GuardedPattern ||
+    node is AST.DestructuringPattern || node is AST.YieldStatement || node is AST.DoExpression ||
+    node is AST.DoBinding || node is AST.DestructuringDeclaration
 }
 
 final class ReferenceSearch(val scans: OnionAstScans, val excluded: HashSet[String]) conforms NodeVisitor {

@@ -12,6 +12,10 @@ import scala.io.Source
  * `MutualRecursionOptimization` are their stand-ins in the build step that compiles them,
  * so each pair must turn the same methods into the same loops. This spec compiles every Onion
  * source in the repository both ways and compares the class files byte for byte.
+ *
+ * `withStandIn` switches every part that has a stand-in (`StandIns`), so the same
+ * comparison also holds the AST walks and the generic signature encoder to their Scala
+ * versions.
  */
 class TailCallParitySpec extends AnyFunSpec {
 

@@ -820,15 +820,10 @@ object TailCallOptimization {
 
   /** Whether the Scala stand-ins of the optimizations are asked for: `-Donion.tco=scala`, or [[withStandIn]]. */
   private[optimization] def standInForced: Boolean =
-    standInOnThisThread.get() || System.getProperty("onion.tco", "onion") == "scala"
+    onion.compiler.StandIns.forced || System.getProperty("onion.tco", "onion") == "scala"
 
-  private val standInOnThisThread: ThreadLocal[java.lang.Boolean] = ThreadLocal.withInitial(() => java.lang.Boolean.FALSE)
-
-  /** Runs `body` with the Scala stand-ins doing this thread's tail call and mutual recursion optimization; for the parity spec. */
-  def withStandIn[A](body: => A): A = {
-    standInOnThisThread.set(java.lang.Boolean.TRUE)
-    try body finally standInOnThisThread.set(java.lang.Boolean.FALSE)
-  }
+  /** Runs `body` with the Scala stand-ins doing this thread's work (every part's, see [[onion.compiler.StandIns]]); for the parity spec. */
+  def withStandIn[A](body: => A): A = onion.compiler.StandIns.run(body)
 
   private def create(config: CompilerConfig): ClassOptimizer =
     try implementation.get.newInstance(config).asInstanceOf[ClassOptimizer]

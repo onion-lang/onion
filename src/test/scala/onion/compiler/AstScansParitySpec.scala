@@ -51,7 +51,7 @@ class AstScansParitySpec extends AnyFunSpec {
       val files = under(dir)
       it(s"$dir: finds sources") { assert(files.nonEmpty) }
       files.foreach { f =>
-        it(s"${f.getPath}: the same children, closures and captured names at every node") {
+        it(s"${f.getPath}: the same children, closures, returns and captured names at every node") {
           val code = Source.fromFile(f, "UTF-8").mkString
           val parsed =
             try Some(new JJOnionParser(new StringReader(code)).unit())
@@ -66,6 +66,9 @@ class AstScansParitySpec extends AnyFunSpec {
 
               assert(same(CapturedVariableScanner.findClosures(node), scans.closures(node).asScala.toSeq),
                 s"closures in ${node.getClass.getSimpleName} at ${node.location}")
+
+              assert(typing.ReturnNodeDetector.standIn(node) == scans.containsReturn(node),
+                s"a return in ${node.getClass.getSimpleName} at ${node.location}")
 
               node match {
                 case block: AST.BlockExpression =>

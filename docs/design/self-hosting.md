@@ -314,3 +314,21 @@ stay as the stand-in; `-Donion.scans=scala` forces them.
 
 No new gap: the port compiled on the first try. A `select` with one type pattern per
 node kind reads like the Scala `match` it replaces.
+
+The same file also holds the check for a `return` in a closure body
+(`ReturnNodeDetector`), compared by the same spec.
+
+## Generic signatures
+
+The JVM `Signature` text of a class, a method and a field (`GenericSignatureEncoder`) is
+written in Onion: `src/main/onion-late/onion/compiler/backend/asm/OnionGenericSignatures.on`,
+the first part of code generation to move. `-Donion.signatures=scala` forces the Scala
+stand-in.
+
+One switch now covers every stand-in: `StandIns.run { ... }` makes the calling thread use
+the Scala versions. `TailCallParitySpec` compiles every Onion source in the repository
+both ways with it and compares the class files byte for byte.
+
+| # | Gap | Effect | Workaround used |
+|---|---|---|---|
+| 35 | `internal` is a keyword. | A helper named after the JVM's "internal name" cannot be called `internal`. | Named it `slashed`. |

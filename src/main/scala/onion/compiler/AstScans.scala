@@ -18,13 +18,20 @@ trait AstScans {
   def closures(node: AST.Node): java.util.List[AST.ClosureExpression]
   /** The names the closures in `elements` capture, `parameterNames` excluded. */
   def captured(elements: java.util.List[AST.BlockElement], parameterNames: java.util.Set[String]): java.util.Set[String]
+  /** Whether `node` holds a `return`, a nested closure's aside. */
+  def containsReturn(node: AST.Node): Boolean
 }
 
 object AstScans {
-  /** The scans written in Onion; null in the build step that compiles them and with `-Donion.scans=scala`. */
-  val inOnion: AstScans =
+  private val chosen: AstScans =
     if (System.getProperty("onion.scans", "onion") == "scala") null
     else available
+
+  /**
+   * The scans written in Onion; null in the build step that compiles them, with
+   * `-Donion.scans=scala` and inside [[StandIns.run]].
+   */
+  def inOnion: AstScans = if (chosen == null || StandIns.forced) null else chosen
 
   /** The scans written in Onion, whatever `-Donion.scans` says; null only in the build step that compiles them. */
   lazy val available: AstScans =

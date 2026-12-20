@@ -11,13 +11,19 @@ import onion.compiler.{AST, ASTWalk}
  * Note: Nested closures are NOT inspected - returns in inner closures
  * don't affect the outer closure's return type.
  */
-private[typing] object ReturnNodeDetector {
+private[compiler] object ReturnNodeDetector {
 
   /**
    * Check if an AST node contains any return statements.
    * Does not descend into nested closures.
    */
   def containsReturn(node: AST.Node): Boolean = {
+    val scans = onion.compiler.AstScans.inOnion
+    if (scans != null) scans.containsReturn(node) else standIn(node)
+  }
+
+  /** The detector in Scala: what [[containsReturn]] does in a compiler built without the Onion one. */
+  private[compiler] def standIn(node: AST.Node): Boolean = {
     var found = false
 
 
@@ -42,7 +48,7 @@ private[typing] object ReturnNodeDetector {
         t.recClauses.foreach { case (_, block) => visit(block) }
         if (t.finBlock != null) visit(t.finBlock)
       case _ =>
-        ASTWalk.visitChildren(n)(visitF)
+        ASTWalk.standIn(n)(visitF)
     }
     visitF = visit
 

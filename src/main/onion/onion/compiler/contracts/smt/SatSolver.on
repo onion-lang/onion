@@ -1,0 +1,428 @@
+module onion.compiler.contracts.smt
+
+import {
+  java.util.ArrayList
+  java.util.Arrays
+}
+
+/** A growable list of `Int`, for the solver's trail, watch lists and learned clause. */
+final class IntList {
+  var data: Int[]
+  var count: Int
+public:
+  def this {
+    this.data = new Int[8]
+    this.count = 0
+  }
+
+  def size(): Int = count
+
+  def get(i: Int): Int = data[i]
+
+  def set(i: Int, v: Int): void { data[i] = v }
+
+  def add(v: Int): void {
+    if count == data.length { data = Arrays::copyOf(data, count * 2) }
+    data[count] = v
+    count += 1
+  }
+
+  /** Drops everything from index `n` on. */
+  def truncate(n: Int): void { count = n }
+
+  def toArray(): Int[] = Arrays::copyOf(data, count)
+}
+
+/**
+ * A small CDCL SAT solver (RFC #2557, solver stage S1): two watched literals, first-UIP clause
+ * learning, non-chronological backjumping, VSIDS-style activity and restarts. Pure JVM, no
+ * dependencies.
+ *
+ * Literals are non-zero ints in DIMACS style: `v` is variable `v` true, `-v` false.
+ * An answer is never trusted on its own: a model is checked against the clauses by the
+ * caller, and an "unsatisfiable" carries the learned clauses as a RUP proof that
+ * `RupCheck::check` replays independently.
+ *
+ * The search is bounded: past `maxConflicts` conflicts the answer is `UNKNOWN`, so a hard
+ * formula costs the build a bounded time, never a hang (#2748).
+ *
+ * One solver answers one formula: `run()` once, then read `model()` or `proof()`.
+ */
+final class SatSolver {
+  val n: Int
+  val input: List[Int[]]
+  val maxConflicts: Int
+  val clauses: ArrayList[Int[]]
+  val watches: IntList[]
+  val value: Int[]            // 0 unassigned, 1 true, -1 false
+  val level: Int[]
+  val reason: Int[]
+  val trail: IntList
+  val trailLim: IntList
+  var qhead: Int
+  val activity: Double[]
+  var bump: Double
+  val learned: ArrayList[Int[]]
+  val phase: Boolean[]
+  var backLevel: Int
+  var answer: Boolean[]
+
+  static val HUGE: Double = 1e100
+  static val TINY: Double = 1e-100
+
+  static def idx(l: Int): Int = if l > 0 { 2 * l } else { 2 * (-l) + 1 }
+
+  static def contains(c: Int[], l: Int): Boolean {
+    for var i: Int = 0; i < c.length; i++ {
+      if c[i] == l { return true }
+    }
+    return false
+  }
+
+  def valueOf(l: Int): Int {
+    val v = value[Math::abs(l)]
+    return if l > 0 { v } else { -v }
+  }
+
+  def enqueue(l: Int, from: Int): Boolean {
+    val known = valueOf(l)
+    if known == 1 { return true }
+    if known == -1 { return false }
+    val v = Math::abs(l)
+    value[v] = if l > 0 { 1 } else { -1 }
+    level[v] = trailLim.size()
+    reason[v] = from
+    trail.add(l)
+    return true
+  }
+
+  def attach(c: Int[]): Int {
+    clauses.add(c)
+    val id = clauses.size() - 1
+    if c.length >= 2 {
+      watches[idx(c[0])].add(id)
+      watches[idx(c[1])].add(id)
+    }
+    return id
+  }
+
+  /** Boolean constraint propagation; the index of a conflicting clause, or -1. */
+  def propagate(): Int {
+    while qhead < trail.size() {
+      val p = trail.get(qhead)
+      qhead += 1
+      val falseLit = -p
+      val ws = watches[idx(falseLit)]
+      var i: Int = 0
+      var j: Int = 0
+      var conflict: Int = -1
+      while i < ws.size() {
+        val cid = ws.get(i)
+        i += 1
+        if conflict >= 0 {
+          ws.set(j, cid)
+          j += 1
+        } else {
+          val c = clauses.get(cid)
+          if c[0] == falseLit {
+            c[0] = c[1]
+            c[1] = falseLit
+          }
+          if valueOf(c[0]) == 1 {
+            ws.set(j, cid)
+            j += 1
+          } else {
+            var k: Int = 2
+            while k < c.length && valueOf(c[k]) == -1 { k += 1 }
+            if k < c.length {
+              c[1] = c[k]
+              c[k] = falseLit
+              watches[idx(c[1])].add(cid)
+            } else {
+              ws.set(j, cid)
+              j += 1
+              if !enqueue(c[0], cid) { conflict = cid }
+            }
+          }
+        }
+      }
+      ws.truncate(j)
+      if conflict >= 0 { return conflict }
+    }
+    return -1
+  }
+
+  /** The clause learned from the conflict in clause `confl`; sets `backLevel`, the level to return to. */
+  def analyze(confl: Int): Int[] {
+    val seen = new Boolean[n + 1]
+    val learnt = new IntList()
+    learnt.add(0)
+    var counter: Int = 0
+    var p: Int = 0
+    var c: Int = confl
+    var ti: Int = trail.size() - 1
+    var searching: Boolean = true
+    while searching {
+      val clause = clauses.get(c)
+      for var k: Int = 0; k < clause.length; k++ {
+        val q = clause[k]
+        if q != p {
+          val v = Math::abs(q)
+          if !seen[v] && level[v] > 0 {
+            seen[v] = true
+            bumpVar(v)
+            if level[v] >= trailLim.size() { counter += 1 } else { learnt.add(q) }
+          }
+        }
+      }
+      while !seen[Math::abs(trail.get(ti))] { ti -= 1 }
+      p = trail.get(ti)
+      ti -= 1
+      seen[Math::abs(p)] = false
+      counter -= 1
+      if counter == 0 { searching = false } else { c = reason[Math::abs(p)] }
+    }
+    learnt.set(0, -p)
+    backLevel = 0
+    if learnt.size() > 1 {
+      var mi: Int = 1
+      for var k: Int = 2; k < learnt.size(); k++ {
+        if level[Math::abs(learnt.get(k))] > level[Math::abs(learnt.get(mi))] { mi = k }
+      }
+      val t = learnt.get(1)
+      learnt.set(1, learnt.get(mi))
+      learnt.set(mi, t)
+      backLevel = level[Math::abs(learnt.get(1))]
+    }
+    return learnt.toArray()
+  }
+
+  def bumpVar(v: Int): void {
+    activity[v] = activity[v] + bump
+    if activity[v] > HUGE {
+      for var i: Int = 1; i <= n; i++ { activity[i] = activity[i] * TINY }
+      bump = bump * TINY
+    }
+  }
+
+  def cancelUntil(lvl: Int): void {
+    if trailLim.size() > lvl {
+      val keep = trailLim.get(lvl)
+      var i: Int = trail.size() - 1
+      while i >= keep {
+        val v = Math::abs(trail.get(i))
+        phase[v] = trail.get(i) > 0
+        value[v] = 0
+        reason[v] = -1
+        i -= 1
+      }
+      trail.truncate(keep)
+      trailLim.truncate(lvl)
+      qhead = keep
+    }
+  }
+
+  def pickBranch(): Int {
+    var best: Int = 0
+    var ba: Double = -1.0
+    for var v: Int = 1; v <= n; v++ {
+      if value[v] == 0 && activity[v] > ba {
+        ba = activity[v]
+        best = v
+      }
+    }
+    if best == 0 { return 0 }
+    return if phase[best] { best } else { -best }
+  }
+
+  def refuted(): Int {
+    learned.add(new Int[0])
+    return UNSATISFIABLE
+  }
+
+  /** `c` without its repeated literals, first occurrences in order. */
+  static def distinct(c: Int[]): Int[] {
+    val out = new IntList()
+    for var i: Int = 0; i < c.length; i++ {
+      var repeated: Boolean = false
+      for var j: Int = 0; j < out.size() && !repeated; j++ {
+        if out.get(j) == c[i] { repeated = true }
+      }
+      if !repeated { out.add(c[i]) }
+    }
+    return out.toArray()
+  }
+
+public:
+  static val SATISFIABLE: Int = 1
+  static val UNSATISFIABLE: Int = 0
+  /** The conflict budget ran out before an answer. */
+  static val UNKNOWN: Int = -1
+
+  def this(numVars: Int, clauses: List[Int[]], maxConflicts: Int) {
+    this.n = numVars
+    this.input = clauses
+    this.maxConflicts = maxConflicts
+    this.clauses = new ArrayList[Int[]]()
+    this.watches = new IntList[2 * numVars + 2]
+    for var i: Int = 0; i < this.watches.length; i++ { this.watches[i] = new IntList() }
+    this.value = new Int[numVars + 1]
+    this.level = new Int[numVars + 1]
+    this.reason = new Int[numVars + 1]
+    Arrays::fill(this.reason, -1)
+    this.trail = new IntList()
+    this.trailLim = new IntList()
+    this.qhead = 0
+    this.activity = new Double[numVars + 1]
+    this.bump = 1.0
+    this.learned = new ArrayList[Int[]]()
+    this.phase = new Boolean[numVars + 1]
+    this.backLevel = 0
+    this.answer = new Boolean[0]
+  }
+
+  /** `SATISFIABLE`, `UNSATISFIABLE` or `UNKNOWN`. */
+  def run(): Int {
+    // Normalize: drop tautologies and duplicate literals; units are enqueued at level 0.
+    val units = new IntList()
+    foreach raw: Int[] in input {
+      val c = distinct(raw)
+      if c.length == 0 {
+        learned.clear()
+        return refuted()
+      }
+      var tautology: Boolean = false
+      for var i: Int = 0; i < c.length; i++ {
+        if contains(c, -c[i]) { tautology = true }
+      }
+      if !tautology {
+        if c.length == 1 { units.add(c[0]) } else { attach(c) }
+      }
+    }
+    for var i: Int = 0; i < units.size(); i++ {
+      if !enqueue(units.get(i), -1) {
+        learned.clear()
+        return refuted()
+      }
+    }
+    var conflicts: Int = 0
+    var restartAt: Int = 100
+    while true {
+      val confl = propagate()
+      if confl >= 0 {
+        conflicts += 1
+        if conflicts > maxConflicts { return UNKNOWN }
+        if trailLim.size() == 0 { return refuted() }
+        val learnt = analyze(confl)
+        cancelUntil(backLevel)
+        learned.add(learnt)
+        if learnt.length == 1 {
+          enqueue(learnt[0], -1)
+        } else {
+          val id = attach(learnt)
+          enqueue(learnt[0], id)
+        }
+        bump = bump * 1.05
+      } else {
+        if conflicts >= restartAt {
+          restartAt += 100 + restartAt / 2
+          cancelUntil(0)
+        }
+        val branch = pickBranch()
+        if branch == 0 {
+          answer = new Boolean[n + 1]
+          for var v: Int = 1; v <= n; v++ { answer[v] = value[v] == 1 }
+          return SATISFIABLE
+        }
+        trailLim.add(trail.size())
+        enqueue(branch, -1)
+      }
+    }
+    throw new IllegalStateException("unreachable")
+  }
+
+  /** After `SATISFIABLE`: the value of each variable, at index 1 to the number of variables. */
+  def model(): Boolean[] = answer
+
+  /** After `UNSATISFIABLE`: the learned clauses, in order; the last is empty. */
+  def proof(): List[Int[]] = learned
+}
+
+/**
+ * Reverse unit propagation: a proof is a list of clauses, each of which follows from the formula
+ * and the clauses before it by unit propagation alone; the last is empty. This checker shares no
+ * code with the solver's search, so a wrong "unsatisfiable" is caught here.
+ */
+final class RupCheck {
+  // The checker's own copy: it must not lean on the solver, not even for this.
+  static def distinct(c: Int[]): Int[] {
+    val out = new Int[c.length]
+    var count: Int = 0
+    for var i: Int = 0; i < c.length; i++ {
+      var repeated: Boolean = false
+      for var j: Int = 0; j < count && !repeated; j++ {
+        if out[j] == c[i] { repeated = true }
+      }
+      if !repeated {
+        out[count] = c[i]
+        count += 1
+      }
+    }
+    return Arrays::copyOf(out, count)
+  }
+
+  static def assign(value: Int[], l: Int): Boolean {
+    val v = Math::abs(l)
+    val want = if l > 0 { 1 } else { -1 }
+    if value[v] == -want { return false }
+    value[v] = want
+    return true
+  }
+
+  /** Assume every literal of `c` false and propagate; true when that reaches a conflict. */
+  static def refutes(n: Int, db: List[Int[]], c: Int[]): Boolean {
+    val value = new Int[n + 1]
+    for var i: Int = 0; i < c.length; i++ {
+      if !assign(value, -c[i]) { return true }
+    }
+    var changed: Boolean = true
+    while changed {
+      changed = false
+      foreach cl: Int[] in db {
+        var sat: Boolean = false
+        var unassigned: Int = 0
+        var last: Int = 0
+        for var i: Int = 0; i < cl.length && !sat; i++ {
+          val l = cl[i]
+          val v = value[Math::abs(l)]
+          if v == 0 {
+            unassigned += 1
+            last = l
+          } else if (l > 0) == (v > 0) {
+            sat = true
+          }
+        }
+        if !sat {
+          if unassigned == 0 { return true }
+          if unassigned == 1 {
+            assign(value, last)
+            changed = true
+          }
+        }
+      }
+    }
+    return false
+  }
+
+public:
+  static def check(numVars: Int, clauses: List[Int[]], proof: List[Int[]]): Boolean {
+    if proof.isEmpty() { return false }
+    val db = new ArrayList[Int[]]()
+    foreach c: Int[] in clauses { db.add(distinct(c)) }
+    foreach c: Int[] in proof {
+      if !refutes(numVars, db, c) { return false }
+      db.add(c)
+    }
+    return proof.get(proof.size() - 1).length == 0
+  }
+}

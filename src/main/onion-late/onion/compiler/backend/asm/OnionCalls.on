@@ -1,0 +1,457 @@
+module onion.compiler.backend.asm
+
+import {
+  java.util.ArrayList
+  java.util.IdentityHashMap
+  onion.compiler.Modifier
+  onion.compiler.TypedAST
+  org.objectweb.asm.Opcodes
+  org.objectweb.asm.Type as AsmType
+  org.objectweb.asm.commons.GeneratorAdapter
+  org.objectweb.asm.commons.Method as AsmMethod
+}
+
+/**
+ * The bytecode of calls, `new` and field access, written in Onion.
+ *
+ *   r.f(a, b)     push r, push a and b at the parameter types, invokevirtual or invokeinterface
+ *   C::f(a)       push a, invokestatic
+ *   super.f(a)    push this, push a, invokespecial
+ *   r?.f(a)       push r; if null the answer is null, else the call, its result boxed
+ *   new C(a)      new, dup, push a, invokespecial <init>
+ *   r.x = v       push r, push v, copy v under r, putfield
+ *
+ * An operand cannot stay on the stack while a later operand runs a `try`: the JVM empties
+ * the stack on the way into a handler (#669). So before an argument that may contain one,
+ * what is already on the stack moves into locals and is loaded again after it. An argument
+ * the call leaves out is computed by calling its default method with the receiver and the
+ * arguments before it; then every argument goes through a local.
+ *
+ * It writes the same instructions as `AsmCodeGenerationVisitor`, the Scala class whose
+ * methods it replaces, which keeps them as the stand-in for a compiler built without this
+ * class (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionCalls conforms CallEmitter {
+  /** What a call site needs of a method: it depends on the method alone, and a program calls the same few over and over. */
+  record Shape(argTypes: AsmType[], descriptor: String, owner: AsmType, ownerName: String, asmMethod: AsmMethod)
+
+  val gen: GeneratorAdapter
+  val sink: TermSink
+  val host: CallHost
+  val shapes: IdentityHashMap[Object, Shape]
+
+  static val NONE: AsmType[] = new AsmType[0]
+
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+  /** A class's name: `ClassType` does not show Onion the members it has from `Type`. */
+  static def nameOf(x: Object): String = (x as TypedAST.Type).name()
+  static def isClassType(x: Object): Boolean = x is TypedAST.ClassType
+  static def asClassType(x: Object): TypedAST.ClassType = x as TypedAST.ClassType
+
+  static def asmTypes(types: TypedAST.Type[]): AsmType[] {
+    val result = new AsmType[types.length]
+    for var i: Int = 0; i < types.length; i++ { result[i] = CodegenGlue::asmType(types[i]) }
+    return result
+  }
+
+  static def one(tp: AsmType): AsmType[] {
+    val result = new AsmType[1]
+    result[0] = tp
+    return result
+  }
+
+  static def hasDefaults(params: TypedAST.Term[]): Boolean {
+    for var i: Int = 0; i < params.length; i++ {
+      if params[i] is TypedAST.DefaultArgument { return true }
+    }
+    return false
+  }
+
+  static def anyTry(terms: TypedAST.Term[]): Boolean {
+    for var i: Int = 0; i < terms.length; i++ {
+      if TermContainsTry::contains(terms[i]) { return true }
+    }
+    return false
+  }
+
+  def shape(method: TypedAST.Method, ownerName: String): Shape {
+    val cached = shapes.get(method)
+    if cached != null && (cached.ownerName() === ownerName || cached.ownerName() == ownerName) { return cached }
+    val argTypes = asmTypes(method.arguments())
+    val descriptor = CodegenGlue::methodDescriptor(CodegenGlue::asmType(method.returnType()), argTypes)
+    val made = new Shape(argTypes, descriptor, CodegenGlue::objectType(ownerName), ownerName, new AsmMethod(method.name(), descriptor))
+    shapes.put(method, made)
+    return made
+  }
+
+  /** Moves the value on top of the stack into a new local and answers the local. */
+  def keep(tp: AsmType): Int {
+    val slot = gen.newLocal(tp)
+    gen.storeLocal(slot)
+    return slot
+  }
+
+  /** Moves the values on the stack, of these types from the bottom up, into locals. */
+  def keepAll(types: AsmType[]): Int[] {
+    val slots = new Int[types.length]
+    for var j: Int = types.length - 1; j >= 0; j-- { slots[j] = keep(types[j]) }
+    return slots
+  }
+
+  def loadAll(slots: Int[]): void {
+    for var j: Int = 0; j < slots.length; j++ { gen.loadLocal(slots[j]) }
+  }
+
+  def push(term: TypedAST.Term, expected: AsmType): void {
+    sink.visit(term)
+    host.adapt(term.`type`(), expected)
+  }
+
+  /** Pushes the arguments at the parameter types; `pending` are the types already on the stack below them. */
+  def arguments(params: TypedAST.Term[], expected: AsmType[], pending: AsmType[]): void {
+    if hasDefaults(params) {
+      argumentsWithDefaults(params, expected, pending, if pending.length == 0 { -1 } else { 0 }, false, false)
+      return
+    }
+    if TermContainsTry::currentMethodHasNoTry() {
+      for var i: Int = 0; i < params.length; i++ { push(params[i], expected[i]) }
+      return
+    }
+    val below = new ArrayList[AsmType]()
+    for var i: Int = 0; i < pending.length; i++ { below.add(pending[i]) }
+    for var i: Int = 0; i < params.length; i++ {
+      if !below.isEmpty() && TermContainsTry::contains(params[i]) {
+        val slots = new Int[below.size()]
+        for var j: Int = below.size() - 1; j >= 0; j-- { slots[j] = keep(below.get(j)) }
+        push(params[i], expected[i])
+        val own = keep(expected[i])
+        loadAll(slots)
+        gen.loadLocal(own)
+      } else {
+        push(params[i], expected[i])
+      }
+      below.add(expected[i])
+    }
+  }
+
+  /**
+   * The arguments of a call that leaves defaulted ones out. The values of `pending` (the
+   * receiver, at `receiverIndex`) are on the stack. Every argument is computed into a
+   * local in order, an omitted one by calling its default method; then the pending values
+   * and the arguments are loaded again. `special` calls an instance default with
+   * invokespecial, for `super.f()`.
+   */
+  def argumentsWithDefaults(params: TypedAST.Term[], expected: AsmType[], pending: AsmType[],
+                            receiverIndex: Int, special: Boolean, receiverIsFirstArgument: Boolean): void {
+    val pendingSlots = keepAll(pending)
+    val argSlots = new Int[params.length]
+    for var i: Int = 0; i < params.length; i++ {
+      val param = params[i]
+      select param {
+        case d is TypedAST.DefaultArgument:
+          val method = d.method()
+          val owner = method.affiliation()
+          val called = shape(method, nameOf(owner))
+          val isStatic = Modifier::isStatic(method.modifier())
+          if !isStatic {
+            if receiverIndex < 0 { throw new IllegalStateException("default of " + method.name() + " needs a receiver") }
+            gen.loadLocal(pendingSlots[receiverIndex])
+          }
+          val offset = if receiverIsFirstArgument { 1 } else { 0 }
+          if receiverIsFirstArgument && d.index() > 0 { gen.loadLocal(pendingSlots[receiverIndex]) }
+          for var j: Int = offset; j < d.index(); j++ { gen.loadLocal(argSlots[j - offset]) }
+          if isStatic {
+            gen.visitMethodInsn(Opcodes::INVOKESTATIC, called.owner().getInternalName(), method.name(), called.descriptor(), owner.isInterface())
+          } else if special {
+            gen.visitMethodInsn(Opcodes::INVOKESPECIAL, called.owner().getInternalName(), method.name(), called.descriptor(), owner.isInterface())
+          } else if owner.isInterface() {
+            gen.invokeInterface(called.owner(), called.asmMethod())
+          } else {
+            gen.invokeVirtual(called.owner(), called.asmMethod())
+          }
+          host.adapt(d.`type`(), expected[i])
+        else:
+          push(param, expected[i])
+      }
+      argSlots[i] = keep(expected[i])
+    }
+    loadAll(pendingSlots)
+    loadAll(argSlots)
+  }
+
+  /** After a `?.` call or access: box a primitive result, and answer null on the null path. */
+  def finishSafe(resultType: TypedAST.Type, isNull: org.objectweb.asm.Label, pushesNull: Boolean): void {
+    val end = gen.newLabel()
+    if resultType.isBasicType() && !(resultType === TypedAST.BasicType::VOID()) { gen.box(CodegenGlue::asmType(resultType)) }
+    gen.goTo(end)
+    gen.visitLabel(isNull)
+    gen.pop()
+    if pushesNull { gen.visitInsn(Opcodes::ACONST_NULL) }
+    gen.visitLabel(end)
+  }
+
+  /** Calls the host's accessor for a protected field a closure may not touch; false when a direct access is legal. */
+  def fieldAccessor(field: TypedAST.FieldRef, owner: String, write: Boolean, targetType: TypedAST.Type?): Boolean {
+    val name = host.fieldAccessor(field, owner, write, targetType as TypedAST.Type)
+    if name == null { return false }
+    gen.invokeStatic(CodegenGlue::objectType(host.hostName()), new AsmMethod(name, host.fieldAccessorDescriptor(field, write)))
+    return true
+  }
+
+  def redirectedSuperCall(node: TypedAST.CallSuper, superClass: TypedAST.ClassType, target: TypedAST.Method): void {
+    sink.visit(node.target())
+    val argTypes = asmTypes(target.arguments())
+    val receiver = one(CodegenGlue::asmType(node.target().`type`()))
+    if hasDefaults(node.params()) {
+      // A default is the one of the method the call resolved to (#2548), which takes the
+      // earlier arguments at that method's types: compute them so, then convert each.
+      val resolved = node.method().arguments()
+      val resolvedTypes = asmTypes(resolved)
+      argumentsWithDefaults(node.params(), resolvedTypes, receiver, 0, true, false)
+      val slots = keepAll(resolvedTypes)
+      for var i: Int = 0; i < slots.length; i++ {
+        gen.loadLocal(slots[i])
+        if !resolvedTypes[i].equals(argTypes[i]) { host.adapt(resolved[i], argTypes[i]) }
+      }
+    } else {
+      arguments(node.params(), argTypes, receiver)
+    }
+    val returnType = CodegenGlue::asmType(target.returnType())
+    gen.visitMethodInsn(Opcodes::INVOKESPECIAL, CodegenGlue::objectType(nameOf(superClass)).getInternalName(),
+                        target.name(), CodegenGlue::methodDescriptor(returnType, argTypes), false)
+    val expected = CodegenGlue::asmType(node.method().returnType())
+    if !expected.equals(returnType) { host.adapt(target.returnType(), expected) }
+  }
+
+  def plainSuperCall(node: TypedAST.CallSuper): void {
+    sink.visit(node.target())
+    val method = node.method()
+    val argTypes = asmTypes(method.arguments())
+    val receiver = one(CodegenGlue::asmType(node.target().`type`()))
+    if hasDefaults(node.params()) {
+      argumentsWithDefaults(node.params(), argTypes, receiver, 0, true, false)
+    } else {
+      arguments(node.params(), argTypes, receiver)
+    }
+    // The owner of an invokespecial is the direct superclass or a direct superinterface. A
+    // default method reached through the superclass chain is named through the superclass,
+    // as javac does (#2702).
+    var ownerName: String = nameOf(method.affiliation())
+    var ownerIsInterface: Boolean = false
+    if node.interfaceOwner() != null {
+      ownerName = nameOf(node.interfaceOwner())
+      ownerIsInterface = true
+    } else if method.affiliation().isInterface() {
+      val targetType: Object = node.target().`type`()
+      if isClassType(targetType) && asClassType(targetType).superClass() != null {
+        ownerName = nameOf(asClassType(targetType).superClass())
+      }
+    }
+    gen.visitMethodInsn(Opcodes::INVOKESPECIAL, CodegenGlue::objectType(ownerName).getInternalName(), method.name(),
+                        CodegenGlue::methodDescriptor(CodegenGlue::asmType(method.returnType()), argTypes), ownerIsInterface)
+  }
+
+  def construct(classType: AsmType, argTypes: AsmType[]): void {
+    gen.invokeConstructor(classType, new AsmMethod("<init>", CodegenGlue::methodDescriptor(AsmType::VOID_TYPE, argTypes)))
+  }
+
+public:
+  def this(gen: GeneratorAdapter, sink: TermSink, host: CallHost) {
+    this.gen = gen
+    this.sink = sink
+    this.host = host
+    this.shapes = new IdentityHashMap[Object, Shape]()
+  }
+
+  def emitCall(node: TypedAST.Call): void {
+    sink.visit(node.target())
+    val method = node.method()
+    val called = shape(method, nameOf(method.affiliation()))
+    arguments(node.parameters(), called.argTypes(), one(CodegenGlue::asmType(node.target().`type`())))
+    val accessor = host.methodAccessor(method, node.target().`type`())
+    if method.affiliation().isInterface() {
+      gen.invokeInterface(called.owner(), called.asmMethod())
+    } else if accessor != null {
+      // A closure is not a subclass of the host, so the host's accessor makes the call (#2910).
+      gen.invokeVirtual(CodegenGlue::asmType(node.target().`type`()), new AsmMethod(accessor, called.descriptor()))
+    } else {
+      // invokevirtual is legal for a private method within a nest (JEP 181), so a closure
+      // can call the host's private methods.
+      gen.invokeVirtual(called.owner(), called.asmMethod())
+    }
+  }
+
+  def emitCallStatic(node: TypedAST.CallStatic): void {
+    val called = shape(node.method(), nameOf(node.target()))
+    arguments(node.parameters(), called.argTypes(), OnionCalls::NONE)
+    if node.target().isInterface() {
+      // A static interface method needs an InterfaceMethodref constant.
+      gen.visitMethodInsn(Opcodes::INVOKESTATIC, called.owner().getInternalName(), node.method().name(), called.descriptor(), true)
+    } else {
+      gen.invokeStatic(called.owner(), called.asmMethod())
+    }
+  }
+
+  def emitCallSuper(node: TypedAST.CallSuper): void {
+    // Where the superclass fills the slot with a `?` bridge, run the bridge's target.
+    val targetType: Object = node.target().`type`()
+    val superClass: TypedAST.ClassType? = if isClassType(targetType) { asClassType(targetType).superClass() } else { null }
+    var redirect: TypedAST.Method? = null
+    if node.interfaceOwner() == null && !node.method().affiliation().isInterface() {
+      redirect = host.superTarget(superClass as TypedAST.ClassType, node.method())
+    }
+    if redirect != null {
+      redirectedSuperCall(node, superClass as TypedAST.ClassType, redirect as TypedAST.Method)
+    } else {
+      plainSuperCall(node)
+    }
+  }
+
+  /** `target?.method(args)`: null for a null target, else the call, its result boxed. */
+  def emitSafeCall(node: TypedAST.SafeCall): void {
+    val isNull = gen.newLabel()
+    sink.visit(node.target())
+    gen.dup()
+    gen.visitJumpInsn(Opcodes::IFNULL, isNull)
+    val method = node.method()
+    val called = shape(method, nameOf(method.affiliation()))
+    arguments(node.parameters(), called.argTypes(), one(CodegenGlue::asmType(node.target().`type`())))
+    if method.affiliation().isInterface() {
+      gen.invokeInterface(called.owner(), called.asmMethod())
+    } else {
+      gen.invokeVirtual(called.owner(), called.asmMethod())
+    }
+    // A void call leaves nothing on the stack, so its null path pushes nothing either.
+    finishSafe(method.returnType(), isNull, !(method.returnType() === TypedAST.BasicType::VOID()))
+  }
+
+  /** `target?.extMethod(args)`: the receiver is the static method's first argument. */
+  def emitSafeStaticExtensionCall(node: TypedAST.SafeStaticExtensionCall): void {
+    val isNull = gen.newLabel()
+    val method = node.method()
+    val called = shape(method, nameOf(node.containerClass()))
+    val argTypes = called.argTypes()
+    sink.visit(node.target())
+    gen.dup()
+    gen.visitJumpInsn(Opcodes::IFNULL, isNull)
+    if node.receiverBasicType().isDefined() { gen.unbox(CodegenGlue::asmType(asType(node.receiverBasicType().get()))) }
+    val rest = new AsmType[argTypes.length - 1]
+    for var i: Int = 0; i < rest.length; i++ { rest[i] = argTypes[i + 1] }
+    if hasDefaults(node.parameters()) {
+      argumentsWithDefaults(node.parameters(), rest, one(argTypes[0]), 0, false, true)
+    } else {
+      arguments(node.parameters(), rest, OnionCalls::NONE)
+    }
+    if node.containerClass().isInterface() {
+      gen.visitMethodInsn(Opcodes::INVOKESTATIC, called.owner().getInternalName(), method.name(), called.descriptor(), true)
+    } else {
+      gen.invokeStatic(called.owner(), called.asmMethod())
+    }
+    finishSafe(method.returnType(), isNull, !(method.returnType() === TypedAST.BasicType::VOID()))
+  }
+
+  /** `target?.field`: null for a null target, else the field, boxed. */
+  def emitSafeFieldAccess(node: TypedAST.SafeFieldAccess): void {
+    val isNull = gen.newLabel()
+    val field = node.field()
+    sink.visit(node.target())
+    gen.dup()
+    gen.visitJumpInsn(Opcodes::IFNULL, isNull)
+    // An array's `length` belongs to no class: it is read with arraylength.
+    if field.affiliation() == null {
+      gen.arrayLength()
+    } else {
+      gen.getField(CodegenGlue::objectType(nameOf(field.affiliation())), field.name(), CodegenGlue::asmType(field.`type`()))
+    }
+    finishSafe(field.`type`(), isNull, true)
+  }
+
+  def emitRefField(node: TypedAST.RefField): void {
+    val field = node.field()
+    sink.visit(node.target())
+    val ownerType = CodegenGlue::objectType(nameOf(field.affiliation()))
+    if !fieldAccessor(field, nameOf(field.affiliation()), false, node.target().`type`()) {
+      gen.getField(ownerType, field.name(), CodegenGlue::asmType(field.`type`()))
+    }
+  }
+
+  /** `target.field = value`, leaving the value as the term's own. */
+  def emitSetField(node: TypedAST.SetField): void {
+    val field = node.field()
+    val valueType = CodegenGlue::asmType(node.`type`())
+    val ownerType = CodegenGlue::objectType(nameOf(field.affiliation()))
+    if TermContainsTry::contains(node.value()) {
+      // The target cannot wait on the stack while the value runs a `try` (#745).
+      sink.visit(node.target())
+      val target = keep(CodegenGlue::asmType(node.target().`type`()))
+      push(node.value(), valueType)
+      val value = keep(valueType)
+      gen.loadLocal(target)
+      gen.loadLocal(value)
+      if !fieldAccessor(field, nameOf(field.affiliation()), true, node.target().`type`()) {
+        gen.putField(ownerType, field.name(), valueType)
+      }
+      gen.loadLocal(value)
+    } else {
+      sink.visit(node.target())
+      push(node.value(), valueType)
+      if valueType.getSize() == 2 { gen.dup2X1() } else { gen.dupX1() }
+      if !fieldAccessor(field, nameOf(field.affiliation()), true, node.target().`type`()) {
+        gen.putField(ownerType, field.name(), valueType)
+      }
+    }
+  }
+
+  def emitNewObject(node: TypedAST.NewObject): void {
+    val classType = CodegenGlue::objectType(nameOf(node.constructor().affiliation()))
+    val argTypes = asmTypes(node.constructor().getArgs())
+    val params = node.parameters()
+    if hasDefaults(params) {
+      // Defaults are computed before `new`, for the reason given below.
+      argumentsWithDefaults(params, argTypes, OnionCalls::NONE, -1, false, false)
+      val slots = keepAll(argTypes)
+      gen.newInstance(classType)
+      gen.dup()
+      loadAll(slots)
+      construct(classType, argTypes)
+    } else if anyTry(params) {
+      // What `new` pushes is not an object until <init> has run, and the verifier does not
+      // let that cross a try/catch merge. So no `new` may be in flight while an argument's
+      // own `try` runs: every argument goes into a local first.
+      val slots = new Int[params.length]
+      for var i: Int = 0; i < params.length; i++ {
+        push(params[i], argTypes[i])
+        slots[i] = keep(argTypes[i])
+      }
+      gen.newInstance(classType)
+      gen.dup()
+      loadAll(slots)
+      construct(classType, argTypes)
+    } else {
+      gen.newInstance(classType)
+      gen.dup()
+      arguments(params, argTypes, OnionCalls::NONE)
+      construct(classType, argTypes)
+    }
+  }
+
+  def emitRefStaticField(node: TypedAST.RefStaticField): void {
+    val field = node.field()
+    val ownerType = CodegenGlue::objectType(nameOf(node.target()))
+    val fieldType = CodegenGlue::asmType(field.`type`())
+    if !fieldAccessor(field, nameOf(node.target()), false, null) {
+      gen.getStatic(ownerType, field.name(), fieldType)
+    }
+  }
+
+  def emitSetStaticField(node: TypedAST.SetStaticField): void {
+    val field = node.field()
+    val fieldType = CodegenGlue::asmType(field.`type`())
+    push(node.value(), fieldType)
+    if fieldType.getSize() == 2 { gen.dup2() } else { gen.dup() }
+    val ownerType = CodegenGlue::objectType(nameOf(node.target()))
+    if !fieldAccessor(field, nameOf(node.target()), true, null) {
+      gen.putStatic(ownerType, field.name(), fieldType)
+    }
+  }
+}

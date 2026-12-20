@@ -1699,7 +1699,9 @@ AST.Toplevel top_level():{int mset = 0; AST.Toplevel top;}{
   // `tool` is a soft keyword: only `tool name(` opens a tool declaration, so it stays
   // usable as an ordinary identifier everywhere else.
   top=tool_decl()
-| LOOKAHEAD(2)
+| LOOKAHEAD(2, {getToken(1).kind != K_DEF})
+  // A `def` at the top level is a function of the script (fun_decl below), never the
+  // local function a block's `def` declares.
   {enterAssignScope();} top=block_element() {leaveAssignScopeIntoUnit();}
 | LOOKAHEAD("extension")
   top=extension_decl()
@@ -2666,6 +2668,7 @@ AST.BlockElement block_element():{AST.BlockElement s; Token lbl; AST.Expression 
     return new AST.LabeledLoop(p(lbl), c(lbl), lp);
   }
 | s=local_var_declaration()  {return s;}
+| s=local_fun_declaration()  {return s;}
 | s=if_expression()          {return s;}
 | s=while_expression()       {return s;}
 | s=for_expression()         {return s;}
@@ -2720,6 +2723,25 @@ AST.BlockElement local_var_declaration() :{
     | "=" eols() e=term()
     )
     eos_or_block_end() {return new AST.LocalVariableDeclaration(p(keyword), declMods, c(t), ty, e);}
+  )
+}
+
+// A function declared in a block: `def name(args): T { body }` or `def name(args): T = expr`.
+// It is a local `val` holding a closure, and may call itself.
+AST.BlockElement local_fun_declaration() :{
+  Token t1, t2;
+  List<AST.Argument> args = (List<AST.Argument>)AST.NIL();
+  AST.TypeNode ty = null;
+  AST.BlockExpression b = null;
+  AST.Expression e = null;
+}{
+  t1="def" t2=id() "(" args=args() ")" [":" ty=return_type()]
+  { if (!AST.plainParameters(args)) throw generateParseException(); }
+  (  b=block() { return AST.localFunction(p(t1), c(t2), args, ty, b); }
+  |  ({enterSection();} "=" eols() {enterAssignScope();} e=term() eos_or_block_end()) {
+       return AST.localFunction(p(t1), c(t2), args, ty,
+         new AST.BlockExpression(e.location(), asList((AST.BlockElement) e), leaveAssignScope()));
+     }
   )
 }
 

@@ -67,6 +67,8 @@ function_decl         ::= modifiers 'def' id type_params?
                          (block | '=' term eos | eos)
 global_var_decl       ::= modifiers ('val' | 'var') id ':' type ['=' term] eos
 local_var_decl        ::= ('val' | 'var') id (':' type ['=' term] | '=' term) eos
+local_fun_decl        ::= 'def' id '(' args? ')' [':' return_type] (block | '=' term eos)
+                          -- in a block only; a top-level 'def' is a fun_decl
 
 args                  ::= argument (',' argument)*    -- line breaks allowed after '(' and ',' and before ')'
 argument              ::= id ':' type
@@ -77,6 +79,7 @@ block_element         ::= block
                        | try_expr | synchronized_expr
                        | break_expr | continue_expr | return_expr | throw_expr
                        | local_var_decl
+                       | local_fun_decl
                        | expr_element
 
 if_expr               ::= 'if' term block ['else' block]

@@ -18,6 +18,23 @@ object AST {
   /** The closure parameter of the `bind` made from a bare statement of a do block. */
   val DoStatementParameter = "_unused"
   val M_DO_BINDING = 65536  // A local `val` the rewriter makes from a do-block bind; it warns as the bind's parameter would
+  val M_LOCAL_DEF = 131072  // A local `val` the parser makes from a `def` in a block; its name is in scope in its own body
+
+  /**
+   * `def name(args): T { body }` written in a block: a local `val` of the function type, holding
+   * the closure. Both parsers build it here, so they agree.
+   */
+  def localFunction(location: Location, name: String, args: List[Argument], returns: TypeNode/*nullable*/, body: BlockExpression): LocalVariableDeclaration = {
+    val result = if (returns == null) PrimitiveType(K_VOID) else returns.desc
+    val functionType = TypeNode(location, FunctionType(args.map(_.typeRef.desc), result), false)
+    val closureType = TypeNode(location, ReferenceType("onion.Function" + args.size, true), true)
+    LocalVariableDeclaration(location, M_FINAL | M_LOCAL_DEF, name, functionType,
+      ClosureExpression(location, closureType, "call", args, null, body))
+  }
+
+  /** A local `def` takes plain parameters: no default value, no varargs. */
+  def plainParameters(args: List[Argument]): Boolean =
+    args.forall(a => a.typeRef != null && a.defaultValue == null && !a.isVararg)
   /**
    * A type declared in a class, record or enum body, as the parser hoists it to the top level:
    * named `Host$Name`, with the access of the section it was written in kept in its modifiers

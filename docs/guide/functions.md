@@ -188,6 +188,30 @@ For concise functions, prefer an expression body using `=`:
 def square(x: Int): Int = x * x
 ```
 
+## Local Functions
+
+A `def` inside a method, or inside any block, declares a function that only that block sees:
+
+```onion
+def total(xs: List[Int]): Int {
+  var sum = 0
+  def add(x: Int) { sum += x }
+  def fact(k: Int): Int {
+    if k <= 1 { return 1 }
+    return k * fact(k - 1)
+  }
+  foreach x in xs { add(fact(x)) }
+  return sum
+}
+```
+
+- It reads and assigns the locals around it (`sum` above).
+- It may call itself. It is visible from its declaration to the end of the block.
+- It is a function value, so it can be passed on: `val f: (Int) -> Int = fact`.
+- The parentheses are required, also with no parameters: `def now(): Long = ...`.
+- Parameters take no default value and no varargs. There are no type parameters, but
+  the enclosing method's are in scope.
+
 ## Lambda Expressions
 
 ### Lambda Syntax

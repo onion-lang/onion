@@ -127,7 +127,7 @@ for each token.
 | # | Gap | Effect | Workaround used |
 |---|---|---|---|
 | 15 | No ragged array: `new Int[n][]` is a syntax error (`new Int[2][3]` works). | The keyword buckets, of different lengths, could not be `Int[][]`. | One flat `Int[]`: each bucket is a count and its entries. Fixed later: `new Int[n][]` compiles; the scanner can use it once the stage 0 pin has the fix. |
-| 16 | No local `def` inside a method (a lambda value works, and may assign the method's locals). | The unicode-escape decoder's two helper functions do not port as written. | Private methods over fields (`dLine`, `dColumn`, ...), to keep the loop free of closures. |
+| 16 | No local `def` inside a method (a lambda value works, and may assign the method's locals). | The unicode-escape decoder's two helper functions do not port as written. | Private methods over fields (`dLine`, `dColumn`, ...), to keep the loop free of closures. Fixed since (a `def` in a block is a local function); usable in `src/main/onion` once the pin moves. |
 | 17 | A backslash-`u` in a comment is decoded as a unicode escape, as in Java. | A comment that spells the escape breaks the file. | Reworded the comment. |
 | 18 | A class cannot read a package-private Java field. | `curLexState` of the generated token manager is one, so the subclass stays in Scala. | `OnionLexer` passes the state in. Fixed later, with gap 13. |
 | 19 | A `catch` after a try-with-resources could not use the exception at its declared type: `catch e: IOException { why(e) }` failed to load with VerifyError. | `Archive` passes the caught `IOException` to two helpers. | Fixed here. The helpers take a `Throwable`, so the stage 0 build is valid too. |

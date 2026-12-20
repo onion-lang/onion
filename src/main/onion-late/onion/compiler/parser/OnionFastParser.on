@@ -2229,6 +2229,7 @@ private:
     }
     val k = kind(1)
     if k == K::K_VAL || k == K::K_VAR { return localVarDeclaration() }
+    if k == K::K_DEF { return localFunDeclaration() }
     if k == K::K_IF { return ifExpression() }
     if k == K::K_WHILE { return whileExpression() }
     if k == K::K_FOR { return forExpression() }
@@ -2243,6 +2244,30 @@ private:
     if k == K::K_FOREACH { return foreachExpression() }
     if k == K::K_DO && image(2) == "{" { return doWhileExpression() }
     return expressionElement()
+  }
+
+  // A function declared in a block: a local `val` holding a closure (AST::localFunction).
+  def localFunDeclaration(): AST.BlockElement {
+    val t1 = expect(K::K_DEF)
+    val t2 = id()
+    expect(K::LPAREN)
+    val args = argsList()
+    expect(K::RPAREN)
+    val ty: AST.TypeNode? = if accept(K::COLON) { returnType() } else { null }
+    if !AST::plainParameters(args) { throw fail() }
+    if kind(1) == K::LBRACE {
+      return AST::localFunction(p(t1), c(t2), args, slot(ty), block())
+    }
+    enterSection()
+    expect(K::ASSIGN)
+    eols()
+    enterAssignScope()
+    val e = term()
+    eosOrBlockEnd()
+    val bodyElems = new ArrayList[AST.BlockElement]()
+    bodyElems.add(e)
+    return AST::localFunction(p(t1), c(t2), args, slot(ty),
+      new AST.BlockExpression(e.location(), AST::listOf(bodyElems), leaveAssignScope()))
   }
 
   def localVarDeclaration(): AST.BlockElement {

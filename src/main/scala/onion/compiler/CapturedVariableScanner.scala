@@ -117,6 +117,12 @@ object CapturedVariableScanner {
         case id: AST.Id =>
           if (!excluded.contains(id.name)) result += id.name
 
+        // `f(x)` may call a local function value named `f`: the closure captures it as
+        // surely as a bare `f` would. A method of that name costs nothing here, since
+        // only a local of the enclosing body is ever boxed.
+        case call: AST.UnqualifiedMethodCall =>
+          if (!excluded.contains(call.name)) result += call.name
+
         case assign: AST.Assignment =>
           // Check if lhs is an Id (simple variable assignment)
           assign.lhs match {

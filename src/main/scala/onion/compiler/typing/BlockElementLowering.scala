@@ -414,6 +414,20 @@ final class BlockElementLowering(
           return new NOP(node.location)
         }
         val lhsType = lhsTypeOpt.get
+        // A local `def`: its name is bound before the closure is typed, so the body may call
+        // itself. The slot is declared first and filled second; when the body does capture
+        // the name, the first store makes the box the closure then shares.
+        if (AST.hasModifier(node.modifiers, AST.M_LOCAL_DEF)) {
+          typing.checkAndReportShadowing(node.name, node.location, context)
+          val index = context.add(node.name, lhsType, isMutable = false)
+          context.recordDeclaration(node.name, node.location)
+          val declare = new ExpressionActionStatement(new SetLocal(node.location, 0, index, lhsType, defaultValue(lhsType)))
+          return typed(node.init, context, lhsType).map(v => processAssignable(node.init, lhsType, v)) match {
+            case Some(value) if value != null =>
+              new StatementBlock(node.location, declare, new ExpressionActionStatement(new SetLocal(node.location, 0, index, lhsType, value)))
+            case _ => new NOP(node.location)
+          }
+        }
         // A local `val` without an initializer can never be usefully assigned
         // (reassignment of a val is E0036), so reading it would silently yield
         // the JVM default (null/0) or an NPE. Reject it up front (issue #280).

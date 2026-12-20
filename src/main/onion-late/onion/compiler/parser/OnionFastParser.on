@@ -2080,11 +2080,18 @@ private:
     return new AST.Argument(p(t), c(t), ty, slot(defaultValue), isVararg)
   }
 
+  // A parameter list may break across lines: after `(`, after a `,` and before `)`.
   def argsList(): SList[AST.Argument] {
+    eols()
     if !isId(kind(1)) { return NO_ARGS }
     val args = new ArrayList[AST.Argument]()
     args.add(argument())
-    while accept(K::COMMA) { args.add(argument()) }
+    eols()
+    while accept(K::COMMA) {
+      eols()
+      args.add(argument())
+      eols()
+    }
     return AST::listOf(args)
   }
 

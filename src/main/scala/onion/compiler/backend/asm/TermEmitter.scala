@@ -35,7 +35,17 @@ final class TermEmitter(
       visitTerm(node.lhs)
       visitTerm(node.rhs)
 
+  // The emitter written in Onion, when this build has it: one for this method.
+  private val inOnion: OperatorEmitter = OperatorEmitter.create(gen, t => visitTerm(t))
+
   def emitBinaryTerm(node: BinaryTerm): Unit =
+    if inOnion != null then inOnion.emitBinaryTerm(node) else standInBinaryTerm(node)
+
+  def emitUnaryTerm(node: UnaryTerm): Unit =
+    if inOnion != null then inOnion.emitUnaryTerm(node) else standInUnaryTerm(node)
+
+  // The Scala emitter below is the stand-in for a compiler built without the Onion one.
+  private def standInBinaryTerm(node: BinaryTerm): Unit =
     node.kind match
       case ADD =>
         pushOperands(node)
@@ -130,7 +140,7 @@ final class TermEmitter(
         visitTerm(node.rhs)
         gen.visitLabel(endLabel)
 
-  def emitUnaryTerm(node: UnaryTerm): Unit =
+  private def standInUnaryTerm(node: UnaryTerm): Unit =
     node.kind match
       case PLUS => visitTerm(node.operand)
 

@@ -1,0 +1,158 @@
+module onion.compiler.backend.asm
+
+import {
+  onion.compiler.TypedAST
+  org.objectweb.asm.Opcodes
+  org.objectweb.asm.Type as AsmType
+  org.objectweb.asm.commons.GeneratorAdapter
+}
+
+/**
+ * The bytecode of the unary and binary operators, written in Onion.
+ *
+ *   a + b       push a, push b, the add of the result type
+ *   a < b       push a, push b, compare and branch, leaving true or false
+ *   a && b      push a; if false the answer is false, else it is b
+ *   a ?: b      push a; if it is null, drop it and push b
+ *
+ * It writes the same instructions as `TermEmitter`, the Scala class it replaces, which
+ * stays as the stand-in for a compiler built without this class
+ * (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionOperators conforms OperatorEmitter {
+  val gen: GeneratorAdapter
+  val sink: TermSink
+
+public:
+  def this(gen: GeneratorAdapter, sink: TermSink) {
+    this.gen = gen
+    this.sink = sink
+  }
+
+  def emitBinaryTerm(node: TypedAST.BinaryTerm): void {
+    select node.kind().toString() {
+      case "ADD": arithmetic(node, GeneratorAdapter::ADD, node.`type`())
+      case "SUBTRACT": arithmetic(node, GeneratorAdapter::SUB, node.`type`())
+      case "MULTIPLY": arithmetic(node, GeneratorAdapter::MUL, node.`type`())
+      case "DIVIDE": arithmetic(node, GeneratorAdapter::DIV, node.`type`())
+      case "MOD": arithmetic(node, GeneratorAdapter::REM, node.`type`())
+      case "BIT_AND": arithmetic(node, GeneratorAdapter::AND, node.`type`())
+      case "BIT_OR": arithmetic(node, GeneratorAdapter::OR, node.`type`())
+      case "XOR": arithmetic(node, GeneratorAdapter::XOR, node.`type`())
+      // A shift's result has the type of its left operand.
+      case "BIT_SHIFT_L2": arithmetic(node, GeneratorAdapter::SHL, node.lhs().`type`())
+      case "BIT_SHIFT_R2": arithmetic(node, GeneratorAdapter::SHR, node.lhs().`type`())
+      case "BIT_SHIFT_R3": arithmetic(node, GeneratorAdapter::USHR, node.lhs().`type`())
+      case "LESS_THAN": comparison(node, GeneratorAdapter::LT)
+      case "GREATER_THAN": comparison(node, GeneratorAdapter::GT)
+      case "LESS_OR_EQUAL": comparison(node, GeneratorAdapter::LE)
+      case "GREATER_OR_EQUAL": comparison(node, GeneratorAdapter::GE)
+      case "EQUAL": comparison(node, GeneratorAdapter::EQ)
+      case "NOT_EQUAL": comparison(node, GeneratorAdapter::NE)
+      case "LOGICAL_AND": shortCircuit(node, Opcodes::IFEQ, false)
+      case "LOGICAL_OR": shortCircuit(node, Opcodes::IFNE, true)
+      case "ELVIS":
+        val end = gen.newLabel()
+        sink.visit(node.lhs())
+        gen.dup()
+        gen.visitJumpInsn(Opcodes::IFNONNULL, end)
+        gen.pop()
+        sink.visit(node.rhs())
+        gen.visitLabel(end)
+      else:
+        throw new UnsupportedOperationException("binary operator " + node.kind())
+    }
+  }
+
+  def emitUnaryTerm(node: TypedAST.UnaryTerm): void {
+    select node.kind().toString() {
+      case "PLUS":
+        sink.visit(node.operand())
+      case "MINUS":
+        sink.visit(node.operand())
+        gen.math(GeneratorAdapter::NEG, CodegenGlue::asmType(node.`type`()))
+        // `-x` keeps a Byte/Short operand's type, but `ineg` works on the whole int:
+        // narrow back, or `-(-128B)` leaves 128 in a Byte slot (#2297). Char is left
+        // alone so `-c` stays the int Java gives (-97 for 'a').
+        if node.`type`() === TypedAST.BasicType::BYTE() {
+          gen.visitInsn(Opcodes::I2B)
+        } else if node.`type`() === TypedAST.BasicType::SHORT() {
+          gen.visitInsn(Opcodes::I2S)
+        }
+      case "NOT":
+        sink.visit(node.operand())
+        val isFalse = gen.newLabel()
+        val end = gen.newLabel()
+        gen.visitJumpInsn(Opcodes::IFEQ, isFalse)
+        gen.push(false)
+        gen.goTo(end)
+        gen.visitLabel(isFalse)
+        gen.push(true)
+        gen.visitLabel(end)
+      case "BIT_NOT":
+        sink.visit(node.operand())
+        if node.`type`() === TypedAST.BasicType::INT() {
+          gen.push(-1)
+          gen.math(GeneratorAdapter::XOR, AsmType::INT_TYPE)
+        } else if node.`type`() === TypedAST.BasicType::LONG() {
+          gen.push(-1L)
+          gen.math(GeneratorAdapter::XOR, AsmType::LONG_TYPE)
+        } else {
+          throw new UnsupportedOperationException("Bitwise NOT not supported for type: " + node.`type`())
+        }
+      else:
+        throw new UnsupportedOperationException("unary operator " + node.kind())
+    }
+  }
+
+private:
+  def arithmetic(node: TypedAST.BinaryTerm, operation: Int, tp: TypedAST.Type): void {
+    pushOperands(node)
+    gen.math(operation, CodegenGlue::asmType(tp))
+  }
+
+  def comparison(node: TypedAST.BinaryTerm, mode: Int): void {
+    pushOperands(node)
+    val isTrue = gen.newLabel()
+    val end = gen.newLabel()
+    gen.ifCmp(CodegenGlue::asmType(node.lhs().`type`()), mode, isTrue)
+    gen.push(false)
+    gen.goTo(end)
+    gen.visitLabel(isTrue)
+    gen.push(true)
+    gen.visitLabel(end)
+  }
+
+  // `a && b` jumps on a false `a` (IFEQ) to push false; `a || b` on a true `a` (IFNE) to push true.
+  def shortCircuit(node: TypedAST.BinaryTerm, jump: Int, decided: Boolean): void {
+    val shortcut = gen.newLabel()
+    val end = gen.newLabel()
+    sink.visit(node.lhs())
+    gen.visitJumpInsn(jump, shortcut)
+    sink.visit(node.rhs())
+    gen.visitJumpInsn(Opcodes::GOTO, end)
+    gen.visitLabel(shortcut)
+    gen.push(decided)
+    gen.visitLabel(end)
+  }
+
+  // Push lhs, then rhs. If rhs may run its own try/catch, lhs cannot stay on the operand
+  // stack across it: the JVM clears the stack when it dispatches to a handler, so the
+  // pushed lhs would be lost on the exceptional path (#669). Both go through locals then.
+  // `&&`, `||` and `?:` do not need this: their branch consumes lhs before rhs runs.
+  def pushOperands(node: TypedAST.BinaryTerm): void {
+    if TermContainsTry::contains(node.rhs()) {
+      sink.visit(node.lhs())
+      val left = gen.newLocal(CodegenGlue::asmType(node.lhs().`type`()))
+      gen.storeLocal(left)
+      sink.visit(node.rhs())
+      val right = gen.newLocal(CodegenGlue::asmType(node.rhs().`type`()))
+      gen.storeLocal(right)
+      gen.loadLocal(left)
+      gen.loadLocal(right)
+    } else {
+      sink.visit(node.lhs())
+      sink.visit(node.rhs())
+    }
+  }
+}

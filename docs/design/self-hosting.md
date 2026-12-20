@@ -369,3 +369,18 @@ Two more parts of code generation are written in Onion:
 | # | Gap | Effect | Workaround used |
 |---|---|---|---|
 | 37 | Gap 21 again, for ASM: `org.objectweb.asm.Type` was loaded twice, as the compiler's and as the classpath's, so an Onion class could not implement an interface that takes a `ClassWriter`. | The bridge emitter did not compile. | Fixed here: ASM classes are resolved once, like `scala.` ones. |
+
+## Operators
+
+The bytecode of the unary and binary operators (`TermEmitter`) is written in Onion:
+`src/main/onion-late/onion/compiler/backend/asm/OnionOperators.on`. It hands each
+operand back to the Scala code generation through a small interface (`TermSink`), so the
+emitters can move one at a time. `-Donion.operators=scala` forces the Scala stand-in.
+
+| Check | Result |
+|---|---|
+| Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+| # | Gap | Effect | Workaround used |
+|---|---|---|---|
+| 38 | A case of a Scala 3 `enum` cannot be named: `Kind::ADD` is not found. | The operator kind cannot be compared with a case. | `select node.kind().toString() { case "ADD": ... }`. |

@@ -26,4 +26,6 @@ case class LocalBinding(index: Int, tp: TypedAST.Type, isMutable: Boolean, isBox
    * `onion.*` result), so its non-null type argument can be trusted (RFC #3612).
    */
   var elementsNonNull: Boolean = false
+  /** A local declared with `def` in a block: its name shadows outer functions in a call (#3684). */
+  var isLocalFunction: Boolean = false
 }

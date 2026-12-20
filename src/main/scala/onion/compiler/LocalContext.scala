@@ -302,6 +302,19 @@ class LocalContext {
     binding != null && !binding.isMutable && binding.knownNonNull
   }
 
+  /** Records that the local `name` was declared with `def` in a block (#3684). */
+  def markLocalFunction(name: String): Unit = {
+    val binding = contextFrame.scope.lookup(name)
+    if (binding != null) binding.isLocalFunction = true
+  }
+
+  /** Whether `name`, as visible here (also from a closure), is a local function (#3684). */
+  def isLocalFunction(name: String): Boolean = {
+    if (lookup(name) == null) return false
+    val binding = contextFrame.lookupBinding(name)
+    binding != null && binding.isLocalFunction
+  }
+
   /** Records that the immutable local `name` holds a collection Onion made (RFC #3612). */
   def markElementsNonNull(name: String): Unit = {
     val binding = contextFrame.scope.lookup(name)

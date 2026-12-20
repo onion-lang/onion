@@ -420,6 +420,7 @@ final class BlockElementLowering(
         if (AST.hasModifier(node.modifiers, AST.M_LOCAL_DEF)) {
           typing.checkAndReportShadowing(node.name, node.location, context)
           val index = context.add(node.name, lhsType, isMutable = false)
+          context.markLocalFunction(node.name)
           context.recordDeclaration(node.name, node.location)
           val declare = new ExpressionActionStatement(new SetLocal(node.location, 0, index, lhsType, defaultValue(lhsType)))
           return typed(node.init, context, lhsType).map(v => processAssignable(node.init, lhsType, v)) match {

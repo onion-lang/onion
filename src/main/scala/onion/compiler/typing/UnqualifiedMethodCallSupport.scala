@@ -116,6 +116,19 @@ private[compiler] final class UnqualifiedMethodCallSupport(
       if (hasMalleable) calls.typedTerms(node.args.toArray, context) // re-type unsuppressed to report the real diagnostic
       return None
     }
+    // A local function is the nearest declaration of its name: when it accepts the
+    // arguments, it wins over a method or top-level function of the same name, as a
+    // local variable does (#3684). When it does not, the outer ones are tried as before.
+    if (context.isLocalFunction(node.name)) {
+      val mutedBefore = calls.typing.suppressedErrorCount
+      val local = calls.typing.withSuppressedReporting(
+        callableValueCallSupport.resolveCallableValue(node, params0, context, expected))
+      local match {
+        case MethodFallbackLookup.Found(term) if calls.typing.suppressedErrorCount == mutedBefore =>
+          return Some(term)
+        case _ =>
+      }
+    }
     val methods00 = MethodResolution.findMethods(targetType, node.name, params0, bodyContext.table)
     // The most specific overload can be an inherited private one; like `this.f(..)` (#2818),
     // resolve among the accessible members first, so E0013 stays only when nothing else applies.

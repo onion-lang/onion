@@ -512,3 +512,21 @@ and the table of local slots.
 | Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
 
 No new gap.
+
+## Typing: the first small checks
+
+The first parts of type checking are written in Onion:
+`src/main/onion-late/onion/compiler/typing/OnionTypingChecks.on`.
+
+- Whether a statement never completes normally (the missing-return rule, E0067).
+- Whether an integer literal fits a Byte, Short or Char target.
+- The name a type-class instance is looked up by.
+
+`-Donion.typingchecks=scala` forces the Scala stand-ins (`StatementReachability`,
+`ConstantNarrowing`, `TraitInstanceKeys`).
+
+| Check | Result |
+|---|---|
+| Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+No new gap.

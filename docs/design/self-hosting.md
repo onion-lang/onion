@@ -759,6 +759,7 @@ Effect inference (issue #356) reads each body through a walk now written in Onio
 |---|---|
 | Effect walk | every library call's effects, the program methods a body calls, each call site with its line, writes to memory (`mutate`), and the overrides library code can call back |
 | Operand reader | `OnionStaticOperands.on`: the literal path, host, command line or variable name `--plan` shows for a call |
+| Tool operands | `OnionToolOperands.on`: visits every body a `tool` reaches and gathers those operands, per effect |
 | Fixed point | `OnionEffectFixpoint.on`: joins the bodies' effects through the program's calls, and finds the methods library code can call back |
 | Table parser | `OnionEffectTableReader.on`: the `Class#method=effects` lines of the built-in table and of a library's |
 | Text | `OnionEffectText.on`: an effect set as `--effects` prints it, and the `staticOperands` part of `--contract` |

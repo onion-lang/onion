@@ -76,3 +76,22 @@ object EffectFixpoint {
   private val chosen: EffectFixpoint = EffectParts.load("onion.compiler.effects.OnionEffectFixpoint")
   def inOnion: EffectFixpoint = if (chosen == null || StandIns.forced) null else chosen
 }
+
+/** Where the operand collection written in Onion puts what it finds for one tool. */
+trait ToolOperandSink {
+  def known(effect: String, operand: String): Unit
+  def unresolved(effect: String): Unit
+  /** A `Proc` call's argument vector, null for an argument that is not a literal. */
+  def command(argv: java.util.List[String]): Unit
+}
+
+/** The statically known operands of a `tool`, over every body it reaches. */
+trait ToolOperands {
+  def collect(tool: MethodDefinition, units: collection.Set[AnyRef], classes: Seq[ClassDefinition],
+              table: EffectTable.Table, sink: ToolOperandSink): Unit
+}
+
+object ToolOperands {
+  private val chosen: ToolOperands = EffectParts.load("onion.compiler.effects.OnionToolOperands")
+  def inOnion: ToolOperands = if (chosen == null || StandIns.forced) null else chosen
+}

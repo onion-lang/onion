@@ -1,0 +1,177 @@
+module onion.compiler.typing
+
+import {
+  java.util.HashSet
+  onion.compiler.TypedAST
+  scala.collection.immutable.Map as Subst
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/**
+ * The substitution of type variables by types, written in Onion.
+ *
+ * A substitution maps the name of a type parameter to a type. For a `List[String]` it is
+ * `T -> String`, so `add(elem: T)` is read as `add(elem: String)`. There are two levels:
+ * the enclosing class's parameters and a generic method's; the method's win.
+ *
+ *   substituteType(T, {T -> String})            String
+ *   substituteType(List[T], {T -> String})      List[String]
+ *   substituteType(T, {}), defaulting to bound  T's upper bound
+ *   substituteType(T, {}), not defaulting       T
+ *
+ * It answers as `TypeSubstitution` does, the Scala object that stays as the stand-in for a
+ * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late
+ * sources").
+ */
+final class OnionTypeSubstitution conforms TypeSubstitutions {
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+  static def nameOf(x: Object): String = (x as TypedAST.Type).name()
+  static def isApplied(x: Object): Boolean = x is TypedAST.AppliedClassType
+  static def applied(x: Object): TypedAST.AppliedClassType = x as TypedAST.AppliedClassType
+  static def isTypeVariable(x: Object): Boolean = x is TypedAST.TypeVariableType
+  static def variable(x: Object): TypedAST.TypeVariableType = x as TypedAST.TypeVariableType
+  static def isClassType(x: Object): Boolean = x is TypedAST.ClassType
+  static def classType(x: Object): TypedAST.ClassType = x as TypedAST.ClassType
+  static def noSubst(): Subst[String, TypedAST.Type] = TypingGlue::noSubst()
+
+  /** The class of a class type: an applied type's own, a plain one itself. */
+  static def rawOf(x: Object): TypedAST.ClassType = if isApplied(x) { applied(x).raw() } else { classType(x) }
+
+  static def parameterNames(raw: TypedAST.ClassType): String[] {
+    val parameters = raw.typeParameters()
+    val names = new String[parameters.length]
+    for var i: Int = 0; i < names.length; i++ { names[i] = parameters[i].name() }
+    return names
+  }
+
+  /**
+   * The type a member is looked up on. A receiver typed by a type variable (`b: B` with
+   * `B extends Box[T]`) is read through its bound, so `b.get()` is the holder's `T` (#2308).
+   */
+  static def receiverView(tp: TypedAST.Type): TypedAST.Type {
+    var current: TypedAST.Type = tp
+    val seen = new java.util.IdentityHashMap[Object, Object]()
+    while isTypeVariable(current) && variable(current).upperBound() != null && !seen.containsKey(variable(current).widen()) {
+      seen.put(variable(current).widen(), current)
+      current = asType(variable(current).upperBound())
+    }
+    return current
+  }
+
+  /**
+   * The type an uninstantiated variable collapses to. An F-bounded variable
+   * (`[T extends Comparable[T]]`) collapses to its erased bound: the bound itself names
+   * the variable being dropped, so no argument could satisfy it.
+   */
+  static def collapsedBound(tv: TypedAST.TypeVariableType): TypedAST.Type {
+    val bound: Object = tv.upperBound()
+    if isApplied(bound) {
+      val arguments = applied(bound).typeArguments()
+      for var i: Int = 0; i < arguments.length; i++ {
+        if isTypeVariable(arguments[i]) && variable(arguments[i]).name() == tv.name() { return asType(applied(bound).raw()) }
+      }
+    }
+    return asType(bound)
+  }
+
+  /** The substitution under which `declaring`'s members are read, going up from `current`; null when the chain does not reach it. */
+  def walk(current: TypedAST.ClassType?, subst: Subst[String, TypedAST.Type], seen: HashSet[String],
+           targetName: String, selfReceiver: Boolean): Subst[String, TypedAST.Type]? {
+    if current == null || seen.contains(nameOf(current)) { return null }
+    if nameOf(current) == targetName { return subst }
+    val parents = new java.util.ArrayList[TypedAST.ClassType]()
+    if current.superClass() != null { parents.add(current.superClass()) }
+    if current.interfaces() != null { parents.addAll(CollectionConverters::asJava(current.interfaces())) }
+    val below = new HashSet[String](seen)
+    below.add(nameOf(current))
+    foreach parent in parents {
+      var parentSubst: Subst[String, TypedAST.Type] = noSubst()
+      if isApplied(parent) {
+        val arguments = applied(parent).typeArguments()
+        val specialized = new TypedAST.Type[arguments.length]
+        for var i: Int = 0; i < arguments.length; i++ { specialized[i] = substituteType(arguments[i], subst, noSubst(), !selfReceiver) }
+        parentSubst = TypingGlue::substOf(parameterNames(applied(parent).raw()), specialized)
+      }
+      val found = walk(rawOf(parent), parentSubst, below, targetName, selfReceiver)
+      if found != null { return found }
+    }
+    return null
+  }
+
+public:
+  def this { }
+
+  /** For `List[String]`: `T -> String`. For anything but an applied type: nothing. */
+  def classSubstitution(tp: TypedAST.Type): Subst[String, TypedAST.Type] {
+    val view = receiverView(tp)
+    if !isApplied(view) { return noSubst() }
+    val arguments = applied(view).typeArguments()
+    val resolved = new TypedAST.Type[arguments.length]
+    for var i: Int = 0; i < arguments.length; i++ {
+      resolved[i] = if isTypeVariable(arguments[i]) { asType(variable(arguments[i]).resolvedView()) } else { arguments[i] }
+    }
+    return TypingGlue::substOf(parameterNames(applied(view).raw()), resolved)
+  }
+
+  /**
+   * The substitution for a member declared on `declaring`, as seen from `receiver`: the
+   * `extends` clauses on the way up are composed, so a `StringBox extends Box[String]`
+   * sees `Box.get(): T` as `String`. When the chain does not reach `declaring`, the
+   * receiver's own substitution. With `selfReceiver` (the receiver is `this`) the
+   * receiver's own variables stay variables (#2308); otherwise they collapse to their bounds.
+   */
+  def hierarchySubstitution(receiver: TypedAST.Type, declaring: TypedAST.ClassType, selfReceiver: Boolean): Subst[String, TypedAST.Type] {
+    val targetName = nameOf(rawOf(declaring))
+    // `this` in a generic class's body is the class applied to its own variables (#2547).
+    var seenFrom: TypedAST.Type = receiver
+    val written: Object = receiver
+    if selfReceiver && (written is TypedAST.ClassDefinition) { seenFrom = asType((written as TypedAST.ClassDefinition).selfType()) }
+    val direct = classSubstitution(seenFrom)
+    val view = receiverView(seenFrom)
+    if !isClassType(view) { return direct }
+    val receiverClass = rawOf(view)
+    if nameOf(receiverClass) == targetName { return direct }
+    val found = walk(receiverClass, direct, new HashSet[String](), targetName, selfReceiver)
+    return if found != null { found as Subst[String, TypedAST.Type] } else { direct }
+  }
+
+  /**
+   * `tp` with each type variable replaced by what the substitutions have for its name, the
+   * method's first. A type nothing changes in is returned as the same object.
+   */
+  def substituteType(tp: TypedAST.Type, classSubst: Subst[String, TypedAST.Type], methodSubst: Subst[String, TypedAST.Type],
+                     defaultToBound: Boolean): TypedAST.Type {
+    select tp {
+      case tv is TypedAST.TypeVariableType:
+        val fromMethod = TypingGlue::lookup(methodSubst, tv.name())
+        if fromMethod != null { return fromMethod }
+        val fromClass = TypingGlue::lookup(classSubst, tv.name())
+        if fromClass != null { return fromClass }
+        return if defaultToBound { collapsedBound(tv) } else { tp }
+      case generic is TypedAST.AppliedClassType:
+        val arguments = generic.typeArguments()
+        val replaced = new TypedAST.Type[arguments.length]
+        var same: Boolean = true
+        for var i: Int = 0; i < arguments.length; i++ {
+          replaced[i] = substituteType(arguments[i], classSubst, methodSubst, defaultToBound)
+          if !replaced[i].equals(arguments[i]) { same = false }
+        }
+        return if same { tp } else { asType(TypingGlue::applied(generic.raw(), replaced)) }
+      case array is TypedAST.ArrayType:
+        val component = substituteType(array.component(), classSubst, methodSubst, defaultToBound)
+        return if component === array.component() { tp } else { asType(array.table().loadArray(component, array.dimension())) }
+      case wildcard is TypedAST.WildcardType:
+        val upper = substituteType(wildcard.upperBound(), classSubst, methodSubst, defaultToBound)
+        val lower = TypingGlue::lowerBound(wildcard)
+        var newLower: TypedAST.Type? = null
+        if lower != null { newLower = substituteType(lower, classSubst, methodSubst, defaultToBound) }
+        val lowerSame = if lower == null { true } else { (newLower as TypedAST.Type).equals(lower) }
+        return if upper === wildcard.upperBound() && lowerSame { tp } else { asType(TypingGlue::wildcard(upper, newLower as TypedAST.Type)) }
+      case nullable is TypedAST.NullableType:
+        val inner = substituteType(nullable.innerType(), classSubst, methodSubst, defaultToBound)
+        return if inner === nullable.innerType() { tp } else { TypingGlue::nullable(inner) }
+      else:
+        return tp
+    }
+  }
+}

@@ -20,6 +20,29 @@ trait TypeRelationChecks {
   def isAssignableWithBoxing(expected: Type, actual: Type, table: ClassTable, topLevel: Boolean): Boolean
 }
 
+/**
+ * The substitution of type variables by types, as the compiler calls the version written
+ * in Onion (`src/main/onion-late/onion/compiler/typing/OnionTypeSubstitution.on`).
+ * [[TypeSubstitution]] delegates here and keeps its Scala bodies as the stand-in; each
+ * method is documented there.
+ */
+trait TypeSubstitutions {
+  def classSubstitution(tp: Type): TypingGlue.Subst
+  def hierarchySubstitution(receiver: Type, declaring: ClassType, selfReceiver: Boolean): TypingGlue.Subst
+  def substituteType(tp: Type, classSubst: TypingGlue.Subst, methodSubst: TypingGlue.Subst, defaultToBound: Boolean): Type
+}
+
+object TypeSubstitutions {
+  private val chosen: TypeSubstitutions =
+    if (System.getProperty("onion.typesubstitution", "onion") == "scala") null
+    else
+      try Class.forName("onion.compiler.typing.OnionTypeSubstitution").getConstructor().newInstance().asInstanceOf[TypeSubstitutions]
+      catch { case _: ClassNotFoundException => null }
+
+  /** The version written in Onion; null in the build step that compiles it, with `-Donion.typesubstitution=scala` and inside [[StandIns.run]]. */
+  def inOnion: TypeSubstitutions = if (chosen == null || StandIns.forced) null else chosen
+}
+
 object TypeRelationChecks {
   private val chosen: TypeRelationChecks =
     if (System.getProperty("onion.typerelations", "onion") == "scala") null
@@ -45,6 +68,22 @@ object TypingGlue {
   def isSuperTypeByIdentity(left: Type, right: Type): Boolean = TypeRules.isSuperTypeByIdentity(left, right)
   def containsTypeVariable(tp: Type): Boolean = TypeCheckingHelpers.containsTypeVariable(tp)
   def boxedType(table: ClassTable, primitive: BasicType): ClassType = Boxing.boxedType(table, primitive)
+  type Subst = scala.collection.immutable.Map[String, Type]
+  val noSubst: Subst = scala.collection.immutable.Map.empty
+  /** What a substitution has for a type variable's name; null when it has nothing. */
+  def lookup(subst: Subst, name: String): Type = subst.getOrElse(name, null)
+  /** The substitution of each name by the type at its position; a later name wins over the same one earlier. */
+  def substOf(names: Array[String], types: Array[Type]): Subst = {
+    var result: Subst = noSubst
+    var i = 0
+    val n = math.min(names.length, types.length)
+    while (i < n) { result = result.updated(names(i), types(i)); i += 1 }
+    result
+  }
+  def nullable(tp: Type): Type = NullableType.of(tp)
+  /** A wildcard with this upper bound and, when not null, this lower bound. */
+  def wildcard(upper: Type, lower: Type): WildcardType = new WildcardType(upper, Option(lower))
+
   /** A wildcard's lower bound (`? super T`); null when it has none. */
   def lowerBound(wildcard: WildcardType): Type = wildcard.lowerBound.orNull
 }

@@ -23,6 +23,18 @@ class AsmCodeGenerationVisitor(
   // The emitter written in Onion for the terms that build or take apart a value; null where
   // the Scala methods below (`standIn...`) do the work.
   private val values: ValueEmitter = ValueEmitter.create(gen, t => visitTerm(t))
+  // The same for calls, `new` and field access.
+  private val calls: CallEmitter = CallEmitter.create(gen, t => visitTerm(t), new CallHost {
+    private def inClosure = localVars.isInstanceOf[ClosureLocalVarContext]
+    def adapt(actual: TypedAST.Type, expected: AsmType): Unit = asmCodeGen.adaptValueOnStack(gen, actual, expected)
+    def methodAccessor(method: TypedAST.Method, targetType: TypedAST.Type): String =
+      if inClosure then asmCodeGen.protectedAccessorFor(method, targetType).orNull else null
+    def fieldAccessor(field: FieldRef, owner: String, write: Boolean, targetType: TypedAST.Type): String =
+      if inClosure then asmCodeGen.protectedFieldAccessorFor(field, owner, write, Option(targetType)).orNull else null
+    def fieldAccessorDescriptor(field: FieldRef, write: Boolean): String = asmCodeGen.protectedFieldAccessorDescriptor(field, write)
+    def hostName: String = asmCodeGen.currentHostName
+    def superTarget(superClass: ClassType, method: TypedAST.Method): TypedAST.Method = asmCodeGen.superCallTarget(superClass, method).orNull
+  })
 
   // Track last emitted line to avoid duplicate visitLineNumber calls
   private var lastEmittedLine = -1
@@ -329,6 +341,9 @@ class AsmCodeGenerationVisitor(
   override def visitNullValue(node: NullValue): Unit = gen.visitInsn(Opcodes.ACONST_NULL)
   
   override def visitCall(node: Call): Unit =
+    if calls != null then calls.emitCall(node) else standInCall(node)
+
+  private def standInCall(node: Call): Unit =
     visitTerm(node.target)
     val shape = callShape(node.method, node.method.affiliation.name)
     val argTypes = shape.argTypes
@@ -355,6 +370,9 @@ class AsmCodeGenerationVisitor(
       gen.invokeVirtual(ownerType, shape.asmMethod)
   
   override def visitCallStatic(node: CallStatic): Unit =
+    if calls != null then calls.emitCallStatic(node) else standInCallStatic(node)
+
+  private def standInCallStatic(node: CallStatic): Unit =
     val shape = callShape(node.method, node.target.name)
     val argTypes = shape.argTypes
     emitArgumentsWithAdaptation(node.parameters, argTypes)
@@ -368,6 +386,9 @@ class AsmCodeGenerationVisitor(
       gen.invokeStatic(ownerType, shape.asmMethod)
   
   override def visitCallSuper(node: CallSuper): Unit =
+    if calls != null then calls.emitCallSuper(node) else standInCallSuper(node)
+
+  private def standInCallSuper(node: CallSuper): Unit =
     // `super.f(x)` where the superclass fills `f`'s slot with a `?` bridge runs the
     // bridge's target directly, as the superclass's own code would.
     val superClass = node.target.`type` match
@@ -458,6 +479,9 @@ class AsmCodeGenerationVisitor(
    *   endLabel:
    */
   override def visitSafeCall(node: SafeCall): Unit =
+    if calls != null then calls.emitSafeCall(node) else standInSafeCall(node)
+
+  private def standInSafeCall(node: SafeCall): Unit =
     val nullLabel = gen.newLabel()
     val endLabel = gen.newLabel()
 
@@ -504,6 +528,9 @@ class AsmCodeGenerationVisitor(
    * then dispatches to the static extension container, wrapping the result as nullable.
    */
   override def visitSafeStaticExtensionCall(node: SafeStaticExtensionCall): Unit =
+    if calls != null then calls.emitSafeStaticExtensionCall(node) else standInSafeStaticExtensionCall(node)
+
+  private def standInSafeStaticExtensionCall(node: SafeStaticExtensionCall): Unit =
     val nullLabel = gen.newLabel()
     val endLabel = gen.newLabel()
     val shape = callShape(node.method, node.containerClass.name)
@@ -553,6 +580,9 @@ class AsmCodeGenerationVisitor(
    * Bytecode pattern similar to SafeCall.
    */
   override def visitSafeFieldAccess(node: SafeFieldAccess): Unit =
+    if calls != null then calls.emitSafeFieldAccess(node) else standInSafeFieldAccess(node)
+
+  private def standInSafeFieldAccess(node: SafeFieldAccess): Unit =
     val nullLabel = gen.newLabel()
     val endLabel = gen.newLabel()
 
@@ -753,12 +783,18 @@ class AsmCodeGenerationVisitor(
     asmCodeGen.emitNewClosure(gen, node, className, localVars)
   
   override def visitRefField(node: RefField): Unit =
+    if calls != null then calls.emitRefField(node) else standInRefField(node)
+
+  private def standInRefField(node: RefField): Unit =
     visitTerm(node.target)
     val ownerType = AsmUtil.objectType(node.field.affiliation.name)
     if !emitFieldAccessor(node.field, node.field.affiliation.name, write = false, Some(node.target.`type`)) then
       gen.getField(ownerType, node.field.name, asmType(node.field.`type`))
   
   override def visitSetField(node: SetField): Unit =
+    if calls != null then calls.emitSetField(node) else standInSetField(node)
+
+  private def standInSetField(node: SetField): Unit =
     val valueType = asmType(node.`type`)
     val ownerType = AsmUtil.objectType(node.field.affiliation.name)
     if TermContainsTry.contains(node.value) then
@@ -795,6 +831,9 @@ class AsmCodeGenerationVisitor(
         gen.putField(ownerType, node.field.name, valueType)
   
   override def visitNewObject(node: NewObject): Unit =
+    if calls != null then calls.emitNewObject(node) else standInNewObject(node)
+
+  private def standInNewObject(node: NewObject): Unit =
     val classType = AsmUtil.objectType(node.constructor.affiliation.name)
     val argTypes = node.constructor.getArgs.map(asmType)
     if hasDefaults(node.parameters) then
@@ -915,12 +954,18 @@ class AsmCodeGenerationVisitor(
       case None => false
 
   override def visitRefStaticField(node: RefStaticField): Unit =
+    if calls != null then calls.emitRefStaticField(node) else standInRefStaticField(node)
+
+  private def standInRefStaticField(node: RefStaticField): Unit =
     val ownerType = AsmUtil.objectType(node.target.name)
     val fieldType = asmType(node.field.`type`)
     if !emitFieldAccessor(node.field, node.target.name, write = false, None) then
       gen.getStatic(ownerType, node.field.name, fieldType)
   
   override def visitSetStaticField(node: SetStaticField): Unit =
+    if calls != null then calls.emitSetStaticField(node) else standInSetStaticField(node)
+
+  private def standInSetStaticField(node: SetStaticField): Unit =
     val fieldType = asmType(node.field.`type`)
     visitTerm(node.value)
     asmCodeGen.adaptValueOnStack(gen, node.value.`type`, fieldType)

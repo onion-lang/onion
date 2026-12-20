@@ -433,3 +433,24 @@ and creation, list and map literals, `as`, `is`, `!!` and a sequence of terms.
 | Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
 
 No new gap.
+
+## Calls, `new` and field access
+
+The bytecode of method calls (instance, static, `super`, `?.`), of `new` and of field
+reads and writes is written in Onion:
+`src/main/onion-late/onion/compiler/backend/asm/OnionCalls.on`. It includes the handling
+of omitted default arguments and of an argument that runs its own `try`.
+`-Donion.calls=scala` forces the Scala stand-in, which stays in
+`AsmCodeGenerationVisitor`.
+
+The Onion code asks the class being generated for a few things through one interface
+(`CallHost`): converting a value to a parameter's type, and the accessor a closure must
+call for a protected member.
+
+| Check | Result |
+|---|---|
+| Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+No new gap. One thing to know: a Scala trait that extends a class (`ClassType`) does not
+show Onion the members it inherits from it (`name`), so the port reads them through the
+class (`Type`).

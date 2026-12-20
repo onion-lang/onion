@@ -1,0 +1,1259 @@
+module onion.tools.migrate
+
+import {
+  java.math.BigInteger
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.HashSet
+  java.util.Set
+  onion.compiler.parser.JJOnionParserConstants as K
+  onion.compiler.parser.OnionLexer
+  onion.compiler.parser.Token
+}
+
+/**
+ * The rewrite rules behind `onion migrate`, written in Onion: one per pre-1.0 breaking change.
+ *
+ * A rule works on the token stream, never on raw text, so a string or a comment holding the
+ * old spelling is never touched, and everything outside the rewritten tokens is copied byte
+ * for byte. `Migrator`'s documentation gives each rule in full. This class answers as
+ * `Migrator`'s `standIn...` methods do, the Scala code that stays as the stand-in for a
+ * compiler built without it (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionMigrationRules conforms MigrationRules {
+  // ---------------------------------------------------------------- values
+
+  /**
+   * One rewrite: `length` characters at `offset` become `replacement`. `places` holds the
+   * positions of the edits folded into it, as line, column, line, column, ...
+   */
+  record Ed(
+    offset: Int, length: Int, replacement: String, line: Int, column: Int, note: String,
+    subject: String, clause: Boolean, oldSpelling: String?, rewrittenAs: String, places: List[Int]
+  )
+
+  /** A place a rule left alone, with why. */
+  record Nt(line: Int, column: Int, message: String)
+
+  /** A line and a column, as the lexer counts them. */
+  record Pos(line: Int, column: Int)
+
+  /** Edits and notes found together. */
+  record Found(edits: List[Ed], notes: List[Nt])
+
+  /** The code inside one `#{...}`, and where it starts in the string token's image. */
+  record Body(start: Int, text: String)
+
+  /** A `ret` candidate: its offset, and whether it ends its do block. */
+  record Candidate(offset: Int, last: Boolean)
+
+  static val DEFAULT_SUBJECT: String = "`ret`"
+  static val DEFAULT_REWRITTEN_AS: String = "rewritten as a contract predicate"
+
+  static def ed(offset: Int, length: Int, replacement: String, line: Int, column: Int, note: String, subject: String): Ed =
+    new Ed(offset, length, replacement, line, column, note, subject, false, null, DEFAULT_REWRITTEN_AS, new ArrayList[Int]())
+
+  static def withOffset(e: Ed, offset: Int): Ed =
+    new Ed(offset, e.length(), e.replacement(), e.line(), e.column(), e.note(), e.subject(), e.clause(), e.oldSpelling() ?: "", e.rewrittenAs(), e.places())
+
+  static def withReplacement(e: Ed, replacement: String): Ed =
+    new Ed(e.offset(), e.length(), replacement, e.line(), e.column(), e.note(), e.subject(), e.clause(), e.oldSpelling() ?: "", e.rewrittenAs(), e.places())
+
+  static def withPlaces(e: Ed, places: List[Int]): Ed =
+    new Ed(e.offset(), e.length(), e.replacement(), e.line(), e.column(), e.note(), e.subject(), e.clause(), e.oldSpelling(), e.rewrittenAs(), places)
+
+  /** Its own position, then those of the edits folded into it. */
+  static def allPlaces(e: Ed): List[Int] {
+    val out: List[Int] = new ArrayList[Int]()
+    out.add(e.line())
+    out.add(e.column())
+    out.addAll(e.places())
+    return out
+  }
+
+  static def toScala(e: Ed): Object =
+    MigrationRules::edit(e.offset(), e.length(), e.replacement(), e.line(), e.column(), e.note(),
+      e.subject(), e.clause(), e.oldSpelling() ?: "", e.rewrittenAs(), e.places())
+
+  /** `edits` by offset, keeping the order of equal ones. */
+  static def byOffset(edits: List[Ed]): List[Ed] {
+    val out: List[Ed] = new ArrayList[Ed]()
+    foreach e in edits {
+      var at = out.size()
+      while at > 0 && out[at - 1].offset() > e.offset() { at = at - 1 }
+      out.add(at, e)
+    }
+    return out
+  }
+
+  /** `notes` by line, then column, keeping the order of equal ones. */
+  static def byPosition(notes: List[Nt]): List[Nt] {
+    val out: List[Nt] = new ArrayList[Nt]()
+    foreach n in notes {
+      var at = out.size()
+      while at > 0 && (out[at - 1].line() > n.line() || (out[at - 1].line() == n.line() && out[at - 1].column() > n.column())) {
+        at = at - 1
+      }
+      out.add(at, n)
+    }
+    return out
+  }
+
+  static def stringSet(items: List[String]): Set[String] {
+    val out: Set[String] = new HashSet[String]()
+    out.addAll(items)
+    return out
+  }
+
+  // ---------------------------------------------------------------- tokens and positions
+
+  /** The code tokens of `source`, without comments, in order. */
+  static def codeTokens(source: String): List[Token] {
+    val tokens: List[Token] = new ArrayList[Token]()
+    val lexer = new OnionLexer(source)
+    var token: Token = lexer.getNextToken()
+    while token.kind != K::EOF {
+      tokens.add(token)
+      token = lexer.getNextToken()
+    }
+    return tokens
+  }
+
+  /** [[codeTokens]], or none when the lexer throws an exception. */
+  static def tokensOrNone(source: String): List[Token] {
+    try {
+      return codeTokens(source)
+    } catch e: Exception {
+      return new ArrayList[Token]()
+    }
+  }
+
+  /** The image of `tokens[i]`, or "" outside the list. */
+  static def imageAt(tokens: List[Token], i: Int): String {
+    if i >= 0 && i < tokens.size() { return tokens[i].image }
+    return ""
+  }
+
+  static def tokenAt(tokens: List[Token], i: Int): Token? {
+    if i >= 0 && i < tokens.size() { return tokens[i] }
+    return null
+  }
+
+  static def isMember(image: String): Boolean = image == "." || image == "::" || image == "?."
+
+  /**
+   * The character offset of a lexer position; -1 when no character sits there. The lexer
+   * moves a tab to the next multiple of eight, so the line is walked with the same rule.
+   */
+  static def offsetOf(source: String, line: Int, column: Int): Int {
+    var start = 0
+    var current = 1
+    while current < line && start >= 0 {
+      start = source.indexOf('\n' as Int, start)
+      if start >= 0 { start = start + 1 }
+      current = current + 1
+    }
+    if start < 0 { return -1 }
+    var i = start
+    var col = 0
+    while i < source.length() && source.charAt(i) != '\n' {
+      col = col + 1
+      if source.charAt(i) == '\t' {
+        col = col - 1
+        col = col + (8 - col % 8)
+      }
+      if col == column { return i }
+      i = i + 1
+    }
+    return -1
+  }
+
+  /** The lexer's line and column of the character at `offset`: the inverse of [[offsetOf]]. */
+  static def lineColumnOf(source: String, offset: Int): Pos {
+    val lineStart = source.lastIndexOf('\n' as Int, offset - 1) + 1
+    var line = 1
+    for var i: Int = 0; i < lineStart; i++ {
+      if source.charAt(i) == '\n' { line = line + 1 }
+    }
+    var column = 0
+    for var i: Int = lineStart; i <= offset; i++ {
+      column = column + 1
+      if source.charAt(i) == '\t' && i < offset {
+        column = column - 1
+        column = column + (8 - column % 8)
+      }
+    }
+    return new Pos(line, column)
+  }
+
+  /** Where `token` starts in `source`, if its image is there; -1 when not. */
+  static def startOf(source: String, token: Token): Int {
+    val at = offsetOf(source, token.beginLine, token.beginColumn)
+    if at >= 0 && source.startsWith(token.image, at) { return at }
+    return -1
+  }
+
+  /** `source` with `edits` applied. */
+  static def applyEdits(source: String, edits: List[Ed]): String {
+    val out = new StringBuilder()
+    var cursor = 0
+    foreach e in byOffset(edits) {
+      out.append(source.substring(cursor, e.offset()))
+      out.append(e.replacement())
+      cursor = e.offset() + e.length()
+    }
+    out.append(source.substring(cursor))
+    return out.toString()
+  }
+
+  /**
+   * The code inside each `#{...}` of a string literal token. A single-quoted string skips a
+   * `#{` behind an odd number of backslashes; braces are matched skipping string literals.
+   */
+  static def interpolationBodies(token: Token): List[Body] {
+    val bodies: List[Body] = new ArrayList[Body]()
+    val single = token.kind == K::STRING
+    if !single && token.kind != K::MULTI_LINE_STRING { return bodies }
+    val image: String = token.image
+    val quote = if single { 1 } else { 3 }
+    val end = image.length() - quote
+    var from = quote
+    var going = true
+    while going {
+      var start = image.indexOf("\#{", from)
+      if single {
+        while start >= 0 && start < end && escaped(image, start) {
+          start = image.indexOf("\#{", start + 1)
+        }
+      }
+      if start < 0 || start >= end {
+        going = false
+      } else {
+        var depth = 1
+        var i = start + 2
+        while i < end && depth > 0 {
+          val ch = image.charAt(i)
+          if ch == '"' {
+            i = i + 1
+            while i < end && image.charAt(i) != '"' {
+              if image.charAt(i) == '\\' { i = i + 1 }
+              i = i + 1
+            }
+          } else if ch == '{' {
+            depth = depth + 1
+          } else if ch == '}' {
+            depth = depth - 1
+          }
+          i = i + 1
+        }
+        if depth > 0 {
+          going = false
+        } else {
+          bodies.add(new Body(start + 2, image.substring(start + 2, i - 1)))
+          from = i
+        }
+      }
+    }
+    return bodies
+  }
+
+  /** Whether the `#{` at `start` follows an odd number of backslashes. */
+  static def escaped(image: String, start: Int): Boolean {
+    var slashes = 0
+    while image.charAt(start - 1 - slashes) == '\\' { slashes = slashes + 1 }
+    return slashes % 2 == 1
+  }
+
+  // ---------------------------------------------------------------- OnionMath::randomInt
+
+  static val RANDOM_INT: String = "`OnionMath::randomInt`"
+
+  /** How a file spells the old call and the new one (see `Migrator`). */
+  record Spelling(heads: Set[String], bare: Boolean, rand: String, skipsBare: Boolean)
+
+  /** A rewrite, or the note on why there is none (both null: no position to place it). */
+  record Rewrite(edit: Ed?, note: Nt?)
+
+  static def spellingOf(tokens: List[Token], declared: Set[String]): Spelling {
+    val heads: Set[String] = new HashSet[String]()
+    heads.add("OnionMath")
+    var staticImport = false
+    var ownRandomInt = false
+    var ownRand = declared.contains("Rand")
+    for var i: Int = 0; i < tokens.size(); i++ {
+      val isOnionMath = imageAt(tokens, i) == "onion" && imageAt(tokens, i + 1) == "." && imageAt(tokens, i + 2) == "OnionMath"
+      if isOnionMath && imageAt(tokens, i + 3) == "as" && i + 4 < tokens.size() && tokens[i + 4].kind == K::ID {
+        heads.add(imageAt(tokens, i + 4))
+      }
+      if isOnionMath && imageAt(tokens, i + 3) == "::" && (imageAt(tokens, i + 4) == "*" || imageAt(tokens, i + 4) == "randomInt") {
+        staticImport = true
+      }
+      if imageAt(tokens, i) == "randomInt" && !isMember(imageAt(tokens, i - 1)) &&
+          (imageAt(tokens, i + 1) != "(" || imageAt(tokens, i - 1) == "def") {
+        ownRandomInt = true
+      }
+      if imageAt(tokens, i) == "Rand" && imageAt(tokens, i + 1) != "::" &&
+          !(imageAt(tokens, i - 1) == "." && imageAt(tokens, i - 2) == "onion") {
+        ownRand = true
+      }
+    }
+    return new Spelling(heads, staticImport && !ownRandomInt, if ownRand { "onion.Rand" } else { "Rand" },
+      staticImport && ownRandomInt)
+  }
+
+  /** The index of the first token of an old call whose `(` is at `open`; -1 when none ends there. */
+  static def callHead(tokens: List[Token], open: Int, spelling: Spelling): Int {
+    if imageAt(tokens, open) != "(" || imageAt(tokens, open - 1) != "randomInt" { return -1 }
+    if imageAt(tokens, open - 2) == "::" {
+      val q = open - 3
+      if imageAt(tokens, q) == "OnionMath" && imageAt(tokens, q - 1) == "." && imageAt(tokens, q - 2) == "onion" &&
+          !isMember(imageAt(tokens, q - 3)) {
+        return q - 2
+      }
+      if spelling.heads().contains(imageAt(tokens, q)) && q >= 0 && tokens[q].kind == K::ID && !isMember(imageAt(tokens, q - 1)) {
+        return q
+      }
+      return -1
+    }
+    if spelling.bare() && !isMember(imageAt(tokens, open - 2)) && imageAt(tokens, open - 2) != "def" { return open - 1 }
+    return -1
+  }
+
+  static def skippedBare(tokens: List[Token], open: Int): Boolean {
+    val before = imageAt(tokens, open - 2)
+    return imageAt(tokens, open) == "(" && imageAt(tokens, open - 1) == "randomInt" && !isMember(before) && before != "def"
+  }
+
+  /** For the `(` at `open`: the one top-level comma and the closing `)`, or null. */
+  static def arguments(tokens: List[Token], open: Int): Int[]? {
+    var depth = 0
+    var i = open
+    var commas = 0
+    var comma = -1
+    var close = -1
+    while close < 0 && i < tokens.size() {
+      val image = imageAt(tokens, i)
+      if image == "(" || image == "[" || image == "{" {
+        depth = depth + 1
+      } else if image == ")" || image == "]" || image == "}" {
+        depth = depth - 1
+        if depth == 0 { close = i }
+      } else if image == "," && depth == 1 {
+        commas = commas + 1
+        comma = i
+      }
+      i = i + 1
+    }
+    if close < 0 || commas != 1 || comma <= open + 1 || close <= comma + 1 { return null }
+    val found = new Int[2]
+    found[0] = comma
+    found[1] = close
+    return found
+  }
+
+  /** Every call in `source`, also those in the code of a string's `#{...}`. */
+  static def randomInts(source: String, declared: Set[String], reported: (Int, Int) -> Boolean): Found {
+    val tokens = tokensOrNone(source)
+    return randomIntsIn(source, tokens, spellingOf(tokens, declared), reported)
+  }
+
+  /** Where the position `line`:`column` of an interpolation's code is in `source`. */
+  static def outerPos(source: String, body: String, base: Int, token: Token, line: Int, column: Int): Pos {
+    val o = offsetOf(body, line, column)
+    if o >= 0 { return lineColumnOf(source, base + o) }
+    return new Pos(token.beginLine, token.beginColumn)
+  }
+
+  static def randomIntsIn(source: String, tokens: List[Token], spelling: Spelling, reported: (Int, Int) -> Boolean): Found {
+    val found = calls(source, tokens, 0, tokens.size(), spelling, reported)
+    val edits: List[Ed] = new ArrayList[Ed](found.edits())
+    val notes: List[Nt] = new ArrayList[Nt](found.notes())
+    foreach token in tokens {
+      val bodies = interpolationBodies(token)
+      if !bodies.isEmpty() {
+        val offset = startOf(source, token)
+        if offset >= 0 {
+          foreach body in bodies {
+            val text = body.text()
+            val bodyTokens = tokensOrNone(text)
+            val base = offset + body.start()
+            val innerReported: (Int, Int) -> Boolean = (l, c) -> reportedAt(reported, outerPos(source, text, base, token, l, c))
+            val inner = randomIntsIn(text, bodyTokens, spelling, innerReported)
+            foreach e in inner.edits() {
+              val p = outerPos(source, text, base, token, e.line(), e.column())
+              val places: List[Int] = new ArrayList[Int]()
+              for var k: Int = 0; k + 1 < e.places().size(); k = k + 2 {
+                val q = outerPos(source, text, base, token, e.places()[k], e.places()[k + 1])
+                places.add(q.line())
+                places.add(q.column())
+              }
+              edits.add(new Ed(base + e.offset(), e.length(), e.replacement(), p.line(), p.column(), e.note(),
+                e.subject(), false, e.oldSpelling(), e.rewrittenAs(), places))
+            }
+            foreach n in inner.notes() {
+              val p = outerPos(source, text, base, token, n.line(), n.column())
+              notes.add(new Nt(p.line(), p.column(), n.message()))
+            }
+          }
+        }
+      }
+    }
+    return new Found(edits, notes)
+  }
+
+  static def reportedAt(reported: (Int, Int) -> Boolean, p: Pos): Boolean = reported(p.line(), p.column())
+
+  /** The calls whose tokens lie in `[from, until)`; a call inside another is folded into its edit. */
+  static def calls(source: String, tokens: List[Token], from: Int, until: Int, spelling: Spelling, reported: (Int, Int) -> Boolean): Found {
+    val edits: List[Ed] = new ArrayList[Ed]()
+    val notes: List[Nt] = new ArrayList[Nt]()
+    var i = from
+    while i < until {
+      val first = callHead(tokens, i, spelling)
+      if first >= 0 && first >= from {
+        val args = arguments(tokens, i)
+        if args == null || args[1] >= until {
+          i = i + 1
+        } else {
+          val comma = args[0]
+          val close = args[1]
+          val inner = calls(source, tokens, i + 1, close, spelling, reported)
+          notes.addAll(inner.notes())
+          val name = tokens[i - 1]
+          if !reported(name.beginLine, name.beginColumn) {
+            edits.addAll(inner.edits())
+          } else {
+            val r = rewrite(source, tokens, first, i, comma, close, inner.edits(), spelling)
+            val e = r.edit()
+            if e != null {
+              edits.add(e)
+            } else {
+              val n = r.note()
+              if n != null { notes.add(n) }
+              edits.addAll(inner.edits())
+            }
+          }
+          i = close + 1
+        }
+      } else {
+        if spelling.skipsBare() && skippedBare(tokens, i) {
+          val name = tokens[i - 1]
+          if reported(name.beginLine, name.beginColumn) {
+            notes.add(new Nt(name.beginLine, name.beginColumn,
+              "this randomInt may be " + RANDOM_INT + " or the file's own randomInt; left as written. " +
+                "If it is the removed method, write Rand::nextInt(min, max + 1)"))
+          }
+        }
+        i = i + 1
+      }
+    }
+    return new Found(edits, notes)
+  }
+
+  /** `source` from `a` to `b`, with the calls inside it already rewritten. */
+  static def rewritten(source: String, inner: List[Ed], a: Int, b: Int): String {
+    val within: List[Ed] = new ArrayList[Ed]()
+    foreach e in inner {
+      if e.offset() >= a && e.offset() < b { within.add(withOffset(e, e.offset() - a)) }
+    }
+    return applyEdits(source.substring(a, b), within)
+  }
+
+  static def rewrite(source: String, tokens: List[Token], first: Int, open: Int, comma: Int, close: Int, inner: List[Ed], spelling: Spelling): Rewrite {
+    val from = startOf(source, tokens[first])
+    val paren = startOf(source, tokens[open])
+    val maxFrom = startOf(source, tokens[comma + 1])
+    val last = tokens[close - 1]
+    val lastAt = startOf(source, last)
+    val closeAt = startOf(source, tokens[close])
+    if from < 0 || paren < 0 || maxFrom < 0 || lastAt < 0 || closeAt < 0 { return new Rewrite(null, null) }
+    val maxTo = lastAt + last.image.length()
+    val max: List[Token] = new ArrayList[Token](tokens.subList(comma + 1, close))
+    // The compiler reports the missing method at `randomInt`, so the edit is placed there.
+    val name = tokens[open - 1]
+    val line: Int = name.beginLine
+    val column: Int = name.beginColumn
+    val plus = plusOne(rewritten(source, inner, maxFrom, maxTo), max)
+    val newMax = plus.text()
+    if newMax == null {
+      return new Rewrite(null, new Nt(line, column, "this " + RANDOM_INT + " " + plus.why() + "; left as written"))
+    }
+    val replacement = spelling.rand() + "::nextInt" + rewritten(source, inner, paren, maxFrom) + newMax +
+      rewritten(source, inner, maxTo, closeAt + 1)
+    val places: List[Int] = new ArrayList[Int]()
+    foreach e in inner { places.addAll(allPlaces(e)) }
+    return new Rewrite(new Ed(from, closeAt + 1 - from, replacement, line, column,
+      "OnionMath::randomInt(min, max) -> Rand::nextInt(min, max + 1)",
+      RANDOM_INT, true, "the removed " + RANDOM_INT, "rewritten as Rand::nextInt", places), null)
+  }
+
+  static def allDigits(text: String): Boolean {
+    if text.isEmpty() { return false }
+    for var i: Int = 0; i < text.length(); i++ {
+      if !Character::isDigit(text.charAt(i)) { return false }
+    }
+    return true
+  }
+
+  static def isTight(image: String): Boolean =
+    image == "." || image == "::" || image == "?." || image == "+" || image == "-" || image == "*" || image == "/" || image == "%"
+
+  /** The new max, or (text null) why it is left as written. */
+  record PlusOne(text: String?, why: String?)
+
+  static def kept(text: String): PlusOne = new PlusOne(text, null)
+
+  static def plusOne(text: String, max: List[Token]): PlusOne {
+    val digits = text.replace("_", "")
+    val literal = max.size() == 1 && max[0].kind == K::INTEGER && allDigits(digits)
+    if literal && new BigInteger(digits).compareTo(BigInteger::valueOf(2147483647L)) >= 0 {
+      return new PlusOne(null, "has a max of Int.MAX_VALUE (2147483647), which Rand::nextInt cannot include " +
+        "(its max is exclusive, and max + 1 overflows). Write Rand::nextInt(min - 1, max) + 1 by hand; " +
+        "Rand::nextInt() fits only when min is also Int.MIN_VALUE")
+    }
+    if !literal && !readsVariableOrCall(max) {
+      return new PlusOne(null, "has a constant max other than a plain number, which the migrate tool does not evaluate. " +
+        "Write Rand::nextInt(min, (max) + 1) by hand, or Rand::nextInt(min - 1, max) + 1 when max is Int.MAX_VALUE")
+    }
+    if literal { return kept(new BigInteger(digits).add(BigInteger::ONE).toString()) }
+    var simple = true
+    foreach t in topLevel(max) {
+      val image: String = t.image
+      if !(t.kind == K::ID || t.kind == K::INTEGER || isTight(image) || t.kind == K::K_THIS || t.kind == K::K_SELF ||
+          image == "(" || image == "[") {
+        simple = false
+      }
+    }
+    val n = max.size()
+    var operand = false
+    if n >= 3 {
+      val b = max[n - 3]
+      operand = b.kind == K::ID || b.kind == K::INTEGER || b.image == ")" || b.image == "]"
+    }
+    if simple && operand && max[n - 2].image == "-" && max[n - 1].image == "1" {
+      return kept(text.substring(0, text.lastIndexOf('-' as Int)).stripTrailing())
+    }
+    if simple { return kept(text + " + 1") }
+    return kept("(" + text + ") + 1")
+  }
+
+  /** Whether the dotted name that starts at `j` (`a`, `a.b.C`) is followed by `::`. */
+  static def qualifier(max: List[Token], j: Int): Boolean {
+    var k = j
+    while imageAt(max, k + 1) == "." && k + 2 < max.size() && max[k + 2].kind == K::ID { k = k + 2 }
+    return imageAt(max, k + 1) == "::"
+  }
+
+  /** Whether `max` reads `this`, a variable or a field, or makes a call. */
+  static def readsVariableOrCall(max: List[Token]): Boolean {
+    for var j: Int = 0; j < max.size(); j++ {
+      val t = max[j]
+      if t.kind == K::K_THIS || t.kind == K::K_SELF { return true }
+      if t.kind == K::ID && imageAt(max, j + 1) == "(" { return true }
+      if t.kind == K::ID && !isMember(imageAt(max, j - 1)) && imageAt(max, j - 1) != "as" && !qualifier(max, j) { return true }
+    }
+    return false
+  }
+
+  /** The tokens of `max` outside any bracket; a bracket's opener stands for its group. */
+  static def topLevel(max: List[Token]): List[Token] {
+    val out: List[Token] = new ArrayList[Token]()
+    var depth = 0
+    foreach t in max {
+      val atTop = depth == 0
+      val image: String = t.image
+      if image == "(" || image == "[" || image == "{" { depth = depth + 1 }
+      val closer = image == ")" || image == "]" || image == "}"
+      if closer { depth = depth - 1 }
+      if atTop && !closer { out.add(t) }
+    }
+    return out
+  }
+
+  // ---------------------------------------------------------------- self -> this
+
+  static def selves(source: String): List[Int] {
+    val out: List[Int] = new ArrayList[Int]()
+    foreach token in tokensOrNone(source) {
+      val offset = startOf(source, token)
+      if offset >= 0 {
+        if token.kind == K::K_SELF {
+          out.add(offset)
+        } else {
+          foreach body in interpolationBodies(token) {
+            foreach at in selves(body.text()) { out.add(offset + body.start() + at) }
+          }
+        }
+      }
+    }
+    return out
+  }
+
+  // ---------------------------------------------------------------- FunctionN[...] -> arrow
+
+  static def functionTypesIn(source: String, declared: Set[String]): List[Ed] {
+    val tokens = tokensOrNone(source)
+    val edits: List[Ed] = new ArrayList[Ed]()
+    var skipUntil = -1
+    for var i: Int = 0; i < tokens.size(); i++ {
+      val token = tokens[i]
+      val image: String = token.image
+      val start = offsetOf(source, token.beginLine, token.beginColumn)
+      val name = re"Function(10|[0-9])".matcher(image)
+      if name.matches() && !declared.contains(image) && start >= 0 && start >= skipUntil && i + 1 < tokens.size() &&
+          tokens[i + 1].image == "[" && !(i > 0 && (tokens[i - 1].image == "." || tokens[i - 1].image == "::")) {
+        val n = Integer::parseInt(name.group(1))
+        val from = start
+        val open = from + image.length()
+        if source.startsWith("[", open) {
+          val close = closing(source, open)
+          if close >= 0 && splitTop(source.substring(open + 1, close)).size() == n + 1 {
+            var wrap = false
+            var looking = true
+            for var j: Int = i + 1; looking && j < tokens.size(); j++ {
+              val t = tokens[j]
+              val at = offsetOf(source, t.beginLine, t.beginColumn)
+              if at >= 0 && at > close {
+                looking = false
+                wrap = t.image == "?" || t.image == "->"
+              }
+            }
+            val old = source.substring(from, close + 1)
+            val text = convert(old)
+            val p = lineColumnOf(source, from)
+            val e = new Ed(from, close + 1 - from, if wrap { "(" + text + ")" } else { text }, p.line(), p.column(),
+              old + " -> " + text, "`FunctionN`", false, "the `FunctionN[...]` spelling of a function type",
+              DEFAULT_REWRITTEN_AS, new ArrayList[Int]())
+            edits.add(e)
+            skipUntil = close + 1
+          }
+        }
+      }
+    }
+    return edits
+  }
+
+  /** The offset of the `]` that closes the `[` at `open`; -1 when none does. */
+  static def closing(source: String, open: Int): Int {
+    var depth = 0
+    for var j: Int = open; j < source.length(); j++ {
+      val ch = source.charAt(j)
+      if ch == '[' {
+        depth = depth + 1
+      } else if ch == ']' {
+        depth = depth - 1
+        if depth == 0 { return j }
+      }
+    }
+    return -1
+  }
+
+  static def splitTop(text: String): List[String] {
+    val out: List[String] = new ArrayList[String]()
+    val current = new StringBuilder()
+    var depth = 0
+    for var i: Int = 0; i < text.length(); i++ {
+      val ch = text.charAt(i)
+      if ch == '[' || ch == '(' { depth = depth + 1 }
+      if ch == ']' || ch == ')' { depth = depth - 1 }
+      if ch == ',' && depth == 0 {
+        out.add(current.toString().trim())
+        current.setLength(0)
+      } else {
+        current.append(ch)
+      }
+    }
+    out.add(current.toString().trim())
+    return out
+  }
+
+  /** `text` with every well-formed `FunctionN[...]` in it written as an arrow, innermost first. */
+  static def convert(text: String): String {
+    val m = re"\bFunction(10|[0-9])\[".matcher(text)
+    var mStart = -1
+    var mEnd = -1
+    var group: String = ""
+    while m.find() {
+      mStart = m.start()
+      mEnd = m.end()
+      group = m.group(1)
+    }
+    if mStart < 0 { return text }
+    val n = Integer::parseInt(group)
+    val open = mEnd - 1
+    val close = closing(text, open)
+    if close < 0 { return text }
+    val args = splitTop(text.substring(open + 1, close))
+    if args.size() != n + 1 {
+      // Not a function type: hide the name from the next round, then put it back.
+      val hidden = text.substring(0, mStart) + "Function@" + group + text.substring(mStart + 8 + group.length())
+      return convert(hidden).replace("Function@", "Function")
+    }
+    val result = args[n]
+    var left = ""
+    if n == 1 {
+      val p = args[0]
+      left = if p.contains("->") { "(" + p + ")" } else { p }
+    } else {
+      val joined = new StringBuilder("(")
+      for var k: Int = 0; k < n; k++ {
+        if k > 0 { joined.append(", ") }
+        joined.append(args[k])
+      }
+      joined.append(")")
+      left = joined.toString()
+    }
+    val arrow = left + " -> " + result
+    val tail = text.substring(close + 1)
+    return convert(text.substring(0, mStart) + (if tail.startsWith("?") { "(" + arrow + ")" } else { arrow }) + tail)
+  }
+
+  // ---------------------------------------------------------------- law / example -> predicate
+
+  static val PAREN: Int = 0
+  static val SQUARE: Int = 1
+  static val BRACE: Int = 2
+  static val RECORD_BODY: Int = 3
+  static val DO_BRACE: Int = 4
+
+  /** A clause: its name's index (-1 for none), its parameters' brackets (-1 for none), its body's braces. */
+  record Clause(nameIndex: Int, paramFrom: Int, paramTo: Int, open: Int, close: Int)
+
+  /** A record clause's edit index, the section it sat in, and its closing `}`'s index. */
+  record InRecord(index: Int, section: String, close: Int)
+
+  static def isSectionLabel(image: String): Boolean = image == "public" || image == "protected" || image == "private"
+
+  static def isDeclarer(image: String): Boolean = image == "def" || image == "val" || image == "var" || image == "::" || image == "as"
+
+  static def isHeaderWord(image: String): Boolean = image == "from" || image == "derive" || image == "conforms" || image == "{"
+
+  static def top(stack: List[Int]): Int {
+    if stack.isEmpty() { return -1 }
+    return stack[stack.size() - 1]
+  }
+
+  static def pop(stack: List[Int]): Int = stack.remove(stack.size() - 1)
+
+  static def clauses(source: String): Found {
+    val tokens = tokensOrNone(source)
+    val edits: List[Ed] = new ArrayList[Ed]()
+    val notes: List[Nt] = new ArrayList[Nt]()
+    val stack: List[Int] = new ArrayList[Int]()
+    // The stack depth a `record` header was seen at, until its body's `{` or its end; -1 for none.
+    var recordHeader = -1
+    val unnamed: HashMap[Int, Int] = new HashMap[Int, Int]()
+    val bodies: List[Int] = new ArrayList[Int]()
+    val sections: HashMap[Int, String] = new HashMap[Int, String]()
+    val inRecordClauses: List[InRecord] = new ArrayList[InRecord]()
+    var exampleIsName = false
+    var starImport = false
+    for var j: Int = 1; j < tokens.size(); j++ {
+      if tokens[j].kind == K::ID && tokens[j].image == "example" && isDeclarer(tokens[j - 1].image) { exampleIsName = true }
+      if tokens[j].image == "*" && tokens[j - 1].image == "::" { starImport = true }
+    }
+    val wildcardImport = !exampleIsName && starImport
+    var i = 0
+    while i < tokens.size() {
+      val token = tokens[i]
+      val image: String = token.image
+      val previous = tokenAt(tokens, i - 1)
+      val atTop = stack.isEmpty()
+      val inRecord = top(stack) == RECORD_BODY
+      var clause: Clause? = null
+      if token.kind == K::ID && (atTop || inRecord) {
+        if image == "law" && inRecord {
+          clause = lawAt(tokens, i)
+        } else if image == "example" && (inRecord || startsStatement(previous, token)) {
+          val c = exampleAt(tokens, i)
+          if c != null {
+            val call = !inRecord && (exampleIsName || wildcardImport)
+            if call {
+              val at = startOf(source, token)
+              val p = if at >= 0 { lineColumnOf(source, at) } else { new Pos(token.beginLine, token.beginColumn) }
+              val message = if exampleIsName {
+                "this `example` is a name, not the old `example` clause: the file declares or imports " +
+                  "`example`, so `example { ... }` at the top level is its call; left as written"
+              } else {
+                "this `example` may be a call: the file has a `::*` import, which may bring in a function " +
+                  "`example`; left as written. If it is the old `example` clause, " +
+                  "write `def name(): Boolean ensures result = ...` instead"
+              }
+              notes.add(new Nt(p.line(), p.column(), message))
+            } else {
+              clause = c
+            }
+          }
+        }
+      }
+      if clause != null {
+        val scope = if inRecord { top(bodies) } else { -1 }
+        var name = ""
+        if clause.nameIndex() >= 0 {
+          name = tokens[clause.nameIndex()].image
+        } else {
+          val count = unnamed.getOrDefault(scope, 0) + 1
+          unnamed.put(scope, count)
+          name = "example" + count
+        }
+        // A clause right after another rewritten one is already under its `public:`.
+        var labelled = false
+        if inRecord && !edits.isEmpty() {
+          val e = edits[edits.size() - 1]
+          val at = startOf(source, token)
+          labelled = e.clause() && at >= 0 && at >= e.offset() + e.length() && source.substring(e.offset() + e.length(), at).isBlank()
+        }
+        val e = render(source, tokens, i, name, clause, inRecord, labelled)
+        if e != null {
+          if inRecord { inRecordClauses.add(new InRecord(edits.size(), sectionOf(sections, scope), clause.close())) }
+          edits.add(e)
+        }
+        i = clause.close() + 1
+      } else {
+        if recordHeader >= 0 && stack.size() == recordHeader && image != "{" && endsHeader(token, previous) { recordHeader = -1 }
+        if image == "(" {
+          stack.add(PAREN)
+        } else if image == "[" {
+          stack.add(SQUARE)
+        } else if image == "{" {
+          if recordHeader == stack.size() {
+            recordHeader = -1
+            bodies.add(i)
+            stack.add(RECORD_BODY)
+          } else {
+            stack.add(BRACE)
+          }
+        } else if image == ")" || image == "]" || image == "}" {
+          if !stack.isEmpty() {
+            if pop(stack) == RECORD_BODY && !bodies.isEmpty() { pop(bodies) }
+          }
+          if recordHeader >= 0 && stack.size() < recordHeader { recordHeader = -1 }
+        }
+        if inRecord && isSectionLabel(image) && imageAt(tokens, i + 1) == ":" { sections.put(top(bodies), image) }
+        if token.kind == K::K_RECORD { recordHeader = stack.size() }
+        i = i + 1
+      }
+    }
+    restoreSections(source, tokens, edits, inRecordClauses)
+    return new Found(edits, notes)
+  }
+
+  static def sectionOf(sections: HashMap[Int, String], scope: Int): String {
+    val s: String? = sections.get(scope)
+    if s == null { return "private" }
+    return s
+  }
+
+  /** Labels the section in force again after a record clause's inserted `public:`. */
+  static def restoreSections(source: String, tokens: List[Token], edits: List[Ed], clauses: List[InRecord]): void {
+    foreach c in clauses {
+      val next = tokenAt(tokens, c.close() + 1)
+      var nextIsClause = false
+      var nextIsLabel = false
+      var nextIsEnd = false
+      if next != null {
+        val at = startOf(source, next)
+        if at >= 0 {
+          foreach e in edits {
+            if e.clause() && e.offset() == at { nextIsClause = true }
+          }
+        }
+        nextIsLabel = isSectionLabel(next.image) && imageAt(tokens, c.close() + 2) == ":"
+        nextIsEnd = next.image == "}"
+      }
+      if c.section() != "public" && !nextIsClause && !nextIsLabel && !nextIsEnd {
+        val e = edits[c.index()]
+        val lineStart = source.lastIndexOf('\n' as Int, e.offset() - 1) + 1
+        val before = source.substring(lineStart, e.offset())
+        val restored = if blankLine(before) { "\n" + before + c.section() + ":" } else { " " + c.section() + ":" }
+        edits[c.index()] = withReplacement(e, e.replacement() + restored)
+      }
+    }
+  }
+
+  /** Whether `text` holds only spaces and tabs. */
+  static def blankLine(text: String): Boolean {
+    for var i: Int = 0; i < text.length(); i++ {
+      if text.charAt(i) != ' ' && text.charAt(i) != '\t' { return false }
+    }
+    return true
+  }
+
+  /** A token at the header's own depth that cannot be part of a record header. */
+  static def endsHeader(token: Token, previous: Token?): Boolean {
+    val image: String = token.image
+    val fits = token.kind == K::ID || token.kind == K::K_RECORD || token.kind == K::RE_STRING ||
+      image == "(" || image == "[" || image == ")" || image == "]" || image == "." || image == "," || image == "?" || image == "!"
+    if !fits { return true }
+    if previous == null { return false }
+    val newLine = token.beginLine > previous.endLine
+    return newLine && !isHeaderWord(image) && !(previous.image == "," || previous.image == "conforms")
+  }
+
+  static def startsStatement(previous: Token?, token: Token): Boolean {
+    if previous == null { return true }
+    return previous.image == ";" || previous.image == "}" || token.beginLine > previous.endLine
+  }
+
+  /** `law name ( params ) { body }`. */
+  static def lawAt(tokens: List[Token], i: Int): Clause? {
+    val name = tokenAt(tokens, i + 1)
+    if name == null || name.kind != K::ID || imageAt(tokens, i + 2) != "(" { return null }
+    val closeParen = matching(tokens, i + 2)
+    if closeParen < 0 || imageAt(tokens, closeParen + 1) != "{" { return null }
+    val close = matching(tokens, closeParen + 1)
+    if close < 0 { return null }
+    return new Clause(i + 1, i + 2, closeParen, closeParen + 1, close)
+  }
+
+  /** `example [name] { body }`. */
+  static def exampleAt(tokens: List[Token], i: Int): Clause? {
+    val name = tokenAt(tokens, i + 1)
+    val named = name != null && name.kind == K::ID && imageAt(tokens, i + 2) == "{"
+    val open = if named { i + 2 } else { i + 1 }
+    if imageAt(tokens, open) != "{" { return null }
+    val close = matching(tokens, open)
+    if close < 0 { return null }
+    return new Clause(if named { i + 1 } else { -1 }, -1, -1, open, close)
+  }
+
+  /** The index of the bracket that closes the one at `open`; -1 when none does. */
+  static def matching(tokens: List[Token], open: Int): Int {
+    var depth = 0
+    for var i: Int = open; i < tokens.size(); i++ {
+      val image = imageAt(tokens, i)
+      if image == "(" || image == "[" || image == "{" {
+        depth = depth + 1
+      } else if image == ")" || image == "]" || image == "}" {
+        depth = depth - 1
+        if depth == 0 { return i }
+      }
+    }
+    return -1
+  }
+
+  static def render(source: String, tokens: List[Token], at: Int, name: String, clause: Clause, inRecord: Boolean, labelled: Boolean): Ed? {
+    val from = startOf(source, tokens[at])
+    val openAt = startOf(source, tokens[clause.open()])
+    val closeAt = startOf(source, tokens[clause.close()])
+    if from < 0 || openAt < 0 || closeAt < 0 { return null }
+    var paramText = ""
+    if clause.paramFrom() >= 0 {
+      val a = startOf(source, tokens[clause.paramFrom()])
+      val b = startOf(source, tokens[clause.paramTo()])
+      if a < 0 || b < 0 { return null }
+      paramText = source.substring(a + 1, b)
+    }
+    val body = bodyText(source, tokens, clause.open(), clause.close(), openAt, closeAt)
+    if body == null { return null }
+    val lineStart = source.lastIndexOf('\n' as Int, from - 1) + 1
+    val before = source.substring(lineStart, from)
+    val signature = (if inRecord { "static def " } else { "def " }) + name + "(" + paramText + "): Boolean"
+    val label = inRecord && !labelled
+    var text = ""
+    if blankLine(before) {
+      // A record's predicate sits one step in from its `public:`.
+      val extra = if inRecord { "  " } else { "" }
+      val member = before + extra
+      text = (if label { "public:\n" + member } else { extra }) + signature + "\n" + member + "  ensures result\n" + member + "  " + body
+    } else {
+      text = (if label { "public: " } else { "" }) + signature + " ensures result " + body
+    }
+    val p = lineColumnOf(source, from)
+    val subject: String = tokens[at].image
+    return new Ed(from, closeAt + 1 - from, text, p.line(), p.column(), subject + " -> contract predicate `" + name + "`",
+      "`" + subject + "`", true, null, DEFAULT_REWRITTEN_AS, new ArrayList[Int]())
+  }
+
+  /** `= e` for a body of one expression, else the block with `return` before its last statement. */
+  static def bodyText(source: String, tokens: List[Token], open: Int, close: Int, openAt: Int, closeAt: Int): String? {
+    if close == open + 1 { return null }
+    val starts = statementStarts(tokens, open, close)
+    val lastIndex = starts[starts.size() - 1]
+    val first = tokens[open + 1]
+    val last = tokens[close - 1]
+    val firstAt = startOf(source, first)
+    val lastAt = startOf(source, last)
+    val lastStart = startOf(source, tokens[lastIndex])
+    if firstAt < 0 || lastAt < 0 || lastStart < 0 { return null }
+    val lastEnd = lastAt + last.image.length()
+    val bare = source.substring(openAt + 1, firstAt).isBlank() && source.substring(lastEnd, closeAt).isBlank()
+    val head = tokens[lastIndex]
+    if starts.size() == 1 && bare && head.kind != K::K_VAL && head.kind != K::K_VAR {
+      if head.kind == K::K_RETURN && lastIndex + 1 < close {
+        val n = startOf(source, tokens[lastIndex + 1])
+        if n >= 0 { return "= " + source.substring(n, lastEnd) }
+      }
+      return "= " + source.substring(firstAt, lastEnd)
+    }
+    if head.kind == K::K_RETURN { return source.substring(openAt, closeAt + 1) }
+    return source.substring(openAt, lastStart) + "return " + source.substring(lastStart, closeAt + 1)
+  }
+
+  /** The first token of each statement directly inside the block from `open` to `close`. */
+  static def statementStarts(tokens: List[Token], open: Int, close: Int): List[Int] {
+    val starts: List[Int] = new ArrayList[Int]()
+    starts.add(open + 1)
+    var depth = 0
+    var previous = tokens[open + 1]
+    for var i: Int = open + 1; i < close; i++ {
+      val token = tokens[i]
+      val image: String = token.image
+      if depth == 0 && i > open + 1 {
+        val separated = previous.image == ";" || (token.beginLine > previous.endLine && !continues(previous, token))
+        if separated && image != ";" { starts.add(i) }
+      }
+      if image == "(" || image == "[" || image == "{" {
+        depth = depth + 1
+      } else if image == ")" || image == "]" || image == "}" {
+        depth = depth - 1
+      }
+      if depth == 0 { previous = token }
+    }
+    return starts
+  }
+
+  // ---------------------------------------------------------------- ret -> yield
+
+  static val NOT_AN_EXPRESSION: List[String] = [
+    ".", "?.", "::", "=", "<-", ":", "->", ")", "]", "}", ";", ",", "++", "--",
+    "*", "/", "%", "==", "!=", "===", "!==", "<", ">", "<=", ">=", "&&", "||", "?:", "|>",
+    "+=", "-=", "*=", "/=", "%=", "as", "is", "instanceof"
+  ]
+  static val VALUE_KEYWORDS: List[String] = ["true", "false", "null", "this", "self", "super"]
+  static val CONTINUATIONS: List[String] = [".", "?.", "|>", "else", "catch", "finally"]
+  static val OPEN_ENDS: List[String] = [
+    "=", "+", "-", "*", "/", "%", "==", "!=", "===", "!==", "<", ">", "<=", ">=", "&&", "||",
+    "?:", "|>", ".", "?.", "::", "->", ",", "as", "is", "instanceof", "!"
+  ]
+  static val EXPRESSION_KEYWORDS: List[String] = ["new", "if", "select", "do", "try"]
+
+  /** Whether `token`, on a new line after `previous`, continues the same expression. */
+  static def continues(previous: Token, token: Token): Boolean =
+    CONTINUATIONS.contains(token.image) || OPEN_ENDS.contains(previous.image)
+
+  /** Every `ret` candidate, also those in the code of a string's `#{...}`, by offset. */
+  static def rets(source: String): List[Candidate] {
+    val tokens = tokensOrNone(source)
+    val all: List[Candidate] = new ArrayList[Candidate](retsInCode(source, tokens))
+    foreach token in tokens {
+      val bodies = interpolationBodies(token)
+      if !bodies.isEmpty() {
+        val offset = startOf(source, token)
+        if offset >= 0 {
+          foreach body in bodies {
+            foreach c in rets(body.text()) { all.add(new Candidate(offset + body.start() + c.offset(), c.last())) }
+          }
+        }
+      }
+    }
+    // By offset, keeping the order of equal ones.
+    val out: List[Candidate] = new ArrayList[Candidate]()
+    foreach c in all {
+      var at = out.size()
+      while at > 0 && out[at - 1].offset() > c.offset() { at = at - 1 }
+      out.add(at, c)
+    }
+    return out
+  }
+
+  static def retsInCode(source: String, tokens: List[Token]): List[Candidate] {
+    val candidates: List[Int] = new ArrayList[Int]()
+    val stack: List[Int] = new ArrayList[Int]()
+    val doTypes: HashSet[Int] = new HashSet[Int]()
+    var nextBraceIsDo = false
+    for var i: Int = 0; i < tokens.size(); i++ {
+      val token = tokens[i]
+      val image: String = token.image
+      val previous = tokenAt(tokens, i - 1)
+      val next = tokenAt(tokens, i + 1)
+      if image == "(" {
+        stack.add(PAREN)
+      } else if image == "[" {
+        if previous != null && previous.kind == K::K_DO { doTypes.add(stack.size()) }
+        stack.add(SQUARE)
+      } else if image == "{" {
+        stack.add(if nextBraceIsDo { DO_BRACE } else { BRACE })
+      } else if image == ")" || image == "]" || image == "}" {
+        if !stack.isEmpty() { pop(stack) }
+        if image == "]" && doTypes.remove(stack.size()) {
+          nextBraceIsDo = next != null && next.image == "{"
+        }
+      } else if image == "ret" && token.kind == K::ID {
+        if top(stack) == DO_BRACE && startsClause(previous) && takesOperand(next) { candidates.add(i) }
+      }
+      if image == "{" { nextBraceIsDo = false }
+    }
+    val out: List[Candidate] = new ArrayList[Candidate]()
+    foreach index in candidates {
+      val token = tokens[index]
+      val offset = offsetOf(source, token.beginLine, token.beginColumn)
+      if offset >= 0 && source.startsWith("ret", offset) { out.add(new Candidate(offset, endsDoBlock(tokens, index))) }
+    }
+    return out
+  }
+
+  /** Whether the clause the `ret` at `start` begins runs to the end of its do block. */
+  static def endsDoBlock(tokens: List[Token], start: Int): Boolean {
+    var depth = 0
+    var previous = tokens[start]
+    for var i: Int = start + 1; i < tokens.size(); i++ {
+      val token = tokens[i]
+      val image: String = token.image
+      if depth == 0 {
+        if image == "}" || image == ")" || image == "]" { return true }
+        if image == "<-" || token.kind == K::K_YIELD { return false }
+        if image == ";" {
+          if imageAt(tokens, i + 1) != "}" { return false }
+        } else if token.beginLine > previous.endLine && i > start + 1 &&
+            !CONTINUATIONS.contains(image) && !OPEN_ENDS.contains(previous.image) {
+          return false
+        } else if i > start + 1 && endsOperand(previous) && startsOperand(token) {
+          return false
+        }
+      }
+      if image == "(" || image == "[" || image == "{" {
+        depth = depth + 1
+      } else if image == ")" || image == "]" || image == "}" {
+        depth = depth - 1
+      }
+      if depth == 0 { previous = token }
+    }
+    return true
+  }
+
+  static def isOperandToken(t: Token): Boolean =
+    t.kind == K::ID || VALUE_KEYWORDS.contains(t.image) || (t.kind >= K::INTEGER && t.kind <= K::SCHEME_STRING)
+
+  static def endsOperand(t: Token): Boolean = isOperandToken(t) || t.image == ")" || t.image == "]" || t.image == "}"
+
+  static def startsOperand(t: Token): Boolean = isOperandToken(t) || EXPRESSION_KEYWORDS.contains(t.image)
+
+  static def startsClause(previous: Token?): Boolean {
+    if previous == null { return true }
+    val image: String = previous.image
+    return image == "{" || image == ";" || image == ")" || image == "]" || image == "}" ||
+      previous.kind == K::ID || VALUE_KEYWORDS.contains(image) ||
+      (previous.kind >= K::INTEGER && previous.kind <= K::SCHEME_STRING)
+  }
+
+  static def takesOperand(next: Token?): Boolean = next != null && !NOT_AN_EXPRESSION.contains(next.image)
+
+  static def inside(clauseEdits: List[Ed], offset: Int): Boolean {
+    foreach c in clauseEdits {
+      if offset >= c.offset() && offset < c.offset() + c.length() { return true }
+    }
+    return false
+  }
+
+  static def within(offset: Int, e: Ed): Boolean = offset >= e.offset() && offset < e.offset() + e.length()
+
+  static def isReported(reported: Set[String]?, line: Int, column: Int): Boolean {
+    if reported == null { return true }
+    return reported.contains(line + ":" + column)
+  }
+
+public:
+  def this { }
+
+  def migrate(source: String, declared: Set[String], reported: Set[String]?): Object {
+    val found = clauses(source)
+    val clauseEdits = found.edits()
+    val notes: List[Nt] = new ArrayList[Nt]()
+    val edits: List[Ed] = new ArrayList[Ed]()
+    foreach c in rets(source) {
+      if !inside(clauseEdits, c.offset()) {
+        val p = lineColumnOf(source, c.offset())
+        if c.last() {
+          edits.add(ed(c.offset(), 3, "yield", p.line(), p.column(), "ret -> yield", DEFAULT_SUBJECT))
+        } else {
+          notes.add(new Nt(p.line(), p.column(),
+            "this `ret` is not the last clause of its do block, so it is a call through a name " +
+              "`ret` declared elsewhere, not the old keyword; left as written"))
+        }
+      }
+    }
+    val selfEdits: List[Ed] = new ArrayList[Ed]()
+    foreach offset in selves(source) {
+      if !inside(clauseEdits, offset) {
+        val p = lineColumnOf(source, offset)
+        selfEdits.add(ed(offset, 4, "this", p.line(), p.column(), "self -> this", "`self`"))
+      }
+    }
+    // `self` -> `this` keeps every offset, so the randomInt rule reads the text with it applied.
+    val randomIntsFound = randomInts(applyEdits(source, selfEdits), declared, (l, c) -> isReported(reported, l, c))
+    val callEdits: List[Ed] = new ArrayList[Ed]()
+    foreach call in randomIntsFound.edits() {
+      if !inside(clauseEdits, call.offset()) {
+        val places: List[Int] = new ArrayList[Int](call.places())
+        foreach s in selfEdits {
+          if within(s.offset(), call) {
+            places.add(s.line())
+            places.add(s.column())
+          }
+        }
+        callEdits.add(withPlaces(call, places))
+      }
+    }
+    val all: List[Ed] = new ArrayList[Ed](edits)
+    foreach s in selfEdits {
+      var folded = false
+      foreach call in callEdits {
+        if within(s.offset(), call) { folded = true }
+      }
+      if !folded { all.add(s) }
+    }
+    all.addAll(clauseEdits)
+    all.addAll(callEdits)
+    val sorted = byOffset(all)
+    val allNotes: List[Nt] = new ArrayList[Nt](notes)
+    allNotes.addAll(found.notes())
+    allNotes.addAll(randomIntsFound.notes())
+    val scalaEdits: List[Object] = new ArrayList[Object]()
+    foreach e in sorted { scalaEdits.add(toScala(e)) }
+    val scalaNotes: List[Object] = new ArrayList[Object]()
+    foreach n in byPosition(allNotes) { scalaNotes.add(MigrationRules::note(n.line(), n.column(), n.message())) }
+    return MigrationRules::result(applyEdits(source, sorted), scalaEdits, scalaNotes)
+  }
+
+  def functionTypes(source: String, declared: Set[String]): List[Object] {
+    val out: List[Object] = new ArrayList[Object]()
+    foreach e in functionTypesIn(source, declared) { out.add(toScala(e)) }
+    return out
+  }
+
+  def declaredTypes(source: String): Set[String] {
+    val names: Set[String] = new HashSet[String]()
+    val tokens = tokensOrNone(source)
+    for var i: Int = 0; i + 1 < tokens.size(); i++ {
+      val image: String = tokens[i].image
+      if (image == "class" || image == "interface" || image == "record" || image == "enum") && tokens[i + 1].kind == K::ID {
+        names.add(tokens[i + 1].image)
+      }
+    }
+    return names
+  }
+
+  def signature(source: String): List[String] {
+    val images: List[String] = new ArrayList[String]()
+    val lexer = new OnionLexer(source)
+    var token: Token = lexer.getNextToken()
+    var going = true
+    while going {
+      val comments: List[String] = new ArrayList[String]()
+      var special: Token? = token.specialToken
+      while special != null {
+        comments.add(0, special.image)
+        special = special.specialToken
+      }
+      images.addAll(comments)
+      if token.kind != K::EOF {
+        images.add(token.image)
+        token = lexer.getNextToken()
+      } else {
+        going = false
+      }
+    }
+    return images
+  }
+}

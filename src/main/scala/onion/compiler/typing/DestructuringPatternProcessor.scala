@@ -48,6 +48,9 @@ private[typing] class DestructuringPatternProcessor(private val typing: Typing) 
           classDef
         case _ =>
           val javaRecord = typing.mapFrom(AST.TypeNode(node.location, AST.ReferenceType(name, false), false)) match {
+            // A nested Onion record (`Tok` inside its host, `Parser.Tok` outside, #3632):
+            // resolved the way a type pattern resolves it.
+            case Some(cd: ClassDefinition) if cd.isRecord => Some(cd)
             case Some(ct: ClassType) if ct.superClass != null && ct.superClass.name == "java.lang.Record" => Some(ct)
             case _ => None
           }

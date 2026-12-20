@@ -9,6 +9,11 @@ import scala.jdk.CollectionConverters.*
 import scala.reflect.ClassTag
 import java.util.{TreeSet => JTreeSet}
 
+/**
+ * The fourth typing pass: the members a declaration has twice. Written in Onion
+ * (`OnionDuplicationPass.on`, through [[DuplicationPass]]); these Scala bodies are its
+ * stand-in (`-Donion.duplicationpass=scala`) and must be changed with it.
+ */
 final class TypingDuplicationPass(private val typing: Typing, private val unitContext: TypingUnitContext) {
   private val unit = unitContext.unit
 
@@ -34,6 +39,11 @@ final class TypingDuplicationPass(private val typing: Typing, private val unitCo
     typing.kernelNodeOf[T](ast).foreach(f)
 
   def run(): Unit = {
+    val inOnion = DuplicationPass.inOnion
+    if (inOnion != null) inOnion.run(new DuplicationPassHost(typing, unitContext)) else standInRun()
+  }
+
+  private def standInRun(): Unit = {
     typing.findTopClassMapper.foreach(unitContext.currentMapper = _)
     seenGlobalVariables.clear()
     seenFunctions.clear()

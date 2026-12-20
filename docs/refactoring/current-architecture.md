@@ -67,7 +67,8 @@ its punctuation and truncation contract are observably different.
 syntax hints and the rules that have not yet earned a cohesive family boundary.
 `parser.ControlFlowSyntaxHints` owns the eight unsupported control-flow forms
 for `switch`, `when`, `match`, `default`, `elif`, `unless`, `until`, and
-`except`.
+`except`. Both are thin Scala wrappers now; the rules are written in Onion
+(`SyntaxHintRules.on`, `ControlFlowHintRules.on`).
 The classifier evaluates that family at the same position as the former inline
 branches, before declarations and the generic missing-block fallback. Both
 components return message keys and literal arguments without consulting parser

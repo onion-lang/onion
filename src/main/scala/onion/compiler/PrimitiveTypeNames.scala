@@ -16,5 +16,9 @@ package onion.compiler
  */
 private[compiler] object PrimitiveTypeNames {
 
-  val all: Seq[String] = Seq("Int", "Long", "Short", "Byte", "Char", "Float", "Double", "Boolean")
+  // The list itself is Onion source now: the syntax-hint rules own it.
+  val all: Seq[String] = {
+    import scala.jdk.CollectionConverters.*
+    onion.compiler.parser.SyntaxHintRules.primitiveTypeNames().asScala.toList
+  }
 }

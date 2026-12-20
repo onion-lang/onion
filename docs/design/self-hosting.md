@@ -12,7 +12,7 @@ compiler itself.
 | Compiler | Scala | about 72,000 lines |
 | Standard library | Java | about 14,400 lines |
 | Standard library | Onion | `Format`, `Stats`, `Hash`, `Text`, `Assert`, `OnionMath`, `Codec`, `Scalars`, `Strings`, `Rand`, `Timing`, `Resources`, `Csv`, `Regex`, `Archive`, `HttpResource`, `ContractViolation`, `Residue`, the prelude, `Fraction`, `Vec2` |
-| Compiler | Onion | the parser (`OnionFastParser.on`, about 3,950 lines); the scanner (`OnionScanner.on`, about 900 lines); `Modifier`, `StaticImportItem`, `StaticImportList`; in `toolbox`: `Inputs`, `Paths`, `Systems`, `SymbolGenerator`, and `Similarity` (the search behind "did you mean") |
+| Compiler | Onion | the parser (`OnionFastParser.on`, about 3,950 lines); the scanner (`OnionScanner.on`, about 900 lines); the syntax-error hints (`SyntaxHintRules.on` and `ControlFlowHintRules.on`, about 1,350 lines); `Modifier`, `StaticImportItem`, `StaticImportList`; in `toolbox`: `Inputs`, `Paths`, `Systems`, `SymbolGenerator`, and `Similarity` (the search behind "did you mean") |
 
 The build already has the hook this needs: it compiles `src/main/onion` with the compiler
 it has just built and ships the class files in `onion.jar`.
@@ -173,4 +173,28 @@ The handwritten parser is now `src/main/onion-late/onion/compiler/parser/OnionFa
 - A Java token's public fields, and `K::ID` constants in `select` cases.
 - A nested class in the parser's body, lambdas passed as `() -> void`, `try`/`finally`.
 - `catch e: OnionParser.Fail` for backtracking.
+
+## The syntax-error hints
+
+The rules that turn a syntax error into advice ("use `select`, not `switch`") are now
+`SyntaxHintRules.on` and `ControlFlowHintRules.on`, in `src/main/onion`. They read text
+only, so stage 0 compiles them. The Scala objects of the same job are four-line wrappers.
+
+| Check | Result |
+|---|---|
+| Same hints as the Scala rules they replaced | 3.3 million calls, no difference: every token of every `.on` file and of the hint specs' samples, against 21 expected-token lists; 98 of the 107 hints fired |
+| Stage 0 | 0.170.0 compiles both files; no warnings |
+
+**Gaps found**
+
+| # | Gap | Effect | Workaround used |
+|---|---|---|---|
+| 25 | A parameter list cannot break across lines. | `classify` takes six parameters on one line. | None needed. |
+| 26 | No tuple or multiple return. | The masking helper returned a text and a flag. | It fills a `Char[]` and returns the flag. |
+
+**What worked without a compiler change**
+
+- About 90 `static val` patterns as `re"..."` literals, with no escaping.
+- `if`/`return` chains in place of Scala's guarded `match`: one rule per `if`, in order.
+- A hint as a `List[String]` literal: `[key, m.group(1)]`.
 

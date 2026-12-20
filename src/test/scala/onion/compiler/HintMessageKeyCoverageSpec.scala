@@ -33,8 +33,8 @@ class HintMessageKeyCoverageSpec extends AnyFunSpec {
       .toSet
 
   private lazy val referencedKeys: Set[String] =
-    keysReferencedIn("src/main/scala/onion/compiler/parser/SyntaxHintClassifier.scala") ++
-      keysReferencedIn("src/main/scala/onion/compiler/parser/ControlFlowSyntaxHints.scala")
+    keysReferencedIn("src/main/onion/onion/compiler/parser/SyntaxHintRules.on") ++
+      keysReferencedIn("src/main/onion/onion/compiler/parser/ControlFlowHintRules.on")
 
   private lazy val englishKeys: Set[String] =
     hintKeysDeclaredIn("src/main/resources/errorMessage.properties")

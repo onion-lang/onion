@@ -1,0 +1,1243 @@
+module onion.compiler.parser
+
+import {
+  java.util.ArrayList
+  java.util.HashSet
+  java.util.regex.Matcher
+  java.util.regex.Pattern
+}
+
+/**
+ * Classifies common foreign-syntax mistakes without parser or locale state.
+ *
+ * Rule order is observable: several specific mistakes also match a broader
+ * fallback. Keep the priority cases covered by SyntaxHintClassifierSpec before
+ * their broader neighbors when adding a rule.
+ */
+final class SyntaxHintRules {
+
+  static val ParenthesizedTrailingLambdaHead: Pattern = re"\A\{\s*\(([^()]*)\)\s*->"
+  static val OldArrowTrailingLambdaHead: Pattern = re"\A\{\s*(?:\(?[^(){}=]*\)?)\s*=>"
+  // Text just before the offending `(` ends in `)`: a second call suffix after a call.
+  static val CallResultCall: Pattern = re"\)\s*\z"
+  // The keywords that open a declaration header (`def f(a: Int)(`, `case A(x: Int)(`).
+  static val DeclarationKeyword: Pattern = re"\b(def|case|class|record|enum|tool|interface|extension|trait)\b"
+  static val NotOperatorCondition: Pattern = re"^\s*(?:if|while|else\s+if)\s+not\b"
+  static val TypeofCondition: Pattern = re"^\s*(?:if|while|else\s+if)\s+typeof\s+([A-Za-z_][\w.]*)"
+  static val PythonStyleColonBlockHeader: Pattern = re"^\s*(if|while|else\s+if)\s+(.+?):\s*$"
+  // A Python-style `class Foo:` (or `class Foo(x: Int):`) header, where the colon
+  // terminates the whole line -- unlike the old `class Foo: Bar` extends-colon
+  // mistake below, where a superclass name follows the colon on the same line.
+  static val PythonStyleColonBlockClassHeader: Pattern = re"^\s*class\s+(.+?):\s*$"
+  static val LeadingLetDeclaration: Pattern = re"^\s*let\s+[A-Za-z_]\w*\b"
+  // A C++/C#-style `auto x = expr;` type-inferred declaration -- `auto` isn't
+  // a reserved word, so it parses as a bare identifier and the rest reads as
+  // a stray second statement, same failure mode as LeadingLetDeclaration above.
+  static val LeadingAutoDeclaration: Pattern = re"^\s*auto\s+[A-Za-z_]\w*\s*="
+  static val RustStyleMutDeclaration: Pattern = re"^\s*(val|var)\s+mut\s+([A-Za-z_]\w*)"
+  static val IfWhileLetBinding: Pattern = re"^\s*(if|while)\s+let\s+(?:[A-Za-z_]\w*\s*\(\s*([A-Za-z_]\w*)\s*\)|([A-Za-z_]\w*))\s*=\s*(.+?)\s*\{?\s*$"
+  static val GuardLetElseBinding: Pattern = re"^\s*guard\s+let\s+(?:[A-Za-z_]\w*\s*\(\s*([A-Za-z_]\w*)\s*\)|([A-Za-z_]\w*))\s*=\s*(.+?)\s*else\b.*$"
+  // A Swift-style bare `guard <condition> else { ... }` early exit, with no
+  // `let` binding -- tried only after GuardLetElseBinding above, so a `let`
+  // form is never misread as a plain condition.
+  static val GuardElseBinding: Pattern = re"^\s*guard\s+(.+?)\s*else\b.*$"
+  static val GoStyleShortVarDecl: Pattern = re"^\s*([A-Za-z_]\w*)\s*:=\s*(.+?)\s*$"
+  static val UsingResourceStatement: Pattern = re"^\s*using\s+([A-Za-z_]\w*)\s*=\s*(.+?)\s*\{?\s*$"
+  static val CSharpStyleUsingImport: Pattern = re"^\s*using\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s*;\s*$"
+  // A Java/Kotlin/C#/Go-style `package foo.bar;` (or bare Go `package main`) source-file
+  // header -- `package` isn't a reserved word, so it parses as a bare identifier and the
+  // dotted path (or the next token) reads as a stray second statement, same failure mode
+  // as CSharpStyleUsingImport above. Onion's own file-header declaration is `module`.
+  static val PackageDeclaration: Pattern = re"^\s*package\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s*;?\s*$"
+  static val PythonStyleFromImport: Pattern = re"^\s*from\s+([A-Za-z_][\w.]*)\s+import\s+(.+?)\s*;?\s*$"
+  static val DataClassDeclaration: Pattern = re"^\s*data\s+class\s+([A-Za-z_]\w*)\s*\(([^)]*)\)"
+  // A Scala-style `case class Point(x: Int, y: Int)` declaration -- unlike `data`
+  // above, `case` IS an Onion reserved word (used by `select` patterns), so this
+  // fails immediately at the `case` token itself rather than parsing as a bare
+  // identifier followed by a stray `class`.
+  static val CaseClassDeclaration: Pattern = re"^\s*case\s+class\s+([A-Za-z_]\w*)\s*\(([^)]*)\)"
+  // A Python-style `lambda x: expr` (or `lambda x, y: expr`) expression --
+  // `lambda` isn't a reserved word, so it parses as a bare identifier and the
+  // rest reads as a stray second statement with nothing connecting it back to
+  // the actual mistake. The `\s+` before the parameter list requires at least
+  // one space, which a real Onion identifier named `lambda` followed by its
+  // own type annotation (`lambda: Int`, no space before the colon) never has,
+  // so this can't misfire on that.
+  static val PythonStyleLambdaExpression: Pattern = re"\blambda\s+([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)\s*:\s*(.+?)\s*$"
+  static val RustStyleStructDeclaration: Pattern = re"^\s*struct\s+([A-Za-z_]\w*)\b"
+  static val KotlinScalaStyleObjectDeclaration: Pattern = re"^\s*object\s+([A-Za-z_]\w*)\b"
+  // A Kotlin-style `companion object { ... }` nested inside a class body -- unlike
+  // the top-level singleton `object` above, `companion` isn't a reserved word either,
+  // so it parses as a bare identifier statement with `object` reading as a stray
+  // second token, same failure mode as the other bare-leading-keyword mistakes here.
+  static val CompanionObjectDeclaration: Pattern = re"^\s*companion\s+object\b"
+  static val ValVarParamPrefix: Pattern = re"^(?:val|var)\s+"
+  static val FunDeclaration: Pattern = re"\b(?:fun|func|fn|function)\s+[A-Za-z_]\w*\s*\("
+  static val FunExtensionDeclaration: Pattern = re"\b(?:fun|func|fn|function)\s+([A-Za-z_]\w*)\.([A-Za-z_]\w*)\s*\("
+  static val ParenthesizedCatchClause: Pattern = re"\bcatch\s*\("
+  static val CStyleForLoop: Pattern = re"^\s*for\s*\("
+  static val ForEachDestructureMistake: Pattern = re"^\s*for\s*\(?\s*([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)+)\s*\)?\s*in\s+([^{]+?)\s*\{?\s*$"
+  // The whole `for (vars in coll)` clause wrapped in one outer paren pair: unlike
+  // ForEachDestructureMistake's optional parens around the vars alone, the closing
+  // paren here belongs to the wrapper, not to the collection expression, so it must
+  // be matched explicitly -- otherwise it leaks into the captured collection text
+  // (e.g. "entries)" instead of "entries").
+  static val ForEachDestructureWrappedMistake: Pattern = re"^\s*for\s*\(\s*([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)+)\s*in\s+([^{]+?)\)\s*\{?\s*$"
+  static val JavaStyleEnhancedForLoop: Pattern = re"^\s*for\s*\(\s*(?:final\s+)?([A-Za-z_][\w.\[\],\s]*\??)\s+([A-Za-z_]\w*)\s*:\s*(.+?)\s*\)\s*\{?\s*$"
+  // A JavaScript/TypeScript-style `for (const x of arr)` (or `let`/`var`, or no
+  // declarator at all) -- unlike JavaStyleEnhancedForLoop's `Type name : expr` shape,
+  // `of` isn't followed by a colon, so it never collides with that rule, but it still
+  // matches the generic CStyleForLoop fallback below (which assumes the C-style
+  // three-clause counting loop and would suggest adding semicolons that don't belong
+  // here), so this must be tried first.
+  static val JsStyleForOfLoop: Pattern = re"^\s*for\s*\(\s*(?:const|let|var)?\s*([A-Za-z_]\w*)\s+of\s+(.+?)\s*\)\s*\{?\s*$"
+  static val ForeachParenMistake: Pattern = re"\bforeach\s*\("
+  static val JavaStyleImport: Pattern = re"^\s*import\s+(?!\{)\S"
+  static val JavaStyleImportAlias: Pattern = re"^\s*([A-Za-z_$][\w$]*)\s*=\s*([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*(?:\.\*)?)\s*;?\s*$"
+  static val JavaStyleConstructor: Pattern = re"^\s*(?:public|private|protected)?\s*[A-Z][A-Za-z0-9_]*\s*\("
+  // A Java/Kotlin-style `this(...)` / `super(...)` call as a statement in a constructor
+  // body: `this`/`super` parse as the start of a member access, so the error lands on `(`.
+  static val ConstructorDelegationCall: Pattern = re"(?:^|[{;])\s*(this|super)\s*$"
+  static val JsStyleConstructorDeclaration: Pattern = re"^\s*constructor\s*\("
+  static val JavaStyleMethodDeclaration: Pattern = re"^\s*(?:public|private|protected)?\s*(?!public\b|private\b|protected\b|def\b)[A-Za-z_]\w*\s+[A-Za-z_]\w*\s*\("
+  // A Java/Kotlin/C#-style access modifier written directly before `def`, e.g.
+  // `private def foo(): Int { ... }`. Onion's `public`/`private`/`protected` are
+  // section labels (`public:` on its own line), never per-member prefixes, so each
+  // parses as the start of an access-section header, and the grammar then wants
+  // that header's `:` right where `def` sits. JavaStyleMethodDeclaration above
+  // deliberately excludes this `modifier def` shape (its own `(?!...|def\b)`
+  // lookahead), since a declaration with `def` is never the Java-style "Type
+  // name(...)" mistake it catches -- so this is the one case it never reaches.
+  static val ModifierBeforeDefDeclaration: Pattern = re"^\s*(public|private|protected)\s+def\s+([A-Za-z_]\w*)"
+  static val MissingParameterType: Pattern = re"\bdef\s+[A-Za-z_]\w*(?:\[[^\]]*\])?\s*\(\s*(?:(?:val|var)\s+)?([A-Za-z_]\w*)\s*[,)]"
+  static val JavaStyleFieldDeclaration: Pattern = re"^\s*(?:public|private|protected)?\s*([A-Z][A-Za-z0-9_]*(?:\[[^\]]*\])?\??)\s+([A-Za-z_]\w*)\s*(?:=|;|$)"
+  // `final` is itself a valid Onion modifier (for classes/methods, via `modifiers()`
+  // in the grammar), so this must require a capitalized type name right after it --
+  // that shape never appears for a legitimate `final class ...`/`final def ...`/
+  // `final override ...` (all lowercase keywords), only for the Java mistake of a
+  // `final`-qualified local variable, which Onion has no grammar production for at all.
+  static val JavaStyleFinalLocalDeclaration: Pattern = re"^\s*final\s+([A-Z][A-Za-z0-9_]*(?:\[[^\]]*\])?\??)\s+([A-Za-z_]\w*)\s*(?:=|;|$)"
+  static val JavaStyleTypeCase: Pattern = re"^\s*case\s+[a-z_]\w*\s*:\s*[A-Z][\w.\[\]]*\??\s*:"
+  static val JavaStyleGenericAngleBrackets: Pattern = re"\b([A-Z][A-Za-z0-9_]*)<([A-Za-z_][\w\s,\[\]?]*)>"
+  // A Java-style generic constructor call, e.g. `new ArrayList<String>()` or the
+  // empty-diamond `new ArrayList<>()`. Unlike JavaStyleGenericAngleBrackets above
+  // (a type-annotation position, where `<` is never valid and is itself the found
+  // token), `<` here parses as a valid less-than operator: `new ArrayList` reads as
+  // a value, then `<String>` as a comparison chain, so the real syntax error only
+  // surfaces later in the line (typically at the trailing `(` or `)`) with no token
+  // connecting it back to the angle brackets. Match on the source line directly,
+  // independent of the found token, to still catch it.
+  static val JavaStyleGenericConstructorCall: Pattern = re"\bnew\s+([A-Za-z_][\w.]*)\s*<\s*([^<>]*?)\s*>\s*\("
+  // Onion's primitive type keywords, capitalized. `void` stays lowercase in the grammar, so
+  // it is not one. `onion.compiler.PrimitiveTypeNames` (Scala) reads this list, so the
+  // "did you mean a primitive?" suggestion of name resolution uses the same names.
+  static val PRIMITIVE_TYPE_NAMES: List[String] = ["Int", "Long", "Short", "Byte", "Char", "Float", "Double", "Boolean"]
+  static val PrimitiveTypeNames: HashSet[String] = new HashSet[String](PRIMITIVE_TYPE_NAMES)
+  static val DotAfterPrimitiveTypeName: Pattern = re"\A[A-Za-z]+\s*\.\s*([A-Za-z_]\w*)"
+  static val JavaStyleRecordBody: Pattern = re"^\s*record\s+([A-Za-z_]\w*)(?:\[[^\]]*\])?\s*\{"
+  // Java's anonymous class, `new Runnable { ... }` or `new Comparator[String]() { ... }`:
+  // the constructor call parses, then its `{` cannot follow. Matched on the text before
+  // that `{`, so a `new T()` earlier in a line that later opens a block never fires.
+  // The brackets match balanced (two levels of nesting), never across `]...[`, and must
+  // hold type arguments, not an array size: `new Int[3] {` is not an anonymous class.
+  static val AnonymousClassBody: Pattern = re"\bnew\s+([A-Za-z_][\w.]*)(\[(?:[^\[\]]|\[(?:[^\[\]]|\[[^\[\]]*\])*\])*\])?\s*(?:\([^()]*\))?\s*$"
+  // One type argument: a (qualified) type name whose last segment is capitalized, with
+  // optional type arguments and `?`, or a function type. `3`, `n`, `n + 1` are sizes.
+  static val TypeArgument: Pattern = re"(?:[A-Za-z_]\w*\.)*[A-Z]\w*(?:\[.*\])?\??|.*->.*"
+
+  static def anonymousClassType(textBeforeBrace: String): String? {
+    val m = find(AnonymousClassBody, textBeforeBrace)
+    if m == null { return null }
+    val typeArguments = m.group(2)
+    if typeArguments == null { return m.group(1) }
+    // A primitive takes no type arguments: `new Int[MAX] {` is an array whatever the size.
+    if !PrimitiveTypeNames.contains(m.group(1)) &&
+        isTypeArguments(typeArguments.substring(1, typeArguments.length() - 1)) {
+      return m.group(1) + typeArguments
+    }
+    return null
+  }
+
+  static def isTypeArguments(inside: String): Boolean {
+    val parts = topLevelCommaSplit(inside)
+    foreach part: String in parts {
+      if !TypeArgument.matcher(part.trim()).matches() { return false }
+    }
+    return true
+  }
+
+  static def topLevelCommaSplit(text: String): List[String] {
+    val parts = new ArrayList[String]()
+    var depth: Int = 0
+    var start: Int = 0
+    for var i: Int = 0; i < text.length(); i++ {
+      val c = text.charAt(i)
+      if c == '[' || c == '(' {
+        depth += 1
+      } else if c == ']' || c == ')' {
+        depth -= 1
+      } else if c == ',' && depth == 0 {
+        parts.add(text.substring(start, i))
+        start = i + 1
+      }
+    }
+    parts.add(text.substring(start))
+    return parts
+  }
+  static val JavaStyleTryResource: Pattern = re"\btry\s*\(\s*([A-Z][A-Za-z0-9_]*(?:\[[^\]]*\])?\??)\s+([A-Za-z_]\w*)\s*="
+  static val JavaStyleImplements: Pattern = re"^\s*class\s+([A-Za-z_]\w*)\s*(?:\([^)]*\))?\s*(?:extends\s+[A-Za-z_][\w.\[\]]*(?:\([^)]*\))?\s*)?implements\s+([A-Za-z_][\w.\[\], ]*?)\s*\{?\s*$"
+  static val JavaStyleAnnotatedMethod: Pattern = re"\A@([A-Za-z_]\w*)\s+(?:public|private|protected)?\s*(?!public\b|private\b|protected\b)[A-Za-z_]\w*\s+[A-Za-z_]\w*\s*\("
+  // The grammar requires `[modifiers] [annotations] "def"` in that exact order --
+  // an annotation must sit immediately before `def`, after any `static`/`final`/...
+  // Writing them in the natural Java/Kotlin order (`@Ann static def foo()`) fails
+  // right at the annotation with a generic "expecting one of the modifier keywords"
+  // error that never mentions annotations at all. Distinct from JavaStyleAnnotatedMethod
+  // above, which has no `def` in its shape (a whole Java-style method with no `def`).
+  static val ModifierWord: String = "static|final|override|abstract|synchronized|volatile|internal|sealed"
+  static val AnnotationBeforeModifierMethod: Pattern = Pattern::compile(
+    "\\A@([A-Za-z_]\\w*)\\s+((?:" + ModifierWord + ")(?:\\s+(?:" + ModifierWord + "))*)\\s+def\\b")
+  static val ReservedWords: HashSet[String] = new HashSet[String]([
+    "abstract", "and", "as", "Boolean", "break", "Byte", "case", "catch", "Char", "class",
+    "const", "continue", "def", "do", "Double", "else", "enum", "extends", "extension",
+    "false", "final", "finally", "Float", "for", "foreach", "forward", "goto", "if",
+    "import", "instance", "interface", "internal", "Int", "is", "Long", "module", "new",
+    "null", "or", "override", "private", "protected", "public", "record", "return",
+    "select", "self", "Short", "static", "super", "sealed", "synchronized", "this", "throw",
+    "throws", "trait", "true", "try", "type", "Unit", "val", "var", "void", "volatile",
+    "when", "while", "yield"
+  ])
+  // `yield expr` past the start of its line (`def f(): Int { yield 1 }`,
+  // `{ x -> yield x }`), which ControlFlowSyntaxHints' line-anchored rule misses.
+  // `context` starts at `yield`. A line end, or a following `=`, `:`, `->`, `{`, `.`,
+  // closing token or infix operator (`val r = yield`, `val yield = 1`,
+  // `{ yield -> yield * 2 }`, `1 + yield + 2`, `if yield {`) means `yield` was meant
+  // as a name, which the reserved-word hint below covers; `yield -1` (no space after
+  // `-`) is still an expression. So is a following keyword unless it can start an
+  // expression (`yield as String`, `class yield extends`, `case yield when`), and so is
+  // a `yield` that a declaration names (`class yield Foo`, `class B[yield ...]`).
+  static val YieldExpression: Pattern = re"\Ayield[ \t]+(?!->|-\s|!=)[^\s=:)\],;{}.+*/%<>&|?^]"
+  static val WordAfterYield: Pattern = re"\Ayield[ \t]+([A-Za-z_]\w*)"
+  static val ExpressionKeywords: HashSet[String] = new HashSet[String]([
+    "Boolean", "Byte", "Char", "do", "Double", "false", "Float", "if", "Int", "Long", "new",
+    "null", "select", "self", "Short", "super", "this", "true", "try"
+  ])
+  static val DeclarationBeforeYield: Pattern = re"(?:\b(?:class|interface|record|enum|trait|case|def|val|var|foreach)|\w\[)\s*\z"
+  // A Python/Rust-style receiver parameter, `def greet(self)` or `def greet(self, n: Int)`.
+  // Onion has no receiver parameter: `this` is implicit, and `self` is retired (RFC #2788).
+  static val SelfReceiverParameter: Pattern = re"\bdef\s+\w+\s*(?:\[[^\]]*\])?\s*\(\s*self\s*[,)]"
+  static val NullableUnionType: Pattern = re":\s*([A-Za-z_][\w.\[\]]*)\s*\|\s*null\b"
+  static val CStyleCast: Pattern = re"\(\s*([A-Z][\w.\[\]]*\??)\s*\)\s*[A-Za-z_$(]"
+  static val InstanceofExpression: Pattern = re"\b([A-Za-z_][\w.]*(?:\([^()]*\))?)\s+instanceof\s+([A-Za-z_][\w.\[\]]*)"
+  static val PythonStyleReturnArrow: Pattern = re"\bdef\s+([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*\([^()]*\)\s*->\s*([A-Za-z_][\w.\[\]?]*)"
+  static val DanglingReturnTypeColon: Pattern = re"\bdef\s+([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*\([^()]*\)\s*:\s*$"
+  // A Rust-style `name!(...)` macro call (`println!`, `vec!`, `assert_eq!`, ...) --
+  // `!` is Onion's prefix logical-not operator, never a postfix one, so this parses
+  // the identifier as a complete statement on its own and then hits the trailing `!`
+  // where only end-of-statement is expected. Requires the `(` right after `!` so a
+  // real (if unusual) `foo ! bar` typo -- not a macro call -- doesn't misfire.
+  static val RustStyleMacroCall: Pattern = re"^\s*([A-Za-z_]\w*)!\s*\("
+  static val BareAdjacentTokens: Pattern = re"^\s*([A-Za-z_]\w*)\s+\S"
+  // `context` starts exactly at the found token, so a lone `?` found immediately
+  // followed by a second `?` is the two-token spelling of `??` -- distinguish it
+  // from the unrelated `cond ? a : b` ternary mistake below, which also matches
+  // on a bare `?` but has a differently-shaped fix (`?:`, not `if`/`else`).
+  static val NullishCoalescing: Pattern = re"\A\?\?"
+  // A TypeScript-style optional field/parameter, e.g. `name?: Type`. Onion's Elvis
+  // operator `?:` lexes as a single token, so this never reaches the parser as the
+  // separate `?` and `:` a TypeScript reader intended -- it reports the whole `?:`
+  // as the found token where a plain `:` was expected, a shape that's otherwise
+  // impossible to reach (a real Elvis expression is never followed by a bare colon).
+  // Onion attaches nullability to the type instead: `name: Type?`.
+  static val TypeScriptStyleOptionalAnnotation: Pattern = re"\b([A-Za-z_]\w*)\s*\?:\s*([A-Za-z_][\w.\[\]]*)"
+  // A homogeneous/data-carrying enum's constants need a literal `,` between them --
+  // one per line, as every other brace-delimited list in Onion allows, fails right
+  // at the next constant's name with nothing but "}" expected (enum_decl's comma-only
+  // separator, grammar/JJOnionParser.jj:1991-1999 / OnionParser.scala:1201-1206). The
+  // classifier gets no backward-looking context to confirm the previous line really
+  // was a constant, so this is scoped as tightly as the parser state allows: nothing
+  // but "}" is expected right here, and the found token looks like another constant
+  // (a bare identifier immediately followed by `(args)`).
+  static val EnumConstantMissingComma: Pattern = re"^\s*([A-Za-z_]\w*)\s*\([^()]*\)\s*$"
+  // An ADT enum's `case Name(fields)` line takes nothing after its field list, so
+  // a `{ body }`, `derive!(...)` or `from re"..."` there fails with only "}"
+  // expected (RFC #2250). Matched against the text before the error token, so on
+  // a `;`-separated line the hint names the case the clause was attached to.
+  static val EnumCaseWithClause: Pattern = re"(?:^|[;{])\s*case\s+([A-Za-z_]\w*)\s*(?:\(([^;]*)\))?\s*$"
+
+  // A record body's clauses end at a newline or a space, so `shape a = json; shape b = ...`
+  // fails at the `;`. Anchored to the end of the text before the `;`: a `shape` clause
+  // (`shape name = json` / `re"..."`).
+  static val RecordClauseBeforeSemicolon: Pattern = Pattern::compile("(?:^|[{;\\s])(?:shape\\s+[A-Za-z_]\\w*\\s*=\\s*(?:re\"[^\"]*\"|[A-Za-z_]\\w*))\\s*$")
+
+  // A statement that starts with the contract keyword `requires` or `ensures` and an operand.
+  static val ContractClauseStatement: Pattern = re"^\s*(requires|ensures)\s+\S"
+
+
+  static val EnumHeader: Pattern = re"\benum\s+([A-Za-z_]\w*)\s*"
+  static val DoBlockOpen: Pattern = re"\bdo\s*\[([^\]\n]*)\]\s*\{"
+  static val LetStatement: Pattern = re"^(?:val|var)\s+([A-Za-z_]\w*)\s*(?::[^=]*)?=\s*(.+)$"
+  static val TypeKeyword: Pattern = re"\b(class|interface|record|enum)\b"
+  static val ExpectedSeparator: Pattern = re",\s*|\s+or\s+"
+  static val NewPrefix: Pattern = re"(?:^|[^\w])(new\s+)\z"
+  static val Word: Pattern = re"\w+"
+
+  static def find(pattern: Pattern, text: String): Matcher? {
+    val m = pattern.matcher(text)
+    if m.find() { return m }
+    return null
+  }
+
+  static def has(pattern: Pattern, text: String): Boolean = pattern.matcher(text).find()
+
+  /** `text` up to its first line break. */
+  static def firstLine(text: String): String {
+    var i: Int = 0
+    while i < text.length() && text.charAt(i) != '\n' && text.charAt(i) != '\r' { i += 1 }
+    return text.substring(0, i)
+  }
+
+  /** `a, b, c` for the parameters of a `data class` or `case class`, without `val`/`var`. */
+  static def plainParameters(list: String): String {
+    val out = new StringBuilder()
+    var first: Boolean = true
+    foreach p: String in list.split(",") {
+      if !first { out.append(", ") }
+      first = false
+      out.append(ValVarParamPrefix.matcher(p.trim()).replaceFirst(""))
+    }
+    return out.toString()
+  }
+
+  static def statementExpected(expected: String): Boolean =
+    expected.contains("<EOL>") && expected.contains(";") && expected.contains("<EOF>")
+
+public:
+  /** Onion's primitive type keywords, capitalized. */
+  static def primitiveTypeNames(): List[String] = PRIMITIVE_TYPE_NAMES
+
+  /**
+   * The hint for a syntax error, or `null`. A hint is a list: its message key, then the
+   * message's arguments.
+   *
+   * `found` is the image of the offending token and `expected` the rendered expected-token
+   * list. `context` is the source from the token on, `sourceLine` its whole line,
+   * `precedingText` and `followingText` the file before and after that line.
+   */
+  static def classify(found: String, expected: String, context: String, sourceLine: String, precedingText: String, followingText: String): List[String]? {
+    val before = textBefore(context, sourceLine)
+
+    if found == "<:" { return ["error.parsing.hint.old_conforms"] }
+    // A block statement (`while c { ... }`, `if`, `foreach`, `def`) takes no `;`
+    // terminator, so `while c { ... }; next()` fails at the `;` with an
+    // expected-token list for whatever may start the next declaration. An
+    // expression ending in `}` (a trailing lambda, a map literal) does take
+    // one and never reaches here.
+    if found == ";" && has(RecordClauseBeforeSemicolon, before) {
+      return ["error.parsing.hint.semicolon_between_record_clauses"]
+    }
+    if found == ";" && before.trim().endsWith("}") { return ["error.parsing.hint.semicolon_after_block"] }
+    // A JS/TS `for (const x of arr)` fails right at `const` itself (`for (`
+    // parses as the start of a C-style clause, which never accepts `const`),
+    // so the generic const-declaration hint below would otherwise win before
+    // the sourceLine-based JsStyleForOfLoop case further down ever runs.
+    if found == "const" {
+      val forOf = find(JsStyleForOfLoop, sourceLine)
+      if forOf != null { return ["error.parsing.hint.js_style_for_of", forOf.group(1), forOf.group(2).trim()] }
+      return ["error.parsing.hint.js_style_const"]
+    }
+    if found == "$" { return ["error.parsing.hint.dollar_sigil"] }
+    // `law`/`example` parse only directly inside a record's own body (the
+    // `record_body` grammar production). Anywhere else -- a class/enum body,
+    // top level, ... -- they are ordinary identifiers that the current
+    // declaration-start production doesn't accept, so without this case
+    // `law name(...) { ... }` fell through to the unrelated Java-style-method
+    // fallback below (it has the same `Type name(...)` shape) and a bare
+    // `example { ... }` got no hint at all.
+    if found == "law" || found == "example" {
+      return ["error.parsing.hint.law_example_outside_record", found]
+    }
+    if found == "requires" || found == "ensures" {
+      // `requires e` / `ensures e` written as a class member (#2605 item 7): both are clauses
+      // of a method signature, so the class body's member list fails at the keyword itself.
+      // A condition on the object's state is an `invariant`, which a class body does take.
+      if expected.contains("\"def\"") { return ["error.parsing.hint.contract_clause_in_class_body", found] }
+      // The same clause as a record or enum member: those bodies hold access sections (and, in
+      // a record, `invariant`/`shape`), whose starts are all soft keywords, so the only expected
+      // token left is `}`. Methods there live under a section, which the example shows.
+      // An interface body expects only `}` there too, but takes no `public:` section and no
+      // method body, so the hint is given only once the enclosing body is a record or enum.
+      if expected.trim() == "\"}\"" {
+        val keyword = enclosingTypeKeyword(precedingText + before)
+        if keyword != null && (keyword == "record" || keyword == "enum") {
+          return ["error.parsing.hint.contract_clause_in_type_body", found]
+        }
+      }
+    }
+    if found == "instanceof" {
+      val test = find(InstanceofExpression, sourceLine)
+      if test != null { return ["error.parsing.hint.instanceof_not_supported", test.group(1), test.group(2)] }
+    }
+    if found == "public" || found == "private" || found == "protected" {
+      // A Java/C#/Kotlin-style access modifier written before a type declaration
+      // (`public class Foo`, `private record Point(...)`, ...). None of the three
+      // words are reserved (they only mean something after `:` inside a class body),
+      // so each parses as a bare leading token with the declaration keyword landing
+      // in the same "expecting class/record/..." token set this fires from -- keep
+      // this ahead of the generic reserved-word-as-identifier case below, which
+      // never applies here since a declaration keyword isn't `<ID>`.
+      if expected.contains("\"class\"") { return ["error.parsing.hint.access_modifier_before_declaration", found] }
+      // An `extension`/`instance` body is a flat list of `def` members
+      // (extension_decl/instance_decl: `([modifiers()] method_decl(mset))*`), unlike a
+      // class/record/enum body, which always has an `access_section()` alternative the
+      // parser falls back to instead of ever reaching this error. So whenever `expected`
+      // lands on exactly `def` for one of these three words, we're inside one of those
+      // two flat bodies -- never a class/record/enum, which never fails this way.
+      if expected.contains("\"def\"") { return ["error.parsing.hint.extension_instance_no_access_section", found] }
+    }
+    if found == "self" && has(SelfReceiverParameter, sourceLine) {
+      return ["error.parsing.hint.self_receiver_parameter"]
+    }
+    val implementing = find(JavaStyleImplements, sourceLine)
+    if implementing != null {
+      return ["error.parsing.hint.java_style_implements", implementing.group(1), implementing.group(2).trim()]
+    }
+    if found.startsWith("@") {
+      val misplaced = find(AnnotationBeforeModifierMethod, context)
+      if misplaced != null {
+        return ["error.parsing.hint.annotation_before_modifier", misplaced.group(1), misplaced.group(2).trim()]
+      }
+      val annotated = find(JavaStyleAnnotatedMethod, context)
+      if annotated != null { return ["error.parsing.hint.java_style_annotated_method", annotated.group(1)] }
+    }
+    if found == ":" && has(JavaStyleTypeCase, sourceLine) { return ["error.parsing.hint.case_type_colon"] }
+    if found == "<" {
+      val generic = find(JavaStyleGenericAngleBrackets, sourceLine)
+      if generic != null { return ["error.parsing.hint.java_style_generics", generic.group(1), generic.group(2).trim()] }
+    }
+    val genericNew = find(JavaStyleGenericConstructorCall, sourceLine)
+    if genericNew != null {
+      val className = genericNew.group(1)
+      val typeArgs = genericNew.group(2).trim()
+      if typeArgs.isEmpty() { return ["error.parsing.hint.java_style_diamond_operator", className] }
+      return ["error.parsing.hint.java_style_generic_constructor_call", className, typeArgs]
+    }
+    if found == ":" && expected.contains("extends") {
+      // A Python-style `class Foo:` header also lands here (the parser wants
+      // `extends`/`{` right where the trailing `:` sits), but it's a missing-brace
+      // mistake, not the old colon-extends syntax -- keep it ahead of that case.
+      val header = find(PythonStyleColonBlockClassHeader, sourceLine)
+      if header != null { return ["error.parsing.hint.python_style_colon_block", "class", header.group(1).trim()] }
+      return ["error.parsing.hint.old_extends"]
+    }
+    // `def this(cap: Int): super(16, 0.75f, true)`: the header may only delegate to `this(...)` (#2515).
+    if (found == "(" || found == "super") && expected.contains("\"this\"") && !expected.contains("<ID>") {
+      return ["error.parsing.hint.old_super_init"]
+    }
+    if found == "(" {
+      val delegation = find(ConstructorDelegationCall, before)
+      if delegation != null && delegation.group(1) == "this" {
+        return ["error.parsing.hint.constructor_body_this_call"]
+      }
+      if delegation != null && delegation.group(1) == "super" {
+        return ["error.parsing.hint.constructor_body_super_call"]
+      }
+      if expected.contains("<ID>") && has(ParenthesizedCatchClause, sourceLine) {
+        return ["error.parsing.hint.catch_parens"]
+      }
+    }
+    // Specific foreach syntax must win over the generic removed `for ... in` form.
+    if found == "in" {
+      if has(ForeachParenMistake, sourceLine) { return ["error.parsing.hint.foreach_parens"] }
+      return ["error.parsing.hint.old_for_in"]
+    }
+    // Keep this family before declarations and the generic missing-block fallback.
+    val controlFlowHint = ControlFlowHintRules::classify(found, sourceLine)
+    if controlFlowHint != null { return controlFlowHint }
+    if has(LeadingLetDeclaration, sourceLine) { return ["error.parsing.hint.js_style_let"] }
+    if has(LeadingAutoDeclaration, sourceLine) { return ["error.parsing.hint.cpp_style_auto"] }
+    val mutDecl = find(RustStyleMutDeclaration, sourceLine)
+    if mutDecl != null { return ["error.parsing.hint.rust_style_mut", mutDecl.group(1), mutDecl.group(2)] }
+    val dataClass = find(DataClassDeclaration, sourceLine)
+    if dataClass != null {
+      return ["error.parsing.hint.data_class_declaration", dataClass.group(1), plainParameters(dataClass.group(2))]
+    }
+    if found == "case" {
+      val caseClass = find(CaseClassDeclaration, sourceLine)
+      if caseClass != null {
+        return ["error.parsing.hint.case_class_declaration", caseClass.group(1), plainParameters(caseClass.group(2))]
+      }
+    }
+    val pythonLambda = find(PythonStyleLambdaExpression, sourceLine)
+    if pythonLambda != null {
+      return ["error.parsing.hint.python_style_lambda", pythonLambda.group(1).trim(), pythonLambda.group(2).trim()]
+    }
+    val struct = find(RustStyleStructDeclaration, sourceLine)
+    if struct != null { return ["error.parsing.hint.struct_declaration", struct.group(1)] }
+    val singleton = find(KotlinScalaStyleObjectDeclaration, sourceLine)
+    if singleton != null { return ["error.parsing.hint.object_declaration", singleton.group(1)] }
+    if has(CompanionObjectDeclaration, sourceLine) { return ["error.parsing.hint.companion_object_declaration"] }
+    val shortVar = find(GoStyleShortVarDecl, sourceLine)
+    if shortVar != null {
+      return ["error.parsing.hint.go_style_short_var_decl", shortVar.group(1), shortVar.group(2).trim()]
+    }
+    val usingResource = find(UsingResourceStatement, sourceLine)
+    if usingResource != null {
+      return ["error.parsing.hint.using_resource_statement", usingResource.group(1), usingResource.group(2).trim()]
+    }
+    val usingImport = find(CSharpStyleUsingImport, sourceLine)
+    if usingImport != null { return ["error.parsing.hint.csharp_style_using_import", usingImport.group(1)] }
+    val packageDecl = find(PackageDeclaration, sourceLine)
+    if packageDecl != null { return ["error.parsing.hint.package_declaration", packageDecl.group(1)] }
+    val fromImport = find(PythonStyleFromImport, sourceLine)
+    if fromImport != null {
+      val source = fromImport.group(1)
+      val names = fromImport.group(2)
+      val imports = new StringBuilder()
+      foreach raw: String in names.split(",") {
+        val n = raw.trim()
+        if !n.isEmpty() {
+          if imports.length() > 0 { imports.append("; ") }
+          imports.append(source).append(".").append(n)
+        }
+      }
+      return ["error.parsing.hint.python_style_from_import", imports.toString(), source, names]
+    }
+    // Also resembles `Int.member`; extension-declaration advice is more useful.
+    val funExtension = find(FunExtensionDeclaration, sourceLine)
+    if funExtension != null {
+      return ["error.parsing.hint.fun_extension_declaration", funExtension.group(1), funExtension.group(2)]
+    }
+    if has(FunDeclaration, sourceLine) { return ["error.parsing.hint.fun_declaration"] }
+    if PrimitiveTypeNames.contains(found) {
+      val member = find(DotAfterPrimitiveTypeName, context)
+      if member != null { return ["error.parsing.hint.primitive_dot_static", found, member.group(1)] }
+    }
+    // The parenthesized form also matches CStyleForLoop, so keep this first.
+    // Try the whole-clause-wrapped form first: ForEachDestructureMistake's optional
+    // parens around the vars alone would otherwise also match it, but leak the
+    // wrapper's closing paren into the collection capture (see its comment above).
+    val wrappedDestructure = find(ForEachDestructureWrappedMistake, sourceLine)
+    if wrappedDestructure != null {
+      return ["error.parsing.hint.for_each_destructure", wrappedDestructure.group(1), wrappedDestructure.group(2).trim()]
+    }
+    val destructure = find(ForEachDestructureMistake, sourceLine)
+    if destructure != null {
+      return ["error.parsing.hint.for_each_destructure", destructure.group(1), destructure.group(2).trim()]
+    }
+    // A Java enhanced-for (`for (Type name : expr)`) also matches CStyleForLoop, so keep this first.
+    val enhancedFor = find(JavaStyleEnhancedForLoop, sourceLine)
+    if enhancedFor != null {
+      return ["error.parsing.hint.java_style_enhanced_for", enhancedFor.group(2), enhancedFor.group(1).trim(), enhancedFor.group(3).trim()]
+    }
+    // A JS/TS `for (const x of arr)` also matches CStyleForLoop, so keep this first.
+    val forOfLoop = find(JsStyleForOfLoop, sourceLine)
+    if forOfLoop != null { return ["error.parsing.hint.js_style_for_of", forOfLoop.group(1), forOfLoop.group(2).trim()] }
+    if has(CStyleForLoop, sourceLine) { return ["error.parsing.hint.c_style_for"] }
+    if has(JavaStyleImport, sourceLine) { return ["error.parsing.hint.java_style_import"] }
+    if found == "=" && expected == "\".\"" {
+      val alias = find(JavaStyleImportAlias, sourceLine)
+      if alias != null { return ["error.parsing.hint.java_style_import_alias", alias.group(2), alias.group(1)] }
+    }
+    if found == "def" && expected == "\":\"" {
+      val modified = find(ModifierBeforeDefDeclaration, sourceLine)
+      if modified != null { return ["error.parsing.hint.modifier_before_def", modified.group(1), modified.group(2)] }
+    }
+    val memberExpected = expected == "\":\"" || expected.contains("\"def\"")
+    if memberExpected && has(JavaStyleMethodDeclaration, sourceLine) { return ["error.parsing.hint.java_style_method"] }
+    if found == "constructor" && expected.contains("\"def\"") && has(JsStyleConstructorDeclaration, sourceLine) {
+      return ["error.parsing.hint.js_style_constructor"]
+    }
+    if memberExpected && has(JavaStyleConstructor, sourceLine) { return ["error.parsing.hint.java_style_constructor"] }
+    if (found == ")" || found == ",") && expected == "\":\"" {
+      val untyped = find(MissingParameterType, sourceLine)
+      if untyped != null { return ["error.parsing.hint.missing_parameter_type", untyped.group(1)] }
+    }
+    val finalLocal = find(JavaStyleFinalLocalDeclaration, sourceLine)
+    if finalLocal != null { return ["error.parsing.hint.java_style_final_local", finalLocal.group(1), finalLocal.group(2)] }
+    val javaField = find(JavaStyleFieldDeclaration, sourceLine)
+    if javaField != null { return ["error.parsing.hint.java_style_field", javaField.group(1), javaField.group(2)] }
+    if found == "{" && expected.contains("\"(\"") {
+      val recordBody = find(JavaStyleRecordBody, sourceLine)
+      if recordBody != null { return ["error.parsing.hint.java_style_record_body", recordBody.group(1)] }
+    }
+    if found == "{" {
+      val typeName = anonymousClassType(before)
+      if typeName != null {
+        return ["error.parsing.hint.anonymous_class", typeName, simpleTypeName(typeName) + "Impl"]
+      }
+    }
+    if found == "(" && expected.contains("{") {
+      val resource = find(JavaStyleTryResource, sourceLine)
+      if resource != null { return ["error.parsing.hint.java_style_try_resource", resource.group(1), resource.group(2)] }
+    }
+    if found == "|" {
+      val union = find(NullableUnionType, sourceLine)
+      if union != null { return ["error.parsing.hint.nullable_union_type", union.group(1)] }
+    }
+    val cast = find(CStyleCast, sourceLine)
+    if cast != null { return ["error.parsing.hint.c_style_cast", cast.group(1)] }
+    if found == "->" {
+      val arrow = find(PythonStyleReturnArrow, sourceLine)
+      if arrow != null { return ["error.parsing.hint.python_style_return_arrow", arrow.group(1), arrow.group(2)] }
+    }
+    if found == "\n" || found == "\r\n" || found == "\r" {
+      val dangling = find(DanglingReturnTypeColon, sourceLine)
+      if dangling != null { return ["error.parsing.hint.dangling_return_type_colon", dangling.group(1)] }
+    }
+    if found == "?:" && expected == "\":\"" {
+      val optional = find(TypeScriptStyleOptionalAnnotation, sourceLine)
+      if optional != null {
+        return ["error.parsing.hint.typescript_style_optional_annotation", optional.group(1), optional.group(2)]
+      }
+    }
+    if found == "?" && has(NullishCoalescing, context) { return ["error.parsing.hint.nullish_coalescing"] }
+    if (found == "{" || found == "derive" || found == "from") && expected == "\"}\"" {
+      val enumCase = find(EnumCaseWithClause, before)
+      if enumCase != null { return enumCaseBodyHint(enumCase, precedingText + before) }
+    }
+    if expected == "\"}\"" {
+      val constant = find(EnumConstantMissingComma, sourceLine)
+      if constant != null { return ["error.parsing.hint.enum_constant_missing_comma", constant.group(1)] }
+    }
+    if found == "?" {
+      // Onion has no grouped type `(T)` -- type_impl()'s `(` branch always reads a
+      // function-type parameter list and then requires `->`, so a `?` placed right
+      // after that closing paren (trying to nullable-mark the whole parenthesized
+      // type, e.g. `(String)?` or `((Int) -> Int)?`) lands exactly here, with
+      // nothing else in play. Catch it ahead of the ternary fallback, which
+      // would otherwise misdiagnose it as a `cond ? a : b` mistake.
+      if expected == "\"->\"" { return ["error.parsing.hint.nullable_grouped_type"] }
+      return ["error.parsing.hint.ternary"]
+    }
+    if found == "else" { return ["error.parsing.hint.dangling_else"] }
+    // The parentheses rule below recognizes only the current `->` arrow.
+    if found == "{" && has(OldArrowTrailingLambdaHead, context) { return ["error.parsing.hint.old_trailing_arrow"] }
+    // A standalone (non-trailing) lambda with the old `=>` arrow: `found` lands on
+    // the `=` and `context` (which starts exactly there) sees the rest, `=> ...`.
+    // A map/array literal's Ruby-style `key => value` mistake hits the same token,
+    // but the parser still wants `:` there, so let that reading win instead.
+    if found == "=" && context.startsWith("=>") && !expected.contains("\":\"") {
+      return ["error.parsing.hint.old_lambda_arrow"]
+    }
+    if found == "{" {
+      val lambdaHead = find(ParenthesizedTrailingLambdaHead, context)
+      if lambdaHead != null { return ["error.parsing.hint.trailing_lambda_parens", lambdaHead.group(1).trim()] }
+    }
+    // A compilation unit has one `import { ... }` block; a second one is rejected at
+    // the `import` keyword, which the generic reserved-word rule below would
+    // misread as an identifier slot.
+    if found == "import" && sourceLine.trim().startsWith("import") {
+      return ["error.parsing.hint.duplicate_import_block"]
+    }
+    if found == "val" || found == "var" {
+      val monad = enclosingDoBlockMonad(precedingText + before)
+      if monad != null { return doBlockLetHint(monad, context) }
+    }
+    if found == "yield" && has(YieldExpression, context) && !yieldNamed(expected, context, before) {
+      return ["error.parsing.hint.yield_not_supported"]
+    }
+    if ReservedWords.contains(found) && (expected.contains("<ID>") || expected.contains("<QUOTED_ID>")) {
+      return ["error.parsing.hint.reserved_word_identifier", found]
+    }
+    val blockExpected = expected.contains("{")
+    if blockExpected && has(NotOperatorCondition, sourceLine) { return ["error.parsing.hint.not_operator"] }
+    if blockExpected {
+      val typeofTest = find(TypeofCondition, sourceLine)
+      if typeofTest != null { return ["error.parsing.hint.typeof_not_supported", typeofTest.group(1)] }
+      // A Rust-Option-style `if let Some(x) = ...` pattern also matches the
+      // plain-identifier alternative below it, so keep this ahead of the
+      // generic block-expected fallback.
+      val letBinding = find(IfWhileLetBinding, sourceLine)
+      if letBinding != null {
+        val bound = letBinding.group(2)
+        val name = if bound != null { bound } else { letBinding.group(3) }
+        return ["error.parsing.hint.if_let_binding", letBinding.group(1), name, letBinding.group(4).trim()]
+      }
+    }
+    // A Python-style `if cond:` / `while cond:` header also matches the generic
+    // block-expected fallback below, so keep this ahead of it.
+    if found == ":" && blockExpected {
+      val colonBlock = find(PythonStyleColonBlockHeader, sourceLine)
+      if colonBlock != null {
+        return ["error.parsing.hint.python_style_colon_block", colonBlock.group(1), colonBlock.group(2).trim()]
+      }
+    }
+    // `mk()()`: a call's result cannot be called in the same expression. It sits below every
+    // source-line rule, so `switch (x)(1)`, `unless (x)(...)` keep their own hints; and it is
+    // not given where a block is expected (`if (c) (`), for a C-style cast (`(String)(o)`),
+    // where the line starts with a bare call missing its parentheses (`print (x) (y)` keeps
+    // `missing_call_parens`) or inside a declaration header (#2789's rule). The hint quotes
+    // the first call as written (`obj.f()`, `adder(1)`) and carries the second call's
+    // arguments. A header that wraps onto earlier lines is still a header; the `val` it
+    // suggests is named with a name the file does not use, so typing the advice in never
+    // calls an existing method instead. Every scan reads the text with literals and comments
+    // masked (`maskLiterals`), so no bracket or keyword inside one is ever counted.
+    if found == "(" && !blockExpected && !has(CStyleCast, sourceLine) && !missingCallParens(expected, sourceLine) {
+      val maskedBefore = maskedLineBefore(precedingText, before)
+      if has(CallResultCall, maskedBefore) && !inDeclarationHeader(statementBefore(precedingText, before)) {
+        val args = callResultArguments(context)
+        val name = unusedBindingName(precedingText + sourceLine + followingText)
+        val firstCall = callResultFirstCall(before, maskedBefore)
+        if firstCall == null { return ["error.parsing.hint.call_result_call_unnamed", args, name] }
+        val call = if firstCall.contains("?.") { "?.call" } else { ".call" }
+        return ["error.parsing.hint.call_result_call", firstCall, args, name, call]
+      }
+    }
+    if blockExpected && !expected.contains(";") && !expected.contains("<EOL>") && !expected.contains("<EOF>") {
+      return ["error.parsing.hint.block_expected"]
+    }
+    if statementExpected(expected) {
+      // A Swift-style `guard let x = expr else { ... }` early exit reads as a bare
+      // `guard` statement followed by a stray `let`, which also matches the generic
+      // missing-call-parens fallback below -- keep this ahead of it.
+      val guardLet = find(GuardLetElseBinding, sourceLine)
+      if guardLet != null {
+        val bound = guardLet.group(1)
+        val name = if bound != null { bound } else { guardLet.group(2) }
+        return ["error.parsing.hint.guard_let_else", name, guardLet.group(3).trim()]
+      }
+      // A Swift-style bare `guard <condition> else { ... }` early exit (no
+      // `let` binding) reads the same way.
+      val guardElse = find(GuardElseBinding, sourceLine)
+      if guardElse != null { return ["error.parsing.hint.guard_else", guardElse.group(1).trim()] }
+      // A Rust-style `name!(...)` macro call -- keep this ahead of the generic
+      // bare-adjacent-tokens fallback below, which would otherwise misread the `!`
+      // as an unrelated second statement with no diagnostic naming the actual mistake.
+      if found == "!" {
+        val macroCall = find(RustStyleMacroCall, sourceLine)
+        if macroCall != null { return ["error.parsing.hint.rust_style_macro_call", macroCall.group(1)] }
+      }
+      // `requires e` / `ensures e` as a statement in a body: the clauses belong after the
+      // signature, so the generic call-parentheses hint below would send the user the wrong way.
+      val clause = find(ContractClauseStatement, sourceLine)
+      if clause != null { return ["error.parsing.hint.contract_clause_in_body", clause.group(1)] }
+    }
+    // A complete statement was expected right where a second bare token follows its
+    // leading identifier with nothing in between -- most often a call whose arguments
+    // were written without parentheses (a Python 2 `print "x"` or Ruby `puts x` habit).
+    if missingCallParens(expected, sourceLine) {
+      val bare = find(BareAdjacentTokens, sourceLine)
+      if bare != null { return ["error.parsing.hint.missing_call_parens", bare.group(1)] }
+    }
+    return null
+  }
+
+private:
+  /** `Impl`'s base name for `new a.b.Foo[T] {`: the last segment before any `[`. */
+  static def simpleTypeName(typeName: String): String {
+    val bracket = typeName.indexOf("[")
+    var name: String = if bracket < 0 { typeName } else { typeName.substring(0, bracket) }
+    while name.endsWith(".") { name = name.substring(0, name.length() - 1) }
+    return name.substring(name.lastIndexOf(".") + 1)
+  }
+
+  static def enumCaseBodyHint(enumCase: Matcher, text: String): List[String] {
+    var enumName: String = "<enum>"
+    var typeParams: List[String] = new ArrayList[String]()
+    val header = lastEnumHeader(text)
+    if header != null {
+      enumName = header.group(1)
+      typeParams = enumTypeParameters(text, header.end())
+    }
+    var recordParams: String = ""
+    var enumRef: String = enumName
+    if !typeParams.isEmpty() {
+      val declared = new StringBuilder("[")
+      val names = new StringBuilder(enumName).append("[")
+      var first: Boolean = true
+      foreach param: String in typeParams {
+        if !first {
+          declared.append(", ")
+          names.append(", ")
+        }
+        first = false
+        declared.append(param)
+        var end: Int = 0
+        while end < param.length() && (Character::isLetterOrDigit(param.charAt(end)) || param.charAt(end) == '_') { end += 1 }
+        names.append(param.substring(0, end))
+      }
+      recordParams = declared.append("]").toString()
+      enumRef = names.append("]").toString()
+    }
+    val fields = enumCase.group(2)
+    return ["error.parsing.hint.enum_case_body", enumCase.group(1), if fields == null { "" } else { fields.trim() }, recordParams, enumRef]
+  }
+
+  // Where no expression can start, `yield` cannot begin `yield expr` whatever follows
+  // it: a name slot (`k.yield ()`, `import { java.util.yield (x) }`) or a lone `)`
+  // (`def f(yield x: Int)`). Every expression start admits a literal, so `<INTEGER>`
+  // in the expected set marks one.
+  static def yieldNamed(expected: String, context: String, before: String): Boolean {
+    var literalExpected: Boolean = false
+    foreach token: String in ExpectedSeparator.split(expected) {
+      if token == "<INTEGER>" { literalExpected = true }
+    }
+    if !literalExpected { return true }
+    val word = find(WordAfterYield, context)
+    if word != null && ReservedWords.contains(word.group(1)) && !ExpressionKeywords.contains(word.group(1)) {
+      return true
+    }
+    return has(DeclarationBeforeYield, before)
+  }
+
+  // The `M` of `do[M] {` when the innermost unclosed `{` before the error opens that block.
+  static def enclosingDoBlockMonad(text: String): String? {
+    val m = DoBlockOpen.matcher(text)
+    var monad: String = ""
+    var end: Int = -1
+    while m.find() {
+      monad = m.group(1)
+      end = m.end()
+    }
+    if end < 0 { return null }
+    var depth: Int = 1
+    for var i: Int = end; i < text.length(); i++ {
+      val c = text.charAt(i)
+      if c == '{' { depth += 1 } else if c == '}' { depth -= 1 }
+    }
+    if depth != 1 { return null }
+    return monad.trim()
+  }
+
+  // `text` without `//` and `/* */` comments (an unterminated `/*` runs to the end);
+  // a comment marker inside a string literal is text, not a comment (#2669).
+  static def stripComments(text: String): String {
+    val out = new StringBuilder()
+    var i: Int = 0
+    var quote: Char = ' '
+    while i < text.length() {
+      val c = text.charAt(i)
+      val following: Char = if i + 1 < text.length() { text.charAt(i + 1) } else { ' ' }
+      if quote != ' ' {
+        out.append(c)
+        if c == '\\' && i + 1 < text.length() {
+          out.append(following)
+          i += 1
+        } else if c == quote {
+          quote = ' '
+        }
+        i += 1
+      } else if c == '"' || c == '\'' {
+        quote = c
+        out.append(c)
+        i += 1
+      } else if c == '/' && following == '/' {
+        i = text.length()
+      } else if c == '/' && following == '*' {
+        val end = text.indexOf("*/", i + 2)
+        i = if end < 0 { text.length() } else { end + 2 }
+        out.append(' ')
+      } else {
+        out.append(c)
+        i += 1
+      }
+    }
+    return out.toString()
+  }
+
+  // A `val y = e` in a do block (#2465). Computing `e` inside the `yield` works for every
+  // monad; a bind form is named only for the monads whose unit infers there (`Option::some`,
+  // `Future::successful`, a one-element list). `Result::successful(e)` cannot pin the error
+  // type, so `do[Result]` and a user monad get the `yield` advice alone.
+  static def doBlockLetHint(monad: String, context: String): List[String] {
+    var end: Int = 0
+    while end < context.length() && context.charAt(end) != ';' && context.charAt(end) != '\n' &&
+        context.charAt(end) != '\r' && context.charAt(end) != '}' {
+      end += 1
+    }
+    val statement = stripComments(context.substring(0, end)).trim()
+    var name: String = "y"
+    var expr: String = "expr"
+    val let = LetStatement.matcher(statement)
+    if let.matches() {
+      name = let.group(1)
+      expr = let.group(2).trim()
+    }
+    val simple = monad.substring(monad.lastIndexOf(".") + 1)
+    if simple == "Option" { return ["error.parsing.hint.do_block_let", monad, name + " <- " + monad + "::some(" + expr + ")"] }
+    if simple == "Future" { return ["error.parsing.hint.do_block_let", monad, name + " <- " + monad + "::successful(" + expr + ")"] }
+    if simple == "List" { return ["error.parsing.hint.do_block_let", monad, name + " <- [" + expr + "]"] }
+    return ["error.parsing.hint.do_block_let_yield", monad]
+  }
+
+  /** The last `enum Name` header in `text`, which for a `case` line is the enum it belongs to. */
+  static def lastEnumHeader(text: String): Matcher? {
+    val m = EnumHeader.matcher(text)
+    var start: Int = -1
+    while m.find() { start = m.start() }
+    if start < 0 { return null }
+    val last = EnumHeader.matcher(text)
+    last.find(start)
+    return last
+  }
+
+  /**
+   * The type parameters (each with its bound, as written) of the enum header that ends at
+   * `from`. The list is split at top-level commas, so `[K, V extends Comparable[V]]`
+   * gives `K` and `V extends Comparable[V]`.
+   */
+  static def enumTypeParameters(text: String, from: Int): List[String] {
+    val parts = new ArrayList[String]()
+    if from >= text.length() || text.charAt(from) != '[' { return parts }
+    val current = new StringBuilder()
+    var depth: Int = 0
+    var i: Int = from
+    var closed: Boolean = false
+    while i < text.length() && !closed {
+      val c = text.charAt(i)
+      if c == '[' {
+        if depth > 0 { current.append(c) }
+        depth += 1
+      } else if c == ']' {
+        depth -= 1
+        if depth == 0 { closed = true } else { current.append(c) }
+      } else if c == ',' && depth == 1 {
+        parts.add(current.toString().trim())
+        current.setLength(0)
+      } else {
+        current.append(c)
+      }
+      i += 1
+    }
+    val named = new ArrayList[String]()
+    if !closed { return named }
+    parts.add(current.toString().trim())
+    foreach part: String in parts {
+      if !part.isEmpty() { named.add(part) }
+    }
+    return named
+  }
+
+  /** The keyword (`class`, `interface`, `record`, `enum`) declaring the innermost unclosed brace
+   * in `text`, if that brace opens a type body; braces in strings or comments are not skipped. */
+  static def enclosingTypeKeyword(text: String): String? {
+    var depth: Int = 0
+    var i: Int = text.length() - 1
+    var open: Int = -1
+    while i >= 0 && open < 0 {
+      val c = text.charAt(i)
+      if c == '}' {
+        depth += 1
+      } else if c == '{' {
+        if depth == 0 { open = i } else { depth -= 1 }
+      }
+      i -= 1
+    }
+    if open < 0 { return null }
+    // The header runs back from the brace to the previous `{`, `}` or `;`.
+    var start: Int = open
+    while start > 0 && text.charAt(start - 1) != '{' && text.charAt(start - 1) != '}' && text.charAt(start - 1) != ';' {
+      start -= 1
+    }
+    val m = TypeKeyword.matcher(text.substring(start, open))
+    var keyword: String? = null
+    while m.find() { keyword = m.group(1) }
+    return keyword
+  }
+
+  // The generic `missing_call_parens` fallback applies: a complete statement was expected
+  // right where a second bare token follows the line's leading identifier.
+  static def missingCallParens(expected: String, sourceLine: String): Boolean {
+    if !statementExpected(expected) { return false }
+    val bare = find(BareAdjacentTokens, sourceLine)
+    return bare != null && !ReservedWords.contains(bare.group(1))
+  }
+
+  // `s` with the inside of every string literal (`"…"`, `"""…"""`), char literal (`'…'`) and
+  // comment (`//…`, `/*…*/`) replaced by spaces, keeping its length and line breaks. The
+  // call-result scans read only this text, so a bracket, quote or keyword inside a literal or
+  // comment is never counted (#2789's rule); the hint quotes the original text at the same
+  // offsets. A literal or comment still open at the end masks to the end.
+  static def maskLiterals(s: String): String {
+    val out = s.toCharArray()
+    maskInto(s, out)
+    return new String(out)
+  }
+
+  static def blank(out: Char[], k: Int): void {
+    if k < out.length && out[k] != '\n' && out[k] != '\r' { out[k] = ' ' }
+  }
+
+  // After `#{` at `from`: the index after the interpolation's closing `}` on this line, or -1.
+  static def interpolationEnd(s: String, from: Int): Int {
+    var j: Int = from
+    var depth: Int = 0
+    while j < s.length() {
+      val c = s.charAt(j)
+      if c == '}' {
+        if depth == 0 { return j + 1 }
+        depth -= 1
+        j += 1
+      } else if c == '{' {
+        depth += 1
+        j += 1
+      } else if c == '"' {
+        j += 1
+        while j < s.length() && s.charAt(j) != '"' {
+          if s.charAt(j) == '\n' || s.charAt(j) == '\r' { return -1 }
+          j += (if s.charAt(j) == '\\' { 2 } else { 1 })
+        }
+        if j >= s.length() { return -1 }
+        j += 1
+      } else if c == '\n' || c == '\r' {
+        return -1
+      } else {
+        j += 1
+      }
+    }
+    return -1
+  }
+
+  // Masks `s` into `out` (`maskLiterals`), and tells whether a literal or comment is still
+  // open at the end of `s`. A `"…"` string's `#{…}` interpolation is read the way the lexer
+  // reads it: its body is code, so a nested string literal inside it (`"#{g("(x")}"`) does
+  // not end the outer string. The whole interpolation is masked with the string that holds it.
+  static def maskInto(s: String, out: Char[]): Boolean {
+    var open: Boolean = false
+    var i: Int = 0
+    while i < s.length() {
+      val c = s.charAt(i)
+      if s.startsWith("\"\"\"", i) {
+        i += 3
+        while i < s.length() && !s.startsWith("\"\"\"", i) {
+          blank(out, i)
+          i += 1
+        }
+        if i >= s.length() { open = true }
+        i += 3
+      } else if c == '"' || c == '\'' {
+        i += 1
+        var closed: Boolean = false
+        while !closed && i < s.length() && s.charAt(i) != '\n' {
+          if s.charAt(i) == c {
+            closed = true
+          } else if s.charAt(i) == '\\' && i + 1 < s.length() {
+            blank(out, i)
+            blank(out, i + 1)
+            i += 2
+          } else if c == '"' && s.startsWith("\#{", i) && interpolationEnd(s, i + 2) >= 0 {
+            val end = interpolationEnd(s, i + 2)
+            while i < end {
+              blank(out, i)
+              i += 1
+            }
+          } else {
+            blank(out, i)
+            i += 1
+          }
+        }
+        if !closed { open = true }
+        i += 1
+      } else if s.startsWith("//", i) {
+        while i < s.length() && s.charAt(i) != '\n' {
+          blank(out, i)
+          i += 1
+        }
+      } else if s.startsWith("/*", i) {
+        while i < s.length() && !s.startsWith("*/", i) {
+          blank(out, i)
+          i += 1
+        }
+        if i < s.length() {
+          blank(out, i)
+          blank(out, i + 1)
+        } else {
+          open = true
+        }
+        i += 2
+      } else {
+        i += 1
+      }
+    }
+    return open
+  }
+
+  // A callee the hint may quote: read on its own, every literal in it closes and its brackets
+  // balance. The last check before quoting, so a literal form the masking misreads falls back
+  // to the unnamed `(...).call(...)` form instead of quoting a broken callee (#2789's rule).
+  static def quotableCallee(call: String): Boolean {
+    val masked = call.toCharArray()
+    if maskInto(call, masked) { return false }
+    var depth: Int = 0
+    for var i: Int = 0; i < masked.length && depth >= 0; i++ {
+      val c = masked[i]
+      if c == '(' || c == '[' { depth += 1 } else if c == ')' || c == ']' { depth -= 1 }
+    }
+    return depth == 0
+  }
+
+  // `lineBefore` (the current line up to the offending `(`) masked as part of the whole file
+  // before it, so a `"""` string or `/*` comment opened on an earlier line is still masked.
+  static def maskedLineBefore(precedingText: String, lineBefore: String): String =
+    maskLiterals(precedingText + lineBefore).substring(precedingText.length())
+
+  static def isWord(c: Char): Boolean = Character::isLetterOrDigit(c) || c == '_'
+
+  // The first call of `mk()()` as written, scanned back from the `)` that ends `text`:
+  // `obj.f()`, `Strings::id(1)`, `new Foo()`, `adder(1)`, `(mk())`. `null` when no name is in
+  // it (`(1 + 2)`) or its brackets do not balance on the line. The walk reads only `masked`
+  // (`text` with literals and comments masked) and moves back at least one character per
+  // step; the result is the original `text` at the same offsets.
+  static def callResultFirstCall(text: String, masked: String): String? {
+    var length: Int = masked.length()
+    while length > 0 && Character::isWhitespace(masked.charAt(length - 1)) { length -= 1 }
+    val m = masked.substring(0, length)
+    val s = text.substring(0, length)
+    var i: Int = length
+    var scanning: Boolean = true
+    while scanning && i > 0 {
+      val c = m.charAt(i - 1)
+      if c == ')' || c == ']' {
+        var depth: Int = 0
+        var closed: Boolean = false
+        while !closed && i > 0 {
+          val d = m.charAt(i - 1)
+          if d == ')' || d == ']' {
+            depth += 1
+          } else if d == '(' || d == '[' {
+            depth -= 1
+            if depth == 0 { closed = true }
+          }
+          i -= 1
+        }
+        if !closed { return null }
+      } else if isWord(c) {
+        while i > 0 && isWord(m.charAt(i - 1)) { i -= 1 }
+      } else if c == '.' {
+        i -= 1
+        if i > 0 && m.charAt(i - 1) == '?' { i -= 1 }
+      } else if c == ':' && i > 1 && m.charAt(i - 2) == ':' {
+        i -= 2
+      } else {
+        scanning = false
+      }
+    }
+    val prefix = find(NewPrefix, m.substring(0, i))
+    val callee = s.substring(i)
+    val call = if prefix != null { prefix.group(1) + callee } else { callee }
+    if callee.isEmpty() { return null }
+    val head = callee.charAt(0)
+    if !(Character::isLetter(head) || head == '_' || head == '(') { return null }
+    var named: Boolean = false
+    for var k: Int = 0; k < call.length(); k++ {
+      if Character::isLetter(call.charAt(k)) { named = true }
+    }
+    if named && quotableCallee(call) { return call }
+    return null
+  }
+
+  static def unclosed(text: String): Int {
+    var depth: Int = 0
+    for var i: Int = 0; i < text.length(); i++ {
+      val c = text.charAt(i)
+      if c == '(' || c == '[' { depth -= 1 } else if c == ')' || c == ']' { depth += 1 }
+    }
+    return depth
+  }
+
+  // The masked text of the statement that ends at `lineBefore` (the current line up to the
+  // offending `(`): the current line, extended back over earlier lines while a bracket opened
+  // on an earlier line is still open, so `def f(a: Int,\n      b: Int)(` reaches back to
+  // `def f(`. At most 50 earlier lines. Literals and comments are masked across lines.
+  static def statementBefore(precedingText: String, lineBefore: String): String {
+    val masked = maskLiterals(precedingText + lineBefore)
+    val maskedLine = masked.substring(precedingText.length())
+    // The text before the current line ends with its line break: the piece after it is empty.
+    val earlier = masked.substring(0, precedingText.length()).split("\n", -1)
+    var depth: Int = unclosed(maskedLine)
+    var statement: String = maskedLine
+    var taken: Int = 0
+    var i: Int = earlier.length - 2
+    while depth > 0 && i >= 0 && taken < 50 {
+      depth += unclosed(earlier[i])
+      statement = earlier[i] + "\n" + statement
+      taken += 1
+      i -= 1
+    }
+    return statement
+  }
+
+  // A `val` name for the call-result hint that appears nowhere in the file as a word, so the
+  // advice cannot shadow or call the user's own `f` (#3138's block: `def g(): Int = mk()()`
+  // with the old fixed `val g` advice loops forever).
+  static def unusedBindingName(source: String): String {
+    val words = new HashSet[String]()
+    val m = Word.matcher(source)
+    while m.find() { words.add(m.group()) }
+    if !words.contains("f") { return "f" }
+    if !words.contains("fn") { return "fn" }
+    if !words.contains("callee") { return "callee" }
+    var n: Int = 1
+    while words.contains("f" + n) { n += 1 }
+    return "f" + n
+  }
+
+  // #2789's rule: `text` (the masked statement before the offending `(`) ends inside a
+  // declaration header when, scanning from the nearest declaration keyword, no body starts at
+  // bracket depth 0: `=` (not `==`/`!=`/`<=`/`>=`/`=>`), `{`, `->`, or `:` after `case`.
+  // Brackets in type parameters, default arguments and function types sit at depth 1 or more,
+  // so `def f[T extends Comparable[T]](a: T)(`, `def f(a: Int = g(1))(` and
+  // `def apply(f: (Int) -> Int)(` are headers, while `def g(): Int = mk()(` is a body. A
+  // keyword inside a literal or comment is already masked out.
+  static def inDeclarationHeader(text: String): Boolean {
+    val m = DeclarationKeyword.matcher(text)
+    var keyword: String? = null
+    var end: Int = 0
+    while m.find() {
+      keyword = m.group(1)
+      end = m.end()
+    }
+    if keyword == null { return false }
+    val isCase = keyword == "case"
+    val rest = text.substring(end)
+    var depth: Int = 0
+    for var i: Int = 0; i < rest.length(); i++ {
+      val c = rest.charAt(i)
+      val prev: Char = if i > 0 { rest.charAt(i - 1) } else { ' ' }
+      val following: Char = if i + 1 < rest.length() { rest.charAt(i + 1) } else { ' ' }
+      if c == '(' || c == '[' {
+        depth += 1
+      } else if c == ')' || c == ']' {
+        depth -= 1
+      } else if depth == 0 {
+        if c == '{' { return false }
+        if c == '=' && prev != '=' && prev != '!' && prev != '<' && prev != '>' && following != '=' && following != '>' {
+          return false
+        }
+        if c == '-' && following == '>' { return false }
+        if c == ':' && isCase && following != ':' && prev != ':' { return false }
+      }
+    }
+    return true
+  }
+
+  // The second call's arguments, from the `(` that starts `context`; `...` when they do not
+  // close on the same line. A `)` inside a string or char literal or a comment does not close
+  // them.
+  static def callResultArguments(context: String): String {
+    val line = firstLine(context)
+    val masked = maskLiterals(line)
+    var depth: Int = 0
+    for var i: Int = 0; i < masked.length(); i++ {
+      val c = masked.charAt(i)
+      if c == '(' {
+        depth += 1
+      } else if c == ')' {
+        depth -= 1
+        if depth == 0 { return line.substring(1, i).trim() }
+      }
+    }
+    return "..."
+  }
+
+  /**
+   * The part of `sourceLine` before the error token, recovered from `context`
+   * (which starts at the token). Empty when `context` was truncated mid-line.
+   */
+  static def textBefore(context: String, sourceLine: String): String {
+    val rest = firstLine(context)
+    val line = if sourceLine.endsWith("\r") { sourceLine.substring(0, sourceLine.length() - 1) } else { sourceLine }
+    if line.endsWith(rest) { return line.substring(0, line.length() - rest.length()) }
+    return ""
+  }
+}

@@ -1,0 +1,122 @@
+module onion.compiler.parser
+
+import {
+  java.util.regex.Matcher
+  java.util.regex.Pattern
+}
+
+/**
+ * Classifies unsupported control-flow forms that have direct Onion alternatives.
+ *
+ * A hint is a list: its message key, then the message's arguments. `null` is no hint.
+ */
+final class ControlFlowHintRules {
+
+  static val LeadingSwitchStatement: Pattern = re"^\s*switch\b"
+  static val LeadingWhenStatement: Pattern = re"^\s*when\b"
+  static val LeadingMatchStatement: Pattern = re"^\s*match\b"
+  // Scala/OCaml's actual `match` shape is postfix (`value match { case ... }`),
+  // unlike Rust's prefix `match value { ... }` above -- `match` isn't a reserved
+  // word, so `value` parses as a complete statement on its own and the following
+  // `match` reads as a stray second statement, which also matches the generic
+  // missing-call-parens fallback (suggesting the nonsensical `value match(...)`
+  // reading `match` as a call target); keep this ahead of that case. Requires
+  // at least one token before `match` so a genuine leading `match {` (handled
+  // above) is never double-matched here.
+  static val PostfixMatchExpression: Pattern = re"^\s*\S.*?\bmatch\s*\{\s*$"
+  static val DefaultCaseLabel: Pattern = re"^\s*default\s*:"
+  // Chained onto the same line as the closing brace (`} elif x == 2 {`) or
+  // leading its own line when the brace is on the line above -- anchored the
+  // same way as ExceptClause/RescueClause below, so `elif`/`elsif`/`elseif`
+  // used as an ordinary identifier anywhere later in an unrelated statement
+  // on the same source line doesn't wrongly trigger this hint instead of
+  // that statement's real mistake.
+  static val ElifStatement: Pattern = re"^\s*\}?\s*elif\b"
+  static val ElsifStatement: Pattern = re"^\s*\}?\s*elsif\b"
+  static val ElseifStatement: Pattern = re"^\s*\}?\s*elseif\b"
+  static val LeadingUnlessStatement: Pattern = re"^\s*unless\b"
+  static val LeadingUntilStatement: Pattern = re"^\s*until\b"
+  // Chained onto the same line as the closing brace (`} except e: Exception {`)
+  // or leading its own line when the brace is on the line above -- either way
+  // the clause keyword itself leads the line, once an optional stray `}` is
+  // skipped. Not anchoring this way let `except`/`rescue` used as an ordinary
+  // identifier anywhere later in an unrelated statement on the same source
+  // line wrongly trigger this hint instead of that statement's real mistake.
+  static val ExceptClause: Pattern = re"^\s*\}?\s*except\b"
+  static val RescueClause: Pattern = re"^\s*\}?\s*rescue\b"
+  // A raised value shaped like a constructor call (`raise Exception("boom")`)
+  // gets a `throw new` suggestion; anything else (e.g. a bare re-raise like
+  // `raise e`) falls through to the plain `throw` case below it, so this must
+  // be tried first.
+  static val LeadingRaiseConstructorCall: Pattern = re"^\s*raise\s+([A-Za-z_][\w.]*)\s*\(([^()]*)\)\s*$"
+  static val LeadingRaiseStatement: Pattern = re"^\s*raise\s+(.+?)\s*$"
+  // A JavaScript/Python-style prefix `await expr` statement -- Onion's `Future`
+  // is awaited postfix (`f.await()`), so this reads as a bare `await` identifier
+  // followed by another expression with nothing in between, which also matches
+  // the generic missing-call-parens fallback (suggesting the nonsensical
+  // `await(...)`); keep this ahead of that case.
+  static val LeadingAwaitStatement: Pattern = re"^\s*await\s+(.+?)\s*$"
+  // A JavaScript/Python-style generator `yield expr` statement outside a do block --
+  // `yield` gives only a `do[M] { ... }` block's final value, and Onion has no
+  // generator/coroutine construct.
+  static val LeadingYieldStatement: Pattern = re"^\s*yield\s+(.+?)\s*$"
+  // A Go-style prefix `defer expr` statement -- Onion has no `defer`, so this
+  // reads as a bare `defer` identifier followed by another expression with
+  // nothing in between, which also matches the generic missing-call-parens
+  // fallback (suggesting the nonsensical `defer(...)`); keep this ahead of
+  // that case.
+  static val LeadingDeferStatement: Pattern = re"^\s*defer\s+(.+?)\s*$"
+  // A Python-style `with expr as name { ... }` resource-management block --
+  // `with` is not a keyword in Onion, so this reads as a bare `with` identifier
+  // followed by another expression with nothing in between, which also matches
+  // the generic missing-call-parens fallback (suggesting the nonsensical
+  // `with(...)`); keep this ahead of that case.
+  static val LeadingWithAsStatement: Pattern = re"^\s*with\s+(.+?)\s+as\s+([A-Za-z_]\w*)\s*:?\s*\{?\s*$"
+  // A JavaScript/Python/Rust-style prefix `async def`/`async function`/`async fn`/
+  // `async func` declaration -- `async` is not a reserved word, so it parses as a
+  // bare identifier statement and the declaration keyword that follows reads as a
+  // stray second statement, which also matches the generic missing-call-parens
+  // fallback (suggesting the nonsensical `async(...)`); keep this ahead of that case.
+  static val LeadingAsyncFunctionDeclaration: Pattern = re"^\s*async\s+(?:def|fun|func|fn|function)\s+([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\(([^()]*)\)"
+
+
+  static def find(pattern: Pattern, text: String): Matcher? {
+    val m = pattern.matcher(text)
+    if m.find() { return m }
+    return null
+  }
+
+public:
+  static def classify(found: String, sourceLine: String): List[String]? {
+    if LeadingSwitchStatement.matcher(sourceLine).find() { return ["error.parsing.hint.switch_not_supported"] }
+    if found == "when" && LeadingWhenStatement.matcher(sourceLine).find() { return ["error.parsing.hint.when_not_supported"] }
+    if LeadingMatchStatement.matcher(sourceLine).find() { return ["error.parsing.hint.match_not_supported"] }
+    if found == "match" && PostfixMatchExpression.matcher(sourceLine).find() { return ["error.parsing.hint.match_not_supported"] }
+    if DefaultCaseLabel.matcher(sourceLine).find() { return ["error.parsing.hint.default_case_not_supported"] }
+    if ElifStatement.matcher(sourceLine).find() { return ["error.parsing.hint.elif_not_supported"] }
+    if ElsifStatement.matcher(sourceLine).find() { return ["error.parsing.hint.elsif_not_supported"] }
+    if ElseifStatement.matcher(sourceLine).find() { return ["error.parsing.hint.elseif_not_supported"] }
+    if LeadingUnlessStatement.matcher(sourceLine).find() { return ["error.parsing.hint.unless_not_supported"] }
+    if LeadingUntilStatement.matcher(sourceLine).find() { return ["error.parsing.hint.until_not_supported"] }
+    if ExceptClause.matcher(sourceLine).find() { return ["error.parsing.hint.except_not_supported"] }
+    if RescueClause.matcher(sourceLine).find() { return ["error.parsing.hint.rescue_not_supported"] }
+    val raiseCall = find(LeadingRaiseConstructorCall, sourceLine)
+    if raiseCall != null {
+      return ["error.parsing.hint.python_style_raise_construct", raiseCall.group(1), raiseCall.group(2).trim()]
+    }
+    val raise = find(LeadingRaiseStatement, sourceLine)
+    if raise != null { return ["error.parsing.hint.python_style_raise", raise.group(1)] }
+    val awaited = find(LeadingAwaitStatement, sourceLine)
+    if awaited != null { return ["error.parsing.hint.await_not_supported", awaited.group(1).trim()] }
+    if LeadingYieldStatement.matcher(sourceLine).find() { return ["error.parsing.hint.yield_not_supported"] }
+    val deferred = find(LeadingDeferStatement, sourceLine)
+    if deferred != null { return ["error.parsing.hint.defer_not_supported", deferred.group(1).trim()] }
+    val withAs = find(LeadingWithAsStatement, sourceLine)
+    if withAs != null { return ["error.parsing.hint.with_as_statement", withAs.group(2), withAs.group(1).trim()] }
+    val asyncDecl = find(LeadingAsyncFunctionDeclaration, sourceLine)
+    if asyncDecl != null {
+      return ["error.parsing.hint.async_function_not_supported", asyncDecl.group(1), asyncDecl.group(2).trim()]
+    }
+    return null
+  }
+}

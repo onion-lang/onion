@@ -296,7 +296,7 @@ final class ClosureCodegen(
       argTypes
     )
 
-    val closureLocalVars = new ClosureLocalVarContext(gen, className, capturedVars)
+    val closureLocalVars = LocalSlots.closure(gen, className, capturedVars)
       .withParameters(isStatic = false, argTypes)
       .withBoxedVariables(frame)
 

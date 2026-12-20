@@ -18,7 +18,25 @@ final class ClosureCodegen(
   private def capturedFieldType(capturedVar: ClosureLocalBinding): AsmType =
     if capturedVar.isBoxed then boxAsmType(capturedVar.tp) else asmType(capturedVar.tp)
 
-  def emitNewClosure(gen: GeneratorAdapter, closure: NewClosure, className: String, localVars: LocalVarContext): Unit = {
+  // The emitter written in Onion, when this build has it: one for the closures of this class.
+  private val inOnion: ClosureEmitter = ClosureEmitter.create(new ClosureHost {
+    def nextClosureId(): Int = ClosureCodegen.this.nextClosureId()
+    def register(className: String, bytes: Array[Byte]): Unit =
+      registerCompiledClass(CompiledClass(className, outputDirectory, bytes))
+    def sourceFile: String = ClosureCodegen.this.sourceFile
+    def emitRefLocal(gen: GeneratorAdapter, ref: RefLocal, localVars: LocalVarContext): Unit =
+      asmCodeGen.emitRefLocal(gen, ref, localVars)
+    def emitBody(gen: GeneratorAdapter, body: ActionStatement, className: String, localVars: LocalVarContext): Unit =
+      asmCodeGen.emitStatementWithContext(gen, body, className, localVars)
+    def hasReturn(body: ActionStatement): Boolean = asmCodeGen.hasReturn(Array(body))
+  })
+
+  def emitNewClosure(gen: GeneratorAdapter, closure: NewClosure, className: String, localVars: LocalVarContext): Unit =
+    if inOnion != null then inOnion.emitNewClosure(gen, closure, className, localVars)
+    else standIn(gen, closure, className, localVars)
+
+  /** The emitter in Scala: what emits closures in a compiler built without the Onion one. */
+  private def standIn(gen: GeneratorAdapter, closure: NewClosure, className: String, localVars: LocalVarContext): Unit = {
     val closureClassName = s"${className}$$Closure${nextClosureId()}"
     val interfaceType = closure.`type`
 

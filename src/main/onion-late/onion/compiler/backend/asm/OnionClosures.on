@@ -1,0 +1,265 @@
+module onion.compiler.backend.asm
+
+import {
+  java.util.ArrayList
+  onion.compiler.ClosureLocalBinding
+  onion.compiler.LocalFrame
+  onion.compiler.Modifier
+  onion.compiler.TypedAST
+  org.objectweb.asm.ClassWriter
+  org.objectweb.asm.Opcodes
+  org.objectweb.asm.Type as AsmType
+  org.objectweb.asm.commons.GeneratorAdapter
+  org.objectweb.asm.commons.Method as AsmMethod
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/**
+ * Closures, written in Onion. A lambda compiles to a class of its own, `Host$ClosureN`:
+ *
+ *   - a field for the enclosing instance (`this$0`), when the body uses it;
+ *   - a field for each outer local the body uses (`captured_<frame>_<index>`). A local
+ *     that is assigned after it is captured lives in a box, and the field holds the box;
+ *   - a constructor that fills those fields;
+ *   - the method of the function interface, with the lambda's body, and a bridge with the
+ *     interface's erased signature when the two differ.
+ *
+ * Where the lambda is written, the host method creates an instance and passes it what
+ * the fields need.
+ *
+ * It writes the same classes and instructions as `ClosureCodegen`, the Scala class it
+ * replaces, which stays as the stand-in for a compiler built without this class
+ * (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionClosures conforms ClosureEmitter {
+  val host: ClosureHost
+
+public:
+  def this(host: ClosureHost) {
+    this.host = host
+  }
+
+  def emitNewClosure(gen: GeneratorAdapter, closure: TypedAST.NewClosure, className: String, localVars: LocalVarContext): void {
+    val closureClassName = className + "$" + "Closure" + host.nextClosureId()
+
+    // The outer locals the body uses. A captured binding's frame is counted from the
+    // closure being created: one less is its frame here, where the closure is created.
+    // A frame above 0 here is a local this (enclosing) closure captured itself and only
+    // relays, so whether it is boxed is in this closure's own table: `isBoxed` knows
+    // frame 0 only, and answered false for a local captured through two closures.
+    val captured = new ArrayList[ClosureLocalBinding]()
+    foreach raw in CollectionConverters::asJava(CapturedVariableCollector::collect(closure.block(), closure.frame())) {
+      val frameHere = raw.frameIndex() - 1
+      var boxed = localVars.isBoxed(raw.index())
+      if localVars is ClosureLocalVarContext && frameHere > 0 {
+        val relayed = (localVars as ClosureLocalVarContext).capturedBinding(frameHere, raw.index())
+        boxed = relayed.isDefined() && relayed.get().isBoxed()
+      }
+      captured.add(new ClosureLocalBinding(raw.frameIndex(), raw.index(), raw.tp(), raw.isMutable(), boxed))
+    }
+
+    val outerThis = CapturedVariableCollector::findOuterThis(closure.block())
+    val outerThisType: TypedAST.Type? = if outerThis.isDefined() { asType(outerThis.get()) } else { null }
+
+    val previous = CodegenGlue::enterMethod(closure.mayContainTry())
+    try {
+      host.register(closureClassName.replace('/', '.'),
+        closureClass(closureClassName, closure.`type`(), closure.method(), closure.block(), closure.frame(), captured, outerThisType))
+    } finally {
+      CodegenGlue::leaveMethod(previous)
+    }
+
+    val closureType = CodegenGlue::objectType(closureClassName)
+    gen.newInstance(closureType)
+    gen.dup()
+
+    // The enclosing instance goes first. Inside a closure it is that closure's own this$0.
+    if outerThisType != null {
+      gen.loadThis()
+      if localVars is ClosureLocalVarContext {
+        gen.getField(CodegenGlue::objectType((localVars as ClosureLocalVarContext).closureClassName()), "this$" + "0", CodegenGlue::asmType(outerThisType))
+      }
+    }
+
+    foreach binding in captured {
+      val frameHere = binding.frameIndex() - 1
+      if binding.isBoxed() {
+        // The box itself is passed, not the value in it.
+        var loaded = false
+        if localVars is ClosureLocalVarContext {
+          val context = localVars as ClosureLocalVarContext
+          val relayed = context.capturedBinding(frameHere, binding.index())
+          if relayed.isDefined() {
+            gen.loadThis()
+            gen.getField(CodegenGlue::objectType(context.closureClassName()), context.capturedFieldName(relayed.get()), CodegenGlue::boxAsmType(binding.tp()))
+            loaded = true
+          }
+        }
+        if !loaded {
+          val slot = CodegenGlue::depth(localVars.slotOf(binding.index()), -1)
+          if slot < 0 { throw new IllegalStateException("Boxed variable " + binding.index() + " not found") }
+          gen.loadLocal(slot)
+        }
+      } else {
+        host.emitRefLocal(gen, new TypedAST.RefLocal(frameHere, binding.index(), binding.tp()), localVars)
+      }
+    }
+
+    gen.visitMethodInsn(Opcodes::INVOKESPECIAL, closureClassName, "<init>", constructorDescriptor(captured, outerThisType), false)
+  }
+
+private:
+  // `ClassType` is a Scala trait over the class `Type`: to the JVM an unrelated interface.
+  static def asType(classType: Object): TypedAST.Type = classType as TypedAST.Type
+
+  static def isReference(tp: AsmType): Boolean = tp.getSort() == AsmType::OBJECT || tp.getSort() == AsmType::ARRAY
+
+  static def fieldName(binding: ClosureLocalBinding): String = "captured_" + binding.frameIndex() + "_" + binding.index()
+
+  static def fieldType(binding: ClosureLocalBinding): AsmType =
+    if binding.isBoxed() { CodegenGlue::boxAsmType(binding.tp()) } else { CodegenGlue::asmType(binding.tp()) }
+
+  static def asmTypes(types: TypedAST.Type[]): AsmType[] {
+    val result = new AsmType[types.length]
+    for var i: Int = 0; i < types.length; i++ { result[i] = CodegenGlue::asmType(types[i]) }
+    return result
+  }
+
+  // `(this$0, captured...)V`: the enclosing instance first, when there is one.
+  static def constructorDescriptor(captured: ArrayList[ClosureLocalBinding], outerThisType: TypedAST.Type?): String {
+    val offset = if outerThisType != null { 1 } else { 0 }
+    val parameters = new AsmType[captured.size() + offset]
+    if outerThisType != null { parameters[0] = CodegenGlue::asmType(outerThisType) }
+    for var i: Int = 0; i < captured.size(); i++ { parameters[offset + i] = fieldType(captured[i]) }
+    return CodegenGlue::methodDescriptor(AsmType::VOID_TYPE, parameters)
+  }
+
+  def closureClass(className: String, interfaceType: TypedAST.ClassType, method: TypedAST.Method, body: TypedAST.ActionStatement,
+                   frame: LocalFrame, captured: ArrayList[ClosureLocalBinding], outerThisType: TypedAST.Type?): Byte[] {
+    val cw = new RobustClassWriter(ClassWriter::COMPUTE_FRAMES | ClassWriter::COMPUTE_MAXS)
+    val interfaces = new String[1]
+    interfaces[0] = CodegenGlue::internalName(asType(interfaceType).name())
+    cw.visit(Opcodes::V17, Opcodes::ACC_PUBLIC, className, null, CodegenGlue::internalName("java.lang.Object"), interfaces)
+
+    // The closure's lines are lines of its host's source file. Without this the JVM
+    // prints `Unknown Source` for its frames, and the runtime error report skips them,
+    // naming the line that called the lambda instead (#2804).
+    cw.visitSource(host.sourceFile(), null)
+
+    // In the enclosing class's nest, so its private members stay accessible.
+    val nestHostEnd = className.indexOf("$" + "Closure")
+    cw.visitNestHost(if nestHostEnd >= 0 { className.substring(0, nestHostEnd) } else { className })
+
+    if outerThisType != null {
+      cw.visitField(Opcodes::ACC_PRIVATE | Opcodes::ACC_FINAL, "this$" + "0", CodegenGlue::asmType(outerThisType).getDescriptor(), null, null)
+    }
+    foreach binding in captured {
+      cw.visitField(Opcodes::ACC_PRIVATE, fieldName(binding), fieldType(binding).getDescriptor(), null, null)
+    }
+
+    constructor(cw, className, captured, outerThisType)
+    bodyMethod(cw, className, method, body, frame, captured)
+    bridge(cw, className, interfaceType, method)
+
+    cw.visitEnd()
+    return cw.toByteArray()
+  }
+
+  def constructor(cw: ClassWriter, className: String, captured: ArrayList[ClosureLocalBinding], outerThisType: TypedAST.Type?): void {
+    val descriptor = constructorDescriptor(captured, outerThisType)
+    val mv = cw.visitMethod(Opcodes::ACC_PUBLIC, "<init>", descriptor, null, null)
+    val gen = new GeneratorAdapter(mv, Opcodes::ACC_PUBLIC, "<init>", descriptor)
+
+    gen.visitCode()
+    gen.loadThis()
+    gen.invokeConstructor(CodegenGlue::objectType("java.lang.Object"), AsmMethod::getMethod("void <init>()"))
+
+    val owner = CodegenGlue::objectType(className)
+    var offset = 0
+    if outerThisType != null {
+      gen.loadThis()
+      gen.loadArg(0)
+      gen.putField(owner, "this$" + "0", CodegenGlue::asmType(outerThisType))
+      offset = 1
+    }
+    for var i: Int = 0; i < captured.size(); i++ {
+      gen.loadThis()
+      gen.loadArg(offset + i)
+      gen.putField(owner, fieldName(captured[i]), fieldType(captured[i]))
+    }
+
+    gen.returnValue()
+    gen.endMethod()
+  }
+
+  // The method of the function interface, at the lambda's own types.
+  def bodyMethod(cw: ClassWriter, className: String, method: TypedAST.Method, body: TypedAST.ActionStatement, frame: LocalFrame,
+                 captured: ArrayList[ClosureLocalBinding]): void {
+    val argTypes = asmTypes(method.arguments())
+    val returnType = CodegenGlue::asmType(method.returnType())
+    val gen = CodegenGlue::newGenerator(cw, Opcodes::ACC_PUBLIC, method.name(), returnType, argTypes)
+
+    host.emitBody(gen, body, className, CodegenGlue::closureLocals(gen, className, captured, argTypes, frame))
+
+    val needsDefault = method.returnType() !== TypedAST.BasicType::VOID() && !host.hasReturn(body)
+    CodegenGlue::ensureReturn(gen, returnType, !needsDefault)
+    gen.endMethod()
+  }
+
+  // The interface method the lambda implements, erased. An inherited one (`UnaryOperator`'s
+  // `apply`, declared on `Function`) is found on the superinterface (#2844).
+  def interfaceMethod(interfaceType: TypedAST.ClassType?, name: String, argCount: Int): TypedAST.Method? {
+    if interfaceType == null { return null }
+    foreach method in interfaceType.methods(name) {
+      if method.arguments().length == argCount { return method }
+    }
+    foreach parent in CollectionConverters::asJava(interfaceType.interfaces()) {
+      val found = interfaceMethod(parent, name, argCount)
+      if found != null { return found }
+    }
+    return null
+  }
+
+  // The interface's erased signature, when it differs from the lambda's: it converts the
+  // arguments and calls the body method.
+  def bridge(cw: ClassWriter, className: String, interfaceType: TypedAST.ClassType, implMethod: TypedAST.Method): void {
+    val slot = interfaceMethod(interfaceType, implMethod.name(), implMethod.arguments().length)
+    if slot == null || Modifier::isStatic(slot.modifier()) { return }
+    val bridgeArgTypes = asmTypes(slot.arguments())
+    val bridgeReturnType = CodegenGlue::asmType(slot.returnType())
+    val implArgTypes = asmTypes(implMethod.arguments())
+    val implReturnType = CodegenGlue::asmType(implMethod.returnType())
+
+    val bridgeDesc = CodegenGlue::methodDescriptor(bridgeReturnType, bridgeArgTypes)
+    val implDesc = CodegenGlue::methodDescriptor(implReturnType, implArgTypes)
+    if bridgeDesc == implDesc { return }
+
+    val access = Opcodes::ACC_PUBLIC | Opcodes::ACC_BRIDGE | Opcodes::ACC_SYNTHETIC
+    val gen = CodegenGlue::newGenerator(cw, access, implMethod.name(), bridgeReturnType, bridgeArgTypes)
+
+    gen.loadThis()
+    for var i: Int = 0; i < bridgeArgTypes.length; i++ {
+      gen.loadArg(i)
+      val desired = implArgTypes[i]
+      val provided = bridgeArgTypes[i]
+      if desired != provided {
+        if isReference(provided) && !isReference(desired) {
+          gen.unbox(desired)
+        } else if !isReference(provided) && isReference(desired) {
+          gen.valueOf(provided)
+        } else if isReference(desired) {
+          gen.checkCast(desired)
+        } else {
+          gen.cast(provided, desired)
+        }
+      }
+    }
+
+    gen.invokeVirtual(CodegenGlue::objectType(className), new AsmMethod(implMethod.name(), implDesc))
+    if implReturnType != AsmType::VOID_TYPE && !isReference(implReturnType) && isReference(bridgeReturnType) {
+      gen.valueOf(implReturnType)
+    }
+    gen.returnValue()
+    gen.endMethod()
+  }
+}

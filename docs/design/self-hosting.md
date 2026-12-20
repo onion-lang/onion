@@ -401,3 +401,21 @@ one interface (`FinallyCode`), and one object per `try` being emitted.
 | Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
 
 No new gap.
+
+## Closures
+
+The class behind a lambda (its fields for the captured variables, its constructor, the
+method holding the body and the interface method that forwards to it) and the code that
+creates an instance are written in Onion:
+`src/main/onion-late/onion/compiler/backend/asm/OnionClosures.on`, replacing
+`ClosureCodegen`. `-Donion.closures=scala` forces the Scala stand-in.
+
+The Onion code asks the class being generated for five things through one interface
+(`ClosureHost`): the next closure number, a place to put the class file, and the code of
+a body, of a captured variable and of the "has a return" question.
+
+| Check | Result |
+|---|---|
+| Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+No new gap. `self` joined the list of names a port must avoid: it is reserved (E0117).

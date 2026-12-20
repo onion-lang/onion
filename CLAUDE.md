@@ -131,7 +131,9 @@ All phases extend `Processor[A, B]` trait and can be composed using `andThen()`:
      - `SemanticErrorReporter.scala` - Error collection
    - Output: Typed AST (`TypedAST.scala`)
 
-4. **Tail Call Optimization** (`src/main/scala/onion/compiler/optimization/TailCallOptimization.scala`)
+4. **Tail Call Optimization** (`src/main/onion-late/onion/compiler/optimization/OnionTailCallOptimization.on`, written in Onion)
+   - `optimization/TailCallOptimization.scala` (Scala) is its stand-in in the build step that compiles it and
+     **must be changed with it** (`TailCallParitySpec`; `-Donion.tco=scala` forces the stand-in)
    - Detects tail-recursive methods (self-calls in return position)
    - Transforms tail recursion into loops to prevent stack overflow
    - Strategy:

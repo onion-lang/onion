@@ -146,7 +146,7 @@ Rules that follow:
   is a whole compiler: nothing has to stand in. 0.170.0 does not have it.
 - **Scala names an interface, never the class.** `FastParser` is the interface;
   `OnionParser.create` loads `OnionFastParser` by name. Likewise `UnitRewriter` and
-  `RewritingPhase` for `OnionRewriting`.
+  `RewritingPhase` for `OnionRewriting`, `ClassOptimizer` for `OnionTailCallOptimization`.
 - **A shipped compiler always has it.** The fixpoint spec fails if the class is missing.
 
 ## Answered

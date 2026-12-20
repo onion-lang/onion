@@ -12,7 +12,7 @@ compiler itself.
 | Compiler | Scala | about 72,000 lines |
 | Standard library | Java | about 14,400 lines |
 | Standard library | Onion | `Format`, `Stats`, `Hash`, `Text`, `Assert`, `OnionMath`, `Codec`, `Scalars`, `Strings`, `Rand`, `Timing`, `Resources`, `Csv`, `Regex`, `Archive`, `HttpResource`, `ContractViolation`, `Residue`, the prelude, `Fraction`, `Vec2` |
-| Compiler | Onion | the rewriting phase (`OnionRewriting.on`, about 2,700 lines); the parser (`OnionFastParser.on`, about 3,950 lines); the scanner (`OnionScanner.on`, about 900 lines); the syntax-error hints (`SyntaxHintRules.on` and `ControlFlowHintRules.on`, about 1,350 lines); the SAT solver and its proof checker behind contract checking (`SatSolver.on`, about 430 lines); `Modifier`, `StaticImportItem`, `StaticImportList`; in `toolbox`: `Inputs`, `Paths`, `Systems`, `SymbolGenerator`, and `Similarity` (the search behind "did you mean") |
+| Compiler | Onion | the rewriting phase (`OnionRewriting.on`, about 2,700 lines); tail call optimization (`OnionTailCallOptimization.on`, about 600 lines); the parser (`OnionFastParser.on`, about 3,950 lines); the scanner (`OnionScanner.on`, about 900 lines); the syntax-error hints (`SyntaxHintRules.on` and `ControlFlowHintRules.on`, about 1,350 lines); the SAT solver and its proof checker behind contract checking (`SatSolver.on`, about 430 lines); `Modifier`, `StaticImportItem`, `StaticImportList`; in `toolbox`: `Inputs`, `Paths`, `Systems`, `SymbolGenerator`, and `Similarity` (the search behind "did you mean") |
 
 The build already has the hook this needs: it compiles `src/main/onion` with the compiler
 it has just built and ships the class files in `onion.jar`.
@@ -249,3 +249,27 @@ it goes when the AST is written in Onion.
 | 28 | A Scala `copy` (named arguments with defaults) cannot be called. | Every "same node, one field replaced" needs help. | One Scala helper per copy, in `Glue`. |
 | 29 | An override of a Java or Scala method may not return `T?`. | `rewriteBlockExpression`, which passes `null` through, cannot implement the interface method directly. | A public method returning `T` that casts the result of a private one returning `T?`. |
 | 30 | `module` is a keyword, so `unit.module()` needs backticks. | A Scala accessor named like a keyword reads oddly. | `` unit.`module`() ``. |
+
+## Tail call optimization
+
+The phase that turns a self-call in tail position into a loop is now
+`src/main/onion-late/onion/compiler/optimization/OnionTailCallOptimization.on`.
+It is the first part in Onion that works on the typed tree.
+
+- A late source; the Scala `TailCallOptimization` is its stand-in, forced with
+  `-Donion.tco=scala`. It goes with the same pin move as the Scala `Rewriting`.
+- With `--verbose` it prints the four documented `[TCO]` lines; the Scala phase's
+  step-by-step trace is gone.
+
+| Check | Result |
+|---|---|
+| Same class files as the Scala phase | every compile of the whole suite done both ways: 13,529 compiles, no difference; `TailCallParitySpec` keeps comparing every Onion source in the repository |
+| Fixpoint | stage 1 (Scala phase) and stage 2 (Onion phase) give identical class files |
+
+**Gaps found**
+
+| # | Gap | Effect | Workaround used |
+|---|---|---|---|
+| 31 | A Scala trait that extends a class (`trait ClassType extends Type`) is an interface with no tie to the class. | `method.classType().name()` does not resolve; a `ClassType` is not accepted where a `Type` is wanted. | A cast helper, `asType(objectType)`. |
+| 32 | `x is I` narrows `x` to the interface `I` and hides the members of its declared class. | After `if !(owner is ClassType) { return }`, `owner.name()` no longer resolves. | Read what is needed before the check. |
+

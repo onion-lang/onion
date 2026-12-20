@@ -262,6 +262,11 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
     }
 
   private def generateClass(classDef: ClassDefinition): CompiledClass =
+    if classesInOnion != null && !onion.compiler.StandIns.forced then
+      CompiledClass(classDef.name, config.outputDirectory, classesInOnion.emitClass(classDef))
+    else standInGenerateClass(classDef)
+
+  private def standInGenerateClass(classDef: ClassDefinition): CompiledClass =
     val cw = new RobustClassWriter(ClassWriter.COMPUTE_FRAMES)
     
     // Generate class header
@@ -1086,7 +1091,7 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
         gen.loadLocal(tempSlot) // Return the value
 
   // What the parts written in Onion ask of this class.
-  private val memberHost: MemberHost = new MemberHost {
+  private val memberHost: ClassHost = new ClassHost {
     def emitValue(gen: GeneratorAdapter, value: Term, className: String, localVars: LocalVarContext): Unit =
       emitExpressionWithContext(gen, value, className, localVars)
     def emitStatements(gen: GeneratorAdapter, statements: Array[ActionStatement], className: String, localVars: LocalVarContext): Unit =
@@ -1096,7 +1101,19 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
     def hasReturn(statements: Array[ActionStatement]): Boolean = AsmCodeGeneration.this.hasReturn(statements)
     def verbose: Boolean = config.verbose
     def debugInfo: Boolean = config.emitDebugInfo
+    def declaredIn(hostName: String): java.util.List[ClassDefinition] =
+      java.util.Arrays.asList(nestedTypesByHost.getOrElse(hostName, Nil)*)
+    def nestedType(name: String): ClassDefinition = nestedTypesByHost.valuesIterator.flatten.find(_.name == name).orNull
+    def emitBridges(cw: ClassWriter, classDef: ClassDefinition): Unit = bridgeMethodEmitter.emitBridges(cw, classDef)
+    def accessors: java.util.List[MemberAccessor] =
+      val all = new java.util.ArrayList[MemberAccessor]()
+      for ((field, owner, write), name) <- state.protectedFieldAccessors do all.add(new MemberAccessor(name, null, field, owner, write))
+      for (method, name) <- state.protectedAccessors do all.add(new MemberAccessor(name, method, null, null, false))
+      all
+    def fieldAccessorDescriptor(field: TypedAST.FieldRef, write: Boolean): String = protectedFieldAccessorDescriptor(field, write)
+    def closureNames: java.util.List[String] = java.util.Arrays.asList(generatedClosures.map(_.className).toSeq*)
   }
+  private val classesInOnion: ClassEmitter = ClassEmitter.create(memberHost)
   // The emitters written in Onion; null where the Scala methods of this class do the work.
   private val localsInOnion: LocalEmitter = LocalEmitter.create(memberHost)
   private val membersInOnion: MemberEmitter = MemberEmitter.create(memberHost)

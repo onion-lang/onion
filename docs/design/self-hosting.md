@@ -454,3 +454,26 @@ call for a protected member.
 No new gap. One thing to know: a Scala trait that extends a class (`ClassType`) does not
 show Onion the members it inherits from it (`name`), so the port reads them through the
 class (`Type`).
+
+## Locals, and the methods written for records and enums
+
+Two more parts of code generation are written in Onion:
+
+- `OnionLocals.on`: reading and writing a local variable, whether it is a parameter, a
+  slot, a box shared with a closure or a field of the closure.
+  `-Donion.locals=scala` forces the Scala stand-in.
+- `OnionRecordMethods.on`: the bodies of a record's `equals`, `hashCode`, `toString` and
+  `copy`, and of an enum's `values` and `valueOf`.
+  `-Donion.recordmethods=scala` forces the Scala stand-in.
+
+| Check | Result |
+|---|---|
+| Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+No new gap.
+
+The check itself had a hole, closed here. The classes of one compilation are generated on
+several threads, and `StandIns.run` is a per-thread switch: a worker thread did not see
+it, so for a program of two or more classes the "stand-in" compilation used the Onion
+parts on those threads. A worker now inherits the switch. The whole suite was run again
+with the corrected check, over every part ported so far: no difference.

@@ -55,6 +55,15 @@ object CodegenGlue {
       .withParameters(isStatic = false, argTypes)
       .withBoxedVariables(frame)
 
+  /** The slot of a local, or -1 when it has none yet. */
+  def slotOf(localVars: LocalVarContext, index: Int): Int = localVars.slotOf(index).getOrElse(-1)
+  /** The slot of a local, given one of this type when it has none yet. */
+  def slot(localVars: LocalVarContext, index: Int, tp: AsmType): Int =
+    localVars.slotOf(index).getOrElse(localVars.getOrAllocateSlot(index, tp))
+  /** The variable a closure captured as this local of an enclosing frame; null when it is the closure's own. */
+  def captured(closure: ClosureLocalVarContext, frame: Int, index: Int): onion.compiler.ClosureLocalBinding =
+    closure.capturedBinding(frame, index).orNull
+
   /** Says whether the method about to be emitted may contain a `try`; the answer of [[leaveMethod]]'s argument. */
   def enterMethod(mayContainTry: Boolean): AnyRef = TermContainsTry.enter(mayContainTry)
   def leaveMethod(previous: AnyRef): Unit = TermContainsTry.leave(previous)

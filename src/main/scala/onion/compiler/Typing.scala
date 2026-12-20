@@ -175,7 +175,7 @@ class Typing(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Compi
     loop(descriptor, 0)
   }
   private val globalState = TypingGlobalState(
-    table = new ClassTable(classpath(config.classPath), Some(ClassTable.shared)),
+    table = new ClassTable(classpath(config.classPath), if (ClassTable.classpathFirst) None else Some(ClassTable.shared)),
     bindings = new AstBindingIndex,
     mappers = Map[String, NameResolver](),
     // Identity-keyed for the same reason as AstBindingIndex: a structural key hashes the

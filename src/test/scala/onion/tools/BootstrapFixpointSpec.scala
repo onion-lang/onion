@@ -53,3 +53,10 @@ class BootstrapFixpointSpec extends AnyFunSuite with Matchers:
   test("the complete compiler reproduces the late sources' class files byte for byte"):
     onion.compiler.parser.OnionParser.isAvailable shouldBe true
     reproduces(Paths.get("src", "main", "onion-late"))
+
+  // A released compiler builds a compiler part with -Donion.bootstrap.classpathFirst=true.
+  // That mode must not change what is generated, or stage 0 and stage 1 would never agree.
+  test("preferring the classpath does not change the class files"):
+    System.setProperty("onion.bootstrap.classpathFirst", "true")
+    try reproduces(Paths.get("src", "main", "onion-late"))
+    finally System.clearProperty("onion.bootstrap.classpathFirst")

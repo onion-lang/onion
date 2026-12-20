@@ -384,3 +384,20 @@ emitters can move one at a time. `-Donion.operators=scala` forces the Scala stan
 | # | Gap | Effect | Workaround used |
 |---|---|---|---|
 | 38 | A case of a Scala 3 `enum` cannot be named: `Kind::ADD` is not found. | The operator kind cannot be compared with a case. | `select node.kind().toString() { case "ADD": ... }`. |
+
+## Control flow
+
+The bytecode of `if`, the loops, `break`/`continue`, `return`, `synchronized` and `try`
+(with catches, `finally` and resources) is written in Onion:
+`src/main/onion-late/onion/compiler/backend/asm/OnionControlFlow.on`, replacing
+`ControlFlowEmitter`. `-Donion.controlflow=scala` forces the Scala stand-in.
+
+Where the Scala code passed closures around (the `finally` to run on an early exit, the
+part of it to keep out of a handler's range), the Onion code has small classes behind
+one interface (`FinallyCode`), and one object per `try` being emitted.
+
+| Check | Result |
+|---|---|
+| Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+No new gap.

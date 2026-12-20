@@ -1,0 +1,241 @@
+module onion.compiler.diagnostics
+
+import {
+  java.util.ArrayList
+  onion.compiler.CompileError
+  onion.compiler.CompileWarning
+  onion.compiler.Location
+  onion.compiler.Modifier
+  onion.compiler.TypedAST
+  onion.compiler.toolbox.Systems
+}
+
+/**
+ * How an error, a warning and a typed class read on the console, written in Onion.
+ *
+ * It answers as `DiagnosticRenderer`'s `standIn...` methods do, the Scala code that stays as
+ * the stand-in for a compiler built without this class (docs/design/self-hosting-bootstrap.md,
+ * "late sources").
+ */
+final class OnionDiagnosticText conforms DiagnosticText {
+  /**
+   * The width of a tab in the column model: the parser's character stream moves a tab to the
+   * next multiple of 8, so a quoted line expands tabs the same way for the marker to line up.
+   */
+  static val TAB_WIDTH: Int = 8
+  static val TAB: Char = 9 as Char
+
+  static def repeat(text: String, count: Int): String {
+    val out = new StringBuilder()
+    for var i: Int = 0; i < count; i++ { out.append(text) }
+    return out.toString()
+  }
+
+  static def expandTabs(line: String): String {
+    if line.indexOf(TAB as Int) < 0 { return line }
+    val out = new StringBuilder()
+    var column = 0
+    for var i: Int = 0; i < line.length(); i++ {
+      val ch = line.charAt(i)
+      if ch == TAB {
+        val spaces = TAB_WIDTH - column % TAB_WIDTH
+        out.append(repeat(" ", spaces))
+        column = column + spaces
+      } else {
+        out.append(ch)
+        column = column + 1
+      }
+    }
+    return out.toString()
+  }
+
+  /** `~~~` under a span, `^` under a single column. */
+  static def underlineAt(location: Location): String {
+    val column = if location.column() < 1 { 1 } else { location.column() }
+    val length = location.spanLength()
+    val spaces = repeat(" ", column - 1)
+    if length > 1 { return spaces + repeat("~", length) }
+    return spaces + "^"
+  }
+
+  /**
+   * The file's text. Sources default to UTF-8, so the quoted line is decoded as UTF-8; a file
+   * that is not valid UTF-8 was read with an explicit `-encoding`, most likely the platform's.
+   */
+  static def decodeSource(sourceFile: String): String {
+    val bytes = java.nio.file.Files::readAllBytes(java.nio.file.Paths::get(sourceFile))
+    try {
+      return java.nio.charset.StandardCharsets::UTF_8.newDecoder()
+        .onMalformedInput(java.nio.charset.CodingErrorAction::REPORT)
+        .onUnmappableCharacter(java.nio.charset.CodingErrorAction::REPORT)
+        .decode(java.nio.ByteBuffer::wrap(bytes))
+        .toString()
+    } catch e: java.nio.charset.CharacterCodingException {
+      return new String(bytes, java.nio.charset.Charset::defaultCharset())
+    }
+  }
+
+  /** Line `lineNumber` of the file, counted from 1; null when there is none or the file cannot be read. */
+  static def readSourceLine(sourceFile: String, lineNumber: Int): String? {
+    if lineNumber <= 0 { return null }
+    try {
+      val reader = new java.io.BufferedReader(new java.io.StringReader(decodeSource(sourceFile)))
+      try {
+        var index = 1
+        var line: String? = reader.readLine()
+        while line != null {
+          if index == lineNumber { return line }
+          index = index + 1
+          line = reader.readLine()
+        }
+        return null
+      } finally {
+        reader.close()
+      }
+    } catch e: Exception {
+      return null
+    }
+  }
+
+  static def codePrefix(code: String?): String = if code == null { "" } else { "[" + code + "] " }
+
+  static def joined(parts: List[String], separator: String): String {
+    val out = new StringBuilder()
+    for var i: Int = 0; i < parts.size(); i++ {
+      if i > 0 { out.append(separator) }
+      out.append(parts[i])
+    }
+    return out.toString()
+  }
+
+  /** The modifier words that are set, each followed by a space. */
+  static def words(names: List[String], set: List[Boolean]): String {
+    val out = new StringBuilder()
+    for var i: Int = 0; i < names.size(); i++ {
+      if set[i] { out.append(names[i]).append(" ") }
+    }
+    return out.toString()
+  }
+
+  static def classModifiers(m: Int): String =
+    words(["public", "protected", "private", "abstract", "final", "sealed"],
+      [Modifier::isPublic(m), Modifier::isProtected(m), Modifier::isPrivate(m), Modifier::isAbstract(m), Modifier::isFinal(m), Modifier::isSealed(m)])
+
+  static def memberModifiers(m: Int): String =
+    words(["public", "protected", "private", "static", "abstract", "final", "synchronized", "volatile"],
+      [Modifier::isPublic(m), Modifier::isProtected(m), Modifier::isPrivate(m), Modifier::isStatic(m), Modifier::isAbstract(m),
+       Modifier::isFinal(m), Modifier::isSynchronized(m), Modifier::isVolatile(m)])
+
+  static def typeName(t: Object): String = (t as TypedAST.Type).name()
+
+  /** `[T, U extends Number]`; empty for none. A bare `[T]` is nullable, so a non-null bound always shows. */
+  static def typeParams(params: TypedAST.TypeParameter[]): String {
+    if params.length == 0 { return "" }
+    val shown = new ArrayList[String]()
+    for var i: Int = 0; i < params.length; i++ {
+      val p = params[i]
+      val bound: Object? = DiagnosticText::boundOf(p)
+      val nullability = DiagnosticText::nullabilityOf(p)
+      if nullability == "NonNull" {
+        shown.add(p.name() + " extends " + (if bound == null { "java.lang.Object" } else { typeName(bound as Object) }))
+      } else if bound != null && typeName(bound as Object) != "java.lang.Object" {
+        shown.add(p.name() + " extends " + typeName(bound as Object) + (if nullability == "Nullable" { "?" } else { "" }))
+      } else {
+        shown.add(p.name())
+      }
+    }
+    return "[" + joined(shown, ", ") + "]"
+  }
+
+  static def args(method: TypedAST.Method): String {
+    val arguments = method.argumentsWithDefaults()
+    val shown = new ArrayList[String]()
+    for var i: Int = 0; i < arguments.length; i++ {
+      val suffix = if method.isVararg() && i == arguments.length - 1 { "..." } else { "" }
+      shown.add(arguments[i].name() + ": " + typeName(arguments[i].argType()) + suffix)
+    }
+    return "(" + joined(shown, ", ") + ")"
+  }
+
+public:
+  def this { }
+
+  def formatError(error: CompileError): String {
+    val location: Location? = error.location()
+    val sourceFile: String? = error.sourceFile()
+    val prefix = codePrefix(DiagnosticText::codeOf(error))
+    if sourceFile == null || (sourceFile as String).isEmpty() { return prefix + error.message() }
+    val file = sourceFile as String
+    val lineNumber = if location == null { 0 } else { (location as Location).line() }
+    val columnNumber = if location == null { 0 } else { (location as Location).column() }
+    val locationText =
+      if lineNumber > 0 && columnNumber > 0 { "" + lineNumber + ":" + columnNumber }
+      else if lineNumber > 0 { "" + lineNumber }
+      else { "" }
+    val raw: String? = if location == null { null } else { readSourceLine(file, (location as Location).line()) }
+    val lineText = expandTabs(if raw == null { "" } else { raw as String })
+    val separator = Systems::lineSeparator()
+    val out = new StringBuilder()
+    out.append(file).append(":").append(locationText).append(": ").append(prefix).append(error.message())
+    out.append(separator)
+    if !lineText.isEmpty() && lineNumber > 0 {
+      val width = String::valueOf(lineNumber).length()
+      out.append("  ").append(lineNumber).append(" | ").append(lineText).append(separator)
+      if location != null {
+        out.append(repeat(" ", width + 2)).append(" | ").append(underlineAt(location as Location))
+      }
+    }
+    return out.toString()
+  }
+
+  def formatWarning(warning: CompileWarning): String {
+    val location: Location? = warning.location()
+    val where = if location == null { "?" } else { "" + (location as Location).line() + ":" + (location as Location).column() }
+    return codePrefix(DiagnosticText::codeOf(warning)) + warning.sourceFile() + ":" + where + ": warning: " + warning.message()
+  }
+
+  def formatClass(cls: TypedAST.ClassDefinition): String {
+    val separator = System::lineSeparator()
+    val kind =
+      if cls.isInterface() { "interface" }
+      else if Modifier::isEnum(cls.modifier()) { "enum" }
+      else { "class" }
+    val out = new StringBuilder()
+    out.append(classModifiers(cls.modifier())).append(kind).append(" ").append(cls.name()).append(typeParams(cls.typeParameters()))
+    val superClass: Object? = cls.superClass()
+    if superClass != null && typeName(superClass as Object) != "java.lang.Object" { out.append(" extends ").append(typeName(superClass as Object)) }
+    val interfaces = DiagnosticText::interfaceList(cls)
+    if !interfaces.isEmpty() {
+      val names = new ArrayList[String]()
+      foreach i in interfaces { names.add(typeName(i)) }
+      out.append(" implements ").append(joined(names, ", "))
+    }
+    out.append(separator)
+
+    val fields = new ArrayList[TypedAST.FieldRef]()
+    val declared = cls.fields()
+    for var i: Int = 0; i < declared.length; i++ { fields.add(declared[i]) }
+    fields.sort { a, b -> a.name().compareTo(b.name()) }
+    if !fields.isEmpty() {
+      out.append("  fields:").append(separator)
+      foreach field in fields {
+        val mutability = if Modifier::isFinal(field.modifier()) { "val" } else { "var" }
+        out.append("    ").append(memberModifiers(field.modifier())).append(mutability).append(" ").append(field.name())
+          .append(": ").append(typeName(field.`type`())).append(separator)
+      }
+    }
+
+    val methods = new ArrayList[TypedAST.Method]()
+    methods.addAll(DiagnosticText::methodList(cls))
+    methods.sort { a, b -> a.name().compareTo(b.name()) }
+    if !methods.isEmpty() {
+      out.append("  methods:").append(separator)
+      foreach method in methods {
+        out.append("    ").append(memberModifiers(method.modifier())).append("def ").append(method.name())
+          .append(typeParams(method.typeParameters())).append(args(method)).append(": ").append(typeName(method.returnType()))
+          .append(separator)
+      }
+    }
+    return out.toString()
+  }
+}

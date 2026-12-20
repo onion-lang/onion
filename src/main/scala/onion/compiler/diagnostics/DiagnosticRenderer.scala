@@ -56,7 +56,11 @@ object DiagnosticRenderer {
   def formatErrors(errors: Seq[CompileError]): Seq[String] =
     errors.map(formatError)
 
-  def formatError(error: CompileError): String = {
+  def formatError(error: CompileError): String =
+    DiagnosticText.chosenText(_.formatError(error), standInFormatError(error))
+
+  /** The Scala stand-in for [[DiagnosticText.formatError]]. */
+  def standInFormatError(error: CompileError): String = {
     val locationOpt = Option(error.location)
     val sourceFileOpt = Option(error.sourceFile).filter(_.nonEmpty)
     val errorCodePrefix = error.code.map(code => s"[$code] ").getOrElse("")
@@ -95,7 +99,11 @@ object DiagnosticRenderer {
     builder.toString
   }
 
-  def formatWarning(warning: CompileWarning): String = {
+  def formatWarning(warning: CompileWarning): String =
+    DiagnosticText.chosenText(_.formatWarning(warning), standInFormatWarning(warning))
+
+  /** The Scala stand-in for [[DiagnosticText.formatWarning]]. */
+  def standInFormatWarning(warning: CompileWarning): String = {
     val loc = Option(warning.location).map(loc => s"${loc.line}:${loc.column}").getOrElse("?")
     val code = warning.code.map(code => s"[$code] ").getOrElse("")
     s"${code}${warning.sourceFile}:$loc: warning: ${warning.message}"
@@ -122,7 +130,7 @@ object DiagnosticRenderer {
     val lines = Vector.newBuilder[String]
     lines += "[Typed AST]"
     classes.foreach { cls =>
-      lines += formatClass(cls)
+      lines += DiagnosticText.chosenText(_.formatClass(cls), standInFormatClass(cls))
     }
     lines.result().mkString(System.lineSeparator())
   }
@@ -169,7 +177,8 @@ object DiagnosticRenderer {
     }
   }
 
-  private def formatClass(cls: TypedAST.ClassDefinition): String = {
+  /** The Scala stand-in for [[DiagnosticText.formatClass]]. */
+  def standInFormatClass(cls: TypedAST.ClassDefinition): String = {
     val builder = new StringBuilder
     val kind =
       if (cls.isInterface) "interface"

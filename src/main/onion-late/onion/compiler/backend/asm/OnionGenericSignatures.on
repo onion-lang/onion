@@ -1,0 +1,144 @@
+module onion.compiler.backend.asm
+
+import {
+  onion.compiler.TypedAST
+}
+
+/**
+ * JVM generic signatures (JVMS 4.7.9.1), written in Onion: the text that keeps a class's,
+ * a method's and a field's type parameters and type arguments in the class file, so a
+ * later compilation sees `List[String]` and not the erased `List`.
+ *
+ *   - type variable T          `TT;`
+ *   - primitive                its descriptor (`I`, `J`, `D`, `Z`, ...)
+ *   - array                    one `[` per dimension, then the component
+ *   - plain class C            `LC;`
+ *   - parameterized C[A, ...]  `LC<A...>;`
+ *
+ * Every public answer is null when there is nothing generic to record: the class file of
+ * a non-generic program stays byte for byte what it was.
+ *
+ * It answers exactly as `GenericSignatureEncoder`, the Scala object it replaces, which
+ * stays as the stand-in for a compiler built without this class
+ * (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionGenericSignatures conforms SignatureEncoder {
+public:
+  def this {}
+
+  def typeSignature(tp: TypedAST.Type): String {
+    if tp is TypedAST.TypeVariableType { return "T" + tp.name() + ";" }
+    if tp is TypedAST.BasicType { return SignatureEncoder::descriptor(tp) }
+    if tp is TypedAST.ArrayType {
+      val array = tp as TypedAST.ArrayType
+      val text = new StringBuilder()
+      for var i: Int = 0; i < array.dimension(); i++ { text.append('[') }
+      return text.append(typeSignature(array.component())).toString()
+    }
+    if tp is TypedAST.AppliedClassType {
+      val applied = tp as TypedAST.AppliedClassType
+      val text = new StringBuilder("L").append(slashed(applied.name())).append('<')
+      foreach argument in applied.typeArguments() { text.append(typeArgumentSignature(argument)) }
+      return text.append(">;").toString()
+    }
+    if tp is TypedAST.NullableType {
+      // A JVM signature cannot say `T?`: a nullable primitive is its box, anything else its inner type.
+      val inner = (tp as TypedAST.NullableType).innerType()
+      if inner is TypedAST.BasicType { return SignatureEncoder::descriptor(tp) }
+      return typeSignature(inner)
+    }
+    // A wildcard belongs in a type-argument position; anywhere else it is its upper bound.
+    if tp is TypedAST.WildcardType { return typeSignature((tp as TypedAST.WildcardType).upperBound()) }
+    if tp is TypedAST.NullType { return OBJECT }
+    if tp is TypedAST.BottomType { return "V" }
+    if isClassType(tp) { return "L" + slashed(tp.name()) + ";" }
+    // No other type should reach code generation; erase it rather than write a malformed signature.
+    return OBJECT
+  }
+
+  /** `<typeparams>Lsuper;Liface;...`, when the class has type parameters or a parameterized supertype. */
+  def classSignature(typeParameters: TypedAST.TypeParameter[], superClass: TypedAST.ClassType, interfaces: List[TypedAST.ClassType]): String {
+    var generic = hasAny(typeParameters) || isApplied(superClass)
+    if interfaces != null {
+      foreach face in interfaces { if isApplied(face) { generic = true } }
+    }
+    if !generic { return absent() }
+    val text = new StringBuilder(formalTypeParameters(typeParameters))
+    text.append(if superClass == null { OBJECT } else { typeSignature(asType(superClass)) })
+    if interfaces != null {
+      foreach face in interfaces { text.append(typeSignature(asType(face))) }
+    }
+    return text.toString()
+  }
+
+  /** `<typeparams>(args)ret`, when the method has type parameters or a generic argument or result. */
+  def methodSignature(typeParameters: TypedAST.TypeParameter[], argumentTypes: TypedAST.Type[], returnType: TypedAST.Type): String {
+    var generic = hasAny(typeParameters) || (returnType != null && isGeneric(returnType))
+    if argumentTypes != null {
+      foreach argument in argumentTypes { if isGeneric(argument) { generic = true } }
+    }
+    if !generic { return absent() }
+    val text = new StringBuilder(formalTypeParameters(typeParameters)).append('(')
+    if argumentTypes != null {
+      foreach argument in argumentTypes { text.append(typeSignature(argument)) }
+    }
+    text.append(')')
+    text.append(if returnType == null { "V" } else { typeSignature(returnType) })
+    return text.toString()
+  }
+
+  def fieldSignature(fieldType: TypedAST.Type): String {
+    if fieldType == null || !isGeneric(fieldType) { return absent() }
+    return typeSignature(fieldType)
+  }
+
+private:
+  static val OBJECT: String = "Ljava/lang/Object;"
+
+  /** "No signature": the interface is Scala's, where a `String` may be null. */
+  static def absent(): String {
+    val nothing: String? = null
+    return nothing as String
+  }
+
+  static def slashed(name: String): String = name.replace('.', '/')
+
+  // `ClassType` is a Scala trait over the class `Type`: to the JVM an unrelated interface.
+  static def asType(classType: Object): TypedAST.Type = classType as TypedAST.Type
+  static def isClassType(tp: Object): Boolean = tp is TypedAST.ClassType
+  static def isApplied(classType: Object?): Boolean = classType is TypedAST.AppliedClassType
+
+  static def hasAny(typeParameters: TypedAST.TypeParameter[]): Boolean =
+    typeParameters != null && typeParameters.length > 0
+
+  /** Whether a type mentions a type variable or is parameterized. */
+  static def isGeneric(tp: TypedAST.Type): Boolean {
+    if tp is TypedAST.TypeVariableType || tp is TypedAST.AppliedClassType || tp is TypedAST.WildcardType { return true }
+    if tp is TypedAST.ArrayType { return isGeneric((tp as TypedAST.ArrayType).component()) }
+    if tp is TypedAST.NullableType { return isGeneric((tp as TypedAST.NullableType).innerType()) }
+    return false
+  }
+
+  /** A type argument: `-T` for `? super T`, `*` for `?`, `+T` for `? extends T`. */
+  def typeArgumentSignature(tp: TypedAST.Type): String {
+    if tp is TypedAST.WildcardType {
+      val wildcard = tp as TypedAST.WildcardType
+      if wildcard.lowerBound().isDefined() { return "-" + typeSignature(wildcard.lowerBound().get()) }
+      val upper = wildcard.upperBound()
+      if isClassType(upper) && upper.name() == "java.lang.Object" { return "*" }
+      return "+" + typeSignature(upper)
+    }
+    return typeSignature(tp)
+  }
+
+  /** `<T:Lbound;...>`; a parameter with no bound is bounded by `java/lang/Object`. */
+  def formalTypeParameters(typeParameters: TypedAST.TypeParameter[]): String {
+    if !hasAny(typeParameters) { return "" }
+    val text = new StringBuilder("<")
+    foreach parameter in typeParameters {
+      text.append(parameter.name()).append(':')
+      text.append(if parameter.upperBound().isDefined() { typeSignature(parameter.upperBound().get()) } else { OBJECT })
+    }
+    return text.append('>').toString()
+  }
+}

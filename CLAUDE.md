@@ -104,7 +104,10 @@ All phases extend `Processor[A, B]` trait and can be composed using `andThen()`:
    - Converts source text → Untyped AST (`AST.scala`)
    - Uses `ASTBuilder.scala` to construct AST from parser tokens
 
-2. **Rewriting** (`src/main/scala/onion/compiler/Rewriting.scala`)
+2. **Rewriting** (`src/main/onion-late/onion/compiler/rewrite/OnionRewriting.on`, written in Onion)
+   - Reached through `rewrite/RewritingPhase.scala`; `Rewriting.scala` (Scala) is its stand-in in the
+     build step that compiles it and **must be changed with it** (`RewritingParitySpec`;
+     `-Donion.rewriting=check` runs both, `=scala` forces the stand-in)
    - AST transformation and normalization
    - Simplifies complex constructs
    - Output: Normalized untyped AST

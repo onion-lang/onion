@@ -531,7 +531,12 @@ private[compiler] object AssignabilitySupport {
    * variable is checked by identity, not by erasure, so a `U` is not a `T` (#2332).
    * Collection literals use it to decide whether to adopt the expected element type.
    */
-  def fitsWithoutConversion(expected: Type, actual: Type, table: ClassTable): Boolean =
+  def fitsWithoutConversion(expected: Type, actual: Type, table: ClassTable): Boolean = {
+    val inOnion = Assignability.inOnion
+    if (inOnion != null) inOnion.fitsWithoutConversion(expected, actual, table) else standInFitsWithoutConversion(expected, actual, table)
+  }
+
+  private def standInFitsWithoutConversion(expected: Type, actual: Type, table: ClassTable): Boolean =
     if (containsTypeVariable(expected)) structurallyAssignable(expected, actual, table)
     else TypeRelations.isAssignableWithBoxing(expected, actual, table)
 
@@ -545,11 +550,16 @@ private[compiler] object AssignabilitySupport {
    * Method calls (#2676) and every constructor path (#2677) share this one check.
    */
   def typeVariableSlotFits(slot: Type, arg: Term, table: ClassTable): Boolean = {
+    val inOnion = Assignability.inOnion
+    if (inOnion != null) inOnion.typeVariableSlotFits(slot, arg, table) else standInTypeVariableSlotFits(slot, arg, table)
+  }
+
+  private def standInTypeVariableSlotFits(slot: Type, arg: Term, table: ClassTable): Boolean = {
     val actual = if (arg == null) null else arg.`type`
     !containsTypeVariable(slot) ||
       actual == null || actual.isBasicType || actual.isNullType || actual.isBottomType ||
       TypeRules.emptyCollectionLiteralAccepts(slot, arg) ||
-      fitsWithoutConversion(slot, actual, table)
+      standInFitsWithoutConversion(slot, actual, table)
   }
 
   /**
@@ -563,19 +573,29 @@ private[compiler] object AssignabilitySupport {
   def lambdaSlotFits(slot: Type, term: Term, table: ClassTable): Boolean =
     typeVariableSlotFits(slot, term, table) || lambdaResultIsFree(term)
 
-  def lambdaResultIsFree(term: Term): Boolean = term match {
+  def lambdaResultIsFree(term: Term): Boolean = {
+    val inOnion = Assignability.inOnion
+    if (inOnion != null) inOnion.lambdaResultIsFree(term) else standInLambdaResultIsFree(term)
+  }
+
+  private def standInLambdaResultIsFree(term: Term): Boolean = term match {
     case c: NewClosure =>
       c.producesOnlyNull || (c.`type` match {
         case applied: AppliedClassType => applied.typeArguments.lastOption.exists(_.isBottomType)
         case _ => false
       })
-    case b: Begin if b.terms.nonEmpty => lambdaResultIsFree(b.terms.last)
+    case b: Begin if b.terms.nonEmpty => standInLambdaResultIsFree(b.terms.last)
     case _ => false
   }
 
   // `nested` is true inside a type-argument comparison, where type arguments are
   // invariant and a variable must not widen to its bound.
-  def structurallyAssignable(expected: Type, actual: Type, table: ClassTable, nested: Boolean = false): Boolean = (expected, actual) match {
+  def structurallyAssignable(expected: Type, actual: Type, table: ClassTable, nested: Boolean = false): Boolean = {
+    val inOnion = Assignability.inOnion
+    if (inOnion != null) inOnion.structurallyAssignable(expected, actual, table, nested) else standInStructurallyAssignable(expected, actual, table, nested)
+  }
+
+  private def standInStructurallyAssignable(expected: Type, actual: Type, table: ClassTable, nested: Boolean = false): Boolean = (expected, actual) match {
     case (_, nt) if nt.isNullType =>
       // The null literal is assignable to any reference (non-basic) target,
       // including a generic type parameterized by a type variable (Node[T]).
@@ -600,7 +620,7 @@ private[compiler] object AssignabilitySupport {
         case an: NullableType => an.innerType
         case other => other
       }
-      structurallyAssignable(en.innerType, inner, table, nested)
+      standInStructurallyAssignable(en.innerType, inner, table, nested)
     case (ae: TypedAST.AppliedClassType, aa: TypedAST.AppliedClassType) =>
       def argsMatch(view: TypedAST.AppliedClassType): Boolean =
         ae.typeArguments.length == view.typeArguments.length &&
@@ -642,15 +662,15 @@ private[compiler] object AssignabilitySupport {
                 }
                 w.lowerBound match {
                   case Some(lb) if variableLike(lb) || variableLike(a) => TypeRules.superWildcardAccepts(a, lb)
-                  case Some(lb) => structurallyAssignable(a, lb, table)
+                  case Some(lb) => standInStructurallyAssignable(a, lb, table)
                   case None =>
                     w.upperBound match {
                       case tv: TypedAST.TypeVariableType => TypeRules.isSuperTypeByIdentity(tv, a)
-                      case ub => structurallyAssignable(ub, a, table)
+                      case ub => standInStructurallyAssignable(ub, a, table)
                     }
                 }
-              case _ if involvesTypeVariable => structurallyAssignable(e, a, table, nested = true) && structurallyAssignable(a, e, table, nested = true)
-              case _ => structurallyAssignable(e, a, table, nested = true)
+              case _ if involvesTypeVariable => standInStructurallyAssignable(e, a, table, nested = true) && standInStructurallyAssignable(a, e, table, nested = true)
+              case _ => standInStructurallyAssignable(e, a, table, nested = true)
             }
           }
       if (TypeRelations.sameClass(ae.raw, aa.raw)) argsMatch(aa)

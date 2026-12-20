@@ -737,6 +737,19 @@ compilation with the stand-ins never runs the Onion code there.
 | Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
 | Same finding, message included | under `-Donion.standins=check` each finding is also held to the stand-in's |
 
+## Typing: whether a value fits a slot
+
+The structural part of assignability is Onion code:
+`src/main/onion-late/onion/compiler/typing/OnionAssignability.on`. It decides whether a
+type fits another without a conversion (applied types, arrays, nullability, type variables
+and their bounds), whether an argument fits a type-variable slot, and whether a lambda's
+result type is still open. `-Donion.assignability=scala` forces the Scala stand-in, the
+bodies kept in `AssignabilitySupport`.
+
+| Check | Result |
+|---|---|
+| Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
 ## Semantic error messages
 
 The text of every semantic error is written in Onion:

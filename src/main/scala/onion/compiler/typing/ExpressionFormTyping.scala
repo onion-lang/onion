@@ -7,6 +7,27 @@ import onion.compiler.TypedAST.BinaryTerm.Kind.*
 import onion.compiler.toolbox.Boxing
 import onion.compiler.typing.session.TypingBodyContext
 
+/** `x as T`, `x is T` and `x!!` typed. `OnionCasts.on` implements it; [[ExpressionFormTyping]] keeps the stand-in. */
+trait Casts {
+  /** The typed expression; null when it fails (its error reported). */
+  def typeCast(node: AST.Cast, context: LocalContext): Term
+  def typeIsInstance(node: AST.IsInstance, context: LocalContext): Term
+  def typeNotNullAssertion(node: AST.NotNullAssertion, context: LocalContext): Term
+  def castTerm(term: Term, destination: Type): Term
+  def isValidCast(source: Type, destination: Type): Boolean
+}
+
+object Casts {
+  private val chosen: Class[?] =
+    if (System.getProperty("onion.casts", "onion") == "scala") null
+    else
+      try Class.forName("onion.compiler.typing.OnionCasts")
+      catch { case _: ClassNotFoundException => null }
+  def create(host: BodyHost): Casts =
+    if (chosen == null) null
+    else chosen.getConstructor(classOf[BodyHost]).newInstance(host).asInstanceOf[Casts]
+}
+
 final class ExpressionFormTyping(
   private val typing: Typing,
   private val bodyContext: TypingBodyContext,
@@ -14,6 +35,8 @@ final class ExpressionFormTyping(
 ) {
   private val constructionTyping = new ConstructionTyping(typing, bodyContext, body)
   private val stringInterpolationTyping = new StringInterpolationTyping(bodyContext, body)
+  private val casts: Casts = Casts.create(new BodyHost(bodyContext, body))
+  private def onion: Casts = if (casts == null || StandIns.forced) null else casts
 
   def typeIndexing(node: AST.Indexing, context: LocalContext): Option[Term] =
     constructionTyping.typeIndexing(node, context)
@@ -116,6 +139,9 @@ final class ExpressionFormTyping(
    * be null, so the assertion is a no-op for them.
    */
   def typeNotNullAssertion(node: AST.NotNullAssertion, context: LocalContext): Option[Term] =
+    if (onion != null) Option(onion.typeNotNullAssertion(node, context)) else standInTypeNotNullAssertion(node, context)
+
+  private def standInTypeNotNullAssertion(node: AST.NotNullAssertion, context: LocalContext): Option[Term] =
     typed(node.term, context).map { target =>
       target.`type` match {
         case n: NullableType => new NonNullAssert(target, n.innerType)
@@ -131,14 +157,17 @@ final class ExpressionFormTyping(
       }
     }
 
-  def typeCast(node: AST.Cast, context: LocalContext): Option[Term] = node.src match {
+  def typeCast(node: AST.Cast, context: LocalContext): Option[Term] =
+    if (onion != null) Option(onion.typeCast(node, context)) else standInTypeCast(node, context)
+
+  private def standInTypeCast(node: AST.Cast, context: LocalContext): Option[Term] = node.src match {
     // A lambda takes its type from its target, so `(() -> ...) as Runnable` must
     // type the lambda against the cast destination -- enabling SAM conversion to
     // a functional interface (a bare lambda would default to onion.FunctionN).
     case _: AST.ClosureExpression =>
       typing.mapFrom(node.to, bodyContext.mapper).flatMap { destination =>
         typed(node.src, context, destination).flatMap { term =>
-          if (!isValidCast(term.`type`, destination)) {
+          if (!standInIsValidCast(term.`type`, destination)) {
             bodyContext.report(INCOMPATIBLE_TYPE, node, destination, term.`type`, SemanticErrorReporter.CastSource(null, false))
             None
           } else {
@@ -153,12 +182,12 @@ final class ExpressionFormTyping(
             // A void call has no value to cast (#2891).
             bodyContext.report(IS_NOT_BOXABLE_TYPE, node.src, term.`type`)
             None
-          } else if (!isValidCast(term.`type`, destination)) {
+          } else if (!standInIsValidCast(term.`type`, destination)) {
             // `!!` cannot fix a nullable cast that is rejected here: the non-null value
             // does not cast either. Report that type, so its own hint shows (#2309, #2388).
             // The message still shows the `?`, and a List/array hint stays null-safe (`xs!!`).
             val (reported, nullable) = term.`type` match {
-              case n: NullableType if !isValidCast(n.innerType, destination) => (n.innerType, true)
+              case n: NullableType if !standInIsValidCast(n.innerType, destination) => (n.innerType, true)
               case other => (other, false)
             }
             val name = node.src match {
@@ -180,7 +209,7 @@ final class ExpressionFormTyping(
               bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
               bodyContext.warningReporter.uncheckedCast(node.location, term.`type`.displayName, destination.displayName)
             }
-            Some(castTerm(term, destination))
+            Some(standInCastTerm(term, destination))
           }
         }
       }
@@ -188,7 +217,10 @@ final class ExpressionFormTyping(
 
   /** `i as Long?` with `i: Int` converts the primitive first and then boxes it, as
     * `val l: Long? = i` does; a single cast would check an `Integer` against `Long` (#2730). */
-  private[typing] def castTerm(term: Term, destination: Type): Term = (term.`type`, destination) match {
+  private[typing] def castTerm(term: Term, destination: Type): Term =
+    if (onion != null) onion.castTerm(term, destination) else standInCastTerm(term, destination)
+
+  private def standInCastTerm(term: Term, destination: Type): Term = (term.`type`, destination) match {
     case (bt: BasicType, d: NullableType) if d.innerType.isBasicType && (bt ne d.innerType) =>
       new AsInstanceOf(new AsInstanceOf(term, d.innerType), destination)
     case _ => new AsInstanceOf(term, destination)
@@ -200,7 +232,10 @@ final class ExpressionFormTyping(
    * between a primitive and its single boxed counterpart, and casts from Object
    * (which may fail at runtime). Rejects unrelated casts such as String -> Int.
    */
-  private[typing] def isValidCast(source: Type, destination: Type): Boolean = {
+  private[typing] def isValidCast(source: Type, destination: Type): Boolean =
+    if (onion != null) onion.isValidCast(source, destination) else standInIsValidCast(source, destination)
+
+  private def standInIsValidCast(source: Type, destination: Type): Boolean = {
     if (source eq destination) return true
     (source, destination) match {
       // `?` only admits null, which passes any reference cast, so the inner types decide
@@ -211,13 +246,13 @@ final class ExpressionFormTyping(
       // box (`Integer as Long` fails), so `Int? as Long?` is checked as the boxes (#2542).
       case (n: NullableType, d: NullableType) if n.innerType.isBasicType && d.innerType.isBasicType =>
         n.innerType eq d.innerType
-      case (n: NullableType, _) => isValidCast(n.innerType, destination)
+      case (n: NullableType, _) => standInIsValidCast(n.innerType, destination)
       // The same holds for a non-null box: `k as Long?` with `k: JInteger` is
       // `Integer` into a `Long` box (#2730). `k as Long` still unboxes and converts.
       case (ct: ClassType, d: NullableType) if d.innerType.isBasicType &&
           Boxing.unboxedType(bodyContext.table, ct).exists(p => p ne d.innerType) =>
         false
-      case (_, n: NullableType) => isValidCast(source, n.innerType)
+      case (_, n: NullableType) => standInIsValidCast(source, n.innerType)
       case (_: NullType, _: BasicType) =>
         false
       case (bt: BasicType, ct: ClassType) =>
@@ -299,7 +334,7 @@ final class ExpressionFormTyping(
         val (de, dd) = jvmArrayShape(da)
         if (sd == dd) {
           if (se.isBasicType || de.isBasicType) se eq de
-          else isValidCast(se, de)
+          else standInIsValidCast(se, de)
         } else {
           (if (sd < dd) se else de) match {
             case ct: ClassType => isArrayRelatedType(ct) || ct.isInstanceOf[TypeVariableType]
@@ -401,6 +436,9 @@ final class ExpressionFormTyping(
   }
 
   def typeIsInstance(node: AST.IsInstance, context: LocalContext): Option[Term] =
+    if (onion != null) Option(onion.typeIsInstance(node, context)) else standInTypeIsInstance(node, context)
+
+  private def standInTypeIsInstance(node: AST.IsInstance, context: LocalContext): Option[Term] =
     for {
       target <- typed(node.target, context)
       destinationType <- typing.mapFrom(node.typeRef, bodyContext.mapper)

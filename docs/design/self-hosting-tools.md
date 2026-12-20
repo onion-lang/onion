@@ -1,44 +1,28 @@
-# Self-hosting: the command-line tools
+# Self-hosting: the tools
 
-The parts of `onionc`, `onion` and the REPL written in Onion, after the compiler phases in
-[self-hosting.md](self-hosting.md).
+The tools written in Onion, besides the compiler parts in [self-hosting.md](self-hosting.md).
+Each keeps its Scala code as the stand-in, so the build step that compiles the late sources
+still has a working tool.
 
-## Two kinds of port
+## `oniondoc`: the documentation generator
 
-| | Stage 0 source (`src/main/onion`) | Late source (`src/main/onion-late`) |
-|---|---|---|
-| When | the part uses only the JDK | the part uses this build's Scala classes |
-| Scala version | deleted | kept as the stand-in until the stage 0 pin moves |
-| Scala calls it | directly, like a Java class | by name, through a Scala trait |
+`src/main/onion-late/onion/tools/doc/OnionDocGeneration.on` does all of `oniondoc`'s work:
 
-A stage 0 source may only use what the pinned release (0.170.0) compiles.
+- reads a doc comment into its summary, body and tags;
+- builds the model of a file: its types, members, signatures and the comment of each;
+- renders markdown;
+- writes `index.html` and the page of each type.
 
-## Ported without a stand-in
+Scala reaches it through the `DocGeneration` interface. `DocComment`, `DocModel`,
+`SignatureRenderer`, `Markdown` and `HtmlWriter` keep their bodies as the stand-in.
+`OnionDoc` (the command line) and the file writing stay in Scala.
 
-These are stage 0 sources. The Scala versions are gone.
-
-| Part | Onion source | What Scala sees |
-|---|---|---|
-| Console encoding (`ONION_CONSOLE_ENCODING`) | `onion/tools/ConsoleEncoding.on` | `ConsoleEncoding.install()`, `decide`, `decideStdin`, `parseMode`; `ConsoleDecision`, `ConsoleEncodingMode` |
-| Command-line option parser | `onion/tools/option/CommandLineParser.on` | `CommandLineParser`, `OptionConfig`, `ParseSuccess`/`ParseFailure` (Java collections), `ValuedParam`/`NoValuedParam` |
-| Version string | `onion/tools/OnionVersion.on` | `OnionVersion.value` |
-| Runtime error report (`onion script.on`, `onion test`) | `onion/tools/RuntimeErrorReporter.on` | `render`; `firstUserFrame` and `sourceLine` return null for "none" |
-| Markdown example extractor (readiness checks) | `onion/tools/readiness/docs/MarkdownExampleExtractor.on` | `MarkdownExampleExtractor.extract`, `DocumentationDirectives.parse`; Java lists |
-
-Notes:
-
-- The option records are Java records: Scala matches them by type
-  (`case Some(p: ValuedParam) => p.value()`), not by destructuring.
-- Example kinds are records (`CompileExample`, `RunExample`, `RejectExample(code)`,
-  `FragmentExample(reason)`): the pinned release has no nested types in an interface.
-- The runtime error report reads the `errorMessage` bundle itself, as the compiler's messages do.
-- `parseMode` returns null for a value it does not know; `unknownModeWarning` gives the warning.
-- Gotcha met: a function-typed parameter named like a static method of the same class
-  (`consoleIsTerminal`) resolves the call `consoleIsTerminal()` to the method. Name them apart.
-
-## Checks
+| Switch | Effect |
+|---|---|
+| `-Donion.doc=scala` | use the Scala stand-in |
+| `-Donion.standins=check` | compute each answer both ways and fail when they differ |
 
 | Check | Result |
 |---|---|
-| The CLI specs (options, console encoding, daemon, script runner, fixpoint) | pass |
-| `testFull` in `en` and `ja` | pass |
+| `DocGenerationParitySpec`: model and pages of every `.on` file in the repository, both ways | identical |
+| The `oniondoc` specs (`OnionDocSpec`, `MarkdownSpec`, `DocCommentSpec`, `ProjectDocSpec`) | pass on the Onion code |

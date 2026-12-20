@@ -12,7 +12,7 @@ compiler itself.
 | Compiler | Scala | about 72,000 lines |
 | Standard library | Java | about 14,400 lines |
 | Standard library | Onion | `Format`, `Stats`, `Hash`, `Text`, `Assert`, `OnionMath`, `Codec`, `Scalars`, `Strings`, `Rand`, `Timing`, `Resources`, `Csv`, `Regex`, `Archive`, `HttpResource`, `ContractViolation`, `Residue`, the prelude, `Fraction`, `Vec2` |
-| Compiler | Onion | the parser (`OnionFastParser.on`, about 3,950 lines); the scanner (`OnionScanner.on`, about 900 lines); the syntax-error hints (`SyntaxHintRules.on` and `ControlFlowHintRules.on`, about 1,350 lines); the SAT solver and its proof checker behind contract checking (`SatSolver.on`, about 430 lines); `Modifier`, `StaticImportItem`, `StaticImportList`; in `toolbox`: `Inputs`, `Paths`, `Systems`, `SymbolGenerator`, and `Similarity` (the search behind "did you mean") |
+| Compiler | Onion | the rewriting phase (`OnionRewriting.on`, about 2,700 lines); the parser (`OnionFastParser.on`, about 3,950 lines); the scanner (`OnionScanner.on`, about 900 lines); the syntax-error hints (`SyntaxHintRules.on` and `ControlFlowHintRules.on`, about 1,350 lines); the SAT solver and its proof checker behind contract checking (`SatSolver.on`, about 430 lines); `Modifier`, `StaticImportItem`, `StaticImportList`; in `toolbox`: `Inputs`, `Paths`, `Systems`, `SymbolGenerator`, and `Similarity` (the search behind "did you mean") |
 
 The build already has the hook this needs: it compiles `src/main/onion` with the compiler
 it has just built and ships the class files in `onion.jar`.
@@ -217,3 +217,35 @@ and call them.
 |---|---|---|---|
 | 27 | No `List[Int]` of primitives. | The trail and watch lists would box every literal. | A small `IntList` class over an `Int[]`; it is why the Onion solver is faster. |
 
+## The rewriting phase
+
+The phase between parsing and typing is now
+`src/main/onion-late/onion/compiler/rewrite/OnionRewriting.on`. It desugars `do`
+blocks, `case` enums, a record's `from`/`derive!`/`shape` clauses, trait instances,
+and the command line of a `main` or a file of `tool`s. It is the first whole phase
+in Onion.
+
+- It is a late source, like the parser. The Scala `Rewriting` stays as its stand-in:
+  stage 1 compiles the late sources with it, and every later compile uses the Onion one.
+- `-Donion.rewriting=scala` forces the stand-in. `-Donion.rewriting=check` runs both
+  and fails when they disagree.
+- The Scala `Rewriting` goes when the pin moves to a release that has
+  `-Donion.bootstrap.classpathFirst` (see the bootstrap document).
+
+| Check | Result |
+|---|---|
+| Same tree as the Scala phase | the whole suite in `check` mode, 12,013 tests, no difference; `RewritingParitySpec` keeps checking every Onion source in the repository |
+| Fixpoint | stage 1 (late sources rewritten by Scala) and stage 2 (by Onion) give identical class files |
+| Speed | not slower: about 13 ms against 28 ms for the two late sources (6,600 lines) |
+
+**What Scala still does for it** (`Glue.scala`, about 140 lines): a Java view of a
+Scala `List` or `Option`, a `copy` with one field replaced, a list of tuples. All of
+it goes when the AST is written in Onion.
+
+**Gaps found**
+
+| # | Gap | Effect | Workaround used |
+|---|---|---|---|
+| 28 | A Scala `copy` (named arguments with defaults) cannot be called. | Every "same node, one field replaced" needs help. | One Scala helper per copy, in `Glue`. |
+| 29 | An override of a Java or Scala method may not return `T?`. | `rewriteBlockExpression`, which passes `null` through, cannot implement the interface method directly. | A public method returning `T` that casts the result of a private one returning `T?`. |
+| 30 | `module` is a keyword, so `unit.module()` needs backticks. | A Scala accessor named like a keyword reads oddly. | `` unit.`module`() ``. |

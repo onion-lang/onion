@@ -288,32 +288,46 @@ object TestSupport extends Assertions {
   // Rewriting Helpers
   // ============================================
 
-  /** Create a Rewriting instance with default config */
-  def createRewriting: Rewriting = {
-    val config = CompilerConfig(
-      classPath = Nil,
-      superClass = "java.lang.Object",
-      encoding = "UTF-8",
-      outputDirectory = ".",
-      maxErrorReports = 10
-    )
-    new Rewriting(config)
+  private def rewritingConfig: CompilerConfig = CompilerConfig(
+    classPath = Nil,
+    superClass = "java.lang.Object",
+    encoding = "UTF-8",
+    outputDirectory = ".",
+    maxErrorReports = 10
+  )
+
+  /** The Scala rewriting phase (the stand-in), with default config */
+  def createRewriting: Rewriting = new Rewriting(rewritingConfig)
+
+  // Each helper below answers with the Scala phase's result after checking that the
+  // phase written in Onion (the one the compiler runs) gives the same one.
+
+  private def sameOrError[A](expected: => A, actual: => A): A = {
+    def attempt(run: => A): Either[List[CompileError], A] =
+      try Right(run) catch { case e: exceptions.CompilationException => Left(e.problems.toList) }
+    val e = attempt(expected)
+    val a = attempt(actual)
+    Predef.assert(e == a, s"the Onion rewriting phase disagrees:\nexpected: $e\nactual:   $a")
+    Predef.assert(e.toSeq.map(x => onion.compiler.rewrite.RewritingPhase.hiddenMarks(Seq(x))) == a.toSeq.map(x => onion.compiler.rewrite.RewritingPhase.hiddenMarks(Seq(x))))
+    expected
   }
 
   /** Rewrite a compilation unit */
   def rewrite(unit: AST.CompilationUnit): AST.CompilationUnit = {
+    try onion.compiler.rewrite.RewritingPhase.checked(rewritingConfig, Seq(unit))
+    catch { case _: exceptions.CompilationException => () }
     createRewriting.rewrite(unit)
   }
 
   /** Rewrite an expression */
-  def rewriteExpression(expr: AST.Expression): AST.Expression = {
-    createRewriting.rewriteExpression(expr)
-  }
+  def rewriteExpression(expr: AST.Expression): AST.Expression =
+    sameOrError(createRewriting.rewriteExpression(expr),
+      onion.compiler.rewrite.RewritingPhase.create(rewritingConfig).rewriteExpression(expr))
 
   /** Rewrite a block expression */
-  def rewriteBlock(block: AST.BlockExpression): AST.BlockExpression = {
-    createRewriting.rewriteBlockExpression(block)
-  }
+  def rewriteBlock(block: AST.BlockExpression): AST.BlockExpression =
+    sameOrError(createRewriting.rewriteBlockExpression(block),
+      onion.compiler.rewrite.RewritingPhase.create(rewritingConfig).rewriteBlockExpression(block))
 
   // ============================================
   // Assertion Helpers

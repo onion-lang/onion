@@ -285,11 +285,9 @@ final class OnionDuplicationChecks conforms DuplicationCheckers {
 
   /** The views of a class's supertypes: all its views but its own. */
   static def supertypeViews(host: DuplicationHost, clazz: TypedAST.ClassDefinition): ArrayList[TypedAST.AppliedClassType] {
-    val all = host.views(clazz)
+    val all = host.supertypeViews(clazz)
     val result = new ArrayList[TypedAST.AppliedClassType]()
-    for var i: Int = 0; i < all.length; i++ {
-      if !(all[i].raw() == clazz) { result.add(all[i]) }
-    }
+    for var i: Int = 0; i < all.length; i++ { result.add(all[i]) }
     return result
   }
 

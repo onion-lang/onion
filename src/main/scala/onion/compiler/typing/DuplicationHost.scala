@@ -42,6 +42,10 @@ final class DuplicationHost(typing: Typing) {
   /** A class's views of itself and its supertypes, in the order the compiler reads them. */
   def views(clazz: ClassType): Array[AppliedClassType] =
     typing.table_.appliedViewsOf(clazz)(AppliedTypeViews.collectAppliedViewsFrom(clazz)).valuesIterator.toArray
+  /** The views above `clazz`, in the order the stand-in's `views - clazz` walks them: removing
+   *  a key from a hash map can move the others, so filtering `views` is not the same order. */
+  def supertypeViews(clazz: ClassType): Array[AppliedClassType] =
+    (typing.table_.appliedViewsOf(clazz)(AppliedTypeViews.collectAppliedViewsFrom(clazz)) - clazz).valuesIterator.toArray
   def methodsOf(tp: ClassType): Array[Method] = tp.methods.toArray
   /** A primitive's box; any other type itself. */
   def boxed(tp: Type): Type = typing.boxedTypeArgument(tp)

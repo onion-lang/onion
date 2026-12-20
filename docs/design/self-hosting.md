@@ -349,3 +349,23 @@ code generation all go through them. `-Donion.scans=scala` forces the Scala stan
 | # | Gap | Effect | Workaround used |
 |---|---|---|---|
 | 36 | `record` is a keyword. | A method cannot be called `record`. | Named it `note`. |
+
+## Bridge methods and the `OnionSignature` text
+
+Two more parts of code generation are written in Onion:
+
+- the bridge methods of a class (`BridgeMethodEmitter`):
+  `src/main/onion-late/onion/compiler/backend/asm/OnionBridgeMethods.on`. It is the
+  first Onion code that writes bytecode, through ASM's `GeneratorAdapter`.
+  `-Donion.bridges=scala` forces the Scala stand-in;
+- the text of the `OnionSignature` attribute, which records `T?` in a class file: it
+  joins `OnionGenericSignatures.on`. Reading the attribute back stays in Scala.
+
+| Check | Result |
+|---|---|
+| Same class files and error codes as the stand-ins | the whole suite with `-Donion.standins=check`, which compiles every program both ways: no difference |
+| Fixpoint | stage 1 and stage 2 give identical class files |
+
+| # | Gap | Effect | Workaround used |
+|---|---|---|---|
+| 37 | Gap 21 again, for ASM: `org.objectweb.asm.Type` was loaded twice, as the compiler's and as the classpath's, so an Onion class could not implement an interface that takes a `ClassWriter`. | The bridge emitter did not compile. | Fixed here: ASM classes are resolved once, like `scala.` ones. |

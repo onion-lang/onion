@@ -31,7 +31,13 @@ class OnionCompiler(val config: CompilerConfig) {
     try java.nio.charset.Charset.forName(config.encoding)
     catch { case _: Exception => java.nio.charset.Charset.defaultCharset() }
 
-  def compileDetailed(srcs: Seq[InputSource]): CompilationResult =
+  def compileDetailed(srcs: Seq[InputSource]): CompilationResult = {
+    val result = runPipeline(srcs)
+    if (StandIns.checking) StandIns.compare(result, StandIns.run(runPipeline(srcs)))
+    result
+  }
+
+  private def runPipeline(srcs: Seq[InputSource]): CompilationResult =
     new PipelineRunner(PipelineRunner.defaultPhases(config))
       .run(CompilationRequest(InputSourceAdapter.fromInputSources(srcs), config))
 

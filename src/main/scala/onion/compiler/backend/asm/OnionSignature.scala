@@ -112,6 +112,11 @@ object OnionSignature:
 
   /** The text for a method or constructor, when its types say more than its descriptor can. */
   def methodText(arguments: Array[Type], returnType: Type): Option[String] =
+    val encoder = SignatureEncoder.inOnion
+    if encoder != null then Option(encoder.onionMethodText(arguments, returnType)) else standInMethodText(arguments, returnType)
+
+  /** The writer in Scala: what answers in a compiler built without the Onion one. */
+  private def standInMethodText(arguments: Array[Type], returnType: Type): Option[String] =
     val args = if arguments == null then Array.empty[Type] else arguments
     val result = if returnType == null then BasicType.VOID else returnType
     if !(args.exists(needsAttribute) || needsAttribute(result)) then None
@@ -121,6 +126,10 @@ object OnionSignature:
 
   /** The text for a field, when its type says more than its descriptor can. */
   def fieldText(fieldType: Type): Option[String] =
+    val encoder = SignatureEncoder.inOnion
+    if encoder != null then Option(encoder.onionFieldText(fieldType)) else standInFieldText(fieldType)
+
+  private def standInFieldText(fieldType: Type): Option[String] =
     if fieldType == null || !needsAttribute(fieldType) then None
     else
       val sb = new StringBuilder().append(Version).append(':')

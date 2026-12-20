@@ -10,7 +10,14 @@ import scala.collection.mutable
 final class BridgeMethodEmitter(private val codegen: AsmCodeGeneration) {
   import codegen.*
 
+  // The emitter written in Onion, when this build has it: one for this code generation.
+  private val inOnion: BridgeEmitter = BridgeEmitter.create()
+
   def emitBridges(cw: ClassWriter, classDef: ClassDefinition): Unit =
+    if inOnion != null then inOnion.emitBridges(cw, classDef) else standIn(cw, classDef)
+
+  /** The emitter in Scala: what emits the bridges in a compiler built without the Onion one. */
+  private def standIn(cw: ClassWriter, classDef: ClassDefinition): Unit =
     val sources = collectSupertypes(classDef)
     if sources.isEmpty then return
 

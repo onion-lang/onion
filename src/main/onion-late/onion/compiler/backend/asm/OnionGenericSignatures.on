@@ -18,6 +18,12 @@ import {
  * Every public answer is null when there is nothing generic to record: the class file of
  * a non-generic program stays byte for byte what it was.
  *
+ * A JVM signature cannot say `T?`, so a member whose type mentions one also gets the
+ * `OnionSignature` attribute (`onionMethodText`, `onionFieldText`): the same grammar plus
+ * `?` for nullable, `!` for a type variable narrowed to non-null and `N` for Nothing.
+ * `def f(xs: List[String?], n: Int): Map[String, T?]?` is written
+ * `1:(Ljava/util/List<?Ljava/lang/String;>;I)?Ljava/util/Map<Ljava/lang/String;?TT;>;`.
+ *
  * It answers exactly as `GenericSignatureEncoder`, the Scala object it replaces, which
  * stays as the stand-in for a compiler built without this class
  * (docs/design/self-hosting-bootstrap.md, "late sources").
@@ -92,8 +98,129 @@ public:
     return typeSignature(fieldType)
   }
 
+  def onionMethodText(arguments: TypedAST.Type[], returnType: TypedAST.Type): String {
+    val result = if returnType == null { TypedAST.BasicType::VOID() as TypedAST.Type } else { returnType }
+    var needed = needsAttribute(result)
+    if arguments != null {
+      foreach argument in arguments { if needsAttribute(argument) { needed = true } }
+    }
+    if !needed { return absent() }
+    val text = new StringBuilder().append(VERSION).append(":(")
+    if arguments != null {
+      foreach argument in arguments { if !encode(argument, text) { return absent() } }
+    }
+    text.append(')')
+    if !encode(result, text) { return absent() }
+    return text.toString()
+  }
+
+  def onionFieldText(fieldType: TypedAST.Type): String {
+    if fieldType == null || !needsAttribute(fieldType) { return absent() }
+    val text = new StringBuilder().append(VERSION).append(':')
+    if !encode(fieldType, text) { return absent() }
+    return text.toString()
+  }
+
 private:
   static val OBJECT: String = "Ljava/lang/Object;"
+  // The version of the `OnionSignature` grammar this writes: `OnionSignature.Version`.
+  static val VERSION: Int = 1
+
+  /** Whether a type says more than a descriptor and a JVM signature can. */
+  static def needsAttribute(tp: TypedAST.Type): Boolean {
+    if tp is TypedAST.NullableType { return true }
+    if tp is TypedAST.TypeVariableType { return narrowed(tp as TypedAST.TypeVariableType) }
+    if tp is TypedAST.AppliedClassType {
+      foreach argument in (tp as TypedAST.AppliedClassType).typeArguments() {
+        if needsAttribute(argument) { return true }
+      }
+      return false
+    }
+    if tp is TypedAST.ArrayType { return needsAttribute((tp as TypedAST.ArrayType).component()) }
+    if tp is TypedAST.WildcardType {
+      val wildcard = tp as TypedAST.WildcardType
+      return needsAttribute(wildcard.upperBound()) ||
+        (wildcard.lowerBound().isDefined() && needsAttribute(wildcard.lowerBound().get()))
+    }
+    return false
+  }
+
+  static def narrowed(variable: TypedAST.TypeVariableType): Boolean = variable.widen() !== variable
+
+  /** Appends a type; false when it has no spelling here, and nothing is written for the member. */
+  static def encode(tp: TypedAST.Type, text: StringBuilder): Boolean {
+    if tp is TypedAST.NullableType {
+      val inner = (tp as TypedAST.NullableType).innerType()
+      if inner === TypedAST.BasicType::VOID() || inner is TypedAST.BottomType ||
+         inner is TypedAST.NullableType || inner is TypedAST.WildcardType { return false }
+      text.append('?')
+      return encode(inner, text)
+    }
+    if tp is TypedAST.BasicType {
+      text.append(SignatureEncoder::descriptor(tp))
+      return true
+    }
+    if tp is TypedAST.BottomType {
+      text.append('N')
+      return true
+    }
+    if tp is TypedAST.TypeVariableType {
+      val variable = tp as TypedAST.TypeVariableType
+      if narrowed(variable) { text.append('!') }
+      if !validName(variable.name()) { return false }
+      text.append('T').append(variable.name()).append(';')
+      return true
+    }
+    if tp is TypedAST.ArrayType {
+      val array = tp as TypedAST.ArrayType
+      for var i: Int = 0; i < array.dimension(); i++ { text.append('[') }
+      return encode(array.component(), text)
+    }
+    if tp is TypedAST.AppliedClassType {
+      val applied = tp as TypedAST.AppliedClassType
+      val name = asType(applied.raw()).name()
+      if !validName(name) { return false }
+      text.append('L').append(slashed(name)).append('<')
+      foreach argument in applied.typeArguments() {
+        if !encodeArgument(argument, text) { return false }
+      }
+      text.append(">;")
+      return true
+    }
+    if isClassType(tp) {
+      if !validName(tp.name()) { return false }
+      text.append('L').append(slashed(tp.name())).append(';')
+      return true
+    }
+    return false
+  }
+
+  static def encodeArgument(tp: TypedAST.Type, text: StringBuilder): Boolean {
+    if tp is TypedAST.WildcardType {
+      val wildcard = tp as TypedAST.WildcardType
+      if wildcard.lowerBound().isDefined() {
+        text.append('-')
+        return encode(wildcard.lowerBound().get(), text)
+      }
+      val upper = wildcard.upperBound()
+      if isClassType(upper) && upper.name() == "java.lang.Object" {
+        text.append('*')
+        return true
+      }
+      text.append('+')
+      return encode(upper, text)
+    }
+    return encode(tp, text)
+  }
+
+  static def validName(name: String): Boolean {
+    if name == null || name.isEmpty() { return false }
+    for var i: Int = 0; i < name.length(); i++ {
+      val c = name.charAt(i)
+      if c == ';' || c == '<' || c == '>' || c == '[' || c == ':' { return false }
+    }
+    return true
+  }
 
   /** "No signature": the interface is Scala's, where a `String` may be null. */
   static def absent(): String {

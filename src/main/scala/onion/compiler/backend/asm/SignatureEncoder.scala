@@ -13,6 +13,10 @@ trait SignatureEncoder {
   def classSignature(typeParameters: Array[TypeParameter], superClass: ClassType, interfaces: java.util.List[ClassType]): String
   def methodSignature(typeParameters: Array[TypeParameter], argumentTypes: Array[Type], returnType: Type): String
   def fieldSignature(fieldType: Type): String
+  /** The `OnionSignature` text of a method or constructor, or null when its descriptor and `Signature` say it all. */
+  def onionMethodText(arguments: Array[Type], returnType: Type): String
+  /** The `OnionSignature` text of a field, or null. */
+  def onionFieldText(fieldType: Type): String
 }
 
 object SignatureEncoder {

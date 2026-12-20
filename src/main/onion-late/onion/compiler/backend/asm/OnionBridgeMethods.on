@@ -1,0 +1,465 @@
+module onion.compiler.backend.asm
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.HashSet
+  java.util.LinkedHashMap
+  onion.compiler.Modifier
+  onion.compiler.TypedAST
+  org.objectweb.asm.ClassWriter
+  org.objectweb.asm.Opcodes
+  org.objectweb.asm.Type as AsmType
+  org.objectweb.asm.commons.Method as AsmMethod
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/**
+ * Bridge methods, written in Onion. A class that overrides a method of a generic
+ * supertype, or narrows an inherited return type, has a method whose JVM descriptor
+ * differs from the slot it overrides:
+ *
+ *   class Name conforms Comparable[Name] { def compareTo(other: Name): Int ... }
+ *
+ * `Comparable`'s slot is `compareTo(Object)`. The bridge is a synthetic method with the
+ * slot's descriptor that converts the arguments and calls the real method, as javac
+ * emits one.
+ *
+ * It emits the same bridges as `BridgeMethodEmitter`, the Scala class it replaces, which
+ * stays as the stand-in for a compiler built without this class
+ * (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionBridgeMethods conforms BridgeEmitter {
+  /** A supertype, with the type arguments its own type parameters stand for here. */
+  record Source(raw: TypedAST.ClassType, subst: HashMap[String, TypedAST.Type])
+
+  // For each class already asked about: its slots (name + parameter descriptor), and
+  // whether code runs for each (false = abstract).
+  val ownersMemo: HashMap[TypedAST.ClassType, LinkedHashMap[String, JBoolean]] = new HashMap[TypedAST.ClassType, LinkedHashMap[String, JBoolean]]()
+
+public:
+  def this {}
+
+  def emitBridges(cw: ClassWriter, classDef: TypedAST.ClassDefinition): void {
+    val sources = collectSupertypes(classDef)
+    if sources.isEmpty() { return }
+
+    // Seeded with the class's real methods and grown as bridges are emitted, so a method
+    // declared at several levels of the generic hierarchy (addLast on both List and
+    // SequencedCollection) yields one bridge and not a duplicate, a ClassFormatError.
+    val emitted = new HashSet[String]()
+    val ownByName = new HashMap[String, ArrayList[TypedAST.Method]]()
+    foreach own in CollectionConverters::asJava(classDef.methods()) {
+      emitted.add(own.name() + methodDesc(own.returnType(), own.arguments()))
+      var sameName = ownByName.get(own.name())
+      if sameName == null {
+        sameName = new ArrayList[TypedAST.Method]()
+        ownByName.put(own.name(), sameName)
+      }
+      sameName.add(own)
+    }
+
+    foreach source in sources {
+      val subst = source.subst()
+      foreach slot in CollectionConverters::asJava(source.raw().methods()) {
+        // A final slot is never bridged: the JVM rejects the class (typing reports E0039).
+        if !(Modifier::isStatic(slot.modifier()) || Modifier::isPrivate(slot.modifier()) || Modifier::isFinal(slot.modifier())) {
+          val impl = implementationOf(classDef, slot, subst, ownByName.get(slot.name()))
+          if impl != null { emitBridge(cw, classDef, slot, impl, emitted) }
+        }
+      }
+    }
+  }
+
+private:
+  // The method of `classDef` that runs for `slot`, a method of a supertype read at
+  // `subst`; null when there is none to bridge to.
+  def implementationOf(classDef: TypedAST.ClassDefinition, slot: TypedAST.Method, subst: HashMap[String, TypedAST.Type],
+                       sameName: ArrayList[TypedAST.Method]?): TypedAST.Method? {
+    val slotArgs = slot.arguments()
+    var chosen: TypedAST.Method? = null
+    if sameName != null {
+      val specialized = substituteAll(slotArgs, subst)
+      // The override is the overload whose parameters are the substituted type arguments
+      // (`n(x: JInteger)` for `n(x: T)` at `T = JInteger`), as in Java; a primitive one
+      // (`n(x: Int)`) is bridged to only when no closer candidate exists (#2559).
+      var best: TypedAST.Method? = null
+      var bestCount = 0
+      foreach own in sameName {
+        if isCandidate(own, slot, slotArgs, specialized, subst) {
+          val count = exactCount(own, specialized)
+          if best == null || count > bestCount {
+            best = own
+            bestCount = count
+          }
+        }
+      }
+      if best != null {
+        // A generic supertype's slot is implemented by an inherited exact override too
+        // (`Base.n(x: JInteger)` for `G[JInteger].n(x: T)`), which beats an own overload
+        // that only matches by boxing (`n(x: Int)`), as in Java (#2680).
+        if !subst.isEmpty() && bestCount < specialized.length {
+          chosen = inheritedExact(classDef, slot, specialized, substitute(slot.returnType(), subst))
+          if chosen == null { chosen = best }
+        } else {
+          chosen = best
+        }
+      }
+    }
+    if chosen != null || classDef.isInterface() { return chosen }
+    // No own method. An inherited generic superclass method read at its type arguments
+    // implements a non-generic interface's slot (#3182); an inherited exact override
+    // implements a generic interface's (#3216).
+    if subst.isEmpty() { return inheritedGenericImpl(classDef, slot, inheritedOwners(classDef)) }
+    return inheritedExact(classDef, slot, substituteAll(slotArgs, subst), substitute(slot.returnType(), subst))
+  }
+
+  def isCandidate(own: TypedAST.Method, slot: TypedAST.Method, slotArgs: TypedAST.Type[], specialized: TypedAST.Type[],
+                  subst: HashMap[String, TypedAST.Type]): Boolean {
+    // A static method never implements an instance slot (#2927).
+    if Modifier::isStatic(own.modifier()) { return false }
+    val ownArgs = own.arguments()
+    if ownArgs.length != specialized.length { return false }
+    if subst.isEmpty() {
+      // A non-generic supertype: only a covariant return override, as in Java. An
+      // override takes the base's parameter types exactly (#3291): `k: Int?` beside an
+      // inherited `k: Int` is an overload, never bridged.
+      return paramDesc(ownArgs) == paramDesc(specialized) && isBridgeableReturn(slot.returnType(), own.returnType())
+    }
+    for var i: Int = 0; i < ownArgs.length; i++ {
+      if !isBridgeCompatible(ownArgs[i], specialized[i]) { return false }
+    }
+    // A parameter the base declares nullable or boxed (not a type variable) is never
+    // bridged to an own primitive one: a `null` through the base would throw (#3229).
+    if !Modifier::isAbstract(slot.modifier()) {
+      for var i: Int = 0; i < ownArgs.length; i++ {
+        if !isReference(CodegenGlue::asmType(ownArgs[i])) && isReference(CodegenGlue::asmType(slotArgs[i])) &&
+           !(slotArgs[i] is TypedAST.TypeVariableType) { return false }
+      }
+    }
+    return true
+  }
+
+  def exactCount(own: TypedAST.Method, specialized: TypedAST.Type[]): Int {
+    val ownArgs = own.arguments()
+    var count = 0
+    for var i: Int = 0; i < ownArgs.length; i++ {
+      if plain(ownArgs[i]).name() == plain(specialized[i]).name() { count++ }
+    }
+    return count
+  }
+
+  def emitBridge(cw: ClassWriter, classDef: TypedAST.ClassDefinition, slot: TypedAST.Method, impl: TypedAST.Method,
+                 emitted: HashSet[String]): void {
+    // In an interface only a default method (one with a body) has code to bridge to.
+    val hasNoBody = classDef.isInterface() && (impl as TypedAST.MethodDefinition).getBlock() == null
+    if Modifier::isAbstract(impl.modifier()) || Modifier::isStatic(impl.modifier()) || hasNoBody { return }
+    val slotArgs = slot.arguments()
+    val implArgs = impl.arguments()
+    val bridgeDesc = methodDesc(slot.returnType(), slotArgs)
+    val implDesc = methodDesc(impl.returnType(), implArgs)
+    if bridgeDesc == implDesc || emitted.contains(slot.name() + bridgeDesc) { return }
+    emitted.add(slot.name() + bridgeDesc)
+
+    // Never final, as in javac: a subclass may bridge the same slot again, and a `final`
+    // impl (inherited or own) must not freeze the bridge (#2680).
+    val access = (asmModifier(impl.modifier()) & ~Opcodes::ACC_FINAL) | Opcodes::ACC_BRIDGE | Opcodes::ACC_SYNTHETIC
+    val bridgeArgTypes = new AsmType[slotArgs.length]
+    for var i: Int = 0; i < slotArgs.length; i++ { bridgeArgTypes[i] = CodegenGlue::asmType(slotArgs[i]) }
+    val bridgeReturnType = CodegenGlue::asmType(slot.returnType())
+    val gen = CodegenGlue::newGenerator(cw, access, slot.name(), bridgeReturnType, bridgeArgTypes)
+
+    val ownerType = CodegenGlue::objectType(classDef.name())
+    gen.loadThis()
+    for var i: Int = 0; i < bridgeArgTypes.length; i++ {
+      gen.loadArg(i)
+      val desired = CodegenGlue::asmType(implArgs[i])
+      val provided = bridgeArgTypes[i]
+      if desired != provided {
+        if isReference(provided) && !isReference(desired) {
+          gen.unbox(desired)
+        } else if !isReference(provided) && isReference(desired) {
+          gen.valueOf(provided)
+        } else if isReference(desired) {
+          gen.checkCast(desired)
+        } else {
+          gen.cast(provided, desired)
+        }
+      }
+    }
+    if classDef.isInterface() {
+      gen.invokeInterface(ownerType, new AsmMethod(impl.name(), implDesc))
+    } else {
+      gen.invokeVirtual(ownerType, new AsmMethod(impl.name(), implDesc))
+    }
+    val implReturn = CodegenGlue::asmType(impl.returnType())
+    if implReturn != AsmType::VOID_TYPE && !isReference(implReturn) && isReference(bridgeReturnType) {
+      gen.valueOf(implReturn)
+    }
+    gen.returnValue()
+    gen.endMethod()
+  }
+
+  // The nearest superclass method with exactly these parameter types, if it can implement
+  // `slot` (as Java requires): concrete, at least as accessible, and returning what the
+  // slot returns or a subtype (`slotReturn`, the slot's return at the type arguments).
+  // One that cannot leaves the own overload chosen, rather than a bridge the JVM rejects.
+  def inheritedExact(classDef: TypedAST.ClassDefinition, slot: TypedAST.Method, args: TypedAST.Type[],
+                     slotReturn: TypedAST.Type): TypedAST.Method? {
+    var sup: TypedAST.ClassType? = if classDef.isInterface() { null } else { classDef.superClass() }
+    while sup != null {
+      // A generic superclass's method is seen at its type arguments: `Base[JInteger].n(x: U)`
+      // is `n(x: JInteger)` here (#3216).
+      val here = argumentsOf(sup, new HashMap[String, TypedAST.Type]())
+      val raw = rawOf(sup)
+      val hit = sameParameters(raw, slot, args, here)
+      // The nearest match decides, even an abstract one: it hides any farther body.
+      if hit != null {
+        if !Modifier::isAbstract(hit.modifier()) &&
+           (Modifier::isPublic(hit.modifier()) || !Modifier::isPublic(slot.modifier())) &&
+           isBridgeableReturn(slotReturn, hit.returnType()) { return hit }
+        return null
+      }
+      sup = raw.superClass()
+    }
+    // No superclass method: a default method of another interface can implement the slot
+    // (`H.n(x: JInteger)` for `G[JInteger].n(x: T)`), as in Java (#3454).
+    if classDef.isInterface() { return null }
+    foreach source in collectSupertypes(classDef) {
+      val face = source.raw()
+      if face.isInterface() && face !== slot.affiliation() {
+        foreach method in CollectionConverters::asJava(rawOf(face).methods()) {
+          if method.name() == slot.name() && !Modifier::isStatic(method.modifier()) && !Modifier::isAbstract(method.modifier()) &&
+             Modifier::isPublic(method.modifier()) && sameErasedParameters(method.arguments(), args, source.subst()) &&
+             isBridgeableReturn(slotReturn, substitute(method.returnType(), source.subst())) { return method }
+        }
+      }
+    }
+    return null
+  }
+
+  // The nearest generic superclass method whose parameters, read at the superclass's type
+  // arguments, are the slot's (`B[JInteger].n(x: T)` for an interface's `n(x: JInteger)`):
+  // concrete and visible, with no code already inherited for the slot (#3182).
+  def inheritedGenericImpl(classDef: TypedAST.ClassDefinition, slot: TypedAST.Method,
+                           inherited: LinkedHashMap[String, JBoolean]): TypedAST.Method? {
+    val running = inherited.get(slot.name() + paramDesc(slot.arguments()))
+    if running != null && running.booleanValue() { return null }
+    var sup: TypedAST.ClassType? = classDef.superClass()
+    var outer = new HashMap[String, TypedAST.Type]()
+    while sup != null {
+      val raw = rawOf(sup)
+      val here = argumentsOf(sup, outer)
+      val hit = sameParameters(raw, slot, slot.arguments(), here)
+      if hit != null {
+        if !Modifier::isAbstract(hit.modifier()) &&
+           (Modifier::isPublic(hit.modifier()) || !Modifier::isPublic(slot.modifier())) &&
+           isBridgeableReturn(slot.returnType(), hit.returnType()) { return hit }
+        return null
+      }
+      outer = here
+      sup = raw.superClass()
+    }
+    return null
+  }
+
+  // The first visible instance method of `raw` named like `slot` whose parameters, read at
+  // `subst`, erase to `args`.
+  def sameParameters(raw: TypedAST.ClassType, slot: TypedAST.Method, args: TypedAST.Type[],
+                     subst: HashMap[String, TypedAST.Type]): TypedAST.Method? {
+    foreach method in CollectionConverters::asJava(raw.methods()) {
+      if method.name() == slot.name() && isVisibleInstance(method) && sameErasedParameters(method.arguments(), args, subst) {
+        return method
+      }
+    }
+    return null
+  }
+
+  def sameErasedParameters(declared: TypedAST.Type[], args: TypedAST.Type[], subst: HashMap[String, TypedAST.Type]): Boolean {
+    if declared.length != args.length { return false }
+    for var i: Int = 0; i < declared.length; i++ {
+      if plain(substitute(declared[i], subst)).name() != plain(args[i]).name() { return false }
+    }
+    return true
+  }
+
+  // What a class's type parameters stand for when it is written `C[A, B]`; the arguments
+  // are themselves read at `outer`. Empty for a class written without type arguments.
+  def argumentsOf(classType: TypedAST.ClassType, outer: HashMap[String, TypedAST.Type]): HashMap[String, TypedAST.Type] {
+    val here = new HashMap[String, TypedAST.Type]()
+    if classType is TypedAST.AppliedClassType {
+      val applied = classType as TypedAST.AppliedClassType
+      val parameters = applied.raw().typeParameters()
+      val arguments = applied.typeArguments()
+      for var i: Int = 0; i < parameters.length && i < arguments.length; i++ {
+        here.put(parameters[i].name(), substitute(arguments[i], outer))
+      }
+    }
+    return here
+  }
+
+  // The slots `cls` inherits: from its superclass chain (with the bridges each level
+  // emits), then from its interfaces for any slot no superclass declares.
+  def inheritedOwners(cls: TypedAST.ClassType): LinkedHashMap[String, JBoolean] {
+    val slots = new LinkedHashMap[String, JBoolean]()
+    if !cls.isInterface() && cls.superClass() != null { slots.putAll(ownersOf(cls.superClass())) }
+    val seen = new HashSet[TypedAST.ClassType]()
+    foreach face in CollectionConverters::asJava(cls.interfaces()) { addInterfaceSlots(face, seen, slots) }
+    return slots
+  }
+
+  def addInterfaceSlots(face: TypedAST.ClassType, seen: HashSet[TypedAST.ClassType], slots: LinkedHashMap[String, JBoolean]): void {
+    val raw = rawOf(face)
+    if !seen.add(raw) { return }
+    foreach method in CollectionConverters::asJava(raw.methods()) {
+      if isVisibleInstance(method) {
+        val slot = method.name() + paramDesc(method.arguments())
+        if !slots.containsKey(slot) { slots.put(slot, JBoolean::valueOf(!Modifier::isAbstract(method.modifier()))) }
+      }
+    }
+    foreach parent in CollectionConverters::asJava(raw.interfaces()) { addInterfaceSlots(parent, seen, slots) }
+  }
+
+  // The slots of an instance of `cls`: inherited ones and its own methods.
+  def ownersOf(cls: TypedAST.ClassType): LinkedHashMap[String, JBoolean] {
+    val raw = rawOf(cls)
+    val done = ownersMemo.get(raw)
+    if done != null { return done }
+    val slots = inheritedOwners(raw)
+    foreach method in CollectionConverters::asJava(raw.methods()) {
+      if isVisibleInstance(method) {
+        slots.put(method.name() + paramDesc(method.arguments()), JBoolean::valueOf(!Modifier::isAbstract(method.modifier())))
+      }
+    }
+    ownersMemo.put(raw, slots)
+    return slots
+  }
+
+  // Every supertype, each with the substitution for its own type parameters (empty for a
+  // non-generic one). A non-generic supertype still needs a bridge when an override
+  // narrows its return type (`name(): String` for an inherited `name(): Object`), as
+  // javac emits; without one, a call through the supertype threw AbstractMethodError or
+  // ran the inherited method (#2386).
+  def collectSupertypes(classDef: TypedAST.ClassDefinition): ArrayList[Source] {
+    val found = new ArrayList[Source]()
+    val visitedApplied = new HashSet[Object]()
+    val visitedRaw = new HashSet[TypedAST.ClassType]()
+    val nothing = new HashMap[String, TypedAST.Type]()
+    // An interface's superClass is Object, whose methods no default method overrides.
+    if !classDef.isInterface() { traverse(classDef.superClass(), nothing, found, visitedApplied, visitedRaw) }
+    foreach face in CollectionConverters::asJava(classDef.interfaces()) { traverse(face, nothing, found, visitedApplied, visitedRaw) }
+    return found
+  }
+
+  def traverse(tp: TypedAST.ClassType?, subst: HashMap[String, TypedAST.Type], found: ArrayList[Source],
+               visitedApplied: HashSet[Object], visitedRaw: HashSet[TypedAST.ClassType]): void {
+    if tp == null { return }
+    if tp is TypedAST.AppliedClassType {
+      val written = tp as TypedAST.AppliedClassType
+      val arguments = new ArrayList[TypedAST.Type]()
+      foreach argument in written.typeArguments() { arguments.add(substitute(argument, subst)) }
+      val applied = CodegenGlue::applied(written.raw(), arguments)
+      if visitedApplied.add(applied) {
+        val raw = written.raw()
+        val next = argumentsOf(applied as TypedAST.ClassType, new HashMap[String, TypedAST.Type]())
+        found.add(new Source(raw, next))
+        traverse(raw.superClass(), next, found, visitedApplied, visitedRaw)
+        foreach face in CollectionConverters::asJava(raw.interfaces()) { traverse(face, next, found, visitedApplied, visitedRaw) }
+      }
+    } else {
+      val raw = tp as TypedAST.ClassType
+      if visitedRaw.add(raw) {
+        val generic = raw.typeParameters().length > 0
+        if !generic { found.add(new Source(raw, new HashMap[String, TypedAST.Type]())) }
+        val next = if generic { new HashMap[String, TypedAST.Type]() } else { subst }
+        traverse(raw.superClass(), next, found, visitedApplied, visitedRaw)
+        foreach face in CollectionConverters::asJava(raw.interfaces()) { traverse(face, next, found, visitedApplied, visitedRaw) }
+      }
+    }
+  }
+
+  def substituteAll(types: TypedAST.Type[], subst: HashMap[String, TypedAST.Type]): TypedAST.Type[] {
+    val result = new TypedAST.Type[types.length]
+    for var i: Int = 0; i < types.length; i++ { result[i] = substitute(types[i], subst) }
+    return result
+  }
+
+  def substitute(tp: TypedAST.Type, subst: HashMap[String, TypedAST.Type]): TypedAST.Type {
+    if tp is TypedAST.TypeVariableType {
+      val bound = subst.get(tp.name())
+      return if bound == null { tp } else { bound }
+    }
+    if tp is TypedAST.ArrayType {
+      val array = tp as TypedAST.ArrayType
+      val component = substitute(array.component(), subst)
+      if component === array.component() { return tp }
+      return array.table().loadArray(component, array.dimension())
+    }
+    if tp is TypedAST.AppliedClassType {
+      val applied = tp as TypedAST.AppliedClassType
+      val arguments = new ArrayList[TypedAST.Type]()
+      foreach argument in applied.typeArguments() { arguments.add(substitute(argument, subst)) }
+      return CodegenGlue::applied(applied.raw(), arguments)
+    }
+    if tp is TypedAST.NullableType {
+      return CodegenGlue::nullable(substitute((tp as TypedAST.NullableType).unwrap(), subst))
+    }
+    return tp
+  }
+
+  static def rawOf(classType: TypedAST.ClassType): TypedAST.ClassType =
+    if classType is TypedAST.AppliedClassType { (classType as TypedAST.AppliedClassType).raw() } else { classType }
+
+  static def isVisibleInstance(method: TypedAST.Method): Boolean =
+    !Modifier::isStatic(method.modifier()) && !Modifier::isPrivate(method.modifier())
+
+  // `T?` is the same JVM type as `T`; nullability does not change an override (#2719).
+  static def plain(tp: TypedAST.Type): TypedAST.Type =
+    if tp is TypedAST.NullableType { (tp as TypedAST.NullableType).unwrap() } else { tp }
+
+  static def isReference(tp: AsmType): Boolean = tp.getSort() == AsmType::OBJECT || tp.getSort() == AsmType::ARRAY
+
+  static def paramDesc(args: TypedAST.Type[]): String {
+    val text = new StringBuilder("(")
+    foreach arg in args { text.append(CodegenGlue::asmType(arg).getDescriptor()) }
+    return text.append(')').toString()
+  }
+
+  static def methodDesc(returnType: TypedAST.Type, args: TypedAST.Type[]): String =
+    paramDesc(args) + CodegenGlue::asmType(returnType).getDescriptor()
+
+  // The bridge returns what the inherited method returns: the same JVM type (`void`,
+  // `int`, ...) or a covariant reference.
+  static def isBridgeableReturn(inherited: TypedAST.Type, own: TypedAST.Type): Boolean =
+    CodegenGlue::asmType(inherited) == CodegenGlue::asmType(own) ||
+    (!inherited.isBasicType() && !own.isBasicType() && CodegenGlue::isSuperType(inherited, own))
+
+  static def isBridgeCompatible(implArg: TypedAST.Type, specializedArg: TypedAST.Type): Boolean {
+    val own = plain(implArg)
+    val theirs = plain(specializedArg)
+    if own.name() == theirs.name() { return true }
+    // A primitive argument matches its box (`Int` and `Integer`), either way round.
+    if isBoxOf(own, theirs) || isBoxOf(theirs, own) { return true }
+    return false
+  }
+
+  static def isBoxOf(primitive: TypedAST.Type, box: TypedAST.Type): Boolean {
+    if !(primitive is TypedAST.BasicType) || primitive === TypedAST.BasicType::VOID() || !isClassType(box) { return false }
+    return box.name() == CodegenGlue::boxedClassName(primitive as TypedAST.BasicType)
+  }
+
+  static def isClassType(tp: Object): Boolean = tp is TypedAST.ClassType
+
+  static def asmModifier(modifier: Int): Int {
+    var access = 0
+    if Modifier::isPublic(modifier) { access = access | Opcodes::ACC_PUBLIC }
+    if Modifier::isProtected(modifier) { access = access | Opcodes::ACC_PROTECTED }
+    if Modifier::isPrivate(modifier) { access = access | Opcodes::ACC_PRIVATE }
+    if Modifier::isStatic(modifier) { access = access | Opcodes::ACC_STATIC }
+    if Modifier::isFinal(modifier) { access = access | Opcodes::ACC_FINAL }
+    if Modifier::isAbstract(modifier) { access = access | Opcodes::ACC_ABSTRACT }
+    if Modifier::isSynchronized(modifier) { access = access | Opcodes::ACC_SYNCHRONIZED }
+    if Modifier::isSynthetic(modifier) { access = access | Opcodes::ACC_SYNTHETIC }
+    return access
+  }
+}

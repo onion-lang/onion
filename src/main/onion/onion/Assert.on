@@ -19,7 +19,14 @@ public:
    * @throws AssertionError if values are not equal
    */
   static def equals(expected: Object?, actual: Object?): void {
-    equals(expected, actual, "Expected <" + expected + "> but was <" + actual + ">")
+    if expected != actual {
+      val e = "" + expected
+      val a = "" + actual
+      if e == a && expected != null && actual != null {
+        throw new AssertionError(("Expected <" + e + "> (" + expected.getClass().getSimpleName() + ") but was <" + a + "> (" + actual.getClass().getSimpleName() + ")") as Object)
+      }
+      throw new AssertionError(("Expected <" + e + "> but was <" + a + ">") as Object)
+    }
   }
 
   /**

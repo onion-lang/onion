@@ -1,0 +1,353 @@
+import { regression.ShellSuite }
+
+class RandomSpec extends ShellSuite {
+public:
+  def this {
+    // Rand module
+    // integer random
+    test("generates random int in range with bound") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    var allInRange: Boolean = true;
+    for var i: Int = 0; i < 100; i = i + 1 {
+      val n = Rand::nextInt(10);
+      if (n < 0 || n >= 10) {
+        allInRange = false;
+      }
+    }
+    return "" + allInRange;
+  }
+}
+""", "None")
+      assertSuccess("true", result)
+    }
+
+    test("generates random int without bound") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val a = Rand::nextInt();
+    val b = Rand::nextInt();
+    return "" + (a != b);
+  }
+}
+""", "None")
+      assertSuccess("true", result)
+    }
+
+    test("generates random int in range with min and max") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    var allInRange: Boolean = true;
+    for var i: Int = 0; i < 100; i = i + 1 {
+      val n = Rand::nextInt(5, 15);
+      if (n < 5 || n >= 15) {
+        allInRange = false;
+      }
+    }
+    return "" + allInRange;
+  }
+}
+""", "None")
+      assertSuccess("true", result)
+    }
+
+    test("reports a non-positive bound with an Rand::nextInt-prefixed message, not the raw JDK one") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      Rand::nextInt(0);
+      return "no-throw";
+    } catch e: IllegalArgumentException {
+      return e.getMessage();
+    }
+  }
+}
+""", "None")
+      val message = successText(result)
+      assert(message.startsWith("Rand::nextInt:"))
+    }
+
+    test("reports max <= min with an Rand::nextInt-prefixed message, not the raw JDK one") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      Rand::nextInt(5, 1);
+      return "no-throw";
+    } catch e: IllegalArgumentException {
+      return e.getMessage();
+    }
+  }
+}
+""", "None")
+      val message = successText(result)
+      assert(message.startsWith("Rand::nextInt:"))
+    }
+
+    // double random
+    test("generates random double between 0 and 1") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    var allInRange: Boolean = true;
+    for var i: Int = 0; i < 100; i = i + 1 {
+      val d = Rand::nextDouble();
+      if (d < 0.0 || d >= 1.0) {
+        allInRange = false;
+      }
+    }
+    return "" + allInRange;
+  }
+}
+""", "None")
+      assertSuccess("true", result)
+    }
+
+    test("generates random double with bound") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    var allInRange: Boolean = true;
+    for var i: Int = 0; i < 100; i = i + 1 {
+      val d = Rand::nextDouble(5.0);
+      if (d < 0.0 || d >= 5.0) {
+        allInRange = false;
+      }
+    }
+    return "" + allInRange;
+  }
+}
+""", "None")
+      assertSuccess("true", result)
+    }
+
+    test("reports a non-positive double bound with an Rand::nextDouble-prefixed message, not the raw JDK one") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      Rand::nextDouble(0.0);
+      return "no-throw";
+    } catch e: IllegalArgumentException {
+      return e.getMessage();
+    }
+  }
+}
+""", "None")
+      val message = successText(result)
+      assert(message.startsWith("Rand::nextDouble:"))
+    }
+
+    test("reports max <= min for a double range with an Rand::nextDouble-prefixed message") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      Rand::nextDouble(5.0, 1.0);
+      return "no-throw";
+    } catch e: IllegalArgumentException {
+      return e.getMessage();
+    }
+  }
+}
+""", "None")
+      val message = successText(result)
+      assert(message.startsWith("Rand::nextDouble:"))
+    }
+
+    // boolean random
+    test("generates both true and false over many iterations") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    var trueCount: Int = 0;
+    var falseCount: Int = 0;
+    for var i: Int = 0; i < 100; i = i + 1 {
+      if (Rand::nextBoolean()) {
+        trueCount = trueCount + 1;
+      } else {
+        falseCount = falseCount + 1;
+      }
+    }
+    return "" + (trueCount > 0 && falseCount > 0);
+  }
+}
+""", "None")
+      assertSuccess("true", result)
+    }
+
+    // choice
+    test("chooses element from a list") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val items = ["a", "b", "c"];
+    val chosen = Rand::choice(items);
+    return "" + (chosen.equals("a") || chosen.equals("b") || chosen.equals("c"));
+  }
+}
+""", "None")
+      assertSuccess("true", result)
+    }
+
+    test("throws for an empty list instead of returning null") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val items: List[String] = [];
+    try {
+      val chosen = Rand::choice(items);
+      return "no-throw";
+    } catch e: IllegalArgumentException {
+      return "threw";
+    }
+  }
+}
+""", "None")
+      assertSuccess("threw", result)
+    }
+
+    test("throws for empty list instead of returning null") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val items = new java.util.ArrayList[String]();
+    try {
+      val chosen = Rand::choice(items);
+      return "no-throw";
+    } catch e: IllegalArgumentException {
+      return "threw";
+    }
+  }
+}
+""", "None")
+      assertSuccess("threw", result)
+    }
+
+    // shuffle
+    test("shuffles a list preserving all elements") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val items = ["a", "b", "c"];
+    val shuffled = Rand::shuffle(items);
+    if (shuffled.size() != 3) {
+      return "wrong size";
+    }
+    var hasA: Boolean = false;
+    var hasB: Boolean = false;
+    var hasC: Boolean = false;
+    for var i: Int = 0; i < shuffled.size(); i = i + 1 {
+      val s: String = shuffled.get(i);
+      if (s.equals("a")) { hasA = true; }
+      if (s.equals("b")) { hasB = true; }
+      if (s.equals("c")) { hasC = true; }
+    }
+    return "" + (hasA && hasB && hasC);
+  }
+}
+""", "None")
+      assertSuccess("true", result)
+    }
+
+    // uuid
+    test("generates valid UUID format") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val uuid = Rand::uuid();
+    return "" + (uuid.length() == 36);
+  }
+}
+""", "None")
+      assertSuccess("true", result)
+    }
+
+    test("generates unique UUIDs") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val uuid1 = Rand::uuid();
+    val uuid2 = Rand::uuid();
+    return "" + !uuid1.equals(uuid2);
+  }
+}
+""", "None")
+      assertSuccess("true", result)
+    }
+
+    // long random
+    test("generates random long without bound") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val a = Rand::nextLong();
+    val b = Rand::nextLong();
+    return "" + (a != b);
+  }
+}
+""", "None")
+      assertSuccess("true", result)
+    }
+
+    test("generates random long with bound") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    var allInRange: Boolean = true;
+    for var i: Int = 0; i < 100; i = i + 1 {
+      val n = Rand::nextLong(1000L);
+      if (n < 0L || n >= 1000L) {
+        allInRange = false;
+      }
+    }
+    return "" + allInRange;
+  }
+}
+""", "None")
+      assertSuccess("true", result)
+    }
+
+    test("reports a non-positive long bound with an Rand::nextLong-prefixed message, not the raw JDK one") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      Rand::nextLong(0L);
+      return "no-throw";
+    } catch e: IllegalArgumentException {
+      return e.getMessage();
+    }
+  }
+}
+""", "None")
+      val message = successText(result)
+      assert(message.startsWith("Rand::nextLong:"))
+    }
+  }
+}
+
+new RandomSpec().run()

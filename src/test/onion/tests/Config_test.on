@@ -1,0 +1,479 @@
+import { regression.ShellSuite }
+
+class ConfigSpec extends ShellSuite {
+public:
+  def tempPath(): String {
+    val file = java.nio.file.Files::createTempFile("onion-config-", ".json")
+    java.nio.file.Files::delete(file)
+    return file.toString().replace("\\", "/")
+  }
+
+  def this {
+    // Config module
+    // parseJson and dot notation access
+    test("accesses nested values with dot notation") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val json = "{\"database\": {\"host\": \"localhost\", \"port\": 5432}}";
+    val config = Config::parseJson(json);
+    return Config::getString(config, "database.host", "default");
+  }
+}
+""", "None")
+      assertSuccess("localhost", result)
+    }
+
+    test("accesses deeply nested values") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val json = "{\"a\": {\"b\": {\"c\": \"deep\"}}}";
+    val config = Config::parseJson(json);
+    return Config::getString(config, "a.b.c", "default");
+  }
+}
+""", "None")
+      assertSuccess("deep", result)
+    }
+
+    // raw get
+    test("returns the raw value at an existing path") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val json = "{\"database\": {\"host\": \"localhost\"}}";
+    val config = Config::parseJson(json);
+    val value = Config::get(config, "database.host");
+    return value.toString();
+  }
+}
+""", "None")
+      assertSuccess("localhost", result)
+    }
+
+    test("returns null for a missing path") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val json = "{\"a\": 1}";
+    val config = Config::parseJson(json);
+    val value = Config::get(config, "missing.path");
+    return "" + (value == null);
+  }
+}
+""", "None")
+      assertSuccess("true", result)
+    }
+
+    test("indexes into an array by numeric path segment") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val json = "{\"items\": [\"first\", \"second\"]}";
+    val config = Config::parseJson(json);
+    val value = Config::get(config, "items.0");
+    return value.toString();
+  }
+}
+""", "None")
+      assertSuccess("first", result)
+    }
+
+    // default values
+    test("returns default value when path not found") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val json = "{\"foo\": \"bar\"}";
+    val config = Config::parseJson(json);
+    return Config::getString(config, "nonexistent.path", "fallback");
+  }
+}
+""", "None")
+      assertSuccess("fallback", result)
+    }
+
+    test("returns default for missing intermediate key") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val json = "{\"a\": {\"b\": 1}}";
+    val config = Config::parseJson(json);
+    return Config::getString(config, "a.x.y", "missing");
+  }
+}
+""", "None")
+      assertSuccess("missing", result)
+    }
+
+    // array access
+    test("accesses array elements by index") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val json = "{\"items\": [\"first\", \"second\", \"third\"]}";
+    val config = Config::parseJson(json);
+    return Config::getString(config, "items.1", "none");
+  }
+}
+""", "None")
+      assertSuccess("second", result)
+    }
+
+    test("returns default for out-of-bounds array index") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val json = "{\"items\": [\"a\", \"b\"]}";
+    val config = Config::parseJson(json);
+    return Config::getString(config, "items.10", "oob");
+  }
+}
+""", "None")
+      assertSuccess("oob", result)
+    }
+
+    test("accesses nested object in array") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val json = "{\"users\": [{\"name\": \"Alice\"}, {\"name\": \"Bob\"}]}";
+    val config = Config::parseJson(json);
+    return Config::getString(config, "users.0.name", "unknown");
+  }
+}
+""", "None")
+      assertSuccess("Alice", result)
+    }
+
+    // typed accessors
+    test("gets integer values with getInt") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val json = "{\"port\": 8080}";
+    val config = Config::parseJson(json);
+    val port = Config::getInt(config, "port", 3000);
+    return "" + port;
+  }
+}
+""", "None")
+      assertSuccess("8080", result)
+    }
+
+    test("returns default int for non-numeric value") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val json = "{\"port\": \"invalid\"}";
+    val config = Config::parseJson(json);
+    val port = Config::getInt(config, "port", 3000);
+    return "" + port;
+  }
+}
+""", "None")
+      assertSuccess("3000", result)
+    }
+
+    test("returns the default int for a number that is not a whole Int") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val config = Config::parseJson("{\"big\": 3000000000, \"frac\": 2.9, \"ok\": 7}");
+    return "" + Config::getInt(config, "big", 80) + "," + Config::getInt(config, "frac", 81) + "," + Config::getInt(config, "ok", 82);
+  }
+}
+""", "None")
+      assertSuccess("80,81,7", result)
+    }
+
+    test("returns the default long for a fractional number") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val config = Config::parseJson("{\"frac\": 2.9, \"big\": 3000000000}");
+    return "" + Config::getLong(config, "frac", 5L) + "," + Config::getLong(config, "big", 6L);
+  }
+}
+""", "None")
+      assertSuccess("5,3000000000", result)
+    }
+
+    test("gets long values with getLong") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val json = "{\"maxConnections\": 4294967296}";
+    val config = Config::parseJson(json);
+    val maxConnections = Config::getLong(config, "maxConnections", 10L);
+    return "" + maxConnections;
+  }
+}
+""", "None")
+      assertSuccess("4294967296", result)
+    }
+
+    test("returns default long for non-numeric value") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val json = "{\"maxConnections\": \"invalid\"}";
+    val config = Config::parseJson(json);
+    val maxConnections = Config::getLong(config, "maxConnections", 10L);
+    return "" + maxConnections;
+  }
+}
+""", "None")
+      assertSuccess("10", result)
+    }
+
+    test("gets double values with getDouble") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val json = "{\"rate\": 0.05}";
+    val config = Config::parseJson(json);
+    val rate = Config::getDouble(config, "rate", 0.0);
+    return "" + rate;
+  }
+}
+""", "None")
+      assertSuccess("0.05", result)
+    }
+
+    test("gets boolean values with getBoolean") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val json = "{\"enabled\": true, \"debug\": false}";
+    val config = Config::parseJson(json);
+    val enabled = Config::getBoolean(config, "enabled", false);
+    val debug = Config::getBoolean(config, "debug", true);
+    return "" + enabled + "," + debug;
+  }
+}
+""", "None")
+      assertSuccess("true,false", result)
+    }
+
+    test("falls back to the default when getBoolean's value can't convert to boolean") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val json = "{\"ssl\": \"yes\"}";
+    val config = Config::parseJson(json);
+    val ssl = Config::getBoolean(config, "ssl", true);
+    return "" + ssl;
+  }
+}
+""", "None")
+      assertSuccess("true", result)
+    }
+
+    // environment variables
+    test("returns default when env var not set") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Config::getEnv("NONEXISTENT_VAR_12345", "default_value");
+  }
+}
+""", "None")
+      assertSuccess("default_value", result)
+    }
+
+    test("gets existing env var (PATH should exist)") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val path = Config::getEnv("PATH", "");
+    if (path.length() > 0) {
+      return "has_path";
+    } else {
+      return "no_path";
+    }
+  }
+}
+""", "None")
+      assertSuccess("has_path", result)
+    }
+
+    test("prefers env var over config value with getWithEnvOverride") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val json = "{\"database\": {\"host\": \"localhost\"}}";
+    val config = Config::parseJson(json);
+    return Config::getWithEnvOverride(config, "database.host", "PATH", "fallback");
+  }
+}
+""", "None")
+      assert(result.succeeded())
+      val value = successText(result)
+      assert(value != "localhost")
+    }
+
+    test("falls back to config value when env var not set with getWithEnvOverride") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val json = "{\"database\": {\"host\": \"localhost\"}}";
+    val config = Config::parseJson(json);
+    return Config::getWithEnvOverride(config, "database.host", "NONEXISTENT_VAR_12345", "fallback");
+  }
+}
+""", "None")
+      assertSuccess("localhost", result)
+    }
+
+    // loadJson
+    test("reads and parses a JSON file from disk") {
+      val path = tempPath()
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    Files::writeText("#{path}", "{\"database\": {\"host\": \"localhost\", \"port\": 5432}}");
+    val config = Config::loadJson("#{path}");
+    Files::delete("#{path}");
+    return Config::getString(config, "database.host", "default") + ":" + Config::getInt(config, "database.port", 0);
+  }
+}
+""", "ConfigLoadJsonBasic.on")
+      assertSuccess("localhost:5432", result)
+    }
+
+    test("propagates an error for a missing file") {
+      val path = tempPath()
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      Config::loadJson("#{path}");
+      return "no_error";
+    } catch e: Exception {
+      return "error";
+    }
+  }
+}
+""", "ConfigLoadJsonMissing.on")
+      assertSuccess("error", result)
+    }
+
+    // hasPath
+    test("returns true for existing path") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val json = "{\"a\": {\"b\": 1}}";
+    val config = Config::parseJson(json);
+    return "" + Config::hasPath(config, "a.b");
+  }
+}
+""", "None")
+      assertSuccess("true", result)
+    }
+
+    test("returns false for missing path") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val json = "{\"a\": 1}";
+    val config = Config::parseJson(json);
+    return "" + Config::hasPath(config, "b.c");
+  }
+}
+""", "None")
+      assertSuccess("false", result)
+    }
+
+    // array index too big for an Int (#2423)
+    test("falls back to the default instead of throwing") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val config = Config::parseJson("{\"items\": [10, 20]}");
+    return Config::getInt(config, "items.99999999999", -1) + "," +
+      Config::hasPath(config, "items.99999999999") + "," +
+      Config::getString(config, "items.2147483648", "none") + "," +
+      Config::getInt(config, "items.0001", -1);
+  }
+}
+""", "None")
+      assertSuccess("-1,false,none,20", result)
+    }
+
+    // maps and lists that are not LinkedHashMap/ArrayList (#2494)
+    test("walks a Colls-built map and list, a HashMap and a TreeMap") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val cfg: Object = Colls::mapOf1(Colls::entry("port", 8080));
+    val nested: Object = ["hosts": Colls::listOf("a", "b")];
+    val hm = new java.util.HashMap[String, Object]();
+    hm.put("k", "v");
+    val tm = new java.util.TreeMap[String, Object]();
+    tm.put("k", "w");
+    val im = new java.util.TreeMap[JInteger, Object]();
+    im.put(1, "x");
+    return Config::getInt(cfg, "port", 3000) + "," +
+      Config::hasPath(cfg, "port") + "," +
+      Config::getString(nested, "hosts.1", "none") + "," +
+      Config::getString(nested, "hosts.2", "none") + "," +
+      Config::getString(hm, "k", "none") + "," +
+      Config::getString(tm, "k", "none") + "," +
+      Config::getString(im, "k", "none");
+  }
+}
+""", "None")
+      assertSuccess("8080,true,b,none,v,w,none", result)
+    }
+
+    test("does not drop a trailing dot: \"database.\" names an empty key, not the parent (#3534)") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val config = Config::parseJson("{\"database\": {\"host\": \"h\"}, \"x\": {\"\": 7}}");
+    return Config::getString(config, "database.", "none") + "," +
+      Config::hasPath(config, "database.") + "," +
+      Config::getInt(config, "x.", -1) + "," +
+      Config::getString(config, "database.host", "none");
+  }
+}
+""", "None")
+      assertSuccess("none,false,7,h", result)
+    }
+  }
+}
+
+new ConfigSpec().run()

@@ -1,0 +1,155 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.LocalContext
+  onion.compiler.TypedAST
+}
+
+/**
+ * Which typing rule an expression goes to, in Onion.
+ *
+ * Every kind of expression has one rule: identifiers and literals are "simple", each operator
+ * goes to its rule with its operator kind, control expressions go to the control typing. An
+ * expression with no rule of its own (a `yield` or `do` that rewriting left behind) has no
+ * term. The cases are in frequency order: identifiers, literals and calls are most of a
+ * program, and each case is an instance test the node falls through.
+ *
+ * It answers as `ExpressionDispatchSupport` does, the Scala code that stays as the stand-in for
+ * a compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionExpressionDispatch conforms ExpressionDispatch {
+  static def none(): TypedAST.Term {
+    val absent: TypedAST.Term? = null
+    return absent as TypedAST.Term
+  }
+
+public:
+  val host: ExpressionDispatchHost
+  val add: Object
+  val subtract: Object
+  val multiply: Object
+  val divide: Object
+  val mod: Object
+  val logicalAnd: Object
+  val logicalOr: Object
+  val bitAnd: Object
+  val bitOr: Object
+  val xor: Object
+  val shiftR3: Object
+  val shiftL2: Object
+  val shiftR2: Object
+  val greaterOrEqual: Object
+  val greaterThan: Object
+  val lessOrEqual: Object
+  val lessThan: Object
+  val equal: Object
+  val notEqual: Object
+  val minus: Object
+  val plus: Object
+  val not: Object
+  val bitNot: Object
+
+  def this(host: ExpressionDispatchHost) {
+    this.host = host
+    add = host.binaryKind("ADD")
+    subtract = host.binaryKind("SUBTRACT")
+    multiply = host.binaryKind("MULTIPLY")
+    divide = host.binaryKind("DIVIDE")
+    mod = host.binaryKind("MOD")
+    logicalAnd = host.binaryKind("LOGICAL_AND")
+    logicalOr = host.binaryKind("LOGICAL_OR")
+    bitAnd = host.binaryKind("BIT_AND")
+    bitOr = host.binaryKind("BIT_OR")
+    xor = host.binaryKind("XOR")
+    shiftR3 = host.binaryKind("BIT_SHIFT_R3")
+    shiftL2 = host.binaryKind("BIT_SHIFT_L2")
+    shiftR2 = host.binaryKind("BIT_SHIFT_R2")
+    greaterOrEqual = host.binaryKind("GREATER_OR_EQUAL")
+    greaterThan = host.binaryKind("GREATER_THAN")
+    lessOrEqual = host.binaryKind("LESS_OR_EQUAL")
+    lessThan = host.binaryKind("LESS_THAN")
+    equal = host.binaryKind("EQUAL")
+    notEqual = host.binaryKind("NOT_EQUAL")
+    minus = host.unaryKind("MINUS")
+    plus = host.unaryKind("PLUS")
+    not = host.unaryKind("NOT")
+    bitNot = host.unaryKind("BIT_NOT")
+  }
+
+  def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    if node is AST.Id || node is AST.StringLiteral || node is AST.IntegerLiteral || node is AST.BooleanLiteral ||
+       node is AST.NullLiteral || node is AST.CurrentInstance || node is AST.DoubleLiteral || node is AST.LongLiteral ||
+       node is AST.CharacterLiteral {
+      return host.simple(node, context, expected)
+    }
+    select node {
+      case n is AST.MethodCall: return host.methodCall(n, context, expected)
+      case n is AST.UnqualifiedMethodCall: return host.unqualifiedMethodCall(n, context, expected)
+      case n is AST.MemberSelection: return host.memberSelection(n, context)
+      case n is AST.StaticMethodCall: return host.staticMethodCall(n, context, expected)
+      case n is AST.StringInterpolation: return host.stringInterpolation(n, context)
+      case n is AST.Addition: return host.addition(n, context)
+      case n is AST.Subtraction: return host.numericBinary(n, subtract, context)
+      case n is AST.Multiplication: return host.numericBinary(n, multiply, context)
+      case n is AST.Division: return host.numericBinary(n, divide, context)
+      case n is AST.Modulo: return host.numericBinary(n, mod, context)
+      case n is AST.Assignment: return host.assignment(n, context)
+      case n is AST.LogicalAnd: return host.logicalBinary(n, logicalAnd, context)
+      case n is AST.LogicalOr: return host.logicalBinary(n, logicalOr, context)
+      case n is AST.BitAnd: return host.bitBinary(n, bitAnd, context)
+      case n is AST.BitOr: return host.bitBinary(n, bitOr, context)
+      case n is AST.XOR: return host.bitBinary(n, xor, context)
+      case n is AST.LogicalRightShift: return host.shift(n, shiftR3, context)
+      case n is AST.MathLeftShift: return host.shift(n, shiftL2, context)
+      case n is AST.MathRightShift: return host.shift(n, shiftR2, context)
+      case n is AST.GreaterOrEqual: return host.comparison(n, greaterOrEqual, context)
+      case n is AST.GreaterThan: return host.comparison(n, greaterThan, context)
+      case n is AST.LessOrEqual: return host.comparison(n, lessOrEqual, context)
+      case n is AST.LessThan: return host.comparison(n, lessThan, context)
+      case n is AST.Equal: return host.equality(n, equal, context)
+      case n is AST.NotEqual: return host.equality(n, notEqual, context)
+      case n is AST.ReferenceEqual: return host.referenceEquality(n, equal, context)
+      case n is AST.ReferenceNotEqual: return host.referenceEquality(n, notEqual, context)
+      case n is AST.Elvis: return host.elvis(n, context, expected)
+      case n is AST.Indexing: return host.indexing(n, context)
+      case n is AST.SafeIndexing: return host.safeIndexing(n, context)
+      case n is AST.NotNullAssertion: return host.notNullAssertion(n, context)
+      case n is AST.Cast: return host.cast(n, context)
+      case n is AST.ClosureExpression: return host.closure(n, context, expected)
+      case n is AST.IsInstance: return host.isInstance(n, context)
+      case n is AST.SafeMemberSelection: return host.safeMemberSelection(n, context)
+      case n is AST.SafeMethodCall: return host.safeMethodCall(n, context, expected)
+      case n is AST.Negate: return host.unaryNumeric(n, "-", minus, context)
+      case n is AST.NewArray: return host.newArray(n, context)
+      case n is AST.NewArrayWithValues: return host.newArrayWithValues(n, context)
+      case n is AST.NewObject: return host.newObject(n, context, expected)
+      case n is AST.Not: return host.unaryBoolean(n, "!", not, context)
+      case n is AST.BitNot: return host.unaryIntegral(n, "~", bitNot, context)
+      case n is AST.Posit: return host.unaryNumeric(n, "+", plus, context)
+      case n is AST.PostDecrement: return host.postUpdate(n, n.term(), "--", subtract, context)
+      case n is AST.PostIncrement: return host.postUpdate(n, n.term(), "++", add, context)
+      case n is AST.StaticMemberSelection: return host.staticMemberSelection(n)
+      case n is AST.ClassLiteral: return host.classLiteral(n)
+      case n is AST.SuperMethodCall: return host.superMethodCall(n, context, expected)
+      case n is AST.BlockExpression: return host.block(n, context, expected)
+      case n is AST.BreakExpression: return host.breakExpression(n, context)
+      case n is AST.ContinueExpression: return host.continueExpression(n, context)
+      case n is AST.ForeachExpression: return host.foreachExpression(n, context)
+      case n is AST.ForExpression: return host.forExpression(n, context)
+      case n is AST.IfExpression: return host.ifExpression(n, context, expected)
+      case n is AST.ReturnExpression: return host.returnExpression(n, context)
+      case n is AST.SelectExpression: return host.selectExpression(n, context, expected)
+      case n is AST.SynchronizedExpression: return host.synchronizedExpression(n, context)
+      case n is AST.ThrowExpression: return host.throwExpression(n, context)
+      case n is AST.TryExpression: return host.tryExpression(n, context, expected)
+      case n is AST.WhileExpression: return host.whileExpression(n, context)
+      // A loop as a block's last element (a lambda's tail, #3030) is a statement.
+      case n is AST.DoWhileExpression: return host.loopStatement(n, context)
+      case n is AST.LabeledLoop: return host.loopStatement(n, context)
+      case n is AST.YieldStatement: return none()
+      case n is AST.DoExpression: return none()
+      else: return host.simple(node, context, expected)
+    }
+  }
+}

@@ -1,0 +1,20 @@
+import { regression.HintSuite }
+
+class E0067MissingReturnArticleSpec extends HintSuite {
+public:
+  def this {
+    test("error.semantic.missingReturn (E0067) reads 'an Int' for a vowel-initial return type") {
+      assertEquals(formatMessage(english(), "error.semantic.missingReturn", ["bar", "Int", "an Int"]), "method bar may reach the end of its body without returning an Int. Every path must return a value (or throw); use an explicit `return`, or the `= expr` body form.")
+    }
+
+    test("error.semantic.missingReturn (E0067) reads 'a String' for a consonant-initial return type") {
+      assertEquals(formatMessage(english(), "error.semantic.missingReturn", ["bar", "String", "a String"]), "method bar may reach the end of its body without returning a String. Every path must return a value (or throw); use an explicit `return`, or the `= expr` body form.")
+    }
+
+    test("Japanese translation is unaffected (no articles in Japanese)") {
+      assert(formatMessage(japanese(), "error.semantic.missingReturn", ["bar", "Int", "unused"]).contains("本体の末尾に到達する可能性があります"))
+    }
+  }
+}
+
+new E0067MissingReturnArticleSpec().run()

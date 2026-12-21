@@ -1,0 +1,16 @@
+import { regression.HintSuite }
+
+class E0016CyclicInheritanceGrammarSpec extends HintSuite {
+public:
+  def this {
+    test("error.semantic.cyclicInheritance (E0016) reads 'inheritance relations which include ... have cyclicity.'") {
+      assertEquals(formatMessage(english(), "error.semantic.cyclicInheritance", ["A"]), "inheritance relations which include A have cyclicity.")
+    }
+
+    test("Japanese translation is unaffected (no subject-verb agreement in Japanese)") {
+      assert(formatMessage(japanese(), "error.semantic.cyclicInheritance", ["A"]).contains("循環しています"))
+    }
+  }
+}
+
+new E0016CyclicInheritanceGrammarSpec().run()

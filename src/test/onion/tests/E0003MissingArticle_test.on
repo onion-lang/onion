@@ -1,0 +1,16 @@
+import { regression.HintSuite }
+
+class E0003MissingArticleSpec extends HintSuite {
+public:
+  def this {
+    test("error.semantic.classNotFound (E0003) reads '... Check spelling or add an import.'") {
+      assertEquals(formatMessage(english(), "error.semantic.classNotFound", ["Foo"]), "type Foo is not found. Check spelling or add an import.")
+    }
+
+    test("Japanese translation is unaffected (no articles in Japanese)") {
+      assert(formatMessage(japanese(), "error.semantic.classNotFound", ["Foo"]).contains("見つかりません"))
+    }
+  }
+}
+
+new E0003MissingArticleSpec().run()

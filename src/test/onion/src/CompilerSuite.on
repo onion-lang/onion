@@ -124,6 +124,11 @@ public:
   def english(): ResourceBundle = en
   def japanese(): ResourceBundle = ja
 
+  def formatMessage(bundle: ResourceBundle, key: String, args: List[Object]): String {
+    val formatter = new java.text.MessageFormat(bundle.getString(key), Locale::ROOT)
+    return formatter.format(args.toArray())
+  }
+
   def checkTranslation(key: String, example: String): void {
     test("resolves in the English bundle") {
       assert(en.getString(key).contains(example), en.getString(key))

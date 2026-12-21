@@ -1,0 +1,16 @@
+import { regression.HintSuite }
+
+class E0051MissingArticleSpec extends HintSuite {
+public:
+  def this {
+    test("error.semantic.returnTypeRequired (E0051) reads 'a return type is required for method ...'") {
+      assertEquals(formatMessage(english(), "error.semantic.returnTypeRequired", ["f"]), "a return type is required for method f.")
+    }
+
+    test("Japanese translation is unaffected (no articles in Japanese)") {
+      assert(formatMessage(japanese(), "error.semantic.returnTypeRequired", ["f"]).contains("戻り型を明示してください"))
+    }
+  }
+}
+
+new E0051MissingArticleSpec().run()

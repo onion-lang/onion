@@ -1,0 +1,33 @@
+import { regression.HintSuite }
+
+class E0031E0034TypeArgumentArityGrammarSpec extends HintSuite {
+public:
+  def this {
+    test("error.semantic.typeArgumentArityMismatch (E0031) uses singular 'type argument'/'is supplied' for count 1") {
+      assertEquals(formatMessage(english(), "error.semantic.typeArgumentArityMismatch", ["Box", 1, 1, "1 type argument", "1 is supplied"]), "type Box expects 1 type argument, but 1 is supplied.")
+    }
+
+    test("error.semantic.typeArgumentArityMismatch (E0031) uses plural 'type arguments'/'are supplied' for count > 1") {
+      assertEquals(formatMessage(english(), "error.semantic.typeArgumentArityMismatch", ["Pair", 2, 3, "2 type arguments", "3 are supplied"]), "type Pair expects 2 type arguments, but 3 are supplied.")
+    }
+
+    test("error.semantic.typeArgumentArityMismatch (E0031) mixes singular expected with plural supplied correctly") {
+      assertEquals(formatMessage(english(), "error.semantic.typeArgumentArityMismatch", ["Box", 1, 2, "1 type argument", "2 are supplied"]), "type Box expects 1 type argument, but 2 are supplied.")
+    }
+
+    test("error.semantic.methodTypeArgumentArityMismatch (E0034) uses singular 'type argument'/'is supplied' for count 1") {
+      assertEquals(formatMessage(english(), "error.semantic.methodTypeArgumentArityMismatch", ["Test", "identity", 1, 1, "1 type argument", "1 is supplied"]), "method Test.identity expects 1 type argument, but 1 is supplied.")
+    }
+
+    test("error.semantic.methodTypeArgumentArityMismatch (E0034) uses plural 'type arguments'/'are supplied' for count > 1") {
+      assertEquals(formatMessage(english(), "error.semantic.methodTypeArgumentArityMismatch", ["Test", "convert", 2, 3, "2 type arguments", "3 are supplied"]), "method Test.convert expects 2 type arguments, but 3 are supplied.")
+    }
+
+    test("Japanese translations are unaffected (counts with a counter word, no plural form to agree)") {
+      assert(formatMessage(japanese(), "error.semantic.typeArgumentArityMismatch", ["Box", 1, 1, "unused", "unused"]).contains("型引数"))
+      assert(formatMessage(japanese(), "error.semantic.methodTypeArgumentArityMismatch", ["Test", "identity", 1, 1, "unused", "unused"]).contains("型引数"))
+    }
+  }
+}
+
+new E0031E0034TypeArgumentArityGrammarSpec().run()

@@ -1,0 +1,21 @@
+import { regression.HintSuite }
+
+class E0005E0021MissingArticleSpec extends HintSuite {
+public:
+  def this {
+    test("error.semantic.methodNotFound (E0005) reads 'a method applicable for ...'") {
+      assertEquals(formatMessage(english(), "error.semantic.methodNotFound", ["Foo", "bar", "Int"]), "a method applicable for Foo.bar(Int) is not found. Check spelling and argument types.")
+    }
+
+    test("error.semantic.constructorNotFound (E0021) reads 'a constructor applicable for ...'") {
+      assertEquals(formatMessage(english(), "error.semantic.constructorNotFound", ["Foo", "Int"]), "a constructor applicable for Foo(Int) is not found. Check argument types.")
+    }
+
+    test("Japanese translations are unaffected (no articles in Japanese)") {
+      assert(formatMessage(japanese(), "error.semantic.methodNotFound", ["Foo", "bar", "Int"]).contains("メソッドが見つかりません"))
+      assert(formatMessage(japanese(), "error.semantic.constructorNotFound", ["Foo", "Int"]).contains("コンストラクタが見つかりません"))
+    }
+  }
+}
+
+new E0005E0021MissingArticleSpec().run()

@@ -1,0 +1,31 @@
+import { regression.HintSuite }
+
+class CommandErrorMessageGrammarSpec extends HintSuite {
+public:
+  def this {
+    test("error.command.noArgument reads 'requires an argument'") {
+      assertEquals(formatMessage(english(), "error.command.noArgument", ["-classpath"]), "-classpath requires an argument.")
+    }
+
+    test("error.command.invalidArgument reads 'is not an option here'") {
+      assertEquals(formatMessage(english(), "error.command.invalidArgument", ["-bogus"]), "-bogus is not an option here.")
+    }
+
+    test("error.command.requireNaturalNumber says what the option takes") {
+      assertEquals(formatMessage(english(), "error.command.requireNaturalNumber", ["-maxErrorReport"]), "-maxErrorReport takes a whole number, 1 or more.")
+    }
+
+    test("error.command.invalidEncoding reads 'is not a valid encoding name'") {
+      assertEquals(formatMessage(english(), "error.command.invalidEncoding", ["-encoding"]), "value of -encoding is not a valid encoding name.")
+    }
+
+    test("Japanese translations are unaffected (no articles in Japanese)") {
+      assert(formatMessage(japanese(), "error.command.noArgument", ["-classpath"]).contains("は引数を要求します"))
+      assert(formatMessage(japanese(), "error.command.invalidArgument", ["-bogus"]).contains("というオプションはありません"))
+      assert(formatMessage(japanese(), "error.command.requireNaturalNumber", ["-maxErrorReport"]).contains("1 以上の整数を入れてください"))
+      assert(formatMessage(japanese(), "error.command.invalidEncoding", ["-encoding"]).contains("不正なエンコーディング名です"))
+    }
+  }
+}
+
+new CommandErrorMessageGrammarSpec().run()

@@ -1,0 +1,553 @@
+import {
+  java.io.ByteArrayOutputStream
+  java.io.PrintStream
+  java.nio.file.Files
+  onion.ContractViolation
+  onion.compiler.exceptions.ScriptException
+  onion.tools.ScriptRunner
+  regression.TempSuite
+}
+
+record ScriptOutput(code: Int, output: String)
+
+class ScriptRunnerContractsSpec extends TempSuite {
+  def writeScript(source: String): String {
+    val file = Files::createTempFile(scratch(), "contracts", ".on")
+    return Files::writeString(file, source).toString()
+  }
+
+  def execute(args: List[String]): ScriptOutput {
+    val buffer = new ByteArrayOutputStream()
+    val stdout = System::out
+    val stderr = System::err
+    try (val stream = new PrintStream(buffer, true, "UTF-8")) {
+      try {
+        System::setOut(stream)
+        System::setErr(stream)
+        val code = new ScriptRunner().run(args.toArray(new String[0]))
+        return new ScriptOutput(code, buffer.toString("UTF-8"))
+      } finally {
+        System::setOut(stdout)
+        System::setErr(stderr)
+      }
+    }
+  }
+
+  def violation(args: List[String]): ScriptException =
+    intercept(ScriptException::class) { execute(args) }
+
+  def contractMessage(error: Throwable): String {
+    var cause: Throwable? = error
+    while cause != null {
+      if cause!! is ContractViolation { return cause!!.getMessage() }
+      cause = cause!!.getCause()
+    }
+    throw new AssertionError(error)
+  }
+
+  def hasMessage(error: Throwable, part: String): Boolean {
+    var cause: Throwable? = error
+    while cause != null {
+      val message: String? = cause!!.getMessage()
+      if message != null && message!!.contains(part) { return true }
+      cause = cause!!.getCause()
+    }
+    return false
+  }
+
+  def counterProgram(step: String): String =
+    """class Counter {
+public:
+  var n: Int
+  def this { n = 5 }
+  def inc(): void
+    ensures n == old(n) + 1
+  { n = n + #{step} }
+}
+val c = new Counter()
+c.inc()
+println(c.n)
+"""
+
+  def accountProgram(withdraw: String): String =
+    """class Account {
+  invariant balance >= 0
+  history balance <= old(balance) || balance >= 0
+public:
+  var balance: Int
+  def this { balance = 10 }
+  def withdraw(x: Int): void { #{withdraw} }
+}
+val a = new Account()
+a.withdraw(Integer::parseInt(args[0]))
+println(a.balance)
+"""
+
+  def monotone(body: String): String =
+    """class Counter {
+  history n >= old(n)
+public:
+  var n: Int
+  def this { n = 5 }
+  def change(): void { #{body} }
+}
+val c = new Counter()
+c.change()
+println(c.n)
+"""
+
+  def setter(arg: String): String =
+    """class Counter {
+  history n >= old(n)
+protected:
+  var n: Int
+public:
+  def this { n = 10 }
+  def set(n: Int): void { this.n = n }
+  def get(): Int = n
+}
+val c = new Counter()
+c.set(Integer::parseInt("#{arg}"))
+println(c.get())
+"""
+
+  def inherited(arg: String): String =
+    """class Base {
+  history n >= old(n)
+protected:
+  var n: Int
+public:
+  def this { n = 10 }
+  def get(): Int = n
+}
+class Sub extends Base {
+public:
+  def this { }
+  def set(m: Int): void { n = Integer::parseInt("" + m) }
+}
+val s = new Sub()
+s.set(Integer::parseInt("#{arg}"))
+println(s.get())
+"""
+
+  def genericInherited(levels: Int, arg: String): String {
+    val sub = if levels == 2 { "class Sub extends Base[String] {" } else { """class Mid[U] extends Base[U] {
+public:
+  def this { }
+}
+class Sub extends Mid[String] {""" }
+    return """class Base[T] {
+  history n >= old(n)
+protected:
+  var n: Int
+public:
+  def this { n = 10 }
+  def get(): Int = n
+}
+#{sub}
+public:
+  def this { }
+  def set(m: Int): void { n = Integer::parseInt("" + m) }
+}
+val s = new Sub()
+s.set(Integer::parseInt("#{arg}"))
+println(s.get())
+"""
+  }
+
+  def staticProgram(arg: String): String =
+    """class Calc {
+public:
+  static def half(x: Int): Int
+    requires x >= 0
+    ensures result <= x
+  {
+    if x > 100 { return x + 1 }
+    return x / 2
+  }
+}
+println(Calc::half(#{arg}))
+"""
+
+  def genericProgram(body: String): String =
+    """class Box {
+public:
+  def keep[T](x: T): T
+    ensures result == x
+  { #{body} }
+}
+println(new Box().keep("hello"))
+"""
+
+  def variadicProgram(arg: String): String =
+    """class Sum {
+public:
+  def total(xs: Int...): Int
+    requires xs.length > 0
+    ensures result >= 0
+  {
+    var s = 0
+    foreach x: Int in xs { s = s + x }
+    return s
+  }
+}
+println(new Sum().total(#{arg}))
+"""
+
+  def constructed(start: String): String =
+    """class Account {
+  invariant balance >= 0
+public:
+  var balance: Int
+  def this(start: Int) { balance = start }
+}
+println(new Account(#{start}).balance)
+"""
+
+public:
+  def this {
+    val withContract = """class Check {
+public:
+  static def positive(x: Int): Boolean
+    ensures result == (x > 0)
+    = x > 0
+}
+println(Check::positive(3))
+"""
+    test("with --contracts off a contract clause is E0105, not ignored") {
+      val path = writeScript(withContract)
+      val result = execute(["--contracts", "off", path])
+      assertNotEquals(result.code(), 0)
+      assert(result.output().contains("E0105"), result.output())
+    }
+    test("without the flag the clause is accepted: check is the default") {
+      val path = writeScript(withContract)
+      val result = execute([path])
+      assertEquals(result.code(), 0)
+    }
+    test("--contracts check accepts the clause and runs the script") {
+      val path = writeScript(withContract)
+      val result = execute(["--contracts", "check", path])
+      assert(!result.output().contains("is not an option"), result.output())
+      assert(!result.output().contains("E0105"), result.output())
+      assertEquals(result.code(), 0)
+      assert(result.output().contains("true"), result.output())
+    }
+    test("--contracts verify is refused, since no proof mode exists yet") {
+      val path = writeScript(withContract)
+      val result = execute(["--contracts", "verify", path])
+      assertNotEquals(result.code(), 0)
+      assert(result.output().contains("--contracts"), result.output())
+      assert(result.output().contains("verify"), result.output())
+    }
+    val guarded = """class Check {
+public:
+  static def positive(x: Int): Int
+    requires x > 0
+  { return x }
+}
+println(Check::positive(Integer::parseInt(args[0])))
+"""
+    test("--contracts runtime throws ContractViolation when a requires clause is false") {
+      val path = writeScript(guarded)
+      val thrown = violation(["--contracts", "runtime", path, "-3"])
+      assert(contractMessage(thrown) != null)
+      assert(thrown.getMessage().contains("precondition failed"))
+      assert(thrown.getMessage().contains("requires x > 0"))
+    }
+    test("--contracts runtime names a top-level function without the script's class (#3613)") {
+      val path = writeScript("""def half(x: Int): Int requires x % 2 == 0 = x / 2
+println(half(Integer::parseInt(args[0])))
+""")
+      val thrown = violation(["--contracts", "runtime", path, "5"])
+      assert(contractMessage(thrown).startsWith("half() precondition failed"))
+    }
+    test("--contracts runtime keeps the class name for a method in a class (#3613)") {
+      val path = writeScript(guarded)
+      val thrown = violation(["--contracts", "runtime", path, "-3"])
+      assert(thrown.getMessage().contains("Check.positive() precondition failed"))
+    }
+    test("--contracts runtime lets a call that meets requires through") {
+      val path = writeScript(guarded)
+      val result = execute(["--contracts", "runtime", path, "5"])
+      assertEquals(result.code(), 0)
+      assert(result.output().contains("5"), result.output())
+    }
+    test("--contracts check adds no guard: a false requires is not enforced at run time") {
+      val path = writeScript(guarded)
+      val result = execute(["--contracts", "check", path, "-3"])
+      assertEquals(result.code(), 0)
+      assert(result.output().contains("-3"), result.output())
+    }
+    test("an unknown mode is reported against the flag") {
+      val path = writeScript(withContract)
+      val result = execute(["--contracts", "always", path])
+      assertNotEquals(result.code(), 0)
+      assert(result.output().contains("--contracts"), result.output())
+    }
+    val ensuresProgram = """class Calc {
+public:
+  def half(x: Int): Int
+    requires x >= 0
+    ensures result <= x
+  {
+    if x > 100 { return x + 1 }
+    return x / 2
+  }
+}
+println(new Calc().half(Integer::parseInt(args[0])))
+"""
+    test("--contracts runtime lets a result that meets ensures through") {
+      val path = writeScript(ensuresProgram)
+      val result = execute(["--contracts", "runtime", path, "10"])
+      assertEquals(result.code(), 0)
+      assert(result.output().contains("5"), result.output())
+    }
+    test("--contracts runtime throws ContractViolation when ensures is false, on any return") {
+      val path = writeScript(ensuresProgram)
+      val thrown = violation(["--contracts", "runtime", path, "200"])
+      assert(contractMessage(thrown) != null)
+      assert(hasMessage(thrown, "postcondition failed"), thrown.toString())
+    }
+    test("--contracts runtime still guards requires on a method that also has ensures") {
+      val path = writeScript(ensuresProgram)
+      val thrown = violation(["--contracts", "runtime", path, "-4"])
+      assert(hasMessage(thrown, "precondition failed"), thrown.toString())
+    }
+    test("--contracts check adds no guard for ensures") {
+      val path = writeScript(ensuresProgram)
+      val result = execute(["--contracts", "check", path, "200"])
+      assertEquals(result.code(), 0)
+      assert(result.output().contains("201"), result.output())
+    }
+    test("--contracts runtime saves old(e) at entry: n == old(n) + 1 holds for n = n + 1") {
+      val path = writeScript(counterProgram("1"))
+      val result = execute(["--contracts", "runtime", path])
+      assertEquals(result.code(), 0)
+      assert(result.output().contains("6"), result.output())
+    }
+    test("--contracts runtime throws when old(e) shows the postcondition is false") {
+      val path = writeScript(counterProgram("2"))
+      val thrown = violation(["--contracts", "runtime", path])
+      assert(hasMessage(thrown, "postcondition failed"), thrown.toString())
+    }
+    test("--contracts runtime keeps an invariant that holds") {
+      val path = writeScript(accountProgram("balance = balance - x"))
+      val result = execute(["--contracts", "runtime", path, "4"])
+      assertEquals(result.code(), 0)
+      assert(result.output().contains("6"), result.output())
+    }
+    test("--contracts runtime throws when a method leaves the invariant false") {
+      val path = writeScript(accountProgram("balance = balance - x"))
+      val thrown = violation(["--contracts", "runtime", path, "50"])
+      assert(hasMessage(thrown, "invariant (on exit) failed"), thrown.toString())
+    }
+    test("--contracts runtime reports the history counterexample that check reports (E0112)") {
+      val path = writeScript(monotone("n = n + 1"))
+      foreach mode in ["check", "runtime"] {
+        val result = execute(["--contracts", mode, path])
+        assertNotEquals(result.code(), 0)
+        assert(result.output().contains("E0112"), result.output())
+        assert(result.output().contains("2147483647"), result.output())
+      }
+    }
+    test("--contracts runtime keeps a history that holds") {
+      val path = writeScript(monotone("if n < 100 { n = n + 1 }"))
+      val result = execute(["--contracts", "runtime", path])
+      assertEquals(result.code(), 0)
+      assert(result.output().contains("6"), result.output())
+    }
+    test("--contracts runtime throws when a method breaks the history in a way the compiler cannot see") {
+      val path = writeScript(monotone("n = n - Integer::parseInt(\"1\")"))
+      val thrown = violation(["--contracts", "runtime", path])
+      assert(hasMessage(thrown, "history failed"), thrown.toString())
+    }
+    test("--contracts runtime: a history reads the field, not a parameter with its name (#2633)") {
+      val path = writeScript(setter("3"))
+      val thrown = violation(["--contracts", "runtime", path])
+      assert(hasMessage(thrown, "history failed"), thrown.toString())
+    }
+    test("--contracts runtime: a subclass method that breaks an inherited history throws (#2731)") {
+      val path = writeScript(inherited("3"))
+      val thrown = violation(["--contracts", "runtime", path])
+      assert(hasMessage(thrown, "Sub.set() history failed"), thrown.toString())
+    }
+    test("--contracts runtime: a subclass method that keeps an inherited history runs (#2731)") {
+      val path = writeScript(inherited("12"))
+      val result = execute(["--contracts", "runtime", path])
+      assertEquals(result.code(), 0)
+      assert(result.output().contains("12"), result.output())
+    }
+    test("--contracts runtime: a subclass of a generic superclass is bound by its history (#2731)") {
+      val path = writeScript(genericInherited(2, "3"))
+      val thrown = violation(["--contracts", "runtime", path])
+      assert(hasMessage(thrown, "Sub.set() history failed"), thrown.toString())
+    }
+    test("--contracts runtime: a generic link in a three-level chain keeps the history (#2731)") {
+      val path = writeScript(genericInherited(3, "3"))
+      val thrown = violation(["--contracts", "runtime", path])
+      assert(hasMessage(thrown, "Sub.set() history failed"), thrown.toString())
+      val ok = writeScript(genericInherited(3, "12"))
+      val result = execute(["--contracts", "runtime", ok])
+      assertEquals(result.code(), 0)
+      assert(result.output().contains("12"), result.output())
+    }
+    test("--contracts runtime: a subclass field that shadows a history's field is not guarded by it (#2731)") {
+      val path = writeScript("""class Base {
+  history n >= old(n)
+protected:
+  var n: Int
+public:
+  def this { n = 10 }
+  def get(): Int = n
+}
+class Sub extends Base {
+protected:
+  var n: Int
+public:
+  def this { n = 100 }
+  def dec(): void { n = Integer::parseInt("50") }
+  def sub(): Int = n
+}
+val s = new Sub()
+s.dec()
+println("sub=" + s.sub() + " base=" + s.get())
+""")
+      val result = execute(["--contracts", "runtime", path])
+      assertEquals(result.code(), 0)
+      assert(result.output().contains("sub=50 base=10"), result.output())
+    }
+    test("--contracts runtime: an inherited history over a private field does not reach the subclass (#2731)") {
+      val path = writeScript("""class Base {
+  history n >= old(n)
+  var n: Int
+public:
+  def this { n = 10 }
+  def get(): Int = n
+}
+class Sub extends Base {
+public:
+  def this { }
+  def twice(): Int = get() * 2
+}
+println("twice=" + new Sub().twice())
+""")
+      val result = execute(["--contracts", "runtime", path])
+      assertEquals(result.code(), 0)
+      assert(result.output().contains("twice=20"), result.output())
+    }
+    test("--contracts runtime: a setter whose parameter shares the field's name keeps a history that holds") {
+      val path = writeScript(setter("12"))
+      val result = execute(["--contracts", "runtime", path])
+      assertEquals(result.code(), 0)
+      assert(result.output().contains("12"), result.output())
+    }
+    test("--contracts runtime: a val inside the history may share a parameter's name") {
+      val path = writeScript("""class Holder {
+  history n >= old(n) && (if n > 0 { val k = n; k > 0 } else { true })
+protected:
+  var n: Int
+public:
+  def this { n = 1 }
+  def raise(k: Int): void requires k >= n { n = k }
+  def get(): Int = n
+}
+val h = new Holder()
+h.raise(5); println(h.get())
+""")
+      val result = execute(["--contracts", "runtime", path])
+      assert(!result.output().contains("E0002"), result.output())
+      assertEquals(result.code(), 0)
+      assert(result.output().contains("5"), result.output())
+    }
+    test("--contracts runtime: a lambda parameter inside the history may share a parameter's name") {
+      val path = writeScript("""class Counter {
+  history n >= old(n) && ((n: Int) -> n <= 0).call(0 - n)
+protected:
+  var n: Int
+public:
+  def this { n = 10 }
+  def raise(n: Int): void
+    requires n >= this.n
+  { this.n = n }
+  def get(): Int = n
+}
+val c = new Counter(); c.raise(30); println(c.get())
+""")
+      val result = execute(["--contracts", "runtime", path])
+      assert(!result.output().contains("ContractViolation"), result.output())
+      assertEquals(result.code(), 0)
+      assert(result.output().contains("30"), result.output())
+    }
+    test("--contracts runtime names the values of the parameters a violated requires reads (#3613)") {
+      val path = writeScript("""def half(x: Int, label: String): Int requires x % 2 == 0 = x / 2
+def first(xs: List[Int]): Int requires xs.size() > 0 ensures result == xs[0] = xs[0]
+try { half(5, "a") } catch e: AssertionError { println(e.getMessage()) }
+try { first([]) } catch e: AssertionError { println(e.getMessage()) }
+""")
+      val result = execute(["--contracts", "runtime", path])
+      assertEquals(result.code(), 0)
+      assert(result.output().contains("requires (x % 2) == 0    x = 5"), result.output())
+      assert(!result.output().contains("label ="), result.output())
+      assert(result.output().contains("xs = []"), result.output())
+    }
+    test("--contracts runtime guards a static method: a true ensures passes") {
+      val path = writeScript(staticProgram("10"))
+      val result = execute(["--contracts", "runtime", path])
+      assertEquals(result.code(), 0)
+      assert(result.output().contains("5"), result.output())
+    }
+    test("--contracts runtime guards a static method: a false ensures throws") {
+      val path = writeScript(staticProgram("200"))
+      val thrown = violation(["--contracts", "runtime", path])
+      assert(hasMessage(thrown, "postcondition failed"), thrown.toString())
+    }
+    test("--contracts runtime guards a static method: a false requires throws") {
+      val path = writeScript(staticProgram("-4"))
+      val thrown = violation(["--contracts", "runtime", path])
+      assert(hasMessage(thrown, "precondition failed"), thrown.toString())
+    }
+    test("--contracts runtime guards a generic method: a true ensures passes") {
+      val path = writeScript(genericProgram("return x"))
+      val result = execute(["--contracts", "runtime", path])
+      assertEquals(result.code(), 0)
+      assert(result.output().contains("hello"), result.output())
+    }
+    test("--contracts runtime guards a generic method: a false ensures throws") {
+      val path = writeScript("""class Box {
+public:
+  def pick[T](x: T, y: T): T
+    ensures result == x
+  { return y }
+}
+println(new Box().pick("a", "b"))
+""")
+      val thrown = violation(["--contracts", "runtime", path])
+      assert(hasMessage(thrown, "postcondition failed"), thrown.toString())
+    }
+    test("--contracts runtime guards a variadic method: a true contract passes") {
+      val path = writeScript(variadicProgram("1, 2, 3"))
+      val result = execute(["--contracts", "runtime", path])
+      assertEquals(result.code(), 0)
+      assert(result.output().contains("6"), result.output())
+    }
+    test("--contracts runtime guards a variadic method: a false ensures throws") {
+      val path = writeScript(variadicProgram("1, -5"))
+      val thrown = violation(["--contracts", "runtime", path])
+      assert(hasMessage(thrown, "postcondition failed"), thrown.toString())
+    }
+    test("--contracts runtime checks the invariant when an object is built: it holds") {
+      val path = writeScript(constructed("10"))
+      val result = execute(["--contracts", "runtime", path])
+      assertEquals(result.code(), 0)
+      assert(result.output().contains("10"), result.output())
+    }
+    test("--contracts runtime checks the invariant when an object is built: it does not") {
+      val path = writeScript(constructed("-3"))
+      val thrown = violation(["--contracts", "runtime", path])
+      assert(hasMessage(thrown, "invariant (after construction) failed"), thrown.toString())
+    }
+  }
+}
+
+new ScriptRunnerContractsSpec().run()

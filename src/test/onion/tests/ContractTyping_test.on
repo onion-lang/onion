@@ -1,0 +1,335 @@
+import {
+  java.util.ArrayList
+  onion.compiler.CompilerConfig
+  onion.compiler.ContractMode
+  onion.compiler.InputSource
+  onion.compiler.OnionCompiler
+  onion.compiler.StringInputSource
+  regression.CompilerSuite
+  java.util.Collections
+  onion.compiler.CompileError
+}
+
+class ContractTypingSpec extends CompilerSuite {
+  def compile(source: String, mode: ContractMode): List[CompileError] {
+    val config = new CompilerConfig(["."], null, "UTF-8", "", 10).withRunContracts(false).withContracts(mode)
+    val inputs: List[InputSource] = [new StringInputSource(source, "C.on")]
+    return new OnionCompiler(config).compileDetailed(inputs).allErrors()
+  }
+
+  def codes(source: String, mode: ContractMode = ContractMode::Check): List[String] =
+    presentCodes(compile(source, mode))
+
+  def shownMessages(source: String, part: String): String {
+    val lines = new ArrayList[String]()
+    foreach problem in compile(source, ContractMode::Check) {
+      if problem.message().contains(part) { lines.add(problem.message()) }
+    }
+    return String::join("\n", lines)
+  }
+
+public:
+  def this {
+    val counter = """class Counter {
+  var n: Int
+public:
+  def get(): Int ensures result == n { return n }
+}"""
+    test("rejects a clause instead of ignoring it") {
+      assert(codes(counter, ContractMode::Off).contains("E0105"))
+    }
+    test("rejects a clause on a method that has no body too") {
+      val src = """interface I {
+  def f(x: Int): Int requires x > 0
+}"""
+      assert(codes(src, ContractMode::Off).contains("E0105"))
+    }
+    test("leaves a program without clauses alone") {
+      val src = """class A {
+public:
+  def f(x: Int): Int { return x }
+}"""
+      assert(codes(src, ContractMode::Off).isEmpty())
+    }
+    test("reports once per clause so each can be found") {
+      val src = """class A {
+public:
+  def f(x: Int): Int requires x > 0 requires x < 9 ensures result > 0 { return x }
+}"""
+      assert(Collections::frequency(codes(src, ContractMode::Off), "E0105") == 3)
+    }
+    test("accepts well-formed clauses") {
+      val src = """class A {
+  var n: Int
+public:
+  def inc(by: Int): Int
+    requires by > 0
+    ensures result == old(n) + by
+    ensures result == n
+  { n = n + by; return n }
+}"""
+      assert(codes(src).isEmpty(), codes(src).toString())
+    }
+    test("rejects a clause that is not a Boolean") {
+      val src = """class A {
+public:
+  def f(x: Int): Int requires x { return x }
+}"""
+      assert(codes(src).size() > 0)
+    }
+    test("lets requires see the parameters and ensures see result") {
+      val src = """class A {
+public:
+  def f(x: Int): Int requires x > 0 ensures result > 0 { return x }
+}"""
+      assert(codes(src).isEmpty(), codes(src).toString())
+    }
+    test("does not give requires a result") {
+      val src = """class A {
+public:
+  def f(x: Int): Int requires result > 0 { return x }
+}"""
+      assert(codes(src).size() > 0)
+    }
+    test("does not give a void method a result") {
+      val src = """class A {
+public:
+  def f(x: Int): void ensures result > 0 { }
+}"""
+      assert(codes(src).size() > 0)
+    }
+    test("puts old() in ensures only") {
+      val src = """class A {
+  var n: Int
+public:
+  def f(): void requires old(n) > 0 { }
+}"""
+      assert(codes(src).contains("E0107"), codes(src).toString())
+    }
+    test("rejects old() inside a lambda of a history or an ensures (#2732)") {
+      val history = """class A {
+  history n >= 0 && ((x: Int) -> x >= old(n)).call(n)
+protected:
+  var n: Int
+public:
+  def this { n = 1 }
+}"""
+      assert(codes(history).contains("E0107"), codes(history).toString())
+      val ensures = """class A {
+  var n: Int
+public:
+  def f(): void ensures ((x: Int) -> x >= old(n)).call(n) { n = n + 1 }
+}"""
+      assert(codes(ensures).contains("E0107"), codes(ensures).toString())
+      val shown = shownMessages(ensures, "")
+      assert(shown.contains(".call(old(n))"), shown)
+    }
+    test("builds the E0107 lambda hint from the argument and its type (#3240)") {
+      val src = """class A {
+  var total: Long
+public:
+  def f(): void ensures ((x: Long) -> x >= old(total)).call(total) { total = total + 1L }
+}"""
+      val shown = shownMessages(src, "old(")
+      assert(codes(src).contains("E0107"), codes(src).toString())
+      assert(shown.contains("((o: Long) -> ...).call(old(total))"), shown)
+      assert(!shown.contains("`ensures` or a `history`"), shown)
+      assert(!shown.contains("`ensures` か `history`"), shown)
+    }
+    test("shows an indexed argument as written in the E0107 lambda hint (#3240)") {
+      val src = """class A {
+  var xs: Int[]
+public:
+  def f(): void ensures ((x: Int) -> x >= old(xs[0])).call(xs[0]) { xs[0] = xs[0] + 1 }
+}"""
+      val shown = shownMessages(src, "old(")
+      assert(codes(src).contains("E0107"), codes(src).toString())
+      assert(shown.contains("((o: Int) -> ...).call(old(xs[0]))"), shown)
+    }
+    test("marks the E0107 lambda hint as an example when the argument cannot be shown (#3240)") {
+      val src = """class A {
+  var s: String
+public:
+  def f(): void ensures ((x: Int) -> x >= old(s.length() as Int)).call(s.length()) { s = s + "!" }
+}"""
+      val shown = shownMessages(src, "old(")
+      assert(codes(src).contains("E0107"), codes(src).toString())
+      assert(shown.contains("`((o: Int) -> n >= o).call(old(n))`"), shown)
+      assert(!shown.contains("old(...))"), shown)
+    }
+    test("never prints a half-rendered argument in the E0107 lambda hint (#3240)") {
+      val src = """class A {
+  var n: Int
+  var s: String
+public:
+  def f(): void ensures ((x: Int) -> x >= old(n + (s.length() as Int))).call(n) { n = n + 1 }
+}"""
+      val shown = shownMessages(src, "old(")
+      assert(codes(src).contains("E0107"), codes(src).toString())
+      assert(!shown.contains("...."), shown)
+      assert(!shown.contains("old(n + ...)"), shown)
+      assert(shown.contains("`((o: Int) -> n >= o).call(old(n))`"), shown)
+    }
+    test("shows a method call as written in the E0107 lambda hint (#3613)") {
+      val src = """class A {
+  var s: String
+public:
+  def f(): void ensures ((x: Int) -> x >= old(s.length())).call(s.length()) { s = s + "!" }
+}"""
+      val shown = shownMessages(src, "old(")
+      assert(codes(src).contains("E0107"), codes(src).toString())
+      assert(shown.contains("((o: Int) -> ...).call(old(s.length()))"), shown)
+    }
+    test("shows `this` as written in the E0107 lambda hint (#3264)") {
+      val src = """class A {
+  var n: Int
+public:
+  def this { n = 1 }
+  def h(): void ensures ((x: Int) -> x >= old(this.n)).call(n) { n = n + 1 }
+}"""
+      val shown = shownMessages(src, "old(")
+      assert(codes(src).contains("E0107"), codes(src).toString())
+      assert(shown.contains("((o: Int) -> ...).call(old(this.n))"), shown)
+      assert(!shown.contains("...."), shown)
+    }
+    test("runs old() passed into a lambda as an argument, the edit E0107 suggests (#2732)") {
+      val src = """class A {
+  var n: Int
+public:
+  def this { n = 1 }
+  def f(): void ensures ((o: Int) -> n >= o).call(old(n)) { n = n + 1 }
+}"""
+      assert(codes(src).isEmpty(), codes(src).toString())
+    }
+    test("leaves old and result ordinary names outside a clause") {
+      val src = """class A {
+public:
+  def old(x: Int): Int { return x }
+  def f(): Int { val result = old(3); return result }
+}"""
+      assert(codes(src).isEmpty(), codes(src).toString())
+    }
+    test("rejects them while contracts are off") {
+      val src = """class A {
+  var n: Int
+  invariant n >= 0
+  history n >= old(n)
+}"""
+      assert(Collections::frequency(codes(src, ContractMode::Off), "E0105") == 2)
+    }
+    test("accepts them over the fields of this") {
+      val src = """class Counter {
+  var n: Int
+  invariant n >= 0
+  history n >= old(n)
+public:
+  def get(): Int { return n }
+}"""
+      assert(codes(src).isEmpty(), codes(src).toString())
+    }
+    test("accepts them on a record") {
+      val src = """record Range(lo: Int, hi: Int) {
+  invariant lo <= hi
+}"""
+      assert(codes(src).isEmpty(), codes(src).toString())
+    }
+    test("accepts a history over the pure methods of an interface") {
+      val src = """interface Point {
+  def x(): Int
+  history x() == old(x())
+}"""
+      assert(codes(src).isEmpty(), codes(src).toString())
+    }
+    test("puts old() in a history only") {
+      val src = """class A {
+  var n: Int
+  invariant old(n) >= 0
+}"""
+      assert(codes(src).contains("E0107"), codes(src).toString())
+    }
+    test("has no result") {
+      val src = """class A {
+  var n: Int
+  invariant result >= 0
+}"""
+      assert(codes(src).size() > 0)
+    }
+    test("invariant and history: rejects a clause that is not a Boolean") {
+      val src = """class A {
+  var n: Int
+  invariant n
+}"""
+      assert(codes(src).size() > 0)
+    }
+    test("rejects an impure clause") {
+      val src = """import { java.util.* }
+class A {
+  var xs: List[Int]
+  invariant xs.add(1)
+}"""
+      assert(codes(src).contains("E0106"), codes(src).toString())
+    }
+    test("rejects a clause that writes to memory") {
+      val src = """import { java.util.* }
+class A {
+public:
+  def f(xs: List[Int]): Int requires xs.add(1) { return 0 }
+}"""
+      assert(codes(src).contains("E0106"), codes(src).toString())
+    }
+    test("rejects a clause that does I/O") {
+      val src = """class A {
+public:
+  def f(p: String): Int requires Files::exists(p) { return 0 }
+}"""
+      assert(codes(src).contains("E0106"), codes(src).toString())
+    }
+    test("accepts a call to a pure method of the program") {
+      val src = """class A {
+public:
+  def positive(x: Int): Boolean = x > 0
+  def f(x: Int): Int requires positive(x) { return x }
+}"""
+      assert(codes(src).isEmpty(), codes(src).toString())
+    }
+    test("rejects a call to a method of the program that writes") {
+      val src = """class A {
+  var n: Int
+public:
+  def bump(): Boolean { n = n + 1; return true }
+  def f(x: Int): Int requires bump() { return x }
+}"""
+      assert(codes(src).contains("E0106"), codes(src).toString())
+    }
+    test("accepts string interpolation, as it accepts concatenation") {
+      val src = ("class K {\npublic:\n  static def f(n: Int): Int requires \"n#" + "{n}\" != \"\" { return n }\n  static def g(n: Int): Int requires (\"n\" + n) != \"\" { return n }\n}")
+      assert(codes(src).isEmpty(), codes(src).toString())
+    }
+    test("rejects an interpolated CharSequence whose length or charAt writes") {
+      val src = ("import { java.util.* }\nclass Evil conforms CharSequence {\n  val xs: List[Int]\npublic:\n  def this(xs: List[Int]) { this.xs = xs }\n  def length(): Int { xs.add(1); return 1 }\n  def charAt(i: Int): Char { xs.add(2); return 'a' }\n  def subSequence(a: Int, b: Int): CharSequence = this\n  override def toString(): String = \"e\"\n}\nclass K {\npublic:\n  static def g(e: CharSequence): Int requires \"#" + "{e}\" != \"\" { return 1 }\n}")
+      assert(codes(src).contains("E0106"), codes(src).toString())
+    }
+    test("still accepts an interpolated Object part whose class has no writing toString") {
+      val src = ("import { java.util.* }\nclass Job conforms Runnable {\n  val xs: List[Int] = new ArrayList[Int]()\npublic:\n  def run(): void { xs.add(1) }\n}\nclass K {\npublic:\n  static def g(o: Object): Int requires \"#" + "{o}\" != \"\" { return 1 }\n}")
+      assert(codes(src).isEmpty(), codes(src).toString())
+    }
+    test("accepts an interpolated StringBuilder part, as an Object part") {
+      val src = ("class K {\npublic:\n  static def g(sb: StringBuilder): Int requires \"#" + "{sb}\" != \"\" { return 1 }\n}")
+      assert(codes(src).isEmpty(), codes(src).toString())
+    }
+    test("still rejects a write inside an interpolation") {
+      val src = ("import { java.util.* }\nclass A {\npublic:\n  def f(xs: List[Int]): Int requires \"#" + "{xs.add(1)}\" != \"\" { return 0 }\n}")
+      assert(codes(src).contains("E0106"), codes(src).toString())
+    }
+    test("accepts reading a collection") {
+      val src = """import { java.util.* }
+class A {
+public:
+  def f(xs: List[Int]): Int requires xs.size > 0 { return xs.get(0) }
+}"""
+      assert(codes(src).isEmpty(), codes(src).toString())
+    }
+  }
+}
+
+new ContractTypingSpec().run()

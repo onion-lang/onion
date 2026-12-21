@@ -54,8 +54,9 @@ These paths are relative to `src/main/onion-late/onion/tools/`.
 | `daemon/CompilerWork.on` | Runs a compile request with the daemon's captured output and converts script classes to and from wire records |
 | `Repl.on`, `ReplCompiling.on` | Interactive session and compiler integration |
 
-Usage, version lines and diagnostics use Scala's `Console` for compatibility with
-output capture. Compiler APIs still expose Scala collections and options. The tools
+Usage, version lines and diagnostics use `System.out` and `System.err`, so the
+daemon can capture them directly. Embedders can pass a diagnostic stream to
+`OnionShell.run`. Compiler APIs still expose Scala collections and options. The tools
 convert these at the call sites. See [project commands](self-hosting-project.md) for
 the project data model and dependency resolver.
 

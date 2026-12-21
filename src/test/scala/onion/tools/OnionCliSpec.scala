@@ -306,18 +306,17 @@ class OnionCliSpec extends AnyFunSuite with Matchers:
     val stdout = ByteArrayOutputStream()
     val out = PrintStream(stdout, true, StandardCharsets.UTF_8)
 
-    val helpExit = Console.withOut(out) {
-      ScriptRunner.runMain(Array("--help"))
-    }
-    val versionExit = Console.withOut(out) {
-      ScriptRunner.runMain(Array("--version"))
-    }
-    val emptyExit = Console.withOut(out) {
-      ScriptRunner.runMain(Array.empty[String])
-    }
-    val watchExit = Console.withOut(out) {
-      ScriptRunner.runMain(Array("--watch"))
-    }
+    def run(args: String*): Int =
+      val saved = System.out
+      try
+        System.setOut(out)
+        ScriptRunner.runMain(args.toArray)
+      finally System.setOut(saved)
+
+    val helpExit = run("--help")
+    val versionExit = run("--version")
+    val emptyExit = run()
+    val watchExit = run("--watch")
 
     helpExit shouldBe 0
     versionExit shouldBe 0
@@ -325,7 +324,7 @@ class OnionCliSpec extends AnyFunSuite with Matchers:
     watchExit shouldBe 0
     stdout.toString(StandardCharsets.UTF_8) should include("Usage: onion [options] <source_file>")
     stdout.toString(StandardCharsets.UTF_8) should include(s"Onion Script Runner version ${ScriptRunner.VERSION}")
-    // These three runner options are recognized by runMain/run (see ScriptRunner.scala)
+    // These three runner options are recognized by runMain/run (see OnionScriptRunner.on)
     // but had silently drifted out of printUsage's help text.
     stdout.toString(StandardCharsets.UTF_8) should include("--effects")
     stdout.toString(StandardCharsets.UTF_8) should include("--stacktrace")

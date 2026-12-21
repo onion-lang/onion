@@ -70,10 +70,13 @@ public:
   }
 
   /** Compiles `script` and runs it; a compile error is printed and is the outcome -1. */
-  def run(script: String, fileName: String, args: String[]): ShellOutcome {
+  def run(script: String, fileName: String, args: String[]): ShellOutcome =
+    run(script, fileName, args, System::err)
+
+  def run(script: String, fileName: String, args: String[], err: PrintStream): ShellOutcome {
     val result = compileWith(classLoader, config, script, fileName)
     if result.hasErrors() {
-      DiagnosticRenderer::printDiagnostics(result.diagnostics(), scala.Console::err())
+      DiagnosticRenderer::printDiagnostics(result.diagnostics(), err)
       return failure()
     }
     return runClasses(CollectionConverters::asJava(result.classes()), args)

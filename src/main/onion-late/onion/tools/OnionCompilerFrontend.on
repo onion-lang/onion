@@ -57,7 +57,7 @@ public:
       return 0
     }
     if hasAny(args, ["-v", "--version"]) {
-      scala.Console::out().println("Onion Compiler version " + OnionVersion::value())
+      System::out.println("Onion Compiler version " + OnionVersion::value())
       return 0
     }
     val verbose = hasAny(args, ["--verbose"])
@@ -121,7 +121,7 @@ public:
   }
 
   static def printUsage(): void {
-    scala.Console::out().println(
+    System::out.println(
       "Onion Compiler version " + OnionVersion::value() + "\n" +
       "\n" +
       "Usage: onionc [options] source_file ...\n" +

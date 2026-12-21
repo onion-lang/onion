@@ -17,6 +17,13 @@ class JvmRuntimeSpec extends AnyFunSpec with Matchers:
         entry.contains("classes") || entry.endsWith(".jar")
       } shouldBe true
 
+    it("loads the runtime and compiler from the child classpath alone"):
+      val urls = JvmRuntime.current().classPath.split(java.io.File.pathSeparator)
+        .map(entry => java.nio.file.Path.of(entry).toUri.toURL)
+      scala.util.Using.resource(new java.net.URLClassLoader(urls, ClassLoader.getPlatformClassLoader)): loader =>
+        for name <- Seq("onion.Function0", "onion.compiler.OnionCompiler", "onion.tools.ScriptRunner") do
+          loader.loadClass(name).getName shouldBe name
+
   describe("SystemProcessLauncher"):
     it("captures stdout, stderr, and exit code"):
       val runtime = JvmRuntime.current()

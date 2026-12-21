@@ -478,7 +478,7 @@ final class OnionOutlinePass {
    */
   static def unreadableBy(run: OutlineRun, node: AST.RecordDeclaration, i: Int, arg: AST.Argument, argType: TypedAST.Type): AST.ShapeClause? {
     val host = run.host
-    val resolved: Object = host.jsonTagOfType(argType, (ct: TypedAST.ClassType) -> isJsonRecord(run, ct))
+    val resolved: String? = host.jsonTagOfType(argType, (ct: TypedAST.ClassType) -> isJsonRecord(run, ct))
     val synthesized = host.synthesisArgType(node, i, arg)
     val writtenDesc = host.writtenForm(arg.typeRef().desc())
     var aliasStringShadowed = false

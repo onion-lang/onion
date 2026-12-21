@@ -1,0 +1,38 @@
+module onion.compiler
+
+import {
+  java.util.ArrayList
+  java.util.List
+}
+
+/** The marker check and the unknown-marker diagnostic read one list. */
+final class DeriveMarkers {
+public:
+  static val all: List[String] = List::copyOf(["Json", "Yaml"])
+  static def isSupported(marker: String): Boolean = all.contains(marker)
+  static def supportedNames(): String = String::join(", ", all)
+}
+
+record ShapeFormat(name: String, factory: String)
+
+/** The document formats understood by a shape clause and their onion.Shapes factories. */
+final class ShapeFormats {
+public:
+  static val all: List[ShapeFormat] = List::copyOf([
+    new ShapeFormat("json", "json"),
+    new ShapeFormat("yaml", "yaml"),
+    new ShapeFormat("config", "config")
+  ])
+  static def factoryFor(format: String): String? {
+    foreach entry in all {
+      if entry.name().equalsIgnoreCase(format) { return entry.factory() }
+    }
+    return null
+  }
+  static def isSupported(format: String): Boolean = factoryFor(format) != null
+  static def supportedNames(): String {
+    val names = new ArrayList[String]()
+    foreach entry in all { names.add(entry.name()) }
+    return String::join(", ", names)
+  }
+}

@@ -4,6 +4,22 @@ import {
   onion.compiler.TypedAST
 }
 
+interface JsonRecords {
+  def isJsonRecord(ct: TypedAST.ClassType): Boolean
+}
+
+/** Written and resolved type classifications shared by rewriting and typing. */
+abstract class ComponentTags {
+public:
+  static val inOnion: ComponentTags = new OnionComponentTags()
+  def this { }
+  abstract def scalarOfAst(typeRef: AST.TypeNode?): String?;
+  abstract def scalarOfType(tp: TypedAST.Type): String?;
+  abstract def jsonTagOfAst(typeRef: AST.TypeNode?): String?;
+  abstract def nestedRecordOfAst(typeRef: AST.TypeNode?): AST.TypeDescriptor?;
+  abstract def jsonTagOfType(tp: TypedAST.Type, records: JsonRecords): String?;
+}
+
 /**
  * The tag a boundary derivation reads a record component by, written in Onion.
  *
@@ -14,28 +30,13 @@ import {
  *   acts: List[Action]?       List[Nested]?
  *
  * A component's written type is classified before names resolve, its resolved type during
- * typing; the two must agree (E0061 otherwise). It answers as `ScalarConversions` and
- * `JsonShapeComponents` do, the Scala objects that stay as the stand-ins for a compiler
- * built without this class (docs/design/self-hosting-bootstrap.md, "late sources"). Null
- * means "not readable".
+ * typing. The two must agree (E0061 otherwise). Null means the type cannot be read.
  */
-final class OnionComponentTags conforms ComponentTags {
-  static def none(): String {
-    val absent: String? = null
-    return absent as String
-  }
-
-  static def nothing(): AST.TypeDescriptor {
-    val absent: AST.TypeDescriptor? = null
-    return absent as AST.TypeDescriptor
-  }
-
-  static def missing(x: Object?): Boolean = x == null
-
+final class OnionComponentTags extends ComponentTags {
   static def isListName(n: String): Boolean = n == "List" || n == "java.util.List"
 
   /** The scalar tag of a written type, or null. */
-  static def scalarOfDesc(desc: AST.TypeDescriptor): String {
+  static def scalarOfDesc(desc: AST.TypeDescriptor): String? {
     if desc is AST.PrimitiveType {
       val kind = (desc as AST.PrimitiveType).kind()
       if kind === AST::K_INT() { return "Int" }
@@ -45,42 +46,42 @@ final class OnionComponentTags conforms ComponentTags {
       if kind === AST::K_BOOLEAN() { return "Boolean" }
       if kind === AST::K_SHORT() { return "Short" }
       if kind === AST::K_BYTE() { return "Byte" }
-      return none()
+      return null
     }
     if desc is AST.ReferenceType {
       val name = (desc as AST.ReferenceType).name()
       if name == "String" || name == "java.lang.String" { return "String" }
     }
-    return none()
+    return null
   }
 
   /** The element of `List[e]` written with one argument, or null. */
-  static def listElement(desc: AST.TypeDescriptor): AST.TypeDescriptor {
-    if !(desc is AST.ParameterizedType) { return nothing() }
+  static def listElement(desc: AST.TypeDescriptor): AST.TypeDescriptor? {
+    if !(desc is AST.ParameterizedType) { return null }
     val p = desc as AST.ParameterizedType
     val component: Object = p.component()
-    if !(component is AST.ReferenceType) || !isListName((component as AST.ReferenceType).name()) { return nothing() }
-    if p.paramsList().size() != 1 { return nothing() }
+    if !(component is AST.ReferenceType) || !isListName((component as AST.ReferenceType).name()) { return null }
+    if p.paramsList().size() != 1 { return null }
     return p.paramsList().get(0)
   }
 
-  static def elementTagOfDesc(desc: AST.TypeDescriptor): String {
-    if desc is AST.NullableType { return none() } // List[String?] is not supported: absence is per key
+  static def elementTagOfDesc(desc: AST.TypeDescriptor): String? {
+    if desc is AST.NullableType { return null } // List[String?] is not supported: absence is per key
     val scalar = scalarOfDesc(desc)
-    if !missing(scalar) { return scalar }
+    if scalar != null { return scalar }
     if desc is AST.ReferenceType {
       val n = (desc as AST.ReferenceType).name()
       // Boxed spellings are not scalars and are not records either.
       if !isListName(n) && !n.startsWith("java.lang.") { return "Nested" }
     }
-    return none()
+    return null
   }
 
-  static def nonNullTagOfDesc(desc: AST.TypeDescriptor): String {
+  static def nonNullTagOfDesc(desc: AST.TypeDescriptor): String? {
     val element = listElement(desc)
-    if !missing(element) {
+    if element != null {
       val tag = elementTagOfDesc(element)
-      return if missing(tag) { none() } else { "List[" + tag + "]" }
+      return if tag == null { null } else { "List[" + tag + "]" }
     }
     return elementTagOfDesc(desc)
   }
@@ -88,12 +89,12 @@ final class OnionComponentTags conforms ComponentTags {
   static def strip(desc: AST.TypeDescriptor): AST.TypeDescriptor {
     if desc is AST.NullableType { return strip((desc as AST.NullableType).inner()) }
     val element = listElement(desc)
-    return if missing(element) { desc } else { strip(element) }
+    return if element == null { desc } else { strip(element) }
   }
 
   /** `List[Int]`'s element resolves to a boxed Integer; read it as the scalar it boxes. */
-  static def boxedTag(tp: TypedAST.Type): String {
-    if !(tp is TypedAST.ClassType) { return none() }
+  static def boxedTag(tp: TypedAST.Type): String? {
+    if !(tp is TypedAST.ClassType) { return null }
     select (tp as TypedAST.Type).name() {
       case "java.lang.Integer": return "Int"
       case "java.lang.Long": return "Long"
@@ -102,26 +103,26 @@ final class OnionComponentTags conforms ComponentTags {
       case "java.lang.Boolean": return "Boolean"
       case "java.lang.Short": return "Short"
       case "java.lang.Byte": return "Byte"
-      else: return none()
+      else: return null
     }
   }
 
-  def elementTagOfType(tp: TypedAST.Type, records: JsonRecords): String {
+  def elementTagOfType(tp: TypedAST.Type, records: JsonRecords): String? {
     val scalar = scalarOfType(tp)
-    if !missing(scalar) { return scalar }
+    if scalar != null { return scalar }
     val boxed = boxedTag(tp)
-    if !missing(boxed) { return boxed }
-    if tp is TypedAST.AppliedClassType { return none() }
+    if boxed != null { return boxed }
+    if tp is TypedAST.AppliedClassType { return null }
     if tp is TypedAST.ClassType && records.isJsonRecord(tp as TypedAST.ClassType) { return "Nested" }
-    return none()
+    return null
   }
 
-  def nonNullTagOfType(tp: TypedAST.Type, records: JsonRecords): String {
+  def nonNullTagOfType(tp: TypedAST.Type, records: JsonRecords): String? {
     if tp is TypedAST.AppliedClassType {
       val ap = tp as TypedAST.AppliedClassType
       if (ap.raw() as TypedAST.Type).name() == "java.util.List" && ap.typeArguments().length == 1 {
         val tag = elementTagOfType(ap.typeArguments()[0], records)
-        return if missing(tag) { none() } else { "List[" + tag + "]" }
+        return if tag == null { null } else { "List[" + tag + "]" }
       }
     }
     return elementTagOfType(tp, records)
@@ -130,10 +131,10 @@ final class OnionComponentTags conforms ComponentTags {
 public:
   def this { }
 
-  def scalarOfAst(typeRef: AST.TypeNode): String =
-    if missing(typeRef) { none() } else { scalarOfDesc(typeRef.desc()) }
+  override def scalarOfAst(typeRef: AST.TypeNode?): String? =
+    if typeRef == null { null } else { scalarOfDesc(typeRef.desc()) }
 
-  def scalarOfType(tp: TypedAST.Type): String {
+  override def scalarOfType(tp: TypedAST.Type): String? {
     if tp === TypedAST.BasicType::INT { return "Int" }
     if tp === TypedAST.BasicType::LONG { return "Long" }
     if tp === TypedAST.BasicType::DOUBLE { return "Double" }
@@ -142,29 +143,30 @@ public:
     if tp === TypedAST.BasicType::SHORT { return "Short" }
     if tp === TypedAST.BasicType::BYTE { return "Byte" }
     if tp is TypedAST.ClassType && (tp as TypedAST.Type).name() == "java.lang.String" { return "String" }
-    return none()
+    return null
   }
 
-  def jsonTagOfAst(typeRef: AST.TypeNode): String {
-    if missing(typeRef) { return none() }
+  override def jsonTagOfAst(typeRef: AST.TypeNode?): String? {
+    if typeRef == null { return null }
     val desc = typeRef.desc()
     if desc is AST.NullableType {
       val tag = nonNullTagOfDesc((desc as AST.NullableType).inner())
-      return if missing(tag) { none() } else { tag + "?" }
+      return if tag == null { null } else { tag + "?" }
     }
     return nonNullTagOfDesc(desc)
   }
 
-  def nestedRecordOfAst(typeRef: AST.TypeNode): AST.TypeDescriptor {
+  override def nestedRecordOfAst(typeRef: AST.TypeNode?): AST.TypeDescriptor? {
+    if typeRef == null { return null }
     val tag = jsonTagOfAst(typeRef)
-    if missing(tag) || !tag.contains("Nested") { return nothing() }
+    if tag == null || !tag.contains("Nested") { return null }
     return strip(typeRef.desc())
   }
 
-  def jsonTagOfType(tp: TypedAST.Type, records: JsonRecords): String {
+  override def jsonTagOfType(tp: TypedAST.Type, records: JsonRecords): String? {
     if tp is TypedAST.NullableType {
       val tag = nonNullTagOfType((tp as TypedAST.NullableType).unwrap(), records)
-      return if missing(tag) { none() } else { tag + "?" }
+      return if tag == null { null } else { tag + "?" }
     }
     return nonNullTagOfType(tp, records)
   }

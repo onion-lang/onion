@@ -24,9 +24,9 @@ public:
     if !declaration.paramsList().isEmpty() {
       val values = new ArrayList[Object]()
       values.add(name)
-      val error = Glue::error(loc, "error.semantic.adtEnumMixesSharedParams", values,
+      val error = RewriteSupport::error(loc, "error.semantic.adtEnumMixesSharedParams", values,
         SemanticError::ADT_ENUM_MIXES_SHARED_PARAMS.errorCode())
-      throw Glue::failure(Collections::singletonList(error))
+      throw RewriteSupport::failure(Collections::singletonList(error))
     }
 
     val params = declaration.typeParametersList()

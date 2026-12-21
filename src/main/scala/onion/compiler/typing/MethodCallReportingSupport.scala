@@ -8,7 +8,7 @@ import onion.compiler.typing.session.TypingBodyContext
 private[compiler] final class MethodCallReportingSupport(
   bodyContext: TypingBodyContext
 ) {
-  private val inOnion: CallReportingOps = CallSupports.reporting(new CallReportingHost(bodyContext))
+  private val inOnion: CallReportingOps = CallSupports.reporting(bodyContext)
 
   def reportMethodNotFound(
     node: AST.Node,

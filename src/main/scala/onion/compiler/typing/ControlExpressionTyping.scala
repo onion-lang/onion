@@ -12,8 +12,8 @@ import TypeNarrowingAnalysis.NarrowingInfo
 
 /**
  * Types control-flow expressions: blocks, if, loops and jump expressions.
- * `select` and `try`/`synchronized` are handled by [[SelectExpressionTyping]]
- * and [[TryExpressionTyping]]; shared branch-building helpers live here.
+ * `select` is typed by `OnionSelectExpressions.on` (through [[SelectExpressions]]); `try`/`synchronized` are
+ * handled by [[TryExpressionTyping]]; shared branch-building helpers live here.
  *
  * Blocks, `if` and the branch helpers are typed by Onion code (`OnionControlExpressions.on`,
  * see [[ControlExpressions]]).
@@ -24,7 +24,7 @@ final class ControlExpressionTyping(
   private val body: TypingBodyPass
 ) {
 
-  private val selectTyping = new SelectExpressionTyping(typing, bodyContext, body, this)
+  private val selectTyping = SelectExpressions.create(typing, bodyContext, body, this)
   private val tryTyping = new TryExpressionTyping(typing, bodyContext, body, this)
 
   private val inOnion: ControlExpressions = ControlExpressions.create(new ControlHost(typing, bodyContext, body))
@@ -71,7 +71,7 @@ final class ControlExpressionTyping(
     Option(onion.typeIfExpression(node, context, expected))
 
   def typeSelectExpression(node: AST.SelectExpression, context: LocalContext, asStatement: Boolean = false, expected: Type = null): Option[Term] =
-    selectTyping.typeSelectExpression(node, context, asStatement, expected)
+    Option(selectTyping.typeSelect(node, context, asStatement, expected))
 
   def typeTryExpression(node: AST.TryExpression, context: LocalContext, expected: Type = null): Option[Term] =
     tryTyping.typeTryExpression(node, context, expected)

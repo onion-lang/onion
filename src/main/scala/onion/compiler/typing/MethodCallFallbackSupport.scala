@@ -13,7 +13,7 @@ private[compiler] final class MethodCallFallbackSupport(
   private val overloadSupport = new CallOverloadSupport(typing, calls)
   private val extensionMethodFallbackSupport = new ExtensionMethodFallbackSupport(typing, calls)
   private val inOnion: CallFallbackOps =
-    CallSupports.fallback(new CallHost(typing, calls, extensionMethodFallbackSupport, overloadSupport))
+    CallSupports.fallback(typing, calls, extensionMethodFallbackSupport, overloadSupport)
 
   def tryExtensionMethodCall(
     node: AST.MethodCall,

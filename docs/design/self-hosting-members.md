@@ -40,7 +40,9 @@ A dotted name takes the longest prefix that is a class, then its member classes.
 primitive type argument is stored as its box, so `Int -> Int` is
 `Function1[Integer, Integer]`.
 
-Extension calls go through `ExtensionHost` and `ExtensionCallHost`. The rules stay in Onion:
+Extension calls go through `ExtensionHost`. `OnionExtensionCalls.on` has no Scala host of its
+own: its second class, `ExtensionCallReach`, reaches the typing state directly. The rules stay
+in Onion:
 
 - a block for `List[Int]` is no candidate for a `List[String]` (#2457)
 - an overload taking exactly the arguments written beats one needing a default (#2401)

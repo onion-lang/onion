@@ -120,7 +120,7 @@ public:
     moduleNotes(paths.get(0), "Module")
     moduleNotes(paths.get(1), "モジュール")
     test("Proc Javadoc explains sh -c for shell syntax") {
-      val src = read("src/main/java/onion/Proc.java")
+      val src = read("src/main/onion/onion/Proc.on")
       assert(src.contains("sh -c") || src.contains("sh\", \"-c\""))
     }
   }

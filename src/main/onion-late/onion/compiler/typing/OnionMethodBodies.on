@@ -35,9 +35,7 @@ public:
  *   - The class's `invariant` guards a constructor after its body under `--contracts runtime`,
  *     unless the body has a `return` of its own (W0026).
  *
- * The contract clauses themselves are still typed by `MethodBodySupport`, reached through the
- * host. It answers as `MethodBodySupport` does, the Scala code that stays as the stand-in for a
- * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
+ * Contract clauses are typed separately by OnionContractClauses.
  */
 final class OnionMethodBodies conforms MethodBodies {
   val host: MethodBodyHost
@@ -155,12 +153,11 @@ public:
     val isStatic = host.isStatic(method.modifier())
     val isPublic = host.isPublic(method.modifier())
     val needsGuard = ensures.length > 0 || (classClauses && !isStatic && isPublic)
-    val refusal: String? = host.ensuresRefusal(method, ensures)
     val runtime = host.isRuntimeContracts()
     val splitGuards = runtime && needsGuard &&
-      (ensures.length == 0 || host.postconditionCount(method) == ensures.length) && refusal == null
+      (ensures.length == 0 || host.postconditionCount(method) == ensures.length)
     if runtime && needsGuard && !splitGuards {
-      if refusal != null { host.warnNotGuarded(method, block, refusal as String) } else { host.warnNotGuarded(method, block, host.untypedRefusal()) }
+      host.warnNotGuarded(method, block, host.untypedRefusal())
     }
     // With an `ensures` the body moves to `m$body` and `m` becomes the guard; otherwise a
     // `requires` is guarded in place at the top of the body.

@@ -23,8 +23,8 @@ import {
  *     library may classify only its own classes, so those lines are ignored (W0018);
  *   - `foreignMessage` says so.
  */
-final class OnionEffectLibraries conforms EffectLibraries {
-  static def table(): String = "META-INF/onion/effect-table.txt"
+final class EffectLibraries {
+  static def table(): String = EffectTable::LibraryResourcePath
 
   static def linesOf(zip: ZipFile, entry: java.util.zip.ZipEntry): List[String] {
     val out = new ArrayList[String]()
@@ -38,7 +38,7 @@ final class OnionEffectLibraries conforms EffectLibraries {
     return out
   }
 
-  static def readOpen(zip: ZipFile, displayPath: String, host: LibraryJarHost): void {
+  static def readOpen(zip: ZipFile, displayPath: String, host: EffectTable.Library): void {
     val entry: java.util.zip.ZipEntry? = zip.getEntry(table())
     if entry == null { return }
     val source = displayPath + "!/" + table()
@@ -62,7 +62,7 @@ final class OnionEffectLibraries conforms EffectLibraries {
 public:
   def this { }
 
-  def readJar(file: File, displayPath: String, host: LibraryJarHost): void {
+  def readJar(file: File, displayPath: String, host: EffectTable.Library): void {
     var opened: ZipFile? = null
     try {
       opened = new ZipFile(file)

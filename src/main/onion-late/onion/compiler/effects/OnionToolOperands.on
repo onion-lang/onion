@@ -7,7 +7,6 @@ import {
   java.util.LinkedList
   onion.compiler.LocalFrame
   onion.compiler.TypedAST
-  scala.collection.Set as AnySet
   scala.collection.immutable.Seq as ScalaSeq
   scala.jdk.javaapi.CollectionConverters
 }
@@ -21,14 +20,7 @@ import {
  * callee. An effect whose operand cannot be read is reported unresolved, so the plan never
  * implies its list is complete.
  */
-final class OnionToolOperands conforms ToolOperands {
-  static def terms(args: ScalaSeq[TypedAST.Term]): TypedAST.Term[] {
-    val list = CollectionConverters::asJava(args)
-    val out = new TypedAST.Term[list.size()]
-    for var i: Int = 0; i < list.size(); i++ { out[i] = list.get(i) }
-    return out
-  }
-
+final class OnionToolOperands {
   static def frameOf(unit: Object): LocalFrame? {
     if unit is TypedAST.MethodDefinition { return (unit as TypedAST.MethodDefinition).getFrame() }
     if unit is TypedAST.ConstructorDefinition { return (unit as TypedAST.ConstructorDefinition).frame() }
@@ -39,7 +31,7 @@ final class OnionToolOperands conforms ToolOperands {
    * The locals of the unit's own frame that are immutable and written exactly once, at the
    * body's top frame (not from inside a closure), with their initializers.
    */
-  static def singleAssignmentVals(unit: Object, facts: EffectInference.BodyFacts): Map[JInteger, TypedAST.Term] {
+  static def singleAssignmentVals(unit: Object, facts: EffectWalkState): Map[JInteger, TypedAST.Term] {
     val out = new HashMap[JInteger, TypedAST.Term]()
     val frame: LocalFrame? = frameOf(unit)
     if frame == null { return out }
@@ -50,12 +42,12 @@ final class OnionToolOperands conforms ToolOperands {
     val writes = new HashMap[JInteger, JInteger]()
     val values = new HashMap[JInteger, TypedAST.Term]()
     val atTop = new HashSet[JInteger]()
-    foreach write in CollectionConverters::asJava(facts.localWrites()) {
-      val index = write._1() as JInteger
+    foreach write in facts.localWrites() {
+      val index = JInteger::valueOf(write.index())
       val before = writes.get(index)
       writes.put(index, JInteger::valueOf(if before == null { 1 } else { before.intValue() + 1 }))
-      values.put(index, write._2() as TypedAST.Term)
-      if (write._3() as JInteger).intValue() == 0 { atTop.add(index) } else { atTop.remove(index) }
+      values.put(index, write.value())
+      if write.depth() == 0 { atTop.add(index) } else { atTop.remove(index) }
     }
     foreach entry in writes.entrySet() {
       val index = entry.getKey()
@@ -69,25 +61,27 @@ final class OnionToolOperands conforms ToolOperands {
 public:
   def this { }
 
-  def collect(tool: TypedAST.MethodDefinition, units: AnySet[Object], classes: ScalaSeq[TypedAST.ClassDefinition],
-              table: EffectTable.Table, sink: ToolOperandSink): void {
+  def collect(tool: TypedAST.MethodDefinition, units: Set[Object], classes: ScalaSeq[TypedAST.ClassDefinition],
+              table: EffectTable.Table, sink: StaticOperands): void {
     val seen = new HashSet[Object]()
     val queue = new LinkedList[Object]()
     seen.add(tool)
     queue.add(tool)
     while !queue.isEmpty() {
       val unit = queue.removeFirst()
-      val facts = EffectInference::bodyFacts(unit, units, classes, table)
+      val facts = new EffectWalkState()
+      OnionEffectWalks::walkInto(facts, unit, units, classes, table, false)
       val locals = singleAssignmentVals(unit, facts)
-      foreach effect in CollectionConverters::asJava(facts.unsitedEffects()) { sink.unresolved(effect.name()) }
-      foreach site in CollectionConverters::asJava(facts.sites()) {
-        val args = terms(site.args())
-        foreach effect in CollectionConverters::asJava(site.effects()) {
+      foreach effect in facts.unsitedEffects() { sink.unresolved(effect.name()) }
+      foreach site in facts.rawSites() {
+        if site.resolved() == null { continue }
+        val args = site.args()!!
+        foreach effect in CollectionConverters::asJava(site.resolved()!!) {
           val name = effect.name()
           // Fixed operands the effect table attaches to the callee (`Class#m=net:host`):
           // known for every call of it, whatever its arguments are.
           var fixed = false
-          foreach pair in CollectionConverters::asJava(site.tableOperands()) {
+          foreach pair in CollectionConverters::asJava(site.tableOperands()!!) {
             if (pair._1() as Effect).name() == name {
               fixed = true
               val op = pair._2() as String
@@ -99,11 +93,11 @@ public:
               }
             }
           }
-          val op = OnionStaticOperands::operandOf(site.className(), site.methodName(), site.method(), site.target(), args, site.depth(), name, locals)
+          val op = OnionStaticOperands::operandOf(site.className()!!, site.methodName(), site.method() as TypedAST.Method, site.target() as TypedAST.Term, args, site.depth(), name, locals)
           if op != null {
             sink.known(name, op)
             if name == "exec" {
-              val argv: List[String]? = OnionStaticOperands::argvOf(site.className(), site.methodName(), args, site.depth(), locals)
+              val argv: List[String]? = OnionStaticOperands::argvOf(site.className()!!, site.methodName(), args, site.depth(), locals)
               if argv != null { sink.command(argv) }
             }
           } else if !fixed {
@@ -111,7 +105,8 @@ public:
           }
         }
       }
-      foreach callee in CollectionConverters::asJava(facts.callees()) {
+      foreach target in facts.calleeList() {
+        val callee = if target is EffectInference.Callback { (target as EffectInference.Callback).method() as Object } else { target }
         if seen.add(callee) { queue.add(callee) }
       }
     }

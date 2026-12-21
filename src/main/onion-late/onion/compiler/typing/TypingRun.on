@@ -99,7 +99,7 @@ public:
     val classes = typing.sourceClasses()
     contracts.checkCapabilities(new EffectPassHost(typing), classes)
     contracts.checkPurity(new EffectPassHost(typing), classes)
-    typing.checkHistoryWrites(source)
+    new HistoryWritePass(typing).run(units)
     val host = new ContractPassHost(typing, false)
     contracts.checkOverrides(host, units)
     if typing.contractsEnabled() { contracts.verifyEnsures(new ContractPassHost(typing, true), units) }

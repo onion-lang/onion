@@ -1,0 +1,54 @@
+module onion.compiler.parser
+
+import {
+  onion.compiler.AST
+  scala.collection.immutable.List as SList
+}
+
+/** A parser in recovery mode retains up to maxErrors syntax errors. */
+interface FastParser {
+  def unit(): AST.CompilationUnit
+  def enableErrorRecovery(maxErrors: Int): Unit
+  def hasErrors(): Boolean
+  def getCollectedErrors(): SList[OnionParser.CollectedError]
+}
+
+final class OnionParser {
+  static val available: Boolean = findParser()
+
+  static def findParser(): Boolean {
+    try {
+      Class::forName("onion.compiler.parser.OnionFastParser", false, OnionParser::class.getClassLoader())
+      return true
+    } catch e: ClassNotFoundException {
+      return false
+    }
+  }
+
+public:
+  /** The fast parser gives up without collecting a stack trace. */
+  class Fail(msg: String?) extends RuntimeException(msg as String, null, false, false) { }
+
+  /** Expected token kinds at the deepest failure, before the parser resynchronizes. */
+  record CollectedError(line: Int, column: Int, found: String, expectedKinds: java.util.List[JInteger]) { }
+
+  // Marker images identify failures with dedicated diagnostics instead of a token expectation.
+  static def UnclosedInterpolationMarker(): String = "\#{"
+  static def TooDeepInterpolationMarker(): String = "\#{..}"
+  static def EmptyInterpolationMarker(): String = "\#{}"
+  static def EmptyMultiLineInterpolationMarker(): String = "\"\"\"\#{}"
+  static def InvalidStringEscapeMarker(): String = OnionLexer::InvalidStringEscapeMarker
+  static def IntLiteralOutOfRangeMarker(): String = "<int-lit-range>"
+  static def LongLiteralOutOfRangeMarker(): String = "<long-lit-range>"
+  static def ByteLiteralOutOfRangeMarker(): String = "<byte-lit-range>"
+  static def ShortLiteralOutOfRangeMarker(): String = "<short-lit-range>"
+  static def MaxInterpBraceDepth(): Int = OnionLexer::MaxInterpBraceDepth
+
+  static def isAvailable(): Boolean = available
+
+  static def create(text: String): FastParser {
+    if !available { throw new IllegalStateException("onion.compiler.parser.OnionFastParser is not on the classpath") }
+    return new OnionFastParser(text)
+  }
+  static def parse(text: String): AST.CompilationUnit = create(text).unit()
+}

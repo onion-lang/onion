@@ -1,0 +1,13 @@
+module onion.compiler
+
+/**
+ * Where a contract expression is being typed (RFC #2557). It decides which special names
+ * mean something: `old(e)` is allowed only in a postcondition or a history, and `result`
+ * exists only in a postcondition. Outside any contract both are ordinary names.
+ */
+enum ContractScope {
+  Pre,       // requires
+  Post,      // ensures
+  Invariant,
+  History
+}

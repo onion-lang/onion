@@ -5,6 +5,6 @@
  *                                                                *
  * This software is distributed under the modified BSD License.   *
  * ************************************************************** */
-package onion.compiler
+module onion.compiler
 
-trait Parser
+interface Parser { }

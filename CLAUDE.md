@@ -94,14 +94,14 @@ All phases extend `Processor[A, B]` trait and can be composed using `andThen()`:
 1. **Parsing** (`src/main/onion-late/onion/compiler/Parsing.on`, written in Onion)
    - Fast path: the handwritten recursive-descent parser, written in Onion
      (`src/main/onion-late/onion/compiler/parser/OnionFastParser.on`, reached through
-     `parser/OnionParser.scala`), over the handwritten lexer (`parser/OnionLexer.scala`, whose scanner is written in Onion:
-     `src/main/onion/onion/compiler/parser/OnionScanner.on`); it must produce the same AST as the JavaCC
+     `parser/OnionParser.on`). Both parsers use `OnionScanner.on`, and `OnionLexer.on`
+     adapts it to JavaCC. The fast path must produce the same AST as the JavaCC
      parser for every accepted program, and gives up (`OnionParser.Fail`) on anything else
    - Fallback and specification: the JavaCC-generated parser from `grammar/JJOnionParser.jj`
      (parser class `JJOnionParser`, auto-generated in `sourceManaged/`) re-parses what the fast
      path rejects and owns error recovery, expected tokens and syntax hints. **A grammar change
      must be mirrored in `OnionFastParser.on`**; `-Donion.parser.javacc=true` disables the fast path
-   - Converts source text → Untyped AST (`AST.scala`)
+   - Converts source text → Untyped AST (`AST.on`)
    - Uses `ASTBuilder.scala` to construct AST from parser tokens
 
 2. **Rewriting** (`src/main/onion-late/onion/compiler/rewrite/OnionRewriting.on`, written in Onion)

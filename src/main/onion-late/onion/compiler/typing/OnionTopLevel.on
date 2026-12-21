@@ -18,7 +18,7 @@ import {
  *                               top-level `val`/`var` initializers run first, and any other
  *                               top-level statement is dropped with W0014 (#270, #278)
  */
-final class OnionEntryPoints conforms EntryPoints {
+final class OnionEntryPoints {
   static def terms1(a: TypedAST.Term): TypedAST.Term[] {
     val terms = new TypedAST.Term[1]
     terms[0] = a
@@ -130,7 +130,7 @@ public:
  *
  * A constructor that delegates with `: this(...)` runs none: the one it reaches does.
  */
-final class OnionClassInitializers conforms ClassInitializers {
+final class OnionClassInitializers {
 public:
   def this { }
 
@@ -271,6 +271,9 @@ public:
 
   def finishUnit(host: TopLevelHost, prepared: PreparedTopLevel): void {
     val klass: Object = prepared.klass()
-    if klass != null { host.attachStartAndMain(prepared) }
+    if klass != null {
+      new OnionEntryPoints().attachStartAndMain(host.entryHost(), prepared.klass(), prepared.startMethod(),
+        prepared.statements(), prepared.fieldInitStatements(), prepared.context(), prepared.argsType())
+    }
   }
 }

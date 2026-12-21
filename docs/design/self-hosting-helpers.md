@@ -2,8 +2,7 @@
 
 The small helpers the whole compiler calls, written in Onion after those in
 [self-hosting.md](self-hosting.md). Each is a late source
-(`src/main/onion-late/onion/compiler/toolbox/` and `src/main/onion-late/onion/compiler/`). Each keeps its Scala code as the
-stand-in, and `-Donion.standins=check` compares the two.
+(`src/main/onion-late/onion/compiler/toolbox/` and `src/main/onion-late/onion/compiler/`). Their Scala stand-ins have been removed.
 
 | Helper | Onion source | Scala stand-in | Forces the stand-in |
 |---|---|---|---|
@@ -26,14 +25,26 @@ Scala operations in both versions, so they iterate in the same order.
 | Same profile text in every format | `ProfileTextParitySpec` |
 | Test suite in English and Japanese locales | `testFull` passes in both |
 
-## What stays in Scala, and why
+## Sources, diagnostics and typing state
 
-The rest of the compiler's support code is state or plumbing that Scala code drives through
-Scala-only features. It moves with the typing passes that use it, not as a stand-in pair:
+The seed builds the files under `src/main/onion/onion/compiler/` before
+Scala. The parser, the typing passes and the tools can use these directly.
 
-- `LocalContext`, `LocalFrame`, `LocalScope`: the typing's local environment, opened with
-  by-name blocks (`openScope { ... }`) and read on every name lookup.
-- `VariableUsageTracker`, `WarningReporter`: per-method state whose warnings come out in
-  Scala hash-map order.
-- `pipeline/` and `source/`: the phase runner and the source adapters, small classes that
-  implement Scala traits.
+| Area | Early Onion source |
+|---|---|
+| File, string and reader-backed inputs | `InputSource.on`, `source/Sources.on` |
+| Source spans, diagnostic values and context | `Location.on`, `DiagnosticValues.on`, `diagnostics/Diagnostic.on` |
+| Error and warning codes, including `--Wno` aliases | `SemanticError.on`, `Warning.on` |
+| Warning collection and localized messages | `WarningReporter.on`, `toolbox/MessageBundle.on` |
+| Syntax error excerpts and expected tokens | `parser/SourceContext.on`, `parser/ExpectedTokenFormatter.on` |
+
+The semantic reporter needs the typed trees, so it is a late source.
+`OnionSemanticLog.on` owns the list, cap and duplicate filtering.
+`OnionSemanticMessages.on` renders each message. The Scala entry point
+keeps the hint types callers still construct.
+
+In `typing/session/`, `OnionTypingContexts.on` selects the active unit by
+identity and keeps the per-body assignment cache. `OnionSessionParts.on`
+keeps the extension and binding tables. Scala still declares the unit and
+global fields consumed directly by the typing passes, and exposes the
+identity-keyed bindings through an immutable Scala map.

@@ -35,6 +35,13 @@ final class CapabilityCheckPass(typing: Typing) {
   import CapabilityCheckPass.*
 
   def run(classes: Seq[ClassDefinition]): Unit = {
+    val inOnion = ContractPasses.inOnion
+    if (inOnion == null) standIn(classes)
+    else inOnion.checkCapabilities(new EffectPassHost(typing), classes.toArray)
+  }
+
+  /** The Scala stand-in for the Onion code ([[ContractPasses]]). */
+  def standIn(classes: Seq[ClassDefinition]): Unit = {
     val tools: Seq[MethodDefinition] = for {
       cd <- classes
       m  <- cd.methods.toSeq

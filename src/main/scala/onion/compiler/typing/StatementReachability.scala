@@ -8,9 +8,5 @@ import onion.compiler.TypedAST.*
  * Conservative: true only when certain, so a program is never wrongly rejected.
  */
 object StatementReachability {
-  def definitelyReturns(stmt: ActionStatement): Boolean = {
-    val inOnion = TypingChecks.inOnion
-    inOnion.definitelyReturns(stmt)
-  }
-
+  def definitelyReturns(stmt: ActionStatement): Boolean = TypingChecks.inOnion.definitelyReturns(stmt)
 }

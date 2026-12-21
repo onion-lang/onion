@@ -10,11 +10,10 @@ import scala.jdk.CollectionConverters._
 
 /**
  * The walks over the untyped AST that typing relies on are written in Onion
- * (`OnionAstScans`, a late source). `ASTWalk` and `CapturedVariableScanner` keep their
- * Scala bodies as the stand-in in the build step that compiles it, so the two must answer
- * the same for every node: a difference would box other variables in the compiler's own
- * late sources than in a user's program. This spec compares them at every node of every
- * Onion source in the repository.
+ * (`OnionAstScans`, a late source); the Scala stand-in is gone. This spec runs them at
+ * every node of every Onion source in the repository and checks what can be checked
+ * without a second implementation: each walk answers, the children and closures it
+ * reports lie inside the node, and a second run answers the same.
  */
 class AstScansParitySpec extends AnyFunSpec {
 
@@ -41,41 +40,43 @@ class AstScansParitySpec extends AnyFunSpec {
   private def same(a: Seq[AnyRef], b: Seq[AnyRef]): Boolean =
     a.length == b.length && a.lazyZip(b).forall(_ eq _)
 
-  describe("the AST walks written in Onion match the Scala stand-in") {
-    val scans = AstScans.available
-    it("are the walks this build runs") {
-      assert(scans != null, "onion.compiler.OnionAstScans is not on the classpath")
-    }
+  describe("the AST walks written in Onion") {
+    val scans = AstScans.inOnion
 
     Seq("run", "src/test/run", "src/main/onion", "src/main/onion-late").foreach { dir =>
       val files = under(dir)
       it(s"$dir: finds sources") { assert(files.nonEmpty) }
       files.foreach { f =>
-        it(s"${f.getPath}: the same children, closures, returns and captured names at every node") {
+        it(s"${f.getPath}: children, closures, returns and captured names answer at every node") {
           val code = Source.fromFile(f, "UTF-8").mkString
           val parsed =
             try Some(new JJOnionParser(new StringReader(code)).unit())
             catch { case _: onion.compiler.parser.ParseException => None }
           parsed.foreach { unit =>
             nodes(unit).foreach { node =>
-              val expected = mutable.ArrayBuffer[AST.Node]()
-              ASTWalk.standIn(node)(expected += _)
-              val actual = mutable.ArrayBuffer[AST.Node]()
-              scans.visitChildren(node, actual += _)
-              assert(same(expected.toSeq, actual.toSeq), s"children of ${node.getClass.getSimpleName} at ${node.location}")
+              val inside = nodes(node).drop(1)
+              def within(xs: Seq[AnyRef]) = xs.forall(x => inside.exists(_ eq x))
+              val first = mutable.ArrayBuffer[AST.Node]()
+              scans.visitChildren(node, first += _)
+              val second = mutable.ArrayBuffer[AST.Node]()
+              scans.visitChildren(node, second += _)
+              assert(same(first.toSeq, second.toSeq), s"children of ${node.getClass.getSimpleName} at ${node.location}")
+              assert(within(first.toSeq), s"children of ${node.getClass.getSimpleName} at ${node.location} lie inside it")
 
-              assert(same(CapturedVariableScanner.findClosures(node), scans.closures(node).asScala.toSeq),
+              val closures = scans.closures(node).asScala.toSeq
+              assert(closures.forall(_.isInstanceOf[AST.ClosureExpression]) && within(closures.filterNot(_ eq node)),
                 s"closures in ${node.getClass.getSimpleName} at ${node.location}")
 
-              assert(typing.ReturnNodeDetector.standIn(node) == scans.containsReturn(node),
+              val hasReturn = scans.containsReturn(node)
+              assert(!hasReturn || node.isInstanceOf[AST.ReturnExpression] || inside.exists(_.isInstanceOf[AST.ReturnExpression]),
                 s"a return in ${node.getClass.getSimpleName} at ${node.location}")
 
               node match {
                 case block: AST.BlockExpression =>
-                  val first = block.elements.collectFirst { case d: AST.LocalVariableDeclaration => d.name }.toSet
-                  Seq(Set.empty[String], first).foreach { parameters =>
-                    assert(CapturedVariableScanner.standIn(block.elements, parameters) ==
-                      scans.captured(block.elements.asJava, parameters.asJava).asScala.toSet,
+                  val firstName = block.elements.collectFirst { case d: AST.LocalVariableDeclaration => d.name }.toSet
+                  Seq(Set.empty[String], firstName).foreach { parameters =>
+                    val once = scans.captured(block.elements.asJava, parameters.asJava).asScala.toSet
+                    assert(once == scans.captured(block.elements.asJava, parameters.asJava).asScala.toSet,
                       s"captured names in the block at ${block.location}")
                   }
                 case _ => ()

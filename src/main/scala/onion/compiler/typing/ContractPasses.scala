@@ -99,14 +99,12 @@ final class EffectPassHost(typing: Typing) {
 final class DefaultSchedule(val held: Array[Int], val roots: Array[Array[String]], val via: Array[Array[String]], val order: Array[Int])
 
 object ContractPasses {
-  private val chosen: ContractPasses =
-    if (System.getProperty("onion.contractpasses", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing.OnionContractPasses").getConstructor().newInstance().asInstanceOf[ContractPasses]
-      catch { case _: ClassNotFoundException => null }
+  private lazy val chosen: ContractPasses =
+    try Class.forName("onion.compiler.typing.OnionContractPasses").getConstructor().newInstance().asInstanceOf[ContractPasses]
+    catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: the contract passes written in Onion are not on the classpath", e) }
 
-  /** The version written in Onion; null in the build step that compiles it, with `-Donion.contractpasses=scala` and inside [[StandIns.run]]. */
-  def inOnion: ContractPasses = if (chosen == null || StandIns.forced) null else chosen
+  /** The contract passes, written in Onion (`OnionContractPasses.on`). */
+  def inOnion: ContractPasses = chosen
 }
 
 /**

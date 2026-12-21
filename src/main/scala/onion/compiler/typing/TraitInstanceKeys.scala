@@ -10,9 +10,5 @@ import onion.compiler.TypedAST.*
   * `Show[List[Integer]]` are two instances, as their two instance classes are (#2778).
   * Nullability is left out, as the instance class name leaves it out. */
 private[compiler] object TraitInstanceKeys {
-  def typeArgumentName(tp: Type): String = {
-    val inOnion = TypingChecks.inOnion
-    inOnion.typeArgumentName(tp)
-  }
-
+  def typeArgumentName(tp: Type): String = TypingChecks.inOnion.typeArgumentName(tp)
 }

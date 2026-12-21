@@ -14,23 +14,16 @@ private[typing] object ConstantNarrowing {
 
   /** The compile-time int value of an integer literal or its unary negation. */
   def constantIntOf(term: Term): Option[Int] = {
-    val inOnion = TypingChecks.inOnion
-    { val found = inOnion.constantInt(term); if (found == null) None else Some(found.intValue) }
+    val found = TypingChecks.inOnion.constantInt(term)
+    if (found == null) None else Some(found.intValue)
   }
 
   /**
    * Whether `term` is a hex literal ending in `B` (or its negation), such as `0xFFB`: a
    * Byte before #2324, an Int now. Errors use it to say why it no longer fits a Byte.
    */
-  def isHexEndingInB(term: Term): Boolean = {
-    val inOnion = TypingChecks.inOnion
-    inOnion.isHexEndingInB(term)
-  }
+  def isHexEndingInB(term: Term): Boolean = TypingChecks.inOnion.isHexEndingInB(term)
 
   /** Whether an integer value fits the range of a narrow integral target. */
-  def fits(bt: BasicType, value: Int): Boolean = {
-    val inOnion = TypingChecks.inOnion
-    inOnion.fits(bt, value)
-  }
-
+  def fits(bt: BasicType, value: Int): Boolean = TypingChecks.inOnion.fits(bt, value)
 }

@@ -4,8 +4,7 @@ package onion.compiler
  * The walks over the typed tree that typing, the optimizations and code generation rely
  * on, as the compiler calls the ones written in Onion
  * (`src/main/onion-late/onion/compiler/OnionTermScans.on`, a late source loaded by name).
- * [[TermWalk]], `TermContainsTry` and `CapturedVariableCollector` delegate here and keep
- * their Scala bodies as the stand-in for a compiler built without it.
+ * [[TermWalk]], `TermContainsTry` and `CapturedVariableCollector` delegate here.
  */
 trait TermScans {
   /** The direct children of a term or statement: every term and statement it holds. */
@@ -21,15 +20,8 @@ trait TermScans {
 }
 
 object TermScans {
-  private val chosen: TermScans =
-    if (System.getProperty("onion.scans", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.OnionTermScans").getConstructor().newInstance().asInstanceOf[TermScans]
-      catch { case _: ClassNotFoundException => null }
-
-  /**
-   * The scans written in Onion; null in the build step that compiles them, with
-   * `-Donion.scans=scala` and inside [[StandIns.run]].
-   */
-  def inOnion: TermScans = if (chosen == null || StandIns.forced) null else chosen
+  /** The scans written in Onion. */
+  val inOnion: TermScans =
+    try Class.forName("onion.compiler.OnionTermScans").getConstructor().newInstance().asInstanceOf[TermScans]
+    catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: the compiler's Onion classes are missing (OnionTermScans)", e) }
 }

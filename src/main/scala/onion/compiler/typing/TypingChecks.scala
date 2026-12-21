@@ -7,7 +7,7 @@ import onion.compiler.TypedAST.*
  * Small questions typing asks of a typed tree or a type, as the compiler calls the ones
  * written in Onion (`src/main/onion-late/onion/compiler/typing/OnionTypingChecks.on`, a
  * late source loaded by name). [[StatementReachability]], [[ConstantNarrowing]] and
- * [[TraitInstanceKeys]] delegate here .
+ * [[TraitInstanceKeys]] delegate here.
  */
 trait TypingChecks {
   /** Whether a statement never completes normally: it returns, throws or loops forever on every path. */
@@ -29,9 +29,8 @@ trait TypingChecks {
 }
 
 object TypingChecks {
-  private val chosen: TypingChecks =
-    Class.forName("onion.compiler.typing.OnionTypingChecks").getConstructor().newInstance().asInstanceOf[TypingChecks]
-
   /** The checks written in Onion. */
-  def inOnion: TypingChecks = chosen
+  val inOnion: TypingChecks =
+    try Class.forName("onion.compiler.typing.OnionTypingChecks").getConstructor().newInstance().asInstanceOf[TypingChecks]
+    catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: the compiler's Onion classes are missing (OnionTypingChecks)", e) }
 }

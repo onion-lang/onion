@@ -80,7 +80,7 @@ public class OnionJarSpec {
     @Test public void updateExtractAndArgumentFiles() throws Exception {
         Path dir = fixture();
         Files.writeString(dir.resolve("options"), "cf app.jar -C source .\n");
-        compare(dir, false, "@options");
+        compare(dir, true, "@options");
         Files.writeString(dir.resolve("other"), "new");
         assertEquals(0, run(dir, false, true, "uf", "app.jar", "other").status());
         Files.delete(dir.resolve("other"));
@@ -131,6 +131,10 @@ public class OnionJarSpec {
         Path dir = fixture();
         Path jar = dir.resolve("app.jar");
         compareArchive(dir, jar, true, "-c", "-f", "app.jar", DATE, "-C", "source", ".");
+        String[] update = {"--update", DATE, "app.mf"};
+        var updated = pipe(dir, true, false, jar, update);
+        assertEquals(0, updated.status());
+        assertEquals(updated, pipe(dir, false, true, jar, update));
         var listing = pipe(dir, true, false, jar, "t", "a/");
         assertEquals(0, listing.status());
         assertEquals(listing, pipe(dir, false, true, jar, "t", "a/"));
@@ -162,12 +166,27 @@ public class OnionJarSpec {
         Path jar = dir.resolve("mod.jar");
         compareArchive(dir, jar, false, "--create", "--file=mod.jar", DATE, "--module-version=1.2",
             "--main-class=app.Main", "-C", "classes", ".");
+        String[] update = {"--update", DATE, "app.mf"};
+        assertEquals(pipe(dir, true, false, jar, update), pipe(dir, false, false, jar, update));
         compare(dir, false, "-d", "-f", "mod.jar");
         compare(dir, false, "--validate", "--file=mod.jar");
         compareArchive(dir, jar, false, "--update", "--file=mod.jar", DATE,
             "--release", "17", "-C", "classes", "app/Main.class");
         compare(dir, false, "--describe-module", "--file=mod.jar", "--release", "17");
         compare(dir, false, "tvf", "mod.jar");
+    }
+
+    @Test public void argumentFileQuotingAndLiteralAtSigns() throws Exception {
+        Path dir = fixture();
+        Files.writeString(dir.resolve("two words"), "one file");
+        Files.writeString(dir.resolve("@nested"), "not an option file");
+        Files.writeString(dir.resolve("@literal"), "escaped");
+        Files.writeString(dir.resolve("args"), "# comment\r\n--create -f 'out file.jar'\r\n"
+            + "--date 2024-02-03T04:05:06Z \"two \\\r\n    words\" @nested # tail\n");
+        compareArchive(dir, dir.resolve("out file.jar"), true, "@args", "@@literal");
+        compare(dir, true, "tf", "out file.jar");
+        compareArchive(dir, dir.resolve("upper.jar"), true, "-c", "-f", "upper.jar",
+            "--date=2099-12-31T23:59:59Z", "app.mf");
     }
 
     @Test public void optionsAndErrorsMatchJdk() throws Exception {
@@ -181,6 +200,9 @@ public class OnionJarSpec {
         compare(dir, false, "--create", "--date=1980-01-01T00:00:00Z", "app.mf");
         compare(dir, false, "-c", "-x", "-f", "app.jar", "app.mf");
         compare(dir, false, "@missing");
+        compare(dir, false, "--create", "--file", "--no-compress", "app.mf");
+        compare(dir, false, "-c", "-f", "out.jar", "--date=2099-12-31T23:59:59.000000001Z", "app.mf");
+        compare(dir, false, "-c", "-f", "out.jar", "--date=2100-01-01T00:00:00Z", "app.mf");
         compare(dir, false, "--validate", "--file", "absent.jar");
         compare(dir, false, "cf", "out.jar", "absent.txt");
     }

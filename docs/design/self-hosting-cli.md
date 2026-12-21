@@ -40,6 +40,18 @@ Notes:
 - Gotcha met: a function-typed parameter named like a static method of the same class
   (`consoleIsTerminal`) resolves the call `consoleIsTerminal()` to the method. Name them apart.
 
+## Ported as a late source, without a stand-in
+
+The REPL uses this build's compiler classes, so it is a late source. It is not run while the
+compiler builds, so it needs no Scala stand-in: the Scala version is deleted.
+
+| Part | Onion source | How Scala reaches it |
+|---|---|---|
+| REPL (`onion repl`, `onion-repl`) | `onion-late/onion/tools/Repl.on` | by name: the launchers name `onion.tools.Repl`, `onion repl` calls its `main` reflectively |
+
+`ReplSupport` (Scala) hands the REPL the compiler's results as Java collections and nulls, and
+makes the one case-class copy Onion cannot (dropping the placeholder class of a lone `import`).
+
 ## Checks
 
 | Check | Result |

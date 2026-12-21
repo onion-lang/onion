@@ -1,12 +1,11 @@
 package onion.tools.format
 
-
-import onion.compiler.parser.{JJOnionParserConstants as K, OnionLexer, Token}
-
-import scala.collection.mutable
-
 /**
  * A source formatter that normalises punctuation spacing and touches nothing else.
+ *
+ * The rules are written in Onion (`src/main/onion-late/onion/tools/format/OnionSourceFormatting.on`,
+ * reached through [[SourceFormatting]]); this object is the entry point `onion fmt` and the
+ * language server call, and the record of why the rules are what they are.
  *
  * Onion had no formatter of any kind. This one does considerably less than most, and the
  * boundary is where it is for a measured reason rather than a cautious one. The rule it
@@ -71,186 +70,13 @@ import scala.collection.mutable
  */
 object OnionFormatter:
 
-  /**
-   * Never a space before these. Each one is punctuation that binds to what precedes it, so
-   * a space there is a slip rather than a choice.
-   */
-  private val TightBefore = Set(",", ";", "::", ".", "?.", "?[")
-
-  /** Never a space after these, for the same reason in the other direction. */
-  private val TightAfter = Set("::", ".", "?.", "@")
-
-  /**
-   * After one of these, a `+`/`-`/`!`/`~` is a prefix on what follows rather than an
-   * operator between two things. Spacing `f(-1)` into `f(- 1)` parses but reads as a
-   * mistake.
-   */
-  private val PrefixContext = Set(
-    "(", "[", "{", ",", ";", "=", "return", "ret", ":", "+", "-", "*", "/", "%",
-    "==", "!=", "<", ">", "<=", ">=", "&&", "||", "->", "<-")
-
-  private val PrefixOperators = Set("+", "-", "!", "~")
-
   final case class FormatResult(text: String, changed: Boolean)
 
   def format(source: String): FormatResult =
-    val lexemes = lex(source)
-    // A source with no real token and no comment -- whitespace only, or empty -- has no
-    // lexeme for the loop below to visit, so it fell straight through to an empty
-    // StringBuilder and collapsed a whitespace-only file to nothing. No rule anchors to
-    // whitespace with no token around it, so it is left exactly as written.
-    if lexemes.isEmpty then FormatResult(source, changed = false)
-    else formatLexemes(source, lexemes)
-
-  private def formatLexemes(source: String, lexemes: Seq[Lexeme]): FormatResult =
-    val out = new StringBuilder
-    var previous: Option[Lexeme] = None
-
-    lexemes.foreach { lexeme =>
-      if lexeme.newlinesBefore > 0 then
-        // Blank lines are the author's paragraphing; reproduce them as written.
-        out ++= "\n" * lexeme.newlinesBefore
-        // The gap is this line's indentation, and goes out untouched.
-        out ++= lexeme.gapBefore
-      else out ++= gap(previous, lexeme)
-
-      out ++= lexeme.image
-      previous = Some(lexeme)
-    }
-
-    // The break after the last token is not itself a lexeme, so the file's trailing
-    // newlines come from the source -- a blank line at the end is as deliberate as one
-    // anywhere else. A file with none gets one, which is the single exception.
-    val trailing = math.max(1, source.reverse.takeWhile(_ == '\n').length)
-    while out.nonEmpty && out.last == '\n' do out.deleteCharAt(out.length - 1)
-    if out.nonEmpty then out ++= "\n" * trailing
-
-    val text = out.toString
+    val text = SourceFormatting.rules.format(source)
     FormatResult(text, text != source)
-
-  // ------------------------------------------------------------------ spacing
-
-  /** The whitespace to put between two lexemes sharing a line. */
-  private def gap(previous: Option[Lexeme], next: Lexeme): String =
-    previous match
-      case None => next.gapBefore
-      case Some(before) =>
-        val left = before.image
-        val right = next.image
-        // A comment keeps at least one space, so it never fuses onto the code before it.
-        if next.isComment || before.isComment then
-          if next.gapBefore.isEmpty then " " else next.gapBefore
-        else if TightAfter.contains(left) then ""
-        else if TightBefore.contains(right) then ""
-        // A bracket gets no rule in either direction. See the note on brackets in this
-        // object's documentation: every firing of that rule on real code was damage.
-        else if PrefixOperators.contains(left) && before.isPrefix then ""
-        // Anything without a rule keeps what the author wrote, byte for byte.
-        else next.gapBefore
-
-  // ------------------------------------------------------------------ lexing
-
-  private final case class Lexeme(
-    image: String,
-    isComment: Boolean,
-    isIdentifier: Boolean,
-    newlinesBefore: Int,
-    /** The whitespace before this token, sliced from the source and emitted verbatim. */
-    gapBefore: String,
-    isPrefix: Boolean = false
-  )
-
-  /**
-   * Comments and tokens in source order, each carrying the whitespace that preceded it.
-   *
-   * The whitespace is cut out of the original text rather than rebuilt from positions,
-   * because a column is all a tab leaves behind. Following the source with a cursor is what
-   * makes that possible: the gap runs from wherever the last token ended to wherever this
-   * one starts, and everything between is whitespace by construction.
-   */
-  private def lex(source: String): Seq[Lexeme] =
-    val raw = mutable.Buffer[Token]()
-    val comments = mutable.Set[Token]()
-    val manager = new OnionLexer(source)
-    var token = manager.getNextToken()
-    var done = false
-    while !done do
-      val attached = mutable.Buffer[Token]()
-      var special = token.specialToken
-      while special != null do
-        attached.prepend(special)
-        special = special.specialToken
-      attached.foreach { comment =>
-        comments += comment
-        raw += comment
-      }
-      if token.kind == K.EOF then done = true
-      else
-        raw += token
-        token = manager.getNextToken()
-
-    val lines = source.split("\n", -1)
-    var line = if raw.isEmpty then 1 else raw.head.beginLine
-    var cursor = 0
-    var previousEndLine = line
-
-    val lexemes = raw.toSeq.map { t =>
-      val newlines = math.max(0, t.beginLine - previousEndLine)
-      if newlines > 0 then
-        line = t.beginLine
-        cursor = 0
-      val text = if line >= 1 && line <= lines.length then lines(line - 1) else ""
-      val whitespace = text.drop(cursor).takeWhile(c => c == ' ' || c == '\t')
-
-      // A block comment or a multi-line string ends on a later line, so the cursor follows
-      // it there rather than counting characters that are no longer on this one.
-      val spanned = t.image.count(_ == '\n')
-      if spanned > 0 then
-        line = t.beginLine + spanned
-        cursor = t.image.substring(t.image.lastIndexOf('\n') + 1).length
-      else cursor = cursor + whitespace.length + t.image.length
-      previousEndLine = t.endLine
-
-      Lexeme(
-        image = t.image,
-        isComment = comments.contains(t),
-        isIdentifier = t.kind == K.ID,
-        newlinesBefore = newlines,
-        gapBefore = whitespace)
-    }
-    markPrefixes(lexemes)
-
-  /**
-   * Decides, for each `+`/`-`/`!`/`~`, whether it is a prefix operator. A second pass,
-   * because it depends on what came before and changes the spacing of what comes after.
-   */
-  private def markPrefixes(lexemes: Seq[Lexeme]): Seq[Lexeme] =
-    var previousCode: Option[String] = None
-    lexemes.map { lexeme =>
-      if lexeme.isComment then lexeme
-      else
-        val isPrefix =
-          PrefixOperators.contains(lexeme.image) &&
-            (previousCode.isEmpty || previousCode.exists(PrefixContext.contains))
-        previousCode = Some(lexeme.image)
-        lexeme.copy(isPrefix = isPrefix)
-    }
 
   /** Every token and comment image, in order — the invariant a format must not disturb. */
   def signature(source: String): Seq[(Int, String)] =
-    val out = mutable.Buffer[(Int, String)]()
-    val manager = new OnionLexer(source)
-    var token = manager.getNextToken()
-    var done = false
-    while !done do
-      val specials = mutable.Buffer[Token]()
-      var special = token.specialToken
-      while special != null do
-        specials.prepend(special)
-        special = special.specialToken
-      specials.foreach(comment => out += ((-1, comment.image)))
-      if token.kind == K.EOF then done = true
-      else
-        out += ((token.kind, token.image))
-        token = manager.getNextToken()
-    out.toSeq
+    scala.jdk.javaapi.CollectionConverters.asScala(SourceFormatting.rules.signature(source)).toSeq
+      .map(_.asInstanceOf[(Int, String)])

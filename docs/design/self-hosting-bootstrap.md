@@ -153,6 +153,39 @@ Rules that follow:
   second time that way and fails with an internal error when the class files or the
   error codes differ. Run the test suite with it after porting a part.
 
+## Removing the stand-ins
+
+Goal (owner, 2026-12-21): every compiler part in Onion, then no Scala stand-in left.
+
+**Why the stand-ins exist today.** The late sources are compiled by stage 1, the
+compiler this build has just made. That compiler runs before the late classes exist, so
+each part needs something to stand in for it.
+
+**What removes the need.** A stage 0 release that has `-Donion.bootstrap.classpathFirst`
+(merged in #3650, after 0.170.0). Then the build can compile the late sources with
+stage 0 against this checkout's Scala classes. Stage 0 is a whole compiler, so nothing
+has to stand in while they are built.
+
+Order:
+
+1. **Pin.** Move `stage0Version` to the first release with `classpathFirst` and every
+   language feature the late sources use. The weekly release cut makes one; no release is
+   cut by hand for this.
+2. **Build the late sources with stage 0.** Compile Scala and Java first, then
+   `src/main/onion-late` with stage 0, `classpathFirst` on, against those classes. Stage 1
+   then always has the Onion parts. The fixpoint spec checks that stage 1 compiles the late
+   sources to the same class files.
+3. **Delete the stand-ins, one package per PR.** For each part: the Scala body kept as
+   `standIn...`, its `-Donion.X=scala` switch, its parity spec's comparison, and the `null`
+   branch of its `inOnion`. A part that is missing is then an internal error, not a fallback.
+   `StandIns` and `-Donion.standins=check` go with the last one.
+4. **Keep porting the Scala that is not a stand-in** (the typing passes and the call
+   typing, `Typing`, `TypedAST`, `ClassTable`, the tools). Each port lands with a stand-in,
+   as now, until step 2 is in; after it, a port can replace the Scala class outright.
+5. **The last step.** When `src/main/scala` holds only what stage 0 must see to compile the
+   rest, those classes move to `src/main/onion` too, and the build is stage 0 compiling
+   Onion only. The Scala build settings go with them.
+
 ## Answered
 
 - **Which release is stage 0?** 0.170.0. `Assert.on` keeps `message as Object` until the

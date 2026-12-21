@@ -16,15 +16,39 @@ import onion.compiler.typing.session.TypingBodyContext
  * Numeric types are auto-unboxed if needed (Integer + Integer -> int + int).
  * String concatenation auto-boxes primitives and calls toString().
  */
+/** `a + b` typed. `OnionAdditions.on` implements it; [[AdditionTyping]] is its stand-in. */
+trait Additions {
+  /** The typed addition; null when it fails (its error reported). */
+  def typeAddition(node: AST.Addition, context: LocalContext): Term
+}
+
+object Additions {
+  private val chosen: Class[?] =
+    if (System.getProperty("onion.addition", "onion") == "scala") null
+    else
+      try Class.forName("onion.compiler.typing.OnionAdditions")
+      catch { case _: ClassNotFoundException => null }
+  /** A fresh Onion part for one typing pass; null when absent or forced to the stand-in. */
+  def create(host: BodyHost): Additions =
+    if (chosen == null) null
+    else chosen.getConstructor(classOf[BodyHost]).newInstance(host).asInstanceOf[Additions]
+}
+
 private[typing] class AdditionTyping(
   private val bodyContext: TypingBodyContext,
   private val body: TypingBodyPass
 ) {
+  private val inOnion: Additions = Additions.create(new BodyHost(bodyContext, body))
+
   /**
    * Type-check an addition expression.
    * Tries numeric addition first, falls back to string concatenation.
    */
-  def typeAddition(node: AST.Addition, context: LocalContext): Option[Term] = {
+  def typeAddition(node: AST.Addition, context: LocalContext): Option[Term] =
+    if (inOnion != null && !StandIns.forced) Option(inOnion.typeAddition(node, context))
+    else standInTypeAddition(node, context)
+
+  private def standInTypeAddition(node: AST.Addition, context: LocalContext): Option[Term] = {
     val left = body.typed(node.lhs, context).getOrElse(null)
     val right = body.typed(node.rhs, context).getOrElse(null)
     if (left == null || right == null) return None

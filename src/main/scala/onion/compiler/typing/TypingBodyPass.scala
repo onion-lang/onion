@@ -12,6 +12,8 @@ import onion.compiler.typing.session.{TypingBodyContext, TypingUnitContext}
 import TypeNarrowingAnalysis.NarrowingInfo
 
 final class TypingBodyPass(private val typing: Typing, private val unitContext: TypingUnitContext) {
+  /** The typing this pass belongs to, for the Onion parts' [[BodyHost]]. */
+  private[typing] def owner: Typing = typing
   private val unit = unitContext.unit
   private val bodyContext = TypingBodyContext.fromTyping(typing, unitContext)
   private val methodCallTyping = new MethodCallTyping(typing, bodyContext, this)

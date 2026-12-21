@@ -1,0 +1,512 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.LocalContext
+  onion.compiler.ClosureLocalBinding
+  onion.compiler.TypedAST
+  java.util.IdentityHashMap
+  java.util.TreeSet
+  java.util.regex.Pattern
+  java.util.regex.PatternSyntaxException
+}
+
+/**
+ * Unqualified calls `f(..)`, typed in Onion. In order:
+ *
+ *   old(e)          in a contract, the value of `e` on entry
+ *   f(a = 1)        named arguments, among the current class's methods
+ *   f { x -> .. }   a lambda with untyped parameters: the overload decides its type
+ *   copy()          a record's clone
+ *   f(a, b)         a method of the current class; else a local holding a function
+ *                   value, a statically imported function, a top-level function
+ *
+ * An argument that fails with no expected type (a bare generic `new Leaf()`) is retried
+ * against the parameter type of the only candidate before the call is given up.
+ *
+ * It answers as `UnqualifiedMethodCallSupport` does, the Scala code that stays as the
+ * stand-in for a compiler built without this class (docs/design/self-hosting-bootstrap.md,
+ * "late sources").
+ */
+final class OnionUnqualifiedCalls conforms UnqualifiedCalls {
+  val host: UnqualifiedHost
+
+  static def none(): TypedAST.Term {
+    val absent: TypedAST.Term? = null
+    return absent as TypedAST.Term
+  }
+  static def termSlot(x: TypedAST.Term?): TypedAST.Term = x as TypedAST.Term
+  static def typeSlot(x: TypedAST.Type?): TypedAST.Type = x as TypedAST.Type
+  static def items1(a: Object?): Object[] {
+    val xs = new Object[1]
+    xs[0] = a
+    return xs
+  }
+  static def items2(a: Object?, b: Object?): Object[] {
+    val xs = new Object[2]
+    xs[0] = a
+    xs[1] = b
+    return xs
+  }
+  static def items3(a: Object?, b: Object?, c: Object?): Object[] {
+    val xs = new Object[3]
+    xs[0] = a
+    xs[1] = b
+    xs[2] = c
+    return xs
+  }
+  static def items4(a: Object?, b: Object?, c: Object?, d: Object?): Object[] {
+    val xs = new Object[4]
+    xs[0] = a
+    xs[1] = b
+    xs[2] = c
+    xs[3] = d
+    return xs
+  }
+  static def noTypes(): TypedAST.Type[] = new TypedAST.Type[0]
+
+  /** `this` of the current class: the enclosing instance inside a closure. */
+  def receiver(target: TypedAST.ClassType, context: LocalContext): TypedAST.Term =
+    if context.isClosure() { host.outerThis(target) } else { host.thisOf(target) }
+
+  def rawUnqualifiedCall(target: TypedAST.ClassType, method: TypedAST.Method, params: TypedAST.Term[],
+                         context: LocalContext): TypedAST.Term {
+    if host.isStaticMember(method) {
+      return host.callStatic(target, method, params)
+    }
+    return host.call(receiver(target, context), method, params)
+  }
+
+  /**
+   * A `re"..."` literal desugars to `re("...")`, `onion.Resources.re`. Its pattern is a
+   * constant: an invalid one is E0059 here, not a PatternSyntaxException at run time.
+   */
+  def checkRegexLiteral(node: AST.UnqualifiedMethodCall, term: TypedAST.Term): void {
+    if !(term is TypedAST.CallStatic) { return }
+    val cs = term as TypedAST.CallStatic
+    val method = cs.method()
+    if method.name() != "re" { return }
+    val owner: Object? = method.affiliation()
+    if owner == null { return }
+    if (owner as TypedAST.Type).name() != "onion.Resources" { return }
+    val params = cs.parameters()
+    if params.length != 1 { return }
+    val first: Object = params[0]
+    if !(first is TypedAST.StringValue) { return }
+    try {
+      Pattern::compile((first as TypedAST.StringValue).value())
+    } catch e: PatternSyntaxException {
+      host.report(host.REGEX_PATTERN_INVALID(), node, items1(e.getDescription() + " (at index " + e.getIndex() + ")"))
+    }
+  }
+
+  /** The method a statically imported call (`println(..)`) resolved to, under any cast; else null. */
+  def staticImportCallee(term: TypedAST.Term): TypedAST.Method? {
+    if term is TypedAST.CallStatic { return (term as TypedAST.CallStatic).method() }
+    if term is TypedAST.AsInstanceOf { return staticImportCallee((term as TypedAST.AsInstanceOf).target()) }
+    return null
+  }
+
+  /** An unqualified call to an instance method needs `this`: in a static context it is E0062. */
+  def ensureInstanceAvailable(node: AST.Node, method: TypedAST.Method, context: LocalContext): Boolean {
+    if !host.isStaticMember(method) && context.isStatic() {
+      host.report(host.CURRENT_INSTANCE_NOT_AVAILABLE(), node, new Object[0])
+      return false
+    }
+    return true
+  }
+
+  def reportNotAccessible(node: AST.Node, method: TypedAST.Method, name: String, target: TypedAST.ClassType): void =
+    host.report(host.METHOD_NOT_ACCESSIBLE(), node, items4(method.affiliation(), name, method.arguments(), target))
+
+  /**
+   * Inside an `extension` block, a bare call resolves against the synthetic container,
+   * never the receiver: the receiver type, for the hint of the not-found report; else null.
+   */
+  def extensionReceiverHintType(context: LocalContext): TypedAST.ObjectType? {
+    if context.lookup("this") == null { return null }
+    return host.asObjectType(context.getEffectiveType("this"))
+  }
+
+  def notFound(node: AST.UnqualifiedMethodCall, params: TypedAST.Term[], context: LocalContext): TypedAST.Term {
+    val hint: TypedAST.ObjectType? = extensionReceiverHintType(context)
+    host.reportMethodNotFound(node, host.definition(), node.name(), params, hint as TypedAST.ObjectType)
+    return none()
+  }
+
+  def declaresCallee(name: String): Boolean {
+    val target = host.definition()
+    if host.existsMethod(target, name, 0) { return true }
+    val top: TypedAST.ClassType? = host.otherTopLevel()
+    return top != null && host.existsMethod(top as TypedAST.ClassType, name, 2)
+  }
+
+  /** A local that holds a function shadows a default-imported static of the same name (#3075). */
+  def localCallable(node: AST.UnqualifiedMethodCall, params: TypedAST.Term[], context: LocalContext,
+                    expected: TypedAST.Type): Object[]? {
+    if context.lookup(node.name()) == null { return null }
+    return host.resolveCallableValue(node, params, context, expected)
+  }
+
+  /** [[localCallable]] with untyped lambda arguments, typed as `local.call(...)` types them. */
+  def localCallableWithClosures(node: AST.UnqualifiedMethodCall, context: LocalContext, expected: TypedAST.Type,
+                                indices: Object): Object[]? {
+    if host.hasTypeArguments(node) { return null }
+    val name = node.name()
+    val local: Object? = context.lookup(name)
+    if local == null { return null }
+    val effective = context.getEffectiveType(name)
+    if host.asObjectType(effective) != null && host.hasCallMethod(effective) {
+      context.recordUsage(name)
+      val target = host.asObjectType(effective) as TypedAST.ObjectType
+      val ref = host.localRef(local as ClosureLocalBinding, effective)
+      val result: TypedAST.Term? = host.instanceCallWithClosures(node, "call", false, ref, target, context, expected, indices)
+      return items1(result)
+    }
+    val inner: TypedAST.Type? = host.nullableInner(effective)
+    if inner != null && host.hasCallMethod(inner as TypedAST.Type) {
+      context.recordUsage(name)
+      host.report(host.NULLABLE_MEMBER_ACCESS(), node, items1(host.displayName(effective)))
+      return items1(null)
+    }
+    return null
+  }
+
+  /**
+   * A top-level function: a static method of the file's top-level class, or of another
+   * file's when exactly one file declares a function that applies (#1931). Null when none.
+   */
+  def resolveTopLevelStaticCall(node: AST.UnqualifiedMethodCall, params: TypedAST.Term[], context: LocalContext,
+                                expected: TypedAST.Type): Object[]? {
+    val top: TypedAST.ClassType? = host.otherTopLevel()
+    if top != null {
+      val owner = top as TypedAST.ClassType
+      val methods = staticMethodsOf(owner, node.name(), params)
+      if methods.size == 1 {
+        return items1(topLevelCall(node, owner, methods[0], params, context, expected))
+      }
+    }
+    var foundTop: TypedAST.ClassType? = null
+    var foundMethod: TypedAST.Method? = null
+    var count = 0
+    val definition = host.definition()
+    foreach other: TypedAST.ClassType in host.otherTopLevelClasses() {
+      val methods = staticMethodsOf(other, node.name(), params)
+      val reachable = new java.util.ArrayList[TypedAST.Method]()
+      foreach m: TypedAST.Method in methods {
+        if host.isMemberAccessible(m, definition) { reachable.add(m) }
+      }
+      if reachable.size == 1 {
+        count = count + 1
+        foundTop = other
+        foundMethod = reachable[0]
+      }
+    }
+    if count == 1 {
+      return items1(topLevelCall(node, foundTop as TypedAST.ClassType, foundMethod as TypedAST.Method, params, context, expected))
+    }
+    return null
+  }
+
+  def staticMethodsOf(top: TypedAST.ClassType, name: String, params: TypedAST.Term[]): List[TypedAST.Method] {
+    val result = new java.util.ArrayList[TypedAST.Method]()
+    foreach m: TypedAST.Method in host.findMethods(top, name, params) {
+      if host.isStaticMember(m) { result.add(m) }
+    }
+    return result
+  }
+
+  def topLevelCall(node: AST.UnqualifiedMethodCall, top: TypedAST.ClassType, method: TypedAST.Method,
+                   params: TypedAST.Term[], context: LocalContext, expected: TypedAST.Type): TypedAST.Term? =
+    host.buildCall(node, method, params, host.noSubstitution(), expected, context, false,
+      (finalParams: TypedAST.Term[]) -> host.callStatic(top, method, finalParams))
+
+  /** `old(e)`: allowed in a postcondition and a history, E0107 elsewhere and inside a lambda (#2732). */
+  def typeOld(node: AST.UnqualifiedMethodCall, context: LocalContext): TypedAST.Term {
+    val scope: String? = host.contractScope(context)
+    val arg = host.args(node)[0]
+    if scope == "Post" || scope == "History" {
+      if context.isClosure() {
+        val inner: TypedAST.Term? = host.typed(arg, context)
+        val argType: Object? = if inner != null { (inner as TypedAST.Term).`type`() } else { null }
+        host.report(host.CONTRACT_MISPLACED(), node, items3("Lambda", host.expressionText(arg), argType))
+        return none()
+      }
+      val inner: TypedAST.Term? = host.typed(arg, context)
+      if inner == null { return none() }
+      return host.savedOnEntry(inner as TypedAST.Term, context)
+    }
+    host.report(host.CONTRACT_MISPLACED(), node, items1(if scope == null { "" } else { scope as String }))
+    return none()
+  }
+
+  def lookupResult(found: Object[]): TypedAST.Term = termSlot(found[0] as TypedAST.Term?)
+
+  def resolveOnCurrent(node: AST.UnqualifiedMethodCall, params0: TypedAST.Term[], hasMalleable: Boolean,
+                       context: LocalContext): Object[] {
+    val target = host.definition()
+    val name = node.name()
+    val methods00 = host.findMethods(target, name, params0)
+    // The most specific overload can be an inherited private one; like `this.f(..)` (#2818),
+    // resolve among the accessible members first.
+    var methods0 = methods00
+    if methods00.length > 0 {
+      var inaccessible = false
+      foreach m: TypedAST.Method in methods00 {
+        if !host.isMemberAccessible(m, target) { inaccessible = true }
+      }
+      if inaccessible {
+        val accessible = host.findAccessibleMethods(target, name, params0)
+        if accessible.length > 0 { methods0 = accessible }
+      }
+    }
+    if methods0.length == 0 {
+      // An argument that is a generic call may have left its type parameters unbound:
+      // retype it against the only candidate's parameter types, then retry (issue #232).
+      var retyped: TypedAST.Term[]? = host.retypeForExpected(target, node, params0, context, false)
+      if retyped == null {
+        val top: TypedAST.ClassType? = host.otherTopLevel()
+        if top != null {
+          retyped = host.retypeForExpected(top as TypedAST.ClassType, node, params0, context, true)
+        }
+      }
+      if retyped == null { return items2(params0, methods0) }
+      val newParams = retyped as TypedAST.Term[]
+      val remethods = host.findMethods(target, name, newParams)
+      if remethods.length > 0 { return items2(newParams, remethods) }
+      return items2(newParams, methods0)
+    }
+    if methods0.length == 1 && hasMalleable {
+      // `f(List[T])` / `f(Object)` with `Collections::emptyList()`, as `c.f(..)` does (#3307, #2841).
+      val only = methods0[0]
+      val retyped: TypedAST.Term[]? = host.retypeForOverloads(target, node, params0, context,
+        (ps: TypedAST.Term[], c: TypedAST.Method) -> {
+          if c === only {
+            false
+          } else {
+            val r = host.findMethods(target, name, ps)
+            r.length == 1 && r[0] === c
+          }
+        })
+      if retyped == null { return items2(params0, methods0) }
+      val newParams = retyped as TypedAST.Term[]
+      return items2(newParams, host.findMethods(target, name, newParams))
+    }
+    return items2(params0, methods0)
+  }
+
+  /** The eager arguments: null when they cannot be typed. `muted` gets whether errors were muted. */
+  def eagerArguments(node: AST.UnqualifiedMethodCall, context: LocalContext, hasMalleable: Boolean,
+                     muted: Boolean[]): TypedAST.Term[]? {
+    val mutedBefore = host.suppressedErrorCount()
+    val eager: TypedAST.Term[]? =
+      if hasMalleable { host.suppressed(() -> host.typedTerms(node, context)) } else { host.typedTerms(node, context) }
+    muted[0] = hasMalleable && eager != null && host.suppressedErrorCount() != mutedBefore
+    if eager != null || !hasMalleable { return eager }
+    val target = host.definition()
+    var recovered: TypedAST.Term[]? = host.resolveArgsAfterFailure(target, node, context, false)
+    if recovered == null {
+      val top: TypedAST.ClassType? = host.otherTopLevel()
+      if top != null {
+        recovered = host.resolveArgsAfterFailure(top as TypedAST.ClassType, node, context, true)
+      }
+    }
+    return recovered
+  }
+
+  def tryCopy(node: AST.UnqualifiedMethodCall, context: LocalContext): Object[]? {
+    val target = host.definition()
+    return host.tryRecordCopy(node, context, receiver(target, context), target,
+      (method: TypedAST.Method, finalParams: TypedAST.Term[]) -> rawUnqualifiedCall(target, method, finalParams, context))
+  }
+
+  public:
+  def this(host: UnqualifiedHost) {
+    this.host = host
+  }
+
+  def typeUnqualifiedMethodCall(node: AST.UnqualifiedMethodCall, context: LocalContext,
+                                expected: TypedAST.Type): TypedAST.Term {
+    // Inside a contract clause, `old(e)` is the value of `e` on entry (RFC #2557); a soft keyword.
+    if node.name() == "old" && host.args(node).length == 1 && host.contractScope(context) != null {
+      return typeOld(node, context)
+    }
+    if host.hasNamedArguments(node) {
+      return typeWithNamedArguments(node, context, expected)
+    }
+    // A closure with untyped parameters is typed once the overload is resolved (issue #232).
+    val indices: Object? = host.untypedClosureIndices(node)
+    if indices != null {
+      return typeWithClosures(node, context, expected, indices as Object)
+    }
+    val target = host.definition()
+    // Zero-arg record copy is a full clone: copy().
+    if node.name() == "copy" && host.args(node).length == 0 && !context.isStatic() {
+      val copied: Object[]? = tryCopy(node, context)
+      if copied != null { return lookupResult(copied as Object[]) }
+    }
+    val hasMalleable = host.hasMalleableArgs(node)
+    val muted = new Boolean[1]
+    val params0: TypedAST.Term[]? = eagerArguments(node, context, hasMalleable, muted)
+    val eagerMutedErrors = muted[0]
+    if params0 == null {
+      if hasMalleable { host.typedTerms(node, context) } // re-type unsuppressed to report the real error
+      return none()
+    }
+    val resolved = resolveOnCurrent(node, params0 as TypedAST.Term[], hasMalleable, context)
+    val params = resolved[0] as TypedAST.Term[]
+    val methods = resolved[1] as TypedAST.Method[]
+
+    // A method of the enclosing class comes before a same-named local (#3075).
+    val classRetry = methods.length == 0 && declaresCallee(node.name()) && host.hasClosureArgument(node)
+    if methods.length == 0 && !classRetry {
+      val local: Object[]? = localCallable(node, params, context, expected)
+      if local != null { return lookupResult(local as Object[]) }
+    }
+    if classRetry {
+      // A typed lambda types as FunctionN; retry bidirectionally so SAM conversion decides.
+      return typeWithClosures(node, context, expected, host.closureIndices(node))
+    }
+    if methods.length == 0 {
+      val imported: Object[]? = host.resolveStaticImport(node, params, expected, context)
+      if imported != null {
+        val term: TypedAST.Term? = (imported as Object[])[0] as TypedAST.Term?
+        if term == null { return none() }
+        val found = term as TypedAST.Term
+        checkRegexLiteral(node, found)
+        if eagerMutedErrors {
+          val callee: TypedAST.Method? = staticImportCallee(found)
+          if callee != null {
+            val m = callee as TypedAST.Method
+            if !m.isVararg() && m.arguments().length == host.args(node).length {
+              host.reportErrorsMutedInKeptArguments(node, m.arguments(), context)
+            }
+          }
+        }
+        return found
+      }
+      val callable: Object[]? = host.resolveCallableValue(node, params, context, expected)
+      if callable != null { return lookupResult(callable as Object[]) }
+      val topLevel: Object[]? = resolveTopLevelStaticCall(node, params, context, expected)
+      if topLevel != null { return lookupResult(topLevel as Object[]) }
+      return notFound(node, params, context)
+    }
+    if methods.length > 1 {
+      host.reportAmbiguousMethods(node, node.name(), methods, params)
+      return none()
+    }
+    val method = methods[0]
+    // An inherited private method cannot be called from here (#3012), unless a top-level
+    // function of the same name is in reach (#3160).
+    if !host.isMemberAccessible(method, target) {
+      val topLevel: Object[]? = resolveTopLevelStaticCall(node, params, context, expected)
+      if topLevel != null {
+        val term: TypedAST.Term? = (topLevel as Object[])[0] as TypedAST.Term?
+        if term != null { return term as TypedAST.Term }
+      }
+      reportNotAccessible(node, method, method.name(), target)
+      return none()
+    }
+    if !ensureInstanceAvailable(node, method, context) { return none() }
+    val built: TypedAST.Term? = host.buildCall(node, method, params, host.selfClassSubstitution(method), expected, context,
+      eagerMutedErrors, (finalParams: TypedAST.Term[]) -> rawUnqualifiedCall(target, method, finalParams, context))
+    return termSlot(built)
+  }
+
+  /**
+   * An unqualified call with a lambda of untyped parameters (issue #232), in the eager
+   * path's order: the current class (instance, then static), the top-level class, a local
+   * holding a function, the sole imported type (#2667), then the eager path's fallbacks.
+   */
+  def typeWithClosures(node: AST.UnqualifiedMethodCall, context: LocalContext, expected: TypedAST.Type,
+                       indices: Object): TypedAST.Term {
+    val target = host.definition()
+    val name = node.name()
+    if host.existsMethod(target, name, 1) && !context.isStatic() {
+      return termSlot(host.instanceCallWithClosures(node, name, true, receiver(target, context), target as Object as TypedAST.ObjectType,
+        context, expected, indices))
+    }
+    if host.existsMethod(target, name, 2) {
+      return termSlot(host.staticCallWithClosures(node, target, context, expected, indices, null))
+    }
+    val top: TypedAST.ClassType? = host.otherTopLevel()
+    if top != null && host.existsMethod(top as TypedAST.ClassType, name, 2) {
+      return termSlot(host.staticCallWithClosures(node, top as TypedAST.ClassType, context, expected, indices, null))
+    }
+    val local: Object[]? = localCallableWithClosures(node, context, expected, indices)
+    if local != null { return lookupResult(local as Object[]) }
+    val sole: Object[]? = host.soleImportedTypeFor(node, context, expected, indices)
+    if sole != null {
+      val found = sole as Object[]
+      if found.length == 1 { return none() }
+      return termSlot(host.staticCallWithClosures(node, found[0] as TypedAST.ClassType, context, expected, indices,
+        found[1] as TypedAST.Term[]))
+    }
+    // No target class holds a method of this name: the eager path's fallbacks.
+    val params0: TypedAST.Term[]? = host.typedTerms(node, context)
+    if params0 == null { return none() }
+    val params = params0 as TypedAST.Term[]
+    val localValue: Object[]? = localCallable(node, params, context, expected)
+    if localValue != null { return lookupResult(localValue as Object[]) }
+    val imported: Object[]? = host.resolveStaticImport(node, params, expected, context)
+    if imported != null {
+      val term: TypedAST.Term? = (imported as Object[])[0] as TypedAST.Term?
+      if term == null { return none() }
+      checkRegexLiteral(node, term as TypedAST.Term)
+      return term as TypedAST.Term
+    }
+    val callable: Object[]? = host.resolveCallableValue(node, params, context, expected)
+    if callable != null { return lookupResult(callable as Object[]) }
+    return notFound(node, params, context)
+  }
+
+  /** Named arguments, among the current class's methods; an inaccessible overload never wins (#3160). */
+  def typeWithNamedArguments(node: AST.UnqualifiedMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    val target = host.definition()
+    val name = node.name()
+    if name == "copy" && !context.isStatic() {
+      val copied: Object[]? = tryCopy(node, context)
+      if copied != null { return lookupResult(copied as Object[]) }
+    }
+    val allCandidates = host.methodsNamed(target, name)
+    if allCandidates.isEmpty() {
+      host.reportNoMethod(node, target, name)
+      return none()
+    }
+    val reachable = host.newMethodSet()
+    foreach m: TypedAST.Method in allCandidates {
+      if host.isMemberAccessible(m, target) { reachable.add(m) }
+    }
+    val candidates = if reachable.isEmpty() { allCandidates } else { reachable }
+    val pretyped = new IdentityHashMap[AST.Expression, TypedAST.Term]()
+    val selection: Object[]? = host.selectNamedArgumentMethod(candidates, node, context, pretyped)
+    if selection == null { return none() }
+    val chosen = selection as Object[]
+    val kind = chosen[0] as String
+    if kind == "none" {
+      val named: AST.NamedArgument? = host.unknownNamedArgument(candidates, node)
+      if named != null {
+        val arg = named as AST.NamedArgument
+        host.report(host.UNKNOWN_PARAMETER_NAME(), arg, items2(arg.name(), host.parameterNameCandidates(candidates)))
+      } else {
+        host.reportNoMethod(node, target, name)
+      }
+      return none()
+    }
+    if kind == "ambiguous" {
+      host.reportAmbiguousMethod(node, chosen[1] as TypedAST.Method, chosen[2] as TypedAST.Method, name)
+      return none()
+    }
+    val method = chosen[1] as TypedAST.Method
+    if !host.isMemberAccessible(method, target) {
+      reportNotAccessible(node, method, method.name(), target)
+      return none()
+    }
+    if !ensureInstanceAvailable(node, method, context) { return none() }
+    val params: TypedAST.Term[]? = host.processNamedArguments(node, method, context, pretyped)
+    if params == null { return none() }
+    val built: TypedAST.Term? = host.buildNamedCall(node, method, params as TypedAST.Term[], host.selfClassSubstitution(method),
+      expected, context, (finalParams: TypedAST.Term[]) -> rawUnqualifiedCall(target, method, finalParams, context))
+    return termSlot(built)
+  }
+}

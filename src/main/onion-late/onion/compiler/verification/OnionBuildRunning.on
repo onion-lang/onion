@@ -10,7 +10,7 @@ import {
   onion.compiler.NodeVisitor
   onion.compiler.OnionAstScans
   onion.compiler.rewrite.Glue
-  onion.compiler.toolbox.Message
+  onion.compiler.toolbox.MessageBundle
   onion.compiler.toolbox.Paths
 }
 
@@ -295,21 +295,21 @@ private:
       at[0] = parts.toString()
       at[1] = JLong::toString(seed)
       at[2] = JInteger::toString(samples)
-      shown = Message::apply("error.semantic.predicateReason.at", at)
+      shown = MessageBundle::apply("error.semantic.predicateReason.at", at)
     }
     try {
       val result = m.invoke(null, args) as JBoolean
       if result.booleanValue() { return null }
-      return Message::apply("error.semantic.predicateReason.false", shown as Object)
+      return MessageBundle::apply("error.semantic.predicateReason.false", shown as Object)
     } catch e: InvocationTargetException {
       val cause: Throwable = if e.getCause() != null { e.getCause() } else { e }
       val why = new Object[3]
       why[0] = cause.getClass().getSimpleName()
       why[1] = String::valueOf(cause.getMessage() as Object)
       why[2] = shown
-      return Message::apply("error.semantic.predicateReason.threw", why)
+      return MessageBundle::apply("error.semantic.predicateReason.threw", why)
     } catch t: Throwable {
-      return Message::apply("error.semantic.predicateReason.threwBare", t.getClass().getSimpleName() as Object, shown as Object)
+      return MessageBundle::apply("error.semantic.predicateReason.threwBare", t.getClass().getSimpleName() as Object, shown as Object)
     }
   }
 

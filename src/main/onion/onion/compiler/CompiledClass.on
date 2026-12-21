@@ -1,0 +1,9 @@
+module onion.compiler
+
+/** Bytecode produced by a compilation. In-memory runs may have a null output path. */
+record CompiledClass(className: String, outputPath: String, content: Byte[]) {
+public:
+  def getClassName(): String = className
+  def getOutputPath(): String = outputPath
+  def getContent(): Byte[] = content
+}

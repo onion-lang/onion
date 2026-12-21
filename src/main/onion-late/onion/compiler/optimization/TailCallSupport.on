@@ -8,8 +8,8 @@ import {
   onion.compiler.OnionTermScans
   onion.compiler.TypedAST
   onion.compiler.WarningCategory
-  onion.compiler.toolbox.Boxing
-  onion.compiler.toolbox.Message
+  onion.compiler.toolbox.OnionBoxingRules
+  onion.compiler.toolbox.MessageBundle
   onion.compiler.typing.ScalaInterop
   scala.jdk.javaapi.CollectionConverters
 }
@@ -51,10 +51,7 @@ public:
     method.setTcoLoopVars(seq(vars))
   }
 
-  static def boxedClassName(primitive: TypedAST.BasicType): String? {
-    val name = Boxing::boxedClassName(primitive)
-    return if name.isDefined() { name.get() } else { null }
-  }
+  static def boxedClassName(primitive: TypedAST.BasicType): String? = OnionBoxingRules::boxedClassName(primitive)
 
   /** Visit the current method only. A nested closure has its own local frame and return target. */
   static def nodes(body: TypedAST.StatementBlock): List[Object] {
@@ -63,7 +60,7 @@ public:
     return all
   }
 
-  static def message(key: String, args: List[Object]): String = Message::apply(key, args.toArray())
+  static def message(key: String, args: List[Object]): String = MessageBundle::apply(key, args.toArray())
   static def warning(file: String, location: Location, message: String): CompileWarning =
     new CompileWarning(file, location, WarningCategory::valueOf("IneffectiveTailRecursive"), message)
 

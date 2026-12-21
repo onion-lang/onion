@@ -62,7 +62,7 @@ class ClassReadingSpec extends AnyFunSpec {
 
   describe("class reading across independent class tables") {
     it("is the reading this build runs") {
-      assert(ClassReading.available != null, "onion.compiler.environment.OnionClassReading is not on the classpath")
+      assert(MemberTypes.reader.getClass == classOf[OnionClassReading], "onion.compiler.environment.OnionClassReading is not on the classpath")
     }
 
     it("finds runtime classes to compare") {
@@ -88,11 +88,11 @@ class ClassReadingSpec extends AnyFunSpec {
         "java.util.function.BiFunction", "onion.Result", "onion.Outcome")
       val onionViews = {
         val table = new ClassTable(classPath)
-        reflected.map(n => render(new ReflectionRefs.ReflectClassType(Class.forName(n), table)))
+        reflected.map(n => render(onion.compiler.ScalaAstInterop.reflectedClass(Class.forName(n), table)))
       }
       val secondViews = {
         val table = new ClassTable(classPath)
-        reflected.map(n => render(new ReflectionRefs.ReflectClassType(Class.forName(n), table)))
+        reflected.map(n => render(onion.compiler.ScalaAstInterop.reflectedClass(Class.forName(n), table)))
       }
       reflected.indices.foreach(i => assert(onionViews(i) == secondViews(i), reflected(i)))
     }

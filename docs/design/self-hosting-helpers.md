@@ -13,6 +13,12 @@ The small helpers the whole compiler calls, written in Onion after those in
 | The text of a compile-time profile (`--profile-compile`, `--verbose`) | `pipeline/CompileProfileReporter.on` | removed | (none) |
 | The tag a boundary derivation reads a record component by (`Int`, `String?`, `List[Nested]`) | `OnionComponentTags.on` | removed | (none) |
 
+Onion callers use `OnionTypeForms`, `OnionBoxingRules` and `OnionTypeConversions`
+directly. `ScalaToolbox` exposes the same operations to Scala typing hosts through
+`ToolboxParts` during bootstrap. `Classes.on` collects inherited interface methods
+in the compiler's method order. `MethodInvoker.on` resolves reflective calls by
+argument class and retains the cause when invocation fails.
+
 The assignment and closure scanners live with the tree under
 `src/main/onion/onion/compiler/`. Typing calls them directly. The assigned-name
 memo uses node identity and lives in the typing context. A parsed block can
@@ -32,11 +38,23 @@ Scala. The parser, the typing passes and the tools can use these directly.
 
 | Area | Early Onion source |
 |---|---|
+| Compiler options and contract modes | `CompilerConfig.on` |
+| Contract sample values, sample count and seed | `verification/SampleValues.on` |
 | File, string and reader-backed inputs | `InputSource.on`, `source/Sources.on` |
 | Source spans, diagnostic values and context | `Location.on`, `DiagnosticValues.on`, `diagnostics/Diagnostic.on` |
+| Phase diagnostics and failure types | `diagnostics/DiagnosticBag.on`, `exceptions/Exceptions.on` |
 | Error and warning codes, including `--Wno` aliases | `SemanticError.on`, `Warning.on` |
 | Warning collection and localized messages | `WarningReporter.on`, `toolbox/MessageBundle.on` |
 | Syntax error excerpts and expected tokens | `parser/SourceContext.on`, `parser/ExpectedTokenFormatter.on` |
+
+`CompilerConfig` keeps the five-argument constructor. For optional settings use
+`config.withWarningLevel(level)` or `config.withContracts(mode)`. Each call returns
+a new configuration and preserves other settings. `CompilerConfig.forEditor`
+disables contract execution so validation never runs a half-written predicate.
+
+`DiagnosticBag` returns a new snapshot on each addition. `DiagnosticRenderer.on`
+prints warnings before errors and delegates source excerpts and typed class dumps
+to `OnionDiagnosticText.on`. Both are late sources because they use the tree types.
 
 The semantic reporter needs the typed trees, so it is a late source.
 `OnionSemanticLog.on` owns the list, cap and duplicate filtering.

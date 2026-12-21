@@ -17,8 +17,8 @@ import {
   onion.compiler.SemanticError
   onion.compiler.TypedAST
   onion.compiler.Typing
-  onion.compiler.toolbox.Boxing
-  onion.compiler.toolbox.TypeFormatting
+  onion.compiler.toolbox.OnionBoxingRules
+  onion.compiler.toolbox.OnionTypeForms
   onion.compiler.typing.session.TypingBodyContext
   scala.jdk.javaapi.CollectionConverters
 }
@@ -1189,7 +1189,7 @@ public:
     return java.util.Collections::emptyList()
   }
   def closureArgs(c: AST.ClosureExpression): java.util.List[AST.Argument] = CollectionConverters::asJava(c.args())
-  def sourceForm(t: TypedAST.Type): String = TypeFormatting::sourceForm(t)
+  def sourceForm(t: TypedAST.Type): String = OnionTypeForms::sourceForm(t)
   def isByte(t: TypedAST.Type): Boolean = t === TypedAST.BasicType::BYTE()
   def ambiguousCallArguments(argTypes: TypedAST.Type[], firstVararg: Boolean, secondVararg: Boolean): Object =
     CallSupportGlue::ambiguousCallArguments(argTypes, firstVararg, secondVararg)
@@ -1284,7 +1284,7 @@ public:
   def classSubstitution(t: TypedAST.Type): Object = TypeSubstitution::classSubstitution(t)
   def substituteWithBound(t: TypedAST.Type, classSubst: Object): TypedAST.Type =
     TypingGlue::substitute(t, CallReachParts::subst(classSubst), TypingGlue::noSubst(), true)
-  def boxForSlot(term: TypedAST.Term, slot: TypedAST.Type): TypedAST.Term = Boxing::boxForSlot(typing.table_(), term, slot)
+  def boxForSlot(term: TypedAST.Term, slot: TypedAST.Type): TypedAST.Term = OnionBoxingRules::boxForSlot(typing.table_(), term, slot)
   def withCast(term: TypedAST.Term, t: TypedAST.Type): TypedAST.Term = TypeSubst::withCast(term, t)
   def withClassOnly(t: TypedAST.Type, target: TypedAST.Type): TypedAST.Type = TypeSubst::withClassOnly(t, target)
   def findMethods(target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method[] = target.findMethod(name, params)

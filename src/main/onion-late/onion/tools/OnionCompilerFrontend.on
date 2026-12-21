@@ -11,7 +11,7 @@ import {
   onion.compiler.CompiledClass
   onion.compiler.CompilerConfig
   onion.compiler.exceptions.ScriptException
-  onion.compiler.toolbox.Message
+  onion.compiler.toolbox.MessageBundle
   onion.tools.daemon.DaemonClient
   onion.tools.option.CommandLineParam
   onion.tools.option.CommandLineParser
@@ -210,7 +210,7 @@ private:
     var unreadable = false
     foreach file in files {
       if !Files::isReadable(Paths::get(file)) {
-        System::err.println(Message::apply("error.parsing.read_error", file))
+        System::err.println(MessageBundle::apply("error.parsing.read_error", file))
         unreadable = true
       }
     }

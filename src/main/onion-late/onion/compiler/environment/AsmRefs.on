@@ -1,0 +1,379 @@
+module onion.compiler.environment
+
+import {
+  java.util.ArrayList
+  java.util.Arrays
+  java.util.Collections
+  java.util.HashSet
+  java.util.List
+  java.util.Map
+  java.util.concurrent.ConcurrentHashMap
+  onion.compiler.AST
+  onion.compiler.ClassTable
+  onion.compiler.Modifier
+  onion.compiler.MultiTable
+  onion.compiler.toolbox.OnionTypeConversions
+  onion.compiler.OrderedTable
+  onion.compiler.TypedAST
+  onion.compiler.contracts.ContractClauses
+  onion.compiler.contracts.ContractText
+  onion.compiler.generics.Erasure
+  org.objectweb.asm.ClassReader
+  org.objectweb.asm.Opcodes
+  org.objectweb.asm.Type as AsmType
+  org.objectweb.asm.tree.ClassNode
+  org.objectweb.asm.tree.FieldNode
+  org.objectweb.asm.tree.MethodNode
+  scala.Option as SOption
+  scala.collection.immutable.List as SList
+  scala.collection.immutable.Seq as SSeq
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/** Source-level types from a class file. A usable OnionSignature takes precedence over a JVM Signature. */
+final class MemberTypes {
+public:
+  static val reader: OnionClassReading = new OnionClassReading()
+  static val defaultMarker: String = "$" + "default" + "$"
+  val args: TypedAST.Type[]
+  val result: TypedAST.Type
+  val parameters: TypedAST.TypeParameter[]
+
+  static def signatures(table: ClassTable, env: Map[String, TypedAST.TypeVariableType]): SignatureTypes =
+    reader.signatures(table, env, () -> table.rootClass())
+
+  def this(method: MethodNode, table: ClassTable, env: Map[String, TypedAST.TypeVariableType]) {
+    var info: Parsed? = null
+    if method.signature != null { info = signatures(table, env).parseMethod(method.signature, method.desc) }
+    this.parameters = if info == null { new TypedAST.TypeParameter[0] } else { info!!.typeParameters().clone() as TypedAST.TypeParameter[] }
+    val text: String? = reader.onionSignature(method.attrs)
+    var recorded: TypedAST.Type[]? = null
+    if text != null {
+      val scope = if info == null { env } else { info!!.env() }
+      recorded = reader.onionMethod(text, method.desc, table, scope)
+    }
+    if recorded != null {
+      val n = recorded!!.length - 1
+      this.args = Arrays::copyOf(recorded!!, n)
+      this.result = recorded!![n]
+    } else {
+      if info != null {
+        this.args = info!!.arguments()
+        this.result = info!!.returnType()
+      } else {
+        val raw = AsmType::getArgumentTypes(method.desc)
+        this.args = new TypedAST.Type[raw.length]
+        for var i = 0; i < raw.length; i++ { args[i] = OnionTypeConversions::fromAsm(table, raw[i]) }
+        this.result = OnionTypeConversions::fromAsm(table, AsmType::getReturnType(method.desc))
+      }
+      // Older compilers marked nullable parameters with an invisible annotation.
+      val nullable: Boolean[]? = reader.markedParameters(method, args.length, reader.nullableDescriptor())
+      if nullable != null {
+        for var i = 0; i < args.length; i++ {
+          if nullable[i] { args[i] = TypedAST.NullableType::of(args[i]) }
+        }
+      }
+    }
+  }
+
+  static def fieldType(field: FieldNode, table: ClassTable, env: Map[String, TypedAST.TypeVariableType]): TypedAST.Type {
+    val text: String? = reader.onionSignature(field.attrs)
+    if text != null {
+      val recorded: TypedAST.Type? = reader.onionField(text, field.desc, table, env)
+      if recorded != null { return recorded }
+    }
+    if field.signature != null { return signatures(table, env).parseField(field.signature, field.desc) }
+    return OnionTypeConversions::fromAsm(table, AsmType::getType(field.desc))
+  }
+
+  static def clauses(node: MethodNode, name: String): SList[AST.Expression] {
+    val expressions = new ArrayList[AST.Expression]()
+    foreach text in reader.contractTexts(node, name) {
+      val parsed = ContractText::read(text)
+      if parsed.isDefined() { expressions.add(parsed.get()) }
+    }
+    return CollectionConverters::asScala(expressions).toList()
+  }
+
+  /** Rebuild a type parameter's bounds from the compiler-supplied dictionary arguments. */
+  def dictionaryBounds(method: MethodNode): Boolean[]? {
+    val marks: Boolean[]? = reader.markedParameters(method, args.length, reader.dictionaryDescriptor())
+    if marks == null { return null }
+    var found = false
+    for var i = 0; i < args.length; i++ {
+      if marks[i] {
+        found = true
+        var dictionary = args[i]
+        if dictionary is TypedAST.NullableType { dictionary = (dictionary as TypedAST.NullableType).innerType() }
+        if dictionary is TypedAST.AppliedClassType {
+          val applied = dictionary as TypedAST.AppliedClassType
+          val types = applied.typeArguments()
+          if types.length == 1 && types[0] is TypedAST.TypeVariableType {
+            for var j = 0; j < parameters.length; j++ {
+              val p = parameters[j]
+              if p.name() == types[0].name() {
+                val bounds = new ArrayList[TypedAST.ClassType](CollectionConverters::asJava(p.constraints()))
+                bounds.add(applied.raw())
+                parameters[j] = new TypedAST.TypeParameter(p.name(), p.upperBound(), p.nullability(), CollectionConverters::asScala(bounds).toList())
+                break
+              }
+            }
+          }
+        }
+      }
+    }
+    return if found { marks } else { null }
+  }
+}
+
+final class AsmRefs {
+public:
+  class AsmMethodRef conforms ImportedMethod {
+    val node: MethodNode
+    val owner: TypedAST.ClassType
+    val types: MemberTypes
+    val fromOnion: Boolean
+    val dictionary: Boolean[]?
+    val metadata: AsmClassType?
+    var named: TypedAST.MethodArgument[]? = null
+    var clauses: ContractClauses? = null
+
+    /** Default methods take the exact erased prefix of the method being called. */
+    def defaultFor(index: Int, declared: List[TypedAST.Method]): TypedAST.Method? {
+      val tag = node.name + MemberTypes::defaultMarker + (index + 1) + "$"
+      foreach candidate in declared {
+        if candidate.name().startsWith(tag) && candidate.argumentCount() == index {
+          var same = true
+          for var i = 0; i < index; i++ {
+            if Erasure::asmType(candidate.argumentTypeAt(i)).getDescriptor() != Erasure::asmType(types.args[i]).getDescriptor() {
+              same = false
+              break
+            }
+          }
+          if same { return candidate }
+        }
+      }
+      return null
+    }
+
+    def buildArguments(): TypedAST.MethodArgument[] {
+      val result = new TypedAST.MethodArgument[types.args.length]
+      val defaults = new ArrayList[TypedAST.Method]()
+      if fromOnion && dictionary == null && result.length > 0 && node.name != "<clinit>" &&
+          !node.name.contains(MemberTypes::defaultMarker) {
+        val prefix = node.name + MemberTypes::defaultMarker
+        foreach candidate in CollectionConverters::asJava(owner.methods()) {
+          if candidate.name().startsWith(prefix) { defaults.add(candidate) }
+        }
+      }
+      val names: String[]? = if fromOnion && metadata != null { metadata!!.namesOf(node) } else { null }
+      for var i = 0; i < types.args.length; i++ {
+        val t = types.args[i]
+        var value: SOption[TypedAST.Term] = SOption::empty()
+        if dictionary != null {
+          if dictionary!![i] { value = new scala.Some(new TypedAST.NullValue(null) as TypedAST.Term) }
+        } else if !defaults.isEmpty() {
+          val helper: TypedAST.Method? = defaultFor(i, defaults)
+          if helper != null { value = new scala.Some(new TypedAST.DefaultArgument(null, t, helper, i) as TypedAST.Term) }
+        }
+        val name = if names != null && names.length == result.length { names[i] } else { "arg" + i }
+        result[i] = new TypedAST.MethodArgument(name, t, value)
+      }
+      return result
+    }
+
+  public:
+    def this(method: MethodNode, owner: TypedAST.ClassType, table: ClassTable,
+             scope: Map[String, TypedAST.TypeVariableType], fromOnion: Boolean, metadata: AsmClassType?) {
+      this.node = method
+      this.owner = owner
+      this.types = new MemberTypes(method, table, scope)
+      this.fromOnion = fromOnion
+      this.dictionary = types.dictionaryBounds(method)
+      this.metadata = metadata
+    }
+
+    synchronized def contract(): ContractClauses {
+      if clauses == null {
+        clauses = new ContractClauses(MemberTypes::clauses(node, "requires"), MemberTypes::clauses(node, "ensures"),
+          CollectionConverters::asScala(MemberTypes::reader.contractTexts(node, "params")).toList())
+      }
+      return clauses!!
+    }
+
+    def affiliation(): TypedAST.ClassType = owner
+    override def isJavaOrigin(): Boolean = !fromOnion
+    def modifier(): Int = MemberTypes::reader.modifiers(node.access)
+    def name(): String = node.name
+    override def isVararg(): Boolean = (node.access & Opcodes::ACC_VARARGS) != 0
+    override def typeParameters(): TypedAST.TypeParameter[] = types.parameters
+    override synchronized def argumentsWithDefaults(): TypedAST.MethodArgument[] {
+      if named == null { named = buildArguments() }
+      return named!!
+    }
+    def arguments(): TypedAST.Type[] = types.args.clone() as TypedAST.Type[]
+    override def argumentCount(): Int = types.args.length
+    override def argumentTypeAt(index: Int): TypedAST.Type = types.args[index]
+    def returnType(): TypedAST.Type = types.result
+    def underlying(): MethodNode = node
+  }
+
+  class AsmFieldRef(val node: FieldNode, val owner: TypedAST.ClassType, val fieldType: TypedAST.Type) conforms TypedAST.FieldRef {
+  public:
+    def affiliation(): TypedAST.ClassType = owner
+    def modifier(): Int = MemberTypes::reader.modifiers(node.access)
+    def name(): String = node.name
+    def `type`(): TypedAST.Type = fieldType
+    def underlying(): FieldNode = node
+  }
+
+  class AsmConstructorRef(val node: MethodNode, val owner: TypedAST.ClassType, val types: MemberTypes) conforms TypedAST.ConstructorRef {
+  public:
+    def affiliation(): TypedAST.ClassType = owner
+    def modifier(): Int = MemberTypes::reader.modifiers(node.access)
+    def name(): String = "<init>"
+    override def isVararg(): Boolean = (node.access & Opcodes::ACC_VARARGS) != 0
+    override def typeParameters(): TypedAST.TypeParameter[] = types.parameters
+    def getArgs(): TypedAST.Type[] = types.args.clone() as TypedAST.Type[]
+    def underlying(): MethodNode = node
+  }
+
+  /** Load class information only on demand. Resolving a signature can load this same class again. */
+  class AsmClassType extends TypedAST.AbstractClassType {
+    val bytes: Byte[]
+    val table: ClassTable
+    val node: ClassNode
+    val fromOnion: Boolean
+    val className: String
+    var names: Map[String, String[]]? = null
+    var classInfo: Parsed? = null
+    var methodsByName: MultiTable[TypedAST.Method]? = null
+    var allMethods: SSeq[TypedAST.Method]? = null
+    var fieldsByName: OrderedTable[TypedAST.FieldRef]? = null
+    var ctors: TypedAST.ConstructorRef[]? = null
+    var permitted: SSeq[String]? = null
+    var members: SSeq[String]? = null
+    val byName: ConcurrentHashMap[String, TypedAST.Method[]] = new ConcurrentHashMap[String, TypedAST.Method[]]()
+
+    def root(): TypedAST.ClassType = if node.name == "java/lang/Object" { this } else { table.rootClass() }
+
+    synchronized def info(): Parsed {
+      if classInfo == null {
+        if node.signature != null {
+          val empty: Map[String, TypedAST.TypeVariableType] = Collections::emptyMap()
+          val mapper = MemberTypes::reader.signatures(table, empty, () -> root())
+          classInfo = mapper.parseClass(node.signature, node.superName, node.interfaces)
+        } else {
+          val parsed = new Parsed()
+          if node.superName != null { parsed.superType = table.loadOrNull(node.superName.replace('/', '.')) }
+          foreach n in node.interfaces { parsed.interfaceList.add(table.loadOrNull((n as String).replace('/', '.'))) }
+          classInfo = parsed
+        }
+      }
+      return classInfo!!
+    }
+
+    synchronized def methodsTable(): MultiTable[TypedAST.Method] {
+      if methodsByName == null {
+        val result = new MultiTable[TypedAST.Method]()
+        val all = new ArrayList[MethodNode]()
+        foreach item in node.methods {
+          val m = item as MethodNode
+          if m.name != "<init>" { all.add(m) }
+        }
+        val shadowed = new HashSet[MethodNode]()
+        foreach m in all {
+          if MemberTypes::reader.isShadowedBridge(m, all) { shadowed.add(m) }
+        }
+        val visibility: java.util.Set[String] = if shadowed.isEmpty() { Collections::emptySet() } else {
+          MemberTypes::reader.visibilityBridges(bytes, node.name)
+        }
+        foreach m in all {
+          if !shadowed.contains(m) || visibility.contains(m.name + m.desc) {
+            result.add(new AsmMethodRef(m, this, table, info().env(), fromOnion, this))
+          }
+        }
+        methodsByName = result
+      }
+      return methodsByName!!
+    }
+
+    synchronized def fieldsTable(): OrderedTable[TypedAST.FieldRef] {
+      if fieldsByName == null {
+        val result = new OrderedTable[TypedAST.FieldRef]()
+        foreach item in node.fields {
+          val f = item as FieldNode
+          result.add(new AsmFieldRef(f, this, MemberTypes::fieldType(f, table, info().env())))
+        }
+        fieldsByName = result
+      }
+      return fieldsByName!!
+    }
+
+  public:
+    def this(bytes: Byte[], table: ClassTable) {
+      this.bytes = bytes
+      this.table = table
+      this.node = new ClassNode()
+      new ClassReader(bytes).accept(node, MemberTypes::reader.attributePrototypes(),
+        ClassReader::SKIP_CODE | ClassReader::SKIP_DEBUG | ClassReader::SKIP_FRAMES)
+      this.fromOnion = MemberTypes::reader.onionCompiled(bytes)
+      this.className = node.name.replace('/', '.')
+    }
+
+    synchronized def namesOf(m: MethodNode): String[]? {
+      if names == null { names = MemberTypes::reader.parameterNames(bytes) }
+      return names!!.get(m.name + m.desc)
+    }
+
+    def name(): String = className
+    def isInterface(): Boolean = (node.access & Opcodes::ACC_INTERFACE) != 0
+    def modifier(): Int {
+      val visible = if (node.access & Opcodes::ACC_PUBLIC) == 0 { Modifier::INTERNAL } else { 0 }
+      return MemberTypes::reader.modifiers(node.access) | visible
+    }
+    def superClass(): TypedAST.ClassType = info().superClass()
+    def interfaces(): SSeq[TypedAST.ClassType] = CollectionConverters::asScala(info().interfaces()).toList()
+    override def typeParameters(): TypedAST.TypeParameter[] = info().typeParameters().clone() as TypedAST.TypeParameter[]
+
+    synchronized def methods(): SSeq[TypedAST.Method] {
+      if allMethods == null { allMethods = CollectionConverters::asScala(methodsTable().values()).toList() }
+      return allMethods!!
+    }
+
+    def methods(name: String): TypedAST.Method[] {
+      val cached: TypedAST.Method[]? = byName.get(name)
+      if cached != null { return cached }
+      val fresh = methodsTable().get(name).toArray(new TypedAST.Method[0])
+      val winner: TypedAST.Method[]? = byName.putIfAbsent(name, fresh)
+      return if winner == null { fresh } else { winner }
+    }
+
+    def fields(): TypedAST.FieldRef[] = fieldsTable().values().toArray(new TypedAST.FieldRef[0])
+    def field(name: String): TypedAST.FieldRef = fieldsTable().getOrNull(name) as TypedAST.FieldRef
+
+    synchronized def constructors(): TypedAST.ConstructorRef[] {
+      if ctors == null {
+        val result = new ArrayList[TypedAST.ConstructorRef]()
+        foreach item in node.methods {
+          val m = item as MethodNode
+          if m.name == "<init>" { result.add(new AsmConstructorRef(m, this, new MemberTypes(m, table, info().env()))) }
+        }
+        ctors = result.toArray(new TypedAST.ConstructorRef[0])
+      }
+      return ctors!!.clone() as TypedAST.ConstructorRef[]
+    }
+
+    override synchronized def javaPermittedSubclassNames(): SSeq[String] {
+      if permitted == null {
+        permitted = CollectionConverters::asScala(MemberTypes::reader.permittedSubclassNames(node)).toList()
+      }
+      return permitted!!
+    }
+
+    override synchronized def memberClassNames(): SSeq[String] {
+      if members == null { members = CollectionConverters::asScala(MemberTypes::reader.memberClassNames(node)).toList() }
+      return members!!
+    }
+  }
+}

@@ -23,7 +23,7 @@ import {
   onion.compiler.pipeline.CompileProfileFormat
   onion.compiler.pipeline.CompileProfileReporter
   onion.compiler.pipeline.CompileProfileSettings
-  onion.compiler.toolbox.Message
+  onion.compiler.toolbox.MessageBundle
   onion.compiler.toolbox.Systems
   onion.compiler.verification.ArgGenerator
   onion.tools.option.CommandLineParam
@@ -112,8 +112,8 @@ public:
 
   /** Reports the invalid and value-less options of a failed parse, one line each. */
   static def printFailure(failure: ParseFailure): void {
-    foreach opt in failure.invalidOptions() { printError(Message::apply("error.command.invalidArgument", opt.value())) }
-    foreach opt in failure.lackedOptions() { printError(Message::apply("error.command.noArgument", opt.value())) }
+    foreach opt in failure.invalidOptions() { printError(MessageBundle::apply("error.command.invalidArgument", opt.value())) }
+    foreach opt in failure.lackedOptions() { printError(MessageBundle::apply("error.command.noArgument", opt.value())) }
   }
 
   /** The value of a valued option, or null when it is absent or has none. */
@@ -283,7 +283,7 @@ public:
       "".getBytes(encoding)
       return encoding
     } catch e: UnsupportedEncodingException {
-      printError(Message::apply("error.command.invalidEncoding", ENCODING))
+      printError(MessageBundle::apply("error.command.invalidEncoding", ENCODING))
       return null
     }
   }
@@ -298,40 +298,40 @@ public:
       n = 0
     }
     if n > 0 { return n }
-    printError(Message::apply("error.command.requireNaturalNumber", MAX_ERROR))
+    printError(MessageBundle::apply("error.command.requireNaturalNumber", MAX_ERROR))
     return null
   }
 
   static def parseWarningLevel(param: CommandLineParam?): WarningLevel? {
     if param == null { return WarningLevel::valueOf("On") }
     if !(param is ValuedParam) {
-      printError(Message::apply("error.command.noArgument", WARN_LEVEL))
+      printError(MessageBundle::apply("error.command.noArgument", WARN_LEVEL))
       return null
     }
     val value = (param as ValuedParam).value().toLowerCase()
     if value == "off" { return WarningLevel::valueOf("Off") }
     if value == "on" { return WarningLevel::valueOf("On") }
     if value == "error" { return WarningLevel::valueOf("Error") }
-    printError(Message::apply("error.command.invalidArgument", WARN_LEVEL))
+    printError(MessageBundle::apply("error.command.invalidArgument", WARN_LEVEL))
     return null
   }
 
   static def parseContractMode(param: CommandLineParam?): ContractMode? {
     if param == null { return ContractMode::valueOf("Check") }
     if !(param is ValuedParam) {
-      printError(Message::apply("error.command.noArgument", CONTRACTS))
+      printError(MessageBundle::apply("error.command.noArgument", CONTRACTS))
       return null
     }
     val value = (param as ValuedParam).value()
     val parsed = ContractMode::fromName(value)
     if !parsed.isDefined() {
-      printError(Message::apply("error.command.contractsInvalidMode", CONTRACTS, value))
+      printError(MessageBundle::apply("error.command.contractsInvalidMode", CONTRACTS, value))
       return null
     }
     val mode: ContractMode = parsed.get()
     if ContractMode::isAvailable(mode) { return mode }
     // runtime and verify are reserved names: refuse them rather than accept a mode that checks nothing.
-    printError(Message::apply("error.command.contractsModeNotBuilt", CONTRACTS, ContractMode::flagName(mode)))
+    printError(MessageBundle::apply("error.command.contractsModeNotBuilt", CONTRACTS, ContractMode::flagName(mode)))
     return null
   }
 
@@ -339,7 +339,7 @@ public:
     val categories = new HashSet[WarningCategory]()
     if param == null { return categories }
     if !(param is ValuedParam) {
-      printError(Message::apply("error.command.noArgument", SUPPRESS_WARNINGS))
+      printError(MessageBundle::apply("error.command.noArgument", SUPPRESS_WARNINGS))
       return null
     }
     foreach token in (param as ValuedParam).value().split(",") {
@@ -347,7 +347,7 @@ public:
       if !name.isEmpty() {
         val category = WarningCategory::fromString(name)
         if !category.isDefined() {
-          printError(Message::apply("error.command.invalidArgument", SUPPRESS_WARNINGS))
+          printError(MessageBundle::apply("error.command.invalidArgument", SUPPRESS_WARNINGS))
           return null
         }
         categories.add(category.get())

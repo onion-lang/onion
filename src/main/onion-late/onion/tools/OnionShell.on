@@ -17,7 +17,7 @@ import {
   onion.compiler.diagnostics.DiagnosticRenderer
   onion.compiler.exceptions.ScriptException
   onion.compiler.pipeline.CompilationResult
-  onion.compiler.toolbox.Message
+  onion.compiler.toolbox.MessageBundle
   onion.tools.format.FormatCommand
   onion.tools.migrate.MigrateCommand
   onion.tools.project.ProjectCommands
@@ -93,8 +93,7 @@ public:
     val thread = Thread::currentThread()
     val previous: ClassLoader? = thread.getContextClassLoader()
     try {
-      val loader = new OnionClassLoader(classLoader, CollectionConverters::asScala(classpath).toSeq(),
-        CollectionConverters::asScala(classes).toSeq())
+      val loader = new OnionClassLoader(classLoader, classpath, classes)
       thread.setContextClassLoader(loader)
       val search = ScriptEntryPoint::find(loader, names)
       val method = search.method()
@@ -104,9 +103,9 @@ public:
       }
       val nonPublic: String? = search.nonPublicClass()
       if nonPublic != null {
-        System::err.println(Message::apply("error.command.noEntryPoint.notPublic", nonPublic!!))
+        System::err.println(MessageBundle::apply("error.command.noEntryPoint.notPublic", nonPublic!!))
       } else {
-        System::err.println(Message::apply("error.command.noEntryPoint", String::join(", ", names)))
+        System::err.println(MessageBundle::apply("error.command.noEntryPoint", String::join(", ", names)))
       }
       return failure()
     } catch e: ClassNotFoundException {
@@ -179,7 +178,7 @@ public:
     if args.length == 0 {
       err.print(OnionCliArguments::usage())
       err.println()
-      err.println(Message::apply("cli.firstStep"))
+      err.println(MessageBundle::apply("cli.firstStep"))
       return 2
     }
     val command = args[0]

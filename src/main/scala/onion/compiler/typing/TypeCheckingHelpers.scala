@@ -21,9 +21,12 @@ private[typing] object TypeCheckingHelpers {
     case AST.ParameterizedType(c, ps) => writtenForm(c) + ps.asScala.map(writtenForm).mkString("[", ", ", "]")
     case AST.ArrayType(c) => writtenForm(c) + "[]"
     case AST.NullableType(i) => writtenForm(i) + "?"
-    case AST.FunctionType(List(p @ (_: AST.PrimitiveType | _: AST.ReferenceType)), r) =>
-      writtenForm(p) + " -> " + writtenForm(r)
-    case AST.FunctionType(ps, r) => ps.asScala.map(writtenForm).mkString("(", ", ", ")") + " -> " + writtenForm(r)
+    case f: AST.FunctionType =>
+      val ps = f.paramsList
+      val args = if ps.size == 1 && (ps.get(0).isInstanceOf[AST.PrimitiveType] || ps.get(0).isInstanceOf[AST.ReferenceType])
+        then writtenForm(ps.get(0))
+        else ps.asScala.map(writtenForm).mkString("(", ", ", ")")
+      args + " -> " + writtenForm(f.result)
     case other => other.toString
   }
 

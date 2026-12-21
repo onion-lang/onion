@@ -5,12 +5,12 @@
  *                                                                *
  * This software is distributed under the modified BSD License.   *
  * ************************************************************** */
-package onion.compiler
+module onion.compiler
 
 /**
  * Semantic Error Codes for the Onion Compiler
  *
- * This object defines all semantic error types that can be reported during
+ * This enum defines all semantic error types that can be reported during
  * type checking. Each error has a unique code (E0000-E0119) for identification
  * and i18n message lookup.
  *
@@ -108,98 +108,87 @@ package onion.compiler
  * `errorMessage_ja.properties` (Japanese). The message key format is:
  * `error.semantic.<errorName>` (e.g., `error.semantic.incompatibleType`).
  *
- * == Usage ==
- *
- * {{{
- * import onion.compiler.SemanticError._
- *
- * // Report a type error
- * reporter.report(INCOMPATIBLE_TYPE, location, expectedType, actualType)
- * }}}
- *
- * @see [[SemanticErrorReporter]] for error reporting
- * @see [[CompileError]] for error representation
  */
-object SemanticError {
-  case object INCOMPATIBLE_TYPE extends SemanticError(0)
-  case object INCOMPATIBLE_OPERAND_TYPE extends SemanticError(1)
-  case object VARIABLE_NOT_FOUND extends SemanticError(2)
-  case object CLASS_NOT_FOUND extends SemanticError(3)
-  case object FIELD_NOT_FOUND extends SemanticError(4)
-  case object METHOD_NOT_FOUND extends SemanticError(5)
-  case object AMBIGUOUS_METHOD extends SemanticError(6)
-  case object DUPLICATE_LOCAL_VARIABLE extends SemanticError(7)
-  case object DUPLICATE_CLASS extends SemanticError(8)
-  case object DUPLICATE_FIELD extends SemanticError(9)
-  case object DUPLICATE_METHOD extends SemanticError(10)
-  case object DUPLICATE_GLOBAL_VARIABLE extends SemanticError(11)
-  case object DUPLICATE_FUNCTION extends SemanticError(12)
-  case object METHOD_NOT_ACCESSIBLE extends SemanticError(13)
-  case object FIELD_NOT_ACCESSIBLE extends SemanticError(14)
-  case object CLASS_NOT_ACCESSIBLE extends SemanticError(15)
-  case object CYCLIC_INHERITANCE extends SemanticError(16)
-  case object ILLEGAL_INHERITANCE extends SemanticError(18)
-  case object ILLEGAL_METHOD_CALL extends SemanticError(19)
-  case object CANNOT_RETURN_VALUE extends SemanticError(20)
-  case object CONSTRUCTOR_NOT_FOUND extends SemanticError(21)
-  case object AMBIGUOUS_CONSTRUCTOR extends SemanticError(22)
-  case object INTERFACE_REQUIRED extends SemanticError(23)
-  case object DUPLICATE_CONSTRUCTOR extends SemanticError(25)
-  case object DUPLICATE_GENERATED_METHOD extends SemanticError(26)
-  case object IS_NOT_BOXABLE_TYPE extends SemanticError(27)
-  case object LVALUE_REQUIRED extends SemanticError(28)
-  case object DUPLICATE_TYPE_PARAMETER extends SemanticError(29)
-  case object TYPE_NOT_GENERIC extends SemanticError(30)
-  case object TYPE_ARGUMENT_ARITY_MISMATCH extends SemanticError(31)
-  case object TYPE_ARGUMENT_MUST_BE_REFERENCE extends SemanticError(32)
-  case object METHOD_NOT_GENERIC extends SemanticError(33)
-  case object METHOD_TYPE_ARGUMENT_ARITY_MISMATCH extends SemanticError(34)
-  case object ERASURE_SIGNATURE_COLLISION extends SemanticError(35)
-  case object CANNOT_ASSIGN_TO_VAL extends SemanticError(36)
-  case object UNIMPLEMENTED_ABSTRACT_METHOD extends SemanticError(37)
-  case object ABSTRACT_CLASS_INSTANTIATION extends SemanticError(38)
-  case object FINAL_METHOD_OVERRIDE extends SemanticError(39)
-  case object CANNOT_CALL_METHOD_ON_PRIMITIVE extends SemanticError(40)
-  case object INVALID_METHOD_CALL_TARGET extends SemanticError(41)
-  case object NON_EXHAUSTIVE_PATTERN_MATCH extends SemanticError(42)
-  case object UNKNOWN_PARAMETER_NAME extends SemanticError(43)
-  case object DUPLICATE_ARGUMENT extends SemanticError(44)
-  case object POSITIONAL_AFTER_NAMED extends SemanticError(45)
-  case object WRONG_BINDING_COUNT extends SemanticError(46)
-  case object NOT_A_RECORD_TYPE extends SemanticError(47)
-  case object BREAK_OUTSIDE_LOOP extends SemanticError(48)
-  case object CONTINUE_OUTSIDE_LOOP extends SemanticError(49)
-  case object CURRENT_INSTANCE_NOT_AVAILABLE extends SemanticError(50)
-  case object RETURN_TYPE_REQUIRED extends SemanticError(51)
-  case object LAMBDA_PARAM_TYPE_REQUIRED extends SemanticError(52)
-  case object CYCLIC_TYPE_ALIAS extends SemanticError(53)
-  case object DUPLICATE_TYPE_ALIAS extends SemanticError(54)
-  case object FUNCTION_BODY_REQUIRED extends SemanticError(55)
-  case object TYPE_PARAMETER_MAY_BE_NULL extends SemanticError(57)
-  case object LABEL_NOT_FOUND extends SemanticError(58)
-  case object REGEX_PATTERN_INVALID extends SemanticError(59)
-  case object REGEX_GROUP_MISMATCH extends SemanticError(60)
-  case object RECORD_FROM_COMPONENT_UNSUPPORTED extends SemanticError(61)
-  case object RECORD_DERIVE_COMPONENT_UNSUPPORTED extends SemanticError(62)
-  case object RECORD_DERIVE_UNKNOWN_MARKER extends SemanticError(63)
-  case object RAW_TYPE_NOT_ALLOWED extends SemanticError(66)
-  case object MISSING_RETURN extends SemanticError(67)
-  case object OVERRIDE_TARGET_NOT_FOUND extends SemanticError(68)
-  case object VAL_REQUIRES_INITIALIZER extends SemanticError(69)
-  case object NULLABLE_MEMBER_ACCESS extends SemanticError(70)
-  case object STATIC_CALL_ON_INSTANCE extends SemanticError(71)
-  case object ABSTRACT_METHOD_WITH_BODY extends SemanticError(72)
-  case object MAP_NOT_DIRECTLY_ITERABLE extends SemanticError(73)
-  case object SHAPE_FORMAT_UNKNOWN extends SemanticError(76)
-  case object TOOL_UNDECLARED_EFFECT extends SemanticError(77)
-  case object TOOL_UNUSED_CAPABILITY extends SemanticError(78)
-  case object TOOL_BAD_CAPABILITY extends SemanticError(79)
-  case object TOOL_PARAMETER_NOT_CLI_CONVERTIBLE extends SemanticError(81)
-  case object DUPLICATE_TOOL_NAME extends SemanticError(82)
-  case object UNREACHABLE_CATCH_CLAUSE extends SemanticError(83)
-  case object DUPLICATE_EXTENSION_METHOD extends SemanticError(84)
-  case object STATIC_METHOD_WITHOUT_BODY extends SemanticError(85)
-  case object DUPLICATE_RECORD_COMPONENT extends SemanticError(86)
+enum SemanticError(code: Int) {
+  INCOMPATIBLE_TYPE(0),
+  INCOMPATIBLE_OPERAND_TYPE(1),
+  VARIABLE_NOT_FOUND(2),
+  CLASS_NOT_FOUND(3),
+  FIELD_NOT_FOUND(4),
+  METHOD_NOT_FOUND(5),
+  AMBIGUOUS_METHOD(6),
+  DUPLICATE_LOCAL_VARIABLE(7),
+  DUPLICATE_CLASS(8),
+  DUPLICATE_FIELD(9),
+  DUPLICATE_METHOD(10),
+  DUPLICATE_GLOBAL_VARIABLE(11),
+  DUPLICATE_FUNCTION(12),
+  METHOD_NOT_ACCESSIBLE(13),
+  FIELD_NOT_ACCESSIBLE(14),
+  CLASS_NOT_ACCESSIBLE(15),
+  CYCLIC_INHERITANCE(16),
+  ILLEGAL_INHERITANCE(18),
+  ILLEGAL_METHOD_CALL(19),
+  CANNOT_RETURN_VALUE(20),
+  CONSTRUCTOR_NOT_FOUND(21),
+  AMBIGUOUS_CONSTRUCTOR(22),
+  INTERFACE_REQUIRED(23),
+  DUPLICATE_CONSTRUCTOR(25),
+  DUPLICATE_GENERATED_METHOD(26),
+  IS_NOT_BOXABLE_TYPE(27),
+  LVALUE_REQUIRED(28),
+  DUPLICATE_TYPE_PARAMETER(29),
+  TYPE_NOT_GENERIC(30),
+  TYPE_ARGUMENT_ARITY_MISMATCH(31),
+  TYPE_ARGUMENT_MUST_BE_REFERENCE(32),
+  METHOD_NOT_GENERIC(33),
+  METHOD_TYPE_ARGUMENT_ARITY_MISMATCH(34),
+  ERASURE_SIGNATURE_COLLISION(35),
+  CANNOT_ASSIGN_TO_VAL(36),
+  UNIMPLEMENTED_ABSTRACT_METHOD(37),
+  ABSTRACT_CLASS_INSTANTIATION(38),
+  FINAL_METHOD_OVERRIDE(39),
+  CANNOT_CALL_METHOD_ON_PRIMITIVE(40),
+  INVALID_METHOD_CALL_TARGET(41),
+  NON_EXHAUSTIVE_PATTERN_MATCH(42),
+  UNKNOWN_PARAMETER_NAME(43),
+  DUPLICATE_ARGUMENT(44),
+  POSITIONAL_AFTER_NAMED(45),
+  WRONG_BINDING_COUNT(46),
+  NOT_A_RECORD_TYPE(47),
+  BREAK_OUTSIDE_LOOP(48),
+  CONTINUE_OUTSIDE_LOOP(49),
+  CURRENT_INSTANCE_NOT_AVAILABLE(50),
+  RETURN_TYPE_REQUIRED(51),
+  LAMBDA_PARAM_TYPE_REQUIRED(52),
+  CYCLIC_TYPE_ALIAS(53),
+  DUPLICATE_TYPE_ALIAS(54),
+  FUNCTION_BODY_REQUIRED(55),
+  TYPE_PARAMETER_MAY_BE_NULL(57),
+  LABEL_NOT_FOUND(58),
+  REGEX_PATTERN_INVALID(59),
+  REGEX_GROUP_MISMATCH(60),
+  RECORD_FROM_COMPONENT_UNSUPPORTED(61),
+  RECORD_DERIVE_COMPONENT_UNSUPPORTED(62),
+  RECORD_DERIVE_UNKNOWN_MARKER(63),
+  RAW_TYPE_NOT_ALLOWED(66),
+  MISSING_RETURN(67),
+  OVERRIDE_TARGET_NOT_FOUND(68),
+  VAL_REQUIRES_INITIALIZER(69),
+  NULLABLE_MEMBER_ACCESS(70),
+  STATIC_CALL_ON_INSTANCE(71),
+  ABSTRACT_METHOD_WITH_BODY(72),
+  MAP_NOT_DIRECTLY_ITERABLE(73),
+  SHAPE_FORMAT_UNKNOWN(76),
+  TOOL_UNDECLARED_EFFECT(77),
+  TOOL_UNUSED_CAPABILITY(78),
+  TOOL_BAD_CAPABILITY(79),
+  TOOL_PARAMETER_NOT_CLI_CONVERTIBLE(81),
+  DUPLICATE_TOOL_NAME(82),
+  UNREACHABLE_CATCH_CLAUSE(83),
+  DUPLICATE_EXTENSION_METHOD(84),
+  STATIC_METHOD_WITHOUT_BODY(85),
+  DUPLICATE_RECORD_COMPONENT(86),
   /**
    * A `def this` in a class that has a primary constructor does not delegate to it. The
    * primary owns the superclass call and the `val`/`var` parameter fields; a secondary
@@ -207,16 +196,16 @@ object SemanticError {
    * with the wrong constructor -- `class P(val x: Int) { def this { } }` used to compile
    * and give `new P().x == 0`.
    */
-  case object SECONDARY_CONSTRUCTOR_MUST_DELEGATE extends SemanticError(87)
+  SECONDARY_CONSTRUCTOR_MUST_DELEGATE(87),
   /** `def this(a) : this(b)` and `def this(b) : this(a)` -- a StackOverflowError at `new`. */
-  case object CONSTRUCTOR_DELEGATION_CYCLE extends SemanticError(88)
+  CONSTRUCTOR_DELEGATION_CYCLE(88),
   /**
    * `def this` inside a record or enum body. Both have a canonical constructor and no
    * meaning for a user-written one; the body pass never typed it, and codegen then
    * emitted the record's synthetic parameter-to-field stores against a constructor with
    * the wrong arity -- a compiler crash, not a diagnostic.
    */
-  case object CONSTRUCTOR_IN_RECORD_OR_ENUM extends SemanticError(89)
+  CONSTRUCTOR_IN_RECORD_OR_ENUM(89),
   /**
    * `this` -- explicitly, or through a bare field name -- inside the argument list of a
    * `: this(...)` delegation or an `extends B(...)` super call. The object does not exist
@@ -225,7 +214,7 @@ object SemanticError {
    * an internal error. Java's "cannot reference x before supertype constructor has been
    * called" is the same rule.
    */
-  case object THIS_BEFORE_CONSTRUCTOR_DELEGATION extends SemanticError(90)
+  THIS_BEFORE_CONSTRUCTOR_DELEGATION(90),
   /**
    * A bare capitalized name that resolves to a real class, used where a value is
    * expected (typically as the target of `.member`) -- the mirror image of
@@ -234,7 +223,7 @@ object SemanticError {
    * local-variable/field lookup and is reported as the generic VARIABLE_NOT_FOUND
    * (E0002), never mentioning `::`.
    */
-  case object CLASS_USED_AS_VALUE extends SemanticError(91)
+  CLASS_USED_AS_VALUE(91),
   /**
    * `new` applied to a primitive type name (`new Double(1.5)`, `new Int(3)`, ...).
    * Onion's capitalized primitive names (`Double`, `Int`, `Boolean`, ...) resolve
@@ -244,7 +233,7 @@ object SemanticError {
    * mistake, and silent about the fix (drop `new`, or construct the `J`-prefixed boxed
    * wrapper instead).
    */
-  case object CANNOT_INSTANTIATE_PRIMITIVE_TYPE extends SemanticError(92)
+  CANNOT_INSTANTIATE_PRIMITIVE_TYPE(92),
   /**
    * Two flag parameters of a `def main` auto-CLI or a `tool` answer to the same
    * command-line flag: a flag is accepted as the parameter's own name and as its
@@ -252,7 +241,7 @@ object SemanticError {
    * `--parse-url` and one of them could never be set. Reported during rewriting, at the
    * second parameter. Positionals have no flag and are not checked.
    */
-  case object CLI_FLAG_SPELLING_COLLISION extends SemanticError(93)
+  CLI_FLAG_SPELLING_COLLISION(93),
   /**
    * A top-level auto-CLI `main` parameter whose type cannot be read from the
    * command line (e.g. `List[String]`, reached for by anyone wanting a repeated
@@ -262,14 +251,14 @@ object SemanticError {
    * accepts the `String[]` shapes a `tool` does not. Reported at the offending
    * parameter (issue #1998).
    */
-  case object MAIN_PARAMETER_NOT_CLI_CONVERTIBLE extends SemanticError(94)
+  MAIN_PARAMETER_NOT_CLI_CONVERTIBLE(94),
   /**
    * A top-level auto-CLI `main` has a `String[]` parameter that is not in a
    * supported position: not the only parameter (raw argv) and not the last
    * parameter (a rest collector preceded only by required scalars). Reported at
    * the offending `String[]` parameter rather than at the `def` (issue #1998).
    */
-  case object MAIN_PARAMETER_MISPLACED_ARRAY extends SemanticError(95)
+  MAIN_PARAMETER_MISPLACED_ARRAY(95),
   /**
    * An abstract method (a bodyless `def`) whose access is private: either it sits
    * above the first `public:`/`protected:` section (a member with no section is
@@ -277,7 +266,7 @@ object SemanticError {
    * never be implemented, and the JVM rejects ACC_PRIVATE|ACC_ABSTRACT with a raw
    * ClassFormatError at class-load time (issue #2012).
    */
-  case object PRIVATE_ABSTRACT_METHOD extends SemanticError(96)
+  PRIVATE_ABSTRACT_METHOD(96),
   /**
    * Two `instance` declarations for the same (trait, type) pair within one
    * compilation unit: both would lower to the same mangled class name, so the
@@ -286,7 +275,7 @@ object SemanticError {
    * the second `instance` declaration. Cross-unit duplicates still surface as
    * a duplicate-class error, since they redefine the same class.
    */
-  case object DUPLICATE_TRAIT_INSTANCE extends SemanticError(97)
+  DUPLICATE_TRAIT_INSTANCE(97),
   /**
    * A Scala-3-style ADT enum (one with `case` cases) also declares its own
    * shared constructor parameters (`enum Mixed(tag: String) { case A(x: Int) }`).
@@ -294,7 +283,7 @@ object SemanticError {
    * case; enum-level shared parameters mixed with `case` cases is a separate,
    * unimplemented feature, not an oversight to silently ignore.
    */
-  case object ADT_ENUM_MIXES_SHARED_PARAMS extends SemanticError(98)
+  ADT_ENUM_MIXES_SHARED_PARAMS(98),
   /**
    * A homogeneous enum (no `case` cases) declares type parameters
    * (`enum Color[T] { RED, GREEN }`). A homogeneous enum compiles to a
@@ -302,7 +291,7 @@ object SemanticError {
    * enum (one with `case` cases, desugared to a sealed interface + records) can
    * be generic. Reported during rewriting (#311).
    */
-  case object HOMOGENEOUS_ENUM_WITH_TYPE_PARAMETERS extends SemanticError(99)
+  HOMOGENEOUS_ENUM_WITH_TYPE_PARAMETERS(99),
   /**
    * A `select` case's comma-joined pattern list has 2+ alternatives where at
    * least one is a type pattern, destructuring pattern, regex pattern, or bare
@@ -311,14 +300,14 @@ object SemanticError {
    * at runtime and then be miscast to the recorded one's type (#2105). Write
    * each such alternative as its own `case` clause instead.
    */
-  case object MULTIPLE_BINDING_PATTERNS_IN_CASE extends SemanticError(100)
+  MULTIPLE_BINDING_PATTERNS_IN_CASE(100),
 
   /**
    * A lambda's parameter count differs from that of the function type expected for it
    * (`m.filter { e -> ... }` where Map's filter takes a `(key, value)` function).
    * Arguments: lambda parameter count, expected function type, its parameter count.
    */
-  case object LAMBDA_ARITY_MISMATCH extends SemanticError(101)
+  LAMBDA_ARITY_MISMATCH(101),
 
   /**
    * Two `extension` blocks for the same receiver type within one compilation
@@ -333,7 +322,7 @@ object SemanticError {
    * Cross-unit duplicates still surface as a duplicate-class error, since
    * they redefine the same class.
    */
-  case object DUPLICATE_EXTENSION_BLOCK extends SemanticError(102)
+  DUPLICATE_EXTENSION_BLOCK(102),
 
   /**
    * `foreach (a, b) in xs` where `xs` is not a Map. The parser rewrites the pair form
@@ -341,7 +330,7 @@ object SemanticError {
    * "entrySet() not found" and "operator + for K, V" -- names the user never wrote
    * (issue #2301).
    */
-  case object FOREACH_PAIR_NOT_MAP extends SemanticError(103)
+  FOREACH_PAIR_NOT_MAP(103),
 
   /**
    * A method (or a record component's accessor) overrides an inherited one with a different
@@ -349,85 +338,83 @@ object SemanticError {
    * `area(): Double`. The JVM matches overrides by descriptor and no bridge is emitted, so
    * calls through the supertype ran the inherited method instead (issue #2372).
    */
-  case object OVERRIDE_RETURN_TYPE_MISMATCH extends SemanticError(104)
+  OVERRIDE_RETURN_TYPE_MISMATCH(104),
   /**
    * A contract clause (`requires`, `ensures`, `invariant`, `history`) in a program compiled
    * with `--contracts off`, the default. It is an error rather than being ignored: a contract
    * that silently does nothing is worse than none (RFC #2557).
    */
-  case object CONTRACTS_NOT_ENABLED extends SemanticError(105)
+  CONTRACTS_NOT_ENABLED(105),
   /**
    * A contract expression that is not pure: it does I/O, writes memory, or calls something the
    * effect inference cannot vouch for. A contract states what holds; it may not change anything.
    */
-  case object CONTRACT_NOT_PURE extends SemanticError(106)
+  CONTRACT_NOT_PURE(106),
   /** `old(e)` somewhere other than an `ensures` or a `history` (RFC #2557). */
-  case object CONTRACT_MISPLACED extends SemanticError(107)
+  CONTRACT_MISPLACED(107),
   /**
    * A `history` that is not a preorder (RFC #2557, design 3.3): not reflexive or not transitive,
    * so checking one call at a time would not check the whole life of the object.
    */
-  case object HISTORY_NOT_PREORDER extends SemanticError(108)
+  HISTORY_NOT_PREORDER(108),
   /**
    * A write to a field that can break a `history` on it (RFC #2557, design 4.1): the history says
    * the field never decreases (or never increases, or never changes) and this write can do that.
    * Reported only when the syntax settles it; anything else is left to the prover.
    */
-  case object HISTORY_BROKEN_BY_WRITE extends SemanticError(109)
+  HISTORY_BROKEN_BY_WRITE(109),
   /**
    * An `invariant` or `history` that names a field holding a mutable object (design 3.2, rule 1):
    * the field can change without the owner's code running, so the clause cannot be checked one
    * call at a time.
    */
-  case object CONTRACT_FIELD_NOT_VALUE extends SemanticError(110)
+  CONTRACT_FIELD_NOT_VALUE(110),
   /** A class with an `invariant` or `history` that extends a Java class other than `Object` (design 3.2, rule 4). */
-  case object CONTRACT_JAVA_SUPERCLASS extends SemanticError(111)
+  CONTRACT_JAVA_SUPERCLASS(111),
   /**
    * A history counterexample that was reproduced by running the compiled code (design 7.4): from
    * the values the solver found, the method really breaks the history. Raised by the
    * HistoryRepro phase, not the typer.
    */
-  case object HISTORY_REPRODUCED extends SemanticError(112)
+  HISTORY_REPRODUCED(112),
   /**
    * A closed predicate (a no-argument `static def` returning Boolean with an `ensures` clause) that
    * is false, or throws, when the build runs it (design 7.2). The replacement for a false `example`.
    */
-  case object CLOSED_PREDICATE_FALSE extends SemanticError(113)
+  CLOSED_PREDICATE_FALSE(113),
   /**
    * A `Shape` whose round-trip fails for a value it says it can print (design 5.1): `parse(print(v))`
    * is not `Ok(v)` although `canPrint()` and `printable(v)` hold. Raised by the ShapeContract phase.
    */
-  case object SHAPE_CONTRACT_BROKEN extends SemanticError(114)
+  SHAPE_CONTRACT_BROKEN(114),
   /**
    * `super.f()` where the superclass's `f` has no body: the call compiled, then failed at run time with
    * AbstractMethodError (issue #2656). Java rejects it as well.
    */
-  case object SUPER_CALL_ABSTRACT_METHOD extends SemanticError(115)
+  SUPER_CALL_ABSTRACT_METHOD(115),
   /**
    * A concrete class inherits two or more unrelated interface defaults for one method and does not
    * override it: the call compiled, then threw AbstractMethodError (issue #2835). Java rejects the
    * class as well.
    */
-  case object CONFLICTING_INTERFACE_DEFAULTS extends SemanticError(116)
+  CONFLICTING_INTERFACE_DEFAULTS(116),
   /**
    * `self`, the retired spelling of `this` (RFC #2788, issue #2737). It still parses as the current
    * instance, so every use in a file is reported at once, and `onion migrate` rewrites each one.
    * It takes precedence over E0050 in static code.
    */
-  case object SELF_RETIRED extends SemanticError(117)
+  SELF_RETIRED(117),
   /**
    * A do-block step that is not a value of the monad: the right side of `x <- e`, or a bare
    * statement. One code whatever the step's type (issue #3411); it used to borrow E0040 or
    * E0005 from the `bind` call the rewriter makes.
    */
-  case object DO_STEP_NOT_MONAD extends SemanticError(118)
+  DO_STEP_NOT_MONAD(118),
   /**
    * `sum` (or another call whose type parameter is bound by the built-in `Numeric`) on elements that
    * have no `Numeric` instance (RFC #2760). Before, it read as a missing type named `instance`.
    */
-  case object MISSING_NUMERIC_INSTANCE extends SemanticError(119)
-}
-sealed abstract class SemanticError(val code: Int) {
-  /** Returns the error code in format "E0001" */
-  def errorCode: String = f"E${code}%04d"
+  MISSING_NUMERIC_INSTANCE(119)
+public:
+  def errorCode(): String = String::format("E%04d", this.code())
 }

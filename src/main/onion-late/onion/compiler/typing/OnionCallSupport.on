@@ -1097,8 +1097,7 @@ public:
 final class CallReachParts {
 public:
   def this { }
-  /** A semantic error by name: Scala keeps each one as a `case object`, which Onion cannot name. */
-  static def error(name: String): SemanticError = scalaObject("onion.compiler.SemanticError$" + name + "$") as SemanticError
+  static def error(name: String): SemanticError = SemanticError::valueOf(name)
   /** A Scala `case object` (an error hint), by its class name. */
   static def scalaObject(className: String): Object = Class::forName(className).getField("MODULE$").get(null)
   static def seqOf(items: Object[]): scala.collection.immutable.Seq[Object] {

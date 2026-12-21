@@ -965,9 +965,7 @@ final class SelectReach {
   val body: TypingBodyPass
   val control: ControlExpressionTyping
 
-  /** A semantic error by name: Scala keeps each one as a `case object`, which Onion cannot name. */
-  static def error(name: String): SemanticError =
-    Class::forName("onion.compiler.SemanticError$" + name + "$").getField("MODULE$").get(null) as SemanticError
+  static def error(name: String): SemanticError = SemanticError::valueOf(name)
 
   static def seqOf(items: Object[]): scala.collection.immutable.Seq[Object] {
     val list = new ArrayList[Object]()

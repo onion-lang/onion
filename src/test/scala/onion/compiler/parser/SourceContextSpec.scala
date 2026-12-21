@@ -11,7 +11,7 @@ class SourceContextSpec extends AnyFunSpec with Matchers {
           |  switch (value) {
           |last line""".stripMargin
 
-      val result = SourceContext.at(source, line = 2, column = 3)
+      val result = SourceContext.at(source, 2, 3)
 
       result.context shouldBe "switch (value) {\nlast line"
       result.sourceLine shouldBe "  switch (value) {"
@@ -20,7 +20,7 @@ class SourceContextSpec extends AnyFunSpec with Matchers {
     it("bounds hint context without truncating the source line") {
       val longLine = "x" * 205
 
-      val result = SourceContext.at(s"header\n$longLine", line = 2, column = 1)
+      val result = SourceContext.at(s"header\n$longLine", 2, 1)
 
       result.context shouldBe "x" * 200
       result.sourceLine shouldBe longLine
@@ -30,12 +30,12 @@ class SourceContextSpec extends AnyFunSpec with Matchers {
       val source = "\t\tval n = (1;"
 
       // two tabs = 16 columns, then `val n = (1` is 10 more, so `;` is column 27
-      SourceContext.at(source, line = 1, column = 27).context shouldBe ";"
-      SourceContext.at("a\tb;", line = 1, column = 10).context shouldBe ";"
+      SourceContext.at(source, 1, 27).context shouldBe ";"
+      SourceContext.at("a\tb;", 1, 10).context shouldBe ";"
     }
 
     it("returns empty text when the requested line is past the end of the source") {
-      val result = SourceContext.at("first\nsecond", line = 3, column = 1)
+      val result = SourceContext.at("first\nsecond", 3, 1)
 
       result.context shouldBe empty
       result.sourceLine shouldBe empty

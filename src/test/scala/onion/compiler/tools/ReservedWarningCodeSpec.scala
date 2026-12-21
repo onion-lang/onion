@@ -38,16 +38,12 @@ class ReservedWarningCodeSpec extends AnyFunSpec {
   private def readPath(p: Path): String = Files.readString(p)
   private def read(p: String): String = readPath(Path.of(p))
 
-  private val warningScala = "src/main/scala/onion/compiler/Warning.scala"
   private val reporterScala = Path.of("src/main/scala/onion/compiler/WarningReporter.scala")
   private val warningLog = Path.of("src/main/onion-late/onion/compiler/OnionWarningLog.on")
 
   /** category name (e.g. "UnusedImport") -> declared code (e.g. "W0002"). */
   private lazy val categoryToCode: Map[String, String] =
-    """case (\w+)\s+extends WarningCategory\("(W\d+)"""".r
-      .findAllMatchIn(read(warningScala))
-      .map(m => m.group(1) -> m.group(2))
-      .toMap
+    onion.compiler.WarningCategory.values().map(c => c.name() -> c.code()).toMap
 
   /** convenience-method name (e.g. "unusedImport") -> category it reports, by scanning
    * each `def foo(...) { ... report(category("Bar"), ...)` block in OnionWarningLog. */
@@ -78,7 +74,7 @@ class ReservedWarningCodeSpec extends AnyFunSpec {
   private lazy val computedReserved: Set[String] =
     methodToCategory.collect { case (method, category) if !isWired(method, mainSources) => categoryToCode(category) }.toSet
 
-  it("scans OnionWarningLog.on and Warning.scala successfully (sanity check)") {
+  it("scans OnionWarningLog.on and resolves the declared warning categories (sanity check)") {
     assert(categoryToCode.size >= 16, s"expected at least 16 declared categories, found ${categoryToCode.size}")
     assert(methodToCategory.size >= 19, s"expected at least 19 convenience methods, found ${methodToCategory.size}: ${methodToCategory.keys}")
   }

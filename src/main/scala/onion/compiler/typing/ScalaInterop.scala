@@ -13,9 +13,7 @@ import onion.compiler.SemanticError
  * and the object goes when the Scala it bridges to does (docs/design/self-hosting-endgame.md).
  */
 object ScalaInterop {
-  /** The semantic error named `name` (`"CLASS_NOT_FOUND"`); Onion cannot name a Scala case object. */
-  def semanticError(name: String): SemanticError =
-    Class.forName("onion.compiler.SemanticError$" + name + "$").getField("MODULE$").get(null).asInstanceOf[SemanticError]
+  def semanticError(name: String): SemanticError = SemanticError.valueOf(name)
 
   /** `items` as the `Seq` a Scala varargs parameter takes. */
   def varargs(items: Array[AnyRef]): Seq[AnyRef] = items.toSeq

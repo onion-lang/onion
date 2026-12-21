@@ -1,0 +1,91 @@
+module onion.compiler.locals
+
+import {
+  onion.compiler.TypedAST
+  onion.compiler.LocalBinding as Binding
+  onion.compiler.LocalFrame as Frame
+  java.util.ArrayList
+  java.util.HashSet
+  java.util.Collections
+}
+
+/** A method or closure. Lexical scopes disappear on exit, but their slots and
+ *  debug names remain in declaration order for code generation and tail calls. */
+final class LocalFrame(val outer: LocalFrame?) extends Frame() {
+  var current: LocalScope = new LocalScope(null)
+  var closed: Boolean = false
+  val slots: ArrayList[Binding] = new ArrayList[Binding]()
+  val names: ArrayList[String] = new ArrayList[String]()
+
+public:
+  def parent(): Frame = outer as Frame
+  def entries(): List[Binding] = Collections::unmodifiableList(slots)
+  def namesArray(): String[] = names.toArray(new String[0])
+
+  def open[A](body: scala.Function0[A]): A {
+    val saved = current
+    current = new LocalScope(saved)
+    try { return body.apply() }
+    finally { current = saved }
+  }
+
+  def add(name: String, tp: TypedAST.Type): Int = add(name, tp, true, false)
+
+  def add(name: String, tp: TypedAST.Type, mutable: Boolean, boxed: Boolean): Int {
+    val index = slots.size()
+    val binding = new LocalBinding(index, tp, mutable, boxed)
+    if current.put(name, binding) { return -1 }
+    slots.add(binding)
+    names.add(name)
+    return index
+  }
+
+  def local(name: String): LocalBinding? = current.lookup(name)
+
+  def lookupBinding(name: String): LocalBinding? {
+    var frame: LocalFrame? = this
+    while frame != null {
+      val binding = frame.local(name)
+      if binding != null { return binding }
+      frame = frame.outer
+    }
+    return null
+  }
+
+  def lookup(name: String): ClosureLocalBinding? {
+    var frame: LocalFrame? = this
+    var distance = 0
+    while frame != null {
+      val b = frame.local(name)
+      if b != null { return new ClosureLocalBinding(distance, b.index(), b.tp(), b.isMutable(), b.isBoxed()) }
+      distance += 1
+      frame = frame.outer
+    }
+    return null
+  }
+
+  def lookupOnlyCurrentScope(name: String): ClosureLocalBinding? {
+    val b = current.local(name)
+    if b == null { return null }
+    return new ClosureLocalBinding(0, b.index(), b.tp(), b.isMutable(), b.isBoxed())
+  }
+
+  def shadows(name: String): Boolean {
+    val parentScope = current.parent()
+    if parentScope != null && parentScope.lookup(name) != null { return true }
+    return outer != null && outer.lookupBinding(name) != null
+  }
+
+  def addNames(out: HashSet[String]): void {
+    var scope: LocalScope? = current
+    while scope != null {
+      scope.addNames(out)
+      scope = scope.parent()
+    }
+  }
+
+  def setAllClosed(value: Boolean): void {
+    closed = value
+    if outer != null { outer.setAllClosed(value) }
+  }
+}

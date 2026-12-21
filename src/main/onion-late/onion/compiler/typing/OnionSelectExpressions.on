@@ -137,7 +137,7 @@ final class OnionSelectExpressions {
   def ref(bind: ClosureLocalBinding): TypedAST.Term = new TypedAST.RefLocal(bind)
 
   def newBinding(context: LocalContext, tp: TypedAST.Type, mutable: Boolean): ClosureLocalBinding =
-    new ClosureLocalBinding(0, context.add(context.newName(), tp, mutable), tp, mutable, false)
+    new onion.compiler.locals.ClosureLocalBinding(0, context.add(context.newName(), tp, mutable), tp, mutable, false)
 
   def typed(node: AST.Expression, context: LocalContext): TypedAST.Term? = host.typed(node, context, typeSlot(null))
 
@@ -550,17 +550,17 @@ final class OnionSelectExpressions {
     if binding.kind() == SINGLE {
       val tp = binding.bindingType() as TypedAST.Type
       val index = context.add(binding.name() as String, tp, false)
-      varBinds.add(new ClosureLocalBinding(0, index, tp, false, false))
+      varBinds.add(new onion.compiler.locals.ClosureLocalBinding(0, index, tp, false, false))
     } else if binding.kind() == MULTI {
       foreach e in binding.entries() {
         val index = context.add(e.name(), e.bindingType(), false)
-        varBinds.add(new ClosureLocalBinding(0, index, e.bindingType(), false, false))
+        varBinds.add(new onion.compiler.locals.ClosureLocalBinding(0, index, e.bindingType(), false, false))
       }
     } else {
       val stringType = asType(host.load("java.lang.String"))
       foreach n in binding.names() {
         val index = context.add(n, stringType, false)
-        varBinds.add(new ClosureLocalBinding(0, index, stringType, false, false))
+        varBinds.add(new onion.compiler.locals.ClosureLocalBinding(0, index, stringType, false, false))
       }
     }
     val guardTerm = typedGuard(guard, context)
@@ -1103,7 +1103,7 @@ public:
     return saved
   }
   def restoreNarrowings(context: LocalContext, saved: Object): void {
-    context.restoreNarrowings(saved as LocalContext.NarrowingSnapshot)
+    context.restoreNarrowings(saved)
   }
 
   // ---- Typed nodes ----

@@ -220,13 +220,13 @@ public:
   def this(scans: OnionTermScans, frame: LocalFrame) {
     this.scans = scans
     if frame != null {
-      val bindings = frame.allBindings()
+      val bindings = frame.entries().iterator()
       while bindings.hasNext() {
         val binding = bindings.next()
         if binding is ClosureLocalBinding {
           known.put(JInteger::valueOf(binding.index()), binding as ClosureLocalBinding)
         } else {
-          known.put(JInteger::valueOf(binding.index()), new ClosureLocalBinding(0, binding.index(), binding.tp(), binding.isMutable(), binding.isBoxed()))
+          known.put(JInteger::valueOf(binding.index()), new onion.compiler.locals.ClosureLocalBinding(0, binding.index(), binding.tp(), binding.isMutable(), binding.isBoxed()))
         }
       }
     }
@@ -277,6 +277,6 @@ private:
     val key = JLong::valueOf(frame * 4294967296L + index)
     if captured.containsKey(key) { return }
     val base = known.get(JInteger::valueOf(index))
-    captured.put(key, new ClosureLocalBinding(frame, index, tp, base == null || base.isMutable(), base != null && base.isBoxed()))
+    captured.put(key, new onion.compiler.locals.ClosureLocalBinding(frame, index, tp, base == null || base.isMutable(), base != null && base.isBoxed()))
   }
 }

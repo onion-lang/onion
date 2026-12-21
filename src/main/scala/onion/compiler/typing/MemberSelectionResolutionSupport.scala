@@ -21,7 +21,27 @@ private[compiler] final class MemberSelectionResolutionSupport(
   private val bodyContext: TypingBodyContext,
   private val calls: MethodCallTyping
 ) {
-  def normalizeMemberSelectionTarget(
+  private val inOnion: MemberSelections = MemberSelections.create(new MemberSelectionHost(typing, bodyContext, calls))
+  private def useOnion: Boolean = inOnion != null && !StandIns.forced
+
+  def normalizeMemberSelectionTarget(node: AST.MemberSelection, target: Term): Option[ResolvedMemberSelectionTarget] =
+    if (useOnion) Option(inOnion.normalizeMemberSelectionTarget(node, target))
+    else standInNormalizeMemberSelectionTarget(node, target)
+
+  def normalizeSafeMemberSelectionTarget(node: AST.SafeMemberSelection, target: Term): Option[ResolvedMemberSelectionTarget] =
+    if (useOnion) Option(inOnion.normalizeSafeMemberSelectionTarget(node, target))
+    else standInNormalizeSafeMemberSelectionTarget(node, target)
+
+  def resolveMemberSelection(
+    node: AST.Node,
+    targetType: ObjectType,
+    name: String,
+    reportErrorIfMissing: Boolean = true
+  ): Option[ResolvedMemberSelection] =
+    if (useOnion) Option(inOnion.resolveMemberSelection(node, targetType, name, reportErrorIfMissing))
+    else standInResolveMemberSelection(node, targetType, name, reportErrorIfMissing)
+
+  private def standInNormalizeMemberSelectionTarget(
     node: AST.MemberSelection,
     target: Term
   ): Option[ResolvedMemberSelectionTarget] =
@@ -35,7 +55,7 @@ private[compiler] final class MemberSelectionResolutionSupport(
         normalizeTarget(node.target, target, target.`type`, isNullablePrimitive = false)
     }
 
-  def normalizeSafeMemberSelectionTarget(
+  private def standInNormalizeSafeMemberSelectionTarget(
     node: AST.SafeMemberSelection,
     target: Term
   ): Option[ResolvedMemberSelectionTarget] = {
@@ -46,11 +66,11 @@ private[compiler] final class MemberSelectionResolutionSupport(
     normalizeTarget(node.target, target, targetType, isNullablePrimitive)
   }
 
-  def resolveMemberSelection(
+  private def standInResolveMemberSelection(
     node: AST.Node,
     targetType: ObjectType,
     name: String,
-    reportErrorIfMissing: Boolean = true
+    reportErrorIfMissing: Boolean
   ): Option[ResolvedMemberSelection] = {
     if (targetType.isArrayType) {
       if (name == MethodNames.LENGTH || name == MethodNames.SIZE) Some(ResolvedArrayLengthSelection)

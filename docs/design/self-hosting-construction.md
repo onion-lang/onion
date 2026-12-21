@@ -19,4 +19,32 @@ stays as the stand-in, and `-Donion.standins=check` compares the two (see
 | `new T[n][m]`, `new T[n][]` | an array with one dimension per size, plus the empty ones | E0070 for a nullable size, E0000 for a non-integer one |
 | `new T[] { a, b }` | a one-dimensional array; each value typed against `T` | E0000 for a value not assignable to `T` |
 
+## Helpers for `new C(...)`
+
+The helpers the constructor resolution uses are Onion code too, in the same file:
+
+- the varargs fallback: `new ProcessBuilder("echo", "x")` spreads into `String...` (#2839); of
+  several, the most specific wins (#2868), else E0022;
+- boxing against the substituted signatures: `new Pair[String, Integer]("x", 42)`;
+- retyping a list or map literal, or a generic call, against a constructor's slots, so
+  `new Simple[Int](1, [])` finds `List[Int]` (#232); with overloads, only a unique fit (#2841);
+- E0013 for a constructor `new` may not name (#2827);
+- E0000 for `null` into a slot whose type argument is a primitive (#2991);
+- W0012 for `null` into a non-null parameter of an Onion constructor (#2464).
+
+## `new C(...)`
+
+The rest of `new C(...)` is Onion code as well, so the whole of `ConstructionTyping` now has an
+Onion version. In order, it:
+
+1. finds the class: the expected type's arguments for a bare generic class
+   (`val b: Box[String] = new Box("x")`), else ones inferred from the arguments (#305), else
+   the type as written (E0066 for a bare generic nothing pins);
+2. rejects a primitive (`new Double(1.5)`, E0092) and an abstract class (E0038);
+3. resolves a call with named arguments by name, defaults filled (E0043, E0044, E0045);
+4. types lambda arguments against the one constructor the other arguments leave (#2919, #2950);
+5. types the rest, retrying list/map literals and generic calls against the constructor (#1399);
+6. picks the most specific accessible constructor, then the default-parameter and varargs
+   fallbacks; none is E0021, two are E0022.
+
 The Onion code reaches the typing through `ConstructionHost`.

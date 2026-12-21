@@ -1,0 +1,155 @@
+module onion.compiler.typing
+
+import {
+  java.lang.Boolean as JBoolean
+  onion.compiler.AST
+  onion.compiler.TypedAST
+}
+
+/**
+ * `x.name` and `x?.name` resolved, in Onion: which receiver the selection reads, and what
+ * `name` is on it.
+ *
+ *   receiver    a bare `[T]` value needs a null check first (E0115); a nullable value
+ *               needs `?.` (E0090); null and void are no receiver; a primitive is boxed
+ *               (a nullable primitive is already its box)
+ *   member      an array has `length`/`size` only; otherwise an accessible field, then the
+ *               zero-argument method `name`, `getName`, `isName`, in that order
+ *
+ * It answers as `MemberSelectionResolutionSupport` does, the Scala code that stays as the
+ * stand-in for a compiler built without this class (docs/design/self-hosting-bootstrap.md).
+ */
+final class OnionMemberSelections conforms MemberSelections {
+  val host: MemberSelectionHost
+
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+  static def asObjectType(x: Object): TypedAST.ObjectType = x as TypedAST.ObjectType
+  static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
+  static def isBasic(x: Object): Boolean = x is TypedAST.BasicType
+  static def isObjectType(x: Object): Boolean = x is TypedAST.ObjectType
+  static def one(a: Object): Object[] {
+    val xs = new Object[1]
+    xs[0] = a
+    return xs
+  }
+  static def two(a: Object, b: Object): Object[] {
+    val xs = new Object[2]
+    xs[0] = a
+    xs[1] = b
+    return xs
+  }
+  static def three(a: Object, b: Object, c: Object): Object[] {
+    val xs = new Object[3]
+    xs[0] = a
+    xs[1] = b
+    xs[2] = c
+    return xs
+  }
+  static def noTarget(): ResolvedMemberSelectionTarget {
+    val absent: ResolvedMemberSelectionTarget? = null
+    return absent as ResolvedMemberSelectionTarget
+  }
+  static def noSelection(): ResolvedMemberSelection {
+    val absent: ResolvedMemberSelection? = null
+    return absent as ResolvedMemberSelection
+  }
+
+  def normalizeTarget(targetNode: AST.Expression, target: TypedAST.Term, targetType: TypedAST.Type,
+                      isNullablePrimitive: Boolean): ResolvedMemberSelectionTarget {
+    if targetType.isNullType() {
+      host.report(host.INCOMPATIBLE_TYPE(), targetNode, two(host.rootClass(), target.`type`()))
+      return noTarget()
+    }
+    if isBasic(targetType) {
+      val basicType = targetType as TypedAST.BasicType
+      if host.isVoid(basicType) {
+        host.report(host.INCOMPATIBLE_TYPE(), targetNode, two(host.rootClass(), basicType))
+        return noTarget()
+      }
+      // A nullable primitive (`Int?`) is already a box at run time: retype it to the box
+      // instead of boxing it again.
+      var boxed: TypedAST.Term = target
+      if isNullablePrimitive {
+        boxed = new TypedAST.AsInstanceOf(target, asType(host.boxedType(basicType)))
+      } else {
+        boxed = host.boxing(target)
+      }
+      val boxedType = asObjectType(boxed.`type`())
+      if host.ensureTypeAccessible(targetNode, boxedType) { return host.target(boxed, boxedType) }
+      return noTarget()
+    }
+    if isObjectType(targetType) {
+      val objectType = asObjectType(targetType)
+      if host.ensureTypeAccessible(targetNode, objectType) { return host.target(target, objectType) }
+      return noTarget()
+    }
+    if isNullable(targetType) {
+      // `?.`, `?:`, `!!` or a null check. A top-level script `var` is never narrowed by a
+      // null check (#2026): its message names the real way out instead.
+      val displayName = (targetType as TypedAST.NullableType).displayName()
+      if host.readsTopLevelVar(target) {
+        host.report(host.NULLABLE_MEMBER_ACCESS(), targetNode, two(displayName, "topLevelVar"))
+      } else {
+        host.report(host.NULLABLE_MEMBER_ACCESS(), targetNode, one(displayName))
+      }
+      return noTarget()
+    }
+    host.report(host.INCOMPATIBLE_TYPE(), targetNode, two(host.rootClass(), targetType))
+    return noTarget()
+  }
+
+public:
+  def this(host: MemberSelectionHost) {
+    this.host = host
+  }
+
+  def normalizeMemberSelectionTarget(node: AST.MemberSelection, target: TypedAST.Term): ResolvedMemberSelectionTarget {
+    val targetType = target.`type`()
+    // A bare [T] ranges over nullable types: plain member access needs a null check first.
+    if host.isNullableTypeVariable(targetType) {
+      host.report(host.TYPE_PARAMETER_MAY_BE_NULL(), node, one((targetType as TypedAST.TypeVariableType).displayName()))
+      return noTarget()
+    }
+    return normalizeTarget(node.target(), target, targetType, false)
+  }
+
+  def normalizeSafeMemberSelectionTarget(node: AST.SafeMemberSelection, target: TypedAST.Term): ResolvedMemberSelectionTarget {
+    val targetType = target.`type`()
+    if isNullable(targetType) {
+      return normalizeTarget(node.target(), target, (targetType as TypedAST.NullableType).innerType(), true)
+    }
+    return normalizeTarget(node.target(), target, targetType, false)
+  }
+
+  def resolveMemberSelection(node: AST.Node, targetType: TypedAST.ObjectType, name: String,
+                             reportErrorIfMissing: Boolean): ResolvedMemberSelection {
+    if asType(targetType).isArrayType() {
+      if name == "length" || name == "size" { return host.arrayLengthSelection() }
+      // An array has no other member: reported here, or the selection miscompiled.
+      if reportErrorIfMissing { host.report(host.FIELD_NOT_FOUND(), node, two(targetType, name)) }
+      return noSelection()
+    }
+    val field: TypedAST.FieldRef? = host.findField(targetType, name)
+    if field != null && host.isFieldAccessible(field as TypedAST.FieldRef, targetType) {
+      return new ResolvedFieldSelection(field as TypedAST.FieldRef)
+    }
+    val methodNames = new String[3]
+    methodNames[0] = name
+    methodNames[1] = host.getterName(name)
+    methodNames[2] = host.booleanGetterName(name)
+    for var i: Int = 0; i < 3; i++ {
+      val found = host.getterLookup(node, targetType, methodNames[i])
+      if found is TypedAST.Method { return new ResolvedGetterSelection(found as TypedAST.Method) }
+      // Ambiguous: already reported, look no further.
+      if !(found as JBoolean).booleanValue() { return noSelection() }
+    }
+    if reportErrorIfMissing {
+      if field == null {
+        host.report(host.FIELD_NOT_FOUND(), node, two(targetType, name))
+      } else {
+        host.report(host.FIELD_NOT_ACCESSIBLE(), node, three(targetType, name, host.definition()))
+      }
+    }
+    return noSelection()
+  }
+}

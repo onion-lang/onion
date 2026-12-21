@@ -62,11 +62,11 @@ object TestSupport extends Assertions {
 
   /** Create a simple reference type node */
   def refType(name: String, qualified: Boolean = false): AST.TypeNode =
-    AST.TypeNode(defaultLoc, AST.ReferenceType(name, qualified), isRelaxed = true)
+    AST.TypeNode(defaultLoc, AST.ReferenceType(name, qualified), true)
 
   /** Create a primitive type node */
   def primType(kind: AST.PrimitiveTypeKind): AST.TypeNode =
-    AST.TypeNode(defaultLoc, AST.PrimitiveType(kind), isRelaxed = false)
+    AST.TypeNode(defaultLoc, AST.PrimitiveType(kind), false)
 
   /** Commonly used type nodes */
   val intType: AST.TypeNode = primType(AST.KInt)
@@ -83,7 +83,7 @@ object TestSupport extends Assertions {
 
   /** Create an integer literal */
   def intLit(value: Int): AST.IntegerLiteral =
-    AST.IntegerLiteral(defaultLoc, value)
+    AST.IntegerLiteral(defaultLoc, value, false)
 
   /** Create a long literal */
   def longLit(value: Long): AST.LongLiteral =
@@ -127,15 +127,15 @@ object TestSupport extends Assertions {
 
   /** Create a method call */
   def methodCall(target: AST.Expression, name: String, args: AST.Expression*): AST.MethodCall =
-    AST.MethodCall(defaultLoc, target, name, args.toList)
+    AST.MethodCall(defaultLoc, target, name, AST.items(args.toList), java.util.Collections.emptyList())
 
   /** Create an unqualified method call */
   def call(name: String, args: AST.Expression*): AST.UnqualifiedMethodCall =
-    AST.UnqualifiedMethodCall(defaultLoc, name, args.toList)
+    AST.UnqualifiedMethodCall(defaultLoc, name, AST.items(args.toList), java.util.Collections.emptyList())
 
   /** Create a static method call */
   def staticCall(typeRef: AST.TypeNode, name: String, args: AST.Expression*): AST.StaticMethodCall =
-    AST.StaticMethodCall(defaultLoc, typeRef, name, args.toList)
+    AST.StaticMethodCall(defaultLoc, typeRef, name, AST.items(args.toList), java.util.Collections.emptyList())
 
   // ============================================
   // Compound Expression Helpers
@@ -143,7 +143,7 @@ object TestSupport extends Assertions {
 
   /** Create a block expression */
   def block(elements: AST.BlockElement*): AST.BlockExpression =
-    AST.BlockExpression(defaultLoc, elements.toList)
+    AST.BlockExpression(defaultLoc, AST.items(elements.toList), null)
 
   /** Compatibility helper for expression block elements. */
   def exprBox(expr: AST.Expression): AST.Expression =
@@ -193,11 +193,11 @@ object TestSupport extends Assertions {
 
   /** Create a break expression */
   def breakExpr: AST.BreakExpression =
-    AST.BreakExpression(defaultLoc)
+    AST.BreakExpression(defaultLoc, null)
 
   /** Create a continue expression */
   def continueExpr: AST.ContinueExpression =
-    AST.ContinueExpression(defaultLoc)
+    AST.ContinueExpression(defaultLoc, null)
 
   /** Create an empty for initializer. */
   def emptyExpr: AST.ForInitEmpty =
@@ -217,7 +217,7 @@ object TestSupport extends Assertions {
 
   /** Create a do expression */
   def doExpr(monadType: AST.TypeNode, statements: Any*): AST.DoExpression =
-    AST.DoExpression(defaultLoc, monadType, statements.toList)
+    AST.DoExpression(defaultLoc, monadType, AST.items(statements.toList))
 
   // ============================================
   // Declaration Helpers
@@ -236,7 +236,7 @@ object TestSupport extends Assertions {
     modifiers: Int = 0,
     typeParameters: List[AST.TypeParameter] = Nil
   ): AST.MethodDeclaration =
-    AST.MethodDeclaration(defaultLoc, modifiers, name, args, returnType, body, typeParameters)
+    AST.MethodDeclaration(defaultLoc, modifiers, name, AST.items(args), returnType, body, AST.items(typeParameters), java.util.Collections.emptyList(), java.util.Collections.emptyList(), java.util.Collections.emptyList(), java.util.Collections.emptyList())
 
   /** Create a field declaration */
   def fieldDecl(
@@ -256,11 +256,11 @@ object TestSupport extends Assertions {
     modifiers: Int = 0,
     typeParameters: List[AST.TypeParameter] = Nil
   ): AST.ClassDeclaration =
-    AST.ClassDeclaration(defaultLoc, modifiers, name, superClass, interfaces, None, sections, typeParameters)
+    AST.ClassDeclaration(defaultLoc, modifiers, name, superClass, AST.items(interfaces), null, AST.items(sections), AST.items(typeParameters), false, java.util.Collections.emptyList(), java.util.Collections.emptyList(), null)
 
   /** Create an access section (public, private, protected) */
   def accessSection(modifier: Int, members: AST.MemberDeclaration*): AST.AccessSection =
-    AST.AccessSection(defaultLoc, modifier, members.toList)
+    AST.AccessSection(defaultLoc, modifier, AST.items(members.toList))
 
   /** Create a compilation unit */
   def compilationUnit(
@@ -268,7 +268,7 @@ object TestSupport extends Assertions {
     sourceFile: String = "test.on",
     module: AST.ModuleDeclaration = null
   ): AST.CompilationUnit =
-    AST.CompilationUnit(defaultLoc, sourceFile, module, AST.ImportClause(defaultLoc, Nil), toplevels)
+    AST.CompilationUnit(defaultLoc, sourceFile, module, AST.ImportClause(defaultLoc, java.util.Collections.emptyList(), java.util.Collections.emptyList()), AST.items(toplevels), true, null)
 
   // ============================================
   // Closure Helpers
@@ -281,7 +281,7 @@ object TestSupport extends Assertions {
     returnType: AST.TypeNode = null
   ): AST.ClosureExpression = {
     val funcType = refType(s"onion.Function${args.length}", qualified = true)
-    AST.ClosureExpression(defaultLoc, funcType, "call", args, returnType, body)
+    AST.ClosureExpression(defaultLoc, funcType, "call", AST.items(args), returnType, body)
   }
 
   // ============================================
@@ -302,15 +302,15 @@ object TestSupport extends Assertions {
 
   /** Rewrite a compilation unit */
   def rewrite(unit: AST.CompilationUnit): AST.CompilationUnit =
-    ScalaAstInterop.rewrite(rewritingConfig, Seq(unit)).head
+    onion.compiler.rewrite.RewritingPhase.rewrite(rewritingConfig, Seq(unit)).head
 
   /** Rewrite an expression */
   def rewriteExpression(expr: AST.Expression): AST.Expression =
-    ScalaAstInterop.rewriteExpression(createRewriting, expr)
+    createRewriting.rewriteExpression(expr)
 
   /** Rewrite a block expression */
   def rewriteBlock(block: AST.BlockExpression): AST.BlockExpression =
-    ScalaAstInterop.rewriteBlock(createRewriting, block)
+    createRewriting.rewriteBlockExpression(block)
 
   // ============================================
   // Assertion Helpers

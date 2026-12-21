@@ -17,13 +17,28 @@ individual hooks. `parser/ASTBuilderAdapter.on` retains the convenience methods
 used by the alternative `JJOnionParserRefactored.jj` grammar. The build generates
 the JavaCC fallback from `JJOnionParser.jj`.
 
-Neither part needs a Scala host. They call the Scala and Java pieces directly:
+## Parsed syntax
 
-- the fast parser's loader (`OnionParser`), its give-up exception and its error list,
-  turned into a Java list;
-- a unit's `copy`, with every field passed;
-- AST nodes and `CompileError`, with the values of their Scala default parameters written
-  out (`Nil`, `None`, `false`, `null`).
+Both parsers construct the same nested types in
+`src/main/onion/onion/compiler/AST.on`. These records and interfaces are
+built before Scala so that the handwritten parser, JavaCC and the remaining
+Scala passes can share them. The two nodes with mutable parser annotations,
+`ClosureExpression` and `CurrentInstance`, keep those annotations out of
+structural equality.
+
+A node stores Java lists and sets. Optional components use null. The JavaCC
+grammar builds the lists directly and publishes read-only views. A field
+like `argsList()` returns the list a parser supplied. The compatibility
+method `args()` exposes it as a Scala list to passes that still use that API.
+The corresponding names for optional fields are `defaultSectionOrNull()`
+and `defaultSection()`. The `unapply` methods support existing Scala pattern
+matches.
+
+Tree scans visit `Tree.components()` in constructor order. The record copy
+helpers are defined alongside the records so Onion can resolve their named
+arguments and preserve every field a rewrite leaves unchanged. The fast
+parser's loader, its give-up exception and collected error type remain in
+`OnionParser`.
 
 The syntax hints come from `SyntaxHintRules.on`, called directly. A message with no
 arguments is the bundle text as it is; one with arguments goes through `MessageFormat`.

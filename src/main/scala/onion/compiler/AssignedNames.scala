@@ -37,12 +37,13 @@ object AssignedNamesGlue {
   }
 
   /** A node's fields, in order. */
-  def fields(n: AST.Node): Array[AnyRef] = productFields(n.asInstanceOf[Product]) // every node is a case class
+  def fields(n: AST.Node): Array[AnyRef] = n.components()
 
   /** An `Iterable`'s or an array's elements, any other `Product`'s fields; null for anything else. */
   def elements(any: AnyRef): Array[AnyRef] = any match {
     case s: Iterable[?] => s.iterator.map(_.asInstanceOf[AnyRef]).toArray
     case a: Array[?] => a.iterator.map(_.asInstanceOf[AnyRef]).toArray
+    case n: AST.Tree => n.components()
     case p: Product => productFields(p)
     case _ => null
   }

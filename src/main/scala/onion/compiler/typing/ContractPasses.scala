@@ -113,7 +113,7 @@ final class ContractPassHost(typing: Typing, ensures: Boolean) {
 
   def supertypeName(t: AST.TypeNode): String = ContractSupertypes.name(t).orNull
   def text(e: AST.Expression): String = ExpressionText.of(e)
-  def withoutRequires(m: AST.MethodDeclaration): AST.MethodDeclaration = m.copy(requires = Nil)
+  def withoutRequires(m: AST.MethodDeclaration): AST.MethodDeclaration = AST.withoutRequires(m)
   def members(section: AST.AccessSection): java.util.List[AST.MemberDeclaration] = section.members.asJava
 
   /** The effective precondition and postcondition of an override, each null for none. */

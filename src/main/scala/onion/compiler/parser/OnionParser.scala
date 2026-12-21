@@ -28,7 +28,7 @@ object OnionParser {
       val loc = expr.location
       val strings = AST.TypeNode(loc, AST.ReferenceType("onion.Strings", true), false)
       val text = AST.Addition(loc, AST.StringLiteral(loc, ""), expr)
-      AST.StaticMethodCall(loc, strings, if (width > 0) "padLeft" else "padRight", List(text, AST.IntegerLiteral(loc, math.abs(width))))
+      AST.StaticMethodCall(loc, strings, if (width > 0) "padLeft" else "padRight", java.util.Arrays.asList(text, AST.IntegerLiteral(loc, math.abs(width), false)), java.util.Collections.emptyList())
     }
 
 

@@ -164,10 +164,9 @@ final class OutlinePassHost(typing: Typing, unitContext: TypingUnitContext) {
     val raw = AST.ReferenceType(node.name, false)
     val record =
       if (node.typeParameters.isEmpty) raw
-      else AST.ParameterizedType(raw, node.typeParameters.map(tp => AST.ReferenceType(tp.name, false)))
-    val shapeType = AST.TypeNode(loc, AST.ParameterizedType(AST.ReferenceType("onion.Shape", true), List(record)), false)
-    AST.MethodDeclaration(loc, AST.M_PUBLIC | AST.M_STATIC, sc.name, Nil, shapeType, AST.BlockExpression(loc, Nil),
-      typeParameters = node.typeParameters.map(_.copy(constraints = Nil)))
+      else AST.ParameterizedType(raw, AST.items(node.typeParameters.map(tp => AST.ReferenceType(tp.name, false))))
+    val shapeType = AST.TypeNode(loc, AST.ParameterizedType(AST.ReferenceType("onion.Shape", true), java.util.Arrays.asList(record)), false)
+    AST.MethodDeclaration(loc, AST.M_PUBLIC | AST.M_STATIC, sc.name, java.util.Collections.emptyList(), shapeType, AST.BlockExpression(loc, java.util.Collections.emptyList(), null), AST.items(node.typeParameters.map(AST.withoutConstraints)), java.util.Collections.emptyList(), java.util.Collections.emptyList(), java.util.Collections.emptyList(), java.util.Collections.emptyList())
   }
 
   // ----- type aliases -----

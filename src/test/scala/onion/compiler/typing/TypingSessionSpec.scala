@@ -12,15 +12,12 @@ class TypingSessionSpec extends AnyFunSpec with Diagrams {
 
   private def unit(name: String): AST.CompilationUnit =
     AST.CompilationUnit(
-      location = location,
-      sourceFile = s"$name.on",
-      module = null,
-      imports = AST.ImportClause(location, Nil),
-      toplevels = Nil
+      location, s"$name.on", null, AST.ImportClause(location, java.util.List.of(), java.util.List.of()),
+      java.util.List.of(), true, null
     )
 
   private def typeNode(name: String): AST.TypeNode =
-    AST.TypeNode(location, AST.ReferenceType(name, qualified = true), isRelaxed = false)
+    AST.TypeNode(location, AST.ReferenceType(name, true), false)
 
   describe("Typing session") {
     it("keeps structurally equal compilation units separate") {
@@ -73,7 +70,7 @@ class TypingSessionSpec extends AnyFunSpec with Diagrams {
       val unit1 = unit("One")
       val unit2 = unit("Two")
 
-      val aliasDecl = AST.TypeAliasDeclaration(location, 0, "Alias", Nil, typeNode("java.lang.String"))
+      val aliasDecl = AST.TypeAliasDeclaration(location, 0, "Alias", java.util.Collections.emptyList(), typeNode("java.lang.String"))
       val aliasEntry = TypeAliasEntry(
         fqcn = "example.Alias",
         typeParameters = Seq.empty,

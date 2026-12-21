@@ -109,8 +109,8 @@ final class TypeBodyHost private[typing] (
     ctor match {
       case generated: ConstructorDefinition if node.params.exists(_.defaultValue != null) =>
         val hidden = List(
-          AST.Argument(node.location, "$enumName", null),
-          AST.Argument(node.location, "$enumOrdinal", null)
+          AST.Argument(node.location, "$enumName", null, null, false),
+          AST.Argument(node.location, "$enumOrdinal", null, null, false)
         )
         body.parameterDefaults.predefineConstructorDefaults(generated, (hidden ++ node.params).toArray)
         val declared = generated.argumentsWithDefaults

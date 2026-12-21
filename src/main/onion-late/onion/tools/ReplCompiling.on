@@ -67,17 +67,16 @@ public:
   /** `unit` without the class named `name` (the REPL's stand-in for a header-only input). */
   static def withoutClass(unit: AST.CompilationUnit, name: String): AST.CompilationUnit {
     val kept = new ArrayList[AST.Toplevel]()
-    foreach toplevel in CollectionConverters::asJava(unit.toplevels()) {
+    foreach toplevel in unit.toplevelsList() {
       val drop = toplevel is AST.ClassDeclaration && (toplevel as AST.ClassDeclaration).name() == name
       if !drop { kept.add(toplevel as AST.Toplevel) }
     }
-    return unit.copy(unit.location(), unit.sourceFile(), unit.`module`(), unit.imports(),
-      CollectionConverters::asScala(kept).toList(), unit.needsBodyRewrite(), unit.topLevelAssignedNames())
+    return AST::withToplevels(unit, kept)
   }
 
   static def toplevels(unit: AST.CompilationUnit): List[AST.Toplevel] {
     val out = new ArrayList[AST.Toplevel]()
-    foreach toplevel in CollectionConverters::asJava(unit.toplevels()) { out.add(toplevel as AST.Toplevel) }
+    foreach toplevel in unit.toplevelsList() { out.add(toplevel as AST.Toplevel) }
     return out
   }
 
@@ -149,7 +148,7 @@ public:
   static def snippetType(analysis: ReplAnalysis, name: String): TypedAST.Type? {
     var init: AST.Expression? = null
     foreach unit in analysis.rewritten() {
-      foreach toplevel in CollectionConverters::asJava(unit.toplevels()) {
+      foreach toplevel in unit.toplevelsList() {
         if toplevel is AST.LocalVariableDeclaration {
           val local = toplevel as AST.LocalVariableDeclaration
           val value: AST.Expression? = local.init()

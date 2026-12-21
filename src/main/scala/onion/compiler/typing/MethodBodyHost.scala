@@ -157,7 +157,7 @@ final class MethodBodyHost(
   def methodsNamed(definition: ClassDefinition, name: String): Array[Method] = definition.methods(name).toArray
   /** The `this` parameter an extension method's static method takes first. */
   def receiverArgument(node: AST.MethodDeclaration, receiverType: Type): AST.Argument =
-    AST.Argument(node.location, "this", AST.TypeNode(node.location, AST.ReferenceType(receiverType.name, true), false))
+    AST.Argument(node.location, "this", AST.TypeNode(node.location, AST.ReferenceType(receiverType.name, true), false), null, false)
   /** The JVM descriptors of `types` after erasure, joined. */
   def erasedDescriptors(types: Array[Type]): String =
     types.map(t => onion.compiler.generics.Erasure.asmType(t).getDescriptor).mkString
@@ -372,6 +372,7 @@ final class MethodBodyHost(
     val named = new java.util.HashSet[String]()
     def walk(n: Any): Unit = n match {
       case AST.Id(_, name) => named.add(name)
+      case n: AST.Tree => n.components().foreach(walk)
       case p: Product => p.productIterator.foreach(walk)
       case it: Iterable[?] => it.foreach(walk)
       case _ =>

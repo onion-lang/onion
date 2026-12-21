@@ -8,11 +8,11 @@ import onion.compiler.TypedAST.*
  * whose result is open) against a resolved parameter's expected type, so a generic call in
  * argument position can pin its type arguments (#232, #2841, #3067). The work is done by
  * `OnionArgumentRetyping.on` (docs/design/self-hosting-lambdas.md); this class keeps the Scala
- * signatures [[MethodCallTyping]] calls. Every answer of None means "nothing changed".
+ * signatures [[CallTypingContext]] calls. Every answer of None means "nothing changed".
  */
 private[compiler] final class ArgumentExpectedTypeRetyping(
   typing: Typing,
-  calls: MethodCallTyping
+  calls: CallTypingContext
 ) {
   private val retyping: ArgumentRetyping = ArgumentRetyping.create(new RetypingHost(typing, calls))
 

@@ -19,9 +19,9 @@ import {
  *               `x`, then rebuilt as a safe call (#3007)
  *   named args  `x?.m(b = 1)`, and `p?.copy(..)` on a record
  *
- * `MethodCallTyping` reaches it through the `SafeNavigations` trait.
+ * `CallTypingContext` reaches it through the `SafeNavigations` trait.
  */
-final class OnionSafeNavigations conforms SafeNavigations {
+final class OnionSafeNavigations {
   val host: MemberSelectionHost
   /** The plain call each `x?.m(..)` with an untyped lambda is typed as, kept per node so that
    *  overload decisions remembered by call node are found again on a retyping. */

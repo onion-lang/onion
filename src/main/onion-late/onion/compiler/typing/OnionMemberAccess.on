@@ -20,7 +20,7 @@ import {
  *   OnionMethodTargets          the receiver a method is looked up on (boxing, `?.`, wildcards, `do[M]` steps)
  *   OnionMemberSelectionTyping  `expr.name`: a field, a getter, then a zero-argument extension
  *
- * Scala reaches them through `MemberAccess` and `MethodCallTyping`.
+ * Scala reaches them through `MemberAccess` and `CallTypingContext`.
  */
 final class OnionAccessRules conforms AccessRuleOps {
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
@@ -295,7 +295,7 @@ public:
   }
 }
 
-final class OnionMemberSelectionTyping conforms MemberSelectionTypingOps {
+final class OnionMemberSelectionTyping {
   val host: MemberSelectionTypingHost
 
   static def nothing(): TypedAST.Term { val n: TypedAST.Term? = null; return n as TypedAST.Term }

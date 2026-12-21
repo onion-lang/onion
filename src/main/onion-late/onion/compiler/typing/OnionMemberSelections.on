@@ -16,7 +16,7 @@ import {
  *   member      an array has `length`/`size` only; otherwise an accessible field, then the
  *               zero-argument method `name`, `getName`, `isName`, in that order
  *
- * `MethodCallTyping` reaches it through the `MemberSelections` trait.
+ * `CallTypingContext` reaches it through the `MemberSelections` trait.
  */
 final class OnionMemberSelections conforms MemberSelections {
   val host: MemberSelectionHost

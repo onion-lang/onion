@@ -2,6 +2,8 @@ package onion.tools.readiness.docs
 
 import org.scalatest.funspec.AnyFunSpec
 
+import scala.jdk.CollectionConverters.*
+
 import java.nio.file.Paths
 
 class MarkdownExampleExtractorSpec extends AnyFunSpec:
@@ -38,23 +40,23 @@ class MarkdownExampleExtractorSpec extends AnyFunSpec:
 
       val result = MarkdownExampleExtractor.extract(path, markdown)
 
-      assert(result.issues.isEmpty)
-      assert(result.examples.map(_.kind) == Vector(
-        ExampleKind.Compile,
-        ExampleKind.Run,
-        ExampleKind.Reject("E0059"),
-        ExampleKind.Fragment("existing scope")
+      assert(result.issues.asScala.isEmpty)
+      assert(result.examples.asScala.map(_.kind) == Vector(
+        new CompileExample(),
+        new RunExample(),
+        new RejectExample("E0059"),
+        new FragmentExample("existing scope")
       ))
-      assert(result.examples.map(_.location.line) == Vector(3, 8, 17, 22))
-      assert(result.examples.map(_.codeLine) == Vector(4, 9, 18, 23))
-      assert(result.examples(1).outputs == Vector(
+      assert(result.examples.asScala.map(_.location.line) == Vector(3, 8, 17, 22))
+      assert(result.examples.asScala.map(_.codeLine) == Vector(4, 9, 18, 23))
+      assert(result.examples.asScala(1).outputs.asScala == Vector(
         ExpectedOutput(
           MarkdownLocation(path, 12),
-          OutputChannel.Stdout,
+          OutputChannel.STDOUT,
           "ok\n"
         )
       ))
-      assert(result.examples(1).outputs.map(_.location.line) == Vector(12))
+      assert(result.examples.asScala(1).outputs.asScala.map(_.location.line) == Vector(12))
 
     it("accepts blank lines between a directive and its fence"):
       val result = MarkdownExampleExtractor.extract(
@@ -62,8 +64,8 @@ class MarkdownExampleExtractorSpec extends AnyFunSpec:
         "<!-- onion-example: compile -->\n\n```onion\n1\n```\n"
       )
 
-      assert(result.issues.isEmpty)
-      assert(result.examples.map(_.code) == Vector("1\n"))
+      assert(result.issues.asScala.isEmpty)
+      assert(result.examples.asScala.map(_.code) == Vector("1\n"))
 
     it("normalizes CRLF and preserves a nested shorter backtick marker"):
       val result = MarkdownExampleExtractor.extract(
@@ -72,8 +74,8 @@ class MarkdownExampleExtractorSpec extends AnyFunSpec:
           "````onion\r\n```text\r\n````\r\n"
       )
 
-      assert(result.issues.isEmpty)
-      assert(result.examples.head.code == "```text\n")
+      assert(result.issues.asScala.isEmpty)
+      assert(result.examples.asScala.head.code == "```text\n")
 
     it("ignores directive-looking lines inside fenced content"):
       val result = MarkdownExampleExtractor.extract(
@@ -86,8 +88,8 @@ class MarkdownExampleExtractorSpec extends AnyFunSpec:
           |""".stripMargin
       )
 
-      assert(result.issues.isEmpty)
-      assert(result.examples.map(_.kind) == Vector(ExampleKind.Compile))
+      assert(result.issues.asScala.isEmpty)
+      assert(result.examples.asScala.map(_.kind) == Vector(new CompileExample()))
 
     it("extracts stdout followed by optional stderr"):
       val markdown =
@@ -108,16 +110,16 @@ class MarkdownExampleExtractorSpec extends AnyFunSpec:
 
       val result = MarkdownExampleExtractor.extract(path, markdown)
 
-      assert(result.issues.isEmpty)
-      assert(result.examples.head.outputs == Vector(
+      assert(result.issues.asScala.isEmpty)
+      assert(result.examples.asScala.head.outputs.asScala == Vector(
         ExpectedOutput(
           MarkdownLocation(path, 7),
-          OutputChannel.Stdout,
+          OutputChannel.STDOUT,
           "ok\n"
         ),
         ExpectedOutput(
           MarkdownLocation(path, 11),
-          OutputChannel.Stderr,
+          OutputChannel.STDERR,
           "warn\n"
         )
       ))
@@ -127,8 +129,8 @@ class MarkdownExampleExtractorSpec extends AnyFunSpec:
         path,
         "```onion\n1\n```\n"
       )
-      assert(result.examples.isEmpty)
-      assert(result.issues.exists(_.message.contains("unclassified")))
+      assert(result.examples.asScala.isEmpty)
+      assert(result.issues.asScala.exists(_.message.contains("unclassified")))
 
     it("rejects multiple example directives for one fence"):
       val markdown =
@@ -143,8 +145,8 @@ class MarkdownExampleExtractorSpec extends AnyFunSpec:
           |```
           |""".stripMargin
       val result = MarkdownExampleExtractor.extract(path, markdown)
-      assert(result.examples.isEmpty)
-      assert(result.issues.exists(_.message.contains("multiple")))
+      assert(result.examples.asScala.isEmpty)
+      assert(result.issues.asScala.exists(_.message.contains("multiple")))
 
     it("reports a malformed directive without a duplicate unclassified issue"):
       val markdown =
@@ -154,16 +156,16 @@ class MarkdownExampleExtractorSpec extends AnyFunSpec:
           |```
           |""".stripMargin
       val result = MarkdownExampleExtractor.extract(path, markdown)
-      assert(result.examples.isEmpty)
-      assert(result.issues.size == 1)
-      assert(result.issues.head.message.contains("malformed"))
+      assert(result.examples.asScala.isEmpty)
+      assert(result.issues.asScala.size == 1)
+      assert(result.issues.asScala.head.message.contains("malformed"))
 
     it("rejects an orphaned example directive"):
       val result = MarkdownExampleExtractor.extract(
         path,
         "<!-- onion-example: compile -->\nordinary text\n"
       )
-      assert(result.issues.exists(_.message.contains("orphaned")))
+      assert(result.issues.asScala.exists(_.message.contains("orphaned")))
 
     it("reports directive issues in source order"):
       val markdown = (1 to 12)
@@ -172,7 +174,7 @@ class MarkdownExampleExtractorSpec extends AnyFunSpec:
 
       val result = MarkdownExampleExtractor.extract(path, markdown)
 
-      assert(result.issues.map(_.location.line) == (1 to 12).toVector)
+      assert(result.issues.asScala.map(_.location.line) == (1 to 12).toVector)
 
     it("reports issues in source order across extraction phases"):
       val markdown =
@@ -184,7 +186,7 @@ class MarkdownExampleExtractorSpec extends AnyFunSpec:
 
       val result = MarkdownExampleExtractor.extract(path, markdown)
 
-      assert(result.issues.map(_.location.line) == Vector(1, 4))
+      assert(result.issues.asScala.map(_.location.line) == Vector(1, 4))
 
     it("does not attach output declarations to non-run examples"):
       val markdown =
@@ -198,8 +200,8 @@ class MarkdownExampleExtractorSpec extends AnyFunSpec:
           |```
           |""".stripMargin
       val result = MarkdownExampleExtractor.extract(path, markdown)
-      assert(result.examples.map(_.outputs) == Vector(Vector.empty))
-      assert(result.issues.exists(_.message.contains("orphaned")))
+      assert(result.examples.asScala.map(_.outputs.asScala.toVector) == Vector(Vector.empty))
+      assert(result.issues.asScala.exists(_.message.contains("orphaned")))
 
     it("requires stdout as the first run output"):
       val markdown =
@@ -213,7 +215,7 @@ class MarkdownExampleExtractorSpec extends AnyFunSpec:
           |```
           |""".stripMargin
       val result = MarkdownExampleExtractor.extract(path, markdown)
-      assert(result.issues.exists(_.message.contains("stdout")))
+      assert(result.issues.asScala.exists(_.message.contains("stdout")))
 
     it("requires each output directive to be followed by a text fence"):
       val markdown =
@@ -227,7 +229,7 @@ class MarkdownExampleExtractorSpec extends AnyFunSpec:
           |```
           |""".stripMargin
       val result = MarkdownExampleExtractor.extract(path, markdown)
-      assert(result.issues.exists(_.message.contains("text fence")))
+      assert(result.issues.asScala.exists(_.message.contains("text fence")))
 
     it("rejects duplicate and orphaned output directives"):
       val markdown =
@@ -245,7 +247,7 @@ class MarkdownExampleExtractorSpec extends AnyFunSpec:
           |```
           |""".stripMargin
       val result = MarkdownExampleExtractor.extract(path, markdown)
-      assert(result.issues.exists(issue =>
+      assert(result.issues.asScala.exists(issue =>
         issue.message.contains("duplicate") ||
           issue.message.contains("orphaned")
       ))
@@ -262,7 +264,7 @@ class MarkdownExampleExtractorSpec extends AnyFunSpec:
           |```
           |""".stripMargin
       val result = MarkdownExampleExtractor.extract(path, markdown)
-      assert(result.issues.exists(issue =>
+      assert(result.issues.asScala.exists(issue =>
         issue.location.line == 5 && issue.message.contains("malformed")
       ))
 
@@ -272,6 +274,6 @@ class MarkdownExampleExtractorSpec extends AnyFunSpec:
         "<!-- onion-example: compile -->\n" +
           "```onion\n<!-- onion-example: execute -->\n"
       )
-      assert(result.issues.map(_.message) == Vector(
+      assert(result.issues.asScala.map(_.message) == Vector(
         "unterminated Markdown fence"
       ))

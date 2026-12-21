@@ -238,6 +238,53 @@ final class BodyHost(bodyContext: TypingBodyContext, body: TypingBodyPass) {
     bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
     bodyContext.warningReporter.nullToNonNullable(location, typeName)
   }
+  // Names and `this` (OnionNames.on)
+  def isTopLevelClass(tp: AnyRef): Boolean = bodyContext.topLevelClass.contains(tp)
+  def flowNarrowing(context: LocalContext, name: String): Type = context.getFlowNarrowing(name).orNull
+  def fieldNarrowing(context: LocalContext, name: String): Type = context.getFieldNarrowing(name).orNull
+  def isLaterParameter(context: LocalContext, name: String): Boolean = context.laterParameterNames.contains(name)
+  def localRef(bind: ClosureLocalBinding, knownNonNull: Boolean, elementsNonNull: Boolean): Term = {
+    val ref = new RefLocal(bind)
+    ref.knownNonNull = knownNonNull
+    ref.elementsNonNull = elementsNonNull
+    ref
+  }
+  def staticFieldRef(location: Location, owner: AnyRef, field: FieldRef): Term =
+    new RefStaticField(location, owner.asInstanceOf[ClassType], field)
+  def trySelfMethodQuiet(node: AST.Id, context: LocalContext): Term = body.trySelfMethodQuiet(node, context).orNull
+  def typeMemberSelection(node: AST.MemberSelection, context: LocalContext): Term = body.typeMemberSelection(node, context).orNull
+  def hasMember(tp: Type, name: String): Boolean = tp match {
+    case receiver: ObjectType => receiver.field(name) != null || receiver.findMethod(name, Array.empty).nonEmpty
+    case _ => false
+  }
+  def unitCount: Int = bodyContext.unitCount
+  def isDefinition(tp: AnyRef): Boolean = bodyContext.definition eq tp
+  def hasConstantValue(field: FieldRef): Boolean = field match {
+    case d: FieldDefinition => d.constantValue != null
+    case _ => false
+  }
+  def warnTopLevelValOtherEntry(location: Location, name: String): Unit = {
+    bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
+    bodyContext.warningReporter.report(WarningCategory.TopLevelValOtherEntry, location,
+      onion.compiler.toolbox.Message("warning.W0032", name))
+  }
+  def warnSuspiciousInterpolation(location: AnyRef, snippet: String): Unit = {
+    bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
+    bodyContext.warningReporter.suspiciousInterpolation(location.asInstanceOf[Location], snippet)
+  }
+  /** A bare capitalised name that resolves to a class (not a type parameter): only a probe,
+    * so a miss stays silent. */
+  def namesResolvableClass(name: String): Boolean =
+    name.nonEmpty && name.head.isUpper && (bodyContext.mapper.map(AST.ReferenceType(name, false)) match {
+      case _: TypeVariableType => false
+      case _: ClassType => true
+      case _ => false
+    })
+  def reportRetiredSelf(node: AST.Node): Unit = bodyContext.reportRetiredSelf(node)
+  def outerThis: Term = new OuterThis(bodyContext.definition.selfType)
+  def thisAt(location: Location): Term = new This(location, bodyContext.definition.selfType)
+  def CLASS_USED_AS_VALUE: SemanticError = SemanticError.CLASS_USED_AS_VALUE
+  def CURRENT_INSTANCE_NOT_AVAILABLE: SemanticError = SemanticError.CURRENT_INSTANCE_NOT_AVAILABLE
   def VARIABLE_NOT_FOUND: SemanticError = SemanticError.VARIABLE_NOT_FOUND
   def TYPE_PARAMETER_MAY_BE_NULL: SemanticError = SemanticError.TYPE_PARAMETER_MAY_BE_NULL
   def INVALID_METHOD_CALL_TARGET: SemanticError = SemanticError.INVALID_METHOD_CALL_TARGET

@@ -17,10 +17,7 @@ class ErrorCodeDocCoverageSpec extends AnyFunSpec {
     java.nio.file.Files.readString(java.nio.file.Path.of(p))
 
   private lazy val declared: Set[String] =
-    """case object \w+ extends SemanticError\((\d+)\)""".r
-      .findAllMatchIn(read("src/main/scala/onion/compiler/SemanticError.scala"))
-      .map(m => f"E${m.group(1).toInt}%04d")
-      .toSet
+    onion.compiler.SemanticError.values().map(_.errorCode()).toSet
 
   private def check(path: String): Unit = {
     val doc = read(path)

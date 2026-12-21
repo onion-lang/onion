@@ -19,11 +19,9 @@ import {
  *   foreach x in xs { .. }     an index loop over an array, an iterator walk otherwise
  *   val (a, b) = p             a record's components, a Map.Entry's key and value, a List's items
  *
- * It answers as `BlockElementLowering` does, the Scala code that stays as the stand-in for a
- * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late
  * sources"). The rules are documented there, issue by issue.
  */
-final class OnionBlockElements conforms BlockElements {
+final class OnionBlockElements {
   val host: LoweringHost
 
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type

@@ -18,11 +18,8 @@ import {
  *   enum E(..) { A(1), .. }   each constant, lowered to `A = new E("A", 0, 1)` in the
  *                             static initializer; its arguments bind as `new R(..)`'s do
  *   val x = e  (top level)    a public static field of the script class
- *
- * It answers as `TypingBodyPass` does, the Scala code that stays as the stand-in for a
- * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
  */
-final class OnionTypeBodies conforms TypeBodies {
+final class OnionTypeBodies {
   val host: TypeBodyHost
 
   static def none(): TypedAST.ActionStatement {

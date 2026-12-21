@@ -170,21 +170,3 @@ final class TypeBodyHost private[typing] (
   def readLocal(location: Location, binding: ClosureLocalBinding, tp: Type): Term =
     new RefLocal(location, binding.frameIndex, binding.index, tp)
 }
-
-/** The Onion walk over declaration bodies (`OnionTypeBodies.on`); `null` answers "no statement". */
-trait TypeBodies {
-  def processMethodDeclaration(node: AST.MethodDeclaration): Unit
-  def processRecordDeclaration(node: AST.RecordDeclaration): Unit
-  def processInterfaceDeclaration(node: AST.InterfaceDeclaration): Unit
-  def processEnumDeclaration(node: AST.EnumDeclaration): Unit
-  def processFunctionDeclaration(node: AST.FunctionDeclaration): Unit
-  def processGlobalVariableDeclaration(node: AST.GlobalVariableDeclaration, context: LocalContext): ActionStatement
-  def processTopLevelVarDeclaration(node: AST.LocalVariableDeclaration, klass: ClassDefinition, context: LocalContext): ActionStatement
-}
-
-object TypeBodies {
-  private val chosen: Class[?] =
-    Class.forName("onion.compiler.typing.OnionTypeBodies")
-  def create(host: TypeBodyHost): TypeBodies =
-    chosen.getConstructor(classOf[TypeBodyHost]).newInstance(host).asInstanceOf[TypeBodies]
-}

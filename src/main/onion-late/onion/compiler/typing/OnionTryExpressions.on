@@ -16,10 +16,8 @@ import {
  *   value       the join of the try block and every catch block; finally adds nothing
  *   lock        a non-null object, not a primitive
  *
- * It answers as `TryExpressionTyping` does, the Scala code that stays as the stand-in for a
- * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
  */
-final class OnionTryExpressions conforms TryExpressions {
+final class OnionTryExpressions {
   val host: BodyHost
 
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type

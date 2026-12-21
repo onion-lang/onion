@@ -1,26 +1,7 @@
 package onion.compiler
 
-/**
- * The text of a semantic error, as the compiler calls the part written in Onion
- * (`src/main/onion-late/onion/compiler/OnionSemanticMessages.on`, a late source loaded by
- * name). [[SemanticErrorReporter]] keeps the bookkeeping (the error list, duplicates, the
- * cap, the context).
- */
-trait SemanticMessages {
-  /** The message for `error` reported with `items`, suggestions included. */
-  def render(error: SemanticError, items: Array[AnyRef]): String
-}
-
+/** Scala-only types and operations used when wording semantic diagnostics. */
 object SemanticMessages {
-  /** The messages written in Onion. */
-  val inOnion: SemanticMessages =
-    typing.LateClass.load("onion.compiler.OnionSemanticMessages").getConstructor().newInstance().asInstanceOf[SemanticMessages]
-
-  // ---- What the Onion code asks of Scala values it cannot name ----
-
-  /** The name an error is known by in the message table (`INCOMPATIBLE_TYPE`). */
-  def nameOf(error: SemanticError): String = error.toString
-
   def isDoStatementVoidHint(item: AnyRef): Boolean = item == SemanticErrorReporter.DoStatementVoidHint
 
   def recordComponentClash(item: AnyRef): SemanticErrorReporter.RecordComponentClash = item match {

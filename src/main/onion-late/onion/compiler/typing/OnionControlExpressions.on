@@ -17,8 +17,6 @@ import {
  *   if p != null { .. }   `p` is non-null in the then branch (narrowing)
  *   if c { 1 }            a statement: no else, no value
  *
- * It answers as `ControlExpressionTyping` does, the Scala code that stays as the stand-in
- * for a compiler built without this class (docs/design/self-hosting-bootstrap.md, "late
  * sources"). The rules are documented there, issue by issue.
  */
 final class OnionControlExpressions conforms ControlExpressions {

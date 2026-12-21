@@ -23,7 +23,7 @@ object Glue {
   /** The same errors, each one that names no source file given `sourceFile`. */
   def located(e: CompilationException, sourceFile: String): CompilationException =
     new CompilationException(e.problems.map { p =>
-      if (p.sourceFile == null || p.sourceFile.isEmpty) p.copy(sourceFile = sourceFile) else p
+      if (p.sourceFile == null || p.sourceFile.isEmpty) p.withSourceFile(sourceFile) else p
     })
 
   def scalarOf(typeRef: AST.TypeNode): ScalarConversion = ScalarConversions.ofAst(typeRef).orNull

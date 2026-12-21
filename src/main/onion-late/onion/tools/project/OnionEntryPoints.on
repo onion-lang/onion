@@ -12,13 +12,12 @@ import {
 }
 
 /**
- * Which sources of a project can be run, written in Onion (`EntryPointDiscovery` stays as the entry
- * point for its callers, docs/design/self-hosting-project.md).
+ * Discover runnable project sources.
  *
  * A source is an entry point when it declares a top-level `main`, when it is `src/main.on`
  * with a top-level statement, or when its top level declares `tool`s and nothing else runs.
  */
-final class OnionEntryPoints conforms EntryPoints {
+final class OnionEntryPoints {
 public:
   def this {}
 
@@ -89,7 +88,7 @@ private:
   }
 
   def entryPoint(source: SourceUnit): EntryPoint? {
-    val toplevels = ProjectGlue::list(source.unit.toplevels())
+    val toplevels = scala.jdk.javaapi.CollectionConverters::asJava(source.unit.toplevels())
     var explicit: AST.FunctionDeclaration? = null
     var firstStatement: AST.Toplevel? = null
     var firstTool: AST.FunctionDeclaration? = null
@@ -120,7 +119,7 @@ private:
 
   /** The marker the parser attaches to a `tool` declaration. */
   static def isTool(function: AST.FunctionDeclaration): Boolean {
-    foreach annotation in ProjectGlue::list(function.annotations()) {
+    foreach annotation in scala.jdk.javaapi.CollectionConverters::asJava(function.annotations()) {
       if (annotation as AST.Annotation).name() == "onion.tool" { return true }
     }
     return false

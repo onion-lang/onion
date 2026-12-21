@@ -9,13 +9,15 @@ import {
   onion.compiler.parser.OnionParser
 }
 
-/**
- * `oniondoc` written in Onion: doc comments, the model of a file, markdown and the pages.
- *
- * Scala's `DocComment`, `DocModel`, `Markdown` and `HtmlWriter` call it. There is no Scala
- * stand-in: `oniondoc` never runs while the compiler is built (docs/design/self-hosting-tools.md).
- */
-final class OnionDocGeneration conforms DocGeneration {
+/** Comment parsing, source analysis and HTML rendering for oniondoc. */
+final class OnionDocGeneration {
+  // Only compiler AST values still use Scala collections.
+  static def list[T](xs: scala.collection.immutable.List[T]?): List[T] {
+    if xs == null { return new ArrayList[T]() }
+    return scala.jdk.javaapi.CollectionConverters::asJava(xs!!)
+  }
+
+  static def orNull[T](x: scala.Option[T]): T? = if x.isDefined() { x.get() } else { null }
 
   // ---- Text helpers ----
 
@@ -36,8 +38,6 @@ final class OnionDocGeneration conforms DocGeneration {
     for var i: Int = 0; i < parts.length; i++ { out.add(parts[i]) }
     return out
   }
-
-  static def slot(d: DocComment?): DocComment = d as DocComment
 
   // ---- Doc comments ----
 
@@ -117,19 +117,20 @@ final class OnionDocGeneration conforms DocGeneration {
     }
     if current != null { tags.add(new DocTag(currentKind, currentArg, (current as StringBuilder).toString().trim())) }
     val body = joined(bodyLines, "\n").trim()
-    return DocGeneration::comment(extractSummary(body), body, tags)
+    return new DocComment(extractSummary(body), body, tags)
   }
 
+public:
   static def tagsOf(d: DocComment, kind: String): List[DocTag] {
     val out = new ArrayList[DocTag]()
-    foreach t in DocGeneration::list(d.tags()) {
+    foreach t in d.tags() {
       if t.kind() == kind { out.add(t) }
     }
     return out
   }
 
   static def firstTag(d: DocComment, kind: String): DocTag? {
-    foreach t in DocGeneration::list(d.tags()) {
+    foreach t in d.tags() {
       if t.kind() == kind { return t }
     }
     return null
@@ -137,7 +138,7 @@ final class OnionDocGeneration conforms DocGeneration {
 
   static def throwsTags(d: DocComment): List[DocTag] {
     val out = new ArrayList[DocTag]()
-    foreach t in DocGeneration::list(d.tags()) {
+    foreach t in d.tags() {
       if t.kind() == "throws" || t.kind() == "exception" { out.add(t) }
     }
     return out
@@ -145,6 +146,7 @@ final class OnionDocGeneration conforms DocGeneration {
 
   // ---- Signatures ----
 
+private:
   static def renderDesc(desc: AST.TypeDescriptor?): String {
     if desc == null { return "null" }
     if desc is AST.PrimitiveType { return (desc as AST.PrimitiveType).kind().name() }
@@ -153,16 +155,16 @@ final class OnionDocGeneration conforms DocGeneration {
     if desc is AST.NullableType { return renderDesc((desc as AST.NullableType).inner()) + "?" }
     if desc is AST.ParameterizedType {
       val p = desc as AST.ParameterizedType
-      return renderDesc(p.component()) + "[" + renderDescs(DocGeneration::list(p.params())) + "]"
+      return renderDesc(p.component()) + "[" + renderDescs(list(p.params())) + "]"
     }
     if desc is AST.FunctionType {
       val f = desc as AST.FunctionType
-      return "(" + renderDescs(DocGeneration::list(f.params())) + ") -> " + renderDesc(f.result())
+      return "(" + renderDescs(list(f.params())) + ") -> " + renderDesc(f.result())
     }
     if desc is AST.WildcardType {
       val w = desc as AST.WildcardType
-      val upper: AST.TypeDescriptor? = DocGeneration::orNull(w.upperBound())
-      val lower: AST.TypeDescriptor? = DocGeneration::orNull(w.lowerBound())
+      val upper: AST.TypeDescriptor? = orNull(w.upperBound())
+      val lower: AST.TypeDescriptor? = orNull(w.lowerBound())
       if upper != null && lower == null { return "? extends " + renderDesc(upper) }
       if upper == null && lower != null { return "? super " + renderDesc(lower) }
       return "?"
@@ -217,7 +219,7 @@ final class OnionDocGeneration conforms DocGeneration {
 
   static def renderMethod(m: AST.MethodDeclaration): String =
     visibility(m.modifiers()) + staticWord(m.modifiers()) + overrideWord(m.modifiers()) + "def " + m.name() +
-      renderTypeParams(DocGeneration::list(m.typeParameters())) + "(" + renderArgs(DocGeneration::list(m.args())) + "): " +
+      renderTypeParams(list(m.typeParameters())) + "(" + renderArgs(list(m.args())) + "): " +
       renderType(m.returnType())
 
   static def conformsClause(interfaces: List[AST.TypeNode]): String =
@@ -285,7 +287,7 @@ final class OnionDocGeneration conforms DocGeneration {
     if location == null { null } else { comments.get((location as Location).line()) }
 
   static def member(kind: String, name: String, signature: String, location: Location?, comments: HashMap[Int, DocComment]): DocMember =
-    DocGeneration::member(kind, name, signature, lineOf(location), slot(docAt(comments, location)))
+    new DocMember(kind, name, signature, lineOf(location), docAt(comments, location))
 
   static def partition(
     members: List[AST.MemberDeclaration],
@@ -311,40 +313,40 @@ final class OnionDocGeneration conforms DocGeneration {
       } else if m is AST.ConstructorDeclaration {
         val c = m as AST.ConstructorDeclaration
         constructors.add(member("constructor", "new",
-          visibility(c.modifiers()) + "def this(" + renderArgs(DocGeneration::list(c.args())) + ")", c.location(), comments))
+          visibility(c.modifiers()) + "def this(" + renderArgs(list(c.args())) + ")", c.location(), comments))
       }
     }
   }
 
   static def sectionMembers(sections: List[AST.AccessSection]): List[AST.MemberDeclaration] {
     val out = new ArrayList[AST.MemberDeclaration]()
-    foreach s in sections { out.addAll(DocGeneration::list(s.members())) }
+    foreach s in sections { out.addAll(list(s.members())) }
     return out
   }
 
   static def classType(c: AST.ClassDeclaration, comments: HashMap[Int, DocComment]): DocType {
     val sections = new ArrayList[AST.AccessSection]()
-    val first: AST.AccessSection? = DocGeneration::orNull(c.defaultSection())
+    val first: AST.AccessSection? = orNull(c.defaultSection())
     if first != null { sections.add(first as AST.AccessSection) }
-    sections.addAll(DocGeneration::list(c.sections()))
+    sections.addAll(list(c.sections()))
     val constructors = new ArrayList[DocMember]()
     val methods = new ArrayList[DocMember]()
     val fields = new ArrayList[DocMember]()
     partition(sectionMembers(sections), comments, constructors, methods, fields)
     val superClass: AST.TypeNode? = c.superClass()
-    val signature = "class " + c.name() + renderTypeParams(DocGeneration::list(c.typeParameters())) +
+    val signature = "class " + c.name() + renderTypeParams(list(c.typeParameters())) +
       (if superClass == null { "" } else { " extends " + renderType(superClass) }) +
-      conformsClause(DocGeneration::list(c.superInterfaces()))
-    return DocGeneration::docType("class", c.name(), signature, lineOf(c.location()), slot(docAt(comments, c.location())),
+      conformsClause(list(c.superInterfaces()))
+    return new DocType("class", c.name(), signature, lineOf(c.location()), docAt(comments, c.location()),
       constructors, methods, fields)
   }
 
   static def interfaceType(i: AST.InterfaceDeclaration, comments: HashMap[Int, DocComment]): DocType {
     val methods = new ArrayList[DocMember]()
-    foreach m in DocGeneration::list(i.methods()) { methods.add(member("method", m.name(), renderMethod(m), m.location(), comments)) }
-    val signature = "interface " + i.name() + renderTypeParams(DocGeneration::list(i.typeParameters())) +
-      conformsClause(DocGeneration::list(i.superInterfaces()))
-    return DocGeneration::docType("interface", i.name(), signature, lineOf(i.location()), slot(docAt(comments, i.location())),
+    foreach m in list(i.methods()) { methods.add(member("method", m.name(), renderMethod(m), m.location(), comments)) }
+    val signature = "interface " + i.name() + renderTypeParams(list(i.typeParameters())) +
+      conformsClause(list(i.superInterfaces()))
+    return new DocType("interface", i.name(), signature, lineOf(i.location()), docAt(comments, i.location()),
       new ArrayList[DocMember](), methods, new ArrayList[DocMember]())
   }
 
@@ -352,12 +354,12 @@ final class OnionDocGeneration conforms DocGeneration {
     val constructors = new ArrayList[DocMember]()
     val methods = new ArrayList[DocMember]()
     val fields = new ArrayList[DocMember]()
-    val args = DocGeneration::list(r.args())
+    val args = list(r.args())
     foreach a in args { fields.add(member("field", a.name(), a.name() + ": " + renderType(a.typeRef()), a.location(), comments)) }
-    partition(sectionMembers(DocGeneration::list(r.sections())), comments, constructors, methods, fields)
-    val signature = "record " + r.name() + renderTypeParams(DocGeneration::list(r.typeParameters())) + "(" + renderArgs(args) + ")" +
-      conformsClause(DocGeneration::list(r.superInterfaces()))
-    return DocGeneration::docType("record", r.name(), signature, lineOf(r.location()), slot(docAt(comments, r.location())),
+    partition(sectionMembers(list(r.sections())), comments, constructors, methods, fields)
+    val signature = "record " + r.name() + renderTypeParams(list(r.typeParameters())) + "(" + renderArgs(args) + ")" +
+      conformsClause(list(r.superInterfaces()))
+    return new DocType("record", r.name(), signature, lineOf(r.location()), docAt(comments, r.location()),
       constructors, methods, fields)
   }
 
@@ -366,15 +368,15 @@ final class OnionDocGeneration conforms DocGeneration {
     val methods = new ArrayList[DocMember]()
     val fields = new ArrayList[DocMember]()
     val names = new ArrayList[String]()
-    foreach k in DocGeneration::list(e.constants()) {
+    foreach k in list(e.constants()) {
       names.add(k.name())
       fields.add(member("field", k.name(), k.name(), k.location(), comments))
     }
-    partition(sectionMembers(DocGeneration::list(e.sections())), comments, constructors, methods, fields)
-    val params = DocGeneration::list(e.params())
+    partition(sectionMembers(list(e.sections())), comments, constructors, methods, fields)
+    val params = list(e.params())
     val signature = "enum " + e.name() + (if params.isEmpty() { "" } else { "(" + renderArgs(params) + ")" }) +
       " { " + joined(names, ", ") + " }"
-    return DocGeneration::docType("enum", e.name(), signature, lineOf(e.location()), slot(docAt(comments, e.location())),
+    return new DocType("enum", e.name(), signature, lineOf(e.location()), docAt(comments, e.location()),
       constructors, methods, fields)
   }
 
@@ -598,7 +600,7 @@ final class OnionDocGeneration conforms DocGeneration {
     foreach m in members {
       out.append("<div class=\"member\">\n")
       out.append("<code class=\"sig\">").append(escape(m.signature())).append("</code>\n")
-      val d: DocComment? = DocGeneration::orNull(m.doc())
+      val d: DocComment? = m.doc()
       if d != null {
         if !d.body().isEmpty() { out.append(toHtml(d.body())).append("\n") }
         memberTags(d as DocComment, out)
@@ -620,7 +622,7 @@ public:
     val unit = parser.unit()
     val comments = scanComments(sourceText)
     val types = new ArrayList[DocType]()
-    foreach top in DocGeneration::list(unit.toplevels()) {
+    foreach top in list(unit.toplevels()) {
       if top is AST.TypeDeclaration {
         var d = top as AST.TypeDeclaration
         // A nested type reaches the top level as `Host$Name`; document it as it is written, `Host.Name`
@@ -631,19 +633,19 @@ public:
         else if d is AST.EnumDeclaration { types.add(enumType(d as AST.EnumDeclaration, comments)) }
       }
     }
-    return DocGeneration::file(sourceName, types)
+    return new DocFile(sourceName, types)
   }
 
   def indexPage(files: List[DocFile]): String {
     val out = new StringBuilder()
     out.append("<header><h1>oniondoc</h1></header>\n")
     foreach file in files {
-      val types = DocGeneration::list(file.types())
+      val types = file.types()
       if !types.isEmpty() {
         out.append("<h2>").append(escape(file.sourceName())).append("</h2>\n")
         out.append("<ul class=\"type-list\">\n")
         foreach t in types {
-          val d: DocComment? = DocGeneration::orNull(t.doc())
+          val d: DocComment? = t.doc()
           val summary = if d == null || d.summary().isEmpty() { "" } else { " — " + escape(d.summary()) }
           out.append("<li>").append(kindTag(t.kind())).append(" <a href=\"").append(escape(t.name())).append(".html\">")
             .append(escape(t.name())).append("</a>").append(summary).append("</li>\n")
@@ -661,14 +663,14 @@ public:
     out.append("<pre><code>").append(escape(docType.signature())).append("</code></pre>\n")
     out.append("</header>\n")
     out.append("<p><a href=\"index.html\">← Index</a></p>\n")
-    val d: DocComment? = DocGeneration::orNull(docType.doc())
+    val d: DocComment? = docType.doc()
     if d != null {
       if !d.body().isEmpty() { out.append(toHtml(d.body())).append("\n") }
       typeTags(d as DocComment, out)
     }
-    memberSection("Constructors", DocGeneration::list(docType.constructors()), out)
-    memberSection("Methods", DocGeneration::list(docType.methods()), out)
-    memberSection("Fields", DocGeneration::list(docType.fields()), out)
+    memberSection("Constructors", docType.constructors(), out)
+    memberSection("Methods", docType.methods(), out)
+    memberSection("Fields", docType.fields(), out)
     return page(docType.name(), out.toString())
   }
 }

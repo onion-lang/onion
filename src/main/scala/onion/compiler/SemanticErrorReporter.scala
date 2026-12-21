@@ -1,7 +1,5 @@
 package onion.compiler
 
-import SemanticErrorReporter.*
-
 /* ************************************************************** *
  *                                                                *
  * Copyright (c) 2016-, Kota Mizushima, All rights reserved.  *
@@ -10,143 +8,39 @@ import SemanticErrorReporter.*
  * This software is distributed under the modified BSD License.   *
  * ************************************************************** */
 
-import scala.collection.mutable.Buffer
-import onion.compiler.exceptions.CompilationException
+import java.util.function.Predicate
 
-/**
- * Collects the semantic errors of a compile: the error list, duplicates, the cap and the
- * compilation context (class, method, phase). The text of each error is written in Onion
- * (`OnionSemanticMessages.on`, through [[SemanticMessages]]).
- *
- * @param threshold Maximum number of errors before throwing CompilationException
- */
-class SemanticErrorReporter(threshold: Int) {
-  private val problems = Buffer[CompileError]()
-  private var sourceFile: String = null
-  private var currentError: SemanticError = null
-  private var context: CompilationContext = CompilationContext.empty
+/** Scala-facing API for the per-compilation semantic diagnostics kept in Onion. */
+trait SemanticLog:
+  def report(error: SemanticError, position: Location, items: Array[AnyRef]): Unit
+  def getProblems: Array[CompileError]
+  def problemCount: Int
+  def dropAmbiguityExplainedBy(abstractOwner: AnyRef, implOwner: AnyRef, name: String, implArgs: Array[AnyRef]): Unit
+  def dropMatching(start: Int, drop: Predicate[CompileError]): Unit
+  def setSourceFile(sourceFile: String): Unit
+  def setContext(ctx: CompilationContext): Unit
+  def getContext: CompilationContext
+  def enterClass(className: String): Unit
+  def enterMethod(methodName: String): Unit
+  def leaveMethod(): Unit
+  def leaveClass(): Unit
+  def setPhase(phase: String): Unit
+  def resetContext(): Unit
 
-  // ========== Main report method ==========
+class SemanticErrorReporter(threshold: Int):
+  private val log = SemanticErrorReporter.implementation.newInstance(Int.box(threshold)).asInstanceOf[SemanticLog]
+  export log.{report, getProblems, problemCount, setSourceFile, setContext, getContext,
+    enterClass, enterMethod, leaveMethod, leaveClass, setPhase, resetContext}
 
-  /** Lambdas already reported as LAMBDA_ARITY_MISMATCH. Overload resolution can type
-   *  the same lambda once per candidate (`map(List)` and `map(Iterable)`), and its
-   *  parameter count is wrong against every one of them alike, so one report is enough. */
-  private val arityMismatchPositions = scala.collection.mutable.Set.empty[(String, Location)]
+  def dropAmbiguityExplainedBy(abstractOwner: AnyRef, implOwner: AnyRef, name: String, implArgs: Array[? <: AnyRef]): Unit =
+    log.dropAmbiguityExplainedBy(abstractOwner, implOwner, name, implArgs.asInstanceOf[Array[AnyRef]])
 
-  def report(error: SemanticError, position: Location, items: Array[AnyRef]): Unit = {
-    if (error == SemanticError.LAMBDA_ARITY_MISMATCH && position != null && !arityMismatchPositions.add((sourceFile, position))) return
-    currentError = error
-    if (error == SemanticError.AMBIGUOUS_METHOD) noteAmbiguity(position, items)
+  def dropProblemsSince(start: Int)(drop: CompileError => Boolean): Unit =
+    log.dropMatching(start, error => drop(error))
 
-    problem(position, SemanticMessages.inOnion.render(error, items))
-
-    // The cap counts the errors kept, not the reports: a duplicate is stored once, so counting
-    // it would stop the compile below the cap and hide that it stopped (#3214).
-    if (problems.length >= threshold) {
-      throw new CompilationException(problems.toSeq)
-    }
-  }
-
-  def getProblems: Array[CompileError] = problems.toArray
-
-  /** Number of errors collected so far. Lets callers checkpoint before/after a
-   *  speculative typing attempt (e.g. a trailing-closure body) to detect whether
-   *  it reported a fresh error, so a redundant outer method-not-found can be
-   *  suppressed (issue #316). */
-  def problemCount: Int = problems.length
-
-  // Each E0006's two candidates as (owner, name, parameter types), by where it was reported.
-  private val ambiguities = Buffer[(String, Location, Seq[(Any, Any, Array[_])])]()
-
-  private def noteAmbiguity(position: Location, items: Array[AnyRef]): Unit =
-    val sides = items.take(2).toSeq.collect { case Array(owner, name, args: Array[_]) => (owner, name, args) }
-    if sides.length == 2 then ambiguities += ((sourceFile, position, sides))
-
-  /** Drops each E0006 whose candidates were exactly `abstractOwner`'s abstract method and its
-   *  near miss `implOwner.name(implArgs)`: the E0037 that names the pair explains the call (#3494). */
-  def dropAmbiguityExplainedBy(abstractOwner: Any, implOwner: Any, name: String, implArgs: Array[_]): Unit =
-    val sites = ambiguities.collect {
-      case (file, location, sides) if sides.forall(_._2 == name) &&
-        sides.exists(s => s._1 == implOwner && s._3.sameElements(implArgs)) &&
-        sides.exists(_._1 == abstractOwner) => (file, location)
-    }.toSet
-    if sites.nonEmpty then
-      dropProblemsSince(0)(e => e.errorCode.contains("E0006") && sites.contains((e.sourceFile, e.location)))
-
-  /** Drops the errors collected since `start` (a [[problemCount]] checkpoint) that `drop`
-   *  accepts. Lets a caller keep an inner diagnostic and discard a redundant outer one (#2550). */
-  def dropProblemsSince(start: Int)(drop: CompileError => Boolean): Unit = {
-    val kept = problems.drop(start).filterNot(drop)
-    problems.remove(start, problems.length - start)
-    problems ++= kept
-  }
-
-  def setSourceFile(sourceFile: String): Unit = {
-    this.sourceFile = sourceFile
-  }
-
-  // ========== Context management ==========
-
-  /** Sets the current compilation context */
-  def setContext(ctx: CompilationContext): Unit = {
-    this.context = ctx
-  }
-
-  /** Gets the current compilation context */
-  def getContext: CompilationContext = context
-
-  /** Enters a class context */
-  def enterClass(className: String): Unit = {
-    context = context.withClass(className)
-  }
-
-  /** Enters a method context */
-  def enterMethod(methodName: String): Unit = {
-    context = context.withMethod(methodName)
-  }
-
-  /** Leaves the current method context */
-  def leaveMethod(): Unit = {
-    context = context.clearMethod
-  }
-
-  /** Leaves the current class context */
-  def leaveClass(): Unit = {
-    context = context.clearClass
-  }
-
-  /** Sets the compilation phase */
-  def setPhase(phase: String): Unit = {
-    context = context.withPhase(phase)
-  }
-
-  /** Resets the context to empty */
-  def resetContext(): Unit = {
-    context = CompilationContext.empty
-  }
-
-  private def problem(position: Location, message: String): Unit = {
-    val errorCode = Option(currentError).map(_.errorCode)
-    val ctx = if (context == CompilationContext.empty) None else Some(context)
-    // Closure bodies are typed more than once (return-type inference,
-    // bidirectional trials); drop exact duplicates so each problem is
-    // reported a single time
-    val duplicate = problems.exists(p =>
-      p.sourceFile == sourceFile && p.location == position && p.message == message
-    )
-    if (!duplicate) {
-      problems.append(CompileError(sourceFile, position, message, errorCode, ctx))
-    }
-  }
-}
-
-/**
- * The error-definition table and its pure helpers live on the companion object: they
- * carry no per-compilation state, and as class members the ~90-entry map with a closure
- * per entry was rebuilt for every `new SemanticErrorReporter` -- once per compilation.
- * The reporter's constructor showed up in profiles of a one-line program for that reason.
- */
 object SemanticErrorReporter {
+  private lazy val implementation = typing.LateClass.load("onion.compiler.OnionSemanticLog").getConstructor(classOf[Int])
+
   /**
    * An extra item on INCOMPATIBLE_TYPE (third) or METHOD_NOT_FOUND (ninth): the failing value
    * is a hex literal ending in `B`, which was a Byte before #2324, so the error says why.

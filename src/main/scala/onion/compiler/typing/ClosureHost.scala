@@ -7,28 +7,6 @@ import onion.compiler.typing.session.TypingBodyContext
 import scala.jdk.CollectionConverters.*
 
 /**
- * Lambdas typed. `OnionClosures.on` implements it; The body pass calls it.
- * A result of null means the lambda failed (the error is reported).
- */
-trait Closures {
-  def typeClosure(node: AST.ClosureExpression, context: LocalContext, expected: Type): Term
-  /** Whether the lambda's body fits `target`'s single method as value or void: 1 yes, 0 no,
-   *  -1 unknown (see TypingBodyPass.closureMatchesSam). */
-  def matchesSam(node: AST.ClosureExpression, context: LocalContext, target: Type): Int
-}
-
-object Closures {
-  private lazy val implementation: Class[?] =
-    try Class.forName("onion.compiler.typing.OnionClosures")
-    catch {
-      case e: ClassNotFoundException =>
-        throw new IllegalStateException("internal error: the lambda typing (OnionClosures) is missing from this build", e)
-    }
-  def create(host: ClosureHost): Closures =
-    implementation.getConstructor(classOf[ClosureHost]).newInstance(host).asInstanceOf[Closures]
-}
-
-/**
  * What the lambda typing written in Onion reaches of the typing in progress: the frames a
  * lambda body is typed in, the typed tree's Scala-only shapes (sequences, options, tuples)
  * and the helpers shared with the rest of the typing.
@@ -48,7 +26,23 @@ final class ClosureHost(typing: Typing, bodyContext: TypingBodyContext, body: Ty
   def defaultValue(tp: Type): Term = body.defaultValue(tp)
   /** `block` run in a new frame of `context`, as a lambda body. */
   def inClosure(context: LocalContext, block: java.util.function.Supplier[AnyRef]): AnyRef =
-    body.openFrame(context)(body.openClosure(context)(block.get()))
+    context.openFrame {
+      val wasInClosure = context.isClosure
+      val savedMethodContext = context.saveMethodContext()
+      val collecting = context.hasReturnTypeCollector
+      if (collecting) context.pushReturnTypeCollectionDepth()
+      try {
+        context.setClosure(true)
+        // A flow-sensitive var narrowing (issues #288/#289) is only valid on the
+        // straight-line path that installed it; a closure may run later, after the
+        // captured var has been reassigned, so suppress them inside the body.
+        context.withoutFlowNarrowings(context.withoutLoopContext(block.get()))
+      } finally {
+        if (collecting) context.popReturnTypeCollectionDepth()
+        context.setClosure(wasInClosure)
+        context.restoreMethodContext(savedMethodContext)
+      }
+    }
   /** `block` run with errors kept back. */
   def suppressed(block: java.util.function.Supplier[AnyRef]): AnyRef = typing.withSuppressedReporting(block.get())
   /** The memo key of a lambda's result typed against `template`: the lambda, its parameter

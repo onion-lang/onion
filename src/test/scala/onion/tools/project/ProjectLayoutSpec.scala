@@ -1,5 +1,8 @@
 package onion.tools.project
 
+import ProjectFixtures.*
+import scala.jdk.CollectionConverters.*
+
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -27,10 +30,10 @@ class ProjectLayoutSpec extends AnyFunSuite with Matchers:
     write(root, "src/nested/ignored.txt")
     write(root, "src/helper_test.on")
 
-    val layout = ProjectLayout.discover(paths(root)).toOption.value
+    val layout = discoverLayout(paths(root)).toOption.value
 
-    layout.productionSources.map(_.relative) shouldBe Vector("src/alpha.on", "src/helper_test.on", "src/nested/beta.on", "src/zeta.on")
-    layout.productionSources.map(_.path) shouldBe Vector(
+    layout.productionSources.asScala.map(_.relative) shouldBe Vector("src/alpha.on", "src/helper_test.on", "src/nested/beta.on", "src/zeta.on")
+    layout.productionSources.asScala.map(_.path) shouldBe Vector(
       root.resolve("src/alpha.on"),
       root.resolve("src/helper_test.on"),
       root.resolve("src/nested/beta.on"),
@@ -45,24 +48,24 @@ class ProjectLayoutSpec extends AnyFunSuite with Matchers:
     write(root, "tests/helper.on")
     write(root, "tests/readme.md")
 
-    ProjectLayout.discover(paths(root)).toOption.value.testSources.map(_.relative) shouldBe
+    discoverLayout(paths(root)).toOption.value.testSources.asScala.map(_.relative) shouldBe
       Vector("tests/nested/a_test.on", "tests/z_test.on")
 
   test("returns empty production sources when src is missing"):
     val root = Files.createTempDirectory("onion-project-layout")
 
-    ProjectLayout.discover(paths(root)).toOption.value.productionSources shouldBe Vector.empty
+    discoverLayout(paths(root)).toOption.value.productionSources.asScala shouldBe Vector.empty
 
   test("returns empty test sources when tests is missing"):
     val root = Files.createTempDirectory("onion-project-layout")
 
-    ProjectLayout.discover(paths(root)).toOption.value.testSources shouldBe Vector.empty
+    discoverLayout(paths(root)).toOption.value.testSources.asScala shouldBe Vector.empty
 
   test("normalizes source relative paths with forward slashes"):
     val root = Files.createTempDirectory("onion-project-layout")
     write(root, "src/nested/example.on")
 
-    ProjectLayout.discover(paths(root)).toOption.value.productionSources.head.relative shouldBe "src/nested/example.on"
+    discoverLayout(paths(root)).toOption.value.productionSources.asScala.head.relative shouldBe "src/nested/example.on"
 
   test("ignores directory and file symbolic links"):
     val root = Files.createTempDirectory("onion-project-layout")
@@ -73,6 +76,6 @@ class ProjectLayoutSpec extends AnyFunSuite with Matchers:
     Files.createSymbolicLink(root.resolve("src/file-link.on"), linkedFile)
     Files.createSymbolicLink(root.resolve("src/directory-link"), external)
 
-    val layout = ProjectLayout.discover(paths(root)).toOption.value
+    val layout = discoverLayout(paths(root)).toOption.value
 
-    layout.productionSources.map(_.relative) shouldBe Vector("src/kept.on")
+    layout.productionSources.asScala.map(_.relative) shouldBe Vector("src/kept.on")

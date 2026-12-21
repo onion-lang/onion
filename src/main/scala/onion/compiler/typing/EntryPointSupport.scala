@@ -9,7 +9,7 @@ import scala.collection.mutable.Buffer
 /** A script's entry point. Written in Onion (`OnionTopLevel.on`, through [[EntryPoints]]). */
 private[compiler] final class EntryPointSupport(
   typing: Typing,
-  addReturnNode: (ActionStatement, Type) => StatementBlock
+  body: TypingBody
 ) {
   def stringArgsType: ArrayType =
     typing.loadArray(typing.loadRequired("java.lang.String"), 1)
@@ -21,7 +21,7 @@ private[compiler] final class EntryPointSupport(
   ): MethodDefinition =
     new MethodDefinition(unit.location, AST.M_PUBLIC, klass, "start", Array[Type](argsType), BasicType.VOID, null)
 
-  private def host = new EntryPointHost(typing, addReturnNode)
+  private def host = new EntryPointHost(typing, body.addReturnNode)
 
   def createMain(top: ClassType, ref: Method, name: String, args: Array[Type], ret: Type): MethodDefinition = {
     TopLevelParts.entryPointsInOnion.createMain(host, top, ref, name, args, ret)

@@ -1,0 +1,52 @@
+module onion.tools.project
+
+import {
+  java.io.IOException
+  java.io.PrintStream
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+}
+
+sealed interface ProgramResult {
+  record Success(value: Object?) conforms ProgramResult
+  record Failure(message: String, cause: Throwable?) conforms ProgramResult
+}
+
+record TestCaseResult(source: String, passed: Boolean, stdout: String, stderr: String, failure: String?,
+                      location: String?, line: Int, lineText: String?)
+
+record TestRunResult(cases: List[TestCaseResult]) {
+public:
+  def passed(): Int {
+    var count = 0
+    foreach test in cases { if test.passed() { count++ } }
+    return count
+  }
+  def failed(): Int = cases.size() - passed()
+  def successful(): Boolean = failed() == 0
+}
+
+record ProjectTestWorkspace(root: Path, classes: Path)
+record PreparedProjectTest(className: String, diagnostics: String)
+record ProjectTestFailure(message: String, stderr: String)
+
+interface ProjectTestBackend {
+  def createWorkspace(build: ProjectBuild, source: ProjectSource): ProjectTestWorkspace
+  def compile(build: ProjectBuild, source: ProjectSource, workspace: ProjectTestWorkspace): Result[PreparedProjectTest, ProjectTestFailure]
+  def invoke(build: ProjectBuild, workspace: ProjectTestWorkspace, prepared: PreparedProjectTest): ProgramResult
+  def cleanup(build: ProjectBuild, source: ProjectSource, workspace: ProjectTestWorkspace): void
+}
+
+final class JUnitXmlReport {
+public:
+  static def write(result: TestRunResult, path: Path, suiteName: String): void {
+    try {
+      val parent: Path? = path.getParent()
+      if parent != null { Files::createDirectories(parent!!) }
+      Files::writeString(path, new OnionProjectFiles().junitXml(result, suiteName), StandardCharsets::UTF_8)
+    } catch error: IOException {
+      throw ProjectGlue::failure("Could not write the test report to " + path + ": " + error.getMessage(), error)
+    }
+  }
+}

@@ -748,21 +748,15 @@ class SemanticErrorCodeCoverageSpec extends AbstractShellSpec {
         java.nio.file.Files.walk(srcDir).iterator().forEachRemaining { p =>
           val name = p.toString
           // The reporter is rendering, not reporting — it names every code by design.
-          if ((name.endsWith(".scala") || name.endsWith(".on")) && !name.endsWith("SemanticError.scala")
-              && !name.endsWith("SemanticErrorReporter.scala") && !name.endsWith("OnionSemanticMessages.on"))
+          if ((name.endsWith(".scala") || name.endsWith(".on")) && !name.endsWith("SemanticError.on")
+              && !name.endsWith("SemanticErrorReporter.scala") && !name.endsWith("OnionSemanticLog.on")
+              && !name.endsWith("OnionSemanticMessages.on"))
             sb.append(java.nio.file.Files.readString(p)).append('\n')
         }
       }
-      // Compiler parts written in Onion report too (by name, through `ScalaInterop.semanticError`).
-      java.nio.file.Files.walk(java.nio.file.Path.of("src/main/onion-late")).iterator().forEachRemaining { p =>
-        if (p.toString.endsWith(".on") && !p.toString.endsWith("OnionSemanticMessages.on"))
-          sb.append(java.nio.file.Files.readString(p)).append('\n')
-      }
       val allMain = sb.toString
-      val declared = """case object (\w+) extends SemanticError""".r
-        .findAllMatchIn(java.nio.file.Files.readString(
-          java.nio.file.Path.of("src/main/scala/onion/compiler/SemanticError.scala")))
-        .map(_.group(1)).toSet
+      val declared = onion.compiler.SemanticError.values().map(_.name()).toSet
+      assert(declared.nonEmpty, "no semantic errors found")
       val undeadDead = deadCodes.filter(allMain.contains)
       assert(undeadDead.isEmpty,
         s"codes listed as dead now have report sites — cover them and update the registry: $undeadDead")

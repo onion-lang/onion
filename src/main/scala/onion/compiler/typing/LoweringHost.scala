@@ -7,21 +7,6 @@ import onion.compiler.typing.session.TypingBodyContext
 import TypeNarrowingAnalysis.NarrowingInfo
 
 /**
- * A block element (a statement, a declaration, a loop) lowered to a typed statement.
- * `OnionBlockElements.on` implements it.
- */
-trait BlockElements {
-  def translate(node: AST.BlockElement, context: LocalContext): ActionStatement
-}
-
-object BlockElements {
-  private val chosen: Class[?] =
-    Class.forName("onion.compiler.typing.OnionBlockElements")
-  def create(host: LoweringHost): BlockElements =
-    chosen.getConstructor(classOf[LoweringHost]).newInstance(host).asInstanceOf[BlockElements]
-}
-
-/**
  * What `OnionBlockElements` reaches of the typing in progress: typing a subexpression or a
  * nested element, scopes and loops opened with a by-name block, the narrowing facts of a
  * condition (Scala maps), and the typed tree's statement classes, built here through their
@@ -48,8 +33,15 @@ final class LoweringHost(typing: Typing, bodyContext: TypingBodyContext, body: T
   def ensureBoolean(node: AST.Node, term: Term): Term = body.controlExpressionTyping.ensureBoolean(node, term)
   def termToStatement(node: AST.Node, term: Term): ActionStatement = body.controlExpressionTyping.termToStatement(node, term)
   /** A `select` in statement position; null when it fails. */
+
+  /** Whether a `val`'s initializer is a call, which decides the wording of the void hint (#3544). */
+  private[typing] def isCallExpression(e: AST.Expression): Boolean = e match
+    case _: AST.MethodCall | _: AST.SafeMethodCall | _: AST.UnqualifiedMethodCall | _: AST.StaticMethodCall |
+         _: AST.TraitMethodCall | _: AST.SuperMethodCall => true
+    case _ => false
+
   def typeSelectStatement(node: AST.SelectExpression, context: LocalContext): Term =
-    body.controlExpressionTyping.typeSelectExpression(node, context, asStatement = true).orNull
+    body.typeSelectStatement(node, context)
   def put(node: AST.Node, term: Term): Unit = typing.put(node, term)
   def checkAndReportShadowing(name: String, location: Location, context: LocalContext): Unit =
     typing.checkAndReportShadowing(name, location, context)
@@ -87,7 +79,7 @@ final class LoweringHost(typing: Typing, bodyContext: TypingBodyContext, body: T
                                   argument: AST.Argument, argType: Type, catchBody: AST.BlockExpression): Unit =
     DuplicationChecks.checkUnreachableCatchClause(bodyContext, node.recClauses, catchTypes, valid, i, argument, argType, catchBody)
   def voidInitializerHint(node: AST.LocalVariableDeclaration): AnyRef =
-    SemanticErrorReporter.VoidInitializerHint(node.name, BlockElementLowering.isCallExpression(node.init))
+    SemanticErrorReporter.VoidInitializerHint(node.name, isCallExpression(node.init))
 
   // Scopes, loops and narrowing.
   def inScope(context: LocalContext, lower: java.util.function.Supplier[ActionStatement]): ActionStatement = context.openScope(lower.get())

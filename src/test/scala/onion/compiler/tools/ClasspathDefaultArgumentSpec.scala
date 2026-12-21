@@ -4,6 +4,7 @@ import java.io.StringReader
 import java.nio.file.Files
 import onion.compiler.{CompilationOutcome, CompilerConfig, OnionCompiler, StreamInputSource}
 import onion.tools.CompiledClassWriter
+import scala.jdk.CollectionConverters.*
 import org.scalatest.funspec.AnyFunSpec
 
 /** A default argument of a class compiled earlier and read from the classpath can be omitted (#2635). */
@@ -26,7 +27,8 @@ class ClasspathDefaultArgumentSpec extends AnyFunSpec {
     val out = Files.createTempDirectory("onion-cp-defaults")
     compile(Seq("."), "Par.on" -> par) match {
       case CompilationOutcome.Success(classes) =>
-        CompiledClassWriter.writeAll(classes.map(c => c.copy(outputPath = out.toString)))
+        val written = CompiledClassWriter.writeAll(classes.map(c => c.copy(outputPath = out.toString)).asJava)
+        assert(written.error == null, String.valueOf(written.error))
       case other => fail(other.toString)
     }
     compile(Seq(out.toString), "Kid.on" -> kid)
@@ -56,7 +58,8 @@ class ClasspathDefaultArgumentSpec extends AnyFunSpec {
     val out = Files.createTempDirectory("onion-cp-named")
     compile(Seq("."), "Cx.on" -> cx) match {
       case CompilationOutcome.Success(classes) =>
-        CompiledClassWriter.writeAll(classes.map(c => c.copy(outputPath = out.toString)))
+        val written = CompiledClassWriter.writeAll(classes.map(c => c.copy(outputPath = out.toString)).asJava)
+        assert(written.error == null, String.valueOf(written.error))
       case other => fail(other.toString)
     }
     compile(Seq(out.toString), "Kid.on" -> kid)

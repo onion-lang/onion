@@ -15,6 +15,11 @@ import org.scalatest.funsuite.AnyFunSuite
 import org.scalatest.matchers.should.Matchers
 
 class CompiledClassWriterSpec extends AnyFunSuite with Matchers:
+  private def writeAll(binaries: Seq[CompiledClass]): Either[ClassFileWriteError, Vector[Path]] =
+    import scala.jdk.CollectionConverters.*
+    val result = CompiledClassWriter.writeAll(binaries.asJava)
+    if result.error != null then Left(result.error) else Right(result.paths.asScala.toVector)
+
   private def captureErr(body: => Int): (Int, String) =
     val buf = new ByteArrayOutputStream()
     val ps = new PrintStream(buf, true, "UTF-8")
@@ -33,7 +38,7 @@ class CompiledClassWriterSpec extends AnyFunSuite with Matchers:
     val output = Files.createTempDirectory("onion-compiled-classes")
     val content = Seq[Byte](1, 2, 3)
 
-    val written = CompiledClassWriter.writeAll(Seq(binary(output, "demo.App", content*))).value
+    val written = writeAll(Seq(binary(output, "demo.App", content*))).value
 
     val target = output.resolve("demo/App.class")
     written shouldBe Vector(target)
@@ -42,7 +47,7 @@ class CompiledClassWriterSpec extends AnyFunSuite with Matchers:
   test("writes a default-package class directly below the output directory"):
     val output = Files.createTempDirectory("onion-compiled-classes")
 
-    val written = CompiledClassWriter.writeAll(Seq(binary(output, "App", 4, 5))).value
+    val written = writeAll(Seq(binary(output, "App", 4, 5))).value
 
     written shouldBe Vector(output.resolve("App.class"))
     Files.readAllBytes(output.resolve("App.class")).toSeq shouldBe Seq[Byte](4, 5)
@@ -50,7 +55,7 @@ class CompiledClassWriterSpec extends AnyFunSuite with Matchers:
   test("allows dollar signs in synthetic and inner class names"):
     val output = Files.createTempDirectory("onion-compiled-classes")
 
-    val written = CompiledClassWriter.writeAll(Seq(binary(output, "demo.App$Worker$1", 6))).value
+    val written = writeAll(Seq(binary(output, "demo.App$Worker$1", 6))).value
 
     written shouldBe Vector(output.resolve("demo/App$Worker$1.class"))
 
@@ -70,7 +75,7 @@ class CompiledClassWriterSpec extends AnyFunSuite with Matchers:
 
     invalidNames.foreach { className =>
       withClue(s"className=$className: ") {
-        CompiledClassWriter.relativePath(className).isLeft shouldBe true
+        (CompiledClassFiles.relativePath(className).error != null) shouldBe true
       }
     }
 
@@ -82,7 +87,7 @@ class CompiledClassWriterSpec extends AnyFunSuite with Matchers:
       binary(output, "Middle", 3)
     )
 
-    CompiledClassWriter.writeAll(binaries).value shouldBe Vector(
+    writeAll(binaries).value shouldBe Vector(
       output.resolve("zeta/Last.class"),
       output.resolve("alpha/First.class"),
       output.resolve("Middle.class")
@@ -94,7 +99,7 @@ class CompiledClassWriterSpec extends AnyFunSuite with Matchers:
     Files.write(blockedOutput, Array[Byte](9))
     val created = output.resolve("demo/Created.class")
 
-    val result = CompiledClassWriter.writeAll(Seq(
+    val result = writeAll(Seq(
       binary(output, "demo.Created", 1),
       binary(blockedOutput, "demo.Blocked", 2)
     ))
@@ -110,7 +115,7 @@ class CompiledClassWriterSpec extends AnyFunSuite with Matchers:
     val blockedOutput = output.resolve("not-a-directory")
     Files.write(blockedOutput, Array[Byte](9))
 
-    val result = CompiledClassWriter.writeAll(Seq(
+    val result = writeAll(Seq(
       binary(output, "demo.Existing", 8),
       binary(blockedOutput, "demo.Blocked", 2)
     ))
@@ -125,7 +130,7 @@ class CompiledClassWriterSpec extends AnyFunSuite with Matchers:
     val output = parent.resolve("classes")
     Files.createSymbolicLink(output, external)
 
-    CompiledClassWriter.writeAll(Seq(binary(output, "App", 1))).isLeft shouldBe true
+    writeAll(Seq(binary(output, "App", 1))).isLeft shouldBe true
 
     Files.notExists(external.resolve("App.class")) shouldBe true
 
@@ -134,7 +139,7 @@ class CompiledClassWriterSpec extends AnyFunSuite with Matchers:
     val external = Files.createTempDirectory("onion-compiled-classes-external")
     Files.createSymbolicLink(output.resolve("demo"), external)
 
-    CompiledClassWriter.writeAll(Seq(binary(output, "demo.App", 1))).isLeft shouldBe true
+    writeAll(Seq(binary(output, "demo.App", 1))).isLeft shouldBe true
 
     Files.notExists(external.resolve("App.class")) shouldBe true
 
@@ -145,7 +150,7 @@ class CompiledClassWriterSpec extends AnyFunSuite with Matchers:
     Files.write(external, Array[Byte](7))
     Files.createSymbolicLink(packageDirectory.resolve("App.class"), external)
 
-    CompiledClassWriter.writeAll(Seq(binary(output, "demo.App", 1))).isLeft shouldBe true
+    writeAll(Seq(binary(output, "demo.App", 1))).isLeft shouldBe true
 
     Files.readAllBytes(external).toSeq shouldBe Seq[Byte](7)
 
@@ -156,7 +161,7 @@ class CompiledClassWriterSpec extends AnyFunSuite with Matchers:
     val missingExternal = externalDirectory.resolve("missing.class")
     Files.createSymbolicLink(packageDirectory.resolve("App.class"), missingExternal)
 
-    CompiledClassWriter.writeAll(Seq(binary(output, "demo.App", 1))).isLeft shouldBe true
+    writeAll(Seq(binary(output, "demo.App", 1))).isLeft shouldBe true
 
     Files.notExists(missingExternal) shouldBe true
 
@@ -167,7 +172,7 @@ class CompiledClassWriterSpec extends AnyFunSuite with Matchers:
     Files.createSymbolicLink(link, external)
     val output = link.resolve("nested/classes")
 
-    CompiledClassWriter.writeAll(Seq(binary(output, "App", 1))).isLeft shouldBe true
+    writeAll(Seq(binary(output, "App", 1))).isLeft shouldBe true
 
     Files.notExists(external.resolve("nested")) shouldBe true
 
@@ -177,7 +182,7 @@ class CompiledClassWriterSpec extends AnyFunSuite with Matchers:
     val blockedOutput = parent.resolve("not-a-directory")
     Files.write(blockedOutput, Array[Byte](9))
 
-    val result = CompiledClassWriter.writeAll(Seq(
+    val result = writeAll(Seq(
       binary(output, "demo.deep.Created", 1),
       binary(blockedOutput, "demo.Blocked", 2)
     ))
@@ -203,7 +208,7 @@ class CompiledClassWriterSpec extends AnyFunSuite with Matchers:
     sabotage.setDaemon(true)
     sabotage.start()
 
-    val error = CompiledClassWriter.writeAll(Seq(
+    val error = writeAll(Seq(
       CompiledClass("demo.Created", output.toString, Array.fill[Byte](64 * 1024 * 1024)(1)),
       binary(blockedOutput, "demo.Blocked", 3)
     )).left.value
@@ -211,7 +216,7 @@ class CompiledClassWriterSpec extends AnyFunSuite with Matchers:
 
     sabotaged.get shouldBe true
     error.message should include("cleanup incomplete")
-    error.cause.value.getSuppressed.toSeq should not be empty
+    Option(error.cause).value.getSuppressed.toSeq should not be empty
     Files.exists(untracked) shouldBe true
 
   test("CompilerFrontend writes qualified classes with the shared package layout"):

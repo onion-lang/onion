@@ -491,7 +491,7 @@ public:
  * `Typing` runs it through the Scala trait `DuplicationPass`; it reaches the typing in progress
  * through `DuplicationAccess`, below.
  */
-final class OnionDuplicationPass conforms DuplicationPass {
+final class OnionDuplicationPass {
 public:
   def this { }
 

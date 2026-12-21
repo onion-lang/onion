@@ -10,6 +10,7 @@ import {
   onion.compiler.Location
   onion.compiler.Modifier
   onion.compiler.SemanticError
+  onion.compiler.SemanticErrorReporter
   onion.compiler.TypedAST
   onion.compiler.Typing
   onion.compiler.toolbox.OnionBoxingRules
@@ -1045,7 +1046,7 @@ public:
   def reportAmbiguousExtensions(node: AST.Node, name: String, first: TypedAST.ExtensionMethodDefinition, second: TypedAST.ExtensionMethodDefinition,
                                 lambdaHint: Boolean): void {
     val hint: Object? = if lambdaHint {
-      Class::forName("onion.compiler.SemanticErrorReporter$LambdaOverloadHint$").getField("MODULE$").get(null)
+      SemanticErrorReporter::LambdaOverloadHint
     } else { null }
     calls.reportAmbiguousSignature(node, first.containerClass(), name, first.arguments(), second.containerClass(), name, second.arguments(), hint)
   }

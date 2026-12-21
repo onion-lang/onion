@@ -143,13 +143,13 @@ object MethodCallGlue {
         c.location :: c.argsList.asScala.toList.flatMap(a => List(a.location) ++ Option(a.typeRef).map(_.location))
       case a => List(a.location)
     }.toSet
-    typing.reporter_.dropProblemsSince(start) { e =>
+    typing.reporter_.dropProblemsSince(start, e => {
       e.errorCode.exists {
         case "E0005" => e.location == callLocation
         case "E0000" | "E0006" => e.location == callLocation || argLocations.contains(e.location)
         case _ => false
       }
-    }
+    })
   }
   /** `p.copy(..)` on a record: null when `p` is no record or the name is not `copy`. */
   def recordCopy(calls: CallTypingContext, node: AST.MethodCall, context: LocalContext, target: Term, targetType: ObjectType): CallFound =

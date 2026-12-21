@@ -286,6 +286,8 @@ Parsing -> Rewriting -> Typing -> Tail call optimization
 
 - [OnionCompiler](src/main/onion-late/onion/compiler/OnionCompiler.on) delegates execution and timing to [PipelineRunner](src/main/onion-late/onion/compiler/pipeline/PipelineRunner.on).
 - [TypingRun](src/main/onion-late/onion/compiler/typing/TypingRun.on) processes declarations, members and bodies across all source files before checking duplicates, effects and contracts.
+- With Python 3.10+ and a JDK, run `python build.py dist` to build `target/standalone/onion-dist.zip` without sbt. The first run downloads the dependencies pinned in `project/dependencies.lock`. Use `--offline` once cached.
+- `python build.py test-java` rebuilds the compiler and runs the Java suites, including bootstrap checks. Run the existing full suite as well while tests migrate from ScalaTest.
 - The build starts with a [seed compiler](bootstrap/seed/README.md) from this repository. Run `sbt 'testOnly *BootstrapFixpointSpec'` to check that the new compiler reproduces the class files for both [Onion source trees](src/main/onion/README.md) byte for byte.
 
 ## Tools

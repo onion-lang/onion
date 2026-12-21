@@ -65,7 +65,7 @@ class NameResolver(private val context: NameResolutionContext, private val owner
    * class that encloses it, innermost first. Nested types of this compilation only.
    */
   /** The class this resolver resolves names for, or null. */
-  def ownerClass: ClassType = if (owner == null) null else context.table.classes.getOrNull(owner)
+  def ownerClass: ClassType = if (owner == null) null else context.typing.table_.classes.getOrNull(owner)
 
   /**
    * A nested type written in a `private:` section (or before the first section) of its host
@@ -98,10 +98,10 @@ class NameResolver(private val context: NameResolutionContext, private val owner
   /** The alias's target read where it is declared: its own parameters only in scope (#2510). */
   def aliasTarget(entry: TypeAliasEntry): Type = {
     val aliasMapper = new NameResolver(context.copy(imports = entry.imports))
-    val savedTypeParams = context.currentTypeParams
-    context.updateTypeParams(TypeParamScope(scala.collection.mutable.Map.empty) ++ entry.typeParameters)
+    val savedTypeParams = context.typing.typeParams_
+    context.typing.setTypeParams(TypeParamScope(scala.collection.mutable.Map.empty) ++ entry.typeParameters)
     try aliasMapper.map(entry.targetDescriptor)
-    finally context.updateTypeParams(savedTypeParams)
+    finally context.typing.setTypeParams(savedTypeParams)
   }
   /** `target` with the alias's parameters replaced by `args`. */
   def substituteAliasArguments(target: Type, entry: TypeAliasEntry, args: Array[Type]): Type =

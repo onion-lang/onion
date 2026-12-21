@@ -1,0 +1,74 @@
+module onion.compiler.source
+
+import {
+  java.io.Reader
+  java.io.StringReader
+  java.nio.charset.Charset
+  java.nio.file.Files
+  java.nio.file.Paths
+  java.util.function.Supplier
+  onion.compiler.InputSource
+  onion.compiler.toolbox.Inputs
+  scala.collection.immutable.Seq as ScalaSeq
+}
+
+/** A compiler input that can be read again on every compilation. */
+interface SourceHandle {
+  def name(): String
+  def openReader(): Reader
+
+  def readText(): String {
+    val reader = openReader()
+    try {
+      val text = new StringBuilder()
+      val buf = new Char[65536]
+      var n = reader.read(buf)
+      while n != -1 {
+        text.append(buf, 0, n)
+        n = reader.read(buf)
+      }
+      return text.toString()
+    } finally { reader.close() }
+  }
+}
+
+class StringSource(val text: String, val file: String) conforms SourceHandle {
+public:
+  def this(text: String) : this(text, "<none>") {}
+  def name(): String = file
+  def openReader(): Reader = new StringReader(text)
+}
+
+class ReaderSource(val factory: Supplier[Reader], val file: String) conforms SourceHandle {
+public:
+  def name(): String = file
+  def openReader(): Reader = factory.get()
+}
+
+class FileSource(val file: String, val encoding: Charset) conforms SourceHandle {
+public:
+  def this(file: String) : this(file, Charset::defaultCharset()) {}
+  def name(): String = file
+  def charset(): Charset = encoding
+  def openReader(): Reader = Inputs::newReader(file, encoding.name())
+
+  /** Decode the file in one pass, with the same encoding as openReader. */
+  override def readText(): String = new String(Files::readAllBytes(Paths::get(file)), encoding)
+}
+
+final class InputSourceAdapter {
+  class AdaptedSource(val source: SourceHandle) conforms InputSource {
+  public:
+    def name(): String = source.name()
+    def openReader(): Reader = source.openReader()
+  }
+public:
+  // Immutable Scala sequences are covariant. Keep the original sequence and order.
+  static def fromInputSources(inputs: ScalaSeq[InputSource]): ScalaSeq[SourceHandle] =
+    inputs as ScalaSeq[SourceHandle]
+
+  static def toInputSource(source: SourceHandle): InputSource {
+    if source is InputSource { return source as InputSource }
+    return new AdaptedSource(source)
+  }
+}

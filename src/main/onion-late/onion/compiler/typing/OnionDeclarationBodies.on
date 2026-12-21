@@ -15,6 +15,11 @@ import {
   scala.jdk.javaapi.CollectionConverters
 }
 
+record DeclarationBodySupport(typing: onion.compiler.Typing, unitContext: onion.compiler.typing.session.TypingUnitContext,
+                              bodyContext: onion.compiler.typing.session.TypingBodyContext, fields: ClassInitializerHost,
+                              defaults: OnionParameterDefaults, methods: OnionMethodBodies, clauses: OnionContractClauses,
+                              body: TypingBody)
+
 /**
  * What a held-back default tells its declaration: which top-level names hold it back, and
  * from which parameter on the source gives defaults, so a call above it that omits one gets
@@ -56,7 +61,7 @@ public:
  *   def f(x: Int = g())           one job per declaration with defaults, typed before any body
  *
  */
-final class OnionDeclarationBodies conforms DeclarationBodies {
+final class OnionDeclarationBodies {
   /** The members of a declaration's sections: the default one first, if any. */
   static def membersOf(defaultSection: scala.Option[AST.AccessSection], sections: scala.collection.immutable.List[AST.AccessSection]): List[AST.MemberDeclaration] {
     val members = new ArrayList[AST.MemberDeclaration]()
@@ -588,20 +593,28 @@ public:
   }
 
   def processTypeContracts(definition: TypedAST.ClassDefinition, node: AST.ClassDeclaration): void {
-    support.methodBodySupport().processTypeContracts(definition, node.invariants(), node.histories())
+    support.clauses().processTypeContracts(definition,
+      CollectionConverters::asJava(node.invariants()).toArray(new AST.Expression[0]),
+      CollectionConverters::asJava(node.histories()).toArray(new AST.Expression[0]))
   }
   def collectFieldInitializer(node: AST.FieldDeclaration, definition: TypedAST.ClassDefinition,
     instances: java.util.List[TypedAST.ActionStatement], statics: java.util.List[TypedAST.ActionStatement]): void {
-    support.classInitializerSupport().collectFieldInitializer(node, definition,
-      scala.jdk.javaapi.CollectionConverters::asScala(instances), scala.jdk.javaapi.CollectionConverters::asScala(statics))
+    val field = kernelOf(node)
+    if field is TypedAST.FieldDefinition {
+      new OnionClassInitializers().collectInitializer(support.fields(), node.modifiers(), node.init(),
+        field as TypedAST.FieldDefinition, definition, instances, statics)
+    }
   }
   def collectDelegatedFieldInitializer(node: AST.DelegatedFieldDeclaration, definition: TypedAST.ClassDefinition,
     instances: java.util.List[TypedAST.ActionStatement], statics: java.util.List[TypedAST.ActionStatement]): void {
-    support.classInitializerSupport().collectDelegatedFieldInitializer(node, definition,
-      scala.jdk.javaapi.CollectionConverters::asScala(instances), scala.jdk.javaapi.CollectionConverters::asScala(statics))
+    val field = kernelOf(node)
+    if field is TypedAST.FieldDefinition {
+      new OnionClassInitializers().collectInitializer(support.fields(), node.modifiers(), node.init(),
+        field as TypedAST.FieldDefinition, definition, instances, statics)
+    }
   }
   def injectInstanceInitializers(definition: TypedAST.ClassDefinition, initializers: java.util.List[TypedAST.ActionStatement]): void {
-    support.classInitializerSupport().injectInstanceInitializers(definition, ScalaInterop::list(initializers))
+    new OnionClassInitializers().injectInstanceInitializers(support.fields(), definition, initializers)
   }
   def setStaticInitializers(definition: TypedAST.ClassDefinition, initializers: java.util.List[TypedAST.ActionStatement]): void {
     definition.setStaticInitializers(initializers.toArray(new TypedAST.ActionStatement[0]))
@@ -609,20 +622,20 @@ public:
   def processMethod(node: AST.MethodDeclaration): void { support.body().processMethodDeclaration(node) }
   def processConstructor(node: AST.ConstructorDeclaration): void { support.body().processConstructorDeclaration(node) }
   def processExtensionMethod(node: AST.MethodDeclaration, receiverType: TypedAST.Type, definition: TypedAST.ClassDefinition): void {
-    support.methodBodySupport().processExtensionMethodDeclaration(node, receiverType, definition)
+    support.methods().processExtensionMethodDeclaration(node, receiverType, definition)
   }
 
   def predefineDefaults(method: TypedAST.MethodDefinition, args: scala.collection.immutable.List[AST.Argument]): void {
-    support.methodBodySupport().predefineDefaults(method, args)
+    support.defaults().predefineDefaults(method, CollectionConverters::asJava(args).toArray(new AST.Argument[0]))
   }
   def predefineConstructorDefaults(ctor: TypedAST.ConstructorDefinition, args: scala.collection.immutable.List[AST.Argument]): void {
-    support.methodBodySupport().predefineConstructorDefaults(ctor, args)
+    support.defaults().predefineConstructorDefaults(ctor, CollectionConverters::asJava(args).toArray(new AST.Argument[0]))
   }
   def predefineExtensionDefaults(node: AST.MethodDeclaration, receiverType: TypedAST.Type, definition: TypedAST.ClassDefinition): void {
-    support.methodBodySupport().predefineExtensionDefaults(node, receiverType, definition)
+    support.defaults().predefineExtensionDefaults(node, receiverType, definition)
   }
   def predefineExtensionParameterNames(node: AST.MethodDeclaration): void {
-    support.methodBodySupport().predefineExtensionParameterNames(node)
+    support.defaults().predefineExtensionParameterNames(node)
   }
 
   def setPrimaryParameterNames(definition: TypedAST.ClassDefinition, names: java.util.List[String]): void {

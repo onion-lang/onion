@@ -230,10 +230,16 @@ final class BodyHost(bodyContext: TypingBodyContext, body: TypingBody) {
   def joinsStrictly(upper: Type, other: Type): Boolean = TypeCheckingHelpers.joinsStrictly(bodyContext.table, upper, other)
   def boundOf(tp: Type): Type = TypeCheckingHelpers.boundOf(tp)
   def containsTypeVariable(tp: Type): Boolean = TypeCheckingHelpers.containsTypeVariable(tp)
-  def fitsWithoutConversion(expected: Type, actual: Type): Boolean = body.assignability.fitsWithoutConversion(expected, actual)
+  def fitsWithoutConversion(expected: Type, actual: Type): Boolean = AssignabilitySupport.fitsWithoutConversion(expected, actual, table)
   def isAssignable(left: Type, right: Type): Boolean = TypeRules.isAssignable(left, right)
   def isBareNullableTypeVariable(tp: Type): Boolean = TypeRelations.isBareNullableTypeVariable(tp)
   def primitiveOfBoxName(name: String): Type = onion.compiler.toolbox.Boxing.primitiveOfBoxName(name).orNull
+  def doBindErrorHint: AnyRef = SemanticErrorReporter.DoBindErrorTypeHint
+  def hexDigitBHint: AnyRef = SemanticErrorReporter.HexDigitBHint
+  def warnPlatformUnboxing(location: Location, from: String, to: String): Unit =
+    bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
+    bodyContext.warningReporter.platformUnboxing(location, from, to)
+
   def warnNullToNonNullable(location: Location, typeName: String): Unit = {
     bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
     bodyContext.warningReporter.nullToNonNullable(location, typeName)

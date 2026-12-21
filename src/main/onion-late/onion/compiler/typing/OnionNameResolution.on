@@ -405,7 +405,7 @@ final class NameResolutionAccess {
   def imports(): java.util.List[Object] = javaList(context.imports() as scala.collection.Seq[Object])
   def memo(): scala.collection.mutable.HashMap[String, scala.Tuple2[TypedAST.ClassType, Object]] {
     if scanMemo == null {
-      scanMemo = context.table().importScanMemo(context.imports() as Object) as scala.collection.mutable.HashMap[String, scala.Tuple2[TypedAST.ClassType, Object]]
+      scanMemo = context.typing().table_().importScanMemo(context.imports() as Object) as scala.collection.mutable.HashMap[String, scala.Tuple2[TypedAST.ClassType, Object]]
     }
     return scanMemo as scala.collection.mutable.HashMap[String, scala.Tuple2[TypedAST.ClassType, Object]]
   }
@@ -418,7 +418,7 @@ public:
 
   /** The JVM name of the class names are resolved for; null for none. */
   def owner(): String? = ownerName
-  def rootClass(): TypedAST.ClassType = context.rootClass()
+  def rootClass(): TypedAST.ClassType = context.typing().rootClass()
 
   // Descriptors.
   /** The primitive a descriptor names; null for any other descriptor. */
@@ -445,9 +445,9 @@ public:
     return out
   }
   def splitBase(desc: AST.TypeDescriptor): AST.TypeDescriptor =
-    (context.splitDescriptor().apply(desc) as scala.Tuple2[Object, Object])._1() as AST.TypeDescriptor
+    (context.typing().split(desc) as scala.Tuple2[Object, Object])._1() as AST.TypeDescriptor
   def splitDimension(desc: AST.TypeDescriptor): Int =
-    ((context.splitDescriptor().apply(desc) as scala.Tuple2[Object, Object])._2() as Integer).intValue()
+    ((context.typing().split(desc) as scala.Tuple2[Object, Object])._2() as Integer).intValue()
 
   // Types.
   def isVoid(tp: TypedAST.Type): Boolean = (tp as Object) === (TypedAST.BasicType::VOID() as Object)
@@ -483,36 +483,36 @@ public:
   }
 
   // The class table.
-  def loadOrNull(name: String): TypedAST.ClassType? = context.table().loadOrNull(name)
-  def loadDottedOrNull(name: String): TypedAST.ClassType? = context.table().loadDottedOrNull(name)
-  def lookup(name: String): TypedAST.ClassType? = context.table().lookup(name)
+  def loadOrNull(name: String): TypedAST.ClassType? = context.typing().table_().loadOrNull(name)
+  def loadDottedOrNull(name: String): TypedAST.ClassType? = context.typing().table_().loadDottedOrNull(name)
+  def lookup(name: String): TypedAST.ClassType? = context.typing().table_().lookup(name)
   /** A class of this compilation; null when there is none. */
-  def compiledClass(name: String): TypedAST.ClassType? = context.table().classes().getOrNull(name) as TypedAST.ClassType?
-  def compiledClassCount(): Int = context.table().classes().size()
+  def compiledClass(name: String): TypedAST.ClassType? = context.typing().table_().classes().getOrNull(name) as TypedAST.ClassType?
+  def compiledClassCount(): Int = context.typing().table_().classes().size()
   def compiledClassNames(): String[] {
     val names = new java.util.ArrayList[String]()
-    foreach c in javaList(context.table().classes().values() as scala.collection.Seq[Object]) { names.add((c as TypedAST.ClassDefinition).name()) }
+    foreach c in javaList(context.typing().table_().classes().values() as scala.collection.Seq[Object]) { names.add((c as TypedAST.ClassDefinition).name()) }
     return strings(names)
   }
-  def loadArray(component: TypedAST.Type, dimension: Int): TypedAST.Type = context.table().loadArray(component, dimension)
+  def loadArray(component: TypedAST.Type, dimension: Int): TypedAST.Type = context.typing().table_().loadArray(component, dimension)
   def memberClassCandidates(outer: TypedAST.ClassType, prefix: String): String[] {
     val names = new java.util.ArrayList[String]()
-    foreach n in javaList(context.table().memberClassCandidates(outer, prefix) as scala.collection.Seq[Object]) { names.add(n as String) }
+    foreach n in javaList(context.typing().table_().memberClassCandidates(outer, prefix) as scala.collection.Seq[Object]) { names.add(n as String) }
     return strings(names)
   }
 
   // Names in scope.
   def typeParameter(name: String): TypedAST.TypeVariableType? {
-    val found = context.currentTypeParams().get(name)
+    val found = context.typing().typeParams_().get(name)
     if found.isEmpty() { return null }
     return (found.get() as TypeParam).variableType()
   }
   def moduleName(): String? {
-    val declared: AST.ModuleDeclaration? = context.currentUnit().`module`()
+    val declared: AST.ModuleDeclaration? = context.typing().unit_().`module`()
     return if declared != null { declared.name() } else { null }
   }
   def createFQCN(moduleName: String?, name: String): String =
-    context.createFQCN().apply(moduleName as String, name)
+    context.typing().createFQCN(moduleName as String, name)
   /** The class names `name` may mean through the imports, in their order. */
   def importMatches(name: String): String[] {
     val names = new java.util.ArrayList[String]()
@@ -561,23 +561,23 @@ public:
   }
 
   // Type aliases.
-  def hasAliases(): Boolean = !context.typeAliases().isEmpty()
+  def hasAliases(): Boolean = !context.typing().typeAliases_().isEmpty()
   def alias(fqcn: String): TypeAliasEntry? {
-    val found = context.typeAliases().get(fqcn)
+    val found = context.typing().typeAliases_().get(fqcn)
     if found.isEmpty() { return null }
     return found.get() as TypeAliasEntry
   }
   def aliasParameterCount(entry: TypeAliasEntry): Int = entry.typeParameters().length()
-  def isResolvingAlias(entry: TypeAliasEntry): Boolean = context.typeAliasResolutionStack().contains(entry.fqcn())
-  def enterAlias(entry: TypeAliasEntry): void { context.typeAliasResolutionStack().addOne(entry.fqcn()) }
-  def leaveAlias(entry: TypeAliasEntry): void { context.typeAliasResolutionStack().subtractOne(entry.fqcn()) }
+  def isResolvingAlias(entry: TypeAliasEntry): Boolean = context.typing().typeAliasResolutionStack_().contains(entry.fqcn())
+  def enterAlias(entry: TypeAliasEntry): void { context.typing().typeAliasResolutionStack_().addOne(entry.fqcn()) }
+  def leaveAlias(entry: TypeAliasEntry): void { context.typing().typeAliasResolutionStack_().subtractOne(entry.fqcn()) }
   /** The alias's target read where it is declared: its own parameters only in scope (#2510). */
   def aliasTarget(entry: TypeAliasEntry): TypedAST.Type? = resolver.aliasTarget(entry)
   /** `target` with the alias's parameters replaced by `args`. */
   def substituteAliasArguments(target: TypedAST.Type, entry: TypeAliasEntry, args: TypedAST.Type[]): TypedAST.Type =
     resolver.substituteAliasArguments(target, entry, args)
   def report(e: onion.compiler.SemanticError, node: AST.Node, items: Object[]): void {
-    context.report().apply(e, node, ScalaInterop::varargs(items))
+    context.typing().report(e, node, ScalaInterop::varargs(items))
   }
 
   def CYCLIC_TYPE_ALIAS(): onion.compiler.SemanticError = ScalaInterop::semanticError("CYCLIC_TYPE_ALIAS")

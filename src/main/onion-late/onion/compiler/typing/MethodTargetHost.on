@@ -1,0 +1,48 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.SemanticError
+  onion.compiler.SemanticErrorReporter
+  onion.compiler.TypedAST
+  onion.compiler.toolbox.OnionBoxingRules
+  onion.compiler.typing.session.TypingBodyContext
+}
+
+final class MethodTargetHost(val bodyContext: TypingBodyContext) {
+public:
+  def report(error: SemanticError, node: AST.Node, items: Object[]): void =
+    bodyContext.report(error, node, ScalaInterop::varargs(items))
+  def TYPE_PARAMETER_MAY_BE_NULL(): SemanticError =
+    SemanticError::valueOf("TYPE_PARAMETER_MAY_BE_NULL")
+  def NULLABLE_MEMBER_ACCESS(): SemanticError =
+    SemanticError::valueOf("NULLABLE_MEMBER_ACCESS")
+  def DO_STEP_NOT_MONAD(): SemanticError =
+    SemanticError::valueOf("DO_STEP_NOT_MONAD")
+  def CANNOT_CALL_METHOD_ON_PRIMITIVE(): SemanticError =
+    SemanticError::valueOf("CANNOT_CALL_METHOD_ON_PRIMITIVE")
+  def INVALID_METHOD_CALL_TARGET(): SemanticError =
+    SemanticError::valueOf("INVALID_METHOD_CALL_TARGET")
+  def doStatementVoidHint(): Object =
+    SemanticErrorReporter::DoStatementVoidHint
+  def doBindVoidHint(): Object =
+    SemanticErrorReporter::DoBindVoidHint
+  def doStatementParameter(): String =
+    AST::DoStatementParameter()
+  def isNullableTypeVariable(t: TypedAST.Type): Boolean =
+    t is TypedAST.TypeVariableType && (t as TypedAST.TypeVariableType).nullability() == TypedAST.Nullability::Nullable
+  def closureArgs(c: AST.ClosureExpression): java.util.List[AST.Argument] =
+    c.argsList()
+  def methodCallArgs(node: AST.MethodCall): java.util.List[AST.Expression] =
+    node.argsList()
+  def doMonad(c: AST.ClosureExpression): TypedAST.Type =
+    if c.doMonad() == null { null } else { bodyContext.mapper().resolveNode(c.doMonad() as AST.TypeNode) }
+  def isVoid(t: TypedAST.BasicType): Boolean =
+    t == TypedAST.BasicType::VOID
+  def boxedType(t: TypedAST.BasicType): TypedAST.ObjectType =
+    OnionBoxingRules::boxedType(bodyContext.table(), t) as TypedAST.ObjectType
+  def boxing(target: TypedAST.Term): TypedAST.Term =
+    OnionBoxingRules::boxing(bodyContext.table(), target)
+  def interfacesOf(t: TypedAST.ClassType): java.util.List[TypedAST.ClassType] =
+    t.interfaces()
+}

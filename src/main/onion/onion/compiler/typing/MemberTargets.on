@@ -1,0 +1,13 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.TypedAST
+}
+
+interface ResolvedMemberSelection {}
+final class ResolvedArrayLengthSelection conforms ResolvedMemberSelection {}
+record ResolvedFieldSelection(field: TypedAST.FieldRef) conforms ResolvedMemberSelection
+record ResolvedGetterSelection(method: TypedAST.Method) conforms ResolvedMemberSelection
+
+record ResolvedMemberSelectionTarget(term: TypedAST.Term, targetType: TypedAST.ObjectType)
+record ResolvedMethodTarget(term: TypedAST.Term, targetType: TypedAST.ObjectType)

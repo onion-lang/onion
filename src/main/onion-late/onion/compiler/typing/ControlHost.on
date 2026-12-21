@@ -29,7 +29,6 @@ public:
 final class ControlHost(val typing: Typing, val bodyContext: BodyTypingContext, val body: TypingBody) conforms NarrowingQuestions {
   val analyzer: OnionNarrowings = new OnionNarrowings()
   val joins: OnionTypeJoins = new OnionTypeJoins()
-  val checks: OnionTypingChecks = new OnionTypingChecks()
 
 public:
   def guarded[A](element: AST.Node, context: LocalContext, typeIt: java.util.function.Supplier[A]): A {
@@ -80,17 +79,17 @@ public:
     val facts = narrowing as TypeNarrowingAnalysis.NarrowingInfo
     val stable = if whenTrue { facts.positive() } else { facts.negative() }
     val mutable = if whenTrue { facts.mutablePositive() } else { facts.mutableNegative() }
-    val it = stable.iterator()
+    val it = stable.entrySet().iterator()
     while it.hasNext() {
       val entry = it.next()
-      context.addNarrowing(entry._1(), entry._2())
+      context.addNarrowing(entry.getKey(), entry.getValue())
     }
     if mutable.isEmpty() { return }
     val changed = AssignedVariableScanner::scan(condition)
-    val flows = mutable.iterator()
+    val flows = mutable.entrySet().iterator()
     while flows.hasNext() {
       val entry = flows.next()
-      if !changed.contains(entry._1()) { context.addFlowNarrowing(entry._1(), entry._2()) }
+      if !changed.contains(entry.getKey()) { context.addFlowNarrowing(entry.getKey(), entry.getValue()) }
     }
   }
   def saveNarrowings(context: LocalContext): Object =
@@ -103,7 +102,7 @@ public:
     OnionBoxingRules::tryUnboxToBoolean(bodyContext.table(), term)
   def checkDiscardedBuilderResult(node: AST.Node, term: TypedAST.Term): void {
     if !typing.reportingEnabled() { return }
-    val receiver: String? = checks.discardedBuilder(term)
+    val receiver: String? = OnionTypingChecks::discardedBuilder(term)
     if receiver == null { return }
     val owner = receiver.substring(receiver.lastIndexOf(".") + 1)
     bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())

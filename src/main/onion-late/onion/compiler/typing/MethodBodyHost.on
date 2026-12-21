@@ -269,7 +269,7 @@ public:
   def voidType(): TypedAST.Type =
     TypedAST.BasicType::VOID
   def definitelyReturns(statement: TypedAST.ActionStatement): Boolean =
-    StatementReachability::definitelyReturns(statement)
+    OnionTypingChecks::definitelyReturns(statement)
   def isAssignable(target: TypedAST.Type, source: TypedAST.Type): Boolean =
     TypingGlue::isAssignable(target, source)
   def statementsOf(block: TypedAST.StatementBlock): TypedAST.ActionStatement[] =

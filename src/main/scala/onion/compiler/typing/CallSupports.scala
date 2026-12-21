@@ -112,7 +112,7 @@ object CallSupportGlue {
   def newLocal(context: LocalContext, t: Type): ClosureLocalBinding =
     new ClosureLocalBinding(0, context.add(context.newName, t, false), t, false, false)
   def primitiveOfBoxName(name: String): BasicType = onion.compiler.toolbox.OnionBoxingRules.primitiveOfBoxName(name)
-  def neverReturnsNormally(closure: AST.ClosureExpression): Boolean = ClosureBodyAnalysis.neverReturnsNormally(closure)
+  def neverReturnsNormally(closure: AST.ClosureExpression): Boolean = OnionTypingChecks.neverReturnsNormally(closure)
   def ambiguousCallArguments(argTypes: Array[Type], firstVararg: Boolean, secondVararg: Boolean): AnyRef =
     SemanticErrorReporter.AmbiguousCallArguments(argTypes, firstVararg, secondVararg)
   /** The argument types known before the lambdas are typed, in the order the Scala version reported them. */

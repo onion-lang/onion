@@ -1091,8 +1091,8 @@ public:
     val saved = context.saveNarrowings()
     val narrowing = body.extractNarrowing(guard, context)
     val reassigned = bodyContext.assignedNames(guard)
-    foreach (name, tp) in CollectionConverters::asJava(narrowing.positive()) { context.addNarrowing(name, tp) }
-    foreach (name, tp) in CollectionConverters::asJava(narrowing.mutablePositive()) {
+    foreach (name, tp) in narrowing.positive() { context.addNarrowing(name, tp) }
+    foreach (name, tp) in narrowing.mutablePositive() {
       if !reassigned.contains(name) { context.addFlowNarrowing(name, tp) }
     }
     return saved

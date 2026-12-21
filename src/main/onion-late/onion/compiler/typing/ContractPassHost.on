@@ -51,7 +51,7 @@ public:
   }
   static def supertypeName(t: AST.TypeNode): String {
     if t == null { return null as String }
-    return new OnionTypingChecks().supertypeName(t)
+    return OnionTypingChecks::supertypeName(t)
   }
 }
 

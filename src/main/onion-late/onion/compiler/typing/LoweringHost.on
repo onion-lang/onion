@@ -145,10 +145,10 @@ public:
   def addNarrowings(context: LocalContext, narrowing: Object, whenTrue: Boolean): void {
     val facts = narrowing as TypeNarrowingAnalysis.NarrowingInfo
     val stable = if whenTrue { facts.positive() } else { facts.negative() }
-    val it = stable.iterator()
+    val it = stable.entrySet().iterator()
     while it.hasNext() {
       val entry = it.next()
-      context.addNarrowing(entry._1(), entry._2())
+      context.addNarrowing(entry.getKey(), entry.getValue())
     }
   }
   def addFlowNarrowings(context: LocalContext, narrowing: Object, whenTrue: Boolean, condition: AST.Node, update: AST.Node): void {
@@ -157,12 +157,12 @@ public:
     if mutable.isEmpty() { return }
     // A loop's condition and update can invalidate the facts before the next iteration.
     val changed = bodyContext.assignedNames(condition)
-    val it = mutable.iterator()
+    val it = mutable.entrySet().iterator()
     while it.hasNext() {
       val entry = it.next()
-      val name = entry._1()
+      val name = entry.getKey()
       if !changed.contains(name) && (update == null || !bodyContext.assignedNames(update).contains(name)) {
-        context.addFlowNarrowing(name, entry._2())
+        context.addFlowNarrowing(name, entry.getValue())
       }
     }
   }

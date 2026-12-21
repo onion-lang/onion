@@ -216,7 +216,7 @@ class Typing(config: CompilerConfig) {
     }
     loaded.table
   }
-  private val diagnostics = new TypingDiagnostics(this, session)
+  private val diagnostics = new TypingDiagnostics(session)
   /** Classes and interfaces the outline pass reported E0016 for, in source order. */
   private[compiler] val cyclicDefinitions = scala.collection.mutable.Buffer[ClassDefinition]()
 
@@ -242,7 +242,9 @@ class Typing(config: CompilerConfig) {
     val kept = definition.interfaces.asScala.filterNot(reaches)
     if (kept.length != definition.interfaces.size) definition.setInterfaces(kept.toArray)
   }
-  private val typeNodes: TypeNodeResolution = TypeNodeResolution.create(this)
+  private val typeNodes: TypeNodeResolution =
+    Class.forName("onion.compiler.typing.OnionTypeNodes").getConstructor(classOf[Typing])
+      .newInstance(this).asInstanceOf[TypeNodeResolution]
 
   /** Under `--contracts runtime` a proved `ensures` needs no guard: take it out of the guarded method. */
   private[compiler] def dropProvedEnsuresGuard(className: String, methodName: String, location: Location): Unit =
@@ -272,7 +274,7 @@ class Typing(config: CompilerConfig) {
    * typing whose result is kept compares it before and after, so it can tell a clean typing
    * from one whose errors were only muted (#3067).
    */
-  private[compiler] var suppressedErrorCount: Long = 0L
+  private[compiler] def suppressedErrorCount: Long = diagnostics.suppressedErrorCount
 
   /**
    * E0117, a retired `self` (RFC #2788), is about spelling, so it holds however the code around
@@ -292,7 +294,7 @@ class Typing(config: CompilerConfig) {
 
   private def reportMutedRetiredSelf(): Unit =
     retiredSelfMuted.foreach { case (key @ (file, _, _), location) =>
-      if (retiredSelfReported.add(key)) diagnostics.reportIn(file, SemanticError.SELF_RETIRED, location, Seq())
+      if (retiredSelfReported.add(key)) diagnostics.reportIn(file, SemanticError.SELF_RETIRED, location, Array.empty[AnyRef])
     }
 
   /**
@@ -322,7 +324,7 @@ class Typing(config: CompilerConfig) {
 
   private def reportMutedLoopJumps(): Unit =
     loopJumpMuted.foreach { case (key @ (file, _, _), (error, location)) =>
-      if (loopJumpSettled.add(key)) diagnostics.reportIn(file, error, location, Seq())
+      if (loopJumpSettled.add(key)) diagnostics.reportIn(file, error, location, Array.empty[AnyRef])
     }
 
   def withSuppressedReporting[A](block: => A): A = {
@@ -422,7 +424,7 @@ class Typing(config: CompilerConfig) {
     report(error, node.location, items*)
   }
   def report(error: SemanticError, location: Location, items: AnyRef*): Unit =
-    if (!cascadesFromCycle(error, items)) diagnostics.report(error, location, items)
+    if (!cascadesFromCycle(error, items)) diagnostics.report(error, location, items.toArray)
 
   /** After E0016, the cut supertype edges make `I` lose `J`'s methods and its conversion to
    *  `J`, so a correct call or assignment across the cycle gets a wrong E0005/E0000 (#3048).
@@ -470,7 +472,7 @@ class Typing(config: CompilerConfig) {
     }
   /** Like [[report]], in the file `sourceFile` rather than the unit being typed. */
   def reportIn(sourceFile: String, error: SemanticError, node: AST.Node, items: AnyRef*): Unit =
-    diagnostics.reportIn(sourceFile, error, node.location, items)
+    diagnostics.reportIn(sourceFile, error, node.location, items.toArray)
 
   def reportUnusedVariables(context: LocalContext): Unit =
     diagnostics.reportUnusedVariables(context)
@@ -515,7 +517,7 @@ class Typing(config: CompilerConfig) {
   def problems: Array[CompileError] = diagnostics.problems
   /** Error count so far; used to checkpoint speculative closure-body typing (issue #316). */
   private[compiler] def problemCount: Int = diagnostics.problemCount
-  def warnings: Seq[CompileWarning] = diagnostics.warnings
+  def warnings: Seq[CompileWarning] = diagnostics.warningReporter.getWarnings
   def typedBindings: java.util.Map[AST.Node, TypedAST.Node] = session.global.bindings.allTypedBindings
   def sourceClasses: Array[ClassDefinition] = table_.classes.values.asScala.toArray
   def topClass: String = {

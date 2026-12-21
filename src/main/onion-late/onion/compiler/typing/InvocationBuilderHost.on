@@ -37,7 +37,7 @@ public:
   def isSuperType(a: TypedAST.Type, b: TypedAST.Type): Boolean =
     TypedAST.TypeRules::isSuperType(a, b)
   def typeArgumentName(t: TypedAST.Type): String =
-    TraitInstanceKeys::typeArgumentName(t)
+    OnionTypingChecks::typeArgumentName(t)
   def sourceForm(t: TypedAST.Type): String =
     onion.compiler.toolbox.OnionTypeForms::sourceForm(t)
   def constraintsOf(tp: TypedAST.TypeParameter): java.util.List[TypedAST.ClassType] =

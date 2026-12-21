@@ -118,3 +118,21 @@ makes it nullable. An empty `[]` or `[:]` is typed after its siblings, from thei
 | Check | Result |
 |---|---|
 | Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+## Typing: reading written types, and which rule an expression goes to
+
+- Reading a written type (`List[String]`, `T?`, `(Int) -> Int`) and declaring type parameters:
+  `OnionTypeNodes.on` (`-Donion.typenodes=scala` forces the stand-in, kept in
+  `TypingTypeSupport`). It covers E0003 with its hints, E0015 for a hidden nested class,
+  arity and bound checks of a type application, W0033, raw types, and the type parameter
+  order and placeholder links of `[A extends B, B]`.
+- Handing an expression to its typing rule: `OnionExpressionDispatch.on`
+  (`-Donion.expressiondispatch=scala`, stand-in `ExpressionDispatchSupport`). Operator kinds
+  cross as opaque values the host names once, when the class is created.
+
+Each has its own Scala host (`TypeNodeHost`, `ExpressionDispatchHost`), so other threads'
+`BodyHost` changes do not collide.
+
+| Check | Result |
+|---|---|
+| Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |

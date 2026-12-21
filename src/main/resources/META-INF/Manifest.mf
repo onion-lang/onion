@@ -1,2 +1,0 @@
-Main-Class: onion.tools.CompilerFrontend
-Class-Path: lib/scala-compiler.jar lib/scala-library.jar lib/onion-library.jar

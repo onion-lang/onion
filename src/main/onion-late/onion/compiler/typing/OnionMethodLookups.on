@@ -1,0 +1,114 @@
+module onion.compiler.typing
+
+import {
+  java.lang.Boolean as JBoolean
+  onion.compiler.AST
+  onion.compiler.ClosureLocalBinding
+  onion.compiler.LocalContext
+  onion.compiler.TypedAST
+}
+
+/**
+ * Finding the method a call names, and declaring a parameter, in Onion.
+ *
+ *   o.m(1)     the one applicable method; E0005 when none, E0006 when two are as good
+ *   o.secret() E0013 when the one method found is not accessible here
+ *   (x: Int)   `x` added to the scope; E0007 when the scope has an `x` already
+ *
+ * It answers as `MethodLookupSupport` does, the Scala code that stays as the stand-in for a
+ * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionMethodLookups conforms MethodLookups {
+  val host: LookupHost
+
+  static def noMethod(): TypedAST.Method {
+    val absent: TypedAST.Method? = null
+    return absent as TypedAST.Method
+  }
+
+  static def noType(): TypedAST.Type {
+    val absent: TypedAST.Type? = null
+    return absent as TypedAST.Type
+  }
+
+  static def items(a: Object, b: Object, c: Object): Object[] {
+    val xs = new Object[3]
+    xs[0] = a
+    xs[1] = b
+    xs[2] = c
+    return xs
+  }
+
+  static def items4(a: Object, b: Object, c: Object, d: Object): Object[] {
+    val xs = new Object[4]
+    xs[0] = a
+    xs[1] = b
+    xs[2] = c
+    xs[3] = d
+    return xs
+  }
+
+public:
+  def this(host: LookupHost) {
+    this.host = host
+  }
+
+  def findMethod(node: AST.Node, target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method {
+    val methods = host.findMethods(target, name, params)
+    if methods.length == 0 {
+      host.report(host.METHOD_NOT_FOUND(), node, items(target, name, types(params)))
+      return noMethod()
+    }
+    return methods[0]
+  }
+
+  def tryFindMethod(node: AST.Node, target: TypedAST.ObjectType, name: String, params: TypedAST.Term[], receiver: TypedAST.Type): Object {
+    val methods = host.findMethods(target, name, params)
+    if methods.length == 0 { return JBoolean::TRUE }
+    val first = methods[0]
+    if methods.length > 1 {
+      val second = methods[1]
+      host.report(host.AMBIGUOUS_METHOD(), node, items(
+        items(first.affiliation(), name, first.arguments()),
+        items(second.affiliation(), name, second.arguments()),
+        host.ambiguousArguments(params, first, second)))
+      return JBoolean::FALSE
+    }
+    if !host.isAccessible(first, receiver) {
+      host.report(host.METHOD_NOT_ACCESSIBLE(), node, items4(first.affiliation(), name, first.arguments(), host.definition()))
+      return JBoolean::FALSE
+    }
+    return first
+  }
+
+  def types(terms: TypedAST.Term[]): TypedAST.Type[] {
+    val result = new TypedAST.Type[terms.length]
+    for var i: Int = 0; i < terms.length; i++ {
+      result[i] = terms[i].`type`()
+    }
+    return result
+  }
+
+  def typeNames(types: TypedAST.Type[]): String[] {
+    val result = new String[types.length]
+    for var i: Int = 0; i < types.length; i++ {
+      result[i] = types[i].name()
+    }
+    return result
+  }
+
+  def addArgument(arg: AST.Argument, context: LocalContext): TypedAST.Type {
+    val name = arg.name()
+    val binding: ClosureLocalBinding? = context.lookupOnlyCurrentScope(name)
+    if binding != null {
+      val one = new Object[1]
+      one[0] = name
+      host.report(host.DUPLICATE_LOCAL_VARIABLE(), arg, one)
+      return noType()
+    }
+    val argType: TypedAST.Type? = host.mapFrom(arg.typeRef())
+    if argType == null { return noType() }
+    context.add(name, argType as TypedAST.Type)
+    return argType as TypedAST.Type
+  }
+}

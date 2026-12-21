@@ -1,0 +1,130 @@
+import { regression.ShellSuite }
+
+class ListLiteralNullPrimitiveSpec extends ShellSuite {
+public:
+  def this {
+    test("is E0000 for List[Int]") {
+      assert(errorCodes("""val xs: List[Int] = [5, null]
+println(xs)
+""", "test.on", 10) == ["E0000"])
+    }
+    test("is E0000 when null is the only element") {
+      assert(errorCodes("""val xs: List[Long] = [null]
+println(xs)
+""", "test.on", 10) == ["E0000"])
+    }
+    test("is E0000 next to a generic call") {
+      val src = """def ident[T](x: T): T = x
+val xs: List[Int] = [ident(5), null]
+println(xs)
+"""
+      assert(errorCodes(src, "test.on", 10) == ["E0000"])
+    }
+    test("is E0000 for a nested list") {
+      assert(errorCodes("""val xs: List[List[Int]] = [[1], [2, null]]
+println(xs)
+""", "test.on", 10) == ["E0000"])
+    }
+    test("points at the null and hints at the nullable type argument, with no cast advice") {
+      val es = errors("""val xs: List[Double] = [1.5,
+  null]
+""", "test.on", 10)
+      assert(es.size() == 1)
+      assert(es.get(0).location() != null && es.get(0).location()!!.line() == 2, es.get(0).toString())
+      assert(es.get(0).message().contains("`Double?`"), es.get(0).message())
+      assert(es.get(0).message().contains("`List[Double?]`"), es.get(0).message())
+      assert(!es.get(0).message().contains("cast"), es.get(0).message())
+    }
+    test("is a compile error when run") {
+      assertFailure(-1, runScript("""val xs: List[Int] = [5, null]
+println(xs)
+""", "None"))
+    }
+    test("is E0000 for a Map[String, Int] value") {
+      assert(errorCodes("""val m: Map[String, Int] = ["a": 1, "b": null]
+println(m)
+""", "test.on", 10) == ["E0000"])
+    }
+    test("is E0000 for a Map[Int, String] key") {
+      assert(errorCodes("""val m: Map[Int, String] = [1: "a", null: "b"]
+println(m)
+""", "test.on", 10) == ["E0000"])
+    }
+    test("compiles for Map[String, Int?]") {
+      assert(errorCodes("""val m: Map[String, Int?] = ["a": 1, "b": null]
+println(m)
+""", "test.on", 10).isEmpty())
+    }
+    test("compiles for List[Int?]") {
+      assert(errorCodes("""val xs: List[Int?] = [5, null]
+println(xs)
+""", "test.on", 10).isEmpty())
+    }
+    test("compiles for List[String?]") {
+      assert(errorCodes("""val xs: List[String?] = ["a", null]
+println(xs)
+""", "test.on", 10).isEmpty())
+    }
+    test("compiles with no expected type") {
+      assert(errorCodes("""val xs = [5, null]
+println(xs)
+""", "test.on", 10).isEmpty())
+    }
+    test("is not accepted by a List[Int] parameter") {
+      val src = """def total(zs: List[Int]): Int = zs[1] + 1
+println(total([1, null]))
+"""
+      assert(errorCodes(src, "test.on", 10) == ["E0005"])
+    }
+    test("is not assignable to a List[Int] through a val") {
+      assert(errorCodes("""val ys = [5, null]
+val xs: List[Int] = ys
+println(xs)
+""", "test.on", 10) == ["E0000"])
+    }
+    test("is not assignable to a List[String] for strings") {
+      assert(errorCodes("""val ys = ["a", null]
+val xs: List[String] = ys
+println(xs)
+""", "test.on", 10) == ["E0000"])
+    }
+    test("is accepted by a List[Int?] parameter") {
+      val src = """def n(zs: List[Int?]): Int = zs.size
+println(n([1, null]))
+"""
+      assert(errorCodes(src, "test.on", 10).isEmpty())
+    }
+    test("keeps a null-free literal non-null") {
+      val src = """def total(zs: List[Int]): Int = zs[0]
+println(total([1, 2]))
+"""
+      assert(errorCodes(src, "test.on", 10).isEmpty())
+    }
+    test("is not accepted by a Map[String, Int] parameter") {
+      val src = """def t(m: Map[String, Int]): Int = m["b"] + 1
+println(t(["a": 1, "b": null]))
+"""
+      assert(errorCodes(src, "test.on", 10) == ["E0005"])
+    }
+    test("is not assignable to a Map[String, Int] through a val") {
+      assert(errorCodes("""val ys = ["a": 1, "b": null]
+val m: Map[String, Int] = ys
+println(m)
+""", "test.on", 10) == ["E0000"])
+    }
+    test("is accepted by a Map[String, Int?] parameter") {
+      val src = """def n(m: Map[String, Int?]): Int = m.size
+println(n(["a": 1, "b": null]))
+"""
+      assert(errorCodes(src, "test.on", 10).isEmpty())
+    }
+    test("keeps a null-free map non-null") {
+      val src = """def t(m: Map[String, Int]): Int = m["a"]
+println(t(["a": 1]))
+"""
+      assert(errorCodes(src, "test.on", 10).isEmpty())
+    }
+  }
+}
+
+new ListLiteralNullPrimitiveSpec().run()

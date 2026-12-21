@@ -26,6 +26,18 @@ private[compiler] object DefaultScheduling {
 
   /** Runs the jobs that are not held back, each after the jobs it depends on; `enter` runs before each job. */
   def run[U](jobs: Seq[(U, Job)])(enter: U => Unit): Unit = {
+    val inOnion = ContractPasses.inOnion
+    if (inOnion == null) standInRun(jobs)(enter)
+    else {
+      val js = jobs.map(_._2)
+      val plan = inOnion.schedule(js.map(_.name).toArray, js.map(_.mentions.toArray).toArray, js.map(_.topLevelReads.toArray).toArray)
+      plan.held.indices.foreach(i => js(plan.held(i)).hold(plan.roots(i).toSeq, plan.via(i).toSeq))
+      plan.order.foreach { i => enter(jobs(i)._1); js(i).run() }
+    }
+  }
+
+  /** The Scala stand-in for the Onion code ([[ContractPasses]]). */
+  def standInRun[U](jobs: Seq[(U, Job)])(enter: U => Unit): Unit = {
     var held = jobs.filter { case (_, j) => j.readsTopLevel }.map(_._2).toSet
     // A job is held back by a mention of any *other* held-back job's name; that includes a
     // same-named overload or constructor, but not the job itself (panel round 7 on #2798).

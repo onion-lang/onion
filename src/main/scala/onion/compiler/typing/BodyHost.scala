@@ -85,8 +85,65 @@ final class BodyHost(bodyContext: TypingBodyContext, body: TypingBodyPass) {
   }
   def asReference(term: Term): Term = onion.compiler.toolbox.Boxing.asReference(bodyContext.table, term)
 
+  def boxForSlot(term: Term, slot: Type): Term = onion.compiler.toolbox.Boxing.boxForSlot(bodyContext.table, term, slot)
+  def elvisTerm(resultType: Type, left: Term, right: Term): Term = new BinaryTerm(BinaryTerm.Kind.ELVIS, resultType, left, right)
+
+  // Operators.
+  private val numericTypes: Set[BasicType] = Set(
+    BasicType.BYTE, BasicType.SHORT, BasicType.CHAR, BasicType.INT, BasicType.LONG, BasicType.FLOAT, BasicType.DOUBLE
+  )
+  def tryUnboxToNumeric(term: Term): Term = onion.compiler.toolbox.Boxing.tryUnboxToNumeric(bodyContext.table, term, numericTypes.contains)
+  def tryUnboxToBoolean(term: Term): Term = onion.compiler.toolbox.Boxing.tryUnboxToBoolean(bodyContext.table, term)
+  def tryUnboxToInteger(term: Term): Term = onion.compiler.toolbox.Boxing.tryUnboxToInteger(bodyContext.table, term)
+  /** The method a call means; null when there is none (nothing reported). */
+  def tryFindMethod(node: AST.Node, target: ObjectType, name: String, params: Array[Term]): Method =
+    body.tryFindMethod(node, target, name, params).toOption.orNull
+  def findMethods(target: ObjectType, name: String, params: Array[Term]): Array[Method] =
+    MethodResolution.findMethods(target, name, params, bodyContext.table)
+  def types(terms: Array[Term]): Array[Type] = body.types(terms)
+  /** `left.m(right)` typed at the receiver's type arguments. */
+  def operatorCall(left: Term, method: Method, params: Array[Term], targetType: ObjectType): Term = {
+    val classSubst = TypeSubstitution.classSubstitution(targetType)
+    val resultType = TypeSubstitution.substituteType(method.returnType, classSubst, scala.collection.immutable.Map.empty, defaultToBound = true)
+    TypeSubst.withCast(new Call(left, method, params), resultType)
+  }
+  /** An operator defined in an `extension` block; null when there is none. */
+  def tryExtensionOperatorMethod(node: AST.Node, name: String, target: Term, targetType: ObjectType, param: Term): Term =
+    body.tryExtensionOperatorMethod(node, name, target, targetType, param, null).orNull
+  def saveNarrowings(context: LocalContext): AnyRef = context.saveNarrowings()
+  def restoreNarrowings(context: LocalContext, saved: AnyRef): Unit =
+    context.restoreNarrowings(saved.asInstanceOf[context.NarrowingSnapshot])
+  /** The facts `condition` gives the right operand of `&&` (when true) or `||` (when false). */
+  def narrowForRightOperand(condition: AST.Expression, context: LocalContext, whenTrue: Boolean): Unit = {
+    val narrowing = body.extractNarrowing(condition, context)
+    if (whenTrue) {
+      narrowing.positive.foreach { case (name, tp) => context.addNarrowing(name, tp) }
+      narrowing.mutablePositive.foreach { case (name, tp) => context.addFlowNarrowing(name, tp) }
+    } else {
+      narrowing.negative.foreach { case (name, tp) => context.addNarrowing(name, tp) }
+      narrowing.mutableNegative.foreach { case (name, tp) => context.addFlowNarrowing(name, tp) }
+    }
+  }
+  def binaryTerm(kind: AnyRef, tp: Type, left: Term, right: Term): Term = new BinaryTerm(kind.asInstanceOf[BinaryTerm.Kind], tp, left, right)
+  def unaryTerm(kind: AnyRef, tp: Type, operand: Term): Term = new UnaryTerm(kind.asInstanceOf[UnaryTerm.Kind], tp, operand)
+  def notTerm(operand: Term): Term = new UnaryTerm(UnaryTerm.Kind.NOT, BasicType.BOOLEAN, operand)
+  def isNotEqual(kind: AnyRef): Boolean = kind == BinaryTerm.Kind.NOT_EQUAL
+  def isUnaryMinus(kind: AnyRef): Boolean = kind == UnaryTerm.Kind.MINUS
+  def isBoolean(tp: Type): Boolean = tp eq BasicType.BOOLEAN
+  def isInt(tp: Type): Boolean = tp eq BasicType.INT
+  def booleanType: Type = BasicType.BOOLEAN
+  def intType: Type = BasicType.INT
+  def longType: Type = BasicType.LONG
+  def floatType: Type = BasicType.FLOAT
+  def doubleType: Type = BasicType.DOUBLE
+  def byteType: Type = BasicType.BYTE
+  def shortType: Type = BasicType.SHORT
+  def charType: Type = BasicType.CHAR
+
   def INCOMPATIBLE_OPERAND_TYPE: SemanticError = SemanticError.INCOMPATIBLE_OPERAND_TYPE
   def IS_NOT_BOXABLE_TYPE: SemanticError = SemanticError.IS_NOT_BOXABLE_TYPE
+  def LVALUE_REQUIRED: SemanticError = SemanticError.LVALUE_REQUIRED
+  def CANNOT_ASSIGN_TO_VAL: SemanticError = SemanticError.CANNOT_ASSIGN_TO_VAL
   def INCOMPATIBLE_TYPE: SemanticError = SemanticError.INCOMPATIBLE_TYPE
   def CONSTRUCTOR_NOT_FOUND: SemanticError = SemanticError.CONSTRUCTOR_NOT_FOUND
   def METHOD_NOT_FOUND: SemanticError = SemanticError.METHOD_NOT_FOUND

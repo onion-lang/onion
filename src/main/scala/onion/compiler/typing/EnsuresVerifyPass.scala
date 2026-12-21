@@ -22,6 +22,13 @@ final class EnsuresVerifyPass(
   onProved: (String, String, Location) => Unit = (_, _, _) => ()
 ) {
   def run(units: Seq[AST.CompilationUnit]): Unit = {
+    val inOnion = ContractPasses.inOnion
+    if (inOnion == null) standIn(units)
+    else inOnion.verifyEnsures(new ContractPassHost(null, report, proved, onProved), units.toArray)
+  }
+
+  /** The Scala stand-in for the Onion code ([[ContractPasses]]). */
+  def standIn(units: Seq[AST.CompilationUnit]): Unit = {
     val classes: Map[String, (AST.ClassDeclaration, AST.CompilationUnit)] =
       units.flatMap(u => u.toplevels.collect { case c: AST.ClassDeclaration => c.name -> ((c, u)) }).toMap
     val byName = classes.view.mapValues(_._1).toMap

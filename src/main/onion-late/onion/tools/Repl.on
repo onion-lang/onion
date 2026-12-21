@@ -234,8 +234,8 @@ class Repl {
   val history: List[String]
   val sessionSnippets: List[ReplSnippet]
   val sessionImports: List[ReplImport]
-  val compiledCache: Map[String, ReplSupport.Attempt[List[CompiledClass]]]
-  val typedCache: Map[String, ReplSupport.Attempt[ReplSupport.Analysis]]
+  val compiledCache: Map[String, ReplAttempt[List[CompiledClass]]]
+  val typedCache: Map[String, ReplAttempt[ReplAnalysis]]
   var sessionModule: String?
   var resultCounter: Int
   var inputCounter: Int
@@ -258,13 +258,13 @@ public:
     // running it does.
     val fromEnvironment: String? = System::getenv("ONION_ENCODING")
     this.encoding = if fromEnvironment != null { fromEnvironment } else { "UTF-8" }
-    this.config = ReplSupport::newConfig(classpath, this.encoding)
-    this.shell = ReplSupport::newShell(classpath)
+    this.config = ReplCompiling::newConfig(classpath, this.encoding)
+    this.shell = ReplCompiling::newShell(classpath)
     this.history = new ArrayList[String]()
     this.sessionSnippets = new ArrayList[ReplSnippet]()
     this.sessionImports = new ArrayList[ReplImport]()
-    this.compiledCache = new HashMap[String, ReplSupport.Attempt[List[CompiledClass]]]()
-    this.typedCache = new HashMap[String, ReplSupport.Attempt[ReplSupport.Analysis]]()
+    this.compiledCache = new HashMap[String, ReplAttempt[List[CompiledClass]]]()
+    this.typedCache = new HashMap[String, ReplAttempt[ReplAnalysis]]()
     this.sessionModule = null
     this.resultCounter = 0
     this.inputCounter = 0
@@ -579,11 +579,11 @@ private:
     val parsed: AST.CompilationUnit? = parseSnippet(code, fileName)
     if parsed == null { return }
     val unit = parsed as AST.CompilationUnit
-    val toplevels = ReplSupport::toplevels(unit)
-    val moduleName: String? = ReplSupport::moduleName(unit)
+    val toplevels = ReplCompiling::toplevels(unit)
+    val moduleName: String? = ReplCompiling::moduleName(unit)
 
     if moduleName != null {
-      if ReplSupport::hasImports(unit) || !toplevels.isEmpty() {
+      if ReplCompiling::hasImports(unit) || !toplevels.isEmpty() {
         System::out.println(ReplText::RED + "Module declaration must be a standalone input." + ReplText::RESET)
         return
       }
@@ -604,13 +604,13 @@ private:
       return
     }
 
-    if ReplSupport::hasImports(unit) {
+    if ReplCompiling::hasImports(unit) {
       if !toplevels.isEmpty() {
         System::out.println(ReplText::RED + "Import clause must be a standalone input." + ReplText::RESET)
         return
       }
       val nextImports: List[ReplImport] = new ArrayList[ReplImport](sessionImports)
-      foreach entry: String[] in ReplSupport::imports(unit) {
+      foreach entry: String[] in ReplCompiling::imports(unit) {
         val imported = new ReplImport(entry[0], entry[1])
         if !nextImports.contains(imported) { nextImports.add(imported) }
       }
@@ -655,9 +655,9 @@ private:
     // `resN: Type = value` (Scala-REPL style). No type annotation if analysis fails.
     var resultType: String? = null
     val analysis = analyzeTypedSession(buildSessionSource(sessionModule, sessionImports, nextSnippets, false, null), fileName)
-    val analyzed: ReplSupport.Analysis? = analysis.result()
+    val analyzed: ReplAnalysis? = analysis.result()
     if analyzed != null {
-      val found: TypedAST.Type? = ReplSupport::snippetType(analyzed, resName)
+      val found: TypedAST.Type? = ReplCompiling::snippetType(analyzed, resName)
       if found != null { resultType = formatType(found) }
     }
     val source = buildSessionSource(sessionModule, sessionImports, nextSnippets, true, resultType)
@@ -694,12 +694,12 @@ private:
 
   def showType(expr: String): void {
     val analysis = analyzeTypedSession(probeSource(expr, "__repl_type__"), "typecheck.on")
-    val analyzed: ReplSupport.Analysis? = analysis.result()
+    val analyzed: ReplAnalysis? = analysis.result()
     if analyzed == null {
       printErrors(analysis.errors())
       return
     }
-    val found: TypedAST.Type? = ReplSupport::snippetType(analyzed, "__repl_type__")
+    val found: TypedAST.Type? = ReplCompiling::snippetType(analyzed, "__repl_type__")
     if found != null {
       System::out.println(ReplText::CYAN + expr + ReplText::RESET + ": " + formatType(found))
     } else {
@@ -715,15 +715,15 @@ private:
   def formatType(tp: TypedAST.Type): String = TypeFormatting::sourceForm(tp)
 
   def showAst(expr: String): void {
-    val rendered = ReplSupport::renderAst(config, probeSource(expr, "__repl_ast__"), "repl_ast_" + (inputCounter + 1) + ".on")
+    val rendered = ReplCompiling::renderAst(config, probeSource(expr, "__repl_ast__"), "repl_ast_" + (inputCounter + 1) + ".on")
     val text: String? = rendered.result()
     if text != null { System::out.println(text) } else { printErrors(rendered.errors()) }
   }
 
   def showTyped(expr: String): void {
     val analysis = analyzeTypedSession(probeSource(expr, "__repl_typed__"), "repl_typed_" + (inputCounter + 1) + ".on")
-    val analyzed: ReplSupport.Analysis? = analysis.result()
-    if analyzed != null { System::out.println(ReplSupport::renderTyped(analyzed)) } else { printErrors(analysis.errors()) }
+    val analyzed: ReplAnalysis? = analysis.result()
+    if analyzed != null { System::out.println(ReplCompiling::renderTyped(analyzed)) } else { printErrors(analysis.errors()) }
   }
 
   def showBytecode(expr: String): void {
@@ -744,7 +744,7 @@ private:
   }
 
   def parseSnippet(code: String, fileName: String): AST.CompilationUnit? {
-    val attempt = ReplSupport::parse(config, code, fileName)
+    val attempt = ReplCompiling::parse(config, code, fileName)
     val unit: AST.CompilationUnit? = attempt.result()
     if unit != null { return unit }
     if !looksLikeHeaderOnly(code) {
@@ -754,13 +754,13 @@ private:
     // A lone `import`/`module` header: parse it before a placeholder class, then drop that.
     dummyCounter += 1
     val dummyName = "__ReplDummy" + dummyCounter + "__"
-    val wrapped = ReplSupport::parse(config, code + "\nclass " + dummyName + " {}", fileName)
+    val wrapped = ReplCompiling::parse(config, code + "\nclass " + dummyName + " {}", fileName)
     val wrappedUnit: AST.CompilationUnit? = wrapped.result()
     if wrappedUnit == null {
       printErrors(wrapped.errors())
       return null
     }
-    return ReplSupport::withoutClass(wrappedUnit, dummyName)
+    return ReplCompiling::withoutClass(wrappedUnit, dummyName)
   }
 
   def looksLikeHeaderOnly(code: String): Boolean {
@@ -781,7 +781,7 @@ private:
       val msg = error.message().toLowerCase()
       val objectMentioned = msg.contains("java.lang.object") || msg.contains("object")
       val voidMismatch = msg.contains("void") && objectMentioned
-      val code: String? = ReplSupport::errorCode(error)
+      val code: String? = ReplCompiling::errorCode(error)
       val codeMatches = code != null && code == "E0000" && msg.contains("void")
       if voidMismatch || codeMatches { return true }
     }
@@ -822,20 +822,20 @@ private:
     return if entry.alias() == "*" || entry.alias() == last { path } else { entry.alias() + " = " + path }
   }
 
-  def compileSession(source: String, fileName: String): ReplSupport.Attempt[List[CompiledClass]] {
+  def compileSession(source: String, fileName: String): ReplAttempt[List[CompiledClass]] {
     val key = source + "\u0000" + fileName
-    val cached: ReplSupport.Attempt[List[CompiledClass]]? = compiledCache.get(key)
+    val cached: ReplAttempt[List[CompiledClass]]? = compiledCache.get(key)
     if cached != null { return cached }
-    val compiled = ReplSupport::compile(config, source, fileName)
+    val compiled = ReplCompiling::compile(config, source, fileName)
     compiledCache.put(key, compiled)
     return compiled
   }
 
-  def analyzeTypedSession(source: String, fileName: String): ReplSupport.Attempt[ReplSupport.Analysis] {
+  def analyzeTypedSession(source: String, fileName: String): ReplAttempt[ReplAnalysis] {
     val key = source + "\u0000" + fileName
-    val cached: ReplSupport.Attempt[ReplSupport.Analysis]? = typedCache.get(key)
+    val cached: ReplAttempt[ReplAnalysis]? = typedCache.get(key)
     if cached != null { return cached }
-    val analysis = ReplSupport::analyze(config, source, fileName)
+    val analysis = ReplCompiling::analyze(config, source, fileName)
     typedCache.put(key, analysis)
     return analysis
   }
@@ -847,7 +847,7 @@ private:
     System::setOut(stream)
     var output = ""
     try {
-      ReplSupport::run(shell, classes)
+      ReplCompiling::run(shell, classes)
       stream.flush()
       output = buffer.toString(encoding)
     } finally {
@@ -883,7 +883,7 @@ private:
   }
 
   def printErrors(errors: List[CompileError]): void {
-    foreach error: String in ReplSupport::formatErrors(errors) {
+    foreach error: String in ReplCompiling::formatErrors(errors) {
       System::err.println(ReplText::RED + error + ReplText::RESET)
     }
     System::err.println(ReplText::RED + Message::apply("error.count", JInteger::valueOf(errors.size())) + ReplText::RESET)

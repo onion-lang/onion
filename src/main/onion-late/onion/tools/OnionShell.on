@@ -1,0 +1,167 @@
+module onion.tools
+
+import {
+  java.io.PrintStream
+  java.lang.reflect.InvocationTargetException
+  java.net.MalformedURLException
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.List
+  scala.jdk.javaapi.CollectionConverters
+  onion.compiler.CompiledClass
+  onion.compiler.CompilerConfig
+  onion.compiler.InputSource
+  onion.compiler.OnionClassLoader
+  onion.compiler.OnionCompiler
+  onion.compiler.StringInputSource
+  onion.compiler.diagnostics.DiagnosticRenderer
+  onion.compiler.exceptions.ScriptException
+  onion.compiler.pipeline.CompilationResult
+  onion.compiler.toolbox.Message
+  onion.tools.format.FormatCommand
+  onion.tools.migrate.MigrateCommand
+  onion.tools.project.ProjectCommands
+}
+
+/**
+ * What `Shell` does: compile a script in memory and run its entry point in a class loader of its
+ * own (docs/design/self-hosting-cli.md). `Shell` stays as the Scala entry point for its callers.
+ */
+final class OnionShell conforms ShellParts {
+  /** Runs `body` with `loader` as the thread's context class loader, then puts the old one back. */
+  static def compileWith(loader: ClassLoader, config: CompilerConfig, script: String, fileName: String): CompilationResult {
+    val thread = Thread::currentThread()
+    val previous: ClassLoader? = thread.getContextClassLoader()
+    thread.setContextClassLoader(loader)
+    try {
+      val sources = new ArrayList[InputSource]()
+      sources.add(new StringInputSource(script, fileName))
+      return new OnionCompiler(config).compileDetailed(CollectionConverters::asScala(sources).toSeq())
+    } finally {
+      thread.setContextClassLoader(previous as ClassLoader)
+    }
+  }
+
+  static def failure(): Shell.Result = new Shell.Failure(-1)
+
+public:
+  def this {}
+
+  def config(classpath: List[String]): CompilerConfig {
+    val configured: String? = System::getenv("ONION_ENCODING")
+    val encoding = if configured != null { configured!! } else { java.nio.charset.Charset::defaultCharset().name() }
+    return FrontEndGlue::scriptConfig(classpath, encoding)
+  }
+
+  def runScript(loader: ClassLoader, classpath: List[String], config: CompilerConfig, script: String, fileName: String,
+                args: String[]): Shell.Result {
+    val result = compileWith(loader, config, script, fileName)
+    if result.hasErrors() {
+      DiagnosticRenderer::printDiagnostics(result.diagnostics(), scala.Console::err())
+      return failure()
+    }
+    return runClasses(loader, classpath, CollectionConverters::asJava(result.classes()), args)
+  }
+
+  def compiles(loader: ClassLoader, config: CompilerConfig, script: String, fileName: String): Boolean =
+    !compileWith(loader, config, script, fileName).hasErrors()
+
+  def runClasses(parent: ClassLoader, classpath: List[String], classes: List[CompiledClass], args: String[]): Shell.Result {
+    val names = new ArrayList[String]()
+    foreach c in classes { names.add(c.className()) }
+    val thread = Thread::currentThread()
+    val previous: ClassLoader? = thread.getContextClassLoader()
+    try {
+      val loader = new OnionClassLoader(parent, CollectionConverters::asScala(classpath).toSeq(),
+        CollectionConverters::asScala(classes).toSeq())
+      thread.setContextClassLoader(loader)
+      val search = ScriptEntryPoint::find(loader, names)
+      val method = search.method()
+      if method != null {
+        val nothing: Object? = null
+        return new Shell.Success(method!!.invoke(nothing, args as Object))
+      }
+      val nonPublic: String? = search.nonPublicClass()
+      if nonPublic != null {
+        System::err.println(Message::apply("error.command.noEntryPoint.notPublic", nonPublic!!))
+      } else {
+        System::err.println(Message::apply("error.command.noEntryPoint", String::join(", ", names)))
+      }
+      return failure()
+    } catch e: ClassNotFoundException {
+      return failure()
+    } catch e: IllegalAccessException {
+      return failure()
+    } catch e: MalformedURLException {
+      return failure()
+    } catch e: InvocationTargetException {
+      throw new ScriptException(e.getCause())
+    } finally {
+      thread.setContextClassLoader(previous as ClassLoader)
+    }
+  }
+}
+
+/**
+ * The `onion` command's dispatch: a project subcommand, `fmt`, `migrate`, `repl`, or else a script
+ * (docs/design/self-hosting-cli.md). `OnionCli` stays as the Scala entry point; the arguments
+ * of each subcommand are checked by `OnionCliArguments` (a stage 0 source).
+ */
+final class OnionCliDispatch conforms CliDispatch {
+  static def reportOf(report: Path?): scala.Option[Path] {
+    if report == null { return scala.Option::empty() }
+    return new scala.Some(report!!)
+  }
+
+  static def rest(args: String[]): String[] {
+    val out = new String[args.length - 1]
+    for var i: Int = 1; i < args.length; i++ { out[i - 1] = args[i] }
+    return out
+  }
+
+public:
+  def this {}
+
+  def run(args: String[], cwd: Path, out: PrintStream, err: PrintStream, legacy: LegacyCommands,
+          projects: ProjectCommands): Int {
+    if args.length == 0 {
+      err.print(OnionCliArguments::usage())
+      err.println()
+      err.println(Message::apply("cli.firstStep"))
+      return 2
+    }
+    val command = args[0]
+    val tail = rest(args)
+    if command == "new" {
+      val name: String? = OnionCliArguments::projectName(tail)
+      if name != null { return projects.create(name!!, cwd, out, err) }
+      return OnionCliArguments::usageError("new expects exactly one project name", err)
+    }
+    if command == "build" {
+      val verbose: Boolean? = OnionCliArguments::optionalVerbose(tail)
+      if verbose != null { return projects.build(cwd, verbose!!, out, err) }
+      return OnionCliArguments::usageError("build accepts only --verbose", err)
+    }
+    if command == "run" {
+      val run: RunArguments? = OnionCliArguments::run(tail)
+      if run != null { return projects.run(cwd, run!!.verbose(), run!!.programArgs(), out, err) }
+      return OnionCliArguments::usageError("run arguments must follow --", err)
+    }
+    if command == "test" {
+      val test: TestArguments? = OnionCliArguments::test(tail)
+      if test != null {
+        return projects.test(cwd, test!!.verbose(), out, err, reportOf(test!!.report()))
+      }
+      return OnionCliArguments::usageError("test accepts only --verbose and --report-xml <path>", err)
+    }
+    if command == "clean" {
+      if args.length == 1 { return projects.clean(cwd, out, err) }
+      return OnionCliArguments::usageError("clean does not accept arguments", err)
+    }
+    if command == "doc" { return projects.doc(cwd, tail, out, err) }
+    if command == "fmt" { return FormatCommand::run(cwd, tail, out, err) }
+    if command == "migrate" { return MigrateCommand::run(cwd, tail, out, err) }
+    if command == "repl" { return legacy.repl(tail) }
+    return legacy.script(args)
+  }
+}

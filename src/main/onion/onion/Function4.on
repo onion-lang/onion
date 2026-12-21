@@ -1,0 +1,6 @@
+module onion
+
+/** The function type `(A, B, C, D) -> R`: a lambda with 4 parameters. */
+interface Function4[A, B, C, D, R] {
+  def call(arg1: A, arg2: B, arg3: C, arg4: D): R
+}

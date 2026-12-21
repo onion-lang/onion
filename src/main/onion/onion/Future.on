@@ -1,0 +1,317 @@
+module onion
+
+import {
+  java.util.ArrayList
+  java.util.Collections
+  java.util.IdentityHashMap
+  java.util.List
+  java.util.NoSuchElementException
+  java.util.concurrent.CompletableFuture
+  java.util.concurrent.CompletionException
+  java.util.concurrent.CompletionStage
+  java.util.concurrent.ExecutionException
+  java.util.concurrent.TimeUnit
+  java.util.concurrent.TimeoutException
+}
+
+/**
+ * A value that will be available at some point: `Future::async { compute() }`.
+ *
+ * It wraps Java's CompletableFuture with Onion's function types. Use `await` to block for the
+ * value, or `map`, `onSuccess` and the rest to say what happens when it arrives.
+ */
+final class Future[T] {
+  /** How many `flatMap` callbacks may nest on one stack before the chain moves to a fresh one. */
+  static val MAX_SYNC_DEPTH: Int = 128
+  static val SYNC_DEPTH: ThreadLocal[Int[]] = ThreadLocal::withInitial(() -> new Int[1])
+
+  val delegate: CompletableFuture[T]
+
+  def this(delegate: CompletableFuture[T]) { this.delegate = delegate }
+
+  /** The task's own exception, out of the CompletionException the JDK wraps it in. */
+  static def causeOf(error: Throwable): Throwable =
+    if error is CompletionException { error.getCause() } else { error }
+
+  /** `prefix (reason)`, the reason being the root cause's message. */
+  static def failureMessage(prefix: String, error: Throwable?): String =
+    if error == null { prefix } else { prefix + " (" + rootMessage(error) + ")" }
+
+  static def delegates[T](futures: Future[T][]): CompletableFuture[?][] {
+    val result = new CompletableFuture[?][futures.length]
+    for var i: Int = 0; i < futures.length; i++ { result[i] = futures[i].delegate }
+    return result
+  }
+
+public:
+  // ----- factories -----
+
+  /** A Future already completed with `value`. */
+  static def successful[T](value: T): Future[T] = new Future[T](CompletableFuture::completedFuture(value))
+
+  /** A Future already failed with `error`. */
+  static def failed[T](error: Throwable): Future[T] {
+    val cf = new CompletableFuture[T]()
+    cf.completeExceptionally(error)
+    return new Future[T](cf)
+  }
+
+  /** Runs `operation` on a background thread. */
+  static def async[T](operation: () -> T): Future[T] =
+    new Future[T](CompletableFuture::supplyAsync(() -> operation.call()))
+
+  /** Runs `operation`, which may throw anything, on a background thread. */
+  static def asyncThrowing[T](operation: ThrowingSupplier[T]): Future[T] {
+    val cf = new CompletableFuture[T]()
+    CompletableFuture::runAsync(() -> {
+      try {
+        cf.complete(operation.get())
+      } catch t: Throwable {
+        cf.completeExceptionally(t)
+      }
+    })
+    return new Future[T](cf)
+  }
+
+  /** A Future over a Java CompletableFuture. */
+  static def fromCompletableFuture[T](cf: CompletableFuture[T]): Future[T] = new Future[T](cf)
+
+  // ----- transformations -----
+
+  /** `f` applied to the value when it arrives. A failure passes through. */
+  def map[U](f: T -> U): Future[U] = new Future[U](delegate.thenApply((value: T) -> f.call(value)))
+
+  /** `f` applied to the value when it arrives; `f` answers with a Future itself. */
+  def flatMap[U](f: T -> Future[U]): Future[U] {
+    // On a completed Future, thenCompose runs the callback on the caller's stack, so a
+    // recursive chain nests one frame cycle per level. Past MAX_SYNC_DEPTH levels, hop onto
+    // the default executor: the chain is then bounded by heap, not by stack.
+    val depth = SYNC_DEPTH.get()
+    val step: java.util.function.Function[T, CompletionStage[U]] = (value: T) -> {
+      depth[0] = depth[0] + 1
+      try {
+        return f.call(value).delegate
+      } finally {
+        depth[0] = depth[0] - 1
+      }
+    }
+    return new Future[U](if depth[0] >= MAX_SYNC_DEPTH { delegate.thenComposeAsync(step) } else { delegate.thenCompose(step) })
+  }
+
+  /** The bind of do-notation: `do[Future] { x <- task; ... }`. */
+  def bind[U](f: T -> Future[U]): Future[U] = flatMap(f)
+
+  /** The same Future, failed with NoSuchElementException when the value does not satisfy `predicate`. */
+  def filter(predicate: T -> Boolean): Future[T] =
+    new Future[T](delegate.thenApply((value: T) -> {
+      if !predicate.call(value) { throw new NoSuchElementException("Future.filter predicate is not satisfied") }
+      return value
+    }))
+
+  // ----- failures -----
+
+  /** On a failure, the value `handler` makes of it. */
+  def recover(handler: Throwable -> T): Future[T] =
+    new Future[T](delegate.exceptionally((error: Throwable) -> handler.call(causeOf(error))))
+
+  /** On a failure, the Future `handler` makes of it. */
+  def recoverWith(handler: Throwable -> Future[T]): Future[T] =
+    new Future[T](delegate.exceptionallyCompose((error: Throwable) -> handler.call(causeOf(error)).delegate))
+
+  /** On a failure, fails with `f(error)` instead. */
+  def mapError(f: Throwable -> Throwable): Future[T] {
+    val cf = new CompletableFuture[T]()
+    delegate.whenComplete((value: T, error: Throwable) -> {
+      if error != null { cf.completeExceptionally(f.call(causeOf(error))) } else { cf.complete(value) }
+    })
+    return new Future[T](cf)
+  }
+
+  // ----- callbacks -----
+
+  /** Calls `callback` with the value, when there is one. */
+  def onSuccess(callback: T -> ?): Future[T] {
+    delegate.thenAccept((value: T) -> { callback.call(value) })
+    return this
+  }
+
+  /** Calls `callback` with the exception, when the Future fails. */
+  def onFailure(callback: Throwable -> ?): Future[T] {
+    delegate.whenComplete((value: T, error: Throwable) -> {
+      if error != null { callback.call(causeOf(error)) }
+    })
+    return this
+  }
+
+  /** Calls one of the two, whichever way the Future ends. */
+  def onComplete(onSuccess: T -> ?, onFailure: Throwable -> ?): Future[T] {
+    delegate.whenComplete((value: T, error: Throwable) -> {
+      if error != null { onFailure.call(causeOf(error)) } else { onSuccess.call(value) }
+    })
+    return this
+  }
+
+  // ----- blocking -----
+
+  /**
+   * Blocks until the value arrives. Throws RuntimeException when the Future failed: its message
+   * ends with the reason in parentheses, and its cause is the task's exception.
+   */
+  def await(): T {
+    try {
+      return delegate.get()
+    } catch e: InterruptedException {
+      Thread::currentThread().interrupt()
+      throw new RuntimeException("Future.await() was interrupted", e)
+    } catch e: ExecutionException {
+      throw new RuntimeException(failureMessage("Future.await() failed", e.getCause()), e.getCause())
+    }
+  }
+
+  /** As `await`, for at most `timeoutMs` milliseconds; then it throws RuntimeException. */
+  def awaitTimeout(timeoutMs: Long): T {
+    try {
+      return delegate.get(timeoutMs, TimeUnit::MILLISECONDS)
+    } catch e: InterruptedException {
+      Thread::currentThread().interrupt()
+      throw new RuntimeException("Future.awaitTimeout() was interrupted", e)
+    } catch e: ExecutionException {
+      throw new RuntimeException(failureMessage("Future.awaitTimeout() failed", e.getCause()), e.getCause())
+    } catch e: TimeoutException {
+      throw new RuntimeException("Future.awaitTimeout() timed out after " + timeoutMs + "ms", e)
+    }
+  }
+
+  /**
+   * The root cause's message, or its type name when it has none. Safe on a cyclic cause chain
+   * (it stops at the first repeat) and on a `getMessage()` that throws.
+   */
+  internal static def rootMessage(error: Throwable): String {
+    val seen = Collections::newSetFromMap(new IdentityHashMap[Throwable, JBoolean]())
+    var cause = error
+    seen.add(cause)
+    while true {
+      val next = cause.getCause()
+      if next == null || !seen.add(next) { break }
+      cause = next
+    }
+    var message: String? = null
+    try {
+      message = cause.getMessage()
+    } catch broken: Throwable {
+      message = null
+    }
+    return message ?: cause.getClass().getSimpleName()
+  }
+
+  /** Blocks until the Future ends: its value, or `defaultValue` when it failed. */
+  def getOrElse(defaultValue: T): T {
+    try {
+      return delegate.get()
+    } catch e: Exception {
+      return defaultValue
+    }
+  }
+
+  // ----- status -----
+
+  /** Whether the Future has ended, either way. */
+  def isCompleted(): Boolean = delegate.isDone()
+
+  /** Whether the Future has ended with a value. */
+  def isSuccess(): Boolean = delegate.isDone() && !delegate.isCompletedExceptionally()
+
+  /** Whether the Future has failed. */
+  def isFailure(): Boolean = delegate.isCompletedExceptionally()
+
+  // ----- conversions -----
+
+  /** Blocks until the Future ends: Some(value), or None when it failed. */
+  def toOption(): Option[T] {
+    try {
+      return Option::some(delegate.get())
+    } catch e: Exception {
+      return Option::none()
+    }
+  }
+
+  /** Blocks until the Future ends: Ok(value), or Err(exception) when it failed. */
+  def toResult(): Result[T, Throwable] {
+    try {
+      return Result::ok(delegate.get())
+    } catch e: ExecutionException {
+      return Result::err(e.getCause())
+    } catch e: Exception {
+      return Result::err(e as Throwable)
+    }
+  }
+
+  /** The CompletableFuture underneath, for Java APIs. */
+  def underlying(): CompletableFuture[T] = delegate
+
+  // ----- combinators -----
+
+  /** Both values as a two-element array, when both have arrived. */
+  def zip[U](other: Future[U]): Future[Object[]] =
+    new Future[Object[]](delegate.thenCombine(other.delegate, (a: T, b: U) -> {
+      val pair = new Object[2]
+      pair[0] = a
+      pair[1] = b
+      return pair
+    }))
+
+  /** Whichever of the two ends first. */
+  def race(other: Future[T]): Future[T] = Future::first(this, other)
+
+  /** Every value as a list, in order, when all have arrived. */
+  static def all[T](futures: Future[T]...): Future[List[T]] =
+    new Future[List[T]](CompletableFuture::allOf(delegates(futures)).thenApply((done: Void) -> {
+      val results: List[T] = new ArrayList[T]()
+      for var i: Int = 0; i < futures.length; i++ { results.add(futures[i].delegate.join()) }
+      return results
+    }))
+
+  /** As the other `all`, for a list built at run time. */
+  static def all[T](futures: List[Future[T]]): Future[List[T]] = all(futures.toArray(new Future[T][0]))
+
+  /**
+   * Whichever ends first. Throws IllegalArgumentException when no Future is given: such a
+   * race would never end.
+   */
+  static def first[T](futures: Future[T]...): Future[T] {
+    if futures.length == 0 { throw new IllegalArgumentException("Future.first: requires at least one future") }
+    return new Future[T]((CompletableFuture::anyOf(delegates(futures)) as Object) as CompletableFuture[T])
+  }
+
+  /**
+   * A Future that completes after `delayMs` milliseconds. With zero or less it has already
+   * completed, so `delay(deadline - Timing::millis())` is safe after the deadline.
+   */
+  static def delay(delayMs: Long): Future[Void] {
+    val nothing: Void? = null
+    if delayMs <= 0L { return successful(nothing as Void) }
+    return new Future[Void](CompletableFuture::supplyAsync(() -> {
+      try {
+        Thread::sleep(delayMs)
+      } catch e: InterruptedException {
+        Thread::currentThread().interrupt()
+      }
+      return nothing as Void
+    }))
+  }
+
+  override def toString(): String {
+    if !delegate.isDone() { return "Future(<pending>)" }
+    if delegate.isCompletedExceptionally() { return "Future(<failed>)" }
+    try {
+      return "Future(" + delegate.get() + ")"
+    } catch e: Exception {
+      return "Future(<error>)"
+    }
+  }
+
+  /** An operation that may throw anything. */
+  interface ThrowingSupplier[T] {
+    def get(): T throws Throwable
+  }
+}

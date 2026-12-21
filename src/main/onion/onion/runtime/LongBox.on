@@ -1,0 +1,8 @@
+module onion.runtime
+
+/** The shared cell behind a `var` of type `Long` that a lambda captures. */
+class LongBox {
+public:
+  var value: Long
+  def this(value: Long) { this.value = value }
+}

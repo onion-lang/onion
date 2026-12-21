@@ -1,0 +1,167 @@
+module onion
+
+import {
+  java.util.ArrayList
+  java.util.List
+  java.util.NoSuchElementException
+}
+
+/**
+ * Error handling without exceptions: `Ok(value)` or `Err(error)`.
+ *
+ *   select parsePort(text) {
+ *     case o is Result.Ok:  println(o.value())
+ *     case e is Result.Err: println("bad port: " + e.error())
+ *   }
+ */
+sealed interface Result[T, E] {
+  /** A success. */
+  record Ok[T, E](value: T) conforms Result[T, E] {
+  public:
+    override def toString(): String = "Ok(value=" + value + ")"
+    def isOk(): Boolean = true
+    def isErr(): Boolean = false
+    def get(): T = value
+    def getError(): E { throw new NoSuchElementException("Ok.getError()") }
+    def getOrElse(defaultValue: T): T = value
+    def map[U](f: T -> U): Result[U, E] = new Ok[U, E](f.call(value))
+    def mapError[F](f: E -> F): Result[T, F] = (this as Object) as Result[T, F]
+    def flatMap[U](f: T -> Result[U, E]): Result[U, E] = f.call(value)
+    def getOrThrow(): T = value
+    def getOrThrow[X extends Throwable](exceptionMapper: E -> X): T = value
+    def toOption(): Option[T] = Option::some(value)
+    def orElse(alternative: Result[T, E]): Result[T, E] = this
+    def forEach(action: T -> ?): void { action.call(value) }
+    def forEachError(action: E -> ?): void { }
+  }
+
+  /** A failure. */
+  record Err[T, E](error: E) conforms Result[T, E] {
+  public:
+    override def toString(): String = "Err(error=" + error + ")"
+    def isOk(): Boolean = false
+    def isErr(): Boolean = true
+    def get(): T { throw new NoSuchElementException("Err.get(): " + error) }
+    def getError(): E = error
+    def getOrElse(defaultValue: T): T = defaultValue
+    def map[U](f: T -> U): Result[U, E] = (this as Object) as Result[U, E]
+    def mapError[F](f: E -> F): Result[T, F] = new Err[T, F](f.call(error))
+    def flatMap[U](f: T -> Result[U, E]): Result[U, E] = (this as Object) as Result[U, E]
+
+    def getOrThrow(): T {
+      val cause: Object? = error
+      if cause is Throwable { throw cause as Throwable }
+      throw new RuntimeException(String::valueOf(cause))
+    }
+
+    def getOrThrow[X extends Throwable](exceptionMapper: E -> X): T throws X { throw exceptionMapper.call(error) }
+    def toOption(): Option[T] = Option::none()
+    def orElse(alternative: Result[T, E]): Result[T, E] = alternative
+    def forEach(action: T -> ?): void { }
+    def forEachError(action: E -> ?): void { action.call(error) }
+  }
+
+  // ----- factories -----
+
+  /** The unit of do-notation, behind `yield`. */
+  static def successful[T, E](value: T): Result[T, E] = ok(value)
+
+  /** A success holding `value`. */
+  static def ok[T, E](value: T): Result[T, E] = new Ok[T, E](value)
+
+  /** A failure holding `error`. */
+  static def err[T, E](error: E): Result[T, E] = new Err[T, E](error)
+
+  /** `Ok(value)`, or `Err(errorIfNull)` when `value` is null. */
+  static def ofNullable[T, E](value: T, errorIfNull: E): Result[T, E] =
+    if value != null { ok(value) } else { err(errorIfNull) }
+
+  /** Runs `operation`: `Ok` with its value, or `Err` with whatever it throws. */
+  static def trying[T](operation: () -> T): Result[T, Throwable] {
+    try {
+      return new Ok[T, Throwable](operation.call())
+    } catch e: Throwable {
+      return new Err[T, Throwable](e)
+    }
+  }
+
+  // ----- operations -----
+
+  /** Whether this is a success. */
+  def isOk(): Boolean
+
+  /** Whether this is a failure. */
+  def isErr(): Boolean
+
+  /** The value. Throws NoSuchElementException on an Err. */
+  def get(): T
+
+  /** The error. Throws NoSuchElementException on an Ok. */
+  def getError(): E
+
+  /** The value, or `defaultValue` on an Err. */
+  def getOrElse(defaultValue: T): T
+
+  /** `f` applied to the value; an Err stays as it is. */
+  def map[U](f: T -> U): Result[U, E]
+
+  /** `f` applied to the error; an Ok stays as it is. */
+  def mapError[F](f: E -> F): Result[T, F]
+
+  /** `f` applied to the value; `f` answers with a Result itself. */
+  def flatMap[U](f: T -> Result[U, E]): Result[U, E]
+
+  /** The bind of do-notation: `do[Result] { x <- res; ... }`. */
+  def bind[U](f: T -> Result[U, E]): Result[U, E] = flatMap(f)
+
+  /**
+   * The value, or else throws the error itself when it is a Throwable. A checked one is not
+   * wrapped, so `catch e: IOException` still fires. Any other error is wrapped in a
+   * RuntimeException carrying its text.
+   */
+  def getOrThrow(): T
+
+  /** The value, or else throws what `exceptionMapper` makes of the error. */
+  def getOrThrow[X extends Throwable](exceptionMapper: E -> X): T throws X
+
+  /** The value as an Option; the error is discarded. */
+  def toOption(): Option[T]
+
+  /** This result when it is Ok, else `alternative`. */
+  def orElse(alternative: Result[T, E]): Result[T, E]
+
+  /** Runs `action` on the value of an Ok. */
+  def forEach(action: T -> ?): void
+
+  /** Runs `action` on the error of an Err. */
+  def forEachError(action: E -> ?): void
+
+  /** One value from either case: `ifOk(value)`, or `ifErr(error)`. */
+  def fold[U](ifErr: E -> U, ifOk: T -> U): U = if isOk() { ifOk.call(get()) } else { ifErr.call(getError()) }
+
+  /** An Err becomes `Ok(f(error))`; an Ok stays as it is. */
+  def recover(f: E -> T): Result[T, E] = if isOk() { this } else { ok(f.call(getError())) }
+
+  /** An Err becomes `f(error)`, a Result itself; an Ok stays as it is. */
+  def recoverWith(f: E -> Result[T, E]): Result[T, E] = if isOk() { this } else { f.call(getError()) }
+
+  /** The value, or the result of `supplier`, which runs only on an Err. */
+  def orElseGet(supplier: () -> T): T = if isOk() { get() } else { supplier.call() }
+
+  /** The value, or null on an Err. */
+  def orNull(): T = if isOk() { get() } else { null }
+
+  /** Whether this is Ok and the value satisfies `predicate`. */
+  def exists(predicate: T -> Boolean): Boolean {
+    if !isOk() { return false }
+    val hit = predicate.call(get())
+    return hit != null && hit
+  }
+
+  /** A list of the value, or an empty list on an Err. */
+  def toList(): List[T] {
+    val result = new ArrayList[T]()
+    if isOk() { result.add(get()) }
+    return result
+  }
+}

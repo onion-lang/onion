@@ -1,0 +1,172 @@
+module onion
+
+import {
+  java.util.ArrayList
+  java.util.Collections
+  java.util.List
+  java.util.NoSuchElementException
+}
+
+/**
+ * The result of reading external data: a value, or every reason it could not be read.
+ *
+ * Why this is not `Result[T, List[Defect]]`: because of `zip`. A Result short-circuits, so the
+ * first bad field hides the rest. A record with three malformed fields should report three
+ * defects in one pass, and that is a different composition law:
+ *
+ *   Ok(f)   zip Ok(x)   = Ok(f(x))
+ *   Bad(d1) zip Ok(_)   = Bad(d1)
+ *   Ok(_)   zip Bad(d2) = Bad(d2)
+ *   Bad(d1) zip Bad(d2) = Bad(d1 ++ d2)     <- the reason this type exists
+ *
+ * `bind` still short-circuits, because it must: the second computation may depend on the
+ * first's value. A shape derivation uses `zip`.
+ */
+sealed interface Outcome[T] {
+  /** A value that was read successfully. */
+  record Ok[T](value: T) conforms Outcome[T] {
+  public:
+    override def toString(): String = "Ok(value=" + value + ")"
+    def isOk(): Boolean = true
+    def get(): T = value
+    def defects(): List[Defect] = Collections::emptyList()
+  }
+
+  /**
+   * Every reason the value could not be read. Never empty, which its constructor checks; that is
+   * why it is a class and not a record.
+   */
+  final class Bad[T] conforms Outcome[T] {
+    val defects: List[Defect]
+  public:
+    def this(defects: List[Defect]) {
+      if defects == null || defects.isEmpty() {
+        throw new IllegalArgumentException("Outcome.Bad: defects must not be empty (use Outcome.ok(...) for success)")
+      }
+      this.defects = List::copyOf(defects)
+    }
+    def defects(): List[Defect] = this.defects
+    def isOk(): Boolean = false
+    def get(): T { throw new NoSuchElementException("Outcome.Bad.get(): " + describe()) }
+    override def equals(other: Object?): Boolean =
+      other is Outcome.Bad && defects.equals((other as Outcome.Bad[?]).defects())
+    override def hashCode(): Int = defects.hashCode()
+    override def toString(): String = "Bad(defects=" + defects + ")"
+  }
+
+  // ----- factories -----
+
+  /** The unit of do-notation: `do[Outcome] { x <- o; ... }`. */
+  static def successful[T](value: T): Outcome[T] = new Ok[T](value)
+
+  static def ok[T](value: T): Outcome[T] = new Ok[T](value)
+
+  static def bad[T](defect: Defect): Outcome[T] = new Bad[T](List::of(defect))
+
+  static def bad[T](defects: List[Defect]): Outcome[T] = new Bad[T](defects)
+
+  /** `value`, or `ifNull` when it is null: the usual shape of a read through Java. */
+  static def ofNullable[T](value: T, ifNull: Defect): Outcome[T] = if value == null { bad(ifNull) } else { ok(value) }
+
+  // ----- inspection -----
+
+  def isOk(): Boolean
+
+  def isBad(): Boolean = !isOk()
+
+  /** The value. Throws on a Bad: use `getOrElse` or `fold`. */
+  def get(): T
+
+  /** Every defect, empty when this is an Ok. */
+  def defects(): List[Defect]
+
+  def getOrElse(defaultValue: T): T = if isOk() { get() } else { defaultValue }
+
+  def orNull(): T = if isOk() { get() } else { null }
+
+  // ----- combinators -----
+
+  def map[U](f: T -> U): Outcome[U] = if isOk() { ok(f.call(get())) } else { (this as Object) as Outcome[U] }
+
+  def flatMap[U](f: T -> Outcome[U]): Outcome[U] = if isOk() { f.call(get()) } else { (this as Object) as Outcome[U] }
+
+  /** The bind of do-notation. It short-circuits; see `zip` to accumulate. */
+  def bind[U](f: T -> Outcome[U]): Outcome[U] = flatMap(f)
+
+  /**
+   * Combines two outcomes and accumulates the defects of both. Unlike `flatMap`, a failure on
+   * the left does not hide one on the right, so a record with three bad fields reports three
+   * defects rather than one, three times over.
+   */
+  def zip[U, R](other: Outcome[U], f: (T, U) -> R): Outcome[R] {
+    if isOk() && other.isOk() { return ok(f.call(get(), other.get())) }
+    val combined = new ArrayList[Defect](defects())
+    combined.addAll(other.defects())
+    return Outcome::bad(combined as List[Defect])
+  }
+
+  def orElse(other: Outcome[T]): Outcome[T] = if isOk() { this } else { other }
+
+  def fold[R](ifBad: List[Defect] -> R, ifOk: T -> R): R = if isOk() { ifOk.call(get()) } else { ifBad.call(defects()) }
+
+  /** Prefixes every defect's path, for reporting a nested read under its field. */
+  def under(prefix: String?): Outcome[T] {
+    if isOk() { return this }
+    val nested: List[Defect] = new ArrayList[Defect]()
+    foreach d in defects() { nested.add(d.under(prefix)) }
+    return Outcome::bad(nested)
+  }
+
+  /** Moves every defect to `line` of an enclosing text. */
+  def onLine(line: Int): Outcome[T] {
+    if isOk() { return this }
+    val moved: List[Defect] = new ArrayList[Defect]()
+    foreach d in defects() { moved.add(d.onLine(line)) }
+    return Outcome::bad(moved)
+  }
+
+  /** Discards the defects. Named so that discarding them is a deliberate act. */
+  def toOption(): Option[T] = if isOk() { Option::some(get()) } else { Option::none() }
+
+  def toResult(): Result[T, List[Defect]] = if isOk() { Result::ok(get()) } else { Result::err(defects()) }
+
+  /** One line per defect, or the value's own text when there is nothing wrong. */
+  def describe(): String {
+    if isOk() { return String::valueOf(get() as Object) }
+    val text = new StringBuilder()
+    foreach d in defects() {
+      if text.length() > 0 { text.append('\n') }
+      text.append(d.describe())
+    }
+    return text.toString()
+  }
+
+  // ----- collections -----
+
+  /**
+   * All values when every outcome succeeded, else every defect from all of them. Use it when a
+   * partial result is meaningless. When the good lines of a log are still worth having, use
+   * `values` and `defects`, which keep both.
+   */
+  static def all[T](outcomes: List[Outcome[T]]): Outcome[List[T]] {
+    val problems = defects(outcomes)
+    return if problems.isEmpty() { ok(values(outcomes)) } else { bad(problems) }
+  }
+
+  /** The values that were read, ignoring the ones that were not. */
+  static def values[T](outcomes: List[Outcome[T]]): List[T] {
+    val values = new ArrayList[T]()
+    foreach o in outcomes { if o.isOk() { values.add(o.get()) } }
+    return values
+  }
+
+  /**
+   * Every defect across the outcomes. With `values`, this lets a per-line read report 995 rows
+   * and the 5 lines it could not read, rather than dropping them.
+   */
+  static def defects[T](outcomes: List[Outcome[T]]): List[Defect] {
+    val problems = new ArrayList[Defect]()
+    foreach o in outcomes { problems.addAll(o.defects()) }
+    return problems
+  }
+}

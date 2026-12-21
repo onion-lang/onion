@@ -1,0 +1,44 @@
+module onion
+
+/**
+ * Where a value came from, in the text it was read out of: the runtime counterpart of the
+ * compiler's `onion.compiler.Location`. Every boundary failure that reports a position is
+ * built on this.
+ *
+ * `source` is free-form: a file path, a URL, `"<stdin>"` or `"<literal>"`, depending on where the
+ * text entered the program. `line` and `column` are 1-based. A `column` of `NO_COLUMN` means the
+ * position is known only to the line; a parser that reports lines but not columns must not
+ * invent one. `span` is how many characters the value occupies, at least 1.
+ */
+record Origin(source: String, line: Int, column: Int, span: Int) {
+public:
+  /** Column value meaning "known to the line only". */
+  static val NO_COLUMN: Int = 0
+
+  /** An origin at a line and column, spanning a single character. */
+  static def at(source: String, line: Int, column: Int): Origin = new Origin(source, line, column, 1)
+
+  /** An origin known only to the line: what a line-oriented parser can honestly report. */
+  static def atLine(source: String, line: Int): Origin = new Origin(source, line, NO_COLUMN, 1)
+
+  /** An origin covering `span` characters from `column`. */
+  static def spanning(source: String, line: Int, column: Int, span: Int): Origin =
+    new Origin(source, line, column, Math::max(1, span))
+
+  /** Whether a column is known, as opposed to only a line. */
+  def hasColumn(): Boolean = column > NO_COLUMN
+
+  /**
+   * The same position moved to `line` of an enclosing text. A document parsed line by line
+   * reports positions relative to each line; this lifts one back into the whole document.
+   */
+  def onLine(line: Int): Origin = new Origin(source, line, column, span)
+
+  /** The same position in a different source, keeping line, column and span. */
+  def inSource(source: String): Origin = new Origin(source, line, column, span)
+
+  /** `file:line:column`, or `file:line` when only the line is known. */
+  def describe(): String = if hasColumn() { source + ":" + line + ":" + column } else { source + ":" + line }
+
+  override def toString(): String = describe()
+}

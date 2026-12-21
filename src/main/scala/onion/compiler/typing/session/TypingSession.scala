@@ -1,35 +1,21 @@
 package onion.compiler.typing.session
 
-import scala.jdk.CollectionConverters.*
-
 import onion.compiler.{AST, CompilerConfig}
 import onion.compiler.typing.TypeParamScope
 
+trait UnitContexts:
+  def activate(unit: AST.CompilationUnit): TypingUnitContext
+  def currentContext: TypingUnitContext
+  def contextFor(unit: AST.CompilationUnit): TypingUnitContext
 
 final class TypingSession(
   val config: CompilerConfig,
   val global: TypingGlobalState,
   emptyTypeParams: TypeParamScope
-) {
-  // Identity-keyed: a structural key would hash the entire compilation unit.
-  private val unitContexts: scala.collection.mutable.Map[AST.CompilationUnit, TypingUnitContext] =
-    new java.util.IdentityHashMap[AST.CompilationUnit, TypingUnitContext]().asScala
-  private var activeContext: TypingUnitContext = null
+):
+  private val contexts = TypingSession.implementation.newInstance(emptyTypeParams).asInstanceOf[UnitContexts]
+  export contexts.{activate, currentContext, contextFor}
 
-  def activate(unit: AST.CompilationUnit): TypingUnitContext = {
-    val context = contextFor(unit)
-    context.currentDefinition = null
-    context.currentMapper = null
-    context.currentAccess = 0
-    context.currentTypeParams = emptyTypeParams
-    context.reportingSuppressed = 0
-    activeContext = context
-    context
-  }
-
-  def currentContext: TypingUnitContext =
-    activeContext
-
-  def contextFor(unit: AST.CompilationUnit): TypingUnitContext =
-    unitContexts.getOrElseUpdate(unit, TypingUnitContext.initial(unit, emptyTypeParams))
-}
+object TypingSession:
+  private lazy val implementation = SessionLoader.load("onion.compiler.typing.session.OnionUnitContexts")
+    .getConstructor(classOf[TypeParamScope])

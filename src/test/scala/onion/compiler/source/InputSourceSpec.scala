@@ -31,6 +31,29 @@ class InputSourceSpec extends AnyFunSpec with Matchers {
       }
     }
 
+    it("uses the configured charset on the file and reader paths") {
+      val path = Files.createTempFile("onion-source", ".on")
+      val encoding = java.nio.charset.StandardCharsets.UTF_16LE
+      try {
+        Files.writeString(path, "日本語", encoding)
+        val source = new FileInputSource(path.toString, encoding)
+        assert(source.readText() == "日本語")
+        val reader = source.openReader()
+        try assert(reader.read() == '日'.toInt)
+        finally reader.close()
+      } finally Files.deleteIfExists(path)
+    }
+
+    it("closes a reader that fails before reaching the end") {
+      var closed = false
+      val source = new ReaderSource(() => new java.io.Reader {
+        override def read(buf: Array[Char], offset: Int, size: Int): Int = throw new java.io.IOException("read")
+        override def close(): Unit = closed = true
+      }, "reader.on")
+      intercept[java.io.IOException](InputSourceAdapter.toInputSource(source).readText())
+      assert(closed)
+    }
+
     it("ReaderSource uses the reader factory for each open") {
       var opened = 0
       val source = new ReaderSource(

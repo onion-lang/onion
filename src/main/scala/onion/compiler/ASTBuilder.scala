@@ -121,6 +121,10 @@ trait ASTBuilder {
 }
 
 class DefaultASTBuilder extends ASTBuilder {
+  /** The Onion factory (`OnionAstFactory.on`); this class keeps the stand-in bodies. */
+  private val factory: ASTBuilder = AstFactory.create()
+  private def inOnion: ASTBuilder = if (factory == null || StandIns.forced) null else factory
+
   private val binaryOperators: Map[String, (Location, AST.Expression, AST.Expression) => AST.Expression] = Map(
     "+" -> ((location, lhs, rhs) => AST.Addition(location, lhs, rhs)),
     "-" -> ((location, lhs, rhs) => AST.Subtraction(location, lhs, rhs)),
@@ -159,10 +163,12 @@ class DefaultASTBuilder extends ASTBuilder {
     imports: AST.ImportClause,
     toplevels: List[AST.Toplevel]
   ): AST.CompilationUnit = {
+    if (inOnion != null) return inOnion.createCompilationUnit(location, sourceFile, module, imports, toplevels)
     AST.CompilationUnit(location, sourceFile, module, imports, toplevels)
   }
 
   def createModuleDeclaration(location: Location, name: String): AST.ModuleDeclaration = {
+    if (inOnion != null) return inOnion.createModuleDeclaration(location, name)
     AST.ModuleDeclaration(location, name)
   }
 
@@ -171,6 +177,7 @@ class DefaultASTBuilder extends ASTBuilder {
     mapping: List[(String, String)],
     staticImports: List[(String, String)]
   ): AST.ImportClause = {
+    if (inOnion != null) return inOnion.createImportClause(location, mapping, staticImports)
     AST.ImportClause(location, mapping, staticImports)
   }
 
@@ -184,6 +191,7 @@ class DefaultASTBuilder extends ASTBuilder {
     sections: List[AST.AccessSection],
     typeParameters: List[AST.TypeParameter] = Nil
   ): AST.ClassDeclaration = {
+    if (inOnion != null) return inOnion.createClassDeclaration(location, modifiers, name, superClass, interfaces, defaultSection, sections, typeParameters)
     AST.ClassDeclaration(location, modifiers, name, superClass, interfaces, defaultSection, sections, typeParameters)
   }
 
@@ -195,6 +203,7 @@ class DefaultASTBuilder extends ASTBuilder {
     methods: List[AST.MethodDeclaration],
     typeParameters: List[AST.TypeParameter] = Nil
   ): AST.InterfaceDeclaration = {
+    if (inOnion != null) return inOnion.createInterfaceDeclaration(location, modifiers, name, superTypes, methods, typeParameters)
     AST.InterfaceDeclaration(location, modifiers, name, superTypes, methods, typeParameters)
   }
 
@@ -205,6 +214,7 @@ class DefaultASTBuilder extends ASTBuilder {
     args: List[AST.Argument],
     typeParameters: List[AST.TypeParameter] = Nil
   ): AST.RecordDeclaration = {
+    if (inOnion != null) return inOnion.createRecordDeclaration(location, modifiers, name, args, typeParameters)
     AST.RecordDeclaration(location, modifiers, name, typeParameters, args)
   }
 
@@ -217,6 +227,7 @@ class DefaultASTBuilder extends ASTBuilder {
     body: AST.BlockExpression,
     typeParameters: List[AST.TypeParameter] = Nil
   ): AST.MethodDeclaration = {
+    if (inOnion != null) return inOnion.createMethodDeclaration(location, modifiers, name, args, returnType, body, typeParameters)
     AST.MethodDeclaration(location, modifiers, name, args, returnType, body, typeParameters)
   }
 
@@ -224,7 +235,10 @@ class DefaultASTBuilder extends ASTBuilder {
     location: Location,
     name: String,
     upperBound: Option[AST.TypeNode]
-  ): AST.TypeParameter = AST.TypeParameter(location, name, upperBound)
+  ): AST.TypeParameter = {
+    if (inOnion != null) return inOnion.createTypeParameter(location, name, upperBound)
+    AST.TypeParameter(location, name, upperBound)
+  }
 
   def createConstructorDeclaration(
     location: Location,
@@ -233,6 +247,7 @@ class DefaultASTBuilder extends ASTBuilder {
     params: List[AST.Expression],
     body: AST.BlockExpression
   ): AST.ConstructorDeclaration = {
+    if (inOnion != null) return inOnion.createConstructorDeclaration(location, modifiers, args, params, body)
     AST.ConstructorDeclaration(location, modifiers, args, params, body)
   }
 
@@ -243,6 +258,7 @@ class DefaultASTBuilder extends ASTBuilder {
     typeRef: AST.TypeNode,
     init: AST.Expression
   ): AST.FieldDeclaration = {
+    if (inOnion != null) return inOnion.createFieldDeclaration(location, modifiers, name, typeRef, init)
     AST.FieldDeclaration(location, modifiers, name, typeRef, init)
   }
 
@@ -250,6 +266,7 @@ class DefaultASTBuilder extends ASTBuilder {
     location: Location,
     statements: List[AST.BlockElement]
   ): AST.BlockExpression = {
+    if (inOnion != null) return inOnion.createBlockExpression(location, statements)
     AST.BlockExpression(location, statements)
   }
 
@@ -259,6 +276,7 @@ class DefaultASTBuilder extends ASTBuilder {
     lhs: AST.Expression,
     rhs: AST.Expression
   ): AST.Expression = {
+    if (inOnion != null) return inOnion.createBinaryExpression(location, operator, lhs, rhs)
     binaryOperators.get(operator) match {
       case Some(factory) => factory(location, lhs, rhs)
       case None => throw new IllegalArgumentException(s"Unknown binary operator: $operator")
@@ -270,6 +288,7 @@ class DefaultASTBuilder extends ASTBuilder {
     operator: String,
     operand: AST.Expression
   ): AST.Expression = {
+    if (inOnion != null) return inOnion.createUnaryExpression(location, operator, operand)
     unaryOperators.get(operator) match {
       case Some(factory) => factory(location, operand)
       case None => throw new IllegalArgumentException(s"Unknown unary operator: $operator")
@@ -277,6 +296,7 @@ class DefaultASTBuilder extends ASTBuilder {
   }
 
   def createLiteral(location: Location, value: Any): AST.Expression = {
+    if (inOnion != null) return inOnion.createLiteral(location, value)
     value match {
       case b: Boolean => AST.BooleanLiteral(location, b)
       case c: Char => AST.CharacterLiteral(location, c)
@@ -291,6 +311,7 @@ class DefaultASTBuilder extends ASTBuilder {
   }
 
   def createIdentifier(location: Location, name: String): AST.Id = {
+    if (inOnion != null) return inOnion.createIdentifier(location, name)
     AST.Id(location, name)
   }
 
@@ -299,6 +320,7 @@ class DefaultASTBuilder extends ASTBuilder {
     desc: AST.TypeDescriptor,
     isRelaxed: Boolean
   ): AST.TypeNode = {
+    if (inOnion != null) return inOnion.createTypeNode(location, desc, isRelaxed)
     AST.TypeNode(location, desc, isRelaxed)
   }
 
@@ -307,6 +329,7 @@ class DefaultASTBuilder extends ASTBuilder {
     name: String,
     typeRef: AST.TypeNode
   ): AST.Argument = {
+    if (inOnion != null) return inOnion.createArgument(location, name, typeRef)
     AST.Argument(location, name, typeRef)
   }
 
@@ -315,6 +338,7 @@ class DefaultASTBuilder extends ASTBuilder {
     modifiers: Int,
     members: List[AST.MemberDeclaration]
   ): AST.AccessSection = {
+    if (inOnion != null) return inOnion.createAccessSection(location, modifiers, members)
     AST.AccessSection(location, modifiers, members)
   }
 }

@@ -1,0 +1,191 @@
+module onion.compiler
+
+import {
+  java.io.IOException
+  java.lang.VirtualMachineError
+  java.util.List
+  onion.compiler.parser.JJOnionParser
+  onion.compiler.parser.ParseException
+  onion.compiler.parser.SyntaxHintRules
+}
+
+/**
+ * One source file parsed, in Onion, with its syntax errors rendered.
+ *
+ *   fast path    the handwritten parser; when it gives up, its recovery pass collects every
+ *                syntax error, resynchronizing at top-level declarations
+ *   JavaCC       `-Donion.parser.javacc=true`: the generated parser does both, as before
+ *   messages     an unterminated string, an unclosed `#{`, a literal out of range and EOF get
+ *                their own message; any other error names the token found and those expected,
+ *                plus a hint for a common foreign-syntax mistake
+ *
+ * A `#!` line at the very top is dropped, keeping line numbers (#262). It answers as `Parsing`
+ * does, the Scala code that stays as the stand-in for a compiler built without this class
+ * (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionSourceParsing conforms SourceFileParsing {
+  val host: ParsingHost
+
+  static def items1(a: Object): Object[] {
+    val xs = new Object[1]
+    xs[0] = a
+    return xs
+  }
+
+  /** The first line's content dropped when it is a `#!` line, its newline kept (#262). */
+  def stripShebang(text: String): String {
+    if !text.startsWith("#!") { return text }
+    val nl = text.indexOf("\n")
+    if nl < 0 { return "" }
+    return text.substring(nl)
+  }
+
+  def parseText(source: InputSource, sourceText: String, units: List[AST.CompilationUnit], problems: List[CompileError]): Unit {
+    val name = source.name()
+    if !host.forceJavaCC() && host.fastParserAvailable() {
+      val fast: AST.CompilationUnit? = host.tryFastParse(sourceText)
+      if fast != null {
+        units.add(host.named(fast as AST.CompilationUnit, name))
+        return
+      }
+      // The fast parser gave up: a second, recovery-mode pass collects every syntax error.
+      val parser = host.createFastParser(sourceText)
+      parser.enableErrorRecovery(host.maxErrorsPerFile())
+      val unit = host.named(parser.unit(), name)
+      if parser.hasErrors() {
+        foreach error in host.fastErrors(parser) {
+          val context = host.sourceContext(sourceText, error.line(), error.column())
+          val message = syntaxErrorMessage(error.found(), host.expectedKinds(error), context.context(), context.sourceLine(),
+            context.precedingText(), context.followingText(), host.allExpectedKinds(error))
+          problems.add(host.error(name, new Location(error.line(), error.column()), message))
+        }
+      } else {
+        // The first pass's give-up was spurious; keep the good parse.
+        units.add(unit)
+      }
+      return
+    }
+
+    // -Donion.parser.javacc=true: the all-JavaCC flow, kept as a kill-switch and an oracle.
+    val parser: JJOnionParser = host.javaccParser(sourceText)
+    parser.enableErrorRecovery(host.maxErrorsPerFile())
+    try {
+      val unit = host.named(parser.unit(), name)
+      if parser.hasErrors() {
+        collectParseErrors(parser, name, sourceText, problems)
+      } else {
+        units.add(unit)
+      }
+    } catch e: ParseException {
+      // The errors collected so far, then the one that stopped parsing.
+      if parser.hasErrors() { collectParseErrors(parser, name, sourceText, problems) }
+      addParseException(e, name, sourceText, problems)
+    }
+  }
+
+  def collectParseErrors(parser: JJOnionParser, fileName: String, sourceText: String, problems: List[CompileError]): Unit {
+    foreach error in parser.getCollectedErrors() {
+      val context = host.sourceContext(sourceText, error.line, error.column)
+      val message = syntaxErrorMessage(error.found, error.expected, context.context(), context.sourceLine(),
+        context.precedingText(), context.followingText(), error.expectedAll)
+      problems.add(host.error(fileName, new Location(error.line, error.column), message))
+    }
+  }
+
+  def addParseException(e: ParseException, fileName: String, sourceText: String, problems: List[CompileError]): Unit {
+    // A message-only exception (from splitting an interpolated string) carries no token.
+    if e.currentToken == null {
+      problems.add(host.error(fileName, new Location(1, 1), e.getMessage()))
+      return
+    }
+    val error = e.currentToken.next
+    val context = host.sourceContext(sourceText, error.beginLine, error.beginColumn)
+    val message = syntaxErrorMessage(error.image, host.expected(e), context.context(), context.sourceLine(),
+      context.precedingText(), context.followingText(), host.allExpected(e))
+    problems.add(host.error(fileName, new Location(error.beginLine, error.beginColumn), message))
+  }
+
+  /**
+   * The message for a syntax error at `found`. A lone quote can only be an unterminated string
+   * or character literal, and the parsers name their own errors with markers; EOF reports an
+   * unclosed block rather than a long list of expected tokens.
+   */
+  def syntaxErrorMessage(found: String?, expected: String, context: String, sourceLine: String, precedingText: String,
+                         followingText: String, expectedAll: String?): String {
+    if found == null { return host.message("error.parsing.unexpected_eof") }
+    val f = found as String
+    if f.isEmpty() { return host.message("error.parsing.unexpected_eof") }
+    var base = ""
+    if f == "\"" {
+      base = host.message("error.parsing.unterminated_string")
+    } else if f == "'" {
+      base = host.message("error.parsing.unterminated_char")
+    } else if f == host.unclosedInterpolationMarker() {
+      base = host.message("error.parsing.unclosed_interpolation")
+    } else if f == host.emptyInterpolationMarker() {
+      base = host.message("error.parsing.empty_interpolation") + " " + host.message("error.parsing.empty_interpolation_escape")
+    } else if f == host.emptyMultiLineInterpolationMarker() {
+      base = host.message("error.parsing.empty_interpolation")
+    } else if f == host.tooDeepInterpolationMarker() {
+      base = host.message("error.parsing.interpolation_too_deep", items1(host.maxInterpolationDepth()))
+    } else if f == host.invalidStringEscapeMarker() {
+      base = host.message("error.parsing.invalid_string_escape")
+    } else if f == host.intLiteralOutOfRangeMarker() {
+      base = host.message("error.parsing.int_literal_out_of_range")
+    } else if f == host.longLiteralOutOfRangeMarker() {
+      base = host.message("error.parsing.long_literal_out_of_range")
+    } else if f == host.byteLiteralOutOfRangeMarker() {
+      base = host.message("error.parsing.byte_literal_out_of_range")
+    } else if f == host.shortLiteralOutOfRangeMarker() {
+      base = host.message("error.parsing.short_literal_out_of_range")
+    } else {
+      val args = new Object[2]
+      args[0] = displayTokenImage(f)
+      args[1] = expected
+      base = host.message("error.parsing.syntax_error", args)
+    }
+    var hintExpected = expected
+    if expectedAll != null { hintExpected = expectedAll as String }
+    val hint = syntaxHint(f, hintExpected, context, sourceLine, precedingText, followingText)
+    if hint.isEmpty() { return base }
+    return base + " " + hint
+  }
+
+  /** The hint for a common foreign-syntax mistake (`if (x)`, `elif`, `switch`); "" for none. */
+  def syntaxHint(found: String, expected: String, context: String, sourceLine: String, precedingText: String, followingText: String): String {
+    val parts: List[String]? = SyntaxHintRules::classify(found, expected, context, sourceLine, precedingText, followingText)
+    if parts == null { return "" }
+    val ps = parts as List[String]
+    val key = ps.get(0)
+    if ps.size() == 1 { return host.message(key) }
+    val args = new Object[ps.size() - 1]
+    for var i: Int = 1; i < ps.size(); i++ { args[i - 1] = ps.get(i) }
+    return host.message(key, args)
+  }
+
+  /** Control characters and EOF made visible in a message. */
+  def displayTokenImage(image: String): String {
+    if image.isEmpty() { return "<EOF>" }
+    return image.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
+  }
+
+public:
+  def this(host: ParsingHost) {
+    this.host = host
+  }
+
+  def parseFile(source: InputSource, units: List[AST.CompilationUnit], problems: List[CompileError]): Unit {
+    try {
+      parseText(source, stripShebang(source.readText()), units, problems)
+    } catch e: IOException {
+      problems.add(host.readError(source.name()))
+    } catch e: Error {
+      if e is VirtualMachineError { throw e }
+      // The lexer throws an Error for invalid source (a truncated unicode escape): a parse
+      // error, not I0000.
+      var message = "invalid source"
+      if e.getMessage() != null { message = e.getMessage() }
+      problems.add(host.error(source.name(), new Location(1, 1), message))
+    }
+  }
+}

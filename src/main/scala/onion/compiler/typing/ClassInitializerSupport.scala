@@ -4,7 +4,9 @@ import onion.compiler.*
 import onion.compiler.TypedAST.*
 
 import scala.collection.mutable.Buffer
+import scala.jdk.CollectionConverters.*
 
+/** Field initializers. Written in Onion (`OnionTopLevel.on`, through [[ClassInitializers]]); these Scala bodies are its stand-in and must be changed with it. */
 private[compiler] final class ClassInitializerSupport(
   typing: Typing,
   typed: (AST.Expression, LocalContext, Type) => Option[Term],
@@ -30,7 +32,15 @@ private[compiler] final class ClassInitializerSupport(
       collectInitializer(node.modifiers, node.init, field, definition, instanceInitializers, staticInitializers)
     }
 
+  private def host = new ClassInitializerHost(typed, processAssignable)
+
   def injectInstanceInitializers(classDef: ClassDefinition, initializers: Seq[ActionStatement]): Unit = {
+    val inOnion = TopLevelParts.classInitializersInOnion
+    if inOnion != null then inOnion.injectInstanceInitializers(host, classDef, new java.util.ArrayList(initializers.asJava))
+    else standInInjectInstanceInitializers(classDef, initializers)
+  }
+
+  private def standInInjectInstanceInitializers(classDef: ClassDefinition, initializers: Seq[ActionStatement]): Unit = {
     if initializers.isEmpty then return
     classDef.constructors.foreach {
       // A constructor that delegates to a sibling via `: this(...)` must NOT run
@@ -60,6 +70,20 @@ private[compiler] final class ClassInitializerSupport(
   }
 
   private def collectInitializer(
+    modifiers: Int,
+    init: AST.Expression,
+    field: FieldDefinition,
+    definition: ClassDefinition,
+    instanceInitializers: Buffer[ActionStatement],
+    staticInitializers: Buffer[ActionStatement]
+  ): Unit = {
+    val inOnion = TopLevelParts.classInitializersInOnion
+    if inOnion != null then
+      inOnion.collectInitializer(host, modifiers, init, field, definition, instanceInitializers.asJava, staticInitializers.asJava)
+    else standInCollectInitializer(modifiers, init, field, definition, instanceInitializers, staticInitializers)
+  }
+
+  private def standInCollectInitializer(
     modifiers: Int,
     init: AST.Expression,
     field: FieldDefinition,

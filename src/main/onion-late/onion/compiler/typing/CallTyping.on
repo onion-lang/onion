@@ -14,6 +14,7 @@ final class CallTyping extends CallTypingContext {
   val ctx: BodyTypingContext
   val pass: TypingBody
   val host: BodyHost
+  val applicability: OnionApplicability
   val fallback: MethodCallFallbackSupport
   val retyping: ArgumentRetyping
   val arguments: OnionCallArguments
@@ -36,6 +37,7 @@ public:
     this.ctx = ctx
     this.pass = pass
     this.host = host
+    applicability = new OnionApplicability(state, this)
     fallback = new MethodCallFallbackSupport(state, this)
     retyping = new OnionArgumentRetyping(new RetypingHost(state, this))
     arguments = new OnionCallArguments(ctx, pass)
@@ -55,6 +57,7 @@ public:
       new OnionStaticImportCalls(this, ctx, null), new OnionCallableValues(new CallableHost(ctx, this))))
   }
 
+  def overloadRules(): Applicability = applicability
   def typing(): Typing = state
   def bodyContext(): BodyTypingContext = ctx
   def body(): TypingBody = pass

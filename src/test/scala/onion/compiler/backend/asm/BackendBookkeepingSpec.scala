@@ -1,5 +1,7 @@
 package onion.compiler.backend.asm
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.TypedAST
 import org.objectweb.asm.{ClassWriter, Label, Opcodes}
 import org.scalatest.funspec.AnyFunSpec

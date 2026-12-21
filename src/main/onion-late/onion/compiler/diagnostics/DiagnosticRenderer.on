@@ -1,6 +1,7 @@
 module onion.compiler.diagnostics
 
 import {
+  java.util.List
   java.io.PrintStream
   java.util.ArrayList
   onion.compiler.AST
@@ -8,51 +9,49 @@ import {
   onion.compiler.CompileWarning
   onion.compiler.TypedAST
   onion.compiler.toolbox.MessageBundle
-  scala.collection.immutable.Seq as SSeq
-  scala.jdk.javaapi.CollectionConverters
 }
 
 final class DiagnosticRenderer {
 public:
-  static def printErrors(errors: SSeq[CompileError]): Unit = printErrors(errors, scala.Console::err())
-  static def printErrors(errors: SSeq[CompileError], out: PrintStream): Unit {
+  static def printErrors(errors: List[CompileError]): Unit = printErrors(errors, System::err)
+  static def printErrors(errors: List[CompileError], out: PrintStream): Unit {
     if errors.isEmpty() { return }
-    foreach error in CollectionConverters::asJava(errors) { out.println(formatError(error)) }
+    foreach error in errors { out.println(formatError(error)) }
     out.println(MessageBundle::apply("error.count", JInteger::valueOf(errors.size())))
   }
 
-  static def printWarnings(warnings: SSeq[CompileWarning]): Unit = printWarnings(warnings, scala.Console::err())
-  static def printWarnings(warnings: SSeq[CompileWarning], out: PrintStream): Unit {
+  static def printWarnings(warnings: List[CompileWarning]): Unit = printWarnings(warnings, System::err)
+  static def printWarnings(warnings: List[CompileWarning], out: PrintStream): Unit {
     if warnings.isEmpty() { return }
-    foreach warning in CollectionConverters::asJava(warnings) { out.println(formatWarning(warning)) }
+    foreach warning in warnings { out.println(formatWarning(warning)) }
     out.println(warnings.size() + " warning(s)")
   }
 
-  static def printDiagnostics(bag: DiagnosticBag): Unit = printDiagnostics(bag, scala.Console::err())
+  static def printDiagnostics(bag: DiagnosticBag): Unit = printDiagnostics(bag, System::err)
   static def printDiagnostics(bag: DiagnosticBag, out: PrintStream): Unit {
     printWarnings(bag.warnings(), out)
     printErrors(bag.allErrors(), out)
   }
 
-  static def formatErrors(errors: SSeq[CompileError]): SSeq[String] {
+  static def formatErrors(errors: List[CompileError]): List[String] {
     val messages = new ArrayList[String]()
-    foreach error in CollectionConverters::asJava(errors) { messages.add(formatError(error)) }
-    return CollectionConverters::asScala(messages).toSeq()
+    foreach error in errors { messages.add(formatError(error)) }
+    return messages
   }
 
   static def formatError(error: CompileError): String = OnionDiagnosticText::formatError(error)
   static def formatWarning(warning: CompileWarning): String = OnionDiagnosticText::formatWarning(warning)
 
-  static def dumpAst(units: SSeq[AST.CompilationUnit]): Unit = dumpAst(units, System::err)
-  static def dumpAst(units: SSeq[AST.CompilationUnit], out: PrintStream): Unit { out.println(renderAst(units)) }
+  static def dumpAst(units: List[AST.CompilationUnit]): Unit = dumpAst(units, System::err)
+  static def dumpAst(units: List[AST.CompilationUnit], out: PrintStream): Unit { out.println(renderAst(units)) }
 
-  static def dumpTyped(classes: SSeq[TypedAST.ClassDefinition]): Unit = dumpTyped(classes, System::err)
-  static def dumpTyped(classes: SSeq[TypedAST.ClassDefinition], out: PrintStream): Unit { out.println(renderTyped(classes)) }
+  static def dumpTyped(classes: List[TypedAST.ClassDefinition]): Unit = dumpTyped(classes, System::err)
+  static def dumpTyped(classes: List[TypedAST.ClassDefinition], out: PrintStream): Unit { out.println(renderTyped(classes)) }
 
-  static def renderAst(units: SSeq[AST.CompilationUnit]): String {
+  static def renderAst(units: List[AST.CompilationUnit]): String {
     val text = new StringBuilder("[AST]")
     val separator = System::lineSeparator()
-    foreach unit in CollectionConverters::asJava(units) {
+    foreach unit in units {
       val source: String? = unit.sourceFile()
       text.append(separator).append("-- ").append(if source == null || source.isEmpty() { "<memory>" } else { source })
       text.append(separator).append(unit.toString())
@@ -60,9 +59,9 @@ public:
     return text.toString()
   }
 
-  static def renderTyped(classes: SSeq[TypedAST.ClassDefinition]): String {
+  static def renderTyped(classes: List[TypedAST.ClassDefinition]): String {
     val text = new StringBuilder("[Typed AST]")
-    foreach cls in CollectionConverters::asJava(classes) {
+    foreach cls in classes {
       text.append(System::lineSeparator()).append(OnionDiagnosticText::formatClass(cls))
     }
     return text.toString()

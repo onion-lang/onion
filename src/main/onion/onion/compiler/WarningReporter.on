@@ -1,12 +1,10 @@
 module onion.compiler
 
 import {
+  java.util.List
   java.util.ArrayList
   java.util.HashSet
   onion.compiler.toolbox.MessageBundle
-  scala.collection.immutable.Set as ScalaSet
-  scala.collection.immutable.Seq as ScalaSeq
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /**
@@ -19,13 +17,13 @@ import {
  */
 final class WarningReporter {
   val level: WarningLevel
-  val suppressed: ScalaSet[WarningCategory]?
+  val suppressed: java.util.Set[WarningCategory]?
   val kept: ArrayList[CompileWarning] = new ArrayList[CompileWarning]()
   val seen: HashSet[CompileWarning] = new HashSet[CompileWarning]()
   var currentFile: String = ""
 
 public:
-  def this(level: WarningLevel, suppressed: ScalaSet[WarningCategory]?) {
+  def this(level: WarningLevel, suppressed: java.util.Set[WarningCategory]?) {
     this.level = level
     this.suppressed = suppressed
   }
@@ -39,7 +37,7 @@ public:
   def hasWarnings(): Boolean = !kept.isEmpty()
   def warningCount(): Int = kept.size()
   def treatAsErrors(): Boolean = level == WarningLevel::Error
-  def getWarnings(): ScalaSeq[CompileWarning] = CollectionConverters::asScala(kept).toList()
+  def getWarnings(): List[CompileWarning] = List::copyOf(kept)
   def printWarnings(): void {
     foreach w in kept { System::err.println(w.formatted()) }
     if hasWarnings() { System::err.println("" + kept.size() + " warning(s)") }
@@ -52,7 +50,7 @@ public:
   def setSourceFile(file: String): void { currentFile = file }
 
   def report(category: WarningCategory, location: Location?, message: String, source: String?): void {
-    if level == WarningLevel::Off || (suppressed != null && (suppressed as ScalaSet[WarningCategory]).contains(category)) { return }
+    if level == WarningLevel::Off || (suppressed != null && (suppressed as java.util.Set[WarningCategory]).contains(category)) { return }
     val file: String = if source != null { source as String } else { currentFile }
     val warning = new CompileWarning(file, location, category, message)
     if seen.add(warning) { kept.add(warning) }

@@ -1,18 +1,17 @@
 module onion.compiler.backend
 
 import {
+  java.util.List
   onion.compiler.CompiledClass
   onion.compiler.CompilerConfig
   onion.compiler.TypedAST
   onion.compiler.backend.asm.OnionCodeGeneration
   onion.compiler.pipeline.CompilerPhase
   onion.compiler.pipeline.PhaseContext
-  scala.collection.immutable.Seq as SSeq
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /** Phase 6: typed classes to JVM class files (`OnionCodeGeneration`). */
-final class BytecodeGenerationPhase conforms CompilerPhase[SSeq[TypedAST.ClassDefinition], SSeq[CompiledClass]] {
+final class BytecodeGenerationPhase conforms CompilerPhase[List[TypedAST.ClassDefinition], List[CompiledClass]] {
   val config: CompilerConfig
 
 public:
@@ -22,11 +21,11 @@ public:
 
   def name(): String = "BytecodeGeneration"
 
-  def run(input: SSeq[TypedAST.ClassDefinition], ctx: PhaseContext): SSeq[CompiledClass] {
+  def run(input: List[TypedAST.ClassDefinition], ctx: PhaseContext): List[CompiledClass] {
     val classes = new TypedAST.ClassDefinition[input.size()]
     val it = input.iterator()
     for var i: Int = 0; i < classes.length; i++ { classes[i] = it.next() }
     val generated = new OnionCodeGeneration(config).generate(classes)
-    return CollectionConverters::asScala(java.util.Arrays::asList(generated)).toList()
+    return List::copyOf(java.util.Arrays::asList(generated))
   }
 }

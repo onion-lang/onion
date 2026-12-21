@@ -1,5 +1,7 @@
 package onion.compiler
 
+import onion.compiler.CompilerTestApi.*
+
 import org.scalatest.funspec.AnyFunSpec
 import scala.jdk.CollectionConverters.*
 
@@ -31,7 +33,7 @@ class DeriveMarkersConsistencySpec extends AnyFunSpec {
         |}
         |""".stripMargin
     val msgs = new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-      case CompilationOutcome.Failure(errors) => errors.map(_.message).mkString("\n")
+      case CompileFailed(errors) => errors.map(_.message).mkString("\n")
       case _ => ""
     }
     DeriveMarkers.all.asScala.foreach { marker =>

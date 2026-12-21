@@ -48,13 +48,13 @@ class ClassTablesSpec extends AnyFunSuite:
       assert(table.values().asScala.toList == groups.values.toList.flatten)
 
   test("shared classes and their arrays have a single identity across compilations"):
-    val first = new ClassTable("", Some(ClassTable.shared))
-    val second = new ClassTable("", Some(ClassTable.shared))
+    val first = new ClassTable("", ClassTable.shared)
+    val second = new ClassTable("", ClassTable.shared)
     val text = first.loadRequired("java.lang.String")
     assert(second.loadRequired("java.lang.String") eq text)
     assert(first.loadArray(text, 1) eq second.loadArray(text, 1))
     assert(first.loadDottedOrNull("java.util.Map.Entry") eq first.loadRequired("java.util.Map$Entry"))
-    assert(first.load("java.lang.DoesNotExist").isEmpty)
+    assert(first.loadOrNull("java.lang.DoesNotExist") == null)
     assert(first.loadOrNull("java.lang.DoesNotExist") == null)
 
   test("a compiler source under onion.* cannot seed the next run's shared array cache"):

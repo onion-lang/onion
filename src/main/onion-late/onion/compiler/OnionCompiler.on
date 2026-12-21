@@ -9,8 +9,6 @@ import {
   onion.compiler.pipeline.CompilationResult
   onion.compiler.pipeline.PipelineRunner
   onion.compiler.source.InputSourceAdapter
-  scala.collection.immutable.Seq as SSeq
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /** Compile files or in-memory sources, with a fresh set of phases for every request. */
@@ -25,7 +23,7 @@ class OnionCompiler {
     }
   }
 
-  static def checked(result: CompilationResult): SSeq[CompiledClass] {
+  static def checked(result: CompilationResult): List[CompiledClass] {
     if result.hasErrors() { throw new CompilationException(result.allErrors()) }
     return result.classes()
   }
@@ -35,7 +33,7 @@ public:
   def config(): CompilerConfig = settings
 
   def compile(fileNames: String[]): CompilationOutcome = compileDetailed(fileNames).toOutcome()
-  def compile(sources: SSeq[InputSource]): CompilationOutcome = compileDetailed(sources).toOutcome()
+  def compile(sources: List[InputSource]): CompilationOutcome = compileDetailed(sources).toOutcome()
 
   def compileDetailed(fileNames: String[]): CompilationResult {
     val charset = sourceCharset()
@@ -45,13 +43,13 @@ public:
   }
 
   def compileSources(sources: List[InputSource]): CompilationResult =
-    compileDetailed(CollectionConverters::asScala(sources).toSeq())
+    compileDetailed(sources)
 
-  def compileDetailed(sources: SSeq[InputSource]): CompilationResult {
+  def compileDetailed(sources: List[InputSource]): CompilationResult {
     val request = new CompilationRequest(InputSourceAdapter::fromInputSources(sources), settings)
     return new PipelineRunner(PipelineRunner::defaultPhases(settings)).run(request)
   }
 
-  def compileOrThrow(fileNames: String[]): SSeq[CompiledClass] = checked(compileDetailed(fileNames))
-  def compileOrThrow(sources: SSeq[InputSource]): SSeq[CompiledClass] = checked(compileDetailed(sources))
+  def compileOrThrow(fileNames: String[]): List[CompiledClass] = checked(compileDetailed(fileNames))
+  def compileOrThrow(sources: List[InputSource]): List[CompiledClass] = checked(compileDetailed(sources))
 }

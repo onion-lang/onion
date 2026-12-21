@@ -130,7 +130,7 @@ object MethodCallGlue {
       case a => List(a.location)
     }.toSet
     typing.reporter_.dropProblemsSince(start, e => {
-      e.errorCode.exists {
+      Option(e.errorCodeOrNull).exists {
         case "E0005" => e.location == callLocation
         case "E0000" | "E0006" => e.location == callLocation || argLocations.contains(e.location)
         case _ => false

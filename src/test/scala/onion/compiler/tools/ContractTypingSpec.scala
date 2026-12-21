@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import java.io.StringReader
 import onion.compiler.{CompilationOutcome, CompileError, CompilerConfig, ContractMode, OnionCompiler, StreamInputSource}
 import org.scalatest.funspec.AnyFunSpec
@@ -14,7 +16,7 @@ class ContractTypingSpec extends AnyFunSpec {
   private def compile(source: String, mode: ContractMode): Seq[CompileError] = {
     val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10).withRunContracts(false).withContracts(mode)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(source), "C.on"))) match {
-      case CompilationOutcome.Failure(errs) => errs
+      case CompileFailed(errs) => errs
       case _                                => Nil
     }
   }

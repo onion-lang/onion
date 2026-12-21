@@ -1,6 +1,7 @@
 module onion.compiler.pipeline
 
 import {
+  java.util.List
   java.util.ArrayList
   onion.compiler.AST
   onion.compiler.CompileError
@@ -8,9 +9,6 @@ import {
   onion.compiler.CompilerConfig
   onion.compiler.TypedAST
   onion.compiler.diagnostics.DiagnosticBag
-  scala.Option as SOption
-  scala.collection.immutable.Seq as SSeq
-  scala.jdk.javaapi.CollectionConverters
 }
 
 interface CompilerPhase[I, O] {
@@ -19,18 +17,18 @@ interface CompilerPhase[I, O] {
 }
 
 /** Snapshots of the intermediate trees, available even if a later phase fails. */
-record DebugArtifacts(parsedUnits: SOption[SSeq[AST.CompilationUnit]], rewrittenUnits: SOption[SSeq[AST.CompilationUnit]],
-                      typedClasses: SOption[SSeq[TypedAST.ClassDefinition]], typedBindings: SOption[java.util.Map[AST.Node, TypedAST.Node]])
+record DebugArtifacts(parsedUnitsOrNull: List[AST.CompilationUnit]?, rewrittenUnitsOrNull: List[AST.CompilationUnit]?,
+                      typedClassesOrNull: List[TypedAST.ClassDefinition]?, typedBindingsOrNull: java.util.Map[AST.Node, TypedAST.Node]?)
 
 /** Diagnostics, timings and intermediate results owned by a single compilation. */
 final class PhaseContext {
   val settings: CompilerConfig
   var current: DiagnosticBag = DiagnosticBag::empty()
   val measurements: ArrayList[PhaseTiming] = new ArrayList[PhaseTiming]()
-  var parsed: SOption[SSeq[AST.CompilationUnit]] = SOption::empty()
-  var rewritten: SOption[SSeq[AST.CompilationUnit]] = SOption::empty()
-  var typed: SOption[SSeq[TypedAST.ClassDefinition]] = SOption::empty()
-  var bindings: SOption[java.util.Map[AST.Node, TypedAST.Node]] = SOption::empty()
+  var parsed: List[AST.CompilationUnit]? = null
+  var rewritten: List[AST.CompilationUnit]? = null
+  var typed: List[TypedAST.ClassDefinition]? = null
+  var bindings: java.util.Map[AST.Node, TypedAST.Node]? = null
 
 public:
   def this(config: CompilerConfig) { this.settings = config }
@@ -39,19 +37,19 @@ public:
   def debugArtifacts(): DebugArtifacts = new DebugArtifacts(parsed, rewritten, typed, bindings)
 
   def addTiming(timing: PhaseTiming): void { measurements.add(timing) }
-  def timings(): SSeq[PhaseTiming] = CollectionConverters::asScala(measurements).toList()
-  def addErrors(errors: SSeq[CompileError]): void { current = current.addErrors(errors) }
-  def addWarnings(warnings: SSeq[CompileWarning]): void { current = current.addWarnings(warnings) }
-  def addInternals(errors: SSeq[CompileError]): void { current = current.addInternals(errors) }
+  def timings(): List[PhaseTiming] = List::copyOf(measurements)
+  def addErrors(errors: List[CompileError]): void { current = current.addErrors(errors) }
+  def addWarnings(warnings: List[CompileWarning]): void { current = current.addWarnings(warnings) }
+  def addInternals(errors: List[CompileError]): void { current = current.addInternals(errors) }
 
-  def rewrittenUnits(): SSeq[AST.CompilationUnit]? = if rewritten.isDefined() { rewritten.get() } else { null }
-  def typedClasses(): SSeq[TypedAST.ClassDefinition] {
-    if typed.isDefined() { return typed.get() }
-    return CollectionConverters::asScala(new ArrayList[TypedAST.ClassDefinition]()).toList()
+  def rewrittenUnits(): List[AST.CompilationUnit]? = rewritten
+  def typedClasses(): List[TypedAST.ClassDefinition] {
+    if typed != null { return typed!! }
+    return new ArrayList[TypedAST.ClassDefinition]()
   }
 
-  def setParsedUnits(units: SSeq[AST.CompilationUnit]): void { parsed = new scala.Some(units) }
-  def setRewrittenUnits(units: SSeq[AST.CompilationUnit]): void { rewritten = new scala.Some(units) }
-  def setTypedClasses(classes: SSeq[TypedAST.ClassDefinition]): void { typed = new scala.Some(classes) }
-  def setTypedBindings(nodes: java.util.Map[AST.Node, TypedAST.Node]): void { bindings = new scala.Some(nodes) }
+  def setParsedUnits(units: List[AST.CompilationUnit]): void { parsed = units }
+  def setRewrittenUnits(units: List[AST.CompilationUnit]): void { rewritten = units }
+  def setTypedClasses(classes: List[TypedAST.ClassDefinition]): void { typed = classes }
+  def setTypedBindings(nodes: java.util.Map[AST.Node, TypedAST.Node]): void { bindings = nodes }
 }

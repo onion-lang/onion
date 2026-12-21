@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{CompilerConfig, OnionCompiler, StreamInputSource, WarningLevel}
 import onion.compiler.pipeline.CompilationResult
 import org.scalatest.funspec.AnyFunSpec

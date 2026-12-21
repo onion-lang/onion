@@ -1,5 +1,7 @@
 package onion.compiler.diagnostics
 
+import onion.compiler.CompilerTestApi.*
+
 import org.scalatest.funspec.AnyFunSpec
 
 import java.util.{Locale, ResourceBundle}

@@ -8,7 +8,6 @@ import {
   onion.compiler.Modifier
   onion.compiler.TypedAST
   onion.compiler.toolbox.Systems
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /**
@@ -159,7 +158,7 @@ public:
   static def formatError(error: CompileError): String {
     val location: Location? = error.location()
     val sourceFile: String? = error.sourceFile()
-    val prefix = codePrefix(if error.code().isDefined() { error.code().get() } else { null })
+    val prefix = codePrefix(error.codeOrNull())
     if sourceFile == null || (sourceFile as String).isEmpty() { return prefix + error.message() }
     val file = sourceFile as String
     val lineNumber = if location == null { 0 } else { (location as Location).line() }
@@ -187,7 +186,7 @@ public:
   static def formatWarning(warning: CompileWarning): String {
     val location: Location? = warning.location()
     val where = if location == null { "?" } else { "" + (location as Location).line() + ":" + (location as Location).column() }
-    return codePrefix(if warning.code().isDefined() { warning.code().get() } else { null }) + warning.sourceFile() + ":" + where + ": warning: " + warning.message()
+    return codePrefix(warning.codeOrNull()) + warning.sourceFile() + ":" + where + ": warning: " + warning.message()
   }
 
   static def formatClass(cls: TypedAST.ClassDefinition): String {

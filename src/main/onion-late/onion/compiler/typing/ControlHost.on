@@ -22,7 +22,7 @@ public:
     val items = new Object[2]
     items[0] = left
     items[1] = right
-    context.report(SemanticError::valueOf("INCOMPATIBLE_TYPE"), node, ScalaInterop::varargs(items))
+    context.report(SemanticError::valueOf("INCOMPATIBLE_TYPE"), node, items)
   }
 }
 
@@ -49,8 +49,8 @@ public:
   // Allow flow narrowing only for script variables that deferred code cannot reassign.
   def fieldFlowNarrowed(name: String): TypedAST.Type {
     val top = bodyContext.topLevelClass()
-    if top.isEmpty() { return CallParts::noType() }
-    val field: TypedAST.FieldRef? = top.get().field(name)
+    if top == null { return CallParts::noType() }
+    val field: TypedAST.FieldRef? = top.field(name)
     if field == null || Modifier::isFinal(field.modifier()) || !Modifier::isStatic(field.modifier()) ||
         bodyContext.deferredAssignedNames().contains(name) { return CallParts::noType() }
     val tp = field.`type`()
@@ -64,11 +64,11 @@ public:
   def processAssignable(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
     body.processAssignable(node, expected, term, false)
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    bodyContext.report(error, node, ScalaInterop::varargs(items))
+    bodyContext.report(error, node, items)
   def rootClass(): TypedAST.ClassType =
     bodyContext.rootClass()
   def inScope(context: LocalContext, typeIt: java.util.function.Supplier[TypedAST.Term]): TypedAST.Term =
-    context.openScope(ScalaInterop::byName(typeIt)) as TypedAST.Term
+    context.openScope(typeIt) as TypedAST.Term
   def isDeclaration(element: AST.BlockElement): Boolean =
     element is AST.LocalVariableDeclaration || element is AST.DestructuringDeclaration
   def extractNarrowing(condition: AST.Expression, context: LocalContext): TypeNarrowingAnalysis.NarrowingInfo =

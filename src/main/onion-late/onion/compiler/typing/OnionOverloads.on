@@ -10,7 +10,7 @@ import {
   onion.compiler.ClassTable
   onion.compiler.TypedAST
   scala.collection.immutable.Map as Subst
-  scala.collection.immutable.Set as Names
+  java.util.Set as Names
 }
 
 /**
@@ -26,7 +26,7 @@ import {
  * It orders two methods by which is the more specific, so it sorts the applicable ones.
  */
 final class OverloadCheck conforms Comparator[TypedAST.Method] {
-  val views: Subst[TypedAST.ClassType, TypedAST.AppliedClassType]
+  val views: java.util.Map[TypedAST.ClassType, TypedAST.AppliedClassType]
   val params: TypedAST.Term[]
   val table: ClassTable
 
@@ -337,7 +337,7 @@ final class OverloadCheck conforms Comparator[TypedAST.Method] {
   }
 
 public:
-  def this(views: Subst[TypedAST.ClassType, TypedAST.AppliedClassType], params: TypedAST.Term[], table: ClassTable) {
+  def this(views: java.util.Map[TypedAST.ClassType, TypedAST.AppliedClassType], params: TypedAST.Term[], table: ClassTable) {
     this.views = views
     this.params = params
     this.table = table
@@ -517,7 +517,7 @@ public:
 
   /** The methods among `all` the call means: none, the one, or the ones that tie. */
   def choose(all: TypedAST.Method[], params: TypedAST.Term[],
-             views: Subst[TypedAST.ClassType, TypedAST.AppliedClassType], table: ClassTable): TypedAST.Method[] {
+             views: java.util.Map[TypedAST.ClassType, TypedAST.AppliedClassType], table: ClassTable): TypedAST.Method[] {
     val check = new OverloadCheck(views, params, table)
     // Java never narrows an int literal while resolving a call, so `println(75)` is
     // println(int). Narrowing (`takesByte(100)`) only rescues a call nothing else accepts.

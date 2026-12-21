@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{OnionCompiler, CompilerConfig, StreamInputSource, CompilationOutcome}
 import onion.tools.Shell
 import java.io.StringReader
@@ -14,7 +16,7 @@ class SealedExhaustivenessSpec extends AbstractShellSpec {
     val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
     val inputs = Seq(new StreamInputSource(() => new StringReader(program), "SealedExhaustiveness.on"))
     new OnionCompiler(config).compile(inputs) match {
-      case CompilationOutcome.Failure(errs) => errs.map(_.errorCode)
+      case CompileFailed(errs) => errs.map(_.errorCode)
       case _ => Seq.empty
     }
   }

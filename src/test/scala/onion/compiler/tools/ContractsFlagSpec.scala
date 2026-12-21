@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{CompilerConfig, ContractMode}
 import onion.tools.OnionOptions as CompilerOptions
 import onion.tools.option.{CommandLineParam, NoValuedParam, ValuedParam}

@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{CompilationOutcome, CompilerConfig, OnionCompiler, StreamInputSource}
 import onion.tools.Shell
 
@@ -35,7 +37,7 @@ class LiteralTypeVariableSlotSpec extends AbstractShellSpec {
     val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
     val inputs = Seq(new StreamInputSource(() => new StringReader(source), "S.on"))
     new OnionCompiler(config).compile(inputs) match {
-      case CompilationOutcome.Failure(errs) => errs.map(_.errorCode)
+      case CompileFailed(errs) => errs.map(_.errorCode)
       case _                                => Seq.empty
     }
   }

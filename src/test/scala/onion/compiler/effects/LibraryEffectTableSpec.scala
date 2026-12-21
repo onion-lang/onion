@@ -1,5 +1,7 @@
 package onion.compiler.effects
 
+import onion.compiler.CompilerTestApi.*
+
 import scala.jdk.CollectionConverters.*
 import scala.jdk.OptionConverters.*
 import java.io.{ByteArrayOutputStream, PrintStream, StringReader}

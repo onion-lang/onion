@@ -1,6 +1,7 @@
 module onion.compiler.verification
 
 import {
+  java.util.List
   java.util.ArrayList
   java.util.HashMap
   java.util.LinkedHashSet
@@ -22,8 +23,6 @@ import {
   onion.compiler.pipeline.PhaseContext
   onion.compiler.toolbox.MessageBundle
   onion.compiler.typing.HistoryWritePass
-  scala.collection.immutable.Seq as ScalaSeq
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /**
@@ -39,7 +38,7 @@ import {
  * Only code whose effects stay inside the program is run, and only for as long as the build
  * waits (#2601); the rest gets W0023 saying why.
  */
-final class OnionContractChecksPhase conforms CompilerPhase[ScalaSeq[CompiledClass], ScalaSeq[CompiledClass]] {
+final class OnionContractChecksPhase conforms CompilerPhase[List[CompiledClass], List[CompiledClass]] {
   val config: CompilerConfig
 
 public:
@@ -49,7 +48,7 @@ public:
 
   def name(): String = "ContractChecks"
 
-  def run(classes: ScalaSeq[CompiledClass], ctx: PhaseContext): ScalaSeq[CompiledClass] {
+  def run(classes: List[CompiledClass], ctx: PhaseContext): List[CompiledClass] {
     new HistoryReplays(config).run(classes, ctx)
     new ClosedPredicates(config).run(classes, ctx)
     new ShapeRoundTrips(config).run(classes, ctx)
@@ -111,13 +110,13 @@ public:
   }
 
   /** A class loader over the classpath and the classes just compiled. */
-  static def loaderFor(config: CompilerConfig, classes: ScalaSeq[CompiledClass]): OnionClassLoader =
-    new OnionClassLoader(OnionClassLoader::class.getClassLoader(), CollectionConverters::asJava(config.classPath()), CollectionConverters::asJava(classes))
+  static def loaderFor(config: CompilerConfig, classes: List[CompiledClass]): OnionClassLoader =
+    new OnionClassLoader(OnionClassLoader::class.getClassLoader(), config.classPath(), classes)
 
   /** Adds what `--warn off` and `--Wno` leave of `warnings`, then fails with `errors`, if any. */
   static def report(config: CompilerConfig, ctx: PhaseContext, warnings: List[CompileWarning], errors: List[CompileError]): void {
     ctx.addWarnings(VerificationGlue::shown(config, warnings))
-    if errors.size() > 0 { throw new CompilationException(CollectionConverters::asScala(errors).toSeq()) }
+    if errors.size() > 0 { throw new CompilationException(errors) }
   }
 
   /** `console, read`: the effects a W0023 names, in a fixed order. */
@@ -184,7 +183,7 @@ public:
  */
 final class OnionBuildRun {
   val config: CompilerConfig
-  val typedSeq: ScalaSeq[TypedAST.ClassDefinition]
+  val typedSeq: List[TypedAST.ClassDefinition]
   val typed: List[TypedAST.ClassDefinition]
   val byName: HashMap[String, TypedAST.ClassDefinition]
   var inferred: UnitEffects?
@@ -323,10 +322,10 @@ final class OnionBuildRun {
   }
 
 public:
-  def this(config: CompilerConfig, typed: ScalaSeq[TypedAST.ClassDefinition]) {
+  def this(config: CompilerConfig, typed: List[TypedAST.ClassDefinition]) {
     this.config = config
     this.typedSeq = typed
-    this.typed = CollectionConverters::asJava(typed)
+    this.typed = typed
     this.byName = new HashMap[String, TypedAST.ClassDefinition]()
     foreach cd in this.typed { this.byName.put(nameOf(cd), cd) }
     this.inferred = null
@@ -472,13 +471,13 @@ public:
     this.config = config
   }
 
-  def run(classes: ScalaSeq[CompiledClass], ctx: PhaseContext): void {
+  def run(classes: List[CompiledClass], ctx: PhaseContext): void {
     if !ContractRuns::checking(config) { return }
-    val units: ScalaSeq[AST.CompilationUnit]? = ctx.rewrittenUnits()
+    val units: List[AST.CompilationUnit]? = ctx.rewrittenUnits()
     if units == null { return }
     val running = new OnionBuildRunning()
     val candidates = new ArrayList[PredicateCandidate]()
-    foreach u in CollectionConverters::asJava(units as ScalaSeq[AST.CompilationUnit]) { candidates.addAll(running.candidates(u)) }
+    foreach u in units as List[AST.CompilationUnit] { candidates.addAll(running.candidates(u)) }
     if candidates.size() == 0 { return }
 
     val loader = ContractRuns::loaderFor(config, classes)
@@ -489,7 +488,7 @@ public:
     val warnings = new ArrayList[CompileWarning]()
     val build = new OnionBuildRun(config, ctx.typedClasses())
     val names = new ArrayList[String]()
-    foreach cc in CollectionConverters::asJava(classes) { names.add(cc.className()) }
+    foreach cc in classes { names.add(cc.className()) }
     val notRun = ContractRuns::category("PredicateNotRun")
     try {
       foreach c in candidates {
@@ -576,14 +575,14 @@ public:
     this.config = config
   }
 
-  def run(classes: ScalaSeq[CompiledClass], ctx: PhaseContext): void {
+  def run(classes: List[CompiledClass], ctx: PhaseContext): void {
     // `runtime` is `check` plus guards, so it replays the same counterexamples (#3614, RFC #3630).
     val mode = config.contracts()
     if (mode != ContractMode::valueOf("Check") && mode != ContractMode::valueOf("Runtime")) || !config.runContracts() { return }
-    val units: ScalaSeq[AST.CompilationUnit]? = ctx.rewrittenUnits()
+    val units: List[AST.CompilationUnit]? = ctx.rewrittenUnits()
     if units == null { return }
-    val analysis = VerificationGlue::historyAnalysis(config, ctx.debugArtifacts().typedBindings())
-    val repros = analysis.counterexamples(CollectionConverters::asJava(units as ScalaSeq[AST.CompilationUnit]))
+    val analysis = VerificationGlue::historyAnalysis(config, ctx.debugArtifacts().typedBindingsOrNull())
+    val repros = analysis.counterexamples(units as List[AST.CompilationUnit])
     // A proved history prints nothing by default; --verbose lists what the solver proved.
     if config.verbose() {
       foreach p in analysis.proved() { System::err.println("[history] proved: " + p) }
@@ -757,7 +756,7 @@ public:
     this.entry = VerificationGlue::shapeEntry()
   }
 
-  def run(classes: ScalaSeq[CompiledClass], ctx: PhaseContext): void {
+  def run(classes: List[CompiledClass], ctx: PhaseContext): void {
     if !ContractRuns::checking(config) { return }
     val loader = ContractRuns::loaderFor(config, classes)
     val thread = Thread::currentThread()
@@ -768,7 +767,7 @@ public:
     val build = new OnionBuildRun(config, ctx.typedClasses())
     val running = new OnionBuildRunning()
     try {
-      foreach cc in CollectionConverters::asJava(classes) {
+      foreach cc in classes {
         var clazz: Class[Object]? = null
         try {
           clazz = Class::forName(cc.className(), false, loader) as Class[Object]

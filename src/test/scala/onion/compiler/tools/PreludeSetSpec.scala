@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{CompilerConfig, OnionCompiler, StreamInputSource, CompilationOutcome}
 import onion.compiler.exceptions.ScriptException
 import onion.tools.Shell
@@ -23,7 +25,7 @@ class PreludeSetSpec extends AbstractShellSpec {
 
   private def errorCodes(code: String): Seq[String] =
     new OnionCompiler(newConfig).compile(Seq(new StreamInputSource(() => new StringReader(code), "Test.on"))) match {
-      case CompilationOutcome.Failure(errors) => errors.flatMap(_.errorCode)
+      case CompileFailed(errors) => errors.flatMap(_.errorCode)
       case _ => Seq()
     }
 

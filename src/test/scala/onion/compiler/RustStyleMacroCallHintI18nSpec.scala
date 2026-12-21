@@ -1,5 +1,7 @@
 package onion.compiler
 
+import onion.compiler.CompilerTestApi.*
+
 import org.scalatest.diagrams.Diagrams
 import org.scalatest.funspec.AnyFunSpec
 
@@ -39,7 +41,7 @@ class RustStyleMacroCallHintI18nSpec extends AnyFunSpec with Diagrams {
         |}
         |""".stripMargin
     val msgs = new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-      case CompilationOutcome.Failure(errors) => errors.map(_.message).mkString("\n")
+      case CompileFailed(errors) => errors.map(_.message).mkString("\n")
       case _ => ""
     }
     // The substituted macro name is a literal argument, identical in both
@@ -61,7 +63,7 @@ class RustStyleMacroCallHintI18nSpec extends AnyFunSpec with Diagrams {
         |}
         |""".stripMargin
     val msgs = new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-      case CompilationOutcome.Failure(errors) => errors.map(_.message).mkString("\n")
+      case CompileFailed(errors) => errors.map(_.message).mkString("\n")
       case _ => ""
     }
     assert(msgs.contains("assert_eq(...)"), s"expected the hint's `assert_eq(...)` rewrite, got: $msgs")

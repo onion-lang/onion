@@ -1101,7 +1101,7 @@ public:
   def rootClass(): TypedAST.ClassType = typing.rootClass()
   def report(error: SemanticError, node: AST.Node, items: Object[]): void {
     if bodyContext != null {
-      (bodyContext as BodyTypingContext).report(error, node, CallReachParts::seqOf(items))
+      (bodyContext as BodyTypingContext).report(error, node, items)
     } else {
       typing.report(error, node, CallReachParts::seqOf(items))
     }
@@ -1112,7 +1112,7 @@ public:
     val resolved: Object = typing.withSuppressedReporting(() -> JBoolean::valueOf(typing.mapFrom(node).isDefined()))
     return (resolved as JBoolean).booleanValue()
   }
-  def loadOrNull(name: String): TypedAST.ClassType = unwrap((bodyContext as BodyTypingContext).loadOption(name))
+  def loadOrNull(name: String): TypedAST.ClassType = (bodyContext as BodyTypingContext).loadOption(name) as TypedAST.ClassType
   def staticImportItems(): StaticImportItem[] = (bodyContext as BodyTypingContext).staticImportedList().getItems()
 
   // ---- arguments
@@ -1144,7 +1144,7 @@ public:
     val desc: Object = node.desc()
     if desc is AST.ReferenceType {
       val ref = desc as AST.ReferenceType
-      if !ref.qualified() && context.lookupOpt(ref.name()).isDefined() { return ref.name() }
+      if !ref.qualified() && context.lookup(ref.name()) != null { return ref.name() }
     }
     return nothing()
   }
@@ -1211,8 +1211,8 @@ public:
   def isSelfReceiver(target: TypedAST.Term): Boolean = TypeSubstitution::isSelfReceiver(target)
   /** Explicit method type arguments; null when they are wrong (reported). */
   def explicitSubst(node: AST.Node, method: TypedAST.Method, typeArgs: java.util.List[AST.TypeNode], classSubst: Object): Object {
-    val found = GenericMethodTypeArguments::explicit(typing, node, method, typeArgList(typeArgs), subst(classSubst))
-    if found.isDefined() { return found.get() }
+    val found = GenericMethodTypeArguments::explicit(typing, node, method, typeArgs, subst(classSubst))
+    if found != null { return found }
     return nothing()
   }
   def inferWithoutDefaults(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], classSubst: Object, expected: TypedAST.Type?): Object =

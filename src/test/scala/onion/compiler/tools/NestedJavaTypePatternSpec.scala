@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{CompilationOutcome, CompilerConfig, OnionCompiler, StreamInputSource}
 import onion.compiler.parser.{JJOnionParser, OnionParser}
 import onion.tools.Shell
@@ -25,7 +27,7 @@ class NestedJavaTypePatternSpec extends AbstractShellSpec {
     val config = new CompilerConfig(classpath, null, "UTF-8", "", 10)
     val inputs = Seq(new StreamInputSource(() => new StringReader(program), "NestedJavaTypes.on"))
     new OnionCompiler(config).compile(inputs) match {
-      case CompilationOutcome.Failure(errs) => errs.flatMap(_.errorCode).toSeq
+      case CompileFailed(errs) => errs.flatMap(_.errorCode).toSeq
       case _ => Seq.empty
     }
   }
@@ -34,7 +36,7 @@ class NestedJavaTypePatternSpec extends AbstractShellSpec {
     val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10)
     val inputs = Seq(new StreamInputSource(() => new StringReader(program), "NestedJavaTypes.on"))
     new OnionCompiler(config).compile(inputs) match {
-      case CompilationOutcome.Failure(errs) => errs.map(_.message).toSeq
+      case CompileFailed(errs) => errs.map(_.message).toSeq
       case _ => Seq.empty
     }
   }
@@ -316,7 +318,7 @@ class NestedJavaTypePatternSpec extends AbstractShellSpec {
           |}
           |""".stripMargin
       val msgs = new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(program), "Leaf.on"))) match {
-        case CompilationOutcome.Failure(errs) => errs.map(_.message).toSeq
+        case CompileFailed(errs) => errs.map(_.message).toSeq
         case _ => Seq.empty
       }
       assert(msgs.exists(_.contains("Quad")), s"expected Quad to be named: $msgs")

@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{OnionCompiler, CompilerConfig, StreamInputSource, CompilationOutcome}
 import java.io.StringReader
 
@@ -17,7 +19,7 @@ class ClassAccessibilitySpec extends AbstractShellSpec {
     val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
     val inputs = sources.map { case (name, src) => new StreamInputSource(() => new StringReader(src), name) }
     new OnionCompiler(config).compile(inputs) match {
-      case CompilationOutcome.Failure(errs) => errs.map(e => (e.errorCode, e.message))
+      case CompileFailed(errs) => errs.map(e => (e.errorCode, e.message))
       case _ => Seq.empty
     }
   }

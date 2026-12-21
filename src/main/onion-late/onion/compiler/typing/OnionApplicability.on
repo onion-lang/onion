@@ -157,12 +157,11 @@ public:
     }
     foreach m in candidates {
       if partial && (params.length < m.minArguments() || (!m.isVararg() && params.length > m.argumentCount())) { continue }
-      val inferred = if mapped == null {
+      val bindings = if mapped == null {
         GenericMethodTypeArguments::inferApplicable(typing, node, m, known, classSubst, expected)
       } else {
         GenericMethodTypeArguments::explicitFromMappedArgs(typing, node, m, mapped, classSubst, report, null)
       }
-      val bindings = ScalaInterop::orNull(inferred)
       if bindings != null {
         val slots = TypeSubst::args(m, classSubst, bindings)
         val fits = if partial { acceptsKnown(m, slots, params) }

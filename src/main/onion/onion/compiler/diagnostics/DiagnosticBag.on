@@ -1,25 +1,29 @@
 module onion.compiler.diagnostics
 
 import {
+  java.util.List
   java.util.ArrayList
   onion.compiler.CompileError
   onion.compiler.CompileWarning
-  scala.collection.immutable.Seq as SSeq
-  scala.collection.immutable.Vector as SVector
-  scala.collection.IterableOnce as SIterableOnce
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /** Immutable snapshots let each phase append its own diagnostics in order. */
-record DiagnosticBag(errors: SVector[CompileError], warnings: SVector[CompileWarning], internals: SVector[CompileError]) {
+record DiagnosticBag(errors: List[CompileError], warnings: List[CompileWarning], internals: List[CompileError]) {
+private:
+  static def append[T](first: List[T], more: List[T]): List[T] {
+    if more.isEmpty() { return first }
+    val result = new ArrayList[T](first)
+    result.addAll(more)
+    return List::copyOf(result)
+  }
 public:
   static def empty(): DiagnosticBag = new DiagnosticBag(new ErrorCollector().result(), new WarningCollector().result(), new ErrorCollector().result())
 
-  def hasErrors(): Boolean = errors.nonEmpty() || internals.nonEmpty()
-  def allErrors(): SVector[CompileError] = errors.appendedAll(internals) as SVector[CompileError]
-  def addErrors(next: SSeq[CompileError]): DiagnosticBag = new DiagnosticBag(errors.appendedAll(next) as SVector[CompileError], warnings, internals)
-  def addWarnings(next: SSeq[CompileWarning]): DiagnosticBag = new DiagnosticBag(errors, warnings.appendedAll(next) as SVector[CompileWarning], internals)
-  def addInternals(next: SSeq[CompileError]): DiagnosticBag = new DiagnosticBag(errors, warnings, internals.appendedAll(next) as SVector[CompileError])
+  def hasErrors(): Boolean = !errors.isEmpty() || !internals.isEmpty()
+  def allErrors(): List[CompileError] = append(errors, internals)
+  def addErrors(next: List[CompileError]): DiagnosticBag = new DiagnosticBag(append(errors, next), warnings, internals)
+  def addWarnings(next: List[CompileWarning]): DiagnosticBag = new DiagnosticBag(errors, append(warnings, next), internals)
+  def addInternals(next: List[CompileError]): DiagnosticBag = new DiagnosticBag(errors, warnings, append(internals, next))
 }
 
 final class DiagnosticException(val bag: DiagnosticBag)
@@ -33,11 +37,11 @@ class DiagnosticCollector[T] {
 public:
   def this { }
   def add(value: T): Unit { items.add(value) }
-  def addAll(values: SIterableOnce[T]): Unit {
+  def addAll(values: List[T]): Unit {
     val iter = values.iterator()
     while iter.hasNext() { add(iter.next()) }
   }
-  def result(): SVector[T] = CollectionConverters::asScala(items).toVector()
+  def result(): List[T] = List::copyOf(items)
 }
 
 final class ErrorCollector extends DiagnosticCollector[CompileError] { public: def this { } }

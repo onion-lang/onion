@@ -578,8 +578,8 @@ public:
   /** Runs `body` with the type parameters `node` declares in scope, over none (`fresh`) or over those in scope now. */
   def withTypeParams(node: AST.Node, fresh: Boolean, body: Runnable): void {
     val base = if fresh { typing.emptyTypeParams() } else { unitContext.currentTypeParams() }
-    val declared = typing.declaredTypeParams_().get(node)
-    val scope = if declared.isEmpty() { base } else { base.extended(scala.jdk.javaapi.CollectionConverters::asJava(declared.get() as scala.collection.immutable.Seq[TypeParam])) }
+    val declared: java.util.List[TypeParam]? = typing.declaredTypeParams_().get(node)
+    val scope = if declared == null { base } else { base.extended(declared) }
     withScope(scope, body)
   }
   /** Runs `body` with no type parameters in scope. */
@@ -647,10 +647,10 @@ public:
     items[0] = parent
     items[1] = new TypedAST.Type[0]
     items[2] = parent.constructors()
-    support.bodyContext().report(error("CONSTRUCTOR_NOT_FOUND"), node, ScalaInterop::varargs(items))
+    support.bodyContext().report(error("CONSTRUCTOR_NOT_FOUND"), node, items)
   }
   def report(e: onion.compiler.SemanticError, node: AST.Node, items: Object[]): void {
-    support.bodyContext().report(e, node, ScalaInterop::varargs(items))
+    support.bodyContext().report(e, node, items)
   }
 
   /** A call above the declaration may name its parameters before its defaults are typed (#3110, #3261). */

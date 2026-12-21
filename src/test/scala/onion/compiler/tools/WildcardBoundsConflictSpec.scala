@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.tools.Shell
 import onion.compiler.{OnionCompiler, CompilerConfig, StreamInputSource, CompilationOutcome}
 import java.io.StringReader
@@ -14,7 +16,7 @@ class WildcardBoundsConflictSpec extends AbstractShellSpec {
   private def errorCodes(src: String): Seq[String] = {
     val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-      case CompilationOutcome.Failure(errors) => errors.flatMap(_.errorCode)
+      case CompileFailed(errors) => errors.flatMap(_.errorCode)
       case _ => Seq.empty
     }
   }

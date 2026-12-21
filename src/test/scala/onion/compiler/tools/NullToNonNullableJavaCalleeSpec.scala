@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{CompilationOutcome, CompiledClass, CompilerConfig, OnionCompiler, StreamInputSource, StringInputSource, WarningLevel}
 import org.scalatest.funspec.AnyFunSpec
 
@@ -28,13 +30,13 @@ class NullToNonNullableJavaCalleeSpec extends AnyFunSpec {
     val dir = Files.createTempDirectory("onion-w0012-lib").toFile
     new OnionCompiler(CompilerConfig(Seq.empty, null, "UTF-8", dir.getAbsolutePath, 10))
       .compile(Seq(StringInputSource(libSrc, "Lib.on"))) match {
-      case CompilationOutcome.Success(classes) =>
+      case CompileSucceeded(classes) =>
         for (c: CompiledClass <- classes) {
           val f = new File(dir, c.className.replace('.', '/') + ".class")
           Option(f.getParentFile).foreach(_.mkdirs())
           Files.write(f.toPath, c.content)
         }
-      case CompilationOutcome.Failure(errors) => fail(errors.mkString("; "))
+      case CompileFailed(errors) => fail(errors.mkString("; "))
     }
     dir
   }

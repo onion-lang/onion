@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{CompilationOutcome, CompilerConfig, OnionCompiler, StreamInputSource}
 import java.io.StringReader
 
@@ -17,7 +19,7 @@ class InheritedQuestionImplementationSpec extends AbstractShellSpec {
         Console.withOut(ps) { Console.withErr(ps) {
           val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
           new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-            case CompilationOutcome.Failure(errs) =>
+            case CompileFailed(errs) =>
               messages = errs.map(_.message).mkString("\n")
               errs.flatMap(_.errorCode)
             case _ =>

@@ -25,19 +25,19 @@ final class UnqualifiedHost(
 public:
   def definition(): TypedAST.ClassType =
     bodyContext.definition()
-  def otherTopLevel(): TypedAST.ClassType {
-    val top = ScalaInterop::orNull(bodyContext.topLevelClass())
+  def otherTopLevel(): TypedAST.ClassType? {
+    val top = bodyContext.topLevelClass()
     if top === bodyContext.definition() { return null }
     return top
   }
   def otherTopLevelClasses(): TypedAST.ClassType[] =
-    CollectionConverters::asJava(bodyContext.otherTopLevelClasses()).toArray(new TypedAST.ClassType[0])
+    bodyContext.otherTopLevelClasses().toArray(new TypedAST.ClassType[0])
   def isMemberAccessible(member: TypedAST.MemberRef, context: TypedAST.ClassType): Boolean =
     MemberAccess::isMemberAccessible(member, context)
   def isStaticMember(method: TypedAST.Method): Boolean =
     Modifier::isStatic(method.modifier())
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    bodyContext.report(error, node, ScalaInterop::varargs(items))
+    bodyContext.report(error, node, items)
   def METHOD_NOT_ACCESSIBLE(): SemanticError =
     SemanticError::valueOf("METHOD_NOT_ACCESSIBLE")
   def CURRENT_INSTANCE_NOT_AVAILABLE(): SemanticError =
@@ -183,14 +183,14 @@ public:
     new TypedAST.Call(receiver, method, params)
   def contractScope(context: LocalContext): String {
     val scope = context.contractScope()
-    if scope.isEmpty() { return null }
-    return scope.get().toString()
+    if scope == null { return null }
+    return scope.toString()
   }
   def savedOnEntry(term: TypedAST.Term, context: LocalContext): TypedAST.Term {
-    if context.oldSaves().isEmpty() { return term }
-    val saves = context.oldSaves().get()
+    val saves = context.oldSaves()
+    if saves == null { return term }
     val slot = context.add("old$" + saves.size(), term.`type`(), false)
-    saves.addOne(new scala.Tuple2[Object, TypedAST.Term](slot, term))
+    saves.add(new onion.compiler.OldValue(slot, term))
     return new TypedAST.RefLocal(0, slot, term.`type`())
   }
   def methodsNamed(target: TypedAST.ClassType, name: String): java.util.TreeSet[TypedAST.Method] {

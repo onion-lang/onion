@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{CompilerConfig, OnionCompiler, StreamInputSource, CompilationOutcome}
 import onion.tools.Shell
 
@@ -34,7 +36,7 @@ class StaticMethodViaInstanceSelectionSpec extends AbstractShellSpec {
           |}
           |""".stripMargin
       compile(src) match {
-        case CompilationOutcome.Failure(errors) =>
+        case CompileFailed(errors) =>
           val codes = errors.flatMap(_.errorCode)
           assert(codes.contains("E0019"), s"expected E0019 in $codes")
         case other => fail(s"expected a compile failure, got: $other")
@@ -54,7 +56,7 @@ class StaticMethodViaInstanceSelectionSpec extends AbstractShellSpec {
           |}
           |""".stripMargin
       compile(src) match {
-        case CompilationOutcome.Failure(errors) =>
+        case CompileFailed(errors) =>
           val codes = errors.flatMap(_.errorCode)
           assert(codes.contains("E0019"), s"expected E0019 in $codes")
         case other => fail(s"expected a compile failure, got: $other")
@@ -74,7 +76,7 @@ class StaticMethodViaInstanceSelectionSpec extends AbstractShellSpec {
           |}
           |""".stripMargin
       compile(src) match {
-        case CompilationOutcome.Failure(errors) =>
+        case CompileFailed(errors) =>
           val codes = errors.flatMap(_.errorCode)
           assert(codes.contains("E0019"), s"expected E0019 in $codes")
         case other => fail(s"expected a compile failure, got: $other")
@@ -95,7 +97,7 @@ class StaticMethodViaInstanceSelectionSpec extends AbstractShellSpec {
           |}
           |""".stripMargin
       compile(src) match {
-        case CompilationOutcome.Failure(errors) =>
+        case CompileFailed(errors) =>
           val codes = errors.flatMap(_.errorCode)
           assert(codes.count(_ == "E0019") == 2, s"expected two E0019s (self.greet and self.greet()) in $codes")
         case other => fail(s"expected a compile failure, got: $other")
@@ -113,7 +115,7 @@ class StaticMethodViaInstanceSelectionSpec extends AbstractShellSpec {
           |}
           |""".stripMargin
       compile(src) match {
-        case CompilationOutcome.Failure(errors) =>
+        case CompileFailed(errors) =>
           val codes = errors.flatMap(_.errorCode)
           assert(codes.contains("E0019"), s"expected E0019 in $codes")
         case other => fail(s"expected a compile failure, got: $other")

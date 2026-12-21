@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import java.io.StringReader
 import java.nio.charset.StandardCharsets
 import onion.compiler.{CompilationOutcome, CompilerConfig, ContractMode, OnionCompiler, StreamInputSource}
@@ -13,7 +15,7 @@ class GuardOnlyUnprovedSpec extends AnyFunSpec {
   private def classBytes(src: String, mode: ContractMode): String = {
     val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10).withContracts(mode)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "G.on"))) match {
-      case CompilationOutcome.Success(classes) =>
+      case CompileSucceeded(classes) =>
         new String(classes.find(_.className == "Counter").get.content, StandardCharsets.ISO_8859_1)
       case other => fail(s"did not compile: $other")
     }

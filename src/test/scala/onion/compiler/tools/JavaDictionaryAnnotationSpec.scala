@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import java.io.{ByteArrayOutputStream, File}
 import java.net.URLClassLoader
 import java.nio.charset.StandardCharsets.UTF_8
@@ -61,18 +63,18 @@ class JavaDictionaryAnnotationSpec extends AnyFunSpec with Matchers {
   private def run(body: String): AnyRef = {
     val out = Files.createTempDirectory("onion-jdict-client").toFile
     compile(client(body), out) match
-      case CompilationOutcome.Success(classes) =>
+      case CompileSucceeded(classes) =>
         write(out, classes)
         val loader = new URLClassLoader(Array(out.toURI.toURL, javaClasses.toURI.toURL), getClass.getClassLoader)
         loader.loadClass("Client").getMethod("run").invoke(null)
-      case CompilationOutcome.Failure(errors) => fail(errors.mkString("; "))
+      case CompileFailed(errors) => fail(errors.mkString("; "))
   }
 
   private def errors(body: String): String = {
     val out = Files.createTempDirectory("onion-jdict-client").toFile
     compile(client(body), out) match
-      case CompilationOutcome.Success(_)      => ""
-      case CompilationOutcome.Failure(errors) => errors.mkString("; ")
+      case CompileSucceeded(_)      => ""
+      case CompileFailed(errors) => errors.mkString("; ")
   }
 
   private def client(body: String): String =

@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{OnionCompiler, CompilerConfig, StreamInputSource, CompilationOutcome}
 import onion.tools.Shell
 import java.io.StringReader
@@ -16,7 +18,7 @@ class PackageAccessSpec extends AbstractShellSpec {
     val config = new CompilerConfig("." +: classpath, null, "UTF-8", "", 10)
     val inputs = sources.map { case (name, src) => new StreamInputSource(() => new StringReader(src.stripMargin), name) }
     new OnionCompiler(config).compile(inputs) match {
-      case CompilationOutcome.Failure(errs) => errs.flatMap(_.errorCode)
+      case CompileFailed(errs) => errs.flatMap(_.errorCode)
       case _ => Seq.empty
     }
   }
@@ -25,8 +27,8 @@ class PackageAccessSpec extends AbstractShellSpec {
     val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10)
     val inputs = sources.map { case (name, src) => new StreamInputSource(() => new StringReader(src.stripMargin), name) }
     new OnionCompiler(config).compile(inputs) match {
-      case CompilationOutcome.Success(classes) => classes.map(c => c.className -> c.content).toMap
-      case CompilationOutcome.Failure(errs) => fail(s"expected a clean compile, got: ${errs.map(_.message)}")
+      case CompileSucceeded(classes) => classes.map(c => c.className -> c.content).toMap
+      case CompileFailed(errs) => fail(s"expected a clean compile, got: ${errs.map(_.message)}")
     }
   }
 

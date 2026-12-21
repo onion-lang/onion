@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import java.io.{PrintWriter, StringReader, StringWriter}
 import onion.compiler.{CompilerConfig, OnionCompiler, StreamInputSource}
 import org.objectweb.asm.ClassReader

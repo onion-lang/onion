@@ -75,7 +75,7 @@ public:
   def load(name: String): TypedAST.ClassType =
     bodyContext.load(name)
   def loadOrNull(name: String): TypedAST.ClassType =
-    ScalaInterop::orNull(bodyContext.table().load(name))
+    bodyContext.table().loadOrNull(name)
   def loadArray(component: TypedAST.Type, dimension: Int): TypedAST.Type =
     bodyContext.table().loadArray(component, dimension)
   def rootClass(): TypedAST.ClassType =
@@ -83,12 +83,10 @@ public:
   def effectiveType(tp: TypedAST.Type): TypedAST.Type =
     TypeCheckingHelpers::effectiveType(tp)
   def iterableViewArgument(ct: TypedAST.ClassType): TypedAST.Type {
-    val views = bodyContext.table().appliedViewsOf(ct, ScalaInterop::byName(() -> AppliedTypeViews::collectAppliedViewsFrom(ct)))
-    val it = views.iterator()
-    while it.hasNext() {
-      val view = it.next()
-      if CallParts::asType(view._1()).name() == "java.lang.Iterable" && view._2().typeArguments().length > 0 {
-        return view._2().typeArguments()[0]
+    val views = bodyContext.table().appliedViewsOf(ct, () -> AppliedTypeViews::collectAppliedViewsFrom(ct))
+    foreach view in views.entrySet() {
+      if CallParts::asType(view.getKey()).name() == "java.lang.Iterable" && view.getValue().typeArguments().length > 0 {
+        return view.getValue().typeArguments()[0]
       }
     }
     return CallParts::noType()
@@ -111,7 +109,7 @@ public:
   def isNullableTypeVariable(tv: TypedAST.TypeVariableType): Boolean =
     TypingGlue::nullabilityOf(tv) == "Nullable"
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    bodyContext.report(error, node, ScalaInterop::varargs(items))
+    bodyContext.report(error, node, items)
   def reportLoopJumpOutsideLoop(error: SemanticError, node: AST.Node): void =
     bodyContext.reportLoopJumpOutsideLoop(error, node)
   def acceptLoopJump(node: AST.Node): void =
@@ -126,11 +124,11 @@ public:
   def voidInitializerHint(node: AST.LocalVariableDeclaration): Object =
     new SemanticErrorReporter.VoidInitializerHint(node.name(), isCallExpression(node.init()))
   def inScope(context: LocalContext, lower: java.util.function.Supplier[TypedAST.ActionStatement]): TypedAST.ActionStatement =
-    context.openScope(ScalaInterop::byName(lower)) as TypedAST.ActionStatement
+    context.openScope(lower) as TypedAST.ActionStatement
   def inLoop(context: LocalContext, lower: java.util.function.Supplier[TypedAST.ActionStatement]): TypedAST.ActionStatement =
-    context.openLoop(ScalaInterop::byName(lower)) as TypedAST.ActionStatement
+    context.openLoop(lower) as TypedAST.ActionStatement
   def inLabeledLoop(context: LocalContext, name: String, lower: java.util.function.Supplier[TypedAST.ActionStatement]): TypedAST.ActionStatement =
-    context.openLabeledLoop(name, ScalaInterop::byName(lower)) as TypedAST.ActionStatement
+    context.openLabeledLoop(name, lower) as TypedAST.ActionStatement
   def guarded(element: AST.Node, context: LocalContext, lower: java.util.function.Supplier[TypedAST.ActionStatement]): TypedAST.ActionStatement {
     return FlowNarrowingGuard::typeElement(bodyContext, element, context, lower)
   }

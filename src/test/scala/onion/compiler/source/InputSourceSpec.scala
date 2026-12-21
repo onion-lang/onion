@@ -1,5 +1,7 @@
 package onion.compiler.source
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{CompilerConfig, FileInputSource, Parsing, StreamInputSource}
 import org.scalatest.funspec.AnyFunSpec
 import org.scalatest.matchers.should.Matchers

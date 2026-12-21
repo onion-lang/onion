@@ -45,7 +45,7 @@ final class ClosureHost(val typing: Typing, val bodyContext: BodyTypingContext, 
     try {
       context.setClosure(true)
       // A captured variable can be reassigned before the closure runs.
-      return context.withoutFlowNarrowings(ScalaInterop::byName(() -> context.withoutLoopContext(ScalaInterop::byName(block))))
+      return context.withoutFlowNarrowings(() -> context.withoutLoopContext(block))
     } finally {
       if collecting { context.popReturnTypeCollectionDepth() }
       context.setClosure(wasInClosure)
@@ -59,7 +59,7 @@ public:
   def isRelaxed(node: AST.TypeNode): Boolean =
     node.isRelaxed()
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    bodyContext.report(error, node, ScalaInterop::varargs(items))
+    bodyContext.report(error, node, items)
   def rootClass(): TypedAST.ClassType =
     bodyContext.rootClass()
   def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
@@ -73,7 +73,7 @@ public:
   def defaultValue(tp: TypedAST.Type): TypedAST.Term =
     body.defaultValue(tp)
   def inClosure(context: LocalContext, block: java.util.function.Supplier[Object]): Object =
-    context.openFrame(ScalaInterop::byName(() -> closureFrame(context, block)))
+    context.openFrame(() -> closureFrame(context, block))
   def suppressed(block: java.util.function.Supplier[Object]): Object =
     typing.withSuppressedReporting(ScalaInterop::byName(block))
   def inferenceKey(node: AST.ClosureExpression, argTypes: TypedAST.Type[], template: TypedAST.Type, context: LocalContext): Object =
@@ -93,7 +93,7 @@ public:
   def startReturnCollection(context: LocalContext): Object =
     context.startReturnTypeCollection()
   def collectedReturns(collection: Object): TypedAST.Type[] =
-    CollectionConverters::asJava(collection as scala.collection.mutable.Buffer[TypedAST.Type]).toArray(new TypedAST.Type[0])
+    (collection as java.util.List[TypedAST.Type]).toArray(new TypedAST.Type[0])
   def stopReturnCollection(context: LocalContext): void =
     context.stopReturnTypeCollection()
   def assignedNames(closureBody: AST.Node): java.util.Set[String] =

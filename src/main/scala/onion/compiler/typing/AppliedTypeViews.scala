@@ -1,17 +1,10 @@
 package onion.compiler.typing
 
-import onion.compiler.TypedAST
-import onion.compiler.TypedAST.{ClassType, Type}
+import onion.compiler.TypedAST.{AppliedClassType, ClassType}
 
-import scala.collection.mutable.{HashMap, Set => MutableSet}
-
-private[compiler] object AppliedTypeViews {
-
-  def collectAppliedViewsFrom(target: ClassType): scala.collection.immutable.Map[ClassType, TypedAST.AppliedClassType] =
-    val inOnion = TypeViews.inOnion
-    val views = HashMap[ClassType, TypedAST.AppliedClassType]()
-    inOnion.appliedViews(target).foreach(view => views += view.raw -> view)
-    views.toMap
-
-}
-
+/** Keep the traversal order while allowing a later view of the same class to replace it. */
+private[compiler] object AppliedTypeViews:
+  def collectAppliedViewsFrom(target: ClassType): java.util.Map[ClassType, AppliedClassType] =
+    val views = new java.util.LinkedHashMap[ClassType, AppliedClassType]()
+    TypeViews.inOnion.appliedViews(target).foreach(view => views.put(view.raw, view))
+    java.util.Collections.unmodifiableMap(views)

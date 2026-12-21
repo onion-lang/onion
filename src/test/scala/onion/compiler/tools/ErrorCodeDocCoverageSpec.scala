@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import scala.jdk.CollectionConverters.*
 import org.scalatest.funspec.AnyFunSpec
 import scala.jdk.CollectionConverters.*

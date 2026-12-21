@@ -22,12 +22,11 @@ record ErasedMethodKey(name: String, descriptor: String)
 /** Shared type views, erased signatures and diagnostics for declaration checks. */
 final class DuplicationHost(val typing: Typing) {
   def viewsOf(clazz: TypedAST.ClassType, excludeSelf: Boolean): TypedAST.AppliedClassType[] {
-    val all = table().appliedViewsOf(clazz, ScalaInterop::byName(() -> AppliedTypeViews::collectAppliedViewsFrom(clazz)))
-    // Removing the class before iteration preserves the ordering of inherited diagnostics.
-    val views = if excludeSelf { all.removed(clazz) } else { all }
+    val all = table().appliedViewsOf(clazz, () -> AppliedTypeViews::collectAppliedViewsFrom(clazz))
     val result = new ArrayList[TypedAST.AppliedClassType]()
-    val it = views.valuesIterator()
-    while it.hasNext() { result.add(it.next()) }
+    foreach entry in all.entrySet() {
+      if !excludeSelf || entry.getKey() != clazz { result.add(entry.getValue()) }
+    }
     return result.toArray(new TypedAST.AppliedClassType[0])
   }
 
@@ -64,7 +63,7 @@ public:
       val args = new Object[2]
       args[0] = argType
       args[1] = shadow
-      bodyContext.report(SemanticError::valueOf("UNREACHABLE_CATCH_CLAUSE"), argument, ScalaInterop::varargs(args))
+      bodyContext.report(SemanticError::valueOf("UNREACHABLE_CATCH_CLAUSE"), argument, args)
     }
   }
 
@@ -95,7 +94,7 @@ public:
   def unboxed(tp: TypedAST.ClassType): TypedAST.BasicType =
     OnionBoxingRules::unboxedType(table(), CallParts::asType(tp))
   def erasedParamsOf(method: TypedAST.Method): String =
-    table().erasedParamsOf(method, ScalaInterop::byName(() -> paramDescriptor(method.arguments())))
+    table().erasedParamsOf(method, () -> paramDescriptor(method.arguments()))
   def report(error: SemanticError, location: Location, items: Object[]): void =
     typing.report(error, location, ScalaInterop::varargs(items))
   def reportingEnabled(): Boolean =

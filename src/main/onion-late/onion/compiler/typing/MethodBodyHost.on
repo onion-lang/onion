@@ -28,7 +28,7 @@ import {
   java.util.HashMap
   java.util.HashSet
   java.util.Set as Names
-  scala.collection.mutable.ArrayBuffer
+  onion.compiler.OldValue
   scala.jdk.javaapi.CollectionConverters
 }
 
@@ -96,10 +96,10 @@ public:
   def hasNamedSuperArguments(node: AST.ConstructorDeclaration): Boolean =
     CallSupports::helpers().hasNamedArguments(node.superInitsList())
   def typedSuperInits(node: AST.ConstructorDeclaration, context: LocalContext): TypedAST.Term[] =
-    context.withArgumentSlots(ScalaInterop::byName(() -> pass.typedTerms(superInitsOf(node), context)))
+    context.withArgumentSlots(() -> pass.typedTerms(superInitsOf(node), context))
   def resolveWithNamedArgs(node: AST.ConstructorDeclaration, targetClass: TypedAST.ClassType, context: LocalContext, positional: TypedAST.Term[]): Object[] =
-    context.withArgumentSlots(ScalaInterop::byName(() ->
-      construction.resolveConstructorWithNamedArgs(node, superInitsOf(node), targetClass, context, positional, null)))
+    context.withArgumentSlots(() ->
+      construction.resolveConstructorWithNamedArgs(node, superInitsOf(node), targetClass, context, positional, null))
   def evaluateInWrittenOrder(node: AST.ConstructorDeclaration, ctor: TypedAST.ConstructorDefinition, params: TypedAST.Term[], context: LocalContext): TypedAST.Term[] {
     val names = new ArrayList[String]()
     foreach arg in ctor.argumentsWithDefaults() { names.add(arg.name()) }
@@ -165,7 +165,7 @@ public:
     return result
   }
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    bodyContext.report(error, node, ScalaInterop::varargs(items))
+    bodyContext.report(error, node, items)
   def THIS_BEFORE_CONSTRUCTOR_DELEGATION(): SemanticError =
     SemanticError::valueOf("THIS_BEFORE_CONSTRUCTOR_DELEGATION")
   def METHOD_NOT_ACCESSIBLE(): SemanticError =
@@ -197,9 +197,9 @@ public:
     return none as TypedAST.ExtensionMethodDefinition
   }
   def withMethodTypeParams(node: AST.MethodDeclaration, body: Runnable): void {
-    val own = typing.declaredTypeParams_().get(node)
-    if own.isEmpty() { body.run(); return }
-    val scope = unitContext.currentTypeParams().extended(scala.jdk.javaapi.CollectionConverters::asJava(own.get() as scala.collection.immutable.Seq[TypeParam]))
+    val own: java.util.List[TypeParam]? = typing.declaredTypeParams_().get(node)
+    if own == null { body.run(); return }
+    val scope = unitContext.currentTypeParams().extended(own)
     val previous = typing.typeParams_()
     typing.setTypeParams(scope)
     try { body.run() } finally { typing.setTypeParams(previous) }
@@ -236,7 +236,7 @@ public:
     return pass.processAssignable(expr, tp, term.get(), false)
   }
   def recordUsedNames(context: LocalContext, recordUsage: java.util.function.Consumer[String]): void {
-    foreach name in CollectionConverters::asJava(context.usedNames()) { recordUsage.accept(name) }
+    foreach name in context.usedNames() { recordUsage.accept(name) }
   }
   def tryCount(): Int =
     bodyContext.tryCount()
@@ -286,7 +286,7 @@ public:
   def withPrologue(context: LocalContext, body: TypedAST.ActionStatement): TypedAST.ActionStatement {
     val prologue = context.parameterPrologue()
     if prologue.isEmpty() { return body }
-    val statements = new ArrayList[TypedAST.ActionStatement](CollectionConverters::asJava(prologue))
+    val statements = new ArrayList[TypedAST.ActionStatement](prologue)
     statements.add(body)
     return new TypedAST.StatementBlock(statements)
   }
@@ -452,16 +452,16 @@ public:
   def rememberClauseSource(term: TypedAST.Term, source: AST.Expression): void { typing.contractClauseSources().put(term, source) }
   def clauseSourceOf(term: TypedAST.Term): AST.Expression =
     typing.contractClauseSources().get(term)
-  def contractScopeOf(context: LocalContext): Object =
+  def contractScopeOf(context: LocalContext): ContractScope? =
     context.contractScope()
   def enterContractScope(context: LocalContext, scope: ContractScope): void =
-    context.`contractScope_$eq`(scala.Option::apply(scope))
-  def restoreContractScope(context: LocalContext, saved: Object): void =
-    context.`contractScope_$eq`(saved as scala.Option[ContractScope])
+    context.setContractScope(scope)
+  def restoreContractScope(context: LocalContext, saved: ContractScope?): void =
+    context.setContractScope(saved)
   def inScope(context: LocalContext, body: java.util.function.Supplier[Object]): Object =
-    context.openScope(ScalaInterop::byName(body))
+    context.openScope(body)
   def withParametersHidden(context: LocalContext, args: AST.Argument[], body: java.util.function.Supplier[Object]): Object =
-    context.withHidden(namesSet(args), ScalaInterop::byName(body))
+    context.withHidden(namesSet(args), body)
   def addLocal(context: LocalContext, name: String, tp: TypedAST.Type): Int =
     context.add(name, tp, false)
   def setPreconditions(method: TypedAST.MethodDefinition, terms: TypedAST.Term[]): void =
@@ -508,7 +508,7 @@ public:
       MessageBundle::apply("warning.W0026", method.name(), why))
   }
   def isTopLevelClass(classType: TypedAST.ClassType): Boolean =
-    bodyContext.topLevelClass().isDefined() && bodyContext.topLevelClass().get() === classType
+    bodyContext.topLevelClass() === classType
   def clauseText(source: AST.Expression): String =
     ExpressionText::of(source)
   def identifiersIn(clause: AST.Expression): java.util.Set[String] =
@@ -559,23 +559,23 @@ public:
 
   // Each old(e) reserves a local initialized at entry to the guard.
   def startSaves(context: LocalContext): Object {
-    val saves = new ArrayBuffer[scala.Tuple2[Object, TypedAST.Term]]()
-    context.`oldSaves_$eq`(scala.Option::apply(saves))
+    val saves = new ArrayList[OldValue]()
+    context.setOldSaves(saves)
     return saves
   }
   def savesLength(saves: Object): Int =
-    (saves as ArrayBuffer[scala.Tuple2[Object, TypedAST.Term]]).length()
+    (saves as ArrayList[OldValue]).size()
   def dropSavesFrom(saves: Object, start: Int): void {
-    val buf = saves as ArrayBuffer[scala.Tuple2[Object, TypedAST.Term]]
-    buf.remove(start, buf.length() - start)
+    val buf = saves as ArrayList[OldValue]
+    buf.subList(start, buf.size()).clear()
   }
   def savedStatements(saves: Object): TypedAST.ActionStatement[] {
-    val buf = saves as ArrayBuffer[scala.Tuple2[Object, TypedAST.Term]]
-    val statements = new TypedAST.ActionStatement[buf.length()]
+    val buf = saves as ArrayList[OldValue]
+    val statements = new TypedAST.ActionStatement[buf.size()]
     for var i: Int = 0; i < statements.length; i++ {
-      val entry = buf.apply(i)
-      val term = entry._2()
-      statements[i] = setLocalStatement(term.location(), (entry._1() as Integer).intValue(), term.`type`(), term)
+      val entry = buf.get(i)
+      val term = entry.term()
+      statements[i] = setLocalStatement(term.location(), entry.slot(), term.`type`(), term)
     }
     return statements
   }

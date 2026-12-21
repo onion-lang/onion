@@ -1,5 +1,7 @@
 package onion.compiler
 
+import onion.compiler.CompilerTestApi.*
+
 import org.scalatest.funspec.AnyFunSpec
 
 import java.io.StringReader
@@ -16,7 +18,7 @@ class RecordComponentClauseMessageSpec extends AnyFunSpec {
   private def failure(src: String): Seq[CompileError] =
     new OnionCompiler(new CompilerConfig(List("."), null, "UTF-8", "", 10))
       .compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-      case CompilationOutcome.Failure(errors) => errors
+      case CompileFailed(errors) => errors
       case _                                  => Seq.empty
     }
 

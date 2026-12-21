@@ -1,5 +1,8 @@
 package onion.compiler
 
+import onion.compiler.CompilerTestApi.*
+import scala.jdk.CollectionConverters.*
+
 import org.scalatest.funsuite.AnyFunSuite
 
 class CompilerConfigSpec extends AnyFunSuite:
@@ -22,14 +25,14 @@ class CompilerConfigSpec extends AnyFunSuite:
       .withContracts(ContractMode.Runtime).withEmitDebugInfo(false)
     val withJar = CompilerConfig.withJars(base, java.util.List.of("extra"))
     val quiet = CompilerConfig.withWarningLevel(withJar, WarningLevel.Off)
-    assert(base.classPath() == Seq("local"))
-    assert(quiet.classPath() == Seq("local", "extra"))
+    assert(base.classPath().asScala.toSeq == Seq("local"))
+    assert(quiet.classPath().asScala.toSeq == Seq("local", "extra"))
     assert(base.warningLevel() == WarningLevel.On && quiet.warningLevel() == WarningLevel.Off)
     assert(!quiet.emitDebugInfo() && quiet.contracts() == ContractMode.Runtime)
     assert(CompilerConfig.withJars(base, java.util.List.of[String]()) eq base)
 
   test("the reserved verification mode parses but cannot be selected"):
-    assert(ContractMode.fromName("VERIFY") == Some(ContractMode.Verify))
+    assert(Option(ContractMode.fromNameOrNull("VERIFY")) == Some(ContractMode.Verify))
     assert(!ContractMode.isAvailable(ContractMode.Verify))
-    assert(ContractMode.fromName("bad").isEmpty)
+    assert(Option(ContractMode.fromNameOrNull("bad")).isEmpty)
     assert(ContractMode.accepted().map(ContractMode.flagName) == Seq("off", "check", "runtime"))

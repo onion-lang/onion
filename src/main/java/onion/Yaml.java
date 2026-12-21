@@ -73,15 +73,23 @@ public final class Yaml {
      * whitespace at either end, or a newline round-trips through {@link #parse} instead
      * of colliding with the {@code key: value} separator.
      *
-     * @param obj Object to serialize. Must be a List&lt;?&gt;, a Map&lt;?,?&gt;, or a scalar
-     *            (String/Long/Double/Float/Integer/Short/Byte/Boolean/null).
+     * @param obj Object to serialize: a Map&lt;?,?&gt; or a non-empty List&lt;?&gt; of flat Maps.
+     *            A top-level scalar, {@code null} or an empty List throws
+     *            {@code IllegalArgumentException}, since {@link #parse} could not read it back.
      * @return YAML text
      */
     public static String stringify(Object obj) {
         if (obj == null) {
-            return "null\n";
+            throw new IllegalArgumentException(
+                "Yaml::stringify cannot write a top-level null: parse reads only a mapping "
+                    + "or a sequence back (wrap it in a Map, e.g. [\"v\": x])");
         }
         if (obj instanceof List<?> list) {
+            if (list.isEmpty()) {
+                throw new IllegalArgumentException(
+                    "Yaml::stringify cannot write an empty List: parse would read it back "
+                        + "as an empty Map (write an empty Map instead, or use Json)");
+            }
             StringBuilder sb = new StringBuilder();
             for (Object item : list) {
                 sb.append(renderSequenceItem(item));
@@ -95,8 +103,10 @@ public final class Yaml {
             }
             return sb.toString();
         }
-        // Bare scalar at top level
-        return renderScalar(obj) + "\n";
+        throw new IllegalArgumentException(
+            "Yaml::stringify cannot write a top-level scalar ("
+                + obj.getClass().getSimpleName()
+                + "): parse reads only a mapping or a sequence back (wrap it in a Map, e.g. [\"v\": x])");
     }
 
     /** Render one `key: value\n` line, shared by the top-level mapping and sequence-item cases. */

@@ -206,8 +206,8 @@ public:
 class LspScriptClasspath {
   val wanted: Predicate[String]
   val onSettled: Consumer[String]
-  val cacheDir: Supplier[scala.Option[Path]]
-  val resolver: BiFunction[ScriptDirectives.Directives, scala.Option[Path], scala.util.Either[String, scala.collection.immutable.Seq[String]]]
+  val cacheDir: Supplier[Path?]
+  val resolver: BiFunction[ScriptDirectives.Directives, Path?, Result[List[String], String]]
   /** Per directive set (by its key), for the life of the server. */
   val states: ConcurrentHashMap[String, ClasspathLookup]
   val executor: ExecutorService
@@ -221,8 +221,8 @@ class LspScriptClasspath {
     var outcome: ClasspathLookup = new ClasspathPending()
     try {
       val answer = resolver.apply(directives, cacheDir.get())
-      outcome = if answer.isRight() { new ClasspathReady(scala.jdk.javaapi.CollectionConverters::asJava(answer.toOption().get())) }
-        else { new ClasspathFailed(answer.swap().toOption().get()) }
+      outcome = if answer.isOk() { new ClasspathReady(answer.get()) }
+        else { new ClasspathFailed(answer.getError()) }
     } catch e: Exception {
       outcome = new ClasspathFailed(e.getClass().getSimpleName() + ": " + e.getMessage())
     }
@@ -242,10 +242,10 @@ class LspScriptClasspath {
 public:
   static def noProgress(): scala.Option[java.io.PrintStream] = scala.Option::empty()
 
-  static def defaultCacheDir(): Supplier[scala.Option[Path]] = () -> ScriptDependencies::cacheDirectory()
+  static def defaultCacheDir(): Supplier[Path?] = () -> ScriptDependencies::cacheDirectory()
 
-  static def defaultResolver(): BiFunction[ScriptDirectives.Directives, scala.Option[Path], scala.util.Either[String, scala.collection.immutable.Seq[String]]] =
-    (directives, dir) -> ScriptDependencies::resolve(directives, dir, noProgress())
+  static def defaultResolver(): BiFunction[ScriptDirectives.Directives, Path?, Result[List[String], String]] =
+    (directives, dir) -> ScriptDependencies::resolve(directives, dir, null)
 
 public:
   /**
@@ -257,8 +257,8 @@ public:
   def this(
     wanted: Predicate[String],
     onSettled: Consumer[String],
-    cacheDir: Supplier[scala.Option[Path]],
-    resolver: BiFunction[ScriptDirectives.Directives, scala.Option[Path], scala.util.Either[String, scala.collection.immutable.Seq[String]]]
+    cacheDir: Supplier[Path?],
+    resolver: BiFunction[ScriptDirectives.Directives, Path?, Result[List[String], String]]
   ) {
     this.wanted = wanted
     this.onSettled = onSettled
@@ -289,8 +289,8 @@ public:
     }
     if state != null { return state as ClasspathLookup }
     val cached = ScriptDependencies::cached(directives, cacheDir.get())
-    if cached.isDefined() {
-      val ready = new ClasspathReady(scala.jdk.javaapi.CollectionConverters::asJava(cached.get()))
+    if cached != null {
+      val ready = new ClasspathReady(cached!!)
       states.put(key, ready)
       return ready
     }

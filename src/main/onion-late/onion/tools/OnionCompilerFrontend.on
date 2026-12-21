@@ -181,12 +181,12 @@ public:
 
   /** The jars the files' `//> using` directives resolve to, or null after printing why they do not. */
   static def dependencyJars(files: List[String], encoding: String): List[String]? {
-    val resolved = ScriptDependencies::classpathForSources(CollectionConverters::asScala(files).toSeq(), encoding, System::err)
-    if resolved.isLeft() {
-      System::err.println(resolved.swap().toOption().get())
+    val resolved = ScriptDependencies::classpathForSources(files, encoding, System::err)
+    if resolved.isErr() {
+      System::err.println(resolved.getError())
       return null
     }
-    return CollectionConverters::asJava(resolved.toOption().get())
+    return resolved.get()
   }
 
 private:

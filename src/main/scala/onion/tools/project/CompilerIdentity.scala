@@ -5,7 +5,7 @@ import java.nio.file.Path
 import scala.jdk.CollectionConverters.*
 
 import onion.tools.OnionVersion
-import onion.tools.ScriptDependencies
+import onion.tools.ScriptClasspathCache
 
 /**
  * What "the same compiler" means to the build cache.
@@ -33,7 +33,7 @@ import onion.tools.ScriptDependencies
 object CompilerIdentity:
 
   /** This JVM's compiler. Computed once: the classes it describes cannot change under it. */
-  lazy val current: String = compute(OnionVersion.value, locations(), ScriptDependencies.cacheDirectory())
+  lazy val current: String = compute(OnionVersion.value, locations(), Option(ScriptClasspathCache.directory()))
 
   /**
    * The identity of the compiler `version` loaded from `locations` (jars or class

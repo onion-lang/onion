@@ -26,15 +26,23 @@ record DirectiveFileScan(declared: List[DeclaredDependency], repositories: List[
 /** A declaration naming a module that `previous` declared at another version. */
 record DirectiveConflict(previous: DeclaredDependency, conflicting: DeclaredDependency)
 
-/**
- * What a script's `//> using` directives mean, and the classpath they add
- * (docs/design/self-hosting-cli.md). `ScriptDirectives` and `ScriptDependencies` stay as the
- * Scala entry points for their callers; where a directive may stand and how a line splits is
- * `ScriptDirectiveScanner`'s (a stage 0 source).
- *
- * Every answer that is one of two things is an `Object`: the Scala side turns it into an `Either`.
- */
-final class OnionScriptDirectives conforms ScriptDirectiveRules, ScriptClasspaths {
+/** The scanner recognizes directive syntax. These rules validate values and merge sources. */
+final class ScriptDirectives {
+public:
+  record Directives(dependencies: List[Dependency], repositories: List[String]) {
+  public:
+    def isEmpty(): Boolean = dependencies.isEmpty()
+    static def empty(): Directives = new Directives(new ArrayList[Dependency](), new ArrayList[String]())
+  }
+
+  record DirectiveError(line: Int, column: Int, message: String) {
+  public:
+    def render(file: String): String = file + ":" + line + ":" + column + ": error: " + message
+  }
+
+  static def directiveLines(text: String): List[Integer] = ScriptDirectiveScanner::directiveLines(text)
+
+private:
   /**
    * One file's directives, every check applied except the one between declarations (two
    * versions of a module), which `parse` and `parseAll` apply over their own scope. What a
@@ -115,48 +123,24 @@ final class OnionScriptDirectives conforms ScriptDirectiveRules, ScriptClasspath
     foreach d in declared {
       if seen.add(moduleKey(d.dependency())) { dependencies.add(d.dependency()) }
     }
-    return new ScriptDirectives.Directives(CollectionConverters::asScala(dependencies).toSeq(),
-      CollectionConverters::asScala(repositories).toSeq())
-  }
-
-  static def charsetOf(name: String): Charset {
-    try {
-      return Charset::forName(name)
-    } catch e: Exception {
-      return StandardCharsets::UTF_8
-    }
-  }
-
-  static def cacheFile(directives: ScriptDirectives.Directives, cacheDir: Path?): Path? {
-    if cacheDir == null { return null }
-    return ScriptClasspathCache::file(cacheDir!!, keyOf(directives))
-  }
-
-  static def keyOf(directives: ScriptDirectives.Directives): String {
-    val coordinates = new ArrayList[String]()
-    foreach d in CollectionConverters::asJava(directives.dependencies()) { coordinates.add((d as Dependency).render()) }
-    val repositories = new ArrayList[String]()
-    foreach r in CollectionConverters::asJava(directives.repositories()) { repositories.add(r as String) }
-    return ScriptClasspathCache::key(coordinates, repositories)
+    return new ScriptDirectives.Directives(dependencies, repositories)
   }
 
 public:
-  def this {}
-
   /** A `ScriptDirectives.Directives`, or the `ScriptDirectives.DirectiveError`. */
-  def parse(text: String): Object {
+  static def parse(text: String): Result[Directives, DirectiveError] {
     val scan = scanFile("", text)
     val error: ScriptDirectives.DirectiveError? = scan.error()
-    if error != null { return error!! }
+    if error != null { return Result::err(error!!) }
     // A second version of the same module is a contradiction, not a preference; say so
     // rather than letting the resolver pick one.
     val conflict: DirectiveConflict? = firstConflict(scan.declared())
     if conflict != null {
       val conflicting = conflict!!.conflicting()
-      return new ScriptDirectives.DirectiveError(conflicting.line(), conflicting.column(),
-        declaredTwice(conflict!!.previous().dependency(), conflicting.dependency()))
+      return Result::err(new ScriptDirectives.DirectiveError(conflicting.line(), conflicting.column(),
+        declaredTwice(conflict!!.previous().dependency(), conflicting.dependency())))
     }
-    return directivesOf(scan.declared(), scan.repositories())
+    return Result::ok(directivesOf(scan.declared(), scan.repositories()))
   }
 
   /**
@@ -165,13 +149,13 @@ public:
    * two declarations are; it names the second one's file and position, and the first's file
    * when that is another one.
    */
-  def parseAll(files: List[String], texts: List[String]): Object {
+  static def parseAll(files: List[String], texts: List[String]): Result[Directives, String] {
     val declared = new ArrayList[DeclaredDependency]()
     val repositories = new ArrayList[String]()
     for var i: Int = 0; i < files.size(); i++ {
       val scan = scanFile(files[i], texts[i])
       val error: ScriptDirectives.DirectiveError? = scan.error()
-      if error != null { return error!!.render(files[i]) }
+      if error != null { return Result::err(error!!.render(files[i])) }
       declared.addAll(scan.declared())
       foreach r in scan.repositories() {
         if !repositories.contains(r) { repositories.add(r) }
@@ -188,16 +172,44 @@ public:
         moduleKey(dependency) + " is declared at " + previous.dependency().version() + " in " + previous.file() +
           " and at " + dependency.version() + " here"
       }
-      return new ScriptDirectives.DirectiveError(conflicting.line(), conflicting.column(), message).render(conflicting.file())
+      return Result::err(new ScriptDirectives.DirectiveError(conflicting.line(), conflicting.column(), message).render(conflicting.file()))
     }
-    return directivesOf(declared, repositories)
+    return Result::ok(directivesOf(declared, repositories))
   }
+}
+
+/** Resolve through the project resolver, caching each set by coordinates and repository order. */
+final class ScriptDependencies {
+  static def charsetOf(name: String): Charset {
+    try {
+      return Charset::forName(name)
+    } catch e: Exception {
+      return StandardCharsets::UTF_8
+    }
+  }
+
+  static def cacheFile(directives: ScriptDirectives.Directives, cacheDir: Path?): Path? {
+    if cacheDir == null { return null }
+    return ScriptClasspathCache::file(cacheDir!!, keyOf(directives))
+  }
+
+  static def keyOf(directives: ScriptDirectives.Directives): String {
+    val coordinates = new ArrayList[String]()
+    foreach d in directives.dependencies() { coordinates.add(d.render()) }
+    return ScriptClasspathCache::key(coordinates, directives.repositories())
+  }
+
+public:
+  static def cacheDirectory(): Path? = ScriptClasspathCache::directory()
+
+  static def classpathFor(script: String, encoding: String, progress: PrintStream): Result[List[String], String] =
+    classpathForSources([script], encoding, progress)
 
   /**
    * The jars the directives of `files` add (a `List[String]`), or the error to print. Files that
    * cannot be read add nothing (the compiler reports them).
    */
-  def classpathForSources(files: List[String], encoding: String, progress: PrintStream): Object {
+  static def classpathForSources(files: List[String], encoding: String, progress: PrintStream): Result[List[String], String] {
     val names = new ArrayList[String]()
     val texts = new ArrayList[String]()
     val charset = charsetOf(encoding)
@@ -209,21 +221,19 @@ public:
       } catch e: Exception {
       }
     }
-    val merged = parseAll(names, texts)
-    if merged is String { return merged }
-    val directives = merged as ScriptDirectives.Directives
-    if directives.isEmpty() { return new ArrayList[String]() }
-    val resolved = resolve(directives, ScriptClasspathCache::directory() as Path, progress)
-    if resolved is String {
+    val merged = ScriptDirectives::parseAll(names, texts)
+    if merged.isErr() { return Result::err(merged.getError()) }
+    val directives = merged.get()
+    if directives.isEmpty() { return Result::ok(new ArrayList[String]() as List[String]) }
+    val resolved = resolve(directives, cacheDirectory(), progress)
+    if resolved.isErr() {
       // Name the files that asked for something: they are where the fix goes.
       val declaring = new ArrayList[String]()
       for var i: Int = 0; i < names.size(); i++ {
-        val one = parse(texts[i])
-        if one is ScriptDirectives.Directives {
-          if !(one as ScriptDirectives.Directives).isEmpty() { declaring.add(names[i]) }
-        }
+        val one = ScriptDirectives::parse(texts[i])
+        if one.isOk() && !one.get().isEmpty() { declaring.add(names[i]) }
       }
-      return String::join(", ", declaring) + ": error: " + (resolved as String)
+      return Result::err(String::join(", ", declaring) + ": error: " + resolved.getError())
     }
     return resolved
   }
@@ -233,34 +243,28 @@ public:
    * there is one (it may be null), or the resolver's message. Download progress is drawn on
    * `progress` unless it is null.
    */
-  def resolve(directives: ScriptDirectives.Directives, cacheDir: Path, progress: PrintStream): Object {
+  static def resolve(directives: ScriptDirectives.Directives, cacheDir: Path?, progress: PrintStream?): Result[List[String], String] {
     val file: Path? = cacheFile(directives, cacheDir)
     if file != null {
       val hit: List[String]? = ScriptClasspathCache::read(file!!)
-      if hit != null { return hit!! }
+      if hit != null { return Result::ok(hit!!) }
     }
-    val dependencies = new ArrayList[Dependency]()
-    foreach d in CollectionConverters::asJava(directives.dependencies()) { dependencies.add(d as Dependency) }
-    val repositories = new ArrayList[String]()
-    foreach r in CollectionConverters::asJava(directives.repositories()) { repositories.add(r as String) }
     try {
-      val resolved = ProjectInOnion::running().resolve(dependencies, repositories, progress, new ArrayList[Dependency]())
+      val resolved = ProjectInOnion::running().resolve(directives.dependencies(), directives.repositories(), progress as PrintStream, new ArrayList[Dependency]())
       val jars = new ArrayList[String]()
       foreach p in CollectionConverters::asJava(resolved.classpath()) { jars.add((p as Path).toAbsolutePath().toString()) }
       if file != null { ScriptClasspathCache::write(file!!, jars) }
-      return jars
+      return Result::ok(jars as List[String])
     } catch failure: ProjectFailure {
-      return failure.error().message()
+      return Result::err(failure.error().message())
     }
   }
 
   /** The cached jars for `directives`, or null: reads one small file, never the network. */
-  def cached(directives: ScriptDirectives.Directives, cacheDir: Path): List[String] {
+  static def cached(directives: ScriptDirectives.Directives, cacheDir: Path?): List[String]? {
     val file: Path? = cacheFile(directives, cacheDir)
-    val none: List[String]? = null
-    if file == null { return none as List[String] }
-    return ScriptClasspathCache::read(file!!) as List[String]
+    return if file == null { null } else { ScriptClasspathCache::read(file!!) }
   }
 
-  def cacheKey(directives: ScriptDirectives.Directives): String = keyOf(directives)
+  static def cacheKey(directives: ScriptDirectives.Directives): String = keyOf(directives)
 }

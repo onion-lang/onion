@@ -153,13 +153,16 @@ class ScriptDependenciesSpec extends AnyFunSuite with Matchers with EitherValues
     out should not include "never"
     err should include("Could not resolve dependencies")
 
+  private def directivesOf(deps: Seq[Dependency], repos: Seq[String]) =
+    new ScriptDirectives.Directives(deps.asJava, repos.asJava)
+
   test("the resolved classpath is cached per directive set and reused while its jars exist"):
     val cache = Files.createTempDirectory("onion-script-cache-unit")
-    val directives = ScriptDirectives.Directives(
+    val directives = directivesOf(
       Seq(FixtureMavenRepository.Coordinate), Seq(repository.toUri.toString))
     val sink = PrintStream(ByteArrayOutputStream(), true, UTF_8)
 
-    val first = ScriptDependencies.resolve(directives, Some(cache), sink).value
+    val first = ScriptDependencies.resolve(directives, cache, sink).get.asScala
     first.exists(_.endsWith("greeter-1.0.0.jar")) shouldBe true
     first.exists(_.endsWith("core-1.0.0.jar")) shouldBe true
     val cacheFile = cache.resolve("script-deps").resolve(ScriptDependencies.cacheKey(directives) + ".classpath")
@@ -168,23 +171,23 @@ class ScriptDependenciesSpec extends AnyFunSuite with Matchers with EitherValues
     // A hit is served from the file alone: point it at a stand-in jar and it comes back.
     val standIn = Files.createTempFile("stand-in", ".jar")
     Files.write(cacheFile, Seq("onion-script-classpath-v1", standIn.toString).asJava, UTF_8)
-    ScriptDependencies.resolve(directives, Some(cache), sink).value shouldBe Seq(standIn.toString)
+    ScriptDependencies.resolve(directives, cache, sink).get.asScala shouldBe Seq(standIn.toString)
 
     // A jar that has gone away invalidates the entry: resolution runs again and rewrites it.
     Files.delete(standIn)
-    ScriptDependencies.resolve(directives, Some(cache), sink).value shouldBe first
+    ScriptDependencies.resolve(directives, cache, sink).get.asScala shouldBe first
     Files.readAllLines(cacheFile, UTF_8).asScala.drop(1) shouldBe first
 
   test("the cache key ignores dependency order but not repository order"):
     val a = Dependency("a", "a", "1")
     val b = Dependency("b", "b", "1")
     val key = ScriptDependencies.cacheKey
-    key(ScriptDirectives.Directives(Seq(a, b), Seq("https://x", "https://y"))) shouldBe
-      key(ScriptDirectives.Directives(Seq(b, a), Seq("https://x", "https://y")))
-    key(ScriptDirectives.Directives(Seq(a, b), Seq("https://x", "https://y"))) should not be
-      key(ScriptDirectives.Directives(Seq(a, b), Seq("https://y", "https://x")))
-    key(ScriptDirectives.Directives(Seq(a), Seq.empty)) should not be
-      key(ScriptDirectives.Directives(Seq(Dependency("a", "a", "2")), Seq.empty))
+    key(directivesOf(Seq(a, b), Seq("https://x", "https://y"))) shouldBe
+      key(directivesOf(Seq(b, a), Seq("https://x", "https://y")))
+    key(directivesOf(Seq(a, b), Seq("https://x", "https://y"))) should not be
+      key(directivesOf(Seq(a, b), Seq("https://y", "https://x")))
+    key(directivesOf(Seq(a), Seq.empty)) should not be
+      key(directivesOf(Seq(Dependency("a", "a", "2")), Seq.empty))
 
   // ------------------------------------------------------------------- onionc
 

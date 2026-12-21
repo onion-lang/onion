@@ -1,0 +1,78 @@
+import {
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.HashSet
+  java.util.IdentityHashMap
+  onion.compiler.AST
+  onion.compiler.OnionAstScans
+  regression.AstSuite
+}
+
+class AstScansParitySpec extends AstSuite {
+  val scans: OnionAstScans = new OnionAstScans()
+
+  def children(node: AST.Node): List[AST.Node] {
+    val out = new ArrayList[AST.Node]()
+    scans.visitChildren(node, (child: AST.Node) -> { out.add(child) })
+    return out
+  }
+
+  def checkBlock(block: AST.BlockExpression): void {
+    val parameters = new HashSet[String]()
+    val elements = block.elementsList()
+    assertEquals(scans.captured(elements, parameters), scans.captured(elements, parameters))
+    foreach element in elements {
+      if element is AST.LocalVariableDeclaration {
+        parameters.add((element as AST.LocalVariableDeclaration).name())
+        break
+      }
+    }
+    assertEquals(scans.captured(elements, parameters), scans.captured(elements, parameters))
+  }
+
+  def check(node: AST.Node): void {
+    val inside = new IdentityHashMap[AST.Node, AST.Node]()
+    var hasReturn = node is AST.ReturnExpression
+    val all = nodes(node)
+    for var i = 1; i < all.size(); i++ {
+      val part = all.get(i)
+      inside.put(part, part)
+      if part is AST.ReturnExpression { hasReturn = true }
+    }
+    val first = children(node)
+    val second = children(node)
+    assertEquals(first.size(), second.size())
+    for var i = 0; i < first.size(); i++ {
+      assert(first.get(i) === second.get(i))
+      assert(inside.containsKey(first.get(i)))
+    }
+    foreach closure in scans.closures(node) {
+      assert(closure is AST.ClosureExpression)
+      assert(closure === node || inside.containsKey(closure))
+    }
+    assert(!scans.containsReturn(node) || hasReturn)
+    if node is AST.BlockExpression { checkBlock(node as AST.BlockExpression) }
+  }
+
+  def sample(file: Path): void {
+    test(relative(file) + " has consistent children, closures, returns and captures") {
+      val unit = parseFile(file)
+      if unit != null {
+        foreach node in nodes(unit!!) { check(node) }
+      }
+    }
+  }
+
+  def corpus(dir: String): void {
+    val files = sources(dir)
+    test("finds sources in " + dir) { assert(!files.isEmpty()) }
+    foreach file in files { sample(file) }
+  }
+
+public:
+  def this {
+    foreach dir in directories() { corpus(dir) }
+  }
+}
+
+new AstScansParitySpec().run()

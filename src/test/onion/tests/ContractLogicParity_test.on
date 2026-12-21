@@ -1,0 +1,157 @@
+import {
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.TreeSet
+  onion.compiler.AST
+  onion.compiler.contracts.ContractClauses
+  onion.compiler.contracts.ContractText
+  onion.compiler.contracts.OnionContracts
+  onion.compiler.parser.OnionParser
+  regression.AstSuite
+}
+
+class ContractLogicParitySpec extends AstSuite {
+  val logic: OnionContracts = new OnionContracts()
+
+  def external(): Map[String, Map[String, ContractClauses]] =
+    new HashMap[String, Map[String, ContractClauses]]()
+
+  def compareClass(cls: AST.ClassDeclaration, requireFields: Boolean): void {
+    val fields = new TreeSet[String]()
+    val methods = new ArrayList[AST.MethodDeclaration]()
+    val callees = new HashMap[String, AST.MethodDeclaration]()
+    val sections = new ArrayList[AST.AccessSection]()
+    val initial = cls.defaultSectionOrNull()
+    if initial != null { sections.add(initial) }
+    sections.addAll(cls.sectionsList())
+    foreach section in sections {
+      foreach member in section.membersList() {
+        if member is AST.MethodDeclaration {
+          val method = member as AST.MethodDeclaration
+          methods.add(method)
+          callees.put(method.name(), method)
+        } else if member is AST.FieldDeclaration {
+          val field = member as AST.FieldDeclaration
+          if field.typeRef() != null && field.typeRef().desc() == new AST.PrimitiveType(AST::KInt) {
+            fields.add(field.name())
+          }
+        }
+      }
+    }
+    if requireFields { assert(!fields.isEmpty()) }
+    if fields.isEmpty() { return }
+    foreach method in methods {
+      foreach field in fields {
+        foreach op in [">=", "<=", "=="] {
+          val first = logic.prove(method, field, op, fields, cls.invariantsList(), callees, external())
+          val second = new OnionContracts().prove(method, field, op, fields, cls.invariantsList(), callees, external())
+          assertEquals(first, second)
+        }
+      }
+      val post = method.ensuresList()
+      if !post.isEmpty() {
+        val first = logic.proveEnsures(method, post, cls.invariantsList(), fields, callees,
+          external(), new HashMap[String, String]())
+        val second = new OnionContracts().proveEnsures(method, post, cls.invariantsList(), fields, callees,
+          external(), new HashMap[String, String]())
+        assertEquals(first, second)
+      }
+    }
+  }
+
+  def checkText(expr: AST.Expression): void {
+    val text = logic.text(expr)
+    assert(text != null)
+    val stored = logic.write(expr)
+    if stored != null {
+      assert(!stored.contains("..."))
+      assertEquals(stored, text)
+      val parsed = logic.read(stored)
+      assert(parsed != null, stored)
+      assertEquals(logic.text(parsed), text)
+    }
+  }
+
+  def sample(file: Path): void {
+    test(relative(file) + " has stable contract text and proofs") {
+      val unit = parseFile(file)
+      if unit != null {
+        val all = nodes(unit!!)
+        foreach node in all {
+          if node is AST.Expression { checkText(node as AST.Expression) }
+        }
+        foreach node in all {
+          if node is AST.ClassDeclaration { compareClass(node as AST.ClassDeclaration, false) }
+        }
+      }
+    }
+  }
+
+  def generated(body: String, inv: String, req: String): void {
+    test("proof for { " + body + " } invariant [" + inv + "] " + req) {
+      val line = if inv.isEmpty() { "" } else { "  invariant " + inv + "\n" }
+      val source = """class C {
+#{line}  var n: Int
+  var m: Int
+public:
+  def twice(x: Int): Int requires x >= 0 && x < 100000 ensures result == x * 2 { return x * 2 }
+  def f(k: Int): void #{req} { #{body} }
+  def g(k: Int): Int #{req} ensures result >= k { return k + 1 }
+}"""
+      compareClass(OnionParser::parse(source).toplevelsList().get(0) as AST.ClassDeclaration, true)
+    }
+  }
+
+  def exprs(texts: List[String]): List[AST.Expression] {
+    val result = new ArrayList[AST.Expression]()
+    foreach text in texts { result.add(ContractText::read(text).orElseThrow()) }
+    return result
+  }
+
+  def effective(a: List[String], b: List[String], c: List[String], d: List[String]): void {
+    val supR = exprs(a)
+    val supE = exprs(b)
+    val subR = exprs(c)
+    val subE = exprs(d)
+    val first = logic.effective(supR, supE, subR, subE)
+    val second = new OnionContracts().effective(supR, supE, subR, subE)
+    assertEquals(first.length, second.length)
+    for var i = 0; i < first.length; i++ { assertEquals(first[i], second[i]) }
+    assertEquals(first[0] != null, !a.isEmpty() && !c.isEmpty())
+    assertEquals(first[1] != null, !b.isEmpty() || !d.isEmpty())
+  }
+
+public:
+  def this {
+    foreach dir in directories() {
+      foreach file in sources(dir) { sample(file) }
+    }
+    val bodies = ["n = n + k", "n = n - k", "n = n + 1", "n += k", "n -= 1", "n *= 2", "n++", "n--",
+      "if k > 0 { n = n + k } else { n = n - 1 }", "val t = n + k\n    n = t", "this.n = n + k * 2",
+      "n = -n", "if k > n { n = k }", "n = twice(k)", "n = n + twice(k)", "m = n\n    n = n + 1", "return"]
+    foreach body in bodies {
+      foreach inv in ["", "n >= 0 && n < 1000", "n < 1000000", "n >= 0 || m > 0"] {
+        foreach req in ["", "requires k >= 0 && k < 1000", "requires k > 0", "requires !(k < 0)"] {
+          generated(body, inv, req)
+        }
+      }
+    }
+
+    test("builds the same effective contract of an override") {
+      effective(["x > 0"], ["result > 0"], ["x >= 0"], ["result >= 0"])
+      effective([], ["result > 0"], ["x >= 0"], [])
+      effective(["x > 0", "x < 10"], [], [], ["result == x"])
+      effective([], [], [], [])
+    }
+
+    test("reads stored clauses and refuses invalid text") {
+      foreach text in ["n >= old(n)", "xs.size() > i", "Math::max(a, b) == c", "!(a && b)", "-x + 1", "\"s\" == t"] {
+        assert(logic.read(text) != null, text)
+      }
+      foreach text in ["x ===", ""] { assert(logic.read(text) == null, text) }
+    }
+  }
+}
+
+new ContractLogicParitySpec().run()

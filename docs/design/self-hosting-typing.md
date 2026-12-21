@@ -72,12 +72,13 @@ stands beside, so its caches (`append` by type, `String.concat`) last as long.
 
 - `select` with every kind of `case` (values, type patterns, record destructuring with nested
   patterns, regex patterns, `when` guards), the exhaustiveness check (E0042) and bare enum
-  constants: `OnionSelectExpressions.on` (`SelectExpressionTyping` only delegates; the Scala
-  stand-in is deleted)
+  constants: `OnionSelectExpressions.on`. `ControlExpressionTyping` creates it through the
+  Scala trait `SelectExpressions`; the Scala stand-in and the Scala facade are deleted.
 
-Its own Scala host, `SelectHost`, sits beside `BodyHost`: the pattern nodes of the AST,
-scrutinee specialization, the guard's narrowing, the term builders a case becomes, and the
-error codes. It is a separate file so other threads' `BodyHost` changes do not collide.
+It has no Scala host of its own. Its second class, `SelectReach`, reaches the typing state
+directly: the pattern nodes of the AST, scrutinee specialization, the guard's narrowing, the
+term builders a case becomes, and the error codes. It still shares `BodyHost` with the other
+expression parts.
 
 | Check | Result |
 |---|---|

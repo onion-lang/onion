@@ -18,6 +18,35 @@ import scala.io.Source
  */
 class FastPathParserParitySpec extends AnyFunSpec {
 
+  it("retains the clauses of each declaration when parsing the next type") {
+    val source =
+      """class Counter {
+        |  invariant n >= 0
+        |  history n >= old(n)
+        |public:
+        |  var n: Int
+        |}
+        |class Derived extends Counter {}
+        |""".stripMargin
+    val fast = OnionParser.parse(source)
+    val fallback = new JJOnionParser(new StringReader(source)).unit()
+    assert(fast == fallback)
+    val classes = fast.toplevels.collect { case cls: AST.ClassDeclaration => cls }
+    assert(classes.map(_.invariants.size) == List(1, 0))
+    assert(classes.map(_.histories.size) == List(1, 0))
+  }
+
+  it("appends a trailing closure after existing arguments") {
+    val source = "combine(42) { x -> x }"
+    val fast = OnionParser.parse(source)
+    val fallback = new JJOnionParser(new StringReader(source)).unit()
+    assert(fast == fallback)
+    val call = fallback.toplevels.head.asInstanceOf[AST.UnqualifiedMethodCall]
+    assert(call.args.size == 2)
+    assert(call.args.head.asInstanceOf[AST.IntegerLiteral].value == 42)
+    assert(call.args.last.isInstanceOf[AST.ClosureExpression])
+  }
+
   private def samples: Seq[File] =
     Option(new File("run").listFiles()).getOrElse(Array.empty[File]).toSeq
       .filter(_.getName.endsWith(".on"))

@@ -121,8 +121,8 @@ final class OnionFastParser conforms FastParser {
   val hoistedTypes: ArrayList[AST.TypeDeclaration]
 
   // The `invariant` and `history` clauses of the type body being parsed.
-  val invariantClauses: ArrayList[AST.Expression]
-  val historyClauses: ArrayList[AST.Expression]
+  var invariantClauses: ArrayList[AST.Expression]
+  var historyClauses: ArrayList[AST.Expression]
 
   // The `-` whose operand is being parsed, and the literal `2147483648`/`9223372036854775808L`
   // that is only valid as that operand (see integerLiteral).
@@ -213,7 +213,7 @@ public:
       takeHoistedTypes(tops)
     }
     if tops.isEmpty() { throw fail() } // the grammar demands at least one top-level element
-    return new AST.CompilationUnit(new Location(1, 1), null, slot(unitModule), slot(imports), AST::listOf(tops), needsBodyRewrite, AST::toScalaSet(unitAssigned))
+    return new AST.CompilationUnit(new Location(1, 1), null, slot(unitModule), slot(imports), tops, needsBodyRewrite, unitAssigned)
   }
 
   def term(): AST.Expression = expression()
@@ -925,7 +925,7 @@ private:
   }
 
   def partialUnit(tops: ArrayList[AST.Toplevel]): AST.CompilationUnit =
-    new AST.CompilationUnit(new Location(1, 1), null, slot(recModule), slot(recImports), AST::listOf(tops), needsBodyRewrite, AST::toScalaSet(unitAssigned))
+    new AST.CompilationUnit(new Location(1, 1), null, slot(recModule), slot(recImports), tops, needsBodyRewrite, unitAssigned)
 
   // A failure anywhere records the deepest diagnostic and resynchronizes; give up (returning
   // the partial unit — the errors are collected) once maxErrors is reached or EOF is hit.
@@ -1040,7 +1040,7 @@ private:
       }
     }
     expect(K::RBRACE)
-    return new AST.ImportClause(p(t), AST::listOf(imports), AST::listOf(statics))
+    return new AST.ImportClause(p(t), imports, statics)
   }
 
   def topLevel(): AST.Toplevel {
@@ -1094,7 +1094,7 @@ private:
       methods.add(methodDecl(mset))
     }
     expect(K::RBRACE)
-    return new AST.ExtensionDeclaration(p(t), receiver, AST::listOf(methods), tparams)
+    return new AST.ExtensionDeclaration(p(t), receiver, methods, AST::items(tparams))
   }
 
   def instanceDecl(): AST.InstanceDeclaration {
@@ -1108,7 +1108,7 @@ private:
     }
     expect(K::RBRACE)
     accept(K::SEMI)
-    return new AST.InstanceDeclaration(p(t), AST::M_PUBLIC(), traitType, AST::listOf(methods))
+    return new AST.InstanceDeclaration(p(t), AST::M_PUBLIC(), traitType, methods)
   }
 
   def varDecl(modifiers: Int): AST.GlobalVariableDeclaration {
@@ -1135,7 +1135,7 @@ private:
     expect(K::ASSIGN)
     val target = typ()
     eos()
-    return new AST.TypeAliasDeclaration(p(t), modifiers, c(name), tparams, target)
+    return new AST.TypeAliasDeclaration(p(t), modifiers, c(name), AST::items(tparams), target)
   }
 
   def parenthesizedArgs(): SList[AST.Argument] {
@@ -1161,7 +1161,7 @@ private:
     val k = kind(1)
     if k == K::LBRACE {
       val b = block()
-      return new AST.FunctionDeclaration(p(t1), modifiers, c(t2), args, slot(ty), b, tparams, throwsTypes, anns, AST::listOf(reqs), AST::listOf(enss))
+      return new AST.FunctionDeclaration(p(t1), modifiers, c(t2), AST::items(args), slot(ty), b, AST::items(tparams), AST::items(throwsTypes), AST::items(anns), reqs, enss)
     }
     if k == K::ASSIGN {
       enterSection()
@@ -1172,12 +1172,12 @@ private:
       eos()
       val bodyElems = new ArrayList[AST.BlockElement]()
       if isVoidReturnType(ty) { bodyElems.add(e) } else { bodyElems.add(new AST.ReturnExpression(p(t1), e)) }
-      return new AST.FunctionDeclaration(p(t1), modifiers, c(t2), args, slot(ty),
-        new AST.BlockExpression(p(t1), AST::listOf(bodyElems), leaveAssignScope()), tparams, throwsTypes, anns, AST::listOf(reqs), AST::listOf(enss))
+      return new AST.FunctionDeclaration(p(t1), modifiers, c(t2), AST::items(args), slot(ty),
+        new AST.BlockExpression(p(t1), bodyElems, AST::nameSet(leaveAssignScope())), AST::items(tparams), AST::items(throwsTypes), AST::items(anns), reqs, enss)
     }
     enterSection()
     eos()
-    return new AST.FunctionDeclaration(p(t1), modifiers, c(t2), args, slot(ty), null, tparams, throwsTypes, anns, AST::listOf(reqs), AST::listOf(enss))
+    return new AST.FunctionDeclaration(p(t1), modifiers, c(t2), AST::items(args), slot(ty), null, AST::items(tparams), AST::items(throwsTypes), AST::items(anns), reqs, enss)
   }
 
   def throwsClause(): SList[AST.TypeNode] {
@@ -1210,7 +1210,7 @@ private:
       expect(K::RBRACE)
     }
     val b = block()
-    return new AST.FunctionDeclaration(p(t1), 0, c(t2), args, slot(ty), b, NO_TYPE_PARAMS, NO_TYPES, AST::listOf(anns), NO_EXPRS, NO_EXPRS)
+    return new AST.FunctionDeclaration(p(t1), 0, c(t2), AST::items(args), slot(ty), b, AST::items(NO_TYPE_PARAMS), AST::items(NO_TYPES), anns, AST::items(NO_EXPRS), AST::items(NO_EXPRS))
   }
 
   def capability(): String {
@@ -1245,7 +1245,7 @@ private:
     eols()
     expect(K::RBRACE)
     leaveCondition()
-    return new AST.BlockExpression(p(t), elements, leaveAssignScope())
+    return new AST.BlockExpression(p(t), AST::items(elements), AST::nameSet(leaveAssignScope()))
   }
 
   def blockElementFollows(): Boolean {
@@ -1322,7 +1322,7 @@ private:
       }
     }
     recordExpectedAll(MEMBER_KINDS)
-    return new AST.AccessSection(slot(location), AST::M_PRIVATE(), AST::listOf(members))
+    return new AST.AccessSection(slot(location), AST::M_PRIVATE(), members)
   }
 
   def accessSection(): AST.AccessSection {
@@ -1349,7 +1349,7 @@ private:
       }
     }
     recordExpectedAll(MEMBER_KINDS)
-    return new AST.AccessSection(p(t), sectionType, AST::listOf(members))
+    return new AST.AccessSection(p(t), sectionType, members)
   }
 
   // The class, record and enum bodies being parsed, innermost last, each by its JVM-style
@@ -1387,8 +1387,8 @@ private:
    * `Host$Name`, it joins the unit's top level after its host. Returns its location.
    */
   def nestedTypeDecl(mset: Int, access: Int): Location {
-    val hostInvariants = new ArrayList[AST.Expression](invariantClauses)
-    val hostHistories = new ArrayList[AST.Expression](historyClauses)
+    val hostInvariants = invariantClauses
+    val hostHistories = historyClauses
     val hostInRecordBody = inRecordBody
     val k = kind(1)
     val declaration: AST.TypeDeclaration =
@@ -1396,10 +1396,8 @@ private:
       else if k == K::K_RECORD { recordDecl(mset) }
       else if k == K::K_INTERFACE { interfaceDecl(mset) }
       else { enumDecl(mset) }
-    invariantClauses.clear()
-    invariantClauses.addAll(hostInvariants)
-    historyClauses.clear()
-    historyClauses.addAll(hostHistories)
+    invariantClauses = hostInvariants
+    historyClauses = hostHistories
     inRecordBody = hostInRecordBody
     hoistedTypes.add(AST::nestedType(declaration, typeHosts.get(typeHosts.size() - 1), access))
     return declaration.location()
@@ -1436,6 +1434,13 @@ private:
     }
     params.add(argument())
     paramKinds.add(k)
+  }
+
+  // A declaration keeps these lists. A later declaration, including a nested one,
+  // must never clear clauses already attached to a tree.
+  def beginTypeClauses(): void {
+    invariantClauses = new ArrayList[AST.Expression]()
+    historyClauses = new ArrayList[AST.Expression]()
   }
 
   def classDecl(mset: Int): AST.ClassDeclaration {
@@ -1476,8 +1481,7 @@ private:
     }
     var sec1: AST.AccessSection? = null
     val sec2s = new ArrayList[AST.AccessSection]()
-    invariantClauses.clear()
-    historyClauses.clear()
+    beginTypeClauses()
     if kind(1) == K::LBRACE {
       next()
       // A body that is only clauses (or opens with them, then `public:`) has no default section.
@@ -1514,13 +1518,13 @@ private:
         i += 1
       }
       val superInits = if superArgs != null { superArgs } else { NO_EXPRS }
-      members.add(new AST.ConstructorDeclaration(p(t1), 0, AST::listOf(ctorArgs), superInits,
-        new AST.BlockExpression(p(t1), AST::listOf(assigns), null), false, true, assigns.size()))
-      sec2s.add(new AST.AccessSection(p(t1), AST::M_PUBLIC(), AST::listOf(members)))
+      members.add(new AST.ConstructorDeclaration(p(t1), 0, ctorArgs, AST::items(superInits),
+        new AST.BlockExpression(p(t1), assigns, null), false, true, assigns.size()))
+      sec2s.add(new AST.AccessSection(p(t1), AST::M_PUBLIC(), members))
     }
     popTypeHost()
-    return new AST.ClassDeclaration(p(t1), mset, c(t2), slot(ty1), AST::listOf(ty2s), AST::optionOf(slot(sec1)), AST::listOf(sec2s), tparams, hasPrimary,
-      AST::listOf(invariantClauses), AST::listOf(historyClauses))
+    return new AST.ClassDeclaration(p(t1), mset, c(t2), slot(ty1), ty2s, slot(sec1), sec2s, AST::items(tparams), hasPrimary,
+      invariantClauses, historyClauses, null)
   }
 
   def recordDecl(mset: Int): AST.RecordDeclaration {
@@ -1549,8 +1553,7 @@ private:
     val shapes = new ArrayList[AST.ShapeClause]()
     val superTypes = conformsClause()
     val sections = new ArrayList[AST.AccessSection]()
-    invariantClauses.clear()
-    historyClauses.clear()
+    beginTypeClauses()
     if accept(K::LBRACE) {
       inRecordBody = true
       var going: Boolean = true
@@ -1579,8 +1582,8 @@ private:
     }
     accept(K::SEMI)
     popTypeHost()
-    return AST::recordDeclarationWithContracts(p(t1), mset, c(t2), tparams, args, AST::listOf(superTypes), slot(fromRaw), AST::listOf(derives),
-      AST::listOf(sections), AST::listOf(shapes), AST::listOf(invariantClauses), AST::listOf(historyClauses))
+    return AST::recordDeclarationWithContracts(p(t1), mset, c(t2), AST::items(tparams), AST::items(args), superTypes, slot(fromRaw), derives,
+      sections, shapes, invariantClauses, historyClauses)
   }
 
   def interfaceDecl(mset: Int): AST.InterfaceDeclaration {
@@ -1590,8 +1593,7 @@ private:
     val tparams = if kind(1) == K::LBRACKET { typeParams() } else { NO_TYPE_PARAMS }
     val superTypes = conformsClause()
     val signatures = new ArrayList[AST.MethodDeclaration]()
-    invariantClauses.clear()
-    historyClauses.clear()
+    beginTypeClauses()
     if kind(1) == K::LBRACE {
       next()
       while kind(1) == K::K_DEF || typeClauseAhead() || nestedTypeAfterModifiers() {
@@ -1611,8 +1613,8 @@ private:
       next()
     }
     popTypeHost()
-    return new AST.InterfaceDeclaration(p(start), mset, c(name), AST::listOf(superTypes), AST::listOf(signatures), tparams,
-      AST::listOf(invariantClauses), AST::listOf(historyClauses))
+    return new AST.InterfaceDeclaration(p(start), mset, c(name), superTypes, signatures, AST::items(tparams),
+      invariantClauses, historyClauses)
   }
 
   /** `conforms T1, T2, ...` when present, else empty. */
@@ -1634,8 +1636,7 @@ private:
     val superTypes = conformsClause()
     expect(K::LBRACE)
     val signatures = new ArrayList[AST.MethodDeclaration]()
-    invariantClauses.clear()
-    historyClauses.clear()
+    beginTypeClauses()
     while kind(1) == K::K_DEF || typeClauseAhead() || nestedTypeAfterModifiers() {
       if typeClauseAhead() {
         typeClause()
@@ -1650,8 +1651,8 @@ private:
     expect(K::RBRACE)
     accept(K::SEMI)
     popTypeHost()
-    return new AST.InterfaceDeclaration(p(start), mset, c(name), AST::listOf(superTypes), AST::listOf(signatures), tparams,
-      AST::listOf(invariantClauses), AST::listOf(historyClauses))
+    return new AST.InterfaceDeclaration(p(start), mset, c(name), superTypes, signatures, AST::items(tparams),
+      invariantClauses, historyClauses)
   }
 
   def enumDecl(mset: Int): AST.EnumDeclaration {
@@ -1663,8 +1664,7 @@ private:
     expect(K::LBRACE)
     val constants = new ArrayList[AST.EnumConstant]()
     val sections = new ArrayList[AST.AccessSection]()
-    invariantClauses.clear()
-    historyClauses.clear()
+    beginTypeClauses()
     if la("case") {
       while la("case") {
         constants.add(enumCaseConstant())
@@ -1683,15 +1683,15 @@ private:
     expect(K::RBRACE)
     accept(K::SEMI)
     popTypeHost()
-    return new AST.EnumDeclaration(p(start), mset, c(name), params, AST::listOf(constants), AST::listOf(sections), tparams,
-      AST::listOf(invariantClauses), AST::listOf(historyClauses))
+    return new AST.EnumDeclaration(p(start), mset, c(name), AST::items(params), constants, sections, AST::items(tparams),
+      invariantClauses, historyClauses)
   }
 
   def enumCaseConstant(): AST.EnumConstant {
     expect(K::K_CASE)
     val name = id()
     val fields = parenthesizedArgs()
-    return AST::enumCaseConstant(p(name), c(name), fields)
+    return AST::enumCaseConstant(p(name), c(name), AST::items(fields))
   }
 
   def parenthesizedTerms(): SList[AST.Expression] {
@@ -1704,7 +1704,7 @@ private:
   def enumConstant(): AST.EnumConstant {
     val name = id()
     val args = parenthesizedTerms()
-    return AST::enumConstant(p(name), c(name), args)
+    return AST::enumConstant(p(name), c(name), AST::items(args))
   }
 
   def constructorDecl(mset: Int): AST.ConstructorDeclaration {
@@ -1721,7 +1721,7 @@ private:
       selfDelegation = true
     }
     val b = block()
-    return new AST.ConstructorDeclaration(p(t), mset, args, params, b, selfDelegation, false, 0)
+    return new AST.ConstructorDeclaration(p(t), mset, AST::items(args), AST::items(params), b, selfDelegation, false, 0)
   }
 
   def annotations(): SList[AST.Annotation] {
@@ -1768,16 +1768,16 @@ private:
       eosOrBlockEnd()
       val bodyElems = new ArrayList[AST.BlockElement]()
       if isVoidReturnType(ty) { bodyElems.add(e) } else { bodyElems.add(new AST.ReturnExpression(p(t), e)) }
-      return new AST.MethodDeclaration(p(t), mset, c(t), args, slot(ty),
-        new AST.BlockExpression(p(t), AST::listOf(bodyElems), leaveAssignScope()), tparams, throwsTypes, anns, AST::listOf(reqs), AST::listOf(enss))
+      return new AST.MethodDeclaration(p(t), mset, c(t), AST::items(args), slot(ty),
+        new AST.BlockExpression(p(t), bodyElems, AST::nameSet(leaveAssignScope())), AST::items(tparams), AST::items(throwsTypes), AST::items(anns), reqs, enss)
     }
     if k == K::LBRACE {
       leaveSection()
       val b = block()
-      return new AST.MethodDeclaration(p(t), mset, c(t), args, slot(ty), b, tparams, throwsTypes, anns, AST::listOf(reqs), AST::listOf(enss))
+      return new AST.MethodDeclaration(p(t), mset, c(t), AST::items(args), slot(ty), b, AST::items(tparams), AST::items(throwsTypes), AST::items(anns), reqs, enss)
     }
     eosOrBlockEnd()
-    return new AST.MethodDeclaration(p(t), mset, c(t), args, slot(ty), null, tparams, throwsTypes, anns, AST::listOf(reqs), AST::listOf(enss))
+    return new AST.MethodDeclaration(p(t), mset, c(t), AST::items(args), slot(ty), null, AST::items(tparams), AST::items(throwsTypes), AST::items(anns), reqs, enss)
   }
 
   /** `pipeline()` read like the condition of an `if`: a `{` after it is not a trailing lambda. */
@@ -1940,7 +1940,7 @@ private:
       cons.add(classType())
       while accept(K::PLUS) { cons.add(classType()) }
     }
-    return new AST.TypeParameter(p(name), c(name), AST::optionOf(slot(bound)), AST::listOf(cons))
+    return new AST.TypeParameter(p(name), c(name), slot(bound), cons)
   }
 
   def typeParams(): SList[AST.TypeParameter] {
@@ -1994,7 +1994,7 @@ private:
         next()
         lower = typ().desc()
       }
-      core = new AST.WildcardType(AST::optionOf(slot(upper)), AST::optionOf(slot(lower)))
+      core = new AST.WildcardType(slot(upper), slot(lower))
     } else if k == K::LPAREN {
       val start = next()
       eols()
@@ -2018,7 +2018,7 @@ private:
         expect(K::ARROW)
         eols()
         val r = returnType()
-        core = new AST.FunctionType(AST::listOf(fargs), r.desc())
+        core = new AST.FunctionType(fargs, r.desc())
       }
       loc = p(start)
     } else {
@@ -2029,7 +2029,7 @@ private:
         args.add(typ().desc())
         while accept(K::COMMA) { args.add(typ().desc()) }
         expect(K::RBRACKET)
-        core = new AST.ParameterizedType(cty.desc(), AST::listOf(args))
+        core = new AST.ParameterizedType(cty.desc(), args)
       } else {
         core = cty.desc()
       }
@@ -2121,7 +2121,7 @@ private:
     val r = returnType()
     val params = new ArrayList[AST.TypeDescriptor]()
     params.add(arg.desc())
-    return new AST.TypeNode(arg.location(), new AST.FunctionType(AST::listOf(params), r.desc()), arg.isRelaxed())
+    return new AST.TypeNode(arg.location(), new AST.FunctionType(params, r.desc()), arg.isRelaxed())
   }
 
   def lambdaArgs(parenthesized: Boolean): SList[AST.Argument] {
@@ -2264,9 +2264,9 @@ private:
     val args = argsList()
     expect(K::RPAREN)
     val ty: AST.TypeNode? = if accept(K::COLON) { returnType() } else { null }
-    if !AST::plainParameters(args) { throw fail() }
+    if !AST::plainParameters(AST::items(args)) { throw fail() }
     if kind(1) == K::LBRACE {
-      return AST::localFunction(p(t1), c(t2), args, slot(ty), block())
+      return AST::localFunction(p(t1), c(t2), AST::items(args), slot(ty), block())
     }
     enterSection()
     expect(K::ASSIGN)
@@ -2276,8 +2276,8 @@ private:
     eosOrBlockEnd()
     val bodyElems = new ArrayList[AST.BlockElement]()
     bodyElems.add(e)
-    return AST::localFunction(p(t1), c(t2), args, slot(ty),
-      new AST.BlockExpression(e.location(), AST::listOf(bodyElems), leaveAssignScope()))
+    return AST::localFunction(p(t1), c(t2), AST::items(args), slot(ty),
+      new AST.BlockExpression(e.location(), bodyElems, AST::nameSet(leaveAssignScope())))
   }
 
   def localVarDeclaration(): AST.BlockElement {
@@ -2303,7 +2303,7 @@ private:
       eols()
       val e = term()
       eosOrBlockEnd()
-      return new AST.DestructuringDeclaration(p(keyword), declMods, AST::listOf(names), e)
+      return new AST.DestructuringDeclaration(p(keyword), declMods, names, e)
     }
     val t = id()
     var ty: AST.TypeNode? = null
@@ -2404,7 +2404,7 @@ private:
       }
     }
     val b3: AST.BlockExpression? = if accept(K::K_FINALLY) { block() } else { null }
-    return new AST.TryExpression(p(t), AST::listOf(rs), b1, AST::listOf(clauses), slot(b3))
+    return new AST.TryExpression(p(t), rs, b1, clauses, slot(b3))
   }
 
   def expressionElement(): AST.Expression {
@@ -2448,7 +2448,7 @@ private:
         val elif = ifExpression()
         val only = new ArrayList[AST.BlockElement]()
         only.add(elif)
-        b2 = new AST.BlockExpression(elif.location(), AST::listOf(only), leaveAssignScope())
+        b2 = new AST.BlockExpression(elif.location(), only, AST::nameSet(leaveAssignScope()))
       }
     }
     return new AST.IfExpression(p(t), e, b1, slot(b2))
@@ -2480,7 +2480,7 @@ private:
         while accept(K::COMMA) { names.add(c(id())) }
         expect(K::RPAREN)
       }
-      return new AST.RegexPattern(p(t), t.image.substring(3, t.image.length() - 1), AST::listOf(names))
+      return new AST.RegexPattern(p(t), t.image.substring(3, t.image.length() - 1), names)
     }
     return new AST.ExpressionPattern(term())
   }
@@ -2511,14 +2511,14 @@ private:
       expect(K::LPAREN)
       val bindings = destructuringBindings()
       expect(K::RPAREN)
-      return new AST.DestructuringPattern(p(t), name.toString(), bindings)
+      return new AST.DestructuringPattern(p(t), name.toString(), AST::items(bindings))
     }
     if isId(k) && kind(2) == K::LPAREN {
       val t = id()
       expect(K::LPAREN)
       val bindings = destructuringBindings()
       expect(K::RPAREN)
-      return new AST.DestructuringPattern(p(t), c(t), bindings)
+      return new AST.DestructuringPattern(p(t), c(t), AST::items(bindings))
     }
     if isId(k) && kind(2) == K::K_IS {
       val t = id()
@@ -2552,7 +2552,7 @@ private:
     eols()
     expect(K::LBRACE)
     eols()
-    val branches = new ArrayList[Tuple2[SList[AST.Pattern], AST.BlockExpression]]()
+    val branches = new ArrayList[Tuple2[java.util.List[AST.Pattern], AST.BlockExpression]]()
     while la("case") {
       val t2 = expect(K::K_CASE)
       val patterns = new ArrayList[AST.Pattern]()
@@ -2562,7 +2562,7 @@ private:
       eols()
       enterAssignScope()
       val ss = blockElements()
-      branches.add(AST::pair(AST::listOf(patterns), new AST.BlockExpression(p(t2), ss, leaveAssignScope())))
+      branches.add(AST::pair(patterns, new AST.BlockExpression(p(t2), AST::items(ss), AST::nameSet(leaveAssignScope()))))
       eols()
     }
     eols()
@@ -2573,11 +2573,11 @@ private:
       eols()
       enterAssignScope()
       val ss = if blockElementFollows() { blockElements() } else { NO_ELEMENTS }
-      elseBlock = new AST.BlockExpression(p(t2), ss, leaveAssignScope())
+      elseBlock = new AST.BlockExpression(p(t2), AST::items(ss), AST::nameSet(leaveAssignScope()))
     }
     eols()
     expect(K::RBRACE)
-    return new AST.SelectExpression(p(t1), e1, AST::listOf(branches), slot(elseBlock))
+    return new AST.SelectExpression(p(t1), e1, branches, slot(elseBlock))
   }
 
   def terminatedReturn(): AST.ReturnExpression {
@@ -2649,14 +2649,14 @@ private:
     val entryName = AST::ForeachEntryName()
     val entryType = new AST.TypeNode(loc, new AST.ReferenceType("java.util.Map" + "$" + "Entry", true), false)
     val entryArg = new AST.Argument(loc, entryName, entryType, null, false)
-    val entrySet = new AST.MethodCall(loc, mapExpr, "entrySet", NO_EXPRS, NO_TYPES)
-    val getKey = new AST.MethodCall(loc, new AST.Id(loc, entryName), "getKey", NO_EXPRS, NO_TYPES)
-    val getValue = new AST.MethodCall(loc, new AST.Id(loc, entryName), "getValue", NO_EXPRS, NO_TYPES)
+    val entrySet = new AST.MethodCall(loc, mapExpr, "entrySet", AST::items(NO_EXPRS), AST::items(NO_TYPES))
+    val getKey = new AST.MethodCall(loc, new AST.Id(loc, entryName), "getKey", AST::items(NO_EXPRS), AST::items(NO_TYPES))
+    val getValue = new AST.MethodCall(loc, new AST.Id(loc, entryName), "getValue", AST::items(NO_EXPRS), AST::items(NO_TYPES))
     val elems = new ArrayList[AST.BlockElement]()
     elems.add(new AST.LocalVariableDeclaration(loc, AST::M_FINAL(), kName, null, getKey))
     elems.add(new AST.LocalVariableDeclaration(loc, AST::M_FINAL(), vName, null, getValue))
     elems.add(body)
-    return new AST.ForeachExpression(loc, entryArg, entrySet, new AST.BlockExpression(loc, AST::listOf(elems), null))
+    return new AST.ForeachExpression(loc, entryArg, entrySet, new AST.BlockExpression(loc, elems, null))
   }
 
   def forInitializer(): AST.ForInitializer {
@@ -2754,17 +2754,17 @@ private:
   def pipeInto(loc: Location, value: AST.Expression, rhs: AST.Expression): AST.Expression {
     select rhs {
       case call is AST.UnqualifiedMethodCall:
-        return new AST.UnqualifiedMethodCall(loc, call.name(), AST::prependToList(call.args(), value), call.typeArgs())
+        return new AST.UnqualifiedMethodCall(loc, call.name(), AST::items(AST::prependToList(call.args(), value)), call.typeArgsList())
       case id is AST.Id:
-        return new AST.UnqualifiedMethodCall(loc, id.name(), one(value), NO_TYPES)
+        return new AST.UnqualifiedMethodCall(loc, id.name(), AST::items(one(value)), AST::items(NO_TYPES))
       case call is AST.MethodCall:
-        return new AST.MethodCall(loc, call.target(), call.name(), AST::prependToList(call.args(), value), call.typeArgs())
+        return new AST.MethodCall(loc, call.target(), call.name(), AST::items(AST::prependToList(call.args(), value)), call.typeArgsList())
       case s is AST.MemberSelection:
-        return new AST.MethodCall(loc, s.target(), s.name(), one(value), NO_TYPES)
+        return new AST.MethodCall(loc, s.target(), s.name(), AST::items(one(value)), AST::items(NO_TYPES))
       case call is AST.StaticMethodCall:
-        return new AST.StaticMethodCall(loc, call.typeRef(), call.name(), AST::prependToList(call.args(), value), call.typeArgs())
+        return new AST.StaticMethodCall(loc, call.typeRef(), call.name(), AST::items(AST::prependToList(call.args(), value)), call.typeArgsList())
       case s is AST.StaticMemberSelection:
-        return new AST.StaticMethodCall(loc, s.typeRef(), s.name(), one(value), NO_TYPES)
+        return new AST.StaticMethodCall(loc, s.typeRef(), s.name(), AST::items(one(value)), AST::items(NO_TYPES))
       else:
         throw fail() // a semantic check on the already-parsed rhs shape, not a token expectation
     }
@@ -2894,7 +2894,7 @@ private:
     args.add(start)
     args.add(end)
     args.add(new AST.BooleanLiteral(loc, inclusive))
-    return new AST.NewObject(loc, new AST.TypeNode(loc, new AST.ReferenceType("onion.Range", true), false), AST::listOf(args))
+    return new AST.NewObject(loc, new AST.TypeNode(loc, new AST.ReferenceType("onion.Range", true), false), args)
   }
 
   def rangeExpr(): AST.Expression {
@@ -3146,14 +3146,14 @@ private:
     if typeArgsThenParen() {
       val tas = typeArguments()
       val args = argsAfterMemberTypeArgs()
-      return new AST.MethodCall(through(n), e, c(n), args, tas)
+      return new AST.MethodCall(through(n), e, c(n), AST::items(args), AST::items(tas))
     }
     if kind(1) == K::LPAREN {
       val args = memberCallArgs()
-      return new AST.MethodCall(through(n), e, c(n), args, NO_TYPES)
+      return new AST.MethodCall(through(n), e, c(n), AST::items(args), AST::items(NO_TYPES))
     }
     val tl = trailingLambdaOpt()
-    if tl != null { return new AST.MethodCall(through(n), e, c(n), one(tl), NO_TYPES) }
+    if tl != null { return new AST.MethodCall(through(n), e, c(n), AST::items(one(tl)), AST::items(NO_TYPES)) }
     return new AST.MemberSelection(p(t), e, c(n))
   }
 
@@ -3164,14 +3164,14 @@ private:
     if typeArgsThenParen() {
       val tas = typeArguments()
       val args = argsAfterMemberTypeArgs()
-      return new AST.SafeMethodCall(p(t), e, c(n), args, tas)
+      return new AST.SafeMethodCall(p(t), e, c(n), AST::items(args), AST::items(tas))
     }
     if kind(1) == K::LPAREN {
       val args = memberCallArgs()
-      return new AST.SafeMethodCall(p(t), e, c(n), args, NO_TYPES)
+      return new AST.SafeMethodCall(p(t), e, c(n), AST::items(args), AST::items(NO_TYPES))
     }
     val tl = trailingLambdaOpt()
-    if tl != null { return new AST.SafeMethodCall(p(t), e, c(n), one(tl), NO_TYPES) }
+    if tl != null { return new AST.SafeMethodCall(p(t), e, c(n), AST::items(one(tl)), AST::items(NO_TYPES)) }
     return new AST.SafeMemberSelection(p(t), e, c(n))
   }
 
@@ -3230,7 +3230,7 @@ private:
   /** `T::name[A](args) { lambda }` after the type arguments. */
   def staticCallWithTypeArgs(ty: AST.TypeNode, n: Token, tas: SList[AST.TypeNode]): AST.Expression {
     val es = withLambda(argsAfterTypeArgs(), trailingLambdaOpt())
-    return new AST.StaticMethodCall(through(n), ty, c(n), es, tas)
+    return new AST.StaticMethodCall(through(n), ty, c(n), AST::items(es), AST::items(tas))
   }
 
   /** `T::name(args) { lambda }` at the `(`. */
@@ -3239,7 +3239,7 @@ private:
     val args = terms()
     expect(K::RPAREN)
     val es = withLambda(args, trailingLambdaOpt())
-    return new AST.StaticMethodCall(through(n), ty, c(n), es, NO_TYPES)
+    return new AST.StaticMethodCall(through(n), ty, c(n), AST::items(es), AST::items(NO_TYPES))
   }
 
   /** The `Type::member` alternatives, in the grammar's order; falls through to `primaryRest`. */
@@ -3272,7 +3272,7 @@ private:
       expect(K::RPAREN)
       val es = withLambda(args, trailingLambdaOpt())
       needsBodyRewrite = true
-      return new AST.TraitMethodCall(through(n), ty, tas, c(n), es)
+      return new AST.TraitMethodCall(through(n), ty, AST::items(tas), c(n), AST::items(es))
     }
     if isBasicKind(kind(1)) {
       if looksLike(() -> { boxedClassType(); expect(K::COLON2); id(); typeArguments(); parenOrLambdaAhead() }) {
@@ -3341,7 +3341,7 @@ private:
   /** `Type::name` is a member selection, unless a trailing lambda follows: then it is a call with that one argument. */
   def staticMemberOrCall(colon2: Token, name: Token, ty: AST.TypeNode, tl: AST.ClosureExpression?): AST.Expression {
     if tl == null { return new AST.StaticMemberSelection(p(colon2), ty, c(name)) }
-    return new AST.StaticMethodCall(through(name), ty, c(name), one(tl), NO_TYPES)
+    return new AST.StaticMethodCall(through(name), ty, c(name), AST::items(one(tl)), AST::items(NO_TYPES))
   }
 
   def lambdaOrParen(): AST.Expression {
@@ -3362,7 +3362,7 @@ private:
         val n = id()
         val tas = typeArguments()
         val es = withLambda(argsAfterTypeArgs(), trailingLambdaOpt())
-        return new AST.SuperMethodCall(p(t), c(n), es, tas)
+        return new AST.SuperMethodCall(p(t), c(n), AST::items(es), AST::items(tas))
       }
       next()
       eols()
@@ -3370,7 +3370,7 @@ private:
       eols()
       val n = id()
       val es = withLambda(parenthesizedTerms(), trailingLambdaOpt())
-      return new AST.SuperMethodCall(through(n), c(n), es, NO_TYPES)
+      return new AST.SuperMethodCall(through(n), c(n), AST::items(es), AST::items(NO_TYPES))
     }
     return if staticAccessAhead() { staticAccessPrimary() } else { primaryRest() }
   }
@@ -3401,7 +3401,7 @@ private:
         val t = id()
         val tas = typeArguments()
         val es = withLambda(argsAfterTypeArgs(), trailingLambdaOpt())
-        return new AST.UnqualifiedMethodCall(through(t), c(t), es, tas)
+        return new AST.UnqualifiedMethodCall(through(t), c(t), AST::items(es), AST::items(tas))
       }
       if kind(2) == K::LPAREN {
         val t = id()
@@ -3409,13 +3409,13 @@ private:
         val args = terms()
         expect(K::RPAREN)
         val es = withLambda(args, trailingLambdaOpt())
-        return new AST.UnqualifiedMethodCall(through(t), c(t), es, NO_TYPES)
+        return new AST.UnqualifiedMethodCall(through(t), c(t), AST::items(es), AST::items(NO_TYPES))
       }
       if kind(2) == K::ARROW { return arrowAnonymousFunction() }
       val t = id()
       val tl = trailingLambdaOpt()
       if tl == null { return new AST.Id(p(t), c(t)) }
-      return new AST.UnqualifiedMethodCall(through(t), c(t), one(tl), NO_TYPES)
+      return new AST.UnqualifiedMethodCall(through(t), c(t), AST::items(one(tl)), AST::items(NO_TYPES))
     }
     if k == K::LBRACKET { return bracketLiteral() }
     if k == K::LPAREN {
@@ -3436,7 +3436,7 @@ private:
         eols()
         val es = terms()
         expect(K::RBRACE)
-        return new AST.NewArrayWithValues(p(t), ty, es)
+        return new AST.NewArrayWithValues(p(t), ty, AST::items(es))
       }
       return newExpression()
     }
@@ -3561,12 +3561,12 @@ private:
       }
       eols()
       expect(K::RBRACKET)
-      ty = new AST.TypeNode(ty.location(), new AST.ParameterizedType(ty.desc(), AST::listOf(newTas)), ty.isRelaxed())
+      ty = new AST.TypeNode(ty.location(), new AST.ParameterizedType(ty.desc(), newTas), ty.isRelaxed())
     }
     if kind(1) == K::LBRACKET && kind(2) != K::RBRACKET {
       val sizes = new ArrayList[AST.Expression]()
       moreSizes(sizes)
-      return new AST.NewArray(p(t), emptyDimensions(ty), AST::listOf(sizes))
+      return new AST.NewArray(p(t), emptyDimensions(ty), sizes)
     }
     if kind(1) == K::SAFE_INDEX && kind(2) != K::RBRACKET {
       next()
@@ -3576,7 +3576,7 @@ private:
       expect(K::RBRACKET)
       moreSizes(sizes)
       val nty = emptyDimensions(new AST.TypeNode(ty.location(), new AST.NullableType(ty.desc()), ty.isRelaxed()))
-      return new AST.NewArray(p(t), nty, AST::listOf(sizes))
+      return new AST.NewArray(p(t), nty, sizes)
     }
     var es: SList[AST.Expression] = NO_EXPRS
     if kind(1) == K::LPAREN {
@@ -3585,7 +3585,7 @@ private:
       es = terms()
       expect(K::RPAREN)
     }
-    return new AST.NewObject(p(t), ty, es)
+    return new AST.NewObject(p(t), ty, AST::items(es))
   }
 
   def argumentExpr(): AST.Expression {
@@ -3622,11 +3622,11 @@ private:
       next()
       eols()
       expect(K::RBRACKET)
-      return new AST.MapLiteral(p(t), AST::listOf(new ArrayList[Tuple2[AST.Expression, AST.Expression]]()))
+      return new AST.MapLiteral(p(t), new ArrayList[Tuple2[AST.Expression, AST.Expression]]())
     }
     if kind(1) == K::RBRACKET {
       next()
-      return new AST.ListLiteral(p(t), NO_EXPRS)
+      return new AST.ListLiteral(p(t), AST::items(NO_EXPRS))
     }
     val first = argumentExpr()
     if kind(1) == K::COLON {
@@ -3643,7 +3643,7 @@ private:
       }
       eols()
       expect(K::RBRACKET)
-      return new AST.MapLiteral(p(t), AST::listOf(entries))
+      return new AST.MapLiteral(p(t), entries)
     }
     // The map alternative's `:` stays in the expected set at this decision point (a Ruby
     // `["k" => "v"]` fails right here, and its diagnostic must say `:` was possible so the
@@ -3657,7 +3657,7 @@ private:
     }
     eols()
     expect(K::RBRACKET)
-    return new AST.ListLiteral(p(t), AST::listOf(elems))
+    return new AST.ListLiteral(p(t), elems)
   }
 
   def functionTypeNode(t: Token, arity: Int): AST.TypeNode =
@@ -3683,15 +3683,15 @@ private:
       val body = block()
       val ty = functionTypeNode(t, args.length())
       leaveDefault()
-      return new AST.ClosureExpression(p(t), ty, "call", args, null, body)
+      return new AST.ClosureExpression(p(t), ty, "call", AST::items(args), null, body)
     }
     leaveDefault()
     enterAssignScope()
     val eb = term()
     val elems = new ArrayList[AST.BlockElement]()
     elems.add(eb)
-    val body = new AST.BlockExpression(eb.location(), AST::listOf(elems), leaveAssignScope())
-    return new AST.ClosureExpression(p(t), functionTypeNode(t, args.length()), "call", args, null, body)
+    val body = new AST.BlockExpression(eb.location(), elems, AST::nameSet(leaveAssignScope()))
+    return new AST.ClosureExpression(p(t), functionTypeNode(t, args.length()), "call", AST::items(args), null, body)
   }
 
   def doExpression(): AST.DoExpression {
@@ -3709,7 +3709,7 @@ private:
     doBlockDepth -= 1
     leaveDefault()
     needsBodyRewrite = true
-    return new AST.DoExpression(p(t), monadType, stmts)
+    return new AST.DoExpression(p(t), monadType, AST::items(stmts))
   }
 
   def doClauses(): SList[Object] {
@@ -3768,10 +3768,10 @@ private:
     eols()
     expect(K::RBRACE)
     leaveCondition()
-    val body = new AST.BlockExpression(p(t), stmts, leaveAssignScope())
+    val body = new AST.BlockExpression(p(t), AST::items(stmts), AST::nameSet(leaveAssignScope()))
     val ty = functionTypeNode(t, args.length())
     leaveDefault()
-    return new AST.ClosureExpression(p(t), ty, "call", args, null, body)
+    return new AST.ClosureExpression(p(t), ty, "call", AST::items(args), null, body)
   }
 
   // ---------------------------------------------------------------- literals
@@ -3873,7 +3873,7 @@ private:
   def schemeCall(t: Token, prefixLen: Int): AST.Expression {
     val name = t.image.substring(0, prefixLen)
     val raw = t.image.substring(prefixLen + 1, t.image.length() - 1)
-    return new AST.UnqualifiedMethodCall(p(t), name, one(new AST.StringLiteral(p(t), raw)), NO_TYPES)
+    return new AST.UnqualifiedMethodCall(p(t), name, AST::items(one(new AST.StringLiteral(p(t), raw))), AST::items(NO_TYPES))
   }
 
   def stringLiteral(): AST.Expression {
@@ -3993,7 +3993,7 @@ private:
       }
     }
     if parts.size() == expressions.size() { parts.add("") }
-    return new AST.StringInterpolation(loc, AST::listOf(parts), AST::listOf(expressions))
+    return new AST.StringInterpolation(loc, parts, expressions)
   }
 
   /** What may follow an interpolation's term: nothing, or `,width` (`#{x,8}` pads right-aligned to 8,

@@ -30,7 +30,7 @@ final class CallableHost(bodyContext: TypingBodyContext, calls: MethodCallTyping
   def hasTypeArgs(node: AST.UnqualifiedMethodCall): Boolean = node.typeArgs.nonEmpty
   /** `f(args)` rewritten as `f.call(args)`. */
   def callNode(node: AST.UnqualifiedMethodCall): AST.MethodCall =
-    new AST.MethodCall(node.location, new AST.Id(node.location, node.name), "call", node.args, Nil)
+    new AST.MethodCall(node.location, new AST.Id(node.location, node.name), "call", AST.items(node.args), java.util.Collections.emptyList())
   /** The call typed on `target`; null when it fails (reported). */
   def typeCallOn(node: AST.MethodCall, target: Term, targetType: ObjectType, params: Array[Term], context: LocalContext, expected: Type): Term =
     calls.typeMethodCallOnObject(node, target, targetType, params, context, expected).orNull

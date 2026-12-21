@@ -34,7 +34,7 @@ object ControlExpressions {
  * subexpression, the narrowing facts of a condition, scopes, and the typed tree's statement
  * classes (built here through their Scala constructors, as the stand-in builds them).
  */
-final class ControlHost(typing: Typing, bodyContext: TypingBodyContext, body: TypingBodyPass) {
+final class ControlHost(typing: Typing, bodyContext: TypingBodyContext, body: TypingBody) {
   /** `node` typed against `expected` (null for none); null when it fails, its error reported. */
   def typed(node: AST.Expression, context: LocalContext, expected: Type): Term = body.typed(node, context, expected).orNull
   def translate(node: AST.BlockElement, context: LocalContext): ActionStatement = body.translate(node, context)

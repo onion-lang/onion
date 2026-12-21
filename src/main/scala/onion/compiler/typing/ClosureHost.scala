@@ -33,7 +33,7 @@ object Closures {
  * lambda body is typed in, the typed tree's Scala-only shapes (sequences, options, tuples)
  * and the helpers shared with the rest of the typing.
  */
-final class ClosureHost(typing: Typing, bodyContext: TypingBodyContext, body: TypingBodyPass) {
+final class ClosureHost(typing: Typing, bodyContext: TypingBodyContext, body: TypingBody) {
   private val mentionedNames = new MentionedNames
 
   // The typing in progress.

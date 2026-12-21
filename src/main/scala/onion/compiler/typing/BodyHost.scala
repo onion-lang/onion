@@ -9,7 +9,7 @@ import onion.compiler.typing.session.TypingBodyContext
  * subexpression, loading a class, reporting an error. Each Onion part takes one of these;
  * the Scala classes it replaces stay as their stand-ins.
  */
-final class BodyHost(bodyContext: TypingBodyContext, body: TypingBodyPass) {
+final class BodyHost(bodyContext: TypingBodyContext, body: TypingBody) {
   /** `node` typed against `expected` (null for none); null when it fails, its error reported. */
   def typed(node: AST.Expression, context: LocalContext, expected: Type): Term = body.typed(node, context, expected).orNull
   def load(name: String): ClassType = bodyContext.load(name)

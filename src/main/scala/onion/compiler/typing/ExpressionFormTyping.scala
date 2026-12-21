@@ -40,7 +40,7 @@ object Casts {
 final class ExpressionFormTyping(
   private val typing: Typing,
   private val bodyContext: TypingBodyContext,
-  private val body: TypingBodyPass
+  private val body: TypingBody
 ) {
   private val constructionTyping = new ConstructionTyping(typing, bodyContext, body)
   private val stringInterpolationTyping = new StringInterpolationTyping(bodyContext, body)

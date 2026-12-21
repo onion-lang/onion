@@ -806,7 +806,7 @@ final class OnionSelectExpressions conforms SelectExpressions {
   }
 
 public:
-  def this(typing: Typing, bodyContext: TypingBodyContext, body: TypingBodyPass, control: ControlExpressionTyping) {
+  def this(typing: Typing, bodyContext: TypingBodyContext, body: TypingBody, control: ControlExpressionTyping) {
     this.host = new BodyHost(bodyContext, body)
     this.sel = new SelectReach(typing, bodyContext, body, control)
     this.regexBinding = noBinding()
@@ -962,7 +962,7 @@ public:
 final class SelectReach {
   val typing: Typing
   val bodyContext: TypingBodyContext
-  val body: TypingBodyPass
+  val body: TypingBody
   val control: ControlExpressionTyping
 
   /** A semantic error by name: Scala keeps each one as a `case object`, which Onion cannot name. */
@@ -986,7 +986,7 @@ final class SelectReach {
   }
 
 public:
-  def this(typing: Typing, bodyContext: TypingBodyContext, body: TypingBodyPass, control: ControlExpressionTyping) {
+  def this(typing: Typing, bodyContext: TypingBodyContext, body: TypingBody, control: ControlExpressionTyping) {
     this.typing = typing
     this.bodyContext = bodyContext
     this.body = body

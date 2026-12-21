@@ -58,7 +58,7 @@ object ConstructionHost {
 }
 
 /** What the Onion construction typing reaches of the typing in progress. */
-final class ConstructionHost(typing: Typing, bodyContext: TypingBodyContext, body: TypingBodyPass) {
+final class ConstructionHost(typing: Typing, bodyContext: TypingBodyContext, body: TypingBody) {
   def reported: AnyRef = ConstructionHost.reported
   def definition: ClassDefinition = bodyContext.definition
   /** `node` typed against `expected` with errors muted; null when it fails. */

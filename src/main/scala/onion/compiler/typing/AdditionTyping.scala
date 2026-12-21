@@ -32,7 +32,7 @@ object Additions {
 
 private[typing] class AdditionTyping(
   private val bodyContext: TypingBodyContext,
-  private val body: TypingBodyPass
+  private val body: TypingBody
 ) {
   private val inOnion: Additions = Additions.create(new BodyHost(bodyContext, body))
 

@@ -68,7 +68,7 @@ object AssignmentTyping {
 final class AssignmentTyping(
   private val typing: Typing,
   private val bodyContext: TypingBodyContext,
-  private val body: TypingBodyPass
+  private val body: TypingBody
 ) {
 
   private val assignments: Assignments = Assignments.create(new BodyHost(bodyContext, body))

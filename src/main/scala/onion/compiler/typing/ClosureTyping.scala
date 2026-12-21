@@ -11,7 +11,7 @@ import onion.compiler.typing.session.TypingBodyContext
 final class ClosureTyping(
   private val typing: Typing,
   private val bodyContext: TypingBodyContext,
-  private val body: TypingBodyPass
+  private val body: TypingBody
 ) {
   private val closures: Closures = Closures.create(new ClosureHost(typing, bodyContext, body))
 

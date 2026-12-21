@@ -45,7 +45,7 @@ object Operators {
 
 final class OperatorTyping(
   private val bodyContext: TypingBodyContext,
-  private val body: TypingBodyPass
+  private val body: TypingBody
 ) {
   import OperatorTyping.*
 

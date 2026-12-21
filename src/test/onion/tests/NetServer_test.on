@@ -328,6 +328,33 @@ public:
 """, "NetBadPort.on")
       assertSuccess("rejected", result)
     }
+
+    // printing a server or listener
+    test("shows the bound address and port, not Class@hash") {
+      val one = Server::start("127.0.0.1", 0)
+      val every = Server::start(0)
+      val listener = Net::listen(0)
+      try {
+        assertEquals(one.toString(), "Server on 127.0.0.1:" + one.port())
+        assertEquals(every.toString(), "Server on port " + every.port())
+        assertEquals(listener.toString(), "Listener on port " + listener.port())
+      } finally {
+        one.stop()
+        every.stop()
+        listener.close()
+      }
+    }
+
+    test("puts an IPv6 address in brackets") {
+      var server: Server.Instance? = null
+      // A machine without IPv6 cannot bind it, and has nothing to print.
+      try { server = Server::start("::1", 0) } catch e: Exception { println("no IPv6: " + e.getMessage()) }
+      if server != null {
+        val text = server!!.toString()
+        server!!.stop()
+        assert(text.matches("Server on \\[[0-9a-f:]+\\]:[0-9]+"), text)
+      }
+    }
   }
 }
 

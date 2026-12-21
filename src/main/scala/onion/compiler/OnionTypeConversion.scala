@@ -13,8 +13,11 @@ import org.objectweb.asm.Type
 import scala.annotation.tailrec
 
 /**
- * @author Kota Mizushima
+ * Reads a JVM class as an Onion type. The compiler calls the version written in Onion
+ * (`OnionTypeConversions.on`, see [[toolbox.TypeConversions]]); the bodies here are its
+ * stand-in.
  *
+ * @author Kota Mizushima
  */
 object OnionTypeConversion {
   private final val asmTypeTable: Map[Int, TypedAST.BasicType] = new HashMap[Int, TypedAST.BasicType]
@@ -45,6 +48,11 @@ class OnionTypeConversion(table: ClassTable) {
   import OnionTypeConversion._
 
   def toOnionType(klass: Class[?]): TypedAST.Type = {
+    val inOnion = toolbox.TypeConversions.inOnion
+    if (inOnion != null) inOnion.fromClass(table, klass.asInstanceOf[Class[AnyRef]]) else standInToOnionType(klass)
+  }
+
+  private def standInToOnionType(klass: Class[?]): TypedAST.Type = {
     val returnType: TypedAST.Type = c2t.get(klass).asInstanceOf[TypedAST.Type]
     if (returnType != null) return returnType
     if (!klass.isArray) {
@@ -70,6 +78,11 @@ class OnionTypeConversion(table: ClassTable) {
   }
 
   def toOnionType(asmType: Type): TypedAST.Type = {
+    val inOnion = toolbox.TypeConversions.inOnion
+    if (inOnion != null) inOnion.fromAsm(table, asmType) else standInToOnionType(asmType)
+  }
+
+  private def standInToOnionType(asmType: Type): TypedAST.Type = {
     asmType.getSort match {
       case Type.VOID => TypedAST.BasicType.VOID
       case Type.BOOLEAN => TypedAST.BasicType.BOOLEAN

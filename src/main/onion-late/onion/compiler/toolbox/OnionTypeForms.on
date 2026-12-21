@@ -1,0 +1,174 @@
+module onion.compiler.toolbox
+
+import {
+  onion.compiler.TypedAST
+}
+
+/**
+ * How a type and a method are named to the user, written in Onion.
+ *
+ *   java.util.Map[java.lang.String, java.lang.Integer]    Map[String, Int]
+ *   onion.Function1[String, Int]                          String -> Int
+ *   a static method `parse` of `Json`                     Json::parse
+ *   a default argument's method `f$default$1`             f
+ *
+ * It answers as `TypeFormatting` does, the Scala object that stays as the stand-in for a
+ * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late
+ * sources"). The rules are documented there, issue by issue.
+ */
+final class OnionTypeForms conforms TypeForms {
+  static def missing(x: Object?): Boolean = x == null
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+  static def isApplied(x: Object): Boolean = x is TypedAST.AppliedClassType
+  static def applied(x: Object): TypedAST.AppliedClassType = x as TypedAST.AppliedClassType
+  static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
+  static def inner(x: Object): TypedAST.Type = (x as TypedAST.NullableType).innerType()
+  static def nameOf(x: Object): String = (x as TypedAST.Type).name()
+
+  /** The Onion primitive a `java.lang` box class stands for; null for any other class. */
+  static def primitiveName(fqcn: String): String? {
+    select fqcn {
+      case "java.lang.Integer": return "Int"
+      case "java.lang.Long": return "Long"
+      case "java.lang.Double": return "Double"
+      case "java.lang.Float": return "Float"
+      case "java.lang.Boolean": return "Boolean"
+      case "java.lang.Byte": return "Byte"
+      case "java.lang.Short": return "Short"
+      case "java.lang.Character": return "Char"
+      else: return null
+    }
+  }
+
+  /** A class name in source form: no package, `.` for a nested class's `$`, a box as its primitive. */
+  static def sourceClassName(fqcn: String): String {
+    val primitive = primitiveName(fqcn)
+    if primitive != null { return primitive }
+    val dot = fqcn.lastIndexOf(".")
+    val simple = if dot >= 0 { fqcn.substring(dot + 1) } else { fqcn }
+    return simple.replace("$", ".")
+  }
+
+  static def isTopLevelContainer(x: Object): Boolean =
+    x is TypedAST.ClassDefinition && (x as TypedAST.ClassDefinition).isTopLevelContainer()
+
+  /** The receiver type an extension block's container (`Extension$String`) stands for; null when it is not one. */
+  static def extensionReceiver(owner: TypedAST.ClassType): String? {
+    if owner is TypedAST.ClassDefinition {
+      val written = ToolboxGlue::extensionReceiverName(owner as TypedAST.ClassDefinition)
+      if written != null { return written }
+    }
+    val className = nameOf(owner)
+    val simple = className.substring(className.lastIndexOf(".") + 1)
+    val prefix = "Extension" + "$"
+    if simple.startsWith(prefix) && simple.length() > prefix.length() {
+      return simple.substring(prefix.length()).replace("_", ".")
+    }
+    return null
+  }
+
+  /** `onion.Function0` .. `onion.Function10` applied to `arity + 1` type arguments. */
+  static def isFunctionType(a: TypedAST.AppliedClassType): Boolean {
+    val n = nameOf(a.raw())
+    val prefix = "onion.Function"
+    if !n.startsWith(prefix) || n.length() <= prefix.length() { return false }
+    val digits = n.substring(prefix.length())
+    for var i: Int = 0; i < digits.length(); i++ {
+      if !Character::isDigit(digits.charAt(i)) { return false }
+    }
+    return JInteger::parseInt(digits) == a.typeArguments().length - 1
+  }
+
+  static def isFunction(x: Object): Boolean = isApplied(x) && isFunctionType(applied(x))
+
+  static def brackets(dimension: Int): String = "[]".repeat(Math::max(1, dimension))
+
+public:
+  def this { }
+
+  def sourceForm(tp: TypedAST.Type): String {
+    if missing(tp) { return "<unknown>" }
+    if isNullable(tp) {
+      val innerType = inner(tp)
+      if isFunction(innerType) { return "(" + sourceForm(innerType) + ")?" }
+      return sourceForm(innerType) + "?"
+    }
+    // `onion.FunctionN[A.., R]` is shown as the arrow the user writes (#3319).
+    if isFunction(tp) {
+      val arguments = applied(tp).typeArguments()
+      val result = sourceForm(arguments[arguments.length - 1])
+      val count = arguments.length - 1
+      if count == 1 {
+        val one: Object = arguments[0]
+        if (!isFunction(one) && !isNullable(one)) || (isNullable(one) && !isApplied(inner(one))) {
+          return sourceForm(arguments[0]) + " -> " + result
+        }
+      }
+      val written = new StringBuilder("(")
+      for var i: Int = 0; i < count; i++ {
+        if i > 0 { written.append(", ") }
+        written.append(sourceForm(arguments[i]))
+      }
+      return written.append(") -> ").append(result).toString()
+    }
+    if isApplied(tp) {
+      val base = sourceClassName(nameOf(applied(tp).raw()))
+      val arguments = applied(tp).typeArguments()
+      if arguments.length == 0 { return base }
+      val written = new StringBuilder(base).append("[")
+      for var i: Int = 0; i < arguments.length; i++ {
+        if i > 0 { written.append(", ") }
+        written.append(sourceForm(arguments[i]))
+      }
+      return written.append("]").toString()
+    }
+    if tp is TypedAST.ArrayType {
+      val arr = tp as TypedAST.ArrayType
+      return sourceForm(arr.component()) + brackets(arr.dimension())
+    }
+    if tp is TypedAST.WildcardType {
+      val w = tp as TypedAST.WildcardType
+      val lower = ToolboxGlue::lowerBound(w)
+      if lower != null { return "? super " + sourceForm(lower) }
+      if nameOf(w.upperBound()) == "java.lang.Object" { return "?" }
+      return "? extends " + sourceForm(w.upperBound())
+    }
+    if tp is TypedAST.BasicType { return (tp as TypedAST.BasicType).displayName() }
+    if tp is TypedAST.TypeVariableType { return nameOf(tp) }
+    return sourceClassName(nameOf(tp))
+  }
+
+  /** Like `sourceForm`, but a boxed wrapper keeps the name a program writes for it (`JInteger`). */
+  def componentWrittenForm(component: TypedAST.Type): String {
+    if component is TypedAST.ClassType {
+      val name = nameOf(component)
+      if primitiveName(name) != null { return "J" + name.substring(name.lastIndexOf(".") + 1) }
+    }
+    return sourceForm(component)
+  }
+
+  def methodReference(owner: TypedAST.ClassType, name: String, isStatic: Boolean): String {
+    val written = sourceMethodName(name)
+    if missing(owner) || isTopLevelContainer(owner) { return written }
+    val receiver = extensionReceiver(owner)
+    if receiver != null { return receiver + "." + written }
+    return if isStatic { nameOf(owner) + "::" + written } else { nameOf(owner) + "." + written }
+  }
+
+  /** `f$default$1$A`, the method computing a default argument, is named after `f` (#2548). */
+  def sourceMethodName(name: String): String {
+    val marker = "$" + "default" + "$"
+    var at = name.lastIndexOf(marker)
+    while at > 0 {
+      var end = at + marker.length()
+      var digits = 0
+      while end < name.length() && name.charAt(end) >= '0' && name.charAt(end) <= '9' {
+        end++
+        digits++
+      }
+      if digits > 0 && (end == name.length() || name.charAt(end) == '$') { return name.substring(0, at) }
+      at = name.lastIndexOf(marker, at - 1)
+    }
+    return name
+  }
+}

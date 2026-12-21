@@ -59,6 +59,11 @@ final class TypingOutlinePass(private val typing: Typing, private val unitContex
    * type-parameter arity (Object bounds) for every generic type in this unit.
    */
   def registerTypeParameterPlaceholders(): Unit = {
+    val onion = OutlinePass.inOnion
+    if (onion != null) onion.registerTypeParameterPlaceholders(new OutlinePassHost(typing, unitContext)) else standInRegisterTypeParameterPlaceholders()
+  }
+
+  private def standInRegisterTypeParameterPlaceholders(): Unit = {
     typing.findTopClassMapper.foreach(unitContext.currentMapper = _)
     // Phase A: register a placeholder type-parameter arity (Object bounds) for every
     // generic type BEFORE any bounds are resolved, so a self-referential bound like
@@ -80,6 +85,11 @@ final class TypingOutlinePass(private val typing: Typing, private val unitContex
    * file already has its type parameters when an earlier file names it (`Crate[Int]`, #2853).
    */
   def registerTypeParameters(): Unit = {
+    val onion = OutlinePass.inOnion
+    if (onion != null) onion.registerTypeParameters(new OutlinePassHost(typing, unitContext)) else standInRegisterTypeParameters()
+  }
+
+  private def standInRegisterTypeParameters(): Unit = {
     // Pre-pass: register every declared type's type parameters before any
     // hierarchy resolution, so 'class A : B[String]' works even when B is
     // declared later in the file, or in a later file.
@@ -113,6 +123,11 @@ final class TypingOutlinePass(private val typing: Typing, private val unitContex
   }
 
   def run(): Unit = {
+    val onion = OutlinePass.inOnion
+    if (onion != null) onion.run(new OutlinePassHost(typing, unitContext)) else standInRun()
+  }
+
+  private def standInRun(): Unit = {
     typing.findTopClassMapper.foreach(unitContext.currentMapper = _)
     unit.toplevels.foreach {
       case node: AST.ClassDeclaration => processClassDeclaration(node)

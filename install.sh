@@ -65,9 +65,9 @@ mkdir -p "$BIN_DIR" "$LIB_DIR"
 if [ "$FROM_SOURCE" = "1" ]; then
   # Find the checkout: the directory this script lives in, or the current directory.
   SCRIPT_DIR=$(CDPATH= cd -- "$(dirname "$0")" 2>/dev/null && pwd)
-  if [ -f "$SCRIPT_DIR/build.sbt" ]; then
+  if [ -f "$SCRIPT_DIR/build.py" ]; then
     SRC_DIR="$SCRIPT_DIR"
-  elif [ -f "./build.sbt" ]; then
+  elif [ -f "./build.py" ]; then
     SRC_DIR="$(pwd)"
   else
     echo "Error: --from-source requires running inside an onion checkout." >&2
@@ -76,12 +76,8 @@ if [ "$FROM_SOURCE" = "1" ]; then
   fi
   echo ""
   echo "Building onion.jar from source ($SRC_DIR)..."
-  (cd "$SRC_DIR" && sbt assembly)
-  # assemblyJarName is "onion-<dynver>.jar" (e.g. onion-0.5.0+3-abcdef12.jar), never
-  # the literal "onion.jar", and old builds from earlier versions can linger in the
-  # same directory, so pick the most recently built match rather than globbing for
-  # a fixed name or trusting alphabetical sort.
-  JAR_PATH=$(ls -t "$SRC_DIR"/target/out/jvm/scala-*/onion/onion-[0-9]*.jar 2>/dev/null | head -1)
+  (cd "$SRC_DIR" && python3 build.py assembly)
+  JAR_PATH="$SRC_DIR/target/standalone/onion-assembly.jar"
   if [ ! -f "$JAR_PATH" ]; then
     echo "Error: onion.jar not found after build" >&2
     exit 1

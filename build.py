@@ -111,6 +111,40 @@ def build(libs, work):
     dist.rename(destination)
 
 
+def assembly(work, dist):
+    """Merge the verified runtime classpath into a single executable jar."""
+    tree = work / "assembly"
+    compiler = dist / "onion.jar"
+    for archive in [compiler, *sorted((dist / "lib").glob("*.jar"))]:
+        with ZipFile(archive) as jar:
+            for item in jar.infolist():
+                name = item.filename
+                if item.is_dir() or name == "META-INF/MANIFEST.MF" or Path(name).name == "module-info.class":
+                    continue
+                # A signature on one input cannot authenticate the merged contents.
+                if name.upper().startswith("META-INF/") and name.upper().endswith((".RSA", ".SF", ".DSA", ".EC")):
+                    continue
+                dest = tree / name
+                if not dest.resolve().is_relative_to(tree.resolve()):
+                    raise ValueError(f"Invalid entry in {archive}: {name}")
+                data = jar.read(item)
+                if dest.exists():
+                    if dest.read_bytes() == data:
+                        continue
+                    if not name.startswith("META-INF/services/"):
+                        raise ValueError(f"Conflicting entry in {archive}: {name}")
+                    data = dest.read_bytes() + b"\n" + data
+                dest.parent.mkdir(exist_ok=True, parents=True)
+                dest.write_bytes(data)
+    manifest = work / "assembly.mf"
+    manifest.write_text(f"Manifest-Version: 1.0\nMain-Class: {FRONTEND}\nMulti-Release: true\n\n",
+                        encoding="ascii")
+    result = work / "onion-assembly.jar"
+    run("java", "--limit-modules", "java.base", "-cp", compiler, "onion.tools.OnionJar",
+        "cfm", result, manifest, "-C", tree, ".")
+    result.replace(OUT / result.name)
+
+
 def test_llm(work, compiler, offline):
     root = Path("batteries/llm/src")
     classes = work / "llm"
@@ -149,7 +183,7 @@ def test_llm(work, compiler, offline):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("task", choices=["build", "dist", "test-onion", "test-bootstrap", "test-java", "test-llm", "test"])
+    parser.add_argument("task", choices=["build", "dist", "assembly", "test-onion", "test-bootstrap", "test-java", "test-llm", "test"])
     parser.add_argument("--offline", action="store_true")
     args = parser.parse_args()
     os.chdir(ROOT)
@@ -158,6 +192,8 @@ def main():
         work = Path(tmp)
         build(libs, work)
         dist = OUT / "dist"
+        if args.task == "assembly":
+            assembly(work, dist)
         if args.task == "dist":
             run("java", "--limit-modules", "java.base", "-cp", dist / "onion.jar",
                 "onion.tools.OnionJar", "cfM", OUT / "onion-dist.zip", "-C", dist, ".")

@@ -1,0 +1,147 @@
+import { regression.ReferenceSuite }
+
+class OptionResultEnrichedSpec extends ReferenceSuite {
+  def run(body: String, expected: Object?): void {
+    val source = """import {
+  onion.Option
+  onion.Result
+}
+""" + """class Test {
+public:
+  static def main(args: String[]): String {
+""" + body + """
+  }
+}
+"""
+    assertSuccess(expected, runScript(source, "OptionResultEnriched.on"))
+  }
+
+  def runInt(body: String, expected: Object?): void {
+    val source = """import {
+  onion.Option
+  onion.Result
+}
+""" + """class Test {
+public:
+  static def main(args: String[]): Int {
+""" + body + """
+  }
+}
+"""
+    assertSuccess(expected, runScript(source, "OptionResultEnrichedInt.on"))
+  }
+
+public:
+  def this {
+    test("orElseGet, orNull and orElse handle absence") {
+      runInt("""val some: Option[Int] = Option::some(42)
+""" + """val non: Option[Int] = Option::none()
+""" + """val a = some.orElseGet(() -> -1)
+""" + """val b = non.orElseGet(() -> -1)
+""" + """val c = non.orElse(some).getOrElse(0)
+""" + """val d = some.orNull()
+""" + """val e = non.orNull()
+""" + """val dv = d ?: -1
+""" + """val ev = e ?: -1
+""" + "return a + b + c + dv + ev", 124)
+    }
+
+    test("contains, exists and fold inspect the value") {
+      run("""val some: Option[Int] = Option::some(42)
+""" + """val non: Option[Int] = Option::none()
+""" + """val ct = if some.contains(42) { "C" } else { "" }
+""" + """val ex = if some.exists((x: Int) -> x > 40) { "E" } else { "" }
+""" + "return ct + ex + some.fold(() -> \"none\", (x: Int) -> \"v\") + non.fold(() -> \"none\", (x: Int) -> \"v\")", "CEvnone")
+    }
+
+    test("toList holds zero or one element") {
+      runInt("""val some: Option[Int] = Option::some(42)
+""" + """val non: Option[Int] = Option::none()
+""" + "return some.toList().size() + non.toList().size()", 1)
+    }
+
+    test("of wraps a non-null value and collapses null to none") {
+      runInt("""val present: Option[Int] = Option::of(42)
+""" + """val absent: Option[Int] = Option::of(null)
+""" + """val a = present.isDefined()
+""" + """val b = absent.isDefined()
+""" + "return present.getOrElse(-1) + absent.getOrElse(-1) + (if a { 100 } else { 0 }) + (if b { 100 } else { 0 })", 141)
+    }
+
+    test("fold collapses Ok and Err") {
+      run("""val ok: Result[Int, String] = Result::ok(10)
+""" + """val er: Result[Int, String] = Result::err("boom")
+""" + "return ok.fold((e: String) -> \"e\", (v: Int) -> \"ok\") + \"|\" + er.fold((e: String) -> \"e\", (v: Int) -> \"ok\")", "ok|e")
+    }
+
+    test("recover and recoverWith rescue an Err") {
+      runInt("""val er: Result[Int, String] = Result::err("boom")
+""" + """val ok: Result[Int, String] = Result::ok(5)
+""" + """val r1 = er.recover((e: String) -> -1).getOrElse(0)
+""" + """val r2 = er.recoverWith((e: String) -> Result::ok(7)).getOrElse(0)
+""" + """val r3 = ok.recover((e: String) -> -1).getOrElse(0)
+""" + "return r1 + r2 + r3", 11)
+    }
+
+    test("mapError transforms an Err and passes through an Ok") {
+      run("""val ok: Result[Int, String] = Result::ok(10)
+""" + """val er: Result[Int, String] = Result::err("boom")
+""" + """val a = ok.mapError((e: String) -> e.toUpperCase())
+""" + """val b = er.mapError((e: String) -> e.toUpperCase())
+""" + "return a.getOrElse(-1) + \"|\" + a.isOk() + \"|\" + b.getError() + \"|\" + b.isErr()", "10|true|BOOM|true")
+    }
+
+    test("orElseGet, exists and toList work on Ok/Err") {
+      runInt("""val ok: Result[Int, String] = Result::ok(10)
+""" + """val er: Result[Int, String] = Result::err("boom")
+""" + """val a = er.orElseGet(() -> -99)
+""" + """val b = if ok.exists((v: Int) -> v > 5) { 100 } else { 0 }
+""" + """val c = ok.toList().size() + er.toList().size()
+""" + """val f = ok.orNull()
+""" + """val g = er.orNull()
+""" + """val fv = f ?: -1
+""" + """val gv = g ?: -1
+""" + "return a + b + c + fv + gv", 11)
+    }
+
+    test("ofNullable and trying wrap nullable values and throwing operations") {
+      run("""val a: Result[String, String] = Result::ofNullable("v", "boom")
+""" + """val b: Result[String, String] = Result::ofNullable(null, "boom")
+""" + """val c: Result[String, Throwable] = Result::trying(() -> "ok")
+""" + """val d: Result[String, Throwable] = Result::trying(() -> { throw new RuntimeException("bad") })
+""" + "return a.getOrElse(\"X\") + \"|\" + a.isOk() + \"|\" + b.getError() + \"|\" + b.isErr() + \"|\" + " + "c.getOrElse(\"X\") + \"|\" + c.isOk() + \"|\" + d.getError().getMessage() + \"|\" + d.isErr()", "v|true|boom|true|ok|true|bad|true")
+    }
+
+    test("getOrThrow rethrows a checked Throwable error unwrapped") {
+      run("""val r: Result[String, Throwable] = Result::trying { throw new java.io.IOException("gone") }
+""" + """try { r.getOrThrow() }
+""" + """catch e: java.io.IOException { return "io:" + e.getMessage() }
+""" + """catch e: RuntimeException { return "wrapped" }
+""" + "return \"none\"", "io:gone")
+    }
+
+    test("getOrThrow rethrows an unchecked Throwable error as the same object") {
+      run("""val boom: Throwable = new IllegalStateException("bad")
+""" + """val r: Result[String, Throwable] = Result::err(boom)
+""" + """try { r.getOrThrow() }
+""" + """catch e: IllegalStateException { return if e === boom { "same" } else { "copy" } }
+""" + "return \"none\"", "same")
+    }
+
+    test("getOrThrow still wraps a non-Throwable error in a RuntimeException with its text") {
+      run("""val r: Result[String, String] = Result::err("disk full")
+""" + """try { r.getOrThrow() }
+""" + """catch e: RuntimeException { return e.getMessage() }
+""" + "return \"none\"", "disk full")
+    }
+
+    test("get on an Err names the error") {
+      run("""val r: Result[Int, String] = Result::err("disk full")
+""" + """try { r.get() }
+""" + """catch e: java.util.NoSuchElementException { return e.getMessage() }
+""" + "return \"none\"", "Err.get(): disk full")
+    }
+  }
+}
+
+new OptionResultEnrichedSpec().run()

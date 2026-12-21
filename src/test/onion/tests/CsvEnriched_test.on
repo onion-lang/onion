@@ -1,0 +1,181 @@
+import { regression.ReferenceSuite }
+
+class CsvEnrichedSpec extends ReferenceSuite {
+  def runInt(body: String, expected: Object?): void {
+    val source = """import { onion.Csv }
+""" + """class Test {
+public:
+  static def main(args: String[]): Int {
+""" + body + """
+  }
+}
+"""
+    assertSuccess(expected, runScript(source, "CsvEnrichedInt.on"))
+  }
+
+  def runStr(body: String, expected: Object?): void {
+    val source = """import { onion.Csv }
+""" + """class Test {
+public:
+  static def main(args: String[]): String {
+""" + body + """
+  }
+}
+"""
+    assertSuccess(expected, runScript(source, "CsvEnrichedStr.on"))
+  }
+
+public:
+  def this {
+    test("treats a leading U+FEFF as an encoding marker, not part of the first header") {
+      runStr("""val rows = Csv::parseWithHeader("\uFEFFname,age\nann,3\n")
+""" + "return \"\" + rows[0].containsKey(\"name\") + \" \" + rows[0][\"name\"]", "true ann")
+    }
+
+    test("throws naming the header and both columns instead of dropping a value") {
+      runStr("""try {
+""" + """  Csv::parseWithHeader("h,h,k\n1,2,3\n")
+""" + """  return "no error"
+""" + """} catch e: IllegalArgumentException {
+""" + """  return e.getMessage()
+""" + "}", "Csv: header \"h\" appears in column 1 and column 2 (the one kept), so data row 1 would lose its value in column 1; rename one, or read the rows positionally with Csv::parse")
+    }
+
+    test("treats a second blank header as a repeat too") {
+      runStr("""try {
+""" + """  Csv::parseWithHeader("name,,\nAda,x,y\n")
+""" + """  return "no error"
+""" + """} catch e: IllegalArgumentException {
+""" + """  return "error"
+""" + "}", "error")
+    }
+
+    test("reads repeated blank headers whose columns are empty in every row") {
+      runStr("""val rows = Csv::parseWithHeader("name,age,,\nAda,36,,\nBob,40,,\n")
+""" + "return rows[0][\"name\"] + rows[1][\"name\"] + rows.size", "AdaBob2")
+    }
+
+    test("reads a header-only text with a repeated header as no rows") {
+      runInt("return Csv::parseWithHeader(\"a,b,a\\n\").size", 0)
+    }
+
+    test("reads a repeat whose earlier column is empty, keeping the later value") {
+      runStr("""val rows = Csv::parseWithHeader("h,h\n,2\n")
+""" + "return rows[0][\"h\"]", "2")
+    }
+
+    test("reads a repeat whose cells hold the same value as the kept column") {
+      runStr("return Csv::parseWithHeader(\"id,name,id\\n1,Ada,1\\n\").toString()", "[{id=1, name=Ada}]")
+    }
+
+    test("reads three repeats when every non-empty cell equals the last one") {
+      runStr("""val rows = Csv::parseWithHeader("h,h,h\n1,,1\n")
+""" + "return rows[0][\"h\"]", "1")
+    }
+
+    test("throws for three repeats when an earlier value differs, naming the kept column") {
+      runStr("""try {
+""" + """  Csv::parseWithHeader("h,h,h\n1,1,2\n")
+""" + """  return "no error"
+""" + """} catch e: IllegalArgumentException {
+""" + """  return e.getMessage()
+""" + "}", "Csv: header \"h\" appears in column 1 and column 3 (the one kept), so data row 1 would lose its value in column 1; rename one, or read the rows positionally with Csv::parse")
+    }
+
+    test("throws when the row is too short to reach the kept column") {
+      runStr("""try {
+""" + """  Csv::parseWithHeader("h,k,h\n1,2\n")
+""" + """  return "no error"
+""" + """} catch e: IllegalArgumentException {
+""" + """  return "error"
+""" + "}", "error")
+    }
+
+    test("names a repeated blank header as a blank header") {
+      runStr("""try {
+""" + """  Csv::parseWithHeader("name,,\nAda,x,y\n")
+""" + """  return "no error"
+""" + """} catch e: IllegalArgumentException {
+""" + """  return e.getMessage()
+""" + "}", "Csv: a blank header appears in column 2 and column 3 (the one kept), so data row 1 would lose its value in column 2; rename one, or read the rows positionally with Csv::parse")
+    }
+
+    test("still reads distinct headers") {
+      runStr("""val rows = Csv::parseWithHeader("a,b\n1,2\n")
+""" + "return rows[0][\"a\"] + rows[0][\"b\"]", "12")
+    }
+
+    test("throws naming the line where the quote was opened") {
+      runStr("""try {
+""" + """  Csv::parse("id,note\n1,\"oops\n2,fine\n")
+""" + """  return "no error"
+""" + """} catch e: IllegalArgumentException {
+""" + """  return e.getMessage()
+""" + "}", "Csv: unterminated quoted field starting at line 2")
+    }
+
+    test("still accepts a closed quoted field spanning lines") {
+      runInt("""val rows = Csv::parse("a,\"x\ny\"\nb,c\n")
+""" + "return rows.size()", 2)
+    }
+
+    test("a single trailing newline does not add a phantom extra row") {
+      runInt("""val rows = Csv::parse("a,b\n1,2\n")
+""" + "return rows.size()", 2)
+    }
+
+    test("a genuinely blank trailing line becomes its own one-field row, not dropped") {
+      runInt("""val rows = Csv::parse("a,b\n1,2\n\n")
+""" + "return rows.size()", 3)
+    }
+
+    test("the row for a blank trailing line holds one empty-string field") {
+      runInt("""val rows = Csv::parse("a,b\n1,2\n\n")
+""" + """val last = rows.get(2)
+""" + "return last.size()", 1)
+    }
+
+    test("a blank line in the middle of the data is parsed the same way") {
+      runInt("""val rows = Csv::parse("a,b\n\n1,2\n")
+""" + "return rows.size()", 3)
+    }
+
+    test("columnByName extracts a header-keyed column") {
+      runStr("""val recs = Csv::parseWithHeader("name,age\nAlice,30\nBob,25")
+""" + "return Csv::columnByName(recs, \"age\").get(0) + \",\" + Csv::columnByName(recs, \"age\").get(1)", "30,25")
+    }
+
+    test("column extracts a positional column including the header row") {
+      runInt("""val rows = Csv::parse("name,age\nAlice,30\nBob,25")
+""" + "return Csv::column(rows, 0).size()", 3)
+    }
+
+    test("stringify closes the parse round-trip") {
+      runStr("""val rows = Csv::parse("name,age\nAlice,30\nBob,25")
+""" + """val out = Csv::stringify(rows)
+""" + """val back = Csv::parse(out)
+""" + "return back.get(2).get(0) + \":\" + back.get(2).get(1)", "Bob:25")
+    }
+
+    test("stringify quotes fields with commas") {
+      runStr("""val rows = Csv::parse("a,b\n\"x,y\",z")
+""" + """val out = Csv::stringify(rows)
+""" + "return Csv::parse(out).get(1).get(0)", "x,y")
+    }
+
+    test("stringifyWithHeader closes the parseWithHeader round-trip") {
+      runStr("""val recs = Csv::parseWithHeader("name,age\nAlice,30\nBob,25")
+""" + """val out = Csv::stringifyWithHeader(recs)
+""" + """val back = Csv::parseWithHeader(out)
+""" + "return back.get(1).get(\"name\") + \":\" + back.get(1).get(\"age\")", "Bob:25")
+    }
+
+    test("stringifyWithHeader quotes fields with commas") {
+      runStr("""val recs = Csv::parseWithHeader("a,b\n\"x,y\",z")
+""" + """val out = Csv::stringifyWithHeader(recs)
+""" + "return Csv::parseWithHeader(out).get(0).get(\"a\")", "x,y")
+    }
+  }
+}
+
+new CsvEnrichedSpec().run()

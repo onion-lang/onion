@@ -1,0 +1,92 @@
+import {
+  java.util.HashMap
+  onion.compiler.ClassTable
+  onion.compiler.TypedAST
+  onion.compiler.TypedAST.BasicType
+  onion.compiler.TypedAST.MethodComparator
+  onion.compiler.environment.AsmRefs
+  onion.compiler.environment.ReflectionRefs
+  onion.test.FunSuite
+  org.objectweb.asm.Opcodes
+  org.objectweb.asm.tree.MethodNode
+}
+
+class CountingMethod(node: MethodNode, owner: TypedAST.ClassType, table: ClassTable)
+    extends AsmRefs.AsmMethodRef(node, owner, table, new HashMap[String, TypedAST.TypeVariableType](), false, null) {
+public:
+  var reads: Int = 0
+  override def arguments(): TypedAST.Type[] {
+    reads += 1
+    return super.arguments()
+  }
+}
+
+class MethodArgumentCountSpec extends FunSuite {
+  def definition(name: String): TypedAST.ClassDefinition =
+    new TypedAST.ClassDefinition(null, false, 0, name, null, [])
+
+  def method(desc: String, owner: TypedAST.ClassType, table: ClassTable): CountingMethod =
+    new CountingMethod(new MethodNode(Opcodes::ACC_PUBLIC, "call", desc, null, null), owner, table)
+
+  def signature(owner: TypedAST.ClassType, first: TypedAST.Type, last: TypedAST.Type): TypedAST.Method {
+    val args = new TypedAST.Type[2]
+    args[0] = first
+    args[1] = last
+    return new TypedAST.MethodDefinition(null, 0, owner, "call", args, BasicType::VOID, null)
+  }
+
+  def checkCopy(method: TypedAST.Method): void {
+    val copy = method.arguments()
+    copy[0] = BasicType::BOOLEAN
+    assert(method.arguments()[0] == BasicType::INT)
+  }
+
+public:
+  def this {
+    test("method comparison reads no defensive argument arrays") {
+      val table = new ClassTable("")
+      val owner = definition("Owner")
+      val one = method("(I)V", owner, table)
+      val two = method("(II)V", owner, table)
+      val wide = method("(J)V", owner, table)
+      val comparator = new MethodComparator()
+      assert(comparator.compare(one, two) < 0)
+      assert(comparator.compare(one, wide) < 0)
+      assertEquals(comparator.compare(one, one), 0)
+      assertEquals(one.reads + two.reads + wide.reads, 0)
+    }
+
+    test("equal names on distinct parameters leave the next parameter to decide the order") {
+      val owner = definition("Owner")
+      val first = definition("SameName")
+      val second = definition("SameName")
+      val left = signature(owner, first, BasicType::INT)
+      val right = signature(owner, second, BasicType::LONG)
+      val comparator = new MethodComparator()
+      assert(comparator.compare(left, right) != 0)
+      assertEquals(Integer::signum(comparator.compare(left, right)), -Integer::signum(comparator.compare(right, left)))
+      assertEquals(comparator.compare(left, signature(owner, second, BasicType::INT)), 0)
+    }
+
+    test("ASM argument count does not request a defensive array") {
+      val node = new MethodNode(Opcodes::ACC_PUBLIC, "sum", "(II)I", null, null)
+      val sum = new CountingMethod(node, definition("Owner"), new ClassTable(""))
+      assertEquals(sum.argumentCount(), 2)
+      assertEquals(sum.reads, 0)
+      checkCopy(sum)
+    }
+
+    test("reflection argument count and defensive arrays agree") {
+      val owner = new ReflectionRefs.ReflectClassType(String::class, new ClassTable(""))
+      val counts = new java.util.ArrayList[Int]()
+      foreach m in owner.methods("substring") {
+        counts.add(m.argumentCount())
+        checkCopy(m)
+      }
+      java.util.Collections::sort(counts)
+      assertEquals(counts, [1, 2])
+    }
+  }
+}
+
+new MethodArgumentCountSpec().run()

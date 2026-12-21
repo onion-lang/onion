@@ -1,0 +1,53 @@
+import { regression.ReferenceSuite }
+
+class StringsIsBlankExtensionCallShadowingSpec extends ReferenceSuite {
+  val emSpace: String = " "
+
+  def runBool(body: String, expected: Object?): void {
+    val source = """class Test {
+public:
+  static def main(args: String[]): Boolean {
+""" + body + """
+  }
+}
+"""
+    assertSuccess(expected, runScript(source, "StringsIsBlankShadow.on"))
+  }
+
+public:
+  def this {
+    test("s.isBlank() on a string containing only an EM SPACE (U+2003) reaches native String.isBlank and returns true") {
+      runBool("val s: String = \" #{emSpace} \"\n    return s.isBlank()", true)
+    }
+
+    test("Strings::isBlank(s) on the same string is trim()-based and returns false instead") {
+      runBool("val s: String = \" #{emSpace} \"\n    return Strings::isBlank(s)", false)
+    }
+
+    test("for an ASCII-whitespace-only string, extension-call and static-call syntax agree") {
+      runBool("return \"   \".isBlank()", true)
+      runBool("return Strings::isBlank(\"   \")", true)
+    }
+
+    test("for a non-blank string, extension-call and static-call syntax agree") {
+      runBool("return \"hi\".isBlank()", false)
+      runBool("return Strings::isBlank(\"hi\")", false)
+    }
+
+    test("docs/reference/stdlib.md's Strings Module section warns about isBlank() shadowing") {
+      val doc = moduleSection("docs/reference/stdlib.md", "## Strings Module")
+      foreach marker in ["isBlank", "trim", "U+2003", "EM SPACE"] {
+        assert(doc.contains(marker), marker)
+      }
+    }
+
+    test("docs/ja/reference/stdlib.md's Strings section warns about isBlank() shadowing") {
+      val doc = moduleSection("docs/ja/reference/stdlib.md", "## Strings モジュール")
+      foreach marker in ["isBlank", "trim", "U+2003"] {
+        assert(doc.contains(marker), marker)
+      }
+    }
+  }
+}
+
+new StringsIsBlankExtensionCallShadowingSpec().run()

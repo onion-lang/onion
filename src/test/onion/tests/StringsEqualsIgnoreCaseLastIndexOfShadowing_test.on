@@ -1,0 +1,87 @@
+import { regression.ReferenceSuite }
+
+class StringsEqualsIgnoreCaseLastIndexOfShadowingSpec extends ReferenceSuite {
+  val nullPlatformString: String = """
+val m: HashMap[String, String] = new HashMap[String, String]
+val s: String = m.get("missing") as String
+"""
+
+  def runBool(body: String, expected: Object?): void {
+    val source = """class Test {
+public:
+  static def main(args: String[]): Boolean {
+""" + body + """
+  }
+}
+"""
+    assertSuccess(expected, runScript(source, "StringsEqIgnLastIdxShadowBool.on"))
+  }
+
+  def runInt(body: String, expected: Object?): void {
+    val source = """class Test {
+public:
+  static def main(args: String[]): Int {
+""" + body + """
+  }
+}
+"""
+    assertSuccess(expected, runScript(source, "StringsEqIgnLastIdxShadowInt.on"))
+  }
+
+  def expectNpe(body: String, fileName: String): void {
+    val thrown = intercept(onion.compiler.exceptions.ScriptException::class) {
+      runScript("""class Test {
+public:
+  static def main(args: String[]): void {
+""" + body + """
+  }
+}
+""", fileName)
+    }
+    assert(thrown.getCause() is NullPointerException)
+  }
+
+public:
+  def this {
+    test("s.equalsIgnoreCase(x) on a null platform String reaches the native String.equalsIgnoreCase and throws NullPointerException") {
+      expectNpe(nullPlatformString + """    s.equalsIgnoreCase("x")
+""", "StringsEqualsIgnoreCaseShadowNpe.on")
+    }
+
+    test("Strings::equalsIgnoreCase(s, x) on the same null platform String is null-safe and returns false instead") {
+      runBool(nullPlatformString + "    return Strings::equalsIgnoreCase(s, \"x\")", false)
+    }
+
+    test("s.lastIndexOf(x) on a null platform String reaches the native String.lastIndexOf and throws NullPointerException") {
+      expectNpe(nullPlatformString + """    s.lastIndexOf("x")
+""", "StringsLastIndexOfShadowNpe.on")
+    }
+
+    test("Strings::lastIndexOf(s, x) on the same null platform String is null-safe and returns -1 instead") {
+      runInt(nullPlatformString + "    return Strings::lastIndexOf(s, \"x\")", -1)
+    }
+
+    test("for a non-null receiver, extension-call and static-call syntax agree") {
+      runBool("return \"Hello\".equalsIgnoreCase(\"HELLO\")", true)
+      runInt("return \"hello\".lastIndexOf(\"l\")", 3)
+    }
+
+    test("docs/reference/stdlib.md's Strings Module section warns about equalsIgnoreCase()/lastIndexOf() shadowing") {
+      val doc = moduleSection("docs/reference/stdlib.md", "## Strings Module")
+      foreach marker in ["equalsIgnoreCase", "lastIndexOf", "NullPointerException"] {
+        assert(doc.contains(marker), marker)
+      }
+      assert(doc.contains("s.equalsIgnoreCase(") && doc.contains("s.lastIndexOf("), "docs/reference/stdlib.md's Strings Module section does not warn about equalsIgnoreCase()/lastIndexOf() extension-call shadowing")
+    }
+
+    test("docs/ja/reference/stdlib.md's Strings section warns about equalsIgnoreCase()/lastIndexOf() shadowing") {
+      val doc = moduleSection("docs/ja/reference/stdlib.md", "## Strings モジュール")
+      foreach marker in ["equalsIgnoreCase", "lastIndexOf", "NullPointerException"] {
+        assert(doc.contains(marker), marker)
+      }
+      assert(doc.contains("s.equalsIgnoreCase(") && doc.contains("s.lastIndexOf("), "docs/ja/reference/stdlib.md's Strings section does not warn about equalsIgnoreCase()/lastIndexOf() extension-call shadowing")
+    }
+  }
+}
+
+new StringsEqualsIgnoreCaseLastIndexOfShadowingSpec().run()

@@ -1,0 +1,79 @@
+import { regression.ReferenceSuite }
+
+class StatsExtensionCallShadowingSpec extends ReferenceSuite {
+  def runInt(body: String, expected: Object?): void {
+    val source = """class Test {
+public:
+  static def main(args: String[]): Int {
+""" + body + """
+  }
+}
+"""
+    assertSuccess(expected, runScript(source, "StatsShadowInt.on"))
+  }
+
+  def runDouble(body: String, expected: Object?): void {
+    val source = """class Test {
+public:
+  static def main(args: String[]): Double {
+""" + body + """
+  }
+}
+"""
+    assertSuccess(expected, runScript(source, "StatsShadowDouble.on"))
+  }
+
+public:
+  def this {
+    test("xs.min() returns the exact Int element (Colls's behavior), not a Double") {
+      runInt("""val xs: List[Int] = [10, 20, 30, 40]
+    return xs.min()""", 10)
+      runInt("""val xs: List[Int] = [10, 20, 30, 40]
+    return xs.max()""", 40)
+    }
+
+    test("xs.min() throws on an empty list instead of returning 0.0") {
+      val thrown = intercept(onion.compiler.exceptions.ScriptException::class) {
+        runScript("""class Test {
+public:
+  static def main(args: String[]): Int {
+""" + """    val xs: List[Int] = []
+    return xs.min()
+  }
+}
+""", "StatsShadowEmptyMin.on")
+      }
+      assert(thrown.getCause() is java.util.NoSuchElementException)
+    }
+
+    test("the static Stats:: form keeps onion.Stats's safe empty-list behavior (0.0), never reachable via extension-call syntax") {
+      runDouble("""val xs: List[Int] = []
+    return Stats::min(xs)""", 0.0)
+      runDouble("""val xs: List[Int] = [10, 20, 30, 40]
+    return Stats::min(xs)""", 10.0)
+    }
+
+    test("non-colliding Stats methods behave identically via extension-call and static-call syntax") {
+      runDouble("""val xs: List[Int] = [10, 20, 30, 40]
+    return xs.average()""", 25.0)
+      runDouble("""val xs: List[Int] = [10, 20, 30, 40]
+    return Stats::average(xs)""", 25.0)
+    }
+
+    test("docs/reference/stdlib.md's Stats Module section warns about min()/max() shadowing") {
+      val doc = moduleSection("docs/reference/stdlib.md", "## Stats Module")
+      foreach marker in ["xs.min(", "xs.max(", "onion.Colls", "NoSuchElementException"] {
+        assert(doc.contains(marker), marker)
+      }
+    }
+
+    test("docs/ja/reference/stdlib.md's Stats section warns about min()/max() shadowing") {
+      val doc = moduleSection("docs/ja/reference/stdlib.md", "## Stats モジュール")
+      foreach marker in ["xs.min(", "xs.max(", "onion.Colls", "NoSuchElementException"] {
+        assert(doc.contains(marker), marker)
+      }
+    }
+  }
+}
+
+new StatsExtensionCallShadowingSpec().run()

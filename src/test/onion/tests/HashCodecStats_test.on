@@ -1,0 +1,186 @@
+import { regression.ReferenceSuite }
+
+class HashCodecStatsSpec extends ReferenceSuite {
+  def runStr(imports: String, body: String, expected: Object?): void {
+    val source = imports + """
+class Test {
+public:
+  static def main(args: String[]): String {
+""" + body + """
+  }
+}
+"""
+    assertSuccess(expected, runScript(source, "HashCodecStats.on"))
+  }
+
+  def runInt(imports: String, body: String, expected: Object?): void {
+    val source = imports + """
+class Test {
+public:
+  static def main(args: String[]): Int {
+""" + body + """
+  }
+}
+"""
+    assertSuccess(expected, runScript(source, "HashCodecStatsInt.on"))
+  }
+
+public:
+  def this {
+    test("computes known SHA-256 and MD5 digests") {
+      runStr("import { onion.Hash }", "return Hash::sha256(\"abc\") + \"|\" + Hash::md5(\"abc\")", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad|900150983cd24fb0d6963f7d28e17f72")
+    }
+
+    test("digest lengths match the algorithm") {
+      runInt("import { onion.Hash }", "return Hash::sha1(\"x\").length() + Hash::sha512(\"x\").length()", 168)
+    }
+
+    test("hashes raw bytes that are not valid UTF-8 (#3728)") {
+      runStr("import { onion.Hash }", """val b = new Byte[2]
+b[0] = (0xFF as Byte)
+return Hash::sha256Bytes(b) + "|" + Hash::md5Bytes(b) + "|" + Hash::sha1Bytes(b) + "|" + Hash::sha512Bytes(b).substring(0, 20)""", "ea5dbf9596d187e9500f23e9a680109475341cf4e81f7e043f7d97152c10772f|e0e8bfafbb0689563b2fba789c97b3cc|da33e41954997c24ad31f6c1845e18510b384f67|823ff44c829aa3b7ca79")
+    }
+
+    test("base64 round-trips") {
+      runStr("import { onion.Codec }", "return Codec::base64Decode(Codec::base64Encode(\"Hello, Onion!\"))", "Hello, Onion!")
+    }
+
+    test("hex encodes and round-trips") {
+      runStr("import { onion.Codec }", "return Codec::hexEncode(\"Hi\") + \"|\" + Codec::hexDecode(\"4869\")", "4869|Hi")
+    }
+
+    test("hexDecode rejects odd length and non-hex characters") {
+      runStr("import { onion.Codec }", """var odd: String = "none"
+var bad: String = "none"
+try { Codec::hexDecode("abc") } catch e: IllegalArgumentException { odd = "rejected" }
+try { Codec::hexDecode("zz") } catch e: IllegalArgumentException { bad = "rejected" }
+return odd + "|" + bad + "|" + Codec::hexDecode("").length()""", "rejected|rejected|0")
+    }
+
+    test("hexDecode rejects non-ASCII digits such as fullwidth or Arabic-Indic ones") {
+      runStr("import { onion.Codec }", """var fw: String = "accepted"
+var ar: String = "accepted"
+try { Codec::hexDecode("\uFF14\uFF11") } catch e: IllegalArgumentException { fw = "rejected" }
+try { Codec::hexDecode("\u0664\u0661") } catch e: IllegalArgumentException { ar = "rejected" }
+return fw + "|" + ar + "|" + Codec::hexDecode("4a6B")""", "rejected|rejected|Jk")
+    }
+
+    test("base64Decode skips line breaks and spaces, as in a file or wrapped CLI output") {
+      runStr("import { onion.Codec }", "return Codec::base64Decode(\"aGVsbG8=\\n\") + \"|\" + Codec::base64Decode(\"aGVs\\r\\nbG8g\\nd29y bGQ=\")", "hello|hello world")
+    }
+
+    test("base64Decode names the bad character, its index, and a bad length") {
+      runStr("import { onion.Codec }", """var bad: String = "none"
+var len: String = "none"
+try { Codec::base64Decode("not base64!!") } catch e: IllegalArgumentException { bad = e.getMessage() }
+try { Codec::base64Decode("a") } catch e: IllegalArgumentException { len = e.getMessage() }
+return bad + "|" + len""", "invalid Base64 character '!' at index 10|invalid Base64 length or padding: 1 character(s) after removing whitespace")
+    }
+
+    test("base64Decode skips a leading byte order mark, as in a file saved as UTF-8 with BOM (#2454)") {
+      runStr("import { onion.Codec }", "return Codec::base64Decode(\"\\uFEFFaGVsbG8=\\r\\n\")", "hello")
+    }
+
+    test("base64Decode shows an invisible or non-ASCII bad character as U+XXXX (#2454)") {
+      runStr("import { onion.Codec }", """var nbsp: String = "none"
+""" + """var bom: String = "none"
+""" + """var ctl: String = "none"
+""" + """try { Codec::base64Decode("aGVs\u00A0bG8=") } catch e: IllegalArgumentException { nbsp = e.getMessage() }
+""" + """try { Codec::base64Decode("aGVs\uFEFFbG8=") } catch e: IllegalArgumentException { bom = e.getMessage() }
+""" + """try { Codec::base64Decode("aGVs\u000CbG8=") } catch e: IllegalArgumentException { ctl = e.getMessage() }
+""" + "return nbsp + \"|\" + bom + \"|\" + ctl", "invalid Base64 character U+00A0 at index 4" + "|invalid Base64 character U+FEFF at index 4" + "|invalid Base64 character U+000C at index 4")
+    }
+
+    test("base64Decode names an emoji by its code point, not half a surrogate pair (#2470)") {
+      runStr("import { onion.Codec }", """var m: String = "none"
+""" + """try { Codec::base64Decode("aGVs\uD83D\uDE00bG8=") } catch e: IllegalArgumentException { m = e.getMessage() }
+""" + "return m", "invalid Base64 character U+1F600 at index 4")
+    }
+
+    test("urlDecode names the bad % escape and its index") {
+      runStr("import { onion.Codec }", """var a: String = "none"
+var b: String = "none"
+try { Codec::urlDecode("100%zz") } catch e: IllegalArgumentException { a = e.getMessage() }
+try { Codec::urlDecode("50%") } catch e: IllegalArgumentException { b = e.getMessage() }
+return a + "|" + b""", "invalid % escape at index 3 in \"100%zz\": a % must be followed by two hex digits|" + "invalid % escape at index 2 in \"50%\": a % must be followed by two hex digits")
+    }
+
+    test("urlDecode quotes a short window around the bad escape in a long input, not all of it") {
+      runStr("import { onion.Codec }", """val sb = new StringBuilder()
+foreach i in 1..1000 { sb.append("a") }
+sb.append("%zz")
+foreach i in 1..1000 { sb.append("b") }
+var m: String = "none"
+try { Codec::urlDecode(sb.toString()) } catch e: IllegalArgumentException { m = e.getMessage() }
+return m""", "invalid % escape at index 1000 in \"...aaaaaaaaaaaaaaaaaaaa%zzbbbbbbbbbbbbbbbbbbbb...\": " + "a % must be followed by two hex digits")
+    }
+
+    test("urlDecode's quoted window never cuts an emoji in half (#2470)") {
+      runStr("import { onion.Codec }", """val e = "😀"
+var head: String = "none"
+var tail: String = "none"
+try { Codec::urlDecode("a".repeat(30) + e + "a".repeat(19) + "%zz" + "b".repeat(50)) }
+catch x: IllegalArgumentException { head = x.getMessage() }
+try { Codec::urlDecode("a".repeat(100) + "%zz" + "b".repeat(19) + e + "b".repeat(50)) }
+catch x: IllegalArgumentException { tail = x.getMessage() }
+return head + "|" + tail""", "invalid % escape at index 51 in \"...😀" + "a".repeat(19) + "%zz" + "b".repeat(20) + "...\": " + "a % must be followed by two hex digits|" + "invalid % escape at index 100 in \"..." + "a".repeat(20) + "%zz" + "b".repeat(19) + "😀...\": " + "a % must be followed by two hex digits")
+    }
+
+    test("url encoding round-trips a reserved character") {
+      runStr("import { onion.Codec }", "return Codec::urlDecode(Codec::urlEncode(\"a b&c\"))", "a b&c")
+    }
+
+    test("sums and averages an Int list") {
+      runInt("import { onion.Stats }", """val xs: List[Int] = [10, 20, 30, 40]
+""" + "return Stats::sum(xs) + (Stats::average(xs) as Int)", 125)
+    }
+
+    test("sums a List[Int] exactly, as an Int (RFC #2760)") {
+      runStr("import { onion.Stats }", """val xs: List[Int] = [10, 20, 30, 40]
+""" + "return Int::toString(Stats::sum(xs))", "100")
+    }
+
+    test("min, max and median in double precision") {
+      runStr("import { onion.Stats }", """val xs: List[Int] = [10, 20, 30, 40]
+""" + "return Double::toString(Stats::min(xs)) + \"|\" + Double::toString(Stats::max(xs)) + \"|\" + Double::toString(Stats::median(xs))", "10.0|40.0|25.0")
+    }
+
+    test("stddev of a known sample") {
+      runStr("import { onion.Stats }", "return Double::toString(Stats::stddev([2, 4, 4, 4, 5, 5, 7, 9]))", "2.0")
+    }
+
+    test("variance of a known sample") {
+      runStr("import { onion.Stats }", "return Double::toString(Stats::variance([2, 4, 4, 4, 5, 5, 7, 9]))", "4.0")
+    }
+
+    test("sums a Long list exactly") {
+      runStr("import { onion.Stats }", """val xs: List[Long] = [10L, 20L, 30L]
+""" + "return Long::toString(Stats::sum(xs))", "60")
+    }
+
+    test("works on a Double list too") {
+      runStr("import { onion.Stats }", """val ds: List[Double] = [1.5, 2.5, 3.5]
+""" + "return Double::toString(Stats::average(ds))", "2.5")
+    }
+
+    test("returns 0.0 from every aggregate over an empty list, per the documented contract") {
+      runStr("import { onion.Stats }", """val xs: List[Double] = []
+""" + "return Double::toString(Stats::sum(xs)) + \"|\" +" + " Double::toString(Stats::average(xs)) + \"|\" +" + " Double::toString(Stats::min(xs)) + \"|\" +" + " Double::toString(Stats::max(xs)) + \"|\" +" + " Double::toString(Stats::median(xs)) + \"|\" +" + " Double::toString(Stats::variance(xs)) + \"|\" +" + " Double::toString(Stats::stddev(xs))", "0.0|0.0|0.0|0.0|0.0|0.0|0.0")
+    }
+
+    test("average and variance skip null elements the way sum, median and min/max do") {
+      runStr("import { onion.Stats }", """val xs: List[Int?] = [1, null, 3]
+""" + "return Double::toString(Stats::average(xs)) + \"|\" + Double::toString(Stats::variance(xs))", "2.0|1.0")
+    }
+
+    test("sum throws on Int and Long overflow instead of wrapping") {
+      runStr("import { onion.Stats }", """var a: String = "none"
+""" + """var b: String = "none"
+""" + """try { Stats::sum([2147483647, 1]); a = "wrapped" } catch e: ArithmeticException { a = "overflow" }
+""" + """try { Stats::sum([9223372036854775807L, 1L]); b = "wrapped" } catch e: ArithmeticException { b = "overflow" }
+""" + "return a + \"|\" + b", "overflow|overflow")
+    }
+  }
+}
+
+new HashCodecStatsSpec().run()

@@ -1,0 +1,117 @@
+import { regression.ReferenceSuite }
+
+class TextSpec extends ReferenceSuite {
+  def runStr(body: String, expected: Object?): void {
+    val source = """import { onion.Text }
+""" + """class Test {
+public:
+  static def main(args: String[]): String {
+""" + body + """
+  }
+}
+"""
+    assertSuccess(expected, runScript(source, "Text.on"))
+  }
+
+  def runInt(body: String, expected: Object?): void {
+    val source = """import { onion.Text }
+""" + """class Test {
+public:
+  static def main(args: String[]): Int {
+""" + body + """
+  }
+}
+"""
+    assertSuccess(expected, runScript(source, "TextInt.on"))
+  }
+
+  def wrapped(text: String, width: Int): String {
+    val source = """import { onion.Text }
+""" + """class Test {
+public:
+  static def main(args: String[]): String {
+""" + "    return String::join(\"|\", Text::wrap(\"" + text + "\", " + width + """))
+  }
+}
+"""
+    return successText(runScript(source, "TextWrapWide.on"))
+  }
+
+public:
+  def this {
+    test("word-wraps to the given width at word boundaries") {
+      runInt("return Text::wrap(\"the quick brown fox jumps over the lazy dog\", 15).size()", 3)
+    }
+
+    test("wrap keeps each line within the width") {
+      runStr("""val lines = Text::wrap("the quick brown fox", 10)
+""" + "return lines.get(0)", "the quick")
+    }
+
+    test("indent prefixes every line") {
+      runStr("return Text::indent(\"a\\nb\", \"> \")", """> a
+> b""")
+    }
+
+    test("dedent strips the common leading whitespace") {
+      runStr("return Text::dedent(\"    a\\n    b\\n      c\")", """a
+b
+  c""")
+    }
+
+    test("dedent strips only whitespace every line shares, not mixed tabs and spaces (#3509)") {
+      runStr("return Text::dedent(\"\\tx\\n  y\")", "\tx\n  y")
+      runStr("return Text::dedent(\"\\t  a\\n\\t b\")", """ a
+b""")
+    }
+
+    test("table aligns columns to their widest cell") {
+      runStr("""val rows = [["Name", "Dept"], ["Alice", "Eng"], ["Bob", "Sales"]]
+""" + "return Text::table(rows)", """Name   Dept
+Alice  Eng
+Bob    Sales""")
+    }
+
+    test("table counts full-width characters as two columns") {
+      runStr("""val rows = [["name", "age"], ["山田太郎", "30"], ["Bob", "5"]]
+""" + "return Text::table(rows)", """name      age
+山田太郎  30
+Bob       5""")
+    }
+
+    test("breaks Japanese text with no spaces, counting two columns per character") {
+      assert(wrapped("吾輩は猫である。名前はまだ無い。", 10) == "吾輩は猫で|ある。名前|はまだ無|い。")
+    }
+
+    test("never starts a line with closing punctuation or ends one with an opening bracket") {
+      assert(wrapped("彼は「はい」と言った。", 6) == "彼は|「は|い」と|言っ|た。")
+    }
+
+    test("moves an opening bracket that ends a space-separated word to the next line (#3058)") {
+      assert(wrapped("あいう「 えお", 4) == "あい|う|「え|お")
+    }
+
+    test("measures spaced Japanese words in columns") {
+      assert(wrapped("日本語 の 単語 を 空白 で", 10) == "日本語 の|単語 を 空|白 で")
+    }
+
+    test("breaks between a full-width character and a Latin word without adding a space") {
+      assert(wrapped("Onionは静的型付けの言語です", 12) == "Onionは静的|型付けの言語|です")
+    }
+
+    test("breaks Korean only at spaces, never between syllables of a word (#3058)") {
+      assert(wrapped("나는 학교에 갑니다", 10) == "나는|학교에|갑니다")
+      assert(wrapped("나는 학교에 갑니다", 13) == "나는 학교에|갑니다")
+    }
+
+    test("still lets a Korean word wider than the line take its own line (#3058)") {
+      assert(wrapped("가나다라마바 사", 4) == "가나다라마바|사")
+    }
+
+    test("keeps Latin-only wrapping unchanged") {
+      assert(wrapped("the quick brown fox jumps over the lazy dog", 15) == "the quick brown|fox jumps over|the lazy dog")
+    }
+  }
+}
+
+new TextSpec().run()

@@ -1,0 +1,205 @@
+import {
+  onion.compiler.ClassTable
+  onion.compiler.TypedAST.TypeVariableType
+  onion.compiler.TypedAST.BasicType
+  onion.compiler.TypedAST.BottomType
+  onion.compiler.TypedAST.NullType
+  onion.compiler.TypedAST.TypeRules
+  onion.test.FunSuite
+}
+
+class TypeRulesSpec extends FunSuite {
+public:
+  def this {
+    test("BYTE is assignable to BYTE") {
+      assert(TypeRules::isSuperType(BasicType::BYTE, BasicType::BYTE))
+    }
+    test("SHORT is supertype of BYTE") {
+      assert(TypeRules::isSuperType(BasicType::SHORT, BasicType::BYTE))
+    }
+    test("INT is supertype of BYTE") {
+      assert(TypeRules::isSuperType(BasicType::INT, BasicType::BYTE))
+    }
+    test("LONG is supertype of BYTE") {
+      assert(TypeRules::isSuperType(BasicType::LONG, BasicType::BYTE))
+    }
+    test("FLOAT is supertype of BYTE") {
+      assert(TypeRules::isSuperType(BasicType::FLOAT, BasicType::BYTE))
+    }
+    test("DOUBLE is supertype of BYTE") {
+      assert(TypeRules::isSuperType(BasicType::DOUBLE, BasicType::BYTE))
+    }
+    test("BYTE is not supertype of SHORT (narrowing)") {
+      assert(!TypeRules::isSuperType(BasicType::BYTE, BasicType::SHORT))
+    }
+    test("BOOLEAN is not assignable to/from BYTE") {
+      assert(!TypeRules::isSuperType(BasicType::BOOLEAN, BasicType::BYTE))
+      assert(!TypeRules::isSuperType(BasicType::BYTE, BasicType::BOOLEAN))
+    }
+    test("SHORT is assignable to SHORT") {
+      assert(TypeRules::isSuperType(BasicType::SHORT, BasicType::SHORT))
+    }
+    test("SHORT accepts BYTE") {
+      assert(TypeRules::isSuperType(BasicType::SHORT, BasicType::BYTE))
+    }
+    test("INT is supertype of SHORT") {
+      assert(TypeRules::isSuperType(BasicType::INT, BasicType::SHORT))
+    }
+    test("LONG is supertype of SHORT") {
+      assert(TypeRules::isSuperType(BasicType::LONG, BasicType::SHORT))
+    }
+    test("SHORT does not accept INT (narrowing)") {
+      assert(!TypeRules::isSuperType(BasicType::SHORT, BasicType::INT))
+    }
+    test("INT is assignable to INT") {
+      assert(TypeRules::isSuperType(BasicType::INT, BasicType::INT))
+    }
+    test("INT accepts BYTE, SHORT, CHAR") {
+      assert(TypeRules::isSuperType(BasicType::INT, BasicType::BYTE))
+      assert(TypeRules::isSuperType(BasicType::INT, BasicType::SHORT))
+      assert(TypeRules::isSuperType(BasicType::INT, BasicType::CHAR))
+    }
+    test("LONG is supertype of INT") {
+      assert(TypeRules::isSuperType(BasicType::LONG, BasicType::INT))
+    }
+    test("FLOAT is supertype of INT") {
+      assert(TypeRules::isSuperType(BasicType::FLOAT, BasicType::INT))
+    }
+    test("DOUBLE is supertype of INT") {
+      assert(TypeRules::isSuperType(BasicType::DOUBLE, BasicType::INT))
+    }
+    test("INT does not accept LONG (narrowing)") {
+      assert(!TypeRules::isSuperType(BasicType::INT, BasicType::LONG))
+    }
+    test("LONG is assignable to LONG") {
+      assert(TypeRules::isSuperType(BasicType::LONG, BasicType::LONG))
+    }
+    test("LONG accepts BYTE, SHORT, INT, CHAR") {
+      assert(TypeRules::isSuperType(BasicType::LONG, BasicType::BYTE))
+      assert(TypeRules::isSuperType(BasicType::LONG, BasicType::SHORT))
+      assert(TypeRules::isSuperType(BasicType::LONG, BasicType::INT))
+      assert(TypeRules::isSuperType(BasicType::LONG, BasicType::CHAR))
+    }
+    test("FLOAT is supertype of LONG") {
+      assert(TypeRules::isSuperType(BasicType::FLOAT, BasicType::LONG))
+    }
+    test("DOUBLE is supertype of LONG") {
+      assert(TypeRules::isSuperType(BasicType::DOUBLE, BasicType::LONG))
+    }
+    test("LONG does not accept FLOAT (narrowing)") {
+      assert(!TypeRules::isSuperType(BasicType::LONG, BasicType::FLOAT))
+    }
+    test("FLOAT is assignable to FLOAT") {
+      assert(TypeRules::isSuperType(BasicType::FLOAT, BasicType::FLOAT))
+    }
+    test("FLOAT accepts all integer types") {
+      assert(TypeRules::isSuperType(BasicType::FLOAT, BasicType::BYTE))
+      assert(TypeRules::isSuperType(BasicType::FLOAT, BasicType::SHORT))
+      assert(TypeRules::isSuperType(BasicType::FLOAT, BasicType::INT))
+      assert(TypeRules::isSuperType(BasicType::FLOAT, BasicType::LONG))
+      assert(TypeRules::isSuperType(BasicType::FLOAT, BasicType::CHAR))
+    }
+    test("DOUBLE is supertype of FLOAT") {
+      assert(TypeRules::isSuperType(BasicType::DOUBLE, BasicType::FLOAT))
+    }
+    test("FLOAT does not accept DOUBLE (narrowing)") {
+      assert(!TypeRules::isSuperType(BasicType::FLOAT, BasicType::DOUBLE))
+    }
+    test("DOUBLE is assignable to DOUBLE") {
+      assert(TypeRules::isSuperType(BasicType::DOUBLE, BasicType::DOUBLE))
+    }
+    test("DOUBLE accepts all numeric types") {
+      assert(TypeRules::isSuperType(BasicType::DOUBLE, BasicType::BYTE))
+      assert(TypeRules::isSuperType(BasicType::DOUBLE, BasicType::SHORT))
+      assert(TypeRules::isSuperType(BasicType::DOUBLE, BasicType::INT))
+      assert(TypeRules::isSuperType(BasicType::DOUBLE, BasicType::LONG))
+      assert(TypeRules::isSuperType(BasicType::DOUBLE, BasicType::FLOAT))
+      assert(TypeRules::isSuperType(BasicType::DOUBLE, BasicType::CHAR))
+    }
+    test("CHAR is assignable to CHAR") {
+      assert(TypeRules::isSuperType(BasicType::CHAR, BasicType::CHAR))
+    }
+    test("INT is supertype of CHAR") {
+      assert(TypeRules::isSuperType(BasicType::INT, BasicType::CHAR))
+    }
+    test("LONG is supertype of CHAR") {
+      assert(TypeRules::isSuperType(BasicType::LONG, BasicType::CHAR))
+    }
+    test("FLOAT is supertype of CHAR") {
+      assert(TypeRules::isSuperType(BasicType::FLOAT, BasicType::CHAR))
+    }
+    test("DOUBLE is supertype of CHAR") {
+      assert(TypeRules::isSuperType(BasicType::DOUBLE, BasicType::CHAR))
+    }
+    test("CHAR does not accept BYTE") {
+      assert(!TypeRules::isSuperType(BasicType::CHAR, BasicType::BYTE))
+    }
+    test("CHAR does not accept SHORT") {
+      assert(!TypeRules::isSuperType(BasicType::CHAR, BasicType::SHORT))
+    }
+    test("BOOLEAN is assignable to BOOLEAN") {
+      assert(TypeRules::isSuperType(BasicType::BOOLEAN, BasicType::BOOLEAN))
+    }
+    test("BOOLEAN is not assignable to/from any numeric type") {
+      assert(!TypeRules::isSuperType(BasicType::BOOLEAN, BasicType::INT))
+      assert(!TypeRules::isSuperType(BasicType::INT, BasicType::BOOLEAN))
+      assert(!TypeRules::isSuperType(BasicType::BOOLEAN, BasicType::BYTE))
+      assert(!TypeRules::isSuperType(BasicType::BYTE, BasicType::BOOLEAN))
+      assert(!TypeRules::isSuperType(BasicType::BOOLEAN, BasicType::LONG))
+      assert(!TypeRules::isSuperType(BasicType::LONG, BasicType::BOOLEAN))
+    }
+    test("VOID is assignable to VOID") {
+      assert(TypeRules::isSuperType(BasicType::VOID, BasicType::VOID))
+    }
+    test("VOID is not assignable to/from other types") {
+      assert(!TypeRules::isSuperType(BasicType::VOID, BasicType::INT))
+      assert(!TypeRules::isSuperType(BasicType::INT, BasicType::VOID))
+    }
+    test("is an alias for isSuperType") {
+      assert(TypeRules::isAssignable(BasicType::INT, BasicType::BYTE))
+      assert(!TypeRules::isAssignable(BasicType::BYTE, BasicType::INT))
+      assert(TypeRules::isAssignable(BasicType::DOUBLE, BasicType::FLOAT))
+    }
+    test("BasicType is not assignable from ClassType") {
+      assert(BasicType::INT.isBasicType)
+      assert(!BasicType::INT.isClassType)
+    }
+    test("BasicType is not assignable from ArrayType") {
+      assert(BasicType::INT.isBasicType)
+      assert(!BasicType::INT.isArrayType)
+    }
+    test("NullType is the null type") {
+      val nullType = NullType::NULL
+      assert(nullType.isNullType)
+      assert(!nullType.isBasicType)
+      assert(!nullType.isClassType)
+      assert(!nullType.isArrayType)
+    }
+    test("NullType is not a bottom type (BottomType is)") {
+      val nullType = NullType::NULL
+      assert(!nullType.isBottomType)
+      val bottomType = BottomType::BOTTOM
+      assert(bottomType.isBottomType)
+    }
+    test("NullType is not assignable to BasicType") {
+      val nullType = NullType::NULL
+      assert(!TypeRules::isSuperType(BasicType::INT, nullType))
+      assert(!TypeRules::isSuperType(BasicType::BOOLEAN, nullType))
+    }
+    test("BottomType is assignable to any type") {
+      val bottomType = BottomType::BOTTOM
+      assert(TypeRules::isSuperType(BasicType::INT, bottomType))
+      assert(TypeRules::isSuperType(BasicType::BOOLEAN, bottomType))
+    }
+    test("type variables are treated by their upper bound") {
+      val table = new ClassTable("")
+      val number = table.loadOrNull("java.lang.Number")!!
+      val string = table.loadOrNull("java.lang.String")!!
+      val parameter = new TypeVariableType("T", number)
+      assert(TypeRules::isSuperType(number, parameter))
+      assert(!TypeRules::isSuperType(string, parameter))
+    }
+  }
+}
+
+new TypeRulesSpec().run()

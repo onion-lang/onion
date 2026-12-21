@@ -1,0 +1,65 @@
+import {
+  java.io.StringReader
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.ArrayList
+  onion.compiler.AST
+  onion.compiler.parser.JJOnionParser
+  onion.compiler.parser.OnionParser
+  regression.CorpusSuite
+}
+
+class FastPathParserParitySpec extends CorpusSuite {
+  def sample(file: Path): void {
+    test(file.getFileName() + " produces the JavaCC AST when accepted by the fast parser") {
+      compareIfAccepted(Files::readString(file))
+    }
+  }
+
+  def compareIfAccepted(source: String): void {
+    var fast: AST.CompilationUnit? = null
+    try { fast = OnionParser::parse(source) } catch e: OnionParser.Fail { return }
+    assertEquals(fast, new JJOnionParser(new StringReader(source)).unit())
+  }
+
+public:
+  def this {
+    test("retains the clauses of each declaration when parsing the next type") {
+      val source = """class Counter {
+  invariant n >= 0
+  history n >= old(n)
+public:
+  var n: Int
+}
+class Derived extends Counter {}
+"""
+      val fast = OnionParser::parse(source)
+      assertEquals(fast, new JJOnionParser(new StringReader(source)).unit())
+      val classes = new ArrayList[AST.ClassDeclaration]()
+      foreach node in fast.toplevelsList() {
+        if node is AST.ClassDeclaration { classes.add(node as AST.ClassDeclaration) }
+      }
+      assertEquals(classes.size(), 2)
+      assertEquals(classes.get(0).invariantsList().size(), 1)
+      assertEquals(classes.get(0).historiesList().size(), 1)
+      assertEquals(classes.get(1).invariantsList().size(), 0)
+      assertEquals(classes.get(1).historiesList().size(), 0)
+    }
+
+    test("appends a trailing closure after existing arguments") {
+      val source = "combine(42) { x -> x }"
+      val fallback = new JJOnionParser(new StringReader(source)).unit()
+      assertEquals(OnionParser::parse(source), fallback)
+      val call = fallback.toplevelsList().get(0) as AST.UnqualifiedMethodCall
+      assertEquals(call.argsList().size(), 2)
+      assertEquals((call.argsList().get(0) as AST.IntegerLiteral).value(), 42)
+      assert(call.argsList().get(1) is AST.ClosureExpression)
+    }
+
+    val files = filesIn("run", ".on")
+    test("finds sample programs") { assert(!files.isEmpty()) }
+    foreach file in files { sample(file) }
+  }
+}
+
+new FastPathParserParitySpec().run()

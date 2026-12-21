@@ -1,0 +1,113 @@
+import {
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.jar.JarFile
+  regression.TempSuite
+}
+
+record Invocation(status: Int, output: String, errors: String)
+
+class ProjectDistributionSpec extends TempSuite {
+  val windows: Boolean = System::getProperty("os.name").startsWith("Windows")
+  val root: Path = Path::of("../../..").toAbsolutePath().normalize()
+
+  def invoke(launcher: Path, cwd: Path, args: List[String]): Invocation {
+    val command = new ArrayList[String]()
+    if windows { command.addAll(["cmd.exe", "/d", "/c"]) }
+    command.add(launcher.toString())
+    command.addAll(args)
+    val builder = new ProcessBuilder(command).directory(cwd.toFile())
+    builder.environment().remove("ONION_HOME")
+    builder.environment().remove("CLASSPATH")
+    val errors = scratch().resolve("stderr")
+    val process = builder.redirectError(errors.toFile()).start()
+    process.getOutputStream().close()
+    val stdout = new String(process.getInputStream().readAllBytes(), StandardCharsets::UTF_8)
+    val status = process.waitFor()
+    val stderr = new StringBuilder()
+    foreach line in Files::readAllLines(errors) {
+      if !line.startsWith("WARNING:") { stderr.append(line).append("\n") }
+    }
+    return new Invocation(status, stdout.replace("\r\n", "\n"), stderr.toString())
+  }
+
+  def checkLibraries(dist: Path): void {
+    var toml = false
+    var logging = false
+    var binding = false
+    try (val stream = Files::list(dist.resolve("lib"))) {
+      val each = stream.iterator()
+      while each.hasNext() {
+        val name = each.next().getFileName().toString()
+        assert(!name.startsWith("scala-library-") && !name.startsWith("scala3-library_3-"), name)
+        if name.startsWith("tomlj-") { toml = true }
+        if name.startsWith("slf4j-api-") { logging = true }
+        if name.startsWith("slf4j-nop-") { binding = true }
+      }
+    }
+    assert(toml, "Missing tomlj")
+    assert(logging && binding, "Missing SLF4J API or binding")
+    try (val jar = new JarFile(dist.resolve("onion.jar").toFile())) {
+      val entries = jar.entries()
+      var count = 0
+      while entries.hasMoreElements() {
+        val name = entries.nextElement().getName()
+        if name.equalsIgnoreCase("META-INF/MANIFEST.MF") {
+          assertEquals(name, "META-INF/MANIFEST.MF")
+          count += 1
+        }
+      }
+      assertEquals(count, 1)
+      val attrs = jar.getManifest().getMainAttributes()
+      assertEquals(attrs.getValue("Main-Class"), "onion.tools.CompilerFrontend")
+      foreach lib in attrs.getValue("Class-Path").split(" ") {
+        assert(Files::isRegularFile(dist.resolve(lib)), lib)
+      }
+    }
+  }
+
+public:
+  def this {
+    test("Unix launcher dispatches through OnionCli") {
+      val contents = Files::readString(root.resolve("bin/onion"))
+      assert(contents.contains("onion.tools.OnionCli"))
+      assert(!contents.contains("onion.tools.ScriptRunner"))
+      assert(!contents.contains("onion.tools.Repl"))
+    }
+
+    test("Windows launcher dispatches through OnionCli") {
+      val contents = Files::readString(root.resolve("bin/onion.bat"))
+      assert(contents.contains("onion.tools.OnionCli"))
+      assert(!contents.contains("onion.tools.ScriptRunner"))
+    }
+
+    test("installer writes a unified launcher and standalone compiler and REPL") {
+      val contents = Files::readString(root.resolve("install.sh"))
+      assert(contents.contains("write_launcher onion onion.tools.OnionCli \"\""))
+      assert(contents.contains("write_launcher onionc onion.tools.CompilerFrontend \"\""))
+      assert(contents.contains("write_launcher onion-repl onion.tools.Repl \"\""))
+    }
+
+    test("the distribution creates, runs, tests and cleans a project") {
+      val defaultDist = root.resolve("target/standalone/dist")
+      val dist = Path::of(System::getProperty("onion.dist.path", defaultDist.toString())).toRealPath()
+      val launcher = dist.resolve(if windows { "bin/onion.bat" } else { "bin/onion" })
+      assert(Files::isExecutable(launcher), launcher.toString())
+      val created = invoke(launcher, scratch(), ["new", "greeter"])
+      assert(created.status() == 0, created.errors())
+      val project = scratch().resolve("greeter").toRealPath()
+      assertEquals(created.output(), "Created " + project + "\n")
+      assertEquals(invoke(launcher, project, ["run"]), new Invocation(0, "Hello, greeter!\n", ""))
+      val result = invoke(launcher, project, ["test"])
+      assert(result.status() == 0, result.errors())
+      assertEquals(result.output(), "test tests/main_test.on ... ok\n\n1 tests, 1 passed, 0 failed\n")
+      assertEquals(invoke(launcher, project, ["clean"]), new Invocation(0, "Cleaned target\n", ""))
+      assert(Files::notExists(project.resolve("target")))
+      checkLibraries(dist)
+    }
+  }
+}
+
+new ProjectDistributionSpec().run()

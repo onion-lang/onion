@@ -1,0 +1,83 @@
+import {
+  java.io.StringReader
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.Collections
+  onion.compiler.parser.JJOnionParser
+  onion.compiler.parser.JJOnionParserConstants as K
+  onion.compiler.parser.OnionLexer
+  onion.compiler.parser.ParseException
+  onion.compiler.parser.Token
+  regression.CorpusSuite
+}
+
+record TokenSnapshot(kind: Int, image: String, beginLine: Int, beginColumn: Int, endLine: Int, endColumn: Int)
+
+class TokenStreamParitySpec extends CorpusSuite {
+  def snapshot(t: Token): TokenSnapshot =
+    new TokenSnapshot(t.kind, t.image, t.beginLine, t.beginColumn, t.endLine, t.endColumn)
+
+  // Drive the parser first so that its lexical state switches apply to both tokenizers.
+  def collect(parser: JJOnionParser, legacy: Boolean): List[TokenSnapshot] {
+    val sentinel = parser.token
+    var rejected = false
+    try { parser.unit() }
+    catch e: ParseException {
+      if !legacy { throw e }
+      rejected = true
+    }
+    assertEquals(rejected, legacy)
+    val result = new ArrayList[TokenSnapshot]()
+    var token = sentinel.next
+    while token != null {
+      val comments = new ArrayList[TokenSnapshot]()
+      var special = token.specialToken
+      while special != null {
+        comments.add(snapshot(special))
+        special = special.specialToken
+      }
+      Collections::reverse(comments)
+      result.addAll(comments)
+      result.add(snapshot(token))
+      if token.kind == K::EOF { break }
+      token = token.next
+    }
+    assert(!result.isEmpty())
+    return result
+  }
+
+  def sample(dir: String, file: Path): void {
+    val name = dir + "/" + file.getFileName()
+    test(name + " has identical token kinds, images, positions and comments") {
+      val source = Files::readString(file)
+      // This historical fixture lacks the def keyword. Compare both rejected prefixes
+      // and then the complete stream for the corresponding valid declaration.
+      val legacy = name == "src/test/run/Hello.on"
+      compare(source, legacy)
+      if legacy { compare(source.replace("static main", "static def main"), false) }
+    }
+  }
+
+  def compare(source: String, legacy: Boolean): void {
+    val expected = collect(new JJOnionParser(new StringReader(source)), legacy)
+    val actual = collect(new JJOnionParser(new OnionLexer(source)), legacy)
+    assertEquals(actual.size(), expected.size())
+    for var i = 0; i < expected.size(); i++ { assertEquals(actual.get(i), expected.get(i)) }
+  }
+
+public:
+  def this {
+    foreach dir in ["run", "src/test/run"] {
+      val files = filesIn(dir, ".on")
+      checkCorpus(dir, files)
+    }
+  }
+
+  def checkCorpus(dir: String, files: List[Path]): void {
+    test("finds sample programs in " + dir) { assert(!files.isEmpty()) }
+    foreach file in files { sample(dir, file) }
+  }
+}
+
+new TokenStreamParitySpec().run()

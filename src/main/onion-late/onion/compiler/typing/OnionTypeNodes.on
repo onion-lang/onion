@@ -108,7 +108,7 @@ final class OnionTypeNodes conforms TypeNodeResolution {
     }
   }
 
-  static def nestedSimpleName(mapper: NameResolver): String {
+  static def nestedSimpleName(mapper: TypeNameResolver): String {
     val n = asType(mapper.ownerClass()).name()
     return n.substring(n.lastIndexOf("$") + 1)
   }
@@ -127,7 +127,7 @@ final class OnionTypeNodes conforms TypeNodeResolution {
   }
 
   /** Each bare reference to a generic class, reported as a raw type (E0068). */
-  def reportRawTypes(node: AST.TypeNode, desc: AST.TypeDescriptor, mapper: NameResolver): void {
+  def reportRawTypes(node: AST.TypeNode, desc: AST.TypeDescriptor, mapper: TypeNameResolver): void {
     if desc is AST.ReferenceType {
       val ref = desc as AST.ReferenceType
       val mapped: Object? = mapper.map(ref)
@@ -337,7 +337,7 @@ public:
     this.host = new TypeNodeAccess(typing)
   }
 
-  def mapFrom(typeNode: AST.TypeNode, mapper: NameResolver, banRaw: Boolean): TypedAST.Type {
+  def mapFrom(typeNode: AST.TypeNode, mapper: TypeNameResolver, banRaw: Boolean): TypedAST.Type {
     val mappedType: TypedAST.Type? = mapper.resolveNode(typeNode)
     if mappedType == null {
       val names = new ArrayList[String]()
@@ -366,7 +366,7 @@ public:
    * An `extension` block's receiver: as [[mapFrom]], with a hint for `extension List[T] { ... }`
    * written as if `T` were a fresh type parameter.
    */
-  def mapFromExtensionReceiver(typeNode: AST.TypeNode, mapper: NameResolver): TypedAST.Type {
+  def mapFromExtensionReceiver(typeNode: AST.TypeNode, mapper: TypeNameResolver): TypedAST.Type {
     var looksLikeFreshTypeParam = false
     val desc = typeNode.desc()
     if desc is AST.ParameterizedType {
@@ -458,7 +458,7 @@ public:
     this.typing = typing
   }
 
-  def mapper(): NameResolver = typing.mapper_()
+  def mapper(): TypeNameResolver = typing.mapper_()
   def rootClass(): TypedAST.ClassType = typing.rootClass()
   def arrayOf(component: TypedAST.Type): TypedAST.Type = typing.table_().loadArray(component, 1)
 
@@ -482,14 +482,12 @@ public:
   }
 
   /** The nested class `tp` names that the owner may not see; null when it may see them all. */
-  def inaccessibleNested(m: NameResolver, tp: TypedAST.Type): TypedAST.ClassType? {
-    val found = m.inaccessibleNested(tp)
-    return if found.isEmpty() { null } else { found.get() as TypedAST.ClassType }
+  def inaccessibleNested(m: TypeNameResolver, tp: TypedAST.Type): TypedAST.ClassType? {
+    return m.inaccessibleNested(tp)
   }
   /** The host whose type parameter `name` is (#3635); null when it is none. */
-  def hostTypeParameterOwner(m: NameResolver, name: String): String? {
-    val found = m.hostTypeParameterOwner(name)
-    return if found.isEmpty() { null } else { found.get() as String }
+  def hostTypeParameterOwner(m: TypeNameResolver, name: String): String? {
+    return m.hostTypeParameterOwner(name)
   }
 
   /** The type parameters in scope, opaque. */

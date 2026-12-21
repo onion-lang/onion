@@ -21,7 +21,7 @@ import {
   onion.compiler.generics.Erasure
   onion.compiler.toolbox.OnionBoxingRules
   onion.compiler.toolbox.MessageBundle
-  onion.compiler.typing.session.TypingBodyContext
+  onion.compiler.typing.session.BodyTypingContext
   onion.compiler.typing.session.TypingUnitContext
   java.util.ArrayList
   java.util.Arrays
@@ -37,7 +37,7 @@ record PreparedDefaults(arguments: TypedAST.MethodArgument[], used: java.util.Se
 final class MethodBodyHost(
   val typing: Typing,
   val unitContext: TypingUnitContext,
-  val bodyContext: TypingBodyContext,
+  val bodyContext: BodyTypingContext,
   val pass: TypingBody,
   val construction: OnionConstructionTyping
 ) {
@@ -199,7 +199,7 @@ public:
   def withMethodTypeParams(node: AST.MethodDeclaration, body: Runnable): void {
     val own = typing.declaredTypeParams_().get(node)
     if own.isEmpty() { body.run(); return }
-    val scope = unitContext.currentTypeParams().`$plus$plus`(own.get() as scala.collection.immutable.Seq[TypeParam])
+    val scope = unitContext.currentTypeParams().extended(scala.jdk.javaapi.CollectionConverters::asJava(own.get() as scala.collection.immutable.Seq[TypeParam]))
     val previous = typing.typeParams_()
     typing.setTypeParams(scope)
     try { body.run() } finally { typing.setTypeParams(previous) }

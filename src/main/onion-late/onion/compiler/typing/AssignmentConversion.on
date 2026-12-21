@@ -251,6 +251,14 @@ public:
       return term
     }
     if expected == actual { return term }
+    // Substituting a source class into a library method's T[] can allocate a
+    // fresh array type. The shared table must never intern a local component.
+    // Avoid a redundant cast regardless of which table formed the array.
+    if expected is TypedAST.ArrayType && actual is TypedAST.ArrayType {
+      val target = expected as TypedAST.ArrayType
+      val source = actual as TypedAST.ArrayType
+      if target.dimension() == source.dimension() && target.component() === source.component() { return term }
+    }
     if expected is TypedAST.BasicType && OnionTypingChecks::fitsLiteral(expected as TypedAST.BasicType, term) {
       return new TypedAST.AsInstanceOf(node.location(), term, expected)
     }

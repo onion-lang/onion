@@ -7,11 +7,48 @@
  * ************************************************************** */
 package onion.compiler
 
-import scala.collection.mutable.Buffer
-import onion.compiler.toolbox.{Message => M}
+import scala.jdk.CollectionConverters.*
 
 /**
- * Collects and manages compiler warnings.
+ * The warnings of one compilation, kept by Onion code
+ * (`src/main/onion-late/onion/compiler/OnionWarningLog.on`, a late source loaded by name).
+ * Each category has its own method, which words the message.
+ */
+trait WarningLog {
+  def setSourceFile(file: String): Unit
+  /** `source` overrides the current source file when not null. */
+  def report(category: WarningCategory, location: Location, message: String, source: String): Unit
+  /** How many warnings there are now: a mark for [[dropSince]]. */
+  def mark(): Int
+  /** Forgets the warnings reported after `mark`. */
+  def dropSince(mark: Int): Unit
+  def warnings: java.util.List[CompileWarning]
+  def clear(): Unit
+  /** W0004; `alternative` is null when there is none. */
+  def deprecatedFeature(location: Location, feature: String, alternative: String): Unit
+  def unusedVariable(location: Location, name: String): Unit
+  def unusedImport(location: Location, importName: String): Unit
+  def unreachableCode(location: Location): Unit
+  def shadowedVariable(location: Location, name: String, originalLocation: Location): Unit
+  def unusedParameter(location: Location, name: String): Unit
+  def emptyBlock(location: Location, blockType: String): Unit
+  def redundantCast(location: Location, fromType: String, toType: String): Unit
+  def possibleNullDereference(location: Location, expression: String): Unit
+  def unnecessaryConversion(location: Location, fromType: String, toType: String): Unit
+  def nullToNonNullable(location: Location, typeName: String): Unit
+  def uncheckedCast(location: Location, fromType: String, toType: String): Unit
+  def suspiciousInterpolation(location: Location, snippet: String): Unit
+  def discardedTopLevelStatements(location: Location, count: Int): Unit
+  def platformUnboxing(location: Location, boxedTypeName: String, primitiveTypeName: String): Unit
+  def discardedBuilderResult(location: Location, className: String, methodName: String): Unit
+  def extensionMethodShadowed(location: Location, receiverName: String, methodName: String, arity: Int): Unit
+  def libraryEffectTableMalformed(source: String, location: Location, message: String): Unit
+  def libraryEffectTableForeignClass(source: String, location: Location, message: String): Unit
+}
+
+/**
+ * Collects and manages compiler warnings. The warnings are kept, and their messages
+ * worded, by the [[WarningLog]] written in Onion.
  *
  * @param level The warning level (Off, On, Error)
  * @param suppressedCategories Categories to suppress
@@ -20,156 +57,72 @@ class WarningReporter(
   level: WarningLevel = WarningLevel.On,
   suppressedCategories: Set[WarningCategory] = Set.empty
 ) {
-  private val warnings = Buffer[CompileWarning]()
-  private val seen = scala.collection.mutable.HashSet[CompileWarning]()
-  private var sourceFile: String = ""
+  private val log: WarningLog = WarningReporter.create(level == WarningLevel.Off, suppressedCategories.asJava)
 
-  def setSourceFile(file: String): Unit = {
-    sourceFile = file
-  }
+  def setSourceFile(file: String): Unit = log.setSourceFile(file)
 
   /** `source` overrides the current source file, for a warning about some other file
-   *  (a library jar's effect table). */
-  def report(category: WarningCategory, location: Location, message: String, source: String = null): Unit = {
-    if (level == WarningLevel.Off) return
-    if (suppressedCategories.contains(category)) return
-
-    // The same warning at the same place is reported once: a lambda body can be typed more
-    // than once while overloads are tried against it (#2452).
-    val warning = CompileWarning(if (source != null) source else sourceFile, location, category, message)
-    if (seen.add(warning)) warnings += warning
-  }
+   *  (a library jar's effect table). The same warning at the same place is reported once:
+   *  a lambda body can be typed more than once while overloads are tried against it (#2452). */
+  def report(category: WarningCategory, location: Location, message: String, source: String = null): Unit =
+    log.report(category, location, message, source)
 
   /** Runs `block` and forgets the warnings it reported: for typing that is only a try
    *  (an overload a lambda is tried against), whose chosen result is typed again (#2452). */
   def discarding[A](block: => A): A = {
-    val before = warnings.length
+    val before = log.mark()
     try block
-    finally {
-      warnings.drop(before).foreach(seen.remove)
-      warnings.dropRightInPlace(warnings.length - before)
-    }
+    finally log.dropSince(before)
   }
 
-  // Convenience methods for each warning category
+  def deprecatedFeature(location: Location, feature: String, alternative: Option[String] = None): Unit =
+    log.deprecatedFeature(location, feature, alternative.orNull)
+  def unusedVariable(location: Location, name: String): Unit = log.unusedVariable(location, name)
+  def unusedImport(location: Location, importName: String): Unit = log.unusedImport(location, importName)
+  def unreachableCode(location: Location): Unit = log.unreachableCode(location)
+  def shadowedVariable(location: Location, name: String, originalLocation: Location): Unit = log.shadowedVariable(location, name, originalLocation)
+  def unusedParameter(location: Location, name: String): Unit = log.unusedParameter(location, name)
+  def emptyBlock(location: Location, blockType: String): Unit = log.emptyBlock(location, blockType)
+  def redundantCast(location: Location, fromType: String, toType: String): Unit = log.redundantCast(location, fromType, toType)
+  def possibleNullDereference(location: Location, expression: String): Unit = log.possibleNullDereference(location, expression)
+  def unnecessaryConversion(location: Location, fromType: String, toType: String): Unit = log.unnecessaryConversion(location, fromType, toType)
+  def nullToNonNullable(location: Location, typeName: String): Unit = log.nullToNonNullable(location, typeName)
+  def uncheckedCast(location: Location, fromType: String, toType: String): Unit = log.uncheckedCast(location, fromType, toType)
+  def suspiciousInterpolation(location: Location, snippet: String): Unit = log.suspiciousInterpolation(location, snippet)
+  def discardedTopLevelStatements(location: Location, count: Int): Unit = log.discardedTopLevelStatements(location, count)
+  def platformUnboxing(location: Location, boxedTypeName: String, primitiveTypeName: String): Unit = log.platformUnboxing(location, boxedTypeName, primitiveTypeName)
+  def discardedBuilderResult(location: Location, className: String, methodName: String): Unit = log.discardedBuilderResult(location, className, methodName)
+  def extensionMethodShadowed(location: Location, receiverName: String, methodName: String, arity: Int): Unit = log.extensionMethodShadowed(location, receiverName, methodName, arity)
+  def libraryEffectTableMalformed(source: String, location: Location, message: String): Unit = log.libraryEffectTableMalformed(source, location, message)
+  def libraryEffectTableForeignClass(source: String, location: Location, message: String): Unit = log.libraryEffectTableForeignClass(source, location, message)
 
-  def unusedVariable(location: Location, name: String): Unit = {
-    report(WarningCategory.UnusedVariable, location, M("warning.W0001", name))
-  }
+  def getWarnings: Seq[CompileWarning] = log.warnings.asScala.toSeq
 
-  def unusedImport(location: Location, importName: String): Unit = {
-    report(WarningCategory.UnusedImport, location, M("warning.W0002", importName))
-  }
+  def hasWarnings: Boolean = !log.warnings.isEmpty
 
-  def unreachableCode(location: Location): Unit = {
-    report(WarningCategory.UnreachableCode, location, M("warning.W0003"))
-  }
+  def warningCount: Int = log.warnings.size
 
-  def deprecatedFeature(location: Location, feature: String, alternative: Option[String] = None): Unit = {
-    val msg = alternative match {
-      case Some(alt) => M("warning.W0004", feature, alt)
-      case None => M("warning.W0004.noAlternative", feature)
-    }
-    report(WarningCategory.DeprecatedFeature, location, msg)
-  }
-
-  def shadowedVariable(location: Location, name: String, originalLocation: Location): Unit = {
-    val origLoc = if (originalLocation != null) M("warning.W0005.original", originalLocation.line.toString) else ""
-    report(WarningCategory.ShadowedVariable, location, M("warning.W0005", name, origLoc))
-  }
-
-  def unusedParameter(location: Location, name: String): Unit = {
-    report(WarningCategory.UnusedParameter, location, M("warning.W0006", name))
-  }
-
-  def emptyBlock(location: Location, blockType: String): Unit = {
-    report(WarningCategory.EmptyBlock, location, M("warning.W0007", blockType))
-  }
-
-  def redundantCast(location: Location, fromType: String, toType: String): Unit = {
-    report(WarningCategory.RedundantCast, location, M("warning.W0008", fromType, toType))
-  }
-
-  def possibleNullDereference(location: Location, expression: String): Unit = {
-    report(WarningCategory.PossibleNullDeref, location, M("warning.W0009", expression))
-  }
-
-  def unnecessaryConversion(location: Location, fromType: String, toType: String): Unit = {
-    report(WarningCategory.UnnecessaryConversion, location, M("warning.W0010", fromType, toType))
-  }
-
-  def nullToNonNullable(location: Location, typeName: String): Unit = {
-    report(WarningCategory.NullToNonNullable, location,
-      M("warning.W0012", typeName))
-  }
-
-  def uncheckedCast(location: Location, fromType: String, toType: String): Unit = {
-    report(WarningCategory.UncheckedCast, location, M("warning.W0011", fromType, toType))
-  }
-
-  def suspiciousInterpolation(location: Location, snippet: String): Unit = {
-    report(WarningCategory.SuspiciousInterpolation, location,
-      M("warning.W0013", snippet))
-  }
-
-  def discardedTopLevelStatements(location: Location, count: Int): Unit = {
-    val key = if (count == 1) "warning.W0014.one" else "warning.W0014.many"
-    report(WarningCategory.DiscardedTopLevelStmts, location,
-      M(key, count.toString))
-  }
-
-  def platformUnboxing(location: Location, boxedTypeName: String, primitiveTypeName: String): Unit = {
-    report(WarningCategory.PlatformUnboxing, location,
-      onion.compiler.toolbox.Message("warning.W0015", boxedTypeName, primitiveTypeName))
-  }
-
-  def discardedBuilderResult(location: Location, className: String, methodName: String): Unit = {
-    report(WarningCategory.DiscardedBuilderResult, location,
-      M("warning.W0019", className, methodName))
-  }
-
-  def extensionMethodShadowed(location: Location, receiverName: String, methodName: String, arity: Int): Unit = {
-    report(WarningCategory.ExtensionMethodShadowed, location,
-      M("warning.W0020", Array[Any](receiverName, methodName, arity.toString)))
-  }
-
-  /** A library jar's `META-INF/onion/effect-table.txt` does not parse; it was ignored. */
-  def libraryEffectTableMalformed(source: String, location: Location, message: String): Unit = {
-    report(WarningCategory.LibraryEffectTableMalformed, location, message, source)
-  }
-
-  /** A library jar's effect table names classes outside the jar; those lines were ignored. */
-  def libraryEffectTableForeignClass(source: String, location: Location, message: String): Unit = {
-    report(WarningCategory.LibraryEffectTableForeignClass, location, message, source)
-  }
-
-  def getWarnings: Seq[CompileWarning] = warnings.toSeq
-
-  def hasWarnings: Boolean = warnings.nonEmpty
-
-  def warningCount: Int = warnings.size
-
-  /**
-   * Returns true if warnings should be treated as errors.
-   */
+  /** Returns true if warnings should be treated as errors. */
   def treatAsErrors: Boolean = level == WarningLevel.Error
 
-  /**
-   * Prints all warnings to stderr.
-   */
+  /** Prints all warnings to stderr. */
   def printWarnings(): Unit = {
-    warnings.foreach { w =>
-      System.err.println(w.formatted)
-    }
-    if (warnings.nonEmpty) {
-      System.err.println(s"${warnings.size} warning(s)")
-    }
+    val all = getWarnings
+    all.foreach(w => System.err.println(w.formatted))
+    if (all.nonEmpty) System.err.println(s"${all.size} warning(s)")
   }
 
-  def clear(): Unit = warnings.clear()
+  def clear(): Unit = log.clear()
 }
 
 object WarningReporter {
+  private lazy val implementation: java.lang.reflect.Constructor[?] =
+    try Class.forName("onion.compiler.OnionWarningLog").getConstructor(classOf[Boolean], classOf[java.util.Set[?]])
+    catch { case e: ClassNotFoundException => throw new IllegalStateException(s"internal error: ${e.getMessage} is not on the classpath", e) }
+
+  private def create(off: Boolean, suppressed: java.util.Set[WarningCategory]): WarningLog =
+    implementation.newInstance(java.lang.Boolean.valueOf(off), suppressed).asInstanceOf[WarningLog]
+
   /**
    * Creates a WarningReporter that suppresses all warnings.
    */

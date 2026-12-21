@@ -3,13 +3,8 @@ package onion.compiler.verification
 import onion.compiler.{AST, Location}
 
 /**
- * What the build runs of a program, as the compiler calls the code written in Onion
- * (`src/main/onion-late/onion/compiler/verification/OnionBuildRunning.on`, a late source loaded by
- * name): finding the closed and sampled predicates and running them ([[ClosedPredicatePhase]]),
- * replaying a history counterexample ([[HistoryReproPhase]]), and the round-trip a `Shape` owes
- * ([[ShapeContractPhase]]). The phases keep deciding what may run ([[BuildRun]]) and how long
- * to wait.
- *
+ * Operations implemented by OnionBuildRunning.on for the contract checks in
+ * OnionContractChecks.on. The checks decide what may run and how long to wait.
  * Every answer that can be absent is `null` here, never an `Option`.
  */
 trait BuildRunning {
@@ -47,23 +42,10 @@ final class PredicateCandidate(val owner: String, val name: String, val arity: I
                                val location: Location, val topLevel: Boolean, val readsGlobal: String)
 
 /** What a run found: [[Finding.None]], [[Finding.NotChecked]] or [[Finding.Broken]], with its text. */
-final class Finding(val kind: Int, val text: String) {
-  def toOption: Option[Either[String, String]] = kind match {
-    case Finding.NotChecked => Some(Left(text))
-    case Finding.Broken     => Some(Right(text))
-    case _                  => None
-  }
-}
+final class Finding(val kind: Int, val text: String)
 
 object Finding {
   final val None = 0
   final val NotChecked = 1
   final val Broken = 2
-}
-
-object BuildRunning {
-  /** The runner written in Onion. */
-  val inOnion: BuildRunning =
-    try Class.forName("onion.compiler.verification.OnionBuildRunning").getConstructor().newInstance().asInstanceOf[BuildRunning]
-    catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: the compiler's Onion classes are missing (OnionBuildRunning)", e) }
 }

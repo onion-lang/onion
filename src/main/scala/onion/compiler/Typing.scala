@@ -11,7 +11,7 @@ package onion.compiler
 import _root_.scala.jdk.CollectionConverters._
 import _root_.onion.compiler.toolbox.{Paths, Systems}
 import _root_.onion.compiler.typing.{NameResolver, TypeAliasEntry, TypeParam, TypeNodeResolution, TypeParamScope, TypingDiagnostics}
-import _root_.onion.compiler.typing.session.{AstBindingIndex, ExtensionRegistry, TypeAliasRegistry, TypingGlobalState, TypingSession, TypingUnitContext}
+import _root_.onion.compiler.typing.session.{AstBindingIndex, ExtensionTable, TypeAliasRegistry, TypingGlobalState, TypingSession, TypingUnitContext}
 import _root_.onion.compiler.TypedAST._
 import collection.mutable.{Map}
 
@@ -73,7 +73,7 @@ import collection.mutable.{Map}
  * @param config Compiler configuration options
  *
  * @see [[onion.compiler.Rewriting]] for the previous phase
- * @see [[onion.compiler.AsmCodeGeneration]] for the next phase
+ * @see [[onion.compiler.backend.asm.AsmCodeGeneration]] for the next phase
  * @see [[onion.compiler.TypedAST]] for the output AST types
  *
  * @author Kota Mizushima
@@ -182,7 +182,7 @@ class Typing(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Compi
     // whole declaration subtree on every lookup.
     declaredTypeParams = new java.util.IdentityHashMap[AST.Node, Seq[TypeParam]]().asScala,
     typeAliases = new TypeAliasRegistry,
-    extensions = new ExtensionRegistry,
+    extensions = ExtensionTable.create(),
     diagnostics = new SemanticErrorReporter(config.maxErrorReports),
     warnings = new WarningReporter(config.warningLevel, config.suppressedWarnings)
   )

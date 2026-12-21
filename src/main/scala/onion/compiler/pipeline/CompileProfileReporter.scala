@@ -5,7 +5,7 @@ import java.io.{File, PrintStream}
 /**
  * The text of a compile-time profile, as the compiler calls the version written in Onion
  * (`src/main/onion-late/onion/compiler/pipeline/OnionProfileText.on`, a late source loaded by
- * name). [[CompileProfileReporter]] delegates here and keeps its Scala bodies as the stand-in.
+ * name). [[CompileProfileReporter]] delegates here.
  */
 trait ProfileText {
   def verbose(profile: CompileProfile): String
@@ -14,14 +14,10 @@ trait ProfileText {
 }
 
 object ProfileText {
-  private val chosen: ProfileText =
-    if (System.getProperty("onion.profiletext", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.pipeline.OnionProfileText").getConstructor().newInstance().asInstanceOf[ProfileText]
-      catch { case _: ClassNotFoundException => null }
-
-  /** The version written in Onion; null in the build step that compiles it, with `-Donion.profiletext=scala` and inside [[onion.compiler.StandIns.run]]. */
-  def inOnion: ProfileText = if (chosen == null || onion.compiler.StandIns.forced) null else chosen
+  /** The version written in Onion. */
+  val inOnion: ProfileText =
+    try Class.forName("onion.compiler.pipeline.OnionProfileText").getConstructor().newInstance().asInstanceOf[ProfileText]
+    catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: the compiler's Onion classes are missing (OnionProfileText)", e) }
 }
 
 object CompileProfileReporter {
@@ -43,51 +39,11 @@ object CompileProfileReporter {
       case CompileProfileFormat.Text => renderText(profile)
       case CompileProfileFormat.Json => renderJson(profile)
 
-  def renderVerbose(profile: CompileProfile): String =
-    val inOnion = ProfileText.inOnion
-    if (inOnion != null) inOnion.verbose(profile) else standInVerbose(profile)
+  def renderVerbose(profile: CompileProfile): String = ProfileText.inOnion.verbose(profile)
 
-  private def standInVerbose(profile: CompileProfile): String =
-    val builder = new StringBuilder
-    profile.phases.foreach { phase =>
-      builder.append(f"[verbose] ${phase.name}: ${phase.elapsedMillis}%.2fms")
-      builder.append(System.lineSeparator())
-    }
-    builder.append(f"[verbose] Total: ${profile.totalElapsedMillis}%.2fms (${profile.sourceCount} source files)")
-    builder.toString()
+  private def renderText(profile: CompileProfile): String = ProfileText.inOnion.text(profile)
 
-  private def renderText(profile: CompileProfile): String = {
-    val inOnion = ProfileText.inOnion
-    if (inOnion != null) inOnion.text(profile) else standInText(profile)
-  }
-
-  private def standInText(profile: CompileProfile): String = {
-    val builder = new StringBuilder
-    builder.append("compile-profile").append(System.lineSeparator())
-    builder.append(s"  sources: ${profile.sourceCount}").append(System.lineSeparator())
-    builder.append(s"  classpath-entries: ${profile.classpathSize}").append(System.lineSeparator())
-    builder.append(s"  generated-classes: ${profile.generatedClasses}").append(System.lineSeparator())
-    builder.append("  phases:").append(System.lineSeparator())
-    profile.phases.foreach { phase =>
-      builder.append(f"    - ${phase.name}%-18s ${phase.elapsedMillis}%.2fms (in=${phase.inputCount}, out=${phase.outputCount})")
-      builder.append(System.lineSeparator())
-    }
-    builder.append(f"  total: ${profile.totalElapsedMillis}%.2fms")
-    builder.toString()
-  }
-
-  private def renderJson(profile: CompileProfile): String = {
-    val inOnion = ProfileText.inOnion
-    if (inOnion != null) inOnion.json(profile) else standInJson(profile)
-  }
-
-  private def standInJson(profile: CompileProfile): String = {
-    val phases = profile.phases.map { phase =>
-      s"""{"name":"${escape(phase.name)}","elapsedNanos":${phase.elapsedNanos},"elapsedMillis":${phase.elapsedMillis},"inputCount":${phase.inputCount},"outputCount":${phase.outputCount}}"""
-    }.mkString("[", ",", "]")
-
-    s"""{"sourceCount":${profile.sourceCount},"classpathSize":${profile.classpathSize},"generatedClasses":${profile.generatedClasses},"totalElapsedNanos":${profile.totalElapsedNanos},"totalElapsedMillis":${profile.totalElapsedMillis},"phases":$phases}"""
-  }
+  private def renderJson(profile: CompileProfile): String = ProfileText.inOnion.json(profile)
 
   private def writeToFile(path: String, content: String): Unit = {
     val file = new File(path)
@@ -97,11 +53,4 @@ object CompileProfileReporter {
     try out.print(content)
     finally out.close()
   }
-
-  private def escape(value: String): String =
-    value
-      .replace("\\", "\\\\")
-      .replace("\"", "\\\"")
-      .replace("\n", "\\n")
-      .replace("\r", "\\r")
 }

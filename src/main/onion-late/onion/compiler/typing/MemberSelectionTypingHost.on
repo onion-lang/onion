@@ -28,8 +28,8 @@ public:
     ScalaInterop::orNull(calls.tryZeroArgExtensionAccess(node, node.name(), term, targetType, context, null))
   def reportIllegalMethodCall(node: AST.MemberSelection, method: TypedAST.Method): void =
     calls.reportIllegalMethodCall(node, method, node.name())
-  def fieldNarrowing(context: LocalContext, name: String): TypedAST.Type =
-    ScalaInterop::orNull(context.getFieldNarrowing(name))
+  def fieldNarrowing(context: LocalContext, name: String): TypedAST.Type? =
+    context.getFieldNarrowing(name)
   def isCurrentInstance(node: AST.Expression): Boolean =
     (node is AST.CurrentInstance)
   def inheritedType(typ: TypedAST.Type, receiver: TypedAST.Term, declaring: TypedAST.ClassType): TypedAST.Type {

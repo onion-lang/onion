@@ -1144,7 +1144,7 @@ public:
     val desc: Object = node.desc()
     if desc is AST.ReferenceType {
       val ref = desc as AST.ReferenceType
-      if !ref.qualified() && context.lookupOpt(ref.name()).isDefined() { return ref.name() }
+      if !ref.qualified() && context.lookup(ref.name()) != null { return ref.name() }
     }
     return nothing()
   }

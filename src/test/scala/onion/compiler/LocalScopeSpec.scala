@@ -1,6 +1,7 @@
 package onion.compiler
 
 import org.scalatest.funsuite.AnyFunSuite
+import scala.jdk.CollectionConverters.*
 
 class LocalScopeSpec extends AnyFunSuite {
   private def binding(index: Int) = new LocalBinding(index, TypedAST.BasicType.INT, true, false)
@@ -10,11 +11,11 @@ class LocalScopeSpec extends AnyFunSuite {
     val first = binding(0)
     assert(!scope.put("value", first))
     assert(scope.put(new String("value"), binding(99)))
-    assert(scope.get("value").exists(_ eq first))
+    assert(scope.local("value") eq first)
     assert(!scope.put("other", binding(1)))
     assert(scope.put("value", binding(98)))
     assert(scope.lookup("value") eq first)
-    assert(scope.bindingEntries.map((n, b) => n -> b.index).toMap == Map("value" -> 0, "other" -> 1))
+    assert(scope.bindingEntries.asScala.map((n, b) => n -> b.index).toMap == Map("value" -> 0, "other" -> 1))
   }
 
   test("growth keeps every binding and does not change the parent shadowing relation") {
@@ -24,7 +25,7 @@ class LocalScopeSpec extends AnyFunSuite {
     parent.put("value", binding(1001))
     val scope = new LocalScope(parent)
     assert(scope.lookup("inherited") eq inherited)
-    assert(scope.get("inherited").isEmpty)
+    assert(scope.local("inherited") == null)
     assert(!scope.contains("inherited"))
     scope.put("value", binding(0))
     for (i <- 1 to 128) assert(!scope.put(s"v$i", binding(i)))
@@ -32,7 +33,7 @@ class LocalScopeSpec extends AnyFunSuite {
     assert(parent.lookup("value").index == 1001)
     assert(scope.lookup("inherited") eq inherited)
     assert(scope.lookup("missing") == null)
-    assert(scope.entries.map(_.index).toSet == (0 to 128).toSet)
+    assert(scope.entries.asScala.map(_.index).toSet == (0 to 128).toSet)
     assert(scope.allNames.size == 130)
   }
 
@@ -45,11 +46,11 @@ class LocalScopeSpec extends AnyFunSuite {
     scope.put("first", binding(0))
     val names = scope.names
     val entries = scope.entries
-    assert(scope.bindingEntries.toList.map(_._1) == List("first"))
+    assert(scope.bindingEntries.asScala.toList.map(_._1) == List("first"))
     scope.put("second", binding(1))
     entries.clear()
-    assert(names == Set("first"))
-    assert(scope.names == Set("first", "second"))
+    assert(names.asScala.toSet == Set("first"))
+    assert(scope.names.asScala.toSet == Set("first", "second"))
     assert(scope.entries.size == 2)
   }
 
@@ -57,11 +58,11 @@ class LocalScopeSpec extends AnyFunSuite {
     val scope = new LocalScope(null)
     assert(!scope.put(null, null))
     assert(scope.contains(null))
-    assert(scope.get(null) == Some(null))
+    assert(scope.local(null) == null && scope.bindingEntries.containsKey(null))
     assert(scope.put(null, binding(1)))
     assert(!scope.put("other", binding(2)))
-    assert(scope.get(null) == Some(null))
+    assert(scope.local(null) == null && scope.bindingEntries.containsKey(null))
     assert(scope.contains(null))
-    assert(scope.names == Set(null, "other"))
+    assert(scope.names.asScala.toSet == Set(null, "other"))
   }
 }

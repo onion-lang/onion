@@ -61,7 +61,7 @@ public:
   def addArgument(arg: AST.Argument, context: LocalContext): TypedAST.Type =
     body.addArgument(arg, context)
   def inScope(context: LocalContext, body: java.util.function.Supplier[TypedAST.Term]): TypedAST.Term =
-    context.openScope(ScalaInterop::byName(body)) as TypedAST.Term
+    context.openScope(body) as TypedAST.Term
   def typeBlockExpression(node: AST.BlockExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     body.controlExpressionTyping().typeBlockExpression(node, context, expected)
   def termToStatement(node: AST.Node, term: TypedAST.Term): TypedAST.ActionStatement =
@@ -341,10 +341,10 @@ public:
   }
   def isTopLevelClass(tp: Object): Boolean =
     bodyContext.topLevelClass().contains(tp)
-  def flowNarrowing(context: LocalContext, name: String): TypedAST.Type =
-    ScalaInterop::orNull(context.getFlowNarrowing(name))
-  def fieldNarrowing(context: LocalContext, name: String): TypedAST.Type =
-    ScalaInterop::orNull(context.getFieldNarrowing(name))
+  def flowNarrowing(context: LocalContext, name: String): TypedAST.Type? =
+    context.getFlowNarrowing(name)
+  def fieldNarrowing(context: LocalContext, name: String): TypedAST.Type? =
+    context.getFieldNarrowing(name)
   def isLaterParameter(context: LocalContext, name: String): Boolean =
     context.laterParameterNames().contains(name)
   def localRef(bind: ClosureLocalBinding, knownNonNull: Boolean, elementsNonNull: Boolean): TypedAST.Term {

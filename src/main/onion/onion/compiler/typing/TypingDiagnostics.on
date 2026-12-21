@@ -11,7 +11,6 @@ import {
   onion.compiler.WarningReporter
   onion.compiler.exceptions.CompilationException
   onion.compiler.typing.session.TypingSession
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /** Diagnostic state follows the active unit. Count errors hidden by speculative
@@ -52,11 +51,11 @@ public:
     if !enabled() { return }
     val warnings = warningReporter()
     warnings.setSourceFile(file())
-    foreach variable in CollectionConverters::asJava(context.unusedLocalVariables()) {
+    foreach variable in context.unusedLocalVariables() {
       warnings.unusedVariable(variable.location(), variable.name())
     }
     // The compiler synthesizes dictionary parameters for type class constraints.
-    foreach param in CollectionConverters::asJava(context.unusedParameters()) {
+    foreach param in context.unusedParameters() {
       if !param.name().startsWith("dict$") { warnings.unusedParameter(param.location(), param.name()) }
     }
   }
@@ -65,7 +64,6 @@ public:
     if !enabled() || name.startsWith("symbol#") || name.startsWith("$") { return }
     val warnings = warningReporter()
     warnings.setSourceFile(file())
-    val original = context.checkShadowing(name)
-    if original.isDefined() { warnings.shadowedVariable(location, name, original.get()) }
+    if context.shadows(name) { warnings.shadowedVariable(location, name, null) }
   }
 }

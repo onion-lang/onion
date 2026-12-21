@@ -1,0 +1,30 @@
+# Self-hosting: the code generator's bookkeeping
+
+Every instruction the compiler writes is Onion code (see [self-hosting.md](self-hosting.md)).
+This page lists the code generator's other parts written in Onion: the ones that keep track
+of a method while it is written, and the reader of the compiler's own class-file attribute.
+Each keeps its Scala code as the stand-in, and `-Donion.standins=check` compares the two.
+
+## Reading the `OnionSignature` attribute
+
+A class compiled by Onion records `T?` types in an `OnionSignature` attribute. Reading it
+back is Onion code: `src/main/onion-late/onion/compiler/backend/asm/OnionSignatureReader.on`.
+It parses the text, resolves its names in the order the Scala reader did, and gives the
+member's types only when they erase to its descriptor.
+
+- `-Donion.signaturereader=scala` forces the Scala stand-in in `OnionSignature`.
+- The resolver it is given is `SignatureResolver` (`OnionSignature.Resolver` stays as its name in Scala).
+
+## Following the operand stack
+
+A `break` inside an operand (`10 + (if c { continue } else { i })`) must drop what is on the
+stack first (#2932). The tracker that knows the stack, and the visitor that feeds it every
+instruction, are Onion code: `src/main/onion-late/onion/compiler/backend/asm/OnionStackTracking.on`.
+
+- `-Donion.stacktracking=scala` forces the Scala stand-in, `OperandStackTracker`.
+- Code generation asks it through `StackTracking` (`depth`, `popsDownTo`).
+
+| Check | Result |
+|---|---|
+| Same answers as the stand-in on malformed and well-formed attribute text, and on 400 random instruction streams | `BackendBookkeepingParitySpec` |
+| Same class files, errors and warnings as the stand-ins | the whole suite with `-Donion.standins=check`: no difference |

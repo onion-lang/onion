@@ -1,27 +1,19 @@
 package onion.compiler
 
-import onion.compiler.parser.{JJOnionParser, OnionParser}
+import onion.compiler.parser.OnionParser
 
-import java.io.StringReader
 import scala.jdk.CollectionConverters.*
 import org.scalatest.funspec.AnyFunSpec
 
 /**
- * Contract clauses on a method (`requires`, `ensures`; RFC #2557) must parse to the same AST
- * in the handwritten fast-path parser and in the JavaCC parser.
- *
- * `FastPathParserParitySpec` walks `run/` only, and it skips a file the fast path rejects,
- * so new syntax that appears in no sample is not covered there at all. These programs are
- * parsed by both, and the fast path must accept them.
+ * Where contract clauses (`requires`, `ensures`, `invariant`, `history`; RFC #2557) may stand,
+ * and what they attach to.
  */
 class ContractSyntaxParitySpec extends AnyFunSpec {
 
-  private def fast(code: String): AST.CompilationUnit =
+  private def parse(code: String): AST.CompilationUnit =
     try OnionParser.parse(code)
-    catch { case f: OnionParser.Fail => fail(s"the fast path rejected this program: $f\n$code") }
-
-  private def jj(code: String): AST.CompilationUnit =
-    new JJOnionParser(new StringReader(code)).unit()
+    catch { case f: OnionParser.Fail => fail(s"the parser rejected this program: $f\n$code") }
 
   private def methods(node: Any): List[AST.MethodDeclaration] = node match {
     case m: AST.MethodDeclaration => m :: methods(m.block)
@@ -46,21 +38,17 @@ class ContractSyntaxParitySpec extends AnyFunSpec {
     case _                           => Nil
   }
 
-  private def bothClasses(code: String): List[Clauses] = {
-    val f = fast(code)
-    assert(f == jj(code), "the fast-path AST differs from the JavaCC AST")
-    clausesOf(f)
+  private def classesIn(code: String): List[Clauses] = {
+    clausesOf(parse(code))
   }
 
-  private def both(code: String): List[AST.MethodDeclaration] = {
-    val f = fast(code)
-    assert(f == jj(code), "the fast-path AST differs from the JavaCC AST")
-    methods(f)
+  private def methodsIn(code: String): List[AST.MethodDeclaration] = {
+    methods(parse(code))
   }
 
   describe("clauses after a signature") {
     it("reads requires and ensures on one line") {
-      val ms = both(
+      val ms = methodsIn(
         """class A {
           |public:
           |  def f(x: Int): Int requires x > 0 ensures result > x { return x + 1 }
@@ -71,7 +59,7 @@ class ContractSyntaxParitySpec extends AnyFunSpec {
     }
 
     it("reads one clause per line, with the body brace on its own line") {
-      val ms = both(
+      val ms = methodsIn(
         """class A {
           |public:
           |  def f(x: Int): Int
@@ -89,7 +77,7 @@ class ContractSyntaxParitySpec extends AnyFunSpec {
     }
 
     it("reads clauses before an expression body") {
-      val ms = both(
+      val ms = methodsIn(
         """class A {
           |public:
           |  def f(x: Int): Int
@@ -102,7 +90,7 @@ class ContractSyntaxParitySpec extends AnyFunSpec {
     }
 
     it("ends a clause at = as well as at {, on one line (panel review of RFC #2557)") {
-      val ms = both(
+      val ms = methodsIn(
         """class A {
           |public:
           |  def f(x: Int): Int requires x > 0 = x + 1
@@ -116,7 +104,7 @@ class ContractSyntaxParitySpec extends AnyFunSpec {
     }
 
     it("reads clauses on an interface method that has no body") {
-      val ms = both(
+      val ms = methodsIn(
         """interface I {
           |  def f(x: Int): Int requires x > 0 ensures result >= 0
           |  def g(): Int
@@ -129,7 +117,7 @@ class ContractSyntaxParitySpec extends AnyFunSpec {
     }
 
     it("does not read a trailing lambda out of the last clause expression") {
-      val ms = both(
+      val ms = methodsIn(
         """class A {
           |  var n: Int
           |public:
@@ -141,7 +129,7 @@ class ContractSyntaxParitySpec extends AnyFunSpec {
     }
 
     it("keeps the order of the clauses") {
-      val ms = both(
+      val ms = methodsIn(
         """class A {
           |public:
           |  def f(x: Int, y: Int): Int requires x > 0 requires y > 0 ensures result > 0 ensures result > x { return x + y }
@@ -161,29 +149,27 @@ class ContractSyntaxParitySpec extends AnyFunSpec {
     case _                          => Nil
   }
 
-  private def bothFunctions(code: String): List[AST.FunctionDeclaration] = {
-    val f = fast(code)
-    assert(f == jj(code), "the fast-path AST differs from the JavaCC AST")
-    functions(f)
+  private def functionsIn(code: String): List[AST.FunctionDeclaration] = {
+    functions(parse(code))
   }
 
   describe("clauses on a top-level function (panel review of RFC #2557)") {
     it("reads requires and ensures before an expression body, on one line") {
-      val fs = bothFunctions("def twice(x: Int): Int requires x > 0 ensures result > x = x * 2\nprintln(twice(2))\n")
+      val fs = functionsIn("def twice(x: Int): Int requires x > 0 ensures result > x = x * 2\nprintln(twice(2))\n")
       val f = fs.find(_.name == "twice").get
       assert(f.requiresList.size == 1 && f.ensuresList.size == 1)
       assert(f.block != null)
     }
 
     it("reads the form that `example` migrates to: a predicate with ensures result") {
-      val fs = bothFunctions("def example_1(): Boolean ensures result = 1 + 1 == 2\nprintln(example_1())\n")
+      val fs = functionsIn("def example_1(): Boolean ensures result = 1 + 1 == 2\nprintln(example_1())\n")
       val f = fs.find(_.name == "example_1").get
       assert(f.ensuresList.size == 1)
       assert(f.block != null)
     }
 
     it("reads one clause per line, with a block body on its own line") {
-      val fs = bothFunctions(
+      val fs = functionsIn(
         """def f(x: Int): Int
           |  requires x > 0
           |  ensures result > x
@@ -197,14 +183,14 @@ class ContractSyntaxParitySpec extends AnyFunSpec {
     }
 
     it("leaves a function without clauses alone, and requires stays a name") {
-      val fs = bothFunctions("def requires(x: Int): Int = x\ndef g(): Int = requires(1)\nprintln(g())\n")
+      val fs = functionsIn("def requires(x: Int): Int = x\ndef g(): Int = requires(1)\nprintln(g())\n")
       assert(fs.forall(f => f.requiresList.isEmpty && f.ensuresList.isEmpty))
     }
   }
 
   describe("invariant and history in a type body") {
     it("reads them in the default section and in an access section") {
-      val cs = bothClasses(
+      val cs = classesIn(
         """class Counter {
           |  var n: Int
           |  invariant n >= 0
@@ -216,7 +202,7 @@ class ContractSyntaxParitySpec extends AnyFunSpec {
     }
 
     it("reads several of each, in order") {
-      val cs = bothClasses(
+      val cs = classesIn(
         """class A {
           |  var n: Int
           |  var m: Int
@@ -229,7 +215,7 @@ class ContractSyntaxParitySpec extends AnyFunSpec {
     }
 
     it("reads them in a record body") {
-      val cs = bothClasses(
+      val cs = classesIn(
         """record Range(lo: Int, hi: Int) {
           |  invariant lo <= hi
           |}""".stripMargin)
@@ -237,7 +223,7 @@ class ContractSyntaxParitySpec extends AnyFunSpec {
     }
 
     it("reads a history in an interface") {
-      val cs = bothClasses(
+      val cs = classesIn(
         """interface Point {
           |  def x(): Int
           |  history x() == old(x())
@@ -246,7 +232,7 @@ class ContractSyntaxParitySpec extends AnyFunSpec {
     }
 
     it("lets a field and a method be called invariant and history") {
-      val cs = bothClasses(
+      val cs = classesIn(
         """class A {
           |  var invariant: Int
           |public:
@@ -258,7 +244,7 @@ class ContractSyntaxParitySpec extends AnyFunSpec {
 
   describe("the words stay ordinary names") {
     it("lets a method, a parameter and a call use requires and ensures") {
-      val ms = both(
+      val ms = methodsIn(
         """class A {
           |public:
           |  def requires(ensures: Int): Int { return ensures }

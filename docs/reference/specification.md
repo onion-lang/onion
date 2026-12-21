@@ -1,7 +1,7 @@
 # Language Specification
 
 This page summarizes the syntax and semantics of Onion as implemented by the
-current compiler. The authoritative grammar is `grammar/JJOnionParser.jj`.
+current compiler. The authority on syntax is the parser, `OnionFastParser.on`.
 
 ## Lexical Structure
 
@@ -899,7 +899,8 @@ or a miscompilation, please file a minimal reproducer.
 
 ## Grammar Reference
 
-The complete grammar is `grammar/JJOnionParser.jj` (JavaCC).
+`docs/grammar.txt` sketches the grammar. The parser is
+`src/main/onion-late/onion/compiler/parser/OnionFastParser.on`.
 
 ## Next Steps
 

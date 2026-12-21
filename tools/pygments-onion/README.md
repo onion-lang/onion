@@ -11,7 +11,7 @@ a TextMate grammar — so the same lexical surface is described twice.
 
 Keeping two grammars in step is a drift risk, and the TextMate one had already rotted to
 roughly 70% coverage before this package existed. So neither is the source of truth:
-`grammar/JJOnionParser.jj` is, and `SyntaxHighlightingDriftSpec` derives the keyword set
+the parser is, and `SyntaxHighlightingDriftSpec` derives the keyword set
 from the parser's own token definitions and fails the build if either highlighter falls
 behind. Add a keyword to the parser and both highlighters must follow.
 

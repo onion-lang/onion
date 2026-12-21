@@ -1,9 +1,8 @@
 package onion.compiler.tools
 
-import onion.compiler.parser.{JJOnionParser, OnionParser}
+import onion.compiler.parser.OnionParser
 import onion.tools.Shell
 
-import java.io.StringReader
 
 /**
  * A trailing lambda may follow explicit type arguments with no `()` in between, as it may
@@ -78,7 +77,7 @@ class TypeArgsTrailingLambdaSpec extends AbstractShellSpec {
     }
   }
 
-  describe("both parsers read it the same way") {
+  describe("the parser accepts") {
     val snippets = Seq(
       """val c = Comparator::nullsFirst[String] { a, b -> a.compareTo(b) }""",
       """val c = java.util.Comparator::nullsFirst[String] { a, b -> a.compareTo(b) }""",
@@ -91,9 +90,7 @@ class TypeArgsTrailingLambdaSpec extends AbstractShellSpec {
     )
     snippets.foreach { code =>
       it(s"`$code`") {
-        val fast = OnionParser.parse(code)
-        val jj = new JJOnionParser(new StringReader(code)).unit()
-        assert(fast == jj)
+        assert(OnionParser.parse(code) != null)
       }
     }
   }

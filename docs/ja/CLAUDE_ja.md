@@ -4,18 +4,17 @@
 
 ## プロジェクト概要
 
-Onionは、JVMバイトコードにコンパイルされる静的型付けのオブジェクト指向プログラミング言語です。コンパイラと CLI は Onion 自身で実装しています。ランタイムの一部と JavaCC で生成するパーサーには Java を使います。コンパイラの実行に Scala は不要です。
+Onionは、JVMバイトコードにコンパイルされる静的型付けのオブジェクト指向プログラミング言語です。コンパイラと CLI は Onion 自身で実装しています。ランタイムの一部には Java を使います。コンパイラの実行に Scala は不要です。
 
 **構成:**
 - テスト用の Scala バージョン: 3.3.7
 - Java バージョン: 17
 - SBT バージョン: 2.0.6 (`project/build.properties`)
-- 主要な依存関係: ASM 9.8 (バイトコード), JavaCC 5.0 (パーサー), ScalaTest 3.2.19 (テスト)
+- 主要な依存関係: ASM 9.8 (バイトコード), ScalaTest 3.2.19 (テスト)
 
 ## ビルドコマンド
 
 - **プロジェクトのコンパイル**: `sbt compile`
-  - `grammar/JJOnionParser.jj` が変更されると、パーサーを自動再生成
 - **テストの実行**: `sbt test`
 - **単一テストスイートの実行**: `sbt 'testOnly *HelloWorldSpec'`
 - **依存関係を含むJARのパッケージ化**: `sbt assembly` (`onion-<version>.jar`を作成)
@@ -63,7 +62,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 ```
 ソースファイル (.on)
     ↓
-[1] パース (手書きパーサー、比較用に JavaCC) → 型なしAST
+[1] パース (再帰下降パーサー) → 型なしAST
     ↓
 [2] 書き換え → 正規化された型なしAST
     ↓
@@ -84,7 +83,6 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 
 1. **パース** (`src/main/onion-late/onion/compiler/Parsing.on`)
    - `OnionSourceParsing.on` が手書きの `parser/OnionFastParser.on` を呼び出し、失敗時は同じパーサーをエラー回復モードで実行します。
-   - `-Donion.parser.javacc=true` で `grammar/JJOnionParser.jj` から生成したパーサーを使えます。構文を変更するときは両方を更新してください。
    - 両パーサーは `OnionScanner.on` を共有し、`AST.on` で定義した型なし AST を生成します。
 
 2. **書き換え** (`src/main/onion-late/onion/compiler/rewrite/OnionRewriting.on`)
@@ -304,12 +302,10 @@ Co-Authored-By: ...
 - `TodoApp.on` - Todoリスト管理アプリ
 - `Calculator.on`, `Array.on`, `Bean.on`, `List.on` など
 
-## パーサー文法の変更
+## 構文の変更
 
-パーサー文法 (`grammar/JJOnionParser.jj`) を変更する場合：
-1. JavaCC 文法と `OnionFastParser.on` の両方を編集
-2. `sbt compile` を実行 - パーサーが自動再生成される
-3. 生成されたパーサーは `target/out/jvm/scala-3.3.7/onion/src_managed/main/java/onion/compiler/parser/` に出力される（sbt 2 のレイアウト）
+1. `src/main/onion-late/onion/compiler/parser/OnionFastParser.on` を編集します。新しいトークンには `src/main/onion/onion/compiler/parser/TokenKinds.on` に種別と綴りも必要です。
+2. `docs/grammar.txt` を更新します。キーワードを足したらハイライタも更新します（`docs/ja/contributing/syntax-highlighting.md`）。
 
 ## 重要なコードの場所
 
@@ -317,7 +313,7 @@ Co-Authored-By: ...
 - **最適化**: `src/main/onion-late/onion/compiler/optimization/`
   - `OnionTailCallOptimization.on` - 末尾再帰 → ループ変換
   - `OnionMutualRecursionOptimization.on` - `@TailRecursive` 相互再帰グループ → ステートマシン
-- **パーサー文法**: `grammar/JJOnionParser.jj`
+- **パーサー**: `src/main/onion-late/onion/compiler/parser/OnionFastParser.on`
 - **ランタイムライブラリ**: `src/main/java/onion/` (Java)、`src/main/onion/onion/` (Onion)
 - **Batteries（オプションライブラリ）**: `batteries/` (例: `batteries/llm/`)
 - **ツール (CLI)**: `src/main/onion/onion/tools/`, `src/main/onion-late/onion/tools/`

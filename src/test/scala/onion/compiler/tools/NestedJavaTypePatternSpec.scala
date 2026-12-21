@@ -3,7 +3,7 @@ package onion.compiler.tools
 import onion.compiler.CompilerTestApi.*
 
 import onion.compiler.{CompilationOutcome, CompilerConfig, OnionCompiler, StreamInputSource}
-import onion.compiler.parser.{JJOnionParser, OnionParser}
+import onion.compiler.parser.OnionParser
 import onion.tools.Shell
 
 import java.io.{ByteArrayOutputStream, StringReader}
@@ -41,18 +41,14 @@ class NestedJavaTypePatternSpec extends AbstractShellSpec {
     }
   }
 
-  /** Both parsers accept the program and build the same AST; the fast path does not give up on it. */
-  private def parity(src: String): Unit = {
-    val fast =
-      try OnionParser.parse(src)
-      catch { case _: OnionParser.Fail => fail(s"the fast-path parser gave up on:\n$src") }
-    val jj = new JJOnionParser(new StringReader(src)).unit()
-    assert(fast == jj, s"fast-path AST diverged from the JavaCC AST for:\n$src")
-  }
+  /** The parser accepts the program. */
+  private def accepted(src: String): Unit =
+    try OnionParser.parse(src)
+    catch { case _: OnionParser.Fail => fail(s"the parser gave up on:\n$src") }
 
   describe("parsing a dotted nested type name") {
-    it("reads `case x is Outer.Inner:` the same in both parsers") {
-      parity(
+    it("reads `case x is Outer.Inner:`") {
+      accepted(
         """def f(r: Result[Int, String]): String = select r {
           |  case o is Result.Ok: "ok"
           |  case e is onion.Result.Err: "err"
@@ -60,7 +56,7 @@ class NestedJavaTypePatternSpec extends AbstractShellSpec {
           |""".stripMargin)
     }
     it("reads a dotted type before `when`, `&&`, `||`, `->`, `}`, `...` and `?[`") {
-      parity(
+      accepted(
         """def g(o: Option[String], r: Object): Boolean {
           |  val b = select o {
           |    case s is Option.Some when s.value().isEmpty(): true
@@ -80,7 +76,7 @@ class NestedJavaTypePatternSpec extends AbstractShellSpec {
           |""".stripMargin)
     }
     it("reads nested-class imports, with and without an alias") {
-      parity(
+      accepted(
         """import {
           |  onion.Result.Ok
           |  onion.Result.Err as RErr

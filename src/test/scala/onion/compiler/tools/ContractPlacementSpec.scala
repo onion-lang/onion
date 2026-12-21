@@ -4,7 +4,7 @@ import onion.compiler.CompilerTestApi.*
 
 import java.io.StringReader
 import onion.compiler.{CompilationOutcome, CompileError, CompilerConfig, ContractMode, OnionCompiler, StreamInputSource}
-import onion.compiler.parser.{JJOnionParser, OnionParser}
+import onion.compiler.parser.OnionParser
 import org.scalatest.funspec.AnyFunSpec
 
 /**
@@ -160,12 +160,10 @@ class ContractPlacementSpec extends AnyFunSpec {
     }
   }
 
-  describe("both parsers read the clauses the same way") {
+  describe("the parser reads the clauses") {
     (withClauses ++ Seq("interface (good)" -> interfaceGood, "abstract (good)" -> abstractGood)).foreach { case (where, src) =>
       it(s"in: $where") {
-        val fast = OnionParser.parse(src)
-        val jj = new JJOnionParser(new StringReader(src)).unit()
-        assert(fast == jj)
+        assert(OnionParser.parse(src) != null)
       }
     }
   }

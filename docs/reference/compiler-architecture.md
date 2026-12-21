@@ -7,7 +7,7 @@ The Onion compiler is a multi-phase pipeline compiler that transforms source cod
 ```
 Source Code (.on files)
     ↓
-[1] Parsing (handwritten parser or JavaCC) → Untyped AST
+[1] Parsing (recursive-descent parser) → Untyped AST
     ↓
 [2] Rewriting → Normalized Untyped AST
     ↓
@@ -24,8 +24,8 @@ Source Code (.on files)
 
 ## Implementation
 
-- **Implementation**: Onion, with Java for parts of the runtime and the JavaCC-generated parser
-- **Parser Generator**: JavaCC 5.0
+- **Implementation**: Onion, with Java for parts of the runtime
+- **Parser**: handwritten recursive descent
 - **Bytecode Library**: ASM 9.8
 - **Build Tool**: SBT
 - **JVM Target**: Java 17+
@@ -36,11 +36,8 @@ Source Code (.on files)
 
 ### Grammar
 
-The handwritten recursive-descent parser in `parser/OnionFastParser.on` runs by default.
+The handwritten recursive-descent parser in `parser/OnionFastParser.on` reads the tokens of `OnionScanner.on`.
 If parsing fails, `OnionSourceParsing.on` runs it again in recovery mode to collect multiple syntax errors.
-
-Set `-Donion.parser.javacc=true` to use `JJOnionParser`, generated from `grammar/JJOnionParser.jj`.
-Both parsers use `OnionScanner.on` and must produce the same AST for accepted programs.
 
 ### Output
 
@@ -299,7 +296,7 @@ Type resolution:
 ### Self-hosting
 
 The seed in `bootstrap/seed/onion-seed.jar` compiles `src/main/onion` first.
-After Java builds the runtime and the JavaCC-generated parser, the seed compiles
+After Java builds the runtime, the seed compiles
 `src/main/onion-late` against the resulting classes. The new compiler recompiles
 `src/main/onion`. Run `python build.py test-bootstrap` to check that the
 compiler reproduces both trees' class files byte for byte.
@@ -344,8 +341,8 @@ sbt dist
 
 ## Development Workflow
 
-1. **Modify grammar**: Update `grammar/JJOnionParser.jj` and `OnionFastParser.on` together.
-2. **Compile**: Run `sbt compile` (regenerates parser)
+1. **Change the syntax**: Update `OnionFastParser.on`.
+2. **Compile**: Run `sbt package`
 3. **Test**: Run `sbt testFull`.
 4. **Iterate**: Repeat
 

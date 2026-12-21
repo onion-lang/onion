@@ -1,0 +1,22 @@
+module onion.compiler.parser
+
+/**
+ * One token of the source text: its kind (`TokenKinds`), its image as written, and where it
+ * begins and ends. Lines and columns count from 1.
+ *
+ * A comment is not in the token stream. It hangs off the token after it: `specialToken` is the
+ * last comment before this one, whose own `specialToken` is the comment before that.
+ */
+final class Token(val kind: Int, val image: String) {
+public:
+  var beginLine: Int
+  var beginColumn: Int
+  var endLine: Int
+  var endColumn: Int
+
+  /** Between two comments of one chain: the comment that follows. */
+  var next: Token
+  var specialToken: Token
+
+  override def toString(): String = image
+}

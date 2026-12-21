@@ -7,8 +7,8 @@ is recorded in `bootstrap/seed/README.md`.
 The seed and the compiler it builds both run without Scala.
 
 1. The seed compiles `src/main/onion` into `stage0-classes`. sbt caches these
-   classes by source and seed hashes. JavaCC generates the Java parser and
-   javac compiles it and the runtime against the early classes.
+   classes by source and seed hashes. javac compiles
+   the runtime against the early classes.
 2. The seed compiles `src/main/onion-late` with
    `-Donion.bootstrap.classpathFirst=true`. The checkout's classes take
    precedence over classes of the same name in the seed.

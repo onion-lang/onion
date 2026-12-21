@@ -1,8 +1,7 @@
 package onion.compiler.tools
 
-import java.io.StringReader
 
-import onion.compiler.parser.{JJOnionParser, OnionParser}
+import onion.compiler.parser.OnionParser
 import onion.tools.Shell
 
 /**
@@ -87,11 +86,9 @@ class MultiLineParameterListSpec extends AbstractShellSpec {
       assert(Shell.Success(61) == shell.run(program, "MultiLineParameters.on", Array()))
     }
 
-    it("is accepted by the handwritten parser, with the JavaCC parser's AST") {
-      val fast =
-        try OnionParser.parse(program)
-        catch { case f: OnionParser.Fail => fail(s"the handwritten parser rejected the program: $f") }
-      assert(fast == new JJOnionParser(new StringReader(program)).unit())
+    it("is accepted by the parser") {
+      try OnionParser.parse(program)
+      catch { case f: OnionParser.Fail => fail(s"the parser rejected the program: $f") }
     }
 
     it("still reports a parameter list that never closes") {

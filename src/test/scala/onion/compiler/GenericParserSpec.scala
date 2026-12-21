@@ -2,8 +2,7 @@ package onion.compiler
 
 import scala.jdk.CollectionConverters.*
 
-import java.io.StringReader
-import onion.compiler.parser.JJOnionParser
+import onion.compiler.parser.OnionParser
 import org.scalatest.funspec.AnyFunSpec
 import org.scalatest.diagrams.Diagrams
 
@@ -24,7 +23,7 @@ class GenericParserSpec extends AnyFunSpec with Diagrams {
           |}
           |""".stripMargin
 
-      val unit = new JJOnionParser(new StringReader(source)).unit()
+      val unit = OnionParser.parse(source)
 
       val classes = unit.toplevelsList.asScala.toList.collect { case c: AST.ClassDeclaration => c }
       assert(classes.exists(_.name == "Box"))
@@ -55,7 +54,7 @@ class GenericParserSpec extends AnyFunSpec with Diagrams {
           |}
           |""".stripMargin
 
-      val unit = new JJOnionParser(new StringReader(source)).unit()
+      val unit = OnionParser.parse(source)
       val util = unit.toplevelsList.asScala.toList.collectFirst { case c: AST.ClassDeclaration if c.name == "Util" => c }.get
       val methods = util.sectionsList.asScala.toList.flatMap(_.membersList.asScala.toList).collect { case m: AST.MethodDeclaration => m }
       val main = methods.find(_.name == "main").get
@@ -75,7 +74,7 @@ class GenericParserSpec extends AnyFunSpec with Diagrams {
           |}
           |""".stripMargin
 
-      val unit = new JJOnionParser(new StringReader(source)).unit()
+      val unit = OnionParser.parse(source)
       val clazz = unit.toplevelsList.asScala.toList.collectFirst { case c: AST.ClassDeclaration if c.name == "FuncTypes" => c }.get
       val methods = clazz.sectionsList.asScala.toList.flatMap(_.membersList.asScala.toList).collect { case m: AST.MethodDeclaration => m }
       val applyTwice = methods.find(_.name == "applyTwice").get

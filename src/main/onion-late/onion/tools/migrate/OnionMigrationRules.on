@@ -6,7 +6,7 @@ import {
   java.util.HashMap
   java.util.HashSet
   java.util.Set
-  onion.compiler.parser.JJOnionParserConstants as K
+  onion.compiler.parser.TokenKinds as K
   onion.compiler.parser.OnionLexer
   onion.compiler.parser.Token
 }

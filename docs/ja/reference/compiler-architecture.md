@@ -7,7 +7,7 @@ Onion コンパイラは、ソースコードを JVM バイトコードに変換
 ```
 ソースコード (.on ファイル)
     ↓
-[1] パース（手書きパーサー、または JavaCC）→ 型なし AST
+[1] パース（再帰下降パーサー）→ 型なし AST
     ↓
 [2] 書き換え → 正規化された型なし AST
     ↓
@@ -24,8 +24,8 @@ Onion コンパイラは、ソースコードを JVM バイトコードに変換
 
 ## 実装
 
-- **実装言語**: Onion。ランタイムの一部と JavaCC 生成パーサーは Java で実装
-- **パーサージェネレータ**: JavaCC 5.0
+- **実装言語**: Onion。ランタイムの一部は Java で実装
+- **パーサー**: 手書きの再帰下降パーサー
 - **バイトコードライブラリ**: ASM 9.8
 - **ビルドツール**: SBT
 - **JVM ターゲット**: Java 17+
@@ -39,8 +39,7 @@ Onion コンパイラは、ソースコードを JVM バイトコードに変換
 通常は `parser/OnionFastParser.on` の再帰下降パーサーを使用します。
 失敗すると、`OnionSourceParsing.on` が同じパーサーをエラー回復モードで実行し、複数の構文エラーを収集します。
 
-`-Donion.parser.javacc=true` を指定すると、`grammar/JJOnionParser.jj` から生成した
-`JJOnionParser` を使用します。どちらも `OnionScanner.on` を使い、同じ入力から同じ AST を構築します。
+スキャナーは `OnionScanner.on` です。
 
 ### 出力
 
@@ -299,7 +298,7 @@ Error: Type mismatch
 ### セルフホスティング
 
 シード `bootstrap/seed/onion-seed.jar` が先に `src/main/onion` をコンパイルします。
-Java ランタイムと JavaCC 生成パーサーのビルド後、シードはそれらのクラスを参照して `src/main/onion-late` をコンパイルします。
+Java ランタイムのビルド後、シードはそれらのクラスを参照して `src/main/onion-late` をコンパイルします。
 新しいコンパイラで `src/main/onion` を再コンパイルします。
 `python build.py test-bootstrap` で両方のツリーの再コンパイル結果をバイト単位で比較できます。
 
@@ -343,8 +342,8 @@ sbt dist
 
 ## 開発ワークフロー
 
-1. **文法を修正**: `grammar/JJOnionParser.jj` と `OnionFastParser.on` を更新
-2. **コンパイル**: `sbt compile` を実行（パーサーを再生成）
+1. **構文を変更**: `OnionFastParser.on` を更新
+2. **コンパイル**: `sbt package` を実行
 3. **テスト**: `sbt testFull` を実行
 4. **繰り返し**
 

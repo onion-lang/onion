@@ -5,8 +5,7 @@ The build uses two source trees so that Java and Onion code can call each other.
 1. The [seed compiler](../../../bootstrap/seed/README.md) compiles `src/main/onion`
    into the stage 0 classes. Code in this tree can use the Java APIs available to
    the seed.
-2. Java compiles against stage 0. This includes the runtime library and the parser
-   generated from `grammar/JJOnionParser.jj`.
+2. Java compiles against stage 0. This is the runtime library.
 3. The seed compiles `src/main/onion-late` against this checkout’s Java and early
    Onion classes. The pipeline, type checker, ASM backend and CLI entry points live
    in this tree.
@@ -25,7 +24,7 @@ compiler and compare the class files byte for byte.
 |---|---|
 | `onion/prelude/Prelude.on` | The prelude: extension methods every program sees |
 | `onion/Format.on`, `onion/Stats.on`, `onion/Hash.on`, `onion/Text.on`, `onion/Assert.on`, `onion/OnionMath.on`, `onion/Codec.on`, `onion/Scalars.on`, `onion/Strings.on`, `onion/Rand.on`, `onion/Timing.on`, `onion/Resources.on`, `onion/Csv.on`, `onion/Regex.on`, `onion/Archive.on`, `onion/HttpResource.on`, `onion/ContractViolation.on`, `onion/Residue.on` | Standard-library classes (`module onion`), ported from Java |
-| `onion/compiler/parser/OnionScanner.on` | Scanner shared by the handwritten and JavaCC parsers |
+| `onion/compiler/parser/OnionScanner.on` | The scanner behind the parser and the tools |
 | `onion/compiler/parser/SyntaxHintRules.on`, `ControlFlowHintRules.on` | The rules that turn a syntax error into a hint |
 | `onion/compiler/contracts/smt/SatSolver.on` | The SAT solver and proof checker behind contract checking |
 | `onion/compiler/AST.on`, `onion/compiler/TypedAST.on` | Syntax trees used before and after typing |

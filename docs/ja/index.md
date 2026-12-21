@@ -138,7 +138,6 @@ val display: String = name ?: "unknown"  // デフォルト値のためのエル
 
 - [型クラス](../design/type-classes.md) - `trait`/`instance`、coherence、辞書渡し
 - [ジェネリクス設計](GENERICS_DESIGN.md) - 消去ベースジェネリクスの設計
-- [パーサーリファクタリング](parser-refactoring.md) - Builderパターンによる文法とASTの分離
 - [品質基準](quality-bar.md) - 実用的品質の測定可能な指標
 
 ## プロジェクト履歴
@@ -146,7 +145,7 @@ val display: String = name ?: "unknown"  // デフォルト値のためのエル
 2005年に Java で開発が始まった Onion は、現在は自身のコンパイラを Onion でビルドできます。
 ランタイムの一部は Java で実装し、テストには ScalaTest を使います。コンパイラの実行に Scala は不要です。
 
-1. **パース** - Onion で書かれた手書きパーサーが型なし AST を生成。JavaCC 生成パーサーでも検証できます
+1. **パース** - Onion で書かれた手書きパーサーが型なし AST を生成
 2. **書き換え** - ASTの正規化と変換
 3. **型チェック** - 型推論・名前解決・オーバーロード解決・typed AST 構築
 4. **末尾呼び出し最適化** - 自己末尾再帰のループ化

@@ -83,19 +83,14 @@ def sources(root, ext):
 
 def build(libs, work):
     early, late = (sources(MAIN / name, "on") for name in ("onion", "onion-late"))
-    generated = work / "generated"
-    parser = generated / "onion/compiler/parser"
     initial, java, classes = (work / name for name in ("initial", "java", "classes"))
-    for directory in (parser, initial, java, classes):
+    for directory in (initial, java, classes):
         directory.mkdir(parents=True)
     compiler = ["-Xss16m", "-cp", cp([SEED, *libs]), FRONTEND]
     run("java", *compiler, "-d", initial, *early)
-    run("java", "-cp", cp(libs), "javacc", "-UNICODE_INPUT=true",
-        "-JAVA_UNICODE_ESCAPE=true", "-BUILD_TOKEN_MANAGER=true",
-        f"-OUTPUT_DIRECTORY={parser}", "grammar/JJOnionParser.jj")
     run("javac", "--release", 17, "-encoding", "UTF-8", "-proc:none",
         "-cp", cp([initial, *libs]), "-d", java,
-        *sources(MAIN / "java", "java"), *sources(generated, "java"))
+        *sources(MAIN / "java", "java"))
     resources = MAIN / "resources"
     run("java", "-Donion.bootstrap.classpathFirst=true", *compiler,
         "-classpath", cp([java, resources, initial, *libs]), "-d", classes, *late)
@@ -200,7 +195,7 @@ def maven_artifacts(work, dist, version, offline):
         main = MAIN if core else Path("batteries/llm/src/main")
         roots = [main / "java"]
         if core:
-            roots.extend([main / "onion", main / "onion-late", work / "generated"])
+            roots.extend([main / "onion", main / "onion-late"])
         docs = work / (name + "-docs")
         classpath = [binary, compiler, *dependencies("compile" if core else "llm", offline)]
         public = [p for p in sources(main / "java", "java")

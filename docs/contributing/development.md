@@ -26,7 +26,6 @@ sbt package
 
 This will:
 - Download dependencies
-- Generate the parser from JavaCC grammar
 - Build both Onion source trees and the Java runtime, then recompile `src/main/onion` with the new compiler
 
 ## Project Structure
@@ -34,8 +33,6 @@ This will:
 ```
 onion/
 ├── build.sbt                 # SBT build configuration
-├── grammar/
-│   └── JJOnionParser.jj     # JavaCC parser grammar
 ├── src/
 │   ├── main/
 │   │   ├── onion/           # Trees, scanner, standard library and other early sources
@@ -112,18 +109,16 @@ Then create a Pull Request on GitHub.
 
 ### Modifying the Parser
 
-Update both `grammar/JJOnionParser.jj` and `src/main/onion-late/onion/compiler/parser/OnionFastParser.on`.
+Update `src/main/onion-late/onion/compiler/parser/OnionFastParser.on`.
 
 ```bash
-sbt clean package
+sbt package
 sbt 'testOnly *FastPathParserParitySpec *ErrorRecoveryParitySpec'
 ```
 
-The parser will be regenerated automatically.
-
 ### Adding a Language Feature
 
-1. Update `JJOnionParser.jj` and `OnionFastParser.on`.
+1. Update `OnionFastParser.on`.
 2. Update `AST.on` and, if necessary, `TypedAST.on`.
 3. Update type checking under `Typing.on` and `typing/`.
 4. Update bytecode generation in `backend/BytecodeGenerationPhase.on` and `backend/asm/`.
@@ -177,7 +172,7 @@ Or use IntelliJ IDEA's debugger:
 
 **Parsing** (`Parsing.on`):
 - Entry point for compilation
-- Uses the handwritten parser by default. Select JavaCC with `-Donion.parser.javacc=true`.
+- Runs the recursive-descent parser, `OnionFastParser.on`
 - Produces untyped AST
 
 **Rewriting** (`rewrite/OnionRewriting.on`):

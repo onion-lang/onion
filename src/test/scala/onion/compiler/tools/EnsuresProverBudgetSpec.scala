@@ -2,7 +2,8 @@ package onion.compiler.tools
 
 import java.io.StringReader
 import onion.compiler.{CompilationOutcome, CompilerConfig, ContractMode, OnionCompiler, StreamInputSource}
-import onion.compiler.contracts.smt.Sat
+import onion.compiler.contracts.smt.SatSolver
+import scala.jdk.CollectionConverters.*
 import org.scalatest.funspec.AnyFunSpec
 
 /** The `ensures` prover never hangs the build (#2748). */
@@ -57,6 +58,7 @@ class EnsuresProverBudgetSpec extends AnyFunSpec {
     def v(i: Int, j: Int) = i * h + j + 1
     val atLeastOne = (0 until p).map(i => (0 until h).map(j => v(i, j)).toArray)
     val atMostOne = for (j <- 0 until h; a <- 0 until p; b <- a + 1 until p) yield Array(-v(a, j), -v(b, j))
-    assert(Sat.solve(p * h, atLeastOne ++ atMostOne, maxConflicts = 1000) == Sat.Unknown)
+    val solver = new SatSolver(p * h, (atLeastOne ++ atMostOne).asJava, 1000)
+    assert(solver.run() == SatSolver.UNKNOWN)
   }
 }

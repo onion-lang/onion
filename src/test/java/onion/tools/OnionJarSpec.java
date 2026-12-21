@@ -19,6 +19,10 @@ public class OnionJarSpec {
     private record Result(int status, String out, String err) {}
 
     private Result run(Path cwd, boolean reference, boolean baseOnly, String... args) throws Exception {
+        return pipe(cwd, reference, baseOnly, null, args);
+    }
+
+    private Result pipe(Path cwd, boolean reference, boolean baseOnly, Path input, String... args) throws Exception {
         String tool = reference ? "jar" : "java";
         if (System.getProperty("os.name").startsWith("Windows")) tool += ".exe";
         var command = new ArrayList<String>();
@@ -31,8 +35,10 @@ public class OnionJarSpec {
         command.addAll(List.of(args));
         Path stdout = scratch.getRoot().toPath().resolve("stdout");
         Path stderr = scratch.getRoot().toPath().resolve("stderr");
-        var process = new ProcessBuilder(command).directory(cwd.toFile())
-            .redirectOutput(stdout.toFile()).redirectError(stderr.toFile()).start();
+        var builder = new ProcessBuilder(command).directory(cwd.toFile())
+            .redirectOutput(stdout.toFile()).redirectError(stderr.toFile());
+        if (input != null) builder.redirectInput(input.toFile());
+        var process = builder.start();
         process.getOutputStream().close();
         int code = process.waitFor();
         return new Result(code, java.util.Base64.getEncoder().encodeToString(Files.readAllBytes(stdout)),
@@ -84,11 +90,97 @@ public class OnionJarSpec {
         compare(dir, false, "--describe-module", "--file", "app.jar");
     }
 
+    private static final String DATE = "--date=2024-02-03T04:05:06Z";
+
+    private void compareArchive(Path dir, Path jar, boolean baseOnly, String... args) throws Exception {
+        byte[] before = Files.exists(jar) ? Files.readAllBytes(jar) : null;
+        var expected = run(dir, true, false, args);
+        assertEquals(String.join(" ", args) + " " + expected, 0, expected.status());
+        byte[] after = Files.readAllBytes(jar);
+        if (before == null) Files.delete(jar);
+        else Files.write(jar, before);
+        assertEquals(String.join(" ", args), expected, run(dir, false, baseOnly, args));
+        assertArrayEquals(String.join(" ", args), after, Files.readAllBytes(jar));
+    }
+
+    @Test public void deterministicManifestAndUpdates() throws Exception {
+        Path dir = fixture();
+        Path jar = dir.resolve("app.jar");
+        Files.writeString(dir.resolve("source/a/Z"), "last created, first sorted");
+        compareArchive(dir, jar, true, "--create", "--file=app.jar", "--manifest=app.mf",
+            "--main-class=app.Main", DATE, "-C", "source", ".");
+        Files.writeString(dir.resolve("source/a/hello.txt"), "changed");
+        Files.writeString(dir.resolve("new.mf"), "Implementation-Version: 2\n\n");
+        compareArchive(dir, jar, true, "--update", "-f", "app.jar", "--no-compress",
+            "--date=2025-04-12T02:24:16Z", "-C", "source", "a/hello.txt", "new.mf");
+        compareArchive(dir, jar, true, "-u", "-f", "app.jar", DATE, "-e", "other.Main", "-m", "new.mf");
+        compareArchive(dir, jar, true, "-u", "-M", "-f", "app.jar", DATE, "app.mf");
+        compareArchive(dir, jar, true, "-u", "-f", "app.jar", DATE, "-e", "new.Main");
+        compare(dir, true, "-c", "--no-compress", DATE, "-C", "source", ".");
+    }
+
+    @Test public void changeDirectoryAppliesAcrossOperands() throws Exception {
+        Path dir = fixture();
+        Path jar = dir.resolve("app.jar");
+        compareArchive(dir, jar, true, "-c", "-f", "app.jar", DATE, "source/a/hello.txt",
+            "-C", "source", "a/empty", "-C", "source/a", "hello.txt");
+        compare(dir, false, "cf", "duplicate.jar", "app.mf", "-C", ".", "app.mf");
+    }
+
+    @Test public void standardInputAndExistingFiles() throws Exception {
+        Path dir = fixture();
+        Path jar = dir.resolve("app.jar");
+        compareArchive(dir, jar, true, "-c", "-f", "app.jar", DATE, "-C", "source", ".");
+        var listing = pipe(dir, true, false, jar, "t", "a/");
+        assertEquals(0, listing.status());
+        assertEquals(listing, pipe(dir, false, true, jar, "t", "a/"));
+        var extracted = pipe(dir, true, false, jar, "-x", "a/hello.txt");
+        assertEquals(0, extracted.status());
+        Path file = dir.resolve("a/hello.txt");
+        byte[] bytes = Files.readAllBytes(file);
+        Files.delete(file);
+        assertEquals(extracted, pipe(dir, false, true, jar, "-x", "a/hello.txt"));
+        assertArrayEquals(bytes, Files.readAllBytes(file));
+        Files.writeString(file, "keep this");
+        compare(dir, Runtime.version().feature() >= 21, "xkf", "app.jar");
+        assertEquals("keep this", Files.readString(file));
+        String[] args = {"xf", "app.jar", "-C", "elsewhere"};
+        var expected = run(dir, true, false, args);
+        if (expected.status() == 0) Files.delete(dir.resolve("elsewhere/a/hello.txt"));
+        assertEquals(expected, run(dir, false, Runtime.version().feature() >= 24, args));
+        if (expected.status() == 0) assertArrayEquals(bytes, Files.readAllBytes(dir.resolve("elsewhere/a/hello.txt")));
+    }
+
+    @Test public void modulesReleasesAndValidation() throws Exception {
+        Path dir = fixture();
+        var compiler = javax.tools.ToolProvider.getSystemJavaCompiler();
+        Path descriptor = Files.writeString(dir.resolve("module-info.java"), "module sample { exports app; }");
+        Path main = Files.writeString(dir.resolve("Main.java"),
+            "package app; public class Main { public static void main(String[] args) {} }");
+        assertEquals(0, compiler.run(null, null, null, "--release", "17", "-d", dir.resolve("classes").toString(),
+            descriptor.toString(), main.toString()));
+        Path jar = dir.resolve("mod.jar");
+        compareArchive(dir, jar, false, "--create", "--file=mod.jar", DATE, "--module-version=1.2",
+            "--main-class=app.Main", "-C", "classes", ".");
+        compare(dir, false, "-d", "-f", "mod.jar");
+        compare(dir, false, "--validate", "--file=mod.jar");
+        compareArchive(dir, jar, false, "--update", "--file=mod.jar", DATE,
+            "--release", "17", "-C", "classes", "app/Main.class");
+        compare(dir, false, "--describe-module", "--file=mod.jar", "--release", "17");
+        compare(dir, false, "tvf", "mod.jar");
+    }
+
     @Test public void optionsAndErrorsMatchJdk() throws Exception {
         Path dir = fixture();
         compare(dir, false, "--version");
         compare(dir, false, "-J-Duser.language=en", "--help");
         compare(dir, false, "--invalid-option");
+        compare(dir, false, "--help-extra");
+        compare(dir, false, "tf", "absent.jar");
+        compare(dir, false, "tf", "app.mf");
+        compare(dir, false, "--create", "--date=1980-01-01T00:00:00Z", "app.mf");
+        compare(dir, false, "-c", "-x", "-f", "app.jar", "app.mf");
+        compare(dir, false, "@missing");
         compare(dir, false, "--validate", "--file", "absent.jar");
         compare(dir, false, "cf", "out.jar", "absent.txt");
     }

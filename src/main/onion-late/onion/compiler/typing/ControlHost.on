@@ -26,7 +26,7 @@ public:
   }
 }
 
-final class ControlHost(val typing: Typing, val bodyContext: BodyTypingContext, val body: TypingBody) conforms NarrowingQuestions {
+final class ControlHost(val typing: Typing, val bodyContext: BodyTypingContext, val body: TypingBodyPass) conforms NarrowingQuestions {
   val analyzer: OnionNarrowings = new OnionNarrowings()
 
 
@@ -58,7 +58,7 @@ public:
     return CallParts::noType()
   }
   def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    CallReachParts::term(body.typed(node, context, expected))
+    body.typed(node, context, expected) as TypedAST.Term
   def translate(node: AST.BlockElement, context: LocalContext): TypedAST.ActionStatement =
     body.translate(node, context)
   def processAssignable(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
@@ -111,7 +111,7 @@ public:
   def suppressedErrorCount(): Long =
     typing.suppressedErrorCount()
   def typedQuietly(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    CallReachParts::term(typing.withSuppressedReporting(ScalaInterop::byName(() -> body.typed(node, context, expected))))
+    typing.withSuppressedReporting(ScalaInterop::byName(() -> body.typed(node, context, expected))) as TypedAST.Term
   def sameClass(left: TypedAST.ClassType, right: TypedAST.ClassType): Boolean =
     TypeRelations::sameClass(left, right)
   def hasNoLowerBound(w: TypedAST.WildcardType): Boolean =

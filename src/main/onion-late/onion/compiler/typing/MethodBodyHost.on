@@ -37,7 +37,7 @@ final class MethodBodyHost(
   val typing: Typing,
   val unitContext: TypingUnitContext,
   val bodyContext: BodyTypingContext,
-  val pass: TypingBody,
+  val pass: TypingBodyPass,
   val construction: OnionConstructionTyping
 ) {
   val defaults: HashMap[TypedAST.MethodDefinition, PreparedDefaults] = new HashMap[TypedAST.MethodDefinition, PreparedDefaults]()
@@ -144,7 +144,7 @@ public:
   def wildcardsAtBounds(formal: TypedAST.Type): TypedAST.Type =
     TypeCheckingHelpers::wildcardsAtBounds(formal)
   def typedQuietly(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    CallReachParts::term(typing.withSuppressedReporting(ScalaInterop::byName(() -> pass.typed(node, context, expected))))
+    typing.withSuppressedReporting(ScalaInterop::byName(() -> pass.typed(node, context, expected))) as TypedAST.Term
   def adaptArguments(terms: TypedAST.Term[], formals: TypedAST.Type[]): TypedAST.Term[] =
     OnionBoxingRules::adaptArguments(bodyContext.table(), terms, formals)
   def adaptArgument(term: TypedAST.Term, formal: TypedAST.Type): TypedAST.Term =
@@ -231,8 +231,8 @@ public:
   }
   def typedAssignable(expr: AST.Expression, context: LocalContext, tp: TypedAST.Type): TypedAST.Term {
     val term = pass.typed(expr, context, tp)
-    if term.isEmpty() { return CallParts::noTerm() }
-    return pass.processAssignable(expr, tp, term.get(), false)
+    if term == null { return CallParts::noTerm() }
+    return pass.processAssignable(expr, tp, term, false)
   }
   def recordUsedNames(context: LocalContext, recordUsage: java.util.function.Consumer[String]): void {
     foreach name in context.usedNames() { recordUsage.accept(name) }
@@ -445,7 +445,7 @@ public:
   def booleanType(): TypedAST.Type =
     TypedAST.BasicType::BOOLEAN
   def typedTerm(expr: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    CallReachParts::term(pass.typed(expr, context, expected))
+    pass.typed(expr, context, expected) as TypedAST.Term
   def assignable(node: AST.Node, tp: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
     pass.processAssignable(node, tp, term, false)
   def rememberClauseSource(term: TypedAST.Term, source: AST.Expression): void { typing.contractClauseSources().put(term, source) }

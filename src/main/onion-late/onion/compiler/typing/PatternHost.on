@@ -9,10 +9,10 @@ import {
   onion.compiler.typing.session.BodyTypingContext
 }
 
-final class PatternHost(val bodyContext: BodyTypingContext, val body: TypingBody) {
+final class PatternHost(val bodyContext: BodyTypingContext, val body: TypingBodyPass) {
 public:
   def typed(node: AST.Expression, context: LocalContext): TypedAST.Term =
-    ScalaInterop::orNull(body.typed(node, context, null))
+    body.typed(node, context, null) as TypedAST.Term
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
     bodyContext.report(error, node, items)
   def isAssignable(target: TypedAST.Type, source: TypedAST.Type): Boolean =

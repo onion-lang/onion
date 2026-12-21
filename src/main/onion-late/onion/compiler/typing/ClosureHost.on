@@ -32,7 +32,7 @@ public:
 record LambdaInferenceKey(node: AST.ClosureExpression, arguments: java.util.List[TypedAST.Type], template: TypedAST.Type, view: Object)
 record LambdaReturnKey(node: AST.ClosureExpression, arguments: java.util.List[TypedAST.Type], view: Object)
 
-final class ClosureHost(val typing: Typing, val bodyContext: BodyTypingContext, val body: TypingBody) {
+final class ClosureHost(val typing: Typing, val bodyContext: BodyTypingContext, val body: TypingBodyPass) {
   val mentionedNames: MentionedNames = new MentionedNames()
 
 
@@ -62,7 +62,7 @@ public:
   def rootClass(): TypedAST.ClassType =
     bodyContext.rootClass()
   def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    CallReachParts::term(body.typed(node, context, expected))
+    body.typed(node, context, expected) as TypedAST.Term
   def translate(node: AST.BlockExpression, context: LocalContext): TypedAST.ActionStatement =
     body.translate(node, context)
   def addReturnNode(block: TypedAST.ActionStatement, returnType: TypedAST.Type): TypedAST.ActionStatement =

@@ -24,7 +24,7 @@ record PreparedTopLevel(
   startMethod: TypedAST.MethodDefinition
 )
 
-final class EntryPointHost(val typing: Typing, val body: TypingBody) {
+final class EntryPointHost(val typing: Typing, val body: TypingBodyPass) {
 public:
   def newMethod(location: Location, modifiers: Int, owner: TypedAST.ClassType, name: String, args: TypedAST.Type[], ret: TypedAST.Type): TypedAST.MethodDefinition {
     val block: TypedAST.StatementBlock? = null
@@ -39,10 +39,10 @@ public:
     typing.warningReporter_().discardedTopLevelStatements(location, count)
 }
 
-final class ClassInitializerHost(val body: TypingBody) {
+final class ClassInitializerHost(val body: TypingBodyPass) {
 public:
   def typed(init: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    CallReachParts::term(body.typed(init, context, expected))
+    body.typed(init, context, expected) as TypedAST.Term
   def assignable(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
     body.processAssignable(node, expected, term, false)
   def initializer(frame: LocalFrame, store: TypedAST.ActionStatement): TypedAST.ActionStatement {
@@ -56,7 +56,7 @@ public:
     ctor.setBlock(new TypedAST.StatementBlock(statements))
 }
 
-final class TopLevelHost(val typing: Typing, val unitContext: TypingUnitContext, val body: TypingBody) {
+final class TopLevelHost(val typing: Typing, val unitContext: TypingUnitContext, val body: TypingBodyPass) {
 public:
   def toplevels(unit: AST.CompilationUnit): AST.Toplevel[] =
     unit.toplevelsList().toArray(new AST.Toplevel[0])
@@ -115,9 +115,9 @@ public:
   def processFunction(node: AST.FunctionDeclaration): void =
     body.processFunctionDeclaration(node)
   def processTopLevelVar(node: AST.LocalVariableDeclaration, klass: TypedAST.ClassDefinition, context: LocalContext): TypedAST.ActionStatement =
-    ScalaInterop::orNull(body.processTopLevelVarDeclaration(node, klass, context))
+    body.processTopLevelVarDeclaration(node, klass, context) as TypedAST.ActionStatement
   def processGlobalVariable(node: AST.GlobalVariableDeclaration, context: LocalContext): TypedAST.ActionStatement =
-    ScalaInterop::orNull(body.processGlobalVariableDeclaration(node, context))
+    body.processGlobalVariableDeclaration(node, context) as TypedAST.ActionStatement
   def entryHost(): EntryPointHost =
     new EntryPointHost(typing, body)
 }

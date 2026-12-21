@@ -17,13 +17,13 @@ import {
 }
 
 /** Operations on the active unit shared by expression typing and lowering. */
-final class BodyHost(val bodyContext: BodyTypingContext, val body: TypingBody) {
+final class BodyHost(val bodyContext: BodyTypingContext, val body: TypingBodyPass) {
   static def asType(value: Object): TypedAST.Type = value as TypedAST.Type
   static def emptyTypes(): java.util.Map[String, TypedAST.Type] = TypeSubstitution::noSubst()
 
 public:
   def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    CallReachParts::term(body.typed(node, context, expected))
+    body.typed(node, context, expected) as TypedAST.Term
   def load(name: String): TypedAST.ClassType =
     bodyContext.load(name)
   def rootClass(): TypedAST.ClassType =
@@ -146,7 +146,7 @@ public:
     return TypeSubst::withCast(new TypedAST.Call(left, method, params), result)
   }
   def tryExtensionOperatorMethod(node: AST.Node, name: String, target: TypedAST.Term, targetType: TypedAST.ObjectType, param: TypedAST.Term): TypedAST.Term =
-    CallReachParts::term(body.tryExtensionOperatorMethod(node, name, target, targetType, param, CallParts::noType()))
+    body.tryExtensionOperatorMethod(node, name, target, targetType, param, CallParts::noType()) as TypedAST.Term
   def saveNarrowings(context: LocalContext): Object =
     context.saveNarrowings()
   def restoreNarrowings(context: LocalContext, saved: Object): void =
@@ -246,8 +246,11 @@ public:
     val subst = TypeSubstitution::hierarchySubstitution(target.`type`(), field.affiliation(), TypeSubstitution::isSelfReceiver(target))
     return TypeSubstitution::substituteType(field.`type`(), subst, emptyTypes(), false)
   }
-  def tryFindMethodOn(node: AST.Node, target: TypedAST.ObjectType, name: String, params: TypedAST.Term[], receiver: TypedAST.Type): TypedAST.Method =
-    ScalaInterop::orNull(body.tryFindMethod(node, target, name, params, receiver).toOption())
+  def tryFindMethodOn(node: AST.Node, target: TypedAST.ObjectType, name: String, params: TypedAST.Term[], receiver: TypedAST.Type): TypedAST.Method {
+    val answer = body.tryFindMethod(node, target, name, params, receiver)
+    if answer is TypedAST.Method { return answer as TypedAST.Method }
+    return null
+  }
   def compoundOperation(kind: Object, loc: Location, lhs: AST.Expression, rhs: AST.Expression): AST.Expression {
     val op = kind.toString()
     if op == "ADD" { return new AST.Addition(loc, lhs, rhs) }
@@ -347,9 +350,9 @@ public:
   def staticFieldRef(location: Location, owner: Object, field: TypedAST.FieldRef): TypedAST.Term =
     new TypedAST.RefStaticField(location, (owner as TypedAST.ClassType), field)
   def trySelfMethodQuiet(node: AST.Id, context: LocalContext): TypedAST.Term =
-    ScalaInterop::orNull(body.trySelfMethodQuiet(node, context))
+    body.trySelfMethodQuiet(node, context) as TypedAST.Term
   def typeMemberSelection(node: AST.MemberSelection, context: LocalContext): TypedAST.Term =
-    ScalaInterop::orNull(body.typeMemberSelection(node, context))
+    body.typeMemberSelection(node, context) as TypedAST.Term
   def hasMember(tp: TypedAST.Type, name: String): Boolean {
     val target: Object = tp
     if !(target is TypedAST.ObjectType) { return false }

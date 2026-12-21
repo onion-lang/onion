@@ -452,7 +452,7 @@ final class OnionCallArguments conforms CallArgumentOps {
   }
 
 public:
-  def this(bodyContext: BodyTypingContext, pass: TypingBody) {
+  def this(bodyContext: BodyTypingContext, pass: TypingBodyPass) {
     this.host = new CallArgumentReach(bodyContext, pass)
     this.helpers = new OnionArgumentHelpers()
   }
@@ -1121,14 +1121,14 @@ public:
 /** What argument preparation reaches of the typing in progress. */
 final class CallArgumentReach {
   val bodyContext: BodyTypingContext
-  val pass: TypingBody
+  val pass: TypingBodyPass
 public:
-  def this(bodyContext: BodyTypingContext, pass: TypingBody) {
+  def this(bodyContext: BodyTypingContext, pass: TypingBodyPass) {
     this.bodyContext = bodyContext
     this.pass = pass
   }
   def typed(expr: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    CallReachParts::term(pass.typed(expr, context, expected))
+    pass.typed(expr, context, expected) as TypedAST.Term
   def processAssignable(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term = pass.processAssignable(node, expected, term, false)
   def processAssignableForJavaCallee(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
     pass.processAssignable(node, expected, term, true)

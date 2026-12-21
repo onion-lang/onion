@@ -18,7 +18,7 @@ import {
 record DeclarationBodySupport(typing: onion.compiler.Typing, unitContext: onion.compiler.typing.session.TypingUnitContext,
                               bodyContext: onion.compiler.typing.session.BodyTypingContext, fields: ClassInitializerHost,
                               defaults: OnionParameterDefaults, methods: OnionMethodBodies, clauses: OnionContractClauses,
-                              body: TypingBody)
+                              body: TypingBodyPass)
 
 /**
  * What a held-back default tells its declaration: which top-level names hold it back, and

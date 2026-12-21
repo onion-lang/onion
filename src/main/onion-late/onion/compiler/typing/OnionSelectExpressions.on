@@ -805,7 +805,7 @@ final class OnionSelectExpressions {
   }
 
 public:
-  def this(typing: Typing, bodyContext: BodyTypingContext, body: TypingBody, control: OnionControlExpressions) {
+  def this(typing: Typing, bodyContext: BodyTypingContext, body: TypingBodyPass, control: OnionControlExpressions) {
     this.host = new BodyHost(bodyContext, body)
     this.sel = new SelectReach(typing, bodyContext, body, control)
     this.regexBinding = noBinding()
@@ -961,7 +961,7 @@ public:
 final class SelectReach {
   val typing: Typing
   val bodyContext: BodyTypingContext
-  val body: TypingBody
+  val body: TypingBodyPass
   val control: OnionControlExpressions
 
   static def error(name: String): SemanticError = SemanticError::valueOf(name)
@@ -973,7 +973,7 @@ final class SelectReach {
   }
 
 public:
-  def this(typing: Typing, bodyContext: BodyTypingContext, body: TypingBody, control: OnionControlExpressions) {
+  def this(typing: Typing, bodyContext: BodyTypingContext, body: TypingBodyPass, control: OnionControlExpressions) {
     this.typing = typing
     this.bodyContext = bodyContext
     this.body = body

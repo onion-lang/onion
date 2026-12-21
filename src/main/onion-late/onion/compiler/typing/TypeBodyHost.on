@@ -20,7 +20,7 @@ import {
 }
 
 /** Declaration lookup, enum initialization and top-level fields for the body pass. */
-final class TypeBodyHost(val typing: Typing, val unitContext: TypingUnitContext, val bodyContext: BodyTypingContext, val body: TypingBody) {
+final class TypeBodyHost(val typing: Typing, val unitContext: TypingUnitContext, val bodyContext: BodyTypingContext, val body: TypingBodyPass) {
   def hasDefaults(args: java.util.List[AST.Argument]): Boolean {
     foreach arg in args {
       if arg.defaultValue() != null { return true }
@@ -146,7 +146,7 @@ public:
   def predefineRecordDefaults(node: AST.RecordDeclaration): void =
     body.predefineRecordDefaults(node)
   def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    CallReachParts::term(body.typed(node, context, expected))
+    body.typed(node, context, expected) as TypedAST.Term
   def processAssignable(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
     body.processAssignable(node, expected, term, false)
   def translate(node: AST.BlockElement, context: LocalContext): TypedAST.ActionStatement =

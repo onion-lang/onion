@@ -24,7 +24,7 @@ public:
   def isVararg(): Boolean = vararg
 }
 
-final class ConstructionHost(val typing: Typing, val bodyContext: BodyTypingContext, val body: TypingBody) {
+final class ConstructionHost(val typing: Typing, val bodyContext: BodyTypingContext, val body: TypingBodyPass) {
   // A vararg failure reported here must not produce a second not-found diagnostic.
   val sentinel: Object = new Object()
 public:
@@ -33,7 +33,7 @@ public:
   def definition(): TypedAST.ClassDefinition =
     bodyContext.definition()
   def typedQuietly(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    CallReachParts::term(typing.withSuppressedReporting(ScalaInterop::byName(() -> body.typed(node, context, expected))))
+    typing.withSuppressedReporting(ScalaInterop::byName(() -> body.typed(node, context, expected))) as TypedAST.Term
   def wildcardsAtBounds(formal: TypedAST.Type): TypedAST.Type =
     TypeCheckingHelpers::wildcardsAtBounds(formal)
   def substitutedFormals(typeRef: TypedAST.ClassType, c: TypedAST.ConstructorRef): TypedAST.Type[] {
@@ -85,7 +85,7 @@ public:
     bodyContext.warningReporter().nullToNonNullable(location, typeName)
   }
   def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    ScalaInterop::orNull(body.typed(node, context, expected))
+    body.typed(node, context, expected) as TypedAST.Term
   def typedTerms(nodes: AST.Expression[], context: LocalContext): TypedAST.Term[] =
     body.typedTerms(nodes, context)
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
@@ -94,8 +94,11 @@ public:
     bodyContext.rootClass()
   def types(terms: TypedAST.Term[]): TypedAST.Type[] =
     body.types(terms)
-  def tryFindMethod(node: AST.Node, target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method =
-    ScalaInterop::orNull(body.tryFindMethod(node, target, name, params, null).toOption())
+  def tryFindMethod(node: AST.Node, target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method {
+    val answer = body.tryFindMethod(node, target, name, params, null)
+    if answer is TypedAST.Method { return answer as TypedAST.Method }
+    return null
+  }
   def tryUnboxToInteger(term: TypedAST.Term): TypedAST.Term =
     OnionBoxingRules::tryUnboxToInteger(bodyContext.table(), term)
   def unboxedType(tp: TypedAST.Type): TypedAST.BasicType =

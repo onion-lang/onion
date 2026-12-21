@@ -12,10 +12,10 @@ import {
   java.util.concurrent.CountDownLatch
   java.util.concurrent.TimeUnit
   onion.tools.daemon.*
-  regression.ScriptRepositorySuite
+  regression.RepositorySuite
 }
 
-class DaemonSpec extends ScriptRepositorySuite {
+class DaemonSpec extends RepositorySuite {
   def supportsSockets(): Boolean {
     try {
       ServerSocketChannel::open(StandardProtocolFamily::UNIX).close()

@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import tempfile
 from urllib.request import urlopen
+from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "target" / "standalone"
@@ -98,6 +99,12 @@ def build(libs, work):
     run("java", "--limit-modules", "java.base", "-cp", initial, "onion.tools.OnionJar",
         "cfm", dist / "onion.jar", manifest_file, "-C", java, ".",
         "-C", classes, ".", "-C", resources, ".")
+    # Shaded dependencies can reintroduce Scala without a scala-library jar.
+    for archive in dist.rglob("*.jar"):
+        with ZipFile(archive) as jar:
+            for name in jar.namelist():
+                if name.endswith(".tasty") or (name.endswith(".class") and "/scala/" in "/" + name):
+                    raise RuntimeError(f"Scala in distribution: {archive.name}!{name}")
     destination = OUT / "dist"
     if destination.exists():
         shutil.rmtree(destination)

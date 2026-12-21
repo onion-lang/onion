@@ -59,7 +59,7 @@ public:
             assertEquals(name, "META-INF/MANIFEST.MF")
             count += 1
           }
-          assert(!name.startsWith("scala/") && !name.endsWith(".tasty"), name)
+          assert(!("/" + name).contains("/scala/") && !name.endsWith(".tasty"), name)
         }
         assertEquals(count, 1)
         val attrs = jar.getManifest().getMainAttributes()

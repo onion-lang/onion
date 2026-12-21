@@ -33,7 +33,7 @@ lazy val stage0 = (project in file("bootstrap/stage0")).settings(
     "org.jline" % "jline" % "3.25.1",
     "org.eclipse.lsp4j" % "org.eclipse.lsp4j" % "0.21.1",
     "org.tomlj" % "tomlj" % "1.1.1",
-    "io.get-coursier" % "interface" % "1.0.28",
+    "org.apache.ivy" % "ivy" % "2.6.0",
     "org.slf4j" % "slf4j-nop" % "1.7.36"
   )
 )
@@ -194,19 +194,8 @@ lazy val onionSettings = Seq(
     "org.jline" % "jline" % "3.25.1",
     "org.eclipse.lsp4j" % "org.eclipse.lsp4j" % "0.21.1",
     "org.tomlj" % "tomlj" % "1.1.1",
-    // Maven resolution for a project's [dependencies]. This is coursier's embedding
-    // artifact: a Java API with everything shaded, so it adds no transitive baggage
-    // beyond slf4j-api and cannot collide with anything Onion already ships. The Scala
-    // API (`io.get-coursier::coursier`) has no Scala 3 build, so it would have to come
-    // in through for3Use2_13 and drag its own dependency graph along.
-    "io.get-coursier" % "interface" % "1.0.28",
-    // slf4j-api above comes in transitively with no binding, so any class that logs
-    // through it (coursier itself, or a JDBC driver resolved via `using dep`, e.g.
-    // sqlite-jdbc) makes SLF4J print "Failed to load class StaticLoggerBinder" /
-    // "Defaulting to no-operation (NOP) logger" to stderr ahead of the script's own
-    // output (#1951). slf4j-nop *is* that no-op binding; shipping it means the same
-    // no-op behavior, minus the warning. Pinned to slf4j-api's resolved version so the
-    // two stay a matched pair.
+    "org.apache.ivy" % "ivy" % "2.6.0",
+    // Keep JDBC drivers using SLF4J 1.x quiet unless an application provides a binding.
     "org.slf4j" % "slf4j-nop" % "1.7.36",
     // A pure-Java in-memory database, test scope only, so onion.Db can be tested against
     // a real JDBC driver without a server and without growing the shipped jar.

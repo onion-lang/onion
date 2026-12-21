@@ -6,7 +6,7 @@ compile 71113161bc8cf6641515541c2818028b87c78ec2e8ffaa75317686ee08967b89 net/jav
 compile 421efcde9db04c34b9c03cd66e0460e75e5cdd4a3cafde54ef370049ac092e7c org/jline/jline/3.25.1/jline-3.25.1.jar
 compile e94b3fa0e5b62eca1970984bb7fd87fc1d2e3f6ca46c3729bb2533f2aade5342 org/eclipse/lsp4j/org.eclipse.lsp4j/0.21.1/org.eclipse.lsp4j-0.21.1.jar
 compile 383b7c66966c42ee4913ec977a7b6573631866bddc5318ec4a6215b688dd0d6c org/tomlj/tomlj/1.1.1/tomlj-1.1.1.jar
-compile 7592fe49c789b55429483185ac22ac6da43680a39c53b818c50bca0fb7dd6a78 io/get-coursier/interface/1.0.28/interface-1.0.28.jar
+compile 7e14fe77306a8cc71197cb3f1681e9e673ccc04254a5ede7e848e2248491ec78 org/apache/ivy/ivy/2.6.0/ivy-2.6.0.jar
 compile c214958b07816cb4412b30c7bdbd4308ffdc6ba2a83767b8f3a9229cbd9274d6 org/slf4j/slf4j-nop/1.7.36/slf4j-nop-1.7.36.jar
 compile e640732fbcd3c6271925a504f125e38384688f4dfbbf92c8622dfcee0d09edb9 org/ow2/asm/asm-analysis/9.8/asm-analysis-9.8.jar
 compile a1ed2343f91d290d71dd94f901f13bfdc69c3d36db52a383d8a80f5f432e4358 org/eclipse/lsp4j/org.eclipse.lsp4j.jsonrpc/0.21.1/org.eclipse.lsp4j.jsonrpc-0.21.1.jar

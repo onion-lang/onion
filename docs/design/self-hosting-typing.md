@@ -72,8 +72,8 @@ stands beside, so its caches (`append` by type, `String.concat`) last as long.
 
 - `select` with every kind of `case` (values, type patterns, record destructuring with nested
   patterns, regex patterns, `when` guards), the exhaustiveness check (E0042) and bare enum
-  constants: `OnionSelectExpressions.on` (`-Donion.select=scala` forces the stand-in, the
-  original bodies kept in `SelectExpressionTyping` and `DestructuringPatternProcessor`)
+  constants: `OnionSelectExpressions.on` (`SelectExpressionTyping` only delegates; the Scala
+  stand-in is deleted)
 
 Its own Scala host, `SelectHost`, sits beside `BodyHost`: the pattern nodes of the AST,
 scrutinee specialization, the guard's narrowing, the term builders a case becomes, and the

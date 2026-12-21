@@ -1,0 +1,20 @@
+import { regression.ShellSuite }
+
+class ToolImplicitVoidReturnSpec extends ShellSuite {
+
+public:
+  def this {
+    test("compiles and runs, defaulting to void") {
+      val captured = captureScript("""tool greet(name: String) requires { console } {
+  IO::println("Hello, " + name)
+}
+""", "None", ["world"])
+      val r = captured.result()
+      val out = captured.output()
+      assertSuccess(0, r)
+      assert(out.contains("Hello, world"), out)
+    }
+  }
+}
+
+new ToolImplicitVoidReturnSpec().run()

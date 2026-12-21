@@ -1,0 +1,35 @@
+import { regression.ShellSuite }
+
+class DoDefaultArgumentSpec extends ShellSuite {
+  val prelude: String = """import { onion.Option }
+"""
+
+public:
+  def this {
+    test("works on a top-level def") {
+      val captured = captureScript(prelude + """def h(o: Option[Int] = do[Option] { x <- Option::some(6); yield x }): Option[Int] = o
+IO::println("v=" + h().get())
+""", "None", [])
+      val r = captured.result()
+      val out = captured.output()
+      assert(r.succeeded(), out)
+      assert(out.contains("v=6"), out)
+    }
+
+    test("works on a method and a constructor") {
+      val captured = captureScript(prelude + """class C(val o: Option[Int] = do[Option] { x <- Option::some(7); yield x }) {
+public:
+  def m(p: Option[Int] = do[Option] { x <- Option::some(8); yield x }): Int = p.get()
+}
+val c = new C()
+IO::println("c=" + c.o.get() + " m=" + c.m())
+""", "None", [])
+      val r = captured.result()
+      val out = captured.output()
+      assert(r.succeeded(), out)
+      assert(out.contains("c=7 m=8"), out)
+    }
+  }
+}
+
+new DoDefaultArgumentSpec().run()

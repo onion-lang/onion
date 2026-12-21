@@ -9,7 +9,7 @@ reads "deleted" exists only in Onion now; the Scala class named only delegates (
 |---|---|---|---|
 | Which receiver a selection reads, and what `name` is on it | `OnionMemberSelections.on` | deleted | `MemberSelectionResolutionSupport` |
 | `x?.name` and `x?.m(..)` | `OnionSafeNavigations.on` | deleted | `SafeNavigationTypingSupport` |
-| The type a written type name means | `OnionNameResolution.on` | `-Donion.nameresolution=scala` | `NameResolver` |
+| The type a written type name means | `OnionNameResolution.on` | deleted | `NameResolver` |
 | Which `extension` methods a call can mean | `OnionExtensionCandidates.on` | deleted | `ExtensionMethodFallbackSupport` |
 | The call built against the chosen extension | `OnionExtensionCalls.on` | deleted | `ExtensionMethodFallbackSupport` |
 

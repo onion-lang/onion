@@ -174,8 +174,8 @@ check. The E0003 hints (the qualified form, E0124 for a class name) are there to
 ## Typing: reading written types, and which rule an expression goes to
 
 - Reading a written type (`List[String]`, `T?`, `(Int) -> Int`) and declaring type parameters:
-  `OnionTypeNodes.on` (`-Donion.typenodes=scala` forces the stand-in, kept in
-  `TypingTypeSupport`). It covers E0003 with its hints, E0015 for a hidden nested class,
+  `OnionTypeNodes.on` (its Scala stand-in is removed: the seed compiles the late sources, and
+  a missing Onion class is an internal error). It covers E0003 with its hints, E0015 for a hidden nested class,
   arity and bound checks of a type application, W0033, raw types, and the type parameter
   order and placeholder links of `[A extends B, B]`.
 - Handing an expression to its typing rule: `OnionExpressionDispatch.on`

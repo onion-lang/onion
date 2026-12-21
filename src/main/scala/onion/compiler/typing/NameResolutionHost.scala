@@ -6,7 +6,7 @@ import onion.compiler.typing.session.NameResolutionContext
 
 /**
  * Type names resolved: `OnionNameResolution.on` implements it, one per [[NameResolver]];
- * the resolver keeps its Scala bodies as the stand-in. Null where the stand-in answers None.
+ * the resolver delegates to it. Null where the answer is None.
  */
 trait NameResolutions {
   def map(descriptor: AST.TypeDescriptor): Type
@@ -17,13 +17,10 @@ trait NameResolutions {
 }
 
 object NameResolutions {
-  private val constructor: java.lang.reflect.Constructor[?] =
-    if (System.getProperty("onion.nameresolution", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing.OnionNameResolution").getConstructor(classOf[NameResolutionHost])
-      catch { case _: ClassNotFoundException => null }
-  def create(host: => NameResolutionHost): NameResolutions =
-    if (constructor == null) null else constructor.newInstance(host).asInstanceOf[NameResolutions]
+  private lazy val constructor: java.lang.reflect.Constructor[?] =
+    try Class.forName("onion.compiler.typing.OnionNameResolution").getConstructor(classOf[NameResolutionHost])
+    catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: the name resolution written in Onion is not on the classpath", e) }
+  def create(host: => NameResolutionHost): NameResolutions = constructor.newInstance(host).asInstanceOf[NameResolutions]
 }
 
 /** What `OnionNameResolution.on` reaches of the names in scope: the class table, imports,

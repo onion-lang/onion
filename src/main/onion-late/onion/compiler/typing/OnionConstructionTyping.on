@@ -1133,6 +1133,49 @@ public:
     return new TypedAST.NewObject(named(typeRef, ctor), finalParams)
   }
 
+  /**
+   * `new Jobs(() -> a(), () -> b())` for `Jobs(tasks: Runnable...)`: each lambda takes the
+   * array's element type. Null unless exactly one varargs constructor fits.
+   */
+  def varargConstructionForClosures(node: AST.NewObject, typeRef: TypedAST.ClassType, context: LocalContext, indices: Int[]): Object? {
+    val args = expressions(node.argsList())
+    val params = new TypedAST.Term[args.length]
+    for var i: Int = 0; i < args.length; i++ {
+      if !contains(indices, i) {
+        val t: TypedAST.Term? = host.typedQuietly(args[i], context, null)
+        if t == null { return null }
+        params[i] = t as TypedAST.Term
+      }
+    }
+    var slots: TypedAST.Type[]? = null
+    foreach c in typeRef.constructors() {
+      val formals = formalsOf(typeRef, c)
+      val last = formals.length - 1
+      if c.isVararg() && last >= 0 && args.length >= last && formals[last] is TypedAST.ArrayType {
+        val spread = new TypedAST.Type[args.length]
+        var fits = true
+        for var i: Int = 0; i < args.length; i++ {
+          spread[i] = if i < last { formals[i] } else { (formals[last] as TypedAST.ArrayType).base() }
+          if fits {
+            fits = if contains(indices, i) { closureCanTarget(spread[i], arityOf(args[i])) }
+              else { host.isAssignableWithBoxing(spread[i], params[i].`type`()) }
+          }
+        }
+        if fits {
+          if slots != null { return null }
+          slots = spread
+        }
+      }
+    }
+    if slots == null { return null }
+    foreach i in indices {
+      val t: TypedAST.Term? = host.typed(args[i], context, (slots as TypedAST.Type[])[i])
+      if t == null { return host.reported() }
+      params[i] = t as TypedAST.Term
+    }
+    return varargConstruction(node, typeRef, params)
+  }
+
   def typeNewObjectWithNamedArgs(node: AST.NewObject, typeRef: TypedAST.ClassType, context: LocalContext,
                                  positional: TypedAST.Term[], only: TypedAST.ConstructorRef[]): TypedAST.Term {
     val resolved: Object[]? = resolveConstructorWithNamedArgs(node, expressions(node.argsList()), typeRef, context, positional, only)
@@ -1293,6 +1336,8 @@ public:
         }
         if !exact && !rival { return typeNewObjectWithNamedArgs(node, typeRef, context, noTerms(), refs(fillsDefaults)) }
       }
+      val spread: Object? = varargConstructionForClosures(node, typeRef, context, closures)
+      if spread != null { return fromResult(spread) }
     }
     // A malleable argument may fail with no expected type; type it muted and retry against the constructor (#1399).
     val malleableList = new java.util.ArrayList[java.lang.Integer]()

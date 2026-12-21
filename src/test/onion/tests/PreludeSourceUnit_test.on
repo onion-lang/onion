@@ -1,0 +1,25 @@
+import {
+  regression.CompilerSuite
+  regression.ReferenceSuite
+}
+
+/** A `module onion` source compiled together with the prelude's own source calls its methods. */
+class PreludeSourceUnitSpec extends CompilerSuite {
+public:
+  def this {
+    test("prelude methods resolve when the prelude is compiled from source") {
+      val prelude = new ReferenceSuite().read("src/main/onion/onion/prelude/Prelude.on")
+      val user = """module onion
+class PreludeUser {
+public:
+  static def first(xs: List[Int]): Int = xs.map { x -> x + 1 }.sort()[0]
+  static def longer(xs: List[String]): List[String] = xs.filter { x -> x.length() > 1 }
+  static def count(m: Map[String, Int]): Int = m.toList.size + (0..<4).step(2).size
+}
+"""
+      Assert::equals([], errorsIn(["Prelude.on": prelude, "User.on": user]).map { e -> e.toString() })
+    }
+  }
+}
+
+new PreludeSourceUnitSpec().run()

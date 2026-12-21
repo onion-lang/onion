@@ -1009,10 +1009,11 @@ public:
    * primaryAssignments field stores, before the instance initializers. A secondary
    * constructor can instead delegate to a sibling by setting selfDelegation. */
   record ConstructorDeclaration(location: Location, modifiers: Int, argsList: List[Argument], superInitsList: List[Expression],
-      block: BlockExpression, selfDelegation: Boolean, primary: Boolean, primaryAssignments: Int) conforms MemberDeclaration {
+      block: BlockExpression, selfDelegation: Boolean, primary: Boolean, primaryAssignments: Int,
+      throwsTypesList: List[TypeNode]) conforms MemberDeclaration {
   public:
     def components(): Object[] = AST::values(location(), modifiers(), argsList(), superInitsList(), block(), selfDelegation(), primary(),
-        primaryAssignments())
+        primaryAssignments(), throwsTypesList())
     def name(): String = "new"
   }
 

@@ -195,8 +195,9 @@ public:
       var ok = true
       for var k: Int = 0; k < closureIndices.length; k++ {
         val i = closureIndices[k]
-        if i < am.expectedArgs().length {
-          val param = am.expectedArgs()[i]
+        val slot = am.lambdaSlot(i)
+        if slot != null {
+          val param = slot as TypedAST.Type
           val direct = isTypeVariable(param) || (isClassType(param) &&
             (nameOf(param) == "java.lang.Object" || nameOf(param) == "onion.Function" + closureArities[k]))
           if !direct { ok = false }

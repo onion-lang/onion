@@ -15,22 +15,22 @@ public:
   def this {}
 
   static def methodDescriptor(result: AsmType, args: AsmType[]): String = AsmType::getMethodDescriptor(result, args)
-  static def methodSignature(parameters: TypedAST.TypeParameter[], args: TypedAST.Type[], result: TypedAST.Type): String =
-    MemberMetadata::SIGNATURES.methodSignature(parameters, args, result)
-
-  /** A method's generic signature. It lists the `throws` types when one of them is a type variable. */
-  static def methodSignature(node: TypedAST.MethodDefinition): String {
+  /** A generic signature. It lists the `throws` types when one of them is a type variable. */
+  static def methodSignature(parameters: TypedAST.TypeParameter[], args: TypedAST.Type[], result: TypedAST.Type,
+                             throwsTypes: TypedAST.ClassType[]): String {
     val signatures = MemberMetadata::SIGNATURES
-    val text: String? = signatures.methodSignature(node.typeParameters(), node.arguments(), node.returnType())
+    val text: String? = signatures.methodSignature(parameters, args, result)
     var generic = false
-    foreach thrown in node.throwsTypes() {
+    foreach thrown in throwsTypes {
       if (thrown as Object) is TypedAST.TypeVariableType { generic = true }
     }
     if text == null || !generic { return text as String }
-    val result = new StringBuilder(text as String)
-    foreach thrown in node.throwsTypes() { result.append('^').append(signatures.typeSignature(thrown as Object as TypedAST.Type)) }
-    return result.toString()
+    val full = new StringBuilder(text as String)
+    foreach thrown in throwsTypes { full.append('^').append(signatures.typeSignature(thrown as Object as TypedAST.Type)) }
+    return full.toString()
   }
+  static def methodSignature(node: TypedAST.MethodDefinition): String =
+    methodSignature(node.typeParameters(), node.arguments(), node.returnType(), node.throwsTypes())
 
   static def isSuperType(left: TypedAST.Type, right: TypedAST.Type): Boolean = TypedAST.TypeRules::isSuperType(left, right)
   static def applied(raw: TypedAST.ClassType, args: List[TypedAST.Type]): TypedAST.Type =

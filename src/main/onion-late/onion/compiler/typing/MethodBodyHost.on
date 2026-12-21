@@ -43,6 +43,7 @@ final class MethodBodyHost(
   val defaults: HashMap[TypedAST.MethodDefinition, PreparedDefaults] = new HashMap[TypedAST.MethodDefinition, PreparedDefaults]()
   val constructors: HashMap[TypedAST.ConstructorDefinition, PreparedDefaults] = new HashMap[TypedAST.ConstructorDefinition, PreparedDefaults]()
   val scans: OnionAstScans = new OnionAstScans()
+  val openedConstructors: HashMap[TypedAST.ConstructorDefinition, LocalContext] = new HashMap[TypedAST.ConstructorDefinition, LocalContext]()
 
   def namesOf(args: AST.Argument[]): ArrayList[String] {
     val names = new ArrayList[String]()
@@ -84,18 +85,49 @@ public:
     val none: TypedAST.ConstructorDefinition? = null
     return none as TypedAST.ConstructorDefinition
   }
-  def prepareConstructorContext(constructor: TypedAST.ConstructorDefinition, node: AST.ConstructorDeclaration): LocalContext =
-    pass.methodBodies().prepareConstructorContext(constructor, node.argsList().toArray(new AST.Argument[0]), node.block())
+  def prepareConstructorContext(constructor: TypedAST.ConstructorDefinition, node: AST.ConstructorDeclaration): LocalContext {
+    val opened: LocalContext? = openedConstructors.remove(constructor)
+    if opened != null { return opened as LocalContext }
+    return pass.methodBodies().prepareConstructorContext(constructor, node.argsList().toArray(new AST.Argument[0]), node.block())
+  }
+  /**
+   * Opens the primary constructor's context ahead of its body, so the field initializers that
+   * read its parameters are typed there. They count as part of the body: which parameter a
+   * closure captures or an assignment changes is decided over both.
+   */
+  def openConstructorContext(node: AST.ConstructorDeclaration, initializers: java.util.List[AST.Expression]): LocalContext {
+    val constructor = constructorOf(node)
+    val elements = new ArrayList[AST.BlockElement](node.block().elementsList())
+    elements.addAll(initializers)
+    val context = pass.methodBodies().prepareConstructorContext(constructor, node.argsList().toArray(new AST.Argument[0]),
+      new AST.BlockExpression(node.block().location(), elements, null))
+    openedConstructors.put(constructor, context)
+    return context
+  }
   def finishConstructorBody(constructor: TypedAST.ConstructorDefinition, init: TypedAST.Super, node: AST.ConstructorDeclaration, context: LocalContext): void =
-    pass.methodBodies().finishConstructorBody(constructor, init, node.block(), context, if node.primary() { node.primaryAssignments() } else { 0 })
+    pass.methodBodies().finishConstructorBody(constructor, init, node.block(), context, node.primary())
   def reportConstructorOnly(context: LocalContext): void =
     typing.reportUnusedVariables(context)
   def superInitsOf(node: AST.ConstructorDeclaration): AST.Expression[] =
     node.superInitsList().toArray(new AST.Expression[0])
   def hasNamedSuperArguments(node: AST.ConstructorDeclaration): Boolean =
     ArgumentHelpers::hasNamedArguments(node.superInitsList())
-  def typedSuperInits(node: AST.ConstructorDeclaration, context: LocalContext): TypedAST.Term[] =
-    context.withArgumentSlots(() -> pass.typedTerms(superInitsOf(node), context))
+  /** The delegation's arguments, each lambda typed against its slot when `slots` is given. */
+  def typedSuperInits(node: AST.ConstructorDeclaration, context: LocalContext, slots: TypedAST.Type[]?): TypedAST.Term[] =
+    context.withArgumentSlots(() -> typedAgainst(superInitsOf(node), context, slots))
+  def typedAgainst(args: AST.Expression[], context: LocalContext, slots: TypedAST.Type[]?): TypedAST.Term[] {
+    if slots == null { return pass.typedTerms(args, context) }
+    val formals = slots as TypedAST.Type[]
+    val terms = new TypedAST.Term[args.length]
+    var failed = false
+    for var i: Int = 0; i < args.length; i++ {
+      val slot = if args[i] is AST.ClosureExpression { wildcardsAtBounds(formals[i]) } else { CallParts::noType() }
+      val term: TypedAST.Term? = pass.typed(args[i], context, slot)
+      if term == null { failed = true } else { terms[i] = term as TypedAST.Term }
+    }
+    if failed { return CallParts::noTerms() }
+    return terms
+  }
   def resolveWithNamedArgs(node: AST.ConstructorDeclaration, targetClass: TypedAST.ClassType, context: LocalContext, positional: TypedAST.Term[]): Object[] =
     context.withArgumentSlots(() ->
       construction.resolveConstructorWithNamedArgs(node, superInitsOf(node), targetClass, context, positional, null))
@@ -263,6 +295,7 @@ public:
     new TypedAST.MethodDefinition(location, modifier, definition, name, args, returnType, null, typeParameters, new TypedAST.ClassType[0], false, TypedAST::emptySet())
   def translate(element: AST.BlockElement, context: LocalContext): TypedAST.ActionStatement =
     pass.translate(element, context)
+  def voidReturn(): TypedAST.ActionStatement = new TypedAST.Return(pass.defaultValue(voidType()))
   def addReturnNode(statement: TypedAST.ActionStatement, returnType: TypedAST.Type): TypedAST.StatementBlock =
     pass.addReturnNode(statement, returnType)
   def voidType(): TypedAST.Type =
@@ -290,10 +323,10 @@ public:
     return new TypedAST.StatementBlock(statements)
   }
   def setConstructorBody(constructor: TypedAST.ConstructorDefinition, initializer: TypedAST.Super, block: TypedAST.StatementBlock, context: LocalContext,
-                         primaryAssignments: Int): void {
+                         leadingStatements: Int): void {
     constructor.setBlock(block)
     constructor.setFrame(context.getContextFrame())
-    constructor.setPrimaryAssignments(primaryAssignments)
+    constructor.setLeadingStatements(leadingStatements)
   }
   def setSuperInitializer(constructor: TypedAST.ConstructorDefinition, initializer: TypedAST.Super): void =
     constructor.setSuperInitializer(initializer)

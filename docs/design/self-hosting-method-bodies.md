@@ -1,5 +1,9 @@
 # Self-hosting: typing method and constructor bodies
 
+> **Historical.** The Scala classes, stand-ins and `-Donion.standins` switches named below are
+> gone: the compiler is all Onion. The Onion files and the behaviour described are current. See
+> [status and verification](self-hosting-endgame.md).
+
 How the compiler sets up and checks a method's or constructor's body, written in Onion (see
 [self-hosting-bootstrap.md](self-hosting-bootstrap.md), "Late sources"). The Scala stand-in in
 `MethodBodySupport` is removed; that class now only delegates, and a missing Onion class is an

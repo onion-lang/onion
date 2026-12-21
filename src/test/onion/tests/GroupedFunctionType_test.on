@@ -1,0 +1,41 @@
+import { regression.ShellSuite }
+
+/** `(Int -> Int)` is the function type `Int -> Int`, wherever a type is written. */
+class GroupedFunctionTypeSpec extends ShellSuite {
+  def assertPrints(expected: String, source: String): void {
+    val captured = captureOutput(() -> runScript(source, "None"))
+    Assert::equals(expected, captured.text())
+  }
+
+public:
+  def this {
+    test("a cast to a parenthesized function type") {
+      assertPrints("6", """
+val o: Object = (x: Int) -> x * 2
+val f = o as (Int -> Int)
+IO::print("" + f(3))
+""")
+    }
+
+    test("a parenthesized function type as a parameter, a result, nullable and a type argument") {
+      assertPrints("9 0 5", """
+def twice(f: (Int -> Int)): (Int -> Int) = x -> f(f(x))
+def orZero(f: (Int -> Int)?): Int = if f == null { 0 } else { f(1) }
+val inc: (Int -> Int) = x -> x + 1
+val all: List[(Int -> Int)] = [inc]
+val first = all[0]
+val run = twice(inc)
+IO::print(run(7) + " " + orZero(null) + " " + first(4))
+""")
+    }
+
+    test("`(Int -> Int) -> Int` still takes a function") {
+      assertPrints("8", """
+val at7: (Int -> Int) -> Int = f -> f(7)
+IO::print("" + at7(x -> x + 1))
+""")
+    }
+  }
+}
+
+new GroupedFunctionTypeSpec().run()

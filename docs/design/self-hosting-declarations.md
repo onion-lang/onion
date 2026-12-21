@@ -1,5 +1,9 @@
 # Self-hosting: typing the declarations
 
+> **Historical.** The Scala classes, stand-ins and `-Donion.standins` switches named below are
+> gone: the compiler is all Onion. The Onion files and the behaviour described are current. See
+> [status and verification](self-hosting-endgame.md).
+
 The typing passes that read declarations, rather than method bodies, written in Onion (see
 [self-hosting-bootstrap.md](self-hosting-bootstrap.md), "Late sources"). Their Scala stand-ins
 are removed: the seed compiler builds these sources, and a missing Onion class is an internal

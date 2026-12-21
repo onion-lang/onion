@@ -117,6 +117,16 @@ join("a", "b", "c")   // "abc"
 join(existingArray)   // array passes through
 ```
 
+A lambda in a varargs position converts to the element type, as anywhere else:
+
+```onion
+def runAll(tasks: Runnable...): void {
+  foreach t: Runnable in tasks { t.run() }
+}
+
+runAll(() -> println("first"), () -> println("second"))
+```
+
 ### Extension Methods
 
 `extension` blocks add methods to existing types — including Java

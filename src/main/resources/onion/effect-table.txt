@@ -429,7 +429,7 @@ java.lang.OutOfMemoryError#printStackTrace=console
 # These hold state a caller can change. The default is `mutate`, and only methods known
 # to leave the receiver alone are `pure`. A method added in a later JDK is therefore a
 # mutation until someone lists it, never a false "pure". A constructor is pure: the
-# object is new and nobody else holds it. (`mutate` is internal: see Effect.scala.)
+# object is new and nobody else holds it. (`mutate` is internal: see Effect.on.)
 java.util.List#*=mutate
 java.util.List#size=pure
 java.util.List#isEmpty=pure

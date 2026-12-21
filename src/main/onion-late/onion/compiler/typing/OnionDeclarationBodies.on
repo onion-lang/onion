@@ -99,6 +99,58 @@ final class OnionDeclarationBodies {
     host.setPrimaryParameterNames(definition, names)
   }
 
+  /**
+   * The scope of the field initializers that read a plain parameter of the primary constructor;
+   * null when none does. A plain parameter is no field, so only the constructor has its value.
+   */
+  static def primaryParameterScope(host: DeclarationBodyAccess, node: AST.ClassDeclaration, members: List[AST.MemberDeclaration]): PrimaryParameterScope? {
+    if !node.hasPrimary() { return null }
+    var primary: AST.ConstructorDeclaration? = null
+    foreach member: Object in members {
+      if member is AST.ConstructorDeclaration && (member as AST.ConstructorDeclaration).primary() { primary = member as AST.ConstructorDeclaration }
+    }
+    if primary == null { return null }
+    val ctor = primary as AST.ConstructorDeclaration
+    val kernel: Object = host.kernelOf(ctor)
+    if !(kernel is TypedAST.ConstructorDefinition) { return null }
+    val fields = new HashSet[String]()
+    foreach element: Object in ctor.block().elementsList() {
+      if element is AST.Assignment {
+        val value: Object = (element as AST.Assignment).rhs()
+        if value is AST.Id { fields.add((value as AST.Id).name()) }
+      }
+    }
+    val plain = new HashSet[String]()
+    foreach arg in ctor.argsList() { if !fields.contains(arg.name()) { plain.add(arg.name()) } }
+    if plain.isEmpty() { return null }
+    val readers = new ArrayList[AST.Expression]()
+    foreach member: Object in members {
+      val init: AST.Expression? = instanceInitializer(member)
+      if init != null {
+        val mentions = new HashSet[String]()
+        visitMentions(init, mentions)
+        mentions.retainAll(plain)
+        if !mentions.isEmpty() { readers.add(init as AST.Expression) }
+      }
+    }
+    if readers.isEmpty() { return null }
+    val identity = new java.util.IdentityHashMap[Object, Object]()
+    foreach reader in readers { identity.put(reader, reader) }
+    return new PrimaryParameterScope(host.openConstructor(ctor, readers), fields, identity)
+  }
+
+  /** The initializer of a non-static field; null for any other member. */
+  static def instanceInitializer(member: Object): AST.Expression? {
+    if member is AST.FieldDeclaration {
+      val f = member as AST.FieldDeclaration
+      if !AST::hasModifier(f.modifiers(), AST::M_STATIC()) { return f.init() }
+    } else if member is AST.DelegatedFieldDeclaration {
+      val f = member as AST.DelegatedFieldDeclaration
+      if !AST::hasModifier(f.modifiers(), AST::M_STATIC()) { return f.init() }
+    }
+    return null
+  }
+
   /** An explicitly `abstract` method with a body is an error the body pass reports; its defaults wait for that. */
   static def predefineMethodDefaults(host: DeclarationBodyAccess, m: AST.MethodDeclaration): void {
     val block: Object = m.block()
@@ -222,9 +274,10 @@ final class OnionDeclarationBodies {
       if member is AST.MethodDeclaration { predefineMethodDefaults(host, member as AST.MethodDeclaration) }
       else if member is AST.ConstructorDeclaration { predefineConstructorDefaults(host, member as AST.ConstructorDeclaration) }
     }
+    val scope = primaryParameterScope(host, node, members)
     foreach member: Object in members {
       if member is AST.FieldDeclaration {
-        host.collectFieldInitializer(member as AST.FieldDeclaration, definition, instances, statics)
+        host.collectFieldInitializer(member as AST.FieldDeclaration, definition, instances, statics, scope)
       } else if member is AST.MethodDeclaration {
         host.processMethod(member as AST.MethodDeclaration)
       } else if member is AST.ConstructorDeclaration {
@@ -241,7 +294,7 @@ final class OnionDeclarationBodies {
           host.processConstructor(ctor)
         }
       } else if member is AST.DelegatedFieldDeclaration {
-        host.collectDelegatedFieldInitializer(member as AST.DelegatedFieldDeclaration, definition, instances, statics)
+        host.collectDelegatedFieldInitializer(member as AST.DelegatedFieldDeclaration, definition, instances, statics, scope)
       }
     }
     reportDelegationCycles(host, node, definition)
@@ -587,19 +640,21 @@ public:
       node.historiesList().toArray(new AST.Expression[0]))
   }
   def collectFieldInitializer(node: AST.FieldDeclaration, definition: TypedAST.ClassDefinition,
-    instances: java.util.List[TypedAST.ActionStatement], statics: java.util.List[TypedAST.ActionStatement]): void {
+    instances: java.util.List[TypedAST.ActionStatement], statics: java.util.List[TypedAST.ActionStatement],
+    scope: PrimaryParameterScope?): void {
     val field = kernelOf(node)
     if field is TypedAST.FieldDefinition {
       new OnionClassInitializers().collectInitializer(support.fields(), node.modifiers(), node.init(),
-        field as TypedAST.FieldDefinition, definition, instances, statics)
+        field as TypedAST.FieldDefinition, definition, instances, statics, covering(scope, node.init()))
     }
   }
   def collectDelegatedFieldInitializer(node: AST.DelegatedFieldDeclaration, definition: TypedAST.ClassDefinition,
-    instances: java.util.List[TypedAST.ActionStatement], statics: java.util.List[TypedAST.ActionStatement]): void {
+    instances: java.util.List[TypedAST.ActionStatement], statics: java.util.List[TypedAST.ActionStatement],
+    scope: PrimaryParameterScope?): void {
     val field = kernelOf(node)
     if field is TypedAST.FieldDefinition {
       new OnionClassInitializers().collectInitializer(support.fields(), node.modifiers(), node.init(),
-        field as TypedAST.FieldDefinition, definition, instances, statics)
+        field as TypedAST.FieldDefinition, definition, instances, statics, covering(scope, node.init()))
     }
   }
   def injectInstanceInitializers(definition: TypedAST.ClassDefinition, initializers: java.util.List[TypedAST.ActionStatement]): void {
@@ -609,6 +664,10 @@ public:
     definition.setStaticInitializers(initializers.toArray(new TypedAST.ActionStatement[0]))
   }
   def processMethod(node: AST.MethodDeclaration): void { support.body().processMethodDeclaration(node) }
+  def covering(scope: PrimaryParameterScope?, init: AST.Expression?): PrimaryParameterScope? =
+    if scope != null && (scope as PrimaryParameterScope).covers(init) { scope } else { null }
+  def openConstructor(node: AST.ConstructorDeclaration, initializers: java.util.List[AST.Expression]): onion.compiler.LocalContext =
+    support.body().openConstructorContext(node, initializers)
   def processConstructor(node: AST.ConstructorDeclaration): void { support.body().processConstructorDeclaration(node) }
   def processExtensionMethod(node: AST.MethodDeclaration, receiverType: TypedAST.Type, definition: TypedAST.ClassDefinition): void {
     support.methods().processExtensionMethodDeclaration(node, receiverType, definition)

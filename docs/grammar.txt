@@ -23,8 +23,9 @@ modifiers             ::= modifier*
 
 primitive             ::= 'Byte' | 'Short' | 'Char' | 'Int' | 'Long' | 'Float' | 'Double' | 'Boolean' | 'Void'
 
-type                  ::= ['+'] (function_type | raw_or_param_type) array_suffix* ['->' type]
+type                  ::= ['+'] (function_type | grouped_type | raw_or_param_type) array_suffix* ['->' type]
 function_type         ::= '(' [type (',' type)*] ')' '->' type
+grouped_type          ::= '(' type '->' type ')'      -- `(Int -> Int)` is `Int -> Int`
 raw_or_param_type     ::= raw_type [type_arguments]
 raw_type              ::= primitive | id | fqcn
 type_arguments         ::= '[' type (',' type)* ']'
@@ -59,10 +60,11 @@ field_decl            ::= modifiers ('val' | 'var') id ':' type ['=' term] eos
 delegated_field_decl  ::= modifiers 'forward' ('val' | 'var') id ':' type ['=' term] eos
 
 method_decl           ::= 'def' modifiers id type_params?
-                         ['(' args? ')'] [':' return_type]
+                         ['(' args? ')'] [':' return_type] [throws_clause]
                          (block | '=' term eos | eos)
 constructor_decl      ::= 'def' 'this'
-                         ['(' args? ')'] [':' 'this' '(' terms? ')'] block
+                         ['(' args? ')'] [':' 'this' '(' terms? ')'] [throws_clause] block
+throws_clause         ::= 'throws' (id | fqcn) (',' (id | fqcn))*
 
 function_decl         ::= modifiers 'def' id type_params?
                          ['(' args? ')'] [':' return_type]

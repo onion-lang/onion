@@ -1169,10 +1169,13 @@ private:
   def throwsClause(): JList[AST.TypeNode] {
     expect(K::K_THROWS)
     val types = new ArrayList[AST.TypeNode]()
-    types.add(classType())
-    while accept(K::COMMA) { types.add(classType()) }
+    types.add(thrownType())
+    while accept(K::COMMA) { types.add(thrownType()) }
     return types
   }
+
+  /** A class name, qualified or not: `IOException`, `java.io.IOException`. */
+  def thrownType(): AST.TypeNode = if isBasicKind(kind(1)) { classType() } else { rawType() }
 
   def toolDecl(): AST.FunctionDeclaration {
     val t1 = expect(K::ID)
@@ -1505,7 +1508,7 @@ private:
       }
       val superInits = if superArgs != null { superArgs } else { NO_EXPRS }
       members.add(new AST.ConstructorDeclaration(p(t1), 0, ctorArgs, superInits,
-        new AST.BlockExpression(p(t1), assigns, null), false, true, assigns.size()))
+        new AST.BlockExpression(p(t1), assigns, null), false, true, assigns.size(), NO_TYPES))
       sec2s.add(new AST.AccessSection(p(t1), AST::M_PUBLIC(), members))
     }
     popTypeHost()
@@ -1747,8 +1750,10 @@ private:
       expect(K::RPAREN)
       selfDelegation = true
     }
+    // Right before the body, as on a method: `def this(p: Path): this(p, 0) throws IOException { }`.
+    val throwsTypes = if kind(1) == K::K_THROWS { throwsClause() } else { NO_TYPES }
     val b = block()
-    return new AST.ConstructorDeclaration(p(t), mset, args, params, b, selfDelegation, false, 0)
+    return new AST.ConstructorDeclaration(p(t), mset, args, params, b, selfDelegation, false, 0, throwsTypes)
   }
 
   def annotations(): JList[AST.Annotation] {
@@ -2005,6 +2010,13 @@ private:
 
   def typeNoArrow(): AST.TypeNode = typeImpl()
 
+  /** Whether `->` comes next, on this line or after line breaks. */
+  def arrowAhead(): Boolean {
+    var i: Int = 1
+    while kind(i) == K::EOL { i += 1 }
+    return kind(i) == K::ARROW
+  }
+
   def typeImpl(): AST.TypeNode {
     var isRelaxed: Boolean = false
     if kind(1) == K::PLUS {
@@ -2040,10 +2052,8 @@ private:
       }
       eols()
       expect(K::RPAREN)
-      // `(Int -> Int)?` / `(Int -> Int)[]`: a grouped function type.
-      val grouped = fargs.size() == 1 && (fargs.get(0) is AST.FunctionType) &&
-        (kind(1) == K::QUESTION || ((kind(1) == K::LBRACKET || kind(1) == K::SAFE_INDEX) && kind(2) == K::RBRACKET))
-      if grouped {
+      // `(Int -> Int)`: a grouped function type, unless an arrow makes it a parameter list.
+      if fargs.size() == 1 && (fargs.get(0) is AST.FunctionType) && !arrowAhead() {
         core = fargs.get(0)
       } else {
         eols()

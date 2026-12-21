@@ -1,5 +1,9 @@
 # Self-hosting: typing blocks and control flow
 
+> **Historical.** The Scala classes, stand-ins and `-Donion.standins` switches named below are
+> gone: the compiler is all Onion. The Onion files and the behaviour described are current. See
+> [status and verification](self-hosting-endgame.md).
+
 The typing of blocks and control-flow expressions, written in Onion after those in
 [self-hosting-typing.md](self-hosting-typing.md). Each part is a late source under
 `src/main/onion-late/onion/compiler/typing/`. Each keeps its Scala code as the stand-in, and

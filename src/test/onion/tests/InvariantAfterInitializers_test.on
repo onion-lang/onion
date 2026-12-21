@@ -1,0 +1,35 @@
+import {
+  java.lang.reflect.InvocationTargetException
+  onion.compiler.CompilerConfig
+  onion.compiler.ContractMode
+  onion.compiler.OnionClassLoader
+  regression.CompilerSuite
+}
+
+/** Under `--contracts runtime` a primary constructor checks the invariant once every field has its value. */
+class InvariantAfterInitializersSpec extends CompilerSuite {
+  def construct(source: String, value: Int): Object {
+    val config = new CompilerConfig(["."], null, "UTF-8", "", 10).withContracts(ContractMode::Runtime)
+    val result = compileWith(config, source, "C.on")
+    assert(!result.hasErrors(), result.diagnostics().toString())
+    try (val loader = new OnionClassLoader(getClass().getClassLoader(), [], result.classes())) {
+      return loader.loadClass("C").getConstructor(Integer::TYPE).newInstance(Integer::valueOf(value))
+    }
+  }
+
+public:
+  def this {
+    test("an initializer that establishes the invariant passes") {
+      Assert::notNull(construct("class C(val x: Int) { public: var y: Int = 5\n invariant y > 0 }", 1))
+    }
+
+    test("an initializer that breaks it throws") {
+      val failure = intercept(InvocationTargetException::class) {
+        construct("class C(p: Int) { public: var y: Int = p\n invariant y > 0 }", -1)
+      }
+      assertEquals(failure.getCause().getClass().getName(), "onion.ContractViolation")
+    }
+  }
+}
+
+new InvariantAfterInitializersSpec().run()

@@ -122,6 +122,41 @@ public:
 }
 
 /**
+ * The primary constructor's scope for the field initializers that read a plain parameter:
+ *
+ *   class Counter(start: Int, val step: Int) { var n: Int = start * step }
+ *
+ * `start` is the constructor's parameter. `step` stays the field, as in any other initializer,
+ * so a closure in one sees later changes to it.
+ */
+final class PrimaryParameterScope {
+  val context: onion.compiler.LocalContext
+  val fieldNames: java.util.Set[String]
+  val readers: java.util.IdentityHashMap[Object, Object]
+public:
+  def this(context: onion.compiler.LocalContext, fieldNames: java.util.Set[String], readers: java.util.IdentityHashMap[Object, Object]) {
+    this.context = context
+    this.fieldNames = fieldNames
+    this.readers = readers
+  }
+
+  /** Whether `init` is one of the initializers that read a plain parameter. */
+  def covers(init: AST.Expression?): Boolean = init != null && readers.containsKey(init)
+
+  def typed(host: ClassInitializerHost, init: AST.Expression, expected: TypedAST.Type): TypedAST.Term? {
+    val result: Object? = context.openScope(() -> context.withHidden(fieldNames, () -> assignable(host, init, expected)))
+    if result == null { return null }
+    return result as TypedAST.Term
+  }
+
+  def assignable(host: ClassInitializerHost, init: AST.Expression, expected: TypedAST.Type): Object {
+    val term: Object = host.typed(init, context, expected)
+    if term == null { return term }
+    return host.assignable(init, expected, term as TypedAST.Term)
+  }
+}
+
+/**
  * Field initializers, written in Onion.
  *
  *   var total: Int = x * 2        is typed as an assignment to the field, and runs in each
@@ -134,9 +169,19 @@ final class OnionClassInitializers {
 public:
   def this { }
 
+  /** `scope` is set when the initializer reads a plain parameter of the primary constructor. */
   def collectInitializer(host: ClassInitializerHost, modifiers: Int, init: AST.Expression?, field: TypedAST.FieldDefinition,
-                         definition: TypedAST.ClassDefinition, instances: List[TypedAST.ActionStatement], statics: List[TypedAST.ActionStatement]): void {
+                         definition: TypedAST.ClassDefinition, instances: List[TypedAST.ActionStatement], statics: List[TypedAST.ActionStatement],
+                         scope: PrimaryParameterScope?): void {
     if init == null { return }
+    if scope != null {
+      val value: TypedAST.Term? = (scope as PrimaryParameterScope).typed(host, init as AST.Expression, field.`type`())
+      if value != null {
+        instances.add(new TypedAST.ExpressionActionStatement(
+          new TypedAST.SetField(new TypedAST.This(definition), field, value as TypedAST.Term)))
+      }
+      return
+    }
     val expression = init as AST.Expression
     val context = new onion.compiler.LocalContext()
     val isStatic = Modifier::isStatic(modifiers)
@@ -168,18 +213,14 @@ public:
           if block != null {
             foreach statement in ctor.block().statements() { existing.add(statement) }
           }
-          // The primary constructor's own `this.x = x` assignments (the whole first statement
-          // of its typed body) come first, then the field initializers, then the rest: an
-          // initializer such as `var total: Int = x * 2` reads the field `x`.
+          // The primary constructor's own `this.x = x` assignments come first, then the field
+          // initializers, then the rest: an initializer such as `var total: Int = x * 2` reads
+          // the field `x`.
           val combined = new ArrayList[TypedAST.ActionStatement]()
-          if ctor.primaryAssignments() > 0 && !existing.isEmpty() {
-            combined.add(existing[0])
-            combined.addAll(initializers)
-            for var i: Int = 1; i < existing.size; i++ { combined.add(existing[i]) }
-          } else {
-            combined.addAll(initializers)
-            combined.addAll(existing)
-          }
+          val leading = Math::min(ctor.leadingStatements(), existing.size())
+          combined.addAll(existing.subList(0, leading))
+          combined.addAll(initializers)
+          combined.addAll(existing.subList(leading, existing.size()))
           host.setBlock(ctor, combined)
         }
       }

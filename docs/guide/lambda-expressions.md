@@ -112,6 +112,15 @@ val func2: (Int, Int) -> Int = (x: Int, y: Int) -> { return x + y; }
 val sum: Int = func2(3, 7)
 ```
 
+A function type may be put in parentheses. `(Int -> Int)` is `Int -> Int`, which reads better
+after `as`:
+
+```onion
+val stored: Object = (x: Int) -> x * 2
+val twice = stored as (Int -> Int)
+println(twice(21))   // 42
+```
+
 ### Void-Returning Functions
 
 For side-effect-only lambdas, the return type can be written as `void` or `Unit`. At runtime these erase to `Object`, so the lambda body returns `null`:
@@ -125,6 +134,15 @@ def repeat(n: Int, block: () -> Unit): void {
 
 repeat(3, () -> { println("tick") })
 ```
+
+Nothing takes the value of such a lambda, so the branches of a last `try`, `if` or `select`
+need no common type. The same holds for a Java interface whose method returns `void`:
+
+```onion
+repeat(1) { try { Integer::parseInt("x") } catch e: Exception { println("not a number") } }
+```
+
+Where the result is used, every branch must still give a value (`E0000`).
 
 ## Java Functional Interfaces (SAM Conversion)
 

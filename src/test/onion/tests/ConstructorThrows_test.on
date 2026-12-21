@@ -1,0 +1,68 @@
+import {
+  regression.ShellSuite
+  regression.CompilerSuite
+}
+
+/** A constructor declares its checked exceptions with `throws`, as a method does; Java callers see them. */
+class ConstructorThrowsSpec extends ShellSuite {
+  def assertPrints(expected: String, source: String): void {
+    val captured = captureOutput(() -> runScript(source, "None"))
+    Assert::equals(expected, captured.text())
+  }
+
+public:
+  def this {
+    test("a constructor's throws clause reaches the class file") {
+      assertPrints("java.io.IOException,java.lang.IllegalStateException", """
+import { java.io.IOException }
+class Source {
+public:
+  def this(path: String) throws IOException, IllegalStateException {
+    if path == "" { throw new IOException("empty") }
+  }
+}
+val names = Source::class.getConstructors()[0].getExceptionTypes().toList.map { c -> (c as Class).getName() }
+IO::print(String::join(",", names))
+""")
+    }
+
+    test("throws follows a delegation, and takes a qualified name") {
+      assertPrints("java.io.IOException", """
+class Pair(val sum: Int) {
+public:
+  def this(a: Int, b: Int): this(a + b) throws java.io.IOException {
+    if b < 0 { throw new java.io.IOException("negative") }
+  }
+}
+foreach c in Pair::class.getConstructors() {
+  if c.getParameterCount() == 2 { IO::print((c.getExceptionTypes()[0] as Class).getName()) }
+}
+""")
+    }
+
+    test("a method's throws clause takes a qualified name") {
+      assertPrints("java.io.IOException", """
+class Reader2 { public: def read(): Int throws java.io.IOException = 1 }
+IO::print((Reader2::class.getMethod("read").getExceptionTypes()[0] as Class).getName())
+""")
+    }
+
+    test("a record's validating constructor may declare throws") {
+      assertPrints("java.io.IOException", """
+import { java.io.IOException }
+record Range2(lo: Int, hi: Int) {
+public:
+  def this throws IOException { if lo > hi { throw new IOException("order") } }
+}
+IO::print((Range2::class.getConstructors()[0].getExceptionTypes()[0] as Class).getName())
+""")
+    }
+
+    test("an unknown exception type is E0003") {
+      val codes = new CompilerSuite().allCodes("class C { public: def this throws NoSuchThing { } }", "Test.on", 10)
+      Assert::equals(["E0003"], codes)
+    }
+  }
+}
+
+new ConstructorThrowsSpec().run()

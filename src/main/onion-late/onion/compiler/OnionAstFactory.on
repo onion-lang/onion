@@ -62,7 +62,8 @@ public:
 
   def createConstructorDeclaration(location: Location, modifiers: Int, args: List[AST.Argument], params: List[AST.Expression],
                                    body: AST.BlockExpression): AST.ConstructorDeclaration =
-    new AST.ConstructorDeclaration(location, modifiers, args, params, body, false, false, 0)
+    new AST.ConstructorDeclaration(location, modifiers, args, params, body, false, false, 0,
+      java.util.Collections::emptyList())
 
   def createFieldDeclaration(location: Location, modifiers: Int, name: String, typeRef: AST.TypeNode, init: AST.Expression): AST.FieldDeclaration =
     new AST.FieldDeclaration(location, modifiers, name, typeRef, init)

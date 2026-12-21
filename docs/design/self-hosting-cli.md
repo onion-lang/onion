@@ -1,12 +1,16 @@
 # Self-hosting: onionc, onion and their helpers
 
+> **Historical.** The Scala classes, stand-ins and `-Donion.standins` switches named below are
+> gone: the compiler is all Onion. The Onion files and the behaviour described are current. See
+> [status and verification](self-hosting-endgame.md).
+
 The parts of `onionc`, `onion` and the REPL written in Onion. See also [self-hosting-tools.md](self-hosting-tools.md) and
 [self-hosting.md](self-hosting.md).
 
 ## Bootstrap source sets
 
 The [seed compiler](self-hosting-bootstrap.md) compiles the stage 0 tools in
-`src/main/onion` before the compiler's Scala and Java sources. Tools using the current
+`src/main/onion` before the late sources. Tools using the current
 compiler live in `src/main/onion-late`. The seed compiles these against the checkout's
 classes. This build's `CompilerFrontend` then compiles the stage 0 sources again.
 

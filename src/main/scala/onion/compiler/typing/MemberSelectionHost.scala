@@ -1,9 +1,9 @@
 package onion.compiler.typing
 
+import onion.compiler.toolbox.OnionBoxingRules
 import onion.compiler.*
 import onion.compiler.SemanticError.*
 import onion.compiler.TypedAST.*
-import onion.compiler.toolbox.Boxing
 import onion.compiler.typing.session.TypingBodyContext
 
 import java.util.{TreeSet => JTreeSet}
@@ -59,8 +59,8 @@ final class MemberSelectionHost(
     }
   def ensureTypeAccessible(node: AST.Node, tp: ObjectType): Boolean =
     MemberAccess.ensureTypeAccessible(typing, node, tp, bodyContext.definition)
-  def boxing(term: Term): Term = Boxing.boxing(bodyContext.table, term)
-  def boxedType(bt: BasicType): ClassType = Boxing.boxedType(bodyContext.table, bt)
+  def boxing(term: Term): Term = OnionBoxingRules.boxing(bodyContext.table, term)
+  def boxedType(bt: BasicType): ClassType = OnionBoxingRules.boxedType(bodyContext.table, bt)
   /** Whether `target` reads a top-level script `var`, which a null check never narrows (#2026). */
   def readsTopLevelVar(target: Term): Boolean = target match {
     case ref: RefStaticField =>

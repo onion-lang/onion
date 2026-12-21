@@ -48,7 +48,7 @@ final class TypeBodyHost private[typing] (
   def warnRecordInvariantNotEnforced(node: AST.RecordDeclaration): Unit = {
     bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
     bodyContext.warningReporter.report(WarningCategory.ContractNotEnforced, node.location,
-      onion.compiler.toolbox.Message("warning.W0026.record", node.name))
+      onion.compiler.toolbox.MessageBundle.apply("warning.W0026.record", node.name))
   }
 
   // Declarations, read as arrays

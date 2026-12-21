@@ -2,7 +2,7 @@ package onion.compiler.rewrite
 
 import onion.compiler.{AST, CompileError, Modifier, SemanticError}
 import onion.compiler.exceptions.CompilationException
-import onion.compiler.toolbox.Message
+import onion.compiler.toolbox.MessageBundle
 
 /** Declaration construction only; the caller owns selection and body rewriting. */
 private[compiler] object AdtEnumLowering {
@@ -36,7 +36,7 @@ private[compiler] object AdtEnumLowering {
     // shared params mixed with `case` cases is a separate feature.
     if (enumDecl.params.nonEmpty) {
       throw new CompilationException(Seq(CompileError("", loc,
-        Message("error.semantic.adtEnumMixesSharedParams", Array[Any](enumName)),
+        MessageBundle.apply("error.semantic.adtEnumMixesSharedParams", Array[AnyRef](enumName)),
         Some(SemanticError.ADT_ENUM_MIXES_SHARED_PARAMS.errorCode))))
     }
 

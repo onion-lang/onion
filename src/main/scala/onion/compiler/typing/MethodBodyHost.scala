@@ -113,11 +113,11 @@ final class MethodBodyHost(
   /** `node` typed against `expected` with errors muted; null when it fails. */
   def typedQuietly(node: AST.Expression, context: LocalContext, expected: Type): Term =
     typing.withSuppressedReporting(pass.typed(node, context, expected)).orNull
-  def adaptArguments(terms: Array[Term], formals: Array[Type]): Array[Term] = onion.compiler.toolbox.Boxing.adaptArguments(bodyContext.table, terms, formals)
-  def adaptArgument(term: Term, formal: Type): Term = onion.compiler.toolbox.Boxing.adaptArgument(bodyContext.table, term, formal)
+  def adaptArguments(terms: Array[Term], formals: Array[Type]): Array[Term] = onion.compiler.toolbox.OnionBoxingRules.adaptArguments(bodyContext.table, terms, formals)
+  def adaptArgument(term: Term, formal: Type): Term = onion.compiler.toolbox.OnionBoxingRules.adaptArgument(bodyContext.table, term, formal)
   /** The primitive a box stands for; null for any other type. */
-  def unboxedType(tp: Type): BasicType = onion.compiler.toolbox.Boxing.unboxedType(bodyContext.table, tp).orNull
-  def unboxing(term: Term, target: BasicType): Term = onion.compiler.toolbox.Boxing.unboxing(bodyContext.table, term, target)
+  def unboxedType(tp: Type): BasicType = onion.compiler.toolbox.OnionBoxingRules.unboxedType(bodyContext.table, tp)
+  def unboxing(term: Term, target: BasicType): Term = onion.compiler.toolbox.OnionBoxingRules.unboxing(bodyContext.table, term, target)
   def warnNullToNonNullable(location: Location, typeName: String): Unit = {
     bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
     bodyContext.warningReporter.nullToNonNullable(location, typeName)
@@ -275,7 +275,7 @@ final class MethodBodyHost(
   def postconditionCount(method: MethodDefinition): Int = method.postconditions.size
   def isTrusted(method: MethodDefinition): Boolean = method.annotations.contains("Trusted")
   def warnTrusted(method: MethodDefinition, at: AST.Node): Unit =
-    bodyContext.warningReporter.report(WarningCategory.ContractTrusted, at.location, onion.compiler.toolbox.Message("warning.W0027", method.name))
+    bodyContext.warningReporter.report(WarningCategory.ContractTrusted, at.location, onion.compiler.toolbox.MessageBundle.apply("warning.W0027", method.name))
   /** Whether the method's class has an `invariant` or a `history`, its own or inherited. */
   def hasClassClauses(method: MethodDefinition): Boolean = method.classType match {
     case d: ClassDefinition => d.invariantSources.nonEmpty || d.historySources.nonEmpty || pass.contractClauses.inheritedHistorySources(d).nonEmpty
@@ -284,7 +284,7 @@ final class MethodBodyHost(
   def isRuntimeContracts: Boolean = bodyContext.contractMode == ContractMode.Runtime
   /** Why an `ensures` cannot be guarded at run time; null when it can. */
   def ensuresRefusal(method: MethodDefinition, ensures: Array[AST.Expression]): String = EnsuresGuardSupport.refusal(method, ensures.toList).orNull
-  def untypedRefusal: String = onion.compiler.toolbox.Message("warning.W0026.untyped")
+  def untypedRefusal: String = onion.compiler.toolbox.MessageBundle.apply("warning.W0026.untyped")
   def warnNotGuarded(method: MethodDefinition, at: AST.Node, why: String): Unit = pass.contractClauses.warnNotGuarded(method, at, why)
   def withRequiresGuards(method: MethodDefinition, requires: Array[AST.Expression], body: ActionStatement, args: Array[AST.Argument],
                          context: LocalContext): ActionStatement =
@@ -301,7 +301,7 @@ final class MethodBodyHost(
   def warnConstructorReturn(classType: ClassType, at: AST.Node): Unit = {
     bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
     bodyContext.warningReporter.report(WarningCategory.ContractNotEnforced, at.location,
-      onion.compiler.toolbox.Message("warning.W0026.constructorReturn", classType.name))
+      onion.compiler.toolbox.MessageBundle.apply("warning.W0026.constructorReturn", classType.name))
   }
   def newBlock(location: Location, statements: Array[ActionStatement]): StatementBlock = new StatementBlock(location, statements)
 
@@ -363,7 +363,7 @@ final class MethodBodyHost(
     TermWalk.exists(term, intoClosures = intoClosures)(n => predicate.test(n))
   def warnContractNotEnforced(method: MethodDefinition, at: AST.Node, why: String): Unit = {
     bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
-    bodyContext.warningReporter.report(WarningCategory.ContractNotEnforced, at.location, onion.compiler.toolbox.Message("warning.W0026", method.name, why))
+    bodyContext.warningReporter.report(WarningCategory.ContractNotEnforced, at.location, onion.compiler.toolbox.MessageBundle.apply("warning.W0026", method.name, why))
   }
   def isTopLevelClass(classType: ClassType): Boolean = bodyContext.topLevelClass.exists(_ eq classType)
   def clauseText(source: AST.Expression): String = onion.compiler.contracts.ExpressionText.of(source)
@@ -374,7 +374,7 @@ final class MethodBodyHost(
   /** `String.valueOf(term)`, boxed first when primitive. */
   def stringValueOf(term: Term): Term = {
     val stringType = bodyContext.load("java.lang.String")
-    val boxed = if (term.isBasicType) onion.compiler.toolbox.Boxing.boxing(bodyContext.table, term) else term
+    val boxed = if (term.isBasicType) onion.compiler.toolbox.OnionBoxingRules.boxing(bodyContext.table, term) else term
     val arg: Term = new AsInstanceOf(boxed, bodyContext.rootClass)
     new CallStatic(stringType, stringType.findMethod("valueOf", Array[Term](arg))(0), Array[Term](arg))
   }

@@ -2,7 +2,6 @@ package onion.compiler.typing
 
 import onion.compiler.ClassTable
 import onion.compiler.TypedAST.*
-import onion.compiler.toolbox.Boxing
 
 private[typing] object TypeRelations {
   def sameClass(left: ClassType, right: ClassType): Boolean =

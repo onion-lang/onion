@@ -8,8 +8,7 @@ import scala.jdk.javaapi.CollectionConverters
 /**
  * Building a resolved call, written in Onion (`OnionInvocationBuilder.on`): the method's type
  * arguments, the dictionaries a `[T: Trait]` method takes, and the cast of the result.
- * `MethodInvocationBuilderSupport` keeps its signatures and its original bodies as the
- * stand-in; `-Donion.invocationbuilder=scala` forces it.
+ * `MethodInvocationBuilderSupport` keeps its signatures and hands the work to it.
  */
 trait InvocationBuilder {
   /** The method's type arguments for the call; null when they cannot be inferred (reported). */
@@ -27,15 +26,10 @@ trait InvocationBuilder {
 }
 
 object InvocationBuilders {
-  private val chosen: Class[?] =
-    if (System.getProperty("onion.invocationbuilder", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing.OnionInvocationBuilder")
-      catch { case _: ClassNotFoundException => null }
+  private val chosen: Class[?] = LateClass.load("onion.compiler.typing.OnionInvocationBuilder")
 
   def create(host: InvocationBuilderHost): InvocationBuilder =
-    if (chosen == null) null
-    else chosen.getConstructor(classOf[InvocationBuilderHost]).newInstance(host).asInstanceOf[InvocationBuilder]
+    chosen.getConstructor(classOf[InvocationBuilderHost]).newInstance(host).asInstanceOf[InvocationBuilder]
 }
 
 /** What the Onion invocation builder reaches: the typing session and the rest of call typing. */

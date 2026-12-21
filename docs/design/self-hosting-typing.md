@@ -121,7 +121,7 @@ makes it nullable. An empty `[]` or `[:]` is typed after its siblings, from thei
 
 ## Typing: the helpers around a method call
 
-- `OnionCallSupport.on` (`-Donion.callsupport=scala` forces the stand-ins):
+- `OnionCallSupport.on` (the Scala stand-ins are deleted; each Scala class below only delegates):
   - named arguments, defaults, untyped lambda arguments and the written order of named
     arguments (#2767): `OnionArgumentHelpers`, beside `ArgumentHelpers`
   - checking and packing a call's arguments (varargs, Java callees, named calls):
@@ -150,8 +150,8 @@ check. The E0003 hints (the qualified form, E0124 for a class name) are there to
 
 ## Typing: building a resolved call
 
-- `OnionInvocationBuilder.on` (`-Donion.invocationbuilder=scala` forces the stand-in,
-  `MethodInvocationBuilderSupport`): a call's method type arguments, the dictionaries a
+- `OnionInvocationBuilder.on` (`MethodInvocationBuilderSupport` only delegates; its Scala
+  stand-in is deleted): a call's method type arguments, the dictionaries a
   `[T: Trait]` method takes (an instance class, or the caller's own dictionary), and the cast
   of the result, which stays nullable after `?.`.
 - Its Scala host is `InvocationBuilderHost.scala`.
@@ -201,15 +201,15 @@ the stand-in; `-Donion.unqualified=scala` forces it.
 
 ## Typing: access rules, a call's receiver, and `expr.name`
 
-- `OnionMemberAccess.on` (`-Donion.memberaccess=scala` forces the stand-ins):
+- `OnionMemberAccess.on` (the Scala stand-ins are deleted; the classes named below only delegate):
   - `OnionAccessRules`: which types and members a class may reach (`internal`, protected
-    through a receiver, #2900, and protected constructors through `new`, #2918). Stand-in
-    `MemberAccess`.
+    through a receiver, #2900, and protected constructors through `new`, #2918). Reached
+    through `MemberAccess`.
   - `OnionMethodTargets`: the receiver a method is looked up on (a primitive boxed, `Int?`
     retyped, a wildcard's bound, E0057 for a bare `[T]`, a `do[M]` step of another monad).
-    Stand-in `MethodTargetTypingSupport`.
+    Reached through `MethodTargetTypingSupport`.
   - `OnionMemberSelectionTyping`: `expr.name` as a field, a getter, then a zero-argument
-    extension. Stand-in `MemberSelectionTypingSupport`.
+    extension. Reached through `MemberSelectionTypingSupport`.
 - Their Scala host is `MemberAccessHost.scala`.
 
 ## Typing: declaration bodies

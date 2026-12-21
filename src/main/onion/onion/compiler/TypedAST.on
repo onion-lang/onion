@@ -442,7 +442,8 @@ public:
 
   /** A lambda's body belongs to its own synthetic method. */
   class NewClosure(origin: Location?, val _type: ClassType, val _method: Method,
-      val _block: ActionStatement) extends Term(origin) {
+      var _block: ActionStatement) extends Term(origin) {
+    var _localDefSlot: Int = -1
     var _mayContainTry: Boolean = true
     var _producesOnlyNull: Boolean = false
     var _frame: LocalFrame? = null
@@ -454,6 +455,10 @@ public:
     def mayContainTry(): Boolean = _mayContainTry
     def setMayContainTry(x: Boolean): void { _mayContainTry = x }
     def producesOnlyNull(): Boolean = _producesOnlyNull
+    def setBlock(x: ActionStatement): void { _block = x }
+    /** The enclosing frame's slot that holds this closure when a local `def` declares it, or -1. */
+    def localDefSlot(): Int = _localDefSlot
+    def setLocalDefSlot(x: Int): void { _localDefSlot = x }
     def setProducesOnlyNull(x: Boolean): void { _producesOnlyNull = x }
     def frame(): LocalFrame = _frame as LocalFrame
     def setFrame(x: LocalFrame): void { _frame = x }

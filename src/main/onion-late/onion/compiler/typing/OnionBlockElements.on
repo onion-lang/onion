@@ -267,6 +267,7 @@ final class OnionBlockElements {
       val value: TypedAST.Term? = host.processAssignable(node.init(), lhsType, v as TypedAST.Term)
       if value == null { return host.nop(node.location()) }
       return host.blockAt(node.location(), pair(declare, host.setLocal(node.location(), index, lhsType, value as TypedAST.Term)))
+      host.markLocalDef(value as TypedAST.Term, index)
     }
     // A local `val` with no initializer could never be assigned (#280).
     if init == null && host.isFinal(node.modifiers()) && !context.allowUninitializedLocal() {

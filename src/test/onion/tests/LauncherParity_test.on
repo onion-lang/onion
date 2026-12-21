@@ -64,7 +64,7 @@ public:
     }
 
     test("the installer and dogfood use their build outputs") {
-      check("install.sh", "target/out/jvm/scala-*/onion/onion-[0-9]*.jar")
+      check("install.sh", "target/standalone/onion-assembly.jar")
       check("dogfood/run.sh", "target/standalone/dist/onion.jar")
     }
 

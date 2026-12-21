@@ -12,9 +12,8 @@ import {
 /**
  * `oniondoc` written in Onion: doc comments, the model of a file, markdown and the pages.
  *
- * It answers as the Scala `DocComment`, `DocModel`, `SignatureRenderer`, `Markdown` and
- * `HtmlWriter` do; they stay as the stand-in for a build without this class
- * (docs/design/self-hosting-tools.md).
+ * Scala's `DocComment`, `DocModel`, `Markdown` and `HtmlWriter` call it. There is no Scala
+ * stand-in: `oniondoc` never runs while the compiler is built (docs/design/self-hosting-tools.md).
  */
 final class OnionDocGeneration conforms DocGeneration {
 

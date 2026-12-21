@@ -10,9 +10,26 @@ import onion.compiler.typing.session.TypingBodyContext
 import scala.collection.mutable.Buffer
 import scala.util.boundary, boundary.break
 
+/** `select` typed. `OnionSelectExpressions.on` implements it; [[SelectExpressionTyping]] is its stand-in. */
+trait SelectExpressions {
+  /** The typed expression; null when it fails (its error reported). */
+  def typeSelect(node: AST.SelectExpression, context: LocalContext, asStatement: Boolean, expected: Type): Term
+}
+
+object SelectExpressions {
+  private val chosen: Class[?] =
+    if (System.getProperty("onion.select", "onion") == "scala") null
+    else
+      try Class.forName("onion.compiler.typing.OnionSelectExpressions")
+      catch { case _: ClassNotFoundException => null }
+  def create(host: BodyHost, select: SelectHost): SelectExpressions =
+    if (chosen == null) null
+    else chosen.getConstructor(classOf[BodyHost], classOf[SelectHost]).newInstance(host, select).asInstanceOf[SelectExpressions]
+}
+
 /**
  * Types `select` expressions: pattern matching with guards, destructuring,
- * and exhaustiveness checking for sealed types.
+ * and exhaustiveness checking for sealed types. The Scala stand-in for `OnionSelectExpressions`.
  */
 final class SelectExpressionTyping(
   private val typing: Typing,
@@ -23,7 +40,14 @@ final class SelectExpressionTyping(
 
   private val destructuringProcessor = new DestructuringPatternProcessor(typing)
 
-  def typeSelectExpression(node: AST.SelectExpression, context: LocalContext, asStatement: Boolean = false, expected: Type = null): Option[Term] = boundary {
+  private val inOnion: SelectExpressions =
+    SelectExpressions.create(new BodyHost(bodyContext, body), new SelectHost(typing, bodyContext, body, control))
+
+  def typeSelectExpression(node: AST.SelectExpression, context: LocalContext, asStatement: Boolean = false, expected: Type = null): Option[Term] =
+    if (inOnion != null && !StandIns.forced) Option(inOnion.typeSelect(node, context, asStatement, expected))
+    else standInTypeSelectExpression(node, context, asStatement, expected)
+
+  private def standInTypeSelectExpression(node: AST.SelectExpression, context: LocalContext, asStatement: Boolean, expected: Type): Option[Term] = boundary {
     // Thread the expected result type into each case/else branch so an
     // under-determined empty collection literal there (`case 0: []`) target-types
     // its element type from the expected type, mirroring if/else and argument/

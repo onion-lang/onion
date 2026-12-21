@@ -132,7 +132,7 @@ class RuntimeErrorReporterSpec extends AnyFunSpec {
 
     it("exposes the same position to `onion test`") {
       val t = withTrace(new AssertionError("x"), topLevelAssert: _*)
-      val f = RuntimeErrorReporter.firstUserFrame(t)
+      val f = Option(RuntimeErrorReporter.firstUserFrame(t))
       assert(f.map(x => (x.getFileName, x.getLineNumber)).contains(("t.on", 3)))
     }
 

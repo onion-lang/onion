@@ -41,7 +41,8 @@ object OnionCli:
         ScriptRunner.runMain(args)
 
       override def repl(args: Array[String]): Int =
-        Repl.main(args)
+        // The REPL is written in Onion (a late source), so it is reached by name.
+        Class.forName("onion.tools.Repl").getMethod("main", classOf[Array[String]]).invoke(null, args)
         0
 
     run(args, cwd, out, err, legacy, ProjectCommands())

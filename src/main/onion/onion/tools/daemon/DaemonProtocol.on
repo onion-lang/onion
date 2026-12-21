@@ -1,0 +1,117 @@
+module onion.tools.daemon
+
+import {
+  java.io.DataInputStream
+  java.io.DataOutputStream
+  java.io.IOException
+  java.nio.charset.StandardCharsets
+}
+
+/** A request to the daemon: `compile`, `compile-script`, `ping` or `stop`, with the client's directory. */
+record DaemonRequest(command: String, cwd: String, args: String[])
+
+/** The daemon's answer: the exit code, then the captured standard output and standard error. */
+record DaemonResponse(exitCode: Int, out: String, err: String)
+
+/** A compiled class as it crosses the socket; `outputPath` is null when it has none. */
+record BundledClass(className: String, outputPath: String?, content: Byte[])
+
+/** After a `compile-script` response: the classes to run and the class path they were compiled against. */
+record ClassBundle(scriptName: String, classPath: String[], classes: BundledClass[])
+
+/**
+ * The wire format between `DaemonClient` and `OnionDaemon`: length-prefixed UTF-8 strings
+ * over a Unix domain socket.
+ *
+ * Request: `command`, `cwd`, then `n` and `n` arguments. Commands are `compile` (the
+ * arguments are an `onionc` command line, with every path already absolute),
+ * `compile-script`, `ping` and `stop`. Response: exit code, then captured standard output
+ * and standard error; after a successful `compile-script`, the class bundle.
+ */
+final class DaemonProtocol {
+public:
+  static def writeString(out: DataOutputStream, s: String): void {
+    val bytes = s.getBytes(StandardCharsets::UTF_8)
+    out.writeInt(bytes.length)
+    out.write(bytes)
+  }
+
+  static def readString(in: DataInputStream): String {
+    val n = in.readInt()
+    if n < 0 || n > (1 << 26) { throw new IOException("bad length " + n) }
+    val bytes = new Byte[n]
+    in.readFully(bytes)
+    return new String(bytes, StandardCharsets::UTF_8)
+  }
+
+  static def writeRequest(out: DataOutputStream, r: DaemonRequest): void {
+    writeString(out, r.command())
+    writeString(out, r.cwd())
+    out.writeInt(r.args().length)
+    foreach arg: String in r.args() { writeString(out, arg) }
+    out.flush()
+  }
+
+  static def readRequest(in: DataInputStream): DaemonRequest {
+    val command = readString(in)
+    val cwd = readString(in)
+    val n = in.readInt()
+    if n < 0 || n > 100000 { throw new IOException("bad argument count " + n) }
+    val args = new String[n]
+    for var i = 0; i < n; i += 1 { args[i] = readString(in) }
+    return new DaemonRequest(command, cwd, args)
+  }
+
+  static def writeResponse(out: DataOutputStream, r: DaemonResponse): void {
+    out.writeInt(r.exitCode())
+    writeString(out, r.out())
+    writeString(out, r.err())
+    out.flush()
+  }
+
+  static def readResponse(in: DataInputStream): DaemonResponse {
+    val code = in.readInt()
+    val out = readString(in)
+    val err = readString(in)
+    return new DaemonResponse(code, out, err)
+  }
+
+  static def writeBundle(out: DataOutputStream, b: ClassBundle): void {
+    writeString(out, b.scriptName())
+    out.writeInt(b.classPath().length)
+    foreach entry: String in b.classPath() { writeString(out, entry) }
+    out.writeInt(b.classes().length)
+    foreach c: BundledClass in b.classes() {
+      writeString(out, c.className())
+      val path: String? = c.outputPath()
+      writeString(out, if path == null { "" } else { path })
+      out.writeInt(c.content().length)
+      out.write(c.content())
+    }
+    out.flush()
+  }
+
+  static def readBundle(in: DataInputStream): ClassBundle {
+    val scriptName = readString(in)
+    val entries = in.readInt()
+    if entries < 0 || entries > 100000 { throw new IOException("bad class path size " + entries) }
+    val classPath = new String[entries]
+    for var i = 0; i < entries; i += 1 { classPath[i] = readString(in) }
+    val n = in.readInt()
+    if n < 0 || n > 100000 { throw new IOException("bad class count " + n) }
+    val classes = new BundledClass[n]
+    for var i = 0; i < n; i += 1 {
+      val name = readString(in)
+      val path = readString(in)
+      val length = in.readInt()
+      if length < 0 || length > (1 << 28) { throw new IOException("bad class size " + length) }
+      val bytes = new Byte[length]
+      in.readFully(bytes)
+      classes[i] = new BundledClass(name, if path.isEmpty() { null } else { path }, bytes)
+    }
+    return new ClassBundle(scriptName, classPath, classes)
+  }
+
+private:
+  def this { }
+}

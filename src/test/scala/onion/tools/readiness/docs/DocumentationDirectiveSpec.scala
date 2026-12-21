@@ -5,49 +5,45 @@ import org.scalatest.funspec.AnyFunSpec
 import java.nio.file.Paths
 
 class DocumentationDirectiveSpec extends AnyFunSpec:
+  private def directive(line: String): Option[DocumentationDirective] =
+    Option(DocumentationDirectives.parse(line, location)).flatMap(p => Option(p.directive()))
+  private def issue(line: String): Option[DocumentationIssue] =
+    Option(DocumentationDirectives.parse(line, location)).flatMap(p => Option(p.issue()))
+
   private val location = MarkdownLocation(Paths.get("docs/example.md"), 7)
 
-  describe("DocumentationDirective.parse"):
+  describe("DocumentationDirectives.parse"):
     it("parses every supported directive"):
       val cases = Vector(
         "<!-- onion-example: compile -->" ->
-          DocumentationDirective.Example(ExampleKind.Compile),
+          new ExampleDirective(new CompileExample()),
         "<!-- onion-example: run -->" ->
-          DocumentationDirective.Example(ExampleKind.Run),
+          new ExampleDirective(new RunExample()),
         "<!-- onion-example: reject code=E0059 -->" ->
-          DocumentationDirective.Example(ExampleKind.Reject("E0059")),
+          new ExampleDirective(new RejectExample("E0059")),
         """<!-- onion-example: fragment reason="existing scope" -->""" ->
-          DocumentationDirective.Example(
-            ExampleKind.Fragment("existing scope")
+          new ExampleDirective(
+            new FragmentExample("existing scope")
           ),
         "<!-- onion-output: stdout -->" ->
-          DocumentationDirective.Output(OutputChannel.Stdout),
+          new OutputDirective(OutputChannel.STDOUT),
         "<!-- onion-output: stderr -->" ->
-          DocumentationDirective.Output(OutputChannel.Stderr)
+          new OutputDirective(OutputChannel.STDERR)
       )
 
       cases.foreach { case (line, expected) =>
-        assert(
-          DocumentationDirective.parse(line, location).contains(Right(expected))
-        )
+        assert(directive(line).contains(expected))
       }
 
     it("allows surrounding indentation but not invented syntax"):
       assert(
-        DocumentationDirective.parse(
-          "  <!-- onion-example: compile -->  ",
-          location
-        ).contains(Right(
-          DocumentationDirective.Example(ExampleKind.Compile)
-        ))
+        directive("  <!-- onion-example: compile -->  ")
+          .contains(new ExampleDirective(new CompileExample()))
       )
 
     it("ignores unrelated Markdown and HTML comments"):
-      assert(DocumentationDirective.parse("# Heading", location).isEmpty)
-      assert(
-        DocumentationDirective.parse("<!-- ordinary comment -->", location)
-          .isEmpty
-      )
+      assert(DocumentationDirectives.parse("# Heading", location) == null)
+      assert(DocumentationDirectives.parse("<!-- ordinary comment -->", location) == null)
 
     it("rejects malformed and unknown Onion directives"):
       val malformed = Vector(
@@ -63,9 +59,8 @@ class DocumentationDirectiveSpec extends AnyFunSpec:
       )
 
       malformed.foreach { line =>
-        val issue = DocumentationDirective.parse(line, location)
-          .flatMap(_.left.toOption)
+        val found = issue(line)
           .getOrElse(fail(s"expected malformed directive issue for $line"))
-        assert(issue.location == location)
-        assert(issue.message.contains("unsupported or malformed"))
+        assert(found.location == location)
+        assert(found.message.contains("unsupported or malformed"))
       }

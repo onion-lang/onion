@@ -21,13 +21,13 @@ class DaemonSpec extends AnyFunSpec with Matchers {
     val dir = Files.createTempDirectory("onion-daemon-spec")
     val socket = dir.resolve("d.sock")
     val ready = new CountDownLatch(1)
-    val server = new Thread(() => OnionDaemon.serve(socket, 60000L, () => ready.countDown()), "daemon-under-test")
+    val server = new Thread(() => OnionDaemon.serve(socket, 60000L, new CompilerWork(), () => ready.countDown()), "daemon-under-test")
     server.setDaemon(true)
     server.start()
     ready.await()
     try body(socket)
     finally {
-      try DaemonClient.request(socket, DaemonProtocol.Request("stop", "", Array.empty)) catch { case _: Throwable => () }
+      try DaemonClient.request(socket, new DaemonRequest("stop", "", Array.empty[String])) catch { case _: Throwable => () }
       server.join(10000)
     }
   }
@@ -36,7 +36,7 @@ class DaemonSpec extends AnyFunSpec with Matchers {
     it("answers ping, compiles a file to class files, relays diagnostics, and stops") {
       assume(unixSocketsSupported, "Unix domain sockets are not available on this platform")
       withDaemon { socket =>
-        val pong = DaemonClient.request(socket, DaemonProtocol.Request("ping", "", Array.empty))
+        val pong = DaemonClient.request(socket, new DaemonRequest("ping", "", Array.empty[String]))
         pong.exitCode shouldBe 0
         pong.out.trim shouldBe "pong"
 
@@ -45,12 +45,12 @@ class DaemonSpec extends AnyFunSpec with Matchers {
         Files.writeString(source, "IO::println(\"hello from the daemon\")\n")
         val out = work.resolve("out")
         val args = DaemonClient.absolutize(Array("Hello.on", "-d", "out"), work)
-        val ok = DaemonClient.request(socket, DaemonProtocol.Request("compile", work.toString, args))
+        val ok = DaemonClient.request(socket, new DaemonRequest("compile", work.toString, args))
         withClue(ok.err) { ok.exitCode shouldBe 0 }
         Files.exists(out.resolve("HelloMain.class")) shouldBe true
 
         Files.writeString(source, "val x: Int = \"not an int\"\n")
-        val bad = DaemonClient.request(socket, DaemonProtocol.Request("compile", work.toString, args))
+        val bad = DaemonClient.request(socket, new DaemonRequest("compile", work.toString, args))
         bad.exitCode should not be 0
         bad.err should include ("E0")
       }
@@ -67,7 +67,7 @@ class DaemonSpec extends AnyFunSpec with Matchers {
         try {
           val out = new java.io.DataOutputStream(java.nio.channels.Channels.newOutputStream(channel))
           val in = new java.io.DataInputStream(java.nio.channels.Channels.newInputStream(channel))
-          DaemonProtocol.writeRequest(out, DaemonProtocol.Request("compile-script", work.toString, runner :+ "world"))
+          DaemonProtocol.writeRequest(out, new DaemonRequest("compile-script", work.toString, runner :+ "world"))
           val response = DaemonProtocol.readResponse(in)
           withClue(response.err) { response.exitCode shouldBe 0 }
           val bundle = DaemonProtocol.readBundle(in)
@@ -95,7 +95,9 @@ class DaemonSpec extends AnyFunSpec with Matchers {
              |IO::println(Greeter::greet())
              |""".stripMargin)
         val runner = DaemonClient.absolutizeRunnerOptions(Array.empty, work) :+ source.toString
-        val (response, bundle) = OnionDaemon.compileScript(runner)
+        val result = OnionDaemon.compileScript(new CompilerWork(), runner)
+        val response = result.response
+        val bundle = result.bundle
         withClue(response.err) { response.exitCode shouldBe 0 }
         bundle.classPath.head shouldBe work.toString
         bundle.classPath.exists(_.endsWith("greeter-1.0.0.jar")) shouldBe true

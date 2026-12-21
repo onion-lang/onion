@@ -1,9 +1,9 @@
 package onion.compiler.typing
 
+import onion.compiler.toolbox.OnionBoxingRules
 import onion.compiler.*
 import onion.compiler.TypedAST.*
 import onion.compiler.typing.session.TypingBodyContext
-import onion.compiler.toolbox.Boxing
 
 import scala.jdk.javaapi.CollectionConverters
 
@@ -65,8 +65,8 @@ final class MethodTargetHost(bodyContext: TypingBodyContext) {
   def doMonad(c: AST.ClosureExpression): Type =
     if (c.doMonad == null) null else bodyContext.mapper.resolveNode(c.doMonad)
   def isVoid(t: BasicType): Boolean = t == BasicType.VOID
-  def boxedType(t: BasicType): ObjectType = Boxing.boxedType(bodyContext.table, t).asInstanceOf[ObjectType]
-  def boxing(target: Term): Term = Boxing.boxing(bodyContext.table, target)
+  def boxedType(t: BasicType): ObjectType = OnionBoxingRules.boxedType(bodyContext.table, t).asInstanceOf[ObjectType]
+  def boxing(target: Term): Term = OnionBoxingRules.boxing(bodyContext.table, target)
   def interfacesOf(t: ClassType): java.util.List[ClassType] = CollectionConverters.asJava(t.interfaces)
 }
 

@@ -19,7 +19,7 @@ import {
   onion.compiler.contracts.ContractText
   onion.compiler.contracts.ExpressionText
   onion.compiler.generics.Erasure
-  onion.compiler.toolbox.Boxing
+  onion.compiler.toolbox.OnionBoxingRules
   onion.compiler.toolbox.MessageBundle
   onion.compiler.typing.session.TypingBodyContext
   onion.compiler.typing.session.TypingUnitContext
@@ -147,13 +147,13 @@ public:
   def typedQuietly(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     CallReachParts::term(typing.withSuppressedReporting(ScalaInterop::byName(() -> pass.typed(node, context, expected))))
   def adaptArguments(terms: TypedAST.Term[], formals: TypedAST.Type[]): TypedAST.Term[] =
-    Boxing::adaptArguments(bodyContext.table(), terms, formals)
+    OnionBoxingRules::adaptArguments(bodyContext.table(), terms, formals)
   def adaptArgument(term: TypedAST.Term, formal: TypedAST.Type): TypedAST.Term =
-    Boxing::adaptArgument(bodyContext.table(), term, formal)
+    OnionBoxingRules::adaptArgument(bodyContext.table(), term, formal)
   def unboxedType(tp: TypedAST.Type): TypedAST.BasicType =
-    ScalaInterop::orNull(Boxing::unboxedType(bodyContext.table(), tp))
+    OnionBoxingRules::unboxedType(bodyContext.table(), tp)
   def unboxing(term: TypedAST.Term, target: TypedAST.BasicType): TypedAST.Term =
-    Boxing::unboxing(bodyContext.table(), term, target)
+    OnionBoxingRules::unboxing(bodyContext.table(), term, target)
   def warnNullToNonNullable(location: Location, typeName: String): void {
     bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
     bodyContext.warningReporter().nullToNonNullable(location, typeName)
@@ -521,7 +521,7 @@ public:
     new TypedAST.StringValue(location, value, typeOf(bodyContext.load("java.lang.String")))
   def stringValueOf(term: TypedAST.Term): TypedAST.Term {
     val strings = bodyContext.load("java.lang.String")
-    val boxed = if term.isBasicType() { Boxing::boxing(bodyContext.table(), term) } else { term }
+    val boxed = if term.isBasicType() { OnionBoxingRules::boxing(bodyContext.table(), term) } else { term }
     val args = terms(new TypedAST.AsInstanceOf(boxed, typeOf(bodyContext.rootClass())))
     return new TypedAST.CallStatic(strings, strings.findMethod("valueOf", args)[0], args)
   }

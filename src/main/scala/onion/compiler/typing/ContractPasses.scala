@@ -41,7 +41,7 @@ final class ContractPassHost(typing: Typing, ensures: Boolean) {
   def onProved(className: String, methodName: String, location: Location): Unit =
     typing.dropProvedEnsuresGuard(className, methodName, location)
   def reportError(error: SemanticError, location: Location, items: Array[AnyRef]): Unit = typing.report(error, location, items*)
-  def message(key: String, items: Array[AnyRef]): String = toolbox.Message(key, items.map(x => x: Any))
+  def message(key: String, items: Array[AnyRef]): String = toolbox.MessageBundle.apply(key, items)
 
   /** The units' classes, keyed by name, in the order the stand-ins walk their `Map`; `unitOf` gives each one's unit. */
   def classes(units: Array[AST.CompilationUnit]): Array[AST.ClassDeclaration] = classMap(units).valuesIterator.map(_._1).toArray

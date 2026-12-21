@@ -7,7 +7,6 @@ import onion.compiler.TypedAST.BinaryTerm.Kind as BinaryKind
 import onion.compiler.TypedAST.BinaryTerm.Kind.*
 import onion.compiler.TypedAST.UnaryTerm.Kind as UnaryKind
 import onion.compiler.TypedAST.UnaryTerm.Kind.*
-import onion.compiler.toolbox.Boxing
 import onion.compiler.typing.session.TypingBodyContext
 
 /**

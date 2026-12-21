@@ -1,8 +1,8 @@
 package onion.compiler.typing
 
+import onion.compiler.toolbox.OnionBoxingRules
 import onion.compiler.*
 import onion.compiler.TypedAST.*
-import onion.compiler.toolbox.Boxing
 import onion.compiler.typing.session.{NameResolutionContext, TypingUnitContext}
 
 import scala.jdk.CollectionConverters.*
@@ -100,7 +100,7 @@ final class OutlinePassHost(typing: Typing, unitContext: TypingUnitContext) {
   def receiverName(receiverType: Type): String = receiverType match {
     case ct: ClassType => ct.name
     case _: ArrayType => Typing.ArrayExtensionReceiver
-    case bt: BasicType if bt != BasicType.VOID => Boxing.boxedType(typing.table_, bt).name
+    case bt: BasicType if bt != BasicType.VOID => OnionBoxingRules.boxedType(typing.table_, bt).name
     case _ => receiverType.toString
   }
   def claimExtensionReceiver(receiver: String, container: ClassDefinition): Boolean = typing.claimExtensionReceiver(receiver, container)

@@ -29,22 +29,3 @@ object Additions {
   def create(host: BodyHost): Additions =
     chosen.getConstructor(classOf[BodyHost]).newInstance(host).asInstanceOf[Additions]
 }
-
-private[typing] class AdditionTyping(
-  private val bodyContext: TypingBodyContext,
-  private val body: TypingBodyPass
-) {
-  private val inOnion: Additions = Additions.create(new BodyHost(bodyContext, body))
-
-  /**
-   * Type-check an addition expression.
-   * Tries numeric addition first, falls back to string concatenation.
-   */
-  def typeAddition(node: AST.Addition, context: LocalContext): Option[Term] =
-    Option(inOnion.typeAddition(node, context))
-
-  private lazy val stringType: ObjectType = bodyContext.load("java.lang.String")
-  private var cachedConcat: Method = null
-  private var cachedValueOf: Method = null
-
-}

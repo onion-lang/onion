@@ -198,6 +198,7 @@ nav:
       - "Self-hosting (plan)": design/self-hosting.md
       - "Self-hosting: the bootstrap": design/self-hosting-bootstrap.md
       - "Self-hosting: the last Scala": design/self-hosting-endgame.md
+      - "Self-hosting: handoff": design/self-hosting-handoff.md
       - "Self-hosting: the contract passes": design/self-hosting-contracts.md
       - "Self-hosting: typing method calls": design/self-hosting-method-calls.md
       - "Self-hosting: the typing ports": design/self-hosting-typing.md

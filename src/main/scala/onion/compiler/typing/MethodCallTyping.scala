@@ -10,7 +10,7 @@ import java.util.{TreeSet => JTreeSet}
 final class MethodCallTyping(
   private[typing] val typing: Typing,
   private val bodyContext: TypingBodyContext,
-  private val body: TypingBodyPass
+  private val body: TypingBody
 ) {
   private lazy val callArguments: CallArgumentOps =
     CallSupports.callArguments(bodyContext, typed(_, _, _), processAssignable, processAssignableForJavaCallee)

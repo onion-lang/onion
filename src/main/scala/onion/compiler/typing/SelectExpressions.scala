@@ -15,7 +15,7 @@ trait SelectExpressions {
 
 object SelectExpressions {
   private val chosen: Class[?] = LateClass.load("onion.compiler.typing.OnionSelectExpressions")
-  def create(typing: Typing, bodyContext: TypingBodyContext, body: TypingBodyPass, control: ControlExpressionTyping): SelectExpressions =
-    chosen.getConstructor(classOf[Typing], classOf[TypingBodyContext], classOf[TypingBodyPass], classOf[ControlExpressionTyping])
+  def create(typing: Typing, bodyContext: TypingBodyContext, body: TypingBody, control: ControlExpressionTyping): SelectExpressions =
+    chosen.getConstructor(classOf[Typing], classOf[TypingBodyContext], classOf[TypingBody], classOf[ControlExpressionTyping])
       .newInstance(typing, bodyContext, body, control).asInstanceOf[SelectExpressions]
 }

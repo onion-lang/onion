@@ -21,7 +21,7 @@ import TypeNarrowingAnalysis.NarrowingInfo
 final class ControlExpressionTyping(
   private val typing: Typing,
   private val bodyContext: TypingBodyContext,
-  private val body: TypingBodyPass
+  private val body: TypingBody
 ) {
 
   private val selectTyping = SelectExpressions.create(typing, bodyContext, body, this)

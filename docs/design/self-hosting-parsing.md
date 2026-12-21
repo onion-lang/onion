@@ -10,16 +10,18 @@ Scala copy.
 | One file parsed: the fast parser, its recovery pass, or JavaCC; a leading `#!` line dropped; every syntax error rendered with its hint | `OnionSourceParsing.on` | `Parsing` |
 | The parser's AST factory: operators, literals and declarations as nodes | `OnionAstFactory.on` | `DefaultASTBuilder` |
 
-Scala reaches each one by name. The file parser takes `ParsingHost`, through the
-`SourceFileParsing` interface. The AST factory takes `AstFactoryHost`, and implements the
-existing `ASTBuilder` interface; `DefaultASTBuilder` forwards to it, so a subclass can still
-override one factory method.
+Scala reaches each one by name. The file parser takes the error limit (`-maxErrorReport`)
+and implements the `SourceFileParsing` interface. The AST factory takes nothing, and
+implements the existing `ASTBuilder` interface; `DefaultASTBuilder` forwards to it, so a
+subclass can still override one factory method.
 
-A host answers what Onion cannot read from Scala directly:
+Neither part needs a Scala host. They call the Scala and Java pieces directly:
 
-- the fast parser's give-up exception, and its error list (a Scala `List`);
-- a unit's `copy` with its file name;
-- the AST nodes whose constructors have Scala default parameters.
+- the fast parser's loader (`OnionParser`), its give-up exception and its error list,
+  turned into a Java list;
+- a unit's `copy`, with every field passed;
+- AST nodes and `CompileError`, with the values of their Scala default parameters written
+  out (`Nil`, `None`, `false`, `null`).
 
 The syntax hints come from `SyntaxHintRules.on`, called directly. A message with no
 arguments is the bundle text as it is; one with arguments goes through `MessageFormat`.
@@ -32,4 +34,5 @@ repository has both parts. One without them stops with an internal error.
 - #3740 ported both parts, with the Scala code kept as a stand-in (`-Donion.parsing=scala`,
   `-Donion.astfactory=scala`). `-Donion.standins=check` found no difference over the whole
   suite.
-- The stand-ins were deleted once the seed compiler built the late sources (#3757).
+- The stand-ins were deleted once the seed compiler built the late sources (#3757, #3773).
+- The two Scala hosts (`ParsingHost`, `AstFactoryHost`) were folded into the Onion parts.

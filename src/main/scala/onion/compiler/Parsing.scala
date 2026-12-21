@@ -17,7 +17,7 @@ class Parsing(config: CompilerConfig) extends AnyRef
   /** Maximum number of syntax errors to collect per file before stopping */
   private val maxErrorsPerFile = config.maxErrorReports
 
-  private val fileParsing: SourceFileParsing = SourceFileParsing.create(new ParsingHost(maxErrorsPerFile))
+  private val fileParsing: SourceFileParsing = SourceFileParsing.create(maxErrorsPerFile)
 
   type Environment = Null
 
@@ -38,7 +38,22 @@ class Parsing(config: CompilerConfig) extends AnyRef
   }
 }
 
-object Parsing {
-  /** `-Donion.parser.javacc=true` disables the handwritten fast path (for A/B tests and triage). */
-  private[compiler] val forceJavaCC: Boolean = java.lang.Boolean.getBoolean("onion.parser.javacc")
+/**
+ * One source file parsed, its syntax errors rendered. `OnionSourceParsing.on` implements it
+ * (`-Donion.parser.javacc=true` there disables the handwritten fast path); [[Parsing]] calls it.
+ */
+trait SourceFileParsing {
+  /** Parses `source`: its unit goes to `units`, or its syntax errors to `problems`. */
+  def parseFile(source: InputSource, units: java.util.List[AST.CompilationUnit], problems: java.util.List[CompileError]): Unit
+}
+
+object SourceFileParsing {
+  private lazy val implementation: Class[?] =
+    try Class.forName("onion.compiler.OnionSourceParsing")
+    catch {
+      case e: ClassNotFoundException =>
+        throw new IllegalStateException("internal error: the file parsing (OnionSourceParsing) is missing from this build", e)
+    }
+  def create(maxErrorsPerFile: Int): SourceFileParsing =
+    implementation.getConstructor(Integer.TYPE).newInstance(Integer.valueOf(maxErrorsPerFile)).asInstanceOf[SourceFileParsing]
 }

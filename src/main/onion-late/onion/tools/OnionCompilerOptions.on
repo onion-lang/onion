@@ -48,7 +48,7 @@ import {
  * in what they do with the result (write class files / run the script) and in a few options
  * of their own (`-d` and `-g:none` for `onionc`, `--watch` and `--stacktrace` for `onion`).
  *
- * It answers as the Scala `CompilerOptions`, which stays as the stand-in's half
+ * Its `static val` flag names are the registry the documentation specs read
  * (docs/design/self-hosting-cli.md). A check that fails prints its message and answers null.
  */
 final class OnionCompilerOptions {

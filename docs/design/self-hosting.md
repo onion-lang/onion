@@ -304,8 +304,8 @@ optimization phases are now in Onion.
 
 `ASTWalk` (the children of a node) and `CapturedVariableScanner` (the variables a closure
 captures, which typing keeps in a box) are written in Onion:
-`src/main/onion-late/onion/compiler/OnionAstScans.on`, a late source. The Scala bodies
-stay as the stand-in; `-Donion.scans=scala` forces them.
+`src/main/onion-late/onion/compiler/OnionAstScans.on`, a late source. The Scala stand-in
+has been removed: the build compiles late sources with the seed compiler.
 
 | Check | Result |
 |---|---|
@@ -322,8 +322,7 @@ The same file also holds the check for a `return` in a closure body
 
 The JVM `Signature` text of a class, a method and a field (`GenericSignatureEncoder`) is
 written in Onion: `src/main/onion-late/onion/compiler/backend/asm/OnionGenericSignatures.on`,
-the first part of code generation to move. `-Donion.signatures=scala` forces the Scala
-stand-in.
+the first part of code generation to move. The Scala stand-in has been removed.
 
 One switch now covers every stand-in: `StandIns.run { ... }` makes the calling thread use
 the Scala versions. `TailCallParitySpec` compiles every Onion source in the repository
@@ -339,7 +338,7 @@ both ways with it and compares the class files byte for byte.
 `TermContainsTry` (may this operand run a `try`) and `CapturedVariableCollector` (the
 outer locals and outer `this` a closure uses) are written in Onion:
 `src/main/onion-late/onion/compiler/OnionTermScans.on`. Typing, the optimizations and
-code generation all go through them. `-Donion.scans=scala` forces the Scala stand-ins.
+code generation all go through them. The Scala stand-ins have been removed.
 
 | Check | Result |
 |---|---|
@@ -522,8 +521,8 @@ The first parts of type checking are written in Onion:
 - Whether an integer literal fits a Byte, Short or Char target.
 - The name a type-class instance is looked up by.
 
-`-Donion.typingchecks=scala` forces the Scala stand-ins (`StatementReachability`,
-`ConstantNarrowing`, `TraitInstanceKeys`).
+The Scala stand-ins (`StatementReachability`, `ConstantNarrowing`, `TraitInstanceKeys`)
+have been removed.
 
 | Check | Result |
 |---|---|
@@ -633,7 +632,7 @@ Reading a condition for the types it narrows is written in Onion:
 `x == null`, `&&`, `||` and `!` are covered, with a `var` reported apart from a `val`.
 `-Donion.narrowings=scala` forces the Scala stand-in, `TypeNarrowingAnalysis`.
 
-Three small checks joined `OnionTypingChecks.on` (`-Donion.typingchecks=scala`): a closure
+Three small checks joined `OnionTypingChecks.on`: a closure
 body that never returns normally, the declared name of a supertype, and a discarded builder
 step (W0019).
 
@@ -769,19 +768,18 @@ Effect inference (issue #356) reads each body through a walk now written in Onio
 | Text | `OnionEffectText.on`: an effect set as `--effects` prints it, and the `staticOperands` part of `--contract` |
 | Library tables | `OnionEffectLibraries.on`: the classpath entries to look in, and the classes a jar's table may not classify (W0018) |
 
-`-Donion.effects=scala` forces the Scala stand-ins (the `Collector` in `EffectInference`, the
-bodies kept in `EffectInference`, `EffectTable` and `StaticOperands`, and `Effect.render`).
-Still in Scala: the `Effect` values, the case classes the callers read, and the glue
-that turns Scala collections into Java ones. The stand-ins go once stage 0 can compile the late
-sources (see "Late sources" in self-hosting-bootstrap.md).
+The Scala stand-ins are gone (2026-12-21): the seed compiler (stage 0) builds these late
+sources, so every compiler has them, and a build without one is an internal error. Still in
+Scala: the `Effect` values, the case classes the callers read, and the glue that turns Scala
+collections into Java ones.
+
+Before the stand-ins went, each part was held to its Scala version:
 
 | Check | Result |
 |---|---|
 | Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
 | Same effects, callees and call sites | `EffectWalkParitySpec`: every body of every program in `run/`, `src/test/run` and `src/main/onion`, with and without call-backs |
-
-Under `-Donion.standins=check` each walk and each operand is also held to the stand-in's:
-most of what they find reaches only a diagnostic or `--plan`, which the class files do not show.
+| Same answer from each part | `-Donion.standins=check` compared each walk, operand, table, fixed point and text, since most of them reach only a diagnostic or `--plan` |
 
 One more reserved name met as a method name: `is`.
 

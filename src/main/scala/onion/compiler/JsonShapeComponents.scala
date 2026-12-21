@@ -23,8 +23,7 @@ package onion.compiler
  * never make the runtime read something other than what the declaration says (it is
  * E0061 instead).
  *
- * The tags are computed by Onion code (`OnionComponentTags.on`, see [[ComponentTags]]);
- * the bodies here are its stand-in.
+ * The tags are computed by Onion code (`OnionComponentTags.on`, see [[ComponentTags]]).
  */
 private[compiler] object JsonShapeComponents {
 
@@ -53,52 +52,11 @@ private[compiler] object JsonShapeComponents {
   // ------------------------------------------------------------------ written types
 
   /** The tag for a component's written type, or None when a json shape cannot read it. */
-  def tagOfAst(typeRef: AST.TypeNode): Option[String] = {
-    val inOnion = ComponentTags.inOnion
-    if (inOnion != null) Option(inOnion.jsonTagOfAst(typeRef))
-    else if (typeRef == null) None
-    else tagOfDesc(typeRef.desc)
-  }
-
-  private def tagOfDesc(desc: AST.TypeDescriptor): Option[String] = desc match {
-    case AST.NullableType(inner) => nonNullTagOfDesc(inner).map(_ + "?")
-    case d                       => nonNullTagOfDesc(d)
-  }
-
-  private def nonNullTagOfDesc(desc: AST.TypeDescriptor): Option[String] = desc match {
-    case AST.ParameterizedType(AST.ReferenceType(n, _), List(elem)) if isListName(n) =>
-      elementTagOfDesc(elem).map(e => s"List[$e]")
-    case d => elementTagOfDesc(d)
-  }
-
-  private def elementTagOfDesc(desc: AST.TypeDescriptor): Option[String] = desc match {
-    case AST.NullableType(_) => None // List[String?] is not supported: absence is per key
-    case d =>
-      ScalarConversions.ofAst(AST.TypeNode(null, d, false)).map(_.tag).orElse(d match {
-        case AST.ReferenceType(n, _) if !isListName(n) && !isScalarBoxName(n) => Some(NestedTag)
-        case _ => None
-      })
-  }
+  def tagOfAst(typeRef: AST.TypeNode): Option[String] = Option(ComponentTags.inOnion.jsonTagOfAst(typeRef))
 
   /** The written type of the record a `Nested` component reads, when there is one. */
-  def nestedRecordOfAst(typeRef: AST.TypeNode): Option[AST.TypeDescriptor] = {
-    val inOnion = ComponentTags.inOnion
-    if (inOnion != null) Option(inOnion.nestedRecordOfAst(typeRef)) else standInNestedRecordOfAst(typeRef)
-  }
-
-  private def standInNestedRecordOfAst(typeRef: AST.TypeNode): Option[AST.TypeDescriptor] = {
-    def strip(d: AST.TypeDescriptor): AST.TypeDescriptor = d match {
-      case AST.NullableType(inner) => strip(inner)
-      case AST.ParameterizedType(AST.ReferenceType(n, _), List(elem)) if isListName(n) => strip(elem)
-      case other => other
-    }
-    tagOfAst(typeRef).filter(_.contains(NestedTag)).map(_ => strip(typeRef.desc))
-  }
-
-  private def isListName(n: String): Boolean = n == "List" || n == "java.util.List"
-
-  // Boxed spellings are not scalars to ScalarConversions and are not records either.
-  private def isScalarBoxName(n: String): Boolean = n.startsWith("java.lang.")
+  def nestedRecordOfAst(typeRef: AST.TypeNode): Option[AST.TypeDescriptor] =
+    Option(ComponentTags.inOnion.nestedRecordOfAst(typeRef))
 
   // ------------------------------------------------------------------ resolved types
 
@@ -106,43 +64,8 @@ private[compiler] object JsonShapeComponents {
    * The tag for a component's resolved type, or None when a json shape cannot read it.
    * `isJsonRecord` answers whether a class is a record that declares a json shape.
    */
-  def tagOfType(tp: TypedAST.Type, isJsonRecord: TypedAST.ClassType => Boolean): Option[String] = {
-    val inOnion = ComponentTags.inOnion
-    if (inOnion != null) Option(inOnion.jsonTagOfType(tp, ct => isJsonRecord(ct))) else standInTagOfType(tp, isJsonRecord)
-  }
-
-  private def standInTagOfType(tp: TypedAST.Type, isJsonRecord: TypedAST.ClassType => Boolean): Option[String] = tp match {
-    case n: TypedAST.NullableType => nonNullTagOfType(n.unwrap, isJsonRecord).map(_ + "?")
-    case t                        => nonNullTagOfType(t, isJsonRecord)
-  }
-
-  private def nonNullTagOfType(tp: TypedAST.Type, isJsonRecord: TypedAST.ClassType => Boolean): Option[String] = tp match {
-    case ap: TypedAST.AppliedClassType if ap.raw.name == "java.util.List" && ap.typeArguments.length == 1 =>
-      elementTagOfType(ap.typeArguments(0), isJsonRecord).map(e => s"List[$e]")
-    case t => elementTagOfType(t, isJsonRecord)
-  }
-
-  private def elementTagOfType(tp: TypedAST.Type, isJsonRecord: TypedAST.ClassType => Boolean): Option[String] =
-    ScalarConversions.ofType(tp).map(_.tag).orElse(boxedTag(tp)).orElse(tp match {
-      case _: TypedAST.AppliedClassType => None
-      case ct: TypedAST.ClassType if isJsonRecord(ct) => Some(NestedTag)
-      case _ => None
-    })
-
-  /** `List[Int]`'s element resolves to a boxed Integer; read it as the scalar it boxes. */
-  private def boxedTag(tp: TypedAST.Type): Option[String] = tp match {
-    case ct: TypedAST.ClassType => ct.name match {
-      case "java.lang.Integer" => Some("Int")
-      case "java.lang.Long"    => Some("Long")
-      case "java.lang.Double"  => Some("Double")
-      case "java.lang.Float"   => Some("Float")
-      case "java.lang.Boolean" => Some("Boolean")
-      case "java.lang.Short"   => Some("Short")
-      case "java.lang.Byte"    => Some("Byte")
-      case _                   => None
-    }
-    case _ => None
-  }
+  def tagOfType(tp: TypedAST.Type, isJsonRecord: TypedAST.ClassType => Boolean): Option[String] =
+    Option(ComponentTags.inOnion.jsonTagOfType(tp, ct => isJsonRecord(ct)))
 
   /** Whether a tag is an ordinary non-null scalar, which every shape format can read. */
   def isPlainScalar(tag: String): Boolean = ScalarConversions.byTag(tag).isDefined

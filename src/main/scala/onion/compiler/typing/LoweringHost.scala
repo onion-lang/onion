@@ -8,7 +8,7 @@ import TypeNarrowingAnalysis.NarrowingInfo
 
 /**
  * A block element (a statement, a declaration, a loop) lowered to a typed statement.
- * `OnionBlockElements.on` implements it; [[BlockElementLowering]] keeps the stand-in.
+ * `OnionBlockElements.on` implements it.
  */
 trait BlockElements {
   def translate(node: AST.BlockElement, context: LocalContext): ActionStatement
@@ -16,13 +16,9 @@ trait BlockElements {
 
 object BlockElements {
   private val chosen: Class[?] =
-    if (System.getProperty("onion.lowering", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing.OnionBlockElements")
-      catch { case _: ClassNotFoundException => null }
+    Class.forName("onion.compiler.typing.OnionBlockElements")
   def create(host: LoweringHost): BlockElements =
-    if (chosen == null) null
-    else chosen.getConstructor(classOf[LoweringHost]).newInstance(host).asInstanceOf[BlockElements]
+    chosen.getConstructor(classOf[LoweringHost]).newInstance(host).asInstanceOf[BlockElements]
 }
 
 /**

@@ -20,9 +20,6 @@ import {
  *   - `units` lists the bodies the compiled sources define, as `--effects` names them;
  *   - `solve` joins each body's effects through the program methods it calls, until
  *     nothing changes, so recursion and mutual recursion are covered.
- *
- * It answers as the Scala bodies in `EffectInference`, which stay as the stand-ins for a
- * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
  */
 final class OnionEffectFixpoint conforms EffectFixpoint {
   static def nameOf(t: Object): String = (t as TypedAST.Type).name()

@@ -1,6 +1,6 @@
 package onion.compiler.typing
 
-import onion.compiler.{AST, ClassTable, LocalContext, StandIns}
+import onion.compiler.{AST, ClassTable, LocalContext}
 import onion.compiler.TypedAST.*
 import onion.compiler.toolbox.Boxing
 
@@ -8,8 +8,7 @@ import onion.compiler.toolbox.Boxing
  * The relations between two types that assignment, overload resolution and bound checks
  * ask for, as the compiler calls the ones written in Onion
  * (`src/main/onion-late/onion/compiler/typing/OnionTypeRelations.on`, a late source loaded
- * by name). [[TypeRelations]] delegates here and keeps its Scala bodies as the stand-in for
- * a compiler built without it; each method is documented there.
+ * by name). [[TypeRelations]] delegates here ; each method is documented there.
  */
 trait TypeRelationChecks {
   def boxSupertypeAccepts(table: ClassTable, expected: ClassType, boxed: ClassType): Boolean
@@ -23,7 +22,7 @@ trait TypeRelationChecks {
 /**
  * The substitution of type variables by types, as the compiler calls the version written
  * in Onion (`src/main/onion-late/onion/compiler/typing/OnionTypeSubstitution.on`).
- * [[TypeSubstitution]] delegates here and keeps its Scala bodies as the stand-in; each
+ * [[TypeSubstitution]] delegates here ; each
  * method is documented there.
  */
 trait TypeSubstitutions {
@@ -34,13 +33,10 @@ trait TypeSubstitutions {
 
 object TypeSubstitutions {
   private val chosen: TypeSubstitutions =
-    if (System.getProperty("onion.typesubstitution", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing.OnionTypeSubstitution").getConstructor().newInstance().asInstanceOf[TypeSubstitutions]
-      catch { case _: ClassNotFoundException => null }
+    Class.forName("onion.compiler.typing.OnionTypeSubstitution").getConstructor().newInstance().asInstanceOf[TypeSubstitutions]
 
-  /** The version written in Onion; null in the build step that compiles it, with `-Donion.typesubstitution=scala` and inside [[StandIns.run]]. */
-  def inOnion: TypeSubstitutions = if (chosen == null || StandIns.forced) null else chosen
+  /** The version written in Onion. */
+  def inOnion: TypeSubstitutions = chosen
 }
 
 /** Where a join of two types reports that they have none. */
@@ -51,7 +47,7 @@ trait JoinReport {
 /**
  * Questions about one type or the join of two, as the compiler calls the versions written
  * in Onion (`src/main/onion-late/onion/compiler/typing/OnionTypeJoins.on`).
- * [[TypeCheckingHelpers]] delegates here and keeps its Scala bodies as the stand-in; each
+ * [[TypeCheckingHelpers]] delegates here ; each
  * method is documented there.
  */
 trait TypeJoins {
@@ -69,20 +65,17 @@ trait TypeJoins {
 
 object TypeJoins {
   private val chosen: TypeJoins =
-    if (System.getProperty("onion.typejoins", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing.OnionTypeJoins").getConstructor().newInstance().asInstanceOf[TypeJoins]
-      catch { case _: ClassNotFoundException => null }
+    Class.forName("onion.compiler.typing.OnionTypeJoins").getConstructor().newInstance().asInstanceOf[TypeJoins]
 
-  /** The version written in Onion; null in the build step that compiles it, with `-Donion.typejoins=scala` and inside [[StandIns.run]]. */
-  def inOnion: TypeJoins = if (chosen == null || StandIns.forced) null else chosen
+  /** The version written in Onion. */
+  def inOnion: TypeJoins = chosen
 }
 
 /**
  * How a class sees its supertypes, and what follows from it, as the compiler calls the
  * versions written in Onion (`src/main/onion-late/onion/compiler/typing/OnionTypeViews.on`).
- * [[AppliedTypeViews]], [[FunctionalInterfaces]] and [[TypeSubst]] delegate here and keep
- * their Scala bodies as the stand-in; each method is documented there.
+ * [[AppliedTypeViews]], [[FunctionalInterfaces]] and [[TypeSubst]] delegate here;
+ * each method is documented there.
  */
 trait TypeViews {
   /** The views of a class, in the order they are met; a later one of the same class replaces an earlier one. */
@@ -96,19 +89,16 @@ trait TypeViews {
 
 object TypeViews {
   private val chosen: TypeViews =
-    if (System.getProperty("onion.typeviews", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing.OnionTypeViews").getConstructor().newInstance().asInstanceOf[TypeViews]
-      catch { case _: ClassNotFoundException => null }
+    Class.forName("onion.compiler.typing.OnionTypeViews").getConstructor().newInstance().asInstanceOf[TypeViews]
 
-  /** The version written in Onion; null in the build step that compiles it, with `-Donion.typeviews=scala` and inside [[StandIns.run]]. */
-  def inOnion: TypeViews = if (chosen == null || StandIns.forced) null else chosen
+  /** The version written in Onion. */
+  def inOnion: TypeViews = chosen
 }
 
 /**
  * Choosing among a call's overloads, as the compiler calls the version written in Onion
  * (`src/main/onion-late/onion/compiler/typing/OnionOverloads.on`). [[MethodResolution]]
- * delegates here and keeps its Scala bodies as the stand-in; each method is documented there.
+ * delegates here ; each method is documented there.
  */
 trait Overloads {
   def requiresSpecializedViews(target: ClassType): Boolean
@@ -119,13 +109,10 @@ trait Overloads {
 
 object Overloads {
   private val chosen: Overloads =
-    if (System.getProperty("onion.overloads", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing.OnionOverloads").getConstructor().newInstance().asInstanceOf[Overloads]
-      catch { case _: ClassNotFoundException => null }
+    Class.forName("onion.compiler.typing.OnionOverloads").getConstructor().newInstance().asInstanceOf[Overloads]
 
-  /** The version written in Onion; null in the build step that compiles it, with `-Donion.overloads=scala` and inside [[StandIns.run]]. */
-  def inOnion: Overloads = if (chosen == null || StandIns.forced) null else chosen
+  /** The version written in Onion. */
+  def inOnion: Overloads = chosen
 }
 
 /** What reading a condition asks of the class being typed; each answers null for "nothing". */
@@ -141,7 +128,7 @@ trait NarrowingQuestions {
 /**
  * What a condition tells about the types of names, as the compiler calls the version
  * written in Onion (`src/main/onion-late/onion/compiler/typing/OnionNarrowings.on`).
- * [[TypeNarrowingAnalysis]] delegates here and keeps its Scala body as the stand-in.
+ * [[TypeNarrowingAnalysis]] delegates here .
  */
 private[typing] trait Narrowings {
   def extract(condition: AST.Expression, context: LocalContext, ask: NarrowingQuestions): TypeNarrowingAnalysis.NarrowingInfo
@@ -149,20 +136,16 @@ private[typing] trait Narrowings {
 
 private[typing] object Narrowings {
   private val chosen: Narrowings =
-    if (System.getProperty("onion.narrowings", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing.OnionNarrowings").getConstructor().newInstance().asInstanceOf[Narrowings]
-      catch { case _: ClassNotFoundException => null }
+    Class.forName("onion.compiler.typing.OnionNarrowings").getConstructor().newInstance().asInstanceOf[Narrowings]
 
-  /** The version written in Onion; null in the build step that compiles it, with `-Donion.narrowings=scala` and inside [[StandIns.run]]. */
-  def inOnion: Narrowings = if (chosen == null || StandIns.forced) null else chosen
+  /** The version written in Onion. */
+  def inOnion: Narrowings = chosen
 }
 
 /**
  * Whether a value fits a slot whose type mentions a type variable, as the compiler calls
  * the version written in Onion (`src/main/onion-late/onion/compiler/typing/OnionAssignability.on`).
- * [[AssignabilitySupport]]'s object delegates here and keeps its Scala bodies as the
- * stand-in; each method is documented there.
+ * [[AssignabilitySupport]]'s object delegates here ; each method is documented there.
  */
 trait Assignability {
   def structurallyAssignable(expected: Type, actual: Type, table: ClassTable, nested: Boolean): Boolean
@@ -173,24 +156,18 @@ trait Assignability {
 
 object Assignability {
   private val chosen: Assignability =
-    if (System.getProperty("onion.assignability", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing.OnionAssignability").getConstructor().newInstance().asInstanceOf[Assignability]
-      catch { case _: ClassNotFoundException => null }
+    Class.forName("onion.compiler.typing.OnionAssignability").getConstructor().newInstance().asInstanceOf[Assignability]
 
-  /** The version written in Onion; null in the build step that compiles it, with `-Donion.assignability=scala` and inside [[StandIns.run]]. */
-  def inOnion: Assignability = if (chosen == null || StandIns.forced) null else chosen
+  /** The version written in Onion. */
+  def inOnion: Assignability = chosen
 }
 
 object TypeRelationChecks {
   private val chosen: TypeRelationChecks =
-    if (System.getProperty("onion.typerelations", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing.OnionTypeRelations").getConstructor().newInstance().asInstanceOf[TypeRelationChecks]
-      catch { case _: ClassNotFoundException => null }
+    Class.forName("onion.compiler.typing.OnionTypeRelations").getConstructor().newInstance().asInstanceOf[TypeRelationChecks]
 
-  /** The relations written in Onion; null in the build step that compiles them, with `-Donion.typerelations=scala` and inside [[StandIns.run]]. */
-  def inOnion: TypeRelationChecks = if (chosen == null || StandIns.forced) null else chosen
+  /** The relations written in Onion. */
+  def inOnion: TypeRelationChecks = chosen
 }
 
 /** What the typing parts written in Onion reach in Scala: its collections, and the objects nested in `TypedAST`. */

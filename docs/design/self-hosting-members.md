@@ -1,16 +1,17 @@
 # Self-hosting: member references
 
-How `x.name`, `x?.name` and `x?.m(..)` are typed, and how a type name is resolved, written in Onion. Each part keeps its
-Scala code as the stand-in (see [self-hosting-bootstrap.md](self-hosting-bootstrap.md),
-"late sources"), and `-Donion.standins=check` compares the two.
+How `x.name`, `x?.name` and `x?.m(..)` are typed, and how a type name is resolved, written in Onion. A part whose flag
+reads "deleted" exists only in Onion now; the Scala class named only delegates (see
+[self-hosting-bootstrap.md](self-hosting-bootstrap.md), "late sources"). For the others,
+`-Donion.standins=check` compares the two.
 
 | Part | Onion source | Forces the stand-in | Stand-in |
 |---|---|---|---|
-| Which receiver a selection reads, and what `name` is on it | `OnionMemberSelections.on` | `-Donion.memberselections=scala` | `MemberSelectionResolutionSupport` |
-| `x?.name` and `x?.m(..)` | `OnionSafeNavigations.on` | `-Donion.safenavigations=scala` | `SafeNavigationTypingSupport` |
-| The type a written type name means | `OnionNameResolution.on` | none | none: removed, the seed compiles it |
-| Which `extension` methods a call can mean | `OnionExtensionCandidates.on` | `-Donion.extensioncandidates=scala` | `ExtensionMethodFallbackSupport` |
-| The call built against the chosen extension | `OnionExtensionCalls.on` | `-Donion.extensioncalls=scala` | `ExtensionMethodFallbackSupport` |
+| Which receiver a selection reads, and what `name` is on it | `OnionMemberSelections.on` | deleted | `MemberSelectionResolutionSupport` |
+| `x?.name` and `x?.m(..)` | `OnionSafeNavigations.on` | deleted | `SafeNavigationTypingSupport` |
+| The type a written type name means | `OnionNameResolution.on` | deleted | `NameResolver` |
+| Which `extension` methods a call can mean | `OnionExtensionCandidates.on` | deleted | `ExtensionMethodFallbackSupport` |
+| The call built against the chosen extension | `OnionExtensionCalls.on` | deleted | `ExtensionMethodFallbackSupport` |
 
 The sources are under `src/main/onion-late/onion/compiler/typing/`.
 

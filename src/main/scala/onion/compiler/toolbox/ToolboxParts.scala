@@ -1,12 +1,12 @@
 package onion.compiler.toolbox
 
-import onion.compiler.{ClassTable, StandIns, TypedAST}
+import onion.compiler.{ClassTable, TypedAST}
 
 /**
  * How a type and a method are named to the user, as the compiler calls the version written
  * in Onion (`src/main/onion-late/onion/compiler/toolbox/OnionTypeForms.on`, a late source
- * loaded by name). [[TypeFormatting]] delegates here and keeps its Scala bodies as the
- * stand-in for a compiler built without it; each method is documented there.
+ * loaded by name). [[TypeFormatting]] delegates here;
+ * each method is documented there.
  */
 trait TypeForms {
   def sourceForm(tp: TypedAST.Type): String
@@ -16,16 +16,14 @@ trait TypeForms {
 }
 
 object TypeForms {
-  private val chosen: TypeForms = ToolboxGlue.load("onion.typeforms", "onion.compiler.toolbox.OnionTypeForms")
-
-  /** The version written in Onion; null in the build step that compiles it, with `-Donion.typeforms=scala` and inside [[StandIns.run]]. */
-  def inOnion: TypeForms = if (chosen == null || StandIns.forced) null else chosen
+  /** The version written in Onion. */
+  val inOnion: TypeForms = ToolboxGlue.load("onion.compiler.toolbox.OnionTypeForms")
 }
 
 /**
  * Boxing and unboxing of primitive values, as the compiler calls the version written in
  * Onion (`src/main/onion-late/onion/compiler/toolbox/OnionBoxingRules.on`). [[Boxing]]
- * delegates here and keeps its Scala bodies as the stand-in; each method is documented there.
+ * delegates here; each method is documented there.
  */
 trait BoxingRules {
   def boxedType(table: ClassTable, primitive: TypedAST.BasicType): TypedAST.ClassType
@@ -38,18 +36,15 @@ trait BoxingRules {
 }
 
 object BoxingRules {
-  private val chosen: BoxingRules = ToolboxGlue.load("onion.boxing", "onion.compiler.toolbox.OnionBoxingRules")
-
-  /** The version written in Onion; null in the build step that compiles it, with `-Donion.boxing=scala` and inside [[StandIns.run]]. */
-  def inOnion: BoxingRules = if (chosen == null || StandIns.forced) null else chosen
+  /** The version written in Onion. */
+  val inOnion: BoxingRules = ToolboxGlue.load("onion.compiler.toolbox.OnionBoxingRules")
 }
 
 /**
  * Reading a JVM class (by reflection or as an ASM descriptor) as an Onion type, as the
  * compiler calls the version written in Onion
  * (`src/main/onion-late/onion/compiler/toolbox/OnionTypeConversions.on`).
- * [[onion.compiler.OnionTypeConversion]] delegates here and keeps its Scala bodies as the
- * stand-in.
+ * [[onion.compiler.OnionTypeConversion]] delegates here.
  */
 trait TypeConversions {
   def fromClass(table: ClassTable, klass: Class[AnyRef]): TypedAST.Type
@@ -57,19 +52,18 @@ trait TypeConversions {
 }
 
 object TypeConversions {
-  private val chosen: TypeConversions = ToolboxGlue.load("onion.typeconversion", "onion.compiler.toolbox.OnionTypeConversions")
-
-  /** The version written in Onion; null in the build step that compiles it, with `-Donion.typeconversion=scala` and inside [[StandIns.run]]. */
-  def inOnion: TypeConversions = if (chosen == null || StandIns.forced) null else chosen
+  /** The version written in Onion. */
+  val inOnion: TypeConversions = ToolboxGlue.load("onion.compiler.toolbox.OnionTypeConversions")
 }
 
 /** What the toolbox parts written in Onion ask of Scala: nested objects, `Option`s and the loader. */
 object ToolboxGlue {
-  private[toolbox] def load[A](property: String, className: String): A =
-    if (System.getProperty(property, "onion") == "scala") null.asInstanceOf[A]
-    else
-      try Class.forName(className).getConstructor().newInstance().asInstanceOf[A]
-      catch { case _: ClassNotFoundException => null.asInstanceOf[A] }
+  private[toolbox] def load[A](className: String): A =
+    try Class.forName(className).getConstructor().newInstance().asInstanceOf[A]
+    catch {
+      case e: ClassNotFoundException =>
+        throw new IllegalStateException(s"internal error: the compiler's Onion classes are missing (${className.substring(className.lastIndexOf('.') + 1)})", e)
+    }
 
   def isAssignable(left: TypedAST.Type, right: TypedAST.Type): Boolean = TypedAST.TypeRules.isAssignable(left, right)
   /** A wildcard's lower bound; null when it has none. */

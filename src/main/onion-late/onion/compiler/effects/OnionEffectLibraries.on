@@ -15,9 +15,6 @@ import {
  *   - `foreign` lists the classes a jar's table names but the jar does not contain: a
  *     library may classify only its own classes, so those lines are ignored (W0018);
  *   - `foreignMessage` says so.
- *
- * It answers as the Scala bodies in `EffectTable`, which stay as the stand-ins for a
- * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
  */
 final class OnionEffectLibraries conforms EffectLibraries {
 public:

@@ -1,14 +1,13 @@
 package onion.compiler.typing
 
-import onion.compiler.{AST, StandIns}
+import onion.compiler.AST
 import onion.compiler.TypedAST.*
 
 /**
  * Small questions typing asks of a typed tree or a type, as the compiler calls the ones
  * written in Onion (`src/main/onion-late/onion/compiler/typing/OnionTypingChecks.on`, a
  * late source loaded by name). [[StatementReachability]], [[ConstantNarrowing]] and
- * [[TraitInstanceKeys]] delegate here and keep their Scala bodies as the stand-in for a
- * compiler built without it.
+ * [[TraitInstanceKeys]] delegate here.
  */
 trait TypingChecks {
   /** Whether a statement never completes normally: it returns, throws or loops forever on every path. */
@@ -30,12 +29,8 @@ trait TypingChecks {
 }
 
 object TypingChecks {
-  private val chosen: TypingChecks =
-    if (System.getProperty("onion.typingchecks", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing.OnionTypingChecks").getConstructor().newInstance().asInstanceOf[TypingChecks]
-      catch { case _: ClassNotFoundException => null }
-
-  /** The checks written in Onion; null in the build step that compiles them, with `-Donion.typingchecks=scala` and inside [[StandIns.run]]. */
-  def inOnion: TypingChecks = if (chosen == null || StandIns.forced) null else chosen
+  /** The checks written in Onion. */
+  val inOnion: TypingChecks =
+    try Class.forName("onion.compiler.typing.OnionTypingChecks").getConstructor().newInstance().asInstanceOf[TypingChecks]
+    catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: the compiler's Onion classes are missing (OnionTypingChecks)", e) }
 }

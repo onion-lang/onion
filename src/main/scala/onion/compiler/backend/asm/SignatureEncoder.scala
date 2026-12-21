@@ -20,17 +20,10 @@ trait SignatureEncoder {
 }
 
 object SignatureEncoder {
-  private val chosen: SignatureEncoder =
-    if (System.getProperty("onion.signatures", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.backend.asm.OnionGenericSignatures").getConstructor().newInstance().asInstanceOf[SignatureEncoder]
-      catch { case _: ClassNotFoundException => null }
-
-  /**
-   * The encoder written in Onion; null in the build step that compiles it, with
-   * `-Donion.signatures=scala` and inside `StandIns.run`.
-   */
-  def inOnion: SignatureEncoder = if (chosen == null || onion.compiler.StandIns.forced) null else chosen
+  /** The version written in Onion. */
+  val inOnion: SignatureEncoder =
+    try Class.forName("onion.compiler.backend.asm.OnionGenericSignatures").getConstructor().newInstance().asInstanceOf[SignatureEncoder]
+    catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: the compiler's Onion classes are missing (OnionGenericSignatures)", e) }
 
   /** A primitive's descriptor (`I`, `J`, ...), or the boxed class's for a nullable primitive. */
   def descriptor(tp: Type): String = AsmCodeGeneration.asmType(tp).getDescriptor

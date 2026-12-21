@@ -6,8 +6,7 @@ import onion.compiler.TypedAST.*
 
 /**
  * One call's type-argument inference: the constraints it collects, read two ways.
- * `src/main/onion-late/onion/compiler/typing/OnionMethodTypeInference.on` implements it;
- * [[GenericMethodTypeArguments]] keeps its Scala `Constraints` as the stand-in.
+ * `src/main/onion-late/onion/compiler/typing/OnionMethodTypeInference.on` implements it.
  */
 trait InferenceConstraints {
   /** Only the type parameters the call constrained, with no default to a bound. */
@@ -24,11 +23,8 @@ trait MethodTypeInference {
 
 object MethodTypeInference {
   private val chosen: MethodTypeInference =
-    if (System.getProperty("onion.typeinference", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing.OnionMethodTypeInference").getConstructor().newInstance().asInstanceOf[MethodTypeInference]
-      catch { case _: ClassNotFoundException => null }
-  def inOnion: MethodTypeInference = if (chosen == null || StandIns.forced) null else chosen
+    Class.forName("onion.compiler.typing.OnionMethodTypeInference").getConstructor().newInstance().asInstanceOf[MethodTypeInference]
+  def inOnion: MethodTypeInference = chosen
 }
 
 /** What the Onion inference reaches of the typing in progress, for one call. */

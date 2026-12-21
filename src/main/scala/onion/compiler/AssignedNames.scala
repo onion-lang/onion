@@ -3,8 +3,7 @@ package onion.compiler
 /**
  * The local names a subtree assigns, as the compiler calls the version written in Onion
  * (`src/main/onion-late/onion/compiler/OnionAssignedNames.on`, a late source loaded by
- * name). [[AssignedVariableScanner]] delegates here and keeps its Scala bodies as the
- * stand-in for a compiler built without it; each method is documented there.
+ * name). [[AssignedVariableScanner]] delegates here; each method is documented there.
  */
 trait AssignedNames {
   def scan(node: AST.Node, memo: java.util.IdentityHashMap[AST.Node, Set[String]]): Set[String]
@@ -13,24 +12,20 @@ trait AssignedNames {
 }
 
 object AssignedNames {
-  private val chosen: AssignedNames =
-    if (System.getProperty("onion.assignednames", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.OnionAssignedNames").getConstructor().newInstance().asInstanceOf[AssignedNames]
-      catch { case _: ClassNotFoundException => null }
-
-  /** The version written in Onion; null in the build step that compiles it, with `-Donion.assignednames=scala` and inside [[StandIns.run]]. */
-  def inOnion: AssignedNames = if (chosen == null || StandIns.forced) null else chosen
+  /** The version written in Onion. */
+  val inOnion: AssignedNames =
+    try Class.forName("onion.compiler.OnionAssignedNames").getConstructor().newInstance().asInstanceOf[AssignedNames]
+    catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: the compiler's Onion classes are missing (OnionAssignedNames)", e) }
 }
 
 /**
- * What [[OnionAssignedNames]] asks of Scala: the sets themselves, built with the same Scala
- * operations as the stand-in so that both give the same set, and the parts of a value.
+ * What [[OnionAssignedNames]] asks of Scala: the sets themselves, built with Scala's own
+ * set operations, and the parts of a value.
  */
 object AssignedNamesGlue {
   def none: Set[String] = Set.empty
   def single(name: String): Set[String] = Set.empty[String] + name
-  /** `a ++ b`, keeping whichever side is empty out of it, as the stand-in does. */
+  /** `a ++ b`, keeping whichever side is empty out of it. */
   def union(a: Set[String], b: Set[String]): Set[String] =
     if (b.isEmpty) a else if (a.isEmpty) b else a ++ b
   def concat(a: Set[String], b: Set[String]): Set[String] = a ++ b

@@ -1,7 +1,7 @@
 package onion.compiler.tools
 
 import onion.compiler.{CompilerConfig, ContractMode}
-import onion.tools.CompilerOptions
+import onion.tools.OnionOptions as CompilerOptions
 import onion.tools.option.{CommandLineParam, NoValuedParam, ValuedParam}
 import org.scalatest.funspec.AnyFunSpec
 
@@ -68,7 +68,7 @@ class ContractsFlagSpec extends AnyFunSpec {
     }
 
     it("treats the flag as one that takes a value") {
-      assert(CompilerOptions.VALUE_OPTIONS.contains(CompilerOptions.CONTRACTS))
+      assert(CompilerOptions.takesValue(CompilerOptions.CONTRACTS))
     }
   }
 

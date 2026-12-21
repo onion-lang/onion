@@ -7,7 +7,7 @@ import onion.compiler.typing.session.TypingBodyContext
 import scala.jdk.CollectionConverters.*
 
 /**
- * Lambdas typed. `OnionClosures.on` implements it; [[ClosureTyping]] delegates to it.
+ * Lambdas typed. `OnionClosures.on` implements it; [[ClosureTyping]] calls it.
  * A result of null means the lambda failed (the error is reported).
  */
 trait Closures {
@@ -18,11 +18,14 @@ trait Closures {
 }
 
 object Closures {
-  private lazy val chosen: Class[?] =
+  private lazy val implementation: Class[?] =
     try Class.forName("onion.compiler.typing.OnionClosures")
-    catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: the lambda typing written in Onion is not on the classpath", e) }
+    catch {
+      case e: ClassNotFoundException =>
+        throw new IllegalStateException("internal error: the lambda typing (OnionClosures) is missing from this build", e)
+    }
   def create(host: ClosureHost): Closures =
-    chosen.getConstructor(classOf[ClosureHost]).newInstance(host).asInstanceOf[Closures]
+    implementation.getConstructor(classOf[ClosureHost]).newInstance(host).asInstanceOf[Closures]
 }
 
 /**

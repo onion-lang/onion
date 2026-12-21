@@ -2,6 +2,13 @@
 
 Date: 2026-12-21. Goal: no Scala left under `src/main/scala/onion/tools/`.
 
+## Current status
+
+The entry point patch has been applied and the last Scala sources under
+`src/main/scala/onion/tools/` have been removed. The following handoff describes
+the earlier checkout. See [CLI](self-hosting-cli.md), [project commands](self-hosting-project.md)
+and [other tools](self-hosting-tools.md) for the current implementation.
+
 ## Merged
 - 3777: `//> using` value checks + script dependency resolution in Onion (`OnionScriptDirectives.on`).
 - 3783: Shell / REPL compile helpers / `onion` dispatch in Onion (`OnionShell.on`, `ReplCompiling.on`); `ReplSupport.scala` deleted.

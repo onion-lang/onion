@@ -1,0 +1,522 @@
+#!/usr/bin/env -S java -jar bootstrap/seed/onion-seed.jar
+// Builds and tests Onion with a JDK (17 or later) and the compiler checked in as the seed:
+//
+//   ./build.on test
+//
+// On Windows: java -jar bootstrap/seed/onion-seed.jar build.on test
+// Results go to target/standalone.
+import {
+  java.net.URI
+  java.net.http.HttpClient
+  java.net.http.HttpRequest
+  java.net.http.HttpResponse
+  java.nio.file.FileVisitOption
+  java.nio.file.Files as JFiles
+  java.nio.file.Path
+  java.nio.file.StandardCopyOption
+  java.security.MessageDigest
+  java.time.Duration
+  java.util.HexFormat
+  java.util.TreeSet
+  java.util.zip.ZipFile
+}
+
+record Locked(scope: String, digest: String, path: String) from re"(\S+) (\S+) (\S+)" {
+public:
+  def fileName(): String = path().substring(path().lastIndexOf('/') + 1)
+  // group/id/with/slashes/artifact/version/file.jar
+  def artifact(): String = path().split("/")[path().split("/").length - 3]
+}
+
+// ---------------------------------------------------------------- files and processes
+
+class Disk {
+public:
+  // Everything here is relative to the checkout; subprocesses with another working directory
+  // need absolute paths.
+  static val ROOT: Path = Path::of("").toAbsolutePath()
+  static val OUT: Path = ROOT.resolve("target/standalone")
+
+  static def delete(root: Path): void {
+    if !JFiles::exists(root) { return }
+    val found = new ArrayList[Path]()
+    try (val walk = JFiles::walk(root)) { walk.forEach { p -> found.add(p) } }
+    // Children come after their directory in a walk, so delete backwards.
+    foreach path in found.reversed() { JFiles::delete(path) }
+  }
+
+  static def files(root: Path): List[Path] {
+    val found = new ArrayList[Path]()
+    try (val walk = JFiles::walk(root)) {
+      walk.forEach { p -> if JFiles::isRegularFile(p) { found.add(p) } }
+    }
+    found.sort((a: Path, b: Path) -> a.compareTo(b))
+    return found
+  }
+
+  static def copyTree(from: Path, to: Path): void {
+    foreach file in files(from) { copy(file, to.resolve(from.relativize(file).toString())) }
+  }
+
+  static def copy(from: Path, to: Path): void {
+    JFiles::createDirectories(to.getParent())
+    // Launchers under bin/ must stay executable.
+    JFiles::copy(from, to, StandardCopyOption::COPY_ATTRIBUTES, StandardCopyOption::REPLACE_EXISTING)
+  }
+
+  // Replace a finished result in one step, so a failed build leaves the previous one alone.
+  static def publish(from: Path, to: Path): void {
+    delete(to)
+    JFiles::createDirectories(to.getParent())
+    JFiles::move(from, to)
+  }
+
+  static def sources(root: Path, suffix: String): List[Path] {
+    val found = files(root).filter { p -> p.toString().endsWith(suffix) }
+    if found.isEmpty() { throw new BuildFailure("No " + suffix + " sources under " + root) }
+    return found
+  }
+}
+
+class BuildFailure(message: String) extends RuntimeException(message)
+
+class Jdk {
+public:
+  static def classpath(paths: List[Path]): String =
+    String::join(java.io.File::pathSeparator, paths.map { p -> p.toString() })
+
+  static def java(args: List[Object], cwd: Path = Disk::ROOT): void { run("java", args, cwd) }
+
+  static def javac(args: List[Object]): void { run("javac", args, Disk::ROOT) }
+
+  // The JDK that runs the build also runs its steps. Arguments go through a file, because the
+  // list of sources is longer than a Windows command line may be.
+  static def run(tool: String, args: List[Object], cwd: Path): void {
+    val argumentFile = JFiles::createTempFile(Disk::OUT, "args", ".txt")
+    try {
+      val lines = args.map { a -> "\"" + a.toString().replace("\\", "\\\\").replace("\"", "\\\"") + "\"" }
+      JFiles::write(argumentFile, lines)
+      val executable = Path::of(System::getProperty("java.home"), "bin", tool).toString()
+      val status = new ProcessBuilder([executable, "@" + argumentFile]).directory(cwd.toFile()).inheritIO().start().waitFor()
+      if status != 0 { throw new BuildFailure(tool + " exited with status " + status) }
+    } finally { JFiles::deleteIfExists(argumentFile) }
+  }
+}
+
+// ---------------------------------------------------------------- dependencies
+
+// The jars pinned by checksum in project/dependencies.lock.
+class Dependencies(val offline: Boolean) {
+  static val CACHE: Path = Disk::OUT.resolve("dependencies")
+  static val REPOSITORY: String = "https://repo.maven.apache.org/maven2/"
+
+  static def sha256(data: Byte[]): String =
+    HexFormat::of().formatHex(MessageDigest::getInstance("SHA-256").digest(data))
+
+  static def download(path: String): Byte[] {
+    val client = HttpClient::newBuilder().followRedirects(HttpClient.Redirect::NORMAL)
+      .connectTimeout(Duration::ofSeconds(90L)).build()
+    val request = HttpRequest::newBuilder(URI::create(REPOSITORY + path)).timeout(Duration::ofSeconds(90L)).build()
+    var attempt = 0
+    while true {
+      val response = client.send(request, HttpResponse.BodyHandlers::ofByteArray())
+      val status = response.statusCode()
+      if status == 200 { return response.body() }
+      // Maven Central answers 429 to busy CI addresses.
+      val retry = [429, 500, 502, 503, 504].contains(status) && attempt < 4
+      val hint = response.headers().firstValue("Retry-After").orElse("")
+      val delay = if hint.matches("[0-9]{1,6}") { JInteger::parseInt(hint) } else { 5 << attempt }
+      if !retry || delay > 120 { throw new BuildFailure("HTTP " + status + " fetching " + path) }
+      println("HTTP " + status + " fetching " + path + ", retrying in " + delay + "s")
+      Thread::sleep(delay * 1000L)
+      attempt += 1
+    }
+    throw new IllegalStateException()
+  }
+
+public:
+  static def locked(scope: String): List[Locked] =
+    Locked::parseAll(JFiles::readString(Path::of("project/dependencies.lock"))).filter { d -> d.scope() == scope }
+
+  def jars(scope: String): List[Path] {
+    JFiles::createDirectories(CACHE)
+    return locked(scope).map { d -> jar(d) }
+  }
+
+private:
+  def jar(dependency: Locked): Path {
+    val file = CACHE.resolve(dependency.fileName())
+    if !JFiles::exists(file) {
+      if offline { throw new BuildFailure("Missing offline dependency: " + file) }
+      val data = download(dependency.path())
+      if sha256(data) != dependency.digest() { throw new BuildFailure("Unverified download: " + dependency.path()) }
+      JFiles::write(file, data)
+    }
+    if sha256(JFiles::readAllBytes(file)) != dependency.digest() { throw new BuildFailure("Unexpected contents: " + file) }
+    return file
+  }
+}
+
+// ---------------------------------------------------------------- Maven metadata
+
+class Maven {
+  static val SITE: String = "https://onion-lang.org"
+  static val REPOSITORY: String = "https://github.com/onion-lang/onion"
+
+  static def direct(name: String): List[String] = if name == "onion" {
+    ["asm", "asm-commons", "asm-tree", "asm-util", "jline", "org.eclipse.lsp4j", "tomlj", "ivy", "slf4j-nop"]
+  } else { ["anthropic-java"] }
+
+  static def dependency(group: String, artifact: String, version: String, scope: String): String =
+    "    <dependency>\n      <groupId>" + group + "</groupId>\n      <artifactId>" + artifact +
+      "</artifactId>\n      <version>" + version + "</version>\n" + scope + "    </dependency>\n"
+
+public:
+  static val MODULES: List[String] = ["onion", "onion-llm"]
+
+  static def description(name: String): String =
+    if name == "onion" { "Onion compiler, JVM runtime library and command-line tools" }
+    else { "Onion battery for Claude with Shape-typed structured output" }
+
+  static def validVersion(version: String): Boolean =
+    version.matches("[0-9]+\\.[0-9]+\\.[0-9]+(-[A-Za-z0-9]+(\\.[A-Za-z0-9]+)*)?") &&
+      !version.toUpperCase(java.util.Locale::ROOT).contains("SNAPSHOT")
+
+  static def writePom(file: Path, name: String, version: String, local: Boolean): void {
+    val dependencies = new StringBuilder()
+    if name == "onion-llm" && !local {
+      dependencies.append(dependency("org.onion-lang", "onion", version, "      <scope>provided</scope>\n"))
+    }
+    val expected = new TreeSet[String](direct(name))
+    foreach locked in Dependencies::locked(if name == "onion" { "compile" } else { "llm" }) {
+      if direct(name).contains(locked.artifact()) {
+        if !expected.remove(locked.artifact()) { throw new BuildFailure("Duplicate dependency " + locked.artifact()) }
+        val parts = locked.path().split("/").toList
+        val group = String::join(".", parts.subList(0, parts.size() - 3))
+        dependencies.append(dependency(group, locked.artifact(), parts[parts.size() - 2], ""))
+      }
+    }
+    if !expected.isEmpty() { throw new BuildFailure("Missing dependencies for " + name + ": " + expected) }
+    JFiles::writeString(file, """<?xml version='1.0' encoding='utf-8'?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>org.onion-lang</groupId>
+  <artifactId>#{name}</artifactId>
+  <version>#{version}</version>
+  <name>#{name}</name>
+  <description>#{description(name)}</description>
+  <url>#{SITE}</url>
+  <organization>
+    <name>org.onion-lang</name>
+    <url>#{SITE}</url>
+  </organization>
+  <licenses>
+    <license>
+      <name>BSD-3-Clause</name>
+      <url>#{REPOSITORY}/blob/main/LICENSE</url>
+      <distribution>repo</distribution>
+    </license>
+  </licenses>
+  <developers>
+    <developer>
+      <id>kmizu</id>
+      <name>Kota Mizushima</name>
+      <email>kmizu.main@gmail.com</email>
+      <url>https://github.com/kmizu</url>
+    </developer>
+  </developers>
+  <scm>
+    <url>#{REPOSITORY}</url>
+    <connection>scm:git:#{REPOSITORY}.git</connection>
+    <developerConnection>scm:git:git@github.com:onion-lang/onion.git</developerConnection>
+  </scm>
+  <properties>
+    <info.versionScheme>early-semver</info.versionScheme>
+  </properties>
+  <dependencies>
+#{dependencies}  </dependencies>
+</project>""")
+  }
+}
+
+// ---------------------------------------------------------------- the build
+
+class Build(val dependencies: Dependencies, val work: Path, val locale: List[String], val version: String,
+    val compiledBy: Path = Build::SEED) {
+  static val MAIN: Path = Path::of("src/main")
+  static val BATTERY: Path = Path::of("batteries/llm/src")
+  static val DIST: Path = Disk::OUT.resolve("dist")
+  static val COMPILER: Path = DIST.resolve("onion.jar")
+  static val FRONTEND: String = "onion.tools.CompilerFrontend"
+
+  static def words(parts: List[Object?]): List[Object] {
+    // Flatten nested lists, so a command reads as one line.
+    val result = new ArrayList[Object]()
+    foreach part in parts {
+      select part {
+        case list is List: foreach item: Object in list { result.add(item) }
+        else: if part != null { result.add(part) }
+      }
+    }
+    return result
+  }
+
+  def directory(name: String): Path = JFiles::createDirectories(work.resolve(name))
+
+  // The packaging tool must work even on a runtime without the JDK's own jar tool.
+  def jar(tool: Path, args: List[Object?]): void {
+    Jdk::java(words(["--limit-modules", "java.base", "-cp", tool, "onion.tools.OnionJar", args]))
+  }
+
+  static def compileJava(classpath: List[Path], out: Path, sources: List[Path]): void {
+    Jdk::javac(words(["--release", "17", "-encoding", "UTF-8", "-proc:none", "-cp", Jdk::classpath(classpath), "-d", out, sources]))
+  }
+
+  static def rejectScala(archive: Path): void {
+    try (val zip = new ZipFile(archive.toFile())) {
+      foreach entry in java.util.Collections::list(zip.entries()) {
+        val name = entry.getName()
+        if name.endsWith(".tasty") || (name.endsWith(".class") && ("/" + name).contains("/scala/")) {
+          throw new BuildFailure("Scala in distribution: " + archive.getFileName() + "!" + name)
+        }
+      }
+    }
+  }
+
+  // Merge jars into one tree. `keep` says which entries to take.
+  static def unpack(archive: Path, tree: Path, keep: (String) -> Boolean): void {
+    try (val zip = new ZipFile(archive.toFile())) {
+      foreach entry in java.util.Collections::list(zip.entries()) {
+        val name = entry.getName()
+        if entry.isDirectory() || !keep(name) { continue }
+        val target = tree.resolve(name).normalize()
+        if !target.startsWith(tree) { throw new BuildFailure("Invalid entry in " + archive + ": " + name) }
+        val data = zip.getInputStream(entry).readAllBytes()
+        if !JFiles::exists(target) {
+          JFiles::createDirectories(target.getParent())
+          JFiles::write(target, data)
+        } else {
+          val present = JFiles::readAllBytes(target)
+          if java.util.Arrays::equals(present, data) { continue }
+          if !name.startsWith("META-INF/services/") { throw new BuildFailure("Conflicting entry in " + archive + ": " + name) }
+          JFiles::writeString(target, new String(present, "UTF-8") + "\n" + new String(data, "UTF-8"))
+        }
+      }
+    }
+  }
+
+  // Everything but the manifest, and signatures, which cannot vouch for merged contents.
+  static def mergeable(name: String): Boolean {
+    val upper = name.toUpperCase(java.util.Locale::ROOT)
+    return upper != "META-INF/MANIFEST.MF" && !upper.endsWith("MODULE-INFO.CLASS") &&
+      !(upper.startsWith("META-INF/") && upper.matches(".*\\.(RSA|SF|DSA|EC)"))
+  }
+
+public:
+  static val SEED: Path = Path::of("bootstrap/seed/onion-seed.jar")
+
+  // Seed -> early Onion sources -> Java -> late Onion sources; the compiler that results then
+  // compiles the early sources again. src/main/onion/README.md explains the order.
+  def compile(): void {
+    val libs = dependencies.jars("compile")
+    val early = Disk::sources(MAIN.resolve("onion"), ".on")
+    val late = Disk::sources(MAIN.resolve("onion-late"), ".on")
+    val resources = MAIN.resolve("resources")
+    val initial = directory("initial")
+    val java = directory("java")
+    val classes = directory("classes")
+    val seed = ["-Xss16m", "-cp", Jdk::classpath([compiledBy] + libs), FRONTEND]
+    Jdk::java(words([seed, "-d", initial, early]))
+    compileJava([initial] + libs, java, Disk::sources(MAIN.resolve("java"), ".java"))
+    Jdk::java(words(["-Donion.bootstrap.classpathFirst=true", seed,
+      "-classpath", Jdk::classpath([java, resources, initial] + libs), "-d", classes, late]))
+    Jdk::java(words(["-Xss16m", "-cp", Jdk::classpath([java, classes, resources, initial] + libs), FRONTEND, "-d", classes, early]))
+
+    val dist = directory("dist")
+    foreach lib in libs { Disk::copy(lib, dist.resolve("lib").resolve(lib.getFileName().toString())) }
+    foreach folder in ["bin", "run"] { Disk::copyTree(Path::of(folder), dist.resolve(folder)) }
+    Disk::copy(Path::of("README.md"), dist.resolve("README.md"))
+    val manifestFile = manifest(FRONTEND, "Class-Path", String::join(" ", libs.map { lib -> "lib/" + lib.getFileName() }))
+    jar(initial, ["cfm", dist.resolve("onion.jar"), manifestFile, "-C", java, ".", "-C", classes, ".", "-C", resources, "."])
+    // Shaded dependencies can bring Scala back without a scala-library jar.
+    foreach archive in Disk::sources(dist, ".jar") { rejectScala(archive) }
+    Disk::publish(dist, DIST)
+  }
+
+  // One executable jar: the compiler and everything it runs with.
+  def assembly(): void {
+    val tree = directory("assembly")
+    foreach archive in [COMPILER] + Disk::sources(DIST.resolve("lib"), ".jar") { unpack(archive, tree, (n: String) -> mergeable(n)) }
+    merged(tree, FRONTEND, Disk::OUT.resolve("onion-assembly.jar"))
+  }
+
+  def distribution(): void {
+    jar(COMPILER, ["cfM", Disk::OUT.resolve("onion-dist.zip"), "-C", DIST, "."])
+  }
+
+  // The seed is the compiler with ASM inside, so that it runs alone. The build replaces it only
+  // on request, and only by a compiler that reproduces itself.
+  def packSeed(target: Path): Path {
+    val tree = directory("seed")
+    unpack(COMPILER, tree, (n: String) -> mergeable(n))
+    foreach lib in dependencies.jars("compile") {
+      if lib.getFileName().toString().startsWith("asm-") { unpack(lib, tree, (n: String) -> mergeable(n)) }
+    }
+    merged(tree, "onion.tools.OnionCli", target)
+    return target
+  }
+
+  // Both Onion trees must come out byte for byte the same when the new compiler compiles them.
+  def bootstrapTest(): void {
+    val project = Disk::ROOT.resolve("src/test/onion")
+    val classes = directory("bootstrap-tests")
+    Jdk::java(words(["-cp", COMPILER, FRONTEND, "-d", classes, "src/TempSuite.on", "tests/BootstrapFixpoint_test.on"]), project)
+    Jdk::java(words(["-Xss16m", locale, "-cp", Jdk::classpath([COMPILER, classes]), "BootstrapFixpoint_testMain"]), project)
+  }
+
+  def test(): void {
+    val repositories = JFiles::createTempDirectory("onion-repositories")
+    // A Windows class loader keeps fixture jars open as long as its JVM, so the parent cleans up.
+    val windows = System::getProperty("os.name").startsWith("Windows")
+    val options = if windows { ["-Donion.test.repositories=" + repositories] } else { new ArrayList[String]() }
+    try {
+      Jdk::java(words(["-Xss16m", locale, options, "-cp", Jdk::classpath([COMPILER] + dependencies.jars("jdbc")),
+        "onion.tools.OnionCli", "test", "--report-xml", Disk::OUT.resolve("onion-tests.xml")]), Disk::ROOT.resolve("src/test/onion"))
+    } finally { Disk::delete(repositories) }
+  }
+
+  def testBattery(): void {
+    // The SDK needs a newer slf4j-api than the compiler, so its jars come first.
+    val classpath = dependencies.jars("llm") + [COMPILER]
+    val classes = directory("llm")
+    compileJava(classpath, classes, Disk::sources(BATTERY.resolve("main/java"), ".java"))
+    val binary = work.resolve("onion-llm.jar")
+    jar(COMPILER, ["cf", binary, "-C", classes, ".", "-C", BATTERY.resolve("main/resources"), "."])
+    Jdk::java(words(["-Xss16m", locale, "-cp", Jdk::classpath([binary] + classpath), "onion.tools.OnionCli",
+      "test", "--report-xml", Disk::OUT.resolve("llm-tests.xml")]), Disk::ROOT.resolve(BATTERY).resolve("test/onion"))
+    val published = Disk::OUT.resolve("onion-llm.jar")
+    Disk::publish(binary, published)
+    // dogfood/run.sh reads the battery from this file repository, not from the user's Maven cache.
+    val fixed = "0.0.0-dogfood"
+    val stem = Disk::OUT.resolve("repository/org/onion-lang/onion-llm/#{fixed}/onion-llm-#{fixed}")
+    Disk::copy(published, Path::of(stem + ".jar"))
+    Maven::writePom(Path::of(stem + ".pom"), "onion-llm", fixed, true)
+  }
+
+  // What a release publishes to Maven Central, unsigned (project/release.on signs it).
+  def maven(): void {
+    val staging = directory("maven")
+    foreach name in Maven::MODULES {
+      val core = name == "onion"
+      val binary = if core { COMPILER } else { Disk::OUT.resolve("onion-llm.jar") }
+      val main = if core { MAIN } else { BATTERY.resolve("main") }
+      val stem = staging.resolve("org/onion-lang/#{name}/#{version}/#{name}-#{version}")
+      Disk::copy(binary, Path::of(stem + ".jar"))
+      Maven::writePom(Path::of(stem + ".pom"), name, version, false)
+      val roots = [main.resolve("java")] + (if core { [main.resolve("onion"), main.resolve("onion-late")] } else { new ArrayList[Path]() })
+      jar(COMPILER, words(["cf", stem + "-sources.jar"]) + contents(roots))
+      val docs = directory(name + "-docs")
+      val classpath = [binary, COMPILER] + dependencies.jars(if core { "compile" } else { "llm" })
+      // The compiler's own Java is not an API.
+      val documented = Disk::sources(main.resolve("java"), ".java").filter { p ->
+        !core || !p.toString().replace('\\', '/').contains("/compiler/")
+      }
+      Jdk::java(words(["-cp", COMPILER, "onion.tools.ScriptRunner", "project/Javadoc.on",
+        "-quiet", "-Xdoclint:none", "-encoding", "UTF-8", "-classpath", Jdk::classpath(classpath), "-d", docs, documented]))
+      jar(COMPILER, words(["cf", stem + "-javadoc.jar"]) + contents([docs]))
+    }
+    Jdk::java(words(["-cp", COMPILER, "onion.tools.ScriptRunner", "project/MavenArtifacts_test.on", staging, version]))
+    Disk::publish(staging, Disk::OUT.resolve("maven"))
+  }
+
+  // The repository's own scripts run on the seed, so test them with the seed.
+  def testScripts(): void {
+    suite("gate", Disk::sources(Path::of(".github/scripts/evolution"), ".on"), ["evolution.GateTest"])
+    suite("changelog", Disk::sources(Path::of("scripts/changelog"), ".on"), ["changelog_testMain"])
+    suite("audit", Disk::sources(Path::of("scripts/maintainability"), ".on"), ["audit_testMain"])
+    suite("site", Disk::sources(Path::of("tools/site"), ".on"), ["markdown_testMain", "site_testMain"])
+    // Building the real site finds broken links, unreachable pages and unreadable code blocks.
+    Jdk::java(words(["-cp", Jdk::classpath([work.resolve("scripts-site"), SEED]), "onion.site.Main", "build", "--out", work.resolve("site")]))
+  }
+
+private:
+  def suite(name: String, sources: List[Path], mains: List[String]): void {
+    val classes = directory("scripts-" + name)
+    Jdk::java(words(["-cp", SEED, FRONTEND, "-d", classes, sources]))
+    foreach main in mains { Jdk::java(words([locale, "-cp", Jdk::classpath([classes, SEED]), main])) }
+  }
+
+  // `onion --version` and the project build cache read the version from here (OnionVersion.on).
+  def manifest(mainClass: String, extraName: String, extraValue: String): Path {
+    val manifest = new java.util.jar.Manifest()
+    foreach (name, value) in ["Manifest-Version": "1.0", "Main-Class": mainClass, "Implementation-Title": "onion",
+                              "Implementation-Version": version, extraName: extraValue] {
+      manifest.getMainAttributes().putValue(name, value)
+    }
+    val file = work.resolve("manifest.mf")
+    try (val out = JFiles::newOutputStream(file)) { manifest.write(out) }
+    return file
+  }
+
+  def contents(folders: List[Path]): List[Object] {
+    val args = new ArrayList[Object]()
+    foreach folder in folders { args.add("-C"); args.add(folder); args.add(".") }
+    return args
+  }
+
+  def merged(tree: Path, mainClass: String, target: Path): void {
+    val result = work.resolve(target.getFileName().toString())
+    jar(COMPILER, ["cfm", result, manifest(mainClass, "Multi-Release", "true"), "-C", tree, "."])
+    JFiles::move(result, target, StandardCopyOption::REPLACE_EXISTING)
+  }
+}
+
+val TASKS: List[String] = ["build", "dist", "assembly", "maven", "release", "update-seed",
+  "test-onion", "test-bootstrap", "test-llm", "test-scripts", "test"]
+
+def main(task: String, offline: Boolean = false, language: String = "", withMaven: Boolean = false,
+         version: String = "0.0.0-local"): void {
+  val problem = if !TASKS.contains(task) { "the task is one of " + String::join(", ", TASKS) }
+    else if withMaven && task != "test" { "--with-maven requires the test task" }
+    else if !["", "en", "ja"].contains(language) { "--language is en or ja" }
+    else if !Maven::validVersion(version) { "--version is X.Y.Z or X.Y.Z-qualifier" }
+    else if !JFiles::exists(Path::of("bootstrap/seed/onion-seed.jar")) { "run this from the root of the checkout" }
+    else { "" }
+  if problem != "" {
+    System::err.println("build.on: " + problem)
+    System::exit(2)
+  }
+  try {
+    perform(task, withMaven, version, new Dependencies(offline), if language == "" { [] } else { ["-Duser.language=" + language] })
+  } catch failure: BuildFailure {
+    System::err.println("build.on: " + failure.getMessage())
+    System::exit(1)
+  }
+}
+
+def perform(task: String, withMaven: Boolean, version: String, dependencies: Dependencies, locale: List[String]): void {
+  JFiles::createDirectories(Disk::OUT)
+  val work = JFiles::createTempDirectory(Disk::OUT, "work")
+  val build = new Build(dependencies, work, locale, version)
+  try {
+    if ["test-scripts", "test", "release"].contains(task) { build.testScripts() }
+    if task == "test-scripts" { return }
+    build.compile()
+    if task == "update-seed" {
+      // Build again with the result: a compiler that writes class files differently from the
+      // old seed reproduces itself only from here on.
+      val second = new Build(dependencies, JFiles::createDirectory(work.resolve("second")), locale, version,
+        build.packSeed(work.resolve("candidate.jar")))
+      second.compile()
+      second.bootstrapTest()
+      second.packSeed(Build::SEED)
+      return
+    }
+    if ["assembly", "release"].contains(task) { build.assembly() }
+    if ["dist", "release"].contains(task) { build.distribution() }
+    if task == "test-bootstrap" { build.bootstrapTest() }
+    if ["test-onion", "test", "release"].contains(task) { build.test() }
+    if ["test-llm", "test", "maven", "release"].contains(task) { build.testBattery() }
+    if task == "maven" || withMaven { build.maven() }
+  } finally { Disk::delete(work) }
+}

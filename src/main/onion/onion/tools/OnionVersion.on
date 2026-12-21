@@ -7,9 +7,8 @@ import {
 /**
  * Single source of truth for the Onion version reported by the CLI tools
  * (compiler, script runner, REPL). The value is read from the jar manifest's
- * `Implementation-Version`, which sbt-dynver derives from the git tag at build
- * time, so a release build reports e.g. `0.2.0`. Falls back to a default when
- * running without a packaged manifest (e.g. `sbt run`).
+ * `Implementation-Version`. `build.on` writes it from its
+ * `--version` option. Classes run from outside a jar report `FALLBACK`.
  */
 final class OnionVersion {
   static val FALLBACK: String = "0.2.0"

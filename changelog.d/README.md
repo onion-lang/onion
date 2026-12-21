@@ -25,8 +25,8 @@ Sections: `Breaking`, `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Sec
 Check your file:
 
 ```bash
-python3 scripts/changelog/changelog.py check     # validates every fragment
-python3 scripts/changelog/changelog.py preview   # prints what the next release will say
+./scripts/changelog/changelog.on check     # validates every fragment
+./scripts/changelog/changelog.on preview   # prints what the next release will say
 ```
 
 ## At a release
@@ -34,7 +34,7 @@ python3 scripts/changelog/changelog.py preview   # prints what the next release 
 The changelog-cut PR runs, after the release tag exists:
 
 ```bash
-python3 scripts/changelog/changelog.py cut 0.147.0
+./scripts/changelog/changelog.on cut 0.147.0
 ```
 
 It moves every fragment, and anything still written directly under `## [Unreleased]`, under

@@ -19,7 +19,7 @@ public:
     }
 
     test("the release checklists run both locales") {
-      foreach language in ["en", "ja"] { requireInDocs("build.py test --language " + language) }
+      foreach language in ["en", "ja"] { requireInDocs("build.on test --language " + language) }
     }
 
     test("the release checklists locate both local artifacts") {
@@ -28,8 +28,8 @@ public:
     }
 
     test("the Maven build uses the published group") {
-      val build = read("project/maven.py")
-      assert(build.contains("GROUP = \"org.onion-lang\""))
+      val build = read("build.on")
+      assert(build.contains("<groupId>org.onion-lang</groupId>"))
       assert(!build.contains("org.onion_lang"))
     }
 
@@ -52,7 +52,7 @@ public:
 
     test("the checklists document Central Portal credentials and upload") {
       foreach secret in secrets { requireInDocs(secret) }
-      foreach term in ["org.onion-lang", "central.py upload", "CENTRAL_AUTO_RELEASE", "USER_MANAGED"] {
+      foreach term in ["org.onion-lang", "release.on upload", "CENTRAL_AUTO_RELEASE", "USER_MANAGED"] {
         requireInDocs(term)
       }
     }
@@ -60,7 +60,7 @@ public:
     test("the release workflow reads each secret and runs the uploader") {
       val workflow = read(".github/workflows/release.yml")
       foreach secret in secrets { assert(workflow.contains("secrets." + secret), secret) }
-      assert(workflow.contains("project/central.py upload"))
+      assert(workflow.contains("project/release.on upload"))
     }
   }
 }

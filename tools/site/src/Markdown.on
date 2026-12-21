@@ -1,0 +1,687 @@
+module onion.site
+
+import {
+  java.util.ArrayDeque
+  java.util.ArrayList
+  java.util.regex.Matcher
+  java.util.regex.Pattern
+}
+
+/** A source line and its number in the file. */
+record Line(text: String, number: Int)
+
+/** A heading, with the id the site publishes and the one GitHub gives it. */
+record Heading(level: Int, id: String, github: String, html: String, line: Int) {
+public:
+  def text(): String = Html::plain(html())
+}
+
+/** A link or image address, resolved once every page has been read. */
+record Link(target: String, line: Int, image: Boolean)
+
+/** The part of a page below one heading, for the search index. `heading` is null above the first. */
+record Section(heading: Heading?, html: StringBuilder)
+
+/** A page read from Markdown. In `html`, `Markdown::hole(n)` stands for the address of `links[n]`. */
+class Document(val file: String) {
+public:
+  val html: StringBuilder = new StringBuilder()
+  val headings: ArrayList[Heading] = new ArrayList[Heading]()
+  val links: ArrayList[Link] = new ArrayList[Link]()
+  val sections: ArrayList[Section] = new ArrayList[Section]()
+  val problems: ArrayList[Problem] = new ArrayList[Problem]()
+  /** The first paragraph with a sentence in it, as plain text. */
+  var summary: String = ""
+}
+
+/** The cells of a table row, and where a list item's text starts. */
+record Marker(ordered: Boolean, symbol: String, number: Int, width: Int)
+
+/** Opening and closing runs of `*`, `_` and `~~`, while a paragraph is read. */
+class Piece(var html: String, val symbol: Char, var count: Int, val opens: Boolean, val closes: Boolean) {
+public:
+  var before: String = ""
+  var after: String = ""
+  def this(html: String): this(html, ' ', 0, false, false) { }
+}
+
+/**
+ * Markdown to HTML, for the syntax the documentation uses: CommonMark blocks and inlines,
+ * tables, task lists, `!!! note "title"` and `??? note` blocks, and `{#id}` on headings.
+ *
+ * Syntax outside that set is reported as a problem and never guessed at.
+ */
+class Markdown {
+  static val FENCE: Pattern = Pattern::compile("^(`{3,}|~{3,})\\s*([^`]*)$")
+  static val HEADING: Pattern = re"^(#{1,6})(?:\s+(.*?))??(?:\s+#+)?\s*$"
+  static val HEADING_ID: Pattern = Pattern::compile("^(.*?)\\s*\\{:?\\s*#([^\\s}]+)\\s*\\}$")
+  static val RULE: Pattern = Pattern::compile("^(?:(?:\\*\\s*){3,}|(?:-\\s*){3,}|(?:_\\s*){3,})$")
+  static val NOTE: Pattern = Pattern::compile("^(!!!|\\?\\?\\?\\+?)\\s+([a-z]+)(?:\\s+\"(.*)\")?\\s*$")
+  static val ITEM: Pattern = Pattern::compile("^([-*+]|(\\d{1,9})[.)])(\\s+|$)")
+  static val DELIMITERS: Pattern = Pattern::compile("^\\|?\\s*:?-+:?\\s*(\\|\\s*:?-+:?\\s*)*\\|?\\s*$")
+  static val COMMENT: String = "<!--"
+  static val AUTOLINK: Pattern = Pattern::compile("^<((?:https?://|mailto:)[^\\s<>]+)>")
+  static val TAG: Pattern = Pattern::compile("^</?(?:br|kbd|sub|sup|small|mark|abbr|wbr)(?:\\s[^<>]*)?/?>")
+  static val ENTITY: Pattern = Pattern::compile("^&(?:#\\d+|#[xX][0-9a-fA-F]+|[A-Za-z][A-Za-z0-9]*);")
+  static val NOTES: List[String] = ["note", "abstract", "info", "tip", "success", "question", "warning",
+    "failure", "danger", "bug", "example", "quote"]
+
+  val page: Document
+  val slugs: Slugs = new Slugs()
+
+public:
+  def this(file: String) {
+    page = new Document(file)
+    page.sections.add(new Section(null, new StringBuilder()))
+  }
+
+  /** What stands in the HTML for the address of the page's `n`th link. */
+  static def hole(n: Int): String = "\u0002" + n + "\u0003"
+
+  static def render(file: String, text: String): Document {
+    val markdown = new Markdown(file)
+    val lines = new ArrayList[Line]()
+    var number = 0
+    foreach line in text.replace("\r\n", "\n").split("\n", -1) {
+      number += 1
+      lines.add(new Line(expandTabs(line), number))
+    }
+    // Ids written in the source are taken before any heading is given one.
+    foreach line in lines {
+      val heading = HEADING.matcher(line.text())
+      if heading.matches() && heading.group(2) != null {
+        val named = HEADING_ID.matcher(heading.group(2))
+        if named.matches() { markdown.slugs.reserve(named.group(2)) }
+      }
+    }
+    markdown.page.html.append(markdown.blocks(lines, true, true))
+    return markdown.page
+  }
+
+private:
+  def problem(line: Int, message: String): void { page.problems.add(new Problem(page.file, line, message)) }
+
+  static def expandTabs(line: String): String {
+    if !line.startsWith("\t") { return line }
+    return "    " + expandTabs(line.substring(1))
+  }
+
+  static def indent(text: String): Int {
+    var i = 0
+    while i < text.length() && text.charAt(i) == ' ' { i += 1 }
+    return i
+  }
+
+  static def isBlank(line: Line): Boolean = line.text().isBlank()
+
+  static def strip(line: Line, width: Int): Line =
+    new Line(line.text().substring(Math::min(width, indent(line.text()))), line.number())
+
+  // ---------------------------------------------------------------- blocks
+
+  static def marker(text: String): Marker? {
+    val at = indent(text)
+    if at >= 4 { return null }
+    val body = text.substring(at)
+    if RULE.matcher(body).matches() { return null }
+    val item = ITEM.matcher(body)
+    if !item.find() { return null }
+    val space = item.group(3).length()
+    val taken = item.group(1).length() + (if space == 0 || space > 4 { 1 } else { space })
+    val digits = item.group(2)
+    val sign = item.group(1)
+    if digits == null { return new Marker(false, sign, 0, at + taken) }
+    return new Marker(true, sign.substring(sign.length() - 1), JInteger::parseInt(digits), at + taken)
+  }
+
+  /** Whether a line ends the paragraph above it. */
+  static def interrupts(text: String): Boolean {
+    val at = indent(text)
+    if at >= 4 { return false }
+    val body = text.substring(at)
+    if body.isBlank() || body.startsWith(">") { return true }
+    if FENCE.matcher(body).matches() || RULE.matcher(body).matches() || NOTE.matcher(body).matches() { return true }
+    val heading = HEADING.matcher(body)
+    if heading.matches() { return true }
+    val item = marker(text)
+    return item != null && (!item.ordered() || item.number() == 1) && text.length() > item.width()
+  }
+
+  /** `lines` as HTML. A tight list's paragraphs carry no `<p>`; `top` marks the page's own level. */
+  def blocks(lines: List[Line], paragraphs: Boolean, top: Boolean): String {
+    val html = new StringBuilder()
+    var i = 0
+    while i < lines.size() {
+      val line = lines[i]
+      val start = html.length()
+      val titles = page.headings.size()
+      if isBlank(line) {
+        i += 1
+      } else {
+        i = block(lines, i, html, paragraphs)
+      }
+      if top && html.length() > start && page.headings.size() == titles {
+        page.sections[page.sections.size() - 1].html().append(" ").append(html.substring(start))
+      }
+    }
+    return html.toString()
+  }
+
+  def block(lines: List[Line], from: Int, html: StringBuilder, paragraphs: Boolean): Int {
+    val line = lines[from]
+    val at = indent(line.text())
+    if at >= 4 {
+      problem(line.number(), "an indented code block is not supported; use a ``` fence")
+      return from + 1
+    }
+    val body = line.text().substring(at)
+    val fence = FENCE.matcher(body)
+    if fence.matches() { return code(lines, from, at, fence.group(1), fence.group(2).trim(), html) }
+    val heading = HEADING.matcher(body)
+    if heading.matches() {
+      title(heading.group(1).length(), if heading.group(2) == null { "" } else { heading.group(2) }, line.number(), html)
+      return from + 1
+    }
+    if RULE.matcher(body).matches() {
+      html.append("<hr>\n")
+      return from + 1
+    }
+    if body.startsWith("!!!") || body.startsWith("???") { return note(lines, from, body, html) }
+    if body.startsWith(">") { return quote(lines, from, html) }
+    if marker(line.text()) != null { return items(lines, from, html) }
+    if body.contains("|") && from + 1 < lines.size() && lines[from + 1].text().contains("|") && DELIMITERS.matcher(lines[from + 1].text().trim()).matches() {
+      return table(lines, from, html)
+    }
+    if body.startsWith(COMMENT) {
+      var i = from
+      while i < lines.size() && !lines[i].text().contains("-->") { i += 1 }
+      if i == lines.size() { problem(line.number(), "this comment is never closed") }
+      return i + 1
+    }
+    unsupported(body, line.number())
+    return paragraph(lines, from, html, paragraphs)
+  }
+
+  def unsupported(body: String, number: Int): void {
+    if body.matches("^\\[\\^[^\\]]+\\]:.*") { problem(number, "footnotes are not supported") }
+    else if body.matches("^\\[[^\\]]+\\]:\\s.*") { problem(number, "reference links are not supported; write [text](address)") }
+    else if body.matches("^===[+!]?\\s+\".*") { problem(number, "content tabs are not supported") }
+    else if body.contains("--8<--") { problem(number, "snippets are not supported") }
+    else if body.matches("^(\\$\\$|\\*\\[[^\\]]+\\]:|:\\s{3}).*") { problem(number, "this block is not supported: " + Html::shorten(body, 40)) }
+  }
+
+  def code(lines: List[Line], from: Int, at: Int, mark: String, info: String, html: StringBuilder): Int {
+    val source = new StringBuilder()
+    var i = from + 1
+    while i < lines.size() {
+      val text = lines[i].text()
+      val body = text.trim()
+      if indent(text) < 4 && body.length() >= mark.length() && body.replace(mark.substring(0, 1), "").isEmpty() { break }
+      source.append(strip(lines[i], at).text()).append("\n")
+      i += 1
+    }
+    val number = lines[from].number()
+    if i == lines.size() { problem(number, "this code block is never closed") }
+    if !Highlighter::LANGUAGES.contains(info) {
+      problem(number, "unknown language `" + info + "` on a code block")
+    }
+    var shown = Html::escape(source.toString())
+    try {
+      shown = Highlighter::highlight(info, source.toString())
+    } catch e: LexFailure {
+      val before = source.substring(0, Math::min(e.offset, source.length()))
+      problem(number + 1 + before.length() - before.replace("\n", "").length(), e.getMessage())
+    }
+    val language = if info.isEmpty() { "text" } else { info }
+    html.append("<div class=\"code\"><pre tabindex=\"0\"><code class=\"language-").append(language).append("\">")
+      .append(shown).append("</code></pre></div>\n")
+    return i + 1
+  }
+
+  def title(level: Int, source: String, number: Int, html: StringBuilder): void {
+    var text = source
+    var id: String? = null
+    val named = HEADING_ID.matcher(source)
+    if named.matches() {
+      text = named.group(1)
+      id = named.group(2)
+      foreach other in page.headings { if other.id() == id { problem(number, "the id `" + id + "` is used twice") } }
+    }
+    if text.isBlank() { problem(number, "this heading is empty") }
+    val shown = inline(text, number)
+    val plain = Html::plain(shown)
+    val entry = new Heading(level, if id != null { id!! } else { slugs.unique(plain) }, slugs.github(plain), shown, number)
+    page.headings.add(entry)
+    page.sections.add(new Section(entry, new StringBuilder()))
+    html.append("<h#{level} id=\"").append(Html::attribute(entry.id())).append("\">").append(shown)
+      .append("<a class=\"anchor\" href=\"#").append(Html::attribute(entry.id())).append("\" aria-hidden=\"true\" tabindex=\"-1\">#</a></h#{level}>\n")
+  }
+
+  def note(lines: List[Line], from: Int, body: String, html: StringBuilder): Int {
+    val number = lines[from].number()
+    val head = NOTE.matcher(body)
+    if !head.matches() {
+      problem(number, "write a note as `!!! note \"title\"`")
+      return from + 1
+    }
+    val kind = head.group(2)
+    if !NOTES.contains(kind) { problem(number, "unknown note type `" + kind + "`") }
+    val inner = new ArrayList[Line]()
+    var i = from + 1
+    while i < lines.size() && (isBlank(lines[i]) || indent(lines[i].text()) >= 4) {
+      inner.add(strip(lines[i], 4))
+      i += 1
+    }
+    if inner.all { l -> isBlank(l) } { problem(number, "this note is empty; indent its text by four spaces") }
+    val label = if head.group(3) == null { Strings::capitalize(kind) } else { head.group(3) }
+    val shown = if label.isEmpty() { "" } else { inline(label, number) }
+    val content = blocks(inner, true, false)
+    if head.group(1) == "!!!" {
+      html.append("<div class=\"note ").append(kind).append("\" role=\"note\">")
+      if !shown.isEmpty() { html.append("<p class=\"note-title\">").append(shown).append("</p>\n") }
+      html.append(content).append("</div>\n")
+    } else {
+      html.append("<details class=\"note ").append(kind).append(if head.group(1).endsWith("+") { "\" open>" } else { "\">" })
+        .append("<summary class=\"note-title\">").append(shown).append("</summary>\n").append(content).append("</details>\n")
+    }
+    return i
+  }
+
+  def quote(lines: List[Line], from: Int, html: StringBuilder): Int {
+    val inner = new ArrayList[Line]()
+    var i = from
+    while i < lines.size() {
+      val body = lines[i].text().trim()
+      if body.startsWith(">") {
+        inner.add(new Line(body.substring(if body.startsWith("> ") { 2 } else { 1 }), lines[i].number()))
+      } else if !interrupts(lines[i].text()) && !isBlank(inner[inner.size() - 1]) {
+        inner.add(lines[i])
+      } else { break }
+      i += 1
+    }
+    html.append("<blockquote>\n").append(blocks(inner, true, false)).append("</blockquote>\n")
+    return i
+  }
+
+  def items(lines: List[Line], from: Int, html: StringBuilder): Int {
+    val first = marker(lines[from].text())!!
+    val all = new ArrayList[List[Line]]()
+    var loose = false
+    var i = from
+    while i < lines.size() {
+      val here = marker(lines[i].text())
+      if here == null || here!!.ordered() != first.ordered() || here!!.symbol() != first.symbol() { break }
+      val width = here!!.width()
+      val item = new ArrayList[Line]()
+      item.add(new Line(rest(lines[i].text(), width), lines[i].number()))
+      i += 1
+      var gap = false
+      var fence: String? = null
+      while i < lines.size() {
+        val text = lines[i].text()
+        if isBlank(lines[i]) {
+          gap = fence == null
+          item.add(new Line("", lines[i].number()))
+        } else if indent(text) >= width {
+          val inner = strip(lines[i], width)
+          if gap && fence == null && indent(inner.text()) < 2 { loose = true }
+          gap = false
+          val mark = FENCE.matcher(inner.text().trim())
+          if mark.matches() {
+            if fence == null { fence = mark.group(1) }
+            else if mark.group(2).isEmpty() && mark.group(1).startsWith(fence!!) { fence = null }
+          }
+          item.add(inner)
+        } else if fence != null {
+          problem(lines[i].number(), "this line leaves the list item inside a code block; indent it by " + width + " spaces")
+          item.add(new Line(text.trim(), lines[i].number()))
+        } else if !gap && !interrupts(text) && marker(text) == null {
+          item.add(new Line(text.trim(), lines[i].number()))
+        } else { break }
+        i += 1
+      }
+      while item.size() > 1 && isBlank(item[item.size() - 1]) { item.remove(item.size() - 1) }
+      all.add(item)
+      if gap && i < lines.size() {
+        val next = marker(lines[i].text())
+        if next != null && next!!.ordered() == first.ordered() && next!!.symbol() == first.symbol() { loose = true }
+      }
+    }
+    html.append(if first.ordered() { if first.number() == 1 { "<ol>\n" } else { "<ol start=\"" + first.number() + "\">\n" } } else { "<ul>\n" })
+    foreach item in all { html.append(listItem(item, loose)) }
+    html.append(if first.ordered() { "</ol>\n" } else { "</ul>\n" })
+    return i
+  }
+
+  static def rest(text: String, width: Int): String = if text.length() > width { text.substring(width) } else { "" }
+
+  def listItem(item: List[Line], loose: Boolean): String {
+    val head = item[0].text()
+    if !head.matches("^\\[[ xX]\\]\\s.*") { return "<li>" + blocks(item, loose, false).trim() + "</li>\n" }
+    val done = head.charAt(1) != ' '
+    item[0] = new Line(head.substring(4), item[0].number())
+    return "<li class=\"task\"><input type=\"checkbox\" disabled" + (if done { " checked aria-label=\"done\"" } else { " aria-label=\"to do\"" }) + "> " +
+      blocks(item, loose, false).trim() + "</li>\n"
+  }
+
+  /** The cells of a row. A `|` inside a code span belongs to the cell, and so does `\|`. */
+  static def cells(row: String): List[String] {
+    val found = new ArrayList[String]()
+    val cell = new StringBuilder()
+    val text = row.trim()
+    var i = if text.startsWith("|") { 1 } else { 0 }
+    while i < text.length() {
+      val c = text.charAt(i)
+      if c == '\\' && i + 1 < text.length() {
+        if text.charAt(i + 1) != '|' { cell.append(c) }
+        cell.append(text.charAt(i + 1))
+        i += 2
+      } else if c == '`' {
+        val run = runLength(text, i)
+        val close = closingRun(text, i + run, run)
+        val end = if close < 0 { i + run } else { close + run }
+        cell.append(text.substring(i, end).replace("\\|", "|"))
+        i = end
+      } else if c == '|' {
+        found.add(cell.toString().trim())
+        cell.setLength(0)
+        i += 1
+      } else {
+        cell.append(c)
+        i += 1
+      }
+    }
+    if !cell.toString().isBlank() || !text.endsWith("|") { found.add(cell.toString().trim()) }
+    return found
+  }
+
+  def table(lines: List[Line], from: Int, html: StringBuilder): Int {
+    val head = cells(lines[from].text())
+    val styles = cells(lines[from + 1].text()).map { d ->
+      if d.startsWith(":") && d.endsWith(":") { " class=\"center\"" } else if d.endsWith(":") { " class=\"right\"" } else { "" }
+    }
+    if styles.size() != head.size() { problem(lines[from].number(), "the table's header has #{head.size()} cells and the line below it #{styles.size()}") }
+    html.append("<div class=\"table\" role=\"region\" aria-label=\"")
+      .append(Html::attribute(Html::plain(head.map { c -> inlineQuietly(c) }.join(" / ")))).append("\" tabindex=\"0\"><table>\n<thead>")
+    row(head, styles, "th", lines[from].number(), html)
+    html.append("</thead>\n<tbody>\n")
+    var i = from + 2
+    while i < lines.size() && !isBlank(lines[i]) && lines[i].text().contains("|") {
+      val found = cells(lines[i].text())
+      if found.size() != head.size() { problem(lines[i].number(), "this table row has #{found.size()} cells and the header #{head.size()}") }
+      row(found, styles, "td", lines[i].number(), html)
+      i += 1
+    }
+    html.append("</tbody></table></div>\n")
+    return i
+  }
+
+  def row(texts: List[String], styles: List[String], tag: String, number: Int, html: StringBuilder): void {
+    html.append("<tr>")
+    for var c = 0; c < texts.size(); c++ {
+      html.append("<").append(tag).append(if c < styles.size() { styles[c] } else { "" }).append(">")
+        .append(inline(texts[c], number)).append("</").append(tag).append(">")
+    }
+    html.append("</tr>\n")
+  }
+
+  def paragraph(lines: List[Line], from: Int, html: StringBuilder, paragraphs: Boolean): Int {
+    val text = new StringBuilder(lines[from].text().stripLeading())
+    var i = from + 1
+    while i < lines.size() {
+      val next = lines[i].text()
+      if next.trim().matches("=+|-+") && indent(next) < 4 { problem(lines[i].number(), "underlined headings are not supported; use `#`, or put a blank line above a rule") }
+      if interrupts(next) { break }
+      text.append("\n").append(next.stripLeading())
+      i += 1
+    }
+    val shown = inline(text.toString().stripTrailing(), lines[from].number())
+    if page.summary.isEmpty() && page.headings.size() <= 1 {
+      val plain = Html::plain(shown)
+      if plain.length() > 20 { page.summary = Html::shorten(plain, 160) }
+    }
+    if paragraphs { html.append("<p>").append(shown).append("</p>\n") } else { html.append(shown).append("\n") }
+    return i
+  }
+
+  // ---------------------------------------------------------------- inline
+
+  static def runLength(text: String, at: Int): Int {
+    var i = at
+    while i < text.length() && text.charAt(i) == text.charAt(at) { i += 1 }
+    return i - at
+  }
+
+  /** Where the backtick run of exactly `length` that closes a code span starts, or -1. */
+  static def closingRun(text: String, from: Int, length: Int): Int {
+    var i = text.indexOf("`", from)
+    while i >= 0 {
+      val run = runLength(text, i)
+      if run == length { return i }
+      i = text.indexOf("`", i + run)
+    }
+    return -1
+  }
+
+  /** `text` as HTML with no problem reported and no link recorded: for a label shown elsewhere. */
+  static def inlineQuietly(text: String): String = new Markdown("").inline(text, 0)
+
+  def inline(text: String, number: Int): String {
+    val pieces = new ArrayList[Piece]()
+    val plain = new StringBuilder()
+    var i = 0
+    while i < text.length() {
+      val c = text.charAt(i)
+      val here = number + newlines(text, i)
+      val next = if i + 1 < text.length() { text.charAt(i + 1) } else { ' ' }
+      val rest = if c == '<' || c == '&' || c == 'h' || c == '{' { text.substring(i) } else { "" }
+      if c == '\\' && next == '\n' {
+        plain.append("<br>\n")
+        i += 2
+      } else if c == '\\' && isPunctuation(next) {
+        plain.append(Html::escape(String::valueOf(next)))
+        i += 2
+      } else if c == '`' {
+        val run = runLength(text, i)
+        val close = closingRun(text, i + run, run)
+        if close < 0 {
+          problem(here, "this code span is never closed: " + Html::shorten(text.substring(i).replace("\n", " "), 40))
+          plain.append(text.substring(i, i + run))
+          i += run
+        } else {
+          plain.append("<code>").append(Html::escape(codeText(text.substring(i + run, close)))).append("</code>")
+          i = close + run
+        }
+      } else if c == '<' && AUTOLINK.matcher(rest).find() {
+        val link = AUTOLINK.matcher(rest)
+        link.find()
+        plain.append("<a href=\"").append(Html::attribute(link.group(1))).append("\">").append(Html::escape(link.group(1).replaceFirst("^mailto:", ""))).append("</a>")
+        i += link.end()
+      } else if c == '<' && TAG.matcher(rest).find() {
+        val tag = TAG.matcher(rest)
+        tag.find()
+        plain.append(tag.group())
+        i += tag.end()
+      } else if c == '<' && rest.startsWith(COMMENT) && rest.contains("-->") {
+        i += rest.indexOf("-->") + 3
+      } else if c == '<' && rest.matches("(?s)</?[A-Za-z].*") {
+        problem(here, "this HTML is not supported: " + Html::shorten(rest.replace("\n", " "), 40) + " (put code in backticks)")
+        plain.append("&lt;")
+        i += 1
+      } else if c == '&' && ENTITY.matcher(rest).find() {
+        val entity = ENTITY.matcher(rest)
+        entity.find()
+        plain.append(entity.group())
+        i += entity.end()
+      } else if (c == '!' && next == '[') || c == '[' {
+        val end = link(text, i, here, plain)
+        if end < 0 {
+          plain.append(c)
+          i += 1
+        } else { i = end }
+      } else if c == '*' || c == '_' || (c == '~' && next == '~') {
+        val run = runLength(text, i)
+        if plain.length() > 0 {
+          pieces.add(new Piece(plain.toString()))
+          plain.setLength(0)
+        }
+        pieces.add(delimiter(text, i, run))
+        i += run
+      } else if c == '\n' {
+        joinLines(text, i, plain)
+        i += 1
+      } else {
+        if (c == 'h' && (i == 0 || !Character::isLetterOrDigit(text.charAt(i - 1))) && rest.matches("(?s)https?://\\w.*")) {
+          problem(here, "write this address as <https://...> or [text](address): " + Html::shorten(rest.replace("\n", " "), 40))
+        }
+        if c == '{' && rest.matches("(?s)\\{:?\\s*[#.][A-Za-z][^}\\s]*\\s*\\}.*") {
+          problem(here, "attributes are supported on headings only: " + Html::shorten(rest.replace("\n", " "), 40))
+        }
+        plain.append(Html::escape(String::valueOf(c)))
+        i += 1
+      }
+    }
+    if plain.length() > 0 { pieces.add(new Piece(plain.toString())) }
+    emphasize(pieces, text, number)
+    val html = new StringBuilder()
+    foreach piece in pieces {
+      html.append(piece.after)
+      html.append(if piece.count > 0 { Strings::repeat(String::valueOf(piece.symbol), piece.count) } else { piece.html })
+      html.append(piece.before)
+    }
+    return html.toString()
+  }
+
+  static def newlines(text: String, end: Int): Int {
+    var count = 0
+    for var i = 0; i < end; i++ { if text.charAt(i) == '\n' { count += 1 } }
+    return count
+  }
+
+  static def isPunctuation(c: Char): Boolean = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~".indexOf(c as Int) >= 0
+
+  static def codeText(source: String): String {
+    val text = source.replace("\n", " ")
+    if text.startsWith(" ") && text.endsWith(" ") && !text.isBlank() { return text.substring(1, text.length() - 1) }
+    return text
+  }
+
+  /** Two spaces end a line with a break. Between two CJK characters a line end is no space. */
+  static def joinLines(text: String, at: Int, plain: StringBuilder): void {
+    if at >= 2 && text.substring(at - 2, at) == "  " {
+      while plain.length() > 0 && plain.charAt(plain.length() - 1) == ' ' { plain.setLength(plain.length() - 1) }
+      plain.append("<br>\n")
+    } else if at > 0 && at + 1 < text.length() && Html::isWide(text.charAt(at - 1)) && Html::isWide(text.charAt(at + 1)) {
+      return
+    } else { plain.append("\n") }
+  }
+
+  static def delimiter(text: String, at: Int, run: Int): Piece {
+    val c = text.charAt(at)
+    val before = if at == 0 { ' ' } else { text.charAt(at - 1) }
+    val after = if at + run >= text.length() { ' ' } else { text.charAt(at + run) }
+    var opens = !Character::isWhitespace(after)
+    var closes = !Character::isWhitespace(before)
+    if c == '_' {
+      // An underscore inside a word is part of the word.
+      opens = opens && !Character::isLetterOrDigit(before)
+      closes = closes && !Character::isLetterOrDigit(after)
+    }
+    return new Piece("", c, run, opens, closes)
+  }
+
+  /** Pairs the runs of `*`, `_` and `~~`, innermost first. An unpaired `**` is a mistake. */
+  def emphasize(pieces: List[Piece], text: String, number: Int): void {
+    for var close = 0; close < pieces.size(); close++ {
+      val closer = pieces[close]
+      while closer.closes && closer.count > 0 {
+        var open = close - 1
+        while open >= 0 && !(pieces[open].opens && pieces[open].count > 0 && pieces[open].symbol == closer.symbol) { open -= 1 }
+        if open < 0 { break }
+        val opener = pieces[open]
+        val strong = opener.count >= 2 && closer.count >= 2
+        if closer.symbol == '~' && !strong { break }
+        val tag = if closer.symbol == '~' { "del" } else if strong { "strong" } else { "em" }
+        opener.before = "<" + tag + ">" + opener.before
+        closer.after = closer.after + "</" + tag + ">"
+        val used = if strong { 2 } else { 1 }
+        opener.count -= used
+        closer.count -= used
+        // Runs between the pair stay as they are written.
+        for var k = open + 1; k < close; k++ {
+          if pieces[k].count > 0 {
+            complain(pieces[k], text, number)
+            pieces[k].html = Strings::repeat(String::valueOf(pieces[k].symbol), pieces[k].count)
+            pieces[k].count = 0
+          }
+        }
+      }
+    }
+    foreach piece in pieces { complain(piece, text, number) }
+  }
+
+  def complain(piece: Piece, text: String, number: Int): void {
+    if piece.count >= 2 && piece.symbol != '_' && (piece.opens || piece.closes) {
+      problem(number, "an unmatched `" + Strings::repeat(String::valueOf(piece.symbol), piece.count) + "` in: " + Html::shorten(text.replace("\n", " "), 60))
+    }
+  }
+
+  /** Reads `[text](address "title")` or an image at `at`; -1 when it is only a bracket. */
+  def link(text: String, at: Int, number: Int, html: StringBuilder): Int {
+    val image = text.charAt(at) == '!'
+    val open = if image { at + 1 } else { at }
+    val close = closingBracket(text, open)
+    if close < 0 { return -1 }
+    val label = text.substring(open + 1, close)
+    if label.startsWith("^") && label.length() > 1 {
+      problem(number, "footnotes are not supported")
+      return -1
+    }
+    val after = text.substring(close + 1)
+    if after.startsWith("[") && closingBracket(text, close + 1) > 0 {
+      problem(number, "reference links are not supported: " + Html::shorten(text.substring(at).replace("\n", " "), 40))
+      return -1
+    }
+    if !after.startsWith("(") { return -1 }
+    val target = Pattern::compile("^\\(\\s*(?:<([^<>\\n]*)>|((?:[^\\s()]|\\([^\\s()]*\\))*))(?:\\s+(?:\"([^\"]*)\"|'([^']*)'))?\\s*\\)").matcher(after)
+    if !target.find() {
+      problem(number, "this link's address cannot be read: " + Html::shorten(text.substring(at).replace("\n", " "), 60))
+      return -1
+    }
+    val address = if target.group(1) != null { target.group(1) } else { target.group(2) }
+    val tip = if target.group(3) != null { target.group(3) } else { target.group(4) }
+    val end = close + 1 + target.end()
+    val attributes = if tip == null { "" } else { " title=\"" + Html::attribute(tip) + "\"" }
+    page.links.add(new Link(address, number, image))
+    val place = hole(page.links.size() - 1)
+    if image {
+      if label.isBlank() { problem(number, "this image needs a description between the brackets") }
+      html.append("<img src=\"").append(place).append("\" alt=\"").append(Html::attribute(Html::plain(inlineQuietly(label)))).append("\"").append(attributes).append(">")
+    } else {
+      if label.isBlank() { problem(number, "this link has no text") }
+      html.append("<a href=\"").append(place).append("\"").append(attributes).append(">").append(inline(label, number)).append("</a>")
+    }
+    return end
+  }
+
+  /** The `]` for the `[` at `open`, past code spans, escapes and nested brackets. */
+  static def closingBracket(text: String, open: Int): Int {
+    var depth = 0
+    var i = open
+    while i < text.length() {
+      val c = text.charAt(i)
+      if c == '\\' { i += 1 }
+      else if c == '`' {
+        val run = runLength(text, i)
+        val close = closingRun(text, i + run, run)
+        i = (if close < 0 { i + run } else { close + run }) - 1
+      } else if c == '[' { depth += 1 }
+      else if c == ']' {
+        depth -= 1
+        if depth == 0 { return i }
+      }
+      i += 1
+    }
+    return -1
+  }
+}

@@ -7,7 +7,8 @@ This guide will help you install and set up the Onion programming language on yo
 Onion runs on the JVM and requires:
 
 - **Java Development Kit (JDK) 17 or later**
-- **Python 3.10 or later** for source builds
+
+Building from source needs nothing else.
 
 ## Installation Methods
 
@@ -18,6 +19,7 @@ Onion runs on the JVM and requires:
    ```bash
    unzip onion-dist-*.zip -d onion-dist
    cd onion-dist
+   chmod +x bin/*    # Linux and macOS
    ```
 3. Add the `bin` directory to your PATH:
    ```bash
@@ -34,15 +36,17 @@ Onion runs on the JVM and requires:
 
 2. Build the distribution. The first run downloads the pinned dependencies.
    ```bash
-   python3 build.py dist
+   ./build.on dist
    ```
+
+   On Windows, run `java -jar bootstrap/seed/onion-seed.jar build.on dist` instead.
 
    The archive is `target/standalone/onion-dist.zip`. You can also add
    `target/standalone/dist/bin` directly to PATH.
 
 3. To package the compiler and dependencies in a single JAR, run
    ```bash
-   python3 build.py assembly
+   ./build.on assembly
    java -jar target/standalone/onion-assembly.jar --help
    ```
 
@@ -152,13 +156,13 @@ own process, as always.
 While there's no official Onion extension yet, you can use:
 
 - Generic syntax highlighting for similar languages
-- Java/Scala extensions for dependency management
+- Java extensions for dependency management
 
 ### IntelliJ IDEA
 
 For developing the Onion compiler itself:
 
-Open the repository root and configure a JDK. Run `python3 build.py test`
+Open the repository root and configure a JDK. Run `./build.on test`
 in the terminal to fetch dependencies, build and run the Onion suites.
 
 ## Next Steps

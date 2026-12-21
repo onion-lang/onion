@@ -7,9 +7,8 @@ Onionプログラミング言語への貢献ガイドです。
 ### 前提条件
 
 - JDK 17 以降
-- SBT（Scala Build Tool）
 - Git
-- テキストエディタまたはIDE（IntelliJ IDEA推奨）
+- テキストエディタ。`vscode-onion/` の VS Code 拡張機能で `.on` ファイルに色が付きます
 
 ### リポジトリのクローン
 
@@ -21,18 +20,19 @@ cd onion
 ### プロジェクトのビルド
 
 ```bash
-sbt package
+./build.on build
 ```
 
-これにより以下が行われます。
-- 依存関係のダウンロード
-- シードが Onion ソースをコンパイルし、その間に javac で Java ランタイムをビルド。新しいコンパイラで `src/main/onion` を再コンパイル
+依存ライブラリをダウンロードし、`target/standalone/dist` にコンパイラをビルドします。
+Windows では `java -jar bootstrap/seed/onion-seed.jar build.on build` を実行します。
+タスクの一覧は[ソースからビルド](building.md)にあります。
 
 ## プロジェクト構成
 
 ```
 onion/
-├── build.sbt                 # SBTビルド設定
+├── build.on                 # ビルド（Onion スクリプト）
+├── bootstrap/seed/          # ビルドの起点になるコンパイラ
 ├── src/
 │   ├── main/
 │   │   ├── onion/           # 構文木、スキャナー、標準ライブラリなど
@@ -43,8 +43,12 @@ onion/
 │   │           ├── IO.java
 │   │           └── ...
 │   └── test/
-│       ├── scala/           # テストスイート
-│       └── run/             # サンプルプログラム
+│       ├── onion/
+│       │   ├── src/         # 共通のテストヘルパー
+│       │   └── tests/       # テストスイート（*_test.on）
+│       └── run/             # テストが使うプログラム
+├── batteries/               # オプションのライブラリ
+├── tools/site/              # ドキュメントサイトの生成ツール
 ├── run/                     # Onionのサンプルプログラム
 └── docs/                    # ドキュメント
 ```
@@ -61,26 +65,29 @@ git checkout -b feature/my-new-feature
 
 好みのエディタでソースファイルを編集します。
 
-### 3. コンパイル
+### 3. ビルド
 
 ```bash
-sbt package
+./build.on build
 ```
 
 ### 4. テストを実行
 
+作業中は[関係するスイートだけを実行](building.md#one-suite)します。PR を作る前に、すべてのテストを
+実行します。
+
 ```bash
-sbt testFull
+./build.on test
 ```
 
 ### 5. 手動での確認
 
 ```bash
-# サンプルを実行
-sbt 'runScript run/Hello.on'
+# スクリプトを実行
+target/standalone/dist/bin/onion run/Hello.on
 
-# またはコンパイラを使う
-sbt 'runMain onion.tools.CompilerFrontend run/Hello.on'
+# またはクラスファイルにコンパイル
+target/standalone/dist/bin/onionc -d /tmp run/Hello.on
 ```
 
 ### 6. コードの整形
@@ -110,11 +117,7 @@ git push origin feature/my-new-feature
 ### パーサーの修正
 
 `src/main/onion-late/onion/compiler/parser/OnionFastParser.on` を更新します。
-
-```bash
-sbt package
-sbt 'testOnly *FastPathParserParitySpec *ErrorRecoveryParitySpec'
-```
+その後ビルドし、`FastPathParserParity_test.on` と `ErrorRecoveryParity_test.on` を実行します。
 
 ### 言語機能の追加
 
@@ -122,34 +125,48 @@ sbt 'testOnly *FastPathParserParitySpec *ErrorRecoveryParitySpec'
 2. `AST.on` と必要に応じて `TypedAST.on` を更新します。
 3. `Typing.on` と `typing/` の型チェックを更新します。
 4. `backend/BytecodeGenerationPhase.on` と `backend/asm/` のバイトコード生成を更新します。
-5. テストを追加し、`python build.py test-bootstrap` でも検証します。
+5. テストを追加し、`./build.on test-bootstrap` でも検証します。
 
-新しい構文をコンパイラ自身で使うには、その構文を扱えるシードが必要です。先に対応するコンパイラをビルドし、`sbt updateSeed` でシードを更新します。
+新しい構文をコンパイラ自身で使うには、その構文を扱えるシードが必要です。先に対応するコンパイラをビルドし、`./build.on update-seed` でシードを更新します。
 
 ### テストの追加
 
-`src/test/scala/onion/compiler/tools/` に新しいテストを作成します。
+`src/test/onion/tests/MyFeature_test.on` を作成します。ビルドはこのディレクトリの `*_test.on` をすべて実行します。
 
-`onion.tools.Shell` は ScalaTest 用のヘルパーです。製品コードでは `onion.tools.OnionShell` を使います。
+<!-- onion-example: fragment reason="Uses the repository's test helpers" -->
+```onion
+import { regression.ShellSuite }
 
-```scala
-package onion.compiler.tools
+class MyFeatureSpec extends ShellSuite {
+public:
+  def this {
+    test("returns the result of main") {
+      val source = """
+class Answer {
+public:
+  static def main(args: String[]): Int = 42
+}
+"""
+      assertSuccess(42, runScript(source, "Answer.on"))
+    }
 
-import onion.tools.Shell
-
-class MyFeatureSpec extends AbstractShellSpec {
-  it("returns the result of main") {
-    val source = "class Answer { public: static def main(args: String[]): Int = 42 }"
-    val result = shell.run(source, "Answer.on", Array())
-    assert(result == Shell.Success(42))
+    test("rejects a String where an Int is expected") {
+      val codes = errorCodes("val x: Int = \"hello\"", "Wrong.on", 10)
+      assert(codes.contains("E0000"), codes.toString())
+    }
   }
 }
+
+new MyFeatureSpec().run()
 ```
 
-テストの実行:
+コンパイラをビルドしてから、テストを実行します。
 
 ```bash
-sbt 'testOnly *MyFeatureSpec'
+cd src/test/onion
+bin=../../../target/standalone/dist/bin
+$bin/onionc -d ../../../target/test-helpers src/*.on
+$bin/onion -classpath ../../../target/test-helpers tests/MyFeature_test.on
 ```
 
 ### コンパイラのデバッグ
@@ -161,9 +178,12 @@ print文の追加またはデバッガの使用:
 println("AST = " + ast)
 ```
 
-またはIntelliJ IDEAのデバッガを使います。
-1. ブレークポイントを設定
-2. テストをデバッグモードで実行
+JVM のデバッガを接続することもできます。次のコマンドはポート 5005 で接続を待ちます。
+
+```bash
+ONION_JAVA_OPTS=-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=5005 \
+  target/standalone/dist/bin/onionc -d /tmp run/Hello.on
+```
 
 ## コード構成
 
@@ -204,41 +224,21 @@ println("AST = " + ast)
 
 ## テスト戦略 {#testing-strategy}
 
-### ユニットテスト
+テストは `onion.test.FunSuite` を基にした Onion のクラスです。`src/test/onion/src` のヘルパーが
+これを拡張しています。
 
-個別のコンポーネントをテストします。
+| 継承するクラス | テストする内容 |
+|---|---|
+| `ShellSuite` | プログラムの戻り値（`runScript`）や出力（`captureScript`） |
+| `CompilerSuite` | 診断。`errorCodes`、`errorMessages`、`errors` を使います |
+| `HintSuite` | 英語と日本語のメッセージにあるヒント |
+| `CliSuite` | コマンドラインツール |
+| `CorpusSuite` | `run/` や `docs/` など、このリポジトリのファイル |
 
-```scala
-class TypingSpec extends AnyFlatSpec with Matchers {
-  "Type checker" should "infer Int type" in {
-    // 型推論のテスト
-  }
-}
-```
+エラーメッセージはロケールによって変わり、CI は英語と日本語の両方でテストを実行します。
+メッセージの文面ではなく、`E0000` のようなエラーコードを検査してください。
 
-### 統合テスト
-
-完全なコンパイルをテストします。
-
-```scala
-import onion.tools.Shell
-
-class IntegrationSpec extends AbstractShellSpec {
-  it("compiles and runs a program") {
-    val source = """class Greeter { public: static def main(args: String[]): String = "Hello" }"""
-    assert(shell.run(source, "Greeter.on", Array()) == Shell.Success("Hello"))
-  }
-}
-```
-
-### 例に基づくテスト
-
-サンプルプログラムがコンパイル・実行できることを確認します。
-
-```bash
-sbt testFull
-# サンプルの検証も含めてすべてのテストを実行
-```
+全テストの実行では、サンプルプログラムとドキュメントのコード例もコンパイルします。
 
 ## ドキュメント
 
@@ -263,7 +263,7 @@ def compile(fileNames: String[]): CompilationOutcome = compileDetailed(fileNames
 
 ### コードスタイル
 
-- Onion でコンパイラを実装し、テストは ScalaTest で記述する
+- コンパイラの変更もテストも Onion で書く
 - 意味のある名前を使う
 - 関数は単一の責務に保つ
 - 複雑なロジックにはコメントを追加
@@ -299,12 +299,6 @@ Add feature: Lambda expression support
 - エラーメッセージを含める
 - Onionのバージョンを明記
 
-## パフォーマンスに関する考慮事項
-
-- パーサー生成は遅いため、不要な再コンパイルを避ける
-- 大きなファイルでは型チェックが高コストになりうる
-- 可能な限りインクリメンタルコンパイルを活用する
-
 ## デバッグのヒント
 
 ### コンパイラクラッシュ
@@ -328,13 +322,13 @@ Add feature: Lambda expression support
 
 ## リリースプロセス
 
-1. `sbt testFull` で全テストを実行します。
-2. `sbt "assembly; dist"` で JAR と配布用 ZIP を作成して確認します。
+1. 両方のロケールでテストを実行します。`./build.on test --language en` の次に `--language ja` を実行します。
+2. `./build.on assembly` と `./build.on dist` で JAR と配布用 ZIP を作成して確認します。
 
 詳細は [RELEASING.md](../RELEASING.md) を参照してください。
 
 ## 次のステップ
 
 - [ソースからビルド](building.md) - 詳細なビルド手順
-- [コンパイラアーキテクチャ](../../reference/compiler-architecture.md) - コンパイラの内部構造
-- [言語仕様](../../reference/specification.md) - 言語の詳細
+- [コンパイラアーキテクチャ](../reference/compiler-architecture.md) - コンパイラの内部構造
+- [言語仕様](../reference/specification.md) - 言語の詳細

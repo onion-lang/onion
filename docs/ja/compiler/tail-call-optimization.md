@@ -121,7 +121,7 @@ recursion optimization"）を示します。意図的に最適化しないまま
 `--verbose` フラグを付けてコンパイルすると、どのメソッドが変換され、どのメソッドがなぜスキップされたかを追跡できます。
 
 ```bash
-sbt 'runScript --verbose your_program.on'
+onion --verbose your_program.on
 ```
 
 出力例:
@@ -147,7 +147,7 @@ Parsing → Rewriting → Typing → [TailCallOptimization] → MutualRecursionO
 
 ## テスト
 
-- スペック: `src/test/scala/onion/compiler/tools/TailCallOptimizationSpec.scala`
+- テスト: `src/test/onion/tests/TailCallOptimization_test.on`
 - `src/test/run/` 内のサンプルプログラム: `tail_recursion_factorial.on`、`tail_recursion_simple.on`、`tail_recursion_direct.on`、`tail_recursion_private.on`、`tail_recursion_public.on`、`tail_recursion_test.on`
 
 ## 参考

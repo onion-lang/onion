@@ -63,10 +63,10 @@ public:
         }
         assertEquals(count, 1)
         val attrs = jar.getManifest().getMainAttributes()
-        assertEquals(attrs.getValue("Main-Class"), "onion.tools.CompilerFrontend")
-        foreach lib in attrs.getValue("Class-Path").split(" ") {
-          assert(!lib.startsWith("lib/scala"), lib)
-        }
+        assertEquals(attrs.getValue("Main-Class"), "onion.tools.OnionCli")
+        // It runs alone, as `java -jar`: the class file library it needs is inside.
+        assert(attrs.getValue("Class-Path") == null)
+        assert(jar.getEntry("org/objectweb/asm/ClassWriter.class") != null)
       }
     }
 

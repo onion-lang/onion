@@ -7,7 +7,8 @@
 OnionはJVM上で動作し、以下が必要です：
 
 - **Java Development Kit (JDK) 17以降**
-- **Python 3.10 以降**（ソースからビルドする場合）
+
+ソースからビルドする場合も、ほかに必要なものはありません。
 
 ## インストール方法
 
@@ -18,6 +19,7 @@ OnionはJVM上で動作し、以下が必要です：
    ```bash
    unzip onion-dist-*.zip -d onion-dist
    cd onion-dist
+   chmod +x bin/*    # Linux and macOS
    ```
 3. `bin`ディレクトリをPATHに追加：
    ```bash
@@ -34,15 +36,17 @@ OnionはJVM上で動作し、以下が必要です：
 
 2. 配布用 ZIP を作成します。初回は依存ライブラリを取得します。
    ```bash
-   python3 build.py dist
+   ./build.on dist
    ```
+
+   Windows では代わりに `java -jar bootstrap/seed/onion-seed.jar build.on dist` を実行します。
 
    出力先は `target/standalone/onion-dist.zip` です。展開済みの
    `target/standalone/dist/bin` を直接 PATH に追加することもできます。
 
 3. コンパイラと依存ライブラリを単体の JAR にまとめるには、次のコマンドを実行します。
    ```bash
-   python3 build.py assembly
+   ./build.on assembly
    java -jar target/standalone/onion-assembly.jar --help
    ```
 
@@ -153,13 +157,13 @@ onion.tools.daemon.DaemonClient stop`（または `status`）で操作できま�
 公式のOnion拡張機能はまだありませんが、以下を使用できます：
 
 - 類似言語用の汎用シンタックスハイライト
-- 依存関係管理用のJava/Scala拡張機能
+- 依存関係管理用のJava拡張機能
 
 ### IntelliJ IDEA
 
 Onionコンパイラ自体を開発する場合：
 
-リポジトリのルートを開き、JDK を設定します。ターミナルで `python3 build.py test` を
+リポジトリのルートを開き、JDK を設定します。ターミナルで `./build.on test` を
 実行すると依存ライブラリの取得からビルド、テストまで進みます。
 
 ## 次のステップ

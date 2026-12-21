@@ -65,9 +65,9 @@ mkdir -p "$BIN_DIR" "$LIB_DIR"
 if [ "$FROM_SOURCE" = "1" ]; then
   # Find the checkout: the directory this script lives in, or the current directory.
   SCRIPT_DIR=$(CDPATH= cd -- "$(dirname "$0")" 2>/dev/null && pwd)
-  if [ -f "$SCRIPT_DIR/build.py" ]; then
+  if [ -f "$SCRIPT_DIR/build.on" ]; then
     SRC_DIR="$SCRIPT_DIR"
-  elif [ -f "./build.py" ]; then
+  elif [ -f "./build.on" ]; then
     SRC_DIR="$(pwd)"
   else
     echo "Error: --from-source requires running inside an onion checkout." >&2
@@ -76,7 +76,7 @@ if [ "$FROM_SOURCE" = "1" ]; then
   fi
   echo ""
   echo "Building onion.jar from source ($SRC_DIR)..."
-  (cd "$SRC_DIR" && python3 build.py assembly)
+  (cd "$SRC_DIR" && java -jar bootstrap/seed/onion-seed.jar build.on assembly)
   JAR_PATH="$SRC_DIR/target/standalone/onion-assembly.jar"
   if [ ! -f "$JAR_PATH" ]; then
     echo "Error: onion.jar not found after build" >&2

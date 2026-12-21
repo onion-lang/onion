@@ -21,19 +21,23 @@ unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN GITHUB_TOKEN GH_TOKEN SLACK_WEBHOOK
 export ANTHROPIC_BASE_URL=http://127.0.0.1:9
 export GITHUB_API_URL=http://127.0.0.1:9
 
-python=python3
-if ! python3 --version >/dev/null 2>&1; then python=python; fi
 if [ "$prebuilt" = 0 ]; then
-  (cd "$root" && "$python" build.py test-llm) || exit 1
+  (cd "$root" && java -jar bootstrap/seed/onion-seed.jar build.on test-llm) || exit 1
 fi
 
 jar=${ONION_JAR:-"$root/target/standalone/dist/onion.jar"}
 if [ ! -f "$jar" ]; then
-  echo "dogfood: run python3 build.py test-llm or set ONION_JAR" >&2
+  echo "dogfood: run ./build.on test-llm or set ONION_JAR" >&2
   exit 1
 fi
 jar=$(cd "$(dirname "$jar")" && pwd)/$(basename "$jar")
 echo "dogfood: using $jar"
+
+# A file: URL for a directory, percent-encoded and right on Windows too.
+file_url() {
+  echo 'println(java.nio.file.Path::of(args[0]).toAbsolutePath().toUri().toString())' > "$workdir/url.on"
+  onion "$workdir/url.on" "$1"
+}
 
 onion() { java -cp "$jar" onion.tools.OnionCli "$@"; }
 
@@ -59,7 +63,7 @@ for p in $projects; do
     cp -R "$dir/." "$copy/" || exit 1
     dir="$copy"
     if [ -f "$battery" ] && [ -z "${LLM_VERSION:-}" ]; then
-      url=$("$python" -c 'import pathlib, sys; print(pathlib.Path(sys.argv[1]).resolve().as_uri())' "$repo") || exit 1
+      url=$(file_url "$repo") || exit 1
       printf '\n[[repositories]]\nurl = "%s"\n' "$url" >> "$dir/onion.toml"
     else
       version=${LLM_VERSION:-$(basename "$jar" .jar | sed 's/^onion-//')}

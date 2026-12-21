@@ -44,9 +44,9 @@ this file.
    next to this one (`../evolution-memory`; if it is missing,
    `gh repo clone onion-lang/evolution-memory ../evolution-memory`). Read its `self.md` and
    `insights.md`. Once you know what you are about to work on, recall related episodes from
-   its root: `onion tools/memory.on recall "<issue keywords>"`, with the jar you build for the
-   work anyway (`sbt -batch assembly`; in a cloud checkout, see "No sbt in the cloud image" under
-   Known pitfalls). Act on what past runs learned; do not repeat
+   its root: `onion tools/memory.on recall "<issue keywords>"`, with
+   `<onion checkout>/target/standalone/dist/bin/onion` (from `./build.on build`; "Build and run"
+   under Known pitfalls). Act on what past runs learned; do not repeat
    their mistakes. Recall *before* choosing what to probe or fix, not only before writing the
    episode: in W41 three runs probed `tool`/`--plan` in turn, each discovering afterwards that
    the others had.
@@ -203,7 +203,7 @@ none of them moved a PR.
      Weekly, as §6 says: daily releases spent Maven Central's monthly release count, and
      v0.162.0 to v0.164.0 never reached Central (#3193). A P0 fix still gets a patch release.
      Then dispatch `release.yml` now (next minor version, see Known pitfalls) and open the
-     changelog-cut PR (`risk:low`): it runs `python3 scripts/changelog/changelog.py cut X.Y.Z`
+     changelog-cut PR (`risk:low`): it runs `./scripts/changelog/changelog.on cut X.Y.Z`
      and lists the fragments it consumed.
      If any of the three is false, no release. Do not defer a due release to "a run that can
      focus on it" and do not re-derive the rule: on 10-14 two runs read the old sentence
@@ -232,8 +232,8 @@ none of them moved a PR.
      sibling claimed it or a PR appeared, do not push; comment once on the issue and stop.
    - Start from evidence: the issue's repro, or a probe script you ran yourself. Write the
      spec first and quote it failing (RED) in your notes before changing code.
-   - Add the regression test, run the targeted specs in both locales, then `testFull`
-     (CLAUDE.md Testing). Do not run two sbt builds at once on one machine: a concurrent
+   - Add the regression test, run the targeted specs in both locales, then `./build.on test`
+     (CLAUDE.md Testing). Do not run two builds at once on one machine: a concurrent
      build caused an OutOfMemoryError that looked like a test failure (2026-10-21).
    - Open the PR with `Closes #<issue>`.
    - Label it `risk:high` if it touches any of:
@@ -261,7 +261,7 @@ none of them moved a PR.
    - Enable auto-merge on it right away (§1.2); leave the issue `status:in-progress`.
    - Put the PR's changelog entry in a new file, `changelog.d/<issue>-<slug>.md`
      (`changelog.d/README.md`), never in `CHANGELOG.md`: each PR's own file cannot conflict
-     with a sibling's. `python3 scripts/changelog/changelog.py check` validates it.
+     with a sibling's. `./scripts/changelog/changelog.on check` validates it.
    - A PR opened before fragments still edits `CHANGELOG.md`; its conflicts are resolved by
      keeping both entries (`git merge-file --union` on the three stages), never by dropping
      one. Moving the entry into a fragment on the next push ends them for good.
@@ -309,8 +309,9 @@ none of them moved a PR.
    probe's own wrong API names. Record which domains in the digest. Each verified finding
    becomes an issue (`source:probe`, `status:ready`).
 3. **Budgets.** Compare the readiness benchmark against `PerformancePolicy`. A breach is a
-   `kind:bug` issue labelled `P1`. This needs the jar built from source (sbt's path is in
-   Known pitfalls); fall back to the release jar only after a real Maven 429, and say so.
+   `kind:bug` issue labelled `P1`. This needs the jar built from source:
+   `java -cp target/standalone/dist/onion.jar onion.tools.BenchmarkRunner`. Fall back to the
+   release jar only after a real Maven 429, and say so.
 4. **File well.** Every issue needs:
    - a minimal repro
    - expected vs actual behaviour
@@ -420,14 +421,14 @@ author: never review a PR whose session link is your own session.
      "jar-free items first": the panel gave 11 verdicts, all on RFCs and a proposal, while 8
      PRs (the oldest from 11-23) got none, nothing merged, and about 24 Maintainer runs a
      day stood down at the cap.
-   - **No jar is the run's first job, not a reason to skip the PRs.** Build it with the
-     "No sbt in the cloud image" recipe (Known pitfalls); the 12-02 Sensor built one that way.
+   - **No jar is the run's first job, not a reason to skip the PRs.** Build it with
+     `./build.on assembly`; it takes about 15 seconds and needs only the JDK.
      A PR whose diff touches only docs needs no build. If the build truly fails, judge the
      docs-only PRs, say in the episode which command failed and how, and do not fill the run
      with RFCs instead.
-   - **Build every PR head you take before any lens starts,** in one sbt session if you can
-     (main's jar once, then each head). The build is the run's cost, not the lenses: in W48
-     each Reviewer run built one jar and judged one PR (episodes 11-24, 11-25, 11-29).
+   - **Build every PR head you take before any lens starts** (main's jar once, then each
+     head). Give each head its own worktree, or copy `target/standalone/onion-assembly.jar`
+     away first: the next build in the same checkout replaces it.
    - Give each lens subagent its own scratch directory, and run the compatibility lens alone:
      shared scratch files were clobbered (11-29), and a corpus diff timed out with 8 agents on
      the host (11-27).
@@ -443,7 +444,7 @@ author: never review a PR whose session link is your own session.
       `consolidation` mode a break is allowed only with the §5 migration package.
 3. **Verdict.** Post one comment starting `<!-- panel v1 sha=<head sha> diff=<fingerprint> -->`
    (get the fingerprint with
-   `gh api --paginate repos/onion-lang/onion/pulls/<n>/files | python3 .github/scripts/evolution_lib.py fingerprint`;
+   `gh api --paginate repos/onion-lang/onion/pulls/<n>/files | ./.github/scripts/evolution/gate.on fingerprint`;
    if it prints nothing, leave `diff=` out) with a table
    (lens, APPROVE or BLOCK, evidence) and, on its own line, `verdict: APPROVED` if all four
    approve or `verdict: BLOCKED` otherwise. The `evolution/risk-gate` check reads that line;
@@ -501,7 +502,7 @@ compatibility (PRINCIPLES.md §2, §3, §9).
    Every release counts against Maven Central's monthly release limit (#3193).
 2. **Order.** Dispatch `release.yml` first; then open the `risk:low` PR that moves the
    `changelog.d/` fragments and `[Unreleased]` under the new version heading
-   (`python3 scripts/changelog/changelog.py cut X.Y.Z`; Known pitfalls).
+   (`./scripts/changelog/changelog.on cut X.Y.Z`; Known pitfalls).
 3. `v1.0.0` and every new major version are `risk:ultrahigh` (GUARDRAILS.md).
 
 ## §7 User (daily)
@@ -546,39 +547,30 @@ You open no PR, fix nothing and change nothing in the repository.
 
 ## Known pitfalls
 
-- **Build and run in a cloud checkout:**
-  - Build with `SBT_OPTS='-Xmx2g -XX:+UseG1GC' sbt -batch assembly`.
-  - sbt 2 puts the fat jar at `target/out/jvm/scala-3.3.7/onion/onion-<version>.jar`; the old
-    `target/scala-3.3.7/onion.jar` path is gone.
-  - Run a script with `java -cp <that jar> onion.tools.ScriptRunner run/NAME.on < /dev/null`.
-  - The whole suite is `sbt -batch testFull`. Under sbt 2, `test` only reruns what changed.
-    Use targeted `testOnly` while iterating and `testFull` once before a compiler-fix PR; CI
-    runs the whole suite on every PR anyway.
-  - "Both locales" applies to changes that touch messages or docs; a change with no Scala,
-    message or doc impact only needs what it touches.
-  - Raise `-Xmx` for the full suite (CI uses 10G), or `MutationFuzzSpec` can run out of memory.
-- **Maven Central 429s the Maintainer's own `sbt compile`/`assembly`/`test`, not just the
-  Sensor's dogfood builds.** It is transient per-artifact throttling, not an outage: a plain
-  `curl` to the failing `https://repo1.maven.org/...` URL (grepped out of sbt's own error
-  output) succeeds within seconds even while sbt/coursier itself keeps failing. Drop that
-  response straight into coursier's cache
-  (`~/.cache/coursier/v1/https/repo1.maven.org/maven2/<group>/<artifact>/<version>/<file>`,
-  creating the directory as needed; no checksum sidecar needed, coursier recomputes it) and
-  re-run the sbt command. Repeat for each newly-exposed artifact (sbt's own plugin graph
-  first, then project deps, then test-scope deps) — it can take ~10 rounds but converges
-  completely (#1408, 2026-10-13: 8478 passed, 0 failed after convergence). The fallback
-  mirrors sbt's launcher tries automatically (`repo.scala-sbt.org`, `repo.typesafe.com`) are
-  genuinely dead (proxy 403, not 429) — ignore that part of the error output, it is not this
-  problem.
+- **Build and run:**
+  - `./build.on build` puts the compiler and launchers in `target/standalone/dist` (about 15
+    seconds; needs only a JDK). The SessionStart hook (`.claude/hooks/session-start.sh`)
+    runs it once in a cloud session.
+  - `./build.on assembly` makes the fat jar, `target/standalone/onion-assembly.jar`.
+  - Run a script with `target/standalone/dist/bin/onion run/NAME.on < /dev/null`.
+  - The whole suite is `./build.on test` (about 8 minutes). Run single suites while iterating
+    (CLAUDE.md, "Running one suite") and the whole suite once before a compiler-fix PR; CI
+    runs it on every PR anyway.
+  - "Both locales" (`--language en`, then `ja`) applies to changes that touch messages or
+    docs; a change with no code, message or doc impact only needs what it touches.
+  - Every build compiles everything, so a fix that seems to do nothing really does nothing.
+    When you run suites by hand, recompile the helpers after each build.
+- **Maven Central 429s are retried.** `./build.on` waits and retries each download up to four
+  times. Its jars stay in `target/standalone/dependencies`; once they are there, `--offline`
+  builds without the network. The Sensor's dogfood builds fetch other jars and can still fail (§2.1).
+- **A cloud session sets `JAVA_TOOL_OPTIONS`, and suites that read stderr then fail** (they see
+  "Picked up JAVA_TOOL_OPTIONS"; `ProjectDistributionSpec` is one). The variable also holds the
+  proxy that downloads need. So let one run fetch the jars, then test without it:
+  `env -u JAVA_TOOL_OPTIONS -u _JAVA_OPTIONS ./build.on test --offline`.
 - **Check that a bug still exists before chasing it.** The original routine's prompt named an
   `extension Int` bug that had long been fixed (it printed `10`).
-- **sbt 2:**
-  - `test` is incremental; use `testFull`.
-  - `-D` options only reach a freshly started server, so run `sbt shutdown` first.
-  - The client joins separate command arguments with spaces. Pass one `;`-separated argument:
-    `sbt "a; b"`.
-- **CI is Linux in the English locale.** Windows-only failures do not show up there. Message
-  text is bilingual, so assert error codes, not localized text.
+- **CI is Linux, in English (`test`) and Japanese (`test-ja`).** Windows-only failures do not
+  show up there. Message text is bilingual, so assert error codes, not localized text.
 - **Releases:**
   - The release workflow makes a lightweight tag, so the tag's date and the release's
     `created_at` are the commit's time, not when the release went out. Measure the 7 days
@@ -600,13 +592,9 @@ You open no PR, fix nothing and change nothing in the repository.
   no local cron, so do not assume a local run will happen.
 - **QualityBarSpec** compares the recorded counts against reality within a tolerance band.
   Update `docs/quality-bar.md` (en/ja) when you change what it counts, such as error codes.
-- **EffectTableStdlibCoverageSpec** requires every public nested `onion.*` class to appear in
+- **EffectCoverageSpec** requires every public nested `onion.*` class to appear in
   `effect-table.txt`.
-- **A grammar change must be made in both parsers:** `grammar/JJOnionParser.jj` and
-  `parser/OnionParser.scala`. `FastPathParserParitySpec` checks them.
 - **Docs come in pairs:** `docs/...` and `docs/ja/...` must stay structurally parallel.
-- **Windows/PowerShell (local runs only):** PowerShell drops inner quotes in
-  `sbt.bat '...'` arguments; pass sbt commands from Git Bash, or write them to a file.
 - **Workflow triggers:** a workflow on both `push` and `pull_request` runs twice per PR push;
   new workflows should run on `pull_request` plus `push` to `main` only.
 - **Scratch files:** write PR bodies to uniquely named files. A shared scratch file has been
@@ -615,31 +603,8 @@ You open no PR, fix nothing and change nothing in the repository.
   and `gh api search/...` fail (GraphQL 403), and `gh api --paginate` fails on the second page.
   Use `gh api repos/onion-lang/onion/...` with `page=N` by hand, or the GitHub MCP tools.
   Dedupe by listing issues with `state=all&since=<date>` and grepping, since search is blocked.
-- **No sbt in the cloud image is not a stand-down.** The repository's SessionStart hook
-  (`.claude/hooks/session-start.sh`, cloud sessions only) installs sbt into
-  `/root/.local/sbt-launcher/bin` when its download succeeds; it did on 11-09 12:26. When the
-  download fails (GitHub 504, Maven 429), that directory is missing, and the environment has
-  no setup script to retry it. 33 W45 episodes are titled "no-sbt-…" and built nothing. This
-  recipe built the jar on 11-09 in 5 rounds, seeding 11 Maven 429s along the way:
-  ```bash
-  mkdir -p /root/sbtdl && cd /root/sbtdl
-  curl -sSfL -o sbt.tgz https://github.com/sbt/sbt/releases/download/v1.10.7/sbt-1.10.7.tgz
-  tar xzf sbt.tgz
-  bash <memory checkout>/tools/converge-sbt.sh <onion checkout> 25 assembly   # no -batch
-  ```
-  The script runs the launcher jar directly, so pass sbt commands with no `-batch` (the
-  launcher rejects it). It retries until coursier's cache holds every artifact. When it fails
-  on `repo.scala-sbt.org` 403 or an unresolved Scala version (10 W46 episodes, 11-14/15), run
-  `ONION_DIR=<onion checkout> bash <memory checkout>/tools/cleanup-loop-sbt.sh assembly`
-  after the same download: it clears coursier's error markers each round, and it built the
-  jar in one round for the 11-15 Sensor. Run the download and the script as separate
-  commands; the classifier denied them as one (11-15 13:00). The same steps belong in the
-  environment's setup script; only Kota can approve that.
 - **Memory pushes:** `git push origin HEAD:main` in `../evolution-memory`; a plain push from a
   cloud session goes to a `claude/*` branch.
-- **sbt 2 can serve stale classes** after an edit, so a correct fix looks like it did nothing.
-  If a change has no effect, check for a `compiling` line in the output and run `sbt clean`
-  before debugging (#2033).
 - **A probe-filed "likely root cause" is a hypothesis.** #2025 blamed `java.util.List`; the
   cause was import-resolution order, found in minutes by renaming the alias. Rename or vary
   the repro before trusting the filed theory.
@@ -690,8 +655,6 @@ You open no PR, fix nothing and change nothing in the repository.
 - **Nothing after the verdict word.** The gate matches only `^verdict:\s*(APPROVED|BLOCKED)\s*$`.
   13 W47 verdicts wrote `verdict: BLOCKED · Reviewer run <link>` and were invisible (11-17).
   Put the session link on the next line.
-- **sbt dies on a non-ASCII remote branch name** (`InvalidPathException ... .git/refs/remotes/origin/...`).
-  Export `LC_ALL=C.UTF-8` before `converge-sbt.sh` (11-18).
 - **Push to `evo/<issue>-<slug>`, whatever branch the session gave you.** 14 W47 merges came
   from `claude/*` branches. Push with `git push origin HEAD:evo/<issue>-<slug>`.
 - **Measure a silent panel over every comment, not over open PRs.** A merged PR leaves the

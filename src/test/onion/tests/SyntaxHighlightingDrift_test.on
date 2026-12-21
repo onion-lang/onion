@@ -24,7 +24,7 @@ class SyntaxHighlightingDriftSpec extends ReferenceSuite {
 
 public:
   def this {
-    val lexer = read("tools/pygments-onion/onion_pygments/lexer.py")
+    val highlighter = read("tools/site/src/Highlighter.on")
     val syntax = read("vscode-onion/syntaxes/onion.tmLanguage.json")
     val hard = new TreeSet[String]()
     // The keywords are the token images that are one quoted word. K_VOID has two spellings.
@@ -68,11 +68,8 @@ public:
         assert(syntax.contains(scope), scope)
       }
     }
-    test("Pygments covers every keyword") { covers(words(lexer), keywords) }
-    test("Pygments registers the onion lexer alias") { assert(lexer.contains("'onion'") || lexer.contains("\"onion\"")) }
-    test("Pygments covers raw strings, pipelines and quoted identifiers") {
-      foreach token in ["Scheme", "\\|>", "`"] { assert(lexer.contains(token), token) }
-    }
+    // It takes the hard keywords from the compiler itself.
+    test("the docs site covers every soft keyword") { covers(words(highlighter), soft) }
   }
 }
 

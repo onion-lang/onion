@@ -275,7 +275,7 @@ def main(name: String, count: Int = 3, loud: Boolean = false): void { ... }
 
 ## Package classes with onionjar
 
-Run `python build.py dist` and add the resulting distribution's `bin` directory to
+Run `./build.on dist` and add the resulting distribution's `bin` directory to
 your PATH. The launcher in this checkout also finds `target/standalone/dist/onion.jar`.
 
 ```sh
@@ -288,21 +288,20 @@ onionjar xf app.jar config.txt
 The [Onion implementation](src/main/onion/onion/tools/OnionJar.on) handles ordinary
 archive creation, listing, updates and extraction, including fixed dates, manifest
 updates, argument files and reading or writing archives through pipes.
-The standalone build packages itself with only the `java.base` module. For extended operations (including module
+The build packages itself with only the `java.base` module. For extended operations (including module
 descriptors, multi-release validation and help) and some errors,
 `onionjar` runs the installed JDK's `jdk.jartool` module in a separate JVM.
 Use a full OpenJDK-compatible JDK for those commands. No `jar` executable is needed
 on PATH. Native extraction refuses symlinks and overwriting the input archive.
 
-[Compatibility tests](src/test/java/onion/tools/OnionJarSpec.java) use the running
+[Compatibility tests](src/test/onion/tests/OnionJar_test.on) use the running
 JDK's `bin/jar` as the reference. They compare exit status and both output streams,
 and compare fixed-date archives byte for byte.
 
 ## Architecture
 
-Onion is self-hosting. Its compiler and command-line tools are written in Onion.
+Onion is self-hosting. Its compiler, command-line tools, build and tests are written in Onion.
 A Java runtime library supports the compiler on the JVM.
-You can compile and run programs without installing Scala.
 
 ```text
 Parsing -> Rewriting -> Typing -> Tail call optimization
@@ -311,13 +310,20 @@ Parsing -> Rewriting -> Typing -> Tail call optimization
 
 - [OnionCompiler](src/main/onion-late/onion/compiler/OnionCompiler.on) delegates execution and timing to [PipelineRunner](src/main/onion-late/onion/compiler/pipeline/PipelineRunner.on).
 - [TypingRun](src/main/onion-late/onion/compiler/typing/TypingRun.on) processes declarations, members and bodies across all source files before checking duplicates, effects and contracts.
-- With Python 3.10+ and a JDK, run `python build.py dist` to build `target/standalone/onion-dist.zip` without sbt. The first run downloads the dependencies pinned in `project/dependencies.lock`. Use `--offline` once cached.
-- `python build.py assembly` creates a self-contained `target/standalone/onion-assembly.jar`. Run it with `java -jar target/standalone/onion-assembly.jar --help`.
-- `python build.py maven` builds and verifies binaries, source archives, Javadoc and POMs for both Maven modules under `target/standalone/maven`. The default version is `0.0.0-local`. This command does not sign or upload files.
-- `python build.py test-onion` runs the [Onion test suites](src/test/onion/tests) with the built-in [FunSuite](docs/tools/project-cli.md#named-tests-in-onion). It needs neither JUnit nor ScalaTest.
-- `python build.py test` rebuilds the compiler, runs the Onion suites including bootstrap and JDK jar compatibility checks, then packages and tests the LLM battery against a local fake service. No API key is needed. Run the existing full suite as well while tests migrate from ScalaTest.
-- Use `python build.py test-llm` for the battery alone. The old `test-java` command now runs the same core suites as `test-onion`. A successful battery run writes `target/standalone/onion-llm.jar`.
-- The build starts with a [seed compiler](bootstrap/seed/README.md) from this repository. Run `python build.py test-bootstrap` to check that the new compiler reproduces the class files for both [Onion source trees](src/main/onion/README.md) byte for byte.
+
+### Build from source
+
+You need only a JDK (17 or later). [`build.on`](build.on) is an Onion script, run by a
+[seed compiler](bootstrap/seed/README.md) from this repository. On Windows, write
+`java -jar bootstrap/seed/onion-seed.jar build.on <task>`.
+
+- `./build.on dist` builds `target/standalone/onion-dist.zip`. The first run downloads the dependencies pinned in `project/dependencies.lock`. Use `--offline` once cached.
+- `./build.on assembly` creates a self-contained `target/standalone/onion-assembly.jar`. Run it with `java -jar target/standalone/onion-assembly.jar --help`.
+- `./build.on test` runs everything: the repository's scripts, the core suites and the LLM battery against a local fake service. No API key is needed.
+- `./build.on test-onion` runs only the [core suites](src/test/onion/tests), written with the built-in [FunSuite](docs/tools/project-cli.md#named-tests-in-onion).
+- `./build.on test-llm` tests the LLM battery alone and writes `target/standalone/onion-llm.jar`.
+- `./build.on test-bootstrap` checks that the new compiler reproduces the class files for both [Onion source trees](src/main/onion/README.md) byte for byte.
+- `./build.on maven` builds and verifies binaries, source archives, Javadoc and POMs for both Maven modules under `target/standalone/maven`. The default version is `0.0.0-local`. This command does not sign or upload files.
 
 ## Tools
 
@@ -382,7 +388,7 @@ manifest, layout, cache, and test conventions.
 
 ### REPL
 
-Use `onion repl`, `onion-repl`, or `sbt repl` to start the interactive REPL. The promoted REPL supports multi-line input, persistent `resN` bindings, `:load`, `:time`, `:classpath`, `:type`, `:typed`, `:ast`, and `:bytecode`.
+Use `onion repl` or `onion-repl` to start the interactive REPL. The promoted REPL supports multi-line input, persistent `resN` bindings, `:load`, `:time`, `:classpath`, `:type`, `:typed`, `:ast`, and `:bytecode`.
 
 `onion` compiles source files into in-memory class files and execute them.  The entry point is:
 

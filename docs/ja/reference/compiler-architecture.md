@@ -27,7 +27,7 @@ Onion コンパイラは、ソースコードを JVM バイトコードに変換
 - **実装言語**: Onion。ランタイムの一部は Java で実装
 - **パーサー**: 手書きの再帰下降パーサー
 - **バイトコードライブラリ**: ASM 9.8
-- **ビルドツール**: SBT
+- **ビルド**: `build.on`。リポジトリに入っているシードコンパイラが実行する Onion スクリプト
 - **JVM ターゲット**: Java 17+
 
 ## フェーズ 1: パース
@@ -225,7 +225,7 @@ Onion コンパイラは、ソースコードを JVM バイトコードに変換
 
 **ファイル**: `src/main/onion-late/onion/tools/Repl.on`
 
-推奨される REPL エントリーポイントは `sbt repl`、`onion repl`、`onion-repl` です。
+推奨される REPL エントリーポイントは `onion repl` と `onion-repl` です。
 
 ## クラスローディング
 
@@ -285,30 +285,23 @@ Error: Type mismatch
 
 ## ビルドプロセス
 
-### SBT 設定
-
-**ファイル**: `build.sbt`
-
-- バージョン: sbt-dynver により直近の git タグから導出
-- テスト用の Scala バージョン: 3.3.7
-- メインクラス: `onion.tools.CompilerFrontend`
-- REPL タスク: `sbt repl`
-- ベンチマークタスク: `sbt bench`
+ビルドスクリプトは `build.on` です。必要なのは JDK だけで、`target/standalone` に出力します。
+タスクの一覧は[ソースからビルド](../contributing/building.md)にあります。
 
 ### セルフホスティング
 
 シード `bootstrap/seed/onion-seed.jar` が先に `src/main/onion` をコンパイルします。
 Java ランタイムのビルド後、シードはそれらのクラスを参照して `src/main/onion-late` をコンパイルします。
 新しいコンパイラで `src/main/onion` を再コンパイルします。
-`python build.py test-bootstrap` で両方のツリーの再コンパイル結果をバイト単位で比較できます。
+`./build.on test-bootstrap` で両方のツリーの再コンパイル結果をバイト単位で比較できます。
 
 ### アセンブリ
 
 スタンドアロン JAR を作成:
 
 ```bash
-sbt assembly
-# target/out/jvm/scala-3.3.7/onion/onion-<version>.jar
+./build.on assembly
+# target/standalone/onion-assembly.jar
 ```
 
 ### ディストリビューション
@@ -316,8 +309,8 @@ sbt assembly
 配布用 ZIP を作成:
 
 ```bash
-sbt dist
-# target/out/jvm/scala-3.3.7/onion/onion-dist-<version>.zip
+./build.on dist
+# target/standalone/onion-dist.zip
 #   - onion.jar
 #   - lib/ (依存関係)
 #   - bin/ (スクリプト)
@@ -326,25 +319,25 @@ sbt dist
 
 ## テスト
 
-**フレームワーク**: ScalaTest 3.2.19
+**フレームワーク**: 標準ライブラリの `onion.test.FunSuite`
 
-**場所**: `src/test/scala/onion/compiler/tools/`
+**場所**: `src/test/onion/tests/`。共通のヘルパーは `src/test/onion/src/`
 
-**基底クラス**: `AbstractShellSpec`
+**基底クラス**: `ShellSuite`
 - Onion コードを実行
 - 出力をキャプチャ
 - 結果を検証
 
 **テスト例**:
-- `HelloWorldSpec` - 基本的な出力
-- `FactorialSpec` - 再帰
-- `StringInterpolationSpec` - 文字列機能
+- `HelloWorld_test.on` - 基本的な出力
+- `Factorial_test.on` - 再帰
+- `StringInterpolation_test.on` - 文字列機能
 
 ## 開発ワークフロー
 
 1. **構文を変更**: `OnionFastParser.on` を更新
-2. **コンパイル**: `sbt package` を実行
-3. **テスト**: `sbt testFull` を実行
+2. **コンパイル**: `./build.on build` を実行
+3. **テスト**: `./build.on test` を実行
 4. **繰り返し**
 
 ## パフォーマンス特性

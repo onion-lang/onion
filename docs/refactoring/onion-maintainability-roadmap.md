@@ -3,6 +3,9 @@
 This is an execution roadmap, not a promise to perform a big-bang rewrite.
 Every phase ends in a green, independently revertible state.
 
+The commands below are current. Completed phases name files and results as they were at the
+time, when the compiler was in Scala and an earlier script made the audit.
+
 ## Phase 0: baseline, audit, and hygiene
 
 Status: complete. The baseline, audit, six handoff documents, and hygiene-only
@@ -20,9 +23,8 @@ Files:
 Verification:
 
 ```text
-sbt --server -Duser.language=en testFull
-sbt --server -Duser.language=ja testFull
-sbt --server compile
+./build.on test --language en
+./build.on test --language ja
 git diff --check
 ```
 
@@ -30,18 +32,18 @@ git diff --check
 
 Files:
 
-- Create `scripts/maintainability/audit.py`.
-- Create `scripts/maintainability/test_audit.py`.
+- Create `scripts/maintainability/audit.on`.
+- Create `scripts/maintainability/audit_test.on`.
 
-The audit reads tracked Scala and Java main sources, emits deterministic JSON
-and Markdown, and reports LOC, definition and branch proxies, package fan-in and
+The audit reads tracked Onion and Java main sources, emits deterministic JSON
+and Markdown, and reports LOC, definition and branch proxies, module fan-in and
 fan-out, recent commit count, churn, and co-change pairs.
 
 Verification:
 
 ```text
-python3 scripts/maintainability/test_audit.py
-scripts/maintainability/audit.py --output-dir target/maintainability
+./build.on test-scripts
+./scripts/maintainability/audit.on --output-dir target/maintainability
 ```
 
 ### Task 0.3: remove editor debris
@@ -55,7 +57,7 @@ Verification:
 
 ```text
 git ls-files | rg '\.un~$'
-sbt --server compile
+./build.on build
 git diff --check
 ```
 
@@ -122,10 +124,8 @@ Implementation:
 Verification:
 
 ```text
-sbt --server 'testOnly onion.compiler.parser.SyntaxHintClassifierSpec'
-sbt --server 'testOnly onion.compiler.tools.*HintSpec onion.compiler.*HintI18nSpec'
-sbt --server -Duser.language=en testFull
-sbt --server -Duser.language=ja testFull
+./build.on test --language en
+./build.on test --language ja
 git diff --check
 ```
 
@@ -175,7 +175,7 @@ Each item uses RED/GREEN/refactor and is a separate commit.
 
 ## Phase 4: rewriting pass decomposition
 
-1. Generate a call and co-change map for `Rewriting.scala`.
+1. Generate a call and co-change map for `OnionRewriting.on`.
 2. Select one transformation with a closed input/output invariant.
 3. Add characterization tests comparing full rewritten AST output.
 4. Extract one named pass without changing order.
@@ -207,7 +207,7 @@ body-rewrite flags, counters, configuration, or compiler services.
    restore it before extraction.
 3. Move only the lowering into `rewrite.AdtEnumLowering`; retain dispatch,
    subsequent rewriting, and source-file diagnostic enrichment in `Rewriting`.
-4. Run focused enum/rewriting tests and fresh English/Japanese `testFull`.
+4. Run focused enum/rewriting tests and the full English and Japanese suites.
 5. Review the diff and update boundary documentation. This move adds no
    traversal and does not modify the existing body-rewrite fast path.
 
@@ -244,21 +244,20 @@ locale runs.
 
 ## Phase 6: backend emitter boundaries
 
-1. Measure `AsmCodeGeneration` and visitor responsibilities.
+1. Measure `OnionCodeGeneration` and visitor responsibilities.
 2. Characterize bytecode through verifier and runtime behavior.
-3. Extract one emitter family behind `AsmBackend`.
+3. Extract one emitter family behind `BytecodeGenerationPhase`.
 4. Run codegen correctness, closure, bridge, control-flow, and full suites.
 5. Compare representative class dumps or byte arrays where deterministic.
 
 ## Phase 7: warnings, CI, and performance
 
-1. Fix baseline Scala, Java, and test warnings in narrow commits.
-2. Decide whether JavaCC choice warnings are removable or explicitly accepted.
-3. Align `.github/workflows/scala.yml` with fresh English and Japanese
-   `testFull` runs on the supported JDK.
+1. Fix baseline Java and test warnings in narrow commits.
+2. [x] The JavaCC choice warnings went away with JavaCC.
+3. [x] `.github/workflows/build.yml` runs the full suite in English and Japanese.
 4. Exercise the opt-in distribution journey in an appropriate workflow stage.
-5. Add the maintainability audit test to CI without checking in volatile audit
-   output.
+5. [x] CI runs the maintainability audit test without checking in volatile
+   audit output.
 6. Record before/after compile and representative compiler-profile data using
    the existing readiness protocol.
 

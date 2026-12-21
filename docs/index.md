@@ -142,8 +142,8 @@ val display: String = name ?: "unknown"  // Elvis operator for default value
 
 ## Project History
 
-Onion began in Java in 2005. Today the compiler is written in Onion and compiles its own sources.
-Parts of the runtime use Java. The tests use ScalaTest, and the compiler runs without Scala.
+Onion began in Java in 2005. Today the compiler, the tools, the tests and the build are
+written in Onion, and the compiler compiles its own sources. Part of the runtime is still Java.
 
 1. **Parsing** - The handwritten Onion parser produces an untyped AST.
 2. **Rewriting** - AST normalization and transformation

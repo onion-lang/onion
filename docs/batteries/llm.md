@@ -62,32 +62,27 @@ A project lists it in `onion.toml`:
 The Onion runtime is `provided` on purpose. `//> using dep` and `[dependencies]` put the
 whole transitive set on the classpath, so a normal dependency would load a second
 compiler (and its ASM, JLine and LSP4J), possibly at another version, next to the one
-running the script. A Java, Scala or Kotlin program that uses the battery directly
+running the script. A Java or Kotlin program that uses the battery directly
 declares `org.onion-lang:onion` itself, at the same version.
 
 ### An unreleased build
 
-To try a battery that has not been released yet, install it into your local Maven
-repository from an Onion checkout:
+To try a battery that has not been released yet, build a Maven repository from an Onion
+checkout:
 
 ```bash
-sbt llm/publishM2
+./build.on maven --version 0.135.0-local
 ```
 
-The version is the Onion build's version (`sbt "print llm/version"`); on a release tag
-that is the release, for example `0.135.0`. From a working tree sbt-dynver adds a commit
-and date suffix, so pin something easier to type when you install for local use:
+This also runs the battery's tests. The repository is `target/standalone/maven` in the
+checkout, and holds only the version you name.
 
-```bash
-sbt 'set llm / version := "0.135.0-local"' llm/publishM2
-```
-
-Then name the local repository next to the dependency, with `//> using repository` in a
-script or `[[repositories]]` in `onion.toml`:
+Then name that repository next to the dependency, as an absolute `file:` URL. Use
+`//> using repository` in a script or `[[repositories]]` in `onion.toml`:
 
 ```onion
 //> using dep "org.onion-lang:onion-llm:0.135.0-local"
-//> using repository "file:///C:/Users/you/.m2/repository"
+//> using repository "file:///home/you/onion/target/standalone/maven"
 ```
 
 ```toml
@@ -95,8 +90,10 @@ script or `[[repositories]]` in `onion.toml`:
 "org.onion-lang:onion-llm" = "0.135.0-local"
 
 [[repositories]]
-url = "file:///C:/Users/you/.m2/repository"
+url = "file:///home/you/onion/target/standalone/maven"
 ```
+
+On Windows the URL looks like `file:///C:/Users/you/onion/target/standalone/maven`.
 
 `onion.jar` itself does not change: the battery and the SDK are only on the classpath of
 the scripts and projects that ask for them.
@@ -253,14 +250,11 @@ then a text block, and a `stop_reason`. For a refusal, `content` is empty,
 
 ## Building the battery
 
-The battery is the sbt subproject `llm` (`batteries/llm`). The root project neither
-aggregates it nor depends on it, so `sbt test`, `sbt assembly` and `sbt dist` are
-unchanged. Work on it by name:
+The battery lives in `batteries/llm`. It is never part of `onion.jar`. One task builds and
+tests it:
 
 ```bash
-python build.py test-llm          # Java API and Onion-script tests against a local fake API
-sbt llm/package       # target/out/jvm/u/onion-llm/onion-llm-<version>.jar
-sbt llm/publishM2     # install into ~/.m2/repository
+./build.on test-llm   # writes target/standalone/onion-llm.jar
 ```
 
 The tests never reach the network. They point the client at a local

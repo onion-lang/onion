@@ -27,7 +27,7 @@ Source Code (.on files)
 - **Implementation**: Onion, with Java for parts of the runtime
 - **Parser**: handwritten recursive descent
 - **Bytecode Library**: ASM 9.8
-- **Build Tool**: SBT
+- **Build**: `build.on`, an Onion script that the checked-in seed compiler runs
 - **JVM Target**: Java 17+
 
 ## Phase 1: Parsing
@@ -223,7 +223,7 @@ Command-line interface for `onionc`:
 
 **File**: `src/main/onion-late/onion/tools/Repl.on`
 
-The promoted REPL entry points are `sbt repl`, `onion repl`, and `onion-repl`.
+The promoted REPL entry points are `onion repl` and `onion-repl`.
 
 ## Class Loading
 
@@ -283,22 +283,15 @@ Type resolution:
 
 ## Build Process
 
-### SBT Configuration
-
-**File**: `build.sbt`
-
-- Version: derived from the latest git tag via sbt-dynver
-- Scala version for the test suite: 3.3.7
-- Main class: `onion.tools.CompilerFrontend`
-- REPL task: `sbt repl`
-- Benchmark task: `sbt bench`
+The build script is `build.on`. It needs only a JDK and writes to `target/standalone`.
+[Building from Source](../contributing/building.md) lists its tasks.
 
 ### Self-hosting
 
 The seed in `bootstrap/seed/onion-seed.jar` compiles `src/main/onion` first.
 After Java builds the runtime, the seed compiles
 `src/main/onion-late` against the resulting classes. The new compiler recompiles
-`src/main/onion`. Run `python build.py test-bootstrap` to check that the
+`src/main/onion`. Run `./build.on test-bootstrap` to check that the
 compiler reproduces both trees' class files byte for byte.
 
 ### Assembly
@@ -306,8 +299,8 @@ compiler reproduces both trees' class files byte for byte.
 Creates standalone JAR:
 
 ```bash
-sbt assembly
-# target/out/jvm/scala-3.3.7/onion/onion-<version>.jar
+./build.on assembly
+# target/standalone/onion-assembly.jar
 ```
 
 ### Distribution
@@ -315,8 +308,8 @@ sbt assembly
 Creates distribution ZIP:
 
 ```bash
-sbt dist
-# target/out/jvm/scala-3.3.7/onion/onion-dist-<version>.zip
+./build.on dist
+# target/standalone/onion-dist.zip
 #   - onion.jar
 #   - lib/ (dependencies)
 #   - bin/ (scripts)
@@ -325,25 +318,25 @@ sbt dist
 
 ## Testing
 
-**Framework**: ScalaTest 3.2.19
+**Framework**: `onion.test.FunSuite`, part of the standard library
 
-**Location**: `src/test/scala/onion/compiler/tools/`
+**Location**: `src/test/onion/tests/`, with shared helpers in `src/test/onion/src/`
 
-**Base Class**: `AbstractShellSpec`
+**Base Class**: `ShellSuite`
 - Runs Onion code
 - Captures output
 - Verifies results
 
 **Example Tests**:
-- `HelloWorldSpec` - Basic output
-- `FactorialSpec` - Recursion
-- `StringInterpolationSpec` - String features
+- `HelloWorld_test.on` - Basic output
+- `Factorial_test.on` - Recursion
+- `StringInterpolation_test.on` - String features
 
 ## Development Workflow
 
 1. **Change the syntax**: Update `OnionFastParser.on`.
-2. **Compile**: Run `sbt package`
-3. **Test**: Run `sbt testFull`.
+2. **Compile**: Run `./build.on build`.
+3. **Test**: Run `./build.on test`.
 4. **Iterate**: Repeat
 
 ## Performance Characteristics

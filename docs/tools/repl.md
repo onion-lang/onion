@@ -7,12 +7,11 @@ The Onion REPL is implemented by `onion.tools.Repl` and is the primary interacti
 Use any of the following entry points:
 
 ```bash
-# Development
-sbt repl
-
-# From a distribution or local bin/
 onion repl
 onion-repl
+
+# From a source checkout, after ./build.on build
+target/standalone/dist/bin/onion repl
 ```
 
 ## Core Features

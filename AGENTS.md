@@ -6,30 +6,30 @@
 - `src/main/java/onion/` provides runtime support (`IO`, `FunctionN`, collections helpers).
 - `src/main/onion-late/onion/compiler/parser/OnionFastParser.on` is the parser; `docs/grammar.txt` sketches the grammar.
 - `src/main/resources/` contains compiler resources (default static imports, messages).
-- `src/test/scala/` contains remaining ScalaTest suites; `src/test/run/` has sample programs used by tests.
+- `src/test/onion/tests/` contains the test suites and `src/test/onion/src/` their helpers; `src/test/run/` has sample programs used by tests.
+- `build.on` is the build, an Onion script run by `bootstrap/seed/onion-seed.jar`.
 - `run/` hosts manual examples, `docs/` holds language/reference docs, `bin/` ships CLI scripts.
 
 ## Build, Test, and Development Commands
-- `sbt compile` builds the early Onion and Java sources.
-- `sbt package` builds both Onion source trees using `bootstrap/seed/onion-seed.jar` and the new compiler.
-- `python build.py test-bootstrap` checks byte-for-byte recompilation of both Onion trees.
-- `sbt test` is incremental under sbt 2 (it runs `testQuick`); `sbt testFull` runs every suite (see CLAUDE.md, "Running the suite").
-- `sbt 'testOnly <SuiteName>'` runs a single spec (e.g., `GenericsInterfaceBridgeSpec`).
-- `sbt repl` starts the Onion REPL; `sbt 'runScript path/to/app.on [args]'` runs a script.
-- `bin/onionc` compiles to class files; `bin/onion` compiles and runs in-memory.
-- `sbt dist` produces a distribution ZIP under `target/`.
+The build needs only a JDK (17 or later). On Windows, write `java -jar bootstrap/seed/onion-seed.jar build.on <task>`.
+- `./build.on build` builds the compiler into `target/standalone/dist`.
+- `./build.on test --language en` runs every suite; repeat with `ja`.
+- `./build.on test-bootstrap` checks byte-for-byte recompilation of both Onion trees.
+- `./build.on dist` produces `target/standalone/onion-dist.zip`; `./build.on assembly` a single executable jar.
+- To run one suite in about two seconds, see CLAUDE.md, "Running one suite".
+- In `target/standalone/dist/bin`: `onionc` compiles to class files, `onion app.on` compiles and runs in memory, `onion repl` starts the REPL.
 
 ## Coding Style & Naming Conventions
 - Keep the compiler and tools in Onion, with two-space indentation. Both source trees must compile with the seed.
-- Scala tests use Scala 3 indentation style (2 spaces, no tabs, minimal braces); match surrounding style.
 - Java files use 4-space indentation and standard brace placement.
 - Types/classes use UpperCamelCase; methods/values use lowerCamelCase.
-- Test suites end with `Spec` (e.g., `HelloWorldSpec.scala`).
+- Suite classes end with `Spec` and their files with `_test.on` (e.g., `HelloWorldSpec` in `HelloWorld_test.on`).
 
 ## Testing Guidelines
-- Write new tests in Onion with `onion.test.FunSuite` under `src/test/onion/tests`. Run `python build.py test` for the core and LLM suites.
+- Write new tests in Onion with `onion.test.FunSuite` under `src/test/onion/tests`. `ShellSuite` runs programs; `CompilerSuite` checks diagnostics.
+- All suites share one JVM. Restore any system property, stream or default locale a test changes.
 - Add regression tests for compiler behavior and update `run/` samples when syntax changes.
-- Prefer targeted suites for quick checks, then run `sbt testFull` before submitting.
+- Prefer targeted suites for quick checks, then run `./build.on test` before submitting.
 
 ## Commit & Pull Request Guidelines
 - Commit messages are short, imperative summaries (e.g., “Add …”, “Fix …”, “Refactor …”); phase tags appear occasionally.

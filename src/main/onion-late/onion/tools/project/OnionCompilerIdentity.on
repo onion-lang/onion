@@ -26,7 +26,7 @@ import {
  *
  *   - a jar contributes a SHA-256 of its bytes, cached under the user cache directory and keyed
  *     by the jar's path, size and modification time, so a build does not hash ~30 MB each time;
- *   - a directory of classes (running from sbt) contributes each file's relative path, size and
+ *   - a directory of classes (a compiler run before it is packaged) contributes each file's relative path, size and
  *     modification time.
  *
  * Anything that cannot be read contributes nothing rather than failing the build.

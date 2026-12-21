@@ -86,7 +86,7 @@ public:
     CompileScenarioCatalog::of(repoRoot, runtime, timeoutMillis)
 }
 
-/** The scenarios `sbt benchmark` runs, in report order. */
+/** The scenarios `BenchmarkRunner` runs, in report order. */
 final class CompileScenarioCatalog {
   static def one(path: String): List[String] {
     val list = new ArrayList[String]()

@@ -1,0 +1,90 @@
+import {
+  java.io.File
+  java.nio.file.Files as JFiles
+  onion.test.FunSuite
+}
+
+class MaintainabilityAuditSpec extends FunSuite {
+  static val APP: String = """module example
+
+import {
+  java.util.List
+  example.b.Helper as H
+}
+
+def choose(flag: Boolean): Int = if flag { 1 } else { 2 }
+"""
+
+  var repo: String = ""
+
+  static def deleteTree(file: File): void {
+    val children: File[]? = file.listFiles()
+    if children != null { foreach child in children { deleteTree(child) } }
+    file.delete()
+  }
+
+  def write(path: String, text: String): void {
+    val file = new File(repo, path)
+    file.getParentFile().mkdirs()
+    Files::writeText(file, text)
+  }
+
+  def commit(message: String): void {
+    Proc::runIn(repo, "git", "add", "-f", "src", "target")
+    Proc::runIn(repo, "git", "-c", "user.name=Audit Test", "-c", "user.email=audit@example.invalid",
+      "-c", "commit.gpgsign=false", "commit", "-qm", message)
+  }
+
+public:
+  override def beforeEach(): void {
+    repo = JFiles::createTempDirectory("onion-audit-").toFile().getCanonicalPath()
+  }
+
+  override def afterEach(): void { deleteTree(new File(repo)) }
+
+  def this {
+    test("reports tracked sources deterministically without machine-local data") {
+      Proc::runIn(repo, "git", "init", "-q")
+      write("src/main/onion-late/example/App.on", APP)
+      write("src/main/onion/example/b/Helper.on", "module example.b\n\nfinal class Helper {}\n")
+      write("src/main/java/example/c/Legacy.java", "package example.c;\n\nimport example.b.Helper;\n\nclass Legacy {}\n")
+      write("target/generated/Generated.on", "module generated\n\nclass Generated {}\n")
+      commit("initial")
+      write("src/main/onion-late/example/App.on", APP + "\nclass Added {}\n")
+      commit("change App")
+
+      // Relative, so this also checks that it lands in the audited repository.
+      new Audit(new File(repo)).write("out", 20)
+      val firstJson = Files::readText(repo + "/out/audit.json")
+      val firstMarkdown = Files::readText(repo + "/out/audit.md")
+      val report = Json::value(firstJson)
+
+      assertEquals(report["schema_version"].asInt(), 1)
+      assertEquals(report["history"]["max_commits"].asInt(), 20)
+      assertEquals(report["history"]["commits_scanned"].asInt(), 2)
+      val paths = ["src/main/java/example/c/Legacy.java", "src/main/onion-late/example/App.on",
+        "src/main/onion/example/b/Helper.on"]
+      assertEquals(report["files"].size(), paths.size)
+      foreach i in 0..<paths.size { assertEquals(report["files"][i]["path"].asString(), paths[i]) }
+
+      val app = report["files"][1]
+      assertEquals(app["package"].asString(), "example")
+      assertEquals(app["commit_count"].asInt(), 2)
+      assertEquals(app["definitions"].asInt(), 2)
+      assertEquals(app["branches"].asInt(), 1)
+      assertEquals(app["fan_out"].asInt(), 1)
+      assertEquals(report["files"][2]["fan_in"].asInt(), 2)
+
+      assert(!firstJson.contains(repo), "the report names the checkout directory")
+      assert(!firstJson.contains("generated/Generated.on"), "the report lists a generated file")
+      assert(!firstMarkdown.contains("generated/Generated.on"), "the report lists a generated file")
+      assert(firstMarkdown.contains("| Path | LOC | Definitions | Branches | Fan-in | Fan-out | Commits | Churn |"))
+
+      new Audit(new File(repo)).write("out", 20)
+      assertEquals(Files::readText(repo + "/out/audit.json"), firstJson)
+      assertEquals(Files::readText(repo + "/out/audit.md"), firstMarkdown)
+    }
+  }
+}
+
+new MaintainabilityAuditSpec().run()

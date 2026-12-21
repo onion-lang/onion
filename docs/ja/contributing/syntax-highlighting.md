@@ -1,101 +1,79 @@
 # シンタックスハイライト
 
-Onion は自分の字句面を 3 箇所に書いています。正本はそのうち 1 つだけです。
+Onion のコードに色を付けるハイライタは2つあります。どちらもコンパイラのパーサーに従います。
 
-| 位置づけ | ファイル | 利用者 |
+| 対象 | ファイル | キーワードの出どころ |
 |---|---|---|
 | **正本** | `TokenKinds.on` と `OnionFastParser.on` | コンパイラ |
-| TextMate 文法 | `vscode-onion/syntaxes/onion.tmLanguage.json` | VS Code とその他の TextMate 系 |
-| Pygments lexer | `tools/pygments-onion/` | このドキュメントサイト |
+| このドキュメントサイト | `tools/site/src/Highlighter.on` | ハードキーワードとリテラルはコンパイラ自身の字句解析器、ソフトキーワードは手書きの一覧 |
+| VS Code などのエディタ向けの TextMate 文法 | `vscode-onion/syntaxes/onion.tmLanguage.json` | 手書きの一覧 |
 
-## ハイライタが 2 つある理由
+- **ハードキーワード**は、`class` のように、スキャナーが常にキーワードとして読む語です。
+- **ソフトキーワード**は、`tool` や `shape` のように、特定の位置でだけキーワードになる語です。
+  ほかの位置では普通の名前です。
 
-docs サイトは MkDocs で生成しており、ハイライトは Pygments が担当します。Pygments は
-TextMate 文法を読めず、Material for MkDocs にも「静的生成のまま TextMate 文法を使う」
-公式の経路がありません。そのため同じ字句面を、2 つの言語で、2 つの利用者向けに書いています。
+## キーワードを追加する
 
-これはドリフトの温床であり、実際に起きていました。Pygments lexer を用意する前、TextMate
-文法のカバレッジはおよそ 70% まで腐っていました。`trait`、`instance`、そしてソフトキーワード
-（`tool`、`requires`、`shape`、`law`、`example`、`from`、`derive`）が全滅、加えてスキーム付き
-生文字列（`re"…"`、`file"…"`、`http"…"`）、`|>` パイプライン演算子、バッククォート識別子も
-未対応でした。**言語の一番特徴的な部分だけが色の付いていない状態**で、しかも何も落ちませんでした。
+1. ハードキーワードは `TokenKinds.on` に、ソフトキーワードは `OnionFastParser.on` に追加します。
+2. `vscode-onion/syntaxes/onion.tmLanguage.json` に追加します。
+3. ソフトキーワードは `tools/site/src/Highlighter.on` の `isSoftKeyword` にも追加します。
+4. ビルドしてから、`SyntaxHighlightingDrift_test.on` を[実行](building.md#one-suite)します。
 
-## ドリフトガード
+ソフトキーワードには、パーサーが受理する位置でだけ色を付けます。`val shape = 1` には色を付けません。
+TextMate 文法では `\btool\b(?=\s+[a-zA-Z_]\w*\s*\()` のような先読みを使います。
 
-`src/test/onion/tests/SyntaxHighlightingDrift_test.on` が、キーワード集合を
-パーサから機械的に導出して、両方のハイライタをそれに従わせます。
+TextMate 文法では、キーワードのルールを接頭辞付き文字列のルールより前に置きます。コンパイラは
+`return"x"` を `return` の呼び出しではなく、キーワードと文字列として読みます。
 
-- **ハードキーワード**は `TokenKinds.on` のうち 1 語からなるトークン
-- **ソフトキーワード**は `OnionFastParser.on` が識別子の綴りと比べる名前
-  （`image(1) == "conforms"` など）
+サイトはシードに入っている字句解析器を使います。新しいハードキーワードに色が付くのは、次に
+`./build.on update-seed` を実行した後です。
 
-検査は両方向です。順方向はパーサに足してハイライタに足し忘れたキーワードを、逆方向は
-パーサから消したのにハイライタに残った腐った項目を捕まえます。さらに、抽出そのものが
-言語の差別化要素を今も見つけられているかも検査するので、パーサを再編しても
-ガードが素通りすることはありません。
+## ずれを検出するテスト
 
-## キーワードを足すとき
+`src/test/onion/tests/SyntaxHighlightingDrift_test.on` は、パーサーからキーワードを読み取ります。
+次の場合に失敗します。
 
-1. `TokenKinds.on`（ハード）またはパーサ（ソフト）に足す。
-2. `python build.py test-onion` を走らせる。`SyntaxHighlightingDrift_test.on` がキーワード名つきで落ちる。
-3. `vscode-onion/syntaxes/onion.tmLanguage.json` と
-   `tools/pygments-onion/onion_pygments/lexer.py` に足す。
+- TextMate 文法にキーワードが足りない、またはパーサーから消えたキーワードが残っている
+- TextMate 文法に生文字列、`|>`、バッククォート付きの名前のルールがない
+- サイトにソフトキーワードが足りない
 
-**ソフト**キーワードの場合は、パーサの先読みが受理する唯一の形にルールを固定してください。
-ソフトキーワードはそれ以外の位置では普通の識別子なので、`val shape = 1` は無色のままで
-なければいけません。既存のルールは `\btool\b(?=\s+[a-zA-Z_]\w*\s*\()` のような先読みで
-これを実現しています。
-
-キーワードのルールは、両ハイライタで意図的にスキームリテラルより先に置いています。
-コンパイラのスキャナーはスキームトークンになりかけたキーワード接頭辞を押し戻すので、
-`return"x"` は `return` の呼び出しではなく「キーワード＋文字列」になります。キーワードを
-先に照合することでこの挙動を再現しています。
-
-## ローカルでの docs ビルド
+## ドキュメントをビルドする
 
 ```bash
-pip install mkdocs-material mkdocs-glightbox ./tools/pygments-onion
-mkdocs serve
+java -cp bootstrap/seed/onion-seed.jar onion.tools.CompilerFrontend -d target/site-tool tools/site/src/*.on
+java -cp bootstrap/seed/onion-seed.jar:target/site-tool onion.site.Main build
 ```
 
-`./tools/pygments-onion` のインストールは省略できません。入れないと Pygments に `onion`
-lexer が存在せず、すべての ` ```onion ` フェンスが素のテキストとして描画されます。しかも
-**mkdocs は何も警告しません**——ページが見た目だけおかしくなります。
-
-## フェンスの検査
-
-キーワード以外の字句形式が抜けていても、キーワードの穴としては現れません。Pygments の
-`Error` トークンとして現れ、それは無装飾のテキストとして描画されるだけでビルドは成功します。
-そこでフェンスを直接 lex します。
+サイトは `site/` に出力されます。プレビューには JDK 18 以降の Web サーバーを使います。
 
 ```bash
-python tools/pygments-onion/check_docs.py docs README.md
+jwebserver -d "$PWD/site"
 ```
 
-これは `.github/workflows/docs.yml` のデプロイ前と、プルリクエストで実行されます。
-シェバンの抜けはこれで見つかりました——5 ページ 7 ブロックが、`#!/usr/bin/env onion` の
-`#` に対して静かにエラートークンを出していました。
+次の問題が見つかると、ビルドはファイル名を表示して失敗します。
 
-## GitHub について
+- リンク切れ
+- `docs/site.json` のナビゲーションに載っていないページ
+- コンパイラの字句解析器が読めない `onion` コードブロック
+- 言語名が不明なコードブロック
 
-` ```onion ` フェンスは **github.com では色が付きません**。そしてこれはこのリポジトリ側からは
-直せません。GitHub はフェンスの情報文字列を
-[github-linguist](https://github.com/github-linguist/linguist) の言語リストと照合しており、
-そこに言語を追加するには、その拡張子のファイルが複数のリポジトリにまたがって 2000 件以上
-インデックスされている必要があります。Onion はまるで届きません。`.gitattributes` の
-`linguist-language` も助けになりません——あれは*ファイル*の分類を変えるもので、Markdown 内の
-フェンスのハイライトには効かないからです。
+`./build.on test-scripts` と `.github/workflows/docs.yml` も同じ検査を実行します。
 
-`.gitattributes` で得られるのは `.on` ファイル自体の色で、これは `run/` 配下のサンプル
-プログラムにとって意味があります。表示上は Scala に写像し、リポジトリの言語統計からは外しています。
+## GitHub
+
+github.com では `onion` コードブロックに色が付きません。このリポジトリからは変えられません。
+GitHub が色を付けるのは [github-linguist](https://github.com/github-linguist/linguist) にある
+言語だけです。登録には、多くのリポジトリにまたがる2000件以上のファイルが必要です。
+
+`.on` ファイルには色が付きます。`.gitattributes` で、構文が近い Scala として表示するよう GitHub に
+指定しています。言語統計からは除外しています。
 
 ```
 *.on linguist-language=Scala linguist-detectable=false
 ```
 
-共通する構文——`def`、`val`、`var`、`class`、`extends`、`case`、`enum`、文字列、コメント、数値、
-そして Scala に文字列補間があるおかげで `re"…"` まで——は正しく色が付きます。`conforms`、
-`foreach`、`select`、`tool` といった Onion 固有のキーワードは付きません。これが他言語の文法を
-借りることの正直な代償であり、フェンスのタグを付け替えずに `onion` のまま残している理由でもあります。
-`DocExamplesCompileSpec` と readiness の抽出器はどちらもこのタグで Onion コードを見つけているので、
-付け替えるとコンパイル検査が黙って止まります。
+`def`、`val`、`class` など共通の語には正しく色が付きます。`conforms`、`foreach`、`select` など
+Onion だけの語には付きません。
+
+コードブロックのタグは `onion` のままにしてください。ドキュメントのコード例をコンパイルするテストは、
+このタグで例を探します。

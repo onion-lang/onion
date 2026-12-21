@@ -1,0 +1,162 @@
+module onion.tools
+
+import {
+  java.nio.charset.StandardCharsets
+  java.nio.file.AtomicMoveNotSupportedException
+  java.nio.file.CopyOption
+  java.nio.file.Files
+  java.nio.file.Path
+  java.nio.file.Paths
+  java.nio.file.StandardCopyOption
+  java.security.MessageDigest
+  java.util.ArrayList
+  java.util.Collections
+  java.util.List
+  java.util.Locale
+}
+
+/**
+ * The on-disk cache of the classpaths that scripts' `//> using` directives resolve to, and
+ * where Onion keeps its caches. One file per directive set, named by a hash of it: a format
+ * line, then one jar per line. Resolving is not here: it needs the project's resolver.
+ */
+final class ScriptClasspathCache {
+public:
+  /** Bumped when the cache file's format or the key's inputs change. */
+  static def format(): String = "onion-script-classpath-v1"
+
+  /**
+   * SHA-256 over the format tag, the dependencies sorted by coordinate (declaration order does
+   * not change what resolves) and the repositories in declaration order (which does: it is
+   * precedence).
+   */
+  static def key(dependencies: List[String], repositories: List[String]): String {
+    val sorted: List[String] = new ArrayList[String](dependencies)
+    Collections::sort(sorted)
+    val text = new StringBuilder()
+    text.append(format()).append("\ndeps")
+    foreach dependency: String in sorted { text.append("\n").append(dependency) }
+    text.append("\nrepositories")
+    foreach repository: String in repositories { text.append("\n").append(repository) }
+    val digest = MessageDigest::getInstance("SHA-256").digest(text.toString().getBytes(StandardCharsets::UTF_8))
+    val hex = new StringBuilder()
+    foreach b: Byte in digest { hex.append(String::format("%02x", (b & 0xff) as Object)) }
+    return hex.toString()
+  }
+
+  /** The cache file for `key` below the cache directory `root`. */
+  static def file(root: Path, key: String): Path = root.resolve("script-deps").resolve(key + ".classpath")
+
+  /** The cached jars, when the file is well-formed and every jar is still there; else null. */
+  static def read(file: Path): List[String]? {
+    try {
+      if !Files::isRegularFile(file) { return null }
+      val lines = Files::readAllLines(file, StandardCharsets::UTF_8)
+      if lines.size() < 2 || lines[0] != format() { return null }
+      val jars: List[String] = new ArrayList[String](lines.subList(1, lines.size()))
+      foreach jar: String in jars {
+        if jar.isEmpty() || !Files::isRegularFile(Paths::get(jar)) { return null }
+      }
+      return jars
+    } catch error: Exception {
+      return null
+    }
+  }
+
+  /** Written to a temporary file and moved into place, so a reader never sees half a file. */
+  static def write(file: Path, jars: List[String]): void {
+    try {
+      val parent = file.getParent()
+      Files::createDirectories(parent)
+      val temp = Files::createTempFile(parent, file.getFileName().toString(), ".tmp")
+      try {
+        val lines: List[String] = new ArrayList[String]()
+        lines.add(format())
+        lines.addAll(jars)
+        Files::write(temp, lines, StandardCharsets::UTF_8)
+        try {
+          val atomic = new CopyOption[2]
+          atomic[0] = StandardCopyOption::ATOMIC_MOVE
+          atomic[1] = StandardCopyOption::REPLACE_EXISTING
+          Files::move(temp, file, atomic)
+        } catch unsupported: AtomicMoveNotSupportedException {
+          val replace = new CopyOption[1]
+          replace[0] = StandardCopyOption::REPLACE_EXISTING
+          Files::move(temp, file, replace)
+        }
+      } finally {
+        Files::deleteIfExists(temp)
+      }
+    } catch error: Exception {
+    }
+  }
+
+  /**
+   * Where Onion keeps caches: `-Donion.cache.dir`, else `$ONION_CACHE_DIR`, else the
+   * platform's user cache directory (`%LOCALAPPDATA%\onion\cache` on Windows,
+   * `~/Library/Caches/onion` on macOS, `$XDG_CACHE_HOME/onion` or `~/.cache/onion` elsewhere).
+   * Null when none can be determined.
+   */
+  static def directory(): Path? {
+    try {
+      val home = nonEmpty(System::getProperty("user.home"))
+      val os = System::getProperty("os.name", "").toLowerCase(Locale::ROOT)
+      var explicit = nonEmpty(System::getProperty("onion.cache.dir"))
+      if explicit == null { explicit = nonEmpty(System::getenv("ONION_CACHE_DIR")) }
+      if explicit != null { return Paths::get(explicit as String).toAbsolutePath() }
+      if os.contains("win") {
+        val local = nonEmpty(System::getenv("LOCALAPPDATA"))
+        if local != null { return path3(local as String, "onion", "cache") }
+        if home != null { return path5(home as String, "AppData", "Local", "onion", "cache") }
+        return null
+      }
+      if os.contains("mac") {
+        if home != null { return path4(home as String, "Library", "Caches", "onion") }
+        return null
+      }
+      val xdg = nonEmpty(System::getenv("XDG_CACHE_HOME"))
+      if xdg != null { return path2(xdg as String, "onion") }
+      if home != null { return path3(home as String, ".cache", "onion") }
+      return null
+    } catch error: Exception {
+      return null
+    }
+  }
+
+private:
+  static def nonEmpty(value: String?): String? {
+    if value == null { return null }
+    val trimmed = (value as String).trim()
+    return if trimmed.isEmpty() { null } else { trimmed }
+  }
+
+  static def path2(first: String, a: String): Path {
+    val more = new String[1]
+    more[0] = a
+    return Paths::get(first, more)
+  }
+
+  static def path3(first: String, a: String, b: String): Path {
+    val more = new String[2]
+    more[0] = a
+    more[1] = b
+    return Paths::get(first, more)
+  }
+
+  static def path4(first: String, a: String, b: String, c: String): Path {
+    val more = new String[3]
+    more[0] = a
+    more[1] = b
+    more[2] = c
+    return Paths::get(first, more)
+  }
+
+  static def path5(first: String, a: String, b: String, c: String, d: String): Path {
+    val more = new String[4]
+    more[0] = a
+    more[1] = b
+    more[2] = c
+    more[3] = d
+    return Paths::get(first, more)
+  }
+}

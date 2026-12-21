@@ -2,6 +2,7 @@ package onion.tools
 
 import scala.util.boundary
 import scala.util.boundary.break
+import scala.jdk.CollectionConverters.*
 
 import onion.tools.project.{Dependency, DependencyVersion, ProjectManifest}
 
@@ -43,55 +44,40 @@ object ScriptDirectives {
     def render(file: String): String = s"$file:$line:$column: error: $message"
   }
 
-  private val DependencyKeys = Set("dep", "deps")
-  private val RepositoryKeys = Set("repository", "repositories")
-
-  /** A `//> using` line anywhere: what the after-the-leading-block check looks for. */
-  private val UsingLine = raw"""^[ \t]*//>[ \t]*using\b.*$$""".r
-
   /** A `using dep` value with the 1-based position it was written at. */
   private final case class Declared(dependency: Dependency, line: Int, column: Int)
 
   /**
    * One file's directives, every check applied except the one between declarations (two
    * versions of a module), which [[parse]] and [[parseAll]] apply over their own scope.
+   * Where directives may stand and how a line splits is [[ScriptDirectiveScanner]]'s (in
+   * Onion); what a value means is checked here, in file order, before the scanner's problem.
    */
   private def scan(text: String): Either[DirectiveError, (Seq[Declared], Seq[String])] = boundary {
-    val lines = splitLines(text)
-    val (leading, firstCodeLine) = leadingBlock(lines)
+    val scanned = ScriptDirectiveScanner.scan(text)
     val dependencies = scala.collection.mutable.ArrayBuffer[Declared]()
     val repositories = scala.collection.mutable.ArrayBuffer[String]()
 
-    for ((lineIndex, column) <- leading) {
-      parseDirective(lines(lineIndex), lineIndex + 1, column) match {
-        case Left(error) => break(Left(error))
-        case Right((key, values)) =>
-          if (DependencyKeys.contains(key)) {
-            for ((value, valueColumn) <- values) {
-              parseDependency(value) match {
-                case Left(message) => break(Left(DirectiveError(lineIndex + 1, valueColumn, message)))
-                case Right(dependency) => dependencies += Declared(dependency, lineIndex + 1, valueColumn)
-              }
-            }
-          } else {
-            for ((value, valueColumn) <- values) {
-              if (!ProjectManifest.validRepository(value))
-                break(Left(DirectiveError(lineIndex + 1, valueColumn,
-                  s"Invalid repository URL: $value (expected an absolute http, https or file URL)")))
-              if (!repositories.contains(value)) repositories += value
-            }
+    scanned.directives.forEach { directive =>
+      val line = directive.line
+      directive.values.forEach { value =>
+        if (ScriptDirectiveScanner.dependencyKey(directive.key)) {
+          parseDependency(value.text) match {
+            case Left(message) => break(Left(DirectiveError(line, value.column, message)))
+            case Right(dependency) => dependencies += Declared(dependency, line, value.column)
           }
+        } else {
+          if (!ProjectManifest.validRepository(value.text))
+            break(Left(DirectiveError(line, value.column,
+              s"Invalid repository URL: ${value.text} (expected an absolute http, https or file URL)")))
+          if (!repositories.contains(value.text)) repositories += value.text
+        }
       }
     }
 
-    firstCodeLine.foreach { start =>
-      (start until lines.length).find(i => UsingLine.matches(lines(i))).foreach { i =>
-        break(Left(DirectiveError(i + 1, lines(i).indexOf("//>") + 1,
-          "`//> using` directives must come before any code, in the comment block at the top of the script")))
-      }
-    }
-
-    Right((dependencies.toSeq, repositories.toSeq))
+    val problem = scanned.problem
+    if (problem != null) Left(DirectiveError(problem.line, problem.column, problem.message))
+    else Right((dependencies.toSeq, repositories.toSeq))
   }
 
   def parse(text: String): Either[DirectiveError, Directives] =
@@ -143,7 +129,7 @@ object ScriptDirectives {
    * failure, or directives that a project does not use).
    */
   def directiveLines(text: String): Seq[Int] =
-    leadingBlock(splitLines(text))._1.map(_._1 + 1)
+    ScriptDirectiveScanner.directiveLines(text).asScala.map(_.intValue).toSeq
 
   private def declaredTwice(previous: Dependency, dependency: Dependency): String =
     s"${dependency.group}:${dependency.artifact} is declared twice, at ${previous.version} and ${dependency.version}"
@@ -167,102 +153,6 @@ object ScriptDirectives {
   /** Each module once, in first-declaration order (callers have ruled out conflicts). */
   private def distinctModules(declared: Seq[Declared]): Seq[Dependency] =
     declared.map(_.dependency).distinctBy(d => (d.group, d.artifact))
-
-  private def splitLines(text: String): IndexedSeq[String] =
-    text.stripPrefix("﻿").split("\r\n|\r|\n", -1).toIndexedSeq
-
-  /**
-   * The `//>` lines of the leading comment block, as (line index, column of `//>`), and the
-   * index of the first line holding code (None when the file is all comments).
-   */
-  private def leadingBlock(lines: IndexedSeq[String]): (Seq[(Int, Int)], Option[Int]) = {
-    val directives = scala.collection.mutable.ArrayBuffer[(Int, Int)]()
-    var inBlockComment = false
-    var i = 0
-    while (i < lines.length) {
-      val line = lines(i)
-      if (i == 0 && line.startsWith("#!")) {
-        i += 1
-      } else {
-        // Walk the line: it may hold the end of a block comment, several comments, or code.
-        var pos = 0
-        while (pos < line.length) {
-          if (inBlockComment) {
-            val end = line.indexOf("*/", pos)
-            if (end < 0) pos = line.length
-            else { inBlockComment = false; pos = end + 2 }
-          } else {
-            val c = line.charAt(pos)
-            if (c == ' ' || c == '\t' || c == '\f') pos += 1
-            else if (line.startsWith("//>", pos)) {
-              directives += ((i, pos + 1))
-              pos = line.length
-            } else if (line.startsWith("//", pos)) pos = line.length
-            else if (line.startsWith("/*", pos)) { inBlockComment = true; pos += 2 }
-            else return (directives.toSeq, Some(i))
-          }
-        }
-        i += 1
-      }
-    }
-    (directives.toSeq, None)
-  }
-
-  /** `//> using <key> <value>...` into the key and its values, each with a 1-based column. */
-  private def parseDirective(line: String, lineNumber: Int, column: Int): Either[DirectiveError, (String, Seq[(String, Int)])] = {
-    val start = column - 1 + 3 // past `//>`
-    tokenize(line, start) match {
-      case Left((message, at)) => Left(DirectiveError(lineNumber, at + 1, message))
-      case Right(tokens) =>
-        val malformed = DirectiveError(lineNumber, column,
-          "Malformed directive; expected `//> using dep \"group:artifact:version\"` or `//> using repository \"url\"`")
-        tokens.toList match {
-          case Nil => Left(malformed)
-          case (word, at) :: _ if word != "using" =>
-            Left(DirectiveError(lineNumber, at + 1, s"Unknown directive `$word`; only `//> using ...` is supported"))
-          case _ :: Nil => Left(malformed)
-          case _ :: (key, keyAt) :: values =>
-            if (!DependencyKeys.contains(key) && !RepositoryKeys.contains(key))
-              Left(DirectiveError(lineNumber, keyAt + 1,
-                s"Unsupported directive `using $key`; an Onion script supports `using dep` and `using repository`"))
-            else if (values.isEmpty)
-              Left(DirectiveError(lineNumber, keyAt + 1, s"`using $key` needs at least one value"))
-            else Right((key, values.map { case (v, at) => (v, at + 1) }))
-        }
-    }
-  }
-
-  /**
-   * Whitespace-separated tokens from `from` on, each with its 0-based start. A token is a
-   * `"double-quoted"` string (no escapes) or a bare run of non-whitespace. A bare token that
-   * starts with `//` begins a trailing comment, which ends the line; `//` inside a bare token
-   * (as in `https://...`) does not.
-   */
-  private def tokenize(line: String, from: Int): Either[(String, Int), Seq[(String, Int)]] = {
-    val tokens = scala.collection.mutable.ArrayBuffer[(String, Int)]()
-    var pos = from
-    while (pos < line.length) {
-      val c = line.charAt(pos)
-      if (c == ' ' || c == '\t') pos += 1
-      else if (line.startsWith("//", pos)) pos = line.length
-      else if (c == '"') {
-        val end = line.indexOf('"', pos + 1)
-        if (end < 0) return Left(("Unterminated string in directive", pos))
-        val value = line.substring(pos + 1, end)
-        if (value.isEmpty) return Left(("Empty value in directive", pos))
-        tokens += ((value, pos))
-        pos = end + 1
-        if (pos < line.length && !Character.isWhitespace(line.charAt(pos)))
-          return Left(("Expected whitespace after a quoted value", pos))
-      } else {
-        var end = pos
-        while (end < line.length && !Character.isWhitespace(line.charAt(end))) end += 1
-        tokens += ((line.substring(pos, end), pos))
-        pos = end
-      }
-    }
-    Right(tokens.toSeq)
-  }
 
   /** `group:artifact:version`, with an exact version. */
   private[tools] def parseDependency(value: String): Either[String, Dependency] = {

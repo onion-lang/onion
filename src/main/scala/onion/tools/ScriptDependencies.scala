@@ -2,8 +2,7 @@ package onion.tools
 
 import java.io.PrintStream
 import java.nio.charset.{Charset, StandardCharsets}
-import java.nio.file.{Files, Path, Paths, StandardCopyOption}
-import java.security.MessageDigest
+import java.nio.file.{Files, Path, Paths}
 
 import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
@@ -25,9 +24,6 @@ import onion.tools.project.DependencyResolver
  * exists. A cache that cannot be read or written only costs that second; it never fails a run.
  */
 object ScriptDependencies {
-
-  /** Bumped when the cache file's format or the key's inputs change. */
-  private val CacheFormat = "onion-script-classpath-v1"
 
   /**
    * The classpath entries a script's directives add, or the error to print (already rendered,
@@ -102,72 +98,23 @@ object ScriptDependencies {
     cacheFileFor(directives, cacheDir).flatMap(readCache)
 
   private def cacheFileFor(directives: ScriptDirectives.Directives, cacheDir: Option[Path]): Option[Path] =
-    cacheDir.map(_.resolve("script-deps").resolve(cacheKey(directives) + ".classpath"))
+    cacheDir.map(ScriptClasspathCache.file(_, cacheKey(directives)))
 
-  /**
-   * SHA-256 over the format tag, the dependencies sorted by coordinate (declaration order does
-   * not change what resolves) and the repositories in declaration order (which does: it is
-   * precedence).
-   */
-  private[tools] def cacheKey(directives: ScriptDirectives.Directives): String = {
-    val text = (Seq(CacheFormat, "deps") ++ directives.dependencies.map(_.render).sorted ++
-      Seq("repositories") ++ directives.repositories).mkString("\n")
-    MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8))
-      .map(b => f"${b & 0xff}%02x").mkString
-  }
+  /** The cache key: see [[ScriptClasspathCache.key]] (written in Onion, with the cache file format). */
+  private[tools] def cacheKey(directives: ScriptDirectives.Directives): String =
+    ScriptClasspathCache.key(directives.dependencies.map(_.render).asJava, directives.repositories.asJava)
 
-  /** The cached jars, when the file is well-formed and every jar is still there. */
   private def readCache(file: Path): Option[Seq[String]] =
-    try {
-      if (!Files.isRegularFile(file)) None
-      else {
-        val lines = Files.readAllLines(file, StandardCharsets.UTF_8).asScala.toSeq
-        lines match {
-          case header +: jars if header == CacheFormat && jars.nonEmpty &&
-              jars.forall(jar => jar.nonEmpty && Files.isRegularFile(Paths.get(jar))) =>
-            Some(jars)
-          case _ => None
-        }
-      }
-    } catch { case NonFatal(_) => None }
+    Option(ScriptClasspathCache.read(file)).map(_.asScala.toSeq)
 
-  /** Written to a temporary file and moved into place, so a reader never sees half a file. */
   private def writeCache(file: Path, jars: Seq[String]): Unit =
-    try {
-      Files.createDirectories(file.getParent)
-      val temp = Files.createTempFile(file.getParent, file.getFileName.toString, ".tmp")
-      try {
-        Files.write(temp, (CacheFormat +: jars).asJava, StandardCharsets.UTF_8)
-        try Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-        catch {
-          case _: java.nio.file.AtomicMoveNotSupportedException =>
-            Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING)
-        }
-      } finally Files.deleteIfExists(temp)
-    } catch { case NonFatal(_) => () }
+    ScriptClasspathCache.write(file, jars.asJava)
 
   /**
    * Where Onion keeps caches: `-Donion.cache.dir`, else `$ONION_CACHE_DIR`, else the
-   * platform's user cache directory (`%LOCALAPPDATA%\onion\cache` on Windows,
-   * `~/Library/Caches/onion` on macOS, `$XDG_CACHE_HOME/onion` or `~/.cache/onion` elsewhere).
+   * platform's user cache directory (see [[ScriptClasspathCache.directory]]).
    */
-  def cacheDirectory(): Option[Path] =
-    try {
-      def nonEmpty(value: String): Option[String] = Option(value).map(_.trim).filter(_.nonEmpty)
-      val home = nonEmpty(System.getProperty("user.home"))
-      val os = System.getProperty("os.name", "").toLowerCase
-      nonEmpty(System.getProperty("onion.cache.dir"))
-        .orElse(nonEmpty(System.getenv("ONION_CACHE_DIR")))
-        .map(Paths.get(_).toAbsolutePath)
-        .orElse {
-          if (os.contains("win"))
-            nonEmpty(System.getenv("LOCALAPPDATA")).map(Paths.get(_, "onion", "cache"))
-              .orElse(home.map(Paths.get(_, "AppData", "Local", "onion", "cache")))
-          else if (os.contains("mac")) home.map(Paths.get(_, "Library", "Caches", "onion"))
-          else nonEmpty(System.getenv("XDG_CACHE_HOME")).map(Paths.get(_, "onion"))
-            .orElse(home.map(Paths.get(_, ".cache", "onion")))
-        }
-    } catch { case NonFatal(_) => None }
+  def cacheDirectory(): Option[Path] = Option(ScriptClasspathCache.directory())
 
   private def charset(name: String): Charset =
     try Charset.forName(name) catch { case NonFatal(_) => StandardCharsets.UTF_8 }

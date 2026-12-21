@@ -147,3 +147,24 @@ class ScriptDirectivesSpec extends AnyFunSuite with Matchers with EitherValues:
       "ok.on" -> "//> using dep \"a:b:1\"\n",
       "bad.on" -> "//> using dep \"a:b:[1,2)\"\n"
     )).left.value should (startWith("bad.on:1:") and include("must be exact"))
+
+  test("a byte order mark before the first directive is skipped"):
+    parse("\uFEFF//> using dep \"a.b:c:1\"\nIO::println(1)\n").value.dependencies shouldBe
+      Seq(Dependency("a.b", "c", "1"))
+
+  test("only the word `using` after code is an error, not a longer word"):
+    parse("IO::println(1)\n//> usingx is just a comment\n").value shouldBe ScriptDirectives.Directives.empty
+    parse("IO::println(1)\n  //>\tusing dep \"a.b:c:1\"\n").left.value.line shouldBe 2
+
+  test("a bad value on an earlier line is reported before a malformed later line"):
+    val error = parse("//> using dep \"a.b:c\"\n//> using nonsense x\n").left.value
+    error.line shouldBe 1
+    error.message should include("Invalid dependency coordinate")
+
+  test("the scanner reports the directives it read before its first problem"):
+    val scan = ScriptDirectiveScanner.scan("//> using dep \"a.b:c:1\"\n//> using\n")
+    scan.directives.size shouldBe 1
+    scan.directives.get(0).values.get(0).column shouldBe 15
+    scan.problem.line shouldBe 2
+    ScriptDirectiveScanner.directiveLines("// x\n//> using dep a:b:1\ncode\n//> using dep c:d:1\n")
+      .toString shouldBe "[2]"

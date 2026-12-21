@@ -2,6 +2,7 @@ module onion.compiler.rewrite
 
 import {
   java.util.ArrayList
+  java.util.Collections
   java.util.HashMap
   java.util.HashSet
   java.util.LinkedHashMap
@@ -920,7 +921,7 @@ private:
 
   /** The indices of the parameters before `i` whose names parameter `i`'s default mentions. */
   static def earlierReferenced(args: List[AST.Argument], i: Int): List[Int] {
-    val names = Glue::idNames(args.get(i).defaultValue())
+    val names = new onion.compiler.OnionAstScans().idNames(args.get(i).defaultValue())
     val indices = new ArrayList[Int]()
     for var j: Int = 0; j < i; j += 1 {
       if names.contains(args.get(j).name()) { indices.add(j) }
@@ -1667,7 +1668,7 @@ private:
     }
     // Build to Name? so the select unifies cleanly with the `else: null` branch.
     matched.add(syntheticCast(loc, new AST.NewObject(loc, recordType, AST::items(exprs(ctorArgs))), nullableRecordType))
-    val selectExpr = new AST.SelectExpression(loc, id(loc, "__s"), AST::patternCases(Glue::oneCase(regexPattern, block(loc, matched))),
+    val selectExpr = new AST.SelectExpression(loc, id(loc, "__s"), Collections::singletonList(AST::pair(Collections::singletonList[AST.Pattern](regexPattern), block(loc, matched))),
       block1(loc, new AST.NullLiteral(loc)))
     val tryBody = block1(loc, new AST.ReturnExpression(loc, selectExpr))
     // IllegalArgumentException rather than NumberFormatException: the latter is a subtype,
@@ -1675,7 +1676,7 @@ private:
     // reports a malformed field this way too (#349).
     val catchArg = plainArg(loc, "__nfe", simpleType(loc, "IllegalArgumentException"))
     val catchBody = block1(loc, new AST.ReturnExpression(loc, new AST.NullLiteral(loc)))
-    val parseTry = new AST.TryExpression(loc, AST::items(Glue::noResources()), tryBody, AST::items(Glue::oneCatch(catchArg, catchBody)), null)
+    val parseTry = new AST.TryExpression(loc, Collections::emptyList[AST.LocalVariableDeclaration](), tryBody, Collections::singletonList(AST::pair(catchArg, catchBody)), null)
     val parseMethod = publicStatic(loc, "parse", args1(plainArg(loc, "__s", stringType)), nullableRecordType, block1(loc, parseTry))
 
     // --- parseAll(text: String): List[Name] ---
@@ -1826,7 +1827,7 @@ private:
     getterStmts.add(new AST.ReturnExpression(loc, buildExpr))
     val catchArg = plainArg(loc, "__e", simpleType(loc, "Exception"))
     val catchBody = block1(loc, new AST.ReturnExpression(loc, new AST.NullLiteral(loc)))
-    val fromMapTry = new AST.TryExpression(loc, AST::items(Glue::noResources()), block(loc, getterStmts), AST::items(Glue::oneCatch(catchArg, catchBody)), null)
+    val fromMapTry = new AST.TryExpression(loc, Collections::emptyList[AST.LocalVariableDeclaration](), block(loc, getterStmts), Collections::singletonList(AST::pair(catchArg, catchBody)), null)
     val fromMapMethod = publicStatic(loc, "fromMap", args1(plainArg(loc, "__m", objectType)), nullableRecordType, block1(loc, fromMapTry))
 
     val methods = new ArrayList[AST.MethodDeclaration]()
@@ -1853,8 +1854,8 @@ private:
     val fromMapCall = staticCall(loc, recordRef, "fromMap", exprs1(staticCall(loc, fmtType, "parse", exprs1(id(loc, "__s")))))
     val fromCatchArg = plainArg(loc, "__e", simpleType(loc, "Exception"))
     val fromCatchBody = block1(loc, new AST.ReturnExpression(loc, new AST.NullLiteral(loc)))
-    val fromTry = new AST.TryExpression(loc, AST::items(Glue::noResources()), block1(loc, new AST.ReturnExpression(loc, fromMapCall)),
-      AST::items(Glue::oneCatch(fromCatchArg, fromCatchBody)), null)
+    val fromTry = new AST.TryExpression(loc, Collections::emptyList[AST.LocalVariableDeclaration](), block1(loc, new AST.ReturnExpression(loc, fromMapCall)),
+      Collections::singletonList(AST::pair(fromCatchArg, fromCatchBody)), null)
     val fromMethod = publicStatic(loc, "from" + format, args1(plainArg(loc, "__s", stringType)), nullableRecordType, block1(loc, fromTry))
 
     // toXxx(v: Name): String  ==  Xxx::stringify(toMap(v))

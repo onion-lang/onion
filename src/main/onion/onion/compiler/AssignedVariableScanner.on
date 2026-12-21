@@ -1,7 +1,9 @@
 module onion.compiler
 
 import {
+  java.util.Collections
   java.util.IdentityHashMap
+  java.lang.Boolean as JBoolean
   scala.collection.immutable.Set as Names
 }
 
@@ -11,12 +13,15 @@ import {
  *
  * Typing asks it to decide whether a parameter or a `var` behaves like a `val`, so that
  * `if p != null` and `if p is T` may narrow it.
- *
- * It answers as `AssignedVariableScanner` does, the Scala object that stays as the stand-in
- * for a compiler built without this class (docs/design/self-hosting-bootstrap.md, "late
- * sources"). Sets are built by `AssignedNamesGlue`, so that both give the same Scala set.
  */
-final class OnionAssignedNames conforms AssignedNames {
+final class AssignedVariableScanner {
+  static val empty: Names[String] = AST::toScalaSet(Collections::emptySet[String]())
+
+  static def single(name: String): Names[String] = empty.incl(name)
+
+  static def isLeaf(value: Object): Boolean =
+    value is String || value is java.lang.Number || value is JBoolean || value is Location
+
   /** Whether `symbol` assigns: `=`, `+=`, ... but not a comparison that ends in `=`. */
   static def assigns(symbol: String): Boolean {
     if !symbol.endsWith("=") { return false }
@@ -27,8 +32,8 @@ final class OnionAssignedNames conforms AssignedNames {
   }
 
   static def target(e: AST.Expression): Names[String] {
-    if e is AST.Id { return AssignedNamesGlue::single((e as AST.Id).name()) }
-    return AssignedNamesGlue::none()
+    if e is AST.Id { return single((e as AST.Id).name()) }
+    return none()
   }
 
   /** Only what typing asks about is remembered: a body and the control flow whose branches it inspects. */
@@ -47,14 +52,14 @@ final class OnionAssignedNames conforms AssignedNames {
       val cached: Object? = memo.get(n)
       if cached != null { return memo.get(n) }
     }
-    var found = AssignedNamesGlue::none()
+    var found = none()
     if n is AST.BinaryExpression && assigns((n as AST.BinaryExpression).symbol()) {
       found = target((n as AST.BinaryExpression).lhs())
     } else if n is AST.UnaryExpression {
       val symbol = (n as AST.UnaryExpression).symbol()
       if symbol == "++" || symbol == "--" { found = target((n as AST.UnaryExpression).term()) }
     }
-    found = visitParts(found, AssignedNamesGlue::fields(n), memo)
+    found = visitParts(found, n.components(), memo)
     if remember { memo.put(n, found) }
     return found
   }
@@ -63,28 +68,28 @@ final class OnionAssignedNames conforms AssignedNames {
   static def visitParts(start: Names[String], parts: Object[], memo: IdentityHashMap[AST.Node, Names[String]]): Names[String] {
     var found = start
     for var i: Int = 0; i < parts.length; i++ {
-      found = AssignedNamesGlue::union(found, visitAny(parts[i], memo))
+      found = union(found, visitAny(parts[i], memo))
     }
     return found
   }
 
   static def visitAny(any: Object?, memo: IdentityHashMap[AST.Node, Names[String]]): Names[String] {
-    if any == null || AssignedNamesGlue::isLeaf(any) { return AssignedNamesGlue::none() }
+    if any == null || isLeaf(any) { return none() }
     if any is AST.Node { return visitNode(any as AST.Node, memo) }
-    val parts: Object? = AssignedNamesGlue::elements(any)
-    return if parts == null { AssignedNamesGlue::none() } else { visitParts(AssignedNamesGlue::none(), parts as Object[], memo) }
+    val parts = AST::parts(any)
+    return if parts == null { none() } else { visitParts(none(), parts as Object[], memo) }
   }
 
   static def walkLambdas(any: Object?, found: Names[String]): Names[String] {
-    if any == null || AssignedNamesGlue::isLeaf(any) { return found }
+    if any == null || isLeaf(any) { return found }
     if any is AST.ClosureExpression {
-      return AssignedNamesGlue::concat(found, visitNode((any as AST.ClosureExpression).body(), new IdentityHashMap[AST.Node, Names[String]]()))
+      return union(found, visitNode((any as AST.ClosureExpression).body(), new IdentityHashMap[AST.Node, Names[String]]()))
     }
     if any is AST.TypeDeclaration || any is AST.FunctionDeclaration {
-      return AssignedNamesGlue::concat(found, visitNode(any as AST.Node, new IdentityHashMap[AST.Node, Names[String]]()))
+      return union(found, visitNode(any as AST.Node, new IdentityHashMap[AST.Node, Names[String]]()))
     }
     // An Iterable or an array lists its elements; a node or tuple supplies its fields.
-    val parts: Object? = AssignedNamesGlue::elements(any)
+    val parts = AST::parts(any)
     var acc = found
     if parts != null {
       val listed = parts as Object[]
@@ -93,14 +98,25 @@ final class OnionAssignedNames conforms AssignedNames {
     return acc
   }
 
+
 public:
-  def this { }
+  static def none(): Names[String] = empty
+  static def union(left: Names[String], right: Names[String]): Names[String] {
+    if left.isEmpty() { return right }
+    if right.isEmpty() { return left }
+    return left.union(right) as Names[String]
+  }
 
-  def scan(node: AST.Node, memo: IdentityHashMap[AST.Node, Names[String]]): Names[String] = visitNode(node, memo)
+  static def scan(node: AST.Node): Names[String] =
+    visitNode(node, new IdentityHashMap[AST.Node, Names[String]]())
 
-  def assignedInLambdas(nodes: Object[]): Names[String] {
-    var found = AssignedNamesGlue::none()
-    for var i: Int = 0; i < nodes.length; i++ { found = walkLambdas(nodes[i], found) }
+  /** Cache branch answers in the typing context so nested requests share work. */
+  static def scan(node: AST.Node, memo: IdentityHashMap[AST.Node, Names[String]]): Names[String] =
+    visitNode(node, memo)
+
+  static def assignedInLambdas(nodes: Object[]): Names[String] {
+    var found = empty
+    foreach node: Object in nodes { found = walkLambdas(node, found) }
     return found
   }
 }

@@ -94,7 +94,7 @@ public:
         val node = element as AST.BlockElement
         elements.add(node)
         if recorded == null { assignments.addAll(CollectionConverters::asJava(AssignedVariableScanner::scan(node))) }
-        context.addClosureAssignedNames(CapturedVariableScanner::assignedInClosures(node, (n: AST.Node) -> AssignedVariableScanner::scan(n)))
+        context.addClosureAssignedNames(CapturedVariableScanner::assignedInClosures(node))
       }
     }
     context.markAsBoxed(CapturedVariableScanner::scanElements(ScalaInterop::list(elements), ScalaInterop::set(args)))

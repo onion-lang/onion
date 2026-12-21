@@ -1,0 +1,65 @@
+module onion.compiler
+
+import {
+  java.util.HashSet
+  java.util.Collections
+  scala.collection.immutable.Seq as SSeq
+  scala.collection.immutable.Set as Names
+  scala.jdk.javaapi.CollectionConverters as Convert
+}
+
+/** A typing context can supply its memoized assignment scan. */
+interface AssignmentLookup {
+  def names(node: AST.Node): Names[String]
+}
+
+/** Find captured locals and parameters that must live in a shared box. */
+final class CapturedVariableScanner {
+  static val scans: OnionAstScans = new OnionAstScans()
+
+public:
+  static def scan(block: AST.BlockExpression): Names[String] =
+    scan(block, AssignedVariableScanner::none())
+
+  static def scan(block: AST.BlockExpression, parameters: Names[String]): Names[String] =
+    AST::toScalaSet(scans.captured(block.elementsList(), Convert::asJava(parameters)))
+
+  static def scanElements(elements: SSeq[AST.BlockElement]): Names[String] =
+    scanElements(elements, AssignedVariableScanner::none())
+
+  static def scanElements(elements: SSeq[AST.BlockElement], parameters: Names[String]): Names[String] =
+    AST::toScalaSet(scans.captured(Convert::asJava(elements), Convert::asJava(parameters)))
+
+  static def sharedParameters(names: java.util.List[String], body: AST.Node, assigned: java.util.Set[String]): java.util.Set[String] {
+    if !(body is AST.BlockExpression) { return Collections::emptySet[String]() }
+    val captured = scans.captured((body as AST.BlockExpression).elementsList(), Collections::emptySet[String]())
+    captured.retainAll(names)
+    captured.retainAll(assigned)
+    return captured
+  }
+
+  /** A parameter needs a shared box only if a closure captures it and its body assigns it. */
+  static def sharedParameters(names: scala.collection.Iterable[String], body: AST.Node, assigned: Names[String]): Names[String] {
+    val params = Convert::asJava(names.toList())
+    return AST::toScalaSet(sharedParameters(params, body, Convert::asJava(assigned)))
+  }
+
+  static def assignedInClosures(node: AST.Node): Names[String] =
+    assignedInClosures(node, null)
+
+  /** A call can reassign a captured local after a narrowing check. Parameters of
+   * the closure itself do not rebind names in the enclosing scope. */
+  static def assignedInClosures(node: AST.Node, lookup: AssignmentLookup?): Names[String] {
+    if node == null { return AssignedVariableScanner::none() }
+    val result = new HashSet[String]()
+    foreach closure in scans.closures(node) {
+      val assigned = if lookup == null { AssignedVariableScanner::scan(closure.body()) } else { lookup.names(closure.body()) }
+      val parameters = new HashSet[String]()
+      foreach arg in closure.argsList() { parameters.add(arg.name()) }
+      foreach name in Convert::asJava(assigned) {
+        if !parameters.contains(name) { result.add(name) }
+      }
+    }
+    return AST::toScalaSet(result)
+  }
+}

@@ -6,6 +6,7 @@ import {
   onion.compiler.ClassTable
   onion.compiler.ClosureLocalBinding
   onion.compiler.LocalContext
+  onion.compiler.OnionAstScans
   onion.compiler.Location
   onion.compiler.Modifier
   onion.compiler.SemanticError
@@ -98,7 +99,7 @@ public:
   def assignedNames(closureBody: AST.Node): java.util.Set[String] =
     CollectionConverters::asJava(bodyContext.assignedNames(closureBody))
   def sharedParameters(names: java.util.List[String], closureBody: AST.Node, assigned: java.util.Set[String]): java.util.Set[String] =
-    CollectionConverters::asJava(CapturedVariableScanner::sharedParameters(ScalaInterop::list(names), closureBody, ScalaInterop::set(assigned)))
+    CapturedVariableScanner::sharedParameters(names, closureBody, assigned)
   def markAsBoxed(context: LocalContext, names: java.util.Set[String]): void =
     context.markAsBoxed(ScalaInterop::set(names))
   def sharedCopy(arg: AST.Argument, argType: TypedAST.Type, from: ClosureLocalBinding, index: Int): TypedAST.ActionStatement =
@@ -204,7 +205,7 @@ public:
   def nullValue(location: Location): TypedAST.Term =
     new TypedAST.NullValue(location)
   def containsReturn(node: AST.Node): Boolean =
-    ReturnNodeDetector::containsReturn(node)
+    new OnionAstScans().containsReturn(node)
   def elements(node: AST.BlockExpression): AST.Node[] =
     node.elementsList().toArray(new AST.Node[0])
   def arguments(node: AST.ClosureExpression): AST.Argument[] =

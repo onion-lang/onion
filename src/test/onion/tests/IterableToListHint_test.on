@@ -1,0 +1,41 @@
+import {
+  onion.compiler.CompileError
+  regression.HintSuite
+}
+
+class IterableToListHintSpec extends HintSuite {
+  def errors(body: String): String = messages("""class Main {
+public:
+  static def main(args: String[]): void {
+""" + body + """
+  }
+}
+""", "test.on", 10, "\n")
+
+public:
+  def this {
+    test("resolves in both bundles") {
+      assert(english().getString("suggestion.iterableToList").contains(".toList()"))
+      val ja = japanese().getString("suggestion.iterableToList")
+      assert(ja.contains(".toList()") && ja != english().getString("suggestion.iterableToList"))
+    }
+
+    test("hints .toList() for a range passed where a List is expected") {
+      val m = errors("    val face = Rand::choice(1..6)")
+      assert(m.contains(".toList()"), m)
+    }
+
+    test("hints .toList() for a Set passed where a List is expected") {
+      val m = errors("""    val s: Set[String] = new HashSet[String]()
+    val x = Rand::choice(s)""")
+      assert(m.contains(".toList()"), m)
+    }
+
+    test("does not hint .toList() for an argument that is not Iterable") {
+      val m = errors("    val x = Rand::choice(\"abc\")")
+      assert(!m.isEmpty() && !m.contains(".toList()"), m)
+    }
+  }
+}
+
+new IterableToListHintSpec().run()

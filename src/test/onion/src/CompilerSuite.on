@@ -18,6 +18,11 @@ class CompilerSuite extends FunSuite {
 public:
   def this {}
 
+  def compileFiles(files: List[InputSource]): CompilationResult {
+    val config = new CompilerConfig(["."], null, "UTF-8", "", 10)
+    return new OnionCompiler(config).compileDetailed(files)
+  }
+
   def errors(source: String, file: String, limit: Int): List[CompileError] {
     return compileDetailed(source, file, limit).allErrors()
   }

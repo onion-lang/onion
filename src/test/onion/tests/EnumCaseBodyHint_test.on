@@ -1,0 +1,200 @@
+import {
+  onion.compiler.CompileError
+  regression.HintSuite
+}
+
+class EnumCaseBodyHintSpec extends HintSuite {
+  val key: String = "error.parsing.hint.enum_case_body"
+  val enumAndRecord: String = """enum Msg { case Ping(id: Int); case Pong(id: Int) }
+record Pang(id: Int) derive!(Json) conforms Msg {
+public:
+  static def idIsKept(): Boolean
+    ensures result
+    = new Pang(3).id() == 3
+}
+"""
+
+  def errorsOf(src: String): String {
+    val problems = errors(src, "test.on", 10)
+    assert(!problems.isEmpty(), src)
+    val lines = new java.util.ArrayList[String]()
+    foreach problem in problems {
+      val code = problem.errorCodeOrNull()
+      val prefix = if code == null { "" } else { "[" + code + "] " }
+      lines.add(prefix + problem.message())
+    }
+    return String::join("\n", lines)
+  }
+
+  def suggestion(msgs: String): String {
+    val matcher = java.util.regex.Pattern::compile("`(record [^`]*conforms [^`]*)`").matcher(msgs)
+    assert(matcher.find(), msgs)
+    return matcher.group(1)
+  }
+
+public:
+  def this {
+    test("resolves in the English bundle") {
+      assert(english().getString(key).contains("Hint:"))
+    }
+
+    test("resolves in the Japanese bundle with actual Japanese text") {
+      val text = japanese().getString(key)
+      assert(text.contains("ヒント"), text)
+      assert(text != english().getString(key))
+    }
+
+    test("for a `{ ... }` body after a case with fields") {
+      val msgs = errorsOf("""enum Shape {
+  case Circle(radius: Double) {
+    static def positive(r: Double): Boolean = r > 0.0
+  }
+  case Square(side: Double)
+}
+""")
+      assert(msgs.contains("record Circle(radius: Double) conforms"), msgs)
+    }
+
+    test("for `derive!` after a case") {
+      val msgs = errorsOf("""enum Msg {
+  case Ping(id: Int) derive!(Json)
+  case Pong(id: Int)
+}
+""")
+      assert(msgs.contains("record Ping(id: Int) conforms"), msgs)
+    }
+
+    test("for `from re\"...\"` after a case") {
+      val msgs = errorsOf("""enum Log {
+  case Access(path: String, status: Int) from re"(\S+) (\d+)"
+  case Other
+}
+""")
+      assert(msgs.contains("record Access(path: String, status: Int) conforms"), msgs)
+    }
+
+    test("for a body after a field-less case") {
+      val msgs = errorsOf("""enum T {
+  case Leaf {
+    def x(): Int = 1
+  }
+}
+""")
+      assert(msgs.contains("record Leaf() conforms"), msgs)
+    }
+
+    test("for the second case on a `;`-separated line, naming that case") {
+      val msgs = errorsOf("""enum Msg { case Ping(id: Int); case Pong(id: Int) derive!(Json) }
+""")
+      assert(msgs.contains("record Pong(id: Int) conforms"), msgs)
+      assert(!msgs.contains("record Ping"), msgs)
+    }
+
+    test("names the enclosing enum after `conforms`") {
+      val msgs = errorsOf("""enum Msg {
+  case Ping(id: Int) derive!(Json)
+}
+""")
+      assert(suggestion(msgs) == "record Ping(id: Int) conforms Msg", msgs)
+    }
+
+    test("carries a generic enum's type parameters to both sides") {
+      val msgs = errorsOf("""enum Opt[T] {
+  case Some(value: T) derive!(Json)
+  case Nothing
+}
+""")
+      assert(suggestion(msgs) == "record Some[T](value: T) conforms Opt[T]", msgs)
+    }
+
+    test("keeps bounds on the record side and only names on the enum side") {
+      val msgs = errorsOf("""enum Pair[K, V extends Comparable[V]] {
+  case Both(k: K, v: V) {
+  }
+}
+""")
+      assert(suggestion(msgs) == "record Both[K, V extends Comparable[V]](k: K, v: V) conforms Pair[K, V]", msgs)
+    }
+
+    test("says that methods in the body go under `public:`") {
+      val msgs = errorsOf("""enum Tree {
+  case Leaf {
+    def f(): Int = 1
+  }
+}
+""")
+      assert(msgs.contains("public: def"), msgs)
+    }
+
+    test("compiles with a method body, for a plain enum") {
+      val msgs = errorsOf("""enum Tree {
+  case Node(v: Int)
+  case Leaf {
+    def f(): Int = 1
+  }
+}
+""")
+      val src = """enum Tree {
+  case Node(v: Int)
+}
+""" + suggestion(msgs) + """ { public: def f(): Int = 1 }
+"""
+      val problems = errors(src, "test.on", 10)
+      assert(problems.isEmpty(), problems.toString())
+    }
+
+    test("compiles with a method body, for a generic enum") {
+      val msgs = errorsOf("""enum Opt[T] {
+  case Some(value: T) {
+    def get(): T = value()
+  }
+  case Nothing
+}
+""")
+      val src = """enum Opt[T] {
+  case Nothing
+}
+""" + suggestion(msgs) + """ { public: def get(): T = value() }
+"""
+      val problems = errors(src, "test.on", 10)
+      assert(problems.isEmpty(), problems.toString())
+    }
+
+    test("a homogeneous enum's missing comma") {
+      val msgs = errorsOf("""enum Planet(mass: Double) {
+  MERCURY(3.3)
+  VENUS(4.87)
+}
+""")
+      assert(!msgs.contains("conforms"), msgs)
+      assert(msgs.contains(", VENUS("), msgs)
+    }
+
+    test("counts for `select` exhaustiveness (E0042)") {
+      val msgs = errorsOf(enumAndRecord + """def f(m: Msg): String = select m { case p is Ping: "i"; case p is Pong: "o" }
+""")
+      assert(msgs.contains("E0042"), msgs)
+      assert(msgs.contains("Pang"), msgs)
+    }
+
+    test("compiles with its clauses when `select` lists it") {
+      val problems = errors(enumAndRecord + """def f(m: Msg): String = select m { case p is Ping: "i"; case p is Pong: "o"; case p is Pang: Pang::toJson(p) }
+""", "test.on", 10)
+      assert(problems.isEmpty(), problems.toString())
+    }
+
+    test("runs its closed predicate") {
+      val msgs = errorsOf("""enum Msg { case Ping(id: Int) }
+record Pang(id: Int) conforms Msg {
+public:
+  static def idIsFour(): Boolean
+    ensures result
+    = new Pang(3).id() == 4
+}
+""")
+      assert(msgs.contains("E0113"), msgs)
+    }
+  }
+}
+
+new EnumCaseBodyHintSpec().run()

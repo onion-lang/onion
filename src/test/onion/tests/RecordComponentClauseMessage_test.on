@@ -1,0 +1,60 @@
+import {
+  onion.compiler.CompileError
+  regression.HintSuite
+}
+
+class RecordComponentClauseMessageSpec extends HintSuite {
+  val key: String = "error.semantic.recordFromComponentUnsupported"
+  def messagesOf(errs: List[CompileError], code: String): String {
+    val result = new java.util.ArrayList[String]()
+    foreach error in errs {
+      if error.errorCodeOrNull() == code { result.add(error.message()) }
+    }
+    assert(!result.isEmpty(), code + " missing from " + errs)
+    return String::join("\n", result)
+  }
+
+  def e0061(src: String): String = messagesOf(errors(src, "test.on", 10), "E0061")
+
+public:
+  def this {
+    test("names the shape clause for a json shape, and does not mention `from`") {
+      val msg = e0061("""import { java.util.Map }
+record Summary(title: String, actions: Map[String, String]) {
+  shape doc = json
+}
+println("x")
+""")
+      assert(msg.contains("shape doc = json"), msg)
+      assert(!msg.contains("from re"), msg)
+    }
+
+    test("names the shape clause for a regex shape") {
+      val msg = e0061("""record Inner(x: Int)
+record R(a: String, b: Inner) {
+  shape line = re"(\S+) (\S+)"
+}
+println("x")
+""")
+      assert(msg.contains("shape line = re\"...\""), msg)
+    }
+
+    test("still names `from re\"...\"` for a pattern-attached record") {
+      val msg = e0061("""record Inner(x: Int)
+record R(a: String, b: Inner) from re"(\S+) (\S+)"
+println("x")
+""")
+      assert(msg.contains("from re\"...\""), msg)
+    }
+
+    test("leaves no unfilled placeholder in either bundle") {
+      foreach bundle in [english(), japanese()] {
+        val text = java.text.MessageFormat::format(bundle.getString(key), "b", "Inner", "String, Int", "shape doc = json")
+        assert(!text.matches("(?s).*\\{\\d+\\}.*"), text)
+        assert(text.contains("shape doc = json"), text)
+      }
+    }
+  }
+}
+
+new RecordComponentClauseMessageSpec().run()

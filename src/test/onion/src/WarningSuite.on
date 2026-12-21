@@ -45,11 +45,6 @@ public:
     return messages
   }
 
-  def compileFiles(files: List[InputSource]): CompilationResult {
-    val config = new CompilerConfig(["."], null, "UTF-8", "", 10)
-    return new OnionCompiler(config).compileDetailed(files)
-  }
-
   def fileCodes(files: List[InputSource], includeErrors: Boolean = false): List[String] {
     val result = compileFiles(files)
     val codes = new ArrayList[String]()

@@ -186,7 +186,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 - `Args` - コマンドライン引数のパース
 - `Cli` - auto-CLI を支える低レベルランタイム（spec文字列のパース、型変換、usage テキスト生成）
 - `Colls` - コレクションのファクトリとパイプライン (map/filter/fold、chunked/windowed、sumBy/maxBy)
-- `Format`、`Stats`、`Hash`、`Text`、`Assert`、`OnionMath`、`Codec`、`Scalars`、`Strings`、`Rand`、`Timing`、`Resources`、`Csv`、`Regex`、`Archive`、`HttpResource`、`ContractViolation`、`Residue` も Onion で書かれています（`src/main/onion/onion/*.on`、`module onion`）。ビルドはまず、固定したリリース済みコンパイラでこれらをコンパイルします（stage 0、`build.sbt` の `stage0Version`）。そのため Java と Scala から普通のクラスとして呼べます。こうしたソースで使えるのは、そのリリースがコンパイルできる機能だけです。呼べる Java のライブラリも、そのリリースにあるメソッドだけです。計画: `docs/design/self-hosting.md`
+- `Format`、`Stats`、`Hash`、`Text`、`Assert`、`OnionMath`、`Codec`、`Scalars`、`Strings`、`Rand`、`Timing`、`Resources`、`Csv`、`Regex`、`Archive`、`HttpResource`、`ContractViolation`、`Residue` も Onion で書かれています（`src/main/onion/onion/*.on`、`module onion`）。ビルドはまず、リポジトリに置いたコンパイラ（種、`bootstrap/seed/onion-seed.jar`。stage 0 です。`sbt updateSeed` で更新します）でこれらをコンパイルします。そのため Java と Scala から普通のクラスとして呼べます。こうしたソースで使えるのは、種がコンパイルできる機能だけです。呼べる Java のライブラリも、種にあるメソッドだけです。種は `src/main/onion-late`（Onion で書いたコンパイラの部品）も、ビルドの Scala クラスを相手にコンパイルします。計画: `docs/design/self-hosting.md`
 - `Iterable`、`Map`、`Set` のメソッドと、`List` の `sort`/`groupBy`/`countBy` は Onion で書かれています: `src/main/onion/onion/prelude/Prelude.on`（`Iterables`、`Maps`、`Sets` の代わりです）
 - `Text` - コンソール向けテキストレイアウト (wrap、indent、テーブル整形)
 - `OnionMath` - 双曲線三角関数、安全な丸め/クランプ、範囲付き乱数整数

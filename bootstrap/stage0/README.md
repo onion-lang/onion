@@ -2,6 +2,7 @@
 
 This directory is the base of the `stage0` sbt project. It has no sources.
 
-The project only resolves the released Onion compiler that `build.sbt` pins
-(`stage0Version`). The build uses that compiler to compile `src/main/onion` before Scala
-and Java are compiled. See [docs/design/self-hosting-bootstrap.md](../../docs/design/self-hosting-bootstrap.md).
+The project only resolves the dependencies of the seed, the compiler checked in at
+[`../seed/onion-seed.jar`](../seed). The build uses the seed to compile `src/main/onion`
+before Scala and Java, and `src/main/onion-late` after them. See
+[docs/design/self-hosting-bootstrap.md](../../docs/design/self-hosting-bootstrap.md).

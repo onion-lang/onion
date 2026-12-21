@@ -9,24 +9,40 @@ lazy val onion = (project in file(".")).settings(onionSettings, publishingSettin
 
 // ---- stage 0 --------------------------------------------------------------------
 //
-// The Onion sources under src/main/onion are compiled twice (docs/design/self-hosting-bootstrap.md):
-//   stage 0: by a released compiler, pinned here, BEFORE Scala and Java are compiled, so
-//            both can call a class written in Onion like any other class file;
-//   stage 1: by the compiler this build has just built; this is what onion.jar ships.
-// The sources under src/main/onion-late are compiled only by stage 1, after everything else:
-// they may use this build's own Scala and Java classes and the whole current language.
-// So an Onion source in the build may only use what the pinned release can compile.
-// Bump the pin after a release (docs/RELEASING.md).
-val stage0Version = "0.170.0"
+// Stage 0 is a compiler checked into the repository, the seed (bootstrap/seed/onion-seed.jar),
+// as OCaml keeps boot/ocamlc (docs/design/self-hosting-bootstrap.md):
+//   src/main/onion:      compiled by the seed BEFORE Scala and Java are compiled, so both can
+//                        call a class written in Onion like any other class file; stage 1, the
+//                        compiler this build has just built, compiles them again for onion.jar;
+//   src/main/onion-late: compiler parts written in Onion that use this build's Scala and Java
+//                        classes; compiled by the seed against those classes, after them.
+// So an Onion source in the build may only use what the seed can compile. Refresh the seed
+// with `sbt updateSeed` when a source needs a newer feature.
+val stage0Seed = file("bootstrap/seed/onion-seed.jar")
 
-// Exists only to resolve the pinned compiler and its dependencies; it has no sources and
-// the root project neither aggregates nor depends on it.
+// Exists only to resolve the seed's own dependencies; it has no sources and the root project
+// neither aggregates nor depends on it. Keep the list in step with the root's.
 lazy val stage0 = (project in file("bootstrap/stage0")).settings(
   name := "onion-stage0",
   scalaVersion := "3.3.7",
   autoScalaLibrary := false,
-  libraryDependencies += "org.onion-lang" % "onion" % stage0Version
+  libraryDependencies ++= Seq(
+    "org.scala-lang" % "scala3-library_3" % "3.3.7",
+    "org.ow2.asm" % "asm" % "9.8",
+    "org.ow2.asm" % "asm-commons" % "9.8",
+    "org.ow2.asm" % "asm-tree" % "9.8",
+    "org.ow2.asm" % "asm-util" % "9.8",
+    "net.java.dev.javacc" % "javacc" % "5.0",
+    "org.jline" % "jline" % "3.25.1",
+    "org.eclipse.lsp4j" % "org.eclipse.lsp4j" % "0.21.1",
+    "org.tomlj" % "tomlj" % "1.1.1",
+    "io.get-coursier" % "interface" % "1.0.28",
+    "org.slf4j" % "slf4j-nop" % "1.7.36"
+  )
 )
+
+@transient
+lazy val updateSeed = taskKey[Unit]("Makes this build's onion jar the stage 0 seed")
 
 @transient
 lazy val stage0Classes = taskKey[File]("Compiles src/main/onion with the pinned released compiler")
@@ -198,26 +214,26 @@ lazy val onionSettings = Seq(
   ),
   stage0Classes := {
     val conv = fileConverter.value
-    val cp = (stage0 / Compile / externalDependencyClasspath).value.map(_.data).map(conv.toPath).map(_.toFile)
+    val cp = stage0Seed +: (stage0 / Compile / externalDependencyClasspath).value.map(_.data).map(conv.toPath).map(_.toFile)
     val sources = ((baseDirectory.value / "src" / "main" / "onion") ** "*.on").get().sortBy(_.getAbsolutePath)
     val out = target.value / "stage0-classes"
     val stamp = target.value / "stage0-classes.stamp"
     val s = streams.value
-    // Rerun only when a source, or the pin, changed.
-    val key = stage0Version + "\n" + sources.map(f => f.getAbsolutePath + " " + Hash.toHex(Hash(f))).mkString("\n")
+    // Rerun only when a source, or the seed, changed.
+    val key = Hash.toHex(Hash(stage0Seed)) + "\n" + sources.map(f => f.getAbsolutePath + " " + Hash.toHex(Hash(f))).mkString("\n")
     if (!(out.exists && stamp.exists && IO.read(stamp) == key)) {
       IO.delete(out)
       IO.createDirectory(out)
       if (sources.nonEmpty) {
-        s.log.info(s"stage 0: compiling ${sources.size} Onion sources with onion $stage0Version")
+        s.log.info(s"stage 0: compiling ${sources.size} Onion sources with the seed")
         val exit = Fork.java(
           ForkOptions().withOutputStrategy(OutputStrategy.LoggedOutput(s.log)),
           "-cp" :: Path.makeString(cp) ::
           "onion.tools.CompilerFrontend" :: "-d" :: out.getAbsolutePath :: sources.map(_.getAbsolutePath).toList
         )
         if (exit != 0) sys.error(
-          s"stage 0 failed: onion $stage0Version cannot compile src/main/onion. " +
-          "A source there may only use what that release supports (docs/design/self-hosting-bootstrap.md).")
+          "stage 0 failed: the seed cannot compile src/main/onion. A source there may only use " +
+          "what the seed supports; `sbt updateSeed` refreshes it (docs/design/self-hosting-bootstrap.md).")
       }
       IO.write(stamp, key)
     }
@@ -265,27 +281,33 @@ lazy val onionSettings = Seq(
     val s = streams.value
     IO.delete((out ** "*.class").get())
     IO.createDirectory(out)
+    // The late sources (src/main/onion-late): compiler parts written in Onion that use the
+    // Scala and Java classes of this very build. The seed compiles them first, against those
+    // classes (`classpathFirst`: a class of this checkout wins over the seed's own of the same
+    // name), so the compiler this build makes always has them.
+    val lateSources = ((baseDirectory.value / "src" / "main" / "onion-late") ** "*.on").get()
+    if (lateSources.nonEmpty) {
+      val seedCp = stage0Seed +: (stage0 / Compile / externalDependencyClasspath).value.map(_.data).map(fileConverter.value.toPath).map(_.toFile)
+      val exit = Fork.java(
+        ForkOptions().withOutputStrategy(OutputStrategy.LoggedOutput(s.log)),
+        "-Donion.bootstrap.classpathFirst=true" ::
+        "-cp" :: Path.makeString(seedCp) ::
+        "onion.tools.CompilerFrontend" ::
+        "-classpath" :: Path.makeString((classes +: resources) ++ deps) ::
+        "-d" :: out.getAbsolutePath :: lateSources.map(_.getAbsolutePath).toList
+      )
+      if (exit != 0) sys.error("the seed failed to compile the late Onion sources (src/main/onion-late)")
+    }
+    // The prelude and the standard-library classes written in Onion (src/main/onion),
+    // compiled by the compiler this build has just made, with its late parts, and shipped as
+    // class files in onion.jar.
     if (sources.nonEmpty) {
       val exit = Fork.java(
         ForkOptions().withOutputStrategy(OutputStrategy.LoggedOutput(s.log)),
-        "-cp" :: Path.makeString((classes +: resources) ++ deps) ::
+        "-cp" :: Path.makeString((classes +: out +: resources) ++ deps) ::
         "onion.tools.CompilerFrontend" :: "-d" :: out.getAbsolutePath :: sources.map(_.getAbsolutePath).toList
       )
       if (exit != 0) sys.error("compiling the Onion prelude failed")
-    }
-    // The late sources (src/main/onion-late): compiler parts written in Onion that use the
-    // Scala and Java classes of this very build, which no released compiler has. They are
-    // compiled last, by the compiler this build has just built. That compiler does not have
-    // them yet, so each must be optional to it: without the handwritten parser it parses
-    // with the JavaCC one, which gives the same tree.
-    val lateSources = ((baseDirectory.value / "src" / "main" / "onion-late") ** "*.on").get()
-    if (lateSources.nonEmpty) {
-      val exit = Fork.java(
-        ForkOptions().withOutputStrategy(OutputStrategy.LoggedOutput(s.log)),
-        "-cp" :: Path.makeString((classes +: resources) ++ deps) ::
-        "onion.tools.CompilerFrontend" :: "-d" :: out.getAbsolutePath :: lateSources.map(_.getAbsolutePath).toList
-      )
-      if (exit != 0) sys.error("compiling the late Onion sources failed")
     }
     (out ** "*.class").get()
   }.taskValue,
@@ -299,6 +321,11 @@ lazy val onionSettings = Seq(
     val a = fileConverter.value.toPath((Compile / packageBin / artifactPath).value).toFile
     val cp = (Runtime / dependencyClasspath).value
     opts :+ manifestExtra(a, cp)
+  },
+  updateSeed := {
+    val jar = fileConverter.value.toPath((Compile / packageBin).value).toFile
+    IO.copyFile(jar, stage0Seed)
+    streams.value.log.info(s"seed: ${stage0Seed} is now this build's onion jar")
   },
   dist := {
     val t = target.value

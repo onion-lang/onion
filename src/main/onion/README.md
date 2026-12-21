@@ -2,13 +2,14 @@
 
 These modules are written in **Onion itself** (`.on`). The build compiles them twice:
 
-1. **Stage 0**, before Scala and Java: with the released compiler pinned in `build.sbt`
-   (`stage0Version`). Java and Scala compile against these class files.
+1. **Stage 0**, before Scala and Java: with the seed, the compiler checked in at
+   `bootstrap/seed/onion-seed.jar`. Java and Scala compile against these class files.
 2. **Stage 1**, after: with the compiler just built. These class files ship in `onion.jar`.
 
-So a source here may only use what the pinned release can compile, and may only call
-the Java library methods that release has (stage 0 sees the released `onion.jar`, not this checkout's Java). If stage 0 fails on a
-new feature or fix, write the older form until the pin moves
+So a source here may only use what the seed can compile, and may only call the Java
+library methods the seed has (stage 0 sees the seed's `onion.jar`, not this checkout's Java).
+If stage 0 fails on a new feature or fix, write the older form or refresh the seed
+(`sbt updateSeed`)
 ([the bootstrap](../../../docs/design/self-hosting-bootstrap.md)).
 
 | File | What it is |

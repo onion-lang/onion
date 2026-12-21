@@ -1,0 +1,141 @@
+module onion.tools.project
+
+import {
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.Collections
+  java.util.TreeMap
+  java.util.TreeSet
+  onion.compiler.AST
+  java.nio.file.Paths as NioPaths
+  onion.compiler.toolbox.Paths as CompilerPaths
+}
+
+/**
+ * Which sources of a project can be run, written in Onion (`EntryPointDiscovery` stays as the entry
+ * point for its callers, docs/design/self-hosting-project.md).
+ *
+ * A source is an entry point when it declares a top-level `main`, when it is `src/main.on`
+ * with a top-level statement, or when its top level declares `tool`s and nothing else runs.
+ */
+final class OnionEntryPoints conforms EntryPoints {
+public:
+  def this {}
+
+  def discover(root: Path, units: java.util.List[AST.CompilationUnit]): java.util.List[EntryPoint] {
+    val canonicalRoot = canonicalizeRoot(root)
+    val sources = new ArrayList[SourceUnit]()
+    foreach unit in units { sources.add(normalizeUnit(canonicalRoot, unit)) }
+    rejectClassNameCollisions(sources)
+    val found = new ArrayList[EntryPoint]()
+    foreach source in sources {
+      val entry = entryPoint(source)
+      if entry != null { found.add(entry) }
+    }
+    Collections::sort(found, (a: EntryPoint, b: EntryPoint) -> compareEntries(a, b))
+    return found
+  }
+
+  def testEntry(root: Path, unit: AST.CompilationUnit): EntryPoint {
+    val source = normalizeUnit(canonicalizeRoot(root), unit)
+    return new EntryPoint(source.className, source.source, unit.location().line(), unit.location().column())
+  }
+
+private:
+  def canonicalizeRoot(root: Path): Path {
+    try {
+      return root.toRealPath()
+    } catch error: Exception {
+      throw ProjectGlue::failure("Could not resolve project root " + root + ": " + error.getMessage(), error)
+    }
+  }
+
+  def normalizeUnit(canonicalRoot: Path, unit: AST.CompilationUnit): SourceUnit {
+    val sourceFile: String? = unit.sourceFile()
+    if sourceFile == null || sourceFile.isEmpty() { throw ProjectGlue::failure("Parsed source has no source file") }
+    var canonicalSource: Path? = null
+    try {
+      val path = NioPaths::get(sourceFile)
+      val resolved = if path.isAbsolute() { path } else { canonicalRoot.resolve(path) }
+      canonicalSource = resolved.toRealPath()
+    } catch error: Exception {
+      throw ProjectGlue::failure("Could not resolve source file " + sourceFile + ": " + error.getMessage(), error)
+    }
+    val source: Path = canonicalSource!!
+    if source == canonicalRoot || !source.startsWith(canonicalRoot) {
+      throw ProjectGlue::failure("Source file is outside project root: " + source)
+    }
+    val parts = new ArrayList[String]()
+    foreach part in canonicalRoot.relativize(source) { parts.add(part.toString()) }
+    val simple = CompilerPaths::cutExtension(sourceFile) + "Main"
+    val declared: AST.ModuleDeclaration? = unit.`module`()
+    val className = if declared == null { simple } else { declared.name() + "." + simple }
+    return new SourceUnit(unit, String::join("/", parts), className)
+  }
+
+  def rejectClassNameCollisions(units: java.util.List[SourceUnit]): void {
+    val sourcesByClass = new TreeMap[String, TreeSet[String]]()
+    foreach unit in units {
+      if !sourcesByClass.containsKey(unit.className) { sourcesByClass.put(unit.className, new TreeSet[String]()) }
+      val sources: TreeSet[String] = sourcesByClass.get(unit.className)
+      sources.add(unit.source)
+    }
+    foreach className in sourcesByClass.keySet() {
+      val sources: TreeSet[String] = sourcesByClass.get(className)
+      if sources.size() > 1 {
+        throw ProjectGlue::failure("Generated top-level class collision for " + className + ": " + String::join(", ", sources))
+      }
+    }
+  }
+
+  def entryPoint(source: SourceUnit): EntryPoint? {
+    val toplevels = ProjectGlue::list(source.unit.toplevels())
+    var explicit: AST.FunctionDeclaration? = null
+    var firstStatement: AST.Toplevel? = null
+    var firstTool: AST.FunctionDeclaration? = null
+    foreach top in toplevels {
+      if top is AST.FunctionDeclaration {
+        val function = top as AST.FunctionDeclaration
+        if explicit == null && function.name() == "main" { explicit = function }
+        if firstTool == null && isTool(function) { firstTool = function }
+      }
+      if firstStatement == null && top is AST.BlockElement { firstStatement = top }
+    }
+    if explicit != null { return at(source, explicit.location()) }
+    if firstStatement != null {
+      return if source.source == "src/main.on" { at(source, firstStatement.location()) } else { null }
+    }
+    if firstTool != null {
+      // A source whose top level declares `tool`s, and has neither a `main` nor a top-level
+      // statement, is a CLI: the compiler synthesizes a `main(String[])` that dispatches
+      // through `onion.ToolCli`. This mirrors the condition under which the rewriting phase
+      // synthesizes that `main`.
+      return at(source, firstTool.location())
+    }
+    return null
+  }
+
+  static def at(source: SourceUnit, location: onion.compiler.Location): EntryPoint =
+    new EntryPoint(source.className, source.source, location.line(), location.column())
+
+  /** The marker the parser attaches to a `tool` declaration. */
+  static def isTool(function: AST.FunctionDeclaration): Boolean {
+    foreach annotation in ProjectGlue::list(function.annotations()) {
+      if (annotation as AST.Annotation).name() == "onion.tool" { return true }
+    }
+    return false
+  }
+
+  static def compareEntries(a: EntryPoint, b: EntryPoint): Int {
+    val bySource = a.source().compareTo(b.source())
+    if bySource != 0 { return bySource }
+    val byLine = Integer::compare(a.line(), b.line())
+    if byLine != 0 { return byLine }
+    val byColumn = Integer::compare(a.column(), b.column())
+    if byColumn != 0 { return byColumn }
+    return a.className().compareTo(b.className())
+  }
+}
+
+/** A parsed source with its path relative to the project root and its top-level class's name. */
+final class SourceUnit(val unit: AST.CompilationUnit, val source: String, val className: String)

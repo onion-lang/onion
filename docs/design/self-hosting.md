@@ -696,7 +696,7 @@ Two gaps met, both worked around:
 - `ClassType` is a Scala trait over a class, so Onion does not see it as a `Type`; a cast helper does.
 - `Class.getSuperclass()` is typed `Class[? super T]`, which does not fit a `Class[?]?` variable.
 
-Later typing ports are described in [self-hosting-typing.md](self-hosting-typing.md).
+Later typing ports are described in [self-hosting-typing.md](self-hosting-typing.md), the compiler's small helpers in [self-hosting-helpers.md](self-hosting-helpers.md).
 
 ## Typing: the checks a class gets once its members are known
 
@@ -829,19 +829,22 @@ Both tools' logic is written in Onion:
 - `src/main/onion-late/onion/tools/format/OnionSourceFormatting.on`: the formatter behind
   `onion fmt` and the language server's format-on-save, plus the token signature that proves a
   format changed only whitespace.
-- `src/main/onion-late/onion/tools/migrate/OnionMigrationRules.on`: every rewrite rule of
-  `onion migrate` (`ret` → `yield`, `self` → `this`, `OnionMath::randomInt` →
-  `Rand::nextInt`, `FunctionN[...]` → an arrow, `law`/`example` → a contract predicate), the
-  declared type names and the token signature.
+- `src/main/onion-late/onion/tools/migrate/OnionMigrationRules.on` and
+  `OnionMigrateCommand.on`: all of `onion migrate`, the rewrite rules (`ret` → `yield`,
+  `self` → `this`, `OnionMath::randomInt` → `Rand::nextInt`, `FunctionN[...]` → an arrow,
+  `law`/`example` → a contract predicate) and the command that decides by compiling which
+  rewrites to keep.
 
-`OnionFormatter` and `Migrator` keep their `standIn...` bodies; `-Donion.formatter=scala` and
-`-Donion.migrate=scala` force them. Neither runs inside a compilation, so under
-`-Donion.standins=check` every answer is also made by the stand-in and compared on the spot.
-`MigrateCommand` (the compile-and-keep loop, file handling and messages) stays in Scala.
+Neither tool runs while the compiler builds its late sources, so nothing stands in for them:
+the Scala rules were held to the Onion ones over the whole suite with
+`-Donion.standins=check` (#3692) and then deleted. What is left in Scala is how the CLI
+reaches them (`OnionFormatter`, `MigrateCommand`) and one call into the compiler
+(`MigrateGlue.check`); `OnionFormatter` also keeps the record of why the formatter's rules
+are what they are.
 
 | Check | Result |
 |---|---|
-| Same answers as the stand-in | `SourceFormattingParitySpec` and `MigrationRulesParitySpec`: the formatter's and each rule's edge cases, and every Onion source in the repository |
-| Same answers over the suite | the whole suite with `-Donion.standins=check`: no difference |
+| Same answers as the Scala rules, before they were deleted | #3692: parity specs over every Onion source in the repository, and the whole suite with `-Donion.standins=check` |
+| Behaviour | `OnionFormatterSpec`, `FormatCommandSpec`, `LspFormattingSpec`, `MigrateCommandSpec`, `OneRandomIntSpec` |
 
 No new gap.

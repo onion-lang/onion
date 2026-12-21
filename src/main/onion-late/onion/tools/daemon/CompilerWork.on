@@ -10,28 +10,15 @@ import {
 /**
  * What the compile daemon (a stage 0 source: `src/main/onion/onion/tools/daemon/`) runs for a
  * request: `onionc` and the compile half of `onion`. The daemon loads this class by name and
- * captures `System.out`/`System.err` around each call; Scala's `Console` is pointed at the
- * captured streams too, since it does not follow `System.setOut`.
+ * captures `System.out`/`System.err` around each call.
  */
 final class CompilerWork conforms DaemonWork {
 public:
   def this { }
 
-  def compile(args: String[]): Int {
-    val out = System::out
-    val err = System::err
-    val code: Object = scala.Console::withOut(out, () -> scala.Console::withErr(err, () -> CompilerFrontend::runCommandLine(args) as Object))
-    return (code as Integer).intValue()
-  }
+  def compile(args: String[]): Int = CompilerFrontend::runCommandLine(args)
 
   def compileScript(args: String[]): ScriptOutcome {
-    val out = System::out
-    val err = System::err
-    val outcome: Object = scala.Console::withOut(out, () -> scala.Console::withErr(err, () -> prepareScript(args) as Object))
-    return outcome as ScriptOutcome
-  }
-
-  static def prepareScript(args: String[]): ScriptOutcome {
     var verbose = false
     val rest = new ArrayList[String]()
     foreach a in args {

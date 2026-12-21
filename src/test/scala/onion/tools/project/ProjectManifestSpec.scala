@@ -1,5 +1,8 @@
 package onion.tools.project
 
+import ProjectFixtures.*
+import scala.jdk.CollectionConverters.*
+
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 
@@ -12,7 +15,7 @@ class ProjectManifestSpec extends AnyFunSuite with Matchers:
     val directory = Files.createTempDirectory("onion-project-manifest")
     val path = directory.resolve("onion.toml")
     Files.writeString(path, contents, StandardCharsets.UTF_8)
-    ProjectManifest.load(path)
+    loadManifest(path)
 
   private def error(contents: String): String =
     load(contents).left.toOption.value.message
@@ -108,7 +111,7 @@ class ProjectManifestSpec extends AnyFunSuite with Matchers:
       "\"org.postgresql:postgresql\" = \"42.7.3\"\n" +
       "\"com.fasterxml.jackson.core:jackson-databind\" = \"2.17.0\"\n"
     ).toOption.value
-    manifest.dependencies.map(_.render) shouldBe Seq(
+    manifest.dependencies.asScala.map(_.render) shouldBe Seq(
       "com.fasterxml.jackson.core:jackson-databind:2.17.0",
       "org.postgresql:postgresql:42.7.3"
     )
@@ -153,7 +156,7 @@ class ProjectManifestSpec extends AnyFunSuite with Matchers:
     // the range/dynamic check must tell the two apart.
     load(
       "[package]\nname = \"h\"\nversion = \"1.0.0\"\n[dependencies]\n\"a:b\" = \"1.0.0+build.5\"\n"
-    ).toOption.value.dependencies.map(_.render) shouldBe Seq("a:b:1.0.0+build.5")
+    ).toOption.value.dependencies.asScala.map(_.render) shouldBe Seq("a:b:1.0.0+build.5")
 
   test("still rejects root tables other than package and dependencies"):
     error("[package]\nname = \"h\"\nversion = \"1.0.0\"\n[profile]\nx = 1\n") shouldBe
@@ -170,13 +173,13 @@ class ProjectManifestSpec extends AnyFunSuite with Matchers:
     load(pkg +
       "[[repositories]]\nurl = \"https://one.example.com/maven\"\n" +
       "[[repositories]]\nurl = \"https://two.example.com/maven\"\n"
-    ).toOption.value.repositories shouldBe Seq(
+    ).toOption.value.repositories.asScala shouldBe Seq(
       "https://one.example.com/maven",
       "https://two.example.com/maven"
     )
 
   test("accepts a file URL, which is what a local repository looks like"):
-    load(pkg + "[[repositories]]\nurl = \"file:///tmp/repo\"\n").toOption.value.repositories shouldBe
+    load(pkg + "[[repositories]]\nurl = \"file:///tmp/repo\"\n").toOption.value.repositories.asScala shouldBe
       Seq("file:///tmp/repo")
 
   test("rejects a repository URL that is relative or uses an unsupported scheme"):

@@ -23,17 +23,14 @@ import {
 /**
  * The file work of `onion new`, `build` and `test`, written in Onion:
  *
- *   - what a declared dependency version may look like (`DependencyVersion`);
- *   - the build fingerprint (`BuildFingerprint`);
+ *   - what a declared dependency version may look like;
+ *   - the build fingerprint;
  *   - finding the project root and its sources (`ProjectLocator`, `ProjectLayout`);
- *   - deleting a tree and making a temporary directory inside a trusted boundary (`FileTree`);
- *   - a new project's files (`ProjectScaffolder`);
+ *   - deleting a tree and making a temporary directory inside a trusted boundary;
+ *   - a new project's files;
  *   - a test run as JUnit XML (`JUnitXmlReport`).
- *
- * Those Scala objects stay as thin entry points for their callers
- * (docs/design/self-hosting-project.md).
  */
-final class OnionProjectFiles conforms ProjectFiles {
+final class OnionProjectFiles {
   static val ManifestName: String = "onion.toml"
 
   // The commented `[dependencies]` block is discoverability, not decoration: a new project
@@ -72,7 +69,7 @@ public:
   def fingerprint(manifestBytes: Byte[], relatives: java.util.List[String], contents: java.util.List[Byte[]],
                   compilerIdentity: String, javaFeature: Int, dependencyCoordinates: java.util.List[String]): String {
     val digest = MessageDigest::getInstance("SHA-256")
-    update(digest, utf8(Integer::toString(BuildFingerprint::SchemaVersion())))
+    update(digest, utf8(Integer::toString(2)))
     update(digest, utf8(compilerIdentity))
     update(digest, utf8(Integer::toString(javaFeature)))
     update(digest, manifestBytes)
@@ -90,14 +87,13 @@ public:
     return HexFormat::of().formatHex(digest.digest())
   }
 
-  def projectRoot(start: Path): Path {
+  def projectRoot(start: Path): Path? {
     var current: Path? = start
     while current != null {
       if Files::isRegularFile(current.resolve(ManifestName)) { return current }
       current = current.getParent()
     }
-    val none: Path? = null
-    return none as Path
+    return null
   }
 
   def sourceFiles(directory: Path, root: Path, testsOnly: Boolean): java.util.List[ProjectSource] {
@@ -148,7 +144,7 @@ public:
   }
 
   def scaffold(parent: Path, name: String, writeFile: Consumer[Path]): ProjectPaths {
-    if !ProjectGlue::validName(name) { throw ProjectGlue::failure("Invalid project name: " + name) }
+    if !new OnionManifest().validName(name) { throw ProjectGlue::failure("Invalid project name: " + name) }
     val root = parent.toAbsolutePath().normalize().resolve(name)
     var createdRoot = false
     try {
@@ -159,7 +155,7 @@ public:
       writeFile.accept(root.resolve("onion.toml"))
       writeFile.accept(root.resolve("src/main.on"))
       writeFile.accept(root.resolve("tests/main_test.on"))
-      return ProjectGlue::paths(root.toRealPath())
+      return ProjectPaths::at(root.toRealPath())
     } catch error: Exception {
       if createdRoot {
         try {
@@ -181,23 +177,23 @@ public:
   // An XML file the CI parser rejects is worse than none: the failure then looks like a broken
   // pipeline instead of a failing test. So a test's captured output is escaped fully.
   def junitXml(result: TestRunResult, suiteName: String): String {
-    val cases = ProjectGlue::cases(result)
+    val cases = result.cases()
     val body = new StringBuilder()
     body.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
     body.append("<testsuite name=\"" + attribute(suiteName) + "\" tests=\"" + cases.size() + "\"" +
-      " failures=\"" + ProjectGlue::failed(result) + "\" errors=\"0\" skipped=\"0\">\n")
+      " failures=\"" + result.failed() + "\" errors=\"0\" skipped=\"0\">\n")
     foreach testCase in cases {
       // The class name is the source path and the name is the file, so a CI report groups
       // by directory the way it would for any other suite.
       val source = testCase.source()
       body.append("  <testcase classname=\"" + attribute(source) + "\" name=\"" + attribute(fileName(source)) + "\">\n")
-      val message: String? = ProjectGlue::orNull(testCase.failure())
+      val message: String? = testCase.failure()
       if message != null {
         val newline = firstLineEnd(message)
         val summary = if newline < 0 { message } else { message.substring(0, newline) }
         // The position (`tests/x_test.on:12`) goes in the body, so the summary a CI view
         // shows stays the message itself.
-        val where: String? = ProjectGlue::orNull(testCase.location())
+        val where: String? = testCase.location()
         val detail = if where == null { message } else { where + ": " + message }
         body.append("    <failure message=\"" + attribute(summary) + "\">" + escape(detail) + "</failure>\n")
       }

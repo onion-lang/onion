@@ -35,7 +35,7 @@ import {
  *
  * Every error names the file, line and column of the key at fault when tomlj knows it.
  */
-final class OnionManifest conforms ManifestReader {
+final class OnionManifest {
   static val SemVer: Pattern = Pattern::compile(
     "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)" +
     "(?:-((?:0|[1-9]\\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)" +
@@ -81,7 +81,7 @@ public:
     if !validVersion(version) { throw failureAt(path, packageTable, "version", "Invalid package version: " + version) }
     val dependencies = parseDependencies(path, result)
     val repositories = parseRepositories(path, result)
-    return ProjectGlue::manifest(name, version, path, bytes, dependencies, repositories)
+    return new ProjectManifest(name, version, path, bytes, dependencies, repositories)
   }
 
   def validName(value: String): Boolean = PackageName.matcher(value).matches()
@@ -143,7 +143,7 @@ private:
       if !table.isString(at) { throw versionFailure(path, table, at, key) }
       val version: String = table.getString(at)
       if version.isEmpty() { throw versionFailure(path, table, at, key) }
-      if !ProjectInOnion::files().isExactVersion(version) {
+      if !new OnionProjectFiles().isExactVersion(version) {
         throw failureAt(path, table, at, "dependencies.\"" + key +
           "\" must be an exact version, not a range or \"latest\" (found \"" + version + "\")")
       }

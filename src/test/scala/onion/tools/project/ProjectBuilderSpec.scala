@@ -1,5 +1,7 @@
 package onion.tools.project
 
+import ProjectFixtures.*
+
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.PrintStream
@@ -11,7 +13,7 @@ import java.nio.file.Path
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
-import onion.tools.CompiledClassWriter
+import onion.tools.CompiledClassFiles
 import org.scalatest.OptionValues.convertOptionToValuable
 import org.scalatest.funsuite.AnyFunSuite
 import org.scalatest.matchers.should.Matchers
@@ -56,12 +58,12 @@ class ProjectBuilderSpec extends AnyFunSuite with Matchers:
     reload(root)
 
   private def reload(root: Path): Fixture =
-    val paths = ProjectLocator.locate(root).toOption.value
+    val paths = locateProject(root).toOption.value
     Fixture(
       root,
       paths,
-      ProjectManifest.load(paths.manifest).toOption.value,
-      ProjectLayout.discover(paths).toOption.value
+      loadManifest(paths.manifest).toOption.value,
+      discoverLayout(paths).toOption.value
     )
 
   private def errStream(): (ByteArrayOutputStream, PrintStream) =
@@ -70,11 +72,11 @@ class ProjectBuilderSpec extends AnyFunSuite with Matchers:
 
   private def build(
     fixture: Fixture,
-    builder: ProjectBuilder = ProjectBuilder()
+    builder: ProjectBuilder = makeBuilder()
   ): (Either[ProjectError, ProjectBuild], String) =
     val (bytes, err) = errStream()
     val result =
-      try builder.build(fixture.paths, fixture.manifest, fixture.layout, err)
+      try attempt(builder.build(fixture.paths, fixture.manifest, fixture.layout, err))
       finally err.close()
     result -> Captured.text(bytes)
 
@@ -175,22 +177,22 @@ class ProjectBuilderSpec extends AnyFunSuite with Matchers:
 
     diagnostics shouldBe empty
     completed.cached shouldBe false
-    completed.state.classes shouldBe completed.state.classes.distinct.sorted
-    completed.state.entryPoints shouldBe Vector(
+    completed.state.classes.asScala shouldBe completed.state.classes.asScala.distinct.sorted
+    completed.state.entryPoints.asScala shouldBe Vector(
       EntryPoint("demo.a.alphaMain", "src/alpha.on", 3, 1),
       EntryPoint("demo.z.zetaMain", "src/zeta.on", 3, 1)
     )
-    completed.state.classes.foreach { className =>
-      val relative = CompiledClassWriter.relativePath(className).toOption.value
+    completed.state.classes.asScala.foreach { className =>
+      val relative = Option(CompiledClassFiles.relativePath(className).path).value
       Files.isRegularFile(project.paths.classes.resolve(relative), NOFOLLOW_LINKS) shouldBe true
     }
-    completed.state.classes should contain allOf (
+    completed.state.classes.asScala should contain allOf (
       "demo.a.Alpha",
       "demo.a.alphaMain",
       "demo.z.Zeta",
       "demo.z.zetaMain"
     )
-    BuildState.load(project.paths.buildState).toOption.value shouldBe completed.state
+    BuildState.load(project.paths.buildState) shouldBe completed.state
     temporaryDirectories(project.paths) shouldBe Vector.empty
 
   test("returns an exact cache hit without moving or staging output"):
@@ -199,7 +201,7 @@ class ProjectBuilderSpec extends AnyFunSuite with Matchers:
     val mover = CountingMover()
     val before = outputSnapshot(project.paths)
 
-    val (result, diagnostics) = build(project, ProjectBuilder(mover = mover))
+    val (result, diagnostics) = build(project, makeBuilder(mover = mover))
     val cached = result.toOption.value
 
     diagnostics shouldBe empty
@@ -220,7 +222,7 @@ class ProjectBuilderSpec extends AnyFunSuite with Matchers:
 
     def expectRebuild(
       mutate: => Unit,
-      builder: ProjectBuilder = ProjectBuilder()
+      builder: ProjectBuilder = makeBuilder()
     ): ProjectBuild =
       mutate
       val refreshed = reload(project.root)
@@ -249,10 +251,10 @@ class ProjectBuilderSpec extends AnyFunSuite with Matchers:
 
     expectRebuild(Files.delete(added))
 
-    expectRebuild((), ProjectBuilder(compilerIdentity = "different-compiler"))
+    expectRebuild((), makeBuilder(compilerIdentity = "different-compiler"))
     expectRebuild(
       (),
-      ProjectBuilder(
+      makeBuilder(
         compilerIdentity = "different-compiler",
         javaFeature = Runtime.version.feature + 1
       )
@@ -265,7 +267,7 @@ class ProjectBuilderSpec extends AnyFunSuite with Matchers:
     val project = fixture()
     val jar = Files.createTempDirectory("onion-builder-compiler").resolve("onion.jar")
     val cache = Files.createTempDirectory("onion-builder-identity-cache")
-    def builder() = ProjectBuilder(compilerIdentity = CompilerIdentity.compute("0.2.0", Seq(jar), Some(cache)))
+    def builder() = makeBuilder(compilerIdentity = compilerId("0.2.0", Seq(jar), Some(cache)))
 
     Files.writeString(jar, "compiler with the old effect table", UTF_8)
     build(project, builder())._1.toOption.value.cached shouldBe false
@@ -286,19 +288,19 @@ class ProjectBuilderSpec extends AnyFunSuite with Matchers:
     Files.writeString(project.paths.buildState, "{", UTF_8)
     build(reload(project.root))._1.toOption.value.cached shouldBe false
 
-    val current = BuildState.load(project.paths.buildState).toOption.value
+    val current = BuildState.load(project.paths.buildState)
     Files.writeString(
       project.paths.buildState,
-      BuildState.encode(current).replace(
-        s""""schemaVersion": ${BuildFingerprint.SchemaVersion}""",
-        s""""schemaVersion": ${BuildFingerprint.SchemaVersion + 1}"""
+      new OnionBuildRecords().encodeState(current).replace(
+        s""""schemaVersion": ${BuildState.schema()}""",
+        s""""schemaVersion": ${BuildState.schema() + 1}"""
       ),
       UTF_8
     )
     build(reload(project.root))._1.toOption.value.cached shouldBe false
 
-    val recorded = initial.state.classes.head
-    val relative = CompiledClassWriter.relativePath(recorded).toOption.value
+    val recorded = initial.state.classes.asScala.head
+    val relative = Option(CompiledClassFiles.relativePath(recorded).path).value
     Files.delete(project.paths.classes.resolve(relative))
     val rebuilt = build(reload(project.root))._1.toOption.value
     rebuilt.cached shouldBe false
@@ -339,9 +341,9 @@ class ProjectBuilderSpec extends AnyFunSuite with Matchers:
     temporaryDirectories(errorProject.paths) shouldBe Vector.empty
 
   test("requires successful compiler results to contain parsed source units"):
-    val missing = ProjectBuilder.requireParsedUnits(None).swap.toOption.value
+    val missing = attempt(ProjectBuilder.requireParsedUnits(null)).swap.toOption.value
     val empty =
-      ProjectBuilder.requireParsedUnits(Some(Seq.empty)).swap.toOption.value
+      attempt(ProjectBuilder.requireParsedUnits(java.util.List.of())).swap.toOption.value
 
     missing.message should include("Internal project error")
     missing.message should include("parsed source units")
@@ -365,7 +367,7 @@ class ProjectBuilderSpec extends AnyFunSuite with Matchers:
     val project = fixture()
     val mover = CountingMover(failure = Some(1))
 
-    val (result, _) = build(project, ProjectBuilder(mover = mover))
+    val (result, _) = build(project, makeBuilder(mover = mover))
 
     result.isLeft shouldBe true
     Files.notExists(project.paths.classes, NOFOLLOW_LINKS) shouldBe true
@@ -380,7 +382,7 @@ class ProjectBuilderSpec extends AnyFunSuite with Matchers:
 
     val firstExit = ProjectCommands().build(
       nested,
-      verbose = true,
+      true,
       PrintStream(firstOut, true, UTF_8),
       PrintStream(firstErr, true, UTF_8)
     )
@@ -393,7 +395,7 @@ class ProjectBuilderSpec extends AnyFunSuite with Matchers:
     val cachedErr = ByteArrayOutputStream()
     val cachedExit = ProjectCommands().build(
       nested,
-      verbose = false,
+      false,
       PrintStream(cachedOut, true, UTF_8),
       PrintStream(cachedErr, true, UTF_8)
     )
@@ -414,7 +416,7 @@ class ProjectBuilderSpec extends AnyFunSuite with Matchers:
 
     val exitCode = ProjectCommands().build(
       root,
-      verbose = false,
+      false,
       PrintStream(stdout, true, UTF_8),
       PrintStream(stderr, true, UTF_8)
     )

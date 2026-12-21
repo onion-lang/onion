@@ -1,0 +1,75 @@
+module onion.tools.project
+
+import {
+  java.io.PrintStream
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+  java.nio.file.StandardOpenOption
+  java.util.ArrayList
+  java.util.LinkedHashSet
+  onion.compiler.AST
+  onion.compiler.CompiledClass
+  onion.compiler.CompilerConfig
+  onion.compiler.InputSource
+  onion.compiler.OnionCompiler
+  onion.compiler.StringInputSource
+  onion.compiler.WarningLevel
+  onion.compiler.diagnostics.DiagnosticRenderer
+  onion.tools.CompiledClassWriter
+  scala.jdk.javaapi.CollectionConverters
+}
+
+record CompiledProject(hasErrors: Boolean, classes: List[CompiledClass], units: List[AST.CompilationUnit]?)
+
+final class ProjectGlue {
+public:
+  static def failure(message: String): ProjectFailure = failure(message, null)
+  static def failure(message: String, cause: Throwable?): ProjectFailure = new ProjectFailure(new ProjectError(message, cause))
+
+  static def nonFatal(error: Throwable): Boolean =
+    !(error is LinkageError) && !isFatal(error)
+
+  /** A linkage failure in a program counts as that program's failure. */
+  static def isFatal(error: Throwable): Boolean {
+    if (error is VirtualMachineError) || (error is ThreadDeath) || (error is InterruptedException) { return true }
+    // A Scala project may throw a control signal. Preserve it without loading Scala here.
+    var parent: Object? = error.getClass()
+    while parent != null {
+      val current = parent as Class[?]
+      if current.getName() == "scala.util.control.ControlThrowable" { return true }
+      parent = current.getSuperclass()
+    }
+    return false
+  }
+
+  static def writeNewFile(path: Path, name: String): void {
+    val contents = new OnionProjectFiles().scaffoldContents(path.getFileName().toString(), name)
+    Files::writeString(path, contents, StandardCharsets::UTF_8, StandardOpenOption::CREATE_NEW, StandardOpenOption::WRITE)
+  }
+
+  static def locked(deps: List[String], repositories: List[String], coordinates: List[String],
+                    artifacts: List[DependencyLock.LockedArtifact]): DependencyLock.Locked =
+    new DependencyLock.Locked(deps, repositories, coordinates, new LinkedHashSet[DependencyLock.LockedArtifact](artifacts))
+
+  /** Compile a snapshot. The same bytes were used to compute the build fingerprint. */
+  static def compileSources(classPath: List[String], outputDirectory: String, names: List[String],
+                            contents: List[Byte[]], diagnostics: PrintStream): CompiledProject {
+    val config = CompilerConfig::withWarningLevel(CompilerConfig::basic(classPath, "", "UTF-8", outputDirectory, 10),
+      WarningLevel::valueOf("On"))
+    val inputs = new ArrayList[InputSource]()
+    for var i: Int = 0; i < names.size(); i++ {
+      inputs.add(new StringInputSource(new String(contents[i], StandardCharsets::UTF_8), names[i]))
+    }
+    val compiled = new OnionCompiler(config).compileDetailed(CollectionConverters::asScala(inputs).toSeq())
+    DiagnosticRenderer::printDiagnostics(compiled.diagnostics(), diagnostics)
+    val parsed = compiled.debugArtifacts().parsedUnits()
+    val units: List[AST.CompilationUnit]? = if parsed.isDefined() { CollectionConverters::asJava(parsed.get()) } else { null }
+    return new CompiledProject(compiled.hasErrors(), CollectionConverters::asJava(compiled.classes()), units)
+  }
+
+  static def writeClasses(classes: List[CompiledClass]): void {
+    val error = CompiledClassWriter::writeAll(classes).error()
+    if error != null { throw failure(error!!.message(), error!!.cause()) }
+  }
+}

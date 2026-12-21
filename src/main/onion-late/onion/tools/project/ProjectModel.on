@@ -1,0 +1,181 @@
+module onion.tools.project
+
+import {
+  java.io.IOException
+  java.io.PrintStream
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.LinkOption
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.Collections
+  java.util.LinkedHashSet
+  java.util.Set
+}
+
+record ProjectError(message: String, cause: Throwable?)
+
+final class ProjectFailure(val problem: ProjectError) extends RuntimeException(problem.message(), problem.cause() as Throwable, false, false) {
+public:
+  def error(): ProjectError = problem
+}
+
+record ProjectPaths(root: Path, manifest: Path, target: Path, classes: Path, onionState: Path, buildState: Path) {
+public:
+  static def at(root: Path): ProjectPaths {
+    val target = root.resolve("target")
+    val state = target.resolve(".onion")
+    return new ProjectPaths(root, root.resolve("onion.toml"), target, target.resolve("classes"), state, state.resolve("build-state.json"))
+  }
+}
+
+final class ProjectLocator {
+public:
+  static def locate(start: Path): ProjectPaths {
+    val normalized = start.toAbsolutePath().normalize()
+    val root = new OnionProjectFiles().projectRoot(normalized)
+    if root == null { throw ProjectGlue::failure("Could not find onion.toml from " + normalized) }
+    try {
+      return ProjectPaths::at(root!!.toRealPath())
+    } catch error: IOException {
+      throw ProjectGlue::failure("Could not resolve project root: " + error.getMessage(), error)
+    }
+  }
+}
+
+record ProjectSource(path: Path, relative: String)
+
+record ProjectLayout(productionSources: List[ProjectSource], testSources: List[ProjectSource]) {
+private:
+  static def sources(directory: Path, root: Path, testsOnly: Boolean): List[ProjectSource] {
+    if !Files::isDirectory(directory, LinkOption::NOFOLLOW_LINKS) { return new ArrayList[ProjectSource]() }
+    try {
+      return new OnionProjectFiles().sourceFiles(directory, root, testsOnly)
+    } catch error: IOException {
+      throw ProjectGlue::failure("Could not discover sources in " + directory + ": " + error.getMessage(), error)
+    }
+  }
+
+public:
+  static def discover(paths: ProjectPaths): ProjectLayout {
+    val root = paths.root()
+    return new ProjectLayout(sources(root.resolve("src"), root, false), sources(root.resolve("tests"), root, true))
+  }
+}
+
+record Dependency(group: String, artifact: String, version: String) {
+public:
+  def render(): String = group + ":" + artifact + ":" + version
+}
+
+record ProjectManifest(name: String, version: String, path: Path, bytes: Byte[], dependencies: List[Dependency],
+                       repositories: List[String]) {
+public:
+  static def load(path: Path): ProjectManifest = new OnionManifest().load(path)
+}
+
+record ResolvedDependencies(coordinates: List[String], classpath: List[Path]) {
+public:
+  def isEmpty(): Boolean = classpath.isEmpty()
+  static def empty(): ResolvedDependencies = new ResolvedDependencies(new ArrayList[String](), new ArrayList[Path]())
+}
+
+/** A resolver can be supplied by tests. Only the direct dependencies are roots.
+ * Locked transitive versions are forced during resolution, preserving POM management. */
+interface DependencyResolver {
+  def resolve(dependencies: List[Dependency], repositories: List[String], progress: PrintStream?,
+              forced: List[Dependency]): ResolvedDependencies
+}
+
+final class DependencyClasspathRecord {
+public:
+  static def path(paths: ProjectPaths): Path = paths.onionState().resolve("dependency-classpath.json")
+}
+
+/** Coordinates are sorted. Repository order determines precedence. Artifacts form a set
+ * because the resolver does not pair coordinates with downloaded files. */
+final class DependencyLock {
+public:
+  static def inputOf(manifest: ProjectManifest): List[String] {
+    val coordinates = new ArrayList[String]()
+    foreach dep in manifest.dependencies() { coordinates.add(dep.render()) }
+    Collections::sort(coordinates)
+    return coordinates
+  }
+
+  record LockedArtifact(file: String, sha256: String)
+  record Locked(dependencies: List[String], repositories: List[String], coordinates: List[String],
+                artifacts: Set[LockedArtifact]) {
+  public:
+    def matches(manifest: ProjectManifest): Boolean =
+      dependencies == DependencyLock::inputOf(manifest) && repositories == manifest.repositories()
+    def key(): String = new OnionBuildRecords().lockKey(this)
+  }
+
+  static def path(paths: ProjectPaths): Path = paths.root().resolve("onion.lock")
+
+  static def write(paths: ProjectPaths, manifest: ProjectManifest, resolved: ResolvedDependencies): void {
+    val records = new OnionBuildRecords()
+    val artifacts = new LinkedHashSet[LockedArtifact]()
+    foreach file in resolved.classpath() {
+      artifacts.add(new LockedArtifact(file.getFileName().toString(), records.sha256(file)))
+    }
+    records.writeLock(path(paths), new Locked(inputOf(manifest), manifest.repositories(), resolved.coordinates(), artifacts))
+  }
+}
+
+record EntryPoint(className: String, source: String, line: Int, column: Int)
+record BuildState(schemaVersion: Int, fingerprint: String, classes: List[String], entryPoints: List[EntryPoint]) {
+public:
+  static def schema(): Int = 2
+
+  static def load(path: Path): BuildState {
+    try { return new OnionBuildRecords().decodeState(Files::readString(path, StandardCharsets::UTF_8)) }
+    catch error: IOException { throw ProjectGlue::failure("Could not read build state " + path + ": " + error.getMessage(), error) }
+  }
+
+  static def write(path: Path, state: BuildState): void {
+    try { Files::writeString(path, new OnionBuildRecords().encodeState(state), StandardCharsets::UTF_8) }
+    catch error: IOException { throw ProjectGlue::failure("Could not write build state " + path + ": " + error.getMessage(), error) }
+  }
+}
+
+record ProjectBuild(paths: ProjectPaths, manifest: ProjectManifest, layout: ProjectLayout, state: BuildState,
+                    cached: Boolean, dependencies: ResolvedDependencies)
+
+interface PathMover {
+  def move(source: Path, target: Path): void
+}
+
+final class SystemPathMover conforms PathMover {
+public:
+  def this {}
+  def move(source: Path, target: Path): void {
+    try { Files::move(source, target, java.nio.file.StandardCopyOption::ATOMIC_MOVE) }
+    catch unsupported: java.nio.file.AtomicMoveNotSupportedException { Files::move(source, target) }
+  }
+}
+
+final class CompilerIdentity {
+  // This JVM's compiler cannot change while it is running.
+  static val identity: String = new OnionCompilerIdentity().compute(onion.tools.OnionVersion::value(),
+    new OnionCompilerIdentity().locations(), onion.tools.ScriptClasspathCache::directory())
+public:
+  static def current(): String = identity
+}
+
+record ProjectBuilder(compilerIdentity: String, javaFeature: Int, mover: PathMover, resolver: DependencyResolver) {
+public:
+  static def requireParsedUnits(units: List[onion.compiler.AST.CompilationUnit]?): List[onion.compiler.AST.CompilationUnit] {
+    if units == null || units!!.isEmpty() {
+      throw ProjectGlue::failure("Internal project error: successful compilation returned no parsed source units")
+    }
+    return units!!
+  }
+
+  static def system(): ProjectBuilder =
+    new ProjectBuilder(CompilerIdentity::current(), Runtime::version().feature(), new SystemPathMover(), new OnionProjectRunning())
+
+  def build(paths: ProjectPaths, manifest: ProjectManifest, layout: ProjectLayout, err: PrintStream): ProjectBuild =
+    new OnionProjectBuilder().build(this, paths, manifest, layout, err)
+}

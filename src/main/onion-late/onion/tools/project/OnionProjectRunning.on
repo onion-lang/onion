@@ -22,11 +22,9 @@ import {
 }
 
 /**
- * Running a built program and resolving its dependencies, written in Onion
- * (`ProjectClassRunner` and `DependencyResolver` stay as the entry points for their callers,
- * docs/design/self-hosting-project.md).
+ * Resolve project dependencies and run a built program in its own class loader.
  */
-final class OnionProjectRunning conforms ProjectRunning {
+final class OnionProjectRunning conforms DependencyResolver {
 public:
   def this {}
 
@@ -47,7 +45,7 @@ public:
       contextChanged = true
       outcome = invoke(created, className, args)
     } catch error: Throwable {
-      if !isFatal(error) {
+      if !ProjectGlue::isFatal(error) {
         outcome = runtimeFailure(className, error)
       } else {
         throw error
@@ -68,7 +66,7 @@ public:
         }
       }
     }
-    if outcome == null { return ProjectGlue::programFailure("Could not initialize entrypoint " + className, null) }
+    if outcome == null { return new ProgramResult.Failure("Could not initialize entrypoint " + className, null) }
     return outcome!!
   }
 
@@ -78,7 +76,7 @@ public:
   // each stays under the POM that manages its version.
   def resolve(dependencies: java.util.List[Dependency], repositories: java.util.List[String], progress: PrintStream?,
               forced: java.util.List[Dependency]): ResolvedDependencies {
-    if dependencies.isEmpty() { return ProjectGlue::resolved(new ArrayList[String](), new ArrayList[Path]()) }
+    if dependencies.isEmpty() { return new ResolvedDependencies(new ArrayList[String](), new ArrayList[Path]()) }
     val cache = if progress != null {
       Cache::create().withLogger(Logger::progressBars(progress!!))
     } else {
@@ -113,7 +111,7 @@ public:
       Collections::sort(sorted)
       val classpath = new ArrayList[Path]()
       foreach file in result.getFiles() { classpath.add(file.toPath()) }
-      return ProjectGlue::resolved(sorted, classpath)
+      return new ResolvedDependencies(sorted, classpath)
     } catch error: CoursierError {
       throw ProjectGlue::failure("Could not resolve dependencies: " + error.getMessage(), error)
     }
@@ -130,48 +128,43 @@ private:
       try {
         main = entryClass.getDeclaredMethod("main", args.getClass())
       } catch error: NoSuchMethodException {
-        return ProjectGlue::programFailure("Entrypoint " + className + ".main(String[]) was not found", error)
+        return new ProgramResult.Failure("Entrypoint " + className + ".main(String[]) was not found", error)
       }
       val method: Method = main!!
       if !Modifier::isPublic(method.getModifiers()) {
-        return ProjectGlue::programFailure("Entrypoint " + className + ".main(String[]) is not public", null)
+        return new ProgramResult.Failure("Entrypoint " + className + ".main(String[]) is not public", null)
       }
       if !Modifier::isStatic(method.getModifiers()) {
-        return ProjectGlue::programFailure("Entrypoint " + className + ".main(String[]) is not static", null)
+        return new ProgramResult.Failure("Entrypoint " + className + ".main(String[]) is not static", null)
       }
       val invokeArgs = new Object[1]
       invokeArgs[0] = args
-      return ProjectGlue::programSuccess(method.invoke(null, invokeArgs))
+      return new ProgramResult.Success(method.invoke(null, invokeArgs))
     } catch error: ClassNotFoundException {
-      return ProjectGlue::programFailure("Entrypoint class " + className + " was not found", error)
+      return new ProgramResult.Failure("Entrypoint class " + className + " was not found", error)
     } catch error: InvocationTargetException {
       val cause: Throwable? = error.getCause()
       val thrown: Throwable = if cause == null { error } else { cause!! }
-      return ProjectGlue::programFailure(describe(thrown), thrown)
+      return new ProgramResult.Failure(describe(thrown), thrown)
     } catch error: Throwable {
-      if isFatal(error) { throw error }
+      if ProjectGlue::isFatal(error) { throw error }
       return runtimeFailure(className, error)
     }
   }
 
-  /** As Scala's NonFatal, plus a LinkageError, which counts as the program's failure. */
-  static def isFatal(error: Throwable): Boolean =
-    (error is VirtualMachineError) || (error is ThreadDeath) || (error is InterruptedException) ||
-    (error is scala.util.control.ControlThrowable)
-
   static def runtimeFailure(className: String, error: Throwable): ProgramResult =
-    ProjectGlue::programFailure("Could not invoke entrypoint " + className + ": " + describe(error), error)
+    new ProgramResult.Failure("Could not invoke entrypoint " + className + ": " + describe(error), error)
 
   def withLifecycleFailure(current: ProgramResult?, action: String, error: Throwable): ProgramResult {
-    if current != null && ProjectGlue::isProgramFailure(current!!) {
-      val primary: Throwable? = ProjectGlue::programCause(current!!)
+    if current != null && current!! is ProgramResult.Failure {
+      val primary: Throwable? = (current!! as ProgramResult.Failure).cause()
       if primary != null {
         primary!!.addSuppressed(error)
         return current!!
       }
-      return ProjectGlue::programFailure(ProjectGlue::programMessage(current!!), error)
+      return new ProgramResult.Failure((current!! as ProgramResult.Failure).message(), error)
     }
-    return ProjectGlue::programFailure("Could not " + action + ": " + describe(error), error)
+    return new ProgramResult.Failure("Could not " + action + ": " + describe(error), error)
   }
 
   static def describe(error: Throwable): String {

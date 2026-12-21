@@ -1,0 +1,120 @@
+module onion.tools.doc
+
+import {
+  java.io.File
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.util.ArrayList
+  onion.tools.ConsoleEncoding
+}
+
+record DocTag(kind: String, arg: String, desc: String)
+
+record DocComment(summary: String, body: String, tags: List[DocTag]) {
+public:
+  static def parse(raw: String): DocComment = new OnionDocGeneration().parseComment(raw)
+  def params(): List[DocTag] = OnionDocGeneration::tagsOf(this, "param")
+  def returns(): DocTag? = OnionDocGeneration::firstTag(this, "return")
+  def throwsTags(): List[DocTag] = OnionDocGeneration::throwsTags(this)
+  def see(): List[DocTag] = OnionDocGeneration::tagsOf(this, "see")
+  def since(): DocTag? = OnionDocGeneration::firstTag(this, "since")
+  def deprecated(): DocTag? = OnionDocGeneration::firstTag(this, "deprecated")
+  def author(): List[DocTag] = OnionDocGeneration::tagsOf(this, "author")
+}
+
+record DocMember(kind: String, name: String, signature: String, line: Int, doc: DocComment?)
+record DocType(kind: String, name: String, signature: String, line: Int, doc: DocComment?,
+               constructors: List[DocMember], methods: List[DocMember], fields: List[DocMember])
+record DocFile(sourceName: String, types: List[DocType])
+
+final class DocModel {
+public:
+  static def fromSource(sourceText: String, sourceName: String): DocFile =
+    new OnionDocGeneration().model(sourceText, sourceName)
+}
+
+final class Markdown {
+public:
+  static def toHtml(source: String): String = new OnionDocGeneration().markdown(source)
+}
+
+final class HtmlWriter {
+public:
+  static def write(files: List[DocFile], outDir: File): void {
+    Files::createDirectories(outDir.toPath())
+    Files::writeString(outDir.toPath().resolve("index.html"), indexPage(files), StandardCharsets::UTF_8)
+    foreach file in files {
+      foreach t in file.types() {
+        Files::writeString(outDir.toPath().resolve(t.name() + ".html"), typePage(t), StandardCharsets::UTF_8)
+      }
+    }
+  }
+
+  static def indexPage(files: List[DocFile]): String = new OnionDocGeneration().indexPage(files)
+  static def typePage(t: DocType): String = new OnionDocGeneration().typePage(t)
+}
+
+/** oniondoc -d <outdir> <source.on...> */
+final class OnionDoc {
+  static def printUsage(): void {
+    println("Usage: oniondoc -d <outdir> <source.on...>")
+    println("  -d <outdir>   output directory for the generated site (default: ./doc)")
+    println("  -h, --help    show this help")
+  }
+
+public:
+  static def main(args: String[]): void {
+    ConsoleEncoding::install()
+    val code = run(args)
+    if code != 0 { System::exit(code) }
+  }
+
+  static def run(args: String[]): Int {
+    var outDir = "./doc"
+    val sources = new ArrayList[String]()
+    for var i: Int = 0; i < args.length; i++ {
+      val arg = args[i]
+      if arg == "--help" || arg == "-h" {
+        printUsage()
+        return 0
+      } else if arg == "-d" {
+        if i + 1 >= args.length {
+          System::err.println("error: -d requires an output directory")
+          return 1
+        }
+        i++
+        outDir = args[i]
+      } else if arg.startsWith("-") {
+        System::err.println("error: unknown option: " + arg)
+        return 1
+      } else {
+        sources.add(arg)
+      }
+    }
+    if sources.isEmpty() {
+      System::err.println("error: no source files given")
+      printUsage()
+      return 1
+    }
+
+    val files = new ArrayList[DocFile]()
+    foreach path in sources {
+      val f = new File(path)
+      if !f.exists() {
+        System::err.println("error: file not found: " + path)
+        return 1
+      }
+      val text = new String(Files::readAllBytes(f.toPath()), StandardCharsets::UTF_8)
+      try {
+        files.add(DocModel::fromSource(text, f.getName()))
+      } catch e: Throwable {
+        System::err.println("error: failed to parse " + path + ": " + e.getMessage())
+        return 1
+      }
+    }
+    val out = new File(outDir)
+    HtmlWriter::write(files, out)
+    println("Documentation written to " + out.getAbsolutePath())
+    return 0
+  }
+}

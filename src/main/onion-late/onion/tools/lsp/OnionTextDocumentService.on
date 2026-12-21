@@ -69,11 +69,7 @@ class OnionTextDocumentService conforms TextDocumentService {
     }
   }
 
-  static def directiveLines(content: String): List[Integer] {
-    val out = new ArrayList[Integer]()
-    foreach n in scala.jdk.javaapi.CollectionConverters::asJava(ScriptDirectives::directiveLines(content)) { out.add(n as Integer) }
-    return out
-  }
+  static def directiveLines(content: String): List[Integer] = ScriptDirectives::directiveLines(content)
 
   def publish(uri: String, diagnostics: List[Diagnostic]): void {
     val c = client
@@ -179,13 +175,13 @@ class OnionTextDocumentService conforms TextDocumentService {
           "`onion` and `onionc` still read these directives when given this file directly.")))
     }
     val parsed = ScriptDirectives::parse(content)
-    if parsed.isLeft() {
-      val error = parsed.swap().toOption().get()
+    if parsed.isErr() {
+      val error = parsed.getError()
       val kept: List[String]? = lastScriptJars.get(uri)
       return new ScriptPlan(true, if kept == null { new ArrayList[String]() } else { kept as List[String] },
         one(analysis.directiveErrorDiagnostic(content, error.line(), error.column(), error.message())))
     }
-    val directives = parsed.toOption().get()
+    val directives = parsed.get()
     if directives.isEmpty() { return noDirectives(uri) }
     scriptKeys.put(uri, scriptClasspath.keyOf(directives))
     val found = scriptClasspath.lookup(directives)
@@ -263,7 +259,7 @@ public:
       val content = (state as DocumentState).content()
       // Saving is the signal to retry a dependency resolution that failed.
       val parsed = ScriptDirectives::parse(content)
-      if parsed.isRight() && !parsed.toOption().get().isEmpty() { scriptClasspath.retryIfFailed(parsed.toOption().get()) }
+      if parsed.isOk() && !parsed.get().isEmpty() { scriptClasspath.retryIfFailed(parsed.get()) }
       validateDocument(uri, content)
     }
   }

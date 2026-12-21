@@ -6,7 +6,7 @@ import org.scalatest.funspec.AnyFunSpec
  * Drift guard for the warning-code reference, mirroring ErrorCodeDocCoverageSpec.
  *
  * `E0xxx` error codes get a full reference table in docs/reference/error-codes.md,
- * guarded against drift. `W0xxx` warning codes (`WarningCategory` in Warning.scala,
+ * guarded against drift. `W0xxx` warning codes (`WarningCategory` in Warning.on,
  * surfaced via `--Wno`) had no such table and no guard. This is that tie.
  */
 class WarningCodeDocCoverageSpec extends AnyFunSpec {
@@ -15,10 +15,7 @@ class WarningCodeDocCoverageSpec extends AnyFunSpec {
     java.nio.file.Files.readString(java.nio.file.Path.of(p))
 
   private lazy val declared: Set[String] =
-    """extends WarningCategory\("(W\d+)"""".r
-      .findAllMatchIn(read("src/main/scala/onion/compiler/Warning.scala"))
-      .map(_.group(1))
-      .toSet
+    onion.compiler.WarningCategory.values().map(_.code()).toSet
 
   private def check(path: String): Unit = {
     val doc = read(path)
@@ -44,7 +41,7 @@ class WarningCodeDocCoverageSpec extends AnyFunSpec {
   // error-codes.md's "Every diagnostic code" table explicitly claims to list every
   // code "so a code seen in a build log can always be looked up" — but a build log
   // shows W-codes too, and the table only ever collected E-codes (via
-  // ErrorCodeDocCoverageSpec's separate guard on SemanticError.scala).
+  // ErrorCodeDocCoverageSpec's separate guard on SemanticError.on).
 
   it("the English diagnostic-code reference mentions every declared warning code, and no retired one") {
     check("docs/reference/error-codes.md")

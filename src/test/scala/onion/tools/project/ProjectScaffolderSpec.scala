@@ -1,5 +1,7 @@
 package onion.tools.project
 
+import ProjectFixtures.*
+
 import java.io.IOException
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
@@ -10,13 +12,19 @@ import org.scalatest.funsuite.AnyFunSuite
 import org.scalatest.matchers.should.Matchers
 
 class ProjectScaffolderSpec extends AnyFunSuite with Matchers:
+  private def scaffold(parent: Path, name: String): Either[ProjectError, ProjectPaths] =
+    scaffold(parent, name, path => ProjectGlue.writeNewFile(path, name))
+
+  private def scaffold(parent: Path, name: String, writeFile: java.util.function.Consumer[Path]) =
+    attempt(new OnionProjectFiles().scaffold(parent, name, writeFile))
+
   private def parentDirectory(): Path =
     Files.createTempDirectory("onion-project-scaffolder")
 
   test("creates the conventional project files with exact UTF-8 contents"):
     val parent = parentDirectory()
 
-    val paths = ProjectScaffolder.create(parent, "hello").toOption.value
+    val paths = scaffold(parent, "hello").toOption.value
 
     paths.root shouldBe parent.resolve("hello").toRealPath()
     String(Files.readAllBytes(paths.manifest), StandardCharsets.UTF_8) shouldBe
@@ -31,7 +39,7 @@ class ProjectScaffolderSpec extends AnyFunSuite with Matchers:
   test("rejects an invalid name without creating a project path"):
     val parent = parentDirectory()
 
-    ProjectScaffolder.create(parent, "not/a-project").isLeft shouldBe true
+    scaffold(parent, "not/a-project").isLeft shouldBe true
 
     Files.notExists(parent.resolve("not")) shouldBe true
 
@@ -40,7 +48,7 @@ class ProjectScaffolderSpec extends AnyFunSuite with Matchers:
     val existing = parent.resolve("hello")
     Files.writeString(existing, "keep this")
 
-    ProjectScaffolder.create(parent, "hello").isLeft shouldBe true
+    scaffold(parent, "hello").isLeft shouldBe true
 
     Files.readString(existing) shouldBe "keep this"
 
@@ -50,7 +58,7 @@ class ProjectScaffolderSpec extends AnyFunSuite with Matchers:
     val sentinel = existing.resolve("sentinel")
     Files.writeString(sentinel, "keep this")
 
-    ProjectScaffolder.create(parent, "hello").isLeft shouldBe true
+    scaffold(parent, "hello").isLeft shouldBe true
 
     Files.readString(sentinel) shouldBe "keep this"
 
@@ -58,7 +66,7 @@ class ProjectScaffolderSpec extends AnyFunSuite with Matchers:
     val parent = parentDirectory()
     val root = parent.resolve("hello")
 
-    val result = ProjectScaffolder.create(parent, "hello", path =>
+    val result = scaffold(parent, "hello", path =>
       if path.getFileName.toString == "main.on" then throw IOException("write failed")
       else Files.writeString(path, "created", StandardCharsets.UTF_8)
     )
@@ -68,6 +76,6 @@ class ProjectScaffolderSpec extends AnyFunSuite with Matchers:
 
   test("does not create a Git repository"):
     val parent = parentDirectory()
-    val paths = ProjectScaffolder.create(parent, "hello").toOption.value
+    val paths = scaffold(parent, "hello").toOption.value
 
     Files.notExists(paths.root.resolve(".git")) shouldBe true

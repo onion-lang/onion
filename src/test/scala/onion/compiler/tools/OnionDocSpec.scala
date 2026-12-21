@@ -4,6 +4,7 @@ import java.io.File
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import onion.tools.doc.{DocModel, HtmlWriter, OnionDoc}
+import scala.jdk.CollectionConverters.*
 import org.scalatest.funspec.AnyFunSpec
 
 class OnionDocSpec extends AnyFunSpec {
@@ -31,16 +32,16 @@ class OnionDocSpec extends AnyFunSpec {
   describe("DocModel + HtmlWriter") {
     it("extracts the type, member signature, and rendered doc") {
       val model = DocModel.fromSource(source, "Greeter.on")
-      assert(model.types.map(_.name) == List("Greeter"))
-      val greeter = model.types.head
-      assert(greeter.doc.isDefined)
-      assert(greeter.doc.get.body.contains("# Greeter"))
-      val method = greeter.methods.find(_.name == "greet").get
+      assert(model.types.asScala.map(_.name) == List("Greeter"))
+      val greeter = model.types.asScala.head
+      assert(greeter.doc != null)
+      assert(greeter.doc.body.contains("# Greeter"))
+      val method = greeter.methods.asScala.find(_.name == "greet").get
       assert(method.signature.contains("def greet(name: String): String"))
-      assert(method.doc.get.params.head.arg == "name")
+      assert(method.doc.params.asScala.head.arg == "name")
 
       val outDir = Files.createTempDirectory("oniondoc-test").toFile
-      HtmlWriter.write(List(model), outDir)
+      HtmlWriter.write(List(model).asJava, outDir)
 
       val index = new File(outDir, "index.html")
       val typePage = new File(outDir, "Greeter.html")
@@ -88,11 +89,11 @@ class OnionDocSpec extends AnyFunSpec {
           |}
           |""".stripMargin
       val model = DocModel.fromSource(broken, "Broken.on")
-      assert(model.types.map(_.name).contains("Good"))
-      assert(model.types.map(_.name).contains("AlsoGood"))
-      val alsoGood = model.types.find(_.name == "AlsoGood").get
-      assert(alsoGood.methods.exists(_.signature.contains("def fine(name: String): String")))
-      assert(alsoGood.doc.exists(_.body.contains("Also fine")))
+      assert(model.types.asScala.map(_.name).contains("Good"))
+      assert(model.types.asScala.map(_.name).contains("AlsoGood"))
+      val alsoGood = model.types.asScala.find(_.name == "AlsoGood").get
+      assert(alsoGood.methods.asScala.exists(_.signature.contains("def fine(name: String): String")))
+      assert(Option(alsoGood.doc).exists(_.body.contains("Also fine")))
     }
 
     it("runs end-to-end via OnionDoc.run") {

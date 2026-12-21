@@ -1,6 +1,7 @@
 package onion.compiler.tools
 
 import onion.tools.doc.DocComment
+import scala.jdk.CollectionConverters.*
 import org.scalatest.funspec.AnyFunSpec
 
 class DocCommentSpec extends AnyFunSpec {
@@ -19,10 +20,10 @@ class DocCommentSpec extends AnyFunSpec {
       val doc = DocComment.parse(raw)
       assert(doc.summary == "Adds two numbers together.")
       assert(doc.body.contains("More detail about the addition"))
-      assert(doc.params.map(_.arg) == List("a", "b"))
-      assert(doc.params.head.desc == "the first addend")
-      assert(doc.returns.isDefined)
-      assert(doc.returns.get.desc == "the sum of a and b")
+      assert(doc.params.asScala.map(_.arg) == List("a", "b"))
+      assert(doc.params.asScala.head.desc == "the first addend")
+      assert(doc.returns != null)
+      assert(doc.returns.desc == "the sum of a and b")
     }
 
     it("collects throws, see, since, deprecated, and author tags") {
@@ -36,12 +37,12 @@ class DocCommentSpec extends AnyFunSpec {
           | * @author Kota
           | */""".stripMargin
       val doc = DocComment.parse(raw)
-      assert(doc.throwsTags.head.arg == "IllegalStateException")
-      assert(doc.throwsTags.head.desc == "when broken")
-      assert(doc.see.head.desc == "SomethingElse")
-      assert(doc.since.get.desc == "1.2")
-      assert(doc.deprecated.get.desc == "use the other one")
-      assert(doc.author.head.desc == "Kota")
+      assert(doc.throwsTags.asScala.head.arg == "IllegalStateException")
+      assert(doc.throwsTags.asScala.head.desc == "when broken")
+      assert(doc.see.asScala.head.desc == "SomethingElse")
+      assert(doc.since.desc == "1.2")
+      assert(doc.deprecated.desc == "use the other one")
+      assert(doc.author.asScala.head.desc == "Kota")
     }
 
     it("treats the whole first paragraph as summary when no tags precede a blank line") {

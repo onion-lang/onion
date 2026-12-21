@@ -1,5 +1,7 @@
 package onion.tools.project
 
+import ProjectFixtures.*
+
 import java.io.IOException
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.Files
@@ -36,6 +38,9 @@ class BuildOutputTransactionSpec extends AnyFunSuite with Matchers:
       moves += source -> target
       failure(source, target).foreach(message => throw IOException(message))
       Files.move(source, target)
+
+  private def promote(paths: ProjectPaths, staging: Path, mover: PathMover) =
+    attempt(new OnionBuildRecords().promote(paths, staging, mover))
 
   private def paths(): ProjectPaths =
     val root = Files.createTempDirectory("onion-build-transaction").toRealPath()
@@ -93,7 +98,7 @@ class BuildOutputTransactionSpec extends AnyFunSuite with Matchers:
     val project = paths()
     val staged = staging(project, "first")
 
-    BuildOutputTransaction.promote(project, staged, FailingMover()).toOption.value
+    promote(project, staged, FailingMover()).toOption.value
 
     classSnapshot(project.classes) shouldBe Map("demo/Current.class" -> "first-current")
     Files.readString(project.buildState, UTF_8) shouldBe "first-state"
@@ -104,7 +109,7 @@ class BuildOutputTransactionSpec extends AnyFunSuite with Matchers:
     installOldOutput(project)
     val staged = staging(project, "replacement")
 
-    BuildOutputTransaction.promote(project, staged, FailingMover()).toOption.value
+    promote(project, staged, FailingMover()).toOption.value
 
     classSnapshot(project.classes) shouldBe
       Map("demo/Current.class" -> "replacement-current")
@@ -126,10 +131,10 @@ class BuildOutputTransactionSpec extends AnyFunSuite with Matchers:
       val staged = staging(project, s"failure-$failure")
 
       val result =
-        BuildOutputTransaction.promote(project, staged, FailingMover(Set(failure)))
+        promote(project, staged, FailingMover(Set(failure)))
 
       result.isLeft shouldBe true
-      result.swap.toOption.value.cause.value.getMessage should include(s"failure $failure")
+      result.swap.toOption.value.cause.getMessage should include(s"failure $failure")
       classSnapshot(project.classes) shouldBe expectedClasses
       Files.readAllBytes(project.buildState).toVector shouldBe expectedState
       temporaryDirectories(project) shouldBe Vector.empty
@@ -150,11 +155,11 @@ class BuildOutputTransactionSpec extends AnyFunSuite with Matchers:
     )
 
     val error =
-      BuildOutputTransaction.promote(project, staged, mover).swap.toOption.value
+      promote(project, staged, mover).swap.toOption.value
 
     mover.calls shouldBe 5
-    error.cause.value.getMessage shouldBe "primary new-state failure"
-    error.cause.value.getSuppressed.toVector.map(_.getMessage) shouldBe
+    error.cause.getMessage shouldBe "primary new-state failure"
+    error.cause.getSuppressed.toVector.map(_.getMessage) shouldBe
       Vector("class rollback failure")
     Files.notExists(project.classes, NOFOLLOW_LINKS) shouldBe true
     Files.notExists(project.buildState, NOFOLLOW_LINKS) shouldBe true
@@ -171,7 +176,7 @@ class BuildOutputTransactionSpec extends AnyFunSuite with Matchers:
     val staged = staging(project, "pair-order")
     val mover = FailingMover(Set(4))
 
-    BuildOutputTransaction.promote(project, staged, mover).isLeft shouldBe true
+    promote(project, staged, mover).isLeft shouldBe true
 
     mover.moves.takeRight(2).map(_._2).toVector shouldBe
       Vector(project.classes, project.buildState)
@@ -193,12 +198,12 @@ class BuildOutputTransactionSpec extends AnyFunSuite with Matchers:
     )
 
     val error =
-      BuildOutputTransaction.promote(project, staged, mover).swap.toOption.value
+      promote(project, staged, mover).swap.toOption.value
 
     mover.moves.takeRight(2).map(_._2).toVector shouldBe
       Vector(project.classes, project.buildState)
-    error.cause.value.getMessage shouldBe "primary new-state failure"
-    error.cause.value.getSuppressed.toVector.map(_.getMessage) shouldBe
+    error.cause.getMessage shouldBe "primary new-state failure"
+    error.cause.getSuppressed.toVector.map(_.getMessage) shouldBe
       Vector("state rollback failure")
     classSnapshot(project.classes) should contain("demo/Old.class" -> "old-class")
     Files.notExists(project.buildState, NOFOLLOW_LINKS) shouldBe true
@@ -213,7 +218,7 @@ class BuildOutputTransactionSpec extends AnyFunSuite with Matchers:
     val sentinel = Files.writeString(outside.resolve("keep.txt"), "keep", UTF_8)
     Files.createSymbolicLink(staged.resolve("outside"), outside)
 
-    FileTree.delete(staged, project.target)
+    new OnionProjectFiles().deleteTree(staged, project.target)
 
     Files.notExists(staged, NOFOLLOW_LINKS) shouldBe true
     Files.readString(sentinel, UTF_8) shouldBe "keep"
@@ -222,8 +227,8 @@ class BuildOutputTransactionSpec extends AnyFunSuite with Matchers:
     val project = paths()
     val outside = Files.createTempDirectory("onion-build-transaction-untrusted")
 
-    intercept[IOException](FileTree.delete(project.target, project.target))
-    intercept[IOException](FileTree.delete(outside, project.target))
+    intercept[IOException](new OnionProjectFiles().deleteTree(project.target, project.target))
+    intercept[IOException](new OnionProjectFiles().deleteTree(outside, project.target))
 
     Files.isDirectory(project.target, NOFOLLOW_LINKS) shouldBe true
     Files.isDirectory(outside, NOFOLLOW_LINKS) shouldBe true
@@ -233,7 +238,7 @@ class BuildOutputTransactionSpec extends AnyFunSuite with Matchers:
     var rawCreated: Option[Path] = None
 
     val error = intercept[IOException] {
-      ProjectTemporaryDirectory.create(
+      new OnionProjectFiles().temporaryDirectory(
         project.onionState,
         "staging-canonical-failure-",
         project.target,

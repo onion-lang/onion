@@ -22,18 +22,72 @@ These are stage 0 sources. The Scala versions are gone.
 | Console encoding (`ONION_CONSOLE_ENCODING`) | `onion/tools/ConsoleEncoding.on` | `ConsoleEncoding.install()`, `decide`, `decideStdin`, `parseMode`; `ConsoleDecision`, `ConsoleEncodingMode` |
 | Command-line option parser | `onion/tools/option/CommandLineParser.on` | `CommandLineParser`, `OptionConfig`, `ParseSuccess`/`ParseFailure` (Java collections), `ValuedParam`/`NoValuedParam` |
 | Version string | `onion/tools/OnionVersion.on` | `OnionVersion.value` |
+| Runtime error report (`onion script.on`, `onion test`) | `onion/tools/RuntimeErrorReporter.on` | `render`; `firstUserFrame` and `sourceLine` return null for "none" |
+| Compile daemon (`ONION_DAEMON=1`) | `onion/tools/daemon/*.on` | `DaemonClient`, `OnionDaemon`, `DaemonProtocol`; the daemon runs requests through `CompilerWork` (Scala, loaded by name) |
+| Markdown example extractor (readiness checks) | `onion/tools/readiness/docs/MarkdownExampleExtractor.on` | `MarkdownExampleExtractor.extract`, `DocumentationDirectives.parse`; Java lists |
 
 Notes:
 
 - The option records are Java records: Scala matches them by type
   (`case Some(p: ValuedParam) => p.value()`), not by destructuring.
+- Example kinds are records (`CompileExample`, `RunExample`, `RejectExample(code)`,
+  `FragmentExample(reason)`): the pinned release has no nested types in an interface.
+- The daemon cannot name the compiler (stage 0 sees only the release), so `OnionDaemon` loads
+  `onion.tools.daemon.CompilerWork` by name. That small Scala class runs `onionc` or the compile
+  half of `onion`, and converts classes to and from the wire records.
+- The runtime error report reads the `errorMessage` bundle itself, as the compiler's messages do.
 - `parseMode` returns null for a value it does not know; `unknownModeWarning` gives the warning.
 - Gotcha met: a function-typed parameter named like a static method of the same class
   (`consoleIsTerminal`) resolves the call `consoleIsTerminal()` to the method. Name them apart.
+
+## Ported as a late source, without a stand-in
+
+The REPL uses this build's compiler classes, so it is a late source. It is not run while the
+compiler builds, so it needs no Scala stand-in: the Scala version is deleted.
+
+| Part | Onion source | How Scala reaches it |
+|---|---|---|
+| REPL (`onion repl`, `onion-repl`) | `onion-late/onion/tools/Repl.on` | by name: the launchers name `onion.tools.Repl`, `onion repl` calls its `main` reflectively |
+
+`ReplSupport` (Scala) hands the REPL the compiler's results as Java collections and nulls, and
+makes the one case-class copy Onion cannot (dropping the placeholder class of a lone `import`).
+
+## Readiness benchmark, ported without a stand-in
+
+`sbt benchmark` (`onion.tools.BenchmarkRunner`) and its performance policy are stage 0 sources.
+They never run while the compiler builds, so they need no stand-in: the Scala versions are deleted.
+
+| Part | Onion source | What Scala sees |
+|---|---|---|
+| Runner (`sbt benchmark`, `sbt bench`) | `onion/tools/BenchmarkRunner.on` | `BenchmarkRunner.main`, `buildReport`, `runScenarios`, `effectiveConfig`; Java lists |
+| Model, statistics, options, report | `onion/tools/readiness/benchmark/Benchmark{Model,Statistics,Options,Report}.on` | records, enums with `wireName()` (`ScenarioKind.PROCESS_COLD`), `BenchmarkRunConfig`; null for "none" |
+| Engine (timeouts, deferred session close) | `onion/tools/readiness/benchmark/BenchmarkEngine.on` | `BenchmarkEngine`, `SystemNanoClock`, `BenchmarkExecutor`; interfaces `BenchmarkScenario`, `BenchmarkSession`, `NanoClock` |
+| Environment and git metadata | `onion/tools/readiness/benchmark/BenchmarkMetadata.on` | `EnvironmentMetadata.capture`, `parseOsRelease` (an `OsRelease`), `GitMetadata.capture` (a `GitCapture`) |
+| JSON and text rendering | `onion/tools/readiness/benchmark/BenchmarkRender.on` | `BenchmarkRender.json`, `text` |
+| Workloads, child JVM, processes, REPL client | `onion/tools/readiness/benchmark/{CompileWorkload,JvmRuntime,ProcessSupport,ReplProcess}.on` | `CompileWorkload.fromFiles`, `JvmRuntime.current`, `SystemProcessLauncher`, `ProcessReplClient` |
+| Process-cold and persistent-REPL scenarios | `onion/tools/readiness/benchmark/{ProcessColdScenario,PersistentReplScenario}.on` | `ProcessColdScenario`, `PersistentReplScenario` |
+| Absolute performance policy | `onion/tools/readiness/policy/PerformancePolicy.on` | `AbsolutePerformancePolicy.evaluate`, `budgets()`; `PolicyCheckStatus`, `PolicyOverallStatus` |
+
+Kept in Scala, because they use the compiler: `FreshCompileScenario` and `CompileScenarioCatalog`
+(`src/main/scala/onion/tools/readiness/benchmark/FreshCompileScenario.scala`).
+
+Notes:
+
+- The runner loads the catalog by name: `DefaultScenarioCatalog` (Scala, no-argument
+  constructor) implements the Onion interface `ScenarioCatalog`.
+- `JvmRuntime` names the compiler, Scala, ASM and JLine classes (`Class.forName`) to find the
+  child JVM's class path entries.
+- `BenchmarkRender.json` calls `onion.Json.stringifyPretty` by reflection: `onion.Json` is a Java
+  class of this build, which a stage 0 source cannot see.
+- `Either` results became records with one null side: `SummaryOutcome`, `BenchmarkOptionsParse`,
+  `GitCapture`. `BenchmarkRunConfig` is a class, so its constructor keeps rejecting bad counts.
+- Gotcha met: the pinned release leaves a `static val` in a record body uninitialized (null).
+  Put such constants in a class, or in a local.
 
 ## Checks
 
 | Check | Result |
 |---|---|
 | The CLI specs (options, console encoding, daemon, script runner, fixpoint) | pass |
+| The readiness benchmark and policy specs, and `sbt benchmark` with the same JSON fields as before | pass |
 | `testFull` in `en` and `ja` | pass |

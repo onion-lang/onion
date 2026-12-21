@@ -150,4 +150,62 @@ class BackendBookkeepingParitySpec extends AnyFunSpec {
       assert(traces.exists(_.contains(s"${Opcodes.POP2}")) && traces.exists(_.contains(s"${Opcodes.POP},")))
     }
   }
+
+  /** Gives out slots in a random order and writes down every answer the slot table gives. */
+  private def slotTrace(seed: Long): String = {
+    import org.objectweb.asm.{Type as AsmType}
+    val rnd = new scala.util.Random(seed)
+    val cw = new ClassWriter(ClassWriter.COMPUTE_FRAMES)
+    cw.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, "T", null, "java/lang/Object", null)
+    val kinds = Array(AsmType.INT_TYPE, AsmType.LONG_TYPE, AsmType.DOUBLE_TYPE, AsmType.getType("Ljava/lang/String;"))
+    val params = Array.fill(rnd.nextInt(4))(kinds(rnd.nextInt(kinds.length)))
+    val isStatic = rnd.nextBoolean()
+    val gen = MethodEmitter.newGenerator(cw, if (isStatic) Opcodes.ACC_STATIC else 0, "f", AsmType.VOID_TYPE, params)
+    val binding = new onion.compiler.ClosureLocalBinding(0, 5, TypedAST.BasicType.INT, false, rnd.nextBoolean())
+    val locals =
+      if (rnd.nextBoolean()) LocalSlots.closure(gen, "T$Closure1", Seq(binding, new onion.compiler.ClosureLocalBinding(1, 2, TypedAST.BasicType.INT, true, true)))
+      else LocalSlots.fresh(gen)
+    locals.withParameters(isStatic, params)
+    if (!isStatic) locals.withThis("LT;")
+    val out = new StringBuilder(locals.getClass.getSimpleName.contains("Closure").toString)
+    for (_ <- 0 until 30) {
+      val i = rnd.nextInt(40) - 2
+      val tp = kinds(rnd.nextInt(kinds.length))
+      val answer =
+        try
+          rnd.nextInt(6) match {
+            case 0 => if (i >= 0) locals.getOrAllocateSlot(i, tp).toString else "-"
+            case 1 => if (i >= 0) locals.allocateSlot(i, tp).toString else "-"
+            case 2 => if (i >= 0) { locals.markAsBoxed(i); "boxed" } else "-"
+            case 3 => s"${locals.isBoxed(i)}${locals.isParameter(i)}"
+            case 4 => locals.slotIndex(i).toString
+            case _ => locals match {
+              case c: ClosureLocalVarContext => s"${Option(c.capturedAt(rnd.nextInt(2), i)).map(b => s"${b.frameIndex}:${b.index}")}/${c.capturedFieldName(1, i)}/${c.closureClassName}"
+              case _ => "plain"
+            }
+          }
+        catch { case e: IllegalStateException => e.getMessage }
+      out ++= answer += ' '
+    }
+    out ++= locals.debugLocalArray.mkString(",")
+    out.toString
+  }
+
+  describe("the slot table written in Onion") {
+    it("is loaded") {
+      assert(LocalSlots.inOnion != null)
+    }
+
+    it("gives out slots as the Scala slot table does") {
+      (0L until 300L).foreach { seed =>
+        assert(slotTrace(seed) == StandIns.run(slotTrace(seed)), s"for seed $seed")
+      }
+    }
+  }
+
+  describe("the class books written in Onion") {
+    it("are loaded") {
+      assert(ClassBooks.inOnion != null)
+    }
+  }
 }

@@ -30,3 +30,20 @@ These passes are Onion code:
 |---|---|
 | Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
 | Same verdicts and the same order of defaults | `ContractPassesParitySpec`: 20,000 random history clauses, 5,000 random sets of default jobs |
+
+## A write that breaks a `history`
+
+The history-write pass is Onion code:
+`src/main/onion-late/onion/compiler/typing/OnionHistoryWrites.on`.
+
+- It finds the writes that break a `history` from the syntax alone (E0109), also in inherited
+  methods and through `super` calls.
+- It hands the rest to the solver: a proved history drops its runtime guard, a counterexample goes
+  to the replay after code generation.
+- What nothing settles is W0024, with its reason.
+- `-Donion.historywrites=scala` forces the Scala stand-in, `HistoryWritePass`. The Onion code
+  reaches the compiler through `HistoryWriteHost`, a small Scala class.
+
+| Check | Result |
+|---|---|
+| Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |

@@ -1,0 +1,331 @@
+module onion.tools.readiness.docs
+
+import {
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.Collections
+  java.util.HashMap
+  java.util.HashSet
+  java.util.LinkedHashMap
+  java.util.List
+  java.util.Map
+  java.util.Set
+  java.util.regex.Pattern
+}
+
+/** A 1-based line of a Markdown file. */
+record MarkdownLocation(path: Path, line: Int)
+
+/** How a documented Onion example is checked. */
+interface ExampleKind { }
+
+/** `<!-- onion-example: compile -->`: the example must compile. */
+record CompileExample() conforms ExampleKind
+
+/** `<!-- onion-example: run -->`: the example must run and print its declared output. */
+record RunExample() conforms ExampleKind
+
+/** `<!-- onion-example: reject code=E0059 -->`: the example must fail with that error code. */
+record RejectExample(code: String) conforms ExampleKind
+
+/** `<!-- onion-example: fragment reason="..." -->`: not checked alone, for the reason given. */
+record FragmentExample(reason: String) conforms ExampleKind
+
+/** The stream a run example's declared output is compared with. */
+enum OutputChannel { STDOUT, STDERR }
+
+/** A run example's declared output: a `text` fence after an `onion-output` directive. */
+record ExpectedOutput(location: MarkdownLocation, channel: OutputChannel, text: String)
+
+/** An Onion fence with its classification: `location` is the fence, `codeLine` its first code line. */
+record DocumentationExample(location: MarkdownLocation, codeLine: Int, code: String, kind: ExampleKind, outputs: List[ExpectedOutput])
+
+/** Something wrong with the documentation markup, at a line. */
+record DocumentationIssue(location: MarkdownLocation, message: String)
+
+/** Every example of a file, and every issue; the file is valid when there is no issue. */
+record ExtractionResult(examples: List[DocumentationExample], issues: List[DocumentationIssue]) {
+public:
+  def isValid(): Boolean = issues().isEmpty()
+}
+
+/** A documentation directive: an `onion-example` or an `onion-output` comment. */
+interface DocumentationDirective { }
+
+/** `<!-- onion-example: ... -->` with the kind it names. */
+record ExampleDirective(kind: ExampleKind) conforms DocumentationDirective
+
+/** `<!-- onion-output: stdout|stderr -->`. */
+record OutputDirective(channel: OutputChannel) conforms DocumentationDirective
+
+/** A line that is an Onion directive: either the directive, or the issue that it is malformed. */
+record ParsedDirective(directive: DocumentationDirective?, issue: DocumentationIssue?)
+
+/** A fenced block of a Markdown file; lines are 1-based. */
+record MarkdownFence(language: String, content: String, openingLine: Int, contentLine: Int, closingLine: Int)
+
+/** Reads the documentation directives (`<!-- onion-example: ... -->`, `<!-- onion-output: ... -->`). */
+final class DocumentationDirectives {
+  static val EXAMPLE_DIRECTIVE: Pattern = Pattern::compile("<!--\\s*onion-example:.*")
+  static val OUTPUT_DIRECTIVE: Pattern = Pattern::compile("<!--\\s*onion-output:.*")
+  static val REJECT: Pattern = Pattern::compile("<!--\\s+onion-example:\\s+reject\\s+code=(E\\d{4})\\s+-->")
+  static val FRAGMENT: Pattern = Pattern::compile("<!--\\s+onion-example:\\s+fragment\\s+reason=\"([^\"]+)\"\\s+-->")
+public:
+  /** The directive on `line`, the issue that it is a malformed one, or null for any other line. */
+  static def parse(line: String, location: MarkdownLocation): ParsedDirective? {
+    val value = line.trim()
+    if value == "<!-- onion-example: compile -->" { return found(new ExampleDirective(new CompileExample())) }
+    if value == "<!-- onion-example: run -->" { return found(new ExampleDirective(new RunExample())) }
+    val reject = REJECT.matcher(value)
+    if reject.matches() { return found(new ExampleDirective(new RejectExample(reject.group(1)))) }
+    val fragment = FRAGMENT.matcher(value)
+    if fragment.matches() && !fragment.group(1).trim().isEmpty() {
+      return found(new ExampleDirective(new FragmentExample(fragment.group(1))))
+    }
+    if value == "<!-- onion-output: stdout -->" { return found(new OutputDirective(OutputChannel::STDOUT)) }
+    if value == "<!-- onion-output: stderr -->" { return found(new OutputDirective(OutputChannel::STDERR)) }
+    if looksLikeExample(line) || looksLikeOutput(line) {
+      return new ParsedDirective(null, new DocumentationIssue(location, "unsupported or malformed Onion documentation directive: " + value))
+    }
+    return null
+  }
+
+  /** Whether `line` claims to be an `onion-example` directive, well-formed or not. */
+  static def looksLikeExample(line: String): Boolean = EXAMPLE_DIRECTIVE.matcher(line.trim()).matches()
+
+  /** Whether `line` claims to be an `onion-output` directive, well-formed or not. */
+  static def looksLikeOutput(line: String): Boolean = OUTPUT_DIRECTIVE.matcher(line.trim()).matches()
+
+private:
+  def this { }
+
+  static def found(directive: DocumentationDirective): ParsedDirective = new ParsedDirective(directive, null)
+}
+
+/**
+ * Finds the Onion examples of a Markdown file and how each is to be checked.
+ *
+ * Every ```` ```onion ```` fence must be classified by an `onion-example` directive on the
+ * nearest non-blank line above it. A run example declares its stdout (and then optionally its
+ * stderr) in `text` fences, each after an `onion-output` directive. Directive-looking lines
+ * inside fences are content, never directives. Every problem is an issue, reported in source
+ * order.
+ */
+final class MarkdownExampleExtractor {
+  static val FENCE_OPENING: Pattern = Pattern::compile("^\\s*(`{3,})([^`]*)$")
+public:
+  static def extract(path: Path, markdown: String): ExtractionResult {
+    val lines: String[] = markdown.replace("\r\n", "\n").replace("\r", "\n").split("\n", -1)
+    val fences: List[MarkdownFence] = new ArrayList[MarkdownFence]()
+    val issues: List[DocumentationIssue] = new ArrayList[DocumentationIssue]()
+    val fencedLines: Set[JInteger] = new HashSet[JInteger]()
+    val unterminated: List[JInteger] = new ArrayList[JInteger]()
+    scanFences(path, lines, fences, issues, fencedLines, unterminated)
+    val directives = scanDirectives(path, lines, fencedLines)
+    val examples: List[DocumentationExample] = new ArrayList[DocumentationExample]()
+    val consumedExamples: Set[JInteger] = new HashSet[JInteger]()
+    val consumedOutputs: Set[JInteger] = new HashSet[JInteger]()
+    val fenceByOpening: Map[JInteger, MarkdownFence] = new HashMap[JInteger, MarkdownFence]()
+    foreach fence: MarkdownFence in fences { fenceByOpening.put(JInteger::valueOf(fence.openingLine()), fence) }
+
+    foreach parsed: ParsedDirective in directives.values() {
+      val issue: DocumentationIssue? = parsed.issue()
+      if issue != null { issues.add(issue) }
+    }
+
+    foreach fence: MarkdownFence in fences {
+      if fence.language() == "onion" {
+        val kind: ExampleKind? = classificationBefore(path, lines, fence.openingLine(), directives, consumedExamples, issues)
+        if kind != null {
+          val outputs: List[ExpectedOutput] =
+            if kind is RunExample { outputsAfter(path, lines, fence, directives, fenceByOpening, consumedOutputs, issues) }
+            else { new ArrayList[ExpectedOutput]() }
+          examples.add(new DocumentationExample(new MarkdownLocation(path, fence.openingLine()), fence.contentLine(), fence.content(), kind as ExampleKind, outputs))
+        }
+      }
+    }
+
+    foreach openingLine: JInteger in unterminated {
+      classificationBefore(path, lines, openingLine.intValue(), directives, consumedExamples, issues)
+    }
+
+    foreach entry: Map.Entry[JInteger, ParsedDirective] in directives.entrySet() {
+      val line = entry.getKey()
+      val directive: DocumentationDirective? = entry.getValue().directive()
+      if directive is ExampleDirective && !consumedExamples.contains(line) {
+        issues.add(new DocumentationIssue(new MarkdownLocation(path, line.intValue()), "orphaned Onion example directive"))
+      } else if directive is OutputDirective && !consumedOutputs.contains(line) {
+        issues.add(new DocumentationIssue(new MarkdownLocation(path, line.intValue()), "orphaned Onion output directive"))
+      }
+    }
+
+    val ordered: List[DocumentationIssue] = new ArrayList[DocumentationIssue]()
+    foreach issue: DocumentationIssue in issues {
+      if !ordered.contains(issue) { ordered.add(issue) }
+    }
+    Collections::sort(ordered, (a: DocumentationIssue, b: DocumentationIssue) -> compareIssues(a, b))
+    return new ExtractionResult(examples, ordered)
+  }
+
+private:
+  def this { }
+
+  // By file, then line, then message; a stable sort keeps the rest in the order found.
+  static def compareIssues(a: DocumentationIssue, b: DocumentationIssue): Int {
+    val byPath = a.location().path().toString().compareTo(b.location().path().toString())
+    if byPath != 0 { return byPath }
+    val byLine = JInteger::compare(a.location().line(), b.location().line())
+    if byLine != 0 { return byLine }
+    return a.message().compareTo(b.message())
+  }
+
+  static def scanFences(path: Path, lines: String[], fences: List[MarkdownFence], issues: List[DocumentationIssue], fencedLines: Set[JInteger], unterminated: List[JInteger]): void {
+    var index = 0
+    while index < lines.length {
+      val opening = FENCE_OPENING.matcher(lines[index])
+      if opening.matches() {
+        val marker = opening.group(1)
+        val words: String[] = opening.group(2).trim().split("\\s+")
+        val language = (if words.length == 0 { "" } else { words[0] }).toLowerCase()
+        var close = -1
+        var candidate = index + 1
+        while close < 0 && candidate < lines.length {
+          val trimmed = lines[candidate].trim()
+          if trimmed.length() >= marker.length() && onlyBackticks(trimmed) { close = candidate }
+          candidate += 1
+        }
+        if close >= 0 {
+          for var l = index + 1; l <= close + 1; l += 1 { fencedLines.add(JInteger::valueOf(l)) }
+          val content = new StringBuilder()
+          for var c = index + 1; c < close; c += 1 { content.append(lines[c]).append("\n") }
+          fences.add(new MarkdownFence(language, content.toString(), index + 1, index + 2, close + 1))
+          index = close + 1
+        } else {
+          for var l = index + 1; l <= lines.length; l += 1 { fencedLines.add(JInteger::valueOf(l)) }
+          if language == "onion" { unterminated.add(JInteger::valueOf(index + 1)) }
+          issues.add(new DocumentationIssue(new MarkdownLocation(path, index + 1), "unterminated Markdown fence"))
+          index = lines.length
+        }
+      } else {
+        index += 1
+      }
+    }
+  }
+
+  static def onlyBackticks(text: String): Boolean {
+    for var i = 0; i < text.length(); i += 1 {
+      if text.charAt(i) != '`' { return false }
+    }
+    return true
+  }
+
+  // The directive lines outside fences, in source order, by 1-based line.
+  static def scanDirectives(path: Path, lines: String[], fencedLines: Set[JInteger]): Map[JInteger, ParsedDirective] {
+    val directives: Map[JInteger, ParsedDirective] = new LinkedHashMap[JInteger, ParsedDirective]()
+    for var index = 0; index < lines.length; index += 1 {
+      val line = index + 1
+      if !fencedLines.contains(JInteger::valueOf(line)) {
+        val parsed: ParsedDirective? = DocumentationDirectives::parse(lines[index], new MarkdownLocation(path, line))
+        if parsed != null { directives.put(JInteger::valueOf(line), parsed) }
+      }
+    }
+    return directives
+  }
+
+  static def directiveAt(directives: Map[JInteger, ParsedDirective], line: Int): DocumentationDirective? {
+    val parsed: ParsedDirective? = directives.get(JInteger::valueOf(line))
+    return if parsed == null { null } else { parsed.directive() }
+  }
+
+  static def malformedAt(directives: Map[JInteger, ParsedDirective], line: Int): Boolean {
+    val parsed: ParsedDirective? = directives.get(JInteger::valueOf(line))
+    return parsed != null && parsed.issue() != null
+  }
+
+  static def classificationBefore(path: Path, lines: String[], openingLine: Int, directives: Map[JInteger, ParsedDirective], consumed: Set[JInteger], issues: List[DocumentationIssue]): ExampleKind? {
+    val line = previousNonBlank(lines, openingLine - 1)
+    if line > 0 {
+      if malformedAt(directives, line) && DocumentationDirectives::looksLikeExample(lines[line - 1]) { return null }
+      val directive: DocumentationDirective? = directiveAt(directives, line)
+      if directive is ExampleDirective {
+        val before = previousNonBlank(lines, line - 1)
+        consumed.add(JInteger::valueOf(line))
+        if before > 0 && directiveAt(directives, before) is ExampleDirective {
+          consumed.add(JInteger::valueOf(before))
+          issues.add(new DocumentationIssue(new MarkdownLocation(path, line), "multiple Onion example directives for one fence"))
+          return null
+        }
+        return (directive as ExampleDirective).kind()
+      }
+    }
+    issues.add(new DocumentationIssue(new MarkdownLocation(path, openingLine), "unclassified Onion fence"))
+    return null
+  }
+
+  static def outputsAfter(path: Path, lines: String[], exampleFence: MarkdownFence, directives: Map[JInteger, ParsedDirective], fenceByOpening: Map[JInteger, MarkdownFence], consumed: Set[JInteger], issues: List[DocumentationIssue]): List[ExpectedOutput] {
+    val outputs: List[ExpectedOutput] = new ArrayList[ExpectedOutput]()
+    val line = nextNonBlank(lines, exampleFence.closingLine())
+    if line > 0 {
+      if isOutput(directiveAt(directives, line), OutputChannel::STDOUT) {
+        val stdoutFence: MarkdownFence? = readOutput(path, lines, line, OutputChannel::STDOUT, fenceByOpening, consumed, issues)
+        if stdoutFence != null {
+          outputs.add(expected(path, stdoutFence, OutputChannel::STDOUT))
+          val next = nextNonBlank(lines, stdoutFence.closingLine())
+          if next > 0 {
+            val after: DocumentationDirective? = directiveAt(directives, next)
+            if isOutput(after, OutputChannel::STDERR) {
+              val stderrFence: MarkdownFence? = readOutput(path, lines, next, OutputChannel::STDERR, fenceByOpening, consumed, issues)
+              if stderrFence != null { outputs.add(expected(path, stderrFence, OutputChannel::STDERR)) }
+            } else if isOutput(after, OutputChannel::STDOUT) {
+              consumed.add(JInteger::valueOf(next))
+              issues.add(new DocumentationIssue(new MarkdownLocation(path, next), "duplicate stdout output directive"))
+            }
+          }
+        }
+        return outputs
+      }
+      if malformedAt(directives, line) && DocumentationDirectives::looksLikeOutput(lines[line - 1]) { return outputs }
+      if isOutput(directiveAt(directives, line), OutputChannel::STDERR) {
+        consumed.add(JInteger::valueOf(line))
+        issues.add(new DocumentationIssue(new MarkdownLocation(path, line), "run example must declare stdout before stderr"))
+        return outputs
+      }
+    }
+    issues.add(new DocumentationIssue(new MarkdownLocation(path, exampleFence.openingLine()), "run example is missing stdout output"))
+    return outputs
+  }
+
+  static def isOutput(directive: DocumentationDirective?, channel: OutputChannel): Boolean =
+    directive is OutputDirective && (directive as OutputDirective).channel() == channel
+
+  static def expected(path: Path, fence: MarkdownFence, channel: OutputChannel): ExpectedOutput =
+    new ExpectedOutput(new MarkdownLocation(path, fence.openingLine()), channel, fence.content())
+
+  // The text fence after an output directive (marking the directive consumed), or null with an issue.
+  static def readOutput(path: Path, lines: String[], directiveLine: Int, channel: OutputChannel, fenceByOpening: Map[JInteger, MarkdownFence], consumed: Set[JInteger], issues: List[DocumentationIssue]): MarkdownFence? {
+    consumed.add(JInteger::valueOf(directiveLine))
+    val fenceLine = nextNonBlank(lines, directiveLine)
+    if fenceLine > 0 {
+      val fence: MarkdownFence? = fenceByOpening.get(JInteger::valueOf(fenceLine))
+      if fence != null && fence.language() == "text" { return fence }
+    }
+    issues.add(new DocumentationIssue(new MarkdownLocation(path, directiveLine), channel.toString().toLowerCase() + " output must be followed by a text fence"))
+    return null
+  }
+
+  // The 1-based number of the nearest non-blank line at or before line `before`, or 0.
+  static def previousNonBlank(lines: String[], before: Int): Int {
+    for var index = before - 1; index >= 0; index -= 1 {
+      if !lines[index].trim().isEmpty() { return index + 1 }
+    }
+    return 0
+  }
+
+  // The 1-based number of the nearest non-blank line after line `after`, or 0.
+  static def nextNonBlank(lines: String[], after: Int): Int {
+    for var index = after; index < lines.length; index += 1 {
+      if !lines[index].trim().isEmpty() { return index + 1 }
+    }
+    return 0
+  }
+}

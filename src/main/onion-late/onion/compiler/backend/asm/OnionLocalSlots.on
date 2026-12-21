@@ -1,0 +1,165 @@
+module onion.compiler.backend.asm
+
+import {
+  onion.compiler.ClosureLocalBinding
+  onion.compiler.LocalBinding
+  onion.compiler.LocalFrame
+  org.objectweb.asm.Type as AsmType
+  org.objectweb.asm.commons.GeneratorAdapter
+  java.util.ArrayList
+  java.util.Arrays
+  java.util.BitSet
+}
+
+/**
+ * The JVM slots of one method's locals, written in Onion: which typed-AST index lives in
+ * which slot, which are parameters, which live in a box shared with a closure, and the
+ * LocalVariableTable rows.
+ *
+ * Names come from the frame, because a binding does not carry one and the scopes are the
+ * only thing that still knows what the author called a variable by the time codegen runs.
+ * A slot with no name is left out of the table rather than invented: a debugger showing
+ * `var3` is worse than showing nothing.
+ *
+ * It answers exactly as `StandInLocalVarContext`, the Scala class it replaces, which
+ * stays as the stand-in for a compiler built without this one
+ * (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+class OnionLocalVarContext(val gen: GeneratorAdapter) conforms LocalVarContext {
+  // Typed-AST index -> JVM slot (-1 = none), and two index sets.
+  var slots: Int[] = OnionLocalVarContext::unassigned(16)
+  var parameterSet: BitSet = new BitSet()
+  var boxedSet: BitSet = new BitSet()
+  var nameFrame: LocalFrame? = null
+  var namesCache: String[]? = null
+  var debugLocals: ArrayList[DebugLocal] = new ArrayList[DebugLocal]()
+
+  static def unassigned(size: Int): Int[] {
+    val fresh = new Int[size]
+    Arrays::fill(fresh, -1)
+    return fresh
+  }
+
+  def setSlot(typedIndex: Int, slot: Int): void {
+    if typedIndex >= slots.length {
+      val grown = Arrays::copyOf(slots, Math::max(slots.length * 2, typedIndex + 1))
+      Arrays::fill(grown, slots.length, grown.length, -1)
+      slots = grown
+    }
+    slots[typedIndex] = slot
+  }
+
+  // Built on the first slot that needs a name: a method with no locals never pays for it.
+  def names(): String[] {
+    if namesCache == null {
+      namesCache = if nameFrame == null { new String[0] } else { (nameFrame as LocalFrame).namesArray() }
+    }
+    return namesCache as String[]
+  }
+
+  def recordDebug(typedIndex: Int, slot: Int, tp: AsmType): void {
+    val table = names()
+    val name: String? = if typedIndex >= 0 && typedIndex < table.length { table[typedIndex] } else { null }
+    if name != null { debugLocals.add(new DebugLocal(slot, name, tp.getDescriptor())) }
+  }
+public:
+  def withNames(frame: LocalFrame?): LocalVarContext {
+    if frame != null {
+      nameFrame = frame
+      namesCache = null
+    }
+    return this
+  }
+
+  def debugLocalArray(): DebugLocal[] {
+    val rows = new DebugLocal[debugLocals.size()]
+    for var i: Int = 0; i < rows.length; i++ { rows[i] = debugLocals.get(i) }
+    return rows
+  }
+
+  def slotIndex(typedIndex: Int): Int = if typedIndex >= 0 && typedIndex < slots.length { slots[typedIndex] } else { -1 }
+
+  def getOrAllocateSlot(typedIndex: Int, tp: AsmType): Int {
+    val existing = slotIndex(typedIndex)
+    if existing >= 0 { return existing }
+    return allocateSlot(typedIndex, tp)
+  }
+
+  def allocateSlot(typedIndex: Int, tp: AsmType): Int {
+    val slot = gen.newLocal(tp)
+    setSlot(typedIndex, slot)
+    recordDebug(typedIndex, slot, tp)
+    return slot
+  }
+
+  def isParameter(typedIndex: Int): Boolean = typedIndex >= 0 && parameterSet.get(typedIndex)
+
+  def isBoxed(typedIndex: Int): Boolean = typedIndex >= 0 && boxedSet.get(typedIndex)
+
+  def markAsBoxed(typedIndex: Int): void { boxedSet.set(typedIndex) }
+
+  def withParameters(isStatic: Boolean, argTypes: AsmType[]): LocalVarContext {
+    var slot = if isStatic { 0 } else { 1 }
+    for var i: Int = 0; i < argTypes.length; i++ {
+      val tp = argTypes[i]
+      setSlot(i, slot)
+      parameterSet.set(i)
+      recordDebug(i, slot, tp)
+      slot = slot + tp.getSize()
+    }
+    return this
+  }
+
+  def withThis(ownerDescriptor: String): LocalVarContext {
+    debugLocals.add(new DebugLocal(0, "this", ownerDescriptor))
+    return this
+  }
+
+  def withBoxedVariables(frame: LocalFrame?): LocalVarContext {
+    if frame != null {
+      val bindings = (frame as LocalFrame).allBindings()
+      while bindings.hasNext() {
+        val binding = bindings.next() as LocalBinding
+        if binding.isBoxed() { boxedSet.set(binding.index()) }
+      }
+    }
+    return this
+  }
+}
+
+/** The slots of a closure's method, which also reads what the closure captured from its own fields. */
+final class OnionClosureLocalVarContext(closureGen: GeneratorAdapter, val className: String, val captured: ClosureLocalBinding[])
+    extends OnionLocalVarContext(closureGen) conforms ClosureLocalVarContext {
+  // A closure captures a handful of variables: a linear scan beats a map.
+  def find(frameIndex: Int, typedIndex: Int): ClosureLocalBinding? {
+    foreach b in captured {
+      if b.frameIndex() == frameIndex && b.index() == typedIndex { return b }
+    }
+    return null
+  }
+public:
+  def closureClassName(): String = className
+
+  def capturedAt(frameIndex: Int, typedIndex: Int): ClosureLocalBinding = find(frameIndex, typedIndex) as ClosureLocalBinding
+
+  def capturedFieldName(frameIndex: Int, typedIndex: Int): String = "captured_" + frameIndex + "_" + typedIndex
+
+  def capturedFieldName(binding: ClosureLocalBinding): String = capturedFieldName(binding.frameIndex(), binding.index())
+
+  override def getOrAllocateSlot(typedIndex: Int, tp: AsmType): Int {
+    val b = find(0, typedIndex)
+    if b != null { throw new IllegalStateException("Attempted to allocate slot for captured variable " + b.index()) }
+    return super.getOrAllocateSlot(typedIndex, tp)
+  }
+}
+
+/** Makes the slot tables of methods. */
+final class OnionLocalSlots conforms LocalSlotFactory {
+public:
+  def this {}
+
+  def fresh(gen: GeneratorAdapter): LocalVarContext = new OnionLocalVarContext(gen)
+
+  def closure(gen: GeneratorAdapter, closureClassName: String, captured: ClosureLocalBinding[]): ClosureLocalVarContext =
+    new OnionClosureLocalVarContext(gen, closureClassName, captured)
+}

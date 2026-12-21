@@ -1,0 +1,99 @@
+module onion.tools.readiness.benchmark
+
+import {
+  java.io.File
+  java.net.URI
+  java.net.URL
+  java.nio.file.Files
+  java.nio.file.Path
+  java.nio.file.Paths
+  java.util.ArrayList
+  java.util.LinkedHashSet
+  java.util.List
+  java.util.Set
+}
+
+/** The `java` executable and class path a child JVM (process-cold, REPL) runs with. */
+record JvmRuntime(javaExecutable: Path, classPath: String) {
+public:
+  /**
+   * This JVM's executable, and the class path entries that hold the compiler, its Onion-written
+   * classes, the Scala library, ASM, JLine and the message bundle. The classes are named, not
+   * referenced: a stage 0 source cannot see the compiler.
+   */
+  static def current(): JvmRuntime {
+    val executableName = if System::getProperty("os.name").toLowerCase().contains("win") { "java.exe" } else { "java" }
+    val executable = Paths::get(System::getProperty("java.home"), "bin", executableName).toAbsolutePath().normalize()
+    BenchmarkRequire::check(Files::isRegularFile(executable), "Java executable not found: " + executable)
+
+    val loader = Class::forName("onion.tools.readiness.benchmark.JvmRuntime").getClassLoader()
+    val entries: Set[String] = new LinkedHashSet[String]()
+    val classes: List[String] = [
+      "onion.compiler.OnionCompiler",
+      // The compiler's Onion-written classes: beside the Scala ones in onion.jar, but in a
+      // classpath entry of their own when run from the build.
+      "onion.compiler.parser.OnionScanner",
+      "scala.Option",
+      "scala.deriving.Mirror",
+      "org.objectweb.asm.ClassReader",
+      "org.objectweb.asm.commons.GeneratorAdapter",
+      "org.objectweb.asm.tree.ClassNode",
+      "org.objectweb.asm.tree.analysis.Analyzer",
+      "org.objectweb.asm.util.CheckClassAdapter",
+      "org.jline.terminal.Terminal"
+    ]
+    foreach name: String in classes {
+      val location: String? = codeLocation(Class::forName(name, false, loader))
+      if location != null { entries.add(location) }
+    }
+    // The message bundle can sit in its own classpath entry (a resources directory beside
+    // the classes directory), and the REPL reads it to greet the user.
+    val resource: String? = resourceLocation(Class::forName("onion.compiler.OnionCompiler", false, loader).getClassLoader(), "errorMessage.properties")
+    if resource != null { entries.add(resource) }
+    BenchmarkRequire::check(!entries.isEmpty(), "no child-JVM classpath entries were resolved")
+    return new JvmRuntime(executable, String::join(File::pathSeparator, entries))
+  }
+
+private:
+  static def resourceLocation(loader: ClassLoader?, name: String): String? {
+    if loader == null { return null }
+    val url: URL? = loader.getResource(name)
+    if url == null { return null }
+    val protocol = url.getProtocol()
+    if protocol == "file" {
+      var path: Path? = Paths::get(url.toURI()).toAbsolutePath().normalize()
+      var depth = 1
+      for var i = 0; i < name.length(); i += 1 {
+        if name.charAt(i) == '/' { depth += 1 }
+      }
+      for var i = 0; i < depth && path != null; i += 1 { path = path.getParent() }
+      return if path != null { path.toString() } else { null }
+    }
+    if protocol == "jar" {
+      val spec = url.getPath()
+      val end = spec.indexOf("!/")
+      if end < 0 { return null }
+      return Paths::get(URI::create(spec.substring(0, end))).toAbsolutePath().normalize().toString()
+    }
+    return null
+  }
+
+  static def codeLocation(klass: Class[?]): String? {
+    val domain: java.security.ProtectionDomain? = klass.getProtectionDomain()
+    if domain == null { return null }
+    val source: java.security.CodeSource? = domain.getCodeSource()
+    if source == null { return null }
+    val location: URL? = source.getLocation()
+    if location == null { return null }
+    return Paths::get(location.toURI()).toAbsolutePath().normalize().toString()
+  }
+}
+
+/**
+ * The scenarios the runner measures. The compile scenarios need the compiler, which a stage 0
+ * source cannot see, so the runner loads the implementation by name
+ * (`onion.tools.readiness.benchmark.DefaultScenarioCatalog`, Scala).
+ */
+interface ScenarioCatalog {
+  def scenarios(repoRoot: Path, runtime: JvmRuntime, timeoutMillis: Long): List[BenchmarkScenario]
+}

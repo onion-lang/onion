@@ -617,6 +617,7 @@ These are frequently confused with other languages. **Always check these:**
 | `this.field = value` in constructor | ✓ correct - `this.` works; also optional (bare `field` resolves to the field via implicit access) |
 | `Long.toString(0)` | `Long::toString(0L)` - `::` for static, `L` suffix for long |
 | `System.out` | `System::out` - `::` for static fields too |
+| `String.class` / `classOf[String]` | `String::class` - a `Class[String]`; `Int::class` is `java.lang.Integer` (use `JInteger::TYPE` for `int.class`) |
 | `C::field = v` unsupported? | ✓ correct - static field assignment works (public fields) |
 
 ### Imports & Types

@@ -302,6 +302,8 @@ object AST {
   }
   case class NamedArgument(location: Location, name: String, value: Expression) extends Expression
   case class StaticMemberSelection(location: Location, typeRef: TypeNode, name: String) extends Expression
+  /** `Type::class`: the `java.lang.Class` object of a class type. */
+  case class ClassLiteral(location: Location, typeRef: TypeNode) extends Expression
   case class StaticMethodCall(location: Location, typeRef: TypeNode, name: String, args: List[Expression], typeArgs: List[TypeNode] = Nil) extends Expression {
     def this(location: Location, typeRef: TypeNode, name: String, args: List[Expression]) =
       this(location, typeRef, name, args, Nil)

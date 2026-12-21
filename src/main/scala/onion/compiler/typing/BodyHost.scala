@@ -141,6 +141,89 @@ final class BodyHost(bodyContext: TypingBodyContext, body: TypingBodyPass) {
     if (kind == BinaryTerm.Kind.ADD) AST.Addition(loc, old, one) else AST.Subtraction(loc, old, one)
   def isReadOnly(field: FieldRef): Boolean = AssignmentTyping.isReadOnly(field)
   def setStaticField(ref: RefStaticField, value: Term): Term = new SetStaticField(ref.target, ref.field, value)
+
+  // Assignments (OnionAssignments.on)
+  def processAssignable(node: AST.Node, expected: Type, term: Term): Term = body.processAssignable(node, expected, term)
+  /** No W0012 for a `null` value: the indexed form never had one. */
+  def processAssignableQuietly(node: AST.Node, expected: Type, term: Term): Term =
+    body.processAssignable(node, expected, term, suppressNullWarning = true)
+  def iterableWidening(target: Type, actual: Type): Type =
+    AssignmentTyping.iterableWideningOf(bodyContext.table, target, actual).orNull
+  def widenToIterableHint(name: String, wider: Type): AnyRef = SemanticErrorReporter.WidenToIterableHint(name, wider)
+  def isGenericMethod(method: Method): Boolean = method.typeParameters.nonEmpty
+  /** The parameter types of `method` as `target` instantiates them (#2332). */
+  def indexedSlots(target: Term, method: Method): Array[Type] = {
+    val subst = TypeSubstitution.hierarchySubstitution(target.`type`, method.affiliation, TypeSubstitution.isSelfReceiver(target))
+    TypeSubst.paramArgs(method, subst, scala.collection.immutable.Map.empty)
+  }
+  def isTypeVariable(tp: Type): Boolean = tp.isInstanceOf[TypeVariableType]
+  def primitiveOfNonNullBox(tp: Type): Type = ArgumentHelpers.primitiveOfNonNullBox(tp).orNull
+  def primitiveTypeArgumentNullHint: AnyRef = SemanticErrorReporter.PrimitiveTypeArgumentNullHint
+  def isStaticMember(modifier: Int): Boolean = (modifier & AST.M_STATIC) != 0
+  def isFinalMember(modifier: Int): Boolean = Modifier.isFinal(modifier)
+  def setStaticFieldOf(owner: AnyRef, field: FieldRef, value: Term): Term =
+    new SetStaticField(owner.asInstanceOf[ClassType], field, value)
+  def fieldOf(owner: AnyRef, name: String): FieldRef = owner.asInstanceOf[ClassType].field(name)
+  def topLevelClass: AnyRef = bodyContext.topLevelClass.orNull
+  def isPrimaryParameter(name: String): Boolean = bodyContext.definition.primaryParameterNames.contains(name)
+  def localNames(context: LocalContext): Array[String] = context.allNames.toArray
+  def arrayBase(tp: Type): Type = tp.asInstanceOf[ArrayType].base
+  def isIntegerType(tp: Type): Boolean = tp.asInstanceOf[BasicType].isInteger
+  def isNullableTypeVariable(tp: Type): Boolean = tp match {
+    case tv: TypeVariableType => tv.nullability == Nullability.Nullable
+    case _ => false
+  }
+  def displayName(tp: Type): String = tp.displayName
+  def isClassType(tp: Type): Boolean = tp.isInstanceOf[ClassType]
+  def objectType(tp: Type): ObjectType = tp.asInstanceOf[ObjectType]
+  def ensureTypeAccessible(node: AST.Node, target: ObjectType): Boolean =
+    MemberAccess.ensureTypeAccessible(body.owner, node, target, bodyContext.definition)
+  def findField(target: ObjectType, name: String): FieldRef = MemberAccess.findField(target, name)
+  def isMemberAccessibleThrough(field: FieldRef, receiver: ObjectType): Boolean =
+    MemberAccess.isMemberAccessible(field, bodyContext.definition, receiver)
+  /** The field's type as `target` instantiates it, which target-types the value. */
+  def fieldTypeThrough(target: Term, field: FieldRef): Type = {
+    val subst = TypeSubstitution.hierarchySubstitution(target.`type`, field.affiliation, TypeSubstitution.isSelfReceiver(target))
+    TypeSubstitution.substituteType(field.`type`, subst, scala.collection.immutable.Map.empty, defaultToBound = false)
+  }
+  def tryFindMethodOn(node: AST.Node, target: ObjectType, name: String, params: Array[Term], receiver: Type): Method =
+    body.tryFindMethod(node, target, name, params, receiver) match {
+      case Right(method) => method
+      case Left(_) => null
+    }
+  /** `lhs op rhs` as written source, for `lhs op= rhs`. */
+  def compoundOperation(kind: AnyRef, loc: Location, lhs: AST.Expression, rhs: AST.Expression): AST.Expression = {
+    import BinaryTerm.Kind.*
+    kind.asInstanceOf[BinaryTerm.Kind] match {
+      case ADD => new AST.Addition(loc, lhs, rhs)
+      case SUBTRACT => new AST.Subtraction(loc, lhs, rhs)
+      case MULTIPLY => new AST.Multiplication(loc, lhs, rhs)
+      case DIVIDE => new AST.Division(loc, lhs, rhs)
+      case MOD => new AST.Modulo(loc, lhs, rhs)
+      case BIT_AND => new AST.BitAnd(loc, lhs, rhs)
+      case BIT_OR => new AST.BitOr(loc, lhs, rhs)
+      case XOR => new AST.XOR(loc, lhs, rhs)
+      case BIT_SHIFT_L2 => new AST.MathLeftShift(loc, lhs, rhs)
+      case BIT_SHIFT_R2 => new AST.MathRightShift(loc, lhs, rhs)
+      case BIT_SHIFT_R3 => new AST.LogicalRightShift(loc, lhs, rhs)
+      case other => throw new IllegalArgumentException(s"Invalid compound assignment operator: $other")
+    }
+  }
+  /** `(T)(operation)` when the target is a Byte, Short or Char, as Java's `op=` narrows. */
+  def narrowedForCompound(loc: Location, operation: AST.Expression, target: Type): AST.Expression = {
+    val kind: AST.PrimitiveTypeKind = target match {
+      case BasicType.BYTE => AST.K_BYTE
+      case BasicType.SHORT => AST.K_SHORT
+      case BasicType.CHAR => AST.K_CHAR
+      case _ => null
+    }
+    if (kind != null) new AST.Cast(loc, operation, new AST.TypeNode(loc, new AST.PrimitiveType(kind), false)) else operation
+  }
+  def VARIABLE_NOT_FOUND: SemanticError = SemanticError.VARIABLE_NOT_FOUND
+  def TYPE_PARAMETER_MAY_BE_NULL: SemanticError = SemanticError.TYPE_PARAMETER_MAY_BE_NULL
+  def INVALID_METHOD_CALL_TARGET: SemanticError = SemanticError.INVALID_METHOD_CALL_TARGET
+  def FIELD_NOT_ACCESSIBLE: SemanticError = SemanticError.FIELD_NOT_ACCESSIBLE
+  def FIELD_NOT_FOUND: SemanticError = SemanticError.FIELD_NOT_FOUND
   def byteType: Type = BasicType.BYTE
   def shortType: Type = BasicType.SHORT
   def charType: Type = BasicType.CHAR

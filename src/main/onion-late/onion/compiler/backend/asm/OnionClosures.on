@@ -52,8 +52,8 @@ public:
       val frameHere = raw.frameIndex() - 1
       var boxed = localVars.isBoxed(raw.index())
       if localVars is ClosureLocalVarContext && frameHere > 0 {
-        val relayed = (localVars as ClosureLocalVarContext).capturedBinding(frameHere, raw.index())
-        boxed = relayed.isDefined() && relayed.get().isBoxed()
+        val relayed = (localVars as ClosureLocalVarContext).capturedAt(frameHere, raw.index())
+        boxed = relayed != null && relayed.isBoxed()
       }
       captured.add(new ClosureLocalBinding(raw.frameIndex(), raw.index(), raw.tp(), raw.isMutable(), boxed))
     }
@@ -88,15 +88,15 @@ public:
         var loaded = false
         if localVars is ClosureLocalVarContext {
           val context = localVars as ClosureLocalVarContext
-          val relayed = context.capturedBinding(frameHere, binding.index())
-          if relayed.isDefined() {
+          val relayed = context.capturedAt(frameHere, binding.index())
+          if relayed != null {
             gen.loadThis()
-            gen.getField(CodegenGlue::objectType(context.closureClassName()), context.capturedFieldName(relayed.get()), CodegenGlue::boxAsmType(binding.tp()))
+            gen.getField(CodegenGlue::objectType(context.closureClassName()), context.capturedFieldName(relayed), CodegenGlue::boxAsmType(binding.tp()))
             loaded = true
           }
         }
         if !loaded {
-          val slot = CodegenGlue::depth(localVars.slotOf(binding.index()), -1)
+          val slot = localVars.slotIndex(binding.index())
           if slot < 0 { throw new IllegalStateException("Boxed variable " + binding.index() + " not found") }
           gen.loadLocal(slot)
         }

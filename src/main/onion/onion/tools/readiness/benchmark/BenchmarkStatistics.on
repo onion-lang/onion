@@ -1,0 +1,36 @@
+module onion.tools.readiness.benchmark
+
+/** A summary, or the failure that there is none; exactly one is non-null. */
+record SummaryOutcome(summary: BenchmarkSummary?, failure: BenchmarkFailure?)
+
+/** Median and nearest-rank p95 of a set of durations. */
+final class BenchmarkStatistics {
+public:
+  /** Every value counts; an empty set or a negative value is an invalid measurement. */
+  static def summarize(values: Long[]): SummaryOutcome {
+    if values.length == 0 {
+      return new SummaryOutcome(null, BenchmarkFailure::of(FailureCategory::INVALID_MEASUREMENT, "cannot summarize an empty observation set"))
+    }
+    foreach value: Long in values {
+      if value < 0L {
+        return new SummaryOutcome(null, BenchmarkFailure::of(FailureCategory::INVALID_MEASUREMENT, "cannot summarize a negative duration"))
+      }
+    }
+    val sorted = java.util.Arrays::copyOf(values, values.length)
+    java.util.Arrays::sort(sorted)
+    val size = sorted.length
+    var median = 0L
+    if size % 2 == 1 {
+      median = sorted[size / 2]
+    } else {
+      val upper = sorted[size / 2]
+      val lower = sorted[size / 2 - 1]
+      median = lower + (upper - lower) / 2L
+    }
+    val rank = (95L * size + 99L) / 100L
+    val p95 = sorted[(rank as Int) - 1]
+    return new SummaryOutcome(new BenchmarkSummary(median, p95, sorted[0], sorted[size - 1]), null)
+  }
+private:
+  def this { }
+}

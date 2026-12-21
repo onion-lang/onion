@@ -1,0 +1,80 @@
+module onion.tools.readiness.benchmark
+
+import {
+  java.nio.charset.StandardCharsets
+  java.util.ArrayList
+  java.util.regex.Pattern
+}
+
+/**
+ * One REPL session for the whole scenario: `val baseline = 40` once, then iteration n submits
+ * `baseline + n` and expects `40 + n` back, so the session's state grows with every iteration.
+ */
+final class PersistentReplScenario conforms BenchmarkScenario {
+  val factory: ReplClientFactory
+  val scenarioMetadata: ScenarioMetadata
+public:
+  def this(factory: ReplClientFactory, workloadHash: String) {
+    this.factory = factory
+    this.scenarioMetadata = new ScenarioMetadata("persistent-session:repl:growing-state", ScenarioKind::PERSISTENT_SESSION, "generated growing REPL session", workloadHash)
+  }
+
+  def metadata(): ScenarioMetadata = scenarioMetadata
+
+  def open(): BenchmarkSession {
+    val client = factory.open()
+    try {
+      client.submit("val baseline = 40")
+      return new ReplSession(client)
+    } catch error: Throwable {
+      try {
+        client.close()
+      } catch closeError: Throwable {
+        error.addSuppressed(closeError)
+      }
+      throw error
+    }
+  }
+}
+
+/** The session of `PersistentReplScenario`. */
+final class ReplSession conforms BenchmarkSession {
+  static val RESULT: Pattern = Pattern::compile("^res\\d*:\\s+[^=]+=\\s+(-?\\d+)\\s*$")
+  val client: ReplClient
+  var submission: Int
+  var byteCount: Long
+public:
+  def this(client: ReplClient) {
+    this.client = client
+    this.submission = 0
+    this.byteCount = "val baseline = 40".getBytes(StandardCharsets::UTF_8).length as Long
+  }
+
+  def runIteration(index: Int): IterationPayload {
+    submission += 1
+    val code = "baseline + " + submission
+    byteCount += code.getBytes(StandardCharsets::UTF_8).length
+    val output = client.submit(code)
+    val expected = 40 + submission
+    if !containsExactResult(output, expected) {
+      throw new BenchmarkScenarioException("REPL returned an unexpected result for '" + code + "': " + output.trim())
+    }
+    return new IterationPayload(new ArrayList[PhaseObservation](), new SourceMetrics(1, submission + 1, byteCount, 1), 0)
+  }
+
+  def close(): void { client.close() }
+
+  /** Whether a line of `output` (ANSI colours removed) is a `resN: T = value` line with exactly `expected`. */
+  static def containsExactResult(output: String, expected: Int): Boolean {
+    val withoutAnsi = output.replaceAll("\u001B\\[[;\\d]*m", "")
+    foreach line: String in withoutAnsi.split("\r\n|\n|\r", -1) {
+      val matcher = RESULT.matcher(line)
+      if matcher.matches() {
+        try {
+          if Integer::parseInt(matcher.group(1)) == expected { return true }
+        } catch e: NumberFormatException { }
+      }
+    }
+    return false
+  }
+}

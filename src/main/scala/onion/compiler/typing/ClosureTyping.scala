@@ -13,7 +13,13 @@ final class ClosureTyping(
   private val body: TypingBodyPass
 ) {
 
-  def typeClosure(node: AST.ClosureExpression, context: LocalContext, expected: Type): Option[Term] = {
+  private val closures: Closures = Closures.create(new ClosureHost(typing, bodyContext, body))
+  private def inOnion: Closures = if (closures == null || StandIns.forced) null else closures
+
+  def typeClosure(node: AST.ClosureExpression, context: LocalContext, expected: Type): Option[Term] =
+    if (inOnion != null) Option(inOnion.typeClosure(node, context, expected)) else standInTypeClosure(node, context, expected)
+
+  private def standInTypeClosure(node: AST.ClosureExpression, context: LocalContext, expected: Type): Option[Term] = {
     val args = node.args
     val name = node.mname
     val inferredTarget: ClassType =
@@ -438,7 +444,15 @@ final class ClosureTyping(
    * be inferred, or the body never returns normally (throw-only: compatible with
    * both) -- callers must not filter on None.
    */
-  private[typing] def matchesSam(node: AST.ClosureExpression, context: LocalContext, target: Type): Option[Boolean] = {
+  private[typing] def matchesSam(node: AST.ClosureExpression, context: LocalContext, target: Type): Option[Boolean] =
+    if (inOnion != null) inOnion.matchesSam(node, context, target) match {
+      case 1 => Some(true)
+      case 0 => Some(false)
+      case _ => None
+    }
+    else standInMatchesSam(node, context, target)
+
+  private def standInMatchesSam(node: AST.ClosureExpression, context: LocalContext, target: Type): Option[Boolean] = {
     target match {
       case target: ClassType =>
         val ct = FunctionalInterfaces.functionalView(target)

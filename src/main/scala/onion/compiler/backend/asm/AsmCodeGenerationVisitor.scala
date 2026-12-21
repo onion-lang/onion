@@ -339,6 +339,7 @@ class AsmCodeGenerationVisitor(
   override def visitShortValue(node: ShortValue): Unit = gen.push(node.value.toInt)
   override def visitStringValue(node: StringValue): Unit = gen.push(node.value)
   override def visitNullValue(node: NullValue): Unit = gen.visitInsn(Opcodes.ACONST_NULL)
+  override def visitClassLiteral(node: ClassLiteral): Unit = gen.visitLdcInsn(asmType(node.target))
   
   override def visitCall(node: Call): Unit =
     if calls != null then calls.emitCall(node) else standInCall(node)
@@ -999,7 +1000,7 @@ class AsmCodeGenerationVisitor(
     case init: FieldInitializerBlock =>
       // Its locals are numbered in its own frame: give them fresh slots, after the
       // constructor's parameters and locals, instead of the constructor's mapping.
-      val own = new LocalVarContext(gen).withBoxedVariables(init.frame)
+      val own = LocalSlots.fresh(gen).withBoxedVariables(init.frame)
       init.statements.foreach(asmCodeGen.emitStatementWithContext(gen, _, className, own))
     case _ =>
       controlFlow.emitStatementBlock(node)

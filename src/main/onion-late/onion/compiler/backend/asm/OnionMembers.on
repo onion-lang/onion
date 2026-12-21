@@ -258,7 +258,7 @@ public:
       gen.visitLineNumber(ctor.location().line(), label)
     }
 
-    val localVars = new LocalVarContext(gen).withParameters(false, argTypes).withBoxedVariables(ctor.frame())
+    val localVars = LocalSlots::fresh(gen).withParameters(false, argTypes).withBoxedVariables(ctor.frame())
     superCall(gen, ctor, className, localVars)
 
     if ctor.block() != null {
@@ -284,7 +284,7 @@ public:
 
   def emitStaticInitializer(cw: ClassWriter, className: String, statements: TypedAST.ActionStatement[]): void {
     val gen = CodegenGlue::newMethod(cw, Opcodes::ACC_STATIC, "<clinit>", AsmType::VOID_TYPE, OnionMembers::NONE, null, null)
-    val localVars = new LocalVarContext(gen).withParameters(true, OnionMembers::NONE)
+    val localVars = LocalSlots::fresh(gen).withParameters(true, OnionMembers::NONE)
     host.emitStatements(gen, statements, className, localVars)
     gen.returnValue()
     gen.endMethod()
@@ -318,7 +318,7 @@ public:
 
     val isStatic = Modifier::isStatic(node.modifier())
     // Names first: the parameters are recorded for the debugger as they are numbered.
-    val localVars = new LocalVarContext(gen).withNames(node.getFrame()).withParameters(isStatic, argTypes).withBoxedVariables(node.getFrame())
+    val localVars = LocalSlots::fresh(gen).withNames(node.getFrame()).withParameters(isStatic, argTypes).withBoxedVariables(node.getFrame())
     if !isStatic { localVars.withThis(CodegenGlue::objectType(className).getDescriptor()) }
 
     // A tail-recursive method's loop variables get their slots before the body.

@@ -35,6 +35,7 @@ public:
       case n is TypedAST.This: return NONE
       case n is TypedAST.OuterThis: return NONE
       case n is TypedAST.NullValue: return NONE
+      case n is TypedAST.ClassLiteral: return NONE
       case n is TypedAST.IntValue: return NONE
       case n is TypedAST.LongValue: return NONE
       case n is TypedAST.DoubleValue: return NONE

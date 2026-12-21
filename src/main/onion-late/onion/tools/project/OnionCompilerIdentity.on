@@ -2,12 +2,16 @@ module onion.tools.project
 
 import {
   java.io.InputStream
+  java.net.URI
+  java.net.URL
   java.nio.charset.StandardCharsets
   java.nio.file.AtomicMoveNotSupportedException
   java.nio.file.Files
   java.nio.file.Path
+  java.nio.file.Paths
   java.nio.file.StandardCopyOption
   java.security.MessageDigest
+  java.security.ProtectionDomain
   java.util.ArrayList
   java.util.Collections
   java.util.HexFormat
@@ -33,6 +37,24 @@ final class OnionCompilerIdentity conforms CompilerIdentityParts {
 
 public:
   def this {}
+
+  /** Where the compiler and its runtime library were loaded from: jars or class directories. */
+  def locations(): java.util.List[Path] {
+    val found = new LinkedHashSet[Path]()
+    addSource(found, onion.compiler.OnionCompiler::class.getProtectionDomain())
+    addSource(found, onion.IO::class.getProtectionDomain())
+    // A resource read at compile time, which could live somewhere else than the classes.
+    val resource = "onion/effect-table.txt"
+    try {
+      val url = OnionCompilerIdentity::class.getClassLoader().getResource(resource)
+      if url != null {
+        val root = containerOf(url as URL, resource)
+        if root != null { found.add(root as Path) }
+      }
+    } catch error: Exception {
+    }
+    return new ArrayList[Path](found)
+  }
 
   def compute(version: String, locations: java.util.List[Path], cacheDir: Path?): String {
     val distinct = new LinkedHashSet[Path]()
@@ -131,6 +153,40 @@ private:
       }
     } catch error: Exception {
     }
+  }
+
+  static def addSource(found: LinkedHashSet[Path], domain: ProtectionDomain): void {
+    try {
+      val source = domain.getCodeSource()
+      if source != null && source.getLocation() != null {
+        val file = fileOf(source.getLocation())
+        if file != null { found.add(file as Path) }
+      }
+    } catch error: Exception {
+    }
+  }
+
+  static def fileOf(url: URL): Path? {
+    if url.getProtocol() != "file" { return null }
+    return Paths::get(url.toURI())
+  }
+
+  /** A `jar:file:/x.jar!/name` URL to `/x.jar`, a `file:/dir/name` URL to `/dir`. */
+  static def containerOf(url: URL, name: String): Path? {
+    val protocol = url.getProtocol()
+    if protocol == "jar" {
+      val spec = url.getPath()
+      val bang = spec.indexOf("!/")
+      if bang < 0 || !spec.startsWith("file:") { return null }
+      return Paths::get(new URI(spec.substring(0, bang)))
+    }
+    if protocol == "file" {
+      var root: Path? = fileOf(url)
+      if root == null { return null }
+      foreach segment in name.split("/") { root = (root as Path).getParent() }
+      return root
+    }
+    return null
   }
 
   static def sha256Hex(bytes: Byte[]): String = HexFormat::of().formatHex(MessageDigest::getInstance("SHA-256").digest(bytes))

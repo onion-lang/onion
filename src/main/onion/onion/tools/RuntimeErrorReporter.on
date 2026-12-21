@@ -1,0 +1,271 @@
+module onion.tools
+
+import {
+  java.io.IOException
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.InvalidPathException
+  java.nio.file.Path
+  java.nio.file.Paths
+  java.text.MessageFormat
+  java.util.ArrayList
+  java.util.List
+  java.util.ResourceBundle
+  java.util.regex.Pattern
+}
+
+/**
+ * Presents an uncaught runtime error the way the compiler presents a diagnostic
+ * (issue #450).
+ *
+ * Letting the exception reach the JVM's default handler printed frames the user never
+ * wrote and cannot act on: the synthesized `start`/`main` wrappers, the reflective
+ * launcher, and for a `StackOverflowError` thousands of identical lines. Compile-time
+ * diagnostics were polished repeatedly; this is the same information rendered with the
+ * same care.
+ *
+ * Nothing here changes what is thrown or the exit code: it is presentation only, and
+ * `--stacktrace` restores the untouched trace for when the JVM detail is the point.
+ */
+final class RuntimeErrorReporter {
+  // The standard library is part of it written in Onion, so its frames carry an `.on` file
+  // name too, and they are no more the user's than the Java ones: hence `onion.`.
+  static val HIDDEN_PREFIXES: String[] = ["java.base/", "java.", "jdk.", "sun.", "scala.", "onion.tools.", "onion.compiler.", "onion."].toArray(new String[0])
+  static val DEFAULT_ARGUMENT_METHOD: Pattern = Pattern::compile("(.+)[$]default[$]\\d+(?:[$].*)?")
+  static val SLOT_NAME: Pattern = Pattern::compile(" because \"<local\\d+>\" is null")
+public:
+  /**
+   * The frame a failure is reported at: the first frame the user's own source produced,
+   * or null. Its file name is the bare name the compiler records (`summary_test.on`), not a
+   * path; callers that know which file that is (the script being run, a project's test)
+   * map it back to one.
+   *
+   * The top-level statements of a script (and so of every `onion test` file) run inside
+   * the synthesized `start`, whose frame carries the line of the statement being run. It
+   * is never a step of the call path, but when nothing else in the trace is the user's,
+   * it IS the position: `Assert::isTrue(x)` written at the top level used to be reported
+   * with no line at all (FRICTION F12).
+   */
+  static def firstUserFrame(t: Throwable): StackTraceElement? {
+    foreach frame: StackTraceElement in t.getStackTrace() {
+      if isUserFrame(frame) || isStartFrame(frame) { return frame }
+    }
+    return null
+  }
+
+  /** Line `line` (1-based) of `path`, without its line terminator, or null if unreadable or blank. */
+  static def sourceLine(path: Path, line: Int): String? {
+    if line <= 0 { return null }
+    try {
+      val reader = Files::newBufferedReader(path, StandardCharsets::UTF_8)
+      try {
+        var n = 1
+        var text: String? = reader.readLine()
+        while text != null && n < line {
+          text = reader.readLine()
+          n += 1
+        }
+        if text == null { return null }
+        val stripped = (text as String).stripTrailing()
+        return if stripped.trim().isEmpty() { null } else { stripped }
+      } finally {
+        reader.close()
+      }
+    } catch e: IOException {
+      return null
+    } catch e: InvalidPathException {
+      return null
+    } catch e: SecurityException {
+      return null
+    }
+  }
+
+  /** The source line under a headline, the way compile diagnostics show it: `  12 | text`. */
+  static def excerpt(line: Int, text: String): String = "  " + line + " | " + text
+
+  /**
+   * Renders `t` for an end user. `scriptName` is used only when no frame carries a
+   * position, so the message still says which script failed; when the first user frame
+   * is in that script, its source line is shown under the headline.
+   */
+  static def render(t: Throwable, scriptName: String): String {
+    val sb = new StringBuilder()
+    val friendly: String? = friendlyName(t)
+    val headline = if friendly != null { friendly } else { simpleName(t) }
+    val raw: String? = t.getMessage()
+    val message: String? = if raw == null { null } else { withoutSlotNames(raw) }
+
+    val located: StackTraceElement? = firstUserFrame(t)
+    val frames: List[StackTraceElement] = new ArrayList[StackTraceElement]()
+    foreach frame: StackTraceElement in t.getStackTrace() {
+      if isUserFrame(frame) { frames.add(frame) }
+    }
+    val where = if located != null { located.getFileName() + ":" + located.getLineNumber() } else { scriptName }
+
+    sb.append(where + ": error: " + headline)
+    // Only add the JVM's own message when it carries information the headline does not.
+    // Comparing the two strings cannot work: the headline is localized while the JVM
+    // message is always English. Decide per exception type instead.
+    if !messageIsRedundant(t) && message != null && !message.isEmpty() {
+      sb.append(": " + message)
+    }
+    sb.append("\n")
+    // The line itself, as a compile diagnostic shows it, when the frame is in the script
+    // being run (the frame records a bare file name, so match on that).
+    if located != null {
+      val path: Path? = scriptPath(scriptName)
+      if path != null && path.getFileName().toString() == located.getFileName() {
+        val text: String? = sourceLine(path, located.getLineNumber())
+        if text != null { sb.append(excerpt(located.getLineNumber(), text)).append("\n") }
+      }
+    }
+
+    // The frames below the first are the call path that reached it; a stack overflow
+    // repeats them endlessly, so cap it and say so.
+    val rest: List[StackTraceElement] = new ArrayList[StackTraceElement]()
+    foreach frame: StackTraceElement in frames {
+      if located == null || frame !== located { rest.add(frame) }
+    }
+    val shown = Math::min(rest.size(), 10)
+    for var i = 0; i < shown; i += 1 {
+      val f = rest.get(i)
+      sb.append("  " + message3("runtime.calledFrom", f.getFileName(), JInteger::valueOf(f.getLineNumber()), sourceMethodName(f.getMethodName())) + "\n")
+    }
+    if rest.size() > shown {
+      sb.append("  " + message1("runtime.moreFrames", JInteger::valueOf(rest.size() - shown)) + "\n")
+    }
+
+    val extra: String? = note(t)
+    if extra != null { sb.append("  note: " + extra + "\n") }
+    if located == null {
+      sb.append("  note: " + bundleText("runtime.noUserFrames") + "\n")
+    } else {
+      sb.append("  " + bundleText("runtime.stacktraceHint") + "\n")
+    }
+    return sb.toString()
+  }
+
+  /**
+   * The name the user wrote for a frame's method. A default argument is computed by a
+   * synthesized method (`f$default$1$A`); its frame is shown as the method it belongs to
+   * (`f`), never under a name the user did not write (#2548).
+   */
+  static def sourceMethodName(name: String): String {
+    val m = DEFAULT_ARGUMENT_METHOD.matcher(name)
+    return if m.matches() { m.group(1) } else { name }
+  }
+
+private:
+  def this { }
+
+  // The compiler's message bundle (`errorMessage`, localized), as diagnostics use it.
+  static def bundleText(key: String): String = ResourceBundle::getBundle("errorMessage").getString(key)
+
+  static def message1(key: String, a: Object): String {
+    val args = new Object[1]
+    args[0] = a
+    return MessageFormat::format(bundleText(key), args)
+  }
+
+  static def message3(key: String, a: Object, b: Object, c: Object): String {
+    val args = new Object[3]
+    args[0] = a
+    args[1] = b
+    args[2] = c
+    return MessageFormat::format(bundleText(key), args)
+  }
+
+  /**
+   * A short, human-readable name for the failure, or null when the exception has no
+   * better name than its own. Kept deliberately small: a wrong friendly name is worse
+   * than a class name the user can search for.
+   */
+  static def friendlyName(t: Throwable): String? {
+    var key: String? = null
+    if t is ArithmeticException && isDivideByZero(t) { key = "runtime.divisionByZero" }
+    else if t is ArrayIndexOutOfBoundsException { key = "runtime.arrayIndexOutOfRange" }
+    else if t is StringIndexOutOfBoundsException { key = "runtime.stringIndexOutOfRange" }
+    else if t is NegativeArraySizeException { key = "runtime.negativeArraySize" }
+    else if t is IndexOutOfBoundsException { key = "runtime.indexOutOfRange" }
+    else if t is NullPointerException { key = "runtime.nullReference" }
+    else if t is ClassCastException { key = "runtime.invalidCast" }
+    else if t is NumberFormatException { key = "runtime.invalidNumberFormat" }
+    else if t is StackOverflowError { key = "runtime.stackOverflow" }
+    else if t is OutOfMemoryError { key = "runtime.outOfMemory" }
+    if key == null { return null }
+    return bundleText(key as String)
+  }
+
+  static def isDivideByZero(t: Throwable): Boolean {
+    val m: String? = t.getMessage()
+    return m != null && m.contains("zero")
+  }
+
+  /**
+   * Whether the JVM's message would only restate the headline. `/ by zero` after
+   * "division by zero" is the clearest case; an index message ("Index 5 out of bounds
+   * for length 2") genuinely adds the numbers, so it is kept.
+   */
+  static def messageIsRedundant(t: Throwable): Boolean =
+    (t is ArithmeticException && isDivideByZero(t)) || t is StackOverflowError || t is OutOfMemoryError
+
+  /** Extra context worth saying once, where the plain message leaves a user stuck. */
+  static def note(t: Throwable): String? {
+    if t is StackOverflowError { return bundleText("runtime.stackOverflowNote") }
+    if t is NullPointerException { return bundleText("runtime.nullReferenceNote") }
+    return null
+  }
+
+  static def hidden(className: String): Boolean {
+    foreach prefix: String in HIDDEN_PREFIXES {
+      if className.startsWith(prefix) { return true }
+    }
+    return false
+  }
+
+  /**
+   * Whether a stack frame is one the user's own source produced.
+   *
+   * A script compiles to `<name>Main` with a synthesized `start` wrapper and a
+   * `main(String[])` entry point around the user's top level, so those frames repeat
+   * the same file with either no line number or the line of the top-level statement
+   * that started everything. Drop the ones carrying no position; keep the rest, since
+   * for a script whose body IS `main` the useful line lives there.
+   */
+  static def isUserFrame(f: StackTraceElement): Boolean {
+    if hidden(f.getClassName()) { return false }
+    val file: String? = f.getFileName()
+    if file == null || !file.endsWith(".on") { return false }
+    if f.getLineNumber() <= 0 { return false }
+    // `start` is a wrapper; it is never shown as a step of the call path.
+    return !isStartFrame(f)
+  }
+
+  /** The synthesized `start` of a script class, with a position. */
+  static def isStartFrame(f: StackTraceElement): Boolean {
+    val file: String? = f.getFileName()
+    return f.getClassName().endsWith("Main") && f.getMethodName() == "start" &&
+      file != null && file.endsWith(".on") && f.getLineNumber() > 0 && !hidden(f.getClassName())
+  }
+
+  /**
+   * Drops a JVM slot name (`because "<local4>" is null`) from a null message: a local with
+   * no LocalVariableTable entry, such as a compiler-made temporary or any local under
+   * `-g:none`, names nothing the user can find in the source (#3104).
+   */
+  static def withoutSlotNames(m: String): String = SLOT_NAME.matcher(m).replaceAll("")
+
+  static def scriptPath(scriptName: String): Path? {
+    try {
+      val path = Paths::get(scriptName)
+      return if path.getFileName() == null { null } else { path }
+    } catch e: InvalidPathException {
+      return null
+    }
+  }
+
+  static def simpleName(t: Throwable): String {
+    val n = t.getClass().getName()
+    return n.substring(n.lastIndexOf(".") + 1).replace("$", ".")
+  }
+}

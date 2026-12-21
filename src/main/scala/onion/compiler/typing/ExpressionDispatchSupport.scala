@@ -106,6 +106,8 @@ private[compiler] final class ExpressionDispatchSupport(body: TypingBodyPass) {
         body.typePostUpdate(node, node.term, "++", ADD, context)
       case node: AST.StaticMemberSelection =>
         body.typeStaticMemberSelection(node)
+      case node: AST.ClassLiteral =>
+        body.typeClassLiteral(node)
       case node: AST.SuperMethodCall =>
         body.typeSuperMethodCall(node, context, expected)
       case node: AST.BlockExpression =>

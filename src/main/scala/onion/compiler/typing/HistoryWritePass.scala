@@ -77,6 +77,20 @@ final class HistoryWritePass(typing: Typing, builtType: String => Option[onion.c
     }
 
   private def analyze(units: Seq[AST.CompilationUnit], report: Boolean): Unit = {
+    val inOnion = HistoryWrites.inOnion
+    if (inOnion == null) standIn(units, report)
+    else inOnion.analyze(new HistoryWriteHost(this, typing, typedOf), units.toArray, report)
+  }
+
+  // What the Onion version (through [[HistoryWriteHost]]) reads and writes of this pass.
+  private[typing] def collecting: Boolean = collected != null
+  private[typing] def collect(r: Repro): Unit = if (collected != null) collected += r
+  private[typing] def dropsProvedGuardsNow: Boolean = dropsProvedGuards
+  private[typing] def dropGuardNow(className: String, methodName: String, clause: String): Unit = dropGuard(className, methodName, clause)
+  private[typing] def builtCalleesOf(m: AST.MethodDeclaration): Map[(String, String), HistoryProver.Callee] = builtCallees(m)
+
+  /** The Scala stand-in for the Onion code ([[HistoryWrites]]). */
+  private def standIn(units: Seq[AST.CompilationUnit], report: Boolean): Unit = {
     reporting = report
     val classes: Map[String, AST.ClassDeclaration] =
       units.flatMap(_.toplevels).collect { case c: AST.ClassDeclaration => c.name -> c }.toMap

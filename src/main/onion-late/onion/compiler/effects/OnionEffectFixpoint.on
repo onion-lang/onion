@@ -1,0 +1,143 @@
+module onion.compiler.effects
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.HashSet
+  java.util.LinkedHashMap
+  onion.compiler.Modifier
+  onion.compiler.TypedAST
+  scala.collection.immutable.Set as ScalaSet
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/**
+ * The program-wide part of effect inference (issue #356), written in Onion.
+ *
+ *   - `libraryCallbacks` finds, per program class, the instance methods library code can
+ *     call back on a value it was handed: those that override a method of a library type
+ *     (`toString`, `hashCode`, `equals`, `compareTo`, `run`, ...) (#2601);
+ *   - `units` lists the bodies the compiled sources define, as `--effects` names them;
+ *   - `solve` joins each body's effects through the program methods it calls, until
+ *     nothing changes, so recursion and mutual recursion are covered.
+ *
+ * It answers as the Scala bodies in `EffectInference`, which stay as the stand-ins for a
+ * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionEffectFixpoint conforms EffectFixpoint {
+  static def nameOf(t: Object): String = (t as TypedAST.Type).name()
+
+  static def names(types: TypedAST.Type[]): String[] {
+    val out = new String[types.length]
+    for var i: Int = 0; i < types.length; i++ { out[i] = OnionEffectText::nameOfType(types[i]) }
+    return out
+  }
+
+  /** `toString`, `hashCode` and `equals` come from `Object` even when no supertype is recorded. */
+  static def fromObject(name: String, arity: Int): Boolean =
+    (name == "toString" && arity == 0) || (name == "hashCode" && arity == 0) || (name == "equals" && arity == 1)
+
+  static def libraryHas(c: Object?, name: String, arity: Int, seen: HashSet[String], program: HashSet[String]): Boolean {
+    if c == null { return false }
+    val cls = c as TypedAST.ClassType
+    if !seen.add(nameOf(cls)) { return false }
+    if !program.contains(nameOf(cls)) {
+      foreach m in cls.methods(name) { if m.arguments().length == arity { return true } }
+    }
+    if libraryHas(cls.superClass(), name, arity, seen, program) { return true }
+    foreach i in CollectionConverters::asJava(cls.interfaces()) {
+      if libraryHas(i, name, arity, seen, program) { return true }
+    }
+    return false
+  }
+
+  static def overridesLibrary(cd: TypedAST.ClassDefinition, md: TypedAST.MethodDefinition, program: HashSet[String]): Boolean {
+    val arity = md.arguments().length
+    if fromObject(md.name(), arity) { return true }
+    if libraryHas(cd.superClass(), md.name(), arity, new HashSet[String](), program) { return true }
+    foreach i in CollectionConverters::asJava(cd.interfaces()) {
+      if libraryHas(i, md.name(), arity, new HashSet[String](), program) { return true }
+    }
+    return false
+  }
+
+  static def effectsIn(result: Map[Object, ScalaSet[Effect]], unit: Object): ScalaSet[Effect] {
+    val found = result.get(unit)
+    return if found == null { EffectsGlue::none() } else { found }
+  }
+
+  /** A unit's effects; a call-back unit has its method's, without `mutate`. */
+  static def effectsOf(result: Map[Object, ScalaSet[Effect]], unit: Object): ScalaSet[Effect] {
+    val method: Object? = EffectsGlue::callbackMethod(unit)
+    if method != null { return EffectsGlue::withoutMutate(effectsIn(result, method as Object)) }
+    return effectsIn(result, unit)
+  }
+
+public:
+  def this { }
+
+  def units(classes: List[TypedAST.ClassDefinition], sink: EffectUnitSink): void {
+    foreach cd in classes {
+      foreach m in CollectionConverters::asJava(cd.methods()) {
+        if m is TypedAST.MethodDefinition { sink.unit(m, nameOf(cd), m.name(), names(m.arguments())) }
+      }
+      foreach c in cd.constructors() {
+        if c is TypedAST.ConstructorDefinition { sink.unit(c, nameOf(cd), "<init>", names(c.getArgs())) }
+      }
+    }
+  }
+
+  def isRecordObjectMethod(md: TypedAST.MethodDefinition): Boolean {
+    val block: Object? = md.getBlock()
+    if block != null { return false }
+    if !Modifier::isSyntheticRecord(md.modifier()) && !Modifier::isSyntheticInterfaceForward(md.modifier()) { return false }
+    val owner: Object? = md.affiliation()
+    if !(owner is TypedAST.ClassDefinition) || !(owner as TypedAST.ClassDefinition).isRecord() { return false }
+    val arity = md.arguments().length
+    return fromObject(md.name(), arity)
+  }
+
+  def libraryCallbacks(classes: List[TypedAST.ClassDefinition]): Map[String, List[TypedAST.MethodDefinition]] {
+    val program = new HashSet[String]()
+    foreach cd in classes { program.add(nameOf(cd)) }
+    val result = new HashMap[String, List[TypedAST.MethodDefinition]]()
+    foreach cd in classes {
+      val found = new ArrayList[TypedAST.MethodDefinition]()
+      foreach m in CollectionConverters::asJava(cd.methods()) {
+        if m is TypedAST.MethodDefinition {
+          val md = m as TypedAST.MethodDefinition
+          val block: Object? = md.getBlock()
+          if (block != null || isRecordObjectMethod(md)) && !Modifier::isStatic(md.modifier()) &&
+             !Modifier::isPrivate(md.modifier()) && overridesLibrary(cd, md, program) {
+            found.add(md)
+          }
+        }
+      }
+      if found.size() > 0 { result.put(nameOf(cd), found) }
+    }
+    return result
+  }
+
+  def solve(base: LinkedHashMap[Object, ScalaSet[Effect]], edges: LinkedHashMap[Object, List[Object]]): void {
+    var changed = true
+    while changed {
+      changed = false
+      foreach entry in edges.entrySet() {
+        val unit = entry.getKey()
+        val before = effectsIn(base, unit)
+        var merged = before
+        foreach dep in entry.getValue() { merged = EffectsGlue::union(merged, effectsOf(base, dep)) }
+        if merged.size() != before.size() {
+          base.put(unit, merged)
+          changed = true
+        }
+      }
+    }
+    // A call-back unit is not a body of its own: it carries its method's final effects.
+    foreach deps in edges.values() {
+      foreach dep in deps {
+        if EffectsGlue::callbackMethod(dep) != null { base.put(dep, effectsOf(base, dep)) }
+      }
+    }
+  }
+}

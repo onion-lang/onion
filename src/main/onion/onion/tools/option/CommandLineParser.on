@@ -1,0 +1,93 @@
+module onion.tools.option
+/* ************************************************************** *
+ *                                                                *
+ * Copyright (c) 2016-, Kota Mizushima, All rights reserved.      *
+ *                                                                *
+ *                                                                *
+ * This software is distributed under the modified BSD License.   *
+ * ************************************************************** */
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.List
+  java.util.Map
+}
+
+/** What an option on the command line carried: a value, or nothing (a flag). */
+sealed interface CommandLineParam { }
+
+/** An option given with its value (`-d out`), or an option name in an error. */
+record ValuedParam(value: String) conforms CommandLineParam
+
+/** A flag: an option that takes no value (`--verbose`). Every instance is equal. */
+record NoValuedParam() conforms CommandLineParam
+
+/** An option the parser accepts, and whether the next word is its value. */
+record OptionConfig(optionName: String, hasArgument: Boolean)
+
+/** What `CommandLineParser.parse` found: a `ParseSuccess` or a `ParseFailure`. */
+sealed interface ParseResult { }
+
+/** The options given (by name) and the remaining words, in order. */
+record ParseSuccess(options: Map[String, CommandLineParam], arguments: List[String]) conforms ParseResult
+
+/** The options that lacked their value, and the words that name no option. */
+record ParseFailure(lackedOptions: List[ValuedParam], invalidOptions: List[ValuedParam]) conforms ParseResult
+
+/**
+ * Splits a command line into options and arguments. A word starting with `-` must name a
+ * configured option; one that takes a value consumes the next word.
+ *
+ * @author Kota Mizushima
+ */
+class CommandLineParser {
+  val configs: List[OptionConfig]
+public:
+  def this(configs: List[OptionConfig]) {
+    this.configs = configs
+  }
+
+  def parse(cmdline: String[]): ParseResult {
+    val opts: Map[String, CommandLineParam] = new HashMap[String, CommandLineParam]()
+    val args: List[String] = new ArrayList[String]()
+    val lacked: List[ValuedParam] = new ArrayList[ValuedParam]()
+    val invalid: List[ValuedParam] = new ArrayList[ValuedParam]()
+    var i = 0
+    while i < cmdline.length {
+      val word = cmdline[i]
+      if word.startsWith("-") {
+        val config: OptionConfig? = find(word)
+        if config == null {
+          invalid.add(new ValuedParam(word))
+          i += 1
+        } else if config.hasArgument() {
+          if i + 1 >= cmdline.length {
+            lacked.add(new ValuedParam(word))
+          } else {
+            opts.put(word, new ValuedParam(cmdline[i + 1]))
+          }
+          i += 2
+        } else {
+          opts.put(word, new NoValuedParam())
+          i += 1
+        }
+      } else {
+        args.add(word)
+        i += 1
+      }
+    }
+    if lacked.isEmpty() && invalid.isEmpty() {
+      return new ParseSuccess(opts, args)
+    }
+    return new ParseFailure(lacked, invalid)
+  }
+
+private:
+  def find(name: String): OptionConfig? {
+    foreach config: OptionConfig in configs {
+      if config.optionName() == name { return config }
+    }
+    return null
+  }
+}

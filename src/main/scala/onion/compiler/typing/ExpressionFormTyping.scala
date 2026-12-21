@@ -17,6 +17,23 @@ trait Casts {
   def isValidCast(source: Type, destination: Type): Boolean
 }
 
+/** `a ?: b` typed. `OnionElvis.on` implements it; [[ExpressionFormTyping]] keeps the stand-in. */
+trait Elvises {
+  /** The typed expression; null when it fails (its error reported). */
+  def typeElvis(node: AST.Elvis, context: LocalContext, expected: Type): Term
+}
+
+object Elvises {
+  private val chosen: Class[?] =
+    if (System.getProperty("onion.elvis", "onion") == "scala") null
+    else
+      try Class.forName("onion.compiler.typing.OnionElvis")
+      catch { case _: ClassNotFoundException => null }
+  def create(host: BodyHost): Elvises =
+    if (chosen == null) null
+    else chosen.getConstructor(classOf[BodyHost]).newInstance(host).asInstanceOf[Elvises]
+}
+
 object Casts {
   private val chosen: Class[?] =
     if (System.getProperty("onion.casts", "onion") == "scala") null
@@ -37,6 +54,7 @@ final class ExpressionFormTyping(
   private val stringInterpolationTyping = new StringInterpolationTyping(bodyContext, body)
   private val casts: Casts = Casts.create(new BodyHost(bodyContext, body))
   private def onion: Casts = if (casts == null || StandIns.forced) null else casts
+  private val elvises: Elvises = Elvises.create(new BodyHost(bodyContext, body))
 
   def typeIndexing(node: AST.Indexing, context: LocalContext): Option[Term] =
     constructionTyping.typeIndexing(node, context)
@@ -63,6 +81,10 @@ final class ExpressionFormTyping(
     stringInterpolationTyping.typeStringInterpolation(node, context)
 
   def typeElvis(node: AST.Elvis, context: LocalContext, expected: Type = null): Option[Term] =
+    if (elvises != null && !StandIns.forced) Option(elvises.typeElvis(node, context, expected))
+    else standInTypeElvis(node, context, expected)
+
+  private def standInTypeElvis(node: AST.Elvis, context: LocalContext, expected: Type): Option[Term] =
     // Thread the expected result type into the RIGHT operand (the fallback) so an
     // under-determined empty collection literal there (`o ?: []`) target-types its
     // element type from the expected type, mirroring if/else, select, and

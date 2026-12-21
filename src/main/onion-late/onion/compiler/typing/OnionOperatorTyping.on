@@ -1,0 +1,659 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.LocalContext
+  onion.compiler.Modifier
+  onion.compiler.TypedAST
+  java.lang.Boolean as JBoolean
+}
+
+/**
+ * The binary and unary operators, typed in Onion.
+ *
+ *   ==, !=       value equality: equals(), or Objects.equals for a nullable side
+ *   ===, !==     reference equality; two primitives compare as numbers
+ *   + - * / %    numeric, else the operand's plus/minus/times/div/rem, else an extension
+ *   < <= > >=    numeric, else `a.compareTo(b) < 0` on a Comparable
+ *   << >>        integral shift, or `list << x` as `list.add(x)`
+ *   & | ^        integral or boolean; && || narrow the right operand by the left
+ *   - + ~ !      unary; a Char, Byte or Short operand is an Int (#2317, #2318)
+ *
+ * A nullable operand gets E0070, the null-safety error, rather than E0001.
+ *
+ * It answers as `OperatorTyping` does, the Scala code that stays as the stand-in for a
+ * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionOperatorTyping conforms Operators {
+  val host: BodyHost
+
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+  static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
+  static def displayOf(x: Object): String = (x as TypedAST.NullableType).displayName()
+  static def isObjectType(x: Object): Boolean = x is TypedAST.ObjectType
+  static def objectType(x: Object): TypedAST.ObjectType = x as TypedAST.ObjectType
+  static def basic(x: Object): TypedAST.BasicType = x as TypedAST.BasicType
+  static def none(): TypedAST.Term {
+    val absent: TypedAST.Term? = null
+    return absent as TypedAST.Term
+  }
+  static def noTerms(): TypedAST.Term[] {
+    val absent: TypedAST.Term[]? = null
+    return absent as TypedAST.Term[]
+  }
+  static def one(t: TypedAST.Term): TypedAST.Term[] {
+    val a = new TypedAST.Term[1]
+    a[0] = t
+    return a
+  }
+  static def pair(a: TypedAST.Term, b: TypedAST.Term): TypedAST.Term[] {
+    val xs = new TypedAST.Term[2]
+    xs[0] = a
+    xs[1] = b
+    return xs
+  }
+  static def items2(a: Object, b: Object): Object[] {
+    val xs = new Object[2]
+    xs[0] = a
+    xs[1] = b
+    return xs
+  }
+  static def items3(a: Object, b: Object, c: Object): Object[] {
+    val xs = new Object[3]
+    xs[0] = a
+    xs[1] = b
+    xs[2] = c
+    return xs
+  }
+  static def types1(a: TypedAST.Type): TypedAST.Type[] {
+    val xs = new TypedAST.Type[1]
+    xs[0] = a
+    return xs
+  }
+  static def types2(a: TypedAST.Type, b: TypedAST.Type): TypedAST.Type[] {
+    val xs = new TypedAST.Type[2]
+    xs[0] = a
+    xs[1] = b
+    return xs
+  }
+
+  static def operatorMethodName(symbol: String): String? {
+    if symbol == "+" { return "plus" }
+    if symbol == "-" { return "minus" }
+    if symbol == "*" { return "times" }
+    if symbol == "/" { return "div" }
+    if symbol == "%" { return "rem" }
+    return null
+  }
+
+  def typed(node: AST.Expression, context: LocalContext): TypedAST.Term? = host.typed(node, context, null)
+
+  def numeric(t: TypedAST.Type): Boolean = t.isBasicType() && host.isNumeric(basic(t))
+  def hasNumericType(term: TypedAST.Term): Boolean = numeric(term.`type`())
+
+  def promote(left: TypedAST.Type, right: TypedAST.Type): TypedAST.Type? {
+    if !numeric(left) || !numeric(right) { return null }
+    if left === host.doubleType() || right === host.doubleType() { return host.doubleType() }
+    if left === host.floatType() || right === host.floatType() { return host.floatType() }
+    if left === host.longType() || right === host.longType() { return host.longType() }
+    return host.intType()
+  }
+
+  def promoteInteger(t: TypedAST.Type): TypedAST.Type? {
+    if t === host.byteType() || t === host.shortType() || t === host.charType() || t === host.intType() { return host.intType() }
+    if t === host.longType() { return host.longType() }
+    return null
+  }
+
+  /** To a numeric or boolean primitive; the term itself when it is not a box. */
+  def tryUnboxAny(term: TypedAST.Term): TypedAST.Term {
+    val n = host.tryUnboxToNumeric(term)
+    if !(n === term) { return n }
+    return host.tryUnboxToBoolean(term)
+  }
+
+  def operandError(node: AST.BinaryExpression, left: TypedAST.Type, right: TypedAST.Type): void {
+    host.report(host.INCOMPATIBLE_OPERAND_TYPE(), node, items2(node.symbol(), types2(left, right)))
+  }
+
+  def castTo(term: TypedAST.Term, t: TypedAST.Type): TypedAST.Term =
+    if term.`type`() === t { term } else { new TypedAST.AsInstanceOf(term, t) }
+
+  def referenceEquals(kind: Object, lhs: TypedAST.Term, rhs: TypedAST.Term): TypedAST.Term =
+    host.binaryTerm(kind, host.booleanType(), lhs, rhs)
+
+  def negated(kind: Object, term: TypedAST.Term): TypedAST.Term =
+    if host.isNotEqual(kind) { host.notTerm(term) } else { term }
+
+  /** Null-safe value equality for a nullable operand: java.util.Objects.equals. */
+  def nullSafeEquals(kind: Object, lhs: TypedAST.Term, rhs: TypedAST.Term): TypedAST.Term {
+    val objectsType = host.load("java.util.Objects")
+    val root = asType(host.rootClass())
+    val params = pair(new TypedAST.AsInstanceOf(lhs, root), new TypedAST.AsInstanceOf(rhs, root))
+    val methods = objectsType.findMethod("equals", params)
+    if methods.length == 0 { return referenceEquals(kind, lhs, rhs) }
+    return negated(kind, new TypedAST.CallStatic(objectsType as TypedAST.ObjectType, methods[0], params))
+  }
+
+  /** The numeric operands of `<` `<=` `>` `>=` from typed sides; null when they are not (reported). */
+  def comparableTerms(node: AST.BinaryExpression, leftRaw: TypedAST.Term, rightRaw: TypedAST.Term): TypedAST.Term[]? {
+    val left = host.tryUnboxToNumeric(leftRaw)
+    val right = host.tryUnboxToNumeric(rightRaw)
+    val lt = left.`type`()
+    val rt = right.`type`()
+    if !numeric(lt) || !numeric(rt) {
+      if !reportNullableOperandIfPresent(node, left, right) { operandError(node, lt, rt) }
+      return null
+    }
+    val resultType = promote(lt, rt) as TypedAST.Type
+    return pair(castTo(left, resultType), castTo(right, resultType))
+  }
+
+  /** `left.compareTo(right)` on a non-null reference with one int `compareTo` that takes `right`. */
+  def comparableCall(left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term? {
+    val bothNumeric = numeric(host.tryUnboxToNumeric(left).`type`()) && numeric(host.tryUnboxToNumeric(right).`type`())
+    val t = left.`type`()
+    if isObjectType(t) && !bothNumeric && !right.isBasicType() && !right.isNullType() {
+      val found = host.findMethods(objectType(t), "compareTo", one(right))
+      if found.length == 1 && host.isInt(found[0].returnType()) && !Modifier::isStatic(found[0].modifier()) {
+        return new TypedAST.Call(left, found[0], one(right))
+      }
+    }
+    return null
+  }
+
+  /** The `1` a `++`/`--` adds: a Long, Float or Double lvalue gets a matching-typed one. */
+  def incrementOne(t: TypedAST.Type): TypedAST.Term {
+    if t === host.longType() { return new TypedAST.LongValue(1L) }
+    if t === host.floatType() { return new TypedAST.FloatValue(1.0f) }
+    if t === host.doubleType() { return new TypedAST.DoubleValue(1.0) }
+    return new TypedAST.IntValue(1)
+  }
+
+  def bumped(kind: Object, t: TypedAST.Type, old: TypedAST.Term): TypedAST.Term =
+    host.binaryTerm(kind, t, old, incrementOne(t))
+
+  static def terms3(a: TypedAST.Term, b: TypedAST.Term, c: TypedAST.Term): TypedAST.Term[] {
+    val xs = new TypedAST.Term[3]
+    xs[0] = a
+    xs[1] = b
+    xs[2] = c
+    return xs
+  }
+
+  static def terms4(a: TypedAST.Term, b: TypedAST.Term, c: TypedAST.Term, d: TypedAST.Term): TypedAST.Term[] {
+    val xs = new TypedAST.Term[4]
+    xs[0] = a
+    xs[1] = b
+    xs[2] = c
+    xs[3] = d
+    return xs
+  }
+
+  static def terms5(a: TypedAST.Term, b: TypedAST.Term, c: TypedAST.Term, d: TypedAST.Term, e: TypedAST.Term): TypedAST.Term[] {
+    val xs = new TypedAST.Term[5]
+    xs[0] = a
+    xs[1] = b
+    xs[2] = c
+    xs[3] = d
+    xs[4] = e
+    return xs
+  }
+
+  /** `xs[i]++` / `xs[i]--` on a `List` or `Map` element: the lowering of `xs[i] += 1`. */
+  def typePostUpdateIndexed(node: AST.Expression, indexing: AST.Indexing, kind: Object, context: LocalContext): TypedAST.Term {
+    val rawTarget = typed(indexing.lhs(), context)
+    if rawTarget == null { return none() }
+    val target = rawTarget as TypedAST.Term
+    val rawIndex = typed(indexing.rhs(), context)
+    if rawIndex == null { return none() }
+    val index = rawIndex as TypedAST.Term
+    val loc = node.location()
+    val arrName = context.newName()
+    val arrVar = context.add(arrName, target.`type`())
+    val idxName = context.newName()
+    val idxVar = context.add(idxName, index.`type`())
+    val oldName = context.newName()
+    val slot = new AST.Indexing(indexing.location(), new AST.Id(loc, arrName), new AST.Id(loc, idxName))
+    val rawRead = typed(slot, context)
+    if rawRead == null { return none() }
+    val read = rawRead as TypedAST.Term
+    val oldVar = context.add(oldName, read.`type`())
+    val updated = host.updatedNode(kind, loc, new AST.Id(loc, oldName), new AST.IntegerLiteral(loc, 1, false))
+    val rawWrite = typed(new AST.Assignment(loc, slot, updated), context)
+    if rawWrite == null { return none() }
+    return new TypedAST.Begin(terms5(
+      new TypedAST.SetLocal(0, arrVar, target.`type`(), target),
+      new TypedAST.SetLocal(0, idxVar, index.`type`(), index),
+      new TypedAST.SetLocal(0, oldVar, read.`type`(), read),
+      rawWrite as TypedAST.Term,
+      new TypedAST.RefLocal(0, oldVar, read.`type`())
+    ))
+  }
+
+  def postUpdateLocal(ref: TypedAST.RefLocal, operand: TypedAST.Term, termNode: AST.Expression, kind: Object, context: LocalContext): TypedAST.Term {
+    if termNode is AST.Id {
+      val id = termNode as AST.Id
+      val bind = context.lookup(id.name())
+      if bind != null && !bind.isMutable() {
+        host.report(host.CANNOT_ASSIGN_TO_VAL(), id, items1(id.name()))
+        return none()
+      }
+    }
+    val t = operand.`type`()
+    val varIndex = context.add(context.newName(), t)
+    return new TypedAST.Begin(
+      new TypedAST.SetLocal(0, varIndex, t, operand),
+      new TypedAST.SetLocal(ref.frame(), ref.index(), ref.`type`(), bumped(kind, t, new TypedAST.RefLocal(0, varIndex, t))),
+      new TypedAST.RefLocal(0, varIndex, t)
+    )
+  }
+
+  def postUpdateField(ref: TypedAST.RefField, operand: TypedAST.Term, termNode: AST.Expression, kind: Object, context: LocalContext): TypedAST.Term {
+    if host.isReadOnly(ref.field()) {
+      host.report(host.CANNOT_ASSIGN_TO_VAL(), termNode, items1(ref.field().name()))
+      return none()
+    }
+    // Only diagnostics read it (#2599): the receiver as written, or the bare name.
+    var receiverLocation = termNode.location()
+    if termNode is AST.MemberSelection {
+      val s = termNode as AST.MemberSelection
+      if s.target() != null && s.target().location() != null { receiverLocation = s.target().location() }
+    }
+    val t = operand.`type`()
+    val oldVar = context.add(context.newName(), t)
+    val target = ref.target()
+    // `t++`, `this.t++`: `this` has no side effect, so the write goes through it directly (#2599).
+    if target is TypedAST.This || target is TypedAST.OuterThis {
+      return new TypedAST.Begin(terms3(
+        new TypedAST.SetLocal(0, oldVar, t, new TypedAST.RefField(target, ref.field())),
+        new TypedAST.SetField(receiverLocation, target, ref.field(), bumped(kind, t, new TypedAST.RefLocal(0, oldVar, t))),
+        new TypedAST.RefLocal(0, oldVar, t)
+      ))
+    }
+    // Bind the receiver once.
+    val tt = target.`type`()
+    val tgtVar = context.add(context.newName(), tt)
+    return new TypedAST.Begin(terms4(
+      new TypedAST.SetLocal(0, tgtVar, tt, target),
+      new TypedAST.SetLocal(0, oldVar, t, new TypedAST.RefField(new TypedAST.RefLocal(0, tgtVar, tt), ref.field())),
+      new TypedAST.SetField(receiverLocation, new TypedAST.RefLocal(0, tgtVar, tt), ref.field(), bumped(kind, t, new TypedAST.RefLocal(0, oldVar, t))),
+      new TypedAST.RefLocal(0, oldVar, t)
+    ))
+  }
+
+  def postUpdateStatic(ref: TypedAST.RefStaticField, operand: TypedAST.Term, termNode: AST.Expression, kind: Object, context: LocalContext): TypedAST.Term {
+    if host.isReadOnly(ref.field()) {
+      host.report(host.CANNOT_ASSIGN_TO_VAL(), termNode, items1(ref.field().name()))
+      return none()
+    }
+    val t = operand.`type`()
+    val varIndex = context.add(context.newName(), t)
+    return new TypedAST.Begin(
+      new TypedAST.SetLocal(0, varIndex, t, operand),
+      host.setStaticField(ref, bumped(kind, t, new TypedAST.RefLocal(0, varIndex, t))),
+      new TypedAST.RefLocal(0, varIndex, t)
+    )
+  }
+
+  def postUpdateArray(ref: TypedAST.RefArray, operand: TypedAST.Term, kind: Object, context: LocalContext): TypedAST.Term {
+    // Bind the array and index once (`a[next()]++` runs `next()` a single time).
+    val at = ref.target().`type`()
+    val it = ref.index().`type`()
+    val t = operand.`type`()
+    val arrVar = context.add(context.newName(), at)
+    val idxVar = context.add(context.newName(), it)
+    val oldVar = context.add(context.newName(), t)
+    return new TypedAST.Begin(terms5(
+      new TypedAST.SetLocal(0, arrVar, at, ref.target()),
+      new TypedAST.SetLocal(0, idxVar, it, ref.index()),
+      new TypedAST.SetLocal(0, oldVar, t,
+        new TypedAST.RefArray(new TypedAST.RefLocal(0, arrVar, at), new TypedAST.RefLocal(0, idxVar, it))),
+      new TypedAST.SetArray(new TypedAST.RefLocal(0, arrVar, at), new TypedAST.RefLocal(0, idxVar, it),
+        bumped(kind, t, new TypedAST.RefLocal(0, oldVar, t))),
+      new TypedAST.RefLocal(0, oldVar, t)
+    ))
+  }
+
+  static def items1(a: Object): Object[] {
+    val xs = new Object[1]
+    xs[0] = a
+    return xs
+  }
+  static def noItems(): Object[] = new Object[0]
+
+public:
+  def this(host: BodyHost) {
+    this.host = host
+  }
+
+  def createEquals(kind: Object, lhs: TypedAST.Term, rhs: TypedAST.Term): TypedAST.Term {
+    val t = lhs.`type`()
+    if isObjectType(t) {
+      val params = one(new TypedAST.AsInstanceOf(rhs, asType(host.rootClass())))
+      val methods = objectType(t).findMethod("equals", params)
+      if methods.length == 0 { return referenceEquals(kind, lhs, rhs) }
+      return negated(kind, new TypedAST.Call(lhs, methods[0], params))
+    }
+    // A nullable receiver cannot call equals directly.
+    if isNullable(t) { return nullSafeEquals(kind, lhs, rhs) }
+    // No equals to call (a null literal on the left): reference comparison.
+    return referenceEquals(kind, lhs, rhs)
+  }
+
+  def processEquals(kind: Object, node: AST.BinaryExpression, context: LocalContext): TypedAST.Term {
+    val l0 = typed(node.lhs(), context)
+    val r0 = typed(node.rhs(), context)
+    if l0 == null || r0 == null { return none() }
+    var left = l0 as TypedAST.Term
+    var right = r0 as TypedAST.Term
+    // A nullable side uses null-safe value equality; a primitive side is boxed to compare by value.
+    if isNullable(left.`type`()) || isNullable(right.`type`()) {
+      val l = if left.isBasicType() { host.boxing(left) } else { left }
+      val r = if right.isBasicType() { host.boxing(right) } else { right }
+      return nullSafeEquals(kind, l, r)
+    }
+    // A box against a primitive compares values: unbox the box.
+    if left.isBasicType() != right.isBasicType() {
+      left = tryUnboxAny(left)
+      right = tryUnboxAny(right)
+    }
+    val lt = left.`type`()
+    val rt = right.`type`()
+    if left.isBasicType() != right.isBasicType() {
+      operandError(node, lt, rt)
+      return none()
+    }
+    if left.isBasicType() && right.isBasicType() {
+      if hasNumericType(left) && hasNumericType(right) {
+        val resultType = promote(lt, rt) as TypedAST.Type
+        left = castTo(left, resultType)
+        right = castTo(right, resultType)
+      } else if !host.isBoolean(lt) || !host.isBoolean(rt) {
+        operandError(node, lt, rt)
+        return none()
+      }
+    } else if left.isReferenceType() && right.isReferenceType() {
+      return createEquals(kind, left, right)
+    }
+    return host.binaryTerm(kind, host.booleanType(), left, right)
+  }
+
+  def processShiftExpression(kind: Object, node: AST.BinaryExpression, context: LocalContext): TypedAST.Term {
+    val l0 = typed(node.lhs(), context)
+    val r0 = typed(node.rhs(), context)
+    if l0 == null || r0 == null { return none() }
+    // Unbox first; an object that does not unbox (`list << elem`) takes the method path.
+    var left = host.tryUnboxToInteger(l0 as TypedAST.Term)
+    var right = host.tryUnboxToInteger(r0 as TypedAST.Term)
+    if reportNullableOperandIfPresent(node, left, right) { return none() }
+    if !left.`type`().isBasicType() {
+      val t = left.`type`()
+      if isObjectType(t) {
+        val params = one(right)
+        val method = host.tryFindMethod(node, objectType(t), "add", params)
+        if method == null {
+          host.report(host.METHOD_NOT_FOUND(), node, items3(t, "add", host.types(params)))
+          return none()
+        }
+        return new TypedAST.Call(left, method as TypedAST.Method, params)
+      }
+      operandError(node, t, right.`type`())
+      return none()
+    }
+    if !right.`type`().isBasicType() {
+      operandError(node, left.`type`(), right.`type`())
+      return none()
+    }
+    val lt = basic(left.`type`())
+    val rt = basic(right.`type`())
+    if !lt.isInteger() || !rt.isInteger() {
+      operandError(node, left.`type`(), right.`type`())
+      return none()
+    }
+    val leftResult = promoteInteger(asType(lt)) as TypedAST.Type
+    if !(leftResult === asType(lt)) { left = new TypedAST.AsInstanceOf(left, leftResult) }
+    if !host.isInt(asType(rt)) { right = new TypedAST.AsInstanceOf(right, host.intType()) }
+    return host.binaryTerm(kind, leftResult, left, right)
+  }
+
+  def processComparableExpression(node: AST.BinaryExpression, context: LocalContext): TypedAST.Term[] {
+    val l0 = typed(node.lhs(), context)
+    val r0 = typed(node.rhs(), context)
+    if l0 == null || r0 == null { return noTerms() }
+    val terms = comparableTerms(node, l0 as TypedAST.Term, r0 as TypedAST.Term)
+    if terms == null { return noTerms() }
+    return terms as TypedAST.Term[]
+  }
+
+  def processBitExpression(kind: Object, node: AST.BinaryExpression, context: LocalContext): TypedAST.Term {
+    val l0 = typed(node.lhs(), context)
+    val r0 = typed(node.rhs(), context)
+    if l0 == null || r0 == null { return none() }
+    val left = tryUnboxAny(l0 as TypedAST.Term)
+    val right = tryUnboxAny(r0 as TypedAST.Term)
+    if !left.isBasicType() || !right.isBasicType() {
+      if !reportNullableOperandIfPresent(node, left, right) { operandError(node, left.`type`(), right.`type`()) }
+      return none()
+    }
+    val lt = basic(left.`type`())
+    val rt = basic(right.`type`())
+    var resultType: TypedAST.Type? = null
+    if lt.isInteger() && rt.isInteger() { resultType = promote(asType(lt), asType(rt)) }
+    else if lt.isBoolean() && rt.isBoolean() { resultType = host.booleanType() }
+    else {
+      operandError(node, asType(lt), asType(rt))
+      return none()
+    }
+    val result = resultType as TypedAST.Type
+    return host.binaryTerm(kind, result, castTo(left, result), castTo(right, result))
+  }
+
+  def processLogicalExpression(node: AST.BinaryExpression, context: LocalContext): TypedAST.Term[] {
+    val l0 = typed(node.lhs(), context)
+    if l0 == null { return noTerms() }
+    val left = host.tryUnboxToBoolean(l0 as TypedAST.Term)
+    // `a && b` types `b` with what `a` being true tells; `a || b` with what `a` being false
+    // tells (#294, #302).
+    val saved = host.saveNarrowings(context)
+    if node is AST.LogicalAnd { host.narrowForRightOperand(node.lhs(), context, true) }
+    else if node is AST.LogicalOr { host.narrowForRightOperand(node.lhs(), context, false) }
+    val r0 = typed(node.rhs(), context)
+    host.restoreNarrowings(context, saved)
+    if r0 == null { return noTerms() }
+    val right = host.tryUnboxToBoolean(r0 as TypedAST.Term)
+    if !host.isBoolean(left.`type`()) || !host.isBoolean(right.`type`()) {
+      operandError(node, left.`type`(), right.`type`())
+      return noTerms()
+    }
+    return pair(left, right)
+  }
+
+  def processRefEquals(kind: Object, node: AST.BinaryExpression, context: LocalContext): TypedAST.Term {
+    val l0 = typed(node.lhs(), context)
+    val r0 = typed(node.rhs(), context)
+    if l0 == null || r0 == null { return none() }
+    var left = l0 as TypedAST.Term
+    var right = r0 as TypedAST.Term
+    val lt = left.`type`()
+    val rt = right.`type`()
+    if left.isBasicType() != right.isBasicType() {
+      operandError(node, lt, rt)
+      return none()
+    }
+    if left.isBasicType() && right.isBasicType() {
+      if hasNumericType(left) && hasNumericType(right) {
+        val resultType = promote(lt, rt) as TypedAST.Type
+        left = castTo(left, resultType)
+        right = castTo(right, resultType)
+      } else if !host.isBoolean(lt) || !host.isBoolean(rt) {
+        operandError(node, lt, rt)
+        return none()
+      }
+    }
+    return host.binaryTerm(kind, host.booleanType(), left, right)
+  }
+
+  def typeNumericBinary(node: AST.BinaryExpression, kind: Object, context: LocalContext): TypedAST.Term {
+    val l0 = typed(node.lhs(), context)
+    if l0 == null { return none() }
+    val r0 = typed(node.rhs(), context)
+    if r0 == null { return none() }
+    val leftRaw = l0 as TypedAST.Term
+    val rightRaw = r0 as TypedAST.Term
+    val left = host.tryUnboxToNumeric(leftRaw)
+    val right = host.tryUnboxToNumeric(rightRaw)
+    // A user type rather than a number: the convention method (`a - b` is `a.minus(b)`).
+    if !hasNumericType(left) || !hasNumericType(right) {
+      val viaMethod = tryOperatorMethod(node, node.symbol(), leftRaw, rightRaw)
+      if viaMethod != null { return viaMethod }
+    }
+    return processNumericExpression(kind, node, left, right)
+  }
+
+  def tryOperatorMethod(node: AST.Node, symbol: String, left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term {
+    val name = operatorMethodName(symbol)
+    if name == null { return none() }
+    val t = left.`type`()
+    if !isObjectType(t) || !(right.`type`().isObjectType() || right.`type`().isBasicType()) { return none() }
+    val params = one(right)
+    val method = host.tryFindMethod(node, objectType(t), name as String, params)
+    if method != null { return host.operatorCall(left, method as TypedAST.Method, params, objectType(t)) }
+    // No member method: an operator from an `extension` block, or null for the caller's fallback.
+    return host.tryExtensionOperatorMethod(node, name as String, left, objectType(t), right)
+  }
+
+  def reportNullableOperandIfPresent(node: AST.BinaryExpression, left: TypedAST.Term, right: TypedAST.Term): Boolean {
+    if isNullable(left.`type`()) {
+      host.report(host.NULLABLE_MEMBER_ACCESS(), node.lhs(), items2(displayOf(left.`type`()), "operator"))
+      return true
+    }
+    if isNullable(right.`type`()) {
+      host.report(host.NULLABLE_MEMBER_ACCESS(), node.rhs(), items2(displayOf(right.`type`()), "operator"))
+      return true
+    }
+    return false
+  }
+
+  def typeLogicalBinary(node: AST.BinaryExpression, kind: Object, context: LocalContext): TypedAST.Term {
+    val ops = processLogicalExpression(node, context)
+    if ops == null { return none() }
+    return host.binaryTerm(kind, host.booleanType(), ops[0], ops[1])
+  }
+
+  def typeComparableBinary(node: AST.BinaryExpression, kind: Object, context: LocalContext): TypedAST.Term {
+    val l0 = typed(node.lhs(), context)
+    val r0 = typed(node.rhs(), context)
+    if l0 == null || r0 == null { return none() }
+    val leftRaw = l0 as TypedAST.Term
+    val rightRaw = r0 as TypedAST.Term
+    // `a < b` on a Comparable is `a.compareTo(b) < 0`, as in Kotlin.
+    val call = comparableCall(leftRaw, rightRaw)
+    if call != null { return host.binaryTerm(kind, host.booleanType(), call as TypedAST.Term, new TypedAST.IntValue(0)) }
+    val ops = comparableTerms(node, leftRaw, rightRaw)
+    if ops == null { return none() }
+    val o = ops as TypedAST.Term[]
+    return host.binaryTerm(kind, host.booleanType(), o[0], o[1])
+  }
+
+  def typeUnaryNumeric(node: AST.UnaryExpression, symbol: String, kind: Object, context: LocalContext): TypedAST.Term {
+    val raw = typed(node.term(), context)
+    if raw == null { return none() }
+    val term = host.tryUnboxToNumeric(raw as TypedAST.Term)
+    if !hasNumericType(term) {
+      if !reportNullableUnaryOperandIfPresent(node, term) {
+        host.report(host.INCOMPATIBLE_OPERAND_TYPE(), node, items2(symbol, types1(term.`type`())))
+      }
+      return none()
+    }
+    if term is TypedAST.ByteValue && host.isUnaryMinus(kind) {
+      return new TypedAST.ByteValue(term.location(), (-((term as TypedAST.ByteValue).value() as Int)) as Byte)
+    }
+    if term is TypedAST.ShortValue && host.isUnaryMinus(kind) {
+      return new TypedAST.ShortValue(term.location(), (-((term as TypedAST.ShortValue).value() as Int)) as Short)
+    }
+    // `-x` on a Char, Byte or Short is an Int, as in Java (#2317, #2318).
+    val t = term.`type`()
+    if t === host.charType() || t === host.byteType() || t === host.shortType() {
+      return host.unaryTerm(kind, host.intType(), new TypedAST.AsInstanceOf(term, host.intType()))
+    }
+    return host.unaryTerm(kind, t, term)
+  }
+
+  def typeUnaryIntegral(node: AST.UnaryExpression, symbol: String, kind: Object, context: LocalContext): TypedAST.Term {
+    val raw = typed(node.term(), context)
+    if raw == null { return none() }
+    val term = host.tryUnboxToNumeric(raw as TypedAST.Term)
+    val t = term.`type`()
+    if t === host.intType() || t === host.longType() { return host.unaryTerm(kind, t, term) }
+    if t === host.byteType() || t === host.shortType() || t === host.charType() {
+      return host.unaryTerm(kind, host.intType(), new TypedAST.AsInstanceOf(term, host.intType()))
+    }
+    if !reportNullableUnaryOperandIfPresent(node, term) {
+      host.report(host.INCOMPATIBLE_OPERAND_TYPE(), node, items2(symbol, types1(t)))
+    }
+    return none()
+  }
+
+  def typeUnaryBoolean(node: AST.UnaryExpression, symbol: String, kind: Object, context: LocalContext): TypedAST.Term {
+    val raw = typed(node.term(), context)
+    if raw == null { return none() }
+    val term = host.tryUnboxToBoolean(raw as TypedAST.Term)
+    if !host.isBoolean(term.`type`()) {
+      if !reportNullableUnaryOperandIfPresent(node, term) {
+        host.report(host.INCOMPATIBLE_OPERAND_TYPE(), node, items2(symbol, types1(term.`type`())))
+      }
+      return none()
+    }
+    return host.unaryTerm(kind, host.booleanType(), term)
+  }
+
+  def reportNullableUnaryOperandIfPresent(node: AST.UnaryExpression, term: TypedAST.Term): Boolean {
+    if isNullable(term.`type`()) {
+      host.report(host.NULLABLE_MEMBER_ACCESS(), node.term(), items2(displayOf(term.`type`()), "operator"))
+      return true
+    }
+    return false
+  }
+
+  def processNumericExpression(kind: Object, node: AST.BinaryExpression, lt: TypedAST.Term, rt: TypedAST.Term): TypedAST.Term {
+    if !hasNumericType(lt) || !hasNumericType(rt) {
+      if !reportNullableOperandIfPresent(node, lt, rt) { operandError(node, lt.`type`(), rt.`type`()) }
+      return none()
+    }
+    val resultType = promote(lt.`type`(), rt.`type`()) as TypedAST.Type
+    return host.binaryTerm(kind, resultType, castTo(lt, resultType), castTo(rt, resultType))
+  }
+
+  def typePostUpdate(node: AST.Expression, termNode: AST.Expression, symbol: String, kind: Object, context: LocalContext): TypedAST.Term {
+    val raw = typed(termNode, context)
+    if raw == null { return none() }
+    val operand = raw as TypedAST.Term
+    // `obj?.field++` / `obj?[i]++`: safe navigation has no meaning as an update target.
+    if termNode is AST.SafeMemberSelection {
+      host.report(host.LVALUE_REQUIRED(), node, items1(JBoolean::TRUE))
+      return none()
+    }
+    if termNode is AST.SafeIndexing {
+      host.report(host.LVALUE_REQUIRED(), node, items1("indexing"))
+      return none()
+    }
+    if termNode is AST.Indexing && !(operand is TypedAST.RefArray) && hasNumericType(tryUnboxAny(operand)) {
+      return typePostUpdateIndexed(node, termNode as AST.Indexing, kind, context)
+    }
+    if !operand.isBasicType() || !hasNumericType(operand) {
+      var reported = false
+      if node is AST.UnaryExpression { reported = reportNullableUnaryOperandIfPresent(node as AST.UnaryExpression, operand) }
+      if !reported {
+        host.report(host.INCOMPATIBLE_OPERAND_TYPE(), node, items2(symbol, types1(operand.`type`())))
+      }
+      return none()
+    }
+    if operand is TypedAST.RefLocal { return postUpdateLocal(operand as TypedAST.RefLocal, operand, termNode, kind, context) }
+    if operand is TypedAST.RefField { return postUpdateField(operand as TypedAST.RefField, operand, termNode, kind, context) }
+    if operand is TypedAST.RefStaticField { return postUpdateStatic(operand as TypedAST.RefStaticField, operand, termNode, kind, context) }
+    if operand is TypedAST.RefArray { return postUpdateArray(operand as TypedAST.RefArray, operand, kind, context) }
+    host.report(host.LVALUE_REQUIRED(), termNode, noItems())
+    return none()
+  }
+}

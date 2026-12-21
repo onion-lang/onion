@@ -21,6 +21,13 @@ final class ContractFramingPass(typing: Typing) {
     "java.lang.Float", "java.lang.Short", "java.lang.Byte", "java.lang.Character", "java.lang.Boolean")
 
   def run(classes: Seq[ClassDefinition]): Unit = {
+    val inOnion = ContractPasses.inOnion
+    if (inOnion == null) standIn(classes)
+    else inOnion.checkFraming(new ContractPassHost(typing), classes.toArray)
+  }
+
+  /** The Scala stand-in for the Onion code ([[ContractPasses]]). */
+  def standIn(classes: Seq[ClassDefinition]): Unit = {
     // Rule 4: a Java superclass can have mutators the compiler can neither prove nor wrap.
     for (cd <- classes if cd.invariants.nonEmpty || cd.histories.nonEmpty) {
       val sup = cd.superClass match {

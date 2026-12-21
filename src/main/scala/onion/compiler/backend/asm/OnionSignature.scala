@@ -287,13 +287,7 @@ object OnionSignature:
       case _   => Argument.Exact(tpe())
 
   /** How a reader turns the names in a signature into the types of its own compilation. */
-  trait Resolver:
-    /** The class with this dotted binary name, or null. */
-    def loadClass(name: String): ClassType
-    /** The type variable in scope under this name, or null. */
-    def typeVariable(name: String): TypeVariableType
-    def array(component: Type, dimension: Int): Type
-    def root: ClassType
+  type Resolver = SignatureResolver
 
   /** The type a node denotes, or null when a name in it does not resolve. */
   def resolve(node: Node, r: Resolver): Type = node match
@@ -342,6 +336,14 @@ object OnionSignature:
    * erases to `descriptor`.
    */
   def readMethod(text: String, descriptor: String, r: Resolver): Option[(Array[Type], Type)] =
+    val reader = SignatureReader.inOnion
+    if reader != null then
+      val read = reader.readMethod(text, descriptor, r)
+      if read == null then None else Some((read.init, read.last))
+    else standInReadMethod(text, descriptor, r)
+
+  /** The reader in Scala: what answers in a compiler built without the Onion one. */
+  private def standInReadMethod(text: String, descriptor: String, r: Resolver): Option[(Array[Type], Type)] =
     guarded {
       parse(text).flatMap {
         case Parsed(_, Some(parameters), result) =>
@@ -357,6 +359,10 @@ object OnionSignature:
 
   /** A field's type from its attribute text, under the same rule as [[readMethod]]. */
   def readField(text: String, descriptor: String, r: Resolver): Option[Type] =
+    val reader = SignatureReader.inOnion
+    if reader != null then Option(reader.readField(text, descriptor, r)) else standInReadField(text, descriptor, r)
+
+  private def standInReadField(text: String, descriptor: String, r: Resolver): Option[Type] =
     guarded {
       parse(text).flatMap {
         case Parsed(_, None, result) =>

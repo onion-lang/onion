@@ -1,0 +1,755 @@
+module onion.tools.project
+
+import {
+  java.io.IOException
+  java.nio.charset.StandardCharsets
+  java.nio.file.AtomicMoveNotSupportedException
+  java.nio.file.Files
+  java.nio.file.InvalidPathException
+  java.nio.file.LinkOption
+  java.nio.file.Path
+  java.nio.file.StandardCopyOption
+  java.security.MessageDigest
+  java.util.ArrayList
+  java.util.Collections
+  java.util.HashMap
+  java.util.HashSet
+  java.util.HexFormat
+  java.util.LinkedHashMap
+  java.util.Objects
+  java.util.TreeMap
+  java.util.TreeSet
+  onion.Json
+  org.tomlj.Toml
+  org.tomlj.TomlArray
+  org.tomlj.TomlTable
+  java.lang.Long as JLong
+  java.lang.Double as JDouble
+}
+
+/**
+ * The files a build keeps beside its output, written in Onion
+ * (docs/design/self-hosting-project.md):
+ *
+ *   - the build state, `target/.onion/build-state.json` (`BuildState`);
+ *   - promoting a staged build into `target/` with a rollback (`BuildOutputTransaction`);
+ *   - `onion.lock` (`DependencyLock`);
+ *   - the machine-local classpath record, `target/.onion/dependency-classpath.json`
+ *     (`DependencyClasspathRecord`).
+ *
+ * Those Scala objects stay as thin entry points for their callers.
+ */
+final class OnionBuildRecords conforms BuildRecords {
+  static val FingerprintPattern: String = "[0-9a-f]{64}"
+  static val WindowsDrivePattern: String = "(?i)[a-z]:.*"
+  static val LockFileName: String = "onion.lock"
+  /** `onion.lock`'s format version, so a future change is detected rather than misread. */
+  static val LockSchemaVersion: Int = 1
+  static val RecordSchemaVersion: String = "1"
+
+public:
+  def this {}
+
+  // ------------------------------------------------------------------ the build state
+
+  def encodeState(state: BuildState): String {
+    val root = new LinkedHashMap[String, Object]()
+    root.put("schemaVersion", state.schemaVersion() as Object)
+    root.put("fingerprint", state.fingerprint())
+    val classes = new ArrayList[String](ProjectGlue::list(state.classes()))
+    Collections::sort(classes)
+    val classArray = new ArrayList[Object]()
+    foreach c in classes { classArray.add(c) }
+    root.put("classes", classArray)
+    val entries = new ArrayList[EntryPoint](ProjectGlue::list(state.entryPoints()))
+    Collections::sort(entries, (a: EntryPoint, b: EntryPoint) -> compareEntries(a, b))
+    val entryArray = new ArrayList[Object]()
+    foreach entry in entries {
+      val encoded = new LinkedHashMap[String, Object]()
+      encoded.put("className", entry.className())
+      encoded.put("source", entry.source())
+      encoded.put("line", entry.line() as Object)
+      encoded.put("column", entry.column() as Object)
+      entryArray.add(encoded)
+    }
+    root.put("entryPoints", entryArray)
+    return Json::stringifyPretty(root)
+  }
+
+  def decodeState(text: String): BuildState {
+    var parsed: Object? = null
+    try {
+      parsed = Json::parse(text)
+    } catch error: Json.JsonParseException {
+      throw ProjectGlue::failure("Could not parse build state: " + error.getMessage(), error)
+    }
+    val root: java.util.Map[String, Object]? = Json::asObject(parsed)
+    if root == null { throw invalidState("root must be an object") }
+    exactFields(root, ["schemaVersion", "fingerprint", "classes", "entryPoints"], "root")
+    val schemaVersion = integerField(root, "schemaVersion")
+    if schemaVersion != BuildFingerprint::SchemaVersion() { throw invalidState("unsupported schemaVersion: " + schemaVersion) }
+    val fingerprint = stringField(root, "fingerprint")
+    if !fingerprint.matches(FingerprintPattern) { throw invalidState("fingerprint must be 64 lowercase hexadecimal characters") }
+    val classes = new ArrayList[String]()
+    foreach item in arrayField(root, "classes") {
+      if !(item is String) { throw ProjectGlue::failure("classes entries must be strings") }
+      classes.add(item as String)
+    }
+    validateClasses(classes)
+    val entries = new ArrayList[EntryPoint]()
+    foreach item in arrayField(root, "entryPoints") {
+      val entry: java.util.Map[String, Object]? = Json::asObject(item)
+      if entry == null { throw ProjectGlue::failure("entryPoints entries must be objects") }
+      exactFields(entry, ["className", "source", "line", "column"], "entryPoint")
+      val className = stringField(entry, "className")
+      val source = stringField(entry, "source")
+      val line = integerField(entry, "line")
+      val column = integerField(entry, "column")
+      entries.add(new EntryPoint(className, source, line, column))
+    }
+    validateEntryPoints(entries, new HashSet[String](classes))
+    return ProjectGlue::buildState(schemaVersion, fingerprint, classes, entries)
+  }
+
+  def validatesOutputs(state: BuildState, classesRoot: Path): Boolean {
+    val classes = ProjectGlue::list(state.classes())
+    if classesProblem(classes) != null { return false }
+    val root = classesRoot.toAbsolutePath().normalize()
+    if !Files::isDirectory(root, LinkOption::NOFOLLOW_LINKS) || Files::isSymbolicLink(root) { return false }
+    foreach className in classes {
+      if !classOutputExists(root, className) { return false }
+    }
+    return true
+  }
+
+  // ------------------------------------------------------------------ promoting a build
+
+  def promote(paths: ProjectPaths, stagingRoot: Path, mover: PathMover): void {
+    val validated = validate(paths, stagingRoot)
+    val oldClassesExisted = Files::exists(validated.classes, LinkOption::NOFOLLOW_LINKS)
+    val oldStateExisted = Files::exists(validated.buildState, LinkOption::NOFOLLOW_LINKS)
+    var backupRoot: Path? = null
+    var primary: Throwable? = null
+    try {
+      val created = ProjectInOnion::files().temporaryDirectory(validated.onionState, "backup-", validated.target,
+        (p: Path) -> p.toRealPath())
+      backupRoot = created
+      if oldStateExisted { mover.move(validated.buildState, created.resolve("build-state.json")) }
+      if oldClassesExisted { mover.move(validated.classes, created.resolve("classes")) }
+      mover.move(validated.stagedClasses, validated.classes)
+      mover.move(validated.stagedState, validated.buildState)
+    } catch error: Exception {
+      primary = error
+    }
+    if primary != null {
+      val error: Throwable = primary!!
+      if backupRoot != null { rollback(validated, backupRoot!!, oldClassesExisted, oldStateExisted, mover, error) }
+      foreach f in cleanup(validated.stagingRoot, validated.target) { error.addSuppressed(f) }
+      if backupRoot != null {
+        foreach f in cleanupEmptyBackup(backupRoot!!, validated.target) { error.addSuppressed(f) }
+      }
+      throw ProjectGlue::failure("Could not promote build output: " + describe(error), error)
+    }
+    val failures = new ArrayList[Throwable]()
+    if backupRoot != null { failures.addAll(cleanup(backupRoot!!, validated.target)) }
+    failures.addAll(cleanup(validated.stagingRoot, validated.target))
+    if !failures.isEmpty() {
+      val first = failures[0]
+      for var i: Int = 1; i < failures.size(); i++ { first.addSuppressed(failures[i]) }
+      throw ProjectGlue::failure("Could not clean promoted build output: " + describe(first), first)
+    }
+  }
+
+  // ------------------------------------------------------------------ onion.lock
+
+  def readLock(file: Path): DependencyLock.Locked {
+    val none: DependencyLock.Locked? = null
+    if !Files::isRegularFile(file) { return none as DependencyLock.Locked }
+    try {
+      val toml = Toml::parse(Files::readString(file, StandardCharsets::UTF_8))
+      // A lock written by a newer Onion is not read, rather than read wrongly.
+      val version: JLong? = toml.getLong("version")
+      val schema = if version == null { 0L } else { version.longValue() }
+      if toml.hasErrors() || schema != LockSchemaVersion { return none as DependencyLock.Locked }
+      return ProjectGlue::locked(strings(toml.getArray("input.dependencies")), strings(toml.getArray("input.repositories")),
+        strings(toml.getArray("input.coordinates")), readArtifacts(toml.getArray("artifact")))
+    } catch error: IOException {
+      return none as DependencyLock.Locked
+    }
+  }
+
+  def writeLock(file: Path, locked: DependencyLock.Locked): void {
+    val out = new StringBuilder()
+    out.append("# Generated by onion. Commit this file: it is what makes a build reproducible.\n")
+    out.append("# Delete it to resolve from scratch. Editing it by hand only invites a checksum\n")
+    out.append("# mismatch on the next build.\n")
+    out.append("version = " + LockSchemaVersion + "\n\n")
+    out.append("[input]\n")
+    out.append("dependencies = " + array(ProjectGlue::list(locked.dependencies())) + "\n")
+    out.append("repositories = " + array(ProjectGlue::list(locked.repositories())) + "\n")
+    out.append("coordinates = " + array(ProjectGlue::list(locked.coordinates())) + "\n")
+    foreach entry in sortedArtifacts(ProjectGlue::artifacts(locked)) {
+      out.append("\n[[artifact]]\n")
+      out.append("file = " + quote(entry.file()) + "\n")
+      out.append("sha256 = " + quote(entry.sha256()) + "\n")
+    }
+    try {
+      Files::writeString(file, out.toString(), StandardCharsets::UTF_8)
+    } catch error: IOException {
+      throw ProjectGlue::failure("Could not write " + file + ": " + error.getMessage(), error)
+    }
+  }
+
+  // A digest of everything the lock says, and nothing about how the file spells it.
+  def lockKey(locked: DependencyLock.Locked): String {
+    val canonical = new StringBuilder()
+    section(canonical, "version", [Integer::toString(LockSchemaVersion)])
+    section(canonical, "dependencies", ProjectGlue::list(locked.dependencies()))
+    section(canonical, "repositories", ProjectGlue::list(locked.repositories()))
+    section(canonical, "coordinates", ProjectGlue::list(locked.coordinates()))
+    val artifacts = new ArrayList[String]()
+    foreach a in sortedArtifacts(ProjectGlue::artifacts(locked)) { artifacts.add(a.file() + " " + a.sha256()) }
+    section(canonical, "artifacts", artifacts)
+    return sha256Hex(canonical.toString().getBytes(StandardCharsets::UTF_8))
+  }
+
+  // The same file name with other bytes means a published version changed under the project;
+  // another set of files means the manifest now resolves differently. They are worded apart.
+  def verifyLock(locked: DependencyLock.Locked, resolved: ResolvedDependencies): void {
+    val found = fingerprintOf(resolved)
+    val lockedSet = new HashSet[String]()
+    val lockedByFile = new HashMap[String, String]()
+    foreach a in ProjectGlue::artifacts(locked) {
+      lockedSet.add(a.file() + "\u0000" + a.sha256())
+      lockedByFile.put(a.file(), a.sha256())
+    }
+    val foundSet = new HashSet[String]()
+    val foundFiles = new TreeSet[String]()
+    foreach a in found {
+      foundSet.add(a.file() + "\u0000" + a.sha256())
+      foundFiles.add(a.file())
+    }
+    if foundSet == lockedSet { return }
+
+    val changed = new ArrayList[String]()
+    val byFile = new ArrayList[DependencyLock.LockedArtifact](found)
+    Collections::sort(byFile, (a: DependencyLock.LockedArtifact, b: DependencyLock.LockedArtifact) -> a.file().compareTo(b.file()))
+    foreach artifact in byFile {
+      val before: String? = lockedByFile.get(artifact.file())
+      if before != null && before != artifact.sha256() {
+        changed.add("  " + artifact.file() + "\n    locked " + before + "\n    found  " + artifact.sha256())
+      }
+    }
+    val appeared = new ArrayList[String]()
+    foreach file in foundFiles {
+      if !lockedByFile.containsKey(file) { appeared.add(file) }
+    }
+    val vanished = new ArrayList[String]()
+    foreach file in new TreeSet[String](lockedByFile.keySet()) {
+      if !foundFiles.contains(file) { vanished.add(file) }
+    }
+    val versions = versionDifferences(ProjectGlue::list(locked.coordinates()), ProjectGlue::list(resolved.coordinates()))
+
+    val report = new StringBuilder("Resolved dependencies do not match " + LockFileName + ":\n")
+    if !changed.isEmpty() { report.append("different bytes for the same file:\n" + String::join("\n", changed) + "\n") }
+    if !appeared.isEmpty() { report.append("not in the lock: " + String::join(", ", appeared) + "\n") }
+    if !vanished.isEmpty() { report.append("missing: " + String::join(", ", vanished) + "\n") }
+    if !versions.isEmpty() { report.append("resolved versions differ from the lock:\n" + String::join("\n", versions) + "\n") }
+    if !changed.isEmpty() {
+      report.append("A published version's bytes should never change. Check the repository, " +
+        "or delete " + LockFileName + " to accept what it is serving now.")
+    } else {
+      report.append("The artifacts resolved differently from the ones the lock records; no " +
+        "file's bytes changed. Delete " + LockFileName + " to resolve again and record the new answer.")
+    }
+    throw ProjectGlue::failure(report.toString())
+  }
+
+  // A jar that cannot be read fails the build a moment later with a better message than
+  // anything here could produce: an unreadable file is not a checksum mismatch.
+  def sha256(file: Path): String {
+    try {
+      val digest = MessageDigest::getInstance("SHA-256")
+      try (val stream = Files::newInputStream(file)) {
+        val buffer = new Byte[64 * 1024]
+        var read = stream.read(buffer)
+        while read > 0 {
+          digest.update(buffer, 0, read)
+          read = stream.read(buffer)
+        }
+      }
+      return HexFormat::of().formatHex(digest.digest())
+    } catch error: IOException {
+      return "unreadable"
+    }
+  }
+
+  // ------------------------------------------------------------------ the classpath record
+
+  // Trusted only when keyed to this very lock, every jar is still a regular file, and the
+  // (file name, SHA-256) set equals the lock's; a jar is hashed again when its size or mtime moved.
+  def reuseClasspath(file: Path, locked: DependencyLock.Locked): ResolvedDependencies {
+    val none: ResolvedDependencies? = null
+    try {
+      if Files::isSymbolicLink(file) || !Files::isRegularFile(file, LinkOption::NOFOLLOW_LINKS) { return none as ResolvedDependencies }
+      val entries = decodeRecord(Files::readString(file, StandardCharsets::UTF_8), lockKey(locked))
+      if entries == null { return none as ResolvedDependencies }
+      val found = new ArrayList[RecordEntry]()
+      foreach entry in entries!! {
+        val current = refresh(entry)
+        if current == null { return none as ResolvedDependencies }
+        found.add(current)
+      }
+      val artifacts = new HashSet[String]()
+      foreach e in found { artifacts.add(e.path.getFileName().toString() + "\u0000" + e.sha256) }
+      val lockedArtifacts = new HashSet[String]()
+      foreach a in ProjectGlue::artifacts(locked) { lockedArtifacts.add(a.file() + "\u0000" + a.sha256()) }
+      // The file count guards a name+hash pair that appears twice collapsing into one.
+      if artifacts != lockedArtifacts || found.size() != lockedArtifacts.size() { return none as ResolvedDependencies }
+      val classpath = new ArrayList[Path]()
+      foreach e in found { classpath.add(e.path) }
+      return ProjectGlue::resolved(ProjectGlue::list(locked.coordinates()), classpath)
+    } catch error: Exception {
+      return none as ResolvedDependencies
+    }
+  }
+
+  // Written to a sibling and moved into place, so a concurrent build reads the old record or
+  // the new one, never half of one.
+  def writeClasspath(file: Path, locked: DependencyLock.Locked, resolved: ResolvedDependencies): void {
+    var temporary: Path? = null
+    try {
+      val root = new LinkedHashMap[String, Object]()
+      root.put("schemaVersion", RecordSchemaVersion)
+      root.put("lock", lockKey(locked))
+      val jars = new ArrayList[Object]()
+      foreach jar in ProjectGlue::list(resolved.classpath()) {
+        val absolute = jar.toAbsolutePath().normalize()
+        val encoded = new LinkedHashMap[String, Object]()
+        encoded.put("path", absolute.toString())
+        // As strings: a JSON number is a double to some readers, and an mtime in
+        // milliseconds is not a value to round.
+        encoded.put("size", Long::toString(Files::size(absolute)))
+        encoded.put("modified", Long::toString(modifiedOf(absolute)))
+        encoded.put("sha256", sha256(absolute))
+        jars.add(encoded)
+      }
+      root.put("classpath", jars)
+      val created = Files::createTempFile(file.getParent(), "dependency-classpath-", ".tmp")
+      temporary = created
+      Files::writeString(created, Json::stringifyPretty(root), StandardCharsets::UTF_8)
+      try {
+        Files::move(created, file, StandardCopyOption::ATOMIC_MOVE, StandardCopyOption::REPLACE_EXISTING)
+      } catch notAtomic: AtomicMoveNotSupportedException {
+        Files::move(created, file, StandardCopyOption::REPLACE_EXISTING)
+      }
+      temporary = null
+    } catch error: Exception {
+      throw ProjectGlue::failure("Could not record the dependency classpath: " + error.getMessage(), error)
+    } finally {
+      if temporary != null {
+        try {
+          Files::deleteIfExists(temporary!!)
+        } catch ignored: Exception {
+        }
+      }
+    }
+  }
+
+private:
+  // ------------------------------------------------------------------ build state helpers
+
+  static def invalidState(message: String): ProjectFailure = ProjectGlue::failure("Invalid build state: " + message)
+
+  static def exactFields(value: java.util.Map[String, Object], expected: java.util.List[String], context: String): void {
+    val missing = new TreeSet[String]()
+    foreach field in expected {
+      if !value.containsKey(field) { missing.add(field) }
+    }
+    val unknown = new TreeSet[String]()
+    foreach field in value.keySet() {
+      if !expected.contains(field) { unknown.add(field) }
+    }
+    if !missing.isEmpty() { throw invalidState(context + " is missing field(s): " + String::join(", ", missing)) }
+    if !unknown.isEmpty() { throw invalidState(context + " has unknown field(s): " + String::join(", ", unknown)) }
+  }
+
+  static def stringField(value: java.util.Map[String, Object], field: String): String {
+    val item: Object? = value.get(field)
+    if item is String { return item as String }
+    throw invalidState(field + " must be a string")
+  }
+
+  static def integerField(value: java.util.Map[String, Object], field: String): Int {
+    val item: Object? = value.get(field)
+    if item is JLong {
+      val n = (item as JLong).longValue()
+      if n >= Integer::MIN_VALUE && n <= Integer::MAX_VALUE { return n as Int }
+    }
+    if item is JDouble {
+      val d = (item as JDouble).doubleValue()
+      if JDouble::isFinite(d) && d == Math::rint(d) && d >= Integer::MIN_VALUE && d <= Integer::MAX_VALUE {
+        return d as Int
+      }
+    }
+    throw invalidState(field + " must be an in-range integer")
+  }
+
+  static def arrayField(value: java.util.Map[String, Object], field: String): java.util.List[Object] {
+    val array: java.util.List[Object]? = Json::asArray(value.get(field))
+    if array == null { throw invalidState(field + " must be an array") }
+    return array
+  }
+
+  /** Why `classes` is not a valid class list, or null. */
+  static def classesProblem(classes: java.util.List[String]): String? {
+    if classes.isEmpty() { return "classes must be nonempty" }
+    if new HashSet[String](classes).size() != classes.size() { return "classes must not contain duplicates" }
+    val sorted = new ArrayList[String](classes)
+    Collections::sort(sorted)
+    if sorted != classes { return "classes must be sorted" }
+    foreach className in classes {
+      if ProjectGlue::classFile(className) == null { return "unsafe class name: " + className }
+    }
+    return null
+  }
+
+  static def validateClasses(classes: java.util.List[String]): void {
+    val problem = classesProblem(classes)
+    if problem != null { throw invalidState(problem) }
+  }
+
+  static def validateEntryPoints(entries: java.util.List[EntryPoint], classes: java.util.Set[String]): void {
+    foreach e in entries {
+      if e.line() < 1 || e.column() < 1 { throw invalidState("entrypoint line and column must be at least 1") }
+    }
+    foreach e in entries {
+      if !validSource(e.source()) { throw invalidState("invalid entrypoint source: " + e.source()) }
+    }
+    foreach e in entries {
+      if !classes.contains(e.className()) { throw invalidState("entrypoint class is absent from classes: " + e.className()) }
+    }
+    for var i: Int = 1; i < entries.size(); i++ {
+      if compareEntries(entries[i - 1], entries[i]) >= 0 { throw invalidState("entryPoints must be sorted without duplicates") }
+    }
+  }
+
+  static def validSource(source: String): Boolean {
+    if source.isEmpty() || source.contains("\\") || source.startsWith("/") || source.matches(WindowsDrivePattern) { return false }
+    foreach segment in source.split("/", -1) {
+      if segment.isEmpty() || segment == "." || segment == ".." { return false }
+    }
+    try {
+      val path = Path::of(source)
+      return !path.isAbsolute() && path.normalize().toString().replace('\\', '/') == source
+    } catch error: InvalidPathException {
+      return false
+    }
+  }
+
+  static def compareEntries(a: EntryPoint, b: EntryPoint): Int {
+    val bySource = a.source().compareTo(b.source())
+    if bySource != 0 { return bySource }
+    val byLine = Integer::compare(a.line(), b.line())
+    if byLine != 0 { return byLine }
+    val byColumn = Integer::compare(a.column(), b.column())
+    if byColumn != 0 { return byColumn }
+    return a.className().compareTo(b.className())
+  }
+
+  static def classOutputExists(root: Path, className: String): Boolean {
+    val relative: Path? = ProjectGlue::classFile(className)
+    if relative == null { return false }
+    val target = root.resolve(relative).normalize()
+    return target.startsWith(root) && realDirectories(root, target.getParent()) &&
+      Files::isRegularFile(target, LinkOption::NOFOLLOW_LINKS) && !Files::isSymbolicLink(target)
+  }
+
+  static def realDirectories(root: Path, directory: Path): Boolean {
+    var current = root
+    foreach part in root.relativize(directory) {
+      current = current.resolve(part)
+      if !Files::isDirectory(current, LinkOption::NOFOLLOW_LINKS) || Files::isSymbolicLink(current) { return false }
+    }
+    return true
+  }
+
+  // ------------------------------------------------------------------ promotion helpers
+
+  def validate(paths: ProjectPaths, stagingRoot: Path): Validated {
+    try {
+      val target = requireCanonicalDirectory(paths.target(), "project target")
+      val onionState = requireCanonicalDirectory(paths.onionState(), "project state directory")
+      val classes = paths.classes().toAbsolutePath().normalize()
+      val buildState = paths.buildState().toAbsolutePath().normalize()
+      val staging = requireCanonicalDirectory(stagingRoot, "build staging directory")
+      val stagedClasses = staging.resolve("classes")
+      val stagedState = staging.resolve("build-state.json")
+      if onionState.getParent() != target || onionState.getFileName().toString() != ".onion" {
+        throw ProjectGlue::failure("Project state directory is outside the canonical target: " + onionState)
+      }
+      if classes != target.resolve("classes") {
+        throw ProjectGlue::failure("Project classes path is outside the canonical target: " + classes)
+      }
+      if buildState != onionState.resolve("build-state.json") {
+        throw ProjectGlue::failure("Project build-state path is outside the canonical state directory: " + buildState)
+      }
+      if staging.getParent() != onionState || !staging.getFileName().toString().startsWith("staging-") {
+        throw ProjectGlue::failure("Build staging directory is outside the canonical state directory: " + staging)
+      }
+      if Files::isSymbolicLink(stagedClasses) || !Files::isDirectory(stagedClasses, LinkOption::NOFOLLOW_LINKS) {
+        throw ProjectGlue::failure("Staged classes are not a real directory: " + stagedClasses)
+      }
+      if Files::isSymbolicLink(stagedState) || !Files::isRegularFile(stagedState, LinkOption::NOFOLLOW_LINKS) {
+        throw ProjectGlue::failure("Staged build state is not a real file: " + stagedState)
+      }
+      return new Validated(target, onionState, classes, buildState, staging, stagedClasses, stagedState)
+    } catch failure: ProjectFailure {
+      throw failure
+    } catch error: Exception {
+      throw ProjectGlue::failure("Could not validate build output paths: " + describe(error), error)
+    }
+  }
+
+  def rollback(validated: Validated, backupRoot: Path, oldClassesExisted: Boolean, oldStateExisted: Boolean,
+               mover: PathMover, primary: Throwable): void {
+    val backupState = backupRoot.resolve("build-state.json")
+    var hideFailure: Throwable? = null
+    if Files::exists(backupState, LinkOption::NOFOLLOW_LINKS) || !oldStateExisted {
+      try {
+        Files::deleteIfExists(validated.buildState)
+      } catch error: Exception {
+        hideFailure = error
+      }
+    }
+    if hideFailure != null {
+      primary.addSuppressed(hideFailure!!)
+      return
+    }
+    val classesFailure = restore(validated.classes, backupRoot.resolve("classes"), oldClassesExisted, true, validated.target, mover)
+    if classesFailure != null {
+      primary.addSuppressed(classesFailure!!)
+      return
+    }
+    val stateFailure = restore(validated.buildState, backupState, oldStateExisted, false, validated.target, mover)
+    if stateFailure != null { primary.addSuppressed(stateFailure!!) }
+  }
+
+  def restore(destination: Path, backup: Path, previouslyExisted: Boolean, isTree: Boolean, trustedBoundary: Path,
+              mover: PathMover): Throwable? {
+    try {
+      if previouslyExisted {
+        if Files::exists(backup, LinkOption::NOFOLLOW_LINKS) {
+          deleteArtifact(destination, isTree, trustedBoundary)
+          mover.move(backup, destination)
+        } else if !Files::exists(destination, LinkOption::NOFOLLOW_LINKS) {
+          throw new IOException("Prior build output is missing from both final and backup paths: " + destination)
+        }
+      } else {
+        deleteArtifact(destination, isTree, trustedBoundary)
+      }
+      return null
+    } catch error: Exception {
+      return error
+    }
+  }
+
+  def deleteArtifact(path: Path, isTree: Boolean, trustedBoundary: Path): void {
+    if isTree {
+      ProjectInOnion::files().deleteTree(path, trustedBoundary)
+    } else {
+      Files::deleteIfExists(path)
+    }
+  }
+
+  def cleanup(path: Path, trustedBoundary: Path): java.util.List[Throwable] {
+    val failures = new ArrayList[Throwable]()
+    try {
+      ProjectInOnion::files().deleteTree(path, trustedBoundary)
+    } catch error: Exception {
+      failures.add(error)
+    }
+    return failures
+  }
+
+  def cleanupEmptyBackup(backup: Path, trustedBoundary: Path): java.util.List[Throwable] {
+    try {
+      if !Files::exists(backup, LinkOption::NOFOLLOW_LINKS) { return new ArrayList[Throwable]() }
+      var empty = false
+      try (val listing = Files::list(backup)) {
+        empty = !listing.iterator().hasNext()
+      }
+      return if empty { cleanup(backup, trustedBoundary) } else { new ArrayList[Throwable]() }
+    } catch error: Exception {
+      val failures = new ArrayList[Throwable]()
+      failures.add(error)
+      return failures
+    }
+  }
+
+  static def requireCanonicalDirectory(path: Path, description: String): Path {
+    val normalized = path.toAbsolutePath().normalize()
+    if Files::isSymbolicLink(normalized) || !Files::isDirectory(normalized, LinkOption::NOFOLLOW_LINKS) {
+      throw new IOException(description + " is not a real directory: " + normalized)
+    }
+    val canonical = normalized.toRealPath()
+    if canonical != normalized { throw new IOException(description + " is not canonical: " + normalized) }
+    return canonical
+  }
+
+  static def describe(error: Throwable): String {
+    val message: String? = error.getMessage()
+    return if message == null || message.isEmpty() { error.getClass().getSimpleName() } else { message }
+  }
+
+  // ------------------------------------------------------------------ lock helpers
+
+  static def strings(array: TomlArray?): java.util.List[String] {
+    val out = new ArrayList[String]()
+    if array == null { return out }
+    for var i: Int = 0; i < array.size(); i++ {
+      // As tomlj answers: an entry that is not a string is an error, not skipped.
+      val value: String? = array.getString(i)
+      if value != null { out.add(value) }
+    }
+    return out
+  }
+
+  static def readArtifacts(array: TomlArray?): java.util.List[DependencyLock.LockedArtifact] {
+    val out = new ArrayList[DependencyLock.LockedArtifact]()
+    if array == null { return out }
+    for var i: Int = 0; i < array.size(); i++ {
+      val entry: Object? = array.get(i)
+      if entry is TomlTable {
+        val table = entry as TomlTable
+        val file: String? = table.getString("file")
+        val sha256: String? = table.getString("sha256")
+        if file != null && sha256 != null { out.add(new DependencyLock.LockedArtifact(file, sha256)) }
+      }
+    }
+    return out
+  }
+
+  static def sortedArtifacts(artifacts: java.util.Collection[DependencyLock.LockedArtifact]): java.util.List[DependencyLock.LockedArtifact] {
+    val sorted = new ArrayList[DependencyLock.LockedArtifact](artifacts)
+    Collections::sort(sorted, (a: DependencyLock.LockedArtifact, b: DependencyLock.LockedArtifact) -> compareArtifacts(a, b))
+    return sorted
+  }
+
+  static def compareArtifacts(a: DependencyLock.LockedArtifact, b: DependencyLock.LockedArtifact): Int {
+    val byFile = a.file().compareTo(b.file())
+    return if byFile != 0 { byFile } else { a.sha256().compareTo(b.sha256()) }
+  }
+
+  static def array(values: java.util.List[String]): String {
+    val quoted = new ArrayList[String]()
+    foreach v in values { quoted.add(quote(v)) }
+    return "[" + String::join(", ", quoted) + "]"
+  }
+
+  static def quote(value: String): String = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
+  static def section(canonical: StringBuilder, name: String, values: java.util.List[String]): void {
+    canonical.append(name).append("\n")
+    foreach value in values { canonical.append(value.length()).append(":").append(value).append("\n") }
+  }
+
+  static def sha256Hex(bytes: Byte[]): String = HexFormat::of().formatHex(MessageDigest::getInstance("SHA-256").digest(bytes))
+
+  /** A SHA-256 per artifact file, as a set: there is no order to rely on. */
+  def fingerprintOf(resolved: ResolvedDependencies): java.util.List[DependencyLock.LockedArtifact] {
+    val seen = new HashSet[String]()
+    val out = new ArrayList[DependencyLock.LockedArtifact]()
+    foreach file in ProjectGlue::list(resolved.classpath()) {
+      val artifact = new DependencyLock.LockedArtifact(file.getFileName().toString(), sha256(file))
+      if seen.add(artifact.file() + "\u0000" + artifact.sha256()) { out.add(artifact) }
+    }
+    return out
+  }
+
+  /** `  group:artifact  locked 1.0  resolved 2.0` for each module whose version moved. */
+  static def versionDifferences(locked: java.util.List[String], resolved: java.util.List[String]): java.util.List[String] {
+    val before = byModule(locked)
+    val after = byModule(resolved)
+    val modules = new TreeSet[String](before.keySet())
+    modules.addAll(after.keySet())
+    val out = new ArrayList[String]()
+    foreach m in modules {
+      val a: String? = before.get(m)
+      val b: String? = after.get(m)
+      if a != null && b != null {
+        if a != b { out.add("  " + m + "  locked " + a + "  resolved " + b) }
+      } else if a != null {
+        out.add("  " + m + "  locked " + a + "  not resolved")
+      } else if b != null {
+        out.add("  " + m + "  not locked  resolved " + b)
+      }
+    }
+    return out
+  }
+
+  static def byModule(coordinates: java.util.List[String]): java.util.Map[String, String] {
+    val out = new HashMap[String, String]()
+    foreach coordinate in coordinates {
+      val cut = coordinate.lastIndexOf(':')
+      if cut > 0 { out.put(coordinate.substring(0, cut), coordinate.substring(cut + 1)) }
+    }
+    return out
+  }
+
+  // ------------------------------------------------------------------ record helpers
+
+  static def modifiedOf(file: Path): Long = Files::getLastModifiedTime(file, LinkOption::NOFOLLOW_LINKS).toMillis()
+
+  def refresh(entry: RecordEntry): RecordEntry? {
+    val jar = entry.path
+    if Files::isSymbolicLink(jar) || !Files::isRegularFile(jar, LinkOption::NOFOLLOW_LINKS) { return null }
+    val size = Files::size(jar)
+    val modified = modifiedOf(jar)
+    if size == entry.size && modified == entry.modified { return entry }
+    return new RecordEntry(jar, size, modified, sha256(jar))
+  }
+
+  static def decodeRecord(text: String, expectedKey: String): java.util.List[RecordEntry]? {
+    val root: java.util.Map[String, Object]? = Json::asObject(Json::parse(text))
+    if root == null || !Objects::equals(root.get("schemaVersion"), RecordSchemaVersion) ||
+       !Objects::equals(root.get("lock"), expectedKey) {
+      return null
+    }
+    val jars: java.util.List[Object]? = Json::asArray(root.get("classpath"))
+    if jars == null { return null }
+    val out = new ArrayList[RecordEntry]()
+    foreach value in jars {
+      val jar: java.util.Map[String, Object]? = Json::asObject(value)
+      if jar == null { return null }
+      val path: Object? = jar.get("path")
+      val size: Object? = jar.get("size")
+      val modified: Object? = jar.get("modified")
+      val sha256: Object? = jar.get("sha256")
+      if !(path is String) || !(size is String) || !(modified is String) || !(sha256 is String) { return null }
+      val s: JLong? = longOrNull(size as String)
+      val m: JLong? = longOrNull(modified as String)
+      if s == null || m == null { return null }
+      val p = Path::of(path as String)
+      if !p.isAbsolute() { return null }
+      out.add(new RecordEntry(p, s.longValue(), m.longValue(), sha256 as String))
+    }
+    return out
+  }
+
+  /** As Scala's `toLongOption`: a decimal long, else null. */
+  static def longOrNull(text: String): JLong? {
+    try {
+      return JLong::valueOf(JLong::parseLong(text))
+    } catch error: NumberFormatException {
+      return null
+    }
+  }
+}
+
+/** The promotion's paths, each checked to be where it must be. */
+final class Validated(val target: Path, val onionState: Path, val classes: Path, val buildState: Path,
+                      val stagingRoot: Path, val stagedClasses: Path, val stagedState: Path)
+
+/** A jar in the classpath record: where it is, its size and mtime when hashed, and the hash. */
+final class RecordEntry(val path: Path, val size: Long, val modified: Long, val sha256: String)

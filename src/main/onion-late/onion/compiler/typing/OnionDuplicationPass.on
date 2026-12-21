@@ -1,0 +1,501 @@
+module onion.compiler.typing
+
+import {
+  java.util.HashMap
+  java.util.HashSet
+  java.util.TreeSet
+  onion.compiler.AST
+  onion.compiler.LocalFrame
+  onion.compiler.Modifier
+  onion.compiler.TypedAST
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/**
+ * One unit's duplication pass: the members each declaration has seen so far.
+ */
+final class DuplicationRun {
+  val host: DuplicationPassHost
+  val seenMethods: TreeSet[TypedAST.Method]
+  val seenFields: TreeSet[TypedAST.FieldRef]
+  val seenConstructors: TreeSet[TypedAST.ConstructorRef]
+  val seenGlobalVariables: TreeSet[TypedAST.FieldRef]
+  val seenFunctions: TreeSet[TypedAST.Method]
+  // Distinct overloads can still erase to one JVM method (`f[T](x: T, y: T)` beside
+  // `f[T](x: T, y: Object)`); a class gets E0035 from the erasure check, top-level functions
+  // and extension methods get it here (#2448). Keyed on "name descriptor".
+  val seenFunctionErasures: HashSet[String]
+  val seenExtensionErasures: HashSet[String]
+  // Constructors too: `this(x: T)` beside `this(x: Object)` are two `<init>(Object)V` in one
+  // class file, a ClassFormatError at load time (#2498).
+  val seenConstructorErasures: HashSet[String]
+  // The components of the record being checked, by name: each already generates a public
+  // zero-argument accessor, so a body method of that name is a duplicate (#2396).
+  var recordComponents: HashMap[String, TypedAST.Type]
+  // While a record body is checked: a record generates public instance `equals(Object)`,
+  // `hashCode()` and `toString()`, and only a public or protected instance method of that
+  // signature replaces one (#2746, #2754).
+  var inRecordBody: Boolean
+
+  static def nameOf(x: Object): String = (x as TypedAST.Type).name()
+  static def descriptor(tp: TypedAST.Type): String = DuplicationHost::descriptor(tp)
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+
+  static def items2(a: Object, b: Object): Object[] {
+    val items = new Object[2]
+    items[0] = a
+    items[1] = b
+    return items
+  }
+
+  static def items3(a: Object, b: Object, c: Object): Object[] {
+    val items = new Object[3]
+    items[0] = a
+    items[1] = b
+    items[2] = c
+    return items
+  }
+
+  static def items4(a: Object, b: Object, c: Object, d: Object): Object[] {
+    val items = new Object[4]
+    items[0] = a
+    items[1] = b
+    items[2] = c
+    items[3] = d
+    return items
+  }
+
+  static def items5(a: Object, b: Object, c: Object, d: Object, e: Object): Object[] {
+    val items = new Object[5]
+    items[0] = a
+    items[1] = b
+    items[2] = c
+    items[3] = d
+    items[4] = e
+    return items
+  }
+
+  /** The members of a declaration's sections: the default one first, if any. */
+  static def membersOf(defaultSection: scala.Option[AST.AccessSection], sections: scala.collection.immutable.List[AST.AccessSection]): java.util.List[AST.MemberDeclaration] {
+    val members = new java.util.ArrayList[AST.MemberDeclaration]()
+    if defaultSection.isDefined() {
+      members.addAll(CollectionConverters::asJava((defaultSection.get() as AST.AccessSection).members()))
+    }
+    foreach section in CollectionConverters::asJava(sections) {
+      members.addAll(CollectionConverters::asJava(section.members()))
+    }
+    return members
+  }
+
+  /** The name the JVM would give a method: its name and each parameter's erased descriptor. */
+  static def bytecodeSignature(method: TypedAST.Method): String {
+    val text = new StringBuilder(method.name())
+    text.append("(")
+    foreach arg in method.arguments() { text.append(descriptor(arg)) }
+    text.append(")")
+    return text.toString()
+  }
+
+  /** Undoes the `onion$$law$$`/`onion$$example$$` mangling, so a duplicate names the clause as written. */
+  static def generatedMethodLabel(mangledName: String): String {
+    val dollars = "$" + "$"
+    val lawPrefix = "onion" + dollars + "law" + dollars
+    val examplePrefix = "onion" + dollars + "example" + dollars
+    if mangledName.startsWith(lawPrefix) { return "law '" + mangledName.substring(lawPrefix.length()) + "'" }
+    if mangledName.startsWith(examplePrefix) { return "example '" + mangledName.substring(examplePrefix.length()) + "'" }
+    return mangledName
+  }
+
+  def resetFor(clazz: TypedAST.ClassDefinition): void {
+    seenMethods.clear()
+    seenFields.clear()
+    seenConstructors.clear()
+    seenConstructorErasures.clear()
+    host.enter(clazz)
+  }
+
+  def registerField(node: AST.Node, field: TypedAST.FieldDefinition): void {
+    if seenFields.contains(field) {
+      host.report(host.DUPLICATE_FIELD(), node, items2(field.affiliation(), field.name()))
+    } else {
+      seenFields.add(field)
+    }
+  }
+
+  def clashesWithGeneratedObjectMethod(method: TypedAST.MethodDefinition): Boolean {
+    if !inRecordBody { return false }
+    if !Modifier::isStatic(method.modifier()) && !Modifier::isPrivate(method.modifier()) { return false }
+    val name = method.name()
+    if name == "equals" { return method.arguments().length == 1 && descriptor(method.arguments()[0]) == "Ljava/lang/Object;" }
+    if name == "hashCode" || name == "toString" { return method.arguments().length == 0 }
+    return false
+  }
+
+  def registerMethod(node: AST.Node, method: TypedAST.MethodDefinition): void {
+    val componentType: Object = if method.arguments().length == 0 { recordComponents.get(method.name()) } else { null }
+    if componentType != null {
+      host.report(host.DUPLICATE_METHOD(), node, items4(method.affiliation(), method.name(), method.arguments(),
+        host.accessorRedefined(componentType as TypedAST.Type)))
+    } else if clashesWithGeneratedObjectMethod(method) {
+      host.report(host.DUPLICATE_METHOD(), node, items4(method.affiliation(), method.name(), method.arguments(),
+        host.objectMethodClash(Modifier::isStatic(method.modifier()))))
+    } else if seenMethods.contains(method) {
+      host.report(host.DUPLICATE_METHOD(), node, items3(method.affiliation(), method.name(), method.arguments()))
+    } else {
+      seenMethods.add(method)
+    }
+  }
+
+  def registerConstructor(node: AST.Node, ctor: TypedAST.ConstructorDefinition): void {
+    if seenConstructors.contains(ctor) {
+      host.report(host.DUPLICATE_CONSTRUCTOR(), node, items2(ctor.affiliation(), ctor.getArgs()))
+      return
+    }
+    seenConstructors.add(ctor)
+    val desc = host.erasedConstructorDescriptor(ctor)
+    if !seenConstructorErasures.add(desc) {
+      host.report(host.ERASURE_SIGNATURE_COLLISION(), node, items3(ctor.affiliation(), "this", desc))
+    }
+  }
+
+  def registerErasure(seen: HashSet[String], node: AST.Node, method: TypedAST.Method, owner: TypedAST.Type): void {
+    val key = host.erasedSignatureKey(method)
+    if !seen.add(key[0] + " " + key[1]) {
+      host.report(host.ERASURE_SIGNATURE_COLLISION(), node, items3(owner, key[0], key[1]))
+    }
+  }
+
+  def processMember(member: Object): void {
+    val node = member as AST.Node
+    val kernel: Object = host.kernelOf(node)
+    if member is AST.FieldDeclaration || member is AST.DelegatedFieldDeclaration {
+      if kernel is TypedAST.FieldDefinition { registerField(node, kernel as TypedAST.FieldDefinition) }
+    } else if member is AST.MethodDeclaration {
+      if kernel is TypedAST.MethodDefinition { registerMethod(node, kernel as TypedAST.MethodDefinition) }
+    } else if member is AST.ConstructorDeclaration {
+      if kernel is TypedAST.ConstructorDefinition { registerConstructor(node, kernel as TypedAST.ConstructorDefinition) }
+    }
+  }
+
+  def processSection(section: AST.AccessSection): void {
+    foreach member in CollectionConverters::asJava(section.members()) { processMember(member) }
+  }
+
+  def processGlobalVariable(node: AST.GlobalVariableDeclaration): void {
+    val kernel: Object = host.kernelOf(node)
+    if !(kernel is TypedAST.FieldDefinition) { return }
+    val field = kernel as TypedAST.FieldDefinition
+    if seenGlobalVariables.contains(field) {
+      val items = new Object[1]
+      items[0] = field.name()
+      host.report(host.DUPLICATE_GLOBAL_VARIABLE(), node, items)
+    } else {
+      seenGlobalVariables.add(field)
+    }
+  }
+
+  def processFunction(node: AST.FunctionDeclaration): void {
+    val kernel: Object = host.kernelOf(node)
+    if !(kernel is TypedAST.MethodDefinition) { return }
+    val method = kernel as TypedAST.MethodDefinition
+    if seenFunctions.contains(method) {
+      host.report(host.DUPLICATE_FUNCTION(), node, items2(method.name(), method.arguments()))
+    } else {
+      seenFunctions.add(method)
+      registerErasure(seenFunctionErasures, node, method, asType(method.affiliation()))
+    }
+  }
+
+  /**
+   * The method a `forward val` field contributes: it calls the field's method, at the
+   * field's type arguments (`forward val x: Container[Int]` gives `get(): Int`, not `get(): T`).
+   */
+  def delegationMethod(delegated: TypedAST.FieldRef, delegator: TypedAST.Method): TypedAST.MethodDefinition {
+    val signature = host.forwardedSignature(delegated.`type`(), delegator)
+    val args = new TypedAST.Type[signature.length - 1]
+    for var i: Int = 0; i < args.length; i++ { args[i] = signature[i] }
+    val returnType = signature[signature.length - 1]
+    val params = new TypedAST.Term[args.length]
+    val frame = new LocalFrame(null)
+    for var i: Int = 0; i < params.length; i++ {
+      val index = frame.add("arg" + i, args[i])
+      params[i] = new TypedAST.RefLocal(host.mutableBinding(index, args[i]))
+    }
+    val owner = host.currentDefinition()
+    val call = new TypedAST.Call(new TypedAST.RefField(new TypedAST.This(owner), delegated), delegator, params)
+    val voidType = TypedAST.BasicType::VOID()
+    // The call keeps the raw (erased) return type: cast it to the substituted one, so the
+    // method's `areturn` is well typed.
+    val target: TypedAST.Term = if returnType != voidType && !(call.`type`() === returnType) && !returnType.isBasicType() {
+      new TypedAST.AsInstanceOf(call, returnType)
+    } else {
+      call
+    }
+    val statements = if returnType != voidType { new TypedAST.ActionStatement[1] } else { new TypedAST.ActionStatement[2] }
+    if returnType != voidType {
+      statements[0] = new TypedAST.Return(target)
+    } else {
+      statements[0] = new TypedAST.ExpressionActionStatement(target)
+      statements[1] = new TypedAST.Return(null)
+    }
+    val node = host.newMethod(AST::M_PUBLIC(), owner, delegator.name(), args, returnType, host.block(statements))
+    node.setFrame(frame)
+    return node
+  }
+
+  def generateForwardedMethods(): void {
+    // Each JVM signature once, the class's own methods first: a method declared at several
+    // levels of the forwarded interface's hierarchy (addLast on List and on
+    // SequencedCollection) substitutes to one signature, and a second copy is a
+    // ClassFormatError.
+    val owner = host.currentDefinition()
+    val generatedKeys = new HashSet[String]()
+    foreach m in host.methodsOf(owner) { generatedKeys.add(bytecodeSignature(m)) }
+    foreach field in seenFields {
+      if (AST::M_FORWARDED() & field.modifier()) != 0 {
+        val fieldType: Object = field.`type`()
+        // A forwarded field of a non-class type generates nothing.
+        if fieldType is TypedAST.ClassType {
+          foreach method in host.interfaceMethods(fieldType as TypedAST.ClassType) {
+            if !seenMethods.contains(method) {
+              val generated = delegationMethod(field, method)
+              val key = bytecodeSignature(generated)
+              if !generatedKeys.contains(key) {
+                generatedKeys.add(key)
+                owner.add(generated)
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * Whether a trait read from the classpath (`onion.typeclass.Numeric`) already ships an
+   * instance for this type beside it (`onion.typeclass.Numeric$$Integer`): a user instance for
+   * the same type would be a second one (#2964).
+   */
+  def shippedInstanceExists(traitRaw: TypedAST.ClassType, mangled: String, typeArg: String?): Boolean {
+    if traitRaw is TypedAST.ClassDefinition { return false }
+    val traitName = nameOf(traitRaw)
+    val i = traitName.lastIndexOf(".")
+    val qualified = if i >= 0 { traitName.substring(0, i) + "." + mangled } else { mangled }
+    val shipped: Object = host.load(qualified)
+    if shipped == null || shipped is TypedAST.ClassDefinition { return false }
+    foreach iface: Object in host.interfacesOf(shipped as TypedAST.ClassType) {
+      if iface is TypedAST.AppliedClassType && nameOf((iface as TypedAST.AppliedClassType).raw()) == traitName {
+        val applied = iface as TypedAST.AppliedClassType
+        if typeArg == null || applied.typeArguments().length == 0 { return true }
+        if host.typeArgumentName(applied.typeArguments()[0]) == typeArg { return true }
+      } else if nameOf(iface) == traitName {
+        return true
+      }
+    }
+    return false
+  }
+
+  /**
+   * At most one `instance` per (trait, type argument) in the whole program, whatever package
+   * each is declared in (#2770). An `instance` lowers to a class named `<Trait>$$<Type>`.
+   */
+  def checkTraitInstanceCoherence(node: AST.ClassDeclaration, clazz: TypedAST.ClassDefinition): void {
+    val superClass: Object = node.superClass()
+    if !node.name().contains("$" + "$") || superClass != null || node.superInterfaces().size() != 1 { return }
+    val interfaces = host.interfacesOf(clazz)
+    if interfaces.length == 0 { return }
+    val traitType = interfaces[0]
+    var traitRaw: TypedAST.ClassType = traitType
+    var typeArg: String? = null
+    if traitType is TypedAST.AppliedClassType {
+      val applied = traitType as TypedAST.AppliedClassType
+      traitRaw = applied.raw()
+      if applied.typeArguments().length > 0 { typeArg = host.typeArgumentName(applied.typeArguments()[0]) }
+    }
+    // Keyed on the type argument's full name: `Show[a.Foo]` and `Show[b.Foo]` are two
+    // instances even though both lower to `Show$$Foo`.
+    val typeKey = if typeArg != null { typeArg as String } else { node.name() }
+    if host.hasTraitInstance(nameOf(traitRaw), typeKey) || shippedInstanceExists(traitRaw, node.name(), typeArg) {
+      val items = new Object[1]
+      items[0] = host.displayName(asType(traitType))
+      host.report(host.DUPLICATE_TRAIT_INSTANCE(), node, items)
+    } else {
+      host.putTraitInstance(nameOf(traitRaw), typeKey, nameOf(clazz))
+    }
+  }
+
+  def processClass(node: AST.ClassDeclaration): void {
+    val kernel: Object = host.kernelOf(node)
+    if !(kernel is TypedAST.ClassDefinition) { return }
+    val clazz = kernel as TypedAST.ClassDefinition
+    resetFor(clazz)
+    checkTraitInstanceCoherence(node, clazz)
+    foreach member in membersOf(node.defaultSection(), node.sections()) { processMember(member) }
+    generateForwardedMethods()
+    host.checkClass(clazz, node.location())
+  }
+
+  /** Erased, the accessor has the signature of a method the record generates, or of Object's final `getClass()`. */
+  static def clashesWithGeneratedMethod(name: String, field: TypedAST.FieldRef?): Boolean {
+    if field == null { return false }
+    val tp = (field as TypedAST.FieldRef).`type`()
+    if name == "hashCode" { return tp == TypedAST.BasicType::INT() }
+    if name == "toString" { return descriptor(tp) == "Ljava/lang/String;" }
+    if name == "getClass" { return descriptor(tp) == "Ljava/lang/Class;" }
+    return false
+  }
+
+  /**
+   * A component repeated in the list (#666), or named like Object's `hashCode()`,
+   * `toString()` or `getClass()`: the accessor would clash with the generated method or the
+   * final one (#2391, #2512), or answer the call two ways (#2546).
+   */
+  def checkDuplicateRecordComponents(node: AST.RecordDeclaration, clazz: TypedAST.ClassDefinition): void {
+    val seen = new HashSet[String]()
+    foreach arg in CollectionConverters::asJava(node.args()) {
+      val name = arg.name()
+      if seen.contains(name) {
+        host.report(host.DUPLICATE_RECORD_COMPONENT(), arg, items2(clazz, name))
+      } else {
+        seen.add(name)
+        val field: TypedAST.FieldRef? = clazz.field(name)
+        if clashesWithGeneratedMethod(name, field) {
+          host.report(host.DUPLICATE_METHOD(), arg, items4(clazz, name, new TypedAST.Type[0],
+            host.componentClash((field as TypedAST.FieldRef).`type`(), name == "getClass", false)))
+        } else if field != null && (name == "hashCode" || name == "toString" || name == "getClass") {
+          host.report(host.DUPLICATE_METHOD(), arg, items4(clazz, name, new TypedAST.Type[0],
+            host.componentClash((field as TypedAST.FieldRef).`type`(), false, true)))
+        }
+      }
+    }
+  }
+
+  def processSynthesizedMethod(node: AST.MethodDeclaration): void {
+    val kernel: Object = host.kernelOf(node)
+    if !(kernel is TypedAST.MethodDefinition) { return }
+    val method = kernel as TypedAST.MethodDefinition
+    if seenMethods.contains(method) {
+      host.report(host.DUPLICATE_GENERATED_METHOD(), node, items3(method.affiliation(), generatedMethodLabel(method.name()), method.arguments()))
+    } else {
+      seenMethods.add(method)
+    }
+  }
+
+  // A record's body and its synthesized methods (from/data/json/yaml/law/example) are checked
+  // for duplicates too: two `law roundtrip(p: Point)` clauses were a ClassFormatError.
+  def processRecord(node: AST.RecordDeclaration): void {
+    val kernel: Object = host.kernelOf(node)
+    if !(kernel is TypedAST.ClassDefinition) { return }
+    val clazz = kernel as TypedAST.ClassDefinition
+    resetFor(clazz)
+    checkDuplicateRecordComponents(node, clazz)
+    val components = new HashMap[String, TypedAST.Type]()
+    foreach arg in CollectionConverters::asJava(node.args()) {
+      val field: Object = clazz.field(arg.name())
+      if field != null { components.put(arg.name(), (field as TypedAST.FieldRef).`type`()) }
+    }
+    recordComponents = components
+    inRecordBody = true
+    try {
+      foreach section in CollectionConverters::asJava(node.sections()) { processSection(section) }
+    } finally {
+      recordComponents = new HashMap[String, TypedAST.Type]()
+      inRecordBody = false
+    }
+    foreach method in CollectionConverters::asJava(node.synthesizedMethods()) { processSynthesizedMethod(method) }
+    host.checkRecord(clazz, node)
+  }
+
+  // Two methods of one `extension` block were a ClassFormatError in the container class.
+  def processExtension(node: AST.ExtensionDeclaration): void {
+    val kernel: Object = host.kernelOf(node)
+    if !(kernel is TypedAST.ClassDefinition) { return }
+    seenMethods.clear()
+    seenExtensionErasures.clear()
+    host.enter(kernel as TypedAST.ClassDefinition)
+    foreach methodNode in CollectionConverters::asJava(node.methods()) {
+      val found: Object = host.kernelOf(methodNode)
+      if found is TypedAST.ExtensionMethodDefinition {
+        val method = found as TypedAST.ExtensionMethodDefinition
+        if seenMethods.contains(method) {
+          host.report(host.DUPLICATE_EXTENSION_METHOD(), methodNode, items3(method.receiverType(), method.name(), method.arguments()))
+        } else {
+          seenMethods.add(method)
+          registerErasure(seenExtensionErasures, methodNode, method, method.receiverType())
+          host.checkExtensionShadowing(methodNode, method)
+        }
+      }
+    }
+  }
+
+  def processInterface(node: AST.InterfaceDeclaration): void {
+    val kernel: Object = host.kernelOf(node)
+    if !(kernel is TypedAST.ClassDefinition) { return }
+    val clazz = kernel as TypedAST.ClassDefinition
+    resetFor(clazz)
+    foreach methodNode in CollectionConverters::asJava(node.methods()) { processMember(methodNode) }
+    host.checkInterface(clazz, node.location())
+  }
+
+  // ADT enums are desugared into an interface and records before this pass: only homogeneous
+  // (java.lang.Enum) enums reach here. Their final methods (name(), ordinal()) get E0039.
+  def processEnum(node: AST.EnumDeclaration): void {
+    val kernel: Object = host.kernelOf(node)
+    if !(kernel is TypedAST.ClassDefinition) { return }
+    val clazz = kernel as TypedAST.ClassDefinition
+    resetFor(clazz)
+    foreach section in CollectionConverters::asJava(node.sections()) { processSection(section) }
+    host.checkEnum(clazz, node.location())
+  }
+
+public:
+  def this(host: DuplicationPassHost) {
+    this.host = host
+    this.seenMethods = new TreeSet[TypedAST.Method](new TypedAST.MethodComparator())
+    this.seenFields = new TreeSet[TypedAST.FieldRef](new TypedAST.FieldComparator())
+    this.seenConstructors = new TreeSet[TypedAST.ConstructorRef](new TypedAST.ConstructorComparator())
+    this.seenGlobalVariables = new TreeSet[TypedAST.FieldRef](new TypedAST.FieldComparator())
+    this.seenFunctions = new TreeSet[TypedAST.Method](new TypedAST.MethodComparator())
+    this.seenFunctionErasures = new HashSet[String]()
+    this.seenExtensionErasures = new HashSet[String]()
+    this.seenConstructorErasures = new HashSet[String]()
+    this.recordComponents = new HashMap[String, TypedAST.Type]()
+    this.inRecordBody = false
+  }
+
+  def run(): void {
+    host.useTopClassMapper()
+    foreach toplevel: Object in host.toplevels() {
+      if toplevel is AST.ClassDeclaration { processClass(toplevel as AST.ClassDeclaration) }
+      else if toplevel is AST.InterfaceDeclaration { processInterface(toplevel as AST.InterfaceDeclaration) }
+      else if toplevel is AST.RecordDeclaration { processRecord(toplevel as AST.RecordDeclaration) }
+      else if toplevel is AST.EnumDeclaration { processEnum(toplevel as AST.EnumDeclaration) }
+      else if toplevel is AST.GlobalVariableDeclaration { processGlobalVariable(toplevel as AST.GlobalVariableDeclaration) }
+      else if toplevel is AST.FunctionDeclaration { processFunction(toplevel as AST.FunctionDeclaration) }
+      else if toplevel is AST.ExtensionDeclaration { processExtension(toplevel as AST.ExtensionDeclaration) }
+    }
+  }
+}
+
+/**
+ * The fourth typing pass, written in Onion: the members a declaration has twice.
+ *
+ *   two `def f(x: Int)` in one class             E0010
+ *   `def f(x: List[Int])` and `(x: List[String])` E0035 for functions, extensions, constructors
+ *   `record R(a: Int, a: Int)`                   E0086
+ *   `forward val x: List[Int]`                   generates the forwarding methods
+ *
+ * Then each class gets the checks `OnionDuplicationChecks` makes (overrides, unimplemented
+ * methods, erasure collisions).
+ *
+ * It answers as `TypingDuplicationPass` does, the Scala class that stays as the stand-in for
+ * a compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionDuplicationPass conforms DuplicationPass {
+public:
+  def this { }
+
+  def run(host: DuplicationPassHost): void {
+    new DuplicationRun(host).run()
+  }
+}

@@ -1,0 +1,302 @@
+module onion.compiler.backend.asm
+
+import {
+  onion.compiler.TypedAST
+  java.util.ArrayList
+}
+
+/**
+ * One parsed piece of an `OnionSignature`, before its names are resolved: a type
+ * (`kind` BASIC to NULLABLE) or a type argument (`kind` UNBOUNDED to EXACT).
+ */
+final class SignatureNode {
+  var kind: Int
+  var letter: Char
+  var name: String?
+  var flag: Boolean
+  var dimension: Int
+  var inner: SignatureNode?
+  var arguments: List[SignatureNode]?
+public:
+  def this(kind: Int, letter: Char, name: String?, flag: Boolean, dimension: Int, inner: SignatureNode?, arguments: List[SignatureNode]?) {
+    this.kind = kind
+    this.letter = letter
+    this.name = name
+    this.flag = flag
+    this.dimension = dimension
+    this.inner = inner
+    this.arguments = arguments
+  }
+  def kindOf(): Int = kind
+  def letterOf(): Char = letter
+  def nameOf(): String? = name
+  def flagOf(): Boolean = flag
+  def dimensionOf(): Int = dimension
+  def innerOf(): SignatureNode? = inner
+  def argumentsOf(): List[SignatureNode]? = arguments
+}
+
+/** Reads one signature text from `at`; any malformed text throws. */
+final class SignatureTextParser {
+  var text: String
+  var at: Int
+
+  def malformed(): void { throw new IllegalArgumentException("malformed OnionSignature") }
+
+  def until(stops: String): String {
+    val start = at
+    while stops.indexOf(look()) < 0 { at = at + 1 }
+    if at == start { malformed() }
+    return text.substring(start, at)
+  }
+
+  def variable(nonNull: Boolean): SignatureNode {
+    val name = until(";")
+    take()
+    return new SignatureNode(OnionSignatureReader::VARIABLE, ' ', name, nonNull, 0, null, null)
+  }
+
+  def argument(): SignatureNode {
+    val c = look()
+    if c == '*' { take(); return new SignatureNode(OnionSignatureReader::UNBOUNDED, ' ', null, false, 0, null, null) }
+    if c == '+' { take(); return new SignatureNode(OnionSignatureReader::EXTENDS, ' ', null, false, 0, tpe(), null) }
+    if c == '-' { take(); return new SignatureNode(OnionSignatureReader::SUPER, ' ', null, false, 0, tpe(), null) }
+    return new SignatureNode(OnionSignatureReader::EXACT, ' ', null, false, 0, tpe(), null)
+  }
+
+  def nonNull(): SignatureNode {
+    val c = take()
+    if c == 'Z' || c == 'B' || c == 'S' || c == 'C' || c == 'I' || c == 'J' || c == 'F' || c == 'D' || c == 'V' {
+      return new SignatureNode(OnionSignatureReader::BASIC, c, null, false, 0, null, null)
+    }
+    if c == 'N' { return new SignatureNode(OnionSignatureReader::NOTHING, ' ', null, false, 0, null, null) }
+    if c == '!' {
+      if take() != 'T' { malformed() }
+      return variable(true)
+    }
+    if c == 'T' { return variable(false) }
+    if c == '[' {
+      var dimension = 1
+      while look() == '[' { take(); dimension = dimension + 1 }
+      return new SignatureNode(OnionSignatureReader::ARRAY, ' ', null, false, dimension, tpe(), null)
+    }
+    if c == 'L' {
+      val name = until(";<")
+      val arguments: List[SignatureNode] = new ArrayList[SignatureNode]()
+      if look() == '<' {
+        take()
+        arguments.add(argument())
+        while look() != '>' { arguments.add(argument()) }
+        take()
+      }
+      if take() != ';' { malformed() }
+      return new SignatureNode(OnionSignatureReader::CLASS, ' ', name, false, 0, null, arguments)
+    }
+    malformed()
+    return nonNull()
+  }
+public:
+  def this(text: String, at: Int) {
+    this.text = text
+    this.at = at
+  }
+
+  def atEnd(): Boolean = at == text.length()
+
+  def look(): Char {
+    if at >= text.length() { malformed() }
+    return text.charAt(at)
+  }
+
+  def take(): Char {
+    val c = look()
+    at = at + 1
+    return c
+  }
+
+  def tpe(): SignatureNode {
+    if look() == '?' {
+      take()
+      val inner = nonNull()
+      if inner.kindOf() == OnionSignatureReader::NOTHING { malformed() }
+      if inner.kindOf() == OnionSignatureReader::BASIC && inner.letterOf() == 'V' { malformed() }
+      return new SignatureNode(OnionSignatureReader::NULLABLE, ' ', null, false, 0, inner, null)
+    }
+    return nonNull()
+  }
+}
+
+/**
+ * The reader of the `OnionSignature` class-file attribute, written in Onion: a member's
+ * types as Onion sees them (`T?` included), from the text `OnionSignature` describes.
+ *
+ * A member's types are taken from the text only when it parses, its version is known,
+ * every class and type variable in it resolves, and it erases to the member's
+ * descriptor. Otherwise each answer is null and the member is read from its descriptor
+ * and `Signature`, as a Java class is. Reading never fails a compilation.
+ *
+ * It answers exactly as the Scala reader in `OnionSignature`, which stays as the
+ * stand-in for a compiler built without this class
+ * (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionSignatureReader conforms SignatureReader {
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+
+  /** The text's parameters (null for a field) followed by its result; null when malformed or of an unknown version. */
+  static def parse(text: String?): List[SignatureNode?]? {
+    if text == null { return null }
+    val colon = text.indexOf(':')
+    if colon <= 0 || colon > 9 { return null }
+    for var i: Int = 0; i < colon; i++ {
+      val c = text.charAt(i)
+      if c < '0' || c > '9' { return null }
+    }
+    if Integer::parseInt(text.substring(0, colon)) != VERSION { return null }
+    try {
+      val p = new SignatureTextParser(text, colon + 1)
+      val parsed: List[SignatureNode?] = new ArrayList[SignatureNode?]()
+      if p.look() == '(' {
+        p.take()
+        val parameters: List[SignatureNode] = new ArrayList[SignatureNode]()
+        while p.look() != ')' { parameters.add(p.tpe()) }
+        p.take()
+        parsed.add(new SignatureNode(PARAMETERS, ' ', null, false, 0, null, parameters))
+      } else {
+        parsed.add(null)
+      }
+      parsed.add(p.tpe())
+      if !p.atEnd() { return null }
+      return parsed
+    } catch e: IllegalArgumentException {
+      return null
+    } catch e: StackOverflowError {
+      return null
+    }
+  }
+
+  static def basic(c: Char): TypedAST.Type? {
+    if c == 'V' { return TypedAST.BasicType::VOID() }
+    if c == 'Z' { return TypedAST.BasicType::BOOLEAN() }
+    if c == 'B' { return TypedAST.BasicType::BYTE() }
+    if c == 'S' { return TypedAST.BasicType::SHORT() }
+    if c == 'C' { return TypedAST.BasicType::CHAR() }
+    if c == 'I' { return TypedAST.BasicType::INT() }
+    if c == 'J' { return TypedAST.BasicType::LONG() }
+    if c == 'F' { return TypedAST.BasicType::FLOAT() }
+    if c == 'D' { return TypedAST.BasicType::DOUBLE() }
+    return null
+  }
+
+  /** The type a node denotes, or null when a name in it does not resolve. */
+  static def resolve(node: SignatureNode, r: SignatureResolver): TypedAST.Type? {
+    val kind = node.kindOf()
+    if kind == BASIC { return basic(node.letterOf()) }
+    if kind == NOTHING { return SignatureGlue::bottom() }
+    if kind == NULLABLE {
+      val t = resolve(node.innerOf() as SignatureNode, r)
+      return if t == null { null } else { SignatureGlue::nullable(t as TypedAST.Type) }
+    }
+    if kind == VARIABLE {
+      val tv = r.typeVariable(node.nameOf() as String)
+      if tv == null { return null }
+      return if node.flagOf() { SignatureGlue::nonNull(tv) } else { asType(tv) }
+    }
+    if kind == ARRAY {
+      val t = resolve(node.innerOf() as SignatureNode, r)
+      return if t == null { null } else { r.array(t as TypedAST.Type, node.dimensionOf()) }
+    }
+    // A class, with or without type arguments.
+    val raw = r.loadClass((node.nameOf() as String).replace('/', '.'))
+    if raw == null { return null }
+    val arguments = node.argumentsOf() as List[SignatureNode]
+    if arguments.isEmpty() { return asType(raw) }
+    // Every argument is resolved, as the Scala reader does, before any missing one is noticed.
+    val resolved: List[TypedAST.Type] = new ArrayList[TypedAST.Type]()
+    var missing = false
+    foreach argument in arguments {
+      val t = resolveArgument(argument, r)
+      if t == null { missing = true } else { resolved.add(t as TypedAST.Type) }
+    }
+    return if missing { null } else { SignatureGlue::applied(raw, resolved) }
+  }
+
+  static def resolveArgument(argument: SignatureNode, r: SignatureResolver): TypedAST.Type? {
+    val kind = argument.kindOf()
+    if kind == UNBOUNDED { return SignatureGlue::extending(asType(r.root())) }
+    val t = resolve(argument.innerOf() as SignatureNode, r)
+    if t == null { return null }
+    if kind == EXTENDS { return SignatureGlue::extending(t as TypedAST.Type) }
+    if kind == SUPER { return SignatureGlue::superOf(r.root(), t as TypedAST.Type) }
+    return t
+  }
+
+  static def methodTypes(text: String, descriptor: String, r: SignatureResolver): TypedAST.Type[]? {
+    val parsed = parse(text)
+    if parsed == null { return null }
+    val head = parsed.get(0)
+    if head == null { return null }
+    val parameters = (head as SignatureNode).argumentsOf() as List[SignatureNode]
+    val types = new TypedAST.Type[parameters.size() + 1]
+    var missing = false
+    for var i: Int = 0; i < parameters.size(); i++ {
+      val t = resolve(parameters.get(i), r)
+      if t == null { missing = true } else { types[i] = t as TypedAST.Type }
+    }
+    val ret = resolve(parsed.get(1) as SignatureNode, r)
+    if missing || ret == null { return null }
+    types[parameters.size()] = ret as TypedAST.Type
+    val erased = new StringBuilder("(")
+    for var i: Int = 0; i < parameters.size(); i++ { erased.append(SignatureGlue::erasure(types[i])) }
+    erased.append(")").append(SignatureGlue::erasure(ret as TypedAST.Type))
+    return if erased.toString() == descriptor { types } else { null }
+  }
+
+  static def fieldType(text: String, descriptor: String, r: SignatureResolver): TypedAST.Type? {
+    val parsed = parse(text)
+    if parsed == null || parsed.get(0) != null { return null }
+    val t = resolve(parsed.get(1) as SignatureNode, r)
+    if t != null && SignatureGlue::erasure(t as TypedAST.Type) == descriptor { return t }
+    return null
+  }
+  // Reading never fails a compilation: whatever goes wrong, the member is read the old way.
+  static def guardedMethod(text: String, descriptor: String, r: SignatureResolver): TypedAST.Type[]? {
+    try {
+      return methodTypes(text, descriptor, r)
+    } catch e: RuntimeException {
+      return null
+    } catch e: StackOverflowError {
+      return null
+    }
+  }
+
+  static def guardedField(text: String, descriptor: String, r: SignatureResolver): TypedAST.Type? {
+    try {
+      return fieldType(text, descriptor, r)
+    } catch e: RuntimeException {
+      return null
+    } catch e: StackOverflowError {
+      return null
+    }
+  }
+public:
+  static val VERSION: Int = 1
+  static val BASIC: Int = 0
+  static val NOTHING: Int = 1
+  static val CLASS: Int = 2
+  static val VARIABLE: Int = 3
+  static val ARRAY: Int = 4
+  static val NULLABLE: Int = 5
+  static val UNBOUNDED: Int = 6
+  static val EXTENDS: Int = 7
+  static val SUPER: Int = 8
+  static val EXACT: Int = 9
+  static val PARAMETERS: Int = 10
+
+  def this {}
+
+  def readMethod(text: String, descriptor: String, resolver: SignatureResolver): TypedAST.Type[] =
+    guardedMethod(text, descriptor, resolver) as TypedAST.Type[]
+
+  def readField(text: String, descriptor: String, resolver: SignatureResolver): TypedAST.Type =
+    guardedField(text, descriptor, resolver) as TypedAST.Type
+}

@@ -7,6 +7,49 @@ import java.util.{ArrayList as JArrayList, List as JList}
 import scala.collection.mutable
 import scala.util.control.NonFatal
 
+/** What code generation asks of the tracker that follows a method's operand stack. */
+trait StackTracking {
+  /** The stack's size in entries (a long or double takes two), or -1 when unknown. */
+  def depth: Int
+  /**
+   * The pops (`Opcodes.POP` or `Opcodes.POP2`) that bring the stack down to `target`
+   * entries, top first; null when the stack is unknown or already at or below it.
+   */
+  def popsDownTo(target: Int): Array[Int]
+  /** Stop following the method: every later question gets "unknown". */
+  def markBroken(): Unit
+}
+
+/**
+ * Puts a tracker between a method's code and the class writer: the visitor it returns
+ * forwards every instruction to `primary` and is a [[StackTracking]] for that method. The
+ * one written in Onion is `src/main/onion-late/onion/compiler/backend/asm/OnionStackTracking.on`,
+ * a late source loaded by name.
+ */
+trait StackTrackers {
+  def track(primary: MethodVisitor, access: Int, name: String, descriptor: String): MethodVisitor
+}
+
+object StackTrackers {
+  private val chosen: StackTrackers =
+    if (System.getProperty("onion.stacktracking", "onion") == "scala") null
+    else
+      try Class.forName("onion.compiler.backend.asm.OnionStackTrackers").getConstructor().newInstance().asInstanceOf[StackTrackers]
+      catch { case _: ClassNotFoundException => null }
+
+  /** The trackers written in Onion; null in the build step that compiles them, with `-Donion.stacktracking=scala` and inside `StandIns.run`. */
+  def inOnion: StackTrackers = if (chosen == null || onion.compiler.StandIns.forced) null else chosen
+
+  /** A visitor writing to `primary` that follows the operand stack. */
+  def track(primary: MethodVisitor, access: Int, name: String, descriptor: String): MethodVisitor & StackTracking = {
+    val trackers = inOnion
+    val tracked =
+      if (trackers != null) trackers.track(primary, access, name, descriptor)
+      else new TrackingMethodVisitor(primary, new OperandStackTracker(access, name, descriptor))
+    tracked.asInstanceOf[MethodVisitor & StackTracking]
+  }
+}
+
 /**
  * Follows the JVM operand stack while a method is emitted, so a `break`/`continue`
  * can drop what an enclosing expression has already pushed before it jumps (#2932).
@@ -24,7 +67,7 @@ import scala.util.control.NonFatal
  * unknown state means "emit the jump as before".
  */
 final class OperandStackTracker(access: Int, name: String, descriptor: String)
-    extends AnalyzerAdapter(Opcodes.ASM9, "java/lang/Object", access, name, descriptor, null) {
+    extends AnalyzerAdapter(Opcodes.ASM9, "java/lang/Object", access, name, descriptor, null) with StackTracking {
 
   private final case class State(locals: JList[Object], stack: JList[Object])
 
@@ -80,18 +123,12 @@ final class OperandStackTracker(access: Int, name: String, descriptor: String)
         }
       if locals != null then localsAtLabel(label) = new JArrayList[Object](locals)
 
-  /** Stop following the method: every later question gets "unknown". */
   def markBroken(): Unit = broken = true
 
-  /** The stack's size in entries (a long or double takes two), or -1 when unknown. */
   def depth: Int = if known then stack.size else -1
 
-  /**
-   * The pops (`Opcodes.POP` or `Opcodes.POP2`) that bring the stack down to `target`
-   * entries, top first; `None` when the stack is unknown or already at or below it.
-   */
-  def popsDownTo(target: Int): Option[List[Int]] =
-    if !known || target < 0 || stack.size <= target then None
+  def popsDownTo(target: Int): Array[Int] =
+    if !known || target < 0 || stack.size <= target then null
     else
       val buf = mutable.ListBuffer[Int]()
       var i = stack.size
@@ -107,7 +144,7 @@ final class OperandStackTracker(access: Int, name: String, descriptor: String)
         else
           buf += Opcodes.POP
           i -= 1
-      if ok then Some(buf.toList) else None
+      if ok then buf.toArray else null
 }
 
 /**
@@ -116,7 +153,11 @@ final class OperandStackTracker(access: Int, name: String, descriptor: String)
  * the emitted code never depends on it.
  */
 final class TrackingMethodVisitor(primary: MethodVisitor, val tracker: OperandStackTracker)
-    extends MethodVisitor(Opcodes.ASM9, primary) {
+    extends MethodVisitor(Opcodes.ASM9, primary) with StackTracking {
+
+  def depth: Int = tracker.depth
+  def popsDownTo(target: Int): Array[Int] = tracker.popsDownTo(target)
+  def markBroken(): Unit = tracker.markBroken()
 
   private def track(f: => Unit): Unit =
     try f

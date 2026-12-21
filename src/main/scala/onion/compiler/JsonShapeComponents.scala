@@ -22,6 +22,9 @@ package onion.compiler
  * cannot see (one imported from another module) or a shadowing class named `List` can
  * never make the runtime read something other than what the declaration says (it is
  * E0061 instead).
+ *
+ * The tags are computed by Onion code (`OnionComponentTags.on`, see [[ComponentTags]]);
+ * the bodies here are its stand-in.
  */
 private[compiler] object JsonShapeComponents {
 
@@ -50,8 +53,12 @@ private[compiler] object JsonShapeComponents {
   // ------------------------------------------------------------------ written types
 
   /** The tag for a component's written type, or None when a json shape cannot read it. */
-  def tagOfAst(typeRef: AST.TypeNode): Option[String] =
-    if (typeRef == null) None else tagOfDesc(typeRef.desc)
+  def tagOfAst(typeRef: AST.TypeNode): Option[String] = {
+    val inOnion = ComponentTags.inOnion
+    if (inOnion != null) Option(inOnion.jsonTagOfAst(typeRef))
+    else if (typeRef == null) None
+    else tagOfDesc(typeRef.desc)
+  }
 
   private def tagOfDesc(desc: AST.TypeDescriptor): Option[String] = desc match {
     case AST.NullableType(inner) => nonNullTagOfDesc(inner).map(_ + "?")
@@ -75,6 +82,11 @@ private[compiler] object JsonShapeComponents {
 
   /** The written type of the record a `Nested` component reads, when there is one. */
   def nestedRecordOfAst(typeRef: AST.TypeNode): Option[AST.TypeDescriptor] = {
+    val inOnion = ComponentTags.inOnion
+    if (inOnion != null) Option(inOnion.nestedRecordOfAst(typeRef)) else standInNestedRecordOfAst(typeRef)
+  }
+
+  private def standInNestedRecordOfAst(typeRef: AST.TypeNode): Option[AST.TypeDescriptor] = {
     def strip(d: AST.TypeDescriptor): AST.TypeDescriptor = d match {
       case AST.NullableType(inner) => strip(inner)
       case AST.ParameterizedType(AST.ReferenceType(n, _), List(elem)) if isListName(n) => strip(elem)
@@ -94,7 +106,12 @@ private[compiler] object JsonShapeComponents {
    * The tag for a component's resolved type, or None when a json shape cannot read it.
    * `isJsonRecord` answers whether a class is a record that declares a json shape.
    */
-  def tagOfType(tp: TypedAST.Type, isJsonRecord: TypedAST.ClassType => Boolean): Option[String] = tp match {
+  def tagOfType(tp: TypedAST.Type, isJsonRecord: TypedAST.ClassType => Boolean): Option[String] = {
+    val inOnion = ComponentTags.inOnion
+    if (inOnion != null) Option(inOnion.jsonTagOfType(tp, ct => isJsonRecord(ct))) else standInTagOfType(tp, isJsonRecord)
+  }
+
+  private def standInTagOfType(tp: TypedAST.Type, isJsonRecord: TypedAST.ClassType => Boolean): Option[String] = tp match {
     case n: TypedAST.NullableType => nonNullTagOfType(n.unwrap, isJsonRecord).map(_ + "?")
     case t                        => nonNullTagOfType(t, isJsonRecord)
   }

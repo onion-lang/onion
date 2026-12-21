@@ -1,0 +1,1183 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.Collections
+  java.util.HashMap
+  java.util.HashSet
+  java.util.TreeSet
+  java.lang.Integer as JInteger
+  onion.compiler.AST
+  onion.compiler.Location
+  onion.compiler.Modifier
+  onion.compiler.TypedAST
+  onion.compiler.rewrite.Glue
+  onion.compiler.contracts.ProofResult
+  scala.collection.immutable.List as SList
+}
+
+/** What one side of a history relation says: `field` now, or `old(field)` shifted by `offset`. */
+final class HistorySide(val old: Boolean, val field: String, val shifted: Boolean, val offset: Int) { }
+
+/**
+ * Decides from the syntax alone whether a `history` clause is a preorder (RFC #2557, design
+ * 3.3): reflexive and transitive, or checking one call at a time would not check the object's
+ * whole life. Only the common shapes are classified.
+ */
+final class HistoryShapes {
+public:
+  def this {}
+
+  /** null when not classified, "" for a preorder, else the offending relation as source text. */
+  static def classify(e: AST.Expression): String? {
+    if e is AST.LogicalAnd {
+      val n = e as AST.LogicalAnd
+      return combine(classify(n.lhs()), classify(n.rhs()))
+    }
+    if e is AST.GreaterOrEqual { val n = e as AST.GreaterOrEqual; return relation(">=", n.lhs(), n.rhs()) }
+    if e is AST.LessOrEqual { val n = e as AST.LessOrEqual; return relation("<=", n.lhs(), n.rhs()) }
+    if e is AST.Equal { val n = e as AST.Equal; return relation("==", n.lhs(), n.rhs()) }
+    if e is AST.GreaterThan { val n = e as AST.GreaterThan; return strict(">", n.lhs(), n.rhs()) }
+    if e is AST.LessThan { val n = e as AST.LessThan; return strict("<", n.lhs(), n.rhs()) }
+    if e is AST.NotEqual { val n = e as AST.NotEqual; return strict("!=", n.lhs(), n.rhs()) }
+    return null
+  }
+
+  /** The plain relations, field then op: `>=`, `<=` or `==`, the field on the left (`old(n) <= n` is `n >=`). */
+  static def relations(e: AST.Expression, out: ArrayList[String]): void {
+    if e is AST.LogicalAnd {
+      val n = e as AST.LogicalAnd
+      relations(n.lhs(), out)
+      relations(n.rhs(), out)
+    } else if e is AST.GreaterOrEqual {
+      val n = e as AST.GreaterOrEqual
+      pair(">=", "<=", n.lhs(), n.rhs(), out)
+    } else if e is AST.LessOrEqual {
+      val n = e as AST.LessOrEqual
+      pair("<=", ">=", n.lhs(), n.rhs(), out)
+    } else if e is AST.Equal {
+      val n = e as AST.Equal
+      pair("==", "==", n.lhs(), n.rhs(), out)
+    }
+  }
+
+  static def pair(op: String, flipped: String, l: AST.Expression, r: AST.Expression, out: ArrayList[String]): void {
+    val a = side(l)
+    val b = side(r)
+    if a == null || b == null { return }
+    val x = a as HistorySide
+    val y = b as HistorySide
+    if !x.old && y.old && !y.shifted && x.field == y.field {
+      out.add(x.field)
+      out.add(op)
+    } else if x.old && !x.shifted && !y.old && x.field == y.field {
+      out.add(y.field)
+      out.add(flipped)
+    }
+  }
+
+  static def combine(a: String?, b: String?): String? {
+    if a != null && a != "" { return a }
+    if b != null && b != "" { return b }
+    if a != null && b != null { return "" }
+    return null
+  }
+
+  /** `x OP old(x)` or `old(x) OP x`, with an optional constant offset on the old side. */
+  static def relation(op: String, l: AST.Expression, r: AST.Expression): String? {
+    val a = side(l)
+    val b = side(r)
+    if a != null && b != null {
+      val x = a as HistorySide
+      val y = b as HistorySide
+      if !x.old && y.old && x.field == y.field { return offsetVerdict(op, x.field, y) }
+      if x.old && !y.old && x.field == y.field { return offsetVerdict(op, y.field, x) }
+    }
+    if mentionsOld(l) || mentionsOld(r) { return null }
+    return ""
+  }
+
+  /** `>`, `<`, `!=` against the old value are irreflexive: `h(a, a)` is false. */
+  static def strict(op: String, l: AST.Expression, r: AST.Expression): String? {
+    val a = side(l)
+    val b = side(r)
+    if a != null && b != null {
+      val x = a as HistorySide
+      val y = b as HistorySide
+      if !x.old && y.old && x.field == y.field { return x.field + " " + op + " old(" + x.field + ")" }
+      if x.old && !y.old && x.field == y.field { return "old(" + y.field + ") " + op + " " + y.field }
+    }
+    if mentionsOld(l) || mentionsOld(r) { return null }
+    return ""
+  }
+
+  /** A constant offset breaks reflexivity (`n >= old(n) + 1`) or transitivity (`n >= old(n) - 1`). */
+  static def offsetVerdict(op: String, field: String, old: HistorySide): String {
+    if !old.shifted || old.offset == 0 { return "" }
+    val k = old.offset
+    val shown = if k > 0 { "+ " + k } else { "- " + (-k) }
+    return field + " " + op + " old(" + field + ") " + shown
+  }
+
+  static def side(e: AST.Expression): HistorySide? {
+    if e is AST.UnqualifiedMethodCall {
+      val call = e as AST.UnqualifiedMethodCall
+      if call.name() == "old" && call.args().size() == 1 {
+        val f = fieldName(call.args().head())
+        if f == null { return null }
+        return new HistorySide(true, f as String, false, 0)
+      }
+    }
+    if e is AST.Addition {
+      val n = e as AST.Addition
+      if n.rhs() is AST.IntegerLiteral {
+        val inner = side(n.lhs())
+        if inner == null { return null }
+        val o = inner as HistorySide
+        if !o.old || o.shifted { return null }
+        return new HistorySide(true, o.field, true, (n.rhs() as AST.IntegerLiteral).value())
+      }
+    }
+    if e is AST.Subtraction {
+      val n = e as AST.Subtraction
+      if n.rhs() is AST.IntegerLiteral {
+        val inner = side(n.lhs())
+        if inner == null { return null }
+        val o = inner as HistorySide
+        if !o.old || o.shifted { return null }
+        return new HistorySide(true, o.field, true, -(n.rhs() as AST.IntegerLiteral).value())
+      }
+    }
+    val f = fieldName(e)
+    if f == null { return null }
+    return new HistorySide(false, f as String, false, 0)
+  }
+
+  static def fieldName(e: AST.Expression): String? {
+    if e is AST.Id { return (e as AST.Id).name() }
+    if e is AST.UnqualifiedFieldReference { return (e as AST.UnqualifiedFieldReference).name() }
+    if e is AST.MemberSelection {
+      val m = e as AST.MemberSelection
+      if m.target() is AST.CurrentInstance { return m.name() }
+    }
+    return null
+  }
+
+  static def mentionsOld(e: AST.Expression): Boolean {
+    if e is AST.UnqualifiedMethodCall { return (e as AST.UnqualifiedMethodCall).name() == "old" }
+    if e is AST.BinaryExpression {
+      val b = e as AST.BinaryExpression
+      return mentionsOld(b.lhs()) || mentionsOld(b.rhs())
+    }
+    return false
+  }
+}
+
+/**
+ * The order default arguments are typed in (#2653): a default that reaches a top-level
+ * `val`/`var` is held back, the rest are typed before any body, each after the defaults it
+ * calls, a cycle in declaration order. Jobs are numbered by their position.
+ */
+final class DefaultOrder(val names: String[], val mentions: String[][], val reads: String[][]) {
+  val held: Boolean[] = new Boolean[names.length]
+public:
+  def plan(): DefaultSchedule {
+    val n = names.length
+    for var i: Int = 0; i < n; i++ { held[i] = reads[i].length > 0 }
+    // A job is held back by a mention of any other held-back job's name.
+    var grew = true
+    while grew {
+      val more = new ArrayList[JInteger]()
+      for var j: Int = 0; j < n; j++ {
+        if !held[j] && heldBy(j).size() > 0 { more.add(JInteger::valueOf(j)) }
+      }
+      grew = more.size() > 0
+      foreach j in more { held[j.intValue()] = true }
+    }
+    val order = new ArrayList[JInteger]()
+    for var i: Int = 0; i < n; i++ {
+      if held[i] { order.add(JInteger::valueOf(i)) }
+    }
+    val heldJobs = new Int[order.size()]
+    val roots = new String[order.size()][]
+    val via = new String[order.size()][]
+    markHeld(order, heldJobs, roots, via)
+    val ready = new ArrayList[JInteger]()
+    for var i: Int = 0; i < n; i++ {
+      if !held[i] { ready.add(JInteger::valueOf(i)) }
+    }
+    val ran = new SccOrder(this, ready).components()
+    val runs = new Int[ran.size()]
+    for var i: Int = 0; i < runs.length; i++ { runs[i] = ran[i].intValue() }
+    return new DefaultSchedule(heldJobs, roots, via, runs)
+  }
+
+  /** The names `job` mentions that belong to a held-back job other than itself, in its mentions' order. */
+  def heldBy(job: Int): ArrayList[String] {
+    val out = new ArrayList[String]()
+    foreach name in mentions[job] {
+      var found = false
+      for var k: Int = 0; k < names.length; k++ {
+        if k != job && held[k] && names[k] == name { found = true }
+      }
+      if found { out.add(name) }
+    }
+    return out
+  }
+
+  /**
+   * Each held-back job's top-level `val`/`var`s reached through held-back defaults, and the
+   * held-back functions on the way, each after the ones its default calls.
+   */
+  def markHeld(order: ArrayList[JInteger], heldJobs: Int[], rootsOut: String[][], viaOut: String[][]): void {
+    val count = order.size()
+    val byName = new HashMap[String, ArrayList[JInteger]]()
+    for var i: Int = 0; i < count; i++ {
+      val name = names[order[i].intValue()]
+      var list = byName.get(name)
+      if list == null {
+        list = new ArrayList[JInteger]()
+        byName.put(name, list)
+      }
+      (list as ArrayList[JInteger]).add(JInteger::valueOf(i))
+    }
+    val roots = new ArrayList[HashSet[String]]()
+    val via = new ArrayList[HashSet[String]]()
+    val depth = new Int[count]
+    for var i: Int = 0; i < count; i++ {
+      val r = new HashSet[String]()
+      foreach t in reads[order[i].intValue()] { r.add(t) }
+      roots.add(r)
+      via.add(new HashSet[String]())
+    }
+    var changed = true
+    var rounds = 0
+    while changed && rounds <= count {
+      changed = false
+      rounds = rounds + 1
+      for var i: Int = 0; i < count; i++ {
+        val job = order[i].intValue()
+        foreach name in heldBy(job) {
+          val those = byName.get(name)
+          if those != null {
+            foreach d in those as ArrayList[JInteger] {
+              val dep = d.intValue()
+              val r = new HashSet[String](roots[i])
+              r.addAll(roots[dep])
+              val v = new HashSet[String](via[i])
+              v.addAll(via[dep])
+              v.add(names[order[dep].intValue()])
+              v.remove(names[job])
+              val dd = Math::max(depth[i], depth[dep] + 1)
+              if !r.equals(roots[i]) || !v.equals(via[i]) || dd != depth[i] {
+                roots[i] = r
+                via[i] = v
+                depth[i] = dd
+                changed = true
+              }
+            }
+          }
+        }
+      }
+    }
+    val depthOf = new HashMap[String, JInteger]()
+    for var i: Int = 0; i < count; i++ {
+      val name = names[order[i].intValue()]
+      val before = depthOf.get(name)
+      if before == null || (before as JInteger).intValue() < depth[i] { depthOf.put(name, JInteger::valueOf(depth[i])) }
+    }
+    for var i: Int = 0; i < count; i++ {
+      heldJobs[i] = order[i].intValue()
+      val sortedRoots = new ArrayList[String](roots[i])
+      Collections::sort(sortedRoots)
+      rootsOut[i] = sortedRoots.toArray(new String[0])
+      val sortedVia = new ArrayList[String](via[i])
+      Collections::sort(sortedVia, (a: String, b: String) -> {
+        val da = depthOrZero(depthOf, a)
+        val db = depthOrZero(depthOf, b)
+        if da != db { return JInteger::compare(da, db) }
+        return a.compareTo(b)
+      })
+      viaOut[i] = sortedVia.toArray(new String[0])
+    }
+  }
+
+  static def depthOrZero(depthOf: HashMap[String, JInteger], name: String): Int {
+    val d = depthOf.get(name)
+    return if d == null { 0 } else { (d as JInteger).intValue() }
+  }
+}
+
+/**
+ * The jobs not held back, grouped into strongly connected components under "mentions the name
+ * of", each in declaration order, a component after every component it depends on (Tarjan).
+ */
+final class SccOrder(val owner: DefaultOrder, val ready: ArrayList[JInteger]) {
+  val position: HashMap[JInteger, JInteger] = new HashMap[JInteger, JInteger]()
+  val byName: HashMap[String, ArrayList[JInteger]] = new HashMap[String, ArrayList[JInteger]]()
+  val index: HashMap[JInteger, JInteger] = new HashMap[JInteger, JInteger]()
+  val low: HashMap[JInteger, JInteger] = new HashMap[JInteger, JInteger]()
+  val stack: ArrayList[JInteger] = new ArrayList[JInteger]()
+  val onStack: HashSet[JInteger] = new HashSet[JInteger]()
+  val out: ArrayList[JInteger] = new ArrayList[JInteger]()
+public:
+  def components(): ArrayList[JInteger] {
+    for var i: Int = 0; i < ready.size(); i++ {
+      val job = ready[i]
+      position.put(job, JInteger::valueOf(i))
+      val name = owner.names[job.intValue()]
+      var list = byName.get(name)
+      if list == null {
+        list = new ArrayList[JInteger]()
+        byName.put(name, list)
+      }
+      (list as ArrayList[JInteger]).add(job)
+    }
+    foreach job in ready {
+      if !index.containsKey(job) { connect(job) }
+    }
+    return out
+  }
+
+  def dependencies(job: JInteger): ArrayList[JInteger] {
+    val sorted = new ArrayList[String]()
+    foreach m in owner.mentions[job.intValue()] { sorted.add(m) }
+    Collections::sort(sorted)
+    val deps = new ArrayList[JInteger]()
+    foreach name in sorted {
+      val those = byName.get(name)
+      if those != null {
+        foreach other in those as ArrayList[JInteger] {
+          if other.intValue() != job.intValue() { deps.add(other) }
+        }
+      }
+    }
+    return deps
+  }
+
+  def connect(job: JInteger): void {
+    index.put(job, JInteger::valueOf(index.size()))
+    low.put(job, index.get(job))
+    stack.add(job)
+    onStack.add(job)
+    foreach other in dependencies(job) {
+      if !index.containsKey(other) {
+        connect(other)
+        low.put(job, JInteger::valueOf(Math::min(at(low, job), at(low, other))))
+      } else if onStack.contains(other) {
+        low.put(job, JInteger::valueOf(Math::min(at(low, job), at(index, other))))
+      }
+    }
+    if at(low, job) == at(index, job) {
+      val members = new ArrayList[JInteger]()
+      var top = stack.remove(stack.size() - 1)
+      onStack.remove(top)
+      members.add(top)
+      while top.intValue() != job.intValue() {
+        top = stack.remove(stack.size() - 1)
+        onStack.remove(top)
+        members.add(top)
+      }
+      Collections::sort(members, (a: JInteger, b: JInteger) -> JInteger::compare(at(position, a), at(position, b)))
+      out.addAll(members)
+    }
+  }
+
+  static def at(map: HashMap[JInteger, JInteger], key: JInteger): Int = (map.get(key) as JInteger).intValue()
+}
+
+/**
+ * A contract clause must be pure (E0106), and a `tool` may do only what its `requires` clause
+ * declares (E0077, E0078, E0079). Both read the effect inference the host runs.
+ */
+final class EffectChecks {
+public:
+  def this {}
+
+  static def typeName(x: Object): String = (x as TypedAST.Type).name()
+
+  // Purity
+
+  static def checkPurity(host: EffectPassHost, classes: TypedAST.ClassDefinition[]): void {
+    val withContracts = new ArrayList[TypedAST.MethodDefinition]()
+    foreach cd in classes {
+      foreach m in host.methods(cd) {
+        if m is TypedAST.MethodDefinition {
+          val md = m as TypedAST.MethodDefinition
+          if !md.preconditions().isEmpty() || !md.postconditions().isEmpty() { withContracts.add(md) }
+        }
+      }
+    }
+    val typesWithContracts = new ArrayList[TypedAST.ClassDefinition]()
+    foreach cd in classes {
+      if !cd.invariants().isEmpty() || !cd.histories().isEmpty() { typesWithContracts.add(cd) }
+    }
+    if withContracts.isEmpty() && typesWithContracts.isEmpty() { return }
+    host.infer(classes)
+    foreach md in withContracts {
+      val owner = host.ownerClass(md)
+      foreach clause in host.terms(md.preconditions()) { checkClause(host, clause, md.location(), owner) }
+      foreach clause in host.terms(md.postconditions()) { checkClause(host, clause, md.location(), owner) }
+    }
+    foreach cd in typesWithContracts {
+      foreach clause in host.terms(cd.invariants()) { checkClause(host, clause, cd.location(), cd) }
+      foreach clause in host.terms(cd.histories()) { checkClause(host, clause, cd.location(), cd) }
+    }
+  }
+
+  static def checkClause(host: EffectPassHost, clause: TypedAST.Term, ownerLocation: Location, owner: TypedAST.ClassDefinition): void {
+    // A clause runs inside its own class, so that class's static initializer has already run.
+    val found = host.termEffects(clause, owner)
+    if found.effects().length == 0 { return }
+    val sites = found.sites()
+    // Name the first call that has an effect; a bare write has no call to name.
+    var culprit = -1
+    for var i: Int = 0; i < sites.length; i++ {
+      if culprit < 0 && sites[i].effects().length > 0 { culprit = i }
+    }
+    val callee = if culprit >= 0 { sites[culprit].callee() } else { "=" }
+    val blamed = if culprit >= 0 { sites[culprit].effects() } else { found.effects() }
+    // Point at the call in the clause's source that has the culprit's name and position (#2605,
+    // #2847); else at the culprit's own location, the clause, its source, and only then its owner.
+    val source: Object? = host.clauseSource(clause)
+    var where: Location? = null
+    if culprit >= 0 && source != null {
+      where = callAt(source, methodName(sites[culprit].callee()), ordinal(sites, culprit))
+    }
+    if where == null && culprit >= 0 { where = sites[culprit].location() }
+    if where == null { where = clause.location() }
+    if where == null && source != null { where = (source as AST.Expression).location() }
+    if where == null { where = ownerLocation }
+    val items = new Object[3]
+    items[0] = callee
+    items[1] = reasonKind(blamed)
+    items[2] = worldEffects(blamed)
+    host.report(host.CONTRACT_NOT_PURE(), where as Location, items)
+  }
+
+  /** The method a call site names: `add` for `java.util.List.add` or `K::add`, `f` for a top-level `f`. */
+  static def methodName(callee: String): String {
+    val i = callee.lastIndexOf("::")
+    if i >= 0 { return callee.substring(i + 2) }
+    if callee.startsWith("new ") { return callee }
+    return callee.substring(callee.lastIndexOf(".") + 1)
+  }
+
+  /**
+   * How many written calls of the culprit's name finish before it; a call reached through an
+   * override takes the position of the written call that dispatches to it (#2958).
+   */
+  static def ordinal(sites: EffectSite[], culprit: Int): Int {
+    val name = methodName(sites[culprit].callee())
+    var anchor = -1
+    if sites[culprit].written() {
+      anchor = culprit
+    } else {
+      for var i: Int = 0; i < culprit; i++ {
+        if written(sites[i], name) { anchor = i }
+      }
+    }
+    if anchor < 0 { return 0 }
+    var count = 0
+    for var i: Int = 0; i < anchor; i++ {
+      if written(sites[i], name) { count = count + 1 }
+    }
+    return count
+  }
+
+  static def written(s: EffectSite, name: String): Boolean = s.written() && methodName(s.callee()) == name
+
+  /** The `n`th call to `name` in a clause's source, in the order calls finish; the first when there are fewer. */
+  static def callAt(node: Object, name: String, n: Int): Location? {
+    val found = new ArrayList[Location]()
+    walkCalls(node, name, found)
+    if n < found.size() { return found[n] }
+    if found.isEmpty() { return null }
+    return found[0]
+  }
+
+  static def walkCalls(node: Object?, name: String, found: ArrayList[Location]): void {
+    if node is scala.Product {
+      val it = (node as scala.Product).productIterator()
+      while it.hasNext() { walkCalls(it.next(), name, found) }
+    } else if node is scala.collection.Iterable {
+      val it = (node as scala.collection.Iterable[Object]).iterator()
+      while it.hasNext() { walkCalls(it.next(), name, found) }
+    }
+    var called: String? = null
+    var at: Location? = null
+    if node is AST.MethodCall {
+      val c = node as AST.MethodCall
+      called = c.name()
+      at = c.location()
+    } else if node is AST.SafeMethodCall {
+      val c = node as AST.SafeMethodCall
+      called = c.name()
+      at = c.location()
+    } else if node is AST.UnqualifiedMethodCall {
+      val c = node as AST.UnqualifiedMethodCall
+      called = c.name()
+      at = c.location()
+    } else if node is AST.StaticMethodCall {
+      val c = node as AST.StaticMethodCall
+      called = c.name()
+      at = c.location()
+    } else if node is AST.SuperMethodCall {
+      val c = node as AST.SuperMethodCall
+      called = c.name()
+      at = c.location()
+    }
+    if called != null && called == name && at != null { found.add(at as Location) }
+  }
+
+  static def has(effects: String[], name: String): Boolean {
+    foreach e in effects {
+      if e == name { return true }
+    }
+    return false
+  }
+
+  /** `memory` (writes only), `world` (an outside effect only), `both`, or `unknown`. */
+  static def reasonKind(effects: String[]): String {
+    var world = false
+    foreach e in effects {
+      if e != "mutate" { world = true }
+    }
+    if has(effects, "unknown") { return "unknown" }
+    if world && has(effects, "mutate") { return "both" }
+    if world { return "world" }
+    return "memory"
+  }
+
+  /** The names of the outside effects, e.g. `console, read`; empty when the call only writes memory. */
+  static def worldEffects(effects: String[]): String {
+    val out = new StringBuilder()
+    foreach e in effects {
+      if e != "mutate" && e != "unknown" {
+        if out.length() > 0 { out.append(", ") }
+        out.append(e)
+      }
+    }
+    return out.toString()
+  }
+
+  // Capabilities
+
+  static def effectNames(): String[] {
+    val all = new String[9]
+    all[0] = "read"
+    all[1] = "write"
+    all[2] = "net"
+    all[3] = "exec"
+    all[4] = "env"
+    all[5] = "clock"
+    all[6] = "rand"
+    all[7] = "console"
+    all[8] = "unknown"
+    return all
+  }
+
+  static def parameterized(name: String): Boolean = name == "read" || name == "write" || name == "net" || name == "exec"
+
+  static def checkCapabilities(host: EffectPassHost, classes: TypedAST.ClassDefinition[]): void {
+    val tools = new ArrayList[TypedAST.MethodDefinition]()
+    foreach cd in classes {
+      foreach m in host.methods(cd) {
+        if m is TypedAST.MethodDefinition {
+          val md = m as TypedAST.MethodDefinition
+          if has(host.annotations(md), "onion.tool") { tools.add(md) }
+        }
+      }
+    }
+    if tools.isEmpty() { return }
+    host.infer(classes)
+    foreach tool in tools {
+      val declared = declaredCapabilities(host, tool)
+      if tool.getBlock() != null {
+        checkUndeclared(host, tool, declared)
+        checkUnused(host, tool, declared)
+      }
+    }
+    recordStaticOperands(host, tools, classes)
+  }
+
+  static def badCapability(host: EffectPassHost, tool: TypedAST.MethodDefinition, cap: String, key: String, a: String, b: String?): void {
+    val args = if b == null { new Object[1] } else { new Object[2] }
+    args[0] = a
+    if b != null { args[1] = b }
+    val items = new Object[3]
+    items[0] = tool.name()
+    items[1] = cap
+    items[2] = host.message(key, args)
+    host.report(host.TOOL_BAD_CAPABILITY(), tool.location(), items)
+  }
+
+  /** The requires clause, checked; a bad entry is E0079 and is left out, so one mistake does not cascade. */
+  static def declaredCapabilities(host: EffectPassHost, tool: TypedAST.MethodDefinition): HashSet[String] {
+    val params = new HashSet[String]()
+    foreach a in tool.argumentsWithDefaults() { params.add(a.name()) }
+    val all = String::join(", ", effectNames())
+    val form = java.util.regex.Pattern::compile("([A-Za-z]+)(?:\\(([A-Za-z0-9_]+)\\))?")
+    val valid = new HashSet[String]()
+    foreach annotation in host.annotations(tool) {
+      if annotation.startsWith("requires:") {
+        val cap = annotation.substring("requires:".length())
+        val m = form.matcher(cap)
+        if m.matches() {
+          val name = m.group(1)
+          val arg: String? = m.group(2)
+          if !has(effectNames(), name) {
+            badCapability(host, tool, cap, "error.semantic.toolCapability.notAnEffect", name, all)
+          } else if arg != null && !parameterized(name) {
+            badCapability(host, tool, cap, "error.semantic.toolCapability.takesNoArgument", name, null)
+          } else if arg != null && !params.contains(arg) {
+            badCapability(host, tool, cap, "error.semantic.toolCapability.badParameter", arg as String, null)
+          } else {
+            valid.add(name)
+          }
+        } else {
+          badCapability(host, tool, cap, "error.semantic.toolCapability.notAnEffect", cap, all)
+        }
+      }
+    }
+    return valid
+  }
+
+  /** E0077 per effect, at the first call site that introduces it. */
+  static def checkUndeclared(host: EffectPassHost, tool: TypedAST.MethodDefinition, declared: HashSet[String]): void {
+    val reported = new HashSet[String]()
+    foreach site in host.callSites(tool) {
+      // `mutate` describes memory, not the world: it is never declared, so never missing.
+      val missing = new ArrayList[String]()
+      foreach e in site.effects() {
+        if e != "mutate" && !declared.contains(e) && !reported.contains(e) { missing.add(e) }
+      }
+      foreach e in missing {
+        reported.add(e)
+        val where: Location? = if site.location() != null { site.location() } else { tool.location() }
+        val items = new Object[3]
+        items[0] = tool.name()
+        items[1] = e
+        items[2] = site.callee()
+        host.report(host.TOOL_UNDECLARED_EFFECT(), where as Location, items)
+      }
+    }
+  }
+
+  /** E0078: a declared capability the body cannot exercise. */
+  static def checkUnused(host: EffectPassHost, tool: TypedAST.MethodDefinition, declared: HashSet[String]): void {
+    val inferred = host.effectsOf(tool)
+    val unused = new ArrayList[String]()
+    foreach cap in declared {
+      if !has(inferred, cap) { unused.add(cap) }
+    }
+    Collections::sort(unused)
+    foreach cap in unused {
+      val items = new Object[2]
+      items[0] = tool.name()
+      items[1] = cap
+      host.report(host.TOOL_UNUSED_CAPABILITY(), tool.location(), items)
+    }
+  }
+
+  /**
+   * FRICTION F11: each tool's statically known operands go into the contract the synthesized
+   * `main` hands to `onion.ToolCli.dispatch`, so `--plan` can print them.
+   */
+  static def recordStaticOperands(host: EffectPassHost, tools: ArrayList[TypedAST.MethodDefinition], classes: TypedAST.ClassDefinition[]): void {
+    val names = new ArrayList[String]()
+    val fragments = new ArrayList[String]()
+    foreach tool in tools {
+      if tool.getBlock() != null {
+        val fragment: String? = host.operandFragment(tool)
+        if fragment != null {
+          names.add(tool.name())
+          fragments.add(fragment as String)
+        }
+      }
+    }
+    if fragments.isEmpty() { return }
+    val toolClasses = new HashSet[String]()
+    foreach tool in tools { toolClasses.add(EffectChecks::typeName(tool.classType())) }
+    foreach cd in classes {
+      if toolClasses.contains(EffectChecks::typeName(cd)) {
+        foreach m in host.methods(cd) {
+          if m is TypedAST.MethodDefinition {
+            val md = m as TypedAST.MethodDefinition
+            if md.name() == "main" && md.getBlock() != null {
+              val call = findDispatch(md.getBlock())
+              if call != null {
+                val params = (call as TypedAST.CallStatic).parameters()
+                val contract: Object? = params[1]
+                if contract is TypedAST.StringValue {
+                  val sv = contract as TypedAST.StringValue
+                  val value: String? = sv.value()
+                  if value != null && (value as String).startsWith("[{\"tool\":") {
+                    var json = value as String
+                    for var i: Int = 0; i < names.size(); i++ { json = host.insertIntoContract(json, names[i], fragments[i]) }
+                    params[1] = new TypedAST.StringValue(sv.location(), json, sv.`type`())
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /** The synthesized `onion.ToolCli.dispatch(args, contract)` call in a `main` body. */
+  static def findDispatch(s: TypedAST.ActionStatement?): TypedAST.CallStatic? {
+    if s is TypedAST.StatementBlock {
+      foreach inner in (s as TypedAST.StatementBlock).statements() {
+        val found = findDispatch(inner)
+        if found != null { return found }
+      }
+      return null
+    }
+    if s is TypedAST.ExpressionActionStatement { return findDispatchTerm((s as TypedAST.ExpressionActionStatement).term()) }
+    return null
+  }
+
+  static def findDispatchTerm(t: TypedAST.Term?): TypedAST.CallStatic? {
+    if t is TypedAST.CallStatic {
+      val c = t as TypedAST.CallStatic
+      val method: Object? = c.method()
+      if method != null {
+        val m = method as TypedAST.Method
+        val owner: Object? = m.affiliation()
+        if m.name() == "dispatch" && owner != null && EffectChecks::typeName(owner) == "onion.ToolCli" && c.parameters().length == 2 {
+          return c
+        }
+      }
+      return null
+    }
+    if t is TypedAST.SetLocal { return findDispatchTerm((t as TypedAST.SetLocal).value()) }
+    if t is TypedAST.Begin {
+      foreach inner in (t as TypedAST.Begin).terms() {
+        val found = findDispatchTerm(inner)
+        if found != null { return found }
+      }
+      return null
+    }
+    if t is TypedAST.StatementTerm { return findDispatch((t as TypedAST.StatementTerm).statement()) }
+    return null
+  }
+}
+
+/**
+ * The contract passes of typing, written in Onion: history shapes, the order of defaults, the
+ * proofs of an `ensures` and of an override, and the framing rules. Each answers as the Scala
+ * pass it replaces, which stays as the stand-in for a compiler built without this class
+ * (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionContractPasses conforms ContractPasses {
+  static def nameOf(x: Object): String = (x as TypedAST.Type).name()
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+
+  static def methodsOf(host: ContractPassHost, c: AST.ClassDeclaration): ArrayList[AST.MethodDeclaration] {
+    val out = new ArrayList[AST.MethodDeclaration]()
+    foreach member in membersOf(host, c) {
+      if member is AST.MethodDeclaration { out.add(member as AST.MethodDeclaration) }
+    }
+    return out
+  }
+
+  static def membersOf(host: ContractPassHost, c: AST.ClassDeclaration): ArrayList[AST.MemberDeclaration] {
+    val out = new ArrayList[AST.MemberDeclaration]()
+    val first: Object? = Glue::orNull(c.defaultSection())
+    if first != null { out.addAll(host.members(first as AST.AccessSection)) }
+    foreach section in Glue::list(c.sections()) { out.addAll(host.members(section)) }
+    return out
+  }
+
+  static def isInt(t: AST.TypeNode?): Boolean {
+    if t == null { return false }
+    val d = (t as AST.TypeNode).desc()
+    return d is AST.PrimitiveType && (d as AST.PrimitiveType).kind().name() == "int"
+  }
+
+  static def isStatic(m: AST.MethodDeclaration): Boolean = (m.modifiers() & AST::M_STATIC()) != 0
+
+  static def trusted(m: AST.MethodDeclaration): Boolean {
+    foreach a in Glue::list(m.annotations()) {
+      if a.name() == "Trusted" { return true }
+    }
+    return false
+  }
+
+  static def byName(classes: AST.ClassDeclaration[]): HashMap[String, AST.ClassDeclaration] {
+    val map = new HashMap[String, AST.ClassDeclaration]()
+    foreach c in classes { map.put(c.name(), c) }
+    return map
+  }
+
+  /** The class and its superclasses among `classes`, stopping at the first one met again. */
+  static def chain(host: ContractPassHost, cls: AST.ClassDeclaration, classes: HashMap[String, AST.ClassDeclaration],
+                   withSelf: Boolean): ArrayList[AST.ClassDeclaration] {
+    val seen = new ArrayList[AST.ClassDeclaration]()
+    if withSelf { seen.add(cls) }
+    var c = cls
+    var going = true
+    while going {
+      val name = host.supertypeName(c.superClass())
+      val parent: AST.ClassDeclaration? = if name == null { null } else { classes.get(name as String) }
+      if parent == null || seen.contains(parent) {
+        going = false
+      } else {
+        val p = parent as AST.ClassDeclaration
+        seen.add(p)
+        c = p
+      }
+    }
+    return seen
+  }
+
+  static def intFields(host: ContractPassHost, chain: ArrayList[AST.ClassDeclaration]): ArrayList[String] {
+    val out = new ArrayList[String]()
+    foreach c in chain {
+      foreach member in membersOf(host, c) {
+        if member is AST.FieldDeclaration {
+          val f = member as AST.FieldDeclaration
+          if isInt(f.typeRef()) { out.add(f.name()) }
+        }
+      }
+    }
+    return out
+  }
+
+  static def invariants(chain: ArrayList[AST.ClassDeclaration]): ArrayList[AST.Expression] {
+    val out = new ArrayList[AST.Expression]()
+    foreach c in chain { out.addAll(Glue::list(c.invariants())) }
+    return out
+  }
+
+  static def callees(host: ContractPassHost, chain: ArrayList[AST.ClassDeclaration]): ArrayList[AST.MethodDeclaration] {
+    val out = new ArrayList[AST.MethodDeclaration]()
+    for var i: Int = chain.size() - 1; i >= 0; i-- { out.addAll(methodsOf(host, chain[i])) }
+    return out
+  }
+
+  /** `k = v, ...` sorted by name. */
+  static def shown(before: java.util.Map[String, JInteger]): String {
+    val keys = new ArrayList[String](before.keySet())
+    Collections::sort(keys)
+    val out = new StringBuilder()
+    foreach k in keys {
+      if out.length() > 0 { out.append(", ") }
+      out.append(k).append(" = ").append(before.get(k))
+    }
+    return out.toString()
+  }
+
+  static def absent(): AST.Expression {
+    val none: AST.Expression? = null
+    return none as AST.Expression
+  }
+
+  static def noText(): String {
+    val none: String? = null
+    return none as String
+  }
+
+  // Framing
+
+  static def valueClasses(): HashSet[String] {
+    val s = new HashSet[String]()
+    s.add("java.lang.String")
+    s.add("java.lang.Integer")
+    s.add("java.lang.Long")
+    s.add("java.lang.Double")
+    s.add("java.lang.Float")
+    s.add("java.lang.Short")
+    s.add("java.lang.Byte")
+    s.add("java.lang.Character")
+    s.add("java.lang.Boolean")
+    return s
+  }
+
+  static def isValueType(t: Object?): Boolean {
+    if t is TypedAST.BasicType { return true }
+    if t is TypedAST.ClassDefinition {
+      val c = t as TypedAST.ClassDefinition
+      return c.isRecord() || Modifier::isEnum(c.modifier())
+    }
+    if t is TypedAST.ClassType {
+      val c = t as TypedAST.ClassType
+      return valueClasses().contains(nameOf(c)) || Modifier::isEnum(c.modifier())
+    }
+    return false
+  }
+
+  /** Where a clause's source names `field`: the first `field`, `this.field` or `self.field`, else the clause itself. */
+  static def fieldLocation(source: AST.Expression?, field: String): Location? {
+    if source == null { return null }
+    val s = source as AST.Expression
+    val found = find(s, field)
+    if found != null { return found }
+    return s.location()
+  }
+
+  static def find(node: Object?, field: String): Location? {
+    if node is AST.Id {
+      val n = node as AST.Id
+      if n.name() == field && n.location() != null { return n.location() }
+    }
+    if node is AST.UnqualifiedFieldReference {
+      val n = node as AST.UnqualifiedFieldReference
+      if n.name() == field && n.location() != null { return n.location() }
+    }
+    if node is AST.MemberSelection {
+      val n = node as AST.MemberSelection
+      if n.target() is AST.CurrentInstance && n.name() == field && n.location() != null { return n.location() }
+    }
+    if node is scala.Product {
+      val it = (node as scala.Product).productIterator()
+      while it.hasNext() {
+        val l = find(it.next(), field)
+        if l != null { return l }
+      }
+      return null
+    }
+    if node is scala.collection.Iterable {
+      val it = (node as scala.collection.Iterable[Object]).iterator()
+      while it.hasNext() {
+        val l = find(it.next(), field)
+        if l != null { return l }
+      }
+    }
+    return null
+  }
+
+  static def isThis(t: Object?): Boolean = t is TypedAST.This || t is TypedAST.OuterThis
+
+  static def scanWrites(host: ContractPassHost, body: TypedAST.ActionStatement?, named: HashSet[String]): void {
+    if body == null { return }
+    foreach w in host.fieldWrites(body as TypedAST.ActionStatement) {
+      val f = w.field()
+      val owner: Object? = f.affiliation()
+      if owner != null && named.contains(nameOf(owner) + "\n" + f.name()) && !isThis(w.target()) {
+        val items = new Object[3]
+        items[0] = f.name()
+        items[1] = nameOf(owner)
+        items[2] = "write"
+        host.reportError(host.CONTRACT_FIELD_NOT_VALUE(), w.location(), items)
+      }
+    }
+  }
+
+  static def clauses(host: ContractPassHost, cd: TypedAST.ClassDefinition): ArrayList[TypedAST.Term] {
+    val out = new ArrayList[TypedAST.Term]()
+    foreach t in host.terms(cd.invariants()) { out.add(t) }
+    foreach t in host.terms(cd.histories()) { out.add(t) }
+    return out
+  }
+
+  static def report(host: ContractPassHost, file: String, at: Location, key: String, a: String, b: String?): void {
+    val items = if b == null { new Object[1] } else { new Object[2] }
+    items[0] = a
+    if b != null { items[1] = b }
+    host.report(file, at, host.message(key, items))
+  }
+
+public:
+  def this {}
+
+  def classifyHistory(e: AST.Expression): String {
+    val verdict = HistoryShapes::classify(e)
+    if verdict == null { return noText() }
+    return verdict as String
+  }
+
+  def simpleRelations(e: AST.Expression): String[] {
+    val out = new ArrayList[String]()
+    HistoryShapes::relations(e, out)
+    return out.toArray(new String[0])
+  }
+
+  def schedule(names: String[], mentions: String[][], topLevelReads: String[][]): DefaultSchedule =
+    new DefaultOrder(names, mentions, topLevelReads).plan()
+
+  def verifyEnsures(host: ContractPassHost, units: AST.CompilationUnit[]): void {
+    val classes = host.classes(units)
+    val owners = host.unitsOfClasses(units)
+    val named = byName(classes)
+    for var i: Int = 0; i < classes.length; i++ {
+      val cls = classes[i]
+      val chain = chain(host, cls, named, true)
+      val fields = intFields(host, chain)
+      val invariants = invariants(chain)
+      val callees = callees(host, chain)
+      val none = new ArrayList[AST.Expression]()
+      foreach m in methodsOf(host, cls) {
+        if m.block() != null && !m.ensures().isEmpty() && !trusted(m) {
+          val ensures = new ArrayList[AST.Expression](Glue::list(m.ensures()))
+          val answer = host.proveEnsures(m, ensures, invariants, fields, callees, new String[0])
+          if answer.kind() == ProofResult::Proved() {
+            // A proof may lean on a class invariant only once something checks it (#2602, #2672).
+            val leans = !invariants.isEmpty() &&
+              host.proveEnsures(m, ensures, none, fields, callees, new String[0]).kind() != ProofResult::Proved()
+            if !leans {
+              host.onProved(cls.name(), m.name(), m.location())
+              val text = new StringBuilder()
+              foreach e in ensures {
+                if text.length() > 0 { text.append(" && ") }
+                text.append(host.text(e))
+              }
+              host.proved(cls.name() + "." + m.name() + ": " + text.toString())
+            }
+          } else if answer.kind() == ProofResult::Counterexample() {
+            val values = shown(answer.before())
+            // No bindings means the body breaks the ensures for any input (#3265).
+            if values.isEmpty() {
+              report(host, owners[i].sourceFile(), m.location(), "warning.W0028.everyCall", m.name(), null)
+            } else {
+              report(host, owners[i].sourceFile(), m.location(), "warning.W0028", m.name(), values)
+            }
+          }
+        }
+      }
+    }
+  }
+
+  def checkOverrides(host: ContractPassHost, units: AST.CompilationUnit[]): void {
+    val classes = host.classes(units)
+    val owners = host.unitsOfClasses(units)
+    val named = byName(classes)
+    for var i: Int = 0; i < classes.length; i++ {
+      val cls = classes[i]
+      val supers = chain(host, cls, named, false)
+      if !supers.isEmpty() {
+        val chain = new ArrayList[AST.ClassDeclaration]()
+        chain.add(cls)
+        chain.addAll(supers)
+        val fields = intFields(host, chain)
+        val invariants = invariants(chain)
+        val callees = callees(host, chain)
+        val ancestors = new ArrayList[AST.MethodDeclaration]()
+        foreach s in supers { ancestors.addAll(methodsOf(host, s)) }
+        foreach sub in methodsOf(host, cls) {
+          if sub.block() != null && !isStatic(sub) {
+            // Every ancestor it overrides that promises something: a clause-less override between does not end it.
+            var said: String? = null
+            foreach p in ancestors {
+              if said == null && !isStatic(p) && p.name() == sub.name() && p.args().size() == sub.args().size() &&
+                  (!p.requires().isEmpty() || !p.ensures().isEmpty()) {
+                said = checkOverride(host, p, sub, invariants, fields, callees)
+              }
+            }
+            if said != null { host.report(owners[i].sourceFile(), sub.location(), said as String) }
+          }
+        }
+      }
+    }
+  }
+
+  def checkOverride(host: ContractPassHost, sup: AST.MethodDeclaration, sub: AST.MethodDeclaration,
+                    invariants: ArrayList[AST.Expression], fields: ArrayList[String],
+                    callees: ArrayList[AST.MethodDeclaration]): String? {
+    // The base's clauses name its own parameters: read them as the override's, by position.
+    val supArgs = Glue::list(sup.args())
+    val subArgs = Glue::list(sub.args())
+    val aliases = new ArrayList[String]()
+    val subNames = new HashSet[String]()
+    foreach a in subArgs { subNames.add(a.name()) }
+    val shared = Math::min(supArgs.size(), subArgs.size())
+    for var k: Int = 0; k < shared; k++ {
+      val a = supArgs[k].name()
+      val b = subArgs[k].name()
+      if a != b {
+        if subNames.contains(a) { return null } // swapped names: not modelled
+        aliases.add(a)
+        aliases.add(b)
+      }
+    }
+    val eff = host.effective(sup, sub)
+    val post: Object? = eff[1]
+    if post == null { return null }
+    // The body runs under pre_eff and the invariants; the caller's own `requires` is replaced by it.
+    val assumed = new ArrayList[AST.Expression](invariants)
+    val pre: Object? = eff[0]
+    if pre != null { assumed.add(pre as AST.Expression) }
+    val posts = new ArrayList[AST.Expression]()
+    posts.add(post as AST.Expression)
+    val answer = host.proveEnsures(host.withoutRequires(sub), posts, assumed, fields, callees, aliases.toArray(new String[0]))
+    if answer.kind() != ProofResult::Counterexample() { return null }
+    val items = new Object[2]
+    items[0] = sub.name()
+    items[1] = shown(answer.before())
+    return host.message("warning.W0025", items)
+  }
+
+  def checkFraming(host: ContractPassHost, classes: TypedAST.ClassDefinition[]): void {
+    // Rule 4: a Java superclass can have mutators the compiler can neither prove nor wrap.
+    foreach cd in classes {
+      if !cd.invariants().isEmpty() || !cd.histories().isEmpty() {
+        var sup: Object? = cd.superClass()
+        if sup is TypedAST.AppliedClassType { sup = (sup as TypedAST.AppliedClassType).raw() }
+        if sup != null && nameOf(sup) != "java.lang.Object" && !(sup is TypedAST.ClassDefinition) && !cd.isRecord() &&
+            !Modifier::isEnum(cd.modifier()) {
+          val items = new Object[2]
+          items[0] = nameOf(cd)
+          items[1] = nameOf(sup)
+          host.reportError(host.CONTRACT_JAVA_SUPERCLASS(), cd.location(), items)
+        }
+      }
+    }
+    // Rule 1: a clause names only value-typed fields.
+    foreach cd in classes {
+      val invariants = host.terms(cd.invariants())
+      val invariantSources = host.sources(cd.invariantSources())
+      val histories = host.terms(cd.histories())
+      val historySources = host.sources(cd.historySources())
+      checkClauses(host, invariants, invariantSources)
+      checkClauses(host, histories, historySources)
+    }
+    // Rule 2: such a field is written only through `this`.
+    val named = new HashSet[String]()
+    foreach cd in classes {
+      foreach clause in clauses(host, cd) {
+        foreach r in host.fieldReads(clause, true) {
+          val f = r.field()
+          val owner: Object? = f.affiliation()
+          if owner != null { named.add(nameOf(owner) + "\n" + f.name()) }
+        }
+      }
+    }
+    if !named.isEmpty() {
+      foreach cd in classes {
+        foreach m in host.methods(cd) {
+          if m is TypedAST.MethodDefinition { scanWrites(host, (m as TypedAST.MethodDefinition).block(), named) }
+        }
+        foreach c in cd.constructors() {
+          if c is TypedAST.ConstructorDefinition { scanWrites(host, (c as TypedAST.ConstructorDefinition).block(), named) }
+        }
+        foreach s in cd.staticInitializers() { scanWrites(host, s, named) }
+      }
+    }
+  }
+
+  def checkPurity(host: EffectPassHost, classes: TypedAST.ClassDefinition[]): void = EffectChecks::checkPurity(host, classes)
+
+  def checkCapabilities(host: EffectPassHost, classes: TypedAST.ClassDefinition[]): void = EffectChecks::checkCapabilities(host, classes)
+
+  def checkClauses(host: ContractPassHost, clauses: TypedAST.Term[], sources: AST.Expression[]): void {
+    for var i: Int = 0; i < clauses.length; i++ {
+      val clause: Object? = clauses[i]
+      if clause != null {
+        val source: AST.Expression? = if i < sources.length { sources[i] } else { absent() }
+        foreach r in host.fieldReads(clause as TypedAST.Term, false) {
+          val f = r.field()
+          val fieldType: Object = f.`type`()
+          if !isValueType(fieldType) {
+            val location: Location? = if r.location() != null { r.location() } else { fieldLocation(source, f.name()) }
+            val items = new Object[2]
+            items[0] = f.name()
+            items[1] = nameOf(fieldType)
+            host.reportError(host.CONTRACT_FIELD_NOT_VALUE(), location as Location, items)
+          }
+        }
+      }
+    }
+  }
+}

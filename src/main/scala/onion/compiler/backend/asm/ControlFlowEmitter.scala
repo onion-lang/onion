@@ -151,7 +151,7 @@ final class ControlFlowEmitter(
     for stmt <- node.statements do
       visitStatement(stmt)
 
-  private def tracker: Option[OperandStackTracker] = gen match
+  private def tracker: Option[StackTracking] = gen match
     case d: DebugGeneratorAdapter => Option(d.stackTracker)
     case _ => None
 
@@ -165,7 +165,7 @@ final class ControlFlowEmitter(
     for
       d <- loopDepth
       t <- tracker
-      pops <- t.popsDownTo(d)
+      pops <- Option(t.popsDownTo(d))
     do pops.foreach(op => gen.visitInsn(op))
 
   private def standInEmitBreak(node: Break): Unit =

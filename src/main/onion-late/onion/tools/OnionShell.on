@@ -23,12 +23,19 @@ import {
   onion.tools.project.ProjectCommands
 }
 
+/** What running a script came to: its entry point's return value, or a failure exit code. */
+record ShellOutcome(succeeded: Boolean, value: Object?, code: Int)
+
 /**
- * What `Shell` does: compile a script in memory and run its entry point in a class loader of its
- * own (docs/design/self-hosting-cli.md). `Shell` stays as the Scala entry point for its callers.
+ * Compiles a script in memory and runs its entry point in a class loader of its own: what
+ * `onion script.on`, the REPL and the test shell run (docs/design/self-hosting-cli.md).
  */
-final class OnionShell conforms ShellParts {
-  /** Runs `body` with `loader` as the thread's context class loader, then puts the old one back. */
+final class OnionShell {
+  val classLoader: ClassLoader
+  val classpath: List[String]
+  val config: CompilerConfig
+
+  /** Runs the compile with `loader` as the thread's context class loader, then puts the old one back. */
   static def compileWith(loader: ClassLoader, config: CompilerConfig, script: String, fileName: String): CompilationResult {
     val thread = Thread::currentThread()
     val previous: ClassLoader? = thread.getContextClassLoader()
@@ -42,44 +49,55 @@ final class OnionShell conforms ShellParts {
     }
   }
 
-  static def failure(): Shell.Result = new Shell.Failure(-1)
+  static def failure(): ShellOutcome = new ShellOutcome(false, null, -1)
 
 public:
-  def this {}
-
-  def config(classpath: List[String]): CompilerConfig {
+  /** The settings a script is compiled with: `$ONION_ENCODING`, else the platform charset. */
+  static def scriptConfig(classpath: List[String]): CompilerConfig {
     val configured: String? = System::getenv("ONION_ENCODING")
     val encoding = if configured != null { configured!! } else { java.nio.charset.Charset::defaultCharset().name() }
-    return FrontEndGlue::scriptConfig(classpath, encoding)
+    return CompilerConfig::basic(classpath, null, encoding, "", 10)
   }
 
-  def runScript(loader: ClassLoader, classpath: List[String], config: CompilerConfig, script: String, fileName: String,
-                args: String[]): Shell.Result {
-    val result = compileWith(loader, config, script, fileName)
+  /** A shell whose scripts load through the class loader that loaded the compiler. */
+  static def forClasspath(classpath: List[String]): OnionShell =
+    new OnionShell(OnionClassLoader::class.getClassLoader(), classpath)
+
+  def this(classLoader: ClassLoader, classpath: List[String]) {
+    this.classLoader = classLoader
+    this.classpath = classpath
+    this.config = scriptConfig(classpath)
+  }
+
+  /** Compiles `script` and runs it; a compile error is printed and is the outcome -1. */
+  def run(script: String, fileName: String, args: String[]): ShellOutcome {
+    val result = compileWith(classLoader, config, script, fileName)
     if result.hasErrors() {
       DiagnosticRenderer::printDiagnostics(result.diagnostics(), scala.Console::err())
       return failure()
     }
-    return runClasses(loader, classpath, CollectionConverters::asJava(result.classes()), args)
+    return runClasses(CollectionConverters::asJava(result.classes()), args)
   }
 
-  def compiles(loader: ClassLoader, config: CompilerConfig, script: String, fileName: String): Boolean =
-    !compileWith(loader, config, script, fileName).hasErrors()
+  /** True if the script compiles with no errors; it is not run. */
+  def compiles(script: String, fileName: String): Boolean =
+    !compileWith(classLoader, config, script, fileName).hasErrors()
 
-  def runClasses(parent: ClassLoader, classpath: List[String], classes: List[CompiledClass], args: String[]): Shell.Result {
+  /** Runs the first entry point of `classes`. */
+  def runClasses(classes: List[CompiledClass], args: String[]): ShellOutcome {
     val names = new ArrayList[String]()
     foreach c in classes { names.add(c.className()) }
     val thread = Thread::currentThread()
     val previous: ClassLoader? = thread.getContextClassLoader()
     try {
-      val loader = new OnionClassLoader(parent, CollectionConverters::asScala(classpath).toSeq(),
+      val loader = new OnionClassLoader(classLoader, CollectionConverters::asScala(classpath).toSeq(),
         CollectionConverters::asScala(classes).toSeq())
       thread.setContextClassLoader(loader)
       val search = ScriptEntryPoint::find(loader, names)
       val method = search.method()
       if method != null {
         val nothing: Object? = null
-        return new Shell.Success(method!!.invoke(nothing, args as Object))
+        return new ShellOutcome(true, method!!.invoke(nothing, args as Object), 0)
       }
       val nonPublic: String? = search.nonPublicClass()
       if nonPublic != null {
@@ -102,12 +120,48 @@ public:
   }
 }
 
+/** The two `onion` commands that are not project commands: running a script, and the REPL. */
+interface LegacyCommands {
+  def script(args: String[]): Int
+  def repl(args: String[]): Int
+}
+
+/** The ones `onion` uses: `onion script.on` and `onion repl`. */
+final class DefaultLegacyCommands conforms LegacyCommands {
+public:
+  def this { }
+
+  def script(args: String[]): Int = ScriptRunner::runMain(args)
+
+  def repl(args: String[]): Int {
+    Repl::main(args)
+    return 0
+  }
+}
+
+/** `onion`: the entry point the launchers and the specs call. */
+final class OnionCli {
+public:
+  static def main(args: String[]): void {
+    ConsoleEncoding::install()
+    val exitCode = run(args, java.nio.file.Paths::get("").toAbsolutePath(), System::out, System::err)
+    if exitCode != 0 { System::exit(exitCode) }
+  }
+
+  static def run(args: String[], cwd: Path, out: PrintStream, err: PrintStream): Int =
+    run(args, cwd, out, err, new DefaultLegacyCommands(), new ProjectCommands())
+
+  static def run(args: String[], cwd: Path, out: PrintStream, err: PrintStream, legacy: LegacyCommands,
+                 projects: ProjectCommands): Int =
+    new OnionCliDispatch().run(args, cwd, out, err, legacy, projects)
+}
+
 /**
  * The `onion` command's dispatch: a project subcommand, `fmt`, `migrate`, `repl`, or else a script
- * (docs/design/self-hosting-cli.md). `OnionCli` stays as the Scala entry point; the arguments
+ * (docs/design/self-hosting-cli.md). `OnionCli` is its entry point; the arguments
  * of each subcommand are checked by `OnionCliArguments` (a stage 0 source).
  */
-final class OnionCliDispatch conforms CliDispatch {
+final class OnionCliDispatch {
   static def reportOf(report: Path?): scala.Option[Path] {
     if report == null { return scala.Option::empty() }
     return new scala.Some(report!!)

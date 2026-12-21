@@ -25,7 +25,7 @@ final class UnqualifiedHost private[typing] (
   staticCalls: StaticCalls
 ) {
   private val overloadSupport = new CallOverloadSupport(calls.typing, calls)
-  private val callableValueCallSupport = new CallableValueCallSupport(bodyContext, calls)
+  private val callableValues = CallableValues.create(new CallableHost(bodyContext, calls))
   private val staticImports: StaticImportCalls = MethodCallParts.staticImportCalls(calls, bodyContext)
 
   private def one(term: Term): Array[Object] = Array[Object](term)
@@ -143,7 +143,7 @@ final class UnqualifiedHost private[typing] (
   def resolveStaticImport(node: AST.UnqualifiedMethodCall, params: Array[Term], expected: Type, context: LocalContext): Array[Object] =
     lookup(staticImports.resolveStaticImportMethodCall(node, params, expected, context).asInstanceOf[MethodFallbackLookup[Term]])
   def resolveCallableValue(node: AST.UnqualifiedMethodCall, params: Array[Term], context: LocalContext, expected: Type): Array[Object] =
-    lookup(callableValueCallSupport.resolveCallableValue(node, params, context, expected))
+    lookup(callableValues.resolve(node, params, context, expected).asInstanceOf[MethodFallbackLookup[Term]])
   /** `null`: no sole imported type; `[null]`: reported; `[type, typedArgs]`: call it as `type::name(..)`. */
   def soleImportedTypeFor(node: AST.UnqualifiedMethodCall, context: LocalContext, expected: Type, indices: AnyRef): Array[Object] =
     staticImports.soleImportedTypeFor(node, context, expected, indices).asInstanceOf[Option[Option[(ClassType, Array[Term])]]] match {

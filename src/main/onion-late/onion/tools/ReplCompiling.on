@@ -178,12 +178,12 @@ public:
   }
 
   /** Runs the classes of a session (their output goes to `System.out`). */
-  static def run(shell: Shell, classes: List[CompiledClass]): void {
-    shell.run(CollectionConverters::asScala(classes).toSeq(), new String[0])
+  static def run(shell: OnionShell, classes: List[CompiledClass]): void {
+    shell.runClasses(classes, new String[0])
   }
 
-  static def newShell(classpath: List[String]): Shell = Shell::apply(CollectionConverters::asScala(classpath).toSeq())
+  static def newShell(classpath: List[String]): OnionShell = OnionShell::forClasspath(classpath)
 
   static def newConfig(classpath: List[String], encoding: String): CompilerConfig =
-    FrontEndGlue::scriptConfig(classpath, encoding)
+    CompilerConfig::basic(classpath, null, encoding, "", 10)
 }

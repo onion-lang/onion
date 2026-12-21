@@ -540,7 +540,7 @@ public:
 /**
  * Replays at build time the counterexamples the solver found for a `history` clause (RFC #2557).
  * A replay that reproduces the broken history is `E0112`; one that does not, or is not run, stays
- * W0021. What no check settled is W0022, never left to look like a proof (#2574).
+ * W0021. What no check settled is W0024, never left to look like a proof (#2574).
  */
 final class HistoryReplays {
   val config: CompilerConfig
@@ -550,7 +550,8 @@ final class HistoryReplays {
     val history = VerificationGlue::history(u)
     var message: String = ""
     if history != null {
-      val kind = VerificationGlue::reasonKind(u)
+      // Unsupported field types and method bodies have no reason tag.
+      val kind: String? = VerificationGlue::reasonKind(u)
       val detail = VerificationGlue::reasonDetail(u)
       val fieldType = VerificationGlue::fieldType(u)
       val via = u.via() ?: u.method().name()

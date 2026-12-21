@@ -5,55 +5,14 @@ import onion.compiler.TypedAST.*
 import onion.compiler.toolbox.Boxing
 import onion.compiler.typing.session.TypingBodyContext
 
-/**
- * `xs[i]`, `xs?[i]`, `new T[n]` and `new T[] { ... }` as the compiler calls the version written in
- * Onion (`src/main/onion-late/onion/compiler/typing/OnionConstructionTyping.on`).
- * [[ConstructionTyping]] delegates here. A result of null means the expression failed (its error reported).
- */
-trait Constructions {
-  def typeIndexing(node: AST.Indexing, context: LocalContext): Term
-  def typeSafeIndexing(node: AST.SafeIndexing, context: LocalContext): Term
-  def typeNewArray(node: AST.NewArray, context: LocalContext): Term
-  def typeNewArrayWithValues(node: AST.NewArrayWithValues, context: LocalContext): Term
-
-  // The constructor-resolution helpers `new C(...)` uses.
-  /** null when no varargs constructor fits; [[ConstructionHost.reported]] when an error was reported; else the term. */
-  def varargConstruction(node: AST.NewObject, typeRef: ClassType, parameters: Array[Term]): AnyRef
-  def constructorAccessible(node: AST.NewObject, ctor: ConstructorRef): Boolean
-  def nullIntoPrimitiveTypeArgument(args: Array[AST.Node], params: Array[Term], declared: Array[Type], formals: Array[Type]): Boolean
-  def warnNullArguments(ctor: ConstructorRef, args: Array[AST.Node], params: Array[Term], formals: Array[Type]): Unit
-  def formalAccepts(formal: Type, actual: Term): Boolean
-  def findConstructorWithBoxing(typeRef: ClassType, parameters: Array[Term]): Array[ConstructorRef]
-  def primitiveIntoTypeVariable(typeRef: ClassType, formal: Type, arg: Term): Boolean
-  /** null when nothing was retyped. */
-  def retypeConstructorArguments(typeRef: ClassType, args: Array[AST.Expression], params: Array[Term], context: LocalContext,
-                                 fits: java.util.function.BiPredicate[ConstructorRef, Array[Term]]): Array[Term]
-  def isMalleableArgument(expr: AST.Expression): Boolean
-
-  /** `new C(...)`; `expected` may be null. null when it failed (reported). */
-  def typeNewObject(node: AST.NewObject, context: LocalContext, expected: Type): Term
-
-  // Resolution when arguments need their constructor first: lambdas, malleable arguments, names.
-  /** null to fall back to the eager path; [[ConstructionHost.reported]] when an error was reported; else the term. */
-  def resolveConstructorForMalleableArgs(node: AST.NewObject, typeRef: ClassType, context: LocalContext, indices: Array[Int]): AnyRef
-  /** As [[resolveConstructorForMalleableArgs]], for lambda arguments. */
-  def resolveConstructorForClosures(node: AST.NewObject, typeRef: ClassType, context: LocalContext, indices: Array[Int]): AnyRef
-  def closureCanTarget(formal: Type, arity: Int): Boolean
-  /** null when it failed (reported). `positional` and `only` may be null. */
-  def typeNewObjectWithNamedArgs(node: AST.NewObject, typeRef: ClassType, context: LocalContext, positional: Array[Term], only: Array[ConstructorRef]): Term
+trait NamedConstructorResolver {
   /** The constructor, its full argument list and each argument's source node; null when it failed (reported). */
   def resolveConstructorWithNamedArgs(node: AST.Node, args: Array[AST.Expression], typeRef: ClassType, context: LocalContext,
                                       positional: Array[Term], only: Array[ConstructorRef]): Array[AnyRef]
 }
 
-object Constructions {
-  private val chosen: Class[?] = LateClass.load("onion.compiler.typing.OnionConstructionTyping")
-  def create(host: ConstructionHost): Constructions =
-    chosen.getConstructor(classOf[ConstructionHost]).newInstance(host).asInstanceOf[Constructions]
-}
-
 object ConstructionHost {
-  /** What [[Constructions.varargConstruction]] answers when it reported an error itself. */
+  /** What OnionConstructionTyping.varargConstruction answers when it reported an error itself. */
   val reported: AnyRef = new Object
 }
 

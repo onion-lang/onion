@@ -5,8 +5,8 @@ import {
   onion.compiler.CompilerConfig
   onion.compiler.TypedAST
   onion.compiler.backend.BytecodeGenerationPhase
-  onion.compiler.optimization.MutualRecursionOptimization
-  onion.compiler.optimization.TailCallOptimization
+  onion.compiler.optimization.OnionMutualRecursionOptimization
+  onion.compiler.optimization.OnionTailCallOptimization
   onion.compiler.parser.ParsingPhase
   onion.compiler.rewrite.RewritingPhase
   onion.compiler.source.SourceHandle
@@ -205,8 +205,10 @@ final class TailCallPhase conforms CompilerPhase[SSeq[TypedAST.ClassDefinition],
 public:
   def this(config: CompilerConfig) { this.config = config }
   def name(): String = "TailCallOptimization"
-  def run(input: SSeq[TypedAST.ClassDefinition], ctx: PhaseContext): SSeq[TypedAST.ClassDefinition] =
-    new TailCallOptimization(config).process(input)
+  def run(input: SSeq[TypedAST.ClassDefinition], ctx: PhaseContext): SSeq[TypedAST.ClassDefinition] {
+    new OnionTailCallOptimization(config).optimize(CollectionConverters::asJava(input))
+    return input
+  }
 }
 
 /**
@@ -219,15 +221,15 @@ public:
   def this(config: CompilerConfig) { this.config = config }
   def name(): String = "MutualRecursionOptimization"
   def run(input: SSeq[TypedAST.ClassDefinition], ctx: PhaseContext): SSeq[TypedAST.ClassDefinition] {
-    val optimization = new MutualRecursionOptimization(config)
-    val result = optimization.process(input)
+    val optimization = new OnionMutualRecursionOptimization(config)
+    optimization.optimize(CollectionConverters::asJava(input))
     if config.warningLevel() != WarningLevel::valueOf("Off") {
       val kept = new ArrayList[CompileWarning]()
-      foreach w: CompileWarning in CollectionConverters::asJava(optimization.collectedWarnings()) {
+      foreach w: CompileWarning in optimization.warnings() {
         if !config.suppressedWarnings().contains(w.category()) { kept.add(w) }
       }
       ctx.addWarnings(CollectionConverters::asScala(kept).toList())
     }
-    return result
+    return input
   }
 }

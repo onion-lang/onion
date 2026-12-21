@@ -1,0 +1,114 @@
+module onion.compiler.typing.session
+
+import {
+  java.util.ArrayList
+  java.util.IdentityHashMap
+  onion.compiler.AST
+  onion.compiler.AssignedNamesGlue
+  onion.compiler.ClassTable
+  onion.compiler.ContractMode
+  onion.compiler.OnionAssignedNames
+  onion.compiler.SemanticError
+  onion.compiler.StaticImportList
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  onion.compiler.WarningReporter
+  onion.compiler.typing.NameResolver
+  onion.compiler.typing.TypeParamScope
+  scala.Option as ScalaOption
+  scala.collection.immutable.Seq as ScalaSeq
+  scala.collection.immutable.List as ScalaList
+  scala.collection.immutable.Set as Names
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/** Keep imports and postponed bounds with their unit. A structural key would hash
+ * a whole tree, and merge two different units that happen to be equal. */
+final class OnionUnitContexts conforms UnitContexts {
+  val empty: TypeParamScope
+  val units: IdentityHashMap[AST.CompilationUnit, TypingUnitContext] = new IdentityHashMap[AST.CompilationUnit, TypingUnitContext]()
+  var active: TypingUnitContext? = null
+public:
+  def this(empty: TypeParamScope) { this.empty = empty }
+
+  def contextFor(unit: AST.CompilationUnit): TypingUnitContext {
+    val old: TypingUnitContext? = units.get(unit)
+    if old != null { return old as TypingUnitContext }
+    val fresh = TypingUnitContext::initial(unit, empty)
+    units.put(unit, fresh)
+    return fresh
+  }
+
+  def activate(unit: AST.CompilationUnit): TypingUnitContext {
+    val ctx = contextFor(unit)
+    ctx.`currentDefinition_$eq`(null)
+    ctx.`currentMapper_$eq`(null)
+    ctx.`currentAccess_$eq`(0)
+    ctx.`currentTypeParams_$eq`(empty)
+    ctx.`reportingSuppressed_$eq`(0)
+    active = ctx
+    return ctx
+  }
+
+  def currentContext(): TypingUnitContext = active as TypingUnitContext
+}
+
+/** Read the live unit context on each access. Resolving declarations can switch
+ * the active class and mapper after the body pass was created. */
+final class OnionBodyContext conforms BodyContextState {
+  val typing: Typing
+  val ctx: TypingUnitContext
+  val root: TypedAST.ClassType
+  var tries: Int = 0
+  val scanner: OnionAssignedNames = new OnionAssignedNames()
+  val memo: IdentityHashMap[AST.Node, Names[String]] = new IdentityHashMap[AST.Node, Names[String]]()
+  var deferred: Names[String]? = null
+
+public:
+  def this(typing: Typing, ctx: TypingUnitContext) {
+    this.typing = typing
+    this.ctx = ctx
+    root = typing.rootClass()
+  }
+
+  def table(): ClassTable = typing.table_()
+  def definition(): TypedAST.ClassDefinition = ctx.currentDefinition()
+  def mapper(): NameResolver = ctx.currentMapper()
+  def staticImportedList(): StaticImportList = ctx.staticImports()
+  def rootClass(): TypedAST.ClassType = root
+  def sourceFile(): String = ctx.unit().sourceFile()
+  def load(name: String): TypedAST.ClassType = typing.loadRequired(name)
+  def loadOption(name: String): ScalaOption[TypedAST.ClassType] = typing.load(name)
+  def topLevelClass(): ScalaOption[TypedAST.ClassType] = typing.loadTopClass()
+  def unitCount(): Int = typing.unitCount()
+  def otherTopLevelClasses(): ScalaList[TypedAST.ClassType] = typing.otherTopLevelClasses()
+  def warningReporter(): WarningReporter = typing.warningReporter_()
+  def contractMode(): ContractMode = typing.contractMode()
+  def reportLoopJumpOutsideLoop(error: SemanticError, node: AST.Node): void { typing.reportLoopJumpOutsideLoop(error, node) }
+  def acceptLoopJump(node: AST.Node): void { typing.acceptLoopJump(node) }
+  def reportRetiredSelf(node: AST.Node): void { typing.reportRetiredSelf(node) }
+  def report(error: SemanticError, node: AST.Node, items: ScalaSeq[Object]): void { typing.report(error, node, items) }
+  def problemCount(): Int = typing.problemCount()
+  def dropProblemsSince(start: Int): void { typing.reporter_().dropProblemsSince(start, e -> true) }
+  def tryCount(): Int = tries
+  def `tryCount_$eq`(value: Int): void { tries = value }
+
+  /** Names writable after straight-line script execution, including from lambdas.
+   * Only variables outside this set may be narrowed by a top-level null check. */
+  def deferredAssignedNames(): Names[String] {
+    if deferred != null { return deferred as Names[String] }
+    if ctx.unit() == null { return AssignedNamesGlue::none() }
+    var names = AssignedNamesGlue::none()
+    val statements = new ArrayList[Object]()
+    foreach top in CollectionConverters::asJava(ctx.unit().toplevels()) {
+      if top is AST.BlockElement { statements.add(top) }
+      else { names = AssignedNamesGlue::concat(names, assignedNames(top as AST.Node)) }
+    }
+    names = AssignedNamesGlue::concat(names, scanner.assignedInLambdas(statements.toArray()))
+    deferred = names
+    return names
+  }
+
+  /** The scanner reuses parser annotations and caches subtrees by identity. */
+  def assignedNames(node: AST.Node): Names[String] = scanner.scan(node, memo)
+}

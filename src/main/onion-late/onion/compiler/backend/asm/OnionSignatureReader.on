@@ -134,12 +134,8 @@ public:
  * every class and type variable in it resolves, and it erases to the member's
  * descriptor. Otherwise each answer is null and the member is read from its descriptor
  * and `Signature`, as a Java class is. Reading never fails a compilation.
- *
- * It answers exactly as the Scala reader in `OnionSignature`, which stays as the
- * stand-in for a compiler built without this class
- * (docs/design/self-hosting-bootstrap.md, "late sources").
  */
-final class OnionSignatureReader conforms SignatureReader {
+final class OnionSignatureReader {
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
 
   /** The text's parameters (null for a field) followed by its result; null when malformed or of an unknown version. */
@@ -191,15 +187,15 @@ final class OnionSignatureReader conforms SignatureReader {
   static def resolve(node: SignatureNode, r: SignatureResolver): TypedAST.Type? {
     val kind = node.kindOf()
     if kind == BASIC { return basic(node.letterOf()) }
-    if kind == NOTHING { return SignatureGlue::bottom() }
+    if kind == NOTHING { return TypedAST.BottomType::BOTTOM() }
     if kind == NULLABLE {
       val t = resolve(node.innerOf() as SignatureNode, r)
-      return if t == null { null } else { SignatureGlue::nullable(t as TypedAST.Type) }
+      return if t == null { null } else { CodegenGlue::nullable(t as TypedAST.Type) }
     }
     if kind == VARIABLE {
       val tv = r.typeVariable(node.nameOf() as String)
       if tv == null { return null }
-      return if node.flagOf() { SignatureGlue::nonNull(tv) } else { asType(tv) }
+      return if node.flagOf() { asType(tv.nonNullView()) } else { asType(tv) }
     }
     if kind == ARRAY {
       val t = resolve(node.innerOf() as SignatureNode, r)
@@ -217,16 +213,16 @@ final class OnionSignatureReader conforms SignatureReader {
       val t = resolveArgument(argument, r)
       if t == null { missing = true } else { resolved.add(t as TypedAST.Type) }
     }
-    return if missing { null } else { SignatureGlue::applied(raw, resolved) }
+    return if missing { null } else { CodegenGlue::applied(raw, resolved) }
   }
 
   static def resolveArgument(argument: SignatureNode, r: SignatureResolver): TypedAST.Type? {
     val kind = argument.kindOf()
-    if kind == UNBOUNDED { return SignatureGlue::extending(asType(r.root())) }
+    if kind == UNBOUNDED { return new TypedAST.WildcardType(asType(r.root()), scala.Option::empty()) }
     val t = resolve(argument.innerOf() as SignatureNode, r)
     if t == null { return null }
-    if kind == EXTENDS { return SignatureGlue::extending(t as TypedAST.Type) }
-    if kind == SUPER { return SignatureGlue::superOf(r.root(), t as TypedAST.Type) }
+    if kind == EXTENDS { return new TypedAST.WildcardType(t as TypedAST.Type, scala.Option::empty()) }
+    if kind == SUPER { return new TypedAST.WildcardType(asType(r.root()), new scala.Some[TypedAST.Type](t as TypedAST.Type)) }
     return t
   }
 
@@ -246,8 +242,8 @@ final class OnionSignatureReader conforms SignatureReader {
     if missing || ret == null { return null }
     types[parameters.size()] = ret as TypedAST.Type
     val erased = new StringBuilder("(")
-    for var i: Int = 0; i < parameters.size(); i++ { erased.append(SignatureGlue::erasure(types[i])) }
-    erased.append(")").append(SignatureGlue::erasure(ret as TypedAST.Type))
+    for var i: Int = 0; i < parameters.size(); i++ { erased.append(AsmUtil::asmType(types[i]).getDescriptor()) }
+    erased.append(")").append(AsmUtil::asmType(ret as TypedAST.Type).getDescriptor())
     return if erased.toString() == descriptor { types } else { null }
   }
 
@@ -255,7 +251,7 @@ final class OnionSignatureReader conforms SignatureReader {
     val parsed = parse(text)
     if parsed == null || parsed.get(0) != null { return null }
     val t = resolve(parsed.get(1) as SignatureNode, r)
-    if t != null && SignatureGlue::erasure(t as TypedAST.Type) == descriptor { return t }
+    if t != null && AsmUtil::asmType(t as TypedAST.Type).getDescriptor() == descriptor { return t }
     return null
   }
   // Reading never fails a compilation: whatever goes wrong, the member is read the old way.
@@ -294,9 +290,9 @@ public:
 
   def this {}
 
-  def readMethod(text: String, descriptor: String, resolver: SignatureResolver): TypedAST.Type[] =
+  static def readMethod(text: String, descriptor: String, resolver: SignatureResolver): TypedAST.Type[] =
     guardedMethod(text, descriptor, resolver) as TypedAST.Type[]
 
-  def readField(text: String, descriptor: String, resolver: SignatureResolver): TypedAST.Type =
+  static def readField(text: String, descriptor: String, resolver: SignatureResolver): TypedAST.Type =
     guardedField(text, descriptor, resolver) as TypedAST.Type
 }

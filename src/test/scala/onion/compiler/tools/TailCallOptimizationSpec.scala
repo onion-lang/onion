@@ -103,7 +103,7 @@ class TailCallOptimizationSpec extends AbstractShellSpec {
     it("optimizes a @TailRecursive mutual-recursion group (no stack overflow at depth 1000000)") {
       // MutualRecursionOptimization rewrites an all-private, matching-signature
       // @TailRecursive group into a state machine (see
-      // src/main/scala/onion/compiler/optimization/MutualRecursionOptimization.scala).
+      // src/main/onion-late/onion/compiler/optimization/OnionMutualRecursionOptimization.on).
       // IneffectiveTailRecursiveWarningSpec only checks that W0016 fires or not at
       // compile time; this checks the optimized bytecode is actually correct at runtime.
       val result = shell.run(

@@ -12,7 +12,7 @@ class BackendBookkeepingSpec extends AnyFunSpec {
     val rnd = new scala.util.Random(seed)
     val cw = new ClassWriter(0)
     cw.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, "T", null, "java/lang/Object", null)
-    val mv = StackTrackers.track(cw.visitMethod(Opcodes.ACC_STATIC, "f", "(IJ)V", null, null), Opcodes.ACC_STATIC, "f", "(IJ)V")
+    val mv = OnionStackTrackers.track(cw.visitMethod(Opcodes.ACC_STATIC, "f", "(IJ)V", null, null), Opcodes.ACC_STATIC, "f", "(IJ)V")
     val labels = Array.fill(6)(new Label)
     val visited = mutable.Set[Int]()
     val out = new StringBuilder
@@ -29,7 +29,7 @@ class BackendBookkeepingSpec extends AnyFunSpec {
         case 7 | 8 =>
           val i = rnd.nextInt(6)
           if (visited.add(i)) mv.visitLabel(labels(i))
-        case 9 => mv.visitTableSwitchInsn(0, 1, labels(rnd.nextInt(6)), labels(rnd.nextInt(6)), labels(rnd.nextInt(6)))
+        case 9 => mv.visitTableSwitchInsn(0, 1, labels(rnd.nextInt(6)), Array(labels(rnd.nextInt(6)), labels(rnd.nextInt(6))))
         case 10 => mv.visitLookupSwitchInsn(labels(rnd.nextInt(6)), Array(3), Array(labels(rnd.nextInt(6))))
         case 11 => mv.visitTryCatchBlock(labels(rnd.nextInt(6)), labels(rnd.nextInt(6)), labels(rnd.nextInt(6)), if (rnd.nextBoolean()) null else "java/io/IOException")
         case 12 => mv.visitVarInsn(Opcodes.LLOAD, 1)
@@ -37,14 +37,14 @@ class BackendBookkeepingSpec extends AnyFunSpec {
         case 14 => mv.visitMethodInsn(Opcodes.INVOKESTATIC, "java/lang/Math", "abs", "(J)J", false)
         case _ => mv.visitInsn(Opcodes.ATHROW)
       }
-      out ++= s"${mv.depth}:${(0 to 4).map(t => Option(mv.popsDownTo(t)).map(_.mkString(",")).getOrElse("-")).mkString("/")} "
+      out ++= s"${mv.depth()}:${(0 to 4).map(t => Option(mv.popsDownTo(t)).map(_.mkString(",")).getOrElse("-")).mkString("/")} "
     }
     out.toString
   }
 
   describe("the operand stack tracker written in Onion") {
     it("is loaded") {
-      assert(StackTrackers.inOnion != null)
+      assert(classOf[org.objectweb.asm.MethodVisitor].isAssignableFrom(classOf[OnionTrackingVisitor]))
     }
 
     it("tracks random instruction streams deterministically") {
@@ -71,8 +71,8 @@ class BackendBookkeepingSpec extends AnyFunSpec {
     val gen = MethodEmitter.newGenerator(cw, if (isStatic) Opcodes.ACC_STATIC else 0, "f", AsmType.VOID_TYPE, params)
     val binding = new onion.compiler.ClosureLocalBinding(0, 5, TypedAST.BasicType.INT, false, rnd.nextBoolean())
     val locals =
-      if (rnd.nextBoolean()) LocalSlots.closure(gen, "T$Closure1", Seq(binding, new onion.compiler.ClosureLocalBinding(1, 2, TypedAST.BasicType.INT, true, true)))
-      else LocalSlots.fresh(gen)
+      if (rnd.nextBoolean()) new OnionClosureLocalVarContext(gen, "T$Closure1", Array(binding, new onion.compiler.ClosureLocalBinding(1, 2, TypedAST.BasicType.INT, true, true)))
+      else new OnionLocalVarContext(gen)
     locals.withParameters(isStatic, params)
     if (!isStatic) locals.withThis("LT;")
     val out = new StringBuilder(locals.getClass.getSimpleName.contains("Closure").toString)
@@ -88,20 +88,20 @@ class BackendBookkeepingSpec extends AnyFunSpec {
             case 3 => s"${locals.isBoxed(i)}${locals.isParameter(i)}"
             case 4 => locals.slotIndex(i).toString
             case _ => locals match {
-              case c: ClosureLocalVarContext => s"${Option(c.capturedAt(rnd.nextInt(2), i)).map(b => s"${b.frameIndex}:${b.index}")}/${c.capturedFieldName(1, i)}/${c.closureClassName}"
+              case c: OnionClosureLocalVarContext => s"${Option(c.capturedAt(rnd.nextInt(2), i)).map(b => s"${b.frameIndex}:${b.index}")}/${c.capturedFieldName(1, i)}/${c.closureClassName()}"
               case _ => "plain"
             }
           }
         catch { case e: IllegalStateException => e.getMessage }
       out ++= answer += ' '
     }
-    out ++= locals.debugLocalArray.mkString(",")
+    out ++= locals.debugLocalArray().mkString(",")
     out.toString
   }
 
   describe("the slot table written in Onion") {
     it("is loaded") {
-      assert(LocalSlots.inOnion != null)
+      assert(classOf[OnionLocalVarContext].isAssignableFrom(classOf[OnionClosureLocalVarContext]))
     }
 
     it("gives out slots deterministically") {
@@ -114,7 +114,13 @@ class BackendBookkeepingSpec extends AnyFunSpec {
 
   describe("the class books written in Onion") {
     it("are loaded") {
-      assert(ClassBooks.inOnion != null)
+      // Scala cannot resolve the nested TypedAST$ClassDefinition in Onion's JVM signature.
+      val ctor = classOf[OnionClassBook].getConstructor(classOf[TypedAST.ClassDefinition])
+      def fresh() = ctor.newInstance(null: Object)
+      val book = fresh()
+      assert(book.nextClosureId() == 1 && book.nextClosureId() == 2)
+      assert(fresh().nextClosureId() == 1)
+      assert(book.closures().isEmpty && book.accessors().isEmpty)
     }
   }
 
@@ -124,14 +130,9 @@ class BackendBookkeepingSpec extends AnyFunSpec {
       val cw = new ClassWriter(0)
       cw.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, "T", null, "java/lang/Object", null)
       val gen = MethodEmitter.newGenerator(cw, Opcodes.ACC_STATIC, "f", AsmType.VOID_TYPE, Array.empty)
-      val host = new VisitorHost {
-        def emitRefLocal(g: org.objectweb.asm.commons.GeneratorAdapter, ref: TypedAST.RefLocal, l: LocalVarContext): Unit = ()
-        def emitSetLocal(g: org.objectweb.asm.commons.GeneratorAdapter, set: TypedAST.SetLocal, c: String, l: LocalVarContext): Unit = ()
-        def emitNewClosure(g: org.objectweb.asm.commons.GeneratorAdapter, c0: TypedAST.NewClosure, c: String, l: LocalVarContext): Unit = ()
-        def emitStatement(g: org.objectweb.asm.commons.GeneratorAdapter, s: TypedAST.ActionStatement, c: String, l: LocalVarContext): Unit = ()
-        def callHost(g: org.objectweb.asm.commons.GeneratorAdapter, l: LocalVarContext): CallHost = null
-      }
-      assert(CodeVisitors.inOnion(gen, "T", LocalSlots.fresh(gen), host) != null)
+      val config = onion.compiler.CompilerConfig(Seq("."), null, "UTF-8", "", 10)
+      val host = new GenerationVisitorHost(new OnionCodeGeneration(config))
+      assert(new OnionCodeVisitor(gen, "T", new OnionLocalVarContext(gen), host) != null)
     }
   }
 }

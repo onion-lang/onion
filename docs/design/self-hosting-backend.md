@@ -1,72 +1,47 @@
-# Self-hosting: the code generator's bookkeeping
+# Self-hosting the JVM backend
 
-Every instruction the compiler writes is Onion code (see [self-hosting.md](self-hosting.md)).
-This page lists the code generator's other parts written in Onion: the ones that keep track
-of a method while it is written, and the reader of the compiler's own class-file attribute.
-Their Scala stand-ins are deleted, with the `-Donion.<part>=scala` switches the sections
-below name. A missing Onion part is an internal error.
+The JVM backend lives in `src/main/onion-late/onion/compiler/backend/`. The pipeline calls
+`BytecodeGenerationPhase.on` directly. The phase passes the typed classes to
+`asm/OnionCodeGeneration.on`, then returns the generated classes in declaration order.
 
-## Reading the `OnionSignature` attribute
+## Parallel generation
 
-A class compiled by Onion records `T?` types in an `OnionSignature` attribute. Reading it
-back is Onion code: `src/main/onion-late/onion/compiler/backend/asm/OnionSignatureReader.on`.
-It parses the text, resolves its names in the order the Scala reader did, and gives the
-member's types only when they erase to its descriptor.
+`OnionClassGeneration.on` schedules the classes and keeps a separate book for each host.
+The book numbers closures from one and collects accessors for protected fields and methods
+of foreign-package superclasses (#2910, #3218). The scheduler returns the primary classes
+first, then the closures in host order. Set `-Donion.codegen.sequential=true` to use a single
+thread.
 
-- The Scala stand-in has been removed. `OnionSignature.parse` stays in Scala as the grammar's reference, which the specs check.
-- The resolver it is given is `SignatureResolver` (`OnionSignature.Resolver` stays as its name in Scala).
+`OnionCodeGeneration.on` saves the current class and method visitor while emitting a nested
+closure. Resuming with the same visitor preserves open loops (#2913). `MethodScans.on`
+memoizes try-block and capture scans per worker. It forgets the class's tree when generation
+finishes, including on failure.
 
-## Following the operand stack
+## Method state
 
-A `break` inside an operand (`10 + (if c { continue } else { i })`) must drop what is on the
-stack first (#2932). The tracker that knows the stack, and the visitor that feeds it every
-instruction, are Onion code: `src/main/onion-late/onion/compiler/backend/asm/OnionStackTracking.on`.
+- `OnionCodeVisitor.on` dispatches terms and statements to concrete Onion emitters.
+- `MethodEmitter.on` installs the tracking visitor, records source lines and writes debug
+  entries for slots already remapped by ASM.
+- `OnionLocalSlots.on` maps typed local indexes to JVM slots and tracks captures and boxes.
+- `OnionStackTracking.on` records the operand stack. A jump out of an expression drops
+  operands above the loop's starting depth and runs the pending finally blocks (#2932).
+- `AsmUtil.on` computes erased types and JVM descriptors. Scala callers in typing share
+  this implementation through `generics/Erasure.scala`.
 
-- `-Donion.stacktracking=scala` forces the Scala stand-in, `OperandStackTracker`.
-- Code generation asks it through `StackTracking` (`depth`, `popsDownTo`).
+## Separate compilation
 
-## The slots of a method's locals
+`OnionGenericSignatures.on` writes JVM generic signatures and the extra type information
+needed for Onion. `MemberMetadata.on` stores this information as a UTF-8 `OnionSignature`
+attribute, including nested nullable types. It also records dictionary parameters.
 
-Which JVM slot each local lives in, which locals are parameters or boxes shared with a
-closure, and the LocalVariableTable rows, are kept by Onion code:
-`src/main/onion-late/onion/compiler/backend/asm/OnionLocalSlots.on`.
+`OnionSignatureReader.on` resolves names against a member's environment. It accepts the
+types only if they erase to the member's descriptor. An unknown version, malformed text
+or a missing type falls back to the ordinary JVM signature and descriptor. The
+`OnionSignature.parse` grammar model lives in test sources so that
+`SeparateCompilationNullabilitySpec` can check the format independently.
 
-- `-Donion.localslots=scala` forces the Scala stand-in, `StandInLocalVarContext`.
-- Code generation makes a table through `LocalSlots` (`fresh`, `closure`).
+## Checks
 
-## Closures, accessors and the order of classes
-
-While a class is generated, code generation writes down its closure classes (numbered per
-class, `Host$Closure1`, ...) and the accessors its closures need for protected members of a
-foreign-package superclass (#2910, #3218). The classes of a compilation are generated in
-parallel and handed back in declaration order. Both are Onion code:
-`src/main/onion-late/onion/compiler/backend/asm/OnionClassGeneration.on`.
-
-- `-Donion.classbooks=scala` forces the Scala stand-ins, `StandInClassBook` and `StandInClassScheduler`.
-
-## Handing each node to its emitter
-
-The visitor that walks a method's terms and statements, hands each to the emitter for its
-kind and writes line-number entries, is Onion code:
-`src/main/onion-late/onion/compiler/backend/asm/OnionCodeVisitor.on`.
-
-- `-Donion.visitor=scala` forces the Scala stand-in, `AsmCodeGenerationVisitor`.
-- It is used only when every emitter it hands nodes to is the Onion one.
-
-## The generator itself
-
-What wires the emitters together is Onion code too:
-`src/main/onion-late/onion/compiler/backend/asm/OnionCodeGeneration.on`. It keeps the state
-of the class being generated (per thread, since classes are generated in parallel), reuses
-the visitor of the method being written, and answers what the emitters ask: modifiers,
-boxing on the stack, whether a body ends in `return`, the nested types of a class.
-
-- `AsmCodeGeneration` stays in Scala as a thin class that loads it, with the static type
-  helpers (`asmType`, `boxAsmType`) that Scala code still calls.
-- `ClosureCodegen` and `BridgeMethodEmitter` are gone: the generator makes the Onion
-  emitters directly.
-
-| Check | Result |
-|---|---|
-| Same answers as the stand-in on malformed and well-formed attribute text, and on 400 random instruction streams, and on 300 random slot requests | `BackendBookkeepingParitySpec` |
-| Same class files, errors and warnings as the stand-ins | the whole suite with `-Donion.standins=check`: no difference |
+`BackendBookkeepingSpec` checks 400 random instruction streams, 300 slot-allocation traces
+and per-class closure numbering. `BootstrapFixpointSpec` recompiles both Onion source trees
+and compares every generated class file byte for byte.

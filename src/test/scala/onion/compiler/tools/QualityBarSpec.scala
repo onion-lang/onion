@@ -111,8 +111,7 @@ class QualityBarSpec extends AnyFunSpec {
       // Exact equality made every PR that adds an error code hand-edit this one number,
       // so two such PRs merged in the same hour conflicted (W44: five PRs re-conflicted
       // one after another). Same band as rows 2 and 3: the recorded figure may lag, never lead.
-      val declared = """case object \w+ extends SemanticError\(""".r
-        .findAllIn(read("src/main/scala/onion/compiler/SemanticError.scala")).size
+      val declared = onion.compiler.SemanticError.values().length
       val recorded = firstInt(en(7))
       assert(recorded <= declared,
         s"quality-bar claims $recorded diagnostic codes but SemanticError only declares $declared")

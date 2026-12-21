@@ -1,0 +1,420 @@
+/* ************************************************************** *
+ *                                                                *
+ * Copyright (c) 2016-, Kota Mizushima, All rights reserved.  *
+ *                                                                *
+ *                                                                *
+ * This software is distributed under the modified BSD License.   *
+ * ************************************************************** */
+module onion.compiler
+
+/**
+ * Semantic Error Codes for the Onion Compiler
+ *
+ * This enum defines all semantic error types that can be reported during
+ * type checking. Each error has a unique code (E0000-E0119) for identification
+ * and i18n message lookup.
+ *
+ * == Error Categories ==
+ *
+ * '''Type Errors (E0000-E0001, E0027)'''
+ *   - INCOMPATIBLE_TYPE: Type mismatch in assignment, return, or expression
+ *   - INCOMPATIBLE_OPERAND_TYPE: Invalid operand type for operator
+ *   - IS_NOT_BOXABLE_TYPE: Value cannot be boxed into the expected reference type
+ *
+ * '''Resolution Errors (E0002-E0006, E0021-E0022)'''
+ *   - VARIABLE_NOT_FOUND, CLASS_NOT_FOUND, FIELD_NOT_FOUND, METHOD_NOT_FOUND
+ *   - CONSTRUCTOR_NOT_FOUND, AMBIGUOUS_METHOD, AMBIGUOUS_CONSTRUCTOR
+ *
+ * '''Duplication Errors (E0007-E0012, E0025-E0026, E0029, E0053-E0054, E0084, E0097, E0102)'''
+ *   - DUPLICATE_LOCAL_VARIABLE, DUPLICATE_CLASS, DUPLICATE_FIELD, DUPLICATE_METHOD
+ *   - DUPLICATE_GLOBAL_VARIABLE, DUPLICATE_FUNCTION, DUPLICATE_CONSTRUCTOR
+ *   - DUPLICATE_GENERATED_METHOD, DUPLICATE_TYPE_PARAMETER, CYCLIC_TYPE_ALIAS
+ *   - DUPLICATE_TYPE_ALIAS, DUPLICATE_EXTENSION_METHOD, DUPLICATE_TRAIT_INSTANCE
+ *   - DUPLICATE_EXTENSION_BLOCK
+ *
+ * '''Access Errors (E0013-E0015)'''
+ *   - METHOD_NOT_ACCESSIBLE, FIELD_NOT_ACCESSIBLE, CLASS_NOT_ACCESSIBLE
+ *
+ * '''Inheritance Errors (E0016, E0018, E0023, E0037-E0039, E0068, E0072, E0104, E0116)'''
+ *   - CYCLIC_INHERITANCE, ILLEGAL_INHERITANCE, INTERFACE_REQUIRED
+ *   - UNIMPLEMENTED_ABSTRACT_METHOD, ABSTRACT_CLASS_INSTANTIATION, FINAL_METHOD_OVERRIDE
+ *   - OVERRIDE_TARGET_NOT_FOUND, ABSTRACT_METHOD_WITH_BODY, OVERRIDE_RETURN_TYPE_MISMATCH, CONFLICTING_INTERFACE_DEFAULTS
+ *   (E0017, E0024, E0056, E0064, E0065, E0074, E0075, and E0080 are retired codes, kept unassigned rather than reused.)
+ *
+ * '''Call and Value-Use Errors (E0019-E0020, E0040-E0041, E0071, E0091-E0092, E0118-E0119)'''
+ *   - ILLEGAL_METHOD_CALL, CANNOT_RETURN_VALUE, CANNOT_CALL_METHOD_ON_PRIMITIVE
+ *   - INVALID_METHOD_CALL_TARGET, STATIC_CALL_ON_INSTANCE, CLASS_USED_AS_VALUE
+ *   - CANNOT_INSTANTIATE_PRIMITIVE_TYPE, DO_STEP_NOT_MONAD, MISSING_NUMERIC_INSTANCE
+ *
+ * '''Assignment and Declaration Errors (E0028, E0036, E0051-E0052, E0055, E0069, E0085, E0096)'''
+ *   - LVALUE_REQUIRED, CANNOT_ASSIGN_TO_VAL, RETURN_TYPE_REQUIRED
+ *   - LAMBDA_PARAM_TYPE_REQUIRED, FUNCTION_BODY_REQUIRED, VAL_REQUIRES_INITIALIZER
+ *   - STATIC_METHOD_WITHOUT_BODY, PRIVATE_ABSTRACT_METHOD
+ *
+ * '''Generic Type Errors (E0030-E0035, E0057, E0066)'''
+ *   - TYPE_NOT_GENERIC, TYPE_ARGUMENT_ARITY_MISMATCH, TYPE_ARGUMENT_MUST_BE_REFERENCE
+ *   - METHOD_NOT_GENERIC, METHOD_TYPE_ARGUMENT_ARITY_MISMATCH, ERASURE_SIGNATURE_COLLISION
+ *   - TYPE_PARAMETER_MAY_BE_NULL, RAW_TYPE_NOT_ALLOWED
+ *
+ * '''Nullability Errors (E0070)'''
+ *   - NULLABLE_MEMBER_ACCESS: Member access on a value whose static type may be null
+ *
+ * '''Control Flow Errors (E0048-E0050, E0067, E0073, E0083, E0117)'''
+ *   - BREAK_OUTSIDE_LOOP, CONTINUE_OUTSIDE_LOOP, CURRENT_INSTANCE_NOT_AVAILABLE, SELF_RETIRED
+ *   - MISSING_RETURN, MAP_NOT_DIRECTLY_ITERABLE, UNREACHABLE_CATCH_CLAUSE
+ *
+ * '''Pattern Matching Errors (E0042-E0047)'''
+ *   - NON_EXHAUSTIVE_PATTERN_MATCH, UNKNOWN_PARAMETER_NAME, DUPLICATE_ARGUMENT
+ *   - POSITIONAL_AFTER_NAMED, WRONG_BINDING_COUNT, NOT_A_RECORD_TYPE
+ *
+ * '''Regex and Label Errors (E0058-E0060)'''
+ *   - LABEL_NOT_FOUND, REGEX_PATTERN_INVALID, REGEX_GROUP_MISMATCH
+ *
+ * '''Record Errors (E0061-E0063, E0086)'''
+ *   - RECORD_FROM_COMPONENT_UNSUPPORTED, RECORD_DERIVE_COMPONENT_UNSUPPORTED
+ *   - RECORD_DERIVE_UNKNOWN_MARKER, DUPLICATE_RECORD_COMPONENT
+ *
+ * '''Shape and Tool Errors (E0076-E0082, E0093-E0095)'''
+ *   - SHAPE_FORMAT_UNKNOWN, TOOL_UNDECLARED_EFFECT, TOOL_UNUSED_CAPABILITY
+ *   - TOOL_BAD_CAPABILITY, TOOL_PARAMETER_NOT_CLI_CONVERTIBLE
+ *   - DUPLICATE_TOOL_NAME, CLI_FLAG_SPELLING_COLLISION, MAIN_PARAMETER_NOT_CLI_CONVERTIBLE
+ *   - MAIN_PARAMETER_MISPLACED_ARRAY
+ *
+ * '''Constructor Errors (E0087-E0090)'''
+ *   - SECONDARY_CONSTRUCTOR_MUST_DELEGATE, CONSTRUCTOR_DELEGATION_CYCLE
+ *   - CONSTRUCTOR_IN_RECORD_OR_ENUM, THIS_BEFORE_CONSTRUCTOR_DELEGATION
+ *
+ * '''Enum Errors (E0098-E0099)'''
+ *   - ADT_ENUM_MIXES_SHARED_PARAMS, HOMOGENEOUS_ENUM_WITH_TYPE_PARAMETERS
+ *
+ * '''Contract Errors (E0105-E0114), and E0115'''
+ *   - CONTRACTS_NOT_ENABLED, CONTRACT_NOT_PURE, CONTRACT_MISPLACED, HISTORY_NOT_PREORDER, HISTORY_BROKEN_BY_WRITE, CONTRACT_FIELD_NOT_VALUE, CONTRACT_JAVA_SUPERCLASS, HISTORY_REPRODUCED, CLOSED_PREDICATE_FALSE, SHAPE_CONTRACT_BROKEN, SUPER_CALL_ABSTRACT_METHOD
+ *
+ * '''Pattern Matching Errors, continued (E0100)'''
+ *   - MULTIPLE_BINDING_PATTERNS_IN_CASE
+ *
+ * '''Lambda Errors, continued (E0101)'''
+ *   - LAMBDA_ARITY_MISMATCH
+ *
+ * '''Duplication Errors, continued (E0102)'''
+ *   - DUPLICATE_EXTENSION_BLOCK
+ *
+ * '''Control Flow Errors, continued (E0103)'''
+ *   - FOREACH_PAIR_NOT_MAP
+ *
+ * == Error Message Lookup ==
+ *
+ * Error messages are stored in `errorMessage.properties` (English) and
+ * `errorMessage_ja.properties` (Japanese). The message key format is:
+ * `error.semantic.<errorName>` (e.g., `error.semantic.incompatibleType`).
+ *
+ */
+enum SemanticError(code: Int) {
+  INCOMPATIBLE_TYPE(0),
+  INCOMPATIBLE_OPERAND_TYPE(1),
+  VARIABLE_NOT_FOUND(2),
+  CLASS_NOT_FOUND(3),
+  FIELD_NOT_FOUND(4),
+  METHOD_NOT_FOUND(5),
+  AMBIGUOUS_METHOD(6),
+  DUPLICATE_LOCAL_VARIABLE(7),
+  DUPLICATE_CLASS(8),
+  DUPLICATE_FIELD(9),
+  DUPLICATE_METHOD(10),
+  DUPLICATE_GLOBAL_VARIABLE(11),
+  DUPLICATE_FUNCTION(12),
+  METHOD_NOT_ACCESSIBLE(13),
+  FIELD_NOT_ACCESSIBLE(14),
+  CLASS_NOT_ACCESSIBLE(15),
+  CYCLIC_INHERITANCE(16),
+  ILLEGAL_INHERITANCE(18),
+  ILLEGAL_METHOD_CALL(19),
+  CANNOT_RETURN_VALUE(20),
+  CONSTRUCTOR_NOT_FOUND(21),
+  AMBIGUOUS_CONSTRUCTOR(22),
+  INTERFACE_REQUIRED(23),
+  DUPLICATE_CONSTRUCTOR(25),
+  DUPLICATE_GENERATED_METHOD(26),
+  IS_NOT_BOXABLE_TYPE(27),
+  LVALUE_REQUIRED(28),
+  DUPLICATE_TYPE_PARAMETER(29),
+  TYPE_NOT_GENERIC(30),
+  TYPE_ARGUMENT_ARITY_MISMATCH(31),
+  TYPE_ARGUMENT_MUST_BE_REFERENCE(32),
+  METHOD_NOT_GENERIC(33),
+  METHOD_TYPE_ARGUMENT_ARITY_MISMATCH(34),
+  ERASURE_SIGNATURE_COLLISION(35),
+  CANNOT_ASSIGN_TO_VAL(36),
+  UNIMPLEMENTED_ABSTRACT_METHOD(37),
+  ABSTRACT_CLASS_INSTANTIATION(38),
+  FINAL_METHOD_OVERRIDE(39),
+  CANNOT_CALL_METHOD_ON_PRIMITIVE(40),
+  INVALID_METHOD_CALL_TARGET(41),
+  NON_EXHAUSTIVE_PATTERN_MATCH(42),
+  UNKNOWN_PARAMETER_NAME(43),
+  DUPLICATE_ARGUMENT(44),
+  POSITIONAL_AFTER_NAMED(45),
+  WRONG_BINDING_COUNT(46),
+  NOT_A_RECORD_TYPE(47),
+  BREAK_OUTSIDE_LOOP(48),
+  CONTINUE_OUTSIDE_LOOP(49),
+  CURRENT_INSTANCE_NOT_AVAILABLE(50),
+  RETURN_TYPE_REQUIRED(51),
+  LAMBDA_PARAM_TYPE_REQUIRED(52),
+  CYCLIC_TYPE_ALIAS(53),
+  DUPLICATE_TYPE_ALIAS(54),
+  FUNCTION_BODY_REQUIRED(55),
+  TYPE_PARAMETER_MAY_BE_NULL(57),
+  LABEL_NOT_FOUND(58),
+  REGEX_PATTERN_INVALID(59),
+  REGEX_GROUP_MISMATCH(60),
+  RECORD_FROM_COMPONENT_UNSUPPORTED(61),
+  RECORD_DERIVE_COMPONENT_UNSUPPORTED(62),
+  RECORD_DERIVE_UNKNOWN_MARKER(63),
+  RAW_TYPE_NOT_ALLOWED(66),
+  MISSING_RETURN(67),
+  OVERRIDE_TARGET_NOT_FOUND(68),
+  VAL_REQUIRES_INITIALIZER(69),
+  NULLABLE_MEMBER_ACCESS(70),
+  STATIC_CALL_ON_INSTANCE(71),
+  ABSTRACT_METHOD_WITH_BODY(72),
+  MAP_NOT_DIRECTLY_ITERABLE(73),
+  SHAPE_FORMAT_UNKNOWN(76),
+  TOOL_UNDECLARED_EFFECT(77),
+  TOOL_UNUSED_CAPABILITY(78),
+  TOOL_BAD_CAPABILITY(79),
+  TOOL_PARAMETER_NOT_CLI_CONVERTIBLE(81),
+  DUPLICATE_TOOL_NAME(82),
+  UNREACHABLE_CATCH_CLAUSE(83),
+  DUPLICATE_EXTENSION_METHOD(84),
+  STATIC_METHOD_WITHOUT_BODY(85),
+  DUPLICATE_RECORD_COMPONENT(86),
+  /**
+   * A `def this` in a class that has a primary constructor does not delegate to it. The
+   * primary owns the superclass call and the `val`/`var` parameter fields; a secondary
+   * that goes around it leaves those fields at their defaults and reaches the superclass
+   * with the wrong constructor -- `class P(val x: Int) { def this { } }` used to compile
+   * and give `new P().x == 0`.
+   */
+  SECONDARY_CONSTRUCTOR_MUST_DELEGATE(87),
+  /** `def this(a) : this(b)` and `def this(b) : this(a)` -- a StackOverflowError at `new`. */
+  CONSTRUCTOR_DELEGATION_CYCLE(88),
+  /**
+   * `def this` inside a record or enum body. Both have a canonical constructor and no
+   * meaning for a user-written one; the body pass never typed it, and codegen then
+   * emitted the record's synthetic parameter-to-field stores against a constructor with
+   * the wrong arity -- a compiler crash, not a diagnostic.
+   */
+  CONSTRUCTOR_IN_RECORD_OR_ENUM(89),
+  /**
+   * `this` -- explicitly, or through a bare field name -- inside the argument list of a
+   * `: this(...)` delegation or an `extends B(...)` super call. The object does not exist
+   * yet at that point: the JVM verifier rejects a field read on `uninitializedThis`, so
+   * without this check the program compiled to a class that failed to load, reported as
+   * an internal error. Java's "cannot reference x before supertype constructor has been
+   * called" is the same rule.
+   */
+  THIS_BEFORE_CONSTRUCTOR_DELEGATION(90),
+  /**
+   * A bare capitalized name that resolves to a real class, used where a value is
+   * expected (typically as the target of `.member`) -- the mirror image of
+   * STATIC_CALL_ON_INSTANCE (E0071): `System.currentTimeMillis()` instead of
+   * `System::currentTimeMillis()`. Without this, the name simply fails ordinary
+   * local-variable/field lookup and is reported as the generic VARIABLE_NOT_FOUND
+   * (E0002), never mentioning `::`.
+   */
+  CLASS_USED_AS_VALUE(91),
+  /**
+   * `new` applied to a primitive type name (`new Double(1.5)`, `new Int(3)`, ...).
+   * Onion's capitalized primitive names (`Double`, `Int`, `Boolean`, ...) resolve
+   * declared-type positions to a `BasicType`, not a class, so without this check the
+   * mismatch surfaced as the generic INCOMPATIBLE_TYPE (E0000) reporting "type Object
+   * is expected, but type Double is used" -- accurate but disconnected from the actual
+   * mistake, and silent about the fix (drop `new`, or construct the `J`-prefixed boxed
+   * wrapper instead).
+   */
+  CANNOT_INSTANTIATE_PRIMITIVE_TYPE(92),
+  /**
+   * Two flag parameters of a `def main` auto-CLI or a `tool` answer to the same
+   * command-line flag: a flag is accepted as the parameter's own name and as its
+   * kebab-case spelling (`onion.Cli.kebab`), so `parseURL` and `parseUrl` are both
+   * `--parse-url` and one of them could never be set. Reported during rewriting, at the
+   * second parameter. Positionals have no flag and are not checked.
+   */
+  CLI_FLAG_SPELLING_COLLISION(93),
+  /**
+   * A top-level auto-CLI `main` parameter whose type cannot be read from the
+   * command line (e.g. `List[String]`, reached for by anyone wanting a repeated
+   * `--tag a --tag b` option): it is neither one of the supported scalars nor,
+   * in the last position, a `String[]` rest collector. Mirrors
+   * TOOL_PARAMETER_NOT_CLI_CONVERTIBLE (E0081) but for `main` itself, which also
+   * accepts the `String[]` shapes a `tool` does not. Reported at the offending
+   * parameter (issue #1998).
+   */
+  MAIN_PARAMETER_NOT_CLI_CONVERTIBLE(94),
+  /**
+   * A top-level auto-CLI `main` has a `String[]` parameter that is not in a
+   * supported position: not the only parameter (raw argv) and not the last
+   * parameter (a rest collector preceded only by required scalars). Reported at
+   * the offending `String[]` parameter rather than at the `def` (issue #1998).
+   */
+  MAIN_PARAMETER_MISPLACED_ARRAY(95),
+  /**
+   * An abstract method (a bodyless `def`) whose access is private: either it sits
+   * above the first `public:`/`protected:` section (a member with no section is
+   * private) or under `private:`. A private method cannot be overridden, so it can
+   * never be implemented, and the JVM rejects ACC_PRIVATE|ACC_ABSTRACT with a raw
+   * ClassFormatError at class-load time (issue #2012).
+   */
+  PRIVATE_ABSTRACT_METHOD(96),
+  /**
+   * Two `instance` declarations for the same (trait, type) pair within one
+   * compilation unit: both would lower to the same mangled class name, so the
+   * second one is rejected here with a clear message instead of surfacing
+   * later as an opaque duplicate-class error. Reported during rewriting, at
+   * the second `instance` declaration. Cross-unit duplicates still surface as
+   * a duplicate-class error, since they redefine the same class.
+   */
+  DUPLICATE_TRAIT_INSTANCE(97),
+  /**
+   * A Scala-3-style ADT enum (one with `case` cases) also declares its own
+   * shared constructor parameters (`enum Mixed(tag: String) { case A(x: Int) }`).
+   * ADT enums carry fields per case only, via the generated record for each
+   * case; enum-level shared parameters mixed with `case` cases is a separate,
+   * unimplemented feature, not an oversight to silently ignore.
+   */
+  ADT_ENUM_MIXES_SHARED_PARAMS(98),
+  /**
+   * A homogeneous enum (no `case` cases) declares type parameters
+   * (`enum Color[T] { RED, GREEN }`). A homogeneous enum compiles to a
+   * `java.lang.Enum`, which the JVM does not allow to be generic; only an ADT
+   * enum (one with `case` cases, desugared to a sealed interface + records) can
+   * be generic. Reported during rewriting (#311).
+   */
+  HOMOGENEOUS_ENUM_WITH_TYPE_PARAMETERS(99),
+  /**
+   * A `select` case's comma-joined pattern list has 2+ alternatives where at
+   * least one is a type pattern, destructuring pattern, regex pattern, or bare
+   * binding pattern. Each of those introduces its own binding/cast; the generated
+   * code can only use one, so whichever alternative wasn't recorded could match
+   * at runtime and then be miscast to the recorded one's type (#2105). Write
+   * each such alternative as its own `case` clause instead.
+   */
+  MULTIPLE_BINDING_PATTERNS_IN_CASE(100),
+
+  /**
+   * A lambda's parameter count differs from that of the function type expected for it
+   * (`m.filter { e -> ... }` where Map's filter takes a `(key, value)` function).
+   * Arguments: lambda parameter count, expected function type, its parameter count.
+   */
+  LAMBDA_ARITY_MISMATCH(101),
+
+  /**
+   * Two `extension` blocks for the same receiver type within one compilation
+   * unit (the exact same concrete instantiation, e.g. `List[Int]` twice, or
+   * the same non-generic type split across two blocks): both would lower to
+   * the same mangled container class name (`Extension$...`), so the second
+   * one is rejected here with a clear message naming the receiver type,
+   * instead of surfacing later as an opaque duplicate-class error followed by
+   * a misleading "method not found" on every member the rejected block
+   * declared (issue #2204). Reported during rewriting, mirroring
+   * DUPLICATE_TRAIT_INSTANCE's treatment of a duplicate `instance`.
+   * Cross-unit duplicates still surface as a duplicate-class error, since
+   * they redefine the same class.
+   */
+  DUPLICATE_EXTENSION_BLOCK(102),
+
+  /**
+   * `foreach (a, b) in xs` where `xs` is not a Map. The parser rewrites the pair form
+   * to a walk over `xs.entrySet()`, so a List of records used to report
+   * "entrySet() not found" and "operator + for K, V" -- names the user never wrote
+   * (issue #2301).
+   */
+  FOREACH_PAIR_NOT_MAP(103),
+
+  /**
+   * A method (or a record component's accessor) overrides an inherited one with a different
+   * return type where either is primitive: `area(): Int` over `area(): Integer` or
+   * `area(): Double`. The JVM matches overrides by descriptor and no bridge is emitted, so
+   * calls through the supertype ran the inherited method instead (issue #2372).
+   */
+  OVERRIDE_RETURN_TYPE_MISMATCH(104),
+  /**
+   * A contract clause (`requires`, `ensures`, `invariant`, `history`) in a program compiled
+   * with `--contracts off`, the default. It is an error rather than being ignored: a contract
+   * that silently does nothing is worse than none (RFC #2557).
+   */
+  CONTRACTS_NOT_ENABLED(105),
+  /**
+   * A contract expression that is not pure: it does I/O, writes memory, or calls something the
+   * effect inference cannot vouch for. A contract states what holds; it may not change anything.
+   */
+  CONTRACT_NOT_PURE(106),
+  /** `old(e)` somewhere other than an `ensures` or a `history` (RFC #2557). */
+  CONTRACT_MISPLACED(107),
+  /**
+   * A `history` that is not a preorder (RFC #2557, design 3.3): not reflexive or not transitive,
+   * so checking one call at a time would not check the whole life of the object.
+   */
+  HISTORY_NOT_PREORDER(108),
+  /**
+   * A write to a field that can break a `history` on it (RFC #2557, design 4.1): the history says
+   * the field never decreases (or never increases, or never changes) and this write can do that.
+   * Reported only when the syntax settles it; anything else is left to the prover.
+   */
+  HISTORY_BROKEN_BY_WRITE(109),
+  /**
+   * An `invariant` or `history` that names a field holding a mutable object (design 3.2, rule 1):
+   * the field can change without the owner's code running, so the clause cannot be checked one
+   * call at a time.
+   */
+  CONTRACT_FIELD_NOT_VALUE(110),
+  /** A class with an `invariant` or `history` that extends a Java class other than `Object` (design 3.2, rule 4). */
+  CONTRACT_JAVA_SUPERCLASS(111),
+  /**
+   * A history counterexample that was reproduced by running the compiled code (design 7.4): from
+   * the values the solver found, the method really breaks the history. Raised by the
+   * HistoryRepro phase, not the typer.
+   */
+  HISTORY_REPRODUCED(112),
+  /**
+   * A closed predicate (a no-argument `static def` returning Boolean with an `ensures` clause) that
+   * is false, or throws, when the build runs it (design 7.2). The replacement for a false `example`.
+   */
+  CLOSED_PREDICATE_FALSE(113),
+  /**
+   * A `Shape` whose round-trip fails for a value it says it can print (design 5.1): `parse(print(v))`
+   * is not `Ok(v)` although `canPrint()` and `printable(v)` hold. Raised by the ShapeContract phase.
+   */
+  SHAPE_CONTRACT_BROKEN(114),
+  /**
+   * `super.f()` where the superclass's `f` has no body: the call compiled, then failed at run time with
+   * AbstractMethodError (issue #2656). Java rejects it as well.
+   */
+  SUPER_CALL_ABSTRACT_METHOD(115),
+  /**
+   * A concrete class inherits two or more unrelated interface defaults for one method and does not
+   * override it: the call compiled, then threw AbstractMethodError (issue #2835). Java rejects the
+   * class as well.
+   */
+  CONFLICTING_INTERFACE_DEFAULTS(116),
+  /**
+   * `self`, the retired spelling of `this` (RFC #2788, issue #2737). It still parses as the current
+   * instance, so every use in a file is reported at once, and `onion migrate` rewrites each one.
+   * It takes precedence over E0050 in static code.
+   */
+  SELF_RETIRED(117),
+  /**
+   * A do-block step that is not a value of the monad: the right side of `x <- e`, or a bare
+   * statement. One code whatever the step's type (issue #3411); it used to borrow E0040 or
+   * E0005 from the `bind` call the rewriter makes.
+   */
+  DO_STEP_NOT_MONAD(118),
+  /**
+   * `sum` (or another call whose type parameter is bound by the built-in `Numeric`) on elements that
+   * have no `Numeric` instance (RFC #2760). Before, it read as a missing type named `instance`.
+   */
+  MISSING_NUMERIC_INSTANCE(119)
+public:
+  def errorCode(): String = String::format("E%04d", this.code())
+}

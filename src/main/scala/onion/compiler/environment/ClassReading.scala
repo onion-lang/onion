@@ -33,6 +33,14 @@ trait ClassReading {
   def onionCompiled(classBytes: Array[Byte]): Boolean
   /** The `MethodParameters` of each method, keyed by `name + descriptor`. */
   def parameterNames(classBytes: Array[Byte]): java.util.Map[String, Array[String]]
+  /** The custom attributes and parameter markers understood by the compiler. */
+  def attributePrototypes(): Array[org.objectweb.asm.Attribute]
+  def nullableDescriptor: String
+  def dictionaryDescriptor: String
+  def onionSignature(attrs: java.util.List[org.objectweb.asm.Attribute]): String
+  def onionMethod(text: String, desc: String, table: ClassTable, env: java.util.Map[String, TypedAST.TypeVariableType]): Array[TypedAST.Type]
+  def onionField(text: String, desc: String, table: ClassTable, env: java.util.Map[String, TypedAST.TypeVariableType]): TypedAST.Type
+
   /** Which of `count` parameters carry the invisible annotation `descriptor`; null when the class file does not record one per parameter. */
   def markedParameters(method: MethodNode, count: Int, descriptor: String): Array[Boolean]
   /** The texts the `@onion.Contract` of `method` stores under `key` (`requires`, `ensures`, `params`). */

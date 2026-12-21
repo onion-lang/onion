@@ -6,6 +6,9 @@ import {
   java.util.HashSet
   java.util.LinkedHashMap
   onion.compiler.ClassTable
+  onion.compiler.backend.asm.MemberMetadata
+  onion.compiler.backend.asm.OnionSignatureReader
+  onion.compiler.backend.asm.SignatureResolver
   onion.compiler.Modifier
   onion.compiler.OnionTypeConversion
   onion.compiler.TypedAST
@@ -47,6 +50,15 @@ public:
     new SignatureTypes(table, baseEnv, root)
 
   def reflectedTypes(table: ClassTable): ReflectedTypes = new GenericTypes(table)
+
+  def attributePrototypes(): org.objectweb.asm.Attribute[] = MemberMetadata::prototypes()
+  def nullableDescriptor(): String = MemberMetadata::NULLABLE
+  def dictionaryDescriptor(): String = MemberMetadata::DICTIONARY
+  def onionSignature(attrs: List[org.objectweb.asm.Attribute]): String = MemberMetadata::find(attrs) as String
+  def onionMethod(text: String, desc: String, table: ClassTable, env: java.util.Map[String, TypedAST.TypeVariableType]): TypedAST.Type[] =
+    OnionSignatureReader::readMethod(text, desc, new SignatureResolver(table, env))
+  def onionField(text: String, desc: String, table: ClassTable, env: java.util.Map[String, TypedAST.TypeVariableType]): TypedAST.Type =
+    OnionSignatureReader::readField(text, desc, new SignatureResolver(table, env))
 
   def onionCompiled(classBytes: Byte[]): Boolean {
     val visitor = new SourceFileVisitor()

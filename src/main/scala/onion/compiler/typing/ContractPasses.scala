@@ -15,18 +15,7 @@ trait ContractPasses {
   def classifyHistory(e: AST.Expression): String
   /** [[HistoryPreorder.simpleRelations]], as field, op, field, op, ... */
   def simpleRelations(e: AST.Expression): Array[String]
-  /** [[DefaultScheduling.run]]'s decisions, from each job's name, mentions and top-level reads. */
-  def schedule(names: Array[String], mentions: Array[Array[String]], topLevelReads: Array[Array[String]]): DefaultSchedule
-  /** [[EnsuresVerifyPass.run]]. */
-  def verifyEnsures(host: ContractPassHost, units: Array[AST.CompilationUnit]): Unit
-  /** [[OverrideContractPass.run]]. */
-  def checkOverrides(host: ContractPassHost, units: Array[AST.CompilationUnit]): Unit
-  /** [[ContractFramingPass.run]]. */
-  def checkFraming(host: ContractPassHost, classes: Array[ClassDefinition]): Unit
-  /** [[ContractPurityPass.run]]. */
-  def checkPurity(host: EffectPassHost, classes: Array[ClassDefinition]): Unit
-  /** [[CapabilityCheckPass.run]]. */
-  def checkCapabilities(host: EffectPassHost, classes: Array[ClassDefinition]): Unit
+
 }
 
 /**
@@ -91,12 +80,6 @@ final class EffectPassHost(typing: Typing) {
   def TOOL_UNUSED_CAPABILITY: SemanticError = SemanticError.TOOL_UNUSED_CAPABILITY
 }
 
-/**
- * What [[DefaultScheduling.run]] does, decided ahead: the held-back jobs (by index) with what
- * each must move, then the order the other jobs run in.
- */
-final class DefaultSchedule(val held: Array[Int], val roots: Array[Array[String]], val via: Array[Array[String]], val order: Array[Int])
-
 object ContractPasses {
   private lazy val chosen: ContractPasses =
     try Class.forName("onion.compiler.typing.OnionContractPasses").getConstructor().newInstance().asInstanceOf[ContractPasses]
@@ -110,15 +93,15 @@ object ContractPasses {
  * What the contract passes written in Onion ask of the compiler: where to report, the proofs,
  * and the Scala collections whose iteration order the stand-ins follow.
  */
-final class ContractPassHost(
-  typing: Typing,
-  warn: (String, Location, String) => Unit = (_, _, _) => (),
-  provedText: String => Unit = _ => (),
-  provedAt: (String, String, Location) => Unit = (_, _, _) => ()
-) {
-  def report(file: String, location: Location, message: String): Unit = warn(file, location, message)
-  def proved(text: String): Unit = provedText(text)
-  def onProved(className: String, methodName: String, location: Location): Unit = provedAt(className, methodName, location)
+final class ContractPassHost(typing: Typing, ensures: Boolean) {
+  def report(file: String, location: Location, message: String): Unit =
+    typing.warningReporter_.setSourceFile(file)
+    val category = if ensures then WarningCategory.EnsuresNotProved else WarningCategory.OverrideBreaksContract
+    typing.warningReporter_.report(category, location, message)
+  def proved(text: String): Unit =
+    if typing.session.config.verbose then System.err.println(s"[ensures] proved: $text")
+  def onProved(className: String, methodName: String, location: Location): Unit =
+    typing.dropProvedEnsuresGuard(className, methodName, location)
   def reportError(error: SemanticError, location: Location, items: Array[AnyRef]): Unit = typing.report(error, location, items*)
   def message(key: String, items: Array[AnyRef]): String = toolbox.Message(key, items.map(x => x: Any))
 

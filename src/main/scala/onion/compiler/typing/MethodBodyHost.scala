@@ -4,11 +4,7 @@ import onion.compiler.*
 import onion.compiler.TypedAST.*
 import onion.compiler.typing.session.{TypingBodyContext, TypingUnitContext}
 
-/**
- * Default arguments as the compiler calls the version written in Onion
- * (`src/main/onion-late/onion/compiler/typing/OnionParameterDefaults.on`). [[MethodBodySupport]]
- * delegates here.
- */
+/** Default arguments used by the method and type body hosts. */
 trait ParameterDefaults {
   def predefineDefaults(method: MethodDefinition, args: Array[AST.Argument]): Unit
   def predefineConstructorDefaults(constructor: ConstructorDefinition, args: Array[AST.Argument]): Unit
@@ -24,35 +20,11 @@ trait ParameterDefaults {
                                  ownerName: String, ownerModifier: Int, ownerTypeParameters: Array[TypeParameter], ownerClass: ClassDefinition): Array[MethodArgument]
 }
 
-object ParameterDefaults {
-  private lazy val chosen: Class[?] =
-    try Class.forName("onion.compiler.typing.OnionParameterDefaults")
-    catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: OnionParameterDefaults, written in Onion, is not on the classpath", e) }
-  def create(host: MethodBodyHost): ParameterDefaults =
-    chosen.getConstructor(classOf[MethodBodyHost]).newInstance(host).asInstanceOf[ParameterDefaults]
-}
-
-/**
- * `def this(..) : Parent(..)` / `: this(..)` as the compiler calls the version written in Onion
- * (`OnionConstructorBodies.on`). [[MethodBodySupport]] delegates here.
- */
-trait ConstructorBodies {
-  def processConstructorDeclaration(node: AST.ConstructorDeclaration): Unit
-}
-
-object ConstructorBodies {
-  private lazy val chosen: Class[?] =
-    try Class.forName("onion.compiler.typing.OnionConstructorBodies")
-    catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: OnionConstructorBodies, written in Onion, is not on the classpath", e) }
-  def create(host: MethodBodyHost): ConstructorBodies =
-    chosen.getConstructor(classOf[MethodBodyHost]).newInstance(host).asInstanceOf[ConstructorBodies]
-}
-
 /**
  * A method's, a constructor's and an extension method's body as the compiler calls the version
  * written in Onion (`OnionMethodBodies.on`): the context the body is typed in (parameters,
  * captured and shared ones boxed, defaults), the missing-return check, and where the typed block
- * goes. [[MethodBodySupport]] delegates here.
+ * goes.
  */
 trait MethodBodies {
   def processMethodLikeBody(method: MethodDefinition, args: Array[AST.Argument], block: AST.BlockExpression,
@@ -70,7 +42,7 @@ trait MethodBodies {
 /**
  * Contract clauses (RFC #2557) as the compiler calls the version written in Onion
  * (`OnionContractClauses.on`): `requires`/`ensures`/`invariant`/`history` typed as conditions, and
- * the guards `--contracts runtime` puts around a body. [[MethodBodySupport]] delegates here.
+ * the guards `--contracts runtime` puts around a body.
  */
 trait ContractClauseTyping {
   def typeContractClauses(clauses: Array[AST.Expression], context: LocalContext, scope: ContractScope): Array[Term]
@@ -86,53 +58,34 @@ trait ContractClauseTyping {
   def inheritedHistorySources(definition: ClassDefinition): Array[AST.Expression]
 }
 
-object ContractClauseTyping {
-  private lazy val chosen: Class[?] =
-    try Class.forName("onion.compiler.typing.OnionContractClauses")
-    catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: OnionContractClauses, written in Onion, is not on the classpath", e) }
-  def create(host: MethodBodyHost): ContractClauseTyping =
-    chosen.getConstructor(classOf[MethodBodyHost]).newInstance(host).asInstanceOf[ContractClauseTyping]
-}
-
-object MethodBodies {
-  private lazy val chosen: Class[?] =
-    try Class.forName("onion.compiler.typing.OnionMethodBodies")
-    catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: OnionMethodBodies, written in Onion, is not on the classpath", e) }
-  def create(host: MethodBodyHost): MethodBodies =
-    chosen.getConstructor(classOf[MethodBodyHost]).newInstance(host).asInstanceOf[MethodBodies]
-}
-
 /** What the Onion method-body typing reaches of the typing in progress. */
 final class MethodBodyHost(
   typing: Typing,
   unitContext: TypingUnitContext,
   bodyContext: TypingBodyContext,
-  support: MethodBodySupport,
-  typedFn: (AST.Expression, LocalContext, Type) => Option[Term],
-  processAssignableFn: (AST.Node, Type, Term) => Term,
-  typedTermsFn: (Array[AST.Expression], LocalContext) => Array[Term],
-  resolveWithNamedArgsFn: (AST.Node, List[AST.Expression], ClassType, LocalContext, Array[Term]) =>
-    Option[(ConstructorDefinition, Array[Term], Array[AST.Node])],
-  translateFn: (AST.BlockElement, LocalContext) => ActionStatement,
-  addReturnNodeFn: (ActionStatement, Type) => StatementBlock
+  pass: TypingBody,
+  construction: NamedConstructorResolver
 ) {
+  private val predefinedDefaults = scala.collection.mutable.HashMap.empty[MethodDefinition, (Array[MethodArgument], Set[String])]
+  private val predefinedConstructorDefaults = scala.collection.mutable.HashMap.empty[ConstructorDefinition, (Array[MethodArgument], Set[String])]
+
   // Constructors.
   /** The constructor `node` declares; null when there is none. */
   def constructorOf(node: AST.ConstructorDeclaration): ConstructorDefinition = typing.kernelNodeOf[ConstructorDefinition](node).orNull
   def prepareConstructorContext(constructor: ConstructorDefinition, node: AST.ConstructorDeclaration): LocalContext =
-    support.prepareConstructorContext(constructor, node.args, node.block)
+    pass.methodBodies.prepareConstructorContext(constructor, node.args.toArray, node.block)
   def finishConstructorBody(constructor: ConstructorDefinition, init: Super, node: AST.ConstructorDeclaration, context: LocalContext): Unit =
-    support.finishConstructorBody(constructor, init, node.block, context, if node.primary then node.primaryAssignments else 0)
-  def reportConstructorOnly(context: LocalContext): Unit = support.reportConstructorOnly(context)
+    pass.methodBodies.finishConstructorBody(constructor, init, node.block, context, if node.primary then node.primaryAssignments else 0)
+  def reportConstructorOnly(context: LocalContext): Unit = typing.reportUnusedVariables(context)
   def superInitsOf(node: AST.ConstructorDeclaration): Array[AST.Expression] = node.superInits.toArray
   def hasNamedSuperArguments(node: AST.ConstructorDeclaration): Boolean = ArgumentHelpers.hasNamedArguments(node.superInits)
   /** The super/self initializer arguments typed while reading argument slots; null when any fails. */
   def typedSuperInits(node: AST.ConstructorDeclaration, context: LocalContext): Array[Term] =
-    context.withArgumentSlots(typedTermsFn(node.superInits.toArray, context))
+    context.withArgumentSlots(pass.typedTerms(node.superInits.toArray, context))
   /** The constructor, its arguments and their sources, bound by name with defaults filled; null when it failed (reported). */
   def resolveWithNamedArgs(node: AST.ConstructorDeclaration, targetClass: ClassType, context: LocalContext, positional: Array[Term]): Array[AnyRef] =
-    context.withArgumentSlots(resolveWithNamedArgsFn(node, node.superInits, targetClass, context, positional))
-      .map { case (c, params, sources) => Array[AnyRef](c, params, sources) }.orNull
+    context.withArgumentSlots(construction.resolveConstructorWithNamedArgs(
+      node, node.superInits.toArray, targetClass, context, positional, null))
   def evaluateInWrittenOrder(node: AST.ConstructorDeclaration, ctor: ConstructorDefinition, params: Array[Term], context: LocalContext): Array[Term] =
     ArgumentHelpers.evaluateInWrittenOrder(node.superInits, ctor.argumentsWithDefaults.toSeq.map(_.name), params, context)
   def newSuper(targetClass: ClassType, args: Array[Type], terms: Array[Term], selfDelegation: Boolean): Super =
@@ -159,7 +112,7 @@ final class MethodBodyHost(
   def wildcardsAtBounds(formal: Type): Type = TypeCheckingHelpers.wildcardsAtBounds(formal)
   /** `node` typed against `expected` with errors muted; null when it fails. */
   def typedQuietly(node: AST.Expression, context: LocalContext, expected: Type): Term =
-    typing.withSuppressedReporting(typedFn(node, context, expected)).orNull
+    typing.withSuppressedReporting(pass.typed(node, context, expected)).orNull
   def adaptArguments(terms: Array[Term], formals: Array[Type]): Array[Term] = onion.compiler.toolbox.Boxing.adaptArguments(bodyContext.table, terms, formals)
   def adaptArgument(term: Term, formal: Type): Term = onion.compiler.toolbox.Boxing.adaptArgument(bodyContext.table, term, formal)
   /** The primitive a box stands for; null for any other type. */
@@ -182,15 +135,15 @@ final class MethodBodyHost(
   def methodArgument(name: String, tp: Type, default: Term): MethodArgument = MethodArgument(name, tp, Option(default))
 
   // The defaults typed ahead of the bodies, kept so a body's context reuses them.
-  def hasPredefined(method: MethodDefinition): Boolean = support.predefinedDefaults.contains(method)
+  def hasPredefined(method: MethodDefinition): Boolean = predefinedDefaults.contains(method)
   def rememberPredefined(method: MethodDefinition, withDefaults: Array[MethodArgument], used: java.util.Set[String]): Unit = {
     import scala.jdk.CollectionConverters.*
-    support.predefinedDefaults(method) = (withDefaults, used.asScala.toSet)
+    predefinedDefaults(method) = (withDefaults, used.asScala.toSet)
   }
-  def hasPredefinedConstructor(c: ConstructorDefinition): Boolean = support.predefinedConstructorDefaults.contains(c)
+  def hasPredefinedConstructor(c: ConstructorDefinition): Boolean = predefinedConstructorDefaults.contains(c)
   def rememberPredefinedConstructor(c: ConstructorDefinition, withDefaults: Array[MethodArgument], used: java.util.Set[String]): Unit = {
     import scala.jdk.CollectionConverters.*
-    support.predefinedConstructorDefaults(c) = (withDefaults, used.asScala.toSet)
+    predefinedConstructorDefaults(c) = (withDefaults, used.asScala.toSet)
   }
 
   /** The extension method declared by `node`; null when there is none. */
@@ -226,7 +179,7 @@ final class MethodBodyHost(
   }
   /** `expr` typed against `tp` and checked as an assignment; null when it fails. */
   def typedAssignable(expr: AST.Expression, context: LocalContext, tp: Type): Term =
-    typedFn(expr, context, tp).map(term => processAssignableFn(expr, tp, term)).filter(_ != null).orNull
+    pass.typed(expr, context, tp).map(term => pass.processAssignable(expr, tp, term)).filter(_ != null).orNull
   def recordUsedNames(context: LocalContext, recordUsage: java.util.function.Consumer[String]): Unit =
     context.usedNames.foreach(n => recordUsage.accept(n))
   def tryCount: Int = bodyContext.tryCount
@@ -243,8 +196,8 @@ final class MethodBodyHost(
     new MethodDefinition(location, modifier, definition, name, args, returnType, null, typeParameters)
 
   // Bodies.
-  def translate(element: AST.BlockElement, context: LocalContext): ActionStatement = translateFn(element, context)
-  def addReturnNode(statement: ActionStatement, returnType: Type): StatementBlock = addReturnNodeFn(statement, returnType)
+  def translate(element: AST.BlockElement, context: LocalContext): ActionStatement = pass.translate(element, context)
+  def addReturnNode(statement: ActionStatement, returnType: Type): StatementBlock = pass.addReturnNode(statement, returnType)
   def voidType: Type = BasicType.VOID
   def definitelyReturns(statement: ActionStatement): Boolean = StatementReachability.definitelyReturns(statement)
   def isAssignable(target: Type, source: Type): Boolean = TypeRules.isAssignable(target, source)
@@ -270,7 +223,7 @@ final class MethodBodyHost(
   def ensuresOf(node: AST.MethodDeclaration): Array[AST.Expression] = node.ensures.toArray
   def findStaticExtensionMethod(definition: ClassDefinition, node: AST.MethodDeclaration, extMethod: ExtensionMethodDefinition,
                                 receiverType: Type): MethodDefinition =
-    support.findStaticExtensionMethod(definition, node, extMethod, receiverType)
+    pass.parameterDefaults.findStaticExtensionMethod(definition, node, extMethod, receiverType)
 
   // Parameters. A set of names stays a Scala set; the Onion code only asks whether it holds a name.
   /** The names `body` assigns; with no body, every parameter counts as assigned. */
@@ -292,29 +245,29 @@ final class MethodBodyHost(
     new ExpressionActionStatement(new SetLocal(arg.location, 0, index, tp, new RefLocal(arg.location, 0, fromIndex, tp)))
 
   // Defaults, reused when typed ahead of the bodies.
-  def reusePredefined(method: MethodDefinition, context: LocalContext): Boolean = support.predefinedDefaults.get(method) match {
+  def reusePredefined(method: MethodDefinition, context: LocalContext): Boolean = predefinedDefaults.get(method) match {
     case Some((withDefaults, used)) => used.foreach(context.recordUsage); method.setArgumentsWithDefaults(withDefaults); true
     case None => false
   }
   def reusePredefinedConstructor(constructor: ConstructorDefinition, context: LocalContext): Boolean =
-    support.predefinedConstructorDefaults.get(constructor) match {
+    predefinedConstructorDefaults.get(constructor) match {
       case Some((withDefaults, used)) => used.foreach(context.recordUsage); constructor.setArgumentsWithDefaults(withDefaults); true
       case None => false
     }
   def methodDefaults(method: MethodDefinition, args: Array[AST.Argument], context: LocalContext): Array[MethodArgument] =
-    support.argumentsWithDefaultsOfMethod(method, args.toList, method.arguments, context)
+    pass.parameterDefaults.buildArgumentsWithDefaults(args, method.arguments, context.recordUsage, method.name, method.modifier, method.typeParameters, null)
   def constructorDefaults(constructor: ConstructorDefinition, args: Array[AST.Argument], context: LocalContext): Array[MethodArgument] =
-    support.argumentsWithDefaultsOfConstructor(constructor, args.toList, context)
+    pass.parameterDefaults.buildArgumentsWithDefaults(args, constructor.getArgs, context.recordUsage, "init", constructor.modifier | AST.M_STATIC, Array.empty, null)
   def extensionDefaults(staticMethod: MethodDefinition, args: Array[AST.Argument], context: LocalContext): Array[MethodArgument] =
-    support.argumentsWithDefaultsOfExtension(staticMethod, args.toList, context)
+    pass.parameterDefaults.buildArgumentsWithDefaults(args, staticMethod.arguments, context.recordUsage, staticMethod.name, staticMethod.modifier, staticMethod.typeParameters, staticMethod.classType.asInstanceOf[ClassDefinition])
 
   // Contracts, still typed by the Scala code.
   def typePreconditions(method: MethodDefinition, requires: Array[AST.Expression], context: LocalContext): Unit =
-    method.preconditions = support.typeContractClauses(requires.toList, context, ContractScope.Pre)
+    method.preconditions = pass.contractClauses.typeContractClauses(requires, context, ContractScope.Pre).toSeq
   def setRequiresText(method: MethodDefinition, requires: Array[AST.Expression]): Unit =
     method.contractRequiresText = requires.toList.flatMap(onion.compiler.contracts.ContractText.write)
   def typePostconditions(method: MethodDefinition, ensures: Array[AST.Expression], context: LocalContext): Unit =
-    method.postconditions = support.typePostconditions(method, ensures.toList, context)
+    method.postconditions = pass.contractClauses.typePostconditions(method, ensures, context).toSeq
   def setEnsuresText(method: MethodDefinition, ensures: Array[AST.Expression]): Unit = {
     method.contractEnsuresText = ensures.toList.flatMap(onion.compiler.contracts.ContractText.write)
     method.assertsResult = ensures.exists { case AST.Id(_, "result") => true; case _ => false }
@@ -325,24 +278,24 @@ final class MethodBodyHost(
     bodyContext.warningReporter.report(WarningCategory.ContractTrusted, at.location, onion.compiler.toolbox.Message("warning.W0027", method.name))
   /** Whether the method's class has an `invariant` or a `history`, its own or inherited. */
   def hasClassClauses(method: MethodDefinition): Boolean = method.classType match {
-    case d: ClassDefinition => d.invariantSources.nonEmpty || d.historySources.nonEmpty || support.inheritedHistorySources(d).nonEmpty
+    case d: ClassDefinition => d.invariantSources.nonEmpty || d.historySources.nonEmpty || pass.contractClauses.inheritedHistorySources(d).nonEmpty
     case _ => false
   }
   def isRuntimeContracts: Boolean = bodyContext.contractMode == ContractMode.Runtime
   /** Why an `ensures` cannot be guarded at run time; null when it can. */
   def ensuresRefusal(method: MethodDefinition, ensures: Array[AST.Expression]): String = EnsuresGuardSupport.refusal(method, ensures.toList).orNull
   def untypedRefusal: String = onion.compiler.toolbox.Message("warning.W0026.untyped")
-  def warnNotGuarded(method: MethodDefinition, at: AST.Node, why: String): Unit = support.warnNotGuarded(method, at, why)
+  def warnNotGuarded(method: MethodDefinition, at: AST.Node, why: String): Unit = pass.contractClauses.warnNotGuarded(method, at, why)
   def withRequiresGuards(method: MethodDefinition, requires: Array[AST.Expression], body: ActionStatement, args: Array[AST.Argument],
                          context: LocalContext): ActionStatement =
-    support.withRequiresGuards(method, requires.toList, body, args.toList, context)
+    pass.contractClauses.withRequiresGuards(method, requires, body, args, context)
   def splitIntoBodyAndGuard(method: MethodDefinition, args: Array[AST.Argument], block: AST.BlockExpression, requires: Array[AST.Expression],
                             ensures: Array[AST.Expression], body: StatementBlock, context: LocalContext): Unit =
-    support.splitIntoBodyAndGuard(method, args.toList, block, requires.toList, ensures.toList, body, context)
+    pass.contractClauses.splitIntoBodyAndGuard(method, args, block, requires, ensures, body, context)
   /** The class's `invariant` guards a constructor runs after its body; null when there are none to run. */
   def constructionInvariantGuards(classType: ClassType): Array[ActionStatement] = classType match {
     case d: ClassDefinition if bodyContext.contractMode == ContractMode.Runtime && d.invariantSources.nonEmpty =>
-      d.invariants.zip(d.invariantSources).map { case (t, s) => support.invariantGuard(d, "<init>", t, s, "invariant (after construction)") }.toArray
+      d.invariants.zip(d.invariantSources).map { case (t, s) => pass.contractClauses.invariantGuard(d, "<init>", t, s, "invariant (after construction)") }.toArray
     case _ => null
   }
   def warnConstructorReturn(classType: ClassType, at: AST.Node): Unit = {
@@ -354,11 +307,11 @@ final class MethodBodyHost(
 
   // Contract clauses typed by the Onion code.
   def bindParameters(context: LocalContext, args: Array[AST.Argument], types: Array[Type], body: AST.Node): Unit =
-    support.bindParametersOf(context, args.toList, types, body)
+    pass.methodBodies.bindParameters(context, args, types, body)
   def bindBodilessParameters(context: LocalContext, args: Array[AST.Argument], types: Array[Type]): Unit =
-    support.bindParametersOf(context, args.toList, types, null)
+    pass.methodBodies.bindParameters(context, args, types, null)
   def prepareMethodContextOf(method: MethodDefinition, args: Array[AST.Argument], block: AST.BlockExpression): LocalContext =
-    support.prepareMethodContextOf(method, args.toList, block)
+    pass.methodBodies.prepareMethodContext(method, args, block)
   def contractsOff: Boolean = bodyContext.contractMode == ContractMode.Off
   def scopePre: ContractScope = ContractScope.Pre
   def scopePost: ContractScope = ContractScope.Post
@@ -371,8 +324,8 @@ final class MethodBodyHost(
     bodyContext.report(SemanticError.INCOMPATIBLE_TYPE, clause, BasicType.BOOLEAN, if actual == null then NullType.NULL else actual,
       SemanticErrorReporter.ContractClauseHint(word))
   def booleanType: Type = BasicType.BOOLEAN
-  def typedTerm(expr: AST.Expression, context: LocalContext, expected: Type): Term = typedFn(expr, context, expected).orNull
-  def assignable(node: AST.Node, tp: Type, term: Term): Term = processAssignableFn(node, tp, term)
+  def typedTerm(expr: AST.Expression, context: LocalContext, expected: Type): Term = pass.typed(expr, context, expected).orNull
+  def assignable(node: AST.Node, tp: Type, term: Term): Term = pass.processAssignable(node, tp, term)
   def rememberClauseSource(term: Term, source: AST.Expression): Unit = typing.contractClauseSources.put(term, source)
   def clauseSourceOf(term: Term): AST.Expression = typing.contractClauseSources.get(term)
   def contractScopeOf(context: LocalContext): AnyRef = context.contractScope

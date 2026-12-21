@@ -23,18 +23,14 @@ import {
  * `?` for nullable, `!` for a type variable narrowed to non-null and `N` for Nothing.
  * `def f(xs: List[String?], n: Int): Map[String, T?]?` is written
  * `1:(Ljava/util/List<?Ljava/lang/String;>;I)?Ljava/util/Map<Ljava/lang/String;?TT;>;`.
- *
- * It answers exactly as `GenericSignatureEncoder`, the Scala object it replaces, which
- * stays as the stand-in for a compiler built without this class
- * (docs/design/self-hosting-bootstrap.md, "late sources").
  */
-final class OnionGenericSignatures conforms SignatureEncoder {
+final class OnionGenericSignatures {
 public:
   def this {}
 
   def typeSignature(tp: TypedAST.Type): String {
     if tp is TypedAST.TypeVariableType { return "T" + tp.name() + ";" }
-    if tp is TypedAST.BasicType { return SignatureEncoder::descriptor(tp) }
+    if tp is TypedAST.BasicType { return AsmUtil::asmType(tp).getDescriptor() }
     if tp is TypedAST.ArrayType {
       val array = tp as TypedAST.ArrayType
       val text = new StringBuilder()
@@ -50,7 +46,7 @@ public:
     if tp is TypedAST.NullableType {
       // A JVM signature cannot say `T?`: a nullable primitive is its box, anything else its inner type.
       val inner = (tp as TypedAST.NullableType).innerType()
-      if inner is TypedAST.BasicType { return SignatureEncoder::descriptor(tp) }
+      if inner is TypedAST.BasicType { return AsmUtil::asmType(tp).getDescriptor() }
       return typeSignature(inner)
     }
     // A wildcard belongs in a type-argument position; anywhere else it is its upper bound.
@@ -157,7 +153,7 @@ private:
       return encode(inner, text)
     }
     if tp is TypedAST.BasicType {
-      text.append(SignatureEncoder::descriptor(tp))
+      text.append(AsmUtil::asmType(tp).getDescriptor())
       return true
     }
     if tp is TypedAST.BottomType {

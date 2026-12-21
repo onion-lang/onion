@@ -35,10 +35,3 @@ trait Operators {
   def processNumericExpression(kind: AnyRef, node: AST.BinaryExpression, lt: Term, rt: Term): Term
   def typePostUpdate(node: AST.Expression, termNode: AST.Expression, symbol: String, kind: AnyRef, context: LocalContext): Term
 }
-
-object Operators {
-  private val chosen: Class[?] =
-    Class.forName("onion.compiler.typing.OnionOperatorTyping")
-  def create(host: BodyHost): Operators =
-    chosen.getConstructor(classOf[BodyHost]).newInstance(host).asInstanceOf[Operators]
-}

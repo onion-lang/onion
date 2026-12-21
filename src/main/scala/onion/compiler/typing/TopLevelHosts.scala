@@ -6,46 +6,6 @@ import onion.compiler.typing.session.TypingUnitContext
 
 import scala.jdk.CollectionConverters.*
 
-/**
- * A script's top level, field initializers and entry point, as the compiler calls the versions
- * written in Onion (`src/main/onion-late/onion/compiler/typing/OnionTopLevel.on`).
- * [[TopLevelTypingSupport]], [[ClassInitializerSupport]] and [[EntryPointSupport]] delegate
- * here; the Onion classes are required.
- */
-trait EntryPoints {
-  def createMain(host: EntryPointHost, top: ClassType, ref: Method, name: String, args: Array[Type], ret: Type): MethodDefinition
-  def attachStartAndMain(host: EntryPointHost, klass: ClassDefinition, startMethod: MethodDefinition,
-    statements: java.util.List[ActionStatement], fieldInitStatements: java.util.List[ActionStatement],
-    context: LocalContext, argsType: Type): Unit
-}
-
-trait ClassInitializers {
-  /** Adds the initializer of a field declared with `modifiers` to `instance` or `statics`; nothing when it has none or it does not type. */
-  def collectInitializer(host: ClassInitializerHost, modifiers: Int, init: AST.Expression, field: FieldDefinition,
-    definition: ClassDefinition, instance: java.util.List[ActionStatement], statics: java.util.List[ActionStatement]): Unit
-  def injectInstanceInitializers(host: ClassInitializerHost, classDef: ClassDefinition, initializers: java.util.List[ActionStatement]): Unit
-}
-
-trait TopLevelTyping {
-  def prepareUnit(host: TopLevelHost, unit: AST.CompilationUnit): PreparedTopLevel
-  def processToplevels(host: TopLevelHost, toplevels: Array[AST.Toplevel], prepared: PreparedTopLevel): Unit
-  def finishUnit(host: TopLevelHost, prepared: PreparedTopLevel): Unit
-}
-
-object TopLevelParts {
-  private def load[A](name: String): A =
-    try Class.forName("onion.compiler.typing." + name).getConstructor().newInstance().asInstanceOf[A]
-    catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: " + name + ", written in Onion, is not on the classpath", e) }
-  private lazy val entryPoints: EntryPoints = load("OnionEntryPoints")
-  private lazy val classInitializers: ClassInitializers = load("OnionClassInitializers")
-  private lazy val topLevel: TopLevelTyping = load("OnionTopLevelTyping")
-
-  /** The versions written in Onion; the compiler has no others. */
-  def entryPointsInOnion: EntryPoints = entryPoints
-  def classInitializersInOnion: ClassInitializers = classInitializers
-  def topLevelInOnion: TopLevelTyping = topLevel
-}
-
 /** A script's top level while it is typed: what goes into `start`, and what of it initializes a field. */
 final class PreparedTopLevel(
   val context: LocalContext,
@@ -67,14 +27,11 @@ final class EntryPointHost(typing: Typing, addReturnNode: (ActionStatement, Type
 }
 
 /** What the field-initializer code written in Onion asks of the typing in progress. */
-final class ClassInitializerHost(
-  typedFn: (AST.Expression, LocalContext, Type) => Option[Term],
-  processAssignable: (AST.Node, Type, Term) => Term
-) {
+final class ClassInitializerHost(body: TypingBody) {
   /** The typed initializer; null when it does not type. */
-  def typed(init: AST.Expression, context: LocalContext, expected: Type): Term = typedFn(init, context, expected).orNull
+  def typed(init: AST.Expression, context: LocalContext, expected: Type): Term = body.typed(init, context, expected).orNull
   /** The value converted to the field's type; null when it does not fit (reported). */
-  def assignable(node: AST.Node, expected: Type, term: Term): Term = processAssignable(node, expected, term)
+  def assignable(node: AST.Node, expected: Type, term: Term): Term = body.processAssignable(node, expected, term)
   def initializer(frame: LocalFrame, store: ActionStatement): ActionStatement = new FieldInitializerBlock(frame, store)
   def constructorsOf(classDef: ClassDefinition): Array[ConstructorRef] = classDef.constructors.toArray
   def setBlock(ctor: ConstructorDefinition, statements: java.util.List[ActionStatement]): Unit =
@@ -85,25 +42,16 @@ final class ClassInitializerHost(
 final class TopLevelHost(
   typing: Typing,
   unitContext: TypingUnitContext,
-  entryPointSupport: EntryPointSupport,
-  translateFn: (AST.BlockElement, LocalContext) => ActionStatement,
-  processClassDeclaration: (AST.ClassDeclaration, LocalContext) => Unit,
-  processInterfaceDeclaration: (AST.InterfaceDeclaration, LocalContext) => Unit,
-  processRecordDeclaration: (AST.RecordDeclaration, LocalContext) => Unit,
-  processEnumDeclaration: (AST.EnumDeclaration, LocalContext) => Unit,
-  processExtensionDeclaration: AST.ExtensionDeclaration => Unit,
-  processFunctionDeclaration: (AST.FunctionDeclaration, LocalContext) => Unit,
-  processGlobalVariableDeclaration: (AST.GlobalVariableDeclaration, LocalContext) => Option[ActionStatement],
-  processTopLevelVarDeclaration: (AST.LocalVariableDeclaration, ClassDefinition, LocalContext) => Option[ActionStatement]
+  body: TypingBody
 ) {
   def toplevels(unit: AST.CompilationUnit): Array[AST.Toplevel] = unit.toplevels.toArray
   def useTopClassMapper(): Unit = typing.findTopClassMapper.foreach(unitContext.currentMapper = _)
   def setCurrentDefinition(klass: ClassDefinition): Unit = unitContext.currentDefinition = klass
   /** The script's container class; null when the unit has none. */
   def topClassDefinition: ClassDefinition = typing.loadTopClass.collect { case cd: ClassDefinition => cd }.orNull
-  def stringArgsType: ArrayType = entryPointSupport.stringArgsType
+  def stringArgsType: ArrayType = typing.loadArray(typing.loadRequired("java.lang.String"), 1)
   def createStartMethod(unit: AST.CompilationUnit, klass: ClassDefinition, argsType: Type): MethodDefinition =
-    entryPointSupport.createStartMethod(unit, klass, argsType)
+    new MethodDefinition(unit.location, AST.M_PUBLIC, klass, "start", Array[Type](argsType), BasicType.VOID, null)
   def allowUninitializedLocals(context: LocalContext): Unit = context.allowUninitializedLocal = true
 
   /**
@@ -121,20 +69,18 @@ final class TopLevelHost(
       CapturedVariableScanner.assignedInClosures(e, n => AssignedVariableScanner.scan(n))).toSet)
   }
 
-  def translate(node: AST.BlockElement, context: LocalContext): ActionStatement = translateFn(node, context)
-  def processClass(node: AST.ClassDeclaration, context: LocalContext): Unit = processClassDeclaration(node, context)
-  def processInterface(node: AST.InterfaceDeclaration, context: LocalContext): Unit = processInterfaceDeclaration(node, context)
-  def processRecord(node: AST.RecordDeclaration, context: LocalContext): Unit = processRecordDeclaration(node, context)
-  def processEnum(node: AST.EnumDeclaration, context: LocalContext): Unit = processEnumDeclaration(node, context)
-  def processExtension(node: AST.ExtensionDeclaration): Unit = processExtensionDeclaration(node)
-  def processFunction(node: AST.FunctionDeclaration, context: LocalContext): Unit = processFunctionDeclaration(node, context)
+  def translate(node: AST.BlockElement, context: LocalContext): ActionStatement = body.translate(node, context)
+  def processClass(node: AST.ClassDeclaration): Unit = body.processClassDeclaration(node)
+  def processInterface(node: AST.InterfaceDeclaration): Unit = body.processInterfaceDeclaration(node)
+  def processRecord(node: AST.RecordDeclaration): Unit = body.processRecordDeclaration(node)
+  def processEnum(node: AST.EnumDeclaration): Unit = body.processEnumDeclaration(node)
+  def processExtension(node: AST.ExtensionDeclaration): Unit = body.processExtensionDeclaration(node)
+  def processFunction(node: AST.FunctionDeclaration): Unit = body.processFunctionDeclaration(node)
   /** The field initializer a top-level `val`/`var` becomes; null when it becomes a plain statement. */
   def processTopLevelVar(node: AST.LocalVariableDeclaration, klass: ClassDefinition, context: LocalContext): ActionStatement =
-    processTopLevelVarDeclaration(node, klass, context).orNull
+    body.processTopLevelVarDeclaration(node, klass, context).orNull
   /** The initializer of a global variable; null when it has none. */
   def processGlobalVariable(node: AST.GlobalVariableDeclaration, context: LocalContext): ActionStatement =
-    processGlobalVariableDeclaration(node, context).orNull
-  def attachStartAndMain(prepared: PreparedTopLevel): Unit =
-    entryPointSupport.attachStartAndMain(prepared.klass, prepared.startMethod, prepared.statements,
-      prepared.fieldInitStatements, prepared.context, prepared.argsType)
+    body.processGlobalVariableDeclaration(node, context).orNull
+  def entryHost: EntryPointHost = new EntryPointHost(typing, body.addReturnNode)
 }

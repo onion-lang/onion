@@ -1,0 +1,365 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.TypedAST
+}
+
+/** Assignment conversion and the non-null proofs used to suppress platform unboxing warnings. */
+final class AssignmentConversion(val host: BodyHost) {
+  val rules: OnionAssignability = new OnionAssignability()
+
+  static def asType(value: Object): TypedAST.Type = value as TypedAST.Type
+  static def absent(): TypedAST.Term {
+    val missing: TypedAST.Term? = null
+    return missing as TypedAST.Term
+  }
+
+  // Empty literals take their element types from the slot. Applied types are interned.
+  def targetLiteral(expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term {
+    val t: Object = expected
+    if !(t is TypedAST.AppliedClassType) { return term }
+    val app = t as TypedAST.AppliedClassType
+    val args = app.typeArguments()
+    if term is TypedAST.ListLiteral && args.length == 1 {
+      val list = term as TypedAST.ListLiteral
+      val raw = host.load("java.util.List")
+      if list.elements().length == 0 && TypingGlue::isSuperType(asType(app.raw()), asType(raw)) {
+        val tp = asType(TypingGlue::applied(raw, args))
+        if tp != term.`type`() { return new TypedAST.ListLiteral(list.elements(), tp) }
+      }
+    }
+    if term is TypedAST.MapLiteral && args.length == 2 {
+      val map = term as TypedAST.MapLiteral
+      val raw = host.load("java.util.Map")
+      if map.keys().length == 0 && TypingGlue::isSuperType(asType(app.raw()), asType(raw)) {
+        val tp = asType(TypingGlue::applied(raw, args))
+        if tp != term.`type`() { return new TypedAST.MapLiteral(map.keys(), map.values(), tp) }
+      }
+    }
+    return term
+  }
+
+  def receiverIs(call: TypedAST.Call, name: String): Boolean {
+    val found = host.table().load(name)
+    return found.isDefined() && host.isAssignable(asType(found.get()), call.target().`type`())
+  }
+
+  // Each operation either returns an existing element or throws (#3071).
+  def readsElement(call: TypedAST.Call): Boolean {
+    val name = call.method().name()
+    val count = call.method().arguments().length
+    val get = name == "get" && count == 0 || name == "getOrElse" && count == 1
+    if (get || name == "orElseThrow" && count == 0) && receiverIs(call, "onion.Option") { return true }
+    if (get || (name == "getOrThrow" || name == "getError") && count == 0) && receiverIs(call, "onion.Result") { return true }
+    if (name == "get" && count == 1 || (name == "getFirst" || name == "getLast") && count == 0) &&
+       receiverIs(call, "java.util.List") { return true }
+    if name == "next" && count == 0 && receiverIs(call, "java.util.Iterator") { return true }
+    return (name == "getKey" || name == "getValue") && count == 0 && receiverIs(call, "java.util.Map" + "$" + "Entry")
+  }
+
+  def boxed(term: TypedAST.Term): Boolean {
+    if !(term is TypedAST.CallStatic) { return false }
+    val call = term as TypedAST.CallStatic
+    if call.method().name() != "valueOf" || call.parameters().length != 1 ||
+       !call.parameters()[0].isBasicType() { return false }
+    val name = asType(call.method().affiliation()).name()
+    return name == "java.lang.Integer" || name == "java.lang.Long" || name == "java.lang.Double" ||
+      name == "java.lang.Float" || name == "java.lang.Short" || name == "java.lang.Byte" ||
+      name == "java.lang.Character" || name == "java.lang.Boolean"
+  }
+
+  static def nonNullArgument(tp: TypedAST.Type): Boolean {
+    if tp is TypedAST.NullableType { return false }
+    return !(tp is TypedAST.TypeVariableType) || !(tp as TypedAST.TypeVariableType).acceptsNullable()
+  }
+
+  def nonNullRead(call: TypedAST.Call): Boolean {
+    val method = call.method()
+    val receiver: Object = call.target().`type`()
+    if method.name() == "call" && receiver is TypedAST.AppliedClassType {
+      val app = receiver as TypedAST.AppliedClassType
+      if asType(app.raw()).name().startsWith("onion.Function") {
+        val args = app.typeArguments()
+        if !args[args.length - 1].isNullable() { return true }
+      }
+    }
+    if !(method.returnType() is TypedAST.TypeVariableType) { return false }
+    val name = (method.returnType() as TypedAST.TypeVariableType).name()
+    foreach p in method.typeParameters() { if p.name() == name { return false } }
+    if !readsElement(call) { return false }
+    val bindings = TypeSubstitution::hierarchySubstitution(call.target().`type`(), method.affiliation(), false)
+    val arg = bindings.get(name)
+    return arg.isDefined() && nonNullArgument(arg.get())
+  }
+
+  // sum uses a standard Numeric zero. min/max return an element of the input.
+  def primitiveAggregate(call: TypedAST.CallStatic): Boolean {
+    val owner = asType(call.method().affiliation()).name()
+    val name = call.method().name()
+    val args = call.parameters()
+    if owner == "onion.Stats" && name == "sum" && args.length == 2 {
+      val tp: Object = args[1].`type`()
+      return tp is TypedAST.ClassType && asType(tp).name().startsWith("onion.typeclass.Numeric" + "$" + "$")
+    }
+    if owner == "onion.Colls" && (name == "min" || name == "max") && args.length == 1 && onionMadeCollection(args[0]) {
+      val tp: Object = args[0].`type`()
+      if tp is TypedAST.AppliedClassType {
+        val elements = (tp as TypedAST.AppliedClassType).typeArguments()
+        return elements.length == 1 && nonNullArgument(elements[0])
+      }
+    }
+    // A fold returns either its start value or a result of the lambda (#3209).
+    if args.length == 3 && (owner == "onion.Colls" && (name == "fold" || name == "reduce") ||
+                            owner == "onion.prelude.Extension" + "$" + "Iterable_T" && name == "foldl") {
+      return boxed(args[1]) && args[2] is TypedAST.NewClosure && primitiveReturns((args[2] as TypedAST.NewClosure).block())
+    }
+    return false
+  }
+
+  def primitiveReturns(stmt: TypedAST.ActionStatement): Boolean {
+    if stmt is TypedAST.StatementBlock {
+      foreach s in (stmt as TypedAST.StatementBlock).statements() { if !primitiveReturns(s) { return false } }
+      return true
+    }
+    if stmt is TypedAST.IfStatement {
+      val branch = stmt as TypedAST.IfStatement
+      val other: TypedAST.ActionStatement? = branch.elseStatement()
+      return primitiveReturns(branch.thenStatement()) && (other == null || primitiveReturns(other as TypedAST.ActionStatement))
+    }
+    if stmt is TypedAST.Return {
+      val result: TypedAST.Term? = (stmt as TypedAST.Return).term()
+      if result == null { return false }
+      val term = result as TypedAST.Term
+      if boxed(term) { return true }
+      var value = term
+      while value is TypedAST.AsInstanceOf { value = (value as TypedAST.AsInstanceOf).target() }
+      return primitiveBody(value)
+    }
+    return stmt is TypedAST.ExpressionActionStatement
+  }
+
+  // These methods return precisely the value of their final lambda (#3512, #3570).
+  def primitiveBody(term: TypedAST.Term): Boolean {
+    if term is TypedAST.Call {
+      val call = term as TypedAST.Call
+      return primitiveBody(call.method(), call.parameters())
+    }
+    if term is TypedAST.CallStatic {
+      val call = term as TypedAST.CallStatic
+      return primitiveBody(call.method(), call.parameters())
+    }
+    return false
+  }
+
+  def primitiveBody(method: TypedAST.Method, args: TypedAST.Term[]): Boolean {
+    if args.length == 0 { return false }
+    val owner = asType(method.affiliation()).name()
+    if !(owner == "onion.Concurrent" + "$" + "Lock" && method.name() == "withLock" ||
+         owner == "onion.Timing" && method.name() == "measure") { return false }
+    val last = args[args.length - 1]
+    return last is TypedAST.NewClosure && primitiveReturns((last as TypedAST.NewClosure).block())
+  }
+
+  def assignsNonNull(statement: TypedAST.ActionStatement?, ref: TypedAST.ResultRefLocal): Boolean {
+    if statement == null { return true }
+    val stmt = statement as TypedAST.ActionStatement
+    if stmt is TypedAST.StatementBlock {
+      foreach child in (stmt as TypedAST.StatementBlock).statements() {
+        if !assignsNonNull(child, ref) { return false }
+      }
+      return true
+    }
+    if stmt is TypedAST.IfStatement {
+      val branch = stmt as TypedAST.IfStatement
+      return assignsNonNull(branch.thenStatement(), ref) && assignsNonNull(branch.elseStatement(), ref)
+    }
+    // A synthetic verifier initialization does not contribute a branch value.
+    if stmt is TypedAST.VerifierResultInit { return true }
+    if stmt is TypedAST.ExpressionActionStatement {
+      val expr = (stmt as TypedAST.ExpressionActionStatement).term()
+      if expr is TypedAST.SetLocal {
+        val write = expr as TypedAST.SetLocal
+        if write.index() == ref.index() && write.frame() == ref.frame() { return knownNonNullBoxed(write.value()) }
+      }
+      return true
+    }
+    return stmt is TypedAST.NOP || stmt is TypedAST.Throw ||
+      stmt is TypedAST.Return || stmt is TypedAST.Break || stmt is TypedAST.Continue
+  }
+
+  static def libraryMethod(method: TypedAST.Method): Boolean =
+    !(method is TypedAST.MethodDefinition) && !(method.affiliation() is TypedAST.ClassDefinition) &&
+      asType(method.affiliation()).name().startsWith("onion.")
+
+public:
+  def onionMadeCollection(value: TypedAST.Term?): Boolean {
+    if value == null { return false }
+    val term = value as TypedAST.Term
+    if term is TypedAST.AsInstanceOf { return onionMadeCollection((term as TypedAST.AsInstanceOf).target()) }
+    if term is TypedAST.ListLiteral || term is TypedAST.MapLiteral { return true }
+    if host.isClassType(term.`type`()) && term.`type`().name() == "onion.Range" { return true }
+    if term is TypedAST.RefLocal { return (term as TypedAST.RefLocal).elementsNonNull() }
+    if term is TypedAST.Call { return libraryMethod((term as TypedAST.Call).method()) }
+    if term is TypedAST.CallStatic { return libraryMethod((term as TypedAST.CallStatic).method()) }
+    return false
+  }
+
+  def elementReadReceiver(term: TypedAST.Term): TypedAST.Term? {
+    if term is TypedAST.AsInstanceOf {
+      val target = (term as TypedAST.AsInstanceOf).target()
+      if target is TypedAST.Call && readsElement(target as TypedAST.Call) { return (target as TypedAST.Call).target() }
+    }
+    return null
+  }
+
+  def knownNonNullBoxed(term: TypedAST.Term): Boolean {
+    if term is TypedAST.RefLocal { return (term as TypedAST.RefLocal).knownNonNull() }
+    if term is TypedAST.BinaryTerm { return (term as TypedAST.BinaryTerm).kind().toString() == "ELVIS" }
+    if term is TypedAST.AsInstanceOf {
+      val target = (term as TypedAST.AsInstanceOf).target()
+      if target is TypedAST.RefLocal { return (target as TypedAST.RefLocal).knownNonNull() }
+      if target is TypedAST.Call && nonNullRead(target as TypedAST.Call) { return true }
+      if target is TypedAST.CallStatic && primitiveAggregate(target as TypedAST.CallStatic) { return true }
+      return primitiveBody(target)
+    }
+    if term is TypedAST.Begin {
+      val parts = (term as TypedAST.Begin).terms()
+      if parts.length == 0 { return false }
+      val last = parts[parts.length - 1]
+      if last is TypedAST.ResultRefLocal {
+        return parts.length == 2 && parts[0] is TypedAST.StatementTerm &&
+          assignsNonNull((parts[0] as TypedAST.StatementTerm).statement(), last as TypedAST.ResultRefLocal)
+      }
+      return knownNonNullBoxed(last)
+    }
+    return boxed(term)
+  }
+
+  def processAssignable(node: AST.Node, expected: TypedAST.Type, value: TypedAST.Term?, suppress: Boolean): TypedAST.Term {
+    if value == null { return absent() }
+    val term = targetLiteral(expected, value as TypedAST.Term)
+    val actual = term.`type`()
+    if actual.isBottomType() {
+      // A jump leaves no operand. An erased Future[Nothing] call leaves a reference
+      // that still has to verify when the destination is primitive (#314).
+      if term is TypedAST.StatementTerm { return term }
+      if expected is TypedAST.BasicType && !host.isVoid(expected) && !term.isBasicType() {
+        val primitive = expected as TypedAST.BasicType
+        val cast = new TypedAST.AsInstanceOf(node.location(), term, asType(host.boxedType(primitive)))
+        return host.unboxing(cast, primitive)
+      }
+      return term
+    }
+    if expected == actual { return term }
+    if expected is TypedAST.BasicType && TypingGlue::constantFits(expected as TypedAST.BasicType, term) {
+      return new TypedAST.AsInstanceOf(node.location(), term, expected)
+    }
+    if !expected.isBasicType() && actual.isBasicType() {
+      if host.isVoid(actual) {
+        val items = new Object[1]
+        items[0] = actual
+        host.report(host.IS_NOT_BOXABLE_TYPE(), node, items)
+        return absent()
+      }
+      val wrapped = host.boxForSlot(term, expected)
+      val tp = wrapped.`type`()
+      if tp != asType(host.boxedType(actual as TypedAST.BasicType)) {
+        return new TypedAST.AsInstanceOf(node.location(), wrapped, expected)
+      }
+      if boxFits(expected, tp) {
+        if expected == tp { return wrapped }
+        return new TypedAST.AsInstanceOf(node.location(), wrapped, expected)
+      }
+    }
+    if actual.isNullType() && !expected.isBasicType() && !expected.isNullable() && !expected.isNullType() &&
+       !host.isBareNullableTypeVariable(expected) && !suppress {
+      host.warnNullToNonNullable(node.location(), expected.displayName())
+    }
+    if expected.isBasicType() && !actual.isBasicType() {
+      if actual.isNullType() || host.isVoid(expected) {
+        incompatible(node, expected, actual, null)
+        return absent()
+      }
+      val target = expected as TypedAST.BasicType
+      if host.isAssignable(asType(host.boxedType(target)), actual) {
+        if !knownNonNullBoxed(term) { host.warnPlatformUnboxing(node.location(), actual.displayName(), target.displayName()) }
+        return host.unboxing(term, target)
+      }
+    }
+    if !rules.fitsWithoutConversion(expected, actual, host.table()) {
+      mismatch(node, expected, term)
+      return absent()
+    }
+    return new TypedAST.AsInstanceOf(node.location(), term, expected)
+  }
+
+private:
+  def boxFits(expected: TypedAST.Type, boxedType: TypedAST.Type): Boolean {
+    var target: Object = expected
+    if target is TypedAST.NullableType { target = (target as TypedAST.NullableType).innerType() }
+    val appliedFits = !(target is TypedAST.AppliedClassType) ||
+      host.boxSupertypeAccepts(target as TypedAST.ClassType, (boxedType as Object) as TypedAST.ClassType)
+    if host.containsTypeVariable(expected) {
+      return rules.structurallyAssignable(expected, boxedType, host.table(), false)
+    }
+    return appliedFits && host.isAssignable(expected, boxedType)
+  }
+
+  def incompatible(node: AST.Node, expected: TypedAST.Type, actual: TypedAST.Type, hint: Object?): void {
+    var count = 2
+    if hint != null { count = 3 }
+    val items = new Object[count]
+    items[0] = expected
+    items[1] = actual
+    if hint != null { items[2] = hint }
+    host.report(host.INCOMPATIBLE_TYPE(), node, items)
+  }
+
+  static def result(tp: Object): TypedAST.Type? {
+    if tp is TypedAST.AppliedClassType {
+      val app = tp as TypedAST.AppliedClassType
+      if asType(app.raw()).name() == "onion.Function1" && app.typeArguments().length == 2 {
+        return app.typeArguments()[1]
+      }
+    }
+    return null
+  }
+
+  static def isResult(tp: Object): Boolean =
+    tp is TypedAST.AppliedClassType && asType((tp as TypedAST.AppliedClassType).raw()).name() == "onion.Result"
+
+  def mismatch(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): void {
+    val actual = term.`type`()
+    if actual is TypedAST.NullableType && nonNullArgument(expected) {
+      val inner = (actual as TypedAST.NullableType).innerType()
+      var fits = false
+      if host.containsTypeVariable(expected) { fits = rules.structurallyAssignable(expected, inner, host.table(), false) }
+      else { fits = TypeRelations::isAssignableWithBoxing(expected, inner, host.table(), true) }
+      if fits {
+        val items = new Object[2]
+        items[0] = actual.displayName()
+        items[1] = "assignment"
+        host.report(host.NULLABLE_MEMBER_ACCESS(), node, items)
+        return
+      }
+    }
+    // For the synthetic bind lambda, point at its last expression, with the monad result types.
+    if node is AST.ClosureExpression {
+      val closure = node as AST.ClosureExpression
+      if closure.isDoBind() && closure.body().elements().nonEmpty() {
+        val want = result(expected)
+        val got = result(actual)
+        if want != null && got != null {
+          var hint: Object? = null
+          if isResult(want) && isResult(got) { hint = host.doBindErrorHint() }
+          incompatible(closure.body().elements().last() as AST.Node, want as TypedAST.Type, got as TypedAST.Type, hint)
+          return
+        }
+      }
+    }
+    var hint: Object? = null
+    if expected == host.byteType() && ConstantNarrowing::isHexEndingInB(term) { hint = host.hexDigitBHint() }
+    incompatible(node, expected, actual, hint)
+  }
+}

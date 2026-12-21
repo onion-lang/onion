@@ -20,42 +20,6 @@ object CallableValues {
     chosen.getConstructor(classOf[CallableHost]).newInstance(host).asInstanceOf[CallableValues]
 }
 
-/**
- * The `case 1, 2, 3:` test of a value `select`: each pattern typed and checked against the
- * scrutinee, joined into `x == 1 || x == 2 || ...`. Null when a pattern fails (reported).
- * `OnionPatternEquals.on` implements it.
- */
-trait PatternEquals {
-  def processNodes(nodes: Array[AST.Expression], typeRef: Type, bind: ClosureLocalBinding, context: LocalContext): Term
-}
-
-object PatternEquals {
-  private val chosen: Class[?] = Class.forName("onion.compiler.typing.OnionPatternEquals")
-  def create(host: PatternHost): PatternEquals =
-    chosen.getConstructor(classOf[PatternHost]).newInstance(host).asInstanceOf[PatternEquals]
-}
-
-/**
- * Finding the method a call names, and declaring a parameter.
- * `OnionMethodLookups.on` implements it.
- */
-trait MethodLookups {
-  /** The method; null when there is none (reported). */
-  def findMethod(node: AST.Node, target: ObjectType, name: String, params: Array[Term]): Method
-  /** The one accessible method, or `java.lang.Boolean`: TRUE when none exists (unreported), FALSE when one was reported. */
-  def tryFindMethod(node: AST.Node, target: ObjectType, name: String, params: Array[Term], receiver: Type): AnyRef
-  def types(terms: Array[Term]): Array[Type]
-  def typeNames(types: Array[Type]): Array[String]
-  /** The parameter's type, now in `context`; null when it fails (reported). */
-  def addArgument(arg: AST.Argument, context: LocalContext): Type
-}
-
-object MethodLookups {
-  private val chosen: Class[?] = Class.forName("onion.compiler.typing.OnionMethodLookups")
-  def create(host: LookupHost): MethodLookups =
-    chosen.getConstructor(classOf[LookupHost]).newInstance(host).asInstanceOf[MethodLookups]
-}
-
 /** What `OnionCallableValues` reaches: the call typing, locals and fields, and the typed tree. */
 final class CallableHost(bodyContext: TypingBodyContext, calls: MethodCallTyping) {
   def found(term: Term): AnyRef = MethodFallbackLookup.Found(term)
@@ -90,17 +54,16 @@ final class CallableHost(bodyContext: TypingBodyContext, calls: MethodCallTyping
 /** What `OnionPatternEquals` reaches: typing a pattern, the typed tree's comparisons. */
 final class PatternHost(
   bodyContext: TypingBodyContext,
-  typedNode: (AST.Expression, LocalContext) => Option[Term],
-  createEqualsForRef: (Term, Term) => Term
+  body: TypingBody
 ) {
   /** `node` typed; null when it fails (reported). */
-  def typed(node: AST.Expression, context: LocalContext): Term = typedNode(node, context).orNull
+  def typed(node: AST.Expression, context: LocalContext): Term = body.typed(node, context).orNull
   def report(error: SemanticError, node: AST.Node, items: Array[AnyRef]): Unit = bodyContext.report(error, node, items*)
   def isAssignable(target: Type, source: Type): Boolean = TypeRules.isAssignable(target, source)
   def rootClass: ClassType = bodyContext.rootClass
   def cast(term: Term, to: Type): Term = new AsInstanceOf(term, to)
   def refLocal(binding: ClosureLocalBinding): Term = new RefLocal(binding)
-  def equalsRef(lhs: Term, rhs: Term): Term = createEqualsForRef(lhs, rhs)
+  def equalsRef(lhs: Term, rhs: Term): Term = body.createEqualsForRef(lhs, rhs)
   def equalTo(lhs: Term, rhs: Term): Term = new BinaryTerm(EQUAL, BasicType.BOOLEAN, lhs, rhs)
   def either(lhs: Term, rhs: Term): Term = new BinaryTerm(LOGICAL_OR, BasicType.BOOLEAN, lhs, rhs)
   def INCOMPATIBLE_TYPE: SemanticError = SemanticError.INCOMPATIBLE_TYPE

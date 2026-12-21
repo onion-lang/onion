@@ -3,7 +3,7 @@ package onion.compiler.environment
 import scala.jdk.CollectionConverters.*
 
 import onion.compiler.{TypedAST, Modifier, OnionTypeConversion, MultiTable, OrderedTable, ClassTable}
-import onion.compiler.backend.asm.OnionSignature
+import scala.jdk.CollectionConverters.*
 import org.objectweb.asm.{ClassReader, Opcodes, Type}
 import org.objectweb.asm.tree.{ClassNode, MethodNode, FieldNode}
 
@@ -46,33 +46,21 @@ object AsmRefs {
   }
 
   /**
-   * How the names in an `OnionSignature` attribute resolve for one member: classes through the
-   * compilation's table, type variables through the member's own and its class's parameters.
-   */
-  private def signatureResolver(table: ClassTable, env: Map[String, TypedAST.TypeVariableType]): OnionSignature.Resolver =
-    new OnionSignature.Resolver {
-      def loadClass(name: String): TypedAST.ClassType = table.loadOrNull(name)
-      def typeVariable(name: String): TypedAST.TypeVariableType = env.getOrElse(name, null)
-      def array(component: TypedAST.Type, dimension: Int): TypedAST.Type = table.loadArray(component, dimension)
-      def root: TypedAST.ClassType = table.loadRequired("java.lang.Object")
-    }
-
-  /**
    * A method's or constructor's types as its `OnionSignature` attribute gives them: the source
    * of truth when present and readable. None for a Java class, an older Onion class or an
    * attribute that cannot be used; the member is then read from its descriptor and Signature.
    */
   private def onionTypes(method: MethodNode, table: ClassTable, env: Map[String, TypedAST.TypeVariableType]): Option[(Array[TypedAST.Type], TypedAST.Type)] = {
-    val text = OnionSignature.find(method.attrs)
-    if (text == null) None else OnionSignature.readMethod(text, method.desc, signatureResolver(table, env))
+    val text = ClassReading.inOnion.onionSignature(method.attrs)
+    if (text == null) None else Option(ClassReading.inOnion.onionMethod(text, method.desc, table, env.asJava)).map(ts => (ts.init, ts.last))
   }
 
   /**
    * Re-applies the `T?` an older Onion compilation recorded on a parameter with a marker
-   * annotation (see NullabilityMetadata); a current one writes an `OnionSignature` attribute.
+   * annotation; a current one writes an `OnionSignature` attribute.
    */
   private def markNullable(method: MethodNode, args: Array[TypedAST.Type]): Array[TypedAST.Type] = {
-    val marked = ClassReading.inOnion.markedParameters(method, args.length, onion.compiler.backend.asm.NullabilityMetadata.NullableDescriptor)
+    val marked = ClassReading.inOnion.markedParameters(method, args.length, ClassReading.inOnion.nullableDescriptor)
     if (marked == null) args
     else args.zipWithIndex.map { case (arg, i) => if (marked(i)) TypedAST.NullableType.of(arg) else arg }
   }
@@ -115,7 +103,7 @@ object AsmRefs {
     // The trailing parameters an Onion compilation marked as type-class dictionaries (#2768):
     // each is `Trait[T]?` for one `[T: Trait]` constraint, in declaration order.
     private val dictionaryIndices: Array[Int] = {
-      val marked = ClassReading.inOnion.markedParameters(method, argTypes.length, onion.compiler.backend.asm.NullabilityMetadata.DictionaryDescriptor)
+      val marked = ClassReading.inOnion.markedParameters(method, argTypes.length, ClassReading.inOnion.dictionaryDescriptor)
       if (marked == null) Array() else argTypes.indices.filter(marked(_)).toArray
     }
     override val typeParameters: Array[TypedAST.TypeParameter] = {
@@ -193,8 +181,8 @@ object AsmRefs {
     override val name: String = field.name
     private val mapper = new SignatureTypeMapper(table, classEnv, () => table.loadRequired("java.lang.Object"))
     override val `type`: TypedAST.Type = {
-      val text = OnionSignature.find(field.attrs)
-      val recorded = if (text == null) None else OnionSignature.readField(text, field.desc, signatureResolver(table, classEnv))
+      val text = ClassReading.inOnion.onionSignature(field.attrs)
+      val recorded = if (text == null) None else Option(ClassReading.inOnion.onionField(text, field.desc, table, classEnv.asJava))
       recorded.getOrElse(
         if (field.signature != null) mapper.parseField(field.signature, field.desc)
         else new OnionTypeConversion(table).toOnionType(Type.getType(field.desc)))
@@ -231,7 +219,7 @@ object AsmRefs {
       val n = new ClassNode()
       // The prototype is what makes ASM hand the OnionSignature attributes over (in
       // MethodNode.attrs / FieldNode.attrs) instead of skipping them as unknown.
-      cr.accept(n, OnionSignature.prototypes, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES)
+      cr.accept(n, ClassReading.inOnion.attributePrototypes(), ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES)
       n
     }
 

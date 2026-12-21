@@ -43,17 +43,18 @@ final class BodyHost(bodyContext: TypingBodyContext, body: TypingBody) {
   /** `body` run in a new scope of `context`. */
   def inScope(context: LocalContext, body: java.util.function.Supplier[Term]): Term = context.openScope(body.get())
   def typeBlockExpression(node: AST.BlockExpression, context: LocalContext, expected: Type): Term =
-    body.controlExpressionTyping.typeBlockExpression(node, context, expected).orNull
+    body.controlExpressionTyping.typeBlockExpression(node, context, expected)
   def termToStatement(node: AST.Node, term: Term): ActionStatement = body.controlExpressionTyping.termToStatement(node, term)
   def assignBranch(node: AST.Node, term: Term, resultVar: ClosureLocalBinding, resultType: Type): ActionStatement =
     body.controlExpressionTyping.assignBranch(node, term, resultVar, resultType)
   def statementTerm(statement: ActionStatement, termType: Type, location: Location): Term =
-    body.controlExpressionTyping.statementTerm(statement, termType, location)
+    new StatementTerm(location, statement, termType)
   /** The join of branch types, checked against the expected type; null when there is none (reported). */
   def foldLubAgainst(node: AST.Node, expected: Type, types: Array[Type]): Type = {
     val control = body.controlExpressionTyping
-    control.foldLub(node, types.toSeq).map(control.checkErasedJoinAgainst(expected, _, types.toSeq)).orNull
+    Option(control.foldLub(node, types)).map(control.checkErasedJoinAgainst(expected, _, types)).orNull
   }
+  def bottomType: Type = BottomType.BOTTOM
   def voidType: Type = BasicType.VOID
   def catchCount(node: AST.TryExpression): Int = node.recClauses.length
   def catchArgument(node: AST.TryExpression, i: Int): AST.Argument = node.recClauses(i)._1
@@ -229,10 +230,16 @@ final class BodyHost(bodyContext: TypingBodyContext, body: TypingBody) {
   def joinsStrictly(upper: Type, other: Type): Boolean = TypeCheckingHelpers.joinsStrictly(bodyContext.table, upper, other)
   def boundOf(tp: Type): Type = TypeCheckingHelpers.boundOf(tp)
   def containsTypeVariable(tp: Type): Boolean = TypeCheckingHelpers.containsTypeVariable(tp)
-  def fitsWithoutConversion(expected: Type, actual: Type): Boolean = body.assignability.fitsWithoutConversion(expected, actual)
+  def fitsWithoutConversion(expected: Type, actual: Type): Boolean = AssignabilitySupport.fitsWithoutConversion(expected, actual, table)
   def isAssignable(left: Type, right: Type): Boolean = TypeRules.isAssignable(left, right)
   def isBareNullableTypeVariable(tp: Type): Boolean = TypeRelations.isBareNullableTypeVariable(tp)
   def primitiveOfBoxName(name: String): Type = onion.compiler.toolbox.Boxing.primitiveOfBoxName(name).orNull
+  def doBindErrorHint: AnyRef = SemanticErrorReporter.DoBindErrorTypeHint
+  def hexDigitBHint: AnyRef = SemanticErrorReporter.HexDigitBHint
+  def warnPlatformUnboxing(location: Location, from: String, to: String): Unit =
+    bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
+    bodyContext.warningReporter.platformUnboxing(location, from, to)
+
   def warnNullToNonNullable(location: Location, typeName: String): Unit = {
     bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
     bodyContext.warningReporter.nullToNonNullable(location, typeName)

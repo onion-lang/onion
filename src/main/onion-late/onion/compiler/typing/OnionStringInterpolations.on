@@ -14,11 +14,8 @@ import {
  *   null part       appended as an Object, so it renders "null", not append(char[])
  *   hidden append   a part whose best `append` the program may not call goes as an Object (#2816)
  *   no append       a part with none is appended through its own `toString()`
- *
- * It answers as `StringInterpolationTyping` does, the Scala code that stays as the stand-in
- * for a compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
  */
-final class OnionStringInterpolations conforms StringInterpolations {
+final class OnionStringInterpolations {
   val host: BodyHost
   // `append` depends only on the part's type: kept per type for the pass.
   val appendMemo: HashMap[TypedAST.Type, TypedAST.Method[]]

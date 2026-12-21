@@ -1,0 +1,54 @@
+import { regression.ShellSuite }
+
+/** Two error types in one `do[Result]` block (#2670): the error names the monad values and the
+ *  clause that returned the odd one, not the `Function1` the desugaring built. */
+class DoBindErrorTypeSpec extends ShellSuite {
+  def errors(src: String): List[onion.compiler.CompileError] = errors(src, "test.on", 10)
+  val src: String = """def p(s: String): Result[Int, String] = Result::ok(1)
+""" + """def q(s: Int): Result[Int, Int] = Result::err(3)
+""" + """val r = do[Result] {
+  a <- p("x")
+  b <- q(a)
+  yield a + b
+}
+"""
+
+public:
+  def this {
+    // a do[Result] block with two error types
+    test("names the Result types, not Function1") {
+      val es = errors(src)
+      assert(es.size == 1, joinedMessages(es, "\n"))
+      assert(es.head.errorCodeOrNull() == "E0000")
+      assert(!es.head.message.contains("Function1"), es.head.message)
+      assert(es.head.message.contains("Result"), es.head.message)
+    }
+
+    test("points at the clause that returned the other error type") {
+      val es = errors(src)
+      assert(es.head.location()!!.line == 5, es.head.location()!!.toString)
+    }
+
+    // the .mapError hint (#3212)
+    test("is absent in a do[Option] block with a Result bind") {
+      val es = errors("""def p(s: String): Option[Int] = Option::some(1)
+""" + """def q(s: Int): Result[Int, String] = Result::ok(2)
+""" + """val r = do[Option] {
+  a <- p("x")
+  b <- q(a)
+  yield a + b
+}
+""")
+      assert(es.size == 1, joinedMessages(es, "\n"))
+      assert(!es.head.message.contains("mapError"), es.head.message)
+    }
+
+    test("stays in a do[Result] block, without made-up names") {
+      val es = errors(src)
+      assert(es.head.message.contains("mapError"), es.head.message)
+      assert(!es.head.message.contains("q(a)"), es.head.message)
+    }
+  }
+}
+
+new DoBindErrorTypeSpec().run()

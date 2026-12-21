@@ -1,6 +1,8 @@
 module regression
 
 import {
+  java.io.ByteArrayOutputStream
+  java.io.PrintStream
   onion.tools.OnionShell
   onion.tools.ShellOutcome
 }
@@ -17,6 +19,35 @@ public:
 
   def runScript(script: String, file: String, args: String[]): ShellOutcome =
     shell.run(script, file, args)
+
+  def runReadingProperty(key: String, script: String): String {
+    val previous = System::clearProperty(key)
+    try {
+      runScript(script, "None")
+      return System::getProperty(key)
+    } finally {
+      if previous == null { System::clearProperty(key) }
+      else { System::setProperty(key, previous) }
+    }
+  }
+
+  def captureScript(script: String, file: String, args: List[String]): CapturedScript {
+    val bytes = new ByteArrayOutputStream()
+    val stream = new PrintStream(bytes, true, "UTF-8")
+    val stdout = System::out
+    val stderr = System::err
+    try {
+      System::setOut(stream)
+      System::setErr(stream)
+      val result = runScript(script, file, args.toArray(new String[0]))
+      stream.flush()
+      return new CapturedScript(result, bytes.toString("UTF-8"))
+    } finally {
+      System::setOut(stdout)
+      System::setErr(stderr)
+      stream.close()
+    }
+  }
 
   def successText(result: ShellOutcome): String {
     assert(result.succeeded(), "Shell failed with code " + result.code())
@@ -36,3 +67,5 @@ public:
 
   def compiles(script: String, file: String): Boolean = shell.compiles(script, file)
 }
+
+record CapturedScript(result: ShellOutcome, output: String)

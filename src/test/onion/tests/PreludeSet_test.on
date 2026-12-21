@@ -1,0 +1,192 @@
+import {
+  onion.compiler.exceptions.ScriptException
+  onion.tools.ShellOutcome
+  regression.ReferenceSuite
+}
+
+class PreludeSetSpec extends ReferenceSuite {
+  val Container: String = "onion.prelude.Extension$Set_T"
+  val Setup: String = """    val a: Set[Int] = new LinkedHashSet[Int]([1, 2, 3, 4])
+    val b: Set[Int] = new LinkedHashSet[Int]([3, 4, 5, 6])
+"""
+
+  def errorCodes(code: String): List[String] = errorCodes(code, "Test.on", 10)
+  def eval(body: String): ShellOutcome = runScript(program(body), "PreludeSet.on")
+
+  def program(body: String): String = """class Main {
+public:
+  static def main(args: String[]): String {
+#{Setup}
+#{body}
+  }
+}"""
+
+  def rejectsAdd(expr: String): String = rejectsAdd(expr, "99")
+  def rejectsAdd(expr: String, element: String): String = """    try {
+      #{expr}.add(#{element})
+      return "mutable"
+    } catch e: UnsupportedOperationException {
+      return "unmodifiable"
+    }"""
+
+public:
+  def this {
+    test("union: every element of either set, the receiver's first") {
+      assertSuccess("[1, 2, 3, 4, 5, 6]", eval("return \"\" + a.union(b)"))
+    }
+
+    test("union returns an unmodifiable set") {
+      assertSuccess("unmodifiable", eval(rejectsAdd("a.union(b)")))
+    }
+
+    test("intersection: the elements in both, unmodifiable") {
+      assertSuccess("[3, 4]", eval("return \"\" + a.intersection(b)"))
+      assertSuccess("unmodifiable", eval(rejectsAdd("a.intersection(b)")))
+    }
+
+    test("difference: the receiver's elements that are not in the argument, unmodifiable") {
+      assertSuccess("[1, 2]", eval("return \"\" + a.difference(b)"))
+      assertSuccess("unmodifiable", eval(rejectsAdd("a.difference(b)")))
+    }
+
+    test("symmetricDifference: the elements in exactly one set, in a mutable set") {
+      assertSuccess("[1, 2, 5, 6]", eval("return \"\" + a.symmetricDifference(b)"))
+      assertSuccess("mutable", eval(rejectsAdd("a.symmetricDifference(b)")))
+    }
+
+    test("isSubsetOf") {
+      assertSuccess("true false true", eval("""    val empty: Set[Int] = new HashSet[Int]()
+    return "" + [1, 2].toSet.isSubsetOf(a) + " " + a.isSubsetOf(b) + " " + empty.isSubsetOf(a)"""))
+    }
+
+    test("isSupersetOf") {
+      assertSuccess("true false true", eval("""    val empty: Set[Int] = new HashSet[Int]()
+    return "" + a.isSupersetOf([2, 3].toSet) + " " + a.isSupersetOf(b) + " " + a.isSupersetOf(empty)"""))
+    }
+
+    test("isDisjoint") {
+      assertSuccess("true false true", eval("""    val empty: Set[Int] = new HashSet[Int]()
+    return "" + a.isDisjoint([9, 10].toSet) + " " + a.isDisjoint(b) + " " + a.isDisjoint(empty)"""))
+    }
+
+    test("toList: an unmodifiable list in iteration order, typed by the element type") {
+      assertSuccess("[1, 2, 3, 4]5", eval("""    val xs: List[Int] = a.toList
+    return "" + xs + (xs[3] + 1)"""))
+      assertSuccess("unmodifiable", eval(rejectsAdd("a.toList()")))
+    }
+
+    test("map: the distinct results in first-seen order, in a mutable LinkedHashSet") {
+      assertSuccess("[10, 20, 30, 40][1, 0]java.util.LinkedHashSet", eval("""    val halves: Set[Int] = a.map { x -> x % 2 }
+    return "" + a.map((x: Int) -> x * 10) + halves + halves.getClass().getName()"""))
+    }
+
+    test("map changes the element type") {
+      assertSuccess("N1N2N3N4", eval("""    val names: Set[String] = a.map { x -> "n" + x }
+    var out = ""
+    foreach n in names { out = out + n.toUpperCase() }
+    return out"""))
+    }
+
+    test("filter: the accepted elements, in a mutable LinkedHashSet") {
+      assertSuccess("[3, 4]java.util.LinkedHashSet", eval("""    val big: Set[Int] = a.filter { x -> x > 2 }
+    return "" + big + big.getClass().getName()"""))
+    }
+
+    test("filter and map chain") {
+      assertSuccess("[4, 6, 8]", eval("return \"\" + a.filter { x -> x > 1 }.map { x -> x * 2 }"))
+    }
+
+    test("count") {
+      assertSuccess("2", eval("return \"\" + a.count { x -> x % 2 == 0 }"))
+    }
+
+    test("any") {
+      assertSuccess("true false", eval("return \"\" + a.any { x -> x > 3 } + \" \" + a.any { x -> x > 4 }"))
+    }
+
+    test("all, which is true for an empty set") {
+      assertSuccess("true false true", eval("""    val empty: Set[Int] = new HashSet[Int]()
+    return "" + a.all { x -> x > 0 } + " " + a.all { x -> x > 1 } + " " + empty.all { x -> false }"""))
+    }
+
+    test("find: the first accepted element, or null") {
+      assertSuccess("3 null", eval("return \"\" + a.find { x -> x > 2 } + \" \" + a.find { x -> x > 9 }"))
+    }
+
+    test("find: the result is nullable, so using it unchecked is E0070 (#3353)") {
+      val codes = errorCodes("""val names: Set[String] = new java.util.HashSet[String](["ann", "bob"])
+val f = names.find { n -> n.startsWith("z") }
+println(f.length())""")
+      assert(codes.contains("E0070"))
+    }
+
+    test("find: a nullable result still works with ?:") {
+      assertSuccess("bob none", eval("""    val names: Set[String] = new LinkedHashSet[String](["ann", "bob"])
+    return (names.find { n -> n.startsWith("b") } ?: "none") + " " + (names.find { n -> n.startsWith("z") } ?: "none")"""))
+    }
+
+    test("containsAll is java.util.Set's") {
+      assertSuccess("true false", eval("return \"\" + a.containsAll([2, 3].toSet) + \" \" + a.containsAll(b)"))
+    }
+
+    test("forEach is java.lang.Iterable's") {
+      assertSuccess("10", eval("""    var total = 0
+    a.forEach((x: Int) -> { total = total + x })
+    return "" + total"""))
+    }
+
+    test("throws NullPointerException instead of reading as an empty set") {
+      val thrown = intercept(ScriptException::class) { runScript("""class Main {
+public:
+  static def main(args: String[]): String {
+    val sets: HashMap[String, Set[Int]] = new HashMap[String, Set[Int]]
+    val a: Set[Int] = sets.get("missing") as Set[Int]
+    return "" + a.filter { x -> x > 1 }
+  }
+}""", "PreludeSetNull.on") }
+      assert(thrown.getCause() is NullPointerException)
+    }
+
+    test("is gone: a Sets:: call does not compile") {
+      val codes = errorCodes("""class Main {
+public:
+  static def main(args: String[]): Int = onion.Sets::of(1, 2).size()
+}""")
+      assert(!codes.isEmpty(), "onion.Sets::of still compiles")
+      assert(this.getClass().getClassLoader().getResource("onion/Sets.class") == null, "onion.Sets is still on the classpath")
+    }
+
+    test("has replacements for its three factories") {
+      assertSuccess("[1, 2, 3] 0 [1, 2, 3]", eval("""    val made: Set[Int] = new TreeSet[Int](Set::of(3, 1, 2))
+    val fresh: Set[Int] = new HashSet[Int]()
+    return "" + made + " " + fresh.size + " " + [1, 1, 2, 3].toSet"""))
+    }
+
+    test("shadows the prelude's method of the same name") {
+      val result = runScript("""extension[T] Set[T] {
+  def union(other: Set[T]): Set[T] = other
+}
+class Main {
+public:
+  static def main(args: String[]): String = "" + [1].toSet.union([2].toSet)
+}""", "PreludeSetShadow.on")
+      assertSuccess("[2]", result)
+    }
+
+    test("finds the prelude's Set methods by reflection") {
+      assert(methodNames(Container).contains("union") && methodNames(Container).contains("find"))
+    }
+
+    test("docs/reference/stdlib.md documents the Set methods") {
+      val doc = section(read("docs/reference/stdlib.md"), "## Set Methods")
+      checkExamples(doc, "a", Container, ["containsAll", "forEach"])
+    }
+
+    test("docs/ja/reference/stdlib.md documents the Set methods") {
+      val doc = section(read("docs/ja/reference/stdlib.md"), "## Set のメソッド")
+      checkExamples(doc, "a", Container, ["containsAll", "forEach"])
+    }
+  }
+}
+
+new PreludeSetSpec().run()

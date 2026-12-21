@@ -44,6 +44,12 @@ public:
     return codes
   }
 
+  def joinedMessages(problems: List[CompileError], separator: String): String {
+    val lines = new ArrayList[String]()
+    foreach problem in problems { lines.add(problem.message()) }
+    return String::join(separator, lines)
+  }
+
   def firstMessage(problems: List[CompileError], code: String): String {
     foreach error in problems { if error.errorCodeOrNull() == code { return error.message() } }
     throw new AssertionError("Missing diagnostic " + code)

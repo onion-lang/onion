@@ -1,0 +1,63 @@
+import { regression.ShellSuite }
+
+/** A reference-type test on a primitive value tests the boxed value (#2726); it used to be a VerifyError. */
+class PrimitiveTypeTestSpec extends ShellSuite {
+  def run(body: String): onion.tools.ShellOutcome =
+    runScript("""
+import { java.lang.Long as JLong; }
+record Wrap(v: Int)
+record P(n: Long, s: String)
+record Box(w: Wrap)
+class T {
+public:
+  static def main(args: String[]): String {
+#{body}
+  }
+}
+""", "None")
+
+public:
+  def this {
+    // is on a primitive operand
+    test("tests the boxed value") {
+      assertSuccess("truefalse", run("""val x: Long = 5L
+ return "" + (x is JLong) + (x is String)"""))
+    }
+
+    // a type pattern on a primitive scrutinee
+    test("matches the boxed value and binds it") {
+      assertSuccess("boxed 5", run("""val x: Long = 5L
+ return select x { case n is JLong: "boxed " + n; else: "other" }"""))
+    }
+
+    test("does not match an unrelated reference type") {
+      assertSuccess("other", run("""val i: Int = 5
+ return select i { case s is String: "str"; else: "other" }"""))
+    }
+
+    // a type pattern nested in a record pattern, on a primitive component
+    test("matches the boxed component and binds it") {
+      assertSuccess("obj 5", run("""val w = new Wrap(5)
+ return select w { case Wrap(n is Object): "obj " + n; else: "other" }"""))
+    }
+
+    test("a type pattern nested in a record pattern, on a primitive component / does not match an unrelated reference type") {
+      assertSuccess("other", run("""val w = new Wrap(5)
+ return select w { case Wrap(s is String): "str " + s; else: "other" }"""))
+    }
+
+    test("binds the wrapper type next to another component") {
+      assertSuccess("8x", run("""val p = new P(7L, "x")
+ return select p { case P(n is JLong, s): "" + (n.longValue() + 1L) + s; else: "other" }"""))
+    }
+
+    test("works two levels deep, and a record pattern on a primitive is a plain non-match") {
+      assertSuccess("num 3", run("""val b = new Box(new Wrap(3))
+ return select b { case Box(Wrap(n is Number)): "num " + n; else: "other" }"""))
+      assertSuccess("other", run("""val w = new Wrap(5)
+ return select w { case Wrap(Wrap(n)): "wrap"; else: "other" }"""))
+    }
+  }
+}
+
+new PrimitiveTypeTestSpec().run()

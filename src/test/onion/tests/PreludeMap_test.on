@@ -1,0 +1,268 @@
+import {
+  onion.compiler.exceptions.ScriptException
+  onion.tools.ShellOutcome
+  regression.ReferenceSuite
+}
+
+class PreludeMapSpec extends ReferenceSuite {
+  val MapContainer: String = "onion.prelude.Extension$Map_K_V"
+  val ListContainer: String = "onion.prelude.Extension$List_T"
+  val Setup: String = """    val m: Map[String, Int] = ["b": 2, "a": 1, "c": 3]
+    val n: Map[String, Int] = ["c": 30, "d": 4]
+    val xs: List[String] = ["apple", "bob", "avocado", "cat", "bear"]
+"""
+
+  def errorCodes(code: String): List[String] = errorCodes(code, "Test.on", 10)
+  def eval(body: String): ShellOutcome = runScript(program(body), "PreludeMap.on")
+
+  def program(body: String): String = """class Main {
+public:
+  static def main(args: String[]): String {
+#{Setup}
+#{body}
+  }
+}"""
+
+  def mutability(statement: String): String = """    try {
+      #{statement}
+      return "mutable"
+    } catch e: UnsupportedOperationException {
+      return "unmodifiable"
+    }"""
+
+  def framesWhenLambdaThrows(call: String): List[String] {
+    val thrown = intercept(ScriptException::class) { eval("    return \"\" + " + call) }
+    val frames = new java.util.ArrayList[String]()
+    foreach frame in thrown.getCause().getStackTrace() {
+      frames.add(frame.getClassName() + "#" + frame.getMethodName())
+    }
+    return frames
+  }
+
+  def checkFrames(frames: List[String], expected: String): void {
+    assert(frames.contains(expected), frames.toString())
+    foreach frame in frames { assert(!frame.startsWith("onion.Colls#"), frames.toString()) }
+  }
+
+public:
+  def this {
+    test("getOrElse: the value, or the supplier's result when the key is absent") {
+      assertSuccess("1 7", eval("return \"\" + m.getOrElse(\"a\") { 7 } + \" \" + m.getOrElse(\"z\") { 7 }"))
+    }
+
+    test("getOrElse calls the supplier only when the key is absent") {
+      assertSuccess("1 calls=0", eval("""    var calls = 0
+    val v = m.getOrElse("a", () -> { calls = calls + 1; return -1 })
+    return "" + v + " calls=" + calls"""))
+    }
+
+    test("getOrElse returns a present key's null value, not the supplier's") {
+      assertSuccess("null", eval("""    val h: Map[String, String] = new HashMap[String, String]()
+    h.put("k", null)
+    return "" + h.getOrElse("k") { "fallback" }"""))
+    }
+
+    test("keys: an unmodifiable list in iteration order") {
+      assertSuccess("[b, a, c]B", eval("""    val ks: List[String] = m.keys()
+    return "" + ks + ks[0].toUpperCase()"""))
+      assertSuccess("unmodifiable", eval(mutability("m.keys().add(\"z\")")))
+    }
+
+    test("keys is a snapshot: a later put does not show") {
+      assertSuccess("[b, a, c]", eval("""    val ks = m.keys()
+    m["z"] = 26
+    return "" + ks"""))
+    }
+
+    test("count, anyEntry and allEntries take a key and a value") {
+      assertSuccess("2 true false true", eval("""    val empty: Map[String, Int] = [:]
+    return "" + m.count { k, v -> v > 1 } + " " + m.anyEntry { k, v -> k == "c" && v > 2 } + " " +
+      m.allEntries { k, v -> v > 2 } + " " + empty.allEntries { k, v -> false }"""))
+    }
+
+    test("filter, filterKeys and filterValues keep the map's order, in a mutable LinkedHashMap") {
+      assertSuccess("{b=2, c=3}{b=2, c=3}{b=2, c=3}java.util.LinkedHashMap", eval("""    val f: Map[String, Int] = m.filter { k, v -> v > 1 }
+    return "" + f + m.filterKeys { k -> k != "a" } + m.filterValues { v -> v > 1 } + f.getClass().getName()"""))
+      assertSuccess("mutable", eval(mutability("m.filter { k, v -> v > 1 }.put(\"z\", 0)")))
+      assertSuccess("mutable", eval(mutability("m.filterKeys { k -> k != \"a\" }.put(\"z\", 0)")))
+      assertSuccess("mutable", eval(mutability("m.filterValues { v -> v > 1 }.put(\"z\", 0)")))
+    }
+
+    test("mapValues: the same keys in the same order, unmodifiable") {
+      assertSuccess("{b=4, a=2, c=6}", eval("return \"\" + m.mapValues { v -> v * 2 }"))
+      assertSuccess("unmodifiable", eval(mutability("m.mapValues((v: Int) -> v * 2).put(\"z\", 0)")))
+    }
+
+    test("mapValues changes the value type") {
+      assertSuccess("N2", eval("""    val names: Map[String, String] = m.mapValues { v -> "n" + v }
+    return names["b"].toUpperCase()"""))
+    }
+
+    test("mapValues is the prelude's method, not onion.Colls's") {
+      val frames = framesWhenLambdaThrows("m.mapValues { v -> v / 0 }")
+      checkFrames(frames, MapContainer + "#mapValues")
+    }
+
+    test("mapKeys: mutable; the later entry wins when two keys become equal") {
+      assertSuccess("{b!=2, a!=1, c!=3}{x=3}", eval("return \"\" + m.mapKeys { k -> k + \"!\" } + m.mapKeys { k -> \"x\" }"))
+      assertSuccess("mutable", eval(mutability("m.mapKeys { k -> k + \"!\" }.put(\"z\", 0)")))
+    }
+
+    test("invert: keys and values swapped, typed by the value type; the later entry wins") {
+      assertSuccess("{2=b, 1=a, 3=c}a{1=y}", eval("""    val inv: Map[Int, String] = m.invert()
+    val same: Map[String, Int] = ["x": 1, "y": 1]
+    return "" + inv + inv[1] + same.invert()"""))
+      assertSuccess("mutable", eval(mutability("m.invert().put(9, \"z\")")))
+    }
+
+    test("map and toList(f): one value per entry, in a mutable list") {
+      assertSuccess("[b=2, a=1, c=3][b=2, a=1, c=3]", eval("return \"\" + m.map { k, v -> k + \"=\" + v } + m.toList { k, v -> k + \"=\" + v }"))
+      assertSuccess("mutable", eval(mutability("m.map { k, v -> k }.add(\"z\")")))
+      assertSuccess("mutable", eval(mutability("m.toList((k: String, v: Int) -> k).add(\"z\")")))
+    }
+
+    test("map infers the element type for further List calls") {
+      assertSuccess("60", eval("return \"\" + m.map { k, v -> v * 10 }.sum()"))
+    }
+
+    test("map with a one-parameter lambda does not compile") {
+      val codes = errorCodes(program("    return \"\" + m.map { e -> e }"))
+      assert(!codes.isEmpty())
+    }
+
+    test("toList() without a function is still the list of entries") {
+      assertSuccess("[b=2, a=1, c=3]b", eval("""    val es: List[Map.Entry[String, Int]] = m.toList
+    return "" + es + es[0].getKey()"""))
+    }
+
+    test("update: a mutable copy with one value replaced; unchanged when the key is absent") {
+      assertSuccess("{b=2, a=101, c=3}{b=2, a=1, c=3}{b=2, a=1, c=3}", eval("return \"\" + m.update(\"a\") { v -> v + 100 } + m.update(\"zz\") { v -> v + 100 } + m"))
+      assertSuccess("mutable", eval(mutability("m.update(\"a\", (v: Int) -> v + 1).put(\"z\", 0)")))
+    }
+
+    test("merge: the argument's value wins; the receiver's order first") {
+      assertSuccess("{b=2, a=1, c=30, d=4}{b=2, a=1, c=3}", eval("return \"\" + m.merge(n) + m"))
+      assertSuccess("mutable", eval(mutability("m.merge(n).put(\"z\", 0)")))
+    }
+
+    test("mergeWith: a key in both gets combine(receiver's, argument's)") {
+      assertSuccess("{b=2, a=1, c=-27, d=4}", eval("return \"\" + m.mergeWith(n) { x, y -> x - y }"))
+      assertSuccess("mutable", eval(mutability("m.mergeWith(n, (x: Int, y: Int) -> x + y).put(\"z\", 0)")))
+    }
+
+    test("filter and mapValues chain") {
+      assertSuccess("{b=20, c=30}", eval("return \"\" + m.filter((k: String, v: Int) -> v > 1).mapValues((v: Int) -> v * 10)"))
+    }
+
+    test("groupBy: keys in first-seen order, elements in list order") {
+      assertSuccess("{a=[apple, avocado], b=[bob, bear], c=[cat]}AVOCADO", eval("""    val g: Map[String, List[String]] = xs.groupBy { w -> w.substring(0, 1) }
+    return "" + g + g["a"][1].toUpperCase()"""))
+    }
+
+    test("groupBy returns an unmodifiable map of unmodifiable lists") {
+      assertSuccess("unmodifiable", eval(mutability("xs.groupBy { w -> w.length() }.put(9, [\"z\"])")))
+      assertSuccess("unmodifiable", eval(mutability("xs.groupBy { w -> w.length() }[3].add(\"z\")")))
+    }
+
+    test("groupBy is the prelude's method, not onion.Colls's") {
+      val frames = framesWhenLambdaThrows("xs.groupBy { w -> w.length() / 0 }")
+      checkFrames(frames, ListContainer + "#groupBy")
+    }
+
+    test("countBy: a mutable frequency map in first-seen order") {
+      assertSuccess("{a=2, b=2, c=1}3", eval("""    val c: Map[String, Int] = xs.countBy { w -> w.substring(0, 1) }
+    return "" + c + (c["a"] + 1)"""))
+      assertSuccess("mutable", eval(mutability("xs.countBy { w -> w }.put(\"z\", 0)")))
+    }
+
+    test("groupBy and countBy work on an array") {
+      assertSuccess("{3=[the, fox, the]}{the=2, fox=1}", eval("""    val words = Strings::split("the fox the", " ")
+    return "" + words.groupBy { w -> w.length() } + words.countBy { w -> w }"""))
+    }
+
+    test("getOrDefault is java.util.Map's") {
+      assertSuccess("1 9", eval("return \"\" + m.getOrDefault(\"a\", 9) + \" \" + m.getOrDefault(\"z\", 9)"))
+    }
+
+    test("values is java.util.Map's: a live view, not a snapshot") {
+      assertSuccess("[2, 1, 3, 26]", eval("""    val vs = m.values()
+    m["z"] = 26
+    return "" + vs"""))
+    }
+
+    test("forEach is java.util.Map's") {
+      assertSuccess("6", eval("""    var total = 0
+    m.forEach((k: String, v: Int) -> { total = total + v })
+    return "" + total"""))
+    }
+
+    test("a three-argument merge is still java.util.Map's") {
+      assertSuccess("11", eval("""    val h: Map[String, Int] = new HashMap[String, Int]()
+    h.put("a", 1)
+    h.merge("a", 10, (x: Int, y: Int) -> x + y)
+    return "" + h["a"]"""))
+    }
+
+    test("throws NullPointerException instead of reading as an empty map") {
+      val thrown = intercept(ScriptException::class) { runScript("""class Main {
+public:
+  static def main(args: String[]): String {
+    val maps: HashMap[String, Map[String, Int]] = new HashMap[String, Map[String, Int]]
+    val m: Map[String, Int] = maps.get("missing") as Map[String, Int]
+    return "" + m.filter { k, v -> v > 1 }
+  }
+}""", "PreludeMapNull.on") }
+      assert(thrown.getCause() is NullPointerException)
+    }
+
+    test("is gone: a Maps:: call does not compile") {
+      val codes = errorCodes("""class Main {
+public:
+  static def main(args: String[]): Int = onion.Maps::keys(["a": 1]).size()
+}""")
+      assert(!codes.isEmpty(), "onion.Maps::keys still compiles")
+      assert(this.getClass().getClassLoader().getResource("onion/Maps.class") == null, "onion.Maps is still on the classpath")
+    }
+
+    test("has a replacement for newMap: an empty map literal with a declared type") {
+      assertSuccess("{k=1}java.util.LinkedHashMap", eval("""    val fresh: Map[String, Int] = [:]
+    fresh["k"] = 1
+    return "" + fresh + fresh.getClass().getName()"""))
+    }
+
+    test("shadows the prelude's method of the same name") {
+      val result = runScript("""extension[K, V] Map[K, V] {
+  def keys(): List[K] = []
+}
+extension[T] List[T] {
+  def countBy[K](keyOf: T -> K): Int = this.size
+}
+class Main {
+public:
+  static def main(args: String[]): String = "" + ["a": 1].keys() + [1, 2].countBy { x -> x }
+}""", "PreludeMapShadow.on")
+      assertSuccess("[]2", result)
+    }
+
+    test("finds the prelude's Map and List methods by reflection") {
+      assert(methodNames(MapContainer).contains("mergeWith") && methodNames(MapContainer).contains("toList"))
+      checkMethods(ListContainer, ["groupBy", "countBy"])
+    }
+
+    test("docs/reference/stdlib.md documents the Map methods") {
+      val doc = section(read("docs/reference/stdlib.md"), "## Map Methods")
+      checkExamples(doc, "m", MapContainer, ["getOrDefault", "values", "forEach"])
+      checkExamples(doc, "xs", ListContainer, [])
+      assert(!doc.contains("Maps::"))
+    }
+
+    test("docs/ja/reference/stdlib.md documents the Map methods") {
+      val doc = section(read("docs/ja/reference/stdlib.md"), "## Map のメソッド")
+      checkExamples(doc, "m", MapContainer, ["getOrDefault", "values", "forEach"])
+      checkExamples(doc, "xs", ListContainer, [])
+      assert(!doc.contains("Maps::"))
+    }
+  }
+}
+
+new PreludeMapSpec().run()

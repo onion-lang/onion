@@ -1,0 +1,26 @@
+import { regression.ShellSuite }
+
+class NestedRecordDestructuringSpec extends ShellSuite {
+  def run(source: String, file: String): onion.tools.ShellOutcome = runScript(source, file)
+
+public:
+  def this {
+    // a destructuring pattern over a nested record
+    test("binds the components inside the host and with a dotted name outside it") {
+      val result = run("\nclass Parser {\npublic:\n  record Tok(kind: String, n: Int)\n  def value(o: Object): Int = select o {\n    case Tok(k, n): n + k.length()\n    else: -1\n  }\n}\nclass Test1 {\npublic:\n  static def main(args: String[]): Int {\n    val t = new Parser.Tok(\"num\", 40)\n    val outside = select (t as Object) {\n      case Parser.Tok(k, n): n\n      else: -1\n    }\n    return new Parser().value(t) + outside\n  }\n}\n        ", "NestedRecordDestructuring.on")
+      assertSuccess(83, result)
+    }
+
+    test("works for a nested sealed interface's records and a nested case enum") {
+      val result = run("\nclass Geo {\npublic:\n  sealed interface Shape {\n    record Sq(side: Int) conforms Shape\n    record Rect(w: Int, h: Int) conforms Shape\n    def area(): Int = select this {\n      case Sq(a): a * a\n      case Rect(w, h): w * h\n    }\n  }\n  enum Mark { case Pin(x: Int); case Dot }\n  static def area(s: Shape): Int = select s {\n    case Geo.Shape.Sq(a): a * a\n    case Geo.Shape.Rect(w, h): w * h\n  }\n  static def x(m: Mark): Int = select m {\n    case Pin(x): x\n    case d is Dot: 0\n  }\n}\nclass Test1 {\npublic:\n  static def main(args: String[]): Int {\n    return new Geo.Shape.Sq(1).area() + Geo::area(new Geo.Shape.Sq(3)) + Geo::area(new Geo.Shape.Rect(2, 5)) + Geo::x(new Geo.Pin(7))\n  }\n}\n        ", "NestedRecordDestructuringSealed.on")
+      assertSuccess(27, result)
+    }
+
+    test("prefers a nested record over a top-level record of the same name") {
+      val result = run("\nrecord P(a: String, b: String)\nclass H {\npublic:\n  record P(a: Int, b: Int, c: Int)\n  static def f(o: Object): Int = select o { case P(a, b, c): a + b + c; else: -1 }\n  static def g(): Object = new P(1, 2, 3)\n}\nclass Test2 {\npublic:\n  static def main(args: String[]): Int = H::f(H::g())\n}\n        ", "NestedRecordShadowing.on")
+      assertSuccess(6, result)
+    }
+  }
+}
+
+new NestedRecordDestructuringSpec().run()

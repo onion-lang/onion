@@ -1,0 +1,140 @@
+import { regression.ShellSuite }
+
+/**
+ * Type classes: a constrained generic `def sum[T: Numeric](xs: List[T]): T` works
+ * polymorphically -- the dictionary for T is resolved from the instance and passed
+ * at each call site. Ground (concrete) call types, including boxed and primitive
+ * numerics that unify (Int == Integer).
+ */
+class TypeClassDictionaryPassingSpec extends ShellSuite {
+  val prelude: String = """trait Numeric[T] { def zero(): T
+ def one(): T
+ def plus(a: T, b: T): T
+ def times(a: T, b: T): T }
+""" + """instance Numeric[Integer] { def zero(): Integer = 0
+ def one(): Integer = 1
+ def plus(a: Integer, b: Integer): Integer = a + b
+ def times(a: Integer, b: Integer): Integer = a * b }
+""" + """instance Numeric[Long] { def zero(): Long = 0L
+ def one(): Long = 1L
+ def plus(a: Long, b: Long): Long = a + b
+ def times(a: Long, b: Long): Long = a * b }
+""" + """instance Numeric[Double] { def zero(): Double = 0.0
+ def one(): Double = 1.0
+ def plus(a: Double, b: Double): Double = a + b
+ def times(a: Double, b: Double): Double = a * b }
+""" + """def sum[T: Numeric](xs: List[T]): T { var acc: T = Numeric[T]::zero()
+ foreach x: T in xs { acc = Numeric[T]::plus(acc, x) }
+ return acc }
+""" + """def product[T: Numeric](xs: List[T]): T { var acc: T = Numeric[T]::one()
+ foreach x: T in xs { acc = Numeric[T]::times(acc, x) }
+ return acc }
+"""
+
+public:
+  def this {
+    // dictionary passing for a constrained generic
+    test("sums an Integer list") {
+      assertSuccess(6, runScript(prelude + "def main(args: String[]): Int { return sum([1,2,3]) }", "None"))
+    }
+
+    test("sums a Long list") {
+      assertSuccess(60L, runScript(prelude + "def main(args: String[]): Long { return sum([10L,20L,30L]) }", "None"))
+    }
+
+    test("sums a Double list") {
+      assertSuccess(7.0, runScript(prelude + "def main(args: String[]): Double { return sum([1.5,2.5,3.0]) }", "None"))
+    }
+
+    test("multiplies an Integer list") {
+      assertSuccess(24, runScript(prelude + "def main(args: String[]): Int { return product([1,2,3,4]) }", "None"))
+    }
+
+    test("leaves an unconstrained generic untouched") {
+      assertSuccess(42, runScript(prelude + """def id[T](x: T): T = x
+def main(args: String[]): Int { return id(42) }""", "None"))
+    }
+
+    test("forwards a dictionary through a constrained caller") {
+      assertSuccess(12, runScript(prelude + """def sumTwice[T: Numeric](xs: List[T]): T { return Numeric[T]::plus(sum(xs), sum(xs)) }
+def main(args: String[]): Int { return sumTwice([1,2,3]) }""", "None"))
+    }
+
+    test("resolves independent dictionaries for multiple constrained type parameters") {
+      assertSuccess("3,30", runScript(prelude + """def both[T: Numeric, U: Numeric](a: List[T], b: List[U]): String { return "" + sum(a) + "," + sum(b) }
+def main(args: String[]): String { return both([1,2], [10L,20L]) }""", "None"))
+    }
+
+    test("forwards a dictionary through an instance call (#2790)") {
+      val src = prelude + """class Agg { public: def this { }
+ def total[T: Numeric](xs: List[T]): T { var acc: T = Numeric[T]::zero()
+ foreach x: T in xs { acc = Numeric[T]::plus(acc, x) }
+ return acc } }
+""" + """def twice[T: Numeric](a: Agg, xs: List[T]): T { val t: T = a.total(xs)
+ return Numeric[T]::plus(t, t) }
+""" + "def main(args: String[]): Int { return twice(new Agg(), [1,2,4]) }"
+      assertSuccess(14, runScript(src, "None"))
+    }
+
+    val agg = """class Agg { public: def this { }
+ def total[T: Numeric](xs: List[T]): T { var acc: T = Numeric[T]::zero()
+ foreach x: T in xs { acc = Numeric[T]::plus(acc, x) }
+ return acc } }
+"""
+    val ext = """extension List { def tot[T: Numeric](ys: List[T]): T { return sum(ys) } }
+"""
+    test("forwards a dictionary through a super call (#3156)") {
+      val src = prelude + agg + """class Sub extends Agg { public: def this { }
+ def twice[T: Numeric](xs: List[T]): T { val t: T = super.total(xs)
+ return Numeric[T]::plus(t, t) } }
+""" + "def main(args: String[]): Int { return new Sub().twice([1,2,4]) }"
+      assertSuccess(14, runScript(src, "None"))
+    }
+
+    test("forwards a dictionary through a super call with named arguments (#3156)") {
+      val src = prelude + agg + """class Sub extends Agg { public: def this { }
+ def twice[T: Numeric](xs: List[T]): T { val t: T = super.total[T](xs = xs)
+ return Numeric[T]::plus(t, t) } }
+""" + "def main(args: String[]): Int { return new Sub().twice([1,2,4]) }"
+      assertSuccess(14, runScript(src, "None"))
+    }
+
+    test("forwards a dictionary through an extension call (#3156)") {
+      val src = prelude + ext + """class C { public: def this { }
+ def go[T: Numeric](xs: List[T]): T = xs.tot(xs) }
+""" + "def main(args: String[]): Int { return new C().go([1,2,4]) }"
+      assertSuccess(7, runScript(src, "None"))
+    }
+
+    test("forwards a dictionary through a ?. extension call (#3156)") {
+      val src = prelude + ext + """class C { public: def this { }
+ def go[T: Numeric](xs: List[T]?, ys: List[T]): T? = xs?.tot(ys) }
+""" + """def main(args: String[]): Int { val r: Integer? = new C().go([0], [1,2,4])
+ return r ?: -1 }"""
+      assertSuccess(7, runScript(src, "None"))
+    }
+
+    test("forwards a dictionary to a top-level function called from a class method (#3156)") {
+      val src = prelude + """class D { public: def this { }
+ def go[T: Numeric](xs: List[T]): T = sum(xs) }
+""" + "def main(args: String[]): Int { return new D().go([1,2,4]) }"
+      assertSuccess(7, runScript(src, "None"))
+    }
+
+    test("forwards a dictionary through a bare call with named arguments (#3156)") {
+      val src = prelude + """class B { public: def this { }
+ def go[T: Numeric](xs: List[T]): T = total2[T](xs = xs)
+ def total2[T: Numeric](xs: List[T]): T = sum(xs) }
+""" + "def main(args: String[]): Int { return new B().go([1,2,4]) }"
+      assertSuccess(7, runScript(src, "None"))
+    }
+
+    test("reports a clean error (not a crash) when no instance resolves") {
+      assertFailure(-1, runScript("""trait Numeric[T] { def zero(): T }
+def sum[T: Numeric](xs: List[T]): T { return Numeric[T]::zero() }
+def main(args: String[]): void { IO::println(sum([1,2,3])) }""", "None"))
+    }
+  }
+}
+
+new TypeClassDictionaryPassingSpec().run()

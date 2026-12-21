@@ -1,0 +1,110 @@
+import { regression.ShellSuite }
+
+/**
+ * A default argument is evaluated in the callee, as if at the start of its body: it sees the
+ * callee's `this` (the call's receiver), the class's private members and the parameters
+ * declared before it (#2375, #2358). It used to be spliced into each call site, where none of
+ * those exist, so such defaults failed JVM verification, threw IllegalAccessError, or read the
+ * caller's state instead of the receiver's.
+ */
+class DefaultArgumentScopeSpec extends ShellSuite {
+  def errors(src: String): List[onion.compiler.CompileError] = errors(src, "test.on", 10)
+  def run(src: String): onion.tools.ShellOutcome =
+    runScript(src, "None")
+
+public:
+  def this {
+    // a default that reads an instance member (#2375)
+    test("reads the receiver's field, from inside and outside the class") {
+      val result = run("\nclass C {\n  val k: Int\npublic:\n  def this(k: Int) { this.k = k }\n  def f(n: Int, m: Int = k): Int = n + m\n  def g(): Int = f(1)\n}\nclass Test {\npublic:\n  static def main(args: String[]): String = new C(7).f(1) + \",\" + new C(7).g()\n}\n        ")
+      assertSuccess("8,8", result)
+    }
+
+    test("uses the call's receiver, not the caller's this") {
+      val result = run("\nclass N {\n  val v: Int\npublic:\n  def this(v: Int) { this.v = v }\n  def get(): Int = v\n  def f(n: Int, o: N = this): Int = n + o.get()\n  def other(x: N): Int = x.f(0)\n}\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val a = new N(1)\n    val b = new N(2)\n    return a.f(0) + \",\" + b.f(0) + \",\" + a.other(b) + \",\" + a.f(0, b)\n  }\n}\n        ")
+      assertSuccess("1,2,2,2", result)
+    }
+
+    test("may read a private static field from another class's call site") {
+      val result = run("\nclass C {\n  static val s: Int = 5\npublic:\n  def this {}\n  def f(n: Int, m: Int = s): Int = n + m\n}\nclass Test {\npublic:\n  static def main(args: String[]): String = \"\" + new C().f(1)\n}\n        ")
+      assertSuccess("6", result)
+    }
+
+    test("works through a safe call and inside a lambda") {
+      val result = run("\nclass K {\n  val base: Int\npublic:\n  def this(b: Int) { base = b }\n  def f(n: Int, m: Int = base + n): Int = n + m\n}\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val k: K? = new K(10)\n    val none: K? = null\n    val xs = [1, 2].map { x -> new K(x).f(x) }\n    return k?.f(1) + \",\" + none?.f(1) + \",\" + xs\n  }\n}\n        ")
+      assertSuccess("12,null,[3, 6]", result)
+    }
+
+    test("super.f() runs the parent's default, an override's own default runs otherwise") {
+      val result = run("\nclass A {\n  val k: Int = 5\npublic:\n  def this {}\n  def f(n: Int = k): Int = n\n}\nclass B extends A {\npublic:\n  def this {}\n  override def f(n: Int = 9): Int = n * 100\n  def g(): Int = super.f()\n}\nclass Test {\npublic:\n  static def main(args: String[]): String = new B().g() + \",\" + new B().f()\n}\n        ")
+      assertSuccess("5,900", result)
+    }
+
+    // a default that reads an earlier parameter (#2358)
+    test("sees the argument passed for it") {
+      val result = run("\nclass Test {\npublic:\n  static def g(n: Int, m: Int = n + 1): Int = n + m\n  static def h(a: Int, b: Int = a + 1, c: Int = b * 2): String = a + \",\" + b + \",\" + c\n  static def main(args: String[]): String = g(1) + \" \" + g(1, 5) + \" \" + h(1) + \" \" + h(1, c = 5) + \" \" + h(a = 2)\n}\n        ")
+      assertSuccess("3 6 1,2,4 1,2,5 2,3,6", result)
+    }
+
+    test("prefers the parameter over a same-named top-level val, field or caller local") {
+      val result = run("\nval n = 100\ndef g(n: Int, m: Int = n + 1): Int = n + m\ndef caller(): Int {\n  val n = 7\n  return g(1) + n\n}\nclass C(val n: Int) {\npublic:\n  def g(n: Int, m: Int = n + 1): Int = n + m\n}\nclass Test {\npublic:\n  static def main(args: String[]): String = g(1) + \",\" + caller() + \",\" + new C(100).g(1)\n}\n        ")
+      assertSuccess("3,10,3", result)
+    }
+
+    test("works for a primary-constructor parameter and a generic method") {
+      val result = run("\nclass Q(val a: Int, val b: Int = a * 2)\nclass Box[T](val v: T, val w: T = v)\nclass Test {\npublic:\n  static def pick[T](a: T, b: T = a): T = b\n  static def main(args: String[]): String = new Q(3).b + \",\" + new Box[String](\"q\").w + \",\" + pick(\"s\") + pick(4)\n}\n        ")
+      assertSuccess("6,q,s4", result)
+    }
+
+    test("keeps a tail call that omits a defaulted argument a loop") {
+      val result = run("\nclass Test {\npublic:\n  static def loop(n: Int, acc: Int = n * 2): Int = if n == 0 { acc } else { loop(n - 1) }\n  static def main(args: String[]): String = \"\" + loop(100000)\n}\n        ")
+      assertSuccess("0", result)
+    }
+
+    test("counts a parameter read only by a later default as used (no W0006)") {
+      val captured = captureScript("\nclass Test {\npublic:\n  static def clo(n: Int, g: () -> Int = () -> n * 2): Int = g()\n  static def main(args: String[]): String = \"\" + clo(21)\n}\n          ", "None", [])
+      val result = captured.result()
+      assertSuccess("42", result)
+      assert(!captured.output().contains("W0006"))
+    }
+
+    // a default's type (#2541)
+    test("is checked against the parameter, as `val b: Byte = 200` is") {
+      val byte = errors("\ndef f(p: Int, b: Byte = 200): Int = p + b\nprintln(f(1))\n        ")
+      assertEquals(presentCodes(byte), ["E0000"])
+      val short = errors("\ndef f(p: Int, s: Short = 3.7): Int = p + s\nprintln(f(1))\n        ")
+      assertEquals(presentCodes(short), ["E0000"])
+    }
+
+    test("still narrows an Int constant that fits, and widens as before") {
+      val result = run("\nclass Test {\npublic:\n  static def a(b: Byte = 3, s: Short = -4, l: Long = 1, d: Double = 1, o: Object = 1, x: Int? = null): String =\n    b + \" \" + s + \" \" + l + \" \" + d + \" \" + o + \" \" + x\n  static def main(args: String[]): String = a()\n}\n        ")
+      assertSuccess("3 -4 1 1.0 1 null", result)
+    }
+
+    // a default that names its own or a later parameter
+    test("is E0002 at the name, even when a top-level val shares it, and no E0005 at the call") {
+      val errs = errors("\nval later = 100\ndef g(m: Int = later, later: Int = 1): Int = m + later\nprintln(g())\n        ")
+      assertEquals(presentCodes(errs), ["E0002"])
+      assert(errs.head.location()!!.line() == 3)
+      assert(errs.head.message.contains("later"))
+    }
+
+    // a block default with its own var (#3065)
+    test("assigns the var and passes the result") {
+      val result = run("\nclass Test {\npublic:\n  static def t(n: Int = { var a = 0\n    a = 5\n    a += 1\n    a }): Int = n\n  static def main(args: String[]): String = t() + \",\" + t(2)\n}\n        ")
+      assertSuccess("6,2", result)
+    }
+
+    test("shares a var a closure captures and the block reassigns (#3308)") {
+      val result = run("\nclass Test {\npublic:\n  static def u(n: Int = { var a = 1\n    val f: () -> Int = () -> { a = a * 10; a }\n    f()\n    a + f() }): Int = n\n  static def w(x: Int, n: Int = { var a = x\n    a++\n    val g: () -> Int = () -> a\n    a = a + 100\n    g() }): Int = n\n  static def main(args: String[]): String = u() + \",\" + w(1)\n}\n        ")
+      assertSuccess("110,102", result)
+    }
+
+    test("shares a block var that shadows an earlier parameter with its closure (#3362)") {
+      val result = run("\nclass Test {\npublic:\n  static def s(x: Int, n: Int = { var x = 1\n    val f: () -> Int = () -> { x = x + 10; x }\n    f(); x }): Int = n\n  static def main(args: String[]): String = s(9) + \",\" + s(9, 3)\n}\n        ")
+      assertSuccess("11,3", result)
+    }
+  }
+}
+
+new DefaultArgumentScopeSpec().run()

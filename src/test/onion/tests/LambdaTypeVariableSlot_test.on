@@ -1,0 +1,97 @@
+import { regression.ShellSuite }
+
+/**
+ * #3018: `new Lazy[T](() -> 5)` inside a generic class, and `extends Lazy[T](() -> 5)`, were
+ * accepted for a `() -> T` slot, then threw ClassCastException at the first read. An
+ * assignment to the same slot, `val f: () -> T = () -> 5`, was already an error.
+ */
+class LambdaTypeVariableSlotSpec extends ShellSuite {
+  val lazyClass: String = """class Lazy[T] {
+public:
+  val f: () -> T
+  def this(f: () -> T) { this.f = f }
+}
+"""
+
+public:
+  def this {
+    // a lambda for a `() -> T` constructor slot
+    test("rejects a lambda whose result is not T in `new Lazy[T](..)`") {
+      val captured = captureScript(lazyClass + """class Mk[T] {
+public:
+  def mk(): Lazy[T] = new Lazy[T](() -> 5)
+}
+IO::println("ran")
+""", "None", [])
+      val result = captured.result()
+      val out = captured.output()
+      assertFailure(-1, result)
+      assert(!out.contains("ClassCastException") && !out.contains("cannot be cast"), out)
+    }
+
+    test("rejects a lambda whose result is not T in `extends Lazy[T](..)`") {
+      val captured = captureScript(lazyClass + """class Bad[T] extends Lazy[T](() -> 5)
+val s: String = new Bad[String]().f.call()
+IO::println(s)
+""", "None", [])
+      val result = captured.result()
+      val out = captured.output()
+      assertFailure(-1, result)
+      assert(!out.contains("ClassCastException") && !out.contains("cannot be cast"), out)
+    }
+
+    test("still accepts a lambda that returns a T, a concrete type, or null for T?") {
+      val captured = captureScript(lazyClass + """class Keep[T] {
+public:
+  def mk(v: T): Lazy[T] = new Lazy[T](() -> v)
+  def none(): Lazy[T?] = new Lazy[T?](() -> null)
+}
+class Sub[T] extends Lazy[T?](() -> null)
+val a: String = new Keep[String]().mk("hi").f.call()
+val b: Int = new Lazy[Int](() -> 7).f.call()
+val c: String? = new Sub[String]().f.call()
+IO::println(a + b + c)
+""", "None", [])
+      val result = captured.result()
+      val out = captured.output()
+      assert(result.succeeded(), out)
+      assert(out.contains("hi7null"), out)
+    }
+
+    test("still accepts a lambda that never returns, as a not-yet-initialised slot") {
+      val captured = captureScript(lazyClass + """class B[T] extends Lazy[T](() -> throw new RuntimeException("sup"))
+class Mk[T] {
+public:
+  def mk(): Lazy[T] = new Lazy[T](() -> throw new RuntimeException("mk"))
+  def both(c: Boolean): Lazy[T] =
+    new Lazy[T](() -> if c { throw new RuntimeException("a") } else { throw new RuntimeException("b") })
+}
+try { new B[String]().f.call() } catch e: RuntimeException { IO::println(e.getMessage()) }
+try { new Mk[String]().mk().f.call() } catch e: RuntimeException { IO::println(e.getMessage()) }
+try { new Mk[String]().both(false).f.call() } catch e: RuntimeException { IO::println(e.getMessage()) }
+""", "None", [])
+      val result = captured.result()
+      val out = captured.output()
+      assert(result.succeeded(), out)
+      assert(out.contains("sup") && out.contains("mk") && out.contains("b"), out)
+    }
+
+    test("still accepts a block lambda whose only value is null") {
+      val captured = captureScript(lazyClass + """class Mk[T] {
+public:
+  def mk(): Lazy[T] = new Lazy[T](() -> { IO::println("side"); null })
+}
+class Sub[T] extends Lazy[T](() -> { IO::println("sub"); null })
+val a: String? = new Mk[String]().mk().f.call()
+val b: String? = new Sub[String]().f.call()
+IO::println("got " + a + b)
+""", "None", [])
+      val result = captured.result()
+      val out = captured.output()
+      assert(result.succeeded(), out)
+      assert(out.contains("side") && out.contains("sub") && out.contains("got nullnull"), out)
+    }
+  }
+}
+
+new LambdaTypeVariableSlotSpec().run()

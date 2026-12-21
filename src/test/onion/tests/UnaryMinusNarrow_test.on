@@ -1,0 +1,45 @@
+import { regression.ShellSuite }
+
+/** Unary `-` on a Byte, Short or Char is an Int; literals keep their type (#2317, #2318). */
+class UnaryMinusNarrowSpec extends ShellSuite {
+  def run(body: String): onion.tools.ShellOutcome =
+    runScript("""def main(args: String[]): Int {
+""" + body + """
+}""", "None")
+
+public:
+  def this {
+    // unary minus on a narrow integer
+    test("is an Int: -b agrees with 0 - b") {
+      assertSuccess(100, run("""val b: Byte = ((0 - 100) as Byte)
+val n: Int = -b
+return n"""))
+    }
+
+    test("is no longer assignable to a Byte without a cast") {
+      assertFailure(-1, run("""val b: Byte = ((0 - 100) as Byte)
+val n: Byte = -b
+return 0"""))
+    }
+
+    test("can be cast back") {
+      assertSuccess(100, run("""val b: Byte = ((0 - 100) as Byte)
+val n: Byte = ((-b) as Byte)
+return n"""))
+    }
+
+    test("keeps -128B and -32768S as a Byte and a Short") {
+      assertSuccess(1, run("""val h: Byte = -128B
+val s: Short = -32768S
+return if h == (0 - 128) && s == (0 - 32768) { 1 } else { 0 }"""))
+    }
+
+    test("makes -c on a Char an Int") {
+      assertSuccess(97, run("""val c: Char = 'a'
+val i: Int = -c
+return 0 - i"""))
+    }
+  }
+}
+
+new UnaryMinusNarrowSpec().run()

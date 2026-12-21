@@ -1,0 +1,55 @@
+module regression
+
+import {
+  java.lang.reflect.Modifier
+  java.nio.file.Files
+  java.util.TreeSet
+}
+
+/** Compare the reference with the methods shipped in the running library. */
+class ReferenceSuite extends CorpusSuite {
+public:
+  def this {}
+
+  def read(path: String): String = Files::readString(repo(path))
+
+  def section(doc: String, heading: String): String {
+    val lines = doc.lines().toList()
+    var index = 0
+    while index < lines.size() && lines.get(index).trim() != heading { index += 1 }
+    assert(index < lines.size(), "Missing heading " + heading)
+    val start = index + 1
+    index = start
+    while index < lines.size() {
+      val line = lines.get(index)
+      if line.startsWith("## ") || line.startsWith("---") { break }
+      index += 1
+    }
+    return String::join("\n", lines.subList(start, index))
+  }
+
+  def methodNames(container: String): TreeSet[String] {
+    val names = new TreeSet[String]()
+    foreach method in Class::forName(container).getMethods() {
+      if Modifier::isStatic(method.getModifiers()) && method.getDeclaringClass().getName() == container {
+        names.add(method.getName())
+      }
+    }
+    return names
+  }
+
+  def checkMethods(container: String, expected: List[String]): void {
+    val names = new TreeSet[String]()
+    names.addAll(expected)
+    assertEquals(methodNames(container), names)
+  }
+
+  def checkExamples(doc: String, receiver: String, container: String, extra: List[String]): void {
+    val names = methodNames(container)
+    names.addAll(extra)
+    foreach name in names {
+      val call = receiver + "." + name + "("
+      assert(doc.contains(call), "Missing example for " + call)
+    }
+  }
+}

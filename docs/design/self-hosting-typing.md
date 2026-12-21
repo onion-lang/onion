@@ -107,3 +107,26 @@ reaches it through `BodyHost`.
 | Check | Result |
 |---|---|
 | Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+## Typing: list and map literals
+
+`OnionCollectionLiterals.on` types `[a, b]` and `[k: v]`. The element (key, value) type is
+the expected one when every element fits it, else the elements' join; a `null` element
+makes it nullable. An empty `[]` or `[:]` is typed after its siblings, from theirs.
+`SimpleExpressionTypingSupport` stays as the stand-in; `-Donion.literals=scala` forces it.
+
+| Check | Result |
+|---|---|
+| Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+## Typing: names, `this` and string literals
+
+`OnionNames.on` types a bare name (a local, smart-cast when narrowed; else a field of the
+current class, a zero-argument method of it, or a top-level val/var), `this` (and the
+retired `self`), `.name` written without a receiver, and a string literal with its W0026
+check. The E0003 hints (the qualified form, E0124 for a class name) are there too.
+`SimpleExpressionTypingSupport` stays as the stand-in; `-Donion.names=scala` forces it.
+
+| Check | Result |
+|---|---|
+| Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |

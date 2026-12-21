@@ -38,7 +38,9 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
     typeMemberSelection(_, _),
     typeCompoundAssignment(_, _, _, _, _),
     trySelfMethodQuiet(_, _),
-    assignabilitySupport
+    assignabilitySupport,
+    CollectionLiterals.create(new BodyHost(bodyContext, this)),
+    NameTyping.create(new BodyHost(bodyContext, this))
   )
   private val declarationBodySupport = new DeclarationBodySupport(
     typing,
@@ -79,6 +81,7 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
     patternMatchSupport.processNodes(nodes, typeRef, bind, context)
 
   def knownNonNullBoxed(actual: Term): Boolean = assignabilitySupport.knownNonNullBoxed(actual)
+  private[typing] def assignability: AssignabilitySupport = assignabilitySupport
   def onionMadeCollection(term: Term): Boolean = assignabilitySupport.onionMadeCollection(term)
   def elementReadReceiver(term: Term): Option[Term] = assignabilitySupport.elementReadReceiver(term)
 
@@ -368,7 +371,7 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
    * gets (#2013). Static context has no implicit receiver to probe, but a
    * zero-arg static sibling needs none: `greet` calls it like `greet()` (#2299).
    */
-  private def trySelfMethodQuiet(node: AST.Id, context: LocalContext): Option[Term] =
+  private[typing] def trySelfMethodQuiet(node: AST.Id, context: LocalContext): Option[Term] =
     if (context.isStatic) {
       val hasStaticSibling = bodyContext.definition.methods(node.name)
         .exists(m => (m.modifier & AST.M_STATIC) != 0 && m.arguments.isEmpty)

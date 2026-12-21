@@ -15,8 +15,13 @@ private[compiler] final class SuperMethodCallSupport(
   fallback: MethodCallFallbackSupport
 ) {
   private val overloadSupport = new CallOverloadSupport(calls.typing, calls)
+  private val part: SuperCalls = MethodCallParts.superCalls(new MethodCallHost(calls, bodyContext, fallback))
+  private def onion: SuperCalls = if (part == null || StandIns.forced) null else part
 
-  def typeSuperMethodCall(node: AST.SuperMethodCall, context: LocalContext, expected: Type = null): Option[Term] = {
+  def typeSuperMethodCall(node: AST.SuperMethodCall, context: LocalContext, expected: Type = null): Option[Term] =
+    if (onion != null) Option(onion.typeSuperMethodCall(node, context, expected)) else standIn(node, context, expected)
+
+  private def standIn(node: AST.SuperMethodCall, context: LocalContext, expected: Type): Option[Term] = {
     if (context.isStatic) {
       // An extension method compiles to a static method but has a receiver (`this`), so
       // "static context" would be false for the user's code (#2688).

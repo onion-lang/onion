@@ -1,0 +1,232 @@
+module onion.compiler.typing
+
+import {
+  java.util.IdentityHashMap
+  java.util.TreeSet
+  onion.compiler.AST
+  onion.compiler.LocalContext
+  onion.compiler.TypedAST
+}
+
+/**
+ * `x?.name` and `x?.m(..)` typed in Onion: the selection or call made on the non-null
+ * receiver, built as a safe access that yields null when the receiver is null.
+ *
+ *   x?.name     a field or getter; then a zero-argument extension method; else E0011
+ *   x?.m(..)    an instance method (accessible ones first, #2981); then an extension
+ *               method; a static method is E0018 (#2298)
+ *   lambdas     an untyped lambda argument is typed as `x.m(..)` on a non-null view of
+ *               `x`, then rebuilt as a safe call (#3007)
+ *   named args  `x?.m(b = 1)`, and `p?.copy(..)` on a record
+ *
+ * It answers as `SafeNavigationTypingSupport` does, the Scala code that stays as the
+ * stand-in for a compiler built without this class (docs/design/self-hosting-bootstrap.md).
+ */
+final class OnionSafeNavigations conforms SafeNavigations {
+  val host: MemberSelectionHost
+  /** The plain call each `x?.m(..)` with an untyped lambda is typed as, kept per node so that
+   *  overload decisions remembered by call node are found again on a retyping. */
+  val plainCallOf: IdentityHashMap[AST.SafeMethodCall, AST.MethodCall]
+
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+  static def asObjectType(x: Object): TypedAST.ObjectType = x as TypedAST.ObjectType
+  static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
+  static def isBasic(x: Object): Boolean = x is TypedAST.BasicType
+  static def isObjectType(x: Object): Boolean = x is TypedAST.ObjectType
+  static def none(): TypedAST.Term {
+    val absent: TypedAST.Term? = null
+    return absent as TypedAST.Term
+  }
+  /** `t` without its `?`. */
+  static def nonNull(t: TypedAST.Type?): TypedAST.Type? {
+    if t != null && isNullable(t) { return (t as TypedAST.NullableType).innerType() }
+    return t
+  }
+  static def typeSlot(x: TypedAST.Type?): TypedAST.Type = x as TypedAST.Type
+
+  def buildResolved(node: AST.SafeMemberSelection, receiver: TypedAST.Term, r: ResolvedMemberSelection): TypedAST.Term {
+    if host.isArrayLengthSelection(r) { return host.safeArrayLength(node.location(), receiver) }
+    if r is ResolvedFieldSelection { return host.safeFieldAccess(node.location(), receiver, (r as ResolvedFieldSelection).field()) }
+    return host.safeCall(node.location(), receiver, (r as ResolvedGetterSelection).method(), new TypedAST.Term[0])
+  }
+
+  def plainCall(node: AST.SafeMethodCall): AST.MethodCall {
+    val known: AST.MethodCall? = plainCallOf.get(node)
+    if known != null { return known as AST.MethodCall }
+    val made = host.plainCall(node)
+    plainCallOf.put(node, made)
+    return made
+  }
+
+  /**
+   * The non-null view `x?.m(.., y -> ..)` is typed on: the receiver's object type, or the box
+   * of a nullable primitive (#3150). Null when there is none, so the eager path runs.
+   */
+  def lambdaReceiverView(target: TypedAST.Term): TypedAST.ObjectType? {
+    val targetType = target.`type`()
+    val receiverType = nonNull(targetType) as TypedAST.Type
+    if isObjectType(receiverType) { return asObjectType(receiverType) }
+    if isBasic(receiverType) && !host.isVoid(receiverType) && isNullable(targetType) {
+      return asObjectType(host.boxedType(receiverType as TypedAST.BasicType))
+    }
+    return null
+  }
+
+  /** The plain call typed for an untyped lambda, rebuilt as a safe call on `target`. */
+  def asSafeCall(node: AST.SafeMethodCall, target: TypedAST.Term, plain: TypedAST.Term): TypedAST.Term {
+    if plain is TypedAST.AsInstanceOf {
+      val cast = plain as TypedAST.AsInstanceOf
+      val safe: TypedAST.Term? = asSafeCall(node, target, cast.target())
+      if safe == null { return none() }
+      val s = safe as TypedAST.Term
+      // As for the eager path: the result stays nullable, and a primitive is not unboxed.
+      val destination = cast.destination()
+      if isNullable(destination) || destination.isNullType() { return host.withCast(s, destination) }
+      if isBasic(destination) { return s }
+      return host.withCast(s, host.nullableOf(destination))
+    }
+    if plain is TypedAST.Call {
+      val call = plain as TypedAST.Call
+      return host.safeCall(node.location(), target, call.method(), call.parameters())
+    }
+    if plain is TypedAST.CallStatic && (plain as TypedAST.CallStatic).parameters().length > 0 {
+      // An extension method: its static's first parameter is the receiver.
+      return host.safeExtensionCall(node.location(), target, plain as TypedAST.CallStatic)
+    }
+    // No other shape comes back from an instance call: say so rather than miscompile.
+    host.reportMethodNotFound(node, target.`type`(), node.name())
+    return none()
+  }
+
+  def typeSafeMethodCallOnObject(node: AST.SafeMethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType,
+                                 params: TypedAST.Term[], context: LocalContext, expected: TypedAST.Type?): TypedAST.Term {
+    val name = node.name()
+    if host.hasNamedArguments(node) { return typeSafeMethodCallWithNamedArgs(node, target, targetType, context, expected) }
+
+    // Zero-arg record copy is a full clone: p?.copy()
+    if name == "copy" && host.argumentCount(node) == 0 {
+      val copied: TypedAST.Term[]? = host.tryRecordCopy(node, target, targetType, context)
+      if copied != null { return (copied as TypedAST.Term[])[0] }
+    }
+
+    // Java resolves among accessible members only (#2981).
+    var methods = host.findMethods(targetType, name, params)
+    if methods.length == 1 && !host.isMemberAccessible(methods[0]) {
+      val accessible = host.findAccessibleMethods(targetType, name, params)
+      if accessible.length > 0 { methods = accessible }
+    }
+    if methods.length == 0 {
+      // No instance method: extension methods before an error.
+      return host.tryExtensionMethodCallForSafeNav(node, target, targetType, params, context, typeSlot(expected))
+    }
+    val found: TypedAST.Method? = host.selectSingleMethod(node, targetType, name, methods, params)
+    if found == null { return none() }
+    val method = found as TypedAST.Method
+    if host.isStatic(method) {
+      host.reportIllegalMethodCall(node, method, name)
+      return none()
+    }
+    return host.buildSafeCall(node, target, targetType, method, params, context, typeSlot(expected))
+  }
+
+  /** `obj?.method(b = 1, a = 2)`, as the plain named-argument call, built as a safe call. */
+  def typeSafeMethodCallWithNamedArgs(node: AST.SafeMethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType,
+                                      context: LocalContext, expected: TypedAST.Type?): TypedAST.Term {
+    val copied: TypedAST.Term[]? = host.tryRecordCopy(node, target, targetType, context)
+    if copied != null { return (copied as TypedAST.Term[])[0] }
+
+    val candidates: TreeSet[TypedAST.Method] = host.instanceCandidates(targetType, node.name())
+    if candidates.isEmpty() {
+      // No instance method of that name: an extension method may take the arguments (#3405).
+      val viaExtension: TypedAST.Term[]? =
+        host.tryExtensionMethodCallWithNamedArgsForSafeNav(node, target, targetType, context, typeSlot(expected))
+      if viaExtension != null { return (viaExtension as TypedAST.Term[])[0] }
+      host.reportMethodNotFound(node, targetType, node.name())
+      return none()
+    }
+
+    val pretyped = new IdentityHashMap[AST.Expression, TypedAST.Term]()
+    val selection: Object? = host.selectNamedArgumentMethod(node, candidates, targetType, context, pretyped)
+    if selection == null { return none() }
+    val chosen: TypedAST.Method? = host.selectedMethod(selection as Object)
+    if chosen == null {
+      val pair: TypedAST.Method[]? = host.ambiguousMethods(selection as Object)
+      if pair != null {
+        val p = pair as TypedAST.Method[]
+        host.reportAmbiguousMethod(node, p[0], p[1], node.name())
+      } else {
+        host.reportNoNamedMatch(node, candidates, targetType)
+      }
+      return none()
+    }
+    val method = chosen as TypedAST.Method
+    if !host.isAccessibleThrough(method, target.`type`()) {
+      // E0013, not IllegalAccessError at run time (#2916).
+      host.reportMethodNotAccessible(node, method)
+      return none()
+    }
+    return host.buildNamedSafeCall(node, target, targetType, method, context, typeSlot(expected), pretyped)
+  }
+
+public:
+  def this(host: MemberSelectionHost) {
+    this.host = host
+    this.plainCallOf = new IdentityHashMap[AST.SafeMethodCall, AST.MethodCall]()
+  }
+
+  def typeSafeMemberSelection(node: AST.SafeMemberSelection, context: LocalContext): TypedAST.Term {
+    val typedTarget: TypedAST.Term? = host.typed(node.target(), context)
+    if typedTarget == null { return none() }
+    val resolvedTarget: ResolvedMemberSelectionTarget? =
+      host.normalizeSafeMemberSelectionTarget(node, typedTarget as TypedAST.Term)
+    if resolvedTarget == null { return none() }
+    val resolved = resolvedTarget as ResolvedMemberSelectionTarget
+    val receiver = resolved.term()
+    val receiverType = resolved.targetType()
+    // As on the plain path: a field or getter, then a zero-argument extension method, then
+    // the error.
+    val r: ResolvedMemberSelection? = host.resolveMemberSelection(node, receiverType, node.name(), false)
+    if r != null {
+      val found = r as ResolvedMemberSelection
+      // A static getter reached through `?.` is the error `c?.greet()` is (#2298).
+      if found is ResolvedGetterSelection && host.isStatic((found as ResolvedGetterSelection).method()) {
+        host.reportIllegalMethodCall(node, (found as ResolvedGetterSelection).method(), node.name())
+        return none()
+      }
+      return buildResolved(node, receiver, found)
+    }
+    val viaExtension: TypedAST.Term? = host.tryZeroArgExtensionAccessForSafeNav(node, node.name(), receiver, receiverType, context)
+    if viaExtension != null { return viaExtension as TypedAST.Term }
+    val reported: ResolvedMemberSelection? = host.resolveMemberSelection(node, receiverType, node.name(), true)
+    if reported == null { return none() }
+    return buildResolved(node, receiver, reported as ResolvedMemberSelection)
+  }
+
+  def typeSafeMethodCall(node: AST.SafeMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    val typedTarget: TypedAST.Term? = host.typed(node.target(), context)
+    if typedTarget == null { return none() }
+    val target = typedTarget as TypedAST.Term
+    val wanted: TypedAST.Type? = expected
+
+    // An untyped lambda takes its parameter types from the method, so it cannot be typed
+    // before the method is chosen (#3007).
+    if host.hasUntypedLambdas(node) && !host.hasNamedArguments(node) {
+      val view: TypedAST.ObjectType? = lambdaReceiverView(target)
+      if view != null {
+        val viewType = view as TypedAST.ObjectType
+        val viewTerm = host.castTerm(node.target().location(), target, asType(viewType))
+        val plain: TypedAST.Term? =
+          host.typeMethodCallOnObject(plainCall(node), viewTerm, viewType, context, typeSlot(nonNull(wanted)))
+        if plain == null { return none() }
+        return asSafeCall(node, target, plain as TypedAST.Term)
+      }
+    }
+
+    val params: TypedAST.Term[]? = host.typedArguments(node, context)
+    if params == null { return none() }
+    val resolvedTarget: ResolvedMethodTarget? = host.normalizeSafeMethodCallTarget(node, target)
+    if resolvedTarget == null { return none() }
+    val resolved = resolvedTarget as ResolvedMethodTarget
+    return typeSafeMethodCallOnObject(node, resolved.term(), resolved.targetType(), params as TypedAST.Term[], context, wanted)
+  }
+}

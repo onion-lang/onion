@@ -26,7 +26,7 @@ loaded by name ([self-hosting-bootstrap.md](self-hosting-bootstrap.md), "Late so
 | Onion class | Answers for | Checked by |
 |---|---|---|
 | `OnionProjectFiles` | `DependencyVersion`, `BuildFingerprint`, `ProjectLocator`, `ProjectLayout`, `FileTree`, `ProjectTemporaryDirectory`, `ProjectScaffolder`, `JUnitXmlReport` | the package's specs |
-| `OnionCompilerIdentity` | `CompilerIdentity` (jar and class-directory digests, the digest cache) | the same |
+| `OnionCompilerIdentity` | `CompilerIdentity` (where the compiler was loaded from, jar and class-directory digests, the digest cache) | the same |
 | `OnionEntryPoints` | `EntryPointDiscovery` | the same |
 | `OnionBuildRecords` | `BuildState`, `BuildOutputTransaction`, `DependencyLock`, `DependencyClasspathRecord` | the same |
 | `OnionManifest` | `ProjectManifest` (`onion.toml`, read with tomlj) | the same |
@@ -41,4 +41,5 @@ commands are held by the package's specs, which drive them end to end.
 
 ## Left
 
-- Where the compiler was loaded from (`CompilerIdentity.locations`): it needs class literals.
+- Nothing but the data and seams above. The last piece, where the compiler was loaded from
+  (`CompilerIdentity.locations`), moved once Onion had class literals (`Type::class`).

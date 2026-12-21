@@ -17,8 +17,13 @@ private[compiler] final class InstanceMethodCallSupport(
   fallback: MethodCallFallbackSupport
 ) {
   private val overloadSupport = new CallOverloadSupport(calls.typing, calls)
+  private val part: InstanceCalls = MethodCallParts.instanceCalls(new MethodCallHost(calls, bodyContext, fallback))
+  private def onion: InstanceCalls = if (part == null || StandIns.forced) null else part
 
-  def typeMethodCall(node: AST.MethodCall, context: LocalContext, expected: Type = null): Option[Term] = {
+  def typeMethodCall(node: AST.MethodCall, context: LocalContext, expected: Type = null): Option[Term] =
+    if (onion != null) Option(onion.typeMethodCall(node, context, expected)) else standInMethodCall(node, context, expected)
+
+  private def standInMethodCall(node: AST.MethodCall, context: LocalContext, expected: Type): Option[Term] = {
     val target = calls.typed(node.target, context).getOrElse(null)
     if (target == null) return None
 
@@ -50,6 +55,17 @@ private[compiler] final class InstanceMethodCallSupport(
     params0: Array[Term],
     context: LocalContext,
     expected: Type = null
+  ): Option[Term] =
+    if (onion != null) Option(onion.typeMethodCallOnObject(node, target, targetType, params0, context, expected))
+    else standInOnObject(node, target, targetType, params0, context, expected)
+
+  private def standInOnObject(
+    node: AST.MethodCall,
+    target: Term,
+    targetType: ObjectType,
+    params0: Array[Term],
+    context: LocalContext,
+    expected: Type
   ): Option[Term] =
     // An extension block declaring two `name`s with one erasure is already E0084; a call to
     // that name, whichever twin it means, reports nothing of its own (#2475).

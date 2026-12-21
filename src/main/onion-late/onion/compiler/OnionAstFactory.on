@@ -1,0 +1,137 @@
+module onion.compiler
+
+import {
+  java.lang.Boolean as JBoolean
+  java.lang.Character as JCharacter
+  java.lang.Double as JDouble
+  java.lang.Float as JFloat
+  java.lang.Integer as JInteger
+  java.lang.Long as JLong
+  java.util.Objects
+  scala.Option as ScalaOption
+  scala.collection.immutable.List as SList
+}
+
+/**
+ * The parser's AST factory, in Onion: each `createX` builds the node a grammar rule produced.
+ *
+ *   binary     + - * / % == != < <= > >= && || = += -= *= /= %= and `:?` (Elvis)
+ *   unary      + - ! and ++ / -- (the parser tells prefix from postfix)
+ *   literal    Boolean, Char, Int, Long, Float, Double, String and null
+ *
+ * An unknown operator or literal is an IllegalArgumentException. It answers as
+ * `DefaultASTBuilder` does, the Scala code that stays as the stand-in for a compiler built
+ * without this class (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionAstFactory conforms ASTBuilder {
+  val host: AstFactoryHost
+
+public:
+  def this(host: AstFactoryHost) {
+    this.host = host
+  }
+
+  def createCompilationUnit(location: Location, sourceFile: String, moduleDecl: AST.ModuleDeclaration, imports: AST.ImportClause,
+                            toplevels: SList[AST.Toplevel]): AST.CompilationUnit =
+    host.compilationUnit(location, sourceFile, moduleDecl, imports, toplevels)
+
+  def createModuleDeclaration(location: Location, name: String): AST.ModuleDeclaration =
+    new AST.ModuleDeclaration(location, name)
+
+  def createImportClause(location: Location, mapping: SList[scala.Tuple2[String, String]],
+                         staticImports: SList[scala.Tuple2[String, String]]): AST.ImportClause =
+    new AST.ImportClause(location, mapping, staticImports)
+
+  def createClassDeclaration(location: Location, modifiers: Int, name: String, superClass: AST.TypeNode, interfaces: SList[AST.TypeNode],
+                             defaultSection: ScalaOption[AST.AccessSection], sections: SList[AST.AccessSection],
+                             typeParameters: SList[AST.TypeParameter]): AST.ClassDeclaration =
+    host.classDeclaration(location, modifiers, name, superClass, interfaces, defaultSection, sections, typeParameters)
+
+  def createInterfaceDeclaration(location: Location, modifiers: Int, name: String, superTypes: SList[AST.TypeNode],
+                                 methods: SList[AST.MethodDeclaration], typeParameters: SList[AST.TypeParameter]): AST.InterfaceDeclaration =
+    host.interfaceDeclaration(location, modifiers, name, superTypes, methods, typeParameters)
+
+  def createRecordDeclaration(location: Location, modifiers: Int, name: String, args: SList[AST.Argument],
+                              typeParameters: SList[AST.TypeParameter]): AST.RecordDeclaration =
+    host.recordDeclaration(location, modifiers, name, args, typeParameters)
+
+  def createMethodDeclaration(location: Location, modifiers: Int, name: String, args: SList[AST.Argument], returnType: AST.TypeNode,
+                              body: AST.BlockExpression, typeParameters: SList[AST.TypeParameter]): AST.MethodDeclaration =
+    host.methodDeclaration(location, modifiers, name, args, returnType, body, typeParameters)
+
+  def createTypeParameter(location: Location, name: String, upperBound: ScalaOption[AST.TypeNode]): AST.TypeParameter =
+    host.typeParameter(location, name, upperBound)
+
+  def createConstructorDeclaration(location: Location, modifiers: Int, args: SList[AST.Argument], params: SList[AST.Expression],
+                                   body: AST.BlockExpression): AST.ConstructorDeclaration =
+    host.constructorDeclaration(location, modifiers, args, params, body)
+
+  def createFieldDeclaration(location: Location, modifiers: Int, name: String, typeRef: AST.TypeNode, init: AST.Expression): AST.FieldDeclaration =
+    new AST.FieldDeclaration(location, modifiers, name, typeRef, init)
+
+  def createBlockExpression(location: Location, statements: SList[AST.BlockElement]): AST.BlockExpression =
+    host.blockExpression(location, statements)
+
+  def createBinaryExpression(location: Location, operator: String, lhs: AST.Expression, rhs: AST.Expression): AST.Expression {
+    if Objects::isNull(operator) { throw new IllegalArgumentException("Unknown binary operator: null") }
+    select operator {
+      case "+": return new AST.Addition(location, lhs, rhs)
+      case "-": return new AST.Subtraction(location, lhs, rhs)
+      case "*": return new AST.Multiplication(location, lhs, rhs)
+      case "/": return new AST.Division(location, lhs, rhs)
+      case "%": return new AST.Modulo(location, lhs, rhs)
+      case "==": return new AST.Equal(location, lhs, rhs)
+      case "!=": return new AST.NotEqual(location, lhs, rhs)
+      case "<": return new AST.LessThan(location, lhs, rhs)
+      case "<=": return new AST.LessOrEqual(location, lhs, rhs)
+      case ">": return new AST.GreaterThan(location, lhs, rhs)
+      case ">=": return new AST.GreaterOrEqual(location, lhs, rhs)
+      case "&&": return new AST.LogicalAnd(location, lhs, rhs)
+      case "||": return new AST.LogicalOr(location, lhs, rhs)
+      case "=": return new AST.Assignment(location, lhs, rhs)
+      case "+=": return new AST.AdditionAssignment(location, lhs, rhs)
+      case "-=": return new AST.SubtractionAssignment(location, lhs, rhs)
+      case "*=": return new AST.MultiplicationAssignment(location, lhs, rhs)
+      case "/=": return new AST.DivisionAssignment(location, lhs, rhs)
+      case "%=": return new AST.ModuloAssignment(location, lhs, rhs)
+      case ":?": return new AST.Elvis(location, lhs, rhs)
+      else: throw new IllegalArgumentException("Unknown binary operator: " + operator)
+    }
+  }
+
+  def createUnaryExpression(location: Location, operator: String, operand: AST.Expression): AST.Expression {
+    if Objects::isNull(operator) { throw new IllegalArgumentException("Unknown unary operator: null") }
+    select operator {
+      case "+": return new AST.Posit(location, operand)
+      case "-": return new AST.Negate(location, operand)
+      case "!": return new AST.Not(location, operand)
+      // The parser tells prefix from postfix.
+      case "++": return new AST.PostIncrement(location, operand)
+      case "--": return new AST.PostDecrement(location, operand)
+      else: throw new IllegalArgumentException("Unknown unary operator: " + operator)
+    }
+  }
+
+  def createLiteral(location: Location, value: Object): AST.Expression {
+    if Objects::isNull(value) { return new AST.NullLiteral(location) }
+    if value is JBoolean { return new AST.BooleanLiteral(location, (value as JBoolean).booleanValue()) }
+    if value is JCharacter { return new AST.CharacterLiteral(location, (value as JCharacter).charValue()) }
+    if value is JInteger { return host.integerLiteral(location, (value as JInteger).intValue()) }
+    if value is JLong { return new AST.LongLiteral(location, (value as JLong).longValue()) }
+    if value is JFloat { return new AST.FloatLiteral(location, (value as JFloat).floatValue()) }
+    if value is JDouble { return new AST.DoubleLiteral(location, (value as JDouble).doubleValue()) }
+    if value is String { return new AST.StringLiteral(location, value as String) }
+    throw new IllegalArgumentException("Unknown literal type: " + value.getClass())
+  }
+
+  def createIdentifier(location: Location, name: String): AST.Id = new AST.Id(location, name)
+
+  def createTypeNode(location: Location, desc: AST.TypeDescriptor, isRelaxed: Boolean): AST.TypeNode =
+    new AST.TypeNode(location, desc, isRelaxed)
+
+  def createArgument(location: Location, name: String, typeRef: AST.TypeNode): AST.Argument =
+    host.argument(location, name, typeRef)
+
+  def createAccessSection(location: Location, modifiers: Int, members: SList[AST.MemberDeclaration]): AST.AccessSection =
+    new AST.AccessSection(location, modifiers, members)
+}

@@ -57,6 +57,21 @@ private[compiler] final class UnqualifiedMethodCallSupport(
       return typeUnqualifiedMethodCallWithNamedArgs(node, context, expected)
     }
 
+    // A local function is the nearest declaration of its name: when it accepts the
+    // arguments, it wins over a method or top-level function of the same name, as a
+    // local variable does (#3684). It is tried as `name.call(args)` before the arguments
+    // are typed on their own, so an untyped lambda argument gets the local's parameter
+    // type. When it does not accept them, the outer ones are tried as before.
+    if (context.isLocalFunction(node.name) && node.typeArgs.isEmpty) {
+      val mutedBefore = calls.typing.suppressedErrorCount
+      val callNode = new AST.MethodCall(node.location, new AST.Id(node.location, node.name), "call", node.args, Nil)
+      val local = calls.typing.withSuppressedReporting(calls.typeMethodCall(callNode, context, expected))
+      if (local.isDefined && calls.typing.suppressedErrorCount == mutedBefore) {
+        context.recordUsage(node.name)
+        return local
+      }
+    }
+
     // A closure argument with untyped parameters cannot be typed before the
     // target parameter type is known. Mirror the instance/static paths: resolve
     // the overload first, then type each such closure against its resolved
@@ -115,19 +130,6 @@ private[compiler] final class UnqualifiedMethodCallSupport(
     if (params0 == null) {
       if (hasMalleable) calls.typedTerms(node.args.toArray, context) // re-type unsuppressed to report the real diagnostic
       return None
-    }
-    // A local function is the nearest declaration of its name: when it accepts the
-    // arguments, it wins over a method or top-level function of the same name, as a
-    // local variable does (#3684). When it does not, the outer ones are tried as before.
-    if (context.isLocalFunction(node.name)) {
-      val mutedBefore = calls.typing.suppressedErrorCount
-      val local = calls.typing.withSuppressedReporting(
-        callableValueCallSupport.resolveCallableValue(node, params0, context, expected))
-      local match {
-        case MethodFallbackLookup.Found(term) if calls.typing.suppressedErrorCount == mutedBefore =>
-          return Some(term)
-        case _ =>
-      }
     }
     val methods00 = MethodResolution.findMethods(targetType, node.name, params0, bodyContext.table)
     // The most specific overload can be an inherited private one; like `this.f(..)` (#2818),

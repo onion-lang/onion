@@ -73,5 +73,18 @@ class LocalFunctionShadowsOuterSpec extends AbstractShellSpec {
           |""".stripMargin)
       assert(Shell.Success("top a/local 2") == r)
     }
+
+    it("calls the local function when a lambda argument has untyped parameters") {
+      val r = script(
+        """def ap(f: (Int) -> Int): Int = 100
+          |def run(): String {
+          |  def ap(f: (Int) -> Int): Int = f(3)
+          |  val h: (Int) -> Int = (x) -> x * 2
+          |  return ap(h) + "/" + ap((x) -> x * 2) + "/" + ap { x -> x * 3 }
+          |}
+          |run()
+          |""".stripMargin)
+      assert(Shell.Success("6/6/9") == r)
+    }
   }
 }

@@ -97,11 +97,11 @@ public:
   }
 
   def typeInterpolation(node: AST.StringInterpolation, context: LocalContext): TypedAST.Term {
-    val expressions = node.expressions()
+    val expressions = node.expressionsList()
     val typedExprs = new TypedAST.Term[expressions.size()]
     var failed = false
     for var i: Int = 0; i < typedExprs.length; i++ {
-      val t: TypedAST.Term? = host.typed(expressions.apply(i), context, null)
+      val t: TypedAST.Term? = host.typed(expressions.get(i), context, null)
       if t == null { failed = true } else { typedExprs[i] = t as TypedAST.Term }
     }
     if failed { return none() }
@@ -115,9 +115,9 @@ public:
     }
 
     var result: TypedAST.Term = new TypedAST.NewObject(ctor as TypedAST.ConstructorRef, noTerms())
-    val parts = node.parts()
+    val parts = node.partsList()
     for var i: Int = 0; i < parts.size(); i++ {
-      val text = parts.apply(i)
+      val text = parts.get(i)
       if !text.isEmpty() {
         val part = new TypedAST.StringValue(node.location(), text, asType(stringType))
         val appendMethods = appendFor(sbType, part)

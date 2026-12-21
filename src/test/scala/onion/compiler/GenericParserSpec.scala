@@ -1,5 +1,7 @@
 package onion.compiler
 
+import scala.jdk.CollectionConverters.*
+
 import java.io.StringReader
 import onion.compiler.parser.JJOnionParser
 import org.scalatest.funspec.AnyFunSpec
@@ -24,19 +26,19 @@ class GenericParserSpec extends AnyFunSpec with Diagrams {
 
       val unit = new JJOnionParser(new StringReader(source)).unit()
 
-      val classes = unit.toplevels.collect { case c: AST.ClassDeclaration => c }
+      val classes = unit.toplevelsList.asScala.toList.collect { case c: AST.ClassDeclaration => c }
       assert(classes.exists(_.name == "Box"))
       val box = classes.find(_.name == "Box").get
-      assert(box.typeParameters.nonEmpty)
-      assert(box.typeParameters.head.name == "T")
-      assert(box.typeParameters.head.upperBound.isDefined)
+      assert(box.typeParametersList.size() > 0)
+      assert(box.typeParametersList.get(0).name == "T")
+      assert(box.typeParametersList.get(0).upperBoundOrNull != null)
 
-      val boxMethods = box.sections.flatMap(_.members).collect { case m: AST.MethodDeclaration => m }
+      val boxMethods = box.sectionsList.asScala.toList.flatMap(_.membersList.asScala.toList).collect { case m: AST.MethodDeclaration => m }
       val id = boxMethods.find(_.name == "id").get
-      assert(id.typeParameters.map(_.name) == List("A"))
+      assert(id.typeParametersList.asScala.toList.map(_.name) == List("A"))
 
       val use = classes.find(_.name == "Use").get
-      val useMethods = use.sections.flatMap(_.members).collect { case m: AST.MethodDeclaration => m }
+      val useMethods = use.sectionsList.asScala.toList.flatMap(_.membersList.asScala.toList).collect { case m: AST.MethodDeclaration => m }
       assert(useMethods.exists(_.returnType.desc.isInstanceOf[AST.ParameterizedType]))
     }
 
@@ -54,14 +56,14 @@ class GenericParserSpec extends AnyFunSpec with Diagrams {
           |""".stripMargin
 
       val unit = new JJOnionParser(new StringReader(source)).unit()
-      val util = unit.toplevels.collectFirst { case c: AST.ClassDeclaration if c.name == "Util" => c }.get
-      val methods = util.sections.flatMap(_.members).collect { case m: AST.MethodDeclaration => m }
+      val util = unit.toplevelsList.asScala.toList.collectFirst { case c: AST.ClassDeclaration if c.name == "Util" => c }.get
+      val methods = util.sectionsList.asScala.toList.flatMap(_.membersList.asScala.toList).collect { case m: AST.MethodDeclaration => m }
       val main = methods.find(_.name == "main").get
-      val returns = main.block.elements.collect { case r: AST.ReturnExpression => r }
+      val returns = main.block.elementsList.asScala.toList.collect { case r: AST.ReturnExpression => r }
       val returned = returns.head.result
       val call = returned.asInstanceOf[AST.StaticMethodCall]
-      assert(call.typeArgs.nonEmpty)
-      assert(call.typeArgs.head.desc.toString == "String")
+      assert(!call.typeArgsList.isEmpty)
+      assert(call.typeArgsList.get(0).desc.toString == "String")
     }
 
     it("parses function type syntax") {
@@ -74,10 +76,10 @@ class GenericParserSpec extends AnyFunSpec with Diagrams {
           |""".stripMargin
 
       val unit = new JJOnionParser(new StringReader(source)).unit()
-      val clazz = unit.toplevels.collectFirst { case c: AST.ClassDeclaration if c.name == "FuncTypes" => c }.get
-      val methods = clazz.sections.flatMap(_.members).collect { case m: AST.MethodDeclaration => m }
+      val clazz = unit.toplevelsList.asScala.toList.collectFirst { case c: AST.ClassDeclaration if c.name == "FuncTypes" => c }.get
+      val methods = clazz.sectionsList.asScala.toList.flatMap(_.membersList.asScala.toList).collect { case m: AST.MethodDeclaration => m }
       val applyTwice = methods.find(_.name == "applyTwice").get
-      val fArg = applyTwice.args.head
+      val fArg = applyTwice.argsList.get(0)
       assert(fArg.typeRef.desc.isInstanceOf[AST.FunctionType])
     }
   }

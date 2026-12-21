@@ -32,6 +32,7 @@ class JsonIterableSpec extends AbstractShellSpec {
         |  }
         |}
         |""".stripMargin, "None", Array())
-    assert(Shell.Success("\"a/b\"") == result)
+    val path = java.nio.file.Paths.get("a", "b").toString.replace("\\", "\\\\")
+    assert(Shell.Success("\"" + path + "\"") == result)
   }
 }

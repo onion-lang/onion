@@ -1,5 +1,7 @@
 package onion.compiler
 
+import scala.jdk.CollectionConverters.*
+
 import onion.compiler.AST.*
 import onion.compiler.exceptions.CompilationException
 import onion.compiler.toolbox.Message
@@ -21,28 +23,28 @@ class AdtEnumRewritingSpec extends AnyFunSuite {
     sections: List[AccessSection] = Nil,
     typeParameters: List[TypeParameter] = Nil
   ): EnumDeclaration =
-    EnumDeclaration(loc, M_PUBLIC, "Choice", items(params), items(constants), items(sections), items(typeParameters),
+    EnumDeclaration(loc, M_PUBLIC, "Choice", params.asJava, constants.asJava, sections.asJava, typeParameters.asJava,
       java.util.List.of(), java.util.List.of())
 
   private val declaration = choice()
 
   private def expectedInterface(methods: List[MethodDeclaration] = Nil, params: List[TypeParameter] = Nil): InterfaceDeclaration =
-    InterfaceDeclaration(loc, M_PUBLIC | M_SEALED, "Choice", java.util.List.of(), items(methods), items(params),
+    InterfaceDeclaration(loc, M_PUBLIC | M_SEALED, "Choice", java.util.List.of(), methods.asJava, params.asJava,
       java.util.List.of(), java.util.List.of())
 
   private def expectedRecord(at: Location, name: String, params: List[TypeParameter], fields: List[Argument],
                              parent: TypeNode): RecordDeclaration =
-    RecordDeclaration(at, M_PUBLIC, name, items(params), items(fields), java.util.List.of(parent), null,
+    RecordDeclaration(at, M_PUBLIC, name, params.asJava, fields.asJava, java.util.List.of(parent), null,
       java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.List.of(),
       java.util.List.of(), java.util.List.of())
 
   private def unit(tops: List[Toplevel], rewriteBodies: Boolean = true): CompilationUnit =
     CompilationUnit(Location(1, 1), "choices.on", ModuleDeclaration(Location(1, 1), "demo"),
       ImportClause(Location(2, 1), java.util.List.of(AST.pair("List", "java.util.List")), java.util.List.of()),
-      items(tops), rewriteBodies, java.util.Set.of("existing"))
+      tops.asJava, rewriteBodies, java.util.Set.of("existing"))
 
   private def withTops(input: CompilationUnit, tops: List[Toplevel]): CompilationUnit =
-    input.copy(input.location, input.sourceFile, input.module, input.imports, items(tops),
+    input.copy(input.location, input.sourceFile, input.module, input.imports, tops.asJava,
       input.needsBodyRewrite, input.topLevelAssignedNamesSet)
 
   private def method(bodyLoc: Location, name: String, monad: TypeNode, body: BlockExpression): MethodDeclaration =
@@ -110,7 +112,7 @@ class AdtEnumRewritingSpec extends AnyFunSuite {
     val homogeneous = choice(constants = List(plain))
     val input = unit(List(homogeneous))
     assert(TestSupport.rewrite(input) == input)
-    val mixed = choice(constants = plain :: declaration.constants)
+    val mixed = choice(constants = plain :: declaration.constantsList.asScala.toList)
     assert(TestSupport.rewrite(unit(List(mixed))) == TestSupport.rewrite(unit(List(declaration))))
   }
 

@@ -241,7 +241,7 @@ public:
     }
     if descriptor is AST.ParameterizedType {
       val p = descriptor as AST.ParameterizedType
-      val mappedArgs: TypedAST.Type[]? = mapArguments(host.descriptors(p.params()))
+      val mappedArgs: TypedAST.Type[]? = mapArguments(host.descriptors(p.paramsList()))
       if mappedArgs == null { return noType() }
       val args = mappedArgs as TypedAST.Type[]
       val base = p.component()
@@ -260,7 +260,7 @@ public:
     }
     if descriptor is AST.FunctionType {
       val f = descriptor as AST.FunctionType
-      val params = host.descriptors(f.params())
+      val params = host.descriptors(f.paramsList())
       val mappedParams = new TypedAST.Type[params.length]
       var failed = false
       for var i: Int = 0; i < params.length; i++ {
@@ -288,13 +288,13 @@ public:
     }
     if descriptor is AST.WildcardType {
       val w = descriptor as AST.WildcardType
-      val upperBound = w.upperBound()
-      val lowerBound = w.lowerBound()
+      val upperBound = w.upperBoundOrNull()
+      val lowerBound = w.lowerBoundOrNull()
       var upper: TypedAST.Type? = asType(host.rootClass())
-      if upperBound.isDefined() { upper = map(upperBound.get() as AST.TypeDescriptor) }
+      if (upperBound != null) { upper = map(upperBound) }
       var lower: TypedAST.Type? = null
-      if lowerBound.isDefined() { lower = map(lowerBound.get() as AST.TypeDescriptor) }
-      return host.wildcard(upper as TypedAST.Type, lowerBound.isDefined(), lower as TypedAST.Type)
+      if (lowerBound != null) { lower = map(lowerBound) }
+      return host.wildcard(upper as TypedAST.Type, (lowerBound != null), lower as TypedAST.Type)
     }
     if descriptor is AST.NullableType {
       val inner: TypedAST.Type? = map((descriptor as AST.NullableType).inner())
@@ -437,13 +437,8 @@ public:
       else: return null
     }
   }
-  def descriptors(xs: scala.collection.immutable.List[AST.TypeDescriptor]): AST.TypeDescriptor[] {
-    val out = new AST.TypeDescriptor[xs.size()]
-    var i = 0
-    val it = xs.iterator()
-    while it.hasNext() { out[i] = it.next() as AST.TypeDescriptor; i++ }
-    return out
-  }
+  def descriptors(xs: java.util.List[AST.TypeDescriptor]): AST.TypeDescriptor[] =
+    xs.toArray(new AST.TypeDescriptor[0])
   def splitBase(desc: AST.TypeDescriptor): AST.TypeDescriptor =
     (context.typing().split(desc) as scala.Tuple2[Object, Object])._1() as AST.TypeDescriptor
   def splitDimension(desc: AST.TypeDescriptor): Int =

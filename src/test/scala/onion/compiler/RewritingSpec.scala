@@ -1,5 +1,7 @@
 package onion.compiler
 
+import scala.jdk.CollectionConverters.*
+
 import org.scalatest.funspec.AnyFunSpec
 import org.scalatest.diagrams.Diagrams
 import onion.compiler.TestSupport._
@@ -23,10 +25,10 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
     def extractDoExpression(source: String): AST.Expression = {
       val unit = parseUnit(source)
       val rewritten = rewrite(unit)
-      val clazz = rewritten.toplevels.head.asInstanceOf[AST.ClassDeclaration]
-      val method = clazz.sections.head.members.head.asInstanceOf[AST.MethodDeclaration]
+      val clazz = rewritten.toplevelsList.get(0).asInstanceOf[AST.ClassDeclaration]
+      val method = clazz.sectionsList.get(0).membersList.get(0).asInstanceOf[AST.MethodDeclaration]
       // Find the variable declaration with the do expression
-      method.block.elements.collectFirst {
+      method.block.elementsList.asScala.toList.collectFirst {
         case AST.LocalVariableDeclaration(_, _, "result", _, init) => init
         case AST.ReturnExpression(_, result) => result
       }.getOrElse(fail("Could not find do expression in rewritten AST"))
@@ -88,7 +90,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val result = extractDoExpression(source)
       result match {
         case AST.MethodCall(_, _: AST.UnqualifiedMethodCall, "map", List(closure: AST.ClosureExpression), _) =>
-          assert(closure.args.head.name == "x")
+          assert(closure.argsList.get(0).name == "x")
         case other =>
           fail(s"Expected MethodCall to map, got: $other")
       }
@@ -109,10 +111,10 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val result = extractDoExpression(source)
       result match {
         case AST.MethodCall(_, _, "bind", List(outerClosure: AST.ClosureExpression), _) =>
-          assert(outerClosure.args.head.name == "x")
-          outerClosure.body.elements.head match {
+          assert(outerClosure.argsList.get(0).name == "x")
+          outerClosure.body.elementsList.get(0) match {
             case AST.MethodCall(_, _, "map", List(innerClosure: AST.ClosureExpression), _) =>
-              assert(innerClosure.args.head.name == "y")
+              assert(innerClosure.argsList.get(0).name == "y")
             case other =>
               fail(s"Expected nested MethodCall to map, got: $other")
           }
@@ -136,7 +138,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val result = extractDoExpression(source)
       result match {
         case AST.MethodCall(_, _, "bind", List(closure: AST.ClosureExpression), _) =>
-          assert(closure.args.head.name == "_unused")
+          assert(closure.argsList.get(0).name == "_unused")
         case other =>
           fail(s"Expected MethodCall to bind with _unused arg, got: $other")
       }
@@ -407,13 +409,13 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val blk = block(exprBox(intLit(1)), exprBox(intLit(2)), exprBox(intLit(3)))
       val result = rewriteBlock(blk)
 
-      assert(result.elements.length == 3)
+      assert(result.elementsList.size() == 3)
     }
 
     it("handles empty block") {
       val blk = block()
       val result = rewriteBlock(blk)
-      assert(result.elements.isEmpty)
+      assert(result.elementsList.isEmpty)
     }
 
     it("handles null block") {
@@ -482,7 +484,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
 
       result match {
         case AST.ClosureExpression(_, _, _, args, _, body) =>
-          assert(args.head.name == "x")
+          assert(args.get(0).name == "x")
           assert(body != null)
         case other =>
           fail(s"Expected ClosureExpression, got: $other")
@@ -504,8 +506,8 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val unit = compilationUnit(List(clazz))
 
       val result = rewrite(unit)
-      val resultClass = result.toplevels.head.asInstanceOf[AST.ClassDeclaration]
-      val resultMethod = resultClass.sections.head.members.head.asInstanceOf[AST.MethodDeclaration]
+      val resultClass = result.toplevelsList.get(0).asInstanceOf[AST.ClassDeclaration]
+      val resultMethod = resultClass.sectionsList.get(0).membersList.get(0).asInstanceOf[AST.MethodDeclaration]
 
       assert(resultMethod.block != null)
     }
@@ -517,12 +519,12 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val unit = compilationUnit(List(clazz))
 
       val result = rewrite(unit)
-      val resultClass = result.toplevels.head.asInstanceOf[AST.ClassDeclaration]
-      val resultField = resultClass.sections.head.members.head.asInstanceOf[AST.FieldDeclaration]
+      val resultClass = result.toplevelsList.get(0).asInstanceOf[AST.ClassDeclaration]
+      val resultField = resultClass.sectionsList.get(0).membersList.get(0).asInstanceOf[AST.FieldDeclaration]
 
-      result.toplevels.head match {
+      result.toplevelsList.get(0) match {
         case declaration: AST.ClassDeclaration =>
-          declaration.sections.head.members.head match {
+          declaration.sectionsList.get(0).membersList.get(0) match {
             case AST.FieldDeclaration(_, _, "x", _, AST.IntegerLiteral(_, 42, _)) =>
               // Success
             case other =>
@@ -542,7 +544,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val unit = compilationUnit(List(globalVar))
       val result = rewrite(unit)
 
-      result.toplevels.head match {
+      result.toplevelsList.get(0) match {
         case AST.GlobalVariableDeclaration(_, _, "x", _, AST.Addition(_, _, _)) =>
           // Success - initializer expression was rewritten
         case other =>
@@ -578,7 +580,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val result = rewrite(unit)
 
       // If it parses and rewrites without exception, the test passes
-      assert(result.toplevels.nonEmpty)
+      assert(result.toplevelsList.size() > 0)
     }
 
     it("rewrites do expression inside loop") {
@@ -600,9 +602,9 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val result = rewrite(unit)
 
       // Verify the do expression was desugared
-      val testClass = result.toplevels.head.asInstanceOf[AST.ClassDeclaration]
-      val testMethod = testClass.sections.head.members.head.asInstanceOf[AST.MethodDeclaration]
-      val returnExpr = testMethod.block.elements.last.asInstanceOf[AST.ReturnExpression]
+      val testClass = result.toplevelsList.get(0).asInstanceOf[AST.ClassDeclaration]
+      val testMethod = testClass.sectionsList.get(0).membersList.get(0).asInstanceOf[AST.MethodDeclaration]
+      val returnExpr = testMethod.block.elementsList.asScala.toList.last.asInstanceOf[AST.ReturnExpression]
 
       returnExpr.result match {
         case AST.StaticMethodCall(_, typeRef, "successful", _, _) =>

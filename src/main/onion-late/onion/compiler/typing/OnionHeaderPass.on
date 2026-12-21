@@ -136,8 +136,8 @@ final class OnionHeaderPass {
       // Two `instance`s of one (trait, type) in a package lower to one class name. Say so
       // (E0097, as across modules) only when both are lowered instances; a real class is
       // E0008 (#2777).
-      if declaration.loweredInstance().isDefined() && host.isLoweredInstanceName(name) {
-        val traitType = declaration.loweredInstance().get() as AST.TypeNode
+      if (declaration.loweredInstanceOrNull() != null) && host.isLoweredInstanceName(name) {
+        val traitType = declaration.loweredInstanceOrNull() as AST.TypeNode
         host.report(host.DUPLICATE_TRAIT_INSTANCE(), declaration, items1(traitType.desc().toString()))
         return
       }
@@ -151,7 +151,7 @@ final class OnionHeaderPass {
       }
       return
     }
-    if declaration.loweredInstance().isDefined() { host.addLoweredInstanceName(name) }
+    if (declaration.loweredInstanceOrNull() != null) { host.addLoweredInstanceName(name) }
     host.recordDeclaringFile(name)
     host.register(declaration, node, imports)
   }
@@ -175,7 +175,7 @@ final class OnionHeaderPass {
       val text = new StringBuilder(descName(applied.component()))
       text.append("_")
       var first = true
-      foreach param in scala.jdk.javaapi.CollectionConverters::asJava(applied.params()) {
+      foreach param in applied.paramsList() {
         if !first { text.append("_") }
         first = false
         text.append(descName(param))

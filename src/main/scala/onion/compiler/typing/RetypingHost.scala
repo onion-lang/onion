@@ -95,7 +95,7 @@ final class RetypingHost(typing: Typing, calls: CallTypingContext) {
   def wildcardLower(tp: Type): Type = tp.asInstanceOf[WildcardType].lowerBound.orNull
 
   // The source.
-  def arguments(node: AST.ClosureExpression): Array[AST.Argument] = node.args.toArray
-  def elements(node: AST.BlockExpression): Array[AST.Node] = node.elements.toArray[AST.Node]
+  def arguments(node: AST.ClosureExpression): Array[AST.Argument] = node.argsList.asScala.toArray
+  def elements(node: AST.BlockExpression): Array[AST.Node] = node.elementsList.asScala.toArray[AST.Node]
   def containsReturn(node: AST.Node): Boolean = new onion.compiler.OnionAstScans().containsReturn(node)
 }

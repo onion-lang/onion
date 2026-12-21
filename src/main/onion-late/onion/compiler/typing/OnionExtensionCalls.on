@@ -160,7 +160,7 @@ final class OnionExtensionCalls conforms ExtensionCalls {
       host.reportAmbiguousMethods(node, node.name(), staticMethods)
       return none()
     }
-    return host.buildStaticCall(node, staticMethods[0], staticArgs, node.typeArgs(), typeSlot(expected), context, true)
+    return host.buildStaticCall(node, staticMethods[0], staticArgs, node.typeArgsList(), typeSlot(expected), context, true)
   }
 
   def buildSafeExtensionCall(node: AST.SafeMethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, params: TypedAST.Term[],
@@ -181,7 +181,7 @@ final class OnionExtensionCalls conforms ExtensionCalls {
       host.reportAmbiguousMethods(node, node.name(), staticMethods)
       return none()
     }
-    return host.buildSafeStaticCall(node, staticMethods[0], staticArgs, node.typeArgs(), typeSlot(expected), context, true,
+    return host.buildSafeStaticCall(node, staticMethods[0], staticArgs, node.typeArgsList(), typeSlot(expected), context, true,
       target, receiverBasicType(ext))
   }
 
@@ -762,14 +762,14 @@ public:
   def isAllSuperType(a: TypedAST.Type[], b: TypedAST.Type[]): Boolean = TypingGlue::isAllSuperType(a, b)
   def isAssignableWithBoxing(left: TypedAST.Type, right: TypedAST.Type): Boolean = calls.isAssignableWithBoxing(left, right)
   def isStatic(m: TypedAST.Method): Boolean = Modifier::isStatic(m.modifier())
-  def erasedSignatureKey(m: TypedAST.Method): Object = DuplicationChecks::erasedSignatureKey(m)
+  def erasedSignatureKey(m: TypedAST.Method): Object = DuplicationHost::erasedSignatureKey(m)
 
   // Arguments and terms.
   def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term? =
     termOrNull(calls.typed(node, context, expected as TypedAST.Type))
   def types(params: TypedAST.Term[]): TypedAST.Type[] = calls.types(params)
   def arguments(node: AST.MethodCall): AST.Expression[] {
-    val args = CollectionConverters::asJava(node.args())
+    val args = node.argsList()
     val result = new AST.Expression[args.size()]
     for var i: Int = 0; i < args.size(); i++ { result[i] = args[i] }
     return result
@@ -795,26 +795,26 @@ public:
     for var i: Int = 0; i < bounds.size(); i++ { boundArray[i] = bounds[i] }
     return TypingGlue::applied(ap.raw(), boundArray)
   }
-  def noTypeArguments(): scala.collection.immutable.List[AST.TypeNode] = emptyList()
+  def noTypeArguments(): java.util.List[AST.TypeNode] = java.util.Collections::emptyList()
   def toListCall(node: AST.MethodCall): AST.MethodCall =
-    new AST.MethodCall(node.location(), node.target(), "toList", AST::items(emptyList()), AST::items(emptyList()))
+    new AST.MethodCall(node.location(), node.target(), "toList", java.util.Collections::emptyList(), java.util.Collections::emptyList())
 
   // Building calls.
   /** `container.method(staticArgs)` with its arguments checked; `fillDefaults` fills left-out
    *  trailing arguments before a `[T: Trait]` method's dictionaries are injected (#3223). */
-  def buildStaticCall(node: AST.Node, method: TypedAST.Method, staticArgs: TypedAST.Term[], typeArgs: scala.collection.immutable.List[AST.TypeNode],
+  def buildStaticCall(node: AST.Node, method: TypedAST.Method, staticArgs: TypedAST.Term[], typeArgs: java.util.List[AST.TypeNode],
                       expected: TypedAST.Type?, context: LocalContext, fillDefaults: Boolean): TypedAST.Term {
     val container = method.affiliation()
-    return termOrNull(calls.buildResolvedCall(node, method, staticArgs, typeArgs, classSubst(container), expected as TypedAST.Type, context,
+    return termOrNull(calls.buildResolvedCall(node, method, staticArgs, scalaList(typeArgs), classSubst(container), expected as TypedAST.Type, context,
       (expectedArgs: TypedAST.Type[]) -> prepared(node, method, staticArgs, expectedArgs, fillDefaults),
       (finalParams: TypedAST.Term[]) -> new TypedAST.CallStatic(objectType(container), method, finalParams) as TypedAST.Term))
   }
   /** As [[buildStaticCall]], built as `target?.m(..)`: codegen takes the receiver from `target`. */
-  def buildSafeStaticCall(node: AST.Node, method: TypedAST.Method, staticArgs: TypedAST.Term[], typeArgs: scala.collection.immutable.List[AST.TypeNode],
+  def buildSafeStaticCall(node: AST.Node, method: TypedAST.Method, staticArgs: TypedAST.Term[], typeArgs: java.util.List[AST.TypeNode],
                           expected: TypedAST.Type?, context: LocalContext, fillDefaults: Boolean, target: TypedAST.Term,
                           receiverBasicType: TypedAST.BasicType?): TypedAST.Term {
     val container = method.affiliation()
-    return termOrNull(calls.buildResolvedCall(node, method, staticArgs, typeArgs, classSubst(container), expected as TypedAST.Type, context,
+    return termOrNull(calls.buildResolvedCall(node, method, staticArgs, scalaList(typeArgs), classSubst(container), expected as TypedAST.Type, context,
       (expectedArgs: TypedAST.Type[]) -> prepared(node, method, staticArgs, expectedArgs, fillDefaults),
       (finalParams: TypedAST.Term[]) -> new TypedAST.SafeStaticExtensionCall(node.location(), target, objectType(container), method,
         basicOption(receiverBasicType), tail(finalParams)) as TypedAST.Term))
@@ -913,7 +913,7 @@ public:
     val indices = new java.util.LinkedHashSet[Object]()
     foreach i in untypedClosureIndices { indices.add(i) }
     val kept = CollectionConverters::asJava(overloadSupport.disambiguateClosureOverloads(scalaList(applicable),
-      CollectionConverters::asScala(indices).toSet(), calls.closureSamMatcher(node.args(), context)))
+      CollectionConverters::asScala(indices).toSet(), calls.closureSamMatcher(scalaList(node.argsList()), context)))
     val result = new TypedAST.Method[kept.size()]
     for var i: Int = 0; i < kept.size(); i++ { result[i] = kept[i].method() }
     return result

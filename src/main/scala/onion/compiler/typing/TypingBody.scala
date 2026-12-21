@@ -9,7 +9,8 @@ import TypeNarrowingAnalysis.NarrowingInfo
 trait TypingBody {
   def owner: Typing
   def operators: Operators
-  def controlExpressionTyping: ControlExpressionTyping
+  def controlExpressionTyping: ControlExpressions
+  def typeSelectStatement(node: AST.SelectExpression, context: LocalContext): Term
   def run(): Unit
   def createEqualsForRef(lhs: Term, rhs: Term): Term
   def extractNarrowing(condition: AST.Expression, context: LocalContext): NarrowingInfo

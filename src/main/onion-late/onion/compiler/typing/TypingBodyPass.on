@@ -25,8 +25,11 @@ final class TypingBodyPass conforms TypingBody {
   val casts: OnionCasts
   val elvises: OnionElvis
   val closures: OnionClosures
-  val lowering: BlockElementLowering
-  val control: ControlExpressionTyping
+  val lowering: OnionBlockElements
+  val controlHost: ControlHost
+  val control: OnionControlExpressions
+  val selections: OnionSelectExpressions
+  val attempts: OnionTryExpressions
   val additions: OnionAdditions
   val lookups: OnionMethodLookups
   val patterns: OnionPatternEquals
@@ -53,8 +56,11 @@ public:
     casts = new OnionCasts(host)
     elvises = new OnionElvis(host)
     closures = new OnionClosures(new ClosureHost(typing, bodyContext, this))
-    lowering = new BlockElementLowering(typing, bodyContext, this)
-    control = new ControlExpressionTyping(typing, bodyContext, this)
+    lowering = new OnionBlockElements(new LoweringHost(typing, bodyContext, this))
+    controlHost = new ControlHost(typing, bodyContext, this)
+    control = new OnionControlExpressions(controlHost)
+    selections = new OnionSelectExpressions(typing, bodyContext, this, control)
+    attempts = new OnionTryExpressions(host)
     additions = new OnionAdditions(host)
     lookups = new OnionMethodLookups(new LookupHost(typing, bodyContext))
     patterns = new OnionPatternEquals(new PatternHost(bodyContext, this))
@@ -72,7 +78,9 @@ public:
 
   def owner(): Typing = typing
   def operators(): Operators = ops
-  def controlExpressionTyping(): ControlExpressionTyping = control
+  def controlExpressionTyping(): ControlExpressions = control
+  def typeSelectStatement(node: AST.SelectExpression, context: LocalContext): TypedAST.Term =
+    selections.typeSelect(node, context, true, null)
   def assignability(): AssignabilitySupport = assign
   def defaultJobs(): java.util.List[DefaultJob] = new OnionDeclarationBodies().unitDefaultJobs(declarations, unit)
 
@@ -148,7 +156,7 @@ public:
     ops.createEquals(binaryKind("EQUAL"), lhs, rhs)
 
   def extractNarrowing(condition: AST.Expression, context: LocalContext): TypeNarrowingAnalysis.NarrowingInfo =
-    control.extractNarrowing(condition, context)
+    controlHost.extractNarrowing(condition, context)
 
   def processNodes(nodes: AST.Expression[], typeRef: TypedAST.Type, bind: ClosureLocalBinding, context: LocalContext): TypedAST.Term =
     patterns.processNodes(nodes, typeRef, bind, context)
@@ -300,31 +308,31 @@ public:
   def superMethodCall(node: AST.SuperMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     CallReachParts::term(calls.typeSuperMethodCall(node, context, expected))
   def block(node: AST.BlockExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    CallReachParts::term(control.typeBlockExpression(node, context, expected))
+    control.typeBlockExpression(node, context, expected)
   def breakExpression(node: AST.BreakExpression, context: LocalContext): TypedAST.Term =
-    CallReachParts::term(control.typeBreakExpression(node, context))
+    new TypedAST.StatementTerm(node.location(), translate(node, context), host.bottomType())
   def continueExpression(node: AST.ContinueExpression, context: LocalContext): TypedAST.Term =
-    CallReachParts::term(control.typeContinueExpression(node, context))
+    new TypedAST.StatementTerm(node.location(), translate(node, context), host.bottomType())
   def foreachExpression(node: AST.ForeachExpression, context: LocalContext): TypedAST.Term =
-    CallReachParts::term(control.typeForeachExpression(node, context))
+    new TypedAST.StatementTerm(node.location(), translate(node, context), host.voidType())
   def forExpression(node: AST.ForExpression, context: LocalContext): TypedAST.Term =
-    CallReachParts::term(control.typeForExpression(node, context))
+    new TypedAST.StatementTerm(node.location(), translate(node, context), host.voidType())
   def ifExpression(node: AST.IfExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    CallReachParts::term(control.typeIfExpression(node, context, expected))
+    control.typeIfExpression(node, context, expected)
   def returnExpression(node: AST.ReturnExpression, context: LocalContext): TypedAST.Term =
-    CallReachParts::term(control.typeReturnExpression(node, context))
+    new TypedAST.StatementTerm(node.location(), translate(node, context), host.bottomType())
   def selectExpression(node: AST.SelectExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    CallReachParts::term(control.typeSelectExpression(node, context, false, expected))
+    selections.typeSelect(node, context, false, expected)
   def synchronizedExpression(node: AST.SynchronizedExpression, context: LocalContext): TypedAST.Term =
-    CallReachParts::term(control.typeSynchronizedExpression(node, context))
+    attempts.typeSynchronized(node, context)
   def throwExpression(node: AST.ThrowExpression, context: LocalContext): TypedAST.Term =
-    CallReachParts::term(control.typeThrowExpression(node, context))
+    new TypedAST.StatementTerm(node.location(), translate(node, context), host.bottomType())
   def tryExpression(node: AST.TryExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    CallReachParts::term(control.typeTryExpression(node, context, expected))
+    attempts.typeTry(node, context, expected)
   def whileExpression(node: AST.WhileExpression, context: LocalContext): TypedAST.Term =
-    CallReachParts::term(control.typeWhileExpression(node, context))
+    new TypedAST.StatementTerm(node.location(), translate(node, context), host.voidType())
   def loopStatement(node: AST.Expression, context: LocalContext): TypedAST.Term =
-    CallReachParts::term(control.typeLoopStatement(node, context))
+    new TypedAST.StatementTerm(node.location(), translate(node, context), host.voidType())
 
   def simple(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     select node {

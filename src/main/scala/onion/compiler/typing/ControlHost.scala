@@ -22,13 +22,6 @@ trait ControlExpressions {
   def foldLub(node: AST.Node, types: Array[Type]): Type
 }
 
-object ControlExpressions {
-  private val chosen: Class[?] =
-    Class.forName("onion.compiler.typing.OnionControlExpressions")
-  def create(host: ControlHost): ControlExpressions =
-    chosen.getConstructor(classOf[ControlHost]).newInstance(host).asInstanceOf[ControlExpressions]
-}
-
 /**
  * What `OnionControlExpressions` reaches of the typing in progress: typing an element or a
  * subexpression, the narrowing facts of a condition, scopes, and the typed tree's statement
@@ -53,8 +46,42 @@ final class ControlHost(typing: Typing, bodyContext: TypingBodyContext, body: Ty
   }
 
   /** The facts `condition` gives each branch; opaque to Onion. */
+  /**
+   * Extracts type narrowing information from a condition expression.
+   * Delegates to TypeNarrowingAnalysis with the type resolver.
+   */
+  private[typing] def extractNarrowing(condition: AST.Expression, context: LocalContext): NarrowingInfo =
+    TypeNarrowingAnalysis.extractNarrowing(condition, context, typing.mapFrom, fieldNullNarrow, topLevelVarNullNarrow)
+
+  /** The non-null type of an immutable (`val`) nullable field of the current
+    * class, for smart-casting an implicitly-accessed field after a null check.
+    * Only final fields are eligible — they cannot change between check and use. */
+  private def fieldNullNarrow(name: String): Option[TypedAST.Type] = {
+    val field = bodyContext.definition.findField(name)
+    if (field != null && Modifier.isFinal(field.modifier)) {
+      field.`type` match {
+        case n: TypedAST.NullableType => Some(n.innerType)
+        case _ => None
+      }
+    } else None
+  }
+
+  /** The non-null type of a top-level script `var` that no `def`, class or lambda assigns, so a
+    * null check on it can be flow-narrowed (RFC #2031 option 2). The caller still requires that
+    * the guarded region does not reassign it. */
+  private def topLevelVarNullNarrow(name: String): Option[TypedAST.Type] =
+    bodyContext.topLevelClass.flatMap { tc =>
+      val field = tc.field(name)
+      if (field == null || Modifier.isFinal(field.modifier) || (field.modifier & AST.M_STATIC) == 0
+          || bodyContext.deferredAssignedNames.contains(name)) None
+      else field.`type` match {
+        case n: TypedAST.NullableType => Some(n.innerType)
+        case _ => None
+      }
+    }
+
   def narrowing(condition: AST.Expression, context: LocalContext): AnyRef =
-    body.controlExpressionTyping.extractNarrowing(condition, context)
+    extractNarrowing(condition, context)
   /**
    * The facts of one branch added to `context`: every immutable one, and each one about a
    * `var` the condition itself does not reassign (#288, #289).

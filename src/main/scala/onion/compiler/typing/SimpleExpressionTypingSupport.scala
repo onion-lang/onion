@@ -8,14 +8,35 @@ import onion.compiler.TypedAST.BinaryTerm.Kind.*
 import onion.compiler.toolbox.Boxing
 import onion.compiler.typing.session.TypingBodyContext
 
+/** List and map literals: the class written in Onion (`OnionCollectionLiterals.on`)
+  * implements this. A null answer is "no term" (the error, if any, is reported). */
+trait CollectionLiterals {
+  def typeListLiteral(node: AST.ListLiteral, context: LocalContext, expected: Type): Term
+  def typeMapLiteral(node: AST.MapLiteral, context: LocalContext, expected: Type): Term
+}
+
+object CollectionLiterals {
+  private val chosen: Class[?] =
+    if (System.getProperty("onion.literals", "onion") == "scala") null
+    else
+      try Class.forName("onion.compiler.typing.OnionCollectionLiterals")
+      catch { case _: ClassNotFoundException => null }
+  def create(host: BodyHost): CollectionLiterals =
+    if (chosen == null) null
+    else chosen.getConstructor(classOf[BodyHost]).newInstance(host).asInstanceOf[CollectionLiterals]
+}
+
 private[compiler] final class SimpleExpressionTypingSupport(
   bodyContext: TypingBodyContext,
   typed: (AST.Expression, LocalContext, Type) => Option[Term],
   typeMemberSelection: (AST.MemberSelection, LocalContext) => Option[Term],
   typeBinaryAssignment: (AST.Expression, AST.Expression, AST.Expression, BinaryKind, LocalContext) => Option[Term],
   trySelfMethodQuiet: (AST.Id, LocalContext) => Option[Term],
-  assignability: AssignabilitySupport
+  assignability: AssignabilitySupport,
+  collectionLiterals: CollectionLiterals
 ) {
+  private def literals: CollectionLiterals = if (collectionLiterals == null || StandIns.forced) null else collectionLiterals
+
   def typeSimple(node: AST.Expression, context: LocalContext, expected: Type = null): Option[Term] =
     node match {
       case node@AST.AdditionAssignment(_, left, right) =>
@@ -57,9 +78,9 @@ private[compiler] final class SimpleExpressionTypingSupport(
       case node@AST.BooleanLiteral(loc, v) =>
         Some(new BoolValue(loc, v))
       case node: AST.ListLiteral =>
-        typeListLiteral(node, context, expected)
+        if (literals != null) Option(literals.typeListLiteral(node, context, expected)) else typeListLiteral(node, context, expected)
       case node: AST.MapLiteral =>
-        typeMapLiteral(node, context, expected)
+        if (literals != null) Option(literals.typeMapLiteral(node, context, expected)) else typeMapLiteral(node, context, expected)
       case node@AST.NullLiteral(loc) =>
         Some(new NullValue(loc))
       case node@AST.CurrentInstance(_) =>

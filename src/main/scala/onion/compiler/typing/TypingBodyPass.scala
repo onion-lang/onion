@@ -38,7 +38,8 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
     typeMemberSelection(_, _),
     typeCompoundAssignment(_, _, _, _, _),
     trySelfMethodQuiet(_, _),
-    assignabilitySupport
+    assignabilitySupport,
+    CollectionLiterals.create(new BodyHost(bodyContext, this))
   )
   private val declarationBodySupport = new DeclarationBodySupport(
     typing,
@@ -79,6 +80,7 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
     patternMatchSupport.processNodes(nodes, typeRef, bind, context)
 
   def knownNonNullBoxed(actual: Term): Boolean = assignabilitySupport.knownNonNullBoxed(actual)
+  private[typing] def assignability: AssignabilitySupport = assignabilitySupport
   def onionMadeCollection(term: Term): Boolean = assignabilitySupport.onionMadeCollection(term)
   def elementReadReceiver(term: Term): Option[Term] = assignabilitySupport.elementReadReceiver(term)
 

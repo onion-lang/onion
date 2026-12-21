@@ -14,6 +14,9 @@ import scala.jdk.CollectionConverters.*
 import onion.tools.CompilerOptions.*
 
 /**
+ * `onion script.on`. The implementation is written in Onion (`src/main/onion-late/onion/tools/OnionScriptRunner.on`),
+ * reached through [[FrontEnds]]; the Scala bodies (`standIn...`) stand in for it in a
+ * compiler built without it, and with `-Donion.frontends=scala`.
  *
  * @author Kota Mizushima
  *
@@ -45,6 +48,11 @@ object ScriptRunner {
   }
 
   def runMain(args: Array[String]): Int = {
+    val inOnion = FrontEnds.current
+    if (inOnion != null) inOnion.scriptMain(args) else standInRunMain(args)
+  }
+
+  private def standInRunMain(args: Array[String]): Int = {
     // Only the runner-option prefix (before the script file) is inspected;
     // flags after the script path are the script's own arguments.
     val prefix = args.take(scriptIndex(args))
@@ -186,8 +194,13 @@ object ScriptRunner {
 class ScriptRunner {
   private[this] val parser = new CommandLineParser(sharedOptionConfigs.asJava)
 
-  def run(commandLine: Array[String], verbose: Boolean = false): Int =
-    prepare(commandLine, verbose) match {
+  def run(commandLine: Array[String], verbose: Boolean = false): Int = {
+    val inOnion = FrontEnds.current
+    if (inOnion != null) inOnion.scriptRun(commandLine, verbose) else standInRun(commandLine, verbose)
+  }
+
+  private def standInRun(commandLine: Array[String], verbose: Boolean): Int =
+    standInPrepare(commandLine, verbose) match {
       case Left(exitCode) => exitCode
       case Right(prepared) => execute(prepared)
     }
@@ -198,6 +211,11 @@ class ScriptRunner {
    * so the compile daemon can do this half in its own process and hand the classes back.
    */
   def prepare(commandLine: Array[String], verbose: Boolean = false): Either[Int, ScriptRunner.Prepared] = {
+    val inOnion = FrontEnds.current
+    if (inOnion != null) inOnion.scriptPrepare(commandLine, verbose).toEither else standInPrepare(commandLine, verbose)
+  }
+
+  private def standInPrepare(commandLine: Array[String], verbose: Boolean): Either[Int, ScriptRunner.Prepared] = {
     if (commandLine.isEmpty) {
       printUsage()
       return Left(-1)
@@ -250,6 +268,11 @@ class ScriptRunner {
 
   /** The run half of `run`: executes compiled classes in this process. */
   def execute(prepared: ScriptRunner.Prepared): Int = {
+    val inOnion = FrontEnds.current
+    if (inOnion != null) inOnion.scriptExecute(prepared) else standInExecute(prepared)
+  }
+
+  private def standInExecute(prepared: ScriptRunner.Prepared): Int = {
     // Expose the script's file name so auto-CLI usage messages read
     // `usage: myscript.on <arg>` instead of the literal `<script>`.
     System.setProperty("onion.cli.script", prepared.scriptName)

@@ -1,0 +1,269 @@
+#!/usr/bin/env -S java -jar bootstrap/seed/onion-seed.jar
+// Gather changelog fragments from changelog.d/ into CHANGELOG.md.
+//
+// Each PR adds its own file, changelog.d/<issue>-<slug>.md, instead of editing CHANGELOG.md,
+// so two open PRs never conflict over the same lines. The PR that cuts a release runs `cut` to
+// move every fragment, together with anything still written directly under [Unreleased], under
+// the new version heading. Run it from the repository root (or pass --root).
+
+import {
+  java.io.File
+  java.io.PrintStream
+  java.time.LocalDate
+  java.time.ZoneOffset
+}
+
+class ChangelogError(message: String) extends RuntimeException(message) {}
+
+/** Text split into its `### Section` blocks: the lines before the first heading, then each section's entries. */
+record Sections(preamble: List[String], entries: Map[String, List[String]]) {
+public:
+  /** Lay the text out as CHANGELOG.md does, with a blank line after every block. */
+  def render(): List[String] {
+    val out: List[String] = []
+    if !preamble.isEmpty() {
+      out.addAll(preamble)
+      out.add("")
+    }
+    foreach (name, lines) in entries {
+      out.addAll(["### " + name, ""])
+      out.addAll(lines)
+      out.add("")
+    }
+    return out
+  }
+}
+
+/** CHANGELOG.md around [Unreleased]: `head` ends with that heading, `body` is what is under it. */
+record Document(head: List[String], body: List[String], rest: List[String])
+
+/** The next release's text and the fragment names it was gathered from. */
+record Release(sections: Sections, consumed: List[String])
+
+class Changelog(val root: String) {
+  // Keep a Changelog's sections, with Onion's Breaking first and Documentation last.
+  static val SECTIONS: List[String] =
+    ["Breaking", "Added", "Changed", "Deprecated", "Removed", "Fixed", "Security", "Documentation"]
+  static val FRAGMENT_DIR: String = "changelog.d"
+  static val UNRELEASED: String = "## [Unreleased]"
+
+  val document: File = new File(root, "CHANGELOG.md")
+  val directory: File = new File(root, FRAGMENT_DIR)
+
+  static def linesOf(text: String): List[String] = text.lines().toList()
+
+  static def trimBlank(lines: List[String]): List[String] {
+    var start = 0
+    var end = lines.size
+    while start < end && lines[start].isBlank() { start++ }
+    while end > start && lines[end - 1].isBlank() { end-- }
+    return lines.subList(start, end)
+  }
+
+  /**
+   * `strict` is for fragments: only known sections, nothing before the first heading, and at
+   * least one `- ` entry in each section.
+   */
+  static def parse(lines: List[String], where: String, strict: Boolean): Sections {
+    val preamble: List[String] = []
+    val sections: Map[String, List[String]] = [:]
+    var current = preamble
+    foreach i in 0..<lines.size {
+      val line = lines[i]
+      val at = where + ":" + (i + 1) + ": "
+      select line {
+        case re"### (.+?)\s*" (name):
+          if strict && !SECTIONS.contains(name) {
+            throw new ChangelogError(at + "unknown section '### " + name + "'; use one of: " + String::join(", ", SECTIONS))
+          }
+          // A repeated heading continues its section after a blank line.
+          current = sections.getOrDefault(name, [])
+          if !current.isEmpty() { current.add("") }
+          sections.put(name, current)
+        else:
+          if strict && line.startsWith("#") {
+            throw new ChangelogError(at + "only '### Section' headings belong in a fragment")
+          }
+          if strict && sections.isEmpty() && !line.isBlank() {
+            throw new ChangelogError(at + "text before the first '### Section' heading")
+          }
+          current.add(line)
+      }
+    }
+    val trimmed = sections.mapValues { entries -> trimBlank(entries) }
+    if strict {
+      foreach (name, entries) in trimmed {
+        if !entries.exists { entry -> entry.startsWith("- ") } {
+          throw new ChangelogError(where + ": section '### " + name + "' has no '- ' entry")
+        }
+      }
+      if trimmed.isEmpty() { throw new ChangelogError(where + ": no '### Section' heading") }
+    }
+    return new Sections(trimBlank(preamble), trimmed)
+  }
+
+  static def issueOf(name: String): Long =
+    select name {
+      case re"(\d+).*" (digits): Long::parseLong(digits)
+      else: 0L
+    }
+
+  /** Newest issue first, as in CHANGELOG.md; unnumbered fragments go last. */
+  static def compareFragments(a: String, b: String): Int {
+    val byIssue = Long::compare(issueOf(b), issueOf(a))
+    return if byIssue != 0 { byIssue } else { a.compareTo(b) }
+  }
+
+  def fragmentNames(): List[String] {
+    val names: List[String] = []
+    val files: File[]? = directory.listFiles()
+    if files != null {
+      foreach file in files {
+        val name = file.getName()
+        if !file.isFile() || name == "README.md" { continue }
+        if !name.endsWith(".md") { throw new ChangelogError(FRAGMENT_DIR + "/" + name + ": a fragment is a .md file") }
+        names.add(name)
+      }
+    }
+    names.sort((a, b) -> compareFragments(a, b))
+    return names
+  }
+
+  static def splitDocument(text: String): Document {
+    val lines = linesOf(text)
+    var start = 0
+    while start < lines.size && lines[start].strip() != UNRELEASED { start++ }
+    if start == lines.size { throw new ChangelogError("CHANGELOG.md has no '" + UNRELEASED + "' heading") }
+    var end = start + 1
+    while end < lines.size && !lines[end].startsWith("## ") { end++ }
+    return new Document(lines.subList(0, start + 1), lines.subList(start + 1, end), lines.subList(end, lines.size))
+  }
+
+  static def joined(lines: List[String]): String = String::join("\n", lines).replaceFirst("\\n+\\z", "")
+
+public:
+  /** Every fragment by file name. All malformed ones are reported at once, so one run fixes them all. */
+  def fragments(): Map[String, Sections] {
+    val parsed: Map[String, Sections] = [:]
+    val errors: List[String] = []
+    foreach name in fragmentNames() {
+      try {
+        val text = Files::readText(new File(directory, name))
+        parsed.put(name, parse(linesOf(text), FRAGMENT_DIR + "/" + name, true))
+      } catch e: ChangelogError {
+        errors.add(e.getMessage())
+      }
+    }
+    if !errors.isEmpty() { throw new ChangelogError(String::join("\n", errors)) }
+    return parsed
+  }
+
+  /** Fragments first (newest issue first), then what is written directly under [Unreleased]. */
+  def nextRelease(): Release {
+    val body = splitDocument(Files::readText(document)).body()
+    val unreleased = parse(body, "CHANGELOG.md [Unreleased]", false)
+    val parsed = fragments()
+    val names: List[String] = []
+    names.addAll(SECTIONS)
+    foreach name in unreleased.entries().keySet() {
+      if !names.contains(name) { names.add(name) }
+    }
+    val merged: Map[String, List[String]] = [:]
+    foreach name in names {
+      val entries: List[String] = []
+      foreach fragment in parsed.values() { entries.addAll(fragment.entries().getOrDefault(name, [])) }
+      entries.addAll(unreleased.entries().getOrDefault(name, []))
+      if !entries.isEmpty() { merged.put(name, entries) }
+    }
+    return new Release(new Sections(unreleased.preamble(), merged), parsed.keySet().toList())
+  }
+
+  def preview(): String {
+    val text = joined(nextRelease().sections().render())
+    return if text.isEmpty() { "(nothing unreleased)" } else { text }
+  }
+
+  /** Write the release section, delete the fragments it used and return their names. */
+  def cut(version: String, date: String): List[String] {
+    if !version.matches("\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.]+)?") {
+      throw new ChangelogError("'" + version + "' is not a version like 0.147.0 (no leading v)")
+    }
+    val text = Files::readText(document)
+    val heading = "## [" + version + "]"
+    if linesOf(text).exists { line -> line.startsWith(heading) } {
+      throw new ChangelogError("CHANGELOG.md already has a '" + heading + "' heading")
+    }
+    val release = nextRelease()
+    if release.sections().entries().isEmpty() {
+      throw new ChangelogError("nothing to release: no fragment and an empty [Unreleased]")
+    }
+    val parts = splitDocument(text)
+    val lines: List[String] = []
+    lines.addAll(parts.head())
+    lines.addAll(["", heading + " - " + date, ""])
+    lines.addAll(release.sections().render())
+    lines.addAll(parts.rest())
+    Files::writeText(document, joined(lines) + "\n")
+    foreach name in release.consumed() { Files::delete(new File(directory, name)) }
+    return release.consumed()
+  }
+}
+
+/** The command line, apart from `main` so the tests can run it and read what it prints. */
+class ChangelogCommand(val out: PrintStream, val err: PrintStream) {
+  static val USAGE: String = """usage: changelog.on [--root DIR] check | preview | cut VERSION [--date YYYY-MM-DD]
+
+  check              validate every fragment
+  preview            print what the next release will say
+  cut 0.147.0        write the release section and delete the fragments
+
+  --root DIR         the repository (default: the current directory)
+  --date DATE        the release date (default: today, UTC)"""
+
+  def misused(message: String): Int {
+    err.println(USAGE)
+    err.println("error: " + message)
+    return 2
+  }
+
+  def execute(changelog: Changelog, command: String, version: String, date: String): void {
+    select command {
+      case "check": out.println(changelog.fragments().size() + " fragment(s) OK")
+      case "preview": out.println(changelog.preview())
+      else:
+        foreach name in changelog.cut(version, date) { out.println("consumed changelog.d/" + name) }
+    }
+  }
+
+public:
+  /** Returns the exit code: 1 for a changelog that needs fixing, 2 for a command line that does. */
+  def run(args: String[]): Int {
+    val words = args.toList
+    if words.contains("--help") || words.contains("-h") {
+      out.println(USAGE)
+      return 0
+    }
+    val cutting = words.contains("cut")
+    val parsed = Cli::tryParse(args, if cutting { "command,root=,version,date=" } else { "command,root=" })
+    if !parsed.isOk() { return misused(String::join("; ", parsed.defects().map { d -> d.toString() })) }
+    val values = parsed.get()
+    val command = values[0]
+    if !["check", "preview", "cut"].contains(command) { return misused("unknown command: " + command) }
+    val root = values[1] ?: "."
+    // Without this, `check` in the wrong directory would find no fragments and call that OK.
+    if !Files::exists(new File(root, "CHANGELOG.md")) {
+      err.println("error: no CHANGELOG.md in '" + root + "'; run from the repository root or pass --root")
+      return 1
+    }
+    try {
+      val today = LocalDate::now(ZoneOffset::UTC).toString()
+      execute(new Changelog(root), command, if cutting { values[2] } else { "" }, if cutting { values[3] ?: today } else { today })
+      return 0
+    } catch e: ChangelogError {
+      err.println("error: " + e.getMessage())
+      return 1
+    }
+  }
+}
+
+def main(args: String[]): Int = new ChangelogCommand(System::out, System::err).run(args)

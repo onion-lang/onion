@@ -1,0 +1,153 @@
+import {
+  java.io.ByteArrayOutputStream
+  java.io.File
+  java.io.PrintStream
+  java.nio.file.Files as JFiles
+  onion.test.FunSuite
+}
+
+/** What one command line printed, and its exit code. */
+record Printed(status: Int, out: String, err: String)
+
+class ChangelogFragmentsSpec extends FunSuite {
+  static val CHANGELOG: String = """# Changelog
+
+Intro.
+
+## [Unreleased]
+
+### Fixed
+
+- **Direct entry (#100).**
+  - Before: old.
+
+## [0.146.0] - 2026-10-25
+
+### Fixed
+
+- **Released entry (#90).**
+"""
+
+  var root: String = ""
+
+  def changelog(): String = Files::readText(root + "/CHANGELOG.md")
+  def fragment(name: String): String = root + "/changelog.d/" + name
+  def write(name: String, text: String): void { Files::writeText(fragment(name), text) }
+
+  def changelogWith(arguments: List[String]): Printed {
+    val line = new String[arguments.size + 2]
+    line[0] = "--root"
+    line[1] = root
+    foreach i in 0..<arguments.size { line[i + 2] = arguments[i] }
+    val out = new ByteArrayOutputStream()
+    val err = new ByteArrayOutputStream()
+    val status = new ChangelogCommand(new PrintStream(out, true, "UTF-8"), new PrintStream(err, true, "UTF-8")).run(line)
+    return new Printed(status, out.toString("UTF-8"), err.toString("UTF-8"))
+  }
+
+  def assertContains(text: String, part: String): void { assert(text.contains(part), "no '" + part + "' in: " + text) }
+
+public:
+  override def beforeEach(): void {
+    root = JFiles::createTempDirectory("onion-changelog-").toString()
+    Files::mkdirs(root + "/changelog.d")
+    write("README.md", "# How to\n\n### Not a fragment\n")
+    Files::writeText(root + "/CHANGELOG.md", CHANGELOG)
+  }
+
+  override def afterEach(): void {
+    foreach name in Files::list(root + "/changelog.d") { Files::delete(fragment(name)) }
+    foreach name in ["/changelog.d", "/CHANGELOG.md", ""] { Files::delete(root + name) }
+  }
+
+  def this {
+    test("cut gathers fragments newest first above direct entries") {
+      write("2401-default-arg.md", "### Fixed\n\n- **Older fix (#2401).**\n  - Now: works.\n")
+      write("2430-empty-literal.md", "### Breaking\n\n- **Break (#2430).**\n\n### Fixed\n\n- **Newer fix (#2430).**\n")
+      val result = changelogWith(["cut", "0.147.0", "--date", "2026-10-27"])
+      assertEquals(result.err(), "")
+      assertEquals(result.status(), 0)
+      assertEquals(result.out().lines().toList(),
+        ["consumed changelog.d/2430-empty-literal.md", "consumed changelog.d/2401-default-arg.md"])
+      assertEquals(changelog(), """# Changelog
+
+Intro.
+
+## [Unreleased]
+
+## [0.147.0] - 2026-10-27
+
+### Breaking
+
+- **Break (#2430).**
+
+### Fixed
+
+- **Newer fix (#2430).**
+- **Older fix (#2401).**
+  - Now: works.
+- **Direct entry (#100).**
+  - Before: old.
+
+## [0.146.0] - 2026-10-25
+
+### Fixed
+
+- **Released entry (#90).**
+""")
+      assertEquals(Files::list(root + "/changelog.d"), ["README.md"])
+    }
+
+    test("preview changes nothing") {
+      write("2401-a.md", "### Added\n\n- **New thing (#2401).**\n")
+      val result = changelogWith(["preview"])
+      assertEquals(result.err(), "")
+      assertEquals(result.status(), 0)
+      assertEquals(result.out().lines().toList(), ["### Added", "", "- **New thing (#2401).**", "",
+        "### Fixed", "", "- **Direct entry (#100).**", "  - Before: old."])
+      assertEquals(changelog(), CHANGELOG)
+      assert(Files::exists(fragment("2401-a.md")))
+    }
+
+    test("check rejects a malformed fragment and names it") {
+      write("1-ok.md", "### Fixed\n\n- **Fine.**\n")
+      write("2-unknown.md", "### Fixes\n\n- **Typo in the section.**\n")
+      write("3-preamble.md", "- **No heading.**\n")
+      write("4-empty.md", "### Fixed\n\nJust prose.\n")
+      val result = changelogWith(["check"])
+      assertEquals(result.status(), 1)
+      assertContains(result.err(), "2-unknown.md:1: unknown section '### Fixes'")
+      assertContains(result.err(), "3-preamble.md:1: text before the first")
+      assertContains(result.err(), "4-empty.md: section '### Fixed' has no '- ' entry")
+      assert(!result.err().contains("1-ok.md"), result.err())
+    }
+
+    test("cut refuses a bad or existing version and an empty release") {
+      assertContains(changelogWith(["cut", "v0.147.0"]).err(), "not a version")
+      write("1-ok.md", "### Fixed\n\n- **Fine.**\n")
+      assertContains(changelogWith(["cut", "0.146.0"]).err(), "already has")
+      Files::writeText(root + "/CHANGELOG.md", "# Changelog\n\n## [Unreleased]\n\n## [0.1.0] - 2026-01-01\n")
+      Files::delete(fragment("1-ok.md"))
+      val result = changelogWith(["cut", "0.2.0"])
+      assertEquals(result.status(), 1)
+      assertContains(result.err(), "nothing to release")
+    }
+
+    test("a failed cut leaves everything in place") {
+      write("1-ok.md", "### Fixed\n\n- **Fine.**\n")
+      write("2-bad.md", "### Fixes\n\n- **Typo.**\n")
+      assertEquals(changelogWith(["cut", "0.147.0"]).status(), 1)
+      assertEquals(changelog(), CHANGELOG)
+      assert(Files::exists(fragment("1-ok.md")))
+    }
+
+    test("a wrong command line or directory is an error, not an empty check") {
+      assertEquals(changelogWith(["cut"]).status(), 2)
+      assertEquals(changelogWith(["check", "--date", "2026-10-27"]).status(), 2)
+      Files::delete(root + "/CHANGELOG.md")
+      assertContains(changelogWith(["check"]).err(), "no CHANGELOG.md")
+    }
+  }
+}
+
+new ChangelogFragmentsSpec().run()

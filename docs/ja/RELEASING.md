@@ -6,8 +6,8 @@
 
 1. **`main` が両ロケールで green であることを確認する。**
    ```bash
-   python3 build.py test --language en
-   python3 build.py test --language ja
+   ./build.on test --language en
+   ./build.on test --language ja
    ```
    診断メッセージが異なるため、両言語で全件を実行します。
 
@@ -23,7 +23,7 @@
    タグが存在した後（手順 4）に、それらを新しいバージョンの下に集め、その変更を PR として出します。
 
    ```bash
-   python3 scripts/changelog/changelog.py cut 0.2.0
+   ./scripts/changelog/changelog.on cut 0.2.0
    ```
 
 4. **リリースを開始する。**
@@ -65,7 +65,7 @@
 5. **CI に残りの作業を任せる。**
    [release workflow](https://github.com/onion-lang/onion/blob/main/.github/workflows/release.yml) は以下を実行します。
    - テストスイートの実行
-   - fat jar（`python3 build.py assembly`）と配布用ZIP（`python3 build.py dist`）のビルド
+   - fat jar（`./build.on assembly`）と配布用ZIP（`./build.on dist`）のビルド
    - タグがチェックアウトしたコミットを指していることの確認
    - fat jarの動作確認
    - SHA-256チェックサムの生成
@@ -86,11 +86,21 @@
 リリースを作成せずに同じ成果物をローカルでビルドするには:
 
 ```bash
-python3 build.py release
+./build.on release
 ```
 
 - `target/standalone/onion-assembly.jar`
 - `target/standalone/onion-dist.zip`
+
+## ステージ 0 のシード
+
+ビルドは `src/main/onion` と `src/main/onion-late` を、リポジトリに含まれるコンパイラ
+`bootstrap/seed/onion-seed.jar` でコンパイルします（[ブートストラップの説明（英語）](../design/self-hosting-bootstrap.md)）。
+リリースではシードを変更しません。
+
+- シードにない機能がビルド対象のソースで必要になったら、通常の PR で `./build.on update-seed` を
+  実行して更新します。同じ PR で回避策も取り除きます。
+- それ以外では急ぎません。ソースをコンパイルできる限り、古いシードも使えます。
 
 ## Maven Central への公開 {#publishing-to-maven-central}
 
@@ -98,7 +108,7 @@ python3 build.py release
 
 | アーティファクト | 内容 |
 |---|---|
-| `org.onion-lang:onion` | コンパイラ、ランタイムライブラリ、ツールを含むライブラリ jar。POM に ASM、JLine、LSP4J、tomlj、coursier `interface` などの依存関係を記載。コンパイラの実行に Scala は不要 |
+| `org.onion-lang:onion` | コンパイラ、ランタイムライブラリ、ツールを含むライブラリ jar。POM に ASM、JLine、LSP4J、tomlj、Ivy などの依存関係を記載 |
 | `org.onion-lang:onion-llm` | [LLM バッテリー](batteries/llm.md)。`com.anthropic:anthropic-java` に依存し、`org.onion-lang:onion` には `provided` で依存する |
 
 どちらにも `-sources.jar`、`-javadoc.jar`、`.asc` 署名、`.md5`/`.sha1` チェックサムが
@@ -108,7 +118,7 @@ python3 build.py release
 ### 仕組み
 
 `publish-central` はタグのソースから両モジュールをビルドします。
-`python3 project/central.py upload vX.Y.Z` はタグと HEAD の一致を検査し、
+`./project/release.on upload vX.Y.Z` はタグと HEAD の一致を検査し、
 作業ツリーに変更がある場合や SNAPSHOT 版の場合は停止します。
 GPG で各ファイルに署名し、署名を検証してから、`onionjar` でまとめた
 `target/standalone/central-bundle.zip` を [Central Portal API](https://central.sonatype.org/publish/publish-portal-api/) に送信します。
@@ -164,9 +174,9 @@ GPG で各ファイルに署名し、署名を検証してから、`onionjar` �
 
 ### ローカルでのドライラン
 
-`python3 build.py maven` で署名前の成果物を確認できます。署名も確認する場合は
+`./build.on maven` で署名前の成果物を確認できます。署名も確認する場合は
 リリースタグをチェックアウトし、GPG 鍵と `PGP_PASSPHRASE` を設定して
-`python3 project/central.py bundle vX.Y.Z` を実行します。出力先は
+`./project/release.on bundle vX.Y.Z` を実行します。出力先は
 `target/standalone/central-bundle.zip` です。アップロードは行いません。
 
 ### アーティファクトへの依存

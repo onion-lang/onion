@@ -88,6 +88,11 @@ public:
     return slot
   }
 
+  def assignedSlots(): Int[] = Arrays::copyOf(slots, slots.length)
+
+  /** Forgets the slots given out since `assignedSlots` returned `saved`. */
+  def restoreSlots(saved: Int[]): void { slots = saved }
+
   def isParameter(typedIndex: Int): Boolean = typedIndex >= 0 && parameterSet.get(typedIndex)
 
   def isBoxed(typedIndex: Int): Boolean = typedIndex >= 0 && boxedSet.get(typedIndex)

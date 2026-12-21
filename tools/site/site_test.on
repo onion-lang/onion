@@ -1,0 +1,165 @@
+import {
+  java.io.File
+  onion.site.*
+  onion.test.FunSuite
+}
+
+class SiteSpec extends FunSuite {
+  var folder: File = new File("")
+
+  def write(path: String, text: String): void {
+    val file = new File(folder, path)
+    file.getParentFile().mkdirs()
+    Files::writeText(file, text)
+  }
+
+  def settings(nav: String): void = write("docs/site.json", "{\"name\": \"S\", \"url\": \"https://x.org/\", \"description\": \"D\", \"author\": \"A\", " +
+    "\"repository\": \"https://r\", \"edit\": \"https://r/edit/\", \"logo\": \"logo.svg\", \"favicon\": \"logo.svg\", " +
+    "\"exclude\": [\"private/\"], \"languages\": {\"ja\": \"日本語\"}, \"nav\": " + nav + "}")
+
+  def standard(): void {
+    settings("[{\"Home\": \"index.md\"}, {\"日本語\": [{\"ホーム\": \"ja/index.md\"}, {\"ガイド\": [{\"型\": \"ja/guide/types.md\"}]}]}, {\"Guide\": [{\"Types\": \"guide/types.md\"}, {\"API\": \"api/index.html\"}]}]")
+    write("docs/index.md", "# Home\n\nThe first page of this site. [t](guide/types.md#type-names)\n")
+    write("docs/guide/types.md", "# Types\n\n## Type names\n\n[h](../index.md) [a](../api/index.html#m) [s](#type-names) ![l](../logo.svg)\n")
+    write("docs/ja/index.md", "# ホーム\n\n[型](guide/types.md#型の名前)\n")
+    write("docs/ja/guide/types.md", "# 型\n\n## 型の名前\n\n配列の説明\n\n## 型の名前\n\n| 甲 | 乙 |\n|---|---|\n| あ | い |\n")
+    write("docs/api/index.html", "<p id=\"m\"><a href=\"#m\">m</a></p>")
+    write("docs/logo.svg", "<svg/>")
+    write("tools/site/assets/site.css", "")
+    write("tools/site/assets/site.js", "")
+  }
+
+  def problems(): String = Site::load(new File(folder, "docs")).problems.map { p -> p.show() }.join("\n")
+
+  def expects(message: String): void {
+    val found = problems()
+    assert(found.contains(message), "expected `" + message + "` in:\n" + found)
+  }
+
+  def out(path: String): String = Files::readText(new File(folder, "site/" + path))
+
+  static def delete(file: File): void {
+    if file.isDirectory() { foreach child in file.listFiles() { delete(child) } }
+    file.delete()
+  }
+
+  def git(place: File, arguments: List[String]): String {
+    val command = new java.util.ArrayList[String](["git", "-c", "user.name=T", "-c", "user.email=t@example.com"])
+    command.addAll(arguments)
+    val process = new ProcessBuilder(command as java.util.List[String]).directory(place).redirectErrorStream(true).start()
+    val output = new String(process.getInputStream().readAllBytes(), "UTF-8").trim()
+    assertEquals(process.waitFor(), 0)
+    return output
+  }
+
+public:
+  override def beforeEach(): void {
+    folder = java.nio.file.Files::createTempDirectory("onion-site-test").toFile()
+    standard()
+  }
+  override def afterEach(): void { delete(folder) }
+
+  def this {
+    test("slugs are Python-Markdown's") {
+      assertEquals(Slugs::slug("Null安全 & `T?`"), "null-t")
+      assertEquals(Slugs::slug("  Café -- Über_uns!  "), "cafe-uber_uns")
+      val slugs = new Slugs()
+      assertEquals(["A b", "A b", "型", "名前", "A b", "a b_1"].map { t -> slugs.unique(t) }, ["a-b", "a-b_1", "_1", "_2", "a-b_2", "a-b_3"])
+    }
+    test("GitHub's slugs keep Japanese") {
+      val slugs = new Slugs()
+      assertEquals(["Map のメソッド", "型 (T?)", "型 (T?)"].map { t -> slugs.github(t) }, ["map-のメソッド", "型-t", "型-t-1"])
+    }
+    test("addresses") {
+      assertEquals(["index.md", "ja/index.md", "a/b.md", "RELEASING.md"].map { p -> Page::addressOf(p) }, ["", "ja/", "a/b/", "RELEASING/"])
+      assertEquals(Site::relative("guide/a/", "guide/b/"), "../b/")
+      assertEquals(Site::relative("guide/a/", ""), "../../")
+      assertEquals(Site::relative("", "guide/a/"), "guide/a/")
+      assertEquals(Site::relative("a/", "a/"), "./")
+    }
+    test("a sound site builds with its links resolved") {
+      assertEquals(problems(), "")
+      assertEquals(Main::run(["build"], folder), 0)
+      assert(out("index.html").contains("<a href=\"guide/types/#type-names\">t</a>"))
+      val types = out("guide/types/index.html")
+      foreach part in ["<html lang=\"en\">", "<title>Types - S</title>", "<a href=\"../../\">h</a>", "<a href=\"../../api/index.html#m\">a</a>", "<a href=\"#type-names\">s</a>",
+          "<img src=\"../../logo.svg\"", "href=\"https://r/edit/guide/types.md\"", "hreflang=\"ja\" href=\"https://x.org/ja/guide/types/\"", "rel=\"prev\" href=\"../../\""] {
+        assert(types.contains(part), part)
+      }
+      assert(out("ja/index.html").contains("<html lang=\"ja\">"))
+      assert(out("ja/index.html").contains("<a href=\"guide/types/#_2\">"), "a GitHub id leads to the published one")
+      assert(out("404.html").contains("href=\"/assets/site.css\""))
+      assert(out("sitemap.xml").contains("<loc>https://x.org/ja/guide/types/</loc>"))
+      assertEquals(out("api/index.html"), Files::readText(new File(folder, "docs/api/index.html")))
+    }
+    test("broken links and anchors are reported with their line") {
+      write("docs/index.md", "# Home\n\n[a](gone.md)\n[b](guide/types.md#gone)\n[c](../README.md)\n[d](#gone)\n[e](/guide/)\n[f](api/index.html#gone)\n[g](private/x.md)\n")
+      write("docs/private/x.md", "# X\n")
+      expects("docs/index.md:3: `gone.md`: docs/gone.md does not exist")
+      expects("docs/index.md:4: `guide/types.md#gone`: docs/guide/types.md has no heading")
+      expects("docs/index.md:5: `../README.md` is outside docs/")
+      expects("docs/index.md:6: `#gone`")
+      expects("docs/index.md:7: unsupported link `/guide/`")
+      expects("docs/index.md:8: `api/index.html#gone`")
+      expects("docs/index.md:9: `private/x.md`: docs/private/x.md is not published")
+    }
+    test("pages and the navigation must agree") {
+      write("docs/orphan.md", "# O\n")
+      new File(folder, "docs/guide/types.md").delete()
+      expects("docs/orphan.md: this page is not in the navigation")
+      expects("docs/guide/types.md does not exist")
+    }
+    test("a problem stops the build and nothing is written") {
+      write("docs/orphan.md", "# O\n")
+      assertEquals(Main::run(["build"], folder), 1)
+      assert(!new File(folder, "site").exists())
+    }
+    test("onion fences are checked in the README and in unpublished pages") {
+      write("README.md", "# R\n\n```onion\nval s = \"open\n```\n")
+      write("docs/private/x.md", "```onion\n\"\n```\n")
+      expects("README.md:4: the compiler cannot read")
+      expects("docs/private/x.md:2: the compiler cannot read")
+    }
+    test("the output directory is not emptied unless it is a site") {
+      write("site/precious.txt", "x")
+      assertEquals(Main::run(["build"], folder), 1)
+      assertEquals(out("precious.txt"), "x")
+    }
+    test("unknown commands and options are refused") {
+      assertEquals(Main::run([], folder), 2)
+      assertEquals(Main::run(["build", "--strict"], folder), 2)
+    }
+    test("the search index has a record for each heading") {
+      val site = Site::load(new File(folder, "docs"))
+      val items = SearchIndex::records([site.pages.get("ja/guide/types.md")])
+      assertEquals(items.map { i -> i.get("u") }, ["ja/guide/types/", "ja/guide/types/#_2", "ja/guide/types/#_3"])
+      assertEquals(items[1].get("p"), "型")
+      assertEquals(items[1].get("h"), "型の名前")
+      assertEquals(items[1].get("t"), "配列の説明")
+      assertEquals(items[2].get("t"), "甲 乙 あ い")
+    }
+    test("deploy adds one commit to the branch and leaves the repository alone") {
+      git(folder, ["init", "-q", "--bare", "remote.git"])
+      git(folder, ["init", "-q", "-b", "main"])
+      git(folder, ["add", "docs"])
+      git(folder, ["commit", "-q", "-m", "source"])
+      val remote = new File(folder, "remote.git")
+      val arguments = ["deploy", "--remote", remote.getPath()]
+      assertEquals(Main::run(arguments, folder), 1)
+      assertEquals(Main::run(["build"], folder), 0)
+      val before = git(folder, ["status", "--porcelain"])
+      assertEquals(Main::run(arguments, folder), 0)
+      val files = git(remote, ["ls-tree", "-r", "--name-only", "gh-pages"]).split("\n").toList
+      foreach name in ["index.html", ".nojekyll", "404.html", "guide/types/index.html", "search/ja.json"] { assert(files.contains(name), name) }
+      assertEquals(git(folder, ["status", "--porcelain"]), before)
+      assertEquals(Main::run(arguments, folder), 0)
+      assertEquals(git(remote, ["rev-list", "--count", "gh-pages"]), "1")
+      new File(folder, "site/guide/types/index.html").delete()
+      assertEquals(Main::run(arguments, folder), 0)
+      assertEquals(git(remote, ["rev-list", "--count", "gh-pages"]), "2")
+      assert(!git(remote, ["ls-tree", "-r", "--name-only", "gh-pages"]).split("\n").toList.contains("guide/types/index.html"))
+    }
+  }
+}
+
+new SiteSpec().run()

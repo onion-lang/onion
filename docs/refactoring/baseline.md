@@ -1,7 +1,10 @@
 # Maintainability refactoring baseline
 
 This baseline records the repository state before production-code changes in the
-maintainability program. Generated logs live under `target/refactoring-baseline/`
+maintainability program, when Onion was written in Scala and built with sbt.
+The commands and numbers are kept as measured.
+
+Generated logs live under `target/refactoring-baseline/`
 and are intentionally not tracked.
 
 ## Repository state
@@ -85,13 +88,14 @@ be removed or explicitly accepted before warnings become a hard CI gate.
 
 ## Source and history snapshot
 
-Run:
+The current audit command is:
 
 ```text
-scripts/maintainability/audit.py --output-dir target/maintainability --max-commits 200
+./scripts/maintainability/audit.on --output-dir target/maintainability --max-commits 200
 ```
 
-The audit found 330 tracked hand-written main-source files and 54,630 LOC. It
+The numbers below were measured by the earlier script, over the Scala and Java sources.
+It found 330 tracked hand-written main-source files and 54,630 LOC. It
 excludes generated output under `target/`. Its history window contains 186
 commits that touched current main-source paths.
 

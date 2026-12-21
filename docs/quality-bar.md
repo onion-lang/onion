@@ -13,7 +13,7 @@ had already drifted after the effect-table / tool-capability / tool-contracts wo
 
 | # | Dimension | How to measure | Current (approx.; see note below) | Pass threshold |
 |---|-----------|----------------|----------------------|----------------|
-| 1 | Test suite | `python build.py test --language en` (see the note below) | 15250 pass / 0 fail | 0 failed, 0 skipped |
+| 1 | Test suite | `./build.on test --language en` (see the note below) | 15250 pass / 0 fail | 0 failed, 0 skipped |
 | 2 | Sample health | `SampleCompilesSpec` (compiles every `run/*.on`) | 610 / 610 compile | all compile, no rot |
 | 3 | Large programs | count of `run/*.on` ≥ 100 lines that run end-to-end as-is | 531 (see `run/` for the full, alphabetized list — no longer enumerated here, see note below) | ≥ 5 |
 | 4 | Feature coverage | checklist below demonstrated inside the large samples | complete | every item ✓ |

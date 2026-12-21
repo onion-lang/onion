@@ -1,0 +1,317 @@
+module onion.site
+
+import {
+  java.io.File
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.HashSet
+  java.util.LinkedHashMap
+  java.util.TreeMap
+  java.util.regex.Pattern
+}
+
+/** An entry of the navigation: a page, a file such as `api/index.html`, or a group. */
+class Entry(val title: String, val path: String?, val parent: Entry?) {
+public:
+  val children: ArrayList[Entry] = new ArrayList[Entry]()
+
+  /** The first page or file at or below this entry. */
+  def first(): String = if path != null { path!! } else if children.isEmpty() { "" } else { children[0].first() }
+
+  /** Whether `other` is this entry or lies above it. */
+  def isWithin(other: Entry): Boolean {
+    var at: Entry? = this
+    while at != null {
+      if at === other { return true }
+      at = at!!.parent
+    }
+    return false
+  }
+}
+
+/** The site's settings and navigation, read from `docs/site.json`. */
+class Settings(val file: String) {
+public:
+  val texts: HashMap[String, String] = new HashMap[String, String]()
+  val excluded: ArrayList[String] = new ArrayList[String]()
+  /** Each language other than English, with the navigation group that holds its pages. */
+  val languages: LinkedHashMap[String, Entry] = new LinkedHashMap[String, Entry]()
+  val root: Entry = new Entry("", null, null)
+  val entries: ArrayList[Entry] = new ArrayList[Entry]()
+  val problems: ArrayList[Problem] = new ArrayList[Problem]()
+
+  static val KEYS: List[String] = ["name", "url", "description", "author", "repository", "edit", "logo", "favicon"]
+
+  static def read(file: String, text: String): Settings {
+    val settings = new Settings(file)
+    val data = Json::asObject(try { Json::parse(text) } catch e: Json.JsonParseException {
+      settings.problems.add(new Problem(file, 0, "not valid JSON: " + e.getMessage()))
+      new HashMap[String, Object]()
+    })
+    foreach key in KEYS {
+      val value = data.get(key)
+      if value is String { settings.texts.put(key, value as String) }
+      else {
+        settings.texts.put(key, "")
+        settings.problems.add(new Problem(file, 0, "`" + key + "` is missing"))
+      }
+    }
+    foreach key in data.keySet() {
+      if !KEYS.contains(key) && !["exclude", "languages", "nav"].contains(key) {
+        settings.problems.add(new Problem(file, 0, "unknown setting `" + key + "`"))
+      }
+    }
+    if data.get("exclude") != null { foreach item in Json::asArray(data.get("exclude")) { settings.excluded.add(item.toString()) } }
+    if data.get("nav") != null { settings.group(settings.root, Json::asArray(data.get("nav"))) }
+    if data.get("languages") != null {
+      val named = Json::asObject(data.get("languages"))
+      foreach code in named.keySet() {
+        val found = settings.root.children.find { e -> e.title == named.get(code) }
+        if found == null { settings.problems.add(new Problem(file, 0, "no navigation group is called `" + named.get(code) + "`")) }
+        else { settings.languages.put(code, found!!) }
+      }
+    }
+    return settings
+  }
+
+  def text(key: String): String = texts.get(key)
+
+  def isExcluded(path: String): Boolean =
+    excluded.any { p -> if p.endsWith("/") { path.startsWith(p) } else { path == p } }
+
+  def language(entry: Entry): String {
+    foreach code in languages.keySet() { if entry.isWithin(languages.get(code)) { return code } }
+    return "en"
+  }
+
+  /** The entries shown as tabs in a language. */
+  def tabs(language: String): List[Entry] {
+    if languages.containsKey(language) { return languages.get(language).children }
+    return root.children.filter { e -> !languages.containsValue(e) }
+  }
+
+private:
+  def group(parent: Entry, items: List[Object]): void {
+    foreach item in items {
+      if item is java.util.Map {
+        val named = Json::asObject(item)
+        foreach title in named.keySet() {
+          val value = named.get(title)
+          val entry = new Entry(title, if value is String { value as String } else { null }, parent)
+          parent.children.add(entry)
+          if value is String { entries.add(entry) }
+          else if value is java.util.List { group(entry, Json::asArray(value)) }
+          else { problems.add(new Problem(file, 0, "`" + title + "` in the navigation needs a page or a list")) }
+        }
+      } else { problems.add(new Problem(file, 0, "a navigation entry is written { \"Title\": \"page.md\" }")) }
+    }
+  }
+}
+
+/** A published page: its place in the navigation, its address below the site root, its content. */
+class Page(val source: String, val entry: Entry, val language: String, val content: Document) {
+public:
+  val address: String = Page::addressOf(source)
+  val ids: HashSet[String] = new HashSet[String]()
+
+  /** `guide/overview.md` is published at `guide/overview/`, `ja/index.md` at `ja/`. */
+  static def addressOf(source: String): String {
+    val stem = source.substring(0, source.length() - 3)
+    if stem == "index" { return "" }
+    if stem.endsWith("/index") { return stem.substring(0, stem.length() - 5) }
+    return stem + "/"
+  }
+
+  def isHome(): Boolean = address.isEmpty() || address == language + "/"
+}
+
+/** Reads the documentation, checks it and holds everything that will be written. */
+class Site(val docs: File, val settings: Settings) {
+public:
+  val pages: LinkedHashMap[String, Page] = new LinkedHashMap[String, Page]()
+  /** Files published as they are, by path below `docs/`. */
+  val files: TreeMap[String, File] = new TreeMap[String, File]()
+  val problems: ArrayList[Problem] = new ArrayList[Problem]()
+  val skipped: HashSet[String] = new HashSet[String]()
+
+  static def load(docs: File): Site {
+    val file = new File(docs, "site.json")
+    if !file.isFile() { throw new IllegalArgumentException("no " + file + "; run this from the repository root") }
+    val site = new Site(docs, Settings::read(docs.getName() + "/site.json", Files::readText(file)))
+    site.read()
+    return site
+  }
+
+  /** Where a file of the documentation is named in a problem. */
+  def shown(path: String): String = docs.getName() + "/" + path
+
+  /** The address of `target` as written on the page at `from`; null `from` gives an absolute path. */
+  def href(from: String?, target: String): String {
+    if from == null { return java.net.URI::create(settings.text("url")).getPath() + target }
+    return Site::relative(from!!, target)
+  }
+
+  static def relative(from: String, target: String): String {
+    var common = 0
+    var at = from.indexOf("/")
+    while at >= 0 && target.startsWith(from.substring(0, at + 1)) {
+      common = at + 1
+      at = from.indexOf("/", common)
+    }
+    val ups = from.substring(common).replaceAll("[^/]", "").length()
+    val address = Strings::repeat("../", ups) + target.substring(common)
+    return if address.isEmpty() { "./" } else { address }
+  }
+
+  /** A page's HTML with every link pointing at its published address. */
+  def body(page: Page): String {
+    var html = page.content.html.toString()
+    var n = 0
+    foreach link in page.content.links {
+      html = html.replace(Markdown::hole(n), Html::attribute(resolve(page, link, false)))
+      n += 1
+    }
+    return html
+  }
+
+private:
+  def problem(file: String, line: Int, message: String): void { problems.add(new Problem(file, line, message)) }
+
+  def read(): void {
+    problems.addAll(settings.problems)
+    foreach file in Files::walk(docs.getPath()) {
+      if settings.isExcluded(file) { skipped.add(file) }
+      else if file.split("/").toList.any { part -> part.startsWith(".") } || file == "site.json" { }
+      else { files.put(file, new File(docs, file)) }
+    }
+    foreach entry in settings.entries {
+      val path = entry.path!!
+      if !files.containsKey(path) && !pages.containsKey(path) {
+        val why = if skipped.contains(path) { "is excluded" } else { "does not exist" }
+        problem(settings.file, 0, "`" + entry.title + "` is in the navigation, but " + shown(path) + " " + why)
+      } else if pages.containsKey(path) {
+        problem(settings.file, 0, shown(path) + " is in the navigation twice")
+      } else if path.endsWith(".md") {
+        val content = Markdown::render(shown(path), Files::readText(files.get(path)))
+        val page = new Page(path, entry, settings.language(entry), content)
+        foreach heading in content.headings { page.ids.add(heading.id()) }
+        if content.headings.isEmpty() || content.headings[0].level() != 1 { problem(shown(path), 1, "a page starts with a `# ` heading") }
+        pages.put(path, page)
+        files.remove(path)
+        problems.addAll(content.problems)
+      }
+    }
+    foreach file in files.keySet() {
+      if file.endsWith(".md") { problem(shown(file), 0, "this page is not in the navigation; add it to " + settings.file + " or exclude it") }
+    }
+    foreach page in pages.values() { foreach link in page.content.links { resolve(page, link, true) } }
+    foreach file in files.keySet() { if file.endsWith(".html") { checkHtml(file) } }
+    fences()
+  }
+
+  /** Where a link leads. With `check`, a link that leads nowhere is reported. */
+  def resolve(page: Page, link: Link, check: Boolean): String {
+    val target = link.target()
+    val file = shown(page.source)
+    if target.matches("(https?|mailto):.*") { return target }
+    if target.isEmpty() || target.startsWith("/") || target.matches("[A-Za-z][A-Za-z0-9+.-]*:.*") {
+      if check { problem(file, link.line(), "unsupported link `" + target + "`; use a path relative to this page or an https address") }
+      return target
+    }
+    val mark = target.indexOf("#")
+    val path = decode(if mark < 0 { target } else { target.substring(0, mark) })
+    val fragment = if mark < 0 { "" } else { decode(target.substring(mark + 1)) }
+    val full = if path.isEmpty() { page.source } else { Site::join(page.source, path) }
+    if full == null {
+      if check { problem(file, link.line(), "`" + target + "` is outside " + docs.getName() + "/; link to it on GitHub") }
+      return target
+    }
+    if pages.containsKey(full) {
+      val other = pages.get(full)
+      val address = if other === page && mark >= 0 { "" } else { Site::relative(page.address, other.address) }
+      if mark < 0 { return address }
+      if fragment.isEmpty() { return address + "#" }
+      val id = Site::anchor(other, fragment)
+      if id == null {
+        if check { problem(file, link.line(), "`" + target + "`: " + shown(full!!) + " has no heading `#" + fragment + "`") }
+        return target
+      }
+      return address + "#" + id
+    }
+    if files.containsKey(full) && !full!!.endsWith(".md") {
+      if check && !fragment.isEmpty() && !ids(full!!).contains(fragment) {
+        problem(file, link.line(), "`" + target + "`: " + shown(full!!) + " has no id `" + fragment + "`")
+      }
+      return Site::relative(page.address, full!!) + (if mark < 0 { "" } else { "#" + fragment })
+    }
+    if check {
+      val why = if skipped.contains(full) { " is not published" } else if files.containsKey(full) { " is not in the navigation" } else { " does not exist" }
+      problem(file, link.line(), "`" + target + "`: " + shown(full!!) + why)
+    }
+    return target
+  }
+
+  static def decode(text: String): String =
+    if text.contains("%") { java.net.URLDecoder::decode(text.replace("+", "%2B"), "UTF-8") } else { text }
+
+  /** The published id for a fragment written as that id or as GitHub's id of the heading. */
+  static def anchor(page: Page, fragment: String): String? {
+    if page.ids.contains(fragment) { return fragment }
+    val heading = page.content.headings.find { h -> h.github() == fragment }
+    return if heading == null { null } else { heading!!.id() }
+  }
+
+  /** `path` as seen from the file `from`, below `docs/`; null when it leaves `docs/`. */
+  static def join(from: String, path: String): String? {
+    val parts = new ArrayList[String]()
+    val slash = from.lastIndexOf("/")
+    foreach part in ((if slash < 0 { "" } else { from.substring(0, slash) }) + "/" + path).split("/") {
+      if part == ".." {
+        if parts.isEmpty() { return null }
+        parts.remove(parts.size() - 1)
+      } else if !part.isEmpty() && part != "." { parts.add(part) }
+    }
+    return parts.join("/")
+  }
+
+  def ids(file: String): HashSet[String] = new HashSet[String](attributes(Files::readText(files.get(file)), "id"))
+
+  static def attributes(html: String, name: String): List[String] {
+    val matcher = Pattern::compile("\\s" + name + "=\"([^\"]*)\"").matcher(html)
+    val found = new ArrayList[String]()
+    while matcher.find() { found.add(Html::decode(matcher.group(1))) }
+    return found
+  }
+
+  /** The links of a file published as it is, such as the generated API pages. */
+  def checkHtml(file: String): void {
+    foreach target in attributes(Files::readText(files.get(file)), "href") {
+      if !target.matches("[A-Za-z][A-Za-z0-9+.-]*:.*") {
+        val mark = target.indexOf("#")
+        val path = if mark < 0 { target } else { target.substring(0, mark) }
+        val full = if path.isEmpty() { file } else { Site::join(file, path) }
+        if full == null || !files.containsKey(full) { problem(shown(file), 0, "`" + target + "` does not exist") }
+        else if mark >= 0 && !ids(full!!).contains(decode(target.substring(mark + 1))) { problem(shown(file), 0, "`" + target + "`: no such id") }
+      }
+    }
+  }
+
+  /** Lexes the `onion` blocks of the Markdown that is not published, and of the README. */
+  def fences(): void {
+    foreach path in skipped { if path.endsWith(".md") { Site::fences(shown(path), Files::readText(new File(docs, path)), problems) } }
+    val readme = new File(docs.getAbsoluteFile().getParentFile(), "README.md")
+    if readme.isFile() { Site::fences("README.md", Files::readText(readme), problems) }
+  }
+
+public:
+  static def fences(file: String, text: String, problems: List[Problem]): void {
+    val matcher = Pattern::compile("^```onion[^\\n]*\\n(.*?)^```", Pattern::DOTALL | Pattern::MULTILINE).matcher(text)
+    while matcher.find() {
+      try { Highlighter::onion(matcher.group(1)) }
+      catch e: LexFailure {
+        val before = text.substring(0, Math::min(matcher.start(1) + e.offset, text.length()))
+        problems.add(new Problem(file, 1 + before.length() - before.replace("\n", "").length(), e.getMessage()))
+      }
+    }
+  }
+}

@@ -1,0 +1,249 @@
+#!/usr/bin/env -S java -jar bootstrap/seed/onion-seed.jar
+// Produce a deterministic maintainability snapshot for hand-written sources.
+//
+// Writes audit.json and audit.md: size, definition and branch proxies, module fan-in and
+// fan-out, and recent git history for every tracked main source.
+
+import {
+  java.io.File
+  java.nio.charset.StandardCharsets
+  java.util.regex.Pattern
+}
+
+/** One source file's numbers. `moduleName` is an Onion file's module or a Java file's package. */
+record FileMetrics(path: String, moduleName: String, bytes: Int, loc: Int, definitions: Int, branches: Int,
+                   fanIn: Int, fanOut: Int, commits: Int, churn: Int) {
+public:
+  /** A ranking heuristic, not a quality gate. */
+  def hotspotScore(): Int = loc + branches * 5 + fanIn * 10 + fanOut * 10 + commits * 10 + churn
+
+  // The keys here and in the other reports are alphabetical, so audit.json diffs cleanly.
+  def toJson(): Map[String, Object] {
+    val json: Map[String, Object] = ["branches": branches, "bytes": bytes, "churn": churn,
+      "commit_count": commits, "definitions": definitions, "fan_in": fanIn, "fan_out": fanOut,
+      "hotspot_score": hotspotScore(), "loc": loc, "package": moduleName, "path": path]
+    return json
+  }
+
+  def toRow(): String =
+    "| `#{path}` | #{loc} | #{definitions} | #{branches} | #{fanIn} | #{fanOut} | #{commits} | #{churn} |"
+}
+
+record FilePair(left: String, right: String)
+record Cochange(pair: FilePair, commits: Int)
+
+/** What the last `git log` entries say about the audited files. */
+class History {
+public:
+  val commits: Map[String, Int] = [:]
+  val churn: Map[String, Int] = [:]
+  val pairs: Map[FilePair, Int] = [:]
+  var scanned: Int = 0
+
+  /** Count one commit. A commit that touched no audited file does not count as scanned. */
+  def add(changed: List[String]): void {
+    if changed.isEmpty() { return }
+    scanned++
+    val paths = changed.sort()
+    foreach i in 0..<paths.size {
+      commits[paths[i]] = commits.getOrDefault(paths[i], 0) + 1
+      foreach j in (i + 1)..<paths.size {
+        val pair = new FilePair(paths[i], paths[j])
+        pairs[pair] = pairs.getOrDefault(pair, 0) + 1
+      }
+    }
+  }
+
+  /** The files that change together most often. */
+  def topCochanges(): List[Cochange] {
+    val all: List[Cochange] = pairs.toList { pair, count -> new Cochange(pair, count) }
+    val ranked: List[Cochange] = []
+    ranked.addAll(all)
+    ranked.sort((a, b) -> {
+      if a.commits() != b.commits() { return b.commits() - a.commits() }
+      val left = a.pair().left().compareTo(b.pair().left())
+      return if left != 0 { left } else { a.pair().right().compareTo(b.pair().right()) }
+    })
+    return ranked.subList(0, Math::min(50, ranked.size))
+  }
+}
+
+/** Which modules import which, counting only the modules under audit. */
+class ModuleGraph(val modules: Set[String]) {
+  val dependencies: Map[String, Set[String]] = [:]
+  val dependents: Map[String, Set[String]] = [:]
+
+  /** The longest known module that `name` is, or is inside. */
+  def moduleOf(name: String): String? {
+    var candidate = name
+    while !modules.contains(candidate) {
+      val dot = candidate.lastIndexOf(".")
+      if dot < 0 { return null }
+      candidate = candidate.substring(0, dot)
+    }
+    return candidate
+  }
+
+  static def link(edges: Map[String, Set[String]], from: String, to: String): void {
+    if !edges.containsKey(from) { edges.put(from, new HashSet[String]()) }
+    edges[from].add(to)
+  }
+
+public:
+  def addImport(source: String, name: String): void {
+    val target = moduleOf(name)
+    if target == null || target == source { return }
+    link(dependencies, source, target)
+    link(dependents, target, source)
+  }
+
+  def fanIn(name: String): Int = if dependents.containsKey(name) { dependents[name].size } else { 0 }
+  def fanOut(name: String): Int = if dependencies.containsKey(name) { dependencies[name].size } else { 0 }
+}
+
+record Report(head: String, maxCommits: Int, files: List[FileMetrics], history: History) {
+public:
+  def totalLoc(): Int = files.foldl(0) { sum, file -> sum + file.loc() }
+
+  def toJson(): String {
+    val cochanges = history.topCochanges().map { c ->
+      ["commits": c.commits(), "left": c.pair().left(), "right": c.pair().right()] }
+    val historyJson: Map[String, Object] = ["commits_scanned": history.scanned, "max_commits": maxCommits]
+    val summary: Map[String, Object] = ["source_files": files.size, "total_loc": totalLoc()]
+    val json: Map[String, Object] = ["files": files.map { file -> file.toJson() }, "head": head,
+      "history": historyJson, "schema_version": 1, "summary": summary, "top_cochanges": cochanges]
+    return Json::stringifyPretty(json) + "\n"
+  }
+
+  def toMarkdown(): String {
+    val hotspots: List[FileMetrics] = []
+    hotspots.addAll(files)
+    // `files` is sorted by path and the sort is stable, so equal scores stay in path order.
+    hotspots.sort((a, b) -> b.hotspotScore() - a.hotspotScore())
+    val lines: List[String] = [
+      "# Maintainability audit",
+      "",
+      "- HEAD: `#{head}`",
+      "- Hand-written source files: #{files.size}",
+      "- Total LOC: #{totalLoc()}",
+      "- History window: #{history.scanned} of at most #{maxCommits} commits",
+      "",
+      "## File hotspots",
+      "",
+      "| Path | LOC | Definitions | Branches | Fan-in | Fan-out | Commits | Churn |",
+      "|---|---:|---:|---:|---:|---:|---:|---:|"
+    ]
+    lines.addAll(hotspots.map { file -> file.toRow() })
+    lines.addAll(["", "## Top co-change pairs", "", "| Left | Right | Commits |", "|---|---|---:|"])
+    lines.addAll(history.topCochanges().map { c -> "| `#{c.pair().left()}` | `#{c.pair().right()}` | #{c.commits()} |" })
+    return String::join("\n", lines) + "\n"
+  }
+}
+
+class Audit(val repo: File) {
+  static val SOURCE_ROOTS: List[String] = ["src/main/onion", "src/main/onion-late", "src/main/java"]
+
+  // (?U): \b and \w follow Unicode on every JDK, so a keyword glued to Japanese text in a
+  // comment is not counted on one JDK and skipped on another.
+  static val MODULE: Pattern = re"(?mU)^(?:module|package)\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)"
+  static val JAVA_IMPORT: Pattern = re"(?mU)^import\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+)"
+  static val ONION_IMPORTS: Pattern = re"(?m)^import\s*\{([^}]*)\}"
+  static val QUALIFIED_NAME: Pattern = re"(?U)[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+"
+  static val DEFINITION: Pattern =
+    re"(?mU)^\s*(?:(?:private|protected|public|internal|final|sealed|abstract|static|override|synchronized)\s+)*(?:class|interface|record|enum|extension|def|val|var)\b"
+  static val BRANCH: Pattern = re"(?U)\b(?:if|for|foreach|while|case|catch)\b"
+
+  def git(args: List[String]): String {
+    val command: List[String] = ["git"]
+    command.addAll(args)
+    return Proc::runIn(repo.getPath(), command.toArray(new String[0]))
+  }
+
+  def trackedSources(): List[String] {
+    val command = ["ls-files", "-z", "--"]
+    command.addAll(SOURCE_ROOTS)
+    return git(command).split("\u0000").toList
+      .filter { path -> path.endsWith(".on") || path.endsWith(".java") }.sort()
+  }
+
+  /** A file's text with LF line ends, so a Windows checkout reports the same byte count. */
+  def read(path: String): String =
+    new String(Files::readBytes(new File(repo, path)), StandardCharsets::UTF_8).replace("\r\n", "\n")
+
+  static def moduleNameOf(text: String): String {
+    val found = Regex::groups(text, MODULE)
+    return if found.isEmpty() { "" } else { found[1] }
+  }
+
+  static def importsOf(path: String, text: String): List[String] {
+    if path.endsWith(".java") { return Regex::groupsAll(text, JAVA_IMPORT).map { groups -> groups[1] } }
+    val names: List[String] = []
+    foreach block in Regex::groupsAll(text, ONION_IMPORTS) { names.addAll(Regex::findAll(block[1], QUALIFIED_NAME)) }
+    return names
+  }
+
+  def history(paths: List[String], maxCommits: Int): History {
+    val history = new History()
+    if paths.isEmpty() { return history }
+    val command = ["log", "-n" + maxCommits, "--format=COMMIT %H", "--numstat", "--"]
+    command.addAll(SOURCE_ROOTS)
+    val tracked = new HashSet[String](paths)
+    var changed: List[String] = []
+    foreach line in git(command).lines().toList() {
+      if line.startsWith("COMMIT ") {
+        history.add(changed)
+        changed = []
+        continue
+      }
+      // "added<TAB>deleted<TAB>path"; a binary file has "-" for both counts.
+      val counts = Regex::groups(line, re"^(\d+)\t(\d+)\t(.+)$")
+      if counts.isEmpty() || !tracked.contains(counts[3]) { continue }
+      val path = counts[3]
+      changed.add(path)
+      history.churn[path] = history.churn.getOrDefault(path, 0) + Integer::parseInt(counts[1]) + Integer::parseInt(counts[2])
+    }
+    history.add(changed)
+    return history
+  }
+
+public:
+  def report(maxCommits: Int): Report {
+    val paths = trackedSources()
+    val texts: Map[String, String] = [:]
+    val modules: Map[String, String] = [:]
+    foreach path in paths {
+      texts[path] = read(path)
+      modules[path] = moduleNameOf(texts[path])
+    }
+    val known = new HashSet[String](modules.values())
+    known.remove("")
+    val graph = new ModuleGraph(known)
+    foreach path in paths {
+      foreach name in importsOf(path, texts[path]) { graph.addImport(modules[path], name) }
+    }
+    val history = history(paths, maxCommits)
+    val files = paths.map { path ->
+      val text = texts[path]
+      val moduleName = modules[path]
+      new FileMetrics(path, moduleName, text.getBytes(StandardCharsets::UTF_8).length, text.lines().count() as Int,
+        Regex::findAll(text, DEFINITION).size, Regex::findAll(text, BRANCH).size,
+        graph.fanIn(moduleName), graph.fanOut(moduleName),
+        history.commits.getOrDefault(path, 0), history.churn.getOrDefault(path, 0))
+    }
+    return new Report(git(["rev-parse", "HEAD"]), maxCommits, files, history)
+  }
+
+  /** Write audit.json and audit.md. A relative directory is below the repository. */
+  def write(outputDir: String, maxCommits: Int): void {
+    val given = new File(outputDir)
+    val directory = if given.isAbsolute() { given } else { new File(repo, outputDir) }
+    val report = report(maxCommits)
+    Files::mkdirs(directory.getPath())
+    Files::writeText(new File(directory, "audit.json"), report.toJson())
+    Files::writeText(new File(directory, "audit.md"), report.toMarkdown())
+  }
+}
+
+def main(repo: String = ".", outputDir: String = "target/maintainability", maxCommits: Int = 200): void {
+  new Audit(new File(repo)).write(outputDir, maxCommits)
+}

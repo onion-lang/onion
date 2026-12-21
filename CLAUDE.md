@@ -18,32 +18,51 @@ window allow (`docs/evolution/GUARDRAILS.md`); never merge by hand. Write an epi
 
 ## Project Overview
 
-Onion is a statically-typed, object-oriented programming language that compiles to JVM bytecode. Onion compiles its own compiler and command-line tools. Java supplies part of the runtime. The compiler runs without Scala.
+Onion is a statically-typed, object-oriented programming language that compiles to JVM bytecode. Its compiler, command-line tools, build and tests are written in Onion. Java supplies part of the runtime library.
 
 **Configuration:**
-- Scala version for tests: 3.3.7
-- Java version: 17
-- SBT version: 2.0.6 (`project/build.properties`)
-- Main dependencies: ASM 9.8 (bytecode), ScalaTest 3.2.19 (testing)
+- Java: JDK 17 or later; nothing else is needed. Class files target 17
+- Build: `build.on`, an Onion script run by the checked-in seed compiler (`bootstrap/seed/onion-seed.jar`)
+- Dependencies: pinned by checksum in `project/dependencies.lock` (ASM 9.8 for bytecode, JLine, LSP4J, tomlj, Ivy)
 
 ## Build Commands
 
-- **Compile project**: `sbt compile`
-- **Run tests**: `sbt test`
-- **Run single test suite**: `sbt 'testOnly *HelloWorldSpec'`
-- **Package JAR with dependencies**: `sbt assembly` (creates `onion-<version>.jar`)
-- **Create distribution package**: `sbt dist` (creates ZIP with lib/, bin/, run/, onion.jar in target/)
-- **Run Onion script**: `sbt 'runScript path/to/script.on [args]'`
-- **Start REPL**: `sbt repl`
-- **Clean build**: `sbt clean`
-- **Build/test a battery** (optional library under `batteries/`, e.g. `onion-llm`): `python build.py test-llm`, `sbt llm/publishM2` - the root project never aggregates or depends on a battery, so these never affect `sbt assembly`/`dist`/`test` or the size of `onion.jar`
-- **Build both Onion source trees**: `sbt package`
-- **Check byte-for-byte recompilation**: `python build.py test-bootstrap`
+Run these from the root of the checkout. On Windows, write
+`java -jar bootstrap/seed/onion-seed.jar build.on <task>`.
 
-The seed (`bootstrap/seed/onion-seed.jar`) compiles `src/main/onion` before Java.
+| Command | What it does |
+|---|---|
+| `./build.on build` | Builds the compiler and tools into `target/standalone/dist` (about 15 seconds) |
+| `./build.on dist` | The same, plus the ZIP: `target/standalone/onion-dist.zip` |
+| `./build.on assembly` | One executable jar with the dependencies: `target/standalone/onion-assembly.jar` |
+| `./build.on test` | Everything: scripts, core suite, LLM battery (about 8 minutes on 4 cores) |
+| `./build.on test-onion` | The core suite only, which includes the bootstrap check |
+| `./build.on test-bootstrap` | Recompiles both Onion trees and compares the class files byte for byte |
+| `./build.on test-llm` | Builds and tests the `onion-llm` battery; `onion.jar` never contains a battery |
+| `./build.on test-scripts` | The evolution gate, changelog, audit and docs site scripts |
+| `./build.on maven` | Unsigned Maven Central artifacts in `target/standalone/maven` |
+| `./build.on release` | The assembly and the ZIP, after the full test suite |
+| `./build.on update-seed` | Replaces the seed with this checkout's compiler, after the bootstrap check |
+
+- `--language en|ja` sets the locale the tests run in. `--offline` forbids downloads.
+  `test --with-maven` also builds the Maven artifacts.
+- There is no incremental build: every task compiles everything, so a result is never stale.
+- Do not run two tasks at once in one checkout. Both replace `target/standalone/dist`.
+
+**Run what you built:** put `target/standalone/dist/bin` on your PATH.
+
+- Run a script: `onion path/to/script.on [args]`
+- Start the REPL: `onion repl`
+- Compile to class files: `onionc -d out path/to/file.on`
+
+**The seed is stage 0.** It compiles `src/main/onion` before Java.
 It then compiles `src/main/onion-late` against those Onion and Java classes.
 The new compiler recompiles `src/main/onion`. Both trees must use syntax the seed
 can compile. See [the build order](src/main/onion/README.md).
+
+The seed also runs `build.on`, `project/release.on`, `.github/scripts/evolution/`,
+`scripts/changelog/`, `scripts/maintainability/` and `tools/site/`, so the same limit applies to them.
+When a source needs a newer feature, refresh the seed first ([how](bootstrap/seed/README.md)).
 
 ### Compiler Options (for onionc/onion)
 
@@ -220,53 +239,55 @@ Source Files (.on)
 **Batteries** (`batteries/<name>/`, e.g. `batteries/llm/`): optional libraries published as
 their own Maven artifact next to (never inside) `onion.jar`; a script pulls one in with
 `//> using dep "org.onion-lang:onion-<name>:<version>"`, a project with `[dependencies]`.
-Tested with the standalone build (`python build.py test-llm`), documented separately under
+Tested with `./build.on test-llm`, documented separately under
 `docs/batteries/` (en) and `docs/ja/batteries/` (ja). The first one, `onion-llm`
 (`batteries/llm/src/main/java/onion/llm/Llm.java`), calls Claude through the Anthropic
 Messages API and reads the answer back as a `Shape`-typed record.
 
 ## Testing
 
-**Framework:** ScalaTest 3.2.19
+**Framework:** `onion.test.FunSuite`, part of `onion.jar`
 
-**Test Location:** `src/test/scala/onion/compiler/tools/`
+**Location:** suites are `src/test/onion/tests/*_test.on`; the helpers they share are in `src/test/onion/src/`
 
-**Base Class:** Tests extend `AbstractShellSpec` for integration testing
+**Base classes:**
+- `ShellSuite` runs a program: `assertSuccess(expected, runScript(source, "None"))`
+- `CompilerSuite` compiles sources and checks the diagnostics: `errorCodes(source, "Test.on", 10)`
 
-**Locale-independence (IMPORTANT):** error messages are bilingual (`errorMessage.properties` / `errorMessage_ja.properties`), resolved from the JVM default locale. The release CI runs in an **English** locale while local dev is often `ja_JP`. Assert on error **codes** (`E0002`, `E0069`), `Shell.Failure(-1)`, or locale-agnostic substrings — never on localized message text like `"重複"` alone, or the test passes locally but fails only in CI.
+**One JVM (IMPORTANT):** all suites run in the same JVM. A test that sets a system property,
+`System.err`, `System.out` or the default `Locale` must restore it in a `finally`.
 
-**Running the suite (sbt 2.0.6 — two traps):**
+**Locale-independence (IMPORTANT):** error messages are bilingual (`errorMessage.properties` / `errorMessage_ja.properties`), resolved from the JVM default locale. CI runs the suite in both: the job `test` in English, `test-ja` in Japanese. Local dev is often `ja_JP`. Assert on error **codes** (`E0002`, `E0069`), `assertFailure(-1, result)`, or locale-agnostic substrings — never on localized message text like `"重複"` alone, or the test passes in one locale and fails in the other.
 
-```bash
-sbt shutdown && sbt -Duser.language=en testFull    # then repeat with =ja
-```
-
-1. **`test` is incremental.** In sbt 2 it delegates to `testQuick`, so a second run with no
-   source change reports `No tests to run` and exits 0. Use `testFull` to actually run everything.
-2. **`-D` only reaches a *fresh* server.** The sbt server persists between invocations, so
-   passing `-Duser.language=ja` to a server already started under `en` silently does nothing
-   (`java.util.Locale.getDefault()` still reports the old one). `sbt shutdown` first.
-
-CI is unaffected by both: the incremental state lives in `target/`, which `setup-java`'s
-`cache: 'sbt'` does not cache, so every CI run starts cold and runs the full suite.
-
-**Heap size:** `.github/workflows/scala.yml` runs CI with `SBT_OPTS="-Xmx10G -XX:+UseG1GC -Xss16m"`.
-Match that locally for the remaining Scala suites. The standalone build runs
-`MutationFuzzSpec` in Onion and keeps failing inputs in `target/onion-fuzz/`.
+**Running the suite:**
 
 ```bash
-SBT_OPTS="-Xmx10G -XX:+UseG1GC -Xss16m" sbt -Duser.language=en testFull
+./build.on test --language en    # then repeat with ja
 ```
 
-**Test Suites:**
-- `HelloWorldSpec.scala` - Basic output
-- `FactorialSpec.scala` - Recursion
-- `StringInterpolationSpec.scala` - String features
-- `BreakContinueSpec.scala` - Control flow
-- `ImportSpec.scala` - Module system
-- `BeanSpec.scala` - OOP features
-- `ForeachSpec.scala` - Iteration
-- `CompilationFailureSpec.scala` - Error handling
+**Running one suite** takes about two seconds with a compiler you have already built:
+
+```bash
+./build.on build                                      # again after each change to the compiler
+export PATH="$PWD/target/standalone/dist/bin:$PATH"
+cd src/test/onion                                     # suites find the repository from here
+onionc --warn off -d /tmp/suites src/*.on             # the helpers, once per build
+CLASSPATH=/tmp/suites onion tests/HelloWorld_test.on  # exits 1 when a test fails
+```
+
+- For the Japanese locale, set `ONION_JAVA_OPTS="-Xss16m -Duser.language=ja"`.
+- `Db_test.on` also needs `target/standalone/dependencies/h2-2.3.232.jar` on `CLASSPATH`.
+- `MutationFuzz_test.on` keeps failing inputs in `target/onion-fuzz/`.
+
+**Suites to start from** (in `src/test/onion/tests/`):
+- `HelloWorld_test.on` - Basic output
+- `Factorial_test.on` - Recursion
+- `StringInterpolation_test.on` - String features
+- `BreakContinue_test.on` - Control flow
+- `Import_test.on` - Module system
+- `Bean_test.on` - OOP features
+- `Foreach_test.on` - Iteration
+- `CompilationFailure_test.on` - Error handling
 
 **Test Resources:** `src/test/run/` contains example Onion programs used by tests
 
@@ -387,9 +408,9 @@ Located in `run/` directory:
 - **Runtime library**: `src/main/java/onion/` (Java), `src/main/onion/onion/` (Onion)
 - **Batteries (optional libraries)**: `batteries/` (e.g. `batteries/llm/`)
 - **Tools (CLI)**: `src/main/onion/onion/tools/`, `src/main/onion-late/onion/tools/`
-- **Tests**: `src/test/scala/onion/compiler/tools/`
+- **Tests**: `src/test/onion/tests/`, helpers in `src/test/onion/src/`
 - **Test programs**: `src/test/run/` (example Onion programs)
-- **Build config**: `build.sbt`
+- **Build**: `build.on`, `project/` (release script, pinned dependencies), `bootstrap/seed/`
 
 ## Language Syntax
 
@@ -743,7 +764,7 @@ These are frequently confused with other languages. **Always check these:**
 
 ## Entry Points for Execution
 
-When using `onion` command (or `sbt runScript`), the entry point is determined by:
+When using the `onion` command, the entry point is determined by:
 1. A main method if there is an explicit class definition and it has the main method
 2. The main method of the class on the top
 3. Otherwise, the first statement on the top

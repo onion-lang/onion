@@ -1,14 +1,35 @@
 # The seed
 
-`onion-seed.jar` is stage 0: an `onion.jar` built from this repository and checked in, as
-OCaml keeps `boot/ocamlc`. The build runs it to compile the Onion sources of the compiler
-and its library (`src/main/onion`, `src/main/onion-late`); nothing ships it.
+`onion-seed.jar` is stage 0: a compiler built from this repository and checked in, as
+OCaml keeps `boot/ocamlc`. It lets a fresh checkout build with nothing but a JDK. Releases do not
+contain it.
 
-- Refresh it with `python3 build.py update-seed` when a source in the build needs a feature it lacks.
-- The first Scala-free seed was built from `af1e48d56` with `sbt updateSeed` on JDK 25.
-  Its 1,509 class files target Java 17. Its SHA-256 is
-  `03824554d3966c3ba7502fde3d6f3394642bbd29d3390b40dea0e8d6f6983538`.
-- Refresh rarely. Each copy adds a binary to the history. Verify a fresh build
-  and both source roots in `BootstrapFixpointSpec` after updating it.
+It is `onion.jar` with ASM inside, so it runs alone:
 
-See [docs/design/self-hosting-bootstrap.md](../../docs/design/self-hosting-bootstrap.md).
+```sh
+java -jar bootstrap/seed/onion-seed.jar script.on
+```
+
+## What it runs
+
+- The first compile of `src/main/onion` and the compile of `src/main/onion-late`
+- The build, `build.on`, and the release script, `project/release.on`
+- The evolution gate (`.github/scripts/evolution`), the changelog script (`scripts/changelog`),
+  the maintainability audit (`scripts/maintainability`) and the docs site generator (`tools/site`)
+
+All of these can use only the syntax and library the seed has.
+
+## Refresh it
+
+Do this when one of those sources needs a feature the seed lacks. Refresh rarely: each copy
+adds about 3.5 MB to the history.
+
+1. Add the feature to the compiler, written in syntax the current seed accepts.
+2. Run `./build.on update-seed`. It replaces the jar only if the new compiler reproduces
+   both Onion source trees byte for byte.
+3. Update the checksum below (`sha256sum bootstrap/seed/onion-seed.jar`).
+4. Run `./build.on test`, which builds with the new seed.
+
+SHA-256: `fcff56cf8ba94815e800b697b570e51c123f0046639c16eff1b6971905e8006d`
+
+See [the bootstrap](../../docs/design/self-hosting-bootstrap.md) for the design.

@@ -43,7 +43,7 @@ Three further inconsistencies, from [audit §8](onion-v0.5-audit.md):
 
 Replacing lines 1–7:
 
-```markdown
+````markdown
 ## Onion — typed tools for a messy world
 
 Onion is a statically typed language for turning messy external data and operations
@@ -73,7 +73,7 @@ def main(path: String, min: Int = 400): void {
 
 One declaration gives you `parse`, `format`, a `law` the **compiler checks at build
 time**, and a CLI with `--min` and `--help` derived from `main`'s signature.
-```
+````
 
 Notes on the sample: it is deliberately written in **current** v0.5 syntax, not the
 proposed `shape` syntax, so the README stays true while v0.6 is in progress. When

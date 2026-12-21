@@ -13,9 +13,9 @@ The build uses two source trees so that Java and Onion code can call each other.
    classes, the late classes and the Java classes.
 
 Both Onion trees must compile with the seed. When you need a new language feature,
-first build a compiler that supports it, then refresh the seed with `sbt updateSeed`.
+first build a compiler that supports it, then refresh the seed with `./build.on update-seed`.
 See [the bootstrap](../../../docs/design/self-hosting-bootstrap.md).
-Run `python build.py test-bootstrap` to recompile both trees with the resulting
+Run `./build.on test-bootstrap` to recompile both trees with the resulting
 compiler and compare the class files byte for byte.
 
 ## Examples from the early source tree
@@ -37,9 +37,8 @@ The API documentation on the site is generated from these sources with
 `oniondoc`:
 
 ```sh
-sbt assembly
-jar=$(ls -t target/out/jvm/scala-*/onion/onion-[0-9]*.jar | head -n 1)
-java -cp "$jar" onion.tools.doc.OnionDoc \
+./build.on build
+java -cp target/standalone/dist/onion.jar onion.tools.doc.OnionDoc \
   -d docs/api src/main/onion/onion/*.on
 ```
 

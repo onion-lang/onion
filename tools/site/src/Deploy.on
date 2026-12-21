@@ -1,0 +1,83 @@
+module onion.site
+
+import {
+  java.io.File
+  java.util.ArrayList
+  java.util.HashMap
+}
+
+/**
+ * Publishes a built site as one commit on a branch such as `gh-pages`.
+ *
+ * The commit is made from the output directory with an index of its own, so the working
+ * tree, the current branch and the staged changes of the repository are left alone.
+ */
+class Deploy(val repository: File, val out: File, val remote: String, val branch: String) {
+  static val BOT: String = "github-actions[bot]"
+  val environment: HashMap[String, String] = new HashMap[String, String]()
+public:
+  def run(): String {
+    foreach name in ["index.html", "404.html", "sitemap.xml"] {
+      if !new File(out, name).isFile() { throw new IllegalArgumentException(out + " holds no built site; run `build` first") }
+    }
+    Files::writeText(new File(out, ".nojekyll"), "")
+    val source = git(["rev-parse", "HEAD"])
+    val folder = git(["rev-parse", "--absolute-git-dir"])
+    val index = File::createTempFile("onion-site", ".index")
+    index.delete()
+    try {
+      environment.put("GIT_DIR", folder)
+      environment.put("GIT_WORK_TREE", out.getAbsolutePath())
+      environment.put("GIT_INDEX_FILE", index.getAbsolutePath())
+      if !configured("user.name") || !configured("user.email") {
+        foreach role in ["AUTHOR", "COMMITTER"] {
+          environment.put("GIT_" + role + "_NAME", BOT)
+          environment.put("GIT_" + role + "_EMAIL", "41898282+github-actions[bot]@users.noreply.github.com")
+        }
+      }
+      git(["-c", "core.autocrlf=false", "-c", "core.safecrlf=false", "add", "--all", "--force", "."])
+      val tree = git(["write-tree"])
+      val command = new ArrayList[String](["commit-tree", tree, "-m", "Deploy " + source])
+      val published = git(["ls-remote", remote, "refs/heads/" + branch])
+      if !published.isEmpty() {
+        val parent = published.split("\\s")[0]
+        git(["fetch", "--no-tags", remote, "refs/heads/" + branch])
+        if git(["rev-parse", parent + "^{tree}"]) == tree { return branch + " already holds this site" }
+        command.addAll(["-p", parent])
+      }
+      val commit = git(command)
+      git(["push", "--force", remote, commit + ":refs/heads/" + branch])
+      return "published " + commit.substring(0, 10) + " to " + branch
+    } finally { index.delete() }
+  }
+
+private:
+  def configured(name: String): Boolean =
+    execute(["config", "--get", name]).code() == 0 || System::getenv("GIT_AUTHOR_" + name.substring(5).toUpperCase()) != null
+
+  def git(arguments: List[String]): String {
+    val result = execute(arguments)
+    if result.code() != 0 { throw new IllegalStateException("git " + arguments.join(" ") + " failed:\n" + result.output()) }
+    return result.output()
+  }
+
+  def execute(arguments: List[String]): GitResult {
+    val command = new ArrayList[String](["git"])
+    command.addAll(arguments)
+    val errors = File::createTempFile("onion-site", ".log")
+    try {
+      val builder = new ProcessBuilder(command as java.util.List[String])
+      builder.directory(if environment.containsKey("GIT_WORK_TREE") { out } else { repository })
+      builder.environment().putAll(environment)
+      builder.redirectError(errors)
+      val process = builder.start()
+      process.getOutputStream().close()
+      val output = new String(process.getInputStream().readAllBytes(), "UTF-8").trim()
+      val code = process.waitFor()
+      return new GitResult(code, if code == 0 { output } else { (output + "\n" + Files::readText(errors)).trim() })
+    } finally { errors.delete() }
+  }
+}
+
+/** What git printed, and its messages too when it failed. */
+record GitResult(code: Int, output: String)

@@ -383,7 +383,7 @@ public:
     code.emitCloseResources(-1)
     if code.node.finallyStatement() != null {
       val start = holes.open()
-      code.flow.statements.visit(code.node.finallyStatement())
+      code.visitFinally()
       holes.close(start)
     }
   }
@@ -492,7 +492,18 @@ public:
 
   /** The user's `finally` alone: where the resources are closed already. */
   def emitCatchFinally(): void {
-    if node.finallyStatement() != null { flow.statements.visit(node.finallyStatement()) }
+    if node.finallyStatement() != null { visitFinally() }
+  }
+
+  /**
+   * Emits one copy of the `finally` block; each way out of the try has its own. A copy starts
+   * without the locals an earlier one declared: a captured one lives in a box, and a copy that
+   * found a slot for it would use a box that was never created on its path.
+   */
+  def visitFinally(): void {
+    val slotsAtEntry = flow.localVars.assignedSlots()
+    flow.statements.visit(node.finallyStatement())
+    flow.localVars.restoreSlots(slotsAtEntry)
   }
 
 private:

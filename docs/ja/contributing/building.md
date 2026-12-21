@@ -1,444 +1,163 @@
 # ソースからビルド
 
-Onionコンパイラをソースからビルドする完全ガイドです。
-
-## 前提条件
-
-### 必要なソフトウェア
-
-1. **Java Development Kit (JDK) 17 以降**
-
-   バージョン確認:
-   ```bash
-   java -version
-   javac -version
-   ```
-
-   インストール:
-   - **macOS**: `brew install openjdk@17`
-   - **Ubuntu/Debian**: `sudo apt install openjdk-17-jdk`
-   - **Windows**: [Adoptium](https://adoptium.net/) からダウンロード
-
-2. **SBT（Scala Build Tool）**
-
-   バージョン確認:
-   ```bash
-   sbt version
-   ```
-
-   インストール:
-   - **macOS**: `brew install sbt`
-   - **Ubuntu/Debian**: [公式ガイド](https://www.scala-sbt.org/download.html) に従う
-   - **Windows**: MSIインストーラをダウンロード
-
-3. **Git**
-
-   ```bash
-   git --version
-   ```
-
-## リポジトリのクローン
+必要なのは Git と JDK 17 以降だけです。ほかにインストールするものはありません。
 
 ```bash
 git clone https://github.com/onion-lang/onion.git
 cd onion
+./build.on build
+target/standalone/dist/bin/onion run/Hello.on
 ```
 
-## ビルド
+ビルドは Onion で書いたスクリプト `build.on` です。リポジトリに入っているシードコンパイラ
+（最初の段階で使うビルド済みのコンパイラ）`bootstrap/seed/onion-seed.jar` が実行します。
 
-### 基本的なコンパイル
+Windows では Java から起動します。
 
-プロジェクト全体をコンパイルします。
-
-```bash
-sbt package
+```powershell
+java -jar bootstrap/seed/onion-seed.jar build.on build
+target\standalone\dist\bin\onion.bat run\Hello.on
 ```
 
-1. シード（`bootstrap/seed/onion-seed.jar`）が `src/main/onion` をコンパイルします。
-2. Java ランタイムをビルドします。
+## タスク
+
+チェックアウトのルートで `./build.on <タスク>` を実行します。
+
+| タスク | 内容 | `target/standalone/` への出力 |
+|---|---|---|
+| `build` | コンパイラ、ライブラリ、ツールをビルドします | `dist/onion.jar`、`dist/lib/`、`dist/bin/` |
+| `test` | `test-onion`、`test-llm`、`test-scripts` を実行します | `onion-tests.xml`、`llm-tests.xml` |
+| `test-onion` | コンパイラ、ライブラリ、ツールをテストします | `onion-tests.xml` |
+| `test-bootstrap` | コンパイラが自分自身をバイト単位で再現することだけを確認します。`test-onion` にも含まれます | |
+| `test-llm` | [LLM バッテリー](../batteries/llm.md)をビルドしてテストします | `onion-llm.jar`、`llm-tests.xml` |
+| `test-scripts` | リポジトリのスクリプトをテストし、このサイトをビルドします | |
+| `assembly` | コンパイラと依存ライブラリを1つの JAR にまとめます | `onion-assembly.jar` |
+| `dist` | 配布物をまとめます | `onion-dist.zip` |
+| `maven` | リリースで Maven Central に公開するファイルを並べます | `maven/` |
+| `release` | `test`、`assembly`、`dist` をまとめて実行します | `maven/` 以外の上記すべて |
+| `update-seed` | シードを、いまビルドしたコンパイラに置き換えます | `bootstrap/seed/onion-seed.jar` |
+
+ビルドは約15秒で終わります。全テストは4コアで約8分かかります。
+
+| オプション | 意味 |
+|---|---|
+| `--language en`、`--language ja` | テストを実行するロケールです。省略するとマシンの設定に従います |
+| `--offline` | 足りない依存ライブラリをダウンロードせず、エラーにします |
+| `--with-maven` | `test` に付けると、`maven` の内容も実行します |
+| `--version X.Y.Z` | `maven` が書き込むバージョンです。省略すると `0.0.0-local` です |
+
+最初のビルドで、依存ライブラリを Maven Central からダウンロードします。
+それぞれの内容は `project/dependencies.lock` のチェックサムで固定しています。
+
+ビルドは毎回ソースから始まるので、クリーンは不要です。`target` を削除すると、
+ダウンロードした依存ライブラリも含めて出力がすべて消えます。
+
+## ビルドの仕組み
+
+1. シードが `src/main/onion` をコンパイルします。
+2. `javac` がランタイムの Java 部分 `src/main/java` をコンパイルします。
 3. シードがこれらのクラスを参照して `src/main/onion-late` をコンパイルします。
-4. 新しいコンパイラが `src/main/onion` を再コンパイルします。
+4. 新しいコンパイラが `src/main/onion` をもう一度コンパイルします。
 
-`sbt compile` だけでは後半のソースを検証できません。
-両方のツリーを再コンパイルし、出力がバイト単位で一致することを確認するには
-`python build.py test-bootstrap` を実行してください。
+どちらの Onion ツリーでも、シードが理解できる構文だけを使えます。順序の理由は
+[`src/main/onion/README.md`](https://github.com/onion-lang/onion/blob/main/src/main/onion/README.md)
+で説明しています。
 
-### クリーンビルド
+## ビルド結果を使う
 
-生成されたファイルをすべて削除してから再ビルドします。
-
-```bash
-sbt clean package
-```
-
-### インクリメンタルコンパイル
-
-早い段階の Onion ソースとシードに変更がなければ、sbt はステージ 0 の結果を再利用します。
+`target/standalone/dist` はそのまま使えるインストール一式です。
 
 ```bash
-# ファイルを編集
-vim src/main/onion-late/onion/compiler/Typing.on
-
-# 高速な再コンパイル
-sbt package
+export PATH="$PWD/target/standalone/dist/bin:$PATH"
+onion run/Hello.on           # スクリプトを実行
+onionc -d /tmp run/Hello.on  # クラスファイルにコンパイル
+onion repl                   # REPL を起動
 ```
 
-## テスト
-
-### すべてのテストを実行
+`onion-assembly.jar` は単体で動きます。`java -jar` ではコンパイラ `onionc` が起動します。
+スクリプトを実行するときはエントリーポイントを指定します。
 
 ```bash
-sbt testFull
+./build.on assembly
+java -jar target/standalone/onion-assembly.jar -d /tmp run/Hello.on
+java -cp target/standalone/onion-assembly.jar onion.tools.OnionCli run/Hello.on
 ```
 
-### 特定のテストスイートを実行
+## テストスイートを1つだけ実行する {#one-suite}
+
+先にビルドします。次に共通のテストヘルパーを一度だけコンパイルすると、どのテストファイルも
+スクリプトとして実行できます。
 
 ```bash
-sbt 'testOnly *HelloWorldSpec'
-sbt 'testOnly *FactorialSpec'
+./build.on build
+cd src/test/onion
+bin=../../../target/standalone/dist/bin
+$bin/onionc -d ../../../target/test-helpers src/*.on
+$bin/onion -classpath ../../../target/test-helpers tests/HelloWorld_test.on
 ```
 
-### パターンに一致するテストを実行
+- `src/test/onion` で実行します。テストはここを基準にリポジトリを探します。
+- コンパイラを変更したら、ルートで `./build.on build` をもう一度実行します。
+- 日本語ロケールで実行するには `ONION_JAVA_OPTS=-Duser.language=ja` を設定します。
+- `Db_test.on` には H2 データベースのドライバも必要です。`./build.on test-onion` が
+  `target/standalone/dependencies` にダウンロードする `h2-*.jar` を `CLASSPATH` に設定します。
+
+## ベンチマーク
 
 ```bash
-sbt 'testOnly *String*'
+java -cp target/standalone/dist/onion.jar onion.tools.BenchmarkRunner
 ```
 
-## ディストリビューションの作成
-
-### スタンドアロンJAR
-
-すべての依存関係を含むfat JARを作成します。
+結果は `target/readiness/benchmark-v3.json` に書き出します。ベンチマークが動くことだけを
+手早く確かめるには、最小の設定で実行します。
 
 ```bash
-sbt assembly
+java -cp target/standalone/dist/onion.jar onion.tools.BenchmarkRunner --warmups 0 --iterations 1
 ```
 
-出力: `target/out/jvm/scala-3.3.7/onion/onion-<version>.jar`
+計測する内容は次のとおりです。
 
-`java -jar` は `onionc` としてソースをコンパイルします。
-スクリプトを実行するには `onion.tools.OnionCli` を指定します。
+- ウォームアップ済みの JVM での `run/Hello.on`、`run/TodoManager.on`、`run/StatsApp.on` のコンパイル
+- JVM の起動と終了を含む、新しい `onion run/Hello.on` プロセス
+- 状態が増え続ける1つの REPL セッションへの入力
+- `benchmarks/fixtures/automation-project/` にある20ファイルの一括コンパイル
 
-```bash
-jar=$(ls -t target/out/jvm/scala-*/onion/onion-[0-9]*.jar | head -n 1)
-java -jar "$jar" run/Hello.on
-java -cp "$jar" onion.tools.OnionCli run/Hello.on
-```
+それぞれ25回計測し、タイムアウトは30秒です。ウォームアップは新しいプロセスが3回、その他は8回です。
+`--warmups N` を付けると、すべての回数が変わります。結果には計測値そのもの、中央値、p95、
+計測時の設定とマシンの情報が残ります。
 
-### ディストリビューションパッケージ
+最初の実用化マイルストーンの上限は次のとおりです。
 
-完全なZIPディストリビューションを作成します。
-
-```bash
-sbt dist
-```
-
-出力: `target/out/jvm/scala-3.3.7/onion/onion-dist-<version>.zip`
-
-内容:
-```
-onion-dist/
-├── onion.jar          # メインコンパイラJAR
-├── lib/               # 依存関係
-│   ├── asm-9.8.jar
-│   ├── jline-3.25.1.jar
-│   └── ...
-├── bin/               # 実行ファイル
-│   ├── onionc
-│   ├── onion
-│   └── onion-repl
-├── run/               # サンプルプログラム
-│   ├── Hello.on
-│   ├── Array.on
-│   └── ...
-└── README.md
-```
-
-展開して使う:
-```bash
-archive=$(ls -t target/out/jvm/scala-*/onion/onion-dist-*.zip | head -n 1)
-unzip "$archive" -d onion-dist
-cd onion-dist
-export PATH=$PATH:$PWD/bin
-onionc run/Hello.on
-```
-
-## 開発ビルド
-
-### 継続的コンパイル
-
-変更を検知して自動的に再コンパイルします。
-
-```bash
-sbt ~package
-```
-
-### SBTから実行
-
-JARを作成せずに実行します。
-
-```bash
-sbt 'run Hello.on'
-```
-
-スクリプトランナーを実行:
-
-```bash
-sbt 'runScript run/Hello.on'
-```
-
-推奨REPLを実行:
-
-```bash
-sbt repl
-```
-
-readiness ベンチマークスイートを実行します:
-
-```bash
-sbt benchmark
-```
-
-デフォルトスイートは、次の6つの明示的なプロトコルを報告します:
-
-- `run/Hello.on`、`run/TodoManager.on`、`run/StatsApp.on` に対する
-  steady-state fresh compiler 計測
-- 子 JVM の起動と終了を含む process-cold の
-  `onion run/Hello.on` 計測
-- 1つの永続的かつ状態が増加する Onion REPL セッションへの連続入力
-- `benchmarks/fixtures/automation-project/` にある決定的な20ファイル
-  automation fixture の一括コンパイル
-
-process-cold のデフォルト warmup は3回、その他は8回です。全プロトコルを
-25回計測し、1 iteration の timeout は30秒です。`--warmups N` は各
-scenario のデフォルトを上書きします。schema-v3 JSON は有効な設定を
-scenario ごとに保存するため、異なる lifecycle を同一条件の計測として
-扱いません。また、生のナノ秒計測値、中央値、p95、取得可能なフェーズ別
-時間、ソース規模、JVM/OS メタデータ、割り当てメモリ、型付けされた
-絶対性能 policy 判定も保持します。
-
-最初の実用化マイルストーンでは、次の上限値を境界値を含めて適用します:
-
-| プロトコル | 中央値 | p95 |
+| 計測 | 中央値 | p95 |
 |---|---:|---:|
-| 新規プロセスでの `onion Hello.on` | 1.5 s | 2.5 s |
-| `Hello.on` の steady-state compile | 150 ms | 300 ms |
-| `StatsApp.on` の steady-state compile | 750 ms | 1.2 s |
-| 2回目以降の REPL snippet | 100 ms | 250 ms |
-| 20ファイル・約2,000行のプロジェクト | 2.0 s | 3.0 s |
+| 新しい `onion Hello.on` プロセス | 1.5 s | 2.5 s |
+| `Hello.on` のコンパイル（ウォームアップ済み） | 150 ms | 300 ms |
+| `StatsApp.on` のコンパイル（ウォームアップ済み） | 750 ms | 1.2 s |
+| REPL への次の入力 | 100 ms | 250 ms |
+| 20ファイル、約2,000行のプロジェクト | 2.0 s | 3.0 s |
 
-絶対性能 policy は、取得した環境が reference lane（Ubuntu 24.04
-x86-64、Eclipse Adoptium Temurin JDK 21、割り当て processor 2個、
-割り当てメモリ 4 GiB、最大 heap 2 GiB、G1）と完全に一致する場合だけ
-強制されます。この lane で上限を超えると benchmark task は失敗します。
-それ以外の環境では各判定は `not-applicable`、全体 status は
-`informational` です。この計測は profile には利用できますが、
-release evidence にはなりません。
+上限を適用するのは基準のマシンだけです。条件は Ubuntu 24.04 x86-64、Eclipse Adoptium
+Temurin JDK 21、プロセッサ2個、メモリ 4 GiB、最大ヒープ 2 GiB、G1 です。そこでは上限を
+超えるとベンチマークが失敗します。ほかのマシンでは `informational` と表示します。
 
-機械可読レポートは `target/readiness/benchmark-v3.json` に書き出されます。
-プロトコルだけを短時間で確認するには次を実行します:
+1回のコンパイルのどこに時間がかかったかは `--profile-compile` で調べます。
 
 ```bash
-sbt 'benchmark --warmups 0 --iterations 1'
+target/standalone/dist/bin/onionc -d /tmp --profile-compile run/Hello.on
 ```
-
-`sbt bench` は互換エイリアスとして残り、同じオプションを受け付けます。
-
-コンパイルプロファイルを出力:
-
-```bash
-sbt 'runMain onion.tools.CompilerFrontend --profile-compile run/Hello.on'
-```
-
-### 対話型SBT
-
-SBTシェルを起動:
-
-```bash
-sbt
-```
-
-その後、コマンドを実行:
-```
-> package
-> test
-> run Hello.on
-> ~package
-> exit
-```
-
-## パーサー開発
-
-### 構文の変更
-
-1. パーサーを編集します。新しいトークンには `src/main/onion/onion/compiler/parser/TokenKinds.on` に種別も必要です。
-   ```bash
-   vim src/main/onion-late/onion/compiler/parser/OnionFastParser.on
-   ```
-
-2. 再ビルドします。
-   ```bash
-   sbt package
-   ```
-
-## IDE設定
-
-### IntelliJ IDEA
-
-1. Scalaプラグインをインストール
-2. プロジェクトを開く: `File > Open > build.sbt を選択`
-3. インデックス作成が完了するまで待つ
-4. ビルド: `Build > Build Project`
-
-実行設定:
-- メインクラス: `onion.tools.CompilerFrontend`
-- プログラム引数: `path/to/source.on`
-- 作業ディレクトリ: `$PROJECT_DIR$`
-
-### Visual Studio Code
-
-1. Metals拡張機能をインストール
-2. プロジェクトフォルダを開く
-3. インポートが完了するまで待つ
-4. コマンドパレットからビルド: `Metals: Compile workspace`
 
 ## トラブルシューティング
 
-### パーサー生成に失敗する
-
-```bash
-# クリーンして再ビルド
-sbt clean
-rm -rf target
-sbt package
-```
-
-### メモリ不足
-
-`.jvmopts` はすでにプロジェクト既定を `-Xmx10g` に設定しています。それでも
-`OutOfMemoryError`（多くは `compile` ではなくフルテストスイート実行時）が起きる場合は、
-さらに引き上げてください。`SBT_OPTS` を 10g 未満に設定しないでください——`.jvmopts` を
-上書きしてしまい、かえって悪化します:
-
-```bash
-export SBT_OPTS="-Xmx12G"
-sbt test
-```
-
-### 依存関係の問題
-
-Ivyキャッシュをクリア:
-```bash
-rm -rf ~/.ivy2/cache
-sbt update
-sbt compile
-```
-
-### コンパイルエラー
-
-ScalaとJavaのバージョンを確認:
-```bash
-sbt scalaVersion
-java -version
-```
-
-要件を満たしていることを確認:
-- Scala 3.3.7（テスト用）
-- Java 17+
-
-## ビルド設定
-
-### build.sbt
-
-主な設定:
-
-```scala
-// バージョンは sbt-dynver によって git タグから導出される
-scalaVersion := "3.3.7"
-autoScalaLibrary := false
-name := "onion"
-organization := "org.onion-lang"   // Maven の groupId。パッケージ名は onion.* のまま
-
-// 依存関係
-libraryDependencies ++= Seq(
-  "org.ow2.asm" % "asm" % "9.8",
-  "org.scala-lang" % "scala3-library_3" % scalaVersion.value % Test,
-  "org.scalatest" %% "scalatest" % "3.2.19" % Test
-)
-
-// メインクラス
-mainClass := Some("onion.tools.CompilerFrontend")
-```
-
-### コンパイラオプション
-
-テスト用の Scala コンパイラオプション:
-```scala
-scalacOptions ++= Seq(
-  "-encoding", "utf8",
-  "-unchecked",
-  "-deprecation",
-  "-feature"
-)
-```
-
-Javaコンパイラオプション:
-```scala
-javacOptions ++= Seq(
-  "-source", "17",
-  "-Xlint:unchecked"
-)
-```
-
-## パフォーマンスのヒント
-
-### より速いビルド
-
-1. インクリメンタルコンパイルを活用（デフォルト）
-2. 必要な場合以外は clean を避ける
-3. JVMメモリを増やす
-4. 複数のコマンドはSBTシェル内で実行
-
-### 並列コンパイル
-
-SBTはデフォルトで並列コンパイルを行います。スレッド数を調整する場合:
-
-```scala
-Global / concurrentRestrictions := Seq(
-  Tags.limitAll(4)
-)
-```
-
-## プラットフォーム固有の注意
-
-### macOS
-
-`JAVA_HOME` の設定が必要な場合があります。
-```bash
-export JAVA_HOME=$(/usr/libexec/java_home -v 17)
-```
-
-### Linux
-
-十分なメモリがあることを確認:
-```bash
-free -h
-# 必要に応じてスワップを増やす
-```
-
-### Windows
-
-PowerShellまたはGit Bashを使用します。パスはバックスラッシュを使います。
-```powershell
-sbt assembly
-$jar = Get-ChildItem target/out/jvm/scala-*/onion/onion-[0-9]*.jar |
-    Sort-Object LastWriteTime -Descending | Select-Object -First 1
-java -jar $jar.FullName run/Hello.on
-java -cp $jar.FullName onion.tools.OnionCli run/Hello.on
-```
+| メッセージ | 対処 |
+|---|---|
+| `run this from the root of the checkout` | `build.on` があるディレクトリに `cd` します |
+| `Missing offline dependency` | 一度 `--offline` なしで実行します |
+| `HTTP 429 fetching ...` | Maven Central がアクセスを制限しています。時間をおいて再実行します |
+| `Unexpected contents: ...` | 表示されたファイルを削除してビルドし直します |
+| `UnsupportedClassVersionError` | `java -version` の JDK が17より古い状態です。macOS では `export JAVA_HOME=$(/usr/libexec/java_home -v 17)` を実行します |
 
 ## 次のステップ
 
-- [開発ガイド](development.md) - Onionへの貢献
-- [コンパイラアーキテクチャ](../../reference/compiler-architecture.md) - 内部構造
-- [テストの実行](development.md#testing-strategy) - テストガイド
+- [開発ガイド](development.md) - Onion への貢献
+- [コンパイラアーキテクチャ](../reference/compiler-architecture.md) - 内部構造
+- [テスト](development.md#testing-strategy) - テストの書き方

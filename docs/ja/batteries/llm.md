@@ -62,33 +62,28 @@ val t: Result[String, LlmError] = claude.text("Say hi in Japanese")
 Onion ランタイムを `provided` にしているのは意図的です。`//> using dep` と
 `[dependencies]` は推移的な依存をすべてクラスパスに載せるので、通常の依存にすると、
 スクリプトを動かしているコンパイラの隣に2つ目のコンパイラ（とその ASM、JLine、
-LSP4J）が、場合によっては別のバージョンで読み込まれます。バッテリーを直接使う Java・
-Scala・Kotlin のプログラムは、`org.onion-lang:onion` を同じバージョンで自分で宣言します。
+LSP4J）が、場合によっては別のバージョンで読み込まれます。バッテリーを直接使う Java や
+Kotlin のプログラムは、`org.onion-lang:onion` を同じバージョンで自分で宣言します。
 
 ### 未リリースのビルド
 
-まだリリースされていないバッテリーを試すには、Onion のチェックアウトからローカルの
-Maven リポジトリにインストールします:
+まだリリースされていないバッテリーを試すには、Onion のチェックアウトで Maven リポジトリを
+作ります:
 
 ```bash
-sbt llm/publishM2
+./build.on maven --version 0.135.0-local
 ```
 
-バージョンは Onion のビルドのバージョンです（`sbt "print llm/version"`）。リリースタグ
-の上ではリリース番号（たとえば `0.135.0`）になります。作業ツリーからだと sbt-dynver
-がコミットと日付のサフィックスを付けるので、ローカル用にインストールするときは
-打ちやすいバージョンに固定してください:
-
-```bash
-sbt 'set llm / version := "0.135.0-local"' llm/publishM2
-```
+このコマンドはバッテリーのテストも実行します。リポジトリはチェックアウトの
+`target/standalone/maven` にでき、指定したバージョンだけが入ります。
 
 そのうえで、スクリプトでは `//> using repository`、`onion.toml` では
-`[[repositories]]` で、依存と一緒にローカルリポジトリを指定します:
+`[[repositories]]` で、依存と一緒にこのリポジトリを
+`file:` の絶対 URL で指定します:
 
 ```onion
 //> using dep "org.onion-lang:onion-llm:0.135.0-local"
-//> using repository "file:///C:/Users/you/.m2/repository"
+//> using repository "file:///home/you/onion/target/standalone/maven"
 ```
 
 ```toml
@@ -96,8 +91,10 @@ sbt 'set llm / version := "0.135.0-local"' llm/publishM2
 "org.onion-lang:onion-llm" = "0.135.0-local"
 
 [[repositories]]
-url = "file:///C:/Users/you/.m2/repository"
+url = "file:///home/you/onion/target/standalone/maven"
 ```
+
+Windows では `file:///C:/Users/you/onion/target/standalone/maven` のような URL になります。
 
 `onion.jar` 自体は変わりません。バッテリーと SDK がクラスパスに載るのは、それを
 求めたスクリプトとプロジェクトだけです。
@@ -255,14 +252,11 @@ def summarizeAgainst(fixture: String): Result[Summary, LlmError] {
 
 ## バッテリーのビルド
 
-バッテリーは sbt のサブプロジェクト `llm`（`batteries/llm`）です。ルートプロジェクトは
-これを集約（aggregate）も依存もしないので、`sbt test`、`sbt assembly`、`sbt dist` は
-変わりません。名前を指定して扱います:
+バッテリーのソースは `batteries/llm` にあります。`onion.jar` には入りません。ビルドとテストは
+1つのタスクで実行します:
 
 ```bash
-python build.py test-llm          # Java API と Onion スクリプトのテスト（ローカルのフェイク API 相手）
-sbt llm/package       # target/out/jvm/u/onion-llm/onion-llm-<version>.jar
-sbt llm/publishM2     # ~/.m2/repository にインストール
+./build.on test-llm   # target/standalone/onion-llm.jar を出力
 ```
 
 テストがネットワークに出ることはありません。クライアントをローカルの

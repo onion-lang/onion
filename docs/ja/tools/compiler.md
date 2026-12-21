@@ -401,7 +401,7 @@ Error: Method 'getValue()' not found in class Person
 `onionc` は指定したファイルを毎回すべてコンパイルします。大規模プロジェクトでは以下を検討してください。
 
 1. 変更されたファイルのみをコンパイルする
-2. ビルドツールを使う（Make、SBT、Gradleなど）
+2. ビルドツールを使う（Make、Gradleなど）
 3. コードをモジュールに分割する
 
 ## ビルドツールとの統合

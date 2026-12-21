@@ -1,0 +1,62 @@
+module onion.site
+
+import {
+  java.io.File
+}
+
+/** The command line: `build [--out site]` and `deploy [--out site] [--remote origin] [--branch gh-pages]`. */
+class Main {
+  static val USAGE: String = """Usage, from the repository root:
+  build  [--out site]                                         check docs/ and write the site
+  deploy [--out site] [--remote origin] [--branch gh-pages]   publish a built site"""
+
+public:
+  static def main(args: String[]): void { System::exit(Main::run(args.toList, new File("").getAbsoluteFile())) }
+
+  /** Runs a command for the repository at `root` and returns the exit code. */
+  static def run(args: List[String], root: File): Int {
+    val options = ["out": "site", "remote": "origin", "branch": "gh-pages"]
+    val command = if args.isEmpty() { "" } else { args[0] }
+    var i = 1
+    while i < args.size() {
+      val name = args[i].replaceFirst("^--", "")
+      if i + 1 == args.size() || !args[i].startsWith("--") || !options.containsKey(name) || (command == "build" && name != "out") { return usage() }
+      options.put(name, args[i + 1])
+      i += 2
+    }
+    val named = new File(options.get("out"))
+    val out = if named.isAbsolute() { named } else { new File(root, options.get("out")) }
+    try {
+      if command == "build" { return build(root, out) }
+      if command == "deploy" {
+        println(new Deploy(root, out, options.get("remote"), options.get("branch")).run())
+        return 0
+      }
+    } catch e: IllegalArgumentException {
+      System::err.println(e.getMessage())
+      return 1
+    } catch e: IllegalStateException {
+      System::err.println(e.getMessage())
+      return 1
+    }
+    return usage()
+  }
+
+  static def build(root: File, out: File): Int {
+    val started = System::currentTimeMillis()
+    val site = Site::load(new File(root, "docs"))
+    if !site.problems.isEmpty() {
+      foreach problem in site.problems { System::err.println(problem.show()) }
+      System::err.println(site.problems.size() + " problem(s); the site was not written")
+      return 1
+    }
+    new Writer(site, new File(root, "tools/site/assets"), out).write()
+    println("wrote " + site.pages.size() + " pages to " + out + " in " + (System::currentTimeMillis() - started) + " ms")
+    return 0
+  }
+
+  static def usage(): Int {
+    System::err.println(USAGE)
+    return 2
+  }
+}

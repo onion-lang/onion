@@ -103,7 +103,7 @@ jobs:
       - name: Resolve version
         id: version
         run: |
-          VERSION="$(python3 project/central.py version '${{ steps.tag.outputs.tag }}')"
+          VERSION="$(./project/release.on version '${{ steps.tag.outputs.tag }}')"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "resolved version: $VERSION"
       - name: Verify tag matches version
@@ -117,7 +117,7 @@ jobs:
             exit 1
           fi
       - name: Test and build artifacts
-        run: python3 build.py release --language en
+        run: ./build.on release --language en --version '${{ steps.version.outputs.version }}'
       - name: Collect artifacts
         run: |
           VERSION="${{ steps.version.outputs.version }}"
@@ -133,6 +133,7 @@ jobs:
           VERSION="${{ steps.version.outputs.version }}"
           echo 'IO::println("release smoke test ok")' > /tmp/smoke.on
           java -cp "release-artifacts/onion-${VERSION}.jar" onion.tools.ScriptRunner /tmp/smoke.on | grep -q "release smoke test ok"
+          java -jar "release-artifacts/onion-${VERSION}.jar" --version | grep -F "version ${VERSION}"
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -223,7 +224,7 @@ jobs:
         env:
           CENTRAL_AUTO_RELEASE: ${{ vars.CENTRAL_AUTO_RELEASE }}
         run: |
-          python3 project/central.py upload '${{ needs.release.outputs.tag }}'
+          ./project/release.on upload '${{ needs.release.outputs.tag }}'
           if [ "$CENTRAL_AUTO_RELEASE" != "true" ]; then
             echo "::notice title=Maven Central deployment awaiting release::${{ needs.release.outputs.tag }} is uploaded and validated. Release it at https://central.sonatype.com/publishing/deployments (Publish), or Drop it."
           fi

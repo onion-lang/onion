@@ -30,6 +30,36 @@ public:
       assertSuccess("try|fin", runScript(log + "def main(args: String[]): String { try { Log::s = Log::s + \"try\" } finally { Log::s = Log::s + \"|fin\" }\n return Log::s }", "None"))
     }
 
+    // Each way out of the try has its own copy of the block, and each copy its own box for a
+    // captured local. The second copy used the first one's: VerifyError.
+    test("a finally block may capture its own local, on every way out") {
+      assertSuccess("ab!ab|ab|ab", runScript("""
+def f(how: Int): String {
+  var out = ""
+  try {
+    if how == 0 { return "!" }
+    if how == 1 { throw new RuntimeException("x") }
+  } catch e: IllegalStateException { return "no"
+  } finally {
+    val seen = new java.lang.StringBuilder()
+    ["a", "b"].forEach { s -> seen.append(s) }
+    Log::s = Log::s + seen
+    out = seen.toString()
+    [1].forEach { i -> out = out + "|" }
+  }
+  return out
+}
+class Log { public: static var s: String = "" }
+def main(args: String[]): String {
+  val early = f(0)
+  var r = Log::s + early
+  Log::s = ""
+  try { f(1) } catch e: RuntimeException { r = r + Log::s + "|" }
+  return r + f(2) + "ab"
+}
+""", "FinallyCapture.on"))
+    }
+
     test("lets a finally return override the try return") {
       assertSuccess(2, runScript("def f(): Int { try { return 1 } finally { return 2 } }\ndef main(args: String[]): Int { return f() }", "None"))
     }

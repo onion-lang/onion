@@ -138,7 +138,7 @@ Compile with the `--verbose` flag to trace which methods are transformed and why
 others are skipped:
 
 ```bash
-sbt 'runScript --verbose your_program.on'
+onion --verbose your_program.on
 ```
 
 Sample output:
@@ -165,7 +165,7 @@ Parsing → Rewriting → Typing → [TailCallOptimization] → MutualRecursionO
 
 ## Testing
 
-- Spec: `src/test/scala/onion/compiler/tools/TailCallOptimizationSpec.scala`
+- Tests: `src/test/onion/tests/TailCallOptimization_test.on`
 - Example programs in `src/test/run/`: `tail_recursion_factorial.on`,
   `tail_recursion_simple.on`, `tail_recursion_direct.on`,
   `tail_recursion_private.on`, `tail_recursion_public.on`, `tail_recursion_test.on`

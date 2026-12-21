@@ -26,10 +26,12 @@ change is included.
 ## Reference measurement
 
 Starting commit: `c9e77b96af44ee32a429166171e06991d6022b5b`.
-Measured on 2026-09-05 with JDK 25.0.1, using the existing schema-3 benchmark:
+Measured on 2026-09-05 with JDK 25.0.1, using the existing schema-3 benchmark. The
+current command is:
 
 ```sh
-sbt --server 'runMain onion.tools.BenchmarkRunner --warmups 25 --iterations 25 --output target/compile-baseline.json'
+java -cp target/standalone/dist/onion.jar onion.tools.BenchmarkRunner \
+  --warmups 25 --iterations 25 --output target/compile-baseline.json
 ```
 
 Each in-process iteration creates a new compiler and rereads the source. The

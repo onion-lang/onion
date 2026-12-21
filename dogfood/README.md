@@ -20,10 +20,11 @@ dogfood/run.sh gh-digest       # select a project
 dogfood/run.sh --prebuilt      # reuse the standalone compiler and battery
 ```
 
-The default run uses `python3 build.py test-llm` and stages the battery under
+The default run uses `./build.on test-llm` and stages the battery under
 `target/standalone/repository` as `0.0.0-dogfood`. The script adds this repository
-to a temporary copy of the project. On Windows run `python build.py test-llm` in
-PowerShell, then `dogfood/run.sh --prebuilt` in Git Bash.
+to a temporary copy of the project. On Windows run
+`java -jar bootstrap/seed/onion-seed.jar build.on test-llm` in PowerShell, then
+`dogfood/run.sh --prebuilt` in Git Bash.
 
 Set `ONION_JAR` to select another compiler and `LLM_VERSION=x.y.z` to select a
 published battery. Without a staged battery the script uses the version in the

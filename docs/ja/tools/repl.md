@@ -7,12 +7,11 @@ OnionのREPLは `onion.tools.Repl` によって実装され、言語の主要な
 以下のいずれかの方法で起動できます。
 
 ```bash
-# 開発時
-sbt repl
-
-# ディストリビューションまたはローカルの bin/ から
 onion repl
 onion-repl
+
+# ソースのチェックアウトから（./build.on build の後）
+target/standalone/dist/bin/onion repl
 ```
 
 ## 主な機能

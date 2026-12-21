@@ -208,4 +208,22 @@ class BackendBookkeepingParitySpec extends AnyFunSpec {
       assert(ClassBooks.inOnion != null)
     }
   }
+
+  describe("the visitor written in Onion") {
+    it("is made when every emitter is the Onion one, and not inside StandIns.run") {
+      import org.objectweb.asm.{Type as AsmType}
+      val cw = new ClassWriter(0)
+      cw.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, "T", null, "java/lang/Object", null)
+      val gen = MethodEmitter.newGenerator(cw, Opcodes.ACC_STATIC, "f", AsmType.VOID_TYPE, Array.empty)
+      val host = new VisitorHost {
+        def emitRefLocal(g: org.objectweb.asm.commons.GeneratorAdapter, ref: TypedAST.RefLocal, l: LocalVarContext): Unit = ()
+        def emitSetLocal(g: org.objectweb.asm.commons.GeneratorAdapter, set: TypedAST.SetLocal, c: String, l: LocalVarContext): Unit = ()
+        def emitNewClosure(g: org.objectweb.asm.commons.GeneratorAdapter, c0: TypedAST.NewClosure, c: String, l: LocalVarContext): Unit = ()
+        def emitStatement(g: org.objectweb.asm.commons.GeneratorAdapter, s: TypedAST.ActionStatement, c: String, l: LocalVarContext): Unit = ()
+        def callHost(g: org.objectweb.asm.commons.GeneratorAdapter, l: LocalVarContext): CallHost = null
+      }
+      assert(CodeVisitors.inOnion(gen, "T", LocalSlots.fresh(gen), host) != null)
+      assert(StandIns.run(CodeVisitors.inOnion(gen, "T", LocalSlots.fresh(gen), host)) == null)
+    }
+  }
 }

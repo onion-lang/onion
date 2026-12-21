@@ -15,7 +15,7 @@ class AsmCodeGenerationVisitor(
   className: String,
   localVars: LocalVarContext,
   asmCodeGen: AsmCodeGeneration
-) extends TypedASTVisitor[Unit]:
+) extends TypedASTVisitor[Unit] with CodeVisitor:
   
   private val loops = new LoopContext
   private val controlFlow = new ControlFlowEmitter(gen, loops, localVars, asmType, visitTerm, visitStatement)
@@ -24,17 +24,7 @@ class AsmCodeGenerationVisitor(
   // the Scala methods below (`standIn...`) do the work.
   private val values: ValueEmitter = ValueEmitter.create(gen, t => visitTerm(t))
   // The same for calls, `new` and field access.
-  private val calls: CallEmitter = CallEmitter.create(gen, t => visitTerm(t), new CallHost {
-    private def inClosure = localVars.isInstanceOf[ClosureLocalVarContext]
-    def adapt(actual: TypedAST.Type, expected: AsmType): Unit = asmCodeGen.adaptValueOnStack(gen, actual, expected)
-    def methodAccessor(method: TypedAST.Method, targetType: TypedAST.Type): String =
-      if inClosure then asmCodeGen.protectedAccessorFor(method, targetType).orNull else null
-    def fieldAccessor(field: FieldRef, owner: String, write: Boolean, targetType: TypedAST.Type): String =
-      if inClosure then asmCodeGen.protectedFieldAccessorFor(field, owner, write, Option(targetType)).orNull else null
-    def fieldAccessorDescriptor(field: FieldRef, write: Boolean): String = asmCodeGen.protectedFieldAccessorDescriptor(field, write)
-    def hostName: String = asmCodeGen.currentHostName
-    def superTarget(superClass: ClassType, method: TypedAST.Method): TypedAST.Method = asmCodeGen.superCallTarget(superClass, method).orNull
-  })
+  private val calls: CallEmitter = CallEmitter.create(gen, t => visitTerm(t), asmCodeGen.callHost(gen, localVars))
 
   // Track last emitted line to avoid duplicate visitLineNumber calls
   private var lastEmittedLine = -1

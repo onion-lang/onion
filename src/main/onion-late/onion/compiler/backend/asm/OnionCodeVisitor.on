@@ -1,0 +1,196 @@
+module onion.compiler.backend.asm
+
+import {
+  onion.compiler.Location
+  onion.compiler.TypedAST
+  org.objectweb.asm.Opcodes
+  org.objectweb.asm.commons.GeneratorAdapter
+  scala.MatchError
+}
+
+/**
+ * Writes the code of one method's terms and statements, written in Onion: each node goes
+ * to the emitter for its kind (values, calls, operators, control flow, locals, closures),
+ * and the emitters hand the nodes inside it back here.
+ *
+ * A statement that can throw gets a line-number entry first, unless the line is the one
+ * written last, so a stack trace names the line of the statement that failed.
+ *
+ * It writes the same code as `AsmCodeGenerationVisitor`, the Scala class it replaces, which
+ * stays as the stand-in for a compiler built without this one
+ * (docs/design/self-hosting-bootstrap.md, "late sources"). It is made only when every
+ * emitter it hands nodes to is the Onion one; otherwise the stand-in does the work.
+ */
+final class OnionCodeVisitor conforms CodeVisitor, TermSink, StatementSink {
+  var gen: GeneratorAdapter
+  var className: String
+  var localVars: LocalVarContext
+  var host: VisitorHost
+  var lastEmittedLine: Int = -1
+  var values: ValueEmitter? = null
+  var calls: CallEmitter? = null
+  var operators: OperatorEmitter? = null
+  var controlFlow: ControlFlow? = null
+
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+
+  /** Whether every emitter is the Onion one. */
+  def complete(): Boolean = values != null && calls != null && operators != null && controlFlow != null
+
+  def valueEmitter(): ValueEmitter = values as ValueEmitter
+  def callEmitter(): CallEmitter = calls as CallEmitter
+  def operatorEmitter(): OperatorEmitter = operators as OperatorEmitter
+  def flow(): ControlFlow = controlFlow as ControlFlow
+
+  def emitLineNumber(location: Location?): void {
+    if location == null { return }
+    val line = (location as Location).line()
+    if line != lastEmittedLine {
+      val label = gen.mark()
+      gen.visitLineNumber(line, label)
+      lastEmittedLine = line
+    }
+  }
+
+  def emitStatementBlock(node: TypedAST.StatementBlock): void {
+    if node is TypedAST.FieldInitializerBlock {
+      // Its locals are numbered in its own frame: give them fresh slots, after the
+      // constructor's parameters and locals, instead of the constructor's mapping.
+      val init = node as TypedAST.FieldInitializerBlock
+      val own = LocalSlots::fresh(gen).withBoxedVariables(init.frame())
+      foreach statement in init.statements() { host.emitStatement(gen, statement, className, own) }
+    } else {
+      flow().emitStatementBlock(node)
+    }
+  }
+public:
+  def this(gen: GeneratorAdapter, className: String, localVars: LocalVarContext, host: VisitorHost) {
+    this.gen = gen
+    this.className = className
+    this.localVars = localVars
+    this.host = host
+    this.controlFlow = ControlFlow::create(gen, new LoopContext(), localVars, this, this)
+    this.operators = OperatorEmitter::create(gen, this)
+    this.values = ValueEmitter::create(gen, this)
+    this.calls = CallEmitter::create(gen, this, host.callHost(gen, localVars))
+  }
+
+  /** The visitor for the method `gen` writes; null when an emitter is not the Onion one. */
+  static def create(gen: GeneratorAdapter, className: String, localVars: LocalVarContext, host: VisitorHost): CodeVisitor? {
+    val visitor = new OnionCodeVisitor(gen, className, localVars, host)
+    return if visitor.complete() { visitor } else { null }
+  }
+
+  def visit(term: TypedAST.Term): void { visitTerm(term) }
+
+  def visit(statement: TypedAST.ActionStatement): void { visitStatement(statement) }
+
+  def visitTerm(term: TypedAST.Term): void {
+    // Most frequent kinds first, as in the Scala visitor: every case is an instanceof test.
+    if term is TypedAST.RefLocal { host.emitRefLocal(gen, term as TypedAST.RefLocal, localVars) }
+    else if term is TypedAST.Call { callEmitter().emitCall(term as TypedAST.Call) }
+    else if term is TypedAST.CallStatic { callEmitter().emitCallStatic(term as TypedAST.CallStatic) }
+    else if term is TypedAST.StringValue { gen.push((term as TypedAST.StringValue).value()) }
+    else if term is TypedAST.IntValue { gen.push((term as TypedAST.IntValue).value()) }
+    else if term is TypedAST.This { gen.loadThis() }
+    else if term is TypedAST.AsInstanceOf { valueEmitter().emitAsInstanceOf(term as TypedAST.AsInstanceOf) }
+    else if term is TypedAST.RefField { callEmitter().emitRefField(term as TypedAST.RefField) }
+    else if term is TypedAST.BinaryTerm { operatorEmitter().emitBinaryTerm(term as TypedAST.BinaryTerm) }
+    else if term is TypedAST.StatementTerm { visitStatement((term as TypedAST.StatementTerm).statement()) }
+    else if term is TypedAST.SetLocal {
+      // The line first, so an exception in a local's initializer (`val bad: String = n!!`)
+      // names the declaration's line rather than the previous statement's.
+      val set = term as TypedAST.SetLocal
+      emitLineNumber(set.location())
+      host.emitSetLocal(gen, set, className, localVars)
+    }
+    else if term is TypedAST.NewObject { callEmitter().emitNewObject(term as TypedAST.NewObject) }
+    else if term is TypedAST.RefStaticField { callEmitter().emitRefStaticField(term as TypedAST.RefStaticField) }
+    else if term is TypedAST.UnaryTerm { operatorEmitter().emitUnaryTerm(term as TypedAST.UnaryTerm) }
+    else if term is TypedAST.BoolValue { gen.push((term as TypedAST.BoolValue).value()) }
+    else if term is TypedAST.ArrayLength {
+      visitTerm((term as TypedAST.ArrayLength).target())
+      gen.arrayLength()
+    }
+    else if term is TypedAST.DefaultArgument {
+      throw new IllegalStateException("default argument of " + (term as TypedAST.DefaultArgument).method().name() + " outside a call's arguments")
+    }
+    else if term is TypedAST.RefArray { valueEmitter().emitRefArray(term as TypedAST.RefArray) }
+    else if term is TypedAST.SetArray { valueEmitter().emitSetArray(term as TypedAST.SetArray) }
+    else if term is TypedAST.Begin { valueEmitter().emitBegin(term as TypedAST.Begin) }
+    else if term is TypedAST.ByteValue { gen.push((term as TypedAST.ByteValue).value() as Int) }
+    else if term is TypedAST.CallSuper { callEmitter().emitCallSuper(term as TypedAST.CallSuper) }
+    else if term is TypedAST.SafeCall { callEmitter().emitSafeCall(term as TypedAST.SafeCall) }
+    else if term is TypedAST.SafeStaticExtensionCall { callEmitter().emitSafeStaticExtensionCall(term as TypedAST.SafeStaticExtensionCall) }
+    else if term is TypedAST.SafeRefArray { valueEmitter().emitSafeRefArray(term as TypedAST.SafeRefArray) }
+    else if term is TypedAST.NonNullAssert { valueEmitter().emitNonNullAssert(term as TypedAST.NonNullAssert) }
+    else if term is TypedAST.SafeFieldAccess { callEmitter().emitSafeFieldAccess(term as TypedAST.SafeFieldAccess) }
+    else if term is TypedAST.CharacterValue { gen.push((term as TypedAST.CharacterValue).value() as Int) }
+    else if term is TypedAST.DoubleValue { gen.push((term as TypedAST.DoubleValue).value()) }
+    else if term is TypedAST.FloatValue { gen.push((term as TypedAST.FloatValue).value()) }
+    else if term is TypedAST.InstanceOf { valueEmitter().emitInstanceOf(term as TypedAST.InstanceOf) }
+    else if term is TypedAST.ListLiteral { valueEmitter().emitListLiteral(term as TypedAST.ListLiteral) }
+    else if term is TypedAST.MapLiteral { valueEmitter().emitMapLiteral(term as TypedAST.MapLiteral) }
+    else if term is TypedAST.NewClosure { host.emitNewClosure(gen, term as TypedAST.NewClosure, className, localVars) }
+    else if term is TypedAST.LongValue { gen.push((term as TypedAST.LongValue).value()) }
+    else if term is TypedAST.SetField { callEmitter().emitSetField(term as TypedAST.SetField) }
+    else if term is TypedAST.NewArray { valueEmitter().emitNewArray(term as TypedAST.NewArray) }
+    else if term is TypedAST.NewArrayWithValues { valueEmitter().emitNewArrayWithValues(term as TypedAST.NewArrayWithValues) }
+    else if term is TypedAST.NullValue { gen.visitInsn(Opcodes::ACONST_NULL) }
+    else if term is TypedAST.ShortValue { gen.push((term as TypedAST.ShortValue).value() as Int) }
+    else if term is TypedAST.SetStaticField { callEmitter().emitSetStaticField(term as TypedAST.SetStaticField) }
+    else if term is TypedAST.OuterThis {
+      gen.loadThis()
+      gen.getField(CodegenGlue::objectType(className), "this$" + "0", CodegenGlue::asmType(OnionCodeVisitor::asType((term as TypedAST.OuterThis).`type`())))
+    }
+    else if term is TypedAST.SynchronizedTerm {
+      val node = term as TypedAST.SynchronizedTerm
+      emitLineNumber(node.location())
+      flow().emitSynchronizedTerm(node)
+    }
+    else { throw new MatchError(term) }
+  }
+
+  def visitStatement(statement: TypedAST.ActionStatement): void {
+    if statement is TypedAST.StatementBlock { emitStatementBlock(statement as TypedAST.StatementBlock) }
+    else if statement is TypedAST.Break { flow().emitBreak(statement as TypedAST.Break) }
+    else if statement is TypedAST.Continue { flow().emitContinue(statement as TypedAST.Continue) }
+    else if statement is TypedAST.ExpressionActionStatement {
+      val node = statement as TypedAST.ExpressionActionStatement
+      emitLineNumber(node.location())
+      flow().emitExpressionActionStatement(node)
+    }
+    else if statement is TypedAST.IfStatement {
+      val node = statement as TypedAST.IfStatement
+      emitLineNumber(node.location())
+      flow().emitIfStatement(node)
+    }
+    else if statement is TypedAST.ConditionalLoop {
+      val node = statement as TypedAST.ConditionalLoop
+      emitLineNumber(node.location())
+      flow().emitConditionalLoop(node)
+    }
+    else if statement is TypedAST.NOP { }
+    else if statement is TypedAST.Return {
+      val node = statement as TypedAST.Return
+      emitLineNumber(node.location())
+      flow().emitReturn(node)
+    }
+    else if statement is TypedAST.Synchronized {
+      val node = statement as TypedAST.Synchronized
+      emitLineNumber(node.location())
+      flow().emitSynchronized(node)
+    }
+    else if statement is TypedAST.Throw {
+      val node = statement as TypedAST.Throw
+      emitLineNumber(node.location())
+      flow().emitThrow(node)
+    }
+    else if statement is TypedAST.Try {
+      val node = statement as TypedAST.Try
+      emitLineNumber(node.location())
+      flow().emitTry(node)
+    }
+    else { throw new MatchError(statement) }
+  }
+}

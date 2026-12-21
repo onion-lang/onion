@@ -13,10 +13,7 @@ final class TypeBodyHost private[typing] (
   typing: Typing,
   unitContext: TypingUnitContext,
   bodyContext: TypingBodyContext,
-  body: TypingBody,
-  methodBodySupport: MethodBodySupport,
-  declarationBodySupport: DeclarationBodySupport,
-  assignabilitySupport: AssignabilitySupport
+  body: TypingBody
 ) {
   // What the typing pass made of a declaration
   def methodOf(node: AST.Node): MethodDefinition = typing.kernelNodeOf[MethodDefinition](node).orNull
@@ -80,22 +77,22 @@ final class TypeBodyHost private[typing] (
 
   // The work the body pass does
   def methodLikeBody(method: MethodDefinition, node: AST.MethodDeclaration): Unit =
-    methodBodySupport.processMethodLikeBody(method, node.args, node.block, node.requires, node.ensures)
+    body.methodBodies.processMethodLikeBody(method, node.args.toArray, node.block, node.requires.toArray, node.ensures.toArray)
   def functionBody(function: MethodDefinition, node: AST.FunctionDeclaration): Unit =
-    methodBodySupport.processMethodLikeBody(function, node.args, node.block, node.requires, node.ensures)
+    body.methodBodies.processMethodLikeBody(function, node.args.toArray, node.block, node.requires.toArray, node.ensures.toArray)
   def bodilessDefaults(method: MethodDefinition, node: AST.MethodDeclaration): Unit =
-    methodBodySupport.processBodilessDefaults(method, node.args)
+    body.methodBodies.processBodilessDefaults(method, node.args.toArray)
   def bodilessContracts(method: MethodDefinition, node: AST.MethodDeclaration): Unit =
-    methodBodySupport.processBodilessContracts(method, node.args, node.requires, node.ensures)
+    body.contractClauses.processBodilessContracts(method, node.args.toArray, node.requires.toArray, node.ensures.toArray)
   def recordContracts(definition: ClassDefinition, node: AST.RecordDeclaration): Unit =
-    methodBodySupport.processTypeContracts(definition, node.invariants, node.histories)
+    body.contractClauses.processTypeContracts(definition, node.invariants.toArray, node.histories.toArray)
   def interfaceContracts(definition: ClassDefinition, node: AST.InterfaceDeclaration): Unit =
-    methodBodySupport.processTypeContracts(definition, node.invariants, node.histories)
+    body.contractClauses.processTypeContracts(definition, node.invariants.toArray, node.histories.toArray)
   def enumContracts(definition: ClassDefinition, node: AST.EnumDeclaration): Unit =
-    methodBodySupport.processTypeContracts(definition, node.invariants, node.histories)
-  def predefineRecordDefaults(node: AST.RecordDeclaration): Unit = declarationBodySupport.predefineRecordDefaults(node)
+    body.contractClauses.processTypeContracts(definition, node.invariants.toArray, node.histories.toArray)
+  def predefineRecordDefaults(node: AST.RecordDeclaration): Unit = body.predefineRecordDefaults(node)
   def typed(node: AST.Expression, context: LocalContext, expected: Type): Term = body.typed(node, context, expected).orNull
-  def processAssignable(node: AST.Node, expected: Type, term: Term): Term = assignabilitySupport.processAssignable(node, expected, term)
+  def processAssignable(node: AST.Node, expected: Type, term: Term): Term = body.processAssignable(node, expected, term)
   def translate(node: AST.BlockElement, context: LocalContext): ActionStatement = body.translate(node, context)
   def mapFrom(node: AST.TypeNode): Type = typing.mapFrom(node).orNull
 
@@ -115,7 +112,7 @@ final class TypeBodyHost private[typing] (
           AST.Argument(node.location, "$enumName", null),
           AST.Argument(node.location, "$enumOrdinal", null)
         )
-        methodBodySupport.predefineConstructorDefaults(generated, hidden ++ node.params)
+        body.parameterDefaults.predefineConstructorDefaults(generated, (hidden ++ node.params).toArray)
         val declared = generated.argumentsWithDefaults
         Array.tabulate(count)(i =>
           if (declared.length == generated.getArgs.length) declared(i + 2).defaultValue.orNull else null)

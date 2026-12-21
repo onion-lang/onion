@@ -49,6 +49,22 @@ public:
       assertSuccess("true true [{v=apple}, {v=banana}]", result)
     }
 
+    test("#3881: refuses a top-level scalar, null and an empty List") {
+      assertSuccess("refused", refusal("\"hello\""))
+      assertSuccess("refused", refusal("42L"))
+      assertSuccess("refused", refusal("null"))
+      assertSuccess("refused", refusal("[] as Object"))
+    }
+
+    test("#3881: an empty Map still writes, and reads back as an empty Map") {
+      assertSuccess("{}", runScript("""
+class Test {
+public:
+  static def main(args: String[]): String = "" + Yaml::parse(Yaml::stringify([:]))
+}
+""", "None"))
+    }
+
     test("still writes a List of non-empty Maps and finite numbers") {
       assertSuccess("no error", refusal("[[\"x\": 1.5]]"))
     }

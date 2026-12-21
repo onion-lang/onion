@@ -1,0 +1,48 @@
+import { regression.ShellSuite }
+
+class InvalidStringEscapeDiagnosticSpec extends ShellSuite {
+  def compile(code: String): onion.compiler.pipeline.CompilationResult = compileDetailed(code, "Test.on", 10)
+
+public:
+  def this {
+    // "a string literal with an unsupported escape sequence"
+    test("is reported as an unsupported escape sequence, not an unterminated string literal") {
+      val result = compile("""
+val s = "\d+"
+IO::println(s)
+""")
+      assert(result.hasErrors)
+      val errors = result.allErrors
+      val unterminated = onion.compiler.toolbox.MessageBundle::apply("error.parsing.unterminated_string")
+      val expected = onion.compiler.toolbox.MessageBundle::apply("error.parsing.invalid_string_escape")
+      assert(!anyDiagnostic(errors, (e: onion.compiler.CompileError) -> e.message().contains(unterminated)))
+      assert(anyDiagnostic(errors, (e: onion.compiler.CompileError) -> e.message().contains(expected)))
+    }
+
+    test("is reported the same way when the bad escape is not the last thing in the string") {
+      val result = compile("""
+val s = "abc\def"
+IO::println(s)
+""")
+      assert(result.hasErrors)
+      val errors = result.allErrors
+      val expected = onion.compiler.toolbox.MessageBundle::apply("error.parsing.invalid_string_escape")
+      assert(anyDiagnostic(errors, (e: onion.compiler.CompileError) -> e.message().contains(expected)))
+    }
+
+    test("still parses a string with only supported escapes (no false positive)") {
+      val result = compile("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val s: String = "a\nb\tc\\d\"e"
+    return s
+  }
+}
+""")
+      assert(!result.hasErrors)
+    }
+  }
+}
+
+new InvalidStringEscapeDiagnosticSpec().run()

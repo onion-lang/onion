@@ -1,0 +1,36 @@
+import { regression.ShellSuite }
+
+class EnumRewriteDiagnosticCodesSpec extends ShellSuite {
+  def compile(code: String): onion.compiler.pipeline.CompilationResult = compileDetailed(code, "Test.on", 10)
+
+public:
+  def this {
+    // "an ADT enum that also declares shared constructor parameters"
+    test("carries E0098 and names the enum") {
+      val result = compile("""
+enum Mixed(tag: String) {
+  case A(x: Int)
+  case B
+}
+""")
+      assert(result.hasErrors)
+      val errors = result.allErrors
+      assert(hasCode(errors, "E0098"))
+      val expected = onion.compiler.toolbox.MessageBundle::apply("error.semantic.adtEnumMixesSharedParams", "Mixed")
+      assert(anyDiagnostic(errors, (e: onion.compiler.CompileError) -> e.message().contains(expected)))
+    }
+
+    // "a homogeneous enum that declares type parameters"
+    test("carries E0099 and names the enum") {
+      val result = compile("""enum Color[T] { RED, GREEN }
+def main(args: String[]): void { }""")
+      assert(result.hasErrors)
+      val errors = result.allErrors
+      assert(hasCode(errors, "E0099"))
+      val expected = onion.compiler.toolbox.MessageBundle::apply("error.semantic.homogeneousEnumWithTypeParameters", "Color")
+      assert(anyDiagnostic(errors, (e: onion.compiler.CompileError) -> e.message().contains(expected)))
+    }
+  }
+}
+
+new EnumRewriteDiagnosticCodesSpec().run()

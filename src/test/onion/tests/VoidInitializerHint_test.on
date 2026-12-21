@@ -1,0 +1,38 @@
+import {
+  onion.compiler.toolbox.MessageBundle
+  regression.CompilerSuite
+}
+
+class VoidInitializerHintSpec extends CompilerSuite {
+  def checkVoid(code: String, name: String, call: Boolean): void {
+    test("explains the void initializer in " + code.replace("\n", "; ")) {
+      val messages = errorMessages(code + "\n", "Test.on", 10)
+      assert(!messages.isEmpty(), code)
+      val text = String::join("\n", messages)
+      val hint = MessageBundle::apply("suggestion.voidInitializer", name)
+      assertEquals(text.contains(hint), call)
+      if call {
+        assert(!text.contains(MessageBundle::apply("error.semantic.incompatibleType", "Object", "void")), text)
+      } else {
+        assert(text.contains(MessageBundle::apply("suggestion.voidInitializerExpression", name)), text)
+      }
+    }
+  }
+
+public:
+  def this {
+    checkVoid("val r = println(1)", "r", true)
+    checkVoid("var r = println(1)", "r", true)
+    checkVoid("def f(): void { }\nval done = f()", "done", true)
+    checkVoid("val out = [1, 2] |> println", "out", true)
+    checkVoid("def g(): Int {\n  val x = println(2)\n  return 1\n}", "x", true)
+    checkVoid("val b = true\nval x = if b { println(\"a\") } else { println(\"b\") }", "x", false)
+    checkVoid("val n = 1\nvar y = select n {\ncase 1: println(\"one\")\nelse: println(\"other\")\n}", "y", false)
+
+    test("a value initializer compiles") {
+      assert(errors("val r = 1 + 2\nprintln(r)\n", "Test.on", 10).isEmpty())
+    }
+  }
+}
+
+new VoidInitializerHintSpec().run()

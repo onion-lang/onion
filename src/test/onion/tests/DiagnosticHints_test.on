@@ -1,0 +1,137 @@
+import { regression.ShellSuite }
+
+class DiagnosticHintsSpec extends ShellSuite {
+  def compile(code: String): List[String] = errorMessages(code, "Test.on", 10)
+
+  def contains(lines: List[String], part: String): Boolean {
+    foreach line in lines { if line.contains(part) { return true } }
+    return false
+  }
+
+  def listCastErrors(listType: String, init: String, arrayType: String): List[String] =
+    compile("\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    val xs: #{listType} = #{init}\n    val a = (xs as #{arrayType})\n    return a.length\n  }\n}\n      ")
+
+  def callErrors(listType: String, init: String, call: String): List[String] =
+    compile("\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    val xs: #{listType} = #{init}\n    #{call}\n    return 0\n  }\n}\n      ")
+
+public:
+  def this {
+    test("suggests null-handling operators when a nullable value is assigned to a non-null type") {
+      val errors = compile("\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    val name: String? = null\n    val sure: String = name\n    return 0\n  }\n}\n        ")
+      assert(contains(errors, "null"), errors.toString())
+    }
+
+    test("does not add a hint for an ordinary type mismatch") {
+      val errors = compile("\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    val x: Int = \"hello\"\n    return 0\n  }\n}\n        ")
+      assert(!contains(errors, "null"), errors.toString())
+    }
+
+    test("suggests a similar local variable name for a typo") {
+      val errors = compile("\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    val userName = \"ok\"\n    return usrName.length()\n  }\n}\n        ")
+      assert(contains(errors, "userName"), errors.toString())
+    }
+
+    test("hints at toArray for a List[T] as T[] cast") {
+      val errors = compile("\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    val list: List[String] = [\"a\", \"b\"]\n    val arr = (list as String[])\n    return arr.length\n  }\n}\n        ")
+      assert(contains(errors, "toArray(new String[0])"), errors.toString())
+    }
+
+    test("hints at Colls::toList for a T[] as List[T] cast") {
+      val errors = compile("\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    val arr: String[] = new String[2]\n    val list = (arr as List[String])\n    return list.size\n  }\n}\n        ")
+      assert(contains(errors, "Colls::toList(arr)"), errors.toString())
+    }
+
+    test("suppresses the toArray hint for a primitive-component List[Int] as Int[] cast, since toArray has no such overload") {
+      val errors = compile("\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    val xs: List[Int] = [1, 2]\n    val a = (xs as Int[])\n    return a.length\n  }\n}\n        ")
+      assert(!contains(errors, "toArray"), errors.toString())
+      assert(!contains(errors, "Consider a cast"), errors.toString())
+    }
+
+    test("suppresses the Colls::toList hint for a primitive-component Int[] as List[Int] cast, since toList has no such overload") {
+      val errors = compile("\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    val arr: Int[] = new Int[2]\n    val list = (arr as List[Int])\n    return list.size\n  }\n}\n        ")
+      assert(!contains(errors, "Colls::toList"), errors.toString())
+    }
+
+    test("hints at a fully-dimensioned array literal for a List[Int[]] as Int[][] cast") {
+      val errors = compile("\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    val xs: List[Int[]] = [new Int[1], new Int[2]]\n    val a = (xs as Int[][])\n    return a.length\n  }\n}\n        ")
+      assert(contains(errors, "toArray(new Int[0][0])"), errors.toString())
+    }
+
+    test("gives no toArray snippet when the List's elements do not fit the array (List[Int] as String[])") {
+      val errors = listCastErrors("List[Int]", "[1, 2]", "String[]")
+      assert(contains(errors, "List[Int]"), errors.toString())
+      assert(!contains(errors, "toArray"), errors.toString())
+    }
+
+    test("gives no toArray snippet for a List[Object] as String[] cast, whose elements may not be Strings") {
+      val errors = listCastErrors("List[Object]", "[\"a\"]", "String[]")
+      assert(!contains(errors, "toArray"), errors.toString())
+    }
+
+    test("gives no toArray snippet for a List[String] as String[][] cast") {
+      val errors = listCastErrors("List[String]", "[\"a\"]", "String[][]")
+      assert(!contains(errors, "toArray"), errors.toString())
+    }
+
+    test("still hints at toArray when the elements widen to the component (List[String] as Object[], List[Int] as Number[])") {
+      val objects = listCastErrors("List[String]", "[\"a\"]", "Object[]")
+      assert(contains(objects, "toArray(new Object[0])"), objects.toString())
+      val numbers = listCastErrors("List[Int]", "[1]", "Number[]")
+      assert(contains(numbers, "toArray(new Number[0])"), numbers.toString())
+    }
+
+    test("names JInteger[] as written and hints toArray(new JInteger[0])") {
+      val errors = listCastErrors("List[Int]", "[1, 2]", "JInteger[]")
+      assert(contains(errors, "toArray(new JInteger[0])"), errors.toString())
+      assert(!contains(errors, "new Int[0]"), errors.toString())
+    }
+
+    test("gives no toArray snippet for a generic component (List[String] as Comparable[])") {
+      val errors = listCastErrors("List[String]", "[\"a\"]", "Comparable[]")
+      assert(contains(errors, "Comparable[]"), errors.toString())
+      assert(!contains(errors, "toArray"), errors.toString())
+    }
+
+    test("gives no toArray snippet for a List of a bare type parameter") {
+      val errors = compile("\nclass Test {\npublic:\n  static def conv[T](xs: List[T]): String[] = (xs as String[])\n  static def main(args: String[]): Int { return 0 }\n}\n        ")
+      assert(contains(errors, "List[T]"), errors.toString())
+      assert(!contains(errors, "toArray"), errors.toString())
+    }
+
+    test("does not add the List/array hint for an ordinary incompatible cast") {
+      val errors = compile("\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    val s: String = \"42\"\n    return s as Int\n  }\n}\n        ")
+      assert(!contains(errors, "toArray") && !contains(errors, "Colls::toList"), errors.toString())
+    }
+
+    test("hints at toArray when the List is the whole varargs tail") {
+      val errors = callErrors("List[String]", "[\"echo\", \"a\"]", "Proc::run(xs)")
+      assert(contains(errors, "E0005") || contains(errors, "run"), errors.toString())
+      assert(contains(errors, "toArray(new String[0])"), errors.toString())
+    }
+
+    test("hints for a List after fixed arguments (Proc::captureIn)") {
+      val errors = callErrors("List[String]", "[\"a\"]", "Proc::captureIn(\".\", xs)")
+      assert(contains(errors, "toArray(new String[0])"), errors.toString())
+    }
+
+    test("hints `list!!.toArray` for a nullable List, so the suggested call compiles (#2903)") {
+      val errors = callErrors("List[String]?", "[\"echo\", \"a\"]", "Proc::run(xs)")
+      assert(contains(errors, "list!!.toArray(new String[0])"), errors.toString())
+      val followed = callErrors("List[String]?", "[\"echo\", \"a\"]", "Proc::run(xs!!.toArray(new String[0]))")
+      assert(followed.isEmpty(), followed.toString())
+    }
+
+    test("gives no toArray hint for a List[Int], whose elements would not fit") {
+      val errors = callErrors("List[Int]", "[1]", "Proc::run(xs)")
+      assert(!errors.isEmpty() && !contains(errors, "toArray"), errors.toString())
+    }
+
+    test("also names a nullable fixed argument next to the List (#3125)") {
+      val errors = compile("\nclass K { public: def f(a: Int, rest: String...): void { println(rest.length) } }\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    val xs: List[String]? = [\"a\"]\n    val n: Int? = 1\n    new K().f(n, xs)\n    return 0\n  }\n}\n        ")
+      assert(contains(errors, "toArray(new String[0])"), errors.toString())
+      assert(contains(errors, "argument 1") || contains(errors, "引数 1"), errors.toString())
+    }
+  }
+}
+
+new DiagnosticHintsSpec().run()

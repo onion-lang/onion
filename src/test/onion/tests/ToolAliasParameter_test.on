@@ -1,0 +1,61 @@
+import { regression.ShellSuite }
+
+class ToolAliasParameterSpec extends ShellSuite {
+public:
+  def this {
+    test("to String runs like a String parameter") {
+      val captured = captureScript("""type S = String
+tool greet(name: S) requires { console } {
+  IO::println("Hello, " + name)
+}
+""", "None", ["bob"])
+      assertSuccess(0, captured.result())
+      assert(captured.output().contains("Hello, bob"), captured.output())
+    }
+
+    test("to Int, as a defaulted flag, converts the flag value") {
+      val captured = captureScript("""type Port = Int
+tool serve(host: String, port: Port = 80) requires { console } {
+  IO::println(host + ":" + (port + 1))
+}
+""", "None", ["localhost", "--port", "8080"])
+      assertSuccess(0, captured.result())
+      assert(captured.output().contains("localhost:8081"), captured.output())
+    }
+
+    test("through a chain of aliases still resolves") {
+      val captured = captureScript("""type Count = Int
+type N = Count
+tool twice(n: N) requires { console } {
+  IO::println(n * 2)
+}
+""", "None", ["21"])
+      assertSuccess(0, captured.result())
+      assert(captured.output().contains("42"), captured.output())
+    }
+
+    test("to List[String] gets the list-specific E0081") {
+      val problems = errors("""type Names = List[String]
+tool greet(names: Names) requires { console } {
+  IO::println("hi")
+}
+""", "Test.on", 10)
+      val text = firstMessage(problems, "E0081")
+      val expected = onion.compiler.toolbox.MessageBundle::apply("error.semantic.toolListParameter",
+        ["greet", "names", "Names"].toArray(new Object[0]))
+      assert(text.contains(expected), text)
+    }
+
+    test("to Int converts the argument") {
+      val captured = captureScript("""type Count = Int
+def main(n: Count): void {
+  IO::println(n + 1)
+}
+""", "None", ["41"])
+      assert(captured.result().succeeded(), captured.output())
+      assert(captured.output().contains("42"), captured.output())
+    }
+  }
+}
+
+new ToolAliasParameterSpec().run()

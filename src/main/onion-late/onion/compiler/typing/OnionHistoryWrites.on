@@ -1,0 +1,1177 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.HashSet
+  java.util.List as JList
+  java.lang.Double as JDouble
+  java.lang.Integer as JInteger
+  onion.compiler.AST
+  onion.compiler.Location
+  onion.compiler.NodeVisitor
+  onion.compiler.OnionAstScans
+  onion.compiler.TypedAST
+  onion.compiler.rewrite.Glue
+  onion.compiler.contracts.ProofResult
+}
+
+/**
+ * A write to `field`: `kind` is how it moves the field (`Raise`, `Lower`, a constant, or
+ * anything else). `bare` is a write through the plain name, which a parameter or local of the
+ * same name would shadow; `this.t` is not bare.
+ */
+final class FieldWrite(val field: String, val kind: Int, val node: AST.Node, val bare: Boolean, val inLambda: Boolean) {
+public:
+  static def Raise(): Int = 0
+  static def Lower(): Int = 1
+  static def SetConst(): Int = 2
+  static def Other(): Int = 3
+}
+
+/** A superclass method that runs on a class, the method a caller reaches it through, and the `super` call's holder, if any. */
+final class Reach(val owner: AST.ClassDeclaration, val m: AST.MethodDeclaration, val via: AST.MethodDeclaration,
+                  val callerClass: String?, val callerMethod: String?) { }
+
+/** A method with the writes it makes. */
+final class MethodWrites(val m: AST.MethodDeclaration, val writes: ArrayList[FieldWrite]) { }
+
+/** Collects every write a method makes to a field of this object, in its body and its lambdas (#2597). */
+final class WriteCollector(val scans: OnionAstScans, val hidden: HashSet[String], val inLambda: Boolean,
+                           val out: ArrayList[FieldWrite]) conforms NodeVisitor {
+public:
+  def visit(n: AST.Node): void {
+    if n is AST.ClosureExpression {
+      val c = n as AST.ClosureExpression
+      // Its own parameters and locals shadow a field of the same name inside it.
+      if c.body() != null {
+        val inner = new HashSet[String](hidden)
+        foreach a in Glue::list(c.args()) { inner.add(a.name()) }
+        inner.addAll(HistoryAnalysis::localsIn(scans, c.body()))
+        new WriteCollector(scans, inner, true, out).visit(c.body())
+      }
+      return
+    }
+    if n is AST.Assignment {
+      val a = n as AST.Assignment
+      val slot = HistoryAnalysis::slotOf(a.lhs(), hidden)
+      if slot != null { add(slot as FieldWrite, a, HistoryAnalysis::assignKind((slot as FieldWrite).field, a.rhs(), hidden)) }
+    } else if n is AST.AdditionAssignment {
+      val a = n as AST.AdditionAssignment
+      val slot = HistoryAnalysis::slotOf(a.lhs(), hidden)
+      if slot != null { add(slot as FieldWrite, a, HistoryAnalysis::deltaKind(a.rhs(), 1)) }
+    } else if n is AST.SubtractionAssignment {
+      val a = n as AST.SubtractionAssignment
+      val slot = HistoryAnalysis::slotOf(a.lhs(), hidden)
+      if slot != null { add(slot as FieldWrite, a, HistoryAnalysis::deltaKind(a.rhs(), -1)) }
+    } else if n is AST.MultiplicationAssignment || n is AST.DivisionAssignment || n is AST.ModuloAssignment ||
+        n is AST.BitAndAssignment || n is AST.BitOrAssignment || n is AST.XorAssignment || n is AST.LeftShiftAssignment ||
+        n is AST.MathRightShiftAssignment || n is AST.LogicalRightShiftAssignment {
+      // `*=`, `/=`, `%=` and the bitwise forms move the field either way; the solver decides (#2603).
+      val a = n as AST.BinaryExpression
+      val slot = HistoryAnalysis::slotOf(a.lhs(), hidden)
+      if slot != null { add(slot as FieldWrite, n, FieldWrite::Other()) }
+    } else if n is AST.PostIncrement {
+      val u = n as AST.PostIncrement
+      val slot = HistoryAnalysis::slotOf(u.term(), hidden)
+      if slot != null { add(slot as FieldWrite, u, FieldWrite::Raise()) }
+    } else if n is AST.PostDecrement {
+      val u = n as AST.PostDecrement
+      val slot = HistoryAnalysis::slotOf(u.term(), hidden)
+      if slot != null { add(slot as FieldWrite, u, FieldWrite::Lower()) }
+    }
+    scans.visitChildren(n, this)
+  }
+
+  def add(slot: FieldWrite, node: AST.Node, kind: Int): void {
+    out.add(new FieldWrite(slot.field, kind, node, slot.bare, inLambda))
+  }
+}
+
+/** The locals a node declares, not counting those of the lambdas inside it. */
+final class LocalCollector(val scans: OnionAstScans, val out: HashSet[String]) conforms NodeVisitor {
+public:
+  def visit(x: AST.Node): void {
+    if x is AST.ClosureExpression { return }
+    if x is AST.LocalVariableDeclaration { out.add((x as AST.LocalVariableDeclaration).name()) }
+    scans.visitChildren(x, this)
+  }
+}
+
+/** The `super` calls in a body, also inside its lambdas. */
+final class SuperCallCollector(val scans: OnionAstScans, val out: ArrayList[AST.SuperMethodCall]) conforms NodeVisitor {
+public:
+  def visit(n: AST.Node): void {
+    if n is AST.SuperMethodCall { out.add(n as AST.SuperMethodCall) }
+    else if n is AST.ClosureExpression { visit((n as AST.ClosureExpression).body()) }
+    scans.visitChildren(n, this)
+  }
+}
+
+/** The methods a body calls on this object, as `name/arity`: `f()`, `this.f()`. */
+final class ThisCallCollector(val scans: OnionAstScans, val out: HashSet[String]) conforms NodeVisitor {
+public:
+  def visit(n: AST.Node): void {
+    if n is AST.UnqualifiedMethodCall {
+      val c = n as AST.UnqualifiedMethodCall
+      out.add(c.name() + "/" + c.args().size())
+    } else if n is AST.MethodCall {
+      val c = n as AST.MethodCall
+      val target: Object? = c.target()
+      if target == null || target is AST.CurrentInstance { out.add(c.name() + "/" + c.args().size()) }
+    }
+    scans.visitChildren(n, this)
+  }
+}
+
+/** Whether a node makes any call. */
+final class CallFinder(val scans: OnionAstScans) conforms NodeVisitor {
+  var found: Boolean = false
+public:
+  def visit(n: AST.Node): void {
+    if n is AST.UnqualifiedMethodCall || n is AST.MethodCall || n is AST.SafeMethodCall || n is AST.StaticMethodCall ||
+        n is AST.SuperMethodCall || n is AST.TraitMethodCall {
+      found = true
+    }
+    if !found { scans.visitChildren(n, this) }
+  }
+
+  def any(): Boolean = found
+}
+
+/** The field names an expression mentions: `x`, `this.x`. */
+final class NameCollector(val scans: OnionAstScans, val out: HashSet[String]) conforms NodeVisitor {
+public:
+  def visit(n: AST.Node): void {
+    if n is AST.Expression {
+      val f = HistoryShapes::fieldName(n as AST.Expression)
+      if f != null { out.add(f as String) }
+    }
+    scans.visitChildren(n, this)
+  }
+}
+
+/**
+ * Pass 7 of typing (RFC #2557, design 4.1), written in Onion: a write that can break a
+ * `history`. A method that lowers `n` under `history n >= old(n)` breaks it for every `n`; one
+ * that sets `n` to a constant breaks it when some method raises `n`. What the syntax does not
+ * settle goes to the solver, and what nothing settles is W0024. It answers as
+ * `HistoryWritePass`, which stays as the stand-in for a compiler built without this class
+ * (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionHistoryWrites conforms HistoryWrites {
+public:
+  def this {}
+
+  def analyze(h: HistoryWriteHost, units: AST.CompilationUnit[], report: Boolean): void {
+    new HistoryAnalysis(h).analyze(units, report)
+  }
+}
+
+/** One run of the history-write analysis: it keeps the units' classes while it checks them. */
+final class HistoryAnalysis(val host: HistoryWriteHost) {
+  val scans: OnionAstScans = new OnionAstScans()
+  var reporting: Boolean = true
+  var unitFile: String? = null
+  var classes: HashMap[String, AST.ClassDeclaration] = new HashMap[String, AST.ClassDeclaration]()
+  var interfaces: HashMap[String, AST.InterfaceDeclaration] = new HashMap[String, AST.InterfaceDeclaration]()
+  var unitOf: HashMap[String, AST.CompilationUnit] = new HashMap[String, AST.CompilationUnit]()
+
+  // The syntax
+
+  internal static def localsIn(scans: OnionAstScans, n: AST.Node?): HashSet[String] {
+    val out = new HashSet[String]()
+    if n != null { scans.visitChildren(n as AST.Node, new LocalCollector(scans, out)) }
+    return out
+  }
+
+  internal static def slotOf(e: AST.Expression, hidden: HashSet[String]): FieldWrite? {
+    if e is AST.Id {
+      val n = (e as AST.Id).name()
+      if !hidden.contains(n) { return new FieldWrite(n, 0, e, true, false) }
+      return null
+    }
+    if e is AST.UnqualifiedFieldReference {
+      val n = (e as AST.UnqualifiedFieldReference).name()
+      if !hidden.contains(n) { return new FieldWrite(n, 0, e, true, false) }
+      return null
+    }
+    if e is AST.MemberSelection {
+      val m = e as AST.MemberSelection
+      if m.target() is AST.CurrentInstance { return new FieldWrite(m.name(), 0, e, false, false) }
+    }
+    return null
+  }
+
+  internal static def assignKind(field: String, rhs: AST.Expression, hidden: HashSet[String]): Int {
+    if constant(rhs) != null { return FieldWrite::SetConst() }
+    if rhs is AST.Addition {
+      val a = rhs as AST.Addition
+      if same(a.lhs(), field, hidden) { return deltaKind(a.rhs(), 1) }
+    }
+    if rhs is AST.Subtraction {
+      val a = rhs as AST.Subtraction
+      if same(a.lhs(), field, hidden) { return deltaKind(a.rhs(), -1) }
+    }
+    return FieldWrite::Other()
+  }
+
+  static def same(e: AST.Expression, field: String, hidden: HashSet[String]): Boolean {
+    val slot = slotOf(e, hidden)
+    return slot != null && (slot as FieldWrite).field == field
+  }
+
+  /** `sign` is +1 for adding `e` and -1 for subtracting it. Only a constant is classified. */
+  internal static def deltaKind(e: AST.Expression, sign: Int): Int {
+    val k = constant(e)
+    if k == null { return FieldWrite::Other() }
+    val d = sign * (k as JDouble).doubleValue()
+    if d > 0.0 { return FieldWrite::Raise() }
+    if d < 0.0 { return FieldWrite::Lower() }
+    return FieldWrite::Other()
+  }
+
+  /** A numeric literal's value, whatever its width (#2574). */
+  static def constant(e: AST.Expression): JDouble? {
+    if e is AST.IntegerLiteral { return JDouble::valueOf((e as AST.IntegerLiteral).value() as Double) }
+    if e is AST.LongLiteral { return JDouble::valueOf((e as AST.LongLiteral).value() as Double) }
+    if e is AST.DoubleLiteral {
+      val k = (e as AST.DoubleLiteral).value()
+      if !JDouble::isNaN(k) { return JDouble::valueOf(k) }
+      return null
+    }
+    if e is AST.FloatLiteral {
+      val k = (e as AST.FloatLiteral).value()
+      if k == k { return JDouble::valueOf(k as Double) }
+      return null
+    }
+    if e is AST.ShortLiteral { return JDouble::valueOf((e as AST.ShortLiteral).value() as Double) }
+    if e is AST.ByteLiteral { return JDouble::valueOf((e as AST.ByteLiteral).value() as Double) }
+    return null
+  }
+
+  static def conjuncts(e: AST.Expression, out: ArrayList[AST.Expression]): void {
+    if e is AST.LogicalAnd {
+      val n = e as AST.LogicalAnd
+      conjuncts(n.lhs(), out)
+      conjuncts(n.rhs(), out)
+    } else {
+      out.add(e)
+    }
+  }
+
+  /** Two clauses spelled the same, wherever they are written. */
+  static def sameClause(a: Object?, b: Object?): Boolean {
+    if a is Location && b is Location { return true }
+    if a is scala.Product && b is scala.Product {
+      val x = a as scala.Product
+      val y = b as scala.Product
+      if x.getClass() != y.getClass() || x.productArity() != y.productArity() { return false }
+      for var i: Int = 0; i < x.productArity(); i++ {
+        if !sameClause(x.productElement(i), y.productElement(i)) { return false }
+      }
+      return true
+    }
+    return java.util.Objects::equals(a, b)
+  }
+
+  static def isPrivate(host: HistoryWriteHost, c: AST.ClassDeclaration, m: AST.MethodDeclaration): Boolean {
+    if (m.modifiers() & AST::M_PRIVATE()) != 0 { return true }
+    foreach s in sections(c) {
+      if (s.modifiers() & AST::M_PRIVATE()) != 0 {
+        foreach member in host.members(s) {
+          if member === m { return true }
+        }
+      }
+    }
+    return false
+  }
+
+  static def sections(c: AST.ClassDeclaration): ArrayList[AST.AccessSection] {
+    val out = new ArrayList[AST.AccessSection]()
+    val first: Object? = Glue::orNull(c.defaultSection())
+    if first != null { out.add(first as AST.AccessSection) }
+    out.addAll(Glue::list(c.sections()))
+    return out
+  }
+
+  static def membersOf(host: HistoryWriteHost, c: AST.ClassDeclaration): ArrayList[AST.MemberDeclaration] {
+    val out = new ArrayList[AST.MemberDeclaration]()
+    foreach s in sections(c) { out.addAll(host.members(s)) }
+    return out
+  }
+
+  static def methodsOf(host: HistoryWriteHost, c: AST.ClassDeclaration): ArrayList[AST.MethodDeclaration] {
+    val out = new ArrayList[AST.MethodDeclaration]()
+    foreach member in membersOf(host, c) {
+      if member is AST.MethodDeclaration { out.add(member as AST.MethodDeclaration) }
+    }
+    return out
+  }
+
+  static def fieldsOf(host: HistoryWriteHost, c: AST.ClassDeclaration): HashSet[String] {
+    val out = new HashSet[String]()
+    foreach member in membersOf(host, c) {
+      if member is AST.FieldDeclaration { out.add((member as AST.FieldDeclaration).name()) }
+    }
+    return out
+  }
+
+  static def lineOf(n: AST.Node): Int {
+    val at: Object? = n.location()
+    return if at == null { 0 } else { (at as Location).line() }
+  }
+
+  static def history(field: String, op: String): String = field + " " + op + " old(" + field + ")"
+
+  static def nameOfType(x: Object): String = (x as TypedAST.Type).name()
+
+  static def typeName(t: AST.TypeNode?): String {
+    if t == null { return "" }
+    val d = (t as AST.TypeNode).desc()
+    if d is AST.PrimitiveType {
+      val k = (d as AST.PrimitiveType).kind().name()
+      return if k.isEmpty() { k } else { Character::toString(Character::toUpperCase(k.charAt(0))) + k.substring(1) }
+    }
+    if d is AST.ReferenceType {
+      val parts = (d as AST.ReferenceType).name().split("\\.")
+      return parts[parts.length - 1]
+    }
+    return d.toString()
+  }
+
+  static def isIntField(f: AST.FieldDeclaration): Boolean {
+    val t: Object? = f.typeRef()
+    if t == null { return false }
+    val d = (t as AST.TypeNode).desc()
+    return d is AST.PrimitiveType && (d as AST.PrimitiveType).kind().name() == "int"
+  }
+
+  // Analysis state helpers
+
+  def chainOf(cls: AST.ClassDeclaration): ArrayList[AST.ClassDeclaration] {
+    val seen = new ArrayList[AST.ClassDeclaration]()
+    seen.add(cls)
+    var c = cls
+    var going = true
+    while going {
+      val name = host.supertypeName(c.superClass())
+      val parent: AST.ClassDeclaration? = if name == null { null } else { classes.get(name as String) }
+      if parent == null || seen.contains(parent) {
+        going = false
+      } else {
+        val p = parent as AST.ClassDeclaration
+        seen.add(p)
+        c = p
+      }
+    }
+    return seen
+  }
+
+  def historiesOf(chain: JList[AST.ClassDeclaration]): ArrayList[AST.Expression] {
+    val out = new ArrayList[AST.Expression]()
+    val refs = new ArrayList[AST.TypeNode]()
+    foreach c in chain {
+      out.addAll(Glue::list(c.histories()))
+      refs.addAll(Glue::list(c.superInterfaces()))
+    }
+    out.addAll(interfaceHistories(refs, new HashSet[String]()))
+    return out
+  }
+
+  def interfaceHistories(refs: JList[AST.TypeNode], seen: HashSet[String]): ArrayList[AST.Expression] {
+    val out = new ArrayList[AST.Expression]()
+    foreach ref in refs {
+      val name = host.supertypeName(ref)
+      if name != null && !seen.contains(name as String) {
+        val found = interfaces.get(name as String)
+        if found != null {
+          val i = found as AST.InterfaceDeclaration
+          out.addAll(Glue::list(i.histories()))
+          val deeper = new HashSet[String](seen)
+          deeper.add(name as String)
+          out.addAll(interfaceHistories(Glue::list(i.superInterfaces()), deeper))
+        }
+      }
+    }
+    return out
+  }
+
+  /** The fields of the chain with how each type is spelled, a nearer class's winning. */
+  def fieldTypes(chain: JList[AST.ClassDeclaration]): HashMap[String, String] {
+    val out = new HashMap[String, String]()
+    for var i: Int = chain.size() - 1; i >= 0; i-- {
+      foreach member in membersOf(host, chain[i]) {
+        if member is AST.FieldDeclaration {
+          val f = member as AST.FieldDeclaration
+          out.put(f.name(), typeName(f.typeRef()))
+        }
+      }
+    }
+    return out
+  }
+
+  def intFieldNames(chain: JList[AST.ClassDeclaration]): ArrayList[String] {
+    val out = new ArrayList[String]()
+    foreach c in chain {
+      foreach member in membersOf(host, c) {
+        if member is AST.FieldDeclaration && isIntField(member as AST.FieldDeclaration) { out.add((member as AST.FieldDeclaration).name()) }
+      }
+    }
+    return out
+  }
+
+  def invariantsOf(chain: JList[AST.ClassDeclaration]): ArrayList[AST.Expression] {
+    val out = new ArrayList[AST.Expression]()
+    foreach c in chain { out.addAll(Glue::list(c.invariants())) }
+    return out
+  }
+
+  def calleesOf(chain: JList[AST.ClassDeclaration]): ArrayList[AST.MethodDeclaration] {
+    val out = new ArrayList[AST.MethodDeclaration]()
+    for var i: Int = chain.size() - 1; i >= 0; i-- { out.addAll(methodsOf(host, chain[i])) }
+    return out
+  }
+
+  /** The relations of a history whose field is one of `fields`, as field, op, ... */
+  static def fieldRelations(e: AST.Expression, fields: java.util.Set[String]): ArrayList[String] {
+    val all = new ArrayList[String]()
+    HistoryShapes::relations(e, all)
+    val out = new ArrayList[String]()
+    for var i: Int = 0; i < all.size(); i = i + 2 {
+      if fields.contains(all[i]) {
+        out.add(all[i])
+        out.add(all[i + 1])
+      }
+    }
+    return out
+  }
+
+  def writesIn(m: AST.MethodDeclaration): ArrayList[FieldWrite] {
+    val out = new ArrayList[FieldWrite]()
+    new WriteCollector(scans, new HashSet[String](), false, out).visit(m.block())
+    return out
+  }
+
+  def declaredNames(m: AST.MethodDeclaration): HashSet[String] {
+    val out = new HashSet[String]()
+    foreach a in Glue::list(m.args()) { out.add(a.name()) }
+    out.addAll(localsIn(scans, m.block()))
+    return out
+  }
+
+  def ofField(w: FieldWrite, m: AST.MethodDeclaration, f: String): Boolean =
+    w.field == f && !(w.bare && declaredNames(m).contains(f))
+
+  def perMethod(chain: JList[AST.ClassDeclaration]): ArrayList[MethodWrites] {
+    val out = new ArrayList[MethodWrites]()
+    foreach c in chain {
+      foreach m in methodsOf(host, c) {
+        if m.block() != null { out.add(new MethodWrites(m, writesIn(m))) }
+      }
+    }
+    return out
+  }
+
+  /** `(reason kind, method that makes the write wrong)`, or null when the syntax does not settle it. */
+  static def problemOf(op: String, kind: Int, field: String, methods: ArrayList[MethodWrites]): String[]? {
+    if op == ">=" && kind == FieldWrite::Lower() { return pair("lower", "") }
+    if op == ">=" && kind == FieldWrite::SetConst() {
+      val n = rewriter(methods, field, FieldWrite::Raise())
+      return if n == null { null } else { pair("set", n as String) }
+    }
+    if op == "<=" && kind == FieldWrite::Raise() { return pair("raise", "") }
+    if op == "<=" && kind == FieldWrite::SetConst() {
+      val n = rewriter(methods, field, FieldWrite::Lower())
+      return if n == null { null } else { pair("setdown", n as String) }
+    }
+    if op == "==" { return pair("any", "") }
+    return null
+  }
+
+  static def pair(a: String, b: String): String[] {
+    val out = new String[2]
+    out[0] = a
+    out[1] = b
+    return out
+  }
+
+  static def rewriter(methods: ArrayList[MethodWrites], field: String, wanted: Int): String? {
+    foreach mw in methods {
+      foreach w in mw.writes {
+        if w.field == field && w.kind == wanted { return mw.m.name() }
+      }
+    }
+    return null
+  }
+
+  static def distinctPairs(xs: ArrayList[String]): ArrayList[String] {
+    val seen = new HashSet[String]()
+    val out = new ArrayList[String]()
+    for var i: Int = 0; i < xs.size(); i = i + 2 {
+      if seen.add(xs[i] + "\n" + xs[i + 1]) {
+        out.add(xs[i])
+        out.add(xs[i + 1])
+      }
+    }
+    return out
+  }
+
+  def namesIn(e: AST.Node): HashSet[String] {
+    val out = new HashSet[String]()
+    new NameCollector(scans, out).visit(e)
+    return out
+  }
+
+  def callsAny(e: AST.Node, fields: java.util.Set[String]): Boolean {
+    foreach n in namesIn(e) {
+      if !fields.contains(n) { return true }
+    }
+    val finder = new CallFinder(scans)
+    finder.visit(e)
+    return finder.any()
+  }
+
+public:
+  def analyze(units: AST.CompilationUnit[], report: Boolean): void {
+    val h = host
+    reporting = report
+    classes = new HashMap[String, AST.ClassDeclaration]()
+    interfaces = new HashMap[String, AST.InterfaceDeclaration]()
+    unitOf = new HashMap[String, AST.CompilationUnit]()
+    var any = false
+    foreach u in units {
+      foreach t in Glue::list(u.toplevels()) {
+        if t is AST.ClassDeclaration {
+          val c = t as AST.ClassDeclaration
+          classes.put(c.name(), c)
+          unitOf.put(c.name(), u)
+        } else if t is AST.InterfaceDeclaration {
+          val i = t as AST.InterfaceDeclaration
+          interfaces.put(i.name(), i)
+        }
+      }
+    }
+    foreach c in classes.values() {
+      if !c.histories().isEmpty() { any = true }
+    }
+    foreach i in interfaces.values() {
+      if !i.histories().isEmpty() { any = true }
+    }
+    if !any { return }
+    foreach cls in h.classes(units) {
+      unitFile = (unitOf.get(cls.name()) as AST.CompilationUnit).sourceFile()
+      check(cls)
+    }
+  }
+
+  def check(cls: AST.ClassDeclaration): void {
+    val chain = chainOf(cls)
+    // An interface's history binds every implementor (design 4.2), like a superclass's.
+    val histories = historiesOf(chain)
+    val fields = fieldTypes(chain).keySet()
+    val relations = new ArrayList[String]()
+    foreach h in histories { relations.addAll(fieldRelations(h, fields)) }
+    if !relations.isEmpty() {
+      val distinct = distinctPairs(relations)
+      val methods = perMethod(chain)
+      foreach m in methodsOf(host, cls) {
+        if m.block() != null {
+          val writes = writesIn(m)
+          for var r: Int = 0; r < distinct.size(); r = r + 2 {
+            val field = distinct[r]
+            val op = distinct[r + 1]
+            foreach w in writes {
+              if ofField(w, m, field) {
+                val problem = problemOf(op, w.kind, field, methods)
+                if problem != null && reporting {
+                  val p = problem as String[]
+                  val items = new Object[4]
+                  items[0] = field
+                  items[1] = history(field, op)
+                  items[2] = p[0]
+                  items[3] = p[1]
+                  host.reportBroken(unitFile as String, w.node, items)
+                }
+              }
+            }
+          }
+        }
+      }
+      // Under `--contracts runtime` the solver is asked here, so a proved history needs no guard.
+      if !reporting || host.dropsProvedGuards() { proveRest(cls, chain, distinct) }
+    }
+    if !reporting { uncheckedForms(cls, chain, histories) }
+    checkInherited(cls, chain, histories)
+  }
+
+  // Inherited methods (#2603, #2781, #2782, #2786, #2787)
+
+  def fieldOwner(from: AST.ClassDeclaration, f: String): String? {
+    foreach c in chainOf(from) {
+      if fieldsOf(host, c).contains(f) { return c.name() }
+    }
+    return null
+  }
+
+  static def holder(h: AST.Expression, among: JList[AST.ClassDeclaration], fallback: AST.ClassDeclaration): AST.ClassDeclaration {
+    foreach c in among {
+      foreach x in Glue::list(c.histories()) {
+        if x === h { return c }
+      }
+    }
+    return fallback
+  }
+
+  /** The relations of `hs` with the class that declares each field, as field, op, owner, ... */
+  def relationsOf(hs: JList[AST.Expression], among: JList[AST.ClassDeclaration], fallback: AST.ClassDeclaration): ArrayList[String] {
+    val out = new ArrayList[String]()
+    foreach h in hs {
+      val pairs = new ArrayList[String]()
+      HistoryShapes::relations(h, pairs)
+      for var i: Int = 0; i < pairs.size(); i = i + 2 {
+        val owner = fieldOwner(holder(h, among, fallback), pairs[i])
+        if owner != null {
+          out.add(pairs[i])
+          out.add(pairs[i + 1])
+          out.add(owner as String)
+        }
+      }
+    }
+    return out
+  }
+
+  def checkInherited(cls: AST.ClassDeclaration, chain: ArrayList[AST.ClassDeclaration], histories: ArrayList[AST.Expression]): void {
+    val reaches = inheritedMethods(cls, chain)
+    if reaches.isEmpty() { return }
+    val methods = perMethod(chain)
+    val raw = relationsOf(histories, chain, cls)
+    val added = new ArrayList[String]()
+    val addedKeys = new HashSet[String]()
+    for var i: Int = 0; i < raw.size(); i = i + 3 {
+      if addedKeys.add(raw[i] + "\n" + raw[i + 1] + "\n" + raw[i + 2]) {
+        added.add(raw[i])
+        added.add(raw[i + 1])
+        added.add(raw[i + 2])
+      }
+    }
+    val parentChain = new ArrayList[AST.ClassDeclaration](chain.subList(1, chain.size()))
+    val parentHistories = historiesOf(parentChain)
+    val theirs = new HashSet[String]()
+    if !parentChain.isEmpty() {
+      val those = relationsOf(parentHistories, parentChain, parentChain[0])
+      for var i: Int = 0; i < those.size(); i = i + 3 { theirs.add(those[i] + "\n" + those[i + 1] + "\n" + those[i + 2]) }
+    }
+    foreach reach in reaches {
+      val owner = reach.owner
+      val m = reach.m
+      val writes = writesIn(m)
+      val ownerUnit = unitOf.get(owner.name())
+      val file: String? = if ownerUnit == null { null } else { (ownerUnit as AST.CompilationUnit).sourceFile() }
+      val viaSuper = reach.callerClass != null
+      val callerText: String = if viaSuper { (reach.callerClass as String) + "." + (reach.callerMethod as String) } else { "" }
+      for var r: Int = 0; r < added.size(); r = r + 3 {
+        val field = added[r]
+        val op = added[r + 1]
+        val declarer = added[r + 2]
+        if !theirs.contains(field + "\n" + op + "\n" + declarer) && fieldOwner(owner, field) == declarer {
+          val mine = new ArrayList[FieldWrite]()
+          foreach w in writes {
+            if ofField(w, m, field) { mine.add(w) }
+          }
+          val brokenWrites = new ArrayList[FieldWrite]()
+          val problems = new ArrayList[String[]]()
+          foreach w in mine {
+            val p = problemOf(op, w.kind, field, methods)
+            if p != null {
+              brokenWrites.add(w)
+              problems.add(p as String[])
+            }
+          }
+          if reporting {
+            for var k: Int = 0; k < brokenWrites.size(); k++ {
+              // Reached through `super` (#2782), the hint names the `super` call instead.
+              val items = new Object[if viaSuper { 9 } else { 7 }]
+              items[0] = field
+              items[1] = history(field, op)
+              items[2] = problems[k][0]
+              items[3] = problems[k][1]
+              items[4] = cls.name()
+              items[5] = reach.via.name()
+              items[6] = owner.name()
+              if viaSuper {
+                items[7] = reach.callerClass
+                items[8] = reach.callerMethod
+              }
+              host.reportBroken(file as String, brokenWrites[k].node, items)
+            }
+          } else if brokenWrites.isEmpty() {
+            // A raise under `>=` (a lowering under `<=`, a constant nothing undoes) is settled by the syntax.
+            var other: FieldWrite? = null
+            foreach w in mine {
+              if other == null && w.kind == FieldWrite::Other() { other = w }
+            }
+            if other != null {
+              val w = other as FieldWrite
+              val kind = if viaSuper { "super" } else { "inherited" }
+              val detail = if viaSuper { callerText } else { cls.name() }
+              host.unchecked(file as String, owner, m, field, history(field, op), lineOf(w.node), noText(), kind, detail,
+                w.node.location(), reach.via.name())
+            }
+            var allSettled = !mine.isEmpty()
+            foreach w in mine {
+              if w.kind == FieldWrite::Other() { allSettled = false }
+            }
+            // `n = n + 1` under `>=` can overflow: through `super` nothing proves it, so say so (#2960).
+            if viaSuper && allSettled && intFieldNames(chain).contains(field) {
+              val w = mine[0]
+              host.unchecked(file as String, owner, m, field, history(field, op), lineOf(w.node), noText(), "super", callerText,
+                w.node.location(), reach.via.name())
+            }
+            // Otherwise the solver is given the inherited body too (#2787).
+            if !viaSuper && allSettled && host.collecting() && intFieldNames(chain).contains(field) {
+              val answer = host.prove(m, field, op, intFieldNames(chain), invariantsOf(chain), calleesOf(chain))
+              if answer.kind() == ProofResult::Counterexample() {
+                host.repro(file as String, cls, m, field, op, answer.before(), owner.name())
+              }
+            }
+          }
+        }
+      }
+      if !reporting {
+        val fields = fieldTypes(chain).keySet()
+        foreach h in histories {
+          var inherited = false
+          foreach p in parentHistories {
+            if sameClause(p, h) { inherited = true }
+          }
+          if !inherited {
+            val from = holder(h, chain, cls)
+            val parts = new ArrayList[AST.Expression]()
+            conjuncts(h, parts)
+            foreach c in parts {
+              if fieldRelations(c, fields).isEmpty() {
+                val named = new HashSet[String]()
+                foreach f in namesIn(c) {
+                  if fields.contains(f) && fieldOwner(from, f) == fieldOwner(owner, f) { named.add(f) }
+                }
+                if !named.isEmpty() || callsAny(c, fields) {
+                  // A history over method calls names no field, so any write may break it (#3238).
+                  var hit: FieldWrite? = null
+                  foreach w in writes {
+                    if hit == null {
+                      if named.isEmpty() {
+                        if fields.contains(w.field) { hit = w }
+                      } else {
+                        foreach f in named {
+                          if hit == null && ofField(w, m, f) { hit = w }
+                        }
+                      }
+                    }
+                  }
+                  if hit != null {
+                    val w = hit as FieldWrite
+                    if named.isEmpty() {
+                      val kind = if viaSuper { "super" } else { "inherited" }
+                      val detail = if viaSuper { callerText } else { cls.name() }
+                      host.unchecked(file as String, owner, m, w.field, host.text(c), lineOf(h), noText(), kind, detail,
+                        w.node.location(), reach.via.name())
+                    } else {
+                      host.unchecked(file as String, owner, m, w.field, noText(), lineOf(h), noText(), noText(), "",
+                        w.node.location(), noText())
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  static def noText(): String {
+    val none: String? = null
+    return none as String
+  }
+
+  /** The superclasses' methods a class runs, nearest first, then those reached through `super`. */
+  def inheritedMethods(cls: AST.ClassDeclaration, chain: ArrayList[AST.ClassDeclaration]): ArrayList[Reach] {
+    val overriding = visible(cls)
+    val plain = new ArrayList[Reach]()
+    for var ci: Int = 1; ci < chain.size(); ci++ {
+      val c = chain[ci]
+      val entries = new ArrayList[AST.MethodDeclaration]()
+      foreach m in visible(c) {
+        if m.block() != null {
+          var overridden = false
+          foreach o in overriding {
+            if !overridden && mayOverride(o, m) { overridden = true }
+          }
+          if !overridden { entries.add(m) }
+        }
+      }
+      val privates = privatesOf(c)
+      val reached = new ArrayList[Reach]()
+      foreach p in privates {
+        var via: AST.MethodDeclaration? = null
+        foreach e in entries {
+          if via == null {
+            foreach r in reachable(e, privates) {
+              if r === p { via = e }
+            }
+          }
+        }
+        if via != null { reached.add(new Reach(c, p, via as AST.MethodDeclaration, null, null)) }
+      }
+      overriding.addAll(visible(c))
+      foreach m in entries { plain.add(new Reach(c, m, m, null, null)) }
+      plain.addAll(reached)
+    }
+    val seen = new ArrayList[AST.MethodDeclaration]()
+    foreach r in plain { seen.add(r.m) }
+    val viaSuper = new ArrayList[Reach]()
+    var pendingIndex = new ArrayList[JInteger]()
+    var pendingMethod = new ArrayList[AST.MethodDeclaration]()
+    foreach m in methodsOf(host, cls) {
+      if m.block() != null {
+        pendingIndex.add(JInteger::valueOf(0))
+        pendingMethod.add(m)
+      }
+    }
+    foreach r in plain {
+      pendingIndex.add(JInteger::valueOf(indexOf(chain, r.owner)))
+      pendingMethod.add(r.m)
+    }
+    while !pendingIndex.isEmpty() {
+      val nextIndex = new ArrayList[JInteger]()
+      val nextMethod = new ArrayList[AST.MethodDeclaration]()
+      for var p: Int = 0; p < pendingIndex.size(); p++ {
+        val i = pendingIndex[p].intValue()
+        val caller = pendingMethod[p]
+        foreach call in superCalls(caller) {
+          val found = superTarget(call, chain, i)
+          if found != null {
+            val k = (found as Reach).owner
+            val target = (found as Reach).m
+            if !containsSame(seen, target) {
+              seen.add(target)
+              val ki = indexOf(chain, k)
+              val privates = privatesOf(k)
+              val reached = new ArrayList[AST.MethodDeclaration]()
+              foreach x in reachable(target, privates) {
+                if !containsSame(seen, x) { reached.add(x) }
+              }
+              seen.addAll(reached)
+              val fromClass = chain[i].name()
+              val fromMethod = caller.name()
+              viaSuper.add(new Reach(k, target, target, fromClass, fromMethod))
+              foreach x in reached { viaSuper.add(new Reach(k, x, target, fromClass, fromMethod)) }
+              nextIndex.add(JInteger::valueOf(ki))
+              nextMethod.add(target)
+              foreach x in reached {
+                nextIndex.add(JInteger::valueOf(ki))
+                nextMethod.add(x)
+              }
+            }
+          }
+        }
+      }
+      pendingIndex = nextIndex
+      pendingMethod = nextMethod
+    }
+    val out = new ArrayList[Reach](plain)
+    out.addAll(viaSuper)
+    return out
+  }
+
+  static def containsSame(xs: ArrayList[AST.MethodDeclaration], x: AST.MethodDeclaration): Boolean {
+    foreach y in xs {
+      if y === x { return true }
+    }
+    return false
+  }
+
+  static def indexOf(chain: ArrayList[AST.ClassDeclaration], c: AST.ClassDeclaration): Int {
+    for var i: Int = 0; i < chain.size(); i++ {
+      if chain[i] === c { return i }
+    }
+    return -1
+  }
+
+  def visible(c: AST.ClassDeclaration): ArrayList[AST.MethodDeclaration] {
+    val out = new ArrayList[AST.MethodDeclaration]()
+    foreach m in methodsOf(host, c) {
+      if !isPrivate(host, c, m) { out.add(m) }
+    }
+    return out
+  }
+
+  def privatesOf(c: AST.ClassDeclaration): ArrayList[AST.MethodDeclaration] {
+    val out = new ArrayList[AST.MethodDeclaration]()
+    foreach m in methodsOf(host, c) {
+      if m.block() != null && isPrivate(host, c, m) { out.add(m) }
+    }
+    return out
+  }
+
+  /** Whether `sub` may override `base`: the same name and arity, and no parameter of another erased type (#2786, #2897). */
+  def mayOverride(sub: AST.MethodDeclaration, base: AST.MethodDeclaration): Boolean {
+    if sub.name() != base.name() || sub.args().size() != base.args().size() { return false }
+    val s: Object? = host.typed(sub)
+    val b: Object? = host.typed(base)
+    if s is TypedAST.Method && b is TypedAST.Method {
+      val sa = (s as TypedAST.Method).arguments()
+      val ba = (b as TypedAST.Method).arguments()
+      if sa.length == ba.length {
+        for var i: Int = 0; i < sa.length; i++ {
+          if !sameSlot(sa[i], ba[i]) { return false }
+        }
+        return true
+      }
+    }
+    return true
+  }
+
+  def sameSlot(a: TypedAST.Type, b: TypedAST.Type): Boolean =
+    hasVariable(a) || hasVariable(b) || host.descriptor(a) == host.descriptor(b)
+
+  static def hasVariable(t: Object?): Boolean {
+    if t is TypedAST.TypeVariableType { return true }
+    if t is TypedAST.NullableType { return hasVariable((t as TypedAST.NullableType).innerType()) }
+    if t is TypedAST.ArrayType { return hasVariable((t as TypedAST.ArrayType).component()) }
+    return false
+  }
+
+  def superCalls(m: AST.MethodDeclaration): ArrayList[AST.SuperMethodCall] {
+    val out = new ArrayList[AST.SuperMethodCall]()
+    if m.block() != null { new SuperCallCollector(scans, out).visit(m.block()) }
+    return out
+  }
+
+  /**
+   * The method a `super` call in a method of `chain[from]` runs, as a Reach of its class and
+   * itself, when its body is here. The type checker's choice decides between overloads (#2870);
+   * without it the nearest method of that name and arity is taken.
+   */
+  def superTarget(call: AST.SuperMethodCall, chain: ArrayList[AST.ClassDeclaration], from: Int): Reach? {
+    val name = call.name()
+    val arity = call.args().size()
+    val resolved = resolvedSuper(call)
+    if resolved != null {
+      for var j: Int = from + 1; j < chain.size(); j++ {
+        foreach m in visible(chain[j]) {
+          if m.name() == name && m.args().size() == arity && isResolved(m, resolved as TypedAST.Method) {
+            return if m.block() != null { new Reach(chain[j], m, m, null, null) } else { null }
+          }
+        }
+      }
+    }
+    // `super.f(..)` runs the nearest `f` above the caller's class.
+    for var j: Int = from + 1; j < chain.size(); j++ {
+      var has = false
+      foreach m in visible(chain[j]) {
+        if m.name() == name && m.args().size() == arity { has = true }
+      }
+      if has {
+        foreach m in visible(chain[j]) {
+          if m.name() == name && m.args().size() == arity && m.block() != null { return new Reach(chain[j], m, m, null, null) }
+        }
+        return null
+      }
+    }
+    return null
+  }
+
+  /** The method the type checker chose for a `super` call, also when it is reached from a closure. */
+  def resolvedSuper(call: AST.SuperMethodCall): TypedAST.Method? {
+    val t: Object? = host.typed(call)
+    if t is TypedAST.Term { return findSuper(t as TypedAST.Term) }
+    return null
+  }
+
+  def findSuper(t: TypedAST.Term): TypedAST.Method? {
+    val direct: Object? = host.superCallIn(t)
+    if direct != null { return direct as TypedAST.Method }
+    // Inside a closure the call goes through a private accessor whose body holds the `super` call.
+    if t is TypedAST.Call {
+      val method: Object? = (t as TypedAST.Call).method()
+      if method is TypedAST.MethodDefinition {
+        val d = method as TypedAST.MethodDefinition
+        val block: Object? = d.block()
+        if block != null {
+          foreach s in (block as TypedAST.StatementBlock).statements() {
+            var found: TypedAST.Method? = null
+            if s is TypedAST.ExpressionActionStatement {
+              found = findSuper((s as TypedAST.ExpressionActionStatement).term())
+            } else if s is TypedAST.Return {
+              val term: Object? = (s as TypedAST.Return).term()
+              if term != null { found = findSuper(term as TypedAST.Term) }
+            }
+            if found != null { return found }
+          }
+        }
+      }
+    }
+    return null
+  }
+
+  def isResolved(m: AST.MethodDeclaration, r: TypedAST.Method): Boolean {
+    val typed: Object? = host.typed(m)
+    if !(typed is TypedAST.Method) { return false }
+    val d = typed as TypedAST.Method
+    if d === r { return true }
+    if d.name() != r.name() { return false }
+    if nameOfType(d.affiliation()) != nameOfType(r.affiliation()) { return false }
+    val da = d.arguments()
+    val ra = r.arguments()
+    if da.length != ra.length { return false }
+    for var i: Int = 0; i < da.length; i++ {
+      if nameOfType(da[i]) != nameOfType(ra[i]) { return false }
+    }
+    return true
+  }
+
+  /** The private methods `from` calls on `this`, directly or through one another. */
+  def reachable(from: AST.MethodDeclaration, privates: ArrayList[AST.MethodDeclaration]): ArrayList[AST.MethodDeclaration] {
+    val seen = new ArrayList[AST.MethodDeclaration]()
+    reach(from, privates, seen)
+    return seen
+  }
+
+  def reach(m: AST.MethodDeclaration, privates: ArrayList[AST.MethodDeclaration], seen: ArrayList[AST.MethodDeclaration]): void {
+    val called = callsOnThis(m)
+    foreach p in privates {
+      if called.contains(p.name() + "/" + p.args().size()) && !containsSame(seen, p) {
+        seen.add(p)
+        reach(p, privates, seen)
+      }
+    }
+  }
+
+  def callsOnThis(m: AST.MethodDeclaration): HashSet[String] {
+    val out = new HashSet[String]()
+    if m.block() != null { new ThisCallCollector(scans, out).visit(m.block()) }
+    return out
+  }
+
+  // Forms nothing checks yet, and the solver
+
+  /** A history (or conjunct) that is not a plain relation is checked by nothing yet: each write to a field it names is told so. */
+  def uncheckedForms(cls: AST.ClassDeclaration, chain: ArrayList[AST.ClassDeclaration], histories: ArrayList[AST.Expression]): void {
+    val fields = fieldTypes(chain).keySet()
+    foreach h in histories {
+      val parts = new ArrayList[AST.Expression]()
+      conjuncts(h, parts)
+      foreach c in parts {
+        if fieldRelations(c, fields).isEmpty() {
+          val named = new HashSet[String]()
+          foreach f in namesIn(c) {
+            if fields.contains(f) { named.add(f) }
+          }
+          if !named.isEmpty() || callsAny(c, fields) {
+            foreach m in methodsOf(host, cls) {
+              if m.block() != null {
+                // A history over method calls names no field, so any write may break it (#2735).
+                var hit: FieldWrite? = null
+                foreach w in writesIn(m) {
+                  if hit == null {
+                    if named.isEmpty() {
+                      if fields.contains(w.field) { hit = w }
+                    } else {
+                      foreach f in named {
+                        if hit == null && ofField(w, m, f) { hit = w }
+                      }
+                    }
+                  }
+                }
+                if hit != null {
+                  host.unchecked(unitFile as String, cls, m, (hit as FieldWrite).field, noText(), lineOf(h), noText(), noText(), "",
+                    nowhere(), noText())
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  static def nowhere(): Location {
+    val none: Location? = null
+    return none as Location
+  }
+
+  def brokenSyntactically(w: FieldWrite, relations: ArrayList[String], chain: ArrayList[AST.ClassDeclaration]): Boolean {
+    val methods = perMethod(chain)
+    for var r: Int = 0; r < relations.size(); r = r + 2 {
+      if relations[r] == w.field && problemOf(relations[r + 1], w.kind, relations[r], methods) != null { return true }
+    }
+    return false
+  }
+
+  /**
+   * What the syntax did not settle goes to the solver (design 7.3). A method with a syntactic
+   * E0109 is skipped; it is already reported.
+   */
+  def proveRest(cls: AST.ClassDeclaration, chain: ArrayList[AST.ClassDeclaration], relations: ArrayList[String]): void {
+    val intFields = intFieldNames(chain)
+    val invariants = invariantsOf(chain)
+    val callees = calleesOf(chain)
+    val none = new ArrayList[AST.Expression]()
+    foreach m in methodsOf(host, cls) {
+      if m.block() != null {
+        var skip = false
+        foreach w in writesIn(m) {
+          if !skip {
+            var named = false
+            for var r: Int = 0; r < relations.size(); r = r + 2 {
+              if ofField(w, m, relations[r]) { named = true }
+            }
+            if named && brokenSyntactically(w, relations, chain) { skip = true }
+          }
+        }
+        if !skip {
+          for var r: Int = 0; r < relations.size(); r = r + 2 {
+            val field = relations[r]
+            val op = relations[r + 1]
+            val text = history(field, op)
+            var hidden: FieldWrite? = null
+            var writes = false
+            foreach w in writesIn(m) {
+              if ofField(w, m, field) {
+                writes = true
+                if hidden == null && w.inLambda { hidden = w }
+              }
+            }
+            if hidden != null {
+              // A write in a lambda, which the body-only checks cannot follow, is said as such (#2599).
+              val w = hidden as FieldWrite
+              host.unchecked(unitFile as String, cls, m, field, text, lineOf(w.node), noText(), "lambda", "", w.node.location(), noText())
+            } else {
+              val answer = host.prove(m, field, op, intFields, invariants, callees)
+              if answer.kind() == ProofResult::Counterexample() {
+                if host.collecting() { host.repro(unitFile as String, cls, m, field, op, answer.before(), noText()) }
+              } else if answer.kind() == ProofResult::Proved() {
+                // A proof may lean on a class invariant only once something checks it (#2602, #2671).
+                if !invariants.isEmpty() && writes &&
+                    host.prove(m, field, op, intFields, none, callees).kind() != ProofResult::Proved() {
+                  host.unchecked(unitFile as String, cls, m, field, text, 0, noText(), "invariant", "", nowhere(), noText())
+                } else {
+                  host.proved(cls.name() + "." + m.name() + ": " + text)
+                  if host.dropsProvedGuards() { host.dropGuard(cls.name(), m.name(), text) }
+                }
+              } else if writes {
+                val types = fieldTypes(chain)
+                val spelled: String? = types.get(field)
+                val shown: String? = if spelled != null && spelled != "Int" { spelled } else { null }
+                host.unchecked(unitFile as String, cls, m, field, text, 0, if shown == null { noText() } else { shown as String },
+                  noText(), "", nowhere(), noText())
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

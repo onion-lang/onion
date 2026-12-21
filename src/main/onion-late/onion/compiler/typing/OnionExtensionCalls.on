@@ -313,7 +313,7 @@ final class OnionExtensionCalls conforms ExtensionCalls {
   }
 
 public:
-  def this(typing: Typing, calls: MethodCallTyping, base: ExtensionHost, candidates: ExtensionCandidates) {
+  def this(typing: Typing, calls: CallTypingContext, base: ExtensionHost, candidates: ExtensionCandidates) {
     this.host = new ExtensionCallReach(typing, calls, base)
     this.candidates = candidates
     this.decisionsAt = new IdentityHashMap[AST.MethodCall, HashMap[Object, TypedAST.ExtensionMethodDefinition]]()
@@ -709,7 +709,7 @@ record RankedAttempt(term: TypedAST.Term, expectedArgs: TypedAST.Type[], argType
 /** What extension calls reach of the typing in progress, beyond the candidates. */
 final class ExtensionCallReach {
   val typing: Typing
-  val calls: MethodCallTyping
+  val calls: CallTypingContext
   val base: ExtensionHost
   val overloadSupport: CallOverloadSupport
   val mentionedNames: MentionedNames
@@ -746,7 +746,7 @@ final class ExtensionCallReach {
     TypeSubstitution::classSubstitution(container as TypedAST.Type)
 
 public:
-  def this(typing: Typing, calls: MethodCallTyping, base: ExtensionHost) {
+  def this(typing: Typing, calls: CallTypingContext, base: ExtensionHost) {
     this.typing = typing
     this.calls = calls
     this.base = base

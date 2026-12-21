@@ -14,14 +14,8 @@ trait CallableValues {
   def resolve(node: AST.UnqualifiedMethodCall, params: Array[Term], context: LocalContext, expected: Type): AnyRef
 }
 
-object CallableValues {
-  private val chosen: Class[?] = Class.forName("onion.compiler.typing.OnionCallableValues")
-  def create(host: CallableHost): CallableValues =
-    chosen.getConstructor(classOf[CallableHost]).newInstance(host).asInstanceOf[CallableValues]
-}
-
 /** What `OnionCallableValues` reaches: the call typing, locals and fields, and the typed tree. */
-final class CallableHost(bodyContext: TypingBodyContext, calls: MethodCallTyping) {
+final class CallableHost(bodyContext: TypingBodyContext, calls: CallTypingContext) {
   def found(term: Term): AnyRef = MethodFallbackLookup.Found(term)
   def error(): AnyRef = MethodFallbackLookup.Error
   def notFound(): AnyRef = MethodFallbackLookup.NotFound

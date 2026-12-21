@@ -36,7 +36,7 @@ object ExtensionCandidates {
 
 /** What `OnionExtensionCandidates.on` reaches of the typing in progress: the registered
  *  extensions, type rules, and the overload ranking class methods use. */
-final class ExtensionHost(typing: Typing, calls: MethodCallTyping, collect: (ObjectType, String, Boolean) => Seq[ExtensionMethodDefinition]) {
+final class ExtensionHost(typing: Typing, calls: CallTypingContext, collect: (ObjectType, String, Boolean) => Seq[ExtensionMethodDefinition]) {
   private lazy val overloadSupport = new CallOverloadSupport(typing, calls)
 
   /** The extensions of `name` on the receiver, through the compilation's memo. */

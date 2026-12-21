@@ -20,13 +20,13 @@ import scala.jdk.CollectionConverters.*
  */
 final class UnqualifiedHost private[typing] (
   bodyContext: TypingBodyContext,
-  calls: MethodCallTyping,
+  calls: CallTypingContext,
   fallback: MethodCallFallbackSupport,
-  staticCalls: StaticCalls
+  staticCalls: StaticCalls,
+  staticImports: StaticImportCalls,
+  callableValues: CallableValues
 ) {
   private val overloadSupport = new CallOverloadSupport(calls.typing, calls)
-  private val callableValues = CallableValues.create(new CallableHost(bodyContext, calls))
-  private val staticImports: StaticImportCalls = MethodCallParts.staticImportCalls(calls, bodyContext)
 
   private def one(term: Term): Array[Object] = Array[Object](term)
   private def lookup(found: MethodFallbackLookup[Term]): Array[Object] = found match {
@@ -229,15 +229,4 @@ final class UnqualifiedHost private[typing] (
   def processNamedArguments(node: AST.UnqualifiedMethodCall, method: Method, context: LocalContext,
                             pretyped: java.util.IdentityHashMap[AST.Expression, Term]): Array[Term] =
     calls.processNamedArguments(node, node.args, method, context, pretyped).orNull
-}
-
-/** The Onion implementation of unqualified calls (`OnionUnqualifiedCalls.on`); `null` answers "no term". */
-trait UnqualifiedCalls {
-  def typeUnqualifiedMethodCall(node: AST.UnqualifiedMethodCall, context: LocalContext, expected: Type): Term
-}
-
-object UnqualifiedCalls {
-  private val chosen: Class[?] = LateClass.load("onion.compiler.typing.OnionUnqualifiedCalls")
-  def create(host: UnqualifiedHost): UnqualifiedCalls =
-    chosen.getConstructor(classOf[UnqualifiedHost]).newInstance(host).asInstanceOf[UnqualifiedCalls]
 }

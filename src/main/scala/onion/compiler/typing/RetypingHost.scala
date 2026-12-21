@@ -40,7 +40,7 @@ object ArgumentRetyping {
 }
 
 /** What the argument re-typing written in Onion reaches of the typing in progress. */
-final class RetypingHost(typing: Typing, calls: MethodCallTyping) {
+final class RetypingHost(typing: Typing, calls: CallTypingContext) {
   /** `expr` typed against `expected` (null for none); null when it fails, its error reported. */
   def typed(expr: AST.Expression, context: LocalContext, expected: Type): Term = calls.typed(expr, context, expected).orNull
   /** As [[typed]], its errors kept back: a speculative re-type. */

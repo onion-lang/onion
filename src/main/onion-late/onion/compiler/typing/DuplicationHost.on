@@ -1,0 +1,125 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.ClassTable
+  onion.compiler.Location
+  onion.compiler.SemanticError
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  onion.compiler.WarningCategory
+  onion.compiler.generics.Erasure
+  onion.compiler.toolbox.OnionBoxingRules
+  onion.compiler.toolbox.OnionTypeForms
+  onion.compiler.typing.session.TypingBodyContext
+  scala.collection.immutable.Map as Subst
+  scala.jdk.javaapi.CollectionConverters
+  java.util.ArrayList
+}
+
+record ErasedMethodKey(name: String, descriptor: String)
+
+/** Shared type views, erased signatures and diagnostics for declaration checks. */
+final class DuplicationHost(val typing: Typing) {
+  def viewsOf(clazz: TypedAST.ClassType, excludeSelf: Boolean): TypedAST.AppliedClassType[] {
+    val all = table().appliedViewsOf(clazz, ScalaInterop::byName(() -> AppliedTypeViews::collectAppliedViewsFrom(clazz)))
+    // Removing the class before iteration preserves the ordering of inherited diagnostics.
+    val views = if excludeSelf { all.removed(clazz) } else { all }
+    val result = new ArrayList[TypedAST.AppliedClassType]()
+    val it = views.valuesIterator()
+    while it.hasNext() { result.add(it.next()) }
+    return result.toArray(new TypedAST.AppliedClassType[0])
+  }
+
+public:
+  static def descriptor(tp: TypedAST.Type): String = Erasure::asmType(tp).getDescriptor()
+  static def paramDescriptor(args: TypedAST.Type[]): String {
+    val result = new StringBuilder("(")
+    foreach arg in args { result.append(descriptor(arg)) }
+    return result.append(")").toString()
+  }
+  static def methodDescriptor(returnType: TypedAST.Type, args: TypedAST.Type[]): String =
+    Erasure::methodDescriptor(returnType, args)
+  static def erasedSignatureKey(method: TypedAST.Method): ErasedMethodKey =
+    new ErasedMethodKey(method.name(), methodDescriptor(method.returnType(), method.arguments()))
+  static def isPrimitiveJvm(tp: TypedAST.Type): Boolean {
+    val sort = Erasure::asmType(tp).getSort()
+    return sort != org.objectweb.asm.Type::OBJECT && sort != org.objectweb.asm.Type::ARRAY
+  }
+  static def sourceForm(tp: TypedAST.Type): String = OnionTypeForms::sourceForm(tp)
+  static def isDeclaredInSource(owner: TypedAST.ClassType): Boolean = owner is TypedAST.ClassDefinition
+  static def inSetOrder(names: String[]): String[] {
+    val unique = new scala.collection.mutable.HashSet[String]()
+    foreach name in names { unique.add(name) }
+    return CollectionConverters::asJava(unique).toArray(new String[0])
+  }
+  static def checkUnreachableCatchClause(bodyContext: TypingBodyContext, node: AST.TryExpression,
+      catchTypes: TypedAST.Type[], valid: Boolean[], index: Int, argument: AST.Argument, argType: TypedAST.Type,
+      catchBody: AST.BlockExpression): void {
+    val clauses = node.recClausesList()
+    val bodies = new AST.BlockExpression[clauses.size()]
+    for var i: Int = 0; i < bodies.length; i++ { bodies[i] = clauses.get(i).second() }
+    val shadow: TypedAST.Type? = new OnionDuplicationChecks().shadowingCatch(bodies, catchTypes, valid, index, argType, catchBody)
+    if shadow != null {
+      val args = new Object[2]
+      args[0] = argType
+      args[1] = shadow
+      bodyContext.report(SemanticError::valueOf("UNREACHABLE_CATCH_CLAUSE"), argument, ScalaInterop::varargs(args))
+    }
+  }
+
+  def locationOf(method: TypedAST.Method, fallback: Location): Location {
+    val found = typing.lookupAST(method as TypedAST.Node)
+    if found.isEmpty() { return fallback }
+    return found.get().location()
+  }
+  def locationOf(method: TypedAST.Method, memberLocations: Subst[String, Location], fallback: Location): Location {
+    val found = typing.lookupAST(method as TypedAST.Node)
+    if found.isDefined() { return found.get().location() }
+    val member = memberLocations.get(method.name())
+    if member.isDefined() { return member.get() }
+    return fallback
+  }
+  def table(): ClassTable =
+    typing.table_()
+  def rootClass(): TypedAST.ClassType =
+    typing.table_().rootClass()
+  def views(clazz: TypedAST.ClassType): TypedAST.AppliedClassType[] =
+    viewsOf(clazz, false)
+  def supertypeViews(clazz: TypedAST.ClassType): TypedAST.AppliedClassType[] =
+    viewsOf(clazz, true)
+  def methodsOf(tp: TypedAST.ClassType): TypedAST.Method[] =
+    CollectionConverters::asJava(tp.methods()).toArray(new TypedAST.Method[0])
+  def boxed(tp: TypedAST.Type): TypedAST.Type =
+    typing.boxedTypeArgument(tp)
+  def unboxed(tp: TypedAST.ClassType): TypedAST.BasicType =
+    OnionBoxingRules::unboxedType(table(), CallParts::asType(tp))
+  def erasedParamsOf(method: TypedAST.Method): String =
+    table().erasedParamsOf(method, ScalaInterop::byName(() -> paramDescriptor(method.arguments())))
+  def report(error: SemanticError, location: Location, items: Object[]): void =
+    typing.report(error, location, ScalaInterop::varargs(items))
+  def reportingEnabled(): Boolean =
+    typing.reportingEnabled()
+  def isScriptOverClass(name: String): Boolean =
+    typing.scriptOverClassNames().contains(name)
+  def warnUnmarkedOverload(location: Location, message: String): void {
+    typing.warningReporter_().setSourceFile(typing.unit_().sourceFile())
+    typing.warningReporter_().report(WarningCategory::UnmarkedNullableOverload, location, message)
+  }
+  def dropAmbiguityExplainedBy(abstractOwner: TypedAST.ClassType, implOwner: TypedAST.ClassType, name: String, implArgs: TypedAST.Type[]): void =
+    typing.reporter_().dropAmbiguityExplainedBy(abstractOwner, implOwner, name, implArgs)
+  def FINAL_METHOD_OVERRIDE(): SemanticError =
+    SemanticError::valueOf("FINAL_METHOD_OVERRIDE")
+  def OVERRIDE_RETURN_TYPE_MISMATCH(): SemanticError =
+    SemanticError::valueOf("OVERRIDE_RETURN_TYPE_MISMATCH")
+  def INCOMPATIBLE_TYPE(): SemanticError =
+    SemanticError::valueOf("INCOMPATIBLE_TYPE")
+  def OVERRIDE_TARGET_NOT_FOUND(): SemanticError =
+    SemanticError::valueOf("OVERRIDE_TARGET_NOT_FOUND")
+  def ERASURE_SIGNATURE_COLLISION(): SemanticError =
+    SemanticError::valueOf("ERASURE_SIGNATURE_COLLISION")
+  def CONFLICTING_INTERFACE_DEFAULTS(): SemanticError =
+    SemanticError::valueOf("CONFLICTING_INTERFACE_DEFAULTS")
+  def UNIMPLEMENTED_ABSTRACT_METHOD(): SemanticError =
+    SemanticError::valueOf("UNIMPLEMENTED_ABSTRACT_METHOD")
+}

@@ -122,7 +122,7 @@ public:
   }
   def checkUnreachableCatchClause(node: AST.TryExpression, catchTypes: TypedAST.Type[], valid: Boolean[], i: Int,
                                   argument: AST.Argument, argType: TypedAST.Type, catchBody: AST.BlockExpression): void =
-    DuplicationChecks::checkUnreachableCatchClause(bodyContext, node.recClausesList(), catchTypes, valid, i, argument, argType, catchBody)
+    DuplicationHost::checkUnreachableCatchClause(bodyContext, node, catchTypes, valid, i, argument, argType, catchBody)
   def voidInitializerHint(node: AST.LocalVariableDeclaration): Object =
     new SemanticErrorReporter.VoidInitializerHint(node.name(), isCallExpression(node.init()))
   def inScope(context: LocalContext, lower: java.util.function.Supplier[TypedAST.ActionStatement]): TypedAST.ActionStatement =

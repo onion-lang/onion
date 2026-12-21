@@ -73,7 +73,7 @@ final class Declarer(val owner: TypedAST.ClassType, val method: TypedAST.Method)
  * a compiler built without this class (docs/design/self-hosting-bootstrap.md, "late
  * sources").
  */
-final class OnionDuplicationChecks conforms DuplicationCheckers {
+final class OnionDuplicationChecks {
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
   static def nameOf(x: Object): String = (x as TypedAST.Type).name()
   static def isApplied(x: Object): Boolean = x is TypedAST.AppliedClassType

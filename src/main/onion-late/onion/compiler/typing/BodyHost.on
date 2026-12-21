@@ -88,7 +88,7 @@ public:
     node.recClausesList().get(i).second()
   def checkUnreachableCatchClause(node: AST.TryExpression, catchTypes: TypedAST.Type[], valid: Boolean[], i: Int,
                                   argument: AST.Argument, argType: TypedAST.Type, catchBody: AST.BlockExpression): void =
-    DuplicationChecks::checkUnreachableCatchClause(bodyContext, node.recClausesList(), catchTypes, valid, i, argument, argType, catchBody)
+    DuplicationHost::checkUnreachableCatchClause(bodyContext, node, catchTypes, valid, i, argument, argType, catchBody)
   def countTry(): void { bodyContext.`tryCount_$eq`(bodyContext.tryCount() + 1) }
   def tryStatement(location: Location, bindings: ClosureLocalBinding[], inits: TypedAST.Term[], tryStatement: TypedAST.ActionStatement,
                    catchBindings: ClosureLocalBinding[], catchStatements: TypedAST.ActionStatement[], finallyStatement: TypedAST.ActionStatement): TypedAST.ActionStatement {

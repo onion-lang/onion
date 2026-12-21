@@ -35,7 +35,9 @@ final class OnionJar {
   val entries: LinkedHashMap[String, Path] = new LinkedHashMap[String, Path]()
   val filters: ArrayList[String] = new ArrayList[String]()
 
-  static def jdk(args: String[]): Int {
+  static def jdk(args: String[]): Int = jdk(args, null)
+
+  static def jdk(args: String[], replay: File?): Int {
     if !ModuleLayer::boot().findModule("jdk.jartool").isPresent() {
       System::err.println("onionjar: this operation requires the jdk.jartool module")
       return 1
@@ -50,7 +52,9 @@ final class OnionJar {
     cmd.add("-m")
     cmd.add("jdk.jartool/sun.tools.jar.Main")
     foreach arg in args { cmd.add(arg) }
-    return new ProcessBuilder(cmd).inheritIO().start().waitFor()
+    val process = new ProcessBuilder(cmd).inheritIO()
+    if replay != null { process.redirectInput(replay!!) }
+    return process.start().waitFor()
   }
 
   // All -C roots participate, including ones after an ordinary operand.
@@ -88,9 +92,61 @@ final class OnionJar {
     return true
   }
 
+  static def whitespace(c: Char): Boolean =
+    c == ' ' || c == '\t' || c == '\f' || c == '\n' || c == '\r'
+
+  // Only the original command line expands @files. An @ inside a file is literal.
+  static def arguments(args: String[]): String[] {
+    val result = new ArrayList[String]()
+    foreach arg in args {
+      if arg.startsWith("@@") { result.add(arg.substring(1)) }
+      else if arg.startsWith("@") && arg.length() > 1 {
+        val text = JFile::readString(Paths::get(arg.substring(1)), java.nio.charset.Charset::defaultCharset())
+        tokenize(text, result)
+      } else { result.add(arg) }
+    }
+    return result.toArray(new String[0])
+  }
+
+  static def tokenize(text: String, result: ArrayList[String]): void {
+    var i = 0
+    while i < text.length() {
+      if whitespace(text.charAt(i)) { i++; continue }
+      if text.charAt(i) == '#' {
+        while i < text.length() && text.charAt(i) != '\n' && text.charAt(i) != '\r' { i++ }
+        continue
+      }
+      val word = new java.lang.StringBuilder()
+      var quote = ""
+      while i < text.length() {
+        val c = text.charAt(i)
+        i++
+        if c == '\n' || c == '\r' || (quote.isEmpty() && whitespace(c)) { break }
+        if c == '"' || c == '\'' {
+          val mark = String::valueOf(c)
+          if quote.isEmpty() { quote = mark }
+          else if quote == mark { quote = "" }
+          else { word.append(c) }
+        } else if c == '\\' && !quote.isEmpty() {
+          if i == text.length() { throw new IllegalArgumentException("incomplete escape") }
+          val next = text.charAt(i)
+          i++
+          if next == '\r' || next == '\n' {
+            while i < text.length() && whitespace(text.charAt(i)) { i++ }
+          } else if next == 'n' { word.append('\n') }
+          else if next == 'r' { word.append('\r') }
+          else if next == 't' { word.append('\t') }
+          else if next == 'f' { word.append('\f') }
+          else { word.append(next) }
+        } else { word.append(c) }
+      }
+      result.add(word.toString())
+    }
+  }
+
   def parse(args: String[]): Boolean {
     if args.length == 0 { return false }
-    foreach arg in args { if arg.isEmpty() || arg.startsWith("@") { return false } }
+    foreach arg in args { if arg.isEmpty() { return false } }
     val legacy = !args[0].startsWith("-") || (!args[0].startsWith("--") && args[0].length() > 2)
     var i = 0
     while i < args.length {
@@ -114,9 +170,16 @@ final class OnionJar {
         else if opt.startsWith("--file=") && output.isEmpty() && opt.length() > 7 { output = opt.substring(7) }
         else if opt.startsWith("--main-class=") && mainName.isEmpty() && opt.length() > 13 { mainName = opt.substring(13) }
         else if opt.startsWith("--manifest=") && manifestFile.isEmpty() && opt.length() > 11 { manifestFile = opt.substring(11) }
-        else if opt.startsWith("--date=") && date < 0 && Runtime::version().feature() >= 19 {
-          date = ZonedDateTime::parse(opt.substring(7)).toInstant().toEpochMilli()
-          if date < 315532802000L || date > 4354819198000L { return false }
+        else if opt.startsWith("--dir=") && Runtime::version().feature() >= 24 && destination.isEmpty() && opt.length() > 6 {
+          destination = opt.substring(6)
+        }
+        else if (opt.startsWith("--date=") || (opt == "--date" && i < args.length)) && date < 0 && Runtime::version().feature() >= 19 {
+          val value = if opt == "--date" { args[i] } else { opt.substring(7) }
+          if opt == "--date" { i++ }
+          val instant = ZonedDateTime::parse(value).toInstant()
+          if instant.isBefore(java.time.Instant::ofEpochSecond(315532802L)) ||
+              instant.isAfter(java.time.Instant::ofEpochSecond(4102444799L)) { return false }
+          date = instant.toEpochMilli()
         } else { return false }
       } else if (i == 0 || opt.startsWith("-")) && opt != "-C" {
         i++
@@ -135,7 +198,8 @@ final class OnionJar {
         }
       } else { break }
     }
-    if (output.isEmpty() && mode == "u") || output == "-" { return false }
+    if !legacy && (output.startsWith("-") || mainName.startsWith("-") || manifestFile.startsWith("-") || destination.startsWith("-")) { return false }
+    if output == "-" { return false }
     if mode != "x" && (keep || !destination.isEmpty()) { return false }
     if mode == "t" || mode == "x" {
       if omit || store || !mainName.isEmpty() || !manifestFile.isEmpty() || date >= 0 { return false }
@@ -352,8 +416,7 @@ final class OnionJar {
     if needsManifest { writeManifest(stream, new Manifest()) }
   }
 
-  def create(): void {
-    val dest = Paths::get(output).toAbsolutePath()
+  def create(dest: Path): void {
     if !output.isEmpty() && mode == "c" { JFile::createDirectories(dest.getParent()) }
     val temp = if output.isEmpty() { File::createTempFile("onionjar-", ".tmp").toPath() }
       else { File::createTempFile(".onionjar-", ".tmp", dest.getParent().toFile()).toPath() }
@@ -372,23 +435,39 @@ final class OnionJar {
     }
   }
 
-  def execute(args: String[]): Int {
+  // A module descriptor may appear late in the stream. Keep the original input
+  // available until validation succeeds, before publishing any archive bytes.
+  def updatePipe(args: String[]): Int {
+    val saved = JFile::createTempFile("onionjar-input-", ".jar")
     try {
-      if parse(args) {
-        if mode == "x" || mode == "t" {
-          try { readArchive() }
-          catch failure: Exception {
-            if mode == "t" && !output.isEmpty() { return jdk(args) }
-            System::err.println(failure.toString())
-            return 1
-          }
-        } else { create() }
-        return 0
-      }
-    } catch e: Exception {
-      // Delegate diagnostics and exit codes to the JDK for invalid invocations.
+      JFile::copy(System::in, saved, StandardCopyOption::REPLACE_EXISTING)
+      try { create(saved) }
+      catch failure: Exception { return jdk(args, saved.toFile()) }
+      return 0
+    } finally {
+      JFile::deleteIfExists(saved)
     }
-    return jdk(args)
+  }
+
+  def execute(args: String[]): Int {
+    var handled = false
+    try { handled = parse(arguments(args)) }
+    catch invalid: Exception { return jdk(args) }
+    if !handled { return jdk(args) }
+    if mode == "u" && output.isEmpty() { return updatePipe(args) }
+    if mode == "x" || mode == "t" {
+      try { readArchive() }
+      catch failure: Exception {
+        // Never replay extraction after writes or retry with a consumed pipe.
+        if mode == "t" && !output.isEmpty() { return jdk(args) }
+        System::err.println(failure.toString())
+        return 1
+      }
+    } else {
+      try { create(Paths::get(output).toAbsolutePath()) }
+      catch failure: Exception { return jdk(args) }
+    }
+    return 0
   }
 
 public:

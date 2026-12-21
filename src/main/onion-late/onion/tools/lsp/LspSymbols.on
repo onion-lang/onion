@@ -1,0 +1,97 @@
+module onion.tools.lsp
+
+import {
+  java.util.ArrayList
+  java.util.concurrent.ConcurrentHashMap
+  org.eclipse.lsp4j.Position
+  org.eclipse.lsp4j.SymbolKind
+}
+
+/** A symbol a document declares, with where. Lines and characters count from 0. */
+record SymbolDefinition(
+  name: String,
+  kind: SymbolKind,
+  uri: String,
+  line: Int,
+  startChar: Int,
+  endChar: Int,
+  lineContent: String,
+  signature: String
+) {
+public:
+  def toLocation(): org.eclipse.lsp4j.Location =
+    new org.eclipse.lsp4j.Location(uri(), new org.eclipse.lsp4j.Range(new Position(line(), startChar()), new Position(line(), endChar())))
+}
+
+/** Every symbol of the open documents, by name, for quick lookup. */
+class SymbolTable {
+  val symbols: ConcurrentHashMap[String, List[SymbolDefinition]]
+
+public:
+  def this {
+    symbols = new ConcurrentHashMap[String, List[SymbolDefinition]]()
+  }
+
+  def add(symbol: SymbolDefinition): void {
+    symbols.computeIfAbsent(symbol.name()) { name -> new java.util.concurrent.CopyOnWriteArrayList[SymbolDefinition]() }
+    symbols.get(symbol.name()).add(symbol)
+  }
+
+  def lookup(name: String): List[SymbolDefinition] {
+    val found: List[SymbolDefinition]? = symbols.get(name)
+    return if found == null { new ArrayList[SymbolDefinition]() } else { new ArrayList[SymbolDefinition](found as List[SymbolDefinition]) }
+  }
+
+  def lookupInUri(name: String, uri: String): List[SymbolDefinition] {
+    val out = new ArrayList[SymbolDefinition]()
+    foreach s in lookup(name) { if s.uri() == uri { out.add(s) } }
+    return out
+  }
+
+  def clear(uri: String): void {
+    foreach defs in symbols.values() { defs.removeIf { s -> s.uri() == uri } }
+    symbols.entrySet().removeIf { e -> e.getValue().isEmpty() }
+  }
+
+  def allSymbols(): List[SymbolDefinition] {
+    val out = new ArrayList[SymbolDefinition]()
+    foreach defs in symbols.values() { out.addAll(defs) }
+    return out
+  }
+}
+
+/** What semantic tokens ask of the document's symbols. */
+interface SemanticClassifier {
+  /** What the document declares `name` to be; null to leave it to the TextMate grammar. */
+  def kindOf(name: String): SymbolKind?
+  /** Whether the identifier at this 0-based line is its own declaration. */
+  def isDeclarationAt(name: String, line: Int, column: Int): Boolean
+}
+
+/**
+ * Classifies every offset of a source file as code or not-code: rename must not rewrite a
+ * word inside a comment or a string literal (`"count of items"`), while the `x` in
+ * `"hello #{x}"` is code and is renamed with the rest.
+ */
+class SourceRegions {
+public:
+  /** Whether each character of `source` is ordinary code. */
+  static def codeMask(source: String): Boolean[] = new OnionLspAnalysis().codeMask(source)
+
+  /** Whether the offset is ordinary code rather than a comment or a literal's body. */
+  static def isCode(mask: Boolean[], offset: Int): Boolean = offset >= 0 && offset < mask.length && mask[offset]
+}
+
+/**
+ * The semantic token legend the server announces. The protocol identifies a type by its
+ * position here, and `OnionLspAnalysis` numbers its token types in this order.
+ */
+class OnionSemanticTokens {
+public:
+  static val TokenTypes: List[String] = [
+    "keyword", "comment", "string", "number", "regexp", "operator",
+    "class", "interface", "enum", "struct", "method", "property", "variable",
+    "type", "function"
+  ]
+  static val TokenModifiers: List[String] = ["declaration"]
+}

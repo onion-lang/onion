@@ -3,7 +3,6 @@ module onion.compiler.typing
 import {
   java.util.Arrays
   onion.compiler.CompileError
-  onion.compiler.CompileWarning
   onion.compiler.LocalContext
   onion.compiler.Location
   onion.compiler.SemanticError
@@ -11,6 +10,7 @@ import {
   onion.compiler.WarningReporter
   onion.compiler.exceptions.CompilationException
   onion.compiler.typing.session.TypingSession
+  scala.jdk.javaapi.CollectionConverters
 }
 
 /** Diagnostic state follows the active unit. Count errors hidden by speculative

@@ -1,9 +1,7 @@
 package onion.compiler.backend.asm
 
-import onion.compiler.{CompiledClass, Modifier, TypedAST}
+import onion.compiler.{CompiledClass, TypedAST}
 import onion.compiler.TypedAST.ClassDefinition
-
-import scala.collection.mutable
 
 /**
  * What code generation writes down while it generates one class: the closure classes it
@@ -65,19 +63,5 @@ object ClassBooks {
 
   def book(host: ClassDefinition): ClassBook = chosen.book(host)
 
-  /**
-   * The scheduler written in Onion. A worker thread does this thread's work, so it uses the
-   * Scala stand-ins of the parts that still have one when this thread is asked to
-   * (`StandIns.run`, a per-thread switch).
-   */
-  def scheduler: ClassScheduler = {
-    val inner = chosen.scheduler
-    if (!onion.compiler.StandIns.forced) inner
-    else new ClassScheduler {
-      def generateAll(classes: Array[ClassDefinition], parallel: Boolean,
-                      generate: java.util.function.Function[ClassDefinition, Array[CompiledClass]]): Array[CompiledClass] =
-        inner.generateAll(classes, parallel, cd => onion.compiler.StandIns.run(generate.apply(cd)))
-    }
-  }
+  def scheduler: ClassScheduler = chosen.scheduler
 }
-

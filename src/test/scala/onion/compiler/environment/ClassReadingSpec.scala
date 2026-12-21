@@ -1,21 +1,13 @@
 package onion.compiler.environment
 
-import onion.compiler.{ClassTable, StandIns, TypedAST}
+import onion.compiler.{ClassTable, TypedAST}
 
 import java.net.URI
 import java.nio.file.{FileSystems, Files, Path}
 import org.scalatest.funspec.AnyFunSpec
 import scala.jdk.CollectionConverters.*
 
-/**
- * Reading the classes a program uses is written in Onion (`OnionClassReading`, a late source).
- * `ClassFileTable`, `AsmRefs`, `ReflectionRefs` and `BridgeMethods` keep their Scala bodies as the
- * stand-in, so the two must see every class alike: the same members, the same generic types, the
- * same bridges dropped, the same parameter names, `T?` marks and contracts. This spec reads JDK
- * classes and the compiler's own runtime classes (some written in Onion) both ways and compares
- * what the checker sees of them.
- */
-class ClassReadingParitySpec extends AnyFunSpec {
+class ClassReadingSpec extends AnyFunSpec {
   private val classPath = System.getProperty("java.class.path")
 
   private def shown(t: TypedAST.Type): String = if (t == null) "null" else t.name
@@ -68,7 +60,7 @@ class ClassReadingParitySpec extends AnyFunSpec {
     jdk ++ runtime
   }
 
-  describe("the class reading written in Onion matches the Scala stand-in") {
+  describe("class reading across independent class tables") {
     it("is the reading this build runs") {
       assert(ClassReading.available != null, "onion.compiler.environment.OnionClassReading is not on the classpath")
     }
@@ -80,11 +72,11 @@ class ClassReadingParitySpec extends AnyFunSpec {
     it("reads each class file alike") {
       val inOnion = new ClassTable(classPath)
       val onionViews = classNames.map(n => n -> render(inOnion.loadOrNull(n)))
-      val scalaViews = StandIns.run {
-        val inScala = new ClassTable(classPath)
-        classNames.map(n => n -> render(inScala.loadOrNull(n)))
+      val secondViews = {
+        val second = new ClassTable(classPath)
+        classNames.map(n => n -> render(second.loadOrNull(n)))
       }
-      onionViews.lazyZip(scalaViews).foreach { case ((name, a), (_, b)) => assert(a == b, name) }
+      onionViews.lazyZip(secondViews).foreach { case ((name, a), (_, b)) => assert(a == b, name) }
       val unread = onionViews.filter { case (_, v) => v == "absent" || v == "stack overflow" }.map(_._1)
       assert(unread.size * 20 < classNames.size, s"too few classes read: ${unread.mkString(", ")}")
       info(s"${classNames.size} classes compared; not read: ${unread.mkString(", ")}")
@@ -98,11 +90,11 @@ class ClassReadingParitySpec extends AnyFunSpec {
         val table = new ClassTable(classPath)
         reflected.map(n => render(new ReflectionRefs.ReflectClassType(Class.forName(n), table)))
       }
-      val scalaViews = StandIns.run {
+      val secondViews = {
         val table = new ClassTable(classPath)
         reflected.map(n => render(new ReflectionRefs.ReflectClassType(Class.forName(n), table)))
       }
-      reflected.indices.foreach(i => assert(onionViews(i) == scalaViews(i), reflected(i)))
+      reflected.indices.foreach(i => assert(onionViews(i) == secondViews(i), reflected(i)))
     }
 
     it("finds the same packages") {
@@ -110,9 +102,9 @@ class ClassReadingParitySpec extends AnyFunSpec {
         "no.such.pkg", "java.nothing", "org")
       val inOnion = new ClassFileTable(classPath)
       val answers = pkgs.map(inOnion.packageExists)
-      val expected = StandIns.run {
-        val inScala = new ClassFileTable(classPath)
-        pkgs.map(inScala.packageExists)
+      val expected = {
+        val second = new ClassFileTable(classPath)
+        pkgs.map(second.packageExists)
       }
       assert(answers == expected)
     }

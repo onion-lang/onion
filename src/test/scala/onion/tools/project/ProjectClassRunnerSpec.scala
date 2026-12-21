@@ -159,30 +159,30 @@ class ProjectClassRunnerSpec extends AnyFunSuite with Matchers:
     )
 
   test("invokes a public static main with the argument array as one reflection argument"):
-    ProjectClassRunner.run(
+    runClass(
       Vector(classes),
       "fixture.ArgsMain",
       Array("alpha", "--beta", "")
     ) shouldBe ProgramResult.Success("alpha|--beta|")
 
   test("returns success values for void numeric zero and non-numeric results"):
-    ProjectClassRunner.run(Vector(classes), "fixture.VoidMain", Array.empty) shouldBe
+    runClass(Vector(classes), "fixture.VoidMain", Array.empty) shouldBe
       ProgramResult.Success(null)
-    ProjectClassRunner.run(Vector(classes), "fixture.ZeroIntMain", Array.empty) shouldBe
+    runClass(Vector(classes), "fixture.ZeroIntMain", Array.empty) shouldBe
       ProgramResult.Success(0)
-    ProjectClassRunner.run(Vector(classes), "fixture.ZeroDoubleMain", Array.empty) shouldBe
+    runClass(Vector(classes), "fixture.ZeroDoubleMain", Array.empty) shouldBe
       ProgramResult.Success(-0.0d)
-    ProjectClassRunner.run(Vector(classes), "fixture.OtherMain", Array.empty) shouldBe
+    runClass(Vector(classes), "fixture.OtherMain", Array.empty) shouldBe
       ProgramResult.Success("done")
 
   test("retains a nonzero numeric result for command-level normalization"):
-    ProjectClassRunner.run(Vector(classes), "fixture.NonzeroMain", Array.empty) shouldBe
+    runClass(Vector(classes), "fixture.NonzeroMain", Array.empty) shouldBe
       ProgramResult.Success(7L)
 
   test("classifies exact standard Scala and Java numeric values conservatively"):
     def exitCode(className: String): Int =
-      ProjectClassRunner.run(Vector(classes), className, Array.empty) match
-        case ProgramResult.Success(value) => ProjectCommands.programExitCode(value)
+      runClass(Vector(classes), className, Array.empty) match
+        case success: ProgramResult.Success => new OnionProjectTests().exitCode(success.value)
         case failure => fail(s"expected success, got $failure")
 
     exitCode("fixture.ZeroIntMain") shouldBe 0
@@ -191,76 +191,76 @@ class ProjectClassRunnerSpec extends AnyFunSuite with Matchers:
     exitCode("fixture.TinyBigDecimalMain") shouldBe 1
     exitCode("fixture.UnderflowNumberMain") shouldBe 1
 
-    ProjectCommands.programExitCode(java.lang.Double.valueOf(Double.NaN)) shouldBe 1
-    ProjectCommands.programExitCode(
+    new OnionProjectTests().exitCode(java.lang.Double.valueOf(Double.NaN)) shouldBe 1
+    new OnionProjectTests().exitCode(
       java.lang.Double.valueOf(Double.PositiveInfinity)
     ) shouldBe 1
-    ProjectCommands.programExitCode(
+    new OnionProjectTests().exitCode(
       java.lang.Float.valueOf(Float.NegativeInfinity)
     ) shouldBe 1
-    ProjectCommands.programExitCode(java.lang.Double.valueOf(-0.0d)) shouldBe 0
-    ProjectCommands.programExitCode(java.lang.Float.valueOf(-0.0f)) shouldBe 0
-    ProjectCommands.programExitCode(scala.math.BigInt(0)) shouldBe 0
-    ProjectCommands.programExitCode(scala.math.BigInt(1)) shouldBe 1
-    ProjectCommands.programExitCode(scala.math.BigDecimal(0)) shouldBe 0
-    ProjectCommands.programExitCode(scala.math.BigDecimal("1e-10000")) shouldBe 1
+    new OnionProjectTests().exitCode(java.lang.Double.valueOf(-0.0d)) shouldBe 0
+    new OnionProjectTests().exitCode(java.lang.Float.valueOf(-0.0f)) shouldBe 0
+    new OnionProjectTests().exitCode(scala.math.BigInt(0)) shouldBe 0
+    new OnionProjectTests().exitCode(scala.math.BigInt(1)) shouldBe 1
+    new OnionProjectTests().exitCode(scala.math.BigDecimal(0)) shouldBe 0
+    new OnionProjectTests().exitCode(scala.math.BigDecimal("1e-10000")) shouldBe 1
 
   test("reports a missing class and a missing main deterministically"):
-    ProjectClassRunner.run(Vector(classes), "fixture.Missing", Array.empty) match
-      case ProgramResult.Failure(message, cause) =>
-        message shouldBe "Entrypoint class fixture.Missing was not found"
-        cause.value shouldBe a[ClassNotFoundException]
+    runClass(Vector(classes), "fixture.Missing", Array.empty) match
+      case failure: ProgramResult.Failure =>
+        failure.message shouldBe "Entrypoint class fixture.Missing was not found"
+        Option(failure.cause).value shouldBe a[ClassNotFoundException]
       case result => fail(s"expected failure, got $result")
 
-    ProjectClassRunner.run(Vector(classes), "fixture.NoMain", Array.empty) match
-      case ProgramResult.Failure(message, cause) =>
-        message shouldBe "Entrypoint fixture.NoMain.main(String[]) was not found"
-        cause.value shouldBe a[NoSuchMethodException]
+    runClass(Vector(classes), "fixture.NoMain", Array.empty) match
+      case failure: ProgramResult.Failure =>
+        failure.message shouldBe "Entrypoint fixture.NoMain.main(String[]) was not found"
+        Option(failure.cause).value shouldBe a[NoSuchMethodException]
       case result => fail(s"expected failure, got $result")
 
   test("rejects non-public and non-static main methods precisely"):
-    ProjectClassRunner.run(Vector(classes), "fixture.PrivateMain", Array.empty) shouldBe
+    runClass(Vector(classes), "fixture.PrivateMain", Array.empty) shouldBe
       ProgramResult.Failure(
         "Entrypoint fixture.PrivateMain.main(String[]) is not public",
-        None
+        null
       )
-    ProjectClassRunner.run(Vector(classes), "fixture.InstanceMain", Array.empty) shouldBe
+    runClass(Vector(classes), "fixture.InstanceMain", Array.empty) shouldBe
       ProgramResult.Failure(
         "Entrypoint fixture.InstanceMain.main(String[]) is not static",
-        None
+        null
       )
 
   test("validates main before a class initializer can mask the diagnostic"):
-    ProjectClassRunner.run(
+    runClass(
       Vector(classes),
       "fixture.InitializerNoMain",
       Array.empty
     ) match
-      case ProgramResult.Failure(message, cause) =>
-        message shouldBe "Entrypoint fixture.InitializerNoMain.main(String[]) was not found"
-        cause.value shouldBe a[NoSuchMethodException]
+      case failure: ProgramResult.Failure =>
+        failure.message shouldBe "Entrypoint fixture.InitializerNoMain.main(String[]) was not found"
+        Option(failure.cause).value shouldBe a[NoSuchMethodException]
       case result => fail(s"expected failure, got $result")
 
   test("unwraps an exception thrown by user code"):
-    ProjectClassRunner.run(Vector(classes), "fixture.ThrowingMain", Array.empty) match
-      case ProgramResult.Failure(message, cause) =>
-        message shouldBe "IllegalStateException: boom"
-        cause.value shouldBe a[IllegalStateException]
-        cause.value.getMessage shouldBe "boom"
+    runClass(Vector(classes), "fixture.ThrowingMain", Array.empty) match
+      case failure: ProgramResult.Failure =>
+        failure.message shouldBe "IllegalStateException: boom"
+        Option(failure.cause).value shouldBe a[IllegalStateException]
+        Option(failure.cause).value.getMessage shouldBe "boom"
       case result => fail(s"expected failure, got $result")
 
   test("sets the fresh loader as context and restores the previous loader"):
     val thread = Thread.currentThread()
     val previous = thread.getContextClassLoader
 
-    ProjectClassRunner.run(Vector(classes), "fixture.ContextMain", Array.empty) shouldBe
+    runClass(Vector(classes), "fixture.ContextMain", Array.empty) shouldBe
       ProgramResult.Success("context")
     thread.getContextClassLoader should be theSameInstanceAs previous
 
   test("uses a fresh class loader for every invocation"):
-    ProjectClassRunner.run(Vector(classes), "fixture.FreshMain", Array.empty) shouldBe
+    runClass(Vector(classes), "fixture.FreshMain", Array.empty) shouldBe
       ProgramResult.Success(1)
-    ProjectClassRunner.run(Vector(classes), "fixture.FreshMain", Array.empty) shouldBe
+    runClass(Vector(classes), "fixture.FreshMain", Array.empty) shouldBe
       ProgramResult.Success(1)
 
   test("prefers test then project classes before a same-named parent class"):
@@ -283,19 +283,19 @@ class ProjectClassRunnerSpec extends AnyFunSuite with Matchers:
     val parent = URLClassLoader(Array(parentClasses.toUri.toURL), getClass.getClassLoader)
 
     try
-      ProjectClassRunner.run(
+      runClass(
         Vector(testClasses, projectClasses),
         "precedence.Main",
         Array.empty,
         parent
       ) shouldBe ProgramResult.Success("test")
-      ProjectClassRunner.run(
+      runClass(
         Vector(projectClasses),
         "precedence.Main",
         Array.empty,
         parent
       ) shouldBe ProgramResult.Success("project")
-      ProjectClassRunner.run(
+      runClass(
         Vector.empty,
         "precedence.Main",
         Array.empty,
@@ -306,7 +306,7 @@ class ProjectClassRunnerSpec extends AnyFunSuite with Matchers:
   test("closes the URL class loader after execution"):
     ProjectClassRunnerLoaderProbe.reset()
 
-    ProjectClassRunner.run(
+    runClass(
       Vector(classes),
       "fixture.CloseProbeMain",
       Array("loader-close-probe.txt")
@@ -315,28 +315,32 @@ class ProjectClassRunnerSpec extends AnyFunSuite with Matchers:
     ProjectClassRunnerLoaderProbe.loader.value
       .getResource("loader-close-probe.txt") shouldBe null
 
+  private def runClass(classPath: Vector[Path], name: String, args: Array[String], parent: ClassLoader = getClass.getClassLoader) =
+    import scala.jdk.CollectionConverters.*
+    new OnionProjectRunning().runClass(classPath.asJava, name, args, parent)
+
   test("retains lifecycle failures as a cause or a suppressed cause"):
     val closeFailure = IOException("close failed")
-    val withoutCause = ProjectClassRunner.withLifecycleFailure(
-      Some(ProgramResult.Failure("invalid main", None)),
+    val withoutCause = new OnionProjectRunning().lifecycleFailure(
+      new ProgramResult.Failure("invalid main", null),
       "close the project class loader",
       closeFailure
     )
-    withoutCause.value shouldBe ProgramResult.Failure(
+    withoutCause shouldBe ProgramResult.Failure(
       "invalid main",
-      Some(closeFailure)
+      closeFailure
     )
 
     val primary = IllegalStateException("user failure")
     val restoreFailure = SecurityException("restore failed")
-    val withCause = ProjectClassRunner.withLifecycleFailure(
-      Some(ProgramResult.Failure("IllegalStateException: user failure", Some(primary))),
+    val withCause = new OnionProjectRunning().lifecycleFailure(
+      new ProgramResult.Failure("IllegalStateException: user failure", primary),
       "restore the context class loader",
       restoreFailure
     )
-    withCause.value shouldBe ProgramResult.Failure(
+    withCause shouldBe ProgramResult.Failure(
       "IllegalStateException: user failure",
-      Some(primary)
+      primary
     )
     primary.getSuppressed.toVector shouldBe Vector(restoreFailure)
 

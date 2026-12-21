@@ -9,17 +9,15 @@ import {
 }
 
 /**
- * `onion new`, `build`, `run`, `test`, `clean` and `doc` inside a project, written in Onion
- * (`ProjectCommands` stays as the entry point for its callers,
- * docs/design/self-hosting-project.md). Each answers with the process's exit code.
+ * Project commands return the process exit code.
  */
-final class OnionProjectCommands conforms ProjectCommandLine {
+class ProjectCommands {
 public:
   def this {}
 
   def create(name: String, cwd: Path, out: PrintStream, err: PrintStream): Int {
     try {
-      val paths = ProjectInOnion::files().scaffold(cwd, name, (p: Path) -> ProjectGlue::writeNewFile(p, name))
+      val paths = new OnionProjectFiles().scaffold(cwd, name, (p: Path) -> ProjectGlue::writeNewFile(p, name))
       out.println("Created " + paths.root())
       return 0
     } catch failure: ProjectFailure {
@@ -33,7 +31,7 @@ public:
       if build.cached() {
         out.println("Built " + build.manifest().name() + " (cached)")
       } else {
-        out.println("Built " + build.manifest().name() + " (" + ProjectGlue::list(build.state().classes()).size() + " classes)")
+        out.println("Built " + build.manifest().name() + " (" + build.state().classes().size() + " classes)")
       }
       return 0
     } catch failure: ProjectFailure {
@@ -49,7 +47,7 @@ public:
       return reportError(err, failure)
     }
     val built: ProjectBuild = build!!
-    val entryPoints = new ArrayList[EntryPoint](ProjectGlue::list(built.state().entryPoints()))
+    val entryPoints = new ArrayList[EntryPoint](built.state().entryPoints())
     Collections::sort(entryPoints, (a: EntryPoint, b: EntryPoint) -> compareEntries(a, b))
     if entryPoints.isEmpty() {
       err.println("error: Project has no entrypoint; add executable top-level code " +
@@ -67,18 +65,20 @@ public:
     // library dies with NoClassDefFoundError the moment it touches it.
     val classPath = new ArrayList[Path]()
     classPath.add(built.paths().classes())
-    classPath.addAll(ProjectGlue::list(built.dependencies().classpath()))
+    classPath.addAll(built.dependencies().classpath())
     val result = withProgramName(built.manifest().name(), classPath, entryPoints[0].className(), args)
-    if ProjectGlue::isProgramFailure(result) {
-      err.println("error: " + ProjectGlue::programMessage(result))
-      val cause: Throwable? = ProjectGlue::programCause(result)
+    if result is ProgramResult.Failure {
+      err.println("error: " + (result as ProgramResult.Failure).message())
+      val cause: Throwable? = (result as ProgramResult.Failure).cause()
       if verbose && cause != null { cause!!.printStackTrace(err) }
       return 1
     }
-    return ProjectInOnion::testing().exitCode(ProjectGlue::programValue(result))
+    return new OnionProjectTests().exitCode((result as ProgramResult.Success).value())
   }
 
   // A report that cannot be written must not pass for a passing run, nor hide a real failure.
+  def test(cwd: Path, verbose: Boolean, out: PrintStream, err: PrintStream): Int = test(cwd, verbose, out, err, null)
+
   def test(cwd: Path, verbose: Boolean, out: PrintStream, err: PrintStream, reportXml: Path?): Int {
     var build: ProjectBuild? = null
     try {
@@ -87,27 +87,27 @@ public:
       return reportError(err, failure)
     }
     val built: ProjectBuild = build!!
-    val result = ProjectInOnion::testing().run(ProjectGlue::systemTestBackend(), built, out, err, verbose)
+    val result = new OnionProjectTests().run(new OnionTestBackend(), built, out, err, verbose)
     if reportXml != null {
-      val problem: String? = ProjectGlue::messageOf(JUnitXmlReport::write(result, reportXml!!, built.manifest().name()))
-      if problem != null {
-        err.println("error: " + problem)
-        return 1
+      try {
+        JUnitXmlReport::write(result, reportXml!!, built.manifest().name())
+      } catch failure: ProjectFailure {
+        return reportError(err, failure)
       }
       out.println("Wrote " + reportXml)
     }
-    return if ProjectGlue::failed(result) == 0 { 0 } else { 1 }
+    return if result.failed() == 0 { 0 } else { 1 }
   }
 
   def clean(cwd: Path, out: PrintStream, err: PrintStream): Int {
     try {
-      val paths = ProjectGlue::orFail(ProjectGlue::locate(cwd))
-      ProjectInOnion::manifest().load(paths.manifest())
+      val paths = ProjectLocator::locate(cwd)
+      new OnionManifest().load(paths.manifest())
       if Files::isSymbolicLink(paths.target()) {
         throw ProjectGlue::failure("Project target path is a symbolic link: " + paths.target())
       }
       try {
-        ProjectInOnion::files().deleteTree(paths.target(), paths.root())
+        new OnionProjectFiles().deleteTree(paths.target(), paths.root())
       } catch error: Throwable {
         if !ProjectGlue::nonFatal(error) { throw error }
         throw ProjectGlue::failure("Could not clean target: " + error.getMessage(), error)
@@ -148,14 +148,14 @@ public:
     var paths: ProjectPaths? = null
     var layout: ProjectLayout? = null
     try {
-      paths = ProjectGlue::orFail(ProjectGlue::locate(cwd))
-      layout = ProjectGlue::orFail(ProjectGlue::discover(paths!!))
+      paths = ProjectLocator::locate(cwd)
+      layout = ProjectLayout::discover(paths!!)
     } catch failure: ProjectFailure {
       err.println("error: " + failure.error().message())
       err.println("Name source files explicitly, or run inside a project.")
       return 2
     }
-    val production = ProjectGlue::productionSources(layout!!)
+    val production = layout!!.productionSources()
     if production.isEmpty() {
       err.println("error: Project has no production sources")
       return 1
@@ -168,10 +168,10 @@ public:
 
 private:
   def buildProject(cwd: Path, err: PrintStream): ProjectBuild {
-    val paths = ProjectGlue::orFail(ProjectGlue::locate(cwd))
-    val manifest = ProjectInOnion::manifest().load(paths.manifest())
-    val layout = ProjectGlue::orFail(ProjectGlue::discover(paths))
-    return ProjectGlue::orFail(ProjectGlue::newBuilder().build(paths, manifest, layout, err))
+    val paths = ProjectLocator::locate(cwd)
+    val manifest = new OnionManifest().load(paths.manifest())
+    val layout = ProjectLayout::discover(paths)
+    return ProjectBuilder::system().build(paths, manifest, layout, err)
   }
 
   // `onion.cli.script` names the project while it runs, so a synthesized CLI's usage line reads
@@ -181,7 +181,7 @@ private:
     val previous: String? = System::getProperty(key)
     System::setProperty(key, name)
     try {
-      return ProjectInOnion::running().runClass(classPath, className, args, ProjectGlue::runnerLoader())
+      return new OnionProjectRunning().runClass(classPath, className, args, ProjectCommands::class.getClassLoader())
     } finally {
       if previous != null { System::setProperty(key, previous!!) } else { System::clearProperty(key) }
     }
@@ -192,7 +192,7 @@ private:
     args[0] = "-d"
     args[1] = outDir
     for var i: Int = 0; i < sources.size(); i++ { args[i + 2] = sources[i] }
-    val exit = ProjectGlue::generateDoc(args)
+    val exit = onion.tools.doc.OnionDoc::run(args)
     if exit == 0 { out.println("Documented " + sources.size() + " source(s) into " + outDir) }
     return exit
   }

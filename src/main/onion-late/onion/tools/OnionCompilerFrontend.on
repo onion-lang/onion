@@ -31,8 +31,6 @@ import {
 
 /**
  * `onionc`: compiles source files to class files.
- *
- * The Scala `CompilerFrontend` is only its entry point (docs/design/self-hosting-cli.md).
  */
 final class OnionCompilerFrontend {
 public:
@@ -59,7 +57,7 @@ public:
       return 0
     }
     if hasAny(args, ["-v", "--version"]) {
-      scala.Console::out().println("Onion Compiler version " + OnionVersion::value())
+      System::out.println("Onion Compiler version " + OnionVersion::value())
       return 0
     }
     val verbose = hasAny(args, ["--verbose"])
@@ -123,7 +121,7 @@ public:
   }
 
   static def printUsage(): void {
-    scala.Console::out().println(
+    System::out.println(
       "Onion Compiler version " + OnionVersion::value() + "\n" +
       "\n" +
       "Usage: onionc [options] source_file ...\n" +
@@ -181,12 +179,12 @@ public:
 
   /** The jars the files' `//> using` directives resolve to, or null after printing why they do not. */
   static def dependencyJars(files: List[String], encoding: String): List[String]? {
-    val resolved = ScriptDependencies::classpathForSources(CollectionConverters::asScala(files).toSeq(), encoding, System::err)
-    if resolved.isLeft() {
-      System::err.println(resolved.swap().toOption().get())
+    val resolved = ScriptDependencies::classpathForSources(files, encoding, System::err)
+    if resolved.isErr() {
+      System::err.println(resolved.getError())
       return null
     }
-    return CollectionConverters::asJava(resolved.toOption().get())
+    return resolved.get()
   }
 
 private:
@@ -233,12 +231,20 @@ private:
   }
 
   static def generateFiles(binaries: List[CompiledClass]): Boolean {
-    val entries = new ArrayList[ClassFileEntry]()
-    foreach b in binaries { entries.add(new ClassFileEntry(b.className(), b.outputPath(), b.content())) }
-    val written = CompiledClassFiles::writeAll(entries)
+    val written = CompiledClassWriter::writeAll(binaries)
     val error = written.error()
     if error == null { return true }
     System::err.println((error as ClassFileWriteError).message())
     return false
+  }
+}
+
+/** Bridge compiler output to the checked, symlink-safe class file writer. */
+final class CompiledClassWriter {
+public:
+  static def writeAll(binaries: List[CompiledClass]): ClassFilesWritten {
+    val entries = new ArrayList[ClassFileEntry]()
+    foreach b in binaries { entries.add(new ClassFileEntry(b.className(), b.outputPath(), b.content())) }
+    return CompiledClassFiles::writeAll(entries)
   }
 }

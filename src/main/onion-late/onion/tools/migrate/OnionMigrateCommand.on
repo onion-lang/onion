@@ -190,9 +190,9 @@ final class MigrateRun {
 
   def display(path: Path): String {
     try {
-      return cwd.relativize(path.toAbsolutePath()).toString()
+      return cwd.relativize(path.toAbsolutePath()).toString().replace(File::separatorChar, '/')
     } catch e: IllegalArgumentException {
-      return path.toString()
+      return path.toString().replace(File::separatorChar, '/')
     }
   }
 

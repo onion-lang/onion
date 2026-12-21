@@ -1,5 +1,7 @@
 package onion.tools.project
 
+import ProjectFixtures.*
+
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
@@ -21,7 +23,7 @@ class ProjectLocatorSpec extends AnyFunSuite with Matchers:
     val root = projectDirectory()
     val manifestPath = manifest(root)
 
-    val paths = ProjectLocator.locate(root).toOption.value
+    val paths = locateProject(root).toOption.value
 
     paths.root shouldBe root.toRealPath()
     paths.manifest shouldBe manifestPath.toRealPath()
@@ -35,7 +37,7 @@ class ProjectLocatorSpec extends AnyFunSuite with Matchers:
     manifest(root)
     val nested = Files.createDirectories(root.resolve("one/two"))
 
-    ProjectLocator.locate(nested).toOption.value.root shouldBe root.toRealPath()
+    locateProject(nested).toOption.value.root shouldBe root.toRealPath()
 
   test("uses the nearest nested manifest"):
     val root = projectDirectory()
@@ -44,14 +46,14 @@ class ProjectLocatorSpec extends AnyFunSuite with Matchers:
     manifest(nestedProject)
     val start = Files.createDirectories(nestedProject.resolve("child"))
 
-    ProjectLocator.locate(start).toOption.value.root shouldBe nestedProject.toRealPath()
+    locateProject(start).toOption.value.root shouldBe nestedProject.toRealPath()
 
   test("accepts a relative starting path"):
     val root = projectDirectory()
     manifest(root)
     val relative = Paths.get("").toAbsolutePath().normalize().relativize(root)
 
-    ProjectLocator.locate(relative).toOption.value.root shouldBe root.toRealPath()
+    locateProject(relative).toOption.value.root shouldBe root.toRealPath()
 
   test("canonicalizes a symbolic-link starting path"):
     val root = projectDirectory()
@@ -59,10 +61,10 @@ class ProjectLocatorSpec extends AnyFunSuite with Matchers:
     val link = root.getParent.resolve(root.getFileName.toString + "-link")
     Files.createSymbolicLink(link, root)
 
-    ProjectLocator.locate(link).toOption.value.root shouldBe root.toRealPath()
+    locateProject(link).toOption.value.root shouldBe root.toRealPath()
 
   test("reports an absolute normalized starting path when no manifest exists"):
     val start = Files.createTempDirectory("onion-project-missing").resolve("missing/child")
     val expected = start.toAbsolutePath.normalize
 
-    ProjectLocator.locate(start).left.toOption.value.message should include (expected.toString)
+    locateProject(start).left.toOption.value.message should include (expected.toString)

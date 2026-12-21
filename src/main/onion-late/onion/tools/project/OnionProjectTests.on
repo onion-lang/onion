@@ -21,21 +21,18 @@ import {
 }
 
 /**
- * `onion test`, written in Onion (`ProjectTestRunner` stays as the entry point for its
- * callers, docs/design/self-hosting-project.md).
- *
  * Each test source under `tests/` compiles on its own, against the project's classes and dependencies,
  * into a temporary directory under `target/.onion`, and runs with its output captured. A test
  * passes when it runs to the end without throwing and returns no nonzero number.
  */
-final class OnionProjectTests conforms ProjectTesting {
+final class OnionProjectTests {
   static val lock: ReentrantLock = new ReentrantLock()
 
 public:
   def this {}
 
   def run(backend: ProjectTestBackend, build: ProjectBuild, out: PrintStream, err: PrintStream, verbose: Boolean): TestRunResult {
-    val sources = new ArrayList[ProjectSource](ProjectGlue::list(build.layout().testSources()))
+    val sources = new ArrayList[ProjectSource](build.layout().testSources())
     Collections::sort(sources, (a: ProjectSource, b: ProjectSource) -> a.relative().compareTo(b.relative()))
     val results = new ArrayList[TestCaseResult]()
     foreach source in sources {
@@ -43,9 +40,9 @@ public:
       results.add(completed.result)
       renderCase(completed, out, err, verbose)
     }
-    val result = ProjectGlue::testRun(results)
+    val result = new TestRunResult(results)
     if !results.isEmpty() { out.println() }
-    val failed = ProjectGlue::failed(result)
+    val failed = result.failed()
     out.println(results.size() + " tests, " + (results.size() - failed) + " passed, " + failed + " failed")
     return result
   }
@@ -59,8 +56,12 @@ public:
 
 private:
   static def numericZero(number: Number): Boolean {
-    if number is scala.math.BigInt { return (number as scala.math.BigInt).signum() == 0 }
-    if number is scala.math.BigDecimal { return (number as scala.math.BigDecimal).signum() == 0 }
+    // Both Scala numeric types compare exactly to a boxed integer, even when a
+    // decimal would underflow as a double. They may come from a project's own loader.
+    val name = number.getClass().getName()
+    if name == "scala.math.BigInt" || name == "scala.math.BigDecimal" {
+      return number.equals(JInteger::valueOf(0))
+    }
     if number is java.math.BigDecimal { return (number as java.math.BigDecimal).signum() == 0 }
     if number is java.math.BigInteger { return (number as java.math.BigInteger).signum() == 0 }
     if number is JByte { return (number as JByte).byteValue() == 0 }
@@ -81,11 +82,11 @@ private:
       val created = backend.createWorkspace(build, source)
       workspace = created
       val compiled = backend.compile(build, source, created)
-      val failure: ProjectTestFailure? = ProjectGlue::leftOrNull(compiled)
-      if failure != null {
-        completed = new CompletedCase(failed(source, "", "", failure!!.message()), failure!!.stderr())
+      if compiled.isErr() {
+        val failure = compiled.getError()
+        completed = new CompletedCase(failed(source, "", "", failure.message()), failure.stderr())
       } else {
-        completed = invoke(backend, build, source, created, ProjectGlue::rightOf(compiled))
+        completed = invoke(backend, build, source, created, compiled.get())
       }
     } catch error: Throwable {
       if ProjectGlue::nonFatal(error) {
@@ -117,16 +118,16 @@ private:
       result = failed(source, captured.stdout, captured.stderr, "Could not invoke test: " + describe(captured.thrown!!))
     } else {
       val program: ProgramResult = captured.result!!
-      if ProjectGlue::isProgramFailure(program) {
-        val base = failed(source, captured.stdout, captured.stderr, ProjectGlue::programMessage(program))
-        val cause: Throwable? = ProjectGlue::programCause(program)
+      if program is ProgramResult.Failure {
+        val base = failed(source, captured.stdout, captured.stderr, (program as ProgramResult.Failure).message())
+        val cause: Throwable? = (program as ProgramResult.Failure).cause()
         result = if cause == null { base } else { locate(build, source, cause!!, base) }
       } else {
-        val value: Object? = ProjectGlue::programValue(program)
+        val value: Object? = (program as ProgramResult.Success).value()
         if exitCode(value) != 0 {
           result = failed(source, captured.stdout, captured.stderr, "Test returned nonzero numeric result: " + String::valueOf(value))
         } else {
-          result = ProjectGlue::testCase(source.relative(), true, captured.stdout, captured.stderr, null, null, 0, null)
+          result = new TestCaseResult(source.relative(), true, captured.stdout, captured.stderr, null, null, 0, null)
         }
       }
     }
@@ -139,9 +140,9 @@ private:
 
   /** `primary; additionally, problem`, or the problem capitalized when the case had not failed. */
   static def addFailure(result: TestCaseResult, problem: String): TestCaseResult {
-    val primary: String? = ProjectGlue::orNull(result.failure())
+    val primary: String? = result.failure()
     val message = if primary == null { capitalize(problem) } else { primary!! + "; additionally, " + problem }
-    return ProjectGlue::failedCase(result, message)
+    return result.copy(passed = false, failure = message)
   }
 
   static def capitalize(text: String): String =
@@ -151,7 +152,7 @@ private:
   // is mapped back to a project file by name: the test being run first, then the one other
   // project source of that name. An ambiguous or unknown name is reported without its line.
   def locate(build: ProjectBuild, source: ProjectSource, cause: Throwable, base: TestCaseResult): TestCaseResult {
-    val frame: StackTraceElement? = ProjectGlue::firstUserFrame(cause)
+    val frame: StackTraceElement? = onion.tools.RuntimeErrorReporter::firstUserFrame(cause)
     if frame == null { return base }
     val name: String? = frame!!.getFileName()
     val line = frame!!.getLineNumber()
@@ -160,16 +161,16 @@ private:
       file = source
     } else {
       val matches = new ArrayList[ProjectSource]()
-      foreach s in ProjectGlue::productionSources(build.layout()) { if named(s, name) { matches.add(s) } }
-      foreach s in ProjectGlue::list(build.layout().testSources()) { if named(s, name) { matches.add(s) } }
+      foreach s in build.layout().productionSources() { if named(s, name) { matches.add(s) } }
+      foreach s in build.layout().testSources() { if named(s, name) { matches.add(s) } }
       if matches.size() == 1 { file = matches[0] }
     }
     if file == null {
-      return ProjectGlue::located(base, name + ":" + line, 0, null)
+      return base.copy(location = name + ":" + line)
     }
     val found: ProjectSource = file!!
-    val text: String? = ProjectGlue::sourceLine(found.path(), line)
-    return ProjectGlue::located(base, found.relative() + ":" + line, line, text as String)
+    val text: String? = onion.tools.RuntimeErrorReporter::sourceLine(found.path(), line)
+    return base.copy(location = found.relative() + ":" + line, line = line, lineText = text)
   }
 
   static def named(source: ProjectSource, name: String?): Boolean {
@@ -178,7 +179,7 @@ private:
   }
 
   static def failed(source: ProjectSource, stdout: String, stderr: String, message: String): TestCaseResult =
-    ProjectGlue::testCase(source.relative(), false, stdout, stderr, message, null, 0, null)
+    new TestCaseResult(source.relative(), false, stdout, stderr, message, null, 0, null)
 
   def renderCase(completed: CompletedCase, out: PrintStream, err: PrintStream, verbose: Boolean): void {
     val result = completed.result
@@ -188,12 +189,12 @@ private:
       printCaptured(out, result.stdout())
       printCaptured(err, result.stderr())
     }
-    val message: String? = ProjectGlue::orNull(result.failure())
+    val message: String? = result.failure()
     if message != null {
-      val where: String? = ProjectGlue::orNull(result.location())
+      val where: String? = result.location()
       err.println("error: " + (if where == null { result.source() } else { where!! }) + ": " + message)
-      val text: String? = ProjectGlue::sourceLineText(result)
-      if text != null { err.println(ProjectGlue::excerpt(ProjectGlue::sourceLineNumber(result), text!!)) }
+      val text: String? = result.lineText()
+      if text != null { err.println(onion.tools.RuntimeErrorReporter::excerpt(result.line(), text!!)) }
     }
   }
 
@@ -278,6 +279,9 @@ final class CapturedRun(val result: ProgramResult?, val thrown: Throwable?, val 
  * `target/.onion`, after checking that the output paths are the canonical project's.
  */
 final class OnionTestBackend conforms ProjectTestBackend {
+  static def testFailure(message: String, stderr: String): Result[PreparedProjectTest, ProjectTestFailure] =
+    Result::err(new ProjectTestFailure(message, stderr))
+
 public:
   def this {}
 
@@ -286,7 +290,7 @@ public:
     validateOutputTopology(paths)
     var root: Path? = null
     try {
-      val created = ProjectInOnion::files().temporaryDirectory(paths.onionState(), "test-", paths.target(),
+      val created = new OnionProjectFiles().temporaryDirectory(paths.onionState(), "test-", paths.target(),
         (p: Path) -> p.toRealPath())
       root = created
       val classes = Files::createDirectory(created.resolve("classes"))
@@ -296,7 +300,7 @@ public:
       if !ProjectGlue::nonFatal(error) { throw error }
       if root != null {
         try {
-          ProjectInOnion::files().deleteTree(root!!, paths.target())
+          new OnionProjectFiles().deleteTree(root!!, paths.target())
         } catch cleanup: Throwable {
           if !ProjectGlue::nonFatal(cleanup) { throw cleanup }
           error.addSuppressed(cleanup)
@@ -306,13 +310,13 @@ public:
     }
   }
 
-  def compile(build: ProjectBuild, source: ProjectSource, workspace: ProjectTestWorkspace): scala.util.Either[ProjectTestFailure, PreparedProjectTest] {
+  def compile(build: ProjectBuild, source: ProjectSource, workspace: ProjectTestWorkspace): Result[PreparedProjectTest, ProjectTestFailure] {
     val bytes = Files::readAllBytes(source.path())
     // A test compiles against the project's own classes and its dependencies; without the
     // latter a test cannot mention any type it depends on.
     val classPath = new ArrayList[String]()
     classPath.add(build.paths().classes().toString())
-    foreach jar in ProjectGlue::list(build.dependencies().classpath()) { classPath.add(jar.toString()) }
+    foreach jar in build.dependencies().classpath() { classPath.add(jar.toString()) }
     val diagnosticBytes = new ByteArrayOutputStream()
     val diagnosticStream = new PrintStream(diagnosticBytes, true, StandardCharsets::UTF_8)
     var compiled: CompiledProject? = null
@@ -324,43 +328,43 @@ public:
     }
     val diagnostics = diagnosticBytes.toString(StandardCharsets::UTF_8).replace(source.path().toString(), source.relative())
     val result: CompiledProject = compiled!!
-    if result.hasErrors() { return ProjectGlue::testFailure("Test compilation failed", diagnostics) }
+    if result.hasErrors() { return testFailure("Test compilation failed", diagnostics) }
     val units: java.util.List[onion.compiler.AST.CompilationUnit]? = result.units()
     if units == null || units!!.isEmpty() {
-      return ProjectGlue::testFailure("Internal project error: successful compilation returned no parsed source units", diagnostics)
+      return testFailure("Internal project error: successful compilation returned no parsed source units", diagnostics)
     }
     if units!!.size() != 1 {
-      return ProjectGlue::testFailure("Internal project error: one test source produced " + units!!.size() + " parsed units",
+      return testFailure("Internal project error: one test source produced " + units!!.size() + " parsed units",
         diagnostics)
     }
     var entry: EntryPoint? = null
     try {
-      entry = ProjectInOnion::entryPoints().testEntry(build.paths().root(), units!![0])
+      entry = new OnionEntryPoints().testEntry(build.paths().root(), units!![0])
     } catch failure: ProjectFailure {
-      return ProjectGlue::testFailure(failure.error().message(), diagnostics)
+      return testFailure(failure.error().message(), diagnostics)
     }
     if result.classes().isEmpty() {
-      return ProjectGlue::testFailure("Internal project error: successful test compilation returned no classes", diagnostics)
+      return testFailure("Internal project error: successful test compilation returned no classes", diagnostics)
     }
     try {
       ProjectGlue::writeClasses(result.classes())
     } catch failure: ProjectFailure {
-      return ProjectGlue::testFailure(failure.error().message(), diagnostics)
+      return testFailure(failure.error().message(), diagnostics)
     }
-    return ProjectGlue::prepared(entry!!.className(), diagnostics)
+    return Result::ok(new PreparedProjectTest(entry!!.className(), diagnostics))
   }
 
   def invoke(build: ProjectBuild, workspace: ProjectTestWorkspace, prepared: PreparedProjectTest): ProgramResult {
     val classPath = new ArrayList[Path]()
     classPath.add(workspace.classes())
     classPath.add(build.paths().classes())
-    classPath.addAll(ProjectGlue::list(build.dependencies().classpath()))
-    return ProjectInOnion::running().runClass(classPath, prepared.className(), new String[0],
-      ProjectGlue::runnerLoader())
+    classPath.addAll(build.dependencies().classpath())
+    return new OnionProjectRunning().runClass(classPath, prepared.className(), new String[0],
+      ProjectCommands::class.getClassLoader())
   }
 
   def cleanup(build: ProjectBuild, source: ProjectSource, workspace: ProjectTestWorkspace): void {
-    ProjectInOnion::files().deleteTree(workspace.root(), build.paths().target())
+    new OnionProjectFiles().deleteTree(workspace.root(), build.paths().target())
   }
 
 private:

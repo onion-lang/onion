@@ -8,6 +8,8 @@ import {
   onion.compiler.parser.Token
 }
 
+record TokenImage(kind: Int, image: String)
+
 /**
  * The formatter behind `onion fmt` and the language server's format-on-save, written in Onion.
  *
@@ -16,7 +18,7 @@ import {
  * documentation gives the reasons; it is how `onion fmt` and the language server reach this
  * class.
  */
-final class OnionSourceFormatting conforms SourceFormatting {
+final class OnionSourceFormatting {
   /** Never a space before these: each binds to what precedes it. */
   static val TIGHT_BEFORE: List[String] = [",", ";", "::", ".", "?.", "?["]
 
@@ -183,19 +185,19 @@ public:
     return out.toString()
   }
 
-  def signature(source: String): java.util.List[Object] {
-    val out: java.util.List[Object] = new ArrayList[Object]()
+  def signature(source: String): List[TokenImage] {
+    val out: List[TokenImage] = new ArrayList[TokenImage]()
     val manager = new OnionLexer(source)
     var token: Token = manager.getNextToken()
     var done = false
     while !done {
       foreach comment in specialsOf(token) {
-        out.add(SourceFormatting::pair(-1, comment.image))
+        out.add(new TokenImage(-1, comment.image))
       }
       if token.kind == JJOnionParserConstants::EOF {
         done = true
       } else {
-        out.add(SourceFormatting::pair(token.kind, token.image))
+        out.add(new TokenImage(token.kind, token.image))
         token = manager.getNextToken()
       }
     }

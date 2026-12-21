@@ -1,5 +1,8 @@
 package onion.tools.project
 
+import ProjectFixtures.*
+import scala.jdk.CollectionConverters.*
+
 import java.io.{ByteArrayOutputStream, PrintStream}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
@@ -34,22 +37,22 @@ class DependencyLockPinningSpec extends AnyFunSuite with Matchers:
     // regression tests would pass for the wrong reason.
     val repository = Seq(Managed.publish().toUri.toString)
 
-    val fromManifest = DependencyResolver.resolve(Seq(Managed.App), repository).toOption.value
+    val fromManifest = resolveDependencies(Seq(Managed.App), repository).toOption.value
     fromManifest.coordinates should contain(LibCoordinate)
 
-    val flattened = DependencyResolver.resolve(
+    val flattened = resolveDependencies(
       Seq(Managed.App, Managed.Mid, Managed.Lib), repository).toOption.value
     flattened.coordinates should contain(NewerLibCoordinate)
 
   test("forcing the locked versions reproduces the manifest's answer"):
     val repository = Seq(Managed.publish().toUri.toString)
-    val fromManifest = DependencyResolver.resolve(Seq(Managed.App), repository).toOption.value
+    val fromManifest = resolveDependencies(Seq(Managed.App), repository).toOption.value
 
-    val pinned = fromManifest.coordinates.map { coordinate =>
+    val pinned = fromManifest.coordinates.asScala.toSeq.map { coordinate =>
       val Array(group, artifact, version) = coordinate.split(":")
       Dependency(group, artifact, version)
     }
-    val forced = DependencyResolver.resolve(
+    val forced = resolveDependencies(
       Seq(Managed.App), repository, None, forced = pinned).toOption.value
 
     forced.coordinates shouldBe fromManifest.coordinates
@@ -57,7 +60,7 @@ class DependencyLockPinningSpec extends AnyFunSuite with Matchers:
   test("a forced version wins over what the graph would otherwise pick"):
     val repository = Seq(Managed.publish().toUri.toString)
 
-    val forced = DependencyResolver.resolve(
+    val forced = resolveDependencies(
       Seq(Managed.App), repository, None, forced = Seq(Managed.NewerLib)).toOption.value
 
     forced.coordinates should contain(NewerLibCoordinate)
@@ -153,12 +156,12 @@ class DependencyLockPinningSpec extends AnyFunSuite with Matchers:
     val b = root.resolve("lib-2.0.0.jar")
     Files.writeString(a, "one", UTF_8)
     Files.writeString(b, "two", UTF_8)
-    val locked = DependencyLock.Locked(
+    val locked = makeLock(
       Seq(s"$Group:app:1.0.0"), Seq.empty, Seq(LibCoordinate),
-      Set(DependencyLock.LockedArtifact(a.getFileName.toString, DependencyLock.sha256(a))))
+      Set(DependencyLock.LockedArtifact(a.getFileName.toString, new OnionBuildRecords().sha256(a))))
 
-    val message = DependencyLock.verify(
-      locked, ResolvedDependencies(Seq(NewerLibCoordinate), Seq(b))).left.toOption.value.message
+    val message = verifyLock(
+      locked, resolvedDependencies(Seq(NewerLibCoordinate), Seq(b))).left.toOption.value.message
 
     message should include(s"$Group:lib  locked 1.0.0  resolved 2.0.0")
     message should include("no file's bytes changed")
@@ -187,7 +190,7 @@ class DependencyLockPinningSpec extends AnyFunSuite with Matchers:
       UTF_8)
     Files.createDirectories(root.resolve("src"))
     touchSource(Fixture(root, null), "1")
-    Fixture(root, ProjectLocator.locate(root).toOption.value)
+    Fixture(root, locateProject(root).toOption.value)
 
   private def touchSource(project: Fixture, tag: String): Unit =
     Files.writeString(
@@ -198,23 +201,23 @@ class DependencyLockPinningSpec extends AnyFunSuite with Matchers:
          |""".stripMargin,
       UTF_8)
 
-  private def countingResolver(calls: AtomicInteger): DependencyResolver.Resolution =
+  private def countingResolver(calls: AtomicInteger): DependencyResolver =
     (dependencies, repositories, _, forced) =>
       calls.incrementAndGet()
-      DependencyResolver.resolve(dependencies, repositories, None, forced)
+      new OnionProjectRunning().resolve(dependencies, repositories, null, forced)
 
   private def build(
     project: Fixture,
-    resolver: DependencyResolver.Resolution = (d, r, _, f) => DependencyResolver.resolve(d, r, None, f)
+    resolver: DependencyResolver = (d, r, _, f) => new OnionProjectRunning().resolve(d, r, null, f)
   ): Invocation =
     val stderr = ByteArrayOutputStream()
     val err = PrintStream(stderr, true, UTF_8)
     val result =
       try
         for
-          manifest <- ProjectManifest.load(project.paths.manifest)
-          layout <- ProjectLayout.discover(project.paths)
-          built <- ProjectBuilder(resolver = resolver).build(project.paths, manifest, layout, err)
+          manifest <- loadManifest(project.paths.manifest)
+          layout <- discoverLayout(project.paths)
+          built <- attempt(makeBuilder(resolver = resolver).build(project.paths, manifest, layout, err))
         yield built
       finally err.close()
     result.left.foreach(error => stderr.writeBytes(error.message.getBytes(UTF_8)))

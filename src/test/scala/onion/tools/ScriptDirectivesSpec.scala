@@ -1,7 +1,7 @@
 package onion.tools
 
 import onion.tools.project.Dependency
-import org.scalatest.EitherValues
+import scala.jdk.CollectionConverters.*
 import org.scalatest.funsuite.AnyFunSuite
 import org.scalatest.matchers.should.Matchers
 
@@ -10,12 +10,15 @@ import org.scalatest.matchers.should.Matchers
  * silently ignored. Messages are English-only tool messages (like `onion.toml`'s), so the
  * substrings asserted here do not depend on the JVM locale.
  */
-class ScriptDirectivesSpec extends AnyFunSuite with Matchers with EitherValues:
+class ScriptDirectivesSpec extends AnyFunSuite with Matchers:
 
   private def parse(text: String) = ScriptDirectives.parse(text)
 
+  private def parseAll(sources: Seq[(String, String)]) =
+    ScriptDirectives.parseAll(sources.map(_._1).asJava, sources.map(_._2).asJava)
+
   test("no directives is an empty set"):
-    parse("IO::println(\"hi\")\n").value shouldBe ScriptDirectives.Directives.empty
+    parse("IO::println(\"hi\")\n").get shouldBe ScriptDirectives.Directives.empty
 
   test("reads quoted and bare dependencies, repositories, and trailing comments"):
     val directives = parse(
@@ -31,28 +34,28 @@ class ScriptDirectivesSpec extends AnyFunSuite with Matchers with EitherValues:
         |//> using repository file:///tmp/repo
         |
         |tool go(): Int { return 0 }
-        |""".stripMargin).value
+        |""".stripMargin).get
 
-    directives.dependencies shouldBe Seq(
+    directives.dependencies.asScala shouldBe Seq(
       Dependency("org.apache.poi", "poi-ooxml", "5.5.1"),
       Dependency("com.example", "bare", "1.0.0"),
       Dependency("a.b", "c", "1"),
       Dependency("d.e", "f", "2")
     )
-    directives.repositories shouldBe Seq("https://example.com/maven", "file:///tmp/repo")
+    directives.repositories.asScala shouldBe Seq("https://example.com/maven", "file:///tmp/repo")
 
   test("the same dependency twice at the same version is one dependency"):
     parse(
       """//> using dep "a:b:1"
         |//> using dep "a:b:1"
-        |""".stripMargin).value.dependencies shouldBe Seq(Dependency("a", "b", "1"))
+        |""".stripMargin).get.dependencies.asScala shouldBe Seq(Dependency("a", "b", "1"))
 
   test("a directive after code is an error that says to move it up"):
     val error = parse(
       """//> using dep "a:b:1"
         |val x: Int = 1
         |  //> using dep "c:d:2"
-        |""".stripMargin).left.value
+        |""".stripMargin).getError
     error.line shouldBe 3
     error.column shouldBe 3
     error.message should include("must come before any code")
@@ -61,53 +64,53 @@ class ScriptDirectivesSpec extends AnyFunSuite with Matchers with EitherValues:
     val error = parse(
       """/* header */ val x: Int = 1
         |//> using dep "a:b:1"
-        |""".stripMargin).left.value
+        |""".stripMargin).getError
     error.line shouldBe 2
     error.message should include("must come before any code")
 
   test("a //> line in the leading block must be a using directive"):
-    val error = parse("//> usin dep \"a:b:1\"\n").left.value
+    val error = parse("//> usin dep \"a:b:1\"\n").getError
     error.line shouldBe 1
     error.message should include("Unknown directive `usin`")
-    parse("//>\n").left.value.message should include("Malformed directive")
-    parse("//> using\n").left.value.message should include("Malformed directive")
+    parse("//>\n").getError.message should include("Malformed directive")
+    parse("//> using\n").getError.message should include("Malformed directive")
 
   test("an unsupported key is named, with what is supported"):
-    val error = parse("//> using scala \"3.3.7\"\n").left.value
+    val error = parse("//> using scala \"3.3.7\"\n").getError
     error.column shouldBe 11
     error.message should include("`using scala`")
     error.message should include("`using dep`")
 
   test("a key needs a value, and a quoted value must be terminated"):
-    parse("//> using dep\n").left.value.message should include("needs at least one value")
-    parse("//> using dep \"a:b:1\n").left.value.message should include("Unterminated string")
+    parse("//> using dep\n").getError.message should include("needs at least one value")
+    parse("//> using dep \"a:b:1\n").getError.message should include("Unterminated string")
 
   test("a coordinate must be group:artifact:version"):
-    val error = parse("//> using dep \"org.example:lib\"\n").left.value
+    val error = parse("//> using dep \"org.example:lib\"\n").getError
     error.line shouldBe 1
     error.column shouldBe 15
     error.message should include("expected \"group:artifact:version\"")
-    parse("//> using dep \"a:b:c:d\"\n").left.value.message should include("Invalid dependency coordinate")
-    parse("//> using dep \"org::lib:1\"\n").left.value.message should include("`::`")
+    parse("//> using dep \"a:b:c:d\"\n").getError.message should include("Invalid dependency coordinate")
+    parse("//> using dep \"org::lib:1\"\n").getError.message should include("`::`")
 
   test("versions must be exact: no ranges, no latest, no +"):
     Seq("[1.0,2.0)", "(,1.0]", "latest.release", "LATEST", "RELEASE", "1.+").foreach { version =>
       withClue(version) {
-        parse(s"//> using dep \"a:b:$version\"\n").left.value.message should include("must be exact")
+        parse(s"//> using dep \"a:b:$version\"\n").getError.message should include("must be exact")
       }
     }
 
   test("a repository must be an absolute http, https or file URL"):
-    parse("//> using repository \"ftp://example.com/maven\"\n").left.value.message should
+    parse("//> using repository \"ftp://example.com/maven\"\n").getError.message should
       include("Invalid repository URL")
-    parse("//> using repository \"relative/path\"\n").left.value.message should
+    parse("//> using repository \"relative/path\"\n").getError.message should
       include("Invalid repository URL")
 
   test("two versions of one module is an error, not a silent pick"):
     val error = parse(
       """//> using dep "a:b:1"
         |//> using dep "a:b:2"
-        |""".stripMargin).left.value
+        |""".stripMargin).getError
     error.line shouldBe 2
     error.message should include("a:b is declared twice")
 
@@ -117,47 +120,47 @@ class ScriptDirectivesSpec extends AnyFunSuite with Matchers with EitherValues:
   // ------------------------------------------------- several sources (onionc a.on b.on)
 
   test("parseAll unions the directives of several files, each module once"):
-    val merged = ScriptDirectives.parseAll(Seq(
+    val merged = parseAll(Seq(
       "a.on" -> "//> using repository \"https://one.example.com/maven\"\n//> using dep \"a:b:1\"\n",
       "b.on" -> "//> using dep \"a:b:1\" \"c:d:2\"\n//> using repository \"https://two.example.com/maven\"\n",
       "c.on" -> "IO::println(\"no directives\")\n"
-    )).value
-    merged.dependencies.map(_.render) shouldBe Seq("a:b:1", "c:d:2")
-    merged.repositories shouldBe Seq("https://one.example.com/maven", "https://two.example.com/maven")
+    )).get
+    merged.dependencies.asScala.map(_.render) shouldBe Seq("a:b:1", "c:d:2")
+    merged.repositories.asScala shouldBe Seq("https://one.example.com/maven", "https://two.example.com/maven")
 
   test("parseAll of one file is parse"):
     val text = "//> using dep \"a:b:1\"\n//> using repository \"https://x.example.com/m\"\n"
-    ScriptDirectives.parseAll(Seq("s.on" -> text)).value shouldBe parse(text).value
+    parseAll(Seq("s.on" -> text)).get shouldBe parse(text).get
 
   test("parseAll rejects two versions of one module across files, naming both"):
-    val error = ScriptDirectives.parseAll(Seq(
+    val error = parseAll(Seq(
       "a.on" -> "//> using dep \"a:b:1\"\n",
       "b.on" -> "// header\n//> using dep \"a:b:2\"\n"
-    )).left.value
+    )).getError
     error should startWith("b.on:2:15: error:")
     error should include("a:b is declared at 1 in a.on and at 2 here")
 
   test("parseAll reports a conflict within one file as parse does"):
-    ScriptDirectives.parseAll(Seq(
+    parseAll(Seq(
       "a.on" -> "//> using dep \"a:b:1\"\n//> using dep \"a:b:2\"\n"
-    )).left.value should (startWith("a.on:2:") and include("a:b is declared twice"))
+    )).getError should (startWith("a.on:2:") and include("a:b is declared twice"))
 
   test("parseAll renders a single file's error against that file"):
-    ScriptDirectives.parseAll(Seq(
+    parseAll(Seq(
       "ok.on" -> "//> using dep \"a:b:1\"\n",
       "bad.on" -> "//> using dep \"a:b:[1,2)\"\n"
-    )).left.value should (startWith("bad.on:1:") and include("must be exact"))
+    )).getError should (startWith("bad.on:1:") and include("must be exact"))
 
   test("a byte order mark before the first directive is skipped"):
-    parse("\uFEFF//> using dep \"a.b:c:1\"\nIO::println(1)\n").value.dependencies shouldBe
+    parse("\uFEFF//> using dep \"a.b:c:1\"\nIO::println(1)\n").get.dependencies.asScala shouldBe
       Seq(Dependency("a.b", "c", "1"))
 
   test("only the word `using` after code is an error, not a longer word"):
-    parse("IO::println(1)\n//> usingx is just a comment\n").value shouldBe ScriptDirectives.Directives.empty
-    parse("IO::println(1)\n  //>\tusing dep \"a.b:c:1\"\n").left.value.line shouldBe 2
+    parse("IO::println(1)\n//> usingx is just a comment\n").get shouldBe ScriptDirectives.Directives.empty
+    parse("IO::println(1)\n  //>\tusing dep \"a.b:c:1\"\n").getError.line shouldBe 2
 
   test("a bad value on an earlier line is reported before a malformed later line"):
-    val error = parse("//> using dep \"a.b:c\"\n//> using nonsense x\n").left.value
+    val error = parse("//> using dep \"a.b:c\"\n//> using nonsense x\n").getError
     error.line shouldBe 1
     error.message should include("Invalid dependency coordinate")
 

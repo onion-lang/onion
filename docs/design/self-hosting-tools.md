@@ -2,26 +2,29 @@
 
 The tools written in Onion, besides the compiler parts in [self-hosting.md](self-hosting.md).
 
-A tool never runs while the compiler is built, so it needs no Scala stand-in: once its Onion
-code has been checked against the Scala code it replaces, the Scala code goes. Scala keeps an
-interface, loads the Onion class by name, and fails clearly if the class is missing.
+The tools use the [two bootstrap source sets](self-hosting-bootstrap.md).
+The launchers and tests can call the compiled Onion classes directly.
 
 ## `oniondoc`: the documentation generator
 
-`src/main/onion-late/onion/tools/doc/OnionDocGeneration.on` does all of `oniondoc`'s work:
+`src/main/onion-late/onion/tools/doc/OnionDocGeneration.on` parses doc comments
+into summaries, descriptions and tags. It builds a model of the file's types, members,
+signatures and comments, then renders Markdown, `index.html` and one page per type.
 
-- reads a doc comment into its summary, body and tags;
-- builds the model of a file: its types, members, signatures and the comment of each;
-- renders markdown;
-- writes `index.html` and the page of each type.
-
-Scala reaches it through the `DocGeneration` interface. Scala keeps the command line
-(`OnionDoc`), the model's case classes and the file writing.
+`OnionDoc.on` contains the CLI, records for files, types, members and comments, and
+`HtmlWriter`, which writes the rendered pages to the output directory.
 
 | Check | Result |
 |---|---|
 | Model and pages of every `.on` file in the repository, against the Scala code (#3693) | identical |
 | The `oniondoc` specs (`OnionDocSpec`, `MarkdownSpec`, `DocCommentSpec`, `ProjectDocSpec`) | pass |
+
+## Formatting
+
+`format/FormatCommand.on` contains `onion fmt` and the `OnionFormatter` API used by
+the language server. `OnionSourceFormatting.on` computes whitespace changes and the
+token and comment signatures used to verify every edit. `onion migrate` shares the
+directory walk through `FormatCommand.expand`.
 
 ## The language server
 
@@ -35,8 +38,7 @@ The whole language server is written in Onion, in `src/main/onion-late/onion/too
 | `LspSymbols.on` | the symbol table, the semantic token legend, code regions |
 | `LspClasspaths.on` | the classpath of a project document (`onion.toml`) and of a script (`//> using dep`), resolved in the background |
 
-The only Scala left for it is `CompilerConfig.forEditor`, which builds the editor's compiler
-settings. The `onion-lsp` launcher still starts `onion.tools.lsp.OnionLanguageServer`.
+`CompilerConfig.forEditor` builds the editor's compiler settings. The `onion-lsp` launcher still starts `onion.tools.lsp.OnionLanguageServer`.
 
 The compiler shares `org.eclipse.lsp4j.` between its own classes and the program it compiles,
 as it does ASM, so an LSP4J type named on both sides is one type.

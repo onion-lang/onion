@@ -1,0 +1,8 @@
+module onion.`internal`
+
+/**
+ * Marks a trailing parameter of a Java method as a type-class dictionary: the compiler fills
+ * it, as it does for the hidden parameter of an Onion `[T: C]` method (RFC #2760). A reflective
+ * caller does not see it.
+ */
+annotation Dictionary() on PARAMETER retention CLASS

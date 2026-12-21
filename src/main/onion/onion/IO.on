@@ -1,0 +1,281 @@
+module onion
+
+import {
+  java.io.BufferedReader
+  java.io.FilterReader
+  java.io.IOException
+  java.io.InputStream
+  java.io.InputStreamReader
+  java.io.Reader
+  java.io.UncheckedIOException
+  java.nio.charset.Charset
+  java.nio.charset.StandardCharsets
+  java.util.ArrayList
+  java.util.Arrays
+  java.util.List
+}
+
+/**
+ * Console input and output: standard input, standard output and standard error.
+ *
+ * Usage:
+ *   IO::println("Hello")
+ *   val name = IO::input("name? ")
+ *   IO::eachLine { line -> IO::println(line) }
+ */
+class IO {
+  static var stdinSource: InputStream? = null
+  static var stdinReader: BufferedReader? = null
+
+  // Re-wraps System.in when it has been swapped out (e.g. System.setIn in a test
+  // or an embedding host) since the last read, instead of latching onto whatever
+  // System.in was the first time this class happened to load.
+  static synchronized def stdin(): BufferedReader {
+    val current = System::`in`
+    val known = stdinReader
+    if known != null && stdinSource === current { return known }
+    val reader = new BufferedReader(new BomSkippingReader(new InputStreamReader(current, stdinCharset())))
+    stdinSource = current
+    stdinReader = reader
+    return reader
+  }
+
+  /** Drops a leading U+FEFF (a UTF-8 byte order mark), as the file readers do. */
+  internal final class BomSkippingReader(source: Reader) extends FilterReader(source) {
+    var first: Boolean = true
+
+  public:
+    override def read(): Int throws IOException {
+      val c = `in`.read()
+      if first {
+        first = false
+        if c == 0xFEFF { return `in`.read() }
+      }
+      return c
+    }
+
+    override def read(buf: Char[], off: Int, len: Int): Int throws IOException {
+      if len == 0 { return 0 }
+      val n = `in`.read(buf, off, len)
+      if !first || n <= 0 { return n }
+      first = false
+      if buf[off] != '\uFEFF' { return n }
+      System::arraycopy(buf, off + 1, buf, off, n - 1)
+      // The mark was the whole chunk: 0 would mean "nothing yet", so read on.
+      if n == 1 { return read(buf, off, len) }
+      return n - 1
+    }
+  }
+
+  /** An array prints the way a List does (`[a, b, c]`), not as `[Ljava.lang.String;@1b6d3586`. */
+  static def render(o: Object?): Object? {
+    if o == null || !o.getClass().isArray() { return o }
+    return select o {
+      case a is Object[]: Arrays::deepToString(a)
+      case a is Int[]: Arrays::toString(a)
+      case a is Long[]: Arrays::toString(a)
+      case a is Double[]: Arrays::toString(a)
+      case a is Boolean[]: Arrays::toString(a)
+      case a is Char[]: Arrays::toString(a)
+      case a is Byte[]: Arrays::toString(a)
+      case a is Short[]: Arrays::toString(a)
+      case a is Float[]: Arrays::toString(a)
+      else: o
+    }
+  }
+
+  /** The next line without surrounding blanks, for the typed readers. */
+  static def requiredLine(): String {
+    val line: String? = readLine()
+    if line == null { throw new UncheckedIOException(new IOException("End of input")) }
+    return line
+  }
+
+  /** Prompts, then converts the next line; null at the end of input or when it does not convert. */
+  static def tryRead[T extends Object](prompt: String?, convert: String -> T): T? {
+    System::out.print(prompt)
+    try {
+      val line: String? = stdin().readLine()
+      if line == null { return null }
+      return convert(line.trim())
+    } catch e: IOException {
+      return null
+    } catch e: NumberFormatException {
+      return null
+    }
+  }
+
+  /**
+   * The system property naming the charset standard input is decoded with. Onion's
+   * launchers set it (see `onion.tools.ConsoleEncoding`): UTF-8 for a pipe or a file,
+   * the console's code page for a Windows console. A value given with `-D` wins.
+   */
+  internal static val STDIN_ENCODING_PROPERTY: String = "onion.stdin.encoding"
+
+  /**
+   * The charset standard input is decoded with: `STDIN_ENCODING_PROPERTY` when it
+   * names a supported charset, UTF-8 otherwise. UTF-8 is what JDK 18+ already used (JEP 400);
+   * on JDK 17 the platform charset (MS932 under a Japanese Windows locale) would otherwise
+   * garble UTF-8 piped in.
+   */
+  internal static def stdinCharset(): Charset {
+    val name: String? = System::getProperty(STDIN_ENCODING_PROPERTY)
+    if name != null && !name.isBlank() {
+      try {
+        return Charset::forName(name.trim())
+      } catch unsupported: IllegalArgumentException {
+        // fall back to UTF-8 below
+      }
+    }
+    return StandardCharsets::UTF_8
+  }
+
+public:
+  def this { }
+
+  static def print(o: Object?): void { System::out.print(render(o)) }
+
+  static def println(o: Object?): void { System::out.println(render(o)) }
+
+  /** The next line of standard input, or null at its end. */
+  static def readLine(): String {
+    try {
+      return stdin().readLine()
+    } catch e: IOException {
+      throw new UncheckedIOException(e)
+    }
+  }
+
+  static def readln(): String = readLine()
+
+  static def readln(prompt: String?): String = input(prompt)
+
+  /** Prints the prompt, then reads a line; null at the end of input. */
+  static def input(prompt: String?): String {
+    System::out.print(prompt)
+    return readLine()
+  }
+
+  /** Everything left on standard input. */
+  static def readAll(): String throws IOException {
+    // Through the same reader as readLine, so input it has already buffered is not lost.
+    val reader = stdin()
+    val sb = new StringBuilder()
+    val buffer = new Char[8192]
+    var n = reader.read(buffer)
+    while n != -1 {
+      sb.append(buffer, 0, n)
+      n = reader.read(buffer)
+    }
+    return sb.toString()
+  }
+
+  // ========== Formatted output ==========
+
+  static def printf(format: String, args: Object? ...): void { System::out.printf(format, args) }
+
+  static def format(format: String, args: Object? ...): String = String::format(format, args)
+
+  // ========== Error output (stderr) ==========
+
+  static def eprint(o: Object?): void { System::err.print(o) }
+
+  static def eprintln(o: Object?): void { System::err.println(o) }
+
+  static def eprintf(format: String, args: Object? ...): void { System::err.printf(format, args) }
+
+  // ========== Typed input ==========
+
+  static def readInt(): Int = JInteger::parseInt(requiredLine().trim())
+
+  static def readInt(prompt: String?): Int {
+    System::out.print(prompt)
+    return readInt()
+  }
+
+  static def readLong(): Long = JLong::parseLong(requiredLine().trim())
+
+  static def readLong(prompt: String?): Long {
+    System::out.print(prompt)
+    return readLong()
+  }
+
+  static def readDouble(): Double = JDouble::parseDouble(requiredLine().trim())
+
+  static def readDouble(prompt: String?): Double {
+    System::out.print(prompt)
+    return readDouble()
+  }
+
+  /** Reads `true`/`yes`/`1` or `false`/`no`/`0`, in any case. */
+  static def readBoolean(): Boolean {
+    val line = requiredLine()
+    select line.trim().toLowerCase() {
+      case "true", "yes", "1": return true
+      case "false", "no", "0": return false
+      else: throw new IllegalArgumentException("Invalid boolean value: " + line)
+    }
+  }
+
+  static def readBoolean(prompt: String?): Boolean {
+    System::out.print(prompt)
+    return readBoolean()
+  }
+
+  // ========== Safe input: null on error, no exceptions ==========
+
+  static def tryReadInt(prompt: String?): JInteger = tryRead(prompt, (s: String) -> JInteger::valueOf(s)) as JInteger
+
+  static def tryReadDouble(prompt: String?): JDouble = tryRead(prompt, (s: String) -> JDouble::valueOf(s)) as JDouble
+
+  static def tryReadLong(prompt: String?): JLong = tryRead(prompt, (s: String) -> JLong::valueOf(s)) as JLong
+
+  // ========== Line-oriented input ==========
+
+  /** Reads all remaining lines from standard input into a list. */
+  static def readLines(): List[String] {
+    val lines: List[String] = new ArrayList[String]()
+    eachLine((line: String) -> lines.add(line))
+    return lines
+  }
+
+  /** Applies `action` to each remaining line of standard input, in order. */
+  static def eachLine(action: String -> ?): void {
+    try {
+      var line: String? = stdin().readLine()
+      while line != null {
+        action.call(line)
+        line = stdin().readLine()
+      }
+    } catch e: IOException {
+      throw new UncheckedIOException(e)
+    }
+  }
+
+  // ========== Line-oriented output ==========
+
+  /** Prints each element of `items` on its own line. */
+  static def printLines(items: Iterable[?]?): void {
+    if items == null { return }
+    foreach item in items { System::out.println(item as Object?) }
+  }
+
+  /** Prints each argument on its own line. */
+  static def printAll(items: Object? ...): void {
+    if items == null { return }
+    foreach item in items { System::out.println(item) }
+  }
+
+  /** Flushes standard output. */
+  static def flush(): void { System::out.flush() }
+
+  // ========== Utilities ==========
+
+  static def newline(): void { System::out.println() }
+
+  /** Clears the screen and moves the cursor to the top left (ANSI escape codes). */
+  static def clear(): void {
+    System::out.print("\u001b[H\u001b[2J")
+    System::out.flush()
+  }
+}

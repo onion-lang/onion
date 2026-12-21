@@ -1,0 +1,525 @@
+module onion
+
+import {
+  java.util.ArrayList
+  java.util.Collections
+  java.util.IdentityHashMap
+  java.util.LinkedHashMap
+  java.util.List
+  java.util.Map
+  java.util.Set
+}
+
+/**
+ * A shape over a structured document whose components are looked up by name.
+ *
+ * This is the JSON/YAML side of `Shapes`. It differs from the regex form in what
+ * printing means: a regex renders by dropping values into the gaps between literals, while
+ * a document renders by pairing each component's name with its value. So the value side is
+ * supplied as an explode function rather than a finished string, and the format turns the
+ * resulting map into text.
+ *
+ * Each component carries a tag naming what it reads:
+ *
+ * - a scalar kind: `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`
+ * - `Nested`: an object read by another document shape, supplied through the `nested` list
+ * - `List[K]`: an array whose elements are all of kind `K` (a scalar kind or `Nested`)
+ * - any of the above followed by `?`: the key may be absent or `null`, and the component
+ *   is then `null`
+ *
+ * A defect inside a structure carries the whole path to it, e.g. `actions[2]` or
+ * `owner.name`, and a bad element never hides its siblings: every element of every
+ * array is read, and every defect is reported.
+ */
+internal final class MappedShape[T] conforms Shape[T] {
+  internal static val JSON: Codec = new JsonCodec()
+  internal static val YAML: Codec = new YamlCodec()
+
+  val codec: Codec
+  val names: List[String]
+  val kinds: List[Kind]
+  val build: List[Object] -> T
+  val explode: (T -> List[Object])?
+  /** Resolved nested shapes, by component index; each resolved once, on first use. */
+  val resolved: Object[]
+  /** Per-component JSON Schema descriptions, attached by `describe`; empty by default. */
+  val descriptions: Map[String, String]
+
+  internal def this(codec: Codec, names: List[String], tags: List[String],
+                    build: List[Object] -> T, explode: (T -> List[Object])?): this(codec, names, tags, null, build, explode) { }
+
+  internal def this(codec: Codec, names: List[String], tags: List[String], nested: List[Object]?,
+                    build: List[Object] -> T, explode: (T -> List[Object])?) {
+    val ks: List[Kind] = new ArrayList[Kind](tags.size())
+    for var i = 0; i < tags.size(); i++ {
+      val n: Object? = if nested != null && i < nested.size() { nested[i] } else { null }
+      ks.add(new Kind(tags[i], n as (() -> Object)?))
+    }
+    this.codec = codec
+    this.names = List::copyOf(names)
+    this.kinds = Collections::unmodifiableList(ks)
+    this.build = build
+    this.explode = explode
+    this.resolved = new Object[tags.size()]
+    this.descriptions = Collections::emptyMap()
+  }
+
+  /** Copies `base`, replacing only its component descriptions. */
+  def this(base: MappedShape[T], descriptions: Map[String, String]) {
+    this.codec = base.codec
+    this.names = base.names
+    this.kinds = base.kinds
+    this.build = base.build
+    this.explode = base.explode
+    this.resolved = base.resolved
+    this.descriptions = descriptions
+  }
+
+  /** A successful read of a nullable component that is not there. */
+  internal static def absent(): Outcome[Object] {
+    val none: Object? = null
+    return Outcome::ok(none as Object)
+  }
+
+public:
+  def parse(text: String, origin: Origin): Outcome[T] {
+    val positions = new IdentityHashMap[Object, Map[Object, JInteger]]()
+    var doc: Object? = null
+    try {
+      doc = codec.read(text, positions)
+    } catch e: Exception {
+      // The parser knows where it gave up; say so.
+      val at = positionOf(text, codec.offsetOf(e), origin)
+      return Outcome::bad(Defect::at(at, "", "valid " + codec.name(), messageOf(e)))
+    }
+    if doc == null && text.isBlank() {
+      return Outcome::bad(Defect::at(origin, "", "valid " + codec.name(), "nothing"))
+    }
+    if !(doc is Map) {
+      // An array, scalar or null where the record's object belongs: one defect saying
+      // so, as a nested record reports it, rather than every component "absent".
+      return Outcome::bad(Defect::at(origin, "", "object", found(doc)))
+    }
+    return readFields(doc as Object, new Where(text, origin, positions), "")
+  }
+
+  def canPrint(): Boolean = explode != null
+
+  /**
+   * A value whose document the format refuses to write (a NaN or an infinity in a YAML or
+   * JSON shape) is not printable: `printable` must be false whenever `print` would throw.
+   */
+  override def printable(value: T): Boolean {
+    if explode == null { return true }
+    try {
+      print(value)
+      return true
+    } catch e: IllegalArgumentException {
+      return false
+    }
+  }
+
+  def print(value: T): String = codec.write(toTree(value))
+
+  def describe(): String = codec.name()
+
+  override def hasJsonSchema(): Boolean = codec.name() == "JSON"
+
+  override def jsonSchema(): String {
+    if !hasJsonSchema() {
+      throw new UnsupportedOperationException("shape " + describe() + " is not a JSON shape, so it has no JSON Schema")
+    }
+    val defs = new SchemaDefs()
+    val visiting: Set[Object] = Collections::newSetFromMap(new IdentityHashMap[Object, JBoolean]())
+    val schema = schemaTree(visiting, defs)
+    if defs.schemas.isEmpty() { return Json::stringify(schema) }
+    val whole: Map[String, Object] = new LinkedHashMap[String, Object](schema)
+    whole["$defs"] = defs.schemas
+    return Json::stringify(whole)
+  }
+
+  override def describe(component: String, text: String): Shape[T] {
+    if !hasJsonSchema() {
+      throw new UnsupportedOperationException(
+        "shape " + describe() + " has no JSON Schema, so its components cannot be described")
+    }
+    if !names.contains(component) {
+      throw new IllegalArgumentException("no component named " + component + " in " + describe())
+    }
+    val updated: Map[String, String] = new LinkedHashMap[String, String](descriptions)
+    updated[component] = text
+    return new MappedShape[T](this, updated)
+  }
+
+  // ------------------------------------------------------------- reading
+
+  /**
+   * Reads every component out of an already-parsed document, prefixing each defect's
+   * path with `path` (empty at the top level).
+   */
+  internal def readFields(doc: Object, place: Where, path: String): Outcome[T] {
+    val parts: List[Object] = new ArrayList[Object](kinds.size())
+    val problems: List[Defect] = new ArrayList[Defect]()
+    for var i = 0; i < kinds.size(); i++ {
+      val name = names[i]
+      val at = if path.isEmpty() { name } else { path + "." + name }
+      val read = readComponent(i, kinds[i], Json::get(doc, name), place, place.of(doc, name), at)
+      if read.isOk() { parts.add(read.get()) } else { problems.addAll(read.defects()) }
+    }
+    if !problems.isEmpty() { return Outcome::bad(problems) }
+    return Outcome::ok(build.call(parts))
+  }
+
+  /** The document a value prints as, before the format renders it to text. */
+  internal def toTree(value: T): Map[String, Object] {
+    val split = explode
+    if split == null { throw new UnsupportedOperationException("shape " + describe() + " cannot print") }
+    val parts = split.call(value)
+    val fields: Map[String, Object] = new LinkedHashMap[String, Object]()
+    for var i = 0; i < names.size() && i < parts.size(); i++ {
+      fields[names[i]] = writeComponent(i, kinds[i], parts[i]) as Object
+    }
+    return fields
+  }
+
+  /**
+   * `{"type": "object", "properties": ..., "required": [...], "additionalProperties": false}`.
+   *
+   * `visiting` holds the build function's class of every record on the current path. A
+   * record that contains itself, directly or through another, has no finite inline
+   * schema, but it still has a finite one: the first encounter builds it as usual, and
+   * any later encounter while it is still on the path (a genuine cycle, not just a
+   * repeated sibling) refers to it by name under `$defs` instead of recursing forever.
+   * Once a type has been referenced that way, its own finished schema is also published
+   * into `$defs` under that name, alongside its natural inline occurrence.
+   */
+  internal def schemaTree(visiting: Set[Object], defs: SchemaDefs): Map[String, Object] {
+    val key: Object = build.getClass()
+    if !visiting.add(key) {
+      val ref: Map[String, Object] = new LinkedHashMap[String, Object]()
+      ref["$ref"] = "#/$defs/" + defs.nameFor(key)
+      return ref
+    }
+    try {
+      val props: Map[String, Object] = new LinkedHashMap[String, Object]()
+      val required: List[Object] = new ArrayList[Object]()
+      for var i = 0; i < kinds.size(); i++ {
+        props[names[i]] = componentSchema(i, kinds[i], visiting, defs)
+        if !kinds[i].nullable { required.add(names[i]) }
+      }
+      val schema: Map[String, Object] = new LinkedHashMap[String, Object]()
+      schema["type"] = "object"
+      schema["properties"] = props
+      schema["required"] = required
+      schema["additionalProperties"] = false
+      val name = defs.names[key]
+      if name != null { defs.schemas[name] = schema }
+      return schema
+    } finally {
+      visiting.remove(key)
+    }
+  }
+
+private:
+  def readComponent(index: Int, kind: Kind, raw: Object?, place: Where, origin: Origin,
+                    path: String): Outcome[Object] {
+    if raw == null {
+      // A missing key must not construct a record with a null non-nullable field, which
+      // is worse than an error (issue #352). A nullable component is the one place
+      // absence is a value.
+      if kind.nullable { return absent() }
+      return Outcome::bad(Defect::at(origin, path, kind.expected(), "absent"))
+    }
+    if !kind.list { return readElement(index, kind, raw, place, origin, path) }
+    if !(raw is List) { return Outcome::bad(Defect::at(origin, path, kind.expected(), found(raw))) }
+    val items = raw as List[Object?]
+    val values: List[Object] = new ArrayList[Object](items.size())
+    val problems: List[Defect] = new ArrayList[Defect]()
+    for var j = 0; j < items.size(); j++ {
+      val at = path + "[" + j + "]"
+      val item = items[j]
+      val itemOrigin = place.of(items, j)
+      if item == null {
+        problems.add(Defect::at(itemOrigin, at, kind.elementExpected(), "null"))
+        continue
+      }
+      // Keep reading after a bad element: one bad element must not hide the others.
+      val read = readElement(index, kind, item, place, itemOrigin, at)
+      if read.isOk() { values.add(read.get()) } else { problems.addAll(read.defects()) }
+    }
+    if !problems.isEmpty() { return Outcome::bad(problems) }
+    return Outcome::ok(values as Object)
+  }
+
+  def readElement(index: Int, kind: Kind, raw: Object, place: Where, origin: Origin,
+                  path: String): Outcome[Object] {
+    val scalar = kind.scalar
+    if scalar != null { return Scalars::coerce(scalar, raw, origin, path) }
+    if !(raw is Map) { return Outcome::bad(Defect::at(origin, path, "object", found(raw))) }
+    val inner = nestedShape(index)
+    if inner is MappedShape { return (inner as MappedShape[Object]).readFields(raw, place, path) }
+    // Not a document shape we can walk into: hand it the subtree as text, and move its
+    // defects under this component's path.
+    val read = inner.parse(Json::stringify(raw), origin)
+    if read.isOk() { return read }
+    val moved: List[Defect] = new ArrayList[Defect]()
+    foreach d in read.defects() {
+      moved.add(new Defect(d.origin(), under(path, d.path()), d.expected(), d.actual()))
+    }
+    return Outcome::bad(moved)
+  }
+
+  static def under(path: String, inner: String?): String =
+    if inner == null || inner.isEmpty() { path } else { path + "." + inner }
+
+  def nestedShape(index: Int): Shape[Object] {
+    val known = resolved[index]
+    if known != null { return known as Shape[Object] }
+    val supplier = kinds[index].nested!!
+    val made: Object? = supplier.call()
+    if !(made is Shape) {
+      throw new IllegalStateException("component " + names[index] + " has no nested shape (got " + made + ")")
+    }
+    resolved[index] = made as Object
+    return made as Shape[Object]
+  }
+
+  // ------------------------------------------------------------- printing
+
+  def writeComponent(index: Int, kind: Kind, v: Object?): Object? {
+    if v == null { return null }
+    if !kind.list { return writeElement(index, kind, v) }
+    val out: List[Object?] = new ArrayList[Object?]()
+    foreach item in v as List[Object?] { out.add(writeElement(index, kind, item)) }
+    return out
+  }
+
+  def writeElement(index: Int, kind: Kind, v: Object?): Object? {
+    if v == null || !kind.isNested() { return v }
+    val inner = nestedShape(index)
+    if inner is MappedShape { return (inner as MappedShape[Object]).toTree(v) }
+    return Json::parseOrNull(inner.print(v))
+  }
+
+  // ------------------------------------------------------------- JSON Schema
+
+  def componentSchema(index: Int, kind: Kind, visiting: Set[Object], defs: SchemaDefs): Map[String, Object] {
+    val element = elementSchema(index, kind, visiting, defs)
+    var schema = element
+    if kind.list {
+      schema = new LinkedHashMap[String, Object]()
+      schema["type"] = "array"
+      schema["items"] = element
+    }
+    if kind.nullable {
+      if kind.isNested() && !kind.list {
+        // An object schema carries properties/required alongside its type; widening
+        // the type to ["object", "null"] would leave them describing a null. anyOf
+        // keeps the object schema whole.
+        val nullSchema: Map[String, Object] = new LinkedHashMap[String, Object]()
+        nullSchema["type"] = "null"
+        val either: Map[String, Object] = new LinkedHashMap[String, Object]()
+        val choices: List[Object] = [schema, nullSchema]
+        either["anyOf"] = choices
+        schema = either
+      } else {
+        val types: List[Object] = [schema["type"], "null"]
+        schema["type"] = types
+      }
+    }
+    val description = descriptions[names[index]]
+    if description == null { return schema }
+    val described: Map[String, Object] = new LinkedHashMap[String, Object](schema)
+    described["description"] = description
+    return described
+  }
+
+  def elementSchema(index: Int, kind: Kind, visiting: Set[Object], defs: SchemaDefs): Map[String, Object] {
+    val scalar = kind.scalar
+    if scalar != null {
+      val schema: Map[String, Object] = new LinkedHashMap[String, Object]()
+      schema["type"] = schemaTypeOf(scalar)
+      return schema
+    }
+    val inner = nestedShape(index)
+    if inner is MappedShape { return (inner as MappedShape[Object]).schemaTree(visiting, defs) }
+    if inner.hasJsonSchema() {
+      val parsed = Json::parseOrNull(inner.jsonSchema())
+      if parsed is Map { return new LinkedHashMap[String, Object](parsed as Map[String, Object]) }
+    }
+    throw new UnsupportedOperationException(
+      "component " + names[index] + " is read by " + inner.describe() + ", which has no JSON Schema")
+  }
+
+  static def schemaTypeOf(scalar: String): String {
+    select scalar {
+    case "Int", "Long", "Short", "Byte": return "integer"
+    case "Double", "Float": return "number"
+    case "Boolean": return "boolean"
+    else: return "string"
+    }
+  }
+
+  // ------------------------------------------------------------- helpers
+
+  /** What was found, for a defect's `actual`: the value's shape, not a dump of it. */
+  static def found(value: Object?): String {
+    if value is String { return "\"" + value + "\"" }
+    if value is Map { return "an object" }
+    if value is List { return "an array" }
+    return String::valueOf(value as Object)
+  }
+
+  /** Turns a character offset into a line and column, so a failure points somewhere. */
+  static def positionOf(text: String?, offset: Int, origin: Origin?): Origin {
+    if offset < 0 || text == null { return origin as Origin }
+    var line = 1
+    var column = 1
+    for var i = 0; i < offset && i < text.length(); i++ {
+      if text.charAt(i) == '\n' {
+        line++
+        column = 1
+      } else {
+        column++
+      }
+    }
+    return Origin::at(if origin == null { "<input>" } else { origin.source() }, line, column)
+  }
+
+  static def messageOf(e: Exception): String {
+    val m = e.getMessage()
+    return if m == null || m.isEmpty() { e.getClass().getSimpleName() } else { m }
+  }
+
+  /** How a format reads text into a map and writes a map back out. */
+  internal interface Codec {
+    /** Parses to a map, or throws with a character offset in the text. */
+    def read(text: String): Object throws Exception
+
+    /**
+     * Parses like `read(text)`; a format that tracks positions also fills `positions`
+     * (container, by identity, to key-or-index to character offset).
+     */
+    def read(text: String, positions: IdentityHashMap[Object, Map[Object, JInteger]]): Object throws Exception = read(text)
+
+    def write(fields: Map[String, Object]): String
+
+    /** A character offset from a parse failure, or -1 when the format does not report one. */
+    def offsetOf(e: Exception): Int
+
+    def name(): String
+  }
+
+  internal final class JsonCodec conforms Codec {
+  public:
+    def this { }
+
+    def read(text: String): Object throws Exception = Json::parse(text)
+
+    override def read(text: String, positions: IdentityHashMap[Object, Map[Object, JInteger]]): Object throws Exception =
+      Json::parse(text, positions)
+
+    def write(fields: Map[String, Object]): String = Json::stringify(fields)
+
+    def offsetOf(e: Exception): Int {
+      if e is Json.JsonParseException { return e.getPosition() }
+      return -1
+    }
+
+    def name(): String = "JSON"
+  }
+
+  internal final class YamlCodec conforms Codec {
+  public:
+    def this { }
+
+    def read(text: String): Object throws Exception = Yaml::parse(text)
+
+    def write(fields: Map[String, Object]): String = Yaml::stringify(fields)
+
+    // Yaml reports a line rather than an offset. MappedShape only understands offsets,
+    // so let it fall back to the caller's origin instead of guessing.
+    def offsetOf(e: Exception): Int = -1
+
+    def name(): String = "YAML"
+  }
+
+  /** One component: what it reads, parsed once out of its tag. */
+  internal final class Kind {
+    internal val scalar: String?              // scalar tag, or null for Nested
+    internal val list: Boolean
+    internal val nullable: Boolean
+    internal val nested: (() -> Object)?      // for Nested, the (lazy) shape of the element
+
+    internal def this(tag: String, nested: (() -> Object)?) {
+      this.nullable = tag.endsWith("?")
+      var t = if tag.endsWith("?") { tag.substring(0, tag.length() - 1) } else { tag }
+      this.list = t.startsWith("List[") && t.endsWith("]")
+      if t.startsWith("List[") && t.endsWith("]") { t = t.substring(5, t.length() - 1) }
+      if t == "Nested" && nested == null {
+        throw new IllegalArgumentException("component tag " + tag + " needs a nested shape")
+      }
+      this.scalar = if t == "Nested" { null } else { t }
+      this.nested = nested
+    }
+
+    internal def isNested(): Boolean = scalar == null
+
+    /** What one element must be, for a defect's `expected`. */
+    internal def elementExpected(): String = scalar ?: "object"
+
+    /** What the whole component must be, for a defect's `expected`. */
+    internal def expected(): String = if list { "List[" + elementExpected() + "]" } else { elementExpected() }
+  }
+
+  /**
+   * Where a parsed value sits in its text, so a defect can name the field's own line. With
+   * no position table (a format that keeps none) every value is attributed to the origin
+   * the caller gave.
+   */
+  internal final class Where {
+    val text: String
+    val origin: Origin
+    val positions: IdentityHashMap[Object, Map[Object, JInteger]]
+
+    internal def this(text: String, origin: Origin, positions: IdentityHashMap[Object, Map[Object, JInteger]]) {
+      this.text = text
+      this.origin = origin
+      this.positions = positions
+    }
+
+    /** The origin of `container[key]`, or the caller's origin when it is unknown. */
+    internal def of(container: Object, key: Object): Origin {
+      val at = positions.get(container)
+      if at == null { return origin }
+      val offset = at.get(key)
+      if offset == null { return origin }
+      return lineOf(offset as Int)
+    }
+
+    /** The line a character offset falls on, as ConfigShape names an entry's line. */
+    def lineOf(offset: Int): Origin {
+      var line = 1
+      for var i = 0; i < offset && i < text.length(); i++ {
+        if text.charAt(i) == '\n' { line++ }
+      }
+      return Origin::atLine(if origin == null { "<input>" } else { origin.source() }, line)
+    }
+  }
+
+  /** The record schemas a recursive shape's `$ref`s point at, assigned on first cycle. */
+  internal final class SchemaDefs {
+    internal val schemas: Map[String, Object] = new LinkedHashMap[String, Object]()
+    internal val names: Map[Object, String] = new IdentityHashMap[Object, String]()
+
+    internal def this { }
+
+    internal def nameFor(key: Object): String {
+      val known = names[key]
+      if known != null { return known }
+      val name = "Def" + (names.size() + 1)
+      names[key] = name
+      return name
+    }
+  }
+}

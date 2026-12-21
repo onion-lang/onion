@@ -1,0 +1,54 @@
+module onion
+
+/**
+ * One thing that was wrong with external data. It says where in the text (`origin`), where in the
+ * value (`path`), and what was expected against what was found.
+ *
+ * `origin` may be null: not every failure has a position to point at. A missing key is a defect of
+ * the document, not of any particular character in it. The accessor's type is not `Origin?`, so
+ * check `hasOrigin()` first.
+ *
+ * @param origin   where in the text, or null when there is no position
+ * @param path     where in the value, e.g. `"status"` or `"items[3].price"`
+ * @param expected what the shape required, e.g. `"Int"`
+ * @param actual   what was there instead, e.g. `"abc"` or `"absent"`
+ */
+record Defect(origin: Origin, path: String, expected: String, actual: String) {
+public:
+  /** A defect with no position: a missing key, a failed whole-document check. */
+  static def of(path: String, expected: String, actual: String): Defect = at(null, path, expected, actual)
+
+  /** A defect at a known position in the text. */
+  static def at(origin: Origin?, path: String, expected: String, actual: String): Defect =
+    new Defect(origin as Origin, path, expected, actual)
+
+  /** Whether this defect knows where in the text it happened. */
+  def hasOrigin(): Boolean = origin != null
+
+  /**
+   * The same defect moved to `line` of an enclosing text. A defect with no origin stays
+   * without one: inventing a position would be worse than having none.
+   */
+  def onLine(line: Int): Defect {
+    return if origin == null { this } else { new Defect(origin.onLine(line), path, expected, actual) }
+  }
+
+  /** The same defect with `prefix` prepended to its path, for nesting. */
+  def under(prefix: String?): Defect {
+    if prefix == null || prefix.isEmpty() { return this }
+    val nested = if path == null || path.isEmpty() { prefix } else { prefix + "." + path }
+    return new Defect(origin, nested, expected, actual)
+  }
+
+  /**
+   * `file:line: path: expected X, found Y`: position first, as compilers and editors print a
+   * diagnostic. The position is omitted when there is none.
+   */
+  def describe(): String {
+    val where = if path == null || path.isEmpty() { "" } else { path + ": " }
+    val body = where + "expected " + expected + ", found " + actual
+    return if origin == null { body } else { origin.describe() + ": " + body }
+  }
+
+  override def toString(): String = describe()
+}

@@ -1,4 +1,0 @@
-// Use the documentation tool in the running JDK, even when PATH only has java and javac.
-val tool = javax.tools.ToolProvider::getSystemDocumentationTool()
-if tool == null { throw new IllegalStateException("Building Maven artifacts requires a JDK with javadoc") }
-System::exit(tool.run(null, System::out, System::err, args))

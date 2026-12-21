@@ -1,0 +1,598 @@
+module onion
+
+import {
+  java.util.ArrayList
+  java.util.LinkedHashMap
+  java.util.List
+  java.util.Map
+}
+
+/**
+ * Lightweight YAML serializer and parser for Onion programs.
+ * No external dependencies - completely self-contained.
+ *
+ * Scope: a flat block mapping, or a top-level block sequence of flat mappings
+ * (no nested maps/sequences within an element, no anchors, no tags, no flow collections).
+ * A construct outside that scope raises an error rather than silently losing data:
+ * `stringify` throws `IllegalArgumentException` on a nested Map/List value, and `parse`
+ * throws `YamlParseException` on
+ * - a nested mapping (a line indented deeper than its siblings, also inside a sequence element)
+ * - a flow collection (`[...]`/`{...}`) as a value or a whole line
+ * - an anchor/alias (`&name`/`*name`) value
+ * - a tag (`!!str`/`!name`) value
+ * - a block scalar (`|`/`>`)
+ *
+ * A uniformly indented document is fine. `stringify` quotes any string that starts with
+ * such an indicator (or with `- `/`? `), so a flat Map, or a List of non-empty flat Maps,
+ * always parses back. Anything else that would not (a List element that is not a Map, an
+ * empty Map element, NaN or an infinity) makes `stringify` throw `IllegalArgumentException`.
+ *
+ * YAML values share the same intermediate representation as Json:
+ * - YAML mapping:  LinkedHashMap[String, Object]
+ * - YAML sequence: ArrayList[Object] (top-level only, elements are mappings)
+ * - scalar string: String
+ * - scalar integer: Long
+ * - scalar float:  Double
+ * - scalar boolean: Boolean
+ * - scalar null:   null
+ *
+ * Usage:
+ *   val data = Yaml::parse("name: Alice\nage: 30\n")
+ *   val yaml = Yaml::stringify(data)
+ */
+final class Yaml {
+  /** Characters that start a non-plain YAML scalar (flow collection, anchor, alias, tag, block scalar, ...). */
+  static val INDICATORS: String = "[]{}&*!|>%@`"
+
+  static val INTEGER: String = "-?\\d+"
+  static val DECIMAL: String = "-?\\d*\\.\\d+([eE][+\\-]?\\d+)?"
+  static val SCIENTIFIC: String = "-?\\d+\\.?\\d*[eE][+\\-]?\\d+"
+
+public:
+  /** Exception thrown when YAML parsing fails. Mirrors Json.JsonParseException in shape. */
+  final class YamlParseException extends Exception {
+    val text: String
+    val line: Int
+
+  public:
+    def this(message: String?, line: Int) {
+      this.text = message + " at line " + line
+      this.line = line
+    }
+
+    override def getMessage(): String = text
+
+    /** The 1-based line the parser stopped at. */
+    def getLine(): Int = line
+  }
+
+  // ========== Core API ==========
+
+  /**
+   * Converts a value (List, Map, or scalar) to YAML text. A Map renders as a flat block
+   * mapping, `key: value` on a line per entry; a List renders as a top-level block sequence,
+   * `- key: value` per element (a non-Map element, an empty Map element, NaN or an infinity
+   * throws `IllegalArgumentException`, since `parse` could not read it back). Keys go through
+   * the same quoting rule as string values, so a key containing `:`, `#`, whitespace at
+   * either end, or a newline round-trips through `parse` instead of colliding with the
+   * `key: value` separator.
+   *
+   * @param obj a Map, or a non-empty List of flat Maps. A top-level scalar, `null` or an
+   *            empty List throws `IllegalArgumentException`, since `parse` could not read it back.
+   */
+  static def stringify(obj: Object?): String {
+    if obj == null {
+      throw new IllegalArgumentException(
+        "Yaml::stringify cannot write a top-level null: parse reads only a mapping " +
+        "or a sequence back (wrap it in a Map, e.g. [\"v\": x])")
+    }
+    if obj is List {
+      if (obj as List[Object]).isEmpty() {
+        throw new IllegalArgumentException(
+          "Yaml::stringify cannot write an empty List: parse would read it back " +
+          "as an empty Map (write an empty Map instead, or use Json)")
+      }
+      val sb = new StringBuilder()
+      foreach item: Object? in obj as List[Object] { sb.append(renderSequenceItem(item)) }
+      return sb.toString()
+    }
+    if obj is Map {
+      val sb = new StringBuilder()
+      foreach (key, value) in obj as Map[Object, Object] { sb.append(renderMappingLine(key, value)) }
+      return sb.toString()
+    }
+    throw new IllegalArgumentException(
+      "Yaml::stringify cannot write a top-level scalar (" + obj.getClass().getSimpleName() +
+      "): parse reads only a mapping or a sequence back (wrap it in a Map, e.g. [\"v\": x])")
+  }
+
+  /**
+   * Parses a YAML flat block mapping, or a top-level block sequence of flat mappings.
+   *
+   * @param text YAML text (`key: value` lines, or `- key: value` sequence items)
+   * @return a LinkedHashMap[String, Object], or an ArrayList[Object] for a sequence
+   *
+   * Throws YamlParseException if any line cannot be parsed.
+   */
+  static def parse(text: String?): Object throws YamlParseException {
+    if text == null || text.isEmpty() { return new LinkedHashMap[String, Object]() }
+
+    val rawLines = text.split("\r\n|\r|\n", -1)
+    skipDocumentMarkers(rawLines)
+    foreach rawLine: String in rawLines {
+      if !isBlankOrComment(rawLine) {
+        return if isSequenceItem(rawLine.trim()) { parseSequence(rawLines) as Object } else { parseMapping(rawLines) as Object }
+      }
+    }
+    return new LinkedHashMap[String, Object]()
+  }
+
+  /** Parses a YAML string, returning null on error instead of throwing. */
+  static def parseOrNull(text: String?): Object {
+    var result: Object? = null
+    try {
+      result = parse(text)
+    } catch e: YamlParseException {
+      // null is the answer
+    }
+    // The plain return type keeps existing callers free of a null check
+    return result as Object
+  }
+
+private:
+  def this { }
+
+  // ========== Parsing: lines ==========
+
+  /**
+   * Blanks out the `---` line that starts the document and the `...` line that ends it
+   * (line numbers stay put). A second `---`, or data after `...`, is a multi-document
+   * stream, which is out of scope.
+   */
+  static def skipDocumentMarkers(rawLines: String[]): void {
+    var seenData = false
+    var ended = false
+    foreach i in 0..<rawLines.length {
+      val line = rawLines[i].stripTrailing()
+      if line == "---" {
+        if seenData || ended { throw multiDocument(i + 1) }
+        rawLines[i] = ""
+      } else if line == "..." {
+        if ended { throw multiDocument(i + 1) }
+        rawLines[i] = ""
+        ended = true
+      } else if !isBlankOrComment(line) {
+        if ended { throw multiDocument(i + 1) }
+        seenData = true
+      }
+    }
+  }
+
+  static def multiDocument(lineNumber: Int): YamlParseException =
+    new YamlParseException(
+      "Multiple documents are out of scope (Yaml reads one document; split the stream first)", lineNumber)
+
+  /** A blank line, or a whole-line `# comment`, carries no data. */
+  static def isBlankOrComment(rawLine: String): Boolean {
+    val line = rawLine.trim()
+    return line.isEmpty() || line.charAt(0) == '#'
+  }
+
+  static def isSequenceItem(trimmedLine: String): Boolean =
+    trimmedLine == "-" || trimmedLine.startsWith("- ")
+
+  /**
+   * Parses a flat block mapping. The document may be uniformly indented; a line indented
+   * deeper than the shallowest line so far is a nested mapping (or a block scalar's
+   * body), which is out of scope.
+   */
+  static def parseMapping(rawLines: String[]): Map[String, Object?] {
+    val result = new LinkedHashMap[String, Object?]()
+    var baseIndent = JInteger::MAX_VALUE
+    foreach i in 0..<rawLines.length {
+      val rawLine = rawLines[i]
+      if isBlankOrComment(rawLine) { continue }
+      if isSequenceItem(rawLine.trim()) { throw nestedSequence(rawLine, i + 1) }
+      val indent = indentOf(rawLine)
+      if indent > baseIndent { throw nestedLine(rawLine, i + 1) }
+      baseIndent = indent
+      parseKeyValueLine(rawLine.trim(), i + 1, result)
+    }
+    return result
+  }
+
+  /** The number of leading spaces/tabs on a line. */
+  static def indentOf(rawLine: String): Int {
+    var i = 0
+    while i < rawLine.length() && isSpace(rawLine.charAt(i)) { i += 1 }
+    return i
+  }
+
+  static def isSpace(c: Char): Boolean = c == ' ' || c == '\t'
+
+  static def nestedLine(rawLine: String, lineNumber: Int): YamlParseException =
+    new YamlParseException(
+      "Nested mapping is out of scope (Yaml reads flat data only; use Json for nested data): " +
+        rawLine.trim(), lineNumber)
+
+  static def nestedSequence(rawLine: String, lineNumber: Int): YamlParseException =
+    new YamlParseException(
+      "Nested sequence is out of scope (Yaml reads flat data only; use Json for nested data): " +
+        rawLine.trim(), lineNumber)
+
+  static def flowCollection(text: String, lineNumber: Int): YamlParseException =
+    new YamlParseException(
+      "Flow collections are out of scope (quote the value to keep it as text; use Json for lists and maps): " +
+        text, lineNumber)
+
+  /** A whole line that is a flow collection: there is no value to quote, unlike `flowCollection`. */
+  static def flowLine(text: String, lineNumber: Int): YamlParseException =
+    new YamlParseException(
+      "Flow collections are out of scope (write block 'key: value' lines, or use Json for lists and maps): " +
+        text, lineNumber)
+
+  static def startsFlowCollection(text: String): Boolean = text.charAt(0) == '{' || text.charAt(0) == '['
+
+  /**
+   * Parses a top-level block sequence: each line starting with `-` (`isSequenceItem`)
+   * opens a new flat-mapping element, and every following non-`-` line adds another
+   * `key: value` entry to that same element until the next `-` line or end of input.
+   */
+  static def parseSequence(rawLines: String[]): List[Object] {
+    val result = new ArrayList[Object]()
+    var current: Map[String, Object?]? = null
+    // Column of the current element's keys (the first key after `- `, or after a bare `-`
+    // the first key line below it; -1 until that line is seen); a deeper line is nested.
+    var keyColumn = -1
+    // Column of the first item's `-`; an item at any other column is a nested sequence.
+    var itemColumn = -1
+    foreach i in 0..<rawLines.length {
+      val rawLine = rawLines[i]
+      val lineNumber = i + 1
+      if isBlankOrComment(rawLine) { continue }
+      val trimmed = rawLine.trim()
+      val indent = indentOf(rawLine)
+      if isSequenceItem(trimmed) {
+        if itemColumn < 0 {
+          itemColumn = indent
+        } else if indent != itemColumn {
+          throw nestedSequence(rawLine, lineNumber)
+        }
+        val element = new LinkedHashMap[String, Object?]()
+        current = element
+        result.add(element)
+        val rest = trimmed.substring(1).trim()
+        if rest.isEmpty() {
+          keyColumn = -1
+        } else {
+          keyColumn = rawLine.indexOf(rest, indent + 1)
+          if !startsFlowCollection(rest) && findKeySeparator(rest) < 0 {
+            throw new YamlParseException(
+              "A sequence of scalars is out of scope (write each item as a 'key: value' " +
+                "mapping, or use Json for plain lists): " + trimmed, lineNumber)
+          }
+          parseKeyValueLine(rest, lineNumber, element)
+        }
+      } else {
+        val element = current
+        if element == null {
+          throw new YamlParseException("Expected a sequence item ('- ...') but found: " + rawLine, lineNumber)
+        }
+        if keyColumn < 0 {
+          keyColumn = indent
+        } else if indent > keyColumn {
+          throw nestedLine(rawLine, lineNumber)
+        }
+        parseKeyValueLine(trimmed, lineNumber, element)
+      }
+    }
+    return result
+  }
+
+  /** Parses one already-trimmed `key: value` line and puts it into `target`. */
+  static def parseKeyValueLine(line: String, lineNumber: Int, target: Map[String, Object?]): void {
+    // A whole-line flow collection would otherwise be split at its first `: ` into a
+    // mangled key and value (`{a: 1, b: 2}` read as the one-key map `{{a=1, b: 2}}`).
+    if startsFlowCollection(line) { throw flowLine(line, lineNumber) }
+    val sep = findKeySeparator(line)
+    if sep < 0 {
+      throw new YamlParseException("Expected 'key: value' but found no colon: " + line, lineNumber)
+    }
+
+    val rawKey = line.substring(0, sep).trim()
+    // A tag (!x), anchor (&x) or alias (*x) on a key is out of scope: without this check
+    // the marker would come back as part of the key text.
+    if !rawKey.isEmpty() && "!&*".indexOf(rawKey.charAt(0) as Int) >= 0 {
+      throw new YamlParseException(
+        "Tags/anchors/aliases on a key are out of scope (quote the key to keep it as text): " +
+          rawKey, lineNumber)
+    }
+    val key = unquoteIfQuoted(rawKey, lineNumber)
+    val rawValue = stripComment(line.substring(sep + 1)).trim()
+
+    // YAML 1.2 keys are unique; keeping the last would run a config with a pasted-twice key
+    // on its second value while the first looks in effect (#3002).
+    if target.containsKey(key) {
+      throw new YamlParseException(
+        "Duplicate key '" + key + "' (a key may appear once; the first value would be silently dropped)",
+        lineNumber)
+    }
+    target.put(key, parseScalar(rawValue, lineNumber))
+  }
+
+  // ========== Rendering ==========
+
+  /** Renders one `key: value` line, shared by the top-level mapping and sequence-item cases. */
+  static def renderMappingLine(key: Object, value: Object?): String =
+    renderString(key.toString()) + ": " + renderScalar(value) + "\n"
+
+  /**
+   * Renders one sequence element: a flat Map becomes a `- key: value` block (first
+   * entry carries the `- `, later entries are indented two spaces to align under it);
+   * an empty Map or any non-Map value throws, since `parse` could not read it back.
+   */
+  static def renderSequenceItem(item: Object?): String {
+    if !(item is Map) {
+      val kind = if item == null { "null" } else { item.getClass().getSimpleName() }
+      throw new IllegalArgumentException(
+        "Yaml::stringify supports a List only of flat Maps: a non-Map element (" + kind +
+          ") would not parse back (wrap each element in a Map, e.g. [\"v\": x], " +
+          "or use Json for a list of scalars)")
+    }
+    val map = item as Map[Object, Object]
+    if map.isEmpty() {
+      throw new IllegalArgumentException(
+        "Yaml::stringify cannot write an empty Map as a sequence element: " +
+          "parse reads no flow collection back (leave the empty Map out)")
+    }
+    val sb = new StringBuilder()
+    foreach (key, value) in map {
+      sb.append(if sb.length() == 0 { "- " } else { "  " }).append(renderMappingLine(key, value))
+    }
+    return sb.toString()
+  }
+
+  /**
+   * Renders a scalar value for YAML output.
+   * Strings that would be misread on parse-back are quoted.
+   * Numbers and booleans are rendered verbatim (no quotes).
+   */
+  static def renderScalar(value: Object?): String {
+    if value == null { return "null" }
+    if value is JBoolean { return value.toString() }
+    if value is Number {
+      if (value is JDouble || value is JFloat) && !JDouble::isFinite((value as Number).doubleValue()) {
+        throw new IllegalArgumentException(
+          "Yaml::stringify cannot write " + value + ": parse would read it back as a String")
+      }
+      return value.toString()
+    }
+    if value is Map || value is List {
+      throw new IllegalArgumentException(
+        "Yaml::stringify supports only flat mappings/sequences: a nested Map/List value " +
+          "is out of scope (no nested maps/sequences within an element)")
+    }
+    // A String, or an unknown type written as its string form; quoted when needed
+    return renderString(value.toString())
+  }
+
+  static def renderString(s: String): String = if needsQuoting(s) { "\"" + escapeString(s) + "\"" } else { s }
+
+  /**
+   * Whether a String must be quoted to parse back as itself:
+   *   - empty string
+   *   - leading or trailing whitespace
+   *   - starts with a quote, or a YAML indicator ([ ] { } & * ! | > % @ `)
+   *   - equals "-" or "?", or starts with "- " or "? "
+   *   - contains ':', '#', '"', newline, or tab
+   *   - looks like a number (would be parsed back as Long or Double)
+   *   - equals "true", "false", "null" or "~" (would be parsed back as Boolean/null)
+   */
+  static def needsQuoting(s: String): Boolean {
+    if s.isEmpty() { return true }
+    if s.startsWith(" ") || s.endsWith(" ") { return true }
+    // A leading ' or " would be read back as a quoted scalar, not a literal quote char
+    if s.startsWith("'") || s.startsWith("\"") { return true }
+    // A leading YAML indicator would be rejected by parse or misread by other YAML readers
+    if INDICATORS.indexOf(s.charAt(0) as Int) >= 0 { return true }
+    // A key or item written as `- x`/`? x` (or a lone `-`/`?`) would read back as a
+    // sequence item or complex-key marker
+    if s == "-" || s == "?" || s.startsWith("- ") || s.startsWith("? ") { return true }
+    foreach i in 0..<s.length() {
+      select s.charAt(i) {
+        case ':', '#', '\n', '\r', '\t': return true
+        // An inner " opens a quoted region in findKeySeparator/stripComment, hiding the ':' after it
+        case '"': return true
+        else: {}
+      }
+    }
+    // Would be mis-parsed as a Boolean or null
+    if s == "true" || s == "false" || s == "null" || s == "~" { return true }
+    // Would be mis-parsed as a number
+    return s.matches(INTEGER) || isFloatText(s)
+  }
+
+  static def isFloatText(s: String): Boolean = s.matches(DECIMAL) || s.matches(SCIENTIFIC)
+
+  /** Escapes the quote, the backslash, newline, return and tab for a double-quoted scalar. */
+  static def escapeString(s: String): String {
+    val sb = new StringBuilder()
+    foreach i in 0..<s.length() {
+      val c = s.charAt(i)
+      select c {
+        case '"':  sb.append("\\\"")
+        case '\\': sb.append("\\\\")
+        case '\n': sb.append("\\n")
+        case '\r': sb.append("\\r")
+        case '\t': sb.append("\\t")
+        else:      sb.append(c)
+      }
+    }
+    return sb.toString()
+  }
+
+  // ========== Parsing: scalars ==========
+
+  /**
+   * The index of the quote that closes the one at `open`, or the text's length when it is
+   * never closed. Skips a backslash escape in a "..." region and a doubled '' in a '...' one.
+   */
+  static def closingQuote(text: String, open: Int): Int {
+    val quote = text.charAt(open)
+    var i = open + 1
+    while i < text.length() {
+      val c = text.charAt(i)
+      if c == quote {
+        val doubled = quote == '\'' && i + 1 < text.length() && text.charAt(i + 1) == quote
+        if !doubled { return i }
+        i += 2
+      } else if c == '\\' && quote == '"' {
+        i += 2
+      } else {
+        i += 1
+      }
+    }
+    return text.length()
+  }
+
+  /**
+   * Strips a trailing `#...` comment from a raw scalar value, respecting both
+   * double- and single-quoted regions (a `#` inside either kind of quote is
+   * just a character). Per YAML, `#` starts a comment only when it begins the
+   * value or is preceded by whitespace, so `tag: a#b` keeps its `#`.
+   */
+  static def stripComment(raw: String): String {
+    var i = 0
+    while i < raw.length() {
+      val c = raw.charAt(i)
+      if c == '"' || c == '\'' {
+        i = closingQuote(raw, i)
+      } else if c == '#' && (i == 0 || isSpace(raw.charAt(i - 1))) {
+        return raw.substring(0, i)
+      }
+      i += 1
+    }
+    return raw
+  }
+
+  /**
+   * The index of the ':' that ends a YAML key, or -1 if there is none: a ": "
+   * (colon + space), or a ":" at the very end of the line. Skips content inside
+   * "..." anywhere, and inside '...' when the line starts with it.
+   */
+  static def findKeySeparator(line: String): Int {
+    var i = 0
+    while i < line.length() {
+      val c = line.charAt(i)
+      if c == '"' || (c == '\'' && i == 0) {
+        i = closingQuote(line, i)
+      } else if c == ':' && (i + 1 == line.length() || line.charAt(i + 1) == ' ') {
+        return i
+      }
+      i += 1
+    }
+    return -1
+  }
+
+  /**
+   * Parses a scalar value string from a YAML value field.
+   *
+   * Rules (same type inferences as Json::parse):
+   *   "" or "null" or "~"   -> null
+   *   "true" / "false"      -> Boolean
+   *   -?\d+                 -> Long
+   *   contains '.' or e/E   -> Double
+   *   "..." (quoted)        -> String (unescaped, no further type inference)
+   *   '...' (quoted)        -> String ('' is a literal ', no other escapes, no type inference)
+   *   other                 -> String as-is
+   */
+  static def parseScalar(raw: String, lineNumber: Int): Object? {
+    if raw.isEmpty() || raw == "null" || raw == "~" { return null }
+    if raw == "true" { return JBoolean::TRUE }
+    if raw == "false" { return JBoolean::FALSE }
+    if raw.startsWith("\"") || raw.startsWith("'") { return unquoteIfQuoted(raw, lineNumber) }
+
+    // Flow collections ([...]/{...}) are out of scope: without this check they would
+    // come back as a literal, misleading String instead of the list/map they denote.
+    if startsFlowCollection(raw) { throw flowCollection(raw, lineNumber) }
+
+    // Block scalars (a `|`/`>` header, then indented lines) are out of scope.
+    if raw.matches("[|>][-+0-9]*") {
+      throw new YamlParseException(
+        "Block scalars are out of scope (write the text as one quoted value, with \\n for line breaks): " +
+          raw, lineNumber)
+    }
+
+    // Anchors (&name), aliases (*name) and tags (`!!str 5`, `!point 5`) are out of scope:
+    // without these checks the marker would come back as part of a literal String value.
+    if raw.startsWith("&") || raw.startsWith("*") {
+      throw new YamlParseException(
+        "Anchors/aliases are out of scope (quote the value to keep it as text): " + raw, lineNumber)
+    }
+    if raw.startsWith("!") {
+      throw new YamlParseException(
+        "Tags are out of scope (quote the value to keep it as text): " + raw, lineNumber)
+    }
+
+    if raw.matches(INTEGER) {
+      try {
+        return JLong::valueOf(raw)
+      } catch e: NumberFormatException {
+        throw new YamlParseException("Invalid integer: " + raw, lineNumber)
+      }
+    }
+    if isFloatText(raw) { return JDouble::valueOf(raw) }
+    return raw
+  }
+
+  /** The text inside a quoted key or value, with its escapes read; any other text as it is. */
+  static def unquoteIfQuoted(raw: String, lineNumber: Int): String {
+    if raw.startsWith("\"") { return unquote(raw, lineNumber) }
+    if raw.startsWith("'") { return unquoteSingle(raw, lineNumber) }
+    return raw
+  }
+
+  /**
+   * Removes surrounding double-quotes and unescapes backslash sequences.
+   * Supports: \" \\ \n \r \t
+   */
+  static def unquote(raw: String, lineNumber: Int): String {
+    if raw.length() < 2 || !raw.endsWith("\"") {
+      throw new YamlParseException("Malformed quoted string: " + raw, lineNumber)
+    }
+    val inner = raw.substring(1, raw.length() - 1)
+    val sb = new StringBuilder()
+    var i = 0
+    while i < inner.length() {
+      val c = inner.charAt(i)
+      i += 1
+      if c != '\\' {
+        sb.append(c)
+        continue
+      }
+      if i >= inner.length() { throw new YamlParseException("Unterminated escape in: " + raw, lineNumber) }
+      val escape = inner.charAt(i)
+      i += 1
+      select escape {
+        case '"', '\\': sb.append(escape)
+        case 'n': sb.append('\n')
+        case 'r': sb.append('\r')
+        case 't': sb.append('\t')
+        else: throw new YamlParseException("Unknown escape \\" + escape + " in: " + raw, lineNumber)
+      }
+    }
+    return sb.toString()
+  }
+
+  /**
+   * Removes surrounding single-quotes from a YAML single-quoted scalar. YAML single-quoted
+   * scalars support only one escape -- a doubled '' for one literal ' -- and no
+   * backslash escapes at all, unlike `unquote`.
+   */
+  static def unquoteSingle(raw: String, lineNumber: Int): String {
+    if raw.length() < 2 || !raw.endsWith("'") {
+      throw new YamlParseException("Malformed single-quoted string: " + raw, lineNumber)
+    }
+    return raw.substring(1, raw.length() - 1).replace("''", "'")
+  }
+}

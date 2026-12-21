@@ -77,7 +77,7 @@ Any one of these makes a PR ultrahigh:
 | Trigger | Why only a human veto is enough |
 |---|---|
 | Releasing `v1.0.0` or a new major version: a PR that adds `docs/releases/<major>.0.0.md` | A public compatibility promise cannot be taken back |
-| `.github/workflows/release.yml`; a `build.sbt` line mentioning `publish`, `pgp`, `sonatype`, `central`, `credentials` or `signing`; anything that reads `secrets.*` | A Maven Central release can never be deleted; leaked credentials cannot be un-leaked |
+| `.github/workflows/release.yml`; a line of `build.on` or `project/release.on` mentioning `publish`, `pgp`, `sonatype`, `central`, `credentials` or `signing`; anything that reads `secrets.*` | A Maven Central release can never be deleted; leaked credentials cannot be un-leaked |
 | A workflow diff that touches `permissions:`, `on:` or `pull_request_target` | It can grant the loop power, or quietly switch a gate off |
 | This file, `PRINCIPLES.md`, `.github/workflows/evolution-*.yml`, `.github/scripts/**`, `CODEOWNERS`, removing a required check, deleting a spec file, or skipping or excluding a spec in CI | The loop would be rewriting its own limits |
 | `LICENSE`, or headers that change copyright | A legal change the loop has no authority to make |

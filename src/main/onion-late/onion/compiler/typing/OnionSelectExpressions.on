@@ -172,7 +172,7 @@ final class OnionSelectExpressions {
     return getters[0]
   }
 
-  /** An Onion record, or a Java record written with its dotted name (`Result.Ok`, #1932); null when neither (reported). */
+  /** An Onion record, or a compiled one written with its dotted name (`Result.Ok`, #1932); null when neither (reported). */
   def resolveRecordClass(node: AST.Node, name: String): TypedAST.ClassType? {
     // Scope-aware first, as `new` and a type pattern resolve it: a nested record shadows a top-level one (#3632).
     val mapped: TypedAST.Type? = sel.mapFrom(sel.recordTypeNode(node.location(), name))
@@ -186,7 +186,7 @@ final class OnionSelectExpressions {
     return null
   }
 
-  /** A record's components: an Onion record's fields, a Java record's instance fields, in order. */
+  /** A record's components: an Onion record's fields, a compiled record's instance fields, in order. */
   static def componentsOf(ct: TypedAST.ClassType): List[TypedAST.FieldRef] {
     val out: List[TypedAST.FieldRef] = new ArrayList[TypedAST.FieldRef]()
     val all = ct.fields()
@@ -1015,10 +1015,7 @@ public:
     typing.report(error, node, items)
   }
   def permittedNames(ct: TypedAST.ClassType): java.util.List[String] = ct.javaPermittedSubclassNames()
-  def isRecordClass(ct: TypedAST.ClassType): Boolean {
-    val parent: TypedAST.ClassType? = ct.superClass()
-    return parent != null && (parent as TypedAST.Type).name() == "java.lang.Record"
-  }
+  def isRecordClass(ct: TypedAST.ClassType): Boolean = ct.isCompiledRecord()
   def listGet(): TypedAST.Method {
     foreach m in bodyContext.load("java.util.List").methods("get") {
       if m.arguments().length == 1 { return m }

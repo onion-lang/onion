@@ -1,0 +1,6 @@
+module onion
+
+/** The function type `() -> R`: a lambda with no parameters. */
+interface Function0[R] {
+  def call(): R
+}

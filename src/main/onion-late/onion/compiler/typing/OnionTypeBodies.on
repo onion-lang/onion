@@ -54,8 +54,11 @@ final class OnionTypeBodies {
     foreach member: AST.MemberDeclaration in members {
       if member is AST.MethodDeclaration {
         processMethodDeclaration(member as AST.MethodDeclaration)
+      } else if member is AST.ConstructorDeclaration && (member as AST.ConstructorDeclaration).primary() {
+        // A record's `def this { ... }`: the canonical constructor's own block.
+        host.processConstructor(member as AST.ConstructorDeclaration)
       } else if member is AST.ConstructorDeclaration {
-        // The constructor is the component (parameter) list; a `def this` would be left untyped.
+        // The constructor is the component (parameter) list; any other `def this` would be left untyped.
         host.report(host.CONSTRUCTOR_IN_RECORD_OR_ENUM(), member as AST.ConstructorDeclaration, items2(kind, definition))
       }
     }

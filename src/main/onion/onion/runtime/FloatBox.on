@@ -1,0 +1,8 @@
+module onion.runtime
+
+/** The shared cell behind a `var` of type `Float` that a lambda captures. */
+class FloatBox {
+public:
+  var value: Float
+  def this(value: Float) { this.value = value }
+}

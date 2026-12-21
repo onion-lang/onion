@@ -1019,6 +1019,11 @@ public:
     def typeParameters(): TypeParameter[] = new TypeParameter[0]
     def javaPermittedSubclassNames(): List[String] = TypedAST::emptyList()
     def memberClassNames(): List[String] = TypedAST::emptyList()
+    /** A record read from a class file: a Java one, or one Onion compiled. */
+    def isCompiledRecord(): Boolean {
+      val parent: Object? = superClass()
+      return parent != null && (parent as Type).name() == "java.lang.Record"
+    }
   }
 
   abstract class AbstractObjectType conforms ObjectType {

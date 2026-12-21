@@ -327,8 +327,8 @@ top-level class wins, and the rest are member classes inside it, so
 An unknown member (`Result.Okk`) is E0003 with a suggestion from the outer
 class's members (`did you mean: Result.Ok`).
 
-Destructuring (`case Ok(v)`) applies to Onion records only; for a Java record,
-match the type and call its accessor (`o.value()`).
+Destructuring takes any record, including one from a compiled library, written with its
+dotted name: `case Result.Ok(v): v`.
 
 ### Regex Patterns
 

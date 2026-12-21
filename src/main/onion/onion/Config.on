@@ -1,0 +1,161 @@
+module onion
+
+import {
+  java.io.IOException
+  java.util.List
+  java.util.Map
+  onion.Json.JsonParseException
+}
+
+/**
+ * Configuration management module for loading and accessing JSON config files.
+ * Supports dot notation for nested values and environment variable access.
+ *
+ * Usage:
+ *   val config = Config::loadJson("config.json")
+ *   val host = Config::getString(config, "database.host", "localhost")
+ *   val port = Config::getInt(config, "database.port", 5432)
+ */
+class Config {
+public:
+  /**
+   * Loads JSON configuration from a file: a LinkedHashMap for an object, an ArrayList
+   * for an array.
+   *
+   * Throws IOException if the file cannot be read, and JsonParseException if it is not JSON.
+   */
+  static def loadJson(path: String): Object throws IOException, JsonParseException =
+    Json::parse(Files::readText(path))
+
+  /**
+   * Parses a JSON string directly into a config object.
+   *
+   * Throws JsonParseException if the text is not JSON.
+   */
+  static def parseJson(json: String?): Object throws JsonParseException = Json::parse(json)
+
+  /**
+   * Gets the value at the specified dot-notation path, or null if not found.
+   * Supports array indexing with numeric keys (e.g., "items.0").
+   * Walks any `java.util.Map` and `java.util.List`.
+   *
+   * @param config the config object
+   * @param path dot-separated path (e.g., "database.host")
+   */
+  static def get(config: Object?, path: String): Object {
+    // -1 keeps a trailing empty segment: "database." names the key "" under
+    // database, not database itself, as "a..b" already treats its empty middle key
+    var current: Object? = config
+    foreach key: String in path.split("\\.", -1) {
+      current = step(current, key)
+    }
+    // The plain return type keeps existing callers free of a null check
+    return current as Object
+  }
+
+  /** Gets a string value at path, or returns default if not found. */
+  static def getString(config: Object?, path: String, defaultValue: String?): String {
+    val value: Object? = get(config, path)
+    return (if value == null { defaultValue } else { value.toString() }) as String
+  }
+
+  /** Gets an integer value at path, or returns default if not found, not a number, or not a whole number within Int range. */
+  static def getInt(config: Object?, path: String, defaultValue: Int): Int {
+    val value: Object? = get(config, path)
+    if value == null { return defaultValue }
+    if value is Number {
+      val v = Scalars::integral(value as Number, JInteger::MIN_VALUE as Long, JInteger::MAX_VALUE as Long)
+      return if v == null { defaultValue } else { v.intValue() }
+    }
+    try {
+      return JInteger::parseInt(value.toString())
+    } catch e: NumberFormatException {
+      return defaultValue
+    }
+  }
+
+  /** Gets a long value at path, or returns default if not found, not a number, or not a whole number within Long range. */
+  static def getLong(config: Object?, path: String, defaultValue: Long): Long {
+    val value: Object? = get(config, path)
+    if value == null { return defaultValue }
+    if value is Number {
+      val v = Scalars::integral(value as Number, JLong::MIN_VALUE, JLong::MAX_VALUE)
+      return if v == null { defaultValue } else { v.longValue() }
+    }
+    try {
+      return JLong::parseLong(value.toString())
+    } catch e: NumberFormatException {
+      return defaultValue
+    }
+  }
+
+  /** Gets a double value at path, or returns default if not found or not a number. */
+  static def getDouble(config: Object?, path: String, defaultValue: Double): Double {
+    val value: Object? = get(config, path)
+    if value == null { return defaultValue }
+    if value is Number { return (value as Number).doubleValue() }
+    try {
+      return JDouble::parseDouble(value.toString())
+    } catch e: NumberFormatException {
+      return defaultValue
+    }
+  }
+
+  /** Gets a boolean value at path, or returns default if not found or not convertible. */
+  static def getBoolean(config: Object?, path: String, defaultValue: Boolean): Boolean {
+    val value: Object? = get(config, path)
+    if value == null { return defaultValue }
+    // A JSON boolean reads the same through its text
+    val text = value.toString()
+    if "true".equalsIgnoreCase(text) { return true }
+    if "false".equalsIgnoreCase(text) { return false }
+    return defaultValue
+  }
+
+  /** Gets an environment variable, or returns default if not set. */
+  static def getEnv(name: String, defaultValue: String?): String {
+    val value: String? = System::getenv(name)
+    return (if value != null { value } else { defaultValue }) as String
+  }
+
+  /**
+   * Gets a config value with environment variable override.
+   * The environment variable takes precedence if set.
+   */
+  static def getWithEnvOverride(config: Object?, path: String, envName: String, defaultValue: String?): String {
+    val envValue: String? = System::getenv(envName)
+    if envValue != null { return envValue }
+    return getString(config, path, defaultValue)
+  }
+
+  /** Checks if a path exists in the config. */
+  static def hasPath(config: Object?, path: String): Boolean {
+    val value: Object? = get(config, path)
+    return value != null
+  }
+
+private:
+  /** What `key` names directly inside `container`; null when it names nothing. */
+  static def step(container: Object?, key: String): Object? {
+    if container is Map {
+      // Any Map, not just the LinkedHashMap Json builds: Colls::mapOf, a HashMap...
+      try {
+        return (container as Map[Object, Object]).get(key)
+      } catch e: ClassCastException {
+        return null // a sorted map whose keys are not Strings
+      } catch e: NullPointerException {
+        return null
+      }
+    }
+    if container is List && key.matches("\\d+") {
+      val list = container as List[Object]
+      try {
+        val index = JInteger::parseInt(key)
+        return if index < list.size() { list.get(index) } else { null }
+      } catch e: NumberFormatException {
+        return null // an index too big for an Int is out of range, like any other
+      }
+    }
+    return null
+  }
+}

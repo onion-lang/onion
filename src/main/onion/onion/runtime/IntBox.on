@@ -1,0 +1,8 @@
+module onion.runtime
+
+/** The shared cell behind a `var` of type `Int`, or a smaller primitive, that a lambda captures. */
+class IntBox {
+public:
+  var value: Int
+  def this(value: Int) { this.value = value }
+}

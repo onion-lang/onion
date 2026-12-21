@@ -205,7 +205,9 @@ constants. Field initializers run in declaration order, after the primary
 constructor has stored its parameters, and only in the primary constructor.
 Neither `this` nor a field may be read inside `: this(...)` or `extends B(...)`
 arguments (E0090); a delegation cycle is rejected (E0088); records and enums
-cannot declare `def this` (E0089).
+cannot declare another constructor (E0089). A record may declare one `def this { ... }`
+without parameters or `return`: it runs in the canonical constructor, over the components,
+before they are stored.
 
 ### Interfaces
 

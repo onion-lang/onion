@@ -1,0 +1,109 @@
+module onion.typeclass
+
+import {
+  java.math.BigDecimal
+  java.math.BigInteger
+}
+
+/**
+ * The built-in numeric type class: the operations a generic sum or product needs.
+ *
+ * An Onion method takes it as a context bound and calls it through the dictionary, after
+ * `import { onion.typeclass.Numeric }`:
+ *
+ *   def total[T: Numeric](xs: List[T]): T {
+ *     var acc = Numeric[T]::zero()
+ *     foreach x in xs { acc = Numeric[T]::plus(acc, x) }
+ *     return acc
+ *   }
+ *   total([1, 2, 3])   // 6, an Int
+ *
+ * Instances ship for `Int`, `Long`, `Double`, `Float`, `BigInteger` and `BigDecimal`. `Int` and
+ * `Long` are exact: they throw ArithmeticException on overflow instead of wrapping. A user adds
+ * an instance for another type with `final class `Numeric$$Short` conforms Numeric[Short] {
+public: ... }`.
+ *
+ * The shape is frozen (RFC #2760): `zero`, `one`, `plus` and `times`. A Java caller passes an
+ * instance explicitly, from the factories below (`Numeric.forInt()`, ...).
+ */
+interface Numeric[T] {
+  /** The additive identity: the sum of an empty list. */
+  def zero(): T
+
+  /** The multiplicative identity: the product of an empty list. */
+  def one(): T
+
+  /** `a + b`. */
+  def plus(a: T, b: T): T
+
+  /** `a * b`. */
+  def times(a: T, b: T): T
+
+  /** The exact `Int` instance of `Numeric`: overflow throws ArithmeticException. */
+  static def forInt(): Numeric[JInteger] = new `Numeric$$Integer`()
+
+  /** The exact `Long` instance of `Numeric`: overflow throws ArithmeticException. */
+  static def forLong(): Numeric[JLong] = new `Numeric$$Long`()
+
+  /** The `Double` instance of `Numeric`. */
+  static def forDouble(): Numeric[JDouble] = new `Numeric$$Double`()
+
+  /** The `Float` instance of `Numeric`: it adds in float precision. */
+  static def forFloat(): Numeric[JFloat] = new `Numeric$$Float`()
+
+  /** The `BigInteger` instance of `Numeric`. */
+  static def forBigInteger(): Numeric[BigInteger] = new `Numeric$$BigInteger`()
+
+  /** The `BigDecimal` instance of `Numeric`: it adds and multiplies without rounding. */
+  static def forBigDecimal(): Numeric[BigDecimal] = new `Numeric$$BigDecimal`()
+}
+
+// The instances the compiler passes for `[T: Numeric]`. It finds them by these names.
+
+final class `Numeric$$Integer` conforms Numeric[JInteger] {
+public:
+  def zero(): JInteger = 0
+  def one(): JInteger = 1
+  def plus(a: JInteger, b: JInteger): JInteger = Math::addExact(a.intValue(), b.intValue())
+  def times(a: JInteger, b: JInteger): JInteger = Math::multiplyExact(a.intValue(), b.intValue())
+}
+
+final class `Numeric$$Long` conforms Numeric[JLong] {
+public:
+  def zero(): JLong = 0L
+  def one(): JLong = 1L
+  def plus(a: JLong, b: JLong): JLong = Math::addExact(a.longValue(), b.longValue())
+  def times(a: JLong, b: JLong): JLong = Math::multiplyExact(a.longValue(), b.longValue())
+}
+
+final class `Numeric$$Double` conforms Numeric[JDouble] {
+public:
+  def zero(): JDouble = 0.0
+  def one(): JDouble = 1.0
+  def plus(a: JDouble, b: JDouble): JDouble = a + b
+  def times(a: JDouble, b: JDouble): JDouble = a * b
+}
+
+final class `Numeric$$Float` conforms Numeric[JFloat] {
+public:
+  def zero(): JFloat = 0.0f
+  def one(): JFloat = 1.0f
+  def plus(a: JFloat, b: JFloat): JFloat = a + b
+  def times(a: JFloat, b: JFloat): JFloat = a * b
+}
+
+final class `Numeric$$BigInteger` conforms Numeric[BigInteger] {
+public:
+  def zero(): BigInteger = BigInteger::ZERO
+  def one(): BigInteger = BigInteger::ONE
+  def plus(a: BigInteger, b: BigInteger): BigInteger = a.add(b)
+  def times(a: BigInteger, b: BigInteger): BigInteger = a.multiply(b)
+}
+
+final class `Numeric$$BigDecimal` conforms Numeric[BigDecimal] {
+public:
+  def zero(): BigDecimal = BigDecimal::ZERO
+  def one(): BigDecimal = BigDecimal::ONE
+  def plus(a: BigDecimal, b: BigDecimal): BigDecimal = a.add(b)
+  def times(a: BigDecimal, b: BigDecimal): BigDecimal = a.multiply(b)
+}

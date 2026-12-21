@@ -1,0 +1,496 @@
+module onion
+
+import {
+  java.io.BufferedReader
+  java.io.BufferedWriter
+  java.io.File
+  java.io.FileInputStream
+  java.io.FileOutputStream
+  java.io.IOException
+  java.io.InputStreamReader
+  java.io.OutputStreamWriter
+  java.nio.charset.Charset
+  java.nio.charset.StandardCharsets
+  java.nio.file.FileVisitResult
+  java.nio.file.Path
+  java.nio.file.PathMatcher
+  java.nio.file.Paths
+  java.nio.file.SimpleFileVisitor
+  java.nio.file.StandardCopyOption
+  java.nio.file.attribute.BasicFileAttributes
+  java.util.ArrayList
+  java.util.Arrays
+  java.util.Collections
+  java.util.LinkedHashSet
+  java.util.List
+  java.util.regex.PatternSyntaxException
+  java.nio.file.Files as JFiles
+}
+
+/**
+ * File I/O utilities for Onion programs.
+ * All methods are static: call them qualified (`Files::readText(path)`), or import
+ * them with `import { onion.Files::* }`.
+ *
+ * Text is read and written as UTF-8 on every JDK, whatever the platform charset: JDK 18+
+ * made UTF-8 the default (JEP 400), and on JDK 17 a Windows machine would otherwise use its
+ * ANSI code page (MS932 under a Japanese locale). The `Charset` overloads of
+ * `readText`/`writeText` choose another encoding explicitly.
+ */
+final class Files {
+public:
+  // ========== Reading ==========
+
+  static def readText(path: String): String throws IOException = readText(path, StandardCharsets::UTF_8)
+
+  static def readText(path: String, charset: Charset): String throws IOException = readText(new File(path), charset)
+
+  static def readText(file: File): String throws IOException = readText(file, StandardCharsets::UTF_8)
+
+  static def readText(file: File, charset: Charset): String throws IOException =
+    stripBom(new String(JFiles::readAllBytes(file.toPath()), charset))
+
+  static def readLines(path: String): List[String] throws IOException = readLines(new File(path))
+
+  static def readLines(file: File): List[String] throws IOException {
+    val lines: List[String] = new ArrayList[String]()
+    try (val reader = new BufferedReader(new InputStreamReader(new FileInputStream(file), StandardCharsets::UTF_8))) {
+      var line: String? = reader.readLine()
+      while line != null {
+        lines.add(if lines.isEmpty() { stripBom(line) } else { line })
+        line = reader.readLine()
+      }
+    }
+    return lines
+  }
+
+  static def readBytes(path: String): Byte[] throws IOException = readBytes(new File(path))
+
+  static def readBytes(file: File): Byte[] throws IOException {
+    try (val input = new FileInputStream(file)) {
+      return input.readAllBytes()
+    }
+  }
+
+  // ========== Writing ==========
+
+  static def writeText(path: String, content: String): void throws IOException {
+    writeText(path, content, StandardCharsets::UTF_8)
+  }
+
+  static def writeText(path: String, content: String, charset: Charset): void throws IOException {
+    writeText(new File(path), content, charset)
+  }
+
+  static def writeText(file: File, content: String): void throws IOException {
+    writeText(file, content, StandardCharsets::UTF_8)
+  }
+
+  static def writeText(file: File, content: String, charset: Charset): void throws IOException {
+    try (val writer = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(file), charset))) {
+      writer.write(content)
+    }
+  }
+
+  static def writeLines(path: String, lines: List[String]): void throws IOException {
+    writeLines(new File(path), lines)
+  }
+
+  static def writeLines(file: File, lines: List[String]): void throws IOException {
+    try (val writer = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(file), StandardCharsets::UTF_8))) {
+      foreach line: String in lines {
+        writer.write(line)
+        writer.newLine()
+      }
+    }
+  }
+
+  static def appendText(path: String, content: String): void throws IOException {
+    appendText(new File(path), content)
+  }
+
+  static def appendText(file: File, content: String): void throws IOException {
+    try (val writer = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(file, true), StandardCharsets::UTF_8))) {
+      writer.write(content)
+    }
+  }
+
+  static def writeBytes(path: String, data: Byte[]): void throws IOException {
+    writeBytes(new File(path), data)
+  }
+
+  static def writeBytes(file: File, data: Byte[]): void throws IOException {
+    try (val out = new FileOutputStream(file)) {
+      out.write(data)
+    }
+  }
+
+  // ========== File operations ==========
+
+  static def exists(path: String): Boolean = new File(path).exists()
+
+  static def exists(file: File?): Boolean = file != null && file.exists()
+
+  static def isFile(path: String): Boolean = new File(path).isFile()
+
+  static def isDirectory(path: String): Boolean = new File(path).isDirectory()
+
+  static def delete(path: String): Boolean = new File(path).delete()
+
+  static def delete(file: File?): Boolean = file != null && file.delete()
+
+  static def mkdirs(path: String): Boolean = new File(path).mkdirs()
+
+  /** The entries of a directory; empty when it is not a readable directory. */
+  static def listFiles(path: String): List[File] {
+    val entries: File[]? = new File(path).listFiles()
+    if entries == null { return new ArrayList[File]() }
+    return new ArrayList[File](Arrays::asList(entries))
+  }
+
+  static def size(path: String): Long = new File(path).length()
+
+  static def size(file: File?): Long = if file == null { 0L } else { file.length() }
+
+  // ========== Path operations ==========
+
+  /** Joins path segments given as a list. */
+  static def joinPath(parts: List[String]?): String {
+    if parts == null || parts.isEmpty() { return "" }
+    return joinPath(parts.toArray(new String[0]))
+  }
+
+  static def joinPath(parts: String...): String {
+    if parts.length == 0 { return "" }
+    var path = Paths::get(parts[0])
+    foreach i in 1..<parts.length { path = path.resolve(parts[i]) }
+    return path.toString()
+  }
+
+  static def getFileName(path: String): String = new File(path).getName()
+
+  /** The parent directory, or "" when the path has none. */
+  static def getParent(path: String): String {
+    val parent: String? = new File(path).getParent()
+    return parent ?: ""
+  }
+
+  static def getAbsolutePath(path: String): String = new File(path).getAbsolutePath()
+
+  // ========== Copy / Move ==========
+
+  /** Copies `src` to `dst`, replacing `dst` if it already exists. */
+  static def copy(src: String, dst: String): void throws IOException {
+    JFiles::copy(Paths::get(src), Paths::get(dst), StandardCopyOption::REPLACE_EXISTING)
+  }
+
+  /** Moves (renames) `src` to `dst`, replacing `dst` if it already exists. */
+  static def move(src: String, dst: String): void throws IOException {
+    JFiles::move(Paths::get(src), Paths::get(dst), StandardCopyOption::REPLACE_EXISTING)
+  }
+
+  /**
+   * Recursively copies the directory tree rooted at `src` into `dst`.
+   * `dst` is created if it does not exist; existing files are replaced.
+   *
+   * Throws IllegalArgumentException if `dst` is `src` or lies inside it;
+   * nothing is written in that case.
+   */
+  static def copyDir(src: String, dst: String): void throws IOException {
+    val source = Paths::get(src)
+    val target = Paths::get(dst)
+    val sourceReal = realPathOfExistingPrefix(source)
+    val targetReal = realPathOfExistingPrefix(target)
+    // startsWith also covers the two being the same directory.
+    if targetReal.startsWith(sourceReal) {
+      throw new IllegalArgumentException("cannot copy a directory into itself: " + src + " -> " + dst)
+    }
+    JFiles::walkFileTree(source, new CopyingVisitor(source, target))
+  }
+
+  // ========== Directory listing and glob ==========
+
+  /** Lists the entries of a directory (names only, sorted). */
+  static def list(dir: String): List[String] {
+    val names: String[]? = new File(dir).list()
+    val result: List[String] = new ArrayList[String]()
+    if names != null { result.addAll(Arrays::asList(names)) }
+    Collections::sort(result)
+    return result
+  }
+
+  /**
+   * Every regular file under a directory, recursively, as paths relative to it
+   * (using /), sorted -- like `find dir -type f`. Directories themselves are
+   * not listed (unlike `glob(dir, "**")`), unreadable entries are skipped,
+   * and a path that is not a directory gives an empty list.
+   *
+   * Usage:
+   *   foreach f in Files::walk("src") { ... }
+   */
+  static def walk(dir: String): List[String] throws IOException {
+    val base = Paths::get(dir)
+    val result: List[String] = new ArrayList[String]()
+    if !JFiles::isDirectory(base) { return result }
+    JFiles::walkFileTree(base, new ListingVisitor(base, result))
+    Collections::sort(result)
+    return result
+  }
+
+  /**
+   * Glob-matches files under a directory. The pattern uses standard glob
+   * syntax: * (within a segment), ** (across directories), ? and ranges.
+   *
+   * Usage:
+   *   foreach f: String in Files::glob(".", "*.on") { ... }
+   *   Files::glob("src", "**&#47;*.java")
+   *
+   * A `**&#47;` segment also matches zero directories, so
+   * `**&#47;*.java` finds files directly in `dir` too, also inside
+   * a brace alternative (`{**&#47;*.on,*.md}`). A leading `./` is ignored.
+   *
+   * Returns relative paths (using /), sorted.
+   */
+  static def glob(dir: String, pattern: String): List[String] throws IOException {
+    val base = Paths::get(dir)
+    val matchers = globMatchers(base, if pattern.startsWith("./") { pattern.substring(2) } else { pattern })
+    val result: List[String] = new ArrayList[String]()
+    if !JFiles::isDirectory(base) { return result }
+    JFiles::walkFileTree(base, new GlobVisitor(base, matchers, result))
+    Collections::sort(result)
+    return result
+  }
+
+  // ========== Name parts ==========
+
+  /**
+   * The file extension (without the dot), e.g. "txt" for "dir/file.txt", or ""
+   * when the name has no extension or starts with a dot (like ".gitignore").
+   * Named `ext` because `extension` is an Onion keyword.
+   */
+  static def ext(path: String?): String {
+    if path == null { return "" }
+    val name = new File(path).getName()
+    val dot = name.lastIndexOf(".")
+    return if dot <= 0 { "" } else { name.substring(dot + 1) }
+  }
+
+  /**
+   * The file name without its directory or extension, e.g. "file" for
+   * "dir/file.txt". A leading-dot name like ".gitignore" is returned as-is.
+   */
+  static def stem(path: String?): String {
+    if path == null { return "" }
+    val name = new File(path).getName()
+    val dot = name.lastIndexOf(".")
+    return if dot <= 0 { name } else { name.substring(0, dot) }
+  }
+
+  /**
+   * Replaces (or adds) the file extension: ("dir/file.txt", "md") ->
+   * "dir/file.md". A leading dot in `newExtension` is ignored.
+   */
+  static def withExtension(path: String?, newExtension: String?): String {
+    if path == null { return "" }
+    val given = newExtension ?: ""
+    val ext = if given.startsWith(".") { given.substring(1) } else { given }
+    val name = if ext.isEmpty() { stem(path) } else { stem(path) + "." + ext }
+    val parent: String? = new File(path).getParent()
+    return if parent == null { name } else { parent + File::separator + name }
+  }
+
+private:
+  def this { }
+
+  /** The most patterns one glob expands to. */
+  static val MAX_PATTERNS: Int = 64
+
+  /**
+   * Drops a leading U+FEFF: a byte order mark (Windows Notepad's "UTF-8 with BOM") is an
+   * encoding marker, not text, so the first key or line must not carry it. Only a leading
+   * one is dropped; `Csv` does the same.
+   */
+  internal static def stripBom(text: String): String =
+    if text.startsWith("\uFEFF") { text.substring(1) } else { text }
+
+  /** A path relative to `base`, always written with /. */
+  internal static def relativeName(base: Path, path: Path): String =
+    base.relativize(path).toString().replace(File::separatorChar, '/')
+
+  /**
+   * The absolute path with symlinks resolved as far as the path exists; the part that does
+   * not exist yet (a destination about to be created) is appended unchanged.
+   * A `..` is not folded away first: the OS applies it after following a symlink, so
+   * `link/..` is the link target's parent, not the directory holding `link`.
+   */
+  static def realPathOfExistingPrefix(path: Path): Path {
+    val absolute = path.toAbsolutePath()
+    val existing = nearestExisting(absolute)
+    if existing == null { return absolute }
+    return existing.toRealPath().resolve(existing.relativize(absolute)).normalize()
+  }
+
+  /** The path itself, or its nearest parent, that exists; null when none does. */
+  static def nearestExisting(path: Path?): Path? {
+    if path == null || JFiles::exists(path) { return path }
+    return nearestExisting(path.getParent())
+  }
+
+  /** Recreates each directory and copies each file of one tree under another. */
+  internal final class CopyingVisitor(val from: Path, val to: Path) extends SimpleFileVisitor[Path] {
+  public:
+    override def preVisitDirectory(dir: Path, attributes: BasicFileAttributes): FileVisitResult {
+      JFiles::createDirectories(to.resolve(from.relativize(dir)))
+      return FileVisitResult::CONTINUE
+    }
+
+    override def visitFile(file: Path, attributes: BasicFileAttributes): FileVisitResult {
+      JFiles::copy(file, to.resolve(from.relativize(file)), StandardCopyOption::REPLACE_EXISTING)
+      return FileVisitResult::CONTINUE
+    }
+  }
+
+  /** Adds every regular file to `found`, skipping what cannot be read. */
+  internal final class ListingVisitor(val base: Path, val found: List[String]) extends SimpleFileVisitor[Path] {
+  public:
+    override def visitFile(file: Path, attributes: BasicFileAttributes): FileVisitResult {
+      if attributes.isRegularFile() { found.add(Files::relativeName(base, file)) }
+      return FileVisitResult::CONTINUE
+    }
+
+    override def visitFileFailed(file: Path, error: IOException): FileVisitResult = FileVisitResult::CONTINUE
+  }
+
+  /**
+   * Adds every file and directory one of the matchers accepts. Unreadable entries (other
+   * users' files under /tmp etc.) are skipped instead of aborting the walk.
+   */
+  internal final class GlobVisitor(val base: Path, val matchers: List[PathMatcher], val found: List[String]) extends SimpleFileVisitor[Path] {
+    def check(path: Path): FileVisitResult {
+      val relative = base.relativize(path)
+      // The directory itself is not one of its own entries.
+      if !relative.toString().isEmpty() && matchesAny(relative) { found.add(Files::relativeName(base, path)) }
+      return FileVisitResult::CONTINUE
+    }
+
+    def matchesAny(relative: Path): Boolean {
+      foreach matcher: PathMatcher in matchers {
+        if matcher.matches(relative) { return true }
+      }
+      return false
+    }
+
+  public:
+    override def visitFile(file: Path, attributes: BasicFileAttributes): FileVisitResult = check(file)
+
+    override def preVisitDirectory(dir: Path, attributes: BasicFileAttributes): FileVisitResult = check(dir)
+
+    override def visitFileFailed(file: Path, error: IOException): FileVisitResult = FileVisitResult::CONTINUE
+  }
+
+  /** The matchers a glob pattern stands for: itself, and each of its expansions. */
+  static def globMatchers(base: Path, pattern: String): List[PathMatcher] {
+    val matchers: List[PathMatcher] = new ArrayList[PathMatcher]()
+    // The JDK rejects nested brace groups; the expansion below handles
+    // them, so a failed compile only matters if nothing else compiles.
+    var original: PatternSyntaxException? = null
+    try {
+      matchers.add(base.getFileSystem().getPathMatcher("glob:" + pattern))
+    } catch e: PatternSyntaxException {
+      original = e
+    }
+    // Brace alternatives are expanded first, so each one gets the "**/" rule.
+    val patterns = new LinkedHashSet[String]()
+    foreach alternative: String in expandBraces(pattern, 0) { patterns.addAll(withoutOptionalSegments(alternative)) }
+    foreach expanded: String in patterns {
+      if expanded.isEmpty() || expanded == pattern { continue }
+      try {
+        matchers.add(base.getFileSystem().getPathMatcher("glob:" + expanded))
+      } catch e: PatternSyntaxException {
+        // an expanded alternative that does not compile adds nothing;
+        // the original pattern above is always kept
+      }
+    }
+    val failure = original
+    if matchers.isEmpty() && failure != null { throw failure }
+    return matchers
+  }
+
+  /**
+   * The pattern with each choice of its "**" directory segments left out.
+   * A "**" segment also matches zero directories (as bash globstar and
+   * Python glob do); Java's matcher needs at least one.
+   */
+  static def withoutOptionalSegments(pattern: String): List[String] {
+    val segments = pattern.split("/", -1)
+    var variants: List[List[String]] = [new ArrayList[String]()]
+    foreach i in 0..<segments.length {
+      val skippable = segments[i] == "**" && i < segments.length - 1
+      val next: List[List[String]] = new ArrayList[List[String]]()
+      foreach variant: List[String] in variants {
+        val kept: List[String] = new ArrayList[String](variant)
+        kept.add(segments[i])
+        next.add(kept)
+        if skippable { next.add(variant) }
+      }
+      if next.size() <= MAX_PATTERNS { variants = next }
+    }
+    val patterns: List[String] = new ArrayList[String]()
+    foreach variant: List[String] in variants { patterns.add(String::join("/", variant)) }
+    return patterns
+  }
+
+  /** Expands {a,b} alternatives (nested too) into separate patterns; capped at MAX_PATTERNS. */
+  static def expandBraces(pattern: String, depth: Int): List[String] {
+    val unexpanded: List[String] = [pattern]
+    if depth > 8 { return unexpanded }
+    var open = -1
+    var level = 0
+    var inClass = false // inside [...]: braces and commas are literal
+    val cuts: List[Int] = new ArrayList[Int]()
+    var i = 0
+    while i < pattern.length() {
+      val c = pattern.charAt(i)
+      if c == '\\' {
+        i += 1 // the escaped character is literal
+      } else if inClass {
+        if c == ']' { inClass = false }
+      } else if c == '[' {
+        inClass = true
+      } else if c == '{' {
+        if level == 0 {
+          open = i
+          cuts.clear()
+        }
+        level += 1
+      } else if c == ',' && level == 1 {
+        cuts.add(i)
+      } else if c == '}' && level > 0 {
+        level -= 1
+        if level == 0 {
+          cuts.add(i)
+          return expandGroup(pattern, open, cuts, depth) ?: unexpanded
+        }
+      }
+      i += 1
+    }
+    return unexpanded
+  }
+
+  /**
+   * One pattern per alternative of the brace group opening at `open`, whose alternatives end at
+   * `cuts`; null when that is more than MAX_PATTERNS.
+   */
+  static def expandGroup(pattern: String, open: Int, cuts: List[Int], depth: Int): List[String]? {
+    val before = pattern.substring(0, open)
+    val after = pattern.substring(cuts[cuts.size - 1] + 1)
+    val result: List[String] = new ArrayList[String]()
+    var from = open + 1
+    foreach cut: Int in cuts {
+      result.addAll(expandBraces(before + pattern.substring(from, cut) + after, depth + 1))
+      if result.size() > MAX_PATTERNS { return null }
+      from = cut + 1
+    }
+    return result
+  }
+}

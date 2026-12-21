@@ -312,6 +312,9 @@ final class OnionOutlinePass {
 
   static def processConstructor(run: OutlineRun, node: AST.ConstructorDeclaration): void {
     val host = run.host
+    // A record's canonical constructor is already there (`processRecordComponents`).
+    val known: Object = host.kernelOf(node)
+    if known != null { return }
     run.constructorCount = run.constructorCount + 1
     val args: Object = host.typesOf(node.argsList())
     if args == null { return }
@@ -601,6 +604,14 @@ final class OnionOutlinePass {
     // Argument names for named arguments; component defaults are typed by the body pass (#2829).
     host.nameArguments(ctor, node.argsList(), argTypes)
     definition.add(ctor)
+    // A `def this { ... }` in the body is that constructor's own block, typed by the body pass.
+    foreach section in node.sectionsList() {
+      foreach member: Object in section.membersList() {
+        if member is AST.ConstructorDeclaration && (member as AST.ConstructorDeclaration).primary() {
+          host.put(member as AST.ConstructorDeclaration, ctor)
+        }
+      }
+    }
 
     // A method under no section or under `private:` is private, and with `static` a class
     // method: neither stands in for the public instance equals/hashCode/toString that `==`

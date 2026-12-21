@@ -18,7 +18,7 @@ window allow (`docs/evolution/GUARDRAILS.md`); never merge by hand. Write an epi
 
 ## Project Overview
 
-Onion is a statically-typed, object-oriented programming language that compiles to JVM bytecode. Its compiler, command-line tools, build and tests are written in Onion. Java supplies part of the runtime library.
+Onion is a statically-typed, object-oriented programming language that compiles to JVM bytecode. Its compiler, runtime library, command-line tools, build and tests are written in Onion.
 
 **Configuration:**
 - Java: JDK 17 or later; nothing else is needed. Class files target 17
@@ -190,11 +190,11 @@ Source Files (.on)
 - `CompilationReporter.on` (late source) - User-facing error formatting
 
 **Runtime Support:**
-- `onion/Function0.java` through `Function10.java` - Function interfaces for closures
-- `onion/IO.java` - I/O utilities for Onion programs
+- `onion/Function0.on` through `Function10.on` - Function interfaces for closures
+- `onion/IO.on` - I/O utilities for Onion programs
 - `OnionClassLoader.on` - Custom class loading for compiled classes
 
-**Standard Library** (`src/main/java/onion/`, `src/main/onion/onion/`):
+**Standard Library** (`src/main/onion/onion/*.on`, `module onion`):
 - `IO` - Console I/O (println, readLine)
 - `Strings` - String utilities
 - `Rand` - Random number generation (nextInt, nextLong, nextDouble, nextBoolean, shuffle, uuid)
@@ -233,7 +233,6 @@ Source Files (.on)
 - `Lossless`, `Residue` - Round-trip-preserving lens pair for lossless shape parsing (`parseLossless`/`printLossless`)
 - `ConfigShape` - The `Shape[T]` backing `shape name = config`: a lossless shape over commented `key = value` documents
 - `ToolCli` - The runtime dispatch behind a top-level `tool` declaration's synthesized `main` (`--help`, `--contract`, `--plan`, flag/positional parsing)
-- `Format`, `Stats`, `Hash`, `Text`, `Assert`, `OnionMath`, `Codec`, `Scalars`, `Strings`, `Rand`, `Timing`, `Resources`, `Csv`, `Regex`, `Archive`, `HttpResource`, `ContractViolation` and `Residue` are written in Onion too (`src/main/onion/onion/*.on`, `module onion`).
 - An `Iterable`'s, a `Map`'s and a `Set`'s methods, and a `List`'s `sort`/`groupBy`/`countBy`, are written in Onion: `src/main/onion/onion/prelude/Prelude.on` (they replaced `Iterables`, `Maps`, `Sets`)
 
 **Batteries** (`batteries/<name>/`, e.g. `batteries/llm/`): optional libraries published as
@@ -241,7 +240,7 @@ their own Maven artifact next to (never inside) `onion.jar`; a script pulls one 
 `//> using dep "org.onion-lang:onion-<name>:<version>"`, a project with `[dependencies]`.
 Tested with `./build.on test-llm`, documented separately under
 `docs/batteries/` (en) and `docs/ja/batteries/` (ja). The first one, `onion-llm`
-(`batteries/llm/src/main/java/onion/llm/Llm.java`), calls Claude through the Anthropic
+(`batteries/llm/src/main/onion/onion/llm/Llm.on`), calls Claude through the Anthropic
 Messages API and reads the answer back as a `Shape`-typed record.
 
 ## Testing
@@ -405,7 +404,7 @@ Located in `run/` directory:
   - `OnionTailCallOptimization.on` - tail recursion → loop
   - `OnionMutualRecursionOptimization.on` - `@TailRecursive` mutual-recursion group → state machine
 - **Parser**: `src/main/onion-late/onion/compiler/parser/OnionFastParser.on`
-- **Runtime library**: `src/main/java/onion/` (Java), `src/main/onion/onion/` (Onion)
+- **Runtime library**: `src/main/onion/onion/`
 - **Batteries (optional libraries)**: `batteries/` (e.g. `batteries/llm/`)
 - **Tools (CLI)**: `src/main/onion/onion/tools/`, `src/main/onion-late/onion/tools/`
 - **Tests**: `src/test/onion/tests/`, helpers in `src/test/onion/src/`
@@ -585,7 +584,7 @@ These are frequently confused with other languages. **Always check these:**
 | `elif condition { }` (Python) | `else if condition { }` - no `elif` keyword, chain with `else if` |
 | `switch value { case 1: }` | `select value { case 1: }` - use `select` not `switch` |
 | `case s: String:` (Java/Scala pattern) | `case s is String:` - type patterns use `is`; sealed exhaustiveness (E0042) applies |
-| `case o is Result.Ok:` (nested Java type) unsupported? | ✓ correct - a type pattern names a nested Java class with dots (`Result.Ok`, `onion.Outcome.Bad`, `Map.Entry`, deeper `a.B.C.D`); the binding recovers the scrutinee's type arguments, and a Java `sealed ... permits` scrutinee gets E0042 exhaustiveness too. Java records are matched by type only: `case Ok(v)` destructuring is for Onion records |
+| `case o is Result.Ok:` (nested Java type) unsupported? | ✓ correct - a type pattern names a nested Java class with dots (`Result.Ok`, `onion.Outcome.Bad`, `Map.Entry`, deeper `a.B.C.D`); the binding recovers the scrutinee's type arguments, and a Java `sealed ... permits` scrutinee gets E0042 exhaustiveness too. A record from a class file destructures too, by its dotted name: `case Result.Ok(v)` |
 | `case Add(l, n is Num):` nested type pattern? | ✓ correct - type patterns nest inside destructuring, and the binding is usable at the narrowed type; also works for a non-record component (`case Wrap(s is String)`) |
 | `case Circle(r):` unsupported? | ✓ correct - record destructuring patterns work, also `case x when guard:` |
 | `for (int i = 0; ...)` | `for var i: Int = 0; ...` - no parentheses |
@@ -677,7 +676,8 @@ These are frequently confused with other languages. **Always check these:**
 | ADT / sum-of-products enum? | `enum Shape { case Circle(radius: Double); case Square(side: Double); case Origin; public: def area(): Double = select this { case c is Circle: ...; case o is Origin: 0.0 } }` - `case`-keyword cases each carry their own fields; desugars to a sealed interface + one record per case, so `select` exhaustiveness (E0042) applies. Singleton case = zero-field record via `new Origin()`. A `case`-enum is a sealed hierarchy, not a `java.lang.Enum` (no `values()`/`ordinal()`); mixing shared params with `case` cases is an error |
 | generic ADT enum? | `enum Opt[T] { case Some(value: T); case Nothing }` - type parameters flow onto the generated sealed interface and each case record. A type pattern recovers the scrutinee's type argument, so matching `Some` out of an `Opt[String]` binds `Some[String]` and `s.value()` is a `String`. A *homogeneous* enum cannot take type parameters (it becomes a `java.lang.Enum`) |
 | `case Ping(id: Int) derive!(Json)` / `case Leaf { def f() ... }` / `case X(...) from re"..."` | a `case` takes no body or clauses (syntax error with a hint). Declare that case as a record beside the enum instead: `record Ping(id: Int) [from re"..."] [derive!(Json)] conforms Msg { public: def ... }` (`from`/`derive!` before `conforms`; methods under `public:`). For a generic enum, repeat its type parameters: `record Some[T](value: T) conforms Opt[T]`. It joins the sealed set, so `select` must still list it (E0042) |
-| match `onion.Result`/`Option`/`Outcome` by case? | `select r { case o is Result.Ok: o.value(); case e is Result.Err: e.error() }` (likewise `Option.Some`/`Option.None`, `Outcome.Ok`/`Outcome.Bad`) - Java records nested in sealed Java interfaces: matched by type (no `Result.Ok(v)` destructuring), bound at the scrutinee's type arguments, exhaustive with every case |
+| validate a record's components (Java's compact constructor) | `record Interval(lo: Int, hi: Int) { public: def this { if lo > hi { throw ... } } }` - one `def this` with no parameters and no `return`; it runs before the components are stored, and assigning to one changes what is stored. Any other `def this` in a record is E0089 |
+| match `onion.Result`/`Option`/`Outcome` by case? | `select r { case o is Result.Ok: o.value(); case e is Result.Err: e.error() }` (likewise `Option.Some`/`Option.None`, `Outcome.Ok`/`Outcome.Bad`) - records nested in sealed interfaces: matched by type or destructured (`case Result.Ok(v): v`), bound at the scrutinee's type arguments, exhaustive with every case |
 | derive a parser from a record by hand | `record R(...) from re"..."` - synthesizes `R::parse(s): R?` (anchored, null on no-match/convert-fail) and `R::parseAll(text): List`; `from` goes before `conforms` |
 | need every parse failure, not just `null`, or more than one named boundary per record? | `record R(...) { shape name = re"..." }` - synthesizes `R::name(): onion.Shape[R]`; `.parse(s)` returns an `Outcome[R]` (a value, or every reason there is not one, via `Defect`) and `.print(v)` renders back when invertible. A record may carry several `shape` clauses (also `shape name = json`/`config` for a non-regex format); coexists with `from re"..."` |
 | a list or nested object in a `shape doc = json` record? / a JSON Schema for LLM structured output? | `record S(tags: List[String], owner: Action, acts: List[Action], note: String?) { shape doc = json }` - a json shape (only json; regex/yaml/config stay scalar, else E0061 naming the clause) also reads `List[S]` of a scalar, a record `R` that declares its own json shape (read through its first one), `List[R]`, and `T?` (key absent or null); defects carry paths like `acts[2].owner`. `S::doc().jsonSchema()` returns the JSON Schema text (closed objects, `required` = non-nullable components); `hasJsonSchema()` is true only for json shapes |

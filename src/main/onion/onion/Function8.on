@@ -1,0 +1,6 @@
+module onion
+
+/** The function type `(A, B, C, D, E, F, G, H) -> R`: a lambda with 8 parameters. */
+interface Function8[A, B, C, D, E, F, G, H, R] {
+  def call(arg1: A, arg2: B, arg3: C, arg4: D, arg5: E, arg6: F, arg7: G, arg8: H): R
+}

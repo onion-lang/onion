@@ -10,7 +10,7 @@ import {
   java.util.regex.Pattern
 }
 
-/** One source file's numbers. `moduleName` is an Onion file's module or a Java file's package. */
+/** One source file's numbers. `moduleName` is its module. */
 record FileMetrics(path: String, moduleName: String, bytes: Int, loc: Int, definitions: Int, branches: Int,
                    fanIn: Int, fanOut: Int, commits: Int, churn: Int) {
 public:
@@ -141,12 +141,11 @@ public:
 }
 
 class Audit(val repo: File) {
-  static val SOURCE_ROOTS: List[String] = ["src/main/onion", "src/main/onion-late", "src/main/java"]
+  static val SOURCE_ROOTS: List[String] = ["src/main/onion", "src/main/onion-late"]
 
   // (?U): \b and \w follow Unicode on every JDK, so a keyword glued to Japanese text in a
   // comment is not counted on one JDK and skipped on another.
   static val MODULE: Pattern = re"(?mU)^(?:module|package)\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)"
-  static val JAVA_IMPORT: Pattern = re"(?mU)^import\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+)"
   static val ONION_IMPORTS: Pattern = re"(?m)^import\s*\{([^}]*)\}"
   static val QUALIFIED_NAME: Pattern = re"(?U)[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+"
   static val DEFINITION: Pattern =
@@ -163,7 +162,7 @@ class Audit(val repo: File) {
     val command = ["ls-files", "-z", "--"]
     command.addAll(SOURCE_ROOTS)
     return git(command).split("\u0000").toList
-      .filter { path -> path.endsWith(".on") || path.endsWith(".java") }.sort()
+      .filter { path -> path.endsWith(".on") }.sort()
   }
 
   /** A file's text with LF line ends, so a Windows checkout reports the same byte count. */
@@ -176,7 +175,6 @@ class Audit(val repo: File) {
   }
 
   static def importsOf(path: String, text: String): List[String] {
-    if path.endsWith(".java") { return Regex::groupsAll(text, JAVA_IMPORT).map { groups -> groups[1] } }
     val names: List[String] = []
     foreach block in Regex::groupsAll(text, ONION_IMPORTS) { names.addAll(Regex::findAll(block[1], QUALIFIED_NAME)) }
     return names

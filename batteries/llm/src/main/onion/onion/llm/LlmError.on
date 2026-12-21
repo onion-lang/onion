@@ -1,0 +1,97 @@
+module onion.llm
+
+/**
+ * Why a `Claude` call produced no value. A plain value: it comes back in an `Err`, never
+ * thrown. The interface is sealed, so a `select` over the five cases is checked for
+ * exhaustiveness and needs no `else`:
+ *
+ *     select err.error() {
+ *       case e is LlmError.Refusal:   println("declined: " + e.category())
+ *       case e is LlmError.Invalid:   foreach d: Defect in e.defects() { println(d.describe()) }
+ *       case e is LlmError.Truncated: println("output cut at max_tokens")
+ *       case e is LlmError.Api:       println("api " + e.status() + ": " + e.message())
+ *       case e is LlmError.Transport: println("network: " + e.message())
+ *     }
+ *
+ * The cases split along "what to do next": `Transport` and a retryable `Api` are worth
+ * retrying later; a `Refusal` is the model (or a safety classifier) declining; `Truncated`
+ * asks for a larger `maxTokens`; `Invalid` means the answer arrived but does not fit the shape.
+ */
+sealed interface LlmError {
+  /** A one-line, human-readable account of the failure. */
+  def describe(): String
+
+  /**
+   * No HTTP response was obtained: the connection failed or broke, the response could not be
+   * read, or a configured credential source (such as an `ant auth login` profile) could not be
+   * resolved, so the request was never sent. (No credentials at all is not this case: the
+   * request goes out unauthenticated and comes back as `Api` 401.)
+   *
+   * @param message what went wrong (never null)
+   * @param cause   the underlying exception, or null
+   */
+  record Transport(message: String, cause: Throwable) conforms LlmError {
+  public:
+    def describe(): String = "transport: " + message
+  }
+
+  /**
+   * The API answered with an error status.
+   *
+   * @param status    the HTTP status (400, 401, 403, 404, 413, 429, 500, 529, ...)
+   * @param errorType the API's error type, e.g. "invalid_request_error", "rate_limit_error",
+   *                  "overloaded_error"; or "unknown" when the body carried none. (Not named
+   *                  `type`: that is a reserved word, so `e.type()` would not parse.)
+   * @param message   the API's error message
+   * @param retryable whether trying again later can succeed (429 and 5xx). The SDK has already
+   *                  retried such a request with backoff before reporting it
+   */
+  record Api(status: Int, errorType: String, message: String, retryable: Boolean) conforms LlmError {
+  public:
+    def describe(): String = "api " + status + " " + errorType + ": " + message
+  }
+
+  /**
+   * The model, or a safety classifier, declined the request (`stop_reason: "refusal"`). With the
+   * server-side fallback on (the default), this means every model in the fallback chain declined.
+   *
+   * @param category    the refusal category from `stop_details`, such as "cyber" or "bio"; null
+   *                    when the API gave none
+   * @param explanation the API's explanation; null when it gave none
+   */
+  record Refusal(category: String, explanation: String) conforms LlmError {
+  public:
+    def describe(): String {
+      val what = "refused" + (if category == null { "" } else { " (" + category + ")" })
+      return if explanation == null { what } else { what + ": " + explanation }
+    }
+  }
+
+  /**
+   * The output was cut off before the model finished: `stop_reason` was "max_tokens" (raise
+   * `Claude.maxTokens`) or "model_context_window_exceeded".
+   *
+   * @param stopReason  the stop reason as the API spelled it
+   * @param partialText the text produced before the cut (possibly empty, never null)
+   */
+  record Truncated(stopReason: String, partialText: String) conforms LlmError {
+  public:
+    def describe(): String = "truncated: stop_reason " + stopReason
+  }
+
+  /**
+   * The model answered, but its answer does not read as the requested shape.
+   *
+   * @param defects every reason it does not, with paths such as `actions[2].owner`
+   * @param rawText the model's answer, verbatim
+   */
+  record Invalid(defects: List[Defect], rawText: String) conforms LlmError {
+  public:
+    def this { defects = List::copyOf(defects) }
+    def describe(): String {
+      val text = new StringBuilder("invalid answer:")
+      foreach d in defects { text.append("\n  ").append(d.describe()) }
+      return text.toString()
+    }
+  }
+}

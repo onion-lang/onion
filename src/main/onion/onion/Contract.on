@@ -1,0 +1,14 @@
+module onion
+
+/**
+ * Written by the compiler on a method that carries contract clauses (RFC #2557), so that code
+ * compiled later, against this class file, can read them. Each clause is source text; a clause the
+ * compiler could not write as text that reads back as the same clause is left out.
+ *
+ * It is in the class file, but reflection does not see it at run time: a contract is not a
+ * behaviour of the running program.
+ *
+ * `params` names the parameters the clauses are written over, in order: a built module has no
+ * other record of them.
+ */
+annotation Contract(params: String[] = [], requires: String[] = [], ensures: String[] = []) on METHOD, TYPE retention CLASS

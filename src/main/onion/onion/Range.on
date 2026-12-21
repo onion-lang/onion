@@ -1,0 +1,79 @@
+module onion
+
+import {
+  java.util.Iterator
+  java.util.NoSuchElementException
+}
+
+/**
+ * An ascending integer range, the runtime representation of the range literals `a..b`
+ * (inclusive) and `a..<b` (exclusive). Empty when the start is greater than the last value.
+ *
+ * Usage:
+ *   foreach i in 1..5 { println(i) }     // 1 2 3 4 5
+ *   foreach i in 0..<arr.length { ... }  // 0 .. length-1
+ */
+final class Range conforms Iterable[JInteger] {
+  val first: Int
+  // Kept as a long so an inclusive end of Integer.MAX_VALUE is still produced
+  val limit: Long
+
+  internal final class Steps conforms Iterator[JInteger] {
+    var next: Long
+    val limit: Long
+  public:
+    def this(start: Int, limit: Long) {
+      this.next = start as Long
+      this.limit = limit
+    }
+    def hasNext(): Boolean = next < limit
+    def next(): JInteger {
+      if !hasNext() { throw new NoSuchElementException() }
+      val value = next as Int
+      next += 1L
+      return value
+    }
+  }
+
+public:
+  def this(start: Int, end: Int, inclusive: Boolean) {
+    this.first = start
+    this.limit = if inclusive { (end as Long) + 1L } else { end as Long }
+  }
+
+  def start(): Int = first
+
+  /** The exclusive end, clamped to `JInteger::MAX_VALUE` for an inclusive range ending there. */
+  def endExclusive(): Int = Math::min(limit, JInteger::MAX_VALUE as Long) as Int
+
+  def isEmpty(): Boolean = (first as Long) >= limit
+
+  /** The number of values, clamped to `JInteger::MAX_VALUE` (as `Collection.size()` is). */
+  def size(): Int {
+    if isEmpty() { return 0 }
+    return Math::min(limit - (first as Long), JInteger::MAX_VALUE as Long) as Int
+  }
+
+  def contains(value: Int): Boolean = value >= first && (value as Long) < limit
+
+  def iterator(): Iterator[JInteger] = new Steps(first, limit)
+
+  /** Two ranges are equal when they produce the same values; all empty ranges are equal. */
+  override def equals(o: Object?): Boolean {
+    if this === o { return true }
+    if !(o is Range) { return false }
+    val r = o as Range
+    if isEmpty() || r.isEmpty() { return isEmpty() && r.isEmpty() }
+    return first == r.first && limit == r.limit
+  }
+
+  override def hashCode(): Int {
+    if isEmpty() { return 0 }
+    return 31 * first + JLong::hashCode(limit)
+  }
+
+  override def toString(): String {
+    if isEmpty() { return "Range(empty)" }
+    return "Range(" + first + "..<" + limit + ")"
+  }
+}

@@ -36,12 +36,7 @@ onion/
 ├── src/
 │   ├── main/
 │   │   ├── onion/           # 構文木、スキャナー、標準ライブラリなど
-│   │   ├── onion-late/      # コンパイラの処理フェーズ、CLI など
-│   │   └── java/            # Javaランタイムライブラリ
-│   │       └── onion/
-│   │           ├── Function0.java - Function10.java
-│   │           ├── IO.java
-│   │           └── ...
+│   │   └── onion-late/      # コンパイラの処理フェーズ、CLI など
 │   └── test/
 │       ├── onion/
 │       │   ├── src/         # 共通のテストヘルパー

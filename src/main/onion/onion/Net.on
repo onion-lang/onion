@@ -1,0 +1,343 @@
+module onion
+
+import {
+  java.io.BufferedInputStream
+  java.io.ByteArrayOutputStream
+  java.io.IOException
+  java.io.OutputStream
+  java.net.InetSocketAddress
+  java.net.ServerSocket
+  java.net.Socket
+  java.nio.charset.StandardCharsets
+}
+
+/**
+ * TCP sockets.
+ *
+ * Onion could reach the network only as an HTTP client; there was no way to speak any
+ * other protocol, and no way to accept a connection at all. This is the other half.
+ *
+ * Usage:
+ *   val conn = Net::connect("example.com", 80)
+ *   conn.writeLine("GET / HTTP/1.0")
+ *   conn.writeLine("")
+ *   IO::println(conn.readAll())
+ *   conn.close()
+ *
+ *   val listener = Net::listen(0)          // 0 asks the OS for a free port
+ *   IO::println("listening on " + listener.port())
+ *   val client = listener.accept()
+ *   client.writeLine("hello " + client.remoteAddress())
+ *   client.close()
+ *   listener.close()
+ *
+ * Every failure surfaces as an unchecked exception carrying the address that failed, so
+ * `try`/`catch` in Onion reads naturally and a stack trace names the host rather than
+ * just "connection refused".
+ */
+final class Net {
+  /** Bytes read in one go when no length is known. */
+  internal static val BUFFER: Int = 8192
+
+public:
+  // ========== Client ==========
+
+  /** Opens a connection, waiting as long as the OS default allows. */
+  static def connect(host: String?, port: Int): Conn = connect(host, port, 0)
+
+  /**
+   * Opens a connection, giving up after `timeoutMillis`.
+   *
+   * @param timeoutMillis 0 waits for the OS default, which on a dropped packet can be
+   *                      a minute or more — pass a real timeout in anything interactive.
+   */
+  static def connect(host: String?, port: Int, timeoutMillis: Int): Conn {
+    requireHost(host)
+    requirePort(port, "port")
+    val socket = new Socket()
+    try {
+      socket.connect(new InetSocketAddress(host!!, port), Math::max(0, timeoutMillis))
+      return new Conn(socket)
+    } catch e: IOException {
+      closeQuietly(socket)
+      throw new RuntimeException("Net: could not connect to " + host + ":" + port +
+        " (" + e.getMessage() + ")", e)
+    }
+  }
+
+  // ========== Server ==========
+
+  /** Listens on every local address. Port 0 asks the OS for a free one. */
+  static def listen(port: Int): Listener = listen(null, port, 50)
+
+  /**
+   * Listens on one address.
+   *
+   * @param host    the interface to bind, or null for every local address. Binding
+   *                "localhost" is what keeps a test — or a development server — from
+   *                being reachable from the rest of the network.
+   * @param backlog how many pending connections the OS should queue.
+   */
+  static def listen(host: String?, port: Int, backlog: Int): Listener {
+    requirePort(port, "port")
+    try {
+      val socket = new ServerSocket()
+      socket.setReuseAddress(true)
+      val address = if host == null { new InetSocketAddress(port) } else { new InetSocketAddress(host, port) }
+      socket.bind(address, Math::max(1, backlog))
+      return new Listener(socket)
+    } catch e: IOException {
+      throw new RuntimeException("Net: could not listen on " + (host ?: "*") + ":" + port +
+        " (" + e.getMessage() + ")", e)
+    }
+  }
+
+  // ========== Types ==========
+
+  /** One end of an open TCP connection. */
+  final class Conn conforms AutoCloseable {
+    val socket: Socket
+    // One buffered byte source for readLine/readAll/readBytes, so bytes a line read
+    // pulled ahead are still there for a later binary read.
+    val input: BufferedInputStream
+    val output: OutputStream
+
+    // Bytes of a line already read when a read timed out; the next read continues them.
+    val partial: ByteArrayOutputStream = new ByteArrayOutputStream()
+    // The last line ended with a bare CR, so a following LF still has to be swallowed.
+    var pendingCr: Boolean = false
+    // Bytes a timed-out readBytes had read; later reads consume them before the socket.
+    val bulk: ByteArrayOutputStream = new ByteArrayOutputStream()
+    var stash: Byte[] = new Byte[0]
+    var stashPos: Int = 0
+
+    internal def this(socket: Socket) {
+      this.socket = socket
+      this.input = new BufferedInputStream(socket.getInputStream(), Net::BUFFER)
+      this.output = socket.getOutputStream()
+    }
+
+    /** Moves what a timed-out readBytes kept behind any bytes still waiting in the stash. */
+    def stashBulk(): void {
+      if bulk.size() == 0 { return }
+      val all = new ByteArrayOutputStream()
+      all.write(stash, stashPos, stash.length - stashPos)
+      bulk.writeTo(all)
+      bulk.reset()
+      stash = all.toByteArray()
+      stashPos = 0
+    }
+
+    /** The next byte: the stash first, then the socket. */
+    def nextByte(): Int throws IOException {
+      if stashPos < stash.length {
+        val b = stash[stashPos]
+        stashPos++
+        return b & 0xff
+      }
+      return input.read()
+    }
+
+    def skipLfAfterCr(): void throws IOException {
+      if !pendingCr { return }
+      if stashPos < stash.length {
+        if stash[stashPos] == '\n' { stashPos++ }
+      } else {
+        input.mark(1)
+        val c = input.read()
+        if c != '\n' && c != -1 { input.reset() }
+      }
+      pendingCr = false
+    }
+
+    def failed(what: String, e: IOException): RuntimeException =
+      new RuntimeException("Net: " + what + " " + remoteAddress() + " (" + e.getMessage() + ")", e)
+
+  public:
+    /**
+     * The next line, or null at end of stream. The line terminator is not included.
+     *
+     * If a read times out partway through a line, the bytes already read are kept, so the
+     * next call returns the whole line.
+     */
+    def readLine(): String {
+      try {
+        stashBulk()
+        skipLfAfterCr()
+        var c = nextByte()
+        while c != -1 && c != '\n' && c != '\r' {
+          partial.write(c)
+          c = nextByte()
+        }
+        if c == -1 && partial.size() == 0 {
+          val end: String? = null
+          return end as String
+        }
+        if c == '\r' { pendingCr = true }
+        val line = new String(partial.toByteArray(), StandardCharsets::UTF_8)
+        partial.reset()
+        return line
+      } catch e: IOException {
+        throw failed("read failed on", e)
+      }
+    }
+
+    /** Everything until the peer closes, decoded as UTF-8. */
+    def readAll(): String = new String(readBytes(), StandardCharsets::UTF_8)
+
+    /**
+     * Everything until the peer closes, undecoded.
+     *
+     * If a read times out, the bytes already read are kept, so a later `readLine`,
+     * `readAll` or `readBytes` still sees them.
+     *
+     * A byte array rather than a List because this is the Java boundary — the same
+     * place `Files::readBytes` sits — and a List of boxed bytes for a megabyte of
+     * payload would be absurd.
+     */
+    def readBytes(): Byte[] {
+      try {
+        skipLfAfterCr()
+        // Read into `bulk`, so a timeout keeps what arrived; a retry continues it.
+        // Bytes a line read left in the stash come first, then a half-read line.
+        if stashPos < stash.length {
+          stashBulk()
+          bulk.write(stash, stashPos, stash.length - stashPos)
+          stash = new Byte[0]
+          stashPos = 0
+        }
+        if partial.size() > 0 {
+          val rest = bulk.toByteArray()
+          bulk.reset()
+          partial.writeTo(bulk)
+          partial.reset()
+          bulk.write(rest, 0, rest.length)
+        }
+        val buffer = new Byte[Net::BUFFER]
+        var read = input.read(buffer)
+        while read != -1 {
+          bulk.write(buffer, 0, read)
+          read = input.read(buffer)
+        }
+        val all = bulk.toByteArray()
+        bulk.reset()
+        return all
+      } catch e: IOException {
+        throw failed("read failed on", e)
+      }
+    }
+
+    /** Writes text as UTF-8 and flushes, so nothing sits in a buffer unsent. */
+    def write(text: String): void {
+      try {
+        output.write(text.getBytes(StandardCharsets::UTF_8))
+        output.flush()
+      } catch e: IOException {
+        throw failed("write failed on", e)
+      }
+    }
+
+    /** Writes text followed by CRLF, which is what line-oriented protocols expect. */
+    def writeLine(text: String?): void { write(text + "\r\n") }
+
+    /** Writes raw bytes and flushes. */
+    def writeBytes(bytes: Byte[]): void {
+      try {
+        output.write(bytes)
+        output.flush()
+      } catch e: IOException {
+        throw failed("write failed on", e)
+      }
+    }
+
+    /** Closes the write side while still reading, which some protocols need to signal EOF. */
+    def closeWrite(): void {
+      try {
+        socket.shutdownOutput()
+      } catch e: IOException {
+        throw failed("could not half-close", e)
+      }
+    }
+
+    /** How long a read may block before failing. 0 means forever. */
+    def timeout(millis: Int): void {
+      try {
+        socket.setSoTimeout(Math::max(0, millis))
+      } catch e: IOException {
+        throw failed("could not set a timeout on", e)
+      }
+    }
+
+    def remoteAddress(): String {
+      val remote = socket.getRemoteSocketAddress()
+      return if remote == null { "<disconnected>" } else { remote.toString() }
+    }
+
+    def isClosed(): Boolean = socket.isClosed()
+
+    /** Idempotent, so a `finally` block never has to check first. */
+    def close(): void { Net::closeQuietly(socket) }
+  }
+
+  /** A bound listening socket. */
+  final class Listener conforms AutoCloseable {
+    val socket: ServerSocket
+
+    internal def this(socket: ServerSocket) { this.socket = socket }
+
+  public:
+    /** Waits for a connection. Blocks until one arrives or the listener is closed. */
+    def accept(): Conn {
+      try {
+        return new Conn(socket.accept())
+      } catch e: IOException {
+        throw new RuntimeException("Net: accept failed on port " + port() +
+          " (" + e.getMessage() + ")", e)
+      }
+    }
+
+    /** The port actually bound, which is the one to use after listening on 0. */
+    def port(): Int = socket.getLocalPort()
+
+    def isClosed(): Boolean = socket.isClosed()
+
+    /** "Listener on port 8080". */
+    override def toString(): String = "Listener on port " + port()
+
+    /** Idempotent. A blocked `accept` fails once this happens, which is how to stop one. */
+    def close(): void {
+      try {
+        socket.close()
+      } catch e: IOException {
+        // Closing twice, or closing an already-broken socket, is not a failure
+        // worth making a caller handle.
+      }
+    }
+  }
+
+  // ========== Internals ==========
+
+  internal static def closeQuietly(socket: Socket): void {
+    try {
+      socket.close()
+    } catch e: IOException {
+      // See Listener.close.
+    }
+  }
+
+private:
+  def this { }
+
+  static def requireHost(host: String?): void {
+    if host == null || host.isEmpty() {
+      throw new IllegalArgumentException("Net: host must not be empty")
+    }
+  }
+
+  static def requirePort(port: Int, what: String): void {
+    if port < 0 || port > 65535 {
+      throw new IllegalArgumentException(
+        "Net: " + what + " must be between 0 and 65535, got " + port)
+    }
+  }
+}

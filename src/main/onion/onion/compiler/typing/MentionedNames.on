@@ -4,7 +4,7 @@ import {
   java.util.HashSet
   java.util.IdentityHashMap
   onion.compiler.AST
-  scala.collection.immutable.Set as Names
+  java.util.Set as Names
 }
 
 /** An over-approximation for narrowing memo keys. The cache lives for one typing
@@ -37,7 +37,7 @@ public:
     if cached != null { return cached }
     val names = new HashSet[String]()
     collect(node, names, false)
-    val result = scala.jdk.javaapi.CollectionConverters::asScala(names).toSet[String]()
+    val result = java.util.Collections::unmodifiableSet(names)
     memo.put(node, result)
     return result
   }

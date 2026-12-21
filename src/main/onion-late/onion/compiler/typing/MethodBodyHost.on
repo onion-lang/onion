@@ -27,7 +27,7 @@ import {
   java.util.Arrays
   java.util.HashMap
   java.util.HashSet
-  scala.collection.immutable.Set as Names
+  java.util.Set as Names
   scala.collection.mutable.ArrayBuffer
   scala.jdk.javaapi.CollectionConverters
 }
@@ -50,7 +50,7 @@ final class MethodBodyHost(
     foreach arg in args { names.add(arg.name()) }
     return names
   }
-  def namesSet(args: AST.Argument[]): Names[String] = ScalaInterop::set(new HashSet[String](namesOf(args)))
+  def namesSet(args: AST.Argument[]): Names[String] = new HashSet[String](namesOf(args))
   def typeOf(klass: TypedAST.ClassType): TypedAST.Type = CallParts::asType(klass)
   def noString(): String {
     val none: String? = null
@@ -216,18 +216,18 @@ public:
 
   // A default sees earlier parameters in unboxed slots. Later names are reserved.
   def defaultContext(method: TypedAST.MethodDefinition, isStatic: Boolean, expr: AST.Expression, args: AST.Argument[], i: Int, prefixTypes: TypedAST.Type[]): LocalContext {
-    val context = LocalContext::apply()
+    val context = new LocalContext()
     if isStatic { context.setStatic(true) }
     context.setMethod(method)
     context.setReassignedNames(bodyContext.assignedNames(expr))
     addClosureAssignedNames(context, expr)
     val elements = new ArrayList[AST.BlockElement]()
     elements.add(expr)
-    context.markAsBoxed(CapturedVariableScanner::scanElements(ScalaInterop::list(elements)))
+    context.markAsBoxed(CapturedVariableScanner::scanElements(elements))
     for var j: Int = 0; j < i && j < prefixTypes.length; j++ { context.addUnboxed(args[j].name(), prefixTypes[j], false) }
     val later = new HashSet[String]()
     for var j: Int = i; j < args.length; j++ { later.add(args[j].name()) }
-    context.`laterParameterNames_$eq`(ScalaInterop::set(later))
+    context.`laterParameterNames_$eq`(later)
     return context
   }
   def typedAssignable(expr: AST.Expression, context: LocalContext, tp: TypedAST.Type): TypedAST.Term {
@@ -320,7 +320,7 @@ public:
   def addClosureAssignedNames(context: LocalContext, body: AST.Node): void =
     context.addClosureAssignedNames(CapturedVariableScanner::assignedInClosures(body, (n: AST.Node) -> bodyContext.assignedNames(n)))
   def sharedParameters(args: AST.Argument[], body: AST.Node, assigned: Object): Object =
-    CapturedVariableScanner::sharedParameters(ScalaInterop::list(namesOf(args)), body, assigned as Names[String])
+    CapturedVariableScanner::sharedParameters(namesOf(args), body, assigned as Names[String])
   def markAsBoxed(context: LocalContext, names: Object): void =
     context.markAsBoxed(names as Names[String])
   def markCapturedVariables(context: LocalContext, args: AST.Argument[], block: AST.BlockExpression): void =

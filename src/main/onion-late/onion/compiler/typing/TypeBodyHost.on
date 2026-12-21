@@ -180,7 +180,7 @@ public:
     return values
   }
   def staticContext(): LocalContext {
-    val context = LocalContext::apply()
+    val context = new LocalContext()
     context.setStatic(true)
     return context
   }

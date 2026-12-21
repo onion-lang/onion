@@ -25,8 +25,8 @@ trait BodyContextState:
   def report(error: SemanticError, node: AST.Node, items: AnyRef*): Unit
   def problemCount: Int
   def dropProblemsSince(start: Int): Unit
-  def deferredAssignedNames: Set[String]
-  def assignedNames(node: AST.Node): Set[String]
+  def deferredAssignedNames: java.util.Set[String]
+  def assignedNames(node: AST.Node): java.util.Set[String]
   def tryCount: Int
   def tryCount_=(value: Int): Unit
 

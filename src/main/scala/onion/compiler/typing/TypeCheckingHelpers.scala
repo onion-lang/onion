@@ -17,10 +17,10 @@ private[typing] object TypeCheckingHelpers {
 
   /** A type descriptor as the source wrote it, for diagnostics (#3009, #3159). */
   def writtenForm(desc: AST.TypeDescriptor): String = desc match {
-    case AST.PrimitiveType(kind) => kind.toString.capitalize
-    case AST.ParameterizedType(c, ps) => writtenForm(c) + ps.asScala.map(writtenForm).mkString("[", ", ", "]")
-    case AST.ArrayType(c) => writtenForm(c) + "[]"
-    case AST.NullableType(i) => writtenForm(i) + "?"
+    case t: AST.PrimitiveType => t.kind.toString.capitalize
+    case p: AST.ParameterizedType => writtenForm(p.component) + p.paramsList.asScala.map(writtenForm).mkString("[", ", ", "]")
+    case a: AST.ArrayType => writtenForm(a.component) + "[]"
+    case n: AST.NullableType => writtenForm(n.inner) + "?"
     case f: AST.FunctionType =>
       val ps = f.paramsList
       val args = if ps.size == 1 && (ps.get(0).isInstanceOf[AST.PrimitiveType] || ps.get(0).isInstanceOf[AST.ReferenceType])

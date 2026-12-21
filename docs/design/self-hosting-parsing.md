@@ -29,8 +29,8 @@ structural equality.
 A node stores Java lists and sets. Both parsers build the lists directly.
 A field like `argsList()` returns the list supplied by the parser. Optional
 components use null, as in `defaultSectionOrNull()`. Imports, map entries,
-catch clauses and select branches use `AST.Pair`. Scala pattern matches
-read the stored components through `unapply`.
+catch clauses and select branches use `AST.Pair`. Scala tests that use structured
+patterns define their own extractors in the rewriting suite.
 
 Tree scans visit `Tree.components()` in constructor order. The record copy
 helpers are defined alongside the records so Onion can resolve their named

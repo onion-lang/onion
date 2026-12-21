@@ -40,14 +40,14 @@ private[compiler] object JsonShapeComponents {
   /** The first `shape name = json` clause of a record, the one a nesting record reads it by. */
   def firstJsonClause(declaration: AST.RecordDeclaration): Option[AST.ShapeClause] =
     declaration.shapesList.asScala.find(_.source match {
-      case AST.FormatSource(f) => isJsonFormat(f)
+      case f: AST.FormatSource => isJsonFormat(f.format)
       case _                   => false
     })
 
   /** Whether every shape clause of the record is a json one: only then may components go beyond scalars. */
   def allJson(declaration: AST.RecordDeclaration): Boolean =
     declaration.shapesList.size() > 0 && declaration.shapesList.asScala.forall(_.source match {
-      case AST.FormatSource(f) => isJsonFormat(f)
+      case f: AST.FormatSource => isJsonFormat(f.format)
       case _                   => false
     })
 

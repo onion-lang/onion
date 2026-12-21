@@ -4,7 +4,8 @@ import {
   java.util.Collections
   java.util.IdentityHashMap
   java.lang.Boolean as JBoolean
-  scala.collection.immutable.Set as Names
+  java.util.Set as Names
+  java.util.HashSet
 }
 
 /**
@@ -15,9 +16,9 @@ import {
  * `if p != null` and `if p is T` may narrow it.
  */
 final class AssignedVariableScanner {
-  static val empty: Names[String] = scala.jdk.javaapi.CollectionConverters::asScala(Collections::emptySet[String]()).toSet[String]()
+  static val empty: Names[String] = Collections::emptySet[String]()
 
-  static def single(name: String): Names[String] = empty.incl(name)
+  static def single(name: String): Names[String] = Collections::singleton(name)
 
   static def isLeaf(value: Object): Boolean =
     value is String || value is java.lang.Number || value is JBoolean || value is Location
@@ -45,7 +46,7 @@ final class AssignedVariableScanner {
   static def visitNode(n: AST.Node, memo: IdentityHashMap[AST.Node, Names[String]]): Names[String] {
     if n is AST.BlockExpression {
       val parsed = (n as AST.BlockExpression).assignedNamesSet()
-      if parsed != null { return scala.jdk.javaapi.CollectionConverters::asScala(parsed).toSet[String]() } // the parser's answer
+      if parsed != null { return parsed } // the parser's answer
     }
     val remember = memoizable(n)
     if remember {
@@ -67,10 +68,18 @@ final class AssignedVariableScanner {
   /** `start` joined, in order, with what each part assigns. */
   static def visitParts(start: Names[String], parts: Object[], memo: IdentityHashMap[AST.Node, Names[String]]): Names[String] {
     var found = start
-    for var i: Int = 0; i < parts.length; i++ {
-      found = union(found, visitAny(parts[i], memo))
+    var merged: HashSet[String]? = null
+    foreach part: Object in parts {
+      val names = visitAny(part, memo)
+      if !names.isEmpty() {
+        if found.isEmpty() { found = names }
+        else {
+          if merged == null { merged = new HashSet[String](found) }
+          merged!!.addAll(names)
+        }
+      }
     }
-    return found
+    return if merged == null { found } else { Collections::unmodifiableSet(merged) }
   }
 
   static def visitAny(any: Object?, memo: IdentityHashMap[AST.Node, Names[String]]): Names[String] {
@@ -80,22 +89,22 @@ final class AssignedVariableScanner {
     return if parts == null { none() } else { visitParts(none(), parts as Object[], memo) }
   }
 
-  static def walkLambdas(any: Object?, found: Names[String]): Names[String] {
-    if any == null || isLeaf(any) { return found }
+  static def walkLambdas(any: Object?, found: HashSet[String]): void {
+    if any == null || isLeaf(any) { return }
     if any is AST.ClosureExpression {
-      return union(found, visitNode((any as AST.ClosureExpression).body(), new IdentityHashMap[AST.Node, Names[String]]()))
+      found.addAll(visitNode((any as AST.ClosureExpression).body(), new IdentityHashMap[AST.Node, Names[String]]()))
+      return
     }
     if any is AST.TypeDeclaration || any is AST.FunctionDeclaration {
-      return union(found, visitNode(any as AST.Node, new IdentityHashMap[AST.Node, Names[String]]()))
+      found.addAll(visitNode(any as AST.Node, new IdentityHashMap[AST.Node, Names[String]]()))
+      return
     }
     // An Iterable or an array lists its elements; a node or tuple supplies its fields.
     val parts = AST::parts(any)
-    var acc = found
     if parts != null {
       val listed = parts as Object[]
-      for var i: Int = 0; i < listed.length; i++ { acc = walkLambdas(listed[i], acc) }
+      for var i: Int = 0; i < listed.length; i++ { walkLambdas(listed[i], found) }
     }
-    return acc
   }
 
 
@@ -104,7 +113,9 @@ public:
   static def union(left: Names[String], right: Names[String]): Names[String] {
     if left.isEmpty() { return right }
     if right.isEmpty() { return left }
-    return left.union(right) as Names[String]
+    val names = new HashSet[String](left)
+    names.addAll(right)
+    return Collections::unmodifiableSet(names)
   }
 
   static def scan(node: AST.Node): Names[String] =
@@ -115,8 +126,8 @@ public:
     visitNode(node, memo)
 
   static def assignedInLambdas(nodes: Object[]): Names[String] {
-    var found = empty
-    foreach node: Object in nodes { found = walkLambdas(node, found) }
-    return found
+    val found = new HashSet[String]()
+    foreach node: Object in nodes { walkLambdas(node, found) }
+    return Collections::unmodifiableSet(found)
   }
 }

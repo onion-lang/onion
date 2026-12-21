@@ -97,11 +97,11 @@ public:
   def stopReturnCollection(context: LocalContext): void =
     context.stopReturnTypeCollection()
   def assignedNames(closureBody: AST.Node): java.util.Set[String] =
-    CollectionConverters::asJava(bodyContext.assignedNames(closureBody))
+    bodyContext.assignedNames(closureBody)
   def sharedParameters(names: java.util.List[String], closureBody: AST.Node, assigned: java.util.Set[String]): java.util.Set[String] =
     CapturedVariableScanner::sharedParameters(names, closureBody, assigned)
   def markAsBoxed(context: LocalContext, names: java.util.Set[String]): void =
-    context.markAsBoxed(ScalaInterop::set(names))
+    context.markAsBoxed(names)
   def sharedCopy(arg: AST.Argument, argType: TypedAST.Type, from: ClosureLocalBinding, index: Int): TypedAST.ActionStatement =
     new TypedAST.ExpressionActionStatement(
       new TypedAST.SetLocal(arg.location(), 0, index, argType, new TypedAST.RefLocal(arg.location(), 0, from.index(), argType)))

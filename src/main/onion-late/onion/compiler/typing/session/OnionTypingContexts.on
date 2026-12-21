@@ -17,7 +17,7 @@ import {
   scala.Option as ScalaOption
   scala.collection.immutable.Seq as ScalaSeq
   scala.collection.immutable.List as ScalaList
-  scala.collection.immutable.Set as Names
+  java.util.Set as Names
 }
 
 /** Keep imports and postponed bounds with their unit. A structural key would hash

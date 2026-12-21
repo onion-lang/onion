@@ -93,13 +93,13 @@ public:
       if element is AST.BlockElement {
         val node = element as AST.BlockElement
         elements.add(node)
-        if recorded == null { assignments.addAll(CollectionConverters::asJava(AssignedVariableScanner::scan(node))) }
+        if recorded == null { assignments.addAll(AssignedVariableScanner::scan(node)) }
         context.addClosureAssignedNames(CapturedVariableScanner::assignedInClosures(node))
       }
     }
-    context.markAsBoxed(CapturedVariableScanner::scanElements(ScalaInterop::list(elements), ScalaInterop::set(args)))
-    if recorded == null { context.setReassignedNames(ScalaInterop::set(assignments)) }
-    else { context.setReassignedNames(ScalaInterop::set(recorded)) }
+    context.markAsBoxed(CapturedVariableScanner::scanElements(elements, args))
+    if recorded == null { context.setReassignedNames(assignments) }
+    else { context.setReassignedNames(recorded) }
   }
   def translate(node: AST.BlockElement, context: LocalContext): TypedAST.ActionStatement =
     body.translate(node, context)

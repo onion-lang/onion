@@ -6,7 +6,6 @@ import {
   onion.compiler.typing.session.TypingBodyContext
   java.util.HashSet
   java.util.function.Supplier
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /** End flow narrowings at the first element that can change the narrowed variable. */
@@ -29,7 +28,7 @@ public:
     if narrowed.isEmpty() { return typeIt.get() }
     val assigned = body.assignedNames(element)
     val hit = new HashSet[String]()
-    foreach name in CollectionConverters::asJava(narrowed) {
+    foreach name in narrowed {
       if assigned.contains(name) { hit.add(name) }
     }
     if hit.isEmpty() { return typeIt.get() }

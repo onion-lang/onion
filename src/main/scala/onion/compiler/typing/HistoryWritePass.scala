@@ -107,7 +107,7 @@ final class HistoryWritePass(typing: Typing, builtType: String => Option[onion.c
   private def builtCallees(m: AST.MethodDeclaration): Map[(String, String), HistoryProver.Callee] =
     (for {
       a <- m.argsList.asScala.toList
-      typeName <- Option(a.typeRef).map(_.desc).collect { case AST.ReferenceType(n, _) => n }.toList.distinct
+      typeName <- Option(a.typeRef).map(_.desc).collect { case ref: AST.ReferenceType => ref.name }.toList.distinct
       classType <- builtType(typeName).toList
       method <- classType.methods
       ref <- Some(method).collect { case r: onion.compiler.environment.ImportedMethod => r }

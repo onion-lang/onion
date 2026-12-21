@@ -110,7 +110,7 @@ object CallSupportGlue {
     term.kind == BinaryTerm.Kind.DIVIDE || term.kind == BinaryTerm.Kind.MOD || term.kind == BinaryTerm.Kind.ELVIS
   def begin(terms: Array[Term]): Term = new Begin(terms)
   def newLocal(context: LocalContext, t: Type): ClosureLocalBinding =
-    new ClosureLocalBinding(0, context.add(context.newName, t, isMutable = false), t, false, false)
+    new ClosureLocalBinding(0, context.add(context.newName, t, false), t, false, false)
   def primitiveOfBoxName(name: String): BasicType = onion.compiler.toolbox.OnionBoxingRules.primitiveOfBoxName(name)
   def neverReturnsNormally(closure: AST.ClosureExpression): Boolean = ClosureBodyAnalysis.neverReturnsNormally(closure)
   def ambiguousCallArguments(argTypes: Array[Type], firstVararg: Boolean, secondVararg: Boolean): AnyRef =

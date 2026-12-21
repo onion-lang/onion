@@ -16,7 +16,7 @@ class MethodArityPruningSpec extends AnyFunSuite:
 
   private def checkRejected(arguments: Array[Type], supplied: Int, vararg: Boolean): Unit =
     val table = new CountingTable
-    val owner = new ClassDefinition(null, false, 0, "Owner", null, Seq.empty)
+    val owner = new ClassDefinition(null, false, 0, "Owner", null, java.util.Collections.emptyList())
     val method = new MethodDefinition(null, 0, owner, "call", arguments, BasicType.VOID, null, Array.empty[TypeParameter], Array.empty[ClassType], vararg)
     assert(!applicable(method, new Array[Term](supplied), table))
     assert(table.specializations == 0, "arity rejection must precede type specialization")
@@ -33,7 +33,7 @@ class MethodArityPruningSpec extends AnyFunSuite:
 
   test("keeps omitted default arguments applicable"):
     val table = new CountingTable
-    val owner = new ClassDefinition(null, false, 0, "Owner", null, Seq.empty)
+    val owner = new ClassDefinition(null, false, 0, "Owner", null, java.util.Collections.emptyList())
     val method = new MethodDefinition(null, 0, owner, "call", Array(BasicType.INT), BasicType.VOID, null)
     method.setArgumentsWithDefaults(Array(MethodArgument("value", BasicType.INT, Some(new IntValue(7)))))
     assert(applicable(method, Array.empty, table))
@@ -41,7 +41,7 @@ class MethodArityPruningSpec extends AnyFunSuite:
 
   test("keeps empty and expanded varargs applicable"):
     val table = new CountingTable
-    val owner = new ClassDefinition(null, false, 0, "Owner", null, Seq.empty)
+    val owner = new ClassDefinition(null, false, 0, "Owner", null, java.util.Collections.emptyList())
     val method = new MethodDefinition(null, 0, owner, "call", Array(table.loadArray(BasicType.INT, 1)), BasicType.VOID, null, Array.empty[TypeParameter], Array.empty[ClassType], true)
     val array = new NewArrayWithValues(null, table.loadArray(BasicType.INT, 1), Array[Term](new IntValue(1)))
     for supplied <- Seq(Array.empty[Term], Array[Term](new IntValue(1), new IntValue(2)), Array[Term](array)) do
@@ -49,7 +49,7 @@ class MethodArityPruningSpec extends AnyFunSuite:
 
   test("preserves the fixed-arity fallback for a zero-parameter vararg declaration"):
     val table = new CountingTable
-    val owner = new ClassDefinition(null, false, 0, "Owner", null, Seq.empty)
+    val owner = new ClassDefinition(null, false, 0, "Owner", null, java.util.Collections.emptyList())
     val method = new MethodDefinition(null, 0, owner, "call", Array.empty, BasicType.VOID, null, Array.empty[TypeParameter], Array.empty[ClassType], true)
     assert(applicable(method, Array.empty, table))
     checkRejected(Array.empty, 1, true)

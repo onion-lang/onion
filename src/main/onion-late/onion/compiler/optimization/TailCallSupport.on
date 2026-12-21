@@ -11,7 +11,6 @@ import {
   onion.compiler.toolbox.OnionBoxingRules
   onion.compiler.toolbox.MessageBundle
   onion.compiler.typing.ScalaInterop
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /** Operations shared by the two tail-call passes. */
@@ -19,11 +18,8 @@ final class TailCallSupport {
 public:
   def this {}
 
-  static def seq[T](items: List[T]): scala.collection.immutable.Seq[T] =
-    CollectionConverters::asScala(items).toList()
-
   static def methods(owner: TypedAST.ClassDefinition): List[TypedAST.Method] =
-    CollectionConverters::asJava(owner.methods())
+    owner.methods()
 
   /** An override can change a virtual call's target even when the method name matches. */
   static def ownerCannotBeExtended(method: TypedAST.MethodDefinition): Boolean {
@@ -43,12 +39,12 @@ public:
   }
 
   static def setTcoLoopVars(method: TypedAST.MethodDefinition, offset: Int): void {
-    val vars = new ArrayList[scala.Tuple2[Object, TypedAST.Type]]()
+    val vars = new ArrayList[TypedAST.LoopVariable]()
     val args = method.arguments()
     for var i: Int = 0; i < args.length; i++ {
-      vars.add(new scala.Tuple2[Object, TypedAST.Type](JInteger::valueOf(i + offset), args[i]))
+      vars.add(new TypedAST.LoopVariable(i + offset, args[i]))
     }
-    method.setTcoLoopVars(seq(vars))
+    method.setTcoLoopVars(vars)
   }
 
   static def boxedClassName(primitive: TypedAST.BasicType): String? = OnionBoxingRules::boxedClassName(primitive)
@@ -71,7 +67,7 @@ public:
     for var i: Int = 0; i < params.length; i++ { args[i] = params[i] }
     args[params.length] = TypedAST.BasicType::INT
     return new TypedAST.MethodDefinition(null, AST::M_PRIVATE() | AST::M_STATIC(), owner as TypedAST.ClassType,
-      name, args, result, body, new TypedAST.TypeParameter[0], new TypedAST.ClassType[0], false, ScalaInterop::emptySet())
+      name, args, result, body, new TypedAST.TypeParameter[0], new TypedAST.ClassType[0], false, TypedAST::emptySet())
   }
 
   static def stateIs(index: Int, id: Int): TypedAST.Term =

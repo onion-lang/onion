@@ -174,7 +174,7 @@ private:
       if !(terms[i] is TypedAST.StatementTerm) { return null }
       statements.add((terms[i] as TypedAST.StatementTerm).statement())
     }
-    return new TypedAST.StatementBlock(begin.location(), TailCallSupport::seq(statements))
+    return new TypedAST.StatementBlock(begin.location(), statements)
   }
 
   /**
@@ -367,11 +367,11 @@ private:
     // The type checker's default `return` at the end is unreachable after a tail call.
     if transformed.size > 1 && transformed[transformed.size - 1] is TypedAST.Return { transformed.remove(transformed.size - 1) }
 
-    val loopBody = new TypedAST.StatementBlock(null, TailCallSupport::seq(transformed))
+    val loopBody = new TypedAST.StatementBlock(null, transformed)
     val loop = new TypedAST.ConditionalLoop(new TypedAST.BoolValue(null, true), loopBody)
     val whole = new ArrayList[TypedAST.ActionStatement]()
     whole.add(loop)
-    method.setBlock(new TypedAST.StatementBlock(null, TailCallSupport::seq(whole)))
+    method.setBlock(new TypedAST.StatementBlock(null, whole))
   }
 
   /** One statement, with its tail calls replaced. */
@@ -402,7 +402,7 @@ private:
       for var i: Int = 0; i < statements.length; i++ {
         transformed.add(transformStatement(statements[i], method, paramTypes, tempVarOffset))
       }
-      return new TypedAST.StatementBlock(block.location(), TailCallSupport::seq(transformed))
+      return new TypedAST.StatementBlock(block.location(), transformed)
     }
     if stmt is TypedAST.IfStatement { return transformIf(stmt as TypedAST.IfStatement, method, paramTypes, tempVarOffset) }
     val inner = statementForm(stmt)
@@ -451,7 +451,7 @@ private:
       for var i: Int = 0; i < n - 1; i++ { statements.add(asStatement(terms[i])) }
       statements.add(new TypedAST.Return(null, terms[n - 1]))
     }
-    return new TypedAST.StatementBlock(begin.location(), TailCallSupport::seq(statements))
+    return new TypedAST.StatementBlock(begin.location(), statements)
   }
 
   /** Whether `owner` is the `java.lang` box class of the primitive `primitive`. */
@@ -501,7 +501,7 @@ private:
     if !sunk.returns() {
       statements.add(new TypedAST.Return(null, new TypedAST.Call(call.location(), result, call.method(), new TypedAST.Term[0])))
     }
-    return new TypedAST.StatementBlock(begin.location(), TailCallSupport::seq(statements))
+    return new TypedAST.StatementBlock(begin.location(), statements)
   }
 
   /** The value a sunk return returns: itself, or unboxed as `unbox` (an unboxing call) does. */
@@ -537,7 +537,7 @@ private:
       three.add(parts[0])
       three.add(sinkReturn(parts[1], result, unbox).statement())
       three.add(sinkReturn(parts[2], result, unbox).statement())
-      return new Sunk(new TypedAST.GuardedCaseBlock(guarded.location(), TailCallSupport::seq(three)), false)
+      return new Sunk(new TypedAST.GuardedCaseBlock(guarded.location(), three), false)
     }
     if stmt is TypedAST.StatementBlock && (stmt as TypedAST.StatementBlock).statements().length > 0 {
       val block = stmt as TypedAST.StatementBlock
@@ -546,7 +546,7 @@ private:
       val rebuilt = new ArrayList[TypedAST.ActionStatement]()
       for var i: Int = 0; i < statements.length - 1; i++ { rebuilt.add(statements[i]) }
       rebuilt.add(last.statement())
-      return new Sunk(new TypedAST.StatementBlock(block.location(), TailCallSupport::seq(rebuilt)), last.returns())
+      return new Sunk(new TypedAST.StatementBlock(block.location(), rebuilt), last.returns())
     }
     if stmt is TypedAST.IfStatement {
       val ifStmt = stmt as TypedAST.IfStatement
@@ -622,6 +622,6 @@ private:
       }
     }
     assignments.add(new TypedAST.Continue())
-    return new TypedAST.StatementBlock(null, TailCallSupport::seq(assignments))
+    return new TypedAST.StatementBlock(null, assignments)
   }
 }

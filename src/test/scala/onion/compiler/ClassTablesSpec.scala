@@ -67,3 +67,15 @@ class ClassTablesSpec extends AnyFunSuite:
     assert(a.component eq first)
     assert(b.component eq next)
     assert(a ne b)
+
+  test("applied types retain a stable cache key when a caller reuses an argument list"):
+    val owner = TypedAST.ClassDefinition.newClass(0, "Pair")
+    val args = new java.util.ArrayList[TypedAST.Type]()
+    args.add(TypedAST.BasicType.INT)
+    args.add(TypedAST.BasicType.LONG)
+    val pair = TypedAST.AppliedClassType(owner, args)
+    args.set(0, TypedAST.BasicType.DOUBLE)
+    assert(pair.typeArguments.head eq TypedAST.BasicType.INT)
+    assert(!(TypedAST.AppliedClassType(owner, args) eq pair))
+    args.set(0, TypedAST.BasicType.INT)
+    assert(TypedAST.AppliedClassType(owner, args) eq pair)

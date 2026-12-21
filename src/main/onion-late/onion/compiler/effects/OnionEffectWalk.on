@@ -112,7 +112,7 @@ final class OnionEffectWalk {
   def isUnit(x: Object?): Boolean = x != null && units.contains(x)
 
   /** The program methods a class declares, in declaration order. */
-  static def methodsOf(c: TypedAST.ClassType): List[TypedAST.Method] = CollectionConverters::asJava(c.methods())
+  static def methodsOf(c: TypedAST.ClassType): List[TypedAST.Method] = c.methods()
 
   /** `name`'s program class and each program superclass: the JVM initializes a superclass first. */
   def programChain(name: String): List[TypedAST.ClassDefinition] {
@@ -311,7 +311,7 @@ final class OnionEffectWalk {
     val c = cls as TypedAST.ClassType
     if !seen.add(nameOf(c)) { return false }
     if nameOf(c) == ancestor || inheritsIn(c.superClass(), ancestor, seen) { return true }
-    foreach i in CollectionConverters::asJava(c.interfaces()) {
+    foreach i in c.interfaces() {
       if inheritsIn(i, ancestor, seen) { return true }
     }
     return false
@@ -485,7 +485,7 @@ public:
     if Modifier::isSyntheticInterfaceForward(md.modifier()) {
       val seen = new HashSet[String]()
       val found = new ArrayList[TypedAST.MethodDefinition]()
-      foreach i in CollectionConverters::asJava(rec.interfaces()) { defaults(i, md.name(), arity, seen, found) }
+      foreach i in rec.interfaces() { defaults(i, md.name(), arity, seen, found) }
       foreach om in found {
         if state.callee(om) { state.internalSite(md.location(), reference(om), om, false) }
       }
@@ -517,7 +517,7 @@ public:
         found.add(m as TypedAST.MethodDefinition)
       }
     }
-    foreach i in CollectionConverters::asJava(cls.interfaces()) { defaults(i, name, arity, seen, found) }
+    foreach i in cls.interfaces() { defaults(i, name, arity, seen, found) }
   }
 
   def superInit(ctor: TypedAST.ConstructorDefinition): void {

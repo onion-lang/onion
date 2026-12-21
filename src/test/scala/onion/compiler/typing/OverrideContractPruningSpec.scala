@@ -15,8 +15,8 @@ class OverrideContractPruningSpec extends AnyFunSuite:
     val table = new CountingTable
     val typing = new Typing(CompilerConfig(Seq.empty, "", "UTF-8", "", 10)):
       override private[compiler] def table_ : ClassTable = table
-    val base = new ClassDefinition(null, false, 0, "Base", null, Seq.empty)
-    val child = new ClassDefinition(null, false, 0, "Child", base, Seq.empty)
+    val base = new ClassDefinition(null, false, 0, "Base", null, java.util.Collections.emptyList())
+    val child = new ClassDefinition(null, false, 0, "Child", base, java.util.Collections.emptyList())
     def method(owner: ClassDefinition, name: String): MethodDefinition =
       new MethodDefinition(null, Modifier.PUBLIC, owner, name, Array(BasicType.INT), BasicType.VOID, null)
     base.add(method(base, "inherited"))
@@ -35,8 +35,8 @@ class OverrideContractPruningSpec extends AnyFunSuite:
 
   test("preserves the last implementation for duplicate erased keys"):
     val typing = new Typing(CompilerConfig(Seq.empty, "", "UTF-8", "", 10))
-    val base = new ClassDefinition(null, false, 0, "Base", null, Seq.empty)
-    val child = new ClassDefinition(null, false, 0, "Child", base, Seq.empty)
+    val base = new ClassDefinition(null, false, 0, "Base", null, java.util.Collections.emptyList())
+    val child = new ClassDefinition(null, false, 0, "Child", base, java.util.Collections.emptyList())
     base.add(new MethodDefinition(null, Modifier.PUBLIC, base, "call", Array(BasicType.INT), BasicType.VOID, null))
     child.add(new MethodDefinition(null, Modifier.PUBLIC, child, "call", Array(BasicType.INT), BasicType.INT, null))
     child.add(new MethodDefinition(null, Modifier.PUBLIC, child, "call", Array(BasicType.INT), BasicType.VOID, null))

@@ -122,7 +122,7 @@ public:
   def table(): ClassTable =
     bodyContext.table()
   def methods(tp: TypedAST.ClassType): TypedAST.Method[] =
-    CollectionConverters::asJava(tp.methods()).toArray(new TypedAST.Method[0])
+    tp.methods().toArray(new TypedAST.Method[0])
   def isAbstract(method: TypedAST.Method): Boolean =
     Modifier::isAbstract(method.modifier())
   def functionalView(tp: TypedAST.ClassType): TypedAST.ClassType =

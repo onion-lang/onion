@@ -80,6 +80,9 @@ enum.
 `OnionAssignments.on` types every assignment: a local, a bare field name (through `this`,
 or the class for a static field or a top-level `var`), `a[i] = v` on an array or as the
 `set`/`put` call on a `List` or `Map`, `o.f = v` (or the setter `setF(v)`), and `C::f = v`.
+Compound assignment `x op= v` is there too: `x = x op v`, with Java's cast back for a
+`Byte`, `Short` or `Char` variable, and the receiver and index of `a[i] op= v` bound to
+temps so each runs once.
 `AssignmentTyping` stays as the stand-in; `-Donion.assignments=scala` forces it.
 
 The check that a `List[E]` variable given another `Iterable[E]` should be declared

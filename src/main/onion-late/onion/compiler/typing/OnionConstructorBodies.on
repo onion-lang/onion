@@ -1,0 +1,357 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.LocalContext
+  onion.compiler.TypedAST
+  java.util.ArrayList
+}
+
+/** A constructor chosen for `: Parent(..)`, with the arguments adapted to it. */
+final class SuperMatch {
+public:
+  val ctors: TypedAST.ConstructorRef[]
+  val params: TypedAST.Term[]?
+
+  def this(ctors: TypedAST.ConstructorRef[], params: TypedAST.Term[]?) {
+    this.ctors = ctors
+    this.params = params
+  }
+}
+
+/**
+ * A constructor's delegation, typed in Onion.
+ *
+ *   def this(..) : Parent(a, b)   the parent's constructor, chosen as `new Parent(a, b)` chooses
+ *   def this(..) : this(a)        one of the class's own constructors
+ *
+ * Named arguments and omitted defaults bind as for `new` (#2659, #2660, #2801); a primitive
+ * boxes into `Box[Int]`'s `T`; a slot that mentions the parent's type variables takes the
+ * assignment rule (#2840, #3003, #3016); trailing arguments spread into varargs (#3006).
+ * Reading the object before it exists is E0090; a private parent constructor E0013 (#2662);
+ * `null` into a non-null parameter W0012 (#2477).
+ *
+ * It answers as `MethodBodySupport` does, the Scala code that stays as the stand-in for a
+ * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionConstructorBodies conforms ConstructorBodies {
+  val host: MethodBodyHost
+
+  static def items1(a: Object): Object[] {
+    val xs = new Object[1]
+    xs[0] = a
+    return xs
+  }
+  static def items2(a: Object, b: Object): Object[] {
+    val xs = new Object[2]
+    xs[0] = a
+    xs[1] = b
+    return xs
+  }
+  static def items3(a: Object, b: Object, c: Object): Object[] {
+    val xs = new Object[3]
+    xs[0] = a
+    xs[1] = b
+    xs[2] = c
+    return xs
+  }
+  static def items4(a: Object, b: Object, c: Object, d: Object): Object[] {
+    val xs = new Object[4]
+    xs[0] = a
+    xs[1] = b
+    xs[2] = c
+    xs[3] = d
+    return xs
+  }
+  static def refs(list: java.util.List[TypedAST.ConstructorRef]): TypedAST.ConstructorRef[] {
+    val result = new TypedAST.ConstructorRef[list.size()]
+    for var i: Int = 0; i < result.length; i++ { result[i] = list[i] }
+    return result
+  }
+  static def one(c: TypedAST.ConstructorRef): TypedAST.ConstructorRef[] {
+    val result = new TypedAST.ConstructorRef[1]
+    result[0] = c
+    return result
+  }
+  static def hasNull(terms: TypedAST.Term[]): Boolean {
+    foreach t in terms {
+      val tt: TypedAST.Term? = t
+      if tt == null { return true }
+    }
+    return false
+  }
+  static def isTypeVariableSlot(formal: TypedAST.Type): Boolean {
+    if formal is TypedAST.TypeVariableType { return true }
+    if formal is TypedAST.NullableType { return (formal as TypedAST.NullableType).innerType() is TypedAST.TypeVariableType }
+    return false
+  }
+
+  /** The object does not exist while its delegation's arguments run: a read of it is E0090. */
+  def reportThisBeforeDelegation(terms: TypedAST.Term[], sources: AST.Node[]): void {
+    for var i: Int = 0; i < terms.length && i < sources.length; i++ {
+      val term: TypedAST.Term? = terms[i]
+      val source: AST.Node? = sources[i]
+      if term != null && source != null && host.containsThis(term as TypedAST.Term) {
+        host.report(host.THIS_BEFORE_CONSTRUCTOR_DELEGATION(), source as AST.Node, items1(host.definition()))
+        return
+      }
+    }
+  }
+
+  def superConstructorAccessible(node: AST.ConstructorDeclaration, ctor: TypedAST.ConstructorRef): Boolean =
+    node.selfDelegation() || host.isMemberAccessible(ctor)
+
+  def reportInaccessibleSuperConstructor(node: AST.ConstructorDeclaration, ctor: TypedAST.ConstructorRef): void {
+    host.report(host.METHOD_NOT_ACCESSIBLE(), node, items4(ctor.affiliation(), "new", ctor.getArgs(), host.definition()))
+  }
+
+  /** `: A(b = 7)`, and `: A(7)` with `b` omitted: bound by name, defaults filled, as `new A(..)` does. */
+  def delegateFillingDefaults(node: AST.ConstructorDeclaration, constructor: TypedAST.ConstructorDefinition, context: LocalContext,
+                              targetClass: TypedAST.ClassType, positional: TypedAST.Term[]?): void {
+    val resolved: Object[]? = host.resolveWithNamedArgs(node, targetClass, context, positional as TypedAST.Term[])
+    if resolved == null { return }
+    val r = resolved as Object[]
+    val ctor = r[0] as TypedAST.ConstructorDefinition
+    if !superConstructorAccessible(node, ctor) {
+      reportInaccessibleSuperConstructor(node, ctor)
+      return
+    }
+    val params = r[1] as TypedAST.Term[]
+    reportThisBeforeDelegation(params, r[2] as AST.Node[])
+    // The named arguments run in written order (#2801).
+    val ordered = host.evaluateInWrittenOrder(node, ctor, params, context)
+    host.finishConstructorBody(constructor, host.newSuper(targetClass, ctor.getArgs(), ordered, node.selfDelegation()), node, context)
+  }
+
+  /** W0012 for `null` into a non-null parameter of an Onion parent constructor (#2477). */
+  def warnNullSuperArguments(targetClass: TypedAST.ClassType, ctor: TypedAST.ConstructorRef, args: AST.Expression[], params: TypedAST.Term[]): void {
+    if !host.isConstructorDefinition(ctor) { return }
+    val formals = host.substitutedFormals(targetClass, ctor)
+    for var i: Int = 0; i < args.length && i < params.length && i < formals.length; i++ {
+      val p: TypedAST.Term? = params[i]
+      val f = formals[i]
+      if p != null && (p as TypedAST.Term).`type`().isNullType() && !f.isBasicType() && !admitsNull(f) {
+        host.warnNullToNonNullable(args[i].location(), f.displayName())
+      }
+    }
+  }
+
+  static def admitsNull(f: TypedAST.Type): Boolean {
+    if f is TypedAST.TypeVariableType { return (f as TypedAST.TypeVariableType).acceptsNullable() }
+    return f.isNullable() || f.isNullType()
+  }
+
+  /** Whether one argument fits a parent constructor slot that mentions a type variable (#2677, #2840, #3016). */
+  def superSlotFits(formal: TypedAST.Type?, param: TypedAST.Term?): Boolean {
+    if formal == null { return true }
+    val f = formal as TypedAST.Type
+    var primitiveIntoVar = false
+    if param != null {
+      val pt: TypedAST.Type? = (param as TypedAST.Term).`type`()
+      primitiveIntoVar = pt != null && (pt as TypedAST.Type).isBasicType() && isTypeVariableSlot(f)
+    }
+    if primitiveIntoVar { return false }
+    var concreteSlotFits = host.containsTypeVariable(f) || param == null
+    if !concreteSlotFits {
+      val pt: TypedAST.Type? = (param as TypedAST.Term).`type`()
+      concreteSlotFits = pt == null || host.isConstructorArgAssignable(f, pt as TypedAST.Type)
+    }
+    return concreteSlotFits && host.typeVariableSlotFits(f, param as TypedAST.Term)
+  }
+
+  /** The constructor `: C[T](..)` resolved, checked against its type-variable slots; misfits retyped against them. */
+  def fitSuperTypeVariableSlots(targetClass: TypedAST.ClassType, ctor: TypedAST.ConstructorRef, args: AST.Expression[],
+                                params0: TypedAST.Term[], resolved: TypedAST.Term[]?, context: LocalContext): SuperMatch {
+    if !(targetClass is TypedAST.AppliedClassType) || ctor.getArgs().length != params0.length { return new SuperMatch(one(ctor), resolved) }
+    val formals = host.substitutedFormals(targetClass, ctor)
+    val misfits = new ArrayList[java.lang.Integer]()
+    for var i: Int = 0; i < formals.length; i++ {
+      if !superSlotFits(formals[i], params0[i]) { misfits.add(i) }
+    }
+    if misfits.isEmpty() { return new SuperMatch(one(ctor), resolved) }
+    val retyped = new TypedAST.Term[params0.length]
+    for var i: Int = 0; i < params0.length; i++ { retyped[i] = params0[i] }
+    foreach boxed in misfits {
+      val i: Int = boxed
+      if !formals[i].isBasicType() {
+        val term: TypedAST.Term? = host.typedQuietly(args[i], context, host.wildcardsAtBounds(formals[i]))
+        if term != null {
+          val tt: TypedAST.Type? = (term as TypedAST.Term).`type`()
+          if tt != null { retyped[i] = term as TypedAST.Term }
+        }
+      }
+    }
+    // A lambda whose result is free (it never returns, or only `null`) takes the slot's type (#3003, #3018).
+    var fits = true
+    foreach boxed in misfits {
+      val i: Int = boxed
+      if fits {
+        fits = (superSlotFits(formals[i], retyped[i]) || host.lambdaResultIsFree(retyped[i])) &&
+          host.isConstructorArgAssignable(formals[i], retyped[i].`type`())
+      }
+    }
+    if fits { return new SuperMatch(one(ctor), host.adaptArguments(retyped, formals)) }
+    return new SuperMatch(new TypedAST.ConstructorRef[0], params0)
+  }
+
+  /** Boxing-aware fallback: `class IntBox(v: Int) : Box[Int](v)` boxes `v` into `T`. */
+  def findSuperConstructorWithBoxing(targetClass: TypedAST.ClassType, params: TypedAST.Term[]): SuperMatch {
+    val candidates = new ArrayList[TypedAST.ConstructorRef]()
+    foreach c in targetClass.constructors() {
+      val formals = host.substitutedFormals(targetClass, c)
+      var fits = formals.length == params.length
+      for var i: Int = 0; fits && i < formals.length; i++ { fits = host.isConstructorArgAssignable(formals[i], params[i].`type`()) }
+      if fits { candidates.add(c) }
+    }
+    if candidates.size() != 1 { return new SuperMatch(refs(candidates), params) }
+    // Adapted against the substituted formals, so `Box[Long?]` takes `5` as a Long.
+    return new SuperMatch(refs(candidates), host.adaptArguments(params, host.substitutedFormals(targetClass, candidates[0])))
+  }
+
+  def superSlotAccepts(applied: Boolean, formal: TypedAST.Type, arg: TypedAST.Term): Boolean =
+    host.isAssignableWithBoxing(formal, arg.`type`()) && host.typeVariableSlotFits(formal, arg) &&
+      !(applied && arg.`type`().isBasicType() && isTypeVariableSlot(formal))
+
+  /** The varargs constructors that take `params` with the trailing ones spread, each with its packed arguments (#3006). */
+  def superVarargCandidates(targetClass: TypedAST.ClassType, params: TypedAST.Term[]): ArrayList[SuperMatch] {
+    val result = new ArrayList[SuperMatch]()
+    val applied = targetClass is TypedAST.AppliedClassType
+    foreach c in targetClass.constructors() {
+      if c.isVararg() {
+        val formals = host.substitutedFormals(targetClass, c)
+        val fixed = formals.length - 1
+        if formals.length > 0 && formals[fixed] is TypedAST.ArrayType && params.length >= fixed {
+          val arrayType = formals[fixed] as TypedAST.ArrayType
+          var fits = true
+          for var i: Int = 0; fits && i < fixed; i++ { fits = superSlotAccepts(applied, formals[i], params[i]) }
+          for var i: Int = fixed; fits && i < params.length; i++ { fits = superSlotAccepts(applied, arrayType.base(), params[i]) }
+          if fits {
+            val fixedParams = new TypedAST.Term[fixed]
+            val fixedFormals = new TypedAST.Type[fixed]
+            for var i: Int = 0; i < fixed; i++ {
+              fixedParams[i] = params[i]
+              fixedFormals[i] = formals[i]
+            }
+            val fixedArgs = host.adaptArguments(fixedParams, fixedFormals)
+            val elements = new TypedAST.Term[params.length - fixed]
+            for var i: Int = fixed; i < params.length; i++ {
+              val p = params[i]
+              var unboxed = p
+              if arrayType.base() is TypedAST.BasicType && !p.isBasicType() {
+                val bt: TypedAST.BasicType? = host.unboxedType(p.`type`())
+                if bt != null { unboxed = host.unboxing(p, bt as TypedAST.BasicType) }
+              }
+              elements[i - fixed] = host.adaptArgument(unboxed, arrayType.base())
+            }
+            val all = new TypedAST.Term[fixed + 1]
+            for var i: Int = 0; i < fixed; i++ { all[i] = fixedArgs[i] }
+            all[fixed] = new TypedAST.NewArrayWithValues(arrayType, elements)
+            result.add(new SuperMatch(one(c), all))
+          }
+        }
+      }
+    }
+    return result
+  }
+
+  def delegate(node: AST.ConstructorDeclaration, constructor: TypedAST.ConstructorDefinition, context: LocalContext,
+               targetClass: TypedAST.ClassType): void {
+    val superInits = host.superInitsOf(node)
+    val sources = new AST.Node[superInits.length]
+    for var i: Int = 0; i < superInits.length; i++ { sources[i] = superInits[i] }
+    val params0OrNull: TypedAST.Term[]? = host.typedSuperInits(node, context)
+    if params0OrNull != null { reportThisBeforeDelegation(params0OrNull as TypedAST.Term[], sources) }
+    // The own-view guard `new` has (#2649): no match by erasure against a contradicting view.
+    var matched0 = host.findConstructor(targetClass, params0OrNull as TypedAST.Term[])
+    if params0OrNull != null {
+      val p0 = params0OrNull as TypedAST.Term[]
+      val kept = new ArrayList[TypedAST.ConstructorRef]()
+      foreach c in matched0 {
+        val formals = c.getArgs()
+        var ok = true
+        if formals.length == p0.length {
+          for var i: Int = 0; ok && i < formals.length; i++ {
+            val p: TypedAST.Term? = p0[i]
+            ok = p == null || !host.ownViewRejects(formals[i], (p as TypedAST.Term).`type`())
+          }
+        }
+        if ok { kept.add(c) }
+      }
+      matched0 = refs(kept)
+    }
+    // Exact matching is substitution-blind: retry against the substituted signatures with boxing.
+    var first = new SuperMatch(matched0, params0OrNull)
+    if matched0.length == 0 && params0OrNull != null { first = findSuperConstructorWithBoxing(targetClass, params0OrNull as TypedAST.Term[]) }
+    var chosen = first
+    if first.ctors.length == 1 && params0OrNull != null && !hasNull(params0OrNull as TypedAST.Term[]) {
+      chosen = fitSuperTypeVariableSlots(targetClass, first.ctors[0], superInits, params0OrNull as TypedAST.Term[], first.params, context)
+    }
+    val matched = chosen.ctors
+    val params: TypedAST.Term[]? = chosen.params
+    val complete = params0OrNull != null && !hasNull(params0OrNull as TypedAST.Term[])
+    if matched.length == 0 && complete {
+      // `: A(7)` into `def this(a: Int = 1, b: Int = 2)` fills `b`, as `new A(7)` does (#2660).
+      val count = (params0OrNull as TypedAST.Term[]).length
+      var defaultsCandidate = false
+      foreach c in targetClass.constructors() { if host.fillsDefaults(c, count) { defaultsCandidate = true } }
+      if defaultsCandidate {
+        delegateFillingDefaults(node, constructor, context, targetClass, params0OrNull)
+        return
+      }
+    }
+    if matched.length == 0 {
+      val varargMatch = if complete { superVarargCandidates(targetClass, params0OrNull as TypedAST.Term[]) } else { new ArrayList[SuperMatch]() }
+      if varargMatch.size() == 1 {
+        // `: V[String](s, s)` into `def this(xs: T...)` spreads the trailing arguments (#3006).
+        val ctor = varargMatch[0].ctors[0]
+        if !superConstructorAccessible(node, ctor) {
+          reportInaccessibleSuperConstructor(node, ctor)
+        } else {
+          host.finishConstructorBody(constructor, host.newSuper(targetClass, ctor.getArgs(), varargMatch[0].params as TypedAST.Term[], node.selfDelegation()), node, context)
+        }
+        return
+      }
+      if varargMatch.size() > 1 {
+        val c1 = varargMatch[0].ctors[0]
+        val c2 = varargMatch[1].ctors[0]
+        host.report(host.AMBIGUOUS_CONSTRUCTOR(), node, items2(items2(c1.affiliation(), c1.getArgs()), items2(c2.affiliation(), c2.getArgs())))
+        return
+      }
+      host.report(host.CONSTRUCTOR_NOT_FOUND(), node, items3(targetClass, host.termTypes(params as TypedAST.Term[]), targetClass.constructors()))
+      return
+    }
+    val ps = params as TypedAST.Term[]
+    if matched.length > 1 {
+      val types = host.termTypes(ps)
+      host.report(host.AMBIGUOUS_CONSTRUCTOR(), node, items2(items2(targetClass, types), items2(targetClass, types)))
+      return
+    }
+    if !superConstructorAccessible(node, matched[0]) {
+      reportInaccessibleSuperConstructor(node, matched[0])
+      return
+    }
+    warnNullSuperArguments(targetClass, matched[0], superInits, ps)
+    val init = host.newSuper(targetClass, matched[0].getArgs(), host.adaptArguments(ps, matched[0].getArgs()), node.selfDelegation())
+    host.finishConstructorBody(constructor, init, node, context)
+  }
+
+public:
+  def this(host: MethodBodyHost) {
+    this.host = host
+  }
+
+  def processConstructorDeclaration(node: AST.ConstructorDeclaration): void {
+    val constructorOrNull: TypedAST.ConstructorDefinition? = host.constructorOf(node)
+    if constructorOrNull == null { return }
+    val constructor = constructorOrNull as TypedAST.ConstructorDefinition
+    val context = host.prepareConstructorContext(constructor, node)
+    val targetClass: TypedAST.ClassType = if node.selfDelegation() { host.definition() } else { host.definition().superClass() }
+    if host.hasNamedSuperArguments(node) {
+      // The positional path would put 7 into `a` (#2659).
+      delegateFillingDefaults(node, constructor, context, targetClass, null)
+    } else {
+      delegate(node, constructor, context, targetClass)
+    }
+    host.reportConstructorOnly(context)
+  }
+}

@@ -35,6 +35,26 @@ object ParameterDefaults {
     else chosen.getConstructor(classOf[MethodBodyHost]).newInstance(host).asInstanceOf[ParameterDefaults]
 }
 
+/**
+ * `def this(..) : Parent(..)` / `: this(..)` as the compiler calls the version written in Onion
+ * (`OnionConstructorBodies.on`). [[MethodBodySupport]] keeps its Scala body as the stand-in
+ * (`-Donion.constructorbodies=scala`).
+ */
+trait ConstructorBodies {
+  def processConstructorDeclaration(node: AST.ConstructorDeclaration): Unit
+}
+
+object ConstructorBodies {
+  private val chosen: Class[?] =
+    if (System.getProperty("onion.constructorbodies", "onion") == "scala") null
+    else
+      try Class.forName("onion.compiler.typing.OnionConstructorBodies")
+      catch { case _: ClassNotFoundException => null }
+  def create(host: MethodBodyHost): ConstructorBodies =
+    if (chosen == null) null
+    else chosen.getConstructor(classOf[MethodBodyHost]).newInstance(host).asInstanceOf[ConstructorBodies]
+}
+
 /** What the Onion method-body typing reaches of the typing in progress. */
 final class MethodBodyHost(
   typing: Typing,
@@ -42,8 +62,71 @@ final class MethodBodyHost(
   bodyContext: TypingBodyContext,
   support: MethodBodySupport,
   typedFn: (AST.Expression, LocalContext, Type) => Option[Term],
-  processAssignableFn: (AST.Node, Type, Term) => Term
+  processAssignableFn: (AST.Node, Type, Term) => Term,
+  typedTermsFn: (Array[AST.Expression], LocalContext) => Array[Term],
+  resolveWithNamedArgsFn: (AST.Node, List[AST.Expression], ClassType, LocalContext, Array[Term]) =>
+    Option[(ConstructorDefinition, Array[Term], Array[AST.Node])]
 ) {
+  // Constructors.
+  /** The constructor `node` declares; null when there is none. */
+  def constructorOf(node: AST.ConstructorDeclaration): ConstructorDefinition = typing.kernelNodeOf[ConstructorDefinition](node).orNull
+  def prepareConstructorContext(constructor: ConstructorDefinition, node: AST.ConstructorDeclaration): LocalContext =
+    support.prepareConstructorContext(constructor, node.args, node.block)
+  def finishConstructorBody(constructor: ConstructorDefinition, init: Super, node: AST.ConstructorDeclaration, context: LocalContext): Unit =
+    support.finishConstructorBody(constructor, init, node.block, context, if node.primary then node.primaryAssignments else 0)
+  def reportConstructorOnly(context: LocalContext): Unit = support.reportConstructorOnly(context)
+  def superInitsOf(node: AST.ConstructorDeclaration): Array[AST.Expression] = node.superInits.toArray
+  def hasNamedSuperArguments(node: AST.ConstructorDeclaration): Boolean = ArgumentHelpers.hasNamedArguments(node.superInits)
+  /** The super/self initializer arguments typed while reading argument slots; null when any fails. */
+  def typedSuperInits(node: AST.ConstructorDeclaration, context: LocalContext): Array[Term] =
+    context.withArgumentSlots(typedTermsFn(node.superInits.toArray, context))
+  /** The constructor, its arguments and their sources, bound by name with defaults filled; null when it failed (reported). */
+  def resolveWithNamedArgs(node: AST.ConstructorDeclaration, targetClass: ClassType, context: LocalContext, positional: Array[Term]): Array[AnyRef] =
+    context.withArgumentSlots(resolveWithNamedArgsFn(node, node.superInits, targetClass, context, positional))
+      .map { case (c, params, sources) => Array[AnyRef](c, params, sources) }.orNull
+  def evaluateInWrittenOrder(node: AST.ConstructorDeclaration, ctor: ConstructorDefinition, params: Array[Term], context: LocalContext): Array[Term] =
+    ArgumentHelpers.evaluateInWrittenOrder(node.superInits, ctor.argumentsWithDefaults.toSeq.map(_.name), params, context)
+  def newSuper(targetClass: ClassType, args: Array[Type], terms: Array[Term], selfDelegation: Boolean): Super =
+    new Super(targetClass, args, terms, selfDelegation)
+  def containsThis(term: Term): Boolean = TermWalk.exists(term) { case _: This => true; case _ => false }
+  def findConstructor(targetClass: ClassType, params: Array[Term]): Array[ConstructorRef] = targetClass.findConstructor(params)
+  def isMemberAccessible(member: MemberRef): Boolean = MemberAccess.isMemberAccessible(member, bodyContext.definition)
+  def substitutedFormals(typeRef: ClassType, c: ConstructorRef): Array[Type] = {
+    val classSubst = TypeSubstitution.classSubstitution(typeRef)
+    c.getArgs.map(t => TypeSubstitution.substituteType(t, classSubst, scala.collection.immutable.Map.empty, defaultToBound = false))
+  }
+  def fillsDefaults(c: ConstructorRef, count: Int): Boolean = c match {
+    case cd: ConstructorDefinition =>
+      cd.argumentsWithDefaults != null && count < cd.argumentsWithDefaults.length && count >= cd.minArguments
+    case _ => false
+  }
+  def isConstructorDefinition(c: ConstructorRef): Boolean = c.isInstanceOf[ConstructorDefinition]
+  def ownViewRejects(expected: Type, actual: Type): Boolean = TypeRelations.ownViewRejects(bodyContext.table, expected, actual)
+  def isConstructorArgAssignable(target: Type, source: Type): Boolean = TypeRelations.isConstructorArgAssignable(target, source, bodyContext.table)
+  def isAssignableWithBoxing(target: Type, source: Type): Boolean = TypeRelations.isAssignableWithBoxing(target, source, bodyContext.table)
+  def typeVariableSlotFits(slot: Type, arg: Term): Boolean = AssignabilitySupport.typeVariableSlotFits(slot, arg, bodyContext.table)
+  def lambdaResultIsFree(term: Term): Boolean = AssignabilitySupport.lambdaResultIsFree(term)
+  def containsTypeVariable(tp: Type): Boolean = TypeCheckingHelpers.containsTypeVariable(tp)
+  def wildcardsAtBounds(formal: Type): Type = TypeCheckingHelpers.wildcardsAtBounds(formal)
+  /** `node` typed against `expected` with errors muted; null when it fails. */
+  def typedQuietly(node: AST.Expression, context: LocalContext, expected: Type): Term =
+    typing.withSuppressedReporting(typedFn(node, context, expected)).orNull
+  def adaptArguments(terms: Array[Term], formals: Array[Type]): Array[Term] = onion.compiler.toolbox.Boxing.adaptArguments(bodyContext.table, terms, formals)
+  def adaptArgument(term: Term, formal: Type): Term = onion.compiler.toolbox.Boxing.adaptArgument(bodyContext.table, term, formal)
+  /** The primitive a box stands for; null for any other type. */
+  def unboxedType(tp: Type): BasicType = onion.compiler.toolbox.Boxing.unboxedType(bodyContext.table, tp).orNull
+  def unboxing(term: Term, target: BasicType): Term = onion.compiler.toolbox.Boxing.unboxing(bodyContext.table, term, target)
+  def warnNullToNonNullable(location: Location, typeName: String): Unit = {
+    bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
+    bodyContext.warningReporter.nullToNonNullable(location, typeName)
+  }
+  def termTypes(terms: Array[Term]): Array[Type] = if terms == null then Array.empty else terms.map(_.`type`)
+  def report(error: SemanticError, node: AST.Node, items: Array[AnyRef]): Unit = bodyContext.report(error, node, items*)
+  def THIS_BEFORE_CONSTRUCTOR_DELEGATION: SemanticError = SemanticError.THIS_BEFORE_CONSTRUCTOR_DELEGATION
+  def METHOD_NOT_ACCESSIBLE: SemanticError = SemanticError.METHOD_NOT_ACCESSIBLE
+  def AMBIGUOUS_CONSTRUCTOR: SemanticError = SemanticError.AMBIGUOUS_CONSTRUCTOR
+  def CONSTRUCTOR_NOT_FOUND: SemanticError = SemanticError.CONSTRUCTOR_NOT_FOUND
+
   def definition: ClassDefinition = bodyContext.definition
   def argumentsOf(node: AST.MethodDeclaration): Array[AST.Argument] = node.args.toArray
   def hasDefault(arg: AST.Argument): Boolean = arg.defaultValue != null

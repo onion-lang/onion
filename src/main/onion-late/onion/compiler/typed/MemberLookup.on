@@ -1,0 +1,160 @@
+module onion.compiler.typed
+
+import {
+  onion.compiler.TypedAST
+  java.util.ArrayList
+  java.util.TreeSet
+  java.util.Comparator
+}
+
+/** Order declarations by signature, leaving inherited duplicates out of the result.
+ *  Type names distinguish signatures; the return type is never part of the key. */
+final class MethodComparator conforms Comparator[TypedAST.Method] {
+public:
+  def this {}
+  def compare(a: TypedAST.Method, b: TypedAST.Method): Int {
+    val byName = a.name().compareTo(b.name())
+    if byName != 0 { return byName }
+    val count = a.argumentCount()
+    if count != b.argumentCount() { return count - b.argumentCount() }
+    for var i: Int = 0; i < count; i++ {
+      val l = a.argumentTypeAt(i)
+      val r = b.argumentTypeAt(i)
+      if l !== r {
+        val byType = l.name().compareTo(r.name())
+        if byType != 0 { return byType }
+      }
+    }
+    return 0
+  }
+}
+
+final class ConstructorComparator conforms Comparator[TypedAST.ConstructorRef] {
+public:
+  def this {}
+  def compare(a: TypedAST.ConstructorRef, b: TypedAST.ConstructorRef): Int {
+    val left = a.getArgs()
+    val right = b.getArgs()
+    if left.length != right.length { return left.length - right.length }
+    for var i: Int = 0; i < left.length; i++ {
+      if left[i] !== right[i] { return left[i].name().compareTo(right[i].name()) }
+    }
+    return 0
+  }
+}
+
+final class FieldComparator conforms Comparator[TypedAST.FieldRef] {
+public:
+  def this {}
+  def compare(a: TypedAST.FieldRef, b: TypedAST.FieldRef): Int = a.name().compareTo(b.name())
+}
+
+/** Member lookup for the typed tree. Prefer fixed arity over varargs and
+ *  keep all candidates if specificity cannot decide between the best two. */
+final class MemberLookup conforms onion.compiler.MemberLookup {
+  val order: MethodComparator = new MethodComparator()
+
+  static def matches(formal: TypedAST.Type[], actual: TypedAST.Term[]): Boolean {
+    if formal == null || actual == null || formal.length != actual.length { return false }
+    for var i: Int = 0; i < formal.length; i++ {
+      if !TypedAST.TypeRules::isSuperType(formal[i], actual[i].`type`()) &&
+         !TypedAST.TypeRules::emptyCollectionLiteralAccepts(formal[i], actual[i]) { return false }
+    }
+    return true
+  }
+
+  static def matchesVararg(formal: TypedAST.Type[], actual: TypedAST.Term[]): Boolean {
+    if formal == null || actual == null || formal.length == 0 { return false }
+    val fixed = formal.length - 1
+    if actual.length < fixed || !formal[fixed].isArrayType() { return false }
+    for var i: Int = 0; i < fixed; i++ {
+      if !TypedAST.TypeRules::isSuperType(formal[i], actual[i].`type`()) { return false }
+    }
+    // A single array can be passed directly instead of packing its elements.
+    if formal.length == actual.length && actual[fixed].`type`().isArrayType() &&
+       TypedAST.TypeRules::isSuperType(formal[fixed], actual[fixed].`type`()) { return true }
+    val component = (formal[fixed] as TypedAST.ArrayType).base()
+    for var i: Int = fixed; i < actual.length; i++ {
+      if !TypedAST.TypeRules::isSuperType(component, actual[i].`type`()) { return false }
+    }
+    return true
+  }
+
+  static def collect(out: TreeSet[TypedAST.Method], target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): void {
+    if target == null { return }
+    foreach method in target.methods(name) {
+      if matches(method.arguments(), params) || (method.isVararg() && matchesVararg(method.arguments(), params)) { out.add(method) }
+    }
+    collect(out, target.superClass(), name, params)
+    val it = target.interfaces().iterator()
+    while it.hasNext() { collect(out, it.next(), name, params) }
+  }
+
+  // Keep declaration order for incomparable candidates. The ambiguity
+  // test prefers the first candidate when it is at least as specific.
+  static def specificity(a: TypedAST.Type[], b: TypedAST.Type[]): Int {
+    if TypedAST.TypeRules::isAllSuperType(b, a) { return -1 }
+    if TypedAST.TypeRules::isAllSuperType(a, b) { return 1 }
+    return 0
+  }
+
+public:
+  def this {}
+
+  def compareMethods(a: TypedAST.Method, b: TypedAST.Method): Int = order.compare(a, b)
+
+  def findField(target: TypedAST.ObjectType, name: String): TypedAST.FieldRef {
+    if target == null { return null as TypedAST.FieldRef }
+    val field = target.field(name)
+    if field != null { return field }
+    val inherited = findField(target.superClass(), name)
+    if inherited != null { return inherited }
+    val it = target.interfaces().iterator()
+    while it.hasNext() {
+      val found = findField(it.next(), name)
+      if found != null { return found }
+    }
+    return null as TypedAST.FieldRef
+  }
+
+  def findConstructor(target: TypedAST.ClassType, params: TypedAST.Term[],
+                      prefer: scala.Function1[TypedAST.ConstructorRef, Object]): TypedAST.ConstructorRef[] {
+    if target == null { return new TypedAST.ConstructorRef[0] }
+    var candidates = new ArrayList[TypedAST.ConstructorRef]()
+    foreach ctor in target.constructors() {
+      if matches(ctor.getArgs(), params) { candidates.add(ctor) }
+    }
+    if candidates.size() > 1 && prefer != null {
+      val preferred = new ArrayList[TypedAST.ConstructorRef]()
+      foreach ctor in candidates {
+        if (prefer.apply(ctor) as JBoolean).booleanValue() { preferred.add(ctor) }
+      }
+      if !preferred.isEmpty() { candidates = preferred }
+    }
+    candidates.sort({ a, b -> specificity(a.getArgs(), b.getArgs()) })
+    if candidates.size() > 1 && specificity(candidates.get(0).getArgs(), candidates.get(1).getArgs()) < 0 {
+      val best = new TypedAST.ConstructorRef[1]
+      best[0] = candidates.get(0)
+      return best
+    }
+    return candidates.toArray(new TypedAST.ConstructorRef[0])
+  }
+
+  def findMethod(target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method[] {
+    val all = new TreeSet[TypedAST.Method](order)
+    collect(all, target, name, params)
+    if all.size() <= 1 { return all.toArray(new TypedAST.Method[0]) }
+    val candidates = new ArrayList[TypedAST.Method]()
+    foreach method in all {
+      if !method.isVararg() || matches(method.arguments(), params) { candidates.add(method) }
+    }
+    if candidates.isEmpty() { candidates.addAll(all) }
+    candidates.sort({ a, b -> specificity(a.arguments(), b.arguments()) })
+    if candidates.size() > 1 && specificity(candidates.get(0).arguments(), candidates.get(1).arguments()) < 0 {
+      val best = new TypedAST.Method[1]
+      best[0] = candidates.get(0)
+      return best
+    }
+    return candidates.toArray(new TypedAST.Method[0])
+  }
+}

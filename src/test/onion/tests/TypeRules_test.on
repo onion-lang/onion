@@ -1,4 +1,6 @@
 import {
+  onion.compiler.ClassTable
+  onion.compiler.TypedAST.TypeVariableType
   onion.compiler.TypedAST.BasicType
   onion.compiler.TypedAST.BottomType
   onion.compiler.TypedAST.NullType
@@ -190,7 +192,12 @@ public:
       assert(TypeRules::isSuperType(BasicType::BOOLEAN, bottomType))
     }
     test("type variables are treated by their upper bound") {
-      
+      val table = new ClassTable("")
+      val number = table.loadOrNull("java.lang.Number")!!
+      val string = table.loadOrNull("java.lang.String")!!
+      val parameter = new TypeVariableType("T", number)
+      assert(TypeRules::isSuperType(number, parameter))
+      assert(!TypeRules::isSuperType(string, parameter))
     }
   }
 }

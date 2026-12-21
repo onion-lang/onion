@@ -104,9 +104,36 @@ def build(libs, work):
     dist.rename(destination)
 
 
+def run_tests(root, work, classpath):
+    tests = root / "java"
+    suite = sources(tests, "java")
+    run("javac", "--release", 17, "-encoding", "UTF-8", "-proc:none",
+        "-cp", cp(classpath), "-d", work, *suite)
+    specs = [".".join(f.relative_to(tests).with_suffix("").parts)
+             for f in suite if f.name.endswith("Spec.java")]
+    if not specs:
+        raise SystemExit(f"No Java test suites found under {tests}")
+    run("java", "-Xss16m", "-cp", cp([work, root / "resources", *classpath]),
+        "org.junit.runner.JUnitCore", *specs)
+
+
+def test_llm(work, compiler, offline):
+    root = Path("batteries/llm/src")
+    classes = work / "llm"
+    # The SDK uses a newer slf4j-api, so put the battery dependencies first.
+    deps = [*dependencies("llm", offline), compiler]
+    run("javac", "--release", 17, "-encoding", "UTF-8", "-proc:none",
+        "-cp", cp(deps), "-d", classes, *sources(root / "main/java", "java"))
+    jar = work / "onion-llm.jar"
+    run("java", "--limit-modules", "java.base", "-cp", compiler, "onion.tools.OnionJar",
+        "cf", jar, "-C", classes, ".", "-C", root / "main/resources", ".")
+    run_tests(root / "test", work / "llm-tests", [jar, *deps, *dependencies("test", offline)])
+    jar.replace(OUT / jar.name)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("task", choices=["build", "dist", "test-java"])
+    parser.add_argument("task", choices=["build", "dist", "test-java", "test-llm", "test"])
     parser.add_argument("--offline", action="store_true")
     args = parser.parse_args()
     os.chdir(ROOT)
@@ -118,18 +145,11 @@ def main():
         if args.task == "dist":
             run("java", "--limit-modules", "java.base", "-cp", dist / "onion.jar",
                 "onion.tools.OnionJar", "cfM", OUT / "onion-dist.zip", "-C", dist, ".")
-        if args.task == "test-java":
-            tests = Path("src/test/java")
-            suite = sources(tests, "java")
-            classpath = cp([dist / "onion.jar", *libs, *dependencies("test", args.offline)])
-            run("javac", "--release", 17, "-encoding", "UTF-8", "-proc:none",
-                "-cp", classpath, "-d", work / "tests", *suite)
-            specs = [".".join(f.relative_to(tests).with_suffix("").parts)
-                     for f in suite if f.name.endswith("Spec.java")]
-            if not specs:
-                raise SystemExit("No Java test suites found")
-            run("java", "-Xss16m", "-cp", cp([work / "tests", "src/test/resources", classpath]),
-                "org.junit.runner.JUnitCore", *specs)
+        if args.task in ("test-java", "test"):
+            run_tests(Path("src/test"), work / "tests",
+                      [dist / "onion.jar", *libs, *dependencies("test", args.offline)])
+        if args.task in ("test-llm", "test"):
+            test_llm(work, dist / "onion.jar", args.offline)
 
 
 if __name__ == "__main__":

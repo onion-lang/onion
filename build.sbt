@@ -464,9 +464,8 @@ lazy val llm = (project in file("batteries/llm"))
     doc / javacOptions := Seq("-Xdoclint:none", "-quiet", "-encoding", "UTF-8"),
     libraryDependencies ++= Seq(
       "com.anthropic" % "anthropic-java" % "2.68.0",
-      // Scala is needed only by the ScalaTest suites.
-      "org.scala-lang" % "scala3-library_3" % "3.3.7" % Test,
-      "org.scalatest" %% "scalatest" % "3.2.19" % Test
+      "junit" % "junit" % "4.13.2" % Test,
+      "com.github.sbt" % "junit-interface" % "0.13.3" % Test
     ),
     Test / parallelExecution := false
   )

@@ -1,0 +1,80 @@
+import { regression.ReferenceSuite }
+
+class LauncherParitySpec extends ReferenceSuite {
+  val posix: List[String] = ["bin/onion", "bin/onionc", "bin/onion-repl", "bin/onion-lsp"]
+  val windows: List[String] = ["bin/onion.bat", "bin/onionc.bat", "bin/onion-repl.bat", "bin/onion-lsp.bat"]
+  val archive: String = "onion.jsa"
+
+  def check(path: String, marker: String): void {
+    assert(read(path).contains(marker), path + " is missing " + marker)
+  }
+
+public:
+  def this {
+    test("all launchers delegate JVM setup") {
+      assert(!posix.isEmpty() && !windows.isEmpty())
+      foreach file in posix { check(file, "onion-jvm.sh") }
+      foreach file in windows { check(file, "onion-jvm.bat") }
+    }
+
+    test("all launchers pass both shared and user flags") {
+      foreach file in posix {
+        check(file, "$" + "ONION_JVM_ARGS")
+        check(file, "$" + "ONION_JAVA_OPTS")
+      }
+      foreach file in windows {
+        check(file, "%ONION_JVM_ARGS%")
+        check(file, "%ONION_JAVA_OPTS%")
+      }
+    }
+
+    test("both support user-supplied JVM flags") {
+      check("bin/onion-jvm.sh", "ONION_JAVA_OPTS")
+      check("install.sh", "ONION_JAVA_OPTS")
+    }
+
+    test("both support class-data sharing") {
+      check("bin/onion-jvm.sh", "SharedArchiveFile")
+      check("install.sh", "SharedArchiveFile")
+    }
+
+    test("both support tolerating a stale archive") {
+      check("bin/onion-jvm.sh", "-Xshare:auto")
+      check("install.sh", "-Xshare:auto")
+    }
+
+    test("both support silencing stale-archive noise") {
+      check("bin/onion-jvm.sh", "-Xlog:cds")
+      check("install.sh", "-Xlog:cds")
+    }
+
+    test("both support the sun.misc.Unsafe workaround") {
+      check("bin/onion-jvm.sh", "sun-misc-unsafe-memory-access")
+      check("install.sh", "sun-misc-unsafe-memory-access")
+    }
+
+    test("both support the parallel collector") {
+      check("bin/onion-jvm.sh", "UseParallelGC")
+      check("install.sh", "UseParallelGC")
+    }
+
+    test("the launchers agree on the archive name") {
+      check("bin/onion-jvm.sh", archive)
+      check("install.sh", archive)
+    }
+
+    test("the installer and dogfood use their build outputs") {
+      check("install.sh", "target/out/jvm/scala-*/onion/onion-[0-9]*.jar")
+      check("dogfood/run.sh", "target/standalone/dist/onion.jar")
+    }
+
+    test("Windows mirrors the POSIX setup") {
+      foreach marker in ["ONION_JAVA_OPTS", "SharedArchiveFile", "-Xshare:auto", "-Xlog:cds",
+                         "ArchiveClassesAtExit", archive, "UseParallelGC"] {
+        check("bin/onion-jvm.bat", marker)
+      }
+    }
+  }
+}
+
+new LauncherParitySpec().run()

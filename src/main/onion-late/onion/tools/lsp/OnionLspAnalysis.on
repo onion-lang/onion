@@ -28,8 +28,8 @@ import {
  * What the language server works out from a document's text, written in Onion: the symbols it
  * declares, completion, hover, signature help, rename, semantic tokens and diagnostic ranges.
  *
- * It answers as `LspStandIn`, `SourceRegions` and `OnionSemanticTokens` do; they stay as the
- * stand-in for a build without this class (docs/design/self-hosting-tools.md).
+ * There is no Scala stand-in: the language server never runs while the compiler is built
+ * (docs/design/self-hosting-tools.md).
  */
 final class OnionLspAnalysis conforms LspAnalysis {
 

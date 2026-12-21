@@ -16,13 +16,15 @@ import {
  * registered, then the builtin ones (the prelude, Colls, ...), which are the same for
  * every compilation.
  */
-final class OnionExtensionRegistry conforms ExtensionTable {
+interface BuiltinExtensions {
+  def methodsOf(receiverFqcn: String): List[TypedAST.ExtensionMethodDefinition]
+}
+
+final class ExtensionTable(val builtins: BuiltinExtensions) {
   val declarations: ArrayList[AST.ExtensionDeclaration] = new ArrayList[AST.ExtensionDeclaration]()
   val methods: HashMap[String, ArrayList[TypedAST.ExtensionMethodDefinition]] = new HashMap[String, ArrayList[TypedAST.ExtensionMethodDefinition]]()
   val receivers: HashMap[String, TypedAST.ClassDefinition] = new HashMap[String, TypedAST.ClassDefinition]()
 public:
-  def this {}
-
   def registerDeclaration(declaration: AST.ExtensionDeclaration, container: TypedAST.ClassDefinition): void {
     declarations.add(declaration)
   }
@@ -49,7 +51,7 @@ public:
     val all = new ArrayList[TypedAST.ExtensionMethodDefinition]()
     val user: ArrayList[TypedAST.ExtensionMethodDefinition]? = methods.get(receiverFqcn)
     if user != null { all.addAll(user as ArrayList[TypedAST.ExtensionMethodDefinition]) }
-    all.addAll(SessionGlue::builtinExtensions(receiverFqcn))
+    all.addAll(builtins.methodsOf(receiverFqcn))
     return all
   }
 }
@@ -62,22 +64,23 @@ public:
  *
  * The reverse lookup scans the table: only the REPL and debug output make it.
  */
-final class OnionBindingTable conforms BindingTable {
+final class AstBindingIndex {
   val bindings: IdentityHashMap[AST.Node, TypedAST.Node] = new IdentityHashMap[AST.Node, TypedAST.Node](1024)
 public:
   def this {}
 
   def bind(ast: AST.Node, typed: TypedAST.Node): void { bindings.put(ast, typed) }
 
-  def typedOrNull(ast: AST.Node): TypedAST.Node = bindings.get(ast)
+  def typedOrNull(ast: AST.Node): TypedAST.Node? = bindings.get(ast)
 
-  def astOrNull(typed: TypedAST.Node): AST.Node {
+  def astOrNull(typed: TypedAST.Node): AST.Node? {
     foreach e in bindings.entrySet() {
       if e.getValue() === typed { return e.getKey() }
     }
-    val nothing: AST.Node? = null
-    return nothing as AST.Node
+    return null
   }
 
-  def table(): IdentityHashMap[AST.Node, TypedAST.Node] = bindings
+  /** Live read-only view used by the REPL and history checking. */
+  def allTypedBindings(): java.util.Map[AST.Node, TypedAST.Node] =
+    java.util.Collections::unmodifiableMap(bindings)
 }

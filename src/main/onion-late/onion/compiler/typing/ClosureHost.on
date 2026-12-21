@@ -13,7 +13,7 @@ import {
   onion.compiler.TypedAST
   onion.compiler.Typing
   onion.compiler.toolbox.OnionBoxingRules
-  onion.compiler.typing.session.TypingBodyContext
+  onion.compiler.typing.session.BodyTypingContext
   scala.jdk.javaapi.CollectionConverters
 }
 
@@ -33,7 +33,7 @@ public:
 record LambdaInferenceKey(node: AST.ClosureExpression, arguments: java.util.List[TypedAST.Type], template: TypedAST.Type, view: Object)
 record LambdaReturnKey(node: AST.ClosureExpression, arguments: java.util.List[TypedAST.Type], view: Object)
 
-final class ClosureHost(val typing: Typing, val bodyContext: TypingBodyContext, val body: TypingBody) {
+final class ClosureHost(val typing: Typing, val bodyContext: BodyTypingContext, val body: TypingBody) {
   val mentionedNames: MentionedNames = new MentionedNames()
   val joins: OnionTypeJoins = new OnionTypeJoins()
 

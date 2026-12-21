@@ -38,10 +38,10 @@ class TypingSessionSpec extends AnyFunSpec with Diagrams {
       val context1 = typing.session.activate(unit1)
       val staticImports = new StaticImportList
       staticImports.add(new StaticImportItem("java.lang.Math", true))
-      context1.staticImports = staticImports
-      context1.currentAccess = 42
-      val typeParam = TypeParam("T", new TypedAST.TypeVariableType("T", typing.rootClass), typing.rootClass)
-      typing.setTypeParams(typing.emptyTypeParams ++ Seq(typeParam))
+      context1.setStaticImports(staticImports)
+      context1.setCurrentAccess(42)
+      val typeParam = TypeParam("T", new TypedAST.TypeVariableType("T", typing.rootClass), typing.rootClass, Nil)
+      typing.setTypeParams(typing.emptyTypeParams.extended(java.util.List.of(typeParam)))
 
       typing.withSuppressedReporting {
         assert(!typing.reportingEnabled)
@@ -72,11 +72,11 @@ class TypingSessionSpec extends AnyFunSpec with Diagrams {
 
       val aliasDecl = AST.TypeAliasDeclaration(location, 0, "Alias", java.util.Collections.emptyList(), typeNode("java.lang.String"))
       val aliasEntry = TypeAliasEntry(
-        fqcn = "example.Alias",
-        typeParameters = Seq.empty,
-        targetDescriptor = aliasDecl.targetType.desc,
-        node = aliasDecl,
-        imports = Seq.empty
+        "example.Alias",
+        Seq.empty,
+        aliasDecl.targetType.desc,
+        aliasDecl,
+        Seq.empty
       )
 
       val container = ClassDefinition.newClass(location, Modifier.PUBLIC, "example.ExtensionContainer", typing.rootClass, Array.empty[ClassType])

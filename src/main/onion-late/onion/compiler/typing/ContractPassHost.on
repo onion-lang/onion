@@ -64,7 +64,7 @@ public:
     typing.warningReporter_().report(category, location, message)
   }
   def proved(text: String): void {
-    if typing.session().config().verbose() { System::err.println("[ensures] proved: " + text) }
+    if typing.session().config.verbose() { System::err.println("[ensures] proved: " + text) }
   }
   def onProved(className: String, methodName: String, location: Location): void =
     typing.dropProvedEnsuresGuard(className, methodName, location)

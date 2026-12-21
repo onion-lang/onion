@@ -2,7 +2,7 @@ package onion.compiler.typing
 
 import onion.compiler.*
 import onion.compiler.TypedAST.*
-import onion.compiler.typing.session.TypingBodyContext
+import onion.compiler.typing.session.BodyTypingContext
 
 import java.util.{TreeSet => JTreeSet}
 import java.util.function.{BiFunction, BiPredicate, Function => JFunction}
@@ -19,7 +19,7 @@ import scala.jdk.CollectionConverters.*
  * a one-element array holding the term.
  */
 final class UnqualifiedHost private[typing] (
-  bodyContext: TypingBodyContext,
+  bodyContext: BodyTypingContext,
   calls: CallTypingContext,
   fallback: MethodCallFallbackSupport,
   staticCalls: StaticCalls,
@@ -50,7 +50,7 @@ final class UnqualifiedHost private[typing] (
   def isStaticMember(method: Method): Boolean = (method.modifier & AST.M_STATIC) != 0
 
   // Reporting
-  def report(error: SemanticError, node: AST.Node, items: Array[AnyRef]): Unit = bodyContext.report(error, node, items*)
+  def report(error: SemanticError, node: AST.Node, items: Array[AnyRef]): Unit = bodyContext.report(error, node, items.toSeq)
   def METHOD_NOT_ACCESSIBLE: SemanticError = SemanticError.METHOD_NOT_ACCESSIBLE
   def CURRENT_INSTANCE_NOT_AVAILABLE: SemanticError = SemanticError.CURRENT_INSTANCE_NOT_AVAILABLE
   def REGEX_PATTERN_INVALID: SemanticError = SemanticError.REGEX_PATTERN_INVALID

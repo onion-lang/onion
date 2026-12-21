@@ -1,0 +1,52 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.ImportItem
+  onion.compiler.TypedAST
+  java.util.HashMap
+  scala.collection.immutable.Seq as SSeq
+  scala.collection.immutable.List as SList
+}
+
+/** Resolved type parameters carry one dictionary constraint per type-class bound. */
+record TypeParam(name: String, variableType: TypedAST.TypeVariableType, upperBound: TypedAST.ClassType,
+                 constraints: SList[TypedAST.ClassType])
+
+/** A nested declaration may shadow a parameter without mutating the enclosing scope. */
+final class TypeParamScope {
+  val params: HashMap[String, TypeParam] = new HashMap[String, TypeParam]()
+public:
+  def this {}
+
+  def get(name: String): scala.Option[TypeParam] = scala.Option::apply(params.get(name))
+
+  def extended(parameters: List[TypeParam]): TypeParamScope {
+    if parameters.isEmpty() { return this }
+    val scope = new TypeParamScope()
+    scope.params.putAll(params)
+    foreach p in parameters { scope.params.put(p.name(), p) }
+    return scope
+  }
+}
+
+record TypeAliasEntry(fqcn: String, typeParameters: SSeq[TypeParam], targetDescriptor: AST.TypeDescriptor,
+                      node: AST.TypeAliasDeclaration, imports: SSeq[ImportItem])
+
+/** Name resolution is tied to the imports and owner of one declaration. */
+interface TypeNameResolver {
+  def resolveNode(typeNode: AST.TypeNode): TypedAST.Type
+  def map(descriptor: AST.TypeDescriptor): TypedAST.Type
+  def getCandidateClassNames(): String[]
+  def getCandidateClassNames(desc: AST.TypeDescriptor): String[]
+  def ownerClass(): TypedAST.ClassType
+  def inaccessibleNested(tp: TypedAST.Type): TypedAST.ClassType
+  def hostTypeParameterOwner(name: String): String
+}
+
+/** Suggestions for lowercase primitive names use the parser's canonical spellings. */
+final class TypeNameSuggestions {
+public:
+  static def primitiveTypeNames(): String[] =
+    onion.compiler.parser.SyntaxHintRules::primitiveTypeNames().toArray(new String[0])
+}

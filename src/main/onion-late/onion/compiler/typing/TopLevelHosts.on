@@ -63,10 +63,10 @@ public:
     unit.toplevelsList().toArray(new AST.Toplevel[0])
   def useTopClassMapper(): void {
     val mapper = typing.findTopClassMapper()
-    if !mapper.isEmpty() { unitContext.`currentMapper_$eq`(mapper.get() as NameResolver) }
+    if !mapper.isEmpty() { unitContext.setCurrentMapper(mapper.get() as TypeNameResolver) }
   }
   def setCurrentDefinition(klass: TypedAST.ClassDefinition): void =
-    unitContext.`currentDefinition_$eq`(klass)
+    unitContext.setCurrentDefinition(klass)
   def topClassDefinition(): TypedAST.ClassDefinition {
     val klass: Object? = ScalaInterop::orNull(typing.loadTopClass())
     if klass is TypedAST.ClassDefinition { return klass as TypedAST.ClassDefinition }

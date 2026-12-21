@@ -83,8 +83,14 @@ hint types and owns the list, cap and duplicate filtering. It calls the
 late `OnionSemanticMessages.on` through `SemanticMessageText` to render
 each message with access to the typing pass's built-in extensions.
 
-In `typing/session/`, `OnionTypingContexts.on` selects the active unit by
-identity and keeps the per-body assignment cache. `OnionSessionParts.on`
-keeps the extension and binding tables. Scala still declares the unit and
-global fields consumed directly by the typing passes, and exposes the
-identity-keyed bindings through an immutable Scala map.
+The seed compiles `LocalContext.on` and `VariableUsageTracker.on` alongside
+`LocalFrame.on`. A body owns its frames, variable usage, loop labels and
+narrowing facts. Saving a narrowing snapshot copies both fact maps so
+changes on one branch cannot affect the others.
+
+In `typing/session/`, `TypingSession.on` owns global and per-unit state. Units
+are keyed by identity. Each `OnionBodyContext` in `OnionTypingContexts.on`
+reads the active class and mapper and keeps its own assignment cache.
+`SessionTables.on` keeps extension methods and the links from syntax to typed
+nodes. The REPL and history checker share a read-only Java map that preserves
+identity lookup, even for structurally equal syntax trees.

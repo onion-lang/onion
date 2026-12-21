@@ -4,7 +4,7 @@ import onion.compiler.toolbox.OnionBoxingRules
 import onion.compiler.*
 import onion.compiler.SemanticError.*
 import onion.compiler.TypedAST.*
-import onion.compiler.typing.session.TypingBodyContext
+import onion.compiler.typing.session.BodyTypingContext
 
 import java.util.{TreeSet => JTreeSet}
 
@@ -28,12 +28,12 @@ trait MemberSelections {
  */
 final class MemberSelectionHost(
   typing: Typing,
-  bodyContext: TypingBodyContext,
+  bodyContext: BodyTypingContext,
   calls: CallTypingContext
 ) {
   private lazy val overloadSupport = new CallOverloadSupport(calls.typing, calls)
 
-  def report(error: SemanticError, node: AST.Node, items: Array[AnyRef]): Unit = bodyContext.report(error, node, items*)
+  def report(error: SemanticError, node: AST.Node, items: Array[AnyRef]): Unit = bodyContext.report(error, node, items.toSeq)
   def definition: ClassDefinition = bodyContext.definition
   def rootClass: ClassType = bodyContext.rootClass
 
@@ -159,13 +159,13 @@ final class MemberSelectionHost(
   def reportNoNamedMatch(node: AST.SafeMethodCall, candidates: JTreeSet[Method], targetType: ObjectType): Unit =
     ArgumentHelpers.findUnknownNamedArg(candidates.asScala, node.argsList.asScala.toList) match {
       case Some(named) =>
-        bodyContext.report(UNKNOWN_PARAMETER_NAME, named, named.name, ArgumentHelpers.parameterNameCandidates(candidates.asScala))
+        bodyContext.report(UNKNOWN_PARAMETER_NAME, named, Seq(named.name, ArgumentHelpers.parameterNameCandidates(candidates.asScala)))
       case None => calls.reportMethodNotFound(node, targetType, node.name, Array[Type]())
     }
   def reportAmbiguousMethod(node: AST.Node, first: Method, second: Method, name: String): Unit =
     calls.reportAmbiguousMethod(node, first, second, name)
   def reportMethodNotAccessible(node: AST.SafeMethodCall, method: Method): Unit =
-    bodyContext.report(METHOD_NOT_ACCESSIBLE, node, method.affiliation, node.name, method.arguments, bodyContext.definition)
+    bodyContext.report(METHOD_NOT_ACCESSIBLE, node, Seq(method.affiliation, node.name, method.arguments, bodyContext.definition))
   /** `target?.method(name = ..)` with the named arguments ordered, defaulted and checked. */
   def buildNamedSafeCall(node: AST.SafeMethodCall, target: Term, targetType: ObjectType, method: Method, context: LocalContext,
                          expected: Type, pretyped: java.util.IdentityHashMap[AST.Expression, Term]): Term = {

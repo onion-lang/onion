@@ -7,8 +7,6 @@ import {
   java.util.LinkedList
   onion.compiler.LocalFrame
   onion.compiler.TypedAST
-  scala.collection.immutable.Seq as ScalaSeq
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /**
@@ -61,7 +59,7 @@ final class OnionToolOperands {
 public:
   def this { }
 
-  def collect(tool: TypedAST.MethodDefinition, units: Set[Object], classes: ScalaSeq[TypedAST.ClassDefinition],
+  def collect(tool: TypedAST.MethodDefinition, units: Set[Object], classes: List[TypedAST.ClassDefinition],
               table: EffectTable.Table, sink: StaticOperands): void {
     val seen = new HashSet[Object]()
     val queue = new LinkedList[Object]()
@@ -76,15 +74,15 @@ public:
       foreach site in facts.rawSites() {
         if site.resolved() == null { continue }
         val args = site.args()!!
-        foreach effect in CollectionConverters::asJava(site.resolved()!!) {
+        foreach effect in site.resolved()!! {
           val name = effect.name()
           // Fixed operands the effect table attaches to the callee (`Class#m=net:host`):
           // known for every call of it, whatever its arguments are.
           var fixed = false
-          foreach pair in CollectionConverters::asJava(site.tableOperands()!!) {
-            if (pair._1() as Effect).name() == name {
+          foreach pair in site.tableOperands()!! {
+            if pair.effect().name() == name {
               fixed = true
-              val op = pair._2() as String
+              val op = pair.value()
               sink.known(name, op)
               if name == "exec" {
                 val argv = new ArrayList[String]()

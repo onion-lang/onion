@@ -16,7 +16,7 @@ final class EffectTableReader {
   /** Every effect name a table may use, the internal ones last. */
   static val KNOWN: String = "read, write, net, exec, env, clock, rand, console, unknown, mutate"
 
-  static def isEffect(name: String): Boolean = Effect::parse(name).isDefined()
+  static def isEffect(name: String): Boolean = Effect::parse(name).isPresent()
 
   static def hasPair(effects: List[String], operands: List[String], effect: String, operand: String): Boolean {
     for var i: Int = 0; i < effects.size(); i++ {

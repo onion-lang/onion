@@ -1,5 +1,6 @@
 package onion.compiler.effects
 
+import scala.jdk.CollectionConverters.*
 import org.scalatest.funspec.AnyFunSpec
 
 /**
@@ -11,7 +12,7 @@ class EffectTableSpec extends AnyFunSpec {
   import Effect._
 
   private def of(cls: String, m: String): Set[Effect] =
-    EffectTable.effectsOrUnknown(cls, m)
+    EffectTable.effectsOrUnknown(cls, m).asScala.toSet
 
   describe("filesystem") {
     it("classifies reads, writes and both-sided operations") {
@@ -175,18 +176,18 @@ class EffectTableSpec extends AnyFunSpec {
 
   describe("the parser") {
     it("applies specific-beats-wildcard") {
-      val t = EffectTable.parseLines(Iterator("a.B#*=exec", "a.B#quiet=pure"))
-      assert(t.exact()(("a.B", "quiet")).isEmpty)
-      assert(t.wildcard()("a.B") == Set(Effect.Exec))
+      val t = EffectTable.parseLines(java.util.List.of("a.B#*=exec", "a.B#quiet=pure"))
+      assert(t.exact.get(new EffectTable.MethodKey("a.B", "quiet")).isEmpty)
+      assert(t.wildcard.get("a.B").asScala == Set(Effect.Exec))
     }
     it("fails loudly on a malformed line rather than dropping it") {
-      intercept[RuntimeException](EffectTable.parseLines(Iterator("no-equals-here")))
-      intercept[RuntimeException](EffectTable.parseLines(Iterator("a.B=read")))
-      intercept[RuntimeException](EffectTable.parseLines(Iterator("a.B#m=notarealeffect")))
+      intercept[RuntimeException](EffectTable.parseLines(java.util.List.of("no-equals-here")))
+      intercept[RuntimeException](EffectTable.parseLines(java.util.List.of("a.B=read")))
+      intercept[RuntimeException](EffectTable.parseLines(java.util.List.of("a.B#m=notarealeffect")))
     }
     it("renders pure and sorted effect sets") {
-      assert(Effect.render(Set.empty) == "pure")
-      assert(Effect.render(Set(Effect.Write, Effect.Read)) == "read,write")
+      assert(Effect.render(Set.empty[Effect].asJava) == "pure")
+      assert(Effect.render(Set(Effect.Write, Effect.Read).asJava) == "read,write")
     }
   }
 }

@@ -143,9 +143,12 @@ def main():
                 "BootstrapFixpoint_testMain", cwd=project)
         # Preserve the original core-suite command for existing scripts.
         if args.task in ("test-onion", "test-java", "test"):
-            run("java", "-Xss16m", "-cp", cp([dist / "onion.jar", *dependencies("jdbc", args.offline)]),
-                "onion.tools.OnionCli",
-                "test", "--report-xml", OUT / "onion-tests.xml", cwd=ROOT / "src/test/onion")
+            # Windows class loaders may hold fixture jars open for the lifetime of the JVM.
+            with tempfile.TemporaryDirectory() as repos:
+                options = [f"-Donion.test.repositories={repos}"] if os.name == "nt" else []
+                run("java", "-Xss16m", *options, "-cp", cp([dist / "onion.jar", *dependencies("jdbc", args.offline)]),
+                    "onion.tools.OnionCli",
+                    "test", "--report-xml", OUT / "onion-tests.xml", cwd=ROOT / "src/test/onion")
         if args.task in ("test-llm", "test"):
             test_llm(work, dist / "onion.jar", args.offline)
 

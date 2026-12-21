@@ -126,11 +126,11 @@ public:
   def voidInitializerHint(node: AST.LocalVariableDeclaration): Object =
     new SemanticErrorReporter.VoidInitializerHint(node.name(), isCallExpression(node.init()))
   def inScope(context: LocalContext, lower: java.util.function.Supplier[TypedAST.ActionStatement]): TypedAST.ActionStatement =
-    context.openScope(ScalaInterop::byName(lower)) as TypedAST.ActionStatement
+    context.openScope(lower) as TypedAST.ActionStatement
   def inLoop(context: LocalContext, lower: java.util.function.Supplier[TypedAST.ActionStatement]): TypedAST.ActionStatement =
-    context.openLoop(ScalaInterop::byName(lower)) as TypedAST.ActionStatement
+    context.openLoop(lower) as TypedAST.ActionStatement
   def inLabeledLoop(context: LocalContext, name: String, lower: java.util.function.Supplier[TypedAST.ActionStatement]): TypedAST.ActionStatement =
-    context.openLabeledLoop(name, ScalaInterop::byName(lower)) as TypedAST.ActionStatement
+    context.openLabeledLoop(name, lower) as TypedAST.ActionStatement
   def guarded(element: AST.Node, context: LocalContext, lower: java.util.function.Supplier[TypedAST.ActionStatement]): TypedAST.ActionStatement {
     return FlowNarrowingGuard::typeElement(bodyContext, element, context, lower)
   }

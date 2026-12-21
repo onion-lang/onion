@@ -40,10 +40,10 @@ public:
     new TypedAST.RefStaticField(node.location(), owner, field)
   def instanceFieldRef(owner: TypedAST.ClassType, field: TypedAST.FieldRef, context: LocalContext): TypedAST.Term =
     new TypedAST.RefField(if context.isClosure() { new TypedAST.OuterThis(owner) } else { new TypedAST.This(owner) }, field)
-  def fieldNarrowing(context: LocalContext, name: String): TypedAST.Type =
-    ScalaInterop::orNull(context.getFieldNarrowing(name))
-  def flowNarrowing(context: LocalContext, name: String): TypedAST.Type =
-    ScalaInterop::orNull(context.getFlowNarrowing(name))
+  def fieldNarrowing(context: LocalContext, name: String): TypedAST.Type? =
+    context.getFieldNarrowing(name)
+  def flowNarrowing(context: LocalContext, name: String): TypedAST.Type? =
+    context.getFlowNarrowing(name)
   def refLocal(binding: ClosureLocalBinding): TypedAST.Term =
     new TypedAST.RefLocal(binding)
   def cast(term: TypedAST.Term, to: TypedAST.Type): TypedAST.Term =

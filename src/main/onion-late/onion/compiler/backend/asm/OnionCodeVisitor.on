@@ -5,7 +5,6 @@ import {
   onion.compiler.TypedAST
   org.objectweb.asm.Opcodes
   org.objectweb.asm.commons.GeneratorAdapter
-  scala.MatchError
 }
 
 /**
@@ -130,7 +129,7 @@ public:
       emitLineNumber(node.location())
       controlFlow.emitSynchronizedTerm(node)
     }
-    else { throw new MatchError(term) }
+    else { throw new IllegalArgumentException("Unsupported typed term: " + term) }
   }
 
   def visitStatement(statement: TypedAST.ActionStatement): void {
@@ -173,6 +172,6 @@ public:
       emitLineNumber(node.location())
       controlFlow.emitTry(node)
     }
-    else { throw new MatchError(statement) }
+    else { throw new IllegalArgumentException("Unsupported typed statement: " + statement) }
   }
 }

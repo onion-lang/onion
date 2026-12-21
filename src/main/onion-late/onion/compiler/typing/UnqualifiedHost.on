@@ -183,14 +183,14 @@ public:
     new TypedAST.Call(receiver, method, params)
   def contractScope(context: LocalContext): String {
     val scope = context.contractScope()
-    if scope.isEmpty() { return null }
-    return scope.get().toString()
+    if scope == null { return null }
+    return scope.toString()
   }
   def savedOnEntry(term: TypedAST.Term, context: LocalContext): TypedAST.Term {
-    if context.oldSaves().isEmpty() { return term }
-    val saves = context.oldSaves().get()
+    val saves = context.oldSaves()
+    if saves == null { return term }
     val slot = context.add("old$" + saves.size(), term.`type`(), false)
-    saves.addOne(new scala.Tuple2[Object, TypedAST.Term](slot, term))
+    saves.add(new onion.compiler.OldValue(slot, term))
     return new TypedAST.RefLocal(0, slot, term.`type`())
   }
   def methodsNamed(target: TypedAST.ClassType, name: String): java.util.TreeSet[TypedAST.Method] {

@@ -43,7 +43,7 @@ public:
   def constraintsOf(tp: TypedAST.TypeParameter): java.util.List[TypedAST.ClassType] =
     tp.constraints()
   def lookupLocal(context: LocalContext, name: String): ClosureLocalBinding =
-    ScalaInterop::orNull(context.lookupOpt(name))
+    context.lookup(name)
   def substGet(subst: scala.collection.immutable.Map[String, TypedAST.Type], name: String): TypedAST.Type =
     ScalaInterop::orNull(subst.get(name))
   def substEntries(subst: scala.collection.immutable.Map[String, TypedAST.Type]): java.util.List[Object] {

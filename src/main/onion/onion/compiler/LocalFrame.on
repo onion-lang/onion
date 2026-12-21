@@ -19,10 +19,10 @@ public:
   def entries(): List[LocalBinding] = Collections::unmodifiableList(slots)
   def namesArray(): String[] = names.toArray(new String[0])
 
-  def open[A](body: scala.Function0[A]): A {
+  def open[A](body: java.util.function.Supplier[A]): A {
     val saved = current
     current = new LocalScope(saved)
-    try { return body.apply() }
+    try { return body.get() }
     finally { current = saved }
   }
 

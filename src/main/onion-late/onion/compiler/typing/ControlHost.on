@@ -68,7 +68,7 @@ public:
   def rootClass(): TypedAST.ClassType =
     bodyContext.rootClass()
   def inScope(context: LocalContext, typeIt: java.util.function.Supplier[TypedAST.Term]): TypedAST.Term =
-    context.openScope(ScalaInterop::byName(typeIt)) as TypedAST.Term
+    context.openScope(typeIt) as TypedAST.Term
   def isDeclaration(element: AST.BlockElement): Boolean =
     element is AST.LocalVariableDeclaration || element is AST.DestructuringDeclaration
   def extractNarrowing(condition: AST.Expression, context: LocalContext): TypeNarrowingAnalysis.NarrowingInfo =

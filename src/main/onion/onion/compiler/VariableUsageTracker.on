@@ -2,16 +2,15 @@ module onion.compiler
 
 import {
   java.util.ArrayList
-  scala.collection.mutable.HashMap
-  scala.collection.mutable.HashSet
-  scala.collection.immutable.Seq as SSeq
+  java.util.LinkedHashMap
+  java.util.HashSet
 }
 
 record VariableDecl(name: String, location: Location, isParameter: Boolean)
 
-/** Keep Scala's hash iteration order for the diagnostics the Scala typer reports. */
+/** Report unused declarations in source order. */
 final class VariableUsageTracker {
-  val declarations: HashMap[String, VariableDecl] = new HashMap[String, VariableDecl]()
+  val declarations: LinkedHashMap[String, VariableDecl] = new LinkedHashMap[String, VariableDecl]()
   val usages: HashSet[String] = new HashSet[String]()
 
 public:
@@ -24,16 +23,14 @@ public:
   }
 
   def recordUsage(name: String): void { usages.add(name) }
-  def usedNames(): scala.collection.Set[String] = usages
+  def usedNames(): java.util.Set[String] = usages
 
-  def unused(parameters: Boolean): SSeq[VariableDecl] {
+  def unused(parameters: Boolean): java.util.List[VariableDecl] {
     val result = new ArrayList[VariableDecl]()
-    val it = declarations.valuesIterator()
-    while it.hasNext() {
-      val d = it.next()
+    foreach d in declarations.values() {
       if d.isParameter() == parameters && d.name() != "_" && !usages.contains(d.name()) { result.add(d) }
     }
-    return scala.jdk.javaapi.CollectionConverters::asScala(result).toList()
+    return result
   }
 
   def clear(): void {

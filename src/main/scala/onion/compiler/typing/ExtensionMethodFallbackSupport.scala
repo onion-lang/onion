@@ -19,8 +19,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
 
   /** `OnionExtensionCalls.on`, which types the calls. */
   private lazy val callsInOnion: ExtensionCalls =
-    ExtensionCalls.create(new ExtensionCallHost(typing, calls,
-      new ExtensionHost(typing, calls, (t, n, w) => collectExtensionMethods(t, n, w))), inOnion)
+    ExtensionCalls.create(typing, calls, new ExtensionHost(typing, calls, (t, n, w) => collectExtensionMethods(t, n, w)), inOnion)
   private def twice(r: Array[Term]): Option[Option[Term]] = if (r == null) None else Some(Option(r(0)))
 
   def hasErasureTwinExtension(targetType: ObjectType, name: String, target: Term = null): Boolean =

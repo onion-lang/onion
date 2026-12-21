@@ -47,7 +47,9 @@ xs.map { x ->
       val fileName = source.getFileName().toString()
 
       val thrown = intercept(IllegalStateException::class) {
-        ScriptRunner::runMain(args(["--stacktrace", "--Wno", "unused-parameter", source.toString()]))
+        // The flag is a system property, which the suites that follow would inherit.
+        try { ScriptRunner::runMain(args(["--stacktrace", "--Wno", "unused-parameter", source.toString()])) }
+        finally { System::clearProperty("onion.stacktrace") }
       }
       val closureFrames = new ArrayList[StackTraceElement]()
       foreach f in thrown.getStackTrace() {

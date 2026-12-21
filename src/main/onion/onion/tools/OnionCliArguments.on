@@ -1,0 +1,87 @@
+module onion.tools
+
+import {
+  java.io.PrintStream
+  java.nio.file.Path
+  java.nio.file.Paths
+  java.util.Arrays
+}
+
+/** `onion run`'s arguments: `--verbose`, and what follows `--` for the program. */
+record RunArguments(verbose: Boolean, programArgs: String[])
+
+/** `onion test`'s arguments: `--verbose` and `--report-xml <path>` (null when absent). */
+record TestArguments(verbose: Boolean, report: Path?)
+
+/**
+ * The argument checks of the `onion` launcher's subcommands, and its usage text. Each parse
+ * returns null when the arguments are not accepted; the caller then prints `usageError`.
+ */
+final class OnionCliArguments {
+public:
+  static def usage(): String =
+    "Usage:\n" +
+    "  onion new <name>\n" +
+    "  onion build [--verbose]\n" +
+    "  onion run [--verbose] [-- <arguments...>]\n" +
+    "  onion test [--verbose] [--report-xml <path>]\n" +
+    "  onion clean\n" +
+    "  onion doc [-d <dir>] [<source.on>...]\n" +
+    "  onion fmt [--check] [<path>...]\n" +
+    "  onion migrate [--check] [-classpath <path>] <path>...\n" +
+    "  onion repl [repl-options...]\n" +
+    "  onion [script-runner-options...] <source.on> [arguments...]\n"
+
+  /** `new <name>`: exactly one name, not an option. */
+  static def projectName(args: String[]): String? {
+    if args.length == 1 && !args[0].startsWith("-") { return args[0] }
+    return null
+  }
+
+  /** No arguments, or `--verbose` alone: whether it was given; null for anything else. */
+  static def optionalVerbose(args: String[]): Boolean? {
+    if args.length == 0 { return false }
+    if args.length == 1 && args[0] == "--verbose" { return true }
+    return null
+  }
+
+  static def run(args: String[]): RunArguments? {
+    if args.length == 0 { return new RunArguments(false, new String[0]) }
+    var start = 0
+    var verbose = false
+    if args[0] == "--verbose" {
+      verbose = true
+      start = 1
+    }
+    if start == args.length { return new RunArguments(verbose, new String[0]) }
+    if args[start] != "--" { return null }
+    return new RunArguments(verbose, Arrays::copyOfRange(args, start + 1, args.length))
+  }
+
+  static def test(args: String[]): TestArguments? {
+    var verbose = false
+    var report: Path? = null
+    var i = 0
+    while i < args.length {
+      if args[i] == "--verbose" {
+        verbose = true
+        i = i + 1
+      } else if args[i] == "--report-xml" {
+        if i + 1 >= args.length { return null }
+        report = Paths::get(args[i + 1], new String[0])
+        i = i + 2
+      } else {
+        return null
+      }
+    }
+    return new TestArguments(verbose, report)
+  }
+
+  /** Prints `error: <message>`, a blank line and the usage text; the exit code is 2. */
+  static def usageError(message: String, err: PrintStream): Int {
+    err.println("error: " + message)
+    err.println()
+    err.print(usage())
+    return 2
+  }
+}

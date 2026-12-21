@@ -11,19 +11,8 @@ private[tools] trait LegacyCommands:
   def repl(args: Array[String]): Int
 
 object OnionCli:
-  private val Usage =
-    """Usage:
-      |  onion new <name>
-      |  onion build [--verbose]
-      |  onion run [--verbose] [-- <arguments...>]
-      |  onion test [--verbose] [--report-xml <path>]
-      |  onion clean
-      |  onion doc [-d <dir>] [<source.on>...]
-      |  onion fmt [--check] [<path>...]
-      |  onion migrate [--check] [-classpath <path>] <path>...
-      |  onion repl [repl-options...]
-      |  onion [script-runner-options...] <source.on> [arguments...]
-      |""".stripMargin
+  /** The usage text: see [[OnionCliArguments]] (written in Onion), which also checks each subcommand's arguments. */
+  private def Usage: String = OnionCliArguments.usage()
 
   def main(args: Array[String]): Unit =
     ConsoleEncoding.install()
@@ -62,25 +51,21 @@ object OnionCli:
         err.println(onion.compiler.toolbox.Message("cli.firstStep"))
         2
       case Some("new") =>
-        args.drop(1) match
-          case Array(name) if !name.startsWith("-") =>
-            projects.create(name, cwd, out, err)
-          case _ =>
-            usageError("new expects exactly one project name", err)
+        val name = OnionCliArguments.projectName(args.drop(1))
+        if name != null then projects.create(name, cwd, out, err)
+        else usageError("new expects exactly one project name", err)
       case Some("build") =>
-        optionalVerbose(args.drop(1)) match
-          case Some(verbose) => projects.build(cwd, verbose, out, err)
-          case None => usageError("build accepts only --verbose", err)
+        val verbose = OnionCliArguments.optionalVerbose(args.drop(1))
+        if verbose != null then projects.build(cwd, verbose.booleanValue, out, err)
+        else usageError("build accepts only --verbose", err)
       case Some("run") =>
-        parseRun(args.drop(1)) match
-          case Some((verbose, programArgs)) =>
-            projects.run(cwd, verbose, programArgs, out, err)
-          case None =>
-            usageError("run arguments must follow --", err)
+        val run = OnionCliArguments.run(args.drop(1))
+        if run != null then projects.run(cwd, run.verbose, run.programArgs, out, err)
+        else usageError("run arguments must follow --", err)
       case Some("test") =>
-        parseTest(args.drop(1)) match
-          case Some((verbose, report)) => projects.test(cwd, verbose, out, err, report)
-          case None => usageError("test accepts only --verbose and --report-xml <path>", err)
+        val test = OnionCliArguments.test(args.drop(1))
+        if test != null then projects.test(cwd, test.verbose, out, err, Option(test.report))
+        else usageError("test accepts only --verbose and --report-xml <path>", err)
       case Some("clean") =>
         if args.length == 1 then projects.clean(cwd, out, err)
         else usageError("clean does not accept arguments", err)
@@ -95,39 +80,5 @@ object OnionCli:
       case Some(_) =>
         legacy.script(args)
 
-  /** `[--verbose] [--report-xml <path>]`, in either order. */
-  private def parseTest(args: Array[String]): Option[(Boolean, Option[Path])] =
-    var verbose = false
-    var report: Option[Path] = None
-    var i = 0
-    while i < args.length do
-      args(i) match
-        case "--verbose" =>
-          verbose = true
-          i += 1
-        case "--report-xml" =>
-          if i + 1 >= args.length then return None
-          report = Some(Paths.get(args(i + 1)))
-          i += 2
-        case _ => return None
-    Some((verbose, report))
-
-  private def optionalVerbose(args: Array[String]): Option[Boolean] =
-    args match
-      case Array() => Some(false)
-      case Array("--verbose") => Some(true)
-      case _ => None
-
-  private def parseRun(args: Array[String]): Option[(Boolean, Array[String])] =
-    args.toList match
-      case Nil => Some((false, Array.empty))
-      case "--verbose" :: Nil => Some((true, Array.empty))
-      case "--" :: programArgs => Some((false, programArgs.toArray))
-      case "--verbose" :: "--" :: programArgs => Some((true, programArgs.toArray))
-      case _ => None
-
   private def usageError(message: String, err: PrintStream): Int =
-    err.println(s"error: $message")
-    err.println()
-    err.print(Usage)
-    2
+    OnionCliArguments.usageError(message, err)

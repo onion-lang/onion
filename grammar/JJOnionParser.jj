@@ -3237,7 +3237,14 @@ AST.Expression static_access_primary() : {
   AST.BlockExpression body;
   AST.ClosureExpression tl = null;
 }{
-  LOOKAHEAD( class_type() type_arguments() "::" ) ty=class_type() tas=type_arguments() t="::" n=id() "(" es=terms() ")"
+  // `Type::class`: the class object. `class` is a keyword, so no member can have that name.
+  LOOKAHEAD( boxed_class_type() "::" <K_CLASS> ) ty=boxed_class_type() t="::" <K_CLASS>
+    { return new AST.ClassLiteral(p(t), ty); }
+| LOOKAHEAD( dotted_class_type() "::" <K_CLASS> ) ty=dotted_class_type() t="::" <K_CLASS>
+    { return new AST.ClassLiteral(p(t), ty); }
+| LOOKAHEAD( class_type() "::" <K_CLASS> ) ty=class_type() t="::" <K_CLASS>
+    { return new AST.ClassLiteral(p(t), ty); }
+| LOOKAHEAD( class_type() type_arguments() "::" ) ty=class_type() tas=type_arguments() t="::" n=id() "(" es=terms() ")"
     tl=trailing_lambda_opt()
     { es = AST.appendToList(es, tl); needsBodyRewrite = true; return new AST.TraitMethodCall(through(n), ty, tas, c(n), es); }
 | LOOKAHEAD( boxed_class_type() "::" id() type_arguments() ( "(" | type_args_lambda_ahead() ) ) ty=boxed_class_type() t="::" n=id() tas=type_arguments() [ LOOKAHEAD(1) "(" es=terms() ")" ]

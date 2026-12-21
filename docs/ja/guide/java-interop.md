@@ -75,6 +75,22 @@ val time: Long = System::currentTimeMillis()
 val number: Int = JInteger::parseInt("42")
 ```
 
+### クラスリテラル
+
+`Type::class` は、その型の `java.lang.Class` オブジェクトです。Java の `String.class` にあたります。
+
+```onion
+val c: Class[String] = String::class
+println(c.getName())                        // "java.lang.String"
+println(java.util.ArrayList::class)         // "class java.util.ArrayList"
+println(Map.Entry::class.getName())         // "java.util.Map$Entry"
+```
+
+- 型は `Class[T]` です。ジェネリッククラスは raw クラス（型引数のないクラス）になります。`List::class` は Java の `List.class` と同じです。
+- 基本型は、そのボックス化クラスを指します。`Int::class` は `java.lang.Integer` です。
+  プリミティブのクラス（`int.class`）には `JInteger::TYPE` を使います。
+- 値は定数です（`ldc` 命令ひとつ）。実行時にクラス名で検索することはありません。
+
 ### staticメソッドのインポート
 
 `Class::method` で特定のstaticメソッドをインポートし、修飾なしで呼べます：

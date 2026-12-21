@@ -191,6 +191,34 @@ final class BodyHost(bodyContext: TypingBodyContext, body: TypingBodyPass) {
       case Right(method) => method
       case Left(_) => null
     }
+  /** `lhs op rhs` as written source, for `lhs op= rhs`. */
+  def compoundOperation(kind: AnyRef, loc: Location, lhs: AST.Expression, rhs: AST.Expression): AST.Expression = {
+    import BinaryTerm.Kind.*
+    kind.asInstanceOf[BinaryTerm.Kind] match {
+      case ADD => new AST.Addition(loc, lhs, rhs)
+      case SUBTRACT => new AST.Subtraction(loc, lhs, rhs)
+      case MULTIPLY => new AST.Multiplication(loc, lhs, rhs)
+      case DIVIDE => new AST.Division(loc, lhs, rhs)
+      case MOD => new AST.Modulo(loc, lhs, rhs)
+      case BIT_AND => new AST.BitAnd(loc, lhs, rhs)
+      case BIT_OR => new AST.BitOr(loc, lhs, rhs)
+      case XOR => new AST.XOR(loc, lhs, rhs)
+      case BIT_SHIFT_L2 => new AST.MathLeftShift(loc, lhs, rhs)
+      case BIT_SHIFT_R2 => new AST.MathRightShift(loc, lhs, rhs)
+      case BIT_SHIFT_R3 => new AST.LogicalRightShift(loc, lhs, rhs)
+      case other => throw new IllegalArgumentException(s"Invalid compound assignment operator: $other")
+    }
+  }
+  /** `(T)(operation)` when the target is a Byte, Short or Char, as Java's `op=` narrows. */
+  def narrowedForCompound(loc: Location, operation: AST.Expression, target: Type): AST.Expression = {
+    val kind: AST.PrimitiveTypeKind = target match {
+      case BasicType.BYTE => AST.K_BYTE
+      case BasicType.SHORT => AST.K_SHORT
+      case BasicType.CHAR => AST.K_CHAR
+      case _ => null
+    }
+    if (kind != null) new AST.Cast(loc, operation, new AST.TypeNode(loc, new AST.PrimitiveType(kind), false)) else operation
+  }
   def VARIABLE_NOT_FOUND: SemanticError = SemanticError.VARIABLE_NOT_FOUND
   def TYPE_PARAMETER_MAY_BE_NULL: SemanticError = SemanticError.TYPE_PARAMETER_MAY_BE_NULL
   def INVALID_METHOD_CALL_TARGET: SemanticError = SemanticError.INVALID_METHOD_CALL_TARGET

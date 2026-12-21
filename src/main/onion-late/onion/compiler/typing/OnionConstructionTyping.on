@@ -1,0 +1,210 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.LocalContext
+  onion.compiler.TypedAST
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/**
+ * Indexing and array creation, typed in Onion.
+ *
+ *   xs[i]             an array element (the index an integer), else `xs.get(i)` at the
+ *                     receiver's type arguments; `m[1]` on a `Map[Long, V]` widens the key (#2825)
+ *   xs?[i]            the same, null when `xs` is null; the element type becomes nullable
+ *   new T[n][m]       sizes are integers, never nullable (E0070)
+ *   new T[] { a, b }  every value assignable to `T`
+ *
+ * A nullable receiver gets E0070, a bare `[T]` receiver E0057.
+ *
+ * It answers as `ConstructionTyping` does, the Scala code that stays as the stand-in for a
+ * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionConstructionTyping conforms Constructions {
+  val host: ConstructionHost
+
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+  static def none(): TypedAST.Term {
+    val absent: TypedAST.Term? = null
+    return absent as TypedAST.Term
+  }
+  static def one(t: TypedAST.Term): TypedAST.Term[] {
+    val a = new TypedAST.Term[1]
+    a[0] = t
+    return a
+  }
+  static def items1(a: Object): Object[] {
+    val xs = new Object[1]
+    xs[0] = a
+    return xs
+  }
+  static def items2(a: Object, b: Object): Object[] {
+    val xs = new Object[2]
+    xs[0] = a
+    xs[1] = b
+    return xs
+  }
+  static def items3(a: Object, b: Object, c: Object): Object[] {
+    val xs = new Object[3]
+    xs[0] = a
+    xs[1] = b
+    xs[2] = c
+    return xs
+  }
+  static def expressions(list: scala.collection.immutable.List[AST.Expression]): AST.Expression[] {
+    val java = CollectionConverters::asJava(list)
+    val array = new AST.Expression[java.size]
+    for var i: Int = 0; i < array.length; i++ { array[i] = java[i] }
+    return array
+  }
+  static def withoutNullable(t: TypedAST.Type): TypedAST.Type =
+    if t is TypedAST.NullableType { (t as TypedAST.NullableType).innerType() } else { t }
+
+  /** `m[1]` on a `Map[Long, V]`: the Int index widened to the key's primitive (#2825). */
+  def widenMapIndex(receiver: TypedAST.Type, index: TypedAST.Term): TypedAST.Term {
+    val from = index.`type`()
+    if !(receiver is TypedAST.AppliedClassType) { return index }
+    val app = receiver as TypedAST.AppliedClassType
+    if asType(app.raw()).name() != "java.util.Map" || app.typeArguments().length != 2 { return index }
+    val key = withoutNullable(app.typeArguments()[0])
+    if !(from is TypedAST.BasicType) || host.isVoidOrBoolean(from) { return index }
+    val target: TypedAST.Type? = if key is TypedAST.BasicType { key } else { host.unboxedType(key) }
+    if target == null { return index }
+    val t = target as TypedAST.Type
+    if host.isVoidOrBoolean(t) || t == from || !host.isAssignable(t, from) { return index }
+    return new TypedAST.AsInstanceOf(index.location(), index, t)
+  }
+
+  def badArrayIndex(node: AST.Node, index: TypedAST.Term): Boolean {
+    if host.isIntegerTerm(index) { return false }
+    host.report(host.INCOMPATIBLE_TYPE(), node, items2(host.intType(), index.`type`()))
+    return true
+  }
+
+public:
+  def this(host: ConstructionHost) {
+    this.host = host
+  }
+
+  def typeIndexing(node: AST.Indexing, context: LocalContext): TypedAST.Term {
+    val target = host.typed(node.lhs(), context, null)
+    if target == null { return none() }
+    val indexRaw = host.typed(node.rhs(), context, null)
+    if indexRaw == null { return none() }
+    if target.isArrayType() {
+      val index = host.tryUnboxToInteger(indexRaw)
+      if badArrayIndex(node, index) { return none() }
+      return new TypedAST.RefArray(target, index)
+    }
+    if target.isBasicType() || target.isNullType() {
+      host.report(host.INCOMPATIBLE_TYPE(), node.lhs(), items2(host.rootClass(), target.`type`()))
+      return none()
+    }
+    val targetType = target.`type`()
+    if host.isNullableTypeVariable(targetType) {
+      host.report(host.TYPE_PARAMETER_MAY_BE_NULL(), node.lhs(), items1((targetType as TypedAST.TypeVariableType).displayName()))
+      return none()
+    }
+    if targetType is TypedAST.ObjectType {
+      val params = one(widenMapIndex(asType(targetType), indexRaw))
+      val method: TypedAST.Method? = host.tryFindMethod(node, targetType as TypedAST.ObjectType, "get", params)
+      if method == null {
+        host.report(host.METHOD_NOT_FOUND(), node, items3(targetType, "get", host.types(params)))
+        return none()
+      }
+      val m = method as TypedAST.Method
+      val elementType = host.withClassOnly(m.returnType(), asType(targetType))
+      return host.withCast(new TypedAST.Call(target, m, params), elementType)
+    }
+    if targetType is TypedAST.NullableType {
+      host.report(host.NULLABLE_MEMBER_ACCESS(), node.lhs(), items2((targetType as TypedAST.NullableType).displayName(), "indexing"))
+      return none()
+    }
+    host.report(host.INVALID_METHOD_CALL_TARGET(), node.lhs(), items1(targetType))
+    return none()
+  }
+
+  def typeSafeIndexing(node: AST.SafeIndexing, context: LocalContext): TypedAST.Term {
+    val target = host.typed(node.lhs(), context, null)
+    if target == null { return none() }
+    val indexRaw = host.typed(node.rhs(), context, null)
+    if indexRaw == null { return none() }
+    val targetType = withoutNullable(target.`type`())
+    if targetType.isArrayType() {
+      val index = host.tryUnboxToInteger(indexRaw)
+      if badArrayIndex(node, index) { return none() }
+      return new TypedAST.SafeRefArray(target, index, targetType as TypedAST.ArrayType)
+    }
+    if targetType.isBasicType() || targetType.isNullType() {
+      host.report(host.INCOMPATIBLE_TYPE(), node.lhs(), items2(host.rootClass(), target.`type`()))
+      return none()
+    }
+    if targetType is TypedAST.ObjectType {
+      val params = one(indexRaw)
+      val method: TypedAST.Method? = host.tryFindMethod(node, targetType as TypedAST.ObjectType, "get", params)
+      if method == null {
+        host.report(host.METHOD_NOT_FOUND(), node, items3(target.`type`(), "get", host.types(params)))
+        return none()
+      }
+      val m = method as TypedAST.Method
+      val call = new TypedAST.SafeCall(target, m, params)
+      val elementType = host.withClassOnly(m.returnType(), asType(targetType))
+      return host.withCast(call, host.nullableOf(elementType))
+    }
+    host.report(host.INVALID_METHOD_CALL_TARGET(), node.lhs(), items1(targetType))
+    return none()
+  }
+
+  def typeNewArray(node: AST.NewArray, context: LocalContext): TypedAST.Term {
+    val typeRef: TypedAST.Type? = host.mapFromDeclared(node.typeRef())
+    val untypedArgs = expressions(node.args())
+    val parameters: TypedAST.Term[]? = host.typedTerms(untypedArgs, context)
+    if typeRef == null || parameters == null { return none() }
+    val params = parameters as TypedAST.Term[]
+    for var i: Int = 0; i < params.length; i++ {
+      val t = params[i].`type`()
+      if t is TypedAST.NullableType {
+        host.report(host.NULLABLE_MEMBER_ACCESS(), untypedArgs[i], items2((t as TypedAST.NullableType).displayName(), "arraySize"))
+        return none()
+      }
+    }
+    val sizes = new TypedAST.Term[params.length]
+    for var i: Int = 0; i < params.length; i++ { sizes[i] = host.tryUnboxToInteger(params[i]) }
+    for var i: Int = 0; i < sizes.length; i++ {
+      if badArrayIndex(untypedArgs[i], sizes[i]) { return none() }
+    }
+    // `new Int[n][]`: the trailing empty dimensions arrive as an array element type.
+    val element = typeRef as TypedAST.Type
+    val resultType = if element is TypedAST.ArrayType {
+      val arrayElement = element as TypedAST.ArrayType
+      host.loadArray(arrayElement.component(), arrayElement.dimension() + sizes.length)
+    } else {
+      host.loadArray(element, sizes.length)
+    }
+    return new TypedAST.NewArray(resultType, sizes)
+  }
+
+  def typeNewArrayWithValues(node: AST.NewArrayWithValues, context: LocalContext): TypedAST.Term {
+    val elementTypeOrNull: TypedAST.Type? = host.mapFromDeclared(node.typeRef())
+    if elementTypeOrNull == null { return none() }
+    val elementType = elementTypeOrNull as TypedAST.Type
+    val arrayType = host.loadArray(elementType, 1)
+    val values = expressions(node.values())
+    val typedValues = new TypedAST.Term[values.length]
+    var failed = false
+    for var i: Int = 0; i < values.length; i++ {
+      val t: TypedAST.Term? = host.typed(values[i], context, elementType)
+      if t == null {
+        failed = true
+      } else if host.isAssignable(elementType, (t as TypedAST.Term).`type`()) {
+        typedValues[i] = t as TypedAST.Term
+      } else {
+        host.report(host.INCOMPATIBLE_TYPE(), values[i], items2(elementType, (t as TypedAST.Term).`type`()))
+        failed = true
+      }
+    }
+    if failed { return none() }
+    return new TypedAST.NewArrayWithValues(arrayType, typedValues)
+  }
+}

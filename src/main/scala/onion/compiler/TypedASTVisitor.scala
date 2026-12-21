@@ -42,6 +42,7 @@ trait TypedASTVisitor[T]:
   def visitNewArray(node: NewArray): T
   def visitNewArrayWithValues(node: NewArrayWithValues): T
   def visitNullValue(node: NullValue): T
+  def visitClassLiteral(node: ClassLiteral): T
   def visitShortValue(node: ShortValue): T
   def visitRefStaticField(node: RefStaticField): T
   def visitSetStaticField(node: SetStaticField): T
@@ -108,6 +109,7 @@ trait TypedASTVisitor[T]:
     case n: NewArray => visitNewArray(n)
     case n: NewArrayWithValues => visitNewArrayWithValues(n)
     case n: NullValue => visitNullValue(n)
+    case n: ClassLiteral => visitClassLiteral(n)
     case n: ShortValue => visitShortValue(n)
     case n: SetStaticField => visitSetStaticField(n)
     case n: OuterThis => visitOuterThis(n)
@@ -168,6 +170,7 @@ abstract class DefaultTypedASTVisitor[T] extends TypedASTVisitor[T]:
   override def visitNewArray(node: NewArray): T = defaultValue
   override def visitNewArrayWithValues(node: NewArrayWithValues): T = defaultValue
   override def visitNullValue(node: NullValue): T = defaultValue
+  override def visitClassLiteral(node: ClassLiteral): T = defaultValue
   override def visitShortValue(node: ShortValue): T = defaultValue
   override def visitRefStaticField(node: RefStaticField): T = defaultValue
   override def visitSetStaticField(node: SetStaticField): T = defaultValue

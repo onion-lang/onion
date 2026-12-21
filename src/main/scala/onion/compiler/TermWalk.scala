@@ -70,7 +70,7 @@ object TermWalk:
   /** The children in Scala: what [[children]] answers in a compiler built without the Onion one. */
   private[compiler] def standInChildren(node: AnyRef): Seq[AnyRef] = node match
     // leaves
-    case _: RefLocal | _: This | _: OuterThis | _: NullValue | _: IntValue | _: LongValue | _: DoubleValue |
+    case _: RefLocal | _: This | _: OuterThis | _: NullValue | _: ClassLiteral | _: IntValue | _: LongValue | _: DoubleValue |
          _: FloatValue | _: BoolValue | _: ByteValue | _: ShortValue | _: CharacterValue | _: StringValue |
          _: RefStaticField | _: NOP | _: Break | _: Continue | _: DefaultArgument => Nil
     // one child

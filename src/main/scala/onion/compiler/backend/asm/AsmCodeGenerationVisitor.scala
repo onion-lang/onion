@@ -329,6 +329,7 @@ class AsmCodeGenerationVisitor(
   override def visitShortValue(node: ShortValue): Unit = gen.push(node.value.toInt)
   override def visitStringValue(node: StringValue): Unit = gen.push(node.value)
   override def visitNullValue(node: NullValue): Unit = gen.visitInsn(Opcodes.ACONST_NULL)
+  override def visitClassLiteral(node: ClassLiteral): Unit = gen.visitLdcInsn(asmType(node.target))
   
   override def visitCall(node: Call): Unit =
     if calls != null then calls.emitCall(node) else standInCall(node)

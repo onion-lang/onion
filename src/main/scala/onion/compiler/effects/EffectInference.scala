@@ -363,7 +363,7 @@ object EffectInference {
     // leaves
     "RefLocal", "RefStaticField", "This", "OuterThis", "DefaultArgument",
     "BoolValue", "ByteValue", "ShortValue", "IntValue", "LongValue",
-    "FloatValue", "DoubleValue", "CharacterValue", "StringValue", "NullValue"
+    "FloatValue", "DoubleValue", "CharacterValue", "StringValue", "NullValue", "ClassLiteral"
   )
 
   private def typeName(t: TypedAST.Type): String = {
@@ -816,7 +816,7 @@ object EffectInference {
       // An omitted argument runs its default method: the call has that method's effects.
       case d: DefaultArgument => method(d.method, entry, null, Array.empty)
       case _: BoolValue | _: ByteValue | _: ShortValue | _: IntValue | _: LongValue => ()
-      case _: FloatValue | _: DoubleValue | _: CharacterValue | _: StringValue | _: NullValue => ()
+      case _: FloatValue | _: DoubleValue | _: CharacterValue | _: StringValue | _: NullValue | _: ClassLiteral => ()
       case _ =>
         // Same contract as the statement fallback: unknown, never a crash.
         effects += Effect.Unknown; unsitedEffects += Effect.Unknown

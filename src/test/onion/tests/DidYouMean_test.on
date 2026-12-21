@@ -1,0 +1,307 @@
+import { regression.CorpusSuite }
+
+class DidYouMeanSpec extends CorpusSuite {
+  def failsWithSuggestion(source: String, expected: List[String]): void {
+    val captured = captureScript(source, "None", [])
+    assert(!captured.result().succeeded(), source)
+    foreach part in expected { assert(captured.output().contains(part), captured.output()) }
+  }
+
+public:
+  def this {
+    test("points at select/case-is when `as` leaves the type variable unresolved") {
+      failsWithSuggestion("""
+import { onion.Outcome; }
+val r: Outcome[String] = Outcome::ok("a")
+val v: String = (r as Outcome.Ok).value()
+""", ["E0000", "case o is Generic.Case"])
+    }
+
+    test("reports error for typo in method name") {
+      assert(!runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    return "hello".tUpperCase();
+  }
+}
+""", "None").succeeded())
+    }
+
+    test("reports error and a suggestion for a method name with wrong case") {
+      failsWithSuggestion("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    return "hello".Length();
+  }
+}
+""", ["E0005", "length"])
+    }
+
+    test("reports error for typo in record field name") {
+      assert(!runScript("""
+record Person(name: String, age: Int);
+class Test {
+public:
+  static def main(args: String[]): String {
+    val p = new Person("Alice", 30);
+    return p.nme();
+  }
+}
+""", "None").succeeded())
+    }
+
+    test("reports error for typo in variable name") {
+      assert(!runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val userName = "Alice";
+    return usrName;
+  }
+}
+""", "None").succeeded())
+    }
+
+    test("reports error and a suggestion for a variable name with wrong case") {
+      failsWithSuggestion("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val userName = "Alice";
+    return UserName;
+  }
+}
+""", ["E0002", "userName"])
+    }
+
+    test("reports error for typo in class name") {
+      assert(!runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val list = new ArrayLst[String]();
+    return "ok";
+  }
+}
+""", "None").succeeded())
+    }
+
+    test("reports error and a suggestion for a local class name with wrong case") {
+      failsWithSuggestion("""
+class MyClass {
+public:
+  def this {}
+}
+class Test {
+public:
+  static def main(args: String[]): String {
+    var x: myclass = new MyClass();
+    return "ok";
+  }
+}
+""", ["E0003", "MyClass"])
+    }
+
+    test("suggests String for a typo of the default-on-demand-imported java.lang.String") {
+      failsWithSuggestion("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    var x: Sting = "hello";
+    return x;
+  }
+}
+""", ["E0003", "String"])
+    }
+
+    test("suggests String for a transposition typo, not an unrelated primitive name") {
+      failsWithSuggestion("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    var x: Strnig = "hello";
+    return x;
+  }
+}
+""", ["E0003", "String"])
+    }
+
+    test("reports error and a suggestion for a Java/Scala-style lowercase primitive name") {
+      failsWithSuggestion("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    var x: int = 0;
+    return "ok";
+  }
+}
+""", ["E0003", "Int"])
+    }
+
+    test("suggests Boolean for the lowercase spelling boolean") {
+      failsWithSuggestion("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    var x: boolean = true;
+    return "ok";
+  }
+}
+""", ["E0003", "Boolean"])
+    }
+
+    test("hints that length is a property, not a method") {
+      failsWithSuggestion("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val arr: Int[] = new Int[3];
+    return arr.length();
+  }
+}
+""", ["E0005", "(length)"])
+    }
+
+    test("hints that size is a property, not a method") {
+      failsWithSuggestion("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val arr: Int[] = new Int[3];
+    return arr.size();
+  }
+}
+""", ["E0005", "(size)"])
+    }
+
+    test("hints this.<field> for a bare field reference") {
+      failsWithSuggestion("""
+class Box {
+  val value: Int
+public:
+  def this(v: Int) { this.value = v }
+}
+
+extension Box {
+  def doubledField: Int = value * 2
+}
+
+class Test {
+public:
+  static def main(args: String[]): Int = new Box(5).doubledField
+}
+""", ["E0002", "this.value"])
+    }
+
+    test("hints this.<method> for a bare parens-less zero-arg method reference") {
+      failsWithSuggestion("""
+abstract class Shape2 {
+public:
+  abstract def area: Double
+}
+
+extension Shape2 {
+  def doubled: Double = area * 2.0
+}
+
+class Test {
+public:
+  static def main(args: String[]): String = "ok"
+}
+""", ["E0002", "this.area"])
+    }
+
+    test("hints this.<method>(...) for a bare parens'd method call") {
+      failsWithSuggestion("""
+extension String {
+  def shout(): String = toUpperCase() + "!"
+}
+
+class Test {
+public:
+  static def main(args: String[]): String = "hi".shout()
+}
+""", ["E0005", "this.toUpperCase"])
+    }
+
+    test("suggests the right parameter name on a static call") {
+      failsWithSuggestion("""
+class T {
+public:
+  static def f(x: Int, count: Int): Int = x + count
+  static def main(args: String[]): Int { return f(x = 1, kount = 2) }
+}
+""", ["E0043", "count"])
+    }
+
+    test("suggests the right parameter name on an instance call") {
+      failsWithSuggestion("""
+class T {
+public:
+  def this {}
+  def f(x: Int, count: Int): Int = x + count
+}
+class Test {
+public:
+  static def main(args: String[]): Int { return new T().f(x = 1, kount = 2) }
+}
+""", ["E0043", "count"])
+    }
+
+    test("suggests the right parameter name on an unqualified call") {
+      failsWithSuggestion("""
+class T {
+public:
+  def this {}
+  def f(x: Int, count: Int): Int = x + count
+  def g(): Int = f(x = 1, kount = 2)
+}
+class Test {
+public:
+  static def main(args: String[]): Int { return new T().g() }
+}
+""", ["E0043", "count"])
+    }
+
+    test("suggests the right parameter name on a constructor call") {
+      failsWithSuggestion("""
+class P {
+  val x: Int
+  val count: Int
+public:
+  def this(x: Int, count: Int) { this.x = x; this.count = count }
+}
+class Test {
+public:
+  static def main(args: String[]): Int { val p = new P(x = 1, kount = 2); return 0 }
+}
+""", ["E0043", "count"])
+    }
+
+    test("suggests await for future.get() and future.join()") {
+      foreach m in ["get", "join"] {
+        failsWithSuggestion("""import { onion.Future }
+val f = Future::async { "x" }
+println(f.#{m}())
+""", ["E0005", "await"])
+      }
+    }
+
+    test("does not suggest a static factory for a failed instance call") {
+      val captured = captureScript("""import { onion.Option }
+val a: Option[Int] = Option::some(1)
+val b: Option[String] = Option::some("x")
+val z = a.zip(b)
+""", "None", [])
+      val out = captured.output()
+      assert(!captured.result().succeeded(), out)
+      assert(out.contains("E0005"), out)
+      assert(!out.matches("(?s).*[:：]\\s*of\\s*(\\r?\\n.*)?$") && !out.contains(""": of
+"""), out)
+    }
+  }
+}
+
+new DidYouMeanSpec().run()

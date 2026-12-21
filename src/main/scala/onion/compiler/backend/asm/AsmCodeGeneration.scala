@@ -143,7 +143,7 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
     }).toSeq
 
   /**
-   * The SourceFile attribute. TypingHeaderPass records the unit a class came from, so
+   * The SourceFile attribute. The header pass records the unit a class came from, so
    * prefer it: synthesizing `<SimpleName>.on` names a file that need not exist, which
    * misdirects both JVM stack traces and anything reading the attribute back (issue
    * #346). Falls back to the synthesized name for classes with no recorded unit.

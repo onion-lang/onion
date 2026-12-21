@@ -20,9 +20,13 @@ object ScalaInterop {
   /** `items` as the `Seq` a Scala varargs parameter takes. */
   def varargs(items: Array[AnyRef]): Seq[AnyRef] = items.toSeq
 
+  /** `items` as the `Seq` a Scala varargs parameter of element type `A` takes. */
+  def seq[A](items: Array[A]): Seq[A] = scala.collection.immutable.ArraySeq.unsafeWrapArray(items)
   def list[A](items: JList[A]): List[A] = items.asScala.toList
+  def set[A](items: java.util.Set[A]): Set[A] = items.asScala.toSet
   def map[K, V](entries: JMap[K, V]): Map[K, V] = entries.asScala.toMap
   def emptyMap[K, V]: Map[K, V] = Map.empty
+  def emptySet[A]: Set[A] = Set.empty
   def orNull[A >: Null](value: Option[A]): A = value.orNull
 
   /** `scope ++ params`: Onion cannot call a symbolic method. */

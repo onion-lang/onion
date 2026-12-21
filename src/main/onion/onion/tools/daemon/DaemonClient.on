@@ -1,0 +1,310 @@
+module onion.tools.daemon
+
+import {
+  java.io.DataInputStream
+  java.io.DataOutputStream
+  java.io.File
+  java.net.UnixDomainSocketAddress
+  java.nio.channels.Channels
+  java.nio.channels.SocketChannel
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+  java.nio.file.Paths
+  java.security.MessageDigest
+  java.util.ArrayList
+  java.util.List
+}
+
+/**
+ * The client side of the compile daemon. `onionc` uses it when `ONION_DAEMON` is set to
+ * anything but `0`/`off`/`false`: the command line is sent to a resident `OnionDaemon`
+ * (started on first use, one per user, JDK and Onion installation) and its output and exit
+ * code are relayed. Whenever the daemon cannot be reached or started, the caller compiles
+ * in-process as before: the daemon is only ever a shortcut.
+ *
+ * Paths in the command line are made absolute here, because the daemon has a different
+ * working directory: source files, `-d` and `-classpath` entries, and the defaults for the
+ * latter two (`.`) when they are absent.
+ *
+ * `java -cp onion.jar onion.tools.daemon.DaemonClient stop|status` controls the daemon.
+ */
+final class DaemonClient {
+public:
+  /** Whether `onionc` should try the daemon, per the `ONION_DAEMON` environment variable. */
+  static def enabledByEnvironment(): Boolean {
+    val v: String? = System::getenv("ONION_DAEMON")
+    if v == null { return false }
+    val word = v.trim().toLowerCase()
+    return !(word == "" || word == "0" || word == "off" || word == "false" || word == "no")
+  }
+
+  static def main(args: String[]): void {
+    onion.tools.ConsoleEncoding::install()
+    var code = 2
+    val command = if args.length > 0 { args[0] } else { "" }
+    if command == "stop" { code = control("stop") }
+    else if command == "status" { code = control("ping") }
+    else if command == "start" { code = if ensureRunning(socketPath()) { 0 } else { 1 } }
+    else { System::err.println("usage: DaemonClient start|stop|status") }
+    System::exit(code)
+  }
+
+  /** Runs an `onionc` command line through the daemon; null when that is not possible. */
+  static def compile(args: String[]): JInteger? {
+    try {
+      val socket = socketPath()
+      if !ensureRunning(socket) { return null }
+      val cwd = Paths::get("").toAbsolutePath()
+      val response = request(socket, new DaemonRequest("compile", cwd.toString(), absolutize(args, cwd)))
+      relay(response)
+      return JInteger::valueOf(response.exitCode())
+    } catch e: Exception {
+      return null
+    }
+  }
+
+  /**
+   * The compile half of `onion` through the daemon: the exit code and, when it is 0, the
+   * classes to run; null when the daemon is not available or there is no script (at
+   * `scriptIndex`, past the end) for it. Runner options before the script get their paths
+   * made absolute; the script's own arguments are passed verbatim.
+   */
+  static def compileScript(args: String[], scriptIndex: Int): ScriptOutcome? {
+    try {
+      val socket = socketPath()
+      if !ensureRunning(socket) { return null }
+      // no script: let the in-process runner print usage
+      if scriptIndex >= args.length { return null }
+      val cwd = Paths::get("").toAbsolutePath()
+      val sent: List[String] = new ArrayList[String]()
+      foreach option: String in absolutizeRunnerOptions(java.util.Arrays::copyOfRange(args, 0, scriptIndex), cwd) { sent.add(option) }
+      sent.add(abs(args[scriptIndex], cwd))
+      for var i = scriptIndex + 1; i < args.length; i += 1 { sent.add(args[i]) }
+      val channel = SocketChannel::open(UnixDomainSocketAddress::of(socket))
+      try {
+        val out = new DataOutputStream(Channels::newOutputStream(channel))
+        val in = new DataInputStream(Channels::newInputStream(channel))
+        DaemonProtocol::writeRequest(out, new DaemonRequest("compile-script", cwd.toString(), sent.toArray(new String[0])))
+        val response = DaemonProtocol::readResponse(in)
+        relay(response)
+        if response.exitCode() != 0 { return new ScriptOutcome(response.exitCode(), null) }
+        return new ScriptOutcome(0, DaemonProtocol::readBundle(in))
+      } finally {
+        channel.close()
+      }
+    } catch e: Exception {
+      return null
+    }
+  }
+
+  /** `-classpath` entries made absolute and the `.` default supplied; other runner options pass through. */
+  static def absolutizeRunnerOptions(options: String[], cwd: Path): String[] {
+    val out: List[String] = new ArrayList[String]()
+    var sawClasspath = false
+    var i = 0
+    while i < options.length {
+      val a = options[i]
+      if a == "-classpath" && i + 1 < options.length {
+        sawClasspath = true
+        out.add(a)
+        out.add(absoluteClasspath(options[i + 1], cwd))
+        i += 1
+      } else if takesPlainValue(a) && i + 1 < options.length {
+        out.add(a)
+        out.add(options[i + 1])
+        i += 1
+      } else if a == "--profile-output" && i + 1 < options.length {
+        out.add(a)
+        out.add(profileTarget(options[i + 1], cwd))
+        i += 1
+      } else {
+        out.add(a)
+      }
+      i += 1
+    }
+    if !sawClasspath {
+      out.add("-classpath")
+      out.add(cwd.toString())
+    }
+    return out.toArray(new String[0])
+  }
+
+  /** The command line with every path made absolute against `cwd` (see the class comment). */
+  static def absolutize(args: String[], cwd: Path): String[] {
+    val out: List[String] = new ArrayList[String]()
+    var sawOutput = false
+    var sawClasspath = false
+    var i = 0
+    while i < args.length {
+      val a = args[i]
+      if a == "-d" && i + 1 < args.length {
+        sawOutput = true
+        out.add(a)
+        out.add(abs(args[i + 1], cwd))
+        i += 1
+      } else if a == "-classpath" && i + 1 < args.length {
+        sawClasspath = true
+        out.add(a)
+        out.add(absoluteClasspath(args[i + 1], cwd))
+        i += 1
+      } else if takesPlainValue(a) && i + 1 < args.length {
+        out.add(a)
+        out.add(args[i + 1])
+        i += 1
+      } else if a == "--profile-output" && i + 1 < args.length {
+        out.add(a)
+        out.add(profileTarget(args[i + 1], cwd))
+        i += 1
+      } else if !a.startsWith("-") {
+        out.add(abs(a, cwd))
+      } else {
+        out.add(a)
+      }
+      i += 1
+    }
+    if !sawOutput {
+      out.add("-d")
+      out.add(cwd.toString())
+    }
+    if !sawClasspath {
+      out.add("-classpath")
+      out.add(cwd.toString())
+    }
+    return out.toArray(new String[0])
+  }
+
+  /** One socket per user, JDK and Onion class path, in a directory only the user can read. */
+  static def socketPath(): Path {
+    val explicit: String? = System::getenv("ONION_DAEMON_SOCKET")
+    if explicit != null && !explicit.isEmpty() { return Paths::get(explicit) }
+    val xdg: String? = System::getenv("XDG_RUNTIME_DIR")
+    val runtimeDir = if xdg != null && !xdg.isEmpty() { xdg } else { System::getProperty("java.io.tmpdir") }
+    val user = System::getProperty("user.name", "onion")
+    val key = System::getProperty("java.class.path", "") + "|" + System::getProperty("java.version", "") + "|" + System::getProperty("java.home", "")
+    val digest = MessageDigest::getInstance("SHA-256").digest(key.getBytes(StandardCharsets::UTF_8))
+    val hash = new StringBuilder()
+    for var i = 0; i < 6; i += 1 { hash.append(String::format("%02x", JInteger::valueOf(digest[i] & 255))) }
+    return Paths::get(runtimeDir, "onion-daemon-" + user, hash.toString() + ".sock")
+  }
+
+  /** Sends one request and reads its response. */
+  static def request(socket: Path, req: DaemonRequest): DaemonResponse {
+    val channel = SocketChannel::open(UnixDomainSocketAddress::of(socket))
+    try {
+      val out = new DataOutputStream(Channels::newOutputStream(channel))
+      val in = new DataInputStream(Channels::newInputStream(channel))
+      DaemonProtocol::writeRequest(out, req)
+      return DaemonProtocol::readResponse(in)
+    } finally {
+      channel.close()
+    }
+  }
+
+private:
+  def this { }
+
+  static def takesPlainValue(a: String): Boolean =
+    a == "-encoding" || a == "-maxErrorReport" || a == "-super" || a == "--Wno" || a == "--warn" ||
+      a == "--contract-seed" || a == "--contract-samples" || a == "--profile-format"
+
+  static def profileTarget(target: String, cwd: Path): String =
+    if target == "stderr" || target == "stdout" { target } else { abs(target, cwd) }
+
+  static def absoluteClasspath(classpath: String, cwd: Path): String {
+    val parts = classpath.split(File::pathSeparator)
+    val joined = new StringBuilder()
+    for var i = 0; i < parts.length; i += 1 {
+      if i > 0 { joined.append(File::pathSeparator) }
+      joined.append(abs(parts[i], cwd))
+    }
+    return joined.toString()
+  }
+
+  static def relay(response: DaemonResponse): void {
+    System::out.print(response.out())
+    System::err.print(response.err())
+    System::out.flush()
+    System::err.flush()
+  }
+
+  static def control(command: String): Int {
+    val socket = socketPath()
+    if !Files::exists(socket) {
+      System::out.println("onion daemon: not running")
+      return if command == "ping" { 1 } else { 0 }
+    }
+    try {
+      val r = request(socket, new DaemonRequest(command, "", new String[0]))
+      System::out.print(r.out())
+      System::err.print(r.err())
+      return r.exitCode()
+    } catch e: Exception {
+      // A stale socket file: the daemon died without cleaning up.
+      try { Files::deleteIfExists(socket) } catch e2: Exception { }
+      System::out.println("onion daemon: not running")
+      return if command == "ping" { 1 } else { 0 }
+    }
+  }
+
+  static def abs(p: String, cwd: Path): String {
+    if p.isEmpty() { return p }
+    try {
+      return cwd.resolve(p).normalize().toString()
+    } catch e: Exception {
+      return p
+    }
+  }
+
+  /** Connects to the daemon, starting it first if needed; false when it cannot be reached. */
+  static def ensureRunning(socket: Path): Boolean {
+    if canConnect(socket) { return true }
+    try { Files::deleteIfExists(socket) } catch e: Exception { }
+    start(socket)
+    val deadline = System::currentTimeMillis() + 8000L
+    while System::currentTimeMillis() < deadline {
+      if canConnect(socket) { return true }
+      Thread::sleep(25L)
+    }
+    return false
+  }
+
+  static def canConnect(socket: Path): Boolean {
+    if !Files::exists(socket) { return false }
+    try {
+      val channel = SocketChannel::open(UnixDomainSocketAddress::of(socket))
+      channel.close()
+      return true
+    } catch e: Exception {
+      return false
+    }
+  }
+
+  /** Launches the daemon JVM with this JVM's java and class path, detached, logging to a file next to the socket. */
+  static def start(socket: Path): void {
+    Files::createDirectories(socket.getParent())
+    val windows = File::separatorChar == '\\'
+    val java = Paths::get(System::getProperty("java.home"), "bin", if windows { "java.exe" } else { "java" }).toString()
+    val command: List[String] = new ArrayList[String]()
+    command.add(java)
+    command.add("-XX:+UseParallelGC")
+    command.add("-Xss16m")
+    val extra: String? = System::getenv("ONION_DAEMON_JAVA_OPTS")
+    if extra != null && !extra.isEmpty() {
+      foreach option: String in extra.trim().split("\\s+") { command.add(option) }
+    }
+    command.add("-cp")
+    command.add(System::getProperty("java.class.path"))
+    command.add("onion.tools.daemon.OnionDaemon")
+    command.add(socket.toString())
+    command.add(Long::toString(OnionDaemon::DEFAULT_IDLE_MILLIS))
+    var name = socket.getFileName().toString()
+    if name.endsWith(".sock") { name = name.substring(0, name.length() - 5) }
+    val log = socket.resolveSibling(name + ".log").toFile()
+    val builder = new ProcessBuilder(command)
+    builder.redirectErrorStream(true)
+    builder.redirectOutput(ProcessBuilder.Redirect::appendTo(log))
+    builder.redirectInput(ProcessBuilder.Redirect::from(new File(if windows { "NUL" } else { "/dev/null" })))
+    builder.start()
+  }
+}

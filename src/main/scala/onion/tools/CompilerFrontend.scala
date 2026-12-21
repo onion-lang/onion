@@ -29,7 +29,7 @@ object CompilerFrontend {
       // --print-classpath compiles nothing, so there is nothing to hand the daemon.
       if (onion.tools.daemon.DaemonClient.enabledByEnvironment && !args.exists(a => a == "-h" || a == "--help" || a == "-v" || a == "--version" || a == PRINT_CLASSPATH)) {
         if (!new CompilerFrontend().prefetchDependencies(args.filterNot(_ == "--verbose"))) Some(-1)
-        else onion.tools.daemon.DaemonClient.compile(args)
+        else Option(onion.tools.daemon.DaemonClient.compile(args)).map(_.intValue)
       }
       else None
     val exitCode = viaDaemon.getOrElse(runCommandLine(args))

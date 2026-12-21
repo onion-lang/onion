@@ -202,4 +202,10 @@ class BackendBookkeepingParitySpec extends AnyFunSpec {
       }
     }
   }
+
+  describe("the class books written in Onion") {
+    it("are loaded") {
+      assert(ClassBooks.inOnion != null)
+    }
+  }
 }

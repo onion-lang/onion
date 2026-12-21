@@ -19,7 +19,7 @@ import {
 /** Reflected member signatures are interpreted in the declaring class's generic environment. */
 final class ReflectionRefs {
 public:
-  static def parameters(types: Type[], mapper: ReflectedTypes, env: Map[String, TypedAST.TypeVariableType]): TypedAST.Type[] {
+  static def parameters(types: Type[], mapper: GenericTypes, env: Map[String, TypedAST.TypeVariableType]): TypedAST.Type[] {
     val result = new TypedAST.Type[types.length]
     for var i: Int = 0; i < types.length; i++ { result[i] = mapper.toOnionType(types[i], env) }
     return result
@@ -37,13 +37,13 @@ public:
     val klass: Class[?]
     val table: ClassTable
     val reader: OnionClassReading
-    val mapper: ReflectedTypes
-    var typeInfo: ParsedParameters? = null
+    val mapper: GenericTypes
+    var typeInfo: Parsed? = null
     var methodsByName: MultiTable[TypedAST.Method]? = null
     var fieldsByName: OrderedTable[TypedAST.FieldRef]? = null
     var constructorsFound: TypedAST.ConstructorRef[]? = null
 
-    synchronized def generics(): ParsedParameters {
+    synchronized def generics(): Parsed {
       if typeInfo == null {
         typeInfo = mapper.typeParametersFrom(klass.getTypeParameters() as Type[], Collections::emptyMap())
       }
@@ -83,7 +83,7 @@ public:
     def this(klass: Class[?], table: ClassTable) {
       this.klass = klass
       this.table = table
-      this.reader = new OnionClassReading()
+      this.reader = MemberTypes::reader
       this.mapper = reader.reflectedTypes(table)
     }
 
@@ -141,12 +141,12 @@ public:
 final class ReflectedMethod conforms TypedAST.Method {
   val method: Method
   val owner: TypedAST.ClassType
-  val info: ParsedParameters
+  val info: Parsed
   val types: TypedAST.Type[]
   val result: TypedAST.Type
 
 public:
-  def this(method: Method, owner: TypedAST.ClassType, mapper: ReflectedTypes, env: Map[String, TypedAST.TypeVariableType]) {
+  def this(method: Method, owner: TypedAST.ClassType, mapper: GenericTypes, env: Map[String, TypedAST.TypeVariableType]) {
     this.method = method
     this.owner = owner
     this.info = mapper.typeParametersFrom(method.getTypeParameters() as Type[], env)
@@ -156,7 +156,7 @@ public:
 
   def affiliation(): TypedAST.ClassType = owner
   override def isJavaOrigin(): Boolean = true
-  def modifier(): Int = new OnionClassReading().reflectedModifiers(method.getModifiers())
+  def modifier(): Int = MemberTypes::reader.reflectedModifiers(method.getModifiers())
   def name(): String = method.getName()
   override def isVararg(): Boolean = method.isVarArgs()
   override def typeParameters(): TypedAST.TypeParameter[] = info.typeParameters()
@@ -170,7 +170,7 @@ public:
 final class ReflectedField(val field: Field, val owner: TypedAST.ClassType, val fieldType: TypedAST.Type) conforms TypedAST.FieldRef {
 public:
   def affiliation(): TypedAST.ClassType = owner
-  def modifier(): Int = new OnionClassReading().reflectedModifiers(field.getModifiers())
+  def modifier(): Int = MemberTypes::reader.reflectedModifiers(field.getModifiers())
   def name(): String = field.getName()
   def `type`(): TypedAST.Type = fieldType
   def underlying(): Field = field
@@ -179,10 +179,10 @@ public:
 final class ReflectedConstructor conforms TypedAST.ConstructorRef {
   val constructor: Constructor[?]
   val owner: TypedAST.ClassType
-  val info: ParsedParameters
+  val info: Parsed
   val types: TypedAST.Type[]
 public:
-  def this(ctor: Constructor[?], owner: TypedAST.ClassType, mapper: ReflectedTypes, env: Map[String, TypedAST.TypeVariableType]) {
+  def this(ctor: Constructor[?], owner: TypedAST.ClassType, mapper: GenericTypes, env: Map[String, TypedAST.TypeVariableType]) {
     this.constructor = ctor
     this.owner = owner
     this.info = mapper.typeParametersFrom(ctor.getTypeParameters() as Type[], env)
@@ -190,7 +190,7 @@ public:
   }
 
   def affiliation(): TypedAST.ClassType = owner
-  def modifier(): Int = new OnionClassReading().reflectedModifiers(constructor.getModifiers())
+  def modifier(): Int = MemberTypes::reader.reflectedModifiers(constructor.getModifiers())
   def name(): String = "<init>"
   override def isVararg(): Boolean = constructor.isVarArgs()
   override def typeParameters(): TypedAST.TypeParameter[] = info.typeParameters()

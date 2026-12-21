@@ -10,7 +10,7 @@ import {
   onion.compiler.backend.asm.OnionSignatureReader
   onion.compiler.backend.asm.SignatureResolver
   onion.compiler.Modifier
-  onion.compiler.OnionTypeConversion
+  onion.compiler.toolbox.OnionTypeConversions
   onion.compiler.TypedAST
   org.objectweb.asm.ClassReader
   org.objectweb.asm.ClassVisitor
@@ -25,6 +25,11 @@ import {
   org.objectweb.asm.tree.MethodNode
 }
 
+/** Resolve java.lang.Object lazily when reading a signature. */
+interface RootClass {
+  def get(): TypedAST.ClassType
+}
+
 /**
  * Reading the classes a program uses but does not define, written in Onion:
  *
@@ -34,10 +39,10 @@ import {
  *   - the facts an Onion compilation records in a class file: parameter names, `T?` and
  *     type-class dictionary marks, and the `@onion.Contract` clauses.
  *
- * `ClassFileTable` (stage 0) supplies the class bytes. `AsmRefs`, `ReflectionRefs` and
- * `BridgeMethods` use this reader to interpret them.
+ * `ClassFileTable` (stage 0) supplies bytes to `AsmRefs`. The reflection fallback
+ * uses the same rules for generic parameters and bridge methods.
  */
-final class OnionClassReading conforms ClassReading {
+final class OnionClassReading {
 public:
   def this {}
 
@@ -46,10 +51,10 @@ public:
   def isShadowedReflectedBridge(method: java.lang.reflect.Method, siblings: java.lang.reflect.Method[]): Boolean =
     Bridges::isShadowedReflected(method, siblings)
 
-  def signatures(table: ClassTable, baseEnv: java.util.Map[String, TypedAST.TypeVariableType], root: RootClass): Signatures =
+  def signatures(table: ClassTable, baseEnv: java.util.Map[String, TypedAST.TypeVariableType], root: RootClass): SignatureTypes =
     new SignatureTypes(table, baseEnv, root)
 
-  def reflectedTypes(table: ClassTable): ReflectedTypes = new GenericTypes(table)
+  def reflectedTypes(table: ClassTable): GenericTypes = new GenericTypes(table)
 
   def attributePrototypes(): org.objectweb.asm.Attribute[] = MemberMetadata::prototypes()
   def nullableDescriptor(): String = MemberMetadata::NULLABLE
@@ -283,7 +288,7 @@ interface TypeSink {
 }
 
 /** The answers a signature reader collects. */
-final class Parsed conforms ParsedClass, ParsedMethod {
+final class Parsed {
 public:
   var params: TypedAST.TypeParameter[] = new TypedAST.TypeParameter[0]
   var scope: java.util.Map[String, TypedAST.TypeVariableType] = new LinkedHashMap[String, TypedAST.TypeVariableType]()
@@ -303,7 +308,7 @@ public:
 }
 
 /** Reading the `Signature` attribute of a class, a method or a field, with `baseEnv`'s type variables in scope. */
-final class SignatureTypes conforms Signatures {
+final class SignatureTypes {
   val table: ClassTable
   val baseEnv: java.util.Map[String, TypedAST.TypeVariableType]
   val rootClass: RootClass
@@ -332,7 +337,7 @@ public:
     return env
   }
 
-  def parseClass(signature: String, fallbackSuper: String, fallbackInterfaces: java.util.List[String]): ParsedClass {
+  def parseClass(signature: String, fallbackSuper: String, fallbackInterfaces: java.util.List[String]): Parsed {
     val visitor = new FormalSignatureVisitor(this)
     new SignatureReader(signature).accept(visitor)
     visitor.finishTypeParam()
@@ -350,18 +355,17 @@ public:
     return out
   }
 
-  def parseMethod(signature: String, descriptor: String): ParsedMethod {
+  def parseMethod(signature: String, descriptor: String): Parsed {
     val visitor = new FormalSignatureVisitor(this)
     new SignatureReader(signature).accept(visitor)
     val out = new Parsed()
     out.scope = typeParamEnv(visitor.typeParamsBuf)
     if visitor.argsBuf.isEmpty() && !visitor.returnSeen {
-      val bridge = new OnionTypeConversion(table)
       val argTypes = AsmType::getArgumentTypes(descriptor)
       val mapped = new TypedAST.Type[argTypes.length]
-      for var i: Int = 0; i < argTypes.length; i++ { mapped[i] = bridge.toOnionType(argTypes[i]) }
+      for var i: Int = 0; i < argTypes.length; i++ { mapped[i] = OnionTypeConversions::fromAsm(table, argTypes[i]) }
       out.args = mapped
-      out.result = bridge.toOnionType(AsmType::getReturnType(descriptor))
+      out.result = OnionTypeConversions::fromAsm(table, AsmType::getReturnType(descriptor))
     } else {
       out.params = visitor.typeParamsBuf.toArray(new TypedAST.TypeParameter[0])
       out.args = visitor.argsBuf.toArray(new TypedAST.Type[0])
@@ -373,7 +377,7 @@ public:
   def parseField(signature: String, descriptor: String): TypedAST.Type {
     val holder = new ArrayList[Object]()
     new SignatureReader(signature).acceptType(new TypeRefVisitor(this, (t: Object) -> { holder.add(t) }, baseEnv))
-    if holder.isEmpty() || holder.get(0) == null { return new OnionTypeConversion(table).toOnionType(AsmType::getType(descriptor)) }
+    if holder.isEmpty() || holder.get(0) == null { return OnionTypeConversions::fromAsm(table, AsmType::getType(descriptor)) }
     return holder.get(0) as TypedAST.Type
   }
 }
@@ -523,14 +527,12 @@ private:
 }
 
 /** Reading a reflected generic type (`java.lang.reflect.Type`) into the checker's types. */
-final class GenericTypes conforms ReflectedTypes {
+final class GenericTypes {
   val table: ClassTable
-  val bridge: OnionTypeConversion
 
 public:
   def this(table: ClassTable) {
     this.table = table
-    this.bridge = new OnionTypeConversion(table)
   }
 
   def typeParameterEnv(typeParameters: TypedAST.TypeParameter[]): java.util.Map[String, TypedAST.TypeVariableType] {
@@ -546,7 +548,7 @@ public:
     return env
   }
 
-  def typeParametersFrom(variables: java.lang.reflect.Type[], baseEnv: java.util.Map[String, TypedAST.TypeVariableType]): ParsedParameters {
+  def typeParametersFrom(variables: java.lang.reflect.Type[], baseEnv: java.util.Map[String, TypedAST.TypeVariableType]): Parsed {
     val out = new Parsed()
     val params = new TypedAST.TypeParameter[variables.length]
     val env = new LinkedHashMap[String, TypedAST.TypeVariableType](baseEnv)
@@ -580,7 +582,7 @@ private:
   }
 
   def convert(tp: java.lang.reflect.Type, env: java.util.Map[String, TypedAST.TypeVariableType]): TypedAST.Type? {
-    if tp is Class[?] { return bridge.toOnionType(tp as Class[?]) }
+    if tp is Class[?] { return OnionTypeConversions::fromClass(table, tp as Class[?]) }
     if tp is java.lang.reflect.ParameterizedType {
       val p = tp as java.lang.reflect.ParameterizedType
       val raw = table.loadOrNull((p.getRawType() as Class[?]).getName())
@@ -636,4 +638,27 @@ public:
     val absent: TypedAST.Type? = null
     return absent as TypedAST.Type
   }
+}
+
+/** Convert the reader's type parameters to the existing checker representation. */
+final class ReadingGlue {
+public:
+  static def typeVariable(name: String, upper: TypedAST.ClassType): TypedAST.TypeVariableType =
+    new TypedAST.TypeVariableType(name, upper, TypedAST.Nullability::valueOf("Platform"))
+
+  static def typeParameter(name: String, upper: TypedAST.ClassType): TypedAST.TypeParameter {
+    val bounds = scala.jdk.javaapi.CollectionConverters::asScala(new java.util.ArrayList[TypedAST.ClassType]()).toList()
+    return new TypedAST.TypeParameter(name, new scala.Some(upper as TypedAST.Type), TypedAST.Nullability::valueOf("Platform"), bounds)
+  }
+
+  static def upperOf(parameter: TypedAST.TypeParameter): TypedAST.Type {
+    val bound = parameter.upperBound()
+    return if bound.isDefined() { bound.get() } else { Cast::none() }
+  }
+
+  static def applied(raw: TypedAST.ClassType, args: java.util.List[TypedAST.Type]): TypedAST.AppliedClassType =
+    TypedAST.AppliedClassType::apply(raw, scala.jdk.javaapi.CollectionConverters::asScala(args).toList())
+
+  static def wildcard(upper: TypedAST.Type, lower: TypedAST.Type): TypedAST.WildcardType =
+    new TypedAST.WildcardType(upper, scala.Option::apply(lower))
 }

@@ -672,29 +672,25 @@ More reserved names met as method names: `and`, `or`, `const`.
 
 ## Reading library classes
 
-Reading the classes a program uses but does not define is written in Onion:
-`src/main/onion-late/onion/compiler/environment/OnionClassReading.on`.
+`ClassFileTable.on` finds class files on the explicit classpath and caches their
+bytes. `ClassTables.on` supplies the member tables. Its `MethodOrder` reproduces
+the seed compiler's order for overloaded method names so that a second compilation
+assigns the same numbers to generated classes.
 
-| Part | What it does |
+`OnionClassTable.on` resolves names and caches types. The Scala `ClassTable` exposes
+that implementation to the Scala type checker, which compiles before the late
+Onion sources. Both kinds of library members are implemented in Onion.
+
+| Source | What it does |
 |---|---|
-| Class files | finds a class file or a package on the classpath, and keeps the bytes |
-| Signatures | reads a generic `Signature` attribute, or a reflected generic type, into the checker's types |
-| Bridges | drops a compiler-made bridge method (#2708) but keeps a visibility bridge (#2837) |
-| Onion facts | parameter names, `T?` and dictionary marks, and `@onion.Contract` clauses in a class file |
+| `environment/AsmRefs.on` | Reads members from class files, including parameter names, defaults, dictionary marks and `@onion.Contract` clauses |
+| `environment/ReflectionRefs.on` | Reads members of classes available through reflection |
+| `environment/OnionClassReading.on` | Interprets generic signatures and `T?`, drops compiler-generated bridges (#2708) and keeps visibility bridges (#2837) |
+| `toolbox/OnionTypeConversions.on` | Maps JVM classes and ASM descriptors directly to Onion types |
 
-The Scala stand-ins in `ClassFileTable`, `AsmRefs`, `ReflectionRefs` and `BridgeMethods`
-have been removed. The member objects (`AsmMethodRef` and the like) stay in
-Scala: they implement Scala traits with lazy members, and ask the Onion code for each fact.
-
-| Check | Result |
-|---|---|
-| Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
-| Same view of every class | `ClassReadingParitySpec`: 564 JDK and runtime classes read both ways, members and generic types compared |
-
-Two gaps met, both worked around:
-
-- `ClassType` is a Scala trait over a class, so Onion does not see it as a `Type`; a cast helper does.
-- `Class.getSuperclass()` is typed `Class[? super T]`, which does not fit a `Class[?]?` variable.
+`ClassTablesSpec` checks ordering, identity and aliasing. `ClassReadingSpec` compares
+class file and reflection views of JDK and runtime classes. `BootstrapFixpointSpec`
+compares the generated class files byte for byte.
 
 Later typing ports are described in [self-hosting-typing.md](self-hosting-typing.md) and
 [self-hosting-declarations.md](self-hosting-declarations.md), the compiler's small helpers in

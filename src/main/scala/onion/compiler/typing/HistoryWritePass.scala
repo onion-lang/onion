@@ -110,7 +110,7 @@ final class HistoryWritePass(typing: Typing, builtType: String => Option[onion.c
       typeName <- Option(a.typeRef).map(_.desc).collect { case AST.ReferenceType(n, _) => n }.toList.distinct
       classType <- builtType(typeName).toList
       method <- classType.methods
-      ref <- Some(method).collect { case r: onion.compiler.environment.AsmRefs.AsmMethodRef => r }
+      ref <- Some(method).collect { case r: onion.compiler.environment.ImportedMethod => r }
       c = ref.contract if !c.isEmpty
       callee <- Some(HistoryProver.Callee(c.params, c.requires, c.ensures))
     } yield (typeName, method.name) -> callee).toMap

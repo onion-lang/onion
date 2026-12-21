@@ -190,7 +190,7 @@ public:
     return new TypedAST.ExpressionActionStatement(pos, term)
   }
   def definitelyReturns(statement: TypedAST.ActionStatement): Boolean =
-    StatementReachability::definitelyReturns(statement)
+    OnionTypingChecks::definitelyReturns(statement)
   def block(statements: java.util.List[TypedAST.ActionStatement]): TypedAST.ActionStatement =
     new TypedAST.StatementBlock(statements)
   def returnBlock(location: Location, value: TypedAST.Term): TypedAST.ActionStatement {

@@ -4,7 +4,21 @@ import {
   onion.compiler.AST
   onion.compiler.LocalContext
   onion.compiler.TypedAST
-  scala.collection.immutable.Map as Subst
+  java.util.Collections
+  java.util.LinkedHashMap
+}
+
+interface NarrowingQuestions {
+  def typeOf(node: AST.TypeNode): TypedAST.Type
+  def fieldNarrowed(name: String): TypedAST.Type
+  def fieldFlowNarrowed(name: String): TypedAST.Type
+}
+
+/** The last two maps apply to mutable names only until they are reassigned. */
+final class TypeNarrowingAnalysis {
+public:
+  record NarrowingInfo(positive: Map[String, TypedAST.Type], negative: Map[String, TypedAST.Type],
+                       mutablePositive: Map[String, TypedAST.Type], mutableNegative: Map[String, TypedAST.Type])
 }
 
 /**
@@ -19,23 +33,22 @@ import {
  *
  * A `val` is narrowed for the whole branch. A `var` is reported apart: the caller narrows
  * it only while nothing assigns it (#288, #289).
- *
- * It answers as `TypeNarrowingAnalysis` does, the Scala object that stays as the stand-in
- * for a compiler built without this class (docs/design/self-hosting-bootstrap.md, "late
- * sources").
  */
-final class OnionNarrowings conforms Narrowings {
-  static def none(): Subst[String, TypedAST.Type] = TypingGlue::noSubst()
+final class OnionNarrowings {
+  static def none(): Map[String, TypedAST.Type] = Collections::emptyMap()
 
-  static def one(name: String, tp: TypedAST.Type): Subst[String, TypedAST.Type] {
-    val names = new String[1]
-    val types = new TypedAST.Type[1]
-    names[0] = name
-    types[0] = tp
-    return TypingGlue::substOf(names, types)
+  static def one(name: String, tp: TypedAST.Type): Map[String, TypedAST.Type] =
+    Collections::singletonMap(name, tp)
+
+  static def merged(first: Map[String, TypedAST.Type], second: Map[String, TypedAST.Type]): Map[String, TypedAST.Type] {
+    if first.isEmpty() { return second }
+    if second.isEmpty() { return first }
+    val combined = new LinkedHashMap[String, TypedAST.Type](first)
+    combined.putAll(second)
+    return Collections::unmodifiableMap(combined)
   }
 
-  static def nothing(): TypeNarrowingAnalysis.NarrowingInfo = TypingGlue::narrowing(none(), none(), none(), none())
+  static def nothing(): TypeNarrowingAnalysis.NarrowingInfo = new TypeNarrowingAnalysis.NarrowingInfo(none(), none(), none(), none())
 
   static def isNullLiteral(e: Object): Boolean = e is AST.NullLiteral
 
@@ -62,23 +75,23 @@ final class OnionNarrowings conforms Narrowings {
     if tp is TypedAST.NullableType { return (tp as TypedAST.NullableType).innerType() }
     if tp is TypedAST.TypeVariableType {
       val tv = tp as TypedAST.TypeVariableType
-      if TypingGlue::nullabilityOf(tv) == "Nullable" { return tv.nonNullView() as TypedAST.Type }
+      if tv.nullability() == TypedAST.Nullability::Nullable { return tv.nonNullView() as TypedAST.Type }
     }
     return null
   }
 
   static def holding(positive: Boolean, name: String, tp: TypedAST.Type): TypeNarrowingAnalysis.NarrowingInfo =
-    if positive { TypingGlue::narrowing(one(name, tp), none(), none(), none()) } else { TypingGlue::narrowing(none(), one(name, tp), none(), none()) }
+    if positive { new TypeNarrowingAnalysis.NarrowingInfo(one(name, tp), none(), none(), none()) } else { new TypeNarrowingAnalysis.NarrowingInfo(none(), one(name, tp), none(), none()) }
 
   static def whileUnassigned(positive: Boolean, name: String, tp: TypedAST.Type): TypeNarrowingAnalysis.NarrowingInfo =
-    if positive { TypingGlue::narrowing(none(), none(), one(name, tp), none()) } else { TypingGlue::narrowing(none(), none(), none(), one(name, tp)) }
+    if positive { new TypeNarrowingAnalysis.NarrowingInfo(none(), none(), one(name, tp), none()) } else { new TypeNarrowingAnalysis.NarrowingInfo(none(), none(), none(), one(name, tp)) }
 
   def typeTest(name: String, typeRef: AST.TypeNode, context: LocalContext, ask: NarrowingQuestions): TypeNarrowingAnalysis.NarrowingInfo {
     val binding: Object = context.lookup(name)
     if binding == null || context.lookup(name).isMutable() { return nothing() }
     val target: Object = ask.typeOf(typeRef)
     if target == null { return nothing() }
-    return TypingGlue::narrowing(one(name, target as TypedAST.Type), none(), none(), none())
+    return new TypeNarrowingAnalysis.NarrowingInfo(one(name, target as TypedAST.Type), none(), none(), none())
   }
 
   def nullCheck(operand: Object, context: LocalContext, positive: Boolean, ask: NarrowingQuestions): TypeNarrowingAnalysis.NarrowingInfo {
@@ -129,22 +142,22 @@ public:
       val both = condition as AST.LogicalAnd
       val left = extract(both.lhs(), context, ask)
       val right = extract(both.rhs(), context, ask)
-      return TypingGlue::narrowing(
-        TypingGlue::merged(left.positive(), right.positive()), none(),
-        TypingGlue::merged(left.mutablePositive(), right.mutablePositive()), none())
+      return new TypeNarrowingAnalysis.NarrowingInfo(
+        merged(left.positive(), right.positive()), none(),
+        merged(left.mutablePositive(), right.mutablePositive()), none())
     }
     if condition is AST.LogicalOr {
       // False only when both are: what each tells where it does not hold applies (#302).
       val either = condition as AST.LogicalOr
       val left = extract(either.lhs(), context, ask)
       val right = extract(either.rhs(), context, ask)
-      return TypingGlue::narrowing(
-        none(), TypingGlue::merged(left.negative(), right.negative()),
-        none(), TypingGlue::merged(left.mutableNegative(), right.mutableNegative()))
+      return new TypeNarrowingAnalysis.NarrowingInfo(
+        none(), merged(left.negative(), right.negative()),
+        none(), merged(left.mutableNegative(), right.mutableNegative()))
     }
     if condition is AST.Not {
       val negated = extract((condition as AST.Not).term(), context, ask)
-      return TypingGlue::narrowing(negated.negative(), negated.positive(), negated.mutableNegative(), negated.mutablePositive())
+      return new TypeNarrowingAnalysis.NarrowingInfo(negated.negative(), negated.positive(), negated.mutableNegative(), negated.mutablePositive())
     }
     return nothing()
   }

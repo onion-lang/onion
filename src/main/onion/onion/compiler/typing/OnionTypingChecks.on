@@ -8,12 +8,8 @@ import {
 
 /**
  * Small questions typing asks of a typed tree or a type, written in Onion.
- *
- * It answers as `StatementReachability`, `ConstantNarrowing` and `TraitInstanceKeys` do,
- * the Scala objects that stay as the stand-in for a compiler built without this class
- * (docs/design/self-hosting-bootstrap.md, "late sources").
  */
-final class OnionTypingChecks conforms TypingChecks {
+final class OnionTypingChecks {
   static def absent(): JInteger {
     val none: JInteger? = null
     return none as JInteger
@@ -69,13 +65,12 @@ final class OnionTypingChecks conforms TypingChecks {
   static val DOT: Char = 46 as Char
 
 public:
-  def this { }
 
   /**
    * Whether a statement never completes normally. Sure answers only: a `false` for a
    * statement that in fact never completes rejects no program, a wrong `true` would.
    */
-  def definitelyReturns(statement: TypedAST.ActionStatement): Boolean {
+  static def definitelyReturns(statement: TypedAST.ActionStatement): Boolean {
     select statement {
       case r is TypedAST.Return: return true
       case t is TypedAST.Throw: return true
@@ -111,7 +106,12 @@ public:
   }
 
   /** The value of `100` or `-100`: what may be narrowed to a Byte, Short or Char, as in Java's `byte b = 100`. */
-  def constantInt(term: TypedAST.Term): JInteger {
+  static def fitsLiteral(target: TypedAST.BasicType, term: TypedAST.Term): Boolean {
+    val value: JInteger? = constantInt(term)
+    return value != null && fits(target, value.intValue())
+  }
+
+  static def constantInt(term: TypedAST.Term): JInteger {
     select term {
       case literal is TypedAST.IntValue:
         return JInteger::valueOf(literal.value())
@@ -128,7 +128,7 @@ public:
   }
 
   /** Whether `term` is a literal such as `0xFFB`: a Byte before #2324, an Int now. */
-  def isHexEndingInB(term: TypedAST.Term): Boolean {
+  static def isHexEndingInB(term: TypedAST.Term): Boolean {
     select term {
       case literal is TypedAST.IntValue:
         return literal.hexEndsInB()
@@ -144,7 +144,7 @@ public:
     }
   }
 
-  def fits(target: TypedAST.BasicType, value: Int): Boolean {
+  static def fits(target: TypedAST.BasicType, value: Int): Boolean {
     if target === TypedAST.BasicType::BYTE { return value >= -128 && value <= 127 }
     if target === TypedAST.BasicType::SHORT { return value >= -32768 && value <= 32767 }
     if target === TypedAST.BasicType::CHAR { return value >= 0 && value <= 65535 }
@@ -156,7 +156,7 @@ public:
    * `java.util.List[java.lang.String]` for a `List[String]`: two types that share a simple
    * name never share an instance (#2770), and an applied type keeps its arguments (#2778).
    */
-  def typeArgumentName(tp: TypedAST.Type): String {
+  static def typeArgumentName(tp: TypedAST.Type): String {
     select tp {
       case primitive is TypedAST.BasicType:
         return boxedName(primitive.name())
@@ -182,13 +182,13 @@ public:
    * Whether a closure's body ends abruptly on every path, so it has no value of its own
    * (`() -> { throw ... }`): such a closure waits for its expected type (#233).
    */
-  def neverReturnsNormally(closure: AST.ClosureExpression): Boolean {
+  static def neverReturnsNormally(closure: AST.ClosureExpression): Boolean {
     val body: Object = closure.body()
     return body != null && blockNeverCompletes(closure.body())
   }
 
   /** The declared name of a supertype, `Base` for `extends Base[String]` too (#2888); null for none. */
-  def supertypeName(node: AST.TypeNode): String {
+  static def supertypeName(node: AST.TypeNode): String {
     val name = describedName(node.desc())
     return name as String
   }
@@ -197,7 +197,7 @@ public:
    * The receiver's class when `term` calls a method of an immutable library class that
    * returns that same class: a builder step whose result is thrown away (W0019). Null otherwise.
    */
-  def discardedBuilder(term: TypedAST.Term): String {
+  static def discardedBuilder(term: TypedAST.Term): String {
     val none: String? = null
     if !(term is TypedAST.Call) { return none as String }
     val call = term as TypedAST.Call

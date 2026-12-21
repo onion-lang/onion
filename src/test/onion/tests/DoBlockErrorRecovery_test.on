@@ -1,0 +1,42 @@
+import { regression.ShellSuite }
+
+/**
+ * A syntax error inside a `do[M] { ... }` block is reported once. Error recovery used to
+ * stop at the `;` after a rejected `val`, re-parse the block's `yield` as a top-level
+ * statement and add a second error saying `yield` works only inside a do block (#3540).
+ */
+class DoBlockErrorRecoverySpec extends ShellSuite {
+  def errors(src: String): List[onion.compiler.CompileError] = errors(src, "test.on", 10)
+  val doBlockHint: String = "error.parsing.hint.do_block_let"
+
+public:
+  def this {
+    test("reports a `val` inside a do block once, with no second error at its `yield`") {
+      val es = errors("""val r: Option[Int] = do[Option] { x <- Option::some(1); val y = x + 1; yield y }
+println(r)
+""")
+      assert(es.size == 1, joinedMessages(es, "\n"))
+      assert(es.head.message.contains("x <- expr") || es.head.message.contains("x <-"), es.head.message)
+    }
+
+    test("reports a `val` inside a multi-line do block once") {
+      val es = errors("""val r: Option[Int] = do[Option] {
+  x <- Option::some(1)
+  val y = x + 1
+  yield y
+}
+println(r)
+""")
+      assert(es.size == 1, joinedMessages(es, "\n"))
+    }
+
+    test("still reports a separate error after the do block") {
+      val es = errors("""val r: Option[Int] = do[Option] { x <- Option::some(1); val y = x + 1; yield y }
+val z = = 3
+""")
+      assert(es.size == 2, joinedMessages(es, "\n"))
+    }
+  }
+}
+
+new DoBlockErrorRecoverySpec().run()

@@ -1,0 +1,181 @@
+import { regression.ShellSuite }
+
+/** A lambda takes its parameter types from `F?` as it does from `F` (#3318). */
+class NullableFunctionTypeLambdaSpec extends ShellSuite {
+  def errorCodes(src: String): List[String] = codesOrDefault(src, "test.on", 10, "")
+  def run(src: String, name: String): onion.tools.ShellOutcome = runScript(src, name)
+
+public:
+  def this {
+    // an untyped lambda against a nullable function type
+    test("in a declaration and an assignment") {
+      val src = """
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val n: Function1[Int, Int]? = (x) -> x * 3
+    var m: Function1[Int, Int]? = null
+    m = (x) -> x + 1
+    return (n?.call(2) ?: 0) * 10 + (m?.call(3) ?: 0)
+  }
+}
+"""
+      assertSuccess(64, run(src, "NullableFnDecl.on"))
+    }
+
+    test("as an argument, and through a type alias") {
+      val src = """
+type F = (Int) -> Int
+class Test {
+public:
+  static def f(g: Function1[Int, Int]?): Int = if g != null { g!!.call(4) } else { 0 }
+  static def main(args: String[]): Int {
+    var a: F? = null
+    a = (x) -> x * 3
+    return f((x) -> x + 1) * 100 + (a?.call(2) ?: 0)
+  }
+}
+"""
+      assertSuccess(506, run(src, "NullableFnArg.on"))
+    }
+
+    test("written with the arrow, `(A -> B)?` (#3285)") {
+      val src = """
+class Test {
+public:
+  static def f(g: ((Int) -> Int)?): Int = if g != null { g!!.call(4) } else { 0 }
+  static def main(args: String[]): Int {
+    val n: (Int -> Int)? = (x) -> x * 3
+    var m: (Int -> Int)? = null
+    val fs: (Int -> Int)[]? = null
+    val k = if fs == null { 30 } else { 0 }
+    return f(null) + f((x) -> x + 1) * 100 + (n?.call(2) ?: 0) + (m?.call(1) ?: 0) * 1000 + k
+  }
+}
+"""
+      assertSuccess(536, run(src, "NullableFnArrow.on"))
+    }
+
+    // calling a nullable function value directly after a null check (#3493)
+    test("a val local, a lambda argument, and a local copied from a field") {
+      val src = """
+class Holder {
+public:
+  var cb: (Int -> Int)? = null
+  def this {}
+  def fire(s: Int): Int { val c = cb; return if c != null { c(s) } else { -1 } }
+}
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val g: (Int -> Int)? = (x) -> x + 1
+    var r = 0
+    if g != null { r = g(1) }
+    val ap: ((Int -> Int) -> Int)? = (f) -> f.call(10)
+    if ap != null { r = r + ap { x -> x * 2 } }
+    val h = new Holder()
+    r = r + h.fire(5) * 100
+    h.cb = (x) -> x * 3
+    return r + h.fire(5) * 1000
+  }
+}
+"""
+      assertSuccess(15000 - 100 + 22, run(src, "NullableFnDirectCall.on"))
+    }
+
+    test("an unchecked call is still E0070") {
+      val src = """
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val g: (Int -> Int)? = (x) -> x + 1
+    return g(1)
+  }
+}
+"""
+      assertFailure(-1, run(src, "NullableFnUnchecked.on"))
+    }
+
+    test("a top-level var narrows for g(x) wherever it narrows for g.call(x)") {
+      assert(errorCodes("""
+var v: (Int -> Int)? = (x) -> x * 9
+if v != null { println(v(2)) }
+""").isEmpty())
+      val reassigned = """
+var v: (Int -> Int)? = (x) -> x * 9
+def clear(): void { v = null }
+if v != null { println(v.call(2)) }
+if v != null { println(v(2)) }
+"""
+      assert(java.util.Collections::frequency(errorCodes(reassigned), "E0070") == 2)
+    }
+
+    test("a var a lambda assigns is not narrowed, for g(x) or g.call(x) (#3500)") {
+      foreach call in ["g(1)", "g.call(1)"] {
+        val local = """
+def m(): void {
+  var g: (Int -> Int)? = (x: Int) -> x
+  val k: () -> Int = () -> { g = null; 0 }
+  if g != null { k(); IO::println(#{call}) }
+}
+m()
+"""
+        assert(errorCodes(local).contains("E0070"), call)
+        val topLevel = """
+var g: (Int -> Int)? = (x: Int) -> x
+val k: () -> Int = () -> { g = null; 0 }
+if g != null { k(); IO::println(#{call}) }
+"""
+        assert(errorCodes(topLevel).contains("E0070"), call)
+      }
+      assert(errorCodes("""
+def m(): void {
+  var g: (Int -> Int)? = (x: Int) -> x
+  val k: () -> Int = () -> g!!.call(0)
+  if g != null { IO::println(g(1) + k()) }
+}
+m()
+""").isEmpty())
+    }
+
+    // an untyped lambda passed to a constructor whose parameter is `F?` (#3514)
+    test("for a record, a class and a primary constructor") {
+      val src = """
+record R(f: (Int -> Int)?)
+class W {
+  val g: (Int -> Int)?
+public:
+  def this(f: (Int -> Int)?) { g = f }
+  def get(): Int = g?.call(1) ?: 0
+}
+class P(val f: (Int -> Int)?)
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val r = new R((x) -> x + 1)
+    val w = new W((x) -> x * 3)
+    val p = new P((x) -> x + 2)
+    return (r.f()?.call(1) ?: 0) * 100 + w.get() * 10 + (p.f?.call(1) ?: 0)
+  }
+}
+"""
+      assertSuccess(233, run(src, "NullableFnCtor.on"))
+    }
+
+    test("for a zero-parameter lambda") {
+      val src = """
+record Btn(label: String, onClick: (() -> Int)?)
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val b = new Btn("go", () -> 7)
+    return b.onClick()?.call() ?: 0
+  }
+}
+"""
+      assertSuccess(7, run(src, "NullableFnCtor0.on"))
+    }
+  }
+}
+
+new NullableFunctionTypeLambdaSpec().run()

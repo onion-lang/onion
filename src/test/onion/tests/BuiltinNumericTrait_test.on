@@ -1,0 +1,142 @@
+import { regression.ShellSuite }
+
+/**
+ * The built-in `onion.typeclass.Numeric` type class (RFC #2760, stage 1a): a script
+ * imports the trait and gets instances for Int, Long, Double, Float, BigInteger and
+ * BigDecimal with no `instance` declaration of its own. `Stats` is unchanged here.
+ */
+class BuiltinNumericTraitSpec extends ShellSuite {
+  def errors(src: String): List[onion.compiler.CompileError] = errors(src, "test.on", 10)
+  val prelude: String = """import { onion.typeclass.Numeric; java.math.BigDecimal; java.math.BigInteger }
+def total[T: Numeric](xs: List[T]): T {
+  var acc = Numeric[T]::zero()
+  foreach x in xs { acc = Numeric[T]::plus(acc, x) }
+  return acc
+}
+def product[T: Numeric](xs: List[T]): T {
+  var acc = Numeric[T]::one()
+  foreach x in xs { acc = Numeric[T]::times(acc, x) }
+  return acc
+}
+"""
+  def run(body: String): onion.tools.ShellOutcome =
+    runScript(prelude + body, "None")
+
+public:
+  def this {
+    // the shipped instances
+    test("sums a List[Int] exactly, as an Int") {
+      assertSuccess(7, run("def main(args: String[]): Int { return total([3, 4]) }"))
+    }
+
+    test("sums a List[Long] as a Long") {
+      assertSuccess(10000000000L, run("def main(args: String[]): Long { return total([4000000000L, 6000000000L]) }"))
+    }
+
+    test("sums a List[Double]") {
+      assertSuccess(3.5, run("def main(args: String[]): Double { return total([1.5, 2.0]) }"))
+    }
+
+    test("sums a List[Float] in float precision") {
+      assertSuccess("0.3", run("def main(args: String[]): String { return \"\" + total([0.1f, 0.2f]) }"))
+    }
+
+    test("sums a List[BigDecimal] without rounding") {
+      assertSuccess("0.3", run("def main(args: String[]): String { return \"\" + total([new BigDecimal(\"0.1\"), new BigDecimal(\"0.2\")]) }"))
+    }
+
+    test("sums a List[BigInteger] past Long's range") {
+      assertSuccess("10000000000000000001", run("def main(args: String[]): String { return \"\" + total([new BigInteger(\"10000000000000000000\"), BigInteger::ONE]) }"))
+    }
+
+    test("multiplies with one and times") {
+      assertSuccess(24, run("def main(args: String[]): Int { return product([2, 3, 4]) }"))
+    }
+
+    test("gives zero for an empty list") {
+      assertSuccess(0, run("def main(args: String[]): Int { return total(new java.util.ArrayList[Int]()) }"))
+    }
+
+    test("throws on Int overflow instead of wrapping, as sumInt does") {
+      assertSuccess("overflow", run("""def main(args: String[]): String {
+  try { return "" + total([2147483647, 1]) } catch e: ArithmeticException { return "overflow" }
+}"""))
+    }
+
+    test("throws on Long overflow instead of wrapping") {
+      assertSuccess("overflow", run("""def main(args: String[]): String {
+  try { return "" + product([9223372036854775807L, 2L]) } catch e: ArithmeticException { return "overflow" }
+}"""))
+    }
+
+    // beside the shipped instances
+    test("a user adds an instance for another type") {
+      assertSuccess(7, run("""instance Numeric[Short] {
+  def zero(): Short = 0 as Short
+  def one(): Short = 1 as Short
+  def plus(a: Short, b: Short): Short = (a + b) as Short
+  def times(a: Short, b: Short): Short = (a * b) as Short
+}
+def main(args: String[]): Int {
+  val ss: List[Short] = [2 as Short, 5 as Short]
+  return total(ss) as Int
+}"""))
+    }
+
+    test("a second instance for a type the library already covers is E0097, as the guide says") {
+      val errs = errors(prelude + """instance Numeric[Int] {
+  def zero(): Int = 100
+  def one(): Int = 1
+  def plus(a: Int, b: Int): Int = a + b
+  def times(a: Int, b: Int): Int = a * b
+}
+def main(args: String[]): Int { return total([1, 2]) }""")
+      assert(hasCode(errs, "E0097"), joinedMessages(errs, "\n"))
+    }
+
+    test("a user instance in a module cannot shadow the built-in one either") {
+      val errs = errors("""module a
+import { onion.typeclass.Numeric }
+instance Numeric[Double] {
+  def zero(): Double = 100.0
+  def one(): Double = 1.0
+  def plus(a: Double, b: Double): Double = a + b
+  def times(a: Double, b: Double): Double = a * b
+}
+class A { public: static def go(): Int = 1 }""")
+      assert(hasCode(errs, "E0097"), joinedMessages(errs, "\n"))
+    }
+
+    test("a Java-style caller takes a named instance") {
+      assertSuccess(42, run("def main(args: String[]): Int { return Numeric::forInt().plus(40, 2) }"))
+    }
+
+    test("a type with no instance is still a compile error, not a runtime failure") {
+      val errs = errors(prelude + "def main(args: String[]): void { println(total([\"a\"])) }")
+      assert(!errs.isEmpty())
+    }
+
+    // effects
+    test("a tool that sums through the built-in instance needs only the effects it uses") {
+      val errs = errors(prelude + "tool add(): void requires { console } { println(total([1, 2, 3])) }")
+      assert(!hasCode(errs, "E0077"), joinedMessages(errs, "\n"))
+      assert(errs.isEmpty(), joinedMessages(errs, "\n"))
+    }
+
+    // a script's own trait named Numeric
+    test("still means the script's trait, with the built-in one not imported") {
+      assertSuccess(3, runScript("""trait Numeric[T] { def zero(): T
+ def plus(a: T, b: T): T }
+instance Numeric[Integer] { def zero(): Integer = 0
+ def plus(a: Integer, b: Integer): Integer = a + b }
+def total[T: Numeric](xs: List[T]): T {
+  var acc = Numeric[T]::zero()
+  foreach x in xs { acc = Numeric[T]::plus(acc, x) }
+  return acc
+}
+def main(args: String[]): Int { return total([1, 2]) }""", "None"))
+    }
+  }
+}
+
+new BuiltinNumericTraitSpec().run()

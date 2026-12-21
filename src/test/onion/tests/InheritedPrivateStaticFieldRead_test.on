@@ -1,0 +1,68 @@
+import { regression.ShellSuite }
+
+/**
+ * #3155: a subclass reading a superclass's private static field by its bare name (`K`)
+ * compiled, then failed at run time with IllegalAccessError. `A::K` was already E0014;
+ * the bare read now is too.
+ */
+class InheritedPrivateStaticFieldReadSpec extends ShellSuite {
+  def codes(src: String): List[String] = codedMessages(src, "test.on", 10)
+  def subclassReading(baseField: String, read: String): String = """
+class A {
+#{baseField}
+public:
+  def this {}
+}
+class B extends A {
+public:
+  def this {}
+  def run(): Int = #{read}
+}
+def main(args: String[]): Int { return new B().run() }
+"""
+
+public:
+  def this {
+    // an inherited private static field read by its bare name
+    test("is E0014, once") {
+      val msgs = codes(subclassReading("  static val K: Int = 5", "K"))
+      assert(msgs.stream().filter((item: String) -> item.startsWith("E0014")).count() == 1L, msgs.toString())
+      assert(msgs.size == 1, msgs.toString())
+    }
+
+    test("is E0014 inside an expression and a lambda") {
+      val e1 = codes(subclassReading("  static val K: Int = 5", "K + 1"))
+      assert(e1.stream().anyMatch((item: String) -> item.startsWith("E0014")), e1.toString())
+      val e2 = codes(subclassReading("  static val K: Int = 5", "0").replace("def run(): Int = 0", "def run(): Int { val f: () -> Int = () -> K; return f() }"))
+      assert(e2.stream().anyMatch((item: String) -> item.startsWith("E0014")), e2.toString())
+    }
+
+    // reads that stay legal
+    test("an inherited protected static field read by its bare name runs") {
+      val src = subclassReading("""protected:
+  static val K: Int = 5""", "K")
+      assertSuccess(5, runScript(src, "None"))
+    }
+
+    test("an inherited public static field read by its bare name runs") {
+      val src = subclassReading("""public:
+  static val K: Int = 5""", "K")
+      assertSuccess(5, runScript(src, "None"))
+    }
+
+    test("a class's own private static field read by its bare name runs") {
+      val src = """
+class B {
+  static val K: Int = 5
+public:
+  def this {}
+  def run(): Int = K
+}
+def main(args: String[]): Int { return new B().run() }
+"""
+      assertSuccess(5, runScript(src, "None"))
+    }
+  }
+}
+
+new InheritedPrivateStaticFieldReadSpec().run()

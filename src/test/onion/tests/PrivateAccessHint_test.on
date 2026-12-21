@@ -1,0 +1,100 @@
+import { regression.ShellSuite }
+
+/**
+ * A class member with no access section (or one under `private:`) is private to its
+ * own class -- the default a newcomer coming from Java/Scala/Kotlin, where an
+ * unmarked member is usually public or package-visible, does not expect. E0013
+ * (method/constructor) and E0014 (field) reported only "is not accessible", with no
+ * pointer to the fix (`public:`/`protected:`), so the newcomer has no way to tell a
+ * genuine design choice from "you forgot a section marker".
+ */
+class PrivateAccessHintSpec extends ShellSuite {
+  def messages(src: String): List[String] = codedMessages(src, "test.on", 10)
+
+public:
+  def this {
+    // a constructor with no access section
+    test("E0013 hints at adding a `public:` section") {
+      val msgs = String::join("\n", messages("""
+class Box {
+  val v: Int
+  def this(v: Int) { this.v = v }
+}
+val b: Box = new Box(1)
+"""))
+      assert(msgs.contains("E0013"), msgs.toString())
+      assert(msgs.contains("public:"), msgs.toString())
+    }
+
+    // a field with no access section
+    test("E0014 hints at adding a `public:` section") {
+      val msgs = String::join("\n", messages("""
+class Box {
+  val v: Int
+public:
+  def this(v: Int) { this.v = v }
+}
+val b: Box = new Box(1)
+IO::println(b.v)
+"""))
+      assert(msgs.contains("E0014"), msgs.toString())
+      assert(msgs.contains("public:"), msgs.toString())
+    }
+
+    // a private member of a class that is not Onion source (#2764)
+    test("E0014 on a stdlib field gives no `public:` advice, since the user cannot edit that class") {
+      val msgs = String::join("\n", messages("""
+import { onion.Server; }
+val r = Server::text("x")
+r.status = 1
+"""))
+      assert(msgs.contains("E0014"), msgs.toString())
+      assert(!msgs.contains("public:"), msgs.toString())
+    }
+
+    test("E0013 on a stdlib constructor gives no `public:` advice either") {
+      val msgs = String::join("\n", messages("""
+import { onion.Server; }
+val r = new Server.Response(200, "x")
+"""))
+      if msgs.contains("E0013") { assert(!msgs.contains("public:"), msgs.toString()) }
+    }
+
+    // a protected member of a class that is not Onion source (#2904)
+    test("E0013 on a protected JDK method does not call it private") {
+      val msgs = String::join("\n", messages("""
+import { java.util.ArrayList }
+val a = new ArrayList[String]()
+a.removeRange(0, 0)
+"""))
+      assert(msgs.contains("E0013"), msgs.toString())
+      assert(!msgs.contains("private"), msgs.toString())
+      assert(!msgs.contains("changed"), msgs.toString())
+    }
+
+    test("E0014 on a protected JDK field does not call it private") {
+      val msgs = String::join("\n", messages("""
+import { java.util.ArrayList }
+val a = new ArrayList[String]()
+println(a.modCount)
+"""))
+      assert(msgs.contains("E0014"), msgs.toString())
+      assert(!msgs.contains("private"), msgs.toString())
+    }
+
+    // a constructor correctly placed under `public:`
+    test("does not fire the private-access hint") {
+      val msgs = String::join("\n", messages("""
+class Box {
+  val v: Int
+public:
+  def this(v: Int) { this.v = v }
+}
+val b: Box = new Box(1)
+"""))
+      assert(msgs.isEmpty(), msgs.toString())
+    }
+  }
+}
+
+new PrivateAccessHintSpec().run()

@@ -1,0 +1,40 @@
+import { regression.HintSuite }
+
+/**
+ * A `;` between two clauses of a record body is a syntax error. It gets one error with a
+ * hint, not a second, contradictory error from the recovery that follows (#2382).
+ */
+class RecordClauseSemicolonHintSpec extends HintSuite {
+  def compileErrors(src: String): List[String] = errorMessages(src, "test.on", 10)
+  val key: String = "error.parsing.hint.semicolon_between_record_clauses"
+
+public:
+  def this {
+    test("has an English and a Japanese message") {
+      assert(english().getString(key).contains("Hint:"))
+      val ja = japanese().getString(key)
+      assert(ja.contains("ヒント") && !ja.contains("Hint:"))
+    }
+
+    test("gives one error with the hint for `;` between two shape clauses") {
+      val msgs = compileErrors("""record Summary(title: String) { shape doc = json; shape txt = re"(\w+)" }
+""")
+      assert(msgs.size == 1, msgs.toString())
+      assert(msgs.get(0).contains("`;`") && msgs.get(0).contains("`shape`"), msgs.get(0))
+    }
+
+    test("still reports a later declaration's own error after the record") {
+      val msgs = compileErrors("""record R(a: String) { shape doc = json; shape txt = re"(\w+)" }
+val x: Int = "s"
+""")
+      assert(msgs.stream().anyMatch((item: String) -> item.contains("`shape`")), msgs.toString())
+    }
+
+    test("still accepts clauses separated by a newline or a space") {
+      assert(compileErrors("""record R(a: String) { shape doc = json  shape txt = re"(\w+)" }
+""").isEmpty())
+    }
+  }
+}
+
+new RecordClauseSemicolonHintSpec().run()

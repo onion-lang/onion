@@ -39,6 +39,25 @@ public:
     return lines
   }
 
+  def codedMessages(source: String, file: String, limit: Int): List[String] {
+    val lines = new ArrayList[String]()
+    foreach error in errors(source, file, limit) {
+      val code = error.errorCodeOrNull()
+      val prefix = if code == null { "" } else { code!! }
+      lines.add(prefix + ": " + error.message())
+    }
+    return lines
+  }
+
+  def codesOrDefault(source: String, file: String, limit: Int, fallback: String): List[String] {
+    val codes = new ArrayList[String]()
+    foreach error in errors(source, file, limit) {
+      val code = error.errorCodeOrNull()
+      codes.add(if code == null { fallback } else { code!! })
+    }
+    return codes
+  }
+
   def allCodes(source: String, file: String, limit: Int): List[String?] {
     return diagnosticCodes(errors(source, file, limit))
   }

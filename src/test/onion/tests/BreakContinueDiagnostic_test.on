@@ -1,0 +1,135 @@
+import { regression.ShellSuite }
+
+/**
+ * A top-level break/continue followed by another statement must report the real
+ * cause (E0048/E0049, break/continue outside a loop), not a misleading syntax
+ * error on the next line. The parser used to let break/continue swallow the
+ * following line's identifier as a label.
+ */
+class BreakContinueDiagnosticSpec extends ShellSuite {
+  def errorCodes(src: String): List[String] = errorCodes(src, "test.on", 10)
+
+public:
+  def this {
+    // break/continue outside a loop diagnostics
+    test("reports E0048 for a top-level break followed by a statement") {
+      assert(errorCodes("""break
+IO::println("end")
+""").contains("E0048"))
+    }
+
+    test("reports E0049 for a top-level continue followed by a statement") {
+      assert(errorCodes("""continue
+IO::println("end")
+""").contains("E0049"))
+    }
+
+    test("reports E0048 across a blank line too") {
+      assert(errorCodes("""break
+
+IO::println("end")
+""").contains("E0048"))
+    }
+
+    test("reports E0048 for a labeled break at top level") {
+      assert(errorCodes("""break outer
+IO::println("end")
+""").contains("E0048"))
+    }
+
+    test("reports E0048 for a break inside a closure body nested in a for loop") {
+      val src = """class C {
+public:
+  static def main(args: String[]): void {
+    for var i: Int = 0; i < 3; i = i + 1 {
+      val f: () -> Int = () -> { break; return 0 }
+      IO::println("" + f.call())
+    }
+  }
+}
+"""
+      assert(errorCodes(src).contains("E0048"))
+    }
+
+    test("reports E0049 for a continue inside a closure body nested in a while loop") {
+      val src = """class C {
+public:
+  static def main(args: String[]): void {
+    var i: Int = 0;
+    while i < 3 {
+      val f: () -> Int = () -> { continue; return 0 }
+      IO::println("" + f.call())
+      i = i + 1
+    }
+  }
+}
+"""
+      assert(errorCodes(src).contains("E0049"))
+    }
+
+    // break/continue in a lambda passed to a call (#3113)
+    val call = """def call(f: () -> String): String = f()
+"""
+    test("reports E0048 for a trailing lambda inside a foreach") {
+      val result = errorCodes(call + """foreach i in 1..3 { println(call { -> break }) }
+println("end")
+""")
+      assertEquals(result, ["E0048"])
+    }
+
+    test("reports E0048 for a trailing lambda with no loop at all") {
+      val result = errorCodes(call + """println(call { -> break })
+""")
+      assertEquals(result, ["E0048"])
+    }
+
+    test("reports E0049 for continue in a parenthesized lambda argument") {
+      val result = errorCodes(call + """foreach i in 1..3 { println(call({ -> continue })) }
+""")
+      assertEquals(result, ["E0049"])
+    }
+
+    test("reports E0048 once for a break that is not the lambda's last statement") {
+      val result = errorCodes(call + """println(call { ->
+  if true { break }
+  "x"
+})
+""")
+      assertEquals(result, ["E0048"])
+    }
+
+    test("reports E0048 for a lambda argument of a Java method") {
+      val result = errorCodes("""val xs = [1, 2, 3]
+xs.forEach { x -> if x == 2 { break } }
+""")
+      assertEquals(result, ["E0048"])
+    }
+
+    test("still runs a loop inside the lambda that breaks out of itself") {
+      val src = """class C {
+public:
+  static def call(f: () -> String): String = f()
+  static def main(args: String[]): String {
+    var out = ""
+    foreach i in 1..2 {
+      out = out + call { ->
+        var n = 0
+        while true {
+          n += 1
+          if n > 2 { break }
+          continue
+        }
+        "n=" + n + ";"
+      }
+    }
+    return out
+  }
+}
+"""
+      assert(errorCodes(src).isEmpty())
+      assertSuccess("n=3;n=3;", runScript(src, "None"))
+    }
+  }
+}
+
+new BreakContinueDiagnosticSpec().run()

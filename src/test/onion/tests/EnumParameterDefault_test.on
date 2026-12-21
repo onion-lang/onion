@@ -1,0 +1,135 @@
+import { regression.ShellSuite }
+
+/**
+ * Issue #2948: a data enum's parameter may declare a default, and a constant that omits the
+ * argument gets it, as a record or constructor call does. The default parsed, then every
+ * constant that omitted it was E0021 naming the hidden `E(String, Int, Int, Int)`.
+ */
+class EnumParameterDefaultSpec extends ShellSuite {
+  def errorCodes(src: String): List[String] = errorCodes(src, "test.on", 10)
+  def runMain(source: String, name: String): onion.tools.ShellOutcome = runScript(source, name)
+  def enumProgram(decl: String, body: String): String = """
+#{decl}
+class Test {
+public:
+  static def main(args: String[]): String { return #{body} }
+}
+"""
+
+public:
+  def this {
+    // Data-enum parameter defaults (#2948)
+    test("fills an omitted trailing argument from its default") {
+      val result = runMain("""
+enum E(a: Int, b: Int = 7) { X(1), Y(2, 3) }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return "" + E::X.a() + E::X.b() + "," + E::Y.a() + E::Y.b()
+  }
+}
+""", "EnumDefaultBasic.on")
+      assertSuccess("17,23", result)
+    }
+
+    test("fills several defaults, and a default can read an earlier parameter") {
+      val result = runMain("""
+enum Size(w: Int, h: Int = w * 2, label: String = "s" + w) {
+  SMALL(1), WIDE(2, 1), NAMED(3, 3, "n")
+}
+class Test {
+public:
+  static def main(args: String[]): String {
+    var r = ""
+    foreach s: Size in Size::values() { r = r + s.w() + "x" + s.h() + ":" + s.label() + ";" }
+    return r
+  }
+}
+""", "EnumDefaultSeveral.on")
+      assertSuccess("1x2:s1;2x1:s2;3x3:n;", result)
+    }
+
+    test("evaluates a default once per constant that omits it, in declaration order") {
+      val result = runMain("""
+class Counter {
+public:
+  static var n: Int = 0
+  static def next(): Int { Counter::n = Counter::n + 1; return Counter::n }
+}
+enum E(a: Int, c: Int = Counter::next()) { X(1), Y(2, 9), Z(3) }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return "" + E::X.c() + E::Y.c() + E::Z.c()
+  }
+}
+""", "EnumDefaultOnce.on")
+      assertSuccess("192", result)
+    }
+
+    test("still rejects a constant that omits a parameter with no default") {
+      val result = runMain("""
+enum E(a: Int, b: Int, c: Int = 1) { X(1) }
+class Test {
+public:
+  static def main(args: String[]): String { return "no" }
+}
+""", "EnumDefaultMissing.on")
+      assertFailure(-1, result)
+    }
+
+    test("reports a default whose type does not fit its parameter") {
+      val result = runMain("""
+enum E(a: Int, b: Int = "seven") { X(1) }
+class Test {
+public:
+  static def main(args: String[]): String { return "no" }
+}
+""", "EnumDefaultBadType.on")
+      assertFailure(-1, result)
+    }
+
+    // Named arguments in a data-enum constant (#3062, #3064)
+    test("binds a named argument by name and defaults the parameter it skips, as a record does") {
+      val src = enumProgram("enum E(a: Int, b: Int = 7, c: Int = 9) { X(1, c = 2) }", "\"\" + E::X.a() + \",\" + E::X.b() + \",\" + E::X.c()")
+      assertSuccess("1,7,2", runMain(src, "EnumNamedSkip.on"))
+    }
+
+    test("binds named arguments written out of order") {
+      val src = enumProgram("enum S(a: Int, b: Int) { Y(b = 5, a = 2) }", "\"\" + S::Y.a() + \" \" + S::Y.b()")
+      assertSuccess("2 5", runMain(src, "EnumNamedOrder.on"))
+    }
+
+    test("lets a default read an earlier parameter given by name") {
+      val src = enumProgram("enum S(a: Int, b: Int = a + 1) { Z(a = 4) }", "\"\" + S::Z.a() + \" \" + S::Z.b()")
+      assertSuccess("4 5", runMain(src, "EnumNamedDefaultReads.on"))
+    }
+
+    test("rejects a constant that names only a defaulted parameter and omits a required one") {
+      val src = enumProgram("enum S(a: Int, b: Int = a + 1) { Z(b = 9) }", "\"no\"")
+      assertEquals(errorCodes(src), ["E0021"])
+    }
+
+    test("rejects an unknown parameter name (E0043)") {
+      val src = enumProgram("enum E(a: Int, b: Int = 7) { X(1, zz = 2) }", "\"no\"")
+      assertEquals(errorCodes(src), ["E0043"])
+    }
+
+    test("rejects a parameter given twice (E0044)") {
+      val src = enumProgram("enum E(a: Int, b: Int = 7) { X(1, a = 2) }", "\"no\"")
+      assertEquals(errorCodes(src), ["E0044"])
+    }
+
+    test("rejects a positional argument after a named one (E0045)") {
+      val src = enumProgram("enum E(a: Int, b: Int) { X(a = 1, 2) }", "\"no\"")
+      assertEquals(errorCodes(src), ["E0045"])
+    }
+
+    test("still type-checks a named argument against its parameter") {
+      val src = enumProgram("enum E(a: Int, b: String) { X(b = 3, a = 1) }", "\"no\"")
+      assert(!errorCodes(src).isEmpty())
+    }
+  }
+}
+
+new EnumParameterDefaultSpec().run()

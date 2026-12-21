@@ -597,7 +597,7 @@ object TypedAST {
       val block: TypedAST.StatementBlock = new TypedAST.StatementBlock(new TypedAST.Return(null))
       val init: TypedAST.Super = new TypedAST.Super(`type`.superClass, new Array[TypedAST.Type](0), new Array[TypedAST.Term](0))
       val node: TypedAST.ConstructorDefinition = new TypedAST.ConstructorDefinition(Modifier.PUBLIC, `type`, new Array[TypedAST.Type](0), block, init)
-      node.frame = new LocalFrame(null)
+      node.frame = LocalContext.factory.frame()
       node
     }
   }

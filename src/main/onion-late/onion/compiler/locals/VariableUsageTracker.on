@@ -1,0 +1,51 @@
+module onion.compiler.locals
+
+import {
+  onion.compiler.Location
+  onion.compiler.VariableDecl as Declaration
+  onion.compiler.typing.ScalaInterop
+  java.util.ArrayList
+  scala.collection.mutable.HashMap
+  scala.collection.mutable.HashSet
+  scala.collection.immutable.Seq as SSeq
+}
+
+final class VariableDecl(val id: String, val site: Location, val parameter: Boolean) extends Declaration() {
+public:
+  def name(): String = id
+  def location(): Location = site
+  def isParameter(): Boolean = parameter
+}
+
+/** Keep Scala's hash iteration order for the diagnostics the Scala typer reports. */
+final class VariableUsageTracker {
+  val declarations: HashMap[String, Declaration] = new HashMap[String, Declaration]()
+  val usages: HashSet[String] = new HashSet[String]()
+
+public:
+  def this {}
+
+  def recordDeclaration(name: String, location: Location, parameter: Boolean): void {
+    if !name.startsWith("symbol#") && !name.startsWith("$") {
+      declarations.put(name, new VariableDecl(name, location, parameter))
+    }
+  }
+
+  def recordUsage(name: String): void { usages.add(name) }
+  def usedNames(): scala.collection.Set[String] = usages
+
+  def unused(parameters: Boolean): SSeq[Declaration] {
+    val result = new ArrayList[Declaration]()
+    val it = declarations.valuesIterator()
+    while it.hasNext() {
+      val d = it.next()
+      if d.isParameter() == parameters && d.name() != "_" && !usages.contains(d.name()) { result.add(d) }
+    }
+    return ScalaInterop::list(result)
+  }
+
+  def clear(): void {
+    declarations.clear()
+    usages.clear()
+  }
+}

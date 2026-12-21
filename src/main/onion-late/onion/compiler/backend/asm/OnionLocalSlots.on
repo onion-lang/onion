@@ -113,7 +113,7 @@ public:
 
   def withBoxedVariables(frame: LocalFrame?): OnionLocalVarContext {
     if frame != null {
-      val bindings = (frame as LocalFrame).allBindings()
+      val bindings = (frame as LocalFrame).entries().iterator()
       while bindings.hasNext() {
         val binding = bindings.next() as LocalBinding
         if binding.isBoxed() { boxedSet.set(binding.index()) }

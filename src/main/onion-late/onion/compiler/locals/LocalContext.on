@@ -1,0 +1,381 @@
+module onion.compiler.locals
+
+import {
+  onion.compiler.ContractScope
+  onion.compiler.Location
+  onion.compiler.TypedAST
+  onion.compiler.LocalContext as Context
+  onion.compiler.LocalFrame as Frame
+  onion.compiler.ClosureLocalBinding as Capture
+  onion.compiler.VariableDecl as Declaration
+  onion.compiler.toolbox.SymbolGenerator
+  onion.compiler.typing.ScalaInterop
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.HashSet
+  java.util.LinkedList
+  scala.Tuple2
+  scala.Tuple3
+  scala.collection.mutable.Buffer
+  scala.collection.mutable.ArrayBuffer
+  scala.collection.immutable.Map as SMap
+  scala.collection.immutable.Set as SSet
+  scala.collection.immutable.Seq as SSeq
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/** The remaining Scala callers instantiate this once. Onion callers construct the classes directly. */
+final class LocalsFactory conforms onion.compiler.LocalsFactory {
+public:
+  def this {}
+  def context(): Context = new LocalContext()
+  def frame(): Frame = new LocalFrame(null)
+  def binding(distance: Int, index: Int, tp: TypedAST.Type, mutable: Boolean, boxed: Boolean): Capture =
+    new ClosureLocalBinding(distance, index, tp, mutable, boxed)
+}
+
+final class HiddenSlot(val owner: LocalFrame, val index: Int)
+
+final class ReturnCollection {
+public:
+  var depth: Int = 0
+  val types: Buffer[TypedAST.Type] = new ArrayBuffer[TypedAST.Type]()
+  def this {}
+}
+
+final class NarrowingSnapshot(val stable: SMap[String, TypedAST.Type], val flow: SMap[String, TypedAST.Type])
+
+/** The local environment for typing a body. Blocks open scopes within a frame.
+ *  A lambda opens another frame and can capture slots in the enclosing ones. */
+final class LocalContext extends Context() {
+  var frame: LocalFrame = new LocalFrame(null)
+  val generator: SymbolGenerator = new SymbolGenerator("symbol#")
+  val boxed: HashSet[String] = new HashSet[String]()
+  val usage: VariableUsageTracker = new VariableUsageTracker()
+  val failed: HashSet[String] = new HashSet[String]()
+  val prologue: ArrayList[TypedAST.ActionStatement] = new ArrayList[TypedAST.ActionStatement]()
+  var reassigned: SSet[String]? = null
+  var closure: Boolean = false
+  var global: Boolean = false
+  var inStatic: Boolean = false
+  var allowUninitialized: Boolean = false
+  var nullReturn: Boolean = false
+  var laterParameters: SSet[String] = ScalaInterop::emptySet()
+  var contract: scala.Option[ContractScope] = scala.Option::empty()
+  var saves: scala.Option[ArrayBuffer[Tuple2[Object, TypedAST.Term]]] = scala.Option::empty()
+  var currentMethod: TypedAST.Method? = null
+  var currentConstructor: TypedAST.ConstructorDefinition? = null
+  var inMethod: Boolean = false
+  var loopDepth: Int = 0
+  var labelStack: LinkedList[String] = new LinkedList[String]()
+  val hidden: ArrayList[HiddenSlot] = new ArrayList[HiddenSlot]()
+  var readingArgumentSlots: Boolean = false
+  val collectors: LinkedList[ReturnCollection] = new LinkedList[ReturnCollection]()
+  var stable: SMap[String, TypedAST.Type] = ScalaInterop::emptyMap()
+  var flow: SMap[String, TypedAST.Type] = ScalaInterop::emptyMap()
+  val closureAssigned: HashSet[String] = new HashSet[String]()
+
+public:
+  def newName(): String = generator.generate()
+  def isClosure(): Boolean = closure
+  def setClosure(value: Boolean): void { closure = value }
+  def isGlobal(): Boolean = global
+  def setGlobal(value: Boolean): void { global = value }
+  def isStatic(): Boolean = inStatic
+  def setStatic(value: Boolean): void { inStatic = value }
+  def method(): TypedAST.Method = currentMethod as TypedAST.Method
+  def constructor(): TypedAST.ConstructorDefinition = currentConstructor as TypedAST.ConstructorDefinition
+  def allowUninitializedLocal(): Boolean = allowUninitialized
+  def `allowUninitializedLocal_$eq`(value: Boolean): void { allowUninitialized = value }
+  def bareReturnYieldsNull(): Boolean = nullReturn
+  def `bareReturnYieldsNull_$eq`(value: Boolean): void { nullReturn = value }
+  def laterParameterNames(): SSet[String] = laterParameters
+  def `laterParameterNames_$eq`(names: SSet[String]): void { laterParameters = names }
+  def contractScope(): scala.Option[ContractScope] = contract
+  def `contractScope_$eq`(scope: scala.Option[ContractScope]): void { contract = scope }
+
+  // Each runtime old(e) gets an entry slot, in source order.
+  def oldSaves(): scala.Option[ArrayBuffer[Tuple2[Object, TypedAST.Term]]] = saves
+  def `oldSaves_$eq`(entries: scala.Option[ArrayBuffer[Tuple2[Object, TypedAST.Term]]]): void { saves = entries }
+
+  def addParameterPrologue(statement: TypedAST.ActionStatement): void { prologue.add(statement) }
+  def parameterPrologue(): scala.collection.immutable.List[TypedAST.ActionStatement] = ScalaInterop::list(prologue)
+  def setReassignedNames(names: SSet[String]): void { reassigned = names }
+  // Until the body has been scanned, every var could be reassigned.
+  def isReassigned(name: String): Boolean = reassigned == null || reassigned!!.contains(name)
+
+  def returnType(): TypedAST.Type = if inMethod { method().returnType() } else { TypedAST.BasicType::VOID() }
+
+  def setMethod(value: TypedAST.Method): void {
+    currentMethod = value
+    inMethod = true
+  }
+
+  def setConstructor(value: TypedAST.ConstructorDefinition): void {
+    currentConstructor = value
+    inMethod = false
+  }
+
+  // Defaults are spliced at a call site, outside the callee's parameter scope.
+  def withoutParameters(): Context {
+    val fresh = new LocalContext()
+    fresh.setStatic(inStatic)
+    fresh.setConstructor(constructor())
+    fresh.restoreMethodContext(saveMethodContext())
+    return fresh
+  }
+
+  def saveMethodContext(): Tuple2[TypedAST.Method, Object] =
+    new Tuple2[TypedAST.Method, Object](method(), JBoolean::valueOf(inMethod))
+
+  def restoreMethodContext(saved: Tuple2[TypedAST.Method, Object]): void {
+    currentMethod = saved._1()
+    inMethod = (saved._2() as JBoolean).booleanValue()
+  }
+
+  def depth(): Int {
+    var f: LocalFrame? = frame
+    var n = -1
+    while f != null { n += 1; f = f.outer }
+    return n
+  }
+
+  def getContextFrame(): Frame = frame
+  def setContextFrame(value: Frame): void { frame = value as LocalFrame }
+
+  def openFrame[A](body: scala.Function0[A]): A {
+    val saved = frame
+    frame = new LocalFrame(saved)
+    try { return body.apply() }
+    finally { frame = saved }
+  }
+
+  def openScope[A](body: scala.Function0[A]): A = frame.open(body)
+
+  def openLabeledLoop[A](name: String, body: scala.Function0[A]): A {
+    labelStack.addFirst(name)
+    try { return body.apply() }
+    finally { labelStack.removeFirst() }
+  }
+
+  def hasLabel(name: String): Boolean = labelStack.contains(name)
+  def labels(): String[] = labelStack.toArray(new String[0])
+  def inLoop(): Boolean = loopDepth > 0
+
+  def openLoop[A](body: scala.Function0[A]): A {
+    loopDepth += 1
+    try { return body.apply() }
+    finally { loopDepth -= 1 }
+  }
+
+  def withoutLoopContext[A](body: scala.Function0[A]): A {
+    val savedDepth = loopDepth
+    val savedLabels = labelStack
+    loopDepth = 0
+    labelStack = new LinkedList[String]()
+    try { return body.apply() }
+    finally {
+      loopDepth = savedDepth
+      labelStack = savedLabels
+    }
+  }
+
+  // Hide slots, not names. An inner declaration can shadow a hidden parameter,
+  // and opening a closure changes a reference's distance to the same frame.
+  def frameAt(distance: Int): LocalFrame {
+    var owner = frame
+    for var i: Int = 0; i < distance; i++ { owner = owner.outer as LocalFrame }
+    return owner
+  }
+
+  def isHidden(binding: Capture): Boolean {
+    if binding == null || hidden.isEmpty() { return false }
+    val owner = frameAt(binding.frameIndex())
+    foreach slot in hidden {
+      if slot.owner === owner && slot.index == binding.index() { return true }
+    }
+    return false
+  }
+
+  def withHidden[A](names: SSet[String], body: scala.Function0[A]): A {
+    val size = hidden.size()
+    try {
+      foreach name in CollectionConverters::asJava(names) {
+        val b = frame.lookup(name)
+        if b != null { hidden.add(new HiddenSlot(frameAt(b.frameIndex()), b.index())) }
+      }
+      return body.apply()
+    } finally {
+      while hidden.size() > size { hidden.remove(hidden.size() - 1) }
+    }
+  }
+
+  def withArgumentSlots[A](body: scala.Function0[A]): A {
+    val saved = readingArgumentSlots
+    readingArgumentSlots = true
+    try { return body.apply() }
+    finally { readingArgumentSlots = saved }
+  }
+
+  def lookup(name: String): Capture {
+    var b: ClosureLocalBinding? = null
+    if readingArgumentSlots { b = frame.lookup(name + "#arg") }
+    if b == null { b = frame.lookup(name) }
+    if isHidden(b as Capture) { b = null }
+    return b as Capture
+  }
+
+  def lookupOpt(name: String): scala.Option[Capture] = scala.Option::apply(lookup(name))
+  def lookupOnlyCurrentScope(name: String): Capture = frame.lookupOnlyCurrentScope(name) as Capture
+  def lookupOnlyCurrentScopeOpt(name: String): scala.Option[Capture] = scala.Option::apply(lookupOnlyCurrentScope(name))
+
+  def checkShadowing(name: String): scala.Option[Location] {
+    // A shadow is known, but frames do not carry source locations.
+    if frame.shadows(name) { return new scala.Some[Location](null) }
+    return scala.Option::empty()
+  }
+
+  def allNames(): SSet[String] {
+    val names = new HashSet[String]()
+    var f: LocalFrame? = frame
+    while f != null { f.addNames(names); f = f.outer }
+    val it = names.iterator()
+    while it.hasNext() {
+      val name = it.next()
+      if name.contains("#") || isHidden(frame.lookup(name) as Capture) { it.remove() }
+    }
+    return ScalaInterop::set(names)
+  }
+
+  def markKnownNonNull(name: String): void {
+    val b = frame.local(name)
+    if b != null { b.markKnownNonNull() }
+  }
+
+  def isKnownNonNull(name: String): Boolean {
+    val b = frame.lookupBinding(name)
+    return b != null && b.knownNonNull()
+  }
+
+  def markElementsNonNull(name: String): void {
+    val b = frame.local(name)
+    if b != null { b.markElementsNonNull() }
+  }
+
+  def hasElementsNonNull(name: String): Boolean {
+    val b = frame.lookupBinding(name)
+    return b != null && b.elementsNonNull()
+  }
+
+  def add(name: String, tp: TypedAST.Type): Int = add(name, tp, true)
+  def add(name: String, tp: TypedAST.Type, mutable: Boolean): Int = frame.add(name, tp, mutable, boxed.contains(name))
+  def addUnboxed(name: String, tp: TypedAST.Type, mutable: Boolean): Int = frame.add(name, tp, mutable, false)
+  def add(tp: TypedAST.Type): String {
+    val name = newName()
+    frame.add(name, tp, true, false)
+    return name
+  }
+
+  def markAsBoxed(name: String): void { boxed.add(name) }
+  def markAsBoxed(names: SSet[String]): void { boxed.addAll(CollectionConverters::asJava(names)) }
+  def isBoxed(name: String): Boolean = boxed.contains(name)
+
+  def recordDeclaration(name: String, location: Location, parameter: Boolean): void {
+    usage.recordDeclaration(name, location, parameter)
+  }
+  def recordUsage(name: String): void { usage.recordUsage(name) }
+  def usedNames(): scala.collection.Set[String] = usage.usedNames()
+  def recordFailedDeclaration(name: String): void { failed.add(name) }
+  def isFailedDeclaration(name: String): Boolean = failed.contains(name)
+  def unusedLocalVariables(): SSeq[Declaration] = usage.unused(false)
+  def unusedParameters(): SSeq[Declaration] = usage.unused(true)
+  def clearUsageTracking(): void { usage.clear() }
+
+  // Each inference run has its own buffer and nesting depth. A nested lambda's
+  // returns must never be collected for the enclosing one.
+  def startReturnTypeCollection(): Buffer[TypedAST.Type] {
+    val collector = new ReturnCollection()
+    collectors.push(collector)
+    return collector.types
+  }
+  def stopReturnTypeCollection(): void { collectors.poll() }
+  def hasReturnTypeCollector(): Boolean = !collectors.isEmpty()
+  def collectingReturnTypes(): Boolean = hasReturnTypeCollector() && collectors.peek().depth == 0
+  def pushReturnTypeCollectionDepth(): void {
+    if hasReturnTypeCollector() { collectors.peek().depth += 1 }
+  }
+  def popReturnTypeCollectionDepth(): void {
+    if hasReturnTypeCollector() && collectors.peek().depth > 0 { collectors.peek().depth -= 1 }
+  }
+  def collectReturnType(tp: TypedAST.Type): void {
+    if collectingReturnTypes() && tp != null { collectors.peek().types.addOne(tp) }
+  }
+  def collectedReturnTypes(): SSeq[TypedAST.Type] {
+    if !hasReturnTypeCollector() { return ScalaInterop::list(new ArrayList[TypedAST.Type]()) }
+    return collectors.peek().types.toList()
+  }
+
+  // Stable facts apply only to immutable bindings. A flow fact is valid for
+  // mutable slots too, until the assignment path clears it. Escaping writers
+  // can reassign at any point, so never record a flow fact for their targets.
+  def getEffectiveType(name: String): TypedAST.Type {
+    val binding = lookup(name)
+    if binding == null { return null as TypedAST.Type }
+    val current = flow.get(name)
+    if current.isDefined() { return current.get() }
+    if binding.isMutable() { return binding.tp() }
+    val fixed = stable.get(name)
+    return if fixed.isDefined() { fixed.get() } else { binding.tp() }
+  }
+
+  def getFieldNarrowing(name: String): scala.Option[TypedAST.Type] = stable.get(name)
+  def getFlowNarrowing(name: String): scala.Option[TypedAST.Type] = flow.get(name)
+  def flowNarrowedNames(): SSet[String] = flow.keySet() as SSet[String]
+  def addNarrowing(name: String, tp: TypedAST.Type): void { stable = stable.updated(name, tp) }
+  def clearNarrowing(name: String): void { stable = stable.removed(name) }
+  def addFlowNarrowing(name: String, tp: TypedAST.Type): void {
+    if !closureAssigned.contains(name) { flow = flow.updated(name, tp) }
+  }
+  def addClosureAssignedNames(names: SSet[String]): void { closureAssigned.addAll(CollectionConverters::asJava(names)) }
+  def clearFlowNarrowing(name: String): void { if flow.contains(name) { flow = flow.removed(name) } }
+
+  def withoutFlowNarrowings[A](body: scala.Function0[A]): A {
+    val saved = flow
+    flow = ScalaInterop::emptyMap()
+    try { return body.apply() }
+    finally { flow = saved }
+  }
+
+  def saveNarrowings(): Object = new NarrowingSnapshot(stable, flow)
+  def restoreNarrowings(saved: Object): void {
+    val snapshot = saved as NarrowingSnapshot
+    stable = snapshot.stable
+    flow = snapshot.flow
+  }
+
+  // Freeze the visible bindings and facts used as the closure memo key.
+  def visibleTypes(names: SSet[String]?): SMap[String, TypedAST.Type] {
+    val out = new HashMap[String, TypedAST.Type]()
+    foreach name in CollectionConverters::asJava(allNames()) {
+      if names == null || names.contains(name) { out.put(name, lookup(name).tp()) }
+    }
+    return ScalaInterop::map(out)
+  }
+
+  def restrict(facts: SMap[String, TypedAST.Type], names: SSet[String]): SMap[String, TypedAST.Type] {
+    if facts.isEmpty() { return facts }
+    val out = new HashMap[String, TypedAST.Type]()
+    val it = facts.iterator()
+    while it.hasNext() {
+      val pair = it.next()
+      if names.contains(pair._1()) { out.put(pair._1(), pair._2()) }
+    }
+    return ScalaInterop::map(out)
+  }
+
+  def typingView(): Tuple3[SMap[String, TypedAST.Type], SMap[String, TypedAST.Type], SMap[String, TypedAST.Type]] =
+    new Tuple3(visibleTypes(null), stable, flow)
+
+  def typingViewFor(names: SSet[String]): Tuple3[SMap[String, TypedAST.Type], SMap[String, TypedAST.Type], SMap[String, TypedAST.Type]] =
+    new Tuple3(visibleTypes(names), restrict(stable, names), restrict(flow, names))
+}

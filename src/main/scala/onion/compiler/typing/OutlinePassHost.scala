@@ -128,7 +128,7 @@ final class OutlinePassHost(typing: Typing, unitContext: TypingUnitContext) {
   /** The parameter names, known before the defaults are typed. */
   def nameArguments(ctor: ConstructorDefinition, args: List[AST.Argument], types: Array[Type]): Unit =
     ctor.setArgumentsWithDefaults(args.zip(types).map((arg, tp) => TypedAST.MethodArgument(arg.name, tp, None)).toArray)
-  def binding(index: Int, tp: Type): ClosureLocalBinding = new ClosureLocalBinding(0, index, tp, false)
+  def binding(index: Int, tp: Type): ClosureLocalBinding = LocalContext.factory.binding(0, index, tp, false, false)
   def newSuper(superClass: ClassType, args: Array[Type], terms: Array[Term]): TypedAST.Super = new TypedAST.Super(superClass, args, terms)
   def block(statements: Array[ActionStatement]): StatementBlock = new StatementBlock(statements.toIndexedSeq*)
   def setRecordComponents(definition: ClassDefinition, names: Array[String], types: Array[Type]): Unit =

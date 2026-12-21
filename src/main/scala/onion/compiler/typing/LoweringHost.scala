@@ -92,7 +92,7 @@ final class LoweringHost(typing: Typing, bodyContext: TypingBodyContext, body: T
   def isAssigned(node: AST.Node, name: String): Boolean = bodyContext.assignedNames(node).contains(name)
   def saveNarrowings(context: LocalContext): AnyRef = context.saveNarrowings()
   def restoreNarrowings(context: LocalContext, saved: AnyRef): Unit =
-    context.restoreNarrowings(saved.asInstanceOf[context.NarrowingSnapshot])
+    context.restoreNarrowings(saved)
   /** The facts `condition` gives when it holds and when it does not; opaque to Onion. */
   def narrowing(condition: AST.Expression, context: LocalContext): AnyRef = body.extractNarrowing(condition, context)
   /** The facts about immutable names (a `val`, an unassigned parameter) added outright. */

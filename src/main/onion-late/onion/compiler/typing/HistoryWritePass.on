@@ -19,15 +19,12 @@ import {
   onion.compiler.contracts.ProofResult
   onion.compiler.environment.AsmRefs
   onion.compiler.generics.Erasure
-  scala.Option as SOption
-  scala.collection.immutable.Seq as SSeq
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /** During typing, report broken histories and remove runtime guards only
  *  after a proof. During verification, collect counterexamples for replay
  *  using the bindings saved by typing and the build's dependency classes. */
-final class HistoryWritePass(val typing: Typing?, val dependencies: ClassTable?, val bindings: SOption[java.util.Map[AST.Node, TypedAST.Node]]) {
+final class HistoryWritePass(val typing: Typing?, val dependencies: ClassTable?, val bindings: Map[AST.Node, TypedAST.Node]?) {
   val proofs: ArrayList[String] = new ArrayList[String]()
   val pending: ArrayList[Unchecked] = new ArrayList[Unchecked]()
   val examples: ArrayList[Repro] = new ArrayList[Repro]()
@@ -55,7 +52,7 @@ final class HistoryWritePass(val typing: Typing?, val dependencies: ClassTable?,
   }
 
 public:
-  def this(typing: Typing): this(typing, null, SOption::empty[java.util.Map[AST.Node, TypedAST.Node]]()) {}
+  def this(typing: Typing): this(typing, null, null) {}
 
   record Repro(sourceFile: String, cls: AST.ClassDeclaration, method: AST.MethodDeclaration, field: String, op: String,
                before: Map[String, JInteger], declaredIn: String) {
@@ -73,14 +70,14 @@ public:
   }
 
   record Unchecked(sourceFile: String, cls: AST.ClassDeclaration, method: AST.MethodDeclaration, field: String,
-                   history: SOption[String], line: Int, fieldType: SOption[String], reason: SOption[scala.Tuple2[String, String]],
+                   history: String?, line: Int, fieldType: String?, kind: String?, detail: String?,
                    at: Location, via: String)
 
   def run(units: AST.CompilationUnit[]): void = new OnionHistoryWrites().analyze(this, units, true)
   def collecting(): Boolean = typing == null
-  def counterexamples(units: SSeq[AST.CompilationUnit]): List[Repro] {
+  def counterexamples(units: List[AST.CompilationUnit]): List[Repro] {
     examples.clear()
-    new OnionHistoryWrites().analyze(this, CollectionConverters::asJava(units).toArray(new AST.CompilationUnit[0]), false)
+    new OnionHistoryWrites().analyze(this, units.toArray(new AST.CompilationUnit[0]), false)
     return examples
   }
   def proved(): List[String] = proofs
@@ -111,9 +108,7 @@ public:
     typing!!.reportIn(file, SemanticError::valueOf("HISTORY_BROKEN_BY_WRITE"), node, ScalaInterop::varargs(items))
   def addUnchecked(file: String, cls: AST.ClassDeclaration, method: AST.MethodDeclaration, field: String, history: String,
                    line: Int, fieldType: String, kind: String, detail: String, at: Location, via: String): void {
-    var reason = SOption::empty[scala.Tuple2[String, String]]()
-    if kind != null { reason = SOption::apply(new scala.Tuple2[String, String](kind, detail)) }
-    pending.add(new Unchecked(file, cls, method, field, SOption::apply(history), line, SOption::apply(fieldType), reason, at, via))
+    pending.add(new Unchecked(file, cls, method, field, history, line, fieldType, kind, detail, at, via))
   }
   def repro(file: String, cls: AST.ClassDeclaration, method: AST.MethodDeclaration, field: String, op: String,
             before: Map[String, JInteger], declaredIn: String): void {
@@ -124,7 +119,7 @@ public:
     logic.prove(method, field, op, new HashSet[String](intFields), invariants, ContractClasses::methods(callees), builtCallees(method))
   def typed(node: AST.Node): TypedAST.Node {
     if typing != null { return ScalaInterop::orNull(typing!!.typedNodeOf(node)) }
-    if bindings.isDefined() { return bindings.get().get(node) }
+    if bindings != null { return bindings!!.get(node) }
     return null as TypedAST.Node
   }
   def descriptor(t: TypedAST.Type): String = Erasure::asmType(t).getDescriptor()

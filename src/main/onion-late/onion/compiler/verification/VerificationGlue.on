@@ -44,7 +44,7 @@ public:
   static def historyAnalysis(config: CompilerConfig, bindings: SOption[java.util.Map[AST.Node, TypedAST.Node]]): HistoryWritePass {
     val path = String::join(java.io.File::pathSeparator, CollectionConverters::asJava(config.classPath()))
     val table = new ClassTable(path, SOption::apply(ClassTable::shared()))
-    return new HistoryWritePass(null, table, bindings)
+    return new HistoryWritePass(null, table, if bindings.isDefined() { bindings.get() } else { null })
   }
 
   static def before(repro: HistoryWritePass.Repro): Map[String, JInteger] = repro.before()

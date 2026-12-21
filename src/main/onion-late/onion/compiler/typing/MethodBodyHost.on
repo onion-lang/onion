@@ -65,7 +65,7 @@ final class MethodBodyHost(
     val strings = new ArrayList[String]()
     foreach clause in clauses {
       val text = ContractText::write(clause)
-      if text.isDefined() { strings.add(text.get()) }
+      if text.isPresent() { strings.add(text.get()) }
     }
     return strings
   }

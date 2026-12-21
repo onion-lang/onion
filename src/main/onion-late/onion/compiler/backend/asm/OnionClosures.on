@@ -28,8 +28,7 @@ import {
  * the fields need.
  *
  * It writes the same classes and instructions as `ClosureCodegen`, the Scala class it
- * replaces, which stays as the stand-in for a compiler built without this class
- * (docs/design/self-hosting-bootstrap.md, "late sources").
+ * replaced.
  */
 final class OnionClosures conforms ClosureEmitter {
   val host: ClosureHost

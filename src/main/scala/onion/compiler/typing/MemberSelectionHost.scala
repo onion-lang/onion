@@ -12,7 +12,7 @@ import scala.jdk.CollectionConverters.*
 
 /**
  * Member selection resolved (`x.name`, `x?.name`): `OnionMemberSelections.on` implements it;
- * [[MemberSelectionResolutionSupport]] delegates to it.
+ * [[MethodCallTyping]] delegates to it.
  * Each answer is null where the Scala signature answers None.
  */
 trait MemberSelections {
@@ -29,7 +29,7 @@ object MemberSelections {
 
 /**
  * `x?.name` and `x?.m(..)` typed: `OnionSafeNavigations.on` implements it;
- * [[SafeNavigationTypingSupport]] delegates to it.
+ * [[MethodCallTyping]] delegates to it.
  * Each answer is null where the Scala signature answers None.
  */
 trait SafeNavigations {
@@ -207,3 +207,13 @@ final class MemberSelectionHost(
   def FIELD_NOT_ACCESSIBLE: SemanticError = SemanticError.FIELD_NOT_ACCESSIBLE
   def NULLABLE_MEMBER_ACCESS: SemanticError = SemanticError.NULLABLE_MEMBER_ACCESS
 }
+
+private[typing] sealed trait ResolvedMemberSelection
+private[typing] case object ResolvedArrayLengthSelection extends ResolvedMemberSelection
+private[typing] final case class ResolvedFieldSelection(field: FieldRef) extends ResolvedMemberSelection
+private[typing] final case class ResolvedGetterSelection(method: Method) extends ResolvedMemberSelection
+
+private[typing] final case class ResolvedMemberSelectionTarget(
+  term: Term,
+  targetType: ObjectType
+)

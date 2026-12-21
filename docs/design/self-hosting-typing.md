@@ -206,8 +206,8 @@ shared by every folded part. The dispatch part keeps its host (`ExpressionDispat
    imported function, and a top-level function of this file or another one.
 
 What it needs from the typing pass (argument retyping, the fallbacks, building the
-resolved call) comes through `UnqualifiedHost`. `UnqualifiedMethodCallSupport` stays as
-the stand-in; `-Donion.unqualified=scala` forces it.
+resolved call) comes through `UnqualifiedHost`. The Scala stand-in is deleted;
+`MethodCallTyping` reaches it through the `UnqualifiedCalls` trait.
 
 | Check | Result |
 |---|---|
@@ -221,9 +221,9 @@ the stand-in; `-Donion.unqualified=scala` forces it.
     through `MemberAccess`.
   - `OnionMethodTargets`: the receiver a method is looked up on (a primitive boxed, `Int?`
     retyped, a wildcard's bound, E0057 for a bare `[T]`, a `do[M]` step of another monad).
-    Reached through `MethodTargetTypingSupport`.
+    Reached through `MethodCallTyping`.
   - `OnionMemberSelectionTyping`: `expr.name` as a field, a getter, then a zero-argument
-    extension. Reached through `MemberSelectionTypingSupport`.
+    extension. Reached through `MethodCallTyping`.
 - Their Scala host is `MemberAccessHost.scala`.
 
 ## Typing: declaration bodies

@@ -53,6 +53,19 @@ kind and writes line-number entries, is Onion code:
 - `-Donion.visitor=scala` forces the Scala stand-in, `AsmCodeGenerationVisitor`.
 - It is used only when every emitter it hands nodes to is the Onion one.
 
+## The generator itself
+
+What wires the emitters together is Onion code too:
+`src/main/onion-late/onion/compiler/backend/asm/OnionCodeGeneration.on`. It keeps the state
+of the class being generated (per thread, since classes are generated in parallel), reuses
+the visitor of the method being written, and answers what the emitters ask: modifiers,
+boxing on the stack, whether a body ends in `return`, the nested types of a class.
+
+- `AsmCodeGeneration` stays in Scala as a thin class that loads it, with the static type
+  helpers (`asmType`, `boxAsmType`) that Scala code still calls.
+- `ClosureCodegen` and `BridgeMethodEmitter` are gone: the generator makes the Onion
+  emitters directly.
+
 | Check | Result |
 |---|---|
 | Same answers as the stand-in on malformed and well-formed attribute text, and on 400 random instruction streams, and on 300 random slot requests | `BackendBookkeepingParitySpec` |

@@ -8,11 +8,18 @@ import {
   java.util.Objects
   onion.compiler.AST
   onion.compiler.NodeVisitor
+  onion.compiler.Location
   onion.compiler.OnionAstScans
-  onion.compiler.rewrite.Glue
   onion.compiler.toolbox.MessageBundle
   onion.compiler.toolbox.Paths
 }
+
+/** A predicate and the global read that may prevent it running in the build. */
+record PredicateCandidate(owner: String, name: String, arity: Int, sourceFile: String,
+                          location: Location, topLevel: Boolean, readsGlobal: String?) { }
+
+enum FindingKind { None, NotChecked, Broken }
+record Finding(kind: FindingKind, text: String) { }
 
 /**
  * What the build runs of a program (RFC #2557, design 7), written in Onion:
@@ -26,29 +33,29 @@ import {
  * It answers for the build-time contract checks (`OnionContractChecks.on`), which decide
  * what may run (only code without outside effects) and how long the build waits for it.
  */
-final class OnionBuildRunning conforms BuildRunning {
+final class OnionBuildRunning {
 public:
   def this {}
 
   def candidates(unit: AST.CompilationUnit): java.util.List[PredicateCandidate] {
     val out = new ArrayList[PredicateCandidate]()
-    foreach top in Glue::list(unit.toplevels()) {
+    foreach top in unit.toplevelsList() {
       if top is AST.FunctionDeclaration {
         val f = top as AST.FunctionDeclaration
-        if isBoolean(f.returnType()) && assertsResult(Glue::list(f.`ensures`())) {
-          out.add(new PredicateCandidate(topClassOf(unit), f.name(), f.args().size(), unit.sourceFile(), f.location(), true,
+        if isBoolean(f.returnType()) && assertsResult(f.ensuresList()) {
+          out.add(new PredicateCandidate(topClassOf(unit), f.name(), f.argsList().size(), unit.sourceFile(), f.location(), true,
             readGlobal(unit, f)))
         }
       } else if top is AST.ClassDeclaration {
         val c = top as AST.ClassDeclaration
         val sections = new ArrayList[AST.AccessSection]()
-        val first = Glue::orNull(c.defaultSection())
+        val first = c.defaultSectionOrNull()
         if first != null { sections.add(first) }
-        sections.addAll(Glue::list(c.sections()))
+        sections.addAll(c.sectionsList())
         addMethods(out, c.name(), sections, unit)
       } else if top is AST.RecordDeclaration {
         val r = top as AST.RecordDeclaration
-        addMethods(out, r.name(), Glue::list(r.sections()), unit)
+        addMethods(out, r.name(), r.sectionsList(), unit)
       }
     }
     return out
@@ -83,11 +90,11 @@ public:
     foreach t in types { perParam.add(SampleValues::generate(t as Class[Object], samples, seed)) }
     // A parameter that cannot be sampled must not pass silently: that would look like a predicate that held.
     for var i: Int = 0; i < types.length; i++ {
-      if perParam.get(i) == null { return new Finding(Finding::NotChecked(), types[i].getSimpleName()) }
+      if perParam.get(i) == null { return new Finding(FindingKind::NotChecked, types[i].getSimpleName()) }
     }
     foreach args in combos(perParam, samples) {
       val why = call(m, args, samples, seed)
-      if why != null { return new Finding(Finding::Broken(), why as String) }
+      if why != null { return new Finding(FindingKind::Broken, why as String) }
     }
     return none()
   }
@@ -159,10 +166,10 @@ public:
       ctor.setAccessible(true)
       made = ctor.newInstance()
     } catch e: Throwable {
-      return new Finding(Finding::NotChecked(), "it has no no-argument constructor")
+      return new Finding(FindingKind::NotChecked, "it has no no-argument constructor")
     }
     val values = SampleValues::generate(valueType as Class[Object], samples, seed)
-    if values == null { return new Finding(Finding::NotChecked(), "values of type " + valueType.getSimpleName() + " cannot be sampled") }
+    if values == null { return new Finding(FindingKind::NotChecked, "values of type " + valueType.getSimpleName() + " cannot be sampled") }
     // The round-trip calls the interface's own methods, so the JVM dispatches each call to the
     // instance method that implements it (or the library default): a static method or an
     // unrelated overload of the same name is never run.
@@ -175,7 +182,7 @@ public:
     val print = own(owner, printName, Class::forName("java.lang.Object"))
     val printable = own(owner, printableName, Class::forName("java.lang.Object"))
     val parse = own(owner, parseName, Class::forName("java.lang.String"))
-    if print == null || parse == null { return new Finding(Finding::NotChecked(), "it does not declare parse and print") }
+    if print == null || parse == null { return new Finding(FindingKind::NotChecked, "it does not declare parse and print") }
     var canPrintNow = false
     try {
       canPrintNow = (canPrint.invoke(made, new Object[0]) as JBoolean).booleanValue()
@@ -185,13 +192,13 @@ public:
     if !canPrintNow { return none() }
     foreach v in values as java.util.List[Object] {
       val why = roundTrip(made as Object, print as Method, parse as Method, printable, v)
-      if why != null { return new Finding(Finding::Broken(), why as String) }
+      if why != null { return new Finding(FindingKind::Broken, why as String) }
     }
     return none()
   }
 
 private:
-  static def none(): Finding = new Finding(Finding::None(), "")
+  static def none(): Finding = new Finding(FindingKind::None, "")
 
   static def absentClass(): Class[?] {
     val absent: Class[?]? = null
@@ -200,21 +207,17 @@ private:
 
   def addMethods(out: ArrayList[PredicateCandidate], owner: String, sections: java.util.List[AST.AccessSection], unit: AST.CompilationUnit): void {
     foreach section in sections {
-      foreach member in Glue::list(section.members()) {
+      foreach member in section.membersList() {
         if member is AST.MethodDeclaration {
           val m = member as AST.MethodDeclaration
           if qualifies(m) {
-            out.add(new PredicateCandidate(owner, m.name(), m.args().size(), unit.sourceFile(), m.location(), false, absentText()))
+            out.add(new PredicateCandidate(owner, m.name(), m.argsList().size(), unit.sourceFile(), m.location(), false, null))
           }
         }
       }
     }
   }
 
-  static def absentText(): String {
-    val absent: String? = null
-    return absent as String
-  }
 
   /** Only `ensures result` itself marks a predicate. `ensures result == (x > 0)` describes a function and is left alone. */
   def assertsResult(clauses: java.util.List[AST.Expression]): Boolean {
@@ -231,7 +234,7 @@ private:
   }
 
   def qualifies(m: AST.MethodDeclaration): Boolean =
-    onion.compiler.Modifier::isStatic(m.modifiers()) && isBoolean(m.returnType()) && assertsResult(Glue::list(m.`ensures`()))
+    onion.compiler.Modifier::isStatic(m.modifiers()) && isBoolean(m.returnType()) && assertsResult(m.ensuresList())
 
   /** The class the compiler gives a unit's top-level code (`<file>Main`, inside the unit's module). */
   def topClassOf(unit: AST.CompilationUnit): String {
@@ -241,16 +244,16 @@ private:
   }
 
   /** A top-level `val`/`var` the predicate reads: its value is set when the script's top-level code runs, which the build does not do (#2604). */
-  def readGlobal(unit: AST.CompilationUnit, f: AST.FunctionDeclaration): String {
+  def readGlobal(unit: AST.CompilationUnit, f: AST.FunctionDeclaration): String? {
     val globals = new HashSet[String]()
-    foreach top in Glue::list(unit.toplevels()) {
+    foreach top in unit.toplevelsList() {
       if top is AST.GlobalVariableDeclaration { globals.add((top as AST.GlobalVariableDeclaration).name()) }
       else if top is AST.LocalVariableDeclaration { globals.add((top as AST.LocalVariableDeclaration).name()) }
     }
-    if globals.isEmpty() || f.block() == null { return absentText() }
+    if globals.isEmpty() || f.block() == null { return null }
     val search = new GlobalRead(globals)
     search.visit(f.block())
-    return if search.found != null { search.found as String } else { absentText() }
+    return search.found
   }
 
   /** No parameters: one call. Otherwise a diagonal over the samples plus a one-at-a-time boundary sweep, capped. */

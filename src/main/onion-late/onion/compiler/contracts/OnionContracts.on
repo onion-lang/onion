@@ -137,16 +137,16 @@ public:
       case n is AST.Negate: return "-" + wrap(n.term())
       case n is AST.Indexing: return wrap(n.lhs()) + "[" + of(n.rhs()) + "]"
       case n is AST.BinaryExpression: return wrap(n.lhs()) + " " + n.symbol() + " " + wrap(n.rhs())
-      case n is AST.UnqualifiedMethodCall: return n.name() + arguments(n.args())
+      case n is AST.UnqualifiedMethodCall: return n.name() + arguments(n.argsList())
       case n is AST.NullLiteral: return "null"
       case n is AST.MethodCall:
-        if !n.typeArgs().isEmpty() { return "..." }
-        return (if n.target() == null { "" } else { wrap(n.target()) + "." }) + n.name() + arguments(n.args())
+        if !n.typeArgsList().isEmpty() { return "..." }
+        return (if n.target() == null { "" } else { wrap(n.target()) + "." }) + n.name() + arguments(n.argsList())
       case n is AST.StaticMethodCall:
-        if !n.typeArgs().isEmpty() || n.typeRef() == null { return "..." }
+        if !n.typeArgsList().isEmpty() || n.typeRef() == null { return "..." }
         val desc: Object = n.typeRef().desc()
         if !(desc is AST.ReferenceType) { return "..." }
-        return (desc as AST.ReferenceType).name() + "::" + n.name() + arguments(n.args())
+        return (desc as AST.ReferenceType).name() + "::" + n.name() + arguments(n.argsList())
       case n is AST.MemberSelection:
         return (if n.target() == null { "" } else { of(n.target()) + "." }) + n.name()
       else:
@@ -158,7 +158,7 @@ public:
   static def read(text: String): AST.Expression? {
     try {
       val unit = OnionParser::parse("val __contract = " + text + "\n")
-      foreach top in Glue::list(unit.toplevels()) {
+      foreach top in unit.toplevelsList() {
         if top is AST.LocalVariableDeclaration {
           val local = top as AST.LocalVariableDeclaration
           if local.name() == "__contract" && local.init() != null { return local.init() }
@@ -175,10 +175,10 @@ private:
   static def wrap(e: AST.Expression): String =
     if e is AST.BinaryExpression { "(" + of(e) + ")" } else { of(e) }
 
-  static def arguments(args: SList[AST.Expression]): String {
+  static def arguments(args: java.util.List[AST.Expression]): String {
     val out = new StringBuilder("(")
     var first = true
-    foreach arg in Glue::list(args) {
+    foreach arg in args {
       if !first { out.append(", ") }
       out.append(of(arg))
       first = false
@@ -452,7 +452,7 @@ public:
   }
 
   def run(): ProofResult {
-    val args = Glue::list(method.args())
+    val args = method.argsList()
     // A non-Int parameter may be read, so it is refused, unless it is the receiver of a call whose
     // contract a built module gave us: it is not in the environment, so reading it as a value
     // still ends in "unsupported".
@@ -463,7 +463,7 @@ public:
     val pre = initial()
     val assumptions = conditions(pre)
     if assumptions == null { return unsupported() }
-    val post = exec(Glue::list(method.block().elements()), pre, true)
+    val post = exec(method.block().elementsList(), pre, true)
     if post == null { return unsupported() }
     val before = pre.get(field)
     val after = (post as ProverEnv).get(field)
@@ -491,7 +491,7 @@ public:
 
   /** The body is run symbolically; `result` is the value of its trailing `return`. `aliases` maps a name the clauses use (an overridden method's parameter) to this method's own. */
   def runEnsures(ensures: java.util.List[AST.Expression], aliases: java.util.Map[String, String]): ProofResult {
-    foreach a in Glue::list(method.args()) {
+    foreach a in method.argsList() {
       if !isInt(a.typeRef()) { return unsupported() }
     }
     if shadowsField() { return unsupported() }
@@ -501,7 +501,7 @@ public:
     val pre = viewed(own, aliases)
     val assumptions = conditions(pre)
     if assumptions == null { return unsupported() }
-    val post = exec(Glue::list(method.block().elements()), own, true)
+    val post = exec(method.block().elementsList(), own, true)
     if post == null { return unsupported() }
     if returned == null { return unsupported() }
     // `old(e)` is e at entry, so it is read from `pre`; a bare name is read from `post`.
@@ -546,7 +546,7 @@ private:
   def initial(): ProverEnv {
     var env = ProverEnv::empty()
     foreach name in intFields { env = env.bind(name, bb.fresh(W)) }
-    foreach a in Glue::list(method.args()) {
+    foreach a in method.argsList() {
       if isInt(a.typeRef()) { env = env.bind(a.name(), bb.fresh(W)) }
     }
     return env
@@ -560,7 +560,7 @@ private:
       val c = cond(e, pre)
       if c == 0 { missing = true } else { lits.add(c) }
     }
-    foreach e in Glue::list(method.`requires`()) {
+    foreach e in method.requiresList() {
       val c = cond(e, pre)
       if c == 0 { missing = true } else { lits.add(c) }
     }
@@ -592,7 +592,7 @@ private:
         return -condPost(n.term(), pre, post)
       case n is AST.UnqualifiedMethodCall:
         // `old(c)` of a whole condition: c read entirely at entry
-        if n.name() == "old" && n.args().size() == 1 { return cond(n.args().head(), pre) }
+        if n.name() == "old" && n.argsList().size() == 1 { return cond(n.argsList().get(0), pre) }
         return 0
       case n is AST.BinaryExpression:
         if !isCmp(n) { return 0 }
@@ -622,7 +622,7 @@ private:
   def exprPost(e: AST.Expression, pre: ProverEnv, post: ProverEnv): Int[]? {
     if e is AST.UnqualifiedMethodCall {
       val call = e as AST.UnqualifiedMethodCall
-      if call.name() == "old" && call.args().size() == 1 { return expr(call.args().head(), pre) }
+      if call.name() == "old" && call.argsList().size() == 1 { return expr(call.argsList().get(0), pre) }
       return expr(e, post)
     }
     if e is AST.Addition || e is AST.Subtraction || e is AST.Multiplication {
@@ -651,7 +651,7 @@ private:
    * make `this.n = n` read as a no-op (#2602). Such a method is refused, as a shadowing local is.
    */
   def shadowsField(): Boolean {
-    foreach a in Glue::list(method.args()) {
+    foreach a in method.argsList() {
       if intFields.contains(a.name()) { return true }
     }
     return false
@@ -728,10 +728,10 @@ private:
       case n is AST.IfExpression:
         val cl = cond(n.condition(), env)
         if cl == 0 { return null }
-        val t = exec(Glue::list(n.thenBlock().elements()), env, false)
+        val t = exec(n.thenBlock().elementsList(), env, false)
         if t == null { return null }
         var e: ProverEnv? = env
-        if n.elseBlock() != null { e = exec(Glue::list(n.elseBlock().elements()), env, false) }
+        if n.elseBlock() != null { e = exec(n.elseBlock().elementsList(), env, false) }
         if e == null { return null }
         val thenEnv = t as ProverEnv
         val elseEnv = e as ProverEnv
@@ -782,11 +782,11 @@ private:
     }
     if e is AST.UnqualifiedMethodCall {
       val c = e as AST.UnqualifiedMethodCall
-      return call(c.name(), Glue::list(c.args()), env)
+      return call(c.name(), c.argsList(), env)
     }
     if e is AST.MethodCall {
       val c = e as AST.MethodCall
-      if c.target() is AST.Id { return memberCall((c.target() as AST.Id).name(), c.name(), Glue::list(c.args()), env) }
+      if c.target() is AST.Id { return memberCall((c.target() as AST.Id).name(), c.name(), c.argsList(), env) }
     }
     val n = name(e)
     if n == null { return null }
@@ -813,17 +813,17 @@ private:
     val found = callees.get(callee)
     if found == null { return null }
     val m = found as AST.MethodDeclaration
-    val params = Glue::list(m.args())
+    val params = m.argsList()
     if params.size() != args.size() || !isInt(m.returnType()) { return null }
     foreach a in params {
       if !isInt(a.typeRef()) { return null }
     }
-    if m.`ensures`().isEmpty() || !readsNoField(m) { return null }
+    if m.ensuresList().isEmpty() || !readsNoField(m) { return null }
     val values = actuals(args, env)
     if values == null { return null }
     val names = new ArrayList[String]()
     foreach a in params { names.add(a.name()) }
-    return contracted(names, values as ArrayList[Int[]], Glue::list(m.`requires`()), Glue::list(m.`ensures`()))
+    return contracted(names, values as ArrayList[Int[]], m.requiresList(), m.ensuresList())
   }
 
   /**
@@ -833,7 +833,7 @@ private:
    */
   def memberCall(receiver: String, callee: String, args: java.util.List[AST.Expression], env: ProverEnv): Int[]? {
     var param: AST.Argument? = null
-    foreach a in Glue::list(method.args()) {
+    foreach a in method.argsList() {
       if param == null && a.name() == receiver { param = a }
     }
     if param == null { return null }

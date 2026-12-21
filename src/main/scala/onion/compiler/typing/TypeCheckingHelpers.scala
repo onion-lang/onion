@@ -1,6 +1,8 @@
 package onion.compiler.typing
 
 import onion.compiler.toolbox.OnionBoxingRules
+import scala.jdk.CollectionConverters.*
+
 import onion.compiler.{AST, ClassTable}
 import onion.compiler.TypedAST.*
 
@@ -16,12 +18,12 @@ private[typing] object TypeCheckingHelpers {
   /** A type descriptor as the source wrote it, for diagnostics (#3009, #3159). */
   def writtenForm(desc: AST.TypeDescriptor): String = desc match {
     case AST.PrimitiveType(kind) => kind.toString.capitalize
-    case AST.ParameterizedType(c, ps) => writtenForm(c) + ps.map(writtenForm).mkString("[", ", ", "]")
+    case AST.ParameterizedType(c, ps) => writtenForm(c) + ps.asScala.map(writtenForm).mkString("[", ", ", "]")
     case AST.ArrayType(c) => writtenForm(c) + "[]"
     case AST.NullableType(i) => writtenForm(i) + "?"
     case AST.FunctionType(List(p @ (_: AST.PrimitiveType | _: AST.ReferenceType)), r) =>
       writtenForm(p) + " -> " + writtenForm(r)
-    case AST.FunctionType(ps, r) => ps.map(writtenForm).mkString("(", ", ", ")") + " -> " + writtenForm(r)
+    case AST.FunctionType(ps, r) => ps.asScala.map(writtenForm).mkString("(", ", ", ")") + " -> " + writtenForm(r)
     case other => other.toString
   }
 

@@ -41,10 +41,10 @@ class ContractLogicParitySpec extends AnyFunSpec {
   }
 
   private def methodsOf(cls: AST.ClassDeclaration): Seq[AST.MethodDeclaration] =
-    (cls.defaultSection.toSeq ++ cls.sections).flatMap(_.members).collect { case m: AST.MethodDeclaration => m }
+    (Option(cls.defaultSectionOrNull).toSeq ++ cls.sectionsList.asScala).flatMap(_.membersList.asScala).collect { case m: AST.MethodDeclaration => m }
 
   private def intFieldsOf(cls: AST.ClassDeclaration): Set[String] =
-    (cls.defaultSection.toSeq ++ cls.sections).flatMap(_.members).collect {
+    (Option(cls.defaultSectionOrNull).toSeq ++ cls.sectionsList.asScala).flatMap(_.membersList.asScala).collect {
       case f: AST.FieldDeclaration if f.typeRef != null && f.typeRef.desc == AST.PrimitiveType(AST.KInt) => f.name
     }.toSet
 
@@ -56,15 +56,15 @@ class ContractLogicParitySpec extends AnyFunSpec {
     methods.foreach { m =>
       for (field <- intFields.toSeq.sorted; op <- Seq(">=", "<=", "==")) {
         def run(prover: OnionContracts): ProofResult =
-          prover.prove(m, field, op, intFields.asJava, cls.invariants.asJava, callees.asJava,
+          prover.prove(m, field, op, intFields.asJava, cls.invariantsList, callees.asJava,
             new java.util.HashMap[String, java.util.Map[String, ContractClauses]]())
         val inOnion = run(logic)
         val again = run(new OnionContracts())
         assert(inOnion == again, s"${cls.name}.${m.name}: history $field $op old($field)")
       }
-      if (m.ensures.nonEmpty) {
+      if (!m.ensuresList.isEmpty) {
         def run(prover: OnionContracts): ProofResult =
-          prover.proveEnsures(m, m.ensures.asJava, cls.invariants.asJava, intFields.asJava, callees.asJava,
+          prover.proveEnsures(m, m.ensuresList, cls.invariantsList, intFields.asJava, callees.asJava,
             new java.util.HashMap[String, java.util.Map[String, ContractClauses]](), new java.util.HashMap[String, String]())
         val inOnion = run(logic)
         val again = run(new OnionContracts())
@@ -121,7 +121,7 @@ class ContractLogicParitySpec extends AnyFunSpec {
              |  def f(k: Int): void $req { $body }
              |  def g(k: Int): Int $req ensures result >= k { return k + 1 }
              |}""".stripMargin
-        val cls = OnionParser.parse(src).toplevels.collectFirst { case c: AST.ClassDeclaration => c }.get
+        val cls = OnionParser.parse(src).toplevelsList.asScala.collectFirst { case c: AST.ClassDeclaration => c }.get
         compareClass(cls)
       }
     }

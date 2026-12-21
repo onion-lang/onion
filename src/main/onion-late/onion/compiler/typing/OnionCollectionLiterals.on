@@ -39,8 +39,8 @@ final class OnionCollectionLiterals {
   }
   static def typeSlot(t: TypedAST.Type?): TypedAST.Type = t as TypedAST.Type
   static def isEmptyCollectionLiteral(e: AST.Expression): Boolean {
-    if e is AST.ListLiteral { return (e as AST.ListLiteral).elements().isEmpty() }
-    if e is AST.MapLiteral { return (e as AST.MapLiteral).entries().isEmpty() }
+    if e is AST.ListLiteral { return (e as AST.ListLiteral).elementsList().isEmpty() }
+    if e is AST.MapLiteral { return (e as AST.MapLiteral).entriesList().isEmpty() }
     return false
   }
 

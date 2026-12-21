@@ -105,7 +105,7 @@ public:
     }
   }
   def classes(units: AST.CompilationUnit[]): AST.ClassDeclaration[] = ContractClasses::declarations(units)
-  def members(section: AST.AccessSection): List[AST.MemberDeclaration] = CollectionConverters::asJava(section.members())
+  def members(section: AST.AccessSection): List[AST.MemberDeclaration] = section.membersList()
   def supertypeName(t: AST.TypeNode): String = ContractClasses::supertypeName(t)
   def text(e: AST.Expression): String = ExpressionText::of(e)
   def reportBroken(file: String, node: AST.Node, items: Object[]): void =

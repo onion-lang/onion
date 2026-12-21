@@ -206,7 +206,7 @@ final class OnionTypeBodies {
       host.predefineRecordDefaults(node)
       host.recordContracts(definition, node)
       // A record's constructor runs no user code: its `invariant` is not checked when one is built.
-      if host.contractsAtRuntime() && node.invariants().nonEmpty() {
+      if host.contractsAtRuntime() && !node.invariantsList().isEmpty() {
         host.warnRecordInvariantNotEnforced(node)
       }
       foreach m: AST.MethodDeclaration in host.synthesizedMethods(node) { processMethodDeclaration(m) }

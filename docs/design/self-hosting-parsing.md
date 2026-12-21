@@ -26,13 +26,11 @@ Scala passes can share them. The two nodes with mutable parser annotations,
 `ClosureExpression` and `CurrentInstance`, keep those annotations out of
 structural equality.
 
-A node stores Java lists and sets. Optional components use null. The JavaCC
-grammar builds the lists directly and publishes read-only views. A field
-like `argsList()` returns the list a parser supplied. The compatibility
-method `args()` exposes it as a Scala list to passes that still use that API.
-The corresponding names for optional fields are `defaultSectionOrNull()`
-and `defaultSection()`. The `unapply` methods support existing Scala pattern
-matches.
+A node stores Java lists and sets. Both parsers build the lists directly.
+A field like `argsList()` returns the list supplied by the parser. Optional
+components use null, as in `defaultSectionOrNull()`. Imports, map entries,
+catch clauses and select branches use `AST.Pair`. Scala pattern matches
+read the stored components through `unapply`.
 
 Tree scans visit `Tree.components()` in constructor order. The record copy
 helpers are defined alongside the records so Onion can resolve their named

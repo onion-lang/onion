@@ -15,7 +15,7 @@ import {
  * `if p != null` and `if p is T` may narrow it.
  */
 final class AssignedVariableScanner {
-  static val empty: Names[String] = AST::toScalaSet(Collections::emptySet[String]())
+  static val empty: Names[String] = scala.jdk.javaapi.CollectionConverters::asScala(Collections::emptySet[String]()).toSet[String]()
 
   static def single(name: String): Names[String] = empty.incl(name)
 
@@ -44,8 +44,8 @@ final class AssignedVariableScanner {
 
   static def visitNode(n: AST.Node, memo: IdentityHashMap[AST.Node, Names[String]]): Names[String] {
     if n is AST.BlockExpression {
-      val parsed = (n as AST.BlockExpression).assignedNames()
-      if parsed != null { return parsed } // the parser's answer
+      val parsed = (n as AST.BlockExpression).assignedNamesSet()
+      if parsed != null { return scala.jdk.javaapi.CollectionConverters::asScala(parsed).toSet[String]() } // the parser's answer
     }
     val remember = memoizable(n)
     if remember {

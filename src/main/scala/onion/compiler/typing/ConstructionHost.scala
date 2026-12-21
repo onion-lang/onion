@@ -1,6 +1,8 @@
 package onion.compiler.typing
 
 import onion.compiler.toolbox.OnionBoxingRules
+import scala.jdk.CollectionConverters.*
+
 import onion.compiler.*
 import onion.compiler.TypedAST.*
 import onion.compiler.typing.session.TypingBodyContext
@@ -107,7 +109,7 @@ final class ConstructionHost(typing: Typing, bodyContext: TypingBodyContext, bod
   def isAbstract(modifier: Int): Boolean = Modifier.isAbstract(modifier)
   /** The arguments evaluated in the order they were written, each landing in its parameter's slot. */
   def evaluateInWrittenOrder(node: AST.NewObject, ctor: ConstructorDefinition, resolved: Array[Term], context: LocalContext): Array[Term] =
-    ArgumentHelpers.evaluateInWrittenOrder(node.args, ctor.argumentsWithDefaults.toSeq.map(_.name), resolved, context)
+    ArgumentHelpers.evaluateInWrittenOrder(node.argsList.asScala.toList, ctor.argumentsWithDefaults.toSeq.map(_.name), resolved, context)
   def argumentsWithDefaults(c: ConstructorRef): Array[MethodArgument] = c match {
     case cd: ConstructorDefinition => cd.argumentsWithDefaults
     case _ => null
@@ -126,7 +128,7 @@ final class ConstructionHost(typing: Typing, bodyContext: TypingBodyContext, bod
   def sameClass(left: ClassType, right: ClassType): Boolean = TypeRelations.sameClass(left, right)
   def applied(raw: ClassType, args: Array[Type]): ClassType = AppliedClassType(raw, args.toList)
   def hasUpperBound(tp: TypeParameter): Boolean = tp.upperBound.isDefined
-  def hasNamedArguments(node: AST.NewObject): Boolean = ArgumentHelpers.hasNamedArguments(node.args)
+  def hasNamedArguments(node: AST.NewObject): Boolean = ArgumentHelpers.hasNamedArguments(node.argsList.asScala.toList)
   def defaultsOmittableFrom(c: ConstructorRef): Int = c.asInstanceOf[ConstructorDefinition].defaultsOmittableFrom
   /** Every node typed with errors muted; null when any fails. */
   def typedTermsQuietly(nodes: Array[AST.Expression], context: LocalContext): Array[Term] =
@@ -145,7 +147,7 @@ final class ConstructionHost(typing: Typing, bodyContext: TypingBodyContext, bod
   def suppressedErrorCount: Long = typing.suppressedErrorCount
   /** The errors muted while typing kept arguments, reported again against their formals (#3178). */
   def reportErrorsMutedInKeptArguments(node: AST.NewObject, formals: Array[Type], context: LocalContext): Unit =
-    ArgumentHelpers.reportErrorsMutedInKeptArguments(typing, node.args, formals) { (arg, formal) => body.typed(arg, context, formal) }
+    ArgumentHelpers.reportErrorsMutedInKeptArguments(typing, node.argsList.asScala.toList, formals) { (arg, formal) => body.typed(arg, context, formal) }
   def ownViewRejects(expected: Type, actual: Type): Boolean = TypeRelations.ownViewRejects(bodyContext.table, expected, actual)
   def isSuperTypeByIdentity(left: Type, right: Type): Boolean = TypeRules.isSuperTypeByIdentity(left, right)
   def CANNOT_INSTANTIATE_PRIMITIVE_TYPE: SemanticError = SemanticError.CANNOT_INSTANTIATE_PRIMITIVE_TYPE

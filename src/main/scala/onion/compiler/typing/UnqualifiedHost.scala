@@ -66,25 +66,25 @@ final class UnqualifiedHost private[typing] (
   def reportAmbiguousMethod(node: AST.Node, first: Method, second: Method, name: String): Unit =
     calls.reportAmbiguousMethod(node, first, second, name)
   def reportErrorsMutedInKeptArguments(node: AST.UnqualifiedMethodCall, expectedArgs: Array[Type], context: LocalContext): Unit =
-    ArgumentHelpers.reportErrorsMutedInKeptArguments(calls.typing, node.args, expectedArgs) { (arg, formal) =>
+    ArgumentHelpers.reportErrorsMutedInKeptArguments(calls.typing, node.argsList.asScala.toList, expectedArgs) { (arg, formal) =>
       calls.typed(arg, context, formal)
     }
 
   // The call's arguments
-  def args(node: AST.UnqualifiedMethodCall): Array[AST.Expression] = node.args.toArray
-  def hasNamedArguments(node: AST.UnqualifiedMethodCall): Boolean = ArgumentHelpers.hasNamedArguments(node.args)
-  def hasTypeArguments(node: AST.UnqualifiedMethodCall): Boolean = node.typeArgs.nonEmpty
+  def args(node: AST.UnqualifiedMethodCall): Array[AST.Expression] = node.argsList.asScala.toArray
+  def hasNamedArguments(node: AST.UnqualifiedMethodCall): Boolean = ArgumentHelpers.hasNamedArguments(node.argsList.asScala.toList)
+  def hasTypeArguments(node: AST.UnqualifiedMethodCall): Boolean = node.typeArgsList.size() > 0
   /** The indices of the closures with untyped parameters, or `null` when there are none. */
   def untypedClosureIndices(node: AST.UnqualifiedMethodCall): AnyRef = {
-    val indices = ArgumentHelpers.untypedClosureIndicesOf(node.args)
+    val indices = ArgumentHelpers.untypedClosureIndicesOf(node.argsList.asScala.toList)
     if (indices.isEmpty) null else indices
   }
   def closureIndices(node: AST.UnqualifiedMethodCall): AnyRef =
-    node.args.zipWithIndex.collect { case (expr, i) if expr.isInstanceOf[AST.ClosureExpression] => i }.toSet
-  def hasClosureArgument(node: AST.UnqualifiedMethodCall): Boolean = node.args.exists(_.isInstanceOf[AST.ClosureExpression])
-  def hasMalleableArgs(node: AST.UnqualifiedMethodCall): Boolean = calls.hasMalleableArgs(node.args)
+    node.argsList.asScala.toList.zipWithIndex.collect { case (expr, i) if expr.isInstanceOf[AST.ClosureExpression] => i }.toSet
+  def hasClosureArgument(node: AST.UnqualifiedMethodCall): Boolean = node.argsList.asScala.exists(_.isInstanceOf[AST.ClosureExpression])
+  def hasMalleableArgs(node: AST.UnqualifiedMethodCall): Boolean = calls.hasMalleableArgs(node.argsList.asScala.toList)
   def typedTerms(node: AST.UnqualifiedMethodCall, context: LocalContext): Array[Term] =
-    calls.typedTerms(node.args.toArray, context)
+    calls.typedTerms(node.argsList.asScala.toArray, context)
   def typed(node: AST.Expression, context: LocalContext): Term = calls.typed(node, context).orNull
   def suppressedErrorCount: Long = calls.typing.suppressedErrorCount
   def suppressed(body: java.util.function.Supplier[Array[Term]]): Array[Term] =
@@ -100,12 +100,12 @@ final class UnqualifiedHost private[typing] (
     calls.existsMethodMatching(target, name,
       if (kind == 1) calls.isInstanceMethod else if (kind == 2) calls.isStaticMethod else (_: Method) => true)
   def resolveArgsAfterFailure(target: ClassType, node: AST.UnqualifiedMethodCall, context: LocalContext, onlyStatic: Boolean): Array[Term] =
-    calls.resolveArgsAfterFailure(target, node.name, node.args, context, staticOnly(onlyStatic)).orNull
+    calls.resolveArgsAfterFailure(target, node.name, node.argsList.asScala.toList, context, staticOnly(onlyStatic)).orNull
   def retypeForExpected(target: ClassType, node: AST.UnqualifiedMethodCall, params: Array[Term], context: LocalContext, onlyStatic: Boolean): Array[Term] =
-    calls.retypeArgumentsForExpected(target, node.name, node.args, params, context, staticOnly(onlyStatic)).orNull
+    calls.retypeArgumentsForExpected(target, node.name, node.argsList.asScala.toList, params, context, staticOnly(onlyStatic)).orNull
   def retypeForOverloads(target: ClassType, node: AST.UnqualifiedMethodCall, params: Array[Term], context: LocalContext,
                          resolves: BiPredicate[Array[Term], Method]): Array[Term] =
-    calls.retypeArgumentsForOverloads(target, node.name, node.args, params, context, _ => true, null,
+    calls.retypeArgumentsForOverloads(target, node.name, node.argsList.asScala.toList, params, context, _ => true, null,
       (ps, c) => resolves.test(ps, c)).orNull
   def selfClassSubstitution(method: Method): AnyRef =
     TypeSubstitution.hierarchySubstitution(bodyContext.definition, method.affiliation, selfReceiver = true)
@@ -114,9 +114,9 @@ final class UnqualifiedHost private[typing] (
   /** `buildResolvedCall`, the arguments prepared as a positional call prepares them. */
   def buildCall(node: AST.UnqualifiedMethodCall, method: Method, params: Array[Term], classSubst: AnyRef, expected: Type,
                 context: LocalContext, reportMuted: Boolean, make: JFunction[Array[Term], Term]): Term =
-    calls.buildResolvedCall(node, method, params, node.typeArgs,
+    calls.buildResolvedCall(node, method, params, node.typeArgsList.asScala.toList,
       classSubst.asInstanceOf[scala.collection.immutable.Map[String, Type]], expected, context)(
-      expectedArgs => calls.prepareCallParams(node, node.args, method, params, expectedArgs).map { finalParams =>
+      expectedArgs => calls.prepareCallParams(node, node.argsList.asScala.toList, method, params, expectedArgs).map { finalParams =>
         if (reportMuted) reportErrorsMutedInKeptArguments(node, expectedArgs, context)
         finalParams
       },
@@ -126,16 +126,16 @@ final class UnqualifiedHost private[typing] (
   /** `buildResolvedCall` for named arguments, evaluated in the order they are written. */
   def buildNamedCall(node: AST.UnqualifiedMethodCall, method: Method, params: Array[Term], classSubst: AnyRef, expected: Type,
                      context: LocalContext, make: JFunction[Array[Term], Term]): Term =
-    calls.buildResolvedCall(node, method, params, node.typeArgs,
+    calls.buildResolvedCall(node, method, params, node.typeArgsList.asScala.toList,
       classSubst.asInstanceOf[scala.collection.immutable.Map[String, Type]], expected, context)(
       expectedArgs => calls.processParamsWithExpected(node, params, expectedArgs, method)
-        .map(ArgumentHelpers.evaluateInWrittenOrder(node.args, method.argumentsWithDefaults.toSeq.map(_.name), _, context)),
+        .map(ArgumentHelpers.evaluateInWrittenOrder(node.argsList.asScala.toList, method.argumentsWithDefaults.toSeq.map(_.name), _, context)),
       finalParams => make.apply(finalParams)
     ).orNull
 
   def tryRecordCopy(node: AST.UnqualifiedMethodCall, context: LocalContext, receiver: Term, target: ClassType,
                     make: BiFunction[Method, Array[Term], Term]): Array[Object] =
-    nested(calls.tryRecordCopy(node, node.name, node.args, node.typeArgs, context, receiver, target) {
+    nested(calls.tryRecordCopy(node, node.name, node.argsList.asScala.toList, node.typeArgsList.asScala.toList, context, receiver, target) {
       (_, method, finalParams) => make.apply(method, finalParams)
     })
 
@@ -154,13 +154,13 @@ final class UnqualifiedHost private[typing] (
   def instanceCallWithClosures(node: AST.UnqualifiedMethodCall, name: String, withTypeArgs: Boolean, receiver: Term,
                                target: ObjectType, context: LocalContext, expected: Type, indices: AnyRef): Term =
     fallback.typeCallWithBidirectionalInferenceCore(
-      node, name, node.args, if (withTypeArgs) node.typeArgs else Nil, receiver, target, context, expected,
+      node, name, node.argsList.asScala.toList, if (withTypeArgs) node.typeArgsList.asScala.toList else Nil, receiver, target, context, expected,
       indices.asInstanceOf[Set[Int]]
     ).orNull
   def staticCallWithClosures(node: AST.UnqualifiedMethodCall, target: ClassType, context: LocalContext, expected: Type,
                              indices: AnyRef, typedArgs: Array[Term]): Term =
     staticCalls.typeStaticCallWithBidirectionalInferenceCore(
-      node, node.name, node.args, node.typeArgs, target, context, expected, indices, typedArgs
+      node, node.name, node.argsList, node.typeArgsList, target, context, expected, indices, typedArgs
     )
 
   // Locals holding a function value
@@ -214,7 +214,7 @@ final class UnqualifiedHost private[typing] (
   /** `null` on an error already reported; else `[kind, a, b]`: `"none"`, `"ambiguous"` (a, b) or `"selected"` (a). */
   def selectNamedArgumentMethod(candidates: JTreeSet[Method], node: AST.UnqualifiedMethodCall, context: LocalContext,
                                 pretyped: java.util.IdentityHashMap[AST.Expression, Term]): Array[Object] =
-    overloadSupport.selectNamedArgumentMethod(candidates, node.args, context,
+    overloadSupport.selectNamedArgumentMethod(candidates, node.argsList.asScala.toList, context,
       m => TypeSubstitution.hierarchySubstitution(bodyContext.definition, m.affiliation, selfReceiver = true), pretyped) match {
       case None => null
       case Some(CandidateSelection.NoMatch) => Array[Object]("none", null, null)
@@ -222,10 +222,10 @@ final class UnqualifiedHost private[typing] (
       case Some(CandidateSelection.Selected(method)) => Array[Object]("selected", method, null)
     }
   def unknownNamedArgument(candidates: JTreeSet[Method], node: AST.UnqualifiedMethodCall): AST.NamedArgument =
-    ArgumentHelpers.findUnknownNamedArg(candidates.asScala, node.args).orNull
+    ArgumentHelpers.findUnknownNamedArg(candidates.asScala, node.argsList.asScala.toList).orNull
   def parameterNameCandidates(candidates: JTreeSet[Method]): AnyRef =
     ArgumentHelpers.parameterNameCandidates(candidates.asScala)
   def processNamedArguments(node: AST.UnqualifiedMethodCall, method: Method, context: LocalContext,
                             pretyped: java.util.IdentityHashMap[AST.Expression, Term]): Array[Term] =
-    calls.processNamedArguments(node, node.args, method, context, pretyped).orNull
+    calls.processNamedArguments(node, node.argsList.asScala.toList, method, context, pretyped).orNull
 }

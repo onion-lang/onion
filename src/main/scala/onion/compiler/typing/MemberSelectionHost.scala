@@ -75,7 +75,7 @@ final class MemberSelectionHost(
 
   // `?.` typing.
   def typed(node: AST.Expression, context: LocalContext): Term = calls.typed(node, context).orNull
-  def typedArguments(node: AST.SafeMethodCall, context: LocalContext): Array[Term] = calls.typedTerms(node.args.toArray, context)
+  def typedArguments(node: AST.SafeMethodCall, context: LocalContext): Array[Term] = calls.typedTerms(node.argsList.asScala.toArray, context)
   def normalizeSafeMemberSelectionTarget(node: AST.SafeMemberSelection, target: Term): ResolvedMemberSelectionTarget =
     calls.normalizeSafeMemberSelectionTarget(node, target).orNull
   def normalizeSafeMethodCallTarget(node: AST.SafeMethodCall, target: Term): ResolvedMethodTarget =
@@ -92,10 +92,10 @@ final class MemberSelectionHost(
     new SafeFieldAccess(location, target, new FieldDefinition(location, 0, null, "length", BasicType.INT))
   def safeCall(location: Location, target: Term, method: Method, params: Array[Term]): Term = new SafeCall(location, target, method, params)
 
-  def hasNamedArguments(node: AST.SafeMethodCall): Boolean = ArgumentHelpers.hasNamedArguments(node.args)
-  def hasUntypedLambdas(node: AST.SafeMethodCall): Boolean = ArgumentHelpers.untypedClosureIndicesOf(node.args).nonEmpty
-  def argumentCount(node: AST.SafeMethodCall): Int = node.args.length
-  def plainCall(node: AST.SafeMethodCall): AST.MethodCall = AST.MethodCall(node.location, node.target, node.name, AST.items(node.args), AST.items(node.typeArgs))
+  def hasNamedArguments(node: AST.SafeMethodCall): Boolean = ArgumentHelpers.hasNamedArguments(node.argsList.asScala.toList)
+  def hasUntypedLambdas(node: AST.SafeMethodCall): Boolean = ArgumentHelpers.untypedClosureIndicesOf(node.argsList.asScala.toList).nonEmpty
+  def argumentCount(node: AST.SafeMethodCall): Int = node.argsList.size()
+  def plainCall(node: AST.SafeMethodCall): AST.MethodCall = AST.MethodCall(node.location, node.target, node.name, node.argsList, node.typeArgsList)
   def castTerm(location: Location, target: Term, tp: Type): Term = new AsInstanceOf(location, target, tp)
   def typeMethodCallOnObject(node: AST.MethodCall, target: Term, targetType: ObjectType, context: LocalContext, expected: Type): Term =
     calls.typeMethodCallOnObject(node, target, targetType, null, context, expected).orNull
@@ -108,7 +108,7 @@ final class MemberSelectionHost(
   }
 
   def tryRecordCopy(node: AST.SafeMethodCall, target: Term, targetType: ObjectType, context: LocalContext): Array[Term] =
-    calls.tryRecordCopy(node, node.name, node.args, node.typeArgs, context, target, targetType) {
+    calls.tryRecordCopy(node, node.name, node.argsList.asScala.toList, node.typeArgsList.asScala.toList, context, target, targetType) {
       (receiver, method, finalParams) => new SafeCall(node.location, receiver, method, finalParams)
     }.map(r => Array(r.orNull)).orNull
   def findMethods(targetType: ObjectType, name: String, params: Array[Term]): Array[Method] =
@@ -126,8 +126,8 @@ final class MemberSelectionHost(
   def buildSafeCall(node: AST.SafeMethodCall, target: Term, targetType: ObjectType, method: Method, params: Array[Term],
                     context: LocalContext, expected: Type): Term = {
     val classSubst = TypeSubstitution.hierarchySubstitution(targetType, method.affiliation)
-    calls.buildResolvedCall(node, method, params, node.typeArgs, classSubst, expected, context)(
-      expectedArgs => calls.prepareCallParams(node, node.args, method, params, expectedArgs),
+    calls.buildResolvedCall(node, method, params, node.typeArgsList.asScala.toList, classSubst, expected, context)(
+      expectedArgs => calls.prepareCallParams(node, node.argsList.asScala.toList, method, params, expectedArgs),
       finalParams => new SafeCall(node.location, target, method, finalParams)
     ).orNull
   }
@@ -144,7 +144,7 @@ final class MemberSelectionHost(
   /** The overload named arguments choose: null when that fails (reported), else a selection. */
   def selectNamedArgumentMethod(node: AST.SafeMethodCall, candidates: JTreeSet[Method], targetType: ObjectType, context: LocalContext,
                                 pretyped: java.util.IdentityHashMap[AST.Expression, Term]): AnyRef =
-    overloadSupport.selectNamedArgumentMethod(candidates, node.args, context,
+    overloadSupport.selectNamedArgumentMethod(candidates, node.argsList.asScala.toList, context,
       m => TypeSubstitution.hierarchySubstitution(targetType, m.affiliation), pretyped).orNull
   def selectedMethod(selection: AnyRef): Method = selection match {
     case CandidateSelection.Selected(m: Method) => m
@@ -157,7 +157,7 @@ final class MemberSelectionHost(
   }
   /** No overload takes the named arguments: an unknown name is E0089, else no method fits. */
   def reportNoNamedMatch(node: AST.SafeMethodCall, candidates: JTreeSet[Method], targetType: ObjectType): Unit =
-    ArgumentHelpers.findUnknownNamedArg(candidates.asScala, node.args) match {
+    ArgumentHelpers.findUnknownNamedArg(candidates.asScala, node.argsList.asScala.toList) match {
       case Some(named) =>
         bodyContext.report(UNKNOWN_PARAMETER_NAME, named, named.name, ArgumentHelpers.parameterNameCandidates(candidates.asScala))
       case None => calls.reportMethodNotFound(node, targetType, node.name, Array[Type]())
@@ -170,10 +170,10 @@ final class MemberSelectionHost(
   def buildNamedSafeCall(node: AST.SafeMethodCall, target: Term, targetType: ObjectType, method: Method, context: LocalContext,
                          expected: Type, pretyped: java.util.IdentityHashMap[AST.Expression, Term]): Term = {
     val classSubst = TypeSubstitution.hierarchySubstitution(targetType, method.affiliation)
-    calls.processNamedArguments(node, node.args, method, context, pretyped).flatMap { params =>
-      calls.buildResolvedCall(node, method, params, node.typeArgs, classSubst, expected, context)(
+    calls.processNamedArguments(node, node.argsList.asScala.toList, method, context, pretyped).flatMap { params =>
+      calls.buildResolvedCall(node, method, params, node.typeArgsList.asScala.toList, classSubst, expected, context)(
         expectedArgs => calls.processParamsWithExpected(node, params, expectedArgs, method)
-          .map(ArgumentHelpers.evaluateInWrittenOrder(node.args, method.argumentsWithDefaults.toSeq.map(_.name), _, context)),
+          .map(ArgumentHelpers.evaluateInWrittenOrder(node.argsList.asScala.toList, method.argumentsWithDefaults.toSeq.map(_.name), _, context)),
         finalParams => new SafeCall(node.location, target, method, finalParams)
       )
     }.orNull

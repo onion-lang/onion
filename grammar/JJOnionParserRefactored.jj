@@ -19,13 +19,9 @@ import onion.compiler.AST;
 import onion.compiler.Location;
 import onion.compiler.Parser;
 import onion.compiler.toolbox.*;
-import scala.Tuple2;
-import scala.collection.immutable.*;
-import scala.collection.mutable.ArrayBuffer;
-import scala.collection.mutable.Buffer;
-import scala.Option;
-import scala.Option$;
-import static onion.compiler.AST.append;
+import java.util.List;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Stack;
 
 @SuppressWarnings("unchecked")
@@ -51,22 +47,16 @@ public class JJOnionParserRefactored implements Parser {
     return t != null && t.image.equals(s);
   }
 
-  private <T> Option<T> option(T value) {
-    return ASTBuilderAdapter.option(value);
+  private static <A> void append(List<A> target, A value) {
+    target.add(value);
   }
 
-  /*
-   * workaround for Scala types being used from Java
-   */
-  private static <A> List<A> toList(Buffer<A> buffer) {
-    return ASTBuilderAdapter.toList((ArrayBuffer<A>)buffer);
+  private static <A> List<A> toList(List<A> buffer) {
+    return Collections.unmodifiableList(buffer);
   }
 
-  /*
-   * workaround for Scala types being used from Java
-   */
-  private static <A> List<A> asList(A element) {
-    return ASTBuilderAdapter.asList(element);
+  private static <A> List<A> asList(A value) {
+    return Collections.singletonList(value);
   }
 
   /*
@@ -144,8 +134,8 @@ public class JJOnionParserRefactored implements Parser {
 
   // String interpolation helper
   private AST.Expression parseStringInterpolation(Location loc, String s) {
-    ArrayBuffer<String> parts = new ArrayBuffer<String>();
-    ArrayBuffer<AST.Expression> expressions = new ArrayBuffer<AST.Expression>();
+    ArrayList<String> parts = new ArrayList<String>();
+    ArrayList<AST.Expression> expressions = new ArrayList<AST.Expression>();
     
     int pos = 0;
     int start = 0;
@@ -427,7 +417,7 @@ AST.CompilationUnit unit() :{
   AST.ModuleDeclaration module = null; 
   AST.ImportClause imports = null;
   AST.Toplevel top = null;  
-  ArrayBuffer<AST.Toplevel> tops = new ArrayBuffer<AST.Toplevel>();
+  ArrayList<AST.Toplevel> tops = new ArrayList<AST.Toplevel>();
 }{
   [module=module_decl()]
   [imports=import_decl()]
@@ -450,7 +440,7 @@ AST.ImportClause import_decl() :{
   Token t = null, n;
   StringBuffer sb;
   String s = null;
-  ArrayBuffer<Tuple2<String, String>> imports = new ArrayBuffer<Tuple2<String, String>>();
+  ArrayList<AST.Pair<String, String>> imports = new ArrayList<AST.Pair<String, String>>();
 }{
   t="import" "{"
     ( {sb = new StringBuffer();enterSection();}
@@ -460,9 +450,9 @@ AST.ImportClause import_decl() :{
            s = n.image; sb.append(s);
          }
         )
-      ){ append(imports, new Tuple2<String, String>(s, new String(sb))); }
+      ){ append(imports, new AST.Pair<String, String>(s, new String(sb))); }
     )*
-  "}"{ return builder.createImportClause(p(t), toList(imports)); }
+  "}"{ return builder.createImportClause(p(t), toList(imports), Collections.emptyList()); }
 }
 
 AST.ClassDeclaration class_decl(int mset) : {
@@ -470,13 +460,13 @@ AST.ClassDeclaration class_decl(int mset) : {
   AST.TypeNode ty1 = null, ty2 = null;
   AST.AccessSection sec1 = null;
   AST.AccessSection sec2 = null;
-  Option<AST.AccessSection> sec3 = null;
-  ArrayBuffer<AST.TypeNode> ty2s = new ArrayBuffer<AST.TypeNode>();
-  ArrayBuffer<AST.AccessSection> sec2s = new ArrayBuffer<AST.AccessSection>();
+  AST.AccessSection sec3 = null;
+  ArrayList<AST.TypeNode> ty2s = new ArrayList<AST.TypeNode>();
+  ArrayList<AST.AccessSection> sec2s = new ArrayList<AST.AccessSection>();
 }{
   t1="class" t2=<ID> [":" ty1=class_type()]
   [<K_CONFORMS> ty2=class_type() {append(ty2s, ty2);} ("," ty2=class_type() {append(ty2s, ty2);})*] "{"
-    [sec1=default_section()] { sec3 = option(sec1); }
+    [sec1=default_section()] { sec3 = sec1; }
     (sec2=access_section() {append(sec2s, sec2);})*
   "}" {
     return builder.createClassDeclaration(
@@ -496,7 +486,7 @@ AST.RecordDeclaration record_decl(int mset) : {
 
 AST.MethodDeclaration method_decl(int mset) : {
   Token t;
-  List<AST.Argument> args = (List<AST.Argument>)AST.NIL();
+  List<AST.Argument> args = Collections.emptyList();
   AST.TypeNode ty = null;
   AST.BlockExpression b = null;
   AST.Expression e = null;

@@ -136,8 +136,8 @@ final class OnionHeaderPass {
       // Two `instance`s of one (trait, type) in a package lower to one class name. Say so
       // (E0097, as across modules) only when both are lowered instances; a real class is
       // E0008 (#2777).
-      if declaration.loweredInstance().isDefined() && host.isLoweredInstanceName(name) {
-        val traitType = declaration.loweredInstance().get() as AST.TypeNode
+      if (declaration.loweredInstanceOrNull() != null) && host.isLoweredInstanceName(name) {
+        val traitType = declaration.loweredInstanceOrNull() as AST.TypeNode
         host.report(host.DUPLICATE_TRAIT_INSTANCE(), declaration, items1(traitType.desc().toString()))
         return
       }
@@ -151,7 +151,7 @@ final class OnionHeaderPass {
       }
       return
     }
-    if declaration.loweredInstance().isDefined() { host.addLoweredInstanceName(name) }
+    if (declaration.loweredInstanceOrNull() != null) { host.addLoweredInstanceName(name) }
     host.recordDeclaringFile(name)
     host.register(declaration, node, imports)
   }
@@ -175,7 +175,7 @@ final class OnionHeaderPass {
       val text = new StringBuilder(descName(applied.component()))
       text.append("_")
       var first = true
-      foreach param in scala.jdk.javaapi.CollectionConverters::asJava(applied.params()) {
+      foreach param in applied.paramsList() {
         if !first { text.append("_") }
         first = false
         text.append(descName(param))
@@ -348,13 +348,13 @@ final class HeaderPassAccess {
     for var i: Int = 0; i < xs.size(); i++ { out[i] = xs.get(i) }
     return out
   }
-  static def pairs(xs: scala.collection.immutable.List[scala.Tuple2[String, String]]): String[] {
+  static def pairs(xs: java.util.List[AST.Pair[String, String]]): String[] {
     val out = new ArrayList[String]()
     val it = xs.iterator()
     while it.hasNext() {
-      val pair = it.next() as scala.Tuple2[Object, Object]
-      out.add(pair._1() as String)
-      out.add(pair._2() as String)
+      val pair = it.next()
+      out.add(pair.first())
+      out.add(pair.second())
     }
     return strings(out)
   }
@@ -384,7 +384,7 @@ public:
   def setStaticImports(list: StaticImportList): void { unitContext.`staticImports_$eq`(list) }
 
   def toplevels(): AST.Toplevel[] {
-    val xs = unit().toplevels()
+    val xs = unit().toplevelsList()
     val out = new AST.Toplevel[xs.size()]
     var i = 0
     val it = xs.iterator()
@@ -395,13 +395,13 @@ public:
   def importPairs(): String[] {
     val imports: AST.ImportClause? = unit().imports()
     if imports == null { return new String[0] }
-    return pairs(imports.mapping())
+    return pairs(imports.mappingList())
   }
   /** The unit's static imports, likewise. */
   def staticImportPairs(): String[] {
     val imports: AST.ImportClause? = unit().imports()
     if imports == null { return new String[0] }
-    return pairs(imports.staticImports())
+    return pairs(imports.staticImportsList())
   }
   def defaultStaticImports(): String[] {
     val out = new ArrayList[String]()

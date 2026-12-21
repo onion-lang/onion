@@ -122,8 +122,8 @@ public:
   static def side(e: AST.Expression): HistorySide? {
     if e is AST.UnqualifiedMethodCall {
       val call = e as AST.UnqualifiedMethodCall
-      if call.name() == "old" && call.args().size() == 1 {
-        val f = fieldName(call.args().head())
+      if call.name() == "old" && call.argsList().size() == 1 {
+        val f = fieldName(call.argsList().get(0))
         if f == null { return null }
         return new HistorySide(true, f as String, false, 0)
       }
@@ -786,9 +786,9 @@ final class OnionContractPasses {
 
   static def membersOf(host: ContractPassHost, c: AST.ClassDeclaration): ArrayList[AST.MemberDeclaration] {
     val out = new ArrayList[AST.MemberDeclaration]()
-    val first: Object? = Glue::orNull(c.defaultSection())
+    val first: Object? = c.defaultSectionOrNull()
     if first != null { out.addAll(host.members(first as AST.AccessSection)) }
-    foreach section in Glue::list(c.sections()) { out.addAll(host.members(section)) }
+    foreach section in c.sectionsList() { out.addAll(host.members(section)) }
     return out
   }
 
@@ -801,7 +801,7 @@ final class OnionContractPasses {
   static def isStatic(m: AST.MethodDeclaration): Boolean = (m.modifiers() & AST::M_STATIC()) != 0
 
   static def trusted(m: AST.MethodDeclaration): Boolean {
-    foreach a in Glue::list(m.annotations()) {
+    foreach a in m.annotationsList() {
       if a.name() == "Trusted" { return true }
     }
     return false
@@ -850,7 +850,7 @@ final class OnionContractPasses {
 
   static def invariants(chain: ArrayList[AST.ClassDeclaration]): ArrayList[AST.Expression] {
     val out = new ArrayList[AST.Expression]()
-    foreach c in chain { out.addAll(Glue::list(c.invariants())) }
+    foreach c in chain { out.addAll(c.invariantsList()) }
     return out
   }
 
@@ -1020,8 +1020,8 @@ public:
       val callees = callees(host, chain)
       val none = new ArrayList[AST.Expression]()
       foreach m in methodsOf(host, cls) {
-        if m.block() != null && !m.ensures().isEmpty() && !trusted(m) {
-          val ensures = new ArrayList[AST.Expression](Glue::list(m.ensures()))
+        if m.block() != null && !m.ensuresList().isEmpty() && !trusted(m) {
+          val ensures = new ArrayList[AST.Expression](m.ensuresList())
           val answer = host.proveEnsures(m, ensures, invariants, fields, callees, new String[0])
           if answer.kind() == ProofKind::Proved {
             // A proof may lean on a class invariant only once something checks it (#2602, #2672).
@@ -1071,8 +1071,8 @@ public:
             // Every ancestor it overrides that promises something: a clause-less override between does not end it.
             var said: String? = null
             foreach p in ancestors {
-              if said == null && !isStatic(p) && p.name() == sub.name() && p.args().size() == sub.args().size() &&
-                  (!p.requires().isEmpty() || !p.ensures().isEmpty()) {
+              if said == null && !isStatic(p) && p.name() == sub.name() && p.argsList().size() == sub.argsList().size() &&
+                  (!p.requiresList().isEmpty() || !p.ensuresList().isEmpty()) {
                 said = checkOverride(host, p, sub, invariants, fields, callees)
               }
             }
@@ -1087,8 +1087,8 @@ public:
                     invariants: ArrayList[AST.Expression], fields: ArrayList[String],
                     callees: ArrayList[AST.MethodDeclaration]): String? {
     // The base's clauses name its own parameters: read them as the override's, by position.
-    val supArgs = Glue::list(sup.args())
-    val subArgs = Glue::list(sub.args())
+    val supArgs = sup.argsList()
+    val subArgs = sub.argsList()
     val aliases = new ArrayList[String]()
     val subNames = new HashSet[String]()
     foreach a in subArgs { subNames.add(a.name()) }

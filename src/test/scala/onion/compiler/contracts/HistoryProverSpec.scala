@@ -18,9 +18,9 @@ class HistoryProverSpec extends AnyFunSpec {
          |public:
          |  def f($params): void $requires { $body }
          |}""".stripMargin
-    val cls = OnionParser.parse(src).toplevels.collectFirst { case c: AST.ClassDeclaration => c }.get
-    val m = (cls.defaultSection.toSeq ++ cls.sections).flatMap(_.members).collectFirst { case m: AST.MethodDeclaration => m }.get
-    new OnionContracts().prove(m, "n", op, Set("n").asJava, cls.invariants.asJava,
+    val cls = OnionParser.parse(src).toplevelsList.asScala.collectFirst { case c: AST.ClassDeclaration => c }.get
+    val m = (Option(cls.defaultSectionOrNull).toSeq ++ cls.sectionsList.asScala).flatMap(_.membersList.asScala).collectFirst { case m: AST.MethodDeclaration => m }.get
+    new OnionContracts().prove(m, "n", op, Set("n").asJava, cls.invariantsList,
       new java.util.HashMap[String, AST.MethodDeclaration](), external)
   }
 
@@ -49,9 +49,9 @@ class HistoryProverSpec extends AnyFunSpec {
         |  var n: Int
         |  def f(k: Int): Int ensures result == 2 { if k > 0 { return 1 } else { return 2 } }
         |}""".stripMargin
-    val cls = OnionParser.parse(src).toplevels.collectFirst { case c: AST.ClassDeclaration => c }.get
-    val m = (cls.defaultSection.toSeq ++ cls.sections).flatMap(_.members).collectFirst { case m: AST.MethodDeclaration => m }.get
-    assert(new OnionContracts().proveEnsures(m, m.ensures.asJava, List.empty[AST.Expression].asJava, Set("n").asJava,
+    val cls = OnionParser.parse(src).toplevelsList.asScala.collectFirst { case c: AST.ClassDeclaration => c }.get
+    val m = (Option(cls.defaultSectionOrNull).toSeq ++ cls.sectionsList.asScala).flatMap(_.membersList.asScala).collectFirst { case m: AST.MethodDeclaration => m }.get
+    assert(new OnionContracts().proveEnsures(m, m.ensuresList, List.empty[AST.Expression].asJava, Set("n").asJava,
       new java.util.HashMap[String, AST.MethodDeclaration](), external, new java.util.HashMap[String, String]()).kind != ProofKind.Proved)
   }
 
@@ -109,10 +109,10 @@ class HistoryProverSpec extends AnyFunSpec {
          |$helper
          |  def f(k: Int): void $fRequires { $body }
          |}""".stripMargin
-    val cls = OnionParser.parse(src).toplevels.collectFirst { case c: AST.ClassDeclaration => c }.get
-    val methods = (cls.defaultSection.toSeq ++ cls.sections).flatMap(_.members).collect { case m: AST.MethodDeclaration => m }
+    val cls = OnionParser.parse(src).toplevelsList.asScala.collectFirst { case c: AST.ClassDeclaration => c }.get
+    val methods = (Option(cls.defaultSectionOrNull).toSeq ++ cls.sectionsList.asScala).flatMap(_.membersList.asScala).collect { case m: AST.MethodDeclaration => m }
     new OnionContracts().prove(methods.find(_.name == "f").get, "n", ">=", Set("n").asJava,
-      cls.invariants.asJava, methods.map(m => m.name -> m).toMap.asJava, external)
+      cls.invariantsList, methods.map(m => m.name -> m).toMap.asJava, external)
   }
 
   it("uses a pure callee's contract: n = n + step(k) is proved once k satisfies step's requires") {

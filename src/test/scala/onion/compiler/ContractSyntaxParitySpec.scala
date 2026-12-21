@@ -36,9 +36,9 @@ class ContractSyntaxParitySpec extends AnyFunSpec {
   private case class Clauses(name: String, invariants: Int, histories: Int)
 
   private def clausesOf(node: Any): List[Clauses] = node match {
-    case c: AST.ClassDeclaration     => Clauses(c.name, c.invariants.size, c.histories.size) :: Nil
-    case r: AST.RecordDeclaration    => Clauses(r.name, r.invariants.size, r.histories.size) :: Nil
-    case i: AST.InterfaceDeclaration => Clauses(i.name, i.invariants.size, i.histories.size) :: Nil
+    case c: AST.ClassDeclaration     => Clauses(c.name, c.invariantsList.size, c.historiesList.size) :: Nil
+    case r: AST.RecordDeclaration    => Clauses(r.name, r.invariantsList.size, r.historiesList.size) :: Nil
+    case i: AST.InterfaceDeclaration => Clauses(i.name, i.invariantsList.size, i.historiesList.size) :: Nil
     case n: AST.Tree => n.components().toList.flatMap(clausesOf)
     case xs: java.lang.Iterable[?] => xs.asScala.toList.flatMap(clausesOf)
     case p: Product => p.productIterator.toList.flatMap(clausesOf)
@@ -66,8 +66,8 @@ class ContractSyntaxParitySpec extends AnyFunSpec {
           |  def f(x: Int): Int requires x > 0 ensures result > x { return x + 1 }
           |}""".stripMargin)
       val f = ms.find(_.name == "f").get
-      assert(f.requires.size == 1)
-      assert(f.ensures.size == 1)
+      assert(f.requiresList.size == 1)
+      assert(f.ensuresList.size == 1)
     }
 
     it("reads one clause per line, with the body brace on its own line") {
@@ -83,8 +83,8 @@ class ContractSyntaxParitySpec extends AnyFunSpec {
           |  }
           |}""".stripMargin)
       val f = ms.find(_.name == "f").get
-      assert(f.requires.size == 2)
-      assert(f.ensures.size == 1)
+      assert(f.requiresList.size == 2)
+      assert(f.ensuresList.size == 1)
       assert(f.block != null)
     }
 
@@ -97,7 +97,7 @@ class ContractSyntaxParitySpec extends AnyFunSpec {
           |    = x + 1
           |}""".stripMargin)
       val f = ms.find(_.name == "f").get
-      assert(f.requires.size == 1)
+      assert(f.requiresList.size == 1)
       assert(f.block != null)
     }
 
@@ -110,8 +110,8 @@ class ContractSyntaxParitySpec extends AnyFunSpec {
           |}""".stripMargin)
       val f = ms.find(_.name == "f").get
       val g = ms.find(_.name == "g").get
-      assert(f.requires.size == 1 && f.ensures.isEmpty, s"f: ${f.requires.size} requires")
-      assert(g.requires.size == 1 && g.ensures.size == 1)
+      assert(f.requiresList.size == 1 && f.ensuresList.isEmpty, s"f: ${f.requiresList.size} requires")
+      assert(g.requiresList.size == 1 && g.ensuresList.size == 1)
       assert(f.block != null && g.block != null)
     }
 
@@ -123,9 +123,9 @@ class ContractSyntaxParitySpec extends AnyFunSpec {
           |}""".stripMargin)
       val f = ms.find(_.name == "f").get
       val g = ms.find(_.name == "g").get
-      assert(f.requires.size == 1 && f.ensures.size == 1)
+      assert(f.requiresList.size == 1 && f.ensuresList.size == 1)
       assert(f.block == null)
-      assert(g.requires.isEmpty && g.ensures.isEmpty)
+      assert(g.requiresList.isEmpty && g.ensuresList.isEmpty)
     }
 
     it("does not read a trailing lambda out of the last clause expression") {
@@ -136,7 +136,7 @@ class ContractSyntaxParitySpec extends AnyFunSpec {
           |  def get(): Int ensures result == n { return n }
           |}""".stripMargin)
       val get = ms.find(_.name == "get").get
-      assert(get.ensures.size == 1)
+      assert(get.ensuresList.size == 1)
       assert(get.block != null)
     }
 
@@ -147,7 +147,7 @@ class ContractSyntaxParitySpec extends AnyFunSpec {
           |  def f(x: Int, y: Int): Int requires x > 0 requires y > 0 ensures result > 0 ensures result > x { return x + y }
           |}""".stripMargin)
       val f = ms.find(_.name == "f").get
-      assert(f.requires.size == 2 && f.ensures.size == 2)
+      assert(f.requiresList.size == 2 && f.ensuresList.size == 2)
     }
   }
 
@@ -171,14 +171,14 @@ class ContractSyntaxParitySpec extends AnyFunSpec {
     it("reads requires and ensures before an expression body, on one line") {
       val fs = bothFunctions("def twice(x: Int): Int requires x > 0 ensures result > x = x * 2\nprintln(twice(2))\n")
       val f = fs.find(_.name == "twice").get
-      assert(f.requires.size == 1 && f.ensures.size == 1)
+      assert(f.requiresList.size == 1 && f.ensuresList.size == 1)
       assert(f.block != null)
     }
 
     it("reads the form that `example` migrates to: a predicate with ensures result") {
       val fs = bothFunctions("def example_1(): Boolean ensures result = 1 + 1 == 2\nprintln(example_1())\n")
       val f = fs.find(_.name == "example_1").get
-      assert(f.ensures.size == 1)
+      assert(f.ensuresList.size == 1)
       assert(f.block != null)
     }
 
@@ -193,12 +193,12 @@ class ContractSyntaxParitySpec extends AnyFunSpec {
           |println(f(1))
           |""".stripMargin)
       val f = fs.find(_.name == "f").get
-      assert(f.requires.size == 1 && f.ensures.size == 1 && f.block != null)
+      assert(f.requiresList.size == 1 && f.ensuresList.size == 1 && f.block != null)
     }
 
     it("leaves a function without clauses alone, and requires stays a name") {
       val fs = bothFunctions("def requires(x: Int): Int = x\ndef g(): Int = requires(1)\nprintln(g())\n")
-      assert(fs.forall(f => f.requires.isEmpty && f.ensures.isEmpty))
+      assert(fs.forall(f => f.requiresList.isEmpty && f.ensuresList.isEmpty))
     }
   }
 
@@ -264,7 +264,7 @@ class ContractSyntaxParitySpec extends AnyFunSpec {
           |  def requires(ensures: Int): Int { return ensures }
           |  def h(): Int { return requires(1) }
           |}""".stripMargin)
-      assert(ms.forall(m => m.requires.isEmpty && m.ensures.isEmpty))
+      assert(ms.forall(m => m.requiresList.isEmpty && m.ensuresList.isEmpty))
     }
   }
 }

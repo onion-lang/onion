@@ -1,99 +1,83 @@
 module onion.compiler.parser
 
 import {
-  java.util.ArrayList
   onion.compiler.AST
   onion.compiler.ASTBuilder
   onion.compiler.DefaultASTBuilder
   onion.compiler.Location
-  scala.Option as ScalaOption
-  scala.collection.immutable.List as SList
-  scala.collection.mutable.ArrayBuffer
-  scala.jdk.javaapi.CollectionConverters
+  java.util.List
 }
 
 /** Builder and collection helpers for the alternative JJOnionParserRefactored grammar. */
 class ASTBuilderAdapter {
   val builder: ASTBuilder
 
-  static def emptyTypes(): SList[AST.TypeParameter] =
-    CollectionConverters::asScala(new ArrayList[AST.TypeParameter]()).toList()
+  static def emptyTypes(): List[AST.TypeParameter] =
+    java.util.Collections::emptyList[AST.TypeParameter]()
 
 public:
   def this(builder: ASTBuilder) { this.builder = builder }
   def this { this.builder = new DefaultASTBuilder() }
 
-  static def toList[A](buffer: ArrayBuffer[A]): SList[A] = buffer.toList()
-
-  static def asList[A](element: A): SList[A] {
-    val items = new ArrayList[A]()
-    items.add(element)
-    return CollectionConverters::asScala(items).toList()
-  }
-
-  static def option[T](value: T): ScalaOption[T] = ScalaOption::apply(value)
-
-  static def none[T](): ScalaOption[T] = ScalaOption::empty()
-
   def createCompilationUnit(location: Location, sourceFile: String, moduleDecl: AST.ModuleDeclaration,
                             imports: AST.ImportClause,
-                            toplevels: SList[AST.Toplevel]): AST.CompilationUnit =
+                            toplevels: List[AST.Toplevel]): AST.CompilationUnit =
     builder.createCompilationUnit(location, sourceFile, moduleDecl, imports, toplevels)
 
   def createModuleDeclaration(location: Location, name: String): AST.ModuleDeclaration =
     builder.createModuleDeclaration(location, name)
 
-  def createImportClause(location: Location, mapping: SList[scala.Tuple2[String, String]],
-                         staticImports: SList[scala.Tuple2[String, String]]): AST.ImportClause =
+  def createImportClause(location: Location, mapping: List[AST.Pair[String, String]],
+                         staticImports: List[AST.Pair[String, String]]): AST.ImportClause =
     builder.createImportClause(location, mapping, staticImports)
 
   def createClassDeclaration(location: Location, modifiers: Int, name: String, superClass: AST.TypeNode,
-                             interfaces: SList[AST.TypeNode],
-                             defaultSection: ScalaOption[AST.AccessSection],
-                             sections: SList[AST.AccessSection],
-                             typeParameters: SList[AST.TypeParameter]): AST.ClassDeclaration =
+                             interfaces: List[AST.TypeNode],
+                             defaultSection: AST.AccessSection,
+                             sections: List[AST.AccessSection],
+                             typeParameters: List[AST.TypeParameter]): AST.ClassDeclaration =
     builder.createClassDeclaration(location, modifiers, name, superClass, interfaces, defaultSection, sections, typeParameters)
 
   def createClassDeclaration(location: Location, modifiers: Int, name: String, superClass: AST.TypeNode,
-                             interfaces: SList[AST.TypeNode],
-                             defaultSection: ScalaOption[AST.AccessSection],
-                             sections: SList[AST.AccessSection]): AST.ClassDeclaration =
+                             interfaces: List[AST.TypeNode],
+                             defaultSection: AST.AccessSection,
+                             sections: List[AST.AccessSection]): AST.ClassDeclaration =
     createClassDeclaration(location, modifiers, name, superClass, interfaces, defaultSection, sections, emptyTypes())
 
   def createInterfaceDeclaration(location: Location, modifiers: Int, name: String,
-                                 superTypes: SList[AST.TypeNode],
-                                 methods: SList[AST.MethodDeclaration],
-                                 typeParameters: SList[AST.TypeParameter]): AST.InterfaceDeclaration =
+                                 superTypes: List[AST.TypeNode],
+                                 methods: List[AST.MethodDeclaration],
+                                 typeParameters: List[AST.TypeParameter]): AST.InterfaceDeclaration =
     builder.createInterfaceDeclaration(location, modifiers, name, superTypes, methods, typeParameters)
 
   def createInterfaceDeclaration(location: Location, modifiers: Int, name: String,
-                                 superTypes: SList[AST.TypeNode],
-                                 methods: SList[AST.MethodDeclaration]): AST.InterfaceDeclaration =
+                                 superTypes: List[AST.TypeNode],
+                                 methods: List[AST.MethodDeclaration]): AST.InterfaceDeclaration =
     createInterfaceDeclaration(location, modifiers, name, superTypes, methods, emptyTypes())
 
-  def createRecordDeclaration(location: Location, modifiers: Int, name: String, args: SList[AST.Argument]): AST.RecordDeclaration =
+  def createRecordDeclaration(location: Location, modifiers: Int, name: String, args: List[AST.Argument]): AST.RecordDeclaration =
     createRecordDeclaration(location, modifiers, name, args, emptyTypes())
 
-  def createRecordDeclaration(location: Location, modifiers: Int, name: String, args: SList[AST.Argument],
-                              typeParameters: SList[AST.TypeParameter]): AST.RecordDeclaration =
+  def createRecordDeclaration(location: Location, modifiers: Int, name: String, args: List[AST.Argument],
+                              typeParameters: List[AST.TypeParameter]): AST.RecordDeclaration =
     builder.createRecordDeclaration(location, modifiers, name, args, typeParameters)
 
-  def createMethodDeclaration(location: Location, modifiers: Int, name: String, args: SList[AST.Argument],
+  def createMethodDeclaration(location: Location, modifiers: Int, name: String, args: List[AST.Argument],
                               returnType: AST.TypeNode,
                               body: AST.BlockExpression,
-                              typeParameters: SList[AST.TypeParameter]): AST.MethodDeclaration =
+                              typeParameters: List[AST.TypeParameter]): AST.MethodDeclaration =
     builder.createMethodDeclaration(location, modifiers, name, args, returnType, body, typeParameters)
 
-  def createMethodDeclaration(location: Location, modifiers: Int, name: String, args: SList[AST.Argument],
+  def createMethodDeclaration(location: Location, modifiers: Int, name: String, args: List[AST.Argument],
                               returnType: AST.TypeNode,
                               body: AST.BlockExpression): AST.MethodDeclaration =
     createMethodDeclaration(location, modifiers, name, args, returnType, body, emptyTypes())
 
-  def createTypeParameter(location: Location, name: String, upperBound: ScalaOption[AST.TypeNode]): AST.TypeParameter =
+  def createTypeParameter(location: Location, name: String, upperBound: AST.TypeNode): AST.TypeParameter =
     builder.createTypeParameter(location, name, upperBound)
 
-  def createConstructorDeclaration(location: Location, modifiers: Int, args: SList[AST.Argument],
-                                   params: SList[AST.Expression],
+  def createConstructorDeclaration(location: Location, modifiers: Int, args: List[AST.Argument],
+                                   params: List[AST.Expression],
                                    body: AST.BlockExpression): AST.ConstructorDeclaration =
     builder.createConstructorDeclaration(location, modifiers, args, params, body)
 
@@ -101,7 +85,7 @@ public:
                              init: AST.Expression): AST.FieldDeclaration =
     builder.createFieldDeclaration(location, modifiers, name, typeRef, init)
 
-  def createBlockExpression(location: Location, statements: SList[AST.BlockElement]): AST.BlockExpression =
+  def createBlockExpression(location: Location, statements: List[AST.BlockElement]): AST.BlockExpression =
     builder.createBlockExpression(location, statements)
 
   def createBinaryExpression(location: Location, operator: String, lhs: AST.Expression, rhs: AST.Expression): AST.Expression =
@@ -122,7 +106,7 @@ public:
   def createArgument(location: Location, name: String, typeRef: AST.TypeNode): AST.Argument =
     builder.createArgument(location, name, typeRef)
 
-  def createAccessSection(location: Location, modifiers: Int, members: SList[AST.MemberDeclaration]): AST.AccessSection =
+  def createAccessSection(location: Location, modifiers: Int, members: List[AST.MemberDeclaration]): AST.AccessSection =
     builder.createAccessSection(location, modifiers, members)
 
   def createAddition(location: Location, lhs: AST.Expression, rhs: AST.Expression): AST.Expression =
@@ -140,11 +124,11 @@ public:
   def createAssignment(location: Location, lhs: AST.Expression, rhs: AST.Expression): AST.Expression =
     new AST.Assignment(location, lhs, rhs)
 
-  def createMethodCall(location: Location, receiver: AST.Expression, name: String, args: SList[AST.Expression]): AST.Expression =
-    new AST.MethodCall(location, receiver, name, AST::items(args), java.util.Collections::emptyList[AST.TypeNode]())
+  def createMethodCall(location: Location, receiver: AST.Expression, name: String, args: List[AST.Expression]): AST.Expression =
+    new AST.MethodCall(location, receiver, name, args, java.util.Collections::emptyList[AST.TypeNode]())
 
-  def createNewObject(location: Location, typeRef: AST.TypeNode, args: SList[AST.Expression]): AST.Expression =
-    new AST.NewObject(location, typeRef, AST::items(args))
+  def createNewObject(location: Location, typeRef: AST.TypeNode, args: List[AST.Expression]): AST.Expression =
+    new AST.NewObject(location, typeRef, args)
 
   def createCurrentInstance(location: Location): AST.Expression =
     new AST.CurrentInstance(location)
@@ -158,11 +142,11 @@ public:
   def createIndexing(location: Location, lhs: AST.Expression, rhs: AST.Expression): AST.Expression =
     new AST.Indexing(location, lhs, rhs)
 
-  def createListLiteral(location: Location, elements: SList[AST.Expression]): AST.Expression =
-    new AST.ListLiteral(location, AST::items(elements))
+  def createListLiteral(location: Location, elements: List[AST.Expression]): AST.Expression =
+    new AST.ListLiteral(location, elements)
 
-  def createStringInterpolation(location: Location, parts: SList[String], expressions: SList[AST.Expression]): AST.Expression =
-    new AST.StringInterpolation(location, AST::items(parts), AST::items(expressions))
+  def createStringInterpolation(location: Location, parts: List[String], expressions: List[AST.Expression]): AST.Expression =
+    new AST.StringInterpolation(location, parts, expressions)
 
   def createReturn(location: Location, value: AST.Expression): AST.ReturnExpression =
     new AST.ReturnExpression(location, value)

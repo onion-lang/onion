@@ -60,8 +60,8 @@ final class OnionComponentTags conforms ComponentTags {
     val p = desc as AST.ParameterizedType
     val component: Object = p.component()
     if !(component is AST.ReferenceType) || !isListName((component as AST.ReferenceType).name()) { return nothing() }
-    if p.params().length() != 1 { return nothing() }
-    return p.params().head()
+    if p.paramsList().size() != 1 { return nothing() }
+    return p.paramsList().get(0)
   }
 
   static def elementTagOfDesc(desc: AST.TypeDescriptor): String {

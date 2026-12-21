@@ -1,5 +1,7 @@
 package onion.compiler
 
+import scala.jdk.CollectionConverters.*
+
 /**
  * The component types a `shape name = json` clause reads beyond the scalars every other
  * boundary shares (`ScalarConversions`): lists, nested records and absent keys.
@@ -37,14 +39,14 @@ private[compiler] object JsonShapeComponents {
 
   /** The first `shape name = json` clause of a record, the one a nesting record reads it by. */
   def firstJsonClause(declaration: AST.RecordDeclaration): Option[AST.ShapeClause] =
-    declaration.shapes.find(_.source match {
+    declaration.shapesList.asScala.find(_.source match {
       case AST.FormatSource(f) => isJsonFormat(f)
       case _                   => false
     })
 
   /** Whether every shape clause of the record is a json one: only then may components go beyond scalars. */
   def allJson(declaration: AST.RecordDeclaration): Boolean =
-    declaration.shapes.nonEmpty && declaration.shapes.forall(_.source match {
+    declaration.shapesList.size() > 0 && declaration.shapesList.asScala.forall(_.source match {
       case AST.FormatSource(f) => isJsonFormat(f)
       case _                   => false
     })

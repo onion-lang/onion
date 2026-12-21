@@ -988,10 +988,10 @@ public:
   // ---- AST shapes ----
   def caseCount(node: AST.SelectExpression): Int = node.casesList().size()
   def casePatterns(node: AST.SelectExpression, i: Int): java.util.List[AST.Pattern] =
-    node.casesList().get(i)._1()
-  def caseBody(node: AST.SelectExpression, i: Int): AST.BlockExpression = node.casesList().get(i)._2()
-  def fieldPatterns(dp: AST.DestructuringPattern): java.util.List[AST.Pattern] = CollectionConverters::asJava(dp.bindings())
-  def regexNames(rp: AST.RegexPattern): java.util.List[String] = CollectionConverters::asJava(rp.bindings())
+    node.casesList().get(i).first()
+  def caseBody(node: AST.SelectExpression, i: Int): AST.BlockExpression = node.casesList().get(i).second()
+  def fieldPatterns(dp: AST.DestructuringPattern): java.util.List[AST.Pattern] = dp.bindingsList()
+  def regexNames(rp: AST.RegexPattern): java.util.List[String] = rp.bindingsList()
   /** `case CONST:` over an enum, written as `EnumType::CONST`. */
   def enumConstantPattern(location: Location, enumName: String, name: String): AST.Pattern =
     new AST.ExpressionPattern(new AST.StaticMemberSelection(location,

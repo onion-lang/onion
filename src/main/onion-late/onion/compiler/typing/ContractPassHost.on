@@ -28,7 +28,7 @@ public:
   static def declarations(units: AST.CompilationUnit[]): AST.ClassDeclaration[] {
     val classes = new LinkedHashMap[String, AST.ClassDeclaration]()
     foreach unit in units {
-      foreach node in CollectionConverters::asJava(unit.toplevels()) {
+      foreach node in unit.toplevelsList() {
         if node is AST.ClassDeclaration {
           val cls = node as AST.ClassDeclaration
           classes.put(cls.name(), cls)
@@ -40,7 +40,7 @@ public:
   static def unitsOfClasses(units: AST.CompilationUnit[]): AST.CompilationUnit[] {
     val files = new LinkedHashMap[String, AST.CompilationUnit]()
     foreach unit in units {
-      foreach node in CollectionConverters::asJava(unit.toplevels()) {
+      foreach node in unit.toplevelsList() {
         if node is AST.ClassDeclaration { files.put((node as AST.ClassDeclaration).name(), unit) }
       }
     }
@@ -79,10 +79,10 @@ public:
   def supertypeName(t: AST.TypeNode): String = ContractClasses::supertypeName(t)
   def text(e: AST.Expression): String = ExpressionText::of(e)
   def withoutRequires(m: AST.MethodDeclaration): AST.MethodDeclaration = AST::withoutRequires(m)
-  def members(section: AST.AccessSection): List[AST.MemberDeclaration] = CollectionConverters::asJava(section.members())
+  def members(section: AST.AccessSection): List[AST.MemberDeclaration] = section.membersList()
   def effective(sup: AST.MethodDeclaration, sub: AST.MethodDeclaration): AST.Expression[] =
-    logic.effective(CollectionConverters::asJava(sup.`requires`()), CollectionConverters::asJava(sup.`ensures`()),
-                    CollectionConverters::asJava(sub.`requires`()), CollectionConverters::asJava(sub.`ensures`()))
+    logic.effective(sup.requiresList(), sup.ensuresList(),
+                    sub.requiresList(), sub.ensuresList())
 
   def proveEnsures(method: AST.MethodDeclaration, ensures: List[AST.Expression], assume: List[AST.Expression],
                    intFields: List[String], callees: List[AST.MethodDeclaration], aliases: String[]): ProofResult {

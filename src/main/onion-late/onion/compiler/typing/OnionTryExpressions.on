@@ -49,9 +49,9 @@ final class OnionTryExpressions {
     val autoCloseable = host.load("java.lang.AutoCloseable")
     var resourceFailed = false
 
-    val resources = node.resources()
+    val resources = node.resourcesList()
     for var r: Int = 0; r < resources.size(); r++ {
-      val resource = resources.apply(r)
+      val resource = resources.get(r)
       val init: TypedAST.Term? = host.typed(resource.init(), context, null)
       if init == null {
         resourceFailed = true

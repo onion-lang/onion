@@ -1,0 +1,385 @@
+module onion.compiler.typing
+
+import {
+  java.util.LinkedHashSet
+  onion.compiler.AST
+  onion.compiler.TypedAST
+}
+
+/**
+ * A type written in the source resolved to the type it names, in Onion: one per class (or
+ * per set of imports) whose names are resolved.
+ *
+ *   primitive   `Int` ... `Unit`; as a type argument, its box (`List[Int]` is
+ *               `List[Integer]`), so `Int -> Int` is `Function1[Integer, Integer]`
+ *   name        a type parameter in scope; a type nested in the owner or a class around
+ *               it; a class of the module; then the imports, explicit ones first (#2025)
+ *   dotted      `Map.Entry`: the longest prefix that is a class, then its member classes
+ *   alias       `type` aliases, read where they are declared (#2510); a cycle is E0072
+ *
+ * It answers as `NameResolver` does, the Scala code that stays as the stand-in for a
+ * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionNameResolution conforms NameResolutions {
+  val host: NameResolutionHost
+
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+  static def asClass(x: Object): TypedAST.ClassType = x as TypedAST.ClassType
+  static def noType(): TypedAST.Type {
+    val absent: TypedAST.Type? = null
+    return absent as TypedAST.Type
+  }
+  static def noClass(): TypedAST.ClassType {
+    val absent: TypedAST.ClassType? = null
+    return absent as TypedAST.ClassType
+  }
+  static def noString(): String {
+    val absent: String? = null
+    return absent as String
+  }
+  static def three(a: Object, b: Object, c: Object): Object[] {
+    val xs = new Object[3]
+    xs[0] = a
+    xs[1] = b
+    xs[2] = c
+    return xs
+  }
+  static def one(a: Object): Object[] {
+    val xs = new Object[1]
+    xs[0] = a
+    return xs
+  }
+  static def packageOf(name: String): String {
+    val end = name.lastIndexOf(".")
+    if end < 0 { return "" }
+    return name.substring(0, end)
+  }
+  /** The top-level class a JVM name lies in (`a.B` for `a.B$C`). */
+  static def outermost(name: String?): String? {
+    if name == null { return null }
+    val n = name as String
+    val end = n.indexOf("$", n.lastIndexOf(".") + 1)
+    if end < 0 { return n }
+    return n.substring(0, end)
+  }
+
+  /** Java generics erase to references, so a primitive type argument is stored as its box. */
+  def boxTypeArgument(arg: TypedAST.Type): TypedAST.Type {
+    val wrapper: String? = host.wrapperName(arg)
+    if wrapper == null { return arg }
+    val loaded: TypedAST.ClassType? = host.loadOrNull(wrapper as String)
+    if loaded == null { return arg }
+    return asType(loaded)
+  }
+
+  /** Each descriptor mapped (all of them, each reporting its own error) and boxed; null
+   *  when one does not resolve. */
+  def mapArguments(descs: AST.TypeDescriptor[]): TypedAST.Type[]? {
+    val out = new TypedAST.Type[descs.length]
+    var failed = false
+    for var i: Int = 0; i < descs.length; i++ {
+      val mapped: TypedAST.Type? = map(descs[i])
+      if mapped == null { failed = true } else { out[i] = boxTypeArgument(mapped as TypedAST.Type) }
+    }
+    if failed { return null }
+    return out
+  }
+
+  def ownerPackage(): String {
+    val owner: String? = host.owner()
+    if owner != null { return packageOf(owner as String) }
+    val moduleName: String? = host.moduleName()
+    if moduleName == null { return "" }
+    return moduleName as String
+  }
+
+  /**
+   * The `type` alias a name refers to, or null. A type parameter in scope shadows a
+   * same-named alias (#2510).
+   */
+  def aliasFor(name: String, qualified: Boolean): TypeAliasEntry? {
+    if !qualified && host.typeParameter(name) != null { return null }
+    var aliasFqcn = name
+    if !qualified { aliasFqcn = host.createFQCN(host.moduleName(), name) }
+    val direct: TypeAliasEntry? = host.alias(aliasFqcn)
+    if direct != null { return direct }
+    if !qualified && host.hasAliases() {
+      val matches = host.importMatches(name)
+      for var i: Int = 0; i < matches.length; i++ {
+        val entry: TypeAliasEntry? = host.alias(matches[i])
+        if entry != null { return entry }
+      }
+    }
+    return null
+  }
+
+  /** A type nested in the owner or in a class around it, innermost first; null for none. */
+  def nestedInOwner(name: String): TypedAST.ClassType? {
+    var hostName: String? = host.owner()
+    while hostName != null {
+      val h = hostName as String
+      // Only a type declared in a body: a compiler-made class (`Extension$String`) has such
+      // a name too and is no nested type.
+      val found: TypedAST.ClassType? = host.compiledClass(h + "$" + name)
+      if found != null && host.isNested(found as TypedAST.ClassType) { return found }
+      val end = h.lastIndexOf("$")
+      if end > h.lastIndexOf(".") { hostName = h.substring(0, end) } else { hostName = null }
+    }
+    return null
+  }
+
+  /** `Map.Entry` as `java.util.Map$Entry`, the longest package prefix first; null for none. */
+  def forDollarNested(name: String): TypedAST.ClassType? {
+    if !name.contains(".") { return null }
+    return host.loadDottedOrNull(name)
+  }
+
+  def forNestedName(name: String): TypedAST.ClassType? {
+    if !name.contains(".") { return null }
+    val nested: TypedAST.ClassType? = forDollarNested(name)
+    if nested != null { return nested }
+    // The head resolved through the imports: `Map.Entry` with java.util.Map imported.
+    val dot = name.indexOf(".")
+    val head = name.substring(0, dot)
+    val rest = name.substring(dot + 1).replace(".", "$")
+    val matches = host.importMatches(head)
+    for var i: Int = 0; i < matches.length; i++ {
+      if host.loadOrNull(matches[i]) != null {
+        val found: TypedAST.ClassType? = host.loadOrNull(matches[i] + "$" + rest)
+        if found != null { return found }
+      }
+    }
+    return null
+  }
+
+  /** The class (or type parameter) a name denotes; null when none. */
+  def forName(name: String, qualified: Boolean): TypedAST.ClassType? {
+    if qualified {
+      val direct: TypedAST.ClassType? = host.loadOrNull(name)
+      if direct != null { return direct }
+      return forNestedName(name)
+    }
+    val parameter: TypedAST.TypeVariableType? = host.typeParameter(name)
+    if parameter != null { return asClass(parameter) }
+    val aliasFqcn = host.createFQCN(host.moduleName(), name)
+    var local: TypedAST.ClassType? = nestedInOwner(name)
+    if local == null { local = host.lookup(aliasFqcn) }
+    if local != null { return local }
+    // The import scan is the expensive path, and the same simple name is resolved many times
+    // per unit, so its outcome is memoized. A negative outcome is trusted only while no class
+    // has been added to the table since it was recorded: a later class could turn it positive.
+    val generation = host.compiledClassCount()
+    if host.isScanMemoized(name) {
+      val known: TypedAST.ClassType? = host.scanMemoClass(name)
+      if known != null || host.scanMemoGeneration(name) == generation { return known }
+    }
+    // An explicit import shadows a class an on-demand import would give (#2025). A candidate
+    // is already qualified: a class, or a member class under one.
+    var found: TypedAST.ClassType? = null
+    val matches = host.importMatchesExplicitFirst(name)
+    for var i: Int = 0; i < matches.length && found == null; i++ {
+      found = host.loadOrNull(matches[i])
+      if found == null { found = forDollarNested(matches[i]) }
+    }
+    host.memoizeScan(name, found as TypedAST.ClassType, generation)
+    return found
+  }
+
+  def resolveTypeAlias(entry: TypeAliasEntry, typeArgs: TypedAST.Type[]): TypedAST.Type? {
+    if host.isResolvingAlias(entry) {
+      host.report(host.CYCLIC_TYPE_ALIAS(), entry.node(), one(entry.fqcn()))
+      return null
+    }
+    val paramCount = host.aliasParameterCount(entry)
+    if paramCount > 0 && typeArgs.length != paramCount {
+      host.report(host.TYPE_ARGUMENT_ARITY_MISMATCH(), entry.node(),
+        three(entry.fqcn(), paramCount, typeArgs.length))
+      return null
+    }
+    host.enterAlias(entry)
+    try {
+      val target: TypedAST.Type? = host.aliasTarget(entry)
+      if target == null || paramCount == 0 { return target }
+      return host.substituteAliasArguments(target as TypedAST.Type, entry, typeArgs)
+    } finally {
+      host.leaveAlias(entry)
+    }
+  }
+
+  def nestedCandidates(name: String): String[] {
+    val parts = name.split("[.]")
+    for var i: Int = parts.length - 1; i >= 1; i-- {
+      val joined = new StringBuilder(parts[0])
+      for var j: Int = 1; j < i; j++ { joined.append(".").append(parts[j]) }
+      val prefix = joined.toString()
+      val outer: TypedAST.ClassType? = forName(prefix, prefix.contains("."))
+      if outer != null && !(outer is TypedAST.TypeVariableType) {
+        return host.memberClassCandidates(outer as TypedAST.ClassType, prefix)
+      }
+    }
+    return new String[0]
+  }
+
+public:
+  def this(host: NameResolutionHost) {
+    this.host = host
+  }
+
+  def map(descriptor: AST.TypeDescriptor): TypedAST.Type {
+    val primitive: TypedAST.Type? = host.primitive(descriptor)
+    if primitive != null { return primitive as TypedAST.Type }
+    if descriptor is AST.ReferenceType {
+      val ref = descriptor as AST.ReferenceType
+      val entry: TypeAliasEntry? = aliasFor(ref.name(), ref.qualified())
+      if entry != null && host.aliasParameterCount(entry as TypeAliasEntry) == 0 {
+        val resolved: TypedAST.Type? = resolveTypeAlias(entry as TypeAliasEntry, new TypedAST.Type[0])
+        return resolved as TypedAST.Type
+      }
+      val found: TypedAST.ClassType? = forName(ref.name(), ref.qualified())
+      if found == null { return noType() }
+      return asType(found)
+    }
+    if descriptor is AST.ParameterizedType {
+      val p = descriptor as AST.ParameterizedType
+      val mappedArgs: TypedAST.Type[]? = mapArguments(host.descriptors(p.params()))
+      if mappedArgs == null { return noType() }
+      val args = mappedArgs as TypedAST.Type[]
+      val base = p.component()
+      if base is AST.ReferenceType {
+        val ref = base as AST.ReferenceType
+        val entry: TypeAliasEntry? = aliasFor(ref.name(), ref.qualified())
+        if entry != null {
+          val resolved: TypedAST.Type? = resolveTypeAlias(entry as TypeAliasEntry, args)
+          return resolved as TypedAST.Type
+        }
+      }
+      val raw: TypedAST.Type? = map(base)
+      if raw == null { return noType() }
+      if raw is TypedAST.ClassType { return host.applied(asClass(raw), args) }
+      return raw as TypedAST.Type
+    }
+    if descriptor is AST.FunctionType {
+      val f = descriptor as AST.FunctionType
+      val params = host.descriptors(f.params())
+      val mappedParams = new TypedAST.Type[params.length]
+      var failed = false
+      for var i: Int = 0; i < params.length; i++ {
+        val m: TypedAST.Type? = map(params[i])
+        if m == null { failed = true } else { mappedParams[i] = m as TypedAST.Type }
+      }
+      val mappedResultOrNull: TypedAST.Type? = map(f.result())
+      if failed || mappedResultOrNull == null { return noType() }
+      var mappedResult = mappedResultOrNull as TypedAST.Type
+      // `() -> Unit`: void is no type argument, so the result is Object at the interface.
+      if host.isVoid(mappedResult) { mappedResult = asType(host.rootClass()) }
+      val functionType: TypedAST.ClassType? = host.loadOrNull("onion.Function" + params.length)
+      if functionType == null { return noType() }
+      // FunctionN's parameters are references: `Int -> Int` is `Function1[Integer, Integer]`.
+      val args = new TypedAST.Type[params.length + 1]
+      for var i: Int = 0; i < params.length; i++ { args[i] = boxTypeArgument(mappedParams[i]) }
+      args[params.length] = boxTypeArgument(mappedResult)
+      return host.applied(functionType as TypedAST.ClassType, args)
+    }
+    if descriptor is AST.ArrayType {
+      val mappedBase: TypedAST.Type? = map(host.splitBase(descriptor))
+      // The component may not resolve (reported): no array around null.
+      if mappedBase == null { return noType() }
+      return host.loadArray(mappedBase as TypedAST.Type, host.splitDimension(descriptor))
+    }
+    if descriptor is AST.WildcardType {
+      val w = descriptor as AST.WildcardType
+      val upperBound = w.upperBound()
+      val lowerBound = w.lowerBound()
+      var upper: TypedAST.Type? = asType(host.rootClass())
+      if upperBound.isDefined() { upper = map(upperBound.get() as AST.TypeDescriptor) }
+      var lower: TypedAST.Type? = null
+      if lowerBound.isDefined() { lower = map(lowerBound.get() as AST.TypeDescriptor) }
+      return host.wildcard(upper as TypedAST.Type, lowerBound.isDefined(), lower as TypedAST.Type)
+    }
+    if descriptor is AST.NullableType {
+      val inner: TypedAST.Type? = map((descriptor as AST.NullableType).inner())
+      if inner == null { return noType() }
+      return host.nullableOf(inner as TypedAST.Type)
+    }
+    return noType()
+  }
+
+  /**
+   * A type written in a `private:` section of its host that `tp` names and the owner may
+   * not (named only inside the top-level type around it, as in Java), or an `internal` type
+   * of another module; null when `tp` names neither.
+   */
+  def inaccessibleNested(tp: TypedAST.Type): TypedAST.ClassType {
+    if tp is TypedAST.NullableType { return inaccessibleNested((tp as TypedAST.NullableType).innerType()) }
+    if tp is TypedAST.ArrayType { return inaccessibleNested((tp as TypedAST.ArrayType).component()) }
+    if tp is TypedAST.AppliedClassType {
+      val a = tp as TypedAST.AppliedClassType
+      val fromRaw: TypedAST.ClassType? = inaccessibleNested(asType(a.raw()))
+      if fromRaw != null { return fromRaw as TypedAST.ClassType }
+      val args = host.typeArguments(a)
+      for var i: Int = 0; i < args.length; i++ {
+        val fromArg: TypedAST.ClassType? = inaccessibleNested(args[i])
+        if fromArg != null { return fromArg as TypedAST.ClassType }
+      }
+      return noClass()
+    }
+    if host.isNestedPrivate(tp) {
+      val d = asClass(tp)
+      if !java.util.Objects::equals(outermost(asType(d).name()), outermost(host.owner())) { return d }
+    }
+    if tp is TypedAST.ClassType {
+      val c = asClass(tp)
+      // An `internal` type is named in its own module only.
+      if host.isInternal(c) && packageOf(asType(c).name()) != ownerPackage() { return c }
+    }
+    return noClass()
+  }
+
+  /**
+   * When the owner is a nested type and `name` is a type parameter of a class around it,
+   * that host's simple name: a nested type is static and never sees them (#3635).
+   */
+  def hostTypeParameterOwner(name: String): String {
+    val ownerName: String? = host.owner()
+    if ownerName == null { return noString() }
+    val ownerClass: TypedAST.ClassType? = host.compiledClass(ownerName as String)
+    if ownerClass == null || !host.isNested(ownerClass as TypedAST.ClassType) { return noString() }
+    var h = ownerName as String
+    while true {
+      val end = h.lastIndexOf("$")
+      if end <= h.lastIndexOf(".") { return noString() }
+      h = h.substring(0, end)
+      val hc: TypedAST.ClassType? = host.compiledClass(h)
+      if hc != null && host.hasTypeParameter(hc as TypedAST.ClassType, name) {
+        return h.substring(h.lastIndexOf(".") + 1).replace("$", ".")
+      }
+    }
+    return noString()
+  }
+
+  def candidateClassNames(): String[] {
+    val names = new LinkedHashSet[String]()
+    foreach n in host.compiledClassNames() { names.add(n) }
+    foreach n in host.explicitImportNames() { names.add(n) }
+    foreach n in host.primitiveTypeNames() { names.add(n) }
+    foreach n in host.commonDefaultImportNames() { names.add(n) }
+    return names.toArray(new String[0])
+  }
+
+  /**
+   * "Did you mean" candidates for a type that did not resolve: for a dotted name whose outer
+   * part is a class, its member classes in the same spelling; else the class names in scope.
+   */
+  def candidateClassNames(desc: AST.TypeDescriptor): String[] {
+    var dotted = ""
+    var d = desc
+    if d is AST.ParameterizedType { d = (d as AST.ParameterizedType).component() }
+    else if d is AST.NullableType { d = (d as AST.NullableType).inner() }
+    if d is AST.ReferenceType { dotted = (d as AST.ReferenceType).name() }
+    if dotted.contains(".") {
+      val nested = nestedCandidates(dotted)
+      if nested.length > 0 { return nested }
+    }
+    return candidateClassNames()
+  }
+}

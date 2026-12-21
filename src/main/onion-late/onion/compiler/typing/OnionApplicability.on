@@ -1,0 +1,186 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.LocalContext
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  java.util.ArrayList
+  java.util.Collection
+  java.util.HashSet
+  java.util.IdentityHashMap
+  java.util.List
+  java.util.function.Function
+  scala.collection.immutable.Map as Substitution
+}
+
+// Collect applicable methods in lookup order. Ranking must see instantiated
+// parameter types, including those inferred from the call's expected result.
+final class OnionApplicability(val typing: Typing, val calls: CallTypingContext) conforms Applicability {
+  val rank: OnionOverloadSpecificity = new OnionOverloadSpecificity()
+  val arguments: OnionArgumentHelpers = new OnionArgumentHelpers()
+
+  def slots(method: TypedAST.Method, args: List[AST.Expression], positional: Int): Int[] {
+    val names = new ArrayList[String]()
+    foreach name in CallParts::parameterNames(method) { names.add(name) }
+    val result = new Int[args.size()]
+    for var i: Int = 0; i < result.length; i++ {
+      val arg = args.get(i)
+      result[i] = if arg is AST.NamedArgument {
+        names.indexOf((arg as AST.NamedArgument).name())
+      } else if i < positional { i } else { -1 }
+    }
+    return result
+  }
+
+  def complete(method: TypedAST.Method, args: List[AST.Expression], positional: Int): Boolean {
+    val params = method.argumentsWithDefaults()
+    val present = new Boolean[params.length]
+    foreach index in slots(method, args, positional) {
+      if index >= 0 && index < params.length { present[index] = true }
+    }
+    for var i: Int = 0; i < params.length; i++ {
+      if !present[i] && !params[i].defaultValue().isPresent() { return false }
+    }
+    return true
+  }
+
+  def ambiguous(a: TypedAST.Method, b: TypedAST.Method): CallPick = new CallPick(2, a, b)
+  def selected(method: TypedAST.Method): CallPick = new CallPick(1, method, null)
+
+  def project(method: TypedAST.Method, indices: Int[], terms: TypedAST.Term[], subst: Substitution[String, TypedAST.Type]): ApplicableMethod {
+    val formals = TypeSubst::args(method, subst, ScalaInterop::emptyMap())
+    val projected = new TypedAST.Type[indices.length]
+    for var i: Int = 0; i < indices.length; i++ {
+      val slot = indices[i]
+      if slot < 0 || slot >= formals.length { return null }
+      val formal = formals[slot]
+      if formal == null { return null }
+      if !TypeCheckingHelpers::containsTypeVariable(formal) &&
+          !calls.isAssignableWithBoxing(formal, terms[i].`type`()) &&
+          !TypedAST.TypeRules::emptyCollectionLiteralAccepts(formal, terms[i]) { return null }
+      projected[i] = formal
+    }
+    return new ApplicableMethod(method, projected, ScalaInterop::emptyMap())
+  }
+
+  def matchesAt(method: TypedAST.Method, expected: TypedAST.Type[], index: Int, actual: TypedAST.Type): Boolean {
+    if !method.isVararg() || expected.length == 0 || index < expected.length - 1 {
+      return index < expected.length && calls.isAssignableWithBoxing(expected[index], actual)
+    }
+    val last = expected[expected.length - 1]
+    if !last.isArrayType() { return false }
+    if index == expected.length - 1 && actual.isArrayType() && TypedAST.TypeRules::isSuperType(last, actual) {
+      return true
+    }
+    return calls.isAssignableWithBoxing((last as TypedAST.ArrayType).base(), actual)
+  }
+
+  def acceptsKnown(method: TypedAST.Method, expected: TypedAST.Type[], params: TypedAST.Term[]): Boolean {
+    for var i: Int = 0; i < params.length; i++ {
+      val term = params[i]
+      if term != null && !matchesAt(method, expected, i, term.`type`()) &&
+          !(i < expected.length && TypedAST.TypeRules::emptyCollectionLiteralAccepts(expected[i], term)) {
+        return false
+      }
+    }
+    return true
+  }
+
+public:
+  // No name matches, one winner or two tied candidates. Null denotes an
+  // argument that failed to type and has already produced its own diagnostic.
+  def named(candidates: Collection[TypedAST.Method], args: List[AST.Expression], context: LocalContext,
+      classSubst: Function[TypedAST.Method, Substitution[String, TypedAST.Type]],
+      pretyped: IdentityHashMap[AST.Expression, TypedAST.Term]): CallPick {
+    val names = new HashSet[String](arguments.namedArgNames(args))
+    val positional = arguments.positionalCount(args)
+    val byName = new ArrayList[TypedAST.Method]()
+    foreach m in candidates {
+      if arguments.isCompatibleWithNamedArgs(m, names, positional) { byName.add(m) }
+    }
+    if byName.isEmpty() { return new CallPick(0, null, null) }
+    if byName.size() == 1 { return selected(byName.get(0)) }
+
+    val methods = new ArrayList[TypedAST.Method]()
+    foreach m in byName { if complete(m, args, positional) { methods.add(m) } }
+    if methods.isEmpty() { return ambiguous(byName.get(0), byName.get(1)) }
+    if methods.size() == 1 { return selected(methods.get(0)) }
+    val tie = ambiguous(methods.get(0), methods.get(1))
+    foreach m in methods { if m.isVararg() { return tie } }
+
+    // Type each expression once. Later call building reuses these terms.
+    val terms = new TypedAST.Term[args.size()]
+    val types = new TypedAST.Type[terms.length]
+    var failed = false
+    for var i: Int = 0; i < args.size(); i++ {
+      val arg = args.get(i)
+      val value = if arg is AST.NamedArgument { (arg as AST.NamedArgument).value() } else { arg }
+      val term = ScalaInterop::orNull(calls.typed(value, context, null))
+      if term == null { failed = true }
+      else {
+        pretyped.put(value, term)
+        terms[i] = term
+        types[i] = term.`type`()
+      }
+    }
+    if failed { return null }
+
+    val fitting = new ArrayList[ApplicableMethod]()
+    foreach m in methods {
+      val matchResult = project(m, slots(m, args, positional), terms, classSubst.apply(m))
+      if matchResult != null { fitting.add(matchResult) }
+    }
+    if fitting.isEmpty() { return tie }
+    if fitting.size() == 1 { return selected(fitting.get(0).method()) }
+    val choices = rank.mostSpecific(fitting.toArray(new ApplicableMethod[0]), new Int[0], types)
+    if choices.length == 0 { return tie }
+    val best = choices[0]
+    if choices.length > 1 { return ambiguous(best.method(), choices[1].method()) }
+    foreach other in fitting {
+      if other !== best && TypedAST.TypeRules::isAllSuperType(best.expectedArgs(), other.expectedArgs()) {
+        return ambiguous(best.method(), other.method())
+      }
+    }
+    return selected(best.method())
+  }
+
+  def collect(receiver: TypedAST.Type, candidates: Collection[TypedAST.Method], node: AST.Node, params: TypedAST.Term[],
+      expected: TypedAST.Type, partial: Boolean, mapped: TypedAST.Type[], report: Boolean): List[ApplicableMethod] {
+    val result = new ArrayList[ApplicableMethod]()
+    val classSubst = TypeSubstitution::classSubstitution(receiver)
+    var known = params
+    if partial {
+      val terms = new ArrayList[TypedAST.Term]()
+      foreach term in params { if term != null { terms.add(term) } }
+      known = terms.toArray(new TypedAST.Term[0])
+    }
+    foreach m in candidates {
+      if partial && (params.length < m.minArguments() || (!m.isVararg() && params.length > m.argumentCount())) { continue }
+      val inferred = if mapped == null {
+        GenericMethodTypeArguments::inferApplicable(typing, node, m, known, classSubst, expected)
+      } else {
+        GenericMethodTypeArguments::explicitFromMappedArgs(typing, node, m, mapped, classSubst, report, null)
+      }
+      val bindings = ScalaInterop::orNull(inferred)
+      if bindings != null {
+        val slots = TypeSubst::args(m, classSubst, bindings)
+        val fits = if partial { acceptsKnown(m, slots, params) }
+          else { rank.isStaticApplicable(m, slots, params, typing.table_()) }
+        if fits { result.add(new ApplicableMethod(m, slots, bindings)) }
+      }
+    }
+    return result
+  }
+
+  def build(node: AST.Node, owner: TypedAST.ClassType, method: TypedAST.Method, params: TypedAST.Term[],
+      classSubst: Substitution[String, TypedAST.Type], methodSubst: Substitution[String, TypedAST.Type],
+      context: LocalContext): TypedAST.Term {
+    val filled = arguments.fillDefaultArguments(params, method)
+    if filled == null { return null }
+    val actuals = calls.invocations().injectDictionaries(node, method, filled, classSubst, methodSubst, context)
+    if actuals == null { return null }
+    val call = new TypedAST.CallStatic(owner, method, actuals)
+    return TypeSubst::withCast(call, TypeSubst::result(method.returnType(), classSubst, methodSubst))
+  }
+}

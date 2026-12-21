@@ -11,6 +11,7 @@ import java.util.{TreeSet => JTreeSet}
 
 /** Collection and callback conversions at the Scala call-resolution boundary. */
 abstract class CallTypingContext {
+  def overloadRules: Applicability
   def typing: Typing
   def bodyContext: BodyTypingContext
   def body: TypingBody

@@ -22,14 +22,13 @@ public:
     val items = new Object[2]
     items[0] = left
     items[1] = right
-    context.report(SemanticError::valueOf("INCOMPATIBLE_TYPE"), node, ScalaInterop::varargs(items))
+    context.report(SemanticError::valueOf("INCOMPATIBLE_TYPE"), node, items)
   }
 }
 
 final class ControlHost(val typing: Typing, val bodyContext: BodyTypingContext, val body: TypingBody) conforms NarrowingQuestions {
   val analyzer: OnionNarrowings = new OnionNarrowings()
   val joins: OnionTypeJoins = new OnionTypeJoins()
-  val checks: OnionTypingChecks = new OnionTypingChecks()
 
 public:
   def guarded[A](element: AST.Node, context: LocalContext, typeIt: java.util.function.Supplier[A]): A {
@@ -50,8 +49,8 @@ public:
   // Allow flow narrowing only for script variables that deferred code cannot reassign.
   def fieldFlowNarrowed(name: String): TypedAST.Type {
     val top = bodyContext.topLevelClass()
-    if top.isEmpty() { return CallParts::noType() }
-    val field: TypedAST.FieldRef? = top.get().field(name)
+    if top == null { return CallParts::noType() }
+    val field: TypedAST.FieldRef? = top.field(name)
     if field == null || Modifier::isFinal(field.modifier()) || !Modifier::isStatic(field.modifier()) ||
         bodyContext.deferredAssignedNames().contains(name) { return CallParts::noType() }
     val tp = field.`type`()
@@ -65,11 +64,11 @@ public:
   def processAssignable(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
     body.processAssignable(node, expected, term, false)
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    bodyContext.report(error, node, ScalaInterop::varargs(items))
+    bodyContext.report(error, node, items)
   def rootClass(): TypedAST.ClassType =
     bodyContext.rootClass()
   def inScope(context: LocalContext, typeIt: java.util.function.Supplier[TypedAST.Term]): TypedAST.Term =
-    context.openScope(ScalaInterop::byName(typeIt)) as TypedAST.Term
+    context.openScope(typeIt) as TypedAST.Term
   def isDeclaration(element: AST.BlockElement): Boolean =
     element is AST.LocalVariableDeclaration || element is AST.DestructuringDeclaration
   def extractNarrowing(condition: AST.Expression, context: LocalContext): TypeNarrowingAnalysis.NarrowingInfo =
@@ -80,17 +79,17 @@ public:
     val facts = narrowing as TypeNarrowingAnalysis.NarrowingInfo
     val stable = if whenTrue { facts.positive() } else { facts.negative() }
     val mutable = if whenTrue { facts.mutablePositive() } else { facts.mutableNegative() }
-    val it = stable.iterator()
+    val it = stable.entrySet().iterator()
     while it.hasNext() {
       val entry = it.next()
-      context.addNarrowing(entry._1(), entry._2())
+      context.addNarrowing(entry.getKey(), entry.getValue())
     }
     if mutable.isEmpty() { return }
     val changed = AssignedVariableScanner::scan(condition)
-    val flows = mutable.iterator()
+    val flows = mutable.entrySet().iterator()
     while flows.hasNext() {
       val entry = flows.next()
-      if !changed.contains(entry._1()) { context.addFlowNarrowing(entry._1(), entry._2()) }
+      if !changed.contains(entry.getKey()) { context.addFlowNarrowing(entry.getKey(), entry.getValue()) }
     }
   }
   def saveNarrowings(context: LocalContext): Object =
@@ -103,7 +102,7 @@ public:
     OnionBoxingRules::tryUnboxToBoolean(bodyContext.table(), term)
   def checkDiscardedBuilderResult(node: AST.Node, term: TypedAST.Term): void {
     if !typing.reportingEnabled() { return }
-    val receiver: String? = checks.discardedBuilder(term)
+    val receiver: String? = OnionTypingChecks::discardedBuilder(term)
     if receiver == null { return }
     val owner = receiver.substring(receiver.lastIndexOf(".") + 1)
     bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())

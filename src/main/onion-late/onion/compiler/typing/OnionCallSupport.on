@@ -1132,7 +1132,7 @@ public:
   def processAssignable(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term = pass.processAssignable(node, expected, term, false)
   def processAssignableForJavaCallee(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
     pass.processAssignable(node, expected, term, true)
-  def report(error: SemanticError, node: AST.Node, items: Object[]): void { bodyContext.report(error, node, CallReachParts::seqOf(items)) }
+  def report(error: SemanticError, node: AST.Node, items: Object[]): void { bodyContext.report(error, node, items) }
   def isSuperType(a: TypedAST.Type, b: TypedAST.Type): Boolean = TypingGlue::isSuperType(a, b)
   def containsTypeVariable(t: TypedAST.Type): Boolean = TypingGlue::containsTypeVariable(t)
   def dictionaryCount(method: TypedAST.Method): Int {
@@ -1165,7 +1165,7 @@ public:
   def this(bodyContext: BodyTypingContext) {
     this.bodyContext = bodyContext
   }
-  def report(error: SemanticError, node: AST.Node, items: Object[]): void { bodyContext.report(error, node, CallReachParts::seqOf(items)) }
+  def report(error: SemanticError, node: AST.Node, items: Object[]): void { bodyContext.report(error, node, items) }
   def isAccessible(member: TypedAST.MemberRef): Boolean = MemberAccess::isMemberAccessible(member, bodyContext.definition())
   def clashedName(cd: TypedAST.ClassDefinition, name: String): Boolean = cd.clashedGeneratedMethodNames().contains(name)
   def methodsOf(obj: TypedAST.ObjectType): java.util.List[TypedAST.Method] = obj.methods()

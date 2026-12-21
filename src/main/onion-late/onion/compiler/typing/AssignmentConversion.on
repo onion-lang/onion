@@ -359,7 +359,7 @@ private:
       }
     }
     var hint: Object? = null
-    if expected == host.byteType() && ConstantNarrowing::isHexEndingInB(term) { hint = host.hexDigitBHint() }
+    if expected == host.byteType() && OnionTypingChecks::isHexEndingInB(term) { hint = host.hexDigitBHint() }
     incompatible(node, expected, actual, hint)
   }
 }

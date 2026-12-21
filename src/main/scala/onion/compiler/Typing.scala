@@ -182,10 +182,10 @@ class Typing(config: CompilerConfig) {
   private val globalState = TypingGlobalState(
     new ClassTable(classpath(config.classPath.asScala.toSeq), if (ClassTable.classpathFirst) null else ClassTable.shared),
     new AstBindingIndex,
-    Map[String, TypeNameResolver](),
+    new java.util.HashMap[String, TypeNameResolver](),
     // Identity-keyed for the same reason as AstBindingIndex: a structural key hashes the
     // whole declaration subtree on every lookup.
-    new java.util.IdentityHashMap[AST.Node, Seq[TypeParam]]().asScala,
+    new java.util.IdentityHashMap[AST.Node, java.util.List[TypeParam]](),
     new TypeAliasRegistry,
     new ExtensionTable(name => Typing.builtinExtensions.getOrElse(name, Nil).asJava),
     new SemanticErrorReporter(config.maxErrorReports),
@@ -219,7 +219,7 @@ class Typing(config: CompilerConfig) {
     }
     loaded.table
   }
-  private val diagnostics = new TypingDiagnostics(this, session)
+  private val diagnostics = new TypingDiagnostics(session)
   /** Classes and interfaces the outline pass reported E0016 for, in source order. */
   private[compiler] val cyclicDefinitions = scala.collection.mutable.Buffer[ClassDefinition]()
 
@@ -245,7 +245,9 @@ class Typing(config: CompilerConfig) {
     val kept = definition.interfaces.asScala.filterNot(reaches)
     if (kept.length != definition.interfaces.size) definition.setInterfaces(kept.toArray)
   }
-  private val typeNodes: TypeNodeResolution = TypeNodeResolution.create(this)
+  private val typeNodes: TypeNodeResolution =
+    Class.forName("onion.compiler.typing.OnionTypeNodes").getConstructor(classOf[Typing])
+      .newInstance(this).asInstanceOf[TypeNodeResolution]
 
   /** Under `--contracts runtime` a proved `ensures` needs no guard: take it out of the guarded method. */
   private[compiler] def dropProvedEnsuresGuard(className: String, methodName: String, location: Location): Unit =
@@ -275,7 +277,7 @@ class Typing(config: CompilerConfig) {
    * typing whose result is kept compares it before and after, so it can tell a clean typing
    * from one whose errors were only muted (#3067).
    */
-  private[compiler] var suppressedErrorCount: Long = 0L
+  private[compiler] def suppressedErrorCount: Long = diagnostics.suppressedErrorCount
 
   /**
    * E0117, a retired `self` (RFC #2788), is about spelling, so it holds however the code around
@@ -295,7 +297,7 @@ class Typing(config: CompilerConfig) {
 
   private def reportMutedRetiredSelf(): Unit =
     retiredSelfMuted.foreach { case (key @ (file, _, _), location) =>
-      if (retiredSelfReported.add(key)) diagnostics.reportIn(file, SemanticError.SELF_RETIRED, location, Seq())
+      if (retiredSelfReported.add(key)) diagnostics.reportIn(file, SemanticError.SELF_RETIRED, location, Array.empty[AnyRef])
     }
 
   /**
@@ -325,7 +327,7 @@ class Typing(config: CompilerConfig) {
 
   private def reportMutedLoopJumps(): Unit =
     loopJumpMuted.foreach { case (key @ (file, _, _), (error, location)) =>
-      if (loopJumpSettled.add(key)) diagnostics.reportIn(file, error, location, Seq())
+      if (loopJumpSettled.add(key)) diagnostics.reportIn(file, error, location, Array.empty[AnyRef])
     }
 
   def withSuppressedReporting[A](block: => A): A = {
@@ -425,7 +427,7 @@ class Typing(config: CompilerConfig) {
     report(error, node.location, items*)
   }
   def report(error: SemanticError, location: Location, items: AnyRef*): Unit =
-    if (!cascadesFromCycle(error, items)) diagnostics.report(error, location, items)
+    if (!cascadesFromCycle(error, items)) diagnostics.report(error, location, items.toArray)
 
   /** After E0016, the cut supertype edges make `I` lose `J`'s methods and its conversion to
    *  `J`, so a correct call or assignment across the cycle gets a wrong E0005/E0000 (#3048).
@@ -473,7 +475,7 @@ class Typing(config: CompilerConfig) {
     }
   /** Like [[report]], in the file `sourceFile` rather than the unit being typed. */
   def reportIn(sourceFile: String, error: SemanticError, node: AST.Node, items: AnyRef*): Unit =
-    diagnostics.reportIn(sourceFile, error, node.location, items)
+    diagnostics.reportIn(sourceFile, error, node.location, items.toArray)
 
   def reportUnusedVariables(context: LocalContext): Unit =
     diagnostics.reportUnusedVariables(context)
@@ -518,7 +520,7 @@ class Typing(config: CompilerConfig) {
   def problems: Array[CompileError] = diagnostics.problems
   /** Error count so far; used to checkpoint speculative closure-body typing (issue #316). */
   private[compiler] def problemCount: Int = diagnostics.problemCount
-  def warnings: java.util.List[CompileWarning] = diagnostics.warnings
+  def warnings: java.util.List[CompileWarning] = diagnostics.warningReporter.getWarnings
   def typedBindings: java.util.Map[AST.Node, TypedAST.Node] = session.global.bindings.allTypedBindings
   def sourceClasses: Array[ClassDefinition] = table_.classes.values.asScala.toArray
   def topClass: String = {
@@ -535,8 +537,8 @@ class Typing(config: CompilerConfig) {
   private[compiler] def kernelNodeOf[A <: Node : scala.reflect.ClassTag](astNode: AST.Node): Option[A] =
     lookupKernelNode(astNode).collect { case a: A => a }
   def typedNodeOf(astNode: AST.Node): Option[TypedAST.Node] = lookupKernelNode(astNode)
-  private[compiler] def add(className: String, mapper: TypeNameResolver): Unit = session.global.mappers(className) = mapper
-  private[compiler] def find(className: String): Option[TypeNameResolver] = session.global.mappers.get(className)
+  private[compiler] def add(className: String, mapper: TypeNameResolver): Unit = session.global.mappers.put(className, mapper)
+  private[compiler] def find(className: String): Option[TypeNameResolver] = Option(session.global.mappers.get(className))
   // Extension method registration
   private[compiler] def registerExtensionDeclaration(decl: AST.ExtensionDeclaration, container: ClassDefinition): Unit = {
     session.global.extensions.registerDeclaration(decl, container)
@@ -588,8 +590,8 @@ class Typing(config: CompilerConfig) {
     }
   }
 
-  private[compiler] def createTypeParams(nodes: List[AST.TypeParameter]): Seq[TypeParam] =
-    typeNodes.createTypeParams(nodes.asJava).asScala.toSeq
+  private[compiler] def createTypeParams(nodes: java.util.List[AST.TypeParameter]): java.util.List[TypeParam] =
+    typeNodes.createTypeParams(nodes)
 
   // Accessors below read/write the *active* unit context (session.currentContext); they exist for
   // collaborators that must observe whichever unit is being processed at call time
@@ -601,9 +603,9 @@ class Typing(config: CompilerConfig) {
   private[compiler] def unit_ : AST.CompilationUnit = currentUnitContext.unit
   private[compiler] def typeParams_ : TypeParamScope = currentUnitContext.currentTypeParams
   private[compiler] def setTypeParams(value: TypeParamScope): Unit = currentUnitContext.setCurrentTypeParams(value)
-  private[compiler] def declaredTypeParams_ : collection.mutable.Map[AST.Node, Seq[TypeParam]] = session.global.declaredTypeParams
-  private[compiler] def typeAliases_ : collection.mutable.Map[String, TypeAliasEntry] = session.global.typeAliases.entries
-  private[compiler] def typeAliasResolutionStack_ : collection.mutable.Set[String] = session.global.typeAliases.resolutionStack
+  private[compiler] def declaredTypeParams_ : java.util.Map[AST.Node, java.util.List[TypeParam]] = session.global.declaredTypeParams
+  private[compiler] def typeAliases_ : java.util.Map[String, TypeAliasEntry] = session.global.typeAliases.entries
+  private[compiler] def typeAliasResolutionStack_ : java.util.Set[String] = session.global.typeAliases.resolutionStack
   private[compiler] def reporter_ : SemanticErrorReporter = diagnostics.reporter
   private[compiler] def warningReporter_ : WarningReporter = diagnostics.warningReporter
 

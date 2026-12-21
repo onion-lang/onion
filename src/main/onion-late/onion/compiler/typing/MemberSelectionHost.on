@@ -24,7 +24,7 @@ final class MemberSelectionHost(val typing: Typing, val bodyContext: BodyTypingC
   }
 public:
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    bodyContext.report(error, node, ScalaInterop::varargs(items))
+    bodyContext.report(error, node, items)
   def definition(): TypedAST.ClassDefinition =
     bodyContext.definition()
   def rootClass(): TypedAST.ClassType =
@@ -57,7 +57,7 @@ public:
   def readsTopLevelVar(target: TypedAST.Term): Boolean {
     if !(target is TypedAST.RefStaticField) { return false }
     val field = (target as TypedAST.RefStaticField).field()
-    return !Modifier::isFinal(field.modifier()) && bodyContext.topLevelClass().contains(field.affiliation())
+    return !Modifier::isFinal(field.modifier()) && bodyContext.topLevelClass() === field.affiliation()
   }
   def arrayLengthSelection(): ResolvedMemberSelection =
     new ResolvedArrayLengthSelection()

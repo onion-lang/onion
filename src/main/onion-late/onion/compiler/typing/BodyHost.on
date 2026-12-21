@@ -34,7 +34,7 @@ public:
   def isMemberAccessible(member: TypedAST.MemberRef, context: TypedAST.ClassType): Boolean =
     MemberAccess::isMemberAccessible(member, context)
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    bodyContext.report(error, node, ScalaInterop::varargs(items))
+    bodyContext.report(error, node, items)
   def table(): ClassTable =
     bodyContext.table()
   def findMethod(node: AST.Node, target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method =
@@ -61,7 +61,7 @@ public:
   def addArgument(arg: AST.Argument, context: LocalContext): TypedAST.Type =
     body.addArgument(arg, context)
   def inScope(context: LocalContext, body: java.util.function.Supplier[TypedAST.Term]): TypedAST.Term =
-    context.openScope(ScalaInterop::byName(body)) as TypedAST.Term
+    context.openScope(body) as TypedAST.Term
   def typeBlockExpression(node: AST.BlockExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     body.controlExpressionTyping().typeBlockExpression(node, context, expected)
   def termToStatement(node: AST.Node, term: TypedAST.Term): TypedAST.ActionStatement =
@@ -156,16 +156,8 @@ public:
     val facts = body.extractNarrowing(condition, context)
     val stable = if whenTrue { facts.positive() } else { facts.negative() }
     val mutable = if whenTrue { facts.mutablePositive() } else { facts.mutableNegative() }
-    val it = stable.iterator()
-    while it.hasNext() {
-      val entry = it.next()
-      context.addNarrowing(entry._1(), entry._2())
-    }
-    val flows = mutable.iterator()
-    while flows.hasNext() {
-      val entry = flows.next()
-      context.addFlowNarrowing(entry._1(), entry._2())
-    }
+    foreach (name, tp) in stable { context.addNarrowing(name, tp) }
+    foreach (name, tp) in mutable { context.addFlowNarrowing(name, tp) }
   }
   def binaryTerm(kind: Object, tp: TypedAST.Type, left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term =
     new TypedAST.BinaryTerm((kind as TypedAST.BinaryTerm.Kind), tp, left, right)
@@ -204,7 +196,7 @@ public:
   def processAssignableQuietly(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
     body.processAssignable(node, expected, term, true)
   def iterableWidening(target: TypedAST.Type, actual: TypedAST.Type): TypedAST.Type =
-    ScalaInterop::orNull(AssignmentTyping::iterableWideningOf(bodyContext.table(), target, actual))
+    AssignmentTyping::iterableWideningOf(bodyContext.table(), target, actual)
   def widenToIterableHint(name: String, wider: TypedAST.Type): Object =
     new SemanticErrorReporter.WidenToIterableHint(name, wider)
   def isGenericMethod(method: TypedAST.Method): Boolean =
@@ -228,7 +220,7 @@ public:
   def fieldOf(owner: Object, name: String): TypedAST.FieldRef =
     (owner as TypedAST.ClassType).field(name)
   def topLevelClass(): Object =
-    ScalaInterop::orNull(bodyContext.topLevelClass())
+    bodyContext.topLevelClass()
   def isPrimaryParameter(name: String): Boolean =
     bodyContext.definition().primaryParameterNames().contains(name)
   def localNames(context: LocalContext): String[] =
@@ -340,11 +332,11 @@ public:
     bodyContext.warningReporter().nullToNonNullable(location, typeName)
   }
   def isTopLevelClass(tp: Object): Boolean =
-    bodyContext.topLevelClass().contains(tp)
-  def flowNarrowing(context: LocalContext, name: String): TypedAST.Type =
-    ScalaInterop::orNull(context.getFlowNarrowing(name))
-  def fieldNarrowing(context: LocalContext, name: String): TypedAST.Type =
-    ScalaInterop::orNull(context.getFieldNarrowing(name))
+    bodyContext.topLevelClass() === tp
+  def flowNarrowing(context: LocalContext, name: String): TypedAST.Type? =
+    context.getFlowNarrowing(name)
+  def fieldNarrowing(context: LocalContext, name: String): TypedAST.Type? =
+    context.getFieldNarrowing(name)
   def isLaterParameter(context: LocalContext, name: String): Boolean =
     context.laterParameterNames().contains(name)
   def localRef(bind: ClosureLocalBinding, knownNonNull: Boolean, elementsNonNull: Boolean): TypedAST.Term {

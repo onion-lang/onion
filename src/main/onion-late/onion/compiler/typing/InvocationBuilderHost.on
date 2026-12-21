@@ -37,13 +37,13 @@ public:
   def isSuperType(a: TypedAST.Type, b: TypedAST.Type): Boolean =
     TypedAST.TypeRules::isSuperType(a, b)
   def typeArgumentName(t: TypedAST.Type): String =
-    TraitInstanceKeys::typeArgumentName(t)
+    OnionTypingChecks::typeArgumentName(t)
   def sourceForm(t: TypedAST.Type): String =
     onion.compiler.toolbox.OnionTypeForms::sourceForm(t)
   def constraintsOf(tp: TypedAST.TypeParameter): java.util.List[TypedAST.ClassType] =
     tp.constraints()
   def lookupLocal(context: LocalContext, name: String): ClosureLocalBinding =
-    ScalaInterop::orNull(context.lookupOpt(name))
+    context.lookup(name)
   def substGet(subst: scala.collection.immutable.Map[String, TypedAST.Type], name: String): TypedAST.Type =
     ScalaInterop::orNull(subst.get(name))
   def substEntries(subst: scala.collection.immutable.Map[String, TypedAST.Type]): java.util.List[Object] {

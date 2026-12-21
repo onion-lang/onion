@@ -67,13 +67,9 @@ public:
     AssignabilitySupport::typeVariableSlotFits(slot, arg, bodyContext.table())
   def isBareNullableTypeVariable(tp: TypedAST.Type): Boolean =
     TypeRelations::isBareNullableTypeVariable(tp)
-  def constantIntOf(term: TypedAST.Term): Integer {
-    val value = ConstantNarrowing::constantIntOf(term)
-    if value.isEmpty() { return null }
-    return value.get() as Integer
-  }
+  def constantIntOf(term: TypedAST.Term): Integer = OnionTypingChecks::constantInt(term)
   def constantFits(bt: TypedAST.BasicType, value: Int): Boolean =
-    ConstantNarrowing::fits(bt, value)
+    OnionTypingChecks::fits(bt, value)
   def unboxing(term: TypedAST.Term, target: TypedAST.BasicType): TypedAST.Term =
     OnionBoxingRules::unboxing(bodyContext.table(), term, target)
   def adaptArgument(term: TypedAST.Term, formal: TypedAST.Type): TypedAST.Term =
@@ -93,7 +89,7 @@ public:
   def typedTerms(nodes: AST.Expression[], context: LocalContext): TypedAST.Term[] =
     body.typedTerms(nodes, context)
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    bodyContext.report(error, node, ScalaInterop::varargs(items))
+    bodyContext.report(error, node, items)
   def rootClass(): TypedAST.ClassType =
     bodyContext.rootClass()
   def types(terms: TypedAST.Term[]): TypedAST.Type[] =

@@ -14,7 +14,7 @@ public:
   def typed(node: AST.Expression, context: LocalContext): TypedAST.Term =
     ScalaInterop::orNull(body.typed(node, context, null))
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    bodyContext.report(error, node, ScalaInterop::varargs(items))
+    bodyContext.report(error, node, items)
   def isAssignable(target: TypedAST.Type, source: TypedAST.Type): Boolean =
     TypedAST.TypeRules::isAssignable(target, source)
   def rootClass(): TypedAST.ClassType =

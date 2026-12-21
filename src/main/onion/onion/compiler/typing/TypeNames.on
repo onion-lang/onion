@@ -5,13 +5,11 @@ import {
   onion.compiler.ImportItem
   onion.compiler.TypedAST
   java.util.HashMap
-  scala.collection.immutable.Seq as SSeq
-  scala.collection.immutable.List as SList
 }
 
 /** Resolved type parameters carry one dictionary constraint per type-class bound. */
 record TypeParam(name: String, variableType: TypedAST.TypeVariableType, upperBound: TypedAST.ClassType,
-                 constraints: SList[TypedAST.ClassType])
+                 constraints: List[TypedAST.ClassType])
 
 /** A nested declaration may shadow a parameter without mutating the enclosing scope. */
 final class TypeParamScope {
@@ -19,7 +17,7 @@ final class TypeParamScope {
 public:
   def this {}
 
-  def get(name: String): scala.Option[TypeParam] = scala.Option::apply(params.get(name))
+  def get(name: String): TypeParam? = params.get(name)
 
   def extended(parameters: List[TypeParam]): TypeParamScope {
     if parameters.isEmpty() { return this }
@@ -30,8 +28,8 @@ public:
   }
 }
 
-record TypeAliasEntry(fqcn: String, typeParameters: SSeq[TypeParam], targetDescriptor: AST.TypeDescriptor,
-                      node: AST.TypeAliasDeclaration, imports: SSeq[ImportItem])
+record TypeAliasEntry(fqcn: String, typeParameters: List[TypeParam], targetDescriptor: AST.TypeDescriptor,
+                      node: AST.TypeAliasDeclaration, imports: List[ImportItem])
 
 /** Name resolution is tied to the imports and owner of one declaration. */
 interface TypeNameResolver {

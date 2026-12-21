@@ -1,0 +1,68 @@
+module onion.compiler.typing
+
+import {
+  java.util.Arrays
+  onion.compiler.CompileError
+  onion.compiler.LocalContext
+  onion.compiler.Location
+  onion.compiler.SemanticError
+  onion.compiler.SemanticErrorReporter
+  onion.compiler.WarningReporter
+  onion.compiler.exceptions.CompilationException
+  onion.compiler.typing.session.TypingSession
+}
+
+/** Diagnostic state follows the active unit. Count errors hidden by speculative
+ *  typing separately so a rejected candidate cannot look successful (#316). */
+final class TypingDiagnostics(val session: TypingSession) {
+  var suppressed: Long = 0L
+  def enabled(): Boolean = session.currentContext().reportingSuppressed() == 0
+  def file(): String = session.currentContext().unit.sourceFile()
+
+public:
+  def reporter(): SemanticErrorReporter = session.global.diagnostics()
+  def warningReporter(): WarningReporter = session.global.warnings()
+  def suppressedErrorCount(): Long = suppressed
+  def problems(): CompileError[] = reporter().getProblems()
+  def problemCount(): Int = reporter().problemCount()
+
+  def finishOrThrow(): void {
+    val errors = problems()
+    if errors.length > 0 {
+      throw new CompilationException(java.util.List::copyOf(Arrays::asList(errors)))
+    }
+  }
+
+  def report(error: SemanticError, location: Location, items: Object[]): void {
+    if !enabled() { suppressed++; return }
+    reporter().setSourceFile(file())
+    reporter().report(error, location, items)
+  }
+
+  /** A later pass may report a problem against a different source file (#2781). */
+  def reportIn(source: String?, error: SemanticError, location: Location, items: Object[]): void {
+    if !enabled() { return }
+    reporter().setSourceFile(source ?: file())
+    reporter().report(error, location, items)
+  }
+
+  def reportUnusedVariables(context: LocalContext): void {
+    if !enabled() { return }
+    val warnings = warningReporter()
+    warnings.setSourceFile(file())
+    foreach variable in context.unusedLocalVariables() {
+      warnings.unusedVariable(variable.location(), variable.name())
+    }
+    // The compiler synthesizes dictionary parameters for type class constraints.
+    foreach param in context.unusedParameters() {
+      if !param.name().startsWith("dict$") { warnings.unusedParameter(param.location(), param.name()) }
+    }
+  }
+
+  def checkAndReportShadowing(name: String, location: Location, context: LocalContext): void {
+    if !enabled() || name.startsWith("symbol#") || name.startsWith("$") { return }
+    val warnings = warningReporter()
+    warnings.setSourceFile(file())
+    if context.shadows(name) { warnings.shadowedVariable(location, name, null) }
+  }
+}

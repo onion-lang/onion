@@ -556,7 +556,7 @@ public:
   def displayName(tp: TypedAST.Type): String = tp.displayName()
   def interfaceMethods(tp: TypedAST.ClassType): TypedAST.Method[] =
     onion.compiler.toolbox.Classes::getInterfaceMethods(tp).toArray(new TypedAST.Method[0])
-  def typeArgumentName(tp: TypedAST.Type): String = TraitInstanceKeys::typeArgumentName(tp)
+  def typeArgumentName(tp: TypedAST.Type): String = OnionTypingChecks::typeArgumentName(tp)
   def hasTraitInstance(traitName: String, typeKey: String): Boolean =
     typing.traitInstances().contains(new scala.Tuple2[String, String](traitName, typeKey))
   def putTraitInstance(traitName: String, typeKey: String, className: String): void {

@@ -1,0 +1,113 @@
+import { regression.ShellSuite }
+
+/**
+ * Regression for #232 (final sub-case): a lambda with untyped parameters passed
+ * to an UNQUALIFIED call — a top-level function or a bare method on the current
+ * class. The unqualified path used to type every argument eagerly, so the
+ * untyped closure failed with E0052 before the target overload was resolved.
+ * It now mirrors the instance/static paths: it detects untyped-parameter
+ * closures, resolves the overload against the current class (instance or static)
+ * or the synthetic top-level class first, then types each closure against its
+ * resolved functional-interface parameter type.
+ *
+ * A classless top-level script's synthesized `main` returns void, so results are
+ * observed through a unique-keyed system property (System.out capture is not
+ * safe under ScalaTest's parallel suites).
+ */
+class UnqualifiedClosureArgSpec extends ShellSuite {
+public:
+  def this {
+    // unqualified call with an untyped-parameter closure argument
+    test("resolves a top-level function called unqualified (#232)") {
+      val v = runReadingProperty("test232.toplevel", """
+def applyF(f: Function1[Integer, Integer], x: Integer): Integer = f.call(x)
+System::setProperty("test232.toplevel", "" + applyF((n) -> n * 3, 5))
+""")
+      assert(v == "15")
+    }
+
+    test("resolves a bare static-method call inside a class") {
+      val result = runScript("""
+class Test {
+public:
+  static def applyF(f: Function1[Integer, Integer], x: Integer): Integer = f.call(x)
+  static def main(args: String[]): Integer = applyF((n) -> n * 3, 5)
+}
+""", "None")
+      assertSuccess(15, result)
+    }
+
+    test("resolves a bare instance-method call inside a class (non-static context)") {
+      val result = runScript("""
+class Test {
+public:
+  def applyF(f: Function1[Integer, Integer], x: Integer): Integer = f.call(x)
+  def go(): Integer = applyF((n) -> n * 3, 7)
+  static def main(args: String[]): Integer = new Test().go()
+}
+""", "None")
+      assertSuccess(21, result)
+    }
+
+    test("still works with a closure as the only argument") {
+      val v = runReadingProperty("test232.only", """
+def run0(f: Function0[Integer]): Integer = f.call()
+System::setProperty("test232.only", "" + run0(() -> 42))
+""")
+      assert(v == "42")
+    }
+
+    test("handles nested unqualified calls with closures") {
+      val v = runReadingProperty("test232.nested", """
+def applyF(f: Function1[Integer, Integer], x: Integer): Integer = f.call(x)
+System::setProperty("test232.nested", "" + applyF((n) -> applyF((m) -> m + 1, n), 5))
+""")
+      assert(v == "6")
+    }
+
+    // unqualified resolution is otherwise unchanged
+    test("a typed-parameter lambda argument to a top-level function still works") {
+      val v = runReadingProperty("test232.typed", """
+def applyF(f: Function1[Integer, Integer], x: Integer): Integer = f.call(x)
+System::setProperty("test232.typed", "" + applyF((n: Integer) -> n * 3, 5))
+""")
+      assert(v == "15")
+    }
+
+    test("a top-level function with normal (non-closure) args still works") {
+      val v = runReadingProperty("test232.normal", """
+def add(a: Integer, b: Integer): Integer = a + b
+System::setProperty("test232.normal", "" + add(3, 4))
+""")
+      assert(v == "7")
+    }
+
+    test("a bare static-import call (println) still works") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    println("bare-println")
+    return "ok"
+  }
+}
+""", "None")
+      assertSuccess("ok", result)
+    }
+
+    test("a callable value invoked directly still works") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Integer {
+    val f = (x: Integer) -> x + 1
+    return f(41)
+  }
+}
+""", "None")
+      assertSuccess(42, result)
+    }
+  }
+}
+
+new UnqualifiedClosureArgSpec().run()

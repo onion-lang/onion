@@ -1,0 +1,56 @@
+import { regression.ShellSuite }
+
+/**
+ * Extending a generic parent with a PRIMITIVE type argument must resolve the
+ * super constructor (issue #272). The parent's `def this(v: T)` is erased to
+ * `Box(Object)`, so a primitive super-init argument (`Box[Int](v)`) does not
+ * match by exact signature; the super path now applies the same substituted +
+ * boxing constructor match that `new Box[Int](42)` already uses. Reference type
+ * arguments continue to work, and a genuinely incompatible argument is rejected.
+ */
+class GenericSuperConstructorPrimitiveSpec extends ShellSuite {
+  val box: String = """class Box[T] { val value: T
+""" + """public: def this(v: T) { value = v }
+""" + """ def get(): T { return value } }
+"""
+
+public:
+  def this {
+    test("resolves the super constructor for a primitive type argument (Int)") {
+      assertSuccess(42, runScript(box + """class IntBox(v: Int) extends Box[Int](v) {
+""" + """public: def unwrap(): Int { return (get() as Int) } }
+""" + "class Main { public: static def main(args: String[]): Int { return new IntBox(42).unwrap() } }", "None"))
+    }
+
+    test("resolves the super constructor for a primitive Double type argument") {
+      assertSuccess(3, runScript(box + """class DBox(v: Double) extends Box[Double](v) {
+""" + """public: def unwrap(): Int { return ((get() as Double) as Int) } }
+""" + "class Main { public: static def main(args: String[]): Int { return new DBox(3.5).unwrap() } }", "None"))
+    }
+
+    test("still resolves the super constructor for a reference type argument") {
+      assertSuccess("HI", runScript(box + """class SBox(v: String) extends Box[String](v) {
+""" + """public: def unwrap(): String { return (get() as String) } }
+""" + "class Main { public: static def main(args: String[]): String { return new SBox(\"hi\").unwrap().toUpperCase() } }", "None"))
+    }
+
+    test("resolves the super constructor for a multi-parameter mixed primitive/reference parent") {
+      assertSuccess(5, runScript("""class Pair[A, B] { val a: A
+ val b: B
+""" + """public: def this(x: A, y: B) { a = x
+ b = y }
+""" + """ def first(): A { return a } }
+""" + """class IntStr(x: Int, y: String) extends Pair[Int, String](x, y) {
+""" + """public: def fst(): Int { return (first() as Int) } }
+""" + "class Main { public: static def main(args: String[]): Int { return new IntStr(5, \"z\").fst() } }", "None"))
+    }
+
+    test("rejects a super-init argument incompatible with the primitive type argument") {
+      assertFailure(-1, runScript(box + """class BadBox(v: Boolean) extends Box[Int](v) {
+""" + """public: def u(): Int { return (get() as Int) } }
+""" + "class Main { public: static def main(args: String[]): void { } }", "None"))
+    }
+  }
+}
+
+new GenericSuperConstructorPrimitiveSpec().run()

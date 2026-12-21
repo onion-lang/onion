@@ -1,0 +1,60 @@
+import { regression.ShellSuite }
+
+/** `case Result.Ok(v):` destructures a Java record, as an Onion record's pattern does (#1932). */
+class JavaRecordPatternSpec extends ShellSuite {
+  def run(body: String): onion.tools.ShellOutcome =
+    runScript("""import { onion.Result; onion.Option }
+def main(args: String[]): Int {
+""" + body + """
+}""", "None")
+  val okErr: String = """val r: Result[Int, String] = Result::ok(7)
+return select r {
+  case Result.Ok(v): v
+  case Result.Err(e): 0 - 1
+}"""
+
+public:
+  def this {
+    // a Java record pattern
+    test("binds the component of the matching case") {
+      assertSuccess(7, run(okErr))
+    }
+
+    test("takes the other case when the value is an Err") {
+      assertSuccess(-1, run(okErr.replace("Result::ok(7)", "Result::err(\"x\")")))
+    }
+
+    test("binds the component at its type argument") {
+      assertSuccess(5, run("""val r: Result[String, Int] = Result::err(5)
+return select r {
+  case Result.Ok(s): s.length
+  case Result.Err(n): n + 0
+}"""))
+    }
+
+    test("is exhaustive over the record cases: a missing case is E0042") {
+      assertFailure(-1, run("""val r: Result[Int, String] = Result::ok(1)
+return select r {
+  case Result.Ok(v): v
+}"""))
+    }
+
+    test("rejects a wrong number of bindings") {
+      assertFailure(-1, run("""val r: Result[Int, String] = Result::ok(1)
+return select r {
+  case Result.Ok(a, b): a
+  case Result.Err(e): 0
+}"""))
+    }
+
+    test("rejects a Java class that is not a record") {
+      assertFailure(-1, run("""val r: Object = "s"
+return select r {
+  case java.lang.String(x): 1
+  else: 0
+}"""))
+    }
+  }
+}
+
+new JavaRecordPatternSpec().run()

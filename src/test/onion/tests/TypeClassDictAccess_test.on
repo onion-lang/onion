@@ -1,0 +1,44 @@
+import { regression.ShellSuite }
+
+/**
+ * Type classes stage 1: `Trait[TypeArgs]::method(args)` dictionary access. For
+ * ground type arguments it resolves to the lowered instance class and works
+ * end-to-end; the dictionary-passing form for an abstract type parameter is a
+ * later stage (it currently reports a clean "type not found" error).
+ */
+class TypeClassDictAccessSpec extends ShellSuite {
+  val numeric: String = """trait Numeric[T] { def zero(): T
+ def plus(a: T, b: T): T }
+""" + """instance Numeric[Integer] { def zero(): Integer = 0
+ def plus(a: Integer, b: Integer): Integer { return a + b } }
+"""
+
+public:
+  def this {
+    // Trait[T]::method dictionary access (ground types)
+    test("calls a nullary trait method") {
+      assertSuccess(0, runScript(numeric + "def main(args: String[]): Int { return Numeric[Integer]::zero() }", "None"))
+    }
+
+    test("calls a binary trait method") {
+      assertSuccess(7, runScript(numeric + "def main(args: String[]): Int { return Numeric[Integer]::plus(3, 4) }", "None"))
+    }
+
+    test("nests dictionary accesses") {
+      assertSuccess(9, runScript(numeric + "def main(args: String[]): Int { return Numeric[Integer]::plus(Numeric[Integer]::zero(), 9) }", "None"))
+    }
+
+    test("computes a real sum through ground dictionary access") {
+      assertSuccess(10, runScript(numeric + """def sumL(xs: List[Integer]): Integer { var acc: Integer = Numeric[Integer]::zero()
+ foreach x: Integer in xs { acc = Numeric[Integer]::plus(acc, x) }
+ return acc }
+def main(args: String[]): Int { return sumL([1,2,3,4]) }""", "None"))
+    }
+
+    test("does not disturb ordinary static calls") {
+      assertSuccess("42", runScript("def main(args: String[]): String { return Long::toString(42L) }", "None"))
+    }
+  }
+}
+
+new TypeClassDictAccessSpec().run()

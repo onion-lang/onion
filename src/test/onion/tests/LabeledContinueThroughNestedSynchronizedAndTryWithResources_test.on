@@ -1,0 +1,66 @@
+import { regression.ShellSuite }
+
+/**
+ * A labeled `continue` that unwinds through a *mix* of `synchronized(...) { ... }`
+ * and `try (resource) { ... }` must both release the monitor and close the
+ * resource, on every iteration, in the right order for whichever is innermost --
+ * the same "every early-exit path must run the pending cleanup actions" guarantee
+ * already covered for a labeled `break` unwinding through this exact mix
+ * (`LabeledBreakContinueThroughNestedSynchronizedSpec`), and for a labeled
+ * `continue` unwinding through *either* construct nested purely inside itself
+ * (`LabeledBreakContinueThroughNestedSynchronizedSpec` for nested `synchronized`,
+ * `LabeledContinueThroughNestedTryWithResourcesSpec` for nested try-with-resources),
+ * but not yet exercised for `continue` across the two constructs mixed together.
+ */
+class LabeledContinueThroughNestedSynchronizedAndTryWithResourcesSpec extends ShellSuite {
+  val log: String = """class Log { public: static var s: String = "" }
+"""
+  val autoCloseable: String = """import { java.lang.AutoCloseable; }
+"""
+  val resource: String = """class R conforms AutoCloseable {
+""" + """  val name: String
+""" + """public:
+""" + """  def this(n: String) { name = n }
+""" + """  def close(): void { Log::s = Log::s + "close(" + name + ")" }
+""" + """}
+"""
+
+public:
+  def this {
+    test("closes the resource and releases the monitor on every iteration when a labeled continue unwinds through synchronized nested inside try-with-resources") {
+      assertSuccess("close(r)close(r)|reacquired", runScript(autoCloseable + log + resource + """def f(): void {
+""" + """  outer: foreach x: Int in [1,2] {
+""" + """    try (val r = new R("r")) {
+""" + """      synchronized("LOCK") {
+""" + """        continue outer
+""" + """      }
+""" + """    }
+""" + """  }
+""" + """}
+""" + """def main(args: String[]): String {
+""" + """  f()
+""" + """  synchronized("LOCK") { Log::s = Log::s + "|reacquired" }
+""" + """  return Log::s
+""" + "}", "None"))
+    }
+
+    test("closes the resource and releases the monitor on every iteration when a labeled continue unwinds through try-with-resources nested inside synchronized") {
+      assertSuccess("close(r)close(r)|reacquired", runScript(autoCloseable + log + resource + """def f(): void {
+""" + """  outer: foreach x: Int in [1,2] {
+""" + """    synchronized("LOCK") {
+""" + """      try (val r = new R("r")) {
+""" + """        continue outer
+""" + """      }
+""" + """    }
+""" + """  }
+""" + """}
+""" + """def main(args: String[]): String {
+""" + """  f()
+""" + """  synchronized("LOCK") { Log::s = Log::s + "|reacquired" }
+""" + """  return Log::s
+""" + "}", "None"))
+    }
+  }
+}
+
+new LabeledContinueThroughNestedSynchronizedAndTryWithResourcesSpec().run()

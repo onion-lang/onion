@@ -1,0 +1,138 @@
+import { regression.ShellSuite }
+
+/** A class with two unrelated interface defaults for one method compiled, then threw
+  * AbstractMethodError at the call (issue #2835). */
+class ConflictingInterfaceDefaultsSpec extends ShellSuite {
+  def codes(src: String): List[String?] = allCodes(src, "test.on", 10)
+  def run(src: String, expr: String): onion.tools.ShellOutcome =
+    runScript(src + """
+class Main {
+public:
+  static def main(args: String[]): Int { return #{expr} }
+}
+""", "None")
+  val unrelated: String = """
+interface A { def g(): Int = 1 }
+interface B { def g(): Int = 2 }
+"""
+
+public:
+  def this {
+    // a class that inherits unrelated defaults for one method
+    test("is E0116 at the class") {
+      val c = codes(unrelated + """
+class C conforms A, B {
+public:
+  def this {}
+}
+println(new C().g())
+""")
+      assertEquals(c, ["E0116"])
+    }
+
+    test("is E0116 when both defaults arrive through one interface") {
+      val c = codes(unrelated + """
+interface AB conforms A, B { }
+class C conforms AB {
+public:
+  def this {}
+}
+println(new C().g())
+""")
+      assertEquals(c, ["E0116"])
+    }
+
+    test("is E0116 at the concrete subclass of an abstract class that leaves the clash open") {
+      val c = codes(unrelated + """
+abstract class P conforms A, B { }
+class C extends P {
+public:
+  def this {}
+}
+println(new C().g())
+""")
+      assertEquals(c, ["E0116"])
+    }
+
+    test("is E0116 for a record") {
+      val c = codes(unrelated + """
+record R(x: Int) conforms A, B
+println(new R(1).g())
+""")
+      assertEquals(c, ["E0116"])
+    }
+
+    test("is not reported for a method with different parameters (an overload)") {
+      val r = run("""
+interface A { def g(): Int = 1 }
+interface B { def g(x: Int): Int = x }
+class C conforms A, B {
+public:
+  def this {}
+}
+""", "new C().g() + new C().g(5)")
+      assertSuccess(6, r)
+    }
+
+    // a class whose defaults are settled
+    test("runs the class's own override") {
+      val r = run(unrelated + """
+class C conforms A, B {
+public:
+  def this {}
+  override def g(): Int = 3
+}
+""", "new C().g()")
+      assertSuccess(3, r)
+    }
+
+    test("runs a superclass method, which wins over both defaults") {
+      val r = run(unrelated + """
+class P { public: def this {} def g(): Int = 3 }
+class C extends P conforms A, B {
+public:
+  def this {}
+}
+""", "new C().g()")
+      assertSuccess(3, r)
+    }
+
+    test("runs the default of the more specific interface") {
+      val r = run("""
+interface A { def g(): Int = 1 }
+interface B conforms A { def g(): Int = 2 }
+class C conforms A, B {
+public:
+  def this {}
+}
+""", "new C().g()")
+      assertSuccess(2, r)
+    }
+
+    test("runs the one default when the other interface only declares the method") {
+      val r = run("""
+interface A { def g(): Int = 1 }
+interface B { def g(): Int }
+class C conforms A, B {
+public:
+  def this {}
+}
+""", "new C().g()")
+      assertSuccess(1, r)
+    }
+
+    test("leaves an abstract class alone") {
+      val r = run(unrelated + """
+abstract class P conforms A, B { }
+class C extends P {
+public:
+  def this {}
+  override def g(): Int = 3
+}
+""", "new C().g()")
+      assertSuccess(3, r)
+    }
+  }
+}
+
+new ConflictingInterfaceDefaultsSpec().run()

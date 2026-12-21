@@ -1,0 +1,28 @@
+import { regression.ShellSuite }
+
+/**
+ * `super` in an `extension` method used to report E0050 "static context", although `this`
+ * works there (#2688). The error stays, but now names the real reason.
+ */
+class ExtensionSuperDiagnosticSpec extends ShellSuite {
+  def errors(src: String): List[onion.compiler.CompileError] = errors(src, "test.on", 10)
+
+public:
+  def this {
+    // super inside an extension method (#2688)
+    test("is still E0050, and the message points at the extension, not at a static context") {
+      val errs = errors("\nextension String {\n  def tw(): String = super.toString() + this\n}\nIO::println(\"ab\".tw())\n        ")
+      assert(errs.size == 1)
+      assert(errs.head.message.contains("`super`"))
+      assert(errs.head.message.contains("`extension`"))
+    }
+
+    test("keeps the plain E0050 text for super in a static method") {
+      val errs = errors("\nclass A {\npublic:\n  static def f(): String = super.toString()\n}\n        ")
+      assert(errs.size == 1)
+      assert(!errs.head.message.contains("`extension`"))
+    }
+  }
+}
+
+new ExtensionSuperDiagnosticSpec().run()

@@ -1,0 +1,59 @@
+import { regression.ShellSuite }
+
+/** Regression test for issue #2575: an auto-CLI `main` or `tool` default that reads an earlier parameter. */
+class CliDefaultEarlierParamSpec extends ShellSuite {
+public:
+  def this {
+    // a default that reads an earlier parameter
+    test("works on an auto-CLI main, defaulted and overridden") {
+      val src = """def main(a: Int, b: Int = a * 2): void { IO::println("sum=" + (a + b)) }
+"""
+      val captured = captureScript(src, "None", ["5"])
+      val r = captured.result()
+      val out = captured.output()
+      assert(r.succeeded(), out)
+      assert(out.contains("sum=15"), out)
+      val second = captureScript(src, "None", ["5", "--b", "1"])
+      val r2 = second.result()
+      val out2 = second.output()
+      assert(r2.succeeded(), out2)
+      assert(out2.contains("sum=6"), out2)
+    }
+
+    test("works on a tool") {
+      val src = """tool scale(a: Int, b: Int = a * 2) requires { console } {
+  IO::println("sum=" + (a + b))
+}
+"""
+      val captured = captureScript(src, "None", ["5"])
+      val r = captured.result()
+      val out = captured.output()
+      assertSuccess(0, r)
+      assert(out.contains("sum=15"), out)
+      val second = captureScript(src, "None", ["5", "--b", "1"])
+      val r2 = second.result()
+      val out2 = second.output()
+      assertSuccess(0, r2)
+      assert(out2.contains("sum=6"), out2)
+    }
+
+    test("reads the parameter, not the script's String[] args") {
+      val captured = captureScript("""def main(args: String, out: String = args + ".out"): void { IO::println("out=" + out) }
+""", "None", ["in.txt"])
+      val r = captured.result()
+      val out = captured.output()
+      assert(r.succeeded(), out)
+      assert(out.contains("out=in.txt.out"), out)
+    }
+
+    test("evaluates each default once, in order, seeing earlier defaults") {
+      val captured = captureScript(("var count: Int = 0\ndef tick(): Int { count = count + 1; return count * 10 }\ndef main(a: Int, b: Int = tick(), c: Int = b + a, name: String = \"n\" + c): void {\n  IO::println(\"a=#" + "{a} b=#" + "{b} c=#" + "{c} name=#" + "{name} ticks=#" + "{count}\")\n}\n"), "None", ["1"])
+      val r = captured.result()
+      val out = captured.output()
+      assert(r.succeeded(), out)
+      assert(out.contains("a=1 b=10 c=11 name=n11 ticks=1"), out)
+    }
+  }
+}
+
+new CliDefaultEarlierParamSpec().run()

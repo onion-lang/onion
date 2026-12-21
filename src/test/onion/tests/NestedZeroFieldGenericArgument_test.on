@@ -1,0 +1,53 @@
+import { regression.ShellSuite }
+
+/**
+ * A zero-field case of a generic ADT enum (e.g. `case Leaf` in
+ * `enum Tree[T] { case Leaf; case Node(v: T, l: Tree[T], r: Tree[T]) }`) infers
+ * its type argument fine when it is the direct right-hand side of an annotated
+ * `val` (`val t: Tree[Int] = new Leaf()`), but previously failed with `E0066`
+ * ("raw type ... not allowed") when it appeared as a *nested* constructor
+ * argument one level down (`new Node(1, new Leaf(), new Leaf())`) -- even
+ * though the pinning annotation (`Tree[Int]`) is already fully to the left of
+ * the whole expression (issue #1399).
+ *
+ * `ConstructionTyping.typeNewObject` types constructor arguments eagerly,
+ * before the target constructor overload -- and so the expected parameter
+ * types -- are known. A zero-field case has nothing else to pin its type
+ * parameter from, so typing it with no expected type reported E0066
+ * immediately, which aborted the whole argument list before the existing
+ * expected-type retry machinery (`retypeConstructorArguments`, added for
+ * #232) ever ran -- that machinery only recovers an argument that typed to
+ * the *wrong* type, not one that failed outright.
+ */
+class NestedZeroFieldGenericArgumentSpec extends ShellSuite {
+  val tree: String = """enum Tree[T] { case Leaf; case Node(v: T, l: Tree[T], r: Tree[T]) }
+""" + """def sumTree(t: Tree[Int]): Int = select t {
+""" + """  case n is Node[Int]: n.v() + sumTree(n.l()) + sumTree(n.r())
+""" + """  case l is Leaf[Int]: 0
+""" + """}
+"""
+
+public:
+  def this {
+    test("infers a zero-field generic case's type argument as a direct expected-type target") {
+      assertSuccess(0, runScript(tree + "def main(args: String[]): Int { val t: Tree[Int] = new Leaf(); return sumTree(t) }", "None"))
+    }
+
+    test("infers a zero-field generic case's type argument nested inside another constructor's argument list") {
+      assertSuccess(3, runScript(tree + "def main(args: String[]): Int { val t: Tree[Int] = new Node(1, new Node(2, new Leaf(), new Leaf()), new Leaf()); return sumTree(t) }", "None"))
+    }
+
+    test("infers a zero-field generic case nested two levels deep") {
+      assertSuccess(6, runScript(tree + "def main(args: String[]): Int { " + "val t: Tree[Int] = new Node(1, new Node(2, new Node(3, new Leaf(), new Leaf()), new Leaf()), new Leaf()); " + "return sumTree(t) }", "None"))
+    }
+
+    test("still rejects a genuinely ambiguous nested raw generic constructor call") {
+      assertFailure(-1, runScript("""enum Tree[T] { case Leaf; case Node(v: T, l: Tree[T], r: Tree[T]) }
+""" + """class Ambiguous { public: def this(a: Tree[Int], b: Tree[Int]) {}
+ def this(a: Tree[String], b: Tree[String]) {} }
+""" + "def main(args: String[]): void { val a = new Ambiguous(new Leaf(), new Leaf()) }", "None"))
+    }
+  }
+}
+
+new NestedZeroFieldGenericArgumentSpec().run()

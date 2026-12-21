@@ -33,11 +33,15 @@ final class TypingBodyPass conforms TypingBody {
   val additions: OnionAdditions
   val lookups: OnionMethodLookups
   val patterns: OnionPatternEquals
-  val assign: AssignabilitySupport
+  val assign: AssignmentConversion
   val dispatch: OnionExpressionDispatch
   val literals: OnionCollectionLiterals
   val names: OnionNames
-  val methods: MethodBodySupport
+  val methods: OnionMethodBodies
+  val constructors: OnionConstructorBodies
+  val defaults: OnionParameterDefaults
+  val clauses: OnionContractClauses
+  val declarationTyping: OnionDeclarationBodies
   val declarations: DeclarationBodySupport
   val typeBodies: OnionTypeBodies
   val top: TopLevelHost
@@ -64,16 +68,20 @@ public:
     additions = new OnionAdditions(host)
     lookups = new OnionMethodLookups(new LookupHost(typing, bodyContext))
     patterns = new OnionPatternEquals(new PatternHost(bodyContext, this))
-    assign = new AssignabilitySupport(bodyContext)
+    assign = new AssignmentConversion(host)
     dispatch = new OnionExpressionDispatch(this)
     literals = new OnionCollectionLiterals(host)
     names = new OnionNames(host)
-    methods = new MethodBodySupport(typing, unitContext, bodyContext, this, construction)
+    val methodHost = new MethodBodyHost(typing, unitContext, bodyContext, this, construction)
+    methods = new OnionMethodBodies(methodHost)
+    constructors = new OnionConstructorBodies(methodHost)
+    defaults = new OnionParameterDefaults(methodHost)
+    clauses = new OnionContractClauses(methodHost)
+    declarationTyping = new OnionDeclarationBodies()
     declarations = new DeclarationBodySupport(typing, unitContext, bodyContext,
-      new ClassInitializerSupport(typing, this), methods, this)
-    typeBodies = new OnionTypeBodies(new TypeBodyHost(
-      typing, unitContext, bodyContext, this, methods, declarations, assign))
-    top = new TopLevelHost(typing, unitContext, new EntryPointSupport(typing, this), this)
+      new ClassInitializerHost(this), defaults, methods, clauses, this)
+    typeBodies = new OnionTypeBodies(new TypeBodyHost(typing, unitContext, bodyContext, this))
+    top = new TopLevelHost(typing, unitContext, this)
   }
 
   def owner(): Typing = typing
@@ -81,8 +89,13 @@ public:
   def controlExpressionTyping(): ControlExpressions = control
   def typeSelectStatement(node: AST.SelectExpression, context: LocalContext): TypedAST.Term =
     selections.typeSelect(node, context, true, null)
-  def assignability(): AssignabilitySupport = assign
-  def defaultJobs(): java.util.List[DefaultJob] = new OnionDeclarationBodies().unitDefaultJobs(declarations, unit)
+  def methodBodies(): MethodBodies = methods
+  def contractClauses(): ContractClauseTyping = clauses
+  def parameterDefaults(): ParameterDefaults = defaults
+  def predefineRecordDefaults(node: AST.RecordDeclaration): void =
+    declarationTyping.predefineRecordDefaults(declarations, node)
+
+  def defaultJobs(): java.util.List[DefaultJob] = declarationTyping.unitDefaultJobs(declarations, unit)
 
   def run(): void {
     val script = new OnionTopLevelTyping()
@@ -168,7 +181,7 @@ public:
     assign.onionMadeCollection(term)
 
   def elementReadReceiver(term: TypedAST.Term): Option[TypedAST.Term] =
-    assign.elementReadReceiver(term)
+    Option::apply(assign.elementReadReceiver(term) as TypedAST.Term)
 
   def processAssignable(node: AST.Node, expected: TypedAST.Type, actual: TypedAST.Term, suppressNullWarning: Boolean): TypedAST.Term =
     assign.processAssignable(node, expected, actual, suppressNullWarning)
@@ -177,10 +190,10 @@ public:
     typeBodies.processMethodDeclaration(node)
 
   def processConstructorDeclaration(node: AST.ConstructorDeclaration): void =
-    methods.processConstructorDeclaration(node)
+    constructors.processConstructorDeclaration(node)
 
   def processClassDeclaration(node: AST.ClassDeclaration): void =
-    declarations.processClassDeclaration(node)
+    declarationTyping.processClassDeclaration(declarations, node)
 
   def processRecordDeclaration(node: AST.RecordDeclaration): void =
     typeBodies.processRecordDeclaration(node)
@@ -192,7 +205,7 @@ public:
     typeBodies.processEnumDeclaration(node)
 
   def processExtensionDeclaration(node: AST.ExtensionDeclaration): void =
-    declarations.processExtensionDeclaration(node)
+    declarationTyping.processExtensionDeclaration(declarations, node)
 
   def processFunctionDeclaration(node: AST.FunctionDeclaration): void =
     typeBodies.processFunctionDeclaration(node)

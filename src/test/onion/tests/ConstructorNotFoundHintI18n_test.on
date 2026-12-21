@@ -1,0 +1,40 @@
+import { regression.HintSuite }
+
+class ConstructorNotFoundHintI18nSpec extends HintSuite {
+  val key: String = "error.suggestion.availableConstructors"
+  val src: String = """
+class Foo {
+public:
+  def this(x: Int) { }
+}
+class Main {
+public:
+  static def main(args: String[]): Int {
+    val f = new Foo("bad")
+    return 0
+  }
+}
+"""
+  def compileErrors(): String = messages(src, "test.on", 10, "\n")
+
+public:
+  def this {
+    test("resolves in the English bundle") {
+      assert(!english().getString(key).isEmpty())
+    }
+
+    test("resolves in the Japanese bundle with actual Japanese text, distinct from English") {
+      val text = japanese().getString(key)
+      assert(!text.toLowerCase(java.util.Locale::ROOT).contains("available"), text)
+      assert(text != english().getString(key))
+    }
+
+    test("routes the available-constructors list through the bundle, not a hard-coded literal") {
+      val msgs = compileErrors()
+      assert(msgs.contains("Foo(Int)"), msgs)
+      assert(!msgs.contains("Available constructors:"), msgs)
+    }
+  }
+}
+
+new ConstructorNotFoundHintI18nSpec().run()

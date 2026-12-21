@@ -1,0 +1,88 @@
+import { regression.HintSuite }
+
+class CannotInstantiatePrimitiveTypeHintI18nSpec extends HintSuite {
+  def details(problems: List[onion.compiler.CompileError]): String {
+    val lines = new java.util.ArrayList[String]()
+    foreach problem in problems { lines.add(problem.message()) }
+    return String::join("\n", lines)
+  }
+  val key: String = "error.semantic.cannotInstantiatePrimitiveType"
+
+public:
+  def this {
+    test("resolves in the English bundle") {
+      assert(!english().getString(key).isEmpty())
+    }
+
+    test("resolves in the Japanese bundle with actual Japanese text, distinct from English") {
+      val text = japanese().getString(key)
+      assert(!text.toLowerCase(java.util.Locale::ROOT).contains("primitive"), text)
+      assert(text != english().getString(key))
+    }
+
+    test("fires E0092 for `new Double(...)`, naming the boxed wrapper `JDouble`") {
+      val problems = errors("""class Main {
+public:
+  static def main(args: String[]): Int {
+    val d = new Double(1.5)
+    return 0
+  }
+}
+""", "test.on", 10)
+      assert(hasCode(problems, "E0092"), problems.toString())
+      val msgs = details(problems)
+      assert(msgs.contains("JDouble"), msgs)
+    }
+
+    test("fires E0092 for `new Boolean(...)` too, not just `new Double(...)`") {
+      val problems = errors("""class Main {
+public:
+  static def main(args: String[]): Int {
+    val b = new Boolean(true)
+    return 0
+  }
+}
+""", "test.on", 10)
+      assert(hasCode(problems, "E0092"), problems.toString())
+    }
+
+    test("does not fire for a real class construction (`new Foo()`)") {
+      val problems = errors("""class Foo { public: def this {} }
+class Main {
+public:
+  static def main(args: String[]): Int {
+    val f = new Foo()
+    return 0
+  }
+}
+""", "test.on", 10)
+      assert(!hasCode(problems, "E0092"), problems.toString())
+    }
+
+    test("does not fire for `new Int[3]` (array creation, not object construction)") {
+      val problems = errors("""class Main {
+public:
+  static def main(args: String[]): Int {
+    val a = new Int[3]
+    return a[0]
+  }
+}
+""", "test.on", 10)
+      assert(!hasCode(problems, "E0092"), problems.toString())
+    }
+
+    test("does not fire for `new JDouble(1.5)` (the actual boxed wrapper class)") {
+      val problems = errors("""class Main {
+public:
+  static def main(args: String[]): Int {
+    val d = new JDouble(1.5)
+    return 0
+  }
+}
+""", "test.on", 10)
+      assert(!hasCode(problems, "E0092"), problems.toString())
+    }
+  }
+}
+
+new CannotInstantiatePrimitiveTypeHintI18nSpec().run()

@@ -1,0 +1,125 @@
+import { regression.ShellSuite }
+
+/**
+ * A lambda writes through to the `var`s it captures wherever it appears: inside a `?.`
+ * call, a `do ... while` loop, a labelled loop, a `select` guard, a `for` initializer, a
+ * try-with-resources declaration or a destructuring `val`. Before #3024 the capture scan
+ * never looked inside these nodes, so the variable was copied instead of shared and every
+ * write was lost.
+ */
+class CaptureWalkCoverageSpec extends ShellSuite {
+  def runMain(body: String, file: String): onion.tools.ShellOutcome =
+    runScript("""
+class Test {
+public:
+  static def run(g: () -> void): void { g() }
+  static def bump(g: () -> Int): Int = g()
+  static def main(args: String[]): String {
+#{body}
+  }
+}
+""", file)
+
+public:
+  def this {
+    // a lambda that writes to a captured var
+    test("keeps its writes inside a ?. call (the issue's repro)") {
+      val result = runMain("""    val xs: List[Int]? = [1, 2, 3]
+    var s = 0
+    xs?.forEach((x: Int) -> { s += x })
+    return "safe=" + s""", "CaptureSafeCall.on")
+      assertSuccess("safe=6", result)
+    }
+
+    test("keeps its writes inside a do/while loop") {
+      val result = runMain("""    var d = 0
+    do { run(() -> { d += 1 }) } while d < 0
+    return "do=" + d""", "CaptureDoWhile.on")
+      assertSuccess("do=1", result)
+    }
+
+    test("keeps its writes inside a labelled loop, so the loop ends") {
+      val result = runMain("""    var l = 0
+    var guard = 0
+    outer: while l < 1 && guard < 5 { guard += 1; run(() -> { l += 1 }) }
+    return "labeled=" + l + " guard=" + guard""", "CaptureLabeled.on")
+      assertSuccess("labeled=1 guard=1", result)
+    }
+
+    test("keeps its writes inside the target of a ?. member read") {
+      val result = runMain("""    var n = 0
+    val s: String? = "abc"
+    val len = s?.length
+    bump(() -> { n += 1; return n })
+    val t: String? = if n > 0 { "x" } else { null }
+    val u = (if bump(() -> { n += 1; return n }) > 0 { t } else { null })?.length
+    return "n=" + n + " len=" + len + " u=" + u""", "CaptureSafeMember.on")
+      assertSuccess("n=2 len=3 u=1", result)
+    }
+
+    test("keeps its writes inside a select guard") {
+      val result = runMain("""    var g = 0
+    val r = select 3 {
+      case x when bump(() -> { g += x; return g }) > 0: "hit"
+      else: "miss"
+    }
+    return r + " g=" + g""", "CaptureSelectGuard.on")
+      assertSuccess("hit g=3", result)
+    }
+
+    test("keeps its writes inside a for initializer") {
+      val result = runMain("""    var f = 0
+    for var i: Int = bump(() -> { f += 10; return 0 }); i < 2; i++ { }
+    return "for=" + f""", "CaptureForInit.on")
+      assertSuccess("for=10", result)
+    }
+
+    test("keeps its writes inside a try-with-resources declaration") {
+      val result = runMain("""    var t = 0
+    try (val r = new java.io.StringReader("" + bump(() -> { t += 7; return t }))) {
+      r.read()
+    }
+    return "try=" + t""", "CaptureTryResource.on")
+      assertSuccess("try=7", result)
+    }
+
+    test("keeps its writes inside a destructuring val's initializer") {
+      val result = runScript("""record P(a: Int, b: Int)
+class Test {
+public:
+  static def bump(g: () -> Int): Int = g()
+  static def main(args: String[]): String {
+    var s = 0
+    val (a, b) = new P(bump(() -> { s += 1; return s }), 2)
+    return "s=" + s + " a=" + a + " b=" + b
+  }
+}
+""", "CaptureDestructuring.on")
+      assertSuccess("s=1 a=1 b=2", result)
+    }
+
+    // a lambda with a return nested in a loop the capture walk now visits
+    test("still returns its last expression after a return inside do/while") {
+      val result = runMain("""    val d = (x: Int) -> {
+      do { if x > 0 { return "pos" } } while false
+      "neg"
+    }
+    return d(-1) + "," + d(1)""", "ReturnInDoWhile.on")
+      assertSuccess("neg,pos", result)
+    }
+
+    test("still returns its last expression after a return inside a labelled loop") {
+      val result = runMain("""    val d = (x: Int) -> {
+      outer: while true {
+        if x > 0 { return "pos" }
+        break
+      }
+      "neg"
+    }
+    return d(-1) + "," + d(1)""", "ReturnInLabeled.on")
+      assertSuccess("neg,pos", result)
+    }
+  }
+}
+
+new CaptureWalkCoverageSpec().run()

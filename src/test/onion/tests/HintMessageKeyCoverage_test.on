@@ -1,0 +1,43 @@
+import {
+  java.nio.file.Files
+  java.util.TreeSet
+  java.util.regex.Pattern
+  regression.CorpusSuite
+}
+
+class HintMessageKeyCoverageSpec extends CorpusSuite {
+  def keys(path: String, regex: String): TreeSet[String] {
+    val matches = Pattern::compile(regex).matcher(Files::readString(repo("src/main/" + path)))
+    val found = new TreeSet[String]()
+    while matches.find() { found.add(matches.group(1)) }
+    return found
+  }
+
+  def checkKeys(expected: TreeSet[String], actual: TreeSet[String]): void {
+    val missing = new TreeSet[String]()
+    missing.addAll(expected)
+    missing.removeAll(actual)
+    assert(missing.isEmpty(), missing.toString())
+  }
+
+public:
+  def this {
+    val key = "(error\\.parsing\\.hint\\.\\w+)"
+    val parser = "onion/onion/compiler/parser/"
+    val referenced = keys(parser + "SyntaxHintRules.on", key)
+    referenced.addAll(keys(parser + "ControlFlowHintRules.on", key))
+    val property = "(?m)^" + key + "="
+    val en = keys("resources/errorMessage.properties", property)
+    val ja = keys("resources/errorMessage_ja.properties", property)
+
+    test("finds at least one syntax hint in the classifiers") {
+      assert(!referenced.isEmpty())
+    }
+    test("every hint has an English message") { checkKeys(referenced, en) }
+    test("every hint has a Japanese message") { checkKeys(referenced, ja) }
+    test("every English hint is referenced") { checkKeys(en, referenced) }
+    test("every Japanese hint is referenced") { checkKeys(ja, referenced) }
+  }
+}
+
+new HintMessageKeyCoverageSpec().run()

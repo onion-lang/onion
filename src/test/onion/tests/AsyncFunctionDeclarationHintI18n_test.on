@@ -1,0 +1,47 @@
+import { regression.HintSuite }
+
+class AsyncFunctionDeclarationHintI18nSpec extends HintSuite {
+  val key: String = "error.parsing.hint.async_function_not_supported"
+  def compileErrors(src: String): String = messages(src, "test.on", 10, "\n")
+
+public:
+  def this {
+    test("resolves the key in the English bundle") {
+      assert(english().getString(key).contains("Hint:"))
+    }
+
+    test("resolves the key in the Japanese bundle with actual Japanese text") {
+      val text = japanese().getString(key)
+      assert(text.contains("ヒント"), text)
+      assert(!text.contains("Hint:"), text)
+      assert(text != english().getString(key))
+    }
+
+    test("fires for a Python-style prefix `async def name(...):` declaration") {
+      val src = """
+async def fetchData(url: String):
+  return url
+"""
+      val msgs = compileErrors(src)
+      assert(msgs.contains("Future::async"), msgs)
+      assert(!msgs.contains("async(fetchData)"), msgs)
+    }
+
+    test("fires for a JavaScript-style prefix `async function name(...)` declaration") {
+      val src = """
+class Main {
+public:
+  static def main(args: String[]): void {
+    async function fetchData(url) {
+      return url
+    }
+  }
+}
+"""
+      val msgs = compileErrors(src)
+      assert(msgs.contains("Future::async"), msgs)
+    }
+  }
+}
+
+new AsyncFunctionDeclarationHintI18nSpec().run()

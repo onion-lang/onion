@@ -80,6 +80,9 @@ class HintSuite extends CompilerSuite {
 public:
   def this {}
 
+  def english(): ResourceBundle = en
+  def japanese(): ResourceBundle = ja
+
   def checkTranslation(key: String, example: String): void {
     test("resolves in the English bundle") {
       assert(en.getString(key).contains(example), en.getString(key))

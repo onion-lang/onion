@@ -1,0 +1,59 @@
+import { regression.ShellSuite }
+
+/**
+ * An array of references (most often `String[]` from `String.split` or `main`'s `args`)
+ * had only `map`/`filter`/`toList` of the `List` pipeline, so `line.split(" ").distinct()`
+ * failed with E0005 and the script had to spell out `.toList()` first. A `List` pipeline
+ * method called on such an array now applies to the array's elements as a `List`, the
+ * same way `map`/`filter` already returned a `List`.
+ */
+class ArrayListPipelineSpec extends ShellSuite {
+  def eval(body: String): onion.tools.ShellOutcome =
+    runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val words: String[] = "b a c a b".split(" ")
+    #{body}
+  }
+}
+""", "None")
+
+public:
+  def this {
+    // List pipeline methods on a String[]
+    test("distinct") {
+      assertSuccess("[b, a, c]", eval("return \"\" + words.distinct()"))
+    }
+
+    test("groupBy with a trailing lambda") {
+      assertSuccess("2", eval("return \"\" + words.groupBy { w -> w }.get(\"a\").size"))
+    }
+
+    test("sortedBy") {
+      assertSuccess("[a, a, b, b, c]", eval("return \"\" + words.sortedBy { w -> w }"))
+    }
+
+    test("join") {
+      assertSuccess("b-a-c-a-b", eval("return words.join(\"-\")"))
+    }
+
+    test("take, first and count") {
+      assertSuccess("[b, a]b2", eval("return \"\" + words.take(2) + words.first() + words.count { w -> w == \"b\" }"))
+    }
+
+    test("chains into further List calls") {
+      assertSuccess("[a, b, c]", eval("return \"\" + words.distinct().sorted()"))
+    }
+
+    test("leaves map, filter and length as they were") {
+      assertSuccess("[B, A, C, A, B][a, a]5", eval("return \"\" + words.map { w -> w.toUpperCase() } + words.filter { w -> w == \"a\" } + words.length"))
+    }
+
+    test("still reports E0005 for a name no List has") {
+      assertFailure(-1, eval("return \"\" + words.frobnicate()"))
+    }
+  }
+}
+
+new ArrayListPipelineSpec().run()

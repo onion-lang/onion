@@ -18,6 +18,12 @@ public:
   def runScript(script: String, file: String, args: String[]): ShellOutcome =
     shell.run(script, file, args)
 
+  def successText(result: ShellOutcome): String {
+    assert(result.succeeded(), "Shell failed with code " + result.code())
+    assert(result.value() is String)
+    return result.value() as String
+  }
+
   def assertSuccess(expected: Object?, result: ShellOutcome): void {
     assert(result.succeeded(), "Shell failed with code " + result.code())
     assertEquals(result.value(), expected)

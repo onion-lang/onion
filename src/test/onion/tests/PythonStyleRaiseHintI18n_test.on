@@ -1,0 +1,63 @@
+import { regression.HintSuite }
+
+class PythonStyleRaiseHintI18nSpec extends HintSuite {
+  val constructKey: String = "error.parsing.hint.python_style_raise_construct"
+  val bareKey: String = "error.parsing.hint.python_style_raise"
+
+public:
+  def this {
+    test("resolves the constructor-call key in the English bundle") {
+      assert(english().getString(constructKey).contains("Hint:"))
+    }
+
+    test("resolves the constructor-call key in the Japanese bundle with actual Japanese text") {
+      val text = japanese().getString(constructKey)
+      assert(text.contains("ヒント"), text)
+      assert(!text.contains("Hint:"), text)
+      assert(text != english().getString(constructKey))
+    }
+
+    test("resolves the bare-raise key in the English bundle") {
+      assert(english().getString(bareKey).contains("Hint:"))
+    }
+
+    test("resolves the bare-raise key in the Japanese bundle with actual Japanese text") {
+      val text = japanese().getString(bareKey)
+      assert(text.contains("ヒント"), text)
+      assert(!text.contains("Hint:"), text)
+      assert(text != english().getString(bareKey))
+    }
+
+    test("fires for a Python-style `raise Exception(...)` statement") {
+      val src = """
+class Main {
+public:
+  static def main(args: String[]): void {
+    raise Exception("boom")
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      assert(msgs.contains("throw new Exception(\"boom\")"), msgs)
+    }
+
+    test("fires for a Python-style bare `raise e` re-raise") {
+      val src = """
+class Main {
+public:
+  static def main(args: String[]): void {
+    try {
+      IO::println("x")
+    } catch e: Exception {
+      raise e
+    }
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      assert(msgs.contains("throw e"), msgs)
+    }
+  }
+}
+
+new PythonStyleRaiseHintI18nSpec().run()

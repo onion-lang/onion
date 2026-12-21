@@ -1,0 +1,59 @@
+import { regression.HintSuite }
+
+class JavaStyleGenericConstructorHintI18nSpec extends HintSuite {
+  val diamondKey: String = "error.parsing.hint.java_style_diamond_operator"
+  val genericCallKey: String = "error.parsing.hint.java_style_generic_constructor_call"
+
+public:
+  def this {
+    test("resolves the diamond-operator hint in the English bundle") {
+      assert(english().getString(diamondKey).contains("Hint:"))
+    }
+
+    test("resolves the diamond-operator hint in the Japanese bundle with actual Japanese text") {
+      val text = japanese().getString(diamondKey)
+      assert(text.contains("ヒント"), text)
+      assert(!text.contains("Hint:"), text)
+      assert(text != english().getString(diamondKey))
+    }
+
+    test("resolves the generic-constructor-call hint in the English bundle") {
+      assert(english().getString(genericCallKey).contains("Hint:"))
+    }
+
+    test("resolves the generic-constructor-call hint in the Japanese bundle with actual Japanese text") {
+      val text = japanese().getString(genericCallKey)
+      assert(text.contains("ヒント"), text)
+      assert(!text.contains("Hint:"), text)
+      assert(text != english().getString(genericCallKey))
+    }
+
+    test("fires for a Java-style empty-diamond constructor call") {
+      val src = """
+import { java.util.* }
+class Main {
+  static def main(args: String[]): void {
+    val list = new ArrayList<>()
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      assert(msgs.contains("new ArrayList(...)"), msgs)
+    }
+
+    test("fires for a Java-style generic constructor call with an explicit type argument") {
+      val src = """
+import { java.util.* }
+class Main {
+  static def main(args: String[]): void {
+    val list = new ArrayList<String>()
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      assert(msgs.contains("ArrayList[String]"), msgs)
+    }
+  }
+}
+
+new JavaStyleGenericConstructorHintI18nSpec().run()

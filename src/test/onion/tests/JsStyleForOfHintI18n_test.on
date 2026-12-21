@@ -1,0 +1,50 @@
+import { regression.HintSuite }
+
+class JsStyleForOfHintI18nSpec extends HintSuite {
+  def compileFailureMessages(forOfClause: String): String {
+    val src = """
+class Main {
+public:
+  static def main(args: String[]): void {
+    val arr: List = ["a", "b"]
+    #{forOfClause} {
+      IO::println(x)
+    }
+  }
+}
+"""
+    return messages(src, "test.on", 10, "\n")
+  }
+  val key: String = "error.parsing.hint.js_style_for_of"
+
+public:
+  def this {
+    test("resolves in the English bundle") {
+      assert(english().getString(key).contains("Hint:"))
+    }
+
+    test("resolves in the Japanese bundle with actual Japanese text") {
+      val text = japanese().getString(key)
+      assert(text.contains("ヒント"), text)
+      assert(!text.contains("Hint:"), text)
+      assert(text != english().getString(key))
+    }
+
+    test("fires for a JS-style `for (const x of arr) { ... }` loop") {
+      val msgs = compileFailureMessages("for (const x of arr)")
+      assert(msgs.contains("foreach x: Type in arr"), msgs)
+    }
+
+    test("fires for a `for (let x of arr) { ... }` loop") {
+      val msgs = compileFailureMessages("for (let x of arr)")
+      assert(msgs.contains("foreach x: Type in arr"), msgs)
+    }
+
+    test("fires for a `for (x of arr) { ... }` loop with no declarator keyword") {
+      val msgs = compileFailureMessages("for (x of arr)")
+      assert(msgs.contains("foreach x: Type in arr"), msgs)
+    }
+  }
+}
+
+new JsStyleForOfHintI18nSpec().run()

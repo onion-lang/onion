@@ -1,0 +1,114 @@
+import { regression.ShellSuite }
+
+/**
+ * Two generic overloads that share a type parameter name and differ only in a later
+ * parameter (`tw[T](x: T, y: Int)` / `tw[T](x: T, y: String)`) were treated as the
+ * same method: an extension block reported E0084, and on a class, a static or a
+ * top-level function one overload vanished from the call's candidates (E0005) (#2445).
+ */
+class GenericOverloadLaterParameterSpec extends ShellSuite {
+  def errorCodes(src: String): List[String?] = allCodes(src, "test.on", 10)
+  def runMain(decls: String, body: String): onion.tools.ShellOutcome =
+    runScript("""
+#{decls}
+class Main {
+public:
+  static def main(args: String[]): String {
+    return #{body}
+  }
+}
+""", "None")
+
+public:
+  def this {
+    // generic overloads that differ in a later parameter
+    test("are distinct in an extension block") {
+      val result = runMain("""extension String {
+  def tw[T](x: T, y: Int): String = "int:" + y
+  def tw[T](x: T, y: String): String = "str:" + y
+}""", "\"a\".tw(\"p\", 1) + \",\" + \"a\".tw(\"p\", \"q\")")
+      assertSuccess("int:1,str:q", result)
+    }
+
+    test("are distinct as instance methods") {
+      val result = runMain("""class C {
+public:
+  def tw[T](x: T, y: Int): String = "int:" + y
+  def tw[T](x: T, y: String): String = "str:" + y
+}""", "new C().tw(\"p\", 1) + \",\" + new C().tw(\"p\", \"q\")")
+      assertSuccess("int:1,str:q", result)
+    }
+
+    test("are distinct as static methods") {
+      val result = runMain("""class C {
+public:
+  static def tw[T](x: T, y: Int): String = "int:" + y
+  static def tw[T](x: T, y: String): String = "str:" + y
+}""", "C::tw(\"p\", 1) + \",\" + C::tw(\"p\", \"q\")")
+      assertSuccess("int:1,str:q", result)
+    }
+
+    test("are distinct when a function type follows the type parameter") {
+      val result = runMain("""extension String {
+  def g2[T](xs: List[T], s: String): String = "str:" + s
+  def g2[T](xs: List[T], f: (T) -> String): String = "fn:" + f(xs[0])
+}""", "\"a\".g2([1], (n: Int) -> \"n\" + n) + \",\" + \"a\".g2([1], \"s\")")
+      assertSuccess("fn:n1,str:s", result)
+    }
+
+    test("still reports a real duplicate in an extension block as E0084") {
+      val codes = errorCodes("""extension String {
+  def tw[T](x: T, y: Int): String = "a"
+  def tw[T](x: T, y: Int): String = "b"
+}
+""")
+      assert(codes.contains("E0084"))
+    }
+
+    test("still reports a real duplicate in a class") {
+      val codes = errorCodes("""class C {
+public:
+  def tw[T](x: T, y: Int): String = "a"
+  def tw[T](x: T, y: Int): String = "b"
+}
+""")
+      assert(!codes.isEmpty())
+    }
+
+    test("reports top-level functions with the same erasure as E0035") {
+      val codes = errorCodes("""def f[T](x: T, y: T): String = "tt"
+def f[T](x: T, y: Object): String = "to"
+IO::println("hi")
+""")
+      assertEquals(codes, ["E0035"])
+    }
+
+    test("reports extension methods with the same erasure as E0035") {
+      val codes = errorCodes("""extension String {
+  def f[T](x: T, y: T): String = "tt"
+  def f[T](x: T, y: Object): String = "to"
+}
+IO::println("hi")
+""")
+      assertEquals(codes, ["E0035"])
+    }
+
+    test("reports a bounded type parameter erasing to a concrete one as E0035") {
+      val codes = errorCodes("""def g[T extends String](x: T, y: T): String = "a"
+def g[T extends String](x: T, y: String): String = "b"
+IO::println("hi")
+""")
+      assertEquals(codes, ["E0035"])
+    }
+
+    test("reports a real duplicate top-level function once, as E0012") {
+      val codes = errorCodes("""def f[T](x: T, y: Int): String = "a"
+def f[T](x: T, y: Int): String = "b"
+IO::println("hi")
+""")
+      assertEquals(codes, ["E0012"])
+    }
+  }
+}
+
+new GenericOverloadLaterParameterSpec().run()

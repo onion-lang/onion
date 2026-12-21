@@ -1,0 +1,35 @@
+import { regression.HintSuite }
+
+class MissingParameterTypeHintI18nSpec extends HintSuite {
+  val key: String = "error.parsing.hint.missing_parameter_type"
+  def messages(src: String): String = messages(src, "test.on", 10, "\n")
+
+public:
+  def this {
+    test("resolves in the English bundle") {
+      assert(english().getString(key).contains("Hint:"))
+    }
+
+    test("resolves in the Japanese bundle with actual Japanese text") {
+      val text = japanese().getString(key)
+      assert(text.contains("ヒント"), text)
+      assert(!text.contains("Hint:"), text)
+      assert(text != english().getString(key))
+    }
+
+    test("hints at a missing parameter type, not a Java-style method, for `def foo(x): Int`") {
+      val msgs = messages("""def foo(x): Int { yield x }
+""")
+      assert(msgs.contains("x"), msgs)
+      assert(!msgs.contains("public void method"), msgs)
+    }
+
+    test("does not fire when every parameter already has a type") {
+      val msgs = messages("""def foo(x: Int): Int { yield x }
+""")
+      assert(!msgs.contains("needs an explicit type"), msgs)
+    }
+  }
+}
+
+new MissingParameterTypeHintI18nSpec().run()

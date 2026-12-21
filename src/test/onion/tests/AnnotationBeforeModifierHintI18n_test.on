@@ -1,0 +1,59 @@
+import { regression.HintSuite }
+
+class AnnotationBeforeModifierHintI18nSpec extends HintSuite {
+  val key: String = "error.parsing.hint.annotation_before_modifier"
+
+public:
+  def this {
+    test("resolves in the English bundle") {
+      assert(english().getString(key).contains("Hint:"))
+    }
+
+    test("resolves in the Japanese bundle with actual Japanese text") {
+      val text = japanese().getString(key)
+      assert(text.contains("ヒント"), text)
+      assert(!text.contains("Hint:"), text)
+      assert(text != english().getString(key))
+    }
+
+    test("leaves no unfilled placeholder and no leaked MessageFormat quoting when formatted") {
+      val formattedEn = java.text.MessageFormat::format(english().getString(key), "TailRecursive", "static")
+      val formattedJa = java.text.MessageFormat::format(japanese().getString(key), "TailRecursive", "static")
+      assert(!formattedEn.matches("(?s).*\\{\\d+\\}.*"), formattedEn)
+      assert(!formattedJa.matches("(?s).*\\{\\d+\\}.*"), formattedJa)
+      assert(!formattedEn.contains("'{'") && !formattedEn.contains("'}'"), formattedEn)
+      assert(!formattedJa.contains("'{'") && !formattedJa.contains("'}'"), formattedJa)
+    }
+
+    test("fires for a `@TailRecursive static def foo() { ... }` declaration (annotation before the modifier)") {
+      val src = """
+class Main {
+private:
+  @TailRecursive
+  static def isEven(n: Int): Boolean { if n == 0 { return true }; return isOdd(n - 1) }
+  @TailRecursive
+  static def isOdd(n: Int): Boolean { if n == 0 { return false }; return isEven(n - 1) }
+public:
+  static def main(args: String[]): Int { return 0 }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      assert(msgs.contains("@TailRecursive"), msgs)
+      assert(msgs.contains("static"), msgs)
+    }
+
+    test("does not fire when the annotation is already correctly placed after the modifier") {
+      val src = """
+class Main {
+public:
+  static @TailRecursive def isEven(n: Int): Boolean { return true }
+  static def main(args: String[]): Int { return 0 }
+}
+"""
+      val result = errors(src, "test.on", 10)
+      assert(result.isEmpty(), result.toString())
+    }
+  }
+}
+
+new AnnotationBeforeModifierHintI18nSpec().run()

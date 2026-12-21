@@ -1,0 +1,148 @@
+import {
+  java.nio.file.Files
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.TreeSet
+  java.util.regex.Pattern
+  onion.compiler.DeriveMarkers
+  onion.compiler.ScalarConversions
+  onion.compiler.SemanticError
+  onion.compiler.ShapeFormats
+  onion.compiler.WarningCategory
+  onion.compiler.effects.Effect
+  regression.ReferenceSuite
+}
+
+class DiagnosticReferenceSpec extends ReferenceSuite {
+  val reporter: String = "src/main/onion/onion/compiler/WarningReporter.on"
+  val reserved: List[String] = ["W0002", "W0004", "W0007", "W0008", "W0009", "W0010"]
+
+  def checkCodes(path: String, prefix: String, declared: java.util.Collection[String]): void {
+    val doc = read(path)
+    assert(!declared.isEmpty())
+    foreach code in declared { assert(doc.contains(code), code) }
+    val matcher = Pattern::compile("`(" + prefix + "\\d{4})`").matcher(doc)
+    while matcher.find() { assert(declared.contains(matcher.group(1)), matcher.group(1)) }
+  }
+
+  def entry(path: String, code: String): String {
+    val page = read(path)
+    val start = page.indexOf("`" + code + "`")
+    assert(start >= 0, code)
+    val end = page.indexOf("\n### `E", start + 1)
+    return if end < 0 { page.substring(start) } else { page.substring(start, end) }
+  }
+
+  def methods(): HashMap[String, String] {
+    val source = read(reporter)
+    val starts = Pattern::compile("(?m)^\\s{2}def (\\w+)\\(").matcher(source)
+    val report = Pattern::compile("report\\(WarningCategory::(\\w+)")
+    val result = new HashMap[String, String]()
+    var found = starts.find()
+    while found {
+      val name = starts.group(1)
+      val start = starts.start()
+      found = starts.find()
+      val end = if found { starts.start() } else { source.length() }
+      val call = report.matcher(source.substring(start, end))
+      if call.find() { result.put(name, call.group(1)) }
+    }
+    return result
+  }
+
+  def wired(name: String, text: String): Boolean {
+    if name == "emptyBlock" {
+      return Pattern::compile("\\.emptyBlock\\s*\\((?:[^(),]|\\([^()]*\\))*,").matcher(text).find()
+    }
+    return text.contains("." + name + "(")
+  }
+
+  def sources(): String {
+    val text = new StringBuilder()
+    try (val stream = Files::walk(repo("src/main"))) {
+      val paths = stream.iterator()
+      while paths.hasNext() {
+        val path = paths.next()
+        if path != repo(reporter) && path.toString().endsWith(".on") {
+          text.append(Files::readString(path)).append("\n")
+        }
+      }
+    }
+    return text.toString()
+  }
+
+public:
+  def this {
+    val categories = new HashMap[String, String]()
+    foreach item in WarningCategory::values() { categories.put(item.name(), item.code()) }
+    val errors = new TreeSet[String]()
+    foreach item in SemanticError::values() { errors.add(item.errorCode()) }
+    test("the reporter scan finds categories and reporting methods") {
+      assert(categories.size() >= 16)
+      assert(methods().size() >= 19)
+    }
+    test("the warning reporter takes two arguments for an empty block") {
+      assert(!wired("emptyBlock", "host.emptyBlock(node.location())"))
+      assert(wired("emptyBlock", "reporter.emptyBlock(node.location(), \"while\")"))
+    }
+    test("the reserved warnings are precisely the ones the compiler never emits") {
+      val text = sources()
+      val actual = new TreeSet[String]()
+      foreach entry in methods().entrySet() {
+        if !wired(entry.getKey(), text) { actual.add(categories.get(entry.getValue())) }
+      }
+      assertEquals(new ArrayList[String](actual), reserved)
+    }
+    foreach prefix in ["docs/", "docs/ja/"] {
+      val path = prefix + "reference/error-codes.md"
+      foreach page in [path, prefix + "tools/compiler.md"] {
+        test(page + " documents all current warning codes") { checkCodes(page, "W", categories.values()) }
+        test(page + " marks unissued warnings as reserved") {
+          foreach line in read(page).lines().toList() {
+            foreach code in reserved {
+              if line.contains(code) {
+                assert(line.toLowerCase(java.util.Locale::ROOT).contains("reserved") || line.contains("予約"), line)
+              }
+            }
+          }
+        }
+      }
+      test(path + " documents all current error codes") { checkCodes(path, "E", errors) }
+      test(path + " E0063 includes all derive markers") {
+        val doc = entry(path, "E0063")
+        assert(!DeriveMarkers::all.isEmpty())
+        foreach marker in DeriveMarkers::all { assert(doc.contains(marker), marker) }
+      }
+      test(path + " E0076 includes every shape format") {
+        val doc = entry(path, "E0076")
+        assert(!ShapeFormats::all.isEmpty())
+        foreach format in ShapeFormats::all { assert(doc.contains(format.name()), format.name()) }
+      }
+      foreach code in ["E0061", "E0062", "E0081"] {
+        test(path + " " + code + " includes all scalar conversions") {
+          val doc = entry(path, code)
+          assert(!ScalarConversions::all.isEmpty())
+          foreach conversion in ScalarConversions::all { assert(doc.contains(conversion.tag()), conversion.tag()) }
+        }
+      }
+      test(path + " E0079 names all parameterized effects") {
+        val doc = entry(path, "E0079")
+        assert(!Effect::parameterized.isEmpty())
+        foreach effect in Effect::parameterized { assert(doc.contains(effect.name()), effect.name()) }
+      }
+      test(path + " E0079 names the entire effect vocabulary") {
+        val doc = entry(path, "E0079")
+        assert(!Effect::all.isEmpty())
+        foreach effect in Effect::all { assert(doc.contains(effect.name()), effect.name()) }
+      }
+      test(path + " E0093 names the shared flag") {
+        val doc = entry(path, "E0093")
+        assertEquals(onion.Cli::kebab("parseUrl"), onion.Cli::kebab("parseURL"))
+        assert(doc.contains("parseUrl") && doc.contains("parseURL"))
+        assert(doc.contains("--" + onion.Cli::kebab("parseURL")))
+      }
+    }
+  }
+}
+
+new DiagnosticReferenceSpec().run()

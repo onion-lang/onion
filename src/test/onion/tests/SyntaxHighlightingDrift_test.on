@@ -1,0 +1,78 @@
+import {
+  java.util.TreeSet
+  java.util.regex.Pattern
+  regression.ReferenceSuite
+}
+
+class SyntaxHighlightingDriftSpec extends ReferenceSuite {
+  def find(text: String, regex: String): TreeSet[String] {
+    val words = new TreeSet[String]()
+    val matcher = Pattern::compile(regex).matcher(text)
+    while matcher.find() { words.add(matcher.group(1)) }
+    return words
+  }
+
+  def words(text: String): TreeSet[String] = find(text, "([a-zA-Z_][a-zA-Z0-9_]*)")
+
+  def covers(actual: TreeSet[String], required: TreeSet[String]): void {
+    val missing = new TreeSet[String]()
+    missing.addAll(required)
+    missing.removeAll(actual)
+    assert(missing.isEmpty(), missing.toString())
+  }
+
+public:
+  def this {
+    val grammar = read("grammar/JJOnionParser.jj")
+    val lexer = read("tools/pygments-onion/onion_pygments/lexer.py")
+    val syntax = read("vscode-onion/syntaxes/onion.tmLanguage.json")
+    val hard = new TreeSet[String]()
+    val tokens = Pattern::compile("<K_[A-Z_]+\\s*:([^>]*)>").matcher(grammar)
+    while tokens.find() { hard.addAll(find(tokens.group(1), "\"([a-zA-Z][a-zA-Z0-9_]*)\"")) }
+    val identifier = "\"([a-zA-Z_][a-zA-Z0-9_]*)\"\\)"
+    val soft = find(grammar, "getToken\\(\\d+\\)\\.image\\.equals\\(" + identifier)
+    soft.addAll(find(grammar, "\\bla\\d*\\(" + identifier))
+    soft.addAll(find(grammar, "\\bsoftAt\\(\\w+,\\s*" + identifier))
+    soft.removeAll(hard)
+    soft.remove("_")
+    val keywords = new TreeSet[String]()
+    keywords.addAll(hard)
+    keywords.addAll(soft)
+    val highlighted = new TreeSet[String]()
+    val keywordRules = new TreeSet[String]()
+    val rules = Pattern::compile("\"name\"\\s*:\\s*\"([^\"]+)\"\\s*,\\s*\"match\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(syntax)
+    var count = 0
+    while rules.find() {
+      count += 1
+      val body = rules.group(2).replaceAll("\\\\\\\\[a-zA-Z]", " ").replaceAll("\\[[^\\]]*\\]", " ")
+      val names = words(body)
+      highlighted.addAll(names)
+      foreach prefix in ["keyword.", "storage.", "constant.language.", "variable.language."] {
+        if rules.group(1).startsWith(prefix) { keywordRules.addAll(names) }
+      }
+    }
+
+    test("the grammar yields hard and soft keywords") {
+      assert(hard.size() >= 60)
+      assert(!soft.isEmpty())
+      foreach word in ["tool", "requires", "shape", "conforms", "from", "in"] { assert(soft.contains(word), word) }
+    }
+    test("TextMate covers every keyword") {
+      assert(count > 0)
+      covers(highlighted, keywords)
+    }
+    test("TextMate keyword rules contain no stale names") { covers(keywords, keywordRules) }
+    test("TextMate covers raw strings, pipelines and quoted identifiers") {
+      foreach scope in ["string.quoted.double.raw.onion", "keyword.operator.pipeline.onion", "variable.other.quoted.onion"] {
+        assert(syntax.contains(scope), scope)
+      }
+    }
+    test("Pygments covers every keyword") { covers(words(lexer), keywords) }
+    test("Pygments registers the onion lexer alias") { assert(lexer.contains("'onion'") || lexer.contains("\"onion\"")) }
+    test("Pygments covers raw strings, pipelines and quoted identifiers") {
+      foreach token in ["Scheme", "\\|>", "`"] { assert(lexer.contains(token), token) }
+    }
+  }
+}
+
+new SyntaxHighlightingDriftSpec().run()

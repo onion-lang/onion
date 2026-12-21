@@ -1,0 +1,51 @@
+import { regression.HintSuite }
+
+class NullableGroupedTypeHintI18nSpec extends HintSuite {
+  val key: String = "error.parsing.hint.nullable_grouped_type"
+
+public:
+  def this {
+    test("resolves in the English bundle") {
+      assert(english().getString(key).contains("Hint:"))
+    }
+
+    test("resolves in the Japanese bundle with actual Japanese text") {
+      val text = japanese().getString(key)
+      assert(text.contains("ヒント"), text)
+      assert(!text.contains("Hint:"), text)
+      assert(text != english().getString(key))
+    }
+
+    test("no longer fires for a nullable arrow-syntax function type wrapped in parens: it parses (#3319)") {
+      val src = """
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val fn: ((Int) -> Int)? = null
+    IO::println(fn)
+    return 0
+  }
+}
+"""
+      val outcome = errors(src, "test.on", 10)
+      assert(outcome.isEmpty(), outcome.toString())
+    }
+
+    test("also fires for a plain (non-function) parenthesized type") {
+      val src = """
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val x: (String)? = null
+    IO::println(x)
+    return 0
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      assert(msgs.contains("(Int -> Int)?"), msgs)
+    }
+  }
+}
+
+new NullableGroupedTypeHintI18nSpec().run()

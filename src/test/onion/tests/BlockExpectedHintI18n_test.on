@@ -1,0 +1,41 @@
+import { regression.HintSuite }
+
+class BlockExpectedHintI18nSpec extends HintSuite {
+  def localized(key: String): String {
+    if java.util.Locale::getDefault().getLanguage() == "ja" { return japanese().getString(key) }
+    return english().getString(key)
+  }
+  val key: String = "error.parsing.hint.block_expected"
+
+public:
+  def this {
+    test("resolves in the English bundle") {
+      assert(english().getString(key).contains("Hint:"))
+    }
+
+    test("resolves in the Japanese bundle with actual Japanese text") {
+      val text = japanese().getString(key)
+      assert(text.contains("ヒント"), text)
+      assert(!text.contains("Hint:"), text)
+      assert(text != english().getString(key))
+    }
+
+    test("routes the missing-block hint through the bundle, not a hard-coded literal") {
+      val src = """
+class Main {
+public:
+  static def main(args: String[]): Int {
+    while true
+      IO::println("x")
+    return 0
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      val expected = localized(key)
+      assert(msgs.contains(expected), msgs)
+    }
+  }
+}
+
+new BlockExpectedHintI18nSpec().run()

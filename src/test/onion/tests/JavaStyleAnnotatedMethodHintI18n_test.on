@@ -1,0 +1,42 @@
+import { regression.HintSuite }
+
+class JavaStyleAnnotatedMethodHintI18nSpec extends HintSuite {
+  val key: String = "error.parsing.hint.java_style_annotated_method"
+
+public:
+  def this {
+    test("resolves in the English bundle") {
+      assert(english().getString(key).contains("Hint:"))
+    }
+
+    test("resolves in the Japanese bundle with actual Japanese text") {
+      val text = japanese().getString(key)
+      assert(text.contains("ヒント"), text)
+      assert(!text.contains("Hint:"), text)
+      assert(text != english().getString(key))
+    }
+
+    test("leaves no unfilled placeholder and no leaked MessageFormat quoting when formatted") {
+      val formattedEn = java.text.MessageFormat::format(english().getString(key), "Override")
+      val formattedJa = java.text.MessageFormat::format(japanese().getString(key), "Override")
+      assert(!formattedEn.matches("(?s).*\\{\\d+\\}.*"), formattedEn)
+      assert(!formattedJa.matches("(?s).*\\{\\d+\\}.*"), formattedJa)
+      assert(!formattedEn.contains("'{'") && !formattedEn.contains("'}'"), formattedEn)
+      assert(!formattedJa.contains("'{'") && !formattedJa.contains("'}'"), formattedJa)
+    }
+
+    test("fires for a Java-style `@Override void method() { ... }` declaration") {
+      val src = """
+class Main {
+public:
+  @Override void method() { IO::println("x") }
+  static def main(args: String[]): Int { return 0 }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      assert(msgs.contains("@Override"), msgs)
+    }
+  }
+}
+
+new JavaStyleAnnotatedMethodHintI18nSpec().run()

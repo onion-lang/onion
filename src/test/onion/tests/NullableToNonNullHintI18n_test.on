@@ -1,0 +1,38 @@
+import { regression.HintSuite }
+
+class NullableToNonNullHintI18nSpec extends HintSuite {
+  val key: String = "suggestion.nullableToNonNull"
+  val src: String = """
+class Main {
+public:
+  static def take(s: String?): void {
+    val n: String = s
+  }
+  static def main(args: String[]): Int {
+    take("x")
+    return 0
+  }
+}
+"""
+  def compileErrors(): String = messages(src, "test.on", 10, "\n")
+
+public:
+  def this {
+    test("resolves in the English bundle") {
+      assert(!english().getString(key).isEmpty())
+    }
+
+    test("resolves in the Japanese bundle with actual Japanese text, distinct from English") {
+      val text = japanese().getString(key)
+      assert(!text.toLowerCase(java.util.Locale::ROOT).contains("nullable"), text)
+      assert(text != english().getString(key))
+    }
+
+    test("fires the hint when a nullable value is assigned to a non-null local") {
+      val msgs = compileErrors()
+      assert(msgs.contains("!!") && msgs.contains("?:"), msgs)
+    }
+  }
+}
+
+new NullableToNonNullHintI18nSpec().run()

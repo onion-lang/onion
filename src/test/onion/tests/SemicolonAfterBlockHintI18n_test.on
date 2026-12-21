@@ -1,0 +1,62 @@
+import { regression.HintSuite }
+
+class SemicolonAfterBlockHintI18nSpec extends HintSuite {
+  val key: String = "error.parsing.hint.semicolon_after_block"
+  def compileErrors(src: String): String = messages(src, "test.on", 10, "\n")
+
+public:
+  def this {
+    test("resolves in the English bundle") {
+      assert(english().getString(key).contains("Hint:"))
+    }
+
+    test("resolves in the Japanese bundle with actual Japanese text") {
+      val text = japanese().getString(key)
+      assert(text.contains("ヒント"), text)
+      assert(!text.contains("Hint:"), text)
+      assert(text != english().getString(key))
+    }
+
+    test("fires for a `;` after a top-level `while` block") {
+      val msgs = compileErrors("""var i = 0
+while i < 2 { i += 1 }; println(i)
+""")
+      assert(msgs.contains("`;`"), msgs)
+      assert(msgs.contains("`}`"), msgs)
+    }
+
+    test("fires for a `;` after an `if` block inside a method body") {
+      val msgs = compileErrors("""def main(args: String[]): void {
+  if true { println(1) }  ; println(2)
+}
+""")
+      assert(msgs.contains("`;`"), msgs)
+      assert(msgs.contains("`}`"), msgs)
+    }
+
+    test("stays out of a doubled `;` that follows no `}`") {
+      val msgs = compileErrors("""val x = 1;;
+""")
+      assert(!msgs.isEmpty())
+      assert(!msgs.contains("`}`"), msgs)
+    }
+
+    test("still accepts a `;` after an expression that ends in `}`") {
+      assert(compileErrors("""val xs = [1].map { x -> x * 2 }; println(xs)
+""").isEmpty)
+    }
+
+    test("stays out of a tab-indented line where no `}` precedes the `;` (#2312)") {
+      val msgs = compileErrors("def main(args: String[]): void {\n\tval n = (1;  }\n}\n")
+      assert(!msgs.isEmpty())
+      assert(!msgs.contains("`}`"), msgs)
+    }
+
+    test("still fires after a `}` on a tab-indented line (#2312)") {
+      val msgs = compileErrors("def main(args: String[]): void {\n\tif true { println(1) }; println(2)\n}\n")
+      assert(msgs.contains("`}`"), msgs)
+    }
+  }
+}
+
+new SemicolonAfterBlockHintI18nSpec().run()

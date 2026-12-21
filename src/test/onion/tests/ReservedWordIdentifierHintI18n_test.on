@@ -1,0 +1,40 @@
+import { regression.HintSuite }
+
+class ReservedWordIdentifierHintI18nSpec extends HintSuite {
+  val key: String = "error.parsing.hint.reserved_word_identifier"
+
+public:
+  def this {
+    test("resolves in the English bundle") {
+      assert(english().getString(key).contains("Hint:"))
+    }
+
+    test("resolves in the Japanese bundle with actual Japanese text") {
+      val text = japanese().getString(key)
+      assert(text.contains("ヒント"), text)
+      assert(!text.contains("Hint:"), text)
+      assert(text != english().getString(key))
+    }
+
+    test("fires for `val class = 5`, naming the reserved word") {
+      val src = """
+val class = 5
+IO::println(class)
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      assert(msgs.contains("`class`"), msgs)
+    }
+
+    test("hints at merging for a second top-level import block, not at backticks") {
+      val src = """import { java.lang.Thread }
+import { java.lang.Runnable }
+IO::println("x")
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      assert(msgs.contains(english().getString("error.parsing.hint.duplicate_import_block")) || msgs.contains(japanese().getString("error.parsing.hint.duplicate_import_block")), msgs)
+      assert(!msgs.contains("`import`"), msgs)
+    }
+  }
+}
+
+new ReservedWordIdentifierHintI18nSpec().run()

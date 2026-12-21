@@ -1,0 +1,36 @@
+import { regression.HintSuite }
+
+class FieldNotMethodHintI18nSpec extends HintSuite {
+  val key: String = "suggestion.fieldNotMethod"
+  val src: String = """
+class Main {
+public:
+  static def main(args: String[]): Int {
+    val arr: Int[] = new Int[3]
+    val n = arr.length()
+    return 0
+  }
+}
+"""
+  def compileErrors(): String = messages(src, "test.on", 10, "\n")
+
+public:
+  def this {
+    test("resolves in the English bundle") {
+      assert(!english().getString(key).isEmpty())
+    }
+
+    test("resolves in the Japanese bundle with actual Japanese text, distinct from English") {
+      val text = japanese().getString(key)
+      assert(!text.toLowerCase(java.util.Locale::ROOT).contains("field"), text)
+      assert(text != english().getString(key))
+    }
+
+    test("fires the hint when a paren-less field/property is called like a method") {
+      val msgs = compileErrors()
+      assert(msgs.contains("length"), msgs)
+    }
+  }
+}
+
+new FieldNotMethodHintI18nSpec().run()

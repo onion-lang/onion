@@ -1,0 +1,61 @@
+import { regression.HintSuite }
+
+class PythonStyleColonBlockHintI18nSpec extends HintSuite {
+  val key: String = "error.parsing.hint.python_style_colon_block"
+
+public:
+  def this {
+    test("resolves in the English bundle") {
+      assert(english().getString(key).contains("Hint:"))
+    }
+
+    test("resolves in the Japanese bundle with actual Japanese text") {
+      val text = japanese().getString(key)
+      assert(text.contains("ヒント"), text)
+      assert(!text.contains("Hint:"), text)
+      assert(text != english().getString(key))
+    }
+
+    test("fires for a Python-style `if cond:` header") {
+      val src = """
+class Main {
+public:
+  static def main(args: String[]): Int {
+    if args.length > 0:
+      IO::println("hi")
+    return 0
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      assert(msgs.contains("if args.length > 0"), msgs)
+    }
+
+    test("fires for a Python-style `while cond:` header") {
+      val src = """
+class Main {
+public:
+  static def main(args: String[]): Int {
+    while args.length > 0:
+      IO::println("hi")
+    return 0
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      assert(msgs.contains("while args.length > 0"), msgs)
+    }
+
+    test("fires for a Python-style `class Foo:` header, not the old-extends hint") {
+      val src = """
+class Foo:
+  val x: Int = 1
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      assert(msgs.contains("class Foo"), msgs)
+      assert(!msgs.contains("superclass") && !msgs.contains("親クラス"), msgs)
+    }
+  }
+}
+
+new PythonStyleColonBlockHintI18nSpec().run()

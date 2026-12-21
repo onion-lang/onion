@@ -1,0 +1,32 @@
+module onion.compiler
+
+import {
+  java.util.ArrayList
+  onion.compiler.exceptions.CompilationException
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/**
+ * The parsing phase's work, in Onion: every source parsed by `OnionSourceParsing`, the
+ * handwritten parser first, JavaCC with `-Donion.parser.javacc=true`. Up to `-maxErrorReport`
+ * syntax errors are collected per file; any error fails the phase with all of them.
+ * There is no Scala copy (docs/design/self-hosting-parsing.md).
+ */
+final class Parsing {
+  val fileParsing: OnionSourceParsing
+
+public:
+  def this(config: CompilerConfig) {
+    this.fileParsing = new OnionSourceParsing(config.maxErrorReports())
+  }
+
+  def process(sources: scala.collection.immutable.Seq[InputSource]): scala.collection.immutable.Seq[AST.CompilationUnit] {
+    val units = new ArrayList[AST.CompilationUnit]()
+    val problems = new ArrayList[CompileError]()
+    foreach source: InputSource in CollectionConverters::asJava(sources) {
+      fileParsing.parseFile(source, units, problems)
+    }
+    if !problems.isEmpty() { throw new CompilationException(CollectionConverters::asScala(problems).toList()) }
+    return CollectionConverters::asScala(units).toList()
+  }
+}

@@ -11,7 +11,7 @@ Scala copy.
 | The parser's AST factory: operators, literals and declarations as nodes | `OnionAstFactory.on` | `DefaultASTBuilder` |
 
 Scala reaches each one by name. The file parser takes the error limit (`-maxErrorReport`)
-and implements the `SourceFileParsing` interface. The AST factory takes nothing, and
+and is called by `Parsing` (also Onion, `Parsing.on`). The AST factory takes nothing, and
 implements the existing `ASTBuilder` interface; `DefaultASTBuilder` forwards to it, so a
 subclass can still override one factory method.
 

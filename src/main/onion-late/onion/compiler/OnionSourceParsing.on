@@ -28,11 +28,11 @@ import {
  *                their own message; any other error names the token found and those expected,
  *                plus a hint for a common foreign-syntax mistake
  *
- * A `#!` line at the very top is dropped, keeping line numbers (#262). Scala reaches it
- * through `Parsing`; there is no Scala copy
+ * A `#!` line at the very top is dropped, keeping line numbers (#262). `Parsing` calls it
+ * once per file; there is no Scala copy
  * (docs/design/self-hosting-parsing.md).
  */
-final class OnionSourceParsing conforms SourceFileParsing {
+final class OnionSourceParsing {
   /** Syntax errors collected per file before the recovery pass stops (`-maxErrorReport`). */
   val maxErrorsPerFile: Int
 

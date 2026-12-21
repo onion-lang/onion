@@ -30,7 +30,7 @@ Source Code (.on files)
 
 ## Phase 1: Parsing
 
-**File**: `src/main/scala/onion/compiler/Parsing.scala`
+**File**: `src/main/onion-late/onion/compiler/Parsing.on`
 
 ### Grammar
 
@@ -178,7 +178,7 @@ The main pipeline now targets `TypedAstCodeGeneration`, which delegates to `back
 ## Compiler Orchestration
 
 **Facade**: `src/main/scala/onion/compiler/OnionCompiler.scala`  
-**Pipeline**: `src/main/onion-late/onion/compiler/pipeline/OnionPipelineRunner.on` (written in Onion, reached through `pipeline/PipelineRunner.scala`)
+**Pipeline**: `src/main/onion-late/onion/compiler/pipeline/PipelineRunner.on` (written in Onion, loaded by name from `OnionCompiler.scala`)
 
 `OnionCompiler` is intentionally thin: it delegates phase execution to `PipelineRunner`, handles exception mapping, and exposes `compileDetailed` for tools that need timings, diagnostics, and debug artifacts.
 

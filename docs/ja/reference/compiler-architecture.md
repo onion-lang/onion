@@ -30,7 +30,7 @@ Onion コンパイラは、ソースコードを JVM バイトコードに変換
 
 ## フェーズ 1: パース
 
-**ファイル**: `src/main/scala/onion/compiler/Parsing.scala`
+**ファイル**: `src/main/onion-late/onion/compiler/Parsing.on`
 
 ### 文法
 
@@ -178,7 +178,7 @@ Onion コンパイラは、ソースコードを JVM バイトコードに変換
 ## コンパイラのオーケストレーション
 
 **ファサード**: `src/main/scala/onion/compiler/OnionCompiler.scala`  
-**パイプライン**: `src/main/onion-late/onion/compiler/pipeline/OnionPipelineRunner.on`（Onion で書かれています。`pipeline/PipelineRunner.scala` から呼ばれます）
+**パイプライン**: `src/main/onion-late/onion/compiler/pipeline/PipelineRunner.on`（Onion で書かれています。`OnionCompiler.scala` が名前で読み込みます）
 
 `OnionCompiler` は意図的に薄くなっています。フェーズ実行を `PipelineRunner` に委譲し、例外マッピングを処理し、タイミング、診断、デバッグ成果物が必要なツール向けに `compileDetailed` を公開します。
 

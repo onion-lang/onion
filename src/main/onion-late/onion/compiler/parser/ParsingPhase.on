@@ -1,0 +1,33 @@
+module onion.compiler.parser
+
+import {
+  java.util.ArrayList
+  onion.compiler.AST
+  onion.compiler.CompilerConfig
+  onion.compiler.InputSource
+  onion.compiler.Parsing
+  onion.compiler.pipeline.CompilerPhase
+  onion.compiler.pipeline.PhaseContext
+  onion.compiler.source.InputSourceAdapter
+  onion.compiler.source.SourceHandle
+  scala.collection.immutable.Seq as SSeq
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/** Phase 1: sources to untyped trees (`Parsing`). */
+final class ParsingPhase conforms CompilerPhase[SSeq[SourceHandle], SSeq[AST.CompilationUnit]] {
+  val config: CompilerConfig
+
+public:
+  def this(config: CompilerConfig) {
+    this.config = config
+  }
+
+  def name(): String = "Parsing"
+
+  def run(input: SSeq[SourceHandle], ctx: PhaseContext): SSeq[AST.CompilationUnit] {
+    val sources = new ArrayList[InputSource]()
+    foreach handle: SourceHandle in CollectionConverters::asJava(input) { sources.add(InputSourceAdapter::toInputSource(handle)) }
+    return new Parsing(config).process(CollectionConverters::asScala(sources).toList())
+  }
+}

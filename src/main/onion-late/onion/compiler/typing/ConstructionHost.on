@@ -152,7 +152,7 @@ public:
   def minArguments(c: TypedAST.ConstructorRef): Int =
     (c as TypedAST.ConstructorDefinition).minArguments()
   def defaultOf(arg: TypedAST.MethodArgument): TypedAST.Term =
-    ScalaInterop::orNull(arg.defaultValue())
+    arg.defaultValue().orElse(null as TypedAST.Term)
   def substitutedType(typeRef: TypedAST.ClassType, t: TypedAST.Type): TypedAST.Type =
     TypeSubstitution::substituteType(t, TypeSubstitution::classSubstitution(typeRef), ScalaInterop::emptyMap(), false)
   def mapFromQuietly(node: AST.TypeNode): TypedAST.Type =
@@ -168,7 +168,7 @@ public:
   def applied(raw: TypedAST.ClassType, args: TypedAST.Type[]): TypedAST.ClassType =
     new TypedAST.AppliedClassType(raw, args)
   def hasUpperBound(tp: TypedAST.TypeParameter): Boolean =
-    tp.upperBound().isDefined()
+    tp.upperBound().isPresent()
   def hasNamedArguments(node: AST.NewObject): Boolean =
     ArgumentHelpers::hasNamedArguments(ScalaInterop::list(node.argsList()))
   def defaultsOmittableFrom(c: TypedAST.ConstructorRef): Int =

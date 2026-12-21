@@ -246,7 +246,7 @@ class Typing(config: CompilerConfig) {
   private[compiler] def dropProvedEnsuresGuard(className: String, methodName: String, location: Location): Unit =
     if (config.contracts == ContractMode.Runtime)
       Option(table_.classes.getOrNull(className)).foreach { definition =>
-        Option(definition.ensuresGuards.remove((methodName, location))).foreach { guards =>
+        Option(definition.ensuresGuards.remove(new TypedAST.EnsuresGuardKey(methodName, location))).foreach { guards =>
           definition.methods.asScala.collect { case m: MethodDefinition if m.name == methodName && m.location == location => m }.foreach { m =>
             val kept = m.block.statements.filterNot(st => guards.asScala.exists(_ eq st))
             if (kept.length != m.block.statements.length) m.setBlock(new StatementBlock(m.block.location, kept))

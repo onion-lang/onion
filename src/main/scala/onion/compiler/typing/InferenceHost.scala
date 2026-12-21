@@ -55,9 +55,9 @@ final class InferenceHost(
     TypeSubstitution.substituteType(tp, classSubst, b.result(), defaultToBound)
   }
 
-  def upperBound(tp: TypeParameter): Type = tp.upperBound.orNull
+  def upperBound(tp: TypeParameter): Type = tp.upperBound.orElse(null)
   def isNonNull(tp: TypeParameter): Boolean = tp.nullability == Nullability.NonNull
-  def lowerBound(w: WildcardType): Type = w.lowerBound.orNull
+  def lowerBound(w: WildcardType): Type = w.lowerBoundOrNull
 
   def isSuperType(left: Type, right: Type): Boolean = TypeRules.isSuperType(left, right)
   def isAssignable(left: Type, right: Type): Boolean = TypeRules.isAssignable(left, right)

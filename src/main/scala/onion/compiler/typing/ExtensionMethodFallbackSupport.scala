@@ -134,7 +134,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
   private def wildcardsAtBound(node: AST.Node, target: Term, targetType: ObjectType): Option[(Term, ObjectType)] =
     targetType match {
       case ap: AppliedClassType if ap.typeArguments.nonEmpty && ap.typeArguments.forall {
-            case w: WildcardType => w.lowerBound.isEmpty
+            case w: WildcardType => !w.hasLowerBound
             case _ => false
           } =>
         val read = AppliedClassType(ap.raw, ap.typeArguments.toList.map(_.asInstanceOf[WildcardType].upperBound).asJava)
@@ -262,7 +262,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
           expectedArgs => calls.processParamsWithExpected(node, staticArgs, expectedArgs).map(withDefaults(staticMethod, _)),
           // finalParams(0) is the processed receiver; drop it — codegen handles
           // the receiver from node.target (null-check + optional unbox)
-          finalParams => new SafeStaticExtensionCall(node.location, target, containerClass, staticMethod, receiverBasicType, finalParams.tail)
+          finalParams => new SafeStaticExtensionCall(node.location, target, containerClass, staticMethod, java.util.Optional.ofNullable(receiverBasicType.orNull), finalParams.tail)
         )
       case multiple =>
         calls.reportAmbiguousMethods(node, node.name, multiple)

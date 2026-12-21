@@ -183,7 +183,7 @@ public:
   def hasDefault(arg: AST.Argument): Boolean =
     arg.defaultValue() != null
   def methodArgument(name: String, tp: TypedAST.Type, defaultTerm: TypedAST.Term): TypedAST.MethodArgument =
-    new TypedAST.MethodArgument(name, tp, scala.Option::apply(defaultTerm))
+    new TypedAST.MethodArgument(name, tp, java.util.Optional::ofNullable(defaultTerm))
   def hasPredefined(method: TypedAST.MethodDefinition): Boolean =
     defaults.containsKey(method)
   def rememberPredefined(method: TypedAST.MethodDefinition, withDefaults: TypedAST.MethodArgument[], used: java.util.Set[String]): void { defaults.put(method, new PreparedDefaults(withDefaults, new HashSet[String](used))) }
@@ -584,11 +584,11 @@ public:
   def rememberEnsuresGuards(definition: TypedAST.ClassDefinition, method: TypedAST.MethodDefinition, guards: TypedAST.ActionStatement[]): void {
     val typed = new TypedAST.IfStatement[guards.length]
     for var i: Int = 0; i < guards.length; i++ { typed[i] = guards[i] as TypedAST.IfStatement }
-    val key = new scala.Tuple2[String, Location](method.name(), method.location())
+    val key = new TypedAST.EnsuresGuardKey(method.name(), method.location())
     definition.ensuresGuards().put(key, Arrays::asList(typed))
   }
   def rememberHistoryGuard(definition: TypedAST.ClassDefinition, method: TypedAST.MethodDefinition, source: AST.Expression, guard: TypedAST.ActionStatement): void {
-    val key = new scala.Tuple2[String, String](method.name(), ExpressionText::of(source))
+    val key = new TypedAST.HistoryGuardKey(method.name(), ExpressionText::of(source))
     definition.historyGuards().put(key, guard as TypedAST.IfStatement)
   }
   def statementOf(term: TypedAST.Term, location: Location): TypedAST.ActionStatement =

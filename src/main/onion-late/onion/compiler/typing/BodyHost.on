@@ -92,7 +92,7 @@ public:
   def countTry(): void { bodyContext.`tryCount_$eq`(bodyContext.tryCount() + 1) }
   def tryStatement(location: Location, bindings: ClosureLocalBinding[], inits: TypedAST.Term[], tryStatement: TypedAST.ActionStatement,
                    catchBindings: ClosureLocalBinding[], catchStatements: TypedAST.ActionStatement[], finallyStatement: TypedAST.ActionStatement): TypedAST.ActionStatement {
-    val resources = ScalaInterop::resourcePairs(bindings, inits)
+    val resources = TypedAST::resources(bindings, inits)
     return new TypedAST.Try(location, resources, tryStatement, catchBindings, catchStatements, finallyStatement)
   }
   def NULLABLE_MEMBER_ACCESS(): SemanticError =

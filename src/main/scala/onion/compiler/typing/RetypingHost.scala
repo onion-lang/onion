@@ -92,7 +92,7 @@ final class RetypingHost(typing: Typing, calls: CallTypingContext) {
   def isWildcard(tp: Type): Boolean = tp.isInstanceOf[WildcardType]
   def wildcardUpper(tp: Type): Type = tp.asInstanceOf[WildcardType].upperBound
   /** A wildcard's lower bound; null for none. */
-  def wildcardLower(tp: Type): Type = tp.asInstanceOf[WildcardType].lowerBound.orNull
+  def wildcardLower(tp: Type): Type = tp.asInstanceOf[WildcardType].lowerBoundOrNull
 
   // The source.
   def arguments(node: AST.ClosureExpression): Array[AST.Argument] = node.argsList.asScala.toArray

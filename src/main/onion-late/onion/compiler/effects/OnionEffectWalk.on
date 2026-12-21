@@ -494,7 +494,7 @@ public:
     val components = rec.recordComponents()
     if components.isEmpty() { return }
     foreach pair in components.get() {
-      val tp = pair._2()
+      val tp = pair.valueType()
       if !(tp is TypedAST.BasicType) && !(tp is TypedAST.ArrayType) {
         foreach cd in compatible(tp) {
           foreach om in methodsOf(cd) {
@@ -564,10 +564,10 @@ public:
       case y is TypedAST.Synchronized: termOrNull(y.term()); statementOrNull(y.statement())
       case t is TypedAST.Try:
         val resources = t.resources()
-        foreach r in resources { termOrNull(r._2()) }
+        foreach r in resources { termOrNull(r.value()) }
         statementOrNull(t.tryStatement())
         // Leaving the block calls each resource's `close()`: a program class's own runs then.
-        foreach r in resources { closes(r._2(), here(t.location())) }
+        foreach r in resources { closes(r.value(), here(t.location())) }
         foreach handler in t.catchStatements() { statementOrNull(handler) }
         statementOrNull(t.finallyStatement())
       case b is TypedAST.Break: return

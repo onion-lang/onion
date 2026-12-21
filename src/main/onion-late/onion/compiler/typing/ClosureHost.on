@@ -164,7 +164,7 @@ public:
   def isUnboundedWildcard(tp: TypedAST.Type): Boolean {
     if !(tp is TypedAST.WildcardType) { return false }
     val wildcard = tp as TypedAST.WildcardType
-    return wildcard.lowerBound().isEmpty() && wildcard.upperBound() == bodyContext.rootClass()
+    return !wildcard.hasLowerBound() && wildcard.upperBound() == bodyContext.rootClass()
   }
   def isTypeVariable(tp: TypedAST.Type): Boolean =
     (tp is TypedAST.TypeVariableType)

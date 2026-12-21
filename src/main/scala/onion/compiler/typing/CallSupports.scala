@@ -16,15 +16,9 @@ import scala.jdk.javaapi.CollectionConverters
  */
 object CallSupports {
   private val argumentHelpersClass = LateClass.load("onion.compiler.typing.OnionArgumentHelpers")
-  private val fallbackClass = LateClass.load("onion.compiler.typing.OnionCallFallback")
 
   /** The Onion argument helpers (stateless, one for the compiler). */
   val helpers: ArgumentHelperOps = argumentHelpersClass.getConstructor().newInstance().asInstanceOf[ArgumentHelperOps]
-
-  private def make[T](cls: Class[?], args: AnyRef*): T = cls.getConstructors()(0).newInstance(args*).asInstanceOf[T]
-
-  def fallback(typing: Typing, calls: CallTypingContext, extensions: ExtensionMethodFallbackSupport, overloads: CallOverloadSupport): CallFallbackOps =
-    make(fallbackClass, typing, calls, extensions, overloads)
 }
 
 /** Loads a class the build compiles from the late sources (`src/main/onion-late`). */
@@ -91,12 +85,6 @@ trait RecordCopyOps {
 /** How a call found by bidirectional inference is built (`super.f(..)` passes its own); null: failed. */
 trait ResolvedCallBuilder {
   def build(method: Method, params: Array[Term]): Term
-}
-
-trait CallFallbackOps {
-  def typeCallCore(node: AST.Node, name: String, args: java.util.List[AST.Expression], argList: AnyRef, target: Term,
-                   targetType: ObjectType, context: LocalContext, expected: Type, untyped: AnyRef,
-                   buildCall: ResolvedCallBuilder): Term
 }
 
 /** The overload the lambda-argument path chose: `method`, or the two that tie, or neither (no match). */

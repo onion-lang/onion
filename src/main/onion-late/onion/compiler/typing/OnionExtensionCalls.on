@@ -35,7 +35,7 @@ import {
  */
 final class OnionExtensionCalls conforms ExtensionCalls {
   val host: ExtensionCallReach
-  val candidates: ExtensionCandidates
+  val candidates: OnionExtensionCandidates
   /** The overload each lambda call site chose, per decision key. */
   val decisionsAt: IdentityHashMap[AST.MethodCall, HashMap[Object, TypedAST.ExtensionMethodDefinition]]
   /** The keys under which a lambda call site fitted no overload, or two equally. */
@@ -314,7 +314,7 @@ final class OnionExtensionCalls conforms ExtensionCalls {
   }
 
 public:
-  def this(typing: Typing, calls: CallTypingContext, base: ExtensionHost, candidates: ExtensionCandidates) {
+  def this(typing: Typing, calls: CallTypingContext, base: ExtensionHost, candidates: OnionExtensionCandidates) {
     this.host = new ExtensionCallReach(typing, calls, base)
     this.candidates = candidates
     this.decisionsAt = new IdentityHashMap[AST.MethodCall, HashMap[Object, TypedAST.ExtensionMethodDefinition]]()

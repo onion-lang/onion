@@ -5,7 +5,7 @@ import onion.compiler.TypedAST.*
 
 /**
  * A call typed against `extension` methods: `OnionExtensionCalls.on` implements it, reaching the
- * typing state itself; [[ExtensionMethodFallbackSupport]] delegates to it. Null stands for
+ * typing state itself; [[CallTypingContext]] delegates to it. Null stands for
  * None; an `Option[Option[Term]]` crosses as an array (null: not handled; one element, null
  * when the error has been reported).
  */
@@ -27,11 +27,4 @@ trait ExtensionCalls {
                                 context: LocalContext, expected: Type): Term
   def tryExtensionMethodCallBidirectional(node: AST.MethodCall, target: Term, targetType: ObjectType, context: LocalContext,
                                           expected: Type, untypedClosureIndices: Array[Int]): Term
-}
-
-object ExtensionCalls {
-  private val chosen: Class[?] = LateClass.load("onion.compiler.typing.OnionExtensionCalls")
-  def create(typing: Typing, calls: CallTypingContext, base: ExtensionHost, candidates: ExtensionCandidates): ExtensionCalls =
-    chosen.getConstructor(classOf[Typing], classOf[CallTypingContext], classOf[ExtensionHost], classOf[ExtensionCandidates])
-      .newInstance(typing, calls, base, candidates).asInstanceOf[ExtensionCalls]
 }

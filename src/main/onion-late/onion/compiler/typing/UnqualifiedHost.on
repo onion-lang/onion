@@ -17,7 +17,7 @@ import {
 final class UnqualifiedHost(
   val bodyContext: BodyTypingContext,
   val calls: CallTypingContext,
-  val fallback: MethodCallFallbackSupport,
+  val fallback: OnionCallFallback,
   val staticCalls: OnionStaticCalls,
   val staticImports: OnionStaticImportCalls,
   val callableValues: OnionCallableValues
@@ -156,9 +156,8 @@ public:
     staticImports.soleImportedTypeFor(node, context, expected, indices) as Object[]
   def instanceCallWithClosures(node: AST.UnqualifiedMethodCall, name: String, withTypeArgs: Boolean, receiver: TypedAST.Term,
                                target: TypedAST.ObjectType, context: LocalContext, expected: TypedAST.Type, indices: Object): TypedAST.Term {
-    val typeArgs = if withTypeArgs { node.typeArgsList() } else { java.util.Collections::emptyList[AST.TypeNode]() }
-    return ScalaInterop::orNull(fallback.typeCallWithBidirectionalInferenceCore(node, name, ScalaInterop::list(node.argsList()),
-      ScalaInterop::list(typeArgs), receiver, target, context, expected, indices as scala.collection.immutable.Set[Object], null))
+    return fallback.typeCallCore(node, name, node.argsList(), ScalaInterop::list(node.argsList()), receiver, target,
+      context, expected, indices, null)
   }
   def staticCallWithClosures(node: AST.UnqualifiedMethodCall, target: TypedAST.ClassType, context: LocalContext, expected: TypedAST.Type,
                              indices: Object, typedArgs: TypedAST.Term[]): TypedAST.Term =

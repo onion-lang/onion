@@ -3,7 +3,7 @@ package onion.compiler.tools
 import onion.compiler.CompilerTestApi.*
 
 import onion.compiler.{CompilerConfig, OnionCompiler, StreamInputSource, CompilationOutcome}
-import onion.compiler.typing.ExtensionMethodFallbackSupport
+import onion.compiler.typing.ExtensionContainers
 import onion.tools.Shell
 
 import java.io.StringReader
@@ -134,7 +134,7 @@ class ExtensionTypeParameterSpec extends AbstractShellSpec {
 
   describe("the prelude") {
     it("has one class per registered container") {
-      ExtensionMethodFallbackSupport.PreludeExtensionContainers.foreach { name =>
+      ExtensionContainers.prelude().foreach { name =>
         assert(getClass.getClassLoader.getResource(name.replace('.', '/') + ".class") != null, s"$name is not on the classpath")
       }
     }

@@ -5,6 +5,7 @@ import {
   onion.compiler.LocalContext
   onion.compiler.Modifier
   onion.compiler.TypedAST
+  java.lang.Boolean as JBoolean
 }
 
 /**
@@ -160,6 +161,166 @@ final class OnionOperatorTyping conforms Operators {
     }
     return null
   }
+
+  /** The `1` a `++`/`--` adds: a Long, Float or Double lvalue gets a matching-typed one. */
+  def incrementOne(t: TypedAST.Type): TypedAST.Term {
+    if t === host.longType() { return new TypedAST.LongValue(1L) }
+    if t === host.floatType() { return new TypedAST.FloatValue(1.0f) }
+    if t === host.doubleType() { return new TypedAST.DoubleValue(1.0) }
+    return new TypedAST.IntValue(1)
+  }
+
+  def bumped(kind: Object, t: TypedAST.Type, old: TypedAST.Term): TypedAST.Term =
+    host.binaryTerm(kind, t, old, incrementOne(t))
+
+  static def terms3(a: TypedAST.Term, b: TypedAST.Term, c: TypedAST.Term): TypedAST.Term[] {
+    val xs = new TypedAST.Term[3]
+    xs[0] = a
+    xs[1] = b
+    xs[2] = c
+    return xs
+  }
+
+  static def terms4(a: TypedAST.Term, b: TypedAST.Term, c: TypedAST.Term, d: TypedAST.Term): TypedAST.Term[] {
+    val xs = new TypedAST.Term[4]
+    xs[0] = a
+    xs[1] = b
+    xs[2] = c
+    xs[3] = d
+    return xs
+  }
+
+  static def terms5(a: TypedAST.Term, b: TypedAST.Term, c: TypedAST.Term, d: TypedAST.Term, e: TypedAST.Term): TypedAST.Term[] {
+    val xs = new TypedAST.Term[5]
+    xs[0] = a
+    xs[1] = b
+    xs[2] = c
+    xs[3] = d
+    xs[4] = e
+    return xs
+  }
+
+  /** `xs[i]++` / `xs[i]--` on a `List` or `Map` element: the lowering of `xs[i] += 1`. */
+  def typePostUpdateIndexed(node: AST.Expression, indexing: AST.Indexing, kind: Object, context: LocalContext): TypedAST.Term {
+    val rawTarget = typed(indexing.lhs(), context)
+    if rawTarget == null { return none() }
+    val target = rawTarget as TypedAST.Term
+    val rawIndex = typed(indexing.rhs(), context)
+    if rawIndex == null { return none() }
+    val index = rawIndex as TypedAST.Term
+    val loc = node.location()
+    val arrName = context.newName()
+    val arrVar = context.add(arrName, target.`type`())
+    val idxName = context.newName()
+    val idxVar = context.add(idxName, index.`type`())
+    val oldName = context.newName()
+    val slot = new AST.Indexing(indexing.location(), new AST.Id(loc, arrName), new AST.Id(loc, idxName))
+    val rawRead = typed(slot, context)
+    if rawRead == null { return none() }
+    val read = rawRead as TypedAST.Term
+    val oldVar = context.add(oldName, read.`type`())
+    val updated = host.updatedNode(kind, loc, new AST.Id(loc, oldName), new AST.IntegerLiteral(loc, 1, false))
+    val rawWrite = typed(new AST.Assignment(loc, slot, updated), context)
+    if rawWrite == null { return none() }
+    return new TypedAST.Begin(terms5(
+      new TypedAST.SetLocal(0, arrVar, target.`type`(), target),
+      new TypedAST.SetLocal(0, idxVar, index.`type`(), index),
+      new TypedAST.SetLocal(0, oldVar, read.`type`(), read),
+      rawWrite as TypedAST.Term,
+      new TypedAST.RefLocal(0, oldVar, read.`type`())
+    ))
+  }
+
+  def postUpdateLocal(ref: TypedAST.RefLocal, operand: TypedAST.Term, termNode: AST.Expression, kind: Object, context: LocalContext): TypedAST.Term {
+    if termNode is AST.Id {
+      val id = termNode as AST.Id
+      val bind = context.lookup(id.name())
+      if bind != null && !bind.isMutable() {
+        host.report(host.CANNOT_ASSIGN_TO_VAL(), id, items1(id.name()))
+        return none()
+      }
+    }
+    val t = operand.`type`()
+    val varIndex = context.add(context.newName(), t)
+    return new TypedAST.Begin(
+      new TypedAST.SetLocal(0, varIndex, t, operand),
+      new TypedAST.SetLocal(ref.frame(), ref.index(), ref.`type`(), bumped(kind, t, new TypedAST.RefLocal(0, varIndex, t))),
+      new TypedAST.RefLocal(0, varIndex, t)
+    )
+  }
+
+  def postUpdateField(ref: TypedAST.RefField, operand: TypedAST.Term, termNode: AST.Expression, kind: Object, context: LocalContext): TypedAST.Term {
+    if host.isReadOnly(ref.field()) {
+      host.report(host.CANNOT_ASSIGN_TO_VAL(), termNode, items1(ref.field().name()))
+      return none()
+    }
+    // Only diagnostics read it (#2599): the receiver as written, or the bare name.
+    var receiverLocation = termNode.location()
+    if termNode is AST.MemberSelection {
+      val s = termNode as AST.MemberSelection
+      if s.target() != null && s.target().location() != null { receiverLocation = s.target().location() }
+    }
+    val t = operand.`type`()
+    val oldVar = context.add(context.newName(), t)
+    val target = ref.target()
+    // `t++`, `this.t++`: `this` has no side effect, so the write goes through it directly (#2599).
+    if target is TypedAST.This || target is TypedAST.OuterThis {
+      return new TypedAST.Begin(terms3(
+        new TypedAST.SetLocal(0, oldVar, t, new TypedAST.RefField(target, ref.field())),
+        new TypedAST.SetField(receiverLocation, target, ref.field(), bumped(kind, t, new TypedAST.RefLocal(0, oldVar, t))),
+        new TypedAST.RefLocal(0, oldVar, t)
+      ))
+    }
+    // Bind the receiver once.
+    val tt = target.`type`()
+    val tgtVar = context.add(context.newName(), tt)
+    return new TypedAST.Begin(terms4(
+      new TypedAST.SetLocal(0, tgtVar, tt, target),
+      new TypedAST.SetLocal(0, oldVar, t, new TypedAST.RefField(new TypedAST.RefLocal(0, tgtVar, tt), ref.field())),
+      new TypedAST.SetField(receiverLocation, new TypedAST.RefLocal(0, tgtVar, tt), ref.field(), bumped(kind, t, new TypedAST.RefLocal(0, oldVar, t))),
+      new TypedAST.RefLocal(0, oldVar, t)
+    ))
+  }
+
+  def postUpdateStatic(ref: TypedAST.RefStaticField, operand: TypedAST.Term, termNode: AST.Expression, kind: Object, context: LocalContext): TypedAST.Term {
+    if host.isReadOnly(ref.field()) {
+      host.report(host.CANNOT_ASSIGN_TO_VAL(), termNode, items1(ref.field().name()))
+      return none()
+    }
+    val t = operand.`type`()
+    val varIndex = context.add(context.newName(), t)
+    return new TypedAST.Begin(
+      new TypedAST.SetLocal(0, varIndex, t, operand),
+      host.setStaticField(ref, bumped(kind, t, new TypedAST.RefLocal(0, varIndex, t))),
+      new TypedAST.RefLocal(0, varIndex, t)
+    )
+  }
+
+  def postUpdateArray(ref: TypedAST.RefArray, operand: TypedAST.Term, kind: Object, context: LocalContext): TypedAST.Term {
+    // Bind the array and index once (`a[next()]++` runs `next()` a single time).
+    val at = ref.target().`type`()
+    val it = ref.index().`type`()
+    val t = operand.`type`()
+    val arrVar = context.add(context.newName(), at)
+    val idxVar = context.add(context.newName(), it)
+    val oldVar = context.add(context.newName(), t)
+    return new TypedAST.Begin(terms5(
+      new TypedAST.SetLocal(0, arrVar, at, ref.target()),
+      new TypedAST.SetLocal(0, idxVar, it, ref.index()),
+      new TypedAST.SetLocal(0, oldVar, t,
+        new TypedAST.RefArray(new TypedAST.RefLocal(0, arrVar, at), new TypedAST.RefLocal(0, idxVar, it))),
+      new TypedAST.SetArray(new TypedAST.RefLocal(0, arrVar, at), new TypedAST.RefLocal(0, idxVar, it),
+        bumped(kind, t, new TypedAST.RefLocal(0, oldVar, t))),
+      new TypedAST.RefLocal(0, oldVar, t)
+    ))
+  }
+
+  static def items1(a: Object): Object[] {
+    val xs = new Object[1]
+    xs[0] = a
+    return xs
+  }
+  static def noItems(): Object[] = new Object[0]
 
 public:
   def this(host: BodyHost) {
@@ -462,5 +623,37 @@ public:
     }
     val resultType = promote(lt.`type`(), rt.`type`()) as TypedAST.Type
     return host.binaryTerm(kind, resultType, castTo(lt, resultType), castTo(rt, resultType))
+  }
+
+  def typePostUpdate(node: AST.Expression, termNode: AST.Expression, symbol: String, kind: Object, context: LocalContext): TypedAST.Term {
+    val raw = typed(termNode, context)
+    if raw == null { return none() }
+    val operand = raw as TypedAST.Term
+    // `obj?.field++` / `obj?[i]++`: safe navigation has no meaning as an update target.
+    if termNode is AST.SafeMemberSelection {
+      host.report(host.LVALUE_REQUIRED(), node, items1(JBoolean::TRUE))
+      return none()
+    }
+    if termNode is AST.SafeIndexing {
+      host.report(host.LVALUE_REQUIRED(), node, items1("indexing"))
+      return none()
+    }
+    if termNode is AST.Indexing && !(operand is TypedAST.RefArray) && hasNumericType(tryUnboxAny(operand)) {
+      return typePostUpdateIndexed(node, termNode as AST.Indexing, kind, context)
+    }
+    if !operand.isBasicType() || !hasNumericType(operand) {
+      var reported = false
+      if node is AST.UnaryExpression { reported = reportNullableUnaryOperandIfPresent(node as AST.UnaryExpression, operand) }
+      if !reported {
+        host.report(host.INCOMPATIBLE_OPERAND_TYPE(), node, items2(symbol, types1(operand.`type`())))
+      }
+      return none()
+    }
+    if operand is TypedAST.RefLocal { return postUpdateLocal(operand as TypedAST.RefLocal, operand, termNode, kind, context) }
+    if operand is TypedAST.RefField { return postUpdateField(operand as TypedAST.RefField, operand, termNode, kind, context) }
+    if operand is TypedAST.RefStaticField { return postUpdateStatic(operand as TypedAST.RefStaticField, operand, termNode, kind, context) }
+    if operand is TypedAST.RefArray { return postUpdateArray(operand as TypedAST.RefArray, operand, kind, context) }
+    host.report(host.LVALUE_REQUIRED(), termNode, noItems())
+    return none()
   }
 }

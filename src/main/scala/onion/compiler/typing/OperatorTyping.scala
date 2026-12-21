@@ -33,6 +33,7 @@ trait Operators {
   def typeUnaryBoolean(node: AST.UnaryExpression, symbol: String, kind: AnyRef, context: LocalContext): Term
   def reportNullableUnaryOperandIfPresent(node: AST.UnaryExpression, term: Term): Boolean
   def processNumericExpression(kind: AnyRef, node: AST.BinaryExpression, lt: Term, rt: Term): Term
+  def typePostUpdate(node: AST.Expression, termNode: AST.Expression, symbol: String, kind: AnyRef, context: LocalContext): Term
 }
 
 object Operators {
@@ -577,7 +578,11 @@ final class OperatorTyping(
     )))
   }
 
-  def typePostUpdate(node: AST.Expression, termNode: AST.Expression, symbol: String, binaryKind: BinaryKind, context: LocalContext): Option[Term] = {
+  def typePostUpdate(node: AST.Expression, termNode: AST.Expression, symbol: String, binaryKind: BinaryKind, context: LocalContext): Option[Term] =
+    if (onion != null) Option(onion.typePostUpdate(node, termNode, symbol, binaryKind, context))
+    else standInTypePostUpdate(node, termNode, symbol, binaryKind, context)
+
+  private def standInTypePostUpdate(node: AST.Expression, termNode: AST.Expression, symbol: String, binaryKind: BinaryKind, context: LocalContext): Option[Term] = {
     val operand = typed(termNode, context).getOrElse(null)
     if (operand == null) return None
     termNode match {

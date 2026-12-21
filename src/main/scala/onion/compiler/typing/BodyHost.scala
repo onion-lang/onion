@@ -136,6 +136,11 @@ final class BodyHost(bodyContext: TypingBodyContext, body: TypingBodyPass) {
   def longType: Type = BasicType.LONG
   def floatType: Type = BasicType.FLOAT
   def doubleType: Type = BasicType.DOUBLE
+  /** `old + 1` or `old - 1` as written source, for `xs[i]++` / `xs[i]--`. */
+  def updatedNode(kind: AnyRef, loc: Location, old: AST.Expression, one: AST.Expression): AST.Expression =
+    if (kind == BinaryTerm.Kind.ADD) AST.Addition(loc, old, one) else AST.Subtraction(loc, old, one)
+  def isReadOnly(field: FieldRef): Boolean = AssignmentTyping.isReadOnly(field)
+  def setStaticField(ref: RefStaticField, value: Term): Term = new SetStaticField(ref.target, ref.field, value)
   def byteType: Type = BasicType.BYTE
   def shortType: Type = BasicType.SHORT
   def charType: Type = BasicType.CHAR

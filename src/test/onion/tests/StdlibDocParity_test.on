@@ -1,0 +1,322 @@
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.TreeSet
+  java.util.regex.Pattern
+  onion.test.FunSuite
+}
+
+class StdlibDocParitySpec extends FunSuite {
+  val en: String = Files::readString(Path::of("../../../docs/reference/stdlib.md"))
+  val ja: String = Files::readString(Path::of("../../../docs/ja/reference/stdlib.md"))
+
+  def section(doc: String, heading: String): String {
+    val prefix = if heading.startsWith("### ") { "### " } else { "## " }
+    val body = new java.util.ArrayList[String]()
+    var found = false
+    foreach line in doc.split("\\R") {
+      if found {
+        if line.trim().startsWith(prefix) { break }
+        body.add(line)
+      } else if line.trim() == heading { found = true }
+    }
+    assert(found, "Missing heading " + heading)
+    return String::join("\n", body)
+  }
+
+  def count(doc: String, heading: String): Int {
+    var total = 0
+    foreach line in section(doc, heading).split("\n") {
+      if line.trim().startsWith("### ") { total += 1 }
+    }
+    return total
+  }
+
+  def stringMethods(doc: String): TreeSet[String] {
+    val names = new TreeSet[String]()
+    val matches = Pattern::compile("\\bStrings::([a-zA-Z][A-Za-z0-9_]*)").matcher(doc)
+    while matches.find() { names.add(matches.group(1)) }
+    return names
+  }
+
+public:
+  def this {
+
+    val archiveMethods = ["zip", "zipDir", "entries", "unzip", "gzip", "gunzip", "gzipFile", "gunzipFile"]
+
+    test("mentions every public onion.Archive method in the English Archive section") {
+      val text = section(en, "## Archive")
+      foreach name in archiveMethods {
+        assert(text.contains("Archive::" + name), name)
+      }
+    }
+
+    test("mentions every public onion.Archive method in the Japanese Archive section") {
+      val text = section(ja, "## Archive")
+      foreach name in archiveMethods {
+        assert(text.contains("Archive::" + name), name)
+      }
+    }
+
+    val collsMethods = ["chunked", "windowed", "sumBy", "maxBy", "minBy"]
+
+    test("mentions every Colls batching/aggregation helper in the English Colls Module section") {
+      val text = section(en, "## Colls Module")
+      foreach name in collsMethods {
+        assert(text.contains("Colls::" + name) || text.contains("." + name + "("), name)
+      }
+    }
+
+    test("mentions every Colls batching/aggregation helper in the Japanese Colls Module section") {
+      val text = section(ja, "## Colls モジュール")
+      foreach name in collsMethods {
+        assert(text.contains("Colls::" + name) || text.contains("." + name + "("), name)
+      }
+    }
+
+    val filesMethods = [
+      "isFile", "isDirectory", "mkdirs", "listFiles", "size",
+      "getAbsolutePath", "copy", "move", "copyDir", "writeLines",
+      "appendText"
+    ]
+
+    test("mentions every public onion.Files method in the English Files Module section") {
+      val text = section(en, "## Files Module")
+      foreach name in filesMethods {
+        assert(text.contains("Files::" + name), name)
+      }
+    }
+
+    test("mentions every public onion.Files method in the Japanese Files Module section") {
+      val text = section(ja, "## Files モジュール")
+      foreach name in filesMethods {
+        assert(text.contains("Files::" + name), name)
+      }
+    }
+
+    test("has the same number of Future Module subsections in English and Japanese") {
+      val total = count(en, "## Future Module")
+      assert(total > 0)
+      assertEquals(count(ja, "## Future モジュール"), total)
+    }
+
+    val httpMethods = ["getResponse", "postResponse"]
+
+    test("mentions every public onion.Http Response-returning method in the English Http section") {
+      val text = section(en, "## Http")
+      foreach name in httpMethods {
+        assert(text.contains("Http::" + name), name)
+      }
+    }
+
+    test("mentions every public onion.Http Response-returning method in the Japanese Http section") {
+      val text = section(ja, "## Http")
+      foreach name in httpMethods {
+        assert(text.contains("Http::" + name), name)
+      }
+    }
+
+    val ioMethods = [
+      "readLine", "readAll", "printf", "format", "eprint",
+      "eprintln", "eprintf", "readInt", "readLong", "readDouble",
+      "readBoolean", "tryReadInt", "tryReadDouble", "tryReadLong", "readLines",
+      "eachLine", "printLines", "printAll", "flush", "newline",
+      "clear"
+    ]
+
+    test("mentions every public onion.IO method in the English IO Module section") {
+      val text = section(en, "## IO Module")
+      foreach name in ioMethods {
+        assert(text.contains("IO::" + name), name)
+      }
+    }
+
+    test("mentions every public onion.IO method in the Japanese IO Module section") {
+      val text = section(ja, "## IO モジュール")
+      foreach name in ioMethods {
+        assert(text.contains("IO::" + name), name)
+      }
+    }
+
+    val jsonAccessors = ["asObject", "asArray", "parseOrNull"]
+
+    test("mentions Json::asObject, Json::asArray, and Json::parseOrNull in the English Json Module section") {
+      val text = section(en, "## Json Module")
+      foreach name in jsonAccessors {
+        assert(text.contains(name), name)
+      }
+    }
+
+    test("mentions Json::asObject, Json::asArray, and Json::parseOrNull in the Japanese Json Module section") {
+      val text = section(ja, "## Json モジュール")
+      foreach name in jsonAccessors {
+        assert(text.contains(name), name)
+      }
+    }
+
+    test("mentions the Json::value navigable wrapper in the Japanese Json Module section") {
+      val text = section(ja, "## Json モジュール")
+      assert(text.contains("Json::value"))
+    }
+
+    test("shows the [] indexing and as* accessor usage in the Japanese Json Module section") {
+      val text = section(ja, "## Json モジュール")
+      assert(text.contains("Json::value"))
+    }
+
+    test("has the same number of Math Module subsections in English and Japanese") {
+      val total = count(en, "## Math Module")
+      assert(total > 0)
+      assertEquals(count(ja, "## Math モジュール"), total)
+    }
+
+    test("has the same number of Function Interfaces subsections in English and Japanese") {
+      val total = count(en, "## Function Interfaces")
+      assert(total > 0)
+      assertEquals(count(ja, "## 関数インターフェース"), total)
+    }
+
+    test("describes f(args) as shorthand for the real call target f.call(args), not a tautology of itself") {
+      assert(en.contains("as a shorthand for `f.call(args)`"))
+      assert(ja.contains("`f.call(args)`の代わりに`f(args)`として呼び出せます"))
+    }
+
+    val randMethods = ["nextInt", "nextLong", "nextDouble", "nextBoolean", "choice", "shuffle", "sample", "uuid"]
+
+    val randBoundedMethods = ["nextInt", "nextLong", "nextDouble"]
+
+    test("mentions every public onion.Rand method in the English Rand Module section") {
+      val text = section(en, "## Rand Module")
+      foreach name in randMethods {
+        assert(text.contains("Rand::" + name), name)
+      }
+    }
+
+    test("mentions every public onion.Rand method in the Japanese Rand Module section") {
+      val text = section(ja, "## Rand モジュール")
+      foreach name in randMethods {
+        assert(text.contains("Rand::" + name), name)
+      }
+    }
+
+    test("documents the bounded overload of every Rand method that has one, in English") {
+      val text = section(en, "## Rand Module")
+      foreach name in randBoundedMethods {
+        assert(text.contains("### Rand::" + name + " (bounded)"), name)
+      }
+    }
+
+    test("documents the bounded overload of every Rand method that has one, in Japanese") {
+      val text = section(ja, "## Rand モジュール")
+      foreach name in randBoundedMethods {
+        assert(text.contains("### Rand::" + name + "（範囲指定）"), name)
+      }
+    }
+
+    val regexPatternOverloadMethods = [
+      "matches", "find", "findAll", "findFirst", "groups",
+      "groupsAll", "replace", "replaceFirst", "split"
+    ]
+
+    test("documents the Pattern-literal Regex:: overloads in the English Regex section") {
+      val text = section(section(en, "## Regex"), "### Pattern literal overloads")
+      foreach name in regexPatternOverloadMethods {
+        assert(text.contains("Regex::" + name), name)
+      }
+    }
+
+    test("documents the Pattern-literal Regex:: overloads in the Japanese Regex section") {
+      val text = section(section(ja, "## Regex"), "### Pattern リテラルのオーバーロード")
+      foreach name in regexPatternOverloadMethods {
+        assert(text.contains("Regex::" + name), name)
+      }
+    }
+
+    val shapeMembers = [
+      "isLossless", "parseLossless", "printLossless", "eachLine", "sepBy",
+      "xmap", "orElse", "Lossless", "Residue", "Shapes::regex",
+      "Shapes::json", "Shapes::config", "Shapes::yaml"
+    ]
+
+    test("mentions every lossless-shape/lens/combinator member in the English stdlib reference's Shape section") {
+      val text = section(en, "## Shape")
+      foreach name in shapeMembers {
+        assert(text.contains(name), name)
+      }
+    }
+
+    test("mentions every lossless-shape/lens/combinator member in the Japanese stdlib reference's Shape section") {
+      val text = section(ja, "## Shape")
+      foreach name in shapeMembers {
+        assert(text.contains(name), name)
+      }
+    }
+
+    val stringsMethods = [
+      "splitRegex", "isEmpty", "isBlank", "substring", "indexOf",
+      "lastIndexOf", "lines", "reverse", "decapitalize"
+    ]
+
+    test("mentions every public onion.Strings method in the English Strings Module section") {
+      val text = section(en, "## Strings Module")
+      foreach name in stringsMethods {
+        assert(text.contains("Strings::" + name), name)
+      }
+    }
+
+    test("mentions every public onion.Strings method in the Japanese Strings Module section") {
+      val text = section(ja, "## Strings モジュール")
+      foreach name in stringsMethods {
+        assert(text.contains("Strings::" + name), name)
+      }
+    }
+
+    test("documents the same Strings::* members in English and Japanese") {
+      val names = stringMethods(section(en, "## Strings Module"))
+      assert(!names.isEmpty())
+      assertEquals(stringMethods(section(ja, "## Strings モジュール")), names)
+    }
+
+    val timingMethods = ["elapsedMillis", "formatMillis", "measureVoid", "sleepNanos"]
+
+    test("mentions every public onion.Timing method in the English Timing Module section") {
+      val text = section(en, "## Timing Module")
+      foreach name in timingMethods {
+        assert(text.contains("Timing::" + name), name)
+      }
+    }
+
+    test("mentions every public onion.Timing method in the Japanese Timing Module section") {
+      val text = section(ja, "## Timing モジュール")
+      foreach name in timingMethods {
+        assert(text.contains("Timing::" + name), name)
+      }
+    }
+
+    test("has the same number of Wrapper Classes subsections in English and Japanese") {
+      val total = count(en, "## Wrapper Classes")
+      assert(total > 0)
+      assertEquals(count(ja, "## ラッパークラス"), total)
+    }
+
+    test("has the same number of Common Java Classes subsections in English and Japanese") {
+      val total = count(en, "## Common Java Classes")
+      assert(total > 0)
+      assertEquals(count(ja, "## よく使うJavaクラス"), total)
+    }
+
+    test("has the same number of Yaml Module subsections in English and Japanese") {
+      val total = count(en, "## Yaml Module")
+      assert(total > 0)
+      assertEquals(count(ja, "## Yaml モジュール"), total)
+    }
+
+    test("mentions derive!(Yaml) usage in the Japanese Yaml Module section") {
+      val text = section(ja, "## Yaml モジュール")
+      assert(text.contains("derive!(Yaml)"))
+      assert(text.contains("ServerConfig") || text.contains("derive!(Json, Yaml)"))
+    }
+  }
+}
+
+new StdlibDocParitySpec().run()

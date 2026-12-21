@@ -13,9 +13,9 @@ The small helpers the whole compiler calls, written in Onion after those in
 | The text of a compile-time profile (`--profile-compile`, `--verbose`) | `pipeline/CompileProfileReporter.on` | removed | (none) |
 | The tag a boundary derivation reads a record component by (`Int`, `String?`, `List[Nested]`) | `OnionComponentTags.on` | removed | (none) |
 
-Onion callers use `OnionTypeForms`, `OnionBoxingRules` and `OnionTypeConversions`
-directly. `ScalaToolbox` exposes the same operations to Scala typing hosts through
-`ToolboxParts` during bootstrap. `Classes.on` collects inherited interface methods
+The seed builds `OnionTypeForms` and `OnionBoxingRules` with `TypedAST`.
+Both Scala and Onion callers use them directly. Boxing needs only the class
+lookup in `TypedAST.ArrayLoader`. `Classes.on` collects inherited interface methods
 in the compiler's method order. `MethodInvoker.on` resolves reflective calls by
 argument class and retains the cause when invocation fails.
 

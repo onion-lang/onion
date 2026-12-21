@@ -1,8 +1,8 @@
 package onion.compiler.typing
 
+import onion.compiler.toolbox.OnionBoxingRules
 import onion.compiler.*
 import onion.compiler.TypedAST.*
-import onion.compiler.toolbox.Boxing
 import scala.util.boundary
 import scala.jdk.CollectionConverters.*
 import scala.util.boundary.break
@@ -200,7 +200,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
 
   private def staticReceiver(target: Term, extMethod: ExtensionMethodDefinition): Term =
     extMethod.receiverType match {
-      case bt: BasicType => Boxing.unboxing(typing.table_, target, bt)
+      case bt: BasicType => OnionBoxingRules.unboxing(typing.table_, target, bt)
       case _ => target
     }
 

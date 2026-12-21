@@ -1,9 +1,9 @@
 package onion.compiler.typing
 
+import onion.compiler.toolbox.OnionBoxingRules
 import onion.compiler.*
 import onion.compiler.TypedAST.*
 import onion.compiler.generics.Erasure
-import onion.compiler.toolbox.Boxing
 
 /**
  * The checks a class gets once its members are known (overriding, erasure collisions,
@@ -47,7 +47,7 @@ final class DuplicationHost(typing: Typing) {
   /** A primitive's box; any other type itself. */
   def boxed(tp: Type): Type = typing.boxedTypeArgument(tp)
   /** The primitive a box class stands for; null for any other class. */
-  def unboxed(tp: ClassType): BasicType = Boxing.unboxedType(typing.table_, tp).orNull
+  def unboxed(tp: ClassType): BasicType = OnionBoxingRules.unboxedType(typing.table_, tp)
   def erasedParamsOf(method: Method): String =
     typing.table_.erasedParamsOf(method)(DuplicationHost.paramDescriptor(method.arguments))
   /** Where a method was written; `fallback` for one with no source of its own. */
@@ -86,7 +86,7 @@ object DuplicationHost {
     val sort = Erasure.asmType(tp).getSort
     sort != org.objectweb.asm.Type.OBJECT && sort != org.objectweb.asm.Type.ARRAY
   }
-  def sourceForm(tp: Type): String = onion.compiler.toolbox.TypeFormatting.sourceForm(tp)
+  def sourceForm(tp: Type): String = onion.compiler.toolbox.OnionTypeForms.sourceForm(tp)
   def isDeclaredInSource(owner: ClassType): Boolean = owner.isInstanceOf[ClassDefinition]
   /** The names in the order a Scala mutable set that met them in this order gives them back. */
   def inSetOrder(names: Array[String]): Array[String] = {

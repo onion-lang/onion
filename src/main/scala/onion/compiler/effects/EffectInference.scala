@@ -83,28 +83,8 @@ object EffectInference {
                  callbacks: Boolean = false)
       : (mutable.LinkedHashMap[Unit0, (String, String, Seq[String])], Map[Unit0, Set[Effect]]) = {
     val units = listUnits(classes)
-
-    // Direct dependencies: external effects + edges into other units.
-    val base = mutable.LinkedHashMap[Unit0, Set[Effect]]()
-    val edges = mutable.LinkedHashMap[Unit0, Set[Unit0]]()
-    for ((u, _) <- units) {
-      val collector = walk(u, units.keySet, classes, table, callbacks)
-      base(u) = collector.effects.toSet
-      edges(u) = collector.internalCallees.toSet
-    }
-    for (cd <- classes if cd.staticInitializers.nonEmpty) {
-      val init = ClassInit(cd)
-      val collector = walk(init, units.keySet, classes, table, callbacks)
-      base(init) = collector.effects.toSet
-      edges(init) = collector.internalCallees.toSet
-    }
-
-    val result = new java.util.LinkedHashMap[AnyRef, Set[Effect]]()
-    for ((u, e) <- base) result.put(u, e)
-    val links = new java.util.LinkedHashMap[AnyRef, java.util.List[AnyRef]]()
-    for ((u, deps) <- edges) links.put(u, java.util.List.of(deps.toSeq*))
-    EffectFixpoint.instance.solve(result, links)
-    val solved = result.asScala.toMap
+    val solved = EffectFixpoint.instance.infer(java.util.List.of(units.keys.toSeq*), units.keySet, classes, table, callbacks)
+      .asScala.toMap
     (units, solved)
   }
 
@@ -137,39 +117,12 @@ object EffectInference {
       }
     }
 
-  /**
-   * A record's generated `toString`, `hashCode` or `equals`. It has no body to walk, but it
-   * calls the same method on each reference component, so it runs whatever those overrides
-   * run; or, when an interface the record conforms to has a default for it, it forwards to
-   * that default (#2601).
-   */
-  private def isRecordObjectMethod(md: MethodDefinition): Boolean = EffectFixpoint.instance.isRecordObjectMethod(md)
-
-  /** The class a unit's body belongs to; a reference to that class needs no initializer run. */
-  private def ownerOf(unit: Unit0): ClassDefinition = unit match {
-    case md: MethodDefinition    => md.affiliation match { case cd: ClassDefinition => cd; case _ => null }
-    case cd: ConstructorDefinition => cd.affiliation match { case c: ClassDefinition => c; case _ => null }
-    case ClassInit(cls)          => cls
-    case _                       => null
-  }
-
   /** A collector that has walked `unit`'s body. */
   private def walk(unit: Unit0, units: collection.Set[Unit0], classes: Seq[ClassDefinition],
                    table: EffectTable.Table, callbacks: Boolean = false): EffectWalkState = {
-    collect(units, classes, table, unit.isInstanceOf[ConstructorDefinition], ownerOf(unit),
-            unit.isInstanceOf[ClassInit], callbacks) { collector =>
-      unit match {
-        case md: MethodDefinition =>
-          if (md.getBlock != null) collector.statement(md.getBlock)
-          else if (isRecordObjectMethod(md)) collector.recordObjectMethod(md)
-        case ctor: ConstructorDefinition =>
-          if (ctor.block != null) collector.statement(ctor.block)
-          collector.superInit(ctor)
-        case ClassInit(cls) =>
-          cls.staticInitializers.foreach(collector.statement)
-        case _ =>
-      }
-    }
+    val state = new EffectWalkState
+    EffectWalks.instance.walkUnit(state, unit, units, classes, table, callbacks)
+    state
   }
 
   /** What the walk over one unit finds; for the parity spec. */

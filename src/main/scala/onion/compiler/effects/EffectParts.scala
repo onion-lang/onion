@@ -63,15 +63,13 @@ trait EffectUnitSink {
 }
 
 trait EffectFixpoint {
-  /** The methods and constructors the compiled sources define, in declaration order. */
   def units(classes: java.util.List[ClassDefinition], sink: EffectUnitSink): Unit
-  /** A record's generated `toString`, `hashCode` or `equals` (no body to walk). */
-  def isRecordObjectMethod(md: MethodDefinition): Boolean
-  /** Per program class, its instance methods that override a method of a library type. */
   def libraryCallbacks(classes: java.util.List[ClassDefinition]): java.util.Map[String, java.util.List[MethodDefinition]]
-  /** Joins each unit's effects through its edges until nothing changes; call-back units are filled in last. */
   def solve(base: java.util.LinkedHashMap[AnyRef, Set[Effect]],
             edges: java.util.LinkedHashMap[AnyRef, java.util.List[AnyRef]]): Unit
+  /** Walks every unit (and each class's static initializer) and solves the fixed point. */
+  def infer(units: java.util.List[AnyRef], unitSet: collection.Set[AnyRef], classes: Seq[ClassDefinition],
+            table: EffectTable.Table, callbacks: Boolean): java.util.LinkedHashMap[AnyRef, Set[Effect]]
 }
 
 object EffectFixpoint {
@@ -97,14 +95,20 @@ object ToolOperands {
 }
 
 /** How a compilation finds the effect tables libraries ship. */
+/** What reading one library jar's effect table reports back to the Scala side. */
+trait LibraryJarHost {
+  /** Parses the table's lines; false when they are malformed (the problem is then recorded). */
+  def parse(lines: java.util.List[String], source: String): Boolean
+  def classes(): java.util.List[String]
+  def firstLines(): java.util.Map[String, Integer]
+  def problem(malformed: Boolean, source: String, line: Int, message: String): Unit
+  /** Keeps only the entries for the classes `inJar` accepts. */
+  def keepOnly(inJar: java.util.function.Predicate[String]): Unit
+}
+
 trait EffectLibraries {
-  /** A classpath's distinct, non-empty entries. */
   def entries(classPath: java.util.List[String], separator: String): java.util.List[String]
-  /** The classes a jar's table names that the jar does not contain, by first table line, then name. */
-  def foreign(zip: java.util.zip.ZipFile, classes: java.util.List[String],
-              firstLine: java.util.Map[String, Integer]): java.util.List[String]
-  /** W0018's text for those classes. */
-  def foreignMessage(foreign: java.util.List[String]): String
+  def readJar(file: java.io.File, displayPath: String, host: LibraryJarHost): Unit
 }
 
 object EffectLibraries {

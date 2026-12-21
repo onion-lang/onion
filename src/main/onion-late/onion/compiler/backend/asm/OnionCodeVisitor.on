@@ -137,6 +137,7 @@ public:
     else if term is TypedAST.NewArray { valueEmitter().emitNewArray(term as TypedAST.NewArray) }
     else if term is TypedAST.NewArrayWithValues { valueEmitter().emitNewArrayWithValues(term as TypedAST.NewArrayWithValues) }
     else if term is TypedAST.NullValue { gen.visitInsn(Opcodes::ACONST_NULL) }
+    else if term is TypedAST.ClassLiteral { gen.visitLdcInsn(CodegenGlue::asmType(asType((term as TypedAST.ClassLiteral).target()))) }
     else if term is TypedAST.ShortValue { gen.push((term as TypedAST.ShortValue).value() as Int) }
     else if term is TypedAST.SetStaticField { callEmitter().emitSetStaticField(term as TypedAST.SetStaticField) }
     else if term is TypedAST.OuterThis {

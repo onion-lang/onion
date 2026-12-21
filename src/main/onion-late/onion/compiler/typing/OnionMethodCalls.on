@@ -22,10 +22,10 @@ import {
 /**
  * Four kinds of call, typed in Onion:
  *
- *   C::m(..), C::f   a static method or field of a class (StaticMethodCallSupport)
- *   m(..)            a bare call that a static import answers (StaticImportMethodCallSupport)
- *   super.m(..)      a superclass method, or an interface's default one (SuperMethodCallSupport)
- *   obj.m(..)        an instance method, then an extension, then a bean getter (InstanceMethodCallSupport)
+ *   C::m(..), C::f   a static method or field of a class
+ *   m(..)            a bare call that a static import answers
+ *   super.m(..)      a superclass method, or an interface's default one
+ *   obj.m(..)        an instance method, then an extension, then a bean getter
  *
  * The Scala class named beside each hands the call over. They reach the typing state through
  * `MethodCallReach` below, with no Scala host. A term of null means the call failed, its error

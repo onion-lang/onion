@@ -1,0 +1,42 @@
+module onion.compiler
+
+import {
+  scala.Option as ScalaOption
+  scala.collection.immutable.List as SList
+}
+
+/** Construction hooks used by the parser adapter. */
+interface ASTBuilder {
+  def createCompilationUnit(location: Location, sourceFile: String, moduleDecl: AST.ModuleDeclaration, imports: AST.ImportClause,
+                            toplevels: SList[AST.Toplevel]): AST.CompilationUnit
+  def createModuleDeclaration(location: Location, name: String): AST.ModuleDeclaration
+  def createImportClause(location: Location, mapping: SList[scala.Tuple2[String, String]],
+                         staticImports: SList[scala.Tuple2[String, String]]): AST.ImportClause
+  def createClassDeclaration(location: Location, modifiers: Int, name: String, superClass: AST.TypeNode, interfaces: SList[AST.TypeNode],
+                             defaultSection: ScalaOption[AST.AccessSection], sections: SList[AST.AccessSection],
+                             typeParameters: SList[AST.TypeParameter]): AST.ClassDeclaration
+  def createInterfaceDeclaration(location: Location, modifiers: Int, name: String, superTypes: SList[AST.TypeNode],
+                                 methods: SList[AST.MethodDeclaration], typeParameters: SList[AST.TypeParameter]): AST.InterfaceDeclaration
+  def createRecordDeclaration(location: Location, modifiers: Int, name: String, args: SList[AST.Argument],
+                              typeParameters: SList[AST.TypeParameter]): AST.RecordDeclaration
+  def createMethodDeclaration(location: Location, modifiers: Int, name: String, args: SList[AST.Argument], returnType: AST.TypeNode,
+                              body: AST.BlockExpression, typeParameters: SList[AST.TypeParameter]): AST.MethodDeclaration
+  def createTypeParameter(location: Location, name: String, upperBound: ScalaOption[AST.TypeNode]): AST.TypeParameter
+  def createConstructorDeclaration(location: Location, modifiers: Int, args: SList[AST.Argument], params: SList[AST.Expression],
+                                   body: AST.BlockExpression): AST.ConstructorDeclaration
+  def createFieldDeclaration(location: Location, modifiers: Int, name: String, typeRef: AST.TypeNode, init: AST.Expression): AST.FieldDeclaration
+  def createBlockExpression(location: Location, statements: SList[AST.BlockElement]): AST.BlockExpression
+  def createBinaryExpression(location: Location, operator: String, lhs: AST.Expression, rhs: AST.Expression): AST.Expression
+  def createUnaryExpression(location: Location, operator: String, operand: AST.Expression): AST.Expression
+  def createLiteral(location: Location, value: Object): AST.Expression
+  def createIdentifier(location: Location, name: String): AST.Id
+  def createTypeNode(location: Location, desc: AST.TypeDescriptor, isRelaxed: Boolean): AST.TypeNode
+  def createArgument(location: Location, name: String, typeRef: AST.TypeNode): AST.Argument
+  def createAccessSection(location: Location, modifiers: Int, members: SList[AST.MemberDeclaration]): AST.AccessSection
+}
+
+/** Override individual hooks while inheriting the standard node constructors. */
+class DefaultASTBuilder extends OnionAstFactory {
+public:
+  def this { }
+}

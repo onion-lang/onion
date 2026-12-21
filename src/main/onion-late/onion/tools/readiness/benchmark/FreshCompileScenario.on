@@ -56,7 +56,7 @@ public:
   def runIteration(index: Int): IterationPayload {
     val sources = new ArrayList[InputSource]()
     foreach path in workload.paths() { sources.add(new FileInputSource(path.toString())) }
-    val result = new OnionCompiler(compilerConfig).compileDetailed(CollectionConverters::asScala(sources).toSeq())
+    val result = new OnionCompiler(compilerConfig).compileSources(sources)
     if result.hasErrors() {
       val messages = new ArrayList[String]()
       foreach e in CollectionConverters::asJava(result.allErrors()) { messages.add((e as CompileError).message()) }

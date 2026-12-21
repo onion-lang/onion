@@ -3,7 +3,6 @@ package onion.compiler.verification
 import onion.compiler.{AST, CompileError, CompileWarning, CompilerConfig, Location, SemanticError, TypedAST}
 import onion.compiler.contracts.ContractTable
 import onion.compiler.effects.{Effect, EffectInference, EffectTable}
-import onion.compiler.pipeline.PhaseContext
 import onion.compiler.typing.HistoryWritePass
 
 import scala.jdk.CollectionConverters._
@@ -13,8 +12,6 @@ import scala.jdk.CollectionConverters._
  * Scala: options, default arguments, Scala functions and the effect inference's own sets.
  */
 object VerificationGlue {
-  def rewrittenUnits(ctx: PhaseContext): Seq[AST.CompilationUnit] = ctx.debugArtifacts.rewrittenUnits.orNull
-  def typedClasses(ctx: PhaseContext): Seq[TypedAST.ClassDefinition] = ctx.debugArtifacts.typedClasses.getOrElse(Nil)
   def seq[A](list: java.util.List[A]): Seq[A] = list.asScala.toSeq
   def list[A](s: Seq[A]): java.util.List[A] = s.asJava
 
@@ -38,11 +35,11 @@ object VerificationGlue {
   // ---- history replays ------------------------------------------------------------------------
 
   /** The history analysis, over the classes this module is built against and its own typed nodes. */
-  def historyAnalysis(config: CompilerConfig, ctx: PhaseContext): HistoryWritePass = {
+  def historyAnalysis(config: CompilerConfig, typedBindings: Option[Map[AST.Node, TypedAST.Node]]): HistoryWritePass = {
     // A contract crosses a module boundary as `@onion.Contract` (RFC #2557); a type this
     // compilation defines itself is read from its own AST.
     val table = new onion.compiler.ClassTable(config.classPath.mkString(java.io.File.pathSeparator), Some(onion.compiler.ClassTable.shared))
-    val bindings = ctx.debugArtifacts.typedBindings.getOrElse(Map.empty)
+    val bindings = typedBindings.getOrElse(Map.empty)
     new HistoryWritePass(null, name => table.load(name), bindings.get)
   }
   def counterexamples(analysis: HistoryWritePass, units: Seq[AST.CompilationUnit]): java.util.List[HistoryWritePass.Repro] =

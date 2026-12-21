@@ -1,0 +1,35 @@
+module onion.compiler.pipeline
+
+import {
+  java.util.ArrayList
+  java.util.List
+  onion.compiler.CompilationOutcome
+  onion.compiler.CompileError
+  onion.compiler.CompiledClass
+  onion.compiler.diagnostics.DiagnosticBag
+  scala.collection.immutable.Seq as SSeq
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/** A completed run, including artifacts and timings for the phases reached before any error. */
+record CompilationResult(classes: SSeq[CompiledClass], diagnostics: DiagnosticBag, debugArtifacts: DebugArtifacts,
+                         timings: SSeq[PhaseTiming], sourceCount: Int, classpathSize: Int) {
+public:
+  def hasErrors(): Boolean = diagnostics.hasErrors()
+  def allErrors(): scala.collection.immutable.Vector[CompileError] = diagnostics.allErrors()
+
+  def toOutcome(): CompilationOutcome {
+    if hasErrors() { return new CompilationOutcome.Failure(allErrors()) }
+    return new CompilationOutcome.Success(classes)
+  }
+
+  def toCompileProfile(): CompileProfile {
+    val phases = new ArrayList[PhaseProfile]()
+    var total = 0L
+    foreach timing in CollectionConverters::asJava(timings) {
+      phases.add(new PhaseProfile(timing.name(), timing.elapsedNanos(), timing.inputCount(), timing.outputCount()))
+      total += timing.elapsedNanos()
+    }
+    return new CompileProfile(sourceCount, classpathSize, classes.size(), List::copyOf(phases), total)
+  }
+}

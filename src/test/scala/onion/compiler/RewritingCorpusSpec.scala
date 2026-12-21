@@ -37,7 +37,7 @@ class RewritingCorpusSpec extends AnyFunSpec {
             catch { case _: onion.compiler.parser.ParseException => None }
           parsed.foreach { unit =>
             // An internal error escapes; a program the phase rejects is fine.
-            try RewritingPhase.rewrite(config, Seq(unit))
+            try ScalaAstInterop.rewrite(config, Seq(unit))
             catch { case _: CompilationException => () }
           }
         }

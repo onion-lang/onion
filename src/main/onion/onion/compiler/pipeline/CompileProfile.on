@@ -1,0 +1,29 @@
+module onion.compiler.pipeline
+
+import {
+  java.util.List
+}
+
+enum CompileProfileFormat { Text, Json }
+
+record CompileProfileSettings(enabled: Boolean, format: CompileProfileFormat, output: String?) {
+public:
+  static def disabled(): CompileProfileSettings =
+    new CompileProfileSettings(false, CompileProfileFormat::Text, null)
+}
+
+record PhaseTiming(name: String, elapsedNanos: Long, inputCount: Int, outputCount: Int) {
+public:
+  def elapsedMillis(): Double = (elapsedNanos as Double) / 1000000.0
+}
+
+record PhaseProfile(name: String, elapsedNanos: Long, inputCount: Int, outputCount: Int) {
+public:
+  def elapsedMillis(): Double = (elapsedNanos as Double) / 1000000.0
+}
+
+record CompileProfile(sourceCount: Int, classpathSize: Int, generatedClasses: Int, phases: List[PhaseProfile],
+                      totalElapsedNanos: Long) {
+public:
+  def totalElapsedMillis(): Double = (totalElapsedNanos as Double) / 1000000.0
+}

@@ -4,6 +4,7 @@ import org.objectweb.asm.{ClassWriter, Opcodes, Type => AsmType}
 import org.objectweb.asm.commons.{GeneratorAdapter, Method => AsmMethod}
 import onion.compiler.{BytecodeGenerator, CompiledClass, CompilerConfig, Modifier, TypedAST}
 import scala.collection.mutable
+import scala.jdk.CollectionConverters.*
 
 /**
  * ASM-based bytecode generator for the Onion language.
@@ -75,17 +76,10 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
    * deterministic regardless of the order classes finish in.
    */
   private final class ClassGenState(val host: TypedAST.ClassDefinition) {
-    var closureCounter = 0
-    val closures = mutable.ArrayBuffer[CompiledClass]()
+    /** The closures and accessors of this class (`ClassBook`). */
+    val book: ClassBook = ClassBooks.book(host)
     val closureCodegen: ClosureCodegen =
-      new ClosureCodegen(AsmCodeGeneration.this, config.outputDirectory, () => { closureCounter += 1; closureCounter }, compiled => closures += compiled, sourceFileName(host))
-    /** Protected methods of a foreign-package superclass that a closure of this class calls on
-     *  the enclosing instance: the closure class is not a subclass, so the JVM refuses the call
-     *  (#2910). Each gets a synthetic accessor on the host, emitted with the host's methods. */
-    val protectedAccessors = mutable.LinkedHashMap[TypedAST.Method, String]()
-    /** The same for protected fields a closure reads or writes (#3218): keyed by the field,
-     *  the class the access names, and whether it is a write. */
-    val protectedFieldAccessors = mutable.LinkedHashMap[(TypedAST.FieldRef, String, Boolean), String]()
+      new ClosureCodegen(AsmCodeGeneration.this, config.outputDirectory, () => book.nextClosureId(), compiled => book.addClosure(compiled), sourceFileName(host))
     var lastVisitor: AsmCodeGenerationVisitor = null
     var lastVisitorGen: GeneratorAdapter = null
     var lastVisitorLocals: LocalVarContext = null
@@ -95,46 +89,23 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
   private val genState = new ThreadLocal[ClassGenState]()
   private def state: ClassGenState = genState.get
   private def closureCodegen: ClosureCodegen = state.closureCodegen
-  private def generatedClosures: mutable.ArrayBuffer[CompiledClass] = state.closures
+  private def generatedClosures: Seq[CompiledClass] = state.book.closures.asScala.toSeq
 
   private val bridgeMethodEmitter = new BridgeMethodEmitter(this)
 
-  private def packageOf(className: String): String =
-    val i = className.lastIndexOf('.')
-    if i < 0 then "" else className.substring(0, i)
-
   /** The name of the host-class accessor a closure must call for `method` on the enclosing
-   *  instance (typed `targetType`), or None when a direct call is legal: the method is not
-   *  protected, shares the host's package, or is called on something other than the host. */
+   *  instance (typed `targetType`), or None when a direct call is legal (`ClassBook.methodAccessor`). */
   private[asm] def protectedAccessorFor(method: TypedAST.Method, targetType: TypedAST.Type): Option[String] =
     val st = state
-    if st == null || !Modifier.isProtected(method.modifier) || Modifier.isStatic(method.modifier) then None
-    else targetType match
-      case ct: TypedAST.ClassType if ct.name == st.host.name && !method.affiliation.isInterface
-          && packageOf(method.affiliation.name) != packageOf(st.host.name) =>
-        Some(st.protectedAccessors.getOrElseUpdate(method, "access$" + method.name + "$" + st.protectedAccessors.size))
-      case _ => None
+    if st == null then None else Option(st.book.methodAccessor(method, targetType))
 
   /** The name of the static host-class accessor a closure must call to read (`write = false`)
    *  or write a protected field of a foreign-package superclass, or None when a direct access
-   *  is legal. `owner` is the class the access names. An instance field qualifies only when it
-   *  is reached through the host instance (`target` is the host type), as for methods.
-   *  A read accessor takes the instance (if any) and returns the value; a write accessor takes
-   *  the instance (if any) and the value, and returns nothing. */
+   *  is legal (`ClassBook.fieldAccessor`). A read accessor takes the instance (if any) and
+   *  returns the value; a write accessor takes the instance (if any) and the value. */
   private[asm] def protectedFieldAccessorFor(field: TypedAST.FieldRef, owner: String, write: Boolean, target: Option[TypedAST.Type]): Option[String] =
     val st = state
-    val isStatic = Modifier.isStatic(field.modifier)
-    def throughHost = target.exists {
-      case ct: TypedAST.ClassType => ct.name == st.host.name
-      case _ => false
-    }
-    if st == null || !Modifier.isProtected(field.modifier) || st.host.isInterface then None
-    else if packageOf(field.affiliation.name) == packageOf(st.host.name) then None
-    else if !isStatic && !throughHost then None
-    else
-      val key = (field, owner, write)
-      Some(st.protectedFieldAccessors.getOrElseUpdate(key,
-        "access$" + (if write then "set$" else "get$") + field.name + "$" + st.protectedFieldAccessors.size))
+    if st == null then None else Option(st.book.fieldAccessor(field, owner, write, target.orNull))
 
   /** The descriptor of the accessor `protectedFieldAccessorFor` names. */
   private[asm] def protectedFieldAccessorDescriptor(field: TypedAST.FieldRef, write: Boolean): String =
@@ -147,7 +118,8 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
   private[asm] def currentHostName: String = state.host.name
 
   private def emitProtectedAccessors(cw: ClassWriter, hostName: String): Unit =
-    for ((field, owner, write), accessor) <- state.protectedFieldAccessors do
+    for a <- state.book.accessors.asScala if a.field != null do
+      val (field, owner, write, accessor) = (a.field, a.owner, a.write, a.name)
       val fieldType = asmType(field.`type`)
       val ownerType = AsmUtil.objectType(owner)
       val isStatic = Modifier.isStatic(field.modifier)
@@ -163,7 +135,8 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
         if isStatic then gen.getStatic(ownerType, field.name, fieldType) else gen.getField(ownerType, field.name, fieldType)
       gen.returnValue()
       gen.endMethod()
-    for (method, accessor) <- state.protectedAccessors do
+    for a <- state.book.accessors.asScala if a.method != null do
+      val (method, accessor) = (a.method, a.name)
       val argTypes = method.arguments.map(asmType)
       val ret = asmType(method.returnType)
       val desc = AsmType.getMethodDescriptor(ret, argTypes*)
@@ -190,7 +163,7 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
     CapturedVariableCollector.reset()
     try
       val main = generateClass(classDef)
-      (main, st.closures.toSeq)
+      (main, st.book.closures.asScala.toSeq)
     finally
       TermContainsTry.reset()
       CapturedVariableCollector.reset()
@@ -230,24 +203,10 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
 
   override def process(classes: Seq[TypedAST.ClassDefinition]): Seq[CompiledClass] =
     nestedTypesByHost = classes.filter(c => Modifier.isNested(c.modifier)).groupBy(c => hostName(c.name))
-    // Each class is generated against read-only typed structures and its own state, so
-    // classes of one compilation are generated in parallel when there are enough of them
-    // to pay for the hand-off; output order is the declaration order either way.
-    val results: Seq[(CompiledClass, Seq[CompiledClass])] =
-      if classes.length >= 2 && AsmCodeGeneration.parallelClasses then
-        val arr = classes.toArray
-        // A worker thread does this thread's work, so it uses the Scala stand-ins when
-        // this thread is asked to (`StandIns.run`, a per-thread switch).
-        val standIns = onion.compiler.StandIns.forced
-        def generate(cd: TypedAST.ClassDefinition) =
-          if standIns then onion.compiler.StandIns.run(generateClassIsolated(cd)) else generateClassIsolated(cd)
-        try
-          java.util.Arrays.stream(arr).parallel().map(cd => generate(cd)).toArray.toSeq
-            .asInstanceOf[Seq[(CompiledClass, Seq[CompiledClass])]]
-        catch
-          case e: java.util.concurrent.CompletionException if e.getCause != null => throw e.getCause
-      else classes.map(generateClassIsolated)
-    results.map(_._1) ++ results.flatMap(_._2)
+    ClassBooks.scheduler.generateAll(classes.toArray, AsmCodeGeneration.parallelClasses, cd => {
+      val (main, closures) = generateClassIsolated(cd)
+      (main +: closures).toArray
+    }).toSeq
 
   /**
    * The SourceFile attribute. TypingHeaderPass records the unit a class came from, so
@@ -1105,11 +1064,7 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
       java.util.Arrays.asList(nestedTypesByHost.getOrElse(hostName, Nil)*)
     def nestedType(name: String): ClassDefinition = nestedTypesByHost.valuesIterator.flatten.find(_.name == name).orNull
     def emitBridges(cw: ClassWriter, classDef: ClassDefinition): Unit = bridgeMethodEmitter.emitBridges(cw, classDef)
-    def accessors: java.util.List[MemberAccessor] =
-      val all = new java.util.ArrayList[MemberAccessor]()
-      for ((field, owner, write), name) <- state.protectedFieldAccessors do all.add(new MemberAccessor(name, null, field, owner, write))
-      for (method, name) <- state.protectedAccessors do all.add(new MemberAccessor(name, method, null, null, false))
-      all
+    def accessors: java.util.List[MemberAccessor] = state.book.accessors
     def fieldAccessorDescriptor(field: TypedAST.FieldRef, write: Boolean): String = protectedFieldAccessorDescriptor(field, write)
     def closureNames: java.util.List[String] = java.util.Arrays.asList(generatedClosures.map(_.className).toSeq*)
   }

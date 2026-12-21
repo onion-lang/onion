@@ -9,6 +9,9 @@ import onion.compiler.TypedAST.*
  * Shared by the REPL (`:type`, result display) and the diagnostic reporter so
  * user-facing type names are consistent. `TypedAST.Type#displayName` remains the
  * JVM-oriented form used internally and in codegen.
+ *
+ * The compiler calls the version written in Onion (`OnionTypeForms.on`, see [[TypeForms]]);
+ * the bodies here are its stand-in.
  */
 object TypeFormatting {
 
@@ -41,6 +44,11 @@ object TypeFormatting {
    * never wrote.
    */
   def methodReference(owner: TypedAST.ClassType, name: String, isStatic: Boolean = true): String = {
+    val inOnion = TypeForms.inOnion
+    if (inOnion != null) inOnion.methodReference(owner, name, isStatic) else standInMethodReference(owner, name, isStatic)
+  }
+
+  private def standInMethodReference(owner: TypedAST.ClassType, name: String, isStatic: Boolean): String = {
     val written = sourceMethodName(name)
     if (owner == null || isTopLevelContainer(owner)) written
     else if (extensionReceiver(owner).isDefined) s"${extensionReceiver(owner).get}.$written"
@@ -76,7 +84,12 @@ object TypeFormatting {
    * method (`f$default$1$A`); a diagnostic, `--effects` or a runtime frame names it after
    * the method it belongs to (`f`), never under a name the user did not write (#2548).
    */
-  def sourceMethodName(name: String): String = name match {
+  def sourceMethodName(name: String): String = {
+    val inOnion = TypeForms.inOnion
+    if (inOnion != null) inOnion.sourceMethodName(name) else standInSourceMethodName(name)
+  }
+
+  private def standInSourceMethodName(name: String): String = name match {
     case DefaultArgumentMethod(method) => method
     case _ => name
   }
@@ -86,7 +99,12 @@ object TypeFormatting {
   def arrayWrittenForm(arr: ArrayType): String =
     componentWrittenForm(arr.component) + ("[]" * math.max(1, arr.dimension))
 
-  def componentWrittenForm(component: TypedAST.Type): String = component match {
+  def componentWrittenForm(component: TypedAST.Type): String = {
+    val inOnion = TypeForms.inOnion
+    if (inOnion != null) inOnion.componentWrittenForm(component) else standInComponentWrittenForm(component)
+  }
+
+  private def standInComponentWrittenForm(component: TypedAST.Type): String = component match {
     case ct: ClassType if boxedToPrimitive.contains(ct.name) =>
       "J" + ct.name.substring(ct.name.lastIndexOf('.') + 1)
     case other => sourceForm(other)
@@ -100,7 +118,12 @@ object TypeFormatting {
       n.drop("onion.Function".length).toInt == a.typeArguments.length - 1
   }
 
-  def sourceForm(tp: TypedAST.Type): String = tp match {
+  def sourceForm(tp: TypedAST.Type): String = {
+    val inOnion = TypeForms.inOnion
+    if (inOnion != null) inOnion.sourceForm(tp) else standInSourceForm(tp)
+  }
+
+  private def standInSourceForm(tp: TypedAST.Type): String = tp match {
     case null => "<unknown>"
     case n: NullableType =>
       n.innerType match {

@@ -12,8 +12,10 @@ import onion.compiler.TypedAST
 import onion.compiler.ClassTable
 
 /**
- * @author Kota Mizushima
+ * Boxing and unboxing of primitive values. The compiler calls the version written in Onion
+ * (`OnionBoxingRules.on`, see [[BoxingRules]]); the bodies here are its stand-in.
  *
+ * @author Kota Mizushima
  */
 object Boxing {
   private final val TABLE: Array[Array[AnyRef]] = Array(
@@ -116,10 +118,20 @@ object Boxing {
   }
 
   def boxedType(table: ClassTable, `type`: TypedAST.BasicType): TypedAST.ClassType = {
+    val inOnion = BoxingRules.inOnion
+    if (inOnion != null) inOnion.boxedType(table, `type`) else standInBoxedType(table, `type`)
+  }
+
+  private def standInBoxedType(table: ClassTable, `type`: TypedAST.BasicType): TypedAST.ClassType = {
     cachedBoxedType(table, `type`)
   }
 
   def boxing(table: ClassTable, node: TypedAST.Term): TypedAST.Term = {
+    val inOnion = BoxingRules.inOnion
+    if (inOnion != null) inOnion.boxing(table, node) else standInBoxing(table, node)
+  }
+
+  private def standInBoxing(table: ClassTable, node: TypedAST.Term): TypedAST.Term = {
     val `type`: TypedAST.Type = node.`type`
     if ((!`type`.isBasicType) || (`type` eq TypedAST.BasicType.VOID)) {
       throw new IllegalArgumentException("node type must be boxable type")
@@ -146,6 +158,11 @@ object Boxing {
    *  retyping) and `val l: Long? = 5` go through here, so the rule has one
    *  home. */
   def boxForSlot(table: ClassTable, term: TypedAST.Term, formal: TypedAST.Type): TypedAST.Term = {
+    val inOnion = BoxingRules.inOnion
+    if (inOnion != null) inOnion.boxForSlot(table, term, formal) else standInBoxForSlot(table, term, formal)
+  }
+
+  private def standInBoxForSlot(table: ClassTable, term: TypedAST.Term, formal: TypedAST.Type): TypedAST.Term = {
     val slotType = formal match {
       case n: TypedAST.NullableType => n.innerType
       case other => other
@@ -171,7 +188,12 @@ object Boxing {
    *  declares a 2-slot one (VerifyError, or a corrupt stack map in ASM).
    *  `adaptArguments` and the lambda-argument constructor paths both use it,
    *  so `new R(5, (y) -> y + 1)` adapts `5` exactly as `new P(5)` does (#2701). */
-  def adaptArgument(table: ClassTable, p: TypedAST.Term, f: TypedAST.Type): TypedAST.Term =
+  def adaptArgument(table: ClassTable, p: TypedAST.Term, f: TypedAST.Type): TypedAST.Term = {
+    val inOnion = BoxingRules.inOnion
+    if (inOnion != null) inOnion.adaptArgument(table, p, f) else standInAdaptArgument(table, p, f)
+  }
+
+  private def standInAdaptArgument(table: ClassTable, p: TypedAST.Term, f: TypedAST.Type): TypedAST.Term =
     if (!f.isBasicType && p.isBasicType) boxForSlot(table, p, f)
     else f match {
       case bt: TypedAST.BasicType if p.isBasicType && bt != p.`type` => new TypedAST.AsInstanceOf(p.location, p, bt)
@@ -198,6 +220,11 @@ object Boxing {
    * Returns None if the type cannot be unboxed.
    */
   def unboxedType(table: ClassTable, `type`: TypedAST.Type): Option[TypedAST.BasicType] = {
+    val inOnion = BoxingRules.inOnion
+    if (inOnion != null) Option(inOnion.unboxedType(table, `type`)) else standInUnboxedType(table, `type`)
+  }
+
+  private def standInUnboxedType(table: ClassTable, `type`: TypedAST.Type): Option[TypedAST.BasicType] = {
     if (!`type`.isObjectType) None
     else {
       `type` match {
@@ -216,6 +243,11 @@ object Boxing {
   }
 
   def unboxing(table: ClassTable, node: TypedAST.Term, targetType: TypedAST.BasicType): TypedAST.Term = {
+    val inOnion = BoxingRules.inOnion
+    if (inOnion != null) inOnion.unboxing(table, node, targetType) else standInUnboxing(table, node, targetType)
+  }
+
+  private def standInUnboxing(table: ClassTable, node: TypedAST.Term, targetType: TypedAST.BasicType): TypedAST.Term = {
     val sourceType = node.`type`
     if (!sourceType.isObjectType) {
       throw new IllegalArgumentException("node type must be object type")

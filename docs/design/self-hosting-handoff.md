@@ -49,6 +49,9 @@ git ls-tree -r --name-only origin/main src/main/scala | grep '\.scala$' | xargs 
 | 3789 | `claude/project-thread-xmyn6p` | Header and duplication pass hosts folded into Onion | Merge when CI is green |
 | 3788 | `claude/project-thread-nwe47a` | Four call wrappers dropped | Merge when CI is green |
 | 3787 | `claude/project-thread-eww96z` | Error and profile reporters in Onion | Merge when CI is green |
+| 3791 | `claude/project-thread-9t93vn` | Effects: `verification/` phases, `BuildRun`, codegen entry in Onion | Draft. 19 specs fail in `OnionContractChecks` (history replays): fix, then merge |
+| 3792 | `claude/project-thread-ktn3s8` | Helpers: warnings and related parts in Onion | Draft. 2 `ReservedWarningCodeSpec` failures: point the spec at `OnionWarningLog.on`, then merge |
+| 3793 | `claude/project-thread-5glv8c` | CLI: spec-named tool entry classes | Merge when CI is green. An unapplied follow-up patch and notes sit on top of it in `/mnt/project-files/self-hosting/handoff/` (`cli-tools-handoff.md`) |
 
 Other threads may open more PRs before they stop. Check
 `gh api "repos/onion-lang/onion/pulls?state=open"` for `claude/project-thread-*` branches.
@@ -99,7 +102,7 @@ is free to take:
 |---|---|
 | Pipeline, phase entry points, `OnionCompiler`, `Parsing`, `ASTBuilder` | LSP/parsing thread |
 | Spec-named tool entry classes, then `ClassTable` and the tables | CLI thread |
-| `verification/`, `BuildRun`, codegen entry (open PR), then `LocalContext` and the binding classes | effects thread |
+| `verification/`, `BuildRun`, codegen entry (PR 3791), then `LocalContext` and the binding classes | effects thread |
 | `typing/session/`, warnings, input sources | helper thread |
 | Body pass, `Typing.scala` | main thread |
 

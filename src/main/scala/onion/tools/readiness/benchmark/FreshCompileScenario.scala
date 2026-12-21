@@ -7,27 +7,34 @@ import onion.compiler.{
   WarningLevel
 }
 import java.nio.charset.StandardCharsets
-import java.nio.file.Files
+import java.nio.file.{Files, Path}
 import java.security.MessageDigest
+import java.util.List as JList
 import scala.jdk.CollectionConverters.*
+
+// The compile scenarios and their catalog use the compiler, so they stay Scala; the rest of
+// the readiness benchmark is written in Onion (src/main/onion/onion/tools/readiness/benchmark).
 
 final class FreshCompileScenario(
   workload: CompileWorkload,
   compilerConfig: CompilerConfig,
-  scenarioKind: ScenarioKind = ScenarioKind.SteadyFresh,
+  scenarioKind: ScenarioKind = ScenarioKind.STEADY_FRESH,
   driver: String = "onionc"
 ) extends BenchmarkScenario:
-  override val metadata: ScenarioMetadata =
+  private val scenarioMetadata: ScenarioMetadata =
     ScenarioMetadata(
-      id = s"${scenarioKind.wireName}:$driver:${workload.id}",
-      kind = scenarioKind,
-      workload = workload.label,
-      workloadHash = workload.workloadHash
+      s"${scenarioKind.wireName}:$driver:${workload.id}",
+      scenarioKind,
+      workload.label,
+      workload.workloadHash
     )
+
+  override def metadata(): ScenarioMetadata = scenarioMetadata
 
   override def open(): BenchmarkSession = new BenchmarkSession:
     override def runIteration(index: Int): IterationPayload =
-      val sources = workload.paths.map(path => new FileInputSource(path.toString))
+      val sources =
+        workload.paths.asScala.map(path => new FileInputSource(path.toString)).toSeq
       val result = new OnionCompiler(compilerConfig).compileDetailed(sources)
       if result.hasErrors then
         val messages = result.allErrors.map(_.message).mkString("; ")
@@ -35,29 +42,38 @@ final class FreshCompileScenario(
           s"compilation failed for ${workload.label}: $messages"
         )
       IterationPayload(
-        phases = result.timings.map { phase =>
+        result.timings.map { phase =>
           PhaseObservation(
-            name = phase.name,
-            elapsedNanos = phase.elapsedNanos,
-            inputCount = phase.inputCount,
-            outputCount = phase.outputCount
+            phase.name,
+            phase.elapsedNanos,
+            phase.inputCount,
+            phase.outputCount
           )
-        }.toVector,
-        sourceMetrics = SourceMetrics(
-          sourceCount = workload.sourceCount,
-          lineCount = workload.lineCount,
-          byteCount = workload.byteCount,
-          generatedClasses = result.classes.size
+        }.asJava,
+        SourceMetrics(
+          workload.sourceCount,
+          workload.lineCount,
+          workload.byteCount,
+          result.classes.size
         ),
-        exitCode = 0
+        0
       )
 
+/** The catalog `BenchmarkRunner` (Onion) loads by name. */
+final class DefaultScenarioCatalog extends ScenarioCatalog:
+  override def scenarios(
+    repoRoot: Path,
+    runtime: JvmRuntime,
+    timeoutMillis: Long
+  ): JList[BenchmarkScenario] =
+    CompileScenarioCatalog.default(repoRoot, runtime, timeoutMillis).asJava
+
 object CompileScenarioCatalog:
-  def default(repoRoot: java.nio.file.Path): Vector[BenchmarkScenario] =
+  def default(repoRoot: Path): Vector[BenchmarkScenario] =
     default(repoRoot, JvmRuntime.current(), 30000L)
 
   def default(
-    repoRoot: java.nio.file.Path,
+    repoRoot: Path,
     runtime: JvmRuntime,
     timeoutMillis: Long
   ): Vector[BenchmarkScenario] =
@@ -73,19 +89,19 @@ object CompileScenarioCatalog:
       repoRoot,
       "hello",
       "run/Hello.on",
-      Vector("run/Hello.on")
+      JList.of("run/Hello.on")
     )
     val todoManager = CompileWorkload.fromFiles(
       repoRoot,
       "todo-manager",
       "run/TodoManager.on",
-      Vector("run/TodoManager.on")
+      JList.of("run/TodoManager.on")
     )
     val statsApp = CompileWorkload.fromFiles(
       repoRoot,
       "stats-app",
       "run/StatsApp.on",
-      Vector("run/StatsApp.on")
+      JList.of("run/StatsApp.on")
     )
     val multiFilePaths =
       (1 to 19).map { index =>
@@ -96,7 +112,7 @@ object CompileScenarioCatalog:
       repoRoot,
       "automation-project",
       "benchmarks/fixtures/automation-project",
-      multiFilePaths
+      multiFilePaths.asJava
     )
     Vector(
       new FreshCompileScenario(hello, config),
@@ -105,7 +121,7 @@ object CompileScenarioCatalog:
       new ProcessColdScenario(
         hello,
         runtime,
-        ProcessLauncher.System,
+        new SystemProcessLauncher(),
         "Hello\n"
       ),
       new PersistentReplScenario(
@@ -115,7 +131,7 @@ object CompileScenarioCatalog:
       new FreshCompileScenario(
         multiFile,
         config,
-        ScenarioKind.MultiFile,
+        ScenarioKind.MULTI_FILE,
         "onionc"
       )
     )
@@ -123,7 +139,7 @@ object CompileScenarioCatalog:
   private[benchmark] def replFactory(
     runtime: JvmRuntime,
     timeoutMillis: Long,
-    startClient: (JvmRuntime, java.nio.file.Path, Long) => ReplClient =
+    startClient: (JvmRuntime, Path, Long) => ReplClient =
       ProcessReplClient.start
   ): ReplClientFactory =
     new ReplClientFactory:
@@ -138,24 +154,15 @@ object CompileScenarioCatalog:
 
             override def close(): Unit =
               try delegate.close()
-              finally deleteRecursively(workingDirectory)
+              finally ProcessColdScenario.deleteRecursively(workingDirectory)
         catch
           case error: Throwable =>
-            try deleteRecursively(workingDirectory)
+            try ProcessColdScenario.deleteRecursively(workingDirectory)
             catch case closeError: Throwable => error.addSuppressed(closeError)
             throw error
 
-  private def deleteRecursively(root: java.nio.file.Path): Unit =
-    if Files.exists(root) then
-      val entries = Files.walk(root)
-      try
-        entries.iterator().asScala.toVector.reverse.foreach { entry =>
-          Files.deleteIfExists(entry)
-        }
-      finally entries.close()
-
   private def hashText(value: String): String =
-    MessageDigest.getInstance("SHA-256")
-      .digest(value.getBytes(StandardCharsets.UTF_8))
-      .map(byte => f"${byte & 0xff}%02x")
-      .mkString
+    CompileWorkload.hex(
+      MessageDigest.getInstance("SHA-256")
+        .digest(value.getBytes(StandardCharsets.UTF_8))
+    )

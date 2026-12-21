@@ -1,11 +1,8 @@
 package onion.tools.project
 
-import java.net.URL
 import java.nio.file.Path
-import java.nio.file.Paths
 
 import scala.jdk.CollectionConverters.*
-import scala.util.control.NonFatal
 
 import onion.tools.OnionVersion
 import onion.tools.ScriptDependencies
@@ -31,15 +28,9 @@ import onion.tools.ScriptDependencies
  * Anything that cannot be read contributes nothing rather than failing the build; at worst
  * the identity degrades to the version string, which is what it was before.
  *
- * The digests are written in Onion: `OnionCompilerIdentity` (src/main/onion-late/onion/tools/project).
+ * The digests and the locations are written in Onion: `OnionCompilerIdentity` (src/main/onion-late/onion/tools/project).
  */
 object CompilerIdentity:
-
-  /** Classes whose code sources make up the compiler and its runtime library. */
-  private val AnchorClasses: Seq[Class[?]] = Seq(classOf[onion.compiler.OnionCompiler], classOf[onion.IO])
-
-  /** Compiler resources that are read at compile time and could live somewhere else. */
-  private val AnchorResources: Seq[String] = Seq("onion/effect-table.txt")
 
   /** This JVM's compiler. Computed once: the classes it describes cannot change under it. */
   lazy val current: String = compute(OnionVersion.value, locations(), ScriptDependencies.cacheDirectory())
@@ -51,37 +42,8 @@ object CompilerIdentity:
   def compute(version: String, locations: Seq[Path], cacheDir: Option[Path]): String =
     ProjectInOnion.identity.compute(version, locations.asJava, cacheDir.orNull)
 
-  /** Where the anchor classes and resources were loaded from: jars or class directories. */
-  private[project] def locations(): Seq[Path] =
-    val fromClasses = AnchorClasses.flatMap { cls =>
-      try Option(cls.getProtectionDomain.getCodeSource).flatMap(cs => Option(cs.getLocation)).flatMap(fileOf)
-      catch case NonFatal(_) => None
-    }
-    val fromResources = AnchorResources.flatMap { name =>
-      try Option(getClass.getClassLoader.getResource(name)).flatMap(containerOf(_, name))
-      catch case NonFatal(_) => None
-    }
-    (fromClasses ++ fromResources).distinct
-
-  private def fileOf(url: URL): Option[Path] =
-    if url.getProtocol != "file" then None
-    else Some(Paths.get(url.toURI))
-
-  /** A `jar:file:/x.jar!/name` URL to `/x.jar`, a `file:/dir/name` URL to `/dir`. */
-  private def containerOf(url: URL, name: String): Option[Path] =
-    url.getProtocol match
-      case "jar" =>
-        val spec = url.getPath // file:/x.jar!/onion/effect-table.txt
-        val bang = spec.indexOf("!/")
-        if bang < 0 || !spec.startsWith("file:") then None
-        else Some(Paths.get(java.net.URI(spec.substring(0, bang))))
-      case "file" =>
-        fileOf(url).map { file =>
-          var root = file
-          name.split('/').foreach(_ => root = root.getParent)
-          root
-        }
-      case _ => None
+  /** Where the compiler and its runtime library were loaded from: jars or class directories. */
+  private[project] def locations(): Seq[Path] = ProjectInOnion.identity.locations().asScala.toSeq
 
   /** The SHA-256 of a jar's bytes, through the (path, size, mtime)-keyed cache. */
   private[project] def jarDigest(jar: Path, cacheDir: Option[Path]): Option[String] =

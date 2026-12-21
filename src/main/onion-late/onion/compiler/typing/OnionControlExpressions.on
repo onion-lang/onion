@@ -1,0 +1,276 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  onion.compiler.AST
+  onion.compiler.ClosureLocalBinding
+  onion.compiler.LocalContext
+  onion.compiler.Location
+  onion.compiler.TypedAST
+}
+
+/**
+ * Blocks and `if`, and the branch helpers `select` and `try` share, typed in Onion.
+ *
+ *   { a; b; c }          the value of `c`; only `c` sees the expected type
+ *   if c { x } else { y } the join of `x` and `y`, or the expected type when both fit it
+ *   if p != null { .. }   `p` is non-null in the then branch (narrowing)
+ *   if c { 1 }            a statement: no else, no value
+ *
+ * It answers as `ControlExpressionTyping` does, the Scala code that stays as the stand-in
+ * for a compiler built without this class (docs/design/self-hosting-bootstrap.md, "late
+ * sources"). The rules are documented there, issue by issue.
+ */
+final class OnionControlExpressions conforms ControlExpressions {
+  val host: ControlHost
+
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+  static def isApplied(x: Object?): Boolean = x is TypedAST.AppliedClassType
+  static def applied(x: Object): TypedAST.AppliedClassType = x as TypedAST.AppliedClassType
+  static def isNullable(x: Object?): Boolean = x is TypedAST.NullableType
+  static def nullable(x: Object): TypedAST.NullableType = x as TypedAST.NullableType
+  static def none(): TypedAST.Term {
+    val absent: TypedAST.Term? = null
+    return absent as TypedAST.Term
+  }
+  static def noType(): TypedAST.Type {
+    val absent: TypedAST.Type? = null
+    return absent as TypedAST.Type
+  }
+  static def noStatement(): TypedAST.ActionStatement {
+    val absent: TypedAST.ActionStatement? = null
+    return absent as TypedAST.ActionStatement
+  }
+  static def missing(x: Object?): Boolean = x == null
+  static def two(a: Object, b: Object): Object[] {
+    val xs = new Object[2]
+    xs[0] = a
+    xs[1] = b
+    return xs
+  }
+
+  /** A nullable type with its `?` removed; anything else as it is. */
+  static def strip(t: TypedAST.Type?): TypedAST.Type? = if isNullable(t) { nullable(t as Object).innerType() } else { t }
+
+  def reportNonBooleanCondition(node: AST.Node, actual: TypedAST.Type): void {
+    if isNullable(actual) {
+      host.report(host.NULLABLE_MEMBER_ACCESS(), node, two(nullable(actual).displayName(), "condition"))
+    } else {
+      host.report(host.INCOMPATIBLE_TYPE(), node, two(host.booleanType(), actual))
+    }
+  }
+
+  def sequenceTerms(location: Location, terms: ArrayList[TypedAST.Term]): TypedAST.Term {
+    if terms.size() == 0 { return host.statementTerm(host.nop(location), host.voidType(), location) }
+    if terms.size() == 1 { return terms.get(0) }
+    return host.begin(location, terms.toArray(new TypedAST.Term[0]))
+  }
+
+  def blockInScope(node: AST.BlockExpression, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term {
+    val elements = node.elements()
+    val count = elements.length()
+    if count == 0 { return host.statementTerm(host.nop(node.location()), host.voidType(), node.location()) }
+    val terms = new ArrayList[TypedAST.Term]()
+    var failed = false
+    for var i: Int = 0; i < count; i++ {
+      val element: AST.BlockElement = elements.apply(i)
+      if i < count - 1 || host.isDeclaration(element) {
+        val stmt: TypedAST.ActionStatement = host.guarded(element, context, () -> host.translate(element, context))
+        terms.add(host.statementTerm(stmt, host.voidType(), element.location()))
+      } else {
+        // The block's expected type reaches its final (value) expression only, so a
+        // generic call there pins its type arguments from it.
+        val term: TypedAST.Term? = host.guarded(element, context, () -> host.typed(element as AST.Expression, context, typeSlot(expected)))
+        if term == null { failed = true } else { terms.add(term as TypedAST.Term) }
+      }
+    }
+    return if failed { none() } else { sequenceTerms(node.location(), terms) }
+  }
+
+  static def typeSlot(x: TypedAST.Type?): TypedAST.Type = x as TypedAST.Type
+
+  /**
+   * A branch that is only a generic call or a collection literal with nothing to pin its
+   * type arguments (all `Object`), re-typed against the other branch's applied type of the
+   * same class (#3255); null when that does not give exactly that type with no error.
+   */
+  def pinUnpinnedBranch(block: AST.BlockExpression, term: TypedAST.Term, other: TypedAST.Type, context: LocalContext): TypedAST.Term {
+    val elements = block.elements()
+    if elements.length() != 1 || !host.isSinglePinnable(elements.apply(0)) { return none() }
+    val single = elements.apply(0) as AST.Expression
+    val mineType: Object = term.`type`()
+    if !isApplied(mineType) || !isApplied(other) { return none() }
+    val mine = applied(mineType)
+    val target = applied(other)
+    if !host.sameClass(mine.raw(), target.raw()) || mine === target { return none() }
+    val arguments = mine.typeArguments()
+    if arguments.length == 0 { return none() }
+    for var i: Int = 0; i < arguments.length; i++ {
+      if !(arguments[i] === host.rootClass()) { return none() }
+    }
+    if TypingGlue::containsTypeVariable(asType(target)) { return none() }
+    val targetArguments = target.typeArguments()
+    for var i: Int = 0; i < targetArguments.length; i++ {
+      if targetArguments[i] is TypedAST.WildcardType { return none() }
+    }
+    val errorsBefore = host.suppressedErrorCount()
+    val retyped: TypedAST.Term? = host.typedQuietly(single, context, asType(target))
+    if retyped == null { return none() }
+    val t = retyped as TypedAST.Term
+    val tType: Object? = t.`type`()
+    if host.suppressedErrorCount() == errorsBefore && tType != null &&
+        TypingGlue::isAssignable(asType(target), t.`type`()) && TypingGlue::isAssignable(t.`type`(), asType(target)) {
+      return t
+    }
+    return none()
+  }
+
+  def ifInScope(node: AST.IfExpression, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term {
+    val conditionRaw: TypedAST.Term? = host.typed(node.condition(), context, null)
+    if conditionRaw == null { return none() }
+    val condition: TypedAST.Term? = ensureBoolean(node.condition(), conditionRaw as TypedAST.Term)
+    if condition == null { return none() }
+    val cond = condition as TypedAST.Term
+
+    val narrowing = host.narrowing(node.condition(), context)
+    val savedNarrowings = host.saveNarrowings(context)
+
+    host.addBranchNarrowings(context, narrowing, true, node.condition())
+    val thenTerm0: TypedAST.Term? = typeBlockExpression(node.thenBlock(), context, typeSlot(expected))
+    host.restoreNarrowings(context, savedNarrowings)
+    if thenTerm0 == null { return none() }
+
+    if missing(node.elseBlock()) {
+      val thenStmt = termToStatement(node.thenBlock(), thenTerm0 as TypedAST.Term)
+      return host.statementTerm(host.ifStatement(cond, thenStmt, noStatement()), host.voidType(), node.location())
+    }
+
+    host.addBranchNarrowings(context, narrowing, false, node.condition())
+    val elseTerm0: TypedAST.Term? = typeBlockExpression(node.elseBlock(), context, typeSlot(expected))
+    host.restoreNarrowings(context, savedNarrowings)
+    if elseTerm0 == null { return none() }
+
+    // With no target, an empty `Option::none()`, `[]` or `[:]` branch takes the other
+    // branch's type, so the join stays `Option[Int]` rather than `Option[?]` (#3255).
+    var thenTerm = thenTerm0 as TypedAST.Term
+    var elseTerm = elseTerm0 as TypedAST.Term
+    if expected == null {
+      val pinnedElse: TypedAST.Term? = pinUnpinnedBranch(node.elseBlock(), elseTerm, thenTerm.`type`(), context)
+      if pinnedElse != null { elseTerm = pinnedElse as TypedAST.Term }
+      val pinnedThen: TypedAST.Term? = pinUnpinnedBranch(node.thenBlock(), thenTerm, elseTerm.`type`(), context)
+      if pinnedThen != null { thenTerm = pinnedThen as TypedAST.Term }
+    }
+
+    val joined: TypedAST.Type? = host.leastUpperBound(node, thenTerm.`type`(), elseTerm.`type`())
+    if joined == null { return none() }
+    var resultType = joined as TypedAST.Type
+
+    // Target-type the branches: when their join is wider than the expected type but each
+    // branch fits it, adopt it (`val e: Event = if b { new Click() } else { new Key() }`).
+    if expected != null {
+      val e = expected as TypedAST.Type
+      if !e.isBottomType() && e != host.voidType() && !TypingGlue::isAssignable(e, resultType) &&
+          TypingGlue::isAssignable(e, thenTerm.`type`()) && TypingGlue::isAssignable(e, elseTerm.`type`()) {
+        resultType = e
+      }
+    }
+
+    val branchTypes = new TypedAST.Type[2]
+    branchTypes[0] = thenTerm.`type`()
+    branchTypes[1] = elseTerm.`type`()
+    resultType = checkErasedJoinAgainst(typeSlot(expected), resultType, branchTypes)
+
+    if resultType.isBottomType() || resultType == host.voidType() {
+      val thenStmt = termToStatement(node.thenBlock(), thenTerm)
+      val elseStmt = termToStatement(node.elseBlock(), elseTerm)
+      return host.statementTerm(host.ifStatement(cond, thenStmt, elseStmt), resultType, node.location())
+    }
+    val resultVar = new ClosureLocalBinding(0, context.add(context.newName(), resultType, true), resultType, true, false)
+    val thenStmt = assignBranch(node.thenBlock(), thenTerm, resultVar, resultType)
+    val elseStmt = assignBranch(node.elseBlock(), elseTerm, resultVar, resultType)
+    val sequence = new TypedAST.Term[2]
+    sequence[0] = host.statementTerm(host.ifStatement(cond, thenStmt, elseStmt), host.voidType(), node.location())
+    sequence[1] = host.resultRef(resultVar)
+    return host.begin(node.location(), sequence)
+  }
+
+public:
+  def this(host: ControlHost) {
+    this.host = host
+  }
+
+  def typeBlockExpression(node: AST.BlockExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    val wanted: TypedAST.Type? = expected
+    return host.inScope(context, () -> blockInScope(node, context, wanted))
+  }
+
+  def typeIfExpression(node: AST.IfExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    val wanted: TypedAST.Type? = expected
+    return host.inScope(context, () -> ifInScope(node, context, wanted))
+  }
+
+  /** The term, unboxed to a boolean when it is a box; a non-boolean is reported. */
+  def ensureBoolean(node: AST.Node, term: TypedAST.Term): TypedAST.Term {
+    if missing(term) { return none() }
+    val result = host.tryUnboxToBoolean(term)
+    if result.`type`() != host.booleanType() { reportNonBooleanCondition(node, result.`type`()) }
+    return result
+  }
+
+  def termToStatement(node: AST.Node, term: TypedAST.Term): TypedAST.ActionStatement {
+    if term is TypedAST.StatementTerm { return (term as TypedAST.StatementTerm).statement() }
+    host.checkDiscardedBuilderResult(node, term)
+    return host.expressionStatement(node.location(), term)
+  }
+
+  /**
+   * Branches whose type arguments differ join as their raw class; with an applied target
+   * each branch is checked against the target instead, so the error stays on the branch
+   * that does not fit (#3241, #3255).
+   */
+  def checkErasedJoinAgainst(expected: TypedAST.Type, join: TypedAST.Type, branchTypes: TypedAST.Type[]): TypedAST.Type {
+    var joinClass: Object? = strip(join)
+    if isApplied(joinClass) {
+      val ap = applied(joinClass as Object)
+      val arguments = ap.typeArguments()
+      var allOpen = arguments.length > 0
+      for var i: Int = 0; i < arguments.length; i++ {
+        if !(arguments[i] is TypedAST.WildcardType) || !host.hasNoLowerBound(arguments[i] as TypedAST.WildcardType) { allOpen = false }
+      }
+      if allOpen { joinClass = ap.raw() }
+    }
+    val target: Object? = strip(expected)
+    if !isApplied(target) || !(joinClass is TypedAST.ClassType) || isApplied(joinClass) { return join }
+    val raw = joinClass as TypedAST.ClassType
+    if raw.typeParameters().length == 0 { return join }
+    for var i: Int = 0; i < branchTypes.length; i++ {
+      val branch: Object? = strip(branchTypes[i])
+      if isApplied(branch) {
+        val ap = applied(branch as Object)
+        if host.sameClass(ap.raw(), raw) ||
+            (TypingGlue::containsTypeVariable(asType(target as Object)) && TypingGlue::containsTypeVariable(asType(ap))) {
+          return expected
+        }
+      }
+    }
+    return join
+  }
+
+  def assignBranch(node: AST.Node, term: TypedAST.Term, resultVar: ClosureLocalBinding, resultType: TypedAST.Type): TypedAST.ActionStatement {
+    if term.`type`().isBottomType() { return termToStatement(node, term) }
+    val assigned: TypedAST.Term? = host.processAssignable(node, resultType, term)
+    if assigned == null { return host.nop(node.location()) }
+    return host.setLocalStatement(resultVar, assigned as TypedAST.Term)
+  }
+
+  def foldLub(node: AST.Node, types: TypedAST.Type[]): TypedAST.Type {
+    if types.length == 0 { return noType() }
+    var acc = types[0]
+    for var i: Int = 1; i < types.length; i++ {
+      val result: TypedAST.Type? = host.leastUpperBound(node, acc, types[i])
+      if result == null { return noType() }
+      acc = result as TypedAST.Type
+    }
+    return acc
+  }
+}

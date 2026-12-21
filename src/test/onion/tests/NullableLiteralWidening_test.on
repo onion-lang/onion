@@ -1,0 +1,59 @@
+import { regression.ShellSuite }
+
+/** `[1, 2]` typed `List[Long?]` (or a `Map[K, Long?]` literal) holds Longs, not Integers (#2698). */
+class NullableLiteralWideningSpec extends ShellSuite {
+  def run(body: String, ret: String): onion.tools.ShellOutcome =
+    runScript("""
+class Test {
+public:
+  static def main(args: String[]): #{ret} {
+#{body}
+  }
+}
+""", "None")
+
+public:
+  def this {
+    // Int elements of a literal typed with a nullable wider numeric
+    test("val xs: List[Long?] = [1, 2] reads back a Long") {
+      assertSuccess(1L, run("""val xs: List[Long?] = [1, 2]
+val a: Long? = xs[0]
+return a ?: 0L""", "Long"))
+    }
+
+    test("val ds: List[Double?] = [1, 2.5] reads back a Double") {
+      assertSuccess(1.0, run("""val ds: List[Double?] = [1, 2.5]
+val d: Double? = ds[0]
+return d ?: 0.0""", "Double"))
+    }
+
+    test("a mixed [1, null, 3L] typed List[Long?] holds only Longs") {
+      assertSuccess("Long,null,Long", run("""val xs: List[Long?] = [1, null, 3L]
+val sb = new StringBuilder()
+foreach x in xs {
+  if sb.length() > 0 { sb.append(",") }
+  val o: Object? = x
+  sb.append(if o == null { "null" } else { o.getClass().getSimpleName() })
+}
+return sb.toString()""", "String"))
+    }
+
+    test("a Map[String, Long?] literal value reads back a Long") {
+      assertSuccess(1L, run("""val ms: Map[String, Long?] = ["a": 1]
+val m: Long? = ms["a"]
+return m ?: 0L""", "Long"))
+    }
+
+    test("a Map[Long?, String] literal key is a Long") {
+      assertSuccess("x", run("val ms: Map[Long?, String] = [1: \"x\"]\nreturn ms[1L] ?: \"missing\"", "String"))
+    }
+
+    test("List[Int?] = [1, 2] is unchanged") {
+      assertSuccess(1, run("""val xs: List[Int?] = [1, 2]
+val a: Int? = xs[0]
+return a ?: 0""", "Int"))
+    }
+  }
+}
+
+new NullableLiteralWideningSpec().run()

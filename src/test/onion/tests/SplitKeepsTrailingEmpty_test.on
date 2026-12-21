@@ -1,0 +1,59 @@
+import { regression.ShellSuite }
+
+class SplitKeepsTrailingEmptySpec extends ShellSuite {
+  def run(expr: String): onion.tools.ShellOutcome =
+    runScript("""
+import { onion.Regex; onion.Strings; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return "" + (#{expr})
+  }
+}
+""", "None")
+
+public:
+  def this {
+    // split keeps trailing empty fields
+    test("Strings::split") {
+      assertSuccess("4", run("Strings::split(\"a,b,,\", \",\").size"))
+    }
+
+    test("Strings::split reads a row with an empty last column") {
+      assertSuccess("", run("Strings::split(\"alice,30,\", \",\")[2]"))
+    }
+
+    test("Strings::splitRegex") {
+      assertSuccess("4", run("Strings::splitRegex(\"a;b;;\", \";\").size"))
+    }
+
+    test("Regex::split with a String pattern") {
+      assertSuccess("4", run("Regex::split(\"x;y;;\", \";\").size"))
+    }
+
+    test("Regex::split with a Pattern") {
+      assertSuccess("4", run("Regex::split(\"x;y;;\", re\";\").size"))
+    }
+
+    test("an input with no trailing delimiter is unchanged") {
+      assertSuccess("[a, b, c]", run("Strings::split(\"a,b,c\", \",\")"))
+    }
+
+    test("an empty delimiter splits into characters, with no trailing empty field") {
+      assertSuccess("[a, b, c]", run("Strings::split(\"abc\", \"\")"))
+      assertSuccess("[a, b, c]", run("Strings::splitRegex(\"abc\", \"\")"))
+      assertSuccess("[a, b, c]", run("Regex::split(\"abc\", \"\")"))
+      assertSuccess("[a, b, c]", run("Regex::split(\"abc\", re\"\")"))
+    }
+
+    test("a pattern that can match empty adds no field at the end") {
+      assertSuccess("[a, b, c]", run("Regex::split(\"abc\", \"x*\")"))
+    }
+
+    test("an empty input gives one empty field") {
+      assertSuccess("1", run("Strings::split(\"\", \",\").size"))
+    }
+  }
+}
+
+new SplitKeepsTrailingEmptySpec().run()

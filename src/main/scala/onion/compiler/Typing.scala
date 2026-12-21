@@ -143,8 +143,7 @@ object Typing {
   }
 }
 
-class Typing(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.CompilationUnit], Seq[ClassDefinition]] {
-  class TypingEnvironment
+class Typing(config: CompilerConfig) {
   private[compiler] val emptyTypeParams = TypeParamScope(Map.empty)
 
   private[compiler] def boxedClass(`type`: BasicType): ClassType =
@@ -165,7 +164,6 @@ class Typing(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Compi
       case _ => arg
 
   type Continuable = Boolean
-  type Environment = TypingEnvironment
   type Dimension = Int
   private[compiler] def split(descriptor: AST.TypeDescriptor): (AST.TypeDescriptor, Dimension) = {
     def loop(target: AST.TypeDescriptor, dimension: Int): (AST.TypeDescriptor, Int) = target match {
@@ -223,7 +221,7 @@ class Typing(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Compi
    *  An edge `d -> p` is cut when `p` leads back to `d`: a superclass becomes `Object`,
    *  an interface is dropped. Only definitions E0016 was reported for are touched, so a
    *  program that compiles is never changed, and the compile fails anyway. */
-  private def cutInheritanceCycles(): Unit = cyclicDefinitions.distinct.foreach { definition =>
+  private[compiler] def cutInheritanceCycles(): Unit = cyclicDefinitions.distinct.foreach { definition =>
     def rawOf(t: ClassType): ClassType = t match {
       case applied: AppliedClassType => applied.raw
       case other => other
@@ -242,9 +240,8 @@ class Typing(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Compi
   }
   private val typeNodes: TypeNodeResolution = TypeNodeResolution.create(this)
 
-  def newEnvironment(source: Seq[AST.CompilationUnit]) = new TypingEnvironment
   /** Under `--contracts runtime` a proved `ensures` needs no guard: take it out of the guarded method. */
-  private def dropProvedEnsuresGuard(className: String, methodName: String, location: Location): Unit =
+  private[compiler] def dropProvedEnsuresGuard(className: String, methodName: String, location: Location): Unit =
     if (config.contracts == ContractMode.Runtime)
       table_.classes.get(className).foreach { definition =>
         definition.ensuresGuards.remove((methodName, location)).foreach { guards =>
@@ -257,89 +254,17 @@ class Typing(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Compi
 
   private[compiler] var unitCount: Int = 1
 
-  def processBody(source: Seq[AST.CompilationUnit], environment: TypingEnvironment): Seq[ClassDefinition] = {
-    unitCount = source.size
-    for(unit <- source) processHeader(unit)
-    for(unit <- source) {
-      onion.compiler.typing.HeaderPass.inOnion.checkImports(this, session.activate(unit))
-    }
-    val heldBoundChecks = processTypeParameters(source)
-    // A bound inside a member type (a method bound, a field type, a superclass argument) also
-    // waits for every unit's outline: `MyNum2 extends Number` is known only once its own unit
-    // has been outlined, which may come after the member that names it (#3087).
-    val heldMemberChecks = for(unit <- source) yield {
-      session.activate(unit)
-      unit -> holdBoundChecks(processOutline(unit))
-    }
-    cutInheritanceCycles()
-    for((unit, checks) <- heldMemberChecks) { session.activate(unit); checks.foreach(_()) }
-    // A bound inside a type-parameter bound (`[T extends Num[String]]`) is checked only now:
-    // `Num` may be declared later, so its own bounds were placeholders then, and an argument's
-    // supertypes (`MyNum extends Number`) are known only after the outline (#2967).
-    for((unit, checks) <- heldBoundChecks) { session.activate(unit); checks.foreach(_()) }
-    // Every unit's defaults are typed before any body, so a call may omit a default
-    // declared later in its file or in another file (#2653).
-    val bodyPasses = source.map(unit => unit -> onion.compiler.typing.TypingBody.create(this, session.activate(unit)))
-    val defaultJobs = bodyPasses.flatMap { case (unit, pass) => pass.defaultJobs().map(unit -> _) }
-    onion.compiler.typing.DefaultScheduling.run(defaultJobs)(u => session.activate(u))
-    for((unit, pass) <- bodyPasses) { session.activate(unit); pass.run() }
-    for(unit <- source) processDuplication(unit)
-    // Pass 5 (issue #357): capability boundaries. Needs every unit typed first —
-    // effect inference is cross-unit — and runs before finishOrThrow so violations
-    // surface as ordinary semantic errors. Effects are erased at this line: nothing
-    // downstream (optimizers, backend) sees them.
-    new onion.compiler.typing.CapabilityCheckPass(this).run(table_.classes.values.toSeq)
-    // Pass 6 (RFC #2557): a contract expression must be pure. Same reason to run here.
-    new onion.compiler.typing.ContractPurityPass(this).run(table_.classes.values.toSeq)
-    // RFC #2557: a write that breaks a `history`, decided from the syntax alone.
+  private[compiler] def checkHistoryWrites(source: Seq[AST.CompilationUnit]): Unit =
     new onion.compiler.typing.HistoryWritePass(this, typedOf = lookupKernelNode).run(source)
-    // RFC #2557 design 4: an override's body against the effective contract.
-    new onion.compiler.typing.OverrideContractPass((file, location, message) => {
-      warningReporter_.setSourceFile(file)
-      warningReporter_.report(WarningCategory.OverrideBreaksContract, location, message)
-    }).run(source)
-    // RFC #2557 design 6: the `ensures` of every method, proved against its body. Under
-    // `--contracts off` a clause is already an error, so nothing is proved (#2748).
-    if (config.contracts != ContractMode.Off) new onion.compiler.typing.EnsuresVerifyPass(
-      (file, location, message) => {
-        warningReporter_.setSourceFile(file)
-        warningReporter_.report(WarningCategory.EnsuresNotProved, location, message)
-      },
-      p => if (config.verbose) System.err.println(s"[ensures] proved: $p"),
-      (className, methodName, location) => dropProvedEnsuresGuard(className, methodName, location)
-    ).run(source)
-    // RFC #2557 3.2: an invariant or history may name only value-typed fields.
-    new onion.compiler.typing.ContractFramingPass(this).run(table_.classes.values.toSeq)
+
+  private[compiler] def contractsEnabled: Boolean = config.contracts != ContractMode.Off
+
+  private[compiler] def finish(): Seq[ClassDefinition] = {
     reportMutedRetiredSelf()
     reportMutedLoopJumps()
     diagnostics.finishOrThrow()
     table_.classes.values.toSeq
   }
-
-  def processHeader(unit: AST.CompilationUnit): Unit = {
-    val unitContext = session.activate(unit)
-    onion.compiler.typing.HeaderPass.inOnion.run(this, unitContext)
-  }
-  def processOutline(unit: AST.CompilationUnit): Unit =
-    new onion.compiler.typing.TypingOutlinePass(this, session.activate(unit)).run()
-  /** Every unit's type parameters, before any unit's outline, so file order does not matter (#2853). */
-  private def processTypeParameters(source: Seq[AST.CompilationUnit]): Seq[(AST.CompilationUnit, List[() => Unit])] = {
-    for (unit <- source) new onion.compiler.typing.TypingOutlinePass(this, session.activate(unit)).registerTypeParameterPlaceholders()
-    for (unit <- source) yield {
-      val pass = new onion.compiler.typing.TypingOutlinePass(this, session.activate(unit))
-      unit -> holdBoundChecks(pass.registerTypeParameters())
-    }
-  }
-  def processTyping(unit: AST.CompilationUnit): Unit = {
-    val pass = onion.compiler.typing.TypingBody.create(this, session.activate(unit))
-    onion.compiler.typing.DefaultScheduling.run(pass.defaultJobs().map(unit -> _))(u => session.activate(u))
-    session.activate(unit)
-    pass.run()
-  }
-
-
-  def processDuplication(node: AST.CompilationUnit): Unit =
-    onion.compiler.typing.DuplicationPass.inOnion.run(this, session.activate(node))
 
   /**
    * How many errors were reported, and dropped, while reporting was suppressed. A speculative
@@ -485,16 +410,16 @@ class Typing(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Compi
    * Runs `block` with bound checks deferred like [[withDeferredBoundChecks]], but returns the
    * collected checks instead of running them, for the caller to run once later (#2967).
    */
-  private[compiler] def holdBoundChecks(block: => Unit): List[() => Unit] = {
+  private[compiler] def holdBoundChecks(block: Runnable): Runnable = {
     val ctx = currentUnitContext
     ctx.deferringBoundChecks += 1
     try {
-      block
+      block.run()
       if (ctx.deferringBoundChecks == 1) {
         val pending = ctx.deferredBoundChecks.toList
         ctx.deferredBoundChecks.clear()
-        pending
-      } else Nil
+        () => pending.foreach(_())
+      } else () => ()
     } finally ctx.deferringBoundChecks -= 1
   }
 

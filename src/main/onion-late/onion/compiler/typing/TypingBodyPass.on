@@ -20,7 +20,7 @@ final class TypingBodyPass conforms TypingBody {
   val calls: MethodCallTyping
   val assignments: OnionAssignments
   val ops: OnionOperatorTyping
-  val construction: ConstructionTyping
+  val construction: OnionConstructionTyping
   val interpolation: OnionStringInterpolations
   val casts: OnionCasts
   val elvises: OnionElvis
@@ -48,7 +48,7 @@ public:
     calls = new MethodCallTyping(typing, bodyContext, this)
     assignments = new OnionAssignments(host)
     ops = new OnionOperatorTyping(host)
-    construction = new ConstructionTyping(typing, bodyContext, this)
+    construction = new OnionConstructionTyping(new ConstructionHost(typing, bodyContext, this))
     interpolation = new OnionStringInterpolations(host)
     casts = new OnionCasts(host)
     elvises = new OnionElvis(host)
@@ -74,7 +74,7 @@ public:
   def operators(): Operators = ops
   def controlExpressionTyping(): ControlExpressionTyping = control
   def assignability(): AssignabilitySupport = assign
-  def defaultJobs(): scala.collection.immutable.Seq[DefaultScheduling.Job] = declarations.unitDefaultJobs(unit)
+  def defaultJobs(): java.util.List[DefaultJob] = new OnionDeclarationBodies().unitDefaultJobs(declarations, unit)
 
   def run(): void {
     val script = new OnionTopLevelTyping()
@@ -266,9 +266,9 @@ public:
   def elvis(node: AST.Elvis, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     elvises.typeElvis(node, context, expected)
   def indexing(node: AST.Indexing, context: LocalContext): TypedAST.Term =
-    CallReachParts::term(construction.typeIndexing(node, context))
+    construction.typeIndexing(node, context)
   def safeIndexing(node: AST.SafeIndexing, context: LocalContext): TypedAST.Term =
-    CallReachParts::term(construction.typeSafeIndexing(node, context))
+    construction.typeSafeIndexing(node, context)
   def notNullAssertion(node: AST.NotNullAssertion, context: LocalContext): TypedAST.Term =
     casts.typeNotNullAssertion(node, context)
   def cast(node: AST.Cast, context: LocalContext): TypedAST.Term =
@@ -288,11 +288,11 @@ public:
   def unaryIntegral(node: AST.UnaryExpression, symbol: String, kind: Object, context: LocalContext): TypedAST.Term =
     ops.typeUnaryIntegral(node, symbol, kind, context)
   def newArray(node: AST.NewArray, context: LocalContext): TypedAST.Term =
-    CallReachParts::term(construction.typeNewArray(node, context))
+    construction.typeNewArray(node, context)
   def newArrayWithValues(node: AST.NewArrayWithValues, context: LocalContext): TypedAST.Term =
-    CallReachParts::term(construction.typeNewArrayWithValues(node, context))
+    construction.typeNewArrayWithValues(node, context)
   def newObject(node: AST.NewObject, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    CallReachParts::term(construction.typeNewObject(node, context, expected))
+    construction.typeNewObject(node, context, expected)
   def postUpdate(node: AST.Expression, term: AST.Expression, symbol: String, kind: Object, context: LocalContext): TypedAST.Term =
     ops.typePostUpdate(node, term, symbol, kind, context)
   def classLiteral(node: AST.ClassLiteral): TypedAST.Term =

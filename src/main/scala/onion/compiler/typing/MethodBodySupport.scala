@@ -11,11 +11,11 @@ private[compiler] final class MethodBodySupport(
   unitContext: TypingUnitContext,
   bodyContext: TypingBodyContext,
   body: TypingBody,
-  construction: ConstructionTyping
+  construction: NamedConstructorResolver
 ) {
   private lazy val host = new MethodBodyHost(typing, unitContext, bodyContext, this,
     body.typed(_, _, _), body.processAssignable(_, _, _), body.typedTerms,
-    construction.resolveConstructorWithNamedArgs(_, _, _, _, _), body.translate, body.addReturnNode)
+    construction, body.translate, body.addReturnNode)
   private lazy val defaults: ParameterDefaults = ParameterDefaults.create(host)
   private lazy val constructorBodies: ConstructorBodies = ConstructorBodies.create(host)
   private lazy val bodies: MethodBodies = MethodBodies.create(host)

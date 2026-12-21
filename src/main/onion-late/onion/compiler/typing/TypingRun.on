@@ -1,0 +1,109 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.Set
+  onion.compiler.AST
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  scala.collection.immutable.Seq as SSeq
+  scala.jdk.javaapi.CollectionConverters
+}
+
+record DefaultSchedule(held: Int[], roots: String[][], via: String[][], order: Int[])
+record DefaultJob(unit: AST.CompilationUnit, name: String, mentions: Set[String], reads: Set[String],
+                  hold: DeclarationHold, body: Runnable)
+
+/** Run each typing pass across the entire input before moving to the next pass. */
+final class TypingRun(val typing: Typing) {
+  def flush(units: AST.CompilationUnit[], checks: Runnable[]): void {
+    for var i: Int = 0; i < units.length; i++ {
+      typing.session().activate(units[i])
+      checks[i].run()
+    }
+  }
+
+  def outline(units: AST.CompilationUnit[]): void {
+    val session = typing.session()
+    val pass = new OnionOutlinePass()
+    // A later file may declare a generic type used in an earlier file (#2853).
+    foreach unit in units {
+      pass.registerTypeParameterPlaceholders(new OutlinePassHost(typing, session.activate(unit)))
+    }
+    val bounds = new Runnable[units.length]
+    val members = new Runnable[units.length]
+    for var i: Int = 0; i < units.length; i++ {
+      val host = new OutlinePassHost(typing, session.activate(units[i]))
+      bounds[i] = typing.holdBoundChecks(() -> { pass.registerTypeParameters(host) })
+    }
+    for var i: Int = 0; i < units.length; i++ {
+      val host = new OutlinePassHost(typing, session.activate(units[i]))
+      members[i] = typing.holdBoundChecks(() -> { pass.run(host) })
+    }
+    // Every supertype must be known before checking members and nested bounds (#3087, #2967).
+    typing.cutInheritanceCycles()
+    flush(units, members)
+    flush(units, bounds)
+  }
+
+  def bodies(units: AST.CompilationUnit[], contracts: OnionContractPasses): void {
+    val session = typing.session()
+    val passes = new TypingBodyPass[units.length]
+    val jobs = new ArrayList[DefaultJob]()
+    for var i: Int = 0; i < units.length; i++ {
+      passes[i] = new TypingBodyPass(typing, session.activate(units[i]))
+    }
+    foreach pass in passes { jobs.addAll(pass.defaultJobs()) }
+
+    // Defaults that depend on top-level variables stay in source order. Type the
+    // rest in dependency order before any body can omit an argument (#2653).
+    val names = new String[jobs.size()]
+    val mentions = new String[jobs.size()][]
+    val reads = new String[jobs.size()][]
+    for var i: Int = 0; i < jobs.size(); i++ {
+      val job = jobs.get(i)
+      names[i] = job.name()
+      mentions[i] = job.mentions().toArray(new String[0])
+      reads[i] = job.reads().toArray(new String[0])
+    }
+    val plan = contracts.schedule(names, mentions, reads)
+    for var i: Int = 0; i < plan.held().length; i++ {
+      jobs.get(plan.held()[i]).hold().hold(ScalaInterop::seq(plan.roots()[i]), ScalaInterop::seq(plan.via()[i]))
+    }
+    foreach index in plan.order() {
+      val job = jobs.get(index)
+      session.activate(job.unit())
+      job.body().run()
+    }
+    for var i: Int = 0; i < units.length; i++ {
+      session.activate(units[i])
+      passes[i].run()
+    }
+  }
+
+public:
+  def process(source: SSeq[AST.CompilationUnit]): SSeq[TypedAST.ClassDefinition] {
+    val units = CollectionConverters::asJava(source).toArray(new AST.CompilationUnit[0])
+    val session = typing.session()
+    val header = new OnionHeaderPass()
+    val contracts = new OnionContractPasses()
+    val duplication = new OnionDuplicationPass()
+    typing.`unitCount_$eq`(units.length)
+    foreach unit in units { header.run(typing, session.activate(unit)) }
+    foreach unit in units { header.checkImports(typing, session.activate(unit)) }
+    outline(units)
+    bodies(units, contracts)
+    foreach unit in units { duplication.run(typing, session.activate(unit)) }
+
+    // Effects are inferred across units and erased before optimization and code generation.
+    val classes = typing.sourceClasses()
+    contracts.checkCapabilities(new EffectPassHost(typing), classes)
+    contracts.checkPurity(new EffectPassHost(typing), classes)
+    typing.checkHistoryWrites(source)
+    val host = new ContractPassHost(typing, false)
+    contracts.checkOverrides(host, units)
+    if typing.contractsEnabled() { contracts.verifyEnsures(new ContractPassHost(typing, true), units) }
+    contracts.checkFraming(host, classes)
+    return typing.finish()
+  }
+}

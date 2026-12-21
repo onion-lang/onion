@@ -11,7 +11,6 @@ trait TypingBody {
   def operators: Operators
   def controlExpressionTyping: ControlExpressionTyping
   def run(): Unit
-  def defaultJobs(): Seq[DefaultScheduling.Job]
   def createEqualsForRef(lhs: Term, rhs: Term): Term
   def extractNarrowing(condition: AST.Expression, context: LocalContext): NarrowingInfo
   def processNodes(nodes: Array[AST.Expression], typeRef: Type, bind: ClosureLocalBinding, context: LocalContext): Term
@@ -50,12 +49,6 @@ trait TypingBody {
 }
 
 object TypingBody {
-  private lazy val constructor = Class.forName("onion.compiler.typing.TypingBodyPass")
-    .getConstructor(classOf[Typing], classOf[session.TypingUnitContext])
-
-  def create(typing: Typing, unit: session.TypingUnitContext): TypingBody =
-    constructor.newInstance(typing, unit).asInstanceOf[TypingBody]
-
   def binaryKind(name: String): AnyRef = BinaryTerm.Kind.valueOf(name)
   def unaryKind(name: String): AnyRef = UnaryTerm.Kind.valueOf(name)
   def defaultTerm(tp: Type): Term = Term.defaultValue(tp)

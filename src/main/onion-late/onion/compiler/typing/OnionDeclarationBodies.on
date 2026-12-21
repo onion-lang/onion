@@ -20,7 +20,7 @@ import {
  * from which parameter on the source gives defaults, so a call above it that omits one gets
  * a hint. A call above it may still name its parameters (#3261).
  */
-final class DeclarationHold conforms DefaultHold {
+final class DeclarationHold {
   val host: DeclarationBodyAccess
   val declaration: Object?
   val args: scala.collection.immutable.List[AST.Argument]
@@ -55,8 +55,6 @@ public:
  *   class C extends P { }         the implicit `super()` must find P's no-arg constructor (E0021)
  *   def f(x: Int = g())           one job per declaration with defaults, typed before any body
  *
- * It answers as `DeclarationBodySupport` does, the Scala class that stays as the stand-in for
- * a compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
  */
 final class OnionDeclarationBodies conforms DeclarationBodies {
   /** The members of a declaration's sections: the default one first, if any. */
@@ -334,7 +332,7 @@ final class OnionDeclarationBodies conforms DeclarationBodies {
    * that reads a top-level `val`/`var` is held back, after it in source order.
    */
   static def job(host: DeclarationBodyAccess, unit: AST.CompilationUnit, topLevelVariables: Set[String], name: String,
-                 args: scala.collection.immutable.List[AST.Argument], declaration: Object?, body: Runnable): DefaultScheduling.Job? {
+                 args: scala.collection.immutable.List[AST.Argument], declaration: Object?, body: Runnable): DefaultJob? {
     if !hasDefault(args) {
       if declaration is TypedAST.MethodDefinition && (declaration as TypedAST.MethodDefinition).arguments().length == args.size() {
         host.nameParameters(declaration as TypedAST.MethodDefinition, args)
@@ -353,14 +351,14 @@ final class OnionDeclarationBodies conforms DeclarationBodies {
       i = i + 1
     }
     val hold = new DeclarationHold(host, declaration, args, omittableFrom)
-    return host.job(name, mentions, reads, hold, () -> {
+    return new DefaultJob(unit, name, mentions, reads, hold, () -> {
       body.run()
       host.leave()
     })
   }
 
-  static def addJob(jobs: List[DefaultScheduling.Job], job: DefaultScheduling.Job?): void {
-    if job != null { jobs.add(job as DefaultScheduling.Job) }
+  static def addJob(jobs: List[DefaultJob], job: DefaultJob?): void {
+    if job != null { jobs.add(job as DefaultJob) }
   }
 
   /** Runs `body` in a type declaration, with its type parameters (none for a null `typeParamsOf`). */
@@ -375,30 +373,30 @@ final class OnionDeclarationBodies conforms DeclarationBodies {
   }
 
   static def methodJob(host: DeclarationBodyAccess, unit: AST.CompilationUnit, topLevelVariables: Set[String],
-                       node: AST.TypeDeclaration, typeParamsOf: AST.Node?, m: AST.MethodDeclaration): DefaultScheduling.Job? =
+                       node: AST.TypeDeclaration, typeParamsOf: AST.Node?, m: AST.MethodDeclaration): DefaultJob? =
     job(host, unit, topLevelVariables, m.name(), m.args(), host.kernelOf(m), () -> {
       inDefinition(host, node, typeParamsOf, () -> { predefineMethodDefaults(host, m) })
     })
 
   static def methodJobs(host: DeclarationBodyAccess, unit: AST.CompilationUnit, topLevelVariables: Set[String],
-                        node: AST.TypeDeclaration, typeParamsOf: AST.Node?, methods: List[AST.MethodDeclaration], jobs: List[DefaultScheduling.Job]): void {
+                        node: AST.TypeDeclaration, typeParamsOf: AST.Node?, methods: List[AST.MethodDeclaration], jobs: List[DefaultJob]): void {
     foreach m in methods { addJob(jobs, methodJob(host, unit, topLevelVariables, node, typeParamsOf, m)) }
   }
 
   static def constructorJob(host: DeclarationBodyAccess, unit: AST.CompilationUnit, topLevelVariables: Set[String],
-                            node: AST.ClassDeclaration, c: AST.ConstructorDeclaration): DefaultScheduling.Job? =
+                            node: AST.ClassDeclaration, c: AST.ConstructorDeclaration): DefaultJob? =
     job(host, unit, topLevelVariables, node.name(), c.args(), host.kernelOf(c), () -> {
       inDefinition(host, node, node, () -> { predefineConstructorDefaults(host, c) })
     })
 
   static def recordJob(bodies: OnionDeclarationBodies, host: DeclarationBodyAccess, unit: AST.CompilationUnit, topLevelVariables: Set[String],
-                       node: AST.RecordDeclaration): DefaultScheduling.Job? =
+                       node: AST.RecordDeclaration): DefaultJob? =
     job(host, unit, topLevelVariables, node.name(), node.args(), bodies.recordConstructor(host.support, node), () -> {
       inDefinition(host, node, node, () -> { bodies.predefineRecordDefaults(host.support, node) })
     })
 
   static def extensionJob(host: DeclarationBodyAccess, unit: AST.CompilationUnit, topLevelVariables: Set[String],
-                          node: AST.ExtensionDeclaration, m: AST.MethodDeclaration): DefaultScheduling.Job? =
+                          node: AST.ExtensionDeclaration, m: AST.MethodDeclaration): DefaultJob? =
     job(host, unit, topLevelVariables, m.name(), m.args(), null, () -> {
       val kernel: Object = host.kernelOf(node)
       if kernel is TypedAST.ClassDefinition {
@@ -412,7 +410,7 @@ final class OnionDeclarationBodies conforms DeclarationBodies {
     })
 
   static def functionJob(host: DeclarationBodyAccess, unit: AST.CompilationUnit, topLevelVariables: Set[String],
-                         node: AST.FunctionDeclaration): DefaultScheduling.Job? =
+                         node: AST.FunctionDeclaration): DefaultJob? =
     job(host, unit, topLevelVariables, node.name(), node.args(), host.kernelOf(node), () -> {
       val kernel: Object = host.kernelOf(node)
       if kernel is TypedAST.MethodDefinition {
@@ -455,7 +453,7 @@ public:
     if ctor != null { host.predefineConstructorDefaults(ctor as TypedAST.ConstructorDefinition, node.args()) }
   }
 
-  def unitDefaultJobs(support: DeclarationBodySupport, unit: AST.CompilationUnit): List[DefaultScheduling.Job] {
+  def unitDefaultJobs(support: DeclarationBodySupport, unit: AST.CompilationUnit): List[DefaultJob] {
     val host = new DeclarationBodyAccess(support)
     val toplevels = CollectionConverters::asJava(unit.toplevels())
     val topLevelVariables = new HashSet[String]()
@@ -463,7 +461,7 @@ public:
       if toplevel is AST.LocalVariableDeclaration { topLevelVariables.add((toplevel as AST.LocalVariableDeclaration).name()) }
       else if toplevel is AST.GlobalVariableDeclaration { topLevelVariables.add((toplevel as AST.GlobalVariableDeclaration).name()) }
     }
-    val jobs = new ArrayList[DefaultScheduling.Job]()
+    val jobs = new ArrayList[DefaultJob]()
     foreach toplevel: Object in toplevels {
       if toplevel is AST.ClassDeclaration {
         val node = toplevel as AST.ClassDeclaration
@@ -670,9 +668,6 @@ public:
     ctor.`defaultsHeldBackVia_$eq`(via)
     ctor.`defaultsOmittableFrom_$eq`(omittableFrom)
   }
-  def job(name: String, mentions: java.util.Set[String], topLevelReads: java.util.Set[String], hold: DefaultHold, body: Runnable): DefaultScheduling.Job =
-    DeclarationBodySupport::job(name, mentions, topLevelReads, hold, body)
-
   /** Every type alias, as `[name0, name1, ...]`, beside [[typeAliasTargets]]. */
   def typeAliasNames(): String[] {
     val out = new java.util.ArrayList[String]()

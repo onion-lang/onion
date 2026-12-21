@@ -37,10 +37,8 @@ public:
  *
  * A nullable receiver gets E0070, a bare `[T]` receiver E0057.
  *
- * It answers as `ConstructionTyping` does, the Scala code that stays as the stand-in for a
- * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
  */
-final class OnionConstructionTyping conforms Constructions {
+final class OnionConstructionTyping conforms NamedConstructorResolver {
   val host: ConstructionHost
 
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type

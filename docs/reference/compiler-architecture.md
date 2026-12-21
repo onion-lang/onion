@@ -301,7 +301,7 @@ Type resolution:
 The seed in `bootstrap/seed/onion-seed.jar` compiles `src/main/onion` first.
 After Java builds the runtime and the JavaCC-generated parser, the seed compiles
 `src/main/onion-late` against the resulting classes. The new compiler recompiles
-`src/main/onion`. Run `sbt 'testOnly *BootstrapFixpointSpec'` to check that the
+`src/main/onion`. Run `python build.py test-bootstrap` to check that the
 compiler reproduces both trees' class files byte for byte.
 
 ### Assembly

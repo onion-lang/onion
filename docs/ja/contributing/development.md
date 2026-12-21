@@ -127,7 +127,7 @@ sbt 'testOnly *FastPathParserParitySpec *ErrorRecoveryParitySpec'
 2. `AST.on` と必要に応じて `TypedAST.on` を更新します。
 3. `Typing.on` と `typing/` の型チェックを更新します。
 4. `backend/BytecodeGenerationPhase.on` と `backend/asm/` のバイトコード生成を更新します。
-5. テストを追加し、`sbt 'testOnly *BootstrapFixpointSpec'` でも検証します。
+5. テストを追加し、`python build.py test-bootstrap` でも検証します。
 
 新しい構文をコンパイラ自身で使うには、その構文を扱えるシードが必要です。先に対応するコンパイラをビルドし、`sbt updateSeed` でシードを更新します。
 

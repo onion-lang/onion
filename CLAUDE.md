@@ -39,7 +39,7 @@ Onion is a statically-typed, object-oriented programming language that compiles 
 - **Clean build**: `sbt clean`
 - **Build/test a battery** (optional library under `batteries/`, e.g. `onion-llm`): `sbt llm/test`, `sbt llm/publishM2` - the root project never aggregates or depends on a battery, so these never affect `sbt assembly`/`dist`/`test` or the size of `onion.jar`
 - **Build both Onion source trees**: `sbt package`
-- **Check byte-for-byte recompilation**: `sbt 'testOnly *BootstrapFixpointSpec'`
+- **Check byte-for-byte recompilation**: `python build.py test-bootstrap`
 
 The seed (`bootstrap/seed/onion-seed.jar`) compiles `src/main/onion` before Java.
 It then compiles `src/main/onion-late` against those Onion and Java classes.

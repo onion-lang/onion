@@ -61,7 +61,7 @@ sbt package
 
 `sbt compile` だけでは後半のソースを検証できません。
 両方のツリーを再コンパイルし、出力がバイト単位で一致することを確認するには
-`sbt 'testOnly *BootstrapFixpointSpec'` を実行してください。
+`python build.py test-bootstrap` を実行してください。
 
 ### クリーンビルド
 

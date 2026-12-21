@@ -313,9 +313,9 @@ Parsing -> Rewriting -> Typing -> Tail call optimization
 - [TypingRun](src/main/onion-late/onion/compiler/typing/TypingRun.on) processes declarations, members and bodies across all source files before checking duplicates, effects and contracts.
 - With Python 3.10+ and a JDK, run `python build.py dist` to build `target/standalone/onion-dist.zip` without sbt. The first run downloads the dependencies pinned in `project/dependencies.lock`. Use `--offline` once cached.
 - `python build.py test-onion` runs the [Onion test suites](src/test/onion/tests) with the built-in [FunSuite](docs/tools/project-cli.md#named-tests-in-onion). It needs neither JUnit nor ScalaTest.
-- `python build.py test` rebuilds the compiler, runs the Onion and Java suites including bootstrap checks, then packages and tests the LLM battery against a local fake service. No API key is needed. Run the existing full suite as well while tests migrate from ScalaTest.
-- Use `python build.py test-java` for the core suites or `python build.py test-llm` for the battery alone. A successful battery run writes `target/standalone/onion-llm.jar`.
-- The build starts with a [seed compiler](bootstrap/seed/README.md) from this repository. Run `sbt 'testOnly *BootstrapFixpointSpec'` to check that the new compiler reproduces the class files for both [Onion source trees](src/main/onion/README.md) byte for byte.
+- `python build.py test` rebuilds the compiler, runs the Onion suites including bootstrap and JDK jar compatibility checks, then packages and tests the LLM battery against a local fake service. No API key is needed. Run the existing full suite as well while tests migrate from ScalaTest.
+- Use `python build.py test-llm` for the battery alone. The old `test-java` command now runs the same core suites as `test-onion`. A successful battery run writes `target/standalone/onion-llm.jar`.
+- The build starts with a [seed compiler](bootstrap/seed/README.md) from this repository. Run `python build.py test-bootstrap` to check that the new compiler reproduces the class files for both [Onion source trees](src/main/onion/README.md) byte for byte.
 
 ## Tools
 

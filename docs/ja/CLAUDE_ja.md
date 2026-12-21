@@ -25,7 +25,7 @@ Onionは、JVMバイトコードにコンパイルされる静的型付けのオ
 - **クリーンビルド**: `sbt clean`
 - **battery のビルド/テスト**（`batteries/` 配下の任意ライブラリ。例: `onion-llm`）: `sbt llm/test`、`sbt llm/publishM2` - ルートプロジェクトは battery を集約も依存もしないため、`sbt assembly`/`dist`/`test` や `onion.jar` のサイズには影響しない
 - **両方の Onion ソースをビルド**: `sbt package`
-- **再コンパイルの検証**: `sbt 'testOnly *BootstrapFixpointSpec'`
+- **再コンパイルの検証**: `python build.py test-bootstrap`
 
 シード（`bootstrap/seed/onion-seed.jar`）で `src/main/onion` をコンパイルし、その結果を使って Java をビルドします。
 次にシードがこれらのクラスを参照して `src/main/onion-late` をコンパイルします。

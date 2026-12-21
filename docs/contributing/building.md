@@ -60,7 +60,7 @@ sbt package
 4. The new compiler recompiles `src/main/onion`.
 
 `sbt compile` covers the early Onion and Java sources. Use `sbt package` to include
-the late sources. Run `sbt 'testOnly *BootstrapFixpointSpec'` to recompile both
+the late sources. Run `python build.py test-bootstrap` to recompile both
 trees and compare their class files byte for byte.
 
 ### Clean Build

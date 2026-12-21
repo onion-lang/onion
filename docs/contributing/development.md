@@ -127,7 +127,7 @@ The parser will be regenerated automatically.
 2. Update `AST.on` and, if necessary, `TypedAST.on`.
 3. Update type checking under `Typing.on` and `typing/`.
 4. Update bytecode generation in `backend/BytecodeGenerationPhase.on` and `backend/asm/`.
-5. Add tests and run `sbt 'testOnly *BootstrapFixpointSpec'`.
+5. Add tests and run `python build.py test-bootstrap`.
 
 Before using new syntax in the compiler itself, build a compiler that supports it
 and refresh the seed with `sbt updateSeed`.

@@ -1,0 +1,70 @@
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.Arrays
+  onion.tools.CompilerFrontend
+  regression.TempSuite
+}
+
+class ClasspathFirstSpec extends TempSuite {
+  val key: String = "onion.bootstrap.classpathFirst"
+
+  def compile(args: List[String]): Int = new CompilerFrontend().run(args.toArray(new String[0]))
+
+  def compileRows(source: Path, mode: String): Byte[] {
+    System::setProperty(key, mode)
+    val output = source.getParent().resolve(mode)
+    assertEquals(compile(["-d", output.toString(), source.toString()]), 0)
+    return Files::readAllBytes(output.resolve("Rows.class"))
+  }
+
+  def withMode(body: Runnable): void {
+    val previous = System::clearProperty(key)
+    try { body.run() }
+    finally {
+      if previous == null { System::clearProperty(key) }
+      else { System::setProperty(key, previous) }
+    }
+  }
+
+public:
+  def this {
+    test("checkout can replace a compiler class") {
+      withMode() {
+        val dir = scratch()
+        val lib = dir.resolve("lib").toString()
+        val output = dir.resolve("out").toString()
+        val stats = Files::writeString(dir.resolve("Stats.on"), """module onion
+class Stats {
+public:
+  static def onlyInTheCheckout(): Int = 42
+}
+""").toString()
+        val use = Files::writeString(dir.resolve("Use.on"), """class Use {
+public:
+  static def answer(): Int = onion.Stats::onlyInTheCheckout()
+}
+""").toString()
+        assertEquals(compile(["-d", lib, stats]), 0)
+        assert(compile(["-classpath", lib, "-d", output, use]) != 0)
+        System::setProperty(key, "true")
+        assertEquals(compile(["-classpath", lib, "-d", output, use]), 0)
+        assert(Files::exists(dir.resolve("out/Use.class")))
+      }
+    }
+
+    test("array substitution emits identical casts") {
+      withMode() {
+        val source = Files::writeString(scratch().resolve("Rows.on"), """record Row(id: Int)
+class Rows {
+public:
+  static def copy(rows: java.util.List[Row]): Row[] = rows.toArray(new Row[0])
+}
+""")
+        assert(Arrays::equals(compileRows(source, "true"), compileRows(source, "false")))
+      }
+    }
+  }
+}
+
+new ClasspathFirstSpec().run()

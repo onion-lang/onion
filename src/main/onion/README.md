@@ -16,7 +16,7 @@ The build uses two source trees so that Java and Onion code can call each other.
 Both Onion trees must compile with the seed. When you need a new language feature,
 first build a compiler that supports it, then refresh the seed with `sbt updateSeed`.
 See [the bootstrap](../../../docs/design/self-hosting-bootstrap.md).
-Run `sbt 'testOnly *BootstrapFixpointSpec'` to recompile both trees with the resulting
+Run `python build.py test-bootstrap` to recompile both trees with the resulting
 compiler and compare the class files byte for byte.
 
 ## Examples from the early source tree

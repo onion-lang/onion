@@ -1,0 +1,30 @@
+module regression
+
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  onion.test.FunSuite
+  onion.tools.project.OnionProjectFiles
+}
+
+/** Give each case its own directory, including when a check fails. */
+class TempSuite extends FunSuite {
+  var directory: Path? = null
+
+public:
+  def this {}
+
+  def beforeEach(): void {
+    directory = Files::createTempDirectory("onion-test-").toRealPath()
+  }
+
+  def scratch(): Path = directory!!
+
+  def afterEach(): void {
+    if directory != null {
+      val root = scratch()
+      new OnionProjectFiles().deleteTree(root, root.getParent())
+      directory = null
+    }
+  }
+}

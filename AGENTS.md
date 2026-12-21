@@ -12,7 +12,7 @@
 ## Build, Test, and Development Commands
 - `sbt compile` builds the early Onion and Java sources and regenerates the parser when the grammar changes.
 - `sbt package` builds both Onion source trees using `bootstrap/seed/onion-seed.jar` and the new compiler.
-- `sbt 'testOnly *BootstrapFixpointSpec'` checks byte-for-byte recompilation of both Onion trees.
+- `python build.py test-bootstrap` checks byte-for-byte recompilation of both Onion trees.
 - `sbt test` is incremental under sbt 2 (it runs `testQuick`); `sbt testFull` runs every suite (see CLAUDE.md, "Running the suite").
 - `sbt 'testOnly <SuiteName>'` runs a single spec (e.g., `GenericsInterfaceBridgeSpec`).
 - `sbt repl` starts the Onion REPL; `sbt 'runScript path/to/app.on [args]'` runs a script.

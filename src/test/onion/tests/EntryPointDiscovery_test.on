@@ -1,0 +1,139 @@
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  onion.compiler.AST
+  onion.compiler.CompilerConfig
+  onion.compiler.FileInputSource
+  onion.compiler.InputSource
+  onion.compiler.Parsing
+  onion.tools.project.EntryPoint
+  onion.tools.project.OnionEntryPoints
+  regression.ProjectSuite
+}
+
+class EntryPointDiscoverySpec extends ProjectSuite {
+  val entries: OnionEntryPoints = new OnionEntryPoints()
+
+  def source(root: Path, relative: String, contents: String): InputSource =
+    new FileInputSource(write(root, relative, contents).toString())
+
+  def parse(files: List[InputSource]): List[AST.CompilationUnit] {
+    val config = new CompilerConfig(["."], null, "UTF-8", "", 10)
+    return new Parsing(config).process(files)
+  }
+
+public:
+  def this {
+    test("discovers executable src/main.on by convention") {
+      val units = parse([source(scratch(), "src/main.on", "IO::println(\"hello\")")])
+      assertEquals(entries.discover(scratch(), units), [new EntryPoint("mainMain", "src/main.on", 1, 5)])
+    }
+
+    test("does not treat declaration-only src/main.on as executable") {
+      val units = parse([source(scratch(), "src/main.on", "class Helper {}")])
+      assert(entries.discover(scratch(), units).isEmpty())
+    }
+
+    test("discovers an explicit top-level main and retains its location") {
+      val units = parse([source(scratch(), "src/runner.on", """class Helper {}
+
+  def main(): void {}
+""")])
+      assertEquals(entries.discover(scratch(), units), [new EntryPoint("runnerMain", "src/runner.on", 3, 3)])
+    }
+
+    test("explicit main wins when src/main.on also satisfies the convention") {
+      val units = parse([source(scratch(), "src/main.on", """IO::println("setup")
+
+  def main(): void {}
+""")])
+      assertEquals(entries.discover(scratch(), units), [new EntryPoint("mainMain", "src/main.on", 3, 3)])
+    }
+
+    test("ignores helper functions types extensions and globals") {
+      val units = parse([source(scratch(), "src/helpers.on", """val answer: Int = 42
+def helper(): Int = answer
+class Helper {}
+extension String {
+  def identity(): String = this
+}
+""")])
+      assert(entries.discover(scratch(), units).isEmpty())
+    }
+
+    test("a tool-only source is an entrypoint: the compiler synthesizes its CLI main") {
+      val units = parse([source(scratch(), "src/main.on", """// a CLI made of tools
+def helper(): Int = 1
+tool greet(name: String): Int requires { console } {
+  println("hi " + name)
+  return 0
+}
+""")])
+      assertEquals(entries.discover(scratch(), units), [new EntryPoint("mainMain", "src/main.on", 3, 1)])
+    }
+
+    test("a tool in any production source counts, not only src/main.on") {
+      val units = parse([source(scratch(), "src/cli.on", """tool ping(): Int { return 0 }
+""")])
+      assertEquals(entries.discover(scratch(), units).map { item -> item.source() }, ["src/cli.on"])
+    }
+
+    test("tools beside top-level statements are not a CLI, so they add no candidate") {
+      val units = parse([source(scratch(), "src/helpers.on", """val answer: Int = 42
+tool ping(): Int { return answer }
+""")])
+      assert(entries.discover(scratch(), units).isEmpty())
+    }
+
+    test("a tool source and an explicit main elsewhere are two candidates") {
+      val units = parse([source(scratch(), "src/cli.on", """tool ping(): Int { return 0 }
+"""),
+        source(scratch(), "src/runner.on", """def main(): void {}
+""")])
+      assertEquals(entries.discover(scratch(), units).map { item -> item.source() }, ["src/cli.on", "src/runner.on"])
+    }
+
+    test("returns multiple candidates in deterministic source order") {
+      val units = parse([source(scratch(), "src/zeta.on", "def main(): void {}"),
+        source(scratch(), "src/alpha.on", "def main(): void {}")])
+      assertEquals(entries.discover(scratch(), units), [new EntryPoint("alphaMain", "src/alpha.on", 1, 1), new EntryPoint("zetaMain", "src/zeta.on", 1, 1)])
+    }
+
+    test("prefixes the generated top-level class with the source module") {
+      val units = parse([source(scratch(), "src/runner.on", """module demo.cli
+def main(): void {}
+""")])
+      assertEquals(entries.discover(scratch(), units), [new EntryPoint("demo.cli.runnerMain", "src/runner.on", 2, 1)])
+    }
+
+    test("rejects generated top-level class collisions when only one unit is an entry") {
+      val units = parse([source(scratch(), "src/first/helper.on", "def main(): void {}"),
+        source(scratch(), "src/second/helper.on", "class Second {}")])
+      val text = failureMessage { entries.discover(scratch(), units) }
+      assert(text.contains("helperMain"), text)
+      assert(text.contains("src/first/helper.on"), text)
+      assert(text.contains("src/second/helper.on"), text)
+    }
+
+    test("rejects a source symlink that escapes the canonical project root") {
+      val root = Files::createDirectory(scratch().resolve("project"))
+      val outside = Files::createDirectory(scratch().resolve("outside"))
+      val original = parse([source(outside, "runner.on", "def main(): void {}")]).get(0)
+      val dir = Files::createDirectory(root.resolve("src"))
+      val path = outside.resolve("runner.on")
+      val link = Files::createSymbolicLink(dir.resolve("runner.on"), path)
+      val unit = AST::withSourceFile(original, link.toString())
+      val text = failureMessage { entries.discover(root, [unit]) }
+      assert(text.contains(path.toRealPath().toString()), text)
+    }
+
+    test("derives a test entry directly even without executable block content") {
+      val units = parse([source(scratch(), "tests/helper_test.on", """module demo.tests
+class HelperTest {}
+""")])
+      assertEquals(entries.testEntry(scratch(), units.get(0)), new EntryPoint("demo.tests.helper_testMain", "tests/helper_test.on", 1, 1))
+    }
+  }
+}
+
+new EntryPointDiscoverySpec().run()

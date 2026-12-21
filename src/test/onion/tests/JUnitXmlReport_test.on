@@ -1,0 +1,96 @@
+import {
+  java.io.ByteArrayInputStream
+  java.nio.file.Files
+  javax.xml.parsers.DocumentBuilderFactory
+  onion.tools.project.JUnitXmlReport
+  onion.tools.project.OnionProjectFiles
+  onion.tools.project.ProjectFailure
+  onion.tools.project.TestCaseResult
+  onion.tools.project.TestRunResult
+  regression.ProjectSuite
+}
+
+class JUnitXmlReportSpec extends ProjectSuite {
+  def parse(xml: String): org.w3c.dom.Document {
+    val factory = DocumentBuilderFactory::newInstance()
+    factory.setNamespaceAware(false)
+    val result: Object = factory.newDocumentBuilder().parse(new ByteArrayInputStream(xml.getBytes("UTF-8")))
+    return result as org.w3c.dom.Document
+  }
+
+  def passing(source: String = "tests/a_test.on", output: String = ""): TestCaseResult =
+    new TestCaseResult(source, true, output, "", null, null, 0, null)
+
+  def failing(message: String, location: String? = null): TestCaseResult =
+    new TestCaseResult("tests/b_test.on", false, "", "", message, location, 0, null)
+
+  def document(cases: List[TestCaseResult]): org.w3c.dom.Document =
+    parse(new OnionProjectFiles().junitXml(new TestRunResult(cases), "demo"))
+
+  def element(result: TestCaseResult, tag: String): org.w3c.dom.Element =
+    document([result]).getElementsByTagName(tag).item(0) as org.w3c.dom.Element
+
+public:
+  def this {
+    test("reports the counts read by CI") {
+      val root = document([passing(), failing("boom")]).getDocumentElement()
+      assertEquals(root.getTagName(), "testsuite")
+      assertEquals(root.getAttribute("name"), "demo")
+      assertEquals(root.getAttribute("tests"), "2")
+      assertEquals(root.getAttribute("failures"), "1")
+    }
+
+    test("names cases by file and groups by path") {
+      val item = element(passing("tests/unit/a_test.on"), "testcase")
+      assertEquals(item.getAttribute("classname"), "tests/unit/a_test.on")
+      assertEquals(item.getAttribute("name"), "a_test.on")
+    }
+
+    test("preserves both summary and full failure text") {
+      val item = element(failing("expected 4\n  but was 5"), "failure")
+      assertEquals(item.getAttribute("message"), "expected 4")
+      assert(item.getTextContent().contains("but was 5"))
+    }
+
+    test("includes the source position only in full failure text") {
+      val item = element(failing("AssertionError: not true", "tests/b_test.on:3"), "failure")
+      assertEquals(item.getAttribute("message"), "AssertionError: not true")
+      assertEquals(item.getTextContent(), "tests/b_test.on:3: AssertionError: not true")
+    }
+
+    test("preserves XML markup in captured output") {
+      val markup = "<result a=\"1\" & b='2'>List<String></result>"
+      assertEquals(element(passing(output = markup), "system-out").getTextContent(), markup)
+    }
+
+    test("preserves quotes and markup in failure attributes") {
+      val message = """expected "a" & <b>"""
+      assertEquals(element(failing(message), "failure").getAttribute("message"), message)
+    }
+
+    test("replaces control characters that XML cannot represent") {
+      val text = "a" + (0 as Char) + "b" + (7 as Char) + "c"
+      assertEquals(element(passing(output = text), "system-out").getTextContent(), "a�b�c")
+    }
+
+    test("omits system-out for empty output") {
+      assertEquals(document([passing()]).getElementsByTagName("system-out").getLength(), 0)
+    }
+
+    test("creates nested directories and writes a readable report") {
+      val path = scratch().resolve("reports/nested/junit.xml")
+      JUnitXmlReport::write(new TestRunResult([passing()]), path, "demo")
+      assert(Files::isRegularFile(path))
+      assertEquals(parse(Files::readString(path)).getDocumentElement().getTagName(), "testsuite")
+    }
+
+    test("reports an unwritable path") {
+      val file = write(scratch(), "file", "not a directory")
+      intercept(ProjectFailure::class) {
+        JUnitXmlReport::write(new TestRunResult([passing()]), file.resolve("junit.xml"), "demo")
+      }
+    }
+  }
+}
+
+new JUnitXmlReportSpec().run()

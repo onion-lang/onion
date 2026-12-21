@@ -1,0 +1,76 @@
+import {
+  java.io.IOException
+  java.nio.file.Files
+  java.nio.file.Path
+  onion.tools.project.OnionProjectFiles
+  onion.tools.project.ProjectFailure
+  onion.tools.project.ProjectGlue
+  onion.tools.project.ProjectPaths
+  regression.ProjectSuite
+}
+
+class ProjectScaffolderSpec extends ProjectSuite {
+  def scaffold(name: String): ProjectPaths =
+    new OnionProjectFiles().scaffold(scratch(), name, (path: Path) -> ProjectGlue::writeNewFile(path, name))
+
+public:
+  def this {
+    test("creates conventional project files with exact UTF-8 contents") {
+      val paths = scaffold("hello")
+      assertEquals(paths.root(), scratch().resolve("hello").toRealPath())
+      assertEquals(Files::readString(paths.manifest()),
+        "[package]\nname = \"hello\"\nversion = \"0.1.0\"\n" +
+        "\n# Maven coordinates, resolved for build, run and test alike.\n" +
+        "# [dependencies]\n# \"org.postgresql:postgresql\" = \"42.7.3\"\n")
+      assertEquals(Files::readString(paths.root().resolve("src/main.on")),
+        "def main(): void {\n  println(\"Hello, hello!\")\n}\n")
+      assertEquals(Files::readString(paths.root().resolve("tests/main_test.on")),
+        """import { onion.test.FunSuite }
+
+class MainSuite extends FunSuite {
+public:
+  def this {
+    test("addition") {
+      assertEquals(2 + 2, 4)
+    }
+  }
+}
+
+new MainSuite().run()
+""".replace("\r\n", "\n"))
+    }
+
+    test("rejects an invalid name without creating the project path") {
+      intercept(ProjectFailure::class) { scaffold("not/a-project") }
+      assert(Files::notExists(scratch().resolve("not")))
+    }
+
+    test("preserves existing files") {
+      val path = write(scratch(), "hello", "keep this")
+      intercept(ProjectFailure::class) { scaffold("hello") }
+      assertEquals(Files::readString(path), "keep this")
+    }
+
+    test("preserves existing directories") {
+      val path = write(scratch(), "hello/sentinel", "keep this")
+      intercept(ProjectFailure::class) { scaffold("hello") }
+      assertEquals(Files::readString(path), "keep this")
+    }
+
+    test("removes the newly created root after a write failure") {
+      intercept(ProjectFailure::class) {
+        new OnionProjectFiles().scaffold(scratch(), "hello", (path: Path) -> {
+          if path.getFileName().toString() == "main.on" { throw new IOException("write failed") }
+          Files::writeString(path, "created")
+        })
+      }
+      assert(Files::notExists(scratch().resolve("hello")))
+    }
+
+    test("does not create a Git repository") {
+      assert(Files::notExists(scaffold("hello").root().resolve(".git")))
+    }
+  }
+}
+
+new ProjectScaffolderSpec().run()

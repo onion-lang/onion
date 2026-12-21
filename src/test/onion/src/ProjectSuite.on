@@ -1,0 +1,55 @@
+module regression
+
+import {
+  java.io.ByteArrayOutputStream
+  java.io.PrintStream
+  java.nio.file.Files
+  java.nio.file.Path
+  onion.tools.OnionCli
+  onion.tools.project.ProjectFailure
+  onion.tools.project.ProjectLocator
+  onion.tools.project.ProjectManifest
+  onion.tools.project.ProjectPaths
+}
+
+record Invocation(exitCode: Int, stdout: String, stderr: String)
+
+class ProjectSuite extends TempSuite {
+public:
+  def this {}
+
+  def text(bytes: ByteArrayOutputStream): String =
+    bytes.toString("UTF-8").replace(System::lineSeparator(), "\n")
+
+  def invoke(args: List[String], cwd: Path): Invocation {
+    val stdout = new ByteArrayOutputStream()
+    val stderr = new ByteArrayOutputStream()
+    try (val out = new PrintStream(stdout, true, "UTF-8")) {
+      try (val err = new PrintStream(stderr, true, "UTF-8")) {
+        val code = OnionCli::run(args.toArray(new String[0]), cwd, out, err)
+        return new Invocation(code, text(stdout), text(stderr))
+      }
+    }
+  }
+
+  def write(root: Path, relative: String, contents: String): Path {
+    val path = root.resolve(relative)
+    Files::createDirectories(path.getParent())
+    return Files::writeString(path, contents)
+  }
+
+  def write(root: Path, relative: String): Path = write(root, relative, "// fixture\n")
+
+  def manifest(root: Path): Path =
+    write(root, "onion.toml", "[package]\nname = \"example\"\nversion = \"1.0.0\"\n")
+
+  def locateProject(root: Path): ProjectPaths = ProjectLocator::locate(root)
+
+  def load(contents: String): ProjectManifest =
+    ProjectManifest::load(write(scratch(), "onion.toml", contents))
+
+  def failureMessage(operation: Runnable): String =
+    intercept(ProjectFailure::class, operation).error().message()
+
+  def error(contents: String): String = failureMessage { load(contents) }
+}

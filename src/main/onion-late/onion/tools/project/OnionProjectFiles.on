@@ -44,7 +44,19 @@ final class OnionProjectFiles {
     "# [dependencies]\n" +
     "# \"org.postgresql:postgresql\" = \"42.7.3\"\n"
   static val MainContents: String = "def main(): void {\n  println(\"Hello, %s!\")\n}\n"
-  static val TestContents: String = "Assert::equals(4, 2 + 2)\n"
+  static val TestContents: String =
+    "import { onion.test.FunSuite }\n" +
+    "\n" +
+    "class MainSuite extends FunSuite {\n" +
+    "public:\n" +
+    "  def this {\n" +
+    "    test(\"addition\") {\n" +
+    "      assertEquals(2 + 2, 4)\n" +
+    "    }\n" +
+    "  }\n" +
+    "}\n" +
+    "\n" +
+    "new MainSuite().run()\n"
 
 public:
   def this {}

@@ -115,7 +115,7 @@ private:
     if pre == null { return post }
     val args = new ArrayList[AST.Expression]()
     args.add(pre as AST.Expression)
-    val old = new AST.UnqualifiedMethodCall(at, "old", AST::listOf(args), AST::emptyList())
+    val old = new AST.UnqualifiedMethodCall(at, "old", args, java.util.Collections::emptyList())
     return new AST.LogicalOr(at, new AST.Not(at, old), post)
   }
 }

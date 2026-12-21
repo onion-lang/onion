@@ -33,11 +33,11 @@ class RewritingCorpusSpec extends AnyFunSpec {
         it(s"${f.getPath}: a tree, or compile errors") {
           val code = Source.fromFile(f, "UTF-8").mkString
           val parsed =
-            try Some(new JJOnionParser(new StringReader(code)).unit().copy(sourceFile = f.getPath))
+            try Some(AST.withSourceFile(new JJOnionParser(new StringReader(code)).unit(), f.getPath))
             catch { case _: onion.compiler.parser.ParseException => None }
           parsed.foreach { unit =>
             // An internal error escapes; a program the phase rejects is fine.
-            try ScalaAstInterop.rewrite(config, Seq(unit))
+            try onion.compiler.rewrite.RewritingPhase.rewrite(config, Seq(unit))
             catch { case _: CompilationException => () }
           }
         }

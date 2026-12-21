@@ -62,7 +62,14 @@ object EffectText {
 }
 
 /** The program-wide part of inference: library call-backs and the fixed point. */
+/** Where the unit listing written in Onion puts each body: the unit, its class, its name and its argument types. */
+trait EffectUnitSink {
+  def unit(unit: AnyRef, className: String, methodName: String, argumentTypes: Array[String]): Unit
+}
+
 trait EffectFixpoint {
+  /** The methods and constructors the compiled sources define, in declaration order. */
+  def units(classes: java.util.List[ClassDefinition], sink: EffectUnitSink): Unit
   /** A record's generated `toString`, `hashCode` or `equals` (no body to walk). */
   def isRecordObjectMethod(md: MethodDefinition): Boolean
   /** Per program class, its instance methods that override a method of a library type. */
@@ -94,4 +101,20 @@ trait ToolOperands {
 object ToolOperands {
   private val chosen: ToolOperands = EffectParts.load("onion.compiler.effects.OnionToolOperands")
   def inOnion: ToolOperands = if (chosen == null || StandIns.forced) null else chosen
+}
+
+/** How a compilation finds the effect tables libraries ship. */
+trait EffectLibraries {
+  /** A classpath's distinct, non-empty entries. */
+  def entries(classPath: java.util.List[String], separator: String): java.util.List[String]
+  /** The classes a jar's table names that the jar does not contain, by first table line, then name. */
+  def foreign(zip: java.util.zip.ZipFile, classes: java.util.List[String],
+              firstLine: java.util.Map[String, Integer]): java.util.List[String]
+  /** W0018's text for those classes. */
+  def foreignMessage(foreign: java.util.List[String]): String
+}
+
+object EffectLibraries {
+  private val chosen: EffectLibraries = EffectParts.load("onion.compiler.effects.OnionEffectLibraries")
+  def inOnion: EffectLibraries = if (chosen == null || StandIns.forced) null else chosen
 }

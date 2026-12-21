@@ -17,6 +17,7 @@ import {
  *   - `libraryCallbacks` finds, per program class, the instance methods library code can
  *     call back on a value it was handed: those that override a method of a library type
  *     (`toString`, `hashCode`, `equals`, `compareTo`, `run`, ...) (#2601);
+ *   - `units` lists the bodies the compiled sources define, as `--effects` names them;
  *   - `solve` joins each body's effects through the program methods it calls, until
  *     nothing changes, so recursion and mutual recursion are covered.
  *
@@ -25,6 +26,12 @@ import {
  */
 final class OnionEffectFixpoint conforms EffectFixpoint {
   static def nameOf(t: Object): String = (t as TypedAST.Type).name()
+
+  static def names(types: TypedAST.Type[]): String[] {
+    val out = new String[types.length]
+    for var i: Int = 0; i < types.length; i++ { out[i] = OnionEffectText::nameOfType(types[i]) }
+    return out
+  }
 
   /** `toString`, `hashCode` and `equals` come from `Object` even when no supertype is recorded. */
   static def fromObject(name: String, arity: Int): Boolean =
@@ -68,6 +75,17 @@ final class OnionEffectFixpoint conforms EffectFixpoint {
 
 public:
   def this { }
+
+  def units(classes: List[TypedAST.ClassDefinition], sink: EffectUnitSink): void {
+    foreach cd in classes {
+      foreach m in CollectionConverters::asJava(cd.methods()) {
+        if m is TypedAST.MethodDefinition { sink.unit(m, nameOf(cd), m.name(), names(m.arguments())) }
+      }
+      foreach c in cd.constructors() {
+        if c is TypedAST.ConstructorDefinition { sink.unit(c, nameOf(cd), "<init>", names(c.getArgs())) }
+      }
+    }
+  }
 
   def isRecordObjectMethod(md: TypedAST.MethodDefinition): Boolean {
     val block: Object? = md.getBlock()

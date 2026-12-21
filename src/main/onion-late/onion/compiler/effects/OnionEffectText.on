@@ -15,6 +15,12 @@ import {
  * without this class (docs/design/self-hosting-bootstrap.md, "late sources").
  */
 final class OnionEffectText conforms EffectText {
+  internal static def nameOfType(t: Object?): String {
+    if t == null { return "?" }
+    if t is TypedAST.ArrayType { return nameOfType((t as TypedAST.ArrayType).component()) + "[]" }
+    return (t as TypedAST.Type).name()
+  }
+
   static def quote(s: String): String = "\"" + escape(s) + "\""
 
   static def escape(s: String): String {
@@ -60,12 +66,7 @@ public:
     return join(sorted)
   }
 
-  def typeName(t: TypedAST.Type): String {
-    val tp: Object? = t
-    if tp == null { return "?" }
-    if tp is TypedAST.ArrayType { return typeName((tp as TypedAST.ArrayType).component()) + "[]" }
-    return t.name()
-  }
+  def typeName(t: TypedAST.Type): String = nameOfType(t)
 
   def jsonEscape(s: String): String = escape(s)
 

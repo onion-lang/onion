@@ -87,19 +87,7 @@ object EffectInference {
   def inferUnits(classes: Seq[ClassDefinition], table: EffectTable.Table = EffectTable.builtin,
                  callbacks: Boolean = false)
       : (mutable.LinkedHashMap[Unit0, (String, String, Seq[String])], Map[Unit0, Set[Effect]]) = {
-    val units = mutable.LinkedHashMap[Unit0, (String, String, Seq[String])]()
-    for (cd <- classes) {
-      for (m <- cd.methods) m match {
-        case md: MethodDefinition =>
-          units(md) = (cd.name, md.name, md.arguments.toSeq.map(typeName))
-        case _ =>
-      }
-      for (c <- cd.constructors) c match {
-        case ctor: ConstructorDefinition =>
-          units(ctor) = (cd.name, "<init>", ctor.getArgs.toSeq.map(typeName))
-        case _ =>
-      }
-    }
+    val units = listUnits(classes)
 
     // Direct dependencies: external effects + edges into other units.
     val base = mutable.LinkedHashMap[Unit0, Set[Effect]]()
@@ -153,6 +141,38 @@ object EffectInference {
       case _ =>
     }
     result.toMap
+  }
+
+  /** The bodies the compiled sources define, with their class, name and argument types. */
+  private def listUnits(classes: Seq[ClassDefinition]): mutable.LinkedHashMap[Unit0, (String, String, Seq[String])] = {
+    val fixpoint = EffectFixpoint.inOnion
+    if (fixpoint == null) standInListUnits(classes)
+    else {
+      val units = mutable.LinkedHashMap[Unit0, (String, String, Seq[String])]()
+      fixpoint.units(classes.asJava, new EffectUnitSink {
+        def unit(u: AnyRef, cls: String, name: String, args: Array[String]): scala.Unit = units(u) = (cls, name, args.toSeq)
+      })
+      if (onion.compiler.StandIns.checking && units.toSeq != standInListUnits(classes).toSeq)
+        EffectParts.disagree("the bodies the sources define")
+      units
+    }
+  }
+
+  private def standInListUnits(classes: Seq[ClassDefinition]): mutable.LinkedHashMap[Unit0, (String, String, Seq[String])] = {
+    val units = mutable.LinkedHashMap[Unit0, (String, String, Seq[String])]()
+    for (cd <- classes) {
+      for (m <- cd.methods) m match {
+        case md: MethodDefinition =>
+          units(md) = (cd.name, md.name, md.arguments.toSeq.map(typeName))
+        case _ =>
+      }
+      for (c <- cd.constructors) c match {
+        case ctor: ConstructorDefinition =>
+          units(ctor) = (cd.name, "<init>", ctor.getArgs.toSeq.map(typeName))
+        case _ =>
+      }
+    }
+    units
   }
 
   private val callbackCache =

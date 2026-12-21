@@ -7,7 +7,7 @@ import onion.compiler.typing.session.{TypingBodyContext, TypingUnitContext}
 /**
  * Default arguments as the compiler calls the version written in Onion
  * (`src/main/onion-late/onion/compiler/typing/OnionParameterDefaults.on`). [[MethodBodySupport]]
- * delegates here and keeps its Scala bodies as the stand-in (`-Donion.parameterdefaults=scala`).
+ * delegates here.
  */
 trait ParameterDefaults {
   def predefineDefaults(method: MethodDefinition, args: Array[AST.Argument]): Unit
@@ -25,41 +25,34 @@ trait ParameterDefaults {
 }
 
 object ParameterDefaults {
-  private val chosen: Class[?] =
-    if (System.getProperty("onion.parameterdefaults", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing.OnionParameterDefaults")
-      catch { case _: ClassNotFoundException => null }
+  private lazy val chosen: Class[?] =
+    try Class.forName("onion.compiler.typing.OnionParameterDefaults")
+    catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: OnionParameterDefaults, written in Onion, is not on the classpath", e) }
   def create(host: MethodBodyHost): ParameterDefaults =
-    if (chosen == null) null
-    else chosen.getConstructor(classOf[MethodBodyHost]).newInstance(host).asInstanceOf[ParameterDefaults]
+    chosen.getConstructor(classOf[MethodBodyHost]).newInstance(host).asInstanceOf[ParameterDefaults]
 }
 
 /**
  * `def this(..) : Parent(..)` / `: this(..)` as the compiler calls the version written in Onion
- * (`OnionConstructorBodies.on`). [[MethodBodySupport]] keeps its Scala body as the stand-in
- * (`-Donion.constructorbodies=scala`).
+ * (`OnionConstructorBodies.on`). [[MethodBodySupport]] delegates here.
  */
 trait ConstructorBodies {
   def processConstructorDeclaration(node: AST.ConstructorDeclaration): Unit
 }
 
 object ConstructorBodies {
-  private val chosen: Class[?] =
-    if (System.getProperty("onion.constructorbodies", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing.OnionConstructorBodies")
-      catch { case _: ClassNotFoundException => null }
+  private lazy val chosen: Class[?] =
+    try Class.forName("onion.compiler.typing.OnionConstructorBodies")
+    catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: OnionConstructorBodies, written in Onion, is not on the classpath", e) }
   def create(host: MethodBodyHost): ConstructorBodies =
-    if (chosen == null) null
-    else chosen.getConstructor(classOf[MethodBodyHost]).newInstance(host).asInstanceOf[ConstructorBodies]
+    chosen.getConstructor(classOf[MethodBodyHost]).newInstance(host).asInstanceOf[ConstructorBodies]
 }
 
 /**
  * A method's, a constructor's and an extension method's body as the compiler calls the version
  * written in Onion (`OnionMethodBodies.on`): the context the body is typed in (parameters,
  * captured and shared ones boxed, defaults), the missing-return check, and where the typed block
- * goes. [[MethodBodySupport]] keeps its Scala bodies as the stand-in (`-Donion.methodbodies=scala`).
+ * goes. [[MethodBodySupport]] delegates here.
  */
 trait MethodBodies {
   def processMethodLikeBody(method: MethodDefinition, args: Array[AST.Argument], block: AST.BlockExpression,
@@ -77,8 +70,7 @@ trait MethodBodies {
 /**
  * Contract clauses (RFC #2557) as the compiler calls the version written in Onion
  * (`OnionContractClauses.on`): `requires`/`ensures`/`invariant`/`history` typed as conditions, and
- * the guards `--contracts runtime` puts around a body. [[MethodBodySupport]] keeps its Scala bodies
- * as the stand-in (`-Donion.contractclauses=scala`).
+ * the guards `--contracts runtime` puts around a body. [[MethodBodySupport]] delegates here.
  */
 trait ContractClauseTyping {
   def typeContractClauses(clauses: Array[AST.Expression], context: LocalContext, scope: ContractScope): Array[Term]
@@ -95,25 +87,19 @@ trait ContractClauseTyping {
 }
 
 object ContractClauseTyping {
-  private val chosen: Class[?] =
-    if (System.getProperty("onion.contractclauses", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing.OnionContractClauses")
-      catch { case _: ClassNotFoundException => null }
+  private lazy val chosen: Class[?] =
+    try Class.forName("onion.compiler.typing.OnionContractClauses")
+    catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: OnionContractClauses, written in Onion, is not on the classpath", e) }
   def create(host: MethodBodyHost): ContractClauseTyping =
-    if (chosen == null) null
-    else chosen.getConstructor(classOf[MethodBodyHost]).newInstance(host).asInstanceOf[ContractClauseTyping]
+    chosen.getConstructor(classOf[MethodBodyHost]).newInstance(host).asInstanceOf[ContractClauseTyping]
 }
 
 object MethodBodies {
-  private val chosen: Class[?] =
-    if (System.getProperty("onion.methodbodies", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing.OnionMethodBodies")
-      catch { case _: ClassNotFoundException => null }
+  private lazy val chosen: Class[?] =
+    try Class.forName("onion.compiler.typing.OnionMethodBodies")
+    catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: OnionMethodBodies, written in Onion, is not on the classpath", e) }
   def create(host: MethodBodyHost): MethodBodies =
-    if (chosen == null) null
-    else chosen.getConstructor(classOf[MethodBodyHost]).newInstance(host).asInstanceOf[MethodBodies]
+    chosen.getConstructor(classOf[MethodBodyHost]).newInstance(host).asInstanceOf[MethodBodies]
 }
 
 /** What the Onion method-body typing reaches of the typing in progress. */

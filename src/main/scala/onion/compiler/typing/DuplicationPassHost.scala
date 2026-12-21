@@ -8,22 +8,19 @@ import onion.compiler.typing.session.TypingUnitContext
 /**
  * The duplication pass as the compiler calls the version written in Onion
  * (`src/main/onion-late/onion/compiler/typing/OnionDuplicationPass.on`).
- * [[TypingDuplicationPass]] delegates here and keeps its Scala bodies as the stand-in
- * (`-Donion.duplicationpass=scala`).
+ * [[TypingDuplicationPass]] delegates here; the Onion class is required.
  */
 trait DuplicationPass {
   def run(host: DuplicationPassHost): Unit
 }
 
 object DuplicationPass {
-  private val chosen: DuplicationPass =
-    if (System.getProperty("onion.duplicationpass", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing.OnionDuplicationPass").getConstructor().newInstance().asInstanceOf[DuplicationPass]
-      catch { case _: ClassNotFoundException => null }
+  private lazy val chosen: DuplicationPass =
+    try Class.forName("onion.compiler.typing.OnionDuplicationPass").getConstructor().newInstance().asInstanceOf[DuplicationPass]
+    catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: OnionDuplicationPass, written in Onion, is not on the classpath", e) }
 
-  /** The version written in Onion; null in the build step that compiles it, with `-Donion.duplicationpass=scala` and inside [[StandIns.run]]. */
-  def inOnion: DuplicationPass = if (chosen == null || StandIns.forced) null else chosen
+  /** The version written in Onion (`OnionDuplicationPass.on`); the compiler has no other. */
+  def inOnion: DuplicationPass = chosen
 }
 
 /** What the duplication pass written in Onion asks of the typing in progress. */

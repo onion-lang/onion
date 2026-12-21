@@ -1,0 +1,994 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.HashSet
+  java.util.LinkedHashSet
+  java.util.List
+  onion.compiler.AST
+  onion.compiler.Location
+  onion.compiler.Modifier
+  onion.compiler.TypedAST
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/** One unit's outline pass: the host, and how many constructors the class being outlined declares. */
+final class OutlineRun {
+public:
+  val host: OutlinePassHost
+  var constructorCount: Int
+
+  def this(host: OutlinePassHost) {
+    this.host = host
+    this.constructorCount = 0
+  }
+}
+
+/**
+ * The second typing pass, written in Onion: every declared type gets its members' signatures.
+ *
+ *   class C[T] extends B conforms I { ... }   type parameters, supertypes (E0016 for a cycle),
+ *                                             fields, methods, constructors
+ *   record R(a: Int)                          fields, accessors, the constructor, equals,
+ *                                             hashCode, toString, copy, and what `from`,
+ *                                             `derive!` and `shape` clauses synthesize
+ *   enum E { A, B }                           constants, values(), valueOf(), the constructor
+ *   extension T { ... }                       a static method per extension method
+ *   def f(...) / val x / type A = B           members of the script's container, aliases
+ *
+ * It answers as `TypingOutlinePass` does, the Scala class that stays as the stand-in for a
+ * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionOutlinePass conforms OutlinePass {
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+  static def nameOf(x: Object): String = (x as TypedAST.Type).name()
+
+  static def items1(a: Object): Object[] {
+    val items = new Object[1]
+    items[0] = a
+    return items
+  }
+
+  static def items2(a: Object, b: Object): Object[] {
+    val items = new Object[2]
+    items[0] = a
+    items[1] = b
+    return items
+  }
+
+  static def items4(a: Object, b: Object, c: Object, d: Object): Object[] {
+    val items = new Object[4]
+    items[0] = a
+    items[1] = b
+    items[2] = c
+    items[3] = d
+    return items
+  }
+
+  static def classTypes(list: List[TypedAST.ClassType]): TypedAST.ClassType[] {
+    val array = new TypedAST.ClassType[list.size]
+    for var i: Int = 0; i < array.length; i++ { array[i] = list[i] }
+    return array
+  }
+
+  static def lastIsVararg(args: scala.collection.immutable.List[AST.Argument]): Boolean =
+    !args.isEmpty() && (args.last() as AST.Argument).isVararg()
+
+  static def rawOf(tp: TypedAST.ClassType): TypedAST.ClassType =
+    if tp is TypedAST.AppliedClassType { (tp as TypedAST.AppliedClassType).raw() } else { tp }
+
+  static def defaultSuper(run: OutlineRun, mustBeInterface: Boolean): TypedAST.ClassType? =
+    if mustBeInterface { null } else { run.host.rootClass() }
+
+  // ----- the type hierarchy -----
+
+  /** `A[T]` and `A[U]` are one class: the walk goes through the raw class, so a cycle through a generic supertype counts. */
+  static def reachesCycle(run: OutlineRun, node: TypedAST.ClassType?, visited: HashSet[TypedAST.ClassType]): Boolean {
+    if node == null { return false }
+    val raw = rawOf(node as TypedAST.ClassType)
+    if visited.contains(raw) { return true }
+    val next = new HashSet[TypedAST.ClassType](visited)
+    next.add(raw)
+    if reachesCycle(run, raw.superClass(), next) { return true }
+    foreach iface in run.host.interfacesOf(raw) {
+      if reachesCycle(run, iface, next) { return true }
+    }
+    return false
+  }
+
+  static def cyclic(run: OutlineRun, start: TypedAST.ClassDefinition): Boolean =
+    reachesCycle(run, start, new HashSet[TypedAST.ClassType]())
+
+  /** The sealed class a supertype reference names, unwrapping a generic one (`Opt[T]`); null when it is not sealed. */
+  static def sealedOwnerOf(parent: TypedAST.ClassType?): TypedAST.ClassDefinition? {
+    if parent == null { return null }
+    val raw = rawOf(parent as TypedAST.ClassType)
+    if raw is TypedAST.ClassDefinition && (raw as TypedAST.ClassDefinition).isSealed() { return raw as TypedAST.ClassDefinition }
+    return null
+  }
+
+  static def validateSuperType(run: OutlineRun, node: AST.TypeNode?, mustBeInterface: Boolean, mapper: NameResolver): TypedAST.ClassType? {
+    val host = run.host
+    if node == null { return defaultSuper(run, mustBeInterface) }
+    val written = node as AST.TypeNode
+    val mapped: Object = host.mapFrom(written, mapper)
+    if mapped == null { return defaultSuper(run, mustBeInterface) }
+    if !(mapped is TypedAST.ClassType) {
+      host.report(host.INCOMPATIBLE_TYPE(), written, items2(host.rootClass(), mapped))
+      return defaultSuper(run, mustBeInterface)
+    }
+    val typeRef = mapped as TypedAST.ClassType
+    val isInterface = typeRef.isInterface()
+    if (!isInterface && mustBeInterface) || (isInterface && !mustBeInterface) {
+      if typeRef is TypedAST.ClassDefinition {
+        host.report(host.ILLEGAL_INHERITANCE(), (typeRef as TypedAST.ClassDefinition).location(), items2(nameOf(typeRef), "kindMismatch"))
+      } else {
+        host.reportNowhere(host.ILLEGAL_INHERITANCE(), items2(nameOf(typeRef), "kindMismatch"))
+      }
+    }
+    // A final superclass escaped typing and failed only when the class was loaded.
+    if !mustBeInterface && !isInterface && Modifier::isFinal(typeRef.modifier()) {
+      host.report(host.ILLEGAL_INHERITANCE(), written, items2(nameOf(typeRef), "finalSuper"))
+    }
+    return typeRef
+  }
+
+  static def addSuperInterfaces(run: OutlineRun, nodes: scala.collection.immutable.List[AST.TypeNode], resolver: NameResolver, interfaces: List[TypedAST.ClassType]): void {
+    foreach typeSpec in CollectionConverters::asJava(nodes) {
+      val superType: Object = validateSuperType(run, typeSpec, true, resolver)
+      if superType != null { interfaces.add(superType as TypedAST.ClassType) }
+    }
+  }
+
+  /** The supertypes of a class declared here, resolved with its own type parameters in scope; its superclass. */
+  static def resolveSupertypes(run: OutlineRun, node: TypedAST.ClassDefinition, interfaces: List[TypedAST.ClassType],
+                               visit: HashSet[TypedAST.ClassType]): TypedAST.ClassType {
+    val host = run.host
+    val resolver: Object = host.resolverOf(nameOf(node))
+    val ast: Object = host.astOf(node)
+    val superClass = new TypedAST.ClassType[1]
+    superClass[0] = host.rootClass()
+    if resolver != null && ast is AST.InterfaceDeclaration {
+      val declaration = ast as AST.InterfaceDeclaration
+      host.withTypeParams(host.declaredOr(declaration, declaration.typeParameters()), true, () -> {
+        addSuperInterfaces(run, declaration.superInterfaces(), resolver as NameResolver, interfaces)
+      })
+    } else if resolver != null && ast is AST.ClassDeclaration {
+      val declaration = ast as AST.ClassDeclaration
+      host.withTypeParams(host.declaredOr(declaration, declaration.typeParameters()), true, () -> {
+        superClass[0] = validateSuperType(run, declaration.superClass(), false, resolver as NameResolver) as TypedAST.ClassType
+        addSuperInterfaces(run, declaration.superInterfaces(), resolver as NameResolver, interfaces)
+      })
+    }
+    constructTypeHierarchy(run, superClass[0], visit)
+    foreach iface in interfaces { constructTypeHierarchy(run, iface, visit) }
+    node.setSuperClass(superClass[0])
+    node.setInterfaces(classTypes(interfaces))
+    return superClass[0]
+  }
+
+  static def constructTypeHierarchy(run: OutlineRun, start: TypedAST.ClassType?, visit: HashSet[TypedAST.ClassType]): void {
+    if start == null { return }
+    // `I[String]` and `I[List[String]]` are one class: walk the raw class, or
+    // `interface I[T] conforms I[List[T]]` never meets a visited node.
+    val node = rawOf(start as TypedAST.ClassType)
+    if visit.contains(node) { return }
+    visit.add(node)
+    if !(node is TypedAST.ClassDefinition) {
+      constructTypeHierarchy(run, node.superClass(), visit)
+      foreach iface in run.host.interfacesOf(node) { constructTypeHierarchy(run, iface, visit) }
+      return
+    }
+    val definition = node as TypedAST.ClassDefinition
+    if definition.isResolutionComplete() { return }
+    val interfaces = new ArrayList[TypedAST.ClassType]()
+    // Bound checks over the supertype references wait until the chain is set: a self bound
+    // like `class Sub extends Base[Sub]` holds only once `Sub` is a `Base[Sub]`.
+    val superClass = run.host.withDeferredBoundChecks(() -> { resolveSupertypes(run, definition, interfaces, visit) })
+    // The `select` exhaustiveness check sees a class or interface below a sealed parent.
+    val sealedSuper: Object = sealedOwnerOf(superClass)
+    if sealedSuper != null { (sealedSuper as TypedAST.ClassDefinition).addSealedSubtype(definition) }
+    foreach iface in interfaces {
+      val sealedOwner: Object = sealedOwnerOf(iface)
+      if sealedOwner != null { (sealedOwner as TypedAST.ClassDefinition).addSealedSubtype(definition) }
+    }
+    definition.setResolutionComplete(true)
+  }
+
+  static def checkCycle(run: OutlineRun, node: AST.Node, definition: TypedAST.ClassDefinition): void {
+    if cyclic(run, definition) {
+      run.host.report(run.host.CYCLIC_INHERITANCE(), node, items1(nameOf(definition)))
+      run.host.addCyclic(definition)
+    }
+  }
+
+  // ----- members -----
+
+  /**
+   * A member's modifiers with the access of its section. An `internal` member takes none: it
+   * is visible in its module only, whatever the section. An interface's members stay public.
+   */
+  static def withSectionAccess(run: OutlineRun, declared: Int): Int {
+    if (declared & Modifier::INTERNAL) != 0 && !run.host.currentDefinition().isInterface() { return declared }
+    return declared | run.host.currentAccess()
+  }
+
+  static def processField(run: OutlineRun, node: AST.FieldDeclaration): void {
+    val host = run.host
+    val typeRef: Object = host.mapFrom(node.typeRef())
+    if typeRef == null { return }
+    val field = host.newField(node.location(), withSectionAccess(run, node.modifiers()), host.currentDefinition(), node.name(), typeRef as TypedAST.Type)
+    host.put(node, field)
+    host.currentDefinition().add(field)
+  }
+
+  /** The return type, E0026 when it is missing; null when there is none. */
+  static def returnTypeOf(run: OutlineRun, node: AST.MethodDeclaration, shownName: String): TypedAST.Type? {
+    val written: Object = node.returnType()
+    if written == null {
+      run.host.report(run.host.RETURN_TYPE_REQUIRED(), node, items1(shownName))
+      return null
+    }
+    return run.host.mapFrom(written as AST.TypeNode)
+  }
+
+  /**
+   * Registers a method's signature on the class being outlined. `signatureOnly` adds it
+   * without binding it to its declaration, so no later pass types its body: for a record's
+   * synthesized methods once their derivation was rejected.
+   */
+  static def processMethod(run: OutlineRun, node: AST.MethodDeclaration, signatureOnly: Boolean): void {
+    val host = run.host
+    val methodTypeParams = host.createTypeParams(node.typeParameters())
+    host.setDeclared(node, methodTypeParams)
+    host.withTypeParams(methodTypeParams, false, () -> {
+      val args: Object = host.typesOf(node.args())
+      val returnType: Object = returnTypeOf(run, node, nameOf(host.currentDefinition()) + "." + node.name())
+      if args != null && returnType != null {
+        var modifier = withSectionAccess(run, node.modifiers())
+        val block: Object = node.block()
+        if block == null {
+          // A static or private method can never be abstract: ACC_STATIC or ACC_PRIVATE with
+          // ACC_ABSTRACT is a ClassFormatError at load time.
+          if (node.modifiers() & Modifier::STATIC) != 0 {
+            host.report(host.STATIC_METHOD_WITHOUT_BODY(), node, items1(node.name()))
+          } else if (modifier & Modifier::PRIVATE) != 0 {
+            host.report(host.PRIVATE_ABSTRACT_METHOD(), node, items1(node.name()))
+          } else {
+            modifier = modifier | Modifier::ABSTRACT
+          }
+        }
+        val throwsTypes = host.throwsTypes(node.throwsTypes())
+        val hasVararg = lastIsVararg(node.args())
+        val annotations = host.annotationNames(node.annotations())
+        val method = host.newMethod(node.location(), modifier, host.currentDefinition(), node.name(), args as TypedAST.Type[],
+          returnType as TypedAST.Type, host.typeParameters(methodTypeParams), throwsTypes, hasVararg, annotations)
+        if !signatureOnly { host.put(node, method) }
+        host.currentDefinition().add(method)
+      }
+    })
+  }
+
+  static def processInterfaceMethod(run: OutlineRun, node: AST.MethodDeclaration): void {
+    val host = run.host
+    val methodTypeParams = host.createTypeParams(node.typeParameters())
+    host.setDeclared(node, methodTypeParams)
+    host.withTypeParams(methodTypeParams, false, () -> {
+      val args: Object = host.typesOf(node.args())
+      val returnType: Object = returnTypeOf(run, node, nameOf(host.currentDefinition()) + "." + node.name())
+      if args != null && returnType != null {
+        // A body makes it a default method. A static one (an ADT case-enum's factory, from
+        // the enum's desugaring) stays static, so `Grade::fromScore(x)` finds it.
+        val block: Object = node.block()
+        val modifier = if (node.modifiers() & Modifier::STATIC) != 0 {
+          Modifier::PUBLIC | Modifier::STATIC
+        } else if block == null {
+          Modifier::PUBLIC | Modifier::ABSTRACT
+        } else {
+          Modifier::PUBLIC
+        }
+        val throwsTypes = host.throwsTypes(node.throwsTypes())
+        val hasVararg = lastIsVararg(node.args())
+        val method = host.newMethod(node.location(), modifier, host.currentDefinition(), node.name(), args as TypedAST.Type[],
+          returnType as TypedAST.Type, host.typeParameters(methodTypeParams), throwsTypes, hasVararg, host.noAnnotations())
+        host.put(node, method)
+        host.currentDefinition().add(method)
+      }
+    })
+  }
+
+  static def processConstructor(run: OutlineRun, node: AST.ConstructorDeclaration): void {
+    val host = run.host
+    run.constructorCount = run.constructorCount + 1
+    val args: Object = host.typesOf(node.args())
+    if args == null { return }
+    val types = args as TypedAST.Type[]
+    val constructor = host.newConstructor(node.location(), withSectionAccess(run, node.modifiers()), host.currentDefinition(), types, null, null)
+    if lastIsVararg(node.args()) { host.setVararg(constructor) }
+    // The parameter names are known now, so a named call or delegation typed before this
+    // constructor's body binds them. The body pass replaces this with the typed defaults.
+    host.nameArguments(constructor, node.args(), types)
+    host.put(node, constructor)
+    host.currentDefinition().add(constructor)
+  }
+
+  static def processDelegatedField(run: OutlineRun, node: AST.DelegatedFieldDeclaration): void {
+    val host = run.host
+    val typeRef: Object = host.mapFrom(node.typeRef())
+    if typeRef == null { return }
+    if host.isObjectType(typeRef as TypedAST.Type) && (typeRef as TypedAST.ObjectType).isInterface() {
+      val modifier = node.modifiers() | host.currentAccess() | Modifier::FORWARDED
+      val field = host.newField(node.location(), modifier, host.currentDefinition(), node.name(), typeRef as TypedAST.Type)
+      host.put(node, field)
+      host.currentDefinition().add(field)
+    } else {
+      host.report(host.INTERFACE_REQUIRED(), node, items1(typeRef))
+    }
+  }
+
+  static def processSection(run: OutlineRun, section: AST.AccessSection): void {
+    run.host.setCurrentAccess(section.modifiers())
+    foreach member: Object in CollectionConverters::asJava(section.members()) {
+      if member is AST.FieldDeclaration { processField(run, member as AST.FieldDeclaration) }
+      else if member is AST.MethodDeclaration { processMethod(run, member as AST.MethodDeclaration, false) }
+      else if member is AST.ConstructorDeclaration { processConstructor(run, member as AST.ConstructorDeclaration) }
+      else if member is AST.DelegatedFieldDeclaration { processDelegatedField(run, member as AST.DelegatedFieldDeclaration) }
+    }
+  }
+
+  // ----- declarations -----
+
+  static def processClass(run: OutlineRun, node: AST.ClassDeclaration): void {
+    val host = run.host
+    val kernel: Object = host.kernelOf(node)
+    if !(kernel is TypedAST.ClassDefinition) { return }
+    val definition = kernel as TypedAST.ClassDefinition
+    run.constructorCount = 0
+    host.enter(definition)
+    val classTypeParams = host.declaredOr(node, node.typeParameters())
+    host.setDeclared(node, classTypeParams)
+    host.setOwnTypeParameters(definition, classTypeParams)
+    constructTypeHierarchy(run, definition, new HashSet[TypedAST.ClassType]())
+    checkCycle(run, node, definition)
+    host.withTypeParams(classTypeParams, true, () -> {
+      if node.defaultSection().isDefined() { processSection(run, node.defaultSection().get() as AST.AccessSection) }
+      foreach section in CollectionConverters::asJava(node.sections()) { processSection(run, section) }
+    })
+    if run.constructorCount == 0 { definition.addDefaultConstructor() }
+  }
+
+  static def processInterface(run: OutlineRun, node: AST.InterfaceDeclaration): void {
+    val host = run.host
+    val kernel: Object = host.kernelOf(node)
+    if !(kernel is TypedAST.ClassDefinition) { return }
+    val definition = kernel as TypedAST.ClassDefinition
+    host.enter(definition)
+    val interfaceTypeParams = host.declaredOr(node, node.typeParameters())
+    host.setDeclared(node, interfaceTypeParams)
+    host.setOwnTypeParameters(definition, interfaceTypeParams)
+    constructTypeHierarchy(run, definition, new HashSet[TypedAST.ClassType]())
+    checkCycle(run, node, definition)
+    host.withTypeParams(interfaceTypeParams, true, () -> {
+      foreach m in CollectionConverters::asJava(node.methods()) { processInterfaceMethod(run, m) }
+    })
+  }
+
+  // ----- records -----
+
+  static def isJsonClause(run: OutlineRun, sc: AST.ShapeClause): Boolean {
+    val source: Object = sc.source()
+    return source is AST.FormatSource && run.host.isJsonFormat((source as AST.FormatSource).format())
+  }
+
+  static def isRegexClause(sc: AST.ShapeClause): Boolean {
+    val source: Object = sc.source()
+    return source is AST.RegexSource
+  }
+
+  static def isYamlClause(sc: AST.ShapeClause): Boolean {
+    val source: Object = sc.source()
+    return source is AST.FormatSource && (source as AST.FormatSource).format().equalsIgnoreCase("yaml")
+  }
+
+  static def isConfigClause(sc: AST.ShapeClause): Boolean {
+    val source: Object = sc.source()
+    return source is AST.FormatSource && (source as AST.FormatSource).format().equalsIgnoreCase("config")
+  }
+
+  /** How a shape clause reads in source, for diagnostics: `shape doc = json`, `shape s = re"..."`. */
+  static def shapeClauseSyntax(sc: AST.ShapeClause): String {
+    val source: Object = sc.source()
+    if source is AST.FormatSource { return "shape " + sc.name() + " = " + (source as AST.FormatSource).format() }
+    return "shape " + sc.name() + " = re\"...\""
+  }
+
+  /**
+   * A record a json shape can nest: it declares a json shape of its own (and so gets the
+   * hidden `onion$$jsonShape()`), and has no type parameters. A record of this run is judged
+   * by its declaration; a class from the classpath by the hidden method itself.
+   */
+  static def isJsonRecord(run: OutlineRun, ct: TypedAST.ClassType): Boolean {
+    val host = run.host
+    if ct is TypedAST.ClassDefinition {
+      val ast: Object = host.astOf(ct as TypedAST.ClassDefinition)
+      if !(ast is AST.RecordDeclaration) { return false }
+      val rd = ast as AST.RecordDeclaration
+      return rd.typeParameters().isEmpty() && !rd.args().isEmpty() && host.hasJsonClause(rd)
+    }
+    foreach m in host.methodsOf(ct, host.hiddenShapeMethod()) {
+      if Modifier::isStatic(m.modifier()) && m.arguments().length == 0 { return true }
+    }
+    return false
+  }
+
+  /**
+   * A shape's pattern must compile (E0059) and have one capture group per component (E0060),
+   * the checks `from` gets through a regex select pattern; a format must be known (E0072).
+   * False when it reported a problem.
+   */
+  static def checkShapePattern(run: OutlineRun, clause: AST.ShapeClause, componentCount: Int): Boolean {
+    val host = run.host
+    val source: Object = clause.source()
+    if source is AST.RegexSource {
+      try {
+        val groups = java.util.regex.Pattern::compile((source as AST.RegexSource).pattern()).matcher("").groupCount()
+        if groups != componentCount {
+          host.report(host.REGEX_GROUP_MISMATCH(), clause, items2(JInteger::toString(groups), JInteger::toString(componentCount)))
+          return false
+        }
+        return true
+      } catch e: java.util.regex.PatternSyntaxException {
+        host.report(host.REGEX_PATTERN_INVALID(), clause, items1(e.getDescription() + " (at index " + e.getIndex() + ")"))
+        return false
+      }
+    }
+    val format = (source as AST.FormatSource).format()
+    if host.isSupportedShapeFormat(format) { return true }
+    host.report(host.SHAPE_FORMAT_UNKNOWN(), clause, items2(format, host.shapeFormatNames()))
+    return false
+  }
+
+  /** The type parameters' names, as a pattern no package part matches: `java.util.List[String]` -> `List[String]`. */
+  static def bare(text: String): String = text.replaceAll("\\b(?:[a-z_][A-Za-z0-9_]*\\.)+", "").replace(" ", "")
+
+  /** A component's type as an E0061 message shows it: as written when an alias hides in it (#2530, #3159). */
+  static def shownComponentType(run: OutlineRun, arg: AST.Argument, argType: TypedAST.Type): String {
+    val host = run.host
+    val resolvedName = host.displayName(argType)
+    val desc: Object = arg.typeRef().desc()
+    if desc is AST.ReferenceType {
+      val written = (desc as AST.ReferenceType).name()
+      if written != resolvedName && !resolvedName.endsWith("." + written) { return written + " (= " + resolvedName + ")" }
+      return resolvedName
+    }
+    if desc is AST.NullableType || desc is AST.ParameterizedType {
+      val written = host.writtenForm(arg.typeRef().desc())
+      if bare(written) == bare(resolvedName) { return resolvedName }
+      return written + " (= " + resolvedName + ")"
+    }
+    return resolvedName
+  }
+
+  /**
+   * The first shape clause that cannot read component `i`; null when every one can. Every
+   * format reads the scalars `from` does, and a `T?` of one except json, which reads lists,
+   * nested json records and absent keys instead, and only what Rewriting classified the same
+   * way from the written type (#2507, #2517). A component written as an alias of `String`
+   * that this file reads as another class cannot be read at all (#2530).
+   */
+  static def unreadableBy(run: OutlineRun, node: AST.RecordDeclaration, i: Int, arg: AST.Argument, argType: TypedAST.Type): AST.ShapeClause? {
+    val host = run.host
+    val resolved: Object = host.jsonTagOfType(argType, (ct: TypedAST.ClassType) -> isJsonRecord(run, ct))
+    val synthesized = host.synthesisArgType(node, i, arg)
+    val writtenDesc = host.writtenForm(arg.typeRef().desc())
+    var aliasStringShadowed = false
+    if host.displayName(argType).contains("java.lang.String") && !writtenDesc.contains("String") && !writtenDesc.contains("java.lang") {
+      val plain: Object = host.plainString(arg.typeRef())
+      aliasStringShadowed = plain != null && host.displayName(plain as TypedAST.Type) != "java.lang.String"
+    }
+    val jsonReadable = !aliasStringShadowed && resolved != null && java.util.Objects::equals(resolved, host.jsonTagOfAst(synthesized))
+    val shapes = CollectionConverters::asJava(node.shapes())
+    var anyJson = false
+    foreach sc in shapes { if isJsonClause(run, sc) { anyJson = true } }
+    if host.isDerivable(argType) && (jsonReadable || !anyJson) { return null }
+    // A nullable scalar is readable by a regex shape (an unmatched optional group is null),
+    // and by a yaml or config shape (a missing key reads as null) (#1967, #1969).
+    val scalarReadable = host.isDerivableOrNullable(argType)
+    foreach sc in shapes {
+      val readable = (jsonReadable && isJsonClause(run, sc)) || (scalarReadable && isRegexClause(sc)) ||
+        (scalarReadable && isYamlClause(sc)) || (scalarReadable && isConfigClause(sc))
+      if !readable { return sc }
+    }
+    return null
+  }
+
+  /** Whether `m` stands in for the generated equals/hashCode/toString/copy (#2717, #2743, #2746, #2754). */
+  static def replacesGenerated(run: OutlineRun, m: AST.MethodDeclaration, publicInstanceMethods: HashSet[AST.MethodDeclaration]): Boolean {
+    val name = m.name()
+    if name == "equals" {
+      if m.args().size() != 1 || !publicInstanceMethods.contains(m) { return false }
+      val descriptors: Object = run.host.erasedParameterDescriptors(m)
+      return descriptors != null && (descriptors as String[]).length == 1 && (descriptors as String[])[0] == "Ljava/lang/Object;"
+    }
+    if name == "hashCode" || name == "toString" { return m.args().isEmpty() && publicInstanceMethods.contains(m) }
+    return true
+  }
+
+  /** Whether a declared supertype supplies a default method of that name and arity. */
+  static def hasDefaultInterfaceMethod(run: OutlineRun, interfaces: List[TypedAST.ClassType], name: String, arity: Int): Boolean {
+    foreach iface in interfaces {
+      foreach m in run.host.methodsOf(iface, name) {
+        if !Modifier::isAbstract(m.modifier()) && m.arguments().length == arity { return true }
+      }
+    }
+    return false
+  }
+
+  /**
+   * A generated object method's modifier. With a default of the same name in a declared
+   * interface, the class forwards to it: Object's own method would otherwise win over the
+   * interface default (an ADT case-enum's shared `toString`).
+   */
+  static def objectMethodModifier(run: OutlineRun, interfaces: List[TypedAST.ClassType], name: String, arity: Int): Int =
+    Modifier::PUBLIC | (if hasDefaultInterfaceMethod(run, interfaces, name, arity) { Modifier::SYNTHETIC_INTERFACE_FORWARD } else { Modifier::SYNTHETIC_RECORD })
+
+  static def processRecordComponents(run: OutlineRun, node: AST.RecordDeclaration, interfaces: List[TypedAST.ClassType], argTypes: TypedAST.Type[]): void {
+    val host = run.host
+    val definition = host.currentDefinition()
+    val args = CollectionConverters::asJava(node.args())
+    val count = if args.size < argTypes.length { args.size } else { argTypes.length }
+    val names = new String[count]
+    val types = new TypedAST.Type[count]
+    for var i: Int = 0; i < count; i++ {
+      names[i] = args[i].name()
+      types[i] = argTypes[i]
+    }
+    host.setRecordComponents(definition, names, types)
+    // Private final fields, then public accessors, then the constructor.
+    for var i: Int = 0; i < count; i++ {
+      definition.add(host.newField(node.location(), Modifier::PRIVATE | Modifier::FINAL, definition, names[i], types[i]))
+    }
+    for var i: Int = 0; i < count; i++ {
+      definition.add(host.newMethod(node.location(), Modifier::PUBLIC, definition, names[i], new TypedAST.Type[0], types[i]))
+    }
+    val ctor = host.newConstructor(node.location(), Modifier::PUBLIC, definition, argTypes, null, null)
+    // Argument names for named arguments; component defaults are typed by the body pass (#2829).
+    host.nameArguments(ctor, node.args(), argTypes)
+    definition.add(ctor)
+
+    // A method under no section or under `private:` is private, and with `static` a class
+    // method: neither stands in for the public instance equals/hashCode/toString that `==`
+    // and string conversion call (#2746, #2754).
+    val userMethods = new ArrayList[AST.MethodDeclaration]()
+    val publicInstanceMethods = new HashSet[AST.MethodDeclaration]()
+    foreach section in CollectionConverters::asJava(node.sections()) {
+      foreach member: Object in CollectionConverters::asJava(section.members()) {
+        if member is AST.MethodDeclaration {
+          val m = member as AST.MethodDeclaration
+          userMethods.add(m)
+          val modifiers = m.modifiers() | section.modifiers()
+          if (modifiers & (Modifier::PUBLIC | Modifier::PROTECTED)) != 0 && (modifiers & Modifier::STATIC) == 0 { publicInstanceMethods.add(m) }
+        }
+      }
+    }
+    // Only a method with the generated method's erased signature replaces it (#2717); any
+    // method named `copy` replaces the generated `copy` (#2743).
+    val userDefined = new HashSet[String]()
+    foreach m in userMethods {
+      if replacesGenerated(run, m, publicInstanceMethods) { userDefined.add(m.name()) }
+    }
+    if !userDefined.contains("equals") {
+      val objectArgs = new TypedAST.Type[1]
+      objectArgs[0] = asType(host.rootClass())
+      definition.add(host.newMethod(node.location(), objectMethodModifier(run, interfaces, "equals", 1), definition, "equals", objectArgs, TypedAST.BasicType::BOOLEAN()))
+    }
+    if !userDefined.contains("hashCode") {
+      definition.add(host.newMethod(node.location(), objectMethodModifier(run, interfaces, "hashCode", 0), definition, "hashCode", new TypedAST.Type[0], TypedAST.BasicType::INT()))
+    }
+    val stringType = host.stringType()
+    if !userDefined.contains("toString") {
+      definition.add(host.newMethod(node.location(), objectMethodModifier(run, interfaces, "toString", 0), definition, "toString", new TypedAST.Type[0], asType(stringType)))
+    }
+    if !userDefined.contains("copy") {
+      // A generic record's copy returns the record at its own type arguments (#3101).
+      definition.add(host.newMethod(node.location(), Modifier::PUBLIC | Modifier::SYNTHETIC_RECORD, definition, "copy", argTypes, asType(definition.selfType())))
+    }
+    processRecordClauses(run, node, argTypes)
+  }
+
+  /**
+   * What `from re"..."`, `derive!` and `shape` clauses synthesize, once every component type
+   * is checked (E0061, E0062, E0059, E0060). A rejected record still gets the methods'
+   * signatures, so its call sites resolve; their bodies are never typed. law/example
+   * methods register whatever the components are.
+   */
+  static def processRecordClauses(run: OutlineRun, node: AST.RecordDeclaration, argTypes: TypedAST.Type[]): void {
+    val host = run.host
+    val definition = host.currentDefinition()
+    val args = CollectionConverters::asJava(node.args())
+    val shapes = CollectionConverters::asJava(node.shapes())
+    val hasFrom = node.fromPattern().isDefined()
+    var hasData = false
+    foreach marker in CollectionConverters::asJava(node.derives()) { if host.isSupportedDerive(marker) { hasData = true } }
+    val hasShapes = !shapes.isEmpty()
+    val dollars = "$" + "$"
+    val checkMethods = new ArrayList[AST.MethodDeclaration]()
+    val derivedMethods = new ArrayList[AST.MethodDeclaration]()
+    foreach m in CollectionConverters::asJava(node.synthesizedMethods()) {
+      if m.name().startsWith("onion" + dollars + "law" + dollars) || m.name().startsWith("onion" + dollars + "example" + dollars) {
+        checkMethods.add(m)
+      } else {
+        derivedMethods.add(m)
+      }
+    }
+    foreach m in checkMethods { processMethod(run, m, false) }
+    val count = if args.size < argTypes.length { args.size } else { argTypes.length }
+    if (hasFrom || hasData || hasShapes) && !args.isEmpty() {
+      var unsupportedFrom = 0
+      if hasFrom {
+        for var i: Int = 0; i < count; i++ {
+          if !host.isDerivableOrNullable(argTypes[i]) {
+            unsupportedFrom = unsupportedFrom + 1
+            host.report(host.RECORD_FROM_COMPONENT_UNSUPPORTED(), args[i], items4(args[i].name(), host.displayName(argTypes[i]), host.scalarNames(), "from re\"...\""))
+          }
+        }
+      }
+      var unsupportedData = 0
+      if hasData {
+        for var i: Int = 0; i < count; i++ {
+          if !host.isDerivableOrNullable(argTypes[i]) {
+            unsupportedData = unsupportedData + 1
+            val items = new Object[3]
+            items[0] = args[i].name()
+            items[1] = host.displayName(argTypes[i])
+            items[2] = host.scalarNames()
+            host.report(host.RECORD_DERIVE_COMPONENT_UNSUPPORTED(), args[i], items)
+          }
+        }
+      }
+      val unreadableArgs = new ArrayList[Integer]()
+      val unreadableClauses = new ArrayList[AST.ShapeClause]()
+      if hasShapes {
+        for var i: Int = 0; i < count; i++ {
+          val clause: Object = unreadableBy(run, node, i, args[i], argTypes[i])
+          if clause != null {
+            unreadableArgs.add(i)
+            unreadableClauses.add(clause as AST.ShapeClause)
+          }
+        }
+      }
+      // Name the clause the user wrote, not `from`: a `shape doc = json` record has no `from`.
+      if hasShapes && unsupportedFrom == 0 {
+        for var k: Int = 0; k < unreadableArgs.size; k++ {
+          val i: Int = unreadableArgs[k]
+          val sc = unreadableClauses[k]
+          val supported = if isJsonClause(run, sc) { host.jsonSupportedDescription() } else { host.scalarNames() }
+          host.report(host.RECORD_FROM_COMPONENT_UNSUPPORTED(), args[i],
+            items4(args[i].name(), shownComponentType(run, args[i], argTypes[i]), supported, shapeClauseSyntax(sc)))
+        }
+      }
+      var badShapes = 0
+      if hasShapes {
+        foreach sc in shapes {
+          if !checkShapePattern(run, sc, args.size) { badShapes = badShapes + 1 }
+        }
+      }
+      // A generated method with no arguments named like a component sits beside its accessor,
+      // and no call could tell them apart (#2531): reported before any body is typed.
+      val componentTypes = new HashMap[String, TypedAST.Type]()
+      for var i: Int = 0; i < count; i++ { componentTypes.put(args[i].name(), argTypes[i]) }
+      val clashingNames = new LinkedHashSet[String]()
+      foreach m in derivedMethods {
+        if m.args().isEmpty() && componentTypes.containsKey(m.name()) && !clashingNames.contains(m.name()) {
+          clashingNames.add(m.name())
+          host.report(host.DUPLICATE_GENERATED_METHOD(), m, items4(definition, m.name(), new TypedAST.Type[0],
+            host.generatedClashesComponent(componentTypes.get(m.name()) as TypedAST.Type)))
+        }
+      }
+      if unsupportedFrom == 0 && unsupportedData == 0 && unreadableArgs.isEmpty() && badShapes == 0 && clashingNames.isEmpty() {
+        foreach m in derivedMethods { processMethod(run, m, false) }
+      } else {
+        // Each path here reported an error, so compilation stops before codegen; the
+        // signatures still let `R::doc()`, `R::parse(s)` resolve instead of an E0005 per use.
+        host.setClashedGeneratedMethodNames(definition, clashingNames)
+        val synthesized = new HashSet[String]()
+        foreach m in derivedMethods {
+          synthesized.add(m.name())
+          if !(m.args().isEmpty() && clashingNames.contains(m.name())) { processMethod(run, m, true) }
+        }
+        // Rewriting synthesizes no accessor for a shape it cannot classify or whose format
+        // is unknown: those get the accessor's signature too.
+        foreach sc in shapes {
+          if !synthesized.contains(sc.name()) && !clashingNames.contains(sc.name()) {
+            processMethod(run, host.shapeAccessorSignature(node, sc), true)
+          }
+        }
+      }
+    }
+    foreach marker in CollectionConverters::asJava(node.derives()) {
+      if !host.isSupportedDerive(marker) {
+        host.report(host.RECORD_DERIVE_UNKNOWN_MARKER(), node, items2(marker, host.deriveNames()))
+      }
+    }
+  }
+
+  static def processRecord(run: OutlineRun, node: AST.RecordDeclaration): void {
+    val host = run.host
+    val kernel: Object = host.kernelOf(node)
+    if !(kernel is TypedAST.ClassDefinition) { return }
+    val definition = kernel as TypedAST.ClassDefinition
+    host.enter(definition)
+    val recordTypeParams = host.declaredOr(node, node.typeParameters())
+    host.setDeclared(node, recordTypeParams)
+    host.setOwnTypeParameters(definition, recordTypeParams)
+    // A record extends Object and may implement interfaces, resolved with its type
+    // parameters in scope (`record Foo[T](v: T) conforms Bar[T]`). It is a subtype of each
+    // sealed one, through the raw class of a generic one (#311).
+    definition.setSuperClass(host.rootClass())
+    val interfaces = new ArrayList[TypedAST.ClassType]()
+    host.withTypeParams(recordTypeParams, true, () -> {
+      foreach typeSpec in CollectionConverters::asJava(node.superInterfaces()) {
+        val superType: Object = validateSuperType(run, typeSpec, true, host.currentMapper())
+        if superType != null {
+          interfaces.add(superType as TypedAST.ClassType)
+          val owner: Object = sealedOwnerOf(superType as TypedAST.ClassType)
+          if owner != null { (owner as TypedAST.ClassDefinition).addSealedSubtype(host.currentDefinition()) }
+        }
+      }
+    })
+    definition.setInterfaces(classTypes(interfaces))
+    definition.setResolutionComplete(true)
+    host.withTypeParams(recordTypeParams, true, () -> {
+      val argTypes: Object = host.typesOf(node.args())
+      if argTypes != null { processRecordComponents(run, node, interfaces, argTypes as TypedAST.Type[]) }
+      // The record body's own members, beside the generated accessors.
+      foreach section in CollectionConverters::asJava(node.sections()) { processSection(run, section) }
+    })
+  }
+
+  // ----- enums, extensions, top-level members -----
+
+  static def processEnum(run: OutlineRun, node: AST.EnumDeclaration): void {
+    val host = run.host
+    val kernel: Object = host.kernelOf(node)
+    if !(kernel is TypedAST.ClassDefinition) { return }
+    val definition = kernel as TypedAST.ClassDefinition
+    host.enter(definition)
+    // An enum extends java.lang.Enum.
+    definition.setSuperClass(host.enumType())
+    definition.setInterfaces(new TypedAST.ClassType[0])
+    definition.setResolutionComplete(true)
+    val typed: Object = host.typesOf(node.params())
+    val paramTypes = if typed != null { typed as TypedAST.Type[] } else { new TypedAST.Type[0] }
+    val selfType = asType(definition)
+    foreach constant in CollectionConverters::asJava(node.constants()) {
+      definition.add(host.newField(constant.location(), Modifier::PUBLIC | Modifier::STATIC | Modifier::FINAL, definition, constant.name(), selfType))
+    }
+    // Parameters become private final fields with public accessors.
+    val params = CollectionConverters::asJava(node.params())
+    val count = if params.size < paramTypes.length { params.size } else { paramTypes.length }
+    for var i: Int = 0; i < count; i++ {
+      definition.add(host.newField(node.location(), Modifier::PRIVATE | Modifier::FINAL, definition, params[i].name(), paramTypes[i]))
+      definition.add(host.newMethod(node.location(), Modifier::PUBLIC, definition, params[i].name(), new TypedAST.Type[0], paramTypes[i]))
+    }
+    definition.add(host.newMethod(node.location(), Modifier::PUBLIC | Modifier::STATIC, definition, "values", new TypedAST.Type[0], host.arrayOf(selfType)))
+    val stringType = asType(host.stringType())
+    val stringArgs = new TypedAST.Type[1]
+    stringArgs[0] = stringType
+    definition.add(host.newMethod(node.location(), Modifier::PUBLIC | Modifier::STATIC, definition, "valueOf", stringArgs, selfType))
+    // A private constructor (name, ordinal, params...) that calls Enum's (name, ordinal)
+    // and stores each parameter into its field.
+    val ctorArgs = new TypedAST.Type[2 + paramTypes.length]
+    ctorArgs[0] = stringType
+    ctorArgs[1] = TypedAST.BasicType::INT()
+    for var i: Int = 0; i < paramTypes.length; i++ { ctorArgs[i + 2] = paramTypes[i] }
+    val superArgs = new TypedAST.Type[2]
+    superArgs[0] = stringType
+    superArgs[1] = TypedAST.BasicType::INT()
+    val superTerms = new TypedAST.Term[2]
+    superTerms[0] = new TypedAST.RefLocal(host.binding(0, stringType))
+    superTerms[1] = new TypedAST.RefLocal(host.binding(1, TypedAST.BasicType::INT()))
+    val superInit = host.newSuper(definition.superClass(), superArgs, superTerms)
+    val stores = new TypedAST.ActionStatement[count]
+    for var i: Int = 0; i < count; i++ {
+      val field = definition.field(params[i].name())
+      val paramRef = new TypedAST.RefLocal(host.binding(i + 2, paramTypes[i]))
+      stores[i] = new TypedAST.ExpressionActionStatement(new TypedAST.SetField(new TypedAST.This(definition), field, paramRef))
+    }
+    if stores.length == 0 {
+      definition.add(host.newConstructor(node.location(), Modifier::PRIVATE, definition, ctorArgs, null, superInit))
+    } else {
+      definition.add(host.newConstructor(node.location(), Modifier::PRIVATE, definition, ctorArgs, host.block(stores), superInit))
+    }
+    // The members after the constant list.
+    foreach section in CollectionConverters::asJava(node.sections()) { processSection(run, section) }
+  }
+
+  static def processExtensionMethod(run: OutlineRun, node: AST.MethodDeclaration, receiverType: TypedAST.Type, receiverName: String, blockTypeParams: Object): void {
+    val host = run.host
+    val methodTypeParams = host.concat(blockTypeParams, host.createTypeParams(node.typeParameters()))
+    host.setDeclared(node, methodTypeParams)
+    host.withTypeParams(methodTypeParams, false, () -> {
+      val args: Object = host.typesOf(node.args())
+      val returnType: Object = returnTypeOf(run, node, "extension " + receiverName + "." + node.name())
+      if args != null && returnType != null {
+        // Public and static in the container class.
+        val modifier = Modifier::PUBLIC | Modifier::STATIC
+        val throwsTypes = host.throwsTypes(node.throwsTypes())
+        val hasVararg = lastIsVararg(node.args())
+        val types = args as TypedAST.Type[]
+        val extensionMethod = host.newExtensionMethod(node.location(), modifier, receiverType, host.currentDefinition(), node.name(),
+          types, returnType as TypedAST.Type, host.typeParameters(methodTypeParams))
+        host.put(node, extensionMethod)
+        host.registerExtensionMethod(receiverName, extensionMethod)
+        // The static method takes the receiver as its first parameter.
+        val staticArgs = new TypedAST.Type[types.length + 1]
+        staticArgs[0] = receiverType
+        for var i: Int = 0; i < types.length; i++ { staticArgs[i + 1] = types[i] }
+        host.currentDefinition().add(host.newMethod(node.location(), modifier, host.currentDefinition(), node.name(), staticArgs,
+          returnType as TypedAST.Type, host.typeParameters(methodTypeParams), throwsTypes, hasVararg, host.noAnnotations()))
+      }
+    })
+  }
+
+  static def processExtension(run: OutlineRun, node: AST.ExtensionDeclaration): void {
+    val host = run.host
+    val kernel: Object = host.kernelOf(node)
+    if !(kernel is TypedAST.ClassDefinition) { return }
+    val definition = kernel as TypedAST.ClassDefinition
+    host.enter(definition)
+    // The block's type parameters (`extension[K, V] Map[K, V]`) are in scope for the receiver
+    // and every method; each method carries them in front of its own. The receiver resolves
+    // leniently: an extension of a generic type applies to every instantiation.
+    val blockTypeParams = host.declaredOrUpdate(node, node.typeParameters())
+    host.withTypeParams(blockTypeParams, false, () -> {
+      val receiver: Object = host.receiverType(node)
+      if receiver != null {
+        val receiverType = receiver as TypedAST.Type
+        val receiverName = host.receiverName(receiverType)
+        // One type spelled two ways (`List`, `java.util.List`) is one receiver (#2294).
+        if !host.claimExtensionReceiver(receiverType.toString(), definition) {
+          host.report(host.DUPLICATE_EXTENSION_BLOCK(), node, items1(host.writtenForm(node.receiverType().desc())))
+        } else {
+          foreach m in CollectionConverters::asJava(node.methods()) { processExtensionMethod(run, m, receiverType, receiverName, blockTypeParams) }
+        }
+        definition.addDefaultConstructor()
+      }
+    })
+  }
+
+  static def processGlobalVariable(run: OutlineRun, node: AST.GlobalVariableDeclaration): void {
+    val host = run.host
+    val typeRef: Object = host.mapFrom(node.typeRef())
+    if typeRef == null { return }
+    // Not final on the JVM: the initializer runs in `start`, and only <clinit> may write a
+    // static final field. The type checker still keeps a `val` immutable.
+    val withPublic = node.modifiers() | Modifier::PUBLIC
+    val modifier = withPublic - (withPublic & Modifier::FINAL)
+    val top: Object = host.topClass()
+    // A top class that is not a source class (a classpath collision) gets nothing.
+    if top is TypedAST.ClassDefinition {
+      val container = top as TypedAST.ClassDefinition
+      val field = host.newField(node.location(), modifier, container, node.name(), typeRef as TypedAST.Type)
+      if (node.modifiers() & Modifier::FINAL) != 0 { host.setReadOnly(field) }
+      host.put(node, field)
+      container.add(field)
+    }
+  }
+
+  static def processFunction(run: OutlineRun, node: AST.FunctionDeclaration): void {
+    val host = run.host
+    val functionTypeParams = host.createTypeParams(node.typeParameters())
+    host.setDeclared(node, functionTypeParams)
+    host.withTypeParams(functionTypeParams, true, () -> {
+      val args: Object = host.typesOf(node.args())
+      val written: Object = node.returnType()
+      var returnType: TypedAST.Type? = null
+      if written == null {
+        // A `tool`'s return type is optional and defaults to void; any other function needs one.
+        if host.isTool(node) {
+          returnType = TypedAST.BasicType::VOID()
+        } else {
+          host.report(host.RETURN_TYPE_REQUIRED(), node, items1(node.name()))
+        }
+      } else {
+        returnType = host.mapFrom(written as AST.TypeNode)
+      }
+      if args != null && returnType != null {
+        val top: Object = host.topClass()
+        if top is TypedAST.ClassDefinition {
+          val container = top as TypedAST.ClassDefinition
+          // Final: a top-level function is never overridden, so tail calls become loops.
+          val modifier = node.modifiers() | Modifier::PUBLIC | Modifier::FINAL | Modifier::STATIC
+          val throwsTypes = host.throwsTypes(node.throwsTypes())
+          val hasVararg = lastIsVararg(node.args())
+          val annotations = host.annotationNames(node.annotations())
+          val method = host.newMethod(node.location(), modifier, container, node.name(), args as TypedAST.Type[],
+            returnType as TypedAST.Type, host.typeParameters(functionTypeParams), throwsTypes, hasVararg, annotations)
+          host.put(node, method)
+          container.add(method)
+        }
+      }
+    })
+  }
+
+  static def processTypeAlias(run: OutlineRun, node: AST.TypeAliasDeclaration): void {
+    val host = run.host
+    val entry: Object = host.typeAlias(host.fqcn(node.name()))
+    if entry == null { return }
+    val aliasTypeParams = host.createTypeParams(node.typeParameters())
+    host.setAliasTypeParams(entry as TypeAliasEntry, aliasTypeParams)
+    host.withTypeParams(aliasTypeParams, true, () -> { host.checkAliasTarget(node, entry as TypeAliasEntry) })
+  }
+
+public:
+  def this { }
+
+  def registerTypeParameterPlaceholders(host: OutlinePassHost): void {
+    host.useTopClassMapper()
+    // Phase A: as many type parameters as declared, bounded by Object, for every generic type
+    // before any bound resolves, so `class C[T extends C[T]]` can name `C[T]`.
+    foreach toplevel: Object in host.toplevels() {
+      var params: scala.collection.immutable.List[AST.TypeParameter]? = null
+      if toplevel is AST.ClassDeclaration { params = (toplevel as AST.ClassDeclaration).typeParameters() }
+      else if toplevel is AST.InterfaceDeclaration { params = (toplevel as AST.InterfaceDeclaration).typeParameters() }
+      else if toplevel is AST.RecordDeclaration { params = (toplevel as AST.RecordDeclaration).typeParameters() }
+      if params != null && !(params as scala.collection.immutable.List[AST.TypeParameter]).isEmpty() {
+        val kernel: Object = host.kernelOf(toplevel as AST.Node)
+        if kernel is TypedAST.ClassDefinition {
+          host.setPlaceholderTypeParameters(kernel as TypedAST.ClassDefinition, params as scala.collection.immutable.List[AST.TypeParameter])
+        }
+      }
+    }
+  }
+
+  def registerTypeParameters(host: OutlinePassHost): void {
+    // Every declared type's type parameters before any hierarchy resolves, so
+    // `class A extends B[String]` works when B is declared later, or in a later file (#2853).
+    foreach toplevel: Object in host.toplevels() {
+      var params: scala.collection.immutable.List[AST.TypeParameter]? = null
+      if toplevel is AST.ClassDeclaration { params = (toplevel as AST.ClassDeclaration).typeParameters() }
+      else if toplevel is AST.InterfaceDeclaration { params = (toplevel as AST.InterfaceDeclaration).typeParameters() }
+      else if toplevel is AST.RecordDeclaration { params = (toplevel as AST.RecordDeclaration).typeParameters() }
+      if params != null {
+        val kernel: Object = host.kernelOf(toplevel as AST.Node)
+        if kernel is TypedAST.ClassDefinition {
+          val definition = kernel as TypedAST.ClassDefinition
+          host.useMapperOf(nameOf(definition))
+          val tps = host.createTypeParams(params as scala.collection.immutable.List[AST.TypeParameter])
+          host.setDeclared(toplevel as AST.Node, tps)
+          host.setOwnTypeParameters(definition, tps)
+        }
+      }
+    }
+  }
+
+  def run(host: OutlinePassHost): void {
+    val run = new OutlineRun(host)
+    host.useTopClassMapper()
+    foreach toplevel: Object in host.toplevels() {
+      if toplevel is AST.ClassDeclaration { processClass(run, toplevel as AST.ClassDeclaration) }
+      else if toplevel is AST.InterfaceDeclaration { processInterface(run, toplevel as AST.InterfaceDeclaration) }
+      else if toplevel is AST.RecordDeclaration { processRecord(run, toplevel as AST.RecordDeclaration) }
+      else if toplevel is AST.EnumDeclaration { processEnum(run, toplevel as AST.EnumDeclaration) }
+      else {
+        // A top-level declaration resolves names as the unit does, not as the type declared
+        // just before it, whose resolver also sees the types nested in it.
+        if toplevel is AST.ExtensionDeclaration {
+          host.useTopClassMapper()
+          processExtension(run, toplevel as AST.ExtensionDeclaration)
+        } else if toplevel is AST.GlobalVariableDeclaration {
+          host.useTopClassMapper()
+          processGlobalVariable(run, toplevel as AST.GlobalVariableDeclaration)
+        } else if toplevel is AST.FunctionDeclaration {
+          host.useTopClassMapper()
+          processFunction(run, toplevel as AST.FunctionDeclaration)
+        } else if toplevel is AST.TypeAliasDeclaration {
+          host.useTopClassMapper()
+          processTypeAlias(run, toplevel as AST.TypeAliasDeclaration)
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,98 @@
+import {
+  java.io.PrintStream
+  java.nio.file.Files
+  java.util.UUID
+  onion.tools.project.*
+  regression.Invocation
+  regression.RepositorySuite
+}
+
+class ProjectDependencyIntegrationSpec extends RepositorySuite {
+  def runProject(p: ProjectPaths): Invocation =
+    capture((out: PrintStream, err: PrintStream) -> new ProjectCommands().run(p.root(), false, new String[0], out, err))
+
+  def checkRun(p: ProjectPaths): void {
+    val result = runProject(p)
+    assert(result.exitCode() == 0, result.stderr())
+  }
+
+  def initial(): ProjectPaths {
+    val p = fixture(publish(), greeter, "IO::println(\"hi\")\n")
+    checkRun(p)
+    return p
+  }
+
+public:
+  def this {
+    test("compiles and runs against a dependency that calls a transitive dependency") {
+      val key = "onion.project.dependency." + UUID::randomUUID()
+      val p = fixture(publish(), greeter, """import { com.example.oniontest.* }
+System::setProperty("#{key}", Greeter::greet())
+""")
+      try {
+        checkRun(p)
+        assertEquals(System::getProperty(key), greeting)
+      } finally { System::clearProperty(key) }
+    }
+
+    test("the build fingerprint sees both resolved coordinates") {
+      val p = fixture(publish(), greeter, "IO::println(\"unused\")\n")
+      val m = ProjectManifest::load(p.manifest())
+      val result = new OnionProjectRunning().resolve(m.dependencies(), m.repositories(), null, [])
+      assert(result.coordinates().contains(greeter.render()))
+      assert(result.coordinates().contains(group + ":core:1.0.0"))
+      assertEquals(result.classpath().size(), 2)
+    }
+
+    test("a resolution failure names the missing coordinate") {
+      val repo = publish()
+      val message = failureMessage { resolve(repo, [new Dependency(group, "absent", "9.9.9")]) }
+      assert(message.startsWith("Could not resolve dependencies:"), message)
+      assert(message.contains("absent"), message)
+    }
+
+    test("no dependencies yield an empty classpath") {
+      assertEquals(new OnionProjectRunning().resolve([], [], null, []), ResolvedDependencies::empty())
+    }
+
+    test("the lock pins the transitive dependency") {
+      val lock = Files::readString(DependencyLock::path(initial()))
+      assert(lock.contains(group + ":core:1.0.0"))
+      assert(lock.contains("[[artifact]]"))
+    }
+
+    test("a second build honours the existing lock") {
+      val p = initial()
+      val path = DependencyLock::path(p)
+      val first = Files::readString(path)
+      write(p.root(), "src/main.on", "IO::println(\"hi2\")\n")
+      checkRun(p)
+      assertEquals(Files::readString(path), first)
+    }
+
+    test("a mismatched artifact digest stops the build") {
+      val p = initial()
+      val path = DependencyLock::path(p)
+      val original = Files::readString(path)
+      val altered = original.replaceAll("sha256 = \"[0-9a-f]{64}\"", "sha256 = \"" + "0".repeat(64) + "\"")
+      assertNotEquals(original, altered)
+      Files::writeString(path, altered)
+      write(p.root(), "src/main.on", "IO::println(\"hi3\")\n")
+      val result = runProject(p)
+      assert(result.exitCode() != 0)
+      assert(result.stderr().contains("onion.lock"), result.stderr())
+    }
+
+    test("a changed direct dependency invalidates the old lock") {
+      val p = initial()
+      val path = DependencyLock::path(p)
+      val stale = Files::readString(path).replace(greeter.render(), group + ":greeter:0.0.1")
+      Files::writeString(path, stale)
+      write(p.root(), "src/main.on", "IO::println(\"hi4\")\n")
+      checkRun(p)
+      assert(Files::readString(path).contains(greeter.render()))
+    }
+  }
+}
+
+new ProjectDependencyIntegrationSpec().run()

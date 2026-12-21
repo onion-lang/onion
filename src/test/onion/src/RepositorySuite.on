@@ -1,0 +1,110 @@
+module regression
+
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.jar.JarEntry
+  java.util.jar.JarOutputStream
+  onion.tools.project.Dependency
+  onion.tools.project.OnionProjectRunning
+  onion.tools.project.ProjectPaths
+  onion.tools.project.ResolvedDependencies
+  org.objectweb.asm.ClassWriter
+  org.objectweb.asm.Opcodes
+}
+
+/** A private Maven repository with a real transitive call and a managed version conflict. */
+class RepositorySuite extends ProjectSuite {
+  def bytecode(name: String, method: String, result: String): Byte[] {
+    val writer = new ClassWriter(ClassWriter::COMPUTE_MAXS)
+    writer.visit(Opcodes::V17, Opcodes::ACC_PUBLIC + Opcodes::ACC_FINAL + Opcodes::ACC_SUPER,
+      name, null, "java/lang/Object", null)
+    val signature = "()Ljava/lang/String;"
+    val code = writer.visitMethod(Opcodes::ACC_PUBLIC + Opcodes::ACC_STATIC, method, signature, null, null)
+    code.visitCode()
+    if method == "greet" {
+      code.visitMethodInsn(Opcodes::INVOKESTATIC, prefix + "/Core", "message", signature, false)
+    } else {
+      code.visitLdcInsn(result)
+    }
+    code.visitInsn(Opcodes::ARETURN)
+    code.visitMaxs(0, 0)
+    code.visitEnd()
+    writer.visitEnd()
+    return writer.toByteArray()
+  }
+
+  def dependency(name: String, version: String): String {
+    val revision = if version.isEmpty() { "" } else { "<version>" + version + "</version>" }
+    return "<dependency><groupId>" + group + "</groupId><artifactId>" + name + "</artifactId>" +
+      revision + "</dependency>"
+  }
+
+  def artifact(repo: Path, dep: Dependency, name: String, method: String, result: String, extra: String): void {
+    val dir = repo.resolve(prefix).resolve(dep.artifact()).resolve(dep.version())
+    Files::createDirectories(dir)
+    val base = dep.artifact() + "-" + dep.version()
+    val internalName = prefix + "/" + name
+    try (val jar = new JarOutputStream(Files::newOutputStream(dir.resolve(base + ".jar")))) {
+      jar.putNextEntry(new JarEntry(internalName + ".class"))
+      jar.write(bytecode(internalName, method, result))
+      jar.closeEntry()
+    }
+    Files::writeString(dir.resolve(base + ".pom"), """<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>#{group}</groupId>
+  <artifactId>#{dep.artifact()}</artifactId>
+  <version>#{dep.version()}</version>
+  <packaging>jar</packaging>
+  #{extra}
+</project>
+""")
+  }
+
+public:
+  val group: String = "com.example.oniontest"
+  val prefix: String = "com/example/oniontest"
+  val greeting: String = "greeting from core"
+  val greeter: Dependency = new Dependency(group, "greeter", "1.0.0")
+  val app: Dependency = new Dependency(group, "app", "1.0.0")
+  val mid: Dependency = new Dependency(group, "mid", "1.0.0")
+  val lib: Dependency = new Dependency(group, "lib", "1.0.0")
+  val newer: Dependency = new Dependency(group, "lib", "2.0.0")
+
+  def this {}
+
+  def publish(): Path {
+    val repo = Files::createTempDirectory(scratch(), "repo-")
+    artifact(repo, new Dependency(group, "core", "1.0.0"), "Core", "message", greeting, "")
+    artifact(repo, greeter, "Greeter", "greet", "", "<dependencies>" + dependency("core", "1.0.0") + "</dependencies>")
+    return repo
+  }
+
+  def managed(): Path {
+    val repo = Files::createTempDirectory(scratch(), "managed-")
+    foreach d in [lib, newer] { artifact(repo, d, "Lib", "version", d.version(), "") }
+    artifact(repo, mid, "Mid", "name", "mid", "<dependencies>" + dependency("lib", newer.version()) + "</dependencies>")
+    artifact(repo, app, "App", "name", "app",
+      "<dependencyManagement><dependencies>" + dependency("lib", lib.version()) + "</dependencies></dependencyManagement>" +
+      "<dependencies>" + dependency("mid", mid.version()) + dependency("lib", "") + "</dependencies>")
+    return repo
+  }
+
+  def stanzas(repo: Path, dep: Dependency): String = """[[repositories]]
+url = "#{repo.toUri()}"
+
+[dependencies]
+"#{dep.group()}:#{dep.artifact()}" = "#{dep.version()}"
+"""
+
+  def fixture(repo: Path, dep: Dependency, code: String): ProjectPaths {
+    val p = createProject()
+    Files::writeString(p.manifest(), Files::readString(p.manifest()) + "\n" + stanzas(repo, dep))
+    write(p.root(), "src/main.on", code)
+    return p
+  }
+
+  def resolve(repo: Path, roots: List[Dependency], forced: List[Dependency] = []): ResolvedDependencies =
+    new OnionProjectRunning().resolve(roots, [repo.toUri().toString()], null, forced)
+}

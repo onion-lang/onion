@@ -10,10 +10,12 @@ Scala copy.
 | One file parsed: the fast parser, its recovery pass, or JavaCC; a leading `#!` line dropped; every syntax error rendered with its hint | `OnionSourceParsing.on` | `Parsing` |
 | The parser's AST factory: operators, literals and declarations as nodes | `OnionAstFactory.on` | `DefaultASTBuilder` |
 
-Scala reaches each one by name. The file parser takes the error limit (`-maxErrorReport`)
-and is called by `Parsing` (also Onion, `Parsing.on`). The AST factory takes nothing, and
-implements the existing `ASTBuilder` interface; `DefaultASTBuilder` forwards to it, so a
-subclass can still override one factory method.
+`Parsing.on` calls the per-file parser with the error limit (`-maxErrorReport`).
+`ASTBuilder.on` defines the construction hooks. `DefaultASTBuilder` inherits
+the standard implementation from `OnionAstFactory`, so subclasses can override
+individual hooks. `parser/ASTBuilderAdapter.on` retains the convenience methods
+used by the alternative `JJOnionParserRefactored.jj` grammar. The build generates
+the JavaCC fallback from `JJOnionParser.jj`.
 
 Neither part needs a Scala host. They call the Scala and Java pieces directly:
 

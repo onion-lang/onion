@@ -273,6 +273,24 @@ def main(name: String, count: Int = 3, loud: Boolean = false): void { ... }
 // $ onion greet.on world --count 5 --loud
 ```
 
+## Package classes with onionjar
+
+Run `python build.py dist` and add the resulting distribution's `bin` directory to
+your PATH. The launcher in this checkout also finds `target/standalone/dist/onion.jar`.
+
+```sh
+onionjar --create --file app.jar --main-class app.Main -C classes .
+onionjar tf app.jar
+onionjar uf app.jar -C resources config.txt
+onionjar xf app.jar config.txt
+```
+
+The [Onion implementation](src/main/onion/onion/tools/OnionJar.on) handles ordinary
+archive creation, listing, updates and extraction. The standalone build packages
+itself with only the `java.base` module. For additional options such as module
+descriptors, multi-release validation, argument files and help, the command uses
+the installed JDK's `jar` tool provider. It does not require `jar` on PATH.
+
 ## Architecture
 
 Onion is self-hosting. Its compiler and command-line tools are written in Onion.

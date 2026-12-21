@@ -7,7 +7,6 @@ import shutil
 import subprocess
 import tempfile
 from urllib.request import urlopen
-from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "target" / "standalone"
@@ -92,12 +91,13 @@ def build(libs, work):
     # Manifest continuations start with a space. All dependency names are ASCII.
     wrapped = "\r\n ".join(paths[i:i+70] for i in range(0, len(paths), 70))
     manifest = f"Manifest-Version: 1.0\r\nMain-Class: {FRONTEND}\r\n{wrapped}\r\n\r\n"
-    with ZipFile(dist / "onion.jar", "w", ZIP_DEFLATED) as jar:
-        jar.writestr("META-INF/MANIFEST.MF", manifest.encode("ascii"))
-        for tree in (java, classes, resources):
-            for file in sorted(tree.rglob("*")):
-                if file.is_file():
-                    jar.write(file, file.relative_to(tree))
+    manifest_file = work / "launcher.mf"
+    manifest_file.write_text(manifest, encoding="ascii", newline="")
+    # Restrict the bootstrap JVM to java.base. The packaging operations
+    # must work even on a runtime without the JDK jar provider.
+    run("java", "--limit-modules", "java.base", "-cp", initial, "onion.tools.OnionJar",
+        "cfm", dist / "onion.jar", manifest_file, "-C", java, ".",
+        "-C", classes, ".", "-C", resources, ".")
     destination = OUT / "dist"
     if destination.exists():
         shutil.rmtree(destination)
@@ -116,10 +116,8 @@ def main():
         build(libs, work)
         dist = OUT / "dist"
         if args.task == "dist":
-            with ZipFile(OUT / "onion-dist.zip", "w", ZIP_DEFLATED) as archive:
-                for file in sorted(dist.rglob("*")):
-                    if file.is_file():
-                        archive.write(file, file.relative_to(dist))
+            run("java", "--limit-modules", "java.base", "-cp", dist / "onion.jar",
+                "onion.tools.OnionJar", "cfM", OUT / "onion-dist.zip", "-C", dist, ".")
         if args.task == "test-java":
             tests = Path("src/test/java")
             suite = sources(tests, "java")

@@ -1,0 +1,608 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.CapturedVariableScanner
+  onion.compiler.ClosureLocalBinding
+  onion.compiler.ContractMode
+  onion.compiler.ContractScope
+  onion.compiler.LocalContext
+  onion.compiler.Location
+  onion.compiler.Modifier
+  onion.compiler.OnionAstScans
+  onion.compiler.SemanticError
+  onion.compiler.SemanticErrorReporter
+  onion.compiler.TermWalk
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  onion.compiler.WarningCategory
+  onion.compiler.contracts.ContractText
+  onion.compiler.contracts.ExpressionText
+  onion.compiler.generics.Erasure
+  onion.compiler.toolbox.OnionBoxingRules
+  onion.compiler.toolbox.MessageBundle
+  onion.compiler.typing.session.TypingBodyContext
+  onion.compiler.typing.session.TypingUnitContext
+  java.util.ArrayList
+  java.util.Arrays
+  java.util.HashMap
+  java.util.HashSet
+  scala.collection.immutable.Set as Names
+  scala.collection.mutable.ArrayBuffer
+  scala.jdk.javaapi.CollectionConverters
+}
+
+record PreparedDefaults(arguments: TypedAST.MethodArgument[], used: java.util.Set[String])
+
+final class MethodBodyHost(
+  val typing: Typing,
+  val unitContext: TypingUnitContext,
+  val bodyContext: TypingBodyContext,
+  val pass: TypingBody,
+  val construction: NamedConstructorResolver
+) {
+  val defaults: HashMap[TypedAST.MethodDefinition, PreparedDefaults] = new HashMap[TypedAST.MethodDefinition, PreparedDefaults]()
+  val constructors: HashMap[TypedAST.ConstructorDefinition, PreparedDefaults] = new HashMap[TypedAST.ConstructorDefinition, PreparedDefaults]()
+  val scans: OnionAstScans = new OnionAstScans()
+
+  def namesOf(args: AST.Argument[]): ArrayList[String] {
+    val names = new ArrayList[String]()
+    foreach arg in args { names.add(arg.name()) }
+    return names
+  }
+  def namesSet(args: AST.Argument[]): Names[String] = ScalaInterop::set(new HashSet[String](namesOf(args)))
+  def typeOf(klass: TypedAST.ClassType): TypedAST.Type = CallParts::asType(klass)
+  def noString(): String {
+    val none: String? = null
+    return none as String
+  }
+  def terms(value: TypedAST.Term): TypedAST.Term[] {
+    val args = new TypedAST.Term[1]
+    args[0] = value
+    return args
+  }
+  def texts(clauses: AST.Expression[]): scala.collection.immutable.List[String] {
+    val strings = new ArrayList[String]()
+    foreach clause in clauses {
+      val text = ContractText::write(clause)
+      if text.isDefined() { strings.add(text.get()) }
+    }
+    return ScalaInterop::list(strings)
+  }
+  def assertsResult(clauses: AST.Expression[]): Boolean {
+    foreach clause in clauses {
+      if clause is AST.Id && (clause as AST.Id).name() == "result" { return true }
+    }
+    return false
+  }
+
+public:
+
+  // Constructor delegation and argument binding
+  def constructorOf(node: AST.ConstructorDeclaration): TypedAST.ConstructorDefinition {
+    val result: Object? = ScalaInterop::orNull(typing.lookupKernelNode(node))
+    if result is TypedAST.ConstructorDefinition { return result as TypedAST.ConstructorDefinition }
+    val none: TypedAST.ConstructorDefinition? = null
+    return none as TypedAST.ConstructorDefinition
+  }
+  def prepareConstructorContext(constructor: TypedAST.ConstructorDefinition, node: AST.ConstructorDeclaration): LocalContext =
+    pass.methodBodies().prepareConstructorContext(constructor, node.argsList().toArray(new AST.Argument[0]), node.block())
+  def finishConstructorBody(constructor: TypedAST.ConstructorDefinition, init: TypedAST.Super, node: AST.ConstructorDeclaration, context: LocalContext): void =
+    pass.methodBodies().finishConstructorBody(constructor, init, node.block(), context, if node.primary() { node.primaryAssignments() } else { 0 })
+  def reportConstructorOnly(context: LocalContext): void =
+    typing.reportUnusedVariables(context)
+  def superInitsOf(node: AST.ConstructorDeclaration): AST.Expression[] =
+    node.superInitsList().toArray(new AST.Expression[0])
+  def hasNamedSuperArguments(node: AST.ConstructorDeclaration): Boolean =
+    CallSupports::helpers().hasNamedArguments(node.superInitsList())
+  def typedSuperInits(node: AST.ConstructorDeclaration, context: LocalContext): TypedAST.Term[] =
+    context.withArgumentSlots(ScalaInterop::byName(() -> pass.typedTerms(superInitsOf(node), context)))
+  def resolveWithNamedArgs(node: AST.ConstructorDeclaration, targetClass: TypedAST.ClassType, context: LocalContext, positional: TypedAST.Term[]): Object[] =
+    context.withArgumentSlots(ScalaInterop::byName(() ->
+      construction.resolveConstructorWithNamedArgs(node, superInitsOf(node), targetClass, context, positional, null)))
+  def evaluateInWrittenOrder(node: AST.ConstructorDeclaration, ctor: TypedAST.ConstructorDefinition, params: TypedAST.Term[], context: LocalContext): TypedAST.Term[] {
+    val names = new ArrayList[String]()
+    foreach arg in ctor.argumentsWithDefaults() { names.add(arg.name()) }
+    return ArgumentHelpers::evaluateInWrittenOrder(ScalaInterop::list(node.superInitsList()), ScalaInterop::list(names), params, context)
+  }
+  def newSuper(targetClass: TypedAST.ClassType, args: TypedAST.Type[], terms: TypedAST.Term[], selfDelegation: Boolean): TypedAST.Super =
+    new TypedAST.Super(targetClass, args, terms, selfDelegation)
+  def containsThis(term: TypedAST.Term): Boolean =
+    termExists(term, false, (value: Object) -> value is TypedAST.This)
+  def findConstructor(targetClass: TypedAST.ClassType, params: TypedAST.Term[]): TypedAST.ConstructorRef[] =
+    targetClass.findConstructor(params)
+  def isMemberAccessible(member: TypedAST.MemberRef): Boolean =
+    MemberAccess::isMemberAccessible(member, bodyContext.definition())
+  def substitutedFormals(typeRef: TypedAST.ClassType, c: TypedAST.ConstructorRef): TypedAST.Type[] {
+    val subst = TypeSubstitution::classSubstitution(typeOf(typeRef))
+    val args = c.getArgs()
+    val result = new TypedAST.Type[args.length]
+    for var i: Int = 0; i < args.length; i++ {
+      result[i] = TypeSubstitution::substituteType(args[i], subst, ScalaInterop::emptyMap(), false)
+    }
+    return result
+  }
+  def fillsDefaults(c: TypedAST.ConstructorRef, count: Int): Boolean {
+    if !(c is TypedAST.ConstructorDefinition) { return false }
+    val ctor = c as TypedAST.ConstructorDefinition
+    val args = ctor.argumentsWithDefaults()
+    return args != null && count < args.length && count >= ctor.minArguments()
+  }
+  def isConstructorDefinition(c: TypedAST.ConstructorRef): Boolean =
+    (c is TypedAST.ConstructorDefinition)
+  def ownViewRejects(expected: TypedAST.Type, actual: TypedAST.Type): Boolean =
+    TypeRelations::ownViewRejects(bodyContext.table(), expected, actual)
+  def isConstructorArgAssignable(target: TypedAST.Type, source: TypedAST.Type): Boolean =
+    TypeRelations::isConstructorArgAssignable(target, source, bodyContext.table())
+  def isAssignableWithBoxing(target: TypedAST.Type, source: TypedAST.Type): Boolean =
+    TypeRelations::isAssignableWithBoxing(target, source, bodyContext.table(), true)
+  def typeVariableSlotFits(slot: TypedAST.Type, arg: TypedAST.Term): Boolean =
+    AssignabilitySupport::typeVariableSlotFits(slot, arg, bodyContext.table())
+  def lambdaResultIsFree(term: TypedAST.Term): Boolean =
+    AssignabilitySupport::lambdaResultIsFree(term)
+  def containsTypeVariable(tp: TypedAST.Type): Boolean =
+    TypeCheckingHelpers::containsTypeVariable(tp)
+  def wildcardsAtBounds(formal: TypedAST.Type): TypedAST.Type =
+    TypeCheckingHelpers::wildcardsAtBounds(formal)
+  def typedQuietly(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    CallReachParts::term(typing.withSuppressedReporting(ScalaInterop::byName(() -> pass.typed(node, context, expected))))
+  def adaptArguments(terms: TypedAST.Term[], formals: TypedAST.Type[]): TypedAST.Term[] =
+    OnionBoxingRules::adaptArguments(bodyContext.table(), terms, formals)
+  def adaptArgument(term: TypedAST.Term, formal: TypedAST.Type): TypedAST.Term =
+    OnionBoxingRules::adaptArgument(bodyContext.table(), term, formal)
+  def unboxedType(tp: TypedAST.Type): TypedAST.BasicType =
+    OnionBoxingRules::unboxedType(bodyContext.table(), tp)
+  def unboxing(term: TypedAST.Term, target: TypedAST.BasicType): TypedAST.Term =
+    OnionBoxingRules::unboxing(bodyContext.table(), term, target)
+  def warnNullToNonNullable(location: Location, typeName: String): void {
+    bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
+    bodyContext.warningReporter().nullToNonNullable(location, typeName)
+  }
+  def termTypes(terms: TypedAST.Term[]): TypedAST.Type[] {
+    if terms == null { return new TypedAST.Type[0] }
+    val result = new TypedAST.Type[terms.length]
+    for var i: Int = 0; i < terms.length; i++ { result[i] = terms[i].`type`() }
+    return result
+  }
+  def report(error: SemanticError, node: AST.Node, items: Object[]): void =
+    bodyContext.report(error, node, ScalaInterop::varargs(items))
+  def THIS_BEFORE_CONSTRUCTOR_DELEGATION(): SemanticError =
+    SemanticError::valueOf("THIS_BEFORE_CONSTRUCTOR_DELEGATION")
+  def METHOD_NOT_ACCESSIBLE(): SemanticError =
+    SemanticError::valueOf("METHOD_NOT_ACCESSIBLE")
+  def AMBIGUOUS_CONSTRUCTOR(): SemanticError =
+    SemanticError::valueOf("AMBIGUOUS_CONSTRUCTOR")
+  def CONSTRUCTOR_NOT_FOUND(): SemanticError =
+    SemanticError::valueOf("CONSTRUCTOR_NOT_FOUND")
+  def definition(): TypedAST.ClassDefinition =
+    bodyContext.definition()
+
+  // Parameter defaults are typed once and reused when typing the body.
+  def argumentsOf(node: AST.MethodDeclaration): AST.Argument[] =
+    node.argsList().toArray(new AST.Argument[0])
+  def hasDefault(arg: AST.Argument): Boolean =
+    arg.defaultValue() != null
+  def methodArgument(name: String, tp: TypedAST.Type, defaultTerm: TypedAST.Term): TypedAST.MethodArgument =
+    new TypedAST.MethodArgument(name, tp, scala.Option::apply(defaultTerm))
+  def hasPredefined(method: TypedAST.MethodDefinition): Boolean =
+    defaults.containsKey(method)
+  def rememberPredefined(method: TypedAST.MethodDefinition, withDefaults: TypedAST.MethodArgument[], used: java.util.Set[String]): void { defaults.put(method, new PreparedDefaults(withDefaults, new HashSet[String](used))) }
+  def hasPredefinedConstructor(c: TypedAST.ConstructorDefinition): Boolean =
+    constructors.containsKey(c)
+  def rememberPredefinedConstructor(c: TypedAST.ConstructorDefinition, withDefaults: TypedAST.MethodArgument[], used: java.util.Set[String]): void { constructors.put(c, new PreparedDefaults(withDefaults, new HashSet[String](used))) }
+  def extensionMethodOf(node: AST.MethodDeclaration): TypedAST.ExtensionMethodDefinition {
+    val result: Object? = ScalaInterop::orNull(typing.lookupKernelNode(node))
+    if result is TypedAST.ExtensionMethodDefinition { return result as TypedAST.ExtensionMethodDefinition }
+    val none: TypedAST.ExtensionMethodDefinition? = null
+    return none as TypedAST.ExtensionMethodDefinition
+  }
+  def withMethodTypeParams(node: AST.MethodDeclaration, body: Runnable): void {
+    val own = typing.declaredTypeParams_().get(node)
+    if own.isEmpty() { body.run(); return }
+    val scope = unitContext.currentTypeParams().`$plus$plus`(own.get() as scala.collection.immutable.Seq[TypeParam])
+    val previous = typing.typeParams_()
+    typing.setTypeParams(scope)
+    try { body.run() } finally { typing.setTypeParams(previous) }
+  }
+  def methodsNamed(definition: TypedAST.ClassDefinition, name: String): TypedAST.Method[] =
+    definition.methods(name)
+  def receiverArgument(node: AST.MethodDeclaration, receiverType: TypedAST.Type): AST.Argument =
+    new AST.Argument(node.location(), "this", new AST.TypeNode(node.location(), new AST.ReferenceType(receiverType.name(), true), false), null, false)
+  def erasedDescriptors(types: TypedAST.Type[]): String {
+    val text = new StringBuilder()
+    foreach tp in types { text.append(Erasure::asmType(tp).getDescriptor()) }
+    return text.toString()
+  }
+
+  // A default sees earlier parameters in unboxed slots. Later names are reserved.
+  def defaultContext(method: TypedAST.MethodDefinition, isStatic: Boolean, expr: AST.Expression, args: AST.Argument[], i: Int, prefixTypes: TypedAST.Type[]): LocalContext {
+    val context = LocalContext::apply()
+    if isStatic { context.setStatic(true) }
+    context.setMethod(method)
+    context.setReassignedNames(bodyContext.assignedNames(expr))
+    addClosureAssignedNames(context, expr)
+    val elements = new ArrayList[AST.BlockElement]()
+    elements.add(expr)
+    context.markAsBoxed(CapturedVariableScanner::scanElements(ScalaInterop::list(elements)))
+    for var j: Int = 0; j < i && j < prefixTypes.length; j++ { context.addUnboxed(args[j].name(), prefixTypes[j], false) }
+    val later = new HashSet[String]()
+    for var j: Int = i; j < args.length; j++ { later.add(args[j].name()) }
+    context.`laterParameterNames_$eq`(ScalaInterop::set(later))
+    return context
+  }
+  def typedAssignable(expr: AST.Expression, context: LocalContext, tp: TypedAST.Type): TypedAST.Term {
+    val term = pass.typed(expr, context, tp)
+    if term.isEmpty() { return CallParts::noTerm() }
+    return pass.processAssignable(expr, tp, term.get(), false)
+  }
+  def recordUsedNames(context: LocalContext, recordUsage: java.util.function.Consumer[String]): void {
+    foreach name in CollectionConverters::asJava(context.usedNames()) { recordUsage.accept(name) }
+  }
+  def tryCount(): Int =
+    bodyContext.tryCount()
+  def problemCount(): Int =
+    bodyContext.problemCount()
+  def setMayContainTry(method: TypedAST.MethodDefinition, value: Boolean): void =
+    method.setMayContainTry(value)
+  def returnBlock(location: Location, term: TypedAST.Term): TypedAST.StatementBlock {
+    val result = new TypedAST.ActionStatement[1]
+    result[0] = new TypedAST.Return(location, term)
+    return new TypedAST.StatementBlock(location, result)
+  }
+  def isStatic(modifier: Int): Boolean =
+    (modifier & AST::M_STATIC()) != 0
+  def isPublic(modifier: Int): Boolean =
+    (modifier & AST::M_PUBLIC()) != 0
+  def accessOf(modifier: Int): Int =
+    modifier & (AST::M_PUBLIC() | AST::M_PROTECTED() | AST::M_PRIVATE())
+  def staticModifier(): Int =
+    AST::M_STATIC()
+  def syntheticModifier(): Int =
+    Modifier::SYNTHETIC
+  def newMethod(location: Location, modifier: Int, definition: TypedAST.ClassDefinition, name: String, args: TypedAST.Type[], returnType: TypedAST.Type,
+                typeParameters: TypedAST.TypeParameter[]): TypedAST.MethodDefinition =
+    new TypedAST.MethodDefinition(location, modifier, definition, name, args, returnType, null, typeParameters, new TypedAST.ClassType[0], false, ScalaInterop::emptySet())
+  def translate(element: AST.BlockElement, context: LocalContext): TypedAST.ActionStatement =
+    pass.translate(element, context)
+  def addReturnNode(statement: TypedAST.ActionStatement, returnType: TypedAST.Type): TypedAST.StatementBlock =
+    pass.addReturnNode(statement, returnType)
+  def voidType(): TypedAST.Type =
+    TypedAST.BasicType::VOID
+  def definitelyReturns(statement: TypedAST.ActionStatement): Boolean =
+    StatementReachability::definitelyReturns(statement)
+  def isAssignable(target: TypedAST.Type, source: TypedAST.Type): Boolean =
+    TypingGlue::isAssignable(target, source)
+  def statementsOf(block: TypedAST.StatementBlock): TypedAST.ActionStatement[] =
+    block.statements()
+  def reportMissingReturn(at: AST.Node, name: String, returnType: TypedAST.Type, line: Integer): void {
+    val args = new Object[3]
+    args[0] = name
+    args[1] = returnType
+    args[2] = line
+    report(SemanticError::valueOf("MISSING_RETURN"), at, args)
+  }
+  def reportUnused(context: LocalContext): void =
+    typing.reportUnusedVariables(context)
+  def withPrologue(context: LocalContext, body: TypedAST.ActionStatement): TypedAST.ActionStatement {
+    val prologue = context.parameterPrologue()
+    if prologue.isEmpty() { return body }
+    val statements = new ArrayList[TypedAST.ActionStatement](CollectionConverters::asJava(prologue))
+    statements.add(body)
+    return new TypedAST.StatementBlock(statements)
+  }
+  def setConstructorBody(constructor: TypedAST.ConstructorDefinition, initializer: TypedAST.Super, block: TypedAST.StatementBlock, context: LocalContext,
+                         primaryAssignments: Int): void {
+    constructor.setBlock(block)
+    constructor.setFrame(context.getContextFrame())
+    constructor.setPrimaryAssignments(primaryAssignments)
+  }
+  def setSuperInitializer(constructor: TypedAST.ConstructorDefinition, initializer: TypedAST.Super): void =
+    constructor.setSuperInitializer(initializer)
+  def visitChildren(node: AST.Node, visitor: onion.compiler.NodeVisitor): void =
+    scans.visitChildren(node, visitor)
+  def isReturn(node: AST.Node): Boolean =
+    (node is AST.ReturnExpression)
+  def extensionBlockOf(node: AST.MethodDeclaration): AST.BlockExpression =
+    node.block()
+  def requiresOf(node: AST.MethodDeclaration): AST.Expression[] =
+    node.requiresList().toArray(new AST.Expression[0])
+  def ensuresOf(node: AST.MethodDeclaration): AST.Expression[] =
+    node.ensuresList().toArray(new AST.Expression[0])
+  def findStaticExtensionMethod(definition: TypedAST.ClassDefinition, node: AST.MethodDeclaration, extMethod: TypedAST.ExtensionMethodDefinition,
+                                receiverType: TypedAST.Type): TypedAST.MethodDefinition =
+    pass.parameterDefaults().findStaticExtensionMethod(definition, node, extMethod, receiverType)
+  def assignedNames(args: AST.Argument[], body: AST.Node): Object =
+    if body == null { namesSet(args) } else { bodyContext.assignedNames(body) }
+  def namesContain(names: Object, name: String): Boolean =
+    (names as Names[String]).contains(name)
+  def setReassignedNames(context: LocalContext, names: Object): void =
+    context.setReassignedNames(names as Names[String])
+  def addClosureAssignedNames(context: LocalContext, body: AST.Node): void =
+    context.addClosureAssignedNames(CapturedVariableScanner::assignedInClosures(body, (n: AST.Node) -> bodyContext.assignedNames(n)))
+  def sharedParameters(args: AST.Argument[], body: AST.Node, assigned: Object): Object =
+    CapturedVariableScanner::sharedParameters(ScalaInterop::list(namesOf(args)), body, assigned as Names[String])
+  def markAsBoxed(context: LocalContext, names: Object): void =
+    context.markAsBoxed(names as Names[String])
+  def markCapturedVariables(context: LocalContext, args: AST.Argument[], block: AST.BlockExpression): void =
+    context.markAsBoxed(CapturedVariableScanner::scan(block, namesSet(args)))
+  def recordParameter(context: LocalContext, arg: AST.Argument): void =
+    context.recordDeclaration(arg.name(), arg.location(), true)
+  def copyFromArgumentSlot(arg: AST.Argument, index: Int, fromIndex: Int, tp: TypedAST.Type): TypedAST.ActionStatement =
+    new TypedAST.ExpressionActionStatement(new TypedAST.SetLocal(arg.location(), 0, index, tp, new TypedAST.RefLocal(arg.location(), 0, fromIndex, tp)))
+  def reusePredefined(method: TypedAST.MethodDefinition, context: LocalContext): Boolean {
+    val saved: PreparedDefaults? = defaults.get(method)
+    if saved == null { return false }
+    foreach used in saved.used() { context.recordUsage(used) }
+    method.setArgumentsWithDefaults(saved.arguments())
+    return true
+  }
+  def reusePredefinedConstructor(constructor: TypedAST.ConstructorDefinition, context: LocalContext): Boolean {
+    val saved: PreparedDefaults? = constructors.get(constructor)
+    if saved == null { return false }
+    foreach used in saved.used() { context.recordUsage(used) }
+    constructor.setArgumentsWithDefaults(saved.arguments())
+    return true
+  }
+  def methodDefaults(method: TypedAST.MethodDefinition, args: AST.Argument[], context: LocalContext): TypedAST.MethodArgument[] {
+    val usage: java.util.function.Consumer[String] = (name: String) -> context.recordUsage(name)
+    return pass.parameterDefaults().buildArgumentsWithDefaults(args, method.arguments(), usage, method.name(), method.modifier(), method.typeParameters(), null)
+  }
+  def constructorDefaults(constructor: TypedAST.ConstructorDefinition, args: AST.Argument[], context: LocalContext): TypedAST.MethodArgument[] {
+    val usage: java.util.function.Consumer[String] = (name: String) -> context.recordUsage(name)
+    return pass.parameterDefaults().buildArgumentsWithDefaults(args, constructor.getArgs(), usage, "init", constructor.modifier() | AST::M_STATIC(), new TypedAST.TypeParameter[0], null)
+  }
+  def extensionDefaults(staticMethod: TypedAST.MethodDefinition, args: AST.Argument[], context: LocalContext): TypedAST.MethodArgument[] {
+    val usage: java.util.function.Consumer[String] = (name: String) -> context.recordUsage(name)
+    return pass.parameterDefaults().buildArgumentsWithDefaults(args, staticMethod.arguments(), usage, staticMethod.name(), staticMethod.modifier(), staticMethod.typeParameters(), staticMethod.classType() as TypedAST.ClassDefinition)
+  }
+
+  // Contract clauses and runtime checks
+  def typePreconditions(method: TypedAST.MethodDefinition, requires: AST.Expression[], context: LocalContext): void =
+    setPreconditions(method, pass.contractClauses().typeContractClauses(requires, context, scopePre()))
+  def setRequiresText(method: TypedAST.MethodDefinition, requires: AST.Expression[]): void =
+    method.setContractRequiresText(texts(requires))
+  def typePostconditions(method: TypedAST.MethodDefinition, ensures: AST.Expression[], context: LocalContext): void =
+    setPostconditions(method, pass.contractClauses().typePostconditions(method, ensures, context))
+  def setEnsuresText(method: TypedAST.MethodDefinition, ensures: AST.Expression[]): void {
+    method.setContractEnsuresText(texts(ensures))
+    method.setAssertsResult(assertsResult(ensures))
+  }
+  def postconditionCount(method: TypedAST.MethodDefinition): Int =
+    method.postconditions().size()
+  def isTrusted(method: TypedAST.MethodDefinition): Boolean =
+    method.annotations().contains("Trusted")
+  def warnTrusted(method: TypedAST.MethodDefinition, at: AST.Node): void =
+    bodyContext.warningReporter().report(WarningCategory::ContractTrusted, at.location(), MessageBundle::apply("warning.W0027", method.name()))
+  def hasClassClauses(method: TypedAST.MethodDefinition): Boolean {
+    if !(method.classType() is TypedAST.ClassDefinition) { return false }
+    val d = method.classType() as TypedAST.ClassDefinition
+    return !d.invariantSources().isEmpty() || !d.historySources().isEmpty() || pass.contractClauses().inheritedHistorySources(d).length > 0
+  }
+  def isRuntimeContracts(): Boolean =
+    bodyContext.contractMode() == ContractMode::valueOf("Runtime")
+  def ensuresRefusal(method: TypedAST.MethodDefinition, ensures: AST.Expression[]): String =
+    ScalaInterop::orNull(EnsuresGuardSupport::refusal(method, ScalaInterop::list(Arrays::asList(ensures))))
+  def untypedRefusal(): String =
+    MessageBundle::apply("warning.W0026.untyped")
+  def warnNotGuarded(method: TypedAST.MethodDefinition, at: AST.Node, why: String): void =
+    pass.contractClauses().warnNotGuarded(method, at, why)
+  def withRequiresGuards(method: TypedAST.MethodDefinition, requires: AST.Expression[], body: TypedAST.ActionStatement, args: AST.Argument[],
+                         context: LocalContext): TypedAST.ActionStatement =
+    pass.contractClauses().withRequiresGuards(method, requires, body, args, context)
+  def splitIntoBodyAndGuard(method: TypedAST.MethodDefinition, args: AST.Argument[], block: AST.BlockExpression, requires: AST.Expression[],
+                            ensures: AST.Expression[], body: TypedAST.StatementBlock, context: LocalContext): void =
+    pass.contractClauses().splitIntoBodyAndGuard(method, args, block, requires, ensures, body, context)
+  def constructionInvariantGuards(classType: TypedAST.ClassType): TypedAST.ActionStatement[] {
+    if classType is TypedAST.ClassDefinition && isRuntimeContracts() {
+      val d = classType as TypedAST.ClassDefinition
+      val sources = invariantSourcesOf(d)
+      if sources.length > 0 {
+        val clauses = invariantsOf(d)
+        val guards = new TypedAST.ActionStatement[Math::min(clauses.length, sources.length)]
+        for var i: Int = 0; i < guards.length; i++ {
+          guards[i] = pass.contractClauses().invariantGuard(d, "<init>", clauses[i], sources[i], "invariant (after construction)")
+        }
+        return guards
+      }
+    }
+    val none: TypedAST.ActionStatement[]? = null
+    return none as TypedAST.ActionStatement[]
+  }
+  def warnConstructorReturn(classType: TypedAST.ClassType, at: AST.Node): void {
+    bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
+    bodyContext.warningReporter().report(WarningCategory::ContractNotEnforced, at.location(),
+      MessageBundle::apply("warning.W0026.constructorReturn", classType.name()))
+  }
+  def newBlock(location: Location, statements: TypedAST.ActionStatement[]): TypedAST.StatementBlock =
+    new TypedAST.StatementBlock(location, statements)
+  def bindParameters(context: LocalContext, args: AST.Argument[], types: TypedAST.Type[], body: AST.Node): void =
+    pass.methodBodies().bindParameters(context, args, types, body)
+  def bindBodilessParameters(context: LocalContext, args: AST.Argument[], types: TypedAST.Type[]): void =
+    pass.methodBodies().bindParameters(context, args, types, null)
+  def prepareMethodContextOf(method: TypedAST.MethodDefinition, args: AST.Argument[], block: AST.BlockExpression): LocalContext =
+    pass.methodBodies().prepareMethodContext(method, args, block)
+  def contractsOff(): Boolean =
+    bodyContext.contractMode() == ContractMode::valueOf("Off")
+  def scopePre(): ContractScope =
+    ContractScope::valueOf("Pre")
+  def scopePost(): ContractScope =
+    ContractScope::valueOf("Post")
+  def scopeInvariant(): ContractScope =
+    ContractScope::valueOf("Invariant")
+  def scopeHistory(): ContractScope =
+    ContractScope::valueOf("History")
+  def reportContractsNotEnabled(clause: AST.Expression, word: String): void {
+    val args = new Object[1]
+    args[0] = word
+    report(SemanticError::valueOf("CONTRACTS_NOT_ENABLED"), clause, args)
+  }
+  def isNullLiteral(clause: AST.Expression): Boolean =
+    (clause is AST.NullLiteral)
+  def reportNotCondition(clause: AST.Expression, actual: TypedAST.Type, word: String): void {
+    val args = new Object[3]
+    args[0] = TypedAST.BasicType::BOOLEAN
+    args[1] = if actual == null { TypedAST.NullType::NULL } else { actual }
+    args[2] = new SemanticErrorReporter.ContractClauseHint(word)
+    report(SemanticError::valueOf("INCOMPATIBLE_TYPE"), clause, args)
+  }
+  def booleanType(): TypedAST.Type =
+    TypedAST.BasicType::BOOLEAN
+  def typedTerm(expr: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    CallReachParts::term(pass.typed(expr, context, expected))
+  def assignable(node: AST.Node, tp: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
+    pass.processAssignable(node, tp, term, false)
+  def rememberClauseSource(term: TypedAST.Term, source: AST.Expression): void { typing.contractClauseSources().put(term, source) }
+  def clauseSourceOf(term: TypedAST.Term): AST.Expression =
+    typing.contractClauseSources().get(term)
+  def contractScopeOf(context: LocalContext): Object =
+    context.contractScope()
+  def enterContractScope(context: LocalContext, scope: ContractScope): void =
+    context.`contractScope_$eq`(scala.Option::apply(scope))
+  def restoreContractScope(context: LocalContext, saved: Object): void =
+    context.`contractScope_$eq`(saved as scala.Option[ContractScope])
+  def inScope(context: LocalContext, body: java.util.function.Supplier[Object]): Object =
+    context.openScope(ScalaInterop::byName(body))
+  def withParametersHidden(context: LocalContext, args: AST.Argument[], body: java.util.function.Supplier[Object]): Object =
+    context.withHidden(namesSet(args), ScalaInterop::byName(body))
+  def addLocal(context: LocalContext, name: String, tp: TypedAST.Type): Int =
+    context.add(name, tp, false)
+  def setPreconditions(method: TypedAST.MethodDefinition, terms: TypedAST.Term[]): void =
+    method.setPreconditions(ScalaInterop::seq(terms))
+  def setPostconditions(method: TypedAST.MethodDefinition, terms: TypedAST.Term[]): void =
+    method.setPostconditions(ScalaInterop::seq(terms))
+  def preconditionsOf(method: TypedAST.MethodDefinition): TypedAST.Term[] =
+    CollectionConverters::asJava(method.preconditions()).toArray(new TypedAST.Term[0])
+  def setAssertsResult(method: TypedAST.MethodDefinition, ensures: AST.Expression[]): void =
+    method.setAssertsResult(assertsResult(ensures))
+  def invariantsOf(d: TypedAST.ClassDefinition): TypedAST.Term[] =
+    CollectionConverters::asJava(d.invariants()).toArray(new TypedAST.Term[0])
+  def invariantSourcesOf(d: TypedAST.ClassDefinition): AST.Expression[] =
+    CollectionConverters::asJava(d.invariantSources()).toArray(new AST.Expression[0])
+  def historiesOf(d: TypedAST.ClassDefinition): TypedAST.Term[] =
+    CollectionConverters::asJava(d.histories()).toArray(new TypedAST.Term[0])
+  def historySourcesOf(d: TypedAST.ClassDefinition): AST.Expression[] =
+    CollectionConverters::asJava(d.historySources()).toArray(new AST.Expression[0])
+  def setInvariants(d: TypedAST.ClassDefinition, terms: TypedAST.Term[], sources: AST.Expression[]): void {
+    d.setInvariants(ScalaInterop::seq(terms))
+    d.setInvariantSources(ScalaInterop::list(Arrays::asList(sources)))
+  }
+  def setHistories(d: TypedAST.ClassDefinition, terms: TypedAST.Term[], sources: AST.Expression[]): void {
+    d.setHistories(ScalaInterop::seq(terms))
+    d.setHistorySources(ScalaInterop::list(Arrays::asList(sources)))
+  }
+  def historyNotPreorder(h: AST.Expression): String {
+    val verdict = HistoryPreorder::classify(h)
+    if verdict is HistoryPreorder.NotPreorder { return (verdict as HistoryPreorder.NotPreorder).reason() }
+    return noString()
+  }
+  def reportHistoryNotPreorder(h: AST.Expression, reason: String): void {
+    val args = new Object[1]
+    args[0] = reason
+    report(SemanticError::valueOf("HISTORY_NOT_PREORDER"), h, args)
+  }
+  def interfacesOfClass(d: TypedAST.ClassDefinition): TypedAST.ClassType[] =
+    CollectionConverters::asJava(d.interfaces()).toArray(new TypedAST.ClassType[0])
+  def termExists(term: TypedAST.Term, intoClosures: Boolean, predicate: java.util.function.Predicate[Object]): Boolean =
+    TermWalk::exists(term, intoClosures, false, (n: Object) -> predicate.test(n))
+  def warnContractNotEnforced(method: TypedAST.MethodDefinition, at: AST.Node, why: String): void {
+    bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
+    bodyContext.warningReporter().report(WarningCategory::ContractNotEnforced, at.location(),
+      MessageBundle::apply("warning.W0026", method.name(), why))
+  }
+  def isTopLevelClass(classType: TypedAST.ClassType): Boolean =
+    bodyContext.topLevelClass().isDefined() && bodyContext.topLevelClass().get() === classType
+  def clauseText(source: AST.Expression): String =
+    ExpressionText::of(source)
+  def identifiersIn(clause: AST.Expression): java.util.Set[String] =
+    MentionedNames::identifiersIn(clause)
+  def identifier(location: Location, name: String): AST.Expression =
+    new AST.Id(location, name)
+  def stringLiteral(location: Location, value: String): TypedAST.Term =
+    new TypedAST.StringValue(location, value, typeOf(bodyContext.load("java.lang.String")))
+  def stringValueOf(term: TypedAST.Term): TypedAST.Term {
+    val strings = bodyContext.load("java.lang.String")
+    val boxed = if term.isBasicType() { OnionBoxingRules::boxing(bodyContext.table(), term) } else { term }
+    val args = terms(new TypedAST.AsInstanceOf(boxed, typeOf(bodyContext.rootClass())))
+    return new TypedAST.CallStatic(strings, strings.findMethod("valueOf", args)[0], args)
+  }
+  def concatStrings(left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term {
+    val args = terms(right)
+    val strings = bodyContext.load("java.lang.String")
+    return new TypedAST.Call(left, strings.findMethod("concat", args)[0], args)
+  }
+  def violationGuard(clause: TypedAST.Term, text: TypedAST.Term): TypedAST.ActionStatement {
+    val violation = bodyContext.load("onion.ContractViolation")
+    val ctor = violation.findConstructor(terms(new TypedAST.StringValue("", typeOf(bodyContext.load("java.lang.String")))))
+    val fail = new TypedAST.Throw(clause.location(), new TypedAST.NewObject(clause.location(), ctor[0], terms(text)))
+    val test = new TypedAST.UnaryTerm(clause.location(), TypedAST.UnaryTerm.Kind::NOT, TypedAST.BasicType::BOOLEAN, clause)
+    return new TypedAST.IfStatement(clause.location(), test, fail, null)
+  }
+
+  // The guard keeps the public method. Move the original code into a private method.
+  def addBodyMethod(method: TypedAST.MethodDefinition, body: TypedAST.StatementBlock, context: LocalContext): TypedAST.MethodDefinition {
+    val owner = method.classType()
+    val flags = AST::M_PRIVATE() | (method.modifier() & AST::M_STATIC())
+    val impl = new TypedAST.MethodDefinition(method.location(), flags, owner, method.name() + "$body", method.arguments(),
+      method.returnType(), body, method.typeParameters(), method.throwsTypes(), method.isVararg(), ScalaInterop::emptySet())
+    impl.setMayContainTry(method.mayContainTry())
+    impl.setFrame(context.getContextFrame())
+    impl.setArgumentsWithDefaults(method.argumentsWithDefaults())
+    (owner as TypedAST.ClassDefinition).add(impl)
+    return impl
+  }
+  def parameterReference(context: LocalContext, name: String): TypedAST.Term {
+    val b = context.lookup(name)
+    return new TypedAST.RefLocal(b.frameIndex(), b.index(), b.tp())
+  }
+  def callBody(method: TypedAST.MethodDefinition, bodyMethod: TypedAST.MethodDefinition, args: TypedAST.Term[]): TypedAST.Term {
+    if isStatic(method.modifier()) { return new TypedAST.CallStatic(method.location(), method.classType(), bodyMethod, args) }
+    return new TypedAST.Call(method.location(), new TypedAST.This(method.location(), method.classType()), bodyMethod, args)
+  }
+
+  // Each old(e) reserves a local initialized at entry to the guard.
+  def startSaves(context: LocalContext): Object {
+    val saves = new ArrayBuffer[scala.Tuple2[Object, TypedAST.Term]]()
+    context.`oldSaves_$eq`(scala.Option::apply(saves))
+    return saves
+  }
+  def savesLength(saves: Object): Int =
+    (saves as ArrayBuffer[scala.Tuple2[Object, TypedAST.Term]]).length()
+  def dropSavesFrom(saves: Object, start: Int): void {
+    val buf = saves as ArrayBuffer[scala.Tuple2[Object, TypedAST.Term]]
+    buf.remove(start, buf.length() - start)
+  }
+  def savedStatements(saves: Object): TypedAST.ActionStatement[] {
+    val buf = saves as ArrayBuffer[scala.Tuple2[Object, TypedAST.Term]]
+    val statements = new TypedAST.ActionStatement[buf.length()]
+    for var i: Int = 0; i < statements.length; i++ {
+      val entry = buf.apply(i)
+      val term = entry._2()
+      statements[i] = setLocalStatement(term.location(), (entry._1() as Integer).intValue(), term.`type`(), term)
+    }
+    return statements
+  }
+  def dropProblemsSince(start: Int): void =
+    bodyContext.dropProblemsSince(start)
+  def rememberEnsuresGuards(definition: TypedAST.ClassDefinition, method: TypedAST.MethodDefinition, guards: TypedAST.ActionStatement[]): void {
+    val typed = new TypedAST.IfStatement[guards.length]
+    for var i: Int = 0; i < guards.length; i++ { typed[i] = guards[i] as TypedAST.IfStatement }
+    val key = new scala.Tuple2[String, Location](method.name(), method.location())
+    definition.ensuresGuards().update(key, ScalaInterop::seq(typed))
+  }
+  def rememberHistoryGuard(definition: TypedAST.ClassDefinition, method: TypedAST.MethodDefinition, source: AST.Expression, guard: TypedAST.ActionStatement): void {
+    val key = new scala.Tuple2[String, String](method.name(), ExpressionText::of(source))
+    definition.historyGuards().update(key, guard as TypedAST.IfStatement)
+  }
+  def statementOf(term: TypedAST.Term, location: Location): TypedAST.ActionStatement =
+    new TypedAST.ExpressionActionStatement(location, term)
+  def setLocalStatement(location: Location, slot: Int, tp: TypedAST.Type, value: TypedAST.Term): TypedAST.ActionStatement =
+    new TypedAST.ExpressionActionStatement(location, new TypedAST.SetLocal(0, slot, tp, value))
+  def returnStatement(location: Location, term: TypedAST.Term): TypedAST.ActionStatement =
+    new TypedAST.Return(location, term)
+  def localReference(slot: Int, tp: TypedAST.Type): TypedAST.Term =
+    new TypedAST.RefLocal(0, slot, tp)
+  def setMethodBody(method: TypedAST.MethodDefinition, block: TypedAST.StatementBlock, context: LocalContext): void {
+    method.setBlock(block)
+    method.setFrame(context.getContextFrame())
+  }
+}

@@ -132,17 +132,17 @@ public:
     }
 
     test("the read comment belongs directly above FileResource.read") {
-      val text = read("src/main/java/onion/FileResource.java")
-      val lossless = text.indexOf("public <T> Outcome<Lossless<T>> readLossless(Shape<T> shape)")
+      val text = read("src/main/onion/onion/FileResource.on")
+      val lossless = text.indexOf("def readLossless[T](shape: Shape[T]): Outcome[Lossless[T]]")
       val comment = text.indexOf("Named `read` rather than `as`")
-      val method = text.indexOf("public <T> Outcome<T> read(Shape<T> shape)")
+      val method = text.indexOf("def read[T](shape: Shape[T]): Outcome[T]")
       assert(lossless >= 0 && lossless < comment && comment < method)
       val end = text.indexOf("*/", comment)
       assert(end > comment && text.substring(end + 2, method).trim().isEmpty())
     }
-    foreach name in ["Http", "DateTime"] {
+    foreach (name, source) in ["Http": "src/main/onion/onion/Http.on", "DateTime": "src/main/java/onion/DateTime.java"] {
       test(name + " documents qualified calls") {
-        val text = read("src/main/java/onion/" + name + ".java")
+        val text = read(source)
         assert(!text.contains("can be used without import"))
         assert(text.contains(name + "::"))
       }

@@ -1,0 +1,28 @@
+import {
+  onion.tools.lsp.OnionTextDocumentService
+  org.eclipse.lsp4j.*
+  regression.LspSuite
+  regression.RecordingClient
+}
+
+class LspTabDiagnosticSpec extends LspSuite {
+public:
+  def this {
+    test("maps a tab-expanded column back to a character position") {
+      val diags = diagnosticsFor("\tval x: Int = \"s\"\n")
+      assert(!diags.isEmpty(), "expected a type error diagnostic")
+      val ch = diags.get(0).getRange().getStart().getCharacter()
+      assert(ch <= 16, diags.toString())
+    }
+
+    test("still positions a diagnostic correctly on a space-indented line") {
+      val diags = diagnosticsFor("""  val x: Int = "s"
+""")
+      assert(!diags.isEmpty())
+      val ch = diags.get(0).getRange().getStart().getCharacter()
+      assert(ch >= 13 && ch <= 17, diags.toString())
+    }
+  }
+}
+
+new LspTabDiagnosticSpec().run()

@@ -1,0 +1,59 @@
+import {
+  onion.tools.lsp.OnionTextDocumentService
+  org.eclipse.lsp4j.*
+  regression.LspSuite
+  regression.RecordingClient
+}
+
+class LspSignatureHelpSpec extends LspSuite {
+public:
+  def this {
+    test("advertises signature help support in initialize result") {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val result = server.initialize(new InitializeParams()).get()
+      assert(result.getCapabilities().getSignatureHelpProvider() != null)
+    }
+
+    test("returns the method signature when the cursor is inside a call") {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val service = server.getTextDocumentService() as OnionTextDocumentService
+      openDocument(service, "file:///test.on", """class Calc {
+  def add(a: Int, b: Int): Int = a + b
+}
+val c = new Calc()
+c.add(1, 2)""")
+      val help = signatureHelp(service, "file:///test.on", 4, 8)
+      assert(help != null)
+      val sigs = help!!.getSignatures()
+      assert(sigs.stream().anyMatch((sig: SignatureInformation) -> sig.getLabel().contains("def add(a: Int, b: Int): Int")))
+    }
+
+    test("sets the active parameter based on comma count") {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val service = server.getTextDocumentService() as OnionTextDocumentService
+      openDocument(service, "file:///test.on", """class Calc {
+  def add(a: Int, b: Int): Int = a + b
+}
+val c = new Calc()
+c.add(1, 2)""")
+      val help = signatureHelp(service, "file:///test.on", 4, 10)
+      assert(help != null)
+      assert(help!!.getActiveParameter() == 1)
+    }
+
+    test("returns null when not inside a method call") {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val service = server.getTextDocumentService() as OnionTextDocumentService
+      openDocument(service, "file:///test.on", """def main(): void { }
+""")
+      val help = signatureHelp(service, "file:///test.on", 1, 0)
+      assert(help == null)
+    }
+  }
+}
+
+new LspSignatureHelpSpec().run()

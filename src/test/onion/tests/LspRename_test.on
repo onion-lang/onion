@@ -1,0 +1,108 @@
+import {
+  onion.tools.lsp.OnionTextDocumentService
+  org.eclipse.lsp4j.*
+  regression.LspSuite
+  regression.RecordingClient
+}
+
+class LspRenameSpec extends LspSuite {
+public:
+  def this {
+    test("advertises rename support in initialize result") {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val result = server.initialize(new InitializeParams()).get()
+      assert(result.getCapabilities().getRenameProvider() != null)
+    }
+
+    test("renames all occurrences of a symbol in the document") {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val service = server.getTextDocumentService() as OnionTextDocumentService
+      openDocument(service, "file:///test.on", """class Counter {
+  def count(): Int = 0
+}
+val c = new Counter()
+c.count()
+""")
+      val edit = rename(service, "file:///test.on", 0, 8, "Ticker")
+      assert(edit != null)
+      val changes = edit!!.getChanges()
+      assert(changes.containsKey("file:///test.on"))
+      val edits = changes.get("file:///test.on")
+      assert(edits.stream().anyMatch((e: TextEdit) -> e.getRange().getStart().getLine() == 0 && e.getNewText() == "Ticker"))
+      assert(edits.stream().anyMatch((e: TextEdit) -> e.getRange().getStart().getLine() == 3 && e.getNewText() == "Ticker"))
+    }
+
+    test("returns null when cursor is not on a word") {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val service = server.getTextDocumentService() as OnionTextDocumentService
+      openDocument(service, "file:///test.on", "class C { }")
+      val edit = rename(service, "file:///test.on", 0, 7, "X")
+      assert(edit == null)
+    }
+
+    test("does not rewrite the identifier inside a comment") {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val service = server.getTextDocumentService() as OnionTextDocumentService
+      val source = """class C {
+public:
+  static def main(args: String[]): Int {
+    val count = 1        // count starts at one
+    return count
+  }
+}
+"""
+      openDocument(service, "file:///test.on", source)
+      val edits = rename(service, "file:///test.on", 3, 8, "total")!!.getChanges().get("file:///test.on")
+      assert(edits.size() == 2, edits.toString())
+      assert(edits.stream().allMatch((e: TextEdit) -> !(e.getRange().getStart().getLine() == 3 && e.getRange().getStart().getCharacter() > 20)))
+    }
+
+    test("does not rewrite the identifier inside a string literal") {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val service = server.getTextDocumentService() as OnionTextDocumentService
+      val source = """class C {
+public:
+  static def main(args: String[]): Int {
+    val count = 1
+    IO::println("count of items")
+    return count
+  }
+}
+"""
+      openDocument(service, "file:///test.on", source)
+      val edits = rename(service, "file:///test.on", 3, 8, "total")!!.getChanges().get("file:///test.on")
+      assert(!edits.stream().anyMatch((e: TextEdit) -> e.getRange().getStart().getLine() == 4), edits.toString())
+      assert(edits.size() == 2)
+    }
+
+    test(("does rewrite the identifier inside #" + "{} interpolation, which is a real reference")) {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val service = server.getTextDocumentService() as OnionTextDocumentService
+      val source = ("class C {\npublic:\n  static def main(args: String[]): Int {\n    val count = 1\n    IO::println(\"n=#" + "{count}\")\n    return count\n  }\n}\n")
+      openDocument(service, "file:///test.on", source)
+      val edits = rename(service, "file:///test.on", 3, 8, "total")!!.getChanges().get("file:///test.on")
+      assert(edits.stream().anyMatch((e: TextEdit) -> e.getRange().getStart().getLine() == 4), "did not rewrite the interpolated reference")
+      assert(edits.size() == 3)
+    }
+
+    test("refuses when the cursor itself is inside a comment") {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val service = server.getTextDocumentService() as OnionTextDocumentService
+      val source = """class C {
+  // count of items
+}
+"""
+      openDocument(service, "file:///test.on", source)
+      assert(rename(service, "file:///test.on", 1, 6, "total") == null)
+    }
+  }
+}
+
+new LspRenameSpec().run()

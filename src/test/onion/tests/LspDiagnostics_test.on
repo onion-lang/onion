@@ -1,0 +1,72 @@
+import {
+  onion.tools.lsp.OnionTextDocumentService
+  org.eclipse.lsp4j.*
+  regression.LspSuite
+  regression.RecordingClient
+}
+
+class LspDiagnosticsSpec extends LspSuite {
+public:
+  def this {
+    test("publishes no diagnostics for a valid program") {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val service = server.getTextDocumentService() as OnionTextDocumentService
+      openDocument(service, "file:///test.on", "def main(): void { println(\"ok\") }")
+      assert(client.diagnostics().size() == 1)
+      val params = client.diagnostics().get(0)
+      assert(params.getUri() == "file:///test.on")
+      assert(params.getDiagnostics().isEmpty())
+    }
+
+    test("publishes a diagnostic for a syntax error") {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val service = server.getTextDocumentService() as OnionTextDocumentService
+      openDocument(service, "file:///bad.on", "def main(): void { val x: Int = \"hello\" }")
+      assert(client.diagnostics().size() == 1)
+      val params = client.diagnostics().get(0)
+      assert(params.getUri() == "file:///bad.on")
+      assert(params.getDiagnostics().size() >= 1)
+      val diag = params.getDiagnostics().get(0)
+      assert(diag.getSeverity() == DiagnosticSeverity::Error)
+      assert(diag.getSource() == "onion")
+      assert(diag.getMessage() != null)
+      assert(diag.getRange().getStart().getLine() == 0)
+      assert(diag.getRange().getStart().getCharacter() >= 0)
+      assert(diag.getRange().getEnd().getCharacter() > diag.getRange().getStart().getCharacter())
+    }
+
+    test("clears diagnostics when the document is closed") {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val service = server.getTextDocumentService() as OnionTextDocumentService
+      openDocument(service, "file:///clear.on", "def main(): void { val x: Int = \"hello\" }")
+      assert(client.diagnostics().size() == 1)
+      assert(!client.diagnostics().get(0).getDiagnostics().isEmpty())
+      val closeParams = new DidCloseTextDocumentParams()
+      closeParams.setTextDocument(new TextDocumentIdentifier("file:///clear.on"))
+      service.didClose(closeParams)
+      assert(client.diagnostics().size() == 2)
+      assert(client.diagnostics().get(1).getDiagnostics().isEmpty())
+    }
+
+    test("publishes diagnostics on incremental changes") {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val service = server.getTextDocumentService() as OnionTextDocumentService
+      openDocument(service, "file:///change.on", "def main(): void { }")
+      assert(client.diagnostics().get(0).getDiagnostics().isEmpty())
+      val changeEvent = new TextDocumentContentChangeEvent()
+      changeEvent.setText("def main(): void { val x: Int = \"oops\" }")
+      val changeParams = new DidChangeTextDocumentParams()
+      changeParams.setTextDocument(new VersionedTextDocumentIdentifier("file:///change.on", 2))
+      changeParams.setContentChanges([changeEvent])
+      service.didChange(changeParams)
+      assert(client.diagnostics().size() == 2)
+      assert(!client.diagnostics().get(1).getDiagnostics().isEmpty())
+    }
+  }
+}
+
+new LspDiagnosticsSpec().run()

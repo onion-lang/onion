@@ -1,0 +1,89 @@
+module regression
+
+import {
+  java.util.ArrayList
+  java.util.concurrent.CompletableFuture
+  java.util.concurrent.LinkedBlockingQueue
+  java.util.concurrent.TimeUnit
+  onion.test.FunSuite
+  onion.tools.lsp.OnionLanguageServer
+  onion.tools.lsp.OnionTextDocumentService
+  org.eclipse.lsp4j.*
+  org.eclipse.lsp4j.services.LanguageClient
+}
+
+class RecordingClient conforms LanguageClient {
+public:
+  val published: LinkedBlockingQueue[PublishDiagnosticsParams] = new LinkedBlockingQueue[PublishDiagnosticsParams]()
+
+  def this {}
+
+  def diagnostics(): List[PublishDiagnosticsParams] = new ArrayList[PublishDiagnosticsParams](published)
+
+  def telemetryEvent(event: Object): void {}
+  def publishDiagnostics(params: PublishDiagnosticsParams): void { published.add(params) }
+  def showMessage(message: MessageParams): void {}
+  def logMessage(message: MessageParams): void {}
+  def showMessageRequest(request: ShowMessageRequestParams): CompletableFuture[MessageActionItem] =
+    CompletableFuture::completedFuture(null)
+
+  def next(seconds: Long = 120L): List[Diagnostic] {
+    val params = published.poll(seconds, TimeUnit::SECONDS)
+    if params == null { throw new AssertionError("No diagnostics within " + seconds + " seconds") }
+    return params.getDiagnostics()
+  }
+}
+
+class LspSuite extends FunSuite {
+public:
+  def this {}
+
+  def newServer(client: RecordingClient): OnionLanguageServer {
+    val server = new OnionLanguageServer()
+    server.connect(client)
+    return server
+  }
+
+  def openDocument(service: OnionTextDocumentService, uri: String, text: String): void {
+    val doc = new TextDocumentItem(uri, "onion", 1, text)
+    service.didOpen(new DidOpenTextDocumentParams(doc))
+  }
+
+  def labelsAt(service: OnionTextDocumentService, uri: String, line: Int, column: Int): List[String] {
+    val params = new CompletionParams(new TextDocumentIdentifier(uri), new Position(line, column))
+    val names = new ArrayList[String]()
+    foreach item in service.completion(params).get().getLeft() { names.add(item.getLabel()) }
+    return names
+  }
+
+  def symbolNames(service: OnionTextDocumentService, uri: String): List[String] {
+    val names = new ArrayList[String]()
+    val params = new DocumentSymbolParams(new TextDocumentIdentifier(uri))
+    foreach item in service.documentSymbol(params).get() { names.add(item.getRight().getName()) }
+    return names
+  }
+
+  def hover(service: OnionTextDocumentService, uri: String, line: Int, column: Int): Hover? {
+    val params = new HoverParams(new TextDocumentIdentifier(uri), new Position(line, column))
+    return service.hover(params).get()
+  }
+
+  def signatureHelp(service: OnionTextDocumentService, uri: String, line: Int, column: Int): SignatureHelp? {
+    val params = new SignatureHelpParams(new TextDocumentIdentifier(uri), new Position(line, column))
+    return service.signatureHelp(params).get()
+  }
+
+  def rename(service: OnionTextDocumentService, uri: String, line: Int, column: Int, name: String): WorkspaceEdit? {
+    val params = new RenameParams(new TextDocumentIdentifier(uri), new Position(line, column), name)
+    return service.rename(params).get()
+  }
+
+  def diagnosticsFor(text: String): List[Diagnostic] {
+    val client = new RecordingClient()
+    val service = newServer(client).getTextDocumentService() as OnionTextDocumentService
+    openDocument(service, "file:///tab.on", text)
+    val result = new ArrayList[Diagnostic]()
+    foreach batch in client.diagnostics() { result.addAll(batch.getDiagnostics()) }
+    return result
+  }
+}

@@ -1,0 +1,89 @@
+import {
+  onion.test.FunSuite
+  onion.tools.lsp.SourceRegions
+}
+
+class SourceRegionsSpec extends FunSuite {
+  def codeAt(source: String, needle: String, occurrence: Int = 0): Boolean {
+    val mask = SourceRegions::codeMask(source)
+    var offset = -1
+    for var i = 0; i <= occurrence; i++ {
+      offset = source.indexOf(needle, offset + 1)
+      assert(offset >= 0, "Missing " + needle + " in " + source)
+    }
+    return SourceRegions::isCode(mask, offset)
+  }
+
+public:
+  def this {
+    test("a plain identifier is code") {
+      assertEquals(codeAt("val count = 1", "count"), true)
+    }
+
+    test("an identifier inside a line comment is not") {
+      assertEquals(codeAt("val n = 1 // count starts at zero", "count"), false)
+    }
+
+    test("an identifier inside a block comment is not") {
+      assertEquals(codeAt("/* count of items */ val n = 1", "count"), false)
+    }
+
+    test("an unterminated block comment swallows the rest of the file") {
+      assertEquals(codeAt("val n = 1 /* count", "count"), false)
+    }
+
+    test("an identifier inside a string literal is not") {
+      assertEquals(codeAt("val s = \"count of items\"", "count"), false)
+    }
+
+    test(("an identifier inside #" + "{} interpolation IS code, because it is a real reference")) {
+      assertEquals(codeAt(("val s = \"n=#" + "{count}\""), "count"), true)
+    }
+
+    test("text on either side of an interpolation is still not code") {
+      val source = ("val s = \"count #" + "{count} count\"")
+      assertEquals(codeAt(source, "count", 0), false)
+      assertEquals(codeAt(source, "count", 1), true)
+      assertEquals(codeAt(source, "count", 2), false)
+    }
+
+    test("an escaped quote does not end the string early") {
+      assertEquals(codeAt("val s = \"a \\\" count\" ", "count"), false)
+    }
+
+    test("the body of a scheme-prefixed raw literal is not code") {
+      assertEquals(codeAt("val p = re\"count\\d+\"", "count"), false)
+    }
+
+    test("a raw literal's backslash does not end it, so what follows stays inside") {
+      assertEquals(codeAt("val p = re\"\\d+ count\"", "count"), false)
+    }
+
+    test("the scheme prefix itself is code, since it is a function name") {
+      assertEquals(codeAt("val p = re\"\\d+\"", "re"), true)
+    }
+
+    test("an identifier inside a character literal is not") {
+      assertEquals(codeAt("val c = 'c' // count", "count"), false)
+    }
+
+    test("a division is not mistaken for a comment") {
+      assertEquals(codeAt("val count = a / b", "count"), true)
+    }
+
+    test("code after a closed comment is code again") {
+      assertEquals(codeAt("/* note */ val count = 1", "count"), true)
+    }
+
+    test("code after a closed string is code again") {
+      assertEquals(codeAt("val s = \"x\"; val count = 1", "count"), true)
+    }
+
+    test("nested braces inside an interpolation do not end it early") {
+      val source = ("val s = \"#" + "{ xs.map { x => x } }\"; val count = 1")
+      assertEquals(codeAt(source, "count"), true)
+    }
+  }
+}
+
+new SourceRegionsSpec().run()

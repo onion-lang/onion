@@ -1,0 +1,69 @@
+import {
+  onion.tools.lsp.OnionTextDocumentService
+  org.eclipse.lsp4j.*
+  regression.LspSuite
+  regression.RecordingClient
+}
+
+class LspCompletionSpec extends LspSuite {
+public:
+  def this {
+    test("includes keyword completions") {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val service = server.getTextDocumentService() as OnionTextDocumentService
+      openDocument(service, "file:///test.on", "cla")
+      val labels = labelsAt(service, "file:///test.on", 0, 3)
+      assert(labels.contains("class"))
+    }
+
+    test("includes user-defined class symbols") {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val service = server.getTextDocumentService() as OnionTextDocumentService
+      openDocument(service, "file:///test.on", """class Customer { }
+val c = new Cust""")
+      val labels = labelsAt(service, "file:///test.on", 1, 18)
+      assert(labels.contains("Customer"))
+    }
+
+    test("includes user-defined method symbols") {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val service = server.getTextDocumentService() as OnionTextDocumentService
+      openDocument(service, "file:///test.on", """class Calc {
+  def add(a: Int, b: Int): Int = a + b
+}
+val c = new Calc()
+c.ad""")
+      val labels = labelsAt(service, "file:///test.on", 4, 4)
+      assert(labels.contains("add"))
+    }
+
+    test("includes user-defined variable symbols") {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val service = server.getTextDocumentService() as OnionTextDocumentService
+      openDocument(service, "file:///test.on", """def main(): void {
+  val counter: Int = 0
+  count
+}""")
+      val labels = labelsAt(service, "file:///test.on", 2, 7)
+      assert(labels.contains("counter"))
+    }
+
+    test("filters completions by prefix") {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val service = server.getTextDocumentService() as OnionTextDocumentService
+      openDocument(service, "file:///test.on", """class Alpha { }
+class Beta { }
+val a = new Al""")
+      val labels = labelsAt(service, "file:///test.on", 2, 14)
+      assert(labels.contains("Alpha"))
+      assert(!labels.contains("Beta"))
+    }
+  }
+}
+
+new LspCompletionSpec().run()

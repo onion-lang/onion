@@ -1,0 +1,48 @@
+import {
+  onion.tools.lsp.OnionTextDocumentService
+  org.eclipse.lsp4j.*
+  regression.LspSuite
+  regression.RecordingClient
+}
+
+class LspWorkspaceSymbolSpec extends LspSuite {
+public:
+  def this {
+    test("advertises workspace symbol support in initialize result") {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val initParams = new InitializeParams()
+      val result = server.initialize(initParams).get()
+      assert(result.getCapabilities().getWorkspaceSymbolProvider() != null)
+    }
+
+    test("returns workspace symbols from open documents") {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val service = server.getTextDocumentService() as OnionTextDocumentService
+      openDocument(service, "file:///a.on", """class Calculator {
+  def add(a: Int, b: Int): Int = a + b
+}""")
+      openDocument(service, "file:///b.on", """class Logger {
+  def log(msg: String): void { }
+}""")
+      val params = new WorkspaceSymbolParams("Calc")
+      val symbols = server.getWorkspaceService().symbol(params).get().getRight()
+      assert(symbols.stream().anyMatch((sym: WorkspaceSymbol) -> sym.getName() == "Calculator"))
+      assert(!symbols.stream().anyMatch((sym: WorkspaceSymbol) -> sym.getName() == "Logger"))
+    }
+
+    test("returns all symbols for an empty query") {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val service = server.getTextDocumentService() as OnionTextDocumentService
+      openDocument(service, "file:///a.on", """class Box { }
+""")
+      val params = new WorkspaceSymbolParams("")
+      val symbols = server.getWorkspaceService().symbol(params).get().getRight()
+      assert(symbols.stream().anyMatch((sym: WorkspaceSymbol) -> sym.getName() == "Box"))
+    }
+  }
+}
+
+new LspWorkspaceSymbolSpec().run()

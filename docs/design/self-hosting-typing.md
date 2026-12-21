@@ -119,6 +119,27 @@ makes it nullable. An empty `[]` or `[:]` is typed after its siblings, from thei
 |---|---|
 | Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
 
+## Typing: the helpers around a method call
+
+- `OnionCallSupport.on` (`-Donion.callsupport=scala` forces the stand-ins):
+  - named arguments, defaults, untyped lambda arguments and the written order of named
+    arguments (#2767): `OnionArgumentHelpers`, beside `ArgumentHelpers`
+  - checking and packing a call's arguments (varargs, Java callees, named calls):
+    `OnionCallArguments`, beside `CallArgumentTypingSupport`
+  - E0005 and the ambiguity errors with their hints: `OnionCallReporting`, beside
+    `MethodCallReportingSupport`
+  - `p.copy()` and `p.copy(y = 9)` on a record: `OnionRecordCopy`, beside `RecordCopySupport`
+  - the overload for a call with untyped lambda arguments: `OnionCallFallback`, beside
+    `MethodCallFallbackSupport`
+
+Their Scala host, `CallSupportHost.scala`, keeps the overload machinery, substitutions and
+inference on the Scala side. The Scala classes keep their signatures, so their callers do not
+change.
+
+| Check | Result |
+|---|---|
+| Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
 ## Typing: names, `this` and string literals
 
 `OnionNames.on` types a bare name (a local, smart-cast when narrowed; else a field of the

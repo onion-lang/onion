@@ -1,0 +1,605 @@
+import { regression.ShellSuite }
+
+class RegexSpec extends ShellSuite {
+public:
+  def this {
+    // Regex library
+    // matching
+    test("matches entire string with pattern") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    if (Regex::matches("hello123", "[a-z]+[0-9]+")) {
+      return "matched";
+    } else {
+      return "no match";
+    }
+  }
+}
+""", "None")
+      assertSuccess("matched", result)
+    }
+
+    test("fails when pattern does not match entire string") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    if (Regex::matches("hello123world", "[a-z]+[0-9]+")) {
+      return "matched";
+    } else {
+      return "no match";
+    }
+  }
+}
+""", "None")
+      assertSuccess("no match", result)
+    }
+
+    test("finds pattern anywhere in string") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    if (Regex::find("abc123def", "[0-9]+")) {
+      return "found";
+    } else {
+      return "not found";
+    }
+  }
+}
+""", "None")
+      assertSuccess("found", result)
+    }
+
+    // extraction
+    test("finds all matches") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val matches: List[String] = Regex::findAll("a1b2c3", "[0-9]");
+    return matches.size.toString();
+  }
+}
+""", "None")
+      assertSuccess("3", result)
+    }
+
+    test("finds first match") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Regex::findFirst("hello world", "[a-z]+");
+  }
+}
+""", "None")
+      assertSuccess("hello", result)
+    }
+
+    test("returns empty string when no match found") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val found: String = Regex::findFirst("hello", "[0-9]+");
+    if (found == "") {
+      return "empty";
+    } else {
+      return found;
+    }
+  }
+}
+""", "None")
+      assertSuccess("empty", result)
+    }
+
+    test("extracts capturing groups") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val groups: List[String] = Regex::groups("John:25", "([a-zA-Z]+):([0-9]+)");
+    return groups[1] + "-" + groups[2];
+  }
+}
+""", "None")
+      assertSuccess("John-25", result)
+    }
+
+    test("extracts capturing groups from every match") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val all: List[List[String]] = Regex::groupsAll("a1b2c3", "([a-z])([0-9])");
+    var result: String = "";
+    foreach g: List[String] in all {
+      result = result + g[0] + "=" + g[1] + "+" + g[2] + ";";
+    }
+    return result;
+  }
+}
+""", "None")
+      assertSuccess("a1=a+1;b2=b+2;c3=c+3;", result)
+    }
+
+    test("returns an empty list when groupsAll finds no match") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val all: List[List[String]] = Regex::groupsAll("no digits here", "([0-9]+)");
+    return all.size;
+  }
+}
+""", "None")
+      assertSuccess(0, result)
+    }
+
+    // replacement
+    test("replaces all occurrences") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Regex::replace("a1b2c3", "[0-9]", "X");
+  }
+}
+""", "None")
+      assertSuccess("aXbXcX", result)
+    }
+
+    test("replaces first occurrence only") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Regex::replaceFirst("a1b2c3", "[0-9]", "X");
+  }
+}
+""", "None")
+      assertSuccess("aXb2c3", result)
+    }
+
+    test("supports backreferences in replacement") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Regex::replace("hello world", "([a-z]+)", "[$1]");
+  }
+}
+""", "None")
+      assertSuccess("[hello] [world]", result)
+    }
+
+    // splitting
+    test("splits by pattern") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    // "a1b2c3" split by "[0-9]" gives ["a", "b", "c"] (no trailing delimiter)
+    val parts: List[String] = Regex::split("a1b2c3d", "[0-9]");
+    return parts.size.toString();
+  }
+}
+""", "None")
+      assertSuccess("4", result)
+    }
+
+    test("splits by literal delimiter") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val parts: List[String] = Regex::split("a-b-c-d", "-");
+    return parts[0] + "," + parts[1] + "," + parts[2] + "," + parts[3];
+  }
+}
+""", "None")
+      assertSuccess("a,b,c,d", result)
+    }
+
+    // invalid pattern
+    test("reports an invalid pattern to matchGroups with a Regex::matchGroups-prefixed message") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      Regex::matchGroups("x", "(");
+      return "no-throw";
+    } catch e: IllegalArgumentException {
+      return e.getMessage();
+    }
+  }
+}
+""", "None")
+      val message = successText(result)
+      assert(message.startsWith("Regex::matchGroups: invalid pattern"))
+    }
+
+    test("reports an invalid pattern to captureGroup with a Regex::captureGroup-prefixed message") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      Regex::captureGroup("x", "(", 1);
+      return "no-throw";
+    } catch e: IllegalArgumentException {
+      return e.getMessage();
+    }
+  }
+}
+""", "None")
+      val message = successText(result)
+      assert(message.startsWith("Regex::captureGroup: invalid pattern"))
+    }
+
+    test("reports a missing group to captureGroup, naming the call and the group count") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      Regex::captureGroup("12", "(\\d+)", 3);
+      return "no-throw";
+    } catch e: IllegalArgumentException {
+      return e.getMessage();
+    }
+  }
+}
+""", "None")
+      val message = successText(result)
+      assert(message.startsWith("Regex::captureGroup: group 3 does not exist;"))
+    }
+
+    test("reports an invalid pattern to matches with an Regex::matches-prefixed message, not the raw JDK one") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      Regex::matches("abc", "[");
+      return "no-throw";
+    } catch e: IllegalArgumentException {
+      return e.getMessage();
+    }
+  }
+}
+""", "None")
+      val message = successText(result)
+      assert(message.startsWith("Regex::matches:"))
+    }
+
+    test("reports an invalid pattern to find with an Regex::find-prefixed message, not the raw JDK one") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      Regex::find("abc", "[");
+      return "no-throw";
+    } catch e: IllegalArgumentException {
+      return e.getMessage();
+    }
+  }
+}
+""", "None")
+      val message = successText(result)
+      assert(message.startsWith("Regex::find:"))
+    }
+
+    test("reports an invalid pattern to findAll with an Regex::findAll-prefixed message, not the raw JDK one") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      Regex::findAll("abc", "[");
+      return "no-throw";
+    } catch e: IllegalArgumentException {
+      return e.getMessage();
+    }
+  }
+}
+""", "None")
+      val message = successText(result)
+      assert(message.startsWith("Regex::findAll:"))
+    }
+
+    test("reports an invalid pattern to findFirst with an Regex::findFirst-prefixed message, not the raw JDK one") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      Regex::findFirst("abc", "[");
+      return "no-throw";
+    } catch e: IllegalArgumentException {
+      return e.getMessage();
+    }
+  }
+}
+""", "None")
+      val message = successText(result)
+      assert(message.startsWith("Regex::findFirst:"))
+    }
+
+    test("reports an invalid pattern to groups with an Regex::groups-prefixed message, not the raw JDK one") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      Regex::groups("abc", "[");
+      return "no-throw";
+    } catch e: IllegalArgumentException {
+      return e.getMessage();
+    }
+  }
+}
+""", "None")
+      val message = successText(result)
+      assert(message.startsWith("Regex::groups:"))
+    }
+
+    test("reports an invalid pattern to groupsAll with an Regex::groupsAll-prefixed message, not the raw JDK one") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      Regex::groupsAll("abc", "[");
+      return "no-throw";
+    } catch e: IllegalArgumentException {
+      return e.getMessage();
+    }
+  }
+}
+""", "None")
+      val message = successText(result)
+      assert(message.startsWith("Regex::groupsAll:"))
+    }
+
+    test("reports an invalid pattern to replace with an Regex::replace-prefixed message, not the raw JDK one") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      Regex::replace("abc", "[", "x");
+      return "no-throw";
+    } catch e: IllegalArgumentException {
+      return e.getMessage();
+    }
+  }
+}
+""", "None")
+      val message = successText(result)
+      assert(message.startsWith("Regex::replace:"))
+    }
+
+    test("reports an invalid pattern to replaceFirst with an Regex::replaceFirst-prefixed message, not the raw JDK one") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      Regex::replaceFirst("abc", "[", "x");
+      return "no-throw";
+    } catch e: IllegalArgumentException {
+      return e.getMessage();
+    }
+  }
+}
+""", "None")
+      val message = successText(result)
+      assert(message.startsWith("Regex::replaceFirst:"))
+    }
+
+    test("reports an invalid pattern to split with an Regex::split-prefixed message, not the raw JDK one") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      Regex::split("abc", "[");
+      return "no-throw";
+    } catch e: IllegalArgumentException {
+      return e.getMessage();
+    }
+  }
+}
+""", "None")
+      val message = successText(result)
+      assert(message.startsWith("Regex::split:"))
+    }
+
+    test("reports an invalid pattern to split(limit) with an Regex::split-prefixed message, not the raw JDK one") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      Regex::split("abc", "[", 2);
+      return "no-throw";
+    } catch e: IllegalArgumentException {
+      return e.getMessage();
+    }
+  }
+}
+""", "None")
+      val message = successText(result)
+      assert(message.startsWith("Regex::split:"))
+    }
+
+    // invalid replacement
+    test("names Regex::replace for a missing group") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      Regex::replace("2024-05", "(\\d+)-(\\d+)", "$3");
+      return "no-throw";
+    } catch e: IllegalArgumentException {
+      return e.getMessage();
+    }
+  }
+}
+""", "None")
+      val message = successText(result)
+      assert(message.startsWith("Regex::replace: invalid replacement \"$3\""), message)
+      assert(message.contains("\\\\$"), message)
+    }
+
+    test("names Regex::replaceFirst for a bare dollar") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      Regex::replaceFirst("cost 5", "\\d", "$");
+      return "no-throw";
+    } catch e: IllegalArgumentException {
+      return e.getMessage();
+    }
+  }
+}
+""", "None")
+      val message = successText(result)
+      assert(message.startsWith("Regex::replaceFirst: invalid replacement"), message)
+      assert(message.contains("\\\\$"), message)
+    }
+
+    test("covers the Pattern overload of replace") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      Regex::replace("cost 5", re"\d", "$");
+      return "no-throw";
+    } catch e: IllegalArgumentException {
+      return e.getMessage();
+    }
+  }
+}
+""", "None")
+      val message = successText(result)
+      assert(message.startsWith("Regex::replace: invalid replacement"), message)
+      assert(message.contains("\\\\$"), message)
+    }
+
+    test("covers the Pattern overload of replaceFirst") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      Regex::replaceFirst("a1", re"(\d)", "$2");
+      return "no-throw";
+    } catch e: IllegalArgumentException {
+      return e.getMessage();
+    }
+  }
+}
+""", "None")
+      val message = successText(result)
+      assert(message.startsWith("Regex::replaceFirst: invalid replacement"), message)
+      assert(message.contains("\\\\$"), message)
+    }
+
+    // utility
+    test("quotes special characters") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val quoted: String = Regex::quote("[test]");
+    if (Regex::find("[test]", quoted)) {
+      return "found";
+    } else {
+      return "not found";
+    }
+  }
+}
+""", "None")
+      assertSuccess("found", result)
+    }
+
+    test("validates correct pattern") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    if (Regex::isValid("[a-z]+")) {
+      return "valid";
+    } else {
+      return "invalid";
+    }
+  }
+}
+""", "None")
+      assertSuccess("valid", result)
+    }
+
+    test("detects invalid pattern") {
+      val result = runScript("""
+import { onion.Regex; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    if (Regex::isValid("[invalid")) {
+      return "valid";
+    } else {
+      return "invalid";
+    }
+  }
+}
+""", "None")
+      assertSuccess("invalid", result)
+    }
+  }
+}
+
+new RegexSpec().run()

@@ -1,0 +1,66 @@
+import {
+  regression.ShellSuite
+  onion.tools.ShellOutcome
+}
+
+/**
+ * `<`, `<=`, `>`, `>=` accepted only numbers, so `"abc" < "abd"` or comparing two dates was
+ * E0001 and needed `a.compareTo(b) < 0`. For a non-null operand with `compareTo` (any
+ * `Comparable`: String, BigDecimal, LocalDate, a user class conforming to Comparable), the
+ * operators now mean `a.compareTo(b) < 0` etc., as in Kotlin. Numbers are unchanged.
+ */
+class ComparableOperatorSpec extends ShellSuite {
+  def eval(body: String, prelude: String = ""): ShellOutcome =
+    runScript("""
+#{prelude}
+class Test {
+public:
+  static def main(args: String[]): String {
+    #{body}
+  }
+}
+""", "None")
+
+public:
+  def this {
+    test("compares Strings") {
+      assertSuccess("truefalsetruetrue", eval("return \"\" + (\"abc\" < \"abd\") + (\"b\" <= \"a\") + (\"b\" > \"a\") + (\"a\" >= \"a\")"))
+    }
+
+    test("compares java.time dates") {
+      assertSuccess("truefalse", eval("""val a = java.time.LocalDate::of(2026, 1, 2)
+val b = java.time.LocalDate::of(2026, 3, 4)
+return "" + (a < b) + (b < a)"""))
+    }
+
+    test("compares BigDecimal by value") {
+      assertSuccess("true", eval("return \"\" + (new java.math.BigDecimal(\"1.50\") >= new java.math.BigDecimal(\"1.5\"))"))
+    }
+
+    test("compares a user class conforming to Comparable") {
+      assertSuccess("true", eval("return \"\" + (new V(1) < new V(2))", """class V(val n: Int) conforms Comparable[V] {
+public:
+  def compareTo(o: V): Int = n - o.n
+}"""))
+    }
+
+    test("works in a filter lambda") {
+      assertSuccess("[apple, fig]", eval("return \"\" + [\"pear\", \"apple\", \"fig\"].filter { w -> w < \"g\" }"))
+    }
+
+    test("leaves numeric comparison unchanged") {
+      assertSuccess("truefalse", eval("return \"\" + (1 < 2) + (2.5 >= 3)"))
+    }
+
+    test("still rejects a non-Comparable operand") {
+      assertFailure(-1, eval("return \"\" + (new Object() < new Object())"))
+    }
+
+    test("still rejects a nullable operand") {
+      assertFailure(-1, eval("""val s: String? = "a"
+return "" + (s < "b")"""))
+    }
+  }
+}
+
+new ComparableOperatorSpec().run()

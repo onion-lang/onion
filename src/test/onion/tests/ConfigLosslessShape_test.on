@@ -1,0 +1,500 @@
+import { regression.ShellSuite }
+
+class ConfigLosslessShapeSpec extends ShellSuite {
+  val decl: String = """record Server(host: String, port: Int, debug: Boolean) {
+  shape cfg = config
+}
+"""
+  val nullableDecl: String = """record Cfg(host: String, port: Int?) {
+  shape cfg = config
+}
+"""
+  val strDecl: String = """record Note(text: String) {
+  shape doc = config
+}
+"""
+
+  def defects(text: String): String =
+    successText(runScript(decl + """class Test {
+public:
+  static def main(args: String[]): String {
+""" + "    return Server::cfg().parseLossless(\"" + text + """").toString()
+  }
+}
+""", "None"))
+
+  def readBack(value: String): onion.tools.ShellOutcome =
+    runScript("""record Note(text: String) {
+  shape doc = config
+}
+class Test {
+public:
+  static def main(args: String[]): String {
+    val got = Note::doc().parse("text = VALUE\n")
+    if got.isBad() {
+      val d = got.defects()[0]
+      return "bad " + d.path() + " line " + d.origin().line()
+    }
+    return "ok [" + got.get().text() + "]"
+  }
+}
+""".replace("VALUE", value), "None")
+
+  def parseConfig(body: String): onion.tools.ShellOutcome =
+    runScript(decl + """class Test {
+public:
+  static def main(args: String[]): String {
+""" + body + """
+  }
+}
+""", "None")
+
+public:
+  def this {
+    test("names the near-miss key and its line when a component is absent") {
+      val out = defects("HOST = h\\nprot = 8080\\ndebug = true\\n")
+      assert(out.contains("did you mean \"HOST\" on line 1?"), out)
+      assert(out.contains("did you mean \"prot\" on line 2?"), out)
+    }
+
+    test("adds no hint when no unknown key is close") {
+      val out = defects("host = h\\nport = 1\\n")
+      assert(out.contains("debug") && out.contains("absent") && !out.contains("did you mean"), out)
+    }
+
+    test("reproduces a messy document byte for byte, trailing newline included") {
+      val r = runScript(decl + """class Test {
+public:
+  static def main(args: String[]): Boolean {
+    val text = "# production\nhost = example.com\n\nport   =   007\ndebug = false\n# keep me\nextra = untouched\n"
+    val got = Server::cfg().parseLossless(text).get()
+    return Server::cfg().printLossless(got.value(), got.residue()) == text
+  }
+}
+""", "None")
+      assertSuccess(true, r)
+    }
+
+    test("reproduces a document with no trailing newline") {
+      val r = runScript(decl + """class Test {
+public:
+  static def main(args: String[]): Boolean {
+    val text = "host = h\nport = 1\ndebug = true"
+    val got = Server::cfg().parseLossless(text).get()
+    return Server::cfg().printLossless(got.value(), got.residue()) == text
+  }
+}
+""", "None")
+      assertSuccess(true, r)
+    }
+
+    test("holds over a corpus of spacing/order/comment variations") {
+      val r = runScript(decl + """class Test {
+public:
+  static def check(text: String): Boolean {
+    val got = Server::cfg().parseLossless(text).get()
+    return Server::cfg().printLossless(got.value(), got.residue()) == text
+  }
+  static def main(args: String[]): Int {
+    val corpus = [
+      "host=h\nport=1\ndebug=true\n",
+      "debug = true\nhost = h\nport = 1\n",
+      "  # indented comment\nhost = h\nport = 0007\ndebug = false\n\n\n",
+      "host = spaces  in  value\nport = 1\ndebug = true\n# tail comment"
+    ]
+    var ok = 0
+    foreach t: String in corpus {
+      if check(t) { ok = ok + 1 }
+    }
+    return ok
+  }
+}
+""", "None")
+      assertSuccess(4, r)
+    }
+
+    test("re-renders only the edited value; comments, spacing and other spellings survive") {
+      val r = runScript(decl + """class Test {
+public:
+  static def main(args: String[]): String {
+    val text = "# prod\nhost = a.example\nport   =   007\ndebug = false\n"
+    val got = Server::cfg().parseLossless(text).get()
+    val edited = got.value().copy(host = "b.example")
+    return Server::cfg().printLossless(edited, got.residue())
+  }
+}
+""", "None")
+      assertSuccess("""# prod
+host = b.example
+port   =   007
+debug = false
+""", r)
+    }
+
+    test("keeps an unchanged component's original spelling (007 stays 007)") {
+      val r = runScript(decl + """class Test {
+public:
+  static def main(args: String[]): String {
+    val text = "host = h\nport = 007\ndebug = false\n"
+    val got = Server::cfg().parseLossless(text).get()
+    // port's typed value is 7; unchanged, so its spelling must survive
+    val edited = got.value().copy(debug = true)
+    return Server::cfg().printLossless(edited, got.residue())
+  }
+}
+""", "None")
+      assertSuccess("""host = h
+port = 007
+debug = true
+""", r)
+    }
+
+    test("satisfies L1 through the canonical printer") {
+      val r = runScript(decl + """class Test {
+public:
+  static def main(args: String[]): Boolean {
+    val s = Server::cfg()
+    val v = new Server("h", 8080, true)
+    return s.parse(s.print(v)).get() == v
+  }
+}
+""", "None")
+      assertSuccess(true, r)
+    }
+
+    test("reports a missing key, a bad value, a duplicate and a malformed line as positioned defects") {
+      val r = runScript(decl + """class Test {
+public:
+  static def main(args: String[]): String {
+    val missing = Server::cfg().parse("host = h\ndebug = true\n")
+    val bad = Server::cfg().parse("host = h\nport = many\ndebug = true\n")
+    val dup = Server::cfg().parse("host = a\nhost = b\nport = 1\ndebug = true\n")
+    val malformed = Server::cfg().parse("host = h\nwhat is this\nport = 1\ndebug = true\n")
+    return "" + missing.defects().size + (missing.defects()[0] as Defect).path() + "/" +
+           bad.defects().size + (bad.defects()[0] as Defect).origin().line() + "/" +
+           dup.defects().size + "/" + malformed.defects().size
+  }
+}
+""", "None")
+      assertSuccess("1port/12/1/1", r)
+    }
+
+    test("print refuses rather than silently splitting a value containing a newline into a bogus extra line") {
+      val r = runScript(decl + """class Test {
+public:
+  static def main(args: String[]): String {
+    val v = new Server("evil\nport = 9999", 8080, true)
+    try {
+      Server::cfg().print(v)
+      return "no exception"
+    } catch e: IllegalArgumentException {
+      return "refused"
+    }
+  }
+}
+""", "None")
+      assertSuccess("refused", r)
+    }
+
+    test("printLossless refuses the same way, instead of injecting an indistinguishable extra entry") {
+      val r = runScript(decl + """class Test {
+public:
+  static def main(args: String[]): String {
+    val text = "host = h\nport = 8080\ndebug = true\n"
+    val got = Server::cfg().parseLossless(text).get()
+    val edited = got.value().copy(host = "evil\nport = 9999")
+    try {
+      Server::cfg().printLossless(edited, got.residue())
+      return "no exception"
+    } catch e: IllegalArgumentException {
+      return "refused"
+    }
+  }
+}
+""", "None")
+      assertSuccess("refused", r)
+    }
+
+    test("parse reads an absent key as null instead of a defect") {
+      val r = runScript(nullableDecl + """class Test {
+public:
+  static def main(args: String[]): String {
+    val s = Cfg::cfg()
+    val withPort = s.parse("host = example.com\nport = 8080\n").get()
+    val withoutPort = s.parse("host = example.com\n").get()
+    return withPort.port() + "|" + (withoutPort.port() == null)
+  }
+}
+""", "None")
+      assertSuccess("8080|true", r)
+    }
+
+    test("print omits the line for a null component, and round-trips through parse") {
+      val r = runScript(nullableDecl + """class Test {
+public:
+  static def main(args: String[]): Boolean {
+    val s = Cfg::cfg()
+    val v = new Cfg("example.com", null)
+    return s.print(v) == "host = example.com\n" && s.parse(s.print(v)).get() == v
+  }
+}
+""", "None")
+      assertSuccess(true, r)
+    }
+
+    test("printLossless deletes the line when an edit sets a present component to null") {
+      val r = runScript(nullableDecl + """class Test {
+public:
+  static def main(args: String[]): String {
+    val text = "host = example.com\nport = 8080\n"
+    val got = Cfg::cfg().parseLossless(text).get()
+    val edited = got.value().copy(port = null)
+    return Cfg::cfg().printLossless(edited, got.residue())
+  }
+}
+""", "None")
+      assertSuccess("""host = example.com
+""", r)
+    }
+
+    test("printLossless appends a line when an edit sets an absent component to non-null") {
+      val r = runScript(nullableDecl + """class Test {
+public:
+  static def main(args: String[]): String {
+    val text = "host = example.com\n"
+    val got = Cfg::cfg().parseLossless(text).get()
+    val edited = new Cfg(got.value().host(), 8080)
+    return Cfg::cfg().printLossless(edited, got.residue())
+  }
+}
+""", "None")
+      assertSuccess("""host = example.com
+port = 8080
+""", r)
+    }
+
+    test("printLossless appends a CRLF line to a CRLF document (#2130)") {
+      val r = runScript(nullableDecl + """class Test {
+public:
+  static def main(args: String[]): String {
+    val text = "host = example.com\r\nextra = 1\r\n"
+    val got = Cfg::cfg().parseLossless(text).get()
+    val edited = new Cfg(got.value().host(), 8080)
+    return Cfg::cfg().printLossless(edited, got.residue())
+  }
+}
+""", "None")
+      assertSuccess("host = example.com\r\nextra = 1\r\nport = 8080\r\n", r)
+    }
+
+    test("printLossless is a no-op when an absent component stays null") {
+      val r = runScript(nullableDecl + """class Test {
+public:
+  static def main(args: String[]): String {
+    val text = "host = example.com\n"
+    val got = Cfg::cfg().parseLossless(text).get()
+    return Cfg::cfg().printLossless(got.value(), got.residue())
+  }
+}
+""", "None")
+      assertSuccess("""host = example.com
+""", r)
+    }
+
+    test("reads a '#' glued to a value as part of the value (a trailing comment is #3165)") {
+      val r = runScript(decl + """class Test {
+public:
+  static def main(args: String[]): String {
+    val text = "host = example.com#primary\nport = 1\ndebug = true\n"
+    val got = Server::cfg().parse(text).get()
+    return got.host()
+  }
+}
+""", "None")
+      assertSuccess("example.com#primary", r)
+    }
+
+    test("satisfies L1 through the canonical printer, padded with spaces on both sides") {
+      val r = runScript(strDecl + """class Test {
+public:
+  static def main(args: String[]): Boolean {
+    val s = Note::doc()
+    val v = new Note("  x  ")
+    return s.parse(s.print(v)).get() == v
+  }
+}
+""", "None")
+      assertSuccess(true, r)
+    }
+
+    test("quotes a padded value on print, and keeps an unpadded one unquoted") {
+      val r = runScript(strDecl + """class Test {
+public:
+  static def main(args: String[]): String {
+    return Note::doc().print(new Note("  x  ")) + "|" + Note::doc().print(new Note("x"))
+  }
+}
+""", "None")
+      assertSuccess("""text = "  x  "
+|text = x
+""", r)
+    }
+
+    test("escapes a literal quote and backslash inside a padded value, and reads them back") {
+      val r = runScript(strDecl + """class Test {
+public:
+  static def main(args: String[]): Boolean {
+    val s = Note::doc()
+    val v = new Note(" a\"b\\c ")
+    return s.parse(s.print(v)).get() == v
+  }
+}
+""", "None")
+      assertSuccess(true, r)
+    }
+
+    test("printLossless quotes only the edited, now-padded value; other lines are untouched") {
+      val r = runScript(strDecl + """class Test {
+public:
+  static def main(args: String[]): String {
+    val text = "# n\ntext = hello\n"
+    val got = Note::doc().parseLossless(text).get()
+    val edited = got.value().copy(text = "  hi  ")
+    return Note::doc().printLossless(edited, got.residue())
+  }
+}
+""", "None")
+      assertSuccess("""# n
+text = "  hi  "
+""", r)
+    }
+
+    test("printLossless keeps an unchanged quoted value's original spelling verbatim") {
+      val r = runScript("""record Pair(a: String, b: String) {
+  shape doc = config
+}
+class Test {
+public:
+  static def main(args: String[]): String {
+    val text = "a = \"  x  \"\nb = y\n"
+    val got = Pair::doc().parseLossless(text).get()
+    val edited = got.value().copy(b = "z")
+    return Pair::doc().printLossless(edited, got.residue())
+  }
+}
+""", "None")
+      assertSuccess("""a = "  x  "
+b = z
+""", r)
+    }
+
+    test("unquotes a quoted value and keeps the padding inside the quotes") {
+      assertSuccess("ok [Alice]", readBack("\\\"Alice\\\""))
+      assertSuccess("ok [  Alice  ]", readBack("\\\"  Alice  \\\""))
+      assertSuccess("ok [Alice]", readBack("  Alice  "))
+    }
+
+    test("treats only \\\" and \\\\ as escapes; any other backslash stays literal") {
+      assertSuccess("ok [a\\b]", readBack("\\\"a\\\\\\\\b\\\""))
+      assertSuccess("ok [a\\nb]", readBack("\\\"a\\\\nb\\\""))
+    }
+
+    test("reports a malformed quoted value as a positioned defect") {
+      val malformed = ["\\\"", "\\\"abc", "\\\"a\\\" and \\\"b\\\"", "\\\"abc\\\\\\\""]
+      foreach v in malformed {
+      assertSuccess("bad text line 1", readBack(v)) }
+    }
+
+    test("round-trips a value that itself starts with a quote, or is one") {
+      val r = runScript("""record Note(text: String) {
+  shape doc = config
+}
+class Test {
+public:
+  static def main(args: String[]): String {
+    val s = Note::doc()
+    var out = ""
+    foreach t in ["\"", "\"Alice\"", "\"a\\b"] {
+      val v = new Note(t)
+      out = out + s.print(v) + (s.parse(s.print(v)).get() == v) + ";"
+    }
+    return out
+  }
+}
+""", "None")
+      assertSuccess("""text = "\""
+true;text = "\"Alice\""
+true;text = "\"a\\b"
+true;""", r)
+    }
+
+    test("a lossy shape refuses parseLossless instead of pretending") {
+      val r = runScript("""record Pt(x: Int, y: Int) {
+  shape text = re"(-?\d+),(-?\d+)"
+}
+class Test {
+public:
+  static def main(args: String[]): String {
+    if Pt::text().isLossless() { return "claims lossless?!" }
+    try {
+      Pt::text().parseLossless("1,2")
+      return "no exception"
+    } catch e: UnsupportedOperationException {
+      return "refused"
+    }
+  }
+}
+""", "None")
+      assertSuccess("refused", r)
+    }
+
+    test("a foreign residue is rejected, never misrendered through") {
+      val r = runScript("""record A(host: String, port: Int, debug: Boolean) {
+  shape cfg = config
+}
+record B(name: String) {
+  shape cfg = config
+}
+class Test {
+public:
+  static def main(args: String[]): String {
+    val ra = A::cfg().parseLossless("host = h\nport = 1\ndebug = true\n").get()
+    try {
+      B::cfg().printLossless(new B("x"), ra.residue())
+      return "accepted foreign residue?!"
+    } catch e: IllegalArgumentException {
+      return "rejected"
+    }
+  }
+}
+""", "None")
+      assertSuccess("rejected", r)
+    }
+
+    test("is not part of a String, Int or Boolean value") {
+      val r = parseConfig("""    val s = Server::cfg().parse("host = db   # primary\nport = 5432  # p\ndebug = false # d\n").get()
+""" + "    return s.host() + \"|\" + s.port() + \"|\" + s.debug()")
+      assertSuccess("db|5432|false", r)
+    }
+
+    test("leaves a glued # and a quoted ' #' as value text, and print quotes ' #'") {
+      val r = parseConfig("""    val a = Server::cfg().parse("host = a#b\nport = 1\ndebug = true\n").get().host()
+""" + """    val b = Server::cfg().parse("host = \"a #b\" # c\nport = 1\ndebug = true\n").get().host()
+""" + """    val v = new Server("x #y", 1, true)
+""" + """    val c = Server::cfg().parse(Server::cfg().print(v)).get().host()
+""" + "    return a + \"|\" + b + \"|\" + c")
+      assertSuccess("a#b|a #b|x #y", r)
+    }
+
+    test("survives an edit of its own line") {
+      val r = parseConfig("""    val l = Server::cfg().parseLossless("host = h\nport = 5432  # default\ndebug = false\n").get()
+""" + "    return Server::cfg().printLossless(l.value().copy(port = 80), l.residue())")
+      assertSuccess("""host = h
+port = 80  # default
+debug = false
+""", r)
+    }
+  }
+}
+
+new ConfigLosslessShapeSpec().run()

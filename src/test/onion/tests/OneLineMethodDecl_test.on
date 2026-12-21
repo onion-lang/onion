@@ -1,0 +1,40 @@
+import { regression.ShellSuite }
+
+/**
+ * A no-body (abstract/interface) method declaration immediately followed by `}`
+ * on the same line must parse; previously it terminated with eos() (which does
+ * not accept `}`), so `interface A { def f(): Int }` was a syntax error.
+ */
+class OneLineMethodDeclSpec extends ShellSuite {
+  def ok(program: String, expected: Int): void = assertSuccess(expected, runScript(program, "None"))
+
+public:
+  def this {
+    // one-line method declarations
+    test("one-line interface with an abstract method") {
+      ok("""interface A { def f(): Int }
+class C conforms A { public: def this {} def f(): Int { return 5 } }
+def main(args: String[]): Int { return new C().f() }""", 5)
+    }
+
+    test("one-line interface with a = expr default method") {
+      ok("""interface A { def f(): Int = 6 }
+class C conforms A { public: def this {} }
+def main(args: String[]): Int { return new C().f() }""", 6)
+    }
+
+    test("still parses the = expr method form (regression)") {
+      ok("class C { public: def this {} def f(): Int = 42 }\ndef main(args: String[]): Int { return new C().f() }", 42)
+    }
+
+    test("still parses interface default methods with block bodies (regression)") {
+      ok("""interface A {
+  def f(): Int { return 9 }
+}
+class C conforms A { public: def this {} }
+def main(args: String[]): Int { return new C().f() }""", 9)
+    }
+  }
+}
+
+new OneLineMethodDeclSpec().run()

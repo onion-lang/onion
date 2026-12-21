@@ -1,0 +1,164 @@
+import {
+  java.io.ByteArrayOutputStream
+  java.io.PrintStream
+  onion.tools.ScriptRunner
+  regression.CliRun
+  regression.CliSuite
+}
+
+/**
+ * `ScriptRunner.run` translated every successful `main` invocation to process exit
+ * code 0, discarding the `Int` `main` actually returned. `Shell.run` already carries
+ * that value correctly (`Shell.Success(value)` -- see `ToolContractCliSpec`, which
+ * asserts on the wrapped value directly), but `ScriptRunner`, the real `onion` CLI
+ * entry point, threw it away: `case Shell.Success(_) => 0`. `docs/guide/tools.md`
+ * documents a failing tool CLI as returning `1` "from main"; nothing translated that
+ * into the OS-level exit code the actual command line reports, so a missing argument
+ * or unknown option printed the right message and still exited 0.
+ */
+class ScriptRunnerExitCodeSpec extends CliSuite {
+  /** The exit code of a run, and what it printed to either stream. */
+  def runCli(words: List[String]): CliRun {
+    val bytes = new ByteArrayOutputStream()
+    val savedOut = System::out
+    try (val stream = new PrintStream(bytes, true, "UTF-8")) {
+      System::setOut(stream)
+      val run = captureErr { new ScriptRunner().run(words.toArray(new String[0])) }
+      stream.flush()
+      return new CliRun(run.exitCode(), bytes.toString("UTF-8") + run.text())
+    } finally {
+      System::setOut(savedOut)
+    }
+  }
+
+  def writeScript(source: String): String = sourceFile("onion-exitcode", source).toString()
+
+public:
+  def this {
+    test("a main returning a non-zero Int becomes the process exit code") {
+      val path = writeScript(
+        """def main(args: String[]): Int {
+  IO::println("about to fail")
+  return 1
+}
+""")
+
+      val captured = runCli([path])
+      val exitCode = captured.exitCode()
+      val out = captured.text()
+
+      assertEquals(exitCode, 1)
+      assert(out.contains("about to fail"), out)
+    }
+
+    test("a main returning 0 keeps exiting 0") {
+      val path = writeScript(
+        """def main(args: String[]): Int {
+  return 0
+}
+""")
+
+      assertEquals(runCli([path]).exitCode(), 0)
+    }
+
+    test("a void main still exits 0") {
+      val path = writeScript(
+        """def main(): void {
+  IO::println("ok")
+}
+""")
+
+      assertEquals(runCli([path]).exitCode(), 0)
+    }
+
+    test("a tool CLI's missing-argument failure exits 1, not 0 (docs/guide/tools.md)") {
+      val path = writeScript(
+        """tool greet(name: String): Int requires { console } {
+  IO::println("hello " + name)
+  return 0
+}
+""")
+
+      val captured = runCli([path])
+      val exitCode = captured.exitCode()
+      val out = captured.text()
+
+      assertEquals(exitCode, 1)
+      assert(out.contains("missing argument"), out)
+    }
+
+    test("a tool CLI's unknown-option failure exits 1") {
+      val path = writeScript(
+        """tool greet(name: String): Int requires { console } {
+  IO::println("hello " + name)
+  return 0
+}
+""")
+
+      val captured = runCli([path, "world", "--badflag"])
+      val exitCode = captured.exitCode()
+
+      assertEquals(exitCode, 1)
+    }
+
+    test("a tool CLI's successful run still exits 0") {
+      val path = writeScript(
+        """tool greet(name: String): Int requires { console } {
+  IO::println("hello " + name)
+  return 0
+}
+""")
+
+      val captured = runCli([path, "world"])
+      val exitCode = captured.exitCode()
+      val out = captured.text()
+
+      assertEquals(exitCode, 0)
+      assert(out.contains("hello world"), out)
+    }
+
+    test("a script with no entry point exits non-zero and reports why, instead of failing silently") {
+      val path = writeScript(
+        """class Foo {
+public:
+  def bar(): String = "bar"
+}
+""")
+
+      val captured = runCli([path])
+      val exitCode = captured.exitCode()
+      val out = captured.text()
+
+      // Same exit code as any other Shell.Failure(-1) (e.g. a compile error).
+      assertEquals(exitCode, -1)
+      // Locale-independent: the class name is never translated, unlike the rest
+      // of the message (bilingual, see errorMessage.properties/errorMessage_ja.properties).
+      assert(out.contains("Foo"), out)
+    }
+
+    test("a static main(String[]) written before any public: section exits non-zero with a hint about visibility") {
+      // `static def main` with no preceding `public:` section is private by default
+      // (members default to private), so it compiles cleanly but can never be found
+      // as an entry point. The generic "no entry point found" message used to quote
+      // back this exact, already-correct signature as if it didn't exist, with no
+      // mention of visibility and no hint toward the one-word fix (`public:`).
+      val path = writeScript(
+        """class Main {
+  static def main(args: String[]): void {
+    IO::println("hi")
+  }
+}
+""")
+
+      val captured = runCli([path])
+      val exitCode = captured.exitCode()
+      val out = captured.text()
+
+      assertEquals(exitCode, -1)
+      assert(out.contains("Main"), out)
+      assert(out.contains("public:"), out)
+    }
+  }
+}
+
+new ScriptRunnerExitCodeSpec().run()

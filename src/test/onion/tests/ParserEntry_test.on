@@ -1,0 +1,34 @@
+import {
+  onion.compiler.parser.Interpolation
+  onion.compiler.parser.OnionLexer
+  onion.compiler.parser.OnionParser
+  onion.compiler.parser.TokenKinds
+  regression.CompilerSuite
+}
+
+class ParserEntrySpec extends CompilerSuite {
+public:
+  def this {
+    test("invalid lexer states preserve the selected newline behavior") {
+      val lexer = new OnionLexer("\nval")
+      lexer.switchTo(TokenKinds::IN_STATEMENT)
+      intercept(IllegalArgumentException::class) { lexer.switchTo(2) }
+      intercept(IllegalArgumentException::class) { lexer.switchTo(-1) }
+      assertEquals(lexer.getNextToken().kind, TokenKinds::EOL)
+      assertEquals(lexer.getNextToken().image, "val")
+    }
+
+    test("interpolation width accepts separators and ignores an overflowing width") {
+      assertEquals(Interpolation::interpolationWidth("1_200", false), 1200)
+      assertEquals(Interpolation::interpolationWidth("1_200", true), -1200)
+      assertEquals(Interpolation::interpolationWidth("2147483648", false), 0)
+    }
+
+    test("the fast parser uses a stackless failure for fallback") {
+      val error = intercept(OnionParser.Fail::class) { OnionParser::parse("val =") }
+      assert(error.getStackTrace().length == 0)
+    }
+  }
+}
+
+new ParserEntrySpec().run()

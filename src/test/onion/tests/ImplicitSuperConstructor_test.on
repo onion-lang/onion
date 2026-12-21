@@ -1,0 +1,73 @@
+import { regression.CompilerSuite }
+
+/**
+ * Issue #2664: a class with no constructor of its own calls `super()`. When the superclass has no
+ * accessible no-arg constructor, that is E0021 (or E0013 for a private one) at the class, as the
+ * explicit `def this { }` already reports, not a NoSuchMethodError when `new C()` runs.
+ */
+class ImplicitSuperConstructorSpec extends CompilerSuite {
+  def errorCodes(source: String): List[String] = errorCodes(source, "S.on", 10)
+
+public:
+  def this {
+    // implicit super() of a class without a constructor
+    test("rejects extends A when every parameter of A's only constructor has a default (E0021)") {
+      val codes = errorCodes(
+        """class A {
+public:
+  def this(a: Int = 1, b: Int = 2) { println("A" + a + b) }
+}
+class C extends A {
+}
+new C()
+""")
+      assert(codes == ["E0021"], "codes: #{codes}")
+    }
+
+    test("rejects extends A when A's only constructor needs an argument (E0021)") {
+      val codes = errorCodes(
+        """class A {
+public:
+  def this(a: Int) { }
+}
+class C extends A {
+}
+""")
+      assert(codes == ["E0021"], "codes: #{codes}")
+    }
+
+    test("rejects extends A when A's no-arg constructor is private (E0013)") {
+      val codes = errorCodes(
+        """class A {
+  def this { }
+}
+class C extends A {
+}
+""")
+      assert(codes == ["E0013"], "codes: #{codes}")
+    }
+
+    test("accepts extends A when A has a no-arg constructor, public or protected") {
+      assert(errorCodes(
+        """class A {
+public:
+  def this { }
+  def this(a: Int) { }
+}
+class B {
+protected:
+  def this { }
+}
+class C extends A { }
+class D extends B { }
+class E extends Object { }
+""").isEmpty)
+    }
+
+    test("accepts extends A for a class with an implicit constructor and a Java superclass with a no-arg one") {
+      assert(errorCodes("class C extends java.util.ArrayList[String] { }\n").isEmpty)
+    }
+  }
+}
+
+new ImplicitSuperConstructorSpec().run()

@@ -42,7 +42,7 @@ public:
             val path = iterator.next()
             val name = path.toString()
             if Files::isRegularFile(path) && (name.endsWith(".md") || (directory == "batteries" &&
-                (name.endsWith(".java") || name.endsWith(".on") || name.endsWith(".scala")))) {
+                (name.endsWith(".java") || name.endsWith(".on")))) {
               assert(!Files::readString(path).contains("org.onion_lang:"), name)
             }
           }

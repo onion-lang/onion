@@ -1,0 +1,63 @@
+import {
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/**
+ * #3223: an extension method with a `[T: Trait]` type parameter gets its dictionary in its
+ * own trailing slot. Before, the call site injected the dictionary into the argument list
+ * before filling defaults, so it overwrote the last real argument and the dictionary slot
+ * kept its null default: `"a".k(3)` printed the instance object, and a body that used the
+ * constraint failed at run time.
+ */
+class TypeClassExtensionMethodSpec extends ShellSuite {
+  val prelude: String = """trait Show[T] { def show(x: T): String }
+instance Show[Integer] { def show(x: Integer): String = "I" + x }
+instance Show[String] { def show(x: String): String = "S" + x }
+"""
+
+  def run(ext: String, body: String): ShellOutcome = runScript(prelude + ext + """
+def main(args: String[]): String {
+""" + (if body.contains("return") { body } else { "return " + body }) + "\n}", "None")
+
+  val ext: String = "extension String { def m[T: Show](f: Int -> T): String = this + Show[T]::show(f(2)) }"
+
+public:
+  def this {
+    // a [T: Trait] extension method (#3223)
+    test("keeps its argument when the body does not use the constraint") {
+      assertSuccess("ak3", run("""extension String { def k[T: Show](x: T): String = this + "k" + x }""", "\"a\".k(3)"))
+    }
+
+    test("receives the instance when the body uses the constraint") {
+      assertSuccess("aI3", run("extension String { def k[T: Show](x: T): String = this + Show[T]::show(x) }", "\"a\".k(3)"))
+    }
+
+    test("picks the instance from the argument's type") {
+      assertSuccess("aSz", run("extension String { def k[T: Show](x: T): String = this + Show[T]::show(x) }", "\"a\".k(\"z\")"))
+    }
+
+    test("keeps every argument and an omitted default") {
+      val ext = """extension String { def k[T: Show](x: T, sep: String = "-"): String = this + sep + Show[T]::show(x) }"""
+      assertSuccess("a-I3", run(ext, "\"a\".k(3)"))
+      assertSuccess("a+I3", run(ext, "\"a\".k(3, \"+\")"))
+    }
+
+    test("works through a safe call") {
+      val ext = "extension String { def k[T: Show](x: T): String = this + Show[T]::show(x) }"
+      assertSuccess("aI3", run(ext, "val s: String? = \"a\"\n return s?.k(3) ?: \"none\""))
+    }
+
+    // a [T: Trait] extension method called with an untyped trailing lambda (#3225)
+    test("compiles and receives the instance the lambda's result picks") {
+      assertSuccess("aI3", run(ext, "\"a\".m { x -> x + 1 }"))
+      assertSuccess("aS2!", run(ext, "\"a\".m { x -> \"\" + x + \"!\" }"))
+    }
+
+    test("matches the typed-lambda form") {
+      assertSuccess("aI3", run(ext, "\"a\".m((x: Int) -> x + 1)"))
+    }
+  }
+}
+
+new TypeClassExtensionMethodSpec().run()

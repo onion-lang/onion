@@ -1,0 +1,106 @@
+import {
+  onion.compiler.parser.OnionParser
+  regression.ShellSuite
+}
+
+/**
+ * A parameter list may break across lines: after `(`, after a `,` and before `)`.
+ * A member's header is read with newlines significant, so `def f(` followed by a line
+ * break used to be a syntax error inside a class body.
+ */
+class MultiLineParameterListSpec extends ShellSuite {
+  val program: String = """record Point(
+  x: Int,
+  y: Int
+)
+enum Shape {
+  case Rect(
+    w: Int,
+    h: Int
+  )
+  case Dot
+}
+interface Scaled {
+  def scaled(
+    by: Int
+  ): Int
+}
+class Calc(
+  val base: Int,
+  scale: Int = 2
+) conforms Scaled {
+public:
+  def this(
+    a: Int,
+    b: Int,
+    c: Int
+  ) : this(a + b + c, 1) { }
+
+  def add(
+    a: Int,
+    b: Int = 10
+  ): Int = base + a + b
+
+  def scaled(by: Int): Int = base * by
+
+  static def sum(a: Int,
+                 b: Int,
+                 c: Int): Int {
+    return a + b + c
+  }
+
+  static def none(
+  ): Int = 0
+
+  record Pair(
+    first: Int,
+    second: Int
+  )
+}
+extension String {
+  def twice(
+    sep: String
+  ): String = this + sep + this
+}
+def top(
+  p: Point,
+  n: Int
+): Int = p.x() * n + p.y()
+
+class Test1 {
+public:
+  static def main(args: String[]): Int {
+    val calc = new Calc(1, 2, 3)
+    val pair = new Calc.Pair(1, 2)
+    return new Calc(1).add(2) + Calc::sum(1, 2, 3) + top(new Point(3, 4), 5) + calc.base +
+      calc.scaled(2) + "a".twice("-").length() + pair.second() + Calc::none()
+  }
+}
+"""
+
+public:
+  def this {
+    // a parameter list that breaks across lines
+    test("declares the same members as the one-line form") {
+      // 13 + 6 + 19 + 6 + 12 + 3 + 2 + 0
+      assertSuccess(61, runScript(program, "MultiLineParameters.on"))
+    }
+
+    test("is accepted by the handwritten parser") {
+      assertEquals(OnionParser::parse(program).toplevelsList().size, 8)
+    }
+
+    test("still reports a parameter list that never closes") {
+      val result = runScript("""class Test1 {
+public:
+  static def f(
+    a: Int,
+  static def main(args: String[]): Int = 0
+}
+""", "UnclosedParameters.on")
+      assertFailure(-1, result)
+    }
+  }
+}
+
+new MultiLineParameterListSpec().run()

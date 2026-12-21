@@ -1,0 +1,32 @@
+import {
+  onion.tools.readiness.benchmark.EnvironmentMetadata
+  onion.tools.readiness.benchmark.OsRelease
+  onion.test.FunSuite
+}
+
+class BenchmarkMetadataSpec extends FunSuite {
+public:
+  def this {
+    // EnvironmentMetadata.parseOsRelease
+    test("extracts and unquotes Ubuntu identity") {
+      assertEquals(
+        EnvironmentMetadata::parseOsRelease(["ID=\"ubuntu\"", "VERSION_ID=\"24.04\""]),
+        new OsRelease("ubuntu", "24.04"))
+    }
+
+    test("uses unknown values when release keys are absent") {
+      assertEquals(EnvironmentMetadata::parseOsRelease(["NAME=Linux"]), new OsRelease("unknown", "unknown"))
+    }
+
+    // EnvironmentMetadata.capture
+    test("captures positive processor, heap, and memory evidence") {
+      val environment = EnvironmentMetadata::capture()
+
+      assert(environment.processors() > 0)
+      assert(environment.maxHeapBytes() > 0L)
+      assert(environment.totalMemoryBytes() > 0L)
+    }
+  }
+}
+
+new BenchmarkMetadataSpec().run()

@@ -1,0 +1,92 @@
+import {
+  java.util.Locale
+  onion.compiler.CompilerConfig
+  onion.compiler.ContractMode
+  regression.CompilerSuite
+}
+
+/**
+ * E0113 (#2687): a predicate with parameters is sampled, so its message must not say it has
+ * none, and the reason (`returned false`, `threw ...`) is part of the sentence in each language.
+ * The message language is fixed when the JVM starts, so each run checks the language it is run in.
+ */
+class PredicateMessageSpec extends CompilerSuite {
+  val japanese: Boolean = Locale::getDefault().getLanguage() == "ja"
+
+  def e0113(source: String): String {
+    val config = new CompilerConfig(["."], null, "UTF-8", "", 10).withContracts(ContractMode::Check)
+    return errorsWith(config, source, "C.on").filter { it -> it.errorCodeOrNull() == "E0113" }.map { it -> it.message() }.join("\n")
+  }
+
+  val sampled: String = """def pos(x: Int): Boolean
+  ensures result
+  = x > 0
+IO::println("x")
+"""
+
+  val closed: String = """def sums(): Boolean
+  ensures result
+  = 1 + 1 == 3
+"""
+
+  val throwing: String = """def boom(): Boolean
+  ensures result
+  = "a".charAt(5) == 'a'
+"""
+
+public:
+  def this {
+    // E0113
+    test("does not tell a sampled predicate that predicates have no parameters") {
+      val msg = e0113(sampled)
+      assert(!msg.isEmpty(), "E0113 was not reported")
+      assert(!msg.contains("no parameters"), msg)
+      assert(!msg.contains("引数がなく"), msg)
+      assert(msg.contains("--contract-seed"), msg)
+    }
+
+    test("keeps the closed-predicate wording for a predicate with no parameters") {
+      val msg = e0113(closed)
+      if japanese { assert(msg.contains("閉じた述語"), msg) } else { assert(msg.contains("closed predicate"), msg) }
+    }
+
+    test("writes the reason in the language it is run in") {
+      val msgs = [e0113(sampled), e0113(closed), e0113(throwing)]
+      foreach m in msgs { assert(!m.isEmpty(), "E0113 was not reported") }
+      foreach m in msgs {
+        if japanese {
+          foreach p in ["returned false", "threw ", "for ("] { assert(!m.contains(p), "English '#{p}' leaked into: #{m}") }
+        } else {
+          assert(!re"[\u3040-\u30ff\u4e00-\u9fff]".matcher(m).find(), m)
+        }
+      }
+    }
+
+    test("reports nothing for a true predicate whose sample's toString throws (#2752)") {
+      val src = """record Pt(x: Int, y: Int) {
+public:
+  def toString(): String = { throw new IllegalStateException("ts") }
+}
+def ok(p: Pt): Boolean
+  ensures result
+  = true
+IO::println("x")
+"""
+      assertEquals(e0113(src), "")
+    }
+
+    test("says an unsampleable parameter was not run, not that the predicate did not hold (#2752)") {
+      val msg = e0113("""def un(t: Thread): Boolean
+  ensures result
+  = true
+IO::println("x")
+""")
+      assert(!msg.isEmpty(), "E0113 was not reported")
+      assert(msg.contains("Thread"), msg)
+      assert(!msg.contains("did not hold") && !msg.contains("成り立ちません"), msg)
+      assert(!msg.contains("。）。"), msg)
+    }
+  }
+}
+
+new PredicateMessageSpec().run()

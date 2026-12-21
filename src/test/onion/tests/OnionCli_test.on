@@ -216,7 +216,9 @@ public:
       assert(text(buffer).contains("--stacktrace"))
       val rethrown = intercept(RuntimeException::class) {
         val args = ["--verbose", "--stacktrace", "--Wno", "unused-parameter", file]
-        ScriptRunner::runMain(args.toArray(new String[0]))
+        // The flag is a system property, which the suites that follow would inherit.
+        try { ScriptRunner::runMain(args.toArray(new String[0])) }
+        finally { System::clearProperty("onion.stacktrace") }
       }
       assertEquals(rethrown.getMessage(), "boom")
     }

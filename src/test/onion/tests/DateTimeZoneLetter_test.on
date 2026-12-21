@@ -1,0 +1,41 @@
+import {
+  java.time.Instant
+  java.time.ZoneId
+  java.time.format.DateTimeFormatter
+  java.util.Locale
+  regression.CompilerSuite
+}
+
+/** `DateTime::format` accepts zone and offset pattern letters (#2834). */
+class DateTimeZoneLetterSpec extends CompilerSuite {
+  val t: Long = DateTime::of(2026, 11, 11, 9, 30, 0)
+  val zone: ZoneId = ZoneId::systemDefault()
+
+  def offset(letters: String): String =
+    DateTimeFormatter::ofPattern(letters, Locale::ENGLISH).format(Instant::ofEpochMilli(t).atZone(zone))
+
+public:
+  def this {
+    // DateTime.format with a zone letter
+    test("writes a zone name and an offset in the local zone") {
+      assertEquals(DateTime::format(t, "yyyy-MM-dd HH:mm z"), "2026-11-11 09:30 " + offset("z"))
+      assertEquals(DateTime::format(t, "yyyy-MM-dd'T'HH:mmXXX"), "2026-11-11T09:30" + offset("XXX"))
+      assertEquals(DateTime::format(t, "VV"), zone.getId())
+    }
+
+    test("leaves the text of every other letter unchanged") {
+      assertEquals(DateTime::format(t, "yyyy-MM-dd HH:mm"), "2026-11-11 09:30")
+    }
+
+    test("names the pattern when it is invalid") {
+      val e = intercept(IllegalArgumentException::class) { DateTime::format(t, "yyyy-bb-qq") }
+      assert(e.getMessage().contains("yyyy-bb-qq"))
+    }
+
+    test("nowString accepts a zone letter") {
+      assert(DateTime::nowString("yyyy z").endsWith(offset("z")))
+    }
+  }
+}
+
+new DateTimeZoneLetterSpec().run()

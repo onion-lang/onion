@@ -175,7 +175,7 @@ W45). From 11-02 to 11-07, 40 Maintainer episodes were titled "wip-cap-…-drain
 none of them moved a PR.
 
 1. **Health first.** Check whether `main` is red, looking only at the test workflows:
-   `gh run list --branch main --workflow scala.yml --limit 3` and the same for
+   `gh run list --branch main --workflow build.yml --limit 3` and the same for
    `dogfood.yml`. A failed `release` run is a release problem, not a red `main`.
    If it is, fixing it is the only job this run: file or reuse a `kind:bug` `P0` issue and fix it.
    Also read the open `P0` issues: green CI does not mean a healthy `main`. On 12-13 a run saw

@@ -1,0 +1,51 @@
+import {
+  onion.compiler.CompilerConfig
+  onion.compiler.InputSource
+  onion.compiler.OnionCompiler
+  onion.compiler.StringInputSource
+  regression.CompilerSuite
+}
+
+/** The imports of one source file are not visible in another. */
+class DefaultImportIsolationSpec extends CompilerSuite {
+  val imported: String = """import { java.time.LocalDate }
+def year(d: LocalDate): Int = d.getYear()
+"""
+
+  val unimported: String = "def year(d: LocalDate): Int = d.getYear()"
+
+  def source(text: String, name: String): InputSource = new StringInputSource(text, name)
+
+  def compiler(): OnionCompiler = new OnionCompiler(new CompilerConfig(["."], null, "UTF-8", "", 10))
+
+public:
+  def this {
+    test("a custom import in one source unit is not added to another unit's defaults") {
+      val result = compiler().compileDetailed([source(imported, "WithImport.on"), source(unimported, "WithoutImport.on")])
+      assert(result.hasErrors())
+      assert(result.allErrors().any { e -> e.sourceFile() == "WithoutImport.on" && e.message().contains("LocalDate") })
+    }
+
+    test("a custom import does not survive into the next compilation on the same compiler") {
+      val c = compiler()
+      assert(!c.compileDetailed([source(imported, "WithImport.on")]).hasErrors())
+      val next = c.compileDetailed([source(unimported, "WithoutImport.on")])
+      assert(next.hasErrors())
+      assert(next.allErrors().any { e -> e.sourceFile() == "WithoutImport.on" && e.message().contains("LocalDate") })
+    }
+
+    test("default aliases and collections remain available across repeated compilations") {
+      val c = compiler()
+      val code = """def intValue(n: JInteger): Int = n.intValue()
+def count(xs: ArrayList[String]): Int = xs.size()
+"""
+      foreach name in ["First.on", "Second.on"] {
+        val result = c.compileDetailed([source(code, name)])
+        assert(!result.hasErrors(), joinedMessages(result.allErrors(), "; "))
+        assert(!result.classes().isEmpty())
+      }
+    }
+  }
+}
+
+new DefaultImportIsolationSpec().run()

@@ -1,0 +1,45 @@
+import { regression.ShellSuite }
+
+/**
+ * #3605: a block-bodied method whose last line is a value of the declared
+ * type is E0067. Lambdas and `if` blocks return their last expression, so
+ * the error should point at that line and say to write `return`.
+ */
+class MissingReturnLastExpressionHintSpec extends ShellSuite {
+  def messages(src: String): List[String] = {
+    errors(src, "test.on", 10).map { e -> "#{e.errorCodeOrNull() ?: ""}: #{e.message}" }
+  }
+
+  // The hint names the last line: "line 3" (en) or "3 行目" (ja).
+  def names(m: String): Boolean = m.contains("line 3") || m.contains("3 行目")
+
+public:
+  def this {
+    // E0067 on a method whose last statement is a value of the return type
+    test("hints to write `return` before that value") {
+      val msgs = messages(
+        """def count(dir: String): Int {
+  val r = 3
+  r
+}
+println(count("x"))
+""").join("\n")
+      assert(msgs.contains("E0067"), msgs)
+      assert(names(msgs), "expected a hint naming line 3, got: #{msgs}")
+    }
+
+    test("gives no such hint when the last statement has another type") {
+      val msgs = messages(
+        """def count(dir: String): Int {
+  val r = 3
+  println(r)
+}
+println(count("x"))
+""").join("\n")
+      assert(msgs.contains("E0067"), msgs)
+      assert(!names(msgs), "unexpected hint: #{msgs}")
+    }
+  }
+}
+
+new MissingReturnLastExpressionHintSpec().run()

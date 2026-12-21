@@ -1,0 +1,40 @@
+import {
+  java.util.Locale
+  regression.CompilerSuite
+}
+
+/** `Timing::formatNanos`/`formatMillis` print `1.50s` whatever the JVM's default locale is. */
+class TimingLocaleSpec extends CompilerSuite {
+  def underGerman(body: () -> Object?): void {
+    val saved = Locale::getDefault()
+    Locale::setDefault(Locale::GERMANY)
+    try { body() } finally { Locale::setDefault(saved) }
+  }
+
+public:
+  def this {
+    test("formatNanos uses a '.' decimal separator under a comma-decimal locale") {
+      underGerman {
+        assertEquals(onion.Timing::formatNanos(45670L), "45.67us")
+        assertEquals(onion.Timing::formatNanos(12340000L), "12.34ms")
+        assertEquals(onion.Timing::formatNanos(1500000000L), "1.50s")
+      }
+    }
+
+    test("formatMillis uses a '.' decimal separator under a comma-decimal locale") {
+      underGerman {
+        assertEquals(onion.Timing::formatMillis(2500L), "2.50s")
+      }
+    }
+
+    test("formatNanos/formatMillis move to the next unit instead of printing 1000.00 / 60.00") {
+      assertEquals(onion.Timing::formatNanos(999994L), "999.99us")
+      assertEquals(onion.Timing::formatNanos(999999L), "1.00ms")
+      assertEquals(onion.Timing::formatNanos(999999999L), "1.00s")
+      assertEquals(onion.Timing::formatMillis(59994L), "59.99s")
+      assertEquals(onion.Timing::formatMillis(59999L), "1m0s")
+    }
+  }
+}
+
+new TimingLocaleSpec().run()

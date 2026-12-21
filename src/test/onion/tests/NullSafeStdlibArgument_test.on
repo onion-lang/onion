@@ -1,0 +1,51 @@
+import {
+  onion.compiler.environment.Strings
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/**
+ * The library methods that read `null` as "empty" take a nullable value, and are still
+ * methods on the non-null receiver. Before `Strings`, `Codec`, `Hash`, `Text`, `Stats` and
+ * `Scalars` were written in Onion, a `String?` argument was E0005 although `null` worked.
+ */
+class NullSafeStdlibArgumentSpec extends ShellSuite {
+  def run(body: String): ShellOutcome = runScript("""class Test {
+public:
+  static def main(args: String[]): String {
+""" + body + """
+  }
+}
+""", "NullSafeStdlibArgument.on")
+
+public:
+  def this {
+    // a null-safe library method
+    test("takes a nullable variable") {
+      assertSuccess("[true320.0false]", run(
+        """val s: String? = null
+val xs: List[Int]? = null
+return "[" + Strings::trim(s) + Strings::isBlank(s) + Codec::hexEncode(s) +
+  Hash::md5(s).length() + Text::dedent(s) + Stats::average(xs) + Scalars::isBoolean(s) + "]"
+"""))
+    }
+
+    test("takes a literal null") {
+      assertSuccess("[7]", run("return \"[\" + Strings::upper(null) + Codec::base64Encode(null) + Strings::toIntOr(null, 7) + \"]\""))
+    }
+
+    test("is still a method on a non-null receiver") {
+      assertSuccess("AB|YQ==|x|7", run("""return "ab".upper() + "|" + "a".base64Encode() + "|" + " x ".trim() + "|" + "7".toIntOr(0)"""))
+    }
+
+    test("is reached through ?. on a nullable receiver") {
+      assertSuccess("AB|null", run(
+        """val s: String? = "ab"
+val n: String? = null
+return "" + s?.upper() + "|" + n?.upper()
+"""))
+    }
+  }
+}
+
+new NullSafeStdlibArgumentSpec().run()

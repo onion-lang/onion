@@ -1,0 +1,62 @@
+import { regression.ShellSuite }
+
+/** A generic call whose type argument is fixed through a wildcard parameter
+ *  (`Collection[? extends T]`) is not re-fixed by a wider assignment target:
+ *  `val o: Object = Collections::max(xs, c)` keeps T = String, as javac infers (#2857). */
+class WildcardArgWiderTargetSpec extends ShellSuite {
+  def compileErrors(src: String): String =
+    String::join("\n", errors(src, "test.on", 10).map { e -> "#{e.errorCodeOrNull()} #{e.message()}" })
+
+  val prelude: String = """import { java.util.* }
+def main(args: String[]): String {
+  val xs: List[String] = new ArrayList[String]()
+  xs.add("a"); xs.add("b")
+  val c: Comparator[String] = (a, b) -> a.compareTo(b)
+"""
+
+public:
+  def this {
+    // a wildcard-fixed type argument assigned to a wider target (#2857)
+    test("accepts Object as the target") {
+      val r = runScript(prelude +
+        """  val o: Object = Collections::max(xs, c)
+  return "" + o
+}
+""", "WiderObject.on")
+      assertSuccess("b", r)
+    }
+
+    test("accepts an interface the result implements") {
+      val r = runScript(prelude +
+        """  val cs: CharSequence = Collections::max(xs, c)
+  val k: Comparable[String] = Collections::min(xs, c)
+  return "" + cs + k
+}
+""", "WiderIface.on")
+      assertSuccess("ba", r)
+    }
+
+    test("accepts a nullable wider target") {
+      val r = runScript(prelude +
+        """  val o: Object? = Collections::max(xs, c)
+  return "" + o
+}
+""", "WiderNullable.on")
+      assertSuccess("b", r)
+    }
+
+    test("still rejects a target the result does not fit") {
+      foreach target in ["JInteger", "Comparable[JInteger]", "List[String]"] {
+        val src = prelude.replace("import { java.util.* }", "import { java.util.*; java.lang.Integer as JInteger }") +
+          """  val o: #{target} = Collections::max(xs, c)
+  return "" + o
+}
+"""
+        val msgs = compileErrors(src)
+        assert(msgs.contains("E0000") || msgs.contains("E0001"), "expected an error for <#{target}>, got: #{msgs}")
+      }
+    }
+  }
+}
+
+new WildcardArgWiderTargetSpec().run()

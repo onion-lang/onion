@@ -1,0 +1,87 @@
+import {
+  onion.compiler.CompileError
+  regression.CompilerSuite
+}
+
+/**
+ * Issue #2853: a generic class declared in a file that comes later on the command line is
+ * usable with type arguments in an earlier file. `onionc app.on lib.on` used to fail with
+ * E0030 "does not take type arguments" on `Crate[Int]`; `onionc lib.on app.on` compiled.
+ */
+class GenericSourceOrderSpec extends CompilerSuite {
+  val lib: String = """module shapes;
+class Crate[T] {
+}
+interface Source[T] {
+  def next(): T
+}
+record Pair[A, B](a: A, b: B)
+class Num[T extends Number] {
+}"""
+
+  def app(paramType: String): String = """module app;
+import { shapes.* }
+class Use {
+public:
+  static def f(s: #{paramType}): void { }
+}"""
+
+  def bothOrders(paramType: String): List[List[CompileError]] {
+    val a = app(paramType)
+    return [errorsIn(["app.on": a, "lib.on": lib]), errorsIn(["lib.on": lib, "app.on": a])]
+  }
+
+public:
+  def this {
+    // a generic type from another file, used with type arguments
+    test("compiles in either file order for a class") {
+      assertEquals(bothOrders("Crate[Int]"), [[], []])
+    }
+
+    test("compiles in either file order for an interface") {
+      assertEquals(bothOrders("Source[String]"), [[], []])
+    }
+
+    test("compiles in either file order for a record") {
+      assertEquals(bothOrders("Pair[String, Int]"), [[], []])
+    }
+
+    test("compiles in either file order when the argument meets the bound") {
+      assertEquals(bothOrders("Num[Integer]"), [[], []])
+    }
+
+    test("compiles in either file order as a supertype argument") {
+      val sub = """module app;
+import { shapes.* }
+class Sub extends Crate[String] {
+}"""
+      assertEquals(errorsIn(["app.on": sub, "lib.on": lib]), [])
+      assertEquals(errorsIn(["lib.on": lib, "app.on": sub]), [])
+    }
+
+    // a later file's generic type still checks its own rules
+    test("reports a bound violation in either file order") {
+      foreach r in bothOrders("Num[String]") {
+        assert(!r.isEmpty(), "expected an error")
+        assert(hasCode(r, "E0000"), "" + r)
+      }
+    }
+
+    test("reports a wrong number of type arguments in either file order") {
+      foreach r in bothOrders("Crate[Int, Int]") {
+        assert(!r.isEmpty(), "expected an error")
+        assert(hasCode(r, "E0031"), "" + r)
+      }
+    }
+
+    test("still reports E0030 for a type argument on a non-generic class in a later file") {
+      val plain = """module shapes;
+class Plain {
+}"""
+      val problems = errorsIn(["app.on": app("Plain[Int]"), "lib.on": plain])
+      assert(hasCode(problems, "E0030"), "" + problems)
+    }
+  }
+}
+
+new GenericSourceOrderSpec().run()

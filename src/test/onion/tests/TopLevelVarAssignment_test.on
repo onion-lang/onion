@@ -1,0 +1,81 @@
+import { regression.ShellSuite }
+
+/**
+ * A top-level script `var` is assigned like a local (issue #2319).
+ *
+ * It lives as a static field of the script class, so it used to miss two things a
+ * local gets: the implicit narrowing of `b += 1B` on a Byte/Short/Char, and a single
+ * error when the assigned value does not fit. A mismatch reported the real error and
+ * then a bogus "local variable vb is not found" (E0002).
+ */
+class TopLevelVarAssignmentSpec extends ShellSuite {
+  def errorCodes(source: String): List[String] = compileDetailed(source, "S.on", 20).allErrors.map { it -> it.errorCodeOrNull() ?: "?" }
+  
+
+  def output(source: String): String = {
+    val originalOut = System::out
+    val buffer = new java.io.ByteArrayOutputStream()
+    System::setOut(new java.io.PrintStream(buffer, true, "UTF-8"))
+    val result = try { runScript(source, "S.on") } finally { System::setOut(originalOut) }
+    assert(result.succeeded(), "failed to compile/run:\n#{source}")
+    buffer.toString("UTF-8").trim
+  }
+
+public:
+  def this {
+    // compound assignment on a top-level Byte/Short/Char var
+    test("narrows a Byte, as inside a function") {
+      assertEquals(output(
+        """var vb: Byte = 5B
+vb += 1B
+IO::println(vb as Int)"""), "6")
+    }
+
+    test("narrows a Short through several operators") {
+      assertEquals(output(
+        """var vs: Short = 5S
+vs -= 1S
+vs *= 2
+IO::println(vs as Int)"""), "8")
+    }
+
+    test("narrows a Char") {
+      assertEquals(output(
+        """var c: Char = 'a'
+c += 1
+IO::println(c as Int)"""), "98")
+    }
+
+    test("wraps like Java") {
+      assertEquals(output(
+        """var vb: Byte = 100B
+vb += 100B
+IO::println(vb as Int)"""), "-56")
+    }
+
+    test("narrows when a top-level function assigns the var") {
+      assertEquals(output(
+        """var vb: Byte = 5B
+def bump(): void { vb += 2B }
+bump()
+IO::println(vb as Int)"""), "7")
+    }
+
+    // a value that does not fit a top-level var
+    test("reports only the type mismatch, not E0002") {
+      val codes = errorCodes("""var vb: Byte = 5B
+vb = vb + 1B
+""")
+      assert(codes == ["E0000"], codes.join(", "))
+    }
+
+    test("reports only the type mismatch for a String var") {
+      val codes = errorCodes("""var s: String = "a"
+s = 1
+""")
+      assert(codes == ["E0000"], codes.join(", "))
+    }
+  }
+}
+
+new TopLevelVarAssignmentSpec().run()

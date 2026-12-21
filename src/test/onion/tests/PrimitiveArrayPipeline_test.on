@@ -1,0 +1,107 @@
+import {
+  onion.compiler.CompileError
+  regression.ShellSuite
+}
+
+/**
+ * `toList` is the exception: the prelude has one for each primitive array.
+ * The other builtin array pipelines (`map`, `filter`, ...) take a `T[]`, which a
+ * primitive array (`Int[]`) cannot be, as in Java. A call on one is a single E0005,
+ * not an E0000 reading "type Int[] is expected, but type Int[] is used" (#2458).
+ */
+class PrimitiveArrayPipelineSpec extends ShellSuite {
+  def errors(src: String): List[CompileError] = errors(src, "test.on", 10)
+
+  def errorCodes(src: String): List[String?] = diagnosticCodes(errors(src))
+
+public:
+  def this {
+    // a builtin pipeline call on a primitive array
+    test("map with a lambda is one E0005") {
+      assertEquals(errorCodes("""val b = new Int[2]
+IO::println(b.map { x -> x })
+"""), ["E0005"])
+    }
+
+    test("filter with a lambda is one E0005") {
+      assertEquals(errorCodes("""val b = new Double[2]
+IO::println(b.filter { x -> x > 0.0 })
+"""), ["E0005"])
+    }
+
+    test("toList compiles: the prelude copies a primitive array into a List") {
+      assertEquals(errorCodes("""val b = new Int[2]
+IO::println(b.toList())
+"""), [])
+    }
+
+    // the hint
+    test("shows a conversion that compiles, for Int[]") {
+      val msg = errors("""val b = new Int[2]
+IO::println(b.map { x -> x })
+""").map { it -> it.message }.join("")
+      assert(msg.contains("java.util.Arrays::stream(xs).boxed().toList().map(...)"))
+      assert(!msg.contains("wait"))
+    }
+
+    test("the conversion it shows runs") {
+      assertSuccess("[0, 14]", runScript("""def main(args: String[]): String {
+  val xs = new Int[2]
+  xs[1] = 7
+  return java.util.Arrays::stream(xs).boxed().toList().map { x -> x * 2 }.toString()
+}
+""", "None"))
+    }
+
+    test("is left out for Char[], which has no Arrays::stream") {
+      val msg = errors("""val b = new Char[2]
+IO::println(b.map { x -> x })
+""").map { it -> it.message }.join("")
+      assert(!msg.contains("Arrays::stream"))
+    }
+
+    foreach elem in ["Char", "Short", "Float", "Byte", "Boolean"] {
+      foreach call in ["map { x -> x }", "filter { x -> true }"] {
+        test("is a copy into a List, never `wait`, for #{elem}[].#{call}") {
+          val errs = errors("""val b = new #{elem}[2]
+IO::println(b.#{call})
+""")
+          assertEquals(diagnosticCodes(errs), ["E0005"])
+          val msg = errs.map { it -> it.message }.join("")
+          assert(!msg.contains("wait"))
+          assert(msg.contains("val ys: List[#{elem}] = []; foreach x in xs { ys.add(x) }"))
+        }
+      }
+    }
+
+    foreach elem in ["Char", "Short", "Float", "Byte", "Boolean"] {
+      test("the copy it shows for #{elem}[] runs") {
+        assertSuccess("[2]", runScript("""def main(args: String[]): String {
+  val xs = new #{elem}[2]
+  val ys: List[#{elem}] = []; foreach x in xs { ys.add(x) }
+  return "[" + ys.size + "]"
+}
+""", "None"))
+      }
+    }
+
+    // arrays the pipelines do take
+    test("a String[] still maps and converts") {
+      assertSuccess("[a!, b!]|2", runScript("""def main(args: String[]): String {
+  val ss = Strings::split("a,b", ",").toArray(new String[0])
+  return ss.map { s -> s + "!" }.toString() + "|" + ss.toList().size
+}
+""", "None"))
+    }
+
+    test("an Int[][] is an array of references, so it still maps") {
+      assertSuccess("[3, 3]", runScript("""def main(args: String[]): String {
+  val c = new Int[2][3]
+  return c.map { r -> r.length }.toString()
+}
+""", "None"))
+    }
+  }
+}
+
+new PrimitiveArrayPipelineSpec().run()

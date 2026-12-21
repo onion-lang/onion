@@ -1,0 +1,89 @@
+import {
+  onion.compiler.Named
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+class ExtensionNamedArgumentSpec extends ShellSuite {
+  def errorCodes(src: String): List[String] = {
+    presentCodes(errors(src, "test.on", 10))
+  }
+
+  def run(decls: String, body: String, after: String = ""): ShellOutcome = runScript("""#{decls}
+class Main {
+public:
+  static def main(args: String[]): String {
+    #{body}
+  }
+}
+#{after}
+""", "None")
+
+  val f: String = "extension String { def f(x: Int, y: Int): Int = x * 10 + y }"
+
+public:
+  def this {
+    // Named arguments to an extension method
+    test("bind by name in any order") {
+      assertSuccess("41", run(f, """return "" + "s".f(y = 1, x = 4)"""))
+    }
+
+    test("mix with positional arguments") {
+      assertSuccess("42", run(f, """return "" + "s".f(4, y = 2)"""))
+    }
+
+    test("bind when the extension block is declared after the call") {
+      assertSuccess("30", run("", """return "" + 5.twice(n = 3)""",
+        after = "extension Int { def twice(n: Int): Int = this * n * 2 }"))
+    }
+
+    test("leave a default out by name") {
+      assertSuccess("abdz", run(
+        """extension String { def h(x: String = "d", y: String): String = this + x + y }""",
+        """return "ab".h(y = "z")"""))
+    }
+
+    test("evaluate in the order written") {
+      assertSuccess("YX41", run(
+        f + "\nclass G { public: static def g(sb: StringBuilder, t: String, v: Int): Int { sb.append(t); return v } }",
+        """val sb = new StringBuilder()
+    val r: Int = "s".f(y = G::g(sb, "Y", 1), x = G::g(sb, "X", 4))
+    return sb.toString() + r"""))
+    }
+
+    test("infer a block type parameter from the receiver") {
+      assertSuccess("z", run(
+        "extension[T] java.util.List[T] { def pick(i: Int, fallback: T): T = if i < this.size { this[i] } else { fallback } }",
+        """return ["a", "b"].pick(fallback = "z", i = 5)"""))
+    }
+
+    test("bind by name through a safe call (#3405)") {
+      assertSuccess("41", run(f, "val s: String? = \"s\"\n    return \"\" + s?.f(y = 1, x = 4)"))
+    }
+
+    test("yield null through a safe call on null, running no argument (#3405)") {
+      assertSuccess("null:", run(
+        f + "\nclass G { public: static def g(sb: StringBuilder, t: String, v: Int): Int { sb.append(t); return v } }",
+        """val sb = new StringBuilder()
+    val s: String? = null
+    return "" + s?.f(y = G::g(sb, "Y", 1), x = G::g(sb, "X", 4)) + ":" + sb"""))
+    }
+
+    test("evaluate in the order written through a safe call (#3405)") {
+      assertSuccess("YX41", run(
+        f + "\nclass G { public: static def g(sb: StringBuilder, t: String, v: Int): Int { sb.append(t); return v } }",
+        """val sb = new StringBuilder()
+    val s: String? = "s"
+    val r = s?.f(y = G::g(sb, "Y", 1), x = G::g(sb, "X", 4))
+    return sb.toString() + r"""))
+    }
+
+    test("report an unknown name as E0043") {
+      assertEquals(errorCodes(f + """
+val r: Int = "s".f(z = 1, x = 2)
+"""), ["E0043"])
+    }
+  }
+}
+
+new ExtensionNamedArgumentSpec().run()

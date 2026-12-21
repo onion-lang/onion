@@ -1,0 +1,96 @@
+import {
+  onion.compiler.CompileError
+  regression.ShellSuite
+}
+
+/**
+ * A `static` or private record body method with the signature of the generated
+ * `equals(Object)`, `hashCode()` or `toString()` silently dropped the generated method.
+ * The record compiled, then `==` threw IncompatibleClassChangeError or IllegalAccessError,
+ * and printing gave `R@80` (#2746, #2754). It is now E0010, naming the clash; a public or
+ * protected instance method still replaces the generated one.
+ */
+class RecordObjectMethodAccessSpec extends ShellSuite {
+  def errors(src: String): List[CompileError] = errors(src, "test.on", 10)
+
+  def codes(src: String): List[String?] = diagnosticCodes(errors(src))
+
+  def program(section: String, member: String, use: String): String = """record R(name: String) {
+#{section}:
+  #{member}
+}
+#{use}
+"""
+
+public:
+  def this {
+    // a static record method with a generated Object method's signature
+    test("static equals(o: Object) is E0010") {
+      assertEquals(codes(program("public", "static def equals(o: Object): Boolean = true",
+        """println(new R("a") == new R("b"))""")), ["E0010"])
+    }
+
+    test("static toString() is E0010") {
+      assertEquals(codes(program("public", "static def toString(): String = \"s\"", """println(new R("a"))""")), ["E0010"])
+    }
+
+    test("static hashCode() is E0010, not a follow-on E0019 at the call") {
+      assertEquals(codes(program("public", "static def hashCode(): Int = 1", """println(new R("a").hashCode())""")), ["E0010"])
+    }
+
+    test("the message names the method and says to remove `static`") {
+      val msg = joinedMessages(errors(program("public", "static def toString(): String = \"s\"", """println(new R("a"))""")), "")
+      assert(msg.contains("toString()") && msg.contains("`static`"))
+    }
+
+    // a private record method with a generated Object method's signature
+    test("private equals(o: Object) is E0010") {
+      assertEquals(codes(program("private", "def equals(o: Object): Boolean = false",
+        """println(new R("a") == new R("a"))""")), ["E0010"])
+    }
+
+    test("private toString() is E0010") {
+      assertEquals(codes(program("private", "def toString(): String = \"p\"", """println(new R("a"))""")), ["E0010"])
+    }
+
+    test("private hashCode() is E0010") {
+      assertEquals(codes(program("private", "def hashCode(): Int = 1", """println(new R("a"))""")), ["E0010"])
+    }
+
+    test("the message says to move it under `public:`") {
+      val msg = joinedMessages(errors(program("private", "def toString(): String = \"p\"", """println(new R("a"))""")), "")
+      assert(msg.contains("toString()") && msg.contains("`public:`"))
+    }
+
+    // what still compiles
+    test("a public toString() still replaces the generated one") {
+      assert(codes(program("public", "def toString(): String = \"p\"", """println(new R("a"))""")).isEmpty)
+    }
+
+    test("a protected toString() still replaces the generated one") {
+      assert(codes(program("protected", "def toString(): String = \"p\"", """println(new R("a"))""")).isEmpty)
+    }
+
+    test("a private overload toString(n: Int) keeps the generated toString()") {
+      assert(codes(program("private", "def toString(n: Int): String = \"p\"", """println(new R("a"))""")).isEmpty)
+    }
+
+    test("a static overload equals(a: R, b: R) is fine") {
+      assert(codes(program("public", "static def equals(a: R, b: R): Boolean = true", """println(new R("a") == new R("a"))""")).isEmpty)
+    }
+
+    test("a private toString() in a class is not affected") {
+      val src = """class C {
+private:
+  def toString(): String = "p"
+public:
+  def this {}
+}
+println(new C() != null)
+"""
+      assert(codes(src).isEmpty)
+    }
+  }
+}
+
+new RecordObjectMethodAccessSpec().run()

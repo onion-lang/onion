@@ -1,0 +1,56 @@
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.ArrayList
+  regression.CorpusSuite
+}
+
+/**
+ * Regression guard for issue #1930: `.gitattributes` forces `*.on` to
+ * check out with LF line endings (so a Windows clone with `core.autocrlf=true` does not
+ * silently turn every `"""..."""` fixture or sample into a CRLF string), but nothing
+ * enforced that committed content actually has no `\r` in it. A file added without the
+ * attribute applying (for example checked in from a Windows editor before `git add`
+ * normalizes it, or copied in by some other tool) would carry CRLF forever and this
+ * project's Linux CI would never notice, since Linux never re-encodes on checkout.
+ */
+class LineEndingHygieneSpec extends CorpusSuite {
+  val roots: List[String] = ["src", "run", "benchmarks/fixtures"]
+  val extensions: List[String] = [".on"]
+
+  def trackedFiles(): List[Path] {
+    val files = new ArrayList[Path]()
+    foreach root in roots {
+      if Files::exists(repo(root)) {
+        try (val stream = Files::walk(repo(root))) {
+          val each = stream.iterator()
+          while each.hasNext() {
+            val file: Path = each.next()
+            if Files::isRegularFile(file) && extensions.any { e -> file.toString().endsWith(e) } { files.add(file) }
+          }
+        }
+      }
+    }
+    return files
+  }
+
+  def hasCarriageReturn(file: Path): Boolean {
+    foreach b in Files::readAllBytes(file) { if b == 13 { return true } }
+    return false
+  }
+
+public:
+  def this {
+    test("scans a non-empty set of files") {
+      val files = trackedFiles()
+      assert(files.size > 100, "expected many .on files under #{roots.join(", ")}, found #{files.size} — the scan has rotted")
+    }
+
+    test("every tracked .on file has no CRLF or bare CR") {
+      val offenders = trackedFiles().filter { p -> hasCarriageReturn(p) }.map { p -> p.toString() }.sorted()
+      assert(offenders.isEmpty, "found \\r in files that .gitattributes says must be LF-only (re-add after fixing to renormalize):\n#{offenders.join("\n")}")
+    }
+  }
+}
+
+new LineEndingHygieneSpec().run()

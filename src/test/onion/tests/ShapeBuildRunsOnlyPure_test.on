@@ -1,0 +1,169 @@
+import {
+  java.io.ByteArrayOutputStream
+  java.io.PrintStream
+  java.util.Locale
+  onion.compiler.CompileWarning
+  onion.compiler.CompilerConfig
+  onion.compiler.ContractMode
+  onion.compiler.WarningLevel
+  onion.compiler.pipeline.CompilationResult
+  regression.CompilerSuite
+}
+
+/** The E0114 round-trip check runs a shape only when its effects are at most `mutate` (#2733, #2601). */
+class ShapeBuildRunsOnlyPureSpec extends CompilerSuite {
+  def shape(extra: String, printBody: String): String = """record P(n: Int)
+class Loud conforms Shape[P] {
+public:
+  def this {}
+  def parse(text: String, origin: Origin): Outcome[P] {
+    #{extra}
+    return Outcome::ok(new P(Integer::parseInt(text)))
+  }
+  def canPrint(): Boolean = true
+  def print(v: P): String {
+    #{printBody}
+    return "" + v.n()
+  }
+  def describe(): String = "loud"
+}
+IO::println("hi")
+"""
+
+  /** Compiles, returning what the build wrote to stdout, the error codes and the warnings. */
+  def build(src: String, timeoutMillis: Long = 10000L): Build {
+    val config = new CompilerConfig(["."], null, "UTF-8", "", 10)
+      .withWarningLevel(WarningLevel::On).withContracts(ContractMode::Check).withContractTimeoutMillis(timeoutMillis)
+    val out = new ByteArrayOutputStream()
+    val saved = System::out
+    var result: CompilationResult? = null
+    try {
+      System::setOut(new PrintStream(out, true, "UTF-8"))
+      result = compileWith(config, src, "S.on")
+    } finally { System::setOut(saved) }
+    val warnings = result!!.diagnostics().warnings()
+    return new Build(out.toString("UTF-8"), presentCodes(result!!.allErrors()),
+      warnings.map { w -> w.category().code() }, warnings)
+  }
+
+  def w0023(warnings: List[CompileWarning]): String {
+    foreach warning in warnings { if warning.category().code() == "W0023" { return warning.message() } }
+    throw new AssertionError("no W0023 in #{warnings}")
+  }
+
+  def japanese(): Boolean = Locale::getDefault().getLanguage() == "ja"
+
+  val withStaticParse: String = """record P(n: Int)
+class Loud conforms Shape[P] {
+public:
+  def this {}
+  def parse(text: String, origin: Origin): Outcome[P] = Outcome::ok(new P(Integer::parseInt(text)))
+  def parse(n: Int): Outcome[P] = Outcome::ok(new P(n))
+  def canPrint(): Boolean = true
+  def print(v: P): String = "" + v.n()
+  static def parse(text: String): Outcome[P] {
+    IO::println("LEAK-static")
+    return Outcome::ok(new P(Integer::parseInt(text)))
+  }
+  def describe(): String = "loud"
+}
+IO::println("hi")
+"""
+
+public:
+  def this {
+    test("does not run a shape that prints to the console while compiling, and says so (W0023)") {
+      val (out, errs, warns, texts) = build(shape("", """IO::println("LEAK-print")"""))
+      assert(!out.contains("LEAK"), out)
+      assert(!errs.contains("E0114"))
+      assert(warns.contains("W0023"), warns.toString())
+    }
+
+    test("does not run a parse with an outside effect") {
+      val (out, _, warns, texts) = build(shape("""IO::println("LEAK-parse")""", ""))
+      assert(!out.contains("LEAK"), out)
+      assert(warns.contains("W0023"), warns.toString())
+    }
+
+    test("still checks a shape with no outside effect (E0114 for one that does not round-trip)") {
+      val broken = shape("", "").replace("""return "" + v.n()""", """return "" + (v.n() + 1)""")
+      val (_, errs, warns, texts) = build(broken)
+      assert(errs.contains("E0114"))
+      assert(!warns.contains("W0023"))
+    }
+
+    test("does not run a printable the shape inherits from a program interface (panel block at e8fef6a)") {
+      val src = """record P(n: Int)
+interface Mixin {
+  def printable(v: P): Boolean {
+    IO::println("LEAK-mixin")
+    return true
+  }
+}
+class Loud conforms Mixin, Shape[P] {
+public:
+  def this {}
+  def parse(text: String, origin: Origin): Outcome[P] = Outcome::ok(new P(Integer::parseInt(text)))
+  def canPrint(): Boolean = true
+  def print(v: P): String = "" + v.n()
+  def describe(): String = "loud"
+}
+IO::println("hi")
+"""
+      val (out, _, warns, texts) = build(src)
+      assert(!out.contains("LEAK"), out)
+      assert(warns.contains("W0023"), warns.toString())
+    }
+
+    test("gives up on a round-trip that does not finish, and says so (W0023), instead of hanging the build") {
+      val (_, errs, warns, texts) = build(shape("var i = 0\n    while true { i = i + 1 }", ""), timeoutMillis = 300L)
+      assert(warns.contains("W0023"), warns.toString())
+      assert(!errs.contains("E0114"))
+    }
+
+    test("names where the effect is in the build's language (no English in the ja text)") {
+      val src = shape("", "").replace("def this {}", """def this { IO::println("LEAK-ctor") }""")
+      val (out, _, warns, texts) = build(src)
+      assert(!out.contains("LEAK"), out)
+      val msg = w0023(texts)
+      if japanese() {
+        foreach p in ["its constructor", "making a sample", "constructor"] { assert(!msg.contains(p), msg) }
+      } else { assert(msg.contains("constructor"), msg) }
+    }
+
+    test("points at the value type, not the shape, when making a sample has the effect") {
+      val src = shape("", "").replace("record P(n: Int)",
+        """class P {
+  val n0: Int
+public:
+  def this(n: Int) { IO::println("LEAK-sample"); n0 = n }
+  def n(): Int = n0
+}""")
+      val (out, _, warns, texts) = build(src)
+      assert(!out.contains("LEAK"), out)
+      val msg = w0023(texts)
+      if japanese() { assert(msg.contains("`P` の外"), msg) } else { assert(msg.contains("out of `P`"), msg) }
+    }
+
+    test("never runs a static method that shares a Shape method's name (panel block at 9ba150d)") {
+      val (out, errs, _, texts) = build(withStaticParse)
+      assert(!out.contains("LEAK"), out)
+      assert(!errs.contains("E0114"), errs.toString())
+    }
+
+    test("checks a correct shape with an extra one-argument parse overload without a false E0114") {
+      val src = String::join("\n", withStaticParse.lines().toList().filter { l -> !(
+        l.contains("static def parse") || l.contains("LEAK-static") || l.contains("return Outcome::ok(new P(Integer::parseInt(text)))") ||
+          l == "  }") })
+      assert(!src.contains("static") && src.contains("def parse(n: Int)"), src)
+      val (_, errs, warns, texts) = build(src)
+      assert(!errs.contains("E0114"), errs.toString())
+      assert(!warns.contains("W0023"), warns.toString())
+      assert(!warns.contains("W0022"), warns.toString())
+    }
+  }
+}
+
+record Build(out: String, errors: List[String], codes: List[String], warnings: List[CompileWarning])
+
+new ShapeBuildRunsOnlyPureSpec().run()

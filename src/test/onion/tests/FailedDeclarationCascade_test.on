@@ -1,0 +1,109 @@
+import { regression.CompilerSuite }
+
+/**
+ * One broken declaration should produce one error (issue #333).
+ *
+ * `val bad = xs.noSuchMethod()` used to report the real error plus a
+ * "local variable bad is not found" for every later use — misleading, because
+ * `bad` *is* declared (only its type is unknown), and loud enough to bury the
+ * root cause in a real file.
+ *
+ * Binding the name at a placeholder type was tried and rejected: it traded this
+ * noise for wrong-type noise on the placeholder (`Object.map() is not found` —
+ * with `did you mean: wait` from Object's own methods), which is worse for the
+ * common case of using the variable as a receiver. Suppressing the follow-on
+ * report keeps the root cause alone.
+ */
+class FailedDeclarationCascadeSpec extends CompilerSuite {
+  def errors(source: String): List[String] = compileDetailed(source, "S.on", 20).allErrors.map { it -> it.message }
+  
+
+public:
+  def this {
+    // a declaration whose initializer failed to type
+    test("reports the root cause once, not once per later use") {
+      val messages = errors(
+        """val xs = [1, 2, 3]
+val bad = xs.noSuchMethod()
+println(bad)
+println(bad.toString())
+println(bad)
+""")
+      assert(messages.size == 1, messages.join("; "))
+      assert(messages.head.contains("noSuchMethod"), messages.head)
+    }
+
+    test("does not claim the variable is undeclared") {
+      val messages = errors(
+        """val xs = [1, 2, 3]
+val bad = xs.noSuchMethod()
+println(bad)
+""")
+      // "bad" is declared; only its type is unknown.
+      assert(!messages.any { it -> it.contains("bad") }, messages.join("; "))
+    }
+
+    test("stays silent for an assignment to the broken name too") {
+      val messages = errors(
+        """val xs = [1, 2, 3]
+var bad = xs.noSuchMethod()
+bad = 5
+""")
+      assert(messages.size == 1, messages.join("; "))
+    }
+
+    test("still reports a genuinely undeclared variable") {
+      val messages = errors("""val a = 1
+println(notDeclared)
+""")
+      assert(messages.any { it -> it.contains("notDeclared") }, messages.join("; "))
+    }
+
+    test("still reports each distinct undeclared name") {
+      val messages = errors("""println(alpha)
+println(beta)
+""")
+      assert(messages.any { it -> it.contains("alpha") }, messages.join("; "))
+      assert(messages.any { it -> it.contains("beta") }, messages.join("; "))
+    }
+
+    test("leaves a well-typed declaration and its uses alone") {
+      assert(errors("""val ok = [1, 2].size
+println(ok)
+println(ok + 1)
+""").isEmpty)
+    }
+
+    // a foreach over a value whose type failed (#3321)
+    test("reports the root cause once, not the loop variable as undeclared") {
+      val messages = errors(
+        """val dir = Files::noSuchMethod("probe")
+val rows = file(dir + "/a.csv").csvRows()
+foreach r in rows { IO::println(r["n"]) }
+""")
+      assert(messages.size == 1, messages.join("; "))
+      assert(messages.head.contains("noSuchMethod"), messages.head)
+    }
+
+    test("stays silent when the collection expression itself fails") {
+      val messages = errors(
+        """val xs = [1, 2, 3]
+foreach x in xs.noSuchMethod() { println(x) }
+""")
+      assert(messages.size == 1, messages.join("; "))
+    }
+
+    test("stays silent for an annotated loop variable whose type is unknown") {
+      val messages = errors(
+        "foreach x: NoSuchType in [1, 2] { println(x) }\n")
+      assert(messages.size == 1, messages.join("; "))
+    }
+
+    test("still reports a misspelled loop variable") {
+      val messages = errors("foreach x in [1, 2] { println(y) }\n")
+      assert(messages.any { it -> it.contains("y") }, messages.join("; "))
+    }
+  }
+}
+
+new FailedDeclarationCascadeSpec().run()

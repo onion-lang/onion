@@ -1,0 +1,151 @@
+import {
+  java.io.File
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  onion.tools.doc.DocModel
+  onion.tools.doc.HtmlWriter
+  onion.tools.doc.OnionDoc
+  regression.TempSuite
+}
+
+class OnionDocSpec extends TempSuite {
+  val source: String = """/**
+ * # Greeter
+ *
+ * A friendly greeter that says hello.
+ */
+class Greeter {
+public:
+  /**
+   * Greets the given person by name.
+   *
+   * @param name the person to greet
+   * @return a greeting string
+   */
+  def greet(name: String): String {
+    return "Hello, " + name
+  }
+}
+"""
+
+  def run(args: List[String]): Int = OnionDoc::run(args.toArray(new String[0]))
+
+public:
+  def this {
+    // DocModel + HtmlWriter
+    test("extracts the type, member signature, and rendered doc") {
+      val model = DocModel::fromSource(source, "Greeter.on")
+      assertEquals(model.types.map { it -> it.name }, ["Greeter"])
+      val greeter = model.types.head
+      assert(greeter.doc() != null)
+      assert(greeter.doc()!!.body().contains("# Greeter"))
+      val method = greeter.methods.find { it -> it.name == "greet" }!!
+      assert(method.signature.contains("def greet(name: String): String"))
+      assertEquals(method.doc()!!.params().head.arg(), "name")
+
+      val outDir = Files::createTempDirectory(scratch(), "oniondoc-test").toFile()
+      HtmlWriter::write([model], outDir)
+
+      val index = new File(outDir, "index.html")
+      val typePage = new File(outDir, "Greeter.html")
+      assert(index.exists())
+      assert(typePage.exists())
+
+      val indexHtml = new String(Files::readAllBytes(index.toPath), StandardCharsets::UTF_8)
+      assert(indexHtml.contains("Greeter"))
+      assert(indexHtml.contains("Greeter.html"))
+
+      val typeHtml = new String(Files::readAllBytes(typePage.toPath), StandardCharsets::UTF_8)
+      // type name present
+      assert(typeHtml.contains("Greeter"))
+      // rendered heading from the type doc
+      assert(typeHtml.contains("<h1>Greeter</h1>"))
+      // method signature (HTML-escaped)
+      assert(typeHtml.contains("def greet(name: String): String"))
+      // rendered @param text
+      assert(typeHtml.contains("the person to greet"))
+      assert(typeHtml.contains("a greeting string"))
+    }
+
+    test("still extracts the parseable types from a file with a syntax error") {
+      // DocModel wants a best-effort AST even from broken source: the recovery parse must
+      // return the declarations that did parse, structurally intact, not throw and not
+      // carry corrupted state (stranded scopes/lexer modes) across the recovery boundary.
+      val broken = """/**
+ * Fine.
+ */
+class Good {
+public:
+  def ok(): Int { return 1 }
+}
+class Broken {
+public:
+  def bad(: Int): Int { return 2 }
+}
+/**
+ * Also fine.
+ */
+class AlsoGood {
+public:
+  def fine(name: String): String { return name }
+}
+"""
+      val model = DocModel::fromSource(broken, "Broken.on")
+      assert(model.types.map { it -> it.name }.contains("Good"))
+      assert(model.types.map { it -> it.name }.contains("AlsoGood"))
+      val alsoGood = model.types.find { it -> it.name == "AlsoGood" }!!
+      assert(alsoGood.methods.any { it -> it.signature.contains("def fine(name: String): String") })
+      assert(alsoGood.doc() != null && alsoGood.doc()!!.body().contains("Also fine"))
+    }
+
+    test("runs end-to-end via OnionDoc.run") {
+      val srcDir = Files::createTempDirectory(scratch(), "oniondoc-src").toFile()
+      val srcFile = new File(srcDir, "Greeter.on")
+      Files::write(srcFile.toPath, source.getBytes(StandardCharsets::UTF_8))
+      val outDir = Files::createTempDirectory(scratch(), "oniondoc-out").toFile()
+
+      val code = run(["-d", outDir.getAbsolutePath, srcFile.getAbsolutePath])
+      assertEquals(code, 0)
+      assert(new File(outDir, "index.html").exists())
+      assert(new File(outDir, "Greeter.html").exists())
+    }
+
+    test("returns exit code 1 (not an exception) when a source file does not exist") {
+      val outDir = Files::createTempDirectory(scratch(), "oniondoc-out").toFile()
+      val missing = new File(outDir, "DoesNotExist.on").getAbsolutePath
+      val code = run(["-d", outDir.getAbsolutePath, missing])
+      assertEquals(code, 1)
+    }
+
+    test("returns exit code 1 (not an exception) when a source file fails to parse") {
+      // A truncated \\uXXXX escape makes the lexer throw java.lang.Error before any
+      // recovery machinery runs (see Parsing.on's own catch for the same case);
+      // DocModel.fromSource has no such guard, so OnionDoc.run must catch it itself.
+      val srcDir = Files::createTempDirectory(scratch(), "oniondoc-src").toFile()
+      val srcFile = new File(srcDir, "Bad.on")
+      Files::write(srcFile.toPath, "\\u12".getBytes(StandardCharsets::UTF_8))
+      val outDir = Files::createTempDirectory(scratch(), "oniondoc-out").toFile()
+
+      val code = run(["-d", outDir.getAbsolutePath, srcFile.getAbsolutePath])
+      assertEquals(code, 1)
+    }
+
+    test("returns exit code 1 for an unknown option") {
+      assertEquals(run(["--bogus"]), 1)
+    }
+
+    test("returns exit code 1 when no source files are given") {
+      assertEquals(OnionDoc::run(new String[0]), 1)
+    }
+
+    test("returns exit code 1 when -d is missing its argument") {
+      assertEquals(run(["-d"]), 1)
+    }
+
+    test("returns exit code 0 for --help without requiring a source file") {
+      assertEquals(run(["--help"]), 0)
+    }
+  }
+}
+
+new OnionDocSpec().run()

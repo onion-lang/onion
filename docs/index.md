@@ -1,6 +1,6 @@
 # Onion Programming Language
 
-![Build Status](https://github.com/onion-lang/onion/actions/workflows/scala.yml/badge.svg?branch=main)
+![Build Status](https://github.com/onion-lang/onion/actions/workflows/build.yml/badge.svg?branch=main)
 
 **Onion** is a statically typed language for turning messy external data into checked, reversible tools. It runs on the JVM and calls Java directly.
 

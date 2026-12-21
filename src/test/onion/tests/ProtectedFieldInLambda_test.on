@@ -1,0 +1,141 @@
+import {
+  java.io.ByteArrayOutputStream
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.ArrayList
+  javax.tools.ToolProvider
+  onion.tools.OnionShell
+  onion.tools.ShellOutcome
+  onion.tools.project.OnionProjectFiles
+  regression.ShellSuite
+}
+
+/**
+ * A lambda in a subclass that read or wrote an inherited protected field of a Java class in
+ * another package compiled, then threw IllegalAccessError: the closure class is not a
+ * subclass of its host (#3218). The access now goes through a synthetic accessor on the host,
+ * as calls to protected methods do since #2910.
+ */
+class ProtectedFieldInLambdaSpec extends ShellSuite {
+  val fixture: Path = compileJava(["p/Base.java": """package p;
+public class Base {
+  protected static int K = 5;
+  protected static long L = 10L;
+  protected static String S = "s";
+  protected int inst = 7;
+  public static int get() { return K; }
+}
+"""])
+
+  def runWith(program: String): ShellOutcome =
+    OnionShell::forClasspath([fixture.toString()]).run(program, "ProtectedFieldInLambda.on", new String[0])
+
+  /** Compiles the sources (relative path -> text); the class directory is `classes` in a fresh root. */
+  static def compileJava(sources: Map[String, String]): Path {
+    val root = Files::createTempDirectory("protected-field-lambda")
+    val src = Files::createDirectory(root.resolve("src"))
+    val classes = Files::createDirectory(root.resolve("classes"))
+    val args = new ArrayList[String]()
+    args.add("-d")
+    args.add(classes.toString())
+    foreach (rel, text) in sources {
+      val f = src.resolve(rel)
+      Files::createDirectories(f.getParent())
+      Files::writeString(f, text, StandardCharsets::UTF_8)
+      args.add(f.toString())
+    }
+    val compiler = ToolProvider::getSystemJavaCompiler()
+    if compiler == null { throw new AssertionError("this spec needs a JDK compiler" as Object) }
+    val errors = new ByteArrayOutputStream()
+    val exit = compiler.run(null, null, errors, args.toArray(new String[0]))
+    Assert::isTrue(exit == 0, errors.toString(StandardCharsets::UTF_8))
+    return classes
+  }
+
+public:
+  def afterAll(): void {
+    val root = fixture.getParent()
+    new OnionProjectFiles().deleteTree(root, root.getParent())
+  }
+
+  def this {
+
+    // a lambda reading or writing an inherited protected field of a Java class
+    test("reads, increments and assigns a protected static field (the issue's repro)") {
+      assertSuccess("6,6,1,40", runWith(
+        """import { p.Base }
+class B extends Base {
+public:
+  def this {}
+  def inc(): Int { K++; return K }
+  def lr(): Int { val f = () -> { return K }; return f() }
+  def lq(): Int { val f = () -> { Base::K = 40; return 1 }; return f() }
+}
+def main(args: String[]): String {
+  val b = new B()
+  return "" + b.inc() + "," + b.lr() + "," + b.lq() + "," + Base::get()
+}
+"""))
+    }
+
+    test("handles ++, +=, a long field, a static method's lambda and a nested lambda") {
+      assertSuccess("8,30,s!,s!8", runWith(
+        """import { p.Base }
+class B extends Base {
+public:
+  def this {}
+  def a(): Int { val f = () -> { K++; K += 2; return K }; return f() }
+  def b(): Long { val f = () -> { L = L * 3L; return L }; return f() }
+  def c(): String {
+    val f: () -> String = () -> { val g: () -> String = () -> { S = S + "!"; return S }; return g() }
+    return f()
+  }
+  static def s(): String { val f = () -> { return S + B::K }; return f() }
+}
+def main(args: String[]): String {
+  val b = new B()
+  return "" + b.a() + "," + b.b() + "," + b.c() + "," + B::s()
+}
+"""))
+    }
+
+    test("reads and writes a protected instance field, through this. or another instance") {
+      assertSuccess("11,100,7", runWith(
+        """import { p.Base }
+class D extends Base {
+public:
+  def this {}
+  def i(): Int { val f = () -> { inst = inst + 1; inst += 2; inst++; return inst }; return f() }
+  def j(): Int { val f = () -> { this.inst = 100; return this.inst }; return f() }
+  def other(o: D): Int { val f = () -> { return o.inst }; return f() }
+}
+def main(args: String[]): String {
+  val d = new D()
+  return "" + d.i() + "," + d.j() + "," + d.other(new D())
+}
+"""))
+    }
+
+    test("writes a value whose own evaluation runs a try") {
+      assertSuccess(51, runWith(
+        """import { p.Base }
+class E extends Base {
+public:
+  def this {}
+  def t(): Int {
+    val f = () -> {
+      inst = try { Integer::parseInt("x") } catch e: NumberFormatException { 42 }
+      K = try { 9 } finally { }
+      return inst + K
+    }
+    return f()
+  }
+}
+def main(args: String[]): Int { return new E().t() }
+"""))
+    }
+  }
+}
+
+new ProtectedFieldInLambdaSpec().run()

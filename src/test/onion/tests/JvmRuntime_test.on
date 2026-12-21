@@ -1,0 +1,56 @@
+import {
+  java.net.URL
+  java.net.URLClassLoader
+  java.nio.file.Files
+  java.nio.file.Path
+  onion.tools.readiness.benchmark.JvmRuntime
+  onion.tools.readiness.benchmark.SystemProcessLauncher
+  regression.TempSuite
+}
+
+class JvmRuntimeSpec extends TempSuite {
+  def entries(runtime: JvmRuntime): List[String] = runtime.classPath().split(java.io.File::pathSeparator).toList
+
+public:
+  def this {
+    // JvmRuntime.current
+    test("resolves an executable Java command and the loaded Onion classpath") {
+      val runtime = JvmRuntime::current()
+
+      assertEquals(Files::isRegularFile(runtime.javaExecutable()), true)
+      assert(entries(runtime).exists { entry -> entry.contains("classes") || entry.endsWith(".jar") })
+    }
+
+    test("loads the runtime and compiler from the child classpath alone") {
+      val paths = entries(JvmRuntime::current())
+      val urls = new URL[paths.size]
+      for var i: Int = 0; i < paths.size; i++ { urls[i] = Path::of(paths[i]).toUri().toURL() }
+      try (val loader = new URLClassLoader(urls, ClassLoader::getPlatformClassLoader())) {
+        foreach name in ["onion.Function0", "onion.compiler.OnionCompiler", "onion.tools.ScriptRunner"] {
+          assertEquals(loader.loadClass(name).getName(), name)
+        }
+        // Test dependencies must never leak into the compiler's child JVM.
+        foreach name in ["scala.Option", "scala.deriving.Mirror"] {
+          intercept(ClassNotFoundException::class) { loader.loadClass(name) }
+        }
+      }
+    }
+
+    // SystemProcessLauncher
+    test("captures stdout, stderr, and exit code") {
+      val runtime = JvmRuntime::current()
+      val workingDirectory = Files::createTempDirectory(scratch(), "onion-process-probe")
+      val outcome = new SystemProcessLauncher().run(
+        [runtime.javaExecutable().toString(), "-version"],
+        workingDirectory,
+        [:]
+      )
+
+      assertEquals(outcome.exitCode(), 0)
+      val text = (outcome.stdout() + outcome.stderr()).toLowerCase()
+      assert(text.contains("version"), text)
+    }
+  }
+}
+
+new JvmRuntimeSpec().run()

@@ -1,0 +1,54 @@
+import {
+  regression.CompilerSuite
+}
+
+/**
+ * Tests for single static method imports: import { Class::method }.
+ */
+class SingleStaticImportSpec extends CompilerSuite {
+  def compile(source: String): void {
+    val problems = errors(source, "Test.on", 10)
+    assert(problems.isEmpty(), "compilation errors: #{problems}")
+  }
+
+public:
+  def this {
+    // Single static method imports
+    test("imports a single static method") {
+      compile(
+        """import { java.lang.Math::max; }
+println(max(10, 20))
+"""
+      )
+    }
+
+    test("imports multiple static methods from the same class") {
+      compile(
+        """import { java.lang.Math::max; java.lang.Math::min; }
+println(max(10, 20))
+println(min(10, 20))
+"""
+      )
+    }
+
+    test("mixes single-method and class-level static imports") {
+      compile(
+        """import { java.lang.Math; java.lang.Math::max; }
+println(max(1, 2))
+println(min(1, 2))
+"""
+      )
+    }
+
+    test("allows single-method import together with type imports") {
+      compile(
+        """import { java.util.ArrayList; java.lang.Math::abs; }
+val xs = new ArrayList[Int]()
+xs.add(abs(-5))
+"""
+      )
+    }
+  }
+}
+
+new SingleStaticImportSpec().run()

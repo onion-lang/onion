@@ -1,0 +1,60 @@
+import {
+  onion.compiler.CompilerConfig
+  onion.compiler.WarningLevel
+  regression.ShellSuite
+}
+
+/**
+ * #3164: a @TailRecursive mutual group written `= if c { x } else { stmt; f(..) }`
+ * overflowed the stack with no W0016, because a branch with a statement before
+ * its value was not sunk into a `return`.
+ */
+class MutualRecursionBlockBranchSpec extends ShellSuite {
+public:
+  def this {
+    // @TailRecursive mutual recursion with a statement before the tail call
+    test("does not overflow when a branch runs a statement first") {
+      val script = """
+class C {
+private:
+  static @TailRecursive def a(n: Int): Int = if n == 0 { 0 } else { n.toString(); b(n - 1) }
+  static @TailRecursive def b(n: Int): Int = if n == 0 { 1 } else { a(n - 1) }
+public:
+  static def main(args: String[]): Int = a(1000000)
+}
+"""
+      assertSuccess(0, runScript(script, "BlockBranch.on"))
+    }
+
+    test("warns W0016 when a branch declares a local first, as the return form does") {
+      val script = """
+class D {
+private:
+  static @TailRecursive def a(n: Int, acc: Int): Int = if n == 0 { acc } else { val m = n - 1; b(m, acc + 1) }
+  static @TailRecursive def b(n: Int, acc: Int): Int = if n == 0 { acc } else { a(n - 1, acc + 1) }
+}
+"""
+      val config = new CompilerConfig(["."], null, "UTF-8", "", 10).withWarningLevel(WarningLevel::On)
+      val result = compileWith(config, script, "D.on")
+      assert(!result.hasErrors, "expected a clean compile, got: #{result.allErrors}")
+      val w16 = result.diagnostics.warnings.filter { it -> it.category().code() == "W0016" }
+      assert(w16.size == 2, "expected 2 W0016, got: #{result.diagnostics.warnings}")
+    }
+
+    test("runs the statement before the call in each step") {
+      val script = """
+class E {
+private:
+  static var count: Int = 0
+  static @TailRecursive def a(n: Int): Int = if n == 0 { count } else { count = count + 1; b(n - 1) }
+  static @TailRecursive def b(n: Int): Int = if n == 0 { -1 } else { a(n - 1) }
+public:
+  static def main(args: String[]): Int = a(1000000)
+}
+"""
+      assertSuccess(500000, runScript(script, "BlockBranchEffect.on"))
+    }
+  }
+}
+
+new MutualRecursionBlockBranchSpec().run()

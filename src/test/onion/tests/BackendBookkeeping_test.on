@@ -1,0 +1,168 @@
+import {
+  java.util.ArrayList
+  java.util.HashSet
+  java.util.Random
+  onion.compiler.ClosureLocalBinding
+  onion.compiler.CompilerConfig
+  onion.compiler.TypedAST
+  onion.compiler.backend.asm.GenerationVisitorHost
+  onion.compiler.backend.asm.MethodEmitter
+  onion.compiler.backend.asm.OnionClassBook
+  onion.compiler.backend.asm.OnionClosureLocalVarContext
+  onion.compiler.backend.asm.OnionCodeGeneration
+  onion.compiler.backend.asm.OnionCodeVisitor
+  onion.compiler.backend.asm.OnionLocalVarContext
+  onion.compiler.backend.asm.OnionStackTrackers
+  onion.compiler.backend.asm.OnionTrackingVisitor
+  org.objectweb.asm.ClassWriter
+  org.objectweb.asm.Label
+  org.objectweb.asm.Opcodes
+  org.objectweb.asm.Type as AsmType
+  regression.CompilerSuite
+}
+
+class BackendBookkeepingSpec extends CompilerSuite {
+  /** Feeds one random instruction stream to a tracker and writes down every answer it gives. */
+  def trace(seed: Long): String {
+    val rnd = new Random(seed)
+    val cw = new ClassWriter(0)
+    cw.visit(Opcodes::V17, Opcodes::ACC_PUBLIC, "T", null, "java/lang/Object", null)
+    val mv = OnionStackTrackers::track(cw.visitMethod(Opcodes::ACC_STATIC, "f", "(IJ)V", null, null), Opcodes::ACC_STATIC, "f", "(IJ)V")
+    val labels = new ArrayList[Label]()
+    foreach i in 0..<6 { labels.add(new Label()) }
+    val visited = new HashSet[Int]()
+    val out = new StringBuilder()
+    mv.visitCode()
+    foreach step in 0..<40 {
+      select rnd.nextInt(16) {
+      case 0: mv.visitInsn(Opcodes::ICONST_1)
+      case 1: mv.visitInsn(Opcodes::LCONST_1)
+      case 2: mv.visitInsn(Opcodes::DCONST_0)
+      case 3: mv.visitInsn(Opcodes::POP)
+      case 4: mv.visitInsn(Opcodes::POP2)
+      case 5: mv.visitJumpInsn(Opcodes::GOTO, labels[rnd.nextInt(6)])
+      case 6: mv.visitJumpInsn(Opcodes::IFEQ, labels[rnd.nextInt(6)])
+      case 7, 8:
+        val i = rnd.nextInt(6)
+        if visited.add(i) { mv.visitLabel(labels[i]) }
+      case 9: mv.visitTableSwitchInsn(0, 1, labels[rnd.nextInt(6)], [labels[rnd.nextInt(6)], labels[rnd.nextInt(6)]].toArray(new Label[0]))
+      case 10:
+        val keys = new Int[1]
+        keys[0] = 3
+        mv.visitLookupSwitchInsn(labels[rnd.nextInt(6)], keys, [labels[rnd.nextInt(6)]].toArray(new Label[0]))
+      case 11: mv.visitTryCatchBlock(labels[rnd.nextInt(6)], labels[rnd.nextInt(6)], labels[rnd.nextInt(6)], if rnd.nextBoolean() { null } else { "java/io/IOException" })
+      case 12: mv.visitVarInsn(Opcodes::LLOAD, 1)
+      case 13: mv.visitLdcInsn("s")
+      case 14: mv.visitMethodInsn(Opcodes::INVOKESTATIC, "java/lang/Math", "abs", "(J)J", false)
+      else: mv.visitInsn(Opcodes::ATHROW)
+      }
+      val pops = (0..4).toList.map { t -> popsText(mv.popsDownTo(t)) }.join("/")
+      out.append("#{mv.depth()}:#{pops} ")
+    }
+    return out.toString()
+  }
+
+  def popsText(pops: Int[]?): String = if pops == null { "-" } else { pops!!.toList.join(",") }
+
+  /** Gives out slots in a random order and writes down every answer the slot table gives. */
+  def slotTrace(seed: Long): String {
+    val rnd = new Random(seed)
+    val cw = new ClassWriter(ClassWriter::COMPUTE_FRAMES)
+    cw.visit(Opcodes::V17, Opcodes::ACC_PUBLIC, "T", null, "java/lang/Object", null)
+    val kinds = [AsmType::INT_TYPE, AsmType::LONG_TYPE, AsmType::DOUBLE_TYPE, AsmType::getType("Ljava/lang/String;")]
+    val params = new AsmType[rnd.nextInt(4)]
+    foreach i in 0..<params.length { params[i] = kinds[rnd.nextInt(kinds.size())] }
+    val isStatic = rnd.nextBoolean()
+    val gen = MethodEmitter::newGenerator(cw, if isStatic { Opcodes::ACC_STATIC } else { 0 }, "f", AsmType::VOID_TYPE, params)
+    val captured = new ClosureLocalBinding[2]
+    captured[0] = new ClosureLocalBinding(0, 5, TypedAST.BasicType::INT, false, rnd.nextBoolean())
+    captured[1] = new ClosureLocalBinding(1, 2, TypedAST.BasicType::INT, true, true)
+    var locals: OnionLocalVarContext = new OnionLocalVarContext(gen)
+    if rnd.nextBoolean() { locals = new OnionClosureLocalVarContext(gen, "T$Closure1", captured) }
+    locals.withParameters(isStatic, params)
+    if !isStatic { locals.withThis("LT;") }
+    val out = new StringBuilder()
+    out.append(locals.getClass().getSimpleName().contains("Closure"))
+    foreach step in 0..<30 {
+      val i = rnd.nextInt(40) - 2
+      val tp = kinds[rnd.nextInt(kinds.size())]
+      out.append(slotAnswer(rnd, locals, i, tp)).append(" ")
+    }
+    out.append(locals.debugLocalArray().toList.join(","))
+    return out.toString()
+  }
+
+  def slotAnswer(rnd: Random, locals: OnionLocalVarContext, i: Int, tp: AsmType): String {
+    try {
+      select rnd.nextInt(6) {
+      case 0: return if i >= 0 { "" + locals.getOrAllocateSlot(i, tp) } else { "-" }
+      case 1: return if i >= 0 { "" + locals.allocateSlot(i, tp) } else { "-" }
+      case 2:
+        if i < 0 { return "-" }
+        locals.markAsBoxed(i)
+        return "boxed"
+      case 3: return "#{locals.isBoxed(i)}#{locals.isParameter(i)}"
+      case 4: return "" + locals.slotIndex(i)
+      else:
+        if !(locals is OnionClosureLocalVarContext) { return "plain" }
+        val c = locals as OnionClosureLocalVarContext
+        val b: ClosureLocalBinding? = c.capturedAt(rnd.nextInt(2), i)
+        val place = if b == null { "none" } else { "#{b!!.frameIndex()}:#{b!!.index()}" }
+        return "#{place}/#{c.capturedFieldName(1, i)}/#{c.closureClassName()}"
+      }
+    } catch e: IllegalStateException { return e.getMessage() }
+  }
+
+public:
+  def this {
+    // the operand stack tracker written in Onion
+    test("is loaded") {
+      assert(org.objectweb.asm.MethodVisitor::class.isAssignableFrom(OnionTrackingVisitor::class))
+    }
+
+    test("tracks random instruction streams deterministically") {
+      val traces = new ArrayList[String]()
+      foreach seed in 0..<400 {
+        val inOnion = trace(seed as Long)
+        val repeated = trace(seed as Long)
+        assert(inOnion == repeated, "for seed #{seed}")
+        traces.add(inOnion)
+      }
+      // The streams reach both kinds of pop, so the comparison is not of "unknown" alone.
+      assert(traces.any { it -> it.contains("#{Opcodes::POP2}") } && traces.any { it -> it.contains("#{Opcodes::POP},") })
+    }
+
+    // the slot table written in Onion
+    test("the slot table written in Onion: is loaded") {
+      assert(OnionLocalVarContext::class.isAssignableFrom(OnionClosureLocalVarContext::class))
+    }
+
+    test("gives out slots deterministically") {
+      foreach seed in 0..<300 {
+        val slots = slotTrace(seed as Long)
+        assert(slotTrace(seed as Long) == slots, "for seed #{seed}")
+      }
+    }
+
+    // the class books written in Onion
+    test("are loaded") {
+      def fresh(): OnionClassBook = new OnionClassBook(null)
+      val book = fresh()
+      assert(book.nextClosureId() == 1 && book.nextClosureId() == 2)
+      assertEquals(fresh().nextClosureId(), 1)
+      assert(book.closures().isEmpty() && book.accessors().isEmpty())
+    }
+
+    // the visitor written in Onion
+    test("can be constructed") {
+      val cw = new ClassWriter(0)
+      cw.visit(Opcodes::V17, Opcodes::ACC_PUBLIC, "T", null, "java/lang/Object", null)
+      val gen = MethodEmitter::newGenerator(cw, Opcodes::ACC_STATIC, "f", AsmType::VOID_TYPE, new AsmType[0])
+      val config = new CompilerConfig(["."], null, "UTF-8", "", 10)
+      val host = new GenerationVisitorHost(new OnionCodeGeneration(config))
+      assertNotEquals(new OnionCodeVisitor(gen, "T", new OnionLocalVarContext(gen), host), null)
+    }
+  }
+}
+
+new BackendBookkeepingSpec().run()

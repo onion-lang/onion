@@ -1,0 +1,123 @@
+import { regression.ShellSuite }
+
+/**
+ * Constructor access control is checked at compile time. A private constructor
+ * used with `new` from another class used to compile and throw IllegalAccessError
+ * at runtime; it is now a compile error. Public, default, record, and same-class
+ * constructions are unaffected.
+ */
+class ConstructorAccessSpec extends ShellSuite {
+  // #2827: a private constructor reached through a default, a named argument
+  // or an untyped lambda argument took a resolution path with no access
+  // check, so it compiled and threw IllegalAccessError at run time.
+  def codes(src: String): List[String] = {
+    errors(src, "test.on", 10).map { it -> it.errorCodeOrNull() ?: "?" }
+  }
+
+  val privateDefaulted: String = """class A {
+private:
+  def this(a: Int, b: Int = 2) { }
+public:
+  def this() { }
+  static def inside(): A = new A(7)
+  static def insideNamed(): A = new A(b = 3, a = 7)
+}
+class L {
+private:
+  def this(f: (Int) -> Int) { }
+public:
+  def this() { }
+  static def inside(): L = new L((x) -> x + 1)
+}
+"""
+
+  // #2827 (panel on #2915): the same check covers a protected constructor.
+  // A class that is not a subclass gets E0013, as `new A(9, 9)` already did;
+  // a subclass may still reach it through a default or named arguments.
+  val protectedDefaulted: String = """class A {
+protected:
+  def this(a: Int, b: Int = 2) { }
+public:
+  def this() { }
+}
+"""
+
+public:
+  def this {
+    test("rejects new on a private constructor from another class") {
+      assertFailure(-1, runScript("""class C {
+  var a: Int
+  def this { a = 0 }
+}
+def main(args: String[]): void { val c = new C()
+ IO::println("x") }""", "None"))
+    }
+
+    test("allows a public constructor") {
+      assertSuccess("ok", runScript("""class C { public: var a: Int
+ def this { a = 0 } }
+def main(args: String[]): String { val c = new C()
+ return "ok" }""", "None"))
+    }
+
+    test("allows a private constructor from within the same class") {
+      assertSuccess(true, runScript("""class Factory { public: static def make(): Factory = new Factory()
+ def this { } }
+def main(args: String[]): Boolean { return Factory::make() != null }""", "None"))
+    }
+
+    test("rejects a private constructor whose default fills an omitted argument (#2827)") {
+      assertEquals(codes(privateDefaulted + "new A(7)\n"), ["E0013"])
+    }
+
+    test("rejects a private constructor called with named arguments (#2827)") {
+      assertEquals(codes(privateDefaulted + "new A(b = 3, a = 7)\n"), ["E0013"])
+    }
+
+    test("rejects a private constructor that takes an untyped lambda (#2827)") {
+      assertEquals(codes(privateDefaulted + "new L((x) -> x + 1)\n"), ["E0013"])
+    }
+
+    test("still allows those private constructors from within the class (#2827)") {
+      assertSuccess(3, runScript(privateDefaulted + """def main(args: String[]): Int {
+  A::inside(); A::insideNamed(); L::inside()
+  return 3
+}
+""", "None"))
+    }
+
+    test("rejects a protected constructor picked by a default from a non-subclass (#2827)") {
+      assertEquals(codes(protectedDefaulted +
+        """class Other {
+public:
+  def this() { }
+  def mk(): A = new A(9)
+  def mk2(): A = new A(b = 5, a = 1)
+}
+"""), ["E0013", "E0013"])
+    }
+
+    test("still allows a protected constructor picked by a default from a subclass (#2827)") {
+      assertSuccess(2, runScript(protectedDefaulted +
+        """class Sub extends A {
+public:
+  def this() { }
+  def mk(): A = new A(7)
+  def mk2(): A = new A(b = 5, a = 1)
+}
+def main(args: String[]): Int {
+  new Sub().mk(); new Sub().mk2()
+  return 2
+}
+""", "None"))
+    }
+
+    // Java resolves `new` among the accessible constructors only: AssertionError(String) is
+    // private, so the public AssertionError(Object) is the one a String argument reaches.
+    test("skips an inaccessible constructor when an accessible one applies") {
+      assertSuccess("m", runScript("def main(args: String[]): String = new AssertionError(\"m\").getMessage()\n", "None"))
+    }
+  }
+}
+
+new ConstructorAccessSpec().run()

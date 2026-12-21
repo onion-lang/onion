@@ -1,0 +1,70 @@
+import {
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/** #2771: a failed `await()`/`awaitTimeout()` names the reason the task failed. */
+class FutureAwaitCauseSpec extends ShellSuite {
+  def run(body: String): ShellOutcome = runScript("""
+import { onion.Future; java.lang.Integer; }
+class Test {
+public:
+  static def main(args: String[]): String {
+#{body}
+  }
+}
+       """, "None")
+
+public:
+  def this {
+    // Future.await() failure message (#2771)
+    test("names the task's exception message") {
+      val result = run(
+        "    val f = Future::async { Integer::parseInt(\"nope\") }\n    try { f.await(); return \"no error\" } catch e: RuntimeException { return e.getMessage() }"
+      )
+      assertSuccess("""Future.await() failed (For input string: "nope")""", result)
+    }
+
+    test("keeps the task's exception as the cause") {
+      val result = run(
+        "    val f = Future::async { Integer::parseInt(\"nope\") }\n    try { f.await(); return \"no error\" } catch e: RuntimeException { return e.getCause().getClass().getSimpleName() }"
+      )
+      assertSuccess("NumberFormatException", result)
+    }
+
+    test("names the exception type when it has no message") {
+      val result = run(
+        "    val f = Future::failed[String](new IllegalStateException())\n    try { f.await(); return \"no error\" } catch e: RuntimeException { return e.getMessage() }"
+      )
+      assertSuccess("Future.await() failed (IllegalStateException)", result)
+    }
+
+    test("names the root cause through a map") {
+      val result = run(
+        "    val f: Future[Integer] = Future::successful[String](\"x\").map((s: String) -> Integer::valueOf(Integer::parseInt(s)))\n    try { f.await(); return \"no error\" } catch e: RuntimeException { return e.getMessage() }"
+      )
+      assertSuccess("""Future.await() failed (For input string: "x")""", result)
+    }
+
+    test("does the same for awaitTimeout(ms)") {
+      val result = run(
+        "    val f = Future::async { Integer::parseInt(\"nope\") }\n    try { f.awaitTimeout(5000L); return \"no error\" } catch e: RuntimeException { return e.getMessage() }"
+      )
+      assertSuccess("""Future.awaitTimeout() failed (For input string: "nope")""", result)
+    }
+
+    test("does not hang when the cause chain is a cycle (#2784)") {
+      val result = run(
+        """    val a = new RuntimeException("a")
+    val b = new RuntimeException("b")
+    a.initCause(b)
+    b.initCause(a)
+    val f = Future::failed[String](a)
+    try { f.await(); return "no error" } catch e: RuntimeException { return e.getMessage() }"""
+      )
+      assertSuccess("Future.await() failed (b)", result)
+    }
+  }
+}
+
+new FutureAwaitCauseSpec().run()

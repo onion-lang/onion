@@ -1,0 +1,31 @@
+import {
+  java.io.ByteArrayOutputStream
+  java.io.PrintStream
+  onion.compiler.CompilationReporter
+  onion.compiler.CompileError
+  regression.CompilerSuite
+}
+
+class CompilationReporterSpec extends CompilerSuite {
+public:
+  def this {
+    test("formats errors without source file paths") {
+      val buffer = new ByteArrayOutputStream()
+      val stream = new PrintStream(buffer)
+      try {
+        CompilationReporter::printErrors(
+          [new CompileError("", null, "Internal compiler error", "I0000")],
+          stream
+        )
+        stream.flush()
+      } finally {
+        stream.close()
+      }
+      val lines = buffer.toString("UTF-8").split("""\R""")
+      val errorLine = lines.find { it -> it.contains("Internal compiler error") }
+      assert(errorLine.contains("[I0000] Internal compiler error"))
+    }
+  }
+}
+
+new CompilationReporterSpec().run()

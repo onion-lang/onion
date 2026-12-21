@@ -1,0 +1,106 @@
+import {
+  java.util.ArrayList
+  java.util.Random
+  onion.compiler.contracts.smt.RupCheck
+  onion.compiler.contracts.smt.SatSolver
+  regression.CompilerSuite
+}
+
+/**
+ * The SAT solver against exhaustive search (RFC #2557, S1). No external tool: for formulas small
+ * enough to enumerate, the answer must match, a model must satisfy every clause, and an Unsat
+ * proof must replay in the independent RUP checker.
+ */
+class SatFuzzSpec extends CompilerSuite {
+  def isSet(model: Int, literal: Int): Boolean =
+    (((model >> (Math::abs(literal) - 1)) & 1) == 1) == (literal > 0)
+
+  /** Every clause has a literal that the assignment makes true. */
+  def satisfies(cs: List[Int[]], holds: (Int) -> Boolean): Boolean {
+    foreach clause in cs {
+      var found = false
+      foreach literal in clause { if holds(literal) { found = true } }
+      if !found { return false }
+    }
+    return true
+  }
+
+  def brute(n: Int, cs: List[Int[]]): Boolean {
+    foreach m in 0..<(1 << n) {
+      if satisfies(cs, (literal) -> isSet(m, literal)) { return true }
+    }
+    return false
+  }
+
+  def randomFormula(rnd: Random): Formula {
+    val n = 1 + rnd.nextInt(10)
+    val m = rnd.nextInt(5 * n + 2)
+    val cs = new ArrayList[Int[]]()
+    foreach i in 0..<m {
+      val clause = new Int[1 + rnd.nextInt(3)]
+      foreach j in 0..<clause.length {
+        val variable = 1 + rnd.nextInt(n)
+        clause[j] = variable * (if rnd.nextBoolean() { 1 } else { -1 })
+      }
+      cs.add(clause)
+    }
+    return new Formula(n, cs)
+  }
+
+  def pair(a: Int, b: Int): Int[] {
+    val clause = new Int[2]
+    clause[0] = a
+    clause[1] = b
+    return clause
+  }
+
+  def shown(cs: List[Int[]]): List[List[Integer]] = cs.map { it -> it.toList }
+
+public:
+  def this {
+    test("agrees with exhaustive search on 3000 random formulas") {
+      val rnd = new Random(42)
+      foreach round in 1..3000 {
+        val (n, cs) = randomFormula(rnd)
+        val expected = brute(n, cs)
+        val solver = new SatSolver(n, cs, SatSolver::DefaultMaxConflicts)
+        val verdict = solver.run()
+        select verdict {
+          case SatSolver::SATISFIABLE:
+            val model = solver.model()
+            assert(expected, "claimed Sat on an Unsat formula: #{shown(cs)}")
+            assert(satisfies(cs, (lit) -> model[Math::abs(lit)] == (lit > 0)), "model does not satisfy: #{shown(cs)}")
+          case SatSolver::UNSATISFIABLE:
+            assert(!expected, "claimed Unsat on a Sat formula: #{shown(cs)}")
+            assert(RupCheck::check(n, cs, solver.proof()), "proof does not replay: #{shown(cs)}")
+          else: fail("unexpected solver result #{verdict} for #{shown(cs)}")
+        }
+      }
+    }
+
+    test("refutes the pigeonhole principle for 4 pigeons and 3 holes, with a replayable proof") {
+      def v(p: Int, h: Int): Int = p * 3 + h + 1
+      val cs = new ArrayList[Int[]]()
+      foreach p in 0..<4 {
+        val clause = new Int[3]
+        foreach h in 0..<3 { clause[h] = v(p, h) }
+        cs.add(clause)
+      }
+      foreach h in 0..<3 {
+        foreach p in 0..<4 {
+          foreach q in (p + 1)..<4 { cs.add(pair(-v(p, h), -v(q, h))) }
+        }
+      }
+      val solver = new SatSolver(12, cs, SatSolver::DefaultMaxConflicts)
+      val verdict = solver.run()
+      select verdict {
+        case SatSolver::UNSATISFIABLE: assert(RupCheck::check(12, cs, solver.proof()))
+        else: fail("expected Unsat, got #{verdict}")
+      }
+    }
+  }
+}
+
+record Formula(n: Int, cs: List[Int[]])
+
+new SatFuzzSpec().run()

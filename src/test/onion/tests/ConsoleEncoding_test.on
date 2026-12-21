@@ -1,0 +1,117 @@
+import {
+  java.lang.Boolean as JBoolean
+  onion.test.FunSuite
+  onion.tools.ConsoleDecision
+  onion.tools.ConsoleEncoding
+  onion.tools.ConsoleEncodingMode
+}
+
+/**
+ * The console-encoding heuristic, against the system properties each JDK actually sets
+ * (observed on Corretto 17 and Liberica 21 under a Japanese Windows locale).
+ */
+class ConsoleEncodingSpec extends FunSuite {
+  def property(props: Map[String, String]): onion.Function1[String, String?] = (key) -> props.get(key)
+
+  def console(terminal: Boolean): onion.Function0[JBoolean] = () -> terminal
+
+  val Windows: String = "Windows 11"
+
+  def decide(
+    props: Map[String, String],
+    mode: ConsoleEncodingMode = ConsoleEncodingMode::AUTO,
+    os: String = Windows,
+    terminal: Boolean = false
+  ): ConsoleDecision = ConsoleEncoding::decide(mode, os, property(props), console(terminal))
+
+  // Standard input: the charset onion.IO decodes it with.
+  def stdin(
+    props: Map[String, String],
+    mode: ConsoleEncodingMode = ConsoleEncodingMode::AUTO,
+    os: String = Windows,
+    terminal: Boolean = false
+  ): String? = ConsoleEncoding::decideStdin(mode, os, property(props), console(terminal))
+
+public:
+  def this {
+    // JDK 17: sun.std*.encoding exists only for a console handle.
+    val jdk17 = ["native.encoding": "MS932", "file.encoding": "MS932"]
+
+    val jdk17Console = jdk17.merge(["sun.stdout.encoding": "ms932", "sun.stderr.encoding": "ms932"])
+
+    // JDK 19+: std*.encoding is always set, to the console code page or to native.encoding.
+    val jdk21Piped = ["native.encoding": "MS932", "file.encoding": "UTF-8", "stdout.encoding": "MS932", "stderr.encoding": "MS932"]
+
+    val jdk21Console = jdk21Piped.merge(["stdout.encoding": "ms932", "stderr.encoding": "ms932"])
+
+    test("JDK 17 on Windows: a pipe or mintty gets UTF-8, a console keeps its code page") {
+      assertEquals(decide(jdk17), new ConsoleDecision(true, true))
+      assertEquals(decide(jdk17Console), new ConsoleDecision(false, false))
+    }
+
+    test("each stream is judged on its own: stdout redirected to a file, stderr still the console") {
+      assertEquals(decide(jdk17.merge(["sun.stderr.encoding": "ms932"])), new ConsoleDecision(true, false))
+    }
+
+    test("JDK 19+ on Windows: the console code page is spelled differently from native.encoding") {
+      assertEquals(decide(jdk21Piped), new ConsoleDecision(true, true))
+      assertEquals(decide(jdk21Console), new ConsoleDecision(false, false))
+    }
+
+    test("JDK 19+ with matching spellings falls back to System.console()") {
+      assertEquals(decide(jdk21Piped, terminal = true), new ConsoleDecision(false, false))
+    }
+
+    test("a console already on UTF-8 (chcp 65001) is left alone, and so is a UTF-8 system locale") {
+      assertEquals(decide(jdk17.merge(["sun.stdout.encoding": "UTF-8", "sun.stderr.encoding": "UTF-8"])), new ConsoleDecision(false, false))
+      assertEquals(decide(["native.encoding": "UTF-8", "file.encoding": "UTF-8"]), new ConsoleDecision(false, false))
+    }
+
+    test("other platforms are left alone unless UTF-8 is asked for") {
+      assertEquals(decide(["native.encoding": "ANSI_X3.4-1968"], os = "Linux"), new ConsoleDecision(false, false))
+      assertEquals(decide([:], os = "Mac OS X"), new ConsoleDecision(false, false))
+      assertEquals(decide([:], mode = ConsoleEncodingMode::UTF8, os = "Linux"), new ConsoleDecision(true, true))
+    }
+
+    test("native never changes anything; utf-8 always re-encodes, even a console") {
+      assertEquals(decide(jdk17, mode = ConsoleEncodingMode::NATIVE), new ConsoleDecision(false, false))
+      assertEquals(decide(jdk17Console, mode = ConsoleEncodingMode::UTF8), new ConsoleDecision(true, true))
+    }
+
+    test("parses the environment variable, warning about an unknown value") {
+      assertEquals(ConsoleEncoding::parseMode(null), ConsoleEncodingMode::AUTO)
+      assertEquals(ConsoleEncoding::parseMode(" AUTO "), ConsoleEncodingMode::AUTO)
+      assertEquals(ConsoleEncoding::parseMode("native"), ConsoleEncodingMode::NATIVE)
+      assertEquals(ConsoleEncoding::parseMode("UTF-8"), ConsoleEncodingMode::UTF8)
+      assertEquals(ConsoleEncoding::parseMode("utf8"), ConsoleEncodingMode::UTF8)
+      assertEquals(ConsoleEncoding::parseMode("sjis"), null)
+      assert(ConsoleEncoding::unknownModeWarning("sjis").contains("ONION_CONSOLE_ENCODING=sjis"), ConsoleEncoding::unknownModeWarning("sjis"))
+    }
+
+    test("stdin on Windows: a pipe or a file is read as UTF-8 on every JDK") {
+      assertEquals(stdin(jdk17), "UTF-8")
+      assertEquals(stdin(jdk17Console), "UTF-8") // stdout is a console, stdin is not (no System.console())
+      assertEquals(stdin(jdk21Piped), "UTF-8")
+      // JDK 25+ sets stdin.encoding to native.encoding when stdin is not a console.
+      assertEquals(stdin(jdk21Piped.merge(["stdin.encoding": "MS932"])), "UTF-8")
+    }
+
+    test("stdin on Windows: a console is read in its code page, not as UTF-8") {
+      assertEquals(stdin(jdk17Console, terminal = true), "ms932")
+      assertEquals(stdin(jdk21Console, terminal = true), "ms932")
+      assertEquals(stdin(jdk21Piped, terminal = true), "MS932")
+      // JDK 25+ says so for stdin itself, even with stdout redirected.
+      assertEquals(stdin(jdk21Piped.merge(["stdin.encoding": "ms932"])), "ms932")
+      // chcp 65001: the console itself is UTF-8.
+      assertEquals(stdin(jdk17.merge(["sun.stdout.encoding": "UTF-8"]), terminal = true), "UTF-8")
+    }
+
+    test("stdin elsewhere is UTF-8 (JEP 400); native leaves it to the JVM, utf-8 forces it") {
+      assertEquals(stdin(["native.encoding": "ANSI_X3.4-1968"], os = "Linux", terminal = true), "UTF-8")
+      assertEquals(stdin(jdk17Console, mode = ConsoleEncodingMode::NATIVE, terminal = true), null)
+      assertEquals(stdin(jdk17Console, mode = ConsoleEncodingMode::UTF8, terminal = true), "UTF-8")
+    }
+  }
+}
+
+new ConsoleEncodingSpec().run()

@@ -1,0 +1,105 @@
+import {
+  java.nio.file.Files
+  regression.ClassFilesSuite
+}
+
+/**
+ * Proves that generic types survive SEPARATE COMPILATION: a generic class
+ * compiled to a `.class` file carries a JVM generic Signature attribute, so a
+ * second compilation unit that only sees the `.class` file (not the source) can
+ * still resolve its type parameters (no E0030 "takes no type arguments").
+ *
+ * Before the GenericSignatureEncoder was wired into codegen this failed because
+ * codegen erased generics and never wrote a Signature attribute.
+ */
+class SeparateCompilationGenericsSpec extends ClassFilesSuite {
+public:
+  def this {
+    // Separate compilation of generic types
+    test("compiles a client against a separately-compiled generic class and runs it") {
+      // Phase 1: compile the generic library and persist it as .class files.
+      val libSrc = """class Container[T] {
+  val v: T
+public:
+  def this(value: T) {
+    this.v = value
+  }
+  def get(): T {
+    return v
+  }
+}
+"""
+      val libDir = compiled([], ["Container.on": libSrc])
+      assert(Files::exists(libDir.resolve("Container.class")))
+
+      // Phase 2: compile the client seeing ONLY the .class file on the classpath.
+      // This is the regression proof: it must NOT report E0030.
+      val appSrc = """class App {
+public:
+  static def main(args: String[]): void {
+    val b: Container[String] = new Container[String]("hi")
+    IO::println(b.get())
+  }
+}
+"""
+      val appDir = compiled([libDir], ["App.on": appSrc])
+
+      // Load both units and run App.main; it must run without error — the compiled
+      // bytecode is valid and the cross-unit generic call links. The core proof is
+      // already above (phase 2 compiled without E0030); a failing run throws from here.
+      val output = mainOutput(loadFrom([libDir, appDir], "App"))
+      assertEquals(output, "hi")
+    }
+
+    test("emits a class generic Signature that the reader accepts (no raw-generic error)") {
+      // Bounded type parameter [T extends Number] plus a List[String] field.
+      val libSrc = """import { java.util.* }
+class NumBox[T extends Number] {
+  val v: T
+  val names: List[String]
+public:
+  def this(value: T) {
+    this.v = value
+    this.names = new ArrayList[String]
+  }
+  def get(): T {
+    return v
+  }
+}
+"""
+      val libDir = compiled([], ["NumBox.on": libSrc])
+
+      // Compiling a client with a bare/raw `NumBox` must trigger the raw-generic
+      // ban (E0066) rather than E0030 — proof the reader now sees the type
+      // parameters. A properly parameterized use must compile cleanly.
+      val rawSrc = """class RawApp {
+public:
+  static def main(args: String[]): void {
+    val b: NumBox = null
+  }
+}
+"""
+      val raw = compileInto(newDirectory(), [libDir], ["RawApp.on": rawSrc])
+      assert(raw.hasErrors(), "expected raw-generic use of NumBox to be rejected")
+      val text = raw.allErrors().toString()
+      assert(text.contains("E0066"), text)
+      assert(!text.contains("E0030"), text)
+
+      // A parameterized use compiles without errors.
+      val okSrc = """import { java.lang.* }
+class OkApp {
+public:
+  static def main(args: String[]): void {
+    val b: NumBox[Integer] = new NumBox[Integer](JInteger::valueOf(3))
+    IO::println(b.get())
+  }
+}
+"""
+      val ok = compileInto(newDirectory(), [libDir], ["OkApp.on": okSrc])
+      assert(!ok.hasErrors(), joinedMessages(ok.allErrors(), "; "))
+      assert(ok.classes().map { c -> c.className() }.contains("OkApp"))
+    }
+  }
+}
+
+new SeparateCompilationGenericsSpec().run()

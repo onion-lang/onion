@@ -25,7 +25,7 @@ class ClassifyTest(unittest.TestCase):
         self.assertEqual(self.tier(f("src/main/java/onion/Colls.java"), f("CHANGELOG.md")), "low")
 
     def test_grammar_and_meta_are_high(self):
-        self.assertEqual(self.tier(f("grammar/JJOnionParser.jj")), "high")
+        self.assertEqual(self.tier(f("src/main/onion-late/onion/compiler/parser/OnionFastParser.on")), "high")
         self.assertEqual(self.tier(f("docs/evolution/RUNBOOK.md")), "high")
 
     def test_guarded_files_are_ultrahigh(self):
@@ -48,14 +48,14 @@ class ClassifyTest(unittest.TestCase):
         self.assertEqual(self.tier(f("scripts/deploy.sh", patch="+TOKEN=${{ secrets.X }}")), "ultrahigh")
 
     def test_build_publishing_lines_are_ultrahigh(self):
-        self.assertEqual(self.tier(f("build.sbt", patch="+publishTo := Some(x)")), "ultrahigh")
-        self.assertEqual(self.tier(f("build.sbt", patch="+libraryDependencies += y")), "high")
-        self.assertEqual(self.tier(f("build.sbt", patch=None)), "ultrahigh")
+        self.assertEqual(self.tier(f("project/central.py", patch="+publish(x)")), "ultrahigh")
+        self.assertEqual(self.tier(f("build.py", patch="+JAVA_RELEASE = 17")), "high")
+        self.assertEqual(self.tier(f("build.py", patch=None)), "ultrahigh")
 
     def test_deleting_or_moving_a_spec_is_ultrahigh_but_a_resource_is_high(self):
-        self.assertEqual(self.tier(f("src/test/scala/onion/FooSpec.scala", "removed")), "ultrahigh")
-        self.assertEqual(self.tier(f("attic/FooSpec.txt", "renamed",
-                                     previous="src/test/scala/onion/FooSpec.scala")), "ultrahigh")
+        self.assertEqual(self.tier(f("src/test/onion/tests/Foo_test.on", "removed")), "ultrahigh")
+        self.assertEqual(self.tier(f("attic/Foo.txt", "renamed",
+                                     previous="src/test/onion/tests/Foo_test.on")), "ultrahigh")
         self.assertEqual(self.tier(f("src/test/run/old.on", "removed")), "high")
 
     def test_too_many_files_is_ultrahigh(self):
@@ -74,8 +74,8 @@ class TierTest(unittest.TestCase):
 
     def test_a_lower_label_loses_to_the_diff(self):
         pr = {"labels": [{"name": "risk:low"}]}
-        self.assertEqual(ev.effective_tier(pr, [f(".github/workflows/scala.yml")])[0], "ultrahigh")
-        self.assertEqual(ev.effective_tier(pr, [f("grammar/JJOnionParser.jj")])[0], "high")
+        self.assertEqual(ev.effective_tier(pr, [f(".github/workflows/build.yml")])[0], "ultrahigh")
+        self.assertEqual(ev.effective_tier(pr, [f("src/main/onion-late/onion/compiler/parser/OnionFastParser.on")])[0], "high")
         pr = {"labels": [{"name": "risk:high"}]}
         self.assertEqual(ev.effective_tier(pr, [f("docs/evolution/GUARDRAILS.md")])[0], "ultrahigh")
 

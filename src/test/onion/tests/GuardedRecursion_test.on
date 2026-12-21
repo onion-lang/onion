@@ -1,0 +1,34 @@
+import {
+  onion.compiler.CompilerConfig
+  onion.compiler.ContractMode
+  onion.compiler.OnionClassLoader
+  regression.CompilerSuite
+}
+
+/** A guarded self-recursive method keeps tail-call optimization: only the entry is guarded (design 12). */
+class GuardedRecursionSpec extends CompilerSuite {
+  val src: String = """class R {
+public:
+  static def sum(n: Int, acc: Int): Int
+    requires n >= 0
+    ensures result >= acc
+  {
+    if n == 0 { return acc }
+    return R::sum(n - 1, acc + 1)
+  }
+}"""
+
+public:
+  def this {
+    test("runs 1,000,000 deep under --contracts runtime without a stack overflow") {
+      val config = new CompilerConfig(["."], null, "UTF-8", "", 10).withContracts(ContractMode::Runtime)
+      val result = compileWith(config, src, "R.on")
+      assert(!result.hasErrors(), "did not compile: " + result.allErrors())
+      val loader = new OnionClassLoader(getClass().getClassLoader(), [], result.classes())
+      val method = loader.loadClass("R").getMethod("sum", JInteger::TYPE, JInteger::TYPE)
+      assertEquals(method.invoke(null, 1000000, 0), 1000000)
+    }
+  }
+}
+
+new GuardedRecursionSpec().run()

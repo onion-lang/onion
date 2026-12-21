@@ -1,0 +1,177 @@
+import {
+  onion.compiler.CompileError
+  onion.compiler.CompilerConfig
+  regression.JavaSuite
+}
+
+/**
+ * Issue #2776: the order of source files on the command line does not change what an import
+ * finds. `onionc app.on lib.on` used to fail with E0003 on `import { shapes.Plain }`, and
+ * Which class a bare name binds is not part of that fix and stays as on main.
+ */
+class ImportSourceOrderSpec extends JavaSuite {
+  val lib: String = """module shapes;
+class Plain {
+public:
+  static def make(): Int = 7
+}
+class Box[T] {
+}
+class Timer {
+}"""
+
+  def problems(sources: Map[String, String]): List[CompileError] = errorsIn(sources)
+
+  def problemsWith(classPath: List[String], sources: Map[String, String]): List[CompileError] =
+    compileSources(new CompilerConfig(classPath, null, "UTF-8", "", 10), sources).allErrors()
+
+  def app(importLine: String, body: String): String = """module app;
+import { #{importLine} }
+class Use {
+public:
+  static def f(s: #{body}): void { }
+}"""
+
+  // Binding is unchanged from main (#2855's rule): the default imports still supply
+  // `java.util.Timer`, in either file order. A shadowing change needs its own RFC.
+  def timerApp(): String = app("shapes.*", "Timer").replace("static def f(s: Timer): void { }", "static def f(s: Timer): void { s.cancel() }")
+
+  /** Compiles `sources` and writes their classes to a fresh directory, for use as a classpath. */
+  def classDir(sources: Map[String, String]): String {
+    val dir = newDirectory()
+    val result = compileSources(new CompilerConfig(["."], null, "UTF-8", dir.toString(), 10), sources)
+    assert(!result.hasErrors(), "library failed: " + result.allErrors())
+    writeClasses(dir, result.classes())
+    return dir.toString()
+  }
+
+  // The panel's repro on #2855: between the user's own wildcards the written order
+  // decides, whether the class comes from source or a jar.
+  val qSource: String = """module q;
+class Foo {
+public:
+  def this {}
+  def onlyQ(): Int = 2
+}"""
+
+  def useFoo(imports: String, call: String): String = """module app;
+import {
+  #{imports}
+}
+class Use {
+public:
+  static def f(): Int {
+    val f: Foo = new Foo()
+    return f.#{call}()
+  }
+}"""
+
+  def use(pre: String, body: String, imports: String = "p.*\n  q.*"): String = """module app;
+import {
+  #{imports}
+}
+class Use {
+public:
+  static def f(): Int {
+    #{pre}
+    #{body}
+  }
+}"""
+
+  var pOnly: String = ""
+  var pAndQ: String = ""
+
+public:
+  override def beforeAll(): void {
+    super.beforeAll()
+    pOnly = classDir(["p.on": """module p;
+class Foo {
+public:
+  def this {}
+  def onlyP(): Int = 1
+}"""])
+    pAndQ = classDir(
+      ["p.on": """module p;
+class Foo {
+public:
+  def this {}
+  def onlyP(): Int = 1
+}""",
+      "q.on": """module q;
+class Foo {
+public:
+  def this {}
+  def onlyQ(): Int = 2
+}""",
+      "t.on": """module mypkg;
+class Timer {
+public:
+  def this {}
+}"""])
+  }
+
+  def this {
+    // a single-class import of a class declared in another file
+    val a = app("shapes.Plain", "Plain")
+
+    test("resolves when the declaring file comes first") {
+      assertEquals(problems(["lib.on": lib, "app.on": a]), [])
+    }
+
+    test("resolves when the declaring file comes later") {
+      assertEquals(problems(["app.on": a, "lib.on": lib]), [])
+    }
+
+    test("is still E0003 when no file declares the class") {
+      val found = problems(["app.on": app("shapes.Nope", "Plain"), "lib.on": lib])
+      assert(hasCode(found, "E0003"), "" + found)
+    }
+
+    // a wildcard import of a module that declares a name the JDK also has
+    test("still binds the JDK class when the module's file comes first") {
+      assertEquals(problems(["lib.on": lib, "app.on": timerApp]), [])
+    }
+
+    test("still binds the JDK class when the module's file comes later") {
+      assertEquals(problems(["app.on": timerApp, "lib.on": lib]), [])
+    }
+
+    // two wildcard imports, one module from the classpath and one from source
+    test("binds the first written import's class when the second one's comes from source") {
+      val src = useFoo("p.*\n  q.*", "onlyP")
+      assertEquals(problemsWith([".", pOnly], ["use.on": src, "q.on": qSource]), [])
+      assertEquals(problemsWith([".", pOnly], ["q.on": qSource, "use.on": src]), [])
+    }
+
+    test("binds the source class when its import is written first") {
+      val src = useFoo("q.*\n  p.*", "onlyQ")
+      assertEquals(problemsWith([".", pOnly], ["use.on": src, "q.on": qSource]), [])
+    }
+
+    // a wildcard import of classes that come only from the classpath
+    // Two modules on the classpath both declare `Foo`; `p.*` is written first, so a bare
+    // `Foo` is `p.Foo`. Whether an earlier line already loaded `q.Foo` must not matter.
+    test("binds the first import's class when nothing loaded the other one") {
+      assertEquals(problemsWith([".", pAndQ], ["use.on": use("", "val f: Foo = new Foo()\n    return f.onlyP()")]), [])
+    }
+
+    test("binds the first import's class when an earlier line loaded the other one") {
+      val src = use("val pre: q.Foo = new q.Foo()", "val f: Foo = new Foo()\n    return f.onlyP() + pre.onlyQ()")
+      assertEquals(problemsWith([".", pAndQ], ["use.on": src]), [])
+    }
+
+    test("keeps a default-imported JDK class over a classpath class, loaded or not") {
+      // `Timer` is java.util.Timer (a default import) on main; `mypkg.Timer` has no `cancel`
+      val before = use("", """val t: Timer = new Timer()
+    t.cancel()
+    return 0""", "mypkg.*")
+      val after = use("val m: mypkg.Timer = new mypkg.Timer()", """val t: Timer = new Timer()
+    t.cancel()
+    return 0""", "mypkg.*")
+      assertEquals(problemsWith([".", pAndQ], ["use.on": before]), [])
+      assertEquals(problemsWith([".", pAndQ], ["use.on": after]), [])
+    }
+  }
+}
+
+new ImportSourceOrderSpec().run()

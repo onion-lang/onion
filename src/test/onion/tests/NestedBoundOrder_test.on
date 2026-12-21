@@ -1,0 +1,75 @@
+import {
+  onion.compiler.CompileError
+  regression.CompilerSuite
+}
+
+/**
+ * Issue #2967: a type argument inside another type parameter's bound
+ * (`class Bad1[T extends Num[String]]`) is checked against `Num`'s real bound
+ * whatever the declaration order. `Num` declared later used to be checked against
+ * its placeholder `Object` bound, so `Num[String]` passed; and an argument whose
+ * superclass is a user class (`Box[MyNum]`, `MyNum extends Number`) was rejected,
+ * because its supertype was not known yet.
+ */
+class NestedBoundOrderSpec extends CompilerSuite {
+  def assertE0000(found: List[CompileError]): void {
+    assert(!found.isEmpty(), "expected an error")
+    assert(hasCode(found, "E0000"), "" + found)
+  }
+
+  val num: String = "class Num[T extends Number] { }"
+
+  val bad: String = "class Bad1[T extends Num[String]] { }"
+
+  val myNum: String = """class MyNum extends Number {
+public:
+  def this { }
+  def intValue: Int = 0
+  def longValue: Long = 0L
+  def floatValue: Float = 0.0f
+  def doubleValue: Double = 0.0
+}"""
+
+public:
+  def this {
+    // a bound inside a type-parameter bound
+    test("is violated when the inner generic class is declared later in the file") {
+      assertE0000(errorsIn(["s.on": "#{bad}\n#{num}"]))
+    }
+
+    test("is violated when the inner generic class is declared earlier in the file") {
+      assertE0000(errorsIn(["s.on": "#{num}\n#{bad}"]))
+    }
+
+    test("is violated in either file order") {
+      assertE0000(errorsIn(["a.on": bad, "b.on": num]))
+      assertE0000(errorsIn(["b.on": num, "a.on": bad]))
+    }
+
+    test("is violated in an interface or a record declared before the inner class") {
+      assertE0000(errorsIn(["s.on": "interface I[T extends Num[String]] { }\n#{num}"]))
+      assertE0000(errorsIn(["s.on": "record R[T extends Num[String]](t: T)\n#{num}"]))
+    }
+
+    test("is met by a class whose superclass meets it, in any order") {
+      val use = "class A[T extends Box[MyNum]] { }"
+      val box = "class Box[T extends Number] { }"
+      assertEquals(errorsIn(["s.on": "#{box}\n#{use}\n#{myNum}"]), [])
+      assertEquals(errorsIn(["s.on": "#{use}\n#{box}\n#{myNum}"]), [])
+      assertEquals(errorsIn(["s.on": "#{myNum}\n#{use}\n#{box}"]), [])
+    }
+
+    test("is met by a plain argument when the inner class is declared later") {
+      assertEquals(errorsIn(["s.on": "class Ok[T extends Num[Integer]] { }\n#{num}"]), [])
+    }
+
+    test("still accepts an F-bound on a later class") {
+      val src = """class Holder[A extends Animal[A]] { }
+class Animal[T extends Animal[T]] { }
+class Cat extends Animal[Cat] { }"""
+      assertEquals(errorsIn(["s.on": src]), [])
+    }
+  }
+}
+
+new NestedBoundOrderSpec().run()

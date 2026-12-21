@@ -1,0 +1,63 @@
+import {
+  regression.CompilerSuite
+}
+
+/**
+ * E0015 (CLASS_NOT_ACCESSIBLE) is reported when a *field* is selected on a
+ * value whose static type is an `internal` class declared in a different
+ * module (the check lives in the field/getter member-selection path, not the
+ * method-call path), but had no regression coverage at all before this spec.
+ * Accessibility is module-scoped (`hasSamePackage` compares the dotted prefix
+ * before the last dot of the class name), so triggering it needs two
+ * compilation units with distinct `module` declarations.
+ */
+class ClassAccessibilitySpec extends CompilerSuite {
+public:
+  def this {
+    // selecting a member on an internal class from another module
+    test("reports E0015 when the class is internal to a different module") {
+      val results = errorsIn(
+        ["a.on": """module pkg.a
+internal class Hidden {
+public:
+  var n: Int
+  def this { n = 1 }
+}
+""",
+        "b.on": """module pkg.b
+import { pkg.a.Hidden }
+class UseIt {
+public:
+  static def main(args: String[]): Int {
+    val h: Hidden = null
+    return h.n
+  }
+}
+"""]
+      )
+      assert(hasCode(results, "E0015"), "expected E0015, got: #{results}")
+    }
+
+    test("still allows access to an internal class from within its own module") {
+      val results = errorsIn(
+        ["a.on": """module pkg.a
+internal class Hidden {
+public:
+  var n: Int
+  def this { n = 1 }
+}
+class UseIt {
+public:
+  static def main(args: String[]): Int {
+    val h = new Hidden()
+    return h.n
+  }
+}
+"""]
+      )
+      assert(results.isEmpty(), "expected no errors, got: #{results}")
+    }
+  }
+}
+
+new ClassAccessibilitySpec().run()

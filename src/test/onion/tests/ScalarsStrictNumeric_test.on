@@ -1,0 +1,87 @@
+import { regression.CompilerSuite }
+
+/**
+ * `Scalars::read`/`coerce` exist to be stricter than the JDK's own numeric parsers at a
+ * boundary (see the class doc, which calls out `Boolean.parseBoolean`'s looseness by
+ * name). `Double.valueOf`/`Float.valueOf` have an analogous looseness -- they accept
+ * `NaN`, `Infinity`/`-Infinity`, and a trailing `d`/`D`/`f`/`F` type suffix, none of which
+ * a user typed into a form field, a CSV cell, or a config value meant -- that `read` was
+ * passing straight through unguarded (#2147).
+ */
+class ScalarsStrictNumericSpec extends CompilerSuite {
+  def readsBad(tag: String, text: String): void = {
+    val outcome = onion.Scalars::read(tag, text, null, "x")
+    assert(!outcome.isOk(), """Scalars::read("#{tag}", "#{text}", ...) should be a defect, was #{outcome}""")
+  }
+
+  def readsOk(tag: String, text: String): void = {
+    val outcome = onion.Scalars::read(tag, text, null, "x")
+    assert(outcome.isOk(), """Scalars::read("#{tag}", "#{text}", ...) should parse, was #{outcome}""")
+  }
+
+public:
+  def this {
+    // Scalars::read("Double", ...)
+    test("rejects NaN") {
+      readsBad("Double", "NaN")
+    }
+
+    test("rejects Infinity") {
+      readsBad("Double", "Infinity")
+    }
+
+    test("rejects -Infinity") {
+      readsBad("Double", "-Infinity")
+    }
+
+    test("rejects a Java double-literal suffix") {
+      readsBad("Double", "1.0d")
+    }
+
+    test("rejects an uppercase Java double-literal suffix") {
+      readsBad("Double", "1.0D")
+    }
+
+    test("still accepts a plain decimal") {
+      readsOk("Double", "3.14")
+    }
+
+    test("still accepts a plain integer-valued decimal") {
+      readsOk("Double", "42")
+    }
+
+    // Scalars::read("Float", ...)
+    test("""Scalars::read("Float", ...): rejects NaN""") {
+      readsBad("Float", "NaN")
+    }
+
+    test("""Scalars::read("Float", ...): rejects Infinity""") {
+      readsBad("Float", "Infinity")
+    }
+
+    test("rejects a Java float-literal suffix") {
+      readsBad("Float", "2.5f")
+    }
+
+    test("rejects an uppercase Java float-literal suffix") {
+      readsBad("Float", "2.5F")
+    }
+
+    test("""Scalars::read("Float", ...): still accepts a plain decimal""") {
+      readsOk("Float", "2.5")
+    }
+
+    // Scalars::coerce("Double"/"Float", <String>, ...)
+    test("rejects NaN routed through coerce's String branch") {
+      val outcome = onion.Scalars::coerce("Double", "NaN", null, "x")
+      assert(!outcome.isOk(), outcome.toString)
+    }
+
+    test("still accepts a plain decimal routed through coerce's String branch") {
+      val outcome = onion.Scalars::coerce("Float", "2.5", null, "x")
+      assert(outcome.isOk(), outcome.toString)
+    }
+  }
+}
+
+new ScalarsStrictNumericSpec().run()

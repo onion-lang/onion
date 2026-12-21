@@ -1,0 +1,85 @@
+import {
+  java.util.ArrayList
+  java.util.concurrent.FutureTask
+  onion.compiler.CompilerConfig
+  onion.compiler.ContractMode
+  onion.compiler.contracts.smt.SatSolver
+  onion.compiler.pipeline.CompilationResult
+  regression.CompilerSuite
+}
+
+/** The `ensures` prover never hangs the build (#2748). */
+class EnsuresProverBudgetSpec extends CompilerSuite {
+  val acct: String = """class Acct {
+  var bal: Int
+public:
+  def this(b: Int) { bal = b }
+  def withdraw(n: Int): Int
+    requires n > 0 && n <= bal
+    ensures result >= 0
+  { bal = bal - n; return bal }
+}
+val a = new Acct(10)
+println(a.withdraw(3))
+"""
+
+  /** Compiles on a daemon thread, so a hang fails the test instead of the suite. */
+  def compileWithin(seconds: Int, src: String, mode: ContractMode): CompilationResult {
+    val config = new CompilerConfig(["."], null, "UTF-8", "", 10).withContracts(mode)
+    val job = new FutureTask[CompilationResult](() -> compileWith(config, src, "Acct.on"))
+    val t = new Thread(job)
+    t.setDaemon(true)
+    t.start()
+    t.join(seconds * 1000L)
+    if !job.isDone() { fail("compiling under --contracts #{ContractMode::flagName(mode)} did not finish in #{seconds} s") }
+    return job.get()
+  }
+
+  def classText(result: CompilationResult): String {
+    assert(!result.hasErrors(), "did not compile: #{joinedMessages(result.allErrors(), "\n")}")
+    foreach c in result.classes() { if c.className() == "Acct" { return new String(c.content(), "ISO-8859-1") } }
+    throw new AssertionError("no class Acct")
+  }
+
+public:
+  def this {
+    test("compiles a requires/ensures method under --contracts check without hanging") {
+      assert(!compileWithin(30, acct, ContractMode::Check).hasErrors())
+    }
+
+    test("runs no prover under --contracts off: the clause is rejected at once") {
+      assert(compileWithin(30, acct, ContractMode::Off).hasErrors())
+    }
+
+    test("proves bal - n >= 0 from n > 0 && n <= bal, so runtime drops the guard") {
+      assert(!classText(compileWithin(30, acct, ContractMode::Runtime)).contains("postcondition failed"))
+    }
+
+    test("gives up on a formula past its conflict budget instead of searching forever") {
+      // Pigeonhole: 9 pigeons, 8 holes. Unsatisfiable, and hard for any CDCL solver.
+      val p = 9
+      val h = 8
+      def v(i: Int, j: Int): Int { return i * h + j + 1 }
+      val clauses = new ArrayList[Int[]]()
+      foreach i in 0..<p {
+        val atLeastOne = new Int[h]
+        foreach j in 0..<h { atLeastOne[j] = v(i, j) }
+        clauses.add(atLeastOne)
+      }
+      foreach j in 0..<h {
+        foreach a in 0..<p {
+          for var b: Int = a + 1; b < p; b++ {
+            val atMostOne = new Int[2]
+            atMostOne[0] = -v(a, j)
+            atMostOne[1] = -v(b, j)
+            clauses.add(atMostOne)
+          }
+        }
+      }
+      val solver = new SatSolver(p * h, clauses, 1000)
+      assertEquals(solver.run(), SatSolver::UNKNOWN)
+    }
+  }
+}
+
+new EnsuresProverBudgetSpec().run()

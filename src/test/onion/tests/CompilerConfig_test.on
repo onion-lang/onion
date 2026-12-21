@@ -1,0 +1,46 @@
+import {
+  onion.compiler.CompilerConfig
+  onion.compiler.ContractMode
+  onion.compiler.WarningLevel
+  regression.CompilerSuite
+}
+
+class CompilerConfigSpec extends CompilerSuite {
+public:
+  def this {
+    test("editor analysis never runs the current document's contracts") {
+      val path = ["lib"]
+      val editor = CompilerConfig::forEditor(path)
+      assert(!editor.runContracts())
+      assertEquals(editor.maxErrorReports(), 100)
+      val normal = CompilerConfig::basic(path, null, "UTF-8", "", 100)
+      assert(normal.runContracts())
+      assertEquals(normal.contracts(), ContractMode::Check)
+      assert(normal.contractSamples() == 40 && normal.contractSeed() == 42L)
+      assert(normal.contractTimeoutMillis() == 10000L && normal.emitDebugInfo())
+      assertEquals(normal.withRunContracts(false), editor)
+      assertEquals(normal.withRunContracts(false).hashCode(), editor.hashCode())
+      assertNotEquals(normal, editor)
+    }
+
+    test("classpath and warning changes preserve all other settings") {
+      val base = new CompilerConfig(["local"], null, "UTF-8", "", 10).withContracts(ContractMode::Runtime).withEmitDebugInfo(false)
+      val withJar = CompilerConfig::withJars(base, ["extra"])
+      val quiet = CompilerConfig::withWarningLevel(withJar, WarningLevel::Off)
+      assertEquals(base.classPath(), ["local"])
+      assertEquals(quiet.classPath(), ["local", "extra"])
+      assert(base.warningLevel() == WarningLevel::On && quiet.warningLevel() == WarningLevel::Off)
+      assert(!quiet.emitDebugInfo() && quiet.contracts() == ContractMode::Runtime)
+      assert(CompilerConfig::withJars(base, []) === base)
+    }
+
+    test("the reserved verification mode parses but cannot be selected") {
+      assertEquals(ContractMode::fromNameOrNull("VERIFY"), ContractMode::Verify)
+      assert(!ContractMode::isAvailable(ContractMode::Verify))
+      assert(ContractMode::fromNameOrNull("bad") == null)
+      assertEquals(ContractMode::accepted().map { mode -> ContractMode::flagName(mode) }, ["off", "check", "runtime"])
+    }
+  }
+}
+
+new CompilerConfigSpec().run()

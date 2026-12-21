@@ -1,0 +1,107 @@
+import {
+  onion.compiler.CompileError
+  onion.compiler.CompilerConfig
+  regression.ShellSuite
+}
+
+/**
+ * Regression spec for issue #316: a failed trailing-lambda BODY must NOT roll up
+ * into a misleading "method not found" for the outer call.
+ *
+ *   val ys = xs.map { x => x.noSuchMethod() }
+ *
+ * The single real mistake (Int.noSuchMethod) must surface; the redundant
+ * "List[Int].map() not found" must be suppressed. Crucially, the suppression
+ * must NOT swallow a genuinely absent method: when the closure body is fine but
+ * the method truly does not exist, method-not-found must still be reported.
+ */
+class ErrorAvalancheSpec extends ShellSuite {
+  // Compile-only, exposing the collected diagnostics so we can assert on error
+  // CODES (locale-independent) rather than localized message text.
+  def diagnose(script: String, fileName: String): List[CompileError] =
+    errorsWith(new CompilerConfig([], null, java.nio.charset.Charset::defaultCharset().name(), "", 100), script, fileName)
+
+  def codes(errors: List[CompileError]): List[String] = presentCodes(errors)
+
+public:
+  def this {
+    // issue #316: trailing-closure body errors must not avalanche
+    test("reports only the closure body error, not an outer method-not-found") {
+      val script = """
+val xs: List[Int] = [1, 2, 3]
+val ys = xs.map { x -> x.noSuchMethod() }
+        """
+      // (a) the program fails to compile
+      assertFailure(-1, runScript(script, "Avalanche.on"))
+      // (b) exactly one error survives, and it is the real body error (E0005),
+      //     not doubled up with an outer "map not found".
+      val errors = diagnose(script, "Avalanche.on")
+      assertEquals(codes(errors), ["E0005"])
+      // The single error must be about noSuchMethod, never about map.
+      assert(errors.any { it -> it.message().contains("noSuchMethod") })
+      assert(!errors.any { it -> it.message().contains("map") })
+    }
+
+    test("also suppresses the avalanche for filter") {
+      val script = """
+val xs: List[Int] = [1, 2, 3]
+val ys = xs.filter { x -> x.noSuchMethod() }
+        """
+      assertFailure(-1, runScript(script, "AvalancheFilter.on"))
+      val errors = diagnose(script, "AvalancheFilter.on")
+      assertEquals(codes(errors), ["E0005"])
+      assert(!errors.any { it -> it.message().contains("filter") })
+    }
+
+    // --- Regression guards: genuine method-not-found MUST still error. ---
+    test("still errors on a missing method with no closure") {
+      val script = """
+val xs: List[Int] = [1, 2, 3]
+val ys = xs.nonExistentMethod()
+        """
+      assertFailure(-1, runScript(script, "Guard1.on"))
+      assert(codes(diagnose(script, "Guard1.on")).contains("E0005"))
+    }
+
+    test("still errors on a valid closure followed by a real missing method") {
+      val script = """
+val xs: List[Int] = [1, 2, 3]
+val ys = xs.map { x -> x + 1 }.nonExistentMethod()
+        """
+      assertFailure(-1, runScript(script, "Guard2.on"))
+      assert(codes(diagnose(script, "Guard2.on")).contains("E0005"))
+    }
+
+    test("still errors on a missing method WITH a well-typed closure (must not be swallowed)") {
+      val script = """
+val xs: List[Int] = [1, 2, 3]
+val ys = xs.nonExistentMethod { x -> x + 1 }
+        """
+      assertFailure(-1, runScript(script, "Guard3.on"))
+      // The closure body is fine; the method is genuinely absent -> must report.
+      val errors = diagnose(script, "Guard3.on")
+      assert(codes(errors).contains("E0005"))
+      assert(errors.any { it -> it.message().contains("nonExistentMethod") })
+    }
+
+    test("still errors on a wrong-argument-type call with no closure") {
+      val script = """
+val xs: List[Int] = [1, 2, 3]
+val ys = xs.get("notAnInt")
+        """
+      assertFailure(-1, runScript(script, "Guard4.on"))
+      assert(codes(diagnose(script, "Guard4.on")).contains("E0005"))
+    }
+
+    test("still compiles a valid trailing-closure pipeline") {
+      val script = """
+val xs: List[Int] = [1, 2, 3]
+val ys = xs.map { x -> x + 1 }
+println(ys)
+        """
+      assert(runScript(script, "Valid.on").succeeded())
+    }
+  }
+}
+
+new ErrorAvalancheSpec().run()

@@ -1,0 +1,50 @@
+import {
+  regression.ShellSuite
+}
+
+class WideMethodContractSpec extends ShellSuite {
+public:
+  def this {
+    val names = (0..<16).map { i -> "a#{i}" }
+
+    val intParams = names.map { n -> "#{n}: Int" }.join(", ")
+
+    val genericParams = names.map { n -> "#{n}: T" }.join(", ")
+
+    val actuals = (0..<16).toList().join(", ")
+
+    val sum = names.join(" + ")
+
+    test("implements a wide generic interface with primitive parameters and dispatches through it") {
+      val source = """
+interface Wide[T] { def sum(#{genericParams}): Int }
+class Impl conforms Wide[Int] {
+public:
+  def this {}
+  override def sum(#{intParams}): Int = #{sum}
+}
+def main(args: String[]): Int {
+  val impl: Wide[Int] = new Impl()
+  return impl.sum(#{actuals})
+}
+"""
+      assertSuccess(120, runScript(source, "WideGeneric.on"))
+    }
+
+    test("rejects a wide override whose final parameter does not implement its contract") {
+      val wrongParams = (0..<16).map { i -> names[i] + ": " + (if i == 15 { "String" } else { "Int" }) }.join(", ")
+      val source = """
+interface Wide { def sum(#{intParams}): Int }
+class Impl conforms Wide {
+public:
+  override def sum(#{wrongParams}): Int = 0
+}
+"""
+      val codes = errorCodes(source, "WideMismatch.on", 10)
+      assert(codes.contains("E0068"), codes.toString())
+      assert(codes.contains("E0037"), codes.toString())
+    }
+  }
+}
+
+new WideMethodContractSpec().run()

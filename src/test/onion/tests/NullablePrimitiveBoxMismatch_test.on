@@ -1,0 +1,125 @@
+import {
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/** An `Int?` is a boxed `Integer`; it never becomes a `Long?`, so it is a compile error, not a ClassCastException (#2730). */
+class NullablePrimitiveBoxMismatchSpec extends ShellSuite {
+  def program(body: String): String = """
+record N(a: Int, b: Long?)
+class Test {
+public:
+  static def main(args: String[]): Int {
+    #{body}
+    return 0
+  }
+}
+"""
+
+  def run(body: String): ShellOutcome = runScript(program(body), "None")
+
+  def errorCodes(src: String): List[String] = errorCodes(src, "test.on", 10)
+
+  /** The lines a program prints to stdout. */
+  def runOutput(src: String): List[String] {
+    val buf = new java.io.ByteArrayOutputStream()
+    val saved = System::out
+    var result: ShellOutcome? = null
+    try {
+      System::setOut(new java.io.PrintStream(buf, true, "UTF-8"))
+      result = runScript(src, "None")
+    } finally { System::setOut(saved) }
+    val out = buf.toString("UTF-8")
+    assert(result!!.succeeded(), "#{result}\n#{out}")
+    return out.lines().toList()
+  }
+
+  // `f(Int?)` stays more specific than `f(Long?)`, as on main before #2730.
+  val src: String = """
+class K {
+public:
+  static def f(x: Long?): String = "long:" + x
+  static def f(x: Int?): String = "int:" + x
+  static def g(x: Double?): String = "double:" + x
+  static def g(x: Int?): String = "int:" + x
+}
+def f(x: Long?): String = "long:" + x
+def f(x: Int?): String = "int:" + x
+val j: Int? = null
+println(K::f(3))
+println(K::f(j))
+println(K::g(3))
+println(f(3))
+println(K::f(4L))
+"""
+
+public:
+  def this {
+    // a nullable primitive of a different type
+    test("`val b: Long? = j` with `j: Int?` is rejected at compile time") {
+      assertFailure(-1, run("val j: Int? = 3\n    val b: Long? = j"))
+    }
+
+    test("a constructor argument `new N(1, x)` with `x: Int?` is rejected") {
+      assertFailure(-1, run("val x: Int? = 7\n    val n = new N(1, x)"))
+    }
+
+    test("a list element `[j]` for a `List[Long?]` is rejected") {
+      assertFailure(-1, run("val j: Int? = 4\n    val ys: List[Long?] = [j]"))
+    }
+
+    test("the same primitive still fits") {
+      assertSuccess(0, run("val j: Long? = 3L\n    val b: Long? = j"))
+    }
+
+    // the diagnostic for a nullable target
+    // The target takes null, so null is not the problem: E0000, not E0070 with a `!!` hint.
+    foreach body in ["val j: Int? = 3\n    val b: Long? = j", """val x: Int? = 3
+    var y: Long? = null
+    y = x""", "val s: Short? = null\n    val i: Int? = s", """val x: Int? = 3
+    val n = new N(1, 2L)
+    val m = n.copy(b = x)"""] {
+      test("reports E0000, not E0070: #{body.replace("\n    ", "; ")}") {
+        val codes = errorCodes(program(body))
+        assert(!codes.isEmpty(), "expected a compile error")
+        assert(!codes.contains("E0070"), "must not report the null-safety error: #{codes}")
+      }
+    }
+
+    test("still reports E0070 for a nullable value into a non-null slot") {
+      assert(errorCodes(program("val j: Int? = 3\n    val b: Long = j")).contains("E0070"))
+    }
+
+    // a cast into a nullable primitive
+    test("`(i as Long?)` with `i: Int` converts and boxes, so it prints 5") {
+      val src = """
+val i: Int = 5
+val a = (i as Long?)
+println(a)
+val c: Char = 'A'
+println((c as Int?))
+println((i as Int?))
+"""
+      assertEquals(runOutput(src), ["5", "65", "5"])
+    }
+
+    test("`(k as Long?)` with `k: JInteger` is rejected; `(k as Long)` and `(k as Int?)` still compile") {
+      def withK(cast: String): String = """
+import { java.lang.Integer as JInteger; }
+val k: JInteger = JInteger::valueOf(7)
+println(#{cast})
+"""
+      assert(errorCodes(withK("(k as Long?)")).contains("E0000"))
+      assertEquals(runOutput(withK("(k as Long)")), ["7"])
+      assertEquals(runOutput(withK("(k as Int?)")), ["7"])
+    }
+
+    // overloads on two nullable primitives
+    test("an `Int` or `Int?` argument picks `f(Int?)`, a `Long` picks `f(Long?)`") {
+      assert(errorCodes(src).isEmpty, "errors: #{errorCodes(src)}")
+      assertEquals(runOutput(src), ["int:3", "int:null", "int:3", "int:3", "long:4"])
+    }
+  }
+}
+
+new NullablePrimitiveBoxMismatchSpec().run()

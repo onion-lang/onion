@@ -1,0 +1,66 @@
+module regression
+
+import {
+  java.io.ByteArrayOutputStream
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.ArrayList
+  javax.tools.ToolProvider
+  onion.compiler.CompiledClass
+  onion.tools.project.OnionProjectFiles
+}
+
+/** Put classes on disk for a later compilation: Java fixtures, or an Onion library's own output. */
+class JavaSuite extends ShellSuite {
+  var work: Path? = null
+
+public:
+  def this {}
+
+  /** One directory for the whole suite, so several cases may share a compiled fixture. */
+  override def beforeAll(): void {
+    work = Files::createTempDirectory("onion-java-").toRealPath()
+  }
+
+  override def afterAll(): void {
+    if work != null {
+      val root = work!!
+      new OnionProjectFiles().deleteTree(root, root.getParent())
+      work = null
+    }
+  }
+
+  def newDirectory(): Path = Files::createTempDirectory(work!!, "case-")
+
+  def compileJava(sources: Map[String, String]): Path = compileJava(sources, "")
+
+  /** Compile Java files, given by their relative paths, and return their class directory. */
+  def compileJava(sources: Map[String, String], classpath: String): Path {
+    val root = newDirectory()
+    val src = Files::createDirectory(root.resolve("src"))
+    val classes = Files::createDirectory(root.resolve("classes"))
+    val args = new ArrayList[String]()
+    args.addAll(["-d", classes.toString(), "-cp", if classpath.isEmpty() { classes.toString() } else { classpath }])
+    foreach (name, text) in sources {
+      val file = src.resolve(name)
+      Files::createDirectories(file.getParent())
+      Files::writeString(file, text)
+      args.add(file.toString())
+    }
+    val compiler = ToolProvider::getSystemJavaCompiler()
+    if compiler == null { throw new AssertionError("this spec needs a JDK compiler") }
+    val problems = new ByteArrayOutputStream()
+    val status = compiler.run(null, null, problems, args.toArray(new String[0]))
+    assert(status == 0, problems.toString(StandardCharsets::UTF_8))
+    return classes
+  }
+
+  def writeClasses(directory: Path, classes: List[CompiledClass]): void {
+    foreach compiled in classes {
+      val file = directory.resolve(compiled.className().replace('.', '/') + ".class")
+      Files::createDirectories(file.getParent())
+      Files::write(file, compiled.content())
+    }
+  }
+}

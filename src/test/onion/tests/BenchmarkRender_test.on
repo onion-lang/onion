@@ -1,0 +1,113 @@
+import {
+  onion.Json
+  onion.tools.readiness.benchmark.BenchmarkRender
+  onion.tools.readiness.benchmark.BenchmarkRunConfig
+  onion.tools.readiness.benchmark.BenchmarkSummary
+  onion.tools.readiness.benchmark.EnvironmentMetadata
+  onion.tools.readiness.benchmark.GitMetadata
+  onion.tools.readiness.benchmark.IterationObservation
+  onion.tools.readiness.benchmark.ObservationKind
+  onion.tools.readiness.benchmark.PerformanceBenchmarkReport
+  onion.tools.readiness.benchmark.PhaseObservation
+  onion.tools.readiness.benchmark.ScenarioKind
+  onion.tools.readiness.benchmark.ScenarioMetadata
+  onion.tools.readiness.benchmark.ScenarioResult
+  onion.tools.readiness.benchmark.SourceMetrics
+  onion.tools.readiness.policy.AbsolutePerformanceCheck
+  onion.tools.readiness.policy.AbsolutePerformanceEvaluation
+  onion.tools.readiness.policy.PolicyCheckStatus
+  onion.tools.readiness.policy.PolicyOverallStatus
+  onion.test.FunSuite
+}
+
+class BenchmarkRenderSpec extends FunSuite {
+public:
+  def this {
+    val scenario = new ScenarioResult(
+      new ScenarioMetadata(
+        "steady-fresh:onionc:hello",
+        ScenarioKind::STEADY_FRESH,
+        "run/Hello.on",
+        "abc"
+      ),
+      new BenchmarkRunConfig(0, 1, 30000L),
+      [],
+      [new IterationObservation(
+          0,
+          ObservationKind::MEASUREMENT,
+          1000000L,
+          [new PhaseObservation("Parsing", 100L, 1, 1)],
+          new SourceMetrics(1, 1, 10L, 1),
+          0
+        )],
+      new BenchmarkSummary(1000000L, 1000000L, 1000000L, 1000000L),
+      null
+    )
+
+    val report = new PerformanceBenchmarkReport(
+      PerformanceBenchmarkReport::currentSchemaVersion(),
+      "2026-07-24T00:00:00Z",
+      new GitMetadata("deadbeef", false),
+      new EnvironmentMetadata(
+        "Eclipse Adoptium",
+        "21",
+        "Linux",
+        "amd64",
+        "ubuntu",
+        "24.04",
+        2,
+        4294967296L,
+        2147483648L,
+        ["G1 Young Generation", "G1 Old Generation"],
+        ["-Xmx2g"]
+      ),
+      new BenchmarkRunConfig(0, 1, 30000L),
+      [scenario],
+      [],
+      new AbsolutePerformanceEvaluation(
+        true,
+        "reference environment matched",
+        [new AbsolutePerformanceCheck(
+            "steady-fresh:onionc:hello",
+            PolicyCheckStatus::PASS,
+            1000000L,
+            1000000L,
+            150000000L,
+            300000000L,
+            "within absolute ceiling"
+          )],
+        PolicyOverallStatus::PASS
+      )
+    )
+
+    // BenchmarkRender
+    test("writes schema-versioned JSON with raw nanosecond observations") {
+      val json = BenchmarkRender::json(report)
+      assert(Json::parseOrNull(json) != null)
+      assertEquals(PerformanceBenchmarkReport::currentSchemaVersion(), 3)
+      assert(json.contains("\"schemaVersion\": 3"), json)
+      assert(json.contains("\"elapsedNanos\": 1000000"), json)
+      assert(json.contains("\"kind\": \"steady-fresh\""), json)
+      assert(json.contains("\"runConfig\""), json)
+      assert(json.contains("\"warmupIterations\": 0"), json)
+      assert(json.contains("\"osReleaseId\": \"ubuntu\""), json)
+      assert(json.contains("\"osReleaseVersion\": \"24.04\""), json)
+      assert(json.contains("\"totalMemoryBytes\": 4294967296"), json)
+      assert(json.contains("\"overallStatus\": \"pass\""), json)
+      assert(json.contains("\"medianCeilingNanos\": 150000000"), json)
+      assert(!json.contains("elapsedMillis"), json)
+    }
+
+    test("renders a concise human summary in milliseconds") {
+      val text = BenchmarkRender::text(report)
+      assert(text.contains("steady-fresh:onionc:hello"), text)
+      assert(text.contains("median=1.00ms"), text)
+      assert(text.contains("p95=1.00ms"), text)
+      assert(text.contains("1 measured"), text)
+      assert(text.contains("absolute-policy=pass"), text)
+      assert(text.contains("reference-lane=true"), text)
+    }
+  }
+}
+
+new BenchmarkRenderSpec().run()

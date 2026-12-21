@@ -1,0 +1,57 @@
+import {
+  onion.tools.doc.DocComment
+  regression.CompilerSuite
+}
+
+/** The tags and the summary of a documentation comment. */
+class DocCommentSpec extends CompilerSuite {
+public:
+  def this {
+    // DocComment.parse
+    test("extracts summary, param, and return tags") {
+      val raw = """/**
+ * Adds two numbers together.
+ *
+ * More detail about the addition goes here.
+ *
+ * @param a the first addend
+ * @param b the second addend
+ * @return the sum of a and b
+ */"""
+      val doc = DocComment::parse(raw)
+      assertEquals(doc.summary(), "Adds two numbers together.")
+      assert(doc.body().contains("More detail about the addition"))
+      assertEquals(doc.params().map { it -> it.arg() }, ["a", "b"])
+      assertEquals(doc.params()[0].desc(), "the first addend")
+      assertNotEquals(doc.returns(), null)
+      assertEquals(doc.returns()!!.desc(), "the sum of a and b")
+    }
+
+    test("collects throws, see, since, deprecated, and author tags") {
+      val raw = """/**
+ * Does something risky.
+ * @throws IllegalStateException when broken
+ * @see SomethingElse
+ * @since 1.2
+ * @deprecated use the other one
+ * @author Kota
+ */"""
+      val doc = DocComment::parse(raw)
+      assertEquals(doc.throwsTags()[0].arg(), "IllegalStateException")
+      assertEquals(doc.throwsTags()[0].desc(), "when broken")
+      assertEquals(doc.see()[0].desc(), "SomethingElse")
+      assertEquals(doc.since()!!.desc(), "1.2")
+      assertEquals(doc.deprecated()!!.desc(), "use the other one")
+      assertEquals(doc.author()[0].desc(), "Kota")
+    }
+
+    test("treats the whole first paragraph as summary when no tags precede a blank line") {
+      val raw = "/** A one-line summary. */"
+      val doc = DocComment::parse(raw)
+      assertEquals(doc.summary(), "A one-line summary.")
+      assert(doc.tags().isEmpty())
+    }
+  }
+}
+
+new DocCommentSpec().run()

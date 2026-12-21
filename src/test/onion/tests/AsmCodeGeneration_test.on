@@ -1,0 +1,219 @@
+import {
+  onion.compiler.backend.asm.AsmUtil
+  org.objectweb.asm.Opcodes
+  org.objectweb.asm.Type as AsmType
+  regression.CompilerSuite
+}
+
+/**
+ * Unit tests for ASM bytecode generation utilities.
+ *
+ * Tests cover:
+ * - AsmUtil helper functions (internalName, objectType)
+ * - Type descriptor conversions
+ * - Basic bytecode patterns
+ */
+class AsmCodeGenerationSpec extends CompilerSuite {
+public:
+  def this {
+    // AsmUtil.internalName
+    test("converts simple class name") {
+      assertEquals(AsmUtil::internalName("String"), "String")
+    }
+
+    test("converts single-level package name") {
+      assertEquals(AsmUtil::internalName("java.String"), "java/String")
+    }
+
+    test("converts multi-level package name") {
+      assertEquals(AsmUtil::internalName("java.lang.Object"), "java/lang/Object")
+    }
+
+    test("converts deeply nested package name") {
+      assertEquals(AsmUtil::internalName("com.example.foo.bar.Baz"), "com/example/foo/bar/Baz")
+    }
+
+    test("handles already-internal format (no change needed)") {
+      // Input without dots should remain unchanged
+      assertEquals(AsmUtil::internalName("Object"), "Object")
+    }
+
+    test("converts Onion standard library classes") {
+      assertEquals(AsmUtil::internalName("onion.IO"), "onion/IO")
+      assertEquals(AsmUtil::internalName("onion.Function1"), "onion/Function1")
+    }
+
+    // AsmUtil.objectType
+    test("creates correct AsmType for java.lang.Object") {
+      val objType = AsmUtil::objectType("java.lang.Object")
+      assertEquals(objType.getInternalName(), "java/lang/Object")
+      assertEquals(objType.getDescriptor(), "Ljava/lang/Object;")
+    }
+
+    test("creates correct AsmType for java.lang.String") {
+      val strType = AsmUtil::objectType("java.lang.String")
+      assertEquals(strType.getInternalName(), "java/lang/String")
+      assertEquals(strType.getDescriptor(), "Ljava/lang/String;")
+    }
+
+    test("creates correct AsmType for simple class name") {
+      val simpleType = AsmUtil::objectType("MyClass")
+      assertEquals(simpleType.getInternalName(), "MyClass")
+      assertEquals(simpleType.getDescriptor(), "LMyClass;")
+    }
+
+    // AsmUtil constants
+    test("JavaLangObject is correct") {
+      assertEquals(AsmUtil::JavaLangObject, "java.lang.Object")
+    }
+
+    test("JavaUtilArrayList is correct") {
+      assertEquals(AsmUtil::JavaUtilArrayList, "java.util.ArrayList")
+    }
+
+    // ASM Type descriptors
+    test("primitive type descriptors") {
+      assertEquals(AsmType::INT_TYPE.getDescriptor(), "I")
+      assertEquals(AsmType::LONG_TYPE.getDescriptor(), "J")
+      assertEquals(AsmType::DOUBLE_TYPE.getDescriptor(), "D")
+      assertEquals(AsmType::FLOAT_TYPE.getDescriptor(), "F")
+      assertEquals(AsmType::BOOLEAN_TYPE.getDescriptor(), "Z")
+      assertEquals(AsmType::BYTE_TYPE.getDescriptor(), "B")
+      assertEquals(AsmType::SHORT_TYPE.getDescriptor(), "S")
+      assertEquals(AsmType::CHAR_TYPE.getDescriptor(), "C")
+      assertEquals(AsmType::VOID_TYPE.getDescriptor(), "V")
+    }
+
+    test("array type descriptors") {
+      val intArrayType = AsmType::getType("[I")
+      assertEquals(intArrayType.getDescriptor(), "[I")
+      assertEquals(intArrayType.getElementType(), AsmType::INT_TYPE)
+    }
+
+    test("object array type descriptors") {
+      val stringArrayType = AsmType::getType("[Ljava/lang/String;")
+      assertEquals(stringArrayType.getDescriptor(), "[Ljava/lang/String;")
+    }
+
+    test("multi-dimensional array type descriptors") {
+      val intArray2D = AsmType::getType("[[I")
+      assertEquals(intArray2D.getDescriptor(), "[[I")
+      assertEquals(intArray2D.getDimensions(), 2)
+    }
+
+    // Method descriptors
+    test("method with no arguments and void return") {
+      val desc = AsmType::getMethodDescriptor(AsmType::VOID_TYPE)
+      assertEquals(desc, "()V")
+    }
+
+    test("method with int argument and int return") {
+      val desc = AsmType::getMethodDescriptor(AsmType::INT_TYPE, AsmType::INT_TYPE)
+      assertEquals(desc, "(I)I")
+    }
+
+    test("method with multiple arguments") {
+      val desc = AsmType::getMethodDescriptor(
+        AsmType::BOOLEAN_TYPE,
+        AsmType::INT_TYPE,
+        AsmType::LONG_TYPE,
+        AsmType::getObjectType("java/lang/String")
+      )
+      assertEquals(desc, "(IJLjava/lang/String;)Z")
+    }
+
+    test("method with array argument") {
+      val stringArrayType = AsmType::getType("[Ljava/lang/String;")
+      val desc = AsmType::getMethodDescriptor(AsmType::VOID_TYPE, stringArrayType)
+      assertEquals(desc, "([Ljava/lang/String;)V")
+    }
+
+    // JVM Opcodes used in code generation
+    test("load instructions") {
+      assertEquals(Opcodes::ILOAD, 21)
+      assertEquals(Opcodes::LLOAD, 22)
+      assertEquals(Opcodes::FLOAD, 23)
+      assertEquals(Opcodes::DLOAD, 24)
+      assertEquals(Opcodes::ALOAD, 25)
+    }
+
+    test("store instructions") {
+      assertEquals(Opcodes::ISTORE, 54)
+      assertEquals(Opcodes::LSTORE, 55)
+      assertEquals(Opcodes::FSTORE, 56)
+      assertEquals(Opcodes::DSTORE, 57)
+      assertEquals(Opcodes::ASTORE, 58)
+    }
+
+    test("return instructions") {
+      assertEquals(Opcodes::IRETURN, 172)
+      assertEquals(Opcodes::LRETURN, 173)
+      assertEquals(Opcodes::FRETURN, 174)
+      assertEquals(Opcodes::DRETURN, 175)
+      assertEquals(Opcodes::ARETURN, 176)
+      assertEquals(Opcodes::RETURN, 177)
+    }
+
+    test("constant instructions") {
+      assertEquals(Opcodes::ACONST_NULL, 1)
+      assertEquals(Opcodes::ICONST_0, 3)
+      assertEquals(Opcodes::ICONST_1, 4)
+      assertEquals(Opcodes::LCONST_0, 9)
+      assertEquals(Opcodes::LCONST_1, 10)
+      assertEquals(Opcodes::FCONST_0, 11)
+      assertEquals(Opcodes::DCONST_0, 14)
+    }
+
+    test("invoke instructions") {
+      assertEquals(Opcodes::INVOKEVIRTUAL, 182)
+      assertEquals(Opcodes::INVOKESPECIAL, 183)
+      assertEquals(Opcodes::INVOKESTATIC, 184)
+      assertEquals(Opcodes::INVOKEINTERFACE, 185)
+    }
+
+    // Type sizes for stack/local calculations
+    test("primitive type sizes") {
+      assertEquals(AsmType::INT_TYPE.getSize(), 1)
+      assertEquals(AsmType::LONG_TYPE.getSize(), 2) // long takes 2 slots
+      assertEquals(AsmType::DOUBLE_TYPE.getSize(), 2) // double takes 2 slots
+      assertEquals(AsmType::FLOAT_TYPE.getSize(), 1)
+      assertEquals(AsmType::BOOLEAN_TYPE.getSize(), 1)
+      assertEquals(AsmType::BYTE_TYPE.getSize(), 1)
+      assertEquals(AsmType::SHORT_TYPE.getSize(), 1)
+      assertEquals(AsmType::CHAR_TYPE.getSize(), 1)
+    }
+
+    test("reference type sizes") {
+      val objType = AsmType::getObjectType("java/lang/Object")
+      assertEquals(objType.getSize(), 1)
+
+      val arrayType = AsmType::getType("[I")
+      assertEquals(arrayType.getSize(), 1)
+    }
+
+    // Type sort classification
+    test("identifies primitive types") {
+      assertEquals(AsmType::INT_TYPE.getSort(), AsmType::INT)
+      assertEquals(AsmType::LONG_TYPE.getSort(), AsmType::LONG)
+      assertEquals(AsmType::DOUBLE_TYPE.getSort(), AsmType::DOUBLE)
+      assertEquals(AsmType::FLOAT_TYPE.getSort(), AsmType::FLOAT)
+      assertEquals(AsmType::BOOLEAN_TYPE.getSort(), AsmType::BOOLEAN)
+      assertEquals(AsmType::BYTE_TYPE.getSort(), AsmType::BYTE)
+      assertEquals(AsmType::SHORT_TYPE.getSort(), AsmType::SHORT)
+      assertEquals(AsmType::CHAR_TYPE.getSort(), AsmType::CHAR)
+      assertEquals(AsmType::VOID_TYPE.getSort(), AsmType::VOID)
+    }
+
+    test("identifies object types") {
+      val objType = AsmType::getObjectType("java/lang/String")
+      assertEquals(objType.getSort(), AsmType::OBJECT)
+    }
+
+    test("identifies array types") {
+      val arrayType = AsmType::getType("[I")
+      assertEquals(arrayType.getSort(), AsmType::ARRAY)
+    }
+  }
+}
+
+new AsmCodeGenerationSpec().run()

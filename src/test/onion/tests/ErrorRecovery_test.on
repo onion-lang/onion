@@ -1,0 +1,202 @@
+import {
+  onion.compiler.CompileError
+  onion.compiler.CompilerConfig
+  onion.compiler.exceptions.CompilationException
+  onion.compiler.InputSource
+  onion.compiler.Parsing
+  onion.compiler.StringInputSource
+  regression.ShellSuite
+}
+
+/**
+ * Tests for error recovery and improved error reporting.
+ */
+class ErrorRecoverySpec extends ShellSuite {
+  // A source file held in a string.
+  def stringSource(code: String): InputSource = new StringInputSource(code, "test.on")
+
+  // Helper to create a basic config
+  def defaultConfig(): CompilerConfig = new CompilerConfig(["."], "java.lang.Object", "UTF-8", ".", 10)
+
+public:
+  def this {
+    // Error recovery improvements
+    test("reports semantic errors for undefined variables") {
+      val result = runScript("""
+class Test1 {
+public:
+  static def main(args: String[]): Int {
+    return undefinedVar1
+  }
+}
+        """, "UndefinedVar.on")
+      assertFailure(-1, result)
+    }
+
+    test("handles unclosed braces gracefully") {
+      val result = runScript("""
+class UnclosedBrace {
+public:
+  static def main(args: String[]): Int {
+    if (true) {
+      return 1
+    // Missing closing brace
+  }
+}
+        """, "UnclosedBrace.on")
+      assertFailure(-1, result)
+    }
+
+    test("handles invalid syntax with missing right-hand side") {
+      // Using += without proper expression should fail
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    var x: Int = 10
+    x +=
+    return x
+  }
+}
+        """, "InvalidSyntax.on")
+      assertFailure(-1, result)
+    }
+
+    test("handles empty class body") {
+      // Empty class body should be valid
+      val result = runScript("""
+class EmptyClass {
+}
+class Test {
+public:
+  static def main(args: String[]): Int {
+    return 0
+  }
+}
+        """, "EmptyClass.on")
+      assert(result.succeeded())
+    }
+
+    test("handles valid code with newline statement terminators") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    var x: Int = 10
+    var y: Int = 20
+    return x + y
+  }
+}
+        """, "ValidCode.on")
+      // This should succeed because Onion uses newlines as statement terminators
+      assert(result.succeeded())
+    }
+
+    test("reports error for duplicate class names") {
+      val result = runScript("""
+class Duplicate {
+public:
+  static def helper(): Int { return 1 }
+}
+class Duplicate {
+public:
+  static def helper(): Int { return 2 }
+}
+class Test {
+public:
+  static def main(args: String[]): Int {
+    return 0
+  }
+}
+        """, "DuplicateClass.on")
+      assertFailure(-1, result)
+    }
+
+    test("reports type mismatch errors") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val x: Int = "string"
+    return x
+  }
+}
+        """, "TypeMismatch.on")
+      assertFailure(-1, result)
+    }
+
+    // Parsing class error collection
+    test("collects parse errors without crashing") {
+      val parsing = new Parsing(defaultConfig())
+      val sources = [stringSource(
+        """
+class Test {
+public:
+  static def main(args: String[]): Int {
+    return 0
+  }
+}
+        """
+      )]
+
+      // This should not throw for valid code
+      val result = parsing.process(sources)
+      assert(!result.isEmpty())
+    }
+
+    test("throws CompilationException for invalid code with error details") {
+      val parsing = new Parsing(defaultConfig())
+      // Use unbalanced braces which is definitely a syntax error
+      val sources = [stringSource(
+        """
+class Test {
+public:
+  static def main(args: String[]): Int {
+    if (true) {
+      return 1
+    // Missing closing brace here
+  }
+}
+        """
+      )]
+
+      val exception = intercept(CompilationException::class) {
+        parsing.process(sources)
+      }
+
+      // Verify error was collected
+      assert(!exception.problems().isEmpty())
+      assert((exception.problems()[0] as Object) is CompileError)
+    }
+
+    test("collects multiple syntax errors across declarations in one pass") {
+      val parsing = new Parsing(defaultConfig())
+      val sources = [stringSource(
+        """
+class A {
+public:
+  static def f(): Int {
+    return 1 +
+  }
+}
+
+class B {
+public:
+  static def g(): Int {
+    val 123 = x
+  }
+}
+        """
+      )]
+
+      val exception = intercept(CompilationException::class) {
+        parsing.process(sources)
+      }
+
+      assert(exception.problems().size >= 2, "expected at least 2 collected errors, got #{exception.problems().size}: " +
+          joinedMessages(exception.problems(), "; "))
+    }
+  }
+}
+
+new ErrorRecoverySpec().run()

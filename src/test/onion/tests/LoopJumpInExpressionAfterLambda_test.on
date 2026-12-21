@@ -1,0 +1,95 @@
+import {
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/**
+ * A `continue` or `break` inside an expression (`val y = if c { continue } else { i }`)
+ * must still find its loop when a lambda was compiled earlier in the same method (#2913).
+ * It crashed the compiler with I0000 "Continue statement outside of loop".
+ */
+class LoopJumpInExpressionAfterLambdaSpec extends ShellSuite {
+  def run(body: String): ShellOutcome = runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+#{body}
+  }
+}
+""", "None")
+
+public:
+  def this {
+    // a loop jump inside an expression, after a lambda in the same method
+    test("continue in an if expression bound by val") {
+      val result = run(
+        """    val f: Int -> Int = (a) -> a + 1
+    var s: Int = 0
+    var i: Int = 0
+    while i < 4 {
+      i = i + 1
+      val y = if i == 2 { continue } else { i }
+      s = s + y
+    }
+    return s * 10 + f(0)""")
+      assertSuccess(81, result)
+    }
+
+    test("break in an if expression bound by val") {
+      val result = run(
+        """    val f: Int -> Int = (a) -> a + 1
+    var s: Int = 0
+    var i: Int = 0
+    while i < 4 {
+      i = i + 1
+      val y = if i == 3 { break } else { i }
+      s = s + y
+    }
+    return s * 10 + f(0)""")
+      assertSuccess(31, result)
+    }
+
+    test("continue when the lambda is created inside the loop body") {
+      val result = run(
+        """    var s: Int = 0
+    foreach i in 1..4 {
+      val g: Int -> Int = (a) -> a * 10
+      val y = if i == 2 { continue } else { g(i) }
+      s = s + y
+    }
+    return s""")
+      assertSuccess(80, result)
+    }
+
+    test("continue assigned to an existing var") {
+      val result = run(
+        """    val f: Int -> Int = (a) -> a + 1
+    var s: Int = 0
+    var y: Int = 0
+    var i: Int = 0
+    while i < 4 {
+      i = i + 1
+      y = if i == 2 { continue } else { f(i) }
+      s = s + y
+    }
+    return s""")
+      assertSuccess(2 + 4 + 5, result)
+    }
+
+    // a top-level script (#2913)
+    test("prints the value after skipping with continue") {
+      val run = captureScript("""val f: Int -> Int = (a) -> a + 1
+var i: Int = 0
+while i < 2 {
+  i = i + 1
+  val y = if i == 1 { continue } else { i }
+  println(y)
+}
+""", "None", [])
+      assert(run.result().succeeded())
+      assertEquals(run.output().trim(), "2")
+    }
+  }
+}
+
+new LoopJumpInExpressionAfterLambdaSpec().run()

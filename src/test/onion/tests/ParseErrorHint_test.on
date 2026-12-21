@@ -1,0 +1,81 @@
+import { regression.ShellSuite }
+
+/**
+ * Syntax errors carry friendly hints. Reaching EOF while more input is expected
+ * (typically a missing `}`/`)`) suggests a missing closer rather than only
+ * dumping the raw expected-token list.
+ */
+class ParseErrorHintSpec extends ShellSuite {
+  def messages(src: String): List[String] = {
+    errors(src, "test.on", 10).map { it -> it.message }
+  }
+
+public:
+  def this {
+    // parse error at EOF
+    test("reports a missing closer without dumping the raw expected-token list") {
+      // A class body left unclosed (missing final }).
+      val msgs = messages("""class C {
+public:
+  def f(): Int { return 1 }
+""").join("\n")
+      // Mentions the missing bracket (locale-independent), not the keyword dump.
+      assert(msgs.contains("}") || msgs.contains(")"))
+      assert(!msgs.contains("abstract") && !msgs.contains("more)"))
+    }
+
+    // a contract clause written as a record or enum member (#2605)
+    // A record or enum body lists only `}` as the expected token where a member could start,
+    // so the class-body hint never fired and the user saw a bare `expecting "}"`.
+    val bodies = ["""record Pos(n: Int) {
+  requires n >= 0
+}
+""", """record Pos(n: Int) {
+  invariant n >= 0
+  ensures n >= 0
+}
+""", """enum E { A, B
+  requires 1 > 0
+}
+""", """enum S { case A; case B
+  ensures 1 > 0
+}
+"""]
+
+    foreach src in bodies {
+      test("points to the method header and to `invariant`: #{src.replace("\n", " ").trim}") {
+        val msgs = messages(src).join("\n")
+        // Code fragments only: they are the same in the en and ja messages.
+        assert(msgs.contains("public: def half(): Int"), msgs)
+        assert(msgs.contains("invariant n >= 0"), msgs)
+      }
+    }
+
+    // An interface body also expects only `}` there, but takes neither `public:` nor a method
+    // body, so the record/enum advice would itself be a syntax error (panel on #2830).
+    val interfaceBodies = ["""interface I {
+  requires 1 > 0
+}
+""", """record R(n: Int) {
+  invariant n >= 0
+}
+interface I {
+  ensures 1 > 0
+}
+""", """record R(n: Int)
+interface I {
+  requires 1 > 0
+}
+"""]
+
+    foreach src in interfaceBodies {
+      test("gives no record/enum advice in an interface body: #{src.replace("\n", " ").trim}") {
+        val msgs = messages(src).join("\n")
+        assert(!msgs.isEmpty())
+        assert(!msgs.contains("public: def half(): Int"), msgs)
+      }
+    }
+  }
+}
+
+new ParseErrorHintSpec().run()

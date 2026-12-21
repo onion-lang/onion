@@ -1,0 +1,70 @@
+name: onion
+
+# Pushes to main only: a pushed PR branch is already covered by `pull_request`, and
+# running both would build everything twice (#2004).
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# `test` and `test-ja` are required checks: keep the job names. Both run the same suite.
+# Error messages are bilingual, and a test that asserts localized text passes in one locale
+# and fails in the other (CLAUDE.md, Testing).
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4.4.0
+    - name: Setup JDK
+      uses: actions/setup-java@v4.9.1
+      with:
+        distribution: 'temurin'
+        java-version: '21'
+    - uses: actions/cache@v4.3.0
+      with:
+        path: target/standalone/dependencies
+        key: standalone-${{ runner.os }}-${{ hashFiles('project/dependencies.lock') }}
+    # --with-maven also builds what the release publishes to Maven Central, so a broken
+    # javadoc or POM shows up here and not on release day.
+    - name: Build and test the compiler, the tools and the LLM battery
+      run: python3 build.py test --language en --with-maven
+    - name: Check the source installer and its standalone jar
+      env:
+        ONION_INSTALL_DIR: ${{ runner.temp }}/onion-local
+      run: |
+        ./install.sh --from-source
+        echo 'IO::println("source install ok")' > "$RUNNER_TEMP/installed.on"
+        "$ONION_INSTALL_DIR/bin/onion" "$RUNNER_TEMP/installed.on" | grep -Fx "source install ok"
+        "$ONION_INSTALL_DIR/bin/onionjar" --version
+
+  test-ja:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4.4.0
+    - name: Setup JDK
+      uses: actions/setup-java@v4.9.1
+      with:
+        distribution: 'temurin'
+        java-version: '21'
+    - uses: actions/cache@v4.3.0
+      with:
+        path: target/standalone/dependencies
+        key: standalone-${{ runner.os }}-${{ hashFiles('project/dependencies.lock') }}
+    - name: Build and test in the Japanese locale
+      run: python3 build.py test --language ja
+
+  # The evolution loop's own gate logic (risk tiers, panel verdicts, the diff fingerprint,
+  # vetoes). The gate workflows run it from the base branch and never test it, so a PR that
+  # breaks a case here would otherwise go green (#2581). No secrets.
+  gate-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4.4.0
+    - name: Test the evolution gate logic
+      run: python3 .github/scripts/test_evolution_lib.py -v

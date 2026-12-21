@@ -1,0 +1,79 @@
+import { regression.ShellSuite }
+
+/**
+ * break/continue with a label that isn't bound to any enclosing labeled loop
+ * must report E0058 (LABEL_NOT_FOUND), not just fail generically.
+ */
+class LabelNotFoundSpec extends ShellSuite {
+  def errorCodes(src: String): List[String] = errorCodes(src, "test.on", 10)
+
+public:
+  def this {
+    // undefined label diagnostics
+    test("reports E0058 for break with an unbound label") {
+      assert(errorCodes(
+        """
+class Test {
+public:
+  static def main(args: String[]): void {
+    foreach i: Int in 0..3 {
+      break nosuch
+    }
+  }
+}
+"""
+      ).contains("E0058"))
+    }
+
+    test("reports E0058 for continue with an unbound label") {
+      assert(errorCodes(
+        """
+class Test {
+public:
+  static def main(args: String[]): void {
+    foreach i: Int in 0..3 {
+      continue nosuch
+    }
+  }
+}
+"""
+      ).contains("E0058"))
+    }
+
+    test("does not report E0058 when the label is correctly bound") {
+      assert(!errorCodes(
+        """
+class Test {
+public:
+  static def main(args: String[]): void {
+    outer: foreach i: Int in 0..3 {
+      break outer
+    }
+  }
+}
+"""
+      ).contains("E0058"))
+    }
+
+    test("suggests the enclosing label's name for a near-miss typo") {
+      // Assert on the error code and the suggested identifier only (both
+      // locale-independent) rather than the localized "did you mean" wording.
+      val run = captureScript("""
+class Test {
+public:
+  static def main(args: String[]): void {
+    outer: foreach i: Int in 0..3 {
+      break outr
+    }
+  }
+}
+""", "None", [])
+      val out = run.output()
+      assert(!run.result().succeeded(), "expected a compile failure, got #{run.result()}\n#{out}")
+      assert(out.contains("E0058"), "expected E0058 in diagnostics, got:\n#{out}")
+      assert(out.contains("outer"), "expected suggestion 'outer' in diagnostics, got:\n#{out}")
+    }
+  }
+}
+
+new LabelNotFoundSpec().run()

@@ -1,0 +1,45 @@
+import {
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/** `new R(5)` widens the Int before boxing into a `Long?`/`Double?` slot (#2697). */
+class NullableCtorWideningSpec extends ShellSuite {
+  def run(decls: String, ret: String, expr: String): ShellOutcome = runScript("""
+#{decls}
+class Test {
+public:
+  static def main(args: String[]): #{ret} {
+    return #{expr}
+  }
+}
+""", "None")
+
+public:
+  def this {
+    // an Int constructor argument for a nullable wider numeric
+    test("record R(x: Long?) takes new R(5)") {
+      assertSuccess(5L, run("record R(x: Long?)", "Long", "(new R(5)).x() ?: 0L"))
+    }
+
+    test("record R(x: Double?) takes new R(5)") {
+      assertSuccess(5.0, run("record R(x: Double?)", "Double", "(new R(5)).x() ?: 0.0"))
+    }
+
+    test("a class constructor with a Long? parameter takes an Int") {
+      val c = """class C {
+public:
+  val v: Long?
+  def this(v: Long?) { this.v = v }
+}"""
+      assertSuccess(7L, run(c, "Long", "(new C(7)).v ?: 0L"))
+    }
+
+    test("new R(5L) and new R(null) still work") {
+      assertSuccess(5L, run("record R(x: Long?)", "Long", "(new R(5L)).x() ?: 0L"))
+      assertSuccess(-1L, run("record R(x: Long?)", "Long", "(new R(null)).x() ?: -1L"))
+    }
+  }
+}
+
+new NullableCtorWideningSpec().run()

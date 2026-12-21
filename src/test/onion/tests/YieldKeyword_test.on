@@ -1,0 +1,68 @@
+import {
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/**
+ * Pre-1.0 consolidation: a do block's final value is written `yield e`, not `ret e`.
+ * `yield` is now a reserved word (a Java method named `yield` is called with backticks,
+ * `` Thread::`yield`() ``), and `ret` is an ordinary identifier again. Writing the old
+ * `ret e` in a do block is a syntax error whose hint names the new spelling.
+ */
+class YieldKeywordSpec extends ShellSuite {
+  def eval(body: String): ShellOutcome = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    #{body}
+  }
+}
+""", "None")
+
+  def messagesOf(src: String): String = messages(src, "test.on", 10, "\\n")
+
+public:
+  def this {
+    // yield in a do block
+    test("gives the final value of an Option comprehension") {
+      assertSuccess("3", eval("val r = do[Option] { a <- Option::of(1); b <- Option::of(2); yield a + b }\nreturn \"\" + r.getOrElse(0)"))
+    }
+
+    test("gives the elements of a List comprehension") {
+      assertSuccess("[1a, 1b, 2a, 2b]", eval("val r = do[List] { x <- [1, 2]; y <- [\"a\", \"b\"]; yield x + y }\nreturn \"\" + r"))
+    }
+
+    test("works on its own line") {
+      assertSuccess("40", eval("""val r = do[Option] {
+  a <- Option::of(20)
+  yield a * 2
+}
+return "" + r.getOrElse(0)"""))
+    }
+
+    // the old ret
+    test("is a syntax error with a hint naming yield") {
+      val msgs = messagesOf("""def main(): void {
+  val r = do[Option] { a <- Option::of(1); ret a + 1 }
+  println(r)
+}
+""")
+      assert(!msgs.isEmpty() && msgs.contains("yield"), msgs)
+    }
+
+    test("is an ordinary identifier now") {
+      assertSuccess("6", eval("val ret = 5\nreturn \"\" + (ret + 1)"))
+    }
+
+    // yield as a reserved word
+    test("calls a Java method named yield with backticks") {
+      assertSuccess("ok", eval("Thread::`yield`()\nreturn \"ok\""))
+    }
+
+    test("is rejected as a plain identifier") {
+      assert(!messagesOf("val yield = 1\n").isEmpty())
+    }
+  }
+}
+
+new YieldKeywordSpec().run()

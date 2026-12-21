@@ -1,0 +1,72 @@
+import {
+  onion.compiler.ScalarConversions
+  onion.compiler.toolbox.MessageBundle
+  regression.ShellSuite
+}
+
+/**
+ * A trailing `List[String]` on an auto-CLI `main` collects the remaining
+ * arguments like `String[]` does (#2576). A clean run is success with no value;
+ * a mismatch throws inside main.
+ */
+class ListMainAutoCliSpec extends ShellSuite {
+  def prog(expectedCount: Int): String = """
+def main(cmd: String, files: List[String]): void {
+  if cmd != "build" { throw new RuntimeException("cmd=" + cmd) }
+  if files.size != #{expectedCount} { throw new RuntimeException("n=" + files.size) }
+  if #{expectedCount} == 2 && files[1] != "b.txt" { throw new RuntimeException("second=" + files[1]) }
+}
+"""
+
+  def codes(src: String): List[String?] = allCodes(src, "Test.on", 10)
+
+public:
+  def this {
+    // List[String]-parameter main auto-CLI
+    test("collects trailing arguments into the List rest") {
+      assertSuccess(null, runScript(prog(2), "None", ["build", "a.txt", "b.txt"]))
+    }
+
+    test("allows an empty rest") {
+      assertSuccess(null, runScript(prog(0), "None", ["build"]))
+    }
+
+    test("accepts a lone List[String] as the whole argument list") {
+      val src = """
+def main(files: List[String]): void {
+  if files.size != 2 || files[0] != "a" || files[1] != "b" { throw new RuntimeException("files=" + files) }
+}
+"""
+      assertSuccess(null, runScript(src, "None", ["a", "b"]))
+      val empty = """def main(files: List[String]): void { if files.size != 0 { throw new RuntimeException("n") } }"""
+      assertSuccess(null, runScript(empty, "None"))
+    }
+
+    // A List[String] that is not a valid rest collector is reported like a String[] one:
+    // E0095 (misplaced), never E0094 (unreadable type), whose message now names it as supported.
+
+    // a List[String] main parameter in an unsupported position
+    test("is E0095 when it has a default") {
+      assertEquals(codes("def main(name: String, tags: List[String] = []): void { }"), ["E0095"])
+    }
+
+    test("is E0095 after a defaulted scalar, as String[] is") {
+      val list = codes("def main(n: Int, loud: Boolean = false, files: List[String]): void { }")
+      val arr = codes("def main(n: Int, loud: Boolean = false, files: String[]): void { }")
+      assertEquals(list, ["E0095"])
+      assertEquals(list, arr)
+    }
+
+    test("is E0095 when it is not last") {
+      assertEquals(codes("def main(files: List[String], n: Int): void { }"), ["E0095"])
+    }
+
+    test("E0094 names List[String] among the supported types") {
+      val msg = MessageBundle::apply("error.semantic.mainParameterNotCliConvertible", ["ids", "List[Int]", ScalarConversions::supportedNames()].toArray())
+      assert(msg.contains("List[String]"))
+      assertEquals(codes("def main(ids: List[Int]): void { }"), ["E0094"])
+    }
+  }
+}
+
+new ListMainAutoCliSpec().run()

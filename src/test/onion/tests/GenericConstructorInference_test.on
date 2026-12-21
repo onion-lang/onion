@@ -1,0 +1,95 @@
+import { regression.ShellSuite }
+
+/**
+ * A generic constructor infers its type arguments from the constructor
+ * arguments (issue #305), the way a generic *method* call already does:
+ * `new Box("hi")` binds T = String instead of being rejected as a raw type
+ * (E0066). Explicit type arguments and expected-type (target-typed) diamonds
+ * keep working, the inferred type is a real type (not a silently-widened
+ * Object), and a bare generic type with nothing to infer from is still an
+ * E0066 raw type.
+ */
+class GenericConstructorInferenceSpec extends ShellSuite {
+  val box: String = """class Box[T] { val value: T
+public: def this(v: T) { this.value = v }
+ def get(): T = value }
+"""
+
+  val pair: String = """class Pair[A, B] { val a: A
+ val b: B
+public: def this(a: A, b: B) { this.a = a; this.b = b }
+ def first(): A = a
+ def second(): B = b }
+"""
+
+  // #2810: naming the arguments must not change whether the program compiles.
+  val named: String = """class NBox[T](val a: T, val b: T)
+class NPair[A, B](val first: A, val second: B)
+"""
+
+public:
+  def this {
+    test("infers a type argument from a constructor argument") {
+      assertSuccess("HI", runScript(box + """def main(args: String[]): String { return new Box("hi").get().toUpperCase() }""", "None"))
+    }
+
+    test("infers each type argument of a multi-parameter generic class") {
+      assertSuccess("1x", runScript(pair + "def main(args: String[]): String { val p = new Pair(1, \"x\")\n return \"\" + p.first() + p.second() }", "None"))
+    }
+
+    test("boxes a primitive argument into the inferred type argument") {
+      assertSuccess(43, runScript(box + "def main(args: String[]): Int { return new Box(42).get() + 1 }", "None"))
+    }
+
+    test("infers a nested generic argument") {
+      assertSuccess("in", runScript(box + """def main(args: String[]): String { return new Box(new Box("in")).get().get() }""", "None"))
+    }
+
+    test("infers a type argument the receiver's own methods then depend on") {
+      // If T had silently widened to Object, size() on the element would not resolve.
+      assertSuccess(2, runScript(box + """def main(args: String[]): Int { return new Box(["a", "b"]).get().size() }""", "None"))
+    }
+
+    test("keeps the inferred type argument sound against a mismatched expected type") {
+      assertFailure(-1, runScript(box + """def main(args: String[]): void { val wrong: Box[Int] = new Box("str") }""", "None"))
+    }
+
+    test("still rejects a bare generic type with no argument to infer from") {
+      assertFailure(-1, runScript("class Empty[T] { public: def this {} }\ndef main(args: String[]): void { val e = new Empty() }", "None"))
+    }
+
+    test("still honors an explicit type argument over inference") {
+      assertSuccess(2, runScript(box + "def main(args: String[]): Int { val b = new Box[java.lang.CharSequence](new java.lang.StringBuilder(\"hi\"))\n return b.get().length() }", "None"))
+    }
+
+    test("still honors an expected-type diamond over argument inference") {
+      assertSuccess("hi", runScript(box + "def main(args: String[]): String { val b: Box[java.lang.CharSequence] = new Box(\"hi\")\n return b.get().toString() }", "None"))
+    }
+
+    test("infers type arguments from named constructor arguments, in any order") {
+      assertSuccess("12", runScript(named + "def main(args: String[]): String { val q = new NBox(b = 2, a = 1)\n return \"\" + q.a + q.b }", "None"))
+    }
+
+    test("infers each type argument when named and positional arguments are mixed") {
+      assertSuccess("HIx", runScript(named + "def main(args: String[]): String { val p = new NPair(\"hi\", second = \"x\")\n return p.first.toUpperCase() + p.second }", "None"))
+    }
+
+    test("still reports an unknown parameter name for a bare generic named call") {
+      assertFailure(-1, runScript(named + "def main(args: String[]): void { val q = new NBox(a = 1, c = 2) }", "None"))
+    }
+
+    test("infers type arguments when a named call leaves a trailing default out") {
+      assertSuccess("1:7", runScript("""class TD[T](val a: T, val n: Int = 7)
+def main(args: String[]): String { val d = new TD(a = 1)
+ return "" + d.a + ":" + d.n }""", "None"))
+    }
+
+    test("infers type arguments when a named call skips a leading default") {
+      assertSuccess("7:Z", runScript("""class LD[T](val n: Int = 7, val a: T)
+def main(args: String[]): String { val d = new LD(a = "z")
+ return "" + d.n + ":" + d.a.toUpperCase() }""", "None"))
+    }
+  }
+}
+
+new GenericConstructorInferenceSpec().run()

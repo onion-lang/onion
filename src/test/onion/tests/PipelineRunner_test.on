@@ -1,0 +1,100 @@
+import {
+  java.io.StringReader
+  java.util.Collections
+  onion.compiler.AST
+  onion.compiler.CompiledClass
+  onion.compiler.CompilerConfig
+  onion.compiler.StreamInputSource
+  onion.compiler.TypedAST
+  onion.compiler.WarningLevel
+  onion.compiler.pipeline.CompilationPhases
+  onion.compiler.pipeline.CompilationRequest
+  onion.compiler.pipeline.CompilerPhase
+  onion.compiler.pipeline.PhaseContext
+  onion.compiler.pipeline.PipelineRunner
+  onion.compiler.source.SourceHandle
+  onion.compiler.typing.TypingPhaseResult
+  regression.CompilerSuite
+}
+
+class PipelineRunnerSpec extends CompilerSuite {
+public:
+  def this {
+    // PipelineRunner
+    test("runs the default phases in the fixed order") {
+      val config = new CompilerConfig(["."], "", "UTF-8", "", 10)
+      val request = new CompilationRequest(
+        [new StreamInputSource(() -> new StringReader("""IO::println("ok")"""), "Order.on")],
+        config
+      )
+
+      val result = new PipelineRunner(PipelineRunner::defaultPhases(config)).run(request)
+
+      assertEquals(result.hasErrors(), false)
+      assertEquals(result.timings().map { it -> it.name() }, ["Parsing", "Rewriting", "Typing", "TailCallOptimization", "MutualRecursionOptimization", "BytecodeGeneration", "ContractChecks"])
+    }
+
+    test("stops after a failing phase and records an internal diagnostic") {
+      val phases = new CompilationPhases(
+        new StubPhase[List[SourceHandle], List[AST.CompilationUnit]]("Parsing", null),
+        new StubPhase[List[AST.CompilationUnit], List[AST.CompilationUnit]]("Rewriting", new IllegalStateException("boom")),
+        new StubPhase[List[AST.CompilationUnit], TypingPhaseResult]("Typing", new AssertionError("typing phase should not run after a rewriting failure")),
+        new StubPhase[List[TypedAST.ClassDefinition], List[TypedAST.ClassDefinition]]("TailCallOptimization", new AssertionError("tail-call optimization should not run after a rewriting failure")),
+        new StubPhase[List[TypedAST.ClassDefinition], List[TypedAST.ClassDefinition]]("MutualRecursionOptimization", new AssertionError("mutual recursion optimization should not run after a rewriting failure")),
+        new StubPhase[List[TypedAST.ClassDefinition], List[CompiledClass]]("BytecodeGeneration", new AssertionError("bytecode generation should not run after a rewriting failure")),
+        new StubPhase[List[CompiledClass], List[CompiledClass]]("LawCheck", new AssertionError("law check should not run after a rewriting failure"))
+      )
+
+      val result = new PipelineRunner(phases).run(
+        new CompilationRequest(
+          [new StreamInputSource(() -> new StringReader(""), "Broken.on")],
+          new CompilerConfig(["."], "", "UTF-8", "", 10)
+        )
+      )
+
+      assertEquals(result.hasErrors(), true)
+      assertEquals(result.timings().map { it -> it.name() }, ["Parsing", "Rewriting"])
+      assertEquals(result.diagnostics().internals().size(), 1)
+      assert(result.diagnostics().internals()[0].message().contains("Internal compiler error in Rewriting"), result.diagnostics().internals()[0].message())
+    }
+
+    test("promotes warnings to errors when warning level is error") {
+      val config = new CompilerConfig(["."], "", "UTF-8", "", 10).withWarningLevel(WarningLevel::Error)
+      val request = new CompilationRequest(
+        [new StreamInputSource(
+            () ->
+              new StringReader(
+                """
+class Main {
+public:
+  static def main(args: String[]): String {
+    return "ok"
+  }
+}
+"""
+              ),
+            "WarnAsError.on"
+          )],
+        config
+      )
+
+      val result = new PipelineRunner(PipelineRunner::defaultPhases(config)).run(request)
+
+      assert(!result.diagnostics().warnings().isEmpty())
+      assertEquals(result.hasErrors(), true)
+      assertEquals(result.classes(), [])
+    }
+  }
+}
+
+/** Fails with the given problem, or gives an empty list when there is none. */
+class StubPhase[I, O](val label: String, val problem: Throwable?) conforms CompilerPhase[I, O] {
+public:
+  def name(): String = label
+  def run(input: I, ctx: PhaseContext): O {
+    if problem != null { throw problem!! }
+    return Collections::emptyList() as O
+  }
+}
+
+new PipelineRunnerSpec().run()

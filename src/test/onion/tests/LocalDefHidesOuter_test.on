@@ -1,0 +1,110 @@
+import {
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/** A block `def f` hides every outer `f` in an unqualified call, whatever the arguments (#3684). */
+class LocalDefHidesOuterSpec extends ShellSuite {
+  /** Top-level `defs`, then a class whose main returns `run()`. */
+  def script(src: String): ShellOutcome {
+    val defs = Strings::split(src, "\n").filter { line -> line.trim() != "run()" }.join("\n")
+    if defs.contains("class ") { return runScript(defs, "None") }
+    return runScript(defs + """
+class T {
+public:
+  static def main(args: String[]): String = "" + run()
+}
+""", "None")
+  }
+
+  def errorCodes(src: String): List[String] = errorCodes(src, "test.on", 10)
+
+public:
+  def this {
+    // a local def and an outer function of the same name
+    test("calls the local def over a top-level function") {
+      assertSuccess("local", script(
+        """def label(): String = "top-level"
+def run(): String {
+  def label(): String = "local"
+  return label()
+}
+run()
+"""))
+    }
+
+    test("calls the local def over a method of the class") {
+      assertSuccess("local", script(
+        """class Box {
+public:
+  def label(): String = "method"
+  def run(): String {
+    def label(): String = "local"
+    return label()
+  }
+  static def main(args: String[]): String = new Box().run()
+}
+"""))
+    }
+
+    test("calls the local def when both take the same parameters") {
+      assertSuccess("local 1", script(
+        """def label(x: Int): String = "top " + x
+def run(): String {
+  def label(x: Int): String = "local " + x
+  return label(1)
+}
+run()
+"""))
+    }
+
+    test("passes an untyped lambda and a trailing lambda to the local def") {
+      assertSuccess("42,22", script(
+        """def ap(f: (String) -> String): String = "top"
+def run(): String {
+  def ap(f: (Int) -> Int): Int = f(21)
+  return "" + ap((x) -> x * 2) + "," + ap { x -> x + 1 }
+}
+run()
+"""))
+    }
+
+    test("reports arguments the local def cannot take, instead of calling the outer one") {
+      assert(!errorCodes(
+        """def label(s: String): String = "top " + s
+def run(): String {
+  def label(x: Int): String = "local " + x
+  return label("a")
+}
+run()
+""").isEmpty())
+    }
+
+    test("does not let named arguments skip the local def") {
+      assert(!errorCodes(
+        """def h(a: Int): Int = a
+def run(): Int {
+  def h(a: Int): Int = a + 1
+  return h(a = 3)
+}
+run()
+""").isEmpty())
+    }
+
+    test("calls the outer function again outside the block") {
+      assertSuccess("top-level", script(
+        """def label(): String = "top-level"
+def run(): String {
+  if true {
+    def label(): String = "local"
+    label()
+  }
+  return label()
+}
+run()
+"""))
+    }
+  }
+}
+
+new LocalDefHidesOuterSpec().run()

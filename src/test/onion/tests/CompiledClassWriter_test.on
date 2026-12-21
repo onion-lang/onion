@@ -1,0 +1,243 @@
+import {
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.concurrent.atomic.AtomicBoolean
+  onion.compiler.CompiledClass
+  onion.tools.ClassFilesWritten
+  onion.tools.CompiledClassFiles
+  onion.tools.CompiledClassWriter
+  onion.tools.CompilerFrontend
+  regression.CliSuite
+}
+
+class CompiledClassWriterSpec extends CliSuite {
+  def writeAll(binaries: List[CompiledClass]): ClassFilesWritten = CompiledClassWriter::writeAll(binaries)
+
+  /** The paths of a write that must have succeeded. */
+  def written(binaries: List[CompiledClass]): List[Path] {
+    val result = writeAll(binaries)
+    assert(result.error() == null, String::valueOf(result.error()))
+    return result.paths()!!
+  }
+
+  def bytes(values: List[Int]): Byte[] {
+    val out = new Byte[values.size]
+    for var i: Int = 0; i < values.size; i++ { out[i] = values[i] as Byte }
+    return out
+  }
+
+  def binary(root: Path, className: String, values: List[Int]): CompiledClass =
+    new CompiledClass(className, root.toString(), bytes(values))
+
+public:
+  def this {
+    test("writes a qualified class name below matching package directories") {
+      val output = Files::createTempDirectory(scratch(), "onion-compiled-classes")
+      val content = [1, 2, 3]
+
+      val paths = written([binary(output, "demo.App", content)])
+
+      val target = output.resolve("demo/App.class")
+      assertEquals(paths, [target])
+      assertEquals(Files::readAllBytes(target).toList, bytes(content).toList)
+    }
+
+    test("writes a default-package class directly below the output directory") {
+      val output = Files::createTempDirectory(scratch(), "onion-compiled-classes")
+
+      val paths = written([binary(output, "App", [4, 5])])
+
+      assertEquals(paths, [output.resolve("App.class")])
+      assertEquals(Files::readAllBytes(output.resolve("App.class")).toList, bytes([4, 5]).toList)
+    }
+
+    test("allows dollar signs in synthetic and inner class names") {
+      val output = Files::createTempDirectory(scratch(), "onion-compiled-classes")
+
+      val paths = written([binary(output, "demo.App$Worker$1", [6])])
+
+      assertEquals(paths, [output.resolve("demo/App$Worker$1.class")])
+    }
+
+    test("rejects empty, absolute, separator-containing, traversal, and unsafe class names") {
+      val invalidNames = ["", "/demo.App", "demo/App", """demo\App""", "demo..App", ".demo.App", "demo.App.", "..", "demo.App-name", "démø.App"]
+
+      foreach className in invalidNames {
+        assert(CompiledClassFiles::relativePath(className).error() != null, "className=#{className}")
+      }
+    }
+
+    test("returns written paths in deterministic input order") {
+      val output = Files::createTempDirectory(scratch(), "onion-compiled-classes")
+      val binaries = [binary(output, "zeta.Last", [1]), binary(output, "alpha.First", [2]), binary(output, "Middle", [3])]
+
+      assertEquals(written(binaries), [output.resolve("zeta/Last.class"), output.resolve("alpha/First.class"), output.resolve("Middle.class")])
+    }
+
+    test("deletes files created by the current call after a later write failure") {
+      val output = Files::createTempDirectory(scratch(), "onion-compiled-classes")
+      val blockedOutput = output.resolve("not-a-directory")
+      Files::write(blockedOutput, bytes([9]))
+      val created = output.resolve("demo/Created.class")
+
+      val result = writeAll([binary(output, "demo.Created", [1]), binary(blockedOutput, "demo.Blocked", [2])])
+
+      assert(result.error() != null)
+      assertEquals(Files::notExists(created), true)
+    }
+
+    test("does not delete a pre-existing output after a later write failure") {
+      val output = Files::createTempDirectory(scratch(), "onion-compiled-classes")
+      val existing = output.resolve("demo/Existing.class")
+      Files::createDirectories(existing.getParent())
+      Files::write(existing, bytes([7]))
+      val blockedOutput = output.resolve("not-a-directory")
+      Files::write(blockedOutput, bytes([9]))
+
+      val result = writeAll([binary(output, "demo.Existing", [8]), binary(blockedOutput, "demo.Blocked", [2])])
+
+      assert(result.error() != null)
+      assertEquals(Files::exists(existing), true)
+      assertEquals(Files::readAllBytes(existing).toList, bytes([8]).toList)
+    }
+
+    test("rejects an output root symlink without writing to its target") {
+      val parent = Files::createTempDirectory(scratch(), "onion-compiled-classes")
+      val external = Files::createTempDirectory(scratch(), "onion-compiled-classes-external")
+      val output = parent.resolve("classes")
+      Files::createSymbolicLink(output, external)
+
+      assert(writeAll([binary(output, "App", [1])]).error() != null)
+
+      assertEquals(Files::notExists(external.resolve("App.class")), true)
+    }
+
+    test("rejects a symlink package directory without writing to its target") {
+      val output = Files::createTempDirectory(scratch(), "onion-compiled-classes")
+      val external = Files::createTempDirectory(scratch(), "onion-compiled-classes-external")
+      Files::createSymbolicLink(output.resolve("demo"), external)
+
+      assert(writeAll([binary(output, "demo.App", [1])]).error() != null)
+
+      assertEquals(Files::notExists(external.resolve("App.class")), true)
+    }
+
+    test("rejects a final class-file symlink without overwriting its target") {
+      val output = Files::createTempDirectory(scratch(), "onion-compiled-classes")
+      val packageDirectory = Files::createDirectory(output.resolve("demo"))
+      val external = Files::createTempFile(scratch(), "onion-compiled-class-external", ".class")
+      Files::write(external, bytes([7]))
+      Files::createSymbolicLink(packageDirectory.resolve("App.class"), external)
+
+      assert(writeAll([binary(output, "demo.App", [1])]).error() != null)
+
+      assertEquals(Files::readAllBytes(external).toList, bytes([7]).toList)
+    }
+
+    test("rejects a dangling final class-file symlink without creating its target") {
+      val output = Files::createTempDirectory(scratch(), "onion-compiled-classes")
+      val packageDirectory = Files::createDirectory(output.resolve("demo"))
+      val externalDirectory = Files::createTempDirectory(scratch(), "onion-compiled-classes-external")
+      val missingExternal = externalDirectory.resolve("missing.class")
+      Files::createSymbolicLink(packageDirectory.resolve("App.class"), missingExternal)
+
+      assert(writeAll([binary(output, "demo.App", [1])]).error() != null)
+
+      assertEquals(Files::notExists(missingExternal), true)
+    }
+
+    test("rejects a not-yet-existing output root whose nearest real ancestor is a symlink") {
+      val base = Files::createTempDirectory(scratch(), "onion-compiled-classes")
+      val external = Files::createTempDirectory(scratch(), "onion-compiled-classes-external")
+      val link = base.resolve("linked-ancestor")
+      Files::createSymbolicLink(link, external)
+      val output = link.resolve("nested/classes")
+
+      assert(writeAll([binary(output, "App", [1])]).error() != null)
+
+      assertEquals(Files::notExists(external.resolve("nested")), true)
+    }
+
+    test("removes output and package directories created before a later write failure") {
+      val parent = Files::createTempDirectory(scratch(), "onion-compiled-classes")
+      val output = parent.resolve("new-output")
+      val blockedOutput = parent.resolve("not-a-directory")
+      Files::write(blockedOutput, bytes([9]))
+
+      val result = writeAll([binary(output, "demo.deep.Created", [1]), binary(blockedOutput, "demo.Blocked", [2])])
+
+      assert(result.error() != null)
+      assertEquals(Files::notExists(output), true)
+    }
+
+    test("reports cleanup failures while retaining the original write failure") {
+      val parent = Files::createTempDirectory(scratch(), "onion-compiled-classes")
+      val output = parent.resolve("new-output")
+      val blockedOutput = parent.resolve("not-a-directory")
+      Files::write(blockedOutput, bytes([9]))
+      val untracked = output.resolve("demo/untracked.txt")
+      val sabotaged = new AtomicBoolean(false)
+      val sabotage = new Thread(() -> {
+        val deadline = System::nanoTime() + 5000000000L
+        while Files::notExists(untracked.getParent()) && System::nanoTime() < deadline  {
+          Thread::onSpinWait()
+        }
+        if Files::exists(untracked.getParent())  {
+          Files::writeString(untracked, "keep")
+          sabotaged.set(true)
+        }
+      })
+      sabotage.setDaemon(true)
+      sabotage.start()
+
+      val large = new Byte[64 * 1024 * 1024]
+      java.util.Arrays::fill(large, 1 as Byte)
+      val error = writeAll([new CompiledClass("demo.Created", output.toString(), large), binary(blockedOutput, "demo.Blocked", [3])]).error()!!
+      sabotage.join(5000)
+
+      assertEquals(sabotaged.get(), true)
+      assert(error.message().contains("cleanup incomplete"), error.message())
+      assert(error.cause() != null && error.cause()!!.getSuppressed().length > 0)
+      assertEquals(Files::exists(untracked), true)
+    }
+
+    test("CompilerFrontend writes qualified classes with the shared package layout") {
+      val output = Files::createTempDirectory(scratch(), "onion-compiler-frontend")
+      val source = Files::createTempFile(scratch(), "onion-qualified-class", ".on")
+      Files::writeString(source, "class `demo.App` {}\n", StandardCharsets::UTF_8)
+
+      assertEquals(new CompilerFrontend().run(args(["-d", output.toString, source.toString])), 0)
+
+      assertEquals(Files::exists(output.resolve("demo/App.class")), true)
+      assertEquals(Files::notExists(output.resolve("App.class")), true)
+    }
+
+    test("CompilerFrontend returns minus one when the shared writer rejects its output") {
+      val parent = Files::createTempDirectory(scratch(), "onion-compiler-frontend")
+      val external = Files::createTempDirectory(scratch(), "onion-compiler-frontend-external")
+      val output = parent.resolve("classes")
+      Files::createSymbolicLink(output, external)
+      val source = Files::createTempFile(scratch(), "onion-compiler-frontend-failure", ".on")
+      Files::writeString(source, "class App {}\n", StandardCharsets::UTF_8)
+
+      assertEquals(new CompilerFrontend().run(args(["-d", output.toString, source.toString])), -1)
+
+      assertEquals(Files::notExists(external.resolve("App.class")), true)
+    }
+
+    test("CompilerFrontend reports the write error instead of failing silently when a class-less script's filename is not a valid Java identifier") {
+      val output = Files::createTempDirectory(scratch(), "onion-compiler-frontend")
+      val source = Files::createTempFile(scratch(), "onion-probe-min-", ".on")
+      Files::writeString(source, "IO::println(\"hello\")\n", StandardCharsets::UTF_8)
+      val captured = captureErr { new CompilerFrontend().run(args(["-d", output.toString, source.toString])) }
+        val exitCode = captured.exitCode()
+        val err = captured.text()
+      assertEquals(exitCode, -1)
+      assert(!err.isEmpty())
+      assert(err.contains("Invalid compiled class name"), err)
+    }
+  }
+}
+
+new CompiledClassWriterSpec().run()

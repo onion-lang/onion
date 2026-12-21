@@ -1,0 +1,78 @@
+import {
+  java.util.Locale
+  onion.compiler.CompilerConfig
+  onion.compiler.ContractMode
+  regression.CompilerSuite
+}
+
+/**
+ * The contract diagnostics E0106 and E0107 (RFC #2557) build part of their text from the
+ * problem found: why a clause is not pure, and where an `old(...)` stood. That part used to be
+ * an English sentence passed in as an argument, so a Japanese message carried English words.
+ * The panel reproduced it.
+ *
+ * The message language is fixed when the JVM starts (`-Duser.language`), not by
+ * `Locale.setDefault` afterwards, so each spec checks the language it is run in. CI runs the
+ * suite in both, which is what makes this a check in both directions.
+ */
+class ContractMessageI18nSpec extends CompilerSuite {
+  val japanese: Boolean = Locale::getDefault().getLanguage() == "ja"
+
+  /** Phrases the English message builds from its keys; none may appear in the Japanese message. */
+  val englishPhrases: List[String] = ["writes to memory", "has the effect", "effect table", "is the value on entry", "in a `requires`", "in an `invariant`"]
+
+  def messages(source: String, code: String): String {
+    val config = new CompilerConfig(["."], null, "UTF-8", "", 10)
+      .withRunContracts(false).withContracts(ContractMode::Check)
+    return errorsWith(config, source, "C.on").filter { it -> it.errorCodeOrNull() == code }.map { it -> it.message() }.join("\n")
+  }
+
+  val writes: String = """import { java.util.* }
+class A {
+public:
+  def f(xs: List[Int]): Int requires xs.add(1) { return 0 }
+}"""
+
+  val io: String = """class A {
+public:
+  def f(p: String): Int requires Files::exists(p) { return 0 }
+}"""
+
+  val oldInRequires: String = """class A {
+  var n: Int
+public:
+  def f(): void requires old(n) > 0 { }
+}"""
+
+  def assertLanguage(msg: String, japaneseWord: String, englishWord: String): void {
+    assert(!msg.isEmpty(), "the diagnostic was not reported")
+    if japanese {
+      assert(msg.contains(japaneseWord), "expected '#{japaneseWord}' in: #{msg}")
+      foreach p in englishPhrases { assert(!msg.contains(p), "English phrase '#{p}' leaked into the Japanese message: #{msg}") }
+    } else {
+      assert(msg.contains(englishWord), "expected '#{englishWord}' in: #{msg}")
+      assert(!re"[\u3040-\u30ff\u4e00-\u9fff]".matcher(msg).find(), "Japanese text in the English message: #{msg}")
+    }
+  }
+
+public:
+  def this {
+    // E0106 (a contract that is not pure)
+    test("names a memory write in the language it is run in") {
+      assertLanguage(messages(writes, "E0106"), "メモリに書き込み", "writes to memory")
+    }
+
+    test("names an outside effect, keeping the effect name as an identifier") {
+      val msg = messages(io, "E0106")
+      assertLanguage(msg, "という効果を持ちます", "has the effect")
+      assert(msg.contains("read"), msg)
+    }
+
+    // E0107 (old(...) out of place)
+    test("says where an old(...) stood, in the language it is run in") {
+      assertLanguage(messages(oldInRequires, "E0107"), "`requires` の中", "in a `requires`")
+    }
+  }
+}
+
+new ContractMessageI18nSpec().run()

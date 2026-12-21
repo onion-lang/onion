@@ -1,0 +1,33 @@
+import { regression.ShellSuite }
+
+/**
+ * `Files::list` is implemented and documented in docs/reference/stdlib.md
+ * right next to `Files::glob`, but unlike `glob`, was never invoked by a
+ * `shell.run` test case anywhere in the suite. Added one.
+ */
+class FilesListSpec extends ShellSuite {
+public:
+  def this {
+    test("lists directory entries as a sorted List of names") {
+      // Forward slashes: a Windows `\` would start an escape inside the Onion string literal.
+      val dir = (System::getProperty("java.io.tmpdir") + "/onion-files-list-test").replace('\\', '/')
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    new java.io.File("#{dir}").mkdirs()
+    Files::writeText("#{dir}/b.txt", "y")
+    Files::writeText("#{dir}/a.txt", "x")
+    val found = Files::list("#{dir}")
+    Files::delete("#{dir}/a.txt")
+    Files::delete("#{dir}/b.txt")
+    return found.toString()
+  }
+}
+""", "FilesListBasic.on")
+      assertSuccess("[a.txt, b.txt]", result)
+    }
+  }
+}
+
+new FilesListSpec().run()

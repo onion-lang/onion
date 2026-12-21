@@ -1,0 +1,132 @@
+import {
+  onion.compiler.CompilerConfig
+  onion.compiler.CompileWarning
+  onion.compiler.ContractMode
+  onion.compiler.pipeline.CompilationResult
+  onion.compiler.WarningLevel
+  regression.CompilerSuite
+}
+
+/** W0026: an `ensures` that `--contracts runtime` cannot guard says so (RFC #2557, design 7.4). */
+class ContractNotEnforcedWarningSpec extends CompilerSuite {
+  def w26(src: String, mode: ContractMode = ContractMode::Runtime): List[String] = {
+    val config = new CompilerConfig(["."], null, "UTF-8", "", 10).withWarningLevel(WarningLevel::On).withContracts(mode)
+    val r = compileWith(config, src, "W.on")
+    assert(!r.hasErrors(), r.diagnostics().toString())
+    return w26s(r).map { it -> it.message() }
+  }
+
+  def w26s(r: CompilationResult): List[CompileWarning] =
+    r.diagnostics().warnings().filter { it -> it.category().code() == "W0026" }
+
+  def counter(ensures: String): String = """class Counter {
+public:
+  var n: Int
+  def this { n = 0 }
+  def inc(): void
+    ensures #{ensures}
+  { n = n + 1 }
+}"""
+
+public:
+  def this {
+    test("is silent for a generic method: it is guarded too") {
+      val src = """class Box {
+public:
+  def keep[T](x: T): T
+    ensures result == x
+  { return x }
+}"""
+      assert(w26(src).isEmpty())
+    }
+
+    test("is silent for a static method: it is guarded too") {
+      val src = """class Calc {
+public:
+  static def twice(x: Int): Int
+    ensures result == x * 2
+  { return x * 2 }
+}"""
+      assert(w26(src).isEmpty())
+    }
+
+    test("is silent for an ensures that uses old(...): it is saved at entry") {
+      assert(w26(counter("n == old(n) + 1")).isEmpty())
+    }
+
+    test("is silent when the ensures can be guarded") {
+      assert(w26(counter("n >= 0")).isEmpty())
+    }
+
+    test("is silent under --contracts check, which guards nothing") {
+      val src = """class Calc {
+public:
+  def twice(x: Int): Int
+    ensures result == x * 2
+  { return x * 2 }
+}"""
+      assert(w26(src, ContractMode::Check).isEmpty())
+    }
+
+    test("is silent about the invariant of a class whose constructor it checks") {
+      val src = """class Account {
+  invariant balance >= 0
+public:
+  var balance: Int
+  def this { balance = 10 }
+}"""
+      assert(w26(src).isEmpty())
+    }
+
+    test("names the invariant of a constructor that has a return of its own") {
+      val src = """class Account {
+  invariant balance >= 0
+public:
+  var balance: Int
+  def this(early: Boolean) {
+    balance = 10
+    if early { return }
+    balance = 20
+  }
+}"""
+      val ws = w26(src)
+      assert(ws.size == 1 && ws[0].contains(onion.compiler.toolbox.MessageBundle::apply("warning.W0026.constructorReturn", "Account")), ws.toString())
+    }
+
+    test("names the invariant of a record, whose constructor the compiler writes") {
+      val src = """record Range(lo: Int, hi: Int) {
+  invariant lo <= hi
+}"""
+      val ws = w26(src)
+      assert(ws.size == 1 && ws[0].contains(onion.compiler.toolbox.MessageBundle::apply("warning.W0026.record", "Range")), ws.toString())
+    }
+
+    test("says nothing about a constructor when the class has no invariant") {
+      val src = """class Plain {
+public:
+  var n: Int
+  def this { n = 1 }
+}"""
+      assert(w26(src).isEmpty())
+    }
+
+    test("names the file of a record invariant, even when the record is the first thing in its file") {
+      val config = new CompilerConfig(["."], null, "UTF-8", "", 10).withWarningLevel(WarningLevel::On).withContracts(ContractMode::Runtime)
+      val a = """class A {
+public:
+  def f(): Int = 1
+}"""
+      val b = """record R(a: Int) {
+  invariant a > 0
+}"""
+      foreach order in [["A.on": a, "B.on": b], ["B.on": b, "A.on": a]] {
+        val r = compileSources(config, order)
+        assert(!r.hasErrors(), r.diagnostics().toString())
+        val files = w26s(r).map { it -> it.sourceFile() }
+        assert(files.size == 1 && files[0] == "B.on", files.toString())
+      }
+    }
+  }
+}
+
+new ContractNotEnforcedWarningSpec().run()

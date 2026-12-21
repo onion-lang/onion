@@ -1,0 +1,282 @@
+import {
+  java.util.ArrayList
+  onion.compiler.AST
+  onion.compiler.parser.OnionParser
+  regression.CompilerSuite
+}
+
+/**
+ * The parser must accept contract clauses on a method (`requires`, `ensures`; RFC #2557) and in a
+ * type body (`invariant`, `history`), and attach each to its declaration.
+ *
+ * No program under `run/` uses this syntax, so a test that only parses the samples does not cover it.
+ */
+class ContractSyntaxParitySpec extends CompilerSuite {
+  def parse(code: String): AST.CompilationUnit {
+    try { return OnionParser::parse(code) }
+    catch f: OnionParser.Fail { throw new AssertionError("the parser rejected this program: #{f}\n#{code}") }
+  }
+
+  /** Visit a value and everything below it, until the visitor takes a value for itself. */
+  def walk(node: Object?, takes: (Object) -> Boolean): void {
+    if node == null || takes(node!!) { return }
+    val parts = AST::parts(node)
+    if parts != null { foreach part: Object? in parts { walk(part, takes) } }
+  }
+
+  def collectMethods(node: Object?, found: List[AST.MethodDeclaration]): void {
+    walk(node, (item: Object) -> {
+      if !(item is AST.MethodDeclaration) { return false }
+      val method = item as AST.MethodDeclaration
+      found.add(method)
+      collectMethods(method.block(), found)
+      return true
+    })
+  }
+
+  def methodsOf(code: String): List[AST.MethodDeclaration] {
+    val found = new ArrayList[AST.MethodDeclaration]()
+    collectMethods(parse(code), found)
+    return found
+  }
+
+  def methodNamed(methods: List[AST.MethodDeclaration], name: String): AST.MethodDeclaration {
+    foreach method in methods { if method.name() == name { return method } }
+    throw new AssertionError("no method " + name)
+  }
+
+  def clausesOf(code: String): List[Clauses] {
+    val found = new ArrayList[Clauses]()
+    walk(parse(code), (item: Object) -> {
+      select item {
+      case c is AST.ClassDeclaration: found.add(new Clauses(c.name(), c.invariantsList().size(), c.historiesList().size()))
+      case r is AST.RecordDeclaration: found.add(new Clauses(r.name(), r.invariantsList().size(), r.historiesList().size()))
+      case i is AST.InterfaceDeclaration: found.add(new Clauses(i.name(), i.invariantsList().size(), i.historiesList().size()))
+      else: return false
+      }
+      return true
+    })
+    return found
+  }
+
+  /** Top-level functions with their clauses. */
+  def functionsOf(code: String): List[AST.FunctionDeclaration] {
+    val found = new ArrayList[AST.FunctionDeclaration]()
+    walk(parse(code), (item: Object) -> {
+      if !(item is AST.FunctionDeclaration) { return false }
+      found.add(item as AST.FunctionDeclaration)
+      return true
+    })
+    return found
+  }
+
+  def functionNamed(functions: List[AST.FunctionDeclaration], name: String): AST.FunctionDeclaration {
+    foreach function in functions { if function.name() == name { return function } }
+    throw new AssertionError("no function " + name)
+  }
+
+public:
+  def this {
+    // clauses after a signature
+    test("reads requires and ensures on one line") {
+      val ms = methodsOf(
+        """class A {
+public:
+  def f(x: Int): Int requires x > 0 ensures result > x { return x + 1 }
+}""")
+      val f = methodNamed(ms, "f")
+      assertEquals(f.requiresList().size(), 1)
+      assertEquals(f.ensuresList().size(), 1)
+    }
+
+    test("reads one clause per line, with the body brace on its own line") {
+      val ms = methodsOf(
+        """class A {
+public:
+  def f(x: Int): Int
+    requires x > 0
+    requires x < 100
+    ensures result > x
+  {
+    return x + 1
+  }
+}""")
+      val f = methodNamed(ms, "f")
+      assertEquals(f.requiresList().size(), 2)
+      assertEquals(f.ensuresList().size(), 1)
+      assertNotEquals(f.block(), null)
+    }
+
+    test("reads clauses before an expression body") {
+      val ms = methodsOf(
+        """class A {
+public:
+  def f(x: Int): Int
+    requires x > 0
+    = x + 1
+}""")
+      val f = methodNamed(ms, "f")
+      assertEquals(f.requiresList().size(), 1)
+      assertNotEquals(f.block(), null)
+    }
+
+    test("ends a clause at = as well as at {, on one line (panel review of RFC #2557)") {
+      val ms = methodsOf(
+        """class A {
+public:
+  def f(x: Int): Int requires x > 0 = x + 1
+  def g(x: Int): Int requires x > 0 ensures result > x = x + 1
+}""")
+      val f = methodNamed(ms, "f")
+      val g = methodNamed(ms, "g")
+      assert(f.requiresList().size() == 1 && f.ensuresList().isEmpty(), "f: #{f.requiresList().size()} requires")
+      assert(g.requiresList().size() == 1 && g.ensuresList().size() == 1)
+      assert(f.block() != null && g.block() != null)
+    }
+
+    test("reads clauses on an interface method that has no body") {
+      val ms = methodsOf(
+        """interface I {
+  def f(x: Int): Int requires x > 0 ensures result >= 0
+  def g(): Int
+}""")
+      val f = methodNamed(ms, "f")
+      val g = methodNamed(ms, "g")
+      assert(f.requiresList().size() == 1 && f.ensuresList().size() == 1)
+      assertEquals(f.block(), null)
+      assert(g.requiresList().isEmpty() && g.ensuresList().isEmpty())
+    }
+
+    test("does not read a trailing lambda out of the last clause expression") {
+      val ms = methodsOf(
+        """class A {
+  var n: Int
+public:
+  def get(): Int ensures result == n { return n }
+}""")
+      val get = methodNamed(ms, "get")
+      assertEquals(get.ensuresList().size(), 1)
+      assertNotEquals(get.block(), null)
+    }
+
+    test("keeps the order of the clauses") {
+      val ms = methodsOf(
+        """class A {
+public:
+  def f(x: Int, y: Int): Int requires x > 0 requires y > 0 ensures result > 0 ensures result > x { return x + y }
+}""")
+      val f = methodNamed(ms, "f")
+      assert(f.requiresList().size() == 2 && f.ensuresList().size() == 2)
+    }
+
+    // clauses on a top-level function (panel review of RFC #2557)
+    test("reads requires and ensures before an expression body, on one line") {
+      val fs = functionsOf("""def twice(x: Int): Int requires x > 0 ensures result > x = x * 2
+println(twice(2))
+""")
+      val f = functionNamed(fs, "twice")
+      assert(f.requiresList().size() == 1 && f.ensuresList().size() == 1)
+      assertNotEquals(f.block(), null)
+    }
+
+    test("reads the form that `example` migrates to: a predicate with ensures result") {
+      val fs = functionsOf("""def example_1(): Boolean ensures result = 1 + 1 == 2
+println(example_1())
+""")
+      val f = functionNamed(fs, "example_1")
+      assertEquals(f.ensuresList().size(), 1)
+      assertNotEquals(f.block(), null)
+    }
+
+    test("reads one clause per line, with a block body on its own line") {
+      val fs = functionsOf(
+        """def f(x: Int): Int
+  requires x > 0
+  ensures result > x
+{
+  return x + 1
+}
+println(f(1))
+""")
+      val f = functionNamed(fs, "f")
+      assert(f.requiresList().size() == 1 && f.ensuresList().size() == 1 && f.block() != null)
+    }
+
+    test("leaves a function without clauses alone, and requires stays a name") {
+      val fs = functionsOf("""def requires(x: Int): Int = x
+def g(): Int = requires(1)
+println(g())
+""")
+      assert(fs.all((f: AST.FunctionDeclaration) -> f.requiresList().isEmpty() && f.ensuresList().isEmpty()))
+    }
+
+    // invariant and history in a type body
+    test("reads them in the default section and in an access section") {
+      val cs = clausesOf(
+        """class Counter {
+  var n: Int
+  invariant n >= 0
+public:
+  history n >= old(n)
+  def get(): Int { return n }
+}""")
+      assertEquals(cs, [new Clauses("Counter", 1, 1)])
+    }
+
+    test("reads several of each, in order") {
+      val cs = clausesOf(
+        """class A {
+  var n: Int
+  var m: Int
+  invariant n >= 0
+  invariant m >= 0
+  history n >= old(n)
+  history m >= old(m)
+}""")
+      assertEquals(cs, [new Clauses("A", 2, 2)])
+    }
+
+    test("reads them in a record body") {
+      val cs = clausesOf(
+        """record Range(lo: Int, hi: Int) {
+  invariant lo <= hi
+}""")
+      assertEquals(cs, [new Clauses("Range", 1, 0)])
+    }
+
+    test("reads a history in an interface") {
+      val cs = clausesOf(
+        """interface Point {
+  def x(): Int
+  history x() == old(x())
+}""")
+      assertEquals(cs, [new Clauses("Point", 0, 1)])
+    }
+
+    test("lets a field and a method be called invariant and history") {
+      val cs = clausesOf(
+        """class A {
+  var invariant: Int
+public:
+  def history(): Int { return invariant }
+}""")
+      assertEquals(cs, [new Clauses("A", 0, 0)])
+    }
+
+    // the words stay ordinary names
+    test("lets a method, a parameter and a call use requires and ensures") {
+      val ms = methodsOf(
+        """class A {
+public:
+  def requires(ensures: Int): Int { return ensures }
+  def h(): Int { return requires(1) }
+}""")
+      assert(ms.all((m: AST.MethodDeclaration) -> m.requiresList().isEmpty() && m.ensuresList().isEmpty()))
+    }
+  }
+}
+
+/** Class, record and interface declarations, with their class-level clauses. */
+record Clauses(name: String, invariants: Int, histories: Int)
+
+new ContractSyntaxParitySpec().run()

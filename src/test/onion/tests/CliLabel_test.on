@@ -1,0 +1,31 @@
+import { regression.CompilerSuite }
+
+/**
+ * #3591: a bad value for a positional `main` argument said "invalid value for --b", a
+ * flag that does not exist; following it got "`b` is positional: pass the value without
+ * `--b`". The generated code now passes a positional as `<b>`, and the error names it so,
+ * as the usage line does. A flag keeps its `--kebab-name`.
+ */
+class CliLabelSpec extends CompilerSuite {
+  // The method is package-private in Java, so the suite reaches it by reflection.
+  def label(name: String): String {
+    val method = Cli::class.getDeclaredMethod("label", String::class)
+    method.setAccessible(true)
+    return method.invoke(null, name) as String
+  }
+
+public:
+  def this {
+    test("a positional is named as the usage line shows it") {
+      assertEquals(label("<b>"), "<b>")
+      assertEquals(label("<inputFile>"), "<inputFile>")
+    }
+
+    test("a flag keeps its kebab-case spelling") {
+      assertEquals(label("count"), "--count")
+      assertEquals(label("inputFile"), "--input-file")
+    }
+  }
+}
+
+new CliLabelSpec().run()

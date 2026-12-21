@@ -1,0 +1,34 @@
+import { regression.ShellSuite }
+
+/**
+ * A top-level main with required leading scalar parameters and a trailing
+ * String[] collects the remaining arguments into the array (auto-CLI), instead
+ * of silently not running. The auto-CLI entry discards main's return value, so
+ * these tests verify the collected values by throwing inside main on a mismatch
+ * (a clean run therefore yields Shell.Success(null)).
+ */
+class ArrayMainAutoCliSpec extends ShellSuite {
+  def prog(expectedCount: Int): String = """
+def main(cmd: String, files: String[]): void {
+  if cmd != "build" { throw new RuntimeException("cmd=" + cmd) }
+  if files.length != #{expectedCount} { throw new RuntimeException("n=" + files.length) }
+}
+"""
+
+public:
+  def this {
+    // array-parameter main auto-CLI
+    test("collects trailing arguments into the String[] rest") {
+      assertSuccess(null, runScript(prog(2), "None", ["build", "a.txt", "b.txt"]))
+    }
+
+    test("allows an empty rest") {
+      assertSuccess(null, runScript(prog(0), "None", ["build"]))
+    }
+
+    // The missing-required-argument path calls System.exit via onion.Cli, so it
+    // is exercised through the CLI rather than in-process here.
+  }
+}
+
+new ArrayMainAutoCliSpec().run()

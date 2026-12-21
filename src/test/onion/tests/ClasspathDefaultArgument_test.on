@@ -1,0 +1,87 @@
+import {
+  java.nio.file.Files
+  onion.compiler.CompilerConfig
+  onion.compiler.pipeline.CompilationResult
+  onion.tools.CompiledClassWriter
+  onion.tools.project.OnionProjectFiles
+  regression.CompilerSuite
+}
+
+/** A default argument of a class compiled earlier and read from the classpath can be omitted (#2635). */
+class ClasspathDefaultArgumentSpec extends CompilerSuite {
+  def compile(classpath: List[String], file: String, source: String): CompilationResult =
+    compileWith(new CompilerConfig(classpath, null, "UTF-8", "", 10), source, file)
+
+  /** Compile `kid` against the class files of `library`. */
+  def against(file: String, library: String, kid: String): CompilationResult {
+    val out = Files::createTempDirectory("onion-cp-defaults")
+    try {
+      val compiled = compile(["."], file, library)
+      assert(!compiled.hasErrors(), String::valueOf(compiled.allErrors()))
+      val written = CompiledClassWriter::writeAll(compiled.classes().map { c -> c.copy(c.className(), out.toString(), c.content()) })
+      assert(written.error() == null, String::valueOf(written.error()))
+      return compile([out.toString()], "Kid.on", kid)
+    } finally {
+      new OnionProjectFiles().deleteTree(out, out.getParent())
+    }
+  }
+
+  val par: String = """class Par {
+public:
+  def this {}
+  def f(n: Int = 5): Int = n * 2
+  def g(a: Int, b: Int = 7): Int = a + b
+  static def s(x: String = "d"): String = x
+}
+"""
+
+  def againstPar(kid: String): CompilationResult = against("Par.on", par, kid)
+
+  val cx: String = """class Cx {
+public:
+  def this {}
+  def total(x: Int, y: Int = 1): Int = x * 10 + y
+  static def pad(s: String, width: Int = 4, ch: String = "."): String = s + width + ch
+}
+"""
+
+  def againstCx(kid: String): CompilationResult = against("Cx.on", cx, kid)
+
+public:
+  def this {
+    // a method default read from the classpath
+    test("can be omitted in an instance call, a later-parameter call and a static call") {
+      val r = againstPar("""val p = new Par()
+IO::println(p.f())
+IO::println(p.g(1))
+IO::println(Par::s())
+""")
+      assert(!r.hasErrors(), String::valueOf(r.allErrors()))
+    }
+
+    test("still rejects a call that omits a parameter with no default") {
+      val r = againstPar("""val p = new Par()
+IO::println(p.g())
+""")
+      assert(r.hasErrors())
+    }
+
+    // named arguments of a method read from the classpath (#2635)
+    test("takes them in any order, with a default left out") {
+      val r = againstCx("""val c = new Cx()
+IO::println(c.total(y = 2, x = 3))
+IO::println(Cx::pad(ch = "-", s = "a"))
+""")
+      assert(!r.hasErrors(), String::valueOf(r.allErrors()))
+    }
+
+    test("rejects a name the method does not have") {
+      val r = againstCx("""val c = new Cx()
+IO::println(c.total(z = 2, x = 3))
+""")
+      assert(r.hasErrors())
+    }
+  }
+}
+
+new ClasspathDefaultArgumentSpec().run()

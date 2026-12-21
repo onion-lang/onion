@@ -1,0 +1,34 @@
+import {
+  java.nio.file.Files
+  java.util.ArrayList
+  regression.CorpusSuite
+}
+
+/**
+ * Drift guard: every cross-reference from a Markdown file under docs/ja/guide into the
+ * reference docs uses the single-level `../reference/...` path, which resolves to the
+ * maintained Japanese translations under docs/ja/reference/. A `../../reference/...`
+ * path instead escapes back out to the English docs/reference/ pages, silently dropping
+ * a Japanese reader out of their own locale. (Markdown files under docs/ja/contributing
+ * intentionally link to the canonical English spec via `../../reference/...` and are out
+ * of scope here.)
+ */
+class JaGuideReferenceLinkLocaleSpec extends CorpusSuite {
+public:
+  def this {
+    test("never links out to the English reference docs via ../../reference/") {
+      val offenders = new ArrayList[String]()
+      foreach file in filesIn("docs/ja/guide", ".md") {
+        var number = 0
+        foreach line in Files::readAllLines(file) {
+          number = number + 1
+          if line.contains("../../reference/") { offenders.add("#{file}:#{number}: #{line.trim()}") }
+        }
+      }
+
+      assert(offenders.isEmpty, "docs/ja/guide/*.md must link to the Japanese reference docs via ../reference/..., not escape locale via ../../reference/...:\n#{offenders.join("\n")}")
+    }
+  }
+}
+
+new JaGuideReferenceLinkLocaleSpec().run()

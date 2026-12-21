@@ -73,10 +73,9 @@ public:
     test("diagnostic count tracks SemanticError") {
       checkCount(number(en, "7"), SemanticError::values().length, 10)
     }
-    test("recorded test count tracks the declarations in both runners") {
-      val nativeCount = declared("src/test/onion/tests", "_test.on") +
+    test("recorded test count tracks the declarations") {
+      val total = declared("src/test/onion/tests", "_test.on") +
         declared("batteries/llm/src/test/onion/tests", "_test.on")
-      val total = nativeCount + declared("src/test/scala", ".scala")
       val recorded = number(en, "1")
       assert(recorded >= total * 9 / 10 && recorded <= total * 2,
         "Recorded " + recorded + " tests for " + total + " declarations")

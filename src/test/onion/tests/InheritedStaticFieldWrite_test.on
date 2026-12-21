@@ -1,0 +1,125 @@
+import { regression.ShellSuite }
+
+/**
+ * #3175: a subclass assigning an inherited static var by its bare name (`K = 6`, `K += 1`)
+ * was E0002 "local variable K is not found", though the bare read worked. The write now
+ * resolves to the same field; an inherited private static is E0014, as the read is.
+ */
+class InheritedStaticFieldWriteSpec extends ShellSuite {
+  def codes(src: String): List[String] = {
+    errors(src, "test.on", 10).map { e -> "#{e.errorCodeOrNull() ?: ""}: #{e.message}" }
+  }
+
+  def program(access: String, body: String): String = """
+class A {
+#{access}
+  static var K: Int = 5
+public:
+  def this {}
+}
+class B extends A {
+public:
+  def this {}
+  def run(): Int { #{body} }
+}
+def main(args: String[]): Int { return new B().run() }
+"""
+
+public:
+  def this {
+    // an inherited protected static var
+    test("is assigned by its bare name") {
+      assertSuccess(6, runScript(program("protected:", "K = 6; return K"), "None"))
+    }
+
+    test("takes a compound assignment") {
+      assertSuccess(7, runScript(program("protected:", "K += 2; return K"), "None"))
+    }
+
+    // an inherited public static var
+    test("an inherited public static var: is assigned by its bare name") {
+      assertSuccess(9, runScript(program("public:", "K = 9; return A::K"), "None"))
+    }
+
+    // an inherited private static var
+    test("is E0014, once, and never E0002") {
+      val msgs = codes(program("", "K = 6; return 0"))
+      assert(msgs.count { it -> it.startsWith("E0014") } == 1, "expected one E0014, got: #{msgs}")
+      assert(!msgs.any { it -> it.startsWith("E0002") }, "unexpected E0002: #{msgs}")
+    }
+
+    // #3202's block: a top-level `var` of the same name keeps the write, as on `main`.
+
+    // a top-level var with the inherited static's name
+    test("takes the write over an inherited interface constant (Swing's WIDTH)") {
+      val src = """
+import { javax.swing.JPanel }
+var WIDTH: Int = 0
+class P extends JPanel {
+public:
+  def this {}
+  def setup(): void { WIDTH = 800 }
+}
+def main(args: String[]): Int { new P().setup(); return WIDTH }
+"""
+      assertSuccess(800, runScript(src, "None"))
+    }
+
+    test("takes the write over an inherited public static final (Thread.MAX_PRIORITY)") {
+      val src = """
+var MAX_PRIORITY: Int = 0
+class T extends Thread {
+public:
+  def this {}
+  def setup(): void { MAX_PRIORITY = 42 }
+}
+def main(args: String[]): Int { new T().setup(); return MAX_PRIORITY }
+"""
+      assertSuccess(42, runScript(src, "None"))
+    }
+
+    test("takes the write over an inherited public static var") {
+      val src = """
+var count: Int = 0
+class A {
+public:
+  static var count: Int = 0
+  def this {}
+}
+class B extends A {
+public:
+  def this {}
+  def setup(): void { count = 7 }
+}
+def main(args: String[]): Int { new B().setup(); return count * 10 + A::count }
+"""
+      assertSuccess(70, runScript(src, "None"))
+    }
+
+    test("takes the write over an inherited private static var") {
+      val src = """
+var K: Int = 0
+class A {
+  static var K: Int = 5
+public:
+  def this {}
+}
+class B extends A {
+public:
+  def this {}
+  def setup(): void { K = 7 }
+}
+def main(args: String[]): Int { new B().setup(); return K }
+"""
+      assertSuccess(7, runScript(src, "None"))
+    }
+
+    // a name that is no field
+    test("is still E0002") {
+      val msgs = codes(program("protected:", "Z = 6; return 0"))
+      assert(msgs.any { it -> it.startsWith("E0002") }, "expected E0002, got: #{msgs}")
+    }
+  }
+}
+
+new InheritedStaticFieldWriteSpec().run()

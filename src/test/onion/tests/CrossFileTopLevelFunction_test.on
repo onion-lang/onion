@@ -1,0 +1,35 @@
+import {
+  regression.CompilerSuite
+}
+
+/** A top-level `def` of one source file is callable from another file of the build (#1931). */
+class CrossFileTopLevelFunctionSpec extends CompilerSuite {
+  def codes(files: Map[String, String]): List[String] = presentCodes(errorsIn(files))
+
+  val main: String = "class Main { public: static def main(args: String[]): void { IO::println(twice(21)) } }\n"
+
+public:
+  def this {
+    // an unqualified call to a function declared in another file
+    test("resolves when exactly one file declares it") {
+      assert(codes(["helper.on": "def twice(x: Int): Int = x * 2\n", "Main.on": main]).isEmpty())
+    }
+
+    test("is still E0005 when no file declares it") {
+      assert(codes(["helper.on": "def other(x: Int): Int = x\n", "Main.on": main]).contains("E0005"))
+    }
+
+    test("prefers the file's own function over another file's") {
+      val own = """def twice(x: Int): Int = x
+class Main { public: static def main(args: String[]): void { IO::println(twice(1)) } }
+"""
+      assert(codes(["helper.on": "def twice(x: Int): Int = x * 2\n", "Main.on": own]).isEmpty())
+    }
+
+    test("stays unresolved when two other files declare it (no guess)") {
+      assert(codes(["a.on": "def twice(x: Int): Int = x\n", "b.on": "def twice(x: Int): Int = x + x\n", "Main.on": main]).contains("E0005"))
+    }
+  }
+}
+
+new CrossFileTopLevelFunctionSpec().run()

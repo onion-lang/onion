@@ -1,0 +1,109 @@
+import {
+  onion.compiler.CompileError
+  regression.ShellSuite
+}
+
+/** A `val`/`var` inside a `do[M]` block (#2465): the hint must explain the block's clauses, not
+ *  suggest backticks, and any bind form it names must compile for that `M`. */
+class DoBlockLetHintSpec extends ShellSuite {
+  def problems(src: String): List[CompileError] = errors(src, "test.on", 10)
+
+  def messages(src: String): String = joinedMessages(problems(src), "\n")
+
+  def compiles(src: String): Boolean {
+    assert(problems(src).isEmpty(), messages(src))
+    return true
+  }
+
+  val prelude: String = """import { onion.Result }
+val r: Result[Int, String] = Result::ok(1)
+val f = Future::successful(1)
+"""
+
+public:
+  def this {
+    // val inside a do block
+    test("hints at binding with <- instead of backtick-escaping, on one line") {
+      val msgs = messages("""val a = Option::some(1)
+val s = do[Option] { x <- a; val y = x + 1; yield y * 10 }
+""")
+      assert(msgs.contains("y <- Option::some(x + 1)") && !msgs.contains("::of("), msgs)
+      assert(compiles("""val a = Option::some(1)
+val s = do[Option] { x <- a; y <- Option::some(x + 1); yield y * 10 }
+"""))
+    }
+
+    test("hints across lines") {
+      val msgs = messages("""val a = Option::some(1)
+val s = do[Option] {
+  x <- a
+  var y = x + 1
+  yield y
+}
+""")
+      assert(msgs.contains("y <- Option::some(x + 1)"), msgs)
+    }
+
+    test("leaves a trailing comment out of the suggested bind (#2669)") {
+      val line = """val a = Option::some(1)
+val s = do[Option] {
+  x <- a
+  val y = x + 1 // add one
+  yield y
+}
+"""
+      val msgs = messages(line)
+      assert(msgs.contains("y <- Option::some(x + 1)") && !msgs.contains("add one"), msgs)
+      val block = messages("""val a = Option::some(1)
+val s = do[Option] {
+  x <- a
+  val y = x + 1 /* add */
+  yield y
+}
+""")
+      assert(block.contains("y <- Option::some(x + 1)") && !block.contains("add"), block)
+      val str = messages("""val a = Option::some("u")
+val s = do[Option] {
+  x <- a
+  val y = x + "//x" // c
+  yield y
+}
+""")
+      assert(str.contains("""x + "//x")""") && !str.contains(" c)"), str)
+    }
+
+    test("names Future::successful in do[Future], and that form compiles") {
+      val msgs = messages(prelude + "val s = do[Future] { x <- f; val y = x + 1; yield y * 10 }\n")
+      assert(msgs.contains("y <- Future::successful(x + 1)"), msgs)
+      assert(compiles(prelude + "val s = do[Future] { x <- f; y <- Future::successful(x + 1); yield y * 10 }\n"))
+    }
+
+    test("names a one-element list in do[List], and that form compiles") {
+      val msgs = messages("val s = do[List] { x <- [1, 2]; val y = x + 1; yield y * 10 }\n")
+      assert(msgs.contains("y <- [x + 1]"), msgs)
+      assert(compiles("val s = do[List] { x <- [1, 2]; y <- [x + 1]; yield y * 10 }\n"))
+    }
+
+    test("gives only the yield advice in do[Result], which compiles") {
+      val msgs = messages(prelude + "val s = do[Result] { x <- r; val y = x + 1; yield y * 10 }\n")
+      assert(msgs.contains("do[Result]") && msgs.contains("`yield`") && !msgs.contains("Result::"), msgs)
+      assert(compiles(prelude + "val s = do[Result] { x <- r; yield (x + 1) * 10 }\n"))
+    }
+
+    test("does not claim plain expressions are allowed") {
+      val msgs = messages("""val a = Option::some(1)
+val s = do[Option] { x <- a; val y = x + 1; yield y }
+""")
+      assert(!msgs.contains("plain expressions"), msgs)
+    }
+
+    test("keeps the reserved-word hint outside a do block, even after one") {
+      val msgs = messages("""val a = do[Option] { x <- Option::some(1); yield x }
+val type = 5
+""")
+      assert(msgs.contains("`type`") && !msgs.contains("<-"), msgs)
+    }
+  }
+}
+
+new DoBlockLetHintSpec().run()

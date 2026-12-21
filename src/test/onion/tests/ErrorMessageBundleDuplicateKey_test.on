@@ -1,0 +1,38 @@
+import {
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.util.HashSet
+  java.util.TreeSet
+  regression.CorpusSuite
+}
+
+/** java.util.Properties keeps the last of two equal keys, so a duplicated key silently hides a
+  * message (PR #3479: a merge left the old `(T)?` hint after the new one). */
+class ErrorMessageBundleDuplicateKeySpec extends CorpusSuite {
+public:
+  def this {
+    val keyLine = re"^\s*([A-Za-z0-9_.\-]+)\s*[=:].*$"
+
+    foreach name in ["errorMessage.properties", "errorMessage_ja.properties"] {
+      test("#{name} defines each key once") {
+        val lines = Files::readAllLines(repo("src/main/resources/" + name), StandardCharsets::UTF_8)
+        val seen = new HashSet[String]()
+        val dups = new TreeSet[String]()
+        foreach line in lines {
+          val m = keyLine.matcher(line)
+          if m.matches() && !seen.add(m.group(1)) { dups.add(m.group(1)) }
+        }
+        assert(!seen.isEmpty(), "no keys in #{name}")
+        assert(dups.isEmpty(), "duplicate keys in #{name}: #{dups}")
+      }
+    }
+
+    test("shows the function-type hint for `(String)?`") {
+      // Locale-agnostic: the current hint (en and ja) advises `T?`; the stale one did not.
+      val hint = java.util.ResourceBundle::getBundle("errorMessage").getString("error.parsing.hint.nullable_grouped_type")
+      assert(hint.contains("`T?`"), hint)
+    }
+  }
+}
+
+new ErrorMessageBundleDuplicateKeySpec().run()

@@ -1,0 +1,21 @@
+import { regression.ShellSuite }
+
+/** Assigning a plain constructor parameter in a method gets the same hint as reading one (#2515). */
+class CtorParamAssignHintSpec extends ShellSuite {
+public:
+  def this {
+    // x = 4 in a method of class A(x: Int)
+    test("is E0002 with the `var x` hint") {
+      val src = """class A(x: Int) {
+public:
+  def f: Int { x = 4; return 1 }
+}
+def main(args: String[]): Int = new A(1).f"""
+      val errors = compileDetailed(src, "a.on", 10).diagnostics.errors.map { e -> e.message }
+      assert(!errors.isEmpty())
+      assert(errors.any { it -> it.contains("val x") }, errors.toString)
+    }
+  }
+}
+
+new CtorParamAssignHintSpec().run()

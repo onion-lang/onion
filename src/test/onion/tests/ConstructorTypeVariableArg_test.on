@@ -1,0 +1,36 @@
+import {
+  regression.ShellSuite
+}
+
+/** A constructor argument is checked against an abstract `T` slot (#2332). */
+class ConstructorTypeVariableArgSpec extends ShellSuite {
+  def program(arg: String, tparams: String = "[T, U]", field: String = "U"): String = """class Box[T] { val v: T
+public:
+  def this(x: T) { v = x }
+  def get(): T = v }
+class S#{tparams} {
+  val u: #{field}
+public:
+  def this(y: #{field}) { u = y }
+  def mk(): Box[T] = new Box[T](#{arg})
+}
+def main(args: String[]): Int { return 0 }
+"""
+
+  def errorCodes(source: String): List[String?] = diagnosticCodes(errors(source, "Box.on", 10))
+
+public:
+  def this {
+    // new Box[T](arg) inside a generic class
+    test("rejects an unrelated type variable U (E0021)") {
+      assertFailure(-1, runScript(program("u"), "None"))
+      assertEquals(errorCodes(program("u")), ["E0021"])
+    }
+
+    test("still accepts a T") {
+      assertSuccess(0, runScript(program("u", "[T]", "T"), "None"))
+    }
+  }
+}
+
+new ConstructorTypeVariableArgSpec().run()

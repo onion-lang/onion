@@ -1,0 +1,108 @@
+import {
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  onion.tools.CompilerFrontend
+  onion.tools.ScriptRunner
+  regression.CliSuite
+}
+
+/**
+ * `--dump-ast` / `--dump-typed-ast` (documented in CLAUDE.md and both CLIs' usage text):
+ * print the parsed/typed AST to stderr. Exercised end to end through the real CLI entry
+ * points — `CompilerFrontend`/`ScriptRunner` parsed the flags into `CompilerConfig` but
+ * never read them back, so both flags were silently no-ops.
+ */
+class DumpAstCliSpec extends CliSuite {
+  val source: String = """class App {
+public:
+  static def f(p: String): String = p
+}
+"""
+
+public:
+  def this {
+    test("CompilerFrontend --dump-ast prints the parsed AST to stderr") {
+      val output = Files::createTempDirectory(scratch(), "onion-dump-ast-cli")
+      val src = Files::createTempFile(scratch(), "onion-dump-ast-cli", ".on")
+      Files::writeString(src, source, StandardCharsets::UTF_8)
+
+      val captured = captureErr { new CompilerFrontend().run(args(["-d", output.toString, "--dump-ast", src.toString])) }
+      val exitCode = captured.exitCode()
+      val err = captured.text()
+      assertEquals(exitCode, 0)
+      assert(err.contains("[AST]"), err)
+    }
+
+    test("CompilerFrontend --dump-typed-ast prints the typed AST to stderr") {
+      val output = Files::createTempDirectory(scratch(), "onion-dump-ast-cli")
+      val src = Files::createTempFile(scratch(), "onion-dump-ast-cli", ".on")
+      Files::writeString(src, source, StandardCharsets::UTF_8)
+
+      val captured = captureErr { new CompilerFrontend().run(args(["-d", output.toString, "--dump-typed-ast", src.toString])) }
+      val exitCode = captured.exitCode()
+      val err = captured.text()
+      assertEquals(exitCode, 0)
+      assert(err.contains("[Typed AST]"), err)
+      assert(err.contains("App"), err)
+    }
+
+    test("CompilerFrontend without --dump-ast/--dump-typed-ast prints neither") {
+      val output = Files::createTempDirectory(scratch(), "onion-dump-ast-cli")
+      val src = Files::createTempFile(scratch(), "onion-dump-ast-cli", ".on")
+      Files::writeString(src, source, StandardCharsets::UTF_8)
+
+      val captured = captureErr { new CompilerFrontend().run(args(["-d", output.toString, src.toString])) }
+      val exitCode = captured.exitCode()
+      val err = captured.text()
+      assertEquals(exitCode, 0)
+      assert(!err.contains("[AST]"), err)
+      assert(!err.contains("[Typed AST]"), err)
+    }
+
+    test("CompilerFrontend --dump-ast still prints the parsed AST when typing later fails") {
+      val output = Files::createTempDirectory(scratch(), "onion-dump-ast-cli")
+      val src = Files::createTempFile(scratch(), "onion-dump-ast-cli-bad", ".on")
+      Files::writeString(src,
+        """class App {
+public:
+  static def f(): Int = "not an int"
+}
+""", StandardCharsets::UTF_8)
+
+      val captured = captureErr { new CompilerFrontend().run(args(["-d", output.toString, "--dump-ast", src.toString])) }
+      val exitCode = captured.exitCode()
+      val err = captured.text()
+      assertEquals(exitCode, -1)
+      assert(err.contains("[AST]"), err)
+    }
+
+    test("ScriptRunner --dump-ast prints the parsed AST to stderr") {
+      val src = Files::createTempFile(scratch(), "onion-dump-ast-cli-script", ".on")
+      Files::writeString(src, source + """
+def main: void {}
+""", StandardCharsets::UTF_8)
+
+      val captured = captureErr { new ScriptRunner().run(args(["--dump-ast", src.toString])) }
+      val exitCode = captured.exitCode()
+      val err = captured.text()
+      assertEquals(exitCode, 0)
+      assert(err.contains("[AST]"), err)
+    }
+
+    test("ScriptRunner --dump-typed-ast prints the typed AST to stderr") {
+      val src = Files::createTempFile(scratch(), "onion-dump-ast-cli-script", ".on")
+      Files::writeString(src, source + """
+def main: void {}
+""", StandardCharsets::UTF_8)
+
+      val captured = captureErr { new ScriptRunner().run(args(["--dump-typed-ast", src.toString])) }
+      val exitCode = captured.exitCode()
+      val err = captured.text()
+      assertEquals(exitCode, 0)
+      assert(err.contains("[Typed AST]"), err)
+      assert(err.contains("App"), err)
+    }
+  }
+}
+
+new DumpAstCliSpec().run()

@@ -1,0 +1,31 @@
+import {
+  onion.compiler.CompilerConfig
+  onion.compiler.OnionClassLoader
+  regression.CompilerSuite
+}
+
+/** A literal top-level `val` read from a class keeps its value when another file is the entry point (#2811). */
+class TopLevelValConstantSpec extends CompilerSuite {
+  def runMain(files: Map[String, String]): String {
+    val result = compileSources(new CompilerConfig(["."], null, "UTF-8", "", 10), files)
+    assert(!result.hasErrors(), "did not compile: #{result.allErrors()}")
+    val loader = new OnionClassLoader(getClass().getClassLoader(), ["."], result.classes())
+    return loader.loadClass("Main").getMethod("get").invoke(null).toString()
+  }
+
+public:
+  def this {
+    // a top-level val with a literal initializer
+    test("reads its value from a class when the entry point is another file") {
+      val out = runMain([
+        "A.on": """val k = 5
+val s = "hi"
+class K { public: static def get(): String = "" + k + s }
+""",
+        "B.on": "class Main { public: static def get(): String = K::get() }\n"])
+      assertEquals(out, "5hi")
+    }
+  }
+}
+
+new TopLevelValConstantSpec().run()

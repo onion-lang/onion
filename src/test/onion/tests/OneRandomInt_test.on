@@ -1,0 +1,487 @@
+import {
+  java.io.ByteArrayOutputStream
+  java.io.PrintStream
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.LinkedHashMap
+  onion.compiler.pipeline.CompilationResult
+  onion.compiler.toolbox.MessageBundle
+  onion.tools.migrate.MigrateCommand
+  onion.tools.project.OnionProjectFiles
+  regression.ShellSuite
+}
+
+/**
+ * One random Int in a range (#3069): `Rand::nextInt(min, max)`, whose max is exclusive.
+ * `OnionMath::randomInt(min, max)` included max, so the same arguments gave different
+ * ranges. It is removed: a call is E0005 with a hint naming `Rand::nextInt(min, max + 1)`,
+ * and `onion migrate` makes that edit. The hint text comes from the message bundle, so this
+ * holds in both locales.
+ */
+class OneRandomIntSpec extends ShellSuite {
+  def compile(code: String): CompilationResult = compileDetailed(code, "Test.on", 10)
+
+  def migrate(source: String): Migrated {
+    val moved = migrateFiles("onion-migrate-3069", ["old.on": source], "old.on")
+    return new Migrated(moved.code(), moved.after()["old.on"]!!, moved.output())
+  }
+
+  // #3116 block 5: the rule is "rewrite only where the compiler reported the removed
+  // method". A call the compiler resolved keeps its meaning, however the rest of the file fails.
+  def migrateDir(files: Map[String, String]): MigratedDir = migrateFiles("onion-migrate-3069-own", files, "")
+
+  /** Runs `onion migrate` on `target` (the directory when empty) of a fresh directory of `files`. */
+  def migrateFiles(prefix: String, files: Map[String, String], target: String): MigratedDir {
+    val root = Files::createTempDirectory(prefix).toRealPath()
+    try {
+      foreach (name, text) in files { Files::writeString(root.resolve(name), text, StandardCharsets::UTF_8) }
+      val out = new ByteArrayOutputStream()
+      val err = new ByteArrayOutputStream()
+      val code = MigrateCommand::run(root, [root.resolve(target).toString()].toArray(new String[0]),
+        new PrintStream(out, true, "UTF-8"), new PrintStream(err, true, "UTF-8"))
+      val after = new LinkedHashMap[String, String]()
+      foreach name in files.keySet() { after.put(name, Files::readString(root.resolve(name), StandardCharsets::UTF_8)) }
+      return new MigratedDir(code, after, out.toString("UTF-8") + err.toString("UTF-8"))
+    } finally { new OnionProjectFiles().deleteTree(root, root.getParent()) }
+  }
+
+  static def firstLines(source: String): String {
+    val lines = source.split("\n")
+    return lines[0] + "; " + lines[1]
+  }
+
+  val ownOnionMath: String = """class OnionMath {
+public:
+  static def randomInt(a: Int, b: Int): Int = 100
+}
+"""
+
+  val mixedCalls: String = """    IO::println(OnionMath::randomInt(1, 6))
+    IO::println(onion.OnionMath::randomInt(5, 5))
+"""
+
+public:
+  def this {
+    val hint = MessageBundle::apply("suggestion.onionMathRandomInt")
+
+    // OnionMath::randomInt
+    test("is gone from OnionMath") {
+      assert(!onion.OnionMath::class.getMethods().toList.any { it -> it.getName() == "randomInt" })
+    }
+
+    foreach code in ["val n = OnionMath::randomInt(1, 6)", "val n = onion.OnionMath::randomInt(1, 6)", "import { onion.OnionMath; }\nval n = OnionMath::randomInt(0, 9)", "val s = \"\#{OnionMath::randomInt(1, 6)}\""] {
+      test("is E0005 with a hint naming Rand::nextInt: `#{code.replace("\n", "; ")}`") {
+        val errors = compile(code + "\n").allErrors
+        assert(errors.any { it -> it.errorCodeOrNull() == "E0005" }, "expected E0005, got: #{errors.map { it -> it.message }}")
+        assert(errors.any { it -> it.message.contains(hint) }, "expected the randomInt hint, got: #{errors.map { it -> it.message }}")
+      }
+    }
+
+    test("hints nothing for another missing OnionMath method, or a user's own randomInt") {
+      foreach code in ["val n = OnionMath::randomLong(1, 6)", """class Dice {
+public:
+  static def roll(): Int = 1
+}
+val n = Dice::randomInt(1, 6)"""] {
+        val errors = compile(code + "\n").allErrors.map { it -> it.message }
+        assert(!errors.isEmpty())
+        assert(!errors.any { it -> it.contains(hint) }, "unexpected randomInt hint in: #{errors}")
+      }
+    }
+
+    // Rand::nextInt(min, max)
+    test("returns min up to max - 1, never max") {
+      val result = runScript("""class Test {
+public:
+  static def main(args: String[]): Int {
+    val seen = new Boolean[7]
+    for var i: Int = 0; i < 5000; i++ {
+      val n = Rand::nextInt(1, 6)
+      if n < 1 || n > 5 { return -1 }
+      seen[n] = true
+    }
+    return if seen[1] && seen[5] { 1 } else { 0 }
+  }
+}
+""", "None")
+      assertSuccess(1, result)
+    }
+
+    // onion migrate
+    test("rewrites each call to Rand::nextInt with max + 1, and the script runs") {
+      val source = """import { onion.OnionMath; }
+val xs: List[Int] = [1, 2, 3]
+val a = OnionMath::randomInt(1, 6)   // a die
+val b = onion.OnionMath::randomInt(0, xs.size - 1)
+val c = OnionMath::randomInt(a, if a > 3 { 10 } else { 20 })
+val d = OnionMath::randomInt(a, b * 2)
+val s = "rolled #{"#"}{OnionMath::randomInt(1, 6)}"
+println(a >= 1 && a <= 6 && b <= 2 && c >= a && d >= a && s.length() > 7)
+"""
+      val (code, after, output) = migrate(source)
+      assert(code == 0, output)
+      assertEquals(after, """import { onion.OnionMath; }
+val xs: List[Int] = [1, 2, 3]
+val a = Rand::nextInt(1, 7)   // a die
+val b = Rand::nextInt(0, xs.size)
+val c = Rand::nextInt(a, (if a > 3 { 10 } else { 20 }) + 1)
+val d = Rand::nextInt(a, b * 2 + 1)
+val s = "rolled #{"#"}{Rand::nextInt(1, 7)}"
+println(a >= 1 && a <= 6 && b <= 2 && c >= a && d >= a && s.length() > 7)
+""")
+      assert(output.contains("old.on:3:20: OnionMath::randomInt(min, max) -> Rand::nextInt(min, max + 1)"), output)
+      assert(output.contains("old.on:7:30:"), output)
+      assert(compile(after).allErrors.isEmpty, compile(after).allErrors().map { it -> it.message() }.toString())
+    }
+
+    test("leaves a user's own OnionMath.randomInt alone") {
+      val source = """class OnionMath {
+public:
+  static def randomInt(a: Int, b: Int): Int = a + b
+}
+println(OnionMath::randomInt(1, 2))
+"""
+      val (code, after, _) = migrate(source)
+      assertEquals(code, 0)
+      assertEquals(after, source)
+    }
+
+    test("rewrites a call nested in another call's arguments, and the script runs (#3116 block 1)") {
+      val source = """val a = OnionMath::randomInt(1, OnionMath::randomInt(2, 6))
+val b = OnionMath::randomInt(OnionMath::randomInt(0, 2), 9)
+println(a >= 1 && a <= 6 && b >= 0 && b <= 9)
+"""
+      val (code, after, output) = migrate(source)
+      assert(code == 0, output)
+      assertEquals(after, """val a = Rand::nextInt(1, Rand::nextInt(2, 7) + 1)
+val b = Rand::nextInt(Rand::nextInt(0, 3), 10)
+println(a >= 1 && a <= 6 && b >= 0 && b <= 9)
+""")
+      assert(compile(after).allErrors.isEmpty, compile(after).allErrors().map { it -> it.message() }.toString())
+    }
+
+    test("writes onion.Rand where the file's own Rand would capture the call (#3116 block 2)") {
+      val source = """class Rand {
+public:
+  static def nextInt(a: Int, b: Int): Int = 42
+}
+println(OnionMath::randomInt(1, 6) < 7)
+"""
+      val (code, after, output) = migrate(source)
+      assert(code == 0, output)
+      assert(after.contains("println(onion.Rand::nextInt(1, 7) < 7)"), after)
+      assert(compile(after).allErrors.isEmpty, compile(after).allErrors().map { it -> it.message() }.toString())
+    }
+
+    test("writes onion.Rand where another file named alongside declares Rand") {
+      val (code, after, output) = migrateDir(["Rand.on": """class Rand {
+public:
+  static def nextInt(a: Int, b: Int): Int = 42
+}
+""", "Dice.on": """class Dice {
+public:
+  static def roll(): Int = OnionMath::randomInt(1, 6)
+}
+"""])
+      assert(code == 0, output)
+      assert(after["Dice.on"]!!.contains("= onion.Rand::nextInt(1, 7)"), after["Dice.on"]!!)
+    }
+
+    foreach imported in ["onion.OnionMath::*", "onion.OnionMath::randomInt"] {
+      test("rewrites a bare call through `import { #{imported} }`, which also gets the hint (#3116 block 3)") {
+        val source = """import { #{imported} }
+println(randomInt(1, 6) < 7)
+"""
+        val errors = compile(source).allErrors
+        assert(errors.any { it -> it.errorCodeOrNull() == "E0005" }, errors.map { it -> it.message() }.toString())
+        assert(errors.any { it -> it.message.contains(hint) }, errors.map { it -> it.message() }.toString())
+        val (code, after, output) = migrate(source)
+        assert(code == 0, output)
+        assertEquals(after, """import { #{imported} }
+println(Rand::nextInt(1, 7) < 7)
+""")
+        assert(compile(after).allErrors.isEmpty, compile(after).allErrors().map { it -> it.message() }.toString())
+      }
+    }
+
+    test("rewrites a retired `self` inside a call's arguments along with the call") {
+      val source = """class Die {
+  var sides: Int
+public:
+  def this { sides = 6 }
+  def roll(): Int = OnionMath::randomInt(1, self.sides)
+  def size(): Int = self.sides
+}
+println(new Die().roll() <= new Die().size())
+"""
+      val (code, after, output) = migrate(source)
+      assert(code == 0, output)
+      assert(after.contains("def roll(): Int = Rand::nextInt(1, this.sides + 1)"), after)
+      assert(after.contains("def size(): Int = this.sides"), after)
+      assert(compile(after).allErrors.isEmpty, compile(after).allErrors().map { it -> it.message() }.toString())
+    }
+
+    test("rewrites a call through an import alias of OnionMath") {
+      val source = """import { onion.OnionMath as OM; }
+println(OM::randomInt(1, 6) < 7)
+"""
+      val (code, after, output) = migrate(source)
+      assert(code == 0, output)
+      assertEquals(after, """import { onion.OnionMath as OM; }
+println(Rand::nextInt(1, 7) < 7)
+""")
+    }
+
+    test("leaves a bare randomInt the file declares itself, and a method of that name, alone") {
+      val source = """def randomInt(a: Int, b: Int): Int = a
+class Die {
+public:
+  def randomInt(a: Int, b: Int): Int = b
+}
+println(randomInt(1, 6) + new Die().randomInt(1, 6))
+"""
+      val (code, after, output) = migrate(source)
+      assert(code == 0, output)
+      assertEquals(after, source)
+    }
+
+    // #3116 block 4: a bare `randomInt` that is the file's own value must keep meaning that
+    // value; only the qualified call beside it is the removed method.
+    foreach source in ["""val randomInt: (Int, Int) -> Int = (a, b) -> 100
+println(randomInt(1, 6))
+println(OnionMath::randomInt(1, 6) < 7)
+""", """import { onion.OnionMath::* }
+val randomInt: (Int, Int) -> Int = (a, b) -> 100
+println(randomInt(1, 6))
+println(OnionMath::randomInt(1, 6) < 7)
+""", """def pick(randomInt: (Int, Int) -> Int): Int = randomInt(1, 6)
+println(pick((a, b) -> 100))
+println(OnionMath::randomInt(1, 6) < 7)
+""", """import { onion.OnionMath::* }
+def pick(randomInt: (Int, Int) -> Int): Int = randomInt(1, 6)
+println(pick((a, b) -> 100))
+println(OnionMath::randomInt(1, 6) < 7)
+"""] {
+      test("leaves a bare call of the file's own function value alone: `#{firstLines(source)}`") {
+        val (_, after, output) = migrate(source)
+        assert(after.contains("randomInt(1, 6))") || after.contains("Int = randomInt(1, 6)"), "#{after}\n#{output}")
+        assert(!after.contains("OnionMath::randomInt"), "#{after}\n#{output}")
+        assert(after.contains("println(Rand::nextInt(1, 7) < 7)"), "#{after}\n#{output}")
+      }
+    }
+
+    test("does not promise a migrate edit for a bare randomInt with no static import (#3116 block 7)") {
+      val source = """val a = randomInt(1, 6)
+println(a)
+"""
+      val messages = compile(source).allErrors.map { it -> it.message }
+      assert(messages.any { it -> it.contains(MessageBundle::apply("suggestion.onionMathRandomIntByHand")) }, messages.toString())
+      assert(!messages.any { it -> it.contains("onion migrate") }, messages.toString())
+      val after = migrate(source).after()
+      assertEquals(after, source)
+    }
+
+    test("leaves a bare randomInt alone in a file with no static import of OnionMath") {
+      val source = """println(randomInt(1, 6))
+println(OnionMath::randomInt(1, 6) < 7)
+"""
+      val (_, after, output) = migrate(source)
+      assert(after.startsWith("println(randomInt(1, 6))\n"), "#{after}\n#{output}")
+    }
+
+    test("leaves a call to a sibling file's own OnionMath alone beside a removed call (#3116 block 5)") {
+      val main = """class Main {
+public:
+  static def main(args: String[]): void {
+""" + mixedCalls + """  }
+}
+"""
+      val (code, after, output) = migrateDir(["OnionMath.on": ownOnionMath, "Main.on": main])
+      assert(code == 0, output)
+      assert(after["Main.on"]!!.contains("IO::println(OnionMath::randomInt(1, 6))"), "#{after["Main.on"]!!}\n#{output}")
+      assert(after["Main.on"]!!.contains("IO::println(Rand::nextInt(5, 6))"), "#{after["Main.on"]!!}\n#{output}")
+      assertEquals(after["OnionMath.on"]!!, ownOnionMath)
+    }
+
+    test("leaves a call to the file's own OnionMath alone beside a removed call") {
+      val source = ownOnionMath + mixedCalls.replace("    ", "")
+      val (code, after, output) = migrate(source)
+      assert(code == 0, output)
+      assert(after.contains("IO::println(OnionMath::randomInt(1, 6))"), "#{after}\n#{output}")
+      assert(after.contains("IO::println(Rand::nextInt(5, 6))"), "#{after}\n#{output}")
+    }
+
+    test("leaves a bare randomInt inherited from another file alone beside a removed call") {
+      val base = """class Base {
+public:
+  def this {}
+  def randomInt(a: Int, b: Int): Int = 100
+}
+"""
+      val kid = """import { onion.OnionMath::* }
+class Kid extends Base {
+public:
+  def this {}
+  def roll(): Int = randomInt(1, 6)
+  def real(): Int = OnionMath::randomInt(5, 5)
+}
+"""
+      val (code, after, output) = migrateDir(["Base.on": base, "Kid.on": kid])
+      assert(code == 0, output)
+      assert(after["Kid.on"]!!.contains("def roll(): Int = randomInt(1, 6)"), "#{after["Kid.on"]!!}\n#{output}")
+      assert(after["Kid.on"]!!.contains("def real(): Int = Rand::nextInt(5, 6)"), "#{after["Kid.on"]!!}\n#{output}")
+    }
+
+    test("leaves the file's own OnionMath call around a removed call alone, and rewrites the inner one") {
+      val source = ownOnionMath + "println(OnionMath::randomInt(1, onion.OnionMath::randomInt(2, 2)))\n"
+      val (code, after, output) = migrate(source)
+      assert(code == 0, output)
+      assert(after.contains("println(OnionMath::randomInt(1, Rand::nextInt(2, 3)))"), "#{after}\n#{output}")
+    }
+
+    // #3116 block 5: `max + 1` of Int.MAX_VALUE overflows, whatever spells the constant.
+    val constants = ["2147483647", "2_147_483_647", "0x7FFFFFFF", "0x7fff_ffff", "0b1111111111111111111111111111111", "Integer::MAX_VALUE", "JInteger::MAX_VALUE", "java.lang.Integer::MAX_VALUE", "(Integer::MAX_VALUE)", "Integer::MIN_VALUE - 1", "2147483646 + 1",
+      // #3116 block 6: the rule is by form, so every operator the compiler folds counts.
+      "(1 << 31) - 1", "~0 >>> 1", "-1 >>> 1", "Integer::MAX_VALUE as Int", "Integer::MAX_VALUE | 0", "Integer::MAX_VALUE & -1", "Integer::MIN_VALUE ^ -1", "~Integer::MIN_VALUE", "~(Integer::MIN_VALUE * 1)", "0x3FFFFFFF << 1 | 1"]
+    foreach max in constants {
+      test("notes a max of Int.MAX_VALUE spelled `#{max}`, and leaves it as written") {
+        val source = "val n = OnionMath::randomInt(0, #{max})\n"
+        val (_, after, output) = migrate(source)
+        assert(after == source, output)
+        assert(output.contains("old.on:1:20: note:"), output)
+      }
+    }
+
+    test("notes a max of Int.MAX_VALUE through an import alias of Integer") {
+      val source = """import { java.lang.Integer as I; }
+val n = OnionMath::randomInt(0, I::MAX_VALUE)
+"""
+      val (_, after, output) = migrate(source)
+      assert(after == source, output)
+      assert(output.contains("old.on:2:20: note:"), output)
+    }
+
+    // #3116 block 8: the rule lists what is rewritten (a plain decimal literal below
+    // Int.MAX_VALUE, or a max that reads a variable or a call); every other max is noted.
+    foreach max in ["'a' as Int", "2147483647.0 as Int", "1e10 as Int", "Long::MAX_VALUE as Int >>> 1", "JLong::MAX_VALUE as Int >>> 1", "Short::MAX_VALUE", "6L as Int"] {
+      test("notes a constant max it does not evaluate: `#{max}`") {
+        val source = "val n = OnionMath::randomInt(0, #{max})\n"
+        val (_, after, output) = migrate(source)
+        assert(after == source, output)
+        assert(output.contains("old.on:1:20: note:"), output)
+        assert(output.contains("does not evaluate"), output)
+      }
+    }
+
+    test("still rewrites a max that reads a variable, a field or a call, and the script runs") {
+      val source = """val n = 6
+val xs: List[Int] = [1, 2, 3]
+val a = OnionMath::randomInt(0, n)
+val b = OnionMath::randomInt(0, xs.size)
+val c = OnionMath::randomInt(0, Math::abs(n))
+val d = OnionMath::randomInt(0, n as Int)
+println(a <= 6 && b <= 3 && c <= 6 && d <= 6)
+"""
+      val (code, after, output) = migrate(source)
+      assert(code == 0, output)
+      assert(after.contains("val a = Rand::nextInt(0, n + 1)"), "#{after}\n#{output}")
+      assert(after.contains("val b = Rand::nextInt(0, xs.size + 1)"), "#{after}\n#{output}")
+      assert(after.contains("val c = Rand::nextInt(0, Math::abs(n) + 1)"), "#{after}\n#{output}")
+      assert(after.contains("val d = Rand::nextInt(0, (n as Int) + 1)"), "#{after}\n#{output}")
+      assert(compile(after).allErrors.isEmpty, compile(after).allErrors().map { it -> it.message() }.toString())
+    }
+
+    test("rewrites a plain decimal max below Int.MAX_VALUE, and notes every other constant (#3116 block 8)") {
+      foreach (max, expected) in ["6": "Rand::nextInt(0, 7)", "1_000": "Rand::nextInt(0, 1001)", "2147483646": "Rand::nextInt(0, 2147483647)"] {
+          val (code, after, output) = migrate("""val n = OnionMath::randomInt(0, #{max})
+println(n >= 0)
+""")
+          assert(code == 0, output)
+          assert(after.contains(expected), "#{after}\n#{output}")
+        }
+      foreach max in ["1 << 4", "6 - 1", "0x10", "-5", "Integer::MAX_VALUE - 1", "2147450879 - (-32768 as Short)"] {
+        val source = """val n = OnionMath::randomInt(0, #{max})
+println(n >= 0)
+"""
+        val (_, after, output) = migrate(source)
+        assert(after == source, "#{max}\n#{after}\n#{output}")
+        assert(output.contains("old.on:1:20: note:"), "#{max}\n#{output}")
+      }
+    }
+
+    test("notes a bare call in a file that imports randomInt and also names its own (#3116 block 8)") {
+      foreach (source, line) in ["""import { onion.OnionMath::* }
+class Dice {
+public:
+  def randomInt(n: Int): Int = n
+}
+val d = randomInt(1, 6)
+println(d)
+""": 6, """import { onion.OnionMath::* }
+val randomInt = 3
+val d = randomInt(1, 6)
+println(d)
+""": 3] {
+        val (_, after, output) = migrate(source)
+        assert(after == source, output)
+        assert(output.contains("old.on:#{line}:9: note:"), output)
+        assert(output.contains("Rand::nextInt(min, max + 1)"), output)
+      }
+    }
+
+    // #3116 block 9: `Rand::nextInt()` returns any Int, negatives included, so it replaces
+    // `randomInt(min, Int.MAX_VALUE)` only when min is Int.MIN_VALUE. The advice for a max of
+    // Int.MAX_VALUE is `Rand::nextInt(min - 1, max) + 1`, which keeps min..max inclusive.
+    test("never offers bare Rand::nextInt() for a max of Int.MAX_VALUE with another min (#3116 block 9)") {
+      val keys = ["suggestion.onionMathRandomInt", "suggestion.onionMathRandomIntByHand"]
+      foreach locale in [java.util.Locale::ENGLISH, java.util.Locale::JAPANESE] {
+        val bundle = java.util.ResourceBundle::getBundle("errorMessage", locale)
+        foreach key in keys {
+          val text = bundle.getString(key)
+          assert(text.contains("Rand::nextInt(min - 1, max) + 1"), "#{locale} #{key}: #{text}")
+          // Every sentence naming bare `Rand::nextInt()` limits it to a min of Int.MIN_VALUE.
+          foreach sentence in text.split("""(?<=[。;])|(?<=\.)(?=\s|$)""").toList.filter { it -> it.contains("Rand::nextInt()") } {
+            assert(sentence.contains("Int.MIN_VALUE"), "#{locale} #{key}: #{sentence}")
+          }
+        }
+      }
+      foreach max in ["2147483647", "Integer::MAX_VALUE", "1 << 4"] {
+        val output = migrate("val n = OnionMath::randomInt(0, #{max})\n").output()
+        val found = output.split("\n").toList.find { it -> it.contains("old.on:1:20: note:") }
+        assert(found != null, output)
+        val note = found!!
+        assert(!note.contains("Write Rand::nextInt() for any Int"), note)
+        foreach sentence in note.split("""(?<=;)|(?<=\.)(?=\s|$)""").toList.filter { it -> it.contains("Rand::nextInt()") } {
+          assert(sentence.contains("Int.MIN_VALUE"), "#{max}: #{sentence}")
+        }
+        assert(note.contains("Rand::nextInt(min - 1, max) + 1"), "#{max}: #{note}")
+      }
+      val constant = migrate("val n = OnionMath::randomInt(0, 1 << 4)\n").output()
+      assert(constant.contains("Rand::nextInt(min, (max) + 1) by hand"), constant)
+    }
+
+    test("advises a replacement that keeps a min of 0 and a max of Int.MAX_VALUE in range (#3116 block 9)") {
+      val result = runScript("""class Test {
+public:
+  static def main(args: String[]): Int {
+    for var i: Int = 0; i < 10000; i++ {
+      if Rand::nextInt(0 - 1, Integer::MAX_VALUE) + 1 < 0 { return -1 }
+    }
+    for var i: Int = 0; i < 1000; i++ {
+      if Rand::nextInt(2147483646 - 1, Integer::MAX_VALUE) + 1 == 2147483647 { return 1 }
+    }
+    return 0
+  }
+}
+""", "None")
+      assertSuccess(1, result)
+    }
+  }
+}
+
+record Migrated(code: Int, after: String, output: String)
+
+record MigratedDir(code: Int, after: Map[String, String], output: String)
+
+new OneRandomIntSpec().run()

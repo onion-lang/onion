@@ -1,0 +1,38 @@
+module regression
+
+import {
+  java.io.ByteArrayOutputStream
+  java.io.PrintStream
+  java.nio.file.Files
+  java.nio.file.Path
+}
+
+/** Run a command-line entry point in-process and keep its exit code and stderr. */
+class CliSuite extends TempSuite {
+public:
+  def this {}
+
+  def captureErr(body: () -> Int): CliRun {
+    val bytes = new ByteArrayOutputStream()
+    val saved = System::err
+    try (val stream = new PrintStream(bytes, true, "UTF-8")) {
+      System::setErr(stream)
+      val code = body()
+      stream.flush()
+      return new CliRun(code, bytes.toString("UTF-8"))
+    } finally {
+      System::setErr(saved)
+    }
+  }
+
+  def args(words: List[String]): String[] = words.toArray(new String[0])
+
+  /** A new source file in this case's directory. */
+  def sourceFile(prefix: String, contents: String): Path =
+    Files::writeString(Files::createTempFile(scratch(), prefix, ".on"), contents)
+
+  /** A new directory in this case's directory. */
+  def outputDirectory(): Path = Files::createTempDirectory(scratch(), "classes")
+}
+
+record CliRun(exitCode: Int, text: String)

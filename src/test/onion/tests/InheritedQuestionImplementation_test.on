@@ -1,0 +1,30 @@
+import { regression.CompilerSuite }
+
+/** An inherited method that differs from an interface slot only by `?` is another method,
+  * not an implementation: E0037 (RFC #3291; #3198 bridged it). */
+class InheritedQuestionImplementationSpec extends CompilerSuite {
+  // The hint names the method as written and the spelling that implements the contract.
+  def rejects(src: String, written: String, wanted: String): void {
+    val problems = errors(src, "test.on", 10)
+    val codes = presentCodes(problems)
+    val out = joinedMessages(problems, "\n")
+    assert(codes.contains("E0037"), "expected E0037, got #{codes}\n#{out}")
+    assert(out.contains(written) && out.contains(wanted), "expected '#{written}' and '#{wanted}' in the hint, got:\n#{out}")
+  }
+
+public:
+  def this {
+    // an inherited method that differs only by ? does not implement an interface slot (RFC #3291)
+    test("reports E0037 for an inherited n(Int?) beside the interface's n(Int)") {
+      rejects(
+        """interface I { def n(x: Int): String }
+class B { public: def this {} def n(x: Int?): String = "nb " + x }
+class C extends B conforms I { public: def this {} }
+val i: I = new C
+println(i.n(4))
+""", "n(Int?)", "n(Int)")
+    }
+  }
+}
+
+new InheritedQuestionImplementationSpec().run()

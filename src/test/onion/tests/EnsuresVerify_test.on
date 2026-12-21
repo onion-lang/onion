@@ -1,0 +1,84 @@
+import {
+  onion.compiler.CompilerConfig
+  onion.compiler.CompileWarning
+  onion.compiler.ContractMode
+  onion.compiler.pipeline.CompilationResult
+  onion.compiler.WarningLevel
+  regression.ShellSuite
+}
+
+/** Every method's `ensures` is proved against its body (RFC #2557, design 6). */
+class EnsuresVerifySpec extends ShellSuite {
+  /** The W0028 warnings of `src` and what `--verbose` printed. */
+  def check(src: String): EnsuresReport {
+    val config = new CompilerConfig(["."], null, "UTF-8", "", 10).withVerbose(true).withWarningLevel(WarningLevel::On).withContracts(ContractMode::Check)
+    val captured = captureOutput { compileWith(config, src, "E.on") }
+    val warnings = (captured.value() as CompilationResult).diagnostics().warnings()
+    return new EnsuresReport(warnings.filter { it -> it.category().code() == "W0028" }, captured.text())
+  }
+
+  def cls(body: String, ann: String = ""): String = """class M {
+public:
+  #{ann}
+  def f(x: Int): Int
+    requires x >= 0 && x < 100
+    ensures #{body}
+  { return x * 2 }
+}"""
+
+  // Nothing checks the invariant, so a constructor can break it: the proof is not "proved".
+  val counter: String = """class Counter {
+  invariant n >= 0 && n < 10
+protected:
+  var n: Int
+public:
+  def this { n = 2147483647 }
+  def next(): Int ensures result > 0 { return n + 1 }
+}"""
+
+public:
+  def this {
+    test("reports a proved ensures under --verbose") {
+      val (ws, err) = check(cls("result >= x"))
+      assert(ws.isEmpty())
+      assert(err.contains("[ensures] proved: M.f"), err)
+    }
+
+    test("warns W0028 with a counterexample when the body can break the ensures") {
+      val ws = check(cls("result < x")).warnings()
+      assert(ws.size == 1 && ws[0].message().contains("'f'"), ws.toString())
+    }
+
+    test("W0028 leaves no empty example when the body breaks the ensures for every call (#3265)") {
+      val ws = check("""class B {
+public:
+  def this { }
+  def bump2(): Int ensures result <= 3 { return 9 }
+}""").warnings()
+      assert(ws.size == 1, ws.toString())
+      assert(!ws[0].message().contains("when ."), ws[0].message())
+      assert(ws[0].message() == onion.compiler.toolbox.MessageBundle::apply("warning.W0028.everyCall", "bump2"), ws[0].message())
+    }
+
+    test("does not check a @Trusted method") {
+      val (ws, err) = check(cls("result < x", "@Trusted"))
+      assert(ws.isEmpty() && !err.contains("[ensures] proved"), err)
+    }
+
+    // an ensures that needs a class invariant (#2672)
+    test("is not reported as proved") {
+      val (ws, err) = check(counter)
+      assert(!err.contains("[ensures] proved"), err)
+      assert(ws.isEmpty(), ws.toString())
+    }
+
+    test("is still proved when the invariant is not needed") {
+      val err = check(counter.replace("ensures result > 0 { return n + 1 }", "ensures result == 1 { return 1 }")).err()
+      assert(err.contains("[ensures] proved: Counter.next"), err)
+    }
+  }
+}
+
+record EnsuresReport(warnings: List[CompileWarning], err: String)
+
+new EnsuresVerifySpec().run()

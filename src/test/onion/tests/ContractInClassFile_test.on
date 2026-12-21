@@ -1,0 +1,64 @@
+import {
+  onion.compiler.CompilerConfig
+  onion.compiler.ContractMode
+  org.objectweb.asm.ClassReader
+  org.objectweb.asm.tree.ClassNode
+  regression.CompilerSuite
+}
+
+/** A contract is written into the class file, so a module built later can read it (RFC #2557). */
+class ContractInClassFileSpec extends CompilerSuite {
+  /** The class file of `name` in the compiled `src`. */
+  def compile(src: String, name: String): Byte[] {
+    val config = new CompilerConfig(["."], null, "UTF-8", "", 10).withContracts(ContractMode::Check)
+    val result = compileWith(config, src, "M.on")
+    assert(!result.hasErrors(), "did not compile: #{joinedMessages(result.allErrors(), "\n")}")
+    foreach c in result.classes() { if c.className() == name { return c.content() } }
+    throw new AssertionError("no class #{name}")
+  }
+
+  /** The clauses of the `@Contract` on `method`, or null if it has none. */
+  def contractOf(bytes: Byte[], method: String): Map[String, Object]? {
+    val node = new ClassNode()
+    new ClassReader(bytes).accept(node, 0)
+    foreach m in node.methods {
+      if m.name == method && m.invisibleAnnotations != null {
+        foreach a in m.invisibleAnnotations {
+          if a.desc == "Lonion/Contract;" {
+            val clauses: Map[String, Object] = [:]
+            for var i: Int = 0; i < a.values.size; i += 2 { clauses[a.values[i] as String] = a.values[i + 1] }
+            return clauses
+          }
+        }
+      }
+    }
+    return null
+  }
+
+  val source: String = """class Account {
+public:
+  def withdraw(x: Int): Int
+    requires x > 0 && x <= 1000
+    ensures result >= 0
+  { return x }
+  def plain(x: Int): Int { return x }
+}"""
+
+public:
+  def this {
+    test("writes requires and ensures as text on the method") {
+      val bytes = compile(source, "Account")
+      val c = contractOf(bytes, "withdraw")
+      if c == null { throw new AssertionError("no @Contract on withdraw") }
+      assert(c["requires"] == ["(x > 0) && (x <= 1000)"], c.toString())
+      assert(c["ensures"] == ["result >= 0"], c.toString())
+    }
+
+    test("writes nothing on a method with no contract") {
+      val bytes = compile(source, "Account")
+      assert(contractOf(bytes, "plain") == null)
+    }
+  }
+}
+
+new ContractInClassFileSpec().run()

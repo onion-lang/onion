@@ -1,0 +1,116 @@
+import {
+  onion.compiler.CompilerConfig
+  regression.CompilerSuite
+}
+
+/**
+ * Regression tests for issue #257: a `val` whose initializer is a type error
+ * must still register its binding at the declared type, so later references
+ * resolve instead of cascading a spurious E0002 ("local variable not found")
+ * through the rest of the block.
+ */
+class TypeMismatchNoCascadeSpec extends CompilerSuite {
+  def newConfig: CompilerConfig = new CompilerConfig(["."], null, "UTF-8", "", 100)
+
+  def errorsOf(code: String): List[String] = {
+    val result = compileDetailed(code, "Test.on", 100)
+    result.allErrors.map { it -> it.message }
+  }
+
+public:
+  def this {
+    // type-mismatched val binding (issue #257)
+    test("does not cascade E0002 to downstream references") {
+      val errors = errorsOf(
+        """
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val x: Int = "wrong"
+    val y: Int = x + 1
+    val z: Int = y + 2
+    IO::println(z)
+    return 0
+  }
+}
+        """
+      )
+      // Exactly one error: the real type mismatch on `val x`. No spurious
+      // "variable not found" (E0002) for x, y, or z.
+      assert(errors.size == 1, "expected exactly one error, got #{errors.size}: #{errors}")
+      assert(!errors.any { e -> e.contains("見つかりません") || e.contains("not found") }, "expected no 'variable not found' cascade, got: #{errors}")
+    }
+
+    test("still reports a genuinely undefined variable") {
+      val errors = errorsOf(
+        """
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val y: Int = undefinedVar + 1
+    IO::println(y)
+    return 0
+  }
+}
+        """
+      )
+      assert(errors.any { it -> it.contains("undefinedVar") }, "expected an undefined-variable error, got: #{errors}")
+    }
+
+    test("does not cascade E0002 when the declared type is unknown (#290)") {
+      val errors = errorsOf(
+        """
+class Test {
+public:
+  static def compute(): Int = 42
+  static def main(args: String[]): Int {
+    val x: Bogus = compute()
+    IO::println(x)
+    val y: Int = x + 1
+    return 0
+  }
+}
+        """
+      )
+      // Exactly one error: the unknown type `Bogus`. No spurious "variable not
+      // found" (E0002) for x on the three later references.
+      assert(errors.size == 1, "expected exactly one error (unknown type), got #{errors.size}: #{errors}")
+    }
+
+    test("still reports a duplicate declaration after a failed initializer") {
+      val errors = errorsOf(
+        """
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val x: Int = "wrong"
+    val x: Int = 5
+    IO::println(x)
+    return 0
+  }
+}
+        """
+      )
+      assert(errors.any { e -> e.contains("重複") || e.contains("uplicat") }, "expected a duplicate-declaration error, got: #{errors}")
+    }
+
+    test("leaves a correct program unaffected") {
+      val errors = errorsOf(
+        """
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val x: Int = 5
+    val y: Int = x + 1
+    val z: Int = y + 2
+    return z
+  }
+}
+        """
+      )
+      assert(errors.isEmpty, "expected no errors, got: #{errors}")
+    }
+  }
+}
+
+new TypeMismatchNoCascadeSpec().run()

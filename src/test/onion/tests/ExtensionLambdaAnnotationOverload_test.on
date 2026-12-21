@@ -1,0 +1,48 @@
+import {
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/** Writing a lambda's parameter type must not change which extension overload runs (#2463,
+ *  panel block on #2489): the typed fast path must not pick `w(Object)` when the lambda,
+ *  re-typed against the function overload, fits it. */
+class ExtensionLambdaAnnotationOverloadSpec extends ShellSuite {
+  def picks(fnParam: String, call: String): ShellOutcome = {
+    val src = """extension String {
+  def w(o: Object): String = "obj"
+  def w(f: """ + fnParam + """): String = "fn:" + f("x")
+}
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val r: String = """ + call + """
+    if r == "fn:x!" { return 1 }
+    if r == "obj" { return 2 }
+    return 0
+  }
+}
+"""
+    runScript(src, "ExtLambdaAnnot.on")
+  }
+
+public:
+  def this {
+    // an annotated and an unannotated lambda passed to w(Object) / w(function)
+    test("both pick the function overload when it returns Object") {
+      assertSuccess(1, picks("(String) -> Object", "\"a\".w((s: String) -> s + \"!\")"))
+      assertSuccess(1, picks("(String) -> Object", "\"a\".w(s -> s + \"!\")"))
+    }
+
+    test("both pick the function overload when it returns CharSequence") {
+      assertSuccess(1, picks("(String) -> CharSequence", "\"a\".w((s: String) -> s + \"!\")"))
+      assertSuccess(1, picks("(String) -> CharSequence", "\"a\".w(s -> s + \"!\")"))
+    }
+
+    test("both pick the function overload when its type matches the lambda exactly") {
+      assertSuccess(1, picks("(String) -> String", "\"a\".w((s: String) -> s + \"!\")"))
+      assertSuccess(1, picks("(String) -> String", "\"a\".w(s -> s + \"!\")"))
+    }
+  }
+}
+
+new ExtensionLambdaAnnotationOverloadSpec().run()

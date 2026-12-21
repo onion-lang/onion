@@ -1,0 +1,87 @@
+import {
+  onion.compiler.AST
+  regression.ShellSuite
+}
+
+/**
+ * A nullable operand in post-increment/post-decrement (`n++`/`n--` where
+ * `n: Int?`, with no safe-navigation syntax involved) reported the generic
+ * "operator X is not applicable for type ..." (E0001) instead of the
+ * null-safety error (E0070) that every sibling operator form already
+ * reports on a nullable operand: the unary operators `-n`/`+n`/`~n`/`!b`
+ * (`NullableUnaryOperandSpec`, via `reportNullableUnaryOperandIfPresent`),
+ * the binary operators `n - 1` etc. (`reportNullableOperandIfPresent`), and
+ * post-increment/decrement *through safe navigation* specifically
+ * (`obj?.field++`, `SafeNavigationPostUpdateSpec`, which reports E0028
+ * instead since `?.`/`?[` have no sensible meaning as an update target).
+ *
+ * `OperatorTyping.typePostUpdate` special-cased the *syntax* of the operand
+ * (`AST.SafeMemberSelection`/`AST.SafeIndexing`) for the E0028 case, but for
+ * every other operand syntax (a plain nullable local/field) whose *type* is
+ * `NullableType`, it fell straight into the generic
+ * `operand.isBasicType`/`hasNumericType` check and reported E0001, never
+ * consulting `reportNullableUnaryOperandIfPresent` the way every other
+ * operator already does.
+ */
+class NullablePostUpdateOperandSpec extends ShellSuite {
+  def errorCodes(src: String): List[String] = {
+    presentCodes(errors(src, "test.on", 10))
+  }
+
+  def program(decl: String, expr: String): String = """
+class Test {
+public:
+  static def main(args: String[]): Int {
+    #{decl}
+    #{expr}
+    return 0
+  }
+}
+"""
+
+public:
+  def this {
+    val forms = ["n++", "n--"]
+
+    foreach expr in forms {
+      test("reports E0070, not the generic E0001 fallback, for a nullable operand in `#{expr}`") {
+        val codes = errorCodes(program("var n: Int? = null", expr))
+        assert(codes.contains("E0070"), "expected E0070 in #{codes} for `#{expr}`")
+        assert(!codes.contains("E0001"), "must not fall back to the generic E0001 message for `#{expr}`: #{codes}")
+      }
+    }
+
+    test("rejects a nullable post-update operand at runtime-failure granularity via Shell.Failure(-1)") {
+      assertFailure(-1, runScript(program("var n: Int? = null", "n++"), "None"))
+    }
+
+    test("still reports the generic E0001 for a genuinely incompatible, non-nullable post-update operand") {
+      val codes = errorCodes(program("var s: String = \"x\"", "s++"))
+      assert(codes.contains("E0001"), "expected E0001 for a non-nullable incompatible operand: #{codes}")
+      assert(!codes.contains("E0070"), "must not claim nullability for a non-nullable operand: #{codes}")
+    }
+
+    test("still reports E0028, not E0070, for post-increment through safe navigation") {
+      val src = """
+class Box {
+public:
+  var count: Int
+  def this { count = 0 }
+}
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val b: Box? = null
+    b?.count++
+    return 0
+  }
+}
+"""
+      val codes = errorCodes(src)
+      assert(codes.contains("E0028"), "expected E0028 in #{codes}")
+      assert(!codes.contains("E0070"), "safe-navigation post-update should keep its own E0028 diagnostic, not E0070: #{codes}")
+    }
+  }
+}
+
+new NullablePostUpdateOperandSpec().run()

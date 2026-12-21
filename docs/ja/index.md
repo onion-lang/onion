@@ -1,6 +1,6 @@
 # Onion プログラミング言語
 
-![Build Status](https://github.com/onion-lang/onion/actions/workflows/scala.yml/badge.svg?branch=main)
+![Build Status](https://github.com/onion-lang/onion/actions/workflows/build.yml/badge.svg?branch=main)
 
 **Onion** は、外部の雑なデータを検査済みで可逆な道具に変えるための静的型付き言語です。JVM 上で動き、Java を直接呼べます。
 

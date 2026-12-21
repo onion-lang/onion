@@ -1,0 +1,70 @@
+import {
+  regression.CompilerSuite
+}
+
+/** Issue #2777: a duplicate `instance` in two files of one package is E0097, as across modules. */
+class DuplicateInstanceSamePackageSpec extends CompilerSuite {
+  def printed(sources: Map[String, String]): String =
+    errorsIn(sources).map { it -> it.toString() }.join("\n")
+
+  val s1: String = "trait Show[T] { def show(x: T): String }\ninstance Show[Int] { def show(x: Int): String = \"a\" + x }"
+
+  val s2: String = """instance Show[Int] { def show(x: Int): String = "b" + x }"""
+
+public:
+  def this {
+    test("two default-package files declaring the same instance report E0097, not E0008") {
+      val out = printed(["s1.on": s1, "s2.on": s2])
+      assert(out.contains("E0097"), out)
+      assert(!out.contains("E0008"), out)
+      assert(!out.contains("$$"), out)
+    }
+
+    test("a genuinely duplicated class is still E0008") {
+      val out = printed(["a.on": "class A {}", "b.on": "class A {}"])
+      assert(out.contains("E0008"), out)
+    }
+
+    test("distinct instances in two files still compile") {
+      assertEquals(printed(["s1.on": s1, "s3.on": "instance Show[String] { def show(x: String): String = x }"]), "")
+    }
+
+    test("a generic type argument is printed as written, not mangled (E0097)") {
+      val t = """import { java.util.* }
+trait Show[T] { def show(x: T): String }
+"""
+      val body = """instance Show[List[String]] { def show(x: List[String]): String = "x" }"""
+      val out = printed(["t1.on": (t + body), "t2.on": ("import { java.util.* }\n" + body)])
+      assert(out.contains("E0097"), out)
+      assert(out.contains("Show[List[String]]"), out)
+      assert(!out.contains("$$"), out)
+    }
+
+    test("a two-parameter trait instance is printed as written (E0097)") {
+      val t = "trait Conv[A, B] { def conv(a: A): B }\n"
+      val body = """instance Conv[Int, String] { def conv(a: Int): String = "" + a }"""
+      val out = printed(["c1.on": (t + body), "c2.on": body])
+      assert(out.contains("E0097"), out)
+      assert(out.contains("Conv[int,String]"), out)
+      assert(!out.contains("$"), out)
+    }
+
+    test("two classes whose names contain `$$` are E0008, not an instance") {
+      val out = printed(["a.on": "class `Foo$$Bar` {}", "b.on": "class `Foo$$Bar` {}"])
+      assert(out.contains("E0008"), out)
+      assert(!out.contains("E0097"), out)
+    }
+
+    test("a class named like an instance's lowered name is E0008 in either order") {
+      val cls = "class `Show$$Integer` {}"
+      val inst = s1
+      foreach order in [["a.on": cls, "b.on": inst], ["a.on": inst, "b.on": cls]] {
+        val out = printed(order)
+        assert(out.contains("E0008"), out)
+        assert(!out.contains("E0097"), out)
+      }
+    }
+  }
+}
+
+new DuplicateInstanceSamePackageSpec().run()

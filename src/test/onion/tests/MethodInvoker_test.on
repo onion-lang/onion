@@ -1,0 +1,25 @@
+import {
+  onion.compiler.toolbox.InvocationException
+  onion.compiler.toolbox.MethodInvoker
+  regression.CompilerSuite
+}
+
+class MethodInvokerSpec extends CompilerSuite {
+public:
+  def this {
+    test("invokes instance and static methods with the runtime argument types") {
+      assertEquals(MethodInvoker::call("on", "concat", ["ion"].toArray()), "onion")
+      assert(MethodInvoker::callStatic(String::class, "valueOf", [new Object()].toArray()) is String)
+    }
+
+    test("retains the cause of a lookup or invocation failure") {
+      val missing = intercept(InvocationException::class) { MethodInvoker::call("onion", "missing", new Object[0]) }
+      assert((missing.getCause() is NoSuchMethodException))
+      val thrown = intercept(InvocationException::class) { MethodInvoker::callStatic(JInteger::class, "valueOf", ["onion"].toArray()) }
+      assert((thrown.getCause() is java.lang.reflect.InvocationTargetException))
+      assert((thrown.getCause()!!.getCause() is NumberFormatException))
+    }
+  }
+}
+
+new MethodInvokerSpec().run()

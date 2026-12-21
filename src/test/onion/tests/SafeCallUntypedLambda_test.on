@@ -1,0 +1,119 @@
+import {
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/** `x?.m { y -> .. }` takes the lambda's parameter types from `m`, as `x.m { y -> .. }` does (#3007). */
+class SafeCallUntypedLambdaSpec extends ShellSuite {
+  val box: String = """
+class Box {
+public:
+  def this {}
+  def lam(f: (Int) -> Int): Int = f(5)
+  def twice(n: Int, f: (Int) -> Int): Int = f(f(n))
+}
+"""
+
+  def errorCodes(src: String): List[String] = {
+    presentCodes(errors(src, "test.on", 10))
+  }
+
+  def program(body: String): String = box +
+  """
+class Main {
+public:
+  static def main(args: String[]): String {
+#{body}
+  }
+}
+"""
+
+  def run(body: String): ShellOutcome = runScript(program(body), "None")
+
+public:
+  def this {
+    // A safe call with an untyped lambda argument (#3007)
+    test("infers the lambda's parameter from a stdlib extension: xs?.map { x -> x * 2 }") {
+      assertSuccess("[2, 4, 6]", run(
+        "    val xs: List[Int]? = [1, 2, 3]\n    return \"\" + xs?.map { x -> x * 2 }"))
+    }
+
+    test("short-circuits to null on a null receiver, without running the lambda") {
+      assertSuccess("null", run(
+        "    val xs: List[Int]? = null\n    return \"\" + xs?.map { x -> x * 2 }"))
+    }
+
+    test("infers the parameter from a user method, as a trailing lambda and as an argument") {
+      assertSuccess("6,15,100", run(
+        "    val a: Box? = new Box()\n    return \"\" + a?.lam { x -> x + 1 } + \",\" + a?.lam((x) -> x * 3) + \",\" + a?.twice(1) { x -> x * 10 }"))
+    }
+
+    test("is null for a null receiver of a user method") {
+      assertSuccess("null", run(
+        "    val a: Box? = null\n    return \"\" + a?.lam { x -> x + 1 }"))
+    }
+
+    test("has a nullable result type, so it cannot initialise a non-null Int") {
+      val codes = errorCodes(program(
+        """    val a: Box? = new Box()
+    val n: Int = a?.lam { x -> x + 1 }
+    return "" + n"""))
+      assert(!codes.isEmpty())
+      assert(!codes.contains("E0052"))
+    }
+
+    test("works with ?: as the fallback") {
+      assertSuccess("-1", run(
+        """    val a: Box? = null
+    val n: Int = a?.lam { x -> x + 1 } ?: -1
+    return "" + n"""))
+    }
+
+    test("evaluates the receiver once") {
+      val result = runScript("""
+class Box {
+public:
+  def this {}
+  def lam(f: (Int) -> Int): Int = f(5)
+}
+
+class Main {
+  static var made: Int = 0
+public:
+  static def make(): Box? {
+    made = made + 1
+    return new Box()
+  }
+  static def main(args: String[]): String {
+    val r = make()?.lam { x -> x + 1 }
+    return "" + r + " made=" + made
+  }
+}
+""", "None")
+      assertSuccess("6 made=1", result)
+    }
+
+    test("still reports E0013 for a private method another class calls through ?.") {
+      val codes = errorCodes(
+        """
+class Box {
+  def hidden(f: (Int) -> Int): Int = f(5)
+public:
+  def this {}
+}
+
+class Main {
+public:
+  static def main(args: String[]): String {
+    val a: Box? = new Box()
+    return "" + a?.hidden { x -> x + 1 }
+  }
+}
+"""
+      )
+      assertEquals(codes, ["E0013"])
+    }
+  }
+}
+
+new SafeCallUntypedLambdaSpec().run()

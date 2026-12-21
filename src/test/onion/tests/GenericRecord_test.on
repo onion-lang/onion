@@ -1,0 +1,122 @@
+import {
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/**
+ * Generic records: record Pair[A, B](first: A, second: B) — components
+ * type through the applied record, and copy/destructuring keep working.
+ */
+class GenericRecordSpec extends ShellSuite {
+  def run(body: String, file: String): ShellOutcome = runScript("""
+record P[A, B](x: A, y: B)
+class Test {
+public:
+  static def main(args: String[]): String {
+#{body}
+  }
+}
+""", file)
+
+public:
+  def this {
+    // Generic records
+    test("constructs and reads components with substituted types") {
+      val result = runScript("""
+record Pair[A, B](first: A, second: B)
+class Test {
+public:
+  static def main(args: String[]): String {
+    val p = new Pair[String, Integer]("gen", 9)
+    val s: String = p.first()
+    return s + ":" + p.second()
+  }
+}
+""", "GenericRecordBasic.on")
+      assertSuccess("gen:9", result)
+    }
+
+    test("destructures with substituted component types") {
+      val result = runScript("""
+record Pair[A, B](first: A, second: B)
+class Test {
+public:
+  static def main(args: String[]): String {
+    val (s, n) = new Pair[String, Integer]("d", 7)
+    return "" + s + n
+  }
+}
+""", "GenericRecordDestructure.on")
+      assertSuccess("d7", result)
+    }
+
+    test("supports named-argument partial copy with primitive boxing") {
+      val result = runScript("""
+record Pair[A, B](first: A, second: B)
+class Test {
+public:
+  static def main(args: String[]): String {
+    val p = new Pair[String, Integer]("keep", 9)
+    val q = p.copy(second = 42)
+    return q.first() + ":" + q.second()
+  }
+}
+""", "GenericRecordCopy.on")
+      assertSuccess("keep:42", result)
+    }
+
+    // #3101: the copy is the record at the receiver's type arguments, not the raw record.
+
+    // copy keeps the type arguments (#3101)
+    test("types a component read from a partial copy") {
+      assertSuccess("s", run(
+        """    val q = new P[String, Int]("s", 1).copy(y = 42)
+    val s: String = q.x()
+    return s""", "GenericCopyPartial.on"))
+    }
+
+    test("types a component read from a full copy") {
+      assertSuccess("s2", run(
+        """    val q = new P[String, Int]("s", 1).copy(y = 2).copy()
+    val s: String = q.x()
+    return s + q.y()""", "GenericCopyFull.on"))
+    }
+
+    test("does arithmetic on a primitive component of a copy") {
+      assertSuccess("43", run(
+        "    val n: Int = new P[String, Int](\"s\", 1).copy(x = \"u\").y() + 42\n    return \"\" + n", "GenericCopyArith.on"))
+    }
+
+    test("assigns a copy to the applied record type") {
+      assertSuccess("t", run(
+        """    val p: P[String, Int] = new P[String, Int]("s", 1)
+    val q: P[String, Int] = p.copy(x = "t")
+    return q.x()""", "GenericCopyAssign.on"))
+    }
+
+    test("still rejects a copy read at the wrong type") {
+      val result = run(
+        """    val q = new P[String, Int]("s", 1).copy(y = 42)
+    val n: Int = q.x()
+    return "" + n""", "GenericCopyWrong.on")
+      assertFailure(-1, result)
+    }
+
+    test("accepts nullable type arguments") {
+      val result = runScript("""
+record Pair[A, B](first: A, second: B)
+class Test {
+public:
+  static def main(args: String[]): String {
+    val none: String? = null
+    val p = new Pair[String?, String](none, "ok")
+    return "" + p.first() + "-" + p.second()
+  }
+}
+""", "GenericRecordNullable.on")
+      assertSuccess("null-ok", result)
+    }
+  }
+}
+
+new GenericRecordSpec().run()

@@ -1,0 +1,225 @@
+import { regression.ShellSuite }
+
+/**
+ * `Outcome` is the one failure channel for the boundary. Onion currently reports the same
+ * conceptual failure — "this external data did not match" — five different ways: `null`
+ * on a regex no-match, a second indistinguishable `null` on a conversion failure, a
+ * silently dropped line in `parseAll`, a `null` from `fromJson` that discards the parser's
+ * position, and `System.exit(1)` from `Cli`.
+ *
+ * The reason this is not `Result[T, List[Defect]]` is `zip`: `Result` is monadic and
+ * short-circuits, so the first bad field hides the rest. A record with three malformed
+ * fields must report three defects in one pass, which is a different composition law.
+ */
+class OutcomeSpec extends ShellSuite {
+  val imports: String = "import { onion.Outcome; onion.Defect; onion.Origin; }"
+
+public:
+  def this {
+    // Defect
+    test("carries where, what was expected and what was found") {
+      val r = runScript("""#{imports}
+class Test {
+public:
+  static def main(args: String[]): String {
+    val d = new Defect(Origin::at("a.log", 3, 5), "status", "Int", "abc")
+    return d.path() + "|" + d.expected() + "|" + d.actual() + "|" + d.origin().describe()
+  }
+}
+""", "None")
+      assertSuccess("status|Int|abc|a.log:3:5", r)
+    }
+
+    test("can have no origin, for a failure with no position to point at") {
+      val r = runScript("""#{imports}
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Defect::of("name", "String", "absent").describe()
+  }
+}
+""", "None")
+      assertSuccess("name: expected String, found absent", r)
+    }
+
+    test("puts the position first when it has one, like a compiler does") {
+      val r = runScript("""#{imports}
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Defect::at(Origin::atLine("d.json", 4), "port", "Int", "\"http\"").describe()
+  }
+}
+""", "None")
+      assertSuccess("d.json:4: port: expected Int, found \"http\"", r)
+    }
+
+    // Outcome
+    test("holds a value") {
+      val r = runScript("""#{imports}
+class Test {
+public:
+  static def main(args: String[]): Int {
+    return (Outcome::ok(41) as Outcome[JInteger]).getOrElse(0) + 1
+  }
+}
+""", "None")
+      assertSuccess(42, r)
+    }
+
+    test("falls back when bad") {
+      val r = runScript("""#{imports}
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val o: Outcome[JInteger] = Outcome::bad(Defect::of("x", "Int", "nope"))
+    return o.getOrElse(7)
+  }
+}
+""", "None")
+      assertSuccess(7, r)
+    }
+
+    test("maps over a value and leaves defects alone") {
+      val r = runScript("""#{imports}
+class Test {
+public:
+  static def main(args: String[]): String {
+    val good: Outcome[JInteger] = Outcome::ok(2)
+    val bad: Outcome[JInteger] = Outcome::bad(Defect::of("x", "Int", "nope"))
+    val a = good.map { v -> v + 1 }
+    val b = bad.map { v -> v + 1 }
+    return "" + a.getOrElse(0) + "/" + b.defects().size + "/" + b.isBad()
+  }
+}
+""", "None")
+      assertSuccess("3/1/true", r)
+    }
+
+    test("rejects an empty defects list, instead of silently reporting a reasonless failure") {
+      val r = runScript("""#{imports}
+class Test {
+public:
+  static def main(args: String[]): String {
+    val empty: List[Defect] = []
+    try {
+      Outcome::bad(empty)
+      return "no failure surfaced"
+    } catch e: Exception {
+      return e.getMessage()
+    }
+  }
+}
+""", "None")
+      assertSuccess("Outcome.Bad: defects must not be empty (use Outcome.ok(...) for success)", r)
+    }
+
+    // zip accumulates — the reason this type exists
+    test("combines two values") {
+      val r = runScript("""#{imports}
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val a: Outcome[JInteger] = Outcome::ok(20)
+    val b: Outcome[JInteger] = Outcome::ok(22)
+    return a.zip(b) { x, y -> x + y }.getOrElse(0)
+  }
+}
+""", "None")
+      assertSuccess(42, r)
+    }
+
+    test("reports BOTH failures, not just the first") {
+      val r = runScript("""#{imports}
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val a: Outcome[JInteger] = Outcome::bad(Defect::of("x", "Int", "p"))
+    val b: Outcome[JInteger] = Outcome::bad(Defect::of("y", "Int", "q"))
+    return a.zip(b) { p, q -> p + q }.defects().size
+  }
+}
+""", "None")
+      assertSuccess(2, r)
+    }
+
+    test("keeps defect order left to right, so a report reads like the input") {
+      val r = runScript("""#{imports}
+class Test {
+public:
+  static def main(args: String[]): String {
+    val a: Outcome[JInteger] = Outcome::bad(Defect::of("first", "Int", "p"))
+    val b: Outcome[JInteger] = Outcome::bad(Defect::of("second", "Int", "q"))
+    val ds = a.zip(b) { p, q -> p + q }.defects()
+    return (ds[0] as Defect).path() + "," + (ds[1] as Defect).path()
+  }
+}
+""", "None")
+      assertSuccess("first,second", r)
+    }
+
+    // bind short-circuits — which is why zip is separate
+    test("stops at the first failure") {
+      // bind must short-circuit: the second computation may depend on the first's value,
+      // so there is nothing to run it against. That is exactly why accumulation needs
+      // its own operation instead of being folded into flatMap.
+      val r = runScript("""#{imports}
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val a: Outcome[JInteger] = Outcome::bad(Defect::of("x", "Int", "p"))
+    return a.flatMap { v -> Outcome::bad(Defect::of("y", "Int", "q")) }.defects().size
+  }
+}
+""", "None")
+      assertSuccess(1, r)
+    }
+
+    test("works with do notation") {
+      val r = runScript("""#{imports}
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val o = do[Outcome] { x <- Outcome::ok(40); y <- Outcome::ok(2); yield x + y }
+    return (o as Outcome[JInteger]).getOrElse(0)
+  }
+}
+""", "None")
+      assertSuccess(42, r)
+    }
+
+    // collecting many outcomes
+    test("keeps the good values and the defects separately") {
+      // This is what a per-line parse needs: 995 rows AND 5 defects, not one or the other.
+      val r = runScript("""#{imports}
+class Test {
+public:
+  static def main(args: String[]): String {
+    val os: List[Outcome[JInteger]] =
+      [Outcome::ok(1), Outcome::bad(Defect::of("a", "Int", "x")), Outcome::ok(3)]
+    return "" + Outcome::values(os).size + "/" + Outcome::defects(os).size
+  }
+}
+""", "None")
+      assertSuccess("2/1", r)
+    }
+
+    test("all() is all-or-nothing and accumulates every defect") {
+      val r = runScript("""#{imports}
+class Test {
+public:
+  static def main(args: String[]): String {
+    val good: List[Outcome[JInteger]] = [Outcome::ok(1), Outcome::ok(2)]
+    val mixed: List[Outcome[JInteger]] =
+      [Outcome::ok(1), Outcome::bad(Defect::of("a", "Int", "x")),
+       Outcome::bad(Defect::of("b", "Int", "y"))]
+    return "" + Outcome::all(good).isOk() + "/" + Outcome::all(mixed).defects().size
+  }
+}
+""", "None")
+      assertSuccess("true/2", r)
+    }
+  }
+}
+
+new OutcomeSpec().run()

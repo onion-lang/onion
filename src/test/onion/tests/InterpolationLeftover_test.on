@@ -1,0 +1,30 @@
+import {
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
+
+/** Input left over after the term inside `#{...}` is a syntax error (#3207). */
+class InterpolationLeftoverSpec extends ShellSuite {
+  def run(body: String): ShellOutcome = runScript("""def main(args: String[]): Int {
+  #{body}
+  return 0
+}""", "None")
+
+public:
+  def this {
+    // leftover input inside #{...}
+    test("rejects a second expression") {
+      assertFailure(-1, run("""IO::println("A#{"#"}{ 1 2 }")"""))
+    }
+
+    test("rejects a semicolon") {
+      assertFailure(-1, run("""IO::println("D#{"#"}{ 1; 2 }")"""))
+    }
+
+    test("still accepts a plain expression") {
+      assertSuccess(0, run("""IO::println("A#{"#"}{ 1 + 2 }")"""))
+    }
+  }
+}
+
+new InterpolationLeftoverSpec().run()

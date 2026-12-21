@@ -1,0 +1,46 @@
+import {
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  onion.tools.readiness.docs.CompileExample
+  onion.tools.readiness.docs.ExtractionResult
+  onion.tools.readiness.docs.FragmentExample
+  onion.tools.readiness.docs.MarkdownExampleExtractor
+  onion.tools.readiness.docs.OutputChannel
+  onion.tools.readiness.docs.RejectExample
+  onion.tools.readiness.docs.RunExample
+  regression.CorpusSuite
+}
+
+class DocumentationExampleFixturesSpec extends CorpusSuite {
+  def extract(name: String): ExtractionResult {
+    val path = repo("src/test/resources/documentation-examples/" + name)
+    assert(Files::isRegularFile(path), "missing fixture: #{name}")
+    return MarkdownExampleExtractor::extract(path, Files::readString(path, StandardCharsets::UTF_8))
+  }
+
+public:
+  def this {
+    // documentation example fixtures
+    test("extracts a complete valid manifest") {
+      val result = extract("extraction-valid.md")
+
+      assert(result.issues().isEmpty())
+      assertEquals(result.examples().size, 4)
+      assertEquals(result.examples().map { it -> it.kind() }, [new CompileExample(), new RunExample(), new RejectExample("E0002"), new FragmentExample(
+          "uses a value introduced by surrounding prose"
+        )])
+      assertEquals(result.examples()[1].outputs().map { it -> it.channel() }, [OutputChannel::STDOUT, OutputChannel::STDERR])
+    }
+
+    test("returns every invalid-fixture classification issue") {
+      val result = extract("extraction-invalid.md")
+
+      assertEquals(result.examples().map { it -> it.kind() }, [new RunExample()])
+      assert(result.issues().exists { it -> it.message().contains("unclassified") })
+      assert(result.issues().exists { it -> it.message().contains("missing stdout") })
+      assert(result.issues().exists { it -> it.message().contains("malformed") })
+    }
+  }
+}
+
+new DocumentationExampleFixturesSpec().run()

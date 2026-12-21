@@ -1,0 +1,64 @@
+import {
+  java.util.IdentityHashMap
+  java.util.Set as JSet
+  onion.compiler.AST
+  onion.compiler.AssignedVariableScanner
+  onion.compiler.CapturedVariableScanner
+  onion.compiler.Location
+  onion.compiler.typing.MentionedNames
+  regression.CompilerSuite
+}
+
+class VariableScansSpec extends CompilerSuite {
+  val loc: Location = new Location(2, 1)
+
+  def id(name: String): AST.Id = new AST.Id(loc, name)
+
+  def write(name: String): AST.Assignment = new AST.Assignment(loc, id(name), id("value"))
+
+  def block(items: List[AST.BlockElement]): AST.BlockExpression = new AST.BlockExpression(loc, items, null)
+
+public:
+  def this {
+    val body = block([write("outer"), write("parameter")])
+
+    val closure = new AST.ClosureExpression(loc, null, "call",
+      [new AST.Argument(loc, "parameter", null, null, false)], null, body)
+
+    test("exclude each closure's own parameters from the outer assignment set") {
+      val parent = block([closure])
+      assertEquals(CapturedVariableScanner::assignedInClosures(parent), JSet::of("outer"))
+      var queries = 0
+      val result = CapturedVariableScanner::assignedInClosures(parent, (node: AST.Node) -> {
+        assert(node === body)
+        queries += 1
+        return AssignedVariableScanner::scan(node)
+      })
+      assertEquals(queries, 1)
+      assertEquals(result, JSet::of("outer"))
+      assertEquals(CapturedVariableScanner::sharedParameters(["outer", "parameter"], parent, JSet::of("outer", "parameter")), JSet::of("outer"))
+    }
+
+    test("visit both the patterns and bodies in a list of case pairs") {
+      val patterns: List[AST.Pattern] = [new AST.ExpressionPattern(write("pattern"))]
+      val branch = block([write("branch")])
+      val choice = new AST.SelectExpression(loc, id("subject"), [AST::pair(patterns, branch)], null)
+      val memo = new IdentityHashMap[AST.Node, JSet[String]]()
+      assertEquals(AssignedVariableScanner::scan(choice, memo), JSet::of("pattern", "branch"))
+      assertEquals(memo.get(branch), JSet::of("branch"))
+      val names = new MentionedNames()
+      assertEquals(names.of(choice), JSet::of("pattern", "branch", "subject", "value"))
+      assertEquals(MentionedNames::identifiersIn(choice).size(), 4)
+    }
+
+    test("distinguish an absent parser annotation from a recorded empty assignment set") {
+      val elements: List[AST.BlockElement] = [write("x")]
+      val unannotated = new AST.BlockExpression(loc, elements, null)
+      val recorded = new AST.BlockExpression(loc, elements, JSet::of())
+      assertEquals(AssignedVariableScanner::scan(unannotated), JSet::of("x"))
+      assert(AssignedVariableScanner::scan(recorded).isEmpty())
+    }
+  }
+}
+
+new VariableScansSpec().run()

@@ -1,0 +1,121 @@
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.concurrent.Executors
+  onion.tools.readiness.benchmark.BenchmarkEngine
+  onion.tools.readiness.benchmark.BenchmarkRunConfig
+  onion.tools.readiness.benchmark.BenchmarkScenarioException
+  onion.tools.readiness.benchmark.CompileWorkload
+  onion.tools.readiness.benchmark.JvmRuntime
+  onion.tools.readiness.benchmark.ProcessColdScenario
+  onion.tools.readiness.benchmark.ProcessLauncher
+  onion.tools.readiness.benchmark.ProcessOutcome
+  onion.tools.readiness.benchmark.SystemNanoClock
+  onion.tools.readiness.benchmark.SystemProcessLauncher
+  regression.TempSuite
+}
+
+class ProcessColdScenarioSpec extends TempSuite {
+public:
+  def this {
+    // ProcessColdScenario
+    test("launches a new script-runner process for every iteration") {
+      val root = Files::createTempDirectory(scratch(), "onion-process-cold")
+      Files::writeString(root.resolve("Hello.on"), """IO::println("Hello")""")
+      val workload = CompileWorkload::fromFiles(root, "hello", "Hello.on", ["Hello.on"])
+      var launches = 0
+      val launcher: ProcessLauncher = (command, workingDirectory, environment) -> {
+        launches += 1
+        new ProcessOutcome(0, "Hello\n", "")
+      }
+      val runtime = new JvmRuntime(root.resolve("java"), "runtime-classpath")
+      val scenario = new ProcessColdScenario(workload, runtime, launcher, "Hello\n")
+      val executor = Executors::newSingleThreadExecutor()
+      val engine = new BenchmarkEngine(
+        new BenchmarkRunConfig(1, 2, 1000L),
+        new SystemNanoClock(),
+        executor
+      )
+
+      val result = try { engine.run(scenario) } finally { engine.close() }
+
+      assertEquals(launches, 3)
+      assertEquals(result.failure(), null)
+      assertEquals(result.metadata().id(), "process-cold:onion:hello")
+      assertEquals(scenario.defaultWarmupIterations(), 3)
+    }
+
+    test("fails when a successful process prints the wrong result") {
+      val root = Files::createTempDirectory(scratch(), "onion-process-output")
+      Files::writeString(root.resolve("Hello.on"), """IO::println("Hello")""")
+      val workload = CompileWorkload::fromFiles(root, "hello", "Hello.on", ["Hello.on"])
+      val launcher: ProcessLauncher = (command, workingDirectory, environment) -> new ProcessOutcome(0, "wrong\n", "")
+      val scenario = new ProcessColdScenario(
+        workload,
+        new JvmRuntime(root.resolve("java"), "cp"),
+        launcher,
+        "Hello\n"
+      )
+      val session = scenario.open()
+
+      val thrown = intercept(BenchmarkScenarioException::class) {
+        session.runIteration(0)
+      }
+      assert(thrown.getMessage().contains("unexpected stdout"), thrown.getMessage())
+      session.close()
+    }
+
+    test("retains bounded child output when the process exits nonzero") {
+      val root = Files::createTempDirectory(scratch(), "onion-process-failure")
+      Files::writeString(root.resolve("Hello.on"), """IO::println("Hello")""")
+      val workload = CompileWorkload::fromFiles(root, "hello", "Hello.on", ["Hello.on"])
+      val launcher: ProcessLauncher =
+        (command, workingDirectory, environment) -> new ProcessOutcome(7, "partial output\n", "compiler exploded\n")
+      val scenario = new ProcessColdScenario(
+        workload,
+        new JvmRuntime(root.resolve("java"), "cp"),
+        launcher,
+        "Hello\n"
+      )
+      val session = scenario.open()
+
+      val thrown = intercept(BenchmarkScenarioException::class) {
+        session.runIteration(0)
+      }
+
+      assert(thrown.getMessage().contains("exit code 7"), thrown.getMessage())
+      assert(thrown.getMessage().contains("partial output"), thrown.getMessage())
+      assert(thrown.getMessage().contains("compiler exploded"), thrown.getMessage())
+      session.close()
+    }
+
+    test("runs Hello through a real fresh child JVM") {
+      val repoRoot = Path::of("../../..").toAbsolutePath().normalize()
+      val workload = CompileWorkload::fromFiles(
+        repoRoot,
+        "hello",
+        "run/Hello.on",
+        ["run/Hello.on"]
+      )
+      val scenario = new ProcessColdScenario(
+        workload,
+        JvmRuntime::current(),
+        new SystemProcessLauncher(),
+        "Hello\n"
+      )
+      val executor = Executors::newSingleThreadExecutor()
+      val engine = new BenchmarkEngine(
+        new BenchmarkRunConfig(0, 1, 30000L),
+        new SystemNanoClock(),
+        executor
+      )
+
+      val result = try { engine.run(scenario) } finally { engine.close() }
+
+      assertEquals(result.failure(), null)
+      assertEquals(result.measurements().size, 1)
+    }
+  }
+}
+
+new ProcessColdScenarioSpec().run()

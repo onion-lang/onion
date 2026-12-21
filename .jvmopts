@@ -1,4 +1,0 @@
--Dsbt.supershell=false
--Xmx10g
--XX:+UseG1GC
--Xss16m

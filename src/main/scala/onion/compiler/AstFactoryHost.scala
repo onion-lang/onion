@@ -2,16 +2,16 @@ package onion.compiler
 
 import scala.collection.immutable.List
 
-/** The AST factory written in Onion, loaded by name; null when absent or forced off. */
+/** The AST factory written in Onion (`OnionAstFactory.on`), loaded by name. */
 object AstFactory {
-  private val chosen: Class[?] =
-    if (System.getProperty("onion.astfactory", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.OnionAstFactory")
-      catch { case _: ClassNotFoundException => null }
+  private lazy val implementation: Class[?] =
+    try Class.forName("onion.compiler.OnionAstFactory")
+    catch {
+      case e: ClassNotFoundException =>
+        throw new IllegalStateException("internal error: the AST factory (OnionAstFactory) is missing from this build", e)
+    }
   def create(): ASTBuilder =
-    if (chosen == null) null
-    else chosen.getConstructor(classOf[AstFactoryHost]).newInstance(new AstFactoryHost).asInstanceOf[ASTBuilder]
+    implementation.getConstructor(classOf[AstFactoryHost]).newInstance(new AstFactoryHost).asInstanceOf[ASTBuilder]
 }
 
 /**

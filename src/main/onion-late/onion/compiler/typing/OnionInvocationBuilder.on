@@ -19,8 +19,7 @@ import {
  *   inside `[T: Numeric]`, `sum(ys)`                           forwards the caller's own dictionary
  *   `p?.f()`                                                    keeps its nullable result
  *
- * It answers as `MethodInvocationBuilderSupport`, the Scala class that stays as the stand-in for
- * a compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
+ * `MethodCallTyping` reaches it through the `InvocationBuilder` trait.
  */
 final class OnionInvocationBuilder conforms InvocationBuilder {
   val host: InvocationBuilderHost

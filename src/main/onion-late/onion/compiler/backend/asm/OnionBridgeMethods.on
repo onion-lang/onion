@@ -25,9 +25,7 @@ import {
  * slot's descriptor that converts the arguments and calls the real method, as javac
  * emits one.
  *
- * It emits the same bridges as `BridgeMethodEmitter`, the Scala class it replaces, which
- * stays as the stand-in for a compiler built without this class
- * (docs/design/self-hosting-bootstrap.md, "late sources").
+ * It emits the same bridges as `BridgeMethodEmitter`, the Scala class it replaced.
  */
 final class OnionBridgeMethods conforms BridgeEmitter {
   /** A supertype, with the type arguments its own type parameters stand for here. */

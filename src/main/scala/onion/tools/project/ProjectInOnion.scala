@@ -80,6 +80,50 @@ trait ManifestReader:
   def validVersion(value: String): Boolean
   def validRepository(value: String): Boolean
 
+/** Running a built program and resolving dependencies. */
+trait ProjectRunning:
+  /** [[ProjectClassRunner.run]]. */
+  def runClass(classPath: JavaList[Path], className: String, args: Array[String], parent: ClassLoader): ProgramResult
+  /** A failure to restore or close after a run, kept with `current` (null when the run gave nothing). */
+  def lifecycleFailure(current: ProgramResult, action: String, error: Throwable): ProgramResult
+  /** [[DependencyResolver.resolve]]: the result, or a [[ProjectFailure]]; `progress` may be null. */
+  def resolve(dependencies: JavaList[Dependency], repositories: JavaList[String], progress: java.io.PrintStream,
+              forced: JavaList[Dependency]): ResolvedDependencies
+
+/** [[ProjectBuilder.build]]: the build, or a [[ProjectFailure]]. */
+trait ProjectBuilding:
+  def build(host: BuilderHost, paths: ProjectPaths, manifest: ProjectManifest, layout: ProjectLayout,
+            err: java.io.PrintStream): ProjectBuild
+
+/** What a build needs from its [[ProjectBuilder]]: who is compiling, where output moves, and the resolver it was given. */
+final class BuilderHost(val compilerIdentity: String, val javaFeature: Int, val mover: PathMover,
+                        resolver: DependencyResolver.Resolution):
+  /** The resolver's answer, or a [[ProjectFailure]]. */
+  def resolve(dependencies: JavaList[Dependency], repositories: JavaList[String], err: java.io.PrintStream,
+              forced: JavaList[Dependency]): ResolvedDependencies =
+    resolver(dependencies.asScala.toSeq, repositories.asScala.toSeq, Some(err), forced.asScala.toSeq) match
+      case Right(resolved) => resolved
+      case Left(error) => throw ProjectFailure(error)
+
+/** One compilation's outcome: whether it failed, its classes and parsed units (null when it kept none). */
+final class CompiledProject(val hasErrors: Boolean, val classes: JavaList[onion.compiler.CompiledClass],
+                            val units: JavaList[AST.CompilationUnit])
+
+/** [[ProjectTestRunner.run]] over a backend, and the exit code a program's result means. */
+trait ProjectTesting:
+  def run(backend: ProjectTestBackend, build: ProjectBuild, out: java.io.PrintStream, err: java.io.PrintStream,
+          verbose: Boolean): TestRunResult
+  def exitCode(value: Object): Int
+
+/** [[ProjectCommands]]: each command's exit code. `reportXml` may be null. */
+trait ProjectCommandLine:
+  def create(name: String, cwd: Path, out: java.io.PrintStream, err: java.io.PrintStream): Int
+  def build(cwd: Path, verbose: Boolean, out: java.io.PrintStream, err: java.io.PrintStream): Int
+  def run(cwd: Path, verbose: Boolean, args: Array[String], out: java.io.PrintStream, err: java.io.PrintStream): Int
+  def test(cwd: Path, verbose: Boolean, out: java.io.PrintStream, err: java.io.PrintStream, reportXml: Path): Int
+  def clean(cwd: Path, out: java.io.PrintStream, err: java.io.PrintStream): Int
+  def doc(cwd: Path, args: Array[String], out: java.io.PrintStream, err: java.io.PrintStream): Int
+
 /** A failure the Onion code reports as a [[ProjectError]]. */
 final class ProjectFailure(val error: ProjectError) extends RuntimeException(error.message, error.cause.orNull, false, false)
 
@@ -96,6 +140,11 @@ object ProjectInOnion:
   lazy val entryPoints: EntryPoints = load("OnionEntryPoints")
   lazy val records: BuildRecords = load("OnionBuildRecords")
   lazy val manifest: ManifestReader = load("OnionManifest")
+  lazy val running: ProjectRunning = load("OnionProjectRunning")
+  lazy val building: ProjectBuilding = load("OnionProjectBuilder")
+  lazy val testing: ProjectTesting = load("OnionProjectTests")
+  lazy val testBackend: ProjectTestBackend = load("OnionTestBackend")
+  lazy val commands: ProjectCommandLine = load("OnionProjectCommands")
 
   /** Runs `body`, turning a [[ProjectFailure]] into a `Left`. */
   def answer[A](body: => A): Either[ProjectError, A] =
@@ -124,6 +173,89 @@ object ProjectGlue:
   def classFile(className: String): Path = onion.tools.CompiledClassWriter.relativePath(className).toOption.orNull
 
   def validName(name: String): Boolean = ProjectManifest.validName(name)
+  /** As Scala's `NonFatal`. */
+  def nonFatal(error: Throwable): Boolean = scala.util.control.NonFatal(error)
+
+  /** Compiles `contents` (named by `names`) to `outputDirectory` with warnings on, printing the diagnostics to `diagnostics`. */
+  def compileSources(classPath: JavaList[String], outputDirectory: String, names: JavaList[String],
+                     contents: JavaList[Array[Byte]], diagnostics: java.io.PrintStream): CompiledProject =
+    import java.nio.charset.StandardCharsets.UTF_8
+    val config = onion.compiler.CompilerConfig(
+      classPath = classPath.asScala.toSeq,
+      superClass = "",
+      encoding = UTF_8.name(),
+      outputDirectory = outputDirectory,
+      maxErrorReports = 10,
+      verbose = false,
+      warningLevel = onion.compiler.WarningLevel.On
+    )
+    val inputs = names.asScala.toSeq.zip(contents.asScala.toSeq).map { (name, bytes) =>
+      new onion.compiler.StreamInputSource(
+        () => java.io.InputStreamReader(java.io.ByteArrayInputStream(bytes), UTF_8),
+        name
+      )
+    }
+    val compiled = onion.compiler.OnionCompiler(config).compileDetailed(inputs)
+    onion.compiler.diagnostics.DiagnosticRenderer.printDiagnostics(compiled.diagnostics, diagnostics)
+    CompiledProject(compiled.hasErrors, compiled.classes.asJava, compiled.debugArtifacts.parsedUnits.map(_.asJava).orNull)
+
+  /** Writes compiled classes where each says, or throws a [[ProjectFailure]] with the writer's message. */
+  def writeClasses(classes: JavaList[onion.compiler.CompiledClass]): Unit =
+    onion.tools.CompiledClassWriter.writeAll(classes.asScala.toSeq) match
+      case Left(error) => throw ProjectFailure(ProjectError(error.message, error.cause))
+      case Right(_) => ()
+
+  def build(paths: ProjectPaths, manifest: ProjectManifest, layout: ProjectLayout, state: BuildState, cached: Boolean,
+            dependencies: ResolvedDependencies): ProjectBuild =
+    ProjectBuild(paths, manifest, layout, state, cached, dependencies)
+  def productionSources(layout: ProjectLayout): JavaList[ProjectSource] = layout.productionSources.asJava
+
+  /** The error's message, or null when there is none. */
+  def messageOf(result: Either[ProjectError, ?]): String = result.left.toOption.map(_.message).orNull
+
+  /** The value of a `Right`, or a [[ProjectFailure]] with the `Left`'s error. */
+  def orFail[A](result: Either[ProjectError, A]): A = result match
+    case Right(value) => value
+    case Left(error) => throw ProjectFailure(error)
+  def locate(cwd: Path): Either[ProjectError, ProjectPaths] = ProjectLocator.locate(cwd)
+  def discover(paths: ProjectPaths): Either[ProjectError, ProjectLayout] = ProjectLayout.discover(paths)
+  def newBuilder(): ProjectBuilder = ProjectBuilder()
+  def generateDoc(args: Array[String]): Int = onion.tools.doc.OnionDoc.run(args)
+  /** Writes a new project's file, refusing one that is already there. */
+  def writeNewFile(path: Path, name: String): Unit =
+    java.nio.file.Files.writeString(path, ProjectInOnion.files.scaffoldContents(path.getFileName.toString, name),
+      java.nio.charset.StandardCharsets.UTF_8, java.nio.file.StandardOpenOption.CREATE_NEW, java.nio.file.StandardOpenOption.WRITE)
+  /** The loader a project's program runs under. */
+  def runnerLoader(): ClassLoader = ProjectClassRunner.getClass.getClassLoader
+  def systemTestBackend(): ProjectTestBackend = ProjectTestBackend.system
+
+  def testRun(cases: JavaList[TestCaseResult]): TestRunResult = TestRunResult(cases.asScala.toVector)
+  def testCase(source: String, passed: Boolean, stdout: String, stderr: String, failure: String, location: String,
+               line: Int, lineText: String): TestCaseResult =
+    TestCaseResult(source, passed, stdout, stderr, Option(failure), Option(location), Option(lineText).map(line -> _))
+  /** The same case, failed with `failure`. */
+  def failedCase(result: TestCaseResult, failure: String): TestCaseResult = result.copy(passed = false, failure = Some(failure))
+  /** The same case, at `location` and, when `lineText` is not null, showing that line. */
+  def located(result: TestCaseResult, location: String, line: Int, lineText: String): TestCaseResult =
+    result.copy(location = Some(location), sourceLine = Option(lineText).map(line -> _))
+  def sourceLineText(result: TestCaseResult): String = result.sourceLine.map(_._2).orNull
+  def sourceLineNumber(result: TestCaseResult): Int = result.sourceLine.map(_._1).getOrElse(0)
+  def firstUserFrame(error: Throwable): StackTraceElement = onion.tools.RuntimeErrorReporter.firstUserFrame(error)
+  def sourceLine(path: Path, line: Int): String = onion.tools.RuntimeErrorReporter.sourceLine(path, line)
+  def excerpt(line: Int, text: String): String = onion.tools.RuntimeErrorReporter.excerpt(line, text)
+  def leftOrNull[A, B](result: Either[A, B]): A = result.left.toOption.getOrElse(null.asInstanceOf[A])
+  def rightOf[A, B](result: Either[A, B]): B = result.toOption.get
+  def testFailure(message: String, stderr: String): Either[ProjectTestFailure, PreparedProjectTest] =
+    Left(ProjectTestFailure(message, stderr))
+  def prepared(className: String, diagnostics: String): Either[ProjectTestFailure, PreparedProjectTest] =
+    Right(PreparedProjectTest(className, diagnostics))
+  def programValue(result: ProgramResult): Object = result.asInstanceOf[ProgramResult.Success].value.asInstanceOf[Object]
+
+  def programSuccess(value: Any): ProgramResult = ProgramResult.Success(value)
+  def programFailure(message: String, cause: Throwable): ProgramResult = ProgramResult.Failure(message, Option(cause))
+  def isProgramFailure(result: ProgramResult): Boolean = result.isInstanceOf[ProgramResult.Failure]
+  def programMessage(result: ProgramResult): String = result.asInstanceOf[ProgramResult.Failure].message
+  def programCause(result: ProgramResult): Throwable = result.asInstanceOf[ProgramResult.Failure].cause.orNull
   def manifest(name: String, version: String, path: Path, bytes: Array[Byte], dependencies: JavaList[Dependency],
                repositories: JavaList[String]): ProjectManifest =
     ProjectManifest(name, version, path, bytes, dependencies.asScala.toSeq, repositories.asScala.toSeq)

@@ -1,0 +1,310 @@
+module onion.tools.lsp
+
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  java.nio.file.Paths
+  java.util.ArrayList
+  java.util.concurrent.ConcurrentHashMap
+  java.util.concurrent.ExecutorService
+  java.util.concurrent.Executors
+  java.util.function.BiFunction
+  java.util.function.Consumer
+  java.util.function.Predicate
+  java.util.function.Supplier
+  onion.tools.ScriptDependencies
+  onion.tools.ScriptDirectives
+  onion.tools.project.DependencyClasspathRecord
+  onion.tools.project.DependencyLock
+  onion.tools.project.DependencyResolver
+  onion.tools.project.ProjectLocator
+  onion.tools.project.ProjectManifest
+  onion.tools.project.ProjectPaths
+}
+
+/** What a classpath lookup answers without blocking. */
+enum ClasspathLookup {
+  /** Resolved: these entries join (or make up) the classpath. */
+  case ClasspathReady(entries: List[String])
+  /** Resolution is running in the background; the lookup's `onSettled` follows. */
+  case ClasspathPending
+  /** Resolution failed, with the resolver's message (the one `onion script.on` prints). */
+  case ClasspathFailed(message: String)
+}
+
+record ManifestStamp(size: Long, modified: Long)
+
+record ClasspathEntry(stamp: ManifestStamp, classpath: List[String])
+
+/**
+ * The classpath the editor validates a document against.
+ *
+ * A file inside a project (an `onion.toml` above it) validates as `onion build` compiles it:
+ * the project's own `target/classes`, then its resolved dependencies. A standalone file
+ * validates against `.`.
+ *
+ * Resolution is cached per project root and invalidated by the manifest's size and
+ * modification time, the only input that can change the answer. `lookup` never resolves on
+ * the caller's thread: it answers from the cache or from the classpath the last build
+ * recorded, and hands a colder miss to one background thread. `forDocument` is the blocking
+ * form, for callers that have no revalidation to wait for.
+ */
+class LspProjectClasspath {
+  static val cache: ConcurrentHashMap[Path, ClasspathEntry] = new ConcurrentHashMap[Path, ClasspathEntry]()
+  /** The manifest stamp whose resolution is running in the background, per project root. */
+  static val pending: ConcurrentHashMap[Path, ManifestStamp] = new ConcurrentHashMap[Path, ManifestStamp]()
+  static val executor: ExecutorService = Executors::newSingleThreadExecutor { task ->
+    val thread = new Thread(task, "onion-lsp-project-dependencies")
+    thread.setDaemon(true)
+    thread
+  }
+
+  static def standalone(): List[String] = ["."]
+
+  static def stampOf(manifest: Path): ManifestStamp? {
+    try {
+      if !Files::isRegularFile(manifest) { return null }
+      return new ManifestStamp(Files::size(manifest), Files::getLastModifiedTime(manifest).toMillis())
+    } catch e: java.io.IOException {
+      return null
+    }
+  }
+
+  static def locate(file: Path): ProjectPaths? {
+    val start: Path? = if Files::isDirectory(file) { file } else { file.getParent() }
+    if start == null { return null }
+    val located = ProjectLocator::locate(start as Path)
+    return if located.isRight() { located.toOption().get() } else { null }
+  }
+
+  static def warn(message: String): void {
+    // stdout is the LSP wire protocol; stderr is the server's log, which the client shows.
+    System::err.println("[onion-lsp] " + message)
+  }
+
+  /** null only when `resolveNow` is false and the answer needs the resolver. */
+  static def compute(paths: ProjectPaths, resolveNow: Boolean): List[String]? {
+    // The project's own build output comes first, so a symbol from a sibling file resolves.
+    val own = new ArrayList[String]()
+    own.add(paths.classes().toString())
+    val loaded = ProjectManifest::load(paths.manifest())
+    if loaded.isLeft() {
+      // A malformed manifest is the build's problem to report, not a reason to stop validating.
+      warn("" + paths.manifest() + ": " + loaded.swap().toOption().get().message())
+      return own
+    }
+    val manifest = loaded.toOption().get()
+    // The classpath the last build resolved and verified against `onion.lock`, when the lock
+    // still answers this manifest and every jar is still what it records. Read-only.
+    val lock = DependencyLock::read(paths)
+    var recorded: List[Path]? = null
+    if lock.isDefined() && lock.get().matches(manifest) {
+      val reused = DependencyClasspathRecord::reuse(DependencyClasspathRecord::path(paths), lock.get())
+      if reused.isDefined() { recorded = scala.jdk.javaapi.CollectionConverters::asJava(reused.get().classpath()) }
+    }
+    if recorded == null && manifest.dependencies().nonEmpty() && !resolveNow { return null }
+    if recorded == null {
+      val resolved = DependencyResolver::resolve(manifest.dependencies(), manifest.repositories(), LspScriptClasspath::noProgress(),
+        scala.jdk.javaapi.CollectionConverters::asScala(new ArrayList[onion.tools.project.Dependency]()).toSeq())
+      if resolved.isLeft() {
+        // An editor that refuses to validate because a jar cannot be fetched is worse than one
+        // that validates without it. Say so, so the phantom errors do not look like the user's.
+        warn("" + paths.root() + ": " + resolved.swap().toOption().get().message() + "; validating without dependencies")
+        return own
+      }
+      recorded = scala.jdk.javaapi.CollectionConverters::asJava(resolved.toOption().get().classpath())
+    }
+    foreach p in recorded as List[Path] { own.add(p.toString()) }
+    return own
+  }
+
+  static def settle(paths: ProjectPaths, stamp: ManifestStamp, onSettled: Consumer[Path]): void {
+    try {
+      val computed: List[String]? = compute(paths, true)
+      cache.put(paths.root(), new ClasspathEntry(stamp, if computed == null { [paths.classes().toString()] } else { computed as List[String] }))
+    } catch e: Exception {
+      warn("" + paths.root() + ": " + e.getClass().getSimpleName() + ": " + e.getMessage() + "; validating without dependencies")
+      cache.put(paths.root(), new ClasspathEntry(stamp, [paths.classes().toString()]))
+    } finally {
+      pending.remove(paths.root(), stamp)
+    }
+    try {
+      onSettled.accept(paths.root())
+    } catch e: Exception {
+      warn("revalidation after dependency resolution failed: " + e)
+    }
+  }
+
+public:
+  /** The classpath for `file` (null: not a file, so no project), resolving now if it must. */
+  static def forDocument(file: Path?): List[String] {
+    if file == null { return standalone() }
+    val paths = locate(file as Path)
+    if paths == null { return standalone() }
+    val stamp = stampOf(paths.manifest())
+    if stamp == null { return standalone() }
+    val cached: ClasspathEntry? = cache.get(paths.root())
+    if cached != null && cached.stamp() == stamp { return cached.classpath() }
+    val computed = compute(paths as ProjectPaths, true) as List[String]
+    cache.put(paths.root(), new ClasspathEntry(stamp as ManifestStamp, computed))
+    return computed
+  }
+
+  /**
+   * Like `forDocument`, but never blocks on dependency resolution.
+   *
+   * @param onSettled called on the background thread, with the project root, once a pending
+   *                  answer has been replaced by a cached one
+   */
+  static def lookup(file: Path?, onSettled: Consumer[Path]): ClasspathLookup {
+    if file == null { return new ClasspathReady(standalone()) }
+    val paths = locate(file as Path)
+    if paths == null { return new ClasspathReady(standalone()) }
+    val stamp = stampOf(paths.manifest())
+    if stamp == null { return new ClasspathReady(standalone()) }
+    val cached: ClasspathEntry? = cache.get(paths.root())
+    if cached != null && cached.stamp() == stamp { return new ClasspathReady(cached.classpath()) }
+    val computed = compute(paths as ProjectPaths, false)
+    if computed != null {
+      cache.put(paths.root(), new ClasspathEntry(stamp as ManifestStamp, computed as List[String]))
+      return new ClasspathReady(computed as List[String])
+    }
+    val running: ManifestStamp? = pending.get(paths.root())
+    if running != stamp {
+      pending.put(paths.root(), stamp as ManifestStamp)
+      val project = paths as ProjectPaths
+      val settled = stamp as ManifestStamp
+      executor.execute { -> settle(project, settled, onSettled) }
+    }
+    return new ClasspathPending()
+  }
+
+  /** The root of the project (the directory holding `onion.toml`) the file belongs to; null for a script. */
+  static def projectRoot(file: Path): Path? {
+    val paths = locate(file)
+    return if paths == null { null } else { paths.root() }
+  }
+
+  /** Cleared between tests, and whenever a client reconnects to a fresh workspace. */
+  static def invalidate(): void {
+    cache.clear()
+    pending.clear()
+  }
+}
+
+/**
+ * The jars a standalone script's `//> using dep` directives add to its validation classpath,
+ * resolved through the same parser, resolver and on-disk cache as `onion script.on`, so the
+ * editor sees what a run sees.
+ *
+ * Resolution never runs on the caller's thread. `lookup` answers from memory or from the
+ * on-disk cache; anything colder goes to one background thread, the caller is told the set is
+ * pending, and `onSettled` is called with the set's key once the answer is in. A set no open
+ * document still declares by its turn is skipped: typing a coordinate makes a new set on
+ * every keystroke, and only the last one matters.
+ */
+class LspScriptClasspath {
+  val wanted: Predicate[String]
+  val onSettled: Consumer[String]
+  val cacheDir: Supplier[scala.Option[Path]]
+  val resolver: BiFunction[ScriptDirectives.Directives, scala.Option[Path], scala.util.Either[String, scala.collection.immutable.Seq[String]]]
+  /** Per directive set (by its key), for the life of the server. */
+  val states: ConcurrentHashMap[String, ClasspathLookup]
+  val executor: ExecutorService
+
+  def resolve(key: String, directives: ScriptDirectives.Directives): void {
+    if !wanted.test(key) {
+      // Nobody declares it any more: forget it, so a document that comes back to it starts afresh.
+      states.remove(key)
+      return
+    }
+    var outcome: ClasspathLookup = new ClasspathPending()
+    try {
+      val answer = resolver.apply(directives, cacheDir.get())
+      outcome = if answer.isRight() { new ClasspathReady(scala.jdk.javaapi.CollectionConverters::asJava(answer.toOption().get())) }
+        else { new ClasspathFailed(answer.swap().toOption().get()) }
+    } catch e: Exception {
+      outcome = new ClasspathFailed(e.getClass().getSimpleName() + ": " + e.getMessage())
+    }
+    if outcome is ClasspathFailed { warn("could not resolve `//> using` dependencies: " + (outcome as ClasspathFailed).message()) }
+    states.put(key, outcome)
+    try {
+      onSettled.accept(key)
+    } catch e: Exception {
+      warn("revalidation after dependency resolution failed: " + e)
+    }
+  }
+
+  static def warn(message: String): void {
+    System::err.println("[onion-lsp] " + message)
+  }
+
+public:
+  static def noProgress(): scala.Option[java.io.PrintStream] = scala.Option::empty()
+
+  static def defaultCacheDir(): Supplier[scala.Option[Path]] = () -> ScriptDependencies::cacheDirectory()
+
+  static def defaultResolver(): BiFunction[ScriptDirectives.Directives, scala.Option[Path], scala.util.Either[String, scala.collection.immutable.Seq[String]]] =
+    (directives, dir) -> ScriptDependencies::resolve(directives, dir, noProgress())
+
+public:
+  /**
+   * @param wanted    whether any open document still declares the directive set with this key
+   * @param onSettled called on the background thread when a set's resolution has finished
+   */
+  def this(wanted: Predicate[String], onSettled: Consumer[String]): this(wanted, onSettled, defaultCacheDir(), defaultResolver()) { }
+
+  def this(
+    wanted: Predicate[String],
+    onSettled: Consumer[String],
+    cacheDir: Supplier[scala.Option[Path]],
+    resolver: BiFunction[ScriptDirectives.Directives, scala.Option[Path], scala.util.Either[String, scala.collection.immutable.Seq[String]]]
+  ) {
+    this.wanted = wanted
+    this.onSettled = onSettled
+    this.cacheDir = cacheDir
+    this.resolver = resolver
+    this.states = new ConcurrentHashMap[String, ClasspathLookup]()
+    this.executor = Executors::newSingleThreadExecutor { task ->
+      val thread = new Thread(task, "onion-lsp-script-dependencies")
+      thread.setDaemon(true)
+      thread
+    }
+  }
+
+  def keyOf(directives: ScriptDirectives.Directives): String = ScriptDependencies::cacheKey(directives)
+
+  /** What the directive set adds to a document's classpath right now. Never blocks on resolution. */
+  def lookup(directives: ScriptDirectives.Directives): ClasspathLookup {
+    val key = keyOf(directives)
+    val state: ClasspathLookup? = states.get(key)
+    if state is ClasspathReady {
+      val jars = (state as ClasspathReady).entries()
+      var present = true
+      foreach jar in jars { if !Files::isRegularFile(Paths::get(jar)) { present = false } }
+      if present { return state as ClasspathLookup }
+      // A jar was deleted under us (a cleared coursier cache, say): resolve again.
+      states.remove(key)
+      return lookup(directives)
+    }
+    if state != null { return state as ClasspathLookup }
+    val cached = ScriptDependencies::cached(directives, cacheDir.get())
+    if cached.isDefined() {
+      val ready = new ClasspathReady(scala.jdk.javaapi.CollectionConverters::asJava(cached.get()))
+      states.put(key, ready)
+      return ready
+    }
+    if states.putIfAbsent(key, new ClasspathPending()) == null { executor.execute { -> resolve(key, directives) } }
+    return new ClasspathPending()
+  }
+
+  /**
+   * Forgets a failed resolution of this set, so the next `lookup` tries again. Saving the file
+   * is the signal to retry (the network may be back, or the artifact published since).
+   */
+  def retryIfFailed(directives: ScriptDirectives.Directives): void {
+    val key = keyOf(directives)
+    val state: ClasspathLookup? = states.get(key)
+    if state is ClasspathFailed { states.remove(key, state) }
+  }
+}

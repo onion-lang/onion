@@ -202,7 +202,7 @@ public:
     if superClass != null && typeName(superClass as Object) != "java.lang.Object" { out.append(" extends ").append(typeName(superClass as Object)) }
     val declaredInterfaces: Object? = cls.interfaces()
     if declaredInterfaces != null && !cls.interfaces().isEmpty() {
-      val interfaces = CollectionConverters::asJava(cls.interfaces())
+      val interfaces = cls.interfaces()
       val names = new ArrayList[String]()
       foreach i in interfaces { names.add(typeName(i)) }
       out.append(" implements ").append(joined(names, ", "))
@@ -223,7 +223,7 @@ public:
     }
 
     val methods = new ArrayList[TypedAST.Method]()
-    methods.addAll(CollectionConverters::asJava(cls.methods().toSeq()))
+    methods.addAll(cls.methods())
     methods.sort { a, b -> a.name().compareTo(b.name()) }
     if !methods.isEmpty() {
       out.append("  methods:").append(separator)

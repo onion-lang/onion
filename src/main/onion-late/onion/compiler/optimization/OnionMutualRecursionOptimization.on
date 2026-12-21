@@ -527,7 +527,7 @@ private:
   static def block1(statement: TypedAST.ActionStatement): TypedAST.StatementBlock {
     val statements = new ArrayList[TypedAST.ActionStatement]()
     statements.add(statement)
-    return new TypedAST.StatementBlock(null, TailCallSupport::seq(statements))
+    return new TypedAST.StatementBlock(null, statements)
   }
 
   /**
@@ -563,7 +563,7 @@ private:
     } else {
       statements.add(new TypedAST.Return(null, call))
     }
-    return new TypedAST.StatementBlock(null, TailCallSupport::seq(statements))
+    return new TypedAST.StatementBlock(null, statements)
   }
 
   /** The state transition for a tail call to `target` with `params`; null when it is not one to make. */
@@ -596,7 +596,7 @@ private:
     }
     if stmt is TypedAST.StatementBlock {
       val block = stmt as TypedAST.StatementBlock
-      return new TypedAST.StatementBlock(block.location(), TailCallSupport::seq(transformStatements(block.statements(), tail, isVoid, group, paramCount)))
+      return new TypedAST.StatementBlock(block.location(), transformStatements(block.statements(), tail, isVoid, group, paramCount))
     }
     if stmt is TypedAST.IfStatement {
       val ifStmt = stmt as TypedAST.IfStatement
@@ -628,7 +628,7 @@ private:
     // A `void` member may end without a `return`; in the merged loop that would start the
     // next round in the same state, forever.
     if isVoid { statements.add(new TypedAST.Return(null, null)) }
-    return new TypedAST.StatementBlock(null, TailCallSupport::seq(statements))
+    return new TypedAST.StatementBlock(null, statements)
   }
 
   /**
@@ -661,7 +661,7 @@ private:
     assignments.add(new TypedAST.ExpressionActionStatement(null,
       new TypedAST.SetLocal(null, 0, stateIndex, TypedAST.BasicType::INT, new TypedAST.IntValue(targetState))))
     assignments.add(new TypedAST.Continue())
-    return new TypedAST.StatementBlock(null, TailCallSupport::seq(assignments))
+    return new TypedAST.StatementBlock(null, assignments)
   }
 
   /** `return` of the type's default value: the state dispatch's unreachable last branch. */

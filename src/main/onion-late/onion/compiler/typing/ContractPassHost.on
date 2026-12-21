@@ -8,7 +8,7 @@ import {
   onion.compiler.AST
   onion.compiler.Location
   onion.compiler.SemanticError
-  onion.compiler.TermWalk
+  onion.compiler.OnionTermScans
   onion.compiler.TypedAST
   onion.compiler.Typing
   onion.compiler.WarningCategory
@@ -17,8 +17,6 @@ import {
   onion.compiler.contracts.OnionContracts
   onion.compiler.contracts.ProofResult
   onion.compiler.toolbox.MessageBundle
-  scala.collection.immutable.Seq as ScalaSeq
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /** Pair declarations with their source units using the last definition of
@@ -93,15 +91,15 @@ public:
   }
 
   def methods(cd: TypedAST.ClassDefinition): TypedAST.Method[] =
-    CollectionConverters::asJava(cd.methods()).toArray(new TypedAST.Method[0])
-  def terms(xs: ScalaSeq[TypedAST.Term]): TypedAST.Term[] =
-    CollectionConverters::asJava(xs).toArray(new TypedAST.Term[0])
-  def sources(xs: ScalaSeq[AST.Expression]): AST.Expression[] =
-    CollectionConverters::asJava(xs).toArray(new AST.Expression[0])
+    cd.methods().toArray(new TypedAST.Method[0])
+  def terms(xs: List[TypedAST.Term]): TypedAST.Term[] =
+    xs.toArray(new TypedAST.Term[0])
+  def sources(xs: List[AST.Expression]): AST.Expression[] =
+    xs.toArray(new AST.Expression[0])
 
   def fieldReads(clause: TypedAST.Term, intoClosures: Boolean): TypedAST.RefField[] {
     val found = new ArrayList[TypedAST.RefField]()
-    TermWalk::exists(clause, intoClosures, false, (n: Object) -> {
+    new OnionTermScans().exists(clause, intoClosures, false, (n: Object) -> {
       if n is TypedAST.RefField { found.add(n as TypedAST.RefField) }
       return false
     })
@@ -109,7 +107,7 @@ public:
   }
   def fieldWrites(body: TypedAST.ActionStatement): TypedAST.SetField[] {
     val found = new ArrayList[TypedAST.SetField]()
-    TermWalk::existsIn(body, true, (n: Object) -> {
+    new OnionTermScans().exists(body, true, false, (n: Object) -> {
       if n is TypedAST.SetField { found.add(n as TypedAST.SetField) }
       return false
     })

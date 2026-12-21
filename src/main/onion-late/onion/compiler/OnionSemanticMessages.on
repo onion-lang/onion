@@ -315,7 +315,7 @@ final class OnionSemanticMessages {
         if seen.add(name) {
           val superClass: Object = raw.superClass()
           if superClass != null { pending.add(raw.superClass()) }
-          val interfaces = scala.jdk.javaapi.CollectionConverters::asJava(raw.interfaces())
+          val interfaces = raw.interfaces()
           foreach i in interfaces { pending.add(i) }
         }
       }
@@ -399,7 +399,7 @@ final class OnionSemanticMessages {
         val n = fields[i].name()
         if !candidates.contains(n) { candidates.add(n) }
       }
-      foreach m in SemanticMessages::methodList(obj.methods()) {
+      foreach m in obj.methods() {
         if m.arguments().length == 0 && !isDefaultArgumentMethod(m.name()) && !candidates.contains(m.name()) { candidates.add(m.name()) }
       }
     }
@@ -706,7 +706,7 @@ final class OnionSemanticMessages {
   static def shownArguments(m: TypedAST.Method): TypedAST.Type[] {
     val parameters = m.typeParameters()
     var hidden = 0
-    for var i: Int = 0; i < parameters.length; i++ { hidden = hidden + parameters[i].constraints().length() }
+    for var i: Int = 0; i < parameters.length; i++ { hidden = hidden + parameters[i].constraints().size() }
     val all = m.arguments()
     if hidden > 0 && all.length >= hidden {
       val shown = new TypedAST.Type[all.length - hidden]
@@ -859,7 +859,7 @@ final class OnionSemanticMessages {
   static def iterablePassedForList(targetType: Object?, name: String, argTypes: TypedAST.Type[]): Boolean {
     if !isObjectType(targetType) { return false }
     val sameArity = new ArrayList[TypedAST.Method]()
-    foreach m in SemanticMessages::methodList(objectType(targetType as Object).methods()) {
+    foreach m in objectType(targetType as Object).methods() {
       if m.name() == name && !m.isVararg() && m.argumentCount() == argTypes.length { sameArity.add(m) }
     }
     if sameArity.isEmpty() { return false }
@@ -905,7 +905,7 @@ final class OnionSemanticMessages {
     // A private member of a class compiled elsewhere can never be called, so it is no suggestion.
     val fromSource = obj is TypedAST.ClassDefinition
     val byName = new java.util.LinkedHashMap[String, ArrayList[TypedAST.Method]]()
-    foreach m in SemanticMessages::methodList(obj.methods()) {
+    foreach m in obj.methods() {
       val visible = fromSource || !Modifier::isPrivate(m.modifier())
       val sameKind = calledStatically < 0 || Modifier::isStatic(m.modifier()) == (calledStatically == 1)
       if visible && sameKind && !isDefaultArgumentMethod(m.name()) {
@@ -1240,14 +1240,14 @@ final class OnionSemanticMessages {
     val sameName = new ArrayList[TypedAST.Method]()
     if isObjectType(targetType) {
       val hidden: java.util.Set[Object]? = if items.length > 11 && items[11] != null { items[11] as java.util.Set[Object] } else { null }
-      foreach m in SemanticMessages::methodList(objectType(targetType as Object).methods()) {
+      foreach m in objectType(targetType as Object).methods() {
         if m.name() == name && (hidden == null || !(hidden as java.util.Set[Object]).contains(m)) { sameName.add(m) }
       }
     }
     // A bare call inside an `extension` block: the receiver `this` is bound to.
     val extensionCandidates = new ArrayList[TypedAST.Method]()
     if items.length > 4 && items[4] != null {
-      foreach m in SemanticMessages::methodList(objectType(items[4]).methods()) {
+      foreach m in objectType(items[4]).methods() {
         if m.name() == name { extensionCandidates.add(m) }
       }
     }
@@ -1273,7 +1273,7 @@ final class OnionSemanticMessages {
       // A sibling whose name extends this one and takes these very arguments is the likelier fix.
       var sibling: TypedAST.Method? = null
       val headStatic = Modifier::isStatic(sameName[0].modifier())
-      foreach m in SemanticMessages::methodList(objectType(targetType as Object).methods()) {
+      foreach m in objectType(targetType as Object).methods() {
         if sibling == null && m.name() != name && m.name().startsWith(name) && !Modifier::isPrivate(m.modifier()) &&
             Modifier::isStatic(m.modifier()) == headStatic && m.arguments().length == argTypes.length {
           var fits = true
@@ -1366,8 +1366,8 @@ final class OnionSemanticMessages {
       if roots == null && m is TypedAST.MethodDefinition {
         val d = m as TypedAST.MethodDefinition
         if d.defaultsPending() && fitsLeadingParameters(d.arguments(), d.defaultsOmittableFrom(), argTypes) {
-          roots = SemanticMessages::stringList(d.defaultsHeldBackBy())
-          via = SemanticMessages::stringList(d.defaultsHeldBackVia())
+          roots = d.defaultsHeldBackBy()
+          via = d.defaultsHeldBackVia()
         }
       }
     }
@@ -1413,8 +1413,8 @@ final class OnionSemanticMessages {
         if roots == null && ctor is TypedAST.ConstructorDefinition {
           val d = ctor as TypedAST.ConstructorDefinition
           if d.defaultsPending() && fitsLeadingParameters(d.arguments(), d.defaultsOmittableFrom(), argTypes) {
-            roots = SemanticMessages::stringList(d.defaultsHeldBackBy())
-            via = SemanticMessages::stringList(d.defaultsHeldBackVia())
+            roots = d.defaultsHeldBackBy()
+            via = d.defaultsHeldBackVia()
           }
         }
       }

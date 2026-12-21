@@ -10,7 +10,7 @@ import org.scalatest.funsuite.AnyFunSuite
 class MethodArgumentCountSpec extends AnyFunSuite:
   test("method comparison reads no defensive argument arrays"):
     val table = new ClassTable("")
-    val owner = new ClassDefinition(null, false, 0, "Owner", null, Seq.empty)
+    val owner = new ClassDefinition(null, false, 0, "Owner", null, java.util.Collections.emptyList())
     def method(desc: String) = new CountingMethod(new MethodNode(Opcodes.ACC_PUBLIC, "call", desc, null, null), owner, table)
     val one = method("(I)V")
     val two = method("(II)V")
@@ -22,9 +22,9 @@ class MethodArgumentCountSpec extends AnyFunSuite:
     assert(one.reads + two.reads + wide.reads == 0)
 
   test("method comparison preserves its equal-name nonidentical-type boundary"):
-    val owner = new ClassDefinition(null, false, 0, "Owner", null, Seq.empty)
-    val first = new ClassDefinition(null, false, 0, "SameName", null, Seq.empty)
-    val second = new ClassDefinition(null, false, 0, "SameName", null, Seq.empty)
+    val owner = new ClassDefinition(null, false, 0, "Owner", null, java.util.Collections.emptyList())
+    val first = new ClassDefinition(null, false, 0, "SameName", null, java.util.Collections.emptyList())
+    val second = new ClassDefinition(null, false, 0, "SameName", null, java.util.Collections.emptyList())
     val left = new MethodDefinition(null, 0, owner, "call", Array(first, BasicType.INT), BasicType.VOID, null)
     val right = new MethodDefinition(null, 0, owner, "call", Array(second, BasicType.LONG), BasicType.VOID, null)
     // A nonidentical pair whose names compare equal is a tie, so the comparison goes on
@@ -37,7 +37,7 @@ class MethodArgumentCountSpec extends AnyFunSuite:
 
   test("ASM argument count does not request a defensive argument array"):
     val table = new ClassTable("")
-    val owner = new ClassDefinition(null, false, 0, "Owner", null, Seq.empty)
+    val owner = new ClassDefinition(null, false, 0, "Owner", null, java.util.Collections.emptyList())
     val node = new MethodNode(Opcodes.ACC_PUBLIC, "sum", "(II)I", null, null)
     val method = new CountingMethod(node, owner, table)
     assert(method.argumentCount == 2)

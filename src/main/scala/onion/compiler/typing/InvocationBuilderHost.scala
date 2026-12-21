@@ -45,11 +45,11 @@ final class InvocationBuilderHost(typing: Typing, calls: CallTypingContext) {
   /** `package` "" for the default package. */
   def loadOrNull(pkg: String, simpleName: String): ClassType =
     typing.load(typing.createFQCN(if (pkg.isEmpty) null else pkg, simpleName)).orNull
-  def interfacesOf(c: ClassType): java.util.List[ClassType] = CollectionConverters.asJava(c.interfaces)
+  def interfacesOf(c: ClassType): java.util.List[ClassType] = c.interfaces
   def isSuperType(a: Type, b: Type): Boolean = TypeRules.isSuperType(a, b)
   def typeArgumentName(t: Type): String = TraitInstanceKeys.typeArgumentName(t)
   def sourceForm(t: Type): String = onion.compiler.toolbox.OnionTypeForms.sourceForm(t)
-  def constraintsOf(tp: TypeParameter): java.util.List[ClassType] = CollectionConverters.asJava(tp.constraints)
+  def constraintsOf(tp: TypeParameter): java.util.List[ClassType] = tp.constraints
   def lookupLocal(context: LocalContext, name: String): ClosureLocalBinding = context.lookupOpt(name).orNull
   def substGet(subst: scala.collection.immutable.Map[String, Type], name: String): Type = subst.getOrElse(name, null)
   def substEntries(subst: scala.collection.immutable.Map[String, Type]): java.util.List[AnyRef] = {

@@ -13,7 +13,7 @@ class ClassReadingSpec extends AnyFunSpec {
   private def shown(t: TypedAST.Type): String = if (t == null) "null" else t.name
 
   private def shownParams(tps: Array[TypedAST.TypeParameter]): String =
-    tps.map(tp => s"${tp.name}<:${tp.upperBound.map(shown).getOrElse("-")}${tp.constraints.map(_.name).mkString("{", ",", "}")}").mkString("[", ",", "]")
+    tps.map(tp => s"${tp.name}<:${tp.upperBound.map(shown).getOrElse("-")}${tp.constraints.asScala.map(_.name).mkString("{", ",", "}")}").mkString("[", ",", "]")
 
   /** What the checker sees of a class, as text. */
   private def render(c: TypedAST.ClassType): String =
@@ -23,9 +23,9 @@ class ClassReadingSpec extends AnyFunSpec {
     if (c == null) return "absent"
     val out = new StringBuilder
     out ++= s"${c.name} mod=${c.modifier} iface=${c.isInterface} ${shownParams(c.typeParameters)}\n"
-    out ++= s"  super ${shown(c.superClass)}; interfaces ${c.interfaces.map(shown).mkString(",")}\n"
+    out ++= s"  super ${shown(c.superClass)}; interfaces ${c.interfaces.asScala.map(shown).mkString(",")}\n"
     out ++= s"  members ${c.memberClassNames.mkString(",")}; permits ${c.javaPermittedSubclassNames.mkString(",")}\n"
-    c.methods.map { m =>
+    c.methods.asScala.map { m =>
       val defaults = m.argumentsWithDefaults.map(a => s"${a.name}:${shown(a.argType)}${if (a.defaultValue.isDefined) "=" else ""}").mkString(",")
       val contract = m match {
         case a: AsmRefs.AsmMethodRef => s" contract=${a.contract}"

@@ -123,10 +123,10 @@ final class ConstructionHost(typing: Typing, bodyContext: TypingBodyContext, bod
   def mapFromQuietly(node: AST.TypeNode): Type = typing.mapFrom(node).orNull
   /** The declared type `node` names, read with the unit's names; null when it does not resolve (reported). */
   def mapFromDeclaredInUnit(node: AST.TypeNode): Type = typing.mapFromDeclared(node).orNull
-  def interfacesOf(ct: ClassType): Array[ClassType] = ct.interfaces.toArray
-  def methodsOf(ct: ClassType): Array[Method] = ct.methods.toArray
+  def interfacesOf(ct: ClassType): Array[ClassType] = ct.interfaces.toArray(new Array[ClassType](0))
+  def methodsOf(ct: ClassType): Array[Method] = ct.methods.toArray(new Array[Method](0))
   def sameClass(left: ClassType, right: ClassType): Boolean = TypeRelations.sameClass(left, right)
-  def applied(raw: ClassType, args: Array[Type]): ClassType = AppliedClassType(raw, args.toList)
+  def applied(raw: ClassType, args: Array[Type]): ClassType = AppliedClassType(raw, java.util.Arrays.asList(args*))
   def hasUpperBound(tp: TypeParameter): Boolean = tp.upperBound.isDefined
   def hasNamedArguments(node: AST.NewObject): Boolean = ArgumentHelpers.hasNamedArguments(node.argsList.asScala.toList)
   def defaultsOmittableFrom(c: ConstructorRef): Int = c.asInstanceOf[ConstructorDefinition].defaultsOmittableFrom

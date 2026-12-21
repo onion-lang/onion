@@ -12,8 +12,6 @@ import {
   onion.compiler.MultiTable
   onion.compiler.OrderedTable
   onion.compiler.TypedAST
-  scala.collection.immutable.Seq as SSeq
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /** Reflected member signatures are interpreted in the declaring class's generic environment. */
@@ -25,12 +23,12 @@ public:
     return result
   }
 
-  static def names(classes: Class[?][]?): SSeq[String] {
+  static def names(classes: Class[?][]?): List[String] {
     val result = new ArrayList[String]()
     if classes != null {
       foreach cls in classes { result.add(cls.getName()) }
     }
-    return CollectionConverters::asScala(result).toList()
+    return result
   }
 
   class ReflectClassType extends TypedAST.AbstractClassType {
@@ -100,16 +98,16 @@ public:
       return table.rootClass()
     }
 
-    def interfaces(): SSeq[TypedAST.ClassType] {
+    def interfaces(): List[TypedAST.ClassType] {
       val result = new ArrayList[TypedAST.ClassType]()
       foreach t in klass.getGenericInterfaces() {
         val mapped = mapper.toOnionType(t, generics().env())
         if mapped is TypedAST.ClassType { result.add(mapped as TypedAST.ClassType) }
       }
-      return CollectionConverters::asScala(result).toList()
+      return result
     }
 
-    def methods(): SSeq[TypedAST.Method] = CollectionConverters::asScala(methodTable().values()).toList()
+    def methods(): List[TypedAST.Method] = methodTable().values()
     def methods(name: String): TypedAST.Method[] = methodTable().get(name).toArray(new TypedAST.Method[0])
     def fields(): TypedAST.FieldRef[] = fieldTable().values().toArray(new TypedAST.FieldRef[0])
     def field(name: String): TypedAST.FieldRef = fieldTable().getOrNull(name) as TypedAST.FieldRef
@@ -125,12 +123,12 @@ public:
       return constructorsFound!!.clone() as TypedAST.ConstructorRef[]
     }
 
-    override def javaPermittedSubclassNames(): SSeq[String] {
+    override def javaPermittedSubclassNames(): List[String] {
       try { return ReflectionRefs::names(klass.getPermittedSubclasses()) }
       catch e: LinkageError { return ReflectionRefs::names(null) }
     }
 
-    override def memberClassNames(): SSeq[String] {
+    override def memberClassNames(): List[String] {
       try { return ReflectionRefs::names(klass.getDeclaredClasses()) }
       catch e: LinkageError { return ReflectionRefs::names(null) }
       catch e: SecurityException { return ReflectionRefs::names(null) }

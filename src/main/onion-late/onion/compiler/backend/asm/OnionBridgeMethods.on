@@ -11,7 +11,6 @@ import {
   org.objectweb.asm.Opcodes
   org.objectweb.asm.Type as AsmType
   org.objectweb.asm.commons.Method as AsmMethod
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /**
@@ -47,7 +46,7 @@ public:
     // SequencedCollection) yields one bridge and not a duplicate, a ClassFormatError.
     val emitted = new HashSet[String]()
     val ownByName = new HashMap[String, ArrayList[TypedAST.Method]]()
-    foreach own in CollectionConverters::asJava(classDef.methods()) {
+    foreach own in classDef.methods() {
       emitted.add(own.name() + methodDesc(own.returnType(), own.arguments()))
       var sameName = ownByName.get(own.name())
       if sameName == null {
@@ -59,7 +58,7 @@ public:
 
     foreach source in sources {
       val subst = source.subst()
-      foreach slot in CollectionConverters::asJava(source.raw().methods()) {
+      foreach slot in source.raw().methods() {
         // A final slot is never bridged: the JVM rejects the class (typing reports E0039).
         if !(Modifier::isStatic(slot.modifier()) || Modifier::isPrivate(slot.modifier()) || Modifier::isFinal(slot.modifier())) {
           val impl = implementationOf(classDef, slot, subst, ownByName.get(slot.name()))
@@ -226,7 +225,7 @@ private:
     foreach source in collectSupertypes(classDef) {
       val face = source.raw()
       if face.isInterface() && face !== slot.affiliation() {
-        foreach method in CollectionConverters::asJava(rawOf(face).methods()) {
+        foreach method in rawOf(face).methods() {
           if method.name() == slot.name() && !Modifier::isStatic(method.modifier()) && !Modifier::isAbstract(method.modifier()) &&
              Modifier::isPublic(method.modifier()) && sameErasedParameters(method.arguments(), args, source.subst()) &&
              isBridgeableReturn(slotReturn, substitute(method.returnType(), source.subst())) { return method }
@@ -265,7 +264,7 @@ private:
   // `subst`, erase to `args`.
   def sameParameters(raw: TypedAST.ClassType, slot: TypedAST.Method, args: TypedAST.Type[],
                      subst: HashMap[String, TypedAST.Type]): TypedAST.Method? {
-    foreach method in CollectionConverters::asJava(raw.methods()) {
+    foreach method in raw.methods() {
       if method.name() == slot.name() && isVisibleInstance(method) && sameErasedParameters(method.arguments(), args, subst) {
         return method
       }
@@ -302,20 +301,20 @@ private:
     val slots = new LinkedHashMap[String, JBoolean]()
     if !cls.isInterface() && cls.superClass() != null { slots.putAll(ownersOf(cls.superClass())) }
     val seen = new HashSet[TypedAST.ClassType]()
-    foreach face in CollectionConverters::asJava(cls.interfaces()) { addInterfaceSlots(face, seen, slots) }
+    foreach face in cls.interfaces() { addInterfaceSlots(face, seen, slots) }
     return slots
   }
 
   def addInterfaceSlots(face: TypedAST.ClassType, seen: HashSet[TypedAST.ClassType], slots: LinkedHashMap[String, JBoolean]): void {
     val raw = rawOf(face)
     if !seen.add(raw) { return }
-    foreach method in CollectionConverters::asJava(raw.methods()) {
+    foreach method in raw.methods() {
       if isVisibleInstance(method) {
         val slot = method.name() + paramDesc(method.arguments())
         if !slots.containsKey(slot) { slots.put(slot, JBoolean::valueOf(!Modifier::isAbstract(method.modifier()))) }
       }
     }
-    foreach parent in CollectionConverters::asJava(raw.interfaces()) { addInterfaceSlots(parent, seen, slots) }
+    foreach parent in raw.interfaces() { addInterfaceSlots(parent, seen, slots) }
   }
 
   // The slots of an instance of `cls`: inherited ones and its own methods.
@@ -324,7 +323,7 @@ private:
     val done = ownersMemo.get(raw)
     if done != null { return done }
     val slots = inheritedOwners(raw)
-    foreach method in CollectionConverters::asJava(raw.methods()) {
+    foreach method in raw.methods() {
       if isVisibleInstance(method) {
         slots.put(method.name() + paramDesc(method.arguments()), JBoolean::valueOf(!Modifier::isAbstract(method.modifier())))
       }
@@ -345,7 +344,7 @@ private:
     val nothing = new HashMap[String, TypedAST.Type]()
     // An interface's superClass is Object, whose methods no default method overrides.
     if !classDef.isInterface() { traverse(classDef.superClass(), nothing, found, visitedApplied, visitedRaw) }
-    foreach face in CollectionConverters::asJava(classDef.interfaces()) { traverse(face, nothing, found, visitedApplied, visitedRaw) }
+    foreach face in classDef.interfaces() { traverse(face, nothing, found, visitedApplied, visitedRaw) }
     return found
   }
 
@@ -362,7 +361,7 @@ private:
         val next = argumentsOf(applied as TypedAST.ClassType, new HashMap[String, TypedAST.Type]())
         found.add(new Source(raw, next))
         traverse(raw.superClass(), next, found, visitedApplied, visitedRaw)
-        foreach face in CollectionConverters::asJava(raw.interfaces()) { traverse(face, next, found, visitedApplied, visitedRaw) }
+        foreach face in raw.interfaces() { traverse(face, next, found, visitedApplied, visitedRaw) }
       }
     } else {
       val raw = tp as TypedAST.ClassType
@@ -371,7 +370,7 @@ private:
         if !generic { found.add(new Source(raw, new HashMap[String, TypedAST.Type]())) }
         val next = if generic { new HashMap[String, TypedAST.Type]() } else { subst }
         traverse(raw.superClass(), next, found, visitedApplied, visitedRaw)
-        foreach face in CollectionConverters::asJava(raw.interfaces()) { traverse(face, next, found, visitedApplied, visitedRaw) }
+        foreach face in raw.interfaces() { traverse(face, next, found, visitedApplied, visitedRaw) }
       }
     }
   }

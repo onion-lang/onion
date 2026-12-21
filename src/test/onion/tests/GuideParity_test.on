@@ -1,0 +1,166 @@
+import {
+  regression.ReferenceSuite
+  java.util.regex.Pattern
+}
+
+class GuideParitySpec extends ReferenceSuite {
+  val en: String = "CLAUDE.md"
+  val ja: String = "docs/ja/CLAUDE_ja.md"
+
+  def under(path: String, heading: String, stop: String = "^## .*"): String {
+    val lines = read(path).lines().toList()
+    var i = 0
+    while i < lines.size() && lines.get(i).trim() != heading { i += 1 }
+    assert(i < lines.size(), path + " missing " + heading)
+    val start = i + 1
+    i = start
+    while i < lines.size() && !lines.get(i).trim().matches(stop) { i += 1 }
+    return String::join("\n", lines.subList(start, i))
+  }
+
+  def count(doc: String, regex: String): Int {
+    var total = 0
+    foreach line in doc.lines().toList() { if line.matches(regex) { total += 1 } }
+    return total
+  }
+
+  def compare(left: String, right: String, pattern: String): void {
+    val expected = count(left, pattern)
+    assert(expected > 0, pattern)
+    assertEquals(count(right, pattern), expected)
+  }
+
+  def checkAll(text: String, phrases: List[String]): void {
+    foreach phrase in phrases { assert(text.contains(phrase), phrase) }
+  }
+
+  def checkExamples(enPath: String, jaPath: String, regex: String): void {
+    val pattern = Pattern::compile(regex)
+    val expected = pattern.matcher(read(enPath))
+    val translated = pattern.matcher(read(jaPath))
+    val tokens = new java.util.HashSet[String]()
+    while translated.find() { tokens.add(translated.group()) }
+    assert(expected.find(), enPath)
+    expected.reset()
+    while expected.find() { assert(tokens.contains(expected.group()), expected.group()) }
+  }
+
+public:
+  def this {
+    test("compiler options have the same number of bullets") {
+      compare(under(en, "### Compiler Options (for onionc/onion)"),
+        under(ja, "### コンパイラオプション (onionc/onion用)"), "\\s*- .*")
+    }
+    test("known limitations have the same number of bullets") {
+      compare(under(en, "## Known Limitations"), under(ja, "## 既知の制限"), "\\s*- .*")
+    }
+    test("syntax mistake chapters have the same number of sections") {
+      compare(under(en, "## Common Syntax Mistakes (IMPORTANT)"), under(ja, "## よくある構文ミス（重要）"), "\\s*### .*")
+    }
+    test("both testing sections explain locale independence") {
+      assert(count(under(en, "## Testing"), "\\s*\\*\\*Locale-independence \\(IMPORTANT\\):\\*\\*.*") > 0)
+      assert(count(under(ja, "## テスト"), "\\s*\\*\\*ロケール非依存性（重要）:\\*\\*.*") > 0)
+    }
+    test("record mistake tables have the same number of rows") {
+      compare(under(en, "### Records", "### .*"), under(ja, "### レコード", "### .*"), "\\s*\\|.*")
+    }
+    test("both record tables show Kotlin and Scala mistakes") {
+      foreach path in [en, ja] { checkAll(read(path), ["data class Point", "case class Point"]) }
+    }
+    val stop = "##[#]? .*"
+    test("advanced features cover shape-first scripting") {
+      checkAll(under(en, "### Advanced Features", stop), ["Shape-First Scripting", "re\"", "from re\"", "|>", "auto-CLI"])
+    }
+    test("the Japanese advanced features section covers scripting") {
+      checkAll(under(ja, "### 高度な機能", stop), ["re\"", "from re\"", "|>", "auto-CLI"])
+    }
+    test("English pipeline covers mutual recursion") {
+      checkAll(read(en), ["Mutual Recursion Optimization", "OnionMutualRecursionOptimization.on"])
+    }
+    test("Japanese pipeline covers mutual recursion") {
+      checkAll(read(ja), ["相互再帰最適化", "OnionMutualRecursionOptimization.on"])
+    }
+    test("the phase lists have the same number of entries") {
+      compare(under(en, "### Core Compiler Phases", stop), under(ja, "### コアコンパイラフェーズ", stop), "\\d+\\. \\*\\*.*")
+    }
+
+    test("basic examples cover the same APIs") {
+      checkExamples("docs/examples/basic.md", "docs/ja/examples/basic.md", "(Csv|Regex|JInt)::\\w+")
+    }
+    test("the examples index names all examples") {
+      checkExamples("docs/examples/overview.md", "docs/ja/examples/index.md", "`\\w+\\.on`")
+    }
+    test("scripting examples cover the same APIs") {
+      checkExamples("docs/guide/scripting.md", "docs/ja/guide/scripting.md", "(Args|Proc|Files|Http|Json)::\\w+")
+    }
+    val overview = "docs/guide/overview.md"
+    val translated = "docs/ja/guide/overview.md"
+    test("language characteristics have matching subsections") {
+      compare(under(overview, "## Language Characteristics"), under(translated, "## 主な特徴"), "\\s*### .*")
+    }
+    test("syntax highlights have matching subsections") {
+      compare(under(overview, "## Syntax Highlights"), under(translated, "## 構文のハイライト"), "\\s*### .*")
+    }
+    val objects = "docs/ja/guide/classes-and-objects.md"
+    test("methods include overloads") { checkAll(read(objects), ["## メソッド", "オーバーロード"]) }
+    test("the this reference includes its static restriction") {
+      checkAll(read(objects), ["## `this` 参照", "E0117", "static"])
+    }
+    test("enum instance method example") { assert(read(objects).contains("heavierThan")) }
+    test("enum conversion example") { assert(read(objects).contains("valueOf")) }
+    foreach phrase in ["## 継承のベストプラクティス", "LuxurySedan", "value * 3"] {
+      test("inheritance guide includes " + phrase) { assert(read("docs/ja/guide/inheritance.md").contains(phrase)) }
+    }
+    test("Nothing covers expressions that never return") {
+      checkAll(under("docs/ja/guide/variables-and-types.md", "## 型システム", "[#]{1,2}[^#]*"),
+        ["Nothing", "return", "throw", "break", "continue"])
+    }
+    val safety = "docs/ja/guide/null-safety.md"
+    val heading = "## Nullable対応ジェネリクス"
+    test("nullable generics cover E0057") { assert(under(safety, heading, "[#]{1,2}[^#].*").contains("E0057")) }
+    test("nullable generics cover upper bounds") {
+      val doc = under(safety, heading, "[#]{1,2}[^#].*")
+      assert(doc.contains("extends B?") || doc.contains("extends Comparable?"))
+    }
+    test("nullable generics cover inference") { assert(under(safety, heading, "[#]{1,2}[^#].*").contains("推論")) }
+    val factories = ["Shapes::regex", "Shapes::json", "Shapes::config", "Shapes::yaml"]
+    test("English shape guide covers the factories") {
+      checkAll(under("docs/guide/shapes.md", "## When to reach for `Shapes` directly"), factories)
+    }
+    test("Japanese shape guide covers the factories") {
+      checkAll(under("docs/ja/guide/shapes.md", "## `Shapes` を直接使うとき"), factories)
+    }
+
+    test("the read comment belongs directly above FileResource.read") {
+      val text = read("src/main/java/onion/FileResource.java")
+      val lossless = text.indexOf("public <T> Outcome<Lossless<T>> readLossless(Shape<T> shape)")
+      val comment = text.indexOf("Named `read` rather than `as`")
+      val method = text.indexOf("public <T> Outcome<T> read(Shape<T> shape)")
+      assert(lossless >= 0 && lossless < comment && comment < method)
+      val end = text.indexOf("*/", comment)
+      assert(end > comment && text.substring(end + 2, method).trim().isEmpty())
+    }
+    foreach name in ["Http", "DateTime"] {
+      test(name + " documents qualified calls") {
+        val text = read("src/main/java/onion/" + name + ".java")
+        assert(!text.contains("can be used without import"))
+        assert(text.contains(name + "::"))
+      }
+    }
+    test("Regex is available without imports") {
+      assert(read("src/main/onion/onion/Regex.on").contains("can be used without import"))
+    }
+    test("formatter preserves a leading tab") {
+      val source = "import {\n\tjava.util.*\n}\n"
+      assertEquals(onion.tools.format.OnionFormatter::format(source).text(), source)
+    }
+    test("English server docs agree with tab preservation") {
+      assert(!read("docs/tools/language-server.md").contains("converts leading tabs to spaces"))
+    }
+    test("Japanese server docs agree with tab preservation") {
+      assert(!read("docs/ja/tools/language-server.md").contains("行頭のタブをスペースに変換"))
+    }
+  }
+}
+
+new GuideParitySpec().run()

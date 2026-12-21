@@ -1,0 +1,221 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.LocalContext
+  onion.compiler.Location
+  onion.compiler.Modifier
+  onion.compiler.SemanticError
+  onion.compiler.SemanticErrorReporter
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  onion.compiler.toolbox.OnionBoxingRules
+  onion.compiler.typing.session.BodyTypingContext
+  java.util.ArrayList
+}
+
+// Keep the original declaration's signature while exposing its applied owner.
+final class AppliedConstructor(val ctor: TypedAST.ConstructorRef, val applied: TypedAST.ClassType, val vararg: Boolean) conforms TypedAST.ConstructorRef {
+public:
+  def modifier(): Int = ctor.modifier()
+  def affiliation(): TypedAST.ClassType = applied
+  def name(): String = ctor.name()
+  def getArgs(): TypedAST.Type[] = ctor.getArgs()
+  def isVararg(): Boolean = vararg
+}
+
+final class ConstructionHost(val typing: Typing, val bodyContext: BodyTypingContext, val body: TypingBody) {
+  // A vararg failure reported here must not produce a second not-found diagnostic.
+  val sentinel: Object = new Object()
+public:
+  def reported(): Object =
+    sentinel
+  def definition(): TypedAST.ClassDefinition =
+    bodyContext.definition()
+  def typedQuietly(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    CallReachParts::term(typing.withSuppressedReporting(ScalaInterop::byName(() -> body.typed(node, context, expected))))
+  def wildcardsAtBounds(formal: TypedAST.Type): TypedAST.Type =
+    TypeCheckingHelpers::wildcardsAtBounds(formal)
+  def substitutedFormals(typeRef: TypedAST.ClassType, c: TypedAST.ConstructorRef): TypedAST.Type[] {
+    val subst = TypeSubstitution::classSubstitution(typeRef)
+    val args = c.getArgs()
+    val result = new TypedAST.Type[args.length]
+    for var i: Int = 0; i < args.length; i++ {
+      result[i] = TypeSubstitution::substituteType(args[i], subst, ScalaInterop::emptyMap(), false)
+    }
+    return result
+  }
+  def fillsDefaults(c: TypedAST.ConstructorRef, count: Int): Boolean {
+    if !(c is TypedAST.ConstructorDefinition) { return false }
+    val ctor = c as TypedAST.ConstructorDefinition
+    val args = ctor.argumentsWithDefaults()
+    return args != null && count < args.length && count >= ctor.minArguments()
+  }
+  def isConstructorDefinition(c: TypedAST.ConstructorRef): Boolean =
+    (c is TypedAST.ConstructorDefinition)
+  def findConstructorWhere(typeRef: TypedAST.ClassType, params: TypedAST.Term[], fits: java.util.function.BiPredicate[TypedAST.ConstructorRef, TypedAST.Term[]]): TypedAST.ConstructorRef[] =
+    typeRef.findConstructor(params, (c: TypedAST.ConstructorRef) -> fits.test(c, params))
+  def appliedConstructor(ctor: TypedAST.ConstructorRef, applied: TypedAST.ClassType, vararg: Boolean): TypedAST.ConstructorRef =
+    new AppliedConstructor(ctor, applied, vararg)
+  def isConstructorAccessibleByNew(c: TypedAST.ConstructorRef): Boolean =
+    MemberAccess::isConstructorAccessibleByNew(c, bodyContext.definition())
+  def isAssignableWithBoxing(target: TypedAST.Type, source: TypedAST.Type): Boolean =
+    TypeRelations::isAssignableWithBoxing(target, source, bodyContext.table(), true)
+  def isConstructorArgAssignable(target: TypedAST.Type, source: TypedAST.Type): Boolean =
+    TypeRelations::isConstructorArgAssignable(target, source, bodyContext.table())
+  def typeVariableSlotFits(slot: TypedAST.Type, arg: TypedAST.Term): Boolean =
+    AssignabilitySupport::typeVariableSlotFits(slot, arg, bodyContext.table())
+  def isBareNullableTypeVariable(tp: TypedAST.Type): Boolean =
+    TypeRelations::isBareNullableTypeVariable(tp)
+  def constantIntOf(term: TypedAST.Term): Integer {
+    val value = ConstantNarrowing::constantIntOf(term)
+    if value.isEmpty() { return null }
+    return value.get() as Integer
+  }
+  def constantFits(bt: TypedAST.BasicType, value: Int): Boolean =
+    ConstantNarrowing::fits(bt, value)
+  def unboxing(term: TypedAST.Term, target: TypedAST.BasicType): TypedAST.Term =
+    OnionBoxingRules::unboxing(bodyContext.table(), term, target)
+  def adaptArgument(term: TypedAST.Term, formal: TypedAST.Type): TypedAST.Term =
+    OnionBoxingRules::adaptArgument(bodyContext.table(), term, formal)
+  def adaptArguments(terms: TypedAST.Term[], formals: TypedAST.Type[]): TypedAST.Term[] =
+    OnionBoxingRules::adaptArguments(bodyContext.table(), terms, formals)
+  def primitiveOfNonNullBox(slot: TypedAST.Type): TypedAST.BasicType =
+    ScalaInterop::orNull(ArgumentHelpers::primitiveOfNonNullBox(slot))
+  def primitiveTypeArgumentNullHint(): Object =
+    SemanticErrorReporter::PrimitiveTypeArgumentNullHint
+  def warnNullToNonNullable(location: Location, typeName: String): void {
+    bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
+    bodyContext.warningReporter().nullToNonNullable(location, typeName)
+  }
+  def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    ScalaInterop::orNull(body.typed(node, context, expected))
+  def typedTerms(nodes: AST.Expression[], context: LocalContext): TypedAST.Term[] =
+    body.typedTerms(nodes, context)
+  def report(error: SemanticError, node: AST.Node, items: Object[]): void =
+    bodyContext.report(error, node, ScalaInterop::varargs(items))
+  def rootClass(): TypedAST.ClassType =
+    bodyContext.rootClass()
+  def types(terms: TypedAST.Term[]): TypedAST.Type[] =
+    body.types(terms)
+  def tryFindMethod(node: AST.Node, target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method =
+    ScalaInterop::orNull(body.tryFindMethod(node, target, name, params, null).toOption())
+  def tryUnboxToInteger(term: TypedAST.Term): TypedAST.Term =
+    OnionBoxingRules::tryUnboxToInteger(bodyContext.table(), term)
+  def unboxedType(tp: TypedAST.Type): TypedAST.BasicType =
+    OnionBoxingRules::unboxedType(bodyContext.table(), tp)
+  def isAssignable(target: TypedAST.Type, source: TypedAST.Type): Boolean =
+    TypedAST.TypeRules::isAssignable(target, source)
+  def isIntegerTerm(term: TypedAST.Term): Boolean =
+    term.isBasicType() && (term.`type`() as TypedAST.BasicType).isInteger()
+  def isVoidOrBoolean(tp: TypedAST.Type): Boolean =
+    (tp === TypedAST.BasicType::VOID) || (tp === TypedAST.BasicType::BOOLEAN)
+  def intType(): TypedAST.Type =
+    TypedAST.BasicType::INT
+  def isNullableTypeVariable(tp: TypedAST.Type): Boolean =
+    tp is TypedAST.TypeVariableType && (tp as TypedAST.TypeVariableType).nullability() == TypedAST.Nullability::Nullable
+  def withClassOnly(tp: TypedAST.Type, target: TypedAST.Type): TypedAST.Type =
+    TypeSubst::withClassOnly(tp, target)
+  def withCast(term: TypedAST.Term, target: TypedAST.Type): TypedAST.Term =
+    TypeSubst::withCast(term, target)
+  def nullableOf(tp: TypedAST.Type): TypedAST.Type =
+    TypedAST.NullableType::of(tp)
+  def mapFromDeclared(node: AST.TypeNode): TypedAST.Type =
+    ScalaInterop::orNull(typing.mapFromDeclared(node, bodyContext.mapper()))
+  def loadArray(base: TypedAST.Type, dimension: Int): TypedAST.ArrayType =
+    typing.loadArray(base, dimension)
+  def INCOMPATIBLE_TYPE(): SemanticError =
+    SemanticError::valueOf("INCOMPATIBLE_TYPE")
+  def TYPE_PARAMETER_MAY_BE_NULL(): SemanticError =
+    SemanticError::valueOf("TYPE_PARAMETER_MAY_BE_NULL")
+  def METHOD_NOT_FOUND(): SemanticError =
+    SemanticError::valueOf("METHOD_NOT_FOUND")
+  def NULLABLE_MEMBER_ACCESS(): SemanticError =
+    SemanticError::valueOf("NULLABLE_MEMBER_ACCESS")
+  def INVALID_METHOD_CALL_TARGET(): SemanticError =
+    SemanticError::valueOf("INVALID_METHOD_CALL_TARGET")
+  def lambdaSlotFits(slot: TypedAST.Type, term: TypedAST.Term): Boolean =
+    AssignabilitySupport::lambdaSlotFits(slot, term, bodyContext.table())
+  def functionalView(target: TypedAST.ClassType): TypedAST.ClassType =
+    FunctionalInterfaces::functionalView(target)
+  def isAbstract(modifier: Int): Boolean =
+    Modifier::isAbstract(modifier)
+  def evaluateInWrittenOrder(node: AST.NewObject, ctor: TypedAST.ConstructorDefinition, resolved: TypedAST.Term[], context: LocalContext): TypedAST.Term[] {
+    val names = new ArrayList[String]()
+    foreach arg in ctor.argumentsWithDefaults() { names.add(arg.name()) }
+    return ArgumentHelpers::evaluateInWrittenOrder(ScalaInterop::list(node.argsList()), ScalaInterop::list(names), resolved, context)
+  }
+  def argumentsWithDefaults(c: TypedAST.ConstructorRef): TypedAST.MethodArgument[] {
+    if !(c is TypedAST.ConstructorDefinition) { return null }
+    return (c as TypedAST.ConstructorDefinition).argumentsWithDefaults()
+  }
+  def minArguments(c: TypedAST.ConstructorRef): Int =
+    (c as TypedAST.ConstructorDefinition).minArguments()
+  def defaultOf(arg: TypedAST.MethodArgument): TypedAST.Term =
+    ScalaInterop::orNull(arg.defaultValue())
+  def substitutedType(typeRef: TypedAST.ClassType, t: TypedAST.Type): TypedAST.Type =
+    TypeSubstitution::substituteType(t, TypeSubstitution::classSubstitution(typeRef), ScalaInterop::emptyMap(), false)
+  def mapFromQuietly(node: AST.TypeNode): TypedAST.Type =
+    ScalaInterop::orNull(typing.mapFrom(node))
+  def mapFromDeclaredInUnit(node: AST.TypeNode): TypedAST.Type =
+    ScalaInterop::orNull(typing.mapFromDeclared(node))
+  def interfacesOf(ct: TypedAST.ClassType): TypedAST.ClassType[] =
+    ct.interfaces().toArray(new TypedAST.ClassType[0])
+  def methodsOf(ct: TypedAST.ClassType): TypedAST.Method[] =
+    ct.methods().toArray(new TypedAST.Method[0])
+  def sameClass(left: TypedAST.ClassType, right: TypedAST.ClassType): Boolean =
+    TypeRelations::sameClass(left, right)
+  def applied(raw: TypedAST.ClassType, args: TypedAST.Type[]): TypedAST.ClassType =
+    new TypedAST.AppliedClassType(raw, args)
+  def hasUpperBound(tp: TypedAST.TypeParameter): Boolean =
+    tp.upperBound().isDefined()
+  def hasNamedArguments(node: AST.NewObject): Boolean =
+    ArgumentHelpers::hasNamedArguments(ScalaInterop::list(node.argsList()))
+  def defaultsOmittableFrom(c: TypedAST.ConstructorRef): Int =
+    (c as TypedAST.ConstructorDefinition).defaultsOmittableFrom()
+  def typedTermsQuietly(nodes: AST.Expression[], context: LocalContext): TypedAST.Term[] =
+    typing.withSuppressedReporting(ScalaInterop::byName(() -> body.typedTerms(nodes, context)))
+  def inferClassTypeArguments(node: AST.NewObject, raw: TypedAST.ClassType, candidate: TypedAST.ConstructorRef, formals: TypedAST.Type[], args: TypedAST.Term[]): TypedAST.Type[] {
+    val typeParams = raw.typeParameters()
+    val synthetic = new TypedAST.MethodDefinition(node.location(), candidate.modifier(), raw, "<init>", formals, raw, null, typeParams)
+    val bindings = typing.withSuppressedReporting(ScalaInterop::byName(() ->
+      GenericMethodTypeArguments::inferWithoutDefaults(typing, node, synthetic, args, ScalaInterop::emptyMap(), null)))
+    val result = new TypedAST.Type[typeParams.length]
+    for var i: Int = 0; i < typeParams.length; i++ {
+      val name = typeParams[i].name()
+      if !bindings.contains(name) { return null }
+      result[i] = bindings.apply(name)
+    }
+    return result
+  }
+  def checkInferredTypeArgumentBounds(node: AST.NewObject, applied: TypedAST.ClassType): void =
+    typing.checkInferredTypeArgumentBounds(node.typeRef(), applied as TypedAST.AppliedClassType)
+  def suppressedErrorCount(): Long =
+    typing.suppressedErrorCount()
+  def reportErrorsMutedInKeptArguments(node: AST.NewObject, formals: TypedAST.Type[], context: LocalContext): void =
+    ArgumentHelpers::reportErrorsMutedInKeptArguments(typing, ScalaInterop::list(node.argsList()), formals,
+      (arg: AST.Expression, formal: TypedAST.Type) -> {
+        body.typed(arg, context, formal)
+        return scala.runtime.BoxedUnit::UNIT
+      })
+  def ownViewRejects(expected: TypedAST.Type, actual: TypedAST.Type): Boolean =
+    TypeRelations::ownViewRejects(bodyContext.table(), expected, actual)
+  def isSuperTypeByIdentity(left: TypedAST.Type, right: TypedAST.Type): Boolean =
+    TypedAST.TypeRules::isSuperTypeByIdentity(left, right)
+  def CANNOT_INSTANTIATE_PRIMITIVE_TYPE(): SemanticError =
+    SemanticError::valueOf("CANNOT_INSTANTIATE_PRIMITIVE_TYPE")
+  def ABSTRACT_CLASS_INSTANTIATION(): SemanticError =
+    SemanticError::valueOf("ABSTRACT_CLASS_INSTANTIATION")
+  def CONSTRUCTOR_NOT_FOUND(): SemanticError =
+    SemanticError::valueOf("CONSTRUCTOR_NOT_FOUND")
+  def UNKNOWN_PARAMETER_NAME(): SemanticError =
+    SemanticError::valueOf("UNKNOWN_PARAMETER_NAME")
+  def DUPLICATE_ARGUMENT(): SemanticError =
+    SemanticError::valueOf("DUPLICATE_ARGUMENT")
+  def POSITIONAL_AFTER_NAMED(): SemanticError =
+    SemanticError::valueOf("POSITIONAL_AFTER_NAMED")
+  def AMBIGUOUS_CONSTRUCTOR(): SemanticError =
+    SemanticError::valueOf("AMBIGUOUS_CONSTRUCTOR")
+  def METHOD_NOT_ACCESSIBLE(): SemanticError =
+    SemanticError::valueOf("METHOD_NOT_ACCESSIBLE")
+}

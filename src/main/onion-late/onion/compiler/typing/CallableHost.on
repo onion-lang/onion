@@ -1,0 +1,53 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.ClosureLocalBinding
+  onion.compiler.LocalContext
+  onion.compiler.Modifier
+  onion.compiler.SemanticError
+  onion.compiler.TypedAST
+  onion.compiler.typing.session.BodyTypingContext
+}
+
+final class CallableHost(val bodyContext: BodyTypingContext, val calls: CallTypingContext) {
+public:
+  def found(term: TypedAST.Term): Object =
+    MethodCallGlue::lookupFound(term)
+  def error(): Object =
+    MethodCallGlue::lookupError()
+  def notFound(): Object =
+    MethodCallGlue::lookupNotFound()
+  def report(error: SemanticError, node: AST.Node, items: Object[]): void =
+    bodyContext.report(error, node, ScalaInterop::varargs(items))
+  def hasTypeArgs(node: AST.UnqualifiedMethodCall): Boolean =
+    !node.typeArgsList().isEmpty()
+  def callNode(node: AST.UnqualifiedMethodCall): AST.MethodCall =
+    new AST.MethodCall(node.location(), new AST.Id(node.location(), node.name()), "call", node.argsList(), java.util.Collections::emptyList[AST.TypeNode]())
+  def typeCallOn(node: AST.MethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, params: TypedAST.Term[], context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    ScalaInterop::orNull(calls.typeMethodCallOnObject(node, target, targetType, params, context, expected))
+  def definition(): TypedAST.ClassType =
+    bodyContext.definition()
+  def isTopLevelClass(owner: TypedAST.ClassType): Boolean =
+    bodyContext.topLevelClass().contains(owner)
+  def findField(owner: TypedAST.ObjectType, name: String): TypedAST.FieldRef =
+    MemberAccess::findField(owner, name)
+  def isAccessible(member: TypedAST.MemberRef, owner: TypedAST.ClassType): Boolean =
+    MemberAccess::isMemberAccessible(member, owner)
+  def isStatic(member: TypedAST.MemberRef): Boolean =
+    Modifier::isStatic(member.modifier())
+  def staticFieldRef(node: AST.Node, owner: TypedAST.ClassType, field: TypedAST.FieldRef): TypedAST.Term =
+    new TypedAST.RefStaticField(node.location(), owner, field)
+  def instanceFieldRef(owner: TypedAST.ClassType, field: TypedAST.FieldRef, context: LocalContext): TypedAST.Term =
+    new TypedAST.RefField(if context.isClosure() { new TypedAST.OuterThis(owner) } else { new TypedAST.This(owner) }, field)
+  def fieldNarrowing(context: LocalContext, name: String): TypedAST.Type =
+    ScalaInterop::orNull(context.getFieldNarrowing(name))
+  def flowNarrowing(context: LocalContext, name: String): TypedAST.Type =
+    ScalaInterop::orNull(context.getFlowNarrowing(name))
+  def refLocal(binding: ClosureLocalBinding): TypedAST.Term =
+    new TypedAST.RefLocal(binding)
+  def cast(term: TypedAST.Term, to: TypedAST.Type): TypedAST.Term =
+    new TypedAST.AsInstanceOf(term, to)
+  def NULLABLE_MEMBER_ACCESS(): SemanticError =
+    SemanticError::valueOf("NULLABLE_MEMBER_ACCESS")
+}

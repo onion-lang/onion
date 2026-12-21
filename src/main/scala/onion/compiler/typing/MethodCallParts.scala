@@ -3,7 +3,7 @@ package onion.compiler.typing
 import onion.compiler.*
 import onion.compiler.SemanticError.*
 import onion.compiler.TypedAST.*
-import onion.compiler.typing.session.TypingBodyContext
+import onion.compiler.typing.session.BodyTypingContext
 
 import java.util.{TreeSet => JTreeSet}
 
@@ -164,7 +164,7 @@ object MethodCallGlue {
       context, expected, indices(set), (m, ps) => Option(build.apply(m, ps))).orNull
   /** An `Option[Option[Term]]` read as a lookup that answered (`CallFound`) or not (null). */
   def found(answer: Option[Option[Term]]): CallFound = answer.map(r => new CallFound(r.orNull)).orNull
-  def interfaces(t: ObjectType): Array[ClassType] = t.interfaces.toArray
+  def interfaces(t: ObjectType): Array[ClassType] = t.interfaces.toArray(new Array[ClassType](0))
   /** The private synthetic method `access$super$..` that holds a `super.f(..)` for a closure (#2636). */
   def accessorMethod(contextClass: ClassDefinition, name: String, argTypes: Array[Type], method: Method): MethodDefinition =
     new MethodDefinition(null, Modifier.PRIVATE | Modifier.SYNTHETIC, contextClass, name, argTypes, method.returnType, null, method.typeParameters)

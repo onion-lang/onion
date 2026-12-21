@@ -298,7 +298,7 @@ private:
 public:
   def memberClassCandidates(outer: TypedAST.ClassType, prefix: String): SSeq[String] {
     val names = new ArrayList[String]()
-    foreach binary in CollectionConverters::asJava(outer.memberClassNames()) {
+    foreach binary in outer.memberClassNames() {
       val simple = binary.substring(binary.lastIndexOf('$') + 1)
       if !simple.isEmpty() && !JCharacter::isDigit(simple.charAt(0)) { names.add(prefix + "." + simple) }
     }

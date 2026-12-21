@@ -16,7 +16,7 @@ import {
 }
 
 record DeclarationBodySupport(typing: onion.compiler.Typing, unitContext: onion.compiler.typing.session.TypingUnitContext,
-                              bodyContext: onion.compiler.typing.session.TypingBodyContext, fields: ClassInitializerHost,
+                              bodyContext: onion.compiler.typing.session.BodyTypingContext, fields: ClassInitializerHost,
                               defaults: OnionParameterDefaults, methods: OnionMethodBodies, clauses: OnionContractClauses,
                               body: TypingBody)
 
@@ -557,29 +557,29 @@ public:
   }
   /** Makes `definition` the class being typed, with its own name resolver. */
   def enter(definition: TypedAST.ClassDefinition): void {
-    unitContext.`currentDefinition_$eq`(definition)
+    unitContext.setCurrentDefinition(definition)
     val m = typing.find(definition.name())
-    if !m.isEmpty() { unitContext.`currentMapper_$eq`(m.get() as NameResolver) }
+    if !m.isEmpty() { unitContext.setCurrentMapper(m.get() as TypeNameResolver) }
   }
   def leave(): void {
     val noDefinition: TypedAST.ClassDefinition? = null
-    val noMapper: NameResolver? = null
-    unitContext.`currentDefinition_$eq`(noDefinition as TypedAST.ClassDefinition)
-    unitContext.`currentMapper_$eq`(noMapper as NameResolver)
+    val noMapper: TypeNameResolver? = null
+    unitContext.setCurrentDefinition(noDefinition as TypedAST.ClassDefinition)
+    unitContext.setCurrentMapper(noMapper as TypeNameResolver)
   }
   def enterTopClass(): void {
     val top = typing.loadTopClass()
     if !top.isEmpty() && (top.get() is TypedAST.ClassDefinition) {
-      unitContext.`currentDefinition_$eq`(top.get() as TypedAST.ClassDefinition)
+      unitContext.setCurrentDefinition(top.get() as TypedAST.ClassDefinition)
     }
     val m = typing.findTopClassMapper()
-    if !m.isEmpty() { unitContext.`currentMapper_$eq`(m.get() as NameResolver) }
+    if !m.isEmpty() { unitContext.setCurrentMapper(m.get() as TypeNameResolver) }
   }
   /** Runs `body` with the type parameters `node` declares in scope, over none (`fresh`) or over those in scope now. */
   def withTypeParams(node: AST.Node, fresh: Boolean, body: Runnable): void {
     val base = if fresh { typing.emptyTypeParams() } else { unitContext.currentTypeParams() }
     val declared = typing.declaredTypeParams_().get(node)
-    val scope = if declared.isEmpty() { base } else { base.`$plus$plus`(declared.get() as scala.collection.immutable.Seq[TypeParam]) }
+    val scope = if declared.isEmpty() { base } else { base.extended(scala.jdk.javaapi.CollectionConverters::asJava(declared.get() as scala.collection.immutable.Seq[TypeParam])) }
     withScope(scope, body)
   }
   /** Runs `body` with no type parameters in scope. */
@@ -637,7 +637,7 @@ public:
   }
 
   def setPrimaryParameterNames(definition: TypedAST.ClassDefinition, names: java.util.List[String]): void {
-    definition.setPrimaryParameterNames(ScalaInterop::set(new java.util.LinkedHashSet[String](names)))
+    definition.setPrimaryParameterNames(new java.util.LinkedHashSet[String](names))
   }
   def constructorsOf(tp: TypedAST.ClassType): TypedAST.ConstructorRef[] = tp.constructors()
   def isAccessible(ctor: TypedAST.ConstructorRef, from: TypedAST.ClassDefinition): Boolean = MemberAccess::isMemberAccessible(ctor, from)
@@ -670,13 +670,13 @@ public:
     return false
   }
   def holdBack(method: TypedAST.MethodDefinition, roots: scala.collection.immutable.Seq[String], via: scala.collection.immutable.Seq[String], omittableFrom: Int): void {
-    method.setDefaultsHeldBackBy(roots)
-    method.setDefaultsHeldBackVia(via)
+    method.setDefaultsHeldBackBy(CollectionConverters::asJava(roots))
+    method.setDefaultsHeldBackVia(CollectionConverters::asJava(via))
     method.setDefaultsOmittableFrom(omittableFrom)
   }
   def holdBack(ctor: TypedAST.ConstructorDefinition, roots: scala.collection.immutable.Seq[String], via: scala.collection.immutable.Seq[String], omittableFrom: Int): void {
-    ctor.setDefaultsHeldBackBy(roots)
-    ctor.setDefaultsHeldBackVia(via)
+    ctor.setDefaultsHeldBackBy(CollectionConverters::asJava(roots))
+    ctor.setDefaultsHeldBackVia(CollectionConverters::asJava(via))
     ctor.setDefaultsOmittableFrom(omittableFrom)
   }
   /** Every type alias, as `[name0, name1, ...]`, beside [[typeAliasTargets]]. */

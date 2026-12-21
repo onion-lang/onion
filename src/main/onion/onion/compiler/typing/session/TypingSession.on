@@ -1,0 +1,147 @@
+module onion.compiler.typing.session
+
+import {
+  java.util.ArrayList
+  java.util.IdentityHashMap
+  onion.compiler.AST
+  onion.compiler.AssignedVariableScanner
+  onion.compiler.ClassTable
+  onion.compiler.ContractMode
+  onion.compiler.SemanticError
+  onion.compiler.StaticImportList
+  onion.compiler.TypedAST
+  onion.compiler.CompilerConfig
+  onion.compiler.SemanticErrorReporter
+  onion.compiler.typing.TypeParam
+  onion.compiler.typing.TypeAliasEntry
+  scala.collection.mutable.Map as SMap
+  scala.collection.mutable.HashMap as SHashMap
+  scala.collection.mutable.HashSet as SHashSet
+  onion.compiler.WarningReporter
+  onion.compiler.typing.TypeNameResolver
+  onion.compiler.typing.TypeParamScope
+  scala.Option as ScalaOption
+  scala.collection.immutable.Seq as ScalaSeq
+  scala.collection.immutable.List as ScalaList
+  java.util.Set as Names
+}
+
+final class TypeAliasRegistry {
+public:
+  val entries: SHashMap[String, TypeAliasEntry] = new SHashMap[String, TypeAliasEntry]()
+  val resolutionStack: SHashSet[String] = new SHashSet[String]()
+  def this {}
+}
+
+record TypingGlobalState(table: ClassTable, bindings: AstBindingIndex, mappers: SMap[String, TypeNameResolver],
+                         declaredTypeParams: SMap[AST.Node, ScalaSeq[TypeParam]], typeAliases: TypeAliasRegistry,
+                         extensions: ExtensionTable, diagnostics: SemanticErrorReporter, warnings: WarningReporter)
+
+/** Each unit keeps its own imports, active declaration and deferred bound checks.
+ * A forward F-bound is only checked once the supertypes are in place. */
+final class TypingUnitContext(val unit: AST.CompilationUnit, val initial: TypeParamScope) {
+  var definition: TypedAST.ClassDefinition? = null
+  var mapper: TypeNameResolver? = null
+  var access: Int = 0
+  var scope: TypeParamScope = initial
+  var imports: StaticImportList = new StaticImportList()
+  var suppression: Int = 0
+  var deferring: Int = 0
+public:
+  val deferredBoundChecks: ArrayList[Runnable] = new ArrayList[Runnable]()
+  val mutedBoundErrors: ArrayList[AST.Pair[AST.Node, Runnable]] = new ArrayList[AST.Pair[AST.Node, Runnable]]()
+  val boundErrorsByTerm: IdentityHashMap[Object, ArrayList[Runnable]] = new IdentityHashMap[Object, ArrayList[Runnable]]()
+
+  /** Bind suppressed reports for this call only, dropping speculative alternatives. */
+  def claimMutedBoundErrors(mark: Int, node: AST.Node, term: TypedAST.Term?): void {
+    if mutedBoundErrors.size() <= mark { return }
+    val recent = mutedBoundErrors.subList(mark, mutedBoundErrors.size())
+    if term != null {
+      foreach problem in recent {
+        if problem.first() === node {
+          if !boundErrorsByTerm.containsKey(term) { boundErrorsByTerm.put(term, new ArrayList[Runnable]()) }
+          boundErrorsByTerm.get(term).add(problem.second())
+        }
+      }
+    }
+    recent.clear()
+  }
+
+  /** Clear the queue before invoking a check, which may itself resolve types. */
+  def takeBoundChecks(): Runnable {
+    val pending = new ArrayList[Runnable](deferredBoundChecks)
+    deferredBoundChecks.clear()
+    return () -> { foreach check in pending { check.run() } }
+  }
+
+  def currentDefinition(): TypedAST.ClassDefinition = definition as TypedAST.ClassDefinition
+  def setCurrentDefinition(value: TypedAST.ClassDefinition?): void { definition = value }
+  def currentMapper(): TypeNameResolver = mapper as TypeNameResolver
+  def setCurrentMapper(value: TypeNameResolver?): void { mapper = value }
+  def currentAccess(): Int = access
+  def setCurrentAccess(value: Int): void { access = value }
+  def currentTypeParams(): TypeParamScope = scope
+  def setCurrentTypeParams(value: TypeParamScope): void { scope = value }
+  def staticImports(): StaticImportList = imports
+  def setStaticImports(value: StaticImportList): void { imports = value }
+  def reportingSuppressed(): Int = suppression
+  def setReportingSuppressed(value: Int): void { suppression = value }
+  def deferringBoundChecks(): Int = deferring
+  def setDeferringBoundChecks(value: Int): void { deferring = value }
+}
+
+/** Keep imports and postponed bounds with their unit. A structural key would hash
+ * a whole tree, and merge two different units that happen to be equal. */
+final class TypingSession(val config: CompilerConfig, val global: TypingGlobalState, val empty: TypeParamScope) {
+  val units: IdentityHashMap[AST.CompilationUnit, TypingUnitContext] = new IdentityHashMap[AST.CompilationUnit, TypingUnitContext]()
+  var active: TypingUnitContext? = null
+public:
+
+  def contextFor(unit: AST.CompilationUnit): TypingUnitContext {
+    val old: TypingUnitContext? = units.get(unit)
+    if old != null { return old as TypingUnitContext }
+    val fresh = new TypingUnitContext(unit, empty)
+    units.put(unit, fresh)
+    return fresh
+  }
+
+  def activate(unit: AST.CompilationUnit): TypingUnitContext {
+    val ctx = contextFor(unit)
+    ctx.setCurrentDefinition(null)
+    ctx.setCurrentMapper(null)
+    ctx.setCurrentAccess(0)
+    ctx.setCurrentTypeParams(empty)
+    ctx.setReportingSuppressed(0)
+    active = ctx
+    return ctx
+  }
+
+  def currentContext(): TypingUnitContext = active as TypingUnitContext
+}
+
+/** The body pass reads the active unit as each declaration is entered. */
+interface BodyTypingContext {
+  def table(): ClassTable
+  def definition(): TypedAST.ClassDefinition
+  def mapper(): TypeNameResolver
+  def staticImportedList(): StaticImportList
+  def rootClass(): TypedAST.ClassType
+  def sourceFile(): String
+  def load(name: String): TypedAST.ClassType
+  def loadOption(name: String): ScalaOption[TypedAST.ClassType]
+  def topLevelClass(): ScalaOption[TypedAST.ClassType]
+  def unitCount(): Int
+  def otherTopLevelClasses(): ScalaList[TypedAST.ClassType]
+  def warningReporter(): WarningReporter
+  def contractMode(): ContractMode
+  def reportLoopJumpOutsideLoop(error: SemanticError, node: AST.Node): void
+  def acceptLoopJump(node: AST.Node): void
+  def reportRetiredSelf(node: AST.Node): void
+  def report(error: SemanticError, node: AST.Node, items: ScalaSeq[Object]): void
+  def problemCount(): Int
+  def dropProblemsSince(start: Int): void
+  def tryCount(): Int
+  def `tryCount_$eq`(value: Int): void
+  def deferredAssignedNames(): Names[String]
+  def assignedNames(node: AST.Node): Names[String]
+}

@@ -30,7 +30,7 @@ public:
   def newMethod(location: Location, modifiers: Int, owner: TypedAST.ClassType, name: String, args: TypedAST.Type[], ret: TypedAST.Type): TypedAST.MethodDefinition {
     val block: TypedAST.StatementBlock? = null
     return new TypedAST.MethodDefinition(location, modifiers, owner, name, args, ret, block as TypedAST.StatementBlock,
-      new TypedAST.TypeParameter[0], new TypedAST.ClassType[0], false, ScalaInterop::emptySet())
+      new TypedAST.TypeParameter[0], new TypedAST.ClassType[0], false, TypedAST::emptySet())
   }
   def block(statements: java.util.List[TypedAST.ActionStatement]): TypedAST.StatementBlock =
     new TypedAST.StatementBlock(statements)
@@ -49,7 +49,7 @@ public:
   def initializer(frame: LocalFrame, store: TypedAST.ActionStatement): TypedAST.ActionStatement {
     val stores = new TypedAST.ActionStatement[1]
     stores[0] = store
-    return new TypedAST.FieldInitializerBlock(frame, ScalaInterop::seq(stores))
+    return new TypedAST.FieldInitializerBlock(frame, Arrays::asList(stores))
   }
   def constructorsOf(classDef: TypedAST.ClassDefinition): TypedAST.ConstructorRef[] =
     classDef.constructors()
@@ -63,10 +63,10 @@ public:
     unit.toplevelsList().toArray(new AST.Toplevel[0])
   def useTopClassMapper(): void {
     val mapper = typing.findTopClassMapper()
-    if !mapper.isEmpty() { unitContext.`currentMapper_$eq`(mapper.get() as NameResolver) }
+    if !mapper.isEmpty() { unitContext.setCurrentMapper(mapper.get() as TypeNameResolver) }
   }
   def setCurrentDefinition(klass: TypedAST.ClassDefinition): void =
-    unitContext.`currentDefinition_$eq`(klass)
+    unitContext.setCurrentDefinition(klass)
   def topClassDefinition(): TypedAST.ClassDefinition {
     val klass: Object? = ScalaInterop::orNull(typing.loadTopClass())
     if klass is TypedAST.ClassDefinition { return klass as TypedAST.ClassDefinition }
@@ -93,13 +93,13 @@ public:
       if element is AST.BlockElement {
         val node = element as AST.BlockElement
         elements.add(node)
-        if recorded == null { assignments.addAll(CollectionConverters::asJava(AssignedVariableScanner::scan(node))) }
+        if recorded == null { assignments.addAll(AssignedVariableScanner::scan(node)) }
         context.addClosureAssignedNames(CapturedVariableScanner::assignedInClosures(node))
       }
     }
-    context.markAsBoxed(CapturedVariableScanner::scanElements(ScalaInterop::list(elements), ScalaInterop::set(args)))
-    if recorded == null { context.setReassignedNames(ScalaInterop::set(assignments)) }
-    else { context.setReassignedNames(ScalaInterop::set(recorded)) }
+    context.markAsBoxed(CapturedVariableScanner::scanElements(elements, args))
+    if recorded == null { context.setReassignedNames(assignments) }
+    else { context.setReassignedNames(recorded) }
   }
   def translate(node: AST.BlockElement, context: LocalContext): TypedAST.ActionStatement =
     body.translate(node, context)

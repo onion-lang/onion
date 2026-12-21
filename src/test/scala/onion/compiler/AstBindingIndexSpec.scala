@@ -11,11 +11,11 @@ class AstBindingIndexSpec extends AnyFunSuite {
     nodes.zip(values).foreach((ast, typed) => index.bind(ast, typed))
     assert(index.allTypedBindings.size == 4096)
     nodes.zip(values).foreach { (ast, typed) =>
-      assert(index.typedOf(ast).exists(_ eq typed))
+      assert(Option(index.typedOrNull(ast)).exists(_ eq typed))
     }
-    assert(index.typedOf(AST.Id(Location(1, 1), "same")).isEmpty)
+    assert(Option(index.typedOrNull(AST.Id(Location(1, 1), "same"))).isEmpty)
     for (i <- Seq(0, 127, 1023, 4095)) {
-      assert(index.astOf(values(i)).exists(_ eq nodes(i)))
+      assert(Option(index.astOrNull(values(i))).exists(_ eq nodes(i)))
     }
   }
 
@@ -26,14 +26,17 @@ class AstBindingIndexSpec extends AnyFunSuite {
     val value = new TypedAST.IntValue(Location(1, 1), 1)
     index.bind(first, value)
     val original = index.allTypedBindings
-    val added = original.updated(second, value)
+    intercept[UnsupportedOperationException] { original.put(second, value) }
+    val added = new java.util.IdentityHashMap(original)
+    added.put(second, value)
     assert(added.size == 2)
     assert(original.size == 1)
-    assert(!original.contains(second))
-    val removed = added.removed(first)
+    assert(!original.containsKey(second))
+    val removed = new java.util.IdentityHashMap(added)
+    removed.remove(first)
     assert(removed.size == 1)
-    assert(removed.contains(second))
-    assert(!removed.contains(first))
-    assert(index.typedOf(first).exists(_ eq value))
+    assert(removed.containsKey(second))
+    assert(!removed.containsKey(first))
+    assert(Option(index.typedOrNull(first)).exists(_ eq value))
   }
 }

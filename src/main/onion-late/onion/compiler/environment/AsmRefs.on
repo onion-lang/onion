@@ -25,7 +25,6 @@ import {
   org.objectweb.asm.tree.FieldNode
   org.objectweb.asm.tree.MethodNode
   scala.Option as SOption
-  scala.collection.immutable.Seq as SSeq
   scala.jdk.javaapi.CollectionConverters
 }
 
@@ -111,9 +110,9 @@ public:
             for var j = 0; j < parameters.length; j++ {
               val p = parameters[j]
               if p.name() == types[0].name() {
-                val bounds = new ArrayList[TypedAST.ClassType](CollectionConverters::asJava(p.constraints()))
+                val bounds = new ArrayList[TypedAST.ClassType](p.constraints())
                 bounds.add(applied.raw())
-                parameters[j] = new TypedAST.TypeParameter(p.name(), p.upperBound(), p.nullability(), CollectionConverters::asScala(bounds).toList())
+                parameters[j] = new TypedAST.TypeParameter(p.name(), p.upperBound(), p.nullability(), bounds)
                 break
               }
             }
@@ -161,7 +160,7 @@ public:
       if fromOnion && dictionary == null && result.length > 0 && node.name != "<clinit>" &&
           !node.name.contains(MemberTypes::defaultMarker) {
         val prefix = node.name + MemberTypes::defaultMarker
-        foreach candidate in CollectionConverters::asJava(owner.methods()) {
+        foreach candidate in owner.methods() {
           if candidate.name().startsWith(prefix) { defaults.add(candidate) }
         }
       }
@@ -247,11 +246,11 @@ public:
     var names: Map[String, String[]]? = null
     var classInfo: Parsed? = null
     var methodsByName: MultiTable[TypedAST.Method]? = null
-    var allMethods: SSeq[TypedAST.Method]? = null
+    var allMethods: List[TypedAST.Method]? = null
     var fieldsByName: OrderedTable[TypedAST.FieldRef]? = null
     var ctors: TypedAST.ConstructorRef[]? = null
-    var permitted: SSeq[String]? = null
-    var members: SSeq[String]? = null
+    var permitted: List[String]? = null
+    var members: List[String]? = null
     val byName: ConcurrentHashMap[String, TypedAST.Method[]] = new ConcurrentHashMap[String, TypedAST.Method[]]()
 
     def root(): TypedAST.ClassType = if node.name == "java/lang/Object" { this } else { table.rootClass() }
@@ -332,11 +331,11 @@ public:
       return MemberTypes::reader.modifiers(node.access) | visible
     }
     def superClass(): TypedAST.ClassType = info().superClass()
-    def interfaces(): SSeq[TypedAST.ClassType] = CollectionConverters::asScala(info().interfaces()).toList()
+    def interfaces(): List[TypedAST.ClassType] = info().interfaces()
     override def typeParameters(): TypedAST.TypeParameter[] = info().typeParameters().clone() as TypedAST.TypeParameter[]
 
-    synchronized def methods(): SSeq[TypedAST.Method] {
-      if allMethods == null { allMethods = CollectionConverters::asScala(methodsTable().values()).toList() }
+    synchronized def methods(): List[TypedAST.Method] {
+      if allMethods == null { allMethods = methodsTable().values() }
       return allMethods!!
     }
 
@@ -363,15 +362,15 @@ public:
       return ctors!!.clone() as TypedAST.ConstructorRef[]
     }
 
-    override synchronized def javaPermittedSubclassNames(): SSeq[String] {
+    override synchronized def javaPermittedSubclassNames(): List[String] {
       if permitted == null {
-        permitted = CollectionConverters::asScala(MemberTypes::reader.permittedSubclassNames(node)).toList()
+        permitted = MemberTypes::reader.permittedSubclassNames(node)
       }
       return permitted!!
     }
 
-    override synchronized def memberClassNames(): SSeq[String] {
-      if members == null { members = CollectionConverters::asScala(MemberTypes::reader.memberClassNames(node)).toList() }
+    override synchronized def memberClassNames(): List[String] {
+      if members == null { members = MemberTypes::reader.memberClassNames(node) }
       return members!!
     }
   }

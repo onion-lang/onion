@@ -1,5 +1,7 @@
 package onion.compiler.typing
 
+import scala.jdk.CollectionConverters.*
+
 import onion.compiler.TypedAST
 import onion.compiler.TypedAST.{AppliedClassType, AsInstanceOf, ClassType, Method, NullableType, Nullability, Term, Type, TypeVariableType}
 
@@ -92,7 +94,7 @@ private[typing] object TypeSubst {
     case ct: ClassType
       if !ct.isInstanceOf[AppliedClassType] && ct.typeParameters.nonEmpty && (ct eq typing.currentDefinition) =>
       val vars = ct.typeParameters.toList.map(p => typing.typeParams_.get(p.name).map(_.variableType))
-      if (vars.forall(_.isDefined)) AppliedClassType(ct, vars.map(_.get)) else scrutinee
+      if (vars.forall(_.isDefined)) AppliedClassType(ct, vars.map(_.get: Type).asJava) else scrutinee
     case _ => scrutinee
   }
 

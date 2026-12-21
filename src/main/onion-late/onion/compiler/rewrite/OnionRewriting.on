@@ -2580,7 +2580,7 @@ private:
 
   /**
    * True when the written type `desc` names `onion.Result`, decided as the typer's
-   * NameResolver would: a type parameter, a class of the unit's own module (from source or
+   * TypeNameResolver would: a type parameter, a class of the unit's own module (from source or
    * from the classpath) and an explicit import all outrank the default `onion.*` import.
    */
   def namesOnionResult(desc: AST.TypeDescriptor): Boolean {

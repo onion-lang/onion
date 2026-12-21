@@ -14,13 +14,13 @@ import {
   onion.compiler.SemanticError
   onion.compiler.WarningCategory
   onion.compiler.toolbox.MessageBundle
-  onion.compiler.typing.session.TypingBodyContext
+  onion.compiler.typing.session.BodyTypingContext
   onion.compiler.typing.session.TypingUnitContext
   java.util.ArrayList
 }
 
 /** Declaration lookup, enum initialization and top-level fields for the body pass. */
-final class TypeBodyHost(val typing: Typing, val unitContext: TypingUnitContext, val bodyContext: TypingBodyContext, val body: TypingBody) {
+final class TypeBodyHost(val typing: Typing, val unitContext: TypingUnitContext, val bodyContext: BodyTypingContext, val body: TypingBody) {
   def hasDefaults(args: java.util.List[AST.Argument]): Boolean {
     foreach arg in args {
       if arg.defaultValue() != null { return true }
@@ -54,14 +54,14 @@ public:
     return absent as TypedAST.FieldDefinition
   }
   def enter(definition: TypedAST.ClassDefinition): void {
-    unitContext.`currentDefinition_$eq`(definition)
+    unitContext.setCurrentDefinition(definition)
     val mapper = typing.find(definition.name())
-    if !mapper.isEmpty() { unitContext.`currentMapper_$eq`(mapper.get() as NameResolver) }
+    if !mapper.isEmpty() { unitContext.setCurrentMapper(mapper.get() as TypeNameResolver) }
   }
   def withTypeParams(node: AST.Node, fromUnit: Boolean, run: Runnable): void {
     val base = if fromUnit { unitContext.currentTypeParams() } else { typing.emptyTypeParams() }
     val own = typing.declaredTypeParams_().get(node)
-    val scope = if own.isEmpty() { base } else { base.`$plus$plus`(own.get() as scala.collection.immutable.Seq[TypeParam]) }
+    val scope = if own.isEmpty() { base } else { base.extended(scala.jdk.javaapi.CollectionConverters::asJava(own.get() as scala.collection.immutable.Seq[TypeParam])) }
     val previous = typing.typeParams_()
     if (scope as Object) === (previous as Object) { run.run(); return }
     typing.setTypeParams(scope)
@@ -180,7 +180,7 @@ public:
     return values
   }
   def staticContext(): LocalContext {
-    val context = LocalContext::apply()
+    val context = new LocalContext()
     context.setStatic(true)
     return context
   }

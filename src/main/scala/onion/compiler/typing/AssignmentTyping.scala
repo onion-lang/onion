@@ -26,7 +26,7 @@ object AssignmentTyping {
       actualRaw <- rawOf(actual)
       if !TypeRules.isSuperType(list, actualRaw) && TypeRules.isSuperType(iterable, actualRaw)
       wider = target match {
-        case a: AppliedClassType if a.typeArguments.length == 1 => AppliedClassType(iterable, scala.collection.immutable.List(a.typeArguments.head))
+        case a: AppliedClassType if a.typeArguments.length == 1 => AppliedClassType(iterable, java.util.Collections.singletonList(a.typeArguments.head))
         case _ => iterable
       }
       if TypeRelations.isAssignableWithBoxing(wider, actual, table)

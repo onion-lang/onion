@@ -5,7 +5,7 @@ import scala.jdk.CollectionConverters.*
 
 import onion.compiler.*
 import onion.compiler.TypedAST.*
-import onion.compiler.typing.session.TypingBodyContext
+import onion.compiler.typing.session.BodyTypingContext
 
 import scala.jdk.javaapi.CollectionConverters
 
@@ -43,11 +43,11 @@ object MemberAccessGlue {
   def reportNotAccessible(typing: Typing, node: AST.Node, target: ObjectType, context: ClassType): Unit =
     typing.report(SemanticError.CLASS_NOT_ACCESSIBLE, node, target, context)
   def isSuperType(target: Type, context: Type): Boolean = TypeRules.isSuperType(target, context)
-  def interfacesOf(t: ObjectType): java.util.List[ClassType] = CollectionConverters.asJava(t.interfaces)
+  def interfacesOf(t: ObjectType): java.util.List[ClassType] = t.interfaces
 }
 
-final class MethodTargetHost(bodyContext: TypingBodyContext) {
-  def report(error: SemanticError, node: AST.Node, items: Array[AnyRef]): Unit = bodyContext.report(error, node, items*)
+final class MethodTargetHost(bodyContext: BodyTypingContext) {
+  def report(error: SemanticError, node: AST.Node, items: Array[AnyRef]): Unit = bodyContext.report(error, node, items.toSeq)
   def TYPE_PARAMETER_MAY_BE_NULL: SemanticError = SemanticError.TYPE_PARAMETER_MAY_BE_NULL
   def NULLABLE_MEMBER_ACCESS: SemanticError = SemanticError.NULLABLE_MEMBER_ACCESS
   def DO_STEP_NOT_MONAD: SemanticError = SemanticError.DO_STEP_NOT_MONAD
@@ -69,7 +69,7 @@ final class MethodTargetHost(bodyContext: TypingBodyContext) {
   def isVoid(t: BasicType): Boolean = t == BasicType.VOID
   def boxedType(t: BasicType): ObjectType = OnionBoxingRules.boxedType(bodyContext.table, t).asInstanceOf[ObjectType]
   def boxing(target: Term): Term = OnionBoxingRules.boxing(bodyContext.table, target)
-  def interfacesOf(t: ClassType): java.util.List[ClassType] = CollectionConverters.asJava(t.interfaces)
+  def interfacesOf(t: ClassType): java.util.List[ClassType] = t.interfaces
 }
 
 final class MemberSelectionTypingHost(calls: CallTypingContext) {

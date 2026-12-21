@@ -7,7 +7,6 @@ import {
   onion.compiler.Modifier
   onion.compiler.TypedAST
   scala.collection.immutable.Map as Subst
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /**
@@ -92,7 +91,7 @@ final class OnionTypeViews conforms TypeViews {
       found.add(view)
       val next = TypingGlue::substOf(parameterNames(view.raw()), view.typeArguments())
       traverse(view.raw().superClass(), next, visited, found)
-      foreach implemented in CollectionConverters::asJava(view.raw().interfaces()) { traverse(implemented, next, visited, found) }
+      foreach implemented in view.raw().interfaces() { traverse(implemented, next, visited, found) }
       return
     }
     // A parent that is not generic is a view too.
@@ -102,12 +101,12 @@ final class OnionTypeViews conforms TypeViews {
     visited.add(key)
     found.add(TypingGlue::applied(raw, new TypedAST.Type[0]))
     traverse(raw.superClass(), subst, visited, found)
-    foreach implemented in CollectionConverters::asJava(raw.interfaces()) { traverse(implemented, subst, visited, found) }
+    foreach implemented in raw.interfaces() { traverse(implemented, subst, visited, found) }
   }
 
   def declaredAbstracts(ct: Object): ArrayList[TypedAST.Method] {
     val result = new ArrayList[TypedAST.Method]()
-    foreach m in CollectionConverters::asJava(rawOf(ct).methods()) {
+    foreach m in rawOf(ct).methods() {
       if Modifier::isAbstract(m.modifier()) && !isPublicObjectMethod(m) { result.add(m) }
     }
     return result
@@ -115,7 +114,7 @@ final class OnionTypeViews conforms TypeViews {
 
   /** A default or concrete method of that name may already implement it. */
   def hasConcrete(ct: Object, name: String): Boolean {
-    foreach m in CollectionConverters::asJava(rawOf(ct).methods()) {
+    foreach m in rawOf(ct).methods() {
       if m.name() == name && !Modifier::isAbstract(m.modifier()) && !Modifier::isStatic(m.modifier()) { return true }
     }
     return false
@@ -156,7 +155,7 @@ public:
       } else {
         traverse(target.superClass(), noSubst(), visited, found)
       }
-      foreach implemented in CollectionConverters::asJava(target.interfaces()) { traverse(implemented, noSubst(), visited, found) }
+      foreach implemented in target.interfaces() { traverse(implemented, noSubst(), visited, found) }
     }
     val views = new TypedAST.AppliedClassType[found.size]
     for var i: Int = 0; i < views.length; i++ { views[i] = found[i] }

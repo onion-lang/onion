@@ -42,7 +42,7 @@ final class OnionEffectFixpoint {
       foreach m in cls.methods(name) { if m.arguments().length == arity { return true } }
     }
     if libraryHas(cls.superClass(), name, arity, seen, program) { return true }
-    foreach i in CollectionConverters::asJava(cls.interfaces()) {
+    foreach i in cls.interfaces() {
       if libraryHas(i, name, arity, seen, program) { return true }
     }
     return false
@@ -52,7 +52,7 @@ final class OnionEffectFixpoint {
     val arity = md.arguments().length
     if fromObject(md.name(), arity) { return true }
     if libraryHas(cd.superClass(), md.name(), arity, new HashSet[String](), program) { return true }
-    foreach i in CollectionConverters::asJava(cd.interfaces()) {
+    foreach i in cd.interfaces() {
       if libraryHas(i, md.name(), arity, new HashSet[String](), program) { return true }
     }
     return false
@@ -87,7 +87,7 @@ public:
 
   def units(classes: List[TypedAST.ClassDefinition], sink: Map[Object, EffectInference.Signature]): void {
     foreach cd in classes {
-      foreach m in CollectionConverters::asJava(cd.methods()) {
+      foreach m in cd.methods() {
         if m is TypedAST.MethodDefinition { sink.put(m, new EffectInference.Signature(nameOf(cd), m.name(), names(m.arguments()))) }
       }
       foreach c in cd.constructors() {
@@ -117,7 +117,7 @@ public:
     val result = new HashMap[String, List[TypedAST.MethodDefinition]]()
     foreach cd in classes {
       val found = new ArrayList[TypedAST.MethodDefinition]()
-      foreach m in CollectionConverters::asJava(cd.methods()) {
+      foreach m in cd.methods() {
         if m is TypedAST.MethodDefinition {
           val md = m as TypedAST.MethodDefinition
           val block: Object? = md.getBlock()

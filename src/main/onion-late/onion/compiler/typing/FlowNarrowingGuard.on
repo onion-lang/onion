@@ -3,10 +3,9 @@ module onion.compiler.typing
 import {
   onion.compiler.AST
   onion.compiler.LocalContext
-  onion.compiler.typing.session.TypingBodyContext
+  onion.compiler.typing.session.BodyTypingContext
   java.util.HashSet
   java.util.function.Supplier
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /** End flow narrowings at the first element that can change the narrowed variable. */
@@ -15,7 +14,7 @@ final class FlowNarrowingGuard {
     foreach name in names { context.clearFlowNarrowing(name) }
   }
 
-  static def unchanged(body: TypingBodyContext, node: AST.Node, names: HashSet[String]): Boolean {
+  static def unchanged(body: BodyTypingContext, node: AST.Node, names: HashSet[String]): Boolean {
     val writes = body.assignedNames(node)
     foreach name in names {
       if writes.contains(name) { return false }
@@ -24,12 +23,12 @@ final class FlowNarrowingGuard {
   }
 
 public:
-  static def typeElement[A](body: TypingBodyContext, element: AST.Node, context: LocalContext, typeIt: Supplier[A]): A {
+  static def typeElement[A](body: BodyTypingContext, element: AST.Node, context: LocalContext, typeIt: Supplier[A]): A {
     val narrowed = context.flowNarrowedNames()
     if narrowed.isEmpty() { return typeIt.get() }
     val assigned = body.assignedNames(element)
     val hit = new HashSet[String]()
-    foreach name in CollectionConverters::asJava(narrowed) {
+    foreach name in narrowed {
       if assigned.contains(name) { hit.add(name) }
     }
     if hit.isEmpty() { return typeIt.get() }

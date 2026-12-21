@@ -214,7 +214,7 @@ final class OnionBuildRun {
                 owning: List[TypedAST.ClassDefinition]?): List[TypedAST.MethodDefinition] {
     val out = new ArrayList[TypedAST.MethodDefinition]()
     foreach cd in cds {
-      foreach m in CollectionConverters::asJava(cd.methods()) {
+      foreach m in cd.methods() {
         if m is TypedAST.MethodDefinition {
           val md = m as TypedAST.MethodDefinition
           if md.name() == name && md.arguments().length == arity && Modifier::isStatic(md.modifier()) == isStatic {
@@ -266,7 +266,7 @@ final class OnionBuildRun {
     val inChain = chain(cd)
     foreach k in inChain { out.addAll(initOf(k)) }
     foreach k in inChain {
-      foreach m in CollectionConverters::asJava(k.methods()) {
+      foreach m in k.methods() {
         if m is TypedAST.MethodDefinition {
           val md = m as TypedAST.MethodDefinition
           if md.name() == "toString" && md.arguments().length == 0 && !Modifier::isStatic(md.modifier()) &&

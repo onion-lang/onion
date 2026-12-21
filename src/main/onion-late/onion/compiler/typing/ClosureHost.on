@@ -13,7 +13,7 @@ import {
   onion.compiler.TypedAST
   onion.compiler.Typing
   onion.compiler.toolbox.OnionBoxingRules
-  onion.compiler.typing.session.TypingBodyContext
+  onion.compiler.typing.session.BodyTypingContext
   scala.jdk.javaapi.CollectionConverters
 }
 
@@ -33,7 +33,7 @@ public:
 record LambdaInferenceKey(node: AST.ClosureExpression, arguments: java.util.List[TypedAST.Type], template: TypedAST.Type, view: Object)
 record LambdaReturnKey(node: AST.ClosureExpression, arguments: java.util.List[TypedAST.Type], view: Object)
 
-final class ClosureHost(val typing: Typing, val bodyContext: TypingBodyContext, val body: TypingBody) {
+final class ClosureHost(val typing: Typing, val bodyContext: BodyTypingContext, val body: TypingBody) {
   val mentionedNames: MentionedNames = new MentionedNames()
   val joins: OnionTypeJoins = new OnionTypeJoins()
 
@@ -97,11 +97,11 @@ public:
   def stopReturnCollection(context: LocalContext): void =
     context.stopReturnTypeCollection()
   def assignedNames(closureBody: AST.Node): java.util.Set[String] =
-    CollectionConverters::asJava(bodyContext.assignedNames(closureBody))
+    bodyContext.assignedNames(closureBody)
   def sharedParameters(names: java.util.List[String], closureBody: AST.Node, assigned: java.util.Set[String]): java.util.Set[String] =
     CapturedVariableScanner::sharedParameters(names, closureBody, assigned)
   def markAsBoxed(context: LocalContext, names: java.util.Set[String]): void =
-    context.markAsBoxed(ScalaInterop::set(names))
+    context.markAsBoxed(names)
   def sharedCopy(arg: AST.Argument, argType: TypedAST.Type, from: ClosureLocalBinding, index: Int): TypedAST.ActionStatement =
     new TypedAST.ExpressionActionStatement(
       new TypedAST.SetLocal(arg.location(), 0, index, argType, new TypedAST.RefLocal(arg.location(), 0, from.index(), argType)))
@@ -122,7 +122,7 @@ public:
   def table(): ClassTable =
     bodyContext.table()
   def methods(tp: TypedAST.ClassType): TypedAST.Method[] =
-    CollectionConverters::asJava(tp.methods()).toArray(new TypedAST.Method[0])
+    tp.methods().toArray(new TypedAST.Method[0])
   def isAbstract(method: TypedAST.Method): Boolean =
     Modifier::isAbstract(method.modifier())
   def functionalView(tp: TypedAST.ClassType): TypedAST.ClassType =

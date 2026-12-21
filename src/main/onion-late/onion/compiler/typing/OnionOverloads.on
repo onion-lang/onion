@@ -11,7 +11,6 @@ import {
   onion.compiler.TypedAST
   scala.collection.immutable.Map as Subst
   scala.collection.immutable.Set as Names
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /**
@@ -473,7 +472,7 @@ final class OnionOverloads conforms Overloads {
   }
 
   def anyInterfaceReaches(tp: TypedAST.ClassType, visited: HashSet[String]): Boolean {
-    foreach implemented in CollectionConverters::asJava(tp.interfaces()) {
+    foreach implemented in tp.interfaces() {
       if reachesApplied(implemented, visited) { return true }
     }
     return false
@@ -485,7 +484,7 @@ final class OnionOverloads conforms Overloads {
     val own = tp.methods(name)
     for var i: Int = 0; i < own.length; i++ { candidates.add(own[i]) }
     collect(tp.superClass(), name, candidates)
-    foreach implemented in CollectionConverters::asJava(tp.interfaces()) { collect(implemented, name, candidates) }
+    foreach implemented in tp.interfaces() { collect(implemented, name, candidates) }
   }
 
   static def toArray(methods: ArrayList[TypedAST.Method]): TypedAST.Method[] {

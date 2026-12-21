@@ -20,7 +20,7 @@ import {
   onion.compiler.Typing
   onion.compiler.toolbox.OnionBoxingRules
   onion.compiler.toolbox.OnionTypeForms
-  onion.compiler.typing.session.TypingBodyContext
+  onion.compiler.typing.session.BodyTypingContext
   scala.jdk.javaapi.CollectionConverters
 }
 
@@ -452,7 +452,7 @@ final class OnionCallArguments conforms CallArgumentOps {
   }
 
 public:
-  def this(bodyContext: TypingBodyContext, pass: TypingBody) {
+  def this(bodyContext: BodyTypingContext, pass: TypingBody) {
     this.host = new CallArgumentReach(bodyContext, pass)
     this.helpers = new OnionArgumentHelpers()
   }
@@ -639,7 +639,7 @@ final class OnionCallReporting conforms CallReportingOps {
   }
 
 public:
-  def this(bodyContext: TypingBodyContext) {
+  def this(bodyContext: BodyTypingContext) {
     this.host = new CallReportingReach(bodyContext)
   }
 
@@ -1120,10 +1120,10 @@ public:
 
 /** What argument preparation reaches of the typing in progress. */
 final class CallArgumentReach {
-  val bodyContext: TypingBodyContext
+  val bodyContext: BodyTypingContext
   val pass: TypingBody
 public:
-  def this(bodyContext: TypingBodyContext, pass: TypingBody) {
+  def this(bodyContext: BodyTypingContext, pass: TypingBody) {
     this.bodyContext = bodyContext
     this.pass = pass
   }
@@ -1137,7 +1137,7 @@ public:
   def containsTypeVariable(t: TypedAST.Type): Boolean = TypingGlue::containsTypeVariable(t)
   def dictionaryCount(method: TypedAST.Method): Int {
     var n = 0
-    foreach p in method.typeParameters() { n = n + p.constraints().length }
+    foreach p in method.typeParameters() { n = n + p.constraints().size() }
     return n
   }
   def hasTypeParameter(method: TypedAST.Method, name: String): Boolean {
@@ -1160,15 +1160,15 @@ public:
 
 /** What call errors reach of the typing in progress. */
 final class CallReportingReach {
-  val bodyContext: TypingBodyContext
+  val bodyContext: BodyTypingContext
 public:
-  def this(bodyContext: TypingBodyContext) {
+  def this(bodyContext: BodyTypingContext) {
     this.bodyContext = bodyContext
   }
   def report(error: SemanticError, node: AST.Node, items: Object[]): void { bodyContext.report(error, node, CallReachParts::seqOf(items)) }
   def isAccessible(member: TypedAST.MemberRef): Boolean = MemberAccess::isMemberAccessible(member, bodyContext.definition())
   def clashedName(cd: TypedAST.ClassDefinition, name: String): Boolean = cd.clashedGeneratedMethodNames().contains(name)
-  def methodsOf(obj: TypedAST.ObjectType): java.util.List[TypedAST.Method] = CollectionConverters::asJava(obj.methods())
+  def methodsOf(obj: TypedAST.ObjectType): java.util.List[TypedAST.Method] = obj.methods()
   def loadOrNull(name: String): TypedAST.ClassType {
     val found = bodyContext.table().load(name)
     if found.isDefined() { return found.get() }

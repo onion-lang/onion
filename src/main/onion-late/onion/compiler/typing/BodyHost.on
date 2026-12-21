@@ -13,12 +13,12 @@ import {
   onion.compiler.WarningCategory
   onion.compiler.toolbox.OnionBoxingRules
   onion.compiler.toolbox.MessageBundle
-  onion.compiler.typing.session.TypingBodyContext
+  onion.compiler.typing.session.BodyTypingContext
   scala.jdk.javaapi.CollectionConverters
 }
 
 /** Operations on the active unit shared by expression typing and lowering. */
-final class BodyHost(val bodyContext: TypingBodyContext, val body: TypingBody) {
+final class BodyHost(val bodyContext: BodyTypingContext, val body: TypingBody) {
   static def asType(value: Object): TypedAST.Type = value as TypedAST.Type
   static def emptyTypes(): scala.collection.immutable.Map[String, TypedAST.Type] = ScalaInterop::emptyMap()
 
@@ -232,7 +232,7 @@ public:
   def isPrimaryParameter(name: String): Boolean =
     bodyContext.definition().primaryParameterNames().contains(name)
   def localNames(context: LocalContext): String[] =
-    CollectionConverters::asJava(context.allNames()).toArray(new String[0])
+    context.allNames().toArray(new String[0])
   def arrayBase(tp: TypedAST.Type): TypedAST.Type =
     (tp as TypedAST.ArrayType).base()
   def isIntegerType(tp: TypedAST.Type): Boolean =

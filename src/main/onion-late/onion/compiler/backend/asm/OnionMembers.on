@@ -10,7 +10,6 @@ import {
   org.objectweb.asm.Type as AsmType
   org.objectweb.asm.commons.GeneratorAdapter
   org.objectweb.asm.commons.Method as AsmMethod
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /**
@@ -88,7 +87,7 @@ final class OnionMembers {
     val parameterNames = new ArrayList[String]()
     val traitNames = new ArrayList[String]()
     for var i: Int = 0; i < typeParameters.length; i++ {
-      foreach constraint in CollectionConverters::asJava(typeParameters[i].constraints()) {
+      foreach constraint in typeParameters[i].constraints() {
         parameterNames.add(typeParameters[i].name())
         traitNames.add(nameOf(constraint))
       }
@@ -111,8 +110,8 @@ final class OnionMembers {
 
   /** `@onion.Contract`: a method's contract clauses as text, for a module compiled later against this class file. */
   static def contract(mv: MethodVisitor, node: TypedAST.MethodDefinition): void {
-    val requires = CollectionConverters::asJava(node.contractRequiresText())
-    val ensures = CollectionConverters::asJava(node.contractEnsuresText())
+    val requires = node.contractRequiresText()
+    val ensures = node.contractEnsuresText()
     if requires.isEmpty() && ensures.isEmpty() { return }
     val av = mv.visitAnnotation("Lonion/Contract;", false)
     val names = new ArrayList[String]()
@@ -134,7 +133,7 @@ final class OnionMembers {
 
   /** The superinterface whose default method a record's forwarding method calls; null only on a compiler bug. */
   static def defaultOwner(node: TypedAST.MethodDefinition): TypedAST.ClassType? {
-    foreach candidate in CollectionConverters::asJava(node.classType().interfaces()) {
+    foreach candidate in node.classType().interfaces() {
       val methods = candidate.methods(node.name())
       for var i: Int = 0; i < methods.length; i++ {
         if !Modifier::isAbstract(methods[i].modifier()) && methods[i].arguments().length == node.arguments().length { return candidate }
@@ -327,8 +326,8 @@ public:
       val it = pairs.iterator()
       while it.hasNext() {
         val pair = it.next()
-        val index = (pair._1() as JInteger).intValue()
-        val tpe = pair._2()
+        val index = pair.index()
+        val tpe = pair.valueType()
         val slot = localVars.allocateSlot(index, AsmUtil::asmType(tpe))
         if host.verbose() {
           System::err.println("[CodeGen]   TypedAST index " + index + " -> JVM slot " + slot + " (" + tpe.name() + ")")

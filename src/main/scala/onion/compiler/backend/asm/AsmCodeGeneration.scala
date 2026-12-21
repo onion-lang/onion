@@ -402,7 +402,7 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
       val label = gen.mark()
       gen.visitLineNumber(ctor.location.line, label)
 
-    val localVars = new LocalVarContext(gen).withParameters(false, argTypes).withBoxedVariables(ctor.frame)
+    val localVars = LocalSlots.fresh(gen).withParameters(false, argTypes).withBoxedVariables(ctor.frame)
 
     if ctor.superInitializer != null then
       val superArgTypes = ctor.superInitializer.arguments.map(asmType)
@@ -517,7 +517,7 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
     staticInitializers: Array[ActionStatement]
   ): Unit =
     val gen = MethodEmitter.newGenerator(cw, Opcodes.ACC_STATIC, "<clinit>", AsmType.VOID_TYPE, Array.empty)
-    val localVars = new LocalVarContext(gen).withParameters(true, Array.empty)
+    val localVars = LocalSlots.fresh(gen).withParameters(true, Array.empty)
     emitStatementsWithContext(gen, staticInitializers, className, localVars)
     gen.returnValue()
     gen.endMethod()
@@ -633,7 +633,7 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
     val declarationLine = gen.mark()
 
     val isStatic = (node.modifier & Modifier.STATIC) != 0
-    val localVars = new LocalVarContext(gen)
+    val localVars = LocalSlots.fresh(gen)
       // Names first: withParameters records debug entries as it goes, and would have
       // nothing to name them with if the frame arrived afterwards.
       .withNames(node.getFrame)

@@ -999,7 +999,7 @@ class AsmCodeGenerationVisitor(
     case init: FieldInitializerBlock =>
       // Its locals are numbered in its own frame: give them fresh slots, after the
       // constructor's parameters and locals, instead of the constructor's mapping.
-      val own = new LocalVarContext(gen).withBoxedVariables(init.frame)
+      val own = LocalSlots.fresh(gen).withBoxedVariables(init.frame)
       init.statements.foreach(asmCodeGen.emitStatementWithContext(gen, _, className, own))
     case _ =>
       controlFlow.emitStatementBlock(node)

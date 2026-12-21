@@ -24,7 +24,16 @@ instruction, are Onion code: `src/main/onion-late/onion/compiler/backend/asm/Oni
 - `-Donion.stacktracking=scala` forces the Scala stand-in, `OperandStackTracker`.
 - Code generation asks it through `StackTracking` (`depth`, `popsDownTo`).
 
+## The slots of a method's locals
+
+Which JVM slot each local lives in, which locals are parameters or boxes shared with a
+closure, and the LocalVariableTable rows, are kept by Onion code:
+`src/main/onion-late/onion/compiler/backend/asm/OnionLocalSlots.on`.
+
+- `-Donion.localslots=scala` forces the Scala stand-in, `StandInLocalVarContext`.
+- Code generation makes a table through `LocalSlots` (`fresh`, `closure`).
+
 | Check | Result |
 |---|---|
-| Same answers as the stand-in on malformed and well-formed attribute text, and on 400 random instruction streams | `BackendBookkeepingParitySpec` |
+| Same answers as the stand-in on malformed and well-formed attribute text, and on 400 random instruction streams, and on 300 random slot requests | `BackendBookkeepingParitySpec` |
 | Same class files, errors and warnings as the stand-ins | the whole suite with `-Donion.standins=check`: no difference |

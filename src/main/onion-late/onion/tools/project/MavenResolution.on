@@ -1,0 +1,165 @@
+module onion.tools.project
+
+import {
+  java.io.IOException
+  java.io.PrintStream
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.LinkedHashSet
+  java.util.TreeSet
+  onion.tools.ScriptClasspathCache
+  org.apache.ivy.Ivy
+  org.apache.ivy.core.`module`.descriptor.DefaultDependencyDescriptor
+  org.apache.ivy.core.`module`.descriptor.DefaultModuleDescriptor
+  org.apache.ivy.core.`module`.descriptor.OverrideDependencyDescriptorMediator
+  org.apache.ivy.core.`module`.id.ModuleId
+  org.apache.ivy.core.`module`.id.ModuleRevisionId
+  org.apache.ivy.core.resolve.ResolveOptions
+  org.apache.ivy.plugins.latest.ArtifactInfo
+  org.apache.ivy.plugins.matcher.ExactPatternMatcher
+  org.apache.ivy.plugins.resolver.ChainResolver
+  org.apache.ivy.plugins.resolver.IBiblioResolver
+  org.apache.ivy.util.DefaultMessageLogger
+}
+
+final class MavenRevision(val version: String) conforms ArtifactInfo {
+public:
+  def getRevision(): String = version
+  def getLastModified(): Long = 0L
+}
+
+/** Resolve a single project or script with an isolated Maven repository chain. */
+final class MavenResolution {
+  // These fields also become Maven path segments and Ivy pattern values.
+  def validate(dep: Dependency): void {
+    foreach field in [dep.group(), dep.artifact(), dep.version()] {
+      if !field.matches("[A-Za-z0-9_][A-Za-z0-9_.+-]*") || field.endsWith(".") || field.contains("..") {
+        throw new IOException("Invalid Maven coordinate: " + dep.render())
+      }
+    }
+  }
+
+  def configure(ivy: Ivy, repositories: List[String]): void {
+    val chain = new ChainResolver()
+    chain.setName("onion")
+    chain.setReturnFirst(true)
+    val urls = new ArrayList[String](repositories)
+    urls.add("https://repo.maven.apache.org/maven2/")
+    var i = 0
+    foreach url in urls {
+      val repo = new IBiblioResolver()
+      repo.setName("maven-" + i)
+      repo.setM2compatible(true)
+      repo.setUsepoms(true)
+      repo.setRoot(if url.endsWith("/") { url } else { url + "/" })
+      chain.add(repo)
+      i += 1
+    }
+
+    val settings = ivy.getSettings()
+    val cache = ScriptClasspathCache::directory()
+    if cache != null {
+      // A cached artifact from Central must not shadow a newly configured mirror.
+      val key = ScriptClasspathCache::key([], urls)
+      settings.setDefaultCache(cache!!.resolve("ivy").resolve(key).toFile())
+    }
+    settings.setDefaultUseOrigin(true)
+    settings.setVariable("ivy.maven.lookup.sources", "false")
+    settings.setVariable("ivy.maven.lookup.javadoc", "false")
+    settings.setDefaultLockStrategy(settings.getLockStrategy("artifact-lock-nio"))
+    settings.defaultInit()
+    settings.addResolver(chain)
+    settings.setDefaultResolver(chain.getName())
+  }
+
+  def options(): ResolveOptions =
+    new ResolveOptions().setConfs(["default"].toArray(new String[0])).setOutputReport(false)
+
+  // Resolve metadata separately for each root. Ivy visits shared nodes once, so a
+  // managed version on one path could otherwise hide a higher request on another.
+  // Reconcile only conflicting versions, keeping the original roots and exclusions.
+  def versions(ivy: Ivy, roots: List[Dependency], forced: List[Dependency]): HashMap[ModuleId, String] {
+    val pins = new HashMap[ModuleId, String]()
+    foreach pin in forced { pins.put(ModuleId::newInstance(pin.group(), pin.artifact()), pin.version()) }
+    if roots.size() < 2 { return pins }
+    val seen = new HashMap[ModuleId, String]()
+    val strategy = ivy.getSettings().getDefaultLatestStrategy()
+    val conflicts = new java.util.HashSet[ModuleId]()
+    foreach dep in roots {
+      val report = ivy.resolve(descriptor([dep], pins), options().setDownload(false))
+      foreach node in report.getDependencies() {
+        if !node.isCompletelyEvicted() && !node.hasProblem() {
+          val id = node.getResolvedId()
+          val key = id.getModuleId()
+          val previous: String? = seen.get(key)
+          if previous == null {
+            seen.put(key, id.getRevision())
+          } else if previous != id.getRevision() && !pins.containsKey(key) {
+            val candidates = new ArtifactInfo[2]
+            candidates[0] = new MavenRevision(previous!!)
+            candidates[1] = new MavenRevision(id.getRevision())
+            seen.put(key, strategy.findLatest(candidates, null).getRevision())
+            conflicts.add(key)
+          }
+        }
+      }
+    }
+    foreach key in conflicts { pins.put(key, seen.get(key)) }
+    return pins
+  }
+
+  def descriptor(dependencies: List[Dependency], pins: HashMap[ModuleId, String]): DefaultModuleDescriptor {
+    val root = DefaultModuleDescriptor::newDefaultInstance(ModuleRevisionId::newInstance("onion", "project", "working"))
+    foreach dep in dependencies {
+      val key = ModuleId::newInstance(dep.group(), dep.artifact())
+      val id = ModuleRevisionId::newInstance(dep.group(), dep.artifact(), pins.getOrDefault(key, dep.version()))
+      val edge = new DefaultDependencyDescriptor(root, id, false, false, true)
+      edge.addDependencyConfiguration("default", "default")
+      root.addDependency(edge)
+    }
+    foreach id in pins.keySet() {
+      root.addDependencyDescriptorMediator(id, ExactPatternMatcher::INSTANCE,
+        new OverrideDependencyDescriptorMediator(null, pins.get(id)))
+    }
+    return root
+  }
+
+public:
+  def this {}
+
+  def resolve(dependencies: List[Dependency], repositories: List[String], progress: PrintStream?,
+              forced: List[Dependency]): ResolvedDependencies {
+    foreach dep in dependencies { validate(dep) }
+    foreach dep in forced { validate(dep) }
+    val ivy = Ivy::newInstance()
+    val quiet = new DefaultMessageLogger(-1)
+    quiet.setShowProgress(false)
+    ivy.getLoggerEngine().setDefaultLogger(quiet)
+    ivy.pushContext()
+    try {
+      configure(ivy, repositories)
+      if progress != null {
+        foreach dep in dependencies { progress!!.println("Resolving " + dep.render()) }
+      }
+      val pins = versions(ivy, dependencies, forced)
+      val report = ivy.resolve(descriptor(dependencies, pins), options())
+      if report.hasError() { throw new IOException(String::join("\n", report.getAllProblemMessages())) }
+      val coordinates = new TreeSet[String]()
+      foreach node in report.getDependencies() {
+        if !node.isCompletelyEvicted() {
+          val id = node.getResolvedId()
+          coordinates.add(id.getOrganisation() + ":" + id.getName() + ":" + id.getRevision())
+        }
+      }
+      val jars = new LinkedHashSet[Path]()
+      foreach artifact in report.getAllArtifactsReports() {
+        val file = artifact.getLocalFile()
+        if file != null && file.getName().endsWith(".jar") { jars.add(file.toPath()) }
+      }
+      return new ResolvedDependencies(new ArrayList[String](coordinates), new ArrayList[Path](jars))
+    } finally {
+      ivy.popContext()
+    }
+  }
+}

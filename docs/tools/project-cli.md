@@ -281,7 +281,7 @@ The **resolved** set — transitives included — is part of the build fingerpri
 the manifest text. A transitive moving underneath you invalidates the cache and forces a
 recompile, rather than serving classes compiled against the old classpath as current.
 
-A coordinate that cannot be resolved fails the build with coursier's message, which names
+A coordinate that cannot be resolved fails the build with Ivy's message, which names
 the coordinate it could not find.
 
 A single-file script declares the same thing with `//> using dep "group:artifact:version"`
@@ -309,12 +309,11 @@ in the file.
 
 ### Not yet supported
 
-There is no offline mode. Resolution runs whenever a build cannot reuse the classpath it
-recorded for the current `onion.lock` (see below), reading coursier's cache
-(`~/.cache/coursier`) for anything already fetched, so a warm build does not hit the
-network — but it is not *prevented* from doing so. Onion embeds coursier's Java API,
-which does not expose a cache policy, so an `--offline` flag would have to be faked; it is
-left out rather than made to look like a guarantee it is not.
+If the recorded classpath cannot be reused, Onion resolves the dependencies with
+Apache Ivy. It searches the declared repositories in order, then Maven Central.
+Downloaded artifacts are cached under `ivy/` in Onion's cache directory
+(set with `-Donion.cache.dir` or `ONION_CACHE_DIR`), separately for each repository
+order. Local file repositories supply jars in place.
 
 ### `onion.lock`
 
@@ -360,7 +359,7 @@ Delete onion.lock to resolve again and record the new answer.
 
 Once a build has resolved and verified a lock, it records the resulting classpath in
 `target/.onion/dependency-classpath.json`, keyed by the lock's contents. The next
-`build`/`run`/`test` with the same lock takes that classpath without asking coursier at all,
+`build`/`run`/`test` with the same lock takes that classpath without asking Ivy at all,
 provided every recorded jar still exists and its SHA-256 still matches the lock (a jar is
 re-hashed when its size or modification time has changed). Anything else — a different lock,
 a missing or changed jar, no record — falls back to resolving. The record holds absolute
@@ -372,10 +371,8 @@ you are asking for -- it is discarded and rewritten rather than enforced against
 question. Reordering `[dependencies]` is not a change and does not discard it. `onion clean`
 does not remove it: it is an input to the next build, not an output of this one.
 
-**It is not an offline mode.** coursier's embedding API exposes a cache location, a thread
-pool and a logger, and no cache policy at all, so there is no honest way to promise a build
-that never reaches the network. The lock gives the same answer every time, not the absence
-of the question; the recorded classpath only means the question is usually not asked twice.
+The lock pins versions and checks jar contents. Resolution may still access the
+network when the recorded classpath cannot be reused.
 
 ## Source Layout
 

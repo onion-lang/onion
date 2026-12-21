@@ -15,6 +15,9 @@ import {
 
 /** A private Maven repository with a real transitive call and a managed version conflict. */
 class RepositorySuite extends ProjectSuite {
+  val property: String = "onion.cache.dir"
+  var previous: String? = null
+
   def bytecode(name: String, method: String, result: String): Byte[] {
     val writer = new ClassWriter(ClassWriter::COMPUTE_MAXS)
     writer.visit(Opcodes::V17, Opcodes::ACC_PUBLIC + Opcodes::ACC_FINAL + Opcodes::ACC_SUPER,
@@ -87,6 +90,17 @@ public:
   val newer: Dependency = new Dependency(group, "lib", "2.0.0")
 
   def this {}
+
+  override def beforeEach(): void {
+    super.beforeEach()
+    previous = System::setProperty(property, scratch().toString())
+  }
+
+  override def afterEach(): void {
+    if previous == null { System::clearProperty(property) }
+    else { System::setProperty(property, previous!!) }
+    super.afterEach()
+  }
 
   // On Windows, URL class loaders can keep jars open until the test JVM exits.
   // The build owns this optional parent and cleans it after the JVM has stopped.

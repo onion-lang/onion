@@ -8,16 +8,6 @@ import {
   java.net.URL
   java.nio.file.Path
   java.util.ArrayList
-  java.util.Collections
-  java.util.LinkedHashSet
-  coursierapi.Cache
-  coursierapi.Fetch
-  coursierapi.Logger
-  coursierapi.MavenRepository
-  coursierapi.Module
-  coursierapi.Repository
-  coursierapi.ResolutionParams
-  coursierapi.error.CoursierError
   onion.compiler.ExplicitClasspathClassLoader
 }
 
@@ -77,42 +67,9 @@ public:
   def resolve(dependencies: java.util.List[Dependency], repositories: java.util.List[String], progress: PrintStream?,
               forced: java.util.List[Dependency]): ResolvedDependencies {
     if dependencies.isEmpty() { return new ResolvedDependencies(new ArrayList[String](), new ArrayList[Path]()) }
-    val cache = if progress != null {
-      Cache::create().withLogger(Logger::progressBars(progress!!))
-    } else {
-      Cache::create().withLogger(Logger::nop())
-    }
-    var fetch = Fetch::create().withCache(cache)
-    if !repositories.isEmpty() {
-      val all = new ArrayList[Repository]()
-      foreach url in repositories { all.add(MavenRepository::of(url)) }
-      all.addAll(fetch.getRepositories())
-      val array = new Repository[all.size()]
-      for var i: Int = 0; i < all.size(); i++ { array[i] = all[i] }
-      fetch = fetch.withRepositories(array)
-    }
-    foreach d in dependencies {
-      fetch = fetch.addDependencies(coursierapi.Dependency::of(d.group(), d.artifact(), d.version()))
-    }
-    if !forced.isEmpty() {
-      val current: ResolutionParams? = fetch.getResolutionParams()
-      var params = if current == null { ResolutionParams::create() } else { ResolutionParams::of(current!!) }
-      foreach pin in forced { params = params.forceVersion(Module::of(pin.group(), pin.artifact()), pin.version()) }
-      fetch = fetch.withResolutionParams(params)
-    }
     try {
-      val result = fetch.fetchResult()
-      val coordinates = new LinkedHashSet[String]()
-      foreach resolved in result.getDependencies() {
-        val m = resolved.getModule()
-        coordinates.add(m.getOrganization() + ":" + m.getName() + ":" + resolved.getVersion())
-      }
-      val sorted = new ArrayList[String](coordinates)
-      Collections::sort(sorted)
-      val classpath = new ArrayList[Path]()
-      foreach file in result.getFiles() { classpath.add(file.toPath()) }
-      return new ResolvedDependencies(sorted, classpath)
-    } catch error: CoursierError {
+      return new MavenResolution().resolve(dependencies, repositories, progress, forced)
+    } catch error: Exception {
       throw ProjectGlue::failure("Could not resolve dependencies: " + error.getMessage(), error)
     }
   }

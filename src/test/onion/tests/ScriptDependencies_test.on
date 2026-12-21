@@ -5,10 +5,10 @@ import {
   onion.tools.*
   onion.tools.project.Dependency
   regression.Invocation
-  regression.ScriptRepositorySuite
+  regression.RepositorySuite
 }
 
-class ScriptDependenciesSpec extends ScriptRepositorySuite {
+class ScriptDependenciesSpec extends RepositorySuite {
   def script(code: String): String = write(scratch(), "deps.on", code).toString()
 
   def header(): String = """//> using repository "#{publish().toUri()}"
@@ -132,6 +132,8 @@ IO::println("never")
       assert(Files::isRegularFile(file))
       val jar = Files::createTempFile(cache, "stand-in", ".jar")
       Files::writeString(file, "onion-script-classpath-v1\n" + jar + "\n")
+      assertEquals(ScriptDependencies::resolve(directives, cache, null).get(), first)
+      Files::writeString(file, ScriptClasspathCache::format() + "\n" + jar + "\n")
       assertEquals(ScriptDependencies::resolve(directives, cache, null).get(), [jar.toString()])
       Files::delete(jar)
       assertEquals(ScriptDependencies::resolve(directives, cache, null).get(), first)

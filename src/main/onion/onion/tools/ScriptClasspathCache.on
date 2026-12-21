@@ -23,7 +23,7 @@ import {
 final class ScriptClasspathCache {
 public:
   /** Bumped when the cache file's format or the key's inputs change. */
-  static def format(): String = "onion-script-classpath-v1"
+  static def format(): String = "onion-script-classpath-v2"
 
   /**
    * SHA-256 over the format tag, the dependencies sorted by coordinate (declaration order does

@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import tempfile
 from urllib.request import urlopen
+from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "target" / "standalone"
@@ -98,6 +99,12 @@ def build(libs, work):
     run("java", "--limit-modules", "java.base", "-cp", initial, "onion.tools.OnionJar",
         "cfm", dist / "onion.jar", manifest_file, "-C", java, ".",
         "-C", classes, ".", "-C", resources, ".")
+    # Shaded dependencies can reintroduce Scala without a scala-library jar.
+    for archive in dist.rglob("*.jar"):
+        with ZipFile(archive) as jar:
+            for name in jar.namelist():
+                if name.endswith(".tasty") or (name.endswith(".class") and "/scala/" in "/" + name):
+                    raise RuntimeError(f"Scala in distribution: {archive.name}!{name}")
     destination = OUT / "dist"
     if destination.exists():
         shutil.rmtree(destination)
@@ -116,7 +123,28 @@ def test_llm(work, compiler, offline):
         "cf", jar, "-C", classes, ".", "-C", root / "main/resources", ".")
     run("java", "-Xss16m", "-cp", cp([jar, *deps]), "onion.tools.OnionCli",
         "test", "--report-xml", OUT / "llm-tests.xml", cwd=root / "test/onion")
-    jar.replace(OUT / jar.name)
+    jar = jar.replace(OUT / jar.name)
+    # Give dogfood a private file repository, independent of the user's Maven cache.
+    version = "0.0.0-dogfood"
+    repo = OUT / "repository/org/onion-lang/onion-llm" / version
+    repo.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(jar, repo / f"onion-llm-{version}.jar")
+    sdk = next(p.name for p in deps if p.match("anthropic-java-[0-9]*.jar"))
+    revision = sdk.removeprefix("anthropic-java-").removesuffix(".jar")
+    (repo / f"onion-llm-{version}.pom").write_text(f"""<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>org.onion-lang</groupId>
+  <artifactId>onion-llm</artifactId>
+  <version>{version}</version>
+  <dependencies>
+    <dependency>
+      <groupId>com.anthropic</groupId>
+      <artifactId>anthropic-java</artifactId>
+      <version>{revision}</version>
+    </dependency>
+  </dependencies>
+</project>
+""", encoding="utf-8")
 
 
 def main():

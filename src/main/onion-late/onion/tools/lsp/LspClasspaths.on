@@ -283,7 +283,7 @@ public:
       var present = true
       foreach jar in jars { if !Files::isRegularFile(Paths::get(jar)) { present = false } }
       if present { return state as ClasspathLookup }
-      // A jar was deleted under us (a cleared coursier cache, say): resolve again.
+      // A jar was deleted under us (a cleared Ivy cache, say): resolve again.
       states.remove(key)
       return lookup(directives)
     }

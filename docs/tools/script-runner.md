@@ -195,7 +195,7 @@ A library that is not on Maven Central needs its repository too:
   quoted or bare, and a trailing `// comment` is allowed. `deps` and `repositories` are
   accepted as the plural spellings.
 - Repositories are searched **before** Maven Central, in the order written, exactly as a
-  project's `[[repositories]]`. Resolution is the same coursier resolver a project uses.
+  project's `[[repositories]]`. Resolution is the same Apache Ivy resolver a project uses.
 - The resolved jars, transitives included, are on the classpath for compiling and for
   running, including with `--effects`, a tool's `--plan`/`--help`, `--watch`, and
   `ONION_DAEMON=1` (the daemon compiles with the same jars).
@@ -220,8 +220,7 @@ versions are whatever resolution picks at the time, so two machines can run the 
 against different transitive jars. When that matters, make it a
 [project](project-cli.md): `[dependencies]` in `onion.toml` plus a committed `onion.lock`.
 
-Resolving through coursier costs about a second even when everything is already downloaded,
-so the resolved classpath is cached per set of directives (a hash of the sorted
+To avoid repeating dependency resolution, Onion caches the classpath per set of directives (a hash of the sorted
 dependencies and the ordered repositories) in `script-deps/` under Onion's cache directory,
 and reused as long as every jar it lists still exists. The cache directory is
 `$ONION_CACHE_DIR` (or `-Donion.cache.dir`) when set, else `%LOCALAPPDATA%\onion\cache` on

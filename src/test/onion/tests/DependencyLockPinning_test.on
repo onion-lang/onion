@@ -38,6 +38,29 @@ IO::println("#{tag} " + v)
 
 public:
   def this {
+    test("a forced version also overrides a direct root") {
+      assertEquals(resolve(managed(), [newer], [lib]).coordinates(), [lib.render()])
+    }
+
+    test("repository order controls the origin even for a previously resolved artifact") {
+      val first = managed().toRealPath()
+      val second = managed().toRealPath()
+      val resolver = new OnionProjectRunning()
+      val a = first.toUri().toString()
+      val b = second.toUri().toString()
+      assert(resolver.resolve([lib], [a, b], null, []).classpath().get(0).toRealPath().startsWith(first))
+      assert(resolver.resolve([lib], [b, a], null, []).classpath().get(0).toRealPath().startsWith(second))
+    }
+
+    test("reject path components in both requests and pins") {
+      val repo = managed()
+      foreach bad in [new Dependency("../outside", "lib", "1"), new Dependency(group, "..", "1"),
+                      new Dependency(group, "lib", "1/other")] {
+        intercept(ProjectFailure::class) { resolve(repo, [bad]) }
+        intercept(ProjectFailure::class) { resolve(repo, [lib], [bad]) }
+      }
+    }
+
     test("flattening the locked set into roots changes the managed version") {
       val repo = managed()
       assert(resolve(repo, [app]).coordinates().contains(lib.render()))

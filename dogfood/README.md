@@ -15,24 +15,19 @@ workaround, becomes a `kind:friction` or `kind:bug` issue labelled `source:dogfo
 ## Run them
 
 ```bash
-dogfood/run.sh                 # builds onion and onion-llm with sbt, then every project
-dogfood/run.sh gh-digest       # only some projects
-dogfood/run.sh --prebuilt      # reuse the last `sbt assembly`; no sbt needed
+dogfood/run.sh                 # build and test the compiler, battery and projects
+dogfood/run.sh gh-digest       # select a project
+dogfood/run.sh --prebuilt      # reuse the standalone compiler and battery
 ```
 
-Which `onion-llm` a project gets: the default mode builds it from this checkout and publishes
-it locally as `0.0.0-dogfood`. `--prebuilt` uses that local copy if it exists, and otherwise
-resolves `onion-llm` from Maven Central at the jar's own version (the latest release when the
-jar is a development build; `LLM_VERSION=x.y.z` overrides), so all four projects run with a
-release jar and no sbt.
+The default run uses `python3 build.py test-llm` and stages the battery under
+`target/standalone/repository` as `0.0.0-dogfood`. The script adds this repository
+to a temporary copy of the project. On Windows run `python build.py test-llm` in
+PowerShell, then `dogfood/run.sh --prebuilt` in Git Bash.
 
-CI runs the same script (`.github/workflows/dogfood.yml`). On Windows, where `sbt` is
-`sbt.bat`, build first from PowerShell and then use `--prebuilt` from Git Bash:
-
-```powershell
-$PSNativeCommandArgumentPassing = 'Standard'
-sbt.bat 'assembly; set llm / version := "0.0.0-dogfood"; llm/publishLocal'
-```
+Set `ONION_JAR` to select another compiler and `LLM_VERSION=x.y.z` to select a
+published battery. Without a staged battery the script uses the version in the
+compiler jar name, falling back to the latest release on Maven Central.
 
 ## Rules for a scenario
 

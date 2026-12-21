@@ -547,13 +547,13 @@ final class HistoryReplays {
 
   def notChecked(u: HistoryWritePass.Unchecked): CompileWarning {
     val method = u.cls().name() + "." + u.method().name()
-    val history = if u.history().isDefined() { u.history().get() } else { null }
+    val history = u.history()
     var message: String = ""
     if history != null {
       // Unsupported field types and method bodies have no reason tag.
-      val kind: String? = if u.reason().isDefined() { u.reason().get()._1() } else { null }
-      val detail = if u.reason().isDefined() { u.reason().get()._2() } else { null }
-      val fieldType = if u.fieldType().isDefined() { u.fieldType().get() } else { null }
+      val kind: String? = u.kind()
+      val detail = u.detail()
+      val fieldType = u.fieldType()
       val via = u.via() ?: u.method().name()
       // A write the checks cannot follow names its line and why (#2599).
       val reason =
@@ -583,7 +583,7 @@ public:
     val units: ScalaSeq[AST.CompilationUnit]? = ctx.rewrittenUnits()
     if units == null { return }
     val analysis = VerificationGlue::historyAnalysis(config, ctx.debugArtifacts().typedBindings())
-    val repros = analysis.counterexamples(units as ScalaSeq[AST.CompilationUnit])
+    val repros = analysis.counterexamples(CollectionConverters::asJava(units as ScalaSeq[AST.CompilationUnit]))
     // A proved history prints nothing by default; --verbose lists what the solver proved.
     if config.verbose() {
       foreach p in analysis.proved() { System::err.println("[history] proved: " + p) }

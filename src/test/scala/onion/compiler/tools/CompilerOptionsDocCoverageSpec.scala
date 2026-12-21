@@ -5,7 +5,7 @@ import org.scalatest.funspec.AnyFunSpec
 /**
  * Coverage guard for the CLI flags `onionc`/`onion` accept.
  *
- * `CompilerOptions.scala` is the single source of truth for every flag both front ends
+ * `OnionCompilerOptions.on` is the single source of truth for every flag both front ends
  * share (`sharedOptionConfigs`). CLAUDE.md's "Compiler Options (for onionc/onion)" section
  * documents a hand-maintained subset of them, and nothing previously checked that subset
  * against the real flag registry, so a flag added to the compiler (e.g. `--profile-compile`)
@@ -18,14 +18,14 @@ class CompilerOptionsDocCoverageSpec extends AnyFunSpec {
     java.nio.file.Files.readString(java.nio.file.Path.of(p))
 
   private lazy val actualFlags: Set[String] =
-    """final val \w+: String = "([^"]+)"""".r
-      .findAllMatchIn(read("src/main/scala/onion/tools/CompilerOptions.scala"))
+    """static val \w+: String = "([^"]+)"""".r
+      .findAllMatchIn(read("src/main/onion-late/onion/tools/OnionCompilerOptions.on"))
       .map(_.group(1))
       .filter(_.startsWith("-"))
       .toSet
 
-  it("actual CompilerOptions.scala declares the flags this guard assumes (sanity check)") {
-    assert(actualFlags.nonEmpty, "reflection on CompilerOptions.scala found no flags -- the scan has rotted")
+  it("actual OnionCompilerOptions.on declares the flags this guard assumes (sanity check)") {
+    assert(actualFlags.nonEmpty, "the scan of OnionCompilerOptions.on found no flags -- the scan has rotted")
     assert(actualFlags.contains("--profile-compile"), "expected --profile-compile among the declared flags")
   }
 

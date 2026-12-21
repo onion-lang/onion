@@ -1,0 +1,341 @@
+import {
+  java.io.PrintStream
+  java.net.URL
+  java.net.URLClassLoader
+  java.nio.file.Files
+  java.nio.file.LinkOption
+  java.nio.file.Path
+  java.nio.file.attribute.FileTime
+  onion.compiler.toolbox.MessageBundle
+  onion.tools.project.OnionProjectTests
+  onion.tools.project.OnionTestBackend
+  onion.tools.project.ProjectCommands
+  onion.tools.project.ProjectPaths
+  regression.Invocation
+  regression.ProjectSuite
+}
+
+class ProjectTestIntegrationSpec extends ProjectSuite {
+  def fixture(production: String = "def main(): void {}\n", createTests: Boolean = true): ProjectPaths {
+    val project = createProject()
+    write(project.root(), "src/main.on", production)
+    if createTests { Files::createDirectory(project.root().resolve("tests")) }
+    return project
+  }
+
+  def execute(root: Path, verbose: Boolean = false): Invocation =
+    capture((out: PrintStream, err: PrintStream) -> new ProjectCommands().test(root, verbose, out, err))
+
+  def checkCleanup(project: ProjectPaths): void {
+    if Files::isDirectory(project.onionState(), LinkOption::NOFOLLOW_LINKS) {
+      foreach name in directoryNames(project.onionState()) { assert(!name.startsWith("test-"), name) }
+    }
+  }
+
+  def withStaleParent(project: ProjectPaths): Invocation {
+    loadBuild(project)
+    val stale = fixture("class CompileApi { public: static def stale(): Int = -1 }\n")
+    loadBuild(stale)
+    val thread = Thread::currentThread()
+    val previous = thread.getContextClassLoader()
+    val urls = [stale.classes().toUri().toURL()].toArray(new URL[0])
+    try (val parent = new URLClassLoader(urls, previous)) {
+      try {
+        thread.setContextClassLoader(parent)
+        return execute(project.root())
+      } finally {
+        thread.setContextClassLoader(previous)
+      }
+    }
+  }
+
+public:
+  def this {
+    test("passes an assertion, hides successful output, and shows it in verbose mode") {
+      val project = fixture()
+      write(project.root(), "tests/pass_test.on", """println("passing-out")
+IO::eprintln("passing-err")
+Assert::isTrue(2 + 2 == 4)
+""")
+      assertEquals(execute(project.root), new Invocation(0, """test tests/pass_test.on ... ok
+
+1 tests, 1 passed, 0 failed
+""", ""))
+      assertEquals(execute(project.root, verbose = true), new Invocation(0, """test tests/pass_test.on ... ok
+passing-out
+
+1 tests, 1 passed, 0 failed
+""", "passing-err\n"))
+      checkCleanup(project)
+    }
+
+    test("always renders successful compile warnings once on injected stderr") {
+      val project = fixture()
+      write(project.root(), "tests/warning_test.on", """def main(args: String[]): Int {
+  return 0
+}
+""")
+      val expectedOut = """test tests/warning_test.on ... ok
+
+1 tests, 1 passed, 0 failed
+"""
+      val expectedErr = """[W0006] tests/warning_test.on:1:10: warning: #{MessageBundle::apply("warning.W0006", "args")}
+1 warning(s)
+"""
+      assertEquals(execute(project.root), new Invocation(0, expectedOut, expectedErr))
+      assertEquals(execute(project.root, verbose = true), new Invocation(0, expectedOut, expectedErr))
+    }
+
+    test("shows captured output and a concise assertion failure, at its line") {
+      val project = fixture()
+      write(project.root(), "tests/assertion_test.on", """println("assertion-out")
+IO::eprintln("assertion-err")
+Assert::isTrue(false, "not true")
+""")
+      val result = execute(project.root)
+      assertEquals(result.exitCode, 1)
+      assertEquals(result.stdout, """test tests/assertion_test.on ... FAILED
+assertion-out
+
+1 tests, 0 passed, 1 failed
+""")
+      assertEquals(result.stderr, """assertion-err
+error: tests/assertion_test.on:3: AssertionError: not true
+  3 | Assert::isTrue(false, "not true")
+""")
+      checkCleanup(project)
+    }
+
+    test("compile and runtime failures do not prevent later tests") {
+      val project = fixture()
+      write(project.root(), "tests/a_compile_test.on", "missingName\n")
+      write(project.root(), "tests/b_runtime_test.on", "throw new IllegalStateException(\"runtime boom\")\n")
+      write(project.root(), "tests/c_pass_test.on", """println("continued")
+Assert::isTrue(true)
+""")
+      val result = execute(project.root, verbose = true)
+      assertEquals(result.exitCode, 1)
+      assert(result.stdout.contains("test tests/a_compile_test.on ... FAILED\n"))
+      assert(result.stdout.contains("test tests/b_runtime_test.on ... FAILED\n"))
+      assert(result.stdout.contains("""test tests/c_pass_test.on ... ok
+continued
+"""))
+      assert(result.stdout.endsWith("""
+3 tests, 1 passed, 2 failed
+"""))
+      assert(result.stderr.contains("a_compile_test.on"))
+      assert(result.stderr.contains("error: tests/a_compile_test.on: Test compilation failed\n"))
+      assert(result.stderr.contains("error: tests/b_runtime_test.on:1: IllegalStateException: runtime boom\n"))
+      checkCleanup(project)
+    }
+
+    test("reports a failed assertion inside a function at the assertion, not the call") {
+      val project = fixture()
+      write(project.root(), "tests/helper_test.on", """def check(n: Int): void {
+  Assert::equals(3, n)
+}
+check(3)
+check(2)
+""")
+      val result = execute(project.root)
+      assertEquals(result.exitCode, 1)
+      assertEquals(result.stderr, """error: tests/helper_test.on:2: AssertionError: Expected <3> but was <2>
+  2 |   Assert::equals(3, n)
+""")
+    }
+
+    test("maps an assertion in a project source back to that file") {
+      val project = fixture("""class Checks {
+public:
+  static def positive(n: Int): void {
+    Assert::isTrue(n > 0, "not positive")
+  }
+}
+def main(): void {}
+""")
+      write(project.root(), "tests/uses_checks_test.on", """Checks::positive(1)
+Checks::positive(-1)
+""")
+      val result = execute(project.root)
+      assertEquals(result.exitCode, 1)
+      assertEquals(result.stderr, """error: src/main.on:4: AssertionError: not positive
+  4 |     Assert::isTrue(n > 0, "not positive")
+""")
+    }
+
+    test("a nonzero raw-argv main fails while an auto-CLI wrapper remains successful") {
+      val project = fixture()
+      write(project.root(), "tests/a_nonzero_test.on", """def main(args: String[]): Int {
+  return 7
+}
+""")
+      write(project.root(), "tests/b_auto_cli_test.on", """def main(): Int {
+  return 7
+}
+""")
+      val result = execute(project.root)
+      assertEquals(result.exitCode, 1)
+      assertEquals(result.stdout, """test tests/a_nonzero_test.on ... FAILED
+test tests/b_auto_cli_test.on ... ok
+
+2 tests, 1 passed, 1 failed
+""")
+      assertEquals(result.stderr, """[W0006] tests/a_nonzero_test.on:1:10: warning: #{MessageBundle::apply("warning.W0006", "args")}
+1 warning(s)
+error: tests/a_nonzero_test.on: Test returned nonzero numeric result: 7
+""")
+    }
+
+    test("loads production classes for every test with fresh static state") {
+      val project = fixture("""class Counter {
+private:
+  static var count: Int = 0
+public:
+  static def next(): Int {
+    Counter::count = Counter::count + 1
+    return Counter::count
+  }
+}
+
+def main(): void {}
+""")
+      write(project.root(), "tests/a_counter_test.on", "Assert::equals(1, Counter::next())\n")
+      write(project.root(), "tests/b_counter_test.on", "Assert::equals(1, Counter::next())\n")
+      assertEquals(execute(project.root), new Invocation(0, """test tests/a_counter_test.on ... ok
+test tests/b_counter_test.on ... ok
+
+2 tests, 2 passed, 0 failed
+""", ""))
+    }
+
+    test("test compilation prefers target classes over a stale context-classloader API") {
+      val project = fixture("""class CompileApi {
+public:
+  static def fresh(): Int {
+    return 42
+  }
+}
+
+def main(): void {}
+""")
+      write(project.root(), "tests/classpath_test.on", "Assert::equals(42, CompileApi::fresh())\n")
+      val result = withStaleParent(project)
+      assertEquals(result, new Invocation(0, """test tests/classpath_test.on ... ok
+
+1 tests, 1 passed, 0 failed
+""", ""))
+    }
+
+    test("compiles each test source alone instead of sharing earlier test classes") {
+      val project = fixture()
+      write(project.root(), "tests/a_defines_test.on", """class TestOnly {}
+Assert::isTrue(true)
+""")
+      write(project.root(), "tests/b_uses_test.on", "Assert::notNull(new TestOnly())\n")
+      val result = execute(project.root)
+      assertEquals(result.exitCode, 1)
+      assertEquals(result.stdout, """test tests/a_defines_test.on ... ok
+test tests/b_uses_test.on ... FAILED
+
+2 tests, 1 passed, 1 failed
+""")
+      assert(result.stderr.contains("tests/b_uses_test.on"))
+      assert(result.stderr.contains("TestOnly"))
+      assert(result.stderr.endsWith("error: tests/b_uses_test.on: Test compilation failed\n"))
+    }
+
+    test("missing and empty test directories have the exact successful zero summary") {
+      val missing = fixture(createTests = false)
+      val empty = fixture()
+      assertEquals(execute(missing.root), new Invocation(0, "0 tests, 0 passed, 0 failed\n", ""))
+      assertEquals(execute(empty.root), new Invocation(0, "0 tests, 0 passed, 0 failed\n", ""))
+    }
+
+    test("the unified onion test command discovers a project from a nested cwd") {
+      val project = fixture()
+      write(project.root(), "tests/nested_test.on", "Assert::isTrue(true)\n")
+      val nested = Files::createDirectories(project.root.resolve("work/deep"))
+      assertEquals(invoke(["test"], nested), new Invocation(0, """test tests/nested_test.on ... ok
+
+1 tests, 1 passed, 0 failed
+""", ""))
+    }
+
+    test("a cached production build still recompiles and executes changed tests") {
+      val project = fixture()
+      write(project.root(), "tests/cache_test.on", "println(\"first-test\")\n")
+      assert(execute(project.root, verbose = true).stdout.contains("first-test\n"))
+      val preservedTime = FileTime::fromMillis(1000)
+      Files::setLastModifiedTime(project.buildState, preservedTime)
+      Files::writeString(project.root.resolve("tests/cache_test.on"), "println(\"second-test\")\n")
+      val second = execute(project.root, verbose = true)
+      assertEquals(second.exitCode, 0)
+      assert(second.stdout.contains("second-test\n"))
+      assert(!second.stdout.contains("first-test"))
+      assertEquals(Files::getLastModifiedTime(project.buildState), preservedTime)
+      checkCleanup(project)
+    }
+
+    test("a production build failure prevents every test from executing") {
+      val project = fixture("missingProductionName\n")
+      write(project.root(), "tests/would_run_test.on", "println(\"must-not-run\")\n")
+      val result = execute(project.root, verbose = true)
+      assertEquals(result.exitCode, 1)
+      assert(result.stdout.isEmpty())
+      assert(result.stderr.contains("Project compilation failed"))
+      assert(!result.stderr.contains("must-not-run"))
+      checkCleanup(project)
+    }
+
+    test("rejects a symlinked target without touching or staging beneath its target") {
+      val project = fixture()
+      write(project.root(), "tests/safe_test.on", "Assert::isTrue(true)\n")
+      val external = Files::createTempDirectory(scratch(), "onion-project-test-external-target")
+      val sentinel = Files::writeString(external.resolve("keep.txt"), "keep")
+      Files::createSymbolicLink(project.target, external)
+      val result = execute(project.root)
+      assertEquals(result.exitCode, 1)
+      assert(result.stdout.isEmpty())
+      assert(result.stderr.contains("target"))
+      assertEquals(Files::readString(sentinel), "keep")
+      assertEquals(directoryNames(external), ["keep.txt"])
+    }
+
+    test("rejects a symlinked target/classes without touching its external target") {
+      val project = fixture()
+      write(project.root(), "tests/safe_test.on", "Assert::isTrue(true)\n")
+      Files::createDirectory(project.target)
+      val external = Files::createTempDirectory(scratch(), "onion-project-test-external-classes")
+      val sentinel = Files::writeString(external.resolve("keep.txt"), "keep")
+      Files::createSymbolicLink(project.classes, external)
+      val result = execute(project.root)
+      assertEquals(result.exitCode, 1)
+      assert(result.stdout.isEmpty())
+      assert(result.stderr.contains("symbolic link"))
+      assertEquals(Files::readString(sentinel), "keep")
+      assertEquals(directoryNames(external), ["keep.txt"])
+      assert(Files::notExists(project.onionState, LinkOption::NOFOLLOW_LINKS))
+    }
+
+    test("rejects a symlinked state topology without touching its external target") {
+      val project = fixture()
+      write(project.root(), "tests/safe_test.on", "Assert::isTrue(true)\n")
+      assertEquals(execute(project.root()).exitCode(), 0)
+      val build = loadBuild(project)
+      Files::move(project.onionState(), project.root().resolve("preserved-state"))
+      val external = Files::createDirectory(scratch().resolve("outside"))
+      val sentinel = write(external, "keep.txt", "keep")
+      Files::createSymbolicLink(project.onionState(), external)
+      capture((out: PrintStream, err: PrintStream) -> {
+        val result = new OnionProjectTests().run(new OnionTestBackend(), build, out, err, false)
+        assertEquals(result.failed(), 1)
+        assert(result.cases().get(0).failure()!!.contains("symbolic"))
+        return 0
+      })
+      assertEquals(Files::readString(sentinel), "keep")
+      assertEquals(directoryNames(external), ["keep.txt"])
+    }
+  }
+}
+
+new ProjectTestIntegrationSpec().run()

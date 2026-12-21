@@ -1,0 +1,223 @@
+import {
+  java.io.ByteArrayOutputStream
+  java.io.PrintStream
+  java.nio.file.Files
+  java.nio.file.Path
+  java.nio.file.attribute.FileTime
+  java.util.UUID
+  onion.tools.OnionCli
+  onion.tools.project.ProjectCommands
+  regression.Invocation
+  regression.ProjectSuite
+}
+
+class ProjectRunIntegrationSpec extends ProjectSuite {
+  val success: Invocation = new Invocation(0, "", "")
+
+  def execute(root: Path, args: List[String] = [], verbose: Boolean = false): Invocation =
+    capture((out: PrintStream, err: PrintStream) ->
+      new ProjectCommands().run(root, verbose, args.toArray(new String[0]), out, err))
+
+  def tool(root: Path, args: List[String]): String {
+    val previous = System::out
+    val bytes = new ByteArrayOutputStream()
+    try (val stream = new PrintStream(bytes, true, "UTF-8")) {
+      try {
+        System::setOut(stream)
+        assertEquals(OnionCli::run(args.toArray(new String[0]), root, stream, System::err), 0)
+      } finally { System::setOut(previous) }
+    }
+    return text(bytes)
+  }
+
+  def program(contents: String): Path {
+    val root = createProject().root()
+    write(root, "src/main.on", contents)
+    return root
+  }
+
+public:
+  def this {
+    test("builds then executes the sole source-discovered entrypoint") {
+      val key = "onion.project.run." + UUID::randomUUID()
+      val project = createProject()
+      val root = project.root()
+      write(root, "src/main.on", """def main(args: String[]): void {
+  System::setProperty("#{key}", args[0])
+}
+""")
+      try {
+        assert(Files::notExists(project.target()))
+        assertEquals(execute(root, ["executed"]), success)
+        assertEquals(System::getProperty(key), "executed")
+        assert(Files::isDirectory(project.classes()))
+        assert(Files::isRegularFile(project.buildState()))
+      } finally { System::clearProperty(key) }
+    }
+
+    test("a cached build still executes the program") {
+      val key = "onion.project.run." + UUID::randomUUID()
+      val project = createProject()
+      val root = project.root()
+      write(root, "src/main.on", """def main(args: String[]): void {
+  System::setProperty("#{key}", args[0])
+}
+""")
+      try {
+        assertEquals(execute(root, ["first"]).exitCode(), 0)
+        assertEquals(System::getProperty(key), "first")
+        val preserved = FileTime::fromMillis(1000)
+        Files::setLastModifiedTime(project.buildState(), preserved)
+        assertEquals(execute(root, ["second"]), success)
+        assertEquals(System::getProperty(key), "second")
+        assertEquals(Files::getLastModifiedTime(project.buildState()), preserved)
+      } finally { System::clearProperty(key) }
+    }
+
+    test("reports how to create an entrypoint when none is discovered") {
+      val project = createProject()
+      val root = project.root()
+      write(root, "src/helper.on", """class Helper {}
+""")
+      assertEquals(execute(root), new Invocation(1, "",
+        "error: Project has no entrypoint; add executable top-level code to src/main.on, define a top-level main function, or declare a top-level tool\n"))
+    }
+
+    test("a tool-only src/main.on runs through the synthesized tool CLI") {
+      val key = "onion.project.run." + UUID::randomUUID()
+      val project = createProject()
+      val root = project.root()
+      write(root, "src/main.on", """tool store(value: String): Int requires { env } {
+  System::setProperty("#{key}", value)
+  return 0
+}
+""")
+      try {
+        assertEquals(execute(root, ["ran"]), success)
+        assertEquals(System::getProperty(key), "ran")
+      } finally { System::clearProperty(key) }
+    }
+
+    test("onion run -- --help and -- --plan reach the tool CLI, named after the package") {
+      val project = createProject()
+      val root = project.root()
+      write(root, "src/main.on", """tool save(dst: String): Int requires { write(dst) } {
+  Files::writeText(dst, "saved")
+  return 0
+}
+""")
+      val before = System::getProperty("onion.cli.script")
+      val target = root.resolve("out.txt")
+      val help = tool(root, ["run", "--", "--help"])
+      assert(help.contains("usage: demo <dst>"), help)
+      assert(help.contains("--plan"), help)
+      val plan = tool(root, ["run", "--", target.toString(), "--plan"])
+      assert(plan.contains("plan: `save` would"), plan)
+      assert(plan.contains("derived from dst = " + target), plan)
+      assert(!Files::exists(target))
+      assertEquals(System::getProperty("onion.cli.script"), before)
+      tool(root, ["run", "--", target.toString()])
+      assertEquals(Files::readString(target), "saved")
+    }
+
+    test("a tool source beside an explicit main is still ambiguous") {
+      val project = createProject()
+      val root = project.root()
+      write(root, "src/cli.on", """tool ping(): Int { return 0 }
+""")
+      write(root, "src/main.on", """def main(): void {}
+""")
+      val result = execute(root)
+      assertEquals(result.exitCode(), 1)
+      assert(result.stderr().startsWith("error: Project has multiple entrypoints:"))
+      assert(result.stderr().contains("src/cli.on:1:1 (cliMain)"))
+      assert(result.stderr().contains("src/main.on:1:1 (mainMain)"))
+    }
+
+    test("lists ambiguous entrypoints by normalized source path and location") {
+      val project = createProject()
+      val root = project.root()
+      write(root, "src/zeta.on", """def main(): void {}
+""")
+      write(root, "src/alpha.on", """
+  def main(): void {}
+""")
+      assertEquals(execute(root), new Invocation(1, "", "error: Project has multiple entrypoints:\n" +
+        "  src/alpha.on:2:3 (alphaMain)\n  src/zeta.on:1:1 (zetaMain)\n"))
+    }
+
+    test("discovers and runs a project from a nested working directory") {
+      val key = "onion.project.run." + UUID::randomUUID()
+      val project = createProject()
+      val root = project.root()
+      write(root, "src/main.on", """def main(args: String[]): void {
+  System::setProperty("#{key}", args[0])
+}
+""")
+      val nested = Files::createDirectories(root.resolve("work/deep"))
+      try {
+        assertEquals(execute(nested, ["nested"]), success)
+        assertEquals(System::getProperty(key), "nested")
+      } finally { System::clearProperty(key) }
+    }
+
+    test("the unified CLI forwards only arguments after the run separator verbatim") {
+      val key = "onion.project.run." + UUID::randomUUID()
+      val project = createProject()
+      val root = project.root()
+      write(root, "src/main.on", """def main(args: String[]): void {
+  System::setProperty("#{key}", args[0] + "|" + args[1] + "|" + args[2])
+}
+""")
+      try {
+        assertEquals(invoke(["run", "--", "--verbose", "", "--"], root), success)
+        assertEquals(System::getProperty(key), "--verbose||--")
+      } finally { System::clearProperty(key) }
+    }
+
+    test("prints a concise runtime error without a stack trace by default") {
+      val root = program("def main(): void {\n  throw new IllegalStateException(\"boom\")\n}\n")
+      assertEquals(execute(root), new Invocation(1, "", "error: IllegalStateException: boom\n"))
+    }
+
+    test("verbose runtime errors include the unwrapped user exception stack trace") {
+      val root = program("def main(): void {\n  throw new IllegalStateException(\"boom\")\n}\n")
+      val result = execute(root, verbose = true)
+      assertEquals(result.exitCode(), 1)
+      assertEquals(result.stdout(), "")
+      assert(result.stderr().startsWith("error: IllegalStateException: boom\njava.lang.IllegalStateException: boom\n"))
+      assert(result.stderr().contains("at "))
+      assert(result.stderr().contains("main("))
+    }
+
+    test("normalizes numeric program results to command exit zero or one") {
+      assertEquals(execute(program("""def main(args: String[]): Int {
+  return args.length - args.length
+}
+""")), success)
+      assertEquals(execute(program("""def main(args: String[]): Int {
+  return args.length + 23
+}
+""")), new Invocation(1, "", ""))
+      assertEquals(execute(program("""def main(args: String[]): java.math.BigDecimal {
+  return new java.math.BigDecimal(
+    (args.length + 1).toString() + "e-10000"
+  )
+}
+""")), new Invocation(1, "", ""))
+    }
+
+    test("auto-CLI compatibility wrappers do not expose user return values as exit status") {
+      assertEquals(execute(program("""def main(): Int {
+  return 23
+}
+""")), success)
+      assertEquals(execute(program("""def main(value: Int): Int {
+  return value + 22
+}
+"""), ["1"]), success)
+    }
+  }
+}
+
+new ProjectRunIntegrationSpec().run()

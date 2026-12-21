@@ -1,0 +1,226 @@
+import {
+  java.io.IOException
+  java.net.URL
+  java.net.URLClassLoader
+  java.nio.file.Files
+  java.nio.file.Path
+  onion.tools.project.OnionProjectFiles
+  onion.tools.project.OnionProjectRunning
+  onion.tools.project.OnionProjectTests
+  onion.tools.project.ProgramResult
+  regression.CompilerSuite
+}
+
+class ProjectClassRunnerSpec extends CompilerSuite {
+  val runner: OnionProjectRunning = new OnionProjectRunning()
+  val status: OnionProjectTests = new OnionProjectTests()
+  var directory: Path? = null
+
+  def compile(name: String, source: String): Path {
+    val root = Files::createDirectory(directory!!.resolve(name))
+    val result = compileDetailed(source, name + ".on", 20)
+    assert(!result.hasErrors(), joinedMessages(result.allErrors(), "\n"))
+    foreach item in result.classes() {
+      val file = root.resolve(item.className().replace(".", "/") + ".class")
+      Files::createDirectories(file.getParent())
+      Files::write(file, item.content())
+    }
+    return root
+  }
+
+  def runMain(name: String, args: List[String] = []): ProgramResult =
+    runner.runClass([directory!!.resolve("fixture")], "fixture." + name,
+      args.toArray(new String[0]), this.getClass().getClassLoader())
+
+  def value(name: String): Object? {
+    val result = runMain(name)
+    assert(result is ProgramResult.Success, result.toString())
+    return (result as ProgramResult.Success).value()
+  }
+
+  def failure(name: String): ProgramResult.Failure {
+    val result = runMain(name)
+    assert(result is ProgramResult.Failure, result.toString())
+    return result as ProgramResult.Failure
+  }
+
+  def precedence(label: String): Path =
+    compile(label, """module precedence
+class Main {
+public:
+  static def main(args: String[]): String = "#{label}"
+}
+""")
+
+public:
+  def beforeAll(): void {
+    directory = Files::createTempDirectory("onion-class-runner-").toRealPath()
+    val classes = compile("fixture", """module fixture
+class VoidMain { public: static def main(args: String[]): void {} }
+class ArgsMain { public: static def main(args: String[]): String = String::join("|", args) }
+class ZeroIntMain { public: static def main(args: String[]): Int = 0 }
+class ZeroDoubleMain { public: static def main(args: String[]): Double = -0.0 }
+class NonzeroMain { public: static def main(args: String[]): Long = 7L }
+class TinyBigDecimalMain {
+public:
+  static def main(args: String[]): java.math.BigDecimal = new java.math.BigDecimal("1e-10000")
+}
+class UnderflowNumber extends Number {
+public:
+  def this {}
+  def intValue(): Int = 1
+  def longValue(): Long = 1L
+  def floatValue(): Float = 0.0f
+  def doubleValue(): Double = 0.0
+}
+class UnderflowNumberMain { public: static def main(args: String[]): Number = new UnderflowNumber() }
+class OtherMain { public: static def main(args: String[]): String = "done" }
+class NoMain {}
+class InitializerNoMain {
+  static val trigger: Int = InitializerNoMain::explode()
+  static def explode(): Int { throw new IllegalStateException("initializer ran") }
+}
+class PrivateMain { private: static def main(args: String[]): void {} }
+class InstanceMain { public: def main(args: String[]): void {} }
+class ThrowingMain {
+public:
+  static def main(args: String[]): void { throw new IllegalStateException("boom") }
+}
+class ContextMain {
+public:
+  static def main(args: String[]): String {
+    if Thread::currentThread().getContextClassLoader() === ContextMain::class.getClassLoader() { return "context" }
+    return "wrong"
+  }
+}
+class FreshMain {
+  static var count: Int = 0
+public:
+  static def main(args: String[]): Int {
+    FreshMain::count = FreshMain::count + 1
+    return FreshMain::count
+  }
+}
+class CloseProbeMain {
+public:
+  static def main(args: String[]): ClassLoader {
+    val loader = Thread::currentThread().getContextClassLoader()
+    if loader.getResource(args[0]) == null { throw new IllegalStateException("probe resource was unavailable") }
+    return loader
+  }
+}
+""")
+    Files::writeString(classes.resolve("loader-close-probe.txt"), "probe")
+  }
+
+  def afterAll(): void {
+    if directory != null { new OnionProjectFiles().deleteTree(directory!!, directory!!.getParent()) }
+  }
+
+  def this {
+    test("passes the argument array as one reflection argument") {
+      assertEquals(runMain("ArgsMain", ["alpha", "--beta", ""]), new ProgramResult.Success("alpha|--beta|"))
+    }
+
+    test("preserves void, numeric zero and non-numeric results") {
+      assertEquals(value("VoidMain"), null)
+      assertEquals(value("ZeroIntMain"), 0)
+      assertEquals(value("ZeroDoubleMain"), -0.0)
+      assertEquals(value("OtherMain"), "done")
+    }
+
+    test("retains nonzero numbers for command-level normalization") {
+      assertEquals(value("NonzeroMain"), 7L)
+    }
+
+    test("checks numeric zero without rounding tiny values down to zero") {
+      assertEquals(status.exitCode(value("ZeroIntMain")), 0)
+      assertEquals(status.exitCode(value("ZeroDoubleMain")), 0)
+      assertEquals(status.exitCode(value("NonzeroMain")), 1)
+      assertEquals(status.exitCode(value("TinyBigDecimalMain")), 1)
+      assertEquals(status.exitCode(value("UnderflowNumberMain")), 1)
+      assertEquals(status.exitCode(JDouble::NaN), 1)
+      assertEquals(status.exitCode(JDouble::POSITIVE_INFINITY), 1)
+      assertEquals(status.exitCode(JFloat::NEGATIVE_INFINITY), 1)
+      assertEquals(status.exitCode(-0.0), 0)
+      assertEquals(status.exitCode(-0.0f), 0)
+      assertEquals(status.exitCode(java.math.BigInteger::ZERO), 0)
+      assertEquals(status.exitCode(java.math.BigInteger::ONE), 1)
+      assertEquals(status.exitCode(java.math.BigDecimal::ZERO), 0)
+      assertEquals(status.exitCode(new java.math.BigDecimal("1e-10000")), 1)
+    }
+
+    test("distinguishes missing classes from missing main methods") {
+      val missing = failure("Missing")
+      assertEquals(missing.message(), "Entrypoint class fixture.Missing was not found")
+      assert(missing.cause() is ClassNotFoundException)
+      val noMain = failure("NoMain")
+      assertEquals(noMain.message(), "Entrypoint fixture.NoMain.main(String[]) was not found")
+      assert(noMain.cause() is NoSuchMethodException)
+    }
+
+    test("distinguishes a private main from an instance method") {
+      assertEquals(runMain("PrivateMain"), new ProgramResult.Failure("Entrypoint fixture.PrivateMain.main(String[]) is not public", null))
+      assertEquals(runMain("InstanceMain"), new ProgramResult.Failure("Entrypoint fixture.InstanceMain.main(String[]) is not static", null))
+    }
+
+    test("diagnoses missing main before running a class initializer") {
+      val result = failure("InitializerNoMain")
+      assertEquals(result.message(), "Entrypoint fixture.InitializerNoMain.main(String[]) was not found")
+      assert(result.cause() is NoSuchMethodException)
+    }
+
+    test("unwraps exceptions from user code") {
+      val result = failure("ThrowingMain")
+      assertEquals(result.message(), "IllegalStateException: boom")
+      assert(result.cause() is IllegalStateException)
+      assertEquals(result.cause()!!.getMessage(), "boom")
+    }
+
+    test("sets and restores the context class loader") {
+      val thread = Thread::currentThread()
+      val previous = thread.getContextClassLoader()
+      assertEquals(value("ContextMain"), "context")
+      assert(thread.getContextClassLoader() === previous)
+    }
+
+    test("creates a fresh class loader for every invocation") {
+      assertEquals(value("FreshMain"), 1)
+      assertEquals(value("FreshMain"), 1)
+    }
+
+    test("prefers test classes, then project classes, then parent classes") {
+      val tests = precedence("test")
+      val project = precedence("project")
+      val urls = [precedence("parent").toUri().toURL()].toArray(new URL[0])
+      try (val parent = new URLClassLoader(urls, this.getClass().getClassLoader())) {
+        val args = new String[0]
+        val name = "precedence.Main"
+        assertEquals(runner.runClass([tests, project], name, args, parent), new ProgramResult.Success("test"))
+        assertEquals(runner.runClass([project], name, args, parent), new ProgramResult.Success("project"))
+        assertEquals(runner.runClass([], name, args, parent), new ProgramResult.Success("parent"))
+      }
+    }
+
+    test("closes the class loader after execution") {
+      val resource = "loader-close-probe.txt"
+      val result = runMain("CloseProbeMain", [resource]) as ProgramResult.Success
+      val loader = result.value() as ClassLoader
+      assert(loader.getResource(resource) == null)
+    }
+
+    test("retains lifecycle exceptions as primary or suppressed causes") {
+      val close = new IOException("close failed")
+      val first = runner.lifecycleFailure(new ProgramResult.Failure("invalid main", null), "close the project class loader", close)
+      assertEquals(first, new ProgramResult.Failure("invalid main", close))
+      val primary = new IllegalStateException("user failure")
+      val restore = new SecurityException("restore failed")
+      val original = new ProgramResult.Failure("IllegalStateException: user failure", primary)
+      assertEquals(runner.lifecycleFailure(original, "restore the context class loader", restore), original)
+      assertEquals(primary.getSuppressed().length, 1)
+      assert(primary.getSuppressed()[0] === restore)
+    }
+  }
+}
+
+new ProjectClassRunnerSpec().run()

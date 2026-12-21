@@ -445,6 +445,47 @@ names its file.
 
 ## Testing
 
+### Named tests in Onion
+
+Save this as `tests/math_test.on` and run `onion test`. The standard library
+includes `onion.test.FunSuite`. No external test framework is required.
+
+```onion
+import { onion.test.FunSuite }
+
+class MathSuite extends FunSuite {
+public:
+  def this {
+    test("adds two integers") {
+      assertEquals(2 + 3, 5)
+    }
+
+    test("rejects invalid input") {
+      val error = intercept(IllegalArgumentException::class) {
+        throw new IllegalArgumentException("negative size")
+      }
+      assertEquals(error.getMessage(), "negative size")
+    }
+  }
+}
+
+new MathSuite().run()
+```
+
+The constructor registers cases. `run()` executes them in declaration order.
+A failed assertion does not prevent the next case from running. Each case gets
+its own result in the terminal and in `--report-xml`. The file shares a single
+output capture, shown once on failure or with `--verbose`.
+
+- `assert(condition)` accepts an optional message. `fail(message)` fails immediately.
+- `assertEquals(actual, expected)` and `assertNotEquals(actual, expected)` compare values, including arrays.
+- `intercept(ExceptionType::class) { ... }` returns the matching exception. A different exception or no exception fails the test.
+- Override `beforeAll()`, `beforeEach()`, `afterEach()` or `afterAll()` for setup and cleanup. Cleanup runs even on failure.
+- `evaluate()` returns individual outcomes without printing. Use `run()` for the CLI.
+- Run a standalone file with `onion tests/math_test.on`. It throws the first failure after all cases have run.
+
+### File-based tests
+
 `test` builds production sources once, then compiles and runs each discovered
 test file in sorted order, sequentially:
 

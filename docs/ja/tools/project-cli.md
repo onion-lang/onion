@@ -429,6 +429,46 @@ plan: `summarize` would
 
 ## テスト
 
+### Onion で名前付きテストを書く
+
+次のコードを `tests/math_test.on` に保存し、`onion test` を実行します。
+標準ライブラリの `onion.test.FunSuite` だけでテストを書けます。
+
+```onion
+import { onion.test.FunSuite }
+
+class MathSuite extends FunSuite {
+public:
+  def this {
+    test("adds two integers") {
+      assertEquals(2 + 3, 5)
+    }
+
+    test("rejects invalid input") {
+      val error = intercept(IllegalArgumentException::class) {
+        throw new IllegalArgumentException("negative size")
+      }
+      assertEquals(error.getMessage(), "negative size")
+    }
+  }
+}
+
+new MathSuite().run()
+```
+
+コンストラクタでテストを登録し、`run()` で登録順に実行します。
+途中で失敗しても次のテストに進み、端末と `--report-xml` に各テストの結果を記録します。
+標準出力と標準エラーはファイル単位でまとめ、失敗時または `--verbose` の指定時に一度だけ表示します。
+
+- `assert(条件)` には第2引数でメッセージを渡せます。`fail(メッセージ)` で明示的に失敗させられます。
+- `assertEquals(実際の値, 期待値)` と `assertNotEquals(実際の値, 期待値)` は配列の中身も比較します。
+- `intercept(例外型::class) { ... }` は該当する例外を返します。別の例外が出た場合や例外が出なかった場合は失敗します。
+- 全体の前後処理は `beforeAll()` と `afterAll()`、各テストの前後処理は `beforeEach()` と `afterEach()` をオーバーライドします。失敗時も後処理を実行します。
+- `evaluate()` は表示せずに各テストの結果を返します。通常の実行には `run()` を使います。
+- `onion tests/math_test.on` で単独実行すると、全件を実行した後に最初の失敗を再送出します。
+
+### ファイル単位のテスト
+
 `test` はまずプロダクションソースを一度だけビルドし、その後、発見した
 各テストファイルをソート順に1つずつ、順番にコンパイル・実行します。
 

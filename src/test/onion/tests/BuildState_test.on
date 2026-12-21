@@ -1,0 +1,166 @@
+import {
+  java.nio.file.Files
+  onion.tools.project.BuildState
+  onion.tools.project.EntryPoint
+  onion.tools.project.OnionBuildRecords
+  onion.tools.project.ProjectFailure
+  regression.ProjectSuite
+}
+
+class BuildStateSpec extends ProjectSuite {
+  val records: OnionBuildRecords = new OnionBuildRecords()
+  val fingerprint: String = "a".repeat(64)
+  val main: EntryPoint = new EntryPoint("MainMain", "src/main.on", 1, 1)
+  val widget: EntryPoint = new EntryPoint("demo.Widget", "src/widget.on", 3, 5)
+  val canonicalState: BuildState = new BuildState(BuildState::schema(), fingerprint, ["MainMain", "demo.Widget"], [main, widget])
+  val canonicalJson: String = """{
+  "schemaVersion": #{BuildState::schema()},
+  "fingerprint": "#{fingerprint}",
+  "classes": [
+    "MainMain",
+    "demo.Widget"
+  ],
+  "entryPoints": [
+    {
+      "className": "MainMain",
+      "source": "src/main.on",
+      "line": 1,
+      "column": 1
+    },
+    {
+      "className": "demo.Widget",
+      "source": "src/widget.on",
+      "line": 3,
+      "column": 5
+    }
+  ]
+}"""
+
+  def entry(className: String = "\"MainMain\"", source: String = "\"src/main.on\"",
+            line: String = "1", column: String = "1", extra: String = ""): String =
+    """{"className": #{className}, "source": #{source}, "line": #{line}, "column": #{column}#{extra}}"""
+
+  def json(schema: String = Integer::toString(BuildState::schema()), digest: String = "\"" + fingerprint + "\"",
+           classes: String = """["MainMain", "demo.Widget"]""", entries: String = "[" + entry() + "]"): String =
+    """{"schemaVersion": #{schema}, "fingerprint": #{digest}, "classes": #{classes}, "entryPoints": #{entries}}"""
+
+  def reject(text: String): void {
+    intercept(ProjectFailure::class) { records.decodeState(text) }
+  }
+
+  def rejectEntry(text: String): void { reject(json(entries = "[" + text + "]")) }
+
+public:
+  def this {
+    test("encodes deterministic pretty JSON and sorts classes and entry points") {
+      val unordered = new BuildState(BuildState::schema(), fingerprint, ["demo.Widget", "MainMain"], [widget, main])
+      assertEquals(records.encodeState(unordered), canonicalJson)
+    }
+
+    test("round trips canonical state") {
+      assertEquals(records.decodeState(records.encodeState(canonicalState)), canonicalState)
+    }
+
+    test("rejects malformed JSON and non-object roots") {
+      reject("{")
+      reject("[]")
+    }
+
+    test("rejects unknown and missing root fields") {
+      val valid = json()
+      reject(valid.substring(0, valid.length() - 1) + ", \"unknown\": true}")
+      reject("""{"schemaVersion": #{BuildState::schema()}, "fingerprint": "#{fingerprint}", "classes": ["MainMain"]}""")
+    }
+
+    test("rejects wrong root field types") {
+      reject(json(schema = "\"" + BuildState::schema() + "\""))
+      reject(json(digest = "1"))
+      reject(json(classes = "\"MainMain\""))
+      reject(json(classes = "[1]"))
+      reject(json(entries = "{}"))
+      reject(json(entries = "[1]"))
+    }
+
+    test("rejects non-integral and out-of-range numeric fields") {
+      foreach value in ["1.5", "2147483648"] {
+        reject(json(schema = value))
+        rejectEntry(entry(line = value))
+      }
+      rejectEntry(entry(line = "0"))
+      rejectEntry(entry(column = "-1"))
+    }
+
+    test("rejects unknown schema versions and invalid fingerprints") {
+      reject(json(schema = Integer::toString(BuildState::schema() - 1)))
+      reject(json(schema = Integer::toString(BuildState::schema() + 1)))
+      reject(json(digest = "\"abc\""))
+      reject(json(digest = "\"" + "A".repeat(64) + "\""))
+    }
+
+    test("rejects empty, duplicate, unsafe and unsorted class lists") {
+      foreach value in ["[]", """["MainMain", "MainMain"]""", """["../Main"]""",
+          """["demo/Main"]""", """["demo.Widget", "MainMain"]"""] {
+        reject(json(classes = value))
+      }
+    }
+
+    test("rejects unknown and wrong entry point fields") {
+      rejectEntry(entry(extra = ", \"unknown\": true"))
+      rejectEntry("""{"className": "MainMain", "source": "src/main.on", "line": 1}""")
+      rejectEntry(entry(className = "1"))
+      rejectEntry(entry(source = "1"))
+      rejectEntry(entry(line = "\"1\""))
+      rejectEntry(entry(column = "true"))
+    }
+
+    test("rejects non-normalized, absolute, traversal and platform-specific source paths") {
+      foreach path in ["", "/absolute.on", "../outside.on", "src/../outside.on", "src\\main.on",
+          "C:/absolute.on", "C:drive-relative.on", "src//main.on", "./src/main.on"] {
+        rejectEntry(entry(source = "\"" + path.replace("\\", "\\\\") + "\""))
+      }
+    }
+
+    test("rejects entry points absent from classes") {
+      rejectEntry(entry(className = "\"Other\""))
+    }
+
+    test("rejects duplicate and noncanonically sorted entry points") {
+      val first = entry()
+      val second = entry("\"demo.Widget\"", "\"src/widget.on\"", "3", "5")
+      reject(json(entries = "[#{first}, #{first}]"))
+      reject(json(entries = "[#{second}, #{first}]"))
+    }
+
+    test("writes and loads UTF-8 state while reporting I/O failures") {
+      val path = scratch().resolve("build-state.json")
+      BuildState::write(path, canonicalState)
+      assertEquals(Files::readString(path), canonicalJson)
+      assertEquals(BuildState::load(path), canonicalState)
+      intercept(ProjectFailure::class) { BuildState::load(scratch().resolve("missing.json")) }
+      intercept(ProjectFailure::class) { BuildState::write(scratch(), canonicalState) }
+    }
+
+    test("validates every recorded qualified class file below the classes root") {
+      write(scratch(), "MainMain.class", "1")
+      val file = write(scratch(), "demo/Widget.class", "2")
+      assert(records.validatesOutputs(canonicalState, scratch()))
+      Files::delete(file)
+      assert(!records.validatesOutputs(canonicalState, scratch()))
+    }
+
+    test("rejects symlinked class files and package directories") {
+      val root = Files::createDirectory(scratch().resolve("classes"))
+      val external = Files::createDirectory(scratch().resolve("external"))
+      write(root, "MainMain.class", "1")
+      val file = write(external, "Widget.class", "2")
+      val link = Files::createSymbolicLink(root.resolve("demo"), external)
+      assert(!records.validatesOutputs(canonicalState, root))
+      Files::delete(link)
+      Files::createDirectory(link)
+      Files::createSymbolicLink(link.resolve("Widget.class"), file)
+      assert(!records.validatesOutputs(canonicalState, root))
+    }
+  }
+}
+
+new BuildStateSpec().run()

@@ -107,8 +107,8 @@ public:
           if op != null {
             sink.known(name, op)
             if name == "exec" {
-              val argv: Object? = OnionStaticOperands::argvOf(site.className(), site.methodName(), args, site.depth(), locals)
-              if argv != null { sink.command(argv as List[String]) }
+              val argv: List[String]? = OnionStaticOperands::argvOf(site.className(), site.methodName(), args, site.depth(), locals)
+              if argv != null { sink.command(argv) }
             }
           } else if !fixed {
             sink.unresolved(name)

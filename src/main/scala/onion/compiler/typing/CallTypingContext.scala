@@ -277,7 +277,7 @@ abstract class CallTypingContext {
     Option(callLogic.mapTypeArgs(typeArgs.asJava))
 
   private def targetOf(r: Array[AnyRef]): Option[ResolvedMethodTarget] =
-    if (r == null) None else Some(ResolvedMethodTarget(r(0).asInstanceOf[Term], r(1).asInstanceOf[ObjectType]))
+    if (r == null) None else Some(new ResolvedMethodTarget(r(0).asInstanceOf[Term], r(1).asInstanceOf[ObjectType]))
 
   private[typing] def typed(node: AST.Expression, context: LocalContext, expected: Type = null): Option[Term] =
     body.typed(node, context, expected)

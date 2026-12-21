@@ -10,7 +10,8 @@ import {
   java.util.Collections
   java.util.LinkedHashSet
   onion.tools.project.ProjectFailure
-  onion.tools.project.ProjectGlue
+  onion.tools.project.ProjectLocator
+  onion.tools.project.ProjectLayout
 }
 
 /**
@@ -166,10 +167,10 @@ public:
     val files = new ArrayList[Path]()
     if paths.isEmpty() {
       try {
-        val project = ProjectGlue::orFail(ProjectGlue::locate(cwd))
-        val layout = ProjectGlue::orFail(ProjectGlue::discover(project))
-        foreach s in ProjectGlue::list(layout.productionSources()) { files.add(s.path()) }
-        foreach s in ProjectGlue::list(layout.testSources()) { files.add(s.path()) }
+        val project = ProjectLocator::locate(cwd)
+        val layout = ProjectLayout::discover(project)
+        foreach s in layout.productionSources() { files.add(s.path()) }
+        foreach s in layout.testSources() { files.add(s.path()) }
       } catch failure: ProjectFailure {
         err.println("error: " + failure.error().message())
         err.println("Name files or directories explicitly, or run inside a project.")

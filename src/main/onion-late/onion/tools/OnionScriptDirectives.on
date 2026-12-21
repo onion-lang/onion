@@ -10,11 +10,11 @@ import {
   java.util.ArrayList
   java.util.HashMap
   java.util.HashSet
-  scala.jdk.javaapi.CollectionConverters
   onion.tools.project.Dependency
-  onion.tools.project.DependencyVersion
   onion.tools.project.ProjectFailure
-  onion.tools.project.ProjectInOnion
+  onion.tools.project.OnionManifest
+  onion.tools.project.OnionProjectRunning
+  onion.tools.project.OnionProjectFiles
 }
 
 /** A `using dep` value, the file it is in and the 1-based position it was written at. */
@@ -60,7 +60,7 @@ private:
           if parsed is String { return failedScan(line, value.column(), parsed as String) }
           declared.add(new DeclaredDependency(parsed as Dependency, file, line, value.column()))
         } else {
-          if !ProjectInOnion::manifest().validRepository(value.text()) {
+          if !new OnionManifest().validRepository(value.text()) {
             return failedScan(line, value.column(),
               "Invalid repository URL: " + value.text() + " (expected an absolute http, https or file URL)")
           }
@@ -90,7 +90,7 @@ private:
       return "Invalid dependency coordinate: " + value + " (expected \"group:artifact:version\")"
     }
     // The rule `onion.toml` applies too.
-    if !DependencyVersion::isExact(parts[2]) {
+    if !new OnionProjectFiles().isExactVersion(parts[2]) {
       return "Dependency version must be exact: " + value + " (no ranges, no `latest`, no `+`)"
     }
     return new Dependency(parts[0], parts[1], parts[2])
@@ -250,9 +250,9 @@ public:
       if hit != null { return Result::ok(hit!!) }
     }
     try {
-      val resolved = ProjectInOnion::running().resolve(directives.dependencies(), directives.repositories(), progress as PrintStream, new ArrayList[Dependency]())
+      val resolved = new OnionProjectRunning().resolve(directives.dependencies(), directives.repositories(), progress, new ArrayList[Dependency]())
       val jars = new ArrayList[String]()
-      foreach p in CollectionConverters::asJava(resolved.classpath()) { jars.add((p as Path).toAbsolutePath().toString()) }
+      foreach p in resolved.classpath() { jars.add(p.toAbsolutePath().toString()) }
       if file != null { ScriptClasspathCache::write(file!!, jars) }
       return Result::ok(jars as List[String])
     } catch failure: ProjectFailure {

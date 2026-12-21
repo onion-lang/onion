@@ -162,11 +162,6 @@ public:
  * of each subcommand are checked by `OnionCliArguments` (a stage 0 source).
  */
 final class OnionCliDispatch {
-  static def reportOf(report: Path?): scala.Option[Path] {
-    if report == null { return scala.Option::empty() }
-    return new scala.Some(report!!)
-  }
-
   static def rest(args: String[]): String[] {
     val out = new String[args.length - 1]
     for var i: Int = 1; i < args.length; i++ { out[i - 1] = args[i] }
@@ -204,7 +199,7 @@ public:
     if command == "test" {
       val test: TestArguments? = OnionCliArguments::test(tail)
       if test != null {
-        return projects.test(cwd, test!!.verbose(), out, err, reportOf(test!!.report()))
+        return projects.test(cwd, test!!.verbose(), out, err, test!!.report())
       }
       return OnionCliArguments::usageError("test accepts only --verbose and --report-xml <path>", err)
     }

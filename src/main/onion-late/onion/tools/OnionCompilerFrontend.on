@@ -31,8 +31,6 @@ import {
 
 /**
  * `onionc`: compiles source files to class files.
- *
- * The Scala `CompilerFrontend` is only its entry point (docs/design/self-hosting-cli.md).
  */
 final class OnionCompilerFrontend {
 public:
@@ -233,12 +231,20 @@ private:
   }
 
   static def generateFiles(binaries: List[CompiledClass]): Boolean {
-    val entries = new ArrayList[ClassFileEntry]()
-    foreach b in binaries { entries.add(new ClassFileEntry(b.className(), b.outputPath(), b.content())) }
-    val written = CompiledClassFiles::writeAll(entries)
+    val written = CompiledClassWriter::writeAll(binaries)
     val error = written.error()
     if error == null { return true }
     System::err.println((error as ClassFileWriteError).message())
     return false
+  }
+}
+
+/** Bridge compiler output to the checked, symlink-safe class file writer. */
+final class CompiledClassWriter {
+public:
+  static def writeAll(binaries: List[CompiledClass]): ClassFilesWritten {
+    val entries = new ArrayList[ClassFileEntry]()
+    foreach b in binaries { entries.add(new ClassFileEntry(b.className(), b.outputPath(), b.content())) }
+    return CompiledClassFiles::writeAll(entries)
   }
 }

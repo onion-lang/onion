@@ -1,5 +1,8 @@
 package onion.tools.project
 
+import ProjectFixtures.*
+import scala.jdk.CollectionConverters.*
+
 import java.io.ByteArrayOutputStream
 import java.io.PrintStream
 import java.nio.charset.StandardCharsets.UTF_8
@@ -49,10 +52,10 @@ class ProjectDependencyIntegrationSpec extends AnyFunSuite with Matchers:
 
   test("the resolved coordinates include the transitive, which is what the fingerprint sees"):
     val repository = FixtureMavenRepository.publish()
-    val manifest = ProjectManifest.load(
+    val manifest = loadManifest(
       fixture(repository, "IO::println(\"unused\")\n").resolve("onion.toml")).toOption.value
 
-    val resolved = DependencyResolver.resolve(manifest.dependencies, manifest.repositories)
+    val resolved = resolveDependencies(manifest.dependencies.asScala.toSeq, manifest.repositories.asScala.toSeq)
       .toOption.value
 
     resolved.coordinates should contain allOf (
@@ -63,7 +66,7 @@ class ProjectDependencyIntegrationSpec extends AnyFunSuite with Matchers:
 
   test("an unresolvable coordinate fails with the coordinate named"):
     val repository = FixtureMavenRepository.publish()
-    val error = DependencyResolver.resolve(
+    val error = resolveDependencies(
       Seq(Dependency(FixtureMavenRepository.Group, "absent", "9.9.9")),
       Seq(repository.toUri.toString)
     ).left.toOption.value
@@ -72,7 +75,7 @@ class ProjectDependencyIntegrationSpec extends AnyFunSuite with Matchers:
     error.message should include("absent")
 
   test("a project declaring no dependencies resolves to an empty classpath"):
-    DependencyResolver.resolve(Seq.empty) shouldBe Right(ResolvedDependencies.empty)
+    resolveDependencies(Seq.empty) shouldBe Right(ResolvedDependencies.empty)
 
   test("a build writes onion.lock, pinning the transitive nobody wrote down"):
     val project = fixture(FixtureMavenRepository.publish(), "IO::println(\"hi\")\n")
@@ -158,7 +161,7 @@ class ProjectDependencyIntegrationSpec extends AnyFunSuite with Matchers:
     val out = PrintStream(stdout, true, UTF_8)
     val err = PrintStream(stderr, true, UTF_8)
     val exitCode =
-      try ProjectCommands().run(root, verbose = false, Array.empty, out, err)
+      try ProjectCommands().run(root, false, Array.empty, out, err)
       finally
         out.close()
         err.close()

@@ -1,5 +1,7 @@
 package onion.tools.project
 
+import scala.jdk.CollectionConverters.*
+
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.Files
 import java.nio.file.Path
@@ -23,7 +25,8 @@ class BuildFingerprintSpec extends AnyFunSuite with Matchers:
     javaFeature: Int = 21,
     dependencies: Seq[String] = Seq.empty
   ): String =
-    BuildFingerprint.compute(manifestBytes, sourceBytes, compilerVersion, javaFeature, dependencies)
+    new OnionProjectFiles().fingerprint(manifestBytes, sourceBytes.map(_._1).asJava, sourceBytes.map(_._2).asJava,
+      compilerVersion, javaFeature, dependencies.asJava)
 
   test("returns a lowercase SHA-256 fingerprint"):
     fingerprint() should fullyMatch regex "[0-9a-f]{64}"

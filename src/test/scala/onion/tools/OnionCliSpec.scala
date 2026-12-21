@@ -62,9 +62,9 @@ class OnionCliSpec extends AnyFunSuite with Matchers:
       verbose: Boolean,
       out: PrintStream,
       err: PrintStream,
-      reportXml: Option[Path]
+      reportXml: Path
     ): Int =
-      calls += ProjectCall.Test(cwd, verbose, reportXml)
+      calls += ProjectCall.Test(cwd, verbose, Option(reportXml))
       result
 
     override def clean(cwd: Path, out: PrintStream, err: PrintStream): Int =

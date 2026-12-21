@@ -292,4 +292,4 @@ class ScriptDependenciesSpec extends AnyFunSuite with Matchers with EitherValues
     err should include("missing.on")
 
   test("the runner's own cache directory is the one this suite configured"):
-    ScriptDependencies.cacheDirectory() shouldBe Some(cacheRoot)
+    ScriptDependencies.cacheDirectory() shouldBe cacheRoot

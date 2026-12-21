@@ -8,7 +8,7 @@ import scala.jdk.javaapi.CollectionConverters
 /**
  * Building a resolved call, written in Onion (`OnionInvocationBuilder.on`): the method's type
  * arguments, the dictionaries a `[T: Trait]` method takes, and the cast of the result.
- * `MethodCallTyping` hands the work to it.
+ * `CallTypingContext` hands the work to it.
  */
 trait InvocationBuilder {
   /** The method's type arguments for the call; null when they cannot be inferred (reported). */
@@ -25,15 +25,8 @@ trait InvocationBuilder {
                methodSubst: scala.collection.immutable.Map[String, Type]): Term
 }
 
-object InvocationBuilders {
-  private val chosen: Class[?] = LateClass.load("onion.compiler.typing.OnionInvocationBuilder")
-
-  def create(host: InvocationBuilderHost): InvocationBuilder =
-    chosen.getConstructor(classOf[InvocationBuilderHost]).newInstance(host).asInstanceOf[InvocationBuilder]
-}
-
 /** What the Onion invocation builder reaches: the typing session and the rest of call typing. */
-final class InvocationBuilderHost(typing: Typing, calls: MethodCallTyping) {
+final class InvocationBuilderHost(typing: Typing, calls: CallTypingContext) {
   def resolveMethodTypeArgs(node: AST.Node, method: Method, params: Array[Term], typeArgs: AnyRef,
                             classSubst: scala.collection.immutable.Map[String, Type], expected: Type): scala.collection.immutable.Map[String, Type] =
     calls.resolveMethodTypeArgs(node, method, params, typeArgs.asInstanceOf[List[AST.TypeNode]], classSubst, expected).orNull
@@ -75,9 +68,3 @@ final class InvocationBuilderHost(typing: Typing, calls: MethodCallTyping) {
   def withCast(term: Term, t: Type): Term = TypeSubst.withCast(term, t)
   def nullableOf(t: Type): Type = NullableType.of(t)
 }
-
-/** A call's method type arguments, and the parameter types they give. */
-private[typing] final case class ResolvedMethodInvocation(
-  methodSubst: scala.collection.immutable.Map[String, Type],
-  expectedArgs: Array[Type]
-)

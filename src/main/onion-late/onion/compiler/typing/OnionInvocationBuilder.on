@@ -19,7 +19,7 @@ import {
  *   inside `[T: Numeric]`, `sum(ys)`                           forwards the caller's own dictionary
  *   `p?.f()`                                                    keeps its nullable result
  *
- * `MethodCallTyping` reaches it through the `InvocationBuilder` trait.
+ * `CallTypingContext` reaches it through the `InvocationBuilder` trait.
  */
 final class OnionInvocationBuilder conforms InvocationBuilder {
   val host: InvocationBuilderHost

@@ -1,0 +1,441 @@
+import { regression.ShellSuite }
+
+class CastValidationSpec extends ShellSuite {
+  def inMain(body: String): String = """class Main {
+public:
+  static def main(args: String[]): Int {
+    #{body}
+  }
+}
+"""
+
+  def castMessages(src: String): String = messages(src, "CastHint.on", 10, "\n")
+
+public:
+  def this {
+    test("rejects casting a String to Int") {
+      val result = runScript("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    val s: String = "42"
+    return s as Int
+  }
+}
+""", "StringAsInt.on")
+      assert(!result.succeeded())
+    }
+
+    test("rejects casting an Int to String") {
+      val result = runScript("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    val n: Int = 42
+    val s: String = n as String
+    return s.length()
+  }
+}
+""", "IntAsString.on")
+      assert(!result.succeeded())
+    }
+
+    test("allows unboxing an Integer to Int") {
+      val result = runScript("""
+import { java.lang.Integer as JInt }
+class Main {
+public:
+  static def main(args: String[]): Int {
+    val boxed: JInt = 42
+    return boxed as Int
+  }
+}
+""", "IntegerAsInt.on")
+      assertSuccess(42, result)
+    }
+
+    test("allows casting Object to a reference type") {
+      val result = runScript("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    val o: Object = "hello"
+    val s: String = o as String
+    return s.length()
+  }
+}
+""", "ObjectAsString.on")
+      assertSuccess(5, result)
+    }
+
+    test("rejects casting a List[String] to a String[]") {
+      val result = runScript("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    val list: List[String] = ["a", "b"]
+    val arr = (list as String[])
+    return arr.length
+  }
+}
+""", "ListAsStringArray.on")
+      assert(!result.succeeded())
+    }
+
+    test("rejects casting a String[] to a List[String]") {
+      val result = runScript("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    val arr: String[] = new String[2]
+    val list = (arr as List[String])
+    return list.size
+  }
+}
+""", "StringArrayAsList.on")
+      assert(!result.succeeded())
+    }
+
+    test("still allows casting Object to an array type") {
+      val result = runScript("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    val o: Object = new String[2]
+    val arr: String[] = (o as String[])
+    return arr.length
+  }
+}
+""", "ObjectAsStringArray.on")
+      assertSuccess(2, result)
+    }
+
+    test("still allows casting an array to Object") {
+      val result = runScript("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    val arr: String[] = new String[2]
+    val o = (arr as Object)
+    return (o as String[]).length
+  }
+}
+""", "StringArrayAsObject.on")
+      assertSuccess(2, result)
+    }
+
+    test("allows casting along the class hierarchy") {
+      val result = runScript("""
+class Animal { }
+class Dog extends Animal {
+public:
+  def bark(): Int = 1
+}
+class Main {
+public:
+  static def main(args: String[]): Int {
+    val a: Animal = new Dog()
+    val d: Dog = a as Dog
+    return d.bark()
+  }
+}
+""", "HierarchyCast.on")
+      assertSuccess(1, result)
+    }
+
+    test("rejects a nullable List[String]? as String[] (#2309)") {
+      val result = runScript("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+val xs: List[String]? = ["a"]
+val a = (xs as String[])
+return a.length
+  }
+}
+""", "NullableListAsArray.on")
+      assert(!result.succeeded())
+    }
+
+    test("rejects a String? as String[] (#2309)") {
+      val result = runScript("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+val s: String? = "a"
+val a = (s as String[])
+return a.length
+  }
+}
+""", "NullableStringAsArray.on")
+      assert(!result.succeeded())
+    }
+
+    test("rejects a String[]? as List[String] (#2309)") {
+      val result = runScript("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+val arr: String[]? = new String[1]
+val l = (arr as List[String])
+return l.size
+  }
+}
+""", "NullableArrayAsList.on")
+      assert(!result.succeeded())
+    }
+
+    test("rejects a String[] as Integer[] (#2309)") {
+      val result = runScript("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+val ys: String[] = new String[1]
+val b = (ys as Integer[])
+return b.length
+  }
+}
+""", "StringArrayAsIntegerArray.on")
+      assert(!result.succeeded())
+    }
+
+    test("rejects an Int[] as Long[] (#2309)") {
+      val result = runScript("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+val ys: Int[] = new Int[1]
+val b = (ys as Long[])
+return b.length
+  }
+}
+""", "IntArrayAsLongArray.on")
+      assert(!result.succeeded())
+    }
+
+    test("rejects an Int[] as Int[][] (#2309)") {
+      val result = runScript("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+val ys: Int[] = new Int[1]
+val b = (ys as Int[][])
+return b.length
+  }
+}
+""", "IntArrayAsIntArray2.on")
+      assert(!result.succeeded())
+    }
+
+    test("still allows a nullable Int[]? as Int[] (#2309)") {
+      val result = runScript("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+val ys: Int[]? = new Int[3]
+val b = (ys as Int[])
+return b.length
+  }
+}
+""", "NullableIntArrayAsIntArray.on")
+      assertSuccess(3, result)
+    }
+
+    test("still allows Object[] as String[] and String[] as Object[] (#2309)") {
+      val result = runScript("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+val o: Object[] = (new String[2] as Object[])
+val s = (o as String[])
+return s.length
+  }
+}
+""", "ObjectArrayStringArray.on")
+      assertSuccess(2, result)
+    }
+
+    test("still allows Object[] as String[][] (#2309)") {
+      val result = runScript("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+val o: Object[] = (new String[2][1] as Object[])
+val s = (o as String[][])
+return s.length
+  }
+}
+""", "ObjectArrayAsStringArray2.on")
+      assertSuccess(2, result)
+    }
+
+    test("still allows a nullable Object? as String[] (#2309)") {
+      val result = runScript("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+val o: Object? = new String[4]
+val s = (o as String[])
+return s.length
+  }
+}
+""", "NullableObjectAsArray.on")
+      assertSuccess(4, result)
+    }
+
+    test("still allows Object?[] as String[][] and back (#2309)") {
+      val result = runScript("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+val o: Object?[] = new String[2][3]
+val s = (o as String[][])
+val back = (s as Object?[])
+return s.length * 10 + s[0].length + back.length * 100
+  }
+}
+""", "NullableElementArrayAsArray2.on")
+      assertSuccess(223, result)
+    }
+
+    test("rejects a String?[] as Integer[] (#2309)") {
+      val result = runScript("""
+import { java.lang.Integer as JInteger }
+class Main {
+public:
+  static def main(args: String[]): Int {
+val xs: String?[] = new String[2]
+val ys = (xs as JInteger[])
+return ys.length
+  }
+}
+""", "NullableStringArrayAsIntegerArray.on")
+      assert(!result.succeeded())
+    }
+
+    test("still allows a generic T[] return whose T is an array, as String[][] (#2309 panel)") {
+      val result = runScript("""
+import { java.util.Arrays }
+class Main {
+public:
+  static def main(args: String[]): Int {
+val a: String[][] = new String[2][3]
+val c = Arrays::copyOf(a, 2)
+val d = (c as String[][])
+return d.length * 10 + d[0].length
+  }
+}
+""", "GenericArrayReturnAsArray2.on")
+      assertSuccess(23, result)
+    }
+
+    test("still allows Int?[] as Integer[] and Object[] (#2309 panel)") {
+      val result = runScript("""
+import { java.lang.Integer as JInteger }
+class Main {
+public:
+  static def main(args: String[]): Int {
+val i: Int?[] = new Int?[2]
+val j = (i as JInteger[])
+val k = (i as Object[])
+return j.length * 10 + k.length
+  }
+}
+""", "NullableIntArrayAsBoxedArray.on")
+      assertSuccess(22, result)
+    }
+
+    test("still rejects Int?[] as Long[] (#2309 panel)") {
+      val result = runScript("""
+import { java.lang.Long as JLong }
+class Main {
+public:
+  static def main(args: String[]): Int {
+val i: Int?[] = new Int?[2]
+val j = (i as JLong[])
+return j.length
+  }
+}
+""", "NullableIntArrayAsLongArray.on")
+      assert(!result.succeeded())
+    }
+
+    test("gives a nullable List cast the List-is-not-an-array hint, not the `!!` one (#2309 panel)") {
+      val msgs = messages("""
+val xs: List[String]? = ["a"]
+val a = (xs as String[])
+""", "NullableListHint.on", 10, "\n")
+      assert(msgs.contains("toArray(new String[0])"), msgs)
+      assert(!msgs.contains("`!!`"), msgs)
+    }
+
+    test("gives a nullable List source a null-safe toArray hint that compiles (#2309 panel round 4)") {
+      val msgs = castMessages("""val xs: List[String]? = ["a"]
+val a = (xs as String[])
+""")
+      assert(msgs.contains("`xs!!.toArray(new String[0])`"), msgs)
+      assert(msgs.contains("List[String]?"), msgs)
+      val followed = runScript(inMain("""val xs: List[String]? = ["a"]
+    return xs!!.toArray(new String[0]).length"""), "None")
+      assertSuccess(1, followed)
+    }
+
+    test("gives a nullable array source a null-safe Colls::toList hint that compiles (#2309 panel round 4)") {
+      val msgs = castMessages("""val arr: String[]? = new String[1]
+val l = (arr as List[String])
+""")
+      assert(msgs.contains("`Colls::toList(arr!!)`"), msgs)
+      assert(msgs.contains("String[]?"), msgs)
+      val followed = runScript(inMain("""val arr: String[]? = new String[1]
+    return Colls::toList(arr!!).size"""), "None")
+      assertSuccess(1, followed)
+    }
+
+    test("names the user's own variable in the List/array hint") {
+      val msgs = castMessages("""val names: List[String] = ["a"]
+val a = (names as String[])
+""")
+      assert(msgs.contains("`names.toArray(new String[0])`"), msgs)
+      assert(!msgs.contains("!!"), msgs)
+    }
+
+    test("does not advise a cast on a rejected array cast") {
+      val msgs = castMessages("""val ys: String[] = new String[1]
+val b = (ys as Integer[])
+""")
+      assert(msgs.contains("Integer[]") || msgs.contains("Int[]"), msgs)
+      assert(!msgs.contains("Consider a cast") && !msgs.contains("キャスト"), msgs)
+    }
+
+    test("rejects a cast the non-null form rejects when the source is nullable (#2388)") {
+      val result = runScript("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    val s: String? = "x"
+    val n = (s as Integer)
+    return 0
+  }
+}
+""", "NullableStringAsInteger.on")
+      assert(!result.succeeded())
+    }
+
+    test("still allows a valid cast from or to a nullable type (#2388)") {
+      val result = runScript("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    val o: Object? = "abc"
+    val s: String? = (o as String?)
+    val t: String = (o as String)
+    return (s as String).length() + t.length()
+  }
+}
+""", "NullableValidCast.on")
+      assertSuccess(6, result)
+    }
+  }
+}
+
+new CastValidationSpec().run()

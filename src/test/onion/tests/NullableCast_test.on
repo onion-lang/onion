@@ -1,0 +1,390 @@
+import { regression.ShellSuite }
+
+class NullableCastSpec extends ShellSuite {
+  val imports: String = """import { java.util.*; java.lang.Integer as JInteger }
+"""
+
+  def compileErrors(src: String): String {
+    val messages = new java.util.ArrayList[String]()
+    foreach error in errors(src, "test.on", 10) {
+      messages.add(error.errorCodeOrNull() + " " + error.message())
+    }
+    return String::join("\n", messages)
+  }
+
+public:
+  def this {
+    test("accepts null cast to a nullable primitive type") {
+      val r = runScript("""def main(args: String[]): Int {
+  val a = (null as Int?)
+  val b = (null as Long?)
+  return if a == null && b == null { 1 } else { 0 }
+}
+""", "NullAsNullablePrimitive.on")
+      assertSuccess(1, r)
+    }
+
+    test("pins an overload with null cast to a nullable primitive type") {
+      val r = runScript("""def f(x: Int?): Int = 1
+def f(x: String?): Int = 2
+def main(args: String[]): Int { return f(null as Int?) * 10 + f(null as String?) }
+""", "NullOverloadPin.on")
+      assertSuccess(12, r)
+    }
+
+    test("reports an invalid cast from a nullable source without the `!!` hint") {
+      val msgs = compileErrors("""def main(args: String[]): void {
+  val s: String? = "a"
+  val n = (s as Integer)
+}
+""")
+      assert(msgs.contains("E0000"), msgs)
+      assert(!msgs.contains("!!"), msgs)
+    }
+
+    test("still gives the `!!` hint where a nullable value meets a non-null type") {
+      val msgs = compileErrors("""def main(args: String[]): void {
+  val s: String? = "a"
+  val t: String = s
+}
+""")
+      assert(msgs.contains("!!"), msgs)
+    }
+
+    test("rejects Int? as Long? and Long? as Int? at compile time") {
+      foreach pair in [["Int", "Long"], ["Long", "Int"], ["Int", "Double"], ["Double", "Int"]] {
+        val from = pair.get(0)
+        val to = pair.get(1)
+        val msgs = compileErrors("""def main(args: String[]): void {
+  val i: #{from}? = null
+  val l: #{to}? = (i as #{to}?)
+}
+""")
+        assert(msgs.contains("E0000"), msgs)
+      }
+    }
+
+    test("still accepts a nullable primitive cast to itself, to its box, or to Object") {
+      val r = runScript("""def main(args: String[]): Int {
+  val i: Int? = 3
+  val a: Int? = (i as Int?)
+  val b: Int = (i as Int)
+  val c: Object = (i as Object)
+  val d = (c as Int?)
+  return (a as Int) + b + (d as Int)
+}
+""", "NullablePrimitiveSelfCast.on")
+      assertSuccess(9, r)
+    }
+
+    test("narrows a nullable supertype of the box, then unboxes") {
+      val r = runScript("""import { java.io.Serializable }
+def main(args: String[]): Int {
+  val n: Number? = 5
+  val s: Serializable? = 7
+  val c: Comparable[JInteger]? = 9
+  return (n as Int) + (s as Int) * 10 + (c as Int) * 100
+}
+""", "NullableSuperToPrimitive.on")
+      assertSuccess(975, r)
+    }
+
+    test("narrows a non-null supertype of the box, then unboxes") {
+      val r = runScript("""def main(args: String[]): Int {
+  val n: Number = 5
+  val o: Object = 3
+  return (n as Int) * 10 + (o as Int)
+}
+""", "SuperToPrimitive.on")
+      assertSuccess(53, r)
+    }
+
+    test("unboxes a numeric box to another numeric primitive") {
+      val r = runScript("""def main(args: String[]): Int {
+  val i: Integer? = 3
+  val j: Integer = 4
+  val d: JDouble = 2.9
+  val l: Long = (i as Long) + (j as Long)
+  val x: Double = (j as Double)
+  return (l as Int) * 100 + (x as Int) * 10 + (d as Int)
+}
+""", "BoxToOtherPrimitive.on")
+      assertSuccess(742, r)
+    }
+
+    test("narrows an out-of-range value to Byte and Short, like the primitive cast") {
+      val r = runScript("""def main(args: String[]): Int {
+  val i: JInteger = 300
+  val n: Number = 300
+  val o: Object = 300
+  val s: JInteger = 70000
+  val m: Number? = -129
+  val b1: Byte = (i as Byte)
+  val b2: Byte = (n as Byte)
+  val b3: Byte = (o as Byte)
+  val h: Short = (s as Short)
+  val b4: Byte = (m as Byte)
+  val ok = b1 == (300 as Byte) && b2 == (300 as Byte) && b3 == (300 as Byte) &&
+    h == (70000 as Short) && b4 == (-129 as Byte)
+  val x: Int = b1
+  val y: Int = h
+  val z: Int = b4
+  return if ok { x + y + z } else { -1 }
+}
+""", "NarrowBoxToByteShort.on")
+      assertSuccess(44 + 4464 + 127, r)
+    }
+
+    test("still rejects a cast the boxed value can never satisfy") {
+      foreach src in ["""val s: String? = "1"
+  val n = (s as Int)""", """val b: JBoolean = true
+  val n = (b as Int)""", """val i: Integer = 1
+  val b = (i as Boolean)""", """val c: JCharacter = 'a'
+  val n = (c as Int)""", """val i: Integer = 1
+  val c = (i as Char)""", """val n: Number = 1
+  val c = (n as Char)""", """val c: Comparable[String] = "a"
+  val n = (c as Int)"""] {
+        val msgs = compileErrors("""def main(args: String[]): void {
+  #{src}
+}
+""")
+        assert(msgs.contains("E0000"), msgs)
+      }
+    }
+
+    test("casting rejects a type argument the box can never have") {
+      foreach src in ["val c = (5 as Comparable[String])", "val c = (5L as Comparable[JInteger])", "val c = (true as Comparable[String])", """val x: Int? = 5
+  val c = (x as Comparable[String])"""] {
+        val msgs = compileErrors("""def main(args: String[]): void {
+  #{src}
+}
+""")
+        assert(msgs.contains("E0000"), msgs)
+      }
+    }
+
+    test("still boxes to the box's own applied view and to raw supertypes") {
+      val r = runScript("""import { java.io.Serializable }
+def main(args: String[]): Int {
+  val c = (5 as Comparable[JInteger])
+  val l = (7L as Comparable[JLong])
+  val n = (3 as Number)
+  val o = (2 as Object)
+  val s = (1 as Serializable)
+  val r = (4 as Comparable)
+  return c.compareTo(4) + l.compareTo(7L) * 10 + n.intValue() * 100 +
+    (if o.hashCode() + s.hashCode() + r.hashCode() == 7 { 1000 } else { 0 })
+}
+""", "PrimToAppliedBoxView.on")
+      assertSuccess(1301, r)
+    }
+
+    test("assignment rejects a type argument the box can never have") {
+      foreach src in ["val y: Comparable[String] = 5", "val y: Comparable[JInteger] = 5L", "val y: Comparable[String] = true"] {
+        val msgs = compileErrors("""def main(args: String[]): void {
+  #{src}
+}
+""")
+        assert(msgs.contains("E0000") || msgs.contains("E0001"), msgs)
+      }
+    }
+
+    test("still boxes to the box's own applied view and to plain supertypes") {
+      val r = runScript("""def main(args: String[]): Int {
+  val c: Comparable[JInteger] = 5
+  val n: Number = 3
+  val o: Object = 2
+  return c.compareTo(4) + n.intValue() * 100 + (if o.hashCode() == 2 { 1000 } else { 0 })
+}
+""", "AssignToAppliedBoxView.on")
+      assertSuccess(1301, r)
+    }
+
+    test("accepts the box's own view with a nullable type argument") {
+      val r = runScript("""import { java.util.*; java.lang.Integer as JInteger }
+def f(c: Comparable[JInteger?]): Int = c.compareTo(1)
+def main(args: String[]): Int {
+  val xs: List[Comparable[JInteger?]] = new ArrayList[Comparable[JInteger?]]()
+  xs.add(5)
+  val v: Comparable[JInteger?] = 7
+  val w = 8 as Comparable[JInteger?]
+  return f(5) + xs.size() * 10 + v.compareTo(7) * 100 + w.compareTo(1) * 1000
+}
+""", "AssignToNullableArgBoxView.on")
+      assertSuccess(1011, r)
+    }
+
+    test("binds an unpinned T from the box's own view of a primitive argument") {
+      val r = runScript("""def id[T](c: Comparable[T]): Comparable[T] = c
+def f[T](c: Comparable[T]): Int = 1
+def main(args: String[]): Int {
+  val r = id(5)
+  val l = id(9L)
+  return r.compareTo(5) + l.compareTo(9L) + f(5) * 10 + id(3).compareTo(1) * 100
+}
+""", "BindTFromBoxView.on")
+      assertSuccess(110, r)
+    }
+
+    test("keeps T from the arguments when its return already fits a wider expected type") {
+      val r = runScript("""def first[T](c: Comparable[T]): T = c as T
+def firstOrNull[T](c: Comparable[T]): T? = c as T
+def id[T](x: T): T = x
+def main(args: String[]): Int {
+  val n: Number = first(5)
+  val m: Number? = firstOrNull(6)
+  val k: Number = id(7)
+  val o: Object = first(8)
+  return n.intValue() + (m?.intValue() ?: 0) * 10 + k.intValue() * 100 + (if o.hashCode() == 8 { 1000 } else { 0 })
+}
+""", "KeepArgTUnderWiderExpected.on")
+      assertSuccess(1765, r)
+    }
+
+    test("still rejects a use at a type argument the box does not have") {
+      val msgs = compileErrors("""def id[T](c: Comparable[T]): Comparable[T] = c
+def main(args: String[]): void {
+  val s: Comparable[String] = id(5)
+}
+""")
+      assert(msgs.contains("E0000") || msgs.contains("E0005"), msgs)
+    }
+
+    test("does not let T from a primitive argument reach an applied type its box lacks") {
+      foreach src in ["""def id[T](x: T): T = x
+def main(args: String[]): void {
+  val c: Comparable[String] = id(5)
+}
+""", """def id[T](x: T): T = x
+def main(args: String[]): void {
+  val c: Comparable[String]? = id(5)
+}
+""", """def first[T](c: Comparable[T]): T = c as T
+def main(args: String[]): void {
+  val c: Comparable[String] = first(5)
+}
+"""] {
+        val msgs = compileErrors(src)
+        assert(msgs.contains("E0000") || msgs.contains("E0005"), msgs)
+      }
+    }
+
+    test("still lets T from a primitive argument reach the box's own applied view") {
+      val r = runScript("""import { java.lang.Integer as JInteger }
+def id[T](x: T): T = x
+def main(args: String[]): Int {
+  val c: Comparable[JInteger] = id(5)
+  return c.compareTo(4)
+}
+""", "ArgTToOwnBoxView.on")
+      assertSuccess(1, r)
+    }
+
+    test("rejects a cast, an assignment and every other spelling at compile time") {
+      foreach body in ["""val b: JInteger = 5
+  val y = (b as Comparable[String])""", """val b: JInteger = 5
+  val y: Comparable[String] = b""", """val b: JInteger? = 5
+  val y: Comparable[String]? = b""", "val x: Comparable[JInteger] = \"s\"", "val x = (\"s\" as Comparable[JInteger])", """val b: JInteger = 5
+  val xs: List[Comparable[String]] = [b]""", "val e: Comparable[String]? = 5", "val xs: List[Comparable[String]] = [5]", "val m: Map[String, Comparable[String]] = [\"a\": 5]", """val o: Comparable[String]? = null
+  val y: Comparable[String] = o ?: 5"""] {
+        val msgs = compileErrors("""#{imports}def main(args: String[]): void {
+  #{body}
+}
+""")
+        assert(!msgs.isEmpty(), msgs)
+      }
+    }
+
+    test("rejects passing it to a parameter of the contradicted type") {
+      val msgs = compileErrors("""#{imports}def f(c: Comparable[String]): Int = c.compareTo("x")
+def main(args: String[]): void {
+  val b: JInteger = 5
+  f(b)
+}
+""")
+      assert(!msgs.isEmpty())
+    }
+
+    test("rejects it as a constructor argument: class, record and primary super call") {
+      foreach decl in ["""class D { public: def this(c: Comparable[String]) { } }
+def main(args: String[]): void {
+  val b: JInteger = 5
+  new D(b)
+}
+""", """record R(c: Comparable[String])
+def main(args: String[]): void {
+  val b: JInteger = 5
+  new R(b)
+}
+""", """class Base(c: Comparable[String])
+class Sub(b: JInteger) extends Base(b)
+def main(args: String[]): void {
+  new Sub(5)
+}
+"""] {
+        val msgs = compileErrors(imports + decl)
+        assert(msgs.contains("E0021"), msgs)
+      }
+    }
+
+    test("rejects an interface type argument that a final class's own argument can never meet") {
+      foreach body in ["""val b: JInteger = 5
+  val s: Comparable[CharSequence] = b""", """val b: JInteger = 5
+  val s = (b as Comparable[CharSequence])""", "val s: Comparable[Runnable] = \"s\"", "val q: Comparable[Runnable] = new Q()"] {
+        val msgs = compileErrors("""#{imports}final class Q conforms Comparable[Q] { public: def compareTo(o: Q): Int = 0 }
+def main(args: String[]): void {
+  #{body}
+}
+""")
+        assert(!msgs.isEmpty(), msgs)
+      }
+    }
+
+    test("still accepts an interface type argument against a non-final class's own argument") {
+      val msgs = compileErrors("""#{imports}def main(args: String[]): void {
+  val c: Comparable[CharSequence] = new Date()
+}
+""")
+      assert(msgs.isEmpty(), msgs)
+    }
+
+    test("leaves related type arguments to the old rule (no break)") {
+      val r = runScript(imports + """class Names conforms Iterable[String] {
+public:
+  def iterator(): Iterator[String] = (["a", "b"] as List[String]).iterator()
+}
+def main(args: String[]): Int {
+  val p = new Properties()
+  p.setProperty("k", "v")
+  val m: Map[String, String] = p
+  val m2 = (p as Map[String, String])
+  val it: Iterable[Object] = new Names()
+  var n = 0
+  foreach x in it { n = n + 1 }
+  return m.size + m2.size * 10 + n * 100
+}
+""", "OwnViewRelated.on")
+      assertSuccess(211, r)
+    }
+
+    test("still accepts the class's own view, plain supertypes and casts that may succeed") {
+      val r = runScript(imports + """def main(args: String[]): Int {
+  val b: JInteger = 5
+  val c: Comparable[JInteger] = b
+  val d = (b as Comparable[JInteger])
+  val s: Comparable[String] = "a"
+  val n: Number = b
+  val o: Object = b
+  val back = (o as Comparable[String])
+  val e: Comparable[JInteger]? = b
+  val xs: List[Comparable[JInteger]] = [b, 7]
+  return c.compareTo(4) + d.compareTo(5) * 10 + s.compareTo("a") + n.intValue() * 100 +
+    (if back === o && e != null { 1000 } else { 0 }) + xs.size * 10000
+}
+""", "OwnViewStillFits.on")
+      assertSuccess(21501, r)
+    }
+  }
+}
+
+new NullableCastSpec().run()

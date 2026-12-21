@@ -1,0 +1,95 @@
+import {
+  regression.ShellSuite
+  onion.tools.ShellOutcome
+}
+
+/**
+ * A `catch` binding read inside a lambda body is a local of that lambda, not a captured outer
+ * variable (#2159); a lambda inside a `catch` block can read and assign its binding (#2479).
+ */
+class ClosureCatchVariableSpec extends ShellSuite {
+  def run(body: String, file: String): ShellOutcome =
+    runScript("""
+class Test {
+public:
+  static def call(f: (Int) -> String): String = f(1)
+  static def main(args: String[]): String {
+    #{body}
+    return "none"
+  }
+}
+""", file)
+
+public:
+  def this {
+    test("reads the exception without a VerifyError") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val f: () -> String = () -> {
+      try { throw new Exception("x") } catch e: Exception { return "m=" + e.getMessage() }
+      return "none"
+    }
+    return f()
+  }
+}
+""", "ClosureCatchVariable.on")
+      assertSuccess("m=x", result)
+    }
+
+    test("works when the same name is also caught outside the lambda") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val f: () -> String = () -> {
+      try { throw new Exception("in") } catch e: Exception { return e.getMessage() }
+      return "none"
+    }
+    try { throw new Exception("out") } catch e: Exception { return f() + "/" + e.getMessage() }
+    return "none"
+  }
+}
+""", "ClosureCatchVariableShared.on")
+      assertSuccess("in/out", result)
+    }
+
+    test("reads the exception in a plain try/catch") {
+      val result = run("try { throw new Exception(\"x\") } catch e: Exception { return call { q -> e.getMessage() } }", "CatchCapturedPlain.on")
+      assertSuccess("x", result)
+    }
+
+    test("reads the exception in a try/catch/finally") {
+      val result = run("""var log = ""
+    try { throw new Exception("x") } catch e: Exception { log = call { q -> e.getMessage() } } finally { log = log + "/f" }
+    return log""", "CatchCapturedFinally.on")
+      assertSuccess("x/f", result)
+    }
+
+    test("reads the exception in a try-with-resources") {
+      val result = run("try (val r = new java.io.StringReader(\"s\")) { throw new Exception(\"x\") } catch e: Exception { return call { q -> e.getMessage() } }", "CatchCapturedResources.on")
+      assertSuccess("x", result)
+    }
+
+    test("sees an assignment the lambda makes to the catch variable") {
+      val result = run("""try { throw new Exception("x") } catch e: Exception {
+      val f: () -> String = () -> { e = new Exception("y"); return "" }
+      f()
+      return e.getMessage()
+    }""", "CatchCapturedAssigned.on")
+      assertSuccess("y", result)
+    }
+
+    test("reads the exception of a try inside an outer lambda") {
+      val result = run("""val g: () -> String = () -> {
+      try { throw new Exception("x") } catch e: Exception { return call { q -> e.getMessage() } }
+      return "none"
+    }
+    return g()""", "CatchCapturedNested.on")
+      assertSuccess("x", result)
+    }
+  }
+}
+
+new ClosureCatchVariableSpec().run()

@@ -119,6 +119,27 @@ makes it nullable. An empty `[]` or `[:]` is typed after its siblings, from thei
 |---|---|
 | Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
 
+## Typing: the helpers around a method call
+
+- `OnionCallSupport.on` (`-Donion.callsupport=scala` forces the stand-ins):
+  - named arguments, defaults, untyped lambda arguments and the written order of named
+    arguments (#2767): `OnionArgumentHelpers`, beside `ArgumentHelpers`
+  - checking and packing a call's arguments (varargs, Java callees, named calls):
+    `OnionCallArguments`, beside `CallArgumentTypingSupport`
+  - E0005 and the ambiguity errors with their hints: `OnionCallReporting`, beside
+    `MethodCallReportingSupport`
+  - `p.copy()` and `p.copy(y = 9)` on a record: `OnionRecordCopy`, beside `RecordCopySupport`
+  - the overload for a call with untyped lambda arguments: `OnionCallFallback`, beside
+    `MethodCallFallbackSupport`
+
+Their Scala host, `CallSupportHost.scala`, keeps the overload machinery, substitutions and
+inference on the Scala side. The Scala classes keep their signatures, so their callers do not
+change.
+
+| Check | Result |
+|---|---|
+| Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
 ## Typing: names, `this` and string literals
 
 `OnionNames.on` types a bare name (a local, smart-cast when narrowed; else a field of the
@@ -126,6 +147,20 @@ current class, a zero-argument method of it, or a top-level val/var), `this` (an
 retired `self`), `.name` written without a receiver, and a string literal with its W0026
 check. The E0003 hints (the qualified form, E0124 for a class name) are there too.
 `SimpleExpressionTypingSupport` stays as the stand-in; `-Donion.names=scala` forces it.
+
+## Typing: reading written types, and which rule an expression goes to
+
+- Reading a written type (`List[String]`, `T?`, `(Int) -> Int`) and declaring type parameters:
+  `OnionTypeNodes.on` (`-Donion.typenodes=scala` forces the stand-in, kept in
+  `TypingTypeSupport`). It covers E0003 with its hints, E0015 for a hidden nested class,
+  arity and bound checks of a type application, W0033, raw types, and the type parameter
+  order and placeholder links of `[A extends B, B]`.
+- Handing an expression to its typing rule: `OnionExpressionDispatch.on`
+  (`-Donion.expressiondispatch=scala`, stand-in `ExpressionDispatchSupport`). Operator kinds
+  cross as opaque values the host names once, when the class is created.
+
+Each has its own Scala host (`TypeNodeHost`, `ExpressionDispatchHost`), so other threads'
+`BodyHost` changes do not collide.
 
 | Check | Result |
 |---|---|

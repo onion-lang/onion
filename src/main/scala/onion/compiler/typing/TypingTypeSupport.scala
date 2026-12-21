@@ -5,9 +5,21 @@ import onion.compiler.SemanticError.*
 import onion.compiler.TypedAST.*
 
 import collection.mutable.{Buffer, Set => MutableSet}
+import scala.jdk.CollectionConverters.*
 
+/**
+ * Reading written types and declaring type parameters. Written in Onion
+ * (`OnionTypeNodes.on`, through [[TypeNodeHost]]); the `standIn` bodies below are the
+ * stand-in for a compiler built without it (`-Donion.typenodes=scala`).
+ */
 final class TypingTypeSupport(private val typing: Typing) {
-  def typesOf(arguments: List[AST.Argument]): Option[List[Type]] = {
+  private val typeNodes: TypeNodeResolution = TypeNodeResolution.create(new TypeNodeHost(typing))
+  private def inOnion: TypeNodeResolution = if (typeNodes == null || StandIns.forced) null else typeNodes
+
+  def typesOf(arguments: List[AST.Argument]): Option[List[Type]] =
+    if (inOnion != null) Option(inOnion.typesOf(arguments.asJava)).map(_.toList) else standInTypesOf(arguments)
+
+  private def standInTypesOf(arguments: List[AST.Argument]): Option[List[Type]] = {
     val result = arguments.map { arg =>
       mapFrom(arg.typeRef, typing.mapper_, banRaw = true).map { baseType =>
         if (arg.isVararg) typing.table_.loadArray(baseType, 1) else baseType
@@ -43,7 +55,10 @@ final class TypingTypeSupport(private val typing: Typing) {
    * Shared by `TypingOutlinePass` and `DeclarationBodySupport`, which both
    * independently resolve the same receiver type, so both reports carry the hint.
    */
-  def mapFromExtensionReceiver(typeNode: AST.TypeNode, mapper: NameResolver): Option[Type] = {
+  def mapFromExtensionReceiver(typeNode: AST.TypeNode, mapper: NameResolver): Option[Type] =
+    if (inOnion != null) Option(inOnion.mapFromExtensionReceiver(typeNode, mapper)) else standInMapFromExtensionReceiver(typeNode, mapper)
+
+  private def standInMapFromExtensionReceiver(typeNode: AST.TypeNode, mapper: NameResolver): Option[Type] = {
     val looksLikeFreshTypeParam = typeNode.desc match {
       case AST.ParameterizedType(base, params) =>
         val hasUnresolvedBareArg = params.exists {
@@ -131,7 +146,10 @@ final class TypingTypeSupport(private val typing: Typing) {
     bare(desc).iterator.flatMap(n => mapper.hostTypeParameterOwner(n).map(n -> _)).nextOption()
   }
 
-  def mapFrom(typeNode: AST.TypeNode, mapper: NameResolver, banRaw: Boolean): Option[Type] = {
+  def mapFrom(typeNode: AST.TypeNode, mapper: NameResolver, banRaw: Boolean): Option[Type] =
+    if (inOnion != null) Option(inOnion.mapFrom(typeNode, mapper, banRaw)) else standInMapFrom(typeNode, mapper, banRaw)
+
+  private def standInMapFrom(typeNode: AST.TypeNode, mapper: NameResolver, banRaw: Boolean): Option[Type] = {
     val mappedType = mapper.resolveNode(typeNode)
     if (mappedType == null) {
       hostTypeParameterHint(typeNode.desc, mapper) match {
@@ -195,7 +213,10 @@ final class TypingTypeSupport(private val typing: Typing) {
     }
   }
 
-  def createTypeParams(nodes: List[AST.TypeParameter]): Seq[TypeParam] = {
+  def createTypeParams(nodes: List[AST.TypeParameter]): Seq[TypeParam] =
+    if (inOnion != null) inOnion.createTypeParams(nodes.asJava).asScala.toSeq else standInCreateTypeParams(nodes)
+
+  private def standInCreateTypeParams(nodes: List[AST.TypeParameter]): Seq[TypeParam] = {
     val seen = MutableSet[String]()
     val distinct = Buffer[AST.TypeParameter]()
     for (tp <- nodes) {
@@ -352,7 +373,8 @@ final class TypingTypeSupport(private val typing: Typing) {
 
   /** Bound check for type arguments inferred from `new C(args)` (#2539); explicit ones go through `validateTypeApplication`. */
   def checkInferredTypeArgumentBounds(typeNode: AST.TypeNode, applied: TypedAST.AppliedClassType): Unit =
-    checkTypeArgumentBounds(typeNode, applied, applied.raw.typeParameters.toArray)
+    if (inOnion != null) inOnion.checkInferredTypeArgumentBounds(typeNode, applied)
+    else checkTypeArgumentBounds(typeNode, applied, applied.raw.typeParameters.toArray)
 
   private def checkTypeArgumentBounds(
     typeNode: AST.TypeNode,

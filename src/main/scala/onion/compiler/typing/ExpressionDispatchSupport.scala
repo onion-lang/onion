@@ -5,8 +5,19 @@ import onion.compiler.TypedAST.*
 import onion.compiler.TypedAST.BinaryTerm.Kind.*
 import onion.compiler.TypedAST.UnaryTerm.Kind.*
 
+/**
+ * Hands an expression to its typing rule. The rule table is written in Onion
+ * (`OnionExpressionDispatch.on`, through [[ExpressionDispatchHost]]); the body below is the
+ * stand-in for a compiler built without it (`-Donion.expressiondispatch=scala`).
+ */
 private[compiler] final class ExpressionDispatchSupport(body: TypingBodyPass) {
+  private val dispatch: ExpressionDispatch = ExpressionDispatch.create(new ExpressionDispatchHost(body))
+
   def typed(node: AST.Expression, context: LocalContext, expected: Type = null): Option[Term] =
+    if (dispatch != null && !StandIns.forced) Option(dispatch.typed(node, context, expected))
+    else standInTyped(node, context, expected)
+
+  private[typing] def standInTyped(node: AST.Expression, context: LocalContext, expected: Type): Option[Term] =
     node match {
       // In frequency order: identifiers, literals and calls are most of the expressions in a
       // program, and every case below is an instanceof test the node has to fall through.

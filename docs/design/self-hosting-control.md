@@ -59,7 +59,7 @@ statement and loop constructors.
 | `OnionPatternEquals.on` | `PatternMatchSupport` | `-Donion.patternequals=scala` |
 | `OnionMethodLookups.on` | `MethodLookupSupport` | `-Donion.methodlookups=scala` |
 
-The interfaces and their hosts are in `typing/CallSupportHost.scala`.
+The interfaces and their hosts are in `typing/CallHelpersHost.scala`.
 
 - `f(x)` on a local or field holding a function value is typed as `f.call(x)`. A null check
   narrows it (#3493). A still-nullable `f` gets E0070.

@@ -8,7 +8,7 @@ import onion.compiler.TypedAST.UnaryTerm.Kind as UnaryKind
 /**
  * Which typing rule an expression goes to, as the compiler calls the version written in Onion
  * (`src/main/onion-late/onion/compiler/typing/OnionExpressionDispatch.on`).
- * [[ExpressionDispatchSupport]] delegates here and keeps its Scala body as the stand-in
+ * [[ExpressionDispatchSupport]] delegates here 
  * (`-Donion.expressiondispatch=scala`). A result of null means no term (the error, if any, is
  * already reported).
  */
@@ -18,13 +18,9 @@ trait ExpressionDispatch {
 
 object ExpressionDispatch {
   private val chosen: Class[?] =
-    if (System.getProperty("onion.expressiondispatch", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing.OnionExpressionDispatch")
-      catch { case _: ClassNotFoundException => null }
+    Class.forName("onion.compiler.typing.OnionExpressionDispatch")
   def create(host: ExpressionDispatchHost): ExpressionDispatch =
-    if (chosen == null) null
-    else chosen.getConstructor(classOf[ExpressionDispatchHost]).newInstance(host).asInstanceOf[ExpressionDispatch]
+    chosen.getConstructor(classOf[ExpressionDispatchHost]).newInstance(host).asInstanceOf[ExpressionDispatch]
 }
 
 /**

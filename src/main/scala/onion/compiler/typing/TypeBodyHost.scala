@@ -184,11 +184,7 @@ trait TypeBodies {
 
 object TypeBodies {
   private val chosen: Class[?] =
-    if (System.getProperty("onion.typebodies", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing.OnionTypeBodies")
-      catch { case _: ClassNotFoundException => null }
+    Class.forName("onion.compiler.typing.OnionTypeBodies")
   def create(host: TypeBodyHost): TypeBodies =
-    if (chosen == null) null
-    else chosen.getConstructor(classOf[TypeBodyHost]).newInstance(host).asInstanceOf[TypeBodies]
+    chosen.getConstructor(classOf[TypeBodyHost]).newInstance(host).asInstanceOf[TypeBodies]
 }

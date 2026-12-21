@@ -22,8 +22,7 @@ private[typing] final case class ApplicableMethod(
 
 /**
  * Which applicable overload a call takes. `src/main/onion-late/onion/compiler/typing/
- * OnionOverloadSpecificity.on` implements it; [[CallOverloadSupport]] keeps its Scala bodies
- * as the stand-in. `mostSpecific` answers with no candidate (no match), one (chosen) or two
+ * OnionOverloadSpecificity.on` implements it. `mostSpecific` answers with no candidate (no match), one (chosen) or two
  * (ambiguous).
  */
 trait OverloadSpecificity {
@@ -34,11 +33,8 @@ trait OverloadSpecificity {
 
 object OverloadSpecificity {
   private val chosen: OverloadSpecificity =
-    if (System.getProperty("onion.specificity", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing.OnionOverloadSpecificity").getConstructor().newInstance().asInstanceOf[OverloadSpecificity]
-      catch { case _: ClassNotFoundException => null }
-  def inOnion: OverloadSpecificity = if (chosen == null || StandIns.forced) null else chosen
+    Class.forName("onion.compiler.typing.OnionOverloadSpecificity").getConstructor().newInstance().asInstanceOf[OverloadSpecificity]
+  def inOnion: OverloadSpecificity = chosen
 }
 
 private[compiler] final class CallOverloadSupport(
@@ -258,26 +254,9 @@ private[compiler] final class CallOverloadSupport(
     applicable: List[ApplicableMethod],
     closureArities: Map[Int, Int]
   ): List[ApplicableMethod] = OverloadSpecificity.inOnion match {
-    case null => standInPreferDirectLambdaSlots(applicable, closureArities)
     case onion =>
       val (indices, arities) = closureArities.toArray.unzip
       onion.preferDirectLambdaSlots(applicable.toArray, indices, arities).toList
-  }
-
-  private def standInPreferDirectLambdaSlots(
-    applicable: List[ApplicableMethod],
-    closureArities: Map[Int, Int]
-  ): List[ApplicableMethod] = {
-    if (applicable.length <= 1 || closureArities.isEmpty) return applicable
-    def direct(param: Type, arity: Int): Boolean = param match {
-      case _: TypeVariableType => true
-      case ct: ClassType => ct.name == "java.lang.Object" || ct.name == "onion.Function" + arity
-      case _ => false
-    }
-    val filtered = applicable.filter { am =>
-      closureArities.forall { case (i, arity) => i >= am.expectedArgs.length || direct(am.expectedArgs(i), arity) }
-    }
-    if (filtered.nonEmpty && filtered.length < applicable.length) filtered else applicable
   }
 
   def selectMostSpecificApplicable(
@@ -285,7 +264,6 @@ private[compiler] final class CallOverloadSupport(
     relevantIndices: Seq[Int] = Nil,
     argTypes: Array[Type] = null
   ): CandidateSelection[ApplicableMethod] = OverloadSpecificity.inOnion match {
-    case null => standInSelectMostSpecificApplicable(applicable0, relevantIndices, argTypes)
     case onion =>
       val chosen = onion.mostSpecific(applicable0.toArray, relevantIndices.toArray, argTypes)
       chosen.length match {
@@ -293,70 +271,6 @@ private[compiler] final class CallOverloadSupport(
         case 1 => CandidateSelection.Selected(chosen(0))
         case _ => CandidateSelection.Ambiguous(chosen(0), chosen(1))
       }
-  }
-
-  private def standInSelectMostSpecificApplicable(
-    applicable0: List[ApplicableMethod],
-    relevantIndices: Seq[Int],
-    argTypes: Array[Type]
-  ): CandidateSelection[ApplicableMethod] = {
-    // Java-style phasing: varargs are only considered when no fixed-arity
-    // method is applicable (List.of(1,2,3) prefers of(E,E,E) over of(E...))
-    // A varargs overload handed its array in the last slot is a fixed-arity call and stays in
-    // the first phase, as in Java: `s(arr)` with `s(Object)`/`s(Object...)` takes
-    // `s(Object...)` (#2955). A `null` there is left to the second phase, as before.
-    def fixedArity(a: ApplicableMethod): Boolean =
-      !a.method.isVararg || (argTypes != null && argTypes.length == a.expectedArgs.length &&
-        argTypes.nonEmpty && {
-          val last = argTypes.last
-          last != null && last.isArrayType && TypeRules.isSuperType(a.expectedArgs.last, last)
-        })
-    val phased =
-      if (applicable0.exists(fixedArity)) applicable0.filter(fixedArity)
-      else applicable0
-    // `null` never fills a primitive slot: prefer the overloads it can (#2876). When every
-    // overload takes a primitive there, keep them all so E0000 still reports at the `null`.
-    val applicable =
-      if (phased.length < 2 || argTypes == null) phased
-      else {
-        val nullOk = phased.filter { a =>
-          argTypes.indices.forall { i =>
-            val t = argTypes(i)
-            !(t != null && t.isNullType && i < a.expectedArgs.length && a.expectedArgs(i).isBasicType)
-          }
-        }
-        if (nullOk.nonEmpty) nullOk else phased
-      }
-    if (applicable.isEmpty) CandidateSelection.NoMatch
-    else if (applicable.length == 1) CandidateSelection.Selected(applicable.head)
-    else {
-      // Two overloads can instantiate to the same parameter types: `of(E)` with E = String[]
-      // and `of(E...)` with E = String, for `JList::of(sa)`. Their declared types then decide,
-      // as in Java (`E[]` is more specific than `E`), so every call site picks the same one.
-      def compareApplicable(a1: ApplicableMethod, a2: ApplicableMethod): Int = {
-        val oneMore = isMoreSpecific(a1.expectedArgs, a2.expectedArgs, relevantIndices)
-        val twoMore = isMoreSpecific(a2.expectedArgs, a1.expectedArgs, relevantIndices)
-        if (oneMore && twoMore) {
-          val (d1, d2) = (declaredErasure(a1), declaredErasure(a2))
-          if (d1.length == d2.length && isMoreSpecific(d1, d2, relevantIndices) && !isMoreSpecific(d2, d1, relevantIndices)) -1
-          else if (d1.length == d2.length && isMoreSpecific(d2, d1, relevantIndices) && !isMoreSpecific(d1, d2, relevantIndices)) 1
-          // Neither is more specific even by its declared types (they differ only where an
-          // untyped lambda goes): the first in declaration-independent order wins, so the
-          // same call picks the same one in every compilation.
-          else if (new MethodComparator().compare(a2.method, a1.method) < 0) 1
-          else -1
-        }
-        else if (oneMore) -1
-        else if (twoMore) 1
-        else boxingTiebreak(a1.expectedArgs, a2.expectedArgs, argTypes)
-      }
-
-      val sorted = applicable.sortWith((a1, a2) => compareApplicable(a1, a2) < 0)
-      if (sorted.length >= 2 && compareApplicable(sorted.head, sorted(1)) >= 0)
-        CandidateSelection.Ambiguous(sorted.head, sorted(1))
-      else
-        CandidateSelection.Selected(sorted.head)
-    }
   }
 
   /**
@@ -386,47 +300,8 @@ private[compiler] final class CallOverloadSupport(
     expectedArgs: Array[Type],
     params: Array[Term]
   ): Boolean = OverloadSpecificity.inOnion match {
-    case null => standInIsStaticApplicable(method, expectedArgs, params)
     case onion => onion.isStaticApplicable(method, expectedArgs, params, typing.table_)
   }
-
-  private def standInIsStaticApplicable(
-    method: Method,
-    expectedArgs: Array[Type],
-    params: Array[Term]
-  ): Boolean =
-    if (method.isVararg && expectedArgs.nonEmpty) {
-      val fixedArgCount = expectedArgs.length - 1
-      if (!expectedArgs.last.isArrayType) return false
-      val varargType = expectedArgs.last.asInstanceOf[ArrayType]
-      val componentType = varargType.base
-
-      if (params.length < fixedArgCount) false
-      else {
-        val fixedMatch = (0 until fixedArgCount).forall { i =>
-          calls.isAssignableWithBoxing(expectedArgs(i), params(i).`type`)
-        }
-        val varargMatch =
-          if (params.length == expectedArgs.length) {
-            val lastParamType = params.last.`type`
-            (lastParamType.isArrayType && TypeRules.isSuperType(varargType, lastParamType)) ||
-              calls.isAssignableWithBoxing(componentType, lastParamType)
-          } else if (params.length > expectedArgs.length) {
-            (fixedArgCount until params.length).forall { i =>
-              calls.isAssignableWithBoxing(componentType, params(i).`type`)
-            }
-          } else {
-            true
-          }
-        fixedMatch && varargMatch
-      }
-    } else {
-      params.length >= method.minArguments &&
-      params.length <= expectedArgs.length &&
-      params.indices.forall(i =>
-        isApplicableAtIndex(method, expectedArgs, i, params(i).`type`) ||
-          TypeRules.emptyCollectionLiteralAccepts(expectedArgs(i), params(i)))
-    }
 
   private def isApplicableAtIndex(
     method: Method,
@@ -452,44 +327,6 @@ private[compiler] final class CallOverloadSupport(
         }
       }
     }
-
-  /**
-   * Java's phase-1 preference for incomparable int/reference overloads, by the actual
-   * argument types: a primitive argument favours the formal that is that same primitive,
-   * a boxed one the reference formal it reaches without unboxing (`valueOf(Object)` over
-   * `valueOf(int)` for an Integer). The instance-call path applies the same rule in
-   * MethodResolutionSupport. 0 when there are no argument types or the positions disagree.
-   */
-  /** A candidate's declared parameter types with each type variable replaced by its bound. */
-  private def declaredErasure(a: ApplicableMethod): Array[Type] = {
-    def erase(t: Type): Type = t match {
-      case tv: TypeVariableType => tv.upperBound
-      case at: ArrayType => at.component match {
-        case tv: TypeVariableType => at.table.loadArray(tv.upperBound, at.dimension)
-        case _ => at
-      }
-      case other => other
-    }
-    a.method.arguments.map(erase)
-  }
-
-  private def boxingTiebreak(a1: Array[Type], a2: Array[Type], argTypes: Array[Type]): Int = {
-    if (argTypes == null || a1.length != argTypes.length || a2.length != argTypes.length) return 0
-    var oneBetter = false
-    var twoBetter = false
-    argTypes.indices.foreach { i =>
-      val actual = argTypes(i)
-      val (f1, f2) = (a1(i), a2(i))
-      if (actual != null && actual.isBasicType) {
-        if ((f1 eq actual) && !(f2 eq actual) && !f2.isBasicType) oneBetter = true
-        else if ((f2 eq actual) && !(f1 eq actual) && !f1.isBasicType) twoBetter = true
-      } else if (actual != null && !actual.isNullType && !actual.isBottomType) {
-        if (!f1.isBasicType && f2.isBasicType) oneBetter = true
-        else if (!f2.isBasicType && f1.isBasicType) twoBetter = true
-      }
-    }
-    if (oneBetter && !twoBetter) -1 else if (twoBetter && !oneBetter) 1 else 0
-  }
 
   private def isMoreSpecific(
     candidate: Array[Type],

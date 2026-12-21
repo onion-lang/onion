@@ -25,11 +25,8 @@ private[typing] object ClosureBodyAnalysis {
    */
   def neverReturnsNormally(closure: AST.ClosureExpression): Boolean = {
     val inOnion = TypingChecks.inOnion
-    if (inOnion != null) inOnion.neverReturnsNormally(closure) else standInNeverReturnsNormally(closure)
+    inOnion.neverReturnsNormally(closure)
   }
-
-  private def standInNeverReturnsNormally(closure: AST.ClosureExpression): Boolean =
-    closure.body != null && blockNeverCompletesNormally(closure.body)
 
   private def blockNeverCompletesNormally(block: AST.BlockExpression): Boolean =
     block.elements.lastOption.exists {

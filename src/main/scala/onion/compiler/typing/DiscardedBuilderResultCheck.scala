@@ -18,13 +18,9 @@ private[typing] object DiscardedBuilderResultCheck {
     "onion.Defect", "onion.Origin", "onion.llm.Claude"
   )
 
-  private def isImmutableBuilder(className: String): Boolean =
-    ImmutableBuilders.contains(className.replace('$', '.'))
-
   def check(typing: Typing, bodyContext: TypingBodyContext, node: AST.Node, term: Term): Unit = {
     val inOnion = TypingChecks.inOnion
-    if (inOnion == null) standInCheck(typing, bodyContext, node, term)
-    else if (typing.reportingEnabled) {
+    if (typing.reportingEnabled) {
       val receiver = inOnion.discardedBuilder(term)
       if (receiver != null) {
         bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
@@ -34,17 +30,4 @@ private[typing] object DiscardedBuilderResultCheck {
     }
   }
 
-  private def standInCheck(typing: Typing, bodyContext: TypingBodyContext, node: AST.Node, term: Term): Unit =
-    term match {
-      case call: Call if typing.reportingEnabled =>
-        (call.target.`type`, call.method.returnType) match {
-          case (receiver: ClassType, result: ClassType)
-              if isImmutableBuilder(receiver.name) && receiver.name == result.name =>
-            bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
-            bodyContext.warningReporter.discardedBuilderResult(
-              node.location, receiver.name.substring(receiver.name.lastIndexOf('.') + 1), call.method.name)
-          case _ =>
-        }
-      case _ =>
-    }
 }

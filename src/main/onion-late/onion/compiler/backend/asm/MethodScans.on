@@ -1,0 +1,60 @@
+module onion.compiler.backend.asm
+
+import {
+  java.util.IdentityHashMap
+  onion.compiler.ClosureLocalBinding
+  onion.compiler.LocalFrame
+  onion.compiler.OnionTermScans
+  onion.compiler.TypedAST
+}
+
+/** The typed tree belongs to one class. Release the memoized nodes when its worker finishes. */
+final class MethodScans {
+  static val CURRENT: ThreadLocal[MethodScans] = new ThreadLocal[MethodScans]()
+  static val SCANS: OnionTermScans = new OnionTermScans()
+  val tries: IdentityHashMap[Object, JBoolean] = new IdentityHashMap[Object, JBoolean]()
+  val bindings: IdentityHashMap[TypedAST.ActionStatement, List[ClosureLocalBinding]] =
+    new IdentityHashMap[TypedAST.ActionStatement, List[ClosureLocalBinding]]()
+  var noTry: Boolean = false
+
+  static def current(): MethodScans {
+    val found = MethodScans::CURRENT.get()
+    if found != null { return found }
+    val fresh = new MethodScans()
+    MethodScans::CURRENT.set(fresh)
+    return fresh
+  }
+
+public:
+  def this {}
+
+  static def reset(): void { MethodScans::CURRENT.remove() }
+
+  // Compiling a nested closure temporarily changes what is known about the current method.
+  static def enter(mayContainTry: Boolean): Boolean {
+    val state = current()
+    val previous = state.noTry
+    state.noTry = !mayContainTry
+    return previous
+  }
+
+  static def leave(previous: Boolean): void { current().noTry = previous }
+  static def currentMethodHasNoTry(): Boolean = current().noTry
+
+  static def contains(term: TypedAST.Term): Boolean {
+    val state = current()
+    return !state.noTry && MethodScans::SCANS.containsTry(term, state.tries)
+  }
+
+  static def outerThis(body: TypedAST.ActionStatement): TypedAST.Type? =
+    (MethodScans::SCANS.outerThis(body) as Object) as TypedAST.Type
+
+  static def captures(body: TypedAST.ActionStatement, frame: LocalFrame): List[ClosureLocalBinding] {
+    val memo = current().bindings
+    val found = memo.get(body)
+    if found != null { return found }
+    val fresh = MethodScans::SCANS.captures(body, frame)
+    memo.put(body, fresh)
+    return fresh
+  }
+}

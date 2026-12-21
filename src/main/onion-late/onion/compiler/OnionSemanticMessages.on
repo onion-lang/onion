@@ -20,7 +20,7 @@ import {
  * It is the only version: the Scala stand-in is deleted (docs/design/self-hosting-bootstrap.md,
  * "late sources"). It never returns null; an unknown error reads "Unknown error: NAME".
  */
-final class OnionSemanticMessages conforms SemanticMessages {
+final class OnionSemanticMessages {
   // ---- Reading items ----
 
   static def absent(): String {
@@ -1700,7 +1700,7 @@ public:
   def this { }
 
   def render(error: SemanticError, items: Object[]): String {
-    val name = SemanticMessages::nameOf(error)
+    val name = error.name()
     select name {
       case "VARIABLE_NOT_FOUND":
         return variableNotFound(items)

@@ -16,7 +16,9 @@ import {
   onion.tools.ScriptDirectives
   onion.tools.project.DependencyClasspathRecord
   onion.tools.project.DependencyLock
-  onion.tools.project.DependencyResolver
+  onion.tools.project.OnionProjectRunning
+  onion.tools.project.OnionBuildRecords
+  onion.tools.project.ProjectFailure
   onion.tools.project.ProjectLocator
   onion.tools.project.ProjectManifest
   onion.tools.project.ProjectPaths
@@ -73,8 +75,8 @@ class LspProjectClasspath {
   static def locate(file: Path): ProjectPaths? {
     val start: Path? = if Files::isDirectory(file) { file } else { file.getParent() }
     if start == null { return null }
-    val located = ProjectLocator::locate(start as Path)
-    return if located.isRight() { located.toOption().get() } else { null }
+    try { return ProjectLocator::locate(start as Path) }
+    catch failure: ProjectFailure { return null }
   }
 
   static def warn(message: String): void {
@@ -87,32 +89,32 @@ class LspProjectClasspath {
     // The project's own build output comes first, so a symbol from a sibling file resolves.
     val own = new ArrayList[String]()
     own.add(paths.classes().toString())
-    val loaded = ProjectManifest::load(paths.manifest())
-    if loaded.isLeft() {
-      // A malformed manifest is the build's problem to report, not a reason to stop validating.
-      warn("" + paths.manifest() + ": " + loaded.swap().toOption().get().message())
+    var loaded: ProjectManifest? = null
+    try {
+      loaded = ProjectManifest::load(paths.manifest())
+    } catch failure: ProjectFailure {
+      warn("" + paths.manifest() + ": " + failure.getMessage())
       return own
     }
-    val manifest = loaded.toOption().get()
-    // The classpath the last build resolved and verified against `onion.lock`, when the lock
-    // still answers this manifest and every jar is still what it records. Read-only.
-    val lock = DependencyLock::read(paths)
+    val manifest = loaded!!
+    // Reuse only a record verified against the current lock and actual jars.
+    val records = new OnionBuildRecords()
+    val lock = records.readLock(DependencyLock::path(paths))
     var recorded: List[Path]? = null
-    if lock.isDefined() && lock.get().matches(manifest) {
-      val reused = DependencyClasspathRecord::reuse(DependencyClasspathRecord::path(paths), lock.get())
-      if reused.isDefined() { recorded = scala.jdk.javaapi.CollectionConverters::asJava(reused.get().classpath()) }
+    if lock != null && lock!!.matches(manifest) {
+      val reused = records.reuseClasspath(DependencyClasspathRecord::path(paths), lock!!)
+      if reused != null { recorded = reused!!.classpath() }
     }
-    if recorded == null && manifest.dependencies().nonEmpty() && !resolveNow { return null }
+    if recorded == null && !manifest.dependencies().isEmpty() && !resolveNow { return null }
     if recorded == null {
-      val resolved = DependencyResolver::resolve(manifest.dependencies(), manifest.repositories(), LspScriptClasspath::noProgress(),
-        scala.jdk.javaapi.CollectionConverters::asScala(new ArrayList[onion.tools.project.Dependency]()).toSeq())
-      if resolved.isLeft() {
-        // An editor that refuses to validate because a jar cannot be fetched is worse than one
-        // that validates without it. Say so, so the phantom errors do not look like the user's.
-        warn("" + paths.root() + ": " + resolved.swap().toOption().get().message() + "; validating without dependencies")
+      try {
+        val resolved = new OnionProjectRunning().resolve(manifest.dependencies(), manifest.repositories(), null,
+          new ArrayList[onion.tools.project.Dependency]())
+        recorded = resolved.classpath()
+      } catch failure: ProjectFailure {
+        warn("" + paths.root() + ": " + failure.getMessage() + "; validating without dependencies")
         return own
       }
-      recorded = scala.jdk.javaapi.CollectionConverters::asJava(resolved.toOption().get().classpath())
     }
     foreach p in recorded as List[Path] { own.add(p.toString()) }
     return own
@@ -206,8 +208,8 @@ public:
 class LspScriptClasspath {
   val wanted: Predicate[String]
   val onSettled: Consumer[String]
-  val cacheDir: Supplier[scala.Option[Path]]
-  val resolver: BiFunction[ScriptDirectives.Directives, scala.Option[Path], scala.util.Either[String, scala.collection.immutable.Seq[String]]]
+  val cacheDir: Supplier[Path?]
+  val resolver: BiFunction[ScriptDirectives.Directives, Path?, Result[List[String], String]]
   /** Per directive set (by its key), for the life of the server. */
   val states: ConcurrentHashMap[String, ClasspathLookup]
   val executor: ExecutorService
@@ -221,8 +223,8 @@ class LspScriptClasspath {
     var outcome: ClasspathLookup = new ClasspathPending()
     try {
       val answer = resolver.apply(directives, cacheDir.get())
-      outcome = if answer.isRight() { new ClasspathReady(scala.jdk.javaapi.CollectionConverters::asJava(answer.toOption().get())) }
-        else { new ClasspathFailed(answer.swap().toOption().get()) }
+      outcome = if answer.isOk() { new ClasspathReady(answer.get()) }
+        else { new ClasspathFailed(answer.getError()) }
     } catch e: Exception {
       outcome = new ClasspathFailed(e.getClass().getSimpleName() + ": " + e.getMessage())
     }
@@ -240,12 +242,10 @@ class LspScriptClasspath {
   }
 
 public:
-  static def noProgress(): scala.Option[java.io.PrintStream] = scala.Option::empty()
+  static def defaultCacheDir(): Supplier[Path?] = () -> ScriptDependencies::cacheDirectory()
 
-  static def defaultCacheDir(): Supplier[scala.Option[Path]] = () -> ScriptDependencies::cacheDirectory()
-
-  static def defaultResolver(): BiFunction[ScriptDirectives.Directives, scala.Option[Path], scala.util.Either[String, scala.collection.immutable.Seq[String]]] =
-    (directives, dir) -> ScriptDependencies::resolve(directives, dir, noProgress())
+  static def defaultResolver(): BiFunction[ScriptDirectives.Directives, Path?, Result[List[String], String]] =
+    (directives, dir) -> ScriptDependencies::resolve(directives, dir, null)
 
 public:
   /**
@@ -257,8 +257,8 @@ public:
   def this(
     wanted: Predicate[String],
     onSettled: Consumer[String],
-    cacheDir: Supplier[scala.Option[Path]],
-    resolver: BiFunction[ScriptDirectives.Directives, scala.Option[Path], scala.util.Either[String, scala.collection.immutable.Seq[String]]]
+    cacheDir: Supplier[Path?],
+    resolver: BiFunction[ScriptDirectives.Directives, Path?, Result[List[String], String]]
   ) {
     this.wanted = wanted
     this.onSettled = onSettled
@@ -289,8 +289,8 @@ public:
     }
     if state != null { return state as ClasspathLookup }
     val cached = ScriptDependencies::cached(directives, cacheDir.get())
-    if cached.isDefined() {
-      val ready = new ClasspathReady(scala.jdk.javaapi.CollectionConverters::asJava(cached.get()))
+    if cached != null {
+      val ready = new ClasspathReady(cached!!)
       states.put(key, ready)
       return ready
     }

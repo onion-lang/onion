@@ -714,9 +714,7 @@ final class ExtensionCallReach {
   val overloadSupport: CallOverloadSupport
   val mentionedNames: MentionedNames
 
-  /** A semantic error by name: Scala keeps each one as a `case object`, which Onion cannot name. */
-  static def error(name: String): SemanticError =
-    Class::forName("onion.compiler.SemanticError$" + name + "$").getField("MODULE$").get(null) as SemanticError
+  static def error(name: String): SemanticError = SemanticError::valueOf(name)
   static def termArrayOrNull(o: scala.Option[TypedAST.Term[]]): TypedAST.Term[]? {
     if o.isDefined() { return o.get() }
     return null

@@ -25,13 +25,13 @@ import {
  *   4. otherwise the sources compile into a staging directory, which then replaces
  *      `target/classes` and the build state in one promotion.
  */
-final class OnionProjectBuilder conforms ProjectBuilding {
+final class OnionProjectBuilder {
 public:
   def this {}
 
-  def build(host: BuilderHost, paths: ProjectPaths, manifest: ProjectManifest, layout: ProjectLayout,
+  def build(host: ProjectBuilder, paths: ProjectPaths, manifest: ProjectManifest, layout: ProjectLayout,
             err: PrintStream): ProjectBuild {
-    val sources = ProjectGlue::productionSources(layout)
+    val sources = layout.productionSources()
     if sources.isEmpty() { throw ProjectGlue::failure("Project has no production sources") }
     validatePaths(paths)
     val contents = readSources(sources)
@@ -39,8 +39,8 @@ public:
     val resolved = resolveDependencies(host, paths, manifest, err)
     val relatives = new ArrayList[String]()
     foreach source in sources { relatives.add(source.relative()) }
-    val fingerprint = ProjectInOnion::files().fingerprint(manifest.bytes(), relatives, contents, host.compilerIdentity(),
-      host.javaFeature(), ProjectGlue::list(resolved.coordinates()))
+    val fingerprint = new OnionProjectFiles().fingerprint(manifest.bytes(), relatives, contents, host.compilerIdentity(),
+      host.javaFeature(), resolved.coordinates())
     val cached = cachedBuild(paths, manifest, layout, fingerprint, resolved)
     if cached != null { return cached!! }
     return compile(host, paths, manifest, layout, sources, contents, fingerprint, resolved, err)
@@ -52,30 +52,30 @@ private:
   // classpath this machine has already verified is taken as it stands. With no usable lock the
   // result is written out; a lock that cannot be written is only a warning, and a classpath
   // record that cannot be written is not even that.
-  def resolveDependencies(host: BuilderHost, paths: ProjectPaths, manifest: ProjectManifest, err: PrintStream): ResolvedDependencies {
-    val records = ProjectInOnion::records()
+  def resolveDependencies(host: ProjectBuilder, paths: ProjectPaths, manifest: ProjectManifest, err: PrintStream): ResolvedDependencies {
+    val records = new OnionBuildRecords()
     val lockFile = DependencyLock::path(paths)
-    val dependencies = ProjectGlue::list(manifest.dependencies())
-    val repositories = ProjectGlue::list(manifest.repositories())
+    val dependencies = manifest.dependencies()
+    val repositories = manifest.repositories()
     val found: DependencyLock.Locked? = records.readLock(lockFile)
     if found != null && found!!.matches(manifest) {
       val locked: DependencyLock.Locked = found!!
       val recorded: ResolvedDependencies? = records.reuseClasspath(DependencyClasspathRecord::path(paths), locked)
       if recorded != null { return recorded!! }
-      val resolved = host.resolve(dependencies, repositories, err, pinned(ProjectGlue::list(locked.coordinates())))
+      val resolved = host.resolver().resolve(dependencies, repositories, err, pinned(locked.coordinates()))
       records.verifyLock(locked, resolved)
       remember(paths, locked, resolved)
       return resolved
     }
-    val resolved = host.resolve(dependencies, repositories, err, new ArrayList[Dependency]())
+    val resolved = host.resolver().resolve(dependencies, repositories, err, new ArrayList[Dependency]())
     if !dependencies.isEmpty() {
-      val problem: String? = ProjectGlue::messageOf(DependencyLock::write(paths, manifest, resolved))
-      if problem != null {
-        err.println("warning: " + problem)
-      } else {
+      try {
+        DependencyLock::write(paths, manifest, resolved)
         // Read back rather than rebuilt, so the record is keyed by exactly what the next build reads.
         val written: DependencyLock.Locked? = records.readLock(lockFile)
         if written != null { remember(paths, written!!, resolved) }
+      } catch failure: ProjectFailure {
+        err.println("warning: " + failure.error().message())
       }
     }
     return resolved
@@ -83,11 +83,11 @@ private:
 
   /** Best effort: a record that cannot be written costs the next build a resolution. */
   def remember(paths: ProjectPaths, locked: DependencyLock.Locked, resolved: ResolvedDependencies): void {
-    if ProjectGlue::list(resolved.classpath()).isEmpty() { return }
+    if resolved.classpath().isEmpty() { return }
     try {
       createRealDirectory(paths.target(), paths.root(), "project target")
       createRealDirectory(paths.onionState(), paths.target(), "project state directory")
-      ProjectInOnion::records().writeClasspath(DependencyClasspathRecord::path(paths), locked, resolved)
+      new OnionBuildRecords().writeClasspath(DependencyClasspathRecord::path(paths), locked, resolved)
     } catch error: Throwable {
       if !ProjectGlue::nonFatal(error) { throw error }
     }
@@ -111,18 +111,18 @@ private:
     if Files::isSymbolicLink(statePath) || !Files::isRegularFile(statePath, LinkOption::NOFOLLOW_LINKS) { return null }
     var state: BuildState? = null
     try {
-      state = ProjectInOnion::records().decodeState(Files::readString(statePath, java.nio.charset.StandardCharsets::UTF_8))
+      state = new OnionBuildRecords().decodeState(Files::readString(statePath, java.nio.charset.StandardCharsets::UTF_8))
     } catch failure: ProjectFailure {
       return null
     } catch error: IOException {
       return null
     }
     val loaded: BuildState = state!!
-    if loaded.fingerprint() != fingerprint || !ProjectInOnion::records().validatesOutputs(loaded, paths.classes()) { return null }
-    return ProjectGlue::build(paths, manifest, layout, loaded, true, resolved)
+    if loaded.fingerprint() != fingerprint || !new OnionBuildRecords().validatesOutputs(loaded, paths.classes()) { return null }
+    return new ProjectBuild(paths, manifest, layout, loaded, true, resolved)
   }
 
-  def compile(host: BuilderHost, paths: ProjectPaths, manifest: ProjectManifest, layout: ProjectLayout,
+  def compile(host: ProjectBuilder, paths: ProjectPaths, manifest: ProjectManifest, layout: ProjectLayout,
               sources: java.util.List[ProjectSource], contents: java.util.List[Byte[]], fingerprint: String,
               resolved: ResolvedDependencies, err: PrintStream): ProjectBuild {
     val staging = createStaging(paths)
@@ -138,7 +138,7 @@ private:
     }
     var cleanup: Throwable? = null
     try {
-      ProjectInOnion::files().deleteTree(staging, paths.target())
+      new OnionProjectFiles().deleteTree(staging, paths.target())
     } catch error: Throwable {
       if !ProjectGlue::nonFatal(error) { throw error }
       cleanup = error
@@ -149,7 +149,7 @@ private:
         throw ProjectGlue::failure("Could not clean build staging directory: " + describe(problem), problem)
       }
       val error = failure!!.error()
-      val primary: Throwable? = ProjectGlue::orNull(error.cause())
+      val primary: Throwable? = error.cause()
       if primary != null {
         primary!!.addSuppressed(problem)
         throw failure!!
@@ -162,35 +162,32 @@ private:
     return built!!
   }
 
-  def compileStaged(host: BuilderHost, paths: ProjectPaths, manifest: ProjectManifest, layout: ProjectLayout,
+  def compileStaged(host: ProjectBuilder, paths: ProjectPaths, manifest: ProjectManifest, layout: ProjectLayout,
                     sources: java.util.List[ProjectSource], contents: java.util.List[Byte[]], fingerprint: String,
                     resolved: ResolvedDependencies, staging: Path, err: PrintStream): ProjectBuild {
     val classPath = new ArrayList[String]()
-    foreach jar in ProjectGlue::list(resolved.classpath()) { classPath.add(jar.toString()) }
+    foreach jar in resolved.classpath() { classPath.add(jar.toString()) }
     val names = new ArrayList[String]()
     foreach source in sources { names.add(source.path().toString()) }
     val compiled = ProjectGlue::compileSources(classPath, staging.resolve("classes").toString(), names, contents, err)
     if compiled.hasErrors() { throw ProjectGlue::failure("Project compilation failed") }
-    val units: java.util.List[onion.compiler.AST.CompilationUnit]? = compiled.units()
-    if units == null || units!!.isEmpty() {
-      throw ProjectGlue::failure("Internal project error: successful compilation returned no parsed source units")
-    }
-    val entryPoints = ProjectInOnion::entryPoints().discover(paths.root(), units!!)
+    val units = ProjectBuilder::requireParsedUnits(compiled.units())
+    val entryPoints = new OnionEntryPoints().discover(paths.root(), units)
     ProjectGlue::writeClasses(compiled.classes())
     val classNames = new TreeSet[String]()
     foreach c in compiled.classes() { classNames.add((c as CompiledClass).className()) }
     if classNames.isEmpty() { throw ProjectGlue::failure("Internal project error: successful compilation returned no classes") }
     val distinct = new ArrayList[EntryPoint](new LinkedHashSet[EntryPoint](entryPoints))
     Collections::sort(distinct, (a: EntryPoint, b: EntryPoint) -> compareEntries(a, b))
-    val state = ProjectGlue::buildState(BuildFingerprint::SchemaVersion(), fingerprint, new ArrayList[String](classNames), distinct)
+    val state = new BuildState(BuildState::schema(), fingerprint, new ArrayList[String](classNames), distinct)
     val statePath = staging.resolve("build-state.json")
     try {
-      Files::writeString(statePath, ProjectInOnion::records().encodeState(state), java.nio.charset.StandardCharsets::UTF_8)
+      Files::writeString(statePath, new OnionBuildRecords().encodeState(state), java.nio.charset.StandardCharsets::UTF_8)
     } catch error: IOException {
       throw ProjectGlue::failure("Could not write build state " + statePath + ": " + error.getMessage(), error)
     }
-    ProjectInOnion::records().promote(paths, staging, host.mover())
-    return ProjectGlue::build(paths, manifest, layout, state, false, resolved)
+    new OnionBuildRecords().promote(paths, staging, host.mover())
+    return new ProjectBuild(paths, manifest, layout, state, false, resolved)
   }
 
   static def compareEntries(a: EntryPoint, b: EntryPoint): Int {
@@ -252,7 +249,7 @@ private:
     try {
       createRealDirectory(paths.target(), paths.root(), "project target")
       createRealDirectory(paths.onionState(), paths.target(), "project state directory")
-      val created = ProjectInOnion::files().temporaryDirectory(paths.onionState(), "staging-", paths.target(),
+      val created = new OnionProjectFiles().temporaryDirectory(paths.onionState(), "staging-", paths.target(),
         (p: Path) -> p.toRealPath())
       staging = created
       Files::createDirectory(created.resolve("classes"))
@@ -261,7 +258,7 @@ private:
       if !ProjectGlue::nonFatal(error) { throw error }
       if staging != null {
         try {
-          ProjectInOnion::files().deleteTree(staging!!, paths.target())
+          new OnionProjectFiles().deleteTree(staging!!, paths.target())
         } catch cleanup: Throwable {
           if !ProjectGlue::nonFatal(cleanup) { throw cleanup }
           error.addSuppressed(cleanup)

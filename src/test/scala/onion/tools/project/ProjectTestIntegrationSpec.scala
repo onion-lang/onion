@@ -1,5 +1,7 @@
 package onion.tools.project
 
+import ProjectFixtures.*
+
 import java.io.ByteArrayOutputStream
 import java.io.PrintStream
 import java.net.URLClassLoader
@@ -425,13 +427,13 @@ class ProjectTestIntegrationSpec extends AnyFunSuite with Matchers:
     val err = PrintStream(stderr, true, UTF_8)
 
     val result =
-      try ProjectTestRunner().run(build, out, err, verbose = false)
+      try new OnionProjectTests().run(new OnionTestBackend(), build, out, err, false)
       finally
         out.close()
         err.close()
 
     result.failed shouldBe 1
-    result.cases.head.failure.value should include("symbolic")
+    result.cases.asScala.head.failure should include("symbolic")
     Files.readString(sentinel, UTF_8) shouldBe "keep"
     Using.resource(Files.list(external))(_.iterator.asScala.toVector.map(_.getFileName.toString)) shouldBe
       Vector("keep.txt")
@@ -458,14 +460,14 @@ class ProjectTestIntegrationSpec extends AnyFunSuite with Matchers:
       Files.createDirectories(path.getParent)
       Files.writeString(path, contents, UTF_8)
     }
-    Fixture(root, ProjectLocator.locate(root).toOption.value)
+    Fixture(root, locateProject(root).toOption.value)
 
   private def loadBuild(project: Fixture): ProjectBuild =
-    val manifest = ProjectManifest.load(project.paths.manifest).toOption.value
-    val layout = ProjectLayout.discover(project.paths).toOption.value
+    val manifest = loadManifest(project.paths.manifest).toOption.value
+    val layout = discoverLayout(project.paths).toOption.value
     val stderr = ByteArrayOutputStream()
     val err = PrintStream(stderr, true, UTF_8)
-    try ProjectBuilder().build(project.paths, manifest, layout, err).toOption.value
+    try makeBuilder().build(project.paths, manifest, layout, err)
     finally err.close()
 
   private def invoke(cwd: Path, verbose: Boolean = false): Invocation =

@@ -1,5 +1,8 @@
 package onion.tools.project
 
+import ProjectFixtures.*
+import scala.jdk.CollectionConverters.*
+
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.Files
 
@@ -11,8 +14,10 @@ class BuildStateSpec extends AnyFunSuite with Matchers:
   private val fingerprint = "a" * 64
   private val main = EntryPoint("MainMain", "src/main.on", 1, 1)
   private val widget = EntryPoint("demo.Widget", "src/widget.on", 3, 5)
-  private val canonicalState = BuildState(
-    BuildFingerprint.SchemaVersion,
+  private def decodeState(text: String) = attempt(new OnionBuildRecords().decodeState(text))
+
+  private val canonicalState = makeState(
+    BuildState.schema(),
     fingerprint,
     Vector("MainMain", "demo.Widget"),
     Vector(main, widget)
@@ -20,7 +25,7 @@ class BuildStateSpec extends AnyFunSuite with Matchers:
 
   private val canonicalJson =
     s"""{
-       |  "schemaVersion": ${BuildFingerprint.SchemaVersion},
+       |  "schemaVersion": ${BuildState.schema()},
        |  "fingerprint": "$fingerprint",
        |  "classes": [
        |    "MainMain",
@@ -43,7 +48,7 @@ class BuildStateSpec extends AnyFunSuite with Matchers:
        |}""".stripMargin
 
   private def json(
-    schemaVersion: String = BuildFingerprint.SchemaVersion.toString,
+    schemaVersion: String = BuildState.schema().toString,
     fingerprintValue: String = s"\"$fingerprint\"",
     classes: String = """["MainMain", "demo.Widget"]""",
     entryPoints: String =
@@ -78,25 +83,25 @@ class BuildStateSpec extends AnyFunSuite with Matchers:
        |}]""".stripMargin
 
   test("encodes deterministic pretty JSON and defensively sorts vectors"):
-    val unordered = canonicalState.copy(
-      classes = canonicalState.classes.reverse,
-      entryPoints = canonicalState.entryPoints.reverse
+    val unordered = makeState(canonicalState.schemaVersion, canonicalState.fingerprint,
+      classes = canonicalState.classes.asScala.reverse.toSeq,
+      entryPoints = canonicalState.entryPoints.asScala.reverse.toSeq
     )
 
-    BuildState.encode(unordered) shouldBe canonicalJson
+    new OnionBuildRecords().encodeState(unordered) shouldBe canonicalJson
 
   test("round trips canonical state"):
-    BuildState.decode(BuildState.encode(canonicalState)).value shouldBe canonicalState
+    decodeState(new OnionBuildRecords().encodeState(canonicalState)).value shouldBe canonicalState
 
   test("rejects malformed JSON and non-object roots"):
-    BuildState.decode("{").isLeft shouldBe true
-    BuildState.decode("[]").isLeft shouldBe true
+    decodeState("{").isLeft shouldBe true
+    decodeState("[]").isLeft shouldBe true
 
   test("rejects unknown and missing root fields"):
-    BuildState.decode(json().dropRight(1) + """, "unknown": true}""").isLeft shouldBe true
-    BuildState.decode(
+    decodeState(json().dropRight(1) + """, "unknown": true}""").isLeft shouldBe true
+    decodeState(
       s"""{
-         |  "schemaVersion": ${BuildFingerprint.SchemaVersion},
+         |  "schemaVersion": ${BuildState.schema()},
          |  "fingerprint": "$fingerprint",
          |  "classes": ["MainMain"]
          |}""".stripMargin
@@ -104,13 +109,13 @@ class BuildStateSpec extends AnyFunSuite with Matchers:
 
   test("rejects wrong root field types"):
     Vector(
-      json(schemaVersion = "\"" + BuildFingerprint.SchemaVersion + "\""),
+      json(schemaVersion = "\"" + BuildState.schema() + "\""),
       json(fingerprintValue = "1"),
       json(classes = "\"MainMain\""),
       json(classes = "[1]"),
       json(entryPoints = "{}"),
       json(entryPoints = "[1]")
-    ).foreach(BuildState.decode(_).isLeft shouldBe true)
+    ).foreach(decodeState(_).isLeft shouldBe true)
 
   test("rejects non-integral and out-of-range numeric fields"):
     Vector(
@@ -120,16 +125,16 @@ class BuildStateSpec extends AnyFunSuite with Matchers:
       json(entryPoints = entry(line = "2147483648")),
       json(entryPoints = entry(line = "0")),
       json(entryPoints = entry(column = "-1"))
-    ).foreach(BuildState.decode(_).isLeft shouldBe true)
+    ).foreach(decodeState(_).isLeft shouldBe true)
 
   test("rejects unknown schema versions and invalid fingerprints"):
     // Any version other than the current one, on either side of it, must be rejected --
     // that is what makes a SchemaVersion bump invalidate stale build state rather than
     // let it be read back with the wrong meaning.
-    BuildState.decode(json(schemaVersion = (BuildFingerprint.SchemaVersion - 1).toString)).isLeft shouldBe true
-    BuildState.decode(json(schemaVersion = (BuildFingerprint.SchemaVersion + 1).toString)).isLeft shouldBe true
-    BuildState.decode(json(fingerprintValue = "\"abc\"")).isLeft shouldBe true
-    BuildState.decode(json(fingerprintValue = s""""${"A" * 64}"""")).isLeft shouldBe true
+    decodeState(json(schemaVersion = (BuildState.schema() - 1).toString)).isLeft shouldBe true
+    decodeState(json(schemaVersion = (BuildState.schema() + 1).toString)).isLeft shouldBe true
+    decodeState(json(fingerprintValue = "\"abc\"")).isLeft shouldBe true
+    decodeState(json(fingerprintValue = s""""${"A" * 64}"""")).isLeft shouldBe true
 
   test("rejects empty, duplicate, unsafe, and unsorted class lists"):
     Vector(
@@ -138,11 +143,11 @@ class BuildStateSpec extends AnyFunSuite with Matchers:
       """["../Main"]""",
       """["demo/Main"]""",
       """["demo.Widget", "MainMain"]"""
-    ).foreach(value => BuildState.decode(json(classes = value)).isLeft shouldBe true)
+    ).foreach(value => decodeState(json(classes = value)).isLeft shouldBe true)
 
   test("rejects unknown and wrong entrypoint fields"):
-    BuildState.decode(json(entryPoints = entry(extra = """, "unknown": true"""))).isLeft shouldBe true
-    BuildState.decode(
+    decodeState(json(entryPoints = entry(extra = """, "unknown": true"""))).isLeft shouldBe true
+    decodeState(
       json(entryPoints =
         """[{
           |  "className": "MainMain",
@@ -156,7 +161,7 @@ class BuildStateSpec extends AnyFunSuite with Matchers:
       entry(source = "1"),
       entry(line = "\"1\""),
       entry(column = "true")
-    ).foreach(value => BuildState.decode(json(entryPoints = value)).isLeft shouldBe true)
+    ).foreach(value => decodeState(json(entryPoints = value)).isLeft shouldBe true)
 
   test("rejects non-normalized, absolute, traversal, and platform-specific source paths"):
     Vector(
@@ -172,12 +177,12 @@ class BuildStateSpec extends AnyFunSuite with Matchers:
     ).foreach { source =>
       withClue(s"source=$source: ") {
         val quoted = "\"" + source.replace("\\", "\\\\") + "\""
-        BuildState.decode(json(entryPoints = entry(source = quoted))).isLeft shouldBe true
+        decodeState(json(entryPoints = entry(source = quoted))).isLeft shouldBe true
       }
     }
 
   test("rejects entrypoints absent from classes"):
-    BuildState.decode(json(entryPoints = entry(className = "\"Other\""))).isLeft shouldBe true
+    decodeState(json(entryPoints = entry(className = "\"Other\""))).isLeft shouldBe true
 
   test("rejects duplicate and noncanonically sorted entrypoints"):
     val first =
@@ -195,18 +200,18 @@ class BuildStateSpec extends AnyFunSuite with Matchers:
         |  "column": 5
         |}""".stripMargin
 
-    BuildState.decode(json(entryPoints = s"[$first, $first]")).isLeft shouldBe true
-    BuildState.decode(json(entryPoints = s"[$second, $first]")).isLeft shouldBe true
+    decodeState(json(entryPoints = s"[$first, $first]")).isLeft shouldBe true
+    decodeState(json(entryPoints = s"[$second, $first]")).isLeft shouldBe true
 
   test("writes and loads UTF-8 state while reporting I/O failures"):
     val directory = Files.createTempDirectory("onion-build-state")
     val path = directory.resolve("build-state.json")
 
-    BuildState.write(path, canonicalState).value
+    attempt(BuildState.write(path, canonicalState)).value
     Files.readString(path, UTF_8) shouldBe canonicalJson
-    BuildState.load(path).value shouldBe canonicalState
-    BuildState.load(directory.resolve("missing.json")).isLeft shouldBe true
-    BuildState.write(directory, canonicalState).isLeft shouldBe true
+    attempt(BuildState.load(path)).value shouldBe canonicalState
+    attempt(BuildState.load(directory.resolve("missing.json"))).isLeft shouldBe true
+    attempt(BuildState.write(directory, canonicalState)).isLeft shouldBe true
 
   test("validates every recorded qualified class file below the classes root"):
     val classesRoot = Files.createTempDirectory("onion-build-classes")
@@ -214,9 +219,9 @@ class BuildStateSpec extends AnyFunSuite with Matchers:
     Files.createDirectories(classesRoot.resolve("demo"))
     Files.write(classesRoot.resolve("demo/Widget.class"), Array[Byte](2))
 
-    BuildState.validatesOutputs(canonicalState, classesRoot) shouldBe true
+    new OnionBuildRecords().validatesOutputs(canonicalState, classesRoot) shouldBe true
     Files.delete(classesRoot.resolve("demo/Widget.class"))
-    BuildState.validatesOutputs(canonicalState, classesRoot) shouldBe false
+    new OnionBuildRecords().validatesOutputs(canonicalState, classesRoot) shouldBe false
 
   test("rejects symlinked class files and package directories"):
     val classesRoot = Files.createTempDirectory("onion-build-classes")
@@ -225,7 +230,7 @@ class BuildStateSpec extends AnyFunSuite with Matchers:
     Files.write(external.resolve("Widget.class"), Array[Byte](2))
     Files.createSymbolicLink(classesRoot.resolve("demo"), external)
 
-    BuildState.validatesOutputs(canonicalState, classesRoot) shouldBe false
+    new OnionBuildRecords().validatesOutputs(canonicalState, classesRoot) shouldBe false
 
     Files.delete(classesRoot.resolve("demo"))
     Files.createDirectory(classesRoot.resolve("demo"))
@@ -233,4 +238,4 @@ class BuildStateSpec extends AnyFunSuite with Matchers:
       classesRoot.resolve("demo/Widget.class"),
       external.resolve("Widget.class")
     )
-    BuildState.validatesOutputs(canonicalState, classesRoot) shouldBe false
+    new OnionBuildRecords().validatesOutputs(canonicalState, classesRoot) shouldBe false

@@ -201,7 +201,7 @@ public:
     new OnionCompiler(config).compileDetailed(fileNames)
 
   static def emitDiagnostics(result: CompilationResult): void {
-    DiagnosticRenderer::printDiagnostics(result.diagnostics(), scala.Console::err())
+    DiagnosticRenderer::printDiagnostics(result.diagnostics(), System::err)
   }
 
   /**

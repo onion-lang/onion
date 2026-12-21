@@ -1,45 +1,36 @@
-# Self-hosting: the build tool
+# Self-hosting the build tool
 
-`onion new`, `build`, `run` and `test` (the Scala package `onion.tools.project`) move to Onion
-piece by piece. Each piece is a late source under `src/main/onion-late/onion/tools/project/`,
-loaded by name ([self-hosting-bootstrap.md](self-hosting-bootstrap.md), "Late sources").
+The project commands live under `src/main/onion-late/onion/tools/project/`. The
+[seed compiler](self-hosting-bootstrap.md) compiles them together with the other late
+sources. `OnionCli` creates `ProjectCommands` directly. The command methods return
+process exit codes and render a `ProjectFailure` at the command boundary.
 
-## How a piece is wired
+## Project data and control flow
 
-- Scala names an interface (`ProjectFiles`, `CompilerIdentityParts`, `EntryPoints`,
-  `BuildRecords`, `ManifestReader`, `ProjectRunning`, `ProjectBuilding`, `ProjectTesting`,
-  `ProjectCommandLine`) and
-  `ProjectInOnion` loads the Onion class that implements it.
-- The Scala object stays as a thin entry point for its callers, with no Scala stand-in.
-  Nothing here runs while the build compiles the late sources, so none is needed: the Scala
-  body is deleted as soon as the Onion class lands.
-- An answer that can be absent is `null`. A failure that becomes a `ProjectError` is thrown
-  as a `ProjectFailure` and turned back into a `Left` on the Scala side.
-- `ProjectGlue` gives the Onion code what it cannot write: views of Scala collections and
-  options, case-class copies, the failure it throws, and one call into the compiler
-  (`compileSources`). `BuilderHost` carries a builder's injected resolver and mover.
-- What stays in Scala is data and seams: the case classes (`ProjectBuild`, `BuildState`,
-  `TestCaseResult`, ...), the backend trait tests replace, and the classes the CLI holds.
+- `ProjectModel.on` defines the project paths, source layout, manifest, dependencies,
+  build state and build result. `ProjectBuilder` takes a `DependencyResolver` and a
+  `PathMover` so tests can control resolution and inject failures during promotion.
+- `ProjectGlue.on` passes the source bytes used for the fingerprint to the compiler,
+  reports diagnostics and writes classes. It converts collections at the compiler API.
+- `ProjectTesting.on` defines the test backend interface, program and test results, and
+  the JUnit report writer. `ProjectTestBackend.compile` returns an Onion `Result`.
+- Optional values use nullable types. The ScalaTest helpers in `ProjectFixtures.scala`
+  convert project failures to `Either` for assertions.
 
-## Ported
+## Implementation
 
-| Onion class | Answers for | Checked by |
-|---|---|---|
-| `OnionProjectFiles` | `DependencyVersion`, `BuildFingerprint`, `ProjectLocator`, `ProjectLayout`, `FileTree`, `ProjectTemporaryDirectory`, `ProjectScaffolder`, `JUnitXmlReport` | the package's specs |
-| `OnionCompilerIdentity` | `CompilerIdentity` (where the compiler was loaded from, jar and class-directory digests, the digest cache) | the same |
-| `OnionEntryPoints` | `EntryPointDiscovery` | the same |
-| `OnionBuildRecords` | `BuildState`, `BuildOutputTransaction`, `DependencyLock`, `DependencyClasspathRecord` | the same |
-| `OnionManifest` | `ProjectManifest` (`onion.toml`, read with tomlj) | the same |
-| `OnionProjectRunning` | `ProjectClassRunner`, `DependencyResolver` (coursier, called straight from Onion) | the same |
-| `OnionProjectBuilder` | `ProjectBuilder` (`onion build`) | the same |
-| `OnionProjectTests`, `OnionTestBackend` | `ProjectTestRunner` (`onion test`) | the same |
-| `OnionProjectCommands` | `ProjectCommands` (`onion new/build/run/test/clean/doc`) | the same, `OnionCliSpec` |
+| Source | Responsibility |
+|---|---|
+| `OnionProjectCommands.on` | `ProjectCommands` dispatch for `new`, `build`, `run`, `test`, `clean` and `doc` |
+| `OnionProjectFiles.on` | Scaffolding, file discovery, version checks, fingerprints, safe directory operations and JUnit rendering |
+| `OnionCompilerIdentity.on` | Compiler locations, digests and the digest cache |
+| `OnionEntryPoints.on` | Discovery of executable project sources and tests |
+| `OnionBuildRecords.on` | State encoding and validation, staged output promotion and rollback, lock and classpath records |
+| `OnionManifest.on` | `onion.toml` parsing and validation |
+| `OnionProjectRunning.on` | Program class loaders and dependency resolution through coursier |
+| `OnionProjectBuilder.on` | Dependency pinning, cache decisions and compilation into staging |
+| `OnionProjectTests.on` | Isolated test compilation, invocation, output capture and cleanup |
 
-Before the Scala bodies of the files, records and manifest were deleted, a parity spec ran
-both versions on the same inputs and found no difference. The builder, test runner and
-commands are held by the package's specs, which drive them end to end.
-
-## Left
-
-- Nothing but the data and seams above. The last piece, where the compiler was loaded from
-  (`CompilerIdentity.locations`), moved once Onion had class literals (`Type::class`).
+Run `sbt 'testOnly onion.tools.project.* *OnionCliSpec'` for the project and dispatch
+specs. Symlink tests need a filesystem and user account that permit creating symbolic
+links. The unpacked distribution smoke test takes `-Donion.dist.path=<directory>`.

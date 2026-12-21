@@ -1,5 +1,7 @@
 package onion.tools.project
 
+import ProjectFixtures.*
+
 import java.io.ByteArrayOutputStream
 import java.io.PrintStream
 import java.nio.charset.StandardCharsets.UTF_8
@@ -311,7 +313,7 @@ class ProjectRunIntegrationSpec extends AnyFunSuite with Matchers:
       Files.createDirectories(path.getParent)
       Files.writeString(path, contents, UTF_8)
     }
-    Fixture(root, ProjectLocator.locate(root).toOption.value)
+    Fixture(root, locateProject(root).toOption.value)
 
   private def invoke(
     cwd: Path,

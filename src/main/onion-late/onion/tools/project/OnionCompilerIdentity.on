@@ -31,7 +31,7 @@ import {
  *
  * Anything that cannot be read contributes nothing rather than failing the build.
  */
-final class OnionCompilerIdentity conforms CompilerIdentityParts {
+final class OnionCompilerIdentity {
   /** Bumped when the cache file's format or what the digest covers changes. */
   static val CacheFormat: String = "onion-compiler-identity-v1"
 

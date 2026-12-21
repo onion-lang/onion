@@ -42,12 +42,8 @@ public:
  * A closure class is not a subclass of the host, so the JVM refuses it a protected member
  * of a foreign-package superclass (#2910, #3218). Such a call or field access goes through
  * an accessor on the host instead, named `access$f$0`, `access$get$x$1`, ...
- *
- * It answers exactly as `StandInClassBook`, the Scala class it replaces, which stays as the
- * stand-in for a compiler built without this one
- * (docs/design/self-hosting-bootstrap.md, "late sources").
  */
-final class OnionClassBook conforms ClassBook {
+final class OnionClassBook {
   var hostClass: TypedAST.ClassDefinition
   var closureCounter: Int = 0
   var made: ArrayList[CompiledClass] = new ArrayList[CompiledClass]()
@@ -127,11 +123,8 @@ public:
  * against read-only typed structures and its own state, so the classes are generated in
  * parallel when there are at least two; the output is every class in declaration order,
  * then every closure class in that order, either way.
- *
- * It is used only when this thread is not asked for the Scala stand-ins, so its worker
- * threads need no such switch passed on (`StandInClassScheduler` does that).
  */
-final class OnionClassScheduler conforms ClassScheduler {
+final class OnionClassScheduler {
 public:
   def this {}
 
@@ -162,13 +155,5 @@ public:
   }
 }
 
-/** Makes the class books and gives the scheduler. */
-final class OnionClassGeneration conforms ClassBooks {
-  var classScheduler: OnionClassScheduler = new OnionClassScheduler()
-public:
-  def this {}
-
-  def book(host: TypedAST.ClassDefinition): ClassBook = new OnionClassBook(host)
-
-  def scheduler(): ClassScheduler = classScheduler
-}
+/** A synthetic host method for a protected field or method used by a closure. */
+record MemberAccessor(name: String, method: TypedAST.Method?, field: TypedAST.FieldRef?, owner: String?, write: Boolean)

@@ -164,4 +164,4 @@ class OnionFormatterSpec extends AnyFunSuite with Matchers:
     // for exactly as written, the same "byte for byte" guarantee every other test here
     // checks for whitespace that does have a token around it.
     val source = "   \n\n  \t \n"
-    OnionFormatter.format(source) shouldBe OnionFormatter.FormatResult(source, changed = false)
+    OnionFormatter.format(source) shouldBe new OnionFormatter.FormatResult(source, false)

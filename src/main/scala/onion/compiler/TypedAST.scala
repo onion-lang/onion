@@ -67,7 +67,7 @@ import scala.jdk.CollectionConverters._
  *
  * @see [[onion.compiler.AST]] for the untyped AST
  * @see [[onion.compiler.Typing]] for the phase that creates typed AST
- * @see [[onion.compiler.backend.asm.AsmCodeGeneration]] for bytecode generation
+ * @see `backend/asm/OnionCodeGeneration.on` for bytecode generation
  *
  * @author Kota Mizushima
  */
@@ -948,7 +948,7 @@ object TypedAST {
      * Whether the body may contain a `try` (a closure body inside it does not count: it is
      * compiled as its own method). Left `true` when unknown; the type checker clears it for
      * bodies it typed without creating one, and codegen then skips its per-operand `try`
-     * detection (see backend.asm.TermContainsTry).
+     * detection (see backend/asm/MethodScans.on).
      */
     var mayContainTry: Boolean = true
     /**

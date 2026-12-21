@@ -1,0 +1,109 @@
+module onion.compiler
+
+import {
+  java.util.ArrayList
+  java.util.Arrays
+  java.util.HashSet
+  java.util.function.Predicate
+  onion.compiler.exceptions.CompilationException
+  scala.Option as ScalaOption
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/** A compilation's semantic diagnostics. Repeated closure typing and overload trials
+ * may report one error several times. The cap counts only retained diagnostics. */
+final class OnionSemanticLog conforms SemanticLog {
+  record Site(file: String?, position: Location?)
+  record Candidate(owner: Object, name: Object, args: Object[])
+  record Ambiguity(site: Site, first: Candidate, second: Candidate)
+
+  static val messages: OnionSemanticMessages = new OnionSemanticMessages()
+  val threshold: Int
+  val problems: ArrayList[CompileError] = new ArrayList[CompileError]()
+  val arityMismatches: HashSet[Site] = new HashSet[Site]()
+  val ambiguities: ArrayList[Ambiguity] = new ArrayList[Ambiguity]()
+  var file: String? = null
+  var context: CompilationContext = CompilationContext::empty()
+
+  static def candidate(item: Object): Candidate? {
+    if !(item is Object[]) { return null }
+    val parts = item as Object[]
+    if parts.length != 3 || !(parts[2] is Object[]) { return null }
+    return new Candidate(parts[0], parts[1], parts[2] as Object[])
+  }
+
+  def noteAmbiguity(position: Location?, items: Object[]): void {
+    if items.length < 2 { return }
+    val a = candidate(items[0])
+    val b = candidate(items[1])
+    if a != null && b != null {
+      ambiguities.add(new Ambiguity(new Site(file, position), a as Candidate, b as Candidate))
+    }
+  }
+
+  static def matches(side: Candidate, owner: Object, args: Object[]): Boolean =
+    side.owner() == owner && Arrays::equals(side.args(), args)
+
+  def duplicate(position: Location?, message: String): Boolean {
+    foreach p in problems {
+      if p.sourceFile() == file && p.location() == position && p.message() == message { return true }
+    }
+    return false
+  }
+
+public:
+  def this(threshold: Int) { this.threshold = threshold }
+
+  def report(error: SemanticError, position: Location?, items: Object[]): void {
+    // An arity mismatch is independent of which overload was tried.
+    if error == SemanticError::LAMBDA_ARITY_MISMATCH && position != null &&
+       !arityMismatches.add(new Site(file, position)) { return }
+    if error == SemanticError::AMBIGUOUS_METHOD { noteAmbiguity(position, items) }
+
+    val message = messages.render(error, items)
+    if !duplicate(position, message) {
+      val ctx: ScalaOption[CompilationContext] = if context == CompilationContext::empty() {
+        ScalaOption::empty()
+      } else { ScalaOption::apply(context) }
+      problems.add(new CompileError(file as String, position as Location, message, ScalaOption::apply(error.errorCode()), ctx))
+    }
+    if problems.size() >= threshold {
+      throw new CompilationException(CollectionConverters::asScala(problems).toList())
+    }
+  }
+
+  def getProblems(): CompileError[] = problems.toArray(new CompileError[0])
+  def problemCount(): Int = problems.size()
+
+  /** A later E0037 explains both candidates of the E0006 at each matching call (#3494). */
+  def dropAmbiguityExplainedBy(abstractOwner: Object, implOwner: Object, name: String, implArgs: Object[]): void {
+    val sites = new HashSet[Site]()
+    foreach pair in ambiguities {
+      val a = pair.first()
+      val b = pair.second()
+      if a.name() == name && b.name() == name &&
+         (matches(a, implOwner, implArgs) || matches(b, implOwner, implArgs)) &&
+         (a.owner() == abstractOwner || b.owner() == abstractOwner) {
+        sites.add(pair.site())
+      }
+    }
+    if !sites.isEmpty() {
+      problems.removeIf(e -> e.errorCode().contains("E0006") && sites.contains(new Site(e.sourceFile(), e.location())))
+    }
+  }
+
+  /** Keep earlier diagnostics when discarding redundant errors from a speculative attempt. */
+  def dropMatching(start: Int, drop: Predicate[CompileError]): void {
+    problems.subList(start, problems.size()).removeIf(drop)
+  }
+
+  def setSourceFile(sourceFile: String?): void { file = sourceFile }
+  def setContext(ctx: CompilationContext): void { context = ctx }
+  def getContext(): CompilationContext = context
+  def enterClass(className: String): void { context = context.withClass(className) }
+  def enterMethod(methodName: String): void { context = context.withMethod(methodName) }
+  def leaveMethod(): void { context = context.clearMethod() }
+  def leaveClass(): void { context = context.clearClass() }
+  def setPhase(phase: String): void { context = context.withPhase(phase) }
+  def resetContext(): void { context = CompilationContext::empty() }
+}

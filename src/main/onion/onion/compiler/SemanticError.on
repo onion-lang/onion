@@ -11,7 +11,7 @@ module onion.compiler
  * Semantic Error Codes for the Onion Compiler
  *
  * This enum defines all semantic error types that can be reported during
- * type checking. Each error has a unique code (E0000-E0119) for identification
+ * type checking. Each error has a unique code (E0000-E0120) for identification
  * and i18n message lookup.
  *
  * == Error Categories ==
@@ -46,10 +46,10 @@ module onion.compiler
  *   - INVALID_METHOD_CALL_TARGET, STATIC_CALL_ON_INSTANCE, CLASS_USED_AS_VALUE
  *   - CANNOT_INSTANTIATE_PRIMITIVE_TYPE, DO_STEP_NOT_MONAD, MISSING_NUMERIC_INSTANCE
  *
- * '''Assignment and Declaration Errors (E0028, E0036, E0051-E0052, E0055, E0069, E0085, E0096)'''
+ * '''Assignment and Declaration Errors (E0028, E0036, E0051-E0052, E0055, E0069, E0085, E0096, E0120)'''
  *   - LVALUE_REQUIRED, CANNOT_ASSIGN_TO_VAL, RETURN_TYPE_REQUIRED
  *   - LAMBDA_PARAM_TYPE_REQUIRED, FUNCTION_BODY_REQUIRED, VAL_REQUIRES_INITIALIZER
- *   - STATIC_METHOD_WITHOUT_BODY, PRIVATE_ABSTRACT_METHOD
+ *   - STATIC_METHOD_WITHOUT_BODY, PRIVATE_ABSTRACT_METHOD, ILLEGAL_ANNOTATION_DECLARATION
  *
  * '''Generic Type Errors (E0030-E0035, E0057, E0066)'''
  *   - TYPE_NOT_GENERIC, TYPE_ARGUMENT_ARITY_MISMATCH, TYPE_ARGUMENT_MUST_BE_REFERENCE
@@ -414,7 +414,12 @@ enum SemanticError(code: Int) {
    * `sum` (or another call whose type parameter is bound by the built-in `Numeric`) on elements that
    * have no `Numeric` instance (RFC #2760). Before, it read as a missing type named `instance`.
    */
-  MISSING_NUMERIC_INSTANCE(119)
+  MISSING_NUMERIC_INSTANCE(119),
+  /**
+   * An `annotation` declaration the JVM has no form for: a component whose type an annotation
+   * cannot hold, a default that is not a constant of that type, or an unknown target or retention.
+   */
+  ILLEGAL_ANNOTATION_DECLARATION(120)
 public:
   def errorCode(): String = String::format("E%04d", this.code())
 }

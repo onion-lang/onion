@@ -241,8 +241,8 @@ public:
 
 // ---------------------------------------------------------------- the build
 
-class Build(val dependencies: Dependencies, val work: Path, val locale: List[String], val version: String) {
-  static val SEED: Path = Path::of("bootstrap/seed/onion-seed.jar")
+class Build(val dependencies: Dependencies, val work: Path, val locale: List[String], val version: String,
+    val compiledBy: Path = Build::SEED) {
   static val MAIN: Path = Path::of("src/main")
   static val BATTERY: Path = Path::of("batteries/llm/src")
   static val DIST: Path = Disk::OUT.resolve("dist")
@@ -313,6 +313,8 @@ class Build(val dependencies: Dependencies, val work: Path, val locale: List[Str
   }
 
 public:
+  static val SEED: Path = Path::of("bootstrap/seed/onion-seed.jar")
+
   // Seed -> early Onion sources -> Java -> late Onion sources; the compiler that results then
   // compiles the early sources again. src/main/onion/README.md explains the order.
   def compile(): void {
@@ -323,7 +325,7 @@ public:
     val initial = directory("initial")
     val java = directory("java")
     val classes = directory("classes")
-    val seed = ["-Xss16m", "-cp", Jdk::classpath([SEED] + libs), FRONTEND]
+    val seed = ["-Xss16m", "-cp", Jdk::classpath([compiledBy] + libs), FRONTEND]
     Jdk::java(words([seed, "-d", initial, early]))
     compileJava([initial] + libs, java, Disk::sources(MAIN.resolve("java"), ".java"))
     Jdk::java(words(["-Donion.bootstrap.classpathFirst=true", seed,
@@ -352,14 +354,16 @@ public:
     jar(COMPILER, ["cfM", Disk::OUT.resolve("onion-dist.zip"), "-C", DIST, "."])
   }
 
-  // The seed is the compiler with ASM inside, so that it runs alone.
-  def updateSeed(): void {
+  // The seed is the compiler with ASM inside, so that it runs alone. The build replaces it only
+  // on request, and only by a compiler that reproduces itself.
+  def packSeed(target: Path): Path {
     val tree = directory("seed")
     unpack(COMPILER, tree, (n: String) -> mergeable(n))
     foreach lib in dependencies.jars("compile") {
       if lib.getFileName().toString().startsWith("asm-") { unpack(lib, tree, (n: String) -> mergeable(n)) }
     }
-    merged(tree, "onion.tools.OnionCli", SEED)
+    merged(tree, "onion.tools.OnionCli", target)
+    return target
   }
 
   // Both Onion trees must come out byte for byte the same when the new compiler compiles them.
@@ -498,11 +502,19 @@ def perform(task: String, withMaven: Boolean, version: String, dependencies: Dep
     if ["test-scripts", "test", "release"].contains(task) { build.testScripts() }
     if task == "test-scripts" { return }
     build.compile()
+    if task == "update-seed" {
+      // Build again with the result: a compiler that writes class files differently from the
+      // old seed reproduces itself only from here on.
+      val second = new Build(dependencies, JFiles::createDirectory(work.resolve("second")), locale, version,
+        build.packSeed(work.resolve("candidate.jar")))
+      second.compile()
+      second.bootstrapTest()
+      second.packSeed(Build::SEED)
+      return
+    }
     if ["assembly", "release"].contains(task) { build.assembly() }
     if ["dist", "release"].contains(task) { build.distribution() }
-    // The seed is replaced only on request, and only by a compiler that reproduces itself.
-    if ["test-bootstrap", "update-seed"].contains(task) { build.bootstrapTest() }
-    if task == "update-seed" { build.updateSeed() }
+    if task == "test-bootstrap" { build.bootstrapTest() }
     if ["test-onion", "test", "release"].contains(task) { build.test() }
     if ["test-llm", "test", "maven", "release"].contains(task) { build.testBattery() }
     if task == "maven" || withMaven { build.maven() }

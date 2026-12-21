@@ -47,7 +47,7 @@ public:
     // Every case inherits the type's contract and default methods.
     val result = new ArrayList[AST.Toplevel]()
     result.add(new AST.InterfaceDeclaration(loc, declaration.modifiers() | AST::M_SEALED(), name,
-      Collections::emptyList[AST.TypeNode](), methods, params, declaration.invariantsList(), declaration.historiesList()))
+      Collections::emptyList[AST.TypeNode](), methods, params, declaration.invariantsList(), declaration.historiesList(), null))
     val access = AST::M_PUBLIC() | (declaration.modifiers() & Modifier::NESTED)
     foreach entry in declaration.constantsList() {
       val fields = entry.caseFieldsOrNull()

@@ -1,0 +1,57 @@
+import { regression.CorpusSuite }
+
+/** `static def` in an interface or trait, and generic methods an interface declares. */
+class InterfaceStaticsSpec extends CorpusSuite {
+  def prints(source: String, expected: String): void {
+    val captured = captureScript(source, "None", [])
+    assert(captured.result().succeeded(), captured.output())
+    assertEquals(captured.output().trim(), expected)
+  }
+
+  def failsWith(code: String, source: String): void {
+    val captured = captureScript(source, "None", [])
+    assert(!captured.result().succeeded(), source)
+    assert(captured.output().contains(code), captured.output())
+  }
+
+public:
+  def this {
+    test("a static method of an interface is called with ::") {
+      prints("""interface Shape {
+  static def unit(): Shape = new Square(1)
+  static def twice[T](x: T): List[T] { return [x, x] }
+  def area(): Int
+}
+record Square(side: Int) conforms Shape { public: def area(): Int = side * side }
+println(Shape::unit().area() + Shape::twice("a").size())
+""", "3")
+    }
+    test("a trait may have one too") {
+      prints("trait Named {\n  static def label(): String = \"named\"\n  def name(): String\n}\nprintln(Named::label())\n", "named")
+    }
+    test("E0085 a static method of an interface needs a body") {
+      failsWith("E0085", "interface A { static def f(): Int }\n")
+    }
+    test("a class implements a generic method returning its interface at the method's type parameter") {
+      prints("""interface Box[T] {
+  def map[U](f: T -> U): Box[U]
+  def get(): T
+}
+class Full[T](val v: T) conforms Box[T] {
+public:
+  def map[U](f: T -> U): Box[U] = new Full[U](f.call(v))
+  def get(): T = v
+}
+val b: Box[Int] = new Full[Int](3)
+println(b.map { x -> "v" + x }.get())
+""", "v3")
+    }
+    test("a generic override with an unrelated return type is still E0000") {
+      failsWith("E0000", """interface Box[T] { def map[U](f: T -> U): Box[U] }
+class Full[T](val v: T) conforms Box[T] { public: def map[U](f: T -> U): String = "" }
+""")
+    }
+  }
+}
+
+new InterfaceStaticsSpec().run()

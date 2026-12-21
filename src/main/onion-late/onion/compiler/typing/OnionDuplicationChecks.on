@@ -141,6 +141,15 @@ final class OnionDuplicationChecks {
   static def specializeOne(tp: TypedAST.Type, subst: Subst[String, TypedAST.Type]): TypedAST.Type =
     TypeSubstitution::substituteType(tp, subst, TypeSubstitution::noSubst(), true)
 
+  /**
+   * `tp` as a generic contract writes it: the class's parameters replaced, the method's own
+   * left as variables. `map[U](f: T -> U): M[U]` read on an `M[Int]` is `map[U](f: Int -> U): M[U]`.
+   */
+  static def specializeGeneric(tp: TypedAST.Type, contract: TypedAST.Method, subst: Subst[String, TypedAST.Type]): TypedAST.Type {
+    if contract.typeParameters().length == 0 { return specializeOne(tp, subst) }
+    return TypeSubstitution::substituteType(tp, subst, TypeSubstitution::noSubst(), false)
+  }
+
   static def signatureKey(m: TypedAST.Method): String =
     m.name() + "\n" + DuplicationHost::methodDescriptor(m.returnType(), m.arguments())
 
@@ -452,7 +461,8 @@ public:
             }
             val implArgs = impl.arguments()
             for var i: Int = 0; i < specializedArgs.length && i < implArgs.length; i++ {
-              if !primitiveAwareSuperType(implArgs[i], specializedArgs[i], host) {
+              if !primitiveAwareSuperType(implArgs[i], specializedArgs[i], host) &&
+                  !primitiveAwareSuperType(implArgs[i], specializeGeneric(contract.arguments()[i], contract, subst), host) {
                 host.report(host.INCOMPATIBLE_TYPE(), location, items(specializedArgs[i], implArgs[i]))
               }
             }
@@ -468,7 +478,8 @@ public:
               (specializedRet.isBasicType() || impl.returnType().isBasicType()) && specializedRet != impl.returnType()
             if descriptorClash {
               host.report(host.OVERRIDE_RETURN_TYPE_MISMATCH(), location, items(impl.name(), impl.returnType(), view.raw(), specializedRet))
-            } else if !boxedByBridge && !assignableAcrossBoxing(specializedRet, impl.returnType(), host) {
+            } else if !boxedByBridge && !assignableAcrossBoxing(specializedRet, impl.returnType(), host) &&
+                !assignableAcrossBoxing(specializeGeneric(contract.returnType(), contract, subst), impl.returnType(), host) {
               host.report(host.INCOMPATIBLE_TYPE(), location, items(specializedRet, impl.returnType()))
             }
           }

@@ -207,11 +207,33 @@ interface Greeter {
   def name(): String                                  // 抽象
   def greet(): String { return "Hello, " + this.name() }  // デフォルトメソッド
   def shout(): String = "HEY " + this.name()          // 式本体
+  static def polite(name: String): String = "Dear " + name  // Greeter::polite("Ann")
 }
 ```
 
 本体を持つメソッドは JVM デフォルトメソッドにコンパイルされます。`sealed interface` は
 実装をコンパイル単位内に制限し、`select` での網羅性チェックを有効にします。
+Java と同じく、クラスファイルにサブタイプの一覧が入ります。そのため、別のモジュールの
+`select` も検査されます。別のモジュールのクラスやラムダは、そのインターフェースを
+実装できません（E0018）。
+
+### アノテーション型
+
+```onion
+annotation Route(path: String, method: String = "GET") on METHOD, TYPE retention RUNTIME
+```
+
+Java のコードやリフレクションから使うアノテーション型を宣言します。
+
+- 要素の型は、プリミティブ、`String`、`Class`、enum、別のアノテーション、またはそれらの
+  一次元配列です。
+- 既定値はリテラルです。配列ならリテラルのリストです。
+- `on` には `java.lang.annotation.ElementType` の名前を並べます。省略すると、どの宣言にも
+  付けられます。
+- `retention` は `SOURCE`、`CLASS`、`RUNTIME`（既定）のどれかです。
+
+それ以外は E0120 です。Onion のコードで自分の宣言にアノテーションを付けることは、まだ
+できません。
 
 ### 入れ子の型
 

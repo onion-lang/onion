@@ -1,9 +1,8 @@
 # Self-hosting — plan and findings
 
 The compiler and tools are written in Onion. The Java runtime remains part of
-the JVM build. ScalaTest runs the tests, and sbt
-orchestrates the build. Neither the bootstrap compiler nor the distributed
-compiler requires a Scala library.
+the JVM build. The tests and the build itself (`build.on`) are Onion too, so a
+JDK is all a build needs.
 
 See [the current bootstrap](self-hosting-bootstrap.md) for the build order and
 [the endgame](self-hosting-endgame.md) for verification. The following notes

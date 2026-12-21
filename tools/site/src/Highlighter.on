@@ -95,7 +95,9 @@ final class Highlighter {
     val startsExpression = !next.isEmpty() && !["=", ",", ";", ":", ".", ")", "]", "}", "::", "|>"].contains(next)
     return select tokens[index].image() {
       case "conforms", "in": isWord(next) || next == "[" || next == "(" || startsExpression
-      case "tool": isWord(next) && after == "("
+      case "tool", "annotation": isWord(next) && after == "("
+      // `annotation Name(...) on Type, Method retention Runtime`
+      case "on", "retention": Character::isUpperCase((next + " ").charAt(0))
       case "shape": isWord(next) && after == "="
       case "law", "example": (isWord(next) && ["(", "{"].contains(after)) || next == "{"
       case "from": next.startsWith("re\"")

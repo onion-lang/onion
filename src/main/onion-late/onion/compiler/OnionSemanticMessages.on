@@ -202,6 +202,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "CONTINUE_OUTSIDE_LOOP": return "error.semantic.continueOutsideLoop"
       case "CURRENT_INSTANCE_NOT_AVAILABLE": return "error.semantic.currentInstanceNotAvailable"
       case "MISSING_NUMERIC_INSTANCE": return "error.semantic.missingNumericInstance|s0|s1"
+      case "ILLEGAL_ANNOTATION_DECLARATION": return "error.semantic.illegalAnnotation|s0|q1|s2"
       case "SELF_RETIRED": return "error.semantic.selfRetired"
       case "RETURN_TYPE_REQUIRED": return "error.semantic.returnTypeRequired|s0"
       case "LAMBDA_PARAM_TYPE_REQUIRED": return "error.semantic.lambdaParamTypeRequired|s0"
@@ -280,6 +281,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "b": return pluralizeCountVerb(intOf(item), words[0], words[1], words[2])
       case "B": return pluralizeCountVerb(JInteger::parseInt(str(item)), words[0], words[1], words[2])
       case "r": return message("error.semantic.illegalInheritanceReason." + str(item))
+      case "q": return message("error.semantic.illegalAnnotationReason." + str(item))
       case "m": return message("error.semantic.contractMisplaced.in" + str(item))
       else: throw new IllegalStateException("unknown argument " + token)
     }

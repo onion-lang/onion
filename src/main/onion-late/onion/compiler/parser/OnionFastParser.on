@@ -1032,6 +1032,7 @@ private:
     val img = image(1)
     if img == "break" || img == "continue" { return topLevelElement() }
     if k == K::ID && img == "tool" && kind(2) == K::ID && image(3) == "(" { return toolDecl() }
+    if annotationAhead() { return annotationDecl(0) }
     if k == K::K_EXTENSION { return extensionDecl() }
     if k == K::K_INSTANCE { return instanceDecl() }
     val declStart = isModifierKind(k) || k == K::K_TYPE || k == K::K_CLASS || k == K::K_INTERFACE || k == K::K_TRAIT ||
@@ -1054,6 +1055,7 @@ private:
     val k1 = kind(1)
     if k1 == K::K_TYPE { return typeAliasDecl(mset) }
     if k1 == K::K_INTERFACE || k1 == K::K_TRAIT || k1 == K::K_CLASS || k1 == K::K_RECORD || k1 == K::K_ENUM { return typeDecl(mset) }
+    if annotationAhead() { return annotationDecl(mset) }
     if k1 == K::K_DEF || k1 == K::ANNOTATION { return funDecl(mset) }
     if k1 == K::K_VAL || k1 == K::K_VAR { return varDecl(mset) }
     recordExpectedAll(MODIFIED_DECL_KINDS)
@@ -1570,6 +1572,47 @@ private:
       sections, shapes, invariantClauses, historyClauses)
   }
 
+  /** `annotation` is a soft keyword: `annotation Name(` where a declaration may start. */
+  def annotationAhead(): Boolean =
+    kind(1) == K::ID && image(1) == "annotation" && kind(2) == K::ID && kind(3) == K::LPAREN
+
+  /**
+   * `annotation Route(path: String, method: String = "GET") on METHOD, TYPE retention CLASS`.
+   * An annotation type is an interface whose components are its abstract methods.
+   */
+  def annotationDecl(mset: Int): AST.InterfaceDeclaration {
+    enterSection()
+    val start = expect(K::ID)
+    val name = id()
+    expect(K::LPAREN)
+    val components = argsList()
+    expect(K::RPAREN)
+    val targets = new ArrayList[String]()
+    if kind(1) == K::ID && image(1) == "on" {
+      next()
+      targets.add(c(id()))
+      while accept(K::COMMA) {
+        eols()
+        targets.add(c(id()))
+      }
+    }
+    var retention = "RUNTIME"
+    if kind(1) == K::ID && image(1) == "retention" {
+      next()
+      retention = c(id())
+    }
+    eosOrBlockEnd()
+    val methods = new ArrayList[AST.MethodDeclaration]()
+    val defaults = new HashMap[String, AST.Expression]()
+    foreach component in components {
+      methods.add(new AST.MethodDeclaration(component.location(), AST::M_PUBLIC(), component.name(), NO_ARGS, component.typeRef(),
+        null, NO_TYPE_PARAMS, NO_TYPES, NO_ANNOTATIONS, NO_EXPRS, NO_EXPRS))
+      if component.defaultValue() != null { defaults.put(component.name(), component.defaultValue()) }
+    }
+    return new AST.InterfaceDeclaration(p(start), mset, c(name), new ArrayList[AST.TypeNode](), methods, NO_TYPE_PARAMS,
+      NO_EXPRS, NO_EXPRS, new AST.AnnotationSpec(targets, retention, defaults))
+  }
+
   def interfaceDecl(mset: Int): AST.InterfaceDeclaration {
     val start = expect(K::K_INTERFACE)
     val name = id()
@@ -1580,7 +1623,7 @@ private:
     beginTypeClauses()
     if kind(1) == K::LBRACE {
       next()
-      while kind(1) == K::K_DEF || typeClauseAhead() || nestedTypeAfterModifiers() {
+      while interfaceMethodAhead() || typeClauseAhead() || nestedTypeAfterModifiers() {
         if typeClauseAhead() {
           typeClause()
         } else if nestedTypeAfterModifiers() {
@@ -1598,7 +1641,7 @@ private:
     }
     popTypeHost()
     return new AST.InterfaceDeclaration(p(start), mset, c(name), superTypes, signatures, tparams,
-      invariantClauses, historyClauses)
+      invariantClauses, historyClauses, null)
   }
 
   /** `conforms T1, T2, ...` when present, else empty. */
@@ -1621,7 +1664,7 @@ private:
     expect(K::LBRACE)
     val signatures = new ArrayList[AST.MethodDeclaration]()
     beginTypeClauses()
-    while kind(1) == K::K_DEF || typeClauseAhead() || nestedTypeAfterModifiers() {
+    while interfaceMethodAhead() || typeClauseAhead() || nestedTypeAfterModifiers() {
       if typeClauseAhead() {
         typeClause()
       } else if nestedTypeAfterModifiers() {
@@ -1636,7 +1679,7 @@ private:
     accept(K::SEMI)
     popTypeHost()
     return new AST.InterfaceDeclaration(p(start), mset, c(name), superTypes, signatures, tparams,
-      invariantClauses, historyClauses)
+      invariantClauses, historyClauses, null)
   }
 
   def enumDecl(mset: Int): AST.EnumDeclaration {
@@ -1727,11 +1770,16 @@ private:
     return methodDeclRest(t, mset, anns)
   }
 
+  /** `def f(...)`, or `static def f(...) { ... }`: a function of the interface itself. */
+  def interfaceMethodAhead(): Boolean =
+    kind(1) == K::K_DEF || (kind(1) == K::K_STATIC && kind(2) == K::K_DEF)
+
   def interfaceMethodDecl(): AST.MethodDeclaration {
     enterSection()
+    val static_ = accept(K::K_STATIC)
     expect(K::K_DEF)
     val n = id()
-    return methodDeclRest(n, AST::M_PUBLIC(), NO_ANNOTATIONS)
+    return methodDeclRest(n, if static_ { AST::M_PUBLIC() | AST::M_STATIC() } else { AST::M_PUBLIC() }, NO_ANNOTATIONS)
   }
 
   /** Everything after a method's name: type parameters, parameters, return type, throws, and an `=` body, a block or none. */

@@ -410,7 +410,8 @@ Fix: break the cycle — one of the two must not extend the other.
 
 A class or interface `extends`/`conforms` a supertype it isn't allowed to use —
 either the supertype is `final`, or an interface position holds a class (or vice
-versa).
+versa), or the supertype is `sealed` and was compiled elsewhere. A lambda cannot
+implement a sealed interface either.
 
 ```onion
 class A extends java.lang.String { public: def this {} }   // E0018: String is final
@@ -1597,6 +1598,20 @@ public:
 
 Fix: add a body, or drop `static` to declare an ordinary abstract instance method.
 
+### `E0120` — Illegal annotation declaration
+
+An `annotation` declaration asks for something a class file cannot hold: a component
+of another type, a default that is not a literal of the component's type, or an unknown
+`on` or `retention` name.
+
+```onion
+annotation Route(path: Object)            // E0120: a component cannot be an Object
+annotation Retry(times: Int = "three")    // E0120: the default is not an Int
+```
+
+Fix: use a primitive, `String`, `Class`, an enum, an annotation, or an array of these,
+and a literal of that type as the default.
+
 ### `E0096` — Private abstract method
 
 An abstract method (a bodyless `def`) is private. A member declared before any
@@ -2230,6 +2245,7 @@ up; see [Warnings](#warnings) above for the `W` codes.
 | `E0117` | `self` is retired; write `this` |
 | `E0118` | the right side of `<-` (or a statement) in a do block must be a value of the monad, but this one is … |
 | `E0119` | `sum` needs a `Numeric` instance for the element type: Int, Long, Double, Float, BigInteger and BigDecimal work; write `xs.sumBy { x -> x.doubleValue() }` for others |
+| `E0120` | annotation …: unknown target, unknown retention, a component type, or a default that is not allowed |
 
 ## See also
 

@@ -99,13 +99,13 @@ would fail today for a harmless reason.
 
 | Piece | Where |
 |---|---|
-| The pin | `stage0Version` in `build.sbt` (now `0.170.0`) |
+| Stage 0 | the seed, `bootstrap/seed/onion-seed.jar`: an `onion.jar` checked in (since 2026-12-21; before, the release pinned by `stage0Version`) |
 | Stage 0 output | `target/.../stage0-classes`: on the compile classpath only, never in a jar or a test. One exception runs it: the stage 1 step, for a compiler part written in Onion (the scanner) |
 | Stage 1 output | unchanged: compiled by the new compiler, shipped in `onion.jar` |
 | Fixpoint check | `BootstrapFixpointSpec`: stage 2 must equal stage 1 byte for byte; it runs with the tests |
 | First class to use it | `Codec`: `Http` (Java) and the compiler (Scala) call it directly |
 | First compiler part | `OnionScanner`: the Scala lexer calls it for every token |
-| Late sources | `src/main/onion-late`: compiled by stage 1 only, after everything else (below) |
+| Late sources | `src/main/onion-late`: compiled by the seed against this build's Scala classes, with `classpathFirst` (below) |
 
 Rules that follow:
 
@@ -168,11 +168,15 @@ has to stand in while they are built.
 
 Order:
 
-1. **Pin.** Move `stage0Version` to the first release with `classpathFirst` and every
-   language feature the late sources use. The weekly release cut makes one; no release is
-   cut by hand for this.
-2. **Build the late sources with stage 0.** Compile Scala and Java first, then
-   `src/main/onion-late` with stage 0, `classpathFirst` on, against those classes. Stage 1
+1. **A seed instead of a release (done, 2026-12-21).** The owner asked not to wait for the
+   weekly release. So stage 0 is now a compiler checked into the repository,
+   `bootstrap/seed/onion-seed.jar`, as OCaml keeps `boot/ocamlc`. It is this build's own
+   `onion.jar` from a commit that has `classpathFirst` and lets a source class shadow the
+   compiler's own (no E0008). `sbt updateSeed` refreshes it; do so when a source in the
+   build needs a feature the seed lacks. Each refresh adds about 10 MB to the history, so
+   refresh rarely.
+2. **Build the late sources with stage 0 (done).** Scala and Java compile first, then the
+   seed compiles `src/main/onion-late` against those classes, `classpathFirst` on. Stage 1
    then always has the Onion parts. The fixpoint spec checks that stage 1 compiles the late
    sources to the same class files.
 3. **Delete the stand-ins, one package per PR.** For each part: the Scala body kept as

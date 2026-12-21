@@ -131,7 +131,7 @@ final class OnionHeaderPass conforms HeaderPass {
     val node = host.newClass(declaration.location(), declaration.modifiers(), host.fqcn(declaration.name()), null, null)
     node.setSourceFile(Paths::nameOf(unit.sourceFile()))
     val name = nameOf(node)
-    val existing: Object = host.table().lookup(name)
+    val existing: Object = host.table().clashingClass(name)
     if existing != null {
       // Two `instance`s of one (trait, type) in a package lower to one class name. Say so
       // (E0097, as across modules) only when both are lowered instances; a real class is
@@ -160,7 +160,7 @@ final class OnionHeaderPass conforms HeaderPass {
   static def registerType(host: HeaderPassHost, declaration: AST.Node, node: TypedAST.ClassDefinition, writtenModifiers: Int, imports: Imports[ImportItem]): void {
     node.setSourceFile(Paths::nameOf(host.unit().sourceFile()))
     val name = nameOf(node)
-    val existing: Object = host.table().lookup(name)
+    val existing: Object = host.table().clashingClass(name)
     if existing != null {
       host.report(host.DUPLICATE_CLASS(), declaration, items1(shownName(writtenModifiers, name)))
       return
@@ -197,7 +197,7 @@ final class OnionHeaderPass conforms HeaderPass {
     node.setResolutionComplete(true) // No inheritance to resolve
     host.setExtensionReceiver(node, host.writtenForm(declaration.receiverType().desc()))
     val name = nameOf(node)
-    val existing: Object = host.table().lookup(name)
+    val existing: Object = host.table().clashingClass(name)
     if existing != null {
       host.report(host.DUPLICATE_CLASS(), declaration, items1(name))
       return
@@ -212,7 +212,7 @@ final class OnionHeaderPass conforms HeaderPass {
       host.report(host.DUPLICATE_TYPE_ALIAS(), declaration, items1(fqcn))
       return
     }
-    val existing: Object = host.table().lookup(fqcn)
+    val existing: Object = host.table().clashingClass(fqcn)
     if existing != null {
       host.report(host.DUPLICATE_CLASS(), declaration, items1(fqcn))
       return
@@ -224,7 +224,7 @@ final class OnionHeaderPass conforms HeaderPass {
     val unit = host.unit()
     val topClass = host.topClass()
     // Two scripts with the same file name (d1/x.on, d2/x.on) would both become `xMain`.
-    val existing: Object = host.table().lookup(topClass)
+    val existing: Object = host.table().clashingClass(topClass)
     if existing != null {
       val owner: Object = host.containerOwner(topClass)
       if owner != null {

@@ -371,6 +371,15 @@ class ClassTable(classPath: String, parent: Option[ClassTable] = None) {
     if (own != null) own else classFiles.get(className)
   }
 
+  /**
+   * The class a new declaration of `className` would clash with (E0008): a class already
+   * declared in the sources, or one on the classpath. Under `classpathFirst`, only the
+   * former: a source class then shadows the compiler's own, as building a compiler part
+   * with a release that already has one needs (docs/design/self-hosting-bootstrap.md).
+   */
+  def clashingClass(className: String): TypedAST.ClassType =
+    if (ClassTable.classpathFirst) classes.getOrNull(className) else lookup(className)
+
   /** Option-returning version of lookup for safer null handling */
   def lookupOpt(className: String): Option[TypedAST.ClassType] = Option(lookup(className))
 

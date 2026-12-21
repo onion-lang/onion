@@ -169,7 +169,7 @@ final class TypingHeaderPass(private val typing: Typing, private val unitContext
   private def registerClass(declaration: AST.ClassDeclaration, moduleName: String, imports: Seq[ImportItem]): Unit = {
     val node = ClassDefinition.newClass(declaration.location, declaration.modifiers, typing.createFQCN(moduleName, declaration.name), null, null)
     node.setSourceFile(Paths.nameOf(unit.sourceFile))
-    if (typing.table_.lookup(node.name) != null) {
+    if (typing.table_.clashingClass(node.name) != null) {
       // Two `instance`s of one (trait, type) in a package lower to one class name. Say so (E0097,
       // as across modules) only when both are lowered instances; a real class is E0008 (#2777).
       declaration.loweredInstance match {
@@ -200,7 +200,7 @@ final class TypingHeaderPass(private val typing: Typing, private val unitContext
   private def registerInterface(declaration: AST.InterfaceDeclaration, moduleName: String, imports: Seq[ImportItem]): Unit = {
     val node = ClassDefinition.newInterface(declaration.location, declaration.modifiers, typing.createFQCN(moduleName, declaration.name), null)
     node.setSourceFile(Paths.nameOf(unit.sourceFile))
-    if (typing.table_.lookup(node.name) != null) {
+    if (typing.table_.clashingClass(node.name) != null) {
       typing.report(SemanticError.DUPLICATE_CLASS, declaration, shownName(declaration.modifiers, node.name))
     } else {
       typing.table_.classes.add(node)
@@ -214,7 +214,7 @@ final class TypingHeaderPass(private val typing: Typing, private val unitContext
     val modifiers = declaration.modifiers | Modifier.FINAL
     val node = ClassDefinition.newClass(declaration.location, modifiers, typing.createFQCN(moduleName, declaration.name), null, null)
     node.setSourceFile(Paths.nameOf(unit.sourceFile))
-    if (typing.table_.lookup(node.name) != null) {
+    if (typing.table_.clashingClass(node.name) != null) {
       typing.report(SemanticError.DUPLICATE_CLASS, declaration, shownName(declaration.modifiers, node.name))
     } else {
       typing.table_.classes.add(node)
@@ -228,7 +228,7 @@ final class TypingHeaderPass(private val typing: Typing, private val unitContext
     val modifiers = declaration.modifiers | Modifier.FINAL | Modifier.ENUM
     val node = ClassDefinition.newClass(declaration.location, modifiers, typing.createFQCN(moduleName, declaration.name), null, null)
     node.setSourceFile(Paths.nameOf(unit.sourceFile))
-    if (typing.table_.lookup(node.name) != null) {
+    if (typing.table_.clashingClass(node.name) != null) {
       typing.report(SemanticError.DUPLICATE_CLASS, declaration, shownName(declaration.modifiers, node.name))
     } else {
       typing.table_.classes.add(node)
@@ -249,7 +249,7 @@ final class TypingHeaderPass(private val typing: Typing, private val unitContext
     node.setResolutionComplete(true) // No inheritance to resolve
     node.extensionReceiverName = Some(writtenReceiver(declaration.receiverType.desc))
 
-    if (typing.table_.lookup(node.name) != null) {
+    if (typing.table_.clashingClass(node.name) != null) {
       typing.report(SemanticError.DUPLICATE_CLASS, declaration, node.name)
     } else {
       typing.table_.classes.add(node)
@@ -274,7 +274,7 @@ final class TypingHeaderPass(private val typing: Typing, private val unitContext
     }
 
     // Check conflict with class names
-    if (typing.table_.lookup(fqcn) != null) {
+    if (typing.table_.clashingClass(fqcn) != null) {
       typing.report(SemanticError.DUPLICATE_CLASS, declaration, fqcn)
       return
     }
@@ -317,7 +317,7 @@ final class TypingHeaderPass(private val typing: Typing, private val unitContext
 
   private def registerTopLevelContainer(imports: Seq[ImportItem]): Unit = {
     // Two scripts with the same file name (d1/x.on, d2/x.on) would both become `xMain`.
-    val existing = typing.table_.lookup(typing.topClass)
+    val existing = typing.table_.clashingClass(typing.topClass)
     if (existing != null) {
       typing.topLevelContainerOwners.get(typing.topClass) match {
         case Some(owner) =>

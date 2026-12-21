@@ -259,6 +259,7 @@ final class OnionBlockElements {
     if host.isLocalDef(node.modifiers()) {
       host.checkAndReportShadowing(node.name(), node.location(), context)
       val index = context.add(node.name(), lhsType, false)
+      context.markLocalDef(node.name())
       context.recordDeclaration(node.name(), node.location(), false)
       val declare = host.setLocal(node.location(), index, lhsType, host.defaultValue(lhsType))
       val v: TypedAST.Term? = host.typed(node.init(), context, lhsType)

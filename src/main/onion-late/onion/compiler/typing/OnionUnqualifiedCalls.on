@@ -60,6 +60,7 @@ final class OnionUnqualifiedCalls {
     return xs
   }
   static def noTypes(): TypedAST.Type[] = new TypedAST.Type[0]
+  static def noTerms(): TypedAST.Term[] = new TypedAST.Term[0]
 
   /** `this` of the current class: the enclosing instance inside a closure. */
   def receiver(target: TypedAST.ClassType, context: LocalContext): TypedAST.Term =
@@ -327,6 +328,10 @@ final class OnionUnqualifiedCalls {
     if node.name() == "old" && host.args(node).length == 1 && host.contractScope(context) != null {
       return typeOld(node, context)
     }
+    // A block `def f` hides every outer `f`, whatever the arguments (#3684).
+    if context.isLocalDef(node.name()) && !host.hasTypeArguments(node) {
+      return typeLocalDefCall(node, context, expected)
+    }
     if host.hasNamedArguments(node) {
       return typeWithNamedArguments(node, context, expected)
     }
@@ -454,6 +459,27 @@ final class OnionUnqualifiedCalls {
     val callable: Object[]? = host.resolveCallableValue(node, params, context, expected)
     if callable != null { return lookupResult(callable as Object[]) }
     return notFound(node, params, context)
+  }
+
+  /**
+   * A call to a block `def`: the local function and nothing else. Arguments it cannot take
+   * are an error, never a silent call to an outer function of the same name (#3684).
+   */
+  def typeLocalDefCall(node: AST.UnqualifiedMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    if host.hasNamedArguments(node) {
+      context.recordUsage(node.name())
+      return notFound(node, noTerms(), context)
+    }
+    val indices: Object? = host.untypedClosureIndices(node)
+    if indices != null {
+      val withClosures: Object[]? = localCallableWithClosures(node, context, expected, indices as Object)
+      if withClosures != null { return lookupResult(withClosures as Object[]) }
+    }
+    val params0: TypedAST.Term[]? = host.typedTerms(node, context)
+    if params0 == null { return none() }
+    val local: Object[]? = localCallable(node, params0 as TypedAST.Term[], context, expected)
+    if local != null { return lookupResult(local as Object[]) }
+    return notFound(node, params0 as TypedAST.Term[], context)
   }
 
   /** Named arguments, among the current class's methods; an inaccessible overload never wins (#3160). */

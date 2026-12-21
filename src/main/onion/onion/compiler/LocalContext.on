@@ -206,6 +206,19 @@ public:
     return b as ClosureLocalBinding
   }
 
+  /** Marks the innermost binding of `name` as a block `def` (#3684). */
+  def markLocalDef(name: String): void {
+    val b: LocalBinding? = frame.lookupBinding(name)
+    if b != null { (b as LocalBinding).markLocalDef() }
+  }
+
+  /** Whether `name` names a block `def` in scope here: it then hides outer functions (#3684). */
+  def isLocalDef(name: String): Boolean {
+    if lookup(name) == null { return false }
+    val b: LocalBinding? = frame.lookupBinding(name)
+    return b != null && (b as LocalBinding).isLocalDef()
+  }
+
   def lookupOnlyCurrentScope(name: String): ClosureLocalBinding = frame.lookupOnlyCurrentScope(name) as ClosureLocalBinding
 
   def shadows(name: String): Boolean = frame.shadows(name)

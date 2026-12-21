@@ -18,8 +18,28 @@ import scala.util.boundary.break
  * and `Some(Some(term))` when it typed.
  */
 private[compiler] final class RecordCopySupport(calls: MethodCallTyping) {
+  private val inOnion: RecordCopyOps = CallSupports.recordCopy(new CallHost(calls.typing, calls, null, null))
 
   def tryRecordCopy(
+    node: AST.Node,
+    name: String,
+    args: List[AST.Expression],
+    typeArgs: List[AST.TypeNode],
+    context: LocalContext,
+    target: Term,
+    targetType: ObjectType
+  )(buildCallOn: (Term, Method, Array[Term]) => Term): Option[Option[Term]] =
+    if (inOnion != null && !StandIns.forced) {
+      val builder = new CopyCallBuilder {
+        def build(receiver: Term, method: Method, params: Array[Term]): Term = buildCallOn(receiver, method, params)
+      }
+      inOnion.tryRecordCopy(node, name, scala.jdk.javaapi.CollectionConverters.asJava(args), typeArgs, context, target, targetType, builder) match {
+        case null => None
+        case outcome => Some(Option(outcome.term))
+      }
+    } else standInTryRecordCopy(node, name, args, typeArgs, context, target, targetType)(buildCallOn)
+
+  private def standInTryRecordCopy(
     node: AST.Node,
     name: String,
     args: List[AST.Expression],

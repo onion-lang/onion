@@ -1,0 +1,69 @@
+import { regression.ShellSuite }
+
+/**
+ * A type error inside a lambda must be reported when the lambda goes to an unqualified call
+ * that is itself the argument of another unqualified call (`p(call { ... })`). The outer call
+ * typed that argument with errors muted and kept the result, so the program compiled and then
+ * failed with a VerifyError, or ran code that was never type-checked (#3174).
+ */
+class NestedUnqualifiedLambdaErrorSpec extends ShellSuite {
+  def errorCodes(src: String): List[String] = errorCodes(src, "test.on", 10)
+  val defs: String = """def call(f: (Int) -> String): String = f(1)
+def p(s: String): void = println(s)
+"""
+
+public:
+  def this {
+    // a type error in a lambda nested in an unqualified call argument (#3174)
+    test("is E0000 for p(call { ... })") {
+      assertEquals(errorCodes(defs + """p(call { x -> val n: Int = "s"; "got " + (n + 1) })
+"""), ["E0000"])
+    }
+
+    test("is E0000 when the lambda's value does not use the bad local") {
+      assertEquals(errorCodes(defs + """p(call { x -> val n: Int = "s"; "y" })
+"""), ["E0000"])
+    }
+
+    test("is E0000 for a bare println(call { ... })") {
+      assertEquals(errorCodes(defs + """println(call { x -> val n: Int = "s"; "y" })
+"""), ["E0000"])
+    }
+
+    test("is E0000 for an arrow lambda, call((x) -> { ... })") {
+      assertEquals(errorCodes(defs + """p(call((x) -> { val n: Int = "s"; "y" }))
+"""), ["E0000"])
+    }
+
+    test("is E0000 inside a class's static main") {
+      val src = """class C {
+public:
+  static def call(f: (Int) -> String): String = f(1)
+  static def p(s: String): void = println(s)
+  static def main(args: String[]): void {
+    p(call { x -> val n: Int = "s"; "y" })
+  }
+}
+"""
+      assertEquals(errorCodes(src), ["E0000"])
+    }
+
+    test("still reports the error once where it was already reported, val s = call { ... }") {
+      assertEquals(errorCodes(defs + """val s = call { x -> val n: Int = "s"; "y" }
+"""), ["E0000"])
+    }
+
+    test("leaves a correct nested call running") {
+      val src = """class C {
+public:
+  static def call(f: (Int) -> String): String = f(1)
+  static def id(s: String): String = s
+  static def main(args: String[]): String = id(call { x -> "got " + (x + 1) })
+}
+"""
+      assertSuccess("got 2", runScript(src, "NestedUnqualifiedLambda.on"))
+    }
+  }
+}
+
+new NestedUnqualifiedLambdaErrorSpec().run()

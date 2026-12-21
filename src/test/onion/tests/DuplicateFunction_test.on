@@ -1,0 +1,47 @@
+import { regression.ShellSuite }
+
+/**
+ * Two top-level `def` functions with the same name and parameter types must report
+ * E0012 (duplicated function definition), not the unrelated E0011 (duplicated global
+ * variable) message. `SemanticErrorReporter` mapped `SemanticError.DUPLICATE_FUNCTION`
+ * to the `duplicatedGlobalVariable` message key instead of the dedicated
+ * `duplicatedFunction` key, which also drops the parameter types since
+ * `duplicatedGlobalVariable` only takes one placeholder.
+ */
+class DuplicateFunctionSpec extends ShellSuite {
+  def errors(src: String): List[onion.compiler.CompileError] = errors(src, "test.on", 10)
+
+public:
+  def this {
+    // duplicate top-level function definitions
+    test("reports E0012 with the function's name and parameter types") {
+      val results = errors("""
+def foo(x: Int): Int { return x }
+def foo(x: Int): Int { return x + 1 }
+class Test {
+public:
+  static def main(args: String[]): String { return "ok" }
+}
+""")
+      val codes = diagnosticCodes(results)
+      assert(codes.contains("E0012"))
+      val message = firstMessage(results, "E0012")
+      assert(message.contains("foo"))
+      assert(message.contains("Int"))
+    }
+
+    test("still allows two functions with the same name but different parameter types") {
+      val results = errors("""
+def bar(x: Int): Int { return x }
+def bar(x: String): String { return x }
+class Test {
+public:
+  static def main(args: String[]): String { return "ok" }
+}
+""")
+      assert(!hasCode(results, "E0012"))
+    }
+  }
+}
+
+new DuplicateFunctionSpec().run()

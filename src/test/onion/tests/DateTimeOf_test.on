@@ -1,0 +1,51 @@
+import { regression.ShellSuite }
+
+/**
+ * DateTime::of rejects an impossible date with an IllegalArgumentException that
+ * names the function, not a raw java.time.DateTimeException (#3567).
+ */
+class DateTimeOfSpec extends ShellSuite {
+  def message(call: String): onion.tools.ShellOutcome =
+    runScript("""def main(args: String[]): String {
+  try { $call; return "no-throw" }
+  catch e: IllegalArgumentException { return e.getMessage() }
+}""".replace("$call", call), "None")
+
+public:
+  def this {
+    // DateTime::of (#3567)
+    test("names the month length for a day past the month's end") {
+      assertSuccess("DateTime::of: 2026-02-30 is not a date (February 2026 has 28 days)", message("DateTime::of(2026, 2, 30)"))
+    }
+
+    test("knows a leap February") {
+      assertSuccess("DateTime::of: 2028-02-30 is not a date (February 2028 has 29 days)", message("DateTime::of(2028, 2, 30)"))
+    }
+
+    test("reports an out-of-range month") {
+      assertSuccess("DateTime::of: month 13 is out of range (1-12)", message("DateTime::of(2026, 13, 1)"))
+    }
+
+    test("reports an out-of-range time field in the 6-argument form") {
+      assertSuccess("DateTime::of: hour 24 is out of range (0-23)", message("DateTime::of(2026, 1, 1, 24, 0, 0)"))
+    }
+
+    test("reports a day below 1 as out of range, not as a double-dash date (#3586)") {
+      assertSuccess("DateTime::of: day -1 is out of range (1-31)", message("DateTime::of(2026, 1, -1)"))
+      assertSuccess("DateTime::of: day 0 is out of range (1-31)", message("DateTime::of(2026, 1, 0)"))
+    }
+
+    test("reports a day above 31 as out of range (#3586)") {
+      assertSuccess("DateTime::of: day 32 is out of range (1-31)", message("DateTime::of(2026, 1, 32)"))
+    }
+
+    test("still accepts a valid date") {
+      val r = runScript("""def main(args: String[]): String {
+  return DateTime::format(DateTime::of(2028, 2, 29, 23, 59, 59))
+}""", "None")
+      assertSuccess("2028-02-29T23:59:59", r)
+    }
+  }
+}
+
+new DateTimeOfSpec().run()

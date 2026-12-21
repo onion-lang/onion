@@ -1,0 +1,42 @@
+import { regression.ShellSuite }
+
+/**
+ * A record body method named and parameterised like an overridable `Object` method but with an
+ * incompatible return (`def toString(): Int`) compiled and dropped the generated method, or
+ * answered it two ways (#2713). A class gets E0104 for it; so does a record.
+ */
+class RecordObjectReturnMismatchSpec extends ShellSuite {
+  def codes(src: String): List[String?] = allCodes(src, "test.on", 10)
+  def body(methods: String): String = """record R(name: String) {
+public:
+#{methods}
+}
+IO::println(new R("a"))
+"""
+
+public:
+  def this {
+    // a record body method over a non-final Object method
+    test("rejects toString(): Int and hashCode(): Long with E0104") {
+      assertEquals(codes(body("  def toString(): Int = 5")), ["E0104"])
+      assertEquals(codes(body("  def hashCode(): Long = 5L")), ["E0104"])
+    }
+
+    test("rejects equals(Object): Int with E0104") {
+      assertEquals(codes(body("  def equals(o: Object): Int = 1")), ["E0104"])
+    }
+
+    test("rejects a reference return toString cannot override, String? included, with E0000 (as a class)") {
+      assertEquals(codes(body("  def toString(): String? = if name == \"\" { null } else { name }")), ["E0000"])
+      assertEquals(codes(body("  def toString(): Object = name")), ["E0000"])
+    }
+
+    test("still accepts a matching toString and a different-parameter overload") {
+      assert(codes(body("  def toString(): String = \"r\"")).isEmpty())
+      assert(codes(body("  def equals(o: Object, n: Int): Int = 1")).isEmpty())
+      assert(codes(body("  def toString(n: Int): Int = n")).isEmpty())
+    }
+  }
+}
+
+new RecordObjectReturnMismatchSpec().run()

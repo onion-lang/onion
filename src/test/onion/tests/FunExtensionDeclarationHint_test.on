@@ -1,0 +1,55 @@
+import { regression.ShellSuite }
+
+/**
+ * A Kotlin-style extension-function declaration, `fun String.twice(): String { ... }`,
+ * is a more specific mistake than the bare `fun name(...)` case ([[FunDeclarationHintSpec]]):
+ * the receiver-dot syntax means the generic `fun`/`func`/`fn` hint's `<kw> name(` pattern
+ * never matches (the identifier right after the keyword is the receiver type, followed by
+ * `.`, not `(`), so without its own case this falls through to a generic parse error
+ * instead of naming Onion's `extension` block.
+ */
+class FunExtensionDeclarationHintSpec extends ShellSuite {
+  def messages(src: String): String = messages(src, "test.on", 10, """
+""")
+
+public:
+  def this {
+    // fun Type.method(...) extension declaration
+    test("hints at an extension block for a top-level Kotlin-style receiver method") {
+      val msgs = messages("""fun String.twice(): String { return this + this }
+""")
+      assert(msgs.contains("extension"), msgs.toString())
+      assert(msgs.contains("String"), msgs.toString())
+      assert(msgs.contains("twice"), msgs.toString())
+    }
+
+    test("hints at an extension block for a func-spelled receiver method") {
+      val msgs = messages("""func Int.doubled(): Int { return this * 2 }
+""")
+      assert(msgs.contains("extension"), msgs.toString())
+      assert(msgs.contains("doubled"), msgs.toString())
+    }
+
+    test("hints at an extension block for a function-spelled receiver method") {
+      val msgs = messages("""function Int.doubled(): Int { return this * 2 }
+""")
+      assert(msgs.contains("extension"), msgs.toString())
+      assert(msgs.contains("doubled"), msgs.toString())
+    }
+
+    test("still hints at def (not extension) for a receiver-less fun declaration") {
+      val msgs = messages("""fun greet(): void { IO::println("hi") }
+""")
+      assert(msgs.contains("def"), msgs.toString())
+      assert(!msgs.contains("extension"), msgs.toString())
+    }
+
+    test("does not fire for a call to a method literally named fun") {
+      val msgs = messages("""val x = fun(1, 2)
+""")
+      assert(!msgs.contains("extension"), msgs.toString())
+    }
+  }
+}
+
+new FunExtensionDeclarationHintSpec().run()

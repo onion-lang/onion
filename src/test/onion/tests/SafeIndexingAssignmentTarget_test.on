@@ -1,0 +1,41 @@
+import { regression.ShellSuite }
+
+/**
+ * `obj?[index] = value` (or `+=`) is rejected as a non-lvalue -- safe
+ * indexing short-circuits to null at runtime, which has no sensible meaning
+ * as an assignment target. Like the analogous `obj?.field = value` case
+ * (`SafeNavigationAssignmentTargetSpec`), this previously fell into the
+ * generic "an lvalue is required" (E0028) diagnostic with no indication that
+ * the read form (`obj?[index]`) is fine and only the write form is rejected.
+ * Now the safe-indexing case gets its own hint pointing at a null check or
+ * dropping the `?`.
+ */
+class SafeIndexingAssignmentTargetSpec extends ShellSuite {
+  def errors(src: String): List[onion.compiler.CompileError] = errors(src, "test.on", 10)
+
+public:
+  def this {
+    // Assigning through safe indexing (obj?[index] = value)
+    test("reports E0028 with a safe-indexing-specific hint for a plain assignment") {
+      val result = errors("\ndef main: void {\n  val arr: Int[]? = new Int[3]\n  arr?[0] = 5\n}\n        ")
+      assert(anyDiagnostic(result, (error: onion.compiler.CompileError) -> error.errorCodeOrNull() == "E0028" && error.message().contains("?[")))
+    }
+
+    test("reports E0028 with the same hint for a compound assignment") {
+      val result = errors("\ndef main: void {\n  val arr: Int[]? = new Int[3]\n  arr?[0] += 5\n}\n        ")
+      assert(anyDiagnostic(result, (error: onion.compiler.CompileError) -> error.errorCodeOrNull() == "E0028" && error.message().contains("?[")))
+    }
+
+    test("still reports plain E0028 (no safe-nav hint) for an unrelated non-lvalue") {
+      val result = errors("\ndef main: void {\n  null = 5\n}\n        ")
+      assert(anyDiagnostic(result, (error: onion.compiler.CompileError) -> error.errorCodeOrNull() == "E0028" && !error.message().contains("?[") && !error.message().contains("?.")))
+    }
+
+    test("leaves the read form (obj?[index]) unaffected") {
+      val result = runScript("\nclass Main {\npublic:\n  static def main(args: String[]): Int {\n    val items: Int[] = new Int[3]\n    items[0] = 42\n    val arr: Int[]? = items\n    return arr?[0] ?: -1\n  }\n}\n        ", "None")
+      assertSuccess(42, result)
+    }
+  }
+}
+
+new SafeIndexingAssignmentTargetSpec().run()

@@ -1,0 +1,70 @@
+import { regression.ShellSuite }
+
+/**
+ * Dereferencing a nullable value's field directly (`x.length` where `x: String?`)
+ * reports a clean null-safety error (E0070) that points at `?.`/`?:`/`!!`/a null
+ * check — matching the method-call path — instead of the misleading
+ * "Object expected" (E0000) the generic fallback used to produce.
+ */
+class NullableMemberAccessSpec extends ShellSuite {
+  def errorCodes(src: String): List[String] = errorCodes(src, "test.on", 10)
+
+public:
+  def this {
+    test("rejects direct field access on a nullable value") {
+      val result = runScript("\n static def main(args: String[]): Int {\n   val x: String? = \"abc\"\n   return x.length\n }\n      ", "None")
+      assertFailure(-1, result)
+    }
+
+    test("reports E0070, not the generic E0000 fallback, for direct field access on a nullable value") {
+      val codes = errorCodes("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val x: String? = "abc"
+    return x.length
+  }
+}
+""")
+      assert(codes.contains("E0070"), codes.toString())
+      assert(!codes.contains("E0000"), codes.toString())
+    }
+
+    test("accepts safe field access on a nullable value") {
+      val result = runScript("\n static def main(args: String[]): Int {\n   val x: String? = \"abc\"\n   return x?.length ?: 0\n }\n      ", "None")
+      assertSuccess(3, result)
+    }
+
+    test("rejects direct method call on a nullable class-typed value") {
+      val result = runScript("\nclass Box {\n  val value: Int\npublic:\n  def this(v: Int) { value = v }\n  def get: Int = value\n}\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    val b: Box? = new Box(1)\n    return b.get()\n  }\n}\n      ", "None")
+      assertFailure(-1, result)
+    }
+
+    test("reports E0070, not the generic E0041 fallback, for a direct method call on a nullable value") {
+      val codes = errorCodes("""
+class Box {
+  val value: Int
+public:
+  def this(v: Int) { value = v }
+  def get: Int = value
+}
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val b: Box? = new Box(1)
+    return b.get()
+  }
+}
+""")
+      assert(codes.contains("E0070"), codes.toString())
+      assert(!codes.contains("E0041"), codes.toString())
+    }
+
+    test("accepts safe method call on a nullable value") {
+      val result = runScript("\nclass Box {\n  val value: Int\npublic:\n  def this(v: Int) { value = v }\n  def get: Int = value\n}\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    val b: Box? = new Box(1)\n    return b?.get() ?: 0\n  }\n}\n      ", "None")
+      assertSuccess(1, result)
+    }
+  }
+}
+
+new NullableMemberAccessSpec().run()

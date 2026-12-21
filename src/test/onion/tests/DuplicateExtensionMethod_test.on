@@ -1,0 +1,70 @@
+import { regression.ShellSuite }
+
+/**
+ * Two methods with the same name and parameter types declared in the same
+ * `extension` block went completely unchecked: the container class (e.g.
+ * `Extension$Double`) compiled with two same-signature static methods, which
+ * only failed later as a JVM `ClassFormatError` ("Duplicate method name ...")
+ * once something loaded the class — surfaced as an internal compiler error
+ * (I0000) instead of a normal diagnostic. Caught by the mutation fuzzer
+ * duplicating a method line in `run/TaskPlanner.on`'s `extension Double`
+ * block; the duplicated method (`pct`) was never called, so the ambiguous-call
+ * check (E0006) that catches a *used* duplicate never ran either.
+ */
+class DuplicateExtensionMethodSpec extends ShellSuite {
+  def errors(src: String): List[onion.compiler.CompileError] = errors(src, "test.on", 10)
+
+public:
+  def this {
+    // duplicate methods within the same extension block
+    test("reports E0084 even when the duplicated method is never called") {
+      val results = errors("""
+extension Double {
+  def pct(): String = "" + this
+  def pct(): String = "" + this
+}
+class Test {
+public:
+  static def main(args: String[]): String { return "ok" }
+}
+""")
+      val codes = diagnosticCodes(results)
+      assert(codes.contains("E0084"))
+      val message = firstMessage(results, "E0084")
+      assert(message.contains("pct"))
+      assert(message.contains("Double"))
+    }
+
+    test("still allows two extension methods with the same name but different parameter types") {
+      val results = errors("""
+extension Double {
+  def fmt(): String = "" + this
+  def fmt(prefix: String): String = prefix + this
+}
+class Test {
+public:
+  static def main(args: String[]): String { return "ok" }
+}
+""")
+      assert(!hasCode(results, "E0084"))
+    }
+
+    test("still allows extension methods with the same name on different receiver types") {
+      val results = errors("""
+extension Double {
+  def label(): String = "" + this
+}
+extension Int {
+  def label(): String = "" + this
+}
+class Test {
+public:
+  static def main(args: String[]): String { return "ok" }
+}
+""")
+      assert(!hasCode(results, "E0084"))
+    }
+  }
+}
+
+new DuplicateExtensionMethodSpec().run()

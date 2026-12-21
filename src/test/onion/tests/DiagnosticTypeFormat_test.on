@@ -1,0 +1,25 @@
+import { regression.ShellSuite }
+
+/**
+ * Diagnostics render types in Onion source form (List[String], Map[String, Int])
+ * rather than the JVM form (java.util.List[java.lang.String]), consistent with
+ * the REPL.
+ */
+class DiagnosticTypeFormatSpec extends ShellSuite {
+  def messages(src: String): List[String] = errorMessages(src, "test.on", 10)
+
+public:
+  def this {
+    // diagnostic type formatting
+    test("renders generic types in source form, not JVM FQCN/boxed") {
+      val msgs = String::join("\n", messages("""def size(xs: List[String]): Int = xs.size()
+IO::println(size([1]))
+"""))
+      assert(msgs.contains("List[Int]") && msgs.contains("List[String]"))
+      assert(!msgs.contains("java.util.List"))
+      assert(!msgs.contains("java.lang.Integer"))
+    }
+  }
+}
+
+new DiagnosticTypeFormatSpec().run()

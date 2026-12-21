@@ -1,0 +1,91 @@
+import { regression.ShellSuite }
+
+/**
+ * Regression test for #2334: inside a @TailRecursive mutual-recursion group, a
+ * parameter read the optimizer did not rewrite (a lambda's capture, a `try`/`finally`,
+ * a static-field assignment) saw the first call's value on every round.
+ */
+class MutualRecursionStaleParamSpec extends ShellSuite {
+public:
+  def this {
+    // @TailRecursive mutual recursion reads the current parameters
+    test("gives each lambda its own round's parameter") {
+      val script = """
+class M {
+  static var fs: java.util.List[() -> Int] = new java.util.ArrayList[() -> Int]()
+private:
+  static @TailRecursive def ev(n: Int): Int {
+    if n == 0 { return 0 }
+    fs.add(() -> n)
+    return od(n - 1)
+  }
+  static @TailRecursive def od(n: Int): Int {
+    if n == 0 { return 0 }
+    fs.add(() -> n)
+    return ev(n - 1)
+  }
+public:
+  static def main(args: String[]): String {
+    ev(4)
+    var s = ""
+    foreach f in fs { s = s + f() + " " }
+    return s
+  }
+}
+"""
+      assertSuccess("4 3 2 1 ", runScript(script, "MutualStaleLambda.on"))
+    }
+
+    test("reads the current parameter inside try/finally and a static-field assignment") {
+      val script = """
+class M {
+  static var log: String = ""
+  static var last: Int = 0
+private:
+  static @TailRecursive def a(n: Int): Int {
+    if n == 0 { return 0 }
+    try { log = log + n } finally { log = log + "b" }
+    last = n
+    return b(n - 1)
+  }
+  static @TailRecursive def b(n: Int): Int {
+    if n == 0 { return 0 }
+    try { log = log + n } finally { log = log + "b" }
+    last = n
+    return a(n - 1)
+  }
+public:
+  static def main(args: String[]): String {
+    a(4)
+    return log + " " + last
+  }
+}
+"""
+      assertSuccess("4b3b2b1b 1", runScript(script, "MutualStaleTry.on"))
+    }
+
+    test("still runs as a loop: depth 100000 with a try in the body completes") {
+      val script = """
+class M {
+  static var count: Int = 0
+private:
+  static @TailRecursive def a(n: Int, acc: Long): Long {
+    if n == 0 { return acc }
+    try { count = count + 1 } finally { }
+    return b(n - 1, acc + n)
+  }
+  static @TailRecursive def b(n: Int, acc: Long): Long {
+    if n == 0 { return acc }
+    try { count = count + 1 } finally { }
+    return a(n - 1, acc + n)
+  }
+public:
+  static def main(args: String[]): String = "" + a(100000, 0L) + " " + count
+}
+"""
+      assertSuccess("5000050000 100000", runScript(script, "MutualStaleDeep.on"))
+    }
+  }
+}
+
+new MutualRecursionStaleParamSpec().run()

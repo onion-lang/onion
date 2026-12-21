@@ -1,0 +1,77 @@
+import { regression.ShellSuite }
+
+/**
+ * Two constructors whose parameters erase to the same JVM types (`this(x: T)` beside
+ * `this(x: Object)` in a class `O[T]`) compiled clean, then the class failed to load
+ * with `ClassFormatError: Duplicate method name "<init>"` (#2498). They are E0035, as two
+ * methods with the same erasure are.
+ */
+class ConstructorErasureCollisionSpec extends ShellSuite {
+  def errorCodes(src: String): List[String?] = allCodes(src, "test.on", 10)
+
+public:
+  def this {
+    // constructors with the same erasure
+    test("are E0035 for this(x: T) beside this(x: Object)") {
+      val codes = errorCodes("""class O[T] {
+public:
+  def this(x: T) { }
+  def this(x: Object) { }
+}
+val o = new O[String]("a")
+""")
+      assertEquals(codes, ["E0035"])
+    }
+
+    test("are E0035 for a bounded type parameter beside its bound") {
+      val codes = errorCodes("""class B[T extends CharSequence] {
+public:
+  def this(x: T, n: Int) { }
+  def this(x: CharSequence, n: Int) { }
+}
+""")
+      assertEquals(codes, ["E0035"])
+    }
+
+    test("are one error for List[String] beside List[Int]") {
+      val codes = errorCodes("""class L {
+public:
+  def this(xs: List[String]) { }
+  def this(xs: List[Int]) { }
+}
+""")
+      assert(codes.size == 1)
+    }
+
+    test("stay a plain duplicate (one error) when the declared types are identical") {
+      val codes = errorCodes("""class D {
+public:
+  def this(x: Int) { }
+  def this(x: Int) { }
+}
+""")
+      assert(codes.size == 1)
+      assert(!codes.contains("E0035"))
+    }
+
+    // constructors with different erasures
+    test("still compile and run") {
+      val result = runScript("""class O[T] {
+public:
+  var tag: String = ""
+  def this(x: T, n: Int) { tag = "t" }
+  def this(x: Object) { tag = "o" }
+}
+class Main {
+public:
+  static def main(args: String[]): String {
+    return new O[String]("a", 1).tag + new O[String]("b").tag
+  }
+}
+""", "None")
+      assertSuccess("to", result)
+    }
+  }
+}
+
+new ConstructorErasureCollisionSpec().run()

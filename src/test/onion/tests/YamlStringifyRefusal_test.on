@@ -1,0 +1,58 @@
+import { regression.ShellSuite }
+
+/** #2806: `Yaml::stringify` refuses what `Yaml::parse` could not read back (or reads as a String). */
+class YamlStringifyRefusalSpec extends ShellSuite {
+  def refusal(expr: String): onion.tools.ShellOutcome =
+    runScript("""
+import { onion.Yaml::*; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    try {
+      Yaml::stringify($expr)
+      return "no error"
+    } catch e: IllegalArgumentException {
+      return "refused"
+    }
+  }
+}
+""".replace("$expr", expr), "None")
+
+public:
+  def this {
+    // Yaml::stringify refusals
+    test("refuses a scalar element of a List") {
+      assertSuccess("refused", refusal("[\"apple\", \"banana\"]"))
+    }
+
+    test("refuses an empty Map element of a List") {
+      assertSuccess("refused", refusal("[[\"x\": 1L], [:]]"))
+    }
+
+    test("refuses NaN and an infinity") {
+      assertSuccess("refused", refusal("[\"b\": Double::NaN]"))
+      assertSuccess("refused", refusal("[\"b\": Double::POSITIVE_INFINITY]"))
+    }
+
+    test("suggests a fix that round-trips: wrap each element in a Map") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    var hint = ""
+    try { Yaml::stringify(["apple"]) } catch e: IllegalArgumentException { hint = e.getMessage() }
+    val back = Yaml::parse(Yaml::stringify([["v": "apple"], ["v": "banana"]]))
+    return hint.contains("Map") + " " + hint.contains("Json") + " " + back
+  }
+}
+""", "None")
+      assertSuccess("true true [{v=apple}, {v=banana}]", result)
+    }
+
+    test("still writes a List of non-empty Maps and finite numbers") {
+      assertSuccess("no error", refusal("[[\"x\": 1.5]]"))
+    }
+  }
+}
+
+new YamlStringifyRefusalSpec().run()

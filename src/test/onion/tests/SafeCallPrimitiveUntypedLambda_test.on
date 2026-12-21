@@ -1,0 +1,42 @@
+import { regression.ShellSuite }
+
+/** `n?.m { x -> .. }` on a nullable primitive receiver infers the lambda's parameter, as on an object (#3150). */
+class SafeCallPrimitiveUntypedLambdaSpec extends ShellSuite {
+  def run(body: String): onion.tools.ShellOutcome =
+    runScript("""
+extension Int { def ap(f: (Int) -> Int): Int = f(this) }
+class Main {
+public:
+  static def main(args: String[]): String {
+$body
+  }
+}
+""".replace("$body", body), "None")
+
+public:
+  def this {
+    // A safe call on an Int? receiver with an untyped lambda (#3150)
+    test("infers the lambda's parameter") {
+      assertSuccess("4", run("""    val n: Int? = 3
+    return "" + n?.ap { x -> x + 1 }"""))
+    }
+
+    test("is null for a null receiver, without running the lambda") {
+      assertSuccess("null", run("""    val n: Int? = null
+    return "" + n?.ap { x -> x + 1 }"""))
+    }
+
+    test("works with ?: as the fallback") {
+      assertSuccess("-1", run("""    val n: Int? = null
+    val r: Int = n?.ap { x -> x + 1 } ?: -1
+    return "" + r"""))
+    }
+
+    test("still accepts an explicitly typed lambda") {
+      assertSuccess("4", run("""    val n: Int? = 3
+    return "" + n?.ap((x: Int) -> x + 1)"""))
+    }
+  }
+}
+
+new SafeCallPrimitiveUntypedLambdaSpec().run()

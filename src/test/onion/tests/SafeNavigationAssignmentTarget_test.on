@@ -1,0 +1,40 @@
+import { regression.ShellSuite }
+
+/**
+ * `obj?.field = value` (or `+=`) is rejected as a non-lvalue -- safe navigation
+ * short-circuits to null at runtime, which has no sensible meaning as an
+ * assignment target. Previously this fell into the same generic "an lvalue is
+ * required" (E0028) diagnostic as any other non-assignable expression (e.g.
+ * `null = expr`), giving no hint that the read form (`obj?.field`) is fine and
+ * only the write form is rejected. Now the safe-navigation case gets an extra
+ * hint pointing at a null check or dropping the `?.`.
+ */
+class SafeNavigationAssignmentTargetSpec extends ShellSuite {
+  def errors(src: String): List[onion.compiler.CompileError] = errors(src, "test.on", 10)
+
+public:
+  def this {
+    // Assigning through safe navigation (obj?.field = value)
+    test("reports E0028 with a safe-navigation-specific hint for a plain assignment") {
+      val result = errors("\nclass Box {\npublic:\n  var count: Int\n  def this { this.count = 0 }\n}\ndef main: void {\n  val b: Box? = new Box()\n  b?.count = 5\n}\n        ")
+      assert(anyDiagnostic(result, (error: onion.compiler.CompileError) -> error.errorCodeOrNull() == "E0028" && error.message().contains("?.")))
+    }
+
+    test("reports E0028 with the same hint for a compound assignment") {
+      val result = errors("\nclass Box {\npublic:\n  var count: Int\n  def this { this.count = 0 }\n}\ndef main: void {\n  val b: Box? = new Box()\n  b?.count += 5\n}\n        ")
+      assert(anyDiagnostic(result, (error: onion.compiler.CompileError) -> error.errorCodeOrNull() == "E0028" && error.message().contains("?.")))
+    }
+
+    test("still reports plain E0028 (no safe-nav hint) for an unrelated non-lvalue") {
+      val result = errors("\ndef main: void {\n  null = 5\n}\n        ")
+      assert(anyDiagnostic(result, (error: onion.compiler.CompileError) -> error.errorCodeOrNull() == "E0028" && !error.message().contains("?.")))
+    }
+
+    test("leaves the read form (obj?.field) unaffected") {
+      val result = runScript("\nclass Box {\npublic:\n  var count: Int\n  def this { this.count = 42 }\n}\nclass Main {\npublic:\n  static def main(args: String[]): Int {\n    val b: Box? = new Box()\n    return b?.count ?: -1\n  }\n}\n        ", "None")
+      assertSuccess(42, result)
+    }
+  }
+}
+
+new SafeNavigationAssignmentTargetSpec().run()

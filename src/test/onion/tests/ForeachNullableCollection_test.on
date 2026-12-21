@@ -1,0 +1,50 @@
+import { regression.ShellSuite }
+
+/**
+ * `foreach x: T in expr` where `expr` has a nullable type (e.g. `List[Int]?`)
+ * crashed the compiler with an uncaught `ClassCastException` (`NullableType`
+ * cannot be cast to `ObjectType`) instead of reporting a diagnostic, violating
+ * the project's no-crash quality bar. `BlockElementLowering.translate` for
+ * `AST.ForeachExpression` only special-cased `isBasicType`/`isNullType`
+ * collections before falling into the generic array/map/iterator dispatch,
+ * where the iterator branch does `collection.`type`.asInstanceOf[ObjectType]`
+ * -- but `NullableType` is not an `ObjectType`, so a nullable, non-array,
+ * non-map collection (the common case: `List[Int]?`) crashed that cast.
+ * Fixed by special-casing `NullableType` up front and reporting the same
+ * null-safety error (E0070) that the equivalent indexing/member-access forms
+ * already report, mirroring `ConstructionTyping.typeIndexing`.
+ */
+class ForeachNullableCollectionSpec extends ShellSuite {
+  def errorCodes(src: String): List[String] = errorCodes(src, "test.on", 10)
+
+public:
+  def this {
+    test("rejects a bare foreach over a nullable collection instead of crashing") {
+      val result = runScript("\nimport { java.util.List; java.util.ArrayList; }\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    val b: List[Int]? = new ArrayList[Int]()\n    foreach x: Int in b {\n    }\n    return 0\n  }\n}\n      ", "None")
+      assertFailure(-1, result)
+    }
+
+    test("reports E0070, not a crash, for a bare foreach over a nullable collection") {
+      val codes = errorCodes("""
+import { java.util.List; java.util.ArrayList; }
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val b: List[Int]? = new ArrayList[Int]()
+    foreach x: Int in b {
+    }
+    return 0
+  }
+}
+""")
+      assert(codes.contains("E0070"), codes.toString())
+    }
+
+    test("accepts foreach over a nullable collection narrowed by a null check") {
+      val result = runScript("\nimport { java.util.List; java.util.ArrayList; }\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    val b: List[Int]? = new ArrayList[Int]()\n    var total: Int = 0\n    if b != null {\n      b.add(1)\n      b.add(2)\n      foreach x: Int in b {\n        total = total + x\n      }\n    }\n    return total\n  }\n}\n      ", "None")
+      assertSuccess(3, result)
+    }
+  }
+}
+
+new ForeachNullableCollectionSpec().run()

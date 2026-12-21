@@ -1,0 +1,42 @@
+import {
+  java.nio.file.Files
+  java.util.ArrayList
+  java.util.regex.Pattern
+  regression.CorpusSuite
+}
+
+class DocExamplesCompileSpec extends CorpusSuite {
+  val labeled: Pattern = Pattern::compile("(?s)\\*\\*`([A-Za-z0-9_]+\\.on)`\\*\\*(.*?)(?=\\n[#]{1,3} |\\z)")
+  val block: Pattern = Pattern::compile("(?s)```onion\\n(.*?)```")
+
+  def example(path: String, name: String, code: String): void {
+    test(path + " / " + name + " compiles") {
+      val problems = errorMessages(code, "DocExample.on", 100)
+      assert(problems.isEmpty(), String::join("\n", problems))
+    }
+  }
+
+public:
+  def this {
+    var count = 0
+    foreach directory in ["docs/examples", "docs/ja/examples"] {
+      foreach file in filesIn(directory, ".md") {
+        val sections = labeled.matcher(Files::readString(file).replace("\r\n", "\n"))
+        while sections.find() {
+          val code = new ArrayList[String]()
+          val blocks = block.matcher(sections.group(2))
+          while blocks.find() {
+            if !blocks.group(1).contains("...") { code.add(blocks.group(1)) }
+          }
+          if !code.isEmpty() {
+            example(directory + "/" + file.getFileName(), sections.group(1), String::join("\n", code))
+            count += 1
+          }
+        }
+      }
+    }
+    test("finds complete labeled examples") { assert(count > 0) }
+  }
+}
+
+new DocExamplesCompileSpec().run()

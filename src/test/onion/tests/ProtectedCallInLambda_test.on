@@ -1,0 +1,64 @@
+import { regression.ShellSuite }
+
+/**
+ * A lambda in a subclass that called an inherited protected method of a class in another
+ * package compiled, then failed with IllegalAccessError: the closure class is not a
+ * subclass of its host (#2910). The call now goes through a synthetic accessor on the host.
+ */
+class ProtectedCallInLambdaSpec extends ShellSuite {
+public:
+  def this {
+    // a lambda calling an inherited protected Java method
+    test("removeRange inside a lambda runs") {
+      val src = """import { java.util.ArrayList }
+class MyList extends ArrayList[String] {
+public:
+  def run(): Int {
+    add("a"); add("b"); add("c")
+    val f: () -> Int = () -> { removeRange(0, 1); size() }
+    return f()
+  }
+}
+def main(args: String[]): Int { return new MyList().run() }
+"""
+      assertSuccess(2, runScript(src, "None"))
+    }
+
+    test("works through this., from a nested lambda, and with a value result") {
+      val src = """import { java.util.ArrayList }
+class MyList extends ArrayList[String] {
+public:
+  def run(): Int {
+    add("a"); add("b"); add("c"); add("d")
+    val outer: () -> Int = () -> {
+      val inner: () -> Int = () -> { this.removeRange(0, 1); size() }
+      inner() * 10 + size()
+    }
+    return outer()
+  }
+}
+def main(args: String[]): Int { return new MyList().run() }
+"""
+      assertSuccess(33, runScript(src, "None"))
+    }
+
+    test("a protected method of an Onion class in the same package still calls directly") {
+      val src = """class Base {
+protected:
+  def secret(): Int = 7
+}
+class Sub extends Base {
+public:
+  def run(): Int {
+    val f: () -> Int = () -> secret()
+    return f()
+  }
+}
+def main(args: String[]): Int { return new Sub().run() }
+"""
+      assertSuccess(7, runScript(src, "None"))
+    }
+  }
+}
+
+new ProtectedCallInLambdaSpec().run()

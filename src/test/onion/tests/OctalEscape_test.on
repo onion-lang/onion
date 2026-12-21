@@ -1,0 +1,39 @@
+import { regression.ShellSuite }
+
+/** #2529: `"\101"` is `"A"`, as in Java, instead of the digits left in the string. */
+class OctalEscapeSpec extends ShellSuite {
+  def eval(expr: String): onion.tools.ShellOutcome =
+    runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    return $expr
+  }
+}
+""".replace("$expr", expr), "OctalEscape.on")
+
+public:
+  def this {
+    // octal escapes
+    test("decode in a string literal") {
+      assertSuccess("A", eval("\"\\101\""))
+    }
+
+    test("take at most three digits, and two when the first is 4-7") {
+      assertSuccess("A1", eval("\"\\1011\""))
+      assertSuccess("!8", eval("\"\\418\""))
+      assertSuccess("!1", eval("\"\\411\""))
+    }
+
+    test("work in an interpolated string and keep a short escape") {
+      assertSuccess("3 A", eval(("\"#" + "{1 + 2} \\101\"")))
+      assertSuccess("3", eval("\"a\\001b\".length() + \"\""))
+    }
+
+    test("decode in a character literal") {
+      assertSuccess("A", eval("'\\101' + \"\""))
+    }
+  }
+}
+
+new OctalEscapeSpec().run()

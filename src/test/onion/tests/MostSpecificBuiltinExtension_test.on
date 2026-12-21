@@ -1,0 +1,44 @@
+import { regression.ShellSuite }
+
+/**
+ * `aSet.toList()` -- `keySet().toList()`, `entrySet().toList()`, any `Set` -- failed with
+ * E0006 "applicable for both Colls.toList() and Iterables.toList()" plus a stray E0005,
+ * because both builtin extensions accept a `Set` and the no-closure call path treated any
+ * two applicable candidates as ambiguous. Like Java overload resolution, the one whose
+ * receiver type is more specific (`toList(Set)` over `toList(Iterable)`) now wins.
+ */
+class MostSpecificBuiltinExtensionSpec extends ShellSuite {
+  def eval(body: String): onion.tools.ShellOutcome =
+    runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    $body
+  }
+}
+""".replace("$body", body), "None")
+
+public:
+  def this {
+    // toList on a Set
+    test("a Set built by Colls::toSet") {
+      assertSuccess("[a]", eval("return \"\" + Colls::toSet([\"a\"]).toList()"))
+    }
+
+    test("a Map's keySet()") {
+      assertSuccess("[a]", eval("return \"\" + [\"a\": 1].keySet().toList()"))
+    }
+
+    test("a Map's entrySet(), chaining into a List call") {
+      assertSuccess("b", eval("return \"\" + [\"a\": 1, \"b\": 5].entrySet().toList().maxBy { e -> e.getValue() }.getKey()"))
+    }
+
+    test("a declared java.util.Set") {
+      assertSuccess("[x]", eval("""val s: java.util.Set[String] = new java.util.HashSet[String]()
+s.add("x")
+return "" + s.toList()"""))
+    }
+  }
+}
+
+new MostSpecificBuiltinExtensionSpec().run()

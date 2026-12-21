@@ -1,0 +1,91 @@
+import { regression.ShellSuite }
+
+/**
+ * A `select` over a boxed primitive (a `List[Int]` element, a range's loop variable)
+ * matches primitive case labels by value, as `==` does (issue #2933). It used to
+ * reject every label with E0000 "type Int is expected, but type Int is used".
+ */
+class SelectBoxedScrutineeSpec extends ShellSuite {
+  def run(body: String): onion.tools.ShellOutcome =
+    runScript("""def main(args: String[]): String {
+$body
+}""".replace("$body", body), "None")
+
+public:
+  def this {
+    test("matches an int label against a range's loop variable, with a continue arm") {
+      assertSuccess("1,3,4,5,6,", run("""val sb = new StringBuilder()
+""" + """foreach i in 1..6 {
+ val y = select i {
+ case 2: continue
+ else: i
+ }
+ sb.append(y).append(",")
+}
+""" + "return sb.toString()"))
+    }
+
+    test("matches an int label against a List[Int] element") {
+      assertSuccess("two", run("""val xs: List[Int] = [1, 2, 3]
+""" + """return select xs[1] {
+ case 1: "one"
+ case 2: "two"
+ else: "?"
+}"""))
+    }
+
+    test("matches several labels in one case and falls to else on a miss") {
+      assertSuccess("small,small,big,", run("""val sb = new StringBuilder()
+""" + """foreach i in [1, 2, 9] {
+ sb.append(select i {
+ case 1, 2: "small"
+ else: "big"
+ }).append(",")
+}
+""" + "return sb.toString()"))
+    }
+
+    test("widens an int label for a boxed Long scrutinee") {
+      assertSuccess("two", run("""val xs: List[Long] = [1L, 2L]
+""" + """return select xs[1] {
+ case 2: "two"
+ else: "?"
+}"""))
+    }
+
+    test("compares a Double label against a boxed Double by value") {
+      assertSuccess("half", run("""val xs: List[Double] = [0.5]
+""" + """return select xs[0] {
+ case 0.5: "half"
+ else: "?"
+}"""))
+    }
+
+    test("matches a char label against a boxed Char") {
+      assertSuccess("b", run("""val xs: List[Char] = ['a', 'b']
+""" + """return select xs[1] {
+ case 'a': "a"
+ case 'b': "b"
+ else: "?"
+}"""))
+    }
+
+    test("still rejects a label of an unrelated type") {
+      assertFailure(-1, run("""val xs: List[Int] = [1]
+""" + """return select xs[0] {
+ case "x": "bad"
+ else: "ok"
+}"""))
+    }
+
+    test("still rejects a Long label against a boxed Int (no narrowing)") {
+      assertFailure(-1, run("""val xs: List[Int] = [1]
+""" + """return select xs[0] {
+ case 1L: "bad"
+ else: "ok"
+}"""))
+    }
+  }
+}
+
+new SelectBoxedScrutineeSpec().run()

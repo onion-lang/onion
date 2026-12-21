@@ -1,0 +1,17 @@
+import { regression.ShellSuite }
+
+class FactorialSpec extends ShellSuite {
+public:
+  def factorial(n: Int): Int = if n < 2 { 1 } else { n * factorial(n - 1) }
+
+  def this {
+    // Factorial class
+    test("shows result of 5!") {
+      val resultFac5 = runScript("\nclass Factorial {\n  static def factorial(n: Int): Int {\n    if n < 2 { return 1; } else { return n * factorial(n - 1); }\n  }\npublic:\n  static def main(args: String[]): Int {\n    return factorial(5);\n  }\n}\n        ", "None")
+      val answer = factorial(5)
+      assertSuccess(answer, resultFac5)
+    }
+  }
+}
+
+new FactorialSpec().run()

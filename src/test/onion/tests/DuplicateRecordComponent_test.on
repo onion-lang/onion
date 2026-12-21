@@ -1,0 +1,58 @@
+import { regression.ShellSuite }
+
+/**
+ * A record with two components sharing the same name (`record R(a: Int, a: Int)`)
+ * generates two same-named private fields and two same-named public accessor
+ * methods, which went completely unchecked at typing time: the record compiled
+ * clean and only failed later as a JVM `ClassFormatError` ("Duplicate method
+ * name ...") once something loaded the class, surfaced as an internal compiler
+ * error (I0000) instead of a normal diagnostic. Found by the mutation fuzzer
+ * duplicating a component line in `run/TextAnalytics.on` (issue #666).
+ */
+class DuplicateRecordComponentSpec extends ShellSuite {
+  def errors(src: String): List[onion.compiler.CompileError] = errors(src, "test.on", 10)
+
+public:
+  def this {
+    // duplicate component names within the same record
+    test("reports E0086 instead of crashing the compiler with I0000") {
+      val results = errors("""
+record R(a: Int, a: Int)
+class Test {
+public:
+  static def main(args: String[]): String { return "ok" }
+}
+""")
+      val codes = diagnosticCodes(results)
+      assert(codes.contains("E0086"))
+      val message = firstMessage(results, "E0086")
+      assert(message.contains("a"))
+      assert(message.contains("R"))
+    }
+
+    test("still allows records whose component names are all distinct") {
+      val results = errors("""
+record R(a: Int, b: Int)
+class Test {
+public:
+  static def main(args: String[]): String { return "ok" }
+}
+""")
+      assert(!hasCode(results, "E0086"))
+    }
+
+    test("reports one error per extra duplicate when a component name repeats three times") {
+      val results = errors("""
+record R(a: Int, a: Int, a: Int)
+class Test {
+public:
+  static def main(args: String[]): String { return "ok" }
+}
+""")
+      val codes = diagnosticCodes(results)
+      assertEquals(java.util.Collections::frequency(codes, "E0086"), 2)
+    }
+  }
+}
+
+new DuplicateRecordComponentSpec().run()

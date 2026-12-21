@@ -1,0 +1,40 @@
+import { regression.ShellSuite }
+
+/** `#{x,w}` pads right-aligned to w columns, `#{x,-w}` left-aligned (#3207). */
+class InterpolationWidthSpec extends ShellSuite {
+  def lengthOf(expr: String): onion.tools.ShellOutcome =
+    runScript("""def main(args: String[]): Int {
+  val x = 42
+  val s = $expr
+  return s.length
+}""".replace("$expr", expr), "None")
+  def textOf(expr: String): onion.tools.ShellOutcome =
+    runScript("""def main(args: String[]): Int {
+  val x = 42
+  val s = $expr
+  return if s == "[   42]" { 1 } else if s == "[42   ]" { 2 } else { 0 }
+}""".replace("$expr", expr), "None")
+
+public:
+  def this {
+    // "a width after the term in #" + "{...}"
+    test("right-aligns with a positive width") {
+      assertSuccess(1, textOf(("\"[#" + "{x,5}]\"")))
+    }
+
+    test("left-aligns with a negative width") {
+      assertSuccess(2, textOf(("\"[#" + "{x,-5}]\"")))
+    }
+
+    test("leaves a wider value alone") {
+      assertSuccess(4, lengthOf(("\"#" + "{x,1}!!\"")))
+    }
+
+    test("still rejects other leftovers") {
+      assertFailure(-1, lengthOf(("\"#" + "{x,y}\"")))
+      assertFailure(-1, lengthOf(("\"#" + "{x 5}\"")))
+    }
+  }
+}
+
+new InterpolationWidthSpec().run()

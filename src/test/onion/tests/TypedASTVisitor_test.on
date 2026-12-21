@@ -1,0 +1,32 @@
+import { regression.ShellSuite }
+
+class TypedASTVisitorSpec extends ShellSuite {
+public:
+  def this {
+    test("dispatches terms and statements to the visitor and falls back to its default") {
+      val source = """
+import {
+  onion.compiler.TypedAST
+  onion.compiler.DefaultTypedASTVisitor
+}
+class Names extends DefaultTypedASTVisitor[String] {
+public:
+  def defaultValue(): String = "other"
+  override def visitIntValue(node: TypedAST.IntValue): String = "int" + node.value()
+  override def visitReturn(node: TypedAST.Return): String = "return " + visitTerm(node.term())
+}
+class Test {
+public:
+  static def main(args: String[]): String {
+    val names = new Names()
+    val stmt = new TypedAST.Return(new TypedAST.IntValue(42))
+    return names.visitStatement(stmt) + ", " + names.visitTerm(new TypedAST.BoolValue(true))
+  }
+}
+"""
+      assertSuccess("return int42, other", runScript(source, "None"))
+    }
+  }
+}
+
+new TypedASTVisitorSpec().run()

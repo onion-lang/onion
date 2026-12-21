@@ -1,0 +1,81 @@
+import { regression.ShellSuite }
+
+/**
+ * Indexing a nullable value directly (`b[i]` where `b: List[Int]?`, or the write
+ * form `b[i] = v`) reported the generic "not a valid method call target" (E0041)
+ * instead of the null-safety error (E0070) that the equivalent member access
+ * (`b.field` / `b.field = v`) already reports -- matching neither the read path
+ * (`ConstructionTyping.typeIndexing`) nor the write path
+ * (`AssignmentTyping.processArrayAssign`), both of which never special-cased a
+ * `NullableType` target before falling into the generic case.
+ */
+class NullableIndexingAccessSpec extends ShellSuite {
+  def errorCodes(src: String): List[String] = errorCodes(src, "test.on", 10)
+
+public:
+  def this {
+    test("rejects direct indexing read on a nullable value") {
+      val result = runScript("\nimport { java.util.List; java.util.ArrayList; }\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    val b: List[Int]? = new ArrayList[Int]()\n    return b[0]\n  }\n}\n      ", "None")
+      assertFailure(-1, result)
+    }
+
+    test("reports E0070, not the generic E0041 fallback, for direct indexing read on a nullable value") {
+      val codes = errorCodes("""
+import { java.util.List; java.util.ArrayList; }
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val b: List[Int]? = new ArrayList[Int]()
+    return b[0]
+  }
+}
+""")
+      assert(codes.contains("E0070"), codes.toString())
+      assert(!codes.contains("E0041"), codes.toString())
+    }
+
+    test("rejects direct indexing assignment on a nullable value") {
+      val result = runScript("\nimport { java.util.List; java.util.ArrayList; }\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    val b: List[Int]? = new ArrayList[Int]()\n    b[0] = 5\n    return 0\n  }\n}\n      ", "None")
+      assertFailure(-1, result)
+    }
+
+    test("reports E0070, not the generic E0041 fallback, for direct indexing assignment on a nullable value") {
+      val codes = errorCodes("""
+import { java.util.List; java.util.ArrayList; }
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val b: List[Int]? = new ArrayList[Int]()
+    b[0] = 5
+    return 0
+  }
+}
+""")
+      assert(codes.contains("E0070"), codes.toString())
+      assert(!codes.contains("E0041"), codes.toString())
+    }
+
+    test("reports E0070, not the generic E0041 fallback, for compound indexing assignment on a nullable value") {
+      val codes = errorCodes("""
+import { java.util.List; java.util.ArrayList; }
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val b: List[Int]? = new ArrayList[Int]()
+    b[0] += 5
+    return 0
+  }
+}
+""")
+      assert(codes.contains("E0070"), codes.toString())
+      assert(!codes.contains("E0041"), codes.toString())
+    }
+
+    test("accepts safe indexing read on a nullable value") {
+      val result = runScript("\nimport { java.util.List; java.util.ArrayList; }\nstatic def main(args: String[]): Int {\n  val b: List[Int]? = null\n  return (b?[0]) ?: 42\n}\n      ", "None")
+      assertSuccess(42, result)
+    }
+  }
+}
+
+new NullableIndexingAccessSpec().run()

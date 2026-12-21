@@ -1,0 +1,39 @@
+import { regression.ShellSuite }
+
+/**
+ * The static helpers that build a `Server.Response` (`json`, `text`, `html`, `status`,
+ * `notFound`) live on `Server`, not on the nested `Response`, so `Response::json(body)`
+ * failed with "did you mean: of". When a static call on a nested class misses but the
+ * enclosing class has a static method of that name and arity, the hint now names it.
+ */
+class EnclosingStaticHintSpec extends ShellSuite {
+  def messagesOf(src: String): String = messages(src, "test.on", 10, """
+""")
+
+public:
+  def this {
+    // a static call on a nested class whose enclosing class has the method
+    test("Response::json names Server::json") {
+      val msgs = messagesOf("""import { onion.Server.Response }
+val r = Response::json("{}")
+""")
+      assert(msgs.contains("Server::json"), msgs)
+    }
+
+    test("Response::status(201, body) names Server::status") {
+      val msgs = messagesOf("""import { onion.Server.Response }
+val r = Response::status(201, "ok")
+""")
+      assert(msgs.contains("Server::status"), msgs)
+    }
+
+    test("does not fire when the enclosing class has no such method") {
+      val msgs = messagesOf("""import { onion.Server.Response }
+val r = Response::frobnicate(1)
+""")
+      assert(!msgs.contains("Server::"), msgs)
+    }
+  }
+}
+
+new EnclosingStaticHintSpec().run()

@@ -1,0 +1,58 @@
+import { regression.ShellSuite }
+
+/**
+ * `val (yes, no) = xs.partition { ... }` -- the way partition's two-list result is meant
+ * to be taken apart -- was E0047 "not a record type", with follow-on E0002s for every
+ * name. A List now destructures positionally: the i-th name binds element i, typed as the
+ * List's element type. A list shorter than the names throws IndexOutOfBoundsException at
+ * run time; extra elements are ignored.
+ */
+class ListDestructuringSpec extends ShellSuite {
+  def eval(body: String): onion.tools.ShellOutcome =
+    runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    $body
+  }
+}
+""".replace("$body", body), "None")
+
+public:
+  def this {
+    // destructuring a List
+    test("takes partition's result apart, each half typed as a List") {
+      assertSuccess("[5, 7][1, 2]12", eval("""val (big, small) = [5, 1, 7, 2].partition { x -> x > 3 }
+return "" + big + small + big.sum()"""))
+    }
+
+    test("types each name as the element type") {
+      assertSuccess("3", eval("""val (first, second) = ["ab", "c"]
+return "" + (first.length() + second.length())"""))
+    }
+
+    test("ignores extra elements") {
+      assertSuccess("3", eval("""val (a, b) = [1, 2, 3]
+return "" + (a + b)"""))
+    }
+
+    test("throws IndexOutOfBoundsException for a list shorter than the names") {
+      assertSuccess("short", eval("""try {
+  val (a, b) = [1]
+  return "no"
+} catch e: IndexOutOfBoundsException { return "short" }"""))
+    }
+
+    test("works with var, allowing reassignment") {
+      assertSuccess("xy", eval("""var (a, b) = ["x", "y"]
+a = a + b
+return a"""))
+    }
+
+    test("still rejects a non-List, non-record value") {
+      assertFailure(-1, eval("val (a, b) = \"ab\"\nreturn \"\" "))
+    }
+  }
+}
+
+new ListDestructuringSpec().run()

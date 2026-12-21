@@ -1,0 +1,151 @@
+import { regression.ShellSuite }
+
+/** `foreach (a, b) in xs` over a non-Map names `entrySet()` and `K, V` (issue #2301); now E0103. */
+class ForeachPairNonMapSpec extends ShellSuite {
+  def codes(src: String): List[String] = errorCodes(src, "test.on", 10)
+
+public:
+  def this {
+    // foreach (a, b) over a non-Map
+    test("reports only E0103 for a List of records") {
+      val c = codes("""record P(x: Int, y: Int)
+val ps = [new P(1, 2), new P(3, 4)]
+foreach (x, y) in ps { println(x + y) }""")
+      assertEquals(c, ["E0103"])
+    }
+
+    test("reports E0103 for an array") {
+      val c = codes("""val xs = new Int[2]
+foreach (a, b) in xs { println(a) }""")
+      assertEquals(c, ["E0103"])
+    }
+
+    test("still walks the entries of a class that declares its own entrySet() (panel repro on #2354)") {
+      val result = runScript("""
+import { java.util.* }
+class Bag {
+  val m: HashMap[String, Int]
+public:
+  def this { m = new HashMap[String, Int](); m.put("a", 1); m.put("b", 2) }
+  def entrySet(): Set[Map.Entry[String, Int]] = m.entrySet()
+}
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val b = new Bag()
+    var total = 0
+    foreach (k, v) in b { total = total + v }
+    return total
+  }
+}
+""", "None")
+      assertSuccess(3, result)
+    }
+
+    test("still walks the entries an extension entrySet() provides (panel repro on #2354 at 2edd5af)") {
+      val result = runScript("""
+import { java.util.* }
+class Bag {
+  val m: HashMap[String, Int]
+public:
+  def this { m = new HashMap[String, Int](); m.put("a", 1); m.put("b", 2) }
+  def getM(): HashMap[String, Int] = m
+}
+extension Bag { def entrySet(): Set[Map.Entry[String, Int]] = this.getM().entrySet() }
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val b = new Bag()
+    var total = 0
+    foreach (k, v) in b { total = total + v }
+    return total
+  }
+}
+""", "None")
+      assertSuccess(3, result)
+    }
+
+    test("does not report E0103 for a List whose entrySet() comes from an extension") {
+      val c = codes("""import { java.util.* }
+extension List[String] {
+  def entrySet(): Set[Map.Entry[String, Int]] {
+    val m = new HashMap[String, Int]()
+    foreach s in this { m.put(s, s.length()) }
+    return m.entrySet()
+  }
+}
+val xs: List[String] = ["ab", "c"]
+foreach (k, v) in xs { println(k + v) }
+""")
+      assert(!c.contains("E0103"), c.toString())
+    }
+
+    test("still walks a Map's entries") {
+      val result = runScript("""
+import { java.util.HashMap }
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val m = new HashMap[String, Int]()
+    m.put("a", 1)
+    m.put("b", 2)
+    var total = 0
+    foreach (k, v) in m { total = total + v }
+    return total
+  }
+}
+""", "None")
+      assertSuccess(3, result)
+    }
+
+    test("reports only E0103 for a call result (panel block at 92b6be8)") {
+      val c = codes("""record P(x: Int, y: Int)
+def getPs(): List[P] = [new P(1, 2)]
+foreach (x, y) in getPs() { println(x + y) }""")
+      assertEquals(c, ["E0103"])
+    }
+
+    test("reports only E0103 for a list literal (panel block at 92b6be8)") {
+      val c = codes("""record P(x: Int, y: Int)
+foreach (x, y) in [new P(1, 2)] { println(x + y) }""")
+      assertEquals(c, ["E0103"])
+    }
+
+    test("reports a broken target's own error once, with no entrySet() or K, V error") {
+      val c = codes("foreach (k, v) in undefinedThing { println(k) }")
+      assertEquals(c, ["E0002"])
+    }
+
+    test("keeps the null-safety error for a nullable Map") {
+      val c = codes("""import { java.util.* }
+val m: Map[String, Int]? = null
+foreach (k, v) in m { println(k) }""")
+      assertEquals(c, ["E0070"])
+    }
+
+    test("still walks the entries of a Map returned by a call, typing the call once") {
+      val result = runScript("""
+import { java.util.HashMap }
+class Test {
+  static var calls: Int = 0
+public:
+  static def make(): HashMap[String, Int] {
+    calls = calls + 1
+    val m = new HashMap[String, Int]()
+    m.put("a", 1)
+    m.put("b", 2)
+    return m
+  }
+  static def main(args: String[]): Int {
+    var total = 0
+    foreach (k, v) in make() { total = total + v }
+    return total * 10 + calls
+  }
+}
+""", "None")
+      assertSuccess(31, result)
+    }
+  }
+}
+
+new ForeachPairNonMapSpec().run()

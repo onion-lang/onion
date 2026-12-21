@@ -1,0 +1,34 @@
+import { regression.ShellSuite }
+
+/**
+ * A dangling `else` (one with no matching `if` immediately before it) fails
+ * parsing at the enclosing block's closing `}`. The hint attached to that
+ * error must not claim `if`/`else` cannot be used as an expression — Onion
+ * fully supports that (`val x = if cond { a } else { b }`), so the fix is to
+ * add the missing `if`, not to rewrite anything as an expression.
+ */
+class DanglingElseHintSpec extends ShellSuite {
+  def messages(src: String): List[String] = errorMessages(src, "test.on", 10)
+
+public:
+  def this {
+    // dangling else
+    test("does not claim if/else is unsupported as an expression") {
+      val msgs = String::join("\n", messages("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    else {
+      IO::println("b")
+    }
+    return 0
+  }
+}
+"""))
+      assert(!msgs.contains("does not support"), msgs.toString())
+      assert(msgs.contains("if") && msgs.contains("else"), msgs.toString())
+    }
+  }
+}
+
+new DanglingElseHintSpec().run()

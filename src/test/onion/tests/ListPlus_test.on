@@ -1,0 +1,52 @@
+import { regression.ShellSuite }
+
+/**
+ * `[1, 2] + [3]` was E0001 "operator + is not applicable for type List[Int], List[Int]";
+ * joining two lists needed `Colls::concat(a, b)`. `+` on two Lists now returns a new List
+ * with the right operand's elements after the left's (neither operand is changed), as in
+ * Kotlin and Python, via a builtin `plus(List, List)` extension (`a.plus(b)` works too).
+ */
+class ListPlusSpec extends ShellSuite {
+  def eval(body: String): onion.tools.ShellOutcome =
+    runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    $body
+  }
+}
+""".replace("$body", body), "None")
+
+public:
+  def this {
+    // + on two Lists
+    test("concatenates") {
+      assertSuccess("[1, 2, 3]", eval("return \"\" + ([1, 2] + [3])"))
+    }
+
+    test("keeps the element type for further calls") {
+      assertSuccess("20", eval("""val xs = [1, 2] + [3, 4]
+return "" + xs.map { x -> x * 2 }.sum()"""))
+    }
+
+    test("leaves both operands unchanged") {
+      assertSuccess("[1][2][1, 2]", eval("""val a = [1]
+val b = [2]
+val c = a + b
+return "" + a + b + c"""))
+    }
+
+    test("works as plus() and in +=") {
+      assertSuccess("[x, y]", eval("""var acc: List[String] = []
+acc += ["x"]
+acc = acc.plus(["y"])
+return "" + acc"""))
+    }
+
+    test("still concatenates a String with a List") {
+      assertSuccess("xs=[1, 2]", eval("return \"xs=\" + [1, 2]"))
+    }
+  }
+}
+
+new ListPlusSpec().run()

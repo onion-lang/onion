@@ -1,0 +1,111 @@
+import { regression.ShellSuite }
+
+/** A bare `void` statement in a `do[M]` block (#2715): the error must talk about the do block,
+ *  not about a `bind` call the user never wrote. Asserts the code and locale-free fragments. */
+class DoBlockVoidStatementSpec extends ShellSuite {
+  def errors(src: String): List[String] = errorMessages(src, "test.on", 10)
+
+public:
+  def this {
+    // a void statement in a do block
+    test("is reported without naming bind, and points at yield") {
+      val msg = String::join("\n", errors("""val r: Option[Int] = do[Option] {
+  x <- Option::some(1)
+  println("hi")
+  yield x
+}
+"""))
+      assert(msg.contains("yield {"), msg)
+      assert(!msg.contains("bind"), msg)
+    }
+
+    test("leaves a user-written bind on a void value with the plain message") {
+      val msg = String::join("\n", errors("""def g(): void { }
+val x = g().bind((v) -> v)
+"""))
+      assert(msg.contains("bind") && !msg.contains("yield {"), msg)
+    }
+
+    test("still runs a side effect inside the yield block") {
+      val result = runScript("""class T {
+public:
+  static def main(args: String[]): Int {
+    val r: Option[Int] = do[Option] {
+      x <- Option::some(1)
+      yield { IO::println("hi"); x + 1 }
+    }
+    return r.get()
+  }
+}
+""", "None")
+      assertSuccess(2, result)
+    }
+
+    test("a void value on the right of `<-` is reported without naming bind (#3124)") {
+      val msg = String::join("\n", errors("""val r: Option[Int] = do[Option] {
+  y <- println("hi")
+  x <- Option::some(1)
+  yield x
+}
+"""))
+      assert(msg.contains("<-"), msg)
+      assert(!msg.contains("bind"), msg)
+    }
+
+    test("a void value on the right of the last `<-` is reported without naming map (#3124)") {
+      val msg = String::join("\n", errors("""val r: Option[Int] = do[Option] {
+  x <- Option::some(1)
+  y <- println("hi")
+  yield x
+}
+"""))
+      assert(msg.contains("<-"), msg)
+      assert(!msg.contains("map"), msg)
+    }
+
+    test("leaves a user-written map on a void value with the plain message (#3124)") {
+      val msg = String::join("\n", errors("""def g(): void { }
+val x = g().map((v) -> v)
+"""))
+      assert(msg.contains("map") && !msg.contains("<-"), msg)
+    }
+
+    test("a non-monad value on the right of `<-` is reported without naming bind or map (#3124)") {
+      val a = String::join("\n", errors("""val r: Option[Int] = do[Option] {
+  y <- 42
+  x <- Option::some(1)
+  yield x
+}
+"""))
+      assert(a.contains("<-") && !a.contains("bind"), a)
+      val b = String::join("\n", errors("""val r: Option[Int] = do[Option] {
+  x <- Option::some(1)
+  y <- 42
+  yield x
+}
+"""))
+      assert(b.contains("<-") && !b.contains("map"), b)
+    }
+
+    test("leaves a user-written bind on an Int with the plain message (#3124)") {
+      val msg = String::join("\n", errors("""val x = 42.bind((v) -> v)
+"""))
+      assert(msg.contains("bind") && !msg.contains("<-"), msg)
+    }
+
+    test("a bare non-monad statement is reported as a do-block statement, not a bind call (#3124)") {
+      val msg = String::join("\n", errors("""val r: Option[Int] = do[Option] {
+  y <- Option::some(2)
+  42
+  x <- Option::some(1)
+  yield x
+}
+"""))
+      assert(msg.contains("`x <- "), msg)
+      assert(msg.contains("Int"), msg)
+      assert(!msg.contains("bind"), msg)
+    }
+  }
+}
+
+new DoBlockVoidStatementSpec().run()

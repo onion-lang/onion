@@ -1,0 +1,48 @@
+import { regression.ShellSuite }
+
+/**
+ * A C/Java/C#-style prefix cast, `(Type) expr`, parses as a parenthesized
+ * expression followed by a stray second expression -- the raw expected-token
+ * dump never mentions Onion's postfix `as` cast. See CLAUDE.md's syntax
+ * mistakes table: `(expr as Type)` is correct, `(Type) expr` is not.
+ */
+class CStyleCastHintSpec extends ShellSuite {
+  def messages(src: String): List[String] = errorMessages(src, "test.on", 10)
+
+public:
+  def this {
+    // C-style cast used in place of `as`
+    test("hints at `as` for a simple type") {
+      val msgs = String::join("\n", messages("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    val o: Object = "hi"
+    val s: String = (String) o
+    IO::println(s)
+    return 0
+  }
+}
+"""))
+      assert(msgs.contains("as"), msgs.toString())
+      assert(msgs.contains("expr as String"), msgs.toString())
+    }
+
+    test("does not fire for the correct `(expr as Type)` form") {
+      val msgs = String::join("\n", messages("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    val o: Object = "hi"
+    val s: String = (o as String)
+    IO::println(s)
+    return 0
+  }
+}
+"""))
+      assert(msgs.isEmpty(), msgs.toString())
+    }
+  }
+}
+
+new CStyleCastHintSpec().run()

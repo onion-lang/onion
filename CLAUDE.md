@@ -253,9 +253,8 @@ CI is unaffected by both: the incremental state lives in `target/`, which `setup
 `cache: 'sbt'` does not cache, so every CI run starts cold and runs the full suite.
 
 **Heap size:** `.github/workflows/scala.yml` runs CI with `SBT_OPTS="-Xmx10G -XX:+UseG1GC -Xss16m"`.
-Match that locally — `-Xmx4G` reliably OOMs in `MutationFuzzSpec` (a heavy mutation-fuzzing
-test) even on an otherwise-clean `main` HEAD, which looks like a test failure but is only
-an under-provisioned heap:
+Match that locally for the remaining Scala suites. The standalone build runs
+`MutationFuzzSpec` in Onion and keeps failing inputs in `target/onion-fuzz/`.
 
 ```bash
 SBT_OPTS="-Xmx10G -XX:+UseG1GC -Xss16m" sbt -Duser.language=en testFull

@@ -1,0 +1,63 @@
+import { regression.ShellSuite }
+
+/**
+ * Regression tests for issue #249: a compound assignment on an indexed target
+ * (`a[i] op= v`) must evaluate the receiver and index sub-expressions exactly
+ * once, even though it reads and writes the element. Previously the target was
+ * duplicated, so a side-effecting index/receiver ran twice.
+ */
+class CompoundAssignIndexSpec extends ShellSuite {
+  def errors(src: String): List[onion.compiler.CompileError] = errors(src, "test.on", 10)
+
+public:
+  def this {
+    // Compound assignment on an indexed target (#249)
+    test("evaluates a side-effecting array index exactly once") {
+      val result = runScript("\nclass Main {\npublic:\n  static var counter: Int = 0\n  static def idx(): Int {\n    counter = counter + 1\n    return 0\n  }\n  static def main(args: String[]): Int {\n    val a: Int[] = new Int[3]\n    a[0] = 10\n    a[idx()] += 5\n    // idx() ran once => counter == 1; a[0] == 15\n    return counter * 100 + a[0]\n  }\n}\n        ", "None")
+      assertSuccess(115, result)
+    }
+
+    test("evaluates a side-effecting array receiver exactly once") {
+      val result = runScript("\nclass Main {\npublic:\n  static var rc: Int = 0\n  static var shared: Int[] = new Int[2]\n  static def arr(): Int[] {\n    rc = rc + 1\n    return shared\n  }\n  static def main(args: String[]): Int {\n    shared[0] = 7\n    arr()[0] += 3\n    // arr() ran once => rc == 1; shared[0] == 10\n    return rc * 100 + shared[0]\n  }\n}\n        ", "None")
+      assertSuccess(110, result)
+    }
+
+    test("evaluates a side-effecting List index exactly once") {
+      val result = runScript("\nclass Main {\npublic:\n  static var lc: Int = 0\n  static def li(): Int {\n    lc = lc + 1\n    return 0\n  }\n  static def main(args: String[]): Int {\n    val xs = [10, 20, 30]\n    xs[li()] += 5\n    // li() ran once => lc == 1; xs[0] == 15\n    return lc * 100 + (xs[0] as Int)\n  }\n}\n        ", "None")
+      assertSuccess(115, result)
+    }
+
+    test("evaluates a side-effecting Map key exactly once") {
+      val result = runScript("\nclass Main {\npublic:\n  static var mc: Int = 0\n  static def k(): String {\n    mc = mc + 1\n    return \"a\"\n  }\n  static def main(args: String[]): Int {\n    val m = [\"a\": 1, \"b\": 2]\n    m[k()] += 10\n    // k() ran once => mc == 1; m[\"a\"] == 11\n    return mc * 100 + (m[\"a\"] as Int)\n  }\n}\n        ", "None")
+      assertSuccess(111, result)
+    }
+
+    test("evaluates each index of a nested indexed target exactly once") {
+      val result = runScript("\nclass Main {\npublic:\n  static var c: Int = 0\n  static def i(): Int {\n    c = c + 1\n    return 0\n  }\n  static def main(args: String[]): Int {\n    val m: Int[][] = new Int[2][2]\n    m[i()][i()] += 7\n    // i() ran twice total (once per index), not four times\n    return c * 100 + m[0][0]\n  }\n}\n        ", "None")
+      assertSuccess(207, result)
+    }
+
+    test("still computes plain literal-index compound assignment correctly") {
+      val result = runScript("\nclass Main {\npublic:\n  static def main(args: String[]): Int {\n    val a: Int[] = new Int[3]\n    a[1] = 5\n    a[1] -= 2\n    a[1] *= 4\n    return a[1]\n  }\n}\n        ", "None")
+      assertSuccess(12, result)
+    }
+
+    test("reports the non-indexable-target error exactly once for `n[0] += 1` on a primitive") {
+      val results = errors("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    var n: Int = 5;
+    n[0] += 1;
+    return n;
+  }
+}
+""")
+      var count = 0
+      foreach error in results { if error.errorCodeOrNull() == "E0000" { count += 1 } }
+      assertEquals(count, 1)
+    }
+  }
+}
+
+new CompoundAssignIndexSpec().run()

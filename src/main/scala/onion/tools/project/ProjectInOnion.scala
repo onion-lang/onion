@@ -44,6 +44,8 @@ trait CompilerIdentityParts:
   def compute(version: String, locations: JavaList[Path], cacheDir: Path): String
   /** [[CompilerIdentity.jarDigest]]; `cacheDir` may be null. Throws IOException when the jar cannot be read. */
   def jarDigest(jar: Path, cacheDir: Path): String
+  /** [[CompilerIdentity.locations]]. */
+  def locations(): JavaList[Path]
 
 /** [[EntryPointDiscovery]]: both answers, or a [[ProjectFailure]]. */
 trait EntryPoints:

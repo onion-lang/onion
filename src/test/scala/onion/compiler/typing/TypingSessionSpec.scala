@@ -45,7 +45,7 @@ class TypingSessionSpec extends AnyFunSpec with Diagrams {
       val typeParam = TypeParam("T", new TypedAST.TypeVariableType("T", typing.rootClass), typing.rootClass, java.util.List.of())
       typing.setTypeParams(typing.emptyTypeParams.extended(java.util.List.of(typeParam)))
 
-      typing.withSuppressedReporting {
+      typing.withSuppressedReporting { () =>
         assert(!typing.reportingEnabled)
       }
       assert(typing.reportingEnabled)

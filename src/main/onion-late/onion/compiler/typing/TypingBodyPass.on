@@ -109,7 +109,7 @@ public:
     val result: Option[TypedAST.Term] = Option::apply(dispatch.typed(node, context, expected))
     if result.isDefined() { typing.put(node, result.get()) }
     // A muted bound error belongs to this result. Report it only when the term is kept (#2538).
-    typing.claimMutedBoundErrors(mark, node, result)
+    typing.claimMutedBoundErrors(mark, node, if result.isDefined() { result.get() } else { null })
     if result.isDefined() { typing.reportBoundErrorsKeptIn(result.get()) }
     return result
   }

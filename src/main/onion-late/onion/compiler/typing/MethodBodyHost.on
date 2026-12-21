@@ -79,7 +79,7 @@ public:
 
   // Constructor delegation and argument binding
   def constructorOf(node: AST.ConstructorDeclaration): TypedAST.ConstructorDefinition {
-    val result: Object? = ScalaInterop::orNull(typing.lookupKernelNode(node))
+    val result: Object? = typing.lookupKernelNode(node)
     if result is TypedAST.ConstructorDefinition { return result as TypedAST.ConstructorDefinition }
     val none: TypedAST.ConstructorDefinition? = null
     return none as TypedAST.ConstructorDefinition
@@ -144,7 +144,7 @@ public:
   def wildcardsAtBounds(formal: TypedAST.Type): TypedAST.Type =
     TypeCheckingHelpers::wildcardsAtBounds(formal)
   def typedQuietly(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    CallReachParts::term(typing.withSuppressedReporting(ScalaInterop::byName(() -> pass.typed(node, context, expected))))
+    CallReachParts::term(typing.withSuppressedReporting(() -> pass.typed(node, context, expected)))
   def adaptArguments(terms: TypedAST.Term[], formals: TypedAST.Type[]): TypedAST.Term[] =
     OnionBoxingRules::adaptArguments(bodyContext.table(), terms, formals)
   def adaptArgument(term: TypedAST.Term, formal: TypedAST.Type): TypedAST.Term =
@@ -190,7 +190,7 @@ public:
     constructors.containsKey(c)
   def rememberPredefinedConstructor(c: TypedAST.ConstructorDefinition, withDefaults: TypedAST.MethodArgument[], used: java.util.Set[String]): void { constructors.put(c, new PreparedDefaults(withDefaults, new HashSet[String](used))) }
   def extensionMethodOf(node: AST.MethodDeclaration): TypedAST.ExtensionMethodDefinition {
-    val result: Object? = ScalaInterop::orNull(typing.lookupKernelNode(node))
+    val result: Object? = typing.lookupKernelNode(node)
     if result is TypedAST.ExtensionMethodDefinition { return result as TypedAST.ExtensionMethodDefinition }
     val none: TypedAST.ExtensionMethodDefinition? = null
     return none as TypedAST.ExtensionMethodDefinition

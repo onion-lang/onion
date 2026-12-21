@@ -27,8 +27,8 @@ public:
     val items = new Object[2]
     items[0] = left
     items[1] = right
-    if finalInference { typing.reportBoundError(call, error, node, ScalaInterop::varargs(items)) }
-    else { typing.report(error, node, ScalaInterop::varargs(items)) }
+    if finalInference { typing.reportBoundError(call, error, node, items) }
+    else { typing.report(error, node, items) }
   }
 
   def substituteClass(tp: TypedAST.Type, defaultToBound: Boolean): TypedAST.Type =

@@ -12,7 +12,7 @@ public:
   def typed(expr: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     ScalaInterop::orNull(calls.typed(expr, context, expected))
   def typedQuietly(expr: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    ScalaInterop::orNull(typing.withSuppressedReporting(ScalaInterop::byName(() -> calls.typed(expr, context, expected))))
+    ScalaInterop::orNull(typing.withSuppressedReporting(() -> calls.typed(expr, context, expected)))
   def suppressedErrorCount(): Long =
     typing.suppressedErrorCount()
   def candidates(sourceType: TypedAST.ObjectType, name: String, filter: java.util.function.Predicate[TypedAST.Method]): TypedAST.Method[] {
@@ -28,9 +28,9 @@ public:
     TypeSubstitution::substituteType(tp, classSubst as java.util.Map[String, TypedAST.Type],
       methodSubst as java.util.Map[String, TypedAST.Type], defaultToBound)
   def inferWithoutDefaults(callNode: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], classSubst: Object, target: TypedAST.Type): Object =
-    typing.withSuppressedReporting(ScalaInterop::byName(() ->
+    typing.withSuppressedReporting(() ->
       GenericMethodTypeArguments::inferWithoutDefaults(typing, callNode, method, params,
-        classSubst as java.util.Map[String, TypedAST.Type], target)))
+        classSubst as java.util.Map[String, TypedAST.Type], target))
   def containsTypeVariable(tp: TypedAST.Type): Boolean =
     TypeCheckingHelpers::containsTypeVariable(tp)
   def isAssignable(expected: TypedAST.Type, actual: TypedAST.Type): Boolean =

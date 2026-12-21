@@ -56,7 +56,7 @@ public:
     (bt === TypedAST.BasicType::BYTE) || (bt === TypedAST.BasicType::SHORT) || (bt === TypedAST.BasicType::CHAR) || (bt === TypedAST.BasicType::INT) ||
       (bt === TypedAST.BasicType::LONG) || (bt === TypedAST.BasicType::FLOAT) || (bt === TypedAST.BasicType::DOUBLE)
   def mapFrom(node: AST.TypeNode): TypedAST.Type =
-    ScalaInterop::orNull(body.owner().mapFrom(node))
+    body.owner().mapFrom(node)
   def addArgument(arg: AST.Argument, context: LocalContext): TypedAST.Type =
     body.addArgument(arg, context)
   def inScope(context: LocalContext, body: java.util.function.Supplier[TypedAST.Term]): TypedAST.Term =
@@ -115,7 +115,7 @@ public:
   def ownViewRejects(expected: TypedAST.Type, actual: TypedAST.Type): Boolean =
     TypeRelations::ownViewRejects(bodyContext.table(), expected, actual)
   def mapFromBody(node: AST.TypeNode): TypedAST.Type =
-    ScalaInterop::orNull(body.owner().mapFrom(node, bodyContext.mapper()))
+    body.owner().mapFrom(node, bodyContext.mapper())
   def castSource(name: String, nullable: Boolean): Object =
     new SemanticErrorReporter.CastSource(name, nullable)
   def warnUncheckedCast(location: Location, source: String, destination: String): void {

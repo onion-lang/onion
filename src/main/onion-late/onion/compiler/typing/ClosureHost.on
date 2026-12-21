@@ -54,7 +54,7 @@ final class ClosureHost(val typing: Typing, val bodyContext: BodyTypingContext, 
 
 public:
   def mapFrom(node: AST.TypeNode): TypedAST.Type =
-    ScalaInterop::orNull(typing.mapFrom(node))
+    typing.mapFrom(node)
   def isRelaxed(node: AST.TypeNode): Boolean =
     node.isRelaxed()
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
@@ -74,7 +74,7 @@ public:
   def inClosure(context: LocalContext, block: java.util.function.Supplier[Object]): Object =
     context.openFrame(() -> closureFrame(context, block))
   def suppressed(block: java.util.function.Supplier[Object]): Object =
-    typing.withSuppressedReporting(ScalaInterop::byName(block))
+    typing.withSuppressedReporting(block)
   def inferenceKey(node: AST.ClosureExpression, argTypes: TypedAST.Type[], template: TypedAST.Type, context: LocalContext): Object =
     new LambdaInferenceKey(node, new java.util.ArrayList[TypedAST.Type](java.util.Arrays::asList(argTypes)), template, context.typingViewFor(mentionedNames.of(node)))
   def bodyReturnKey(node: AST.ClosureExpression, argTypes: TypedAST.Type[], context: LocalContext): Object =

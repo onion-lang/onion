@@ -33,7 +33,7 @@ public:
   def definition(): TypedAST.ClassDefinition =
     bodyContext.definition()
   def typedQuietly(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    CallReachParts::term(typing.withSuppressedReporting(ScalaInterop::byName(() -> body.typed(node, context, expected))))
+    CallReachParts::term(typing.withSuppressedReporting(() -> body.typed(node, context, expected)))
   def wildcardsAtBounds(formal: TypedAST.Type): TypedAST.Type =
     TypeCheckingHelpers::wildcardsAtBounds(formal)
   def substitutedFormals(typeRef: TypedAST.ClassType, c: TypedAST.ConstructorRef): TypedAST.Type[] {
@@ -117,7 +117,7 @@ public:
   def nullableOf(tp: TypedAST.Type): TypedAST.Type =
     TypedAST.NullableType::of(tp)
   def mapFromDeclared(node: AST.TypeNode): TypedAST.Type =
-    ScalaInterop::orNull(typing.mapFromDeclared(node, bodyContext.mapper()))
+    typing.mapFromDeclared(node, bodyContext.mapper())
   def loadArray(base: TypedAST.Type, dimension: Int): TypedAST.ArrayType =
     typing.loadArray(base, dimension)
   def INCOMPATIBLE_TYPE(): SemanticError =
@@ -152,9 +152,9 @@ public:
   def substitutedType(typeRef: TypedAST.ClassType, t: TypedAST.Type): TypedAST.Type =
     TypeSubstitution::substituteType(t, TypeSubstitution::classSubstitution(typeRef), TypeSubstitution::noSubst(), false)
   def mapFromQuietly(node: AST.TypeNode): TypedAST.Type =
-    ScalaInterop::orNull(typing.mapFrom(node))
+    typing.mapFrom(node)
   def mapFromDeclaredInUnit(node: AST.TypeNode): TypedAST.Type =
-    ScalaInterop::orNull(typing.mapFromDeclared(node))
+    typing.mapFromDeclared(node)
   def interfacesOf(ct: TypedAST.ClassType): TypedAST.ClassType[] =
     ct.interfaces().toArray(new TypedAST.ClassType[0])
   def methodsOf(ct: TypedAST.ClassType): TypedAST.Method[] =
@@ -170,12 +170,12 @@ public:
   def defaultsOmittableFrom(c: TypedAST.ConstructorRef): Int =
     (c as TypedAST.ConstructorDefinition).defaultsOmittableFrom()
   def typedTermsQuietly(nodes: AST.Expression[], context: LocalContext): TypedAST.Term[] =
-    typing.withSuppressedReporting(ScalaInterop::byName(() -> body.typedTerms(nodes, context)))
+    typing.withSuppressedReporting(() -> body.typedTerms(nodes, context))
   def inferClassTypeArguments(node: AST.NewObject, raw: TypedAST.ClassType, candidate: TypedAST.ConstructorRef, formals: TypedAST.Type[], args: TypedAST.Term[]): TypedAST.Type[] {
     val typeParams = raw.typeParameters()
     val synthetic = new TypedAST.MethodDefinition(node.location(), candidate.modifier(), raw, "<init>", formals, raw, null, typeParams)
-    val bindings = typing.withSuppressedReporting(ScalaInterop::byName(() ->
-      GenericMethodTypeArguments::inferWithoutDefaults(typing, node, synthetic, args, TypeSubstitution::noSubst(), null)))
+    val bindings = typing.withSuppressedReporting(() ->
+      GenericMethodTypeArguments::inferWithoutDefaults(typing, node, synthetic, args, TypeSubstitution::noSubst(), null))
     val result = new TypedAST.Type[typeParams.length]
     for var i: Int = 0; i < typeParams.length; i++ {
       val name = typeParams[i].name()

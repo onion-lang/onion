@@ -19,7 +19,7 @@ public:
                 methodSubst: java.util.Map[String, TypedAST.Type]): TypedAST.Type[] =
     AppliedTypeViews::paramArgs(method, classSubst, methodSubst)
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    typing.report(error, node, ScalaInterop::varargs(items))
+    typing.report(error, node, items)
   def CLASS_NOT_FOUND(): SemanticError =
     SemanticError::valueOf("CLASS_NOT_FOUND")
   def MISSING_NUMERIC_INSTANCE(): SemanticError =
@@ -30,7 +30,7 @@ public:
     return owner.name()
   }
   def loadOrNull(pkg: String, simpleName: String): TypedAST.ClassType =
-    ScalaInterop::orNull(typing.load(typing.createFQCN(if pkg.isEmpty() { null } else { pkg }, simpleName)))
+    typing.load(typing.createFQCN(if pkg.isEmpty() { null } else { pkg }, simpleName))
   def interfacesOf(c: TypedAST.ClassType): java.util.List[TypedAST.ClassType] =
     c.interfaces()
   def isSuperType(a: TypedAST.Type, b: TypedAST.Type): Boolean =

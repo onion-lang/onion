@@ -26,7 +26,7 @@ public:
     return CallSupportGlue::ambiguousCallArguments(types, first.isVararg(), second.isVararg())
   }
   def mapFrom(typeRef: AST.TypeNode): TypedAST.Type =
-    ScalaInterop::orNull(typing.mapFrom(typeRef, bodyContext.mapper()))
+    typing.mapFrom(typeRef, bodyContext.mapper())
   def METHOD_NOT_FOUND(): SemanticError =
     SemanticError::valueOf("METHOD_NOT_FOUND")
   def AMBIGUOUS_METHOD(): SemanticError =

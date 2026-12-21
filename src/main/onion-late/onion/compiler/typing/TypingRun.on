@@ -87,7 +87,7 @@ public:
     val header = new OnionHeaderPass()
     val contracts = new OnionContractPasses()
     val duplication = new OnionDuplicationPass()
-    typing.`unitCount_$eq`(units.length)
+    typing.setUnitCount(units.length)
     foreach unit in units { header.run(typing, session.activate(unit)) }
     foreach unit in units { header.checkImports(typing, session.activate(unit)) }
     outline(units)

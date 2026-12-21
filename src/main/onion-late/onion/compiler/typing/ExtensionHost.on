@@ -31,7 +31,7 @@ public:
   }
 
   def lookupExtensionMethods(name: String): TypedAST.ExtensionMethodDefinition[] =
-    CollectionConverters::asJava(typing.lookupExtensionMethods(name)).toArray(new TypedAST.ExtensionMethodDefinition[0])
+    typing.lookupExtensionMethods(name).toArray(new TypedAST.ExtensionMethodDefinition[0])
   def arrayExtensionReceiver(): String = "<array>"
   def wideningReceivers(name: String): String[] = ExtensionContainers::wider(name)
   def isBuiltinContainer(name: String): Boolean {

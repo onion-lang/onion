@@ -455,21 +455,19 @@ public:
   def registerExtension(declaration: AST.ExtensionDeclaration, node: TypedAST.ClassDefinition): void {
     typing.registerExtensionDeclaration(declaration, node)
   }
-  def recordDeclaringFile(name: String): void { typing.classDeclaringFiles().update(name, unit().sourceFile()) }
+  def recordDeclaringFile(name: String): void { typing.classDeclaringFiles().put(name, unit().sourceFile()) }
 
   def isLoweredInstanceName(name: String): Boolean = typing.loweredInstanceNames().contains(name)
-  def addLoweredInstanceName(name: String): void { typing.loweredInstanceNames().addOne(name) }
+  def addLoweredInstanceName(name: String): void { typing.loweredInstanceNames().add(name) }
   /** The unit whose script container is named `name`; null when none is. */
   def containerOwner(name: String): AST.CompilationUnit? {
-    val found = typing.topLevelContainerOwners().get(name)
-    if found.isEmpty() { return null }
-    return found.get() as AST.CompilationUnit
+    return typing.topLevelContainerOwners().get(name)
   }
-  def setContainerOwner(name: String): void { typing.topLevelContainerOwners().update(name, unit()) }
+  def setContainerOwner(name: String): void { typing.topLevelContainerOwners().put(name, unit()) }
   /** The file that declared class `name`: as recorded, else the class's own, else "another file". */
   def declaringFile(name: String, existing: TypedAST.ClassType): String {
     val recorded = typing.classDeclaringFiles().get(name)
-    if !recorded.isEmpty() { return recorded.get() as String }
+    if recorded != null { return recorded }
     if (existing as Object) is TypedAST.ClassDefinition { return ((existing as Object) as TypedAST.ClassDefinition).getSourceFile() }
     return "another file"
   }
@@ -484,10 +482,10 @@ public:
   }
 
   def report(e: onion.compiler.SemanticError, node: AST.Node, items: Object[]): void {
-    typing.report(e, node, ScalaInterop::varargs(items))
+    typing.report(e, node, items)
   }
   def report(e: onion.compiler.SemanticError, location: onion.compiler.Location, items: Object[]): void {
-    typing.report(e, location, ScalaInterop::varargs(items))
+    typing.report(e, location, items)
   }
   def message(key: String, a: String, b: String): String = onion.compiler.toolbox.MessageBundle::apply(key, a as Object, b as Object)
 

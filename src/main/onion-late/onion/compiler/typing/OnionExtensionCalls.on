@@ -989,7 +989,7 @@ public:
       val items = new ArrayList[Object]()
       items.add(named.name())
       items.add(shown)
-      typing.report(error("UNKNOWN_PARAMETER_NAME"), named, CollectionConverters::asScala(items).toSeq())
+      typing.report(error("UNKNOWN_PARAMETER_NAME"), named, items.toArray())
     } else {
       calls.reportMethodNotFound(node, targetType, name, new TypedAST.Type[0], false, null, false, calls.untypedArgumentDisplay(nodeArgs, pretyped))
     }

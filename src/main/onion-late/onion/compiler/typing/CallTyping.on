@@ -96,9 +96,9 @@ public:
 
   /** A class literal denotes the raw class, even for a parameterized type. */
   def typeClassLiteral(node: AST.ClassLiteral): TypedAST.Term {
-    val found = state.mapFrom(node.typeRef())
-    if found.isEmpty() { return CallParts::noTerm() }
-    val target: Object = found.get()
+    val found: TypedAST.Type? = state.mapFrom(node.typeRef())
+    if found == null { return CallParts::noTerm() }
+    val target: Object = found
     if !(target is TypedAST.ClassType) {
       val items = new Object[2]
       items[0] = state.rootClass()

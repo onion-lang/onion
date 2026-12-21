@@ -1103,13 +1103,13 @@ public:
     if bodyContext != null {
       (bodyContext as BodyTypingContext).report(error, node, items)
     } else {
-      typing.report(error, node, CallReachParts::seqOf(items))
+      typing.report(error, node, items)
     }
   }
   def problemCount(): Int = calls.problemCount()
-  def mapFrom(node: AST.TypeNode): TypedAST.Type = unwrap(typing.mapFrom(node))
+  def mapFrom(node: AST.TypeNode): TypedAST.Type = typing.mapFrom(node)
   def resolvesQuietly(node: AST.TypeNode): Boolean {
-    val resolved: Object = typing.withSuppressedReporting(() -> JBoolean::valueOf(typing.mapFrom(node).isDefined()))
+    val resolved: Object = typing.withSuppressedReporting(() -> JBoolean::valueOf(typing.mapFrom(node) != null))
     return (resolved as JBoolean).booleanValue()
   }
   def loadOrNull(name: String): TypedAST.ClassType = (bodyContext as BodyTypingContext).loadOption(name) as TypedAST.ClassType
@@ -1359,7 +1359,7 @@ public:
     calls.extensions().tryExtensionMethodCallForSafeNav(node, target, targetType, params, context, expected as TypedAST.Type)
   def suppressed(body: java.util.function.Supplier[TypedAST.Term?]): TypedAST.Term =
     typing.withSuppressedReporting(() -> body.get()) as TypedAST.Term
-  def reportTyping(error: SemanticError, node: AST.Node, items: Object[]): void { typing.report(error, node, CallReachParts::seqOf(items)) }
+  def reportTyping(error: SemanticError, node: AST.Node, items: Object[]): void { typing.report(error, node, items) }
   def getPrefix(): String = "get"
   def isPrefix(): String = "is"
   def DUPLICATE_ARGUMENT(): SemanticError = error("DUPLICATE_ARGUMENT")

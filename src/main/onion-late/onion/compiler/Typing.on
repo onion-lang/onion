@@ -1,0 +1,481 @@
+module onion.compiler
+
+import {
+  java.io.File
+  java.util.ArrayList
+  java.util.Collections
+  java.util.HashMap
+  java.util.HashSet
+  java.util.IdentityHashMap
+  java.util.LinkedHashMap
+  java.util.LinkedHashSet
+  java.util.function.Supplier
+  onion.compiler.effects.EffectTable
+  onion.compiler.generics.Erasure
+  onion.compiler.toolbox.Paths
+  onion.compiler.typing.ExtensionContainers
+  onion.compiler.typing.OnionTypeNodes
+  onion.compiler.typing.TypeAliasEntry
+  onion.compiler.typing.TypeNameResolver
+  onion.compiler.typing.TypeParam
+  onion.compiler.typing.TypeParamScope
+  onion.compiler.typing.TypingDiagnostics
+  onion.compiler.typing.session.AstBindingIndex
+  onion.compiler.typing.session.ExtensionTable
+  onion.compiler.typing.session.TypeAliasRegistry
+  onion.compiler.typing.session.TypingGlobalState
+  onion.compiler.typing.session.TypingSession
+  onion.compiler.typing.session.TypingUnitContext
+}
+
+/** The built-in containers share the platform class table. Scan them on the
+ *  first extension lookup and let the first erased signature win. */
+final class PlatformExtensions {
+  static def receiver(tp: TypedAST.Type): String? {
+    if tp is TypedAST.NullableType { return receiver((tp as TypedAST.NullableType).innerType()) }
+    if tp is TypedAST.AppliedClassType { return (tp as TypedAST.AppliedClassType).raw().name() }
+    if tp is TypedAST.ClassType { return tp.name() }
+    if tp is TypedAST.ArrayType { return Typing::ArrayExtensionReceiver() }
+    if tp is TypedAST.BasicType && tp !== TypedAST.BasicType::VOID {
+      return PrimitiveClasses::boxed(ClassTable::shared(), tp as TypedAST.BasicType).name()
+    }
+    return null
+  }
+
+  static def scan(): Map[String, List[TypedAST.ExtensionMethodDefinition]] {
+    val registered = new HashSet[String]()
+    val out = new HashMap[String, List[TypedAST.ExtensionMethodDefinition]]()
+    foreach name in ExtensionContainers::builtins() {
+      val container: TypedAST.ClassType? = ClassTable::shared().loadOrNull(name)
+      if container == null { continue }
+      foreach method in container.methods() {
+        val args = method.arguments()
+        if !Modifier::isStatic(method.modifier()) || !Modifier::isPublic(method.modifier()) || args.length == 0 { continue }
+        val key = receiver(args[0])
+        if key == null { continue }
+        val signature = new StringBuilder(key).append("#").append(method.name())
+        foreach arg in args { signature.append(Erasure::asmType(arg).getDescriptor()) }
+        if !registered.add(signature.toString()) { continue }
+        val rest = new TypedAST.Type[args.length - 1]
+        System::arraycopy(args, 1, rest, 0, rest.length)
+        val group = out.computeIfAbsent(key, { _ -> new ArrayList[TypedAST.ExtensionMethodDefinition]() })
+        group.add(new TypedAST.ExtensionMethodDefinition(null, method.modifier(), args[0], container,
+          method.name(), rest, method.returnType(), null, method.typeParameters()))
+      }
+    }
+    foreach entry in out.entrySet() { entry.setValue(Collections::unmodifiableList(entry.getValue())) }
+    return Collections::unmodifiableMap(out)
+  }
+
+  static val methods: Map[String, List[TypedAST.ExtensionMethodDefinition]] = scan()
+
+public:
+  static def methodsOf(name: String): List[TypedAST.ExtensionMethodDefinition] {
+    val found = methods.get(name)
+    if found != null { return found }
+    return Collections::emptyList()
+  }
+
+}
+
+final class PrimitiveClasses {
+public:
+  static def boxed(table: ClassTable, tp: TypedAST.BasicType): TypedAST.ClassType {
+    if tp === TypedAST.BasicType::BOOLEAN { return table.loadRequired("java.lang.Boolean") }
+    if tp === TypedAST.BasicType::BYTE { return table.loadRequired("java.lang.Byte") }
+    if tp === TypedAST.BasicType::SHORT { return table.loadRequired("java.lang.Short") }
+    if tp === TypedAST.BasicType::CHAR { return table.loadRequired("java.lang.Character") }
+    if tp === TypedAST.BasicType::INT { return table.loadRequired("java.lang.Integer") }
+    if tp === TypedAST.BasicType::LONG { return table.loadRequired("java.lang.Long") }
+    if tp === TypedAST.BasicType::FLOAT { return table.loadRequired("java.lang.Float") }
+    if tp === TypedAST.BasicType::DOUBLE { return table.loadRequired("java.lang.Double") }
+    throw new IllegalArgumentException("Not a boxable primitive type: " + tp.name())
+  }
+}
+
+/** One compilation. The active unit changes between passes, so accessors
+ *  consult the session each time instead of retaining an earlier unit. */
+class Typing {
+  val config: CompilerConfig
+  val initial: TypeParamScope = new TypeParamScope()
+  val global: TypingGlobalState
+  val state: TypingSession
+  val diagnostics: TypingDiagnostics
+  val typeNodes: OnionTypeNodes
+  var effects: EffectTable.Table? = null
+  var count: Int = 1
+  val cycles: LinkedHashSet[TypedAST.ClassDefinition] = new LinkedHashSet[TypedAST.ClassDefinition]()
+  val sources: IdentityHashMap[TypedAST.Term, AST.Expression] = new IdentityHashMap[TypedAST.Term, AST.Expression]()
+  val instances: HashMap[InstanceKey, String] = new HashMap[InstanceKey, String]()
+  val lowered: HashSet[String] = new HashSet[String]()
+  val owners: HashMap[String, AST.CompilationUnit] = new HashMap[String, AST.CompilationUnit]()
+  val files: HashMap[String, String] = new HashMap[String, String]()
+  val scripts: HashSet[String] = new HashSet[String]()
+  val duplicates: Set[AST.CompilationUnit] = Collections::newSetFromMap(new IdentityHashMap[AST.CompilationUnit, JBoolean]())
+
+  def current(): TypingUnitContext = state.currentContext()
+
+  /** Muted errors are keyed by source position because the same expression can
+   *  be visited once per overload before a winning candidate is known. */
+  record Site(file: String, line: Int, column: Int)
+  record Jump(error: SemanticError, location: Location)
+  val retired: HashSet[Site] = new HashSet[Site]()
+  val mutedSelf: LinkedHashMap[Site, Location] = new LinkedHashMap[Site, Location]()
+  val settled: HashSet[Site] = new HashSet[Site]()
+  val mutedJumps: LinkedHashMap[Site, Jump] = new LinkedHashMap[Site, Jump]()
+
+  def site(node: AST.Node): Site = new Site(unit_().sourceFile(), node.location().line(), node.location().column())
+
+  def reportOutstanding(): void {
+    foreach entry in mutedSelf.entrySet() {
+      val key = entry.getKey()
+      if retired.add(key) {
+        diagnostics.reportIn(key.file(), SemanticError::valueOf("SELF_RETIRED"), entry.getValue(), new Object[0])
+      }
+    }
+    foreach entry in mutedJumps.entrySet() {
+      val key = entry.getKey()
+      val jump = entry.getValue()
+      if settled.add(key) { diagnostics.reportIn(key.file(), jump.error(), jump.location(), new Object[0]) }
+    }
+  }
+
+  /** Identify an offending edge before cutting it. Use a fresh visited set
+   *  for each edge so one successful path cannot hide another. */
+  def reaches(parent: TypedAST.ClassType?, target: TypedAST.ClassDefinition, seen: Set[TypedAST.ClassType]): Boolean {
+    if parent == null { return false }
+    val raw = if parent is TypedAST.AppliedClassType { (parent as TypedAST.AppliedClassType).raw() } else { parent }
+    if raw === target { return true }
+    if !seen.add(raw) { return false }
+    if reaches(raw.superClass(), target, seen) { return true }
+    foreach p in raw.interfaces() { if reaches(p, target, seen) { return true } }
+    return false
+  }
+
+  def touches(value: Object?, seen: Set[TypedAST.ClassType]): Boolean {
+    if value is TypedAST.AppliedClassType { return touches((value as TypedAST.AppliedClassType).raw(), seen) }
+    if value is TypedAST.NullableType { return touches((value as TypedAST.NullableType).innerType(), seen) }
+    if !(value is TypedAST.ClassType) { return false }
+    val t = value as TypedAST.ClassType
+    if !seen.add(t) { return false }
+    if cycles.contains(t) || touches(t.superClass(), seen) { return true }
+    foreach parent in t.interfaces() { if touches(parent, seen) { return true } }
+    return false
+  }
+
+  def touches(value: Object?): Boolean = touches(value, new HashSet[TypedAST.ClassType]())
+
+  /** Suppress only errors attributable to the cut hierarchy. Unrelated bad
+   *  arguments must still be reported on a class with a cyclic parent. */
+  def cascadesFromCycle(error: SemanticError, items: Object[]): Boolean {
+    if cycles.isEmpty() { return false }
+    if error == SemanticError::valueOf("INCOMPATIBLE_TYPE") {
+      return items.length == 2 && touches(items[0]) && touches(items[1])
+    }
+    if error != SemanticError::valueOf("METHOD_NOT_FOUND") || items.length < 2 || !(items[1] is String) { return false }
+    val receiver = items[0]
+    val name = items[1] as String
+    if touches(receiver) {
+      foreach definition in cycles {
+        foreach m in definition.methods() { if m.name() == name { return true } }
+      }
+    }
+    if !(receiver is TypedAST.ClassType) || items.length < 3 { return false }
+    val args = AST::parts(items[2])
+    if args == null { return false }
+    foreach method in (receiver as TypedAST.ClassType).methods(name) {
+      val parameters = method.arguments()
+      if parameters.length != args.length { continue }
+      var related = false
+      var matches = true
+      for var i: Int = 0; i < parameters.length; i++ {
+        if touches(parameters[i]) && touches(args[i]) { related = true }
+        else if parameters[i] != args[i] { matches = false; break }
+      }
+      if matches && related { return true }
+    }
+    return false
+  }
+
+public:
+  record InstanceKey(traitName: String, typeName: String)
+  record ArrayBase(component: AST.TypeDescriptor, dimension: Int)
+
+  def this(config: CompilerConfig) {
+    this.config = config
+    val parent: ClassTable? = if ClassTable::classpathFirst() { null } else { ClassTable::shared() }
+    val table = new ClassTable(String::join(File::pathSeparator, config.classPath()), parent)
+    global = new TypingGlobalState(table, new AstBindingIndex(), new HashMap[String, TypeNameResolver](),
+      new IdentityHashMap[AST.Node, List[TypeParam]](), new TypeAliasRegistry(),
+      new ExtensionTable((name: String) -> PlatformExtensions::methodsOf(name)),
+      new SemanticErrorReporter(config.maxErrorReports()), new WarningReporter(config.warningLevel(), config.suppressedWarnings()))
+    state = new TypingSession(config, global, initial)
+    diagnostics = new TypingDiagnostics(state)
+    typeNodes = new OnionTypeNodes(this)
+  }
+
+  static def ArrayExtensionReceiver(): String = "<array>"
+  static def isArrayPipeline(name: String): Boolean {
+    foreach method in PlatformExtensions::methodsOf(ArrayExtensionReceiver()) {
+      if method.name() == name { return true }
+    }
+    return false
+  }
+
+  def boxedClass(tp: TypedAST.BasicType): TypedAST.ClassType = PrimitiveClasses::boxed(table_(), tp)
+  def boxedTypeArgument(arg: TypedAST.Type): TypedAST.Type {
+    if arg is TypedAST.BasicType && arg !== TypedAST.BasicType::VOID { return boxedClass(arg as TypedAST.BasicType) as TypedAST.Type }
+    return arg
+  }
+
+  def split(descriptor: AST.TypeDescriptor): ArrayBase {
+    var component = descriptor
+    var dimension = 0
+    while component is AST.ArrayType {
+      component = (component as AST.ArrayType).component()
+      dimension++
+    }
+    return new ArrayBase(component, dimension)
+  }
+
+  def session(): TypingSession = state
+  def emptyTypeParams(): TypeParamScope = initial
+  def traitInstances(): Map[InstanceKey, String] = instances
+  def loweredInstanceNames(): Set[String] = lowered
+  def contractMode(): ContractMode = config.contracts()
+  def contractsEnabled(): Boolean = contractMode() != ContractMode::Off
+  def contractClauseSources(): IdentityHashMap[TypedAST.Term, AST.Expression] = sources
+  def unitCount(): Int = count
+  def setUnitCount(total: Int): void { count = total }
+
+  /** Load library effect tables once, only for programs that need them. */
+  synchronized def effectTable(): EffectTable.Table {
+    if effects == null {
+      val loaded = EffectTable::forClasspath(config.classPath())
+      foreach problem in loaded.problems() {
+        val at = new Location(problem.line(), 1)
+        if problem.kind() == EffectTable.ProblemKind::Malformed {
+          global.warnings().libraryEffectTableMalformed(problem.source(), at, problem.message())
+        } else {
+          global.warnings().libraryEffectTableForeignClass(problem.source(), at, problem.message())
+        }
+      }
+      effects = loaded.table()
+    }
+    return effects!!
+  }
+
+  def cyclicDefinitions(): Set[TypedAST.ClassDefinition] = cycles
+  def cutInheritanceCycles(): void {
+    foreach definition in cycles {
+      if reaches(definition.superClass(), definition, new HashSet[TypedAST.ClassType]()) { definition.setSuperClass(rootClass()) }
+      val kept = new ArrayList[TypedAST.ClassType]()
+      foreach parent in definition.interfaces() {
+        if !reaches(parent, definition, new HashSet[TypedAST.ClassType]()) { kept.add(parent) }
+      }
+      if kept.size() != definition.interfaces().size() { definition.setInterfaces(kept.toArray(new TypedAST.ClassType[0])) }
+    }
+  }
+
+  def dropProvedEnsuresGuard(className: String, methodName: String, location: Location): void {
+    if contractMode() != ContractMode::Runtime { return }
+    val definition: TypedAST.ClassDefinition? = table_().classes().getOrNull(className)
+    if definition == null { return }
+    val guards = definition.ensuresGuards().remove(new TypedAST.EnsuresGuardKey(methodName, location))
+    if guards == null { return }
+    foreach method in definition.methods() {
+      if !(method is TypedAST.MethodDefinition) || method.name() != methodName { continue }
+      val m = method as TypedAST.MethodDefinition
+      if m.location() != location { continue }
+      val block = m.getBlock()
+      val kept = new ArrayList[TypedAST.ActionStatement]()
+      foreach statement in block.statements() {
+        var keep = true
+        foreach guard in guards { if guard === statement { keep = false; break } }
+        if keep { kept.add(statement) }
+      }
+      if kept.size() != block.statements().length {
+        m.setBlock(new TypedAST.StatementBlock(block.location(), kept.toArray(new TypedAST.ActionStatement[0])))
+      }
+    }
+  }
+
+  def finish(): List[TypedAST.ClassDefinition] {
+    reportOutstanding()
+    diagnostics.finishOrThrow()
+    return table_().classes().values()
+  }
+
+  def suppressedErrorCount(): Long = diagnostics.suppressedErrorCount()
+  def reportingEnabled(): Boolean = current().reportingSuppressed() == 0
+
+  def reportRetiredSelf(node: AST.Node): void {
+    val key = site(node)
+    if reportingEnabled() {
+      if retired.add(key) { report(SemanticError::valueOf("SELF_RETIRED"), node, new Object[0]) }
+    } else if !retired.contains(key) { mutedSelf.putIfAbsent(key, node.location()) }
+  }
+
+  def reportLoopJumpOutsideLoop(error: SemanticError, node: AST.Node): void {
+    val key = site(node)
+    if reportingEnabled() { settled.add(key) }
+    else if !settled.contains(key) { mutedJumps.putIfAbsent(key, new Jump(error, node.location())) }
+    report(error, node, new Object[0])
+  }
+
+  def acceptLoopJump(node: AST.Node): void {
+    if reportingEnabled() { settled.add(site(node)) }
+  }
+
+  def withSuppressedReporting[A](block: Supplier[A]): A {
+    val context = current()
+    context.setReportingSuppressed(context.reportingSuppressed() + 1)
+    try { return block.get() }
+    finally { context.setReportingSuppressed(context.reportingSuppressed() - 1) }
+  }
+
+  /** A rejected overload may leave a bound error behind. Attach each error
+   *  to the corresponding typed term and report only those retained (#2538). */
+  def reportBoundError(call: AST.Node, error: SemanticError, node: AST.Node, items: Object[]): void {
+    if reportingEnabled() { report(error, node, items) }
+    else {
+      val later: Runnable = () -> { report(error, node, items) }
+      current().mutedBoundErrors.add(AST::pair(call, later))
+    }
+  }
+
+  def mutedBoundErrorMark(): Int = current().mutedBoundErrors.size()
+  def claimMutedBoundErrors(mark: Int, node: AST.Node, term: TypedAST.Term?): void =
+    current().claimMutedBoundErrors(mark, node, term)
+  def reportBoundErrorsKeptIn(term: TypedAST.Term): void {
+    val kept = current().boundErrorsByTerm
+    if !kept.isEmpty() && reportingEnabled() {
+      new OnionTermScans().exists(term, true, true, (node: Object) -> {
+        val errors = kept.remove(node)
+        if errors != null { foreach error in errors { error.run() } }
+        kept.isEmpty()
+      })
+    }
+  }
+
+  /** Flush at the outermost scope only, once all F-bounds are available. */
+  def withDeferredBoundChecks[A](block: Supplier[A]): A {
+    val context = current()
+    context.setDeferringBoundChecks(context.deferringBoundChecks() + 1)
+    try {
+      val result = block.get()
+      if context.deferringBoundChecks() == 1 { context.takeBoundChecks().run() }
+      return result
+    } finally { context.setDeferringBoundChecks(context.deferringBoundChecks() - 1) }
+  }
+
+  def holdBoundChecks(block: Runnable): Runnable {
+    val context = current()
+    context.setDeferringBoundChecks(context.deferringBoundChecks() + 1)
+    try {
+      block.run()
+      if context.deferringBoundChecks() == 1 { return context.takeBoundChecks() }
+      return () -> {}
+    } finally { context.setDeferringBoundChecks(context.deferringBoundChecks() - 1) }
+  }
+
+  def boundChecksDeferred(): Boolean = current().deferringBoundChecks() > 0
+  def deferBoundCheck(check: Runnable): void { current().deferredBoundChecks.add(check) }
+
+  def report(error: SemanticError, node: AST.Node, items: Object[]): void =
+    report(error, node.location(), items)
+  def report(error: SemanticError, location: Location, items: Object[]): void {
+    if !cascadesFromCycle(error, items) { diagnostics.report(error, location, items) }
+  }
+  def reportIn(file: String, error: SemanticError, node: AST.Node, items: Object[]): void =
+    diagnostics.reportIn(file, error, node.location(), items)
+  def reportUnusedVariables(context: LocalContext): void = diagnostics.reportUnusedVariables(context)
+  def checkAndReportShadowing(name: String, location: Location, context: LocalContext): void =
+    diagnostics.checkAndReportShadowing(name, location, context)
+
+  def createFQCN(moduleName: String?, simpleName: String): String =
+    if moduleName == null { simpleName } else { moduleName + "." + simpleName }
+  def load(name: String): TypedAST.ClassType = table_().loadOrNull(name)
+  def loadRequired(name: String): TypedAST.ClassType = table_().loadRequired(name)
+  def loadArray(base: TypedAST.Type, dimension: Int): TypedAST.ArrayType = table_().loadArray(base, dimension)
+  def rootClass(): TypedAST.ClassType = table_().rootClass()
+
+  def otherTopLevelClasses(): List[TypedAST.ClassType] {
+    val result = new ArrayList[TypedAST.ClassType]()
+    val names = new ArrayList[String](owners.keySet())
+    Collections::sort(names)
+    val own = topClass()
+    foreach name in names {
+      if name == own { continue }
+      val c: TypedAST.ClassType? = load(name)
+      if c != null { result.add(c) }
+    }
+    return result
+  }
+  def loadTopClass(): TypedAST.ClassType {
+    if ownsTopClass() { return load(topClass()) }
+    return null as TypedAST.ClassType
+  }
+
+  def topLevelContainerOwners(): Map[String, AST.CompilationUnit] = owners
+  def classDeclaringFiles(): Map[String, String] = files
+  def scriptOverClassNames(): Set[String] = scripts
+  def duplicateScriptUnits(): Set[AST.CompilationUnit] = duplicates
+
+  def ownsTopClass(): Boolean {
+    val owner = owners.get(topClass())
+    return owner == null || owner === unit_() || duplicates.contains(unit_())
+  }
+  def findTopClassMapper(): TypeNameResolver {
+    if ownsTopClass() { return find(topClass()) }
+    return null as TypeNameResolver
+  }
+  def topClass(): String {
+    val part = unit_().`module`()
+    val name: String? = if part != null { part.name() } else { null }
+    return createFQCN(name, Paths::cutExtension(unit_().sourceFile()) + "Main")
+  }
+
+  def problems(): CompileError[] = diagnostics.problems()
+  def problemCount(): Int = diagnostics.problemCount()
+  def warnings(): List[CompileWarning] = warningReporter_().getWarnings()
+  def typedBindings(): Map[AST.Node, TypedAST.Node] = global.bindings().allTypedBindings()
+  def sourceClasses(): TypedAST.ClassDefinition[] = table_().classes().values().toArray(new TypedAST.ClassDefinition[0])
+  def put(ast: AST.Node, typed: TypedAST.Node): void = global.bindings().bind(ast, typed)
+  def lookupAST(typed: TypedAST.Node): AST.Node = global.bindings().astOrNull(typed) as AST.Node
+  def lookupKernelNode(ast: AST.Node): TypedAST.Node = global.bindings().typedOrNull(ast) as TypedAST.Node
+  def typedNodeOf(ast: AST.Node): TypedAST.Node = lookupKernelNode(ast)
+  def add(name: String, mapper: TypeNameResolver): void { global.mappers().put(name, mapper) }
+  def find(name: String): TypeNameResolver = global.mappers().get(name)
+
+  def registerExtensionDeclaration(decl: AST.ExtensionDeclaration, container: TypedAST.ClassDefinition): void =
+    global.extensions().registerDeclaration(decl, container)
+  def claimExtensionReceiver(receiver: String, container: TypedAST.ClassDefinition): Boolean =
+    global.extensions().claimReceiver(receiver, container)
+  def registerExtensionMethod(receiver: String, method: TypedAST.ExtensionMethodDefinition): void =
+    global.extensions().registerMethod(receiver, method)
+  def lookupExtensionMethods(receiver: String): List[TypedAST.ExtensionMethodDefinition] =
+    global.extensions().methodsOf(receiver)
+
+  def typesOf(arguments: List[AST.Argument]): TypedAST.Type[] = typeNodes.typesOf(arguments)
+  def checkInferredTypeArgumentBounds(node: AST.TypeNode, applied: TypedAST.AppliedClassType): void =
+    typeNodes.checkInferredTypeArgumentBounds(node, applied)
+  def mapFrom(node: AST.TypeNode): TypedAST.Type = typeNodes.mapFrom(node, mapper_(), false)
+  def mapFrom(node: AST.TypeNode, mapper: TypeNameResolver): TypedAST.Type = typeNodes.mapFrom(node, mapper, false)
+  def mapFromExtensionReceiver(node: AST.TypeNode): TypedAST.Type = typeNodes.mapFromExtensionReceiver(node, mapper_())
+  def mapFromDeclared(node: AST.TypeNode): TypedAST.Type = typeNodes.mapFrom(node, mapper_(), true)
+  def mapFromDeclared(node: AST.TypeNode, mapper: TypeNameResolver): TypedAST.Type = typeNodes.mapFrom(node, mapper, true)
+  def createTypeParams(nodes: List[AST.TypeParameter]): List[TypeParam] = typeNodes.createTypeParams(nodes)
+
+  def table_(): ClassTable = global.table()
+  def currentDefinition(): TypedAST.ClassDefinition = current().currentDefinition()
+  def mapper_(): TypeNameResolver = current().currentMapper()
+  def unit_(): AST.CompilationUnit = current().unit
+  def typeParams_(): TypeParamScope = current().currentTypeParams()
+  def setTypeParams(value: TypeParamScope): void = current().setCurrentTypeParams(value)
+  def declaredTypeParams_(): Map[AST.Node, List[TypeParam]] = global.declaredTypeParams()
+  def typeAliases_(): Map[String, TypeAliasEntry] = global.typeAliases().entries
+  def typeAliasResolutionStack_(): Set[String] = global.typeAliases().resolutionStack
+  def reporter_(): SemanticErrorReporter = diagnostics.reporter()
+  def warningReporter_(): WarningReporter = diagnostics.warningReporter()
+}

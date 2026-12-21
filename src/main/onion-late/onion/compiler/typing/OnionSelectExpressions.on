@@ -1008,22 +1008,18 @@ public:
   def withCast(term: TypedAST.Term, target: TypedAST.Type): TypedAST.Term = TypeSubst::withCast(term, target)
   /** A type written in the source; null when it does not resolve (its error reported). */
   def mapFrom(node: AST.TypeNode): TypedAST.Type? {
-    val found = typing.mapFrom(node)
-    if found.isDefined() { return found.get() }
-    return null
+    return typing.mapFrom(node)
   }
   /** A class by name; null when there is none. */
   def loadOrNone(name: String): TypedAST.ClassType? {
-    val found = typing.load(name)
-    if found.isDefined() { return found.get() }
-    return null
+    return typing.load(name)
   }
   def loadOrNull(name: String): TypedAST.ClassType? = bodyContext.table().loadOrNull(name)
   def typingRootClass(): TypedAST.ClassType = typing.rootClass()
   def tableRootClass(): TypedAST.ClassType = bodyContext.table().rootClass()
   /** Reports through the typing facade, as record patterns always have. */
   def reportTyping(error: SemanticError, node: AST.Node, items: Object[]): void {
-    typing.report(error, node, seqOf(items))
+    typing.report(error, node, items)
   }
   def permittedNames(ct: TypedAST.ClassType): java.util.List[String] = ct.javaPermittedSubclassNames()
   def isRecordClass(ct: TypedAST.ClassType): Boolean {

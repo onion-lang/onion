@@ -16,7 +16,7 @@ class OverrideContractPruningSpec extends AnyFunSuite:
   private def check(includeMatch: Boolean): CountingTable =
     val table = new CountingTable
     val typing = new Typing(CompilerConfig(Seq.empty, "", "UTF-8", "", 10)):
-      override private[compiler] def table_ : ClassTable = table
+      override def table_(): ClassTable = table
     val base = new ClassDefinition(null, false, 0, "Base", null, java.util.Collections.emptyList())
     val child = new ClassDefinition(null, false, 0, "Child", base, java.util.Collections.emptyList())
     def method(owner: ClassDefinition, name: String): MethodDefinition =

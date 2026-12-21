@@ -26,7 +26,7 @@ final class GenericMethodTypeArguments {
       items[3] = JInteger::valueOf(count)
     }
     val code = if generic { "METHOD_TYPE_ARGUMENT_ARITY_MISMATCH" } else { "METHOD_NOT_GENERIC" }
-    typing.report(SemanticError::valueOf(code), node, ScalaInterop::varargs(items))
+    typing.report(SemanticError::valueOf(code), node, items)
   }
 
 public:
@@ -72,13 +72,12 @@ public:
     val mapped = new TypedAST.Type[typeArgs.size()]
     for var i: Int = 0; i < mapped.length; i++ {
       val written = typeArgs.get(i)
-      val result = typing.mapFrom(written)
-      if result.isEmpty() { return null }
-      val tp = result.get()
+      val tp: TypedAST.Type? = typing.mapFrom(written)
+      if tp == null { return null }
       if tp === TypedAST.BasicType::VOID {
         val items = new Object[1]
         items[0] = tp.name()
-        typing.report(SemanticError::valueOf("TYPE_ARGUMENT_MUST_BE_REFERENCE"), written, ScalaInterop::varargs(items))
+        typing.report(SemanticError::valueOf("TYPE_ARGUMENT_MUST_BE_REFERENCE"), written, items)
         return null
       }
       mapped[i] = tp

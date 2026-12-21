@@ -523,26 +523,22 @@ public:
     return out
   }
   def useTopClassMapper(): void {
-    val m = typing.findTopClassMapper()
-    if !m.isEmpty() { unitContext.setCurrentMapper(m.get() as TypeNameResolver) }
+    val m: TypeNameResolver? = typing.findTopClassMapper()
+    if m != null { unitContext.setCurrentMapper(m) }
   }
   /** Makes `clazz` the class being checked, with its own name resolver. */
   def enter(clazz: TypedAST.ClassDefinition): void {
     unitContext.setCurrentDefinition(clazz)
-    val m = typing.find(clazz.name())
-    if !m.isEmpty() { unitContext.setCurrentMapper(m.get() as TypeNameResolver) }
+    val m: TypeNameResolver? = typing.find(clazz.name())
+    if m != null { unitContext.setCurrentMapper(m) }
   }
   def currentDefinition(): TypedAST.ClassDefinition = unitContext.currentDefinition()
   /** The typed node of a declaration; null when it has none. */
   def kernelOf(node: AST.Node): TypedAST.Node? {
-    val found = typing.lookupKernelNode(node)
-    if found.isEmpty() { return null }
-    return found.get() as TypedAST.Node
+    return typing.lookupKernelNode(node)
   }
   def load(name: String): TypedAST.ClassType? {
-    val found = typing.load(name)
-    if found.isEmpty() { return null }
-    return found.get() as TypedAST.ClassType
+    return typing.load(name)
   }
   def methodsOf(tp: TypedAST.ClassType): TypedAST.Method[] = tp.methods().toArray(new TypedAST.Method[0])
   def interfacesOf(tp: TypedAST.ClassType): TypedAST.ClassType[] {
@@ -558,9 +554,9 @@ public:
     onion.compiler.toolbox.Classes::getInterfaceMethods(tp).toArray(new TypedAST.Method[0])
   def typeArgumentName(tp: TypedAST.Type): String = OnionTypingChecks::typeArgumentName(tp)
   def hasTraitInstance(traitName: String, typeKey: String): Boolean =
-    typing.traitInstances().contains(new scala.Tuple2[String, String](traitName, typeKey))
+    typing.traitInstances().containsKey(new onion.compiler.Typing.InstanceKey(traitName, typeKey))
   def putTraitInstance(traitName: String, typeKey: String, className: String): void {
-    typing.traitInstances().update(new scala.Tuple2[String, String](traitName, typeKey), className)
+    typing.traitInstances().put(new onion.compiler.Typing.InstanceKey(traitName, typeKey), className)
   }
   def checkExtensionShadowing(node: AST.Node, method: TypedAST.ExtensionMethodDefinition): void {
     ExtensionShadowCheck::check(typing, node, method)
@@ -629,7 +625,7 @@ public:
   }
 
   def report(e: onion.compiler.SemanticError, node: AST.Node, items: Object[]): void {
-    typing.report(e, node, ScalaInterop::varargs(items))
+    typing.report(e, node, items)
   }
   def accessorRedefined(componentType: TypedAST.Type): Object = new onion.compiler.SemanticErrorReporter.RecordAccessorRedefined(componentType)
   def objectMethodClash(isStatic: Boolean): Object = new onion.compiler.SemanticErrorReporter.RecordObjectMethodClash(isStatic)

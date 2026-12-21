@@ -63,36 +63,36 @@ public:
   def arrayOf(tp: TypedAST.Type): TypedAST.Type =
     typing.table_().loadArray(tp, 1)
   def topClass(): TypedAST.ClassType =
-    ScalaInterop::orNull(typing.loadTopClass())
+    typing.loadTopClass()
   def fqcn(name: String): String {
     val moduleDecl = unit().`module`()
     if moduleDecl != null { return typing.createFQCN(moduleDecl.name(), name) }
     return typing.createFQCN(null, name)
   }
   def kernelOf(node: AST.Node): TypedAST.Node =
-    ScalaInterop::orNull(typing.lookupKernelNode(node))
+    typing.lookupKernelNode(node)
   def astOf(node: TypedAST.Node): AST.Node =
-    ScalaInterop::orNull(typing.lookupAST(node))
+    typing.lookupAST(node)
   def put(node: AST.Node, kernel: TypedAST.Node): void =
     typing.put(node, kernel)
   def useTopClassMapper(): void {
-    val found = typing.findTopClassMapper()
-    if found.isDefined() { unitContext.setCurrentMapper(found.get()) }
+    val found: TypeNameResolver? = typing.findTopClassMapper()
+    if found != null { unitContext.setCurrentMapper(found) }
   }
   def enter(definition: TypedAST.ClassDefinition): void {
     unitContext.setCurrentDefinition(definition)
     useMapperOf(definition.name())
   }
   def useMapperOf(name: String): void {
-    val found = typing.find(name)
-    if found.isDefined() { unitContext.setCurrentMapper(found.get()) }
+    val found: TypeNameResolver? = typing.find(name)
+    if found != null { unitContext.setCurrentMapper(found) }
   }
   def currentDefinition(): TypedAST.ClassDefinition =
     unitContext.currentDefinition()
   def currentMapper(): TypeNameResolver =
     unitContext.currentMapper()
   def resolverOf(name: String): TypeNameResolver =
-    ScalaInterop::orNull(typing.find(name))
+    typing.find(name)
   def currentAccess(): Int =
     unitContext.currentAccess()
   def setCurrentAccess(access: Int): void =
@@ -120,7 +120,7 @@ public:
   }
   def reportNowhere(error: SemanticError, items: Object[]): void {
     val absent: Location? = null
-    typing.report(error, absent as Location, ScalaInterop::varargs(items))
+    typing.report(error, absent as Location, items)
   }
   def typeParameters(params: List[TypeParam]): TypedAST.TypeParameter[] {
     val result = new ArrayList[TypedAST.TypeParameter]()
@@ -154,19 +154,16 @@ public:
     try { body.run() } finally { typing.setTypeParams(previous) }
   }
   def typesOf(args: List[AST.Argument]): TypedAST.Type[] {
-    val types = typing.typesOf(ScalaInterop::list(args))
-    if types.isDefined() { return CollectionConverters::asJava(types.get()).toArray(new TypedAST.Type[0]) }
-    val absent: TypedAST.Type[]? = null
-    return absent as TypedAST.Type[]
+    return typing.typesOf(args)
   }
   def mapFrom(node: AST.TypeNode): TypedAST.Type =
-    ScalaInterop::orNull(typing.mapFromDeclared(node))
+    typing.mapFromDeclared(node)
   def mapFrom(node: AST.TypeNode, mapper: TypeNameResolver): TypedAST.Type =
-    ScalaInterop::orNull(typing.mapFromDeclared(node, mapper))
+    typing.mapFromDeclared(node, mapper)
   def plainString(at: AST.TypeNode): TypedAST.Type =
     mapFrom(new AST.TypeNode(at.location(), new AST.ReferenceType("String", false), at.isRelaxed()))
   def receiverType(node: AST.ExtensionDeclaration): TypedAST.Type =
-    ScalaInterop::orNull(typing.mapFromExtensionReceiver(node.receiverType()))
+    typing.mapFromExtensionReceiver(node.receiverType())
   def throwsTypes(nodes: List[AST.TypeNode]): TypedAST.ClassType[] {
     val result = new ArrayList[TypedAST.ClassType]()
     foreach node in nodes {
@@ -176,9 +173,9 @@ public:
     return result.toArray(new TypedAST.ClassType[0])
   }
   def erasedParameterDescriptors(m: AST.MethodDeclaration): String[] =
-    typing.withSuppressedReporting(ScalaInterop::byName(() -> descriptors(m)))
+    typing.withSuppressedReporting(() -> descriptors(m))
   def withDeferredBoundChecks(body: java.util.function.Supplier[TypedAST.ClassType]): TypedAST.ClassType =
-    typing.withDeferredBoundChecks(ScalaInterop::byName(body))
+    typing.withDeferredBoundChecks(body)
   def displayName(tp: TypedAST.Type): String =
     tp.displayName()
   def nameOf(tp: TypedAST.Type): String =
@@ -201,7 +198,7 @@ public:
     typing.claimExtensionReceiver(receiver, container)
   def registerExtensionMethod(receiver: String, method: TypedAST.ExtensionMethodDefinition): void =
     typing.registerExtensionMethod(receiver, method)
-  def addCyclic(definition: TypedAST.ClassDefinition): void { typing.cyclicDefinitions().append(definition) }
+  def addCyclic(definition: TypedAST.ClassDefinition): void { typing.cyclicDefinitions().add(definition) }
   def writtenForm(desc: AST.TypeDescriptor): String =
     TypeCheckingHelpers::writtenForm(desc)
   def annotationNames(nodes: List[AST.Annotation]): SSet[String] {
@@ -310,9 +307,9 @@ public:
     }
   }
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    typing.report(error, node, ScalaInterop::varargs(items))
+    typing.report(error, node, items)
   def report(error: SemanticError, location: Location, items: Object[]): void =
-    typing.report(error, location, ScalaInterop::varargs(items))
+    typing.report(error, location, items)
   def CYCLIC_INHERITANCE(): SemanticError =
     SemanticError::valueOf("CYCLIC_INHERITANCE")
   def RECORD_FROM_COMPONENT_UNSUPPORTED(): SemanticError =

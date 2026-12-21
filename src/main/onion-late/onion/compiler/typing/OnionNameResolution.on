@@ -438,9 +438,9 @@ public:
   def descriptors(xs: java.util.List[AST.TypeDescriptor]): AST.TypeDescriptor[] =
     xs.toArray(new AST.TypeDescriptor[0])
   def splitBase(desc: AST.TypeDescriptor): AST.TypeDescriptor =
-    (typing.split(desc) as scala.Tuple2[Object, Object])._1() as AST.TypeDescriptor
+    typing.split(desc).component()
   def splitDimension(desc: AST.TypeDescriptor): Int =
-    ((typing.split(desc) as scala.Tuple2[Object, Object])._2() as Integer).intValue()
+    typing.split(desc).dimension()
 
   // Types.
   def isVoid(tp: TypedAST.Type): Boolean = (tp as Object) === (TypedAST.BasicType::VOID as Object)
@@ -581,7 +581,7 @@ public:
     return TypeSubstitution::substituteType(target, subst, TypeSubstitution::noSubst(), false)
   }
   def report(e: onion.compiler.SemanticError, node: AST.Node, items: Object[]): void {
-    typing.report(e, node, ScalaInterop::varargs(items))
+    typing.report(e, node, items)
   }
 
   def CYCLIC_TYPE_ALIAS(): onion.compiler.SemanticError = ScalaInterop::semanticError("CYCLIC_TYPE_ALIAS")

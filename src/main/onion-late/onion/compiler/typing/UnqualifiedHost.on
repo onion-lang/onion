@@ -96,7 +96,7 @@ public:
   def suppressedErrorCount(): Long =
     calls.typing().suppressedErrorCount()
   def suppressed(body: java.util.function.Supplier[TypedAST.Term[]]): TypedAST.Term[] =
-    calls.typing().withSuppressedReporting(ScalaInterop::byName(body))
+    calls.typing().withSuppressedReporting(body)
   def findMethods(target: TypedAST.ClassType, name: String, params: TypedAST.Term[]): TypedAST.Method[] =
     MethodResolution::findMethods(target, name, params, bodyContext.table())
   def findAccessibleMethods(target: TypedAST.ClassType, name: String, params: TypedAST.Term[]): TypedAST.Method[] =

@@ -36,27 +36,27 @@ final class TypeBodyHost(val typing: Typing, val unitContext: TypingUnitContext,
 
 public:
   def methodOf(node: AST.Node): TypedAST.MethodDefinition {
-    val found: Object? = ScalaInterop::orNull(typing.lookupKernelNode(node))
+    val found: Object? = typing.lookupKernelNode(node)
     if found is TypedAST.MethodDefinition { return found as TypedAST.MethodDefinition }
     val absent: TypedAST.MethodDefinition? = null
     return absent as TypedAST.MethodDefinition
   }
   def classOf(node: AST.Node): TypedAST.ClassDefinition {
-    val found: Object? = ScalaInterop::orNull(typing.lookupKernelNode(node))
+    val found: Object? = typing.lookupKernelNode(node)
     if found is TypedAST.ClassDefinition { return found as TypedAST.ClassDefinition }
     val absent: TypedAST.ClassDefinition? = null
     return absent as TypedAST.ClassDefinition
   }
   def fieldOf(node: AST.Node): TypedAST.FieldDefinition {
-    val found: Object? = ScalaInterop::orNull(typing.lookupKernelNode(node))
+    val found: Object? = typing.lookupKernelNode(node)
     if found is TypedAST.FieldDefinition { return found as TypedAST.FieldDefinition }
     val absent: TypedAST.FieldDefinition? = null
     return absent as TypedAST.FieldDefinition
   }
   def enter(definition: TypedAST.ClassDefinition): void {
     unitContext.setCurrentDefinition(definition)
-    val mapper = typing.find(definition.name())
-    if !mapper.isEmpty() { unitContext.setCurrentMapper(mapper.get() as TypeNameResolver) }
+    val mapper: TypeNameResolver? = typing.find(definition.name())
+    if mapper != null { unitContext.setCurrentMapper(mapper) }
   }
   def withTypeParams(node: AST.Node, fromUnit: Boolean, run: Runnable): void {
     val base = if fromUnit { unitContext.currentTypeParams() } else { typing.emptyTypeParams() }
@@ -152,7 +152,7 @@ public:
   def translate(node: AST.BlockElement, context: LocalContext): TypedAST.ActionStatement =
     body.translate(node, context)
   def mapFrom(node: AST.TypeNode): TypedAST.Type =
-    ScalaInterop::orNull(typing.mapFrom(node))
+    typing.mapFrom(node)
   def enumConstructor(definition: TypedAST.ClassDefinition): TypedAST.ConstructorRef {
     val ctors = definition.constructors()
     if ctors.length > 0 { return ctors[0] }

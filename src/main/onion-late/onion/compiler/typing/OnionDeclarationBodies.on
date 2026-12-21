@@ -551,15 +551,13 @@ public:
 
   /** The typed node of a declaration; null when it has none. */
   def kernelOf(node: AST.Node): TypedAST.Node? {
-    val found = typing.lookupKernelNode(node)
-    if found.isEmpty() { return null }
-    return found.get() as TypedAST.Node
+    return typing.lookupKernelNode(node)
   }
   /** Makes `definition` the class being typed, with its own name resolver. */
   def enter(definition: TypedAST.ClassDefinition): void {
     unitContext.setCurrentDefinition(definition)
-    val m = typing.find(definition.name())
-    if !m.isEmpty() { unitContext.setCurrentMapper(m.get() as TypeNameResolver) }
+    val m: TypeNameResolver? = typing.find(definition.name())
+    if m != null { unitContext.setCurrentMapper(m) }
   }
   def leave(): void {
     val noDefinition: TypedAST.ClassDefinition? = null
@@ -569,11 +567,11 @@ public:
   }
   def enterTopClass(): void {
     val top = typing.loadTopClass()
-    if !top.isEmpty() && (top.get() is TypedAST.ClassDefinition) {
-      unitContext.setCurrentDefinition(top.get() as TypedAST.ClassDefinition)
+    if top is TypedAST.ClassDefinition {
+      unitContext.setCurrentDefinition(top as TypedAST.ClassDefinition)
     }
-    val m = typing.findTopClassMapper()
-    if !m.isEmpty() { unitContext.setCurrentMapper(m.get() as TypeNameResolver) }
+    val m: TypeNameResolver? = typing.findTopClassMapper()
+    if m != null { unitContext.setCurrentMapper(m) }
   }
   /** Runs `body` with the type parameters `node` declares in scope, over none (`fresh`) or over those in scope now. */
   def withTypeParams(node: AST.Node, fresh: Boolean, body: Runnable): void {
@@ -585,9 +583,7 @@ public:
   /** Runs `body` with no type parameters in scope. */
   def withNoTypeParams(body: Runnable): void { withScope(typing.emptyTypeParams(), body) }
   def receiverType(node: AST.ExtensionDeclaration): TypedAST.Type? {
-    val found = typing.mapFromExtensionReceiver(node.receiverType())
-    if found.isEmpty() { return null }
-    return found.get() as TypedAST.Type
+    return typing.mapFromExtensionReceiver(node.receiverType())
   }
 
   def processTypeContracts(definition: TypedAST.ClassDefinition, node: AST.ClassDeclaration): void {

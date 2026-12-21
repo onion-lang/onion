@@ -463,7 +463,7 @@ public:
   def arrayOf(component: TypedAST.Type): TypedAST.Type = typing.table_().loadArray(component, 1)
 
   def report(e: onion.compiler.SemanticError, node: AST.Node, items: Object[]): void {
-    typing.report(e, node, ScalaInterop::varargs(items))
+    typing.report(e, node, items)
   }
   def CLASS_NOT_FOUND(): onion.compiler.SemanticError = error("CLASS_NOT_FOUND")
   def CLASS_NOT_ACCESSIBLE(): onion.compiler.SemanticError = error("CLASS_NOT_ACCESSIBLE")
@@ -498,9 +498,9 @@ public:
     (scope as TypeParamScope).extended(params)
 
   def withDeferredBoundChecks(block: java.util.function.Supplier[Object]): Object =
-    typing.withDeferredBoundChecks(ScalaInterop::byName(block))
+    typing.withDeferredBoundChecks(block)
   def boundChecksDeferred(): Boolean = typing.boundChecksDeferred()
-  def deferBoundCheck(check: Runnable): void { typing.deferBoundCheck(ScalaInterop::thunk(check)) }
+  def deferBoundCheck(check: Runnable): void { typing.deferBoundCheck(check) }
   def boxedTypeArgument(arg: TypedAST.Type): TypedAST.Type = typing.boxedTypeArgument(arg)
 
   def newTypeParam(name: String, variable: TypedAST.TypeVariableType, upper: TypedAST.ClassType,

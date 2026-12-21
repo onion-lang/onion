@@ -1,0 +1,411 @@
+module onion.tools
+
+import {
+  java.io.BufferedOutputStream
+  java.io.ByteArrayOutputStream
+  java.io.File
+  java.nio.file.Files as JFile
+  java.nio.file.Path
+  java.nio.file.Paths
+  java.nio.file.StandardCopyOption
+  java.time.ZonedDateTime
+  java.util.ArrayList
+  java.util.LinkedHashMap
+  java.util.jar.JarEntry
+  java.util.jar.JarOutputStream
+  java.util.jar.Manifest
+  java.util.zip.ZipInputStream
+  java.util.zip.CRC32
+  java.util.zip.ZipEntry
+  java.util.zip.ZipFile
+}
+
+/** JAR operations for the compiler build. Other JDK operations
+ * use the installed jdk.jartool module, without spawning a second jar command. */
+final class OnionJar {
+  var mode: String = ""
+  var output: String = ""
+  var mainName: String = ""
+  var manifestFile: String = ""
+  var keep: Boolean = false
+  var destination: String = ""
+  var omit: Boolean = false
+  var store: Boolean = false
+  var date: Long = -1L
+  val entries: LinkedHashMap[String, Path] = new LinkedHashMap[String, Path]()
+  val filters: ArrayList[String] = new ArrayList[String]()
+
+  static def jdk(args: String[]): Int {
+    if !ModuleLayer::boot().findModule("jdk.jartool").isPresent() {
+      System::err.println("onionjar: this operation requires the jdk.jartool module")
+      return 1
+    }
+    // The module entry point also preserves the launcher's exception diagnostics.
+    val cmd = new ArrayList[String]()
+    cmd.add(Paths::get(System::getProperty("java.home"), "bin", "java").toString())
+    foreach key in ["user.language", "user.country", "user.timezone", "sun.tools.jar.useExtractionTime"] {
+      val setting: String? = System::getProperty(key)
+      if setting != null { cmd.add("-D" + key + "=" + setting) }
+    }
+    cmd.add("-m")
+    cmd.add("jdk.jartool/sun.tools.jar.Main")
+    foreach arg in args { cmd.add(arg) }
+    return new ProcessBuilder(cmd).inheritIO().start().waitFor()
+  }
+
+  // All -C roots participate, including ones after an ordinary operand.
+  val roots: ArrayList[String] = new ArrayList[String]()
+
+  def collect(path: Path): Boolean {
+    if JFile::isSymbolicLink(path) || !JFile::exists(path) { return false }
+    val dir = JFile::isDirectory(path)
+    var entry = path.toString().replace(File::separator, "/")
+    if dir && !entry.isEmpty() && !entry.endsWith("/") { entry = entry + "/" }
+    var longest = 0
+    foreach prefix in roots {
+      if prefix.length() > longest && entry.startsWith(prefix) { longest = prefix.length() }
+    }
+    entry = entry.substring(longest)
+    if entry.startsWith("./") { entry = entry.substring(2) }
+    if !entry.isEmpty() {
+      if entry.endsWith("module-info.class") || entry.startsWith("META-INF/versions/") { return false }
+      if !omit && (entry == "META-INF/" || entry == "META-INF/MANIFEST.MF") {
+        // The generated manifest takes precedence. Still visit META-INF's children.
+      } else {
+        if !dir && entries.containsKey(entry) && entries.get(entry) != path { return false }
+        if !output.isEmpty() && JFile::exists(Paths::get(output)) && JFile::isSameFile(path, Paths::get(output)) { return false }
+        entries.put(entry, path)
+      }
+    }
+    if dir {
+      val children: String[]? = path.toFile().list()
+      if children == null { return false }
+      java.util.Arrays::sort(children!!)
+      foreach child in children!! {
+        if !collect(path.resolve(child)) { return false }
+      }
+    }
+    return true
+  }
+
+  def parse(args: String[]): Boolean {
+    if args.length == 0 { return false }
+    foreach arg in args { if arg.isEmpty() || arg.startsWith("@") { return false } }
+    val legacy = !args[0].startsWith("-") || (!args[0].startsWith("--") && args[0].length() > 2)
+    var i = 0
+    while i < args.length {
+      val opt = args[i]
+      if legacy && i > 0 { break }
+      if opt.startsWith("--") {
+        i++
+        if opt == "--create" && mode.isEmpty() { mode = "c" }
+        else if opt == "--update" && mode.isEmpty() { mode = "u" }
+        else if opt == "--extract" && mode.isEmpty() { mode = "x" }
+        else if opt == "--list" && mode.isEmpty() { mode = "t" }
+        else if opt == "--keep-old-files" && Runtime::version().feature() >= 21 { keep = true }
+        else if opt == "--dir" && Runtime::version().feature() >= 24 && destination.isEmpty() && i < args.length {
+          destination = args[i]; i++
+        }
+        else if opt == "--no-manifest" { omit = true }
+        else if opt == "--no-compress" { store = true }
+        else if opt == "--file" && output.isEmpty() && i < args.length { output = args[i]; i++ }
+        else if opt == "--manifest" && manifestFile.isEmpty() && i < args.length { manifestFile = args[i]; i++ }
+        else if opt == "--main-class" && mainName.isEmpty() && i < args.length { mainName = args[i]; i++ }
+        else if opt.startsWith("--file=") && output.isEmpty() && opt.length() > 7 { output = opt.substring(7) }
+        else if opt.startsWith("--main-class=") && mainName.isEmpty() && opt.length() > 13 { mainName = opt.substring(13) }
+        else if opt.startsWith("--manifest=") && manifestFile.isEmpty() && opt.length() > 11 { manifestFile = opt.substring(11) }
+        else if opt.startsWith("--date=") && date < 0 && Runtime::version().feature() >= 19 {
+          date = ZonedDateTime::parse(opt.substring(7)).toInstant().toEpochMilli()
+          if date < 315532802000L || date > 4354819198000L { return false }
+        } else { return false }
+      } else if (i == 0 || opt.startsWith("-")) && opt != "-C" {
+        i++
+        if !legacy && opt.length() != 2 { return false }
+        val flags = if opt.startsWith("-") { opt.substring(1) } else { opt }
+        for var k: Int = 0; k < flags.length(); k++ {
+          val flag = flags.substring(k, k + 1)
+          if (flag == "c" || flag == "t" || flag == "u" || flag == "x") && mode.isEmpty() { mode = flag }
+          else if flag == "k" && Runtime::version().feature() >= 21 { keep = true }
+          else if flag == "M" { omit = true }
+          else if flag == "0" { store = true }
+          else if flag == "f" && output.isEmpty() && i < args.length { output = args[i]; i++ }
+          else if flag == "m" && manifestFile.isEmpty() && i < args.length { manifestFile = args[i]; i++ }
+          else if flag == "e" && mainName.isEmpty() && i < args.length { mainName = args[i]; i++ }
+          else { return false }
+        }
+      } else { break }
+    }
+    if (output.isEmpty() && mode == "u") || output == "-" { return false }
+    if mode != "x" && (keep || !destination.isEmpty()) { return false }
+    if mode == "t" || mode == "x" {
+      if omit || store || !mainName.isEmpty() || !manifestFile.isEmpty() || date >= 0 { return false }
+      while i < args.length {
+        if mode == "x" && args[i] == "-C" && destination.isEmpty() && i + 1 < args.length && Runtime::version().feature() >= 24 {
+          destination = args[i+1]
+          i += 2
+          continue
+        }
+        if args[i].startsWith("-") { return false }
+        filters.add(args[i].replace(File::separator, "/"))
+        i++
+      }
+      return output.isEmpty() || JFile::isRegularFile(Paths::get(output))
+    }
+    if mode != "c" && mode != "u" { return false }
+    if i == args.length && manifestFile.isEmpty() && (mode != "u" || mainName.isEmpty()) { return false }
+    if omit && (!mainName.isEmpty() || !manifestFile.isEmpty()) { return false }
+    val operands = new ArrayList[Path]()
+    while i < args.length {
+      var root = Paths::get("")
+      if args[i] == "-C" {
+        if i + 2 >= args.length { return false }
+        root = Paths::get(args[i+1])
+        val prefix = root.toString().replace(File::separator, "/")
+        roots.add(if prefix.endsWith("/") { prefix } else { prefix + "/" })
+        i += 2
+      }
+      val path = Paths::get(args[i])
+      if path.isAbsolute() || (path.normalize() != path && args[i] != ".") || path.startsWith("..") || args[i].startsWith("-") { return false }
+      operands.add(root.resolve(path))
+      i++
+    }
+    foreach operand in operands { if !collect(operand) { return false } }
+    return true
+  }
+
+  def matches(name: String): Boolean {
+    if filters.isEmpty() { return true }
+    foreach prefix in filters { if name.startsWith(prefix) { return true } }
+    return false
+  }
+
+  val times: LinkedHashMap[Path, java.nio.file.attribute.FileTime] = new LinkedHashMap[Path, java.nio.file.attribute.FileTime]()
+
+  def unpack(root: Path, item: ZipEntry, input: java.io.InputStream): void {
+    var name = item.getName().replace(File::separator, "/")
+    val parent = name.lastIndexOf("../")
+    if parent >= 0 { name = name.substring(parent + 3) }
+    while name.startsWith("/") { name = name.substring(1) }
+    if name.isEmpty() { return }
+    val path = root.resolve(name).normalize()
+    if !path.startsWith(root) || path == root { throw new IllegalArgumentException("unsafe entry: " + item.getName()) }
+    var component = root
+    foreach part in root.relativize(path) {
+      component = component.resolve(part)
+      if JFile::isSymbolicLink(component) { throw new IllegalArgumentException("symlink: " + component) }
+    }
+    if item.isDirectory() {
+      if JFile::isDirectory(path) { return }
+      JFile::createDirectories(path)
+    } else {
+      if keep && JFile::exists(path) { return }
+      JFile::createDirectories(path.getParent())
+      if !output.isEmpty() && JFile::exists(path) && JFile::isSameFile(Paths::get(output), path) {
+        throw new IllegalArgumentException("entry would overwrite input: " + path)
+      }
+      if JFile::isDirectory(path) { throw new IllegalArgumentException("directory: " + path) }
+      JFile::copy(input, path, StandardCopyOption::REPLACE_EXISTING)
+    }
+    if item.getTime() >= 0 && !"true".equalsIgnoreCase(System::getProperty("sun.tools.jar.useExtractionTime")) {
+      times.put(path, java.nio.file.attribute.FileTime::fromMillis(item.getTime()))
+    }
+  }
+
+  def readArchive(): void {
+    val root = if mode == "x" { JFile::createDirectories(Paths::get(destination)).toRealPath() } else { Paths::get("") }
+    if output.isEmpty() {
+      try (val stream = new ZipInputStream(System::in)) {
+        var next: ZipEntry? = stream.getNextEntry()
+        while next != null {
+          val item = next!!
+          if matches(item.getName()) {
+            if mode == "t" { System::out.println(item.getName()) }
+            else { unpack(root, item, stream) }
+          }
+          next = stream.getNextEntry()
+        }
+      }
+    } else {
+      try (val archive = new ZipFile(output)) {
+        val items = archive.entries()
+        while items.hasMoreElements() {
+          val item = items.nextElement()
+          if !matches(item.getName()) { continue }
+          if mode == "t" { System::out.println(item.getName()) }
+          else {
+            try (val input = archive.getInputStream(item)) { unpack(root, item, input) }
+          }
+        }
+      }
+    }
+    foreach path in times.keySet() { JFile::setLastModifiedTime(path, times.get(path)) }
+  }
+
+  def entry(name: String, timestamp: Long, empty: Boolean): JarEntry {
+    val item = new JarEntry(name)
+    if date < 0 { item.setTime(timestamp) }
+    else { item.setTimeLocal(java.time.LocalDateTime::ofInstant(java.time.Instant::ofEpochMilli(date), java.time.ZoneOffset::UTC)) }
+    if empty {
+      item.setMethod(ZipEntry::STORED)
+      item.setSize(0L)
+      item.setCrc(0L)
+    }
+    return item
+  }
+
+  def writeManifest(stream: JarOutputStream, mf: Manifest): void {
+    if !manifestFile.isEmpty() {
+      try (val input = JFile::newInputStream(Paths::get(manifestFile))) { mf.read(input) }
+    }
+    val attrs = mf.getMainAttributes()
+    if attrs.getValue("Manifest-Version") == null { attrs.putValue("Manifest-Version", "1.0") }
+    if attrs.getValue("Created-By") == null {
+      attrs.putValue("Created-By", System::getProperty("java.version") + " (" + System::getProperty("java.vendor") + ")")
+    }
+    if !mainName.isEmpty() {
+      if mode == "c" && attrs.getValue("Main-Class") != null { throw new IllegalArgumentException("duplicate Main-Class") }
+      attrs.putValue("Main-Class", mainName)
+    }
+    val now = System::currentTimeMillis()
+    if mode == "c" {
+      stream.putNextEntry(entry("META-INF/", now, true))
+      stream.closeEntry()
+    }
+    val item = entry("META-INF/MANIFEST.MF", now, false)
+    val bytes = new ByteArrayOutputStream()
+    mf.write(bytes)
+    if store {
+      val crc = new CRC32()
+      crc.update(bytes.toByteArray())
+      item.setMethod(ZipEntry::STORED)
+      item.setCrc(crc.getValue())
+      item.setSize(bytes.size() as Long)
+    }
+    stream.putNextEntry(item)
+    bytes.writeTo(stream)
+    stream.closeEntry()
+  }
+
+  def add(stream: JarOutputStream, name: String): void {
+    val path = entries.get(name)
+    val dir = name.endsWith("/")
+    val size = if dir { 0L } else { JFile::size(path) }
+    val item = entry(name, JFile::getLastModifiedTime(path).toMillis(), size == 0L)
+    if store && size > 0L {
+      val crc = new CRC32()
+      try (val input = JFile::newInputStream(path)) {
+        val buffer = new Byte[8192]
+        var count = input.read(buffer)
+        while count >= 0 {
+          crc.update(buffer, 0, count)
+          count = input.read(buffer)
+        }
+      }
+      item.setMethod(ZipEntry::STORED)
+      item.setCrc(crc.getValue())
+      item.setSize(size)
+    }
+    stream.putNextEntry(item)
+    if !dir { JFile::copy(path, stream) }
+    stream.closeEntry()
+  }
+
+  def update(stream: JarOutputStream, dest: Path): void {
+    var needsManifest = !manifestFile.isEmpty() || !mainName.isEmpty()
+    if !manifestFile.isEmpty() && !mainName.isEmpty() {
+      try (val input = JFile::newInputStream(Paths::get(manifestFile))) {
+        if new Manifest(input).getMainAttributes().getValue("Main-Class") != null {
+          throw new IllegalArgumentException("duplicate Main-Class")
+        }
+      }
+    }
+    try (val original = new ZipInputStream(JFile::newInputStream(dest))) {
+      var next: ZipEntry? = original.getNextEntry()
+      while next != null {
+        val old = next!!
+        val name = old.getName()
+        if name.endsWith("module-info.class") || name.startsWith("META-INF/versions/") {
+          throw new IllegalArgumentException("requires module validation")
+        }
+        if name.equalsIgnoreCase("META-INF/MANIFEST.MF") && (omit || needsManifest) {
+          if !omit { writeManifest(stream, new Manifest(original)) }
+          needsManifest = false
+        } else if entries.containsKey(name) {
+          add(stream, name)
+          entries.remove(name)
+        } else {
+          val item = entry(name, old.getTime(), false)
+          item.setMethod(old.getMethod())
+          item.setExtra(old.getExtra())
+          if old.getMethod() == ZipEntry::STORED {
+            item.setSize(old.getSize())
+            item.setCrc(old.getCrc())
+          }
+          stream.putNextEntry(item)
+          original.transferTo(stream)
+          stream.closeEntry()
+        }
+        next = original.getNextEntry()
+      }
+    }
+    foreach name in entries.keySet() { add(stream, name) }
+    if needsManifest { writeManifest(stream, new Manifest()) }
+  }
+
+  def create(): void {
+    val dest = Paths::get(output).toAbsolutePath()
+    if !output.isEmpty() && mode == "c" { JFile::createDirectories(dest.getParent()) }
+    val temp = if output.isEmpty() { File::createTempFile("onionjar-", ".tmp").toPath() }
+      else { File::createTempFile(".onionjar-", ".tmp", dest.getParent().toFile()).toPath() }
+    try {
+      try (val stream = new JarOutputStream(new BufferedOutputStream(JFile::newOutputStream(temp)))) {
+        if mode == "u" { update(stream, dest) }
+        else {
+          if !omit { writeManifest(stream, new Manifest()) }
+          foreach name in entries.keySet() { add(stream, name) }
+        }
+      }
+      if output.isEmpty() { JFile::copy(temp, System::out) }
+      else { JFile::move(temp, dest, StandardCopyOption::REPLACE_EXISTING) }
+    } finally {
+      JFile::deleteIfExists(temp)
+    }
+  }
+
+  def execute(args: String[]): Int {
+    try {
+      if parse(args) {
+        if mode == "x" || mode == "t" {
+          try { readArchive() }
+          catch failure: Exception {
+            if mode == "t" && !output.isEmpty() { return jdk(args) }
+            System::err.println(failure.toString())
+            return 1
+          }
+        } else { create() }
+        return 0
+      }
+    } catch e: Exception {
+      // Delegate diagnostics and exit codes to the JDK for invalid invocations.
+    }
+    return jdk(args)
+  }
+
+public:
+  // Like the JDK launcher, pass -J options to the VM before running the tool.
+  static def main(args: String[]): void {
+    val vm = new ArrayList[String]()
+    val options = new ArrayList[String]()
+    foreach arg in args {
+      if arg.startsWith("-J") && arg.length() > 2 { vm.add(arg.substring(2)) }
+      else { options.add(arg) }
+    }
+    if vm.isEmpty() { System::exit(new OnionJar().execute(args)); return }
+    vm.add(0, Paths::get(System::getProperty("java.home"), "bin", "java").toString())
+    vm.add("-cp")
+    vm.add(System::getProperty("java.class.path"))
+    vm.add("onion.tools.OnionJar")
+    vm.addAll(options)
+    System::exit(new ProcessBuilder(vm).inheritIO().start().waitFor())
+  }
+}

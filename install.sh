@@ -188,6 +188,7 @@ LAUNCHER
 
 write_launcher onion onion.tools.OnionCli ""
 write_launcher onionc onion.tools.CompilerFrontend ""
+write_launcher onionjar onion.tools.OnionJar ""
 write_launcher onion-repl onion.tools.Repl ""
 
 echo ""

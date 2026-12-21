@@ -7,6 +7,17 @@ on:
   push:
     branches: [main]
 jobs:
+  standalone:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4.4.0
+    - uses: actions/setup-java@v4.9.1
+      with:
+        distribution: 'temurin'
+        java-version: '21'
+    - name: Bootstrap and run Java tests without sbt
+      run: python3 build.py test-java
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 25

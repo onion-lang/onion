@@ -273,6 +273,31 @@ def main(name: String, count: Int = 3, loud: Boolean = false): void { ... }
 // $ onion greet.on world --count 5 --loud
 ```
 
+## Package classes with onionjar
+
+Run `python build.py dist` and add the resulting distribution's `bin` directory to
+your PATH. The launcher in this checkout also finds `target/standalone/dist/onion.jar`.
+
+```sh
+onionjar --create --file app.jar --main-class app.Main -C classes .
+onionjar tf app.jar
+onionjar uf app.jar -C resources config.txt
+onionjar xf app.jar config.txt
+```
+
+The [Onion implementation](src/main/onion/onion/tools/OnionJar.on) handles ordinary
+archive creation, listing, updates and extraction, including fixed dates, manifest
+updates, streaming creation, listing and extraction. The standalone build packages
+itself with only the `java.base` module. For extended operations (including module
+descriptors, multi-release validation, argument files and help) and some errors,
+`onionjar` runs the installed JDK's `jdk.jartool` module in a separate JVM.
+Use a full OpenJDK-compatible JDK for those commands. No `jar` executable is needed
+on PATH. Native extraction refuses symlinks and overwriting the input archive.
+
+[Compatibility tests](src/test/java/onion/tools/OnionJarSpec.java) use the running
+JDK's `bin/jar` as the reference. They compare exit status and both output streams,
+and compare fixed-date archives byte for byte.
+
 ## Architecture
 
 Onion is self-hosting. Its compiler and command-line tools are written in Onion.
@@ -286,6 +311,8 @@ Parsing -> Rewriting -> Typing -> Tail call optimization
 
 - [OnionCompiler](src/main/onion-late/onion/compiler/OnionCompiler.on) delegates execution and timing to [PipelineRunner](src/main/onion-late/onion/compiler/pipeline/PipelineRunner.on).
 - [TypingRun](src/main/onion-late/onion/compiler/typing/TypingRun.on) processes declarations, members and bodies across all source files before checking duplicates, effects and contracts.
+- With Python 3.10+ and a JDK, run `python build.py dist` to build `target/standalone/onion-dist.zip` without sbt. The first run downloads the dependencies pinned in `project/dependencies.lock`. Use `--offline` once cached.
+- `python build.py test-java` rebuilds the compiler and runs the Java suites, including bootstrap checks. Run the existing full suite as well while tests migrate from ScalaTest.
 - The build starts with a [seed compiler](bootstrap/seed/README.md) from this repository. Run `sbt 'testOnly *BootstrapFixpointSpec'` to check that the new compiler reproduces the class files for both [Onion source trees](src/main/onion/README.md) byte for byte.
 
 ## Tools

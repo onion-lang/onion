@@ -1,0 +1,136 @@
+"""Build Onion with a JDK and Python 3.10+ standard library."""
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+from urllib.request import urlopen
+
+ROOT = Path(__file__).resolve().parent
+OUT = ROOT / "target" / "standalone"
+CACHE = OUT / "dependencies"
+SEED = Path("bootstrap/seed/onion-seed.jar")
+MAIN = Path("src/main")
+FRONTEND = "onion.tools.CompilerFrontend"
+
+
+def dependencies(scope, offline):
+    CACHE.mkdir(parents=True, exist_ok=True)
+    result = []
+    for line in Path("project/dependencies.lock").read_text().splitlines():
+        kind, digest, path = line.split()
+        if kind != scope:
+            continue
+        jar = CACHE / Path(path).name
+        if not jar.exists():
+            if offline:
+                raise SystemExit(f"Missing offline dependency: {jar}")
+            with urlopen("https://repo.maven.apache.org/maven2/" + path, timeout=90) as r:
+                data = r.read()
+            if hashlib.sha256(data).hexdigest() != digest:
+                raise SystemExit(f"Unverified download: {path}")
+            jar.write_bytes(data)
+        if hashlib.sha256(jar.read_bytes()).hexdigest() != digest:
+            raise SystemExit(f"Unexpected contents: {jar}")
+        result.append(jar)
+    return result
+
+
+def cp(paths):
+    return os.pathsep.join(map(str, paths))
+
+
+def run(tool, *args):
+    # JDK argument files also work on Windows when the source list exceeds 32 KiB.
+    with tempfile.TemporaryDirectory(dir=OUT) as tmp:
+        argfile = Path(tmp) / "args"
+        with argfile.open("w", encoding="utf-8") as f:
+            for arg in args:
+                quoted = str(arg).replace("\\", "\\\\").replace('"', '\\"')
+                f.write(f'"{quoted}"\n')
+        subprocess.run([tool, "@" + str(argfile)], check=True)
+
+
+def sources(root, ext):
+    files = sorted(root.rglob("*." + ext))
+    if not files:
+        raise SystemExit(f"No {ext} sources under {root}")
+    return files
+
+
+def build(libs, work):
+    early, late = (sources(MAIN / name, "on") for name in ("onion", "onion-late"))
+    generated = work / "generated"
+    parser = generated / "onion/compiler/parser"
+    initial, java, classes = (work / name for name in ("initial", "java", "classes"))
+    for directory in (parser, initial, java, classes):
+        directory.mkdir(parents=True)
+    compiler = ["-Xss16m", "-cp", cp([SEED, *libs]), FRONTEND]
+    run("java", *compiler, "-d", initial, *early)
+    run("java", "-cp", cp(libs), "javacc", "-UNICODE_INPUT=true",
+        "-JAVA_UNICODE_ESCAPE=true", "-BUILD_TOKEN_MANAGER=true",
+        f"-OUTPUT_DIRECTORY={parser}", "grammar/JJOnionParser.jj")
+    run("javac", "--release", 17, "-encoding", "UTF-8", "-proc:none",
+        "-cp", cp([initial, *libs]), "-d", java,
+        *sources(MAIN / "java", "java"), *sources(generated, "java"))
+    resources = MAIN / "resources"
+    run("java", "-Donion.bootstrap.classpathFirst=true", *compiler,
+        "-classpath", cp([java, resources, initial, *libs]), "-d", classes, *late)
+    run("java", "-Xss16m", "-cp", cp([java, classes, resources, initial, *libs]),
+        FRONTEND, "-d", classes, *early)
+    dist = work / "dist"
+    (dist / "lib").mkdir(parents=True)
+    for lib in libs:
+        shutil.copyfile(lib, dist / "lib" / lib.name)
+    for directory in ("bin", "run"):
+        shutil.copytree(directory, dist / directory)
+    shutil.copyfile("README.md", dist / "README.md")
+    paths = "Class-Path: " + " ".join("lib/" + jar.name for jar in libs)
+    # Manifest continuations start with a space. All dependency names are ASCII.
+    wrapped = "\r\n ".join(paths[i:i+70] for i in range(0, len(paths), 70))
+    manifest = f"Manifest-Version: 1.0\r\nMain-Class: {FRONTEND}\r\n{wrapped}\r\n\r\n"
+    manifest_file = work / "launcher.mf"
+    manifest_file.write_text(manifest, encoding="ascii", newline="")
+    # Restrict the bootstrap JVM to java.base. The packaging operations
+    # must work even on a runtime without the JDK jar provider.
+    run("java", "--limit-modules", "java.base", "-cp", initial, "onion.tools.OnionJar",
+        "cfm", dist / "onion.jar", manifest_file, "-C", java, ".",
+        "-C", classes, ".", "-C", resources, ".")
+    destination = OUT / "dist"
+    if destination.exists():
+        shutil.rmtree(destination)
+    dist.rename(destination)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("task", choices=["build", "dist", "test-java"])
+    parser.add_argument("--offline", action="store_true")
+    args = parser.parse_args()
+    os.chdir(ROOT)
+    libs = dependencies("compile", args.offline)
+    with tempfile.TemporaryDirectory(dir=OUT) as tmp:
+        work = Path(tmp)
+        build(libs, work)
+        dist = OUT / "dist"
+        if args.task == "dist":
+            run("java", "--limit-modules", "java.base", "-cp", dist / "onion.jar",
+                "onion.tools.OnionJar", "cfM", OUT / "onion-dist.zip", "-C", dist, ".")
+        if args.task == "test-java":
+            tests = Path("src/test/java")
+            suite = sources(tests, "java")
+            classpath = cp([dist / "onion.jar", *libs, *dependencies("test", args.offline)])
+            run("javac", "--release", 17, "-encoding", "UTF-8", "-proc:none",
+                "-cp", classpath, "-d", work / "tests", *suite)
+            specs = [".".join(f.relative_to(tests).with_suffix("").parts)
+                     for f in suite if f.name.endswith("Spec.java")]
+            if not specs:
+                raise SystemExit("No Java test suites found")
+            run("java", "-Xss16m", "-cp", cp([work / "tests", "src/test/resources", classpath]),
+                "org.junit.runner.JUnitCore", *specs)
+
+
+if __name__ == "__main__":
+    main()

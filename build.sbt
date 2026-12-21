@@ -211,7 +211,8 @@ lazy val onionSettings = Seq(
     // A pure-Java in-memory database, test scope only, so onion.Db can be tested against
     // a real JDBC driver without a server and without growing the shipped jar.
     "com.h2database" % "h2" % "2.3.232" % "test",
-    "junit" % "junit" % "4.7" % "test",
+    "junit" % "junit" % "4.13.2" % Test,
+    "com.github.sbt" % "junit-interface" % "0.13.3" % Test,
     "org.scala-lang" % "scala3-library_3" % scalaVersion.value % Test,
     "org.scalatest" %% "scalatest" % "3.2.19" % "test"
   ),

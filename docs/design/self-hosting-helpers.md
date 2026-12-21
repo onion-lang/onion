@@ -1,7 +1,7 @@
 # Self-hosting: the compiler's helpers
 
 The small helpers the whole compiler calls, written in Onion after those in
-[self-hosting.md](self-hosting.md). Each is a late source
+[self-hosting.md](self-hosting.md). Most are late sources
 (`src/main/onion-late/onion/compiler/toolbox/` and `src/main/onion-late/onion/compiler/`). Their Scala stand-ins have been removed.
 
 | Helper | Onion source | Scala stand-in | Forces the stand-in |
@@ -9,15 +9,15 @@ The small helpers the whole compiler calls, written in Onion after those in
 | How a type or a method is named to the user (`Map[String, Int]`, `String -> Int`, `Json::parse`) | `OnionTypeForms.on` | removed | (none) |
 | Boxing and unboxing a primitive value | `OnionBoxingRules.on` | removed | (none) |
 | Reading a JVM class or descriptor as an Onion type | `OnionTypeConversions.on` | removed | (none) |
-| The local names a subtree assigns (`x = e`, `x += e`, `x++`), which decide whether a parameter may be narrowed | `OnionAssignedNames.on` | removed | (none) |
+| The local names a subtree assigns (`x = e`, `x += e`, `x++`), which decide whether a parameter may be narrowed | `AssignedVariableScanner.on` | removed | (none) |
 | The text of a compile-time profile (`--profile-compile`, `--verbose`) | `pipeline/CompileProfileReporter.on` | removed | (none) |
 | The tag a boundary derivation reads a record component by (`Int`, `String?`, `List[Nested]`) | `OnionComponentTags.on` | removed | (none) |
 
-Scala reaches each one by name through a small interface (`TypeForms`, `BoxingRules`,
-`TypeConversions`, `AssignedNames`, `ComponentTags`). `ToolboxGlue` and `AssignedNamesGlue`
-answer what Onion cannot read from Scala directly: `Option`s, nested objects, the box
-table, and the fields of a case class. The assigned names are Scala sets built by the same
-Scala operations in both versions, so they iterate in the same order.
+The assignment and closure scanners live with the tree under
+`src/main/onion/onion/compiler/`. Typing calls them directly. The assigned-name
+memo uses node identity and lives in the typing context. A parsed block can
+supply its own recorded set, including an empty one. A block constructed
+without that information falls back to scanning its components.
 
 | Check | Result |
 |---|---|

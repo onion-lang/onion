@@ -59,12 +59,19 @@ public:
     if names == null { return null }
     return Convert::asJava(names)
   }
-  static def patternCases(entries: SList[Tuple2[SList[Pattern], BlockExpression]]): List[Tuple2[List[Pattern], BlockExpression]] {
-    val result = new ArrayList[Tuple2[List[Pattern], BlockExpression]]()
-    foreach entry: Tuple2[SList[Pattern], BlockExpression] in items(entries) {
-      result.add(pair(items(entry._1()), entry._2()))
+  /** Immediate values of a tree, container, or pair. A leaf has no parts.
+   * A visit over these values includes declarations and closure bodies, unlike
+   * the expression visitor, which chooses the executable children of each node.
+   */
+  static def parts(value: Object?): Object[]? {
+    if value is Tree { return (value as Tree).components() }
+    if value is java.util.Collection { return (value as java.util.Collection[Object]).toArray() }
+    if value is Tuple2 {
+      val pair = value as Tuple2[Object, Object]
+      return values(pair._1(), pair._2())
     }
-    return result
+    if value is Object[] { return value as Object[] }
+    return null
   }
 
   /** Copies preserve parser metadata that a rewrite does not explicitly change. */
@@ -285,7 +292,7 @@ public:
 
   record ParameterizedType(component: TypeDescriptor, paramsList: List[TypeDescriptor]) conforms TypeDescriptor {
   public:
-    def components(): Object[] = AST::values(component(), params())
+    def components(): Object[] = AST::values(component(), paramsList())
     override def toString(): String = component.toString() + "[" + AST::joined(paramsList, ",") + "]"
     def params(): SList[TypeDescriptor] = AST::listOf(paramsList)
     static def unapply(node: ParameterizedType): SOption[scala.Tuple2[TypeDescriptor, SList[TypeDescriptor]]] =
@@ -294,7 +301,7 @@ public:
 
   record FunctionType(paramsList: List[TypeDescriptor], result: TypeDescriptor) conforms TypeDescriptor {
   public:
-    def components(): Object[] = AST::values(params(), result())
+    def components(): Object[] = AST::values(paramsList(), result())
     override def toString(): String = "(" + AST::joined(paramsList, ", ") + ") -> " + result.toString()
     def params(): SList[TypeDescriptor] = AST::listOf(paramsList)
     static def unapply(node: FunctionType): SOption[scala.Tuple2[SList[TypeDescriptor], TypeDescriptor]] =
@@ -311,7 +318,7 @@ public:
 
   record WildcardType(upperBoundOrNull: TypeDescriptor, lowerBoundOrNull: TypeDescriptor) conforms TypeDescriptor {
   public:
-    def components(): Object[] = AST::values(upperBound(), lowerBound())
+    def components(): Object[] = AST::values(upperBoundOrNull(), lowerBoundOrNull())
     override def toString(): String = "?" + (if upperBoundOrNull == null { "" } else { " extends " + upperBoundOrNull }) + (if lowerBoundOrNull == null { "" } else { " super " + lowerBoundOrNull })
     def upperBound(): SOption[TypeDescriptor] = AST::optionOf(upperBoundOrNull)
     def lowerBound(): SOption[TypeDescriptor] = AST::optionOf(lowerBoundOrNull)
@@ -342,7 +349,8 @@ public:
   record CompilationUnit(location: Location, sourceFile: String, `module`: ModuleDeclaration, imports: ImportClause,
       toplevelsList: List[Toplevel], needsBodyRewrite: Boolean, topLevelAssignedNamesSet: Set[String]?) conforms Node {
   public:
-    def components(): Object[] = AST::values(location(), sourceFile(), `module`(), imports(), toplevels(), needsBodyRewrite(), topLevelAssignedNames())
+    def components(): Object[] = AST::values(location(), sourceFile(), `module`(), imports(), toplevelsList(), needsBodyRewrite(),
+        topLevelAssignedNamesSet())
     def toplevels(): SList[Toplevel] = AST::listOf(toplevelsList)
     def topLevelAssignedNames(): SSet[String]? = if topLevelAssignedNamesSet == null { null } else { AST::toScalaSet(topLevelAssignedNamesSet) }
   }
@@ -355,7 +363,7 @@ public:
 
   record ImportClause(location: Location, mappingList: List[Tuple2[String, String]], staticImportsList: List[Tuple2[String, String]]) conforms Node {
   public:
-    def components(): Object[] = AST::values(location(), mapping(), staticImports())
+    def components(): Object[] = AST::values(location(), mappingList(), staticImportsList())
     def mapping(): SList[Tuple2[String, String]] = AST::listOf(mappingList)
     def staticImports(): SList[Tuple2[String, String]] = AST::listOf(staticImportsList)
   }
@@ -461,7 +469,7 @@ public:
     override def hashCode(): Int = java.util.Arrays::hashCode(components())
     override def equals(other: Object): Boolean = other is ClosureExpression && java.util.Arrays::equals(components(),
         (other as ClosureExpression).components())
-    def components(): Object[] = AST::values(location(), typeRef(), mname(), args(), returns(), body())
+    def components(): Object[] = AST::values(location(), typeRef(), mname(), argsList(), returns(), body())
     def args(): SList[Argument] = AST::listOf(rawargsList)
     static def unapply(node: ClosureExpression): SOption[scala.Tuple6[Location, TypeNode, String, SList[Argument], TypeNode, BlockExpression]] =
       AST::optionOf(new scala.Tuple6[Location, TypeNode, String, SList[Argument], TypeNode, BlockExpression](node.location(),
@@ -590,13 +598,13 @@ public:
 
   record ListLiteral(location: Location, elementsList: List[Expression]) conforms Expression {
   public:
-    def components(): Object[] = AST::values(location(), elements())
+    def components(): Object[] = AST::values(location(), elementsList())
     def elements(): SList[Expression] = AST::listOf(elementsList)
   }
 
   record MapLiteral(location: Location, entriesList: List[Tuple2[Expression, Expression]]) conforms Expression {
   public:
-    def components(): Object[] = AST::values(location(), entries())
+    def components(): Object[] = AST::values(location(), entriesList())
     def entries(): SList[Tuple2[Expression, Expression]] = AST::listOf(entriesList)
   }
 
@@ -670,7 +678,7 @@ public:
 
   record MethodCall(location: Location, target: Expression, name: String, argsList: List[Expression], typeArgsList: List[TypeNode]) conforms Expression {
   public:
-    def components(): Object[] = AST::values(location(), target(), name(), args(), typeArgs())
+    def components(): Object[] = AST::values(location(), target(), name(), argsList(), typeArgsList())
     def declaredName(): String? = name
     def args(): SList[Expression] = AST::listOf(argsList)
     def typeArgs(): SList[TypeNode] = AST::listOf(typeArgsList)
@@ -688,7 +696,7 @@ public:
   record SafeMethodCall(location: Location, target: Expression, name: String, argsList: List[Expression],
       typeArgsList: List[TypeNode]) conforms Expression {
   public:
-    def components(): Object[] = AST::values(location(), target(), name(), args(), typeArgs())
+    def components(): Object[] = AST::values(location(), target(), name(), argsList(), typeArgsList())
     def declaredName(): String? = name
     def args(): SList[Expression] = AST::listOf(argsList)
     def typeArgs(): SList[TypeNode] = AST::listOf(typeArgsList)
@@ -734,19 +742,19 @@ public:
 
   record NewArray(location: Location, typeRef: TypeNode, argsList: List[Expression]) conforms Expression {
   public:
-    def components(): Object[] = AST::values(location(), typeRef(), args())
+    def components(): Object[] = AST::values(location(), typeRef(), argsList())
     def args(): SList[Expression] = AST::listOf(argsList)
   }
 
   record NewArrayWithValues(location: Location, typeRef: TypeNode, valuesList: List[Expression]) conforms Expression {
   public:
-    def components(): Object[] = AST::values(location(), typeRef(), values())
+    def components(): Object[] = AST::values(location(), typeRef(), valuesList())
     def values(): SList[Expression] = AST::listOf(valuesList)
   }
 
   record NewObject(location: Location, typeRef: TypeNode, argsList: List[Expression]) conforms Expression {
   public:
-    def components(): Object[] = AST::values(location(), typeRef(), args())
+    def components(): Object[] = AST::values(location(), typeRef(), argsList())
     def args(): SList[Expression] = AST::listOf(argsList)
   }
 
@@ -823,7 +831,7 @@ public:
 
   record UnqualifiedMethodCall(location: Location, name: String, argsList: List[Expression], typeArgsList: List[TypeNode]) conforms Expression {
   public:
-    def components(): Object[] = AST::values(location(), name(), args(), typeArgs())
+    def components(): Object[] = AST::values(location(), name(), argsList(), typeArgsList())
     def declaredName(): String? = name
     def args(): SList[Expression] = AST::listOf(argsList)
     def typeArgs(): SList[TypeNode] = AST::listOf(typeArgsList)
@@ -851,7 +859,7 @@ public:
   record StaticMethodCall(location: Location, typeRef: TypeNode, name: String, argsList: List[Expression],
       typeArgsList: List[TypeNode]) conforms Expression {
   public:
-    def components(): Object[] = AST::values(location(), typeRef(), name(), args(), typeArgs())
+    def components(): Object[] = AST::values(location(), typeRef(), name(), argsList(), typeArgsList())
     def declaredName(): String? = name
     def args(): SList[Expression] = AST::listOf(argsList)
     def typeArgs(): SList[TypeNode] = AST::listOf(typeArgsList)
@@ -864,7 +872,7 @@ public:
   record TraitMethodCall(location: Location, traitType: TypeNode, typeArgsList: List[TypeNode], name: String,
       argsList: List[Expression]) conforms Expression {
   public:
-    def components(): Object[] = AST::values(location(), traitType(), typeArgs(), name(), args())
+    def components(): Object[] = AST::values(location(), traitType(), typeArgsList(), name(), argsList())
     def declaredName(): String? = name
     def typeArgs(): SList[TypeNode] = AST::listOf(typeArgsList)
     def args(): SList[Expression] = AST::listOf(argsList)
@@ -879,7 +887,7 @@ public:
 
   record StringInterpolation(location: Location, partsList: List[String], expressionsList: List[Expression]) conforms Expression {
   public:
-    def components(): Object[] = AST::values(location(), parts(), expressions())
+    def components(): Object[] = AST::values(location(), partsList(), expressionsList())
     def parts(): SList[String] = AST::listOf(partsList)
     def expressions(): SList[Expression] = AST::listOf(expressionsList)
   }
@@ -902,7 +910,7 @@ public:
 
   record SuperMethodCall(location: Location, name: String, argsList: List[Expression], typeArgsList: List[TypeNode]) conforms Expression {
   public:
-    def components(): Object[] = AST::values(location(), name(), args(), typeArgs())
+    def components(): Object[] = AST::values(location(), name(), argsList(), typeArgsList())
     def declaredName(): String? = name
     def args(): SList[Expression] = AST::listOf(argsList)
     def typeArgs(): SList[TypeNode] = AST::listOf(typeArgsList)
@@ -936,7 +944,7 @@ public:
   /** The statements are bindings and expressions, ending in a yield. */
   record DoExpression(location: Location, monadType: TypeNode, statementsList: List[Object]) conforms Expression {
   public:
-    def components(): Object[] = AST::values(location(), monadType(), statements())
+    def components(): Object[] = AST::values(location(), monadType(), statementsList())
     def statements(): SList[Object] = AST::listOf(statementsList)
   }
 
@@ -960,7 +968,7 @@ public:
 
   record DestructuringPattern(location: Location, constructor: String, bindingsList: List[Pattern]) conforms Pattern {
   public:
-    def components(): Object[] = AST::values(location(), constructor(), bindings())
+    def components(): Object[] = AST::values(location(), constructor(), bindingsList())
     def bindings(): SList[Pattern] = AST::listOf(bindingsList)
   }
 
@@ -972,7 +980,7 @@ public:
 
   record RegexPattern(location: Location, pattern: String, bindingsList: List[String]) conforms Pattern {
   public:
-    def components(): Object[] = AST::values(location(), pattern(), bindings())
+    def components(): Object[] = AST::values(location(), pattern(), bindingsList())
     def bindings(): SList[String] = AST::listOf(bindingsList)
   }
 
@@ -1002,7 +1010,7 @@ public:
    * and lambdas. A null set asks the typing pass to collect these names for smart casts. */
   record BlockExpression(location: Location, elementsList: List[BlockElement], assignedNamesSet: Set[String]?) conforms Expression {
   public:
-    def components(): Object[] = AST::values(location(), elements(), assignedNames())
+    def components(): Object[] = AST::values(location(), elementsList(), assignedNamesSet())
     def elements(): SList[BlockElement] = AST::listOf(elementsList)
     def assignedNames(): SSet[String]? = if assignedNamesSet == null { null } else { AST::toScalaSet(assignedNamesSet) }
   }
@@ -1055,7 +1063,7 @@ public:
 
   record DestructuringDeclaration(location: Location, modifiers: Int, namesList: List[String], init: Expression) conforms BlockElement {
   public:
-    def components(): Object[] = AST::values(location(), modifiers(), names(), init())
+    def components(): Object[] = AST::values(location(), modifiers(), namesList(), init())
     def names(): SList[String] = AST::listOf(namesList)
   }
 
@@ -1069,7 +1077,7 @@ public:
   record SelectExpression(location: Location, condition: Expression, casesList: List[Tuple2[List[Pattern], BlockExpression]],
       elseBlock: BlockExpression) conforms Expression {
   public:
-    def components(): Object[] = AST::values(location(), condition(), cases(), elseBlock())
+    def components(): Object[] = AST::values(location(), condition(), casesList(), elseBlock())
     def cases(): SList[Tuple2[SList[Pattern], BlockExpression]] = AST::casePairs(casesList)
   }
 
@@ -1086,7 +1094,7 @@ public:
   record TryExpression(location: Location, resourcesList: List[LocalVariableDeclaration], tryBlock: BlockExpression,
       recClausesList: List[Tuple2[Argument, BlockExpression]], finBlock: BlockExpression) conforms Expression {
   public:
-    def components(): Object[] = AST::values(location(), resources(), tryBlock(), recClauses(), finBlock())
+    def components(): Object[] = AST::values(location(), resourcesList(), tryBlock(), recClausesList(), finBlock())
     def resources(): SList[LocalVariableDeclaration] = AST::listOf(resourcesList)
     def recClauses(): SList[Tuple2[Argument, BlockExpression]] = AST::listOf(recClausesList)
   }
@@ -1107,8 +1115,8 @@ public:
       block: BlockExpression, typeParametersList: List[TypeParameter], throwsTypesList: List[TypeNode], annotationsList: List[Annotation],
       requiresList: List[Expression], ensuresList: List[Expression]) conforms Toplevel {
   public:
-    def components(): Object[] = AST::values(location(), modifiers(), name(), args(), returnType(), block(), typeParameters(),
-        throwsTypes(), annotations(), requires(), ensures())
+    def components(): Object[] = AST::values(location(), modifiers(), name(), argsList(), returnType(), block(), typeParametersList(),
+        throwsTypesList(), annotationsList(), requiresList(), ensuresList())
     def declaredName(): String? = name
     def args(): SList[Argument] = AST::listOf(argsList)
     def typeParameters(): SList[TypeParameter] = AST::listOf(typeParametersList)
@@ -1130,7 +1138,7 @@ public:
   record TypeAliasDeclaration(location: Location, modifiers: Int, name: String, typeParametersList: List[TypeParameter],
       targetType: TypeNode) conforms Toplevel {
   public:
-    def components(): Object[] = AST::values(location(), modifiers(), name(), typeParameters(), targetType())
+    def components(): Object[] = AST::values(location(), modifiers(), name(), typeParametersList(), targetType())
     def declaredName(): String? = name
     def typeParameters(): SList[TypeParameter] = AST::listOf(typeParametersList)
   }
@@ -1138,20 +1146,20 @@ public:
   record ExtensionDeclaration(location: Location, receiverType: TypeNode, methodsList: List[MethodDeclaration],
       typeParametersList: List[TypeParameter]) conforms Toplevel {
   public:
-    def components(): Object[] = AST::values(location(), receiverType(), methods(), typeParameters())
+    def components(): Object[] = AST::values(location(), receiverType(), methodsList(), typeParametersList())
     def methods(): SList[MethodDeclaration] = AST::listOf(methodsList)
     def typeParameters(): SList[TypeParameter] = AST::listOf(typeParametersList)
   }
 
   record InstanceDeclaration(location: Location, modifiers: Int, traitType: TypeNode, methodsList: List[MethodDeclaration]) conforms Toplevel {
   public:
-    def components(): Object[] = AST::values(location(), modifiers(), traitType(), methods())
+    def components(): Object[] = AST::values(location(), modifiers(), traitType(), methodsList())
     def methods(): SList[MethodDeclaration] = AST::listOf(methodsList)
   }
 
   record TypeParameter(location: Location, name: String, upperBoundOrNull: TypeNode, constraintsList: List[TypeNode]) conforms Node {
   public:
-    def components(): Object[] = AST::values(location(), name(), upperBound(), constraints())
+    def components(): Object[] = AST::values(location(), name(), upperBoundOrNull(), constraintsList())
     def declaredName(): String? = name
     def upperBound(): SOption[TypeNode] = AST::optionOf(upperBoundOrNull)
     def constraints(): SList[TypeNode] = AST::listOf(constraintsList)
@@ -1170,8 +1178,8 @@ public:
       block: BlockExpression, typeParametersList: List[TypeParameter], throwsTypesList: List[TypeNode], annotationsList: List[Annotation],
       requiresList: List[Expression], ensuresList: List[Expression]) conforms MemberDeclaration {
   public:
-    def components(): Object[] = AST::values(location(), modifiers(), name(), args(), returnType(), block(), typeParameters(),
-        throwsTypes(), annotations(), requires(), ensures())
+    def components(): Object[] = AST::values(location(), modifiers(), name(), argsList(), returnType(), block(), typeParametersList(),
+        throwsTypesList(), annotationsList(), requiresList(), ensuresList())
     def declaredName(): String? = name
     def args(): SList[Argument] = AST::listOf(argsList)
     def typeParameters(): SList[TypeParameter] = AST::listOf(typeParametersList)
@@ -1202,7 +1210,8 @@ public:
   record ConstructorDeclaration(location: Location, modifiers: Int, argsList: List[Argument], superInitsList: List[Expression],
       block: BlockExpression, selfDelegation: Boolean, primary: Boolean, primaryAssignments: Int) conforms MemberDeclaration {
   public:
-    def components(): Object[] = AST::values(location(), modifiers(), args(), superInits(), block(), selfDelegation(), primary(), primaryAssignments())
+    def components(): Object[] = AST::values(location(), modifiers(), argsList(), superInitsList(), block(), selfDelegation(), primary(),
+        primaryAssignments())
     def name(): String = "new"
     def args(): SList[Argument] = AST::listOf(argsList)
     def superInits(): SList[Expression] = AST::listOf(superInitsList)
@@ -1210,7 +1219,7 @@ public:
 
   record AccessSection(location: Location, modifiers: Int, membersList: List[MemberDeclaration]) conforms Node {
   public:
-    def components(): Object[] = AST::values(location(), modifiers(), members())
+    def components(): Object[] = AST::values(location(), modifiers(), membersList())
     def members(): SList[MemberDeclaration] = AST::listOf(membersList)
   }
 
@@ -1221,8 +1230,9 @@ public:
       synthesizedMethodsList: List[MethodDeclaration], sectionsList: List[AccessSection], shapesList: List[ShapeClause],
       synthesisArgTypesList: List[TypeNode], invariantsList: List[Expression], historiesList: List[Expression]) conforms TypeDeclaration {
   public:
-    def components(): Object[] = AST::values(location(), modifiers(), name(), typeParameters(), args(), superInterfaces(), fromPattern(),
-        derives(), synthesizedMethods(), sections(), shapes(), synthesisArgTypes(), invariants(), histories())
+    def components(): Object[] = AST::values(location(), modifiers(), name(), typeParametersList(), argsList(), superInterfacesList(),
+        fromPatternOrNull(), derivesList(), synthesizedMethodsList(), sectionsList(), shapesList(), synthesisArgTypesList(),
+        invariantsList(), historiesList())
     def declaredName(): String? = name
     def typeParameters(): SList[TypeParameter] = AST::listOf(typeParametersList)
     def args(): SList[Argument] = AST::listOf(argsList)
@@ -1263,8 +1273,8 @@ public:
       hasPrimary: Boolean, invariantsList: List[Expression], historiesList: List[Expression],
       loweredInstanceOrNull: TypeNode) conforms TypeDeclaration {
   public:
-    def components(): Object[] = AST::values(location(), modifiers(), name(), superClass(), superInterfaces(), defaultSection(),
-        sections(), typeParameters(), hasPrimary(), invariants(), histories(), loweredInstance())
+    def components(): Object[] = AST::values(location(), modifiers(), name(), superClass(), superInterfacesList(), defaultSectionOrNull(),
+        sectionsList(), typeParametersList(), hasPrimary(), invariantsList(), historiesList(), loweredInstanceOrNull())
     def declaredName(): String? = name
     def superInterfaces(): SList[TypeNode] = AST::listOf(superInterfacesList)
     def defaultSection(): SOption[AccessSection] = AST::optionOf(defaultSectionOrNull as AccessSection)
@@ -1279,7 +1289,8 @@ public:
       methodsList: List[MethodDeclaration], typeParametersList: List[TypeParameter], invariantsList: List[Expression],
       historiesList: List[Expression]) conforms TypeDeclaration {
   public:
-    def components(): Object[] = AST::values(location(), modifiers(), name(), superInterfaces(), methods(), typeParameters(), invariants(), histories())
+    def components(): Object[] = AST::values(location(), modifiers(), name(), superInterfacesList(), methodsList(), typeParametersList(),
+        invariantsList(), historiesList())
     def declaredName(): String? = name
     def superInterfaces(): SList[TypeNode] = AST::listOf(superInterfacesList)
     def methods(): SList[MethodDeclaration] = AST::listOf(methodsList)
@@ -1291,7 +1302,7 @@ public:
   /** A non-null field list denotes a case, including a singleton case with zero fields. */
   record EnumConstant(location: Location, name: String, argsList: List[Expression], caseFieldsOrNull: List[Argument]?) conforms Node {
   public:
-    def components(): Object[] = AST::values(location(), name(), args(), caseFields())
+    def components(): Object[] = AST::values(location(), name(), argsList(), caseFieldsOrNull())
     def declaredName(): String? = name
     def isCase(): Boolean = caseFieldsOrNull != null
     def args(): SList[Expression] = AST::listOf(argsList)
@@ -1302,8 +1313,8 @@ public:
       sectionsList: List[AccessSection], typeParametersList: List[TypeParameter], invariantsList: List[Expression],
       historiesList: List[Expression]) conforms TypeDeclaration {
   public:
-    def components(): Object[] = AST::values(location(), modifiers(), name(), params(), constants(), sections(), typeParameters(),
-        invariants(), histories())
+    def components(): Object[] = AST::values(location(), modifiers(), name(), paramsList(), constantsList(), sectionsList(),
+        typeParametersList(), invariantsList(), historiesList())
     def declaredName(): String? = name
     def params(): SList[Argument] = AST::listOf(paramsList)
     def constants(): SList[EnumConstant] = AST::listOf(constantsList)

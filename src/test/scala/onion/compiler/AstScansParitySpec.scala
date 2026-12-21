@@ -30,6 +30,7 @@ class AstScansParitySpec extends AnyFunSpec {
     def visit(x: Any): Unit = x match {
       case n: AST.Node => out += n; n.components().foreach(visit)
       case n: AST.Tree => n.components().foreach(visit)
+      case xs: java.lang.Iterable[?] => xs.forEach(x => visit(x))
       case xs: Iterable[?] => xs.foreach(visit)
       case p: Product => p.productIterator.foreach(visit)
       case _ => ()
@@ -42,7 +43,7 @@ class AstScansParitySpec extends AnyFunSpec {
     a.length == b.length && a.lazyZip(b).forall(_ eq _)
 
   describe("the AST walks written in Onion") {
-    val scans = AstScans.inOnion
+    val scans = new OnionAstScans()
 
     Seq("run", "src/test/run", "src/main/onion", "src/main/onion-late").foreach { dir =>
       val files = under(dir)

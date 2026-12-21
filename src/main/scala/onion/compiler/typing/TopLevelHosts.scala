@@ -66,7 +66,7 @@ final class TopLevelHost(
       if (unit.topLevelAssignedNames != null) unit.topLevelAssignedNames // recorded by the parser
       else blockElements.flatMap(AssignedVariableScanner.scan).toSet)
     context.addClosureAssignedNames(blockElements.iterator.flatMap(e =>
-      CapturedVariableScanner.assignedInClosures(e, n => AssignedVariableScanner.scan(n))).toSet)
+      CapturedVariableScanner.assignedInClosures(e)).toSet)
   }
 
   def translate(node: AST.BlockElement, context: LocalContext): ActionStatement = body.translate(node, context)

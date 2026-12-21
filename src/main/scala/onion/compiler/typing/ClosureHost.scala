@@ -68,7 +68,7 @@ final class ClosureHost(typing: Typing, bodyContext: TypingBodyContext, body: Ty
   // Parameters.
   def assignedNames(closureBody: AST.Node): java.util.Set[String] = bodyContext.assignedNames(closureBody).asJava
   def sharedParameters(names: java.util.List[String], closureBody: AST.Node, assigned: java.util.Set[String]): java.util.Set[String] =
-    CapturedVariableScanner.sharedParameters(names.asScala.toList, closureBody, assigned.asScala.toSet).asJava
+    CapturedVariableScanner.sharedParameters(names, closureBody, assigned)
   def markAsBoxed(context: LocalContext, names: java.util.Set[String]): Unit = context.markAsBoxed(names.asScala.toSet)
   /** `name = arg#name`: a shared parameter copied into its box. */
   def sharedCopy(arg: AST.Argument, argType: Type, from: ClosureLocalBinding, index: Int): ActionStatement =
@@ -166,7 +166,7 @@ final class ClosureHost(typing: Typing, bodyContext: TypingBodyContext, body: Ty
   def nullValue(location: Location): Term = new NullValue(location)
 
   // The source.
-  def containsReturn(node: AST.Node): Boolean = ReturnNodeDetector.containsReturn(node)
+  def containsReturn(node: AST.Node): Boolean = new onion.compiler.OnionAstScans().containsReturn(node)
   def elements(node: AST.BlockExpression): Array[AST.Node] = node.elements.toArray[AST.Node]
   def arguments(node: AST.ClosureExpression): Array[AST.Argument] = node.args.toArray
 

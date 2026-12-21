@@ -216,7 +216,7 @@ final class MethodBodyHost(
     constructor.primaryAssignments = primaryAssignments
   }
   def setSuperInitializer(constructor: ConstructorDefinition, initializer: Super): Unit = constructor.superInitializer = initializer
-  def visitChildren(node: AST.Node, visitor: onion.compiler.NodeVisitor): Unit = ASTWalk.visitChildren(node)(visitor.visit)
+  def visitChildren(node: AST.Node, visitor: onion.compiler.NodeVisitor): Unit = new onion.compiler.OnionAstScans().visitChildren(node, visitor)
   def isReturn(node: AST.Node): Boolean = node.isInstanceOf[AST.ReturnExpression]
   def extensionBlockOf(node: AST.MethodDeclaration): AST.BlockExpression = node.block
   def requiresOf(node: AST.MethodDeclaration): Array[AST.Expression] = node.requires.toArray
@@ -368,18 +368,7 @@ final class MethodBodyHost(
   def isTopLevelClass(classType: ClassType): Boolean = bodyContext.topLevelClass.exists(_ eq classType)
   def clauseText(source: AST.Expression): String = onion.compiler.contracts.ExpressionText.of(source)
   /** The names a clause mentions as identifiers, anywhere in it. */
-  def identifiersIn(clause: AST.Expression): java.util.Set[String] = {
-    val named = new java.util.HashSet[String]()
-    def walk(n: Any): Unit = n match {
-      case AST.Id(_, name) => named.add(name)
-      case n: AST.Tree => n.components().foreach(walk)
-      case p: Product => p.productIterator.foreach(walk)
-      case it: Iterable[?] => it.foreach(walk)
-      case _ =>
-    }
-    walk(clause)
-    named
-  }
+  def identifiersIn(clause: AST.Expression): java.util.Set[String] = MentionedNames.identifiersIn(clause)
   def identifier(location: Location, name: String): AST.Expression = AST.Id(location, name)
   def stringLiteral(location: Location, value: String): Term = new StringValue(location, value, bodyContext.load("java.lang.String"))
   /** `String.valueOf(term)`, boxed first when primitive. */

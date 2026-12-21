@@ -1,6 +1,6 @@
 package onion.compiler.typing
 
-import onion.compiler.{AST, ASTWalk, Location, SemanticError, TermWalk, TypedAST, Typing}
+import onion.compiler.{AST, Location, SemanticError, TermWalk, TypedAST, Typing}
 import onion.compiler.contracts.{ExpressionText, HistoryProver, ProofResult}
 import scala.jdk.CollectionConverters.*
 

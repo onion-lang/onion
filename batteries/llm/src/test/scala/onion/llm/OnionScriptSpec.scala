@@ -1,6 +1,6 @@
 package onion.llm
 
-import onion.tools.Shell
+import onion.tools.{OnionShell, ShellOutcome}
 import org.scalatest.funspec.AnyFunSpec
 
 import java.io.{ByteArrayOutputStream, PrintStream}
@@ -56,9 +56,9 @@ class OnionScriptSpec extends AnyFunSpec {
       |println("schema-sent: " + Summary::doc().jsonSchema())
       |""".stripMargin
 
-  private def shell = new Shell(getClass.getClassLoader, Seq())
+  private def shell = new OnionShell(getClass.getClassLoader, java.util.List.of[String]())
 
-  private def runCapturing(source: String): (Shell.Result, String) = {
+  private def runCapturing(source: String): (ShellOutcome, String) = {
     val buffer = new ByteArrayOutputStream()
     val out = new PrintStream(buffer, true, StandardCharsets.UTF_8)
     val previous = System.out
@@ -77,7 +77,7 @@ class OnionScriptSpec extends AnyFunSpec {
         System.setProperty("onion.llm.fake", fake.url)
         System.setProperty("onion.llm.dead", deadUrl())
         val (result, output) = runCapturing(script)
-        assert(result.isInstanceOf[Shell.Success], output)
+        assert(result.succeeded, output)
         val lines = output.linesIterator.toList
         assert(lines.contains("ok: Weekly sync / Suzuki / 2"), output)
         assert(lines.contains("defect: actions[1].owner"), output)

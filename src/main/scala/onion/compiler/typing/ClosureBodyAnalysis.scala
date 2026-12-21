@@ -23,30 +23,5 @@ private[typing] object ClosureBodyAnalysis {
    * constructs are recognised; anything unrecognised is treated as returning
    * normally (conservative: false).
    */
-  def neverReturnsNormally(closure: AST.ClosureExpression): Boolean = {
-    val inOnion = TypingChecks.inOnion
-    if (inOnion != null) inOnion.neverReturnsNormally(closure) else standInNeverReturnsNormally(closure)
-  }
-
-  private def standInNeverReturnsNormally(closure: AST.ClosureExpression): Boolean =
-    closure.body != null && blockNeverCompletesNormally(closure.body)
-
-  private def blockNeverCompletesNormally(block: AST.BlockExpression): Boolean =
-    block.elements.lastOption.exists {
-      case e: AST.Expression => exprNeverCompletesNormally(e)
-      case _ => false
-    }
-
-  private def exprNeverCompletesNormally(node: AST.Node): Boolean = node match {
-    case _: AST.ThrowExpression => true
-    case _: AST.ReturnExpression => true
-    case _: AST.BreakExpression => true
-    case _: AST.ContinueExpression => true
-    case block: AST.BlockExpression => blockNeverCompletesNormally(block)
-    case ifExpr: AST.IfExpression =>
-      ifExpr.elseBlock != null &&
-        blockNeverCompletesNormally(ifExpr.thenBlock) &&
-        blockNeverCompletesNormally(ifExpr.elseBlock)
-    case _ => false
-  }
+  def neverReturnsNormally(closure: AST.ClosureExpression): Boolean = TypingChecks.inOnion.neverReturnsNormally(closure)
 }

@@ -51,7 +51,7 @@ git ls-tree -r --name-only origin/main src/main/scala | grep '\.scala$' | xargs 
 | 3787 | `claude/project-thread-eww96z` | Error and profile reporters in Onion | Merge when CI is green |
 | 3791 | `claude/project-thread-9t93vn` | Effects: `verification/` phases, `BuildRun`, codegen entry in Onion | Draft. 19 specs fail in `OnionContractChecks` (history replays): fix, then merge |
 | 3792 | `claude/project-thread-ktn3s8` | Helpers: warnings and related parts in Onion | Draft. 2 `ReservedWarningCodeSpec` failures: point the spec at `OnionWarningLog.on`, then merge |
-| 3793 | `claude/project-thread-5glv8c` | CLI: spec-named tool entry classes | Merge when CI is green. An unapplied follow-up patch and notes sit on top of it in `/mnt/project-files/self-hosting/handoff/` (`cli-tools-handoff.md`) |
+| 3793 | `claude/project-thread-5glv8c` | CLI: migrate entry, benchmark compile scenarios | Merged. The follow-up (onionc/onion/Shell/daemon entry classes) is an unapplied patch: [self-hosting-cli-handoff.md](self-hosting-cli-handoff.md), [handoff/cli-entry-points.patch](handoff/cli-entry-points.patch) |
 
 Other threads may open more PRs before they stop. Check
 `gh api "repos/onion-lang/onion/pulls?state=open"` for `claude/project-thread-*` branches.

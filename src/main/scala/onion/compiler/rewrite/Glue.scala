@@ -2,7 +2,7 @@ package onion.compiler.rewrite
 
 import onion.compiler.{AST, CompileError, CompilerConfig, JsonShapeComponents, Location, ScalarConversion, ScalarConversions, SemanticError, ShapeFormats}
 import onion.compiler.exceptions.CompilationException
-import onion.compiler.toolbox.Message
+import onion.compiler.toolbox.MessageBundle
 
 import scala.jdk.CollectionConverters._
 
@@ -16,7 +16,7 @@ object Glue {
   def names(set: Set[String]): java.util.Set[String] = if (set == null) null else set.asJava
 
   def error(location: Location, key: String, arguments: java.util.List[AnyRef], code: String): CompileError =
-    CompileError("", location, Message(key, arguments.asScala.toArray[Any]), Some(code))
+    CompileError("", location, MessageBundle.apply(key, arguments.asScala.toArray[AnyRef]), Some(code))
   def failure(errors: java.util.List[CompileError]): CompilationException =
     new CompilationException(errors.asScala.toSeq)
   /** The same errors, each one that names no source file given `sourceFile`. */

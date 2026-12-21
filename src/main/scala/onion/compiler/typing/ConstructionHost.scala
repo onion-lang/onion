@@ -1,8 +1,8 @@
 package onion.compiler.typing
 
+import onion.compiler.toolbox.OnionBoxingRules
 import onion.compiler.*
 import onion.compiler.TypedAST.*
-import onion.compiler.toolbox.Boxing
 import onion.compiler.typing.session.TypingBodyContext
 
 trait NamedConstructorResolver {
@@ -56,9 +56,9 @@ final class ConstructionHost(typing: Typing, bodyContext: TypingBodyContext, bod
   /** The constant an Int term holds, boxed; null when it is not a constant. */
   def constantIntOf(term: Term): Integer = ConstantNarrowing.constantIntOf(term).map(Integer.valueOf).orNull
   def constantFits(bt: BasicType, value: Int): Boolean = ConstantNarrowing.fits(bt, value)
-  def unboxing(term: Term, target: BasicType): Term = Boxing.unboxing(bodyContext.table, term, target)
-  def adaptArgument(term: Term, formal: Type): Term = Boxing.adaptArgument(bodyContext.table, term, formal)
-  def adaptArguments(terms: Array[Term], formals: Array[Type]): Array[Term] = Boxing.adaptArguments(bodyContext.table, terms, formals)
+  def unboxing(term: Term, target: BasicType): Term = OnionBoxingRules.unboxing(bodyContext.table, term, target)
+  def adaptArgument(term: Term, formal: Type): Term = OnionBoxingRules.adaptArgument(bodyContext.table, term, formal)
+  def adaptArguments(terms: Array[Term], formals: Array[Type]): Array[Term] = OnionBoxingRules.adaptArguments(bodyContext.table, terms, formals)
   /** The primitive a non-null box slot (`Integer` from `T := Int`) stands for; null otherwise. */
   def primitiveOfNonNullBox(slot: Type): BasicType = ArgumentHelpers.primitiveOfNonNullBox(slot).orNull
   def primitiveTypeArgumentNullHint: AnyRef = SemanticErrorReporter.PrimitiveTypeArgumentNullHint
@@ -78,9 +78,9 @@ final class ConstructionHost(typing: Typing, bodyContext: TypingBodyContext, bod
   def tryFindMethod(node: AST.Node, target: ObjectType, name: String, params: Array[Term]): Method =
     body.tryFindMethod(node, target, name, params).toOption.orNull
 
-  def tryUnboxToInteger(term: Term): Term = Boxing.tryUnboxToInteger(bodyContext.table, term)
+  def tryUnboxToInteger(term: Term): Term = OnionBoxingRules.tryUnboxToInteger(bodyContext.table, term)
   /** The primitive a box stands for; null for any other type. */
-  def unboxedType(tp: Type): BasicType = Boxing.unboxedType(bodyContext.table, tp).orNull
+  def unboxedType(tp: Type): BasicType = OnionBoxingRules.unboxedType(bodyContext.table, tp)
   def isAssignable(target: Type, source: Type): Boolean = TypeRules.isAssignable(target, source)
   def isIntegerTerm(term: Term): Boolean = term.isBasicType && term.`type`.asInstanceOf[BasicType].isInteger
   def isVoidOrBoolean(tp: Type): Boolean = (tp eq BasicType.VOID) || (tp eq BasicType.BOOLEAN)

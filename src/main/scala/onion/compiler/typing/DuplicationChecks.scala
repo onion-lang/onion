@@ -3,7 +3,6 @@ package onion.compiler.typing
 import onion.compiler.*
 import onion.compiler.TypedAST.*
 import onion.compiler.generics.Erasure
-import onion.compiler.toolbox.Boxing
 
 import scala.collection.mutable
 
@@ -23,7 +22,7 @@ private[compiler] object DuplicationChecks {
   private def sourceForm(tp: Type): String = tp match
     case nt: NullableType => sourceForm(nt.innerType) + "?"
     case ct: ClassType if !ct.isInstanceOf[AppliedClassType] && boxedAliases.contains(ct.name) => boxedAliases(ct.name)
-    case other => onion.compiler.toolbox.TypeFormatting.sourceForm(other)
+    case other => onion.compiler.toolbox.OnionTypeForms.sourceForm(other)
 
   private def primitiveAwareSuperType(implArg: Type, contractArg: Type, typing: Typing): Boolean = {
     if TypeRules.isSuperType(implArg, contractArg) then return true

@@ -1,8 +1,8 @@
 package onion.compiler.typing
 
+import onion.compiler.toolbox.OnionBoxingRules
 import onion.compiler.*
 import onion.compiler.TypedAST.*
-import onion.compiler.toolbox.Boxing
 
 /**
  * W0020: an `extension` method whose name and arity exactly match an existing member
@@ -31,7 +31,7 @@ private[typing] object ExtensionShadowCheck {
   private def receiverObjectType(typing: Typing, receiverType: Type): Option[ObjectType] =
     receiverType match {
       case ct: ClassType => Some(ct)
-      case bt: BasicType if bt != BasicType.VOID => Some(Boxing.boxedType(typing.table_, bt))
+      case bt: BasicType if bt != BasicType.VOID => Some(OnionBoxingRules.boxedType(typing.table_, bt))
       case _ => None // array receivers: builtin array "methods" are not real declared members, nothing to shadow
     }
 

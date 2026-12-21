@@ -1,8 +1,8 @@
 package onion.compiler.typing
 
+import onion.compiler.toolbox.OnionBoxingRules
 import onion.compiler.{AST, ClassTable}
 import onion.compiler.TypedAST.*
-import onion.compiler.toolbox.Boxing
 
 /**
  * Common type checking utility functions shared across typing components.
@@ -179,7 +179,7 @@ private[typing] object TypeCheckingHelpers {
     reportError: (AST.Node, Type) => Unit
   ): Term = {
     if (term == null) return null
-    val result = Boxing.tryUnboxToBoolean(table, term)
+    val result = OnionBoxingRules.tryUnboxToBoolean(table, term)
     if (result.`type` != BasicType.BOOLEAN) {
       reportError(node, result.`type`)
     }

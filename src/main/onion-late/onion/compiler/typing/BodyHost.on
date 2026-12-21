@@ -11,7 +11,7 @@ import {
   onion.compiler.SemanticErrorReporter
   onion.compiler.TypedAST
   onion.compiler.WarningCategory
-  onion.compiler.toolbox.Boxing
+  onion.compiler.toolbox.OnionBoxingRules
   onion.compiler.toolbox.MessageBundle
   onion.compiler.typing.session.TypingBodyContext
   scala.jdk.javaapi.CollectionConverters
@@ -46,11 +46,11 @@ public:
   def numericAddition(node: AST.BinaryExpression, left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term =
     body.operators().processNumericExpression(TypedAST.BinaryTerm.Kind::valueOf("ADD"), node, left, right)
   def boxing(term: TypedAST.Term): TypedAST.Term =
-    Boxing::boxing(bodyContext.table(), term)
+    OnionBoxingRules::boxing(bodyContext.table(), term)
   def unboxing(term: TypedAST.Term, target: TypedAST.BasicType): TypedAST.Term =
-    Boxing::unboxing(bodyContext.table(), term, target)
+    OnionBoxingRules::unboxing(bodyContext.table(), term, target)
   def unboxedType(tp: TypedAST.Type): TypedAST.BasicType =
-    ScalaInterop::orNull(Boxing::unboxedType(bodyContext.table(), tp))
+    OnionBoxingRules::unboxedType(bodyContext.table(), tp)
   def isVoid(tp: TypedAST.Type): Boolean =
     tp === TypedAST.BasicType::VOID
   def isNumeric(bt: TypedAST.BasicType): Boolean =
@@ -98,7 +98,7 @@ public:
   def NULLABLE_MEMBER_ACCESS(): SemanticError =
     SemanticError::valueOf("NULLABLE_MEMBER_ACCESS")
   def boxedType(bt: TypedAST.BasicType): TypedAST.ClassType =
-    Boxing::boxedType(bodyContext.table(), bt)
+    OnionBoxingRules::boxedType(bodyContext.table(), bt)
   def isChar(bt: TypedAST.BasicType): Boolean =
     bt === TypedAST.BasicType::CHAR
   def numericCastTypes(): TypedAST.BasicType[] {
@@ -124,21 +124,17 @@ public:
     bodyContext.warningReporter().uncheckedCast(location, source, destination)
   }
   def asReference(term: TypedAST.Term): TypedAST.Term =
-    Boxing::asReference(bodyContext.table(), term)
+    OnionBoxingRules::asReference(bodyContext.table(), term)
   def boxForSlot(term: TypedAST.Term, slot: TypedAST.Type): TypedAST.Term =
-    Boxing::boxForSlot(bodyContext.table(), term, slot)
+    OnionBoxingRules::boxForSlot(bodyContext.table(), term, slot)
   def elvisTerm(resultType: TypedAST.Type, left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term =
     new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::valueOf("ELVIS"), resultType, left, right)
-  def tryUnboxToNumeric(term: TypedAST.Term): TypedAST.Term {
-    if term.isBasicType() { return term }
-    val tp: TypedAST.BasicType? = unboxedType(term.`type`())
-    if tp != null && isNumeric(tp as TypedAST.BasicType) { return unboxing(term, tp as TypedAST.BasicType) }
-    return term
-  }
+  def tryUnboxToNumeric(term: TypedAST.Term): TypedAST.Term =
+    OnionBoxingRules::tryUnboxToNumeric(bodyContext.table(), term)
   def tryUnboxToBoolean(term: TypedAST.Term): TypedAST.Term =
-    Boxing::tryUnboxToBoolean(bodyContext.table(), term)
+    OnionBoxingRules::tryUnboxToBoolean(bodyContext.table(), term)
   def tryUnboxToInteger(term: TypedAST.Term): TypedAST.Term =
-    Boxing::tryUnboxToInteger(bodyContext.table(), term)
+    OnionBoxingRules::tryUnboxToInteger(bodyContext.table(), term)
   def tryFindMethod(node: AST.Node, target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method =
     tryFindMethodOn(node, target, name, params, CallParts::noType())
   def findMethods(target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method[] =
@@ -330,7 +326,7 @@ public:
   def isBareNullableTypeVariable(tp: TypedAST.Type): Boolean =
     TypeRelations::isBareNullableTypeVariable(tp)
   def primitiveOfBoxName(name: String): TypedAST.Type =
-    ScalaInterop::orNull(Boxing::primitiveOfBoxName(name))
+    OnionBoxingRules::primitiveOfBoxName(name) as TypedAST.Type
   def doBindErrorHint(): Object =
     CallReachParts::scalaObject("onion.compiler.SemanticErrorReporter" + "$" + "DoBindErrorTypeHint" + "$")
   def hexDigitBHint(): Object =

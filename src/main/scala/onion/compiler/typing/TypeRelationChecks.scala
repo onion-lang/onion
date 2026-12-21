@@ -1,8 +1,8 @@
 package onion.compiler.typing
 
+import onion.compiler.toolbox.OnionBoxingRules
 import onion.compiler.{AST, ClassTable, LocalContext}
 import onion.compiler.TypedAST.*
-import onion.compiler.toolbox.Boxing
 
 /**
  * The relations between two types that assignment, overload resolution and bound checks
@@ -187,7 +187,7 @@ object TypingGlue {
   def nullabilityOf(tv: TypeVariableType): String = tv.nullability.toString
   /** A report that says nothing: for a join that may fail silently. */
   val silent: JoinReport = (_, _) => ()
-  def boxedType(table: ClassTable, primitive: BasicType): ClassType = Boxing.boxedType(table, primitive)
+  def boxedType(table: ClassTable, primitive: BasicType): ClassType = OnionBoxingRules.boxedType(table, primitive)
   /** A class's views, one per class, in the order the compiler reads them; not cached. */
   def viewsOf(target: ClassType): Array[AppliedClassType] =
     AppliedTypeViews.collectAppliedViewsFrom(target).valuesIterator.toArray

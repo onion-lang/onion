@@ -72,5 +72,5 @@ private[compiler] object JsonShapeComponents {
 
   /** The component types a json shape reads, for E0061's "Supported component types". */
   def supportedDescription: String =
-    onion.compiler.toolbox.Message("error.semantic.jsonShapeComponentTypes", ScalarConversions.supportedNames)
+    onion.compiler.toolbox.MessageBundle.apply("error.semantic.jsonShapeComponentTypes", ScalarConversions.supportedNames)
 }

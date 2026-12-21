@@ -461,7 +461,7 @@ public:
     (TypedAST.AppliedClassType::apply(raw, java.util.Arrays::asList(args)) as Object) as TypedAST.Type
   /** `? extends upper`, with `super lower` when `hasLower` (a lower bound that did not resolve stays as null). */
   def wildcard(upper: TypedAST.Type, hasLower: Boolean, lower: TypedAST.Type?): TypedAST.Type =
-    new TypedAST.WildcardType(upper, ScalaInterop::lowerBound(hasLower, lower as TypedAST.Type))
+    new TypedAST.WildcardType(upper, lower, hasLower)
   def nullableOf(tp: TypedAST.Type): TypedAST.Type = TypedAST.NullableType::of(tp)
   def typeArguments(tp: TypedAST.AppliedClassType): TypedAST.Type[] = tp.typeArguments()
   def isNestedPrivate(tp: TypedAST.Type): Boolean {

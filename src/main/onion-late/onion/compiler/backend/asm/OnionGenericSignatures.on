@@ -136,7 +136,7 @@ private:
     if tp is TypedAST.WildcardType {
       val wildcard = tp as TypedAST.WildcardType
       return needsAttribute(wildcard.upperBound()) ||
-        (wildcard.lowerBound().isDefined() && needsAttribute(wildcard.lowerBound().get()))
+        (wildcard.hasLowerBound() && needsAttribute(wildcard.lowerBoundOrNull()))
     }
     return false
   }
@@ -194,9 +194,9 @@ private:
   static def encodeArgument(tp: TypedAST.Type, text: StringBuilder): Boolean {
     if tp is TypedAST.WildcardType {
       val wildcard = tp as TypedAST.WildcardType
-      if wildcard.lowerBound().isDefined() {
+      if wildcard.hasLowerBound() {
         text.append('-')
-        return encode(wildcard.lowerBound().get(), text)
+        return encode(wildcard.lowerBoundOrNull(), text)
       }
       val upper = wildcard.upperBound()
       if isClassType(upper) && upper.name() == "java.lang.Object" {
@@ -246,7 +246,7 @@ private:
   def typeArgumentSignature(tp: TypedAST.Type): String {
     if tp is TypedAST.WildcardType {
       val wildcard = tp as TypedAST.WildcardType
-      if wildcard.lowerBound().isDefined() { return "-" + typeSignature(wildcard.lowerBound().get()) }
+      if wildcard.hasLowerBound() { return "-" + typeSignature(wildcard.lowerBoundOrNull()) }
       val upper = wildcard.upperBound()
       if isClassType(upper) && upper.name() == "java.lang.Object" { return "*" }
       return "+" + typeSignature(upper)
@@ -260,7 +260,7 @@ private:
     val text = new StringBuilder("<")
     foreach parameter in typeParameters {
       text.append(parameter.name()).append(':')
-      text.append(if parameter.upperBound().isDefined() { typeSignature(parameter.upperBound().get()) } else { OBJECT })
+      text.append(if parameter.upperBound().isPresent() { typeSignature(parameter.upperBound().get()) } else { OBJECT })
     }
     return text.append('>').toString()
   }

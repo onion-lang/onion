@@ -436,7 +436,7 @@ public:
     return TypedAST.ClassDefinition::newInterface(location, modifiers, name, none as TypedAST.ClassType[])
   }
   def setExtensionReceiver(node: TypedAST.ClassDefinition, written: String): void {
-    node.setExtensionReceiverName(new scala.Some[String](written))
+    node.setExtensionReceiverName(java.util.Optional::of(written))
   }
   def writtenForm(desc: AST.TypeDescriptor): String = TypeCheckingHelpers::writtenForm(desc)
   def markTopLevelContainer(node: TypedAST.ClassDefinition): void { node.setTopLevelContainer(true) }

@@ -168,12 +168,12 @@ public:
       val names: String[]? = if fromOnion && metadata != null { metadata!!.namesOf(node) } else { null }
       for var i = 0; i < types.args.length; i++ {
         val t = types.args[i]
-        var value: SOption[TypedAST.Term] = SOption::empty()
+        var value: java.util.Optional[TypedAST.Term] = java.util.Optional::empty()
         if dictionary != null {
-          if dictionary!![i] { value = new scala.Some(new TypedAST.NullValue(null) as TypedAST.Term) }
+          if dictionary!![i] { value = java.util.Optional::of(new TypedAST.NullValue(null) as TypedAST.Term) }
         } else if !defaults.isEmpty() {
           val helper: TypedAST.Method? = defaultFor(i, defaults)
-          if helper != null { value = new scala.Some(new TypedAST.DefaultArgument(null, t, helper, i) as TypedAST.Term) }
+          if helper != null { value = java.util.Optional::of(new TypedAST.DefaultArgument(null, t, helper, i) as TypedAST.Term) }
         }
         val name = if names != null && names.length == result.length { names[i] } else { "arg" + i }
         result[i] = new TypedAST.MethodArgument(name, t, value)

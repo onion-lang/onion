@@ -74,7 +74,7 @@ private[typing] object TypeRelations {
     // with a variable bound matched by identity as above.
     case (w: WildcardType, _: WildcardType) => false
     case (w: WildcardType, a) =>
-      w.lowerBound match
+      (if w.hasLowerBound then Some(w.lowerBoundOrNull) else None) match
         case Some(lb: TypeVariableType) => a.isInstanceOf[TypeVariableType] && TypeRules.isSuperTypeByIdentity(a, lb)
         case Some(lb) => isAssignableWithBoxing(a, lb, table)
         case None =>

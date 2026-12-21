@@ -132,7 +132,7 @@ final class OnionDiagnosticText {
     val shown = new ArrayList[String]()
     for var i: Int = 0; i < params.length; i++ {
       val p = params[i]
-      val bound: Object? = if p.upperBound().isDefined() { p.upperBound().get() } else { null }
+      val bound: Object? = if p.upperBound().isPresent() { p.upperBound().get() } else { null }
       val nullability = p.nullability().toString()
       if nullability == "NonNull" {
         shown.add(p.name() + " extends " + (if bound == null { "java.lang.Object" } else { typeName(bound as Object) }))

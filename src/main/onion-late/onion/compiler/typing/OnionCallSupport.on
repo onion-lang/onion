@@ -162,8 +162,8 @@ public:
     if x is TypedAST.WildcardType {
       val w = x as TypedAST.WildcardType
       if mentionsTypeVariable(w.upperBound()) { return true }
-      val lower = w.lowerBound()
-      return lower.isDefined() && mentionsTypeVariable(lower.get() as TypedAST.Type)
+      val lower: TypedAST.Type? = w.lowerBoundOrNull()
+      return lower != null && mentionsTypeVariable(lower)
     }
     return false
   }
@@ -1146,7 +1146,7 @@ public:
     }
     return false
   }
-  def defaultValue(arg: TypedAST.MethodArgument): TypedAST.Term = CallReachParts::term(arg.defaultValue())
+  def defaultValue(arg: TypedAST.MethodArgument): TypedAST.Term = arg.defaultValue().orElse(null as TypedAST.Term)
   def defaultsPending(method: TypedAST.Method): Boolean =
     method is TypedAST.MethodDefinition && (method as TypedAST.MethodDefinition).defaultsPending()
   def newArray(arrayType: TypedAST.ArrayType, values: TypedAST.Term[]): TypedAST.Term = new TypedAST.NewArrayWithValues(arrayType, values)
@@ -1252,24 +1252,24 @@ public:
   }
   def componentNames(d: TypedAST.ClassDefinition): String[] {
     val components = d.recordComponents()
-    if !components.isDefined() {
+    if !components.isPresent() {
       val absent: String[]? = null
       return absent as String[]
     }
     val pairs = components.get()
     val names = new String[pairs.length]
-    for var i: Int = 0; i < pairs.length; i++ { names[i] = pairs[i]._1() }
+    for var i: Int = 0; i < pairs.length; i++ { names[i] = pairs[i].name() }
     return names
   }
   def componentTypes(d: TypedAST.ClassDefinition): TypedAST.Type[] {
     val components = d.recordComponents()
-    if !components.isDefined() {
+    if !components.isPresent() {
       val absent: TypedAST.Type[]? = null
       return absent as TypedAST.Type[]
     }
     val pairs = components.get()
     val types = new TypedAST.Type[pairs.length]
-    for var i: Int = 0; i < pairs.length; i++ { types[i] = pairs[i]._2() }
+    for var i: Int = 0; i < pairs.length; i++ { types[i] = pairs[i].valueType() }
     return types
   }
   def methodsNamed(d: TypedAST.ClassDefinition, name: String): TypedAST.Method[] = d.methods(name)

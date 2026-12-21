@@ -104,7 +104,7 @@ final class MemberSelectionHost(
   /** `target?.m(..)` for an extension method's static `call`: its first parameter is the receiver. */
   def safeExtensionCall(location: Location, target: Term, call: CallStatic): Term = {
     val receiverBasicType = call.method.arguments.headOption.collect { case bt: BasicType => bt }
-    new SafeStaticExtensionCall(location, target, call.target, call.method, receiverBasicType, call.parameters.tail)
+    new SafeStaticExtensionCall(location, target, call.target, call.method, java.util.Optional.ofNullable(receiverBasicType.orNull), call.parameters.tail)
   }
 
   def tryRecordCopy(node: AST.SafeMethodCall, target: Term, targetType: ObjectType, context: LocalContext): Array[Term] =

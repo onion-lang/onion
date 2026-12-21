@@ -38,19 +38,19 @@ public:
 
   static def recordNames(owner: TypedAST.ClassDefinition): String[] {
     val components = owner.recordComponents()
-    if !components.isDefined() { return new String[0] }
+    if !components.isPresent() { return new String[0] }
     val pairs = components.get()
     val names = new String[pairs.length]
-    for var i: Int = 0; i < names.length; i++ { names[i] = pairs[i]._1() }
+    for var i: Int = 0; i < names.length; i++ { names[i] = pairs[i].name() }
     return names
   }
 
   static def recordTypes(owner: TypedAST.ClassDefinition): TypedAST.Type[] {
     val components = owner.recordComponents()
-    if !components.isDefined() { return new TypedAST.Type[0] }
+    if !components.isPresent() { return new TypedAST.Type[0] }
     val pairs = components.get()
     val types = new TypedAST.Type[pairs.length]
-    for var i: Int = 0; i < types.length; i++ { types[i] = pairs[i]._2() }
+    for var i: Int = 0; i < types.length; i++ { types[i] = pairs[i].valueType() }
     return types
   }
 

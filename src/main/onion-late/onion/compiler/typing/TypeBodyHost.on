@@ -174,7 +174,7 @@ public:
     val declared = generated.argumentsWithDefaults()
     if declared.length == generated.getArgs().length {
       for var i: Int = 0; i < values.length; i++ {
-        values[i] = ScalaInterop::orNull(declared[i + 2].defaultValue())
+        values[i] = declared[i + 2].defaultValue().orElse(null as TypedAST.Term)
       }
     }
     return values

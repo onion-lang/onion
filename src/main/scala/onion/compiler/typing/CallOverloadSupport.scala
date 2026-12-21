@@ -81,7 +81,7 @@ private[compiler] final class CallOverloadSupport(
 
   private def coversRequiredParameters(method: Method, args: List[AST.Expression], info: ArgumentHelpers.NamedArgInfo): Boolean = {
     val filled = namedArgumentSlots(method, args, info).toSet
-    method.argumentsWithDefaults.indices.forall(i => filled.contains(i) || method.argumentsWithDefaults()(i).defaultValue.isDefined)
+    method.argumentsWithDefaults.indices.forall(i => filled.contains(i) || method.argumentsWithDefaults()(i).defaultValue.isPresent)
   }
 
   private def narrowNamedByArgumentTypes(

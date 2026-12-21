@@ -239,8 +239,8 @@ object TypingGlue {
   }
   def nullable(tp: Type): Type = NullableType.of(tp)
   /** A wildcard with this upper bound and, when not null, this lower bound. */
-  def wildcard(upper: Type, lower: Type): WildcardType = new WildcardType(upper, Option(lower))
+  def wildcard(upper: Type, lower: Type): WildcardType = new WildcardType(upper, lower)
 
   /** A wildcard's lower bound (`? super T`); null when it has none. */
-  def lowerBound(wildcard: WildcardType): Type = wildcard.lowerBound.orNull
+  def lowerBound(wildcard: WildcardType): Type = wildcard.lowerBoundOrNull
 }

@@ -118,7 +118,7 @@ public:
   }
 
   def findConstructor(target: TypedAST.ClassType, params: TypedAST.Term[],
-                      prefer: scala.Function1[TypedAST.ConstructorRef, Object]?): TypedAST.ConstructorRef[] {
+                      prefer: java.util.function.Predicate[TypedAST.ConstructorRef]?): TypedAST.ConstructorRef[] {
     if target == null { return new TypedAST.ConstructorRef[0] }
     var candidates = new ArrayList[TypedAST.ConstructorRef]()
     foreach ctor in target.constructors() {
@@ -127,7 +127,7 @@ public:
     if candidates.size() > 1 && prefer != null {
       val preferred = new ArrayList[TypedAST.ConstructorRef]()
       foreach ctor in candidates {
-        if (prefer.apply(ctor) as JBoolean).booleanValue() { preferred.add(ctor) }
+        if prefer.test(ctor) { preferred.add(ctor) }
       }
       if !preferred.isEmpty() { candidates = preferred }
     }

@@ -25,8 +25,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
 
 
   static def lowerBoundOf(wildcard: TypedAST.WildcardType): TypedAST.Type? {
-    val bound = wildcard.lowerBound()
-    return if bound.isDefined() { bound.get() } else { null }
+    return wildcard.lowerBoundOrNull()
   }
 
   static def isArrayPipeline(name: String): Boolean {

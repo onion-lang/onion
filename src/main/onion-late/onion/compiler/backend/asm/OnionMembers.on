@@ -318,7 +318,7 @@ public:
 
     // A tail-recursive method's loop variables get their slots before the body.
     val variables = node.getTcoLoopVars()
-    if variables.isDefined() {
+    if variables.isPresent() {
       val pairs = variables.get()
       if host.verbose() {
         System::err.println("[CodeGen] Pre-allocating " + pairs.size() + " TCO loop variable slots for " + node.name())

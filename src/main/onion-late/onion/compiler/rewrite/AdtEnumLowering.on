@@ -1,0 +1,63 @@
+module onion.compiler.rewrite
+
+import {
+  java.util.ArrayList
+  java.util.Collections
+  java.util.List
+  onion.compiler.AST
+  onion.compiler.Modifier
+  onion.compiler.SemanticError
+}
+
+/** Each case becomes a record implementing a shared sealed interface. */
+final class AdtEnumLowering {
+public:
+  static def caseName(declaration: AST.EnumDeclaration, name: String): String {
+    if !Modifier::isNested(declaration.modifiers()) { return name }
+    val host = declaration.name()
+    return host.substring(0, host.lastIndexOf("$") + 1) + name
+  }
+
+  static def lower(declaration: AST.EnumDeclaration): List[AST.Toplevel] {
+    val loc = declaration.location()
+    val name = declaration.name()
+    if !declaration.paramsList().isEmpty() {
+      val values = new ArrayList[Object]()
+      values.add(name)
+      val error = Glue::error(loc, "error.semantic.adtEnumMixesSharedParams", values,
+        SemanticError::ADT_ENUM_MIXES_SHARED_PARAMS.errorCode())
+      throw Glue::failure(Collections::singletonList(error))
+    }
+
+    val params = declaration.typeParametersList()
+    var desc: AST.TypeDescriptor = new AST.ReferenceType(name, false)
+    if !params.isEmpty() {
+      val arguments = new ArrayList[AST.TypeDescriptor]()
+      foreach param in params { arguments.add(new AST.ReferenceType(param.name(), false)) }
+      desc = new AST.ParameterizedType(desc, arguments)
+    }
+    val parent = new AST.TypeNode(loc, desc, false)
+    val methods = new ArrayList[AST.MethodDeclaration]()
+    foreach section in declaration.sectionsList() {
+      foreach member in section.membersList() {
+        if member is AST.MethodDeclaration { methods.add(member as AST.MethodDeclaration) }
+      }
+    }
+
+    // Every case inherits the type's contract and default methods.
+    val result = new ArrayList[AST.Toplevel]()
+    result.add(new AST.InterfaceDeclaration(loc, declaration.modifiers() | AST::M_SEALED(), name,
+      Collections::emptyList[AST.TypeNode](), methods, params, declaration.invariantsList(), declaration.historiesList()))
+    val access = AST::M_PUBLIC() | (declaration.modifiers() & Modifier::NESTED)
+    foreach entry in declaration.constantsList() {
+      val fields = entry.caseFieldsOrNull()
+      if fields != null {
+        result.add(AST::recordDeclarationWithContracts(entry.location(), access, caseName(declaration, entry.name()),
+          params, fields, Collections::singletonList(parent), null, Collections::emptyList[String](),
+          Collections::emptyList[AST.AccessSection](), Collections::emptyList[AST.ShapeClause](),
+          Collections::emptyList[AST.Expression](), Collections::emptyList[AST.Expression]()))
+      }
+    }
+    return result
+  }
+}

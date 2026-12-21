@@ -117,7 +117,7 @@ private[compiler] object DuplicationChecks {
    */
   def checkUnreachableCatchClause(
     bodyContext: onion.compiler.typing.session.TypingBodyContext,
-    recClauses: List[(AST.Argument, AST.BlockExpression)],
+    recClauses: java.util.List[AST.Pair[AST.Argument, AST.BlockExpression]],
     catchTypes: Array[Type],
     validTypes: Array[Boolean],
     index: Int,
@@ -126,7 +126,7 @@ private[compiler] object DuplicationChecks {
     catchBody: AST.BlockExpression
   ): Unit = {
     val inOnion = DuplicationCheckers.inOnion
-    val shadowedBy = inOnion.shadowingCatch(recClauses.map(_._2).toArray, catchTypes, validTypes, index, argType, catchBody)
+    val shadowedBy = inOnion.shadowingCatch(Array.tabulate(recClauses.size())(i => recClauses.get(i).second), catchTypes, validTypes, index, argType, catchBody)
     if (shadowedBy != null) bodyContext.report(SemanticError.UNREACHABLE_CATCH_CLAUSE, argument, argType, shadowedBy)
   }
 

@@ -56,12 +56,12 @@ final class BodyHost(bodyContext: TypingBodyContext, body: TypingBody) {
   }
   def bottomType: Type = BottomType.BOTTOM
   def voidType: Type = BasicType.VOID
-  def catchCount(node: AST.TryExpression): Int = node.recClauses.length
-  def catchArgument(node: AST.TryExpression, i: Int): AST.Argument = node.recClausesList.get(i)._1
-  def catchBody(node: AST.TryExpression, i: Int): AST.BlockExpression = node.recClausesList.get(i)._2
+  def catchCount(node: AST.TryExpression): Int = node.recClausesList.size()
+  def catchArgument(node: AST.TryExpression, i: Int): AST.Argument = node.recClausesList.get(i).first
+  def catchBody(node: AST.TryExpression, i: Int): AST.BlockExpression = node.recClausesList.get(i).second
   def checkUnreachableCatchClause(node: AST.TryExpression, catchTypes: Array[Type], valid: Array[Boolean], i: Int,
                                   argument: AST.Argument, argType: Type, catchBody: AST.BlockExpression): Unit =
-    DuplicationChecks.checkUnreachableCatchClause(bodyContext, node.recClauses, catchTypes, valid, i, argument, argType, catchBody)
+    DuplicationChecks.checkUnreachableCatchClause(bodyContext, node.recClausesList, catchTypes, valid, i, argument, argType, catchBody)
   def countTry(): Unit = bodyContext.tryCount += 1
   def tryStatement(location: Location, bindings: Array[ClosureLocalBinding], inits: Array[Term], tryStatement: ActionStatement,
                    catchBindings: Array[ClosureLocalBinding], catchStatements: Array[ActionStatement], finallyStatement: ActionStatement): ActionStatement =
@@ -221,8 +221,8 @@ final class BodyHost(bodyContext: TypingBodyContext, body: TypingBody) {
   }
   // List and map literals (OnionCollectionLiterals.on)
   def listElements(node: AST.ListLiteral): Array[AST.Expression] = node.elements.toArray
-  def mapKeys(node: AST.MapLiteral): Array[AST.Expression] = node.entries.map(_._1).toArray
-  def mapValues(node: AST.MapLiteral): Array[AST.Expression] = node.entries.map(_._2).toArray
+  def mapKeys(node: AST.MapLiteral): Array[AST.Expression] = Array.tabulate(node.entriesList.size())(i => node.entriesList.get(i).first)
+  def mapValues(node: AST.MapLiteral): Array[AST.Expression] = Array.tabulate(node.entriesList.size())(i => node.entriesList.get(i).second)
   def listOf(element: Type): Type = AppliedClassType(bodyContext.load("java.util.List"), scala.collection.immutable.List(element))
   def mapOf(key: Type, value: Type): Type =
     AppliedClassType(bodyContext.load("java.util.Map"), scala.collection.immutable.List(key, value))

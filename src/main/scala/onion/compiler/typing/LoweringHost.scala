@@ -77,7 +77,7 @@ final class LoweringHost(typing: Typing, bodyContext: TypingBodyContext, body: T
   }
   def checkUnreachableCatchClause(node: AST.TryExpression, catchTypes: Array[Type], valid: Array[Boolean], i: Int,
                                   argument: AST.Argument, argType: Type, catchBody: AST.BlockExpression): Unit =
-    DuplicationChecks.checkUnreachableCatchClause(bodyContext, node.recClauses, catchTypes, valid, i, argument, argType, catchBody)
+    DuplicationChecks.checkUnreachableCatchClause(bodyContext, node.recClausesList, catchTypes, valid, i, argument, argType, catchBody)
   def voidInitializerHint(node: AST.LocalVariableDeclaration): AnyRef =
     SemanticErrorReporter.VoidInitializerHint(node.name, isCallExpression(node.init))
 
@@ -157,9 +157,9 @@ final class LoweringHost(typing: Typing, bodyContext: TypingBodyContext, body: T
   def isLocalDef(modifiers: Int): Boolean = AST.hasModifier(modifiers, AST.M_LOCAL_DEF)
   def isFinal(modifiers: Int): Boolean = Modifier.isFinal(modifiers)
   def isStatic(modifiers: Int): Boolean = Modifier.isStatic(modifiers)
-  def catchCount(node: AST.TryExpression): Int = node.recClauses.length
-  def catchArgument(node: AST.TryExpression, i: Int): AST.Argument = node.recClausesList.get(i)._1
-  def catchBody(node: AST.TryExpression, i: Int): AST.BlockExpression = node.recClausesList.get(i)._2
+  def catchCount(node: AST.TryExpression): Int = node.recClausesList.size()
+  def catchArgument(node: AST.TryExpression, i: Int): AST.Argument = node.recClausesList.get(i).first
+  def catchBody(node: AST.TryExpression, i: Int): AST.BlockExpression = node.recClausesList.get(i).second
   /** `x` of `foreach (k, v) in x`, which the parser made `x.entrySet()`; null for any other foreach. */
   def pairForeachTarget(node: AST.ForeachExpression): AST.Expression =
     (node.arg.name == AST.ForeachEntryName, node.collection) match {

@@ -171,7 +171,7 @@ final class MethodBodyHost(
     if isStatic then context.setStatic(true)
     context.setMethod(method)
     context.setReassignedNames(bodyContext.assignedNames(expr))
-    context.addClosureAssignedNames(CapturedVariableScanner.assignedInClosures(expr, bodyContext.assignedNames))
+    context.addClosureAssignedNames(CapturedVariableScanner.assignedInClosures(expr, n => bodyContext.assignedNames(n)))
     context.markAsBoxed(CapturedVariableScanner.scanElements(List(expr)))
     args.take(i).zip(prefixTypes).foreach { (a, t) => context.addUnboxed(a.name, t, isMutable = false) }
     context.laterParameterNames = args.drop(i).map(_.name).toSet
@@ -232,7 +232,7 @@ final class MethodBodyHost(
   def namesContain(names: AnyRef, name: String): Boolean = names.asInstanceOf[Set[String]].contains(name)
   def setReassignedNames(context: LocalContext, names: AnyRef): Unit = context.setReassignedNames(names.asInstanceOf[Set[String]])
   def addClosureAssignedNames(context: LocalContext, body: AST.Node): Unit =
-    context.addClosureAssignedNames(CapturedVariableScanner.assignedInClosures(body, bodyContext.assignedNames))
+    context.addClosureAssignedNames(CapturedVariableScanner.assignedInClosures(body, n => bodyContext.assignedNames(n)))
   /** The parameters a closure captures while the body also assigns them. */
   def sharedParameters(args: Array[AST.Argument], body: AST.Node, assigned: AnyRef): AnyRef =
     CapturedVariableScanner.sharedParameters(args.map(_.name).toList, body, assigned.asInstanceOf[Set[String]])

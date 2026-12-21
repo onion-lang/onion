@@ -697,11 +697,11 @@ public:
     val imports: AST.ImportClause? = unit.imports()
     if imports == null { return new String[0] }
     val out = new java.util.ArrayList[String]()
-    val it = imports.mapping().iterator()
+    val it = imports.mappingList().iterator()
     while it.hasNext() {
-      val pair = it.next() as scala.Tuple2[Object, Object]
-      out.add(pair._1() as String)
-      out.add(pair._2() as String)
+      val pair = it.next()
+      out.add(pair.first())
+      out.add(pair.second())
     }
     return strings(out)
   }

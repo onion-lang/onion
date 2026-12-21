@@ -140,9 +140,9 @@ public:
       val end = text.indexOf("*/", comment)
       assert(end > comment && text.substring(end + 2, method).trim().isEmpty())
     }
-    foreach name in ["Http", "DateTime"] {
+    foreach (name, source) in ["Http": "src/main/onion/onion/Http.on", "DateTime": "src/main/java/onion/DateTime.java"] {
       test(name + " documents qualified calls") {
-        val text = read("src/main/java/onion/" + name + ".java")
+        val text = read(source)
         assert(!text.contains("can be used without import"))
         assert(text.contains(name + "::"))
       }

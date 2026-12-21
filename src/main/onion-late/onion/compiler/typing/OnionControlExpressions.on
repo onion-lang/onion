@@ -183,7 +183,7 @@ final class OnionControlExpressions conforms ControlExpressions {
       val elseStmt = termToStatement(node.elseBlock(), elseTerm)
       return host.statementTerm(host.ifStatement(cond, thenStmt, elseStmt), resultType, node.location())
     }
-    val resultVar = new ClosureLocalBinding(0, context.add(context.newName(), resultType, true), resultType, true, false)
+    val resultVar = new onion.compiler.locals.ClosureLocalBinding(0, context.add(context.newName(), resultType, true), resultType, true, false)
     val thenStmt = assignBranch(node.thenBlock(), thenTerm, resultVar, resultType)
     val elseStmt = assignBranch(node.elseBlock(), elseTerm, resultVar, resultType)
     val sequence = new TypedAST.Term[2]

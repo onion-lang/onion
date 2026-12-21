@@ -227,7 +227,7 @@ public:
   }
 
   def processBodilessContracts(method: TypedAST.MethodDefinition, args: AST.Argument[], requires: AST.Expression[], ensures: AST.Expression[]): void {
-    val context = new LocalContext()
+    val context = new onion.compiler.locals.LocalContext()
     if host.isStatic(method.modifier()) { context.setStatic(true) }
     context.setMethod(method)
     host.bindBodilessParameters(context, args, method.arguments())
@@ -240,7 +240,7 @@ public:
 
   def processTypeContracts(definition: TypedAST.ClassDefinition, invariants: AST.Expression[], histories: AST.Expression[]): void {
     if invariants.length == 0 && histories.length == 0 { return }
-    val context = new LocalContext()
+    val context = new onion.compiler.locals.LocalContext()
     context.setStatic(false)
     val invariantTerms = typeContractClauses(invariants, context, host.scopeInvariant())
     val historyTerms = typeContractClauses(histories, context, host.scopeHistory())

@@ -680,7 +680,7 @@ public:
       accessor = existing[0]
     } else {
       val acc = host.accessorMethod(contextClass, name, argTypes, m)
-      val ctx = new LocalContext()
+      val ctx = new onion.compiler.locals.LocalContext()
       ctx.setMethod(acc)
       val slots = new Int[count]
       for var k: Int = 0; k < count; k++ { slots[k] = ctx.add("p" + k, margs[explicitIndices.get(k).intValue()], false) }

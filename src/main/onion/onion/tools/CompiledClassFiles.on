@@ -1,0 +1,183 @@
+module onion.tools
+
+import {
+  java.io.IOException
+  java.nio.file.FileAlreadyExistsException
+  java.nio.file.Files
+  java.nio.file.LinkOption
+  java.nio.file.Path
+  java.nio.file.StandardOpenOption
+  java.nio.file.OpenOption
+  java.util.ArrayList
+  java.util.LinkedHashSet
+  java.util.List
+}
+
+/** One class file to write: its binary name, the output directory and the bytes. */
+record ClassFileEntry(className: String, outputPath: String, content: Byte[])
+
+/** Why class files could not be written; `cause` is null when there is none. */
+record ClassFileWriteError(message: String, cause: Throwable?)
+
+/** The paths written, in order, or the error (exactly one of the two is null). */
+record ClassFilesWritten(paths: List[Path]?, error: ClassFileWriteError?)
+
+/** A class name's path below an output root, or the error (exactly one is null). */
+record ClassFilePath(path: Path?, error: ClassFileWriteError?)
+
+/**
+ * Writes compiled classes below their output directories (`onionc -d`, `onion build`).
+ *
+ * Every target is planned before anything is written, so a bad class name or a path that
+ * escapes its root writes nothing. Directories and files are created without following
+ * symbolic links, and a failure part-way deletes what this call created.
+ */
+final class CompiledClassFiles {
+public:
+  /** `a.b.C` as `a/b/C.class`; each segment must be a JVM binary-name segment. */
+  static def relativePath(className: String?): ClassFilePath {
+    val invalid = new ClassFilePath(null, new ClassFileWriteError("Invalid compiled class name: " + String::valueOf(className as Object?), null))
+    if className == null { return invalid }
+    val segments = (className as String).split("\\.", -1)
+    if segments.length == 0 { return invalid }
+    foreach segment: String in segments {
+      if !segment.matches("[A-Za-z_$][A-Za-z0-9_$]*") { return invalid }
+    }
+    var directory = Path::of("")
+    for var i: Int = 0; i < segments.length - 1; i++ {
+      directory = directory.resolve(segments[i])
+    }
+    return new ClassFilePath(directory.resolve(segments[segments.length - 1] + ".class"), null)
+  }
+
+  static def writeAll(binaries: List[ClassFileEntry]): ClassFilesWritten {
+    val planned: List[Path] = new ArrayList[Path]()
+    foreach binary: ClassFileEntry in binaries {
+      val relative = relativePath(binary.className())
+      if relative.error() != null { return new ClassFilesWritten(null, relative.error()) }
+      try {
+        val root = Path::of(binary.outputPath()).toAbsolutePath().normalize()
+        val target = root.resolve(relative.path() as Path).normalize()
+        if !target.startsWith(root) {
+          return new ClassFilesWritten(null, new ClassFileWriteError("Compiled class path escapes output directory: " + binary.className(), null))
+        }
+        planned.add(target)
+      } catch error: Exception {
+        return new ClassFilesWritten(null, new ClassFileWriteError(
+          "Invalid output path for compiled class " + binary.className() + ": " + binary.outputPath(), error))
+      }
+    }
+
+    val createdFiles: LinkedHashSet[Path] = new LinkedHashSet[Path]()
+    val createdDirectories: LinkedHashSet[Path] = new LinkedHashSet[Path]()
+    val written: List[Path] = new ArrayList[Path]()
+    try {
+      for var i: Int = 0; i < binaries.size(); i++ {
+        val binary = binaries[i]
+        val target = planned[i]
+        val root = Path::of(binary.outputPath()).toAbsolutePath().normalize()
+        ensureOutputRoot(root, createdDirectories)
+        ensureDirectoriesBelow(root, target.getParent(), createdDirectories)
+        writeFile(target, binary.content(), createdFiles)
+        written.add(target)
+      }
+      return new ClassFilesWritten(written, null)
+    } catch error: Exception {
+      val failures = cleanup(createdFiles, createdDirectories)
+      foreach failure: Throwable in failures { error.addSuppressed(failure) }
+      val message = if failures.isEmpty() {
+        "Failed to write compiled class files"
+      } else {
+        "Failed to write compiled class files; cleanup incomplete (" + failures.size() + " failure(s))"
+      }
+      return new ClassFilesWritten(null, new ClassFileWriteError(message, error))
+    }
+  }
+
+private:
+  static def noFollow(): LinkOption = LinkOption::NOFOLLOW_LINKS
+
+  static def ensureOutputRoot(root: Path, createdDirectories: LinkedHashSet[Path]): void {
+    if Files::exists(root, noFollow()) {
+      requireRealDirectory(root, "output root")
+      return
+    }
+    val missing: List[Path] = new ArrayList[Path]()
+    var current: Path? = root
+    while current != null && !Files::exists(current as Path, noFollow()) {
+      missing.add(current as Path)
+      current = (current as Path).getParent()
+    }
+    if current == null || Files::isSymbolicLink(current as Path) || !Files::isDirectory(current as Path, noFollow()) {
+      throw new IOException("Output root has no existing directory ancestor: " + root)
+    }
+    for var i: Int = missing.size() - 1; i >= 0; i-- {
+      createDirectory(missing[i], createdDirectories)
+    }
+  }
+
+  static def ensureDirectoriesBelow(root: Path, directory: Path, createdDirectories: LinkedHashSet[Path]): void {
+    if !directory.startsWith(root) {
+      throw new IOException("Compiled class directory escapes output root: " + directory)
+    }
+    requireRealDirectory(root, "output root")
+    val segments = root.relativize(directory).iterator()
+    var current = root
+    while segments.hasNext() {
+      current = current.resolve(segments.next())
+      if Files::exists(current, noFollow()) {
+        requireRealDirectory(current, "compiled class directory")
+      } else {
+        createDirectory(current, createdDirectories)
+      }
+    }
+  }
+
+  static def createDirectory(directory: Path, createdDirectories: LinkedHashSet[Path]): void {
+    try {
+      Files::createDirectory(directory)
+      createdDirectories.add(directory)
+    } catch exists: FileAlreadyExistsException {
+      requireRealDirectory(directory, "compiled class directory")
+    }
+  }
+
+  static def requireRealDirectory(path: Path, description: String): void {
+    if Files::isSymbolicLink(path) || !Files::isDirectory(path, noFollow()) {
+      throw new IOException(description + " is not a real directory: " + path)
+    }
+  }
+
+  static def writeFile(target: Path, content: Byte[], createdFiles: LinkedHashSet[Path]): void {
+    try {
+      Files::createFile(target)
+      createdFiles.add(target)
+    } catch exists: FileAlreadyExistsException {
+      if Files::isSymbolicLink(target) {
+        throw new IOException("Compiled class target is a symbolic link: " + target)
+      }
+    }
+    val options = new OpenOption[3]
+    options[0] = StandardOpenOption::WRITE
+    options[1] = StandardOpenOption::TRUNCATE_EXISTING
+    options[2] = noFollow()
+    Files::write(target, content, options)
+  }
+
+  static def cleanup(createdFiles: LinkedHashSet[Path], createdDirectories: LinkedHashSet[Path]): List[Throwable] {
+    val failures: List[Throwable] = new ArrayList[Throwable]()
+    val files: List[Path] = new ArrayList[Path](createdFiles)
+    for var i: Int = files.size() - 1; i >= 0; i-- { deleteTracked(files[i], failures) }
+    val directories: List[Path] = new ArrayList[Path](createdDirectories)
+    for var i: Int = directories.size() - 1; i >= 0; i-- { deleteTracked(directories[i], failures) }
+    return failures
+  }
+
+  static def deleteTracked(path: Path, failures: List[Throwable]): void {
+    try {
+      Files::deleteIfExists(path)
+    } catch error: Exception {
+      failures.add(error)
+    }
+  }
+}

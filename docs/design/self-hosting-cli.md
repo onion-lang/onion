@@ -26,6 +26,7 @@ These are stage 0 sources. The Scala versions are gone.
 | Compile daemon (`ONION_DAEMON=1`) | `onion/tools/daemon/*.on` | `DaemonClient`, `OnionDaemon`, `DaemonProtocol`; the daemon runs requests through `CompilerWork` (Scala, loaded by name) |
 | Markdown example extractor (readiness checks) | `onion/tools/readiness/docs/MarkdownExampleExtractor.on` | `MarkdownExampleExtractor.extract`, `DocumentationDirectives.parse`; Java lists |
 | `//> using` directives: where they stand, how a line splits | `onion/tools/ScriptDirectiveScanner.on` | `ScriptDirectiveScanner.scan` (directives up to the first problem, and that problem), `directiveLines`; `ScriptDirectives` (Scala) still checks what a value means, because that needs the project model |
+| Class file writer (`onionc -d`, `onion build`) | `onion/tools/CompiledClassFiles.on` | `CompiledClassFiles.writeAll`, `relativePath`; `CompiledClassWriter` (Scala) only turns `CompiledClass` into `ClassFileEntry` and the result into `Either`. Stage 0, so the build's own `onionc -d` runs it too |
 
 Notes:
 

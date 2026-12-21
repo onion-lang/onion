@@ -18,7 +18,7 @@ import scala.util.boundary.break
  * and `Some(Some(term))` when it typed.
  */
 private[compiler] final class RecordCopySupport(calls: MethodCallTyping) {
-  private val inOnion: RecordCopyOps = CallSupports.recordCopy(new CallHost(calls.typing, calls, null, null))
+  private val inOnion: RecordCopyOps = CallSupports.recordCopy(calls.typing, calls)
 
   def tryRecordCopy(
     node: AST.Node,

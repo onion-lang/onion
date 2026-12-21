@@ -14,7 +14,7 @@ private[compiler] final class CallArgumentTypingSupport(
   processAssignableForJavaCallee: (AST.Node, Type, Term) => Term
 ) {
   private val inOnion: CallArgumentOps =
-    CallSupports.callArguments(new CallArgumentHost(bodyContext, typed, processAssignable, processAssignableForJavaCallee))
+    CallSupports.callArguments(bodyContext, typed, processAssignable, processAssignableForJavaCallee)
 
   def processParamsWithExpected(
     node: AST.Node,

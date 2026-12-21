@@ -142,9 +142,10 @@ makes it nullable. An empty `[]` or `[:]` is typed after its siblings, from thei
   - the overload for a call with untyped lambda arguments: `OnionCallFallback`, beside
     `MethodCallFallbackSupport`
 
-Their Scala host, `CallSupportHost.scala`, keeps the overload machinery, substitutions and
-inference on the Scala side. The Scala classes keep their signatures, so their callers do not
-change.
+They have no Scala host: three reach classes in the same file (`CallArgumentReach`,
+`CallReportingReach`, `CallReach`) reach the typing state directly. One overload choice made over
+Scala collections stays in `CallSupportGlue` (`CallSupports.scala`). The Scala classes keep
+their signatures, so their callers do not change.
 
 | Check | Result |
 |---|---|

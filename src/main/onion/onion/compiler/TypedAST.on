@@ -1,0 +1,1283 @@
+module onion.compiler
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.Arrays
+  java.util.concurrent.ConcurrentHashMap
+  scala.collection.immutable.Seq as SSeq
+  scala.collection.immutable.List as SList
+  scala.collection.immutable.Map as SMap
+  scala.collection.immutable.Set as SSet
+  scala.collection.mutable.HashMap as MutableMap
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/** Typed trees, shared by the type checker, optimizations and bytecode generator.
+ *  A Term produces a value, an ActionStatement only changes control or state.
+ *  A missing location marks a synthetic node. */
+final class TypedAST {
+public:
+  static def termsOf(first: Term): Term[] {
+    val out = new Term[1]
+    out[0] = first
+    return out
+  }
+  static def termsOf(first: Term, second: Term): Term[] {
+    val out = new Term[2]
+    out[0] = first
+    out[1] = second
+    return out
+  }
+  static def termsOf(first: Term, second: Term, third: Term): Term[] {
+    val out = new Term[3]
+    out[0] = first
+    out[1] = second
+    out[2] = third
+    return out
+  }
+
+  /** Supply trailing defaults only when every omitted parameter has one. */
+  static def withOmittedDefaults(method: Method, written: Term[]): Term[] {
+    if written == null || method == null || method.isVararg() || written.length >= method.argumentCount() { return written }
+    val declared = method.argumentsWithDefaults()
+    if declared.length != method.argumentCount() { return written }
+    for var i: Int = written.length; i < declared.length; i++ {
+      if declared[i].defaultValue().isEmpty() { return written }
+    }
+    val out = Arrays::copyOf(written, declared.length)
+    for var i: Int = written.length; i < declared.length; i++ { out[i] = declared[i].defaultValue().get() }
+    return out
+  }
+
+  def this {}
+  static val members: onion.compiler.typed.MemberLookup = new onion.compiler.typed.MemberLookup()
+  static def lookup(): onion.compiler.typed.MemberLookup = members
+  interface Node {}
+
+  abstract class Term(val source: Location?) conforms Node {
+  public:
+    def location(): Location = source as Location
+    abstract def `type`(): Type;
+    def isBasicType(): Boolean = `type`().isBasicType()
+    def isArrayType(): Boolean = `type`().isArrayType()
+    def isClassType(): Boolean = `type`().isClassType()
+    def isNullType(): Boolean = `type`().isNullType()
+    def isReferenceType(): Boolean = `type`().isObjectType()
+    static def defaultValue(tp: Type): Term {
+      if tp === BasicType::CHAR { return new CharacterValue(0 as Char) }
+      if tp === BasicType::BYTE { return new ByteValue(0 as Byte) }
+      if tp === BasicType::SHORT { return new ShortValue(0 as Short) }
+      if tp === BasicType::INT { return new IntValue(0) }
+      if tp === BasicType::LONG { return new LongValue(0L) }
+      if tp === BasicType::FLOAT { return new FloatValue(0.0f) }
+      if tp === BasicType::DOUBLE { return new DoubleValue(0.0) }
+      if tp === BasicType::BOOLEAN { return new BoolValue(false) }
+      if tp.isObjectType() { return new NullValue() }
+      return null as Term
+    }
+  }
+
+  abstract class ActionStatement(val source: Location?) {
+  public:
+    def location(): Location = source as Location
+  }
+
+  /** A lexical sequence, retaining the source location for labels and stack traces. */
+  class StatementBlock(origin: Location?, val body: ActionStatement[]) extends ActionStatement(origin) {
+  public:
+    def this(origin: Location?, statements: SSeq[ActionStatement]): this(origin,
+        CollectionConverters::asJava(statements).toArray(new ActionStatement[0])) {}
+    def this(statements: List[ActionStatement]): this(null, statements.toArray(new ActionStatement[0])) {}
+    def this(statements: SSeq[ActionStatement]): this(null, statements) {}
+    def this(): this(null, new ActionStatement[0]) {}
+    def this(origin: Location?, statement: ActionStatement): this(origin, StatementBlock::one(statement)) {}
+    def this(statement: ActionStatement): this(null, StatementBlock::one(statement)) {}
+    def statements(): ActionStatement[] = body
+    static def one(statement: ActionStatement): ActionStatement[] {
+      val a = new ActionStatement[1]
+      a[0] = statement
+      return a
+    }
+  }
+
+  final class FieldInitializerBlock(val owner: LocalFrame, body: SSeq[ActionStatement]) extends StatementBlock(null, body) {
+  public:
+    def frame(): LocalFrame = owner
+  }
+
+  class GuardedCaseBlock(origin: Location?, body: SSeq[ActionStatement]) extends StatementBlock(origin, body)
+  class GuardedBody(origin: Location?, body: SSeq[ActionStatement]) extends StatementBlock(origin, body)
+  class VerifierResultInit(term: Term) extends ExpressionActionStatement(null, term)
+  /** Compiler-owned result of an if, select or try expression. */
+  class ResultRefLocal(bind: ClosureLocalBinding) extends RefLocal(bind)
+
+  class Super(val owner: ClassType, val types: Type[], val actuals: Term[], val delegates: Boolean) conforms Node {
+  public:
+    def this(owner: ClassType, types: Type[], actuals: Term[]): this(owner, types, actuals, false) {}
+    def classType(): ClassType = owner
+    def arguments(): Type[] = types
+    def terms(): Term[] = actuals
+    def selfDelegation(): Boolean = delegates
+  }
+
+  class Try(origin: Location?, var handles: scala.Tuple2[ClosureLocalBinding, Term][], var body: ActionStatement,
+            var catches: ClosureLocalBinding[], var handlers: ActionStatement[], var cleanup: ActionStatement?)
+      extends ActionStatement(origin) {
+  public:
+    def this(body: ActionStatement, catches: ClosureLocalBinding[], handlers: ActionStatement[]):
+      this(null, new scala.Tuple2[ClosureLocalBinding, Term][0], body, catches, handlers, null) {}
+    def this(body: ActionStatement, catches: ClosureLocalBinding[], handlers: ActionStatement[], cleanup: ActionStatement):
+      this(null, new scala.Tuple2[ClosureLocalBinding, Term][0], body, catches, handlers, cleanup) {}
+    def this(handles: scala.Tuple2[ClosureLocalBinding, Term][], body: ActionStatement, catches: ClosureLocalBinding[],
+             handlers: ActionStatement[], cleanup: ActionStatement): this(null, handles, body, catches, handlers, cleanup) {}
+    def resources(): scala.Tuple2[ClosureLocalBinding, Term][] = handles
+    def tryStatement(): ActionStatement = body
+    def catchTypes(): ClosureLocalBinding[] = catches
+    def catchStatements(): ActionStatement[] = handlers
+    def finallyStatement(): ActionStatement = cleanup as ActionStatement
+  }
+
+  class ArrayLength(origin: Location?, val _target: Term) extends Term(origin) {
+  public:
+    def this(target: Term): this(null, target) {}
+    def target(): Term = _target
+    def `type`(): Type = BasicType::INT
+  }
+
+  class RefArray(origin: Location?, val _target: Term, val _index: Term) extends Term(origin) {
+  public:
+    def this(target: Term, index: Term): this(null, target, index) {}
+    def target(): Term = _target
+    def index(): Term = _index
+    def `type`(): Type = (_target.`type`() as ArrayType).base()
+  }
+
+  class NonNullAssert(origin: Location?, val _target: Term, val _resultType: Type) extends Term(origin) {
+  public:
+    def this(target: Term, resultType: Type): this(null, target, resultType) {}
+    def target(): Term = _target
+    def `type`(): Type = _resultType
+  }
+
+  class SafeRefArray(origin: Location?, val _target: Term, val _index: Term, val _arrayType: ArrayType) extends Term(origin) {
+  public:
+    def this(target: Term, index: Term, arrayType: ArrayType): this(null, target, index, arrayType) {}
+    def target(): Term = _target
+    def index(): Term = _index
+    def arrayType(): ArrayType = _arrayType
+    def `type`(): Type = NullableType::of(_arrayType.base())
+  }
+
+  class SetArray(origin: Location?, val _target: Term, val _index: Term, val _value: Term) extends Term(origin) {
+  public:
+    def this(target: Term, index: Term, value: Term): this(null, target, index, value) {}
+    def target(): Term = _target
+    def index(): Term = _index
+    def value(): Term = _value
+    def `type`(): Type = _value.`type`()
+    def `object`(): Term = _target
+  }
+
+  class Begin(origin: Location?, val _terms: Term[]) extends Term(origin) {
+  public:
+    def this(terms: Term[]): this(null, terms) {}
+    def terms(): Term[] = _terms
+    def `type`(): Type = _terms[_terms.length - 1].`type`()
+    def this(terms: List[Term]): this(null, terms.toArray(new Term[0])) {}
+    def this(first: Term): this(null, TypedAST::termsOf(first)) {}
+    def this(first: Term, second: Term): this(null, TypedAST::termsOf(first, second)) {}
+    def this(first: Term, second: Term, third: Term): this(null, TypedAST::termsOf(first, second, third)) {}
+  }
+
+  /** The operation kind and the promoted result type determined by typing. */
+  class BinaryTerm(origin: Location?, val _kind: TypedAST.BinaryTerm.Kind, val _type: Type, val _lhs: Term,
+      val _rhs: Term) extends Term(origin) {
+  public:
+    enum Kind { ADD, SUBTRACT, MULTIPLY, DIVIDE, MOD, LOGICAL_AND, LOGICAL_OR, BIT_AND, BIT_OR, XOR, BIT_SHIFT_L2, BIT_SHIFT_R2, BIT_SHIFT_R3, LESS_THAN, GREATER_THAN, LESS_OR_EQUAL, GREATER_OR_EQUAL, EQUAL, NOT_EQUAL, ELVIS }
+    def this(kind: TypedAST.BinaryTerm.Kind, `type`: Type, lhs: Term, rhs: Term): this(null, kind, `type`, lhs, rhs) {}
+    def kind(): TypedAST.BinaryTerm.Kind = _kind
+    def `type`(): Type = _type
+    def lhs(): Term = _lhs
+    def rhs(): Term = _rhs
+  }
+
+  class BoolValue(origin: Location?, val _value: Boolean) extends Term(origin) {
+  public:
+    def this(value: Boolean): this(null, value) {}
+    def value(): Boolean = _value
+    def `type`(): Type = BasicType::BOOLEAN
+  }
+
+  class Break(origin: Location?, val _label: String?) extends ActionStatement(origin) {
+  public:
+    def this(): this(null, null) {}
+    def this(origin: Location?): this(origin, null) {}
+    def label(): String = _label as String
+  }
+
+  class ByteValue(origin: Location?, val _value: Byte) extends Term(origin) {
+  public:
+    def this(value: Byte): this(null, value) {}
+    def value(): Byte = _value
+    def `type`(): Type = BasicType::BYTE
+  }
+
+  class Call(origin: Location?, val _target: Term, val _method: Method, val written: Term[]) extends Term(origin) {
+    val actuals: Term[] = TypedAST::withOmittedDefaults(_method, written)
+  public:
+    def this(target: Term, method: Method, written: Term[]): this(null, target, method, written) {}
+    def target(): Term = _target
+    def method(): Method = _method
+    def `type`(): Type = _method.returnType()
+    def parameters(): Term[] = actuals
+  }
+
+  class SafeCall(origin: Location?, val _target: Term, val _method: Method, val written: Term[]) extends Term(origin) {
+    val actuals: Term[] = TypedAST::withOmittedDefaults(_method, written)
+  public:
+    def this(target: Term, method: Method, written: Term[]): this(null, target, method, written) {}
+    def target(): Term = _target
+    def method(): Method = _method
+    def `type`(): Type = NullableType::of(_method.returnType())
+    def parameters(): Term[] = actuals
+  }
+
+  class SafeStaticExtensionCall(origin: Location?, val _target: Term, val _containerClass: ObjectType,
+      val _method: Method, val _receiverBasicType: scala.Option[BasicType], val _parameters: Term[]) extends Term(origin) {
+  public:
+    def this(target: Term, containerClass: ObjectType, method: Method, receiverBasicType: scala.Option[BasicType],
+        parameters: Term[]): this(null, target, containerClass, method, receiverBasicType, parameters) {}
+    def target(): Term = _target
+    def containerClass(): ObjectType = _containerClass
+    def method(): Method = _method
+    def receiverBasicType(): scala.Option[BasicType] = _receiverBasicType
+    def parameters(): Term[] = _parameters
+    def `type`(): Type = NullableType::of(_method.returnType())
+  }
+
+  class CallStatic(origin: Location?, val _target: ObjectType, val _method: Method,
+      val written: Term[]) extends Term(origin) {
+    val actuals: Term[] = TypedAST::withOmittedDefaults(_method, written)
+  public:
+    def this(target: ObjectType, method: Method, written: Term[]): this(null, target, method, written) {}
+    def target(): ObjectType = _target
+    def method(): Method = _method
+    def `type`(): Type = _method.returnType()
+    def parameters(): Term[] = actuals
+  }
+
+  class CallSuper(origin: Location?, val _target: Term, val _method: Method, val _params: Term[],
+      val _interfaceOwner: ClassType?) extends Term(origin) {
+  public:
+    def this(target: Term, method: Method, params: Term[]): this(null, target, method, params, null) {}
+    def this(target: Term, method: Method, params: Term[], interfaceOwner: ClassType): this(null, target, method,
+        params, interfaceOwner) {}
+    def target(): Term = _target
+    def method(): Method = _method
+    def params(): Term[] = _params
+    def interfaceOwner(): ClassType = _interfaceOwner as ClassType
+    def `type`(): Type = _method.returnType()
+  }
+
+  class AsInstanceOf(origin: Location?, val _target: Term, val _destination: Type) extends Term(origin) {
+  public:
+    def this(target: Term, destination: Type): this(null, target, destination) {}
+    def target(): Term = _target
+    def destination(): Type = _destination
+    def `type`(): Type = _destination
+  }
+
+  class CharacterValue(origin: Location?, val _value: Char) extends Term(origin) {
+  public:
+    def this(value: Char): this(null, value) {}
+    def value(): Char = _value
+    def `type`(): Type = BasicType::CHAR
+  }
+
+  class Continue(origin: Location?, val _label: String?) extends ActionStatement(origin) {
+  public:
+    def this(): this(null, null) {}
+    def this(origin: Location?): this(origin, null) {}
+    def label(): String = _label as String
+  }
+
+  class DoubleValue(origin: Location?, val _value: Double) extends Term(origin) {
+  public:
+    def this(value: Double): this(null, value) {}
+    def value(): Double = _value
+    def `type`(): Type = BasicType::DOUBLE
+  }
+
+  class ExpressionActionStatement(origin: Location?, val _term: Term) extends ActionStatement(origin) {
+  public:
+    def this(term: Term): this(null, term) {}
+    def term(): Term = _term
+  }
+
+  class StatementTerm(origin: Location?, val _statement: ActionStatement, val _termType: Type) extends Term(origin) {
+  public:
+    def this(statement: ActionStatement, termType: Type): this(null, statement, termType) {}
+    def statement(): ActionStatement = _statement
+    def termType(): Type = _termType
+    def `type`(): Type = _termType
+  }
+
+  class SynchronizedTerm(origin: Location?, val _lock: Term, val _body: Term) extends Term(origin) {
+  public:
+    def lock(): Term = _lock
+    def body(): Term = _body
+    def `type`(): Type = _body.`type`()
+  }
+
+  class RefField(origin: Location?, val _target: Term, val _field: FieldRef) extends Term(origin) {
+  public:
+    def this(target: Term, field: FieldRef): this(null, target, field) {}
+    def target(): Term = _target
+    def field(): FieldRef = _field
+    def `type`(): Type = _field.`type`()
+  }
+
+  class SafeFieldAccess(origin: Location?, val _target: Term, val _field: FieldRef) extends Term(origin) {
+  public:
+    def this(target: Term, field: FieldRef): this(null, target, field) {}
+    def target(): Term = _target
+    def field(): FieldRef = _field
+    def `type`(): Type = NullableType::of(_field.`type`())
+  }
+
+  class SetField(origin: Location?, val _target: Term, val _field: FieldRef, val _value: Term) extends Term(origin) {
+  public:
+    def this(target: Term, field: FieldRef, value: Term): this(null, target, field, value) {}
+    def target(): Term = _target
+    def field(): FieldRef = _field
+    def value(): Term = _value
+    def `type`(): Type = _field.`type`()
+  }
+
+  class FloatValue(origin: Location?, val _value: Float) extends Term(origin) {
+  public:
+    def this(value: Float): this(null, value) {}
+    def value(): Float = _value
+    def `type`(): Type = BasicType::FLOAT
+  }
+
+  class IfStatement(origin: Location?, val _condition: Term, val _thenStatement: ActionStatement,
+      val _elseStatement: ActionStatement) extends ActionStatement(origin) {
+  public:
+    def this(condition: Term, thenStatement: ActionStatement, elseStatement: ActionStatement): this(null, condition,
+        thenStatement, elseStatement) {}
+    def condition(): Term = _condition
+    def thenStatement(): ActionStatement = _thenStatement
+    def elseStatement(): ActionStatement = _elseStatement
+    def getCondition(): Term = _condition
+    def getThenStatement(): ActionStatement = _thenStatement
+    def getElseStatement(): ActionStatement = _elseStatement
+  }
+
+  class InstanceOf(origin: Location?, val _target: Term, val _checked: Type) extends Term(origin) {
+  public:
+    def this(target: Term, checked: Type): this(null, target, checked) {}
+    def target(): Term = _target
+    def checked(): Type = _checked
+    def `type`(): Type = BasicType::BOOLEAN
+  }
+
+  class IntValue(origin: Location?, val _value: Int, val _hexEndsInB: Boolean) extends Term(origin) {
+  public:
+    def this(value: Int): this(null, value, false) {}
+    def this(origin: Location?, value: Int): this(origin, value, false) {}
+    def value(): Int = _value
+    def hexEndsInB(): Boolean = _hexEndsInB
+    def `type`(): Type = BasicType::INT
+  }
+
+  class ListLiteral(origin: Location?, val _elements: Term[], val _type: Type) extends Term(origin) {
+  public:
+    def this(elements: Term[], `type`: Type): this(null, elements, `type`) {}
+    def elements(): Term[] = _elements
+    def `type`(): Type = _type
+    def getElements(): Term[] = _elements
+  }
+
+  class MapLiteral(origin: Location?, val _keys: Term[], val _values: Term[], val _type: Type) extends Term(origin) {
+  public:
+    def this(keys: Term[], values: Term[], `type`: Type): this(null, keys, values, `type`) {}
+    def keys(): Term[] = _keys
+    def values(): Term[] = _values
+    def `type`(): Type = _type
+  }
+
+  /** Relocation moves a slot during tail-call lowering. The two nullability
+   *  facts are only trusted for immutable locals. */
+  class RefLocal(origin: Location?, val _frame: Int, var _index0: Int, val _type: Type) extends Term(origin) {
+    var _knownNonNull: Boolean = false
+    var _elementsNonNull: Boolean = false
+  public:
+    def this(frame: Int, index0: Int, `type`: Type): this(null, frame, index0, `type`) {}
+    def frame(): Int = _frame
+    def `type`(): Type = _type
+    def knownNonNull(): Boolean = _knownNonNull
+    def setKnownNonNull(x: Boolean): void { _knownNonNull = x }
+    def elementsNonNull(): Boolean = _elementsNonNull
+    def setElementsNonNull(x: Boolean): void { _elementsNonNull = x }
+    def this(bind: ClosureLocalBinding): this(null, bind.frameIndex(), bind.index(), bind.tp()) {}
+    def index(): Int = _index0
+    def relocate(slot: Int): void { _index0 = slot }
+  }
+
+  class SetLocal(origin: Location?, val _frame: Int, var _index0: Int, val _type: Type,
+      val _value: Term) extends Term(origin) {
+  public:
+    def this(frame: Int, index0: Int, `type`: Type, value: Term): this(null, frame, index0, `type`, value) {}
+    def frame(): Int = _frame
+    def `type`(): Type = _type
+    def value(): Term = _value
+    def this(bind: ClosureLocalBinding, value: Term): this(null, bind.frameIndex(), bind.index(), bind.tp(), value) {}
+    def index(): Int = _index0
+    def relocate(slot: Int): void { _index0 = slot }
+  }
+
+  /** A lambda's body belongs to its own synthetic method. */
+  class NewClosure(origin: Location?, val _type: ClassType, val _method: Method,
+      val _block: ActionStatement) extends Term(origin) {
+    var _mayContainTry: Boolean = true
+    var _producesOnlyNull: Boolean = false
+    var _frame: LocalFrame? = null
+  public:
+    def this(`type`: ClassType, method: Method, block: ActionStatement): this(null, `type`, method, block) {}
+    def `type`(): ClassType = _type
+    def method(): Method = _method
+    def block(): ActionStatement = _block
+    def mayContainTry(): Boolean = _mayContainTry
+    def setMayContainTry(x: Boolean): void { _mayContainTry = x }
+    def producesOnlyNull(): Boolean = _producesOnlyNull
+    def setProducesOnlyNull(x: Boolean): void { _producesOnlyNull = x }
+    def frame(): LocalFrame = _frame as LocalFrame
+    def setFrame(x: LocalFrame): void { _frame = x }
+    def modifier(): Int = _method.modifier()
+    def classType(): ClassType = _type
+    def name(): String = _method.name()
+    def arguments(): Type[] = _method.arguments()
+    def returnType(): Type = _method.returnType()
+  }
+
+  class LongValue(origin: Location?, val _value: Long) extends Term(origin) {
+  public:
+    def this(value: Long): this(null, value) {}
+    def value(): Long = _value
+    def `type`(): Type = BasicType::LONG
+  }
+
+  class ConditionalLoop(origin: Location?, val _condition: Term, val _stmt: ActionStatement, val _isPostTest: Boolean,
+      val _label: String?, val _update: ActionStatement?) extends ActionStatement(origin) {
+  public:
+    def this(condition: Term, stmt: ActionStatement): this(null, condition, stmt, false, null, null) {}
+    def this(condition: Term, stmt: ActionStatement, isPostTest: Boolean, label: String,
+        update: ActionStatement): this(null, condition, stmt, isPostTest, label, update) {}
+    def condition(): Term = _condition
+    def stmt(): ActionStatement = _stmt
+    def isPostTest(): Boolean = _isPostTest
+    def label(): String = _label as String
+    def update(): ActionStatement = _update as ActionStatement
+  }
+
+  class NewObject(origin: Location?, val _constructor: ConstructorRef, val _parameters: Term[]) extends Term(origin) {
+  public:
+    def this(constructor: ConstructorRef, parameters: Term[]): this(null, constructor, parameters) {}
+    def constructor(): ConstructorRef = _constructor
+    def parameters(): Term[] = _parameters
+    def `type`(): Type = _constructor.affiliation()
+  }
+
+  class NewArray(origin: Location?, val _arrayType: ArrayType, val _parameters: Term[]) extends Term(origin) {
+  public:
+    def this(arrayType: ArrayType, parameters: Term[]): this(null, arrayType, parameters) {}
+    def arrayType(): ArrayType = _arrayType
+    def parameters(): Term[] = _parameters
+    def `type`(): Type = _arrayType
+  }
+
+  class NewArrayWithValues(origin: Location?, val _arrayType: ArrayType, val _values: Term[]) extends Term(origin) {
+  public:
+    def this(arrayType: ArrayType, values: Term[]): this(null, arrayType, values) {}
+    def arrayType(): ArrayType = _arrayType
+    def values(): Term[] = _values
+    def `type`(): Type = _arrayType
+  }
+
+  class NOP(origin: Location?) extends ActionStatement(origin) {
+  public:
+    def this(): this(null) {}
+  }
+
+  class NullValue(origin: Location?) extends Term(origin) {
+  public:
+    def this(): this(null) {}
+    def `type`(): Type = NullType::NULL
+  }
+
+  class Return(origin: Location?, val _term: Term?) extends ActionStatement(origin) {
+  public:
+    def this(term: Term?): this(null, term) {}
+    def term(): Term = _term as Term
+  }
+
+  class ShortValue(origin: Location?, val _value: Short) extends Term(origin) {
+  public:
+    def this(value: Short): this(null, value) {}
+    def value(): Short = _value
+    def `type`(): Type = BasicType::SHORT
+  }
+
+  class ClassLiteral(origin: Location?, val _target: ClassType, val _type: Type) extends Term(origin) {
+  public:
+    def target(): ClassType = _target
+    def `type`(): Type = _type
+  }
+
+  class RefStaticField(origin: Location?, val _target: ClassType, val _field: FieldRef) extends Term(origin) {
+  public:
+    def this(target: ClassType, field: FieldRef): this(null, target, field) {}
+    def target(): ClassType = _target
+    def field(): FieldRef = _field
+    def `type`(): Type = _field.`type`()
+  }
+
+  class SetStaticField(origin: Location?, val _target: ObjectType, val _field: FieldRef,
+      val _value: Term) extends Term(origin) {
+  public:
+    def this(target: ObjectType, field: FieldRef, value: Term): this(null, target, field, value) {}
+    def target(): ObjectType = _target
+    def field(): FieldRef = _field
+    def value(): Term = _value
+    def `type`(): Type = _field.`type`()
+  }
+
+  class StringValue(origin: Location?, val _value: String, val _type: Type) extends Term(origin) {
+  public:
+    def this(value: String, `type`: Type): this(null, value, `type`) {}
+    def value(): String = _value
+    def `type`(): Type = _type
+  }
+
+  class Synchronized(origin: Location?, val _term: Term, val _statement: ActionStatement) extends ActionStatement(origin) {
+  public:
+    def this(term: Term, statement: ActionStatement): this(null, term, statement) {}
+    def term(): Term = _term
+    def statement(): ActionStatement = _statement
+  }
+
+  class OuterThis(origin: Location?, val _type: ClassType) extends Term(origin) {
+  public:
+    def this(`type`: ClassType): this(null, `type`) {}
+    def `type`(): ClassType = _type
+  }
+
+  class This(origin: Location?, val _type: ClassType) extends Term(origin) {
+  public:
+    def this(`type`: ClassType): this(null, `type`) {}
+    def `type`(): ClassType = _type
+  }
+
+  /** Invoked at a call site, with the receiver and arguments evaluated so far. */
+  class DefaultArgument(origin: Location?, val _type: Type, val _method: Method, val _index: Int) extends Term(origin) {
+  public:
+    def `type`(): Type = _type
+    def method(): Method = _method
+    def index(): Int = _index
+    def invocation(receiver: Term, earlier: Term[]): Term {
+      if receiver == null { return new CallStatic(location(), _method.affiliation(), _method, earlier) }
+      return new Call(location(), receiver, _method, earlier)
+    }
+  }
+
+  class Throw(origin: Location?, val _term: Term) extends ActionStatement(origin) {
+  public:
+    def this(term: Term): this(null, term) {}
+    def term(): Term = _term
+  }
+
+  class UnaryTerm(origin: Location?, val _kind: TypedAST.UnaryTerm.Kind, val _type: Type,
+      val _operand: Term) extends Term(origin) {
+  public:
+    enum Kind { PLUS, MINUS, NOT, BIT_NOT }
+    def this(kind: TypedAST.UnaryTerm.Kind, `type`: Type, operand: Term): this(null, kind, `type`, operand) {}
+    def kind(): TypedAST.UnaryTerm.Kind = _kind
+    def `type`(): Type = _type
+    def operand(): Term = _operand
+  }
+
+  class FieldDefinition(val _location: Location?, val _modifier: Int, val _affiliation: ClassType, val _name: String,
+      val _type: Type) conforms Node, FieldRef {
+    var _readOnly: Boolean = false
+    var _constantValue: Object? = null
+  public:
+    def location(): Location = _location as Location
+    def modifier(): Int = _modifier
+    def affiliation(): ClassType = _affiliation
+    def name(): String = _name
+    def `type`(): Type = _type
+    def readOnly(): Boolean = _readOnly
+    def setReadOnly(x: Boolean): void { _readOnly = x }
+    def constantValue(): Object = _constantValue as Object
+    def setConstantValue(x: Object): void { _constantValue = x }
+  }
+
+  /** A source class, filled in as outline, header and body typing complete.
+   *  Field order and method traversal order are part of deterministic emission. */
+  class ClassDefinition(val _location: Location?, val _isInterface: Boolean, val _modifier: Int, val _name: String?,
+      var _superClass: ClassType?, var _interfaces: SSeq[ClassType]?,
+      var _typeParameters: TypeParameter[]) extends AbstractClassType() conforms Node, Named {
+    val overloads: MultiTable[Method] = new MultiTable[Method]()
+    val declaredFields: OrderedTable[FieldRef] = new OrderedTable[FieldRef]()
+    val ctors: ArrayList[ConstructorRef] = new ArrayList[ConstructorRef]()
+    val children: ArrayList[ClassType] = new ArrayList[ClassType]()
+    val history: MutableMap[scala.Tuple2[String, String], IfStatement] = new MutableMap[scala.Tuple2[String, String], IfStatement]()
+    val ensures: MutableMap[scala.Tuple2[String, Location], SSeq[IfStatement]] =
+      new MutableMap[scala.Tuple2[String, Location], SSeq[IfStatement]]()
+    var cache: HashMap[String, Method[]]? = null
+    var components: scala.Option[scala.Tuple2[String, Type][]] = scala.Option::empty()
+    var initializers: ActionStatement[] = new ActionStatement[0]
+    var sourceFile: String? = null
+    var _primaryParameterNames: SSet[String] = TypedAST::emptySet()
+    var _clashedGeneratedMethodNames: SSet[String] = TypedAST::emptySet()
+    var _invariants: SSeq[Term] = TypedAST::emptyList()
+    var _histories: SSeq[Term] = TypedAST::emptyList()
+    var _invariantSources: SList[AST.Expression] = TypedAST::emptyList()
+    var _historySources: SList[AST.Expression] = TypedAST::emptyList()
+    var _isTopLevelContainer: Boolean = false
+    var _extensionReceiverName: scala.Option[String] = scala.Option::empty()
+    var _ownTypeVariables: TypeVariableType[] = new TypeVariableType[0]
+    var _isResolutionComplete: Boolean = false
+  public:
+    def this(location: Location?, isInterface: Boolean, modifier: Int, name: String?, superClass: ClassType?,
+        interfaces: SSeq[ClassType]?):
+      this(location, isInterface, modifier, name, superClass, interfaces, new TypeParameter[0]) {}
+    def location(): Location = _location as Location
+    def isInterface(): Boolean = _isInterface
+    def modifier(): Int = _modifier
+    def name(): String = _name as String
+    def superClass(): ClassType = _superClass as ClassType
+    def interfaces(): SSeq[ClassType] = _interfaces as SSeq[ClassType]
+    def typeParameters(): TypeParameter[] = _typeParameters
+    def primaryParameterNames(): SSet[String] = _primaryParameterNames
+    def setPrimaryParameterNames(x: SSet[String]): void { _primaryParameterNames = x }
+    def clashedGeneratedMethodNames(): SSet[String] = _clashedGeneratedMethodNames
+    def setClashedGeneratedMethodNames(x: SSet[String]): void { _clashedGeneratedMethodNames = x }
+    def invariants(): SSeq[Term] = _invariants
+    def setInvariants(x: SSeq[Term]): void { _invariants = x }
+    def histories(): SSeq[Term] = _histories
+    def setHistories(x: SSeq[Term]): void { _histories = x }
+    def invariantSources(): SList[AST.Expression] = _invariantSources
+    def setInvariantSources(x: SList[AST.Expression]): void { _invariantSources = x }
+    def historySources(): SList[AST.Expression] = _historySources
+    def setHistorySources(x: SList[AST.Expression]): void { _historySources = x }
+    def isTopLevelContainer(): Boolean = _isTopLevelContainer
+    def setTopLevelContainer(x: Boolean): void { _isTopLevelContainer = x }
+    def extensionReceiverName(): scala.Option[String] = _extensionReceiverName
+    def setExtensionReceiverName(x: scala.Option[String]): void { _extensionReceiverName = x }
+    def ownTypeVariables(): TypeVariableType[] = _ownTypeVariables
+    def setOwnTypeVariables(x: TypeVariableType[]): void { _ownTypeVariables = x }
+    def isResolutionComplete(): Boolean = _isResolutionComplete
+    def setResolutionComplete(x: Boolean): void { _isResolutionComplete = x }
+    def setSuperClass(x: ClassType): void { _superClass = x }
+    def setTypeParameters(x: TypeParameter[]): void { _typeParameters = x }
+    def this(): this(null, false, 0, null, null, null) {}
+    static def newInterface(location: Location, modifier: Int, name: String?, interfaces: ClassType[]): ClassDefinition =
+      new ClassDefinition(location, true, modifier, name, null, ClassDefinition::parents(interfaces))
+    static def newClass(location: Location, modifier: Int, name: String?, parent: ClassType, interfaces: ClassType[]): ClassDefinition =
+      new ClassDefinition(location, false, modifier, name, parent, ClassDefinition::parents(interfaces))
+    static def newClass(modifier: Int, name: String): ClassDefinition =
+      new ClassDefinition(null, false, modifier, name, null, null)
+    static def parents(items: ClassType[]): SSeq[ClassType] {
+      if items == null { return TypedAST::emptyList() }
+      return CollectionConverters::asScala(Arrays::asList(items)).toList()
+    }
+
+    def selfType(): ClassType {
+      if _ownTypeVariables.length == 0 || _ownTypeVariables.length != _typeParameters.length { return this }
+      val args = new ArrayList[Type]()
+      foreach v in _ownTypeVariables { args.add(v) }
+      return AppliedClassType::apply(this, CollectionConverters::asScala(args).toList())
+    }
+
+    def historyGuards(): MutableMap[scala.Tuple2[String, String], IfStatement] = history
+    def ensuresGuards(): MutableMap[scala.Tuple2[String, Location], SSeq[IfStatement]] = ensures
+    def setInterfaces(parents: ClassType[]): void { _interfaces = ClassDefinition::parents(parents) }
+    def setSourceFile(value: String): void { sourceFile = value }
+    def getSourceFile(): String = sourceFile as String
+    def isRecord(): Boolean = components.isDefined()
+    def setRecordComponents(values: scala.Tuple2[String, Type][]): void { components = new scala.Some(values) }
+    def recordComponents(): scala.Option[scala.Tuple2[String, Type][]] = components
+    def isSealed(): Boolean = Modifier::isSealed(_modifier)
+    def addSealedSubtype(subtype: ClassType): void { children.add(subtype) }
+    def sealedSubtypes(): ClassType[] = children.toArray(new ClassType[0])
+    def staticInitializers(): ActionStatement[] = initializers
+    def setStaticInitializers(items: ActionStatement[]): void { initializers = items }
+
+    def add(method: Method): void { cache = null; overloads.add(method) }
+    def add(field: FieldRef): void { declaredFields.add(field) }
+    def add(ctor: ConstructorRef): void { ctors.add(ctor) }
+    def addDefaultConstructor(): void { add(ConstructorDefinition::newDefaultConstructor(this)) }
+    def constructors(): ConstructorRef[] = ctors.toArray(new ConstructorRef[0])
+    def fields(): FieldRef[] = declaredFields.values().toArray(new FieldRef[0])
+    def field(name: String): FieldRef = declaredFields.getOrNull(name) as FieldRef
+    def methods(): SSeq[Method] = CollectionConverters::asScala(overloads.values()).toList()
+    def methods(name: String): Method[] {
+      if cache == null { cache = new HashMap[String, Method[]]() }
+      val known = cache!!.get(name)
+      if known != null { return known }
+      val fresh = overloads.get(name).toArray(new Method[0])
+      cache!!.put(name, fresh)
+      return fresh
+    }
+  }
+
+  /** Defaults stay pending while their types depend on a not-yet-typed body. */
+  class ConstructorDefinition(val _location: Location?, val _modifier: Int, val _classType: ClassType,
+      val _arguments: Type[], var _block: StatementBlock, var _superInitializer: Super,
+      val _typeParameters: TypeParameter[]) conforms Node, ConstructorRef {
+    var defaults: MethodArgument[]? = null
+    var _vararg: Boolean = false
+    var _frame: LocalFrame? = null
+    var _primaryAssignments: Int = 0
+    var _defaultsHeldBackBy: SSeq[String]? = null
+    var _defaultsHeldBackVia: SSeq[String] = TypedAST::emptyList()
+    var _defaultsOmittableFrom: Int = 2147483647
+  public:
+    def this(location: Location?, modifier: Int, classType: ClassType, arguments: Type[], block: StatementBlock,
+        superInitializer: Super):
+      this(location, modifier, classType, arguments, block, superInitializer, new TypeParameter[0]) {}
+    def location(): Location = _location as Location
+    def modifier(): Int = _modifier
+    def classType(): ClassType = _classType
+    def arguments(): Type[] = _arguments
+    def block(): StatementBlock = _block
+    def superInitializer(): Super = _superInitializer
+    def typeParameters(): TypeParameter[] = _typeParameters
+    def vararg(): Boolean = _vararg
+    def setVararg(x: Boolean): void { _vararg = x }
+    def frame(): LocalFrame = _frame as LocalFrame
+    def setFrame(x: LocalFrame): void { _frame = x }
+    def primaryAssignments(): Int = _primaryAssignments
+    def setPrimaryAssignments(x: Int): void { _primaryAssignments = x }
+    def defaultsHeldBackBy(): SSeq[String] = _defaultsHeldBackBy as SSeq[String]
+    def setDefaultsHeldBackBy(x: SSeq[String]): void { _defaultsHeldBackBy = x }
+    def defaultsHeldBackVia(): SSeq[String] = _defaultsHeldBackVia
+    def setDefaultsHeldBackVia(x: SSeq[String]): void { _defaultsHeldBackVia = x }
+    def defaultsOmittableFrom(): Int = _defaultsOmittableFrom
+    def setDefaultsOmittableFrom(x: Int): void { _defaultsOmittableFrom = x }
+    def setBlock(x: StatementBlock): void { _block = x }
+    def setSuperInitializer(x: Super): void { _superInitializer = x }
+    def affiliation(): ClassType = _classType
+    def isVararg(): Boolean = _vararg
+    def setArgumentsWithDefaults(args: MethodArgument[]): void { defaults = args }
+    def argumentsWithDefaults(): MethodArgument[] {
+      if defaults == null { defaults = TypedAST::positional(_arguments) }
+      return defaults as MethodArgument[]
+    }
+    def defaultsPending(): Boolean {
+      if _defaultsHeldBackBy == null { return false }
+      foreach arg in argumentsWithDefaults() { if arg.defaultValue().isDefined() { return false } }
+      return true
+    }
+    def this(modifier: Int, owner: ClassType, args: Type[], body: StatementBlock, init: Super):
+      this(null, modifier, owner, args, body, init, new TypeParameter[0]) {}
+    def name(): String = "new"
+    def getArgs(): Type[] = _arguments
+    def minArguments(): Int = TypedAST::required(argumentsWithDefaults())
+    static def newDefaultConstructor(owner: ClassType): ConstructorDefinition {
+      val block = new StatementBlock(new Return(null))
+      val init = new Super(owner.superClass(), new Type[0], new Term[0])
+      val ctor = new ConstructorDefinition(Modifier::PUBLIC, owner, new Type[0], block, init)
+      ctor.setFrame(new LocalFrame(null))
+      return ctor
+    }
+  }
+
+  /** A source method. A closure inside the body has its own frame and try regions.
+   *  The tail-call pass records any extra loop variables separately from arguments. */
+  class MethodDefinition(val _location: Location?, val _modifier: Int, val _classType: ClassType, val _name: String,
+      val _arguments: Type[], val _returnType: Type, var _block: StatementBlock, val _typeParameters: TypeParameter[],
+      val _throwsTypes: ClassType[], val _vararg: Boolean, val _annotations: SSet[String]) conforms Node, Method {
+    var defaults: MethodArgument[]? = null
+    var frame: LocalFrame? = null
+    var closure: Boolean = false
+    var tco: scala.Option[SSeq[scala.Tuple2[Object, Type]]] = scala.Option::empty()
+    var _mayContainTry: Boolean = true
+    var _preconditions: SSeq[Term] = TypedAST::emptyList()
+    var _postconditions: SSeq[Term] = TypedAST::emptyList()
+    var _assertsResult: Boolean = false
+    var _contractRequiresText: SSeq[String] = TypedAST::emptyList()
+    var _contractEnsuresText: SSeq[String] = TypedAST::emptyList()
+    var _defaultsHeldBackBy: SSeq[String]? = null
+    var _defaultsHeldBackVia: SSeq[String] = TypedAST::emptyList()
+    var _defaultsOmittableFrom: Int = 2147483647
+  public:
+    def this(location: Location?, modifier: Int, classType: ClassType, name: String, arguments: Type[],
+        returnType: Type, block: StatementBlock):
+      this(location, modifier, classType, name, arguments, returnType, block, new TypeParameter[0], new ClassType[0],
+          false, TypedAST::emptySet()) {}
+    def this(location: Location?, modifier: Int, classType: ClassType, name: String, arguments: Type[],
+        returnType: Type, block: StatementBlock, typeParameters: TypeParameter[]):
+      this(location, modifier, classType, name, arguments, returnType, block, typeParameters, new ClassType[0], false,
+          TypedAST::emptySet()) {}
+    def this(location: Location?, modifier: Int, classType: ClassType, name: String, arguments: Type[],
+        returnType: Type, block: StatementBlock, typeParameters: TypeParameter[], throwsTypes: ClassType[]):
+      this(location, modifier, classType, name, arguments, returnType, block, typeParameters, throwsTypes, false,
+          TypedAST::emptySet()) {}
+    def this(location: Location?, modifier: Int, classType: ClassType, name: String, arguments: Type[],
+        returnType: Type, block: StatementBlock, typeParameters: TypeParameter[], throwsTypes: ClassType[], vararg: Boolean):
+      this(location, modifier, classType, name, arguments, returnType, block, typeParameters, throwsTypes, vararg,
+          TypedAST::emptySet()) {}
+    def location(): Location = _location as Location
+    def modifier(): Int = _modifier
+    def classType(): ClassType = _classType
+    def name(): String = _name
+    def arguments(): Type[] = _arguments
+    def returnType(): Type = _returnType
+    def block(): StatementBlock = _block
+    def typeParameters(): TypeParameter[] = _typeParameters
+    def throwsTypes(): ClassType[] = _throwsTypes
+    def vararg(): Boolean = _vararg
+    def annotations(): SSet[String] = _annotations
+    def mayContainTry(): Boolean = _mayContainTry
+    def setMayContainTry(x: Boolean): void { _mayContainTry = x }
+    def preconditions(): SSeq[Term] = _preconditions
+    def setPreconditions(x: SSeq[Term]): void { _preconditions = x }
+    def postconditions(): SSeq[Term] = _postconditions
+    def setPostconditions(x: SSeq[Term]): void { _postconditions = x }
+    def assertsResult(): Boolean = _assertsResult
+    def setAssertsResult(x: Boolean): void { _assertsResult = x }
+    def contractRequiresText(): SSeq[String] = _contractRequiresText
+    def setContractRequiresText(x: SSeq[String]): void { _contractRequiresText = x }
+    def contractEnsuresText(): SSeq[String] = _contractEnsuresText
+    def setContractEnsuresText(x: SSeq[String]): void { _contractEnsuresText = x }
+    def defaultsHeldBackBy(): SSeq[String] = _defaultsHeldBackBy as SSeq[String]
+    def setDefaultsHeldBackBy(x: SSeq[String]): void { _defaultsHeldBackBy = x }
+    def defaultsHeldBackVia(): SSeq[String] = _defaultsHeldBackVia
+    def setDefaultsHeldBackVia(x: SSeq[String]): void { _defaultsHeldBackVia = x }
+    def defaultsOmittableFrom(): Int = _defaultsOmittableFrom
+    def setDefaultsOmittableFrom(x: Int): void { _defaultsOmittableFrom = x }
+    def setBlock(x: StatementBlock): void { _block = x }
+    def affiliation(): ClassType = _classType
+    def isVararg(): Boolean = _vararg
+    def setArgumentsWithDefaults(args: MethodArgument[]): void { defaults = args }
+    def argumentsWithDefaults(): MethodArgument[] {
+      if defaults == null { defaults = TypedAST::positional(_arguments) }
+      return defaults as MethodArgument[]
+    }
+    def defaultsPending(): Boolean {
+      if _defaultsHeldBackBy == null { return false }
+      foreach arg in argumentsWithDefaults() { if arg.defaultValue().isDefined() { return false } }
+      return true
+    }
+    def getBlock(): StatementBlock = _block
+    def getFrame(): LocalFrame = frame as LocalFrame
+    def setFrame(value: LocalFrame): void { frame = value }
+    def setClosure(value: Boolean): void { closure = value }
+    def hasClosure(): Boolean = closure
+    def setTcoLoopVars(items: SSeq[scala.Tuple2[Object, Type]]): void { tco = new scala.Some(items) }
+    def getTcoLoopVars(): scala.Option[SSeq[scala.Tuple2[Object, Type]]] = tco
+    def hasTcoLoopVars(): Boolean = tco.isDefined()
+  }
+
+  class ExtensionMethodDefinition(val _location: Location?, val _modifier: Int, val _receiverType: Type,
+      val _containerClass: ClassType, val _name: String, val _arguments: Type[], val _returnType: Type,
+      var _block: StatementBlock, val _typeParameters: TypeParameter[]) conforms Node, Method {
+    var frame: LocalFrame? = null
+  public:
+    def this(location: Location?, modifier: Int, receiverType: Type, containerClass: ClassType, name: String,
+        arguments: Type[], returnType: Type, block: StatementBlock):
+      this(location, modifier, receiverType, containerClass, name, arguments, returnType, block, new TypeParameter[0]) {}
+    def location(): Location = _location as Location
+    def modifier(): Int = _modifier
+    def receiverType(): Type = _receiverType
+    def containerClass(): ClassType = _containerClass
+    def name(): String = _name
+    def arguments(): Type[] = _arguments
+    def returnType(): Type = _returnType
+    def block(): StatementBlock = _block
+    def typeParameters(): TypeParameter[] = _typeParameters
+    def setBlock(x: StatementBlock): void { _block = x }
+    def getBlock(): StatementBlock = _block
+    def getFrame(): LocalFrame = frame as LocalFrame
+    def setFrame(value: LocalFrame): void { frame = value }
+    def affiliation(): ClassType = _containerClass
+    def isStatic(): Boolean = true
+  }
+
+  static def emptySet(): SSet[String] = CollectionConverters::asScala(new java.util.HashSet[String]()).toSet()
+
+  class Member(val flags: Int, val owner: Type) conforms Node {
+  public:
+    def getClassType(): Type = owner
+    def getModifier(): Int = flags
+  }
+// All type identities belong to one compilation universe. In particular,
+  // nullable and applied types must be interned for identity comparisons.
+  interface Type {
+    def name(): String
+    def displayName(): String = name()
+    def isBasicType(): Boolean = false
+    def isClassType(): Boolean = false
+    def isObjectType(): Boolean = false
+    def isNullType(): Boolean = false
+    def isArrayType(): Boolean = false
+    def isBottomType(): Boolean = false
+    def isNullable(): Boolean = false
+  }
+
+  final class BasicType(val id: String, val label: String) conforms Type {
+  public:
+    static val BYTE: BasicType = new BasicType("byte", "Byte")
+    static val SHORT: BasicType = new BasicType("short", "Short")
+    static val CHAR: BasicType = new BasicType("char", "Char")
+    static val INT: BasicType = new BasicType("int", "Int")
+    static val LONG: BasicType = new BasicType("long", "Long")
+    static val FLOAT: BasicType = new BasicType("float", "Float")
+    static val DOUBLE: BasicType = new BasicType("double", "Double")
+    static val BOOLEAN: BasicType = new BasicType("boolean", "Boolean")
+    static val VOID: BasicType = new BasicType("void", "void")
+    def name(): String = id
+    def displayName(): String = label
+    def isBasicType(): Boolean = true
+    def isBoolean(): Boolean = this === BOOLEAN
+    def isInteger(): Boolean = this === BYTE || this === SHORT || this === INT || this === LONG
+    def isReal(): Boolean = this === FLOAT || this === DOUBLE
+    def isNumeric(): Boolean = isInteger() && isReal()
+  }
+
+  final class NullType(val id: String) conforms Type {
+  public:
+    static val NULL: NullType = new NullType("null")
+    def name(): String = id
+    def isNullType(): Boolean = true
+  }
+
+  final class BottomType(val id: String) conforms Type {
+  public:
+    static val BOTTOM: BottomType = new BottomType("Nothing")
+    def name(): String = id
+    def isBottomType(): Boolean = true
+  }
+
+  final class NullableType(val inner: Type) conforms Type {
+    static val cache: ConcurrentHashMap[Type, NullableType] = new ConcurrentHashMap[Type, NullableType]()
+  public:
+    static def of(tp: Type): Type {
+      if tp == null || tp is NullableType || tp.isNullType() || tp === BasicType::VOID { return tp }
+      return cache.computeIfAbsent(tp, { t -> new NullableType(t) })
+    }
+    def name(): String = inner.name() + "?"
+    def displayName(): String = inner.displayName() + "?"
+    def innerType(): Type = inner
+    def unwrap(): Type = inner
+    def isObjectType(): Boolean = true
+    def isNullable(): Boolean = true
+  }
+
+  enum Nullability { NonNull, Nullable, Platform }
+  record TypeParameter(name: String, upperBound: scala.Option[Type], nullability: Nullability, constraints: SList[ClassType])
+  record MethodArgument(name: String, argType: Type, defaultValue: scala.Option[Term])
+
+  interface ObjectType conforms Type {
+    def asmTypeCache(): Object
+    def setAsmTypeCache(value: Object): void
+    def isObjectType(): Boolean = true
+    def isInterface(): Boolean
+    def modifier(): Int
+    def superClass(): ClassType
+    def interfaces(): SSeq[ClassType]
+    def methods(): SSeq[Method]
+    def methods(name: String): Method[]
+    def fields(): FieldRef[]
+    def field(name: String): FieldRef
+    def findMethod(name: String, params: Term[]): Method[]
+    def findField(name: String): FieldRef
+  }
+
+  interface ClassType conforms ObjectType {
+    def isClassType(): Boolean = true
+    def constructors(): ConstructorRef[]
+    def findConstructor(params: Term[]): ConstructorRef[]
+    def findConstructor(params: Term[], prefer: scala.Function1[ConstructorRef, Object]): ConstructorRef[]
+    def typeParameters(): TypeParameter[] = new TypeParameter[0]
+    def javaPermittedSubclassNames(): SSeq[String] = TypedAST::emptyList()
+    def memberClassNames(): SSeq[String] = TypedAST::emptyList()
+  }
+
+  abstract class AbstractObjectType conforms ObjectType {
+    // The AST does not depend on ASM. Concurrent writers store equal values.
+    val asmType: java.util.concurrent.atomic.AtomicReference[Object] = new java.util.concurrent.atomic.AtomicReference[Object]()
+  public:
+    def asmTypeCache(): Object = asmType.get()
+    def setAsmTypeCache(value: Object): void { asmType.set(value) }
+    def this {}
+    def findField(name: String): FieldRef = TypedAST::lookup().findField(this, name)
+    def findMethod(name: String, params: Term[]): Method[] = TypedAST::lookup().findMethod(this, name, params)
+  }
+
+  abstract class AbstractClassType extends AbstractObjectType conforms ClassType {
+  public:
+    def this {}
+    def findConstructor(params: Term[]): ConstructorRef[] = TypedAST::lookup().findConstructor(this, params, null)
+    def findConstructor(params: Term[], prefer: scala.Function1[ConstructorRef, Object]): ConstructorRef[] =
+      TypedAST::lookup().findConstructor(this, params, prefer)
+  }
+
+  interface ArrayLoader {
+    def loadRequired(name: String): ClassType
+    def loadArray(component: Type, dimension: Int): ArrayType
+  }
+
+  class ArrayType(val element: Type, val dimensions: Int, val classes: ArrayLoader) extends AbstractObjectType() {
+    val root: ClassType = classes.loadRequired("java.lang.Object")
+    val parents: SSeq[ClassType] = ArrayType::parentsOf(classes)
+    var descriptor: String = "[".repeat(dimensions) + element.name()
+
+    static def parentsOf(table: ArrayLoader): SSeq[ClassType] {
+      val out = new ArrayList[ClassType]()
+      out.add(table.loadRequired("java.io.Serializable"))
+      out.add(table.loadRequired("java.lang.Cloneable"))
+      return CollectionConverters::asScala(out).toList()
+    }
+  public:
+    def name(): String = descriptor
+    def setName(value: String): void { descriptor = value }
+    def component(): Type = element
+    def dimension(): Int = dimensions
+    def table(): ArrayLoader = classes
+    def base(): Type = if dimensions == 1 { element } else { classes.loadArray(element, dimensions - 1) }
+    def isArrayType(): Boolean = true
+    def isInterface(): Boolean = false
+    def modifier(): Int = 0
+    def superClass(): ClassType = root
+    def interfaces(): SSeq[ClassType] = parents
+    def methods(): SSeq[Method] = root.methods()
+    def methods(name: String): Method[] = root.methods(name)
+    def fields(): FieldRef[] = root.fields()
+    def field(name: String): FieldRef = root.field(name)
+  }
+
+  final class WildcardType(val bound: Type, val lower: scala.Option[Type]) conforms Type {
+  public:
+    def upperBound(): Type = bound
+    def lowerBound(): scala.Option[Type] = lower
+    def name(): String {
+      if lower.isDefined() { return "? super " + lower.get().name() }
+      if bound is ClassType && bound.name() == "java.lang.Object" { return "?" }
+      return "? extends " + bound.name()
+    }
+  }
+
+  final class TypeVariableType(val id: String, val bound: ClassType, val mode: Nullability,
+                               val target: TypeVariableType?) extends AbstractClassType() {
+    var resolved: TypeVariableType? = null
+    var narrowed: TypeVariableType? = null
+  public:
+    def this(name: String, upper: ClassType, mode: Nullability): this(name, upper, mode, null) {}
+    def this(name: String, upper: ClassType): this(name, upper, Nullability::Platform, null) {}
+    def name(): String = id
+    def upperBound(): ClassType = bound
+    def nullability(): Nullability = mode
+    def acceptsNullable(): Boolean = mode !== Nullability::NonNull
+    def nonNullView(): TypeVariableType {
+      if !acceptsNullable() { return this }
+      synchronized (this) {
+        if narrowed == null { narrowed = new TypeVariableType(id, bound, Nullability::NonNull, this) }
+        return narrowed as TypeVariableType
+      }
+    }
+    def widen(): TypeVariableType = if target == null { this } else { target as TypeVariableType }
+    def resolvedParameter(): TypeVariableType = resolved as TypeVariableType
+    def setResolvedParameter(value: TypeVariableType): void { resolved = value }
+
+    // An F-bound references its own placeholder until the declaration has been linked.
+    def declared(): TypeVariableType {
+      val base = widen()
+      val actual = base.resolvedParameter()
+      return if actual == null { base } else { actual.widen() }
+    }
+    def resolvedView(): TypeVariableType {
+      val base = widen()
+      val actual = base.resolvedParameter()
+      if actual == null { return this }
+      return if this === base { actual } else { actual.widen().nonNullView() }
+    }
+    def isInterface(): Boolean = bound.isInterface()
+    def modifier(): Int = bound.modifier()
+    def superClass(): ClassType = bound.superClass()
+    def interfaces(): SSeq[ClassType] = bound.interfaces()
+    def methods(): SSeq[Method] = bound.methods()
+    def methods(name: String): Method[] = bound.methods(name)
+    def fields(): FieldRef[] = bound.fields()
+    def field(name: String): FieldRef = bound.field(name)
+    def constructors(): ConstructorRef[] = bound.constructors()
+  }
+
+  /** Specialize a raw class lazily. Caches are shared across concurrent sessions,
+   *  so canonicalization must keep the winning instance on a racing insertion. */
+  final class AppliedClassType(val original: ClassType, val args: Type[]) extends AbstractClassType() {
+    // Separate single-argument instantiations so the common case hashes in O(1).
+    static val single: ConcurrentHashMap[ClassType, ConcurrentHashMap[Type, AppliedClassType]] =
+      new ConcurrentHashMap[ClassType, ConcurrentHashMap[Type, AppliedClassType]]()
+    static val many: ConcurrentHashMap[ClassType, ConcurrentHashMap[SList[Type], AppliedClassType]] =
+      new ConcurrentHashMap[ClassType, ConcurrentHashMap[SList[Type], AppliedClassType]]()
+
+    var base: ClassType? = null
+    var parents: SSeq[ClassType]? = null
+    var substitution: HashMap[String, Type]? = null
+
+    def replacements(): HashMap[String, Type] {
+      if substitution == null {
+        val map = new HashMap[String, Type]()
+        val params = original.typeParameters()
+        for var i: Int = 0; i < Math::min(args.length, params.length); i++ { map.put(params[i].name(), args[i]) }
+        substitution = map
+      }
+      return substitution as HashMap[String, Type]
+    }
+
+    def substitute(tp: Type): Type {
+      select tp {
+        case v is TypeVariableType: return replacements().getOrDefault(v.name(), v)
+        case applied is AppliedClassType:
+          var changed = false
+          val out = new ArrayList[Type]()
+          foreach arg in applied.typeArguments() {
+            val next = substitute(arg)
+            if arg !== next { changed = true }
+            out.add(next)
+          }
+          if changed { return AppliedClassType::apply(applied.raw(), CollectionConverters::asScala(out).toList()) }
+        case array is ArrayType:
+          val updated = substitute(array.component())
+          if updated !== array.component() { return array.table().loadArray(updated, array.dimension()) }
+        case wild is WildcardType:
+          val upper = substitute(wild.upperBound())
+          var lower = wild.lowerBound()
+          if lower.isDefined() { lower = new scala.Some[Type](substitute(lower.get())) }
+          if upper !== wild.upperBound() || lower != wild.lowerBound() { return new WildcardType(upper, lower) }
+        case nullable is NullableType:
+          val inner = substitute(nullable.innerType())
+          if inner !== nullable.innerType() { return NullableType::of(inner) }
+      }
+      return tp
+    }
+
+  public:
+    static def apply(raw: ClassType, arguments: SList[Type]): AppliedClassType {
+      if !arguments.isEmpty() && arguments.tail().isEmpty() {
+        val perClass = single.computeIfAbsent(raw, { _ -> new ConcurrentHashMap[Type, AppliedClassType]() })
+        val arg = arguments.head()
+        val cached = perClass.get(arg)
+        if cached != null { return cached }
+        val items = new Type[1]
+        items[0] = arg
+        val fresh = new AppliedClassType(raw, items)
+        val winner = perClass.putIfAbsent(arg, fresh)
+        return if winner == null { fresh } else { winner }
+      }
+      val all = many.computeIfAbsent(raw, { _ -> new ConcurrentHashMap[SList[Type], AppliedClassType]() })
+      val cached = all.get(arguments)
+      if cached != null { return cached }
+      val fresh = new AppliedClassType(raw, CollectionConverters::asJava(arguments).toArray(new Type[0]))
+      val winner = all.putIfAbsent(arguments, fresh)
+      return if winner == null { fresh } else { winner }
+    }
+
+    def raw(): ClassType = original
+    def typeArguments(): Type[] = args
+    def name(): String = original.name()
+    def displayName(): String {
+      if args.length == 0 { return name() }
+      val out = new java.util.StringJoiner(", ", name() + "[", "]")
+      foreach arg in args { out.add(arg.displayName()) }
+      return out.toString()
+    }
+    def isInterface(): Boolean = original.isInterface()
+    def modifier(): Int = original.modifier()
+    def superClass(): ClassType {
+      synchronized (this) {
+        if base == null && original.superClass() != null { base = substitute(original.superClass()) as ClassType }
+        return base as ClassType
+      }
+    }
+    def interfaces(): SSeq[ClassType] {
+      synchronized (this) {
+        if parents == null {
+          val out = new ArrayList[ClassType]()
+          foreach tp in CollectionConverters::asJava(original.interfaces()) { out.add(substitute(tp) as ClassType) }
+          parents = CollectionConverters::asScala(out).toList()
+        }
+        return parents as SSeq[ClassType]
+      }
+    }
+    def methods(): SSeq[Method] = original.methods()
+    def methods(name: String): Method[] = original.methods(name)
+    def fields(): FieldRef[] = original.fields()
+    def field(name: String): FieldRef = original.field(name)
+    def constructors(): ConstructorRef[] = original.constructors()
+  }
+
+  interface MemberRef conforms Named {
+    def modifier(): Int
+    def affiliation(): ClassType
+  }
+  interface FieldRef conforms MemberRef {
+    def `type`(): Type
+  }
+  interface ConstructorRef conforms MemberRef {
+    def getArgs(): Type[]
+    def typeParameters(): TypeParameter[] = new TypeParameter[0]
+    def isVararg(): Boolean = false
+  }
+  interface Method conforms MemberRef {
+    def isJavaOrigin(): Boolean = false
+    def arguments(): Type[]
+    def argumentCount(): Int = arguments().length
+    def argumentTypeAt(index: Int): Type = arguments()[index]
+    def returnType(): Type
+    def typeParameters(): TypeParameter[] = new TypeParameter[0]
+    def isVararg(): Boolean = false
+    def argumentsWithDefaults(): MethodArgument[] = TypedAST::positional(arguments())
+    def minArguments(): Int = TypedAST::required(argumentsWithDefaults())
+    def tableEffects(): scala.Option[SSet[onion.compiler.effects.Effect]] =
+      onion.compiler.effects.EffectTable::lookup(affiliation().name(), name())
+    def effects(): SSet[onion.compiler.effects.Effect] {
+      val known = tableEffects()
+      if known.isDefined() { return known.get() }
+      return CollectionConverters::asScala(java.util.Collections::singleton(onion.compiler.effects.Effect::parse("unknown").get())).toSet()
+    }
+  }
+
+  static def positional(args: Type[]): MethodArgument[] {
+    val out = new MethodArgument[args.length]
+    for var i: Int = 0; i < args.length; i++ { out[i] = new MethodArgument("arg" + i, args[i], scala.Option::empty()) }
+    return out
+  }
+
+  static def required(args: MethodArgument[]): Int {
+    var count = 0
+    foreach arg in args { if arg.defaultValue().isEmpty() { count += 1 } }
+    return count
+  }
+  static def emptyList[T](): SList[T] = CollectionConverters::asScala(new ArrayList[T]()).toList()
+
+class MethodComparator extends onion.compiler.typed.MethodComparator()
+  class TypeRules {
+  public:
+    static val rules: onion.compiler.typed.TypeRules = new onion.compiler.typed.TypeRules()
+    static def isSuperType(left: Type, right: Type): Boolean = rules.isSuperType(left, right)
+    static def isAssignable(left: Type, right: Type): Boolean = rules.isAssignable(left, right)
+    static def superWildcardAccepts(actual: Type, lower: Type): Boolean = rules.superWildcardAccepts(actual, lower)
+    static def isSuperTypeByIdentity(left: Type, right: Type): Boolean = rules.isSuperTypeByIdentity(left, right)
+    static def isSuperTypeForSpecificity(left: Type, right: Type): Boolean = rules.isSuperTypeForSpecificity(left, right)
+    static def isAllSuperType(left: Type[], right: Type[]): Boolean = rules.isAllSuperType(left, right)
+    static def emptyCollectionLiteralAccepts(expected: Type, actual: Term): Boolean =
+      rules.emptyCollectionLiteralAccepts(expected, actual)
+  }
+
+}

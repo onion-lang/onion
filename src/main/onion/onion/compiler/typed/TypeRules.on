@@ -2,14 +2,11 @@ module onion.compiler.typed
 
 import {
   onion.compiler.TypedAST
-  onion.compiler.TypeChecks
   java.util.IdentityHashMap
 }
 
-/** Assignability, overload specificity and the type argument checks shared by both.
- *  Scala's ClassType is a trait extending the abstract class Type. Its erased JVM
- *  interface does not express that edge, so use asType at that boundary. */
-final class TypeRules conforms TypeChecks {
+/** Assignability, overload specificity and the type argument checks shared by both. */
+final class TypeRules {
   val memo: ThreadLocal[IdentityHashMap[TypedAST.ClassType, IdentityHashMap[TypedAST.ClassType, JBoolean]]] =
     new ThreadLocal[IdentityHashMap[TypedAST.ClassType, IdentityHashMap[TypedAST.ClassType, JBoolean]]]()
 
@@ -121,18 +118,18 @@ final class TypeRules conforms TypeChecks {
 
   // Char widens to Int, but neither Byte nor Short widens to Char.
   static def rank(t: TypedAST.BasicType): Int {
-    if t === TypedAST.BasicType::BYTE() { return 0 }
-    if t === TypedAST.BasicType::SHORT() || t === TypedAST.BasicType::CHAR() { return 1 }
-    if t === TypedAST.BasicType::INT() { return 2 }
-    if t === TypedAST.BasicType::LONG() { return 3 }
-    if t === TypedAST.BasicType::FLOAT() { return 4 }
-    if t === TypedAST.BasicType::DOUBLE() { return 5 }
+    if t === TypedAST.BasicType::BYTE { return 0 }
+    if t === TypedAST.BasicType::SHORT || t === TypedAST.BasicType::CHAR { return 1 }
+    if t === TypedAST.BasicType::INT { return 2 }
+    if t === TypedAST.BasicType::LONG { return 3 }
+    if t === TypedAST.BasicType::FLOAT { return 4 }
+    if t === TypedAST.BasicType::DOUBLE { return 5 }
     return -1
   }
 
   static def primitives(left: TypedAST.BasicType, right: TypedAST.BasicType): Boolean {
     if left === right { return true }
-    if left === TypedAST.BasicType::CHAR() { return false }
+    if left === TypedAST.BasicType::CHAR { return false }
     val from = rank(right)
     return from >= 0 && from < rank(left)
   }
@@ -169,7 +166,7 @@ public:
       if !v.acceptsNullable() { return false }
       val inner = (right as TypedAST.NullableType).innerType()
       return isSuperType(asType(v.upperBound()), inner) ||
-        (inner is TypedAST.BasicType && inner !== TypedAST.BasicType::VOID() && isObject(v.upperBound()))
+        (inner is TypedAST.BasicType && inner !== TypedAST.BasicType::VOID && isObject(v.upperBound()))
     }
     // Resolve the placeholder for an F-bound such as A extends Animal[A].
     if variable(left) && variable(right) &&

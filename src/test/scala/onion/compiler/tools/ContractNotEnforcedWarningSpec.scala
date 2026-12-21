@@ -7,7 +7,7 @@ import org.scalatest.funspec.AnyFunSpec
 /** W0026: an `ensures` that `--contracts runtime` cannot guard says so (RFC #2557, design 7.4). */
 class ContractNotEnforcedWarningSpec extends AnyFunSpec {
   private def w26(src: String, mode: ContractMode = ContractMode.Runtime): Seq[String] = {
-    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.On, contracts = mode)
+    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10).withWarningLevel(WarningLevel.On).withContracts(mode)
     val r = new OnionCompiler(config).compileDetailed(Seq(new StreamInputSource(() => new StringReader(src), "W.on")))
     assert(!r.hasErrors, r.diagnostics.toString)
     r.diagnostics.warnings.filter(_.category.code == "W0026").map(_.message)
@@ -97,7 +97,9 @@ class ContractNotEnforcedWarningSpec extends AnyFunSpec {
   }
 
   it("names the file of a record invariant, even when the record is the first thing in its file") {
-    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.On, contracts = ContractMode.Runtime)
+    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10)
+      .withWarningLevel(WarningLevel.On)
+      .withContracts(ContractMode.Runtime)
     val a =
       """class A {
         |public:

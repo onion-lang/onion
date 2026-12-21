@@ -52,14 +52,14 @@ final class OnionValues {
   }
 
   static def wrapperName(tp: TypedAST.Type): String {
-    if tp === TypedAST.BasicType::BOOLEAN() { return "java/lang/Boolean" }
-    if tp === TypedAST.BasicType::BYTE() { return "java/lang/Byte" }
-    if tp === TypedAST.BasicType::SHORT() { return "java/lang/Short" }
-    if tp === TypedAST.BasicType::CHAR() { return "java/lang/Character" }
-    if tp === TypedAST.BasicType::INT() { return "java/lang/Integer" }
-    if tp === TypedAST.BasicType::LONG() { return "java/lang/Long" }
-    if tp === TypedAST.BasicType::FLOAT() { return "java/lang/Float" }
-    if tp === TypedAST.BasicType::DOUBLE() { return "java/lang/Double" }
+    if tp === TypedAST.BasicType::BOOLEAN { return "java/lang/Boolean" }
+    if tp === TypedAST.BasicType::BYTE { return "java/lang/Byte" }
+    if tp === TypedAST.BasicType::SHORT { return "java/lang/Short" }
+    if tp === TypedAST.BasicType::CHAR { return "java/lang/Character" }
+    if tp === TypedAST.BasicType::INT { return "java/lang/Integer" }
+    if tp === TypedAST.BasicType::LONG { return "java/lang/Long" }
+    if tp === TypedAST.BasicType::FLOAT { return "java/lang/Float" }
+    if tp === TypedAST.BasicType::DOUBLE { return "java/lang/Double" }
     return "java/lang/Object"
   }
 
@@ -115,7 +115,7 @@ public:
       sink.visit(node.index())
     }
     gen.arrayLoad(AsmUtil::asmType(element))
-    if element.isBasicType() && !(element === TypedAST.BasicType::VOID()) { gen.box(AsmUtil::asmType(element)) }
+    if element.isBasicType() && !(element === TypedAST.BasicType::VOID) { gen.box(AsmUtil::asmType(element)) }
     gen.goTo(end)
     gen.visitLabel(isNull)
     gen.pop()
@@ -154,9 +154,9 @@ public:
       sink.visit(terms[i])
       if i < terms.length - 1 {
         val tp = terms[i].`type`()
-        if tp.isBottomType() || tp === TypedAST.BasicType::VOID() {
+        if tp.isBottomType() || tp === TypedAST.BasicType::VOID {
           // nothing was pushed
-        } else if tp === TypedAST.BasicType::LONG() || tp === TypedAST.BasicType::DOUBLE() {
+        } else if tp === TypedAST.BasicType::LONG || tp === TypedAST.BasicType::DOUBLE {
           gen.pop2()
         } else {
           gen.pop()
@@ -178,9 +178,9 @@ public:
       // unbox writes the checkcast to the wrapper and the xxxValue() call.
       gen.unbox(AsmUtil::asmType(destination))
       // It reads a Byte or Short through Number.intValue(), so a wider box needs narrowing.
-      if destination === TypedAST.BasicType::BYTE() {
+      if destination === TypedAST.BasicType::BYTE {
         gen.visitInsn(Opcodes::I2B)
-      } else if destination === TypedAST.BasicType::SHORT() {
+      } else if destination === TypedAST.BasicType::SHORT {
         gen.visitInsn(Opcodes::I2S)
       }
     } else {

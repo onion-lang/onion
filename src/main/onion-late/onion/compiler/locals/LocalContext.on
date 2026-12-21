@@ -5,8 +5,8 @@ import {
   onion.compiler.Location
   onion.compiler.TypedAST
   onion.compiler.LocalContext as Context
-  onion.compiler.LocalFrame as Frame
-  onion.compiler.ClosureLocalBinding as Capture
+  onion.compiler.LocalFrame
+  onion.compiler.ClosureLocalBinding
   onion.compiler.VariableDecl as Declaration
   onion.compiler.toolbox.SymbolGenerator
   onion.compiler.typing.ScalaInterop
@@ -29,9 +29,6 @@ final class LocalsFactory conforms onion.compiler.LocalsFactory {
 public:
   def this {}
   def context(): Context = new LocalContext()
-  def frame(): Frame = new LocalFrame(null)
-  def binding(distance: Int, index: Int, tp: TypedAST.Type, mutable: Boolean, boxed: Boolean): Capture =
-    new ClosureLocalBinding(distance, index, tp, mutable, boxed)
 }
 
 final class HiddenSlot(val owner: LocalFrame, val index: Int)
@@ -104,7 +101,7 @@ public:
   // Until the body has been scanned, every var could be reassigned.
   def isReassigned(name: String): Boolean = reassigned == null || reassigned!!.contains(name)
 
-  def returnType(): TypedAST.Type = if inMethod { method().returnType() } else { TypedAST.BasicType::VOID() }
+  def returnType(): TypedAST.Type = if inMethod { method().returnType() } else { TypedAST.BasicType::VOID }
 
   def setMethod(value: TypedAST.Method): void {
     currentMethod = value
@@ -140,8 +137,8 @@ public:
     return n
   }
 
-  def getContextFrame(): Frame = frame
-  def setContextFrame(value: Frame): void { frame = value as LocalFrame }
+  def getContextFrame(): LocalFrame = frame
+  def setContextFrame(value: LocalFrame): void { frame = value as LocalFrame }
 
   def openFrame[A](body: scala.Function0[A]): A {
     val saved = frame
@@ -188,7 +185,7 @@ public:
     return owner
   }
 
-  def isHidden(binding: Capture): Boolean {
+  def isHidden(binding: ClosureLocalBinding): Boolean {
     if binding == null || hidden.isEmpty() { return false }
     val owner = frameAt(binding.frameIndex())
     foreach slot in hidden {
@@ -217,17 +214,17 @@ public:
     finally { readingArgumentSlots = saved }
   }
 
-  def lookup(name: String): Capture {
+  def lookup(name: String): ClosureLocalBinding {
     var b: ClosureLocalBinding? = null
     if readingArgumentSlots { b = frame.lookup(name + "#arg") }
     if b == null { b = frame.lookup(name) }
-    if isHidden(b as Capture) { b = null }
-    return b as Capture
+    if isHidden(b as ClosureLocalBinding) { b = null }
+    return b as ClosureLocalBinding
   }
 
-  def lookupOpt(name: String): scala.Option[Capture] = scala.Option::apply(lookup(name))
-  def lookupOnlyCurrentScope(name: String): Capture = frame.lookupOnlyCurrentScope(name) as Capture
-  def lookupOnlyCurrentScopeOpt(name: String): scala.Option[Capture] = scala.Option::apply(lookupOnlyCurrentScope(name))
+  def lookupOpt(name: String): scala.Option[ClosureLocalBinding] = scala.Option::apply(lookup(name))
+  def lookupOnlyCurrentScope(name: String): ClosureLocalBinding = frame.lookupOnlyCurrentScope(name) as ClosureLocalBinding
+  def lookupOnlyCurrentScopeOpt(name: String): scala.Option[ClosureLocalBinding] = scala.Option::apply(lookupOnlyCurrentScope(name))
 
   def checkShadowing(name: String): scala.Option[Location] {
     // A shadow is known, but frames do not carry source locations.
@@ -242,7 +239,7 @@ public:
     val it = names.iterator()
     while it.hasNext() {
       val name = it.next()
-      if name.contains("#") || isHidden(frame.lookup(name) as Capture) { it.remove() }
+      if name.contains("#") || isHidden(frame.lookup(name) as ClosureLocalBinding) { it.remove() }
     }
     return ScalaInterop::set(names)
   }

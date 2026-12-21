@@ -36,7 +36,7 @@ class MutualRecursionBlockBranchSpec extends AbstractShellSpec {
           |  static @TailRecursive def b(n: Int, acc: Int): Int = if n == 0 { acc } else { a(n - 1, acc + 1) }
           |}
           |""".stripMargin
-      val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.On)
+      val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10).withWarningLevel(WarningLevel.On)
       val result = new OnionCompiler(config)
         .compileDetailed(Seq(new StreamInputSource(() => new StringReader(script), "D.on")))
       assert(!result.hasErrors, s"expected a clean compile, got: ${result.allErrors.map(_.message)}")

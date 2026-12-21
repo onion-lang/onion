@@ -1,13 +1,9 @@
 package onion.compiler
 
-import onion.compiler.locals.LocalScope
 import org.scalatest.funsuite.AnyFunSuite
 
 class LocalScopeSpec extends AnyFunSuite {
-  // The Onion constructor spells Scala's nested TypedAST.Type as TypedAST$Type.
-  private val slot = classOf[locals.LocalBinding].getConstructor(
-    classOf[Int], classOf[TypedAST.Type], classOf[Boolean], classOf[Boolean])
-  private def binding(index: Int) = slot.newInstance(Int.box(index), TypedAST.BasicType.INT, Boolean.box(true), Boolean.box(false))
+  private def binding(index: Int) = new LocalBinding(index, TypedAST.BasicType.INT, true, false)
 
   test("a duplicate first binding keeps the original value before and after growth") {
     val scope = new LocalScope(null)

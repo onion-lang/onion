@@ -8,16 +8,14 @@ import {
   onion.compiler.Modifier
   onion.compiler.TypedAST
   onion.compiler.toolbox.Systems
+  scala.jdk.javaapi.CollectionConverters
 }
 
 /**
  * How an error, a warning and a typed class read on the console, written in Onion.
  *
- * It answers as `DiagnosticRenderer`'s `standIn...` methods do, the Scala code that stays as
- * the stand-in for a compiler built without this class (docs/design/self-hosting-bootstrap.md,
- * "late sources").
  */
-final class OnionDiagnosticText conforms DiagnosticText {
+final class OnionDiagnosticText {
   /**
    * The width of a tab in the column model: the parser's character stream moves a tab to the
    * next multiple of 8, so a quoted line expands tabs the same way for the marker to line up.
@@ -134,8 +132,8 @@ final class OnionDiagnosticText conforms DiagnosticText {
     val shown = new ArrayList[String]()
     for var i: Int = 0; i < params.length; i++ {
       val p = params[i]
-      val bound: Object? = DiagnosticText::boundOf(p)
-      val nullability = DiagnosticText::nullabilityOf(p)
+      val bound: Object? = if p.upperBound().isDefined() { p.upperBound().get() } else { null }
+      val nullability = p.nullability().toString()
       if nullability == "NonNull" {
         shown.add(p.name() + " extends " + (if bound == null { "java.lang.Object" } else { typeName(bound as Object) }))
       } else if bound != null && typeName(bound as Object) != "java.lang.Object" {
@@ -158,12 +156,10 @@ final class OnionDiagnosticText conforms DiagnosticText {
   }
 
 public:
-  def this { }
-
-  def formatError(error: CompileError): String {
+  static def formatError(error: CompileError): String {
     val location: Location? = error.location()
     val sourceFile: String? = error.sourceFile()
-    val prefix = codePrefix(DiagnosticText::codeOf(error))
+    val prefix = codePrefix(if error.code().isDefined() { error.code().get() } else { null })
     if sourceFile == null || (sourceFile as String).isEmpty() { return prefix + error.message() }
     val file = sourceFile as String
     val lineNumber = if location == null { 0 } else { (location as Location).line() }
@@ -188,13 +184,13 @@ public:
     return out.toString()
   }
 
-  def formatWarning(warning: CompileWarning): String {
+  static def formatWarning(warning: CompileWarning): String {
     val location: Location? = warning.location()
     val where = if location == null { "?" } else { "" + (location as Location).line() + ":" + (location as Location).column() }
-    return codePrefix(DiagnosticText::codeOf(warning)) + warning.sourceFile() + ":" + where + ": warning: " + warning.message()
+    return codePrefix(if warning.code().isDefined() { warning.code().get() } else { null }) + warning.sourceFile() + ":" + where + ": warning: " + warning.message()
   }
 
-  def formatClass(cls: TypedAST.ClassDefinition): String {
+  static def formatClass(cls: TypedAST.ClassDefinition): String {
     val separator = System::lineSeparator()
     val kind =
       if cls.isInterface() { "interface" }
@@ -204,8 +200,9 @@ public:
     out.append(classModifiers(cls.modifier())).append(kind).append(" ").append(cls.name()).append(typeParams(cls.typeParameters()))
     val superClass: Object? = cls.superClass()
     if superClass != null && typeName(superClass as Object) != "java.lang.Object" { out.append(" extends ").append(typeName(superClass as Object)) }
-    val interfaces = DiagnosticText::interfaceList(cls)
-    if !interfaces.isEmpty() {
+    val declaredInterfaces: Object? = cls.interfaces()
+    if declaredInterfaces != null && !cls.interfaces().isEmpty() {
+      val interfaces = CollectionConverters::asJava(cls.interfaces())
       val names = new ArrayList[String]()
       foreach i in interfaces { names.add(typeName(i)) }
       out.append(" implements ").append(joined(names, ", "))
@@ -226,7 +223,7 @@ public:
     }
 
     val methods = new ArrayList[TypedAST.Method]()
-    methods.addAll(DiagnosticText::methodList(cls))
+    methods.addAll(CollectionConverters::asJava(cls.methods().toSeq()))
     methods.sort { a, b -> a.name().compareTo(b.name()) }
     if !methods.isEmpty() {
       out.append("  methods:").append(separator)

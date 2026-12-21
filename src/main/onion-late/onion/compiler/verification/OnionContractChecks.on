@@ -20,7 +20,7 @@ import {
   onion.compiler.exceptions.CompilationException
   onion.compiler.pipeline.CompilerPhase
   onion.compiler.pipeline.PhaseContext
-  onion.compiler.toolbox.Message
+  onion.compiler.toolbox.MessageBundle
   onion.compiler.typing.HistoryWritePass
   scala.collection.immutable.Seq as ScalaSeq
   scala.jdk.javaapi.CollectionConverters
@@ -68,7 +68,7 @@ public:
 
   static def category(name: String): WarningCategory = WarningCategory::valueOf(name)
 
-  static def text(key: String, args: Object[]): String = Message::apply(key, args)
+  static def text(key: String, args: Object[]): String = MessageBundle::apply(key, args)
 
   static def args1(a: Object): Object[] {
     val out = new Object[1]
@@ -174,7 +174,7 @@ public:
 }
 
 /**
- * What the build may run, and how long it waits (#2601, `docs/design/contracts.md` §6).
+ * What the build may run, and how long it waits (#2601, `docs/design/contracts.md` `6).
  *
  * The build runs user code for a closed or sampled predicate, for an `E0112` replay and for a
  * `Shape` round-trip. It may only when the code's inferred effects are at most `mutate`:
@@ -558,11 +558,11 @@ final class HistoryReplays {
       // A write the checks cannot follow names its line and why (#2599).
       val reason =
         if kind == "lambda" { ContractRuns::text("warning.historyNotChecked.reason.lambda", ContractRuns::args1(JInteger::toString(u.line()))) }
-        else if kind == "invariant" { Message::apply("warning.historyNotChecked.reason.invariant") }
+        else if kind == "invariant" { MessageBundle::apply("warning.historyNotChecked.reason.invariant") }
         else if kind == "inherited" { ContractRuns::text("warning.historyNotChecked.reason.inherited", ContractRuns::args2(detail, via)) }
         else if kind == "super" { ContractRuns::text("warning.historyNotChecked.reason.super", ContractRuns::args2(via, detail)) }
         else if fieldType != null { ContractRuns::text("warning.historyNotChecked.reason.type", ContractRuns::args2(u.field(), fieldType)) }
-        else { Message::apply("warning.historyNotChecked.reason.body") }
+        else { MessageBundle::apply("warning.historyNotChecked.reason.body") }
       message = ContractRuns::text("warning.historyNotChecked", ContractRuns::args4(method, u.field(), history as String, reason))
     } else {
       message = ContractRuns::text("warning.historyNotChecked.form", ContractRuns::args3(method, u.field(), JInteger::toString(u.line())))
@@ -672,7 +672,7 @@ final class ShapeRoundTrips {
     val ctor = build.constructorEffects(cc.className())
     if ctor.size() > 0 {
       return ContractRuns::text("warning.shapeNotRun.effects", ContractRuns::args3(simple, ContractRuns::render(ctor),
-        Message::apply("warning.shapeNotRun.where.constructor")))
+        MessageBundle::apply("warning.shapeNotRun.where.constructor")))
     }
     // The value type first: a `parse` that builds a value inherits its constructor's effect, and the
     // place to fix that is the value type, not the shape.

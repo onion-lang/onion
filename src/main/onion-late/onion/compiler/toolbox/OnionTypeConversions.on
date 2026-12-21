@@ -26,15 +26,15 @@ final class OnionTypeConversions {
   /** A primitive class (`int`, `void`, ...) as its basic type. */
   static def primitive(name: String): TypedAST.Type {
     select name {
-      case "byte": return TypedAST.BasicType::BYTE()
-      case "short": return TypedAST.BasicType::SHORT()
-      case "char": return TypedAST.BasicType::CHAR()
-      case "int": return TypedAST.BasicType::INT()
-      case "long": return TypedAST.BasicType::LONG()
-      case "float": return TypedAST.BasicType::FLOAT()
-      case "double": return TypedAST.BasicType::DOUBLE()
-      case "boolean": return TypedAST.BasicType::BOOLEAN()
-      case "void": return TypedAST.BasicType::VOID()
+      case "byte": return TypedAST.BasicType::BYTE
+      case "short": return TypedAST.BasicType::SHORT
+      case "char": return TypedAST.BasicType::CHAR
+      case "int": return TypedAST.BasicType::INT
+      case "long": return TypedAST.BasicType::LONG
+      case "float": return TypedAST.BasicType::FLOAT
+      case "double": return TypedAST.BasicType::DOUBLE
+      case "boolean": return TypedAST.BasicType::BOOLEAN
+      case "void": return TypedAST.BasicType::VOID
       else: return absent()
     }
   }
@@ -57,15 +57,15 @@ public:
 
   static def fromAsm(table: ClassTable, asmType: AsmType): TypedAST.Type {
     val sort = asmType.getSort()
-    if sort == AsmType::VOID { return TypedAST.BasicType::VOID() }
-    if sort == AsmType::BOOLEAN { return TypedAST.BasicType::BOOLEAN() }
-    if sort == AsmType::BYTE { return TypedAST.BasicType::BYTE() }
-    if sort == AsmType::SHORT { return TypedAST.BasicType::SHORT() }
-    if sort == AsmType::CHAR { return TypedAST.BasicType::CHAR() }
-    if sort == AsmType::INT { return TypedAST.BasicType::INT() }
-    if sort == AsmType::LONG { return TypedAST.BasicType::LONG() }
-    if sort == AsmType::FLOAT { return TypedAST.BasicType::FLOAT() }
-    if sort == AsmType::DOUBLE { return TypedAST.BasicType::DOUBLE() }
+    if sort == AsmType::VOID { return TypedAST.BasicType::VOID }
+    if sort == AsmType::BOOLEAN { return TypedAST.BasicType::BOOLEAN }
+    if sort == AsmType::BYTE { return TypedAST.BasicType::BYTE }
+    if sort == AsmType::SHORT { return TypedAST.BasicType::SHORT }
+    if sort == AsmType::CHAR { return TypedAST.BasicType::CHAR }
+    if sort == AsmType::INT { return TypedAST.BasicType::INT }
+    if sort == AsmType::LONG { return TypedAST.BasicType::LONG }
+    if sort == AsmType::FLOAT { return TypedAST.BasicType::FLOAT }
+    if sort == AsmType::DOUBLE { return TypedAST.BasicType::DOUBLE }
     if sort == AsmType::OBJECT {
       val symbol: Object? = table.loadOrNull(asmType.getClassName())
       return if symbol == null { absent() } else { symbol as TypedAST.Type }

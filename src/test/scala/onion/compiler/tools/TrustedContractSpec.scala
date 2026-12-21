@@ -7,7 +7,9 @@ import org.scalatest.funspec.AnyFunSpec
 /** `@Trusted` (RFC #2557): a contract relied on without being verified is listed, never silent. */
 class TrustedContractSpec extends AnyFunSpec {
   private def w27(src: String): Seq[String] = {
-    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.On, contracts = ContractMode.Check)
+    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10)
+      .withWarningLevel(WarningLevel.On)
+      .withContracts(ContractMode.Check)
     val r = new OnionCompiler(config).compileDetailed(Seq(new StreamInputSource(() => new StringReader(src), "T.on")))
     assert(!r.hasErrors, r.diagnostics.toString)
     r.diagnostics.warnings.filter(_.category.code == "W0027").map(_.message)

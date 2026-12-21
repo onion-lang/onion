@@ -7,7 +7,9 @@ import org.scalatest.funspec.AnyFunSpec
 /** Framing rule 1 (RFC #2557, design 3.2): a clause names only value-typed fields. */
 class ContractFramingSpec extends AnyFunSpec {
   private def codes(src: String): Seq[String] = {
-    val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10, runContracts = false, contracts = ContractMode.Check)
+    val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10)
+      .withRunContracts(false)
+      .withContracts(ContractMode.Check)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "C.on"))) match {
       case CompilationOutcome.Failure(errs) => errs.flatMap(_.errorCode)
       case _                                => Nil
@@ -16,7 +18,9 @@ class ContractFramingSpec extends AnyFunSpec {
 
   /** Where each E0110 points, as `line:column` (#2605, item 1: it used to have no location). */
   private def e0110At(src: String): Seq[String] = {
-    val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10, runContracts = false, contracts = ContractMode.Check)
+    val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10)
+      .withRunContracts(false)
+      .withContracts(ContractMode.Check)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "C.on"))) match {
       case CompilationOutcome.Failure(errs) =>
         errs.filter(_.errorCode.contains("E0110")).map(e => Option(e.location).fold("none")(l => s"${l.line}:${l.column}"))

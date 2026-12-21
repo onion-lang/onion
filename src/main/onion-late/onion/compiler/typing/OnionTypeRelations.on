@@ -72,8 +72,8 @@ final class OnionTypeRelations conforms TypeRelationChecks {
     val r: Object = if isNullable(right) { inner(right) } else { right }
     if isTypeVariable(l) || isTypeVariable(r) { return false }
     if !isClassType(l) || !isClassType(r) { return false }
-    val le = (if isApplied(l) { applied(l).raw() } else { l }) as TypedAST.ClassType
-    val re = (if isApplied(r) { applied(r).raw() } else { r }) as TypedAST.ClassType
+    val le = if isApplied(l) { applied(l).raw() } else { l as TypedAST.ClassType }
+    val re = if isApplied(r) { applied(r).raw() } else { r as TypedAST.ClassType }
     // A non-final class and an interface can meet in a subclass (JLS 5.5.1).
     val mayMeet = (le.isInterface() && !Modifier::isFinal(re.modifier())) || (re.isInterface() && !Modifier::isFinal(le.modifier()))
     return !TypingGlue::isSuperType(asType(le), asType(re)) && !TypingGlue::isSuperType(asType(re), asType(le)) && !mayMeet
@@ -226,7 +226,7 @@ public:
     if TypingGlue::isAssignable(expected, actual) { return true }
     if !expected.isBasicType() && actual.isBasicType() {
       // Boxing. An applied target is matched against the box's own view, not by erasure.
-      if actual === TypedAST.BasicType::VOID() { return false }
+      if actual === TypedAST.BasicType::VOID { return false }
       val boxed = TypingGlue::boxedType(table, actual as Object as TypedAST.BasicType)
       if isApplied(expected) { return boxSupertypeAccepts(table, applied(expected), boxed) }
       if isNullable(expected) && isApplied(inner(expected)) { return boxSupertypeAccepts(table, applied(inner(expected)), boxed) }
@@ -234,7 +234,7 @@ public:
     }
     if expected.isBasicType() && !actual.isBasicType() {
       // Unboxing.
-      if expected === TypedAST.BasicType::VOID() { return false }
+      if expected === TypedAST.BasicType::VOID { return false }
       return TypingGlue::isAssignable(asType(TypingGlue::boxedType(table, expected as Object as TypedAST.BasicType)), actual)
     }
     if isNullable(expected) && isNullable(actual) {

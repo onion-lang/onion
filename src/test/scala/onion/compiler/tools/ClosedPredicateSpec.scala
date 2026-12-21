@@ -7,7 +7,7 @@ import org.scalatest.funspec.AnyFunSpec
 /** A closed predicate runs when the build runs (RFC #2557, design 7.2): the replacement for `example`. */
 class ClosedPredicateSpec extends AnyFunSpec {
   private def codes(src: String, mode: ContractMode = ContractMode.Check): Seq[String] = {
-    val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10, contracts = mode)
+    val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10).withContracts(mode)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "C.on"))) match {
       case CompilationOutcome.Failure(errs) => errs.flatMap(_.errorCode)
       case _                                => Nil
@@ -23,7 +23,7 @@ class ClosedPredicateSpec extends AnyFunSpec {
   }
 
   it("words a predicate that throws without \"is threw\" (#2605)") {
-    val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10, contracts = ContractMode.Check)
+    val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10).withContracts(ContractMode.Check)
     val src = "def boom(): Boolean\n  ensures result\n  = \"a\".charAt(5) == 'a'\n"
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "C.on"))) match {
       case CompilationOutcome.Failure(errs) =>
@@ -48,7 +48,7 @@ class ClosedPredicateSpec extends AnyFunSpec {
   }
 
   it("runs a top-level predicate, not a same-named static method of another class (#2604)") {
-    val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10, contracts = ContractMode.Check)
+    val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10).withContracts(ContractMode.Check)
     val src = "class Other {\npublic:\n  static def check(): Boolean = false\n}\ndef check(): Boolean\n  ensures result\n  = true\n"
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "C.on"))) match {
       case CompilationOutcome.Failure(errs) => fail(errs.map(_.message).mkString("\n"))
@@ -57,7 +57,7 @@ class ClosedPredicateSpec extends AnyFunSpec {
   }
 
   it("runs a top-level predicate from its own file when another file declares a same-named method first (#2604)") {
-    val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10, contracts = ContractMode.Check)
+    val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10).withContracts(ContractMode.Check)
     val other = "class Other {\npublic:\n  static def check(): Boolean = false\n}\n"
     val pred = "def check(): Boolean\n  ensures result\n  = true\n"
     val outcome = new OnionCompiler(config).compile(Seq(
@@ -70,7 +70,7 @@ class ClosedPredicateSpec extends AnyFunSpec {
   }
 
   it("keeps the real reason for a false top-level predicate in a file with an unrelated top-level val (#2604)") {
-    val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10, contracts = ContractMode.Check)
+    val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10).withContracts(ContractMode.Check)
     val src = "val unused = 1\ndef sums(): Boolean\n  ensures result\n  = 1 + 1 == 3\nprintln(\"ran\")\n"
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "C.on"))) match {
       case CompilationOutcome.Failure(errs) =>

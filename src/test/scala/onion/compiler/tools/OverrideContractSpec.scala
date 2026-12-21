@@ -7,7 +7,9 @@ import org.scalatest.funspec.AnyFunSpec
 /** An override's body against the effective contract (RFC #2557, design 4; Liskov and Wing, 1994). */
 class OverrideContractSpec extends AnyFunSpec {
   private def w25(src: String): Seq[String] = {
-    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.On, contracts = ContractMode.Check)
+    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10)
+      .withWarningLevel(WarningLevel.On)
+      .withContracts(ContractMode.Check)
     val r = new OnionCompiler(config).compileDetailed(Seq(new StreamInputSource(() => new StringReader(src), "O.on")))
     r.diagnostics.warnings.filter(_.category.code == "W0025").map(_.message)
   }

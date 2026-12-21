@@ -20,7 +20,7 @@ import java.io.StringReader
 class WarningEmissionSpec extends AnyFunSpec {
 
   private def compileWarnings(source: String) = {
-    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.On)
+    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10).withWarningLevel(WarningLevel.On)
     new OnionCompiler(config)
       .compileDetailed(Seq(new StreamInputSource(() => new StringReader(source), "W.on")))
   }

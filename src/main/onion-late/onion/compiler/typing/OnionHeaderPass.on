@@ -429,7 +429,7 @@ public:
     typing.warningReporter_().setSourceFile(unit().sourceFile())
     val none: String? = null
     typing.warningReporter_().report(onion.compiler.WarningCategory::valueOf("UnknownImportPackage"), location,
-      onion.compiler.toolbox.Message::apply("warning.W0031", pkg as Object), none as String)
+      onion.compiler.toolbox.MessageBundle::apply("warning.W0031", pkg as Object), none as String)
   }
 
   def newClass(location: onion.compiler.Location, modifiers: Int, name: String, superClass: TypedAST.ClassType?,
@@ -440,10 +440,10 @@ public:
     return TypedAST.ClassDefinition::newInterface(location, modifiers, name, none as TypedAST.ClassType[])
   }
   def setExtensionReceiver(node: TypedAST.ClassDefinition, written: String): void {
-    node.`extensionReceiverName_$eq`(new scala.Some[String](written))
+    node.setExtensionReceiverName(new scala.Some[String](written))
   }
   def writtenForm(desc: AST.TypeDescriptor): String = TypeCheckingHelpers::writtenForm(desc)
-  def markTopLevelContainer(node: TypedAST.ClassDefinition): void { node.`isTopLevelContainer_$eq`(true) }
+  def markTopLevelContainer(node: TypedAST.ClassDefinition): void { node.setTopLevelContainer(true) }
 
   /** Adds a declared type to the class table, binds it to its declaration and gives it its name resolver. */
   def register(declaration: AST.Node, node: TypedAST.ClassDefinition, imports: Imports[ImportItem]): void {
@@ -495,7 +495,7 @@ public:
   def report(e: onion.compiler.SemanticError, location: onion.compiler.Location, items: Object[]): void {
     typing.report(e, location, ScalaInterop::varargs(items))
   }
-  def message(key: String, a: String, b: String): String = onion.compiler.toolbox.Message::apply(key, a as Object, b as Object)
+  def message(key: String, a: String, b: String): String = onion.compiler.toolbox.MessageBundle::apply(key, a as Object, b as Object)
 
   def CLASS_NOT_FOUND(): onion.compiler.SemanticError = error("CLASS_NOT_FOUND")
   def DUPLICATE_CLASS(): onion.compiler.SemanticError = error("DUPLICATE_CLASS")

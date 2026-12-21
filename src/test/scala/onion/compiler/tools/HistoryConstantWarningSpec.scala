@@ -7,7 +7,9 @@ import org.scalatest.funspec.AnyFunSpec
 /** A `history` that reads no field and calls no method cannot be broken by a write (#2901). */
 class HistoryConstantWarningSpec extends AnyFunSpec {
   private def w24(src: String): Seq[String] = {
-    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.On, contracts = ContractMode.Check)
+    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10)
+      .withWarningLevel(WarningLevel.On)
+      .withContracts(ContractMode.Check)
     val r = new OnionCompiler(config).compileDetailed(Seq(new StreamInputSource(() => new StringReader(src), "H.on")))
     assert(!r.hasErrors, r.diagnostics.toString)
     r.diagnostics.warnings.filter(_.category.code == "W0024").map(_.message)

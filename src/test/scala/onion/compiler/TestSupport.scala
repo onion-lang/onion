@@ -288,13 +288,7 @@ object TestSupport extends Assertions {
   // Rewriting Helpers
   // ============================================
 
-  private def rewritingConfig: CompilerConfig = CompilerConfig(
-    classPath = Nil,
-    superClass = "java.lang.Object",
-    encoding = "UTF-8",
-    outputDirectory = ".",
-    maxErrorReports = 10
-  )
+  private def rewritingConfig: CompilerConfig = CompilerConfig(Nil, "java.lang.Object", "UTF-8", ".", 10)
 
   /** The rewriting phase (written in Onion), with default config */
   def createRewriting: onion.compiler.rewrite.UnitRewriter =

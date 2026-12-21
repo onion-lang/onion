@@ -23,6 +23,9 @@ final class SampleValues {
   static val MAX_DEPTH: Int = 3
 
 public:
+  static val DEFAULT_SAMPLES: Int = 40
+  static val DEFAULT_SEED: Long = 42L
+
   /**
    * Up to `samples` values for the JVM type `t`, or null when the type is unsupported.
    * Report `seed` with any counterexample so the run reproduces.

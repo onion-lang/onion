@@ -54,5 +54,5 @@ class MethodArgumentCountSpec extends AnyFunSuite:
     methods.foreach { method =>
       val args = method.arguments
       args(0) = BasicType.BOOLEAN
-      assert(method.arguments(0) eq BasicType.INT)
+      assert(method.arguments()(0) eq BasicType.INT)
     }

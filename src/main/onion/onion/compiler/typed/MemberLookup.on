@@ -9,7 +9,7 @@ import {
 
 /** Order declarations by signature, leaving inherited duplicates out of the result.
  *  Type names distinguish signatures; the return type is never part of the key. */
-final class MethodComparator conforms Comparator[TypedAST.Method] {
+class MethodComparator conforms Comparator[TypedAST.Method] {
 public:
   def this {}
   def compare(a: TypedAST.Method, b: TypedAST.Method): Int {
@@ -51,7 +51,7 @@ public:
 
 /** Member lookup for the typed tree. Prefer fixed arity over varargs and
  *  keep all candidates if specificity cannot decide between the best two. */
-final class MemberLookup conforms onion.compiler.MemberLookup {
+final class MemberLookup {
   val order: MethodComparator = new MethodComparator()
 
   static def matches(formal: TypedAST.Type[], actual: TypedAST.Term[]): Boolean {
@@ -118,7 +118,7 @@ public:
   }
 
   def findConstructor(target: TypedAST.ClassType, params: TypedAST.Term[],
-                      prefer: scala.Function1[TypedAST.ConstructorRef, Object]): TypedAST.ConstructorRef[] {
+                      prefer: scala.Function1[TypedAST.ConstructorRef, Object]?): TypedAST.ConstructorRef[] {
     if target == null { return new TypedAST.ConstructorRef[0] }
     var candidates = new ArrayList[TypedAST.ConstructorRef]()
     foreach ctor in target.constructors() {

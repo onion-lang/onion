@@ -119,7 +119,7 @@ object Typing {
     } {
       // A nullable first parameter (`text: String?`, as an Onion-written container declares
       // one that takes null) is still an extension of `String`.
-      val firstParameter = method.arguments(0) match {
+      val firstParameter = method.arguments()(0) match {
         case nullable: TypedAST.NullableType => nullable.innerType
         case other => other
       }
@@ -135,7 +135,7 @@ object Typing {
           method.arguments.map(a => onion.compiler.generics.Erasure.asmType(a).getDescriptor).mkString
         if (registered.add(signature))
           out.getOrElseUpdate(receiverName, scala.collection.mutable.ListBuffer()) += new ExtensionMethodDefinition(
-            null, method.modifier, method.arguments(0), container, method.name,
+            null, method.modifier, method.arguments()(0), container, method.name,
             method.arguments.drop(1), method.returnType, null, method.typeParameters)
       }
     }
@@ -247,7 +247,7 @@ class Typing(config: CompilerConfig) {
         definition.ensuresGuards.remove((methodName, location)).foreach { guards =>
           definition.methods.collect { case m: MethodDefinition if m.name == methodName && m.location == location => m }.foreach { m =>
             val kept = m.block.statements.filterNot(st => guards.exists(_ eq st))
-            if (kept.length != m.block.statements.length) m.setBlock(new StatementBlock(m.block.location, kept*))
+            if (kept.length != m.block.statements.length) m.setBlock(new StatementBlock(m.block.location, kept))
           }
         }
       }

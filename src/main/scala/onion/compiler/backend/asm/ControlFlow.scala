@@ -30,18 +30,14 @@ trait ControlFlow {
 }
 
 object ControlFlow {
-  private val implementation: java.lang.reflect.Constructor[?] =
-    if (System.getProperty("onion.controlflow", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.backend.asm.OnionControlFlow").getConstructor(
-        classOf[GeneratorAdapter], classOf[LoopContext], classOf[LocalVarContext], classOf[TermSink], classOf[StatementSink])
-      catch { case _: ClassNotFoundException => null }
+  private lazy val implementation: java.lang.reflect.Constructor[?] =
+    try Class.forName("onion.compiler.backend.asm.OnionControlFlow").getConstructor(
+      classOf[GeneratorAdapter], classOf[LoopContext], classOf[LocalVarContext], classOf[TermSink], classOf[StatementSink])
+    catch { case e: ClassNotFoundException => throw BackendLoader.missing(e) }
 
   /**
-   * An emitter written in Onion for the method `gen` writes; null in the build step that
-   * compiles it, with `-Donion.controlflow=scala` and inside `StandIns.run`.
+   * An emitter written in Onion for the method `gen` writes.
    */
   def create(gen: GeneratorAdapter, loops: LoopContext, localVars: LocalVarContext, terms: TermSink, statements: StatementSink): ControlFlow =
-    if (implementation == null || onion.compiler.StandIns.forced) null
-    else implementation.newInstance(gen, loops, localVars, terms, statements).asInstanceOf[ControlFlow]
+    implementation.newInstance(gen, loops, localVars, terms, statements).asInstanceOf[ControlFlow]
 }

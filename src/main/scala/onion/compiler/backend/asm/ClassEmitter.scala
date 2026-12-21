@@ -31,13 +31,11 @@ trait ClassEmitter {
 }
 
 object ClassEmitter {
-  private val implementation: java.lang.reflect.Constructor[?] =
-    if (System.getProperty("onion.classes", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.backend.asm.OnionClasses").getConstructor(classOf[ClassHost])
-      catch { case _: ClassNotFoundException => null }
+  private lazy val implementation: java.lang.reflect.Constructor[?] =
+    try Class.forName("onion.compiler.backend.asm.OnionClasses").getConstructor(classOf[ClassHost])
+    catch { case e: ClassNotFoundException => throw BackendLoader.missing(e) }
 
-  /** An emitter written in Onion; null in the build step that compiles it and with `-Donion.classes=scala`. */
+  /** An emitter written in Onion. */
   def create(host: ClassHost): ClassEmitter =
-    if (implementation == null) null else implementation.newInstance(host).asInstanceOf[ClassEmitter]
+    implementation.newInstance(host).asInstanceOf[ClassEmitter]
 }

@@ -660,13 +660,13 @@ public:
     val it = args.iterator()
     while it.hasNext() {
       val arg = it.next() as AST.Argument
-      out[i] = new TypedAST.MethodArgument(arg.name(), method.arguments()[i], scala.Option::empty())
+      out[i] = new TypedAST.MethodArgument(arg.name(), method.arguments()[i], java.util.Optional::empty())
       i++
     }
     method.setArgumentsWithDefaults(out)
   }
   def hasTypedDefaults(method: TypedAST.MethodDefinition): Boolean {
-    foreach a in method.argumentsWithDefaults() { if a.defaultValue().isDefined() { return true } }
+    foreach a in method.argumentsWithDefaults() { if a.defaultValue().isPresent() { return true } }
     return false
   }
   def holdBack(method: TypedAST.MethodDefinition, roots: scala.collection.immutable.Seq[String], via: scala.collection.immutable.Seq[String], omittableFrom: Int): void {

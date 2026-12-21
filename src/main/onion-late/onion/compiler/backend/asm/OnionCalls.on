@@ -330,7 +330,7 @@ public:
     sink.visit(node.target())
     gen.dup()
     gen.visitJumpInsn(Opcodes::IFNULL, isNull)
-    if node.receiverBasicType().isDefined() { gen.unbox(AsmUtil::asmType(asType(node.receiverBasicType().get()))) }
+    if node.receiverBasicType().isPresent() { gen.unbox(AsmUtil::asmType(asType(node.receiverBasicType().get()))) }
     val rest = new AsmType[argTypes.length - 1]
     for var i: Int = 0; i < rest.length; i++ { rest[i] = argTypes[i + 1] }
     if hasDefaults(node.parameters()) {

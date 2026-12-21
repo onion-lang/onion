@@ -125,7 +125,7 @@ public:
   def typeParameters(params: SSeq[TypeParam]): TypedAST.TypeParameter[] {
     val result = new ArrayList[TypedAST.TypeParameter]()
     foreach param in CollectionConverters::asJava(params) {
-      result.add(new TypedAST.TypeParameter(param.name(), scala.Option::apply(CallParts::asType(param.upperBound())),
+      result.add(new TypedAST.TypeParameter(param.name(), java.util.Optional::ofNullable(CallParts::asType(param.upperBound())),
         param.variableType().nullability(), scala.jdk.javaapi.CollectionConverters::asJava(param.constraints())))
     }
     return result.toArray(new TypedAST.TypeParameter[0])
@@ -140,7 +140,7 @@ public:
     if nodes.isEmpty() { return }
     val params = new ArrayList[TypedAST.TypeParameter]()
     foreach node in nodes {
-      params.add(new TypedAST.TypeParameter(node.name(), scala.Option::apply(CallParts::asType(rootClass())),
+      params.add(new TypedAST.TypeParameter(node.name(), java.util.Optional::ofNullable(CallParts::asType(rootClass())),
         TypedAST.Nullability::Platform, new ArrayList[TypedAST.ClassType]()))
     }
     definition.setTypeParameters(params.toArray(new TypedAST.TypeParameter[0]))
@@ -234,7 +234,7 @@ public:
   def nameArguments(ctor: TypedAST.ConstructorDefinition, args: List[AST.Argument], types: TypedAST.Type[]): void {
     val params = new TypedAST.MethodArgument[Math::min(args.size(), types.length)]
     for var i: Int = 0; i < params.length; i++ {
-      params[i] = new TypedAST.MethodArgument(args.get(i).name(), types[i], scala.Option::empty())
+      params[i] = new TypedAST.MethodArgument(args.get(i).name(), types[i], java.util.Optional::empty())
     }
     ctor.setArgumentsWithDefaults(params)
   }
@@ -245,12 +245,9 @@ public:
   def block(statements: TypedAST.ActionStatement[]): TypedAST.StatementBlock =
     new TypedAST.StatementBlock(null, statements)
   def setRecordComponents(definition: TypedAST.ClassDefinition, names: String[], types: TypedAST.Type[]): void {
-    val parts = new ArrayList[scala.Tuple2[String, TypedAST.Type]]()
-    for var i: Int = 0; i < names.length && i < types.length; i++ {
-      parts.add(new scala.Tuple2[String, TypedAST.Type](names[i], types[i]))
-    }
-    val array = java.lang.reflect.Array::newInstance(Class::forName("scala.Tuple2"), parts.size()) as scala.Tuple2[String, TypedAST.Type][]
-    definition.setRecordComponents(parts.toArray(array))
+    val parts = new TypedAST.RecordComponent[Math::min(names.length, types.length)]
+    for var i: Int = 0; i < parts.length; i++ { parts[i] = new TypedAST.RecordComponent(names[i], types[i]) }
+    definition.setRecordComponents(parts)
   }
   def setClashedGeneratedMethodNames(definition: TypedAST.ClassDefinition, names: java.util.Collection[String]): void =
     definition.setClashedGeneratedMethodNames(new HashSet[String](names))

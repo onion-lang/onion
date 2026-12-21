@@ -6,6 +6,7 @@ import {
   java.util.Arrays
   java.util.concurrent.ConcurrentHashMap
   java.util.Collections
+  java.util.Optional
 }
 
 /** Typed trees, shared by the type checker, optimizations and bytecode generator.
@@ -115,17 +116,24 @@ public:
     def selfDelegation(): Boolean = delegates
   }
 
-  class Try(origin: Location?, var handles: scala.Tuple2[ClosureLocalBinding, Term][], var body: ActionStatement,
+  record Resource(binding: ClosureLocalBinding, value: Term)
+  static def resources(bindings: ClosureLocalBinding[], values: Term[]): Resource[] {
+    val out = new Resource[Math::min(bindings.length, values.length)]
+    for var i: Int = 0; i < out.length; i++ { out[i] = new Resource(bindings[i], values[i]) }
+    return out
+  }
+
+  class Try(origin: Location?, var handles: Resource[], var body: ActionStatement,
             var catches: ClosureLocalBinding[], var handlers: ActionStatement[], var cleanup: ActionStatement?)
       extends ActionStatement(origin) {
   public:
     def this(body: ActionStatement, catches: ClosureLocalBinding[], handlers: ActionStatement[]):
-      this(null, new scala.Tuple2[ClosureLocalBinding, Term][0], body, catches, handlers, null) {}
+      this(null, new Resource[0], body, catches, handlers, null) {}
     def this(body: ActionStatement, catches: ClosureLocalBinding[], handlers: ActionStatement[], cleanup: ActionStatement):
-      this(null, new scala.Tuple2[ClosureLocalBinding, Term][0], body, catches, handlers, cleanup) {}
-    def this(handles: scala.Tuple2[ClosureLocalBinding, Term][], body: ActionStatement, catches: ClosureLocalBinding[],
+      this(null, new Resource[0], body, catches, handlers, cleanup) {}
+    def this(handles: Resource[], body: ActionStatement, catches: ClosureLocalBinding[],
              handlers: ActionStatement[], cleanup: ActionStatement): this(null, handles, body, catches, handlers, cleanup) {}
-    def resources(): scala.Tuple2[ClosureLocalBinding, Term][] = handles
+    def resources(): Resource[] = handles
     def tryStatement(): ActionStatement = body
     def catchTypes(): ClosureLocalBinding[] = catches
     def catchStatements(): ActionStatement[] = handlers
@@ -238,14 +246,14 @@ public:
   }
 
   class SafeStaticExtensionCall(origin: Location?, val _target: Term, val _containerClass: ObjectType,
-      val _method: Method, val _receiverBasicType: scala.Option[BasicType], val _parameters: Term[]) extends Term(origin) {
+      val _method: Method, val _receiverBasicType: Optional[BasicType], val _parameters: Term[]) extends Term(origin) {
   public:
-    def this(target: Term, containerClass: ObjectType, method: Method, receiverBasicType: scala.Option[BasicType],
+    def this(target: Term, containerClass: ObjectType, method: Method, receiverBasicType: Optional[BasicType],
         parameters: Term[]): this(null, target, containerClass, method, receiverBasicType, parameters) {}
     def target(): Term = _target
     def containerClass(): ObjectType = _containerClass
     def method(): Method = _method
-    def receiverBasicType(): scala.Option[BasicType] = _receiverBasicType
+    def receiverBasicType(): Optional[BasicType] = _receiverBasicType
     def parameters(): Term[] = _parameters
     def `type`(): Type = NullableType::of(_method.returnType())
   }
@@ -618,6 +626,10 @@ public:
     def setConstantValue(x: Object): void { _constantValue = x }
   }
 
+  record RecordComponent(name: String, valueType: Type)
+  record HistoryGuardKey(method: String, clause: String)
+  record EnsuresGuardKey(method: String, location: Location)
+
   /** A source class, filled in as outline, header and body typing complete.
    *  Field order and method traversal order are part of deterministic emission. */
   class ClassDefinition(val _location: Location?, val _isInterface: Boolean, val _modifier: Int, val _name: String?,
@@ -627,11 +639,11 @@ public:
     val declaredFields: OrderedTable[FieldRef] = new OrderedTable[FieldRef]()
     val ctors: ArrayList[ConstructorRef] = new ArrayList[ConstructorRef]()
     val children: ArrayList[ClassType] = new ArrayList[ClassType]()
-    val history: HashMap[scala.Tuple2[String, String], IfStatement] = new HashMap[scala.Tuple2[String, String], IfStatement]()
-    val ensures: HashMap[scala.Tuple2[String, Location], List[IfStatement]] =
-      new HashMap[scala.Tuple2[String, Location], List[IfStatement]]()
+    val history: HashMap[HistoryGuardKey, IfStatement] = new HashMap[HistoryGuardKey, IfStatement]()
+    val ensures: HashMap[EnsuresGuardKey, List[IfStatement]] =
+      new HashMap[EnsuresGuardKey, List[IfStatement]]()
     var cache: HashMap[String, Method[]]? = null
-    var components: scala.Option[scala.Tuple2[String, Type][]] = scala.Option::empty()
+    var components: Optional[RecordComponent[]] = Optional::empty()
     var initializers: ActionStatement[] = new ActionStatement[0]
     var sourceFile: String? = null
     var _primaryParameterNames: Set[String] = TypedAST::emptySet()
@@ -641,7 +653,7 @@ public:
     var _invariantSources: List[AST.Expression] = TypedAST::emptyList()
     var _historySources: List[AST.Expression] = TypedAST::emptyList()
     var _isTopLevelContainer: Boolean = false
-    var _extensionReceiverName: scala.Option[String] = scala.Option::empty()
+    var _extensionReceiverName: Optional[String] = Optional::empty()
     var _ownTypeVariables: TypeVariableType[] = new TypeVariableType[0]
     var _isResolutionComplete: Boolean = false
   public:
@@ -669,8 +681,8 @@ public:
     def setHistorySources(x: List[AST.Expression]): void { _historySources = x }
     def isTopLevelContainer(): Boolean = _isTopLevelContainer
     def setTopLevelContainer(x: Boolean): void { _isTopLevelContainer = x }
-    def extensionReceiverName(): scala.Option[String] = _extensionReceiverName
-    def setExtensionReceiverName(x: scala.Option[String]): void { _extensionReceiverName = x }
+    def extensionReceiverName(): Optional[String] = _extensionReceiverName
+    def setExtensionReceiverName(x: Optional[String]): void { _extensionReceiverName = x }
     def ownTypeVariables(): TypeVariableType[] = _ownTypeVariables
     def setOwnTypeVariables(x: TypeVariableType[]): void { _ownTypeVariables = x }
     def isResolutionComplete(): Boolean = _isResolutionComplete
@@ -696,14 +708,14 @@ public:
       return AppliedClassType::apply(this, args)
     }
 
-    def historyGuards(): HashMap[scala.Tuple2[String, String], IfStatement] = history
-    def ensuresGuards(): HashMap[scala.Tuple2[String, Location], List[IfStatement]] = ensures
+    def historyGuards(): HashMap[HistoryGuardKey, IfStatement] = history
+    def ensuresGuards(): HashMap[EnsuresGuardKey, List[IfStatement]] = ensures
     def setInterfaces(parents: ClassType[]): void { _interfaces = ClassDefinition::parents(parents) }
     def setSourceFile(value: String): void { sourceFile = value }
     def getSourceFile(): String = sourceFile as String
-    def isRecord(): Boolean = components.isDefined()
-    def setRecordComponents(values: scala.Tuple2[String, Type][]): void { components = new scala.Some(values) }
-    def recordComponents(): scala.Option[scala.Tuple2[String, Type][]] = components
+    def isRecord(): Boolean = components.isPresent()
+    def setRecordComponents(values: RecordComponent[]): void { components = Optional::of(values) }
+    def recordComponents(): Optional[RecordComponent[]] = components
     def isSealed(): Boolean = Modifier::isSealed(_modifier)
     def addSealedSubtype(subtype: ClassType): void { children.add(subtype) }
     def sealedSubtypes(): ClassType[] = children.toArray(new ClassType[0])
@@ -773,7 +785,7 @@ public:
     }
     def defaultsPending(): Boolean {
       if _defaultsHeldBackBy == null { return false }
-      foreach arg in argumentsWithDefaults() { if arg.defaultValue().isDefined() { return false } }
+      foreach arg in argumentsWithDefaults() { if arg.defaultValue().isPresent() { return false } }
       return true
     }
     def this(modifier: Int, owner: ClassType, args: Type[], body: StatementBlock, init: Super):
@@ -800,7 +812,7 @@ public:
     var defaults: MethodArgument[]? = null
     var frame: LocalFrame? = null
     var closure: Boolean = false
-    var tco: scala.Option[List[LoopVariable]] = scala.Option::empty()
+    var tco: Optional[List[LoopVariable]] = Optional::empty()
     var _mayContainTry: Boolean = true
     var _preconditions: List[Term] = TypedAST::emptyList()
     var _postconditions: List[Term] = TypedAST::emptyList()
@@ -866,7 +878,7 @@ public:
     }
     def defaultsPending(): Boolean {
       if _defaultsHeldBackBy == null { return false }
-      foreach arg in argumentsWithDefaults() { if arg.defaultValue().isDefined() { return false } }
+      foreach arg in argumentsWithDefaults() { if arg.defaultValue().isPresent() { return false } }
       return true
     }
     def getBlock(): StatementBlock = _block
@@ -874,9 +886,9 @@ public:
     def setFrame(value: LocalFrame): void { frame = value }
     def setClosure(value: Boolean): void { closure = value }
     def hasClosure(): Boolean = closure
-    def setTcoLoopVars(items: List[LoopVariable]): void { tco = new scala.Some(items) }
-    def getTcoLoopVars(): scala.Option[List[LoopVariable]] = tco
-    def hasTcoLoopVars(): Boolean = tco.isDefined()
+    def setTcoLoopVars(items: List[LoopVariable]): void { tco = Optional::of(items) }
+    def getTcoLoopVars(): Optional[List[LoopVariable]] = tco
+    def hasTcoLoopVars(): Boolean = tco.isPresent()
   }
 
   class ExtensionMethodDefinition(val _location: Location?, val _modifier: Int, val _receiverType: Type,
@@ -975,8 +987,8 @@ public:
   }
 
   enum Nullability { NonNull, Nullable, Platform }
-  record TypeParameter(name: String, upperBound: scala.Option[Type], nullability: Nullability, constraints: List[ClassType])
-  record MethodArgument(name: String, argType: Type, defaultValue: scala.Option[Term])
+  record TypeParameter(name: String, upperBound: Optional[Type], nullability: Nullability, constraints: List[ClassType])
+  record MethodArgument(name: String, argType: Type, defaultValue: Optional[Term])
 
   interface ObjectType conforms Type {
     def asmTypeCache(): Object
@@ -998,7 +1010,7 @@ public:
     def isClassType(): Boolean = true
     def constructors(): ConstructorRef[]
     def findConstructor(params: Term[]): ConstructorRef[]
-    def findConstructor(params: Term[], prefer: scala.Function1[ConstructorRef, Object]): ConstructorRef[]
+    def findConstructor(params: Term[], prefer: java.util.function.Predicate[ConstructorRef]): ConstructorRef[]
     def typeParameters(): TypeParameter[] = new TypeParameter[0]
     def javaPermittedSubclassNames(): List[String] = TypedAST::emptyList()
     def memberClassNames(): List[String] = TypedAST::emptyList()
@@ -1019,7 +1031,7 @@ public:
   public:
     def this {}
     def findConstructor(params: Term[]): ConstructorRef[] = TypedAST::lookup().findConstructor(this, params, null)
-    def findConstructor(params: Term[], prefer: scala.Function1[ConstructorRef, Object]): ConstructorRef[] =
+    def findConstructor(params: Term[], prefer: java.util.function.Predicate[ConstructorRef]): ConstructorRef[] =
       TypedAST::lookup().findConstructor(this, params, prefer)
   }
 
@@ -1057,12 +1069,16 @@ public:
     def field(name: String): FieldRef = root.field(name)
   }
 
-  final class WildcardType(val bound: Type, val lower: scala.Option[Type]) conforms Type {
+  /** A written lower bound may fail to resolve. Keep that case distinct from
+   *  an unbounded wildcard while recovering from the earlier type error. */
+  final class WildcardType(val bound: Type, val lower: Type?, val lowerWritten: Boolean) conforms Type {
   public:
     def upperBound(): Type = bound
-    def lowerBound(): scala.Option[Type] = lower
+    def this(upper: Type, lower: Type?): this(upper, lower, lower != null) {}
+    def hasLowerBound(): Boolean = lowerWritten
+    def lowerBoundOrNull(): Type = lower as Type
     def name(): String {
-      if lower.isDefined() { return "? super " + lower.get().name() }
+      if lower != null { return "? super " + lower.name() }
       if bound is ClassType && bound.name() == "java.lang.Object" { return "?" }
       return "? extends " + bound.name()
     }
@@ -1153,9 +1169,11 @@ public:
           if updated !== array.component() { return array.table().loadArray(updated, array.dimension()) }
         case wild is WildcardType:
           val upper = substitute(wild.upperBound())
-          var lower = wild.lowerBound()
-          if lower.isDefined() { lower = new scala.Some[Type](substitute(lower.get())) }
-          if upper !== wild.upperBound() || lower != wild.lowerBound() { return new WildcardType(upper, lower) }
+          var lower: Type? = wild.lowerBoundOrNull()
+          if lower != null { lower = substitute(lower) }
+          if upper !== wild.upperBound() || lower != wild.lowerBoundOrNull() {
+            return new WildcardType(upper, lower, wild.hasLowerBound())
+          }
         case nullable is NullableType:
           val inner = substitute(nullable.innerType())
           if inner !== nullable.innerType() { return NullableType::of(inner) }
@@ -1243,18 +1261,18 @@ public:
     def isVararg(): Boolean = false
     def argumentsWithDefaults(): MethodArgument[] = TypedAST::positional(arguments())
     def minArguments(): Int = TypedAST::required(argumentsWithDefaults())
-    def tableEffects(): scala.Option[Set[onion.compiler.effects.Effect]] =
+    def tableEffects(): Optional[Set[onion.compiler.effects.Effect]] =
       onion.compiler.effects.EffectTable::methodEffects(affiliation().name(), name())
     def effects(): Set[onion.compiler.effects.Effect] {
       val known = tableEffects()
-      if known.isDefined() { return known.get() }
+      if known.isPresent() { return known.get() }
       return Collections::singleton(onion.compiler.effects.Effect::Unknown)
     }
   }
 
   static def positional(args: Type[]): MethodArgument[] {
     val out = new MethodArgument[args.length]
-    for var i: Int = 0; i < args.length; i++ { out[i] = new MethodArgument("arg" + i, args[i], scala.Option::empty()) }
+    for var i: Int = 0; i < args.length; i++ { out[i] = new MethodArgument("arg" + i, args[i], Optional::empty()) }
     return out
   }
 

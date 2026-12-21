@@ -163,7 +163,7 @@ public:
       val resources = (node as TypedAST.Try).resources()
       if resources != null {
         foreach resource in resources {
-          if existsBelow(resource._2(), intoClosures, intoResources, predicate) { return true }
+          if existsBelow(resource.value(), intoClosures, intoResources, predicate) { return true }
         }
       }
     }
@@ -282,7 +282,7 @@ public:
 
   def statement(node: TypedAST.ActionStatement): void {
     if node is TypedAST.Try {
-      foreach resource in (node as TypedAST.Try).resources() { term(resource._2()) }
+      foreach resource in (node as TypedAST.Try).resources() { term(resource.value()) }
     }
     below(node)
   }

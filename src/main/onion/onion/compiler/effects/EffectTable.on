@@ -147,10 +147,10 @@ public:
   }
 
   static def lookup(cls: String, method: String): scala.Option[SSet[Effect]] = builtin.lookup(cls, method)
-  static def methodEffects(cls: String, method: String): scala.Option[Set[Effect]] {
+  static def methodEffects(cls: String, method: String): java.util.Optional[Set[Effect]] {
     val known = lookup(cls, method)
-    if known.isEmpty() { return scala.Option::empty() }
-    return new scala.Some(CollectionConverters::asJava(known.get()))
+    if known.isEmpty() { return java.util.Optional::empty() }
+    return java.util.Optional::of(CollectionConverters::asJava(known.get()))
   }
   static def effectsOrUnknown(cls: String, method: String): SSet[Effect] = builtin.effectsOrUnknown(cls, method)
 

@@ -648,17 +648,17 @@ public:
 
   static def typeParameter(name: String, upper: TypedAST.ClassType): TypedAST.TypeParameter {
     val bounds = new java.util.ArrayList[TypedAST.ClassType]()
-    return new TypedAST.TypeParameter(name, new scala.Some(upper as TypedAST.Type), TypedAST.Nullability::valueOf("Platform"), bounds)
+    return new TypedAST.TypeParameter(name, java.util.Optional::ofNullable(upper as TypedAST.Type), TypedAST.Nullability::valueOf("Platform"), bounds)
   }
 
   static def upperOf(parameter: TypedAST.TypeParameter): TypedAST.Type {
     val bound = parameter.upperBound()
-    return if bound.isDefined() { bound.get() } else { Cast::none() }
+    return if bound.isPresent() { bound.get() } else { Cast::none() }
   }
 
   static def applied(raw: TypedAST.ClassType, args: java.util.List[TypedAST.Type]): TypedAST.AppliedClassType =
     TypedAST.AppliedClassType::apply(raw, args)
 
   static def wildcard(upper: TypedAST.Type, lower: TypedAST.Type): TypedAST.WildcardType =
-    new TypedAST.WildcardType(upper, scala.Option::apply(lower))
+    new TypedAST.WildcardType(upper, lower)
 }

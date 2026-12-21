@@ -13,7 +13,7 @@ private[typing] object GenericMethodTypeArguments {
     case applied: AppliedClassType => applied.typeArguments.exists(mentionsTypeParam(_, names))
     case at: ArrayType => mentionsTypeParam(at.base, names)
     case n: NullableType => mentionsTypeParam(n.innerType, names)
-    case w: WildcardType => mentionsTypeParam(w.upperBound, names) || w.lowerBound.exists(mentionsTypeParam(_, names))
+    case w: WildcardType => mentionsTypeParam(w.upperBound, names) || Option(w.lowerBoundOrNull).exists(mentionsTypeParam(_, names))
     case _ => false
   }
 
@@ -23,7 +23,7 @@ private[typing] object GenericMethodTypeArguments {
     case applied: AppliedClassType => applied.typeArguments.exists(mentionsTypeVariable)
     case at: ArrayType => mentionsTypeVariable(at.base)
     case n: NullableType => mentionsTypeVariable(n.innerType)
-    case w: WildcardType => mentionsTypeVariable(w.upperBound) || w.lowerBound.exists(mentionsTypeVariable)
+    case w: WildcardType => mentionsTypeVariable(w.upperBound) || Option(w.lowerBoundOrNull).exists(mentionsTypeVariable)
     case _ => false
   }
 
@@ -32,7 +32,7 @@ private[typing] object GenericMethodTypeArguments {
     case applied: AppliedClassType => applied.typeArguments.toSet.flatMap(typeParamsIn(_, names))
     case at: ArrayType => typeParamsIn(at.base, names)
     case n: NullableType => typeParamsIn(n.innerType, names)
-    case w: WildcardType => typeParamsIn(w.upperBound, names) ++ w.lowerBound.toSet.flatMap(typeParamsIn(_, names))
+    case w: WildcardType => typeParamsIn(w.upperBound, names) ++ Option(w.lowerBoundOrNull).toSet.flatMap(typeParamsIn(_, names))
     case _ => Set.empty
   }
 
@@ -79,7 +79,7 @@ private[typing] object GenericMethodTypeArguments {
 
     val allBoundsOk = typeParams.indices.forall { i =>
       val tp = typeParams(i)
-      val upper0 = tp.upperBound.getOrElse(rootClass)
+      val upper0 = tp.upperBound.orElse(rootClass)
       val upper = TypeSubstitution.substituteType(upper0, classSubst, subst, defaultToBound = true)
       val arg = mappedArgs(i)
       // Nullability must be checked apart from assignability: Object accepts

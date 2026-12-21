@@ -1,0 +1,15 @@
+module onion.compiler.environment
+
+import {
+  onion.compiler.ClassTable
+  onion.compiler.LibraryClassReader
+  onion.compiler.TypedAST
+}
+
+/** Supply class-file and reflective members to the early class table. */
+final class LibraryClasses conforms LibraryClassReader {
+public:
+  def this { }
+  def read(bytes: Byte[], table: ClassTable): TypedAST.ClassType = new AsmRefs.AsmClassType(bytes, table)
+  def reflect(klass: Class[?], table: ClassTable): TypedAST.ClassType = new ReflectionRefs.ReflectClassType(klass, table)
+}

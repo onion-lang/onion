@@ -682,9 +682,9 @@ bytes. `ClassTables.on` supplies the member tables. Its `MethodOrder` reproduces
 the seed compiler's order for overloaded method names so that a second compilation
 assigns the same numbers to generated classes.
 
-`OnionClassTable.on` resolves names and caches types. The Scala `ClassTable` exposes
-that implementation to the Scala type checker, which compiles before the late
-Onion sources. Both kinds of library members are implemented in Onion.
+`ClassTable.on` resolves names and caches types in the early compiler. It uses
+the `LibraryClassReader` interface to open library members through the late
+`environment/LibraryClasses.on`, which has access to the contract and bytecode passes.
 
 | Source | What it does |
 |---|---|

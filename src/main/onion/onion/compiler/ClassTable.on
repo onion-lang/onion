@@ -7,9 +7,7 @@ import {
   java.util.IdentityHashMap
   java.util.HashMap
   java.util.concurrent.ConcurrentHashMap
-  onion.compiler.environment.AsmRefs
   onion.compiler.environment.ClassFileTable
-  onion.compiler.environment.ReflectionRefs
   scala.Function0 as Thunk
   scala.Option as SOption
   scala.collection.immutable.Map as SMap
@@ -19,14 +17,19 @@ import {
   scala.jdk.javaapi.CollectionConverters
 }
 
+/** Member readers depend on the late contract, generic and bytecode passes. */
+interface LibraryClassReader {
+  def read(bytes: Byte[], table: ClassTable): TypedAST.ClassType
+  def reflect(klass: Class[?], table: ClassTable): TypedAST.ClassType
+}
+
 /**
  * A compilation's declared classes and its lazily loaded classpath. Platform and runtime
  * types come from a shared table so a library and its caller see the same class identity.
  * Every class read concurrently from that table is published with putIfAbsent.
  */
-final class OnionClassTable conforms ClassLookup {
-  val owner: ClassTable
-  val parent: OnionClassTable?
+class ClassTable conforms TypedAST.ArrayLoader {
+  val parent: ClassTable?
   val files: ClassFileTable
   val definitions: OrderedTable[TypedAST.ClassDefinition] = new OrderedTable[TypedAST.ClassDefinition]()
   val loaded: ConcurrentHashMap[String, TypedAST.ClassType] = new ConcurrentHashMap[String, TypedAST.ClassType]()
@@ -47,6 +50,10 @@ final class OnionClassTable conforms ClassLookup {
   val required: IdentityHashMap[TypedAST.ClassType, JBoolean] = new IdentityHashMap[TypedAST.ClassType, JBoolean]()
   val applied: IdentityHashMap[TypedAST.ClassType, SMap[TypedAST.ClassType, TypedAST.AppliedClassType]] =
     new IdentityHashMap[TypedAST.ClassType, SMap[TypedAST.ClassType, TypedAST.AppliedClassType]]()
+
+  static val library: LibraryClassReader =
+    Class::forName("onion.compiler.environment.LibraryClasses").getConstructor().newInstance() as LibraryClassReader
+  static val platform: ClassTable = new ClassTable("")
 
   static val sharedPrefixes: String[] = ["java.", "javax.", "jdk.", "sun.", "com.sun.", "onion.", "scala.",
     "org.objectweb.asm.", "org.eclipse.lsp4j."].toArray(new String[0])
@@ -116,11 +123,15 @@ final class OnionClassTable conforms ClassLookup {
   }
 
 public:
-  def this(owner: ClassTable, classPath: String, parent: ClassLookup?) {
-    this.owner = owner
-    this.parent = parent as OnionClassTable?
+  def this(classPath: String) : this(classPath, SOption::empty[ClassTable]()) { }
+  def this(classPath: String, parent: SOption[ClassTable]) {
+    this.parent = if parent.isDefined() { parent.get() } else { null }
     this.files = new ClassFileTable(classPath)
   }
+
+  /** A shared identity for platform types across compilations. */
+  static def shared(): ClassTable = platform
+  static def classpathFirst(): Boolean = JBoolean::getBoolean("onion.bootstrap.classpathFirst")
 
   def classes(): OrderedTable[TypedAST.ClassDefinition] = definitions
   def packageExistsOnClasspath(pkg: String): Boolean = files.packageExists(pkg)
@@ -198,10 +209,10 @@ public:
     return fresh
   }
 
-  def specializedViewsRequired(target: TypedAST.ClassType, compute: Thunk[Object]): Boolean {
+  def specializedViewsRequired(target: TypedAST.ClassType, compute: Thunk[JBoolean]): Boolean {
     val known: JBoolean? = required.get(target)
     if known != null { return known.booleanValue() }
-    val fresh = compute.apply() as JBoolean
+    val fresh = compute.apply()
     required.put(target, fresh)
     return fresh.booleanValue()
   }
@@ -216,14 +227,14 @@ public:
   def loadArray(component: TypedAST.Type, dimension: Int): TypedAST.ArrayType {
     // Never cache a user component in the shared table, even if the receiver
     // that caused the substitution belongs to the runtime.
-    if !cacheable(component) || (owner === ClassTable::shared() && !sharedComponent(component)) {
-      return new TypedAST.ArrayType(component, dimension, owner)
+    if !cacheable(component) || (this === platform && !sharedComponent(component)) {
+      return new TypedAST.ArrayType(component, dimension, this)
     }
     if parent != null && belongsToParent(component) { return parent!!.loadArray(component, dimension) }
     val key = "[".repeat(dimension) + (component as TypedAST.Type).name()
     val known: TypedAST.ArrayType? = arrays.get(key)
     if known != null { return known }
-    val fresh = new TypedAST.ArrayType(component, dimension, owner)
+    val fresh = new TypedAST.ArrayType(component, dimension, this)
     val winner: TypedAST.ArrayType? = arrays.putIfAbsent(key, fresh)
     return if winner == null { fresh } else { winner }
   }
@@ -245,12 +256,12 @@ private:
     val bytes: Byte[]? = files.loadBytes(className)
     var fresh: TypedAST.ClassType? = null
     if bytes != null {
-      fresh = new AsmRefs.AsmClassType(bytes, owner)
+      fresh = library.read(bytes, this)
     } else {
       val loader: ClassLoader? = Thread::currentThread().getContextClassLoader()
       if loader != null && loader.getResource(className.replace('.', '/') + ".class") != null {
         try {
-          fresh = new ReflectionRefs.ReflectClassType(Class::forName(className, false, loader), owner)
+          fresh = library.reflect(Class::forName(className, false, loader), this)
         } catch absent: ClassNotFoundException {
           fresh = null
         }

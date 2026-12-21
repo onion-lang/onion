@@ -85,10 +85,10 @@ private[compiler] object MethodResolution {
   def findMethods(target: ObjectType, name: String, params: Array[Term], table: ClassTable, visible: Method => Boolean): Array[Method] =
     target match
       case ct: AppliedClassType =>
-        val views = table.appliedViewsOf(ct)(AppliedTypeViews.collectAppliedViewsFrom(ct))
+        val views = table.appliedViewsOf(ct, () => AppliedTypeViews.collectAppliedViewsFrom(ct))
         findMethodsWithViews(ct, name, params, views, table, visible)
-      case ct: ClassType if table.specializedViewsRequired(ct)(requiresSpecializedViews(ct)) =>
-        val views = table.appliedViewsOf(ct)(AppliedTypeViews.collectAppliedViewsFrom(ct))
+      case ct: ClassType if table.specializedViewsRequired(ct, () => requiresSpecializedViews(ct)) =>
+        val views = table.appliedViewsOf(ct, () => AppliedTypeViews.collectAppliedViewsFrom(ct))
         findMethodsWithViews(ct, name, params, views, table, visible)
       case ct: ClassType =>
         findMethodsWithViews(ct, name, params, scala.collection.immutable.Map.empty, table, visible)
@@ -105,10 +105,7 @@ private[compiler] object MethodResolution {
    * per compilation; the per-call work is the applicability filter.
    */
   def candidatesOf(target: ObjectType, name: String, table: ClassTable): Array[Method] =
-    table.methodCandidatesOf(target, name) {
-      val inOnion = Overloads.inOnion
-      inOnion.collectCandidates(target, name)
-    }
+    table.methodCandidatesOf(target, name, () => Overloads.inOnion.collectCandidates(target, name))
 
   private def findMethodsWithViews(
     target: ObjectType,

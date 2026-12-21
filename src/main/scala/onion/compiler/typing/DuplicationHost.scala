@@ -38,18 +38,18 @@ final class DuplicationHost(typing: Typing) {
   def rootClass: ClassType = typing.table_.rootClass
   /** A class's views of itself and its supertypes, in the order the compiler reads them. */
   def views(clazz: ClassType): Array[AppliedClassType] =
-    typing.table_.appliedViewsOf(clazz)(AppliedTypeViews.collectAppliedViewsFrom(clazz)).valuesIterator.toArray
+    typing.table_.appliedViewsOf(clazz, () => AppliedTypeViews.collectAppliedViewsFrom(clazz)).valuesIterator.toArray
   /** The views above `clazz`, in the order the stand-in's `views - clazz` walks them: removing
    *  a key from a hash map can move the others, so filtering `views` is not the same order. */
   def supertypeViews(clazz: ClassType): Array[AppliedClassType] =
-    (typing.table_.appliedViewsOf(clazz)(AppliedTypeViews.collectAppliedViewsFrom(clazz)) - clazz).valuesIterator.toArray
+    (typing.table_.appliedViewsOf(clazz, () => AppliedTypeViews.collectAppliedViewsFrom(clazz)) - clazz).valuesIterator.toArray
   def methodsOf(tp: ClassType): Array[Method] = tp.methods.toArray
   /** A primitive's box; any other type itself. */
   def boxed(tp: Type): Type = typing.boxedTypeArgument(tp)
   /** The primitive a box class stands for; null for any other class. */
   def unboxed(tp: ClassType): BasicType = OnionBoxingRules.unboxedType(typing.table_, tp)
   def erasedParamsOf(method: Method): String =
-    typing.table_.erasedParamsOf(method)(DuplicationHost.paramDescriptor(method.arguments))
+    typing.table_.erasedParamsOf(method, () => DuplicationHost.paramDescriptor(method.arguments))
   /** Where a method was written; `fallback` for one with no source of its own. */
   def locationOf(method: Method, fallback: Location): Location =
     typing.lookupAST(method.asInstanceOf[Node]).map(_.location).getOrElse(fallback)

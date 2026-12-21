@@ -1,0 +1,221 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.LocalContext
+  onion.compiler.TypedAST
+  java.util.LinkedHashSet
+}
+
+/** Collects the parameter names a default reads, so none of them is reported unused (W0006). */
+final class UsedNameSet conforms java.util.function.Consumer[String] {
+public:
+  val names: LinkedHashSet[String]
+
+  def this {
+    this.names = new LinkedHashSet[String]()
+  }
+
+  def accept(name: String): void {
+    names.add(name)
+  }
+}
+
+/**
+ * Default arguments, typed in Onion.
+ *
+ *   def f(a: Int, b: Int = a + 1)   `b`'s default becomes a synthetic method of the class,
+ *                                   `f$default$2$C(a)`, typed as `f`'s body would see it with
+ *                                   only the parameters before `b` bound (#2358, #2375)
+ *
+ * A default is checked like `val b: Int = e` (#2541); a later parameter is not in scope. The
+ * class's name is part of the method's name, so no subclass overrides a default (#2548), and
+ * an overload over the same erased types gets `$2`, `$3`, ... (#3168). Defaults are typed
+ * ahead of every body, so a call written above the method sees them (#2637, #2653); a method
+ * with none still names its parameters for a named call (#3105, #3248).
+ *
+ * It answers as `MethodBodySupport` does, the Scala code that stays as the stand-in for a
+ * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionParameterDefaults conforms ParameterDefaults {
+  val host: MethodBodyHost
+
+  static def dollar(): String = String::valueOf('$')
+
+  static def types(list: java.util.List[TypedAST.Type]): TypedAST.Type[] {
+    val result = new TypedAST.Type[list.size()]
+    for var i: Int = 0; i < result.length; i++ { result[i] = list[i] }
+    return result
+  }
+
+  static def anyDefault(args: AST.Argument[]): Boolean {
+    foreach a in args {
+      val d: AST.Expression? = a.defaultValue()
+      if d != null { return true }
+    }
+    return false
+  }
+
+  /** `[this, args...]`: an extension method's static method takes its receiver first. */
+  def withReceiver(node: AST.MethodDeclaration, receiverType: TypedAST.Type): AST.Argument[] {
+    val args = host.argumentsOf(node)
+    val all = new AST.Argument[args.length + 1]
+    all[0] = host.receiverArgument(node, receiverType)
+    for var i: Int = 0; i < args.length; i++ { all[i + 1] = args[i] }
+    return all
+  }
+
+  /** `base`, or `base$2`, `base$3`, ... when an overload already took `base` for the same erased parameter types. */
+  def defaultMethodName(definition: TypedAST.ClassDefinition, base: String, params: TypedAST.Type[]): String {
+    val wanted = host.erasedDescriptors(params)
+    var name = base
+    var k = 2
+    while taken(definition, name, wanted) {
+      name = base + dollar() + k
+      k = k + 1
+    }
+    return name
+  }
+
+  def taken(definition: TypedAST.ClassDefinition, name: String, descriptors: String): Boolean {
+    foreach m in host.methodsNamed(definition, name) {
+      if host.erasedDescriptors(m.arguments()) == descriptors { return true }
+    }
+    return false
+  }
+
+  /** The default of parameter `i` as a method of the callee's class; null when it has none that types. */
+  def synthesizeDefault(args: AST.Argument[], argTypes: TypedAST.Type[], recordUsage: java.util.function.Consumer[String],
+                        ownerName: String, ownerModifier: Int, ownerTypeParameters: TypedAST.TypeParameter[],
+                        ownerClass: TypedAST.ClassDefinition?, i: Int, expr: AST.Expression): TypedAST.Term? {
+    val definition = if ownerClass != null { ownerClass as TypedAST.ClassDefinition } else { host.definition() }
+    val isStatic = host.isStatic(ownerModifier)
+    val access = host.accessOf(ownerModifier)
+    val prefixTypes = new TypedAST.Type[i]
+    for var k: Int = 0; k < i; k++ { prefixTypes[k] = argTypes[k] }
+    // The declaring class is part of the name, so no subclass method overrides a default (#2548).
+    val classTag = definition.name().replace('.', '$')
+    val name = defaultMethodName(definition, ownerName + dollar() + "default" + dollar() + (i + 1) + dollar() + classTag, prefixTypes)
+    val modifier = access | (if isStatic { host.staticModifier() } else { 0 }) | host.syntheticModifier()
+    val method = host.newMethod(expr.location(), modifier, definition, name, prefixTypes, argTypes[i], ownerTypeParameters)
+    val context = host.defaultContext(method, isStatic, expr, args, i, prefixTypes)
+    val triesBefore = host.tryCount()
+    val problemsBefore = host.problemCount()
+    val value: TypedAST.Term? = host.typedAssignable(expr, context, argTypes[i])
+    // A parameter read only by a later default is used (no W0006).
+    host.recordUsedNames(context, recordUsage)
+    if value != null {
+      host.setMayContainTry(method, host.tryCount() != triesBefore)
+      method.setBlock(host.returnBlock(expr.location(), value as TypedAST.Term))
+      method.setFrame(context.getContextFrame())
+      definition.add(method)
+      return new TypedAST.DefaultArgument(expr.location(), argTypes[i], method, i)
+    }
+    // The default's own error is reported; still count the parameter as defaulted, so a call
+    // that omits it is not also rejected with E0005.
+    if host.problemCount() != problemsBefore { return new TypedAST.DefaultArgument(expr.location(), argTypes[i], method, i) }
+    return null
+  }
+
+  static def sameArguments(m: TypedAST.Method, extMethod: TypedAST.ExtensionMethodDefinition, receiverType: TypedAST.Type): Boolean {
+    val margs = m.arguments()
+    val eargs = extMethod.arguments()
+    if margs.length != eargs.length + 1 || !(margs[0] == receiverType) { return false }
+    for var i: Int = 0; i < eargs.length; i++ {
+      if !(margs[i + 1] == eargs[i]) { return false }
+    }
+    return true
+  }
+
+public:
+  def this(host: MethodBodyHost) {
+    this.host = host
+  }
+
+  def predefineDefaults(method: TypedAST.MethodDefinition, args: AST.Argument[]): void {
+    if !anyDefault(args) {
+      // No defaults to type, but a call written above the method may name its parameters (#3105).
+      val named = new TypedAST.MethodArgument[args.length]
+      for var i: Int = 0; i < args.length; i++ { named[i] = host.methodArgument(args[i].name(), method.arguments()[i], null) }
+      method.setArgumentsWithDefaults(named)
+    } else if !host.hasPredefined(method) {
+      val used = new UsedNameSet()
+      val withDefaults = buildArgumentsWithDefaults(args, method.arguments(), used, method.name(), method.modifier(), method.typeParameters(), null)
+      method.setArgumentsWithDefaults(withDefaults)
+      host.rememberPredefined(method, withDefaults, used.names)
+    }
+  }
+
+  def predefineConstructorDefaults(constructor: TypedAST.ConstructorDefinition, args: AST.Argument[]): void {
+    if anyDefault(args) && !host.hasPredefinedConstructor(constructor) {
+      val used = new UsedNameSet()
+      val withDefaults = buildArgumentsWithDefaults(args, constructor.getArgs(), used, "init",
+        constructor.modifier() | host.staticModifier(), new TypedAST.TypeParameter[0], null)
+      constructor.setArgumentsWithDefaults(withDefaults)
+      host.rememberPredefinedConstructor(constructor, withDefaults, used.names)
+    }
+  }
+
+  def predefineExtensionDefaults(node: AST.MethodDeclaration, receiverType: TypedAST.Type, definition: TypedAST.ClassDefinition): void {
+    val block: AST.BlockExpression? = node.block()
+    if block == null || !anyDefault(host.argumentsOf(node)) { return }
+    val extMethod: TypedAST.ExtensionMethodDefinition? = host.extensionMethodOf(node)
+    if extMethod == null { return }
+    val ext = extMethod as TypedAST.ExtensionMethodDefinition
+    host.withMethodTypeParams(node, () -> {
+      val staticMethod: TypedAST.MethodDefinition? = findStaticExtensionMethod(definition, node, ext, receiverType)
+      if staticMethod != null && !host.hasPredefined(staticMethod as TypedAST.MethodDefinition) {
+        val sm = staticMethod as TypedAST.MethodDefinition
+        val used = new UsedNameSet()
+        val withDefaults = buildArgumentsWithDefaults(withReceiver(node, receiverType), sm.arguments(), used,
+          sm.name(), sm.modifier(), sm.typeParameters(), sm.classType() as TypedAST.ClassDefinition)
+        sm.setArgumentsWithDefaults(withDefaults)
+        host.rememberPredefined(sm, withDefaults, used.names)
+      }
+    })
+  }
+
+  def predefineExtensionParameterNames(node: AST.MethodDeclaration): void {
+    val extMethod: TypedAST.ExtensionMethodDefinition? = host.extensionMethodOf(node)
+    if extMethod == null { return }
+    val ext = extMethod as TypedAST.ExtensionMethodDefinition
+    val container: Object = ext.containerClass()
+    if !(container is TypedAST.ClassDefinition) { return }
+    val args = host.argumentsOf(node)
+    if ext.arguments().length != args.length { return }
+    foreach m in host.methodsNamed(container as TypedAST.ClassDefinition, node.name()) {
+      if m is TypedAST.MethodDefinition && host.isStatic(m.modifier()) && sameArguments(m, ext, ext.receiverType()) {
+        val staticMethod = m as TypedAST.MethodDefinition
+        val named = new TypedAST.MethodArgument[args.length + 1]
+        named[0] = host.methodArgument("this", staticMethod.arguments()[0], null)
+        for var i: Int = 0; i < args.length; i++ { named[i + 1] = host.methodArgument(args[i].name(), staticMethod.arguments()[i + 1], null) }
+        staticMethod.setArgumentsWithDefaults(named)
+        return
+      }
+    }
+  }
+
+  def findStaticExtensionMethod(definition: TypedAST.ClassDefinition, node: AST.MethodDeclaration,
+                                extMethod: TypedAST.ExtensionMethodDefinition, receiverType: TypedAST.Type): TypedAST.MethodDefinition {
+    foreach m in host.methodsNamed(definition, node.name()) {
+      if host.isStatic(m.modifier()) && sameArguments(m, extMethod, receiverType) { return m as TypedAST.MethodDefinition }
+    }
+    val absent: TypedAST.MethodDefinition? = null
+    return absent as TypedAST.MethodDefinition
+  }
+
+  def buildArgumentsWithDefaults(args: AST.Argument[], argTypes: TypedAST.Type[], recordUsage: java.util.function.Consumer[String],
+                                 ownerName: String, ownerModifier: Int, ownerTypeParameters: TypedAST.TypeParameter[],
+                                 ownerClass: TypedAST.ClassDefinition): TypedAST.MethodArgument[] {
+    val result = new TypedAST.MethodArgument[args.length]
+    for var i: Int = 0; i < args.length; i++ {
+      val expr: AST.Expression? = args[i].defaultValue()
+      // A default is checked like `val x: T = e` (#2541).
+      val term: TypedAST.Term? = if expr != null {
+        synthesizeDefault(args, argTypes, recordUsage, ownerName, ownerModifier, ownerTypeParameters, ownerClass, i, expr as AST.Expression)
+      } else { null }
+      result[i] = host.methodArgument(args[i].name(), argTypes[i], term as TypedAST.Term)
+    }
+    return result
+  }
+}

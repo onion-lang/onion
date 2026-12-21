@@ -18,6 +18,10 @@ private[compiler] final class MethodBodySupport(
   resolveConstructorWithNamedArgs: (AST.Node, List[AST.Expression], ClassType, LocalContext, Array[Term]) =>
     Option[(ConstructorDefinition, Array[Term], Array[AST.Node])]
 ) {
+  private lazy val defaults: ParameterDefaults =
+    ParameterDefaults.create(new MethodBodyHost(typing, unitContext, bodyContext, this, typed, processAssignable))
+  private def defaultsInOnion: ParameterDefaults = if (defaults == null || StandIns.forced) null else defaults
+
   def processMethodLikeBody(
     method: MethodDefinition,
     args: List[AST.Argument],
@@ -839,13 +843,18 @@ private[compiler] final class MethodBodySupport(
   }
 
   /** Methods whose defaults were typed ahead of the bodies, with the parameter names those defaults read. */
-  private val predefinedDefaults = scala.collection.mutable.HashMap.empty[MethodDefinition, (Array[TypedAST.MethodArgument], Set[String])]
+  private[typing] val predefinedDefaults = scala.collection.mutable.HashMap.empty[MethodDefinition, (Array[TypedAST.MethodArgument], Set[String])]
 
   /**
    * Types a method's defaults before any body of its class is typed, so a call written above the
    * method (`def run() = g()` ... `def g(n: Int = 5)`) already sees them (#2637).
    */
-  def predefineDefaults(method: MethodDefinition, args: List[AST.Argument]): Unit =
+  def predefineDefaults(method: MethodDefinition, args: List[AST.Argument]): Unit = {
+    val onionPart = defaultsInOnion
+    if (onionPart != null) onionPart.predefineDefaults(method, args.toArray) else standInPredefineDefaults(method, args)
+  }
+
+  private def standInPredefineDefaults(method: MethodDefinition, args: List[AST.Argument]): Unit =
     if !args.exists(_.defaultValue != null) then
       // No defaults to type, but a call written above the method may name its parameters (#3105).
       method.setArgumentsWithDefaults(
@@ -856,7 +865,7 @@ private[compiler] final class MethodBodySupport(
       method.setArgumentsWithDefaults(withDefaults)
       predefinedDefaults(method) = (withDefaults, used.toSet)
 
-  private val predefinedConstructorDefaults = scala.collection.mutable.HashMap.empty[ConstructorDefinition, (Array[TypedAST.MethodArgument], Set[String])]
+  private[typing] val predefinedConstructorDefaults = scala.collection.mutable.HashMap.empty[ConstructorDefinition, (Array[TypedAST.MethodArgument], Set[String])]
 
   private def constructorDefaultOwner(constructor: ConstructorDefinition): DefaultOwner =
     DefaultOwner("init", constructor.modifier | AST.M_STATIC, Array())
@@ -866,7 +875,12 @@ private[compiler] final class MethodBodySupport(
    * written above it (`def this() : this(z = 1)` with the primary `(z: Int, w: Int = 2)`)
    * already sees them, as [[predefineDefaults]] does for methods.
    */
-  def predefineConstructorDefaults(constructor: ConstructorDefinition, args: List[AST.Argument]): Unit =
+  def predefineConstructorDefaults(constructor: ConstructorDefinition, args: List[AST.Argument]): Unit = {
+    val onionPart = defaultsInOnion
+    if (onionPart != null) onionPart.predefineConstructorDefaults(constructor, args.toArray) else standInPredefineConstructorDefaults(constructor, args)
+  }
+
+  private def standInPredefineConstructorDefaults(constructor: ConstructorDefinition, args: List[AST.Argument]): Unit =
     if args.exists(_.defaultValue != null) && !predefinedConstructorDefaults.contains(constructor) then
       val used = scala.collection.mutable.Set.empty[String]
       val withDefaults = buildArgumentsWithDefaults(args, constructor.getArgs, used += _, constructorDefaultOwner(constructor))
@@ -917,7 +931,12 @@ private[compiler] final class MethodBodySupport(
     DefaultOwner(staticMethod.name, staticMethod.modifier, staticMethod.typeParameters, staticMethod.classType.asInstanceOf[ClassDefinition])
 
   /** Types an extension method's defaults before any body is typed, as [[predefineDefaults]] does for a method (#2653). */
-  def predefineExtensionDefaults(node: AST.MethodDeclaration, receiverType: Type, definition: ClassDefinition): Unit =
+  def predefineExtensionDefaults(node: AST.MethodDeclaration, receiverType: Type, definition: ClassDefinition): Unit = {
+    val onionPart = defaultsInOnion
+    if (onionPart != null) onionPart.predefineExtensionDefaults(node, receiverType, definition) else standInPredefineExtensionDefaults(node, receiverType, definition)
+  }
+
+  private def standInPredefineExtensionDefaults(node: AST.MethodDeclaration, receiverType: Type, definition: ClassDefinition): Unit =
     if node.block != null && node.args.exists(_.defaultValue != null) then
       typing.kernelNodeOf[ExtensionMethodDefinition](node).foreach { extMethod =>
         val methodTypeParams = typing.declaredTypeParams_.getOrElse(node, Seq())
@@ -934,7 +953,12 @@ private[compiler] final class MethodBodySupport(
 
   /** Names an extension method's backing static method (`this`, then the parameters) before
    *  any body is typed, so a named call above the `extension` block resolves (#3248). */
-  def predefineExtensionParameterNames(node: AST.MethodDeclaration): Unit =
+  def predefineExtensionParameterNames(node: AST.MethodDeclaration): Unit = {
+    val onionPart = defaultsInOnion
+    if (onionPart != null) onionPart.predefineExtensionParameterNames(node) else standInPredefineExtensionParameterNames(node)
+  }
+
+  private def standInPredefineExtensionParameterNames(node: AST.MethodDeclaration): Unit =
     typing.kernelNodeOf[ExtensionMethodDefinition](node).foreach { extMethod =>
       extMethod.containerClass match {
         case definition: ClassDefinition =>
@@ -954,6 +978,17 @@ private[compiler] final class MethodBodySupport(
     }
 
   private def findStaticExtensionMethod(
+    definition: ClassDefinition,
+    node: AST.MethodDeclaration,
+    extMethod: ExtensionMethodDefinition,
+    receiverType: Type
+  ): MethodDefinition = {
+    val onionPart = defaultsInOnion
+    if (onionPart != null) onionPart.findStaticExtensionMethod(definition, node, extMethod, receiverType)
+    else standInFindStaticExtensionMethod(definition, node, extMethod, receiverType)
+  }
+
+  private def standInFindStaticExtensionMethod(
     definition: ClassDefinition,
     node: AST.MethodDeclaration,
     extMethod: ExtensionMethodDefinition,
@@ -1054,6 +1089,18 @@ private[compiler] final class MethodBodySupport(
    * since no object exists yet.
    */
   private def buildArgumentsWithDefaults(
+    args: List[AST.Argument],
+    types: Array[Type],
+    recordUsage: String => Unit,
+    owner: DefaultOwner
+  ): Array[TypedAST.MethodArgument] = {
+    val onionPart = defaultsInOnion
+    if (onionPart != null)
+      onionPart.buildArgumentsWithDefaults(args.toArray, types, n => recordUsage(n), owner.name, owner.modifier, owner.typeParameters, owner.cls)
+    else standInBuildArgumentsWithDefaults(args, types, recordUsage, owner)
+  }
+
+  private def standInBuildArgumentsWithDefaults(
     args: List[AST.Argument],
     types: Array[Type],
     recordUsage: String => Unit,

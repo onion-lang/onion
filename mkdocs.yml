@@ -205,6 +205,7 @@ nav:
       - "Self-hosting: typing the declarations": design/self-hosting-declarations.md
       - "Self-hosting: typing blocks and control flow": design/self-hosting-control.md
       - "Self-hosting: typing new, arrays and indexing": design/self-hosting-construction.md
+      - "Self-hosting: typing method bodies": design/self-hosting-method-bodies.md
       - "Self-hosting: the compiler's helpers": design/self-hosting-helpers.md
       - "Self-hosting: the tools": design/self-hosting-tools.md
       - "Self-hosting: the command-line tools": design/self-hosting-cli.md

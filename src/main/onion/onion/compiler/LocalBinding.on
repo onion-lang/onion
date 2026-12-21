@@ -9,6 +9,7 @@ import {
 class LocalBinding(val slot: Int, val slotType: TypedAST.Type, val mutable: Boolean, val boxed: Boolean) {
   var nonNull: Boolean = false
   var nonNullElements: Boolean = false
+  var localDef: Boolean = false
 
 public:
   def index(): Int = slot
@@ -18,6 +19,9 @@ public:
 
   def markKnownNonNull(): void { if !mutable { nonNull = true } }
   def markElementsNonNull(): void { if !mutable { nonNullElements = true } }
+  /** A block `def`: its name hides every outer function or method of that name (#3684). */
+  def markLocalDef(): void { localDef = true }
+  def isLocalDef(): Boolean = localDef
   def knownNonNull(): Boolean = nonNull
   def elementsNonNull(): Boolean = nonNullElements
 

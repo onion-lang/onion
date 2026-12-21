@@ -28,8 +28,10 @@ The rules stay in Onion:
 - `?.` on a static getter or method is E0018 (#2298)
 - an untyped lambda argument is typed on a non-null view of the receiver (#3007)
 
-Type names go through `NameResolutionHost`, one per `NameResolver`. The order a simple
-name is looked up in stays in Onion:
+Type names are resolved by `OnionNameResolution.on`, one per `NameResolver`. It reads the
+names in scope itself (its class `NameResolutionAccess`); only an alias's target, which needs
+a Scala context copy, is read back through the resolver. The order a simple name is looked up
+in:
 
 1. a type parameter in scope (it also shadows a `type` alias, #2510)
 2. a type nested in the owner, or in a class around it, innermost first

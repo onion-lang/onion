@@ -17,20 +17,8 @@ import {
  * the actual: a type variable gets a binding, `? extends T` a lower limit, `? super T` an
  * upper one. `constrainedOnly()` reads only what the call fixed; `withDefaults()` reads every
  * parameter and checks the result against the bounds.
- *
- * It answers as `GenericMethodTypeArguments`' `Constraints` does, the Scala code that stays as
- * the stand-in for a compiler built without this class (docs/design/self-hosting-bootstrap.md,
- * "late sources").
  */
-final class OnionMethodTypeInference conforms MethodTypeInference {
-public:
-  def this { }
-
-  def constraints(host: InferenceHost, method: TypedAST.Method, args: TypedAST.Term[]): InferenceConstraints =
-    new OnionConstraints(host, method, args)
-}
-
-final class OnionConstraints conforms InferenceConstraints {
+final class OnionConstraints {
   val host: InferenceHost
   val method: TypedAST.Method
   val args: TypedAST.Term[]

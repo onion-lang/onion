@@ -127,7 +127,7 @@ class ContractLogicParitySpec extends AnyFunSpec {
     }
 
     it("builds the same effective contract of an override") {
-      def exprs(texts: String*): List[AST.Expression] = texts.toList.map(t => ContractText.read(t).get)
+      def exprs(texts: String*): List[AST.Expression] = texts.toList.map(t => ContractText.read(t).orElseThrow())
       val cases = Seq(
         (exprs("x > 0"), exprs("result > 0"), exprs("x >= 0"), exprs("result >= 0")),
         (Nil, exprs("result > 0"), exprs("x >= 0"), Nil),

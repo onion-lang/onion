@@ -196,7 +196,7 @@ public:
   def processAssignableQuietly(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
     body.processAssignable(node, expected, term, true)
   def iterableWidening(target: TypedAST.Type, actual: TypedAST.Type): TypedAST.Type =
-    ScalaInterop::orNull(AssignmentTyping::iterableWideningOf(bodyContext.table(), target, actual))
+    AssignmentTyping::iterableWideningOf(bodyContext.table(), target, actual)
   def widenToIterableHint(name: String, wider: TypedAST.Type): Object =
     new SemanticErrorReporter.WidenToIterableHint(name, wider)
   def isGenericMethod(method: TypedAST.Method): Boolean =

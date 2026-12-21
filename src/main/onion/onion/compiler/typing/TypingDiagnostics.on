@@ -1,9 +1,9 @@
 module onion.compiler.typing
 
 import {
+  scala.jdk.javaapi.CollectionConverters
   java.util.Arrays
   onion.compiler.CompileError
-  onion.compiler.CompileWarning
   onion.compiler.LocalContext
   onion.compiler.Location
   onion.compiler.SemanticError

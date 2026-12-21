@@ -1,0 +1,62 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.ClassTable
+  onion.compiler.SemanticError
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  scala.collection.immutable.Map as Subst
+}
+
+/** The class substitution and diagnostics of a single generic call. */
+final class InferenceHost(val typing: Typing, val call: AST.Node, val reportErrors: Boolean,
+                          val classSubst: Subst[String, TypedAST.Type], val expected: TypedAST.Type) {
+public:
+  def callNode(): AST.Node = call
+  def expectedReturn(): TypedAST.Type = expected
+  def rootClass(): TypedAST.ClassType = typing.rootClass()
+  def table(): ClassTable = typing.table_()
+  def boxed(tp: TypedAST.Type): TypedAST.Type = typing.boxedTypeArgument(tp)
+  def isVoid(tp: TypedAST.Type): Boolean = tp === TypedAST.BasicType::VOID
+
+  /** A final bound error stays with the call until the term survives overload resolution. */
+  def incompatible(finalInference: Boolean, node: AST.Node, left: TypedAST.Type, right: TypedAST.Type): void {
+    if !reportErrors { return }
+    val error = SemanticError::valueOf("INCOMPATIBLE_TYPE")
+    val items = new Object[2]
+    items[0] = left
+    items[1] = right
+    if finalInference { typing.reportBoundError(call, error, node, ScalaInterop::varargs(items)) }
+    else { typing.report(error, node, ScalaInterop::varargs(items)) }
+  }
+
+  def substituteClass(tp: TypedAST.Type, defaultToBound: Boolean): TypedAST.Type =
+    TypingGlue::substitute(tp, classSubst, TypingGlue::noSubst(), defaultToBound)
+  def substituteWith(tp: TypedAST.Type, methodSubst: Map[String, TypedAST.Type], defaultToBound: Boolean): TypedAST.Type =
+    TypingGlue::substitute(tp, classSubst, ScalaInterop::map(methodSubst), defaultToBound)
+
+  def upperBound(tp: TypedAST.TypeParameter): TypedAST.Type = tp.upperBound().orElse(null as TypedAST.Type)
+  def isNonNull(tp: TypedAST.TypeParameter): Boolean = tp.nullability() == TypedAST.Nullability::valueOf("NonNull")
+  def lowerBound(w: TypedAST.WildcardType): TypedAST.Type = w.lowerBoundOrNull()
+  def isSuperType(left: TypedAST.Type, right: TypedAST.Type): Boolean = TypedAST.TypeRules::isSuperType(left, right)
+  def isAssignable(left: TypedAST.Type, right: TypedAST.Type): Boolean = TypedAST.TypeRules::isAssignable(left, right)
+  def ownViewRejects(left: TypedAST.Type, right: TypedAST.Type): Boolean = TypeRelations::ownViewRejects(table(), left, right)
+  def boxSupertypeAccepts(applied: TypedAST.AppliedClassType, raw: TypedAST.ClassType): Boolean =
+    TypeRelations::boxSupertypeAccepts(table(), applied, raw)
+  def typeVariableFitsAppliedBound(applied: TypedAST.AppliedClassType, tv: TypedAST.TypeVariableType): Boolean =
+    TypeRelations::typeVariableFitsAppliedBound(applied, tv, table())
+  def boundVariablesFit(upper: TypedAST.Type, actual: TypedAST.Type): Boolean =
+    TypeRelations::boundVariablesFit(table(), upper, actual)
+  def joinsStrictly(upper: TypedAST.Type, other: TypedAST.Type): Boolean =
+    TypeCheckingHelpers::joinsStrictly(table(), upper, other)
+  def viewOf(target: TypedAST.ClassType, raw: TypedAST.ClassType): TypedAST.AppliedClassType =
+    TypingGlue::viewByClassOrName(target, raw)
+
+  /** Empty collection literals carry no element type of their own. */
+  def isEmptyCollectionLiteral(t: TypedAST.Term): Boolean {
+    if t is TypedAST.ListLiteral { return (t as TypedAST.ListLiteral).elements().length == 0 }
+    if t is TypedAST.MapLiteral { return (t as TypedAST.MapLiteral).keys().length == 0 }
+    return false
+  }
+}

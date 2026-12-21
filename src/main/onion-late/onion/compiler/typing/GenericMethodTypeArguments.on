@@ -1,0 +1,112 @@
+module onion.compiler.typing
+
+import {
+  java.util.LinkedHashMap
+  onion.compiler.AST
+  onion.compiler.SemanticError
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  scala.collection.immutable.Map as Subst
+}
+
+/** Check explicit method arguments or infer them from the call and its expected result. */
+final class GenericMethodTypeArguments {
+  static def constraints(typing: Typing, callNode: AST.Node, method: TypedAST.Method, args: TypedAST.Term[],
+                         classSubst: Subst[String, TypedAST.Type], expectedReturn: TypedAST.Type,
+                         reportErrors: Boolean): OnionConstraints =
+    new OnionConstraints(new InferenceHost(typing, callNode, reportErrors, classSubst, expectedReturn), method, args)
+
+  static def mismatch(typing: Typing, node: AST.Node, method: TypedAST.Method, count: Int): void {
+    val generic = method.typeParameters().length != 0
+    val items = new Object[if generic { 4 } else { 2 }]
+    items[0] = method.affiliation().name()
+    items[1] = method.name()
+    if generic {
+      items[2] = JInteger::valueOf(method.typeParameters().length)
+      items[3] = JInteger::valueOf(count)
+    }
+    val code = if generic { "METHOD_TYPE_ARGUMENT_ARITY_MISMATCH" } else { "METHOD_NOT_GENERIC" }
+    typing.report(SemanticError::valueOf(code), node, ScalaInterop::varargs(items))
+  }
+
+public:
+  /** An invalid explicit argument list returns null. Use its written position
+   *  for a failed bound when available. */
+  static def explicitFromMappedArgs(typing: Typing, node: AST.Node, method: TypedAST.Method, mappedArgs: TypedAST.Type[],
+                                    classSubst: Subst[String, TypedAST.Type], reportErrors: Boolean,
+                                    typeArgNodes: AST.TypeNode[]?): Subst[String, TypedAST.Type]? {
+    val parameters = method.typeParameters()
+    if parameters.length == 0 || parameters.length != mappedArgs.length {
+      if reportErrors { mismatch(typing, node, method, mappedArgs.length) }
+      return null
+    }
+    // Match inferred arguments: List[Int] must mean List[Integer] for invariant checks.
+    val boxed = new LinkedHashMap[String, TypedAST.Type]()
+    for var i: Int = 0; i < parameters.length; i++ {
+      boxed.put(parameters[i].name(), typing.boxedTypeArgument(mappedArgs[i]))
+    }
+    val subst = ScalaInterop::map(boxed)
+    val host = new InferenceHost(typing, node, reportErrors, classSubst, null as TypedAST.Type)
+    for var i: Int = 0; i < parameters.length; i++ {
+      val parameter = parameters[i]
+      val upper0 = parameter.upperBound().orElse(typing.rootClass() as TypedAST.Type)
+      val upper = TypingGlue::substitute(upper0, classSubst, subst, true)
+      val arg = mappedArgs[i]
+      val nullable = arg is TypedAST.NullableType
+      val inner = if nullable { (arg as TypedAST.NullableType).innerType() } else { arg }
+      val actual = host.boxed(inner)
+      // Object accepts nullable values by the top-type rule. Enforce nullability
+      // separately, then compare the argument's own parameterized view (#2864).
+      if (nullable && host.isNonNull(parameter)) || !host.isAssignable(upper, actual) || host.ownViewRejects(upper, actual) {
+        var position = node
+        if typeArgNodes != null && i < typeArgNodes.length { position = typeArgNodes[i] }
+        host.incompatible(false, position, upper, arg)
+        return null
+      }
+    }
+    return subst
+  }
+
+  static def explicit(typing: Typing, node: AST.Node, method: TypedAST.Method, typeArgs: List[AST.TypeNode],
+                      classSubst: Subst[String, TypedAST.Type]): Subst[String, TypedAST.Type]? {
+    val mapped = new TypedAST.Type[typeArgs.size()]
+    for var i: Int = 0; i < mapped.length; i++ {
+      val written = typeArgs.get(i)
+      val result = typing.mapFrom(written)
+      if result.isEmpty() { return null }
+      val tp = result.get()
+      if tp === TypedAST.BasicType::VOID {
+        val items = new Object[1]
+        items[0] = tp.name()
+        typing.report(SemanticError::valueOf("TYPE_ARGUMENT_MUST_BE_REFERENCE"), written, ScalaInterop::varargs(items))
+        return null
+      }
+      mapped[i] = tp
+    }
+    return explicitFromMappedArgs(typing, node, method, mapped, classSubst, true, typeArgs.toArray(new AST.TypeNode[0]))
+  }
+
+  /** Preserve each argument's formal position. Null slots represent closures
+   *  awaiting an expected parameter type, so they do not constrain a variable. */
+  static def inferWithoutDefaults(typing: Typing, node: AST.Node, method: TypedAST.Method, args: TypedAST.Term[],
+                                  classSubst: Subst[String, TypedAST.Type], expectedReturn: TypedAST.Type): Subst[String, TypedAST.Type] {
+    if method.typeParameters().length == 0 { return TypingGlue::noSubst() }
+    return ScalaInterop::map(constraints(typing, node, method, args, classSubst, expectedReturn, true).constrainedOnly())
+  }
+
+  static def infer(typing: Typing, node: AST.Node, method: TypedAST.Method, args: TypedAST.Term[],
+                   classSubst: Subst[String, TypedAST.Type], expectedReturn: TypedAST.Type, reportErrors: Boolean): Subst[String, TypedAST.Type] {
+    if method.typeParameters().length == 0 { return TypingGlue::noSubst() }
+    return ScalaInterop::map(constraints(typing, node, method, args, classSubst, expectedReturn, reportErrors).withDefaults())
+  }
+
+  /** Overload selection must discard a method whose bounds have no solution (#2431). */
+  static def inferApplicable(typing: Typing, node: AST.Node, method: TypedAST.Method, args: TypedAST.Term[],
+                             classSubst: Subst[String, TypedAST.Type], expectedReturn: TypedAST.Type): Subst[String, TypedAST.Type]? {
+    if method.typeParameters().length == 0 { return TypingGlue::noSubst() }
+    val run = constraints(typing, node, method, args, classSubst, expectedReturn, false)
+    val result = run.withDefaults()
+    if run.limitsConflict() { return null }
+    return ScalaInterop::map(result)
+  }
+}

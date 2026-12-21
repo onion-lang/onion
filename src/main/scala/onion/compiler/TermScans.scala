@@ -4,7 +4,7 @@ package onion.compiler
  * The walks over the typed tree that typing, the optimizations and code generation rely
  * on, as the compiler calls the ones written in Onion
  * (`src/main/onion-late/onion/compiler/OnionTermScans.on`, a late source loaded by name).
- * [[TermWalk]], `TermContainsTry` and `CapturedVariableCollector` delegate here.
+ * [[TermWalk]] delegates here. Code generation calls these scans through `MethodScans.on`.
  */
 trait TermScans {
   /** The direct children of a term or statement: every term and statement it holds. */

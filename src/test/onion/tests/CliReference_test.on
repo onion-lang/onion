@@ -1,0 +1,90 @@
+import {
+  java.util.TreeSet
+  java.util.regex.Pattern
+  regression.ReferenceSuite
+}
+
+class CliReferenceSpec extends ReferenceSuite {
+  def names(source: String, regex: String): TreeSet[String] {
+    val result = new TreeSet[String]()
+    val matcher = Pattern::compile(regex).matcher(source)
+    while matcher.find() { result.add(matcher.group(1)) }
+    assert(!result.isEmpty(), regex)
+    return result
+  }
+
+  def declaredFlags(): TreeSet[String] =
+    names(read("src/main/onion-late/onion/tools/OnionCompilerOptions.on"), "static val \\w+: String = \"(-[^\"]*)\"")
+
+  def checkUsage(page: String, file: String): void {
+    val text = read("src/main/onion-late/onion/tools/" + file + ".on")
+    val usage = text.substring(text.indexOf("Options:"))
+    val flags = names(usage, "\"\\s+(-{1,2}[A-Za-z][\\w-]*)")
+    flags.removeAll(["-h", "--help", "-v", "--version"])
+    assert(!flags.isEmpty())
+    val doc = read(page)
+    foreach flag in flags { assert(doc.contains("`" + flag), flag) }
+  }
+
+  def subcommands(): TreeSet[String] {
+    val source = read("src/main/onion/onion/tools/OnionCliArguments.on")
+    val usage = source.substring(source.indexOf("\"Usage:"), source.indexOf("/** `new <name>`"))
+    return names(usage, "\"\\s+onion (\\w+)")
+  }
+
+  def afterHeading(page: String, heading: String): Int {
+    val matcher = Pattern::compile("(?m)^## (" + heading + ")$").matcher(page)
+    assert(matcher.find(), heading)
+    return matcher.end()
+  }
+
+  def deferred(path: String): String {
+    val page = read(path)
+    val start = afterHeading(page, "Deferred|対象外の機能")
+    val end = page.indexOf("\n## ", start)
+    return if end < 0 { page.substring(start) } else { page.substring(start, end) }
+  }
+
+public:
+  def this {
+    test("compiler options include --profile-compile") { assert(declaredFlags().contains("--profile-compile")) }
+    foreach path in ["CLAUDE.md", "docs/ja/CLAUDE_ja.md"] {
+      test(path + " covers compiler flags") {
+        val doc = read(path)
+        foreach flag in declaredFlags() { assert(doc.contains(flag), flag) }
+      }
+    }
+    foreach folder in ["docs/tools/", "docs/ja/tools/"] {
+      test(folder + "compiler.md covers onionc usage") {
+        checkUsage(folder + "compiler.md", "OnionCompilerFrontend")
+      }
+      test(folder + "script-runner.md covers onion usage") {
+        checkUsage(folder + "script-runner.md", "OnionScriptRunner")
+      }
+      test(folder + "project-cli.md lists current commands") {
+        val page = read(folder + "project-cli.md")
+        val start = page.indexOf("```text", afterHeading(page, "Commands|コマンド"))
+        assert(start >= 0)
+        val block = page.substring(start, page.indexOf("```", start + 7))
+        val listed = names(block, "(?m)^onion (\\w+)")
+        val actual = subcommands()
+        assert(actual.containsAll(listed), listed.toString())
+        actual.remove("repl")
+        assert(listed.containsAll(actual), actual.toString())
+      }
+    }
+    test("both pages explain test, doc and fmt") {
+      foreach path in ["docs/tools/project-cli.md", "docs/ja/tools/project-cli.md"] {
+        val page = read(path)
+        foreach command in ["test", "doc", "fmt"] { assert(page.contains("### `onion " + command), command) }
+      }
+    }
+    test("the formatter is no longer deferred") {
+      assert(subcommands().contains("fmt"))
+      assert(!deferred("docs/tools/project-cli.md").toLowerCase(java.util.Locale::ROOT).contains("formatter"))
+      assert(!deferred("docs/ja/tools/project-cli.md").contains("フォーマッター"))
+    }
+  }
+}
+
+new CliReferenceSpec().run()

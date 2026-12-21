@@ -1,0 +1,190 @@
+import {
+  java.io.ByteArrayOutputStream
+  java.io.PrintStream
+  java.util.ArrayList
+  java.util.regex.Pattern
+  regression.ReferenceSuite
+}
+
+class GuideExamplesSpec extends ReferenceSuite {
+  val flow: String = "docs/guide/control-flow.md"
+  val translated: String = "docs/ja/guide/control-flow.md"
+  val marker: String = "// an intermediate value"
+
+  def chapter(path: String, title: String, stopAtAnyHeading: Boolean = false): String {
+    val lines = read(path).lines().toList()
+    var start = 0
+    while start < lines.size() && lines.get(start).trim() != title { start += 1 }
+    assert(start < lines.size(), path + " missing " + title)
+    val child = title.substring(0, title.indexOf(" ")) + "#"
+    var i = start + 1
+    while i < lines.size() {
+      val line = lines.get(i).trim()
+      if line.startsWith("#") && (stopAtAnyHeading || !line.startsWith(child)) { break }
+      i += 1
+    }
+    return String::join("\n", lines.subList(start + 1, i))
+  }
+
+  def blocks(text: String, onionOnly: Boolean = false): List[String] {
+    val lines = text.lines().toList()
+    val result = new ArrayList[String]()
+    var i = 0
+    while i < lines.size() {
+      val line = lines.get(i).trim()
+      if line.startsWith("```") {
+        val start = i + 1
+        i = start
+        while i < lines.size() && !lines.get(i).trim().startsWith("```") { i += 1 }
+        assert(i < lines.size(), "Unclosed code fence")
+        if !onionOnly || line.startsWith("```onion") {
+          result.add(String::join("\n", lines.subList(start, i)))
+        }
+      }
+      i += 1
+    }
+    return result
+  }
+
+  def output(source: String): String {
+    val bytes = new ByteArrayOutputStream()
+    val saved = System::out
+    try (val stream = new PrintStream(bytes, true, "UTF-8")) {
+      try {
+        System::setOut(stream)
+        val result = runScript(source, "doc-sample.on")
+        assert(result.succeeded(), source)
+      } finally {
+        System::setOut(saved)
+      }
+    }
+    return bytes.toString("UTF-8").replace("\r\n", "\n")
+  }
+
+  def intermediate(path: String, title: String): void {
+    val samples = blocks(chapter(path, title))
+    assert(samples.size() >= 2)
+    val actual = output(samples.get(0)).lines().toList()
+    val expected = samples.get(1).lines().toList()
+    assertEquals(actual.size(), expected.size())
+    for var i: Int = 0; i < expected.size(); i++ { assertEquals(actual.get(i).trim(), expected.get(i).trim()) }
+  }
+
+  def part(path: String, first: String, next: String): String {
+    val text = read(path)
+    val start = text.indexOf(first)
+    val end = text.indexOf(next, start)
+    assert(start >= 0 && end > start, path)
+    return text.substring(start, end)
+  }
+
+  def functional(): String = part("docs/ja/examples/functional.md", "## 末尾ラムダ構文", "## 次のステップ")
+
+public:
+  def this {
+    foreach keyword in ["break", "continue"] {
+      test("labeled " + keyword + " prints the documented output") {
+        val samples = blocks(chapter(flow, "### Labeled Break and Continue", true))
+        val i = if keyword == "break" { 0 } else { 2 }
+        assert(samples.size() >= i + 2)
+        assert(samples.get(i).contains(keyword + " "))
+        assertEquals(output(samples.get(i)).trim(), samples.get(i + 1).trim())
+      }
+    }
+    test("the Japanese control flow guide shows a labeled loop") {
+      val text = chapter(translated, "## break / continue", true)
+      assert(Pattern::compile("\\b\\w+:\\s*(while|for|foreach|do)\\b").matcher(text).find())
+    }
+    test("labeled transfers through synchronized and resource blocks are documented") {
+      val text = chapter(translated, "## break / continue", true)
+      assert(text.contains("synchronized") && text.contains("try"))
+    }
+    test("the English guide documents short circuiting") { chapter(flow, "### Error Short-Circuiting") }
+    test("the Japanese guide explains the first failing bind") {
+      val text = chapter(translated, "## Do記法（モナド合成）")
+      assert(text.contains("失敗") && text.contains("打ち切"))
+    }
+    test("the failing bind example prints the claimed output") {
+      val samples = blocks(chapter(translated, "## Do記法（モナド合成）"))
+      assert(samples.size() >= 3)
+      assert(samples.get(1).contains("Option::none()"))
+      assertEquals(output(samples.get(1)).trim(), samples.get(2).trim())
+    }
+    test("intermediate values and side effects match English output") {
+      intermediate(flow, "### Intermediate Values and Side Effects")
+    }
+    test("intermediate values and side effects match Japanese output") {
+      intermediate(translated, "### 途中の値と副作用")
+    }
+    test("the heading and introduction describe the local declaration accurately") {
+      val doc = read(flow)
+      val index = doc.indexOf(marker)
+      assert(index >= 0)
+      val start = doc.lastIndexOf("\n### ", index)
+      assert(start >= 0)
+      val before = doc.substring(start, index).toLowerCase(java.util.Locale::ROOT)
+      assert(!before.contains("regular expression") && !before.contains("regex"))
+    }
+    test("the local declaration example uses bind and yield without regex") {
+      var seen = false
+      foreach example in blocks(read(flow)) {
+        if example.contains(marker) {
+          assert(!example.contains("re\""))
+          assert(example.contains("<-") && example.contains("yield"))
+          seen = true
+        }
+      }
+      assert(seen)
+    }
+    test("nullable equality example contrasts identity and prints the documented output") {
+      val path = "docs/guide/null-safety.md"
+      var heading = ""
+      foreach line in read(path).lines().toList() {
+        if line.trim().startsWith("#") && line.contains("Null-Safe Value Equality") {
+          heading = line.trim()
+          break
+        }
+      }
+      assert(!heading.isEmpty())
+      val text = chapter(path, heading, true)
+      assert(text.contains("==="))
+      val samples = blocks(text)
+      assert(samples.size() >= 2)
+      assertEquals(output(samples.get(0)).trim(), samples.get(1).trim())
+    }
+    test("limitations describe opting into mutual recursion") {
+      val doc = read("docs/guide/functions.md")
+      val index = doc.indexOf("**Limitations:**")
+      assert(index >= 0)
+      assert(doc.indexOf("mutual recursion", index) >= 0 && doc.indexOf("@TailRecursive", index) >= 0)
+    }
+    test("the mutual recursion example prints true") {
+      val text = part("docs/guide/functions.md", "### Mutual Recursion", "## Method Overloading")
+      val example = blocks(text).get(0)
+      assert(example.contains("@TailRecursive"))
+      assertEquals(output(example).trim(), "true")
+    }
+    test("the Japanese function guide describes mutual recursion") {
+      val doc = read("docs/ja/guide/functions.md")
+      assert(doc.contains("相互再帰") && doc.contains("@TailRecursive"))
+    }
+    test("Map.Entry in both examples retains its type arguments") {
+      val example = "Map.Entry[String, Integer]"
+      assert(blocks(chapter("docs/guide/collections.md", "## Map Iteration")).get(0).contains(example))
+      assert(blocks(chapter("docs/ja/guide/collections.md", "## マップのイテレーション")).get(0).contains(example))
+    }
+    test("Japanese functional examples cover primitive generics") {
+      val text = functional()
+      assert(text.contains("プリミティブ"))
+      assert(text.contains("Comparator") || text.contains("Predicate"))
+    }
+    test("the two primitive generic examples produce the same output") {
+      val en = part("docs/examples/functional.md", "## Primitive Generics with Java Functional Interfaces", "## Next Steps")
+      val ja = blocks(functional(), true)
+      assert(!ja.isEmpty())
+      assertEquals(output(ja.get(ja.size() - 1)), output(blocks(en, true).get(0)))
+    }
+  }
+}
+
+new GuideExamplesSpec().run()

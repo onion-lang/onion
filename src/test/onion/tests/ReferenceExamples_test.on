@@ -1,0 +1,184 @@
+import {
+  java.util.HashSet
+  java.util.regex.Pattern
+  regression.ReferenceSuite
+}
+
+class ReferenceExamplesSpec extends ReferenceSuite {
+  val aliases: List[String] = [
+    // import aliases for java.lang wrappers
+    "JInteger", "JLong", "JDouble", "JFloat", "JShort", "JByte", "JBoolean", "JCharacter",
+    "JString", "JObject",
+    // JDK types usable without an onion.* counterpart
+    "Math", "System", "Thread", "Runtime", "Integer", "Long", "Double", "Float",
+    "Short", "Byte", "Boolean", "Character", "String", "Object", "Class", "Arrays",
+    "Collections", "Objects", "Optional", "Pattern", "Matcher", "StringBuilder", "Set",
+    "LocalDate", "LocalDateTime", "Duration", "Instant", "BigInteger", "BigDecimal",
+    // record types defined by the examples themselves; `derive!` synthesizes
+    // `toJson`/`fromYaml`/… onto the USER's type, not onto an onion.* class
+    "ServerConfig", "User", "Point", "Person", "Pt"
+  ]
+
+  def members(name: String): HashSet[String]? {
+    try {
+      val cls = Class::forName("onion." + name)
+      val result = new HashSet[String]()
+      foreach method in cls.getMethods() { result.add(method.getName()) }
+      foreach field in cls.getFields() { result.add(field.getName()) }
+      return result
+    } catch absent: ClassNotFoundException {
+      return null
+    }
+  }
+
+  def table(path: String, ja: Boolean): String {
+    val text = read(path)
+    val heading = if ja { "## モジュール一覧" } else { "## Modules at a glance" }
+    val stop = if ja { "ほとんど" } else { "Most helpers" }
+    val index = text.indexOf(heading)
+    assert(index >= 0)
+    val end = text.indexOf(stop, index)
+    return if end < 0 { text.substring(index) } else { text.substring(index, end) }
+  }
+
+  def bullets(path: String, marker: String): String {
+    val lines = read(path).lines().toList()
+    var i = 0
+    while i < lines.size() && !lines.get(i).contains(marker) { i += 1 }
+    assert(i < lines.size(), marker)
+    val start = i + 1
+    i = start
+    while i < lines.size() && lines.get(i).trim().startsWith("- `") { i += 1 }
+    assert(i > start)
+    return String::join("\n", lines.subList(start, i))
+  }
+
+  def checkSummary(path: String, marker: String): void {
+    val doc = bullets(path, marker)
+    val pattern = Pattern::compile("`([A-Z][A-Za-z0-9]*)`")
+    val names = pattern.matcher(table("docs/reference/stdlib.md", false))
+    while names.find() {
+      val name = names.group(1)
+      if !aliases.contains(name) && members(name) != null { assert(doc.contains(names.group()), name) }
+    }
+  }
+
+  def slug(title: String): String =
+    title.trim().toLowerCase(java.util.Locale::ROOT).replaceAll("[^\\p{L}\\p{Nd}_\\s-]", "").replaceAll("[\\s-]+", "-")
+
+public:
+  def this {
+    test("the Standard Library list names real classes") {
+      val lines = bullets("CLAUDE.md", "**Standard Library**")
+      val names = Pattern::compile("- `([A-Z][A-Za-z0-9]*)`").matcher(lines)
+      while names.find() {
+        val name = names.group(1)
+        if !aliases.contains(name) { assert(members(name) != null, name) }
+      }
+    }
+    test("English summary covers the module table") { checkSummary("CLAUDE.md", "**Standard Library**") }
+    test("Japanese summary covers the module table") { checkSummary("docs/ja/CLAUDE_ja.md", "**標準ライブラリ**") }
+    test("Timing.measure has labeled and unlabeled overloads") {
+      val arities = new HashSet[Integer]()
+      foreach m in onion.Timing::class.getDeclaredMethods() {
+        if m.getName() == "measure" { arities.add(m.getParameterCount()) }
+      }
+      assert(arities.size() == 2 && arities.contains(1) && arities.contains(2))
+    }
+    test("Timing.formatNanos uses ASCII units") {
+      assertEquals(onion.Timing::formatNanos(123L), "123ns")
+      assertEquals(onion.Timing::formatNanos(45670L), "45.67us")
+      assertEquals(onion.Timing::formatNanos(12340000L), "12.34ms")
+      assertEquals(onion.Timing::formatNanos(1230000000L), "1.23s")
+    }
+    test("Timing.on shows the same unit signs") {
+      assert(read("src/main/onion/onion/Timing.on").contains("Examples: \"500ns\", \"1.23us\", \"4.56ms\", \"1.23s\""))
+    }
+    val description = onion.Scalars::read("Int", "http", null, "port").defects().get(0).describe()
+    test("Scalars.read describes the actual text without quotes") {
+      assertEquals(description, "port: expected Int, found http")
+    }
+    test("the Resources heading is translated") {
+      var found = false
+      foreach line in read("docs/ja/reference/stdlib.md").lines().toList() {
+        assert(line.trim() != "## Resources Module")
+        if line.trim() == "## Resources モジュール" { found = true }
+      }
+      assert(found)
+    }
+    foreach prefix in ["docs/reference/", "docs/ja/reference/"] {
+      val ja = prefix.contains("/ja/")
+      val path = prefix + "stdlib.md"
+      test(path + " names real library calls") {
+        val calls = Pattern::compile("\\b([A-Z][A-Za-z0-9]*)::([a-zA-Z][A-Za-z0-9_]*)").matcher(read(path))
+        var seen = false
+        while calls.find() {
+          if !aliases.contains(calls.group(1)) {
+            val actual = members(calls.group(1))
+            assert(actual != null && actual!!.contains(calls.group(2)), calls.group())
+            seen = true
+          }
+        }
+        assert(seen)
+      }
+      test(path + " includes resources and ranges in the table") {
+        val text = table(path, ja)
+        foreach name in ["Range", "FileResource", "HttpResource", "Lossless"] { assert(text.contains("`" + name + "`"), name) }
+      }
+      test(path + " shows labeled measurement") {
+        assert(Pattern::compile("Timing::measure\\(\\s*\"").matcher(read(path)).find())
+      }
+      test(path + " uses ASCII units in the formatting example") {
+        val label = if ja { "// 出力形式: " } else { "// Output formats: " }
+        assert(read(path).contains(label + "\"123ns\", \"45.67us\", \"12.34ms\", \"1.23s\""))
+      }
+      test(path + " shows the actual scalar defect") { assert(read(path).contains("// " + description)) }
+      foreach example in [["Hash", "\"password\".sha256("], ["Codec", "\"Hello\".base64Encode("],
+                          ["Text", ".wrap(40)"], ["Format", "1536L).bytes("]] {
+        val heading = "## " + example.get(0) + (if ja { " モジュール" } else { " Module" })
+        test(path + " shows extension syntax in " + heading) {
+          assert(moduleSection(path, heading).contains(example.get(1)))
+        }
+      }
+      test(prefix + "specification.md covers both array forms of auto-CLI") {
+        val doc = read(prefix + "specification.md")
+        val start = doc.indexOf("### Auto-CLI")
+        val end = doc.indexOf(if ja { "## 警告" } else { "## Warnings" }, start)
+        assert(start >= 0 && end > start)
+        val text = doc.substring(start, end)
+        assert(text.contains("def main(args: String[])"))
+        assert(text.contains("def main(cmd: String, files: String[])"))
+        assert(text.indexOf("String[]") != text.lastIndexOf("String[]"))
+      }
+    }
+    val effects = ["docs/reference/effects.md", "docs/ja/reference/effects.md"]
+    test("both guides describe the shipped capability layer") {
+      foreach path in effects {
+        val doc = read(path)
+        assert(!doc.contains("once it lands") && !doc.contains("はガイド側で解説します"))
+      }
+    }
+    test("both effects pages link to the tools guide") {
+      foreach path in effects { assert(read(path).contains("guide/tools.md")) }
+    }
+    val anchors = ["basic.md#hello-world", "basic.md#配列", "basic.md#ユーザー入力", "oop.md#クラスとオブジェクト",
+      "oop.md#継承", "oop.md#インターフェース", "functional.md#ラムダ式", "functional.md#クロージャ", "functional.md#再帰"]
+    test("the Japanese examples index links to each example") {
+      val index = read("docs/ja/examples/index.md")
+      foreach anchor in anchors { assert(index.contains(anchor), anchor) }
+    }
+    test("the linked anchors resolve to headings") {
+      foreach anchor in anchors {
+        val parts = anchor.split("#", 2)
+        val headings = Pattern::compile("(?m)^##\\s+(.+?)\\s*$").matcher(read("docs/ja/examples/" + parts[0]))
+        var found = false
+        while headings.find() {
+          if slug(headings.group(1)) == parts[1] { found = true }
+        }
+        assert(found, anchor)
+      }
+    }
+  }
+}
+
+new ReferenceExamplesSpec().run()

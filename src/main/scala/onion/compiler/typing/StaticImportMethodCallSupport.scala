@@ -19,6 +19,8 @@ private[compiler] final class StaticImportMethodCallSupport(
   calls: MethodCallTyping
 ) {
   private val overloadSupport = new CallOverloadSupport(calls.typing, calls)
+  private val part: StaticImportCalls = MethodCallParts.staticImportCalls(new MethodCallHost(calls, bodyContext, null))
+  private def onion: StaticImportCalls = if (part == null || StandIns.forced) null else part
 
   private sealed trait StaticImportResolution
   private case class StaticImportResolved(method: Method, term: Term) extends StaticImportResolution
@@ -32,6 +34,15 @@ private[compiler] final class StaticImportMethodCallSupport(
     params: Array[Term],
     expected: Type,
     context: LocalContext = null
+  ): MethodFallbackLookup[Term] =
+    if (onion != null) onion.resolveStaticImportMethodCall(node, params, expected, context).asInstanceOf[MethodFallbackLookup[Term]]
+    else standInResolve(node, params, expected, context)
+
+  private def standInResolve(
+    node: AST.UnqualifiedMethodCall,
+    params: Array[Term],
+    expected: Type,
+    context: LocalContext
   ): MethodFallbackLookup[Term] = {
     val mappedTypeArgs =
       if (node.typeArgs.nonEmpty) {
@@ -86,6 +97,15 @@ private[compiler] final class StaticImportMethodCallSupport(
    * typing the other arguments failed (already reported).
    */
   def soleImportedTypeFor(
+    node: AST.UnqualifiedMethodCall,
+    context: LocalContext,
+    expected: Type,
+    untypedClosureIndices: Set[Int]
+  ): Option[Option[(ClassType, Array[Term])]] =
+    if (onion != null) onion.soleImportedTypeFor(node, context, expected, untypedClosureIndices).asInstanceOf[Option[Option[(ClassType, Array[Term])]]]
+    else standInSoleImportedTypeFor(node, context, expected, untypedClosureIndices)
+
+  private def standInSoleImportedTypeFor(
     node: AST.UnqualifiedMethodCall,
     context: LocalContext,
     expected: Type,

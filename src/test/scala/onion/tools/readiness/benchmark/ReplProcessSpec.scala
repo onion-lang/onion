@@ -46,7 +46,7 @@ class ReplProcessSpec extends AnyFunSpec with Matchers:
       val client = ProcessReplClient.start(
         JvmRuntime.current(),
         workingDirectory,
-        timeoutMillis = 30000L
+        30000L
       )
       try
         client.submit("val baseline = 40")
@@ -56,7 +56,7 @@ class ReplProcessSpec extends AnyFunSpec with Matchers:
 
     it("waits for a forcibly destroyed REPL before returning from close"):
       val process = new StubbornProcess()
-      val client = ProcessReplClient.attach(process, timeoutMillis = 1000L)
+      val client = ProcessReplClient.attach(process, 1000L)
 
       client.close()
 

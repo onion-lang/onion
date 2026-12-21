@@ -15,6 +15,7 @@ import {
  *   a[i] = v       an array element; on a List or Map, the `set`/`put` call it stands for
  *   o.f = v        a field, else a property setter `setF(v)`
  *   C::f = v       a static field
+ *   x op= v        `x = x op v`, with the receiver and index of `a[i] op= v` run once
  *
  * A `val` target is E0049; `o?.f = v` and `o?[i] = v` get the lvalue hint.
  *
@@ -145,6 +146,25 @@ final class OnionAssignments conforms Assignments {
     val inherited = definition.findField(name)
     if staticField(inherited) { return pairOf(definition, inherited) }
     return null
+  }
+
+  def compoundSimple(node: AST.Expression, lhs: AST.Expression, rhs: AST.Expression, kind: Object, context: LocalContext): TypedAST.Term {
+    val binaryOp = host.compoundOperation(kind, node.location(), lhs, rhs)
+    // `E1 op= E2` is `E1 = (T)(E1 op E2)` for a Byte, Short or Char variable: a local, or
+    // a bare name that is a static field or top-level var (#2319, #3219).
+    var targetType: TypedAST.Type? = null
+    if lhs is AST.Id {
+      val name = (lhs as AST.Id).name()
+      val bind = context.lookup(name)
+      if bind != null {
+        targetType = bind.tp()
+      } else {
+        val found = implicitStaticField(name)
+        if found != null { targetType = ((found as Object[])[1] as TypedAST.FieldRef).`type`() }
+      }
+    }
+    val value = host.narrowedForCompound(node.location(), binaryOp, typeSlot(targetType))
+    return typeAssignment(new AST.Assignment(node.location(), lhs, value), context)
   }
 
   def processImplicitStaticFieldAssign(owner: Object, field: TypedAST.FieldRef, node: AST.Assignment, context: LocalContext): TypedAST.Term {
@@ -418,5 +438,37 @@ public:
     val term = host.processAssignable(node.rhs(), field.`type`(), value)
     if term == null { return none() }
     return new TypedAST.SetStaticField(typeRef, field, term)
+  }
+
+  /** `x op= v` is `x = x op v`; a Byte, Short or Char variable gets Java's implicit cast
+    * back (`b += 5`). `a[i] op= v` binds `a` and `i` to temps first, so each runs once. */
+  def typeCompoundAssignment(node: AST.Expression, lhs: AST.Expression, rhs: AST.Expression, kind: Object, context: LocalContext): TypedAST.Term {
+    if lhs is AST.Indexing {
+      val indexing = lhs as AST.Indexing
+      val rawTarget = typed(indexing.lhs(), context, null)
+      if rawTarget != null {
+        val rawIndex = typed(indexing.rhs(), context, null)
+        if rawIndex != null {
+          val target = rawTarget as TypedAST.Term
+          val index = rawIndex as TypedAST.Term
+          val arrName = context.newName()
+          val arrVar = context.add(arrName, target.`type`())
+          val idxName = context.newName()
+          val idxVar = context.add(idxName, index.`type`())
+          val loc = node.location()
+          val rewritten = new AST.Indexing(indexing.location(), new AST.Id(loc, arrName), new AST.Id(loc, idxName))
+          val assign = compoundSimple(node, rewritten, rhs, kind, context)
+          // A failed lowering has already reported: never retype the original.
+          if assign == null { return none() }
+          return new TypedAST.Begin(
+            new TypedAST.SetLocal(0, arrVar, target.`type`(), target),
+            new TypedAST.SetLocal(0, idxVar, index.`type`(), index),
+            assign as TypedAST.Term
+          )
+        }
+      }
+      // The receiver or index never typed: the plain lowering reports it.
+    }
+    return compoundSimple(node, lhs, rhs, kind, context)
   }
 }

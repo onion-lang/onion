@@ -191,6 +191,53 @@ final class BodyHost(bodyContext: TypingBodyContext, body: TypingBodyPass) {
       case Right(method) => method
       case Left(_) => null
     }
+  /** `lhs op rhs` as written source, for `lhs op= rhs`. */
+  def compoundOperation(kind: AnyRef, loc: Location, lhs: AST.Expression, rhs: AST.Expression): AST.Expression = {
+    import BinaryTerm.Kind.*
+    kind.asInstanceOf[BinaryTerm.Kind] match {
+      case ADD => new AST.Addition(loc, lhs, rhs)
+      case SUBTRACT => new AST.Subtraction(loc, lhs, rhs)
+      case MULTIPLY => new AST.Multiplication(loc, lhs, rhs)
+      case DIVIDE => new AST.Division(loc, lhs, rhs)
+      case MOD => new AST.Modulo(loc, lhs, rhs)
+      case BIT_AND => new AST.BitAnd(loc, lhs, rhs)
+      case BIT_OR => new AST.BitOr(loc, lhs, rhs)
+      case XOR => new AST.XOR(loc, lhs, rhs)
+      case BIT_SHIFT_L2 => new AST.MathLeftShift(loc, lhs, rhs)
+      case BIT_SHIFT_R2 => new AST.MathRightShift(loc, lhs, rhs)
+      case BIT_SHIFT_R3 => new AST.LogicalRightShift(loc, lhs, rhs)
+      case other => throw new IllegalArgumentException(s"Invalid compound assignment operator: $other")
+    }
+  }
+  /** `(T)(operation)` when the target is a Byte, Short or Char, as Java's `op=` narrows. */
+  def narrowedForCompound(loc: Location, operation: AST.Expression, target: Type): AST.Expression = {
+    val kind: AST.PrimitiveTypeKind = target match {
+      case BasicType.BYTE => AST.K_BYTE
+      case BasicType.SHORT => AST.K_SHORT
+      case BasicType.CHAR => AST.K_CHAR
+      case _ => null
+    }
+    if (kind != null) new AST.Cast(loc, operation, new AST.TypeNode(loc, new AST.PrimitiveType(kind), false)) else operation
+  }
+  // List and map literals (OnionCollectionLiterals.on)
+  def listElements(node: AST.ListLiteral): Array[AST.Expression] = node.elements.toArray
+  def mapKeys(node: AST.MapLiteral): Array[AST.Expression] = node.entries.map(_._1).toArray
+  def mapValues(node: AST.MapLiteral): Array[AST.Expression] = node.entries.map(_._2).toArray
+  def listOf(element: Type): Type = AppliedClassType(bodyContext.load("java.util.List"), scala.collection.immutable.List(element))
+  def mapOf(key: Type, value: Type): Type =
+    AppliedClassType(bodyContext.load("java.util.Map"), scala.collection.immutable.List(key, value))
+  def nullableOf(tp: Type): Type = NullableType.of(tp)
+  def joinsStrictly(upper: Type, other: Type): Boolean = TypeCheckingHelpers.joinsStrictly(bodyContext.table, upper, other)
+  def boundOf(tp: Type): Type = TypeCheckingHelpers.boundOf(tp)
+  def containsTypeVariable(tp: Type): Boolean = TypeCheckingHelpers.containsTypeVariable(tp)
+  def fitsWithoutConversion(expected: Type, actual: Type): Boolean = body.assignability.fitsWithoutConversion(expected, actual)
+  def isAssignable(left: Type, right: Type): Boolean = TypeRules.isAssignable(left, right)
+  def isBareNullableTypeVariable(tp: Type): Boolean = TypeRelations.isBareNullableTypeVariable(tp)
+  def primitiveOfBoxName(name: String): Type = onion.compiler.toolbox.Boxing.primitiveOfBoxName(name).orNull
+  def warnNullToNonNullable(location: Location, typeName: String): Unit = {
+    bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
+    bodyContext.warningReporter.nullToNonNullable(location, typeName)
+  }
   def VARIABLE_NOT_FOUND: SemanticError = SemanticError.VARIABLE_NOT_FOUND
   def TYPE_PARAMETER_MAY_BE_NULL: SemanticError = SemanticError.TYPE_PARAMETER_MAY_BE_NULL
   def INVALID_METHOD_CALL_TARGET: SemanticError = SemanticError.INVALID_METHOD_CALL_TARGET

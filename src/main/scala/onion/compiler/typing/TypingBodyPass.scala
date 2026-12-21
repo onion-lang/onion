@@ -36,9 +36,10 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
     bodyContext,
     typed(_, _, _),
     typeMemberSelection(_, _),
-    typeAssignment(_, _),
+    typeCompoundAssignment(_, _, _, _, _),
     trySelfMethodQuiet(_, _),
-    assignabilitySupport
+    assignabilitySupport,
+    CollectionLiterals.create(new BodyHost(bodyContext, this))
   )
   private val declarationBodySupport = new DeclarationBodySupport(
     typing,
@@ -79,6 +80,7 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
     patternMatchSupport.processNodes(nodes, typeRef, bind, context)
 
   def knownNonNullBoxed(actual: Term): Boolean = assignabilitySupport.knownNonNullBoxed(actual)
+  private[typing] def assignability: AssignabilitySupport = assignabilitySupport
   def onionMadeCollection(term: Term): Boolean = assignabilitySupport.onionMadeCollection(term)
   def elementReadReceiver(term: Term): Option[Term] = assignabilitySupport.elementReadReceiver(term)
 
@@ -401,6 +403,9 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
       case term => Some(term)
     }
 
+  def typeClassLiteral(node: AST.ClassLiteral): Option[Term] =
+    methodCallTyping.typeClassLiteral(node)
+
   def typeStaticMethodCall(node: AST.StaticMethodCall, context: LocalContext, expected: Type = null): Option[Term] =
     methodCallTyping.typeStaticMethodCall(node, context, expected)
 
@@ -451,6 +456,9 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
 
   def typeAssignment(node: AST.Assignment, context: LocalContext): Option[Term] =
     assignmentTyping.typeAssignment(node, context)
+
+  def typeCompoundAssignment(node: AST.Expression, lhs: AST.Expression, rhs: AST.Expression, binaryKind: BinaryKind, context: LocalContext): Option[Term] =
+    assignmentTyping.typeCompoundAssignment(node, lhs, rhs, binaryKind, context)
 
   def typeElvis(node: AST.Elvis, context: LocalContext, expected: Type = null): Option[Term] =
     expressionFormTyping.typeElvis(node, context, expected)

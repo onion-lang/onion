@@ -43,6 +43,15 @@ parallel and handed back in declaration order. Both are Onion code:
 
 - `-Donion.classbooks=scala` forces the Scala stand-ins, `StandInClassBook` and `StandInClassScheduler`.
 
+## Handing each node to its emitter
+
+The visitor that walks a method's terms and statements, hands each to the emitter for its
+kind and writes line-number entries, is Onion code:
+`src/main/onion-late/onion/compiler/backend/asm/OnionCodeVisitor.on`.
+
+- `-Donion.visitor=scala` forces the Scala stand-in, `AsmCodeGenerationVisitor`.
+- It is used only when every emitter it hands nodes to is the Onion one.
+
 | Check | Result |
 |---|---|
 | Same answers as the stand-in on malformed and well-formed attribute text, and on 400 random instruction streams, and on 300 random slot requests | `BackendBookkeepingParitySpec` |

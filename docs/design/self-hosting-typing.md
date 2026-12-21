@@ -95,11 +95,25 @@ enum.
 `OnionAssignments.on` types every assignment: a local, a bare field name (through `this`,
 or the class for a static field or a top-level `var`), `a[i] = v` on an array or as the
 `set`/`put` call on a `List` or `Map`, `o.f = v` (or the setter `setF(v)`), and `C::f = v`.
+Compound assignment `x op= v` is there too: `x = x op v`, with Java's cast back for a
+`Byte`, `Short` or `Char` variable, and the receiver and index of `a[i] op= v` bound to
+temps so each runs once.
 `AssignmentTyping` stays as the stand-in; `-Donion.assignments=scala` forces it.
 
 The check that a `List[E]` variable given another `Iterable[E]` should be declared
 `Iterable[E]` stays in Scala for now, in the `AssignmentTyping` object, and the Onion code
 reaches it through `BodyHost`.
+
+| Check | Result |
+|---|---|
+| Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+## Typing: list and map literals
+
+`OnionCollectionLiterals.on` types `[a, b]` and `[k: v]`. The element (key, value) type is
+the expected one when every element fits it, else the elements' join; a `null` element
+makes it nullable. An empty `[]` or `[:]` is typed after its siblings, from theirs.
+`SimpleExpressionTypingSupport` stays as the stand-in; `-Donion.literals=scala` forces it.
 
 | Check | Result |
 |---|---|

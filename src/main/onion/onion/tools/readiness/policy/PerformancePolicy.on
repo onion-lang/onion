@@ -1,0 +1,153 @@
+module onion.tools.readiness.policy
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.List
+  java.util.Map
+  onion.tools.readiness.benchmark.BenchmarkSummary
+  onion.tools.readiness.benchmark.BenchmarkFailure
+  onion.tools.readiness.benchmark.EnvironmentMetadata
+  onion.tools.readiness.benchmark.ScenarioResult
+}
+
+/** One scenario's verdict against its ceiling; `wireName` is its name in the JSON report. */
+enum PolicyCheckStatus(wireName: String) {
+  PASS("pass"),
+  FAIL("fail"),
+  NOT_APPLICABLE("not-applicable"),
+  UNKNOWN("unknown")
+}
+
+/** The verdict over every ceiling: informational off the reference lane. */
+enum PolicyOverallStatus(wireName: String) {
+  PASS("pass"),
+  FAIL("fail"),
+  INFORMATIONAL("informational")
+}
+
+/** A scenario's inclusive median and p95 ceilings. */
+record PerformanceBudget(scenarioId: String, medianCeilingNanos: Long, p95CeilingNanos: Long)
+
+/** One budget's check; the observed values are null when there is no summary. */
+record AbsolutePerformanceCheck(scenarioId: String, status: PolicyCheckStatus, medianNanos: JLong?, p95Nanos: JLong?, medianCeilingNanos: Long, p95CeilingNanos: Long, message: String)
+
+/** Every budget's check, whether this is the reference lane and why, and the overall verdict. */
+record AbsolutePerformanceEvaluation(referenceLane: Boolean, applicabilityReason: String, checks: List[AbsolutePerformanceCheck], overallStatus: PolicyOverallStatus)
+
+/**
+ * Absolute performance ceilings. They apply only on the reference lane (Ubuntu 24.04 on amd64,
+ * Eclipse Adoptium Java 21, 2 processors, 4 GiB of memory, a 2 GiB heap, G1); elsewhere every
+ * check is not-applicable and the verdict informational.
+ */
+final class AbsolutePerformancePolicy {
+  static val GIB: Long = 1024L * 1024L * 1024L
+  static val BUDGETS: List[PerformanceBudget] = java.util.Collections::unmodifiableList([
+    new PerformanceBudget("process-cold:onion:hello", 1500000000L, 2500000000L),
+    new PerformanceBudget("steady-fresh:onionc:hello", 150000000L, 300000000L),
+    new PerformanceBudget("steady-fresh:onionc:stats-app", 750000000L, 1200000000L),
+    new PerformanceBudget("persistent-session:repl:growing-state", 100000000L, 250000000L),
+    new PerformanceBudget("multi-file:onionc:automation-project", 2000000000L, 3000000000L)
+  ])
+public:
+  /** The ceilings, in report order. */
+  static def budgets(): List[PerformanceBudget] = BUDGETS
+
+  static def isReferenceLane(environment: EnvironmentMetadata): Boolean = referenceMismatches(environment).isEmpty()
+
+  static def evaluate(environment: EnvironmentMetadata, scenarios: List[ScenarioResult]): AbsolutePerformanceEvaluation {
+    val mismatches = referenceMismatches(environment)
+    val referenceLane = mismatches.isEmpty()
+    val byId: Map[String, ScenarioResult] = new HashMap[String, ScenarioResult]()
+    foreach result: ScenarioResult in scenarios { byId.put(result.metadata().id(), result) }
+    val checks: List[AbsolutePerformanceCheck] = new ArrayList[AbsolutePerformanceCheck]()
+    foreach budget: PerformanceBudget in BUDGETS {
+      val scenario: ScenarioResult? = byId.get(budget.scenarioId())
+      checks.add(checkOf(budget, scenario, referenceLane))
+    }
+    var overallStatus = PolicyOverallStatus::PASS
+    if !referenceLane {
+      overallStatus = PolicyOverallStatus::INFORMATIONAL
+    } else {
+      foreach value: AbsolutePerformanceCheck in checks {
+        if value.status() == PolicyCheckStatus::FAIL || value.status() == PolicyCheckStatus::UNKNOWN {
+          overallStatus = PolicyOverallStatus::FAIL
+        }
+      }
+    }
+    val reason = if referenceLane { "reference environment matched" } else { "reference environment mismatch: " + String::join(", ", mismatches) }
+    return new AbsolutePerformanceEvaluation(referenceLane, reason, checks, overallStatus)
+  }
+
+private:
+  def this { }
+
+  static def checkOf(budget: PerformanceBudget, scenario: ScenarioResult?, referenceLane: Boolean): AbsolutePerformanceCheck {
+    if !referenceLane {
+      val summary: BenchmarkSummary? = if scenario != null { scenario.summary() } else { null }
+      return check(budget, PolicyCheckStatus::NOT_APPLICABLE, summary, "absolute ceilings require the reference environment")
+    }
+    if scenario == null {
+      return check(budget, PolicyCheckStatus::UNKNOWN, null, "required scenario evidence is missing")
+    }
+    val failure: BenchmarkFailure? = scenario.failure()
+    if failure != null {
+      return check(budget, PolicyCheckStatus::UNKNOWN, scenario.summary(), "scenario failed: " + failure.message())
+    }
+    val value: BenchmarkSummary? = scenario.summary()
+    if value == null {
+      return check(budget, PolicyCheckStatus::UNKNOWN, null, "required scenario summary is missing")
+    }
+    val breaches: List[String] = new ArrayList[String]()
+    if value.medianNanos() > budget.medianCeilingNanos() { breaches.add("median") }
+    if value.p95Nanos() > budget.p95CeilingNanos() { breaches.add("p95") }
+    if breaches.isEmpty() {
+      return check(budget, PolicyCheckStatus::PASS, value, "within absolute ceiling")
+    }
+    return check(budget, PolicyCheckStatus::FAIL, value, String::join(" and ", breaches) + " exceeded absolute ceiling")
+  }
+
+  static def check(budget: PerformanceBudget, status: PolicyCheckStatus, summary: BenchmarkSummary?, message: String): AbsolutePerformanceCheck {
+    val median: JLong? = if summary != null { JLong::valueOf(summary.medianNanos()) } else { null }
+    val p95: JLong? = if summary != null { JLong::valueOf(summary.p95Nanos()) } else { null }
+    return new AbsolutePerformanceCheck(budget.scenarioId(), status, median, p95, budget.medianCeilingNanos(), budget.p95CeilingNanos(), message)
+  }
+
+  static def referenceMismatches(environment: EnvironmentMetadata): List[String] {
+    val result: List[String] = new ArrayList[String]()
+    if environment.osName() != "Linux" { result.add("operating system") }
+    if environment.osReleaseId() != "ubuntu" { result.add("distribution") }
+    if environment.osReleaseVersion() != "24.04" { result.add("distribution version") }
+    if environment.osArch() != "amd64" && environment.osArch() != "x86_64" { result.add("architecture") }
+    if environment.javaVendor() != "Eclipse Adoptium" { result.add("Java vendor") }
+    val major: JInteger? = javaMajor(environment.javaVersion())
+    if major == null || major.intValue() != 21 { result.add("Java major version") }
+    if environment.processors() != 2 { result.add("assigned processors") }
+    if environment.totalMemoryBytes() != 4L * GIB { result.add("assigned memory") }
+    if environment.maxHeapBytes() != 2L * GIB { result.add("maximum heap") }
+    var g1 = false
+    foreach name: String in environment.garbageCollectors() {
+      if name.startsWith("G1") { g1 = true }
+    }
+    if !g1 { result.add("garbage collector") }
+    return result
+  }
+
+  /** `21` for `21.0.11`, `8` for `1.8.0_412`; null when the version does not start with a number. */
+  static def javaMajor(version: String): JInteger? {
+    val parts = version.split("[._-]")
+    val first: JInteger? = if parts.length > 0 { parseInt(parts[0]) } else { null }
+    if first != null && first.intValue() == 1 {
+      return if parts.length > 1 { parseInt(parts[1]) } else { null }
+    }
+    return first
+  }
+
+  static def parseInt(raw: String): JInteger? {
+    try {
+      return JInteger::valueOf(Integer::parseInt(raw))
+    } catch e: NumberFormatException {
+      return null
+    }
+  }
+}

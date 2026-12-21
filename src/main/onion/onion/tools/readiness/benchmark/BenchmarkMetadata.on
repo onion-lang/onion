@@ -1,0 +1,111 @@
+module onion.tools.readiness.benchmark
+
+import {
+  java.lang.management.ManagementFactory
+  java.lang.management.GarbageCollectorMXBean
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+  java.nio.file.Paths
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.List
+  java.util.Map
+  com.sun.management.OperatingSystemMXBean as SunOperatingSystemMXBean
+}
+
+/** The commit benchmarked, and whether the work tree had changes. */
+record GitMetadata(commit: String, dirty: Boolean) {
+public:
+  /** The repository's HEAD and status, or why they could not be read. */
+  static def capture(repoRoot: Path): GitCapture {
+    try {
+      val commit = command(repoRoot, ["git", "rev-parse", "HEAD"])
+      if commit.error() != null { return new GitCapture(null, commit.error()) }
+      val status = command(repoRoot, ["git", "status", "--porcelain"])
+      if status.error() != null { return new GitCapture(null, status.error()) }
+      val commitText: String = commit.output() as String
+      val statusText: String = status.output() as String
+      return new GitCapture(new GitMetadata(commitText.trim(), !statusText.trim().isEmpty()), null)
+    } catch error: Throwable {
+      if BenchmarkEngine::isFatal(error) { throw error }
+      return new GitCapture(null, BenchmarkEngine::messageOf(error))
+    }
+  }
+
+private:
+  static def command(repoRoot: Path, args: List[String]): CommandOutput {
+    val process = new ProcessBuilder(args).directory(repoRoot.toFile()).redirectErrorStream(true).start()
+    var output = ""
+    try {
+      output = new String(process.getInputStream().readAllBytes(), StandardCharsets::UTF_8)
+    } finally {
+      process.getInputStream().close()
+    }
+    val exit = process.waitFor()
+    if exit == 0 { return new CommandOutput(output, null) }
+    return new CommandOutput(null, String::join(" ", args) + " failed with exit " + exit + ": " + output.trim())
+  }
+}
+
+/** A command's output, or the error that it failed. */
+record CommandOutput(output: String?, error: String?)
+
+/** The git metadata, or the error that it could not be read; exactly one is non-null. */
+record GitCapture(git: GitMetadata?, error: String?)
+
+/** `ID` and `VERSION_ID` of `/etc/os-release`, `unknown` when absent. */
+record OsRelease(id: String, version: String)
+
+/** The machine and JVM the benchmark ran on. */
+record EnvironmentMetadata(javaVendor: String, javaVersion: String, osName: String, osArch: String, osReleaseId: String, osReleaseVersion: String, processors: Int, totalMemoryBytes: Long, maxHeapBytes: Long, garbageCollectors: List[String], jvmArguments: List[String]) {
+public:
+  /** This JVM's environment. */
+  static def capture(): EnvironmentMetadata {
+    val release = osRelease()
+    val collectors: List[String] = new ArrayList[String]()
+    foreach bean: GarbageCollectorMXBean in ManagementFactory::getGarbageCollectorMXBeans() { collectors.add(bean.getName()) }
+    val arguments: List[String] = new ArrayList[String](ManagementFactory::getRuntimeMXBean().getInputArguments())
+    return new EnvironmentMetadata(
+      System::getProperty("java.vendor"),
+      System::getProperty("java.version"),
+      System::getProperty("os.name"),
+      System::getProperty("os.arch"),
+      release.id(),
+      release.version(),
+      Runtime::getRuntime().availableProcessors(),
+      physicalMemoryBytes(),
+      Runtime::getRuntime().maxMemory(),
+      collectors,
+      arguments
+    )
+  }
+
+  /** `ID` and `VERSION_ID` from os-release lines, unquoted; the last line with a key wins. */
+  static def parseOsRelease(lines: List[String]): OsRelease {
+    val values: Map[String, String] = new HashMap[String, String]()
+    foreach line: String in lines {
+      val parts = line.split("=", 2)
+      if parts.length == 2 {
+        var value = parts[1]
+        if value.startsWith("\"") { value = value.substring(1) }
+        if value.endsWith("\"") { value = value.substring(0, value.length() - 1) }
+        values.put(parts[0], value)
+      }
+    }
+    return new OsRelease(values.getOrDefault("ID", "unknown"), values.getOrDefault("VERSION_ID", "unknown"))
+  }
+
+private:
+  static def osRelease(): OsRelease {
+    val release = Paths::get("/etc/os-release")
+    if Files::isRegularFile(release) { return parseOsRelease(Files::readAllLines(release)) }
+    return new OsRelease("unknown", "unknown")
+  }
+
+  static def physicalMemoryBytes(): Long {
+    val bean = ManagementFactory::getOperatingSystemMXBean()
+    if bean is SunOperatingSystemMXBean { return (bean as SunOperatingSystemMXBean).getTotalMemorySize() }
+    return Runtime::getRuntime().maxMemory()
+  }
+}

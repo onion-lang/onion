@@ -1,6 +1,7 @@
 package onion.tools
 
 import onion.tools.readiness.benchmark.{
+  BenchmarkFailure,
   BenchmarkOptions,
   BenchmarkOutputFormat,
   BenchmarkRunConfig,
@@ -11,11 +12,14 @@ import onion.tools.readiness.benchmark.{
   GitMetadata,
   IterationPayload,
   PerformanceBenchmarkReport,
+  PhaseObservation,
   ScenarioKind,
   ScenarioMetadata,
+  ScenarioResult,
   SourceMetrics
 }
 import onion.tools.readiness.policy.{
+  AbsolutePerformanceCheck,
   AbsolutePerformanceEvaluation,
   PolicyOverallStatus
 }
@@ -23,6 +27,7 @@ import org.scalatest.funspec.AnyFunSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.nio.file.Files
+import scala.jdk.CollectionConverters.*
 
 class BenchmarkRunnerSpec extends AnyFunSpec with Matchers:
   private def report(
@@ -30,81 +35,85 @@ class BenchmarkRunnerSpec extends AnyFunSpec with Matchers:
     referenceLane: Boolean
   ): PerformanceBenchmarkReport =
     PerformanceBenchmarkReport(
-      schemaVersion = PerformanceBenchmarkReport.CurrentSchemaVersion,
-      generatedAt = "2026-07-24T00:00:00Z",
-      git = GitMetadata("deadbeef", dirty = false),
-      environment = EnvironmentMetadata(
-        javaVendor = "test",
-        javaVersion = "21",
-        osName = "Linux",
-        osArch = "amd64",
-        processors = 2,
-        maxHeapBytes = 1L,
-        garbageCollectors = Vector("test"),
-        jvmArguments = Vector.empty
+      PerformanceBenchmarkReport.currentSchemaVersion(),
+      "2026-07-24T00:00:00Z",
+      GitMetadata("deadbeef", false),
+      EnvironmentMetadata(
+        "test",
+        "21",
+        "Linux",
+        "amd64",
+        "unknown",
+        "unknown",
+        2,
+        0L,
+        1L,
+        Vector("test").asJava,
+        Vector.empty[String].asJava
       ),
-      runConfig = BenchmarkRunConfig(0, 1, 1000L),
-      scenarios = Vector.empty,
-      failures = Vector.empty,
-      policy = AbsolutePerformanceEvaluation(
-        referenceLane = referenceLane,
-        applicabilityReason = "test",
-        checks = Vector.empty,
-        overallStatus = policyStatus
+      BenchmarkRunConfig(0, 1, 1000L),
+      Vector.empty[ScenarioResult].asJava,
+      Vector.empty[BenchmarkFailure].asJava,
+      AbsolutePerformanceEvaluation(
+        referenceLane,
+        "test",
+        Vector.empty[AbsolutePerformanceCheck].asJava,
+        policyStatus
       )
     )
 
   describe("PerformanceBenchmarkReport policy outcome"):
     it("keeps a successful non-reference report informational"):
       val result = report(
-        PolicyOverallStatus.Informational,
+        PolicyOverallStatus.INFORMATIONAL,
         referenceLane = false
       )
 
-      result.policy.overallStatus shouldBe PolicyOverallStatus.Informational
+      result.policy.overallStatus shouldBe PolicyOverallStatus.INFORMATIONAL
       result.succeeded shouldBe true
 
     it("fails a report whose reference policy failed"):
-      val result = report(PolicyOverallStatus.Fail, referenceLane = true)
+      val result = report(PolicyOverallStatus.FAIL, referenceLane = true)
 
-      result.policy.overallStatus shouldBe PolicyOverallStatus.Fail
+      result.policy.overallStatus shouldBe PolicyOverallStatus.FAIL
       result.succeeded shouldBe false
 
   describe("BenchmarkRunner.buildReport"):
     it("returns a structured invalid-measurement report when workloads are missing"):
       val root = Files.createTempDirectory("onion-benchmark-missing-workloads")
       val options = BenchmarkOptions(
-        runConfig = BenchmarkRunConfig(0, 1, 1000L),
-        output = root.resolve("report.json"),
-        stdoutFormat = BenchmarkOutputFormat.Text
+        BenchmarkRunConfig(0, 1, 1000L),
+        root.resolve("report.json"),
+        BenchmarkOutputFormat.TEXT,
+        null
       )
 
       val report = BenchmarkRunner.buildReport(root, options)
 
       report.succeeded shouldBe false
-      report.scenarios shouldBe empty
-      report.failures.map(_.category) should contain (
-        FailureCategory.InvalidMeasurement
+      report.scenarios.asScala shouldBe empty
+      report.failures.asScala.map(_.category) should contain (
+        FailureCategory.INVALID_MEASUREMENT
       )
-      report.failures.map(_.message).mkString(" ") should include (
+      report.failures.asScala.map(_.message).mkString(" ") should include (
         "workload source does not exist"
       )
 
     it("uses scenario warmups unless the CLI overrides them"):
       val processScenario = new BenchmarkScenario:
-        override val metadata =
-          ScenarioMetadata("process", ScenarioKind.ProcessCold, "test", "hash")
-        override def defaultWarmupIterations: Int = 3
+        override def metadata(): ScenarioMetadata =
+          ScenarioMetadata("process", ScenarioKind.PROCESS_COLD, "test", "hash")
+        override def defaultWarmupIterations(): Int = 3
         override def open(): BenchmarkSession =
           throw new UnsupportedOperationException()
 
       BenchmarkRunner.effectiveConfig(
         processScenario,
-        BenchmarkOptions()
+        BenchmarkOptions.defaults()
       ).warmupIterations shouldBe 3
 
       val overrideOptions =
-        BenchmarkOptions.parse(Array("--warmups", "0")).toOption.get
+        BenchmarkOptions.parse(Array("--warmups", "0")).options
       BenchmarkRunner.effectiveConfig(
         processScenario,
         overrideOptions
@@ -117,26 +126,30 @@ class BenchmarkRunnerSpec extends AnyFunSpec with Matchers:
         warmups: Int
       ): BenchmarkScenario =
         new BenchmarkScenario:
-          override val metadata =
+          override def metadata(): ScenarioMetadata =
             ScenarioMetadata(id, kind, "test", "hash")
-          override def defaultWarmupIterations: Int = warmups
+          override def defaultWarmupIterations(): Int = warmups
           override def open(): BenchmarkSession = new BenchmarkSession:
             override def runIteration(index: Int): IterationPayload =
               IterationPayload(
-                Vector.empty,
+                Vector.empty[PhaseObservation].asJava,
                 SourceMetrics(1, 1, 1L, 1),
                 0
               )
 
       val scenarios = Vector(
-        scenario("process", ScenarioKind.ProcessCold, 3),
-        scenario("steady", ScenarioKind.SteadyFresh, 8)
+        scenario("process", ScenarioKind.PROCESS_COLD, 3),
+        scenario("steady", ScenarioKind.STEADY_FRESH, 8)
       )
-      val options = BenchmarkOptions(
-        runConfig = BenchmarkRunConfig(8, 1, 1000L)
+      val options = BenchmarkOptions.defaults().copy(
+        BenchmarkRunConfig(8, 1, 1000L),
+        BenchmarkOptions.defaults().output,
+        BenchmarkOutputFormat.TEXT,
+        null
       )
 
-      val results = BenchmarkRunner.runScenarios(scenarios, options)
+      val results =
+        BenchmarkRunner.runScenarios(scenarios.asJava, options).asScala.toVector
 
       results.map(_.runConfig.warmupIterations) shouldBe Vector(3, 8)
       results.map(_.warmups.size) shouldBe Vector(3, 8)

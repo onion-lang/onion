@@ -1,0 +1,90 @@
+module onion.tools.readiness.benchmark
+
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.Collections
+  java.util.List
+}
+
+/** Every iteration runs a one-file script in a new JVM (`onion.tools.ScriptRunner`) and checks its stdout. */
+final class ProcessColdScenario conforms BenchmarkScenario {
+  val workload: CompileWorkload
+  val runtime: JvmRuntime
+  val launcher: ProcessLauncher
+  val expectedStdout: String
+  val scenarioMetadata: ScenarioMetadata
+public:
+  def this(workload: CompileWorkload, runtime: JvmRuntime, launcher: ProcessLauncher, expectedStdout: String) {
+    BenchmarkRequire::check(workload.sourceCount() == 1, "process-cold script scenario requires exactly one source")
+    this.workload = workload
+    this.runtime = runtime
+    this.launcher = launcher
+    this.expectedStdout = expectedStdout
+    this.scenarioMetadata = new ScenarioMetadata("process-cold:onion:" + workload.id(), ScenarioKind::PROCESS_COLD, workload.label(), workload.workloadHash())
+  }
+
+  def metadata(): ScenarioMetadata = scenarioMetadata
+
+  def defaultWarmupIterations(): Int = 3
+
+  def open(): BenchmarkSession {
+    val workingDirectory = Files::createTempDirectory("onion-process-cold")
+    return new ProcessColdSession(this, workingDirectory)
+  }
+
+  /** One launch; throws `BenchmarkScenarioException` on a nonzero exit or unexpected stdout. */
+  def launch(workingDirectory: Path): IterationPayload {
+    val command: List[String] = [runtime.javaExecutable().toString(), "-cp", runtime.classPath(), "onion.tools.ScriptRunner", workload.paths().get(0).toString()]
+    val outcome = launcher.run(command, workingDirectory, ["TERM": "dumb"])
+    if outcome.exitCode() != 0 {
+      throw new BenchmarkScenarioException(workload.label() + " exited with exit code " + outcome.exitCode() + "; " + "stdout: " + bounded(outcome.stdout()) + "; " + "stderr: " + bounded(outcome.stderr()))
+    }
+    if normalize(outcome.stdout()) != normalize(expectedStdout) {
+      throw new BenchmarkScenarioException("unexpected stdout for " + workload.label() + ": " + outcome.stdout().trim())
+    }
+    return new IterationPayload(new ArrayList[PhaseObservation](), new SourceMetrics(workload.sourceCount(), workload.lineCount(), workload.byteCount(), 0), outcome.exitCode())
+  }
+
+  /** Deletes a directory tree, deepest entries first. */
+  static def deleteRecursively(root: Path): void {
+    if Files::exists(root) {
+      val entries = Files::walk(root)
+      try {
+        val all: List[Path] = new ArrayList[Path]()
+        val iterator = entries.iterator()
+        while iterator.hasNext() { all.add(iterator.next()) }
+        Collections::reverse(all)
+        foreach entry: Path in all { Files::deleteIfExists(entry) }
+      } finally {
+        entries.close()
+      }
+    }
+  }
+
+private:
+  static def normalize(value: String): String = value.replace("\r\n", "\n")
+
+  static def bounded(value: String): String {
+    val limit = 2048
+    val normalized = normalize(value).trim()
+    if normalized.length() <= limit { return normalized }
+    return normalized.substring(0, limit) + "…"
+  }
+}
+
+/** The session of `ProcessColdScenario`: a temporary working directory, removed on close. */
+final class ProcessColdSession conforms BenchmarkSession {
+  val scenario: ProcessColdScenario
+  val workingDirectory: Path
+public:
+  def this(scenario: ProcessColdScenario, workingDirectory: Path) {
+    this.scenario = scenario
+    this.workingDirectory = workingDirectory
+  }
+
+  def runIteration(index: Int): IterationPayload = scenario.launch(workingDirectory)
+
+  def close(): void { ProcessColdScenario::deleteRecursively(workingDirectory) }
+}

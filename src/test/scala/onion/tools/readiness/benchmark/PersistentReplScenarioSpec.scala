@@ -30,14 +30,14 @@ class PersistentReplScenarioSpec extends AnyFunSpec with Matchers:
       first.exitCode shouldBe 0
       second.sourceMetrics.lineCount shouldBe 3
       closes shouldBe 1
-      scenario.metadata.kind shouldBe ScenarioKind.PersistentSession
+      scenario.metadata.kind shouldBe ScenarioKind.PERSISTENT_SESSION
 
     it("closes the client when session setup fails"):
       var closes = 0
       val factory = new ReplClientFactory:
         override def open(): ReplClient = new ReplClient:
           override def submit(code: String): String =
-            throw BenchmarkScenarioException("setup failed")
+            throw new BenchmarkScenarioException("setup failed")
           override def close(): Unit = closes += 1
 
       intercept[BenchmarkScenarioException] {

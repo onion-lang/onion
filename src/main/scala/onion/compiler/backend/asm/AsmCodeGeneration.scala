@@ -80,7 +80,7 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
     val book: ClassBook = ClassBooks.book(host)
     val closureCodegen: ClosureCodegen =
       new ClosureCodegen(AsmCodeGeneration.this, config.outputDirectory, () => book.nextClosureId(), compiled => book.addClosure(compiled), sourceFileName(host))
-    var lastVisitor: AsmCodeGenerationVisitor = null
+    var lastVisitor: CodeVisitor = null
     var lastVisitorGen: GeneratorAdapter = null
     var lastVisitorLocals: LocalVarContext = null
     var lastVisitorClass: String = null
@@ -978,7 +978,7 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
   // One visitor per (generator, locals): local-variable emission re-enters here mid-body,
   // and a fresh visitor each time threw away its per-method caches (call shapes, the last
   // emitted line) and re-allocated its emitters.
-  private def withVisitor(gen: GeneratorAdapter, className: String, localVars: LocalVarContext)(action: AsmCodeGenerationVisitor => Unit): Unit =
+  private def withVisitor(gen: GeneratorAdapter, className: String, localVars: LocalVarContext)(action: CodeVisitor => Unit): Unit =
     val st = state
     if (st.lastVisitor != null) && (st.lastVisitorGen eq gen) && (st.lastVisitorLocals eq localVars) && (st.lastVisitorClass == className) then
       action(st.lastVisitor)
@@ -987,7 +987,8 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
       // method's visitor: that visitor holds the open loops, and a later `continue` or
       // `break` emitted through a fresh one would find none (#2913). Put it back afterwards.
       val (outer, outerGen, outerLocals, outerClass) = (st.lastVisitor, st.lastVisitorGen, st.lastVisitorLocals, st.lastVisitorClass)
-      val v = new AsmCodeGenerationVisitor(gen, className, localVars, this)
+      val inOnion = CodeVisitors.inOnion(gen, className, localVars, visitorHost)
+      val v = if inOnion != null then inOnion else new AsmCodeGenerationVisitor(gen, className, localVars, this)
       st.lastVisitor = v; st.lastVisitorGen = gen; st.lastVisitorLocals = localVars; st.lastVisitorClass = className
       try action(v)
       finally
@@ -1048,6 +1049,32 @@ class AsmCodeGeneration(config: CompilerConfig) extends BytecodeGenerator:
         val slot = slots.allocateSlot(set.index, boxType)
         gen.storeLocal(slot)
         gen.loadLocal(tempSlot) // Return the value
+
+  /** The accessors and super-call targets the call emitter asks for, in the method `gen` writes. */
+  private[asm] def callHost(gen: GeneratorAdapter, localVars: LocalVarContext): CallHost = new CallHost {
+    private def inClosure = localVars.isInstanceOf[ClosureLocalVarContext]
+    def adapt(actual: TypedAST.Type, expected: AsmType): Unit = adaptValueOnStack(gen, actual, expected)
+    def methodAccessor(method: TypedAST.Method, targetType: TypedAST.Type): String =
+      if inClosure then protectedAccessorFor(method, targetType).orNull else null
+    def fieldAccessor(field: TypedAST.FieldRef, owner: String, write: Boolean, targetType: TypedAST.Type): String =
+      if inClosure then protectedFieldAccessorFor(field, owner, write, Option(targetType)).orNull else null
+    def fieldAccessorDescriptor(field: TypedAST.FieldRef, write: Boolean): String = protectedFieldAccessorDescriptor(field, write)
+    def hostName: String = currentHostName
+    def superTarget(superClass: TypedAST.ClassType, method: TypedAST.Method): TypedAST.Method = superCallTarget(superClass, method).orNull
+  }
+
+  // What the visitor written in Onion asks of this class.
+  private val visitorHost: VisitorHost = new VisitorHost {
+    def emitRefLocal(gen: GeneratorAdapter, ref: RefLocal, localVars: LocalVarContext): Unit =
+      AsmCodeGeneration.this.emitRefLocal(gen, ref, localVars)
+    def emitSetLocal(gen: GeneratorAdapter, set: SetLocal, className: String, localVars: LocalVarContext): Unit =
+      AsmCodeGeneration.this.emitSetLocal(gen, set, className, localVars)
+    def emitNewClosure(gen: GeneratorAdapter, closure: NewClosure, className: String, localVars: LocalVarContext): Unit =
+      AsmCodeGeneration.this.emitNewClosure(gen, closure, className, localVars)
+    def emitStatement(gen: GeneratorAdapter, statement: ActionStatement, className: String, localVars: LocalVarContext): Unit =
+      emitStatementWithContext(gen, statement, className, localVars)
+    def callHost(gen: GeneratorAdapter, localVars: LocalVarContext): CallHost = AsmCodeGeneration.this.callHost(gen, localVars)
+  }
 
   // What the parts written in Onion ask of this class.
   private val memberHost: ClassHost = new ClassHost {

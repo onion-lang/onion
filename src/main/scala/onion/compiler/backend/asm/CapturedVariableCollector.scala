@@ -200,7 +200,7 @@ private[compiler] object CapturedVariableCollector {
         visitStatement(stmt.statement)
 
       case _: BoolValue | _: ByteValue | _: CharacterValue | _: DoubleValue | _: FloatValue | _: IntValue |
-          _: LongValue | _: ShortValue | _: StringValue | _: NullValue |
+          _: LongValue | _: ShortValue | _: StringValue | _: NullValue | _: ClassLiteral |
           _: RefStaticField | _: OuterThis | _: This =>
         ()
 

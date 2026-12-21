@@ -1,0 +1,339 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.LocalContext
+  onion.compiler.TypedAST
+}
+
+/**
+ * List and map literals, typed in Onion.
+ *
+ *   [a, b, c]      a `List[E]`: E is the expected element type when every element fits
+ *                  it, else the elements' join; a `null` element makes E nullable
+ *   [k: v, ...]    a `Map[K, V]`, the same way for keys and values
+ *   [] / [:]       typed after their siblings, and from theirs (`[[1, 2], []]`)
+ *
+ * A `null` for a primitive slot is E0000 at the `null` (#2895); a `null` for a non-null
+ * object slot is W0012 (#3260).
+ *
+ * It answers as `SimpleExpressionTypingSupport` does, the Scala code that stays as the
+ * stand-in for a compiler built without this class (docs/design/self-hosting-bootstrap.md,
+ * "late sources").
+ */
+final class OnionCollectionLiterals conforms CollectionLiterals {
+  val host: BodyHost
+
+  static def none(): TypedAST.Term {
+    val absent: TypedAST.Term? = null
+    return absent as TypedAST.Term
+  }
+  static def items2(a: Object?, b: Object?): Object[] {
+    val xs = new Object[2]
+    xs[0] = a
+    xs[1] = b
+    return xs
+  }
+  static def items3(a: Object?, b: Object?, c: Object?): Object[] {
+    val xs = new Object[3]
+    xs[0] = a
+    xs[1] = b
+    xs[2] = c
+    return xs
+  }
+  static def typeSlot(t: TypedAST.Type?): TypedAST.Type = t as TypedAST.Type
+  static def isEmptyCollectionLiteral(e: AST.Expression): Boolean {
+    if e is AST.ListLiteral { return (e as AST.ListLiteral).elements().isEmpty() }
+    if e is AST.MapLiteral { return (e as AST.MapLiteral).entries().isEmpty() }
+    return false
+  }
+
+  /** The written order with empty collection literals last, so they see their siblings. */
+  static def typingOrder(elements: AST.Expression[]): Int[] {
+    val order = new Int[elements.length]
+    var k = 0
+    for var i: Int = 0; i < elements.length; i++ {
+      if !isEmptyCollectionLiteral(elements[i]) {
+        order[k] = i
+        k++
+      }
+    }
+    for var i: Int = 0; i < elements.length; i++ {
+      if isEmptyCollectionLiteral(elements[i]) {
+        order[k] = i
+        k++
+      }
+    }
+    return order
+  }
+
+  static def isListTarget(name: String): Boolean =
+    name == "java.util.List" || name == "java.util.Collection" || name == "java.util.SequencedCollection" || name == "java.lang.Iterable"
+
+  static def nameOf(t: Object): String = (t as TypedAST.Type).name()
+
+  /** The element type of an expected `List[E]` (or `Collection[E]`, `Iterable[E]`), or null.
+    * `List[Int?]?`: the literal is never null, so the outer `?` only widens (#3001). */
+  def expectedListElement(expected: TypedAST.Type?): TypedAST.Type? {
+    if expected is TypedAST.AppliedClassType {
+      val app = expected as TypedAST.AppliedClassType
+      val args = app.typeArguments()
+      if isListTarget(nameOf(app.raw())) && args.length == 1 && !(args[0] is TypedAST.WildcardType) { return args[0] }
+      return null
+    }
+    if expected is TypedAST.NullableType { return expectedListElement((expected as TypedAST.NullableType).innerType()) }
+    return null
+  }
+
+  /** The key (0) or value (1) type of an expected `Map[K, V]`, or null. */
+  def expectedMapArgument(expected: TypedAST.Type?, i: Int): TypedAST.Type? {
+    if expected is TypedAST.AppliedClassType {
+      val app = expected as TypedAST.AppliedClassType
+      val args = app.typeArguments()
+      if nameOf(app.raw()) == "java.util.Map" && args.length == 2 { return args[i] }
+      return null
+    }
+    if expected is TypedAST.NullableType { return expectedMapArgument((expected as TypedAST.NullableType).innerType(), i) }
+    return null
+  }
+
+  /** Whether an element of type `actual` lets the literal adopt `expected`: a slot that
+    * mentions a type variable takes only what an assignment to it takes (#2332); others
+    * the subtype test, less what the element's own view contradicts (#2649). */
+  def fitsLiteralSlot(expected: TypedAST.Type, actual: TypedAST.Type): Boolean {
+    if host.containsTypeVariable(expected) && !(expected is TypedAST.WildcardType) {
+      return host.fitsWithoutConversion(expected, actual)
+    }
+    return host.isAssignable(expected, actual) && !host.ownViewRejects(expected, actual)
+  }
+
+  /** The one fit rule of list and map literals: a nullable slot also takes the non-null
+    * inner type (#255), and `Int?` takes an `Integer?` (#2666, #2693). */
+  def fitsExpectedSlot(slot: TypedAST.Type, t: TypedAST.Term): Boolean {
+    if fitsLiteralSlot(slot, t.`type`()) { return true }
+    var nonNull = slot
+    if slot is TypedAST.NullableType { nonNull = (slot as TypedAST.NullableType).innerType() }
+    if fitsLiteralSlot(nonNull, normalize(t.`type`())) { return true }
+    if slot is TypedAST.NullableType {
+      val inner = (slot as TypedAST.NullableType).innerType()
+      if inner.isBasicType() && !host.isVoid(inner) {
+        val boxedNullable = host.nullableOf(host.boxedType(inner as TypedAST.BasicType) as Object as TypedAST.Type)
+        return fitsLiteralSlot(boxedNullable, t.`type`())
+      }
+    }
+    return false
+  }
+
+  /** The primitive a non-nullable expected element stands for (`Int` in `List[Int]`). */
+  def primitiveElement(slot: TypedAST.Type?): TypedAST.Type? {
+    if slot == null { return null }
+    val s = slot as TypedAST.Type
+    if s.isBasicType() {
+      if host.isVoid(s) { return null }
+      return s
+    }
+    if host.isClassType(s) && !s.isNullable() { return host.primitiveOfBoxName(s.name()) }
+    return null
+  }
+
+  /** W0012 for a `null` element in a non-null object slot, as `val s: String = null` (#3260). */
+  def warnNullIntoNonNull(node: AST.Node, term: TypedAST.Term, slot: TypedAST.Type?): void {
+    if !term.`type`().isNullType() || slot == null { return }
+    val s = slot as TypedAST.Type
+    if s.isBasicType() || s.isNullable() || s.isNullType() || s is TypedAST.WildcardType { return }
+    if host.isBareNullableTypeVariable(s) || host.containsTypeVariable(s) { return }
+    host.warnNullToNonNullable(node.location(), s.displayName())
+  }
+
+  /** A primitive element of a literal that adopted `slot`: widened to the slot's own
+    * primitive first, so `[1, 2]` as a `List[Long?]` holds Longs (#2698). */
+  def widenToSlot(element: TypedAST.Term, slot: TypedAST.Type): TypedAST.Term {
+    val from = element.`type`()
+    if !from.isBasicType() || host.isVoid(from) || host.isBoolean(from) { return element }
+    var slotType = slot
+    if slot is TypedAST.NullableType { slotType = (slot as TypedAST.NullableType).innerType() }
+    var target: TypedAST.Type? = null
+    if slotType.isBasicType() { target = slotType } else { target = host.unboxedType(slotType) as Object? as TypedAST.Type? }
+    if target == null { return element }
+    val t = target as TypedAST.Type
+    if host.isVoid(t) || host.isBoolean(t) || t === from || !host.isAssignable(t, from) { return element }
+    return new TypedAST.AsInstanceOf(element.location(), element, t)
+  }
+
+  def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term? =
+    host.typed(node, context, typeSlot(expected))
+
+  /** The type to expect for `element`: the annotation if any, else (for an empty
+    * collection literal) the type its typed siblings agreed on. */
+  static def siblingExpected(expected: TypedAST.Type?, siblings: TypedAST.Type?, element: AST.Expression): TypedAST.Type? {
+    if expected != null || siblings == null || !isEmptyCollectionLiteral(element) { return expected }
+    return siblings
+  }
+
+  def normalize(t: TypedAST.Type): TypedAST.Type {
+    // `void` has no box: leave it for the checker to report.
+    if t.isBasicType() && !host.isVoid(t) { return host.boxedType(t as TypedAST.BasicType) as Object as TypedAST.Type }
+    return t
+  }
+
+  def merge(left: TypedAST.Type?, right: TypedAST.Type?): TypedAST.Type? {
+    if left == null || right == null { return null }
+    val l = left as TypedAST.Type
+    val r = right as TypedAST.Type
+    if l.isBottomType() { return r }
+    if r.isBottomType() { return l }
+    if l === r { return l }
+    if l.isNullType() { return r }
+    if r.isNullType() { return l }
+    if host.joinsStrictly(l, r) { return l }
+    if host.joinsStrictly(r, l) { return r }
+    // Retry through a type variable's bound, as the if/else join does (#2589).
+    val leftBound = host.boundOf(l)
+    if leftBound != null { return merge(leftBound, r) }
+    val rightBound = host.boundOf(r)
+    if rightBound != null { return merge(l, rightBound) }
+    if !l.isBasicType() && !r.isBasicType() { return host.rootClass() as Object as TypedAST.Type }
+    return null
+  }
+
+  /** A `null` element for a primitive slot (`[5, null]` as a `List[Int]`): E0000 at the `null`. */
+  def nullIntoPrimitive(node: AST.Node, term: TypedAST.Term, slot: TypedAST.Type?): Boolean {
+    if !term.`type`().isNullType() { return false }
+    val primitive = primitiveElement(slot)
+    if primitive == null { return false }
+    host.report(host.INCOMPATIBLE_TYPE(), node, items3(primitive, term.`type`(), host.primitiveTypeArgumentNullHint()))
+    return true
+  }
+
+  def fitsAll(slot: TypedAST.Type, terms: TypedAST.Term[]): Boolean {
+    foreach t in terms {
+      if !fitsExpectedSlot(slot, t) { return false }
+    }
+    return true
+  }
+
+  def widenAll(terms: TypedAST.Term[], slot: TypedAST.Type): TypedAST.Term[] {
+    val out = new TypedAST.Term[terms.length]
+    for var i: Int = 0; i < terms.length; i++ { out[i] = widenToSlot(terms[i], slot) }
+    return out
+  }
+
+  /** The type a literal's elements end up with: the expected one if all fit, else their
+    * join, made nullable by a `null` element (#2998, #3201). */
+  def finalType(expected: TypedAST.Type?, terms: TypedAST.Term[], joined: TypedAST.Type?, sawNull: Boolean): TypedAST.Type {
+    if terms.length == 0 {
+      if expected != null { return expected as TypedAST.Type }
+      return host.rootClass() as Object as TypedAST.Type
+    }
+    if expected != null && fitsAll(expected as TypedAST.Type, terms) { return expected as TypedAST.Type }
+    val j = joined as TypedAST.Type
+    if sawNull && !j.isNullType() && !(j is TypedAST.NullableType) { return host.nullableOf(j) }
+    return j
+  }
+
+public:
+  def this(host: BodyHost) {
+    this.host = host
+  }
+
+  def typeListLiteral(node: AST.ListLiteral, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term {
+    val elements = host.listElements(node)
+    val typedElements = new TypedAST.Term[elements.length]
+    val expectedElem = expectedListElement(expected)
+    var elementType: TypedAST.Type? = null
+    var sawNull = false
+    foreach index in typingOrder(elements) {
+      val element = elements[index]
+      val raw = typed(element, context, siblingExpected(expectedElem, elementType, element))
+      if raw == null { return none() }
+      val typedElement = raw as TypedAST.Term
+      if host.isVoid(typedElement.`type`()) {
+        // A void expression cannot be an element (boxing it crashed the compiler).
+        host.report(host.INCOMPATIBLE_TYPE(), element, items2(host.rootClass(), typedElement.`type`()))
+        return none()
+      }
+      if nullIntoPrimitive(element, typedElement, expectedElem) { return none() }
+      warnNullIntoNonNull(element, typedElement, expectedElem)
+      typedElements[index] = typedElement
+      val normalized = normalize(typedElement.`type`())
+      if normalized.isNullType() { sawNull = true }
+      if elementType == null {
+        elementType = normalized
+      } else {
+        val merged = merge(elementType, normalized)
+        if merged == null {
+          host.report(host.INCOMPATIBLE_TYPE(), node, items2(elementType, normalized))
+          return none()
+        }
+        elementType = merged
+      }
+    }
+    val elementFinal = finalType(expectedElem, typedElements, elementType, sawNull)
+    var out = typedElements
+    if expectedElem != null && elementFinal === expectedElem { out = widenAll(typedElements, elementFinal) }
+    return new TypedAST.ListLiteral(out, host.listOf(elementFinal))
+  }
+
+  def typeMapLiteral(node: AST.MapLiteral, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term {
+    val keyNodes = host.mapKeys(node)
+    val valueNodes = host.mapValues(node)
+    val keys = new TypedAST.Term[keyNodes.length]
+    val values = new TypedAST.Term[keyNodes.length]
+    val expectedKey = expectedMapArgument(expected, 0)
+    val expectedValue = expectedMapArgument(expected, 1)
+    var keyType: TypedAST.Type? = null
+    var valueType: TypedAST.Type? = null
+    var sawNullKey = false
+    var sawNullValue = false
+    foreach index in typingOrder(valueNodes) {
+      val keyExpr = keyNodes[index]
+      val valueExpr = valueNodes[index]
+      val rawKey = typed(keyExpr, context, expectedKey)
+      val rawValue = typed(valueExpr, context, siblingExpected(expectedValue, valueType, valueExpr))
+      if rawKey == null || rawValue == null { return none() }
+      val typedKey = rawKey as TypedAST.Term
+      val typedValue = rawValue as TypedAST.Term
+      if host.isVoid(typedKey.`type`()) {
+        host.report(host.INCOMPATIBLE_TYPE(), keyExpr, items2(host.rootClass(), typedKey.`type`()))
+        return none()
+      }
+      if host.isVoid(typedValue.`type`()) {
+        host.report(host.INCOMPATIBLE_TYPE(), valueExpr, items2(host.rootClass(), typedValue.`type`()))
+        return none()
+      }
+      if nullIntoPrimitive(keyExpr, typedKey, expectedKey) || nullIntoPrimitive(valueExpr, typedValue, expectedValue) { return none() }
+      warnNullIntoNonNull(keyExpr, typedKey, expectedKey)
+      warnNullIntoNonNull(valueExpr, typedValue, expectedValue)
+      keys[index] = typedKey
+      values[index] = typedValue
+      val normalizedKey = normalize(typedKey.`type`())
+      val normalizedValue = normalize(typedValue.`type`())
+      if normalizedKey.isNullType() { sawNullKey = true }
+      if normalizedValue.isNullType() { sawNullValue = true }
+      if keyType == null {
+        keyType = normalizedKey
+        valueType = normalizedValue
+      } else {
+        val mergedKey = merge(keyType, normalizedKey)
+        val mergedValue = merge(valueType, normalizedValue)
+        if mergedKey == null {
+          host.report(host.INCOMPATIBLE_TYPE(), keyExpr, items2(keyType, normalizedKey))
+          return none()
+        }
+        if mergedValue == null {
+          host.report(host.INCOMPATIBLE_TYPE(), valueExpr, items2(valueType, normalizedValue))
+          return none()
+        }
+        keyType = mergedKey
+        valueType = mergedValue
+      }
+    }
+    val keyFinal = finalType(expectedKey, keys, keyType, sawNullKey)
+    val valueFinal = finalType(expectedValue, values, valueType, sawNullValue)
+    var outKeys = keys
+    var outValues = values
+    if expectedKey != null && keyFinal === expectedKey { outKeys = widenAll(keys, keyFinal) }
+    if expectedValue != null && valueFinal === expectedValue { outValues = widenAll(values, valueFinal) }
+    return new TypedAST.MapLiteral(outKeys, outValues, host.mapOf(keyFinal, valueFinal))
+  }
+}

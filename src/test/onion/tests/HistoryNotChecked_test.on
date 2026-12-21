@@ -1,0 +1,159 @@
+import {
+  regression.HistorySuite
+  onion.compiler.WarningLevel
+}
+
+class HistoryNotCheckedSpec extends HistorySuite {
+  def clock(ty: String, zero: String, one: String, methods: String): String = """class Clock {
+protected:
+  var t: #{ty}
+  history t >= old(t)
+public:
+  def this { t = #{zero} }
+#{methods}
+}"""
+
+public:
+  def this {
+    test("is E0109 when it lowers a Long field, as for an Int") {
+      val o = compile(clock("Long", "0L", "1L", "  def rewind(): void { t = t - 1L }"))
+      assert(o.errors().contains("E0109"), o.toString())
+    }
+
+    test("is E0109 when it lowers a Double field") {
+      val o = compile(clock("Double", "0.0", "1.0", "  def rewind(): void { t -= 1.0 }"))
+      assert(o.errors().contains("E0109"), o.toString())
+    }
+
+    test("is E0109 when a Long constant is set while another method raises the field") {
+      val o = compile(clock("Long", "0L", "1L", """  def tick(): void { t = t + 1L }
+  def reset(): void { t = 0L }"""))
+      assert(o.errors().contains("E0109"), o.toString())
+    }
+
+    test("names a Long field the solver does not model") {
+      val o = compile(clock("Long", "0L", "1L", "  def tick(): void { t = t + 1L }"))
+      assert(o.errors().isEmpty(), o.toString())
+      assert(o.w24().size() == 1, o.toString())
+      assert(o.w24().get(0).contains("tick") && o.w24().get(0).contains("t >= old(t)") && o.w24().get(0).contains("Long"), o.toString())
+    }
+
+    test("also reports the unsupported field type when runtime guards are enabled") {
+      val src = clock("Long", "0L", "1L", "  def tick(): void { t = t + 1L }")
+      val o = compile(src, onion.compiler.ContractMode::Runtime)
+      assert(o.errors().isEmpty(), o.toString())
+      assert(o.w24().size() == 1 && o.w24().get(0).contains("Clock.tick") && o.w24().get(0).contains("Long"), o.toString())
+    }
+
+    test("names an Int method whose body the solver does not model") {
+      val src = """class Counter {
+  invariant n >= 0 && n < 1000000
+  history n >= old(n)
+public:
+  var n: Int
+  def this { n = 0 }
+  def step(k: Int): void { foreach i in 1..k { n = n + 1 } }
+}"""
+      val o = compile(src)
+      assert(o.errors().isEmpty(), o.toString())
+      assert(o.w24().stream().anyMatch((m: String) -> m.contains("step") && m.contains("n >= old(n)")), o.toString())
+    }
+
+    test("names a history that is not of the form x >= old(x), with its line") {
+      val src = """class Door {
+protected:
+  var open: Boolean
+  history old(open) == false || open
+public:
+  def this { open = false }
+  def openIt(): void { open = true }
+  def reset(): void { open = false }
+}"""
+      val o = compile(src)
+      assert(o.errors().isEmpty(), o.toString())
+      assert(o.w24().size() == 2, o.toString())
+      assert(o.w24().stream().anyMatch((m: String) -> m.contains("reset")) && o.w24().stream().allMatch((m: String) -> m.contains("4")), o.toString())
+    }
+
+    test("is not given for a history the solver proved") {
+      val src = """class Counter {
+  invariant n >= 0 && n < 1000000
+  history n >= old(n)
+public:
+  var n: Int
+  def this { n = 0 }
+  def inc(): void { if n < 1000000 { n = n + 1 } }
+}"""
+      val result = compile(src)
+      assert(result.errors().isEmpty() && result.w24().isEmpty(), result.toString())
+    }
+
+    test("is given when the proof holds only by assuming the class invariant") {
+      val src = """class Counter {
+  invariant n >= 0 && n < 1000000
+  history n >= old(n)
+public:
+  var n: Int
+  def this { n = 0 }
+  def inc(): void { n = n + 1 }
+}"""
+      val o = compile(src)
+      assert(o.errors().isEmpty(), o.toString())
+      assert(o.w24().size() == 1 && o.w24().get(0).contains("Counter.inc") && o.w24().get(0).contains("invariant"), o.toString())
+    }
+
+    test("is given when a constructor breaks the invariant the proof would rest on (#2602 case 3)") {
+      val src = """class Counter {
+  invariant n >= 0 && n < 10
+  history n >= old(n)
+protected:
+  var n: Int
+public:
+  def this { n = 2147483647 }
+  def inc(): void { n = n + 1 }
+  def get(): Int = n
+}"""
+      val o = compile(src)
+      assert(o.w24().size() == 1 && o.w24().get(0).contains("Counter.inc"), o.toString())
+    }
+
+    test("is not given to a method that never writes the field, even when a call in it needs the invariant") {
+      val src = """class C {
+  invariant n >= 0 && n < 10
+  history n >= old(n)
+protected:
+  var n: Int
+  var m: Int
+public:
+  def this { n = 0; m = 0 }
+  def step(k: Int): Int requires k >= 0 && k < 100 ensures result >= 0 && result < 100 { return k }
+  def readOnly(): void { m = step(n) }
+  def get(): Int = m
+}"""
+      val o = compile(src)
+      assert(o.errors().isEmpty(), o.toString())
+      assert(o.w24().isEmpty(), o.toString())
+    }
+
+    test("is turned off by --Wno W0024") {
+      val src = clock("Long", "0L", "1L", "  def tick(): void { t = t + 1L }")
+      val r = compileWarnings(src, WarningLevel::On, "H.on", ["."], java.util.Set::of(onion.compiler.WarningCategory::HistoryNotChecked))
+      assert(r.diagnostics().warnings().isEmpty() && r.diagnostics().errors().isEmpty(), r.diagnostics().toString())
+    }
+
+    test("is not given for a method that does not write the field") {
+      val src = """class Clock {
+protected:
+  var t: Long
+  history t >= old(t)
+public:
+  def this { t = 0L }
+  def show(): void { IO::println(t) }
+}"""
+      val result = compile(src)
+      assert(result.errors().isEmpty() && result.w24().isEmpty(), result.toString())
+    }
+  }
+}
+
+new HistoryNotCheckedSpec().run()

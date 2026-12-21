@@ -1,0 +1,228 @@
+import {
+  regression.HistorySuite
+}
+
+class HistoryHiddenWriteSpec extends HistorySuite {
+  def clock(methods: String, ty: String = "Int", zero: String = "0", extra: String = ""): String = """class Clock {
+protected:
+  var t: #{ty}
+  history t >= old(t)
+public:
+  def this { t = #{zero} }
+#{methods}
+}
+#{extra}"""
+
+  val tick: String = """  def tick(): void { t = t + 1 }
+"""
+
+  val point: String = """class Point {
+public:
+  var t: Int
+  def this { t = 0 }
+}"""
+
+  def withPeer(body: String): String = """class Clock {
+protected:
+  var t: Int
+  history t >= old(t)
+public:
+  var peer: Point
+  def this { t = 0; peer = new Point() }
+  def dec(cs: List[Clock], x: Object): void { #{body} }
+}
+#{point}"""
+
+  def rejected(source: String): void {
+    val o = compile(source)
+    assert(o.errors().contains("E0110"), o.toString())
+    assert(!o.errors().contains("E0109"), o.toString())
+  }
+
+public:
+  def this {
+    foreach spelling in ["t++", "this.t++"] {
+      test("counts #{spelling} as a write through this (W0024, not E0110)") {
+        val o = compile(clock("  def tick(): void { val f: () -> void = () -> { #{spelling} }; f() }"))
+        assert(o.errors().isEmpty(), o.toString())
+        assert(o.w24().stream().anyMatch((msg: String) -> msg.contains("tick")), o.toString())
+      }
+    }
+
+    foreach spelling in ["t--", "this.t--"] {
+      test("is E0109 alone for #{spelling}, as for t = t - 1") {
+        val o = compile(clock("  def back(): void { val f: () -> void = () -> { #{spelling} }; f() }"))
+        assertEquals(o.errors(), ["E0109"])
+      }
+    }
+
+    test("is E0109 when it lowers the field") {
+      val o = compile(clock("  def back(): void { val f: () -> void = () -> { t = t - 1 }; f() }"))
+      assert(o.errors().contains("E0109"), o.toString())
+    }
+
+    test("is E0109 in a trailing lambda, on a Long field too") {
+      val o = compile(clock("  def back(xs: List[Int]): void { xs.forEach { x -> t -= 1L } }", ty = "Long", zero = "0L"))
+      assert(o.errors().contains("E0109"), o.toString())
+    }
+
+    test("is W0024 when it raises the field, since nothing checks a lambda's write") {
+      val o = compile(clock("  def tick(): void { val f: () -> void = () -> { t = t + 1 }; f() }"))
+      assert(o.errors().isEmpty(), o.toString())
+      assert(o.w24().stream().anyMatch((m: String) -> m.contains("tick") && m.contains("t >= old(t)")), o.toString())
+    }
+
+    test("counts t++ in an invariant class's lambda as a write through this") {
+      val src = """class Counter {
+  var n: Int
+  invariant n >= 0
+public:
+  def this { n = 0 }
+""" + """  def tick(): void { val f: () -> void = () -> { n++ }; f() }
+}"""
+      val o = compile(src)
+      assert(!o.errors().contains("E0110"), o.toString())
+    }
+
+    test("is not a write of the field when the lambda declares its own t") {
+      val o = compile(clock("  def back(): void { val f: () -> void = () -> { var t: Int = 5; t = t - 1 }; f() }"))
+      assert(o.errors().isEmpty(), o.toString())
+      assert(o.w24().isEmpty(), o.toString())
+    }
+
+    test("is E0110 through a parameter or local of the class, lowering or raising") {
+      rejected(clock("  def other(o: Clock): void { o.t = o.t - 1 }"))
+      rejected(clock("  def other(o: Clock): void { o.t-- }"))
+      rejected(clock("  def other(p: Clock): void { val o: Clock = p; o.t -= 1 }"))
+      rejected(clock("  def merge(o: Clock): void { o.t = o.t + 1 }"))
+    }
+
+    test("is E0110 through a receiver whose class the syntax does not give") {
+      rejected(clock("  def first(cs: List[Clock]): void { cs[0].t = 7 }"))
+      rejected(clock("  def reset(cs: List[Clock]): void { cs.forEach { p -> p.t = 0 } }"))
+      rejected(clock("""  def mk(): Clock = new Clock()
+  def reset(): void { mk().t = 5 }"""))
+    }
+
+    test("is E0110 through a nullable, generic or aliased receiver") {
+      rejected(clock("  def back(o: Clock?): void { if o != null { o.t = o.t - 1 } }"))
+      rejected(clock("  def back(o: C): void { o.t = o.t - 1 }", "Int", "0", "type C = Clock"))
+      rejected("""class Box[T] {
+protected:
+  var t: Int
+  history t >= old(t)
+public:
+  def this { t = 0 }
+  def back(o: Box[T]): void { o.t = o.t - 1 }
+}""")
+    }
+
+    test("is E0110 in a factory, also with the val declared in two branches (panel, 10:14)") {
+      rejected(clock(tick + "  static def startingAt5(): Clock { val c = new Clock(); c.t = 5; return c }"))
+      rejected(clock(tick + "  static def mk(): Clock { var c = new Clock(); c.t = 0; return c }"))
+      rejected(clock(tick + """  static def mk(b: Boolean): Clock {
+    if b { val c = new Clock(); c.t = 0; return c } else { val c = new Clock(); c.t = 1; return c }
+  }"""))
+    }
+
+    test("is E0110 through a foreach variable or a type-pattern binding that shares a field's name") {
+      rejected(withPeer("foreach peer: Clock in cs { peer.t = peer.t - 1 }"))
+      rejected(withPeer("""select x { case peer is Clock: peer.t = 0
+ else: }"""))
+    }
+
+    test("is E0110 through a superclass or a sibling subclass of the class") {
+      val family = """class Base {
+protected:
+  var t: Int
+public:
+  def this { t = 0 }
+}
+class Plain extends Base {
+public:
+  def this { }
+  def resetPlain(o: Plain): void { o.t = 0 }
+}
+class Clock extends Base {
+  history t >= old(t)
+public:
+  def this { }
+  def tick(): void { t = t + 1 }
+  def resetBase(o: Base): void { o.t = o.t - 1 }
+}"""
+      val o = compile(family)
+      assert(java.util.Collections::frequency(o.errors(), "E0110") == 2, o.toString())
+      assert(!o.errors().contains("E0109"), o.toString())
+    }
+
+    test("is E0110 from a class outside the hierarchy, from a constructor, and for an invariant") {
+      val open = """class Clock {
+public:
+  var t: Int
+  history t >= old(t)
+  def this { t = 0 }
+}
+class Rewinder {
+public:
+  def this { }
+  def rewind(c: Clock): void { c.t = c.t - 1 }
+}"""
+      rejected(open)
+      rejected(open + """
+val c = new Clock()
+c.t = -5""")
+      rejected(clock("  def this(o: Clock) { t = 0; o.t = 0 }"))
+      rejected("""class Account {
+protected:
+  var balance: Int
+  invariant balance >= 0
+public:
+  def this { balance = 0 }
+  def drain(o: Account): void { o.balance = 0 }
+}""")
+    }
+
+    test("points at the receiver, not at the dot") {
+      val o = compile(clock("  def other(o: Clock): void { o.t = o.t - 1 }"))
+      assert(o.errors() == ["E0110"], o.toString())
+      assert(o.errorColumns() == ["  def other(o: Clock): void { ".length() + 1], o.toString())
+    }
+
+    test("checks a write through this like a bare one") {
+      val o1 = compile(clock("  def back(): void { this.t = this.t - 1 }"))
+      assert(o1.errors() == ["E0109"], o1.toString())
+    }
+
+    test("does not count t++, this.t++ or t += 1 as another object") {
+      val o = compile(clock("""  def a(): void { t++ }
+  def b(): void { this.t++ }
+  def c(): void { t += 1 }
+  def d(): void { this.t += 1 }"""))
+      assert(!o.errors().contains("E0110"), o.toString())
+      assert(!o.errors().contains("E0109"), o.toString())
+    }
+
+    test("reads another object's contract field freely") {
+      val o = compile(clock("  def same(o: Clock): Boolean = o.t == t"))
+      assert(o.errors().isEmpty(), o.toString())
+    }
+
+    test("does not count another class's field of the same name") {
+      val o = compile(clock("  def move(p: Point): void { p.t = p.t - 1 }", "Int", "0", point))
+      assert(o.errors().isEmpty(), o.toString())
+      assert(o.w24().isEmpty(), o.toString())
+    }
+
+    test("says a lambda's write through this is in a lambda, at the write's line") {
+      val o = compile(clock("""  def tick(): void {
+    val f: () -> void = () -> { t = t + 1 }
+    f()
+  }"""))
+      val reason = onion.compiler.toolbox.MessageBundle::apply("warning.historyNotChecked.reason.lambda", "8")
+      assert(o.w24().stream().anyMatch((m: String) -> m.contains(reason)), o.toString())
+      assert(o.w24Lines().contains(8), o.toString())
+    }
+  }
+}
+
+new HistoryHiddenWriteSpec().run()

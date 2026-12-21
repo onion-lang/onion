@@ -1,0 +1,33 @@
+import {
+  regression.HistorySuite
+}
+
+class HistoryPreorderSpec extends HistorySuite {
+  def codes(history: String): List[String] = historyCodes("""class C {
+  var n: Int
+  history #{history}
+public:
+  def get(): Int { return n }
+}""")
+
+public:
+  def this {
+    foreach h in ["n >= old(n)", "n <= old(n)", "n == old(n)", "old(n) <= n", "n >= old(n) && n >= 0"] {
+      test("accepts `#{h}`") {
+        assert(!codes(h).contains("E0108"))
+      }
+    }
+
+    foreach h in ["n == old(n) + 1", "n > old(n)", "n < old(n)", "n != old(n)", "n >= old(n) + 1", "n >= old(n) - 1"] {
+      test("rejects `#{h}`") {
+        assert(codes(h).contains("E0108"))
+      }
+    }
+
+    test("is left to the prover and not reported") {
+      assert(!codes("n * n >= old(n)").contains("E0108"))
+    }
+  }
+}
+
+new HistoryPreorderSpec().run()

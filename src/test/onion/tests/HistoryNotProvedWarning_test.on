@@ -1,0 +1,57 @@
+import {
+  regression.HistorySuite
+  onion.compiler.WarningLevel
+}
+
+class HistoryNotProvedWarningSpec extends HistorySuite {
+  def counter(extra: String, ctor: String = "def this { n = 0 }"): String = """class Counter {
+  history n >= old(n)
+#{extra}
+public:
+  var n: Int
+  #{ctor}
+  def inc(): void { n = n + 1 }
+}"""
+
+public:
+  def this {
+    test("is E0112 when running inc from n = 2147483647 really breaks the history") {
+      val o = compile(counter(""), onion.compiler.ContractMode::Check, "W.on")
+      assert(o.errors().contains("E0112"), o.toString())
+    }
+
+    test("is silent once an invariant keeps n below the maximum") {
+      val o = compile(counter("  invariant n >= 0 && n < 1000000"), onion.compiler.ContractMode::Check, "W.on")
+      assert(o.errors().isEmpty() && o.w21().isEmpty(), o.toString())
+    }
+
+    test("is not E0112 when the class cannot be built to run it (no no-argument constructor)") {
+      val src = """class Counter(start: Int) {
+  history n >= old(n)
+public:
+  var n: Int
+  def inc(): void { n = n + 1 }
+}"""
+      val o = compile(src, onion.compiler.ContractMode::Check, "W.on")
+      assert(!o.errors().contains("E0112"), o.toString())
+    }
+
+    test("fails the build under --warn error when the warning is W0021 (#2595)") {
+      val src = """class Counter {
+  history n >= old(n)
+public:
+  var n: Int
+  def this(s: Int) { n = s }
+  def inc(): void { n = n + 1 }
+}"""
+      val normal = compileWarnings(src)
+      assert(!warnings(normal, "W0021").isEmpty())
+      assert(normal.diagnostics().errors().isEmpty() && !normal.classes().isEmpty())
+      val strict = compileWarnings(src, WarningLevel::Error)
+      assert(!strict.diagnostics().errors().isEmpty())
+      assert(strict.classes().isEmpty())
+    }
+  }
+}
+
+new HistoryNotProvedWarningSpec().run()

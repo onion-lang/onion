@@ -1,0 +1,224 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.CapturedVariableScanner
+  onion.compiler.ClassTable
+  onion.compiler.ClosureLocalBinding
+  onion.compiler.LocalContext
+  onion.compiler.Location
+  onion.compiler.Modifier
+  onion.compiler.SemanticError
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  onion.compiler.toolbox.Boxing
+  onion.compiler.typing.session.TypingBodyContext
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/** The parameter types are local to the lambda. The result is fixed by its target. */
+final class ClosureMethod(val target: TypedAST.Method, val params: TypedAST.Type[], val result: TypedAST.Type) conforms TypedAST.Method {
+public:
+  def modifier(): Int = target.modifier()
+  def affiliation(): TypedAST.ClassType = target.affiliation()
+  def name(): String = target.name()
+  def arguments(): TypedAST.Type[] = java.util.Arrays::copyOf(params, params.length)
+  def argumentCount(): Int = params.length
+  def argumentTypeAt(index: Int): TypedAST.Type = params[index]
+  def returnType(): TypedAST.Type = result
+  def typeParameters(): TypedAST.TypeParameter[] = new TypedAST.TypeParameter[0]
+}
+
+record LambdaInferenceKey(node: AST.ClosureExpression, arguments: java.util.List[TypedAST.Type], template: TypedAST.Type, view: Object)
+record LambdaReturnKey(node: AST.ClosureExpression, arguments: java.util.List[TypedAST.Type], view: Object)
+
+final class ClosureHost(val typing: Typing, val bodyContext: TypingBodyContext, val body: TypingBody) {
+  val mentionedNames: MentionedNames = new MentionedNames()
+  val joins: OnionTypeJoins = new OnionTypeJoins()
+
+  def closureFrame(context: LocalContext, block: java.util.function.Supplier[Object]): Object {
+    val wasInClosure = context.isClosure()
+    val saved = context.saveMethodContext()
+    val collecting = context.hasReturnTypeCollector()
+    if collecting { context.pushReturnTypeCollectionDepth() }
+    try {
+      context.setClosure(true)
+      // A captured variable can be reassigned before the closure runs.
+      return context.withoutFlowNarrowings(ScalaInterop::byName(() -> context.withoutLoopContext(ScalaInterop::byName(block))))
+    } finally {
+      if collecting { context.popReturnTypeCollectionDepth() }
+      context.setClosure(wasInClosure)
+      context.restoreMethodContext(saved)
+    }
+  }
+
+public:
+  def mapFrom(node: AST.TypeNode): TypedAST.Type =
+    ScalaInterop::orNull(typing.mapFrom(node))
+  def isRelaxed(node: AST.TypeNode): Boolean =
+    node.isRelaxed()
+  def report(error: SemanticError, node: AST.Node, items: Object[]): void =
+    bodyContext.report(error, node, ScalaInterop::varargs(items))
+  def rootClass(): TypedAST.ClassType =
+    bodyContext.rootClass()
+  def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    CallReachParts::term(body.typed(node, context, expected))
+  def translate(node: AST.BlockExpression, context: LocalContext): TypedAST.ActionStatement =
+    body.translate(node, context)
+  def addReturnNode(block: TypedAST.ActionStatement, returnType: TypedAST.Type): TypedAST.ActionStatement =
+    body.addReturnNode(block, returnType)
+  def processAssignable(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
+    body.processAssignable(node, expected, term, false)
+  def defaultValue(tp: TypedAST.Type): TypedAST.Term =
+    body.defaultValue(tp)
+  def inClosure(context: LocalContext, block: java.util.function.Supplier[Object]): Object =
+    context.openFrame(ScalaInterop::byName(() -> closureFrame(context, block)))
+  def suppressed(block: java.util.function.Supplier[Object]): Object =
+    typing.withSuppressedReporting(ScalaInterop::byName(block))
+  def inferenceKey(node: AST.ClosureExpression, argTypes: TypedAST.Type[], template: TypedAST.Type, context: LocalContext): Object =
+    new LambdaInferenceKey(node, new java.util.ArrayList[TypedAST.Type](java.util.Arrays::asList(argTypes)), template, context.typingViewFor(mentionedNames.of(node)))
+  def bodyReturnKey(node: AST.ClosureExpression, argTypes: TypedAST.Type[], context: LocalContext): Object =
+    new LambdaReturnKey(node, new java.util.ArrayList[TypedAST.Type](java.util.Arrays::asList(argTypes)), context.typingViewFor(mentionedNames.of(node)))
+  def tryCount(): Int =
+    bodyContext.tryCount()
+  def bareReturnYieldsNull(context: LocalContext): Boolean =
+    context.bareReturnYieldsNull()
+  def setBareReturnYieldsNull(context: LocalContext, value: Boolean): void =
+    context.`bareReturnYieldsNull_$eq`(value)
+  def enterMethod(context: LocalContext, method: TypedAST.Method): void {
+    context.setMethod(method)
+    context.getContextFrame().parent().setAllClosed(true)
+  }
+  def startReturnCollection(context: LocalContext): Object =
+    context.startReturnTypeCollection()
+  def collectedReturns(collection: Object): TypedAST.Type[] =
+    CollectionConverters::asJava(collection as scala.collection.mutable.Buffer[TypedAST.Type]).toArray(new TypedAST.Type[0])
+  def stopReturnCollection(context: LocalContext): void =
+    context.stopReturnTypeCollection()
+  def assignedNames(closureBody: AST.Node): java.util.Set[String] =
+    CollectionConverters::asJava(bodyContext.assignedNames(closureBody))
+  def sharedParameters(names: java.util.List[String], closureBody: AST.Node, assigned: java.util.Set[String]): java.util.Set[String] =
+    CollectionConverters::asJava(CapturedVariableScanner::sharedParameters(ScalaInterop::list(names), closureBody, ScalaInterop::set(assigned)))
+  def markAsBoxed(context: LocalContext, names: java.util.Set[String]): void =
+    context.markAsBoxed(ScalaInterop::set(names))
+  def sharedCopy(arg: AST.Argument, argType: TypedAST.Type, from: ClosureLocalBinding, index: Int): TypedAST.ActionStatement =
+    new TypedAST.ExpressionActionStatement(
+      new TypedAST.SetLocal(arg.location(), 0, index, argType, new TypedAST.RefLocal(arg.location(), 0, from.index(), argType)))
+  def castParameter(bind: ClosureLocalBinding, erased: TypedAST.Type, desired: TypedAST.Type): TypedAST.ActionStatement {
+    val rawBind = LocalContext::factory().binding(bind.frameIndex(), bind.index(), erased, bind.isMutable(), false)
+    return new TypedAST.ExpressionActionStatement(new TypedAST.SetLocal(bind, new TypedAST.AsInstanceOf(new TypedAST.RefLocal(rawBind), desired)))
+  }
+  def closureMethod(method: TypedAST.Method, argTypes: TypedAST.Type[], result: TypedAST.Type): TypedAST.Method =
+    new ClosureMethod(method, argTypes, result)
+  def newClosure(tp: TypedAST.ClassType, method: TypedAST.Method, block: TypedAST.ActionStatement, mayContainTry: Boolean,
+                 producesOnlyNull: Boolean, context: LocalContext): TypedAST.Term {
+    val result = new TypedAST.NewClosure(tp, method, block)
+    result.`mayContainTry_$eq`(mayContainTry)
+    result.`producesOnlyNull_$eq`(producesOnlyNull)
+    result.`frame_$eq`(context.getContextFrame())
+    return result
+  }
+  def table(): ClassTable =
+    bodyContext.table()
+  def methods(tp: TypedAST.ClassType): TypedAST.Method[] =
+    CollectionConverters::asJava(tp.methods()).toArray(new TypedAST.Method[0])
+  def isAbstract(method: TypedAST.Method): Boolean =
+    Modifier::isAbstract(method.modifier())
+  def functionalView(tp: TypedAST.ClassType): TypedAST.ClassType =
+    FunctionalInterfaces::functionalView(tp)
+  def classSubstitution(tp: TypedAST.Type): Object =
+    TypeSubstitution::classSubstitution(tp)
+  def substitute(tp: TypedAST.Type, classSubst: Object, defaultToBound: Boolean): TypedAST.Type =
+    TypeSubstitution::substituteType(tp, classSubst as scala.collection.immutable.Map[String, TypedAST.Type], ScalaInterop::emptyMap(), defaultToBound)
+  def noSubstitution(): Object =
+    ScalaInterop::emptyMap()
+  def effectiveType(tp: TypedAST.Type): TypedAST.Type =
+    TypeCheckingHelpers::effectiveType(tp)
+  def containsTypeVariable(tp: TypedAST.Type): Boolean =
+    TypeCheckingHelpers::containsTypeVariable(tp)
+  def sameOrBoxed(expected: TypedAST.Type, actual: TypedAST.Type): Boolean =
+    TypeCheckingHelpers::sameOrBoxed(bodyContext.table(), expected, actual)
+  def isAssignableWithBoxing(expected: TypedAST.Type, actual: TypedAST.Type): Boolean =
+    TypeRelations::isAssignableWithBoxing(expected, actual, bodyContext.table(), true)
+  def leastUpperBound(node: AST.Node, left: TypedAST.Type, right: TypedAST.Type): TypedAST.Type =
+    joins.leastUpperBound(bodyContext.table(), left, right, bodyContext.rootClass(), new BranchJoin(bodyContext, node))
+  def boxedType(bt: TypedAST.BasicType): TypedAST.ClassType =
+    Boxing::boxedType(bodyContext.table(), bt)
+  def unboxedType(tp: TypedAST.Type): TypedAST.BasicType =
+    ScalaInterop::orNull(Boxing::unboxedType(bodyContext.table(), tp))
+  def applied(raw: TypedAST.ClassType, args: TypedAST.Type[]): TypedAST.ClassType =
+    TypingGlue::applied(raw, args)
+  def isApplied(tp: TypedAST.Type): Boolean =
+    (tp is TypedAST.AppliedClassType)
+  def rawOf(tp: TypedAST.ClassType): TypedAST.ClassType {
+    if tp is TypedAST.AppliedClassType { return (tp as TypedAST.AppliedClassType).raw() }
+    return tp
+  }
+  def typeArguments(tp: TypedAST.Type): TypedAST.Type[] {
+    if tp is TypedAST.AppliedClassType { return (tp as TypedAST.AppliedClassType).typeArguments() }
+    return new TypedAST.Type[0]
+  }
+  def typeParameterCount(tp: TypedAST.ClassType): Int =
+    tp.typeParameters().length
+  def isUnboundedWildcard(tp: TypedAST.Type): Boolean {
+    if !(tp is TypedAST.WildcardType) { return false }
+    val wildcard = tp as TypedAST.WildcardType
+    return wildcard.lowerBound().isEmpty() && wildcard.upperBound() == bodyContext.rootClass()
+  }
+  def isTypeVariable(tp: TypedAST.Type): Boolean =
+    (tp is TypedAST.TypeVariableType)
+  def nullableInner(tp: TypedAST.Type): TypedAST.Type {
+    if tp is TypedAST.NullableType { return (tp as TypedAST.NullableType).innerType() }
+    return CallParts::noType()
+  }
+  def nullableUnwrap(tp: TypedAST.Type): TypedAST.Type =
+    nullableInner(tp)
+  def isVoid(tp: TypedAST.Type): Boolean =
+    tp === TypedAST.BasicType::VOID()
+  def voidType(): TypedAST.Type =
+    TypedAST.BasicType::VOID()
+  def terms(term: TypedAST.Term): TypedAST.Term[] {
+    if term is TypedAST.Begin { return (term as TypedAST.Begin).terms() }
+    val terms = new TypedAST.Term[1]
+    terms[0] = term
+    return terms
+  }
+  def termToStatement(term: TypedAST.Term, at: Location): TypedAST.ActionStatement {
+    if term is TypedAST.StatementTerm { return (term as TypedAST.StatementTerm).statement() }
+    val pos = if term.location() != null { term.location() } else { at }
+    return new TypedAST.ExpressionActionStatement(pos, term)
+  }
+  def definitelyReturns(statement: TypedAST.ActionStatement): Boolean =
+    StatementReachability::definitelyReturns(statement)
+  def block(statements: java.util.List[TypedAST.ActionStatement]): TypedAST.ActionStatement =
+    new TypedAST.StatementBlock(statements)
+  def returnBlock(location: Location, value: TypedAST.Term): TypedAST.ActionStatement {
+    val block = new TypedAST.ActionStatement[1]
+    block[0] = new TypedAST.Return(value)
+    return new TypedAST.StatementBlock(location, ScalaInterop::seq(block))
+  }
+  def returnStatement(location: Location, value: TypedAST.Term): TypedAST.ActionStatement =
+    new TypedAST.Return(location, value)
+  def returnValue(value: TypedAST.Term): TypedAST.ActionStatement =
+    new TypedAST.Return(value)
+  def nullValue(location: Location): TypedAST.Term =
+    new TypedAST.NullValue(location)
+  def containsReturn(node: AST.Node): Boolean =
+    ReturnNodeDetector::containsReturn(node)
+  def elements(node: AST.BlockExpression): AST.Node[] =
+    node.elementsList().toArray(new AST.Node[0])
+  def arguments(node: AST.ClosureExpression): AST.Argument[] =
+    node.argsList().toArray(new AST.Argument[0])
+  def INTERFACE_REQUIRED(): SemanticError =
+    SemanticError::valueOf("INTERFACE_REQUIRED")
+  def LAMBDA_ARITY_MISMATCH(): SemanticError =
+    SemanticError::valueOf("LAMBDA_ARITY_MISMATCH")
+  def METHOD_NOT_FOUND(): SemanticError =
+    SemanticError::valueOf("METHOD_NOT_FOUND")
+  def INCOMPATIBLE_TYPE(): SemanticError =
+    SemanticError::valueOf("INCOMPATIBLE_TYPE")
+  def LAMBDA_PARAM_TYPE_REQUIRED(): SemanticError =
+    SemanticError::valueOf("LAMBDA_PARAM_TYPE_REQUIRED")
+  def DUPLICATE_LOCAL_VARIABLE(): SemanticError =
+    SemanticError::valueOf("DUPLICATE_LOCAL_VARIABLE")
+}

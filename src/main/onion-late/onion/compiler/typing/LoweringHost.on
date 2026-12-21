@@ -132,8 +132,7 @@ public:
   def inLabeledLoop(context: LocalContext, name: String, lower: java.util.function.Supplier[TypedAST.ActionStatement]): TypedAST.ActionStatement =
     context.openLabeledLoop(name, ScalaInterop::byName(lower)) as TypedAST.ActionStatement
   def guarded(element: AST.Node, context: LocalContext, lower: java.util.function.Supplier[TypedAST.ActionStatement]): TypedAST.ActionStatement {
-    val assigned: scala.Function1[AST.Node, scala.collection.immutable.Set[String]] = (n: AST.Node) -> bodyContext.assignedNames(n)
-    return FlowNarrowingGuard::typeElement(element, context, assigned, ScalaInterop::byName(lower)) as TypedAST.ActionStatement
+    return FlowNarrowingGuard::typeElement(bodyContext, element, context, lower)
   }
   def isAssigned(node: AST.Node, name: String): Boolean =
     bodyContext.assignedNames(node).contains(name)

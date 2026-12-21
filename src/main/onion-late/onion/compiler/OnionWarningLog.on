@@ -1,0 +1,135 @@
+module onion.compiler
+
+import {
+  java.util.ArrayList
+  java.util.HashSet
+  java.util.Set as JSet
+  onion.compiler.toolbox.Message
+}
+
+/**
+ * The warnings of one compilation, written in Onion, and the wording of each category's
+ * message (`warning.W0001`, ... in `errorMessage.properties`).
+ *
+ * The same warning at the same place is kept once: a lambda body can be typed more than
+ * once while overloads are tried against it (#2452). Warnings dropped after a try are
+ * forgotten from that set too, so the chosen typing reports them again.
+ */
+final class OnionWarningLog conforms WarningLog {
+  val off: Boolean
+  val suppressed: JSet[WarningCategory]
+  val kept: ArrayList[CompileWarning] = new ArrayList[CompileWarning]()
+  val seen: HashSet[CompileWarning] = new HashSet[CompileWarning]()
+  var currentFile: String = ""
+
+  static def category(name: String): WarningCategory = WarningCategory::valueOf(name)
+public:
+  def this(off: Boolean, suppressed: JSet[WarningCategory]) {
+    this.off = off
+    this.suppressed = suppressed
+  }
+
+  def setSourceFile(file: String): void { currentFile = file }
+
+  def report(category: WarningCategory, location: Location?, message: String, source: String?): void {
+    if off || suppressed.contains(category) { return }
+    val file: String = if source != null { source as String } else { currentFile }
+    val warning = new CompileWarning(file, location as Location, category, message)
+    if seen.add(warning) { kept.add(warning) }
+  }
+
+  def mark(): Int = kept.size()
+
+  def dropSince(mark: Int): void {
+    while kept.size() > mark {
+      seen.remove(kept.remove(kept.size() - 1))
+    }
+  }
+
+  def warnings(): List[CompileWarning] = new ArrayList[CompileWarning](kept)
+
+  def clear(): void { kept.clear() }
+
+  def deprecatedFeature(location: Location?, feature: String, alternative: String?): void {
+    val text = if alternative != null { Message::apply("warning.W0004", feature, alternative) } else { Message::apply("warning.W0004.noAlternative", feature) }
+    report(category("DeprecatedFeature"), location, text, null)
+  }
+
+  def unusedVariable(location: Location?, name: String): void {
+    report(category("UnusedVariable"), location, Message::apply("warning.W0001", name), null)
+  }
+
+  def unusedImport(location: Location?, importName: String): void {
+    report(category("UnusedImport"), location, Message::apply("warning.W0002", importName), null)
+  }
+
+  def unreachableCode(location: Location?): void {
+    report(category("UnreachableCode"), location, Message::apply("warning.W0003"), null)
+  }
+
+  def shadowedVariable(location: Location?, name: String, originalLocation: Location?): void {
+    val original = if originalLocation != null { Message::apply("warning.W0005.original", "" + (originalLocation as Location).line()) } else { "" }
+    report(category("ShadowedVariable"), location, Message::apply("warning.W0005", name, original), null)
+  }
+
+  def unusedParameter(location: Location?, name: String): void {
+    report(category("UnusedParameter"), location, Message::apply("warning.W0006", name), null)
+  }
+
+  def emptyBlock(location: Location?, blockType: String): void {
+    report(category("EmptyBlock"), location, Message::apply("warning.W0007", blockType), null)
+  }
+
+  def redundantCast(location: Location?, fromType: String, toType: String): void {
+    report(category("RedundantCast"), location, Message::apply("warning.W0008", fromType, toType), null)
+  }
+
+  def possibleNullDereference(location: Location?, expression: String): void {
+    report(category("PossibleNullDeref"), location, Message::apply("warning.W0009", expression), null)
+  }
+
+  def unnecessaryConversion(location: Location?, fromType: String, toType: String): void {
+    report(category("UnnecessaryConversion"), location, Message::apply("warning.W0010", fromType, toType), null)
+  }
+
+  def nullToNonNullable(location: Location?, typeName: String): void {
+    report(category("NullToNonNullable"), location, Message::apply("warning.W0012", typeName), null)
+  }
+
+  def uncheckedCast(location: Location?, fromType: String, toType: String): void {
+    report(category("UncheckedCast"), location, Message::apply("warning.W0011", fromType, toType), null)
+  }
+
+  def suspiciousInterpolation(location: Location?, snippet: String): void {
+    report(category("SuspiciousInterpolation"), location, Message::apply("warning.W0013", snippet), null)
+  }
+
+  def discardedTopLevelStatements(location: Location?, count: Int): void {
+    val key = if count == 1 { "warning.W0014.one" } else { "warning.W0014.many" }
+    report(category("DiscardedTopLevelStmts"), location, Message::apply(key, "" + count), null)
+  }
+
+  def platformUnboxing(location: Location?, boxedTypeName: String, primitiveTypeName: String): void {
+    report(category("PlatformUnboxing"), location, Message::apply("warning.W0015", boxedTypeName, primitiveTypeName), null)
+  }
+
+  def discardedBuilderResult(location: Location?, className: String, methodName: String): void {
+    report(category("DiscardedBuilderResult"), location, Message::apply("warning.W0019", className, methodName), null)
+  }
+
+  def extensionMethodShadowed(location: Location?, receiverName: String, methodName: String, arity: Int): void {
+    val items = new Object[3]
+    items[0] = receiverName
+    items[1] = methodName
+    items[2] = "" + arity
+    report(category("ExtensionMethodShadowed"), location, Message::apply("warning.W0020", items), null)
+  }
+
+  def libraryEffectTableMalformed(source: String, location: Location?, message: String): void {
+    report(category("LibraryEffectTableMalformed"), location, message, source)
+  }
+
+  def libraryEffectTableForeignClass(source: String, location: Location?, message: String): void {
+    report(category("LibraryEffectTableForeignClass"), location, message, source)
+  }
+}

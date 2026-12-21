@@ -11,7 +11,7 @@ final case class TypingGlobalState(
   mappers: Map[String, NameResolver],
   declaredTypeParams: Map[AST.Node, Seq[TypeParam]],
   typeAliases: TypeAliasRegistry,
-  extensions: ExtensionRegistry,
+  extensions: ExtensionTable,
   diagnostics: SemanticErrorReporter,
   warnings: WarningReporter
 )

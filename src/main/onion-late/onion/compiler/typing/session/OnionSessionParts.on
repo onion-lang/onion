@@ -1,0 +1,83 @@
+module onion.compiler.typing.session
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.IdentityHashMap
+  onion.compiler.AST
+  onion.compiler.TypedAST
+}
+
+/**
+ * The extension blocks and methods of one compilation, written in Onion.
+ *
+ * A receiver type is claimed by the first block that extends it: a second block for the
+ * same type is E0102 (#2294). A receiver's methods are the user's, in the order they were
+ * registered, then the builtin ones (the prelude, Colls, ...), which are the same for
+ * every compilation.
+ */
+final class OnionExtensionRegistry conforms ExtensionTable {
+  val declarations: ArrayList[AST.ExtensionDeclaration] = new ArrayList[AST.ExtensionDeclaration]()
+  val methods: HashMap[String, ArrayList[TypedAST.ExtensionMethodDefinition]] = new HashMap[String, ArrayList[TypedAST.ExtensionMethodDefinition]]()
+  val receivers: HashMap[String, TypedAST.ClassDefinition] = new HashMap[String, TypedAST.ClassDefinition]()
+public:
+  def this {}
+
+  def registerDeclaration(declaration: AST.ExtensionDeclaration, container: TypedAST.ClassDefinition): void {
+    declarations.add(declaration)
+  }
+
+  def claimReceiver(resolvedReceiver: String, container: TypedAST.ClassDefinition): Boolean {
+    val holder: TypedAST.ClassDefinition? = receivers.get(resolvedReceiver)
+    if holder == null {
+      receivers.put(resolvedReceiver, container)
+      return true
+    }
+    return holder === container
+  }
+
+  def registerMethod(receiverFqcn: String, method: TypedAST.ExtensionMethodDefinition): void {
+    var list: ArrayList[TypedAST.ExtensionMethodDefinition]? = methods.get(receiverFqcn)
+    if list == null {
+      list = new ArrayList[TypedAST.ExtensionMethodDefinition]()
+      methods.put(receiverFqcn, list as ArrayList[TypedAST.ExtensionMethodDefinition])
+    }
+    (list as ArrayList[TypedAST.ExtensionMethodDefinition]).add(method)
+  }
+
+  def methodsOf(receiverFqcn: String): List[TypedAST.ExtensionMethodDefinition] {
+    val all = new ArrayList[TypedAST.ExtensionMethodDefinition]()
+    val user: ArrayList[TypedAST.ExtensionMethodDefinition]? = methods.get(receiverFqcn)
+    if user != null { all.addAll(user as ArrayList[TypedAST.ExtensionMethodDefinition]) }
+    all.addAll(SessionGlue::builtinExtensions(receiverFqcn))
+    return all
+  }
+}
+
+/**
+ * Which typed node each AST node became, written in Onion. Keyed by identity: the binding
+ * is between these node objects, not their shapes, and a structural key would hash the
+ * whole subtree under a node at every bind. Presized, since a few thousand bindings per
+ * unit is ordinary and the table doubles by copying.
+ *
+ * The reverse lookup scans the table: only the REPL and debug output make it.
+ */
+final class OnionBindingTable conforms BindingTable {
+  val bindings: IdentityHashMap[AST.Node, TypedAST.Node] = new IdentityHashMap[AST.Node, TypedAST.Node](1024)
+public:
+  def this {}
+
+  def bind(ast: AST.Node, typed: TypedAST.Node): void { bindings.put(ast, typed) }
+
+  def typedOrNull(ast: AST.Node): TypedAST.Node = bindings.get(ast)
+
+  def astOrNull(typed: TypedAST.Node): AST.Node {
+    foreach e in bindings.entrySet() {
+      if e.getValue() === typed { return e.getKey() }
+    }
+    val nothing: AST.Node? = null
+    return nothing as AST.Node
+  }
+
+  def table(): IdentityHashMap[AST.Node, TypedAST.Node] = bindings
+}

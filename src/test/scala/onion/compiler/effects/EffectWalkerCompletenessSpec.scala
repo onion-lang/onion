@@ -7,16 +7,16 @@ import scala.jdk.CollectionConverters._
  * Drift guard for the effect walker (issue #356).
  *
  * `EffectInference`'s Collector enumerates typed-AST nodes by hand — this compiler has
- * no generic traversal — so a node added to `TypedAST.scala` without a matching walker
+ * no generic traversal — so a node added to `TypedAST.on` without a matching walker
  * arm would silently drop the effects under it. This spec scans the source of
- * `TypedAST.scala` for every concrete `Term`/`ActionStatement` subclass and fails when
+ * `TypedAST.on` for every concrete `Term`/`ActionStatement` subclass and fails when
  * one is missing from `EffectInference.handledNodes`.
  */
 class EffectWalkerCompletenessSpec extends AnyFunSpec {
 
   private def declaredNodes: Set[String] = {
     val src = java.nio.file.Files.readAllLines(
-      java.nio.file.Path.of("src/main/scala/onion/compiler/TypedAST.scala")).asScala.mkString("\n")
+      java.nio.file.Path.of("src/main/onion/onion/compiler/TypedAST.on")).asScala.mkString("\n")
     // The parameter list may span lines and contain one level of nested parens
     // (tuple types like `Array[(ClosureLocalBinding, Term)]` in `Try`).
     val decl = """(?s)class\s+([A-Za-z0-9_]+)\s*\((?:[^()]|\([^()]*\))*\)\s*extends\s+(?:TypedAST\.)?(Term|ActionStatement)\(""".r

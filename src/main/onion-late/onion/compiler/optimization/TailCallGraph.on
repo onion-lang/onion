@@ -113,7 +113,7 @@ private:
   static def collect(method: TypedAST.MethodDefinition, foreign: Boolean): List[TypedAST.MethodDefinition] {
     val calls = new ArrayList[TypedAST.MethodDefinition]()
     if method.getBlock() != null {
-      val isVoid = method.returnType() === TypedAST.BasicType::VOID()
+      val isVoid = method.returnType() === TypedAST.BasicType::VOID
       visitAll(ReturnSinks::normalizeMethodBody(method.getBlock()).statements(), true, isVoid, foreign, calls)
     }
     return calls

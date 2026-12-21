@@ -37,7 +37,7 @@ final class OnionEntryPoints {
    */
   static def prependFieldInitializers(host: EntryPointHost, klass: TypedAST.ClassDefinition, main: TypedAST.MethodDefinition,
                                       fieldInitStatements: List[TypedAST.ActionStatement], context: LocalContext, argsType: TypedAST.Type): void {
-    val initMethod = host.newMethod(null, Modifier::PUBLIC, klass, "onion$" + "fieldinit", types1(argsType), TypedAST.BasicType::VOID())
+    val initMethod = host.newMethod(null, Modifier::PUBLIC, klass, "onion$" + "fieldinit", types1(argsType), TypedAST.BasicType::VOID)
     val initStatements = new ArrayList[TypedAST.ActionStatement](fieldInitStatements)
     initStatements.add(new TypedAST.Return(null))
     initMethod.setBlock(host.block(initStatements))
@@ -64,7 +64,7 @@ public:
 
   def createMain(host: EntryPointHost, top: TypedAST.ClassType, ref: TypedAST.Method, name: String, args: TypedAST.Type[], ret: TypedAST.Type): TypedAST.MethodDefinition {
     val method = host.newMethod(null, Modifier::STATIC | Modifier::PUBLIC, top, name, args, ret)
-    val frame = new onion.compiler.locals.LocalFrame(null)
+    val frame = new onion.compiler.LocalFrame(null)
     val params = new TypedAST.Term[args.length]
     for var i: Int = 0; i < args.length; i++ {
       val index = frame.add("args" + i, args[i])
@@ -95,7 +95,7 @@ public:
       }
     }
     if userMain == null {
-      klass.add(createMain(host, klass, startMethod, "main", types1(argsType), TypedAST.BasicType::VOID()))
+      klass.add(createMain(host, klass, startMethod, "main", types1(argsType), TypedAST.BasicType::VOID))
       return
     }
     val main = userMain as TypedAST.MethodDefinition

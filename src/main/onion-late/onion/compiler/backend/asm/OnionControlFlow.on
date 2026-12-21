@@ -110,9 +110,9 @@ public:
       // control and left nothing. A bottom-typed value (an erased generic call whose
       // type argument was inferred as bottom) does leave a reference (#314).
       if !(term is TypedAST.StatementTerm) { gen.pop() }
-    } else if tp === TypedAST.BasicType::VOID() {
+    } else if tp === TypedAST.BasicType::VOID {
       // nothing on the stack
-    } else if tp === TypedAST.BasicType::LONG() || tp === TypedAST.BasicType::DOUBLE() {
+    } else if tp === TypedAST.BasicType::LONG || tp === TypedAST.BasicType::DOUBLE {
       gen.pop2()
     } else {
       gen.pop()
@@ -202,7 +202,7 @@ public:
   }
 
   def emitSynchronized(node: TypedAST.Synchronized): void {
-    synchronizedBlock(node.term(), TypedAST.BasicType::VOID() as TypedAST.Type, null, node.statement())
+    synchronizedBlock(node.term(), TypedAST.BasicType::VOID as TypedAST.Type, null, node.statement())
   }
 
   def emitSynchronizedTerm(node: TypedAST.SynchronizedTerm): void {
@@ -302,7 +302,7 @@ private:
 
   // The slot the result on the stack was moved to, or -1 when there is none to keep.
   def storeResultIfNeeded(resultType: TypedAST.Type): Int {
-    if resultType === TypedAST.BasicType::VOID() || resultType.isBottomType() { return -1 }
+    if resultType === TypedAST.BasicType::VOID || resultType.isBottomType() { return -1 }
     val slot = gen.newLocal(AsmUtil::asmType(resultType))
     gen.storeLocal(slot)
     return slot

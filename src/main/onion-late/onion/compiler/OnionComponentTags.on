@@ -134,13 +134,13 @@ public:
     if missing(typeRef) { none() } else { scalarOfDesc(typeRef.desc()) }
 
   def scalarOfType(tp: TypedAST.Type): String {
-    if tp === TypedAST.BasicType::INT() { return "Int" }
-    if tp === TypedAST.BasicType::LONG() { return "Long" }
-    if tp === TypedAST.BasicType::DOUBLE() { return "Double" }
-    if tp === TypedAST.BasicType::FLOAT() { return "Float" }
-    if tp === TypedAST.BasicType::BOOLEAN() { return "Boolean" }
-    if tp === TypedAST.BasicType::SHORT() { return "Short" }
-    if tp === TypedAST.BasicType::BYTE() { return "Byte" }
+    if tp === TypedAST.BasicType::INT { return "Int" }
+    if tp === TypedAST.BasicType::LONG { return "Long" }
+    if tp === TypedAST.BasicType::DOUBLE { return "Double" }
+    if tp === TypedAST.BasicType::FLOAT { return "Float" }
+    if tp === TypedAST.BasicType::BOOLEAN { return "Boolean" }
+    if tp === TypedAST.BasicType::SHORT { return "Short" }
+    if tp === TypedAST.BasicType::BYTE { return "Byte" }
     if tp is TypedAST.ClassType && (tp as TypedAST.Type).name() == "java.lang.String" { return "String" }
     return none()
   }

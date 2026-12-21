@@ -20,8 +20,8 @@ final class OnionBoxingRules {
     "java.lang.Integer", "java.lang.Long", "java.lang.Float", "java.lang.Double"
   ].toArray(new String[0])
   static val boxedPrimitives: TypedAST.BasicType[] = [
-    TypedAST.BasicType::BOOLEAN(), TypedAST.BasicType::BYTE(), TypedAST.BasicType::SHORT(), TypedAST.BasicType::CHAR(),
-    TypedAST.BasicType::INT(), TypedAST.BasicType::LONG(), TypedAST.BasicType::FLOAT(), TypedAST.BasicType::DOUBLE()
+    TypedAST.BasicType::BOOLEAN, TypedAST.BasicType::BYTE, TypedAST.BasicType::SHORT, TypedAST.BasicType::CHAR,
+    TypedAST.BasicType::INT, TypedAST.BasicType::LONG, TypedAST.BasicType::FLOAT, TypedAST.BasicType::DOUBLE
   ].toArray(new TypedAST.BasicType[0])
 
   // Per class table, by the primitive's index: its box class, `valueOf` and `xxxValue()`.
@@ -36,7 +36,7 @@ final class OnionBoxingRules {
 
   static def noTerms(): TypedAST.Term[] = new TypedAST.Term[0]
 
-  static def isVoid(x: Object): Boolean = x === TypedAST.BasicType::VOID()
+  static def isVoid(x: Object): Boolean = x === TypedAST.BasicType::VOID
 
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
 
@@ -68,14 +68,14 @@ public:
 
 private:
   static def unboxMethodName(target: TypedAST.BasicType): String {
-    if target === TypedAST.BasicType::BOOLEAN() { return "booleanValue" }
-    if target === TypedAST.BasicType::BYTE() { return "byteValue" }
-    if target === TypedAST.BasicType::SHORT() { return "shortValue" }
-    if target === TypedAST.BasicType::CHAR() { return "charValue" }
-    if target === TypedAST.BasicType::INT() { return "intValue" }
-    if target === TypedAST.BasicType::LONG() { return "longValue" }
-    if target === TypedAST.BasicType::FLOAT() { return "floatValue" }
-    if target === TypedAST.BasicType::DOUBLE() { return "doubleValue" }
+    if target === TypedAST.BasicType::BOOLEAN { return "booleanValue" }
+    if target === TypedAST.BasicType::BYTE { return "byteValue" }
+    if target === TypedAST.BasicType::SHORT { return "shortValue" }
+    if target === TypedAST.BasicType::CHAR { return "charValue" }
+    if target === TypedAST.BasicType::INT { return "intValue" }
+    if target === TypedAST.BasicType::LONG { return "longValue" }
+    if target === TypedAST.BasicType::FLOAT { return "floatValue" }
+    if target === TypedAST.BasicType::DOUBLE { return "doubleValue" }
     throw new IllegalArgumentException("cannot unbox to " + target)
   }
 
@@ -161,7 +161,7 @@ public:
     val slot = if slotType is TypedAST.BasicType { slotType as TypedAST.BasicType } else { unboxedType(table, slotType) }
     val from = term.`type`()
     var widened = term
-    if !(slot === none()) && !isVoid(slot) && !(slot === TypedAST.BasicType::BOOLEAN()) && slot != from &&
+    if !(slot === none()) && !isVoid(slot) && !(slot === TypedAST.BasicType::BOOLEAN) && slot != from &&
         TypedAST.TypeRules::isAssignable(slot, from) {
       widened = new TypedAST.AsInstanceOf(term.location(), term, slot)
     }
@@ -188,7 +188,7 @@ public:
   static def tryUnboxToBoolean(table: ClassTable, term: TypedAST.Term): TypedAST.Term {
     if term.isBasicType() { return term }
     val basic = unboxedType(table, term.`type`())
-    return if basic === TypedAST.BasicType::BOOLEAN() { unboxing(table, term, basic) } else { term }
+    return if basic === TypedAST.BasicType::BOOLEAN { unboxing(table, term, basic) } else { term }
   }
 
   static def tryUnboxToInteger(table: ClassTable, term: TypedAST.Term): TypedAST.Term {
@@ -200,7 +200,7 @@ public:
   static def tryUnboxToNumeric(table: ClassTable, term: TypedAST.Term): TypedAST.Term {
     if term.isBasicType() { return term }
     val basic = unboxedType(table, term.`type`())
-    if !(basic === none()) && (basic.isInteger() || basic.isReal() || basic === TypedAST.BasicType::CHAR()) { return unboxing(table, term, basic) }
+    if !(basic === none()) && (basic.isInteger() || basic.isReal() || basic === TypedAST.BasicType::CHAR) { return unboxing(table, term, basic) }
     return term
   }
 

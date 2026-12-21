@@ -128,7 +128,7 @@ All phases extend `Processor[A, B]` trait and can be composed using `andThen()`:
      - `ClassTable.scala` - Class symbol table
      - `LocalContext.scala` - Local variable environments
      - `SemanticErrorReporter.scala` - Error collection
-   - Output: Typed AST (`TypedAST.scala`)
+   - Output: Typed AST (`TypedAST.on`)
 
 4. **Tail Call Optimization** (`src/main/onion-late/onion/compiler/optimization/OnionTailCallOptimization.on`, written in Onion)
    - Detects tail-recursive methods (self-calls in return position)

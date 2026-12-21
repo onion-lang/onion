@@ -134,9 +134,9 @@ public:
   def statementTerm(statement: TypedAST.ActionStatement, termType: TypedAST.Type, location: Location): TypedAST.Term =
     new TypedAST.StatementTerm(location, statement, termType)
   def voidType(): TypedAST.Type =
-    TypedAST.BasicType::VOID()
+    TypedAST.BasicType::VOID
   def booleanType(): TypedAST.Type =
-    TypedAST.BasicType::BOOLEAN()
+    TypedAST.BasicType::BOOLEAN
   def NULLABLE_MEMBER_ACCESS(): SemanticError =
     SemanticError::valueOf("NULLABLE_MEMBER_ACCESS")
   def INCOMPATIBLE_TYPE(): SemanticError =

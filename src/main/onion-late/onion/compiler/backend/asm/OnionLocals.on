@@ -30,11 +30,11 @@ final class OnionLocals {
 
   /** The type of a box's `value` field: a value smaller than an int is an int on the stack, a reference is an Object. */
   static def boxedValueType(tp: TypedAST.Type): AsmType {
-    if tp === TypedAST.BasicType::INT() || tp === TypedAST.BasicType::BOOLEAN() || tp === TypedAST.BasicType::BYTE() ||
-       tp === TypedAST.BasicType::SHORT() || tp === TypedAST.BasicType::CHAR() { return AsmType::INT_TYPE }
-    if tp === TypedAST.BasicType::LONG() { return AsmType::LONG_TYPE }
-    if tp === TypedAST.BasicType::DOUBLE() { return AsmType::DOUBLE_TYPE }
-    if tp === TypedAST.BasicType::FLOAT() { return AsmType::FLOAT_TYPE }
+    if tp === TypedAST.BasicType::INT || tp === TypedAST.BasicType::BOOLEAN || tp === TypedAST.BasicType::BYTE ||
+       tp === TypedAST.BasicType::SHORT || tp === TypedAST.BasicType::CHAR { return AsmType::INT_TYPE }
+    if tp === TypedAST.BasicType::LONG { return AsmType::LONG_TYPE }
+    if tp === TypedAST.BasicType::DOUBLE { return AsmType::DOUBLE_TYPE }
+    if tp === TypedAST.BasicType::FLOAT { return AsmType::FLOAT_TYPE }
     return OnionLocals::OBJECT
   }
 

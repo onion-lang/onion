@@ -95,7 +95,7 @@ public:
   }
 
   def onionMethodText(arguments: TypedAST.Type[], returnType: TypedAST.Type): String {
-    val result = if returnType == null { TypedAST.BasicType::VOID() as TypedAST.Type } else { returnType }
+    val result = if returnType == null { TypedAST.BasicType::VOID as TypedAST.Type } else { returnType }
     var needed = needsAttribute(result)
     if arguments != null {
       foreach argument in arguments { if needsAttribute(argument) { needed = true } }
@@ -147,7 +147,7 @@ private:
   static def encode(tp: TypedAST.Type, text: StringBuilder): Boolean {
     if tp is TypedAST.NullableType {
       val inner = (tp as TypedAST.NullableType).innerType()
-      if inner === TypedAST.BasicType::VOID() || inner is TypedAST.BottomType ||
+      if inner === TypedAST.BasicType::VOID || inner is TypedAST.BottomType ||
          inner is TypedAST.NullableType || inner is TypedAST.WildcardType { return false }
       text.append('?')
       return encode(inner, text)

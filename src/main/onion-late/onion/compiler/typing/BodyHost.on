@@ -52,10 +52,10 @@ public:
   def unboxedType(tp: TypedAST.Type): TypedAST.BasicType =
     ScalaInterop::orNull(Boxing::unboxedType(bodyContext.table(), tp))
   def isVoid(tp: TypedAST.Type): Boolean =
-    tp === TypedAST.BasicType::VOID()
+    tp === TypedAST.BasicType::VOID
   def isNumeric(bt: TypedAST.BasicType): Boolean =
-    (bt === TypedAST.BasicType::BYTE()) || (bt === TypedAST.BasicType::SHORT()) || (bt === TypedAST.BasicType::CHAR()) || (bt === TypedAST.BasicType::INT()) ||
-      (bt === TypedAST.BasicType::LONG()) || (bt === TypedAST.BasicType::FLOAT()) || (bt === TypedAST.BasicType::DOUBLE())
+    (bt === TypedAST.BasicType::BYTE) || (bt === TypedAST.BasicType::SHORT) || (bt === TypedAST.BasicType::CHAR) || (bt === TypedAST.BasicType::INT) ||
+      (bt === TypedAST.BasicType::LONG) || (bt === TypedAST.BasicType::FLOAT) || (bt === TypedAST.BasicType::DOUBLE)
   def mapFrom(node: AST.TypeNode): TypedAST.Type =
     ScalaInterop::orNull(body.owner().mapFrom(node))
   def addArgument(arg: AST.Argument, context: LocalContext): TypedAST.Type =
@@ -77,9 +77,9 @@ public:
     return control.checkErasedJoinAgainst(expected, join as TypedAST.Type, types)
   }
   def bottomType(): TypedAST.Type =
-    TypedAST.BottomType::BOTTOM()
+    TypedAST.BottomType::BOTTOM
   def voidType(): TypedAST.Type =
-    TypedAST.BasicType::VOID()
+    TypedAST.BasicType::VOID
   def catchCount(node: AST.TryExpression): Int =
     node.recClausesList().size()
   def catchArgument(node: AST.TryExpression, i: Int): AST.Argument =
@@ -100,15 +100,15 @@ public:
   def boxedType(bt: TypedAST.BasicType): TypedAST.ClassType =
     Boxing::boxedType(bodyContext.table(), bt)
   def isChar(bt: TypedAST.BasicType): Boolean =
-    bt === TypedAST.BasicType::CHAR()
+    bt === TypedAST.BasicType::CHAR
   def numericCastTypes(): TypedAST.BasicType[] {
     val types = new TypedAST.BasicType[6]
-    types[0] = TypedAST.BasicType::INT()
-    types[1] = TypedAST.BasicType::LONG()
-    types[2] = TypedAST.BasicType::SHORT()
-    types[3] = TypedAST.BasicType::BYTE()
-    types[4] = TypedAST.BasicType::FLOAT()
-    types[5] = TypedAST.BasicType::DOUBLE()
+    types[0] = TypedAST.BasicType::INT
+    types[1] = TypedAST.BasicType::LONG
+    types[2] = TypedAST.BasicType::SHORT
+    types[3] = TypedAST.BasicType::BYTE
+    types[4] = TypedAST.BasicType::FLOAT
+    types[5] = TypedAST.BasicType::DOUBLE
     return types
   }
   def boxSupertypeAccepts(ct: TypedAST.ClassType, boxed: TypedAST.ClassType): Boolean =
@@ -176,25 +176,25 @@ public:
   def unaryTerm(kind: Object, tp: TypedAST.Type, operand: TypedAST.Term): TypedAST.Term =
     new TypedAST.UnaryTerm((kind as TypedAST.UnaryTerm.Kind), tp, operand)
   def notTerm(operand: TypedAST.Term): TypedAST.Term =
-    new TypedAST.UnaryTerm(TypedAST.UnaryTerm.Kind::valueOf("NOT"), TypedAST.BasicType::BOOLEAN(), operand)
+    new TypedAST.UnaryTerm(TypedAST.UnaryTerm.Kind::valueOf("NOT"), TypedAST.BasicType::BOOLEAN, operand)
   def isNotEqual(kind: Object): Boolean =
     kind == TypedAST.BinaryTerm.Kind::valueOf("NOT_EQUAL")
   def isUnaryMinus(kind: Object): Boolean =
     kind == TypedAST.UnaryTerm.Kind::valueOf("MINUS")
   def isBoolean(tp: TypedAST.Type): Boolean =
-    tp === TypedAST.BasicType::BOOLEAN()
+    tp === TypedAST.BasicType::BOOLEAN
   def isInt(tp: TypedAST.Type): Boolean =
-    tp === TypedAST.BasicType::INT()
+    tp === TypedAST.BasicType::INT
   def booleanType(): TypedAST.Type =
-    TypedAST.BasicType::BOOLEAN()
+    TypedAST.BasicType::BOOLEAN
   def intType(): TypedAST.Type =
-    TypedAST.BasicType::INT()
+    TypedAST.BasicType::INT
   def longType(): TypedAST.Type =
-    TypedAST.BasicType::LONG()
+    TypedAST.BasicType::LONG
   def floatType(): TypedAST.Type =
-    TypedAST.BasicType::FLOAT()
+    TypedAST.BasicType::FLOAT
   def doubleType(): TypedAST.Type =
-    TypedAST.BasicType::DOUBLE()
+    TypedAST.BasicType::DOUBLE
   def updatedNode(kind: Object, loc: Location, old: AST.Expression, one: AST.Expression): AST.Expression {
     if kind == TypedAST.BinaryTerm.Kind::valueOf("ADD") { return new AST.Addition(loc, old, one) }
     return new AST.Subtraction(loc, old, one)
@@ -353,8 +353,8 @@ public:
     context.laterParameterNames().contains(name)
   def localRef(bind: ClosureLocalBinding, knownNonNull: Boolean, elementsNonNull: Boolean): TypedAST.Term {
     val ref = new TypedAST.RefLocal(bind)
-    ref.`knownNonNull_$eq`(knownNonNull)
-    ref.`elementsNonNull_$eq`(elementsNonNull)
+    ref.setKnownNonNull(knownNonNull)
+    ref.setElementsNonNull(elementsNonNull)
     return ref
   }
   def staticFieldRef(location: Location, owner: Object, field: TypedAST.FieldRef): TypedAST.Term =
@@ -414,11 +414,11 @@ public:
   def FIELD_NOT_FOUND(): SemanticError =
     SemanticError::valueOf("FIELD_NOT_FOUND")
   def byteType(): TypedAST.Type =
-    TypedAST.BasicType::BYTE()
+    TypedAST.BasicType::BYTE
   def shortType(): TypedAST.Type =
-    TypedAST.BasicType::SHORT()
+    TypedAST.BasicType::SHORT
   def charType(): TypedAST.Type =
-    TypedAST.BasicType::CHAR()
+    TypedAST.BasicType::CHAR
   def INCOMPATIBLE_OPERAND_TYPE(): SemanticError =
     SemanticError::valueOf("INCOMPATIBLE_OPERAND_TYPE")
   def IS_NOT_BOXABLE_TYPE(): SemanticError =

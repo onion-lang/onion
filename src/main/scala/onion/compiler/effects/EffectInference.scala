@@ -174,7 +174,7 @@ object EffectInference {
 
   /**
    * Every `Term`/`ActionStatement` node the effect walk (`OnionEffectWalk.on`) handles, by
-   * simple name. `EffectWalkerCompletenessSpec` scans `TypedAST.scala` and fails when a node
+   * simple name. `EffectWalkerCompletenessSpec` scans `TypedAST.on` and fails when a node
    * exists that is not in this set, and checks the walk has an arm for each — the drift
    * guard for the no-silently-dropped-effect property.
    */

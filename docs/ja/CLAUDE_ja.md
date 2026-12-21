@@ -98,7 +98,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
      - `LocalContext.scala` - ローカル変数環境
      - `Symbol.scala` - シンボル定義
      - `SemanticErrorReporter.scala` - エラー収集
-   - 出力: 型付きAST (`TypedAST.scala`)
+   - 出力: 型付きAST (`TypedAST.on`)
 
 4. **末尾呼び出し最適化** (`src/main/onion-late/onion/compiler/optimization/OnionTailCallOptimization.on`、Onion で記述)
    - 末尾再帰メソッド（return位置での自己呼び出し）を検出

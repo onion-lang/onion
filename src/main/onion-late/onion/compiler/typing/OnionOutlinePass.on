@@ -581,10 +581,10 @@ final class OnionOutlinePass {
     if !userDefined.contains("equals") {
       val objectArgs = new TypedAST.Type[1]
       objectArgs[0] = asType(host.rootClass())
-      definition.add(host.newMethod(node.location(), objectMethodModifier(run, interfaces, "equals", 1), definition, "equals", objectArgs, TypedAST.BasicType::BOOLEAN()))
+      definition.add(host.newMethod(node.location(), objectMethodModifier(run, interfaces, "equals", 1), definition, "equals", objectArgs, TypedAST.BasicType::BOOLEAN))
     }
     if !userDefined.contains("hashCode") {
-      definition.add(host.newMethod(node.location(), objectMethodModifier(run, interfaces, "hashCode", 0), definition, "hashCode", new TypedAST.Type[0], TypedAST.BasicType::INT()))
+      definition.add(host.newMethod(node.location(), objectMethodModifier(run, interfaces, "hashCode", 0), definition, "hashCode", new TypedAST.Type[0], TypedAST.BasicType::INT))
     }
     val stringType = host.stringType()
     if !userDefined.contains("toString") {
@@ -781,14 +781,14 @@ final class OnionOutlinePass {
     // and stores each parameter into its field.
     val ctorArgs = new TypedAST.Type[2 + paramTypes.length]
     ctorArgs[0] = stringType
-    ctorArgs[1] = TypedAST.BasicType::INT()
+    ctorArgs[1] = TypedAST.BasicType::INT
     for var i: Int = 0; i < paramTypes.length; i++ { ctorArgs[i + 2] = paramTypes[i] }
     val superArgs = new TypedAST.Type[2]
     superArgs[0] = stringType
-    superArgs[1] = TypedAST.BasicType::INT()
+    superArgs[1] = TypedAST.BasicType::INT
     val superTerms = new TypedAST.Term[2]
     superTerms[0] = new TypedAST.RefLocal(host.binding(0, stringType))
-    superTerms[1] = new TypedAST.RefLocal(host.binding(1, TypedAST.BasicType::INT()))
+    superTerms[1] = new TypedAST.RefLocal(host.binding(1, TypedAST.BasicType::INT))
     val superInit = host.newSuper(definition.superClass(), superArgs, superTerms)
     val stores = new TypedAST.ActionStatement[count]
     for var i: Int = 0; i < count; i++ {
@@ -888,7 +888,7 @@ final class OnionOutlinePass {
       if written == null {
         // A `tool`'s return type is optional and defaults to void; any other function needs one.
         if host.isTool(node) {
-          returnType = TypedAST.BasicType::VOID()
+          returnType = TypedAST.BasicType::VOID
         } else {
           host.report(host.RETURN_TYPE_REQUIRED(), node, items1(node.name()))
         }

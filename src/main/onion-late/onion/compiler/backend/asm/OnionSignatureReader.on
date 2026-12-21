@@ -171,15 +171,15 @@ final class OnionSignatureReader {
   }
 
   static def basic(c: Char): TypedAST.Type? {
-    if c == 'V' { return TypedAST.BasicType::VOID() }
-    if c == 'Z' { return TypedAST.BasicType::BOOLEAN() }
-    if c == 'B' { return TypedAST.BasicType::BYTE() }
-    if c == 'S' { return TypedAST.BasicType::SHORT() }
-    if c == 'C' { return TypedAST.BasicType::CHAR() }
-    if c == 'I' { return TypedAST.BasicType::INT() }
-    if c == 'J' { return TypedAST.BasicType::LONG() }
-    if c == 'F' { return TypedAST.BasicType::FLOAT() }
-    if c == 'D' { return TypedAST.BasicType::DOUBLE() }
+    if c == 'V' { return TypedAST.BasicType::VOID }
+    if c == 'Z' { return TypedAST.BasicType::BOOLEAN }
+    if c == 'B' { return TypedAST.BasicType::BYTE }
+    if c == 'S' { return TypedAST.BasicType::SHORT }
+    if c == 'C' { return TypedAST.BasicType::CHAR }
+    if c == 'I' { return TypedAST.BasicType::INT }
+    if c == 'J' { return TypedAST.BasicType::LONG }
+    if c == 'F' { return TypedAST.BasicType::FLOAT }
+    if c == 'D' { return TypedAST.BasicType::DOUBLE }
     return null
   }
 
@@ -187,7 +187,7 @@ final class OnionSignatureReader {
   static def resolve(node: SignatureNode, r: SignatureResolver): TypedAST.Type? {
     val kind = node.kindOf()
     if kind == BASIC { return basic(node.letterOf()) }
-    if kind == NOTHING { return TypedAST.BottomType::BOTTOM() }
+    if kind == NOTHING { return TypedAST.BottomType::BOTTOM }
     if kind == NULLABLE {
       val t = resolve(node.innerOf() as SignatureNode, r)
       return if t == null { null } else { CodegenGlue::nullable(t as TypedAST.Type) }

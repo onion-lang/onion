@@ -244,10 +244,10 @@ public:
 
   def emitConstructor(cw: ClassWriter, ctor: TypedAST.ConstructorDefinition, className: String): void {
     val argTypes = asmTypes(ctor.arguments())
-    val signature = CodegenGlue::methodSignature(ctor.typeParameters(), ctor.arguments(), TypedAST.BasicType::VOID() as TypedAST.Type)
+    val signature = CodegenGlue::methodSignature(ctor.typeParameters(), ctor.arguments(), TypedAST.BasicType::VOID as TypedAST.Type)
     val access = host.access(ctor.modifier()) | (if ctor.isVararg() { Opcodes::ACC_VARARGS } else { 0 })
     val gen = MethodEmitter::newGenerator(cw, access, "<init>", AsmType::VOID_TYPE, argTypes, null, signature)
-    MemberMetadata::emitMethod(gen, ctor.arguments(), TypedAST.BasicType::VOID() as TypedAST.Type)
+    MemberMetadata::emitMethod(gen, ctor.arguments(), TypedAST.BasicType::VOID as TypedAST.Type)
 
     if ctor.location() != null {
       val label = gen.mark()
@@ -341,7 +341,7 @@ public:
     val isForward = Modifier::isSyntheticInterfaceForward(node.modifier())
     // A record's accessor: no body, no parameters, a result, not static.
     val isAccessor = !hasBody && !Modifier::isAbstract(node.modifier()) && node.arguments().length == 0 &&
-                     !(node.returnType() === TypedAST.BasicType::VOID()) && !isStatic && !isRecordMethod && !isForward
+                     !(node.returnType() === TypedAST.BasicType::VOID) && !isStatic && !isRecordMethod && !isForward
     val owner: Object = node.classType()
     val inEnum = (owner is TypedAST.ClassDefinition) && Modifier::isEnum((owner as TypedAST.ClassDefinition).modifier())
     val isEnumHelper = !hasBody && isStatic && inEnum && (node.name() == "values" || node.name() == "valueOf")

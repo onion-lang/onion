@@ -18,8 +18,9 @@ private[compiler] final class MethodBodySupport(
   resolveConstructorWithNamedArgs: (AST.Node, List[AST.Expression], ClassType, LocalContext, Array[Term]) =>
     Option[(ConstructorDefinition, Array[Term], Array[AST.Node])]
 ) {
-  private lazy val defaults: ParameterDefaults =
-    ParameterDefaults.create(new MethodBodyHost(typing, unitContext, bodyContext, this, typed, processAssignable))
+  private lazy val host = new MethodBodyHost(typing, unitContext, bodyContext, this, typed, processAssignable, typedTerms, resolveConstructorWithNamedArgs)
+  private lazy val defaults: ParameterDefaults = ParameterDefaults.create(host)
+  private lazy val constructorBodies: ConstructorBodies = ConstructorBodies.create(host)
   private def defaultsInOnion: ParameterDefaults = if (defaults == null || StandIns.forced) null else defaults
 
   def processMethodLikeBody(
@@ -468,7 +469,12 @@ private[compiler] final class MethodBodySupport(
     context
   }
 
-  def processConstructorDeclaration(node: AST.ConstructorDeclaration): Unit =
+  def processConstructorDeclaration(node: AST.ConstructorDeclaration): Unit = {
+    val onionPart = if (constructorBodies == null || StandIns.forced) null else constructorBodies
+    if (onionPart != null) onionPart.processConstructorDeclaration(node) else standInProcessConstructorDeclaration(node)
+  }
+
+  private def standInProcessConstructorDeclaration(node: AST.ConstructorDeclaration): Unit =
     typing.kernelNodeOf[ConstructorDefinition](node).foreach { constructor =>
       val context = prepareConstructorContext(constructor, node.args, node.block)
       val targetClass = if node.selfDelegation then bodyContext.definition else bodyContext.definition.superClass

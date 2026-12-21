@@ -1,0 +1,24 @@
+/* ************************************************************** *
+ *                                                                *
+ * Copyright (c) 2016-, Kota Mizushima, All rights reserved.  *
+ *                                                                *
+ *                                                                *
+ * This software is distributed under the modified BSD License.   *
+ * ************************************************************** */
+module onion.compiler.toolbox
+
+import {
+  java.text.MessageFormat
+  java.util.ResourceBundle
+}
+
+/** The compiler's message bundle, chosen once for the process locale. */
+final class MessageBundle {
+  static val messages: ResourceBundle = ResourceBundle::getBundle("errorMessage")
+public:
+  static def language(): String = messages.getLocale().getLanguage()
+  static def apply(key: String): String = messages.getString(key)
+  static def apply(key: String, arguments: Object[]): String = MessageFormat::format(apply(key), arguments)
+  static def apply(key: String, first: Object?): String = MessageFormat::format(apply(key), first)
+  static def apply(key: String, first: Object?, second: Object?): String = MessageFormat::format(apply(key), first, second)
+}

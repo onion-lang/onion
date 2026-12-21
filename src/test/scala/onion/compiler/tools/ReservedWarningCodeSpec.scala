@@ -30,7 +30,7 @@ import scala.jdk.CollectionConverters.*
 class ReservedWarningCodeSpec extends AnyFunSpec {
 
   // As of this writing, precisely these codes have no caller of their WarningReporter
-  // convenience method outside the warning log and its forwarding facade.
+  // convenience method outside the reporter.
   // Implementing one moves it out of this set *and* out of the doc's reserved markers.
   private val reservedByConvention: Set[String] =
     Set("W0002", "W0004", "W0007", "W0008", "W0009", "W0010")
@@ -38,21 +38,20 @@ class ReservedWarningCodeSpec extends AnyFunSpec {
   private def readPath(p: Path): String = Files.readString(p)
   private def read(p: String): String = readPath(Path.of(p))
 
-  private val reporterScala = Path.of("src/main/scala/onion/compiler/WarningReporter.scala")
-  private val warningLog = Path.of("src/main/onion-late/onion/compiler/OnionWarningLog.on")
+  private val warningLog = Path.of("src/main/onion/onion/compiler/WarningReporter.on")
 
   /** category name (e.g. "UnusedImport") -> declared code (e.g. "W0002"). */
   private lazy val categoryToCode: Map[String, String] =
     onion.compiler.WarningCategory.values().map(c => c.name() -> c.code()).toMap
 
   /** convenience-method name (e.g. "unusedImport") -> category it reports, by scanning
-   * each `def foo(...) { ... report(category("Bar"), ...)` block in OnionWarningLog. */
+   * each `def foo(...) { ... report(WarningCategory::Bar, ...)` block in WarningReporter. */
   private lazy val methodToCategory: Map[String, String] = {
     val src = readPath(warningLog)
     val defStarts = """(?m)^\s{2}def (\w+)\(""".r.findAllMatchIn(src).map(m => (m.group(1), m.start)).toList
     val boundaries = defStarts.map(_._2).drop(1) :+ src.length
     defStarts.zip(boundaries).flatMap { case ((name, start), end) =>
-      """report\(category\("(\w+)"\)""".r.findFirstMatchIn(src.substring(start, end)).map(m => name -> m.group(1))
+      """report\(WarningCategory::(\w+)""".r.findFirstMatchIn(src.substring(start, end)).map(m => name -> m.group(1))
     }.toMap
   }
 
@@ -60,7 +59,7 @@ class ReservedWarningCodeSpec extends AnyFunSpec {
     val stream = Files.walk(Path.of("src/main"))
     try stream.iterator().asScala
       .filter(p => p.toString.endsWith(".scala") || p.toString.endsWith(".on"))
-      .filterNot(p => p == reporterScala || p == warningLog)
+      .filterNot(p => p == warningLog)
       .map(readPath).mkString("\n")
     finally stream.close()
   }
@@ -70,11 +69,11 @@ class ReservedWarningCodeSpec extends AnyFunSpec {
     case "emptyBlock" => """\.emptyBlock\s*\((?:[^(),]|\([^()]*\))*,""".r.findFirstIn(sources).nonEmpty
     case _ => sources.contains(s".$method(")
 
-  /** Codes whose convenience method is never called outside the log and its facade. */
+  /** Codes whose convenience method is never called outside the reporter. */
   private lazy val computedReserved: Set[String] =
     methodToCategory.collect { case (method, category) if !isWired(method, mainSources) => categoryToCode(category) }.toSet
 
-  it("scans OnionWarningLog.on and resolves the declared warning categories (sanity check)") {
+  it("scans WarningReporter.on and resolves the declared warning categories (sanity check)") {
     assert(categoryToCode.size >= 16, s"expected at least 16 declared categories, found ${categoryToCode.size}")
     assert(methodToCategory.size >= 19, s"expected at least 19 convenience methods, found ${methodToCategory.size}: ${methodToCategory.keys}")
   }

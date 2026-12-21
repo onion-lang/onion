@@ -1,0 +1,76 @@
+/* ************************************************************** *
+ *                                                                *
+ * Copyright (c) 2016-, Kota Mizushima, All rights reserved.  *
+ *                                                                *
+ *                                                                *
+ * This software is distributed under the modified BSD License.   *
+ * ************************************************************** */
+module onion.compiler
+
+import {
+  onion.compiler.diagnostics.Diagnostic
+  scala.Option as ScalaOption
+}
+
+record CompilationContext(currentClass: ScalaOption[String], currentMethod: ScalaOption[String], currentPhase: String) {
+public:
+  static def empty(): CompilationContext = new CompilationContext(ScalaOption::empty(), ScalaOption::empty(), "typing")
+
+  def formatContext(): ScalaOption[String] {
+    if currentClass().isDefined() {
+      val base = "in class " + currentClass().get()
+      if currentMethod().isDefined() { return ScalaOption::apply(base + ", method " + currentMethod().get()) }
+      return ScalaOption::apply(base)
+    }
+    if currentMethod().isDefined() { return ScalaOption::apply("in method " + currentMethod().get()) }
+    return ScalaOption::empty()
+  }
+
+  def withClass(name: String): CompilationContext = copy(currentClass = ScalaOption::apply(name))
+  def withMethod(name: String): CompilationContext = copy(currentMethod = ScalaOption::apply(name))
+  def withPhase(phase: String): CompilationContext = copy(currentPhase = phase)
+  def clearMethod(): CompilationContext = copy(currentMethod = ScalaOption::empty())
+  def clearClass(): CompilationContext = copy(currentClass = ScalaOption::empty(), currentMethod = ScalaOption::empty())
+}
+
+record CompileWarning(sourceFile: String?, location: Location?, category: WarningCategory, message: String) conforms Diagnostic {
+public:
+  def code(): ScalaOption[String] = ScalaOption::apply(category().code())
+
+  def formatted(): String {
+    val at = location()
+    val where = if at == null { "?" } else { "" + at.line() + ":" + at.column() }
+    return "[" + category().code() + "] " + sourceFile() + ":" + where + ": warning: " + message()
+  }
+}
+
+final class CompileError(val file: String?, val at: Location?, val text: String,
+                         val number: ScalaOption[String], val ctx: ScalaOption[CompilationContext]) conforms Diagnostic {
+public:
+  def this(file: String?, at: Location?, text: String) : this(file, at, text, ScalaOption::empty[String](), ScalaOption::empty[CompilationContext]()) {}
+  def this(file: String?, at: Location?, text: String, code: ScalaOption[String]) : this(file, at, text, code, ScalaOption::empty[CompilationContext]()) {}
+
+  def sourceFile(): String? = file
+  def location(): Location? = at
+  def message(): String = text
+  def code(): ScalaOption[String] = number
+  def errorCode(): ScalaOption[String] = number
+  def context(): ScalaOption[CompilationContext] = ctx
+
+  def withSourceFile(name: String?): CompileError = new CompileError(name, at, text, number, ctx)
+
+  def fullMessage(): String {
+    if !ctx.isDefined() { return text }
+    val suffix = ctx.get().formatContext()
+    return if suffix.isDefined() { text + " (" + suffix.get() + ")" } else { text }
+  }
+
+  override def equals(other: Object?): Boolean {
+    if !(other is CompileError) { return false }
+    val that = other as CompileError
+    return file == that.file && at == that.at && text == that.text && number == that.number && ctx == that.ctx
+  }
+
+  override def hashCode(): Int = java.util.Objects::hash(file, at, text, number, ctx)
+  override def toString(): String = "CompileError(" + file + "," + at + "," + text + "," + number + "," + ctx + ")"
+}

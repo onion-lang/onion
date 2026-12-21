@@ -10,9 +10,9 @@ stand-in, and `-Donion.standins=check` compares the two.
 | How a type or a method is named to the user (`Map[String, Int]`, `String -> Int`, `Json::parse`) | `OnionTypeForms.on` | `TypeFormatting` | `-Donion.typeforms=scala` |
 | Boxing and unboxing a primitive value | `OnionBoxingRules.on` | `Boxing` | `-Donion.boxing=scala` |
 | Reading a JVM class or descriptor as an Onion type | `OnionTypeConversions.on` | `OnionTypeConversion` | `-Donion.typeconversion=scala` |
-| The local names a subtree assigns (`x = e`, `x += e`, `x++`), which decide whether a parameter may be narrowed | `OnionAssignedNames.on` | `AssignedVariableScanner` | `-Donion.assignednames=scala` |
+| The local names a subtree assigns (`x = e`, `x += e`, `x++`), which decide whether a parameter may be narrowed | `OnionAssignedNames.on` | removed | (none) |
 | The text of a compile-time profile (`--profile-compile`, `--verbose`) | `pipeline/OnionProfileText.on` | `CompileProfileReporter` | `-Donion.profiletext=scala` |
-| The tag a boundary derivation reads a record component by (`Int`, `String?`, `List[Nested]`) | `OnionComponentTags.on` | `ScalarConversions.ofAst`/`ofType`, `JsonShapeComponents` | `-Donion.componenttags=scala` |
+| The tag a boundary derivation reads a record component by (`Int`, `String?`, `List[Nested]`) | `OnionComponentTags.on` | removed | (none) |
 
 Scala reaches each one by name through a small interface (`TypeForms`, `BoxingRules`,
 `TypeConversions`, `AssignedNames`, `ComponentTags`). `ToolboxGlue` and `AssignedNamesGlue`

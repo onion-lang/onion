@@ -304,8 +304,8 @@ optimization phases are now in Onion.
 
 `ASTWalk` (the children of a node) and `CapturedVariableScanner` (the variables a closure
 captures, which typing keeps in a box) are written in Onion:
-`src/main/onion-late/onion/compiler/OnionAstScans.on`, a late source. The Scala bodies
-stay as the stand-in; `-Donion.scans=scala` forces them.
+`src/main/onion-late/onion/compiler/OnionAstScans.on`, a late source. The Scala stand-in
+has been removed: the build compiles late sources with the seed compiler.
 
 | Check | Result |
 |---|---|
@@ -339,7 +339,7 @@ both ways with it and compares the class files byte for byte.
 `TermContainsTry` (may this operand run a `try`) and `CapturedVariableCollector` (the
 outer locals and outer `this` a closure uses) are written in Onion:
 `src/main/onion-late/onion/compiler/OnionTermScans.on`. Typing, the optimizations and
-code generation all go through them. `-Donion.scans=scala` forces the Scala stand-ins.
+code generation all go through them. The Scala stand-ins have been removed.
 
 | Check | Result |
 |---|---|
@@ -522,8 +522,8 @@ The first parts of type checking are written in Onion:
 - Whether an integer literal fits a Byte, Short or Char target.
 - The name a type-class instance is looked up by.
 
-`-Donion.typingchecks=scala` forces the Scala stand-ins (`StatementReachability`,
-`ConstantNarrowing`, `TraitInstanceKeys`).
+The Scala stand-ins (`StatementReachability`, `ConstantNarrowing`, `TraitInstanceKeys`)
+have been removed.
 
 | Check | Result |
 |---|---|
@@ -633,7 +633,7 @@ Reading a condition for the types it narrows is written in Onion:
 `x == null`, `&&`, `||` and `!` are covered, with a `var` reported apart from a `val`.
 `-Donion.narrowings=scala` forces the Scala stand-in, `TypeNarrowingAnalysis`.
 
-Three small checks joined `OnionTypingChecks.on` (`-Donion.typingchecks=scala`): a closure
+Three small checks joined `OnionTypingChecks.on`: a closure
 body that never returns normally, the declared name of a supertype, and a discarded builder
 step (W0019).
 

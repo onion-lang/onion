@@ -9,8 +9,7 @@ trait JsonRecords {
  * The tag a boundary derivation reads a record component by, as the compiler calls the
  * version written in Onion (`src/main/onion-late/onion/compiler/OnionComponentTags.on`, a
  * late source loaded by name). [[ScalarConversions]] and [[JsonShapeComponents]] delegate
- * here and keep their Scala bodies as the stand-in; each method is documented there. A
- * null answer means the type cannot be read.
+ * here; each method is documented there. A null answer means the type cannot be read.
  */
 trait ComponentTags {
   def scalarOfAst(typeRef: AST.TypeNode): String
@@ -21,12 +20,8 @@ trait ComponentTags {
 }
 
 object ComponentTags {
-  private val chosen: ComponentTags =
-    if (System.getProperty("onion.componenttags", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.OnionComponentTags").getConstructor().newInstance().asInstanceOf[ComponentTags]
-      catch { case _: ClassNotFoundException => null }
-
-  /** The version written in Onion; null in the build step that compiles it, with `-Donion.componenttags=scala` and inside [[StandIns.run]]. */
-  def inOnion: ComponentTags = if (chosen == null || StandIns.forced) null else chosen
+  /** The version written in Onion. */
+  val inOnion: ComponentTags =
+    try Class.forName("onion.compiler.OnionComponentTags").getConstructor().newInstance().asInstanceOf[ComponentTags]
+    catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: the compiler's Onion classes are missing (OnionComponentTags)", e) }
 }

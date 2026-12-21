@@ -6,7 +6,11 @@ import {
   java.nio.file.Files
   java.nio.file.Path
   onion.tools.OnionCli
+  onion.tools.project.ProjectBuild
+  onion.tools.project.ProjectBuilder
+  onion.tools.project.ProjectCommands
   onion.tools.project.ProjectFailure
+  onion.tools.project.ProjectLayout
   onion.tools.project.ProjectLocator
   onion.tools.project.ProjectManifest
   onion.tools.project.ProjectPaths
@@ -21,15 +25,42 @@ public:
   def text(bytes: ByteArrayOutputStream): String =
     bytes.toString("UTF-8").replace(System::lineSeparator(), "\n")
 
-  def invoke(args: List[String], cwd: Path): Invocation {
+  def invoke(args: List[String], cwd: Path): Invocation =
+    capture((out: PrintStream, err: PrintStream) -> OnionCli::run(args.toArray(new String[0]), cwd, out, err))
+
+  def capture(command: (PrintStream, PrintStream) -> Int): Invocation {
     val stdout = new ByteArrayOutputStream()
     val stderr = new ByteArrayOutputStream()
     try (val out = new PrintStream(stdout, true, "UTF-8")) {
       try (val err = new PrintStream(stderr, true, "UTF-8")) {
-        val code = OnionCli::run(args.toArray(new String[0]), cwd, out, err)
+        val code = command(out, err)
         return new Invocation(code, text(stdout), text(stderr))
       }
     }
+  }
+
+  def createProject(): ProjectPaths {
+    val root = Files::createTempDirectory(scratch(), "project-").toRealPath()
+    write(root, "onion.toml", "[package]\nname = \"demo\"\nversion = \"1.0.0\"\n")
+    return locateProject(root)
+  }
+
+  def loadBuild(project: ProjectPaths): ProjectBuild {
+    val manifest = ProjectManifest::load(project.manifest())
+    val layout = ProjectLayout::discover(project)
+    try (val err = new PrintStream(new ByteArrayOutputStream())) {
+      return ProjectBuilder::system().build(project, manifest, layout, err)
+    }
+  }
+
+  def directoryNames(path: Path): List[String] {
+    val names = new java.util.ArrayList[String]()
+    try (val stream = Files::list(path)) {
+      val each = stream.iterator()
+      while each.hasNext() { names.add(each.next().getFileName().toString()) }
+    }
+    java.util.Collections::sort(names)
+    return names
   }
 
   def write(root: Path, relative: String, contents: String): Path {

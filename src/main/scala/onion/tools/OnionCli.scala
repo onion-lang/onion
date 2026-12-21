@@ -11,9 +11,6 @@ private[tools] trait LegacyCommands:
   def repl(args: Array[String]): Int
 
 object OnionCli:
-  /** The usage text: see [[OnionCliArguments]] (written in Onion), which also checks each subcommand's arguments. */
-  private def Usage: String = OnionCliArguments.usage()
-
   def main(args: Array[String]): Unit =
     ConsoleEncoding.install()
     val exitCode = run(args, Paths.get("").toAbsolutePath, System.out, System.err)
@@ -44,41 +41,16 @@ object OnionCli:
     legacy: LegacyCommands,
     projects: ProjectCommands
   ): Int =
-    args.headOption match
-      case None =>
-        err.print(Usage)
-        err.println()
-        err.println(onion.compiler.toolbox.Message("cli.firstStep"))
-        2
-      case Some("new") =>
-        val name = OnionCliArguments.projectName(args.drop(1))
-        if name != null then projects.create(name, cwd, out, err)
-        else usageError("new expects exactly one project name", err)
-      case Some("build") =>
-        val verbose = OnionCliArguments.optionalVerbose(args.drop(1))
-        if verbose != null then projects.build(cwd, verbose.booleanValue, out, err)
-        else usageError("build accepts only --verbose", err)
-      case Some("run") =>
-        val run = OnionCliArguments.run(args.drop(1))
-        if run != null then projects.run(cwd, run.verbose, run.programArgs, out, err)
-        else usageError("run arguments must follow --", err)
-      case Some("test") =>
-        val test = OnionCliArguments.test(args.drop(1))
-        if test != null then projects.test(cwd, test.verbose, out, err, Option(test.report))
-        else usageError("test accepts only --verbose and --report-xml <path>", err)
-      case Some("clean") =>
-        if args.length == 1 then projects.clean(cwd, out, err)
-        else usageError("clean does not accept arguments", err)
-      case Some("doc") =>
-        projects.doc(cwd, args.drop(1), out, err)
-      case Some("fmt") =>
-        onion.tools.format.FormatCommand.run(cwd, args.drop(1), out, err)
-      case Some("migrate") =>
-        onion.tools.migrate.MigrateCommand.run(cwd, args.drop(1), out, err)
-      case Some("repl") =>
-        legacy.repl(args.drop(1))
-      case Some(_) =>
-        legacy.script(args)
+    dispatch.run(args, cwd, out, err, legacy, projects)
 
-  private def usageError(message: String, err: PrintStream): Int =
-    OnionCliArguments.usageError(message, err)
+  /** The dispatch, written in Onion: `OnionCliDispatch` (src/main/onion-late/onion/tools/OnionShell.on). */
+  private lazy val dispatch: CliDispatch =
+    try Class.forName("onion.tools.OnionCliDispatch").getConstructor().newInstance().asInstanceOf[CliDispatch]
+    catch
+      case missing: ClassNotFoundException =>
+        throw new IllegalStateException("internal error: this compiler was built without onion.tools.OnionCliDispatch", missing)
+
+/** [[OnionCli]]'s dispatch, written in Onion. */
+private[tools] trait CliDispatch:
+  def run(args: Array[String], cwd: Path, out: PrintStream, err: PrintStream, legacy: LegacyCommands,
+          projects: ProjectCommands): Int

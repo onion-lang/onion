@@ -86,6 +86,10 @@ object FrontEndGlue {
       contracts = contracts
     )
 
+  /** The settings `Shell` and the REPL compile a script with. */
+  def scriptConfig(classPath: java.util.List[String], encoding: String): CompilerConfig =
+    new CompilerConfig(classPath.asScala.toSeq, null, encoding, "", 10)
+
   /** `config` with `jars` after its class path. */
   def withJars(config: CompilerConfig, jars: java.util.List[String]): CompilerConfig =
     if (jars.isEmpty) config else config.copy(classPath = config.classPath ++ jars.asScala)

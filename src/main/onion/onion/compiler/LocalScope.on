@@ -4,9 +4,8 @@ import {
   java.util.Objects
   java.util.HashSet
   java.util.StringJoiner
-  scala.collection.mutable.HashMap
-  scala.collection.immutable.Set as SSet
-  scala.jdk.javaapi.CollectionConverters
+  java.util.HashMap
+  java.util.Set
 }
 
 /** A lexical block. Keep the common zero- and one-local scopes inline. A
@@ -21,7 +20,7 @@ public:
   def parent(): LocalScope? = outer
 
   def contains(name: String): Boolean {
-    if table != null { return table!!.contains(name) }
+    if table != null { return table!!.containsKey(name) }
     return occupied && Objects::equals(firstName, name)
   }
 
@@ -46,17 +45,8 @@ public:
     return false
   }
 
-  def get(name: String): scala.Option[LocalBinding] {
-    if table != null { return table!!.get(name) }
-    if contains(name) { return new scala.Some[LocalBinding](firstBinding as LocalBinding) }
-    return scala.Option::empty()
-  }
-
   def local(name: String): LocalBinding? {
-    if table != null {
-      val entry = table!!.get(name)
-      return if entry.isDefined() { entry.get() } else { null }
-    }
+    if table != null { return table!!.get(name) }
     return if contains(name) { firstBinding } else { null }
   }
 
@@ -70,50 +60,42 @@ public:
     return null
   }
 
-  def bindingEntries(): scala.collection.Iterator[scala.Tuple2[String, LocalBinding]] {
-    if table != null { return table!!.iterator() }
-    val pair = new java.util.ArrayList[scala.Tuple2[String, LocalBinding]](1)
-    if occupied { pair.add(new scala.Tuple2[String, LocalBinding](firstName as String, firstBinding as LocalBinding)) }
-    return CollectionConverters::asScala(pair.iterator())
+  /** Snapshot the local bindings without pulling in the parent scope. */
+  def bindingEntries(): java.util.Map[String, LocalBinding] {
+    if table != null { return new HashMap[String, LocalBinding](table!!) }
+    val entries = new HashMap[String, LocalBinding]()
+    if occupied { entries.put(firstName as String, firstBinding as LocalBinding) }
+    return entries
   }
 
-  def entries(): scala.collection.mutable.Set[LocalBinding] {
-    val result = new scala.collection.mutable.HashSet[LocalBinding]()
-    val it = bindingEntries()
-    while it.hasNext() { result.add(it.next()._2()) }
-    return result
-  }
+  def entries(): Set[LocalBinding] = new HashSet[LocalBinding](bindingEntries().values())
 
   def addNames(out: HashSet[String]): void {
-    if table != null {
-      val it = table!!.keysIterator()
-      while it.hasNext() { out.add(it.next()) }
-    } else if occupied { out.add(firstName as String) }
+    if table != null { out.addAll(table!!.keySet()) }
+    else if occupied { out.add(firstName as String) }
   }
 
-  def names(): SSet[String] {
+  def names(): Set[String] {
     val out = new HashSet[String]()
     addNames(out)
-    return CollectionConverters::asScala(out).toSet()
+    return out
   }
 
-  def allNames(): SSet[String] {
+  def allNames(): Set[String] {
     val out = new HashSet[String]()
     var scope: LocalScope? = this
     while scope != null {
       scope.addNames(out)
       scope = scope.parent()
     }
-    return CollectionConverters::asScala(out).toSet()
+    return out
   }
 
   override def toString(): String {
     val separator = System::lineSeparator()
     val lines = new StringJoiner(separator, "[" + separator, "]")
-    val it = bindingEntries()
-    while it.hasNext() {
-      val e = it.next()
-      lines.add("  " + e._1() + ":" + e._2().tp())
+    foreach e in bindingEntries().entrySet() {
+      lines.add("  " + e.getKey() + ":" + e.getValue().tp())
     }
     return lines.toString()
   }

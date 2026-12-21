@@ -16,7 +16,7 @@ OnionはJVM上で動作し、以下が必要です：
 1. [GitHubリリースページ](https://github.com/onion-lang/onion/releases)から最新リリースをダウンロード
 2. アーカイブを展開：
    ```bash
-   unzip onion-dist.zip
+   unzip onion-dist-*.zip -d onion-dist
    cd onion-dist
    ```
 3. `bin`ディレクトリをPATHに追加：
@@ -34,7 +34,7 @@ OnionはJVM上で動作し、以下が必要です：
 
 2. SBTでプロジェクトをビルド：
    ```bash
-   sbt compile
+   sbt package
    ```
 
 3. 配布パッケージを作成：
@@ -42,18 +42,18 @@ OnionはJVM上で動作し、以下が必要です：
    sbt dist
    ```
 
-   これにより`target/onion-dist.zip`に配布用ZIPが作成されます
+   `target/out/jvm/scala-3.3.7/onion/onion-dist-<version>.zip` に配布用 ZIP が作成されます。
 
 4. または、スタンドアロンJARをビルド：
    ```bash
    sbt assembly
    ```
 
-   これにより現在の Scala 向け target ディレクトリ（現状は `target/scala-3.3.7/`）に `onion.jar` が作成されます
+   `target/out/jvm/scala-3.3.7/onion/onion-<version>.jar` に依存関係を含む JAR が作成されます。
 
 5. `~/.local/bin` にコマンドを入れたい場合はローカル installer を実行：
    ```bash
-   ./install.sh
+   ./install.sh --from-source
    ```
 
 ## インストールの確認

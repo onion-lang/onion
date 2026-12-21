@@ -1,5 +1,9 @@
 # パーサーリファクタリング: 文法から AST 構築の分離
 
+> 以下は Scala 版パーサーの設計記録です。現在の実装は
+> `src/main/onion-late/onion/compiler/ASTBuilder.on` と `parser/ASTBuilderAdapter.on` にあります。
+> パーサーの使い分けは[コンパイラアーキテクチャ](reference/compiler-architecture.md)を参照してください。
+
 ## 概要
 
 このリファクタリングは、Builder パターンを導入して、Onion コンパイラでの解析の関心事と AST 構築を分離します。この分離にはいくつかの利点があります。

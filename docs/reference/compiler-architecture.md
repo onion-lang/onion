@@ -7,7 +7,7 @@ The Onion compiler is a multi-phase pipeline compiler that transforms source cod
 ```
 Source Code (.on files)
     ↓
-[1] Parsing (JavaCC) → Untyped AST
+[1] Parsing (handwritten parser or JavaCC) → Untyped AST
     ↓
 [2] Rewriting → Normalized Untyped AST
     ↓
@@ -17,12 +17,14 @@ Source Code (.on files)
     ↓
 [5] MutualRecursionOptimization → Typed AST
     ↓
-[6] TypedAstCodeGeneration (ASM) → JVM Bytecode (.class files)
+[6] BytecodeGenerationPhase (ASM) → JVM bytecode
+    ↓
+[7] Contract checks
 ```
 
 ## Implementation
 
-- **Language**: Scala 3.3.7
+- **Implementation**: Onion, with Java for parts of the runtime and the JavaCC-generated parser
 - **Parser Generator**: JavaCC 5.0
 - **Bytecode Library**: ASM 9.8
 - **Build Tool**: SBT
@@ -34,27 +36,24 @@ Source Code (.on files)
 
 ### Grammar
 
-The parser grammar is defined in `grammar/JJOnionParser.jj` using JavaCC syntax.
+The handwritten recursive-descent parser in `parser/OnionFastParser.on` runs by default.
+If parsing fails, `OnionSourceParsing.on` runs it again in recovery mode to collect multiple syntax errors.
 
-### Process
-
-1. JavaCC generates `JJOnionParser.java` from the grammar
-2. Source code is tokenized and parsed
-3. `ASTBuilder` constructs an untyped Abstract Syntax Tree
-4. Parser errors are collected and reported
+Set `-Donion.parser.javacc=true` to use `JJOnionParser`, generated from `grammar/JJOnionParser.jj`.
+Both parsers use `OnionScanner.on` and must produce the same AST for accepted programs.
 
 ### Output
 
-Untyped AST defined in `src/main/scala/onion/compiler/AST.scala`:
+Untyped AST defined in `src/main/onion/onion/compiler/AST.on`:
 
-- `ClassDef` - Class definitions
-- `MethodDef` - Method definitions
-- `VarDef` - Variable declarations
-- Expressions: `BinaryOp`, `MethodCall`, `Literal`, etc.
+- `ClassDeclaration` - Class definitions
+- `MethodDeclaration` - Method definitions
+- `LocalVariableDeclaration` - Variable declarations
+- Expressions: `MethodCall`, `IntegerLiteral`, etc.
 
 ## Phase 2: Rewriting
 
-**File**: `src/main/scala/onion/compiler/Rewriting.scala`
+**File**: `src/main/onion-late/onion/compiler/rewrite/OnionRewriting.on`
 
 ### Purpose
 
@@ -72,7 +71,7 @@ Transform and normalize the untyped AST:
 
 ## Phase 3: Typing
 
-**Facade**: `src/main/scala/onion/compiler/Typing.scala`
+**Facade**: `src/main/onion-late/onion/compiler/Typing.on`
 
 ### Responsibilities
 
@@ -83,30 +82,30 @@ Transform and normalize the untyped AST:
 
 ### Internal Structure
 
-`Typing.scala` is the orchestration layer for four passes:
+`typing/TypingRun.on` is the orchestration layer for four passes:
 
-1. `TypingHeaderPass` - register classes, imports, and top-level containers
-2. `TypingOutlinePass` - resolve members, super types, and alias outlines
+1. `OnionHeaderPass` - register classes, imports, and top-level containers
+2. `OnionOutlinePass` - resolve members, super types, and alias outlines
 3. `TypingBodyPass` - type-check executable bodies and expressions
-4. `TypingDuplicationPass` - validate duplicate members and erased signatures
+4. `OnionDuplicationPass` - validate duplicate members and erased signatures
 
-Supporting helpers live in `src/main/scala/onion/compiler/typing/`, including:
+Both Onion trees contain helpers under `onion/compiler/typing/`.
 
-- `NameResolution.scala` - type parameters, type aliases, and imported name resolution
-- `MethodResolution.scala` - overload and generic method selection
-- `TypeSubstitution.scala` and `GenericMethodTypeArguments.scala` - generic specialization
-- `ControlExpressionTyping.scala`, `StatementTyping.scala`, `MethodCallTyping.scala` - body-level typing helpers
+- `OnionNameResolution.on` - type parameters, type aliases, and imported name resolution
+- `MethodResolution.on` - overload and generic method selection
+- `TypeSubstitution.on` and `GenericMethodTypeArguments.on` - generic specialization
+- `OnionControlExpressions.on` and `OnionMethodCalls.on` handle control expressions and method calls.
 
 ### Supporting Components
 
-**Symbol Tables** (`src/main/scala/onion/compiler/`):
-- `ClassTable.scala` - Class symbol table
-- `LocalContext.scala` - Local variable environments
-- `Symbol.scala` - Symbol definitions
+**Symbol Tables** (`src/main/onion/onion/compiler/`):
+- `ClassTable.on` - Class symbol table
+- `LocalContext.on` - Local variable environments
+- `Symbol.on` - Symbol definitions
 
 **Error Reporting**:
-- `SemanticError.scala` - Type error definitions
-- `SemanticErrorReporter.scala` - Error collection
+- `SemanticError.on` - Type error definitions
+- `OnionSemanticLog.on` - Error collection
 
 **Type System**:
 - `BasicType` - Primitive types (Int, Long, Double, etc.)
@@ -125,7 +124,7 @@ Supporting helpers live in `src/main/scala/onion/compiler/typing/`, including:
 
 ### Output
 
-Typed AST defined in `src/main/scala/onion/compiler/TypedAST.scala`:
+Typed AST defined in `src/main/onion/onion/compiler/TypedAST.on`:
 
 - Each node has type information
 - Names are resolved to symbols
@@ -133,21 +132,19 @@ Typed AST defined in `src/main/scala/onion/compiler/TypedAST.scala`:
 
 ## Phase 4: Tail Call Optimization
 
-**File**: `src/main/scala/onion/compiler/optimization/TailCallOptimization.scala`
+**File**: `src/main/onion-late/onion/compiler/optimization/OnionTailCallOptimization.on`
 
 This phase rewrites self-tail-recursive private methods into explicit loops in the typed AST.
 
 ## Phase 5: Mutual Recursion Optimization
 
-**File**: `src/main/scala/onion/compiler/optimization/MutualRecursionOptimization.scala`
+**File**: `src/main/onion-late/onion/compiler/optimization/OnionMutualRecursionOptimization.on`
 
 This phase lowers `@TailRecursive` mutually recursive groups into state-machine style methods.
 
 ## Phase 6: Code Generation
 
-**Primary boundary**: `src/main/scala/onion/compiler/codegen/TypedAstCodeGeneration.scala`  
-**ASM backend boundary**: `src/main/scala/onion/compiler/backend/asm/AsmBackend.scala`
-**Legacy implementation body**: `src/main/scala/onion/compiler/backend/asm/AsmCodeGeneration.scala`
+`src/main/onion-late/onion/compiler/backend/BytecodeGenerationPhase.on` delegates to `asm/OnionCodeGeneration.on`.
 
 ### ASM Library
 
@@ -158,15 +155,11 @@ Uses the ASM library for bytecode generation:
 
 ### Supporting Components
 
-**Bytecode Utilities** (`src/main/scala/onion/compiler/backend/asm/`):
-- `MethodEmitter.scala` - JVM method generation
-- `LocalVarContext.scala` - Local variable management
-- `AsmUtil.scala` - ASM helper functions
+Both source trees contain utilities under `onion/compiler/backend/asm/`.
 
-**Visitor Pattern**:
-- `AsmCodeGenerationVisitor.scala` - AST traversal for code generation
-
-The main pipeline now targets `TypedAstCodeGeneration`, which delegates to `backend.asm.AsmBackend`. `TypedGenerating.scala` remains only as a public facade over `codegen.legacy.TypedGeneratingBridge` and is no longer the primary codegen entry point.
+- `OnionCodeVisitor.on` walks the typed AST and dispatches each node to an emitter.
+- `MethodEmitter.on` generates JVM methods and `OnionLocalSlots.on` manages local variable slots.
+- `AsmUtil.on` maps types to ASM representations.
 
 ### Output
 
@@ -175,10 +168,14 @@ The main pipeline now targets `TypedAstCodeGeneration`, which delegates to `back
 - JVM bytecode (byte array)
 - Can be written to `.class` files or loaded in-memory
 
+## Phase 7: Contract checks
+
+`verification/OnionContractChecks.on` uses the generated classes to replay history counterexamples and run predicates on sample inputs.
+
 ## Compiler Orchestration
 
-**Facade**: `src/main/scala/onion/compiler/OnionCompiler.scala`  
-**Pipeline**: `src/main/onion-late/onion/compiler/pipeline/PipelineRunner.on` (written in Onion, loaded by name from `OnionCompiler.scala`)
+- `src/main/onion-late/onion/compiler/OnionCompiler.on`
+- `src/main/onion-late/onion/compiler/pipeline/PipelineRunner.on`
 
 `OnionCompiler` is intentionally thin: it delegates phase execution to `PipelineRunner`, handles exception mapping, and exposes `compileDetailed` for tools that need timings, diagnostics, and debug artifacts.
 
@@ -202,38 +199,38 @@ The profile includes:
 ### Compilation Result
 
 Returns `CompilationOutcome`:
-- `Success(classes: Seq[CompiledClass])` - Compilation succeeded
-- `Failure(errors: Seq[CompileError])` - Compilation failed
+- `Success(classes: java.util.List[CompiledClass])` - Compilation succeeded
+- `Failure(errors: java.util.List[CompileError])` - Compilation failed
 
 ## Entry Points
 
 ### CompilerFrontend
 
-**File**: `src/main/scala/onion/tools/CompilerFrontend.scala`
+**File**: `src/main/onion-late/onion/tools/OnionCompilerFrontend.on`
 
 Command-line interface for `onionc`:
 - Parses command-line arguments
 - Invokes compiler
 - Writes `.class` files to disk
 
-### ScriptRunner
+### OnionCli / ScriptRunner
 
-**File**: `src/main/scala/onion/tools/ScriptRunner.scala`
+**File**: `src/main/onion-late/onion/tools/OnionScriptRunner.on`
 
-Command-line interface for `onion`:
+`OnionCli` in `OnionShell.on` dispatches script execution to `ScriptRunner`.
 - Compiles source files to memory
 - Loads classes with custom classloader
 - Executes main method or top-level code
 
 ### REPL
 
-**File**: `src/main/scala/onion/tools/Repl.scala`
+**File**: `src/main/onion-late/onion/tools/Repl.on`
 
 The promoted REPL entry points are `sbt repl`, `onion repl`, and `onion-repl`.
 
 ## Class Loading
 
-**File**: `src/main/scala/onion/compiler/OnionClassLoader.scala`
+**File**: `src/main/onion/onion/compiler/OnionClassLoader.on`
 
 Custom classloader for in-memory compilation:
 - Accepts bytecode directly
@@ -245,7 +242,7 @@ Custom classloader for in-memory compilation:
 ### Compilation Errors
 
 **Types**:
-- `ParseError` - Syntax errors
+- `OnionSourceParsing.on` converts syntax errors to `CompileError` values.
 - `SemanticError` - Type errors
 - `CompileError` - General compilation errors
 
@@ -269,23 +266,23 @@ Error: Type mismatch
 
 ### Toolbox
 
-**Location**: `src/main/scala/onion/compiler/toolbox/`
+**Location**: `src/main/onion/onion/compiler/toolbox/`
 
 Helper utilities:
-- `Classes.scala` - Class manipulation
-- `Paths.scala` - Path handling
-- `SymbolGenerator.scala` - Unique symbol generation
-- `MethodInvoker.scala` - Reflection-based invocation
-- `Boxing.scala` - Primitive/object boxing
+- `Classes.on` - Class manipulation
+- `Paths.on` - Path handling
+- `SymbolGenerator.on` - Unique symbol generation
+- `MethodInvoker.on` - Reflection-based invocation
+- `OnionBoxingRules.on` - Primitive/object boxing
 
 ### Environment
 
-**Location**: `src/main/scala/onion/compiler/environment/`
+`src/main/onion/onion/compiler/environment/`, `src/main/onion-late/onion/compiler/environment/`
 
 Type resolution:
-- `ClassFileTable.scala` - Caches loaded classes
-- `AsmRefs.scala` - ASM type references
-- `ReflectionRefs.scala` - Reflection-based types
+- `ClassFileTable.on` - Caches loaded classes
+- `AsmRefs.on` - ASM type references
+- `ReflectionRefs.on` - Reflection-based types
 
 ## Build Process
 
@@ -294,25 +291,18 @@ Type resolution:
 **File**: `build.sbt`
 
 - Version: derived from the latest git tag via sbt-dynver
-- Scala version: 3.3.7
+- Scala version for the test suite: 3.3.7
 - Main class: `onion.tools.CompilerFrontend`
 - REPL task: `sbt repl`
 - Benchmark task: `sbt bench`
 
-### Parser Generation
+### Self-hosting
 
-Automatically regenerates parser when grammar changes:
-
-```scala
-sourceGenerators in Compile += Def.task {
-  val grammar = file("grammar/JJOnionParser.jj")
-  val parser = sourceManaged.value / "java" / "onion" / "compiler" / "parser" / "JJOnionParser.java"
-
-  if (grammar.lastModified() > parser.lastModified()) {
-    javacc(classpath.value, sourceManaged.value / "java", streams.value.log)
-  }
-}
-```
+The seed in `bootstrap/seed/onion-seed.jar` compiles `src/main/onion` first.
+After Java builds the runtime and the JavaCC-generated parser, the seed compiles
+`src/main/onion-late` against the resulting classes. The new compiler recompiles
+`src/main/onion`. Run `sbt 'testOnly *BootstrapFixpointSpec'` to check that the
+compiler reproduces both trees' class files byte for byte.
 
 ### Assembly
 
@@ -320,7 +310,7 @@ Creates standalone JAR:
 
 ```bash
 sbt assembly
-# Creates onion.jar
+# target/out/jvm/scala-3.3.7/onion/onion-<version>.jar
 ```
 
 ### Distribution
@@ -329,7 +319,7 @@ Creates distribution ZIP:
 
 ```bash
 sbt dist
-# Creates target/onion-dist.zip with:
+# target/out/jvm/scala-3.3.7/onion/onion-dist-<version>.zip
 #   - onion.jar
 #   - lib/ (dependencies)
 #   - bin/ (scripts)
@@ -354,9 +344,9 @@ sbt dist
 
 ## Development Workflow
 
-1. **Modify Grammar**: Edit `grammar/JJOnionParser.jj`
+1. **Modify grammar**: Update `grammar/JJOnionParser.jj` and `OnionFastParser.on` together.
 2. **Compile**: Run `sbt compile` (regenerates parser)
-3. **Test**: Run `sbt test`
+3. **Test**: Run `sbt testFull`.
 4. **Iterate**: Repeat
 
 ## Performance Characteristics

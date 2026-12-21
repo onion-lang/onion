@@ -7,7 +7,7 @@ Onion コンパイラは、ソースコードを JVM バイトコードに変換
 ```
 ソースコード (.on ファイル)
     ↓
-[1] パース (JavaCC) → 型なし AST
+[1] パース（手書きパーサー、または JavaCC）→ 型なし AST
     ↓
 [2] 書き換え → 正規化された型なし AST
     ↓
@@ -17,12 +17,14 @@ Onion コンパイラは、ソースコードを JVM バイトコードに変換
     ↓
 [5] MutualRecursionOptimization → Typed AST
     ↓
-[6] TypedAstCodeGeneration (ASM) → JVM バイトコード (.class ファイル)
+[6] BytecodeGenerationPhase (ASM) → JVM バイトコード
+    ↓
+[7] 契約の検査
 ```
 
 ## 実装
 
-- **言語**: Scala 3.3.7
+- **実装言語**: Onion。ランタイムの一部と JavaCC 生成パーサーは Java で実装
 - **パーサージェネレータ**: JavaCC 5.0
 - **バイトコードライブラリ**: ASM 9.8
 - **ビルドツール**: SBT
@@ -34,27 +36,24 @@ Onion コンパイラは、ソースコードを JVM バイトコードに変換
 
 ### 文法
 
-パーサー文法は JavaCC 構文で `grammar/JJOnionParser.jj` に定義されています。
+通常は `parser/OnionFastParser.on` の再帰下降パーサーを使用します。
+失敗すると、`OnionSourceParsing.on` が同じパーサーをエラー回復モードで実行し、複数の構文エラーを収集します。
 
-### 処理
-
-1. 文法から JavaCC が `JJOnionParser.java` を生成
-2. ソースコードがトークン化されパースされる
-3. `ASTBuilder` が型なし抽象構文木を構築
-4. パーサーエラーが収集・報告される
+`-Donion.parser.javacc=true` を指定すると、`grammar/JJOnionParser.jj` から生成した
+`JJOnionParser` を使用します。どちらも `OnionScanner.on` を使い、同じ入力から同じ AST を構築します。
 
 ### 出力
 
-`src/main/scala/onion/compiler/AST.scala` で定義される型なし AST:
+`src/main/onion/onion/compiler/AST.on` で定義される型なし AST:
 
-- `ClassDef` - クラス定義
-- `MethodDef` - メソッド定義
-- `VarDef` - 変数宣言
-- 式: `BinaryOp`、`MethodCall`、`Literal` など
+- `ClassDeclaration` - クラス定義
+- `MethodDeclaration` - メソッド定義
+- `LocalVariableDeclaration` - 変数宣言
+- 式: `MethodCall`、`IntegerLiteral` など
 
 ## フェーズ 2: 書き換え
 
-**ファイル**: `src/main/scala/onion/compiler/Rewriting.scala`
+**ファイル**: `src/main/onion-late/onion/compiler/rewrite/OnionRewriting.on`
 
 ### 目的
 
@@ -72,7 +71,7 @@ Onion コンパイラは、ソースコードを JVM バイトコードに変換
 
 ## フェーズ 3: 型付け
 
-**ファサード**: `src/main/scala/onion/compiler/Typing.scala`
+**ファサード**: `src/main/onion-late/onion/compiler/Typing.on`
 
 ### 責務
 
@@ -83,30 +82,30 @@ Onion コンパイラは、ソースコードを JVM バイトコードに変換
 
 ### 内部構造
 
-`Typing.scala` は、4つのパスのオーケストレーション層です。
+`typing/TypingRun.on` は、4つのパスのオーケストレーション層です。
 
-1. `TypingHeaderPass` - クラス、インポート、トップレベルコンテナを登録
-2. `TypingOutlinePass` - メンバー、スーパータイプ、エイリアスのアウトラインを解決
+1. `OnionHeaderPass` - クラス、インポート、トップレベルコンテナを登録
+2. `OnionOutlinePass` - メンバー、スーパータイプ、エイリアスのアウトラインを解決
 3. `TypingBodyPass` - 実行可能な本体と式を型チェック
-4. `TypingDuplicationPass` - 重複メンバーと消去後のシグネチャを検証
+4. `OnionDuplicationPass` - 重複メンバーと消去後のシグネチャを検証
 
-サポートヘルパーは `src/main/scala/onion/compiler/typing/` にあります。
+両方のソースツリーの `onion/compiler/typing/` に、以下の実装があります。
 
-- `NameResolution.scala` - 型パラメータ、型エイリアス、インポート名の解決
-- `MethodResolution.scala` - オーバーロードとジェネリックメソッドの選択
-- `TypeSubstitution.scala` と `GenericMethodTypeArguments.scala` - ジェネリック特殊化
-- `ControlExpressionTyping.scala`、`StatementTyping.scala`、`MethodCallTyping.scala` - 本体レベルの型付けヘルパー
+- `OnionNameResolution.on` - 型パラメータ、型エイリアス、インポート名の解決
+- `MethodResolution.on` - オーバーロードとジェネリックメソッドの選択
+- `TypeSubstitution.on` と `GenericMethodTypeArguments.on` - ジェネリック特殊化
+- `OnionControlExpressions.on`、`OnionMethodCalls.on` - 制御式とメソッド呼び出しの型付け
 
 ### サポートコンポーネント
 
-**シンボルテーブル** (`src/main/scala/onion/compiler/`):
-- `ClassTable.scala` - クラスのシンボルテーブル
-- `LocalContext.scala` - ローカル変数環境
-- `Symbol.scala` - シンボル定義
+**シンボルテーブル** (`src/main/onion/onion/compiler/`):
+- `ClassTable.on` - クラスのシンボルテーブル
+- `LocalContext.on` - ローカル変数環境
+- `Symbol.on` - シンボル定義
 
 **エラー報告**:
-- `SemanticError.scala` - 型エラー定義
-- `SemanticErrorReporter.scala` - エラー収集
+- `SemanticError.on` - 型エラー定義
+- `OnionSemanticLog.on` - エラー収集
 
 **型システム**:
 - `BasicType` - プリミティブ型（Int、Long、Double など）
@@ -125,7 +124,7 @@ Onion コンパイラは、ソースコードを JVM バイトコードに変換
 
 ### 出力
 
-`src/main/scala/onion/compiler/TypedAST.scala` で定義される Typed AST:
+`src/main/onion/onion/compiler/TypedAST.on` で定義される Typed AST:
 
 - 各ノードに型情報が付く
 - 名前はシンボルに解決済み
@@ -133,21 +132,19 @@ Onion コンパイラは、ソースコードを JVM バイトコードに変換
 
 ## フェーズ 4: 末尾呼び出し最適化
 
-**ファイル**: `src/main/scala/onion/compiler/optimization/TailCallOptimization.scala`
+**ファイル**: `src/main/onion-late/onion/compiler/optimization/OnionTailCallOptimization.on`
 
 このフェーズは、自己末尾再帰の private メソッドを Typed AST 内の明示的なループに書き換えます。
 
 ## フェーズ 5: 相互再帰最適化
 
-**ファイル**: `src/main/scala/onion/compiler/optimization/MutualRecursionOptimization.scala`
+**ファイル**: `src/main/onion-late/onion/compiler/optimization/OnionMutualRecursionOptimization.on`
 
 このフェーズは、`@TailRecursive` 相互再帰グループをステートマシンスタイルのメソッドに低減します。
 
 ## フェーズ 6: コード生成
 
-**プライマリ境界**: `src/main/scala/onion/compiler/codegen/TypedAstCodeGeneration.scala`  
-**ASM バックエンド境界**: `src/main/scala/onion/compiler/backend/asm/AsmBackend.scala`  
-**レガシー実装本体**: `src/main/scala/onion/compiler/backend/asm/AsmCodeGeneration.scala`
+`src/main/onion-late/onion/compiler/backend/BytecodeGenerationPhase.on` が `asm/OnionCodeGeneration.on` を呼び出します。
 
 ### ASM ライブラリ
 
@@ -158,15 +155,11 @@ Onion コンパイラは、ソースコードを JVM バイトコードに変換
 
 ### サポートコンポーネント
 
-**バイトコードユーティリティ** (`src/main/scala/onion/compiler/backend/asm/`):
-- `MethodEmitter.scala` - JVM メソッド生成
-- `LocalVarContext.scala` - ローカル変数管理
-- `AsmUtil.scala` - ASM ヘルパー関数
+両方のソースツリーの `onion/compiler/backend/asm/` に生成処理があります。
 
-**ビジターパターン**:
-- `AsmCodeGenerationVisitor.scala` - コード生成のための AST 走査
-
-メインパイプラインは現在 `TypedAstCodeGeneration` をターゲットとし、`backend.asm.AsmBackend` に委譲します。`TypedGenerating.scala` は `codegen.legacy.TypedGeneratingBridge` 上の公開ファサードとして残っていますが、プライマリなコード生成エントリーポイントではなくなりました。
+- `OnionCodeVisitor.on` は型付き AST をたどって各ノードの生成処理を呼び出します。
+- `MethodEmitter.on` が JVM メソッドを生成し、`OnionLocalSlots.on` がローカル変数のスロットを管理します。
+- `AsmUtil.on` が型を ASM の表現に変換します。
 
 ### 出力
 
@@ -175,10 +168,14 @@ Onion コンパイラは、ソースコードを JVM バイトコードに変換
 - JVM バイトコード（バイト配列）
 - `.class` ファイルに書き出し可能、またはメモリ内にロード可能
 
+## フェーズ 7: 契約の検査
+
+`verification/OnionContractChecks.on` は生成したクラスを使って、履歴の反例を再現したり、述語をサンプル入力で実行したりします。
+
 ## コンパイラのオーケストレーション
 
-**ファサード**: `src/main/scala/onion/compiler/OnionCompiler.scala`  
-**パイプライン**: `src/main/onion-late/onion/compiler/pipeline/PipelineRunner.on`（Onion で書かれています。`OnionCompiler.scala` が名前で読み込みます）
+- `src/main/onion-late/onion/compiler/OnionCompiler.on`
+- `src/main/onion-late/onion/compiler/pipeline/PipelineRunner.on`
 
 `OnionCompiler` は意図的に薄くなっています。フェーズ実行を `PipelineRunner` に委譲し、例外マッピングを処理し、タイミング、診断、デバッグ成果物が必要なツール向けに `compileDetailed` を公開します。
 
@@ -202,38 +199,38 @@ Onion コンパイラは、ソースコードを JVM バイトコードに変換
 ### コンパイル結果
 
 `CompilationOutcome` を返します。
-- `Success(classes: Seq[CompiledClass])` - コンパイル成功
-- `Failure(errors: Seq[CompileError])` - コンパイル失敗
+- `Success(classes: java.util.List[CompiledClass])` - コンパイル成功
+- `Failure(errors: java.util.List[CompileError])` - コンパイル失敗
 
 ## エントリーポイント
 
 ### CompilerFrontend
 
-**ファイル**: `src/main/scala/onion/tools/CompilerFrontend.scala`
+**ファイル**: `src/main/onion-late/onion/tools/OnionCompilerFrontend.on`
 
 `onionc` のコマンドラインインターフェース:
 - コマンドライン引数をパース
 - コンパイラを呼び出す
 - `.class` ファイルをディスクに書き出す
 
-### ScriptRunner
+### OnionCli / ScriptRunner
 
-**ファイル**: `src/main/scala/onion/tools/ScriptRunner.scala`
+**ファイル**: `src/main/onion-late/onion/tools/OnionScriptRunner.on`
 
-`onion` のコマンドラインインターフェース:
+`OnionShell.on` の `OnionCli` がスクリプト実行を `ScriptRunner` に渡します。
 - ソースファイルをメモリにコンパイル
 - カスタムクラスローダーでクラスをロード
 - main メソッドまたはトップレベルコードを実行
 
 ### REPL
 
-**ファイル**: `src/main/scala/onion/tools/Repl.scala`
+**ファイル**: `src/main/onion-late/onion/tools/Repl.on`
 
 推奨される REPL エントリーポイントは `sbt repl`、`onion repl`、`onion-repl` です。
 
 ## クラスローディング
 
-**ファイル**: `src/main/scala/onion/compiler/OnionClassLoader.scala`
+**ファイル**: `src/main/onion/onion/compiler/OnionClassLoader.on`
 
 メモリ内コンパイル用のカスタムクラスローダー:
 - バイトコードを直接受け取る
@@ -245,7 +242,7 @@ Onion コンパイラは、ソースコードを JVM バイトコードに変換
 ### コンパイルエラー
 
 **型**:
-- `ParseError` - 構文エラー
+- `OnionSourceParsing.on` は構文エラーを `CompileError` に変換します。
 - `SemanticError` - 型エラー
 - `CompileError` - 一般的なコンパイルエラー
 
@@ -269,23 +266,23 @@ Error: Type mismatch
 
 ### Toolbox
 
-**場所**: `src/main/scala/onion/compiler/toolbox/`
+**場所**: `src/main/onion/onion/compiler/toolbox/`
 
 ヘルパーユーティリティ:
-- `Classes.scala` - クラス操作
-- `Paths.scala` - パス処理
-- `SymbolGenerator.scala` - 一意なシンボル生成
-- `MethodInvoker.scala` - リフレクションベースの呼び出し
-- `Boxing.scala` - プリミティブ/オブジェクトのボックス化
+- `Classes.on` - クラス操作
+- `Paths.on` - パス処理
+- `SymbolGenerator.on` - 一意なシンボル生成
+- `MethodInvoker.on` - リフレクションベースの呼び出し
+- `OnionBoxingRules.on` - プリミティブ/オブジェクトのボックス化
 
 ### Environment
 
-**場所**: `src/main/scala/onion/compiler/environment/`
+`src/main/onion/onion/compiler/environment/`, `src/main/onion-late/onion/compiler/environment/`
 
 型解決:
-- `ClassFileTable.scala` - ロード済みクラスのキャッシュ
-- `AsmRefs.scala` - ASM 型参照
-- `ReflectionRefs.scala` - リフレクションベースの型
+- `ClassFileTable.on` - ロード済みクラスのキャッシュ
+- `AsmRefs.on` - ASM 型参照
+- `ReflectionRefs.on` - リフレクションベースの型
 
 ## ビルドプロセス
 
@@ -294,25 +291,17 @@ Error: Type mismatch
 **ファイル**: `build.sbt`
 
 - バージョン: sbt-dynver により直近の git タグから導出
-- Scala バージョン: 3.3.7
+- テスト用の Scala バージョン: 3.3.7
 - メインクラス: `onion.tools.CompilerFrontend`
 - REPL タスク: `sbt repl`
 - ベンチマークタスク: `sbt bench`
 
-### パーサー生成
+### セルフホスティング
 
-文法が変更されると自動的にパーサーを再生成します。
-
-```scala
-sourceGenerators in Compile += Def.task {
-  val grammar = file("grammar/JJOnionParser.jj")
-  val parser = sourceManaged.value / "java" / "onion" / "compiler" / "parser" / "JJOnionParser.java"
-
-  if (grammar.lastModified() > parser.lastModified()) {
-    javacc(classpath.value, sourceManaged.value / "java", streams.value.log)
-  }
-}
-```
+シード `bootstrap/seed/onion-seed.jar` が先に `src/main/onion` をコンパイルします。
+Java ランタイムと JavaCC 生成パーサーのビルド後、シードはそれらのクラスを参照して `src/main/onion-late` をコンパイルします。
+新しいコンパイラで `src/main/onion` を再コンパイルします。
+`sbt 'testOnly *BootstrapFixpointSpec'` で両方のツリーの再コンパイル結果をバイト単位で比較できます。
 
 ### アセンブリ
 
@@ -320,7 +309,7 @@ sourceGenerators in Compile += Def.task {
 
 ```bash
 sbt assembly
-# onion.jar を作成
+# target/out/jvm/scala-3.3.7/onion/onion-<version>.jar
 ```
 
 ### ディストリビューション
@@ -329,7 +318,7 @@ sbt assembly
 
 ```bash
 sbt dist
-# 以下を含む target/onion-dist.zip を作成:
+# target/out/jvm/scala-3.3.7/onion/onion-dist-<version>.zip
 #   - onion.jar
 #   - lib/ (依存関係)
 #   - bin/ (スクリプト)
@@ -354,9 +343,9 @@ sbt dist
 
 ## 開発ワークフロー
 
-1. **文法を修正**: `grammar/JJOnionParser.jj` を編集
+1. **文法を修正**: `grammar/JJOnionParser.jj` と `OnionFastParser.on` を更新
 2. **コンパイル**: `sbt compile` を実行（パーサーを再生成）
-3. **テスト**: `sbt test` を実行
+3. **テスト**: `sbt testFull` を実行
 4. **繰り返し**
 
 ## パフォーマンス特性

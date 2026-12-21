@@ -21,13 +21,13 @@ cd onion
 ### Build the Project
 
 ```bash
-sbt compile
+sbt package
 ```
 
 This will:
 - Download dependencies
 - Generate the parser from JavaCC grammar
-- Compile all Scala and Java source files
+- Build both Onion source trees and the Java runtime, then recompile `src/main/onion` with the new compiler
 
 ## Project Structure
 
@@ -38,11 +38,8 @@ onion/
 │   └── JJOnionParser.jj     # JavaCC parser grammar
 ├── src/
 │   ├── main/
-│   │   ├── scala/           # Scala source code
-│   │   │   └── onion/
-│   │   │       ├── compiler/        # Compiler phases
-│   │   │       ├── tools/           # CLI tools
-│   │   │       └── ...
+│   │   ├── onion/           # Trees, scanner, standard library and other early sources
+│   │   ├── onion-late/      # Compiler phases, CLI entry points and other late sources
 │   │   └── java/            # Java runtime library
 │   │       └── onion/
 │   │           ├── Function0.java - Function10.java
@@ -70,13 +67,13 @@ Edit source files using your preferred editor.
 ### 3. Compile
 
 ```bash
-sbt compile
+sbt package
 ```
 
 ### 4. Run Tests
 
 ```bash
-sbt test
+sbt testFull
 ```
 
 ### 5. Test Manually
@@ -86,14 +83,12 @@ sbt test
 sbt 'runScript run/Hello.on'
 
 # Or use the compiler
-sbt compile
-sbt 'run-main onion.tools.CompilerFrontend run/Hello.on'
-java -cp . Hello
+sbt 'runMain onion.tools.CompilerFrontend run/Hello.on'
 ```
 
 ### 6. Format Code
 
-Follow Scala style conventions:
+Follow the style of the surrounding Onion code.
 - 2 spaces for indentation
 - Line length limit: 120 characters
 - Use meaningful variable names
@@ -117,39 +112,42 @@ Then create a Pull Request on GitHub.
 
 ### Modifying the Parser
 
-Edit `grammar/JJOnionParser.jj`, then:
+Update both `grammar/JJOnionParser.jj` and `src/main/onion-late/onion/compiler/parser/OnionFastParser.on`.
 
 ```bash
-sbt clean compile
+sbt clean package
+sbt 'testOnly *FastPathParserParitySpec *ErrorRecoveryParitySpec'
 ```
 
 The parser will be regenerated automatically.
 
 ### Adding a Language Feature
 
-1. Update grammar in `JJOnionParser.jj`
-2. Update AST in `AST.scala`
-3. Update type checking in `Typing.scala`
-4. Update the bytecode boundary in `codegen/TypedAstCodeGeneration.scala` / `backend/asm/AsmBackend.scala`
-5. If needed, update the legacy implementation body in `backend/asm/AsmCodeGeneration.scala`
-6. Add tests
+1. Update `JJOnionParser.jj` and `OnionFastParser.on`.
+2. Update `AST.on` and, if necessary, `TypedAST.on`.
+3. Update type checking under `Typing.on` and `typing/`.
+4. Update bytecode generation in `backend/BytecodeGenerationPhase.on` and `backend/asm/`.
+5. Add tests and run `sbt 'testOnly *BootstrapFixpointSpec'`.
+
+Before using new syntax in the compiler itself, build a compiler that supports it
+and refresh the seed with `sbt updateSeed`.
 
 ### Adding a Test
 
 Create a new test in `src/test/scala/onion/compiler/tools/`:
 
+`onion.tools.Shell` is a ScalaTest helper. Production code uses `onion.tools.OnionShell`.
+
 ```scala
 package onion.compiler.tools
 
-class MyFeatureSpec extends AbstractShellSpec {
-  "MyFeature" should "work correctly" in {
-    val source = """
-      |// Your test code here
-      |println("Test")
-    """.stripMargin
+import onion.tools.Shell
 
-    val result = runShell(source)
-    result should include("Test")
+class MyFeatureSpec extends AbstractShellSpec {
+  it("returns the result of main") {
+    val source = "class Answer { public: static def main(args: String[]): Int = 42 }"
+    val result = shell.run(source, "Answer.on", Array())
+    assert(result == Shell.Success(42))
   }
 }
 ```
@@ -164,9 +162,9 @@ sbt 'testOnly *MyFeatureSpec'
 
 Add print statements or use a debugger:
 
-```scala
-// In compiler code
-println(s"Debug: AST = $ast")
+<!-- onion-example: fragment reason="AST variable in the compiler" -->
+```onion
+println("AST = " + ast)
 ```
 
 Or use IntelliJ IDEA's debugger:
@@ -177,36 +175,36 @@ Or use IntelliJ IDEA's debugger:
 
 ### Compiler Phases
 
-**Parsing** (`Parsing.scala`):
+**Parsing** (`Parsing.on`):
 - Entry point for compilation
-- Uses JavaCC-generated parser
+- Uses the handwritten parser by default. Select JavaCC with `-Donion.parser.javacc=true`.
 - Produces untyped AST
 
-**Rewriting** (`Rewriting.scala`):
+**Rewriting** (`rewrite/OnionRewriting.on`):
 - Normalizes AST
 - Desugars complex constructs
 
-**Type Checking** (`Typing.scala`):
+**Type Checking** (`Typing.on`):
 - Type inference and validation
 - Name resolution
 - Symbol table management
-- Session state is held in `typing/session/TypingSession.scala`
+- Session state is held in `typing/session/TypingSession.on`
 
-**Code Generation** (`codegen/TypedAstCodeGeneration.scala`, `backend/asm/AsmBackend.scala`):
+**Code Generation** (`backend/BytecodeGenerationPhase.on`, `backend/asm/OnionCodeGeneration.on`):
 - Typed-AST to bytecode boundary
 - ASM-based bytecode generation
 - JVM instruction emission
 
 ### Support Modules
 
-**AST** (`AST.scala`, `TypedAST.scala`):
+**AST** (`AST.on`, `TypedAST.on`):
 - Abstract syntax tree definitions
 
-**Symbol Tables** (`ClassTable.scala`, `LocalContext.scala`):
+**Symbol Tables** (`ClassTable.on`, `LocalContext.on`):
 - Symbol management
 - Scope handling
 
-**Error Handling** (`SemanticError.scala`, `CompilationReporter.on`):
+**Error Handling** (`SemanticError.on`, `CompilationReporter.on`):
 - Error collection
 - Error formatting
 
@@ -229,11 +227,12 @@ class TypingSpec extends AnyFlatSpec with Matchers {
 Test complete compilation:
 
 ```scala
+import onion.tools.Shell
+
 class IntegrationSpec extends AbstractShellSpec {
-  "Compiler" should "compile and run program" in {
-    val source = """println("Hello")"""
-    val result = runShell(source)
-    result should include("Hello")
+  it("compiles and runs a program") {
+    val source = """class Greeter { public: static def main(args: String[]): String = "Hello" }"""
+    assert(shell.run(source, "Greeter.on", Array()) == Shell.Success("Hello"))
   }
 }
 ```
@@ -243,7 +242,7 @@ class IntegrationSpec extends AbstractShellSpec {
 Verify example programs compile and run:
 
 ```bash
-sbt test
+sbt testFull
 # Runs all tests including example verification
 ```
 
@@ -251,19 +250,12 @@ sbt test
 
 ### Code Documentation
 
-Use ScalaDoc for public APIs:
+Use documentation comments for public Onion APIs.
 
-```scala
-/**
- * Compiles Onion source code to JVM bytecode.
- *
- * @param source Source code string
- * @param config Compiler configuration
- * @return Compilation outcome
- */
-def compile(source: String, config: CompilerConfig): CompilationOutcome = {
-  // ...
-}
+<!-- onion-example: fragment reason="Method inside OnionCompiler" -->
+```onion
+/** Return generated classes or diagnostics for the given files. */
+def compile(fileNames: String[]): CompilationOutcome = compileDetailed(fileNames).toOutcome()
 ```
 
 ### User Documentation
@@ -277,7 +269,7 @@ Update docs in `docs/` directory:
 
 ### Code Style
 
-- Follow Scala conventions
+- Write compiler changes in Onion and tests in ScalaTest.
 - Use meaningful names
 - Keep functions focused
 - Add comments for complex logic
@@ -342,12 +334,8 @@ When creating issues:
 
 ## Release Process
 
-1. Update version in `build.sbt`
-2. Run all tests: `sbt test`
-3. Create distribution: `sbt dist`
-4. Tag release: `git tag v0.2.0`
-5. Push tag: `git push origin v0.2.0`
-6. Create GitHub release
+1. Run every suite with `sbt testFull`.
+2. Build and inspect the JAR and distribution ZIP with `sbt "assembly; dist"`.
 
 See [RELEASING.md](../RELEASING.md) for the full release process.
 

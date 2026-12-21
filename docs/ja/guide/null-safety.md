@@ -316,7 +316,33 @@ first(maybe, "solid")   // T := String?  (String? + String がマージされる
 
 Java のクラス由来の型変数は *プラットフォーム* パラメータとして扱われます。nullability が不明なため、nullable な引数を受け付け、（他の Java の値と同様に）デリファレンス可能なままです。
 
-そうした値を `Int` にアンボックスすると警告（W0015）が出ます。Java の呼び出しは「何もない」を null で返すことがあるためです（`Deque.poll()`、`Map.get`）。要素を返すか例外を投げる読み出しは、型引数が非 null なら警告しません。対象は `List.get` と `xs[i]`、`Iterator.next`、`Map.Entry.getKey`/`getValue`、そして `get` や `getOrElse` などの `Option`/`Result` の読み出しです。
+### null かもしれない値のアンボックス（W0015）
+
+null を `Int` にアンボックスすると例外になります。そのため、値か読み出し元のコレクションを Onion が作った場合を除いて警告します。
+
+```onion
+def f(n: Int): Int = n
+val made = [1, 2]
+val java = Arrays::asList(new Integer[2])   // null が2つ入っている
+
+f(made[0])          // 警告なし
+f(java[0])          // W0015: Java が作ったリスト
+f(["a": 1]["b"])    // W0015: 見つからない検索は null
+```
+
+既定値か null チェックで解消します。
+
+```onion
+f(java[0] ?: 0)
+val n = java[0]
+if n != null { f(n) }
+```
+
+- 「何もない」を null で返す検索は、常に警告します（`map[k]`、`Map.get`、`Deque.poll()`）。
+- 要素の読み出し（`xs[i]`、`List.get`、`Iterator.next`、`Map.Entry.getValue`）は、コレクションの出どころに従います。型注釈を付けても変わりません。`val l: List[Int] = Arrays::asList(..)` は Java が作ったリストのままです。
+- `List[Int]` と宣言した引数、フィールド、メソッドの結果から直接読んだ要素は信頼します。Java のリストは、渡す前に確かめてください。
+- null チェックが効くのはローカル変数です。フィールドやトップレベルの `var` は、先に `val` へ読み出してください。
+- `List[Int]` への `xs.add(null)` はコンパイルできません。ただし、リストを受け取った Java のコードは null を入れられます。その場合、`xs` からの読み出しは警告しません。
 
 詳細は[仕様](../reference/specification.md)を参照してください。
 

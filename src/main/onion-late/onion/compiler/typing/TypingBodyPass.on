@@ -179,6 +179,9 @@ public:
   def onionMadeCollection(term: TypedAST.Term): Boolean =
     assign.onionMadeCollection(term)
 
+  def javaMadeCollection(term: TypedAST.Term): Boolean =
+    assign.javaMadeCollection(term)
+
   def elementReadReceiver(term: TypedAST.Term): TypedAST.Term? =
     assign.elementReadReceiver(term)
 

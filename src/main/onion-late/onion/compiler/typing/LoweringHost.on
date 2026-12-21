@@ -68,6 +68,8 @@ public:
     body.knownNonNullBoxed(term)
   def onionMadeCollection(term: TypedAST.Term): Boolean =
     body.onionMadeCollection(term)
+  def javaMadeCollection(term: TypedAST.Term): Boolean =
+    body.javaMadeCollection(term)
   def elementReadFromOnionCollection(term: TypedAST.Term): Boolean {
     val receiver = body.elementReadReceiver(term)
     return receiver == null || body.onionMadeCollection(receiver)
@@ -184,14 +186,14 @@ public:
     new TypedAST.ExpressionActionStatement(term)
   def setLocal(location: Location, index: Int, tp: TypedAST.Type, value: TypedAST.Term): TypedAST.ActionStatement =
     new TypedAST.ExpressionActionStatement(new TypedAST.SetLocal(location, 0, index, tp, value))
-  def assign(binding: ClosureLocalBinding, value: TypedAST.Term): TypedAST.ActionStatement =
-    new TypedAST.ExpressionActionStatement(new TypedAST.SetLocal(binding, value))
   /** Records on a local `def`'s closure the slot it is stored in, so its self-calls can be recognised. */
   def markLocalDef(value: TypedAST.Term, slot: Int): void {
     var closure = value
     while closure is TypedAST.AsInstanceOf { closure = (closure as TypedAST.AsInstanceOf).target() }
     if closure is TypedAST.NewClosure { (closure as TypedAST.NewClosure).setLocalDefSlot(slot) }
   }
+  def assign(binding: ClosureLocalBinding, value: TypedAST.Term): TypedAST.ActionStatement =
+    new TypedAST.ExpressionActionStatement(new TypedAST.SetLocal(binding, value))
   def ref(binding: ClosureLocalBinding): TypedAST.Term =
     new TypedAST.RefLocal(binding)
   def refSlot(index: Int, tp: TypedAST.Type): TypedAST.Term =

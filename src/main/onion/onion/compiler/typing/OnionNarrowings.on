@@ -4,6 +4,7 @@ import {
   onion.compiler.AST
   onion.compiler.LocalContext
   onion.compiler.TypedAST
+  onion.compiler.toolbox.OnionBoxingRules
   java.util.Collections
   java.util.LinkedHashMap
 }
@@ -80,6 +81,16 @@ final class OnionNarrowings {
     return null
   }
 
+  /**
+   * What a null check tells about a local. A box such as `Integer`, read from Java, has no `?`
+   * but may be null; the check settles that, so it narrows to its own type.
+   */
+  static def checkedLocal(tp: TypedAST.Type): TypedAST.Type? {
+    val narrowed = nonNull(tp)
+    if narrowed != null { return narrowed }
+    return if tp is TypedAST.ClassType && OnionBoxingRules::primitiveOfBoxName(tp.name()) != null { tp } else { null }
+  }
+
   static def holding(positive: Boolean, name: String, tp: TypedAST.Type): TypeNarrowingAnalysis.NarrowingInfo =
     if positive { new TypeNarrowingAnalysis.NarrowingInfo(one(name, tp), none(), none(), none()) } else { new TypeNarrowingAnalysis.NarrowingInfo(none(), one(name, tp), none(), none()) }
 
@@ -99,12 +110,12 @@ final class OnionNarrowings {
     val fieldOnly = namesField(operand)
     val binding: Object = if fieldOnly { null } else { context.lookup(name) }
     if binding != null && context.lookup(name).isMutable() {
-      val narrowed: Object = nonNull(context.lookup(name).tp())
+      val narrowed: Object = checkedLocal(context.lookup(name).tp())
       if narrowed == null { return nothing() }
       return whileUnassigned(positive, name, narrowed as TypedAST.Type)
     }
     // No local of this name: it may be a `val` field reached implicitly, safe to narrow.
-    val narrowed: Object = if binding != null { nonNull(context.lookup(name).tp()) } else { ask.fieldNarrowed(name) }
+    val narrowed: Object = if binding != null { checkedLocal(context.lookup(name).tp()) } else { ask.fieldNarrowed(name) }
     if narrowed != null { return holding(positive, name, narrowed as TypedAST.Type) }
     // A top-level `var` only the script's own straight-line code writes narrows like a
     // `var` local (RFC #2031).

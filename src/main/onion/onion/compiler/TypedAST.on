@@ -415,6 +415,7 @@ public:
   class RefLocal(origin: Location?, val _frame: Int, var _index0: Int, val _type: Type) extends Term(origin) {
     var _knownNonNull: Boolean = false
     var _elementsNonNull: Boolean = false
+    var _elementsFromJava: Boolean = false
   public:
     def this(frame: Int, index0: Int, `type`: Type): this(null, frame, index0, `type`) {}
     def frame(): Int = _frame
@@ -423,6 +424,8 @@ public:
     def setKnownNonNull(x: Boolean): void { _knownNonNull = x }
     def elementsNonNull(): Boolean = _elementsNonNull
     def setElementsNonNull(x: Boolean): void { _elementsNonNull = x }
+    def elementsFromJava(): Boolean = _elementsFromJava
+    def setElementsFromJava(x: Boolean): void { _elementsFromJava = x }
     def this(bind: ClosureLocalBinding): this(null, bind.frameIndex(), bind.index(), bind.tp()) {}
     def index(): Int = _index0
     def relocate(slot: Int): void { _index0 = slot }
@@ -452,13 +455,13 @@ public:
     def `type`(): ClassType = _type
     def method(): Method = _method
     def block(): ActionStatement = _block
-    def mayContainTry(): Boolean = _mayContainTry
-    def setMayContainTry(x: Boolean): void { _mayContainTry = x }
-    def producesOnlyNull(): Boolean = _producesOnlyNull
     def setBlock(x: ActionStatement): void { _block = x }
     /** The enclosing frame's slot that holds this closure when a local `def` declares it, or -1. */
     def localDefSlot(): Int = _localDefSlot
     def setLocalDefSlot(x: Int): void { _localDefSlot = x }
+    def mayContainTry(): Boolean = _mayContainTry
+    def setMayContainTry(x: Boolean): void { _mayContainTry = x }
+    def producesOnlyNull(): Boolean = _producesOnlyNull
     def setProducesOnlyNull(x: Boolean): void { _producesOnlyNull = x }
     def frame(): LocalFrame = _frame as LocalFrame
     def setFrame(x: LocalFrame): void { _frame = x }

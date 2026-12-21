@@ -242,7 +242,9 @@ public:
 
   def isKnownNonNull(name: String): Boolean {
     val b = frame.lookupBinding(name)
-    return b != null && b.knownNonNull()
+    if b == null { return false }
+    // A branch that a null check or a type test guards (RFC #3612).
+    return b.knownNonNull() || flow.containsKey(name) || !b.isMutable() && stable.containsKey(name)
   }
 
   def markElementsNonNull(name: String): void {
@@ -253,6 +255,16 @@ public:
   def hasElementsNonNull(name: String): Boolean {
     val b = frame.lookupBinding(name)
     return b != null && b.elementsNonNull()
+  }
+
+  def markElementsFromJava(name: String): void {
+    val b = frame.local(name)
+    if b != null { b.markElementsFromJava() }
+  }
+
+  def hasElementsFromJava(name: String): Boolean {
+    val b = frame.lookupBinding(name)
+    return b != null && b.elementsFromJava()
   }
 
   def add(name: String, tp: TypedAST.Type): Int = add(name, tp, true)

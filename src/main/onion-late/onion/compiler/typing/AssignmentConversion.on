@@ -86,7 +86,7 @@ final class AssignmentConversion(val host: BodyHost) {
     if !(method.returnType() is TypedAST.TypeVariableType) { return false }
     val name = (method.returnType() as TypedAST.TypeVariableType).name()
     foreach p in method.typeParameters() { if p.name() == name { return false } }
-    if !readsElement(call) { return false }
+    if !readsElement(call) || javaMadeCollection(call.target()) { return false }
     val bindings = TypeSubstitution::hierarchySubstitution(call.target().`type`(), method.affiliation(), false)
     val arg: TypedAST.Type? = bindings.get(name)
     return arg != null && nonNullArgument(arg)
@@ -187,6 +187,23 @@ final class AssignmentConversion(val host: BodyHost) {
       stmt is TypedAST.Return || stmt is TypedAST.Break || stmt is TypedAST.Continue
   }
 
+  static def madeByJava(method: TypedAST.Method): Boolean = method.isJavaOrigin() && !libraryMethod(method)
+
+  static def rejectsNull(method: TypedAST.Method): Boolean {
+    val owner = asType(method.affiliation()).name()
+    val name = method.name()
+    return (owner == "java.util.List" || owner == "java.util.Set" || owner == "java.util.Map") &&
+      (name == "of" || name == "copyOf" || name == "ofEntries" || name == "entry")
+  }
+
+  def holdsElements(tp: TypedAST.Type): Boolean {
+    foreach name in ["java.lang.Iterable", "java.util.Iterator", "java.util.Map", "java.util.Map" + "$" + "Entry"] {
+      val holder = host.table().loadOrNull(name)
+      if holder != null && host.isAssignable(asType(holder), tp) { return true }
+    }
+    return false
+  }
+
   static def libraryMethod(method: TypedAST.Method): Boolean =
     !(method is TypedAST.MethodDefinition) && !(method.affiliation() is TypedAST.ClassDefinition) &&
       asType(method.affiliation()).name().startsWith("onion.")
@@ -201,6 +218,29 @@ public:
     if term is TypedAST.RefLocal { return (term as TypedAST.RefLocal).elementsNonNull() }
     if term is TypedAST.Call { return libraryMethod((term as TypedAST.Call).method()) }
     if term is TypedAST.CallStatic { return libraryMethod((term as TypedAST.CallStatic).method()) }
+    return false
+  }
+
+  /**
+   * A collection, iterator or entry a Java call returned: its type argument is not a promise,
+   * so an element read out of it may be null (RFC #3612). One that Java derived from another
+   * collection (`xs.iterator()`, `m.entrySet()`) holds that collection's elements. `List::of`
+   * and its kin reject null.
+   */
+  def javaMadeCollection(value: TypedAST.Term?): Boolean {
+    if value == null { return false }
+    val term = value as TypedAST.Term
+    if term is TypedAST.AsInstanceOf { return javaMadeCollection((term as TypedAST.AsInstanceOf).target()) }
+    if term is TypedAST.RefLocal { return (term as TypedAST.RefLocal).elementsFromJava() }
+    if term is TypedAST.CallStatic {
+      val method = (term as TypedAST.CallStatic).method()
+      return madeByJava(method) && !rejectsNull(method)
+    }
+    if term is TypedAST.Call {
+      val call = term as TypedAST.Call
+      if !madeByJava(call.method()) { return false }
+      return if holdsElements(call.target().`type`()) { javaMadeCollection(call.target()) } else { true }
+    }
     return false
   }
 

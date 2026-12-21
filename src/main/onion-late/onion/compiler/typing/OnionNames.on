@@ -181,7 +181,8 @@ public:
     if bind != null {
       context.recordUsage(name)
       val effectiveType = context.getEffectiveType(name)
-      val ref = host.localRef(bind, context.isKnownNonNull(name), context.hasElementsNonNull(name))
+      val ref = host.localRef(bind, context.isKnownNonNull(name), context.hasElementsNonNull(name),
+        context.hasElementsFromJava(name))
       return narrowedTo(ref, effectiveType)
     }
     if host.isLaterParameter(context, name) {

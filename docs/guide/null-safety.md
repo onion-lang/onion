@@ -538,11 +538,38 @@ their nullability is unknown, so they accept nullable arguments and
 remain dereferenceable (matching how Java values are treated
 elsewhere).
 
-Unboxing such a value to `Int` warns (W0015), since a Java call may return
-null to mean "nothing here" (`Deque.poll()`, `Map.get`). A read that returns an
-element or throws does not warn when the type argument is non-null:
-`List.get` and `xs[i]`, `Iterator.next`, `Map.Entry.getKey`/`getValue`, and
-`Option`/`Result` reads such as `get` and `getOrElse`.
+### Unboxing a value that may be null (W0015)
+
+Unboxing a null to `Int` throws, so it warns unless Onion made the value or the
+collection it was read from:
+
+```onion
+def f(n: Int): Int = n
+val made = [1, 2]
+val java = Arrays::asList(new Integer[2])   // holds two nulls
+
+f(made[0])          // no warning
+f(java[0])          // W0015: Java made the list
+f(["a": 1]["b"])    // W0015: a lookup that finds nothing is null
+```
+
+Settle it with a default or a check:
+
+```onion
+f(java[0] ?: 0)
+val n = java[0]
+if n != null { f(n) }
+```
+
+- Always warned: a lookup that answers null for "nothing here" (`map[k]`, `Map.get`, `Deque.poll()`).
+- An element read (`xs[i]`, `List.get`, `Iterator.next`, `Map.Entry.getValue`)
+  follows the collection. An annotation does not change that:
+  `val l: List[Int] = Arrays::asList(..)` is still a Java-made list.
+- A parameter, a field or a method result declared `List[Int]` is trusted when an
+  element is read straight from it. Check a Java list before you pass it on.
+- A check settles a local. Read a field or a top-level `var` into a `val` first.
+- `xs.add(null)` on a `List[Int]` does not compile. Java code that is handed the
+  list can still put a null in it, and a read from `xs` does not warn about that.
 
 ## Next Steps
 

@@ -1,0 +1,89 @@
+import { regression.ShellSuite }
+
+/**
+ * A `catch` clause whose declared exception type is nullable (`catch e: E?`
+ * where `E?` is a `NullableType`) reported the generic "type Throwable is
+ * expected, but type E? is used" (E0000) instead of the null-safety error
+ * (E0070, NULLABLE_MEMBER_ACCESS) that every other nullable-type misuse
+ * (member access, indexing, operators, conditions, array size, foreach,
+ * destructuring, throw, try-with-resources, range bounds, select scrutinee,
+ * assignment) already reports.
+ *
+ * Unlike those other forms, there is no runtime value to null-check here:
+ * a caught exception is never null, so the fix is to drop the `?` from the
+ * catch clause's declared type rather than to null-check a value. Both the
+ * expression-position try (`TryExpressionTyping.typeTryExpression`) and the
+ * statement-position try (`BlockElementLowering.translate`'s
+ * `AST.TryExpression` case) checked `TypeRules.isSuperType(expected, argType)`
+ * directly and, on failure, fell straight into a generic `INCOMPATIBLE_TYPE`
+ * report -- `isSuperType` always returns `false` when the right-hand side is
+ * a bare `NullableType`, so a nullable catch type can never pass the check
+ * even when its inner type does extend Throwable. Fixed by special-casing a
+ * `NullableType` catch argument up front, before the `isSuperType` check, in
+ * both code paths, and reporting `NULLABLE_MEMBER_ACCESS`.
+ */
+class NullableCatchTypeSpec extends ShellSuite {
+  def errorCodes(src: String): List[String] = errorCodes(src, "test.on", 10)
+  def statementProgram(catchType: String): String = """
+import { java.lang.Exception; }
+class Test {
+public:
+  static def main(args: String[]): Int {
+    try {
+      throw new Exception("boom")
+    } catch e: #{catchType} {
+    }
+    return 0
+  }
+}
+"""
+  def expressionProgram(catchType: String): String = """
+import { java.lang.Exception; }
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val x: Int = try { 1 } catch e: #{catchType} { 0 }
+    return x
+  }
+}
+"""
+
+public:
+  def this {
+    test("reports E0070, not the generic E0000 fallback, for a nullable catch type (statement position)") {
+      val codes = errorCodes(statementProgram("Exception?"))
+      assert(codes.contains("E0070"), codes.toString())
+      assert(!codes.contains("E0000"), codes.toString())
+    }
+
+    test("reports E0070, not the generic E0000 fallback, for a nullable catch type (expression position)") {
+      val codes = errorCodes(expressionProgram("Exception?"))
+      assert(codes.contains("E0070"), codes.toString())
+      assert(!codes.contains("E0000"), codes.toString())
+    }
+
+    test("still reports the generic E0000 for a genuinely incompatible, non-nullable catch type (statement position)") {
+      val codes = errorCodes(statementProgram("String"))
+      assert(codes.contains("E0000"), codes.toString())
+      assert(!codes.contains("E0070"), codes.toString())
+    }
+
+    test("still reports the generic E0000 for a genuinely incompatible, non-nullable catch type (expression position)") {
+      val codes = errorCodes(expressionProgram("String"))
+      assert(codes.contains("E0000"), codes.toString())
+      assert(!codes.contains("E0070"), codes.toString())
+    }
+
+    test("still compiles cleanly for a genuinely non-nullable catch type (statement position)") {
+      val codes = errorCodes(statementProgram("Exception"))
+      assert(codes.isEmpty(), codes.toString())
+    }
+
+    test("still compiles cleanly for a genuinely non-nullable catch type (expression position)") {
+      val codes = errorCodes(expressionProgram("Exception"))
+      assert(codes.isEmpty(), codes.toString())
+    }
+  }
+}
+
+new NullableCatchTypeSpec().run()

@@ -1,0 +1,51 @@
+import { regression.ShellSuite }
+
+/**
+ * `obj?.field++`/`obj?.field--` (and the safe-indexing form `obj?[index]++`)
+ * are rejected as a non-lvalue, the same as `obj?.field = value` already is --
+ * safe navigation short-circuits to null at runtime, which has no sensible
+ * meaning as an update target. Previously this fell through to the generic
+ * numeric-operand check instead: the nullable-wrapped read type (e.g. `Int?`)
+ * tripped `INCOMPATIBLE_OPERAND_TYPE` (E0001, "operator ++ is not applicable
+ * for type Int?"), a confusing type-shaped message for what is actually the
+ * same not-an-lvalue mistake as the already-fixed `obj?.field = value` case,
+ * and with no hint pointing at a null check or dropping the `?.`/`?`.
+ */
+class SafeNavigationPostUpdateSpec extends ShellSuite {
+  def errors(src: String): List[onion.compiler.CompileError] = errors(src, "test.on", 10)
+
+public:
+  def this {
+    // Post-increment/decrement through safe navigation (obj?.field++)
+    test("reports E0028 with the safe-navigation hint, not E0001, for post-increment") {
+      val result = errors("\nclass Box {\npublic:\n  var count: Int\n  def this { this.count = 0 }\n}\ndef main: void {\n  val b: Box? = new Box()\n  b?.count++\n}\n        ")
+      assert(anyDiagnostic(result, (error: onion.compiler.CompileError) -> error.errorCodeOrNull() == "E0028" && error.message().contains("?.")))
+      assert(!hasCode(result, "E0001"))
+    }
+
+    test("reports E0028 with the safe-navigation hint for post-decrement") {
+      val result = errors("\nclass Box {\npublic:\n  var count: Int\n  def this { this.count = 0 }\n}\ndef main: void {\n  val b: Box? = new Box()\n  b?.count--\n}\n        ")
+      assert(anyDiagnostic(result, (error: onion.compiler.CompileError) -> error.errorCodeOrNull() == "E0028" && error.message().contains("?.")))
+    }
+
+    // Post-increment/decrement through safe indexing (obj?[index]++)
+    test("reports E0028 with the safe-indexing hint, not E0001, for post-increment") {
+      val result = errors("\ndef main: void {\n  val a: Int[]? = new Int[1]\n  a?[0]++\n}\n        ")
+      assert(anyDiagnostic(result, (error: onion.compiler.CompileError) -> error.errorCodeOrNull() == "E0028" && error.message().contains("?[")))
+      assert(!hasCode(result, "E0001"))
+    }
+
+    // Unaffected cases
+    test("still increments a non-null-checked field normally") {
+      val result = runScript("\nclass Box {\npublic:\n  var count: Int\n  def this { this.count = 41 }\n}\nclass Main {\npublic:\n  static def main(args: String[]): Int {\n    val b = new Box()\n    b.count++\n    return b.count\n  }\n}\n        ", "None")
+      assertSuccess(42, result)
+    }
+
+    test("leaves the read form (obj?.field) unaffected") {
+      val result = runScript("\nclass Box {\npublic:\n  var count: Int\n  def this { this.count = 42 }\n}\nclass Main {\npublic:\n  static def main(args: String[]): Int {\n    val b: Box? = new Box()\n    return b?.count ?: -1\n  }\n}\n        ", "None")
+      assertSuccess(42, result)
+    }
+  }
+}
+
+new SafeNavigationPostUpdateSpec().run()

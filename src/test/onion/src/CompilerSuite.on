@@ -25,15 +25,28 @@ public:
   }
 
   def messages(source: String, file: String, limit: Int, separator: String): String {
+    return String::join(separator, errorMessages(source, file, limit))
+  }
+
+  def errorMessages(source: String, file: String, limit: Int): List[String] {
     val lines = new ArrayList[String]()
     foreach error in errors(source, file, limit) { lines.add(error.message()) }
-    return String::join(separator, lines)
+    return lines
   }
 
   def allCodes(source: String, file: String, limit: Int): List[String?] {
+    return diagnosticCodes(errors(source, file, limit))
+  }
+
+  def diagnosticCodes(problems: List[CompileError]): List[String?] {
     val codes = new ArrayList[String?]()
-    foreach error in errors(source, file, limit) { codes.add(error.errorCodeOrNull()) }
+    foreach error in problems { codes.add(error.errorCodeOrNull()) }
     return codes
+  }
+
+  def firstMessage(problems: List[CompileError], code: String): String {
+    foreach error in problems { if error.errorCodeOrNull() == code { return error.message() } }
+    throw new AssertionError("Missing diagnostic " + code)
   }
 
   def hasCode(problems: List[CompileError], code: String): Boolean =
@@ -45,8 +58,12 @@ public:
   }
 
   def errorCodes(source: String, file: String, limit: Int): List[String] {
+    return presentCodes(errors(source, file, limit))
+  }
+
+  def presentCodes(problems: List[CompileError]): List[String] {
     val codes = new ArrayList[String]()
-    foreach error in errors(source, file, limit) {
+    foreach error in problems {
       val code = error.errorCodeOrNull()
       if code != null { codes.add(code) }
     }

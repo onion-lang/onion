@@ -1,0 +1,118 @@
+import { regression.ShellSuite }
+
+/**
+ * `SyntaxHintClassifier` looks up some hints via the zero-argument
+ * `Message(property)`, which returns the resource bundle string as-is — it never runs
+ * `MessageFormat`. A property text written with MessageFormat's quoting convention
+ * (`'{'`/`'}'` to escape a literal brace) is therefore never unescaped, so the single
+ * quotes leak into the message the user sees instead of the brace they were meant to
+ * protect. Only properties that are looked up through an *args*-taking `Message(...)`
+ * overload actually go through `MessageFormat.format`, where that quoting is required.
+ */
+class HintMessageFormatSpec extends ShellSuite {
+  def messages(src: String): List[String] = errorMessages(src, "test.on", 10)
+
+public:
+  def this {
+    // hints resolved via the zero-argument Message lookup
+    test("renders literal braces for the ternary hint, not quoted placeholders") {
+      val msgs = String::join("\n", messages("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    val y = (1 > 0) ? 1 : 0
+    return y
+  }
+}
+"""))
+      assert(!msgs.contains("'{'") && !msgs.contains("'}'"), msgs.toString())
+      assert(msgs.contains("if cond { a } else { b }"), msgs.toString())
+    }
+
+    test("renders literal braces for the old-trailing-arrow hint, not quoted placeholders") {
+      val msgs = String::join("\n", messages("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    val xs = [1, 2, 3].filter { x => x > 1 }
+    return 0
+  }
+}
+"""))
+      assert(!msgs.contains("'{'") && !msgs.contains("'}'"), msgs.toString())
+      assert(msgs.contains("{ x -> ... }"), msgs.toString())
+    }
+
+    test("renders literal braces for the switch-statement hint, not quoted placeholders") {
+      val msgs = String::join("\n", messages("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    switch (1) {
+    case 1: IO::println("one")
+    else: IO::println("other")
+    }
+    return 0
+  }
+}
+"""))
+      assert(!msgs.contains("'{'") && !msgs.contains("'}'"), msgs.toString())
+      assert(msgs.contains("select value { case 1: ...; else: ... }"), msgs.toString())
+    }
+
+    test("renders a literal brace for the dangling-else hint, not a quoted placeholder") {
+      val msgs = String::join("\n", messages("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    else {
+      IO::println("b")
+    }
+    return 0
+  }
+}
+"""))
+      assert(!msgs.contains("'{'") && !msgs.contains("'}'"), msgs.toString())
+      assert(msgs.contains("`}`"), msgs.toString())
+    }
+
+    test("prints single apostrophes, not doubled ones, in the nullable-function-type hint") {
+      val msgs = String::join("\n", messages("""var f: (String)? = null
+"""))
+      assert(msgs.contains("(Int -> Int)?"), msgs.toString())
+      assert(!msgs.contains("''"), msgs.toString())
+    }
+
+    test("prints single apostrophes, not doubled ones, in the foreach-parens hint") {
+      val msgs = String::join("\n", messages("""
+class Main {
+public:
+  static def main(args: String[]): Int {
+    foreach (x in [1, 2]) { IO::println(x) }
+    return 0
+  }
+}
+"""))
+      assert(msgs.contains("foreach"), msgs.toString())
+      assert(!msgs.contains("''"), msgs.toString())
+    }
+
+    // hints resolved via the args-taking Message lookup
+    test("renders the python-style-return-arrow hint without crashing on the apostrophe in the pattern text") {
+      val msgs = String::join("\n", messages("""
+class Main {
+public:
+  def bar(x: Int) -> Int {
+    yield x
+  }
+}
+"""))
+      assert(!msgs.contains("I0000"), msgs.toString())
+      assert(!msgs.contains("'{'") && !msgs.contains("'}'"), msgs.toString())
+      assert(!msgs.contains("''"), msgs.toString())
+      assert(msgs.contains("def bar(...): Int { ... }"), msgs.toString())
+    }
+  }
+}
+
+new HintMessageFormatSpec().run()

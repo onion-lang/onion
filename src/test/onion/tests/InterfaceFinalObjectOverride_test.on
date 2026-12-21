@@ -1,0 +1,41 @@
+import { regression.ShellSuite }
+
+/**
+ * An interface method with the name and descriptor of a final `java.lang.Object` method
+ * (`notify()`, `getClass()`) compiled, then failed to load with
+ * `IncompatibleClassChangeError` (#2572). A class and a record already get E0039.
+ */
+class InterfaceFinalObjectOverrideSpec extends ShellSuite {
+  def codes(src: String): List[String?] = allCodes(src, "test.on", 10)
+  def body(methods: String): String = """interface N {
+#{methods}
+}
+IO::println("x")
+"""
+
+public:
+  def this {
+    // an interface method over a final Object method
+    test("rejects notify() with E0039") {
+      assertEquals(codes(body("  def notify(): void")), ["E0039"])
+    }
+
+    test("rejects notifyAll(), wait() and wait(Long), once each") {
+      val cs = codes(body("""  def notifyAll(): void
+  def wait(): void
+  def wait(ms: Long): void"""))
+      assertEquals(cs, ["E0039", "E0039", "E0039"])
+    }
+
+    test("accepts a same-named method with another descriptor") {
+      assert(codes(body("""  def notify(x: Int): void
+  def wait(s: String): void""")).isEmpty())
+    }
+
+    test("still accepts overridable Object methods such as toString()") {
+      assert(codes(body("  def toString(): String")).isEmpty())
+    }
+  }
+}
+
+new InterfaceFinalObjectOverrideSpec().run()

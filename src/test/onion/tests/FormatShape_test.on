@@ -1,0 +1,206 @@
+import { regression.ShellSuite }
+
+/**
+ * `shape name = json` / `yaml` / `csv`: the same named boundary as the regex form, over a
+ * structured document instead of a line of text.
+ *
+ * This is what `derive!(Json, Yaml)` was reaching for. That form bolts fixed-name statics
+ * on (`fromJson`/`toJson`/`fromYaml`/`toYaml`), so a record gets one shape per format and
+ * no name for it, and it reports failure as `null` — including the case where a missing
+ * `String` key produced a *successfully constructed* record with a null non-nullable
+ * field, which is worse than an error.
+ */
+class FormatShapeSpec extends ShellSuite {
+public:
+  def this {
+    // a JSON shape
+    test("reads a document into a record") {
+      val r = runScript("""
+record Pt(x: Int, y: Int) {
+  shape doc = json
+}
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val o = Pt::doc().parse("{\"x\": 3, \"y\": 4}")
+    if o.isBad() { return -1 }
+    return o.get().x() * 10 + o.get().y()
+  }
+}
+""", "None")
+      assertSuccess(34, r)
+    }
+
+    test("round-trips: parse(print(v)) == Ok(v)") {
+      val r = runScript("""
+record Pt(x: Int, y: Int) {
+  shape doc = json
+}
+class Test {
+public:
+  static def main(args: String[]): Boolean {
+    val s = Pt::doc()
+    val v = new Pt(-7, 9)
+    return s.parse(s.print(v)).get() == v
+  }
+}
+""", "None")
+      assertSuccess(true, r)
+    }
+
+    test("reports a missing key as a defect instead of building a broken record") {
+      val r = runScript("""
+record Person(name: String, age: Int) {
+  shape doc = json
+}
+class Test {
+public:
+  static def main(args: String[]): String {
+    val o = Person::doc().parse("{\"age\": 30}")
+    if o.isOk() { return "silently built: " + o.get().name() }
+    return (o.defects()[0] as Defect).path() + "/" + (o.defects()[0] as Defect).actual()
+  }
+}
+""", "None")
+      assertSuccess("name/absent", r)
+    }
+
+    test("reports every missing key at once") {
+      val r = runScript("""
+record Person(name: String, age: Int) {
+  shape doc = json
+}
+class Test {
+public:
+  static def main(args: String[]): Int {
+    return Person::doc().parse("{}").defects().size
+  }
+}
+""", "None")
+      assertSuccess(2, r)
+    }
+
+    test("reports malformed JSON with the line it failed on") {
+      val r = runScript("""
+record Pt(x: Int, y: Int) {
+  shape doc = json
+}
+class Test {
+public:
+  static def main(args: String[]): String {
+    val o = Pt::doc().parse("{\n  \"x\": 1,\n  oops\n}")
+    if o.isOk() { return "unexpectedly ok" }
+    return "" + (o.defects()[0] as Defect).origin().line()
+  }
+}
+""", "None")
+      assertSuccess("3", r)
+    }
+
+    test("reports a wrongly-typed value as a defect") {
+      val r = runScript("""
+record Pt(x: Int, y: Int) {
+  shape doc = json
+}
+class Test {
+public:
+  static def main(args: String[]): String {
+    val o = Pt::doc().parse("{\"x\": \"hello\", \"y\": 2}")
+    if o.isOk() { return "unexpectedly ok" }
+    val d = o.defects()[0] as Defect
+    return d.path() + "/" + d.expected()
+  }
+}
+""", "None")
+      assertSuccess("x/Int", r)
+    }
+
+    // a YAML shape
+    test("round-trips a flat document") {
+      val r = runScript("""
+record Cfg(host: String, port: Int) {
+  shape doc = yaml
+}
+class Test {
+public:
+  static def main(args: String[]): Boolean {
+    val s = Cfg::doc()
+    val v = new Cfg("example.com", 8080)
+    return s.parse(s.print(v)).get() == v
+  }
+}
+""", "None")
+      assertSuccess(true, r)
+    }
+
+    test("accepts a nullable (T?) scalar component, reading an absent key as null (#1969)") {
+      val r = runScript("""
+record Cfg(host: String, port: Int?) {
+  shape doc = yaml
+}
+class Test {
+public:
+  static def main(args: String[]): String {
+    val s = Cfg::doc()
+    val withPort = s.parse("host: example.com\nport: 8080").get()
+    val withoutPort = s.parse("host: example.com").get()
+    return withPort.port() + "|" + (withoutPort.port() == null)
+  }
+}
+""", "None")
+      assertSuccess("8080|true", r)
+    }
+
+    // printable on a YAML shape (#3028)
+    test("is false for a NaN or infinite component, which print refuses") {
+      val r = runScript("""
+record Q(name: String, score: Double) {
+  shape doc = yaml
+}
+class Test {
+public:
+  static def main(args: String[]): String {
+    val s = Q::doc()
+    return "" + s.printable(new Q("a", Double::NaN)) + s.printable(new Q("a", Double::POSITIVE_INFINITY)) + s.printable(new Q("a", 1.5))
+  }
+}
+""", "None")
+      assertSuccess("falsefalsetrue", r)
+    }
+
+    // several shapes, several formats, one record
+    test("carries a regex shape and a json shape side by side") {
+      val r = runScript("""
+record Pt(x: Int, y: Int) {
+  shape text = re"(-?\d+),(-?\d+)"
+  shape doc = json
+}
+class Test {
+public:
+  static def main(args: String[]): String {
+    val a = Pt::text().parse("1,2").get()
+    val b = Pt::doc().parse("{\"x\": 3, \"y\": 4}").get()
+    return "" + a.x() + a.y() + b.x() + b.y()
+  }
+}
+""", "None")
+      assertSuccess("1234", r)
+    }
+
+    // an unknown format
+    test("is rejected at compile time, listing what is supported") {
+      val r = runScript("""
+record Pt(x: Int, y: Int) {
+  shape doc = toml
+}
+class Test {
+public:
+  static def main(args: String[]): String { return "ok" }
+}
+""", "None")
+      assert(!r.succeeded(), r.toString())
+    }
+  }
+}
+
+new FormatShapeSpec().run()

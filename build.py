@@ -123,7 +123,28 @@ def test_llm(work, compiler, offline):
         "cf", jar, "-C", classes, ".", "-C", root / "main/resources", ".")
     run("java", "-Xss16m", "-cp", cp([jar, *deps]), "onion.tools.OnionCli",
         "test", "--report-xml", OUT / "llm-tests.xml", cwd=root / "test/onion")
-    jar.replace(OUT / jar.name)
+    jar = jar.replace(OUT / jar.name)
+    # Give dogfood a private file repository, independent of the user's Maven cache.
+    version = "0.0.0-dogfood"
+    repo = OUT / "repository/org/onion-lang/onion-llm" / version
+    repo.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(jar, repo / f"onion-llm-{version}.jar")
+    sdk = next(p.name for p in deps if p.match("anthropic-java-[0-9]*.jar"))
+    revision = sdk.removeprefix("anthropic-java-").removesuffix(".jar")
+    (repo / f"onion-llm-{version}.pom").write_text(f"""<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>org.onion-lang</groupId>
+  <artifactId>onion-llm</artifactId>
+  <version>{version}</version>
+  <dependencies>
+    <dependency>
+      <groupId>com.anthropic</groupId>
+      <artifactId>anthropic-java</artifactId>
+      <version>{revision}</version>
+    </dependency>
+  </dependencies>
+</project>
+""", encoding="utf-8")
 
 
 def main():

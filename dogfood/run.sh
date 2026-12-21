@@ -1,14 +1,8 @@
 #!/usr/bin/env bash
 # Build and test every dogfood project with the compiler and battery from this checkout.
 #
-#   dogfood/run.sh                  build onion and onion-llm with sbt, then build and test all
-#   dogfood/run.sh gh-digest ...    only the named projects
-#   dogfood/run.sh --prebuilt ...   skip sbt: the fat jar is built; a project's onion-llm comes
-#                                   from ~/.ivy2/local if `llm/publishLocal` ran, else from
-#                                   Maven Central at the jar's own version
-#
-# ONION_JAR picks the compiler jar (default: the newest `sbt assembly` output) and SBT the
-# sbt launcher (default: sbt). Exits non-zero when any project fails to build or test.
+# Pass project names to limit the run. Pass --prebuilt first to reuse local artifacts.
+# ONION_JAR overrides the standalone compiler. LLM_VERSION selects a published battery.
 set -u
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -27,16 +21,18 @@ unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN GITHUB_TOKEN GH_TOKEN SLACK_WEBHOOK
 export ANTHROPIC_BASE_URL=http://127.0.0.1:9
 export GITHUB_API_URL=http://127.0.0.1:9
 
+python=python3
+if ! python3 --version >/dev/null 2>&1; then python=python; fi
 if [ "$prebuilt" = 0 ]; then
-  # onion-llm goes to ~/.ivy2/local at a fixed version, which meeting-summary depends on.
-  (cd "$root" && ${SBT:-sbt} "assembly; set llm / version := \"$battery_version\"; llm/publishLocal") || exit 1
+  (cd "$root" && "$python" build.py test-llm) || exit 1
 fi
 
-jar=${ONION_JAR:-$(ls -t "$root"/target/out/jvm/scala-*/onion/onion-[0-9]*.jar 2>/dev/null | head -n 1)}
-if [ -z "$jar" ] || [ ! -f "$jar" ]; then
-  echo "dogfood: no onion fat jar; run \`sbt assembly\` or set ONION_JAR" >&2
+jar=${ONION_JAR:-"$root/target/standalone/dist/onion.jar"}
+if [ ! -f "$jar" ]; then
+  echo "dogfood: run python3 build.py test-llm or set ONION_JAR" >&2
   exit 1
 fi
+jar=$(cd "$(dirname "$jar")" && pwd)/$(basename "$jar")
 echo "dogfood: using $jar"
 
 onion() { java -cp "$jar" onion.tools.OnionCli "$@"; }
@@ -48,38 +44,43 @@ else
 fi
 
 failed=""
-# The battery version for --prebuilt: the jar's own (onion-0.138.0.jar -> 0.138.0); a
-# development jar (onion-0.0.0+260-...) has no release, so use the latest published one.
-# LLM_VERSION overrides both.
-jar_version=${LLM_VERSION:-$(basename "$jar" .jar | sed 's/^onion-//')}
-if ! printf '%s' "$jar_version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-  jar_version=$(curl -fsS https://repo1.maven.org/maven2/org/onion-lang/onion-llm/maven-metadata.xml 2>/dev/null \
-    | sed -n 's|.*<release>\(.*\)</release>.*|\1|p')
-fi
-local_battery=0
-ls -d "${HOME:-/nonexistent}"/.ivy2/local/org.onion-lang/onion-llm*/"$battery_version" >/dev/null 2>&1 && local_battery=1
-
+repo="$root/target/standalone/repository"
+battery="$repo/org/onion-lang/onion-llm/$battery_version/onion-llm-$battery_version.jar"
 workdir=""
 trap '[ -n "$workdir" ] && rm -rf "$workdir"' EXIT
 
 for p in $projects; do
   echo "== dogfood/$p"
   dir="$here/$p"
-  # --prebuilt without a locally published battery: build a copy of the project that asks
-  # Maven Central for the battery at the jar's version instead of the unpublished one.
-  if [ "$prebuilt" = 1 ] && [ "$local_battery" = 0 ] && grep -q "$battery_version" "$dir/onion.toml" 2>/dev/null; then
-    [ -n "$workdir" ] || workdir=$(mktemp -d)
-    cp -R "$dir" "$workdir/$p" && sed -i "s/$battery_version/$jar_version/" "$workdir/$p/onion.toml" && rm -f "$workdir/$p/onion.lock"
-    dir="$workdir/$p"
-    echo "dogfood: $p uses onion-llm $jar_version from Maven Central"
+  copy=""
+  if grep -q "$battery_version" "$dir/onion.toml"; then
+    if [ -z "$workdir" ]; then workdir=$(mktemp -d) || exit 1; fi
+    copy=$(mktemp -d "$workdir/project-XXXXXX") || exit 1
+    cp -R "$dir/." "$copy/" || exit 1
+    dir="$copy"
+    if [ -f "$battery" ] && [ -z "${LLM_VERSION:-}" ]; then
+      url=$("$python" -c 'import pathlib, sys; print(pathlib.Path(sys.argv[1]).resolve().as_uri())' "$repo") || exit 1
+      printf '\n[[repositories]]\nurl = "%s"\n' "$url" >> "$dir/onion.toml"
+    else
+      version=${LLM_VERSION:-$(basename "$jar" .jar | sed 's/^onion-//')}
+      if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+        version=$(curl -fsS https://repo.maven.apache.org/maven2/org/onion-lang/onion-llm/maven-metadata.xml |
+          sed -n 's|.*<release>\(.*\)</release>.*|\1|p')
+      fi
+      [ -n "$version" ] || exit 1
+      sed -i "s/$battery_version/$version/" "$dir/onion.toml" || exit 1
+      echo "dogfood: $p uses onion-llm $version from Maven Central"
+    fi
+    rm -f "$dir/onion.lock"
   fi
   (
     cd "$dir" || exit 1
-    # A lock that pins the locally published battery goes stale whenever the battery
-    # changes, and then fails as "different bytes"; such locks are not committed.
-    if [ -f onion.lock ] && grep -q "$battery_version" onion.lock; then rm -f onion.lock; fi
     onion build && onion test --report-xml target/test-reports/junit.xml
   ) || failed="$failed $p"
+  if [ -n "$workdir" ] && [ -d "$dir/target/test-reports" ] && [ "$dir" = "$copy" ]; then
+    mkdir -p "$here/$p/target"
+    cp -R "$dir/target/test-reports" "$here/$p/target/"
+  fi
 done
 
 if [ -n "$failed" ]; then

@@ -28,7 +28,8 @@ class AstScansParitySpec extends AnyFunSpec {
   private def nodes(root: Any): Seq[AST.Node] = {
     val out = mutable.ArrayBuffer[AST.Node]()
     def visit(x: Any): Unit = x match {
-      case n: AST.Node => out += n; n.asInstanceOf[Product].productIterator.foreach(visit)
+      case n: AST.Node => out += n; n.components().foreach(visit)
+      case n: AST.Tree => n.components().foreach(visit)
       case xs: Iterable[?] => xs.foreach(visit)
       case p: Product => p.productIterator.foreach(visit)
       case _ => ()

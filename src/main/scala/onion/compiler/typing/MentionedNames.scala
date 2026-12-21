@@ -25,6 +25,7 @@ private[compiler] final class MentionedNames {
   private def collect(value: Any, into: scala.collection.mutable.HashSet[String]): Unit = value match {
     case _: Location => ()
     case s: String => into += s
+    case n: AST.Tree => n.components().foreach(collect(_, into))
     case p: Product => p.productIterator.foreach(collect(_, into))
     case xs: Iterable[?] => xs.foreach(collect(_, into))
     case xs: Array[?] => xs.foreach(collect(_, into))

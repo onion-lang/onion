@@ -141,16 +141,16 @@ public:
     new AST.Assignment(location, lhs, rhs)
 
   def createMethodCall(location: Location, receiver: AST.Expression, name: String, args: SList[AST.Expression]): AST.Expression =
-    new AST.MethodCall(location, receiver, name, args)
+    new AST.MethodCall(location, receiver, name, AST::items(args), java.util.Collections::emptyList[AST.TypeNode]())
 
   def createNewObject(location: Location, typeRef: AST.TypeNode, args: SList[AST.Expression]): AST.Expression =
-    new AST.NewObject(location, typeRef, args)
+    new AST.NewObject(location, typeRef, AST::items(args))
 
   def createCurrentInstance(location: Location): AST.Expression =
     new AST.CurrentInstance(location)
 
   def createCast(location: Location, src: AST.Expression, to: AST.TypeNode): AST.Expression =
-    new AST.Cast(location, src, to)
+    new AST.Cast(location, src, to, false)
 
   def createIsInstance(location: Location, target: AST.Expression, typeRef: AST.TypeNode): AST.Expression =
     new AST.IsInstance(location, target, typeRef)
@@ -159,10 +159,10 @@ public:
     new AST.Indexing(location, lhs, rhs)
 
   def createListLiteral(location: Location, elements: SList[AST.Expression]): AST.Expression =
-    new AST.ListLiteral(location, elements)
+    new AST.ListLiteral(location, AST::items(elements))
 
   def createStringInterpolation(location: Location, parts: SList[String], expressions: SList[AST.Expression]): AST.Expression =
-    new AST.StringInterpolation(location, parts, expressions)
+    new AST.StringInterpolation(location, AST::items(parts), AST::items(expressions))
 
   def createReturn(location: Location, value: AST.Expression): AST.ReturnExpression =
     new AST.ReturnExpression(location, value)

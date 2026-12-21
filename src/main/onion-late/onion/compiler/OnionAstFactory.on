@@ -22,10 +22,7 @@ import {
  * An unknown operator or literal is an IllegalArgumentException.
  */
 class OnionAstFactory conforms ASTBuilder {
-  // A node's parameters the parser does not give are passed as Scala's defaults would be:
-  // `none()` for `Nil`, `nothing()` for `None`, false/0/null otherwise (AST.scala).
-  static def none[T](): SList[T] = scala.jdk.javaapi.CollectionConverters::asScala(new java.util.ArrayList[T]()).toList()
-  static def nothing[T](): ScalaOption[T] = ScalaOption::empty()
+  static def none[T](): java.util.List[T] = java.util.Collections::emptyList[T]()
 
 public:
   def this {
@@ -33,46 +30,46 @@ public:
 
   def createCompilationUnit(location: Location, sourceFile: String, moduleDecl: AST.ModuleDeclaration, imports: AST.ImportClause,
                             toplevels: SList[AST.Toplevel]): AST.CompilationUnit =
-    new AST.CompilationUnit(location, sourceFile, moduleDecl, imports, toplevels, true, null)
+    new AST.CompilationUnit(location, sourceFile, moduleDecl, imports, AST::items(toplevels), true, null)
 
   def createModuleDeclaration(location: Location, name: String): AST.ModuleDeclaration =
     new AST.ModuleDeclaration(location, name)
 
   def createImportClause(location: Location, mapping: SList[scala.Tuple2[String, String]],
                          staticImports: SList[scala.Tuple2[String, String]]): AST.ImportClause =
-    new AST.ImportClause(location, mapping, staticImports)
+    new AST.ImportClause(location, AST::items(mapping), AST::items(staticImports))
 
   def createClassDeclaration(location: Location, modifiers: Int, name: String, superClass: AST.TypeNode, interfaces: SList[AST.TypeNode],
                              defaultSection: ScalaOption[AST.AccessSection], sections: SList[AST.AccessSection],
                              typeParameters: SList[AST.TypeParameter]): AST.ClassDeclaration =
-    new AST.ClassDeclaration(location, modifiers, name, superClass, interfaces, defaultSection, sections, typeParameters, false,
-                             none(), none(), nothing())
+    new AST.ClassDeclaration(location, modifiers, name, superClass, AST::items(interfaces), AST::optional(defaultSection), AST::items(sections), AST::items(typeParameters), false,
+                             none(), none(), null)
 
   def createInterfaceDeclaration(location: Location, modifiers: Int, name: String, superTypes: SList[AST.TypeNode],
                                  methods: SList[AST.MethodDeclaration], typeParameters: SList[AST.TypeParameter]): AST.InterfaceDeclaration =
-    new AST.InterfaceDeclaration(location, modifiers, name, superTypes, methods, typeParameters, none(), none())
+    new AST.InterfaceDeclaration(location, modifiers, name, AST::items(superTypes), AST::items(methods), AST::items(typeParameters), none(), none())
 
   def createRecordDeclaration(location: Location, modifiers: Int, name: String, args: SList[AST.Argument],
                               typeParameters: SList[AST.TypeParameter]): AST.RecordDeclaration =
-    new AST.RecordDeclaration(location, modifiers, name, typeParameters, args, none(), nothing(), none(), none(), none(), none(),
+    new AST.RecordDeclaration(location, modifiers, name, AST::items(typeParameters), AST::items(args), none(), null, none(), none(), none(), none(),
                               none(), none(), none())
 
   def createMethodDeclaration(location: Location, modifiers: Int, name: String, args: SList[AST.Argument], returnType: AST.TypeNode,
                               body: AST.BlockExpression, typeParameters: SList[AST.TypeParameter]): AST.MethodDeclaration =
-    new AST.MethodDeclaration(location, modifiers, name, args, returnType, body, typeParameters, none(), none(), none(), none())
+    new AST.MethodDeclaration(location, modifiers, name, AST::items(args), returnType, body, AST::items(typeParameters), none(), none(), none(), none())
 
   def createTypeParameter(location: Location, name: String, upperBound: ScalaOption[AST.TypeNode]): AST.TypeParameter =
-    new AST.TypeParameter(location, name, upperBound, none())
+    new AST.TypeParameter(location, name, AST::optional(upperBound), none())
 
   def createConstructorDeclaration(location: Location, modifiers: Int, args: SList[AST.Argument], params: SList[AST.Expression],
                                    body: AST.BlockExpression): AST.ConstructorDeclaration =
-    new AST.ConstructorDeclaration(location, modifiers, args, params, body, false, false, 0)
+    new AST.ConstructorDeclaration(location, modifiers, AST::items(args), AST::items(params), body, false, false, 0)
 
   def createFieldDeclaration(location: Location, modifiers: Int, name: String, typeRef: AST.TypeNode, init: AST.Expression): AST.FieldDeclaration =
     new AST.FieldDeclaration(location, modifiers, name, typeRef, init)
 
   def createBlockExpression(location: Location, statements: SList[AST.BlockElement]): AST.BlockExpression =
-    new AST.BlockExpression(location, statements, null)
+    new AST.BlockExpression(location, AST::items(statements), null)
 
   def createBinaryExpression(location: Location, operator: String, lhs: AST.Expression, rhs: AST.Expression): AST.Expression {
     if Objects::isNull(operator) { throw new IllegalArgumentException("Unknown binary operator: null") }
@@ -135,5 +132,5 @@ public:
     new AST.Argument(location, name, typeRef, null, false)
 
   def createAccessSection(location: Location, modifiers: Int, members: SList[AST.MemberDeclaration]): AST.AccessSection =
-    new AST.AccessSection(location, modifiers, members)
+    new AST.AccessSection(location, modifiers, AST::items(members))
 }

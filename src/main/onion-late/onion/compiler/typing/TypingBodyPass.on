@@ -133,7 +133,7 @@ public:
       for var i: Int = 0; i < siblings.length; i++ {
         val m = siblings[i]
         if host.isStaticMember(m.modifier()) && m.arguments().length == 0 {
-          val call = new AST.UnqualifiedMethodCall(node.location(), node.name(), AST::emptyList(), AST::emptyList())
+          val call = new AST.UnqualifiedMethodCall(node.location(), node.name(), java.util.Collections::emptyList(), java.util.Collections::emptyList())
           return Option::apply(calls.typeUnqualifiedMethodCall(call, context, CallParts::noType()))
         }
       }

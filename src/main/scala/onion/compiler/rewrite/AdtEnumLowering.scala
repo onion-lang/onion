@@ -54,7 +54,7 @@ private[compiler] object AdtEnumLowering {
           loc,
           AST.ParameterizedType(
             AST.ReferenceType(enumName, false),
-            typeParams.map(tp => AST.ReferenceType(tp.name, false))
+            AST.items(typeParams.map(tp => AST.ReferenceType(tp.name, false)))
           ),
           false
         )
@@ -74,8 +74,8 @@ private[compiler] object AdtEnumLowering {
     // The body's `invariant`/`history` clauses (RFC #2557) bind every case, so they go on
     // the sealed interface, where an interface's own clauses are typed.
     val interfaceDecl = AST.InterfaceDeclaration(
-      loc, enumDecl.modifiers | AST.M_SEALED, enumName, Nil, bodyMethods, typeParams,
-      enumDecl.invariants, enumDecl.histories
+      loc, enumDecl.modifiers | AST.M_SEALED, enumName, java.util.Collections.emptyList(), AST.items(bodyMethods), AST.items(typeParams),
+      AST.items(enumDecl.invariants), AST.items(enumDecl.histories)
     )
 
     // The cases of an enum nested in a type are nested in that type too, beside the enum.
@@ -83,9 +83,10 @@ private[compiler] object AdtEnumLowering {
     // One record per case; singleton -> zero-field record. All implement the enum.
     val recordDecls: List[AST.RecordDeclaration] = enumDecl.constants.filter(_.isCase).map { c =>
       val fields = c.caseFields.getOrElse(Nil)
-      AST.recordDeclaration(
-        c.location, AST.M_PUBLIC | nestedBits, caseName(enumDecl, c.name), typeParams, fields, List(enumTypeNode),
-        null, Nil, Nil, Nil
+      AST.recordDeclarationWithContracts(
+        c.location, AST.M_PUBLIC | nestedBits, caseName(enumDecl, c.name), AST.items(typeParams), AST.items(fields),
+        java.util.List.of(enumTypeNode), null, java.util.List.of(), java.util.List.of(), java.util.List.of(),
+        java.util.List.of(), java.util.List.of()
       )
     }
 

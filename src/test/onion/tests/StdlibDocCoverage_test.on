@@ -1,0 +1,129 @@
+import {
+  java.lang.reflect.Modifier
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.TreeSet
+  java.util.regex.Pattern
+  onion.test.FunSuite
+}
+
+/** Compare the reference in each language with the public API in the running distribution. */
+class StdlibDocCoverageSpec extends FunSuite {
+  val paths: List[String] = ["docs/reference/stdlib.md", "docs/ja/reference/stdlib.md"]
+
+  def read(path: String): String = Files::readString(Path::of("../../..").resolve(path))
+
+  def staticModule(name: String, includeFields: Boolean): void {
+    val owner = Class::forName("onion." + name)
+    val names = new TreeSet[String]()
+    foreach method in owner.getMethods() {
+      if Modifier::isStatic(method.getModifiers()) && method.getDeclaringClass() == owner {
+        if name != "Stats" || !method.getName().contains("$") { names.add(method.getName()) }
+      }
+    }
+    if includeFields {
+      foreach field in owner.getFields() {
+        if Modifier::isStatic(field.getModifiers()) && field.getDeclaringClass() == owner {
+          names.add(field.getName())
+        }
+      }
+    }
+
+    test("reflection finds public static members of onion." + name) {
+      assert(!names.isEmpty())
+    }
+    foreach path in paths { coverage(name, names, path) }
+    test("Modules at a glance mentions " + name + " in both languages") {
+      foreach path in paths { assert(read(path).contains(name), path) }
+    }
+  }
+
+  def coverage(name: String, names: TreeSet[String], path: String): void {
+    test(path + " documents every onion." + name + " member") {
+      val missing = new TreeSet[String](names)
+      val matcher = Pattern::compile(name + "::(\\w+)").matcher(read(path))
+      while matcher.find() { missing.remove(matcher.group(1)) }
+      assert(missing.isEmpty(), path + " is missing " + name + ":: members " + missing)
+    }
+  }
+
+  // These module references describe instance methods without a Module:: prefix.
+  def methodNames(names: TreeSet[String], owner: String, wantStatic: Boolean): void {
+    val inherited = ["toString", "equals", "hashCode", "wait", "notify", "notifyAll", "getClass"]
+    foreach method in Class::forName("onion." + owner).getDeclaredMethods() {
+      val flags = method.getModifiers()
+      if Modifier::isPublic(flags) && Modifier::isStatic(flags) == wantStatic {
+        if (wantStatic && owner != "Regex") || !inherited.contains(method.getName()) {
+          names.add(method.getName())
+        }
+      }
+    }
+  }
+
+  def moduleMethods(name: String, instances: List[String]): void {
+    val names = new TreeSet[String]()
+    methodNames(names, name, true)
+    foreach owner in instances { methodNames(names, owner, false) }
+    test("reflection finds public methods of onion." + name) { assert(!names.isEmpty()) }
+    foreach path in paths { methodCoverage(name, names, path) }
+  }
+
+  def methodCoverage(name: String, names: TreeSet[String], path: String): void {
+    test(path + " documents every onion." + name + " method") {
+      val doc = read(path)
+      val missing = new TreeSet[String]()
+      foreach member in names {
+        if !Pattern::compile("\\b" + Pattern::quote(member) + "\\b").matcher(doc).find() {
+          missing.add(member)
+        }
+      }
+      assert(missing.isEmpty(), path + " is missing " + name + " members " + missing)
+    }
+  }
+
+  def moduleNotes(path: String, suffix: String): void {
+    test(path + " names Scalars in the overview") {
+      assert(read(path).contains("`Scalars`"))
+    }
+    test(path + " explains sh -c in the Proc section") {
+      val doc = read(path)
+      val section = doc.substring(doc.indexOf("## Proc " + suffix), doc.indexOf("## Args " + suffix))
+      assert(section.contains("sh") && section.contains("-c"))
+    }
+  }
+
+public:
+  def this {
+    foreach name in ["Archive", "Codec", "Config", "Csv", "DateTime", "Files", "Format",
+                     "Hash", "Http", "OnionMath", "Server", "Text", "Yaml"] {
+      staticModule(name, true)
+    }
+    staticModule("Rand", false)
+    staticModule("Strings", false)
+    staticModule("Stats", false)
+    test("Stats default argument helpers are synthetic") {
+      var found = false
+      foreach method in Class::forName("onion.Stats").getDeclaredMethods() {
+        if method.getName().contains("$" + "default$") {
+          found = true
+          assert(method.isSynthetic(), method.getName())
+        }
+      }
+      assert(found)
+    }
+
+    moduleMethods("Concurrent", ["Concurrent$" + "Pool", "Concurrent$" + "Counter", "Concurrent$" + "Lock", "Concurrent$" + "Channel"])
+    moduleMethods("Future", ["Future"])
+    moduleMethods("Proc", ["Proc$" + "Result"])
+    moduleMethods("Regex", [])
+    moduleMethods("Scalars", [])
+    moduleNotes(paths.get(0), "Module")
+    moduleNotes(paths.get(1), "モジュール")
+    test("Proc Javadoc explains sh -c for shell syntax") {
+      val src = read("src/main/java/onion/Proc.java")
+      assert(src.contains("sh -c") || src.contains("sh\", \"-c\""))
+    }
+  }
+}
+
+new StdlibDocCoverageSpec().run()

@@ -1,0 +1,82 @@
+module onion.tools.readiness.benchmark
+
+import {
+  java.nio.file.Path
+  java.nio.file.Paths
+}
+
+/** What the runner prints on stdout (the JSON file is always written). */
+enum BenchmarkOutputFormat { TEXT, JSON }
+
+/** The runner's options; `warmupOverride` is null unless `--warmups` was given. */
+record BenchmarkOptions(runConfig: BenchmarkRunConfig, output: Path, stdoutFormat: BenchmarkOutputFormat, warmupOverride: JInteger?) {
+public:
+  /** The defaults: `BenchmarkRunConfig.defaults()`, `target/readiness/benchmark-v3.json`, text, no override. */
+  static def defaults(): BenchmarkOptions =
+    new BenchmarkOptions(BenchmarkRunConfig::defaults(), Paths::get("target/readiness/benchmark-v3.json"), BenchmarkOutputFormat::TEXT, null)
+
+  /** The options on a command line, or the error that it is not a valid one. */
+  static def parse(args: String[]): BenchmarkOptionsParse {
+    var options = defaults()
+    var index = 0
+    while index < args.length {
+      val option = args[index]
+      if option == "--iterations" {
+        if index + 1 >= args.length { return missing(option) }
+        val count: JInteger? = parseInt(args[index + 1])
+        if count == null || count.intValue() <= 0 { return failure("iterations must be a positive integer") }
+        options = options.copy(runConfig = options.runConfig().withMeasuredIterations(count.intValue()))
+        index += 2
+      } else if option == "--warmups" {
+        if index + 1 >= args.length { return missing(option) }
+        val count: JInteger? = parseInt(args[index + 1])
+        if count == null || count.intValue() < 0 { return failure("warmups must be non-negative") }
+        options = options.copy(runConfig = options.runConfig().withWarmupIterations(count.intValue()), warmupOverride = count)
+        index += 2
+      } else if option == "--timeout-seconds" {
+        if index + 1 >= args.length { return missing(option) }
+        val seconds: JInteger? = parseInt(args[index + 1])
+        if seconds == null || seconds.intValue() <= 0 { return failure("timeout seconds must be a positive integer") }
+        options = options.copy(runConfig = options.runConfig().withTimeoutMillis((seconds.intValue() as Long) * 1000L))
+        index += 2
+      } else if option == "--output" {
+        if index + 1 >= args.length { return missing(option) }
+        options = options.copy(output = Paths::get(args[index + 1]))
+        index += 2
+      } else if option == "--format" {
+        if index + 1 >= args.length { return missing(option) }
+        val format = args[index + 1]
+        if format == "text" {
+          options = options.copy(stdoutFormat = BenchmarkOutputFormat::TEXT)
+        } else if format == "json" {
+          options = options.copy(stdoutFormat = BenchmarkOutputFormat::JSON)
+        } else {
+          return failure("unsupported benchmark format: " + format)
+        }
+        index += 2
+      } else if option == "--json" {
+        options = options.copy(stdoutFormat = BenchmarkOutputFormat::JSON)
+        index += 1
+      } else {
+        return failure("unknown benchmark option: " + option)
+      }
+    }
+    return new BenchmarkOptionsParse(options, null)
+  }
+
+private:
+  static def missing(option: String): BenchmarkOptionsParse = failure("missing value for " + option)
+
+  static def failure(message: String): BenchmarkOptionsParse = new BenchmarkOptionsParse(null, message)
+
+  static def parseInt(raw: String): JInteger? {
+    try {
+      return JInteger::valueOf(Integer::parseInt(raw))
+    } catch e: NumberFormatException {
+      return null
+    }
+  }
+}
+
+/** The parsed options, or the error message; exactly one is non-null. */
+record BenchmarkOptionsParse(options: BenchmarkOptions?, error: String?)

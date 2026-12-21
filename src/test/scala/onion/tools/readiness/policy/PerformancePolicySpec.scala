@@ -5,6 +5,8 @@ import org.scalatest.OptionValues
 import org.scalatest.funspec.AnyFunSpec
 import org.scalatest.matchers.should.Matchers
 
+import scala.jdk.CollectionConverters.*
+
 class PerformancePolicySpec
     extends AnyFunSpec
     with Matchers
@@ -12,20 +14,35 @@ class PerformancePolicySpec
   private val fourGiB = 4L * 1024L * 1024L * 1024L
   private val twoGiB = 2L * 1024L * 1024L * 1024L
 
-  private val reference =
+  private def environment(
+    javaVendor: String = "Eclipse Adoptium",
+    javaVersion: String = "21.0.11",
+    osName: String = "Linux",
+    osArch: String = "amd64",
+    osReleaseId: String = "ubuntu",
+    osReleaseVersion: String = "24.04",
+    processors: Int = 2,
+    totalMemoryBytes: Long = fourGiB,
+    maxHeapBytes: Long = twoGiB,
+    garbageCollectors: Vector[String] =
+      Vector("G1 Young Generation", "G1 Old Generation"),
+    jvmArguments: Vector[String] = Vector("-Xmx2g", "-XX:+UseG1GC")
+  ): EnvironmentMetadata =
     EnvironmentMetadata(
-      javaVendor = "Eclipse Adoptium",
-      javaVersion = "21.0.11",
-      osName = "Linux",
-      osArch = "amd64",
-      osReleaseId = "ubuntu",
-      osReleaseVersion = "24.04",
-      processors = 2,
-      totalMemoryBytes = fourGiB,
-      maxHeapBytes = twoGiB,
-      garbageCollectors = Vector("G1 Young Generation", "G1 Old Generation"),
-      jvmArguments = Vector("-Xmx2g", "-XX:+UseG1GC")
+      javaVendor,
+      javaVersion,
+      osName,
+      osArch,
+      osReleaseId,
+      osReleaseVersion,
+      processors,
+      totalMemoryBytes,
+      maxHeapBytes,
+      garbageCollectors.asJava,
+      jvmArguments.asJava
     )
+
+  private val reference = environment()
 
   private def scenario(
     budget: PerformanceBudget,
@@ -34,48 +51,56 @@ class PerformancePolicySpec
     failure: Option[BenchmarkFailure] = None
   ): ScenarioResult =
     val kind =
-      if budget.scenarioId.startsWith("process-cold") then ScenarioKind.ProcessCold
+      if budget.scenarioId.startsWith("process-cold") then ScenarioKind.PROCESS_COLD
       else if budget.scenarioId.startsWith("persistent-session") then
-        ScenarioKind.PersistentSession
-      else if budget.scenarioId.startsWith("multi-file") then ScenarioKind.MultiFile
-      else ScenarioKind.SteadyFresh
+        ScenarioKind.PERSISTENT_SESSION
+      else if budget.scenarioId.startsWith("multi-file") then ScenarioKind.MULTI_FILE
+      else ScenarioKind.STEADY_FRESH
     val median =
       if medianNanos < 0L then budget.medianCeilingNanos else medianNanos
     val p95 = if p95Nanos < 0L then budget.p95CeilingNanos else p95Nanos
     ScenarioResult(
-      metadata = ScenarioMetadata(
+      ScenarioMetadata(
         budget.scenarioId,
         kind,
         "test workload",
         "hash"
       ),
-      runConfig = BenchmarkRunConfig(0, 1, 30000L),
-      warmups = Vector.empty,
-      measurements = Vector.empty,
-      summary =
-        if failure.isEmpty then Some(BenchmarkSummary(median, p95, median, p95))
-        else None,
-      failure = failure
+      BenchmarkRunConfig(0, 1, 30000L),
+      Vector.empty[IterationObservation].asJava,
+      Vector.empty[IterationObservation].asJava,
+      if failure.isEmpty then BenchmarkSummary(median, p95, median, p95)
+      else null,
+      failure.orNull
     )
 
+  private def budgets: Vector[PerformanceBudget] =
+    AbsolutePerformancePolicy.budgets().asScala.toVector
+
   private def atCeilings: Vector[ScenarioResult] =
-    AbsolutePerformancePolicy.budgets.map(scenario(_))
+    budgets.map(scenario(_))
+
+  private def evaluate(
+    environment: EnvironmentMetadata,
+    scenarios: Vector[ScenarioResult]
+  ): AbsolutePerformanceEvaluation =
+    AbsolutePerformancePolicy.evaluate(environment, scenarios.asJava)
 
   describe("AbsolutePerformancePolicy reference lane"):
     it("recognizes only the complete reference environment"):
       AbsolutePerformancePolicy.isReferenceLane(reference) shouldBe true
 
       val nonReference = Vector(
-        reference.copy(osName = "Mac OS X"),
-        reference.copy(osReleaseId = "debian"),
-        reference.copy(osReleaseVersion = "22.04"),
-        reference.copy(osArch = "aarch64"),
-        reference.copy(javaVendor = "Oracle Corporation"),
-        reference.copy(javaVersion = "17.0.12"),
-        reference.copy(processors = 3),
-        reference.copy(totalMemoryBytes = fourGiB + 1L),
-        reference.copy(maxHeapBytes = twoGiB - 1L),
-        reference.copy(garbageCollectors = Vector("ZGC"))
+        environment(osName = "Mac OS X"),
+        environment(osReleaseId = "debian"),
+        environment(osReleaseVersion = "22.04"),
+        environment(osArch = "aarch64"),
+        environment(javaVendor = "Oracle Corporation"),
+        environment(javaVersion = "17.0.12"),
+        environment(processors = 3),
+        environment(totalMemoryBytes = fourGiB + 1L),
+        environment(maxHeapBytes = twoGiB - 1L),
+        environment(garbageCollectors = Vector("ZGC"))
       )
 
       nonReference.foreach { environment =>
@@ -87,16 +112,16 @@ class PerformancePolicySpec
   describe("AbsolutePerformancePolicy.evaluate"):
     it("passes every result exactly at its inclusive ceiling"):
       val result =
-        AbsolutePerformancePolicy.evaluate(reference, atCeilings)
+        evaluate(reference, atCeilings)
 
       result.referenceLane shouldBe true
-      result.overallStatus shouldBe PolicyOverallStatus.Pass
-      result.checks should have size 5
-      all(result.checks.map(_.status)) shouldBe PolicyCheckStatus.Pass
+      result.overallStatus shouldBe PolicyOverallStatus.PASS
+      result.checks.asScala should have size 5
+      all(result.checks.asScala.map(_.status)) shouldBe PolicyCheckStatus.PASS
 
     it("fails a median that exceeds its ceiling by one nanosecond"):
       val hello =
-        AbsolutePerformancePolicy.budgets
+        budgets
           .find(_.scenarioId == "steady-fresh:onionc:hello")
           .value
       val scenarios =
@@ -107,16 +132,16 @@ class PerformancePolicySpec
         }
 
       val result =
-        AbsolutePerformancePolicy.evaluate(reference, scenarios)
-      val check = result.checks.find(_.scenarioId == hello.scenarioId).value
+        evaluate(reference, scenarios)
+      val check = result.checks.asScala.find(_.scenarioId == hello.scenarioId).value
 
-      result.overallStatus shouldBe PolicyOverallStatus.Fail
-      check.status shouldBe PolicyCheckStatus.Fail
+      result.overallStatus shouldBe PolicyOverallStatus.FAIL
+      check.status shouldBe PolicyCheckStatus.FAIL
       check.message should include ("median")
 
     it("fails a p95 that exceeds its ceiling by one nanosecond"):
       val repl =
-        AbsolutePerformancePolicy.budgets
+        budgets
           .find(_.scenarioId.startsWith("persistent-session"))
           .value
       val scenarios =
@@ -127,38 +152,38 @@ class PerformancePolicySpec
         }
 
       val check =
-        AbsolutePerformancePolicy
-          .evaluate(reference, scenarios)
+        evaluate(reference, scenarios)
           .checks
+          .asScala
           .find(_.scenarioId == repl.scenarioId)
           .value
 
-      check.status shouldBe PolicyCheckStatus.Fail
+      check.status shouldBe PolicyCheckStatus.FAIL
       check.message should include ("p95")
 
     it("marks every absolute check not-applicable off the reference lane"):
       val result =
-        AbsolutePerformancePolicy.evaluate(
-          reference.copy(processors = 16),
+        evaluate(
+          environment(processors = 16),
           atCeilings
         )
 
       result.referenceLane shouldBe false
-      result.overallStatus shouldBe PolicyOverallStatus.Informational
-      all(result.checks.map(_.status)) shouldBe
-        PolicyCheckStatus.NotApplicable
+      result.overallStatus shouldBe PolicyOverallStatus.INFORMATIONAL
+      all(result.checks.asScala.map(_.status)) shouldBe
+        PolicyCheckStatus.NOT_APPLICABLE
 
     it("fails with unknown checks when reference evidence is missing"):
       val result =
-        AbsolutePerformancePolicy.evaluate(reference, Vector.empty)
+        evaluate(reference, Vector.empty)
 
-      result.overallStatus shouldBe PolicyOverallStatus.Fail
-      all(result.checks.map(_.status)) shouldBe PolicyCheckStatus.Unknown
+      result.overallStatus shouldBe PolicyOverallStatus.FAIL
+      all(result.checks.asScala.map(_.status)) shouldBe PolicyCheckStatus.UNKNOWN
 
     it("marks a failed reference scenario unknown"):
-      val budget = AbsolutePerformancePolicy.budgets.head
-      val failure = BenchmarkFailure(
-        FailureCategory.ScenarioFailure,
+      val budget = budgets.head
+      val failure = BenchmarkFailure.of(
+        FailureCategory.SCENARIO_FAILURE,
         "child failed"
       )
       val scenarios =
@@ -169,11 +194,11 @@ class PerformancePolicySpec
         }
 
       val check =
-        AbsolutePerformancePolicy
-          .evaluate(reference, scenarios)
+        evaluate(reference, scenarios)
           .checks
+          .asScala
           .find(_.scenarioId == budget.scenarioId)
           .value
 
-      check.status shouldBe PolicyCheckStatus.Unknown
+      check.status shouldBe PolicyCheckStatus.UNKNOWN
       check.message should include ("child failed")

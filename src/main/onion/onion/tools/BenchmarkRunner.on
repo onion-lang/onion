@@ -1,0 +1,92 @@
+module onion.tools
+
+import {
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+  java.nio.file.Paths
+  java.util.ArrayList
+  java.util.List
+  onion.tools.readiness.benchmark.*
+}
+
+/**
+ * `sbt benchmark`: runs every readiness scenario, writes the JSON report and prints a summary
+ * (text or JSON). Exits 2 for a bad command line and 1 when the report did not succeed.
+ */
+final class BenchmarkRunner {
+public:
+  static def main(args: String[]): void {
+    val parsed = BenchmarkOptions::parse(args)
+    val options: BenchmarkOptions? = parsed.options()
+    if options == null {
+      System::err.println("benchmark: " + parsed.error())
+      System::exit(2)
+      return
+    }
+    val repoRoot = Paths::get("").toAbsolutePath().normalize()
+    val report = buildReport(repoRoot, options)
+    writeJson(options.output(), BenchmarkRender::json(report))
+    if options.stdoutFormat() == BenchmarkOutputFormat::JSON {
+      System::out.println(BenchmarkRender::json(report))
+    } else {
+      System::out.println(BenchmarkRender::text(report))
+    }
+    if !report.succeeded() { System::exit(1) }
+  }
+
+  /** Runs the default scenarios; missing git metadata and a failed setup become report failures. */
+  static def buildReport(repoRoot: Path, options: BenchmarkOptions): PerformanceBenchmarkReport {
+    val failures: List[BenchmarkFailure] = new ArrayList[BenchmarkFailure]()
+    val capture = GitMetadata::capture(repoRoot)
+    var git: GitMetadata? = capture.git()
+    if git == null {
+      git = new GitMetadata("unknown", true)
+      failures.add(BenchmarkFailure::of(FailureCategory::INVALID_MEASUREMENT, capture.error() as String))
+    }
+    var scenarios: List[BenchmarkScenario] = new ArrayList[BenchmarkScenario]()
+    try {
+      val runtime = JvmRuntime::current()
+      scenarios = catalog().scenarios(repoRoot, runtime, options.runConfig().timeoutMillis())
+    } catch error: Throwable {
+      if BenchmarkEngine::isFatal(error) { throw error }
+      failures.add(BenchmarkFailure::of(FailureCategory::INVALID_MEASUREMENT, BenchmarkEngine::messageOf(error)))
+    }
+    val results = runScenarios(scenarios, options)
+    return PerformanceBenchmarkReport::create(git as GitMetadata, EnvironmentMetadata::capture(), options.runConfig(), results, failures)
+  }
+
+  /** Runs each scenario with its effective configuration, on a fresh engine and thread. */
+  static def runScenarios(scenarios: List[BenchmarkScenario], options: BenchmarkOptions): List[ScenarioResult] {
+    val results: List[ScenarioResult] = new ArrayList[ScenarioResult]()
+    foreach scenario: BenchmarkScenario in scenarios {
+      val engine = new BenchmarkEngine(effectiveConfig(scenario, options), new SystemNanoClock(), BenchmarkExecutor::daemonSingleThread())
+      try {
+        results.add(engine.run(scenario))
+      } finally {
+        engine.close()
+      }
+    }
+    return results
+  }
+
+  /** The run configuration with the scenario's warmup count, unless `--warmups` overrode it. */
+  static def effectiveConfig(scenario: BenchmarkScenario, options: BenchmarkOptions): BenchmarkRunConfig {
+    val warmups: JInteger? = options.warmupOverride()
+    val count = if warmups != null { warmups.intValue() } else { scenario.defaultWarmupIterations() }
+    return options.runConfig().withWarmupIterations(count)
+  }
+
+private:
+  def this { }
+
+  /** The compile scenarios need the compiler, so their catalog (Scala) is loaded by name. */
+  static def catalog(): ScenarioCatalog =
+    Class::forName("onion.tools.readiness.benchmark.DefaultScenarioCatalog").getDeclaredConstructor().newInstance() as ScenarioCatalog
+
+  static def writeJson(path: Path, content: String): void {
+    val parent: Path? = path.toAbsolutePath().normalize().getParent()
+    if parent != null { Files::createDirectories(parent) }
+    Files::writeString(path, content, StandardCharsets::UTF_8)
+  }
+}

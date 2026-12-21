@@ -773,7 +773,6 @@ The Scala stand-ins (the `Collector` in `EffectInference`, the bodies kept in
 Still in Scala: the `Effect` values, the case classes the callers read, and the glue
 that turns Scala collections into Java ones.
 
-
 | Check | Result |
 |---|---|
 | Same class files and error codes as the stand-in | the whole suite with `-Donion.standins=check`: no difference |

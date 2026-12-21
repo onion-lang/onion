@@ -11,9 +11,6 @@ import {
  * `...=pure`. An effect may carry a fixed operand (`net:api.example.com`). Blank lines and
  * lines starting with `#` or `//` are comments. A line that does not parse fails loudly:
  * a silently dropped entry would turn into a silently wrong verdict downstream.
- *
- * It reads as the Scala `EffectTable.standInParseLines`, which stays as the stand-in for a
- * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
  */
 final class OnionEffectTableReader conforms EffectTableReader {
   /** Every effect name a table may use, the internal ones last. */

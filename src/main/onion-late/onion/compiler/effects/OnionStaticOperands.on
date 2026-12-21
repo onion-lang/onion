@@ -38,11 +38,9 @@ public:
  *     these forms
  *   - `System::getenv("NAME")`, rendered `$NAME` where it is used as an operand
  *
- * It answers as the Scala `StaticOperands.standInOperand`/`standInArgv`, which stay as
- * the stand-in for a compiler built without this class (docs/design/self-hosting-bootstrap.md,
- * "late sources").
+ * `OnionToolOperands` asks it at each library call a tool reaches.
  */
-final class OnionStaticOperands conforms OperandReader {
+final class OnionStaticOperands {
   /** Resolution depth bound: a `val` chain longer than this is not followed. */
   static val FUEL: Int = 16
 
@@ -344,21 +342,4 @@ final class OnionStaticOperands conforms OperandReader {
     return out
   }
 
-public:
-  def this { }
-
-  /** The operand of the effect named `effect` at one call; null when it is not known. */
-  def operand(className: String, methodName: String, method: TypedAST.Method, target: TypedAST.Term,
-              args: TypedAST.Term[], depth: Int, effect: String, locals: Map[JInteger, TypedAST.Term]): String =
-    operandOf(className, methodName, method, target, args, depth, effect, locals) as String
-
-  /**
-   * The whole argument vector of a varargs `Proc` call whose command name is known: the
-   * name, then each further argument if it is an exact literal (or a once-assigned `val`
-   * of one), null otherwise. Null when there is no such vector.
-   */
-  def argv(className: String, methodName: String, args: TypedAST.Term[], depth: Int,
-           locals: Map[JInteger, TypedAST.Term]): List[String] {
-    return argvOf(className, methodName, args, depth, locals) as List[String]
-  }
 }

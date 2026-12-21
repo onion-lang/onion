@@ -23,7 +23,7 @@ class EffectWalkParitySpec extends AnyFunSpec {
 
   describe("the effect walk written in Onion matches the Scala stand-in") {
     it("is the walk this build runs") {
-      assert(EffectWalks.inOnion != null, "onion.compiler.effects.OnionEffectWalks is not on the classpath")
+      assert(EffectWalks.instance != null, "onion.compiler.effects.OnionEffectWalks is not on the classpath")
     }
 
     Seq("run", "src/test/run", "src/main/onion").foreach { dir =>

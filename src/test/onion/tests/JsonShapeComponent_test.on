@@ -1,0 +1,165 @@
+import {
+  onion.compiler.CompileError
+  regression.HintSuite
+}
+
+class JsonShapeComponentSpec extends HintSuite {
+  val json: String = "  shape doc = json"
+  val nestedRecord: String = """record Action(owner: String, task: String) {
+  shape doc = json
+}"""
+
+  def program(components: String, clauses: String, prelude: String = ""): String =
+    """#{prelude}
+record R(#{components}) {
+#{clauses}
+}
+println("x")
+"""
+  def errors(src: String): List[CompileError] = errors(src, "test.on", 10)
+
+  def e0061(src: String): List[String] {
+    val result = new java.util.ArrayList[String]()
+    foreach error in errors(src) {
+      if error.errorCodeOrNull() == "E0061" { result.add(error.message()) }
+    }
+    return result
+  }
+
+public:
+  def this {
+    test("a scalar list") {
+      val errs = errors(program("a: List[String], b: List[Int], c: List[Boolean]", json, ""))
+      assert(errs.isEmpty(), errs.toString())
+    }
+
+    test("a nested json record") {
+      val errs = errors(program("a: Action", json, nestedRecord))
+      assert(errs.isEmpty(), errs.toString())
+    }
+
+    test("a list of json records") {
+      val errs = errors(program("a: List[Action]", json, nestedRecord))
+      assert(errs.isEmpty(), errs.toString())
+    }
+
+    test("nullable scalars") {
+      val errs = errors(program("a: String?, b: Int?, c: Double?", json, ""))
+      assert(errs.isEmpty(), errs.toString())
+    }
+
+    test("a nullable list") {
+      val errs = errors(program("a: List[String]?", json, ""))
+      assert(errs.isEmpty(), errs.toString())
+    }
+
+    test("a nullable nested record") {
+      val errs = errors(program("a: Action?", json, nestedRecord))
+      assert(errs.isEmpty(), errs.toString())
+    }
+
+    test("a record declared later") {
+      val errs = errors(program("a: Later", json, """record Later(x: Int) {
+  shape doc = json
+}"""))
+      assert(errs.isEmpty(), errs.toString())
+    }
+
+    test("a record containing itself") {
+      val errs = errors(program("name: String, kids: List[R]", json, ""))
+      assert(errs.isEmpty(), errs.toString())
+    }
+
+    test("a type alias of a list") {
+      val errs = errors(program("a: Tags", json, "type Tags = List[String]"))
+      assert(errs.isEmpty(), errs.toString())
+    }
+
+    test("a list of nullable elements") {
+      val msgs = e0061(program("a: List[String?]", json, ""))
+      assert(!msgs.isEmpty())
+      foreach msg in msgs { assert(msg.contains("shape doc = json"), msg) }
+    }
+
+    test("a map") {
+      val msgs = e0061(program("a: Map[String, String]", json, "import { java.util.Map }"))
+      assert(!msgs.isEmpty())
+      foreach msg in msgs { assert(msg.contains("shape doc = json"), msg) }
+    }
+
+    test("a record without a json shape") {
+      val msgs = e0061(program("a: Inner", json, "record Inner(x: Int)"))
+      assert(!msgs.isEmpty())
+      foreach msg in msgs { assert(msg.contains("shape doc = json"), msg) }
+    }
+
+    test("a record with only a regex shape") {
+      val msgs = e0061(program("a: Inner", json, """record Inner(x: Int) {
+  shape line = re"(\d+)"
+}"""))
+      assert(!msgs.isEmpty())
+      foreach msg in msgs { assert(msg.contains("shape doc = json"), msg) }
+    }
+
+    test("a list of lists") {
+      val msgs = e0061(program("a: List[List[String]]", json, ""))
+      assert(!msgs.isEmpty())
+      foreach msg in msgs { assert(msg.contains("shape doc = json"), msg) }
+    }
+
+    test("an array") {
+      val msgs = e0061(program("a: String[]", json, ""))
+      assert(!msgs.isEmpty())
+      foreach msg in msgs { assert(msg.contains("shape doc = json"), msg) }
+    }
+
+    test("a type alias of an array") {
+      val msgs = e0061(program("a: Names", json, "type Names = String[]"))
+      assert(!msgs.isEmpty())
+      foreach msg in msgs { assert(msg.contains("shape doc = json"), msg) }
+    }
+
+    test("a regex shape beside a json shape rejects a list, naming the regex clause") {
+      val msgs = e0061(program("a: List[String]", json + "\n  shape line = re\"(.*)\""))
+      assert(msgs.size() == 1, msgs.toString())
+      assert(msgs.get(0).contains("shape line = re\"...\""), msgs.get(0))
+    }
+
+    test("a yaml shape rejects a list") {
+      val msgs = e0061(program("a: List[String]", "  shape y = yaml"))
+      assert(msgs.size() == 1 && msgs.get(0).contains("shape y = yaml"), msgs.toString())
+    }
+
+    test("a yaml shape accepts a nullable scalar (#1969)") {
+      val errs = errors(program("a: String?", "  shape y = yaml"))
+      assert(errs.isEmpty(), errs.toString())
+    }
+
+    test("a config shape accepts a nullable scalar (#1969)") {
+      val errs = errors(program("a: String?", "  shape c = config"))
+      assert(errs.isEmpty(), errs.toString())
+    }
+
+    test("a regex shape rejects a nested json record") {
+      val msgs = e0061(program("a: Action", "  shape line = re\"(.*)\"", nestedRecord))
+      assert(msgs.size() == 1 && msgs.get(0).contains("shape line = re\"...\""), msgs.toString())
+    }
+
+    test("`from re\"...\"` rejects a list") {
+      val msgs = e0061("""record R(a: List[String]) from re"(.*)"
+println("x")
+""")
+      assert(!msgs.isEmpty() && msgs.get(0).contains("from re\"...\""), msgs.toString())
+    }
+
+    test("lists the extended component types for a json clause, in both bundles, with no unfilled placeholder") {
+      foreach bundle in [english(), japanese()] {
+        val text = java.text.MessageFormat::format(bundle.getString("error.semantic.jsonShapeComponentTypes"), "String, Int")
+        assert(!text.matches("(?s).*\\{\\d+\\}.*"), text)
+        assert(text.contains("List[S]") && text.contains("List[R]") && text.contains("T?"), text)
+      }
+    }
+  }
+}
+
+new JsonShapeComponentSpec().run()

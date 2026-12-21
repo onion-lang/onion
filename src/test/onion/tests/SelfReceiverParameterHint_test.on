@@ -1,0 +1,54 @@
+import {
+  onion.compiler.CompileError
+  regression.HintSuite
+}
+
+class SelfReceiverParameterHintSpec extends HintSuite {
+  val key: String = "error.parsing.hint.self_receiver_parameter"
+  def errors(src: String): String = messages(src, "test.on", 10, "\n")
+
+  def hinted(msgs: String): Boolean =
+    msgs.contains(english().getString(key).substring(0, 40)) ||
+      msgs.contains(japanese().getString(key).substring(0, 20))
+
+public:
+  def this {
+    test("resolves the key in both bundles") {
+      assert(english().getString(key).contains("Hint:"))
+      val text = japanese().getString(key)
+      assert(text.contains("ヒント") && !text.contains("Hint:"))
+    }
+
+    test("fires for `def greet(self)`") {
+      val msgs = errors("""class G {
+public:
+  def greet(self): String = "hi"
+}
+""")
+      assert(hinted(msgs), msgs)
+    }
+
+    test("fires for `def greet(self, n: Int)` and a generic method") {
+      assert(hinted(errors("""class G {
+public:
+  def greet(self, n: Int): String = "hi"
+}
+""")))
+      assert(hinted(errors("""class G {
+public:
+  def id[T](self, x: T): T = x
+}
+""")))
+    }
+
+    test("does not fire for an unrelated syntax error") {
+      assert(!hinted(errors("""class G {
+public:
+  def greet(n: Int: String = "hi"
+}
+""")))
+    }
+  }
+}
+
+new SelfReceiverParameterHintSpec().run()

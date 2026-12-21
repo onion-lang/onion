@@ -1,0 +1,24 @@
+import { regression.HintSuite }
+
+class E0060RegexGroupMismatchGrammarSpec extends HintSuite {
+public:
+  def this {
+    test("error.semantic.regexGroupMismatch (E0060) uses singular 'capture group'/'binding was given' for count 1") {
+      assertEquals(formatMessage(english(), "error.semantic.regexGroupMismatch", ["1", "1", "1 capture group", "1 binding was given"]), "the regex pattern has 1 capture group but 1 binding was given.")
+    }
+
+    test("error.semantic.regexGroupMismatch (E0060) uses plural 'capture groups'/'bindings were given' for count > 1") {
+      assertEquals(formatMessage(english(), "error.semantic.regexGroupMismatch", ["2", "3", "2 capture groups", "3 bindings were given"]), "the regex pattern has 2 capture groups but 3 bindings were given.")
+    }
+
+    test("error.semantic.regexGroupMismatch (E0060) mixes singular groups with plural bindings correctly") {
+      assertEquals(formatMessage(english(), "error.semantic.regexGroupMismatch", ["2", "1", "2 capture groups", "1 binding was given"]), "the regex pattern has 2 capture groups but 1 binding was given.")
+    }
+
+    test("Japanese translation is unaffected (counts with a counter word, no plural form to agree)") {
+      assert(formatMessage(japanese(), "error.semantic.regexGroupMismatch", ["1", "1", "unused", "unused"]).contains("個"))
+    }
+  }
+}
+
+new E0060RegexGroupMismatchGrammarSpec().run()

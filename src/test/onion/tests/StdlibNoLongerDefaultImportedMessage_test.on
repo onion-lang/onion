@@ -1,0 +1,19 @@
+import { regression.HintSuite }
+
+class StdlibNoLongerDefaultImportedMessageSpec extends HintSuite {
+public:
+  def this {
+    test("suggestion.stdlibNoLongerDefaultImported names the class and the qualified call in English") {
+      assertEquals(formatMessage(english(), "suggestion.stdlibNoLongerDefaultImported", ["Files", "readText"]), "hint: readText is a static member of Files, which is no longer a default import (the default static import set was narrowed to pure classes) -- qualify the call as Files::readText(...).")
+    }
+
+    test("Japanese translation names the class and the qualified call") {
+      val text = formatMessage(japanese(), "suggestion.stdlibNoLongerDefaultImported", ["Files", "readText"])
+      assert(text.contains("Files::readText(...)"))
+      assert(text.contains("Files"))
+      assert(text.contains("readText"))
+    }
+  }
+}
+
+new StdlibNoLongerDefaultImportedMessageSpec().run()

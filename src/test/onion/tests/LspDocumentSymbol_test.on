@@ -1,0 +1,90 @@
+import {
+  onion.tools.lsp.OnionTextDocumentService
+  org.eclipse.lsp4j.*
+  regression.LspSuite
+  regression.RecordingClient
+}
+
+class LspDocumentSymbolSpec extends LspSuite {
+public:
+  def this {
+    test("advertises document symbol support in initialize result") {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val result = server.initialize(new InitializeParams()).get()
+      assert(result.getCapabilities().getDocumentSymbolProvider() != null)
+    }
+
+    test("returns classes, methods, and enums") {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val service = server.getTextDocumentService() as OnionTextDocumentService
+      openDocument(service, "file:///test.on", """class Shape {
+  def area(): Int = 0
+}
+enum Color {
+  Red, Green, Blue
+}
+""")
+      val names = symbolNames(service, "file:///test.on")
+      assert(names.contains("Shape"))
+      assert(names.contains("area"))
+      assert(names.contains("Color"))
+    }
+
+    test("returns class-level fields") {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val service = server.getTextDocumentService() as OnionTextDocumentService
+      openDocument(service, "file:///test.on", """class Point {
+  val x: Int = 0
+  var y: Int = 0
+  def move(dx: Int, dy: Int): void { }
+}
+""")
+      val names = symbolNames(service, "file:///test.on")
+      assert(names.contains("Point"))
+      assert(names.contains("x"))
+      assert(names.contains("y"))
+      assert(names.contains("move"))
+    }
+
+    test("does not include deeply indented local variables") {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val service = server.getTextDocumentService() as OnionTextDocumentService
+      openDocument(service, "file:///test.on", """class Counter {
+  def count(): Int {
+    val local: Int = 0
+    return local
+  }
+}
+""")
+      val names = symbolNames(service, "file:///test.on")
+      assert(names.contains("Counter"))
+      assert(names.contains("count"))
+      assert(!names.contains("local"))
+    }
+
+    test("returns a generic class, a record, and extension methods") {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val service = server.getTextDocumentService() as OnionTextDocumentService
+      openDocument(service, "file:///test.on", """record Point(x: Int, y: Int)
+class Box[T] {
+  def get(): T = null
+}
+extension String {
+  def shout(): String = this.toUpperCase()
+}
+""")
+      val names = symbolNames(service, "file:///test.on")
+      assert(names.contains("Point"), names.toString())
+      assert(names.contains("Box"), names.toString())
+      assert(names.contains("get"), names.toString())
+      assert(names.contains("shout"), names.toString())
+    }
+  }
+}
+
+new LspDocumentSymbolSpec().run()

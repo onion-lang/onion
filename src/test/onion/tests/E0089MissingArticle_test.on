@@ -1,0 +1,21 @@
+import { regression.HintSuite }
+
+class E0089MissingArticleSpec extends HintSuite {
+public:
+  def this {
+    test("error.semantic.constructorInRecordOrEnum (E0089) reads 'a record cannot declare ...' for record") {
+      assertEquals(formatMessage(english(), "error.semantic.constructorInRecordOrEnum", ["record", "R", "a record"]), "a record cannot declare `def this`: R already has its canonical constructor, and there is nothing a second one could mean. Use a static factory method instead.")
+    }
+
+    test("error.semantic.constructorInRecordOrEnum (E0089) reads 'an enum cannot declare ...' for enum") {
+      assertEquals(formatMessage(english(), "error.semantic.constructorInRecordOrEnum", ["enum", "E", "an enum"]), "an enum cannot declare `def this`: E already has its canonical constructor, and there is nothing a second one could mean. Use a static factory method instead.")
+    }
+
+    test("Japanese translation is unaffected (no articles in Japanese)") {
+      assert(formatMessage(japanese(), "error.semantic.constructorInRecordOrEnum", ["record", "R", "a record"]).contains("record では `def this` を宣言できません"))
+      assert(formatMessage(japanese(), "error.semantic.constructorInRecordOrEnum", ["enum", "E", "an enum"]).contains("enum では `def this` を宣言できません"))
+    }
+  }
+}
+
+new E0089MissingArticleSpec().run()

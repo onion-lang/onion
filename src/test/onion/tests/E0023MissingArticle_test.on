@@ -1,0 +1,16 @@
+import { regression.HintSuite }
+
+class E0023MissingArticleSpec extends HintSuite {
+public:
+  def this {
+    test("error.semantic.interfaceRequired (E0023) reads 'an interface is required, but type ... is used.'") {
+      assertEquals(formatMessage(english(), "error.semantic.interfaceRequired", ["Foo"]), "an interface is required, but type Foo is used.")
+    }
+
+    test("Japanese translation is unaffected (no articles in Japanese)") {
+      assert(formatMessage(japanese(), "error.semantic.interfaceRequired", ["Foo"]).contains("インタフェースが要求されています"))
+    }
+  }
+}
+
+new E0023MissingArticleSpec().run()

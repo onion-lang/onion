@@ -1,0 +1,150 @@
+import {
+  java.util.ArrayList
+  onion.test.FunSuite
+  onion.tools.lsp.*
+  org.eclipse.lsp4j.SymbolKind
+}
+
+record DecodedToken(line: Int, start: Int, length: Int, tokenType: String, declaration: Boolean)
+
+class TestClassifier(val symbols: Map[String, SymbolKind], val declaration: String?) conforms SemanticClassifier {
+public:
+  def kindOf(name: String): SymbolKind? = symbols.get(name)
+  def isDeclarationAt(name: String, line: Int, _column: Int): Boolean = declaration == name && line == 0
+}
+
+class OnionSemanticTokensSpec extends FunSuite {
+  def decode(content: String, symbols: Map[String, SymbolKind] = new java.util.HashMap[String, SymbolKind](),
+             declaration: String? = null): List[DecodedToken] {
+    val raw = new OnionLspAnalysis().semanticTokens(content, new TestClassifier(symbols, declaration))
+    assertEquals(raw.size() % 5, 0)
+    val tokens = new ArrayList[DecodedToken]()
+    var line = 0
+    var start = 0
+    for var i = 0; i < raw.size(); i += 5 {
+      val delta = raw.get(i).intValue()
+      line += delta
+      if delta != 0 { start = 0 }
+      start += raw.get(i + 1).intValue()
+      val category = OnionSemanticTokens::TokenTypes.get(raw.get(i + 3).intValue())
+      tokens.add(new DecodedToken(line, start, raw.get(i + 2).intValue(), category,
+        (raw.get(i + 4).intValue() & 1) != 0))
+    }
+    return tokens
+  }
+
+  def at(tokens: List[DecodedToken], line: Int, start: Int): DecodedToken? {
+    foreach token in tokens {
+      if token.line() == line && token.start() == start { return token }
+    }
+    return null
+  }
+
+public:
+  def this {
+    test("colours an identifier by what the document declares it to be") {
+      val content = """class Greeter { def greet(): Int = count }
+"""
+      val tokens = decode(content, ["Greeter": SymbolKind::Class, "greet": SymbolKind::Method, "count": SymbolKind::Field])
+      assert(at(tokens, 0, 6)!!.tokenType() == "class")
+      assert(at(tokens, 0, 20)!!.tokenType() == "method")
+      assert(at(tokens, 0, 35)!!.tokenType() == "property")
+    }
+
+    test("emits nothing for an identifier the document does not declare") {
+      val tokens = decode("""val x = somethingUnknown
+""")
+      assert(at(tokens, 0, 8) == null)
+    }
+
+    test("marks a declaration site with the declaration modifier") {
+      val tokens = decode("""class Greeter { }
+""", ["Greeter": SymbolKind::Class], "Greeter")
+      assert(at(tokens, 0, 6)!!.declaration())
+    }
+
+    test("knows the language's own types, which no document declares") {
+      val tokens = decode("""val n: Int = 1
+""")
+      assert(at(tokens, 0, 7)!!.tokenType() == "type")
+    }
+
+    test("classifies keywords, strings and numbers") {
+      val tokens = decode("""val x = "hi"
+""")
+      assert(at(tokens, 0, 0)!!.tokenType() == "keyword")
+      assert(at(tokens, 0, 8)!!.tokenType() == "string")
+      assert(decode("""val n = 42
+""").stream().anyMatch((t: DecodedToken) -> t.tokenType() == "number" && t.length() == 2))
+    }
+
+    test("distinguishes a regex literal from any other scheme literal") {
+      assert(decode("""val p = re"\d+"
+""").stream().anyMatch((t: DecodedToken) -> t.tokenType() == "regexp"))
+      assert(decode("""val f = file"a.txt"
+""").stream().anyMatch((t: DecodedToken) -> t.tokenType() == "string"))
+    }
+
+    test("derives keywords from the parser, so a new one needs no edit here") {
+      foreach keyword in ["record", "enum", "extends", "sealed", "abstract", "throw"] {
+        val tokens = decode("""#{keyword} X
+""")
+        assert(at(tokens, 0, 0)!!.tokenType() == "keyword", keyword)
+      }
+    }
+
+    test("marks operators but not brackets or separators") {
+      val tokens = decode("""val n = a + b
+""")
+      assert(at(tokens, 0, 10)!!.tokenType() == "operator")
+      assert(decode("""f(a, b)
+""").stream().allMatch((t: DecodedToken) -> t.tokenType() != "operator"))
+    }
+
+    test("says nothing about a soft keyword, which is an identifier to the lexer") {
+      assert(at(decode("""class A conforms I { }
+"""), 0, 8) == null)
+    }
+
+    test("splits a token that spans lines, which the protocol cannot express") {
+      val tokens = decode("""/* one
+   two */
+val x = 1
+""")
+      val lines = new ArrayList[Integer]()
+      foreach token in tokens {
+        if token.tokenType() == "comment" { lines.add(token.line()) }
+      }
+      assertEquals(lines, [0, 1])
+    }
+
+    test("emits tokens in source order, since each is relative to the one before") {
+      val tokens = decode("""val a = 1
+val b = 2
+val c = 3
+""")
+      for var i = 1; i < tokens.size(); i++ {
+        val prev = tokens.get(i - 1)
+        val next = tokens.get(i)
+        assert(prev.line() < next.line() || (prev.line() == next.line() && prev.start() <= next.start()))
+      }
+    }
+
+    test("lands on the right column when the line is indented with tabs") {
+      val tokens = decode("class C {\n\tval x = 1\n}\n")
+      assert(at(tokens, 1, 1)!!.tokenType() == "keyword")
+    }
+
+    test("colours what it could read of a half-typed file rather than nothing") {
+      assert(decode("""val greeting = "unterminated
+val n = 1
+""").size() > 0)
+    }
+
+    test("returns nothing for an empty document instead of failing") {
+      assert(decode("").isEmpty())
+    }
+  }
+}
+
+new OnionSemanticTokensSpec().run()

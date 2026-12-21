@@ -1,0 +1,60 @@
+import {
+  onion.tools.format.OnionFormatter
+  onion.tools.lsp.OnionTextDocumentService
+  org.eclipse.lsp4j.*
+  regression.LspSuite
+  regression.RecordingClient
+}
+
+class LspFormattingSpec extends LspSuite {
+  def edits(content: String): List[TextEdit] {
+    val uri = "file:///tmp/format-demo.on"
+    val service = new OnionTextDocumentService(null)
+    service.connect(new RecordingClient())
+    openDocument(service, uri, content)
+    val params = new DocumentFormattingParams()
+    params.setTextDocument(new TextDocumentIdentifier(uri))
+    return service.formatting(params).get()
+  }
+
+public:
+  def this {
+    test("returns one edit replacing the document, so the buffer cannot be left half-formatted") {
+      val result = edits("""IO::println("hi" , 1)
+""")
+      assert(result.size() == 1)
+      assert(result.get(0).getNewText() == """IO::println("hi", 1)
+""")
+      assert(result.get(0).getRange().getStart().getLine() == 0)
+      assert(result.get(0).getRange().getStart().getCharacter() == 0)
+    }
+
+    test("covers the final line, so the tail of the file is not left behind") {
+      val content = """IO::println(1 , 2)
+IO::println(3 , 4)
+"""
+      val range = edits(content).get(0).getRange()
+      assert(range.getEnd().getLine() == 2)
+      assert(range.getEnd().getCharacter() == 0)
+    }
+
+    test("offers no edit when the document is already formatted") {
+      assert(edits("""IO::println("hi", 1)
+""").isEmpty())
+    }
+
+    test("offers no edit for a document it does not have open") {
+      val params = new DocumentFormattingParams()
+      params.setTextDocument(new TextDocumentIdentifier("file:///tmp/never-opened.on"))
+      assert(new OnionTextDocumentService(null).formatting(params).get().isEmpty())
+    }
+
+    test("agrees with onion fmt exactly") {
+      val content = """def f(x: Int): Int = g(x , 1)
+"""
+      assert(edits(content).get(0).getNewText() == OnionFormatter::format(content).text())
+    }
+  }
+}
+
+new LspFormattingSpec().run()

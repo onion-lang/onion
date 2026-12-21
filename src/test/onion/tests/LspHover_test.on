@@ -1,0 +1,84 @@
+import {
+  onion.tools.lsp.OnionTextDocumentService
+  org.eclipse.lsp4j.*
+  regression.LspSuite
+  regression.RecordingClient
+}
+
+class LspHoverSpec extends LspSuite {
+public:
+  def this {
+    test("returns hover for a built-in keyword") {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val service = server.getTextDocumentService() as OnionTextDocumentService
+      openDocument(service, "file:///test.on", "def main(): void { }")
+      val result = hover(service, "file:///test.on", 0, 0)
+      assert(result != null)
+      assert(result!!.getContents().getRight().getValue().contains("Keyword"))
+    }
+
+    test("returns hover for a built-in type") {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val service = server.getTextDocumentService() as OnionTextDocumentService
+      openDocument(service, "file:///test.on", "val x: Int = 1")
+      val result = hover(service, "file:///test.on", 0, 8)
+      assert(result != null)
+      assert(result!!.getContents().getRight().getValue().contains("Type"))
+    }
+
+    test("returns hover for a user-defined class") {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val service = server.getTextDocumentService() as OnionTextDocumentService
+      openDocument(service, "file:///test.on", """class Point { }
+val p = new Point()""")
+      val result = hover(service, "file:///test.on", 1, 15)
+      assert(result != null)
+      assert(result!!.getContents().getRight().getValue().contains("Class"))
+      assert(result!!.getContents().getRight().getValue().contains("Point"))
+    }
+
+    test("returns hover for a user-defined method") {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val service = server.getTextDocumentService() as OnionTextDocumentService
+      openDocument(service, "file:///test.on", """class Point {
+  def area(): Int = 42
+}
+val p = new Point()
+println(p.area())""")
+      val result = hover(service, "file:///test.on", 4, 12)
+      assert(result != null)
+      assert(result!!.getContents().getRight().getValue().contains("Method"))
+      assert(result!!.getContents().getRight().getValue().contains("area"))
+    }
+
+    test("returns null for unknown words") {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val service = server.getTextDocumentService() as OnionTextDocumentService
+      openDocument(service, "file:///test.on", "def main(): void { }")
+      val result = hover(service, "file:///test.on", 0, 25)
+      assert(result == null)
+    }
+
+    test("shows the defining line in hover for user-defined symbols") {
+      val client = new RecordingClient()
+      val server = newServer(client)
+      val service = server.getTextDocumentService() as OnionTextDocumentService
+      openDocument(service, "file:///test.on", """class Point {
+  def area(): Int = 42
+}
+val p = new Point()
+println(p.area())""")
+      val result = hover(service, "file:///test.on", 4, 12)
+      assert(result != null)
+      val value = result!!.getContents().getRight().getValue()
+      assert(value.contains("def area(): Int = 42"))
+    }
+  }
+}
+
+new LspHoverSpec().run()

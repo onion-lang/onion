@@ -1,0 +1,27 @@
+import { regression.HintSuite }
+
+class ErrorMessageJapaneseTranslationSpec extends HintSuite {
+public:
+  def this {
+    test("translates error.parsing.syntax_error's English tail into Japanese") {
+      val text = japanese().getString("error.parsing.syntax_error")
+      assert(!text.toLowerCase(java.util.Locale::ROOT).contains("encountered"))
+      assert(!text.toLowerCase(java.util.Locale::ROOT).contains("expecting"))
+      assert(text != english().getString("error.parsing.syntax_error"))
+    }
+
+    test("translates error.semantic.lValueRequired into Japanese") {
+      val text = japanese().getString("error.semantic.lValueRequired")
+      assert(!text.toLowerCase(java.util.Locale::ROOT).contains("lvalue"))
+      assert(!text.toLowerCase(java.util.Locale::ROOT).contains("required"))
+      assert(text != english().getString("error.semantic.lValueRequired"))
+    }
+
+    test("leaves no unfilled placeholder when formatting the fixed messages") {
+      val syntaxError = java.text.MessageFormat::format(japanese().getString("error.parsing.syntax_error"), "foo", "bar")
+      assert(!syntaxError.matches("(?s).*\\{\\d+\\}.*"))
+    }
+  }
+}
+
+new ErrorMessageJapaneseTranslationSpec().run()

@@ -1,33 +1,12 @@
 import {
   java.nio.file.Path
   java.util.ArrayList
-  java.util.concurrent.CompletableFuture
-  java.util.concurrent.LinkedBlockingQueue
   java.util.concurrent.TimeUnit
   onion.tools.ScriptDirectives
   onion.tools.lsp.OnionTextDocumentService
   org.eclipse.lsp4j.*
-  org.eclipse.lsp4j.services.LanguageClient
+  regression.RecordingClient
   regression.RepositorySuite
-}
-
-class RecordingClient conforms LanguageClient {
-public:
-  val published: LinkedBlockingQueue[PublishDiagnosticsParams] = new LinkedBlockingQueue[PublishDiagnosticsParams]()
-
-  def this {}
-  def telemetryEvent(event: Object): void {}
-  def publishDiagnostics(params: PublishDiagnosticsParams): void { published.add(params) }
-  def showMessage(message: MessageParams): void {}
-  def logMessage(message: MessageParams): void {}
-  def showMessageRequest(request: ShowMessageRequestParams): CompletableFuture[MessageActionItem] =
-    CompletableFuture::completedFuture(null)
-
-  def next(seconds: Long = 120L): List[Diagnostic] {
-    val params = published.poll(seconds, TimeUnit::SECONDS)
-    if params == null { throw new AssertionError("No diagnostics within " + seconds + " seconds") }
-    return params.getDiagnostics()
-  }
 }
 
 record Opened(client: RecordingClient, service: OnionTextDocumentService, uri: String)

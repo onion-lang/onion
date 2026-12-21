@@ -1,0 +1,52 @@
+import {
+  onion.compiler.Location
+  onion.test.FunSuite
+  onion.tools.lsp.OnionTextDocumentService
+  org.eclipse.lsp4j.Range
+}
+
+class LspDiagnosticRangeSpec extends FunSuite {
+  val service: OnionTextDocumentService = new OnionTextDocumentService(null)
+
+  def range(content: String, loc: Location?): Range = service.locationToRange(loc, content)
+
+public:
+  def this {
+    test("uses the span rather than scanning for identifier boundaries") {
+      val content = """val x = undefinedName
+"""
+      val r = range(content, new Location(1, 9).withSpan(1, 21))
+      assert(r.getStart().getCharacter() == 8)
+      assert(r.getEnd().getCharacter() == 21)
+    }
+
+    test("covers a construct the identifier scan could not have found") {
+      val content = "val s = \"hello world\"" + "\n"
+      val r = range(content, new Location(1, 9).withSpan(1, 21))
+      assert(r.getEnd().getCharacter() - r.getStart().getCharacter() == 13)
+    }
+
+    test("respects tab-expanded columns") {
+      val content = "\tval x = abc\n"
+      val r = range(content, new Location(1, 17).withSpan(1, 19))
+      assert(r.getStart().getCharacter() == 9, r.toString())
+      assert(r.getEnd().getCharacter() == 12, r.toString())
+    }
+
+    test("still falls back to widening to the surrounding identifier") {
+      val content = """val x = undefinedName
+"""
+      val r = range(content, new Location(1, 9))
+      assert(r.getStart().getCharacter() == 8)
+      assert(r.getEnd().getCharacter() == 21)
+    }
+
+    test("survives a null location") {
+      val r = range("""whatever
+""", null)
+      assert(r.getStart().getLine() == 0)
+    }
+  }
+}
+
+new LspDiagnosticRangeSpec().run()

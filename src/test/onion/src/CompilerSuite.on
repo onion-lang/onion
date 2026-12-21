@@ -18,6 +18,11 @@ class CompilerSuite extends FunSuite {
 public:
   def this {}
 
+  def compileFiles(files: List[InputSource]): CompilationResult {
+    val config = new CompilerConfig(["."], null, "UTF-8", "", 10)
+    return new OnionCompiler(config).compileDetailed(files)
+  }
+
   def errors(source: String, file: String, limit: Int): List[CompileError] {
     return compileDetailed(source, file, limit).allErrors()
   }
@@ -123,6 +128,11 @@ public:
 
   def english(): ResourceBundle = en
   def japanese(): ResourceBundle = ja
+
+  def formatMessage(bundle: ResourceBundle, key: String, args: List[Object]): String {
+    val formatter = new java.text.MessageFormat(bundle.getString(key), Locale::ROOT)
+    return formatter.format(args.toArray())
+  }
 
   def checkTranslation(key: String, example: String): void {
     test("resolves in the English bundle") {

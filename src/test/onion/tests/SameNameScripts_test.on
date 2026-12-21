@@ -1,0 +1,74 @@
+import {
+  java.text.MessageFormat
+  java.util.ResourceBundle
+  java.util.TreeSet
+  onion.compiler.InputSource
+  onion.compiler.StringInputSource
+  onion.compiler.pipeline.CompilationResult
+  regression.HintSuite
+}
+
+class SameNameScriptsSpec extends HintSuite {
+  def input(path: String, text: String): InputSource = new StringInputSource(text, path)
+
+  def scripts(): CompilationResult =
+    compileFiles([input("d1/x.on", "println(\"one\")"), input("d2/x.on", "println(\"two\")")])
+
+  def unrelated(files: List[InputSource]): void {
+    val result = compileFiles(files)
+    assert(!result.hasErrors(), result.allErrors().toString())
+    assert(result.diagnostics().warnings().isEmpty(), result.diagnostics().warnings().toString())
+    val names = new TreeSet[String]()
+    foreach artifact in result.classes() { names.add(artifact.className()) }
+    assertEquals(names, new TreeSet[String](["A", "yMain"]))
+  }
+
+  def duplicate(files: List[InputSource]): void {
+    val problems = compileFiles(files).allErrors()
+    assertEquals(presentCodes(problems), ["E0008"])
+    val message = joinedMessages(problems, "\n")
+    assert(message.contains("e2/y.on") && message.contains("j1/y.on"), message)
+  }
+
+public:
+  def this {
+    val classOnly = input("e1/y.on", "class A {\npublic:\n  def this {}\n}\n")
+    val script = input("e2/y.on", "println(\"two\")")
+    val conflict = input("j1/y.on", "class yMain { public: def this {} }")
+
+    test("compiles without diagnostics when the class is first") { unrelated([classOnly, script]) }
+    test("compiles without diagnostics when the script is first") { unrelated([script, classOnly]) }
+
+    test("names both paths in the same diagnostic") {
+      val problems = scripts().allErrors()
+      assert(anyDiagnostic(problems, (error: onion.compiler.CompileError) ->
+        error.message().contains("d1/x.on") && error.message().contains("d2/x.on")))
+    }
+
+    test("reports E0008 for scripts with the same name") {
+      assertEquals(presentCodes(scripts().allErrors()), ["E0008"])
+    }
+
+    test("the duplicate note uses the active locale and has a Japanese translation") {
+      val key = "error.semantic.duplicatedClass.sameNameScripts"
+      val ja = japanese().getString(key)
+      assertNotEquals(ja, english().getString(key))
+      foreach ch in ja.toCharArray() { assert(ch >= ' ', ja) }
+      assert(ja.contains("{0}") && ja.contains("{1}"), ja)
+      val expected = MessageFormat::format(ResourceBundle::getBundle("errorMessage").getString(key),
+        "d2/x.on", "d1/x.on")
+      val message = joinedMessages(scripts().allErrors(), "\n")
+      assert(message.contains(expected), message)
+    }
+
+    test("reports both paths for an explicit class with the container name") { duplicate([conflict, script]) }
+    test("reports both paths when the script is first") { duplicate([script, conflict]) }
+
+    test("still compiles scripts with different names") {
+      val files: List[InputSource] = [input("a.on", "println(\"one\")"), input("b.on", "println(\"two\")")]
+      assert(presentCodes(compileFiles(files).allErrors()).isEmpty())
+    }
+  }
+}
+
+new SameNameScriptsSpec().run()

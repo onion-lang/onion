@@ -1,0 +1,24 @@
+import { regression.HintSuite }
+
+class ErrorCountMessageSpec extends HintSuite {
+  def englishCount(n: Int): String = formatMessage(english(), "error.count", [n])
+
+public:
+  def this {
+    test("uses singular wording for a single error in English") {
+      assert(!englishCount(1).contains("1 errors"))
+    }
+
+    test("uses plural wording for multiple errors in English") {
+      assert(englishCount(3).contains("3 errors"))
+    }
+
+    test("reports the count in Japanese too") {
+      val text = formatMessage(japanese(), "error.count", [3])
+      assert(text.contains("3"))
+      assert(text != englishCount(3))
+    }
+  }
+}
+
+new ErrorCountMessageSpec().run()

@@ -48,6 +48,19 @@ final class OnionConstructionTyping conforms Constructions {
     val absent: TypedAST.Term? = null
     return absent as TypedAST.Term
   }
+  static def noTerms(): TypedAST.Term[] {
+    val absent: TypedAST.Term[]? = null
+    return absent as TypedAST.Term[]
+  }
+  static def noRefs(): TypedAST.ConstructorRef[] {
+    val absent: TypedAST.ConstructorRef[]? = null
+    return absent as TypedAST.ConstructorRef[]
+  }
+  static def ints(list: java.util.List[java.lang.Integer]): Int[] {
+    val result = new Int[list.size()]
+    for var i: Int = 0; i < result.length; i++ { result[i] = list[i] }
+    return result
+  }
   static def one(t: TypedAST.Term): TypedAST.Term[] {
     val a = new TypedAST.Term[1]
     a[0] = t
@@ -176,6 +189,482 @@ final class OnionConstructionTyping conforms Constructions {
     }
     if changed { return updated }
     return null
+  }
+
+  static def contains(indices: Int[], i: Int): Boolean {
+    foreach k in indices { if k == i { return true } }
+    return false
+  }
+
+  /** The lambda an argument is: itself, or the last element of a `{ x -> ... }` block; null otherwise. */
+  static def closureOf(arg: AST.Expression): AST.ClosureExpression? {
+    if arg is AST.ClosureExpression { return arg as AST.ClosureExpression }
+    if arg is AST.BlockExpression {
+      val elements = CollectionConverters::asJava((arg as AST.BlockExpression).elements())
+      if !elements.isEmpty() {
+        val last: Object = elements[elements.size() - 1]
+        if last is AST.ClosureExpression { return last as AST.ClosureExpression }
+      }
+    }
+    return null
+  }
+
+  static def arityOf(arg: AST.Expression): Int {
+    val c: AST.ClosureExpression? = closureOf(arg)
+    if c == null { return -1 }
+    return CollectionConverters::asJava((c as AST.ClosureExpression).args()).size()
+  }
+
+  /** A lambda with an untyped parameter, which needs a target type. */
+  static def needsTarget(arg: AST.Expression): Boolean {
+    val c: AST.ClosureExpression? = closureOf(arg)
+    if c == null { return false }
+    foreach a in CollectionConverters::asJava((c as AST.ClosureExpression).args()) {
+      val typeRef: Object? = a.typeRef()
+      if typeRef == null { return true }
+    }
+    return false
+  }
+
+  static def isPublicObjectMethod(m: TypedAST.Method): Boolean {
+    val name = m.name()
+    if name == "equals" { return m.arguments().length == 1 && asType(m.arguments()[0]).name() == "java.lang.Object" }
+    if name == "hashCode" || name == "toString" { return m.arguments().length == 0 }
+    return false
+  }
+
+  static def rawOf(t: TypedAST.ClassType): TypedAST.ClassType =
+    if t is TypedAST.AppliedClassType { (t as TypedAST.AppliedClassType).raw() } else { t }
+
+  /** `ctor` as `new` names it: seen at `typeRef`'s type arguments when it is applied. */
+  def named(typeRef: TypedAST.ClassType, ctor: TypedAST.ConstructorRef): TypedAST.ConstructorRef =
+    if typeRef is TypedAST.AppliedClassType { host.appliedConstructor(ctor, typeRef, false) } else { ctor }
+
+  static def refs(list: java.util.List[TypedAST.ConstructorRef]): TypedAST.ConstructorRef[] {
+    val result = new TypedAST.ConstructorRef[list.size()]
+    for var i: Int = 0; i < result.length; i++ { result[i] = list[i] }
+    return result
+  }
+
+  static def typesOf(terms: java.util.List[TypedAST.Term]): TypedAST.Type[] {
+    val result = new TypedAST.Type[terms.size()]
+    for var i: Int = 0; i < result.length; i++ { result[i] = terms[i].`type`() }
+    return result
+  }
+
+  def reportAmbiguous(node: AST.Node, c1: TypedAST.ConstructorRef, c2: TypedAST.ConstructorRef): void {
+    host.report(host.AMBIGUOUS_CONSTRUCTOR(), node, items2(items2(c1.affiliation(), c1.getArgs()), items2(c2.affiliation(), c2.getArgs())))
+  }
+
+  /** Whether the formals of `c` are each assignable to those of every other in `pool`. */
+  def mostSpecificIn(typeRef: TypedAST.ClassType, c: TypedAST.ConstructorRef, pool: java.util.List[TypedAST.ConstructorRef]): Boolean {
+    val cf = host.substitutedFormals(typeRef, c)
+    foreach d in pool {
+      if !(d === c) {
+        val df = host.substitutedFormals(typeRef, d)
+        for var i: Int = 0; i < cf.length; i++ {
+          if !host.isAssignable(df[i], cf[i]) { return false }
+        }
+      }
+    }
+    return true
+  }
+
+  /** Whether a positional call with `positional` arguments and these names can call `c`. */
+  def acceptsNames(c: TypedAST.ConstructorRef, positionalCount: Int, names: java.util.Set[String]): Boolean {
+    val params: TypedAST.MethodArgument[]? = host.argumentsWithDefaults(c)
+    if params == null { return names.isEmpty() }
+    val ps = params as TypedAST.MethodArgument[]
+    val paramNames = new java.util.HashSet[String]()
+    foreach a in ps { paramNames.add(a.name()) }
+    if !paramNames.containsAll(names) { return false }
+    val total = positionalCount + names.size()
+    return total <= ps.length && total >= host.minArguments(c)
+  }
+
+  static def nameArray(params: TypedAST.MethodArgument[]): String[] {
+    val names = new String[params.length]
+    for var i: Int = 0; i < names.length; i++ { names[i] = params[i].name() }
+    return names
+  }
+
+  static def indexOfName(params: TypedAST.MethodArgument[], name: String): Int {
+    for var i: Int = 0; i < params.length; i++ {
+      if params[i].name() == name { return i }
+    }
+    return -1
+  }
+
+  /** The named-argument path's arguments bound to `ctor`'s slots, defaults filled; null when it failed (reported). */
+  def processNamedArgs(node: AST.Node, args: AST.Expression[], typeRef: TypedAST.ClassType, ctor: TypedAST.ConstructorRef,
+                       context: LocalContext, sources: AST.Node[]): TypedAST.Term[]? {
+    val params = host.argumentsWithDefaults(ctor)
+    val paramNames = nameArray(params)
+    val formals = new TypedAST.Type[params.length]
+    for var i: Int = 0; i < params.length; i++ { formals[i] = host.substitutedType(typeRef, params[i].argType()) }
+    val result = new TypedAST.Term[params.length]
+    val filled = new Boolean[params.length]
+    // The supplied arguments in written order, so E0021 names the call's own types.
+    val written = new java.util.ArrayList[TypedAST.Term]()
+    var positionalIndex = 0
+    var sawNamed = false
+    var hasError = false
+    foreach arg in args {
+      if arg is AST.NamedArgument {
+        val namedArg = arg as AST.NamedArgument
+        sawNamed = true
+        val paramIndex = indexOfName(params, namedArg.name())
+        if paramIndex < 0 {
+          host.report(host.UNKNOWN_PARAMETER_NAME(), namedArg, items2(namedArg.name(), paramNames))
+          hasError = true
+        } else if filled[paramIndex] {
+          host.report(host.DUPLICATE_ARGUMENT(), namedArg, items1(namedArg.name()))
+          hasError = true
+        } else {
+          val term: TypedAST.Term? = host.typed(namedArg.value(), context, formals[paramIndex])
+          if term == null {
+            hasError = true
+          } else {
+            written.add(term as TypedAST.Term)
+            result[paramIndex] = term as TypedAST.Term
+            filled[paramIndex] = true
+            sources[paramIndex] = namedArg.value()
+          }
+        }
+      } else if sawNamed {
+        host.report(host.POSITIONAL_AFTER_NAMED(), arg, new Object[0])
+        hasError = true
+      } else if positionalIndex >= params.length {
+        // Too many arguments: typed anyway for its errors.
+        host.typed(arg, context, null)
+        positionalIndex = positionalIndex + 1
+      } else {
+        val term: TypedAST.Term? = host.typed(arg, context, formals[positionalIndex])
+        if term == null {
+          hasError = true
+        } else {
+          written.add(term as TypedAST.Term)
+          result[positionalIndex] = term as TypedAST.Term
+          filled[positionalIndex] = true
+          sources[positionalIndex] = arg
+        }
+        positionalIndex = positionalIndex + 1
+      }
+    }
+    if hasError { return null }
+    val slotTypes = new TypedAST.Type[params.length]
+    for var i: Int = 0; i < params.length; i++ {
+      val t: TypedAST.Term? = result[i]
+      if t != null { slotTypes[i] = (t as TypedAST.Term).`type`() }
+    }
+    val affiliation = ctor.affiliation()
+    for var i: Int = 0; i < params.length; i++ {
+      val d: TypedAST.Term? = host.defaultOf(params[i])
+      if !filled[i] && d == null {
+        host.report(host.CONSTRUCTOR_NOT_FOUND(), node, items4(affiliation, typesOf(written), affiliation.constructors(), slotTypes))
+        return null
+      }
+    }
+    // A supplied argument must fit its formal; a class type variable slot takes the assignment rule.
+    for var i: Int = 0; i < params.length; i++ {
+      if filled[i] {
+        if !(formalAccepts(formals[i], result[i]) && host.typeVariableSlotFits(formals[i], result[i]) &&
+             !primitiveIntoTypeVariable(typeRef, formals[i], result[i])) {
+          host.report(host.CONSTRUCTOR_NOT_FOUND(), node, items4(affiliation, typesOf(written), affiliation.constructors(), slotTypes))
+          return null
+        }
+      }
+    }
+    val declared = new TypedAST.Type[params.length]
+    for var i: Int = 0; i < params.length; i++ { declared[i] = params[i].argType() }
+    if nullIntoPrimitiveTypeArgument(sources, result, declared, formals) { return null }
+    warnNullArguments(ctor, sources, result, formals)
+    for var i: Int = 0; i < params.length; i++ {
+      if !filled[i] {
+        val d: TypedAST.Term? = host.defaultOf(params[i])
+        if d == null { throw new IllegalStateException("constructor argument " + params[i].name() + " has no default despite the required-argument check") }
+        result[i] = d as TypedAST.Term
+        filled[i] = true
+      }
+    }
+    return host.adaptArguments(result, formals)
+  }
+
+  static def isBareGeneric(t: TypedAST.Type?): Boolean =
+    t is TypedAST.ClassType && !(t is TypedAST.AppliedClassType) && (t as TypedAST.ClassType).typeParameters().length > 0
+
+  /** `val b: Box[String] = new Box("x")`: the expected type's arguments for a bare generic class. */
+  def diamondType(node: AST.NewObject, expected: TypedAST.Type?): TypedAST.ClassType? {
+    if !(expected is TypedAST.AppliedClassType) { return null }
+    val exp = expected as TypedAST.AppliedClassType
+    val mapped: TypedAST.Type? = host.mapFromQuietly(node.typeRef())
+    if !isBareGeneric(mapped) { return null }
+    val raw = mapped as TypedAST.ClassType
+    if host.sameClass(raw, exp.raw()) && exp.typeArguments().length == raw.typeParameters().length {
+      return host.applied(raw, exp.typeArguments())
+    }
+    return diamondTypeFromSupertype(raw, exp)
+  }
+
+  /** `new Nothing()` for an `Opt[String]`: arguments recovered through a supertype that passes them on unchanged. */
+  def diamondTypeFromSupertype(raw: TypedAST.ClassType, exp: TypedAST.AppliedClassType): TypedAST.ClassType? {
+    val parents = new java.util.ArrayList[TypedAST.ClassType]()
+    val superClass: TypedAST.ClassType? = raw.superClass()
+    if superClass != null { parents.add(superClass as TypedAST.ClassType) }
+    foreach i in host.interfacesOf(raw) { parents.add(i) }
+    var parent: TypedAST.AppliedClassType? = null
+    foreach p in parents {
+      if parent == null && p is TypedAST.AppliedClassType {
+        val ap = p as TypedAST.AppliedClassType
+        if host.sameClass(rawOf(ap), exp.raw()) && ap.typeArguments().length == exp.typeArguments().length { parent = ap }
+      }
+    }
+    if parent == null { return null }
+    val bindings = new java.util.HashMap[String, TypedAST.Type]()
+    val parentArgs = (parent as TypedAST.AppliedClassType).typeArguments()
+    for var i: Int = 0; i < parentArgs.length; i++ {
+      val a = parentArgs[i]
+      if !(a is TypedAST.TypeVariableType) { return null }
+      val name = (a as TypedAST.TypeVariableType).name()
+      var own = false
+      foreach tp in raw.typeParameters() { if tp.name() == name { own = true } }
+      if !own || bindings.containsKey(name) { return null }
+      bindings.put(name, exp.typeArguments()[i])
+    }
+    val tps = raw.typeParameters()
+    val args = new TypedAST.Type[tps.length]
+    for var i: Int = 0; i < tps.length; i++ {
+      if !bindings.containsKey(tps[i].name()) { return null }
+      args[i] = bindings.get(tps[i].name())
+    }
+    return host.applied(raw, args)
+  }
+
+  /** `new Box("hi")` with nothing expected: the class's type arguments inferred from the arguments (#305). */
+  def diamondTypeFromArguments(node: AST.NewObject, context: LocalContext): TypedAST.ClassType? {
+    val nodeArgs = expressions(node.args())
+    foreach c in nodeArgs {
+      if c is AST.ClosureExpression { return null }
+      if c is AST.NamedArgument && (c as AST.NamedArgument).value() is AST.ClosureExpression { return null }
+    }
+    val mapped: TypedAST.Type? = host.mapFromQuietly(node.typeRef())
+    if !isBareGeneric(mapped) { return null }
+    val raw = mapped as TypedAST.ClassType
+    val typeParams = raw.typeParameters()
+    val shapedCtors = new java.util.ArrayList[TypedAST.ConstructorRef]()
+    val shapedArgs = new java.util.ArrayList[AST.Expression[]]()
+    if !host.hasNamedArguments(node) {
+      foreach c in raw.constructors() {
+        if host.isConstructorDefinition(c) {
+          val withDefaults: TypedAST.MethodArgument[]? = host.argumentsWithDefaults(c)
+          val n = nodeArgs.length
+          if c.getArgs().length == n || (c.isVararg() && n >= c.getArgs().length - 1) ||
+             (withDefaults != null && n < (withDefaults as TypedAST.MethodArgument[]).length && n >= host.minArguments(c)) {
+            shapedCtors.add(c)
+            shapedArgs.add(nodeArgs)
+          }
+        }
+      }
+    } else {
+      var positionalCount = 0
+      val names = new java.util.LinkedHashSet[String]()
+      foreach a in nodeArgs {
+        if a is AST.NamedArgument { names.add((a as AST.NamedArgument).name()) } else { positionalCount = positionalCount + 1 }
+      }
+      foreach c in raw.constructors() {
+        val withDefaults: TypedAST.MethodArgument[]? = host.argumentsWithDefaults(c)
+        if acceptsNames(c, positionalCount, names) && withDefaults != null {
+          val params = withDefaults as TypedAST.MethodArgument[]
+          val slots = new AST.Expression[params.length]
+          var next = 0
+          var ok = true
+          foreach a in nodeArgs {
+            if a is AST.NamedArgument {
+              val i = indexOfName(params, (a as AST.NamedArgument).name())
+              if i < 0 { ok = false } else {
+                val taken: AST.Expression? = slots[i]
+                if taken != null { ok = false } else { slots[i] = (a as AST.NamedArgument).value() }
+              }
+            } else {
+              while next < slots.length && (slots[next] as AST.Expression?) != null { next = next + 1 }
+              if next >= slots.length { ok = false } else {
+                slots[next] = a
+                next = next + 1
+              }
+            }
+          }
+          // A parameter left out is fine when it has a default.
+          var omittable = true
+          for var i: Int = 0; i < params.length; i++ {
+            val slot: AST.Expression? = slots[i]
+            val d: TypedAST.Term? = host.defaultOf(params[i])
+            if !(slot != null || d != null || i >= host.defaultsOmittableFrom(c)) { omittable = false }
+          }
+          if ok && omittable {
+            shapedCtors.add(c)
+            shapedArgs.add(slots)
+          }
+        }
+      }
+    }
+    if shapedCtors.isEmpty() { return null }
+    // Probe-type the arguments with errors muted: the real resolution reports them once.
+    val solutions = new java.util.ArrayList[java.util.List[TypedAST.Type]]()
+    for var k: Int = 0; k < shapedCtors.size(); k++ {
+      val candidate = shapedCtors[k]
+      val ordered = shapedArgs[k]
+      val present = new java.util.ArrayList[AST.Expression]()
+      foreach e in ordered {
+        val ee: AST.Expression? = e
+        if ee != null { present.add(e) }
+      }
+      val presentArray = new AST.Expression[present.size()]
+      for var i: Int = 0; i < presentArray.length; i++ { presentArray[i] = present[i] }
+      val typedPresent: TypedAST.Term[]? = host.typedTermsQuietly(presentArray, context)
+      var usable = typedPresent != null
+      if usable {
+        foreach t in typedPresent as TypedAST.Term[] {
+          val tt: TypedAST.Term? = t
+          if tt == null { usable = false }
+        }
+      }
+      if usable {
+        val tp = typedPresent as TypedAST.Term[]
+        val args = new TypedAST.Term[ordered.length]
+        var j = 0
+        for var i: Int = 0; i < ordered.length; i++ {
+          val e: AST.Expression? = ordered[i]
+          if e != null {
+            args[i] = tp[j]
+            j = j + 1
+          }
+        }
+        // A varargs constructor's array parameter stands for as many elements as there are arguments (#2868).
+        val fs = candidate.getArgs()
+        var formals: TypedAST.Type[]
+        val lastArg: TypedAST.Term? = if args.length > 0 { args[args.length - 1] } else { null }
+        if candidate.isVararg() && fs.length > 0 && fs[fs.length - 1] is TypedAST.ArrayType &&
+           !(args.length == fs.length && lastArg != null && (lastArg as TypedAST.Term).`type`() is TypedAST.ArrayType) {
+          val component = (fs[fs.length - 1] as TypedAST.ArrayType).component()
+          val extra = args.length - (fs.length - 1)
+          val count = if extra > 0 { fs.length - 1 + extra } else { fs.length - 1 }
+          formals = new TypedAST.Type[count]
+          for var i: Int = 0; i < count; i++ { formals[i] = if i < fs.length - 1 { fs[i] } else { component } }
+        } else {
+          val count = if args.length < fs.length { args.length } else { fs.length }
+          formals = new TypedAST.Type[count]
+          for var i: Int = 0; i < count; i++ { formals[i] = fs[i] }
+        }
+        val inferred: TypedAST.Type[]? = host.inferClassTypeArguments(node, raw, candidate, formals, args)
+        if inferred != null {
+          val solution = java.util.Arrays::asList(inferred as TypedAST.Type[])
+          if !solutions.contains(solution) { solutions.add(solution) }
+        }
+      }
+    }
+    if solutions.size() != 1 { return null }
+    val only = solutions[0]
+    val typeArgs = new TypedAST.Type[only.size()]
+    for var i: Int = 0; i < typeArgs.length; i++ { typeArgs[i] = only[i] }
+    val result = host.applied(raw, typeArgs)
+    // Inference read a bound naming another parameter with that parameter erased; check it now (#2539).
+    var bounded = false
+    foreach tp in typeParams { if host.hasUpperBound(tp) { bounded = true } }
+    if bounded { host.checkInferredTypeArgumentBounds(node, result) }
+    return result
+  }
+
+  /** A slot typed by a class type variable takes the assignment rule (#2676, #2677). */
+  def typeVariableSlotsFit(typeRef: TypedAST.ClassType, c: TypedAST.ConstructorRef, params: TypedAST.Term[]): Boolean {
+    if !(typeRef is TypedAST.AppliedClassType) { return true }
+    val formals = host.substitutedFormals(typeRef, c)
+    if formals.length != params.length { return true }
+    for var i: Int = 0; i < formals.length; i++ {
+      if !host.typeVariableSlotFits(formals[i], params[i]) || primitiveIntoTypeVariable(typeRef, formals[i], params[i]) { return false }
+    }
+    return true
+  }
+
+  /** The constructors the argument's own view does not contradict (#2649). */
+  def ownViewAccepts(ctors: TypedAST.ConstructorRef[], params: TypedAST.Term[]): TypedAST.ConstructorRef[] {
+    val kept = new java.util.ArrayList[TypedAST.ConstructorRef]()
+    foreach c in ctors {
+      val formals = c.getArgs()
+      var ok = true
+      if formals.length == params.length {
+        for var i: Int = 0; ok && i < formals.length; i++ {
+          val p: TypedAST.Term? = params[i]
+          ok = p == null || !host.ownViewRejects(formals[i], (p as TypedAST.Term).`type`())
+        }
+      }
+      if ok { kept.add(c) }
+    }
+    return refs(kept)
+  }
+
+  static def nonNullCore(t: TypedAST.Type): TypedAST.Type = withoutNullable(t)
+
+  /** For an applied type, the one matched constructor must accept the arguments after substitution. */
+  def substitutionValidFor(typeRef: TypedAST.ClassType, ctors: TypedAST.ConstructorRef[], params: TypedAST.Term[]): Boolean {
+    if !(typeRef is TypedAST.AppliedClassType) || ctors.length != 1 { return true }
+    val formals = host.substitutedFormals(typeRef, ctors[0])
+    if formals.length != params.length { return true }
+    for var i: Int = 0; i < formals.length; i++ {
+      val f = formals[i]
+      val actual = params[i].`type`()
+      var ok = false
+      if f is TypedAST.TypeVariableType && actual is TypedAST.TypeVariableType {
+        // A type-variable slot is abstract (#2332).
+        ok = host.isSuperTypeByIdentity(f, actual)
+      } else if f is TypedAST.NullableType && (f as TypedAST.NullableType).innerType() is TypedAST.TypeVariableType &&
+                nonNullCore(actual) is TypedAST.TypeVariableType {
+        ok = host.isSuperTypeByIdentity((f as TypedAST.NullableType).innerType(), nonNullCore(actual))
+      } else {
+        ok = host.isConstructorArgAssignable(f, actual)
+      }
+      if !ok { return false }
+    }
+    return typeVariableSlotsFit(typeRef, ctors[0], params)
+  }
+
+  /** A parameter after class substitution, `?` removed. */
+  def lambdaSlot(typeRef: TypedAST.ClassType, formal: TypedAST.Type): TypedAST.Type = withoutNullable(host.substitutedType(typeRef, formal))
+
+  def lambdasFit(typeRef: TypedAST.ClassType, c: TypedAST.ConstructorRef, args: AST.Expression[], closures: Int[]): Boolean {
+    val formals = c.getArgs()
+    if formals.length < args.length { return false }
+    foreach i in closures {
+      if !closureCanTarget(lambdaSlot(typeRef, formals[i]), arityOf(args[i])) { return false }
+    }
+    return true
+  }
+
+  def functionValueFits(typeRef: TypedAST.ClassType, formal: TypedAST.Type, arity: Int): Boolean {
+    val slot = lambdaSlot(typeRef, formal)
+    if slot is TypedAST.TypeVariableType { return true }
+    if slot is TypedAST.ClassType && asType(rawOf(slot as TypedAST.ClassType)).name() == "java.lang.Object" { return true }
+    return closureCanTarget(slot, arity)
+  }
+
+  /** Another constructor competes for a lambda when a function value fits its parameter there (#2919). */
+  def competes(typeRef: TypedAST.ClassType, c: TypedAST.ConstructorRef, args: AST.Expression[], closures: Int[]): Boolean {
+    val formals = c.getArgs()
+    val accepts = if host.isConstructorDefinition(c) {
+      val withDefaults: TypedAST.MethodArgument[]? = host.argumentsWithDefaults(c)
+      withDefaults != null && formals.length >= args.length && args.length >= host.minArguments(c)
+    } else {
+      formals.length == args.length
+    }
+    if !accepts { return false }
+    foreach i in closures {
+      if functionValueFits(typeRef, formals[i], arityOf(args[i])) { return true }
+    }
+    return false
+  }
+
+  static def fromResult(result: Object?): TypedAST.Term {
+    if result is TypedAST.Term { return result as TypedAST.Term }
+    return none()
   }
 
 public:
@@ -500,4 +989,410 @@ public:
   def isMalleableArgument(expr: AST.Expression): Boolean =
     expr is AST.StaticMethodCall || expr is AST.UnqualifiedMethodCall || expr is AST.NewObject ||
       expr is AST.ListLiteral || expr is AST.MapLiteral
+
+  def resolveConstructorForMalleableArgs(node: AST.NewObject, typeRef: TypedAST.ClassType, context: LocalContext, indices: Int[]): Object? {
+    val args = expressions(node.args())
+    val prelim = new TypedAST.Term[args.length]
+    for var i: Int = 0; i < args.length; i++ {
+      if !contains(indices, i) {
+        val t: TypedAST.Term? = host.typedQuietly(args[i], context, null)
+        if t == null { return null }
+        prelim[i] = t as TypedAST.Term
+      }
+    }
+    val candidates = new java.util.ArrayList[TypedAST.ConstructorRef]()
+    foreach c in typeRef.constructors() {
+      val formals = host.substitutedFormals(typeRef, c)
+      var fits = formals.length == args.length
+      for var i: Int = 0; fits && i < args.length; i++ {
+        fits = contains(indices, i) || host.isConstructorArgAssignable(formals[i], prelim[i].`type`())
+      }
+      if fits { candidates.add(c) }
+    }
+    if candidates.size() != 1 { return null }
+    val ctor = candidates[0]
+    if !constructorAccessible(node, ctor) { return host.reported() }
+    val formals = host.substitutedFormals(typeRef, ctor)
+    val finalParams = new TypedAST.Term[args.length]
+    for var i: Int = 0; i < args.length; i++ {
+      if contains(indices, i) {
+        val t: TypedAST.Term? = host.typedQuietly(args[i], context, formals[i])
+        if t == null { return null }
+        finalParams[i] = t as TypedAST.Term
+      } else {
+        finalParams[i] = host.adaptArgument(prelim[i], formals[i])
+      }
+    }
+    return new TypedAST.NewObject(named(typeRef, ctor), finalParams)
+  }
+
+  def closureCanTarget(formal: TypedAST.Type, arity: Int): Boolean {
+    // A nullable function type `F?` takes a lambda as `F` does (#3514).
+    if formal is TypedAST.NullableType { return closureCanTarget((formal as TypedAST.NullableType).innerType(), arity) }
+    if !(formal is TypedAST.ClassType) { return false }
+    val target = formal as TypedAST.ClassType
+    val name: String? = asType(rawOf(target)).name()
+    val raw = rawOf(host.functionalView(target))
+    if name != null && (name as String).matches("onion\\.Function\\d+") { return true }
+    val abstractNames = new java.util.HashSet[String]()
+    var arityFits = false
+    foreach m in host.methodsOf(raw) {
+      if host.isAbstract(m.modifier()) && !isPublicObjectMethod(m) {
+        abstractNames.add(m.name())
+        if m.arguments().length == arity { arityFits = true }
+      }
+    }
+    return abstractNames.size() == 1 && arityFits
+  }
+
+  def resolveConstructorForClosures(node: AST.NewObject, typeRef: TypedAST.ClassType, context: LocalContext, indices: Int[]): Object? {
+    val args = expressions(node.args())
+    val prelim = new TypedAST.Term[args.length]
+    for var i: Int = 0; i < args.length; i++ {
+      if !contains(indices, i) {
+        val t: TypedAST.Term? = host.typed(args[i], context, null)
+        if t == null { return null }
+        prelim[i] = t as TypedAST.Term
+      }
+    }
+    val candidates0 = new java.util.ArrayList[TypedAST.ConstructorRef]()
+    foreach c in typeRef.constructors() {
+      val formals = host.substitutedFormals(typeRef, c)
+      var fits = formals.length == args.length
+      for var i: Int = 0; fits && i < args.length; i++ {
+        if contains(indices, i) {
+          fits = closureCanTarget(formals[i], arityOf(args[i]))
+        } else {
+          fits = host.isConstructorArgAssignable(formals[i], prelim[i].`type`())
+        }
+      }
+      if fits { candidates0.add(c) }
+    }
+    // Several survivors: keep those every lambda really types against, then the most specific.
+    var candidates: java.util.List[TypedAST.ConstructorRef] = candidates0
+    if candidates0.size() > 1 {
+      val fitting = new java.util.ArrayList[TypedAST.ConstructorRef]()
+      foreach c in candidates0 {
+        val cf = host.substitutedFormals(typeRef, c)
+        var all = true
+        foreach i in indices {
+          if all {
+            val t: TypedAST.Term? = host.typedQuietly(args[i], context, cf[i])
+            all = t != null && host.isConstructorArgAssignable(cf[i], (t as TypedAST.Term).`type`())
+          }
+        }
+        if all { fitting.add(c) }
+      }
+      val pool: java.util.List[TypedAST.ConstructorRef] = if fitting.isEmpty() { candidates0 } else { fitting }
+      val mostSpecific = new java.util.ArrayList[TypedAST.ConstructorRef]()
+      foreach c in pool { if mostSpecificIn(typeRef, c, pool) { mostSpecific.add(c) } }
+      if mostSpecific.size() == 1 {
+        candidates = mostSpecific
+      } else {
+        // Still a tie: a formal that takes the lambda as it is beats one needing SAM conversion (#3092).
+        val directOnes = new java.util.ArrayList[TypedAST.ConstructorRef]()
+        foreach c in pool {
+          val cf = host.substitutedFormals(typeRef, c)
+          var all = true
+          foreach i in indices {
+            val arity = arityOf(args[i])
+            if all && arity >= 0 {
+              val f = cf[i]
+              if f is TypedAST.TypeVariableType {
+                all = true
+              } else if f is TypedAST.ClassType {
+                all = asType(f).name() == "java.lang.Object" || asType(f).name() == "onion.Function" + arity
+              } else {
+                all = false
+              }
+            }
+          }
+          if all { directOnes.add(c) }
+        }
+        candidates = if !directOnes.isEmpty() && directOnes.size() < pool.size() { directOnes } else { pool }
+      }
+    }
+    // Several left and none most specific: ambiguous when a lambda needs a target (#2950).
+    if candidates.size() > 1 {
+      var anyNeeds = false
+      foreach i in indices { if needsTarget(args[i]) { anyNeeds = true } }
+      if anyNeeds {
+        reportAmbiguous(node, candidates[0], candidates[1])
+        return host.reported()
+      }
+    }
+    if candidates.size() != 1 { return null }
+    val ctor = candidates[0]
+    if !constructorAccessible(node, ctor) { return host.reported() }
+    val formals = host.substitutedFormals(typeRef, ctor)
+    val finalParams = new TypedAST.Term[args.length]
+    for var i: Int = 0; i < args.length; i++ {
+      if contains(indices, i) {
+        val t: TypedAST.Term? = host.typed(args[i], context, formals[i])
+        if t == null { return null }
+        // A slot that mentions a class type variable takes the assignment rule (#3018).
+        if !host.lambdaSlotFits(formals[i], t as TypedAST.Term) { return null }
+        finalParams[i] = t as TypedAST.Term
+      } else {
+        finalParams[i] = host.adaptArgument(prelim[i], formals[i])
+      }
+    }
+    return new TypedAST.NewObject(named(typeRef, ctor), finalParams)
+  }
+
+  def typeNewObjectWithNamedArgs(node: AST.NewObject, typeRef: TypedAST.ClassType, context: LocalContext,
+                                 positional: TypedAST.Term[], only: TypedAST.ConstructorRef[]): TypedAST.Term {
+    val resolved: Object[]? = resolveConstructorWithNamedArgs(node, expressions(node.args()), typeRef, context, positional, only)
+    if resolved == null { return none() }
+    val r = resolved as Object[]
+    val ctor = r[0] as TypedAST.ConstructorDefinition
+    if !constructorAccessible(node, ctor) { return none() }
+    val params = host.evaluateInWrittenOrder(node, ctor, r[1] as TypedAST.Term[], context)
+    return new TypedAST.NewObject(named(typeRef, ctor), params)
+  }
+
+  def resolveConstructorWithNamedArgs(node: AST.Node, args: AST.Expression[], typeRef: TypedAST.ClassType, context: LocalContext,
+                                      positional: TypedAST.Term[], only: TypedAST.ConstructorRef[]): Object[] {
+    val nothing: Object[]? = null
+    val failed = nothing as Object[]
+    var positionalCount = 0
+    val names = new java.util.LinkedHashSet[String]()
+    foreach a in args {
+      if a is AST.NamedArgument { names.add((a as AST.NamedArgument).name()) } else { positionalCount = positionalCount + 1 }
+    }
+    val onlyOrNull: TypedAST.ConstructorRef[]? = only
+    val byCount = new java.util.ArrayList[TypedAST.ConstructorRef]()
+    foreach c in typeRef.constructors() {
+      var inPool = onlyOrNull == null
+      if !inPool { foreach o in only { if o === c { inPool = true } } }
+      if inPool && acceptsNames(c, positionalCount, names) { byCount.add(c) }
+    }
+    val positionalOrNull: TypedAST.Term[]? = positional
+    var positionalHasNull = false
+    if positionalOrNull != null {
+      foreach p in positional {
+        val pp: TypedAST.Term? = p
+        if pp == null { positionalHasNull = true }
+      }
+    }
+    var candidates: java.util.List[TypedAST.ConstructorRef] = byCount
+    if !(byCount.size() <= 1 || positionalOrNull == null || positionalHasNull || !names.isEmpty() || positional.length != positionalCount) {
+      // Constructors that all take this many arguments, told apart by type (#2660).
+      val byType = new java.util.ArrayList[TypedAST.ConstructorRef]()
+      foreach c in byCount {
+        val params: TypedAST.MethodArgument[]? = host.argumentsWithDefaults(c)
+        if params != null {
+          val ps = params as TypedAST.MethodArgument[]
+          var fits = true
+          for var i: Int = 0; fits && i < positional.length; i++ {
+            fits = formalAccepts(host.substitutedType(typeRef, ps[i].argType()), positional[i])
+          }
+          if fits { byType.add(c) }
+        }
+      }
+      if byType.isEmpty() {
+        host.report(host.CONSTRUCTOR_NOT_FOUND(), node, items3(typeRef, host.types(positional), typeRef.constructors()))
+        return failed
+      }
+      candidates = byType
+    }
+    if candidates.isEmpty() {
+      var hasDefinition = false
+      foreach c in typeRef.constructors() { if host.isConstructorDefinition(c) { hasDefinition = true } }
+      var unknown: AST.NamedArgument? = null
+      if hasDefinition {
+        foreach a in args {
+          if unknown == null && a is AST.NamedArgument {
+            val n = (a as AST.NamedArgument).name()
+            var known = false
+            foreach c in typeRef.constructors() {
+              val params: TypedAST.MethodArgument[]? = host.argumentsWithDefaults(c)
+              if params != null && indexOfName(params as TypedAST.MethodArgument[], n) >= 0 { known = true }
+            }
+            if !known { unknown = a as AST.NamedArgument }
+          }
+        }
+      }
+      if unknown != null {
+        val paramNames = new java.util.LinkedHashSet[String]()
+        foreach c in typeRef.constructors() {
+          val params: TypedAST.MethodArgument[]? = host.argumentsWithDefaults(c)
+          if params != null { foreach a in params as TypedAST.MethodArgument[] { paramNames.add(a.name()) } }
+        }
+        val nameList = new String[paramNames.size()]
+        var k = 0
+        foreach n in paramNames {
+          nameList[k] = n
+          k = k + 1
+        }
+        val u = unknown as AST.NamedArgument
+        host.report(host.UNKNOWN_PARAMETER_NAME(), u, items2(u.name(), nameList))
+      } else {
+        // Type the arguments anyway, for better error messages.
+        val plain = new java.util.ArrayList[AST.Expression]()
+        foreach a in args { if !(a is AST.NamedArgument) { plain.add(a) } }
+        val plainArray = new AST.Expression[plain.size()]
+        for var i: Int = 0; i < plainArray.length; i++ { plainArray[i] = plain[i] }
+        val parameters: TypedAST.Term[]? = host.typedTerms(plainArray, context)
+        val argTypes = if parameters != null { host.types(parameters as TypedAST.Term[]) } else { new TypedAST.Type[0] }
+        host.report(host.CONSTRUCTOR_NOT_FOUND(), node, items3(typeRef, argTypes, typeRef.constructors()))
+      }
+      return failed
+    }
+    if candidates.size() > 1 {
+      reportAmbiguous(node, candidates[0], candidates[1])
+      return failed
+    }
+    val ctor = candidates[0] as TypedAST.ConstructorDefinition
+    val sources = new AST.Node[host.argumentsWithDefaults(ctor).length]
+    val params: TypedAST.Term[]? = processNamedArgs(node, args, typeRef, ctor, context, sources)
+    if params == null { return failed }
+    return items3(ctor, params, sources)
+  }
+
+  def typeNewObject(node: AST.NewObject, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    var typeRefOrNull: TypedAST.ClassType? = diamondType(node, expected)
+    if typeRefOrNull == null { typeRefOrNull = diamondTypeFromArguments(node, context) }
+    if typeRefOrNull == null {
+      val declared: TypedAST.Type? = host.mapFromDeclaredInUnit(node.typeRef())
+      if declared == null { return none() }
+      if declared is TypedAST.ClassType {
+        typeRefOrNull = declared as TypedAST.ClassType
+      } else if declared is TypedAST.BasicType {
+        // `new Double(...)`: a capitalized primitive name is not a class.
+        host.report(host.CANNOT_INSTANTIATE_PRIMITIVE_TYPE(), node, items1(declared))
+        return none()
+      } else {
+        host.report(host.INCOMPATIBLE_TYPE(), node, items2(host.rootClass(), declared))
+        return none()
+      }
+    }
+    val typeRef = typeRefOrNull as TypedAST.ClassType
+    if host.isAbstract(rawOf(typeRef).modifier()) {
+      host.report(host.ABSTRACT_CLASS_INSTANTIATION(), node, items1(typeRef))
+      return none()
+    }
+    if host.hasNamedArguments(node) { return typeNewObjectWithNamedArgs(node, typeRef, context, noTerms(), noRefs()) }
+    val args = expressions(node.args())
+    // A lambda takes its type from its constructor parameter: resolve the constructor first.
+    val closureList = new java.util.ArrayList[java.lang.Integer]()
+    for var i: Int = 0; i < args.length; i++ {
+      val c: AST.ClosureExpression? = closureOf(args[i])
+      if c != null { closureList.add(i) }
+    }
+    val closures = ints(closureList)
+    if closures.length > 0 {
+      val resolved: Object? = resolveConstructorForClosures(node, typeRef, context, closures)
+      if resolved != null { return fromResult(resolved) }
+      // `new A(x -> x * 2)` for `A(f: Int -> Int, k: Int = 1)`: one constructor fills defaults (#2919).
+      var needsParameterTypes = false
+      foreach i in closures { if needsTarget(args[i]) { needsParameterTypes = true } }
+      val fillsDefaults = new java.util.ArrayList[TypedAST.ConstructorRef]()
+      foreach c in typeRef.constructors() {
+        if host.fillsDefaults(c, args.length) && lambdasFit(typeRef, c, args, closures) { fillsDefaults.add(c) }
+      }
+      if needsParameterTypes && fillsDefaults.size() == 1 {
+        var exact = false
+        var rival = false
+        foreach c in typeRef.constructors() {
+          if c.getArgs().length == args.length && lambdasFit(typeRef, c, args, closures) { exact = true }
+          if !(c === fillsDefaults[0]) && competes(typeRef, c, args, closures) { rival = true }
+        }
+        if !exact && !rival { return typeNewObjectWithNamedArgs(node, typeRef, context, noTerms(), refs(fillsDefaults)) }
+      }
+    }
+    // A malleable argument may fail with no expected type; type it muted and retry against the constructor (#1399).
+    val malleableList = new java.util.ArrayList[java.lang.Integer]()
+    for var i: Int = 0; i < args.length; i++ {
+      if isMalleableArgument(args[i]) && !contains(closures, i) { malleableList.add(i) }
+    }
+    val malleable = ints(malleableList)
+    val mutedBefore = host.suppressedErrorCount()
+    val parameters0OrNull: TypedAST.Term[]? = if malleable.length > 0 { host.typedTermsQuietly(args, context) } else { host.typedTerms(args, context) }
+    // An error muted while typing the malleable arguments is lost when that typing is kept (#3178).
+    val eagerMutedErrors = malleable.length > 0 && parameters0OrNull != null && host.suppressedErrorCount() != mutedBefore
+    if parameters0OrNull == null {
+      if malleable.length > 0 {
+        val resolved: Object? = resolveConstructorForMalleableArgs(node, typeRef, context, malleable)
+        if resolved != null { return fromResult(resolved) }
+      }
+      host.typedTerms(args, context)
+      return none()
+    }
+    val parameters0 = parameters0OrNull as TypedAST.Term[]
+    // `a..b` with a nullable bound: E0070 rather than a constructor of the hidden Range class.
+    if asType(typeRef).name() == "onion.Range" && parameters0.length >= 2 {
+      var nullableBound = -1
+      if parameters0[0].`type`() is TypedAST.NullableType { nullableBound = 0 }
+      else if parameters0[1].`type`() is TypedAST.NullableType { nullableBound = 1 }
+      if nullableBound >= 0 {
+        val nullable = parameters0[nullableBound].`type`() as TypedAST.NullableType
+        host.report(host.NULLABLE_MEMBER_ACCESS(), args[nullableBound], items2(nullable.displayName(), "rangeBound"))
+        return none()
+      }
+    }
+    val fits: java.util.function.BiPredicate[TypedAST.ConstructorRef, TypedAST.Term[]] = (c, p) -> typeVariableSlotsFit(typeRef, c, p)
+    val constructors00 = ownViewAccepts(host.findConstructorWhere(typeRef, parameters0, fits), parameters0)
+    // The most specific constructor can be one `new` may not name: retry among the accessible ones (#2818).
+    var anyInaccessible = false
+    foreach c in constructors00 { if !host.isConstructorAccessibleByNew(c) { anyInaccessible = true } }
+    var constructors0 = constructors00
+    if constructors00.length > 0 && anyInaccessible {
+      val accessibleFits: java.util.function.BiPredicate[TypedAST.ConstructorRef, TypedAST.Term[]] =
+        (c, p) -> host.isConstructorAccessibleByNew(c) && typeVariableSlotsFit(typeRef, c, p)
+      val found = ownViewAccepts(host.findConstructorWhere(typeRef, parameters0, accessibleFits), parameters0)
+      val accessible = new java.util.ArrayList[TypedAST.ConstructorRef]()
+      foreach c in found { if host.isConstructorAccessibleByNew(c) { accessible.add(c) } }
+      if !accessible.isEmpty() { constructors0 = refs(accessible) }
+    }
+    // Exact matching is substitution-blind: retry against the substituted signatures with boxing.
+    val constructors1 = if constructors0.length > 0 { constructors0 } else { findConstructorWithBoxing(typeRef, parameters0) }
+    // Retype malleable arguments against a constructor's slots when nothing fits as typed (#232).
+    var retyped: TypedAST.Term[]? = null
+    if constructors1.length == 0 || !substitutionValidFor(typeRef, constructors1, parameters0) {
+      val r: TypedAST.Term[]? = retypeConstructorArguments(typeRef, args, parameters0, context, fits)
+      retyped = r
+    }
+    var parameters = parameters0
+    var constructors = constructors1
+    if retyped != null {
+      val newParams = retyped as TypedAST.Term[]
+      parameters = newParams
+      val exact = ownViewAccepts(host.findConstructorWhere(typeRef, newParams, fits), newParams)
+      constructors = if exact.length > 0 { exact } else { findConstructorWithBoxing(typeRef, newParams) }
+    }
+    if !substitutionValidFor(typeRef, constructors, parameters) {
+      host.report(host.CONSTRUCTOR_NOT_FOUND(), node, items3(typeRef, host.types(parameters), typeRef.constructors()))
+      return none()
+    }
+    if constructors.length == 0 {
+      // A constructor with defaults takes fewer positional arguments than it lists.
+      var defaultsCandidate = false
+      foreach c in typeRef.constructors() { if host.fillsDefaults(c, parameters0.length) { defaultsCandidate = true } }
+      if defaultsCandidate { return typeNewObjectWithNamedArgs(node, typeRef, context, parameters0, noRefs()) }
+      // Varargs fallback, as for methods (#2839), after the defaults one.
+      val spread: Object? = varargConstruction(node, typeRef, parameters)
+      if spread != null { return fromResult(spread) }
+      host.report(host.CONSTRUCTOR_NOT_FOUND(), node, items3(typeRef, host.types(parameters), typeRef.constructors()))
+      return none()
+    }
+    if constructors.length > 1 {
+      reportAmbiguous(node, constructors[0], constructors[1])
+      return none()
+    }
+    val ctor = constructors[0]
+    if !constructorAccessible(node, ctor) { return none() }
+    val nodes = new AST.Node[args.length]
+    for var i: Int = 0; i < args.length; i++ { nodes[i] = args[i] }
+    if typeRef is TypedAST.AppliedClassType {
+      val formals = host.substitutedFormals(typeRef, ctor)
+      if nullIntoPrimitiveTypeArgument(nodes, parameters, ctor.getArgs(), formals) { return none() }
+      warnNullArguments(ctor, nodes, parameters, formals)
+      if eagerMutedErrors { host.reportErrorsMutedInKeptArguments(node, formals, context) }
+      return new TypedAST.NewObject(host.appliedConstructor(ctor, typeRef, false), host.adaptArguments(parameters, formals))
+    }
+    warnNullArguments(ctor, nodes, parameters, ctor.getArgs())
+    if eagerMutedErrors { host.reportErrorsMutedInKeptArguments(node, ctor.getArgs(), context) }
+    return new TypedAST.NewObject(ctor, host.adaptArguments(parameters, ctor.getArgs()))
+  }
 }

@@ -1,0 +1,252 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.LocalContext
+  onion.compiler.TypedAST
+  java.lang.Boolean as JBoolean
+}
+
+/**
+ * Names, `this` and literals, typed in Onion.
+ *
+ *   x          a local (smart-cast when narrowed); else a field of the current class
+ *              (static, or through `this`), a zero-argument method of it (#2013), or a
+ *              top-level val/var
+ *   this       the receiver; in a closure, the enclosing instance; `self` is E0117
+ *   1, 'c', "s", true, null    constants; `"$x"` in a plain string is W0026
+ *
+ * A name that resolves to nothing is E0003, with the qualified form to use when a field
+ * is out of reach and E0124 when it names a class.
+ *
+ * It answers as `SimpleExpressionTypingSupport` does, the Scala code that stays as the
+ * stand-in for a compiler built without this class (docs/design/self-hosting-bootstrap.md,
+ * "late sources").
+ */
+final class OnionNames conforms NameTyping {
+  val host: BodyHost
+
+  static def none(): TypedAST.Term {
+    val absent: TypedAST.Term? = null
+    return absent as TypedAST.Term
+  }
+  static def items1(a: Object?): Object[] {
+    val xs = new Object[1]
+    xs[0] = a
+    return xs
+  }
+  static def items2(a: Object?, b: Object?): Object[] {
+    val xs = new Object[2]
+    xs[0] = a
+    xs[1] = b
+    return xs
+  }
+  static def items3(a: Object?, b: Object?, c: Object?): Object[] {
+    val xs = new Object[3]
+    xs[0] = a
+    xs[1] = b
+    xs[2] = c
+    return xs
+  }
+  static def items4(a: Object?, b: Object?, c: Object?, d: Object?): Object[] {
+    val xs = new Object[4]
+    xs[0] = a
+    xs[1] = b
+    xs[2] = c
+    xs[3] = d
+    return xs
+  }
+  static def items5(a: Object?, b: Object?, c: Object?, d: Object?, e: Object?): Object[] {
+    val xs = new Object[5]
+    xs[0] = a
+    xs[1] = b
+    xs[2] = c
+    xs[3] = d
+    xs[4] = e
+    return xs
+  }
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+
+  /** `term`, cast to `narrowed` when that differs from its type. */
+  static def narrowedTo(term: TypedAST.Term, narrowed: TypedAST.Type?): TypedAST.Term {
+    if narrowed != null && narrowed != term.`type`() { return new TypedAST.AsInstanceOf(term, narrowed as TypedAST.Type) }
+    return term
+  }
+
+  /** The flow narrowing of `name` when `term` really is the top-level script's static field
+    * of that name (a same-named field of another class must not pick it up). */
+  def topLevelVarFlowNarrowing(term: TypedAST.Term, name: String, context: LocalContext): TypedAST.Type? {
+    if term is TypedAST.RefStaticField && host.isTopLevelClass((term as TypedAST.RefStaticField).field().affiliation()) {
+      return host.flowNarrowing(context, name)
+    }
+    return null
+  }
+
+  /** W0026: a plain string with `${expr}` or `$name`, which Onion prints as written. At
+    * most one per literal; a lone `$` ("$5", "cost: $") is fine. */
+  def warnSuspiciousInterpolation(loc: Object?, value: String?): void {
+    if value == null { return }
+    val s = value as String
+    val n = s.length()
+    for var i: Int = 0; i < n - 1; i++ {
+      if s.charAt(i) == '$' {
+        val next = s.charAt(i + 1)
+        if next == '{' {
+          // Up to the closing brace, or a short prefix.
+          val close = s.indexOf('}', i + 2)
+          var end = Math::min(i + 8, n)
+          if close >= 0 { end = close + 1 }
+          host.warnSuspiciousInterpolation(loc, s.substring(i, end))
+          return
+        }
+        if Character::isJavaIdentifierStart(next) {
+          var end = i + 1
+          while end < n && Character::isJavaIdentifierPart(s.charAt(end)) { end++ }
+          host.warnSuspiciousInterpolation(loc, s.substring(i, end))
+          return
+        }
+      }
+    }
+  }
+
+  /** A bare name as a field of the current class: the static field directly, the instance
+    * field through `this` outside static code, else a zero-argument method (#2013). */
+  def resolveImplicitField(node: AST.Id, context: LocalContext): TypedAST.Term? {
+    val definition = host.definition()
+    val field = definition.findField(node.name())
+    if field == null { return host.trySelfMethodQuiet(node, context) }
+    if host.isStaticMember(field.modifier()) {
+      // An inherited private static is as unreachable bare as through `A::K` (#3155); the
+      // term is kept so the caller adds no "not found".
+      if !host.isMemberAccessible(field, definition) {
+        host.report(host.FIELD_NOT_ACCESSIBLE(), node, items3(field.affiliation(), node.name(), definition))
+      }
+      return host.staticFieldRef(node.location(), definition, field)
+    }
+    if !context.isStatic() {
+      val loc = node.location()
+      return host.typeMemberSelection(new AST.MemberSelection(loc, new AST.CurrentInstance(loc), node.name()), context)
+    }
+    return null
+  }
+
+  /** The qualified form to suggest for a field that implicit access cannot reach. */
+  def fieldQualificationHint(name: String, context: LocalContext): String? {
+    val definition = host.definition()
+    val field = definition.findField(name)
+    if field != null {
+      if host.isStaticMember(field.modifier()) { return asType(definition).name() + "::" + name }
+      if !context.isStatic() { return "this." + name }
+      return null
+    }
+    // In an `extension` block the receiver is the local `this`: hint `this.name` (#2013).
+    if context.lookup("this") == null { return null }
+    if host.hasMember(context.getEffectiveType("this"), name) { return "this." + name }
+    return null
+  }
+
+  /** A class member reads a top-level val whose initializer runs only in its file's `start` (#3271). */
+  def warnTopLevelValOtherEntry(node: AST.Node, topClass: Object, field: TypedAST.FieldRef): void {
+    if host.unitCount() > 1 && !host.isDefinition(topClass) && !host.hasConstantValue(field) {
+      host.warnTopLevelValOtherEntry(node.location(), field.name())
+    }
+  }
+
+  def reportNotFound(node: AST.Id, context: LocalContext): void {
+    // A name whose own declaration failed to type is accounted for by that error (#333).
+    if context.isFailedDeclaration(node.name()) { return }
+    val name = node.name()
+    val names = host.localNames(context)
+    if !context.isStatic() && host.definition().findField(name) == null && host.isPrimaryParameter(name) {
+      // A plain primary-constructor parameter is not a field; only `val`/`var` ones are (#2515).
+      host.report(host.VARIABLE_NOT_FOUND(), node, items4(name, names, null, JBoolean::TRUE))
+      return
+    }
+    val hint = fieldQualificationHint(name, context)
+    if hint != null {
+      host.report(host.VARIABLE_NOT_FOUND(), node, items3(name, names, hint))
+      return
+    }
+    if host.namesResolvableClass(name) {
+      host.report(host.CLASS_USED_AS_VALUE(), node, items1(name))
+      return
+    }
+    host.report(host.VARIABLE_NOT_FOUND(), node, items2(name, names))
+  }
+
+public:
+  def this(host: BodyHost) {
+    this.host = host
+  }
+
+  def typeIdentifier(node: AST.Id, context: LocalContext): TypedAST.Term {
+    val name = node.name()
+    val bind = context.lookup(name)
+    if bind != null {
+      context.recordUsage(name)
+      val effectiveType = context.getEffectiveType(name)
+      val ref = host.localRef(bind, context.isKnownNonNull(name), context.hasElementsNonNull(name))
+      return narrowedTo(ref, effectiveType)
+    }
+    if host.isLaterParameter(context, name) {
+      // A default argument naming its own or a later parameter: not bound yet.
+      host.report(host.VARIABLE_NOT_FOUND(), node, items5(name, host.localNames(context), null, null, JBoolean::TRUE))
+      return none()
+    }
+    // A bare name with no local: a field of the current class.
+    val implicit = resolveImplicitField(node, context)
+    if implicit != null {
+      val term = implicit as TypedAST.Term
+      // Smart-cast an implicitly read val field narrowed by a null check.
+      var narrowed: TypedAST.Type? = host.fieldNarrowing(context, name)
+      if narrowed == null { narrowed = topLevelVarFlowNarrowing(term, name, context) }
+      return narrowedTo(term, narrowed)
+    }
+    // A top-level val/var: a static field of the script's synthetic class.
+    val topClass = host.topLevelClass()
+    if topClass != null {
+      val field = host.fieldOf(topClass as Object, name)
+      if field != null && host.isStaticMember((field as TypedAST.FieldRef).modifier()) {
+        val f = field as TypedAST.FieldRef
+        warnTopLevelValOtherEntry(node, topClass as Object, f)
+        val term = host.staticFieldRef(node.location(), topClass as Object, f)
+        // A top-level `var` flow-narrowed by a null check (RFC #2031).
+        return narrowedTo(term, topLevelVarFlowNarrowing(term, name, context))
+      }
+    }
+    reportNotFound(node, context)
+    return none()
+  }
+
+  def typeCurrentInstance(node: AST.CurrentInstance, context: LocalContext): TypedAST.Term {
+    // `self` is retired (RFC #2788): reported at every use, and typed as `this`.
+    if node.spelledSelf() { host.reportRetiredSelf(node) }
+    val thisBinding = context.lookup("this")
+    if thisBinding != null {
+      context.recordUsage("this")
+      // A nullable receiver (`extension T? { ... }`) is smart-cast by a null check.
+      return narrowedTo(new TypedAST.RefLocal(thisBinding), context.getEffectiveType("this"))
+    }
+    if context.isStatic() {
+      if !node.spelledSelf() { host.report(host.CURRENT_INSTANCE_NOT_AVAILABLE(), node, new Object[0]) }
+      return none()
+    }
+    // In a closure, `this` is the enclosing instance, reached through its this$0 field.
+    if context.isClosure() { return host.outerThis() }
+    return host.thisAt(node.location())
+  }
+
+  def typeUnqualifiedFieldReference(node: AST.UnqualifiedFieldReference, context: LocalContext): TypedAST.Term {
+    if context.isStatic() {
+      host.report(host.VARIABLE_NOT_FOUND(), node, items2(node.name(), host.localNames(context)))
+      return none()
+    }
+    val loc = node.location()
+    return host.typeMemberSelection(new AST.MemberSelection(loc, new AST.CurrentInstance(loc), node.name()), context)
+  }
+
+  def typeStringLiteral(node: AST.StringLiteral): TypedAST.Term {
+    warnSuspiciousInterpolation(node.location(), node.value())
+    return new TypedAST.StringValue(node.location(), node.value(), asType(host.load("java.lang.String")))
+  }
+}

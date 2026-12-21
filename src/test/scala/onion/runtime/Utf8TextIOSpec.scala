@@ -22,7 +22,7 @@ class Utf8TextIOSpec extends AnyFunSpec with Matchers with BeforeAndAfterEach {
 
   private val japanese = "日本語のテキスト、ｶﾀｶﾅ、①"
   private val utf8Bytes = (japanese + "\n").getBytes(StandardCharsets.UTF_8)
-  private val Property = onion.tools.ConsoleEncoding.StdinEncodingProperty
+  private val Property = onion.tools.ConsoleEncoding.STDIN_ENCODING_PROPERTY
 
   private var savedIn: java.io.InputStream = scala.compiletime.uninitialized
   private var savedProperty: Option[String] = None

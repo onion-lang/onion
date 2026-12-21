@@ -1,0 +1,234 @@
+module onion.tools
+
+import {
+  java.io.BufferedOutputStream
+  java.io.FileDescriptor
+  java.io.FileOutputStream
+  java.io.PrintStream
+  java.nio.charset.Charset
+  java.nio.charset.StandardCharsets
+  java.util.Locale
+  java.util.concurrent.atomic.AtomicReference
+}
+
+/**
+ * What `ONION_CONSOLE_ENCODING` asks for: `auto` (the default), `native` (never change
+ * anything) or `utf-8` (UTF-8 everywhere, console or not).
+ */
+enum ConsoleEncodingMode { AUTO, NATIVE, UTF8 }
+
+/** Which of stdout and stderr to re-encode as UTF-8. */
+record ConsoleDecision(stdout: Boolean, stderr: Boolean)
+
+/**
+ * The encoding Onion's launchers write stdout and stderr in.
+ *
+ * On Windows the JVM writes both streams in the ANSI code page (MS932 under a Japanese
+ * locale) whenever they are not a console: a pipe, a file, or a terminal that is not a
+ * Windows console, such as mintty (Git Bash). Those consumers expect UTF-8, so every
+ * Japanese `println` and every Japanese diagnostic came out as mojibake there. A real
+ * console (cmd.exe, PowerShell, Windows Terminal, the VS Code terminal) is different: the
+ * JVM already writes it in the console's own code page, which the console then renders
+ * correctly, so it is left exactly as it is.
+ *
+ * The rule, applied to stdout and stderr separately:
+ *
+ *  - `ONION_CONSOLE_ENCODING=native`: never change anything (the JVM's choice, as before).
+ *  - `ONION_CONSOLE_ENCODING=utf-8`: write UTF-8 on every platform, console or not.
+ *  - unset or `auto`: on Windows, a stream that is not attached to a console is written in
+ *    UTF-8; a console keeps its code page. Other platforms are left alone (their native
+ *    encoding is UTF-8 in practice, and a deliberately non-UTF-8 locale is respected).
+ *
+ * Whether a stream is a console is read from what the JVM itself decided at startup, so the
+ * heuristic agrees with how the JVM encodes the stream:
+ *
+ *  - JDK 17/18 set `sun.stdout.encoding` / `sun.stderr.encoding` exactly when that handle is
+ *    a console (to the console code page), and leave them unset otherwise.
+ *  - JDK 19+ always set `stdout.encoding` / `stderr.encoding`: to the console code page for a
+ *    console (spelled `ms932`, `cp437`, ...), to `native.encoding` (`MS932`, `Cp1252`, ...)
+ *    otherwise. A value that differs from `native.encoding` therefore means a console. When
+ *    the two coincide, `System.console()` (and `Console.isTerminal()` on JDK 22+) decides.
+ *
+ * Standard input follows the same rule, read the other way round: `install` records in the
+ * `onion.stdin.encoding` system property the charset `onion.IO` decodes stdin with:
+ *
+ *  - `native`: the JVM's default charset, as before (MS932 on JDK 17 under a Japanese locale).
+ *  - `utf-8`: UTF-8, console or not.
+ *  - `auto`: on Windows, the console's code page when stdin is a console and UTF-8 when it is
+ *    a pipe or a file; UTF-8 on other platforms (what JDK 18+ already does, JEP 400).
+ *
+ * A Windows console hands typed text over in its code page, so decoding it as UTF-8 garbles
+ * it, while a pipe carries whatever the producer wrote: UTF-8 in practice. Whether stdin is a
+ * console is read from `stdin.encoding` on JDK 25+ (set the way `stdout.encoding` is),
+ * otherwise from `System.console()`. A `-Donion.stdin.encoding=...` the user gave is kept.
+ * Without a launcher (`java -cp`, tests, embedding hosts) `onion.IO` reads UTF-8.
+ *
+ * Only the launchers' `main` methods call `install`; embedding hosts, tests and the language
+ * server (whose stdout is a protocol channel) are never affected.
+ */
+final class ConsoleEncoding {
+  static val INSTALLED: AtomicReference[ConsoleDecision] = new AtomicReference[ConsoleDecision]()
+public:
+  static val ENVIRONMENT_VARIABLE: String = "ONION_CONSOLE_ENCODING"
+
+  /** The system property `onion.IO` decodes standard input with (see the class comment). */
+  static val STDIN_ENCODING_PROPERTY: String = "onion.stdin.encoding"
+
+  /** The mode the environment variable asks for; null for a value it does not recognize. */
+  static def parseMode(raw: String?): ConsoleEncodingMode? {
+    if raw == null { return ConsoleEncodingMode::AUTO }
+    val word = raw.trim().toLowerCase(Locale::ROOT)
+    if word == "" || word == "auto" { return ConsoleEncodingMode::AUTO }
+    if word == "native" { return ConsoleEncodingMode::NATIVE }
+    if word == "utf-8" || word == "utf8" { return ConsoleEncodingMode::UTF8 }
+    return null
+  }
+
+  /** The warning for a value `parseMode` does not recognize. */
+  static def unknownModeWarning(raw: String): String =
+    "onion: ignoring " + ENVIRONMENT_VARIABLE + "=" + raw + " (expected auto, native or utf-8)"
+
+  /**
+   * The decision for a given environment. Pure: `property` reads system properties (null
+   * when unset), `consoleIsTerminal` reports `System.console()`'s view, and both are passed
+   * in so the heuristic can be tested without a console.
+   */
+  static def decide(mode: ConsoleEncodingMode, osName: String, property: (String) -> String?, consoleIsTerminal: () -> Boolean): ConsoleDecision {
+    if mode == ConsoleEncodingMode::NATIVE { return new ConsoleDecision(false, false) }
+    if mode == ConsoleEncodingMode::UTF8 { return new ConsoleDecision(true, true) }
+    if !osName.startsWith("Windows") { return new ConsoleDecision(false, false) }
+    return new ConsoleDecision(reencode("stdout", property, consoleIsTerminal), reencode("stderr", property, consoleIsTerminal))
+  }
+
+  /**
+   * The charset standard input should be decoded with in a given environment: null for
+   * `native` (leave it to the JVM's default charset), otherwise the charset's name. Pure,
+   * like `decide`.
+   */
+  static def decideStdin(mode: ConsoleEncodingMode, osName: String, property: (String) -> String?, consoleIsTerminal: () -> Boolean): String? {
+    if mode == ConsoleEncodingMode::NATIVE { return null }
+    if mode == ConsoleEncodingMode::UTF8 { return "UTF-8" }
+    if osName.startsWith("Windows") && stdinIsConsole(property, consoleIsTerminal) {
+      val page: String? = consoleCodePage(property)
+      return if page != null { page } else { "UTF-8" }
+    }
+    return "UTF-8"
+  }
+
+  /** True when `install` switched stdout to UTF-8 (so a terminal library should follow). */
+  static def stdoutIsUtf8(): Boolean {
+    val decision: ConsoleDecision? = INSTALLED.get()
+    return decision != null && decision.stdout()
+  }
+
+  /**
+   * Applies the decision to `System.out` / `System.err`. Idempotent: the REPL is reachable
+   * both directly and through `onion repl`, and only the first call acts.
+   */
+  static synchronized def install(): void {
+    if INSTALLED.get() != null { return }
+    val raw: String? = System::getenv(ENVIRONMENT_VARIABLE)
+    var mode: ConsoleEncodingMode? = parseMode(raw)
+    if mode == null {
+      System::err.println(unknownModeWarning(raw as String))
+      mode = ConsoleEncodingMode::AUTO
+    }
+    val chosen = mode as ConsoleEncodingMode
+    val property: (String) -> String? = (key: String) -> System::getProperty(key)
+    val terminal: () -> Boolean = () -> systemConsoleIsTerminal()
+    val osName = System::getProperty("os.name", "")
+    val decision = decide(chosen, osName, property, terminal)
+    if decision.stdout() {
+      System::out.flush()
+      System::setOut(utf8Stream(FileDescriptor::out))
+    }
+    if decision.stderr() {
+      System::err.flush()
+      System::setErr(utf8Stream(FileDescriptor::err))
+    }
+    if System::getProperty(STDIN_ENCODING_PROPERTY) == null {
+      val stdin: String? = decideStdin(chosen, osName, property, terminal)
+      System::setProperty(STDIN_ENCODING_PROPERTY, if stdin != null { stdin } else { Charset::defaultCharset().name() })
+    }
+    INSTALLED.set(decision)
+  }
+
+private:
+  def this { }
+
+  static def reencode(stream: String, property: (String) -> String?, consoleIsTerminal: () -> Boolean): Boolean =
+    !attachedToConsole(stream, property, consoleIsTerminal) && !isUtf8(effectiveEncoding(stream, property))
+
+  static def stdinIsConsole(property: (String) -> String?, consoleIsTerminal: () -> Boolean): Boolean {
+    val encoding: String? = property("stdin.encoding")
+    val native: String? = property("native.encoding")
+    if encoding != null && native != null && native != encoding { return true }
+    return consoleIsTerminal()
+  }
+
+  // The code page a console hands typed text over in. JDK 25+ records it for stdin itself;
+  // before that, the console's output code page (the same one unless changed separately) is
+  // what the JVM recorded for a console stdout or stderr, and the ANSI code page is the last
+  // resort.
+  static def consoleCodePage(property: (String) -> String?): String? {
+    val native: String? = property("native.encoding")
+    var found: String? = console("stdin.encoding", native, property)
+    if found == null { found = property("sun.stdout.encoding") }
+    if found == null { found = property("sun.stderr.encoding") }
+    if found == null { found = console("stdout.encoding", native, property) }
+    if found == null { found = console("stderr.encoding", native, property) }
+    if found == null { found = native }
+    if found == null { found = property("file.encoding") }
+    return found
+  }
+
+  // The property's value when it names something other than native.encoding.
+  static def console(key: String, native: String?, property: (String) -> String?): String? {
+    val value: String? = property(key)
+    if value == null || (native != null && native == value) { return null }
+    return value
+  }
+
+  static def attachedToConsole(stream: String, property: (String) -> String?, consoleIsTerminal: () -> Boolean): Boolean {
+    if property("sun." + stream + ".encoding") != null { return true }
+    val encoding: String? = property(stream + ".encoding")
+    if encoding == null { return false }
+    val native: String? = property("native.encoding")
+    if native != null && native != encoding { return true }
+    return consoleIsTerminal()
+  }
+
+  static def effectiveEncoding(stream: String, property: (String) -> String?): String? {
+    var found: String? = property("sun." + stream + ".encoding")
+    if found == null { found = property(stream + ".encoding") }
+    if found == null { found = property("native.encoding") }
+    if found == null { found = property("file.encoding") }
+    return found
+  }
+
+  static def isUtf8(encoding: String?): Boolean {
+    if encoding == null { return false }
+    try {
+      return Charset::forName(encoding) == StandardCharsets::UTF_8
+    } catch e: Exception {
+      return false
+    }
+  }
+
+  // The same shape as the JVM's own System.out/err: a small buffer and autoflush on println.
+  static def utf8Stream(descriptor: FileDescriptor): PrintStream =
+    new PrintStream(new BufferedOutputStream(new FileOutputStream(descriptor), 128), true, StandardCharsets::UTF_8)
+
+  static def systemConsoleIsTerminal(): Boolean {
+    val console: java.io.Console? = System::console()
+    if console == null { return false }
+    // JDK 22+ returns a Console even when redirected and says so through isTerminal();
+    // before 22 a non-null console already means a terminal.
+    try {
+      val answer: Object? = Class::forName("java.io.Console").getMethod("isTerminal").invoke(console)
+      return answer == JBoolean::TRUE
+    } catch e: Exception {
+      return true
+    }
+  }
+}

@@ -6,7 +6,8 @@ loaded by name ([self-hosting-bootstrap.md](self-hosting-bootstrap.md), "Late so
 
 ## How a piece is wired
 
-- Scala names an interface (`ProjectFiles`, `CompilerIdentityParts`, `EntryPoints`) and
+- Scala names an interface (`ProjectFiles`, `CompilerIdentityParts`, `EntryPoints`,
+  `BuildRecords`, `ManifestReader`) and
   `ProjectInOnion` loads the Onion class that implements it.
 - The Scala object stays as a thin entry point for its callers, with no Scala stand-in.
   Nothing here runs while the build compiles the late sources, so none is needed: the Scala
@@ -23,13 +24,13 @@ loaded by name ([self-hosting-bootstrap.md](self-hosting-bootstrap.md), "Late so
 | `OnionProjectFiles` | `DependencyVersion`, `BuildFingerprint`, `ProjectLocator`, `ProjectLayout`, `FileTree`, `ProjectTemporaryDirectory`, `ProjectScaffolder`, `JUnitXmlReport` | the package's specs |
 | `OnionCompilerIdentity` | `CompilerIdentity` (jar and class-directory digests, the digest cache) | the same |
 | `OnionEntryPoints` | `EntryPointDiscovery` | the same |
+| `OnionBuildRecords` | `BuildState`, `BuildOutputTransaction`, `DependencyLock`, `DependencyClasspathRecord` | the same |
+| `OnionManifest` | `ProjectManifest` (`onion.toml`, read with tomlj) | the same |
 
 Before each Scala body was deleted, a parity spec ran both versions on the same inputs and
 found no difference.
 
 ## Left
 
-- The manifest (`onion.toml`, read with tomlj), the lock file, the dependency classpath
-  record, the build state and the output transaction.
 - The builder, the test runner, the class runner, the commands and the resolver (coursier).
 - Where the compiler was loaded from (`CompilerIdentity.locations`): it needs class literals.

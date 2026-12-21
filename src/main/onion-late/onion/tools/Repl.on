@@ -230,7 +230,7 @@ class Repl {
   val classpath: List[String]
   val encoding: String
   val config: CompilerConfig
-  val shell: Shell
+  val shell: OnionShell
   val history: List[String]
   val sessionSnippets: List[ReplSnippet]
   val sessionImports: List[ReplImport]

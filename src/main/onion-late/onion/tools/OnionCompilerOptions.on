@@ -146,8 +146,8 @@ public:
     if suppressed == null { return null }
     val contracts = parseContractMode(options.get(CONTRACTS))
     if contracts == null { return null }
-    return FrontEndGlue::config(
-      java.util.Arrays::asList(classpath), encoding as String, outputDirectory, (maxErrorReport as Integer).intValue(), verbose,
+    return CompilerConfig::forTools(
+      java.util.Arrays::asList(classpath), "", encoding as String, outputDirectory, (maxErrorReport as Integer).intValue(), verbose,
       level as WarningLevel, suppressed as Set[WarningCategory], dumpAst, dumpTypedAst, profile as CompileProfileSettings,
       emitDebugInfo, longParam(options, CONTRACT_SEED, ArgGenerator::DefaultSeed()),
       intParam(options, CONTRACT_SAMPLES, ArgGenerator::DefaultSamples()), contracts as ContractMode)

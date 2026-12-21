@@ -1,0 +1,26 @@
+import { regression.HintSuite }
+
+/**
+ * The Kotlin-style extension-function hint (`SyntaxHintClassifier`'s `FunExtensionDeclaration`
+ * case) must resolve through the bilingual `error.parsing.hint.*` bundle in both locales,
+ * like every other hint in that match -- see OldForInHintI18nSpec for the motivating
+ * regression.
+ */
+class FunExtensionDeclarationHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.fun_extension_declaration", "Hint:")
+
+    test("fires for a Kotlin-style `fun String.twice(): String { }` extension declaration") {
+      val src = """fun String.twice(): String { return this + this }
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The example code shown in the hint is literal, identical in both bundles,
+      // so this assertion holds regardless of the JVM's default locale.
+      assert(msgs.contains("extension String"), "expected the hint's `extension String` example, got: " + msgs)
+      assert(msgs.contains("def twice"), "expected the hint's `def twice` example, got: " + msgs)
+    }
+  }
+}
+
+new FunExtensionDeclarationHintI18nSpec().run()

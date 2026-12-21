@@ -1,0 +1,32 @@
+import { regression.HintSuite }
+
+/**
+ * The `cond ? a : b` ternary-operator hint (`SyntaxHintClassifier`'s bare
+ * `"?"` case) must resolve through the bilingual `error.parsing.hint.*`
+ * bundle in both locales, like every other hint in that match -- see
+ * IfLetBindingHintI18nSpec for the same pattern.
+ */
+class TernaryHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.ternary", "Hint:")
+
+    test("fires for a C/Java-style `cond ? a : b` ternary expression") {
+      val src = """
+class Main {
+public:
+  static def main(args: String[]): void {
+    val x = true ? 1 : 2
+    IO::println(x)
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The hint text is identical in both bundles' example code, so this
+      // assertion holds regardless of the JVM's default locale.
+      assert(msgs.contains("if cond { a } else { b }"), "expected the hint's `if/else` example, got: " + msgs)
+    }
+  }
+}
+
+new TernaryHintI18nSpec().run()

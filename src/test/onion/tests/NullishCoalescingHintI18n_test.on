@@ -1,0 +1,33 @@
+import { regression.HintSuite }
+
+/**
+ * The `??` nullish-coalescing hint (`SyntaxHintClassifier`'s `"?"` case,
+ * ahead of the plain ternary fallback) must resolve through the bilingual
+ * `error.parsing.hint.*` bundle in both locales, like every other hint in
+ * that match -- see TernaryHintI18nSpec for the same pattern.
+ */
+class NullishCoalescingHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.nullish_coalescing", "Hint:")
+
+    test("fires for a JS/TS/Kotlin-style `a ?? b` nullish-coalescing expression") {
+      val src = """
+class Main {
+public:
+  static def main(args: String[]): void {
+    val a: Int? = null
+    val b: Int = a ?? 5
+    IO::println(b)
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The hint text is identical in both bundles' example code, so this
+      // assertion holds regardless of the JVM's default locale.
+      assert(msgs.contains("a ?: b"), "expected the hint's Elvis-operator example, got: " + msgs)
+    }
+  }
+}
+
+new NullishCoalescingHintI18nSpec().run()

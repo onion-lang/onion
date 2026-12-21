@@ -1,0 +1,38 @@
+import { regression.HintSuite }
+
+/**
+ * A Ruby-style `rescue` clause on a `try` block (`ControlFlowSyntaxHints`'s
+ * `RescueClause` case) must resolve through the bilingual `error.parsing.hint.*`
+ * bundle in both locales, like every other hint in that family -- see
+ * ExceptClauseHintI18nSpec for the same pattern. Onion has no `rescue`
+ * clause; exceptions are caught with `catch`, so a bare
+ * `try { ... } rescue e: Exception { ... }` previously had no dedicated
+ * diagnostic pointing at it.
+ */
+class RescueClauseHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.rescue_not_supported", "Hint:")
+
+    test("fires for a Ruby-style `rescue` clause on a `try` block") {
+      val src = """
+class Main {
+public:
+  static def main(args: String[]): void {
+    try {
+      IO::println("risky")
+    } rescue e: Exception {
+      IO::println("caught")
+    }
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The hint text is identical in both bundles' relevant markers, so this
+      // assertion holds regardless of the JVM's default locale.
+      assert(msgs.contains("catch"), "expected the hint's `catch` suggestion, got: " + msgs)
+    }
+  }
+}
+
+new RescueClauseHintI18nSpec().run()

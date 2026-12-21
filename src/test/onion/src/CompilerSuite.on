@@ -1,0 +1,67 @@
+module regression
+
+import {
+  java.util.ArrayList
+  java.util.Locale
+  java.util.ResourceBundle
+  onion.compiler.CompileError
+  onion.compiler.CompilerConfig
+  onion.compiler.InputSource
+  onion.compiler.OnionCompiler
+  onion.compiler.StringInputSource
+  onion.test.FunSuite
+}
+
+/** Compile fixtures as independent programs and inspect the real compiler diagnostics. */
+class CompilerSuite extends FunSuite {
+public:
+  def this {}
+
+  def errors(source: String, file: String, limit: Int): List[CompileError] {
+    val config = new CompilerConfig(["."], null, "UTF-8", "", limit)
+    val inputs = new ArrayList[InputSource]()
+    inputs.add(new StringInputSource(source, file))
+    return new OnionCompiler(config).compileDetailed(inputs).allErrors()
+  }
+
+  def messages(source: String, file: String, limit: Int, separator: String): String {
+    val lines = new ArrayList[String]()
+    foreach error in errors(source, file, limit) { lines.add(error.message()) }
+    return String::join(separator, lines)
+  }
+
+  def errorCodes(source: String, file: String, limit: Int): List[String] {
+    val codes = new ArrayList[String]()
+    foreach error in errors(source, file, limit) {
+      val code = error.errorCodeOrNull()
+      if code != null { codes.add(code) }
+    }
+    return codes
+  }
+}
+
+class HintSuite extends CompilerSuite {
+  // The root bundle is English even on a machine with a Japanese default locale.
+  val control: ResourceBundle.Control = ResourceBundle.Control::getNoFallbackControl(ResourceBundle.Control::FORMAT_PROPERTIES)
+  val en: ResourceBundle = ResourceBundle::getBundle("errorMessage", Locale::ROOT, control)
+  val ja: ResourceBundle = ResourceBundle::getBundle("errorMessage", Locale::JAPANESE, control)
+
+public:
+  def this {}
+
+  def checkTranslation(key: String, example: String): void {
+    test("resolves in the English bundle") {
+      assert(en.getString(key).contains(example), en.getString(key))
+    }
+    test("resolves in the Japanese bundle with actual Japanese text") {
+      val text = ja.getString(key)
+      if example == "Hint:" {
+        assert(text.contains("ヒント"), text)
+        assert(!text.contains("Hint:"), text)
+      } else {
+        assert(text.contains(example), text)
+      }
+      assertNotEquals(text, en.getString(key))
+    }
+  }
+}

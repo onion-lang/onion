@@ -1,0 +1,48 @@
+import { regression.HintSuite }
+
+/**
+ * The Java/Kotlin/C#/Go-style `package` declaration hint (`SyntaxHintClassifier`'s
+ * `PackageDeclaration` case) must resolve through the bilingual `error.parsing.hint.*`
+ * bundle in both locales, like every other hint in that match -- see
+ * OldForInHintI18nSpec for the motivating regression.
+ */
+class PackageDeclarationHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.package_declaration", "Hint:")
+
+    test("fires for a Java/Kotlin/C#-style dotted `package` declaration") {
+      val src = """
+package com.example.app;
+
+class Main {
+public:
+  static def main(args: String[]): Int {
+    return 0
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The example module declaration shown in the hint is literal code, identical in
+      // both bundles, so this assertion holds regardless of the JVM's default locale.
+      assert(msgs.contains("module com.example.app;"), "expected the hint's example module declaration, got: " + msgs)
+    }
+
+    test("fires for a Go-style bare `package main` declaration") {
+      val src = """
+package main
+
+class Main {
+public:
+  static def main(args: String[]): Int {
+    return 0
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      assert(msgs.contains("module main;"), "expected the hint's example module declaration, got: " + msgs)
+    }
+  }
+}
+
+new PackageDeclarationHintI18nSpec().run()

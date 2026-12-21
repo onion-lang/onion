@@ -1,0 +1,32 @@
+import { regression.HintSuite }
+
+/**
+ * The Rust-style `val mut`/`var mut` declaration hint (`SyntaxHintClassifier`'s
+ * `RustStyleMutDeclaration` case) must resolve through the bilingual
+ * `error.parsing.hint.*` bundle in both locales, like every other hint in
+ * that match -- see GoStyleShortVarDeclHintI18nSpec for the same pattern.
+ */
+class RustStyleMutDeclarationHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.rust_style_mut", "Hint:")
+
+    test("fires for a Rust-style `val mut x = 5` declaration") {
+      val src = """
+class Main {
+public:
+  static def main(args: String[]): void {
+    val mut x = 5
+    IO::println(x)
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The substituted keyword and name are literal source text, identical in
+      // both bundles, so this assertion holds regardless of the JVM's default locale.
+      assert(msgs.contains("var x = ..."), "expected the hint's `var x = ...` example, got: " + msgs)
+    }
+  }
+}
+
+new RustStyleMutDeclarationHintI18nSpec().run()

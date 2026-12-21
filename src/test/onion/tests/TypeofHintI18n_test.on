@@ -1,0 +1,39 @@
+import { regression.HintSuite }
+
+/**
+ * A JavaScript/Python-style `typeof expr` runtime type check
+ * (`SyntaxHintClassifier`'s `TypeofCondition` case) must resolve through the
+ * bilingual `error.parsing.hint.*` bundle in both locales, like every other
+ * hint in that family -- see InstanceofHintI18nSpec for the same pattern.
+ * `typeof` isn't a keyword in Onion, so it parses as a bare identifier and
+ * the parser trips on whatever follows it, never on `typeof` itself; the
+ * generic "a block is expected here" fallback pointed nowhere near the
+ * actual mistake. Onion's type check is the `is` operator (`expr is Type`).
+ */
+class TypeofHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.typeof_not_supported", "Hint:")
+
+    test("fires for a JS/Python-style `typeof expr` condition") {
+      val src = """
+class Main {
+public:
+  static def main(args: String[]): void {
+    val x: Object = "hi"
+    if typeof x == "string" {
+      IO::println("yes")
+    }
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The substituted expression is literal source text, identical in both
+      // bundles, so this assertion holds regardless of the JVM's default locale.
+      assert(msgs.contains("x is"), "expected the hint's `is` rewrite, got: " + msgs)
+      assert(msgs.contains("typeof x"), "expected the hint to echo the mistake, got: " + msgs)
+    }
+  }
+}
+
+new TypeofHintI18nSpec().run()

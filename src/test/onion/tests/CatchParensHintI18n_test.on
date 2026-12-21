@@ -1,0 +1,15 @@
+import { regression.HintSuite }
+
+/**
+ * The `catch (e: Exception) { }` hint (`SyntaxHintClassifier`'s parenthesized-catch
+ * case in Parsing.scala) must resolve in both locale bundles, with the Japanese
+ * entry actually written in Japanese rather than falling back to English.
+ */
+class CatchParensHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.catch_parens", "Hint:")
+  }
+}
+
+new CatchParensHintI18nSpec().run()

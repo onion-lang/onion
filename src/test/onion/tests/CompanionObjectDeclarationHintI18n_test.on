@@ -1,0 +1,31 @@
+import { regression.HintSuite }
+
+/**
+ * The Kotlin-style `companion object` hint (`SyntaxHintClassifier`'s
+ * `CompanionObjectDeclaration` case) must resolve through the bilingual
+ * `error.parsing.hint.*` bundle in both locales, like every other hint in
+ * that match -- see ObjectDeclarationHintI18nSpec for the same pattern.
+ */
+class CompanionObjectDeclarationHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.companion_object_declaration", "Hint:")
+
+    test("fires for a Kotlin-style `companion object` nested inside a class") {
+      val src = """
+class Registry {
+public:
+  companion object {
+    static def size(): Int = 0
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The hint's `companion object` example text is literal, identical in both
+      // bundles, so this assertion holds regardless of the JVM's default locale.
+      assert(msgs.contains("companion object"), "expected the companion-object hint, got: " + msgs)
+    }
+  }
+}
+
+new CompanionObjectDeclarationHintI18nSpec().run()

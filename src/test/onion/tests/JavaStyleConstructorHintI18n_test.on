@@ -1,0 +1,31 @@
+import { regression.HintSuite }
+
+/**
+ * The Java-style-constructor hint (`SyntaxHintClassifier`'s `JavaStyleConstructor` case) must
+ * resolve through the bilingual `error.parsing.hint.*` bundle in both locales, like every
+ * other hint in that match -- see OldForInHintI18nSpec for the motivating regression.
+ */
+class JavaStyleConstructorHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.java_style_constructor", "Hint:")
+
+    test("fires for a Java-style `public ClassName(...) { }` constructor") {
+      val src = """
+class Point {
+  val x: Int
+public:
+  public Point(x: Int) {
+    this.x = x
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The example code shown in the hint is literal, identical in both bundles,
+      // so this assertion holds regardless of the JVM's default locale.
+      assert(msgs.contains("def this"), "expected the hint's `def this` example, got: " + msgs)
+    }
+  }
+}
+
+new JavaStyleConstructorHintI18nSpec().run()

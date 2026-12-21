@@ -1,0 +1,35 @@
+import { regression.HintSuite }
+
+/**
+ * The foreach-parens hint (`SyntaxHintClassifier`'s `ForeachParenMistake` case) must
+ * resolve through the bilingual `error.parsing.hint.*` bundle in both locales,
+ * like every other hint in that match -- see OldForInHintI18nSpec for the
+ * motivating regression.
+ */
+class ForeachParensHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.foreach_parens", "Hint:")
+
+    test("fires for a Java/Kotlin/JS-style `foreach (x in xs)` clause") {
+      val src = """
+class Main {
+public:
+  static def main(args: String[]): Int {
+    val xs = [1, 2, 3]
+    foreach (x in xs) {
+      IO::println(x)
+    }
+    return 0
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The example code shown in the hint is literal, identical in both bundles,
+      // so this assertion holds regardless of the JVM's default locale.
+      assert(msgs.contains("foreach x in xs { ... }"), "expected the hint's foreach example, got: " + msgs)
+    }
+  }
+}
+
+new ForeachParensHintI18nSpec().run()

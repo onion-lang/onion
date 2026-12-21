@@ -1,0 +1,31 @@
+import { regression.HintSuite }
+
+/**
+ * The dangling-return-type-colon hint (`SyntaxHintClassifier`'s
+ * `DanglingReturnTypeColon` case, for a `def foo():` header with no return
+ * type before the block) must resolve through the bilingual
+ * `error.parsing.hint.*` bundle in both locales, like every other hint in
+ * that match -- see GuardElseHintI18nSpec for the same pattern.
+ */
+class DanglingReturnTypeColonHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.dangling_return_type_colon", "Hint:")
+
+    test("fires for a `def foo():` header with no return type before the block") {
+      val src = """
+class Main {
+public:
+  def foo():
+    IO::println("hi")
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The substituted method name is literal source text, identical in both
+      // bundles, so this assertion holds regardless of the JVM's default locale.
+      assert(msgs.contains("def foo(...): Void"), "expected the hint's `: Void` example, got: " + msgs)
+    }
+  }
+}
+
+new DanglingReturnTypeColonHintI18nSpec().run()

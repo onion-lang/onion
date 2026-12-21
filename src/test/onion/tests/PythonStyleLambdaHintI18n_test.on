@@ -1,0 +1,32 @@
+import { regression.HintSuite }
+
+/**
+ * The Python-style `lambda x: expr` hint (`SyntaxHintClassifier`'s
+ * `PythonStyleLambdaExpression` case) must resolve through the bilingual
+ * `error.parsing.hint.*` bundle in both locales, like every other hint in
+ * that match -- see NullishCoalescingHintI18nSpec for the same pattern.
+ */
+class PythonStyleLambdaHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.python_style_lambda", "Hint:")
+
+    test("fires for a Python-style `lambda x: expr` expression") {
+      val src = """
+class Main {
+public:
+  static def main(args: String[]): void {
+    val f = lambda x: x + 1
+    IO::println(f)
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The hint text is identical in both bundles' example code, so this
+      // assertion holds regardless of the JVM's default locale.
+      assert(msgs.contains("(x) -> x + 1"), "expected the hint's arrow-lambda example, got: " + msgs)
+    }
+  }
+}
+
+new PythonStyleLambdaHintI18nSpec().run()

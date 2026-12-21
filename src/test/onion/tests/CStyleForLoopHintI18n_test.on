@@ -1,0 +1,33 @@
+import { regression.HintSuite }
+
+/**
+ * The C-style-for-loop hint (`SyntaxHintClassifier`'s `CStyleForLoop` case) must resolve
+ * through the bilingual `error.parsing.hint.*` bundle in both locales, like every other
+ * hint in that match -- see OldForInHintI18nSpec for the motivating regression.
+ */
+class CStyleForLoopHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.c_style_for", "Hint:")
+
+    test("fires for a C-style parenthesized for loop") {
+      val src = """
+class Main {
+public:
+  static def main(args: String[]): Int {
+    for (int i = 0; i < 10; i++) {
+      IO::println(i)
+    }
+    return 0
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The example loop shown in the hint is literal code, identical in both bundles,
+      // so this assertion holds regardless of the JVM's default locale.
+      assert(msgs.contains("for var i: Int = 0; i < 10; i++"), "expected the hint's example loop, got: " + msgs)
+    }
+  }
+}
+
+new CStyleForLoopHintI18nSpec().run()

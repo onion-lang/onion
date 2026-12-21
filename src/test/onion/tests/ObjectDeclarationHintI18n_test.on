@@ -1,0 +1,29 @@
+import { regression.HintSuite }
+
+/**
+ * The Kotlin/Scala-style `object` singleton declaration hint (`SyntaxHintClassifier`'s
+ * `KotlinScalaStyleObjectDeclaration` case) must resolve through the bilingual
+ * `error.parsing.hint.*` bundle in both locales, like every other hint in
+ * that match -- see StructDeclarationHintI18nSpec for the same pattern.
+ */
+class ObjectDeclarationHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.object_declaration", "Hint:")
+
+    test("fires for a Kotlin/Scala-style `object` singleton declaration") {
+      val src = """
+object Registry {
+public:
+  static def size(): Int = 0
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The substituted name is literal source text, identical in both bundles,
+      // so this assertion holds regardless of the JVM's default locale.
+      assert(msgs.contains("class Registry"), "expected the hint's `class Registry` example, got: " + msgs)
+    }
+  }
+}
+
+new ObjectDeclarationHintI18nSpec().run()

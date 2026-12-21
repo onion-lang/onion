@@ -1,0 +1,37 @@
+import { regression.HintSuite }
+
+/**
+ * The Swift-style bare `guard <condition> else { ... }` early-exit hint
+ * (`SyntaxHintClassifier`'s `GuardElseBinding` case) must resolve through
+ * the bilingual `error.parsing.hint.*` bundle in both locales, like every
+ * other hint in that match -- see GuardLetElseHintI18nSpec for the same
+ * pattern with the `let`-binding variant.
+ */
+class GuardElseHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.guard_else", "Hint:")
+
+    test("fires for a Swift-style bare `guard cond else { ... }` early exit") {
+      val src = """
+class Main {
+public:
+  static def main(args: String[]): void {
+    val cond: Boolean = false
+    guard cond else {
+      return
+    }
+    IO::println("ok")
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The substituted condition text is literal source text, identical in
+      // both bundles, so this assertion holds regardless of the JVM's default locale.
+      assert(msgs.contains("if !(cond)"), "expected the hint's `if !(cond)` example, got: " + msgs)
+      assert(!msgs.contains("guard(cond)"), "must not fall back to the nonsensical missing-call-parens hint, got: " + msgs)
+    }
+  }
+}
+
+new GuardElseHintI18nSpec().run()

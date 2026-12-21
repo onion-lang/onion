@@ -1,0 +1,29 @@
+import { regression.HintSuite }
+
+/**
+ * The Java-style-generics hint (`SyntaxHintClassifier`'s `JavaStyleGenericAngleBrackets` case)
+ * must resolve through the bilingual `error.parsing.hint.*` bundle in both locales, like
+ * every other hint in that match -- see OldForInHintI18nSpec for the motivating regression.
+ */
+class JavaStyleGenericsHintI18nSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.java_style_generics", "Hint:")
+
+    test("fires for a Java-style `List<String>` type") {
+      val src = """
+class Main {
+  static def main(args: String[]): void {
+    var xs: List<String> = null
+  }
+}
+"""
+      val msgs = messages(src, "test.on", 10, "\n")
+      // The rewritten type shown in the hint is literal, identical in both bundles,
+      // so this assertion holds regardless of the JVM's default locale.
+      assert(msgs.contains("List[String]"), "expected the hint's `List[String]` example, got: " + msgs)
+    }
+  }
+}
+
+new JavaStyleGenericsHintI18nSpec().run()

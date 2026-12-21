@@ -1,0 +1,137 @@
+import {
+  java.lang.reflect.Modifier
+  java.nio.file.Files
+  java.util.TreeSet
+  java.util.regex.Pattern
+  onion.compiler.effects.EffectInference
+  onion.compiler.effects.EffectTable
+  regression.ReferenceSuite
+}
+
+class EffectCoverageSpec extends ReferenceSuite {
+  val table: String = "src/main/resources/onion/effect-table.txt"
+
+  def matches(path: String, pattern: String): TreeSet[String] {
+    val matcher = Pattern::compile(pattern).matcher(read(path))
+    val names = new TreeSet[String]()
+    while matcher.find() { names.add(matcher.group(1)) }
+    return names
+  }
+
+  def classified(effectful: Boolean): TreeSet[String] {
+    val parsed = EffectTable::parseLines(Files::readAllLines(repo(table)))
+    val names = new TreeSet[String]()
+    foreach entry in parsed.wildcard().entrySet() {
+      if !effectful || !entry.getValue().isEmpty() { names.add(entry.getKey()) }
+    }
+    foreach rule in parsed.exact().entrySet() {
+      if !effectful || !rule.getValue().isEmpty() { names.add(rule.getKey().className()) }
+    }
+    val result = new TreeSet[String]()
+    foreach name in names {
+      if name.startsWith("onion.") { result.add(name.substring(6)) }
+    }
+    return result
+  }
+
+  def library(): TreeSet[String] {
+    val names = new TreeSet[String]()
+    foreach file in filesIn("src/main/java/onion", ".java") {
+      names.add(file.getFileName().toString().replace(".java", ""))
+    }
+    foreach file in filesIn("src/main/onion/onion", ".on") {
+      foreach line in Files::readAllLines(file) {
+        if line.trim() == "module onion" { names.add(file.getFileName().toString().replace(".on", "")) }
+      }
+    }
+    return names
+  }
+
+  def covered(expected: Set[String], actual: Set[String]): void {
+    val missing = new TreeSet[String](expected)
+    missing.removeAll(actual)
+    assert(missing.isEmpty(), "Missing entries " + missing)
+  }
+
+  def declaredNodes(): Set[String] =
+    matches("src/main/onion/onion/compiler/TypedAST.on",
+      "(?s)class\\s+([A-Za-z0-9_]+)\\s*\\((?:[^()]|\\([^()]*\\))*\\)\\s*extends\\s+(?:TypedAST\\.)?(Term|ActionStatement)\\(")
+
+public:
+  def this {
+    test("every typeclass is in the table") {
+      val names = new TreeSet[String]()
+      foreach file in filesIn("src/main/java/onion/typeclass", ".java") {
+        names.add("typeclass." + file.getFileName().toString().replace(".java", ""))
+      }
+      assert(names.contains("typeclass.Numeric"))
+      covered(names, classified(false))
+    }
+
+    test("the table covers every standard library class") {
+      val names = library()
+      assert(!names.isEmpty())
+      covered(names, classified(false))
+    }
+
+    test("the table covers public nested classes with public methods") {
+      val names = new TreeSet[String]()
+      foreach outer in library() {
+        foreach nested in Class::forName("onion." + outer).getDeclaredClasses() {
+          if Modifier::isPublic(nested.getModifiers()) {
+            foreach method in nested.getDeclaredMethods() {
+              if Modifier::isPublic(method.getModifiers()) && !method.isSynthetic() {
+                names.add(nested.getName().substring(6))
+              }
+            }
+          }
+        }
+      }
+      assert(names.contains("Json$Value"))
+      covered(names, classified(false))
+    }
+
+    test("every outer class in the table exists") {
+      covered(matches(table, "(?m)^onion\\.([A-Za-z0-9_]+)[#$]"), library())
+    }
+
+    test("every nested class in the table exists") {
+      foreach name in matches(table, "(?m)^onion\\.([A-Za-z0-9_]+\\$[A-Za-z0-9_$]+)#") {
+        Class::forName("onion." + name)
+      }
+    }
+
+    test("the whole table parses") {
+      EffectTable::parseLines(Files::readAllLines(repo(table)))
+    }
+
+    foreach path in ["docs/reference/effects.md", "docs/ja/reference/effects.md"] {
+      test(path + " lists every effectful library class") {
+        val text = read(path)
+        val names = classified(true)
+        assert(!names.isEmpty())
+        foreach name in names {
+          val outer = name.split("\\$")[0]
+          assert(text.contains(outer), outer)
+        }
+      }
+    }
+
+    test("the walker handles every term and action statement") {
+      val names = declaredNodes()
+      assert(!names.isEmpty())
+      covered(names, EffectInference::handledNodes)
+    }
+
+    test("the walker lists no stale node names") {
+      covered(EffectInference::handledNodes, declaredNodes())
+    }
+
+    test("the Onion walker implements every listed arm") {
+      val arms = matches("src/main/onion-late/onion/compiler/effects/OnionEffectWalk.on", "is TypedAST\\.([A-Za-z0-9_]+):")
+      covered(EffectInference::handledNodes, arms)
+    }
+  }
+}
+
+new EffectCoverageSpec().run()

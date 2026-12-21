@@ -102,14 +102,6 @@ public:
     super.afterEach()
   }
 
-  // On Windows, URL class loaders can keep jars open until the test JVM exits.
-  // The build owns this optional parent and cleans it after the JVM has stopped.
-  def repositoryRoot(): Path {
-    val parent: String? = System::getProperty("onion.test.repositories")
-    if parent != null { return Path::of(parent!!) }
-    return scratch()
-  }
-
   def publish(): Path {
     val repo = Files::createTempDirectory(repositoryRoot(), "repo-")
     artifact(repo, new Dependency(group, "core", "1.0.0"), "Core", "message", greeting, "")

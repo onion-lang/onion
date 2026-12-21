@@ -1,0 +1,29 @@
+module regression
+
+import {
+  java.util.HashMap
+  onion.compiler.*
+  onion.compiler.effects.*
+  onion.compiler.pipeline.CompilationResult
+}
+
+class EffectSuite extends CompilerSuite {
+public:
+  def this {}
+
+  def compileEffects(source: String, file: String): CompilationResult {
+    val config = new CompilerConfig(["."], null, "UTF-8", "", 10).withRunContracts(false)
+    val inputs: List[InputSource] = [new StringInputSource(source, file)]
+    return new OnionCompiler(config).compileDetailed(inputs)
+  }
+
+  def infer(source: String, file: String): Map[String, Set[Effect]] {
+    val result = compileEffects(source, file)
+    assert(!result.hasErrors(), result.allErrors().toString())
+    val effects = new HashMap[String, Set[Effect]]()
+    foreach method in EffectInference::infer(result.debugArtifacts().typedClassesOrNull()!!) {
+      effects.put(method.className() + "#" + method.methodName(), method.effects())
+    }
+    return effects
+  }
+}

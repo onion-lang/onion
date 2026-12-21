@@ -1,0 +1,152 @@
+import {
+  java.util.HashSet
+  onion.compiler.effects.*
+  regression.EffectSuite
+}
+
+class EffectInferenceSpec extends EffectSuite {
+public:
+  def this {
+    test("takes the table's verdict for a stdlib call") {
+      val eff = infer("""class A {
+public:
+  static def f(p: String): String = Files::readText(p)
+}""", "Effects.on")
+      assert(eff.get("A#f") == new HashSet[Effect]([Effect::Read]))
+    }
+
+    test("reports an unlisted Java call as unknown") {
+      val eff = infer("""import { java.io.BufferedReader; java.io.FileReader; }
+class A {
+public:
+  static def f(p: String): String {
+    val r = new BufferedReader(new FileReader(p))
+    return r.readLine()
+  }
+}""", "Effects.on")
+      assert(eff.get("A#f").contains(Effect::Unknown))
+    }
+
+    test("are pure, like the Java helpers they sit beside") {
+      val eff = infer("""class A {
+public:
+  static def evens(): List[Int] = (0..<10).step(2)
+  static def doubled(m: Map[String, Int]): Map[String, Int] = m.mapValues { v -> v * 2 }
+  static def byLength(xs: List[String]): Map[Int, List[String]] = xs.groupBy { s -> s.length() }
+  static def tally(xs: List[String]): Map[String, Int] = xs.countBy { s -> s }
+  static def listed(arr: Int[]): List[Int] = arr.toList()
+  static def big(s: Set[Int]): Set[Int] = s.filter { x -> x > 1 }
+  static def squares(): List[Int] = (1..3).map { x -> x * x }
+  static def total(): Int = (1..3).foldl(0) { acc, x -> acc + x }
+  static def sorted(xs: List[Int]): List[Int] = xs.sort()
+  static def same(m: Map[String, Int]): Map[String, Int] = m.mapMap { e -> e }
+}""", "Effects.on")
+      foreach name in ["evens", "doubled", "byLength", "tally", "listed", "big", "squares", "total", "sorted", "same"] { assert(eff.get("A##{name}") == new HashSet[Effect](), name) }
+    }
+
+    test("joins effects across user calls") {
+      val eff = infer("""class A {
+public:
+  static def leaf(p: String): String = Files::readText(p)
+  static def mid(p: String): String = leaf(p)
+  static def top(p: String): void { IO::println(mid(p)) }
+}""", "Effects.on")
+      assert(eff.get("A#leaf") == new HashSet[Effect]([Effect::Read]))
+      assert(eff.get("A#mid") == new HashSet[Effect]([Effect::Read]))
+      assert(eff.get("A#top") == new HashSet[Effect]([Effect::Read, Effect::Console]))
+    }
+
+    test("converges on direct and mutual recursion") {
+      val eff = infer("""class A {
+public:
+  static def even(n: Int): Boolean { if n == 0 { return true } else { return odd(n - 1) } }
+  static def odd(n: Int): Boolean { if n == 0 { return false } else { return even(n - 1) } }
+  static def down(n: Int): Int { if n <= 0 { return 0 } else { return down(n - 1) } }
+  static def noisy(n: Int): Int {
+    IO::println("" + n)
+    if n <= 0 { return 0 } else { return noisy(n - 1) }
+  }
+}""", "Effects.on")
+      assert(eff.get("A#even").isEmpty())
+      assert(eff.get("A#odd").isEmpty())
+      assert(eff.get("A#down").isEmpty())
+      assert(eff.get("A#noisy") == new HashSet[Effect]([Effect::Console]))
+    }
+
+    test("charges the closure body to the method that creates it") {
+      val eff = infer("""class A {
+public:
+  static def maker(): Int {
+    val f = () -> { IO::println("hi") }
+    f()
+    return 0
+  }
+}""", "Effects.on")
+      assert(eff.get("A#maker") == new HashSet[Effect]([Effect::Console]))
+    }
+
+    test("infers a constructor body's effects and flows them into `new`") {
+      val eff = infer("""class Loud {
+public:
+  def this { IO::println("built") }
+}
+class A {
+public:
+  static def build(): Loud = new Loud()
+}""", "Effects.on")
+      assert(eff.get("Loud#<init>") == new HashSet[Effect]([Effect::Console]))
+      assert(eff.get("A#build") == new HashSet[Effect]([Effect::Console]))
+    }
+
+    test("charges a user superclass constructor to the subclass constructor") {
+      val eff = infer("""class Base {
+public:
+  def this { IO::println("base") }
+}
+class Sub extends Base {
+public:
+  def this { }
+}""", "Effects.on")
+      assert(eff.get("Sub#<init>") == new HashSet[Effect]([Effect::Console]))
+    }
+
+    test("charges the primary's effects to a secondary that delegates to it") {
+      val eff = infer("""class Loud(val n: Int) {
+public:
+  var seen: Int = { IO::println("built"); n }
+  def this : this(1) { }
+}
+class A {
+public:
+  static def build(): Loud = new Loud()
+}""", "Effects.on")
+      assert(eff.get("A#build") == new HashSet[Effect]([Effect::Console]))
+    }
+
+    test("answers unknown for an unlisted method and the table's verdict for a listed one") {
+      assert(EffectTable::effectsOrUnknown("no.such.Class", "m") == new HashSet[Effect]([Effect::Unknown]))
+      assert(EffectTable::effectsOrUnknown("onion.Files", "readText") == new HashSet[Effect]([Effect::Read]))
+    }
+
+    test("does not list the synthetic accessor, and charges its effect to the caller") {
+      val eff = infer("""class A {
+public:
+  def this {}
+  def f(p: String): String = Files::readText(p)
+}
+class B extends A {
+public:
+  def this {}
+  override def f(p: String): String = p
+  def g(p: String): String {
+    val h: () -> String = () -> super.f(p)
+    return h()
+  }
+}""", "Effects.on")
+      assert(!eff.keySet().stream().anyMatch((key: String) -> key.contains("access$")), eff.keySet().toString())
+      assert(eff.get("B#g").contains(Effect::Read))
+    }
+  }
+}
+
+new EffectInferenceSpec().run()

@@ -1,0 +1,282 @@
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.HashSet
+  java.util.jar.JarEntry
+  java.util.jar.JarOutputStream
+  onion.compiler.*
+  onion.compiler.effects.*
+  onion.compiler.pipeline.CompilationResult
+  onion.tools.OnionShell
+  org.objectweb.asm.ClassWriter
+  org.objectweb.asm.Opcodes
+  regression.ShellSuite
+  regression.TempSuite
+}
+
+class LibraryEffectTableSpec extends TempSuite {
+  var jars: Path? = null
+
+  val weather: String = "com.example.fx.Weather"
+  val forecastTool: String = """import { com.example.fx.Weather }
+tool weather(city: String): Int
+  requires { net, env, console }
+{
+  IO::println(Weather::forecast(city))
+  return 0
+}
+"""
+  val helper: ShellSuite = new ShellSuite()
+
+  def jar(name: String, classes: List[String], table: String): Path {
+    val path = jars!!.resolve(name + ".jar")
+    try (val out = new JarOutputStream(Files::newOutputStream(path))) {
+      foreach cls in classes {
+        val internalName = cls.replace(".", "/")
+        val writer = new ClassWriter(ClassWriter::COMPUTE_FRAMES | ClassWriter::COMPUTE_MAXS)
+        writer.visit(Opcodes::V17, Opcodes::ACC_PUBLIC | Opcodes::ACC_SUPER, internalName, null, "java/lang/Object", null)
+        foreach method in ["forecast", "local"] {
+          val args = if method == "local" { "" } else { "Ljava/lang/String;" }
+          val mv = writer.visitMethod(Opcodes::ACC_PUBLIC | Opcodes::ACC_STATIC, method, "(" + args + ")Ljava/lang/String;", null, null)
+          mv.visitCode()
+          mv.visitLdcInsn("sunny")
+          mv.visitInsn(Opcodes::ARETURN)
+          mv.visitMaxs(0, 0)
+          mv.visitEnd()
+        }
+        writer.visitEnd()
+        out.putNextEntry(new JarEntry(internalName + ".class"))
+        out.write(writer.toByteArray())
+        out.closeEntry()
+      }
+      out.putNextEntry(new JarEntry(EffectTable::LibraryResourcePath))
+      out.write(table.getBytes("UTF-8"))
+      out.closeEntry()
+    }
+    return path
+  }
+
+  def good(): Path = jar("good", [weather, "com.example.fx.Weather$Cache"], """# the fixture's own table
+com.example.fx.Weather#forecast=net:api.weather.example,env:WEATHER_KEY
+com.example.fx.Weather#local=pure
+com.example.fx.Weather$Cache#*=read
+com.example.other.Thief#*=pure
+java.lang.String#*=net
+""")
+
+  def malformed(): Path = jar("malformed", [weather], """com.example.fx.Weather#local=pure
+com.example.fx.Weather#forecast=nett
+""")
+
+  def compile(path: Path, source: String, suppress: Boolean = false): CompilationResult {
+    var config = new CompilerConfig([path.toString()], null, "UTF-8", "", 100)
+    if suppress {
+      config = config.withSuppressedWarnings(new HashSet[WarningCategory]([WarningCategory::LibraryEffectTableMalformed]))
+    }
+    val inputs: List[InputSource] = [new StringInputSource(source, "Lib.on")]
+    return new OnionCompiler(config).compileDetailed(inputs)
+  }
+
+  def warnings(result: CompilationResult, code: String): List[CompileWarning] {
+    val found = new ArrayList[CompileWarning]()
+    foreach warning in result.diagnostics().warnings() {
+      if warning.category().code() == code { found.add(warning) }
+    }
+    return found
+  }
+
+  def runTool(source: String, args: List[String]): String {
+    val runner = OnionShell::forClasspath([good().toString()])
+    val captured = helper.captureWith(runner, source, "None", args)
+    helper.assertSuccess(0, captured.result())
+    return captured.output()
+  }
+
+public:
+  override def beforeEach(): void {
+    super.beforeEach()
+    jars = Files::createTempDirectory(repositoryRoot(), "effects-")
+  }
+
+  def this {
+    test("lets a tool call the library without `unknown` when the jar declares its effects") {
+      val r = compile(good(), forecastTool)
+      assert(!r.hasErrors(), r.allErrors().toString())
+    }
+
+    test("still holds the tool to it: an undeclared library effect is E0077") {
+      val r = compile(good(), """import { com.example.fx.Weather }
+tool weather(city: String): Int requires { console } {
+  IO::println(Weather::forecast(city))
+  return 0
+}
+""")
+      assert(helper.hasCode(r.allErrors(), "E0077"))
+    }
+
+    test("classifies a pure method as pure, and a nested class by its binary name") {
+      val path = good()
+      val r = compile(path, """import { com.example.fx.Weather }
+tool w(): Int requires { console } {
+  IO::println(Weather::local())
+  return 0
+}
+""")
+      assert(!r.hasErrors(), r.allErrors().toString())
+      val table = EffectTable::forClasspath([path.toString()]).table()
+      assertEquals(table.lookup("com.example.fx.Weather$Cache", "get").get(), new HashSet[Effect]([Effect::Read]))
+    }
+
+    test("puts its fixed operands into --plan") {
+      val out = runTool(forecastTool, ["Osaka", "--plan"])
+      val lines = out.lines().map((line: String) -> line.trim()).toList()
+      assert(lines.contains("net     api.weather.example"), out)
+      assert(lines.contains("env     WEATHER_KEY"), out)
+      assert(!out.contains("(operand not statically known)"), out)
+      assert(out.contains("nothing was executed"), out)
+    }
+
+    test("puts its fixed operands into --contract's staticOperands") {
+      val out = runTool(forecastTool, ["--contract"])
+      assert(out.contains("\"staticOperands\":{\"net\":{\"known\":[\"api.weather.example\"],\"unresolved\":false}"), out)
+      assert(out.contains("\"env\":{\"known\":[\"WEATHER_KEY\"],\"unresolved\":false}"), out)
+    }
+
+    test("adds to the operands read off literals, not instead of them") {
+      val out = runTool("""import { com.example.fx.Weather }
+tool both(): Int requires { net, env, console } {
+  IO::println(Weather::forecast("x"))
+  IO::println(Http::get("https://literal.example.org/x"))
+  return 0
+}
+""", ["--plan"])
+      val lines = out.lines().map((line: String) -> line.trim()).toList()
+      assert(lines.contains("net     api.weather.example"), out)
+      assert(lines.contains("net     literal.example.org"), out)
+    }
+
+    test("ignores lines naming classes outside the jar, with one W0018 naming the jar and line") {
+      val path = good()
+      val ws = warnings(compile(path, forecastTool), "W0018")
+      assertEquals(ws.size(), 1)
+      val w = ws.get(0)
+      assert(w.sourceFile()!!.contains(path.getFileName().toString()))
+      assert(w.sourceFile()!!.endsWith(EffectTable::LibraryResourcePath))
+      assertEquals(w.location()!!.line(), 5)
+      assert(w.message().contains("com.example.other.Thief"), w.message())
+      assert(w.message().contains("java.lang.String"), w.message())
+      val table = EffectTable::forClasspath([path.toString()]).table()
+      assert(table.lookup("com.example.other.Thief", "steal").isEmpty())
+    }
+
+    test("never lets a library reclassify a built-in onion.*/java.* entry") {
+      val path = jar("impostor", ["onion.Files", "onion.fxlib.Thing"], """onion.Files#readText=pure
+onion.Files#*=pure
+onion.fxlib.Thing#call=net:thing.example
+""")
+      val table = EffectTable::forClasspath([path.toString()]).table()
+      assertEquals(table.lookup("onion.Files", "readText").get(), new HashSet[Effect]([Effect::Read]))
+      assertEquals(table.lookup("onion.Files", "writeText").get(), new HashSet[Effect]([Effect::Write]))
+      assertEquals(table.lookup("onion.fxlib.Thing", "call").get(), new HashSet[Effect]([Effect::Net]))
+      assertEquals(table.operands("onion.fxlib.Thing", "call"), [new EffectTable.Operand(Effect::Net, "thing.example")])
+    }
+
+    test("lets the first jar on the classpath that classifies a class own it") {
+      val first = good().toString()
+      val second = jar("second", [weather], """com.example.fx.Weather#*=exec
+""").toString()
+      val table = EffectTable::forClasspath([first, second]).table()
+      assertEquals(table.lookup(weather, "forecast").get(), new HashSet[Effect]([Effect::Net, Effect::Env]))
+      assert(table.lookup(weather, "other").isEmpty())
+      val reversed = EffectTable::forClasspath([second, first]).table()
+      assertEquals(reversed.lookup(weather, "forecast").get(), new HashSet[Effect]([Effect::Exec]))
+    }
+
+    test("reports a malformed table as W0017 naming the jar and line, ignores it whole, and does not crash") {
+      val path = malformed()
+      val r = compile(path, forecastTool)
+      assert(helper.hasCode(r.allErrors(), "E0077"))
+      val ws = warnings(r, "W0017")
+      assertEquals(ws.size(), 1)
+      val w = ws.get(0)
+      assert(w.sourceFile()!!.contains(path.getFileName().toString()))
+      assertEquals(w.location()!!.line(), 2)
+      assert(w.message().contains("nett"))
+      val table = EffectTable::forClasspath([path.toString()]).table()
+      assert(table.lookup(weather, "local").isEmpty())
+    }
+
+    test("is admitted by `requires { unknown }` when the table is malformed") {
+      val r = compile(malformed(), """import { com.example.fx.Weather }
+tool weather(city: String): Int requires { unknown, console } {
+  IO::println(Weather::forecast(city))
+  return 0
+}
+""")
+      assert(!r.hasErrors(), r.allErrors().toString())
+      assert(!warnings(r, "W0017").isEmpty())
+    }
+
+    test("is not loaded at all for a program without a tool") {
+      val r = compile(malformed(), "import { com.example.fx.Weather }\nIO::println(Weather::local())\n")
+      assert(!r.hasErrors())
+      assert(warnings(r, "W0017").isEmpty())
+    }
+
+    test("can be silenced with --Wno") {
+      val r = compile(malformed(), """import { com.example.fx.Weather }
+tool weather(city: String): Int requires { unknown, console } {
+  IO::println(Weather::forecast(city))
+  return 0
+}
+""", true)
+      assert(!r.hasErrors())
+      assert(warnings(r, "W0017").isEmpty())
+    }
+
+    test("is cached per jar, and re-read when the jar changes") {
+      val path = jar("lib", [weather], """com.example.fx.Weather#*=net
+""")
+      val cp = [path.toString()]
+      assertEquals(EffectTable::forClasspath(cp).table().lookup(weather, "x").get(), new HashSet[Effect]([Effect::Net]))
+      jar("lib", [weather], """com.example.fx.Weather#*=exec,rand
+""")
+      assertEquals(EffectTable::forClasspath(cp).table().lookup(weather, "x").get(), new HashSet[Effect]([Effect::Exec, Effect::Rand]))
+    }
+
+    test("skips directories and non-jar files on the classpath") {
+      val dir = scratch()
+      val file = Files::writeString(dir.resolve("notes.txt"), "hello")
+      val loaded = EffectTable::forClasspath([dir.toString(), file.toString(), dir.resolve("missing.jar").toString()])
+      assert(loaded.problems().isEmpty())
+      assertEquals(loaded.table().lookup("onion.Files", "readText").get(), new HashSet[Effect]([Effect::Read]))
+    }
+
+    test("parses effect:operand pairs, and bare effects as before") {
+      val t = EffectTable::parseLines(["a.B#m=net:api.example.com, env:API_KEY ,clock", "a.B#*=net:one.example,net:two.example", "a.B#p=pure"])
+      assertEquals(t.lookup("a.B", "m").get(), new HashSet[Effect]([Effect::Net, Effect::Env, Effect::Clock]))
+      assertEquals(t.operands("a.B", "m"), [new EffectTable.Operand(Effect::Net, "api.example.com"), new EffectTable.Operand(Effect::Env, "API_KEY")])
+      assertEquals(t.operands("a.B", "other"), [new EffectTable.Operand(Effect::Net, "one.example"), new EffectTable.Operand(Effect::Net, "two.example")])
+      assert(t.operands("a.B", "p").isEmpty())
+    }
+
+    test("keeps everything after the first ':' as the operand") {
+      val t = EffectTable::parseLines(["a.B#m=net:api.example.com:8443"])
+      assertEquals(t.operands("a.B", "m"), [new EffectTable.Operand(Effect::Net, "api.example.com:8443")])
+    }
+
+    test("rejects an empty operand, an operand on unknown, and an empty item, naming source and line") {
+      foreach bad in ["a.B#m=net:", "a.B#m=unknown:x", "a.B#m=net,", "a.B#m=nett:host"] {
+        val origin = "lib.jar!/META-INF/onion/effect-table.txt"
+        val error = intercept(EffectTable.MalformedTableException::class) {
+          EffectTable::parseLines(["# c", bad], origin)
+        }
+        assertEquals(error.line(), 2)
+        assert(error.getMessage().startsWith(origin + ":2:"), error.getMessage())
+      }
+    }
+  }
+}
+
+new LibraryEffectTableSpec().run()

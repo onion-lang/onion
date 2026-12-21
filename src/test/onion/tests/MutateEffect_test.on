@@ -1,0 +1,187 @@
+import {
+  java.util.HashSet
+  onion.compiler.effects.*
+  regression.EffectSuite
+}
+
+class MutateEffectSpec extends EffectSuite {
+  def errorCodes(src: String): List[String] = presentCodes(compileEffects(src, "Mutate.on").allErrors())
+
+public:
+  def this {
+    test("is a field write in a method") {
+      val eff = infer("""class C {
+  var n: Int
+public:
+  def set(v: Int): void { n = v }
+}""", "Mutate.on")
+      assert(eff.get("C#set") == new HashSet[Effect]([Effect::Mutate]))
+    }
+
+    test("is an array element write") {
+      val eff = infer("""class A {
+public:
+  static def f(a: Int[]): void { a[0] = 1 }
+}""", "Mutate.on")
+      assert(eff.get("A#f") == new HashSet[Effect]([Effect::Mutate]))
+    }
+
+    test("is not a field read") {
+      val eff = infer("""class C {
+  var n: Int
+public:
+  def get(): Int = n
+}""", "Mutate.on")
+      assert(eff.get("C#get") == new HashSet[Effect]())
+    }
+
+    test("does not count a constructor initialising its own object") {
+      val eff = infer("""class C {
+  var n: Int
+public:
+  def this(v: Int) { this.n = v }
+}""", "Mutate.on")
+      assert(eff.get("C#<init>") == new HashSet[Effect]())
+    }
+
+    test("counts a constructor writing another object") {
+      val eff = infer("""class C {
+public:
+  var n: Int
+  def this(o: C) { o.n = 1 }
+}""", "Mutate.on")
+      assert(eff.get("C#<init>") == new HashSet[Effect]([Effect::Mutate]))
+    }
+
+    test("passes through a call to a mutating method") {
+      val eff = infer("""class C {
+  var n: Int
+public:
+  def set(v: Int): void { n = v }
+  def reset(): void { set(0) }
+}""", "Mutate.on")
+      assert(eff.get("C#reset") == new HashSet[Effect]([Effect::Mutate]))
+    }
+
+    test("sits next to a world effect without hiding it") {
+      val eff = infer("""class C {
+  var n: Int
+public:
+  def log(v: Int): void { n = v; IO::println("set") }
+}""", "Mutate.on")
+      assert(eff.get("C#log") == new HashSet[Effect]([Effect::Mutate, Effect::Console]))
+    }
+
+    test("treats adding to a list as a mutation") {
+      val eff = infer("""import { java.util.* }
+class A {
+public:
+  static def f(xs: List[Int]): void { xs.add(1) }
+}""", "Mutate.on")
+      assert(eff.get("A#f") == new HashSet[Effect]([Effect::Mutate]))
+    }
+
+    test("treats reading a list as pure") {
+      val eff = infer("""import { java.util.* }
+class A {
+public:
+  static def g(xs: List[Int]): Int = xs.size
+}""", "Mutate.on")
+      assert(eff.get("A#g") == new HashSet[Effect]())
+    }
+
+    test("treats building a fresh collection as pure") {
+      val eff = infer("""import { java.util.* }
+class A {
+public:
+  static def h(): List[Int] = new ArrayList[Int]()
+}""", "Mutate.on")
+      assert(eff.get("A#h") == new HashSet[Effect]())
+    }
+
+    test("treats appending to a StringBuilder as a mutation and printing it as pure") {
+      val eff = infer("""class A {
+public:
+  static def a(sb: StringBuilder): void { sb.append("x") }
+  static def b(sb: StringBuilder): String = sb.toString()
+}""", "Mutate.on")
+      assert(eff.get("A#a") == new HashSet[Effect]([Effect::Mutate]))
+      assert(eff.get("A#b") == new HashSet[Effect]())
+    }
+
+    test("does not count string interpolation as a mutation") {
+      val eff = infer(("class A {\npublic:\n  static def pad(n: Int): String = \"#" + "{n}!\"\n  static def two(a: String, b: Object): String = \"a=#" + "{a}, b=#" + "{b}\"\n  static def plus(n: Int): String = \"\" + n + \"!\"\n}"), "Mutate.on")
+      assert(eff.get("A#pad") == new HashSet[Effect]())
+      assert(eff.get("A#two") == new HashSet[Effect]())
+      assert(eff.get("A#plus") == new HashSet[Effect]())
+    }
+
+    test("still counts an interpolated call that writes") {
+      val eff = infer(("class A {\npublic:\n  static def f(sb: StringBuilder): String = \"#" + "{sb.append(\"x\")}\"\n}"), "Mutate.on")
+      assert(eff.get("A#f").contains(Effect::Mutate), eff.get("A#f").toString())
+    }
+
+    test("still counts interpolating a CharSequence, whose length and charAt may be overridden") {
+      val eff = infer(("class A {\npublic:\n  static def f(e: CharSequence): String = \"#" + "{e}!\"\n}"), "Mutate.on")
+      assert(eff.get("A#f").contains(Effect::Mutate), eff.get("A#f").toString())
+    }
+
+    test("defaults an unlisted method of a mutable class to a mutation, not to pure") {
+      assert(EffectTable::effectsOrUnknown("java.util.List", "aMethodAddedInSomeFutureJdk") == new HashSet[Effect]([Effect::Mutate]))
+      assert(EffectTable::effectsOrUnknown("java.util.List", "add") == new HashSet[Effect]([Effect::Mutate]))
+      assert(EffectTable::effectsOrUnknown("java.util.List", "size") == new HashSet[Effect]())
+      assert(EffectTable::effectsOrUnknown("java.util.ArrayList", "<init>") == new HashSet[Effect]())
+    }
+
+    test("lets a tool write to a list without declaring anything") {
+      val src = """tool collect(n: Int): Int
+{
+  val xs: List[Int] = []
+  xs.add(n)
+  return xs.size
+}
+"""
+      val codes = errorCodes(src)
+      assert(!codes.contains("E0077"), codes.toString())
+      assert(codes.isEmpty(), codes.toString())
+    }
+
+    test("rejects `mutate` as a declared capability") {
+      val codes = errorCodes("""tool t(n: Int): Int
+  requires { mutate }
+{
+  return n
+}
+""")
+      assert(codes.contains("E0079"), codes.toString())
+    }
+
+    test("does not report a declared capability as unused because of mutation") {
+      val codes = errorCodes("""tool t(n: Int): Int
+  requires { console }
+{
+  val xs: List[Int] = []
+  xs.add(n)
+  IO::println("done")
+  return xs.size
+}
+""")
+      assert(codes.isEmpty(), codes.toString())
+    }
+
+    test("keeps `mutate` out of the declarable effects") {
+      assert(!Effect::all.contains(Effect::Mutate))
+      assert(Effect::`internal` == new HashSet[Effect]([Effect::Mutate]))
+      assert(Effect::parse("mutate") == java.util.Optional::of(Effect::Mutate))
+      assert(Effect::parseCapability("mutate").isEmpty())
+      assert(Effect::parseCapability("console") == java.util.Optional::of(Effect::Console))
+    }
+
+    test("renders like any other effect") {
+      assert(Effect::render(new HashSet[Effect]([Effect::Mutate])) == "mutate")
+      assert(Effect::render(new HashSet[Effect]([Effect::Mutate, Effect::Console])) == "console,mutate")
+    }
+  }
+}
+
+new MutateEffectSpec().run()

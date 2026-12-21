@@ -42,7 +42,7 @@ def cp(paths):
     return os.pathsep.join(map(str, paths))
 
 
-def run(tool, *args):
+def run(tool, *args, cwd=ROOT):
     # JDK argument files also work on Windows when the source list exceeds 32 KiB.
     with tempfile.TemporaryDirectory(dir=OUT) as tmp:
         argfile = Path(tmp) / "args"
@@ -50,7 +50,7 @@ def run(tool, *args):
             for arg in args:
                 quoted = str(arg).replace("\\", "\\\\").replace('"', '\\"')
                 f.write(f'"{quoted}"\n')
-        subprocess.run([tool, "@" + str(argfile)], check=True)
+        subprocess.run([tool, "@" + str(argfile)], check=True, cwd=cwd)
 
 
 def sources(root, ext):
@@ -133,7 +133,7 @@ def test_llm(work, compiler, offline):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("task", choices=["build", "dist", "test-java", "test-llm", "test"])
+    parser.add_argument("task", choices=["build", "dist", "test-onion", "test-java", "test-llm", "test"])
     parser.add_argument("--offline", action="store_true")
     args = parser.parse_args()
     os.chdir(ROOT)
@@ -145,6 +145,9 @@ def main():
         if args.task == "dist":
             run("java", "--limit-modules", "java.base", "-cp", dist / "onion.jar",
                 "onion.tools.OnionJar", "cfM", OUT / "onion-dist.zip", "-C", dist, ".")
+        if args.task in ("test-onion", "test"):
+            run("java", "-Xss16m", "-cp", dist / "onion.jar", "onion.tools.OnionCli",
+                "test", "--report-xml", OUT / "onion-tests.xml", cwd=ROOT / "src/test/onion")
         if args.task in ("test-java", "test"):
             run_tests(Path("src/test"), work / "tests",
                       [dist / "onion.jar", *libs, *dependencies("test", args.offline)])

@@ -1,0 +1,151 @@
+module onion.test
+
+import {
+  java.util.ArrayList
+  java.util.LinkedHashMap
+  java.util.Objects
+}
+
+/** One named result. The original throwable retains the user's source location. */
+record TestOutcome(suite: String, name: String, failure: Throwable?) {
+public:
+  def passed(): Boolean = failure == null
+}
+
+/** An invocation of onion test collects named cases on the invoking thread.
+ * Nested project tests restore the enclosing collector when they finish. */
+final class TestSession conforms AutoCloseable {
+  static val current: ThreadLocal[TestSession] = new ThreadLocal[TestSession]()
+  val previous: TestSession? = TestSession::current.get()
+  val results: ArrayList[TestOutcome] = new ArrayList[TestOutcome]()
+
+public:
+  def this { TestSession::current.set(this) }
+
+  def close(): void {
+    if previous == null { TestSession::current.remove() }
+    else { TestSession::current.set(previous!!) }
+  }
+
+  def cases(): List[TestOutcome] = results
+
+  static def publish(outcomes: List[TestOutcome]): Boolean {
+    val session: TestSession? = TestSession::current.get()
+    if session == null { return false }
+    session!!.cases().addAll(outcomes)
+    return true
+  }
+}
+
+/** Register cases with test(name) { ... } and call run() once after registration. */
+class FunSuite(val name: String) {
+  val tests: LinkedHashMap[String, Runnable] = new LinkedHashMap[String, Runnable]()
+  var running: Boolean = false
+
+  static def checkFatal(error: Throwable): void {
+    if (error is VirtualMachineError) || (error is ThreadDeath) || (error is LinkageError) ||
+        (error is InterruptedException) { throw error }
+  }
+
+  def evaluateCase(label: String, body: Runnable): TestOutcome {
+    var failure: Throwable? = null
+    try {
+      beforeEach()
+      body.run()
+    } catch problem: Throwable {
+      checkFatal(problem)
+      failure = problem
+    } finally {
+      try { afterEach() }
+      catch cleanup: Throwable {
+        checkFatal(cleanup)
+        if failure == null { failure = cleanup }
+        else if failure != cleanup { failure!!.addSuppressed(cleanup) }
+      }
+    }
+    return new TestOutcome(suiteName(), label, failure)
+  }
+
+public:
+  def this(): this("") {}
+
+  def suiteName(): String = if name.isEmpty() { getClass().getSimpleName() } else { name }
+
+  def test(label: String, body: Runnable): void {
+    if running { throw new IllegalStateException("Cannot register tests while running " + suiteName()) }
+    if label.trim().isEmpty() { throw new IllegalArgumentException("A test needs a name") }
+    if tests.containsKey(label) { throw new IllegalArgumentException("Duplicate test: " + label) }
+    tests.put(label, body)
+  }
+
+  def beforeAll(): void {}
+  def afterAll(): void {}
+  def beforeEach(): void {}
+  def afterEach(): void {}
+
+  def assert(condition: Boolean): void = Assert::isTrue(condition)
+  def assert(condition: Boolean, clue: String): void = Assert::isTrue(condition, clue)
+  def fail(message: String): void = Assert::fail(message)
+
+  /** MUnit argument order: actual value first, then expected value. */
+  def assertEquals(actual: Object?, expected: Object?): void {
+    if !Objects::deepEquals(expected, actual) { Assert::equals(expected, actual) }
+  }
+
+  def assertNotEquals(actual: Object?, expected: Object?): void {
+    if Objects::deepEquals(expected, actual) { fail("Expected different values, got " + actual) }
+  }
+
+  def intercept[T extends Throwable](expected: Class[T], body: Runnable): T {
+    try { body.run() }
+    catch error: Throwable {
+      checkFatal(error)
+      if expected.isInstance(error) { return expected.cast(error) }
+      throw new AssertionError("Expected " + expected.getName() + " but caught " + error, error)
+    }
+    throw new AssertionError(("Expected " + expected.getName() + " but nothing was thrown") as Object)
+  }
+
+  /** Run all cases and return their outcomes without printing or setting a process exit code. */
+  def evaluate(): List[TestOutcome] {
+    if running { throw new IllegalStateException("Recursive test run: " + suiteName()) }
+    if tests.isEmpty() { throw new IllegalStateException("Empty test suite: " + suiteName()) }
+    val outcomes = new ArrayList[TestOutcome]()
+    running = true
+    try {
+      try {
+        beforeAll()
+        foreach label in tests.keySet() { outcomes.add(evaluateCase(label, tests.get(label))) }
+      } catch problem: Throwable {
+        checkFatal(problem)
+        outcomes.add(new TestOutcome(suiteName(), "beforeAll", problem))
+      } finally {
+        try { afterAll() }
+        catch cleanup: Throwable {
+          checkFatal(cleanup)
+          outcomes.add(new TestOutcome(suiteName(), "afterAll", cleanup))
+        }
+      }
+    } finally { running = false }
+    return outcomes
+  }
+
+  /** Project mode reports through onion test. Standalone scripts fail after the last case. */
+  def run(): void {
+    val results = evaluate()
+    if TestSession::publish(results) { return }
+    var failures = 0
+    var first: Throwable? = null
+    foreach result in results {
+      val error = result.failure()
+      System::out.println("test " + suiteName() + " / " + result.name() + " ... " + (if result.passed() { "ok" } else { "FAILED" }))
+      if error != null {
+        failures++
+        if first == null { first = error }
+        error!!.printStackTrace(System::err)
+      }
+    }
+    System::out.println(results.size() + " tests, " + (results.size() - failures) + " passed, " + failures + " failed")
+    if first != null { throw first!! }
+  }
+}

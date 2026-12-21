@@ -13,10 +13,6 @@ import onion.compiler.SemanticError
  * and the object goes when the Scala it bridges to does (docs/design/self-hosting-endgame.md).
  */
 object ScalaInterop {
-  def resourcePairs(bindings: Array[onion.compiler.ClosureLocalBinding], values: Array[onion.compiler.TypedAST.Term])
-      : Array[(onion.compiler.ClosureLocalBinding, onion.compiler.TypedAST.Term)] =
-    bindings.zip(values)
-
   def semanticError(name: String): SemanticError = SemanticError.valueOf(name)
 
   /** `items` as the `Seq` a Scala varargs parameter takes. */
@@ -32,14 +28,10 @@ object ScalaInterop {
   def orNull[A >: Null](value: Option[A]): A = value.orNull
 
   /** `scope ++ params`: Onion cannot call a symbolic method. */
-  def scopeWith(scope: TypeParamScope, params: JList[TypeParam]): TypeParamScope = scope ++ params.asScala.toSeq
+  def scopeWith(scope: TypeParamScope, params: JList[TypeParam]): TypeParamScope = scope.extended(params)
   /** Links the placeholder that stood in for a type parameter to the parameter it became (#2308): a Scala setter. */
   def link(placeholder: onion.compiler.TypedAST.TypeVariableType, resolved: onion.compiler.TypedAST.TypeVariableType): Unit =
     placeholder.setResolvedParameter(resolved)
-
-  /** A wildcard's lower bound: `Some(lower)` when written, even when it did not resolve (null). */
-  def lowerBound(written: Boolean, lower: onion.compiler.TypedAST.Type): Option[onion.compiler.TypedAST.Type] =
-    if (written) Some(lower) else None
 
   /** A by-name argument evaluated from `block`. */
   def byName[A](block: Supplier[A]): () => A = () => block.get()

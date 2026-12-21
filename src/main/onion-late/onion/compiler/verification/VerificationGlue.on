@@ -19,7 +19,6 @@ import {
   onion.compiler.effects.EffectTable
   onion.compiler.typing.HistoryWritePass
   scala.Option as SOption
-  scala.collection.immutable.Map as SMap
   scala.collection.immutable.Seq as SSeq
   scala.jdk.javaapi.CollectionConverters
 }
@@ -42,7 +41,7 @@ public:
 
   static def shapeEntry(): ContractTable.RoundTrip = ContractTable::forInterface("onion.Shape").get() as ContractTable.RoundTrip
 
-  static def historyAnalysis(config: CompilerConfig, bindings: SOption[SMap[AST.Node, TypedAST.Node]]): HistoryWritePass {
+  static def historyAnalysis(config: CompilerConfig, bindings: SOption[java.util.Map[AST.Node, TypedAST.Node]]): HistoryWritePass {
     val path = String::join(java.io.File::pathSeparator, CollectionConverters::asJava(config.classPath()))
     val table = new ClassTable(path, SOption::apply(ClassTable::shared()))
     return new HistoryWritePass(null, table, bindings)
@@ -74,8 +73,8 @@ final class UnitEffects {
 public:
   def this(config: CompilerConfig, typed: SSeq[TypedAST.ClassDefinition]) {
     this.typed = typed
-    this.table = EffectTable::forClasspath(config.classPath()).table()
-    this.effects = EffectInference::inferUnits(typed, table, true).effects()
+    this.table = EffectTable::forClasspath(CollectionConverters::asJava(config.classPath())).table()
+    this.effects = EffectInference::inferUnits(CollectionConverters::asJava(typed), table, true).effects()
   }
 
   def outside(unit: Object): TreeSet[String] {
@@ -90,7 +89,7 @@ public:
   def classInit(cls: TypedAST.ClassDefinition): Object = new EffectInference.ClassInit(cls)
 
   def firstOutsideCall(body: TypedAST.ActionStatement, owner: TypedAST.ClassDefinition): String? {
-    val sites = EffectInference::callSites(body, typed, effects, table, owner, true)
+    val sites = EffectInference::callSites(body, CollectionConverters::asJava(typed), effects, table, owner, true)
     foreach site in sites {
       if !outsideNames(site.effects()).isEmpty() {
         val init = site.initializerOf()

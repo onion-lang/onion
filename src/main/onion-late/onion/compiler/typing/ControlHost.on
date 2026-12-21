@@ -12,11 +12,11 @@ import {
   onion.compiler.TypedAST
   onion.compiler.Typing
   onion.compiler.toolbox.OnionBoxingRules
-  onion.compiler.typing.session.TypingBodyContext
+  onion.compiler.typing.session.BodyTypingContext
 }
 
 /** Report joins at the expression whose branches could not be reconciled. */
-final class BranchJoin(val context: TypingBodyContext, val node: AST.Node) conforms JoinReport {
+final class BranchJoin(val context: BodyTypingContext, val node: AST.Node) conforms JoinReport {
 public:
   def incompatible(left: TypedAST.Type, right: TypedAST.Type): void {
     val items = new Object[2]
@@ -26,7 +26,7 @@ public:
   }
 }
 
-final class ControlHost(val typing: Typing, val bodyContext: TypingBodyContext, val body: TypingBody) conforms NarrowingQuestions {
+final class ControlHost(val typing: Typing, val bodyContext: BodyTypingContext, val body: TypingBody) conforms NarrowingQuestions {
   val analyzer: OnionNarrowings = new OnionNarrowings()
   val joins: OnionTypeJoins = new OnionTypeJoins()
   val checks: OnionTypingChecks = new OnionTypingChecks()
@@ -116,7 +116,7 @@ public:
   def sameClass(left: TypedAST.ClassType, right: TypedAST.ClassType): Boolean =
     TypeRelations::sameClass(left, right)
   def hasNoLowerBound(w: TypedAST.WildcardType): Boolean =
-    w.lowerBound().isEmpty()
+    !w.hasLowerBound()
   def isSinglePinnable(element: AST.BlockElement): Boolean =
     element is AST.StaticMethodCall || element is AST.UnqualifiedMethodCall || element is AST.ListLiteral || element is AST.MapLiteral
   def nop(location: Location): TypedAST.ActionStatement =

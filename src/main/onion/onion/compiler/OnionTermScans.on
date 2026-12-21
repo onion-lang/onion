@@ -38,14 +38,6 @@ final class OnionTermScans {
 
   static def otherChildren(node: Object): Object[] {
     val out = new ArrayList[Object]()
-    if node is scala.Product {
-      val entries = (node as scala.Product).productIterator()
-      while entries.hasNext() {
-        val child = entries.next()
-        if child != null { out.add(child) }
-      }
-      return out.toArray()
-    }
     val getters = accessors.computeIfAbsent(node.getClass(), { cls -> OnionTermScans::discover(cls) })
     foreach getter in getters {
       try {
@@ -163,7 +155,7 @@ public:
       val resources = (node as TypedAST.Try).resources()
       if resources != null {
         foreach resource in resources {
-          if existsBelow(resource._2(), intoClosures, intoResources, predicate) { return true }
+          if existsBelow(resource.value(), intoClosures, intoResources, predicate) { return true }
         }
       }
     }
@@ -282,7 +274,7 @@ public:
 
   def statement(node: TypedAST.ActionStatement): void {
     if node is TypedAST.Try {
-      foreach resource in (node as TypedAST.Try).resources() { term(resource._2()) }
+      foreach resource in (node as TypedAST.Try).resources() { term(resource.value()) }
     }
     below(node)
   }

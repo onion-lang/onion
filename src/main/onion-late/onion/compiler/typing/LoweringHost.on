@@ -11,11 +11,11 @@ import {
   onion.compiler.SemanticErrorReporter
   onion.compiler.TypedAST
   onion.compiler.Typing
-  onion.compiler.typing.session.TypingBodyContext
+  onion.compiler.typing.session.BodyTypingContext
 }
 
 /** Type and lower block elements in the current method and lexical scope. */
-final class LoweringHost(val typing: Typing, val bodyContext: TypingBodyContext, val body: TypingBody) {
+final class LoweringHost(val typing: Typing, val bodyContext: BodyTypingContext, val body: TypingBody) {
   def noString(): String {
     val absent: String? = null
     return absent as String
@@ -99,13 +99,13 @@ public:
     TypeSubst::withClassOnly(tp, target)
   def recordComponentNames(d: TypedAST.ClassDefinition): String[] {
     val components = d.recordComponents()
-    if !components.isDefined() {
+    if !components.isPresent() {
       val absent: String[]? = null
       return absent as String[]
     }
     val pairs = components.get()
     val names = new String[pairs.length]
-    for var i: Int = 0; i < pairs.length; i++ { names[i] = pairs[i]._1() }
+    for var i: Int = 0; i < pairs.length; i++ { names[i] = pairs[i].name() }
     return names
   }
   def isNullableTypeVariable(tv: TypedAST.TypeVariableType): Boolean =
@@ -219,7 +219,7 @@ public:
     new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::valueOf("ADD"), TypedAST.BasicType::INT, new TypedAST.RefLocal(counter), new TypedAST.IntValue(1))
   def tryStatement(location: Location, bindings: ClosureLocalBinding[], inits: TypedAST.Term[], tryStatement: TypedAST.ActionStatement,
                    catchBindings: ClosureLocalBinding[], catchStatements: TypedAST.ActionStatement[], finallyStatement: TypedAST.ActionStatement): TypedAST.ActionStatement =
-    new TypedAST.Try(location, ScalaInterop::resourcePairs(bindings, inits), tryStatement, catchBindings, catchStatements, finallyStatement)
+    new TypedAST.Try(location, TypedAST::resources(bindings, inits), tryStatement, catchBindings, catchStatements, finallyStatement)
   def isDoBinding(modifiers: Int): Boolean =
     AST::hasModifier(modifiers, AST::M_DO_BINDING())
   def isLocalDef(modifiers: Int): Boolean =

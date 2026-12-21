@@ -19,7 +19,7 @@ import {
  * for a compiler built without this class (docs/design/self-hosting-bootstrap.md, "late
  * sources"). The answer is the host's found(term), error() or notFound().
  */
-final class OnionCallableValues conforms CallableValues {
+final class OnionCallableValues {
   val host: CallableHost
 
   static def isObject(x: Object?): Boolean = x is TypedAST.ObjectType

@@ -107,7 +107,7 @@ final class OnionOutlinePass {
     return null
   }
 
-  static def validateSuperType(run: OutlineRun, node: AST.TypeNode?, mustBeInterface: Boolean, mapper: NameResolver): TypedAST.ClassType? {
+  static def validateSuperType(run: OutlineRun, node: AST.TypeNode?, mustBeInterface: Boolean, mapper: TypeNameResolver): TypedAST.ClassType? {
     val host = run.host
     if node == null { return defaultSuper(run, mustBeInterface) }
     val written = node as AST.TypeNode
@@ -133,7 +133,7 @@ final class OnionOutlinePass {
     return typeRef
   }
 
-  static def addSuperInterfaces(run: OutlineRun, nodes: List[AST.TypeNode], resolver: NameResolver, interfaces: List[TypedAST.ClassType]): void {
+  static def addSuperInterfaces(run: OutlineRun, nodes: List[AST.TypeNode], resolver: TypeNameResolver, interfaces: List[TypedAST.ClassType]): void {
     foreach typeSpec in nodes {
       val superType: Object = validateSuperType(run, typeSpec, true, resolver)
       if superType != null { interfaces.add(superType as TypedAST.ClassType) }
@@ -151,13 +151,13 @@ final class OnionOutlinePass {
     if resolver != null && ast is AST.InterfaceDeclaration {
       val declaration = ast as AST.InterfaceDeclaration
       host.withTypeParams(host.declaredOr(declaration, declaration.typeParametersList()), true, () -> {
-        addSuperInterfaces(run, declaration.superInterfacesList(), resolver as NameResolver, interfaces)
+        addSuperInterfaces(run, declaration.superInterfacesList(), resolver as TypeNameResolver, interfaces)
       })
     } else if resolver != null && ast is AST.ClassDeclaration {
       val declaration = ast as AST.ClassDeclaration
       host.withTypeParams(host.declaredOr(declaration, declaration.typeParametersList()), true, () -> {
-        superClass[0] = validateSuperType(run, declaration.superClass(), false, resolver as NameResolver) as TypedAST.ClassType
-        addSuperInterfaces(run, declaration.superInterfacesList(), resolver as NameResolver, interfaces)
+        superClass[0] = validateSuperType(run, declaration.superClass(), false, resolver as TypeNameResolver) as TypedAST.ClassType
+        addSuperInterfaces(run, declaration.superInterfacesList(), resolver as TypeNameResolver, interfaces)
       })
     }
     constructTypeHierarchy(run, superClass[0], visit)
@@ -478,7 +478,7 @@ final class OnionOutlinePass {
    */
   static def unreadableBy(run: OutlineRun, node: AST.RecordDeclaration, i: Int, arg: AST.Argument, argType: TypedAST.Type): AST.ShapeClause? {
     val host = run.host
-    val resolved: Object = host.jsonTagOfType(argType, (ct: TypedAST.ClassType) -> isJsonRecord(run, ct))
+    val resolved: String? = host.jsonTagOfType(argType, (ct: TypedAST.ClassType) -> isJsonRecord(run, ct))
     val synthesized = host.synthesisArgType(node, i, arg)
     val writtenDesc = host.writtenForm(arg.typeRef().desc())
     var aliasStringShadowed = false

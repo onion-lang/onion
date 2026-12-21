@@ -10,7 +10,7 @@ import {
   onion.compiler.TypedAST
   onion.compiler.Typing
   onion.compiler.toolbox.OnionBoxingRules
-  onion.compiler.typing.session.TypingBodyContext
+  onion.compiler.typing.session.BodyTypingContext
   java.util.ArrayList
 }
 
@@ -24,7 +24,7 @@ public:
   def isVararg(): Boolean = vararg
 }
 
-final class ConstructionHost(val typing: Typing, val bodyContext: TypingBodyContext, val body: TypingBody) {
+final class ConstructionHost(val typing: Typing, val bodyContext: BodyTypingContext, val body: TypingBody) {
   // A vararg failure reported here must not produce a second not-found diagnostic.
   val sentinel: Object = new Object()
 public:
@@ -152,7 +152,7 @@ public:
   def minArguments(c: TypedAST.ConstructorRef): Int =
     (c as TypedAST.ConstructorDefinition).minArguments()
   def defaultOf(arg: TypedAST.MethodArgument): TypedAST.Term =
-    ScalaInterop::orNull(arg.defaultValue())
+    arg.defaultValue().orElse(null as TypedAST.Term)
   def substitutedType(typeRef: TypedAST.ClassType, t: TypedAST.Type): TypedAST.Type =
     TypeSubstitution::substituteType(t, TypeSubstitution::classSubstitution(typeRef), ScalaInterop::emptyMap(), false)
   def mapFromQuietly(node: AST.TypeNode): TypedAST.Type =
@@ -168,7 +168,7 @@ public:
   def applied(raw: TypedAST.ClassType, args: TypedAST.Type[]): TypedAST.ClassType =
     new TypedAST.AppliedClassType(raw, args)
   def hasUpperBound(tp: TypedAST.TypeParameter): Boolean =
-    tp.upperBound().isDefined()
+    tp.upperBound().isPresent()
   def hasNamedArguments(node: AST.NewObject): Boolean =
     ArgumentHelpers::hasNamedArguments(ScalaInterop::list(node.argsList()))
   def defaultsOmittableFrom(c: TypedAST.ConstructorRef): Int =

@@ -726,10 +726,8 @@ final class ExtensionCallReach {
     val absent: TypedAST.Term? = null
     return absent as TypedAST.Term
   }
-  static def basicOption(bt: TypedAST.BasicType?): scala.Option[TypedAST.BasicType] {
-    if bt == null { return scala.Option::empty() }
-    return scala.Option::apply(bt as TypedAST.BasicType)
-  }
+  static def basicOption(bt: TypedAST.BasicType?): java.util.Optional[TypedAST.BasicType] =
+    java.util.Optional::ofNullable(bt as TypedAST.BasicType)
   static def objectType(x: Object): TypedAST.ObjectType = x as TypedAST.ObjectType
   static def scalaList[T](xs: java.util.List[T]): scala.collection.immutable.List[T] = CollectionConverters::asScala(xs).toList()
   static def emptyList[T](): scala.collection.immutable.List[T] = scalaList(new ArrayList[T]())
@@ -789,7 +787,7 @@ public:
     foreach a in arguments {
       if !(a is TypedAST.WildcardType) { return null }
       val w = a as TypedAST.WildcardType
-      if w.lowerBound().isDefined() { return null }
+      if w.hasLowerBound() { return null }
       bounds.add(w.upperBound())
     }
     val boundArray = new TypedAST.Type[bounds.size()]

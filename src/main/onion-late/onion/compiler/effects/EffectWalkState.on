@@ -6,16 +6,13 @@ import {
   java.util.LinkedHashSet
   onion.compiler.Location
   onion.compiler.TypedAST
-  scala.collection.immutable.Seq as ScalaSeq
-  scala.collection.immutable.Set as ScalaSet
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /** A walk records a call in source order. External calls already have their
  *  effects. Program callees are resolved after the fixed point. */
-record RawSite(location: Location, callee: String, resolved: ScalaSet[Effect]?, unit: Object?,
+record RawSite(location: Location, callee: String, resolved: Set[Effect]?, unit: Object?,
                className: String?, method: TypedAST.Method?, target: TypedAST.Term?, args: TypedAST.Term[]?,
-               depth: Int, tableOperands: ScalaSeq[scala.Tuple2[Effect, String]]?, written: Boolean) {
+               depth: Int, tableOperands: List[EffectTable.Operand]?, written: Boolean) {
 public:
   def methodName(): String = if method() == null { "<init>" } else { method()!!.name() }
 }
@@ -30,23 +27,23 @@ final class EffectWalkState {
   val unsitedSet: HashSet[Effect] = new HashSet[Effect]()
 public:
   def this {}
-  def addEffects(eff: ScalaSet[Effect]): void { effects.addAll(CollectionConverters::asJava(eff)) }
+  def addEffects(eff: Set[Effect]): void { effects.addAll(eff) }
   def mutate(): void { effects.add(Effect::Mutate) }
   def unknownNode(): void {
     effects.add(Effect::Unknown)
     unsitedSet.add(Effect::Unknown)
   }
-  def unsited(eff: ScalaSet[Effect]): void {
+  def unsited(eff: Set[Effect]): void {
     addEffects(eff)
-    unsitedSet.addAll(CollectionConverters::asJava(eff))
+    unsitedSet.addAll(eff)
   }
   def callee(unit: Object): Boolean = callees.add(unit)
   def internalSite(location: Location, callee: String, unit: Object, written: Boolean): void {
     raw.add(new RawSite(location, callee, null, unit, null, null, null, null, 0, null, written))
   }
-  def externalSite(location: Location, callee: String, eff: ScalaSet[Effect], cls: String,
+  def externalSite(location: Location, callee: String, eff: Set[Effect], cls: String,
                    member: TypedAST.Method, target: TypedAST.Term, args: TypedAST.Term[], depth: Int,
-                   operands: ScalaSeq[scala.Tuple2[Effect, String]], written: Boolean): void {
+                   operands: List[EffectTable.Operand], written: Boolean): void {
     raw.add(new RawSite(location, callee, eff, null, cls, member, target, args, depth, operands, written))
   }
   def localWrite(index: Int, value: TypedAST.Term, depth: Int): void {

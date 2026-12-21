@@ -9,7 +9,6 @@ import {
   onion.compiler.TypedAST
   onion.compiler.diagnostics.DiagnosticBag
   scala.Option as SOption
-  scala.collection.immutable.Map as SMap
   scala.collection.immutable.Seq as SSeq
   scala.jdk.javaapi.CollectionConverters
 }
@@ -21,7 +20,7 @@ interface CompilerPhase[I, O] {
 
 /** Snapshots of the intermediate trees, available even if a later phase fails. */
 record DebugArtifacts(parsedUnits: SOption[SSeq[AST.CompilationUnit]], rewrittenUnits: SOption[SSeq[AST.CompilationUnit]],
-                      typedClasses: SOption[SSeq[TypedAST.ClassDefinition]], typedBindings: SOption[SMap[AST.Node, TypedAST.Node]])
+                      typedClasses: SOption[SSeq[TypedAST.ClassDefinition]], typedBindings: SOption[java.util.Map[AST.Node, TypedAST.Node]])
 
 /** Diagnostics, timings and intermediate results owned by a single compilation. */
 final class PhaseContext {
@@ -31,7 +30,7 @@ final class PhaseContext {
   var parsed: SOption[SSeq[AST.CompilationUnit]] = SOption::empty()
   var rewritten: SOption[SSeq[AST.CompilationUnit]] = SOption::empty()
   var typed: SOption[SSeq[TypedAST.ClassDefinition]] = SOption::empty()
-  var bindings: SOption[SMap[AST.Node, TypedAST.Node]] = SOption::empty()
+  var bindings: SOption[java.util.Map[AST.Node, TypedAST.Node]] = SOption::empty()
 
 public:
   def this(config: CompilerConfig) { this.settings = config }
@@ -54,5 +53,5 @@ public:
   def setParsedUnits(units: SSeq[AST.CompilationUnit]): void { parsed = new scala.Some(units) }
   def setRewrittenUnits(units: SSeq[AST.CompilationUnit]): void { rewritten = new scala.Some(units) }
   def setTypedClasses(classes: SSeq[TypedAST.ClassDefinition]): void { typed = new scala.Some(classes) }
-  def setTypedBindings(nodes: SMap[AST.Node, TypedAST.Node]): void { bindings = new scala.Some(nodes) }
+  def setTypedBindings(nodes: java.util.Map[AST.Node, TypedAST.Node]): void { bindings = new scala.Some(nodes) }
 }

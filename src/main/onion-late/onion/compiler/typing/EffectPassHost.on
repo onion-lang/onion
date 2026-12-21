@@ -13,8 +13,6 @@ import {
   onion.compiler.effects.EffectText
   onion.compiler.effects.StaticOperands
   onion.compiler.toolbox.MessageBundle
-  scala.collection.immutable.Seq as ScalaSeq
-  scala.jdk.javaapi.CollectionConverters
 }
 
 record EffectSite(location: Location, callee: String, effects: String[], written: Boolean)
@@ -23,7 +21,7 @@ record TermEffects(effects: String[], sites: EffectSite[])
 /** Infer once per purity or capability pass. The pass uses sorted effect names
  *  for diagnostics, and the original call order to locate the offending site. */
 final class EffectPassHost(val typing: Typing) {
-  var classes: ScalaSeq[TypedAST.ClassDefinition]? = null
+  var classes: List[TypedAST.ClassDefinition]? = null
   var result: EffectInference.Result? = null
 
   static def names(effects: Set[Effect]?): String[] {
@@ -42,7 +40,7 @@ final class EffectPassHost(val typing: Typing) {
   }
 public:
   def infer(all: TypedAST.ClassDefinition[]): void {
-    classes = CollectionConverters::asScala(Arrays::asList(all)).toList()
+    classes = Arrays::asList(all)
     result = EffectInference::inferUnits(classes!!, typing.effectTable(), false)
   }
   def ownerClass(md: TypedAST.MethodDefinition): TypedAST.ClassDefinition {

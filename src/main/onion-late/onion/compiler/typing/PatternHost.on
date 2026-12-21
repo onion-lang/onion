@@ -6,10 +6,10 @@ import {
   onion.compiler.LocalContext
   onion.compiler.SemanticError
   onion.compiler.TypedAST
-  onion.compiler.typing.session.TypingBodyContext
+  onion.compiler.typing.session.BodyTypingContext
 }
 
-final class PatternHost(val bodyContext: TypingBodyContext, val body: TypingBody) {
+final class PatternHost(val bodyContext: BodyTypingContext, val body: TypingBody) {
 public:
   def typed(node: AST.Expression, context: LocalContext): TypedAST.Term =
     ScalaInterop::orNull(body.typed(node, context, null))

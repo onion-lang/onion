@@ -106,7 +106,7 @@ public:
       case n is TypedAST.SetStaticField: return visitSetStaticField(n)
       case n is TypedAST.OuterThis: return visitOuterThis(n)
       case n is TypedAST.SynchronizedTerm: return visitSynchronizedTerm(n)
-      else: throw new scala.MatchError(term)
+      else: throw new IllegalArgumentException("Unknown typed tree node " + String::valueOf(term))
     }
   }
 
@@ -123,7 +123,7 @@ public:
       case n is TypedAST.Synchronized: return visitSynchronized(n)
       case n is TypedAST.Throw: return visitThrow(n)
       case n is TypedAST.Try: return visitTry(n)
-      else: throw new scala.MatchError(stmt)
+      else: throw new IllegalArgumentException("Unknown typed tree node " + String::valueOf(stmt))
     }
   }
 }

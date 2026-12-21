@@ -6,10 +6,10 @@ import {
   onion.compiler.SemanticErrorReporter
   onion.compiler.TypedAST
   onion.compiler.toolbox.OnionBoxingRules
-  onion.compiler.typing.session.TypingBodyContext
+  onion.compiler.typing.session.BodyTypingContext
 }
 
-final class MethodTargetHost(val bodyContext: TypingBodyContext) {
+final class MethodTargetHost(val bodyContext: BodyTypingContext) {
 public:
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
     bodyContext.report(error, node, ScalaInterop::varargs(items))

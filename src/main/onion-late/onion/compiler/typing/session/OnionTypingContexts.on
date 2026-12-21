@@ -12,7 +12,7 @@ import {
   onion.compiler.TypedAST
   onion.compiler.Typing
   onion.compiler.WarningReporter
-  onion.compiler.typing.NameResolver
+  onion.compiler.typing.TypeNameResolver
   onion.compiler.typing.TypeParamScope
   scala.Option as ScalaOption
   scala.collection.immutable.Seq as ScalaSeq
@@ -20,40 +20,9 @@ import {
   java.util.Set as Names
 }
 
-/** Keep imports and postponed bounds with their unit. A structural key would hash
- * a whole tree, and merge two different units that happen to be equal. */
-final class OnionUnitContexts conforms UnitContexts {
-  val empty: TypeParamScope
-  val units: IdentityHashMap[AST.CompilationUnit, TypingUnitContext] = new IdentityHashMap[AST.CompilationUnit, TypingUnitContext]()
-  var active: TypingUnitContext? = null
-public:
-  def this(empty: TypeParamScope) { this.empty = empty }
-
-  def contextFor(unit: AST.CompilationUnit): TypingUnitContext {
-    val old: TypingUnitContext? = units.get(unit)
-    if old != null { return old as TypingUnitContext }
-    val fresh = TypingUnitContext::initial(unit, empty)
-    units.put(unit, fresh)
-    return fresh
-  }
-
-  def activate(unit: AST.CompilationUnit): TypingUnitContext {
-    val ctx = contextFor(unit)
-    ctx.`currentDefinition_$eq`(null)
-    ctx.`currentMapper_$eq`(null)
-    ctx.`currentAccess_$eq`(0)
-    ctx.`currentTypeParams_$eq`(empty)
-    ctx.`reportingSuppressed_$eq`(0)
-    active = ctx
-    return ctx
-  }
-
-  def currentContext(): TypingUnitContext = active as TypingUnitContext
-}
-
 /** Read the live unit context on each access. Resolving declarations can switch
  * the active class and mapper after the body pass was created. */
-final class OnionBodyContext conforms BodyContextState {
+final class OnionBodyContext conforms BodyTypingContext {
   val typing: Typing
   val ctx: TypingUnitContext
   val root: TypedAST.ClassType
@@ -70,10 +39,10 @@ public:
 
   def table(): ClassTable = typing.table_()
   def definition(): TypedAST.ClassDefinition = ctx.currentDefinition()
-  def mapper(): NameResolver = ctx.currentMapper()
+  def mapper(): TypeNameResolver = ctx.currentMapper()
   def staticImportedList(): StaticImportList = ctx.staticImports()
   def rootClass(): TypedAST.ClassType = root
-  def sourceFile(): String = ctx.unit().sourceFile()
+  def sourceFile(): String = ctx.unit.sourceFile()
   def load(name: String): TypedAST.ClassType = typing.loadRequired(name)
   def loadOption(name: String): ScalaOption[TypedAST.ClassType] = typing.load(name)
   def topLevelClass(): ScalaOption[TypedAST.ClassType] = typing.loadTopClass()
@@ -94,10 +63,10 @@ public:
    * Only variables outside this set may be narrowed by a top-level null check. */
   def deferredAssignedNames(): Names[String] {
     if deferred != null { return deferred as Names[String] }
-    if ctx.unit() == null { return AssignedVariableScanner::none() }
+    if ctx.unit == null { return AssignedVariableScanner::none() }
     var names = AssignedVariableScanner::none()
     val statements = new ArrayList[Object]()
-    foreach top in ctx.unit().toplevelsList() {
+    foreach top in ctx.unit.toplevelsList() {
       if top is AST.BlockElement { statements.add(top) }
       else { names = AssignedVariableScanner::union(names, assignedNames(top as AST.Node)) }
     }

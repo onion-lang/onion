@@ -121,7 +121,7 @@ public:
     val typed = new ArrayList[TypedAST.ClassDefinition]()
     if artifacts.typedClasses().isDefined() { typed.addAll(CollectionConverters::asJava(artifacts.typedClasses().get())) }
     val bindings: Map[AST.Node, TypedAST.Node] = if artifacts.typedBindings().isDefined() {
-      CollectionConverters::asJava(artifacts.typedBindings().get())
+      artifacts.typedBindings().get()
     } else {
       new java.util.HashMap[AST.Node, TypedAST.Node]()
     }

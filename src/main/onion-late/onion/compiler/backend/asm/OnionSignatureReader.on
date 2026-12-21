@@ -218,11 +218,11 @@ final class OnionSignatureReader {
 
   static def resolveArgument(argument: SignatureNode, r: SignatureResolver): TypedAST.Type? {
     val kind = argument.kindOf()
-    if kind == UNBOUNDED { return new TypedAST.WildcardType(asType(r.root()), scala.Option::empty()) }
+    if kind == UNBOUNDED { return new TypedAST.WildcardType(asType(r.root()), null) }
     val t = resolve(argument.innerOf() as SignatureNode, r)
     if t == null { return null }
-    if kind == EXTENDS { return new TypedAST.WildcardType(t as TypedAST.Type, scala.Option::empty()) }
-    if kind == SUPER { return new TypedAST.WildcardType(asType(r.root()), new scala.Some[TypedAST.Type](t as TypedAST.Type)) }
+    if kind == EXTENDS { return new TypedAST.WildcardType(t as TypedAST.Type, null) }
+    if kind == SUPER { return new TypedAST.WildcardType(asType(r.root()), t as TypedAST.Type) }
     return t
   }
 

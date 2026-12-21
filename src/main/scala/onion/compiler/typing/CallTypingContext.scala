@@ -5,14 +5,14 @@ import scala.jdk.CollectionConverters.*
 import onion.compiler.*
 import onion.compiler.SemanticError.*
 import onion.compiler.TypedAST.*
-import onion.compiler.typing.session.TypingBodyContext
+import onion.compiler.typing.session.BodyTypingContext
 
 import java.util.{TreeSet => JTreeSet}
 
 /** Collection and callback conversions at the Scala call-resolution boundary. */
 abstract class CallTypingContext {
   def typing: Typing
-  def bodyContext: TypingBodyContext
+  def bodyContext: BodyTypingContext
   def body: TypingBody
   def callArguments: CallArgumentOps
   def invocations: InvocationBuilder

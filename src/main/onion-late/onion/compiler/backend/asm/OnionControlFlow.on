@@ -502,7 +502,7 @@ private:
   def reserveResources(): void {
     val resources = node.resources()
     for var i: Int = 0; i < resources.length; i++ {
-      val binding = resources[i]._1()
+      val binding = resources[i].binding()
       val resourceType = AsmUtil::asmType(binding.tp())
       resourceBoxSlots[i] = -1
       if flow.localVars.isBoxed(binding.index()) {
@@ -531,13 +531,13 @@ private:
   def initResources(): void {
     val resources = node.resources()
     for var i: Int = 0; i < resources.length; i++ {
-      flow.terms.visit(resources[i]._2())
+      flow.terms.visit(resources[i].value())
       gen.storeLocal(resourceSlots[i])
       val boxSlot = resourceBoxSlots[i]
       if boxSlot >= 0 {
         gen.loadLocal(boxSlot)
         gen.loadLocal(resourceSlots[i])
-        gen.putField(AsmUtil::boxAsmType(resources[i]._1().tp()), "value", OnionControlFlow::OBJECT)
+        gen.putField(AsmUtil::boxAsmType(resources[i].binding().tp()), "value", OnionControlFlow::OBJECT)
       }
     }
   }

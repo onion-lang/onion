@@ -9,12 +9,12 @@ import {
   onion.compiler.TypedAST
   onion.compiler.Typing
   onion.compiler.toolbox.OnionBoxingRules
-  onion.compiler.typing.session.TypingBodyContext
+  onion.compiler.typing.session.BodyTypingContext
   java.util.ArrayList
   scala.jdk.javaapi.CollectionConverters
 }
 
-final class MemberSelectionHost(val typing: Typing, val bodyContext: TypingBodyContext, val calls: CallTypingContext) {
+final class MemberSelectionHost(val typing: Typing, val bodyContext: BodyTypingContext, val calls: CallTypingContext) {
   // A missing result means the next fallback can try. A null element means the error was reported.
   def outcome(value: scala.Option[scala.Option[TypedAST.Term]]): TypedAST.Term[] {
     if value.isEmpty() { return null }
@@ -110,7 +110,7 @@ public:
     val args = call.parameters()
     val tail = new TypedAST.Term[args.length - 1]
     System::arraycopy(args, 1, tail, 0, tail.length)
-    return new TypedAST.SafeStaticExtensionCall(location, target, call.target(), call.method(), scala.Option::apply(primitive), tail)
+    return new TypedAST.SafeStaticExtensionCall(location, target, call.target(), call.method(), java.util.Optional::ofNullable(primitive), tail)
   }
   def tryRecordCopy(node: AST.SafeMethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, context: LocalContext): TypedAST.Term[] =
     outcome(calls.tryRecordCopy(node, node.name(), ScalaInterop::list(node.argsList()), ScalaInterop::list(node.typeArgsList()),

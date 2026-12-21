@@ -19,9 +19,9 @@ class EffectTableDocCoverageSpec extends AnyFunSpec {
 
   private def effectfulOnionClasses: Set[String] = {
     val lines = Files.readAllLines(Path.of("src/main/resources/onion/effect-table.txt")).asScala.iterator
-    val parsed = EffectTable.parseLines(lines)
-    val fromWildcards = parsed.wildcard.collect { case (cls, effects) if effects.nonEmpty => cls }
-    val fromExact = parsed.exact.collect { case ((cls, _), effects) if effects.nonEmpty => cls }
+    val parsed = EffectTable.parseLines(lines.toList.asJava)
+    val fromWildcards = parsed.wildcard.asScala.collect { case (cls, effects) if !effects.isEmpty => cls }
+    val fromExact = parsed.exact.asScala.collect { case (key, effects) if !effects.isEmpty => key.className }
     (fromWildcards ++ fromExact).toSet
       .filter(_.startsWith("onion."))
       .map(_.stripPrefix("onion."))

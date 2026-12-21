@@ -235,9 +235,9 @@ in Onion.
 | Fixpoint | stage 1 (late sources rewritten by Scala) and stage 2 (by Onion) give identical class files |
 | Speed | not slower: about 13 ms against 28 ms for the two late sources (6,600 lines) |
 
-**What Scala still does for it** (`Glue.scala`, about 140 lines): a Java view of a
-Scala `List` or `Option`, a `copy` with one field replaced, a list of tuples. All of
-it goes when the AST is written in Onion.
+`OnionRewriting.on` now reads AST fields and shape metadata directly.
+`rewrite/RewriteSupport.on` builds errors, preserves their source locations and
+checks the configured classpath without inheriting the compiler's own classes.
 
 **Gaps found**
 

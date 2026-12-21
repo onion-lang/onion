@@ -9,10 +9,12 @@ import scala.jdk.CollectionConverters.*
  * ************************************************************** */
 package onion.compiler
 
+import scala.jdk.CollectionConverters.*
+
 
 import _root_.scala.jdk.CollectionConverters._
 import _root_.onion.compiler.toolbox.{Paths, Systems}
-import _root_.onion.compiler.typing.{NameResolver, TypeAliasEntry, TypeParam, TypeNodeResolution, TypeParamScope, TypingDiagnostics}
+import _root_.onion.compiler.typing.{TypeNameResolver, TypeAliasEntry, TypeParam, TypeNodeResolution, TypeParamScope, TypingDiagnostics}
 import _root_.onion.compiler.typing.session.{AstBindingIndex, ExtensionTable, TypeAliasRegistry, TypingGlobalState, TypingSession, TypingUnitContext}
 import _root_.onion.compiler.TypedAST._
 import collection.mutable.{Map}
@@ -62,7 +64,7 @@ import collection.mutable.{Map}
  * == Key Components ==
  *
  *   - [[ClassTable]]: Symbol table for class definitions
- *   - [[onion.compiler.typing.NameResolver]]: Resolves type names to types
+ *   - [[onion.compiler.typing.TypeNameResolver]]: Resolves type names to types
  *   - [[LocalContext]]: Tracks local variable scopes
  *   - [[SemanticErrorReporter]]: Collects type errors
  *
@@ -146,7 +148,7 @@ object Typing {
 }
 
 class Typing(config: CompilerConfig) {
-  private[compiler] val emptyTypeParams = TypeParamScope(Map.empty)
+  private[compiler] val emptyTypeParams = new TypeParamScope()
 
   private[compiler] def boxedClass(`type`: BasicType): ClassType =
     `type` match
@@ -175,16 +177,16 @@ class Typing(config: CompilerConfig) {
     loop(descriptor, 0)
   }
   private val globalState = TypingGlobalState(
-    table = new ClassTable(classpath(config.classPath), if (ClassTable.classpathFirst) None else Some(ClassTable.shared)),
-    bindings = new AstBindingIndex,
-    mappers = Map[String, NameResolver](),
+    new ClassTable(classpath(config.classPath), if (ClassTable.classpathFirst) None else Some(ClassTable.shared)),
+    new AstBindingIndex,
+    Map[String, TypeNameResolver](),
     // Identity-keyed for the same reason as AstBindingIndex: a structural key hashes the
     // whole declaration subtree on every lookup.
-    declaredTypeParams = new java.util.IdentityHashMap[AST.Node, Seq[TypeParam]]().asScala,
-    typeAliases = new TypeAliasRegistry,
-    extensions = ExtensionTable.create(),
-    diagnostics = new SemanticErrorReporter(config.maxErrorReports),
-    warnings = new WarningReporter(config.warningLevel, config.suppressedWarnings)
+    new java.util.IdentityHashMap[AST.Node, Seq[TypeParam]]().asScala,
+    new TypeAliasRegistry,
+    new ExtensionTable(name => Typing.builtinExtensions.getOrElse(name, Nil).asJava),
+    new SemanticErrorReporter(config.maxErrorReports),
+    new WarningReporter(config.warningLevel, config.suppressedWarnings)
   )
   private[compiler] val session = new TypingSession(config, globalState, emptyTypeParams)
   /** (trait FQCN, type argument FQCN) -> the instance class declared for it, across
@@ -204,8 +206,8 @@ class Typing(config: CompilerConfig) {
    */
   private[compiler] lazy val effectTable: onion.compiler.effects.EffectTable.Table = {
     import onion.compiler.effects.EffectTable.ProblemKind
-    val loaded = onion.compiler.effects.EffectTable.forClasspath(config.classPath)
-    for (p <- loaded.problems) {
+    val loaded = onion.compiler.effects.EffectTable.forClasspath(config.classPath.asJava)
+    for (p <- loaded.problems.asScala) {
       val at = Location(p.line, 1)
       p.kind match {
         case ProblemKind.Malformed    => globalState.warnings.libraryEffectTableMalformed(p.source, at, p.message)
@@ -246,7 +248,7 @@ class Typing(config: CompilerConfig) {
   private[compiler] def dropProvedEnsuresGuard(className: String, methodName: String, location: Location): Unit =
     if (config.contracts == ContractMode.Runtime)
       Option(table_.classes.getOrNull(className)).foreach { definition =>
-        Option(definition.ensuresGuards.remove((methodName, location))).foreach { guards =>
+        Option(definition.ensuresGuards.remove(new TypedAST.EnsuresGuardKey(methodName, location))).foreach { guards =>
           definition.methods.asScala.collect { case m: MethodDefinition if m.name == methodName && m.location == location => m }.foreach { m =>
             val kept = m.block.statements.filterNot(st => guards.asScala.exists(_ eq st))
             if (kept.length != m.block.statements.length) m.setBlock(new StatementBlock(m.block.location, kept))
@@ -325,9 +327,9 @@ class Typing(config: CompilerConfig) {
 
   def withSuppressedReporting[A](block: => A): A = {
     val unitContext = currentUnitContext
-    unitContext.reportingSuppressed += 1
+    unitContext.setReportingSuppressed(unitContext.reportingSuppressed + 1)
     try block
-    finally unitContext.reportingSuppressed -= 1
+    finally unitContext.setReportingSuppressed(unitContext.reportingSuppressed - 1)
   }
 
   /**
@@ -340,26 +342,17 @@ class Typing(config: CompilerConfig) {
    */
   private[compiler] def reportBoundError(call: AST.Node, error: SemanticError, node: AST.Node, items: AnyRef*): Unit =
     if (reportingEnabled) report(error, node, items*)
-    else currentUnitContext.mutedBoundErrors += (call -> (() => report(error, node, items*)))
+    else currentUnitContext.mutedBoundErrors.add(AST.pair[AST.Node, Runnable](call, () => report(error, node, items*)))
 
-  private[compiler] def mutedBoundErrorMark: Int = currentUnitContext.mutedBoundErrors.length
+  private[compiler] def mutedBoundErrorMark: Int = currentUnitContext.mutedBoundErrors.size
 
   /**
    * Ties the bound errors muted since `mark` for the call `node` itself to `term`, its
    * result. The rest were found by a typing whose result was not returned here, such as a
    * speculative re-type the caller judged on its own, and are dropped as before.
    */
-  private[compiler] def claimMutedBoundErrors(mark: Int, node: AST.Node, term: Option[TypedAST.Term]): Unit = {
-    val ctx = currentUnitContext
-    if (ctx.mutedBoundErrors.length > mark) {
-      val own = ctx.mutedBoundErrors.drop(mark).collect { case (call, report) if call eq node => report }.toList
-      ctx.mutedBoundErrors.dropRightInPlace(ctx.mutedBoundErrors.length - mark)
-      for (t <- term if own.nonEmpty) {
-        val prior = Option(ctx.boundErrorsByTerm.get(t)).getOrElse(Nil)
-        ctx.boundErrorsByTerm.put(t, prior ++ own)
-      }
-    }
-  }
+  private[compiler] def claimMutedBoundErrors(mark: Int, node: AST.Node, term: Option[TypedAST.Term]): Unit =
+    currentUnitContext.claimMutedBoundErrors(mark, node, term.orNull)
 
   /** Reports, once, the bound errors kept with `term` or any term beneath it. */
   private[compiler] def reportBoundErrorsKeptIn(term: TypedAST.Term): Unit = {
@@ -367,7 +360,7 @@ class Typing(config: CompilerConfig) {
     if (!kept.isEmpty && reportingEnabled) {
       new OnionTermScans().exists(term, true, true, node => {
         val errors = kept.remove(node)
-        if (errors != null) errors.foreach(_())
+        if (errors != null) errors.forEach(_.run())
         kept.isEmpty
       })
     }
@@ -392,17 +385,15 @@ class Typing(config: CompilerConfig) {
    */
   private[compiler] def withDeferredBoundChecks[A](block: => A): A = {
     val ctx = currentUnitContext
-    ctx.deferringBoundChecks += 1
+    ctx.setDeferringBoundChecks(ctx.deferringBoundChecks + 1)
     val outermost = ctx.deferringBoundChecks == 1
     try {
       val result = block
       if (outermost) {
-        val pending = ctx.deferredBoundChecks.toList
-        ctx.deferredBoundChecks.clear()
-        pending.foreach(_())
+        ctx.takeBoundChecks().run()
       }
       result
-    } finally ctx.deferringBoundChecks -= 1
+    } finally ctx.setDeferringBoundChecks(ctx.deferringBoundChecks - 1)
   }
 
   /**
@@ -411,15 +402,13 @@ class Typing(config: CompilerConfig) {
    */
   private[compiler] def holdBoundChecks(block: Runnable): Runnable = {
     val ctx = currentUnitContext
-    ctx.deferringBoundChecks += 1
+    ctx.setDeferringBoundChecks(ctx.deferringBoundChecks + 1)
     try {
       block.run()
       if (ctx.deferringBoundChecks == 1) {
-        val pending = ctx.deferredBoundChecks.toList
-        ctx.deferredBoundChecks.clear()
-        () => pending.foreach(_())
+        ctx.takeBoundChecks()
       } else () => ()
-    } finally ctx.deferringBoundChecks -= 1
+    } finally ctx.setDeferringBoundChecks(ctx.deferringBoundChecks - 1)
   }
 
   /** True while inside [[withDeferredBoundChecks]]; bound checks queue instead of run. */
@@ -427,7 +416,7 @@ class Typing(config: CompilerConfig) {
 
   /** Queues a bound check to run when the current [[withDeferredBoundChecks]] flushes. */
   private[compiler] def deferBoundCheck(check: () => Unit): Unit =
-    currentUnitContext.deferredBoundChecks += check
+    currentUnitContext.deferredBoundChecks.add(() => check())
 
   def report(error: SemanticError, node: AST.Node, items: AnyRef*): Unit = {
     report(error, node.location, items*)
@@ -520,14 +509,14 @@ class Typing(config: CompilerConfig) {
   private[compiler] def ownsTopClass: Boolean =
     topLevelContainerOwners.get(topClass).forall(_ eq unit_) || duplicateScriptUnits.contains(unit_)
   /** The name resolver of this unit's own container, if it has one. */
-  private[compiler] def findTopClassMapper: Option[NameResolver] = if (ownsTopClass) find(topClass) else None
+  private[compiler] def findTopClassMapper: Option[TypeNameResolver] = if (ownsTopClass) find(topClass) else None
   def loadArray(base: Type, dimension: Int): ArrayType = table_.loadArray(base, dimension)
   def rootClass: ClassType = table_.rootClass
   def problems: Array[CompileError] = diagnostics.problems
   /** Error count so far; used to checkpoint speculative closure-body typing (issue #316). */
   private[compiler] def problemCount: Int = diagnostics.problemCount
   def warnings: Seq[CompileWarning] = diagnostics.warnings
-  def typedBindings: scala.collection.immutable.Map[AST.Node, TypedAST.Node] = session.global.bindings.allTypedBindings
+  def typedBindings: java.util.Map[AST.Node, TypedAST.Node] = session.global.bindings.allTypedBindings
   def sourceClasses: Array[ClassDefinition] = table_.classes.values.asScala.toArray
   def topClass: String = {
     val module = unit_.module
@@ -537,14 +526,14 @@ class Typing(config: CompilerConfig) {
   private[compiler] def put(astNode: AST.Node, kernelNode: Node): Unit = {
     session.global.bindings.bind(astNode, kernelNode)
   }
-  private[compiler] def lookupAST(kernelNode: Node): Option[AST.Node] = session.global.bindings.astOf(kernelNode)
-  private[compiler] def lookupKernelNode(astNode: AST.Node): Option[Node] = session.global.bindings.typedOf(astNode)
+  private[compiler] def lookupAST(kernelNode: Node): Option[AST.Node] = Option(session.global.bindings.astOrNull(kernelNode))
+  private[compiler] def lookupKernelNode(astNode: AST.Node): Option[Node] = Option(session.global.bindings.typedOrNull(astNode))
   /** Typed lookup: returns the typed node bound to `astNode` if it exists and has type `A`. */
   private[compiler] def kernelNodeOf[A <: Node : scala.reflect.ClassTag](astNode: AST.Node): Option[A] =
     lookupKernelNode(astNode).collect { case a: A => a }
   def typedNodeOf(astNode: AST.Node): Option[TypedAST.Node] = lookupKernelNode(astNode)
-  private[compiler] def add(className: String, mapper: NameResolver): Unit = session.global.mappers(className) = mapper
-  private[compiler] def find(className: String): Option[NameResolver] = session.global.mappers.get(className)
+  private[compiler] def add(className: String, mapper: TypeNameResolver): Unit = session.global.mappers(className) = mapper
+  private[compiler] def find(className: String): Option[TypeNameResolver] = session.global.mappers.get(className)
   // Extension method registration
   private[compiler] def registerExtensionDeclaration(decl: AST.ExtensionDeclaration, container: ClassDefinition): Unit = {
     session.global.extensions.registerDeclaration(decl, container)
@@ -555,7 +544,7 @@ class Typing(config: CompilerConfig) {
     session.global.extensions.registerMethod(receiverFqcn, method)
   }
   private[compiler] def lookupExtensionMethods(receiverFqcn: String): Seq[ExtensionMethodDefinition] =
-    session.global.extensions.methodsFor(receiverFqcn)
+    session.global.extensions.methodsOf(receiverFqcn).asScala.toSeq
   private def createName(moduleName: String, simpleName: String): String = (if (moduleName != null) moduleName + "." else "") + simpleName
   private def classpath(paths: Seq[String]): String =
     paths.mkString(Systems.pathSeparator)
@@ -568,7 +557,7 @@ class Typing(config: CompilerConfig) {
   private[compiler] def mapFrom(typeNode: AST.TypeNode): Option[Type] =
     Option(typeNodes.mapFrom(typeNode, mapper_, false))
 
-  private[compiler] def mapFrom(typeNode: AST.TypeNode, mapper: NameResolver): Option[Type] =
+  private[compiler] def mapFrom(typeNode: AST.TypeNode, mapper: TypeNameResolver): Option[Type] =
     Option(typeNodes.mapFrom(typeNode, mapper, false))
 
   /** Like [[mapFrom]] but for an `extension` block's receiver type specifically: adds a
@@ -581,7 +570,7 @@ class Typing(config: CompilerConfig) {
   private[compiler] def mapFromDeclared(typeNode: AST.TypeNode): Option[Type] =
     Option(typeNodes.mapFrom(typeNode, mapper_, true))
 
-  private[compiler] def mapFromDeclared(typeNode: AST.TypeNode, mapper: NameResolver): Option[Type] =
+  private[compiler] def mapFromDeclared(typeNode: AST.TypeNode, mapper: TypeNameResolver): Option[Type] =
     Option(typeNodes.mapFrom(typeNode, mapper, true))
 
   private[compiler] inline def openTypeParams[A](scope: TypeParamScope)(inline block: A): A = {
@@ -605,10 +594,10 @@ class Typing(config: CompilerConfig) {
   // directly through each pass's TypingUnitContext instead.
   private[compiler] def table_ : ClassTable = session.global.table
   private[compiler] def currentDefinition: ClassDefinition = currentUnitContext.currentDefinition
-  private[compiler] def mapper_ : NameResolver = currentUnitContext.currentMapper
+  private[compiler] def mapper_ : TypeNameResolver = currentUnitContext.currentMapper
   private[compiler] def unit_ : AST.CompilationUnit = currentUnitContext.unit
   private[compiler] def typeParams_ : TypeParamScope = currentUnitContext.currentTypeParams
-  private[compiler] def setTypeParams(value: TypeParamScope): Unit = currentUnitContext.currentTypeParams = value
+  private[compiler] def setTypeParams(value: TypeParamScope): Unit = currentUnitContext.setCurrentTypeParams(value)
   private[compiler] def declaredTypeParams_ : collection.mutable.Map[AST.Node, Seq[TypeParam]] = session.global.declaredTypeParams
   private[compiler] def typeAliases_ : collection.mutable.Map[String, TypeAliasEntry] = session.global.typeAliases.entries
   private[compiler] def typeAliasResolutionStack_ : collection.mutable.Set[String] = session.global.typeAliases.resolutionStack

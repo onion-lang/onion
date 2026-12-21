@@ -15,7 +15,6 @@ import {
   onion.compiler.Typing
   onion.compiler.generics.Erasure
   onion.compiler.toolbox.OnionBoxingRules
-  onion.compiler.typing.session.NameResolutionContext
   onion.compiler.typing.session.TypingUnitContext
   java.util.ArrayList
   java.util.Collections
@@ -30,7 +29,7 @@ import {
 final class OutlinePassHost(val typing: Typing, val unitContext: TypingUnitContext) {
   def descriptors(m: AST.MethodDeclaration): String[] {
     val params = createTypeParams(m.typeParametersList())
-    val scope = unitContext.currentTypeParams().`$plus$plus`(params)
+    val scope = unitContext.currentTypeParams().extended(scala.jdk.javaapi.CollectionConverters::asJava(params))
     val previous = typing.typeParams_()
     typing.setTypeParams(scope)
     try {
@@ -50,7 +49,7 @@ final class OutlinePassHost(val typing: Typing, val unitContext: TypingUnitConte
 public:
   def noAnnotations(): SSet[String] = ScalaInterop::emptySet()
   def unit(): AST.CompilationUnit =
-    unitContext.unit()
+    unitContext.unit
   def toplevels(): AST.Toplevel[] =
     unit().toplevelsList().toArray(new AST.Toplevel[0])
   def table(): ClassTable =
@@ -78,26 +77,26 @@ public:
     typing.put(node, kernel)
   def useTopClassMapper(): void {
     val found = typing.findTopClassMapper()
-    if found.isDefined() { unitContext.`currentMapper_$eq`(found.get()) }
+    if found.isDefined() { unitContext.setCurrentMapper(found.get()) }
   }
   def enter(definition: TypedAST.ClassDefinition): void {
-    unitContext.`currentDefinition_$eq`(definition)
+    unitContext.setCurrentDefinition(definition)
     useMapperOf(definition.name())
   }
   def useMapperOf(name: String): void {
     val found = typing.find(name)
-    if found.isDefined() { unitContext.`currentMapper_$eq`(found.get()) }
+    if found.isDefined() { unitContext.setCurrentMapper(found.get()) }
   }
   def currentDefinition(): TypedAST.ClassDefinition =
     unitContext.currentDefinition()
-  def currentMapper(): NameResolver =
+  def currentMapper(): TypeNameResolver =
     unitContext.currentMapper()
-  def resolverOf(name: String): NameResolver =
+  def resolverOf(name: String): TypeNameResolver =
     ScalaInterop::orNull(typing.find(name))
   def currentAccess(): Int =
     unitContext.currentAccess()
   def setCurrentAccess(access: Int): void =
-    unitContext.`currentAccess_$eq`(access)
+    unitContext.setCurrentAccess(access)
   def createTypeParams(nodes: List[AST.TypeParameter]): SSeq[TypeParam] =
     typing.createTypeParams(ScalaInterop::list(nodes))
   def declaredOr(node: AST.Node, nodes: List[AST.TypeParameter]): SSeq[TypeParam] {
@@ -126,7 +125,7 @@ public:
   def typeParameters(params: SSeq[TypeParam]): TypedAST.TypeParameter[] {
     val result = new ArrayList[TypedAST.TypeParameter]()
     foreach param in CollectionConverters::asJava(params) {
-      result.add(new TypedAST.TypeParameter(param.name(), scala.Option::apply(CallParts::asType(param.upperBound())),
+      result.add(new TypedAST.TypeParameter(param.name(), java.util.Optional::ofNullable(CallParts::asType(param.upperBound())),
         param.variableType().nullability(), scala.jdk.javaapi.CollectionConverters::asJava(param.constraints())))
     }
     return result.toArray(new TypedAST.TypeParameter[0])
@@ -141,14 +140,14 @@ public:
     if nodes.isEmpty() { return }
     val params = new ArrayList[TypedAST.TypeParameter]()
     foreach node in nodes {
-      params.add(new TypedAST.TypeParameter(node.name(), scala.Option::apply(CallParts::asType(rootClass())),
+      params.add(new TypedAST.TypeParameter(node.name(), java.util.Optional::ofNullable(CallParts::asType(rootClass())),
         TypedAST.Nullability::Platform, new ArrayList[TypedAST.ClassType]()))
     }
     definition.setTypeParameters(params.toArray(new TypedAST.TypeParameter[0]))
   }
   def withTypeParams(params: SSeq[TypeParam], fresh: Boolean, body: Runnable): void {
     val base = if fresh { typing.emptyTypeParams() } else { unitContext.currentTypeParams() }
-    val scope = base.`$plus$plus`(params)
+    val scope = base.extended(scala.jdk.javaapi.CollectionConverters::asJava(params))
     val previous = typing.typeParams_()
     if (scope as Object) === (previous as Object) { body.run(); return }
     typing.setTypeParams(scope)
@@ -162,7 +161,7 @@ public:
   }
   def mapFrom(node: AST.TypeNode): TypedAST.Type =
     ScalaInterop::orNull(typing.mapFromDeclared(node))
-  def mapFrom(node: AST.TypeNode, mapper: NameResolver): TypedAST.Type =
+  def mapFrom(node: AST.TypeNode, mapper: TypeNameResolver): TypedAST.Type =
     ScalaInterop::orNull(typing.mapFromDeclared(node, mapper))
   def plainString(at: AST.TypeNode): TypedAST.Type =
     mapFrom(new AST.TypeNode(at.location(), new AST.ReferenceType("String", false), at.isRelaxed()))
@@ -235,7 +234,7 @@ public:
   def nameArguments(ctor: TypedAST.ConstructorDefinition, args: List[AST.Argument], types: TypedAST.Type[]): void {
     val params = new TypedAST.MethodArgument[Math::min(args.size(), types.length)]
     for var i: Int = 0; i < params.length; i++ {
-      params[i] = new TypedAST.MethodArgument(args.get(i).name(), types[i], scala.Option::empty())
+      params[i] = new TypedAST.MethodArgument(args.get(i).name(), types[i], java.util.Optional::empty())
     }
     ctor.setArgumentsWithDefaults(params)
   }
@@ -246,12 +245,9 @@ public:
   def block(statements: TypedAST.ActionStatement[]): TypedAST.StatementBlock =
     new TypedAST.StatementBlock(null, statements)
   def setRecordComponents(definition: TypedAST.ClassDefinition, names: String[], types: TypedAST.Type[]): void {
-    val parts = new ArrayList[scala.Tuple2[String, TypedAST.Type]]()
-    for var i: Int = 0; i < names.length && i < types.length; i++ {
-      parts.add(new scala.Tuple2[String, TypedAST.Type](names[i], types[i]))
-    }
-    val array = java.lang.reflect.Array::newInstance(Class::forName("scala.Tuple2"), parts.size()) as scala.Tuple2[String, TypedAST.Type][]
-    definition.setRecordComponents(parts.toArray(array))
+    val parts = new TypedAST.RecordComponent[Math::min(names.length, types.length)]
+    for var i: Int = 0; i < parts.length; i++ { parts[i] = new TypedAST.RecordComponent(names[i], types[i]) }
+    definition.setRecordComponents(parts)
   }
   def setClashedGeneratedMethodNames(definition: TypedAST.ClassDefinition, names: java.util.Collection[String]): void =
     definition.setClashedGeneratedMethodNames(new HashSet[String](names))
@@ -276,11 +272,11 @@ public:
   def hiddenShapeMethod(): String =
     JsonShapeComponents::HiddenShapeMethod()
   def hasJsonClause(declaration: AST.RecordDeclaration): Boolean =
-    JsonShapeComponents::firstJsonClause(declaration).isDefined()
-  def jsonTagOfType(tp: TypedAST.Type, isJsonRecord: java.util.function.Predicate[TypedAST.ClassType]): String =
-    ScalaInterop::orNull(JsonShapeComponents::tagOfType(tp, (ct: TypedAST.ClassType) -> isJsonRecord.test(ct)))
-  def jsonTagOfAst(node: AST.TypeNode): String =
-    ScalaInterop::orNull(JsonShapeComponents::tagOfAst(node))
+    JsonShapeComponents::firstJsonClause(declaration) != null
+  def jsonTagOfType(tp: TypedAST.Type, isJsonRecord: java.util.function.Predicate[TypedAST.ClassType]): String? =
+    JsonShapeComponents::tagOfType(tp, (ct: TypedAST.ClassType) -> isJsonRecord.test(ct))
+  def jsonTagOfAst(node: AST.TypeNode): String? =
+    JsonShapeComponents::tagOfAst(node)
   def synthesisArgType(node: AST.RecordDeclaration, i: Int, arg: AST.Argument): AST.TypeNode =
     if i < node.synthesisArgTypesList().size() { node.synthesisArgTypesList().get(i) } else { arg.typeRef() }
   def generatedClashesComponent(componentType: TypedAST.Type): Object =
@@ -305,7 +301,7 @@ public:
   def setAliasTypeParams(entry: TypeAliasEntry, params: SSeq[TypeParam]): void =
     typing.typeAliases_().update(entry.fqcn(), new TypeAliasEntry(entry.fqcn(), params, entry.targetDescriptor(), entry.node(), entry.imports()))
   def checkAliasTarget(node: AST.TypeAliasDeclaration, entry: TypeAliasEntry): void {
-    val mapper = new NameResolver(NameResolutionContext::fromTyping(typing, entry.imports()), null)
+    val mapper = new OnionNameResolution(typing, entry.imports(), null)
     if mapper.map(node.targetType().desc()) == null {
       val args = new Object[2]
       args[0] = node.targetType().desc().toString()

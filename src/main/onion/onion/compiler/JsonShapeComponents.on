@@ -1,0 +1,44 @@
+module onion.compiler
+
+import {
+  onion.compiler.toolbox.MessageBundle
+}
+
+/**
+ * JSON shapes accept nullable keys, lists, and records with their own JSON shapes.
+ * The hidden method returns the first such shape without depending on its source name.
+ */
+final class JsonShapeComponents {
+  static def isJson(clause: AST.ShapeClause): Boolean {
+    val source = clause.source()
+    return source is AST.FormatSource && isJsonFormat((source as AST.FormatSource).format())
+  }
+
+public:
+  static def HiddenShapeMethod(): String = "onion" + "$" + "$" + "jsonShape"
+  static def NestedTag(): String = "Nested"
+  static def isJsonFormat(format: String): Boolean = format.equalsIgnoreCase("json")
+
+  static def firstJsonClause(declaration: AST.RecordDeclaration): AST.ShapeClause? {
+    foreach clause in declaration.shapesList() {
+      if isJson(clause) { return clause }
+    }
+    return null
+  }
+
+  static def allJson(declaration: AST.RecordDeclaration): Boolean {
+    foreach clause in declaration.shapesList() {
+      if !isJson(clause) { return false }
+    }
+    return !declaration.shapesList().isEmpty()
+  }
+
+  static def tagOfAst(typeRef: AST.TypeNode?): String? = ComponentTags::inOnion.jsonTagOfAst(typeRef)
+  static def nestedRecordOfAst(typeRef: AST.TypeNode?): AST.TypeDescriptor? =
+    ComponentTags::inOnion.nestedRecordOfAst(typeRef)
+  static def tagOfType(tp: TypedAST.Type, records: JsonRecords): String? =
+    ComponentTags::inOnion.jsonTagOfType(tp, records)
+  static def isPlainScalar(tag: String): Boolean = ScalarConversions::byTag(tag) != null
+  static def supportedDescription(): String =
+    MessageBundle::apply("error.semantic.jsonShapeComponentTypes", ScalarConversions::supportedNames())
+}

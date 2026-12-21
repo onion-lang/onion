@@ -8,8 +8,6 @@ import {
   onion.compiler.Modifier
   onion.compiler.TypedAST
   onion.compiler.toolbox.OnionTypeForms
-  scala.collection.immutable.Seq as ScalaSeq
-  scala.jdk.javaapi.CollectionConverters
 }
 
 final class OnionEffectWalks {
@@ -29,7 +27,7 @@ public:
   }
 
   /** Walks one inference unit: a method's body, a constructor's body and super call, or a class's static initializers. */
-  static def walkInto(state: EffectWalkState, unit: Object, units: Set[Object], classes: ScalaSeq[TypedAST.ClassDefinition],
+  static def walkInto(state: EffectWalkState, unit: Object, units: Set[Object], classes: List[TypedAST.ClassDefinition],
                       table: EffectTable.Table, callbacks: Boolean): void {
     val walk = new OnionEffectWalk(state, units, classes, table, unit is TypedAST.ConstructorDefinition,
       ownerOf(unit), unit is EffectInference.ClassInit, callbacks)
@@ -67,8 +65,7 @@ public:
 final class OnionEffectWalk {
   val state: EffectWalkState
   val units: Set[Object]
-  val classes: ScalaSeq[TypedAST.ClassDefinition]
-  val classList: List[TypedAST.ClassDefinition]
+  val classes: List[TypedAST.ClassDefinition]
   val table: EffectTable.Table
   val inConstructor: Boolean
   val owner: TypedAST.ClassDefinition?
@@ -238,14 +235,14 @@ final class OnionEffectWalk {
     }
     if tp is TypedAST.TypeVariableType {
       val bound: Object? = (tp as TypedAST.TypeVariableType).upperBound()
-      return if bound == null { new ArrayList[TypedAST.ClassDefinition](classList) } else { compatibleIn(bound, seen) }
+      return if bound == null { new ArrayList[TypedAST.ClassDefinition](classes) } else { compatibleIn(bound, seen) }
     }
     if tp is TypedAST.ClassType {
       val name = nameOf(tp)
       val cached = compatibleCache.get(name)
       if cached != null { return cached }
       val out = new ArrayList[TypedAST.ClassDefinition]()
-      foreach cd in classList { if inherits(cd, name) || name == OBJECT { out.add(cd) } }
+      foreach cd in classes { if inherits(cd, name) || name == OBJECT { out.add(cd) } }
       compatibleCache.put(name, out)
       return out
     }
@@ -332,7 +329,7 @@ final class OnionEffectWalk {
     val cached = overrideCache.get(key)
     if cached != null { return cached }
     val out = new ArrayList[TypedAST.MethodDefinition]()
-    foreach cd in classList {
+    foreach cd in classes {
       if nameOf(cd) != owner && inherits(cd, owner) {
         foreach om in methodsOf(cd) {
           if om is TypedAST.MethodDefinition && om !== m && isUnit(om) && om.name() == m.name() &&
@@ -450,20 +447,19 @@ final class OnionEffectWalk {
   }
 
 public:
-  def this(state: EffectWalkState, units: Set[Object], classes: ScalaSeq[TypedAST.ClassDefinition],
+  def this(state: EffectWalkState, units: Set[Object], classes: List[TypedAST.ClassDefinition],
            table: EffectTable.Table, inConstructor: Boolean, owner: TypedAST.ClassDefinition?,
            inClassInit: Boolean, callbacks: Boolean) {
     this.state = state
     this.units = units
     this.classes = classes
-    this.classList = CollectionConverters::asJava(classes)
     this.table = table
     this.inConstructor = inConstructor
     this.owner = owner
     this.inClassInit = inClassInit
     this.callbacks = callbacks
     this.userClasses = new HashMap[String, TypedAST.ClassDefinition]()
-    foreach cd in this.classList { this.userClasses.put(nameOf(cd), cd) }
+    foreach cd in this.classes { this.userClasses.put(nameOf(cd), cd) }
     this.compatibleCache = new HashMap[String, List[TypedAST.ClassDefinition]]()
     this.overrideCache = new HashMap[String, List[TypedAST.MethodDefinition]]()
     this.ownerChain = null
@@ -494,7 +490,7 @@ public:
     val components = rec.recordComponents()
     if components.isEmpty() { return }
     foreach pair in components.get() {
-      val tp = pair._2()
+      val tp = pair.valueType()
       if !(tp is TypedAST.BasicType) && !(tp is TypedAST.ArrayType) {
         foreach cd in compatible(tp) {
           foreach om in methodsOf(cd) {
@@ -564,10 +560,10 @@ public:
       case y is TypedAST.Synchronized: termOrNull(y.term()); statementOrNull(y.statement())
       case t is TypedAST.Try:
         val resources = t.resources()
-        foreach r in resources { termOrNull(r._2()) }
+        foreach r in resources { termOrNull(r.value()) }
         statementOrNull(t.tryStatement())
         // Leaving the block calls each resource's `close()`: a program class's own runs then.
-        foreach r in resources { closes(r._2(), here(t.location())) }
+        foreach r in resources { closes(r.value(), here(t.location())) }
         foreach handler in t.catchStatements() { statementOrNull(handler) }
         statementOrNull(t.finallyStatement())
       case b is TypedAST.Break: return

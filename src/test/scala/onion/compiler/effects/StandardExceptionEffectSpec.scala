@@ -1,5 +1,6 @@
 package onion.compiler.effects
 
+import scala.jdk.CollectionConverters.*
 import java.io.StringReader
 import onion.compiler.{CompilerConfig, OnionCompiler, StreamInputSource}
 import org.scalatest.funspec.AnyFunSpec
@@ -17,7 +18,7 @@ class StandardExceptionEffectSpec extends AnyFunSpec {
       .compileDetailed(Seq(new StreamInputSource(() => new StringReader(src), "Exc.on")))
     assert(!result.hasErrors, s"$name: ${result.allErrors.map(_.message).mkString("; ")}")
     val typed = onion.compiler.ScalaAstInterop.typedClasses(result.debugArtifacts).getOrElse(Seq.empty)
-    EffectInference.infer(typed).find(_.methodName == "f").get.effects
+    EffectInference.infer(typed.asJava).asScala.find(_.methodName == "f").get.effects.asScala.toSet
   }
 
   describe("a standard exception constructor") {

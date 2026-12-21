@@ -92,19 +92,19 @@ final class TypeRules {
   def argumentMatches(expected: TypedAST.Type, actual: TypedAST.Type): Boolean {
     if expected is TypedAST.WildcardType {
       val w = expected as TypedAST.WildcardType
-      if w.lowerBound().isEmpty() {
+      if !w.hasLowerBound() {
         if actual is TypedAST.WildcardType {
           val a = actual as TypedAST.WildcardType
-          return a.lowerBound().isEmpty() && isSuperType(w.upperBound(), a.upperBound())
+          return !a.hasLowerBound() && isSuperType(w.upperBound(), a.upperBound())
         }
         return isSuperType(w.upperBound(), actual)
       }
-      val lower = w.lowerBound().get()
+      val lower = w.lowerBoundOrNull()
       if actual is TypedAST.WildcardType {
-        val bound = (actual as TypedAST.WildcardType).lowerBound()
-        if bound.isEmpty() { return false }
-        if variable(bound.get()) && !erasedTop(lower) { return chainAccepts(bound.get(), lower) }
-        return isSuperType(bound.get(), lower)
+        val bound = (actual as TypedAST.WildcardType).lowerBoundOrNull()
+        if bound == null { return false }
+        if variable(bound) && !erasedTop(lower) { return chainAccepts(bound, lower) }
+        return isSuperType(bound, lower)
       }
       val lowerIsVariable = variable(lower) || (lower is TypedAST.NullableType && variable((lower as TypedAST.NullableType).innerType()))
       if variable(actual) && !erasedTop(lower) && !lowerIsVariable { return chainAccepts(actual, lower) }

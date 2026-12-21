@@ -1,5 +1,6 @@
 package onion.compiler.effects
 
+import scala.jdk.CollectionConverters.*
 import java.io.StringReader
 import onion.compiler.{CompilerConfig, OnionCompiler, StreamInputSource}
 import org.scalatest.funspec.AnyFunSpec
@@ -26,7 +27,7 @@ class MutateEffectSpec extends AnyFunSpec {
     val result = compile(source)
     assert(!result.hasErrors, s"compile failed: ${result.allErrors.map(_.message).mkString("; ")}")
     val typed = onion.compiler.ScalaAstInterop.typedClasses(result.debugArtifacts).getOrElse(Seq.empty)
-    EffectInference.infer(typed).map(me => s"${me.className}#${me.methodName}" -> me.effects).toMap
+    EffectInference.infer(typed.asJava).asScala.map(me => s"${me.className}#${me.methodName}" -> me.effects.asScala.toSet).toMap
   }
 
   private def errorCodes(source: String): Seq[String] =
@@ -182,10 +183,10 @@ class MutateEffectSpec extends AnyFunSpec {
     }
 
     it("defaults an unlisted method of a mutable class to a mutation, not to pure") {
-      assert(EffectTable.effectsOrUnknown("java.util.List", "aMethodAddedInSomeFutureJdk") == Set(Mutate))
-      assert(EffectTable.effectsOrUnknown("java.util.List", "add") == Set(Mutate))
-      assert(EffectTable.effectsOrUnknown("java.util.List", "size") == Set.empty[Effect])
-      assert(EffectTable.effectsOrUnknown("java.util.ArrayList", "<init>") == Set.empty[Effect])
+      assert(EffectTable.effectsOrUnknown("java.util.List", "aMethodAddedInSomeFutureJdk").asScala.toSet == Set(Mutate))
+      assert(EffectTable.effectsOrUnknown("java.util.List", "add").asScala.toSet == Set(Mutate))
+      assert(EffectTable.effectsOrUnknown("java.util.List", "size").asScala.toSet == Set.empty[Effect])
+      assert(EffectTable.effectsOrUnknown("java.util.ArrayList", "<init>").asScala.toSet == Set.empty[Effect])
     }
   }
 
@@ -233,15 +234,15 @@ class MutateEffectSpec extends AnyFunSpec {
   describe("the vocabulary") {
     it("keeps `mutate` out of the declarable effects") {
       assert(!Effect.all.contains(Mutate))
-      assert(Effect.internal == Set[Effect](Mutate))
-      assert(Effect.parse("mutate") == Some(Mutate))
+      assert(Effect.internal.asScala == Set[Effect](Mutate))
+      assert(Effect.parse("mutate") == java.util.Optional.of(Mutate))
       assert(Effect.parseCapability("mutate").isEmpty)
-      assert(Effect.parseCapability("console") == Some(Console))
+      assert(Effect.parseCapability("console") == java.util.Optional.of(Console))
     }
 
     it("renders like any other effect") {
-      assert(Effect.render(Set(Mutate)) == "mutate")
-      assert(Effect.render(Set(Mutate, Console)) == "console,mutate")
+      assert(Effect.render(Set(Mutate).asJava) == "mutate")
+      assert(Effect.render(Set(Mutate, Console).asJava) == "console,mutate")
     }
   }
 }

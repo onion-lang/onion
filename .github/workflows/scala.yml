@@ -15,6 +15,10 @@ jobs:
       with:
         distribution: 'temurin'
         java-version: '21'
+    - uses: actions/cache@v4.3.0
+      with:
+        path: target/standalone/dependencies
+        key: standalone-${{ runner.os }}-${{ hashFiles('project/dependencies.lock') }}
     - name: Bootstrap and test the compiler and LLM battery without sbt
       run: python3 build.py test --with-maven
     - name: Check the source installer and its standalone jar

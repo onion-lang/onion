@@ -6,6 +6,8 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import time
+from urllib.error import HTTPError
 from urllib.request import urlopen
 from zipfile import ZipFile
 
@@ -19,6 +21,23 @@ MAIN = Path("src/main")
 FRONTEND = "onion.tools.CompilerFrontend"
 
 
+def download(path):
+    url = "https://repo.maven.apache.org/maven2/" + path
+    for attempt in range(5):
+        try:
+            with urlopen(url, timeout=90) as response:
+                return response.read()
+        except HTTPError as error:
+            if attempt == 4 or error.code not in (429, 500, 502, 503, 504):
+                raise
+            hint = error.headers.get("Retry-After", "")
+            delay = int(hint) if hint.isdigit() else 5 * 2**attempt
+            if delay > 120:
+                raise
+            print(f"HTTP {error.code} fetching {path}, retrying in {delay}s", flush=True)
+            time.sleep(delay)
+
+
 def dependencies(scope, offline):
     CACHE.mkdir(parents=True, exist_ok=True)
     result = []
@@ -30,8 +49,7 @@ def dependencies(scope, offline):
         if not jar.exists():
             if offline:
                 raise SystemExit(f"Missing offline dependency: {jar}")
-            with urlopen("https://repo.maven.apache.org/maven2/" + path, timeout=90) as r:
-                data = r.read()
+            data = download(path)
             if hashlib.sha256(data).hexdigest() != digest:
                 raise SystemExit(f"Unverified download: {path}")
             jar.write_bytes(data)

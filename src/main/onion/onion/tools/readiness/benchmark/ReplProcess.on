@@ -1,0 +1,223 @@
+module onion.tools.readiness.benchmark
+
+import {
+  java.io.BufferedWriter
+  java.io.InputStream
+  java.io.OutputStreamWriter
+  java.nio.charset.StandardCharsets
+  java.nio.file.Path
+  java.util.concurrent.LinkedBlockingQueue
+  java.util.concurrent.TimeUnit
+  java.util.concurrent.atomic.AtomicReference
+}
+
+/** A REPL session: `submit` sends one input and returns the output up to the next prompt. */
+interface ReplClient conforms AutoCloseable {
+  def submit(code: String): String
+}
+
+/** Starts REPL sessions. */
+interface ReplClientFactory {
+  def open(): ReplClient
+}
+
+/** A REPL in a child JVM (`onion.tools.Repl`), driven through its standard input and output. */
+final class ProcessReplClient conforms ReplClient {
+  val process: Process
+  val input: BufferedWriter
+  val stdout: ReplOutputPump
+  val timeoutMillis: Long
+public:
+  def this(process: Process, input: BufferedWriter, stdout: ReplOutputPump, timeoutMillis: Long) {
+    this.process = process
+    this.input = input
+    this.stdout = stdout
+    this.timeoutMillis = timeoutMillis
+  }
+
+  /** Starts the REPL in `workingDirectory` and waits for its first prompt. */
+  static def start(runtime: JvmRuntime, workingDirectory: Path, timeoutMillis: Long): ProcessReplClient {
+    val builder = new ProcessBuilder([runtime.javaExecutable().toString(), "-cp", runtime.classPath(), "onion.tools.Repl"]).directory(workingDirectory.toFile())
+    builder.environment().put("TERM", "dumb")
+    val process = builder.start()
+    val client = attach(process, timeoutMillis)
+    try {
+      client.awaitPrompt()
+      return client
+    } catch error: Throwable {
+      try {
+        client.close()
+      } catch closeError: Throwable {
+        error.addSuppressed(closeError)
+      }
+      throw error
+    }
+  }
+
+  /** A client over a started process: stderr is drained, stdout is read up to each prompt. */
+  static def attach(process: Process, timeoutMillis: Long): ProcessReplClient {
+    val stderr = new StreamDrainer(process.getErrorStream(), "repl-stderr")
+    stderr.start()
+    val stdout = new ReplOutputPump(process.getInputStream(), "repl-stdout")
+    stdout.start()
+    val writer = new BufferedWriter(new OutputStreamWriter(process.getOutputStream(), StandardCharsets::UTF_8))
+    return new ProcessReplClient(process, writer, stdout, timeoutMillis)
+  }
+
+  /** The output up to and including the next `onion> ` prompt. */
+  def awaitPrompt(): String = stdout.readUntil("onion> ", timeoutMillis)
+
+  def submit(code: String): String {
+    try {
+      input.write(code)
+      input.newLine()
+      input.flush()
+      return awaitPrompt()
+    } catch interrupted: InterruptedException {
+      process.destroyForcibly()
+      try {
+        process.waitFor(1L, TimeUnit::SECONDS)
+      } catch cleanupInterrupted: InterruptedException {
+        interrupted.addSuppressed(cleanupInterrupted)
+      }
+      Thread::currentThread().interrupt()
+      throw interrupted
+    }
+  }
+
+  /** Sends `:quit`; a REPL still running a second later is destroyed and waited for. */
+  def close(): void {
+    var failure: Throwable? = null
+    try {
+      if process.isAlive() {
+        input.write(":quit")
+        input.newLine()
+        input.flush()
+        if !process.waitFor(1L, TimeUnit::SECONDS) {
+          process.destroyForcibly()
+          if !process.waitFor(1L, TimeUnit::SECONDS) {
+            throw new BenchmarkScenarioException("REPL process did not terminate after forced destruction")
+          }
+        }
+      }
+    } catch interrupted: InterruptedException {
+      process.destroyForcibly()
+      try {
+        process.waitFor(1L, TimeUnit::SECONDS)
+      } catch cleanupInterrupted: InterruptedException {
+        interrupted.addSuppressed(cleanupInterrupted)
+      }
+      Thread::currentThread().interrupt()
+      failure = interrupted
+    } catch error: Throwable {
+      process.destroyForcibly()
+      try {
+        if process.isAlive() { process.waitFor(1L, TimeUnit::SECONDS) }
+      } catch interrupted: InterruptedException {
+        Thread::currentThread().interrupt()
+        error.addSuppressed(interrupted)
+      }
+      failure = error
+    } finally {
+      try {
+        input.close()
+      } catch error: Throwable {
+        val first: Throwable? = failure
+        if first == null { failure = error } else { first.addSuppressed(error) }
+      }
+    }
+    val thrown: Throwable? = failure
+    if thrown != null { throw thrown }
+  }
+}
+
+/** Copies a stream into a queue on a daemon thread, so that reads can time out. */
+final class ReplOutputPump {
+  val stream: InputStream
+  val queue: LinkedBlockingQueue[JInteger]
+  val failure: AtomicReference[Throwable]
+  val thread: Thread
+public:
+  def this(stream: InputStream, name: String) {
+    this.stream = stream
+    this.queue = new LinkedBlockingQueue[JInteger]()
+    this.failure = new AtomicReference[Throwable]()
+    val q = this.queue
+    val f = this.failure
+    this.thread = new Thread(() -> {
+      try {
+        var next = stream.read()
+        while next >= 0 {
+          q.put(JInteger::valueOf(next))
+          next = stream.read()
+        }
+      } catch error: Throwable {
+        f.set(error)
+      } finally {
+        q.offer(JInteger::valueOf(-1))
+        stream.close()
+      }
+    }, "onion-" + name)
+    this.thread.setDaemon(true)
+  }
+
+  def start(): void { thread.start() }
+
+  /** The bytes up to and including `marker`, as UTF-8; throws when it does not come in time. */
+  def readUntil(marker: String, timeoutMillis: Long): String {
+    val expected = marker.getBytes(StandardCharsets::UTF_8)
+    var bytes = new Byte[256]
+    var count = 0
+    val deadline = System::nanoTime() + TimeUnit::MILLISECONDS.toNanos(timeoutMillis)
+    while !endsWith(bytes, count, expected) {
+      val remaining = deadline - System::nanoTime()
+      if remaining <= 0L {
+        throw new BenchmarkScenarioException("REPL prompt timed out after " + timeoutMillis + " ms")
+      }
+      val next: JInteger? = queue.poll(remaining, TimeUnit::NANOSECONDS)
+      if next == null {
+        throw new BenchmarkScenarioException("REPL prompt timed out after " + timeoutMillis + " ms")
+      }
+      if next.intValue() == -1 {
+        val cause: Throwable? = failure.get()
+        var detail = "end of stream"
+        if cause != null {
+          val message: String? = cause.getMessage()
+          detail = if message != null { message } else { cause.getClass().getSimpleName() }
+        }
+        throw new BenchmarkScenarioException("REPL exited before prompt: " + detail)
+      }
+      if count == bytes.length { bytes = java.util.Arrays::copyOf(bytes, count * 2) }
+      bytes[count] = next.byteValue()
+      count += 1
+    }
+    return new String(bytes, 0, count, StandardCharsets::UTF_8)
+  }
+
+private:
+  static def endsWith(bytes: Byte[], count: Int, expected: Byte[]): Boolean {
+    if count < expected.length { return false }
+    for var i = 0; i < expected.length; i += 1 {
+      if bytes[count - expected.length + i] != expected[i] { return false }
+    }
+    return true
+  }
+}
+
+/** Reads a stream to its end on a daemon thread, discarding it. */
+final class StreamDrainer {
+  val thread: Thread
+public:
+  def this(stream: InputStream, name: String) {
+    this.thread = new Thread(() -> {
+      try {
+        while stream.read() >= 0 { }
+      } finally {
+        stream.close()
+      }
+    }, "onion-" + name)
+    this.thread.setDaemon(true)
+  }
+
+  def start(): void { thread.start() }
+}

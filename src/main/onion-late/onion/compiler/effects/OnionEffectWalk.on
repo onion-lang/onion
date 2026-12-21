@@ -663,6 +663,7 @@ public:
       case v is TypedAST.CharacterValue: return
       case v is TypedAST.StringValue: return
       case v is TypedAST.NullValue: return
+      case v is TypedAST.ClassLiteral: return
       else:
         // Same contract as the statement fallback: unknown, never a crash.
         state.unknownNode()

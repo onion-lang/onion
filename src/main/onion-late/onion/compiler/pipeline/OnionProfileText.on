@@ -1,0 +1,77 @@
+module onion.compiler.pipeline
+
+import {
+  java.lang.System
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/**
+ * The text of a compile-time profile (`--profile-compile`, `--verbose`), written in Onion.
+ *
+ *   compile-profile
+ *     sources: 1
+ *     ...
+ *     phases:
+ *       - Parsing            3.20ms (in=1, out=1)
+ *     total: 41.07ms
+ *
+ * It answers as `CompileProfileReporter` does, the Scala object that stays as the stand-in
+ * for a compiler built without this class (docs/design/self-hosting-bootstrap.md, "late
+ * sources"). Numbers are formatted as Scala's `f"..."` formats them: `String.format` in the
+ * default locale.
+ */
+final class OnionProfileText conforms ProfileText {
+  static def millis(nanos: Long): Double = (nanos as Double) / 1000000.0
+
+  static def fixed(value: Double): String = String::format("%.2f", value as Object)
+
+  static def escape(value: String): String =
+    value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r")
+
+public:
+  def this { }
+
+  def verbose(profile: CompileProfile): String {
+    val nl = System::lineSeparator()
+    val builder = new StringBuilder()
+    foreach phase in CollectionConverters::asJava(profile.phases()) {
+      builder.append("[verbose] " + phase.name() + ": " + fixed(millis(phase.elapsedNanos())) + "ms")
+      builder.append(nl)
+    }
+    builder.append("[verbose] Total: " + fixed(millis(profile.totalElapsedNanos())) + "ms (" + profile.sourceCount() + " source files)")
+    return builder.toString()
+  }
+
+  def text(profile: CompileProfile): String {
+    val nl = System::lineSeparator()
+    val builder = new StringBuilder()
+    builder.append("compile-profile").append(nl)
+    builder.append("  sources: " + profile.sourceCount()).append(nl)
+    builder.append("  classpath-entries: " + profile.classpathSize()).append(nl)
+    builder.append("  generated-classes: " + profile.generatedClasses()).append(nl)
+    builder.append("  phases:").append(nl)
+    foreach phase in CollectionConverters::asJava(profile.phases()) {
+      builder.append("    - " + String::format("%-18s", phase.name() as Object) + " " + fixed(millis(phase.elapsedNanos())) +
+        "ms (in=" + phase.inputCount() + ", out=" + phase.outputCount() + ")")
+      builder.append(nl)
+    }
+    builder.append("  total: " + fixed(millis(profile.totalElapsedNanos())) + "ms")
+    return builder.toString()
+  }
+
+  def json(profile: CompileProfile): String {
+    val phases = new StringBuilder("[")
+    var first = true
+    foreach phase in CollectionConverters::asJava(profile.phases()) {
+      if !first { phases.append(",") }
+      first = false
+      phases.append("{\"name\":\"" + escape(phase.name()) + "\",\"elapsedNanos\":" + phase.elapsedNanos() +
+        ",\"elapsedMillis\":" + JDouble::toString(millis(phase.elapsedNanos())) +
+        ",\"inputCount\":" + phase.inputCount() + ",\"outputCount\":" + phase.outputCount() + "}")
+    }
+    phases.append("]")
+    return "{\"sourceCount\":" + profile.sourceCount() + ",\"classpathSize\":" + profile.classpathSize() +
+      ",\"generatedClasses\":" + profile.generatedClasses() + ",\"totalElapsedNanos\":" + profile.totalElapsedNanos() +
+      ",\"totalElapsedMillis\":" + JDouble::toString(millis(profile.totalElapsedNanos())) + ",\"phases\":" + phases.toString() + "}"
+  }
+}

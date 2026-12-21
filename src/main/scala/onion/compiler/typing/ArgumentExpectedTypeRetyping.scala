@@ -38,6 +38,65 @@ private[compiler] final class ArgumentExpectedTypeRetyping(
   calls: MethodCallTyping
 ) {
 
+  private val retyping: ArgumentRetyping = ArgumentRetyping.create(new RetypingHost(typing, calls))
+  private def inOnion: ArgumentRetyping = if (retyping == null || StandIns.forced) null else retyping
+
+  def retypeArguments(
+    sourceType: ObjectType,
+    name: String,
+    args: Seq[AST.Expression],
+    params: Array[Term],
+    context: LocalContext,
+    filter: Method => Boolean,
+    receiverType: Type = null
+  ): Option[Array[Term]] =
+    if (inOnion != null) Option(inOnion.retypeArguments(sourceType, name, args.toArray, params, context, m => filter(m), receiverType))
+    else standInRetypeArguments(sourceType, name, args, params, context, filter, receiverType)
+
+  def retypeArgumentsForOverloads(
+    sourceType: ObjectType,
+    name: String,
+    args: Seq[AST.Expression],
+    params: Array[Term],
+    context: LocalContext,
+    filter: Method => Boolean,
+    receiverType: Type,
+    resolves: (Array[Term], Method) => Boolean
+  ): Option[Array[Term]] =
+    if (inOnion != null)
+      Option(inOnion.retypeArgumentsForOverloads(sourceType, name, args.toArray, params, context, m => filter(m), receiverType,
+        (ps, m) => resolves(ps, m)))
+    else standInRetypeArgumentsForOverloads(sourceType, name, args, params, context, filter, receiverType, resolves)
+
+  def resolveArgsAfterFailure(
+    sourceType: ObjectType,
+    name: String,
+    args: Seq[AST.Expression],
+    context: LocalContext,
+    filter: Method => Boolean,
+    receiverType: Type = null
+  ): Option[Array[Term]] =
+    if (inOnion != null) Option(inOnion.resolveArgsAfterFailure(sourceType, name, args.toArray, context, m => filter(m), receiverType))
+    else standInResolveArgsAfterFailure(sourceType, name, args, context, filter, receiverType)
+
+  def retypeTargetTypedClosures(
+    callNode: AST.Node,
+    method: Method,
+    args: Seq[AST.Expression],
+    params: Array[Term],
+    classSubst: scala.collection.immutable.Map[String, Type],
+    context: LocalContext,
+    expected: Type
+  ): Array[Term] =
+    if (inOnion != null) inOnion.retypeTargetTypedClosures(callNode, method, args.toArray, params, classSubst, context, expected)
+    else standInRetypeTargetTypedClosures(callNode, method, args, params, classSubst, context, expected)
+
+  private[typing] def isNestedGenericCall(e: AST.Expression): Boolean =
+    if (inOnion != null) inOnion.isNestedGenericCall(e) else standInIsNestedGenericCall(e)
+
+  private[typing] def isMalleable(expr: AST.Expression): Boolean =
+    if (inOnion != null) inOnion.isMalleable(expr) else standInIsMalleable(expr)
+
   /**
    * Attempt to re-type malleable arguments against a uniquely-determined
    * candidate's parameter types. Returns an updated params array only when a
@@ -53,14 +112,14 @@ private[compiler] final class ArgumentExpectedTypeRetyping(
    * @param receiverType type used to compute the class-level substitution for the
    *                     candidate (defaults to sourceType)
    */
-  def retypeArguments(
+  private def standInRetypeArguments(
     sourceType: ObjectType,
     name: String,
     args: Seq[AST.Expression],
     params: Array[Term],
     context: LocalContext,
     filter: Method => Boolean,
-    receiverType: Type = null
+    receiverType: Type
   ): Option[Array[Term]] = {
     if (params == null || params.isEmpty) return None
     // Only worth trying when some argument is re-typeable to a more precise type.
@@ -84,7 +143,7 @@ private[compiler] final class ArgumentExpectedTypeRetyping(
    * resolve to that very candidate, per `resolves` (#2841). Only a collection-literal or generic
    * call argument is retyped, so a branching argument is left to [[retypeArguments]].
    */
-  def retypeArgumentsForOverloads(
+  private def standInRetypeArgumentsForOverloads(
     sourceType: ObjectType,
     name: String,
     args: Seq[AST.Expression],
@@ -173,13 +232,13 @@ private[compiler] final class ArgumentExpectedTypeRetyping(
    * unsuppressed to report the real diagnostic. Mirrors
    * `ConstructionTyping.resolveConstructorForMalleableArgs` for a method call.
    */
-  def resolveArgsAfterFailure(
+  private def standInResolveArgsAfterFailure(
     sourceType: ObjectType,
     name: String,
     args: Seq[AST.Expression],
     context: LocalContext,
     filter: Method => Boolean,
-    receiverType: Type = null
+    receiverType: Type
   ): Option[Array[Term]] = boundary {
     val argsArr = args.toArray
     val malleableIndices = argsArr.zipWithIndex.collect { case (e, i) if isMalleable(e) => i }.toSet
@@ -234,7 +293,7 @@ private[compiler] final class ArgumentExpectedTypeRetyping(
    * in the lambda's parameter type; a re-type that fails, reports an error, or
    * changes nothing keeps the original argument, so its own diagnostics stand.
    */
-  def retypeTargetTypedClosures(
+  private def standInRetypeTargetTypedClosures(
     callNode: AST.Node,
     method: Method,
     args: Seq[AST.Expression],
@@ -298,7 +357,7 @@ private[compiler] final class ArgumentExpectedTypeRetyping(
     if (updated == null) params else updated
   }
 
-  private[typing] def isNestedGenericCall(e: AST.Expression): Boolean = e match {
+  private def standInIsNestedGenericCall(e: AST.Expression): Boolean = e match {
     case _: AST.StaticMethodCall | _: AST.UnqualifiedMethodCall => true
     case _ => false
   }
@@ -429,7 +488,7 @@ private[compiler] final class ArgumentExpectedTypeRetyping(
    * literal (whose element/entry types are target-typed). Non-generic arguments
    * and already-fixed values are left untouched.
    */
-  private[typing] def isMalleable(expr: AST.Expression): Boolean = expr match {
+  private def standInIsMalleable(expr: AST.Expression): Boolean = expr match {
     case _: AST.StaticMethodCall => true
     case _: AST.UnqualifiedMethodCall => true
     case _: AST.NewObject => true

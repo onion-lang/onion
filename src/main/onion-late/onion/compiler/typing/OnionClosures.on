@@ -1,0 +1,766 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.HashSet
+  java.util.LinkedHashSet
+  java.util.Objects
+  onion.compiler.AST
+  onion.compiler.ClosureLocalBinding
+  onion.compiler.LocalContext
+  onion.compiler.Location
+  onion.compiler.TypedAST
+}
+
+/**
+ * Lambdas typed in Onion: `(x: Int) -> x + 1`, `{ s -> s.length() }`, `() -> { return 2 }`.
+ *
+ *   parameters   written, or taken from the target's single method; a boxed slot binds as
+ *                its primitive (#306); a count that does not fit is E0145 (arity mismatch)
+ *   result       the target's, or inferred from the body when the target leaves it open
+ *                (`Object`, `?` or a type variable, #1972); `null` alone widens to Object
+ *   body         typed in a frame of its own; a void tail is fine where the result is open,
+ *                and an error where a concrete result needs a value (#3044)
+ *
+ * It also answers, for overload choice (`submit(Runnable)` / `submit(Callable)`), whether a
+ * lambda's body gives a value. It answers as `ClosureTyping` does, the Scala code that stays as
+ * the stand-in for a compiler built without this class (docs/design/self-hosting-bootstrap.md,
+ * "late sources").
+ */
+final class OnionClosures conforms Closures {
+  val host: ClosureHost
+  /** Memoized results, keyed by the lambda, its parameter types and what its body sees (#2452). */
+  val returnInferenceMemo: HashMap[Object, Object]
+  val bodyReturnMemo: HashMap[Object, Object]
+  /** What a memo holds for "no result". */
+  val absent: Object
+
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+  static def asClass(x: Object): TypedAST.ClassType = x as TypedAST.ClassType
+  static def basic(x: Object): TypedAST.BasicType = x as TypedAST.BasicType
+  static def isClass(x: Object): Boolean = x is TypedAST.ClassType
+  static def isBasic(x: Object): Boolean = x is TypedAST.BasicType
+  static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
+  static def nameOf(x: Object): String = (x as TypedAST.Type).name()
+  static def none(): TypedAST.Term {
+    val absentTerm: TypedAST.Term? = null
+    return absentTerm as TypedAST.Term
+  }
+  static def nothing(): Object {
+    val absentValue: Object? = null
+    return absentValue as Object
+  }
+  static def noLocation(): Location {
+    val absentLocation: Location? = null
+    return absentLocation as Location
+  }
+  static def noNode(): AST.Node {
+    val absentNode: AST.Node? = null
+    return absentNode as AST.Node
+  }
+  static def items1(a: Object): Object[] {
+    val xs = new Object[1]
+    xs[0] = a
+    return xs
+  }
+  static def items2(a: Object, b: Object): Object[] {
+    val xs = new Object[2]
+    xs[0] = a
+    xs[1] = b
+    return xs
+  }
+  static def items3(a: Object, b: Object, c: Object): Object[] {
+    val xs = new Object[3]
+    xs[0] = a
+    xs[1] = b
+    xs[2] = c
+    return xs
+  }
+
+  def isObjectResult(t: TypedAST.Type): Boolean = Objects::equals(t, host.rootClass()) || host.isUnboundedWildcard(t)
+
+  def lastTypeArgument(t: Object): TypedAST.Type? {
+    val args = host.typeArguments(asType(t))
+    if args.length == 0 { return null }
+    return args[args.length - 1]
+  }
+
+  def typeClosureOrNull(node: AST.ClosureExpression, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term? {
+    val name = node.mname()
+    val relaxed = host.isRelaxed(node.typeRef())
+    var inferredTarget: TypedAST.ClassType? = null
+    if relaxed && expected != null {
+      val e = expected as TypedAST.Type
+      if isClass(e) {
+        if asClass(e).isInterface() { inferredTarget = asClass(e) }
+      } else if isNullable(e) {
+        // A nullable function type `F?` hands its parameter types to the lambda like `F` (#3318).
+        val inner: TypedAST.Type? = host.nullableUnwrap(e)
+        if inner != null && isClass(inner) && asClass(inner).isInterface() { inferredTarget = asClass(inner) }
+      }
+    }
+
+    var rawTypeRef: TypedAST.ClassType? = inferredTarget
+    if rawTypeRef == null {
+      val mapped: TypedAST.Type? = host.mapFrom(node.typeRef())
+      if mapped != null {
+        if isClass(mapped) {
+          rawTypeRef = asClass(mapped)
+        } else {
+          host.report(host.INTERFACE_REQUIRED(), node.typeRef(), items1(mapped))
+        }
+      }
+    }
+    if rawTypeRef == null { return null }
+    val raw = rawTypeRef as TypedAST.ClassType
+    if !raw.isInterface() {
+      host.report(host.INTERFACE_REQUIRED(), node.typeRef(), items1(raw))
+      return null
+    }
+    val resolved: TypedAST.Type[]? = resolveClosureArgTypes(node, inferredTarget)
+    if resolved == null { return null }
+    val argTypes = resolved as TypedAST.Type[]
+    val useExpressionBody = !host.containsReturn(node.body())
+
+    // A result that still needs inferring: exactly `Object`, an unbounded `?`, or one carrying
+    // a type variable (`Function1[String, Future[U]]`). The SAM's declared result, its wildcard
+    // collapsed to its bound, is the template the body is typed against (#230, #259).
+    var needsReturnTypeInference = false
+    var samReturnTemplate: TypedAST.Type? = null
+    if inferredTarget != null && host.isApplied(asType(inferredTarget)) {
+      val last: TypedAST.Type? = lastTypeArgument(inferredTarget)
+      if last != null {
+        val l = last as TypedAST.Type
+        needsReturnTypeInference = isObjectResult(l) || host.containsTypeVariable(l)
+        samReturnTemplate = host.effectiveType(l)
+      }
+    }
+
+    var producesOnlyNull = false
+    var inferredReturnType: TypedAST.Type? = null
+    if (inferredTarget == null || needsReturnTypeInference) && relaxed {
+      val template = typeSlot(samReturnTemplate)
+      val key = host.inferenceKey(node, argTypes, template, context)
+      val cached: Object? = returnInferenceMemo.get(key)
+      var inferred: TypedAST.Type? = null
+      if cached != null {
+        if !(cached === absent) { inferred = cached as TypedAST.Type }
+      } else {
+        if useExpressionBody {
+          inferred = inferReturnTypeFromExpressionBody(node, context, argTypes, samReturnTemplate)
+        } else {
+          inferred = inferReturnTypeFromReturns(node, context, argTypes, samReturnTemplate)
+        }
+        if inferred == null { returnInferenceMemo.put(key, absent) } else { returnInferenceMemo.put(key, inferred as TypedAST.Type) }
+      }
+      // A lambda whose only value is `null` widens to Object. A throw-only one keeps its
+      // bottom result here, so generic inference sees it produces nothing (#314).
+      if inferred != null {
+        val t = inferred as TypedAST.Type
+        producesOnlyNull = t.isNullType()
+        if t.isNullType() { inferredReturnType = asType(host.rootClass()) } else { inferredReturnType = t }
+      }
+    }
+
+    var typeRef: TypedAST.ClassType = raw
+    if inferredTarget != null && inferredReturnType != null {
+      typeRef = inferFunctionType(raw, argTypes, inferredReturnType)
+    } else if inferredTarget == null && relaxed {
+      typeRef = inferFunctionType(raw, argTypes, inferredReturnType)
+    }
+
+    // A target whose result is exactly `Object` stays the lambda's static type: the inferred
+    // `Function1[String, Int]` would not match `Function1[String, Object]` (#260).
+    var staticType: TypedAST.ClassType = typeRef
+    if inferredTarget != null && host.isApplied(asType(inferredTarget)) && inferredReturnType != null {
+      val last: TypedAST.Type? = lastTypeArgument(inferredTarget)
+      if last != null && isObjectResult(last as TypedAST.Type) { staticType = inferredTarget as TypedAST.ClassType }
+    }
+    // The interface that declares the method the lambda implements: `typeRef`, or the
+    // superinterface an inherited SAM lives on (#2844).
+    val samHolder = host.functionalView(typeRef)
+    val classSubst = host.classSubstitution(asType(samHolder))
+
+    val implName = implementedMethodName(samHolder, name, argTypes.length)
+    val candidates = new ArrayList[TypedAST.Method]()
+    foreach m in host.methods(samHolder) {
+      if m.name() == implName && m.arguments().length == argTypes.length { candidates.add(m) }
+    }
+    var chosen: TypedAST.Method? = null
+    foreach m in candidates {
+      if chosen == null && sameTypesOrBoxed(substitutedArgs(m, classSubst), argTypes) { chosen = m }
+    }
+    if chosen == null {
+      val expectedArity = arityMismatch(samHolder, implName, argTypes.length)
+      if candidates.isEmpty() && expectedArity >= 0 {
+        host.report(host.LAMBDA_ARITY_MISMATCH(), node, items3(argTypes.length, typeRef, expectedArity))
+      } else {
+        host.report(host.METHOD_NOT_FOUND(), node, items3(typeRef, implName, argTypes))
+      }
+      return null
+    }
+    val method = chosen as TypedAST.Method
+    val expectedArgs = substitutedArgs(method, classSubst)
+    // A bottom result (a throw-only body) is fine for the lambda's static type, but not for
+    // the method it compiles to: that one returns Object.
+    var expectedRet = substitutedReturn(method, classSubst)
+    if expectedRet.isBottomType() { expectedRet = asType(host.rootClass()) }
+    val ret = expectedRet
+    // The lambda's own parameter types, so a primitive stays primitive; the bridge method
+    // converts at the erased interface signature.
+    val typedMethod = host.closureMethod(method, argTypes, ret)
+    val result: Object? = host.inClosure(context, () -> closureBody(node, context, argTypes, expectedArgs, ret, method,
+      typedMethod, inferredReturnType, useExpressionBody, staticType, producesOnlyNull))
+    if result == null { return null }
+    return result as TypedAST.Term
+  }
+
+  def typeSlot(t: TypedAST.Type?): TypedAST.Type = t as TypedAST.Type
+
+  def closureBody(node: AST.ClosureExpression, context: LocalContext, argTypes: TypedAST.Type[], expectedArgs: TypedAST.Type[],
+                  expectedRet: TypedAST.Type, method: TypedAST.Method, typedMethod: TypedAST.Method,
+                  inferredReturnType: TypedAST.Type?, useExpressionBody: Boolean, staticType: TypedAST.ClassType,
+                  producesOnlyNull: Boolean): Object {
+    val args = host.arguments(node)
+    val bound: ArrayList[TypedAST.ActionStatement]? = addClosureArguments(args, argTypes, context, node.body())
+    if bound == null { return nothing() }
+    host.enterMethod(context, typedMethod)
+    val prologue = new ArrayList[TypedAST.ActionStatement](bound as ArrayList[TypedAST.ActionStatement])
+    for var i: Int = 0; i < args.length; i++ {
+      val bind: ClosureLocalBinding? = context.lookup(args[i].name())
+      if bind != null {
+        val erased = host.substitute(typedMethod.arguments()[i], host.noSubstitution(), true)
+        val desired = expectedArgs[i]
+        // Only a reference cast; a primitive against its box is the bridge method's work.
+        if !(desired === erased) && !erased.isBasicType() && !desired.isBasicType() {
+          prologue.add(host.castParameter(bind as ClosureLocalBinding, erased, desired))
+        }
+      }
+    }
+
+    val triesBefore = host.tryCount()
+    // A side-effect-only tail returns null where the result is open: inferred, `Object`, or an
+    // unpinned type variable; a concrete result needs a value (#3044). A Java SAM whose result
+    // is a type variable takes null as "no value", as in Java; an Onion function type does not.
+    val javaOpenResult = host.isTypeVariable(method.returnType()) && !nameOf(method.affiliation()).startsWith("onion.Function")
+    val voidTailOk = inferredReturnType != null || javaOpenResult || acceptsVoidTail(expectedRet)
+    val savedBareReturn = host.bareReturnYieldsNull(context)
+    var inferredVoid = false
+    if inferredReturnType != null { inferredVoid = host.isVoid(inferredReturnType as TypedAST.Type) }
+    host.setBareReturnYieldsNull(context, inferredVoid && !expectedRet.isBasicType())
+    var baseBlock: TypedAST.ActionStatement? = null
+    try {
+      if useExpressionBody {
+        // The body's last expression is typed against the expected result, so a generic call
+        // there takes its type arguments from it (#230).
+        val bodyTerm: TypedAST.Term? = host.typed(node.body(), context, expectedRet)
+        if bodyTerm != null { baseBlock = buildReturnBlock(node.body(), bodyTerm as TypedAST.Term, expectedRet, voidTailOk) }
+      } else if hasValueTail(node.body()) {
+        // With an early `return`, the last expression is one more `return` (#3025).
+        val bodyTerm: TypedAST.Term? = host.typed(node.body(), context, expectedRet)
+        if bodyTerm != null { baseBlock = buildTailReturnBlock(node.body(), bodyTerm as TypedAST.Term, expectedRet, voidTailOk) }
+      } else {
+        baseBlock = host.translate(node.body(), context)
+      }
+    } finally {
+      host.setBareReturnYieldsNull(context, savedBareReturn)
+    }
+    if baseBlock == null { return nothing() }
+    var block = baseBlock as TypedAST.ActionStatement
+    if !prologue.isEmpty() {
+      prologue.add(block)
+      block = host.block(prologue)
+    }
+    if !useExpressionBody { block = host.addReturnNode(block, expectedRet) }
+    return host.newClosure(staticType, typedMethod, block, host.tryCount() != triesBefore, producesOnlyNull, context)
+  }
+
+  def resolveClosureArgTypes(node: AST.ClosureExpression, inferredTarget: TypedAST.ClassType?): TypedAST.Type[]? {
+    val args = host.arguments(node)
+    val argTypes = new TypedAST.Type[args.length]
+    var hasMissing = false
+    for var i: Int = 0; i < args.length; i++ {
+      if Objects::isNull(args[i].typeRef()) {
+        hasMissing = true
+      } else {
+        val mapped: TypedAST.Type? = host.mapFrom(args[i].typeRef())
+        if mapped == null { return null }
+        argTypes[i] = mapped as TypedAST.Type
+      }
+    }
+
+    if !hasMissing {
+      // Every parameter type is written: against a known target, a declared type that fits
+      // neither way is E0000 here, rather than a later E0005 naming the synthetic method.
+      if inferredTarget != null {
+        val holder = host.functionalView(inferredTarget as TypedAST.ClassType)
+        val expectedArgs: TypedAST.Type[]? = expectedMethodArgs(holder, implementedMethodName(holder, node.mname(), args.length), args.length)
+        if expectedArgs != null {
+          val ea = expectedArgs as TypedAST.Type[]
+          if ea.length == argTypes.length {
+            var reported = false
+            for var j: Int = 0; j < argTypes.length && !reported; j++ {
+              val exp = host.effectiveType(ea[j])
+              val declared = argTypes[j]
+              // An unbound type variable leaves nothing reliable to compare.
+              if !host.containsTypeVariable(exp) && !host.sameOrBoxed(exp, host.effectiveType(declared)) &&
+                 !host.isAssignableWithBoxing(exp, declared) && !host.isAssignableWithBoxing(declared, exp) {
+                host.report(host.INCOMPATIBLE_TYPE(), args[j], items2(exp, declared))
+                reported = true
+              }
+            }
+            if reported { return null }
+          }
+        }
+      }
+      return argTypes
+    }
+    if inferredTarget == null {
+      foreach arg in args {
+        if Objects::isNull(arg.typeRef()) { host.report(host.LAMBDA_PARAM_TYPE_REQUIRED(), arg, items1(arg.name())) }
+      }
+      return null
+    }
+    val target = inferredTarget as TypedAST.ClassType
+    val holder = host.functionalView(target)
+    val implName = implementedMethodName(holder, node.mname(), args.length)
+    val expectedArgs: TypedAST.Type[]? = expectedMethodArgs(holder, implName, args.length)
+    if expectedArgs == null {
+      // No method of that arity: the lambda has the wrong parameter count (#2069).
+      val expectedArity = arityMismatch(holder, implName, args.length)
+      if expectedArity >= 0 {
+        host.report(host.LAMBDA_ARITY_MISMATCH(), node, items3(args.length, target, expectedArity))
+      } else {
+        val placeholders = new TypedAST.Type[args.length]
+        for var k: Int = 0; k < args.length; k++ { placeholders[k] = asType(host.rootClass()) }
+        host.report(host.METHOD_NOT_FOUND(), node, items3(target, implName, placeholders))
+      }
+      return null
+    }
+    val ea = expectedArgs as TypedAST.Type[]
+    for var i: Int = 0; i < argTypes.length; i++ {
+      // An inferred parameter from a boxed slot binds as the primitive (#306).
+      if Objects::isNull(argTypes[i]) { argTypes[i] = unboxBoxedPrimitive(ea[i]) }
+    }
+    return argTypes
+  }
+
+  /**
+   * The method a lambda implements on `target`: the FunctionN-style method named `name`, or
+   * the interface's single abstract method. Abstract redeclarations of a public Object method
+   * (Comparator.equals) do not count, as in Java.
+   */
+  def implementedMethodName(target: TypedAST.ClassType, name: String, arity: Int): String {
+    val methods = host.methods(target)
+    foreach m in methods {
+      if m.name() == name && m.arguments().length == arity { return name }
+    }
+    val names = new LinkedHashSet[String]()
+    var arityFits = false
+    foreach m in methods {
+      if host.isAbstract(m) && !isPublicObjectMethod(m) {
+        names.add(m.name())
+        if m.arguments().length == arity { arityFits = true }
+      }
+    }
+    if names.size() == 1 && arityFits { return names.iterator().next() }
+    return name
+  }
+
+  /** The parameter count of `target`'s one functional method when it differs from `arity`; -1 otherwise. */
+  def arityMismatch(target: TypedAST.ClassType, name: String, arity: Int): Int {
+    val methods = host.methods(target)
+    val functional = new ArrayList[TypedAST.Method]()
+    foreach m in methods {
+      if m.name() == name && host.isAbstract(m) { functional.add(m) }
+    }
+    if functional.isEmpty() {
+      foreach m in methods {
+        if host.isAbstract(m) && !isPublicObjectMethod(m) { functional.add(m) }
+      }
+    }
+    if functional.isEmpty() { return -1 }
+    val single = functional.get(0).arguments().length
+    foreach m in functional {
+      if m.arguments().length != single { return -1 }
+    }
+    if single != arity { return single }
+    return -1
+  }
+
+  def isPublicObjectMethod(m: TypedAST.Method): Boolean {
+    val name = m.name()
+    if name == "equals" { return m.arguments().length == 1 && nameOf(m.arguments()[0]) == "java.lang.Object" }
+    if name == "hashCode" || name == "toString" { return m.arguments().length == 0 }
+    return false
+  }
+
+  def matchesSamOrUnknown(node: AST.ClosureExpression, context: LocalContext, target: TypedAST.Type): Int {
+    if !isClass(target) { return -1 }
+    val ct = host.functionalView(asClass(target))
+    val raw = host.rawOf(ct)
+    val abstracts = new ArrayList[TypedAST.Method]()
+    val names = new LinkedHashSet[String]()
+    foreach m in host.methods(raw) {
+      if host.isAbstract(m) && !isPublicObjectMethod(m) {
+        abstracts.add(m)
+        names.add(m.name())
+      }
+    }
+    if names.size() != 1 { return -1 }
+    val single = names.iterator().next()
+    val arity = host.arguments(node).length
+    var sam: TypedAST.Method? = null
+    foreach m in abstracts {
+      if sam == null && m.name() == single && m.arguments().length == arity { sam = m }
+    }
+    // No abstract method of the lambda's arity: it cannot fit, whatever its body (#2823).
+    if sam == null { return 0 }
+    val s = sam as TypedAST.Method
+    val classSubst = host.classSubstitution(asType(ct))
+    val samReturn = host.substitute(s.returnType(), classSubst, true)
+    val formal = s.arguments()
+    val samArgs = new TypedAST.Type[formal.length]
+    for var i: Int = 0; i < formal.length; i++ { samArgs[i] = host.substitute(formal[i], classSubst, true) }
+    val bodyReturn: TypedAST.Type? = inferBodyReturnType(node, context, samArgs)
+    if bodyReturn == null { return -1 }
+    val b = bodyReturn as TypedAST.Type
+    // A throw-only body fits both.
+    if b.isBottomType() { return -1 }
+    if host.isVoid(b) == host.isVoid(samReturn) { return 1 }
+    return 0
+  }
+
+  /** The lambda's own result, memoized: each candidate overload of one call asks (#2452). */
+  def inferBodyReturnType(node: AST.ClosureExpression, context: LocalContext, argTypes: TypedAST.Type[]): TypedAST.Type? {
+    val key = host.bodyReturnKey(node, argTypes, context)
+    val cached: Object? = bodyReturnMemo.get(key)
+    if cached != null {
+      if cached === absent { return null }
+      return cached as TypedAST.Type
+    }
+    var result: TypedAST.Type? = null
+    if host.containsReturn(node.body()) {
+      result = inferReturnTypeFromReturns(node, context, argTypes, null)
+    } else {
+      result = inferReturnTypeFromExpressionBody(node, context, argTypes, null)
+    }
+    if result == null { bodyReturnMemo.put(key, absent) } else { bodyReturnMemo.put(key, result as TypedAST.Type) }
+    return result
+  }
+
+  /** A box (`java.lang.Integer`) as its primitive; any other type as it is (#306). */
+  def unboxBoxedPrimitive(tp: TypedAST.Type): TypedAST.Type {
+    if isClass(tp) {
+      val bt: TypedAST.BasicType? = host.unboxedType(tp)
+      if bt != null { return asType(bt) }
+    }
+    return tp
+  }
+
+  def expectedMethodArgs(target: TypedAST.ClassType, name: String, arity: Int): TypedAST.Type[]? {
+    foreach m in host.methods(target) {
+      if m.name() == name && m.arguments().length == arity {
+        return substitutedArgs(m, host.classSubstitution(asType(target)))
+      }
+    }
+    return null
+  }
+
+  def substitutedArgs(method: TypedAST.Method, classSubst: Object): TypedAST.Type[] {
+    val formal = method.arguments()
+    val result = new TypedAST.Type[formal.length]
+    for var i: Int = 0; i < formal.length; i++ { result[i] = host.effectiveType(host.substitute(formal[i], classSubst, true)) }
+    return result
+  }
+
+  /** The SAM's result as the lambda's expected one; a leftover type variable or bounded
+   *  wildcard is collapsed to its bound (#259). */
+  def substitutedReturn(method: TypedAST.Method, classSubst: Object): TypedAST.Type =
+    host.effectiveType(host.substitute(method.returnType(), classSubst, false))
+
+  /**
+   * Binds the lambda's parameters in `context`, and returns the statements that copy each shared
+   * parameter into its box (null on an error). Every typing of the body binds through here, so a
+   * shared parameter's name resolves the same way in all of them.
+   */
+  def addClosureArguments(args: AST.Argument[], argTypes: TypedAST.Type[], context: LocalContext,
+                          closureBody: AST.BlockExpression?): ArrayList[TypedAST.ActionStatement]? {
+    val names = new ArrayList[String]()
+    foreach arg in args { names.add(arg.name()) }
+    // Unassigned lambda parameters behave like vals, so smart casts apply.
+    var assigned: java.util.Set[String] = new HashSet[String](names)
+    if closureBody != null { assigned = host.assignedNames(closureBody as AST.BlockExpression) }
+    val shared = host.sharedParameters(names, closureBody as AST.Node, assigned)
+    host.markAsBoxed(context, shared)
+    for var i: Int = 0; i < args.length; i++ {
+      val arg = args[i]
+      val name = arg.name()
+      if context.lookupOnlyCurrentScope(name) != null {
+        host.report(host.DUPLICATE_LOCAL_VARIABLE(), arg, items1(name))
+        return null
+      }
+      val argType = argTypes[i]
+      if Objects::isNull(argType) { return null }
+      if shared.contains(name) {
+        // The argument slot keeps a name no source can spell; the boxed copy takes the real one.
+        context.addUnboxed(name + "#arg", argType, false)
+      } else {
+        // A same-named shared variable elsewhere must not box this parameter.
+        context.addUnboxed(name, argType, assigned.contains(name))
+      }
+    }
+    val copies = new ArrayList[TypedAST.ActionStatement]()
+    for var i: Int = 0; i < args.length; i++ {
+      val arg = args[i]
+      if shared.contains(arg.name()) {
+        val from = context.lookupOnlyCurrentScope(arg.name() + "#arg")
+        val index = context.add(arg.name(), argTypes[i], true)
+        copies.add(host.sharedCopy(arg, argTypes[i], from, index))
+      }
+    }
+    return copies
+  }
+
+  /** `FunctionN[params..., result]` with every primitive boxed; `void` is Object (the body returns null). */
+  def inferFunctionType(rawType: TypedAST.ClassType, argTypes: TypedAST.Type[], inferredReturnType: TypedAST.Type?): TypedAST.ClassType {
+    if inferredReturnType == null && !rawType.isInterface() { return rawType }
+    val base = host.rawOf(rawType)
+    if host.typeParameterCount(base) != argTypes.length + 1 { return rawType }
+    var ret = asType(host.rootClass())
+    if inferredReturnType != null && !host.isVoid(inferredReturnType as TypedAST.Type) { ret = inferredReturnType as TypedAST.Type }
+    val typeArgs = new TypedAST.Type[argTypes.length + 1]
+    for var i: Int = 0; i < argTypes.length; i++ { typeArgs[i] = boxed(argTypes[i]) }
+    typeArgs[argTypes.length] = boxed(ret)
+    return host.applied(base, typeArgs)
+  }
+
+  /** A primitive as its box, since a type argument is a reference type. */
+  def boxed(t: TypedAST.Type): TypedAST.Type {
+    if isBasic(t) && !host.isVoid(t) { return asType(host.boxedType(basic(t))) }
+    return t
+  }
+
+  def inferReturnTypeFromExpressionBody(node: AST.ClosureExpression, context: LocalContext, argTypes: TypedAST.Type[],
+                                        template: TypedAST.Type?): TypedAST.Type? {
+    val result: Object? = host.suppressed(() -> host.inClosure(context, () -> expressionBodyType(node, context, argTypes, template)))
+    if result == null { return null }
+    return result as TypedAST.Type
+  }
+
+  def expressionBodyType(node: AST.ClosureExpression, context: LocalContext, argTypes: TypedAST.Type[], template: TypedAST.Type?): Object {
+    if addClosureArguments(host.arguments(node), argTypes, context, node.body()) == null { return nothing() }
+    // The template, unbound type variables and all, lets a generic tail call pin what it knows (#230).
+    val term: TypedAST.Term? = host.typed(node.body(), context, typeSlot(template))
+    if term == null { return nothing() }
+    val t: TypedAST.Type? = (term as TypedAST.Term).`type`()
+    if t == null { return nothing() }
+    return t as TypedAST.Type
+  }
+
+  def inferReturnTypeFromReturns(node: AST.ClosureExpression, context: LocalContext, argTypes: TypedAST.Type[],
+                                 template: TypedAST.Type?): TypedAST.Type? {
+    val result: Object? = host.suppressed(() -> host.inClosure(context, () -> returnsType(node, context, argTypes, template)))
+    if result == null { return null }
+    return result as TypedAST.Type
+  }
+
+  def returnsType(node: AST.ClosureExpression, context: LocalContext, argTypes: TypedAST.Type[], template: TypedAST.Type?): Object {
+    if addClosureArguments(host.arguments(node), argTypes, context, node.body()) == null { return nothing() }
+    val collected = host.startReturnCollection(context)
+    // The last expression counts as one more `return` (#3025).
+    var translated = false
+    var tailType: TypedAST.Type? = null
+    if hasValueTail(node.body()) {
+      val term: TypedAST.Term? = host.typed(node.body(), context, typeSlot(template))
+      if term != null {
+        translated = true
+        tailType = lastTerm(term as TypedAST.Term).`type`()
+      }
+    } else {
+      val statement: TypedAST.ActionStatement? = host.translate(node.body(), context)
+      translated = statement != null
+    }
+    host.stopReturnCollection(context)
+    if !translated { return nothing() }
+    val types = new ArrayList[TypedAST.Type]()
+    foreach t in host.collectedReturns(collected) { types.add(t) }
+    if tailType != null && !host.isVoid(tailType as TypedAST.Type) { types.add(tailType as TypedAST.Type) }
+    val lub: TypedAST.Type? = foldReturnLub(node, types)
+    if lub == null { return nothing() }
+    return lub as TypedAST.Type
+  }
+
+  def foldReturnLub(node: AST.Node, types: ArrayList[TypedAST.Type]): TypedAST.Type? {
+    val baseTypes = new ArrayList[TypedAST.Type]()
+    foreach t in types {
+      if !t.isBottomType() { baseTypes.add(t) }
+    }
+    val nonVoid = new ArrayList[TypedAST.Type]()
+    foreach t in baseTypes {
+      if !host.isVoid(t) { nonVoid.add(t) }
+    }
+    var candidates = baseTypes
+    if !nonVoid.isEmpty() { candidates = nonVoid }
+    if candidates.isEmpty() { return host.voidType() }
+    var current = candidates.get(0)
+    for var i: Int = 1; i < candidates.size(); i++ {
+      val next: TypedAST.Type? = host.leastUpperBound(node, current, candidates.get(i))
+      if next == null { return null }
+      current = next as TypedAST.Type
+    }
+    return current
+  }
+
+  def buildReturnBlock(node: AST.BlockExpression, bodyTerm: TypedAST.Term, returnType: TypedAST.Type, voidTailOk: Boolean): TypedAST.ActionStatement? {
+    val terms = host.terms(bodyTerm)
+    if terms.length == 0 { return host.returnBlock(node.location(), host.defaultValue(returnType)) }
+    val locations = elementLocations(node, terms.length)
+    val statements = new ArrayList[TypedAST.ActionStatement]()
+    for var i: Int = 0; i < terms.length - 1; i++ { statements.add(host.termToStatement(terms[i], locations[i])) }
+    val last = terms[terms.length - 1]
+    val lastAt = locations[terms.length - 1]
+    val lastType = last.`type`()
+    if host.isVoid(returnType) || returnType.isBottomType() {
+      statements.add(host.termToStatement(last, lastAt))
+      statements.add(host.returnValue(host.defaultValue(returnType)))
+    } else if host.isVoid(lastType) && (voidTailOk || neverCompletes(last)) {
+      // A side-effect-only body against an open result runs and returns null.
+      statements.add(host.termToStatement(last, lastAt))
+      statements.add(host.returnValue(host.nullValue(node.location())))
+    } else if host.isVoid(lastType) {
+      // A concrete result and a tail with no value (#3044).
+      host.report(host.INCOMPATIBLE_TYPE(), tailNode(node), items2(returnType, host.voidType()))
+      return null
+    } else {
+      val assigned: TypedAST.Term? = host.processAssignable(node, returnType, last)
+      if assigned == null { return null }
+      statements.add(returnAt(lastAt, assigned as TypedAST.Term))
+    }
+    return host.block(statements)
+  }
+
+  /**
+   * Whether a block lambda body ends in an expression that can be its value: anything but a
+   * `return`/`throw`/`break`/`continue`. An assignment counts (`{ k += 7 }` returns the new value).
+   */
+  def hasValueTail(node: AST.BlockExpression): Boolean {
+    val elements = host.elements(node)
+    if elements.length == 0 { return false }
+    val last = elements[elements.length - 1]
+    if last is AST.ReturnExpression || last is AST.ThrowExpression || last is AST.BreakExpression || last is AST.ContinueExpression {
+      return false
+    }
+    return last is AST.Expression
+  }
+
+  def lastTerm(bodyTerm: TypedAST.Term): TypedAST.Term {
+    val terms = host.terms(bodyTerm)
+    if terms.length == 0 { return bodyTerm }
+    return terms[terms.length - 1]
+  }
+
+  /**
+   * A block lambda with an early `return` and a value tail: the tail becomes one more `return`.
+   * A tail with no value stays a statement, and the caller appends the default return.
+   */
+  def buildTailReturnBlock(node: AST.BlockExpression, bodyTerm: TypedAST.Term, returnType: TypedAST.Type, voidTailOk: Boolean): TypedAST.ActionStatement? {
+    val terms = host.terms(bodyTerm)
+    val locations = elementLocations(node, terms.length)
+    val statements = new ArrayList[TypedAST.ActionStatement]()
+    for var i: Int = 0; i < terms.length - 1; i++ { statements.add(host.termToStatement(terms[i], locations[i])) }
+    if terms.length > 0 {
+      val last = terms[terms.length - 1]
+      val lastAt = locations[terms.length - 1]
+      val lastType = last.`type`()
+      if host.isVoid(returnType) || returnType.isBottomType() || lastType.isBottomType() ||
+         (host.isVoid(lastType) && (voidTailOk || neverCompletes(last))) {
+        statements.add(host.termToStatement(last, lastAt))
+      } else if host.isVoid(lastType) {
+        host.report(host.INCOMPATIBLE_TYPE(), tailNode(node), items2(returnType, host.voidType()))
+        return null
+      } else {
+        val assigned: TypedAST.Term? = host.processAssignable(node, returnType, last)
+        if assigned == null { return null }
+        statements.add(returnAt(lastAt, assigned as TypedAST.Term))
+      }
+    }
+    return host.block(statements)
+  }
+
+  /**
+   * Whether a result type leaves a void tail acceptable: a nullable result, `Void`, `Object` or a
+   * type variable nothing pinned; the body then returns null (#3044).
+   */
+  def acceptsVoidTail(returnType: TypedAST.Type): Boolean {
+    if isNullable(returnType) { return true }
+    if isClass(returnType) && nameOf(returnType) == "java.lang.Void" { return true }
+    return Objects::equals(returnType, host.rootClass()) || host.isTypeVariable(returnType)
+  }
+
+  /** A tail that cannot complete normally (an infinite loop, `return`, `throw`) needs no value. */
+  def neverCompletes(term: TypedAST.Term): Boolean = host.definitelyReturns(host.termToStatement(term, noLocation()))
+
+  /** The block's last element, where a problem with the lambda's result is reported. */
+  def tailNode(node: AST.BlockExpression): AST.Node {
+    val elements = host.elements(node)
+    if elements.length == 0 { return node }
+    return elements[elements.length - 1]
+  }
+
+  /**
+   * The source location of each term of a block lambda's body, so its statement carries a line
+   * number (#2902): the elements', when they line up one-to-one with the terms, else none.
+   */
+  def elementLocations(node: AST.BlockExpression, count: Int): Location[] {
+    val elements = host.elements(node)
+    val locations = new Location[count]
+    if elements.length == count {
+      for var i: Int = 0; i < count; i++ { locations[i] = elements[i].location() }
+    }
+    return locations
+  }
+
+  /** A `return` of the lambda's value, at the line of the expression it returns (#2902). */
+  def returnAt(at: Location, value: TypedAST.Term): TypedAST.ActionStatement {
+    if Objects::isNull(value.location()) { return host.returnStatement(at, value) }
+    return host.returnStatement(value.location(), value)
+  }
+
+  /** The lambda's parameter types against the target's, a primitive matching its box (#3304). */
+  def sameTypesOrBoxed(expected: TypedAST.Type[], actual: TypedAST.Type[]): Boolean {
+    if expected.length != actual.length { return false }
+    for var i: Int = 0; i < expected.length; i++ {
+      val e = host.effectiveType(expected[i])
+      if !host.sameOrBoxed(e, host.effectiveType(actual[i])) && !nullableOptIn(e, actual[i]) { return false }
+    }
+    return true
+  }
+
+  /** A parameter written `v: Int?` takes the `null` a boxed Java slot may pass (#3304). */
+  def nullableOptIn(expected: TypedAST.Type, actual: TypedAST.Type): Boolean {
+    val inner: TypedAST.Type? = host.nullableInner(actual)
+    if inner == null { return false }
+    val i = inner as TypedAST.Type
+    if isBasic(i) && !isBasic(expected) { return host.sameOrBoxed(expected, host.effectiveType(i)) }
+    return false
+  }
+
+public:
+  def this(host: ClosureHost) {
+    this.host = host
+    this.returnInferenceMemo = new HashMap[Object, Object]()
+    this.bodyReturnMemo = new HashMap[Object, Object]()
+    this.absent = new Object()
+  }
+
+  def typeClosure(node: AST.ClosureExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    val result: TypedAST.Term? = typeClosureOrNull(node, context, expected)
+    if result == null { return none() }
+    return result as TypedAST.Term
+  }
+
+  def matchesSam(node: AST.ClosureExpression, context: LocalContext, target: TypedAST.Type): Int =
+    matchesSamOrUnknown(node, context, target)
+}

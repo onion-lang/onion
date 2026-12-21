@@ -49,6 +49,17 @@ private[compiler] final class StaticMethodCallSupport(
       }
     }
 
+  /** `Type::class`: a `Class[Type]` (a generic class is its raw type, as in Java's `List.class`). */
+  def typeClassLiteral(node: AST.ClassLiteral): Option[Term] =
+    classTypeOf(node.typeRef).map { target =>
+      val raw = target match {
+        case applied: AppliedClassType => applied.raw
+        case other => other
+      }
+      val classClass = typing.loadRequired("java.lang.Class")
+      new ClassLiteral(node.location, raw, AppliedClassType(classClass, List(raw)))
+    }
+
   private def zeroArgStaticMethod(typeRef: ClassType, name: String): Option[Method] = {
     val candidates = new JTreeSet[Method](new MethodComparator)
     calls.collectMethodsMatching(typeRef, name, candidates, calls.isStaticMethod)

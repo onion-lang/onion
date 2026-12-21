@@ -1,0 +1,83 @@
+module onion.tools.readiness.benchmark
+
+import {
+  java.io.InputStream
+  java.nio.charset.StandardCharsets
+  java.nio.file.Path
+  java.util.List
+  java.util.Map
+  java.util.concurrent.Callable
+  java.util.concurrent.ExecutorService
+  java.util.concurrent.Executors
+  java.util.concurrent.Future
+  java.util.concurrent.TimeUnit
+}
+
+/** A finished child process: its exit code and its whole output. */
+record ProcessOutcome(exitCode: Int, stdout: String, stderr: String)
+
+/** Runs a command to completion. */
+interface ProcessLauncher {
+  def run(command: List[String], workingDirectory: Path, environment: Map[String, String]): ProcessOutcome
+}
+
+/**
+ * Runs a real child process, reading stdout and stderr on two daemon threads. When the caller
+ * is interrupted the child is destroyed (and waited for, up to 5 seconds) before the
+ * `InterruptedException` is rethrown with the interrupt flag set again.
+ */
+final class SystemProcessLauncher conforms ProcessLauncher {
+public:
+  def this { }
+
+  def run(command: List[String], workingDirectory: Path, environment: Map[String, String]): ProcessOutcome {
+    val builder = new ProcessBuilder(command).directory(workingDirectory.toFile())
+    builder.environment().putAll(environment)
+    val process = builder.start()
+    val readers = Executors::newFixedThreadPool(2, (runnable: Runnable) -> {
+      val thread = new Thread(runnable, "onion-process-output")
+      thread.setDaemon(true)
+      thread
+    })
+    val stdout = readAsync(readers, process.getInputStream())
+    val stderr = readAsync(readers, process.getErrorStream())
+    try {
+      val exitCode = process.waitFor()
+      return new ProcessOutcome(exitCode, stdout.get(), stderr.get())
+    } catch interrupted: InterruptedException {
+      process.destroyForcibly()
+      try {
+        if !process.waitFor(5L, TimeUnit::SECONDS) {
+          interrupted.addSuppressed(new IllegalStateException("child process did not terminate after forced destruction"))
+        }
+      } catch cleanupInterrupted: InterruptedException {
+        interrupted.addSuppressed(cleanupInterrupted)
+      }
+      stdout.cancel(true)
+      stderr.cancel(true)
+      Thread::currentThread().interrupt()
+      throw interrupted
+    } finally {
+      readers.shutdownNow()
+    }
+  }
+
+private:
+  static def readAsync(readers: ExecutorService, stream: InputStream): Future[String] =
+    readers.submit(new StreamReadTask(stream) as Callable[String])
+}
+
+/** Reads a stream to its end as UTF-8, then closes it. */
+final class StreamReadTask conforms Callable[String] {
+  val stream: InputStream
+public:
+  def this(stream: InputStream) { this.stream = stream }
+
+  def call(): String {
+    try {
+      return new String(stream.readAllBytes(), StandardCharsets::UTF_8)
+    } finally {
+      stream.close()
+    }
+  }
+}

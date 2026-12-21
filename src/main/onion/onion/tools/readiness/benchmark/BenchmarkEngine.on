@@ -1,0 +1,241 @@
+module onion.tools.readiness.benchmark
+
+import {
+  java.util.ArrayList
+  java.util.List
+  java.util.concurrent.Callable
+  java.util.concurrent.ExecutionException
+  java.util.concurrent.ExecutorService
+  java.util.concurrent.Future
+  java.util.concurrent.TimeUnit
+  java.util.concurrent.TimeoutException
+  java.util.concurrent.atomic.AtomicBoolean
+}
+
+/** An iteration's measurement problem, with the category it is reported under. */
+class BenchmarkObservationException(val failureCategory: FailureCategory, detail: String) extends RuntimeException(detail) {
+public:
+  def category(): FailureCategory = failureCategory
+  def detail(): String = getMessage()
+}
+
+/** Closes a session at most once; `close` returns what closing threw, or null. */
+final class SessionCloser {
+  val session: BenchmarkSession
+  val closed: AtomicBoolean
+public:
+  def this(session: BenchmarkSession) {
+    this.session = session
+    this.closed = new AtomicBoolean(false)
+  }
+
+  def close(): Throwable? {
+    if closed.compareAndSet(false, true) {
+      try {
+        session.close()
+        return null
+      } catch error: Throwable {
+        if BenchmarkEngine::isFatal(error) { throw error }
+        return error
+      }
+    }
+    return null
+  }
+}
+
+/**
+ * Closes the session after a timed-out or interrupted iteration, but only once that iteration
+ * has returned: whichever of the two happens last closes it.
+ */
+final class IterationControl {
+  val closer: SessionCloser
+  val closeOnExit: AtomicBoolean
+  val finished: AtomicBoolean
+public:
+  def this(closer: SessionCloser) {
+    this.closer = closer
+    this.closeOnExit = new AtomicBoolean(false)
+    this.finished = new AtomicBoolean(false)
+  }
+
+  def deferSessionClose(): void {
+    closeOnExit.set(true)
+    if finished.get() { closer.close() }
+  }
+
+  def markFinished(): void {
+    finished.set(true)
+    if closeOnExit.get() { closer.close() }
+  }
+}
+
+/** One iteration, timed on the executor's thread. */
+final class IterationTask conforms Callable[IterationObservation] {
+  val session: BenchmarkSession
+  val clock: NanoClock
+  val control: IterationControl
+  val index: Int
+  val kind: ObservationKind
+public:
+  def this(session: BenchmarkSession, clock: NanoClock, control: IterationControl, index: Int, kind: ObservationKind) {
+    this.session = session
+    this.clock = clock
+    this.control = control
+    this.index = index
+    this.kind = kind
+  }
+
+  def call(): IterationObservation {
+    try {
+      val started = clock.nanoTime()
+      val payload = session.runIteration(index)
+      val elapsed = clock.nanoTime() - started
+      BenchmarkEngine::validate(elapsed, payload)
+      return new IterationObservation(index, kind, elapsed, payload.phases(), payload.sourceMetrics(), payload.exitCode())
+    } finally {
+      control.markFinished()
+    }
+  }
+}
+
+/** An observation, or the failure and whether closing the session was left to the iteration. */
+record ObservationStep(observation: IterationObservation?, failure: BenchmarkFailure?, cleanupDeferred: Boolean)
+
+/**
+ * Runs a scenario: opens one session, runs the warmups and then the measurements on `executor`
+ * (each bounded by the configured timeout), closes the session, and summarizes the measurements.
+ * A failure stops the scenario; the observations made before it are kept.
+ */
+final class BenchmarkEngine conforms AutoCloseable {
+  val config: BenchmarkRunConfig
+  val clock: NanoClock
+  val executor: ExecutorService
+public:
+  def this(config: BenchmarkRunConfig, clock: NanoClock, executor: ExecutorService) {
+    this.config = config
+    this.clock = clock
+    this.executor = executor
+  }
+
+  def run(scenario: BenchmarkScenario): ScenarioResult {
+    val warmups: List[IterationObservation] = new ArrayList[IterationObservation]()
+    val measurements: List[IterationObservation] = new ArrayList[IterationObservation]()
+    var failure: BenchmarkFailure? = null
+    var closer: SessionCloser? = null
+    var cleanupDeferred = false
+
+    try {
+      val session = scenario.open()
+      val opened = new SessionCloser(session)
+      closer = opened
+      var index = 0
+      while index < config.warmupIterations() && failure == null {
+        val step = observe(session, opened, index, ObservationKind::WARMUP)
+        val observation: IterationObservation? = step.observation()
+        if observation != null {
+          warmups.add(observation)
+        } else {
+          failure = step.failure()
+          cleanupDeferred = step.cleanupDeferred()
+        }
+        index += 1
+      }
+
+      index = 0
+      while index < config.measuredIterations() && failure == null {
+        val step = observe(session, opened, index, ObservationKind::MEASUREMENT)
+        val observation: IterationObservation? = step.observation()
+        if observation != null {
+          measurements.add(observation)
+        } else {
+          failure = step.failure()
+          cleanupDeferred = step.cleanupDeferred()
+        }
+        index += 1
+      }
+    } catch error: Throwable {
+      if isFatal(error) { throw error }
+      failure = BenchmarkFailure::of(FailureCategory::SCENARIO_FAILURE, messageOf(error))
+    } finally {
+      val toClose: SessionCloser? = closer
+      if toClose != null && !cleanupDeferred {
+        val error: Throwable? = toClose.close()
+        if error != null && failure == null {
+          failure = BenchmarkFailure::of(FailureCategory::SCENARIO_FAILURE, "scenario cleanup failed: " + messageOf(error))
+        }
+      }
+    }
+
+    var summary: BenchmarkSummary? = null
+    var finalFailure: BenchmarkFailure? = failure
+    if finalFailure == null {
+      val elapsed = new Long[measurements.size()]
+      for var i = 0; i < elapsed.length; i += 1 { elapsed[i] = measurements.get(i).elapsedNanos() }
+      val outcome = BenchmarkStatistics::summarize(elapsed)
+      summary = outcome.summary()
+      finalFailure = outcome.failure()
+    }
+
+    return new ScenarioResult(scenario.metadata(), config, warmups, measurements, summary, finalFailure)
+  }
+
+  def close(): void {
+    executor.shutdownNow()
+  }
+
+  /** Throws `BenchmarkObservationException` for a negative duration, a nonzero exit or negative metrics. */
+  static def validate(elapsed: Long, payload: IterationPayload): void {
+    if elapsed < 0L {
+      throw new BenchmarkObservationException(FailureCategory::INVALID_MEASUREMENT, "clock produced a negative duration")
+    }
+    if payload.exitCode() != 0 {
+      throw new BenchmarkObservationException(FailureCategory::SCENARIO_FAILURE, "scenario returned exit code " + payload.exitCode())
+    }
+    val metrics = payload.sourceMetrics()
+    if metrics.sourceCount() < 0 || metrics.lineCount() < 0 || metrics.byteCount() < 0L || metrics.generatedClasses() < 0 {
+      throw new BenchmarkObservationException(FailureCategory::INVALID_MEASUREMENT, "scenario returned negative source metrics")
+    }
+    foreach phase: PhaseObservation in payload.phases() {
+      if phase.elapsedNanos() < 0L || phase.inputCount() < 0 || phase.outputCount() < 0 {
+        throw new BenchmarkObservationException(FailureCategory::INVALID_MEASUREMENT, "scenario returned negative phase measurements")
+      }
+    }
+  }
+
+  /** The error's message, or its class's simple name when it has none. */
+  static def messageOf(error: Throwable): String {
+    val message: String? = error.getMessage()
+    if message != null && !message.isEmpty() { return message }
+    return error.getClass().getSimpleName()
+  }
+
+  /** What Scala's `NonFatal` does not catch. */
+  static def isFatal(error: Throwable): Boolean =
+    error is VirtualMachineError || error is ThreadDeath || error is InterruptedException || error is LinkageError
+
+private:
+  def observe(session: BenchmarkSession, closer: SessionCloser, index: Int, kind: ObservationKind): ObservationStep {
+    val control = new IterationControl(closer)
+    val future: Future[IterationObservation] = executor.submit(new IterationTask(session, clock, control, index, kind) as Callable[IterationObservation])
+    try {
+      return new ObservationStep(future.get(config.timeoutMillis(), TimeUnit::MILLISECONDS), null, false)
+    } catch timeout: TimeoutException {
+      control.deferSessionClose()
+      future.cancel(true)
+      return new ObservationStep(null, new BenchmarkFailure(FailureCategory::SCENARIO_FAILURE, "iteration timed out after " + config.timeoutMillis() + " ms", JInteger::valueOf(index)), true)
+    } catch error: ExecutionException {
+      val raw: Throwable? = error.getCause()
+      val cause: Throwable = if raw != null { raw } else { error }
+      if cause is BenchmarkObservationException {
+        val problem = cause as BenchmarkObservationException
+        return new ObservationStep(null, new BenchmarkFailure(problem.category(), problem.detail(), JInteger::valueOf(index)), false)
+      }
+      return new ObservationStep(null, new BenchmarkFailure(FailureCategory::SCENARIO_FAILURE, messageOf(cause), JInteger::valueOf(index)), false)
+    } catch interrupted: InterruptedException {
+      control.deferSessionClose()
+      future.cancel(true)
+      Thread::currentThread().interrupt()
+      return new ObservationStep(null, new BenchmarkFailure(FailureCategory::SCENARIO_FAILURE, "benchmark thread was interrupted", JInteger::valueOf(index)), true)
+    }
+  }
+}

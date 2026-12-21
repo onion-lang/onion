@@ -1,0 +1,158 @@
+module onion.tools.readiness.benchmark
+
+import {
+  java.util.List
+  java.util.concurrent.ExecutorService
+  java.util.concurrent.Executors
+  java.util.concurrent.atomic.AtomicInteger
+}
+
+/** The protocol a scenario measures; `wireName` is its name in the JSON report. */
+enum ScenarioKind(wireName: String) {
+  PROCESS_COLD("process-cold"),
+  STEADY_FRESH("steady-fresh"),
+  PERSISTENT_SESSION("persistent-session"),
+  MULTI_FILE("multi-file")
+}
+
+/** Whether an iteration was a warmup or a measurement. */
+enum ObservationKind(wireName: String) {
+  WARMUP("warmup"),
+  MEASUREMENT("measurement")
+}
+
+/** Why a scenario or a report failed. */
+enum FailureCategory(wireName: String) {
+  INVALID_MEASUREMENT("invalid-measurement"),
+  SCENARIO_FAILURE("scenario-failure"),
+  UNSTABLE_ENVIRONMENT("unstable-environment"),
+  BUDGET_FAILURE("budget-failure")
+}
+
+/** The size of what one iteration compiled. */
+record SourceMetrics(sourceCount: Int, lineCount: Int, byteCount: Long, generatedClasses: Int)
+
+/** One compiler phase of one iteration. */
+record PhaseObservation(name: String, elapsedNanos: Long, inputCount: Int, outputCount: Int)
+
+/** One timed iteration. */
+record IterationObservation(index: Int, kind: ObservationKind, elapsedNanos: Long, phases: List[PhaseObservation], sourceMetrics: SourceMetrics, exitCode: Int)
+
+/** Order statistics of a scenario's measurements. */
+record BenchmarkSummary(medianNanos: Long, p95Nanos: Long, minNanos: Long, maxNanos: Long)
+
+/** A failure, and the iteration it happened in (null when none). */
+record BenchmarkFailure(category: FailureCategory, message: String, iteration: JInteger?) {
+public:
+  /** A failure outside any iteration. */
+  static def of(category: FailureCategory, message: String): BenchmarkFailure =
+    new BenchmarkFailure(category, message, null)
+}
+
+/** What a scenario is and what it runs. */
+record ScenarioMetadata(id: String, kind: ScenarioKind, workload: String, workloadHash: String)
+
+/** A scenario's observations, and its summary or its failure (null when absent). */
+record ScenarioResult(metadata: ScenarioMetadata, runConfig: BenchmarkRunConfig, warmups: List[IterationObservation], measurements: List[IterationObservation], summary: BenchmarkSummary?, failure: BenchmarkFailure?) {
+public:
+  def succeeded(): Boolean = failure() == null
+}
+
+/** What one iteration of a session reports. */
+record IterationPayload(phases: List[PhaseObservation], sourceMetrics: SourceMetrics, exitCode: Int)
+
+/** Scala's `require`: an `IllegalArgumentException` whose message starts `requirement failed: `. */
+final class BenchmarkRequire {
+public:
+  static def check(condition: Boolean, message: String): void {
+    if !condition { throw new IllegalArgumentException("requirement failed: " + message) }
+  }
+private:
+  def this { }
+}
+
+/**
+ * How many warmups and measurements a scenario runs, and how long one iteration may take.
+ * The constructor rejects a negative warmup count and a non-positive measurement count or timeout.
+ */
+final class BenchmarkRunConfig {
+  val warmups: Int
+  val measured: Int
+  val timeout: Long
+public:
+  def this(warmupIterations: Int, measuredIterations: Int, timeoutMillis: Long) {
+    BenchmarkRequire::check(warmupIterations >= 0, "warmup iterations must be non-negative")
+    BenchmarkRequire::check(measuredIterations > 0, "measured iterations must be positive")
+    BenchmarkRequire::check(timeoutMillis > 0L, "timeout must be positive")
+    this.warmups = warmupIterations
+    this.measured = measuredIterations
+    this.timeout = timeoutMillis
+  }
+
+  /** 8 warmups, 25 measurements, 30 seconds per iteration. */
+  static def defaults(): BenchmarkRunConfig = new BenchmarkRunConfig(8, 25, 30000L)
+
+  def warmupIterations(): Int = warmups
+  def measuredIterations(): Int = measured
+  def timeoutMillis(): Long = timeout
+
+  def withWarmupIterations(value: Int): BenchmarkRunConfig = new BenchmarkRunConfig(value, measured, timeout)
+  def withMeasuredIterations(value: Int): BenchmarkRunConfig = new BenchmarkRunConfig(warmups, value, timeout)
+  def withTimeoutMillis(value: Long): BenchmarkRunConfig = new BenchmarkRunConfig(warmups, measured, value)
+
+  def equals(other: Object?): Boolean {
+    if other is BenchmarkRunConfig {
+      val that = other as BenchmarkRunConfig
+      return that.warmupIterations() == warmups && that.measuredIterations() == measured && that.timeoutMillis() == timeout
+    }
+    return false
+  }
+
+  def hashCode(): Int = (warmups * 31 + measured) * 31 + Long::hashCode(timeout)
+
+  def toString(): String = "BenchmarkRunConfig(" + warmups + "," + measured + "," + timeout + ")"
+}
+
+/** A scenario's own failure; its message is reported as is. */
+class BenchmarkScenarioException(message: String) extends RuntimeException(message) {
+}
+
+/** A source of nanosecond timestamps. */
+interface NanoClock {
+  def nanoTime(): Long
+}
+
+/** `System.nanoTime()`. */
+final class SystemNanoClock conforms NanoClock {
+public:
+  def this { }
+  def nanoTime(): Long = System::nanoTime()
+}
+
+/** The executors the benchmark runs iterations on. */
+final class BenchmarkExecutor {
+  static val threadCount: AtomicInteger = new AtomicInteger()
+public:
+  /** One daemon thread, named `onion-benchmark-<n>`. */
+  static def daemonSingleThread(): ExecutorService =
+    Executors::newSingleThreadExecutor((runnable: Runnable) -> {
+      val thread = new Thread(runnable, "onion-benchmark-" + threadCount.incrementAndGet())
+      thread.setDaemon(true)
+      thread
+    })
+private:
+  def this { }
+}
+
+/** An opened scenario: runs iterations, then is closed once. */
+interface BenchmarkSession conforms AutoCloseable {
+  def runIteration(index: Int): IterationPayload
+  def close(): void { }
+}
+
+/** A benchmark protocol: what it is, its default warmup count, and how to open a session. */
+interface BenchmarkScenario {
+  def metadata(): ScenarioMetadata
+  def defaultWarmupIterations(): Int = 8
+  def open(): BenchmarkSession
+}

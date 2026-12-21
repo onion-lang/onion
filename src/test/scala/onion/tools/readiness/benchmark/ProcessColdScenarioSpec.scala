@@ -5,7 +5,9 @@ import org.scalatest.matchers.should.Matchers
 
 import java.nio.file.Files
 import java.nio.file.Paths
+import java.util.{List as JList, Map as JMap}
 import java.util.concurrent.Executors
+import scala.jdk.CollectionConverters.*
 
 class ProcessColdScenarioSpec extends AnyFunSpec with Matchers:
   describe("ProcessColdScenario"):
@@ -13,13 +15,13 @@ class ProcessColdScenarioSpec extends AnyFunSpec with Matchers:
       val root = Files.createTempDirectory("onion-process-cold")
       Files.writeString(root.resolve("Hello.on"), """IO::println("Hello")""")
       val workload =
-        CompileWorkload.fromFiles(root, "hello", "Hello.on", Vector("Hello.on"))
+        CompileWorkload.fromFiles(root, "hello", "Hello.on", JList.of("Hello.on"))
       var launches = 0
       val launcher = new ProcessLauncher:
         override def run(
-          command: Vector[String],
+          command: JList[String],
           workingDirectory: java.nio.file.Path,
-          environment: Map[String, String]
+          environment: JMap[String, String]
         ): ProcessOutcome =
           launches += 1
           ProcessOutcome(0, "Hello\n", "")
@@ -29,14 +31,14 @@ class ProcessColdScenarioSpec extends AnyFunSpec with Matchers:
       val executor = Executors.newSingleThreadExecutor()
       val engine = new BenchmarkEngine(
         BenchmarkRunConfig(1, 2, 1000L),
-        NanoClock.System,
+        new SystemNanoClock(),
         executor
       )
 
       val result = try engine.run(scenario) finally engine.close()
 
       launches shouldBe 3
-      result.failure shouldBe None
+      result.failure shouldBe null
       result.metadata.id shouldBe "process-cold:onion:hello"
       scenario.defaultWarmupIterations shouldBe 3
 
@@ -44,12 +46,12 @@ class ProcessColdScenarioSpec extends AnyFunSpec with Matchers:
       val root = Files.createTempDirectory("onion-process-output")
       Files.writeString(root.resolve("Hello.on"), """IO::println("Hello")""")
       val workload =
-        CompileWorkload.fromFiles(root, "hello", "Hello.on", Vector("Hello.on"))
+        CompileWorkload.fromFiles(root, "hello", "Hello.on", JList.of("Hello.on"))
       val launcher = new ProcessLauncher:
         override def run(
-          command: Vector[String],
+          command: JList[String],
           workingDirectory: java.nio.file.Path,
-          environment: Map[String, String]
+          environment: JMap[String, String]
         ): ProcessOutcome = ProcessOutcome(0, "wrong\n", "")
       val scenario = new ProcessColdScenario(
         workload,
@@ -69,12 +71,12 @@ class ProcessColdScenarioSpec extends AnyFunSpec with Matchers:
       val root = Files.createTempDirectory("onion-process-failure")
       Files.writeString(root.resolve("Hello.on"), """IO::println("Hello")""")
       val workload =
-        CompileWorkload.fromFiles(root, "hello", "Hello.on", Vector("Hello.on"))
+        CompileWorkload.fromFiles(root, "hello", "Hello.on", JList.of("Hello.on"))
       val launcher = new ProcessLauncher:
         override def run(
-          command: Vector[String],
+          command: JList[String],
           workingDirectory: java.nio.file.Path,
-          environment: Map[String, String]
+          environment: JMap[String, String]
         ): ProcessOutcome =
           ProcessOutcome(7, "partial output\n", "compiler exploded\n")
       val scenario = new ProcessColdScenario(
@@ -100,22 +102,22 @@ class ProcessColdScenarioSpec extends AnyFunSpec with Matchers:
         repoRoot,
         "hello",
         "run/Hello.on",
-        Vector("run/Hello.on")
+        JList.of("run/Hello.on")
       )
       val scenario = new ProcessColdScenario(
         workload,
         JvmRuntime.current(),
-        ProcessLauncher.System,
+        new SystemProcessLauncher(),
         "Hello\n"
       )
       val executor = Executors.newSingleThreadExecutor()
       val engine = new BenchmarkEngine(
         BenchmarkRunConfig(0, 1, 30000L),
-        NanoClock.System,
+        new SystemNanoClock(),
         executor
       )
 
       val result = try engine.run(scenario) finally engine.close()
 
-      result.failure shouldBe None
-      result.measurements should have size 1
+      result.failure shouldBe null
+      result.measurements.asScala should have size 1

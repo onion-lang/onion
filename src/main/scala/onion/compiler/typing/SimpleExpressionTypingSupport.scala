@@ -8,19 +8,11 @@ import onion.compiler.TypedAST.BinaryTerm.Kind.*
 import onion.compiler.toolbox.Boxing
 import onion.compiler.typing.session.TypingBodyContext
 
-/** Outcome of attempting to lower `a[i] op= v` via temp-bound receiver/index. */
-private sealed trait IndexingAssignOutcome
-private object IndexingAssignOutcome {
-  case class Success(term: Term) extends IndexingAssignOutcome
-  case object Failed extends IndexingAssignOutcome
-  case object NotApplicable extends IndexingAssignOutcome
-}
-
 private[compiler] final class SimpleExpressionTypingSupport(
   bodyContext: TypingBodyContext,
   typed: (AST.Expression, LocalContext, Type) => Option[Term],
   typeMemberSelection: (AST.MemberSelection, LocalContext) => Option[Term],
-  typeAssignment: (AST.Assignment, LocalContext) => Option[Term],
+  typeBinaryAssignment: (AST.Expression, AST.Expression, AST.Expression, BinaryKind, LocalContext) => Option[Term],
   trySelfMethodQuiet: (AST.Id, LocalContext) => Option[Term],
   assignability: AssignabilitySupport
 ) {
@@ -117,127 +109,6 @@ private[compiler] final class SimpleExpressionTypingSupport(
       }
       i += 1
     }
-  }
-
-  private def typeBinaryAssignment(
-    node: AST.Expression,
-    lhs: AST.Expression,
-    rhs: AST.Expression,
-    binaryKind: BinaryKind,
-    context: LocalContext
-  ): Option[Term] = {
-    lhs match {
-      case indexing: AST.Indexing =>
-        // `a[i] op= v` lowers to `a[i] = a[i] op v`, which mentions the receiver
-        // and index expressions twice -- a side-effecting index (`a[next()] += 1`)
-        // or receiver must run exactly once. Evaluate both into fresh temps up
-        // front and rewrite the target to index those temps, so the read and the
-        // write both go through side-effect-free local reads. All the existing
-        // binary-op / assignment / narrowing logic is reused unchanged on the
-        // rewritten (temp-indexed) target.
-        typeBinaryAssignmentIndexing(node, indexing, rhs, binaryKind, context) match {
-          case IndexingAssignOutcome.Success(term) => return Some(term)
-          case IndexingAssignOutcome.Failed => return None // already reported by the delegated lowering below; don't re-report
-          case IndexingAssignOutcome.NotApplicable => // receiver/index itself never typed; fall through to the plain lowering, which will report
-        }
-      case _ =>
-    }
-    typeBinaryAssignmentSimple(node, lhs, rhs, binaryKind, context)
-  }
-
-  /**
-   * Lower `a[i] op= v` without duplicating the receiver/index sub-expressions:
-   * bind `a` and `i` to temps (evaluated once), then reuse the normal lowering on
-   * `tmpArr[tmpIdx] op= v`. `NotApplicable` means typing the receiver or index
-   * itself never got far enough to report anything, so the caller may fall back
-   * to the plain path; `Failed` means the delegated lowering already reported a
-   * diagnostic and the caller must not retype (and thus re-report) the original.
-   */
-  private def typeBinaryAssignmentIndexing(
-    node: AST.Expression,
-    indexing: AST.Indexing,
-    rhs: AST.Expression,
-    binaryKind: BinaryKind,
-    context: LocalContext
-  ): IndexingAssignOutcome = {
-    val target = typed(indexing.lhs, context, null).getOrElse(null)
-    if (target == null) return IndexingAssignOutcome.NotApplicable
-    val index = typed(indexing.rhs, context, null).getOrElse(null)
-    if (index == null) return IndexingAssignOutcome.NotApplicable
-
-    val arrName = context.newName
-    val arrVar = context.add(arrName, target.`type`)
-    val idxName = context.newName
-    val idxVar = context.add(idxName, index.`type`)
-
-    val loc = node.location
-    val tmpArr = AST.Id(loc, arrName)
-    val tmpIdx = AST.Id(loc, idxName)
-    val rewritten = AST.Indexing(indexing.location, tmpArr, tmpIdx)
-
-    typeBinaryAssignmentSimple(node, rewritten, rhs, binaryKind, context) match {
-      case Some(assign) =>
-        IndexingAssignOutcome.Success(new Begin(Array[Term](
-          new SetLocal(0, arrVar, target.`type`, target),
-          new SetLocal(0, idxVar, index.`type`, index),
-          assign
-        )))
-      case None => IndexingAssignOutcome.Failed
-    }
-  }
-
-  private def typeBinaryAssignmentSimple(
-    node: AST.Expression,
-    lhs: AST.Expression,
-    rhs: AST.Expression,
-    binaryKind: BinaryKind,
-    context: LocalContext
-  ): Option[Term] = {
-    val binaryOp = binaryKind match {
-      case ADD => new AST.Addition(node.location, lhs, rhs)
-      case SUBTRACT => new AST.Subtraction(node.location, lhs, rhs)
-      case MULTIPLY => new AST.Multiplication(node.location, lhs, rhs)
-      case DIVIDE => new AST.Division(node.location, lhs, rhs)
-      case MOD => new AST.Modulo(node.location, lhs, rhs)
-      case BIT_AND => new AST.BitAnd(node.location, lhs, rhs)
-      case BIT_OR => new AST.BitOr(node.location, lhs, rhs)
-      case XOR => new AST.XOR(node.location, lhs, rhs)
-      case BIT_SHIFT_L2 => new AST.MathLeftShift(node.location, lhs, rhs)
-      case BIT_SHIFT_R2 => new AST.MathRightShift(node.location, lhs, rhs)
-      case BIT_SHIFT_R3 => new AST.LogicalRightShift(node.location, lhs, rhs)
-      case _ => throw new IllegalArgumentException(s"Invalid compound assignment operator: $binaryKind")
-    }
-    // Java compound-assignment narrowing: `E1 op= E2` is `E1 = (T)(E1 op E2)`. For a
-    // byte/short/char local target insert the implicit cast so `b += 5` type-checks
-    // (b + 5 widens to int, which would not fit the narrower target otherwise). The
-    // type is read from the binding directly, so no extra typing / duplicate errors.
-    // A bare name with no local binding may be a top-level var (a static field of the
-    // script class), which narrows the same way (#2319); other field/array/map targets
-    // are not covered here.
-    val narrowKind: AST.PrimitiveTypeKind = lhs match {
-      case id: AST.Id =>
-        val bind = context.lookup(id.name)
-        val targetType: Type =
-          if (bind != null) bind.tp
-          else Option(bodyContext.definition.field(id.name))
-            .orElse(bodyContext.topLevelClass.flatMap(tc => Option(tc.field(id.name))))
-            // Only when neither has the name: a static inherited from a superclass (#3219),
-            // the same order a bare assignment resolves its field in.
-            .orElse(Option(bodyContext.definition.findField(id.name)))
-            .filter(f => (f.modifier & AST.M_STATIC) != 0)
-            .map(_.`type`).orNull
-        targetType match {
-          case BasicType.BYTE => AST.K_BYTE
-          case BasicType.SHORT => AST.K_SHORT
-          case BasicType.CHAR => AST.K_CHAR
-          case _ => null
-        }
-      case _ => null
-    }
-    val value: AST.Expression =
-      if (narrowKind != null) new AST.Cast(node.location, binaryOp, new AST.TypeNode(node.location, new AST.PrimitiveType(narrowKind), false))
-      else binaryOp
-    typeAssignment(new AST.Assignment(node.location, lhs, value), context)
   }
 
   /** The element type of an expected `List[E]`, or null if `expected` is not one. */

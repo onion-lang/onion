@@ -4,6 +4,7 @@ import org.scalatest.funspec.AnyFunSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.nio.file.Files
+import java.util.{List as JList, Map as JMap}
 
 class JvmRuntimeSpec extends AnyFunSpec with Matchers:
   describe("JvmRuntime.current"):
@@ -16,17 +17,17 @@ class JvmRuntimeSpec extends AnyFunSpec with Matchers:
         entry.contains("classes") || entry.endsWith(".jar")
       } shouldBe true
 
-  describe("ProcessLauncher.System"):
+  describe("SystemProcessLauncher"):
     it("captures stdout, stderr, and exit code"):
       val runtime = JvmRuntime.current()
       val workingDirectory = Files.createTempDirectory("onion-process-probe")
-      val outcome = ProcessLauncher.System.run(
-        Vector(
+      val outcome = new SystemProcessLauncher().run(
+        JList.of(
           runtime.javaExecutable.toString,
           "-version"
         ),
         workingDirectory,
-        Map.empty
+        JMap.of()
       )
 
       outcome.exitCode shouldBe 0

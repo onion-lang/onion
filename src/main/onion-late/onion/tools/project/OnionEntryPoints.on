@@ -88,7 +88,7 @@ private:
   }
 
   def entryPoint(source: SourceUnit): EntryPoint? {
-    val toplevels = scala.jdk.javaapi.CollectionConverters::asJava(source.unit.toplevels())
+    val toplevels = source.unit.toplevelsList()
     var explicit: AST.FunctionDeclaration? = null
     var firstStatement: AST.Toplevel? = null
     var firstTool: AST.FunctionDeclaration? = null
@@ -119,7 +119,7 @@ private:
 
   /** The marker the parser attaches to a `tool` declaration. */
   static def isTool(function: AST.FunctionDeclaration): Boolean {
-    foreach annotation in scala.jdk.javaapi.CollectionConverters::asJava(function.annotations()) {
+    foreach annotation in function.annotationsList() {
       if (annotation as AST.Annotation).name() == "onion.tool" { return true }
     }
     return false

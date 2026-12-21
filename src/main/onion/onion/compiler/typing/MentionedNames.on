@@ -37,7 +37,7 @@ public:
     if cached != null { return cached }
     val names = new HashSet[String]()
     collect(node, names, false)
-    val result = AST::toScalaSet(names)
+    val result = scala.jdk.javaapi.CollectionConverters::asScala(names).toSet[String]()
     memo.put(node, result)
     return result
   }

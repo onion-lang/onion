@@ -38,9 +38,6 @@ final class OnionTypeNodes conforms TypeNodeResolution {
     return absent as TypedAST.Type
   }
   static def items(xs: java.util.List[Object]): Object[] = xs.toArray()
-  static def javaList(xs: scala.collection.immutable.List[AST.TypeDescriptor]): java.util.List[AST.TypeDescriptor] =
-    CollectionConverters::asJava(xs)
-
   /** The `n` of `FunctionN[...]` written with its `n + 1` type arguments; -1 for anything else. */
   static def functionArity(d: AST.TypeDescriptor): Int {
     if !(d is AST.ParameterizedType) { return -1 }
@@ -51,12 +48,12 @@ final class OnionTypeNodes conforms TypeNodeResolution {
     val m = FunctionSpelling.matcher(ref.name())
     if !m.matches() { return -1 }
     val n = Integer::parseInt(m.group(1))
-    return if javaList(p.params()).size() == n + 1 { n } else { -1 }
+    return if p.paramsList().size() == n + 1 { n } else { -1 }
   }
 
   static def arrow(d: AST.TypeDescriptor): String {
     if functionArity(d) >= 0 {
-      val ps = javaList((d as AST.ParameterizedType).params())
+      val ps = (d as AST.ParameterizedType).paramsList()
       val args = new ArrayList[String]()
       for var i: Int = 0; i < ps.size() - 1; i++ { args.add(arrow(ps[i])) }
       val res = arrow(ps[ps.size() - 1])
@@ -68,7 +65,7 @@ final class OnionTypeNodes conforms TypeNodeResolution {
     if d is AST.ParameterizedType {
       val p = d as AST.ParameterizedType
       val args = new ArrayList[String]()
-      foreach x in javaList(p.params()) { args.add(arrow(x)) }
+      foreach x in p.paramsList() { args.add(arrow(x)) }
       return arrow(p.component()) + "[" + String::join(", ", args) + "]"
     }
     if d is AST.ArrayType { return arrow((d as AST.ArrayType).component()) + "[]" }
@@ -80,13 +77,13 @@ final class OnionTypeNodes conforms TypeNodeResolution {
     if d is AST.ParameterizedType {
       val p = d as AST.ParameterizedType
       if spelled(p.component()) { return true }
-      foreach x in javaList(p.params()) { if spelled(x) { return true } }
+      foreach x in p.paramsList() { if spelled(x) { return true } }
       return false
     }
     if d is AST.ArrayType { return spelled((d as AST.ArrayType).component()) }
     if d is AST.FunctionType {
       val f = d as AST.FunctionType
-      foreach x in javaList(f.params()) { if spelled(x) { return true } }
+      foreach x in f.paramsList() { if spelled(x) { return true } }
       return spelled(f.result())
     }
     return false
@@ -100,12 +97,12 @@ final class OnionTypeNodes conforms TypeNodeResolution {
     } else if d is AST.ParameterizedType {
       val p = d as AST.ParameterizedType
       bareNames(p.component(), out)
-      foreach x in javaList(p.params()) { bareNames(x, out) }
+      foreach x in p.paramsList() { bareNames(x, out) }
     } else if d is AST.ArrayType {
       bareNames((d as AST.ArrayType).component(), out)
     } else if d is AST.FunctionType {
       val f = d as AST.FunctionType
-      foreach x in javaList(f.params()) { bareNames(x, out) }
+      foreach x in f.paramsList() { bareNames(x, out) }
       bareNames(f.result(), out)
     } else if d is AST.NullableType {
       bareNames((d as AST.NullableType).inner(), out)
@@ -140,19 +137,19 @@ final class OnionTypeNodes conforms TypeNodeResolution {
         host.report(host.RAW_TYPE_NOT_ALLOWED(), node, items([ref.name()]))
       }
     } else if desc is AST.ParameterizedType {
-      foreach x in javaList((desc as AST.ParameterizedType).params()) { reportRawTypes(node, x, mapper) }
+      foreach x in (desc as AST.ParameterizedType).paramsList() { reportRawTypes(node, x, mapper) }
     } else if desc is AST.ArrayType {
       reportRawTypes(node, (desc as AST.ArrayType).component(), mapper)
     } else if desc is AST.NullableType {
       reportRawTypes(node, (desc as AST.NullableType).inner(), mapper)
     } else if desc is AST.FunctionType {
       val f = desc as AST.FunctionType
-      foreach x in javaList(f.params()) { reportRawTypes(node, x, mapper) }
+      foreach x in f.paramsList() { reportRawTypes(node, x, mapper) }
       reportRawTypes(node, f.result(), mapper)
     } else if desc is AST.WildcardType {
       val w = desc as AST.WildcardType
-      if w.upperBound().isDefined() { reportRawTypes(node, w.upperBound().get() as AST.TypeDescriptor, mapper) }
-      if w.lowerBound().isDefined() { reportRawTypes(node, w.lowerBound().get() as AST.TypeDescriptor, mapper) }
+      if (w.upperBoundOrNull() != null) { reportRawTypes(node, w.upperBoundOrNull() as AST.TypeDescriptor, mapper) }
+      if (w.lowerBoundOrNull() != null) { reportRawTypes(node, w.lowerBoundOrNull() as AST.TypeDescriptor, mapper) }
     }
   }
 
@@ -253,8 +250,8 @@ final class OnionTypeNodes conforms TypeNodeResolution {
 
   /** A bound that is a bare other parameter of the list (`B` in `[A extends B, B]`); null otherwise. */
   def bareBoundParam(tp: AST.TypeParameter, byName: HashMap[String, AST.TypeParameter]): AST.TypeParameter? {
-    if !tp.upperBound().isDefined() { return null }
-    val desc = (tp.upperBound().get() as AST.TypeNode).desc()
+    if !(tp.upperBoundOrNull() != null) { return null }
+    val desc = (tp.upperBoundOrNull() as AST.TypeNode).desc()
     var name: String? = null
     if desc is AST.ReferenceType && !(desc as AST.ReferenceType).qualified() {
       name = (desc as AST.ReferenceType).name()
@@ -289,8 +286,8 @@ final class OnionTypeNodes conforms TypeNodeResolution {
         // bare [T] ranges over nullable types; [T extends B] is non-null; [T extends B?] nullable again
         var upper: TypedAST.ClassType = root
         var nullability: String = "Nullable"
-        if tp.upperBound().isDefined() {
-          val boundNode = tp.upperBound().get() as AST.TypeNode
+        if (tp.upperBoundOrNull() != null) {
+          val boundNode = tp.upperBoundOrNull() as AST.TypeNode
           val mapped: TypedAST.Type? = mapFrom(boundNode, host.mapper(), false)
           nullability = "NonNull"
           if mapped == null {
@@ -311,7 +308,7 @@ final class OnionTypeNodes conforms TypeNodeResolution {
         val variableType = host.newTypeVariable(tp.name(), upper, nullability)
         // Type-class context bounds (`[T: Numeric]`); an unknown trait is E0003.
         val constraints = new ArrayList[TypedAST.ClassType]()
-        foreach c in CollectionConverters::asJava(tp.constraints()) {
+        foreach c in tp.constraintsList() {
           val m: TypedAST.Type? = mapFrom(c, host.mapper(), false)
           if m != null && (m as Object) is TypedAST.ClassType { constraints.add(asClass(m)) }
         }
@@ -376,7 +373,7 @@ public:
     if desc is AST.ParameterizedType {
       val p = desc as AST.ParameterizedType
       var hasUnresolvedBareArg = false
-      foreach x in javaList(p.params()) {
+      foreach x in p.paramsList() {
         if x is AST.ReferenceType && !(x as AST.ReferenceType).qualified() {
           val m: Object? = mapper.map(x)
           if m == null { hasUnresolvedBareArg = true }

@@ -1,8 +1,10 @@
 package onion.compiler
 
+import scala.jdk.CollectionConverters.*
+
 import org.scalatest.funspec.AnyFunSpec
 import org.scalatest.diagrams.Diagrams
-import scala.collection.immutable.List
+import java.util.{List as JList}
 
 /**
  * Test implementation of ASTBuilder that demonstrates how the builder pattern
@@ -18,10 +20,10 @@ class TestASTBuilder extends DefaultASTBuilder {
     location: Location,
     modifiers: Int,
     name: String,
-    args: List[AST.Argument],
+    args: JList[AST.Argument],
     returnType: AST.TypeNode,
     body: AST.BlockExpression,
-    typeParameters: List[AST.TypeParameter] = Nil
+    typeParameters: JList[AST.TypeParameter] = JList.of()
   ): AST.MethodDeclaration = {
     // Custom behavior: track method statistics
     methodCount += 1
@@ -40,8 +42,8 @@ class TestASTBuilder extends DefaultASTBuilder {
     location: Location,
     modifiers: Int,
     name: String,
-    args: List[AST.Argument],
-    typeParameters: List[AST.TypeParameter] = Nil
+    args: JList[AST.Argument],
+    typeParameters: JList[AST.TypeParameter] = JList.of()
   ): AST.RecordDeclaration = {
     // Could inject additional methods here
     super.createRecordDeclaration(location, modifiers, name, args, typeParameters)
@@ -58,10 +60,10 @@ class LoggingASTBuilder extends DefaultASTBuilder {
     modifiers: Int,
     name: String,
     superClass: AST.TypeNode,
-    interfaces: List[AST.TypeNode],
-    defaultSection: Option[AST.AccessSection],
-    sections: List[AST.AccessSection],
-    typeParameters: List[AST.TypeParameter] = Nil
+    interfaces: JList[AST.TypeNode],
+    defaultSection: AST.AccessSection,
+    sections: JList[AST.AccessSection],
+    typeParameters: JList[AST.TypeParameter] = JList.of()
   ): AST.ClassDeclaration = {
     println(s"Creating class: $name at $location")
     super.createClassDeclaration(location, modifiers, name, superClass, interfaces, defaultSection, sections, typeParameters)
@@ -71,12 +73,12 @@ class LoggingASTBuilder extends DefaultASTBuilder {
     location: Location,
     modifiers: Int,
     name: String,
-    args: List[AST.Argument],
+    args: JList[AST.Argument],
     returnType: AST.TypeNode,
     body: AST.BlockExpression,
-    typeParameters: List[AST.TypeParameter] = Nil
+    typeParameters: JList[AST.TypeParameter] = JList.of()
   ): AST.MethodDeclaration = {
-    println(s"Creating method: $name with ${args.length} arguments at $location")
+    println(s"Creating method: $name with ${args.size()} arguments at $location")
     super.createMethodDeclaration(location, modifiers, name, args, returnType, body, typeParameters)
   }
 }
@@ -90,10 +92,10 @@ class ValidatingASTBuilder extends DefaultASTBuilder {
     location: Location,
     modifiers: Int,
     name: String,
-    args: List[AST.Argument],
+    args: JList[AST.Argument],
     returnType: AST.TypeNode,
     body: AST.BlockExpression,
-    typeParameters: List[AST.TypeParameter] = Nil
+    typeParameters: JList[AST.TypeParameter] = JList.of()
   ): AST.MethodDeclaration = {
     // Enforce naming conventions
     if (!name.matches("[a-z][a-zA-Z0-9]*")) {
@@ -101,8 +103,8 @@ class ValidatingASTBuilder extends DefaultASTBuilder {
     }
     
     // Enforce parameter limits
-    if (args.length > 10) {
-      throw new IllegalArgumentException(s"Method '$name' has too many parameters (${args.length}) at $location")
+    if (args.size() > 10) {
+      throw new IllegalArgumentException(s"Method '$name' has too many parameters (${args.size()}) at $location")
     }
     
     super.createMethodDeclaration(location, modifiers, name, args, returnType, body, typeParameters)
@@ -113,10 +115,10 @@ class ValidatingASTBuilder extends DefaultASTBuilder {
     modifiers: Int,
     name: String,
     superClass: AST.TypeNode,
-    interfaces: List[AST.TypeNode],
-    defaultSection: Option[AST.AccessSection],
-    sections: List[AST.AccessSection],
-    typeParameters: List[AST.TypeParameter] = Nil
+    interfaces: JList[AST.TypeNode],
+    defaultSection: AST.AccessSection,
+    sections: JList[AST.AccessSection],
+    typeParameters: JList[AST.TypeParameter] = JList.of()
   ): AST.ClassDeclaration = {
     // Enforce naming conventions
     if (!name.matches("[A-Z][a-zA-Z0-9]*")) {
@@ -138,18 +140,18 @@ class ASTBuilderSpec extends AnyFunSpec with Diagrams {
         location, 
         AST.M_PUBLIC, 
         "doSomething", 
-        List.empty, 
+        JList.of(),
         null, 
-        AST.BlockExpression(location, AST.items(List.empty), null)
+        AST.BlockExpression(location, JList.of(), null)
       )
       
       testBuilder.createMethodDeclaration(
         location, 
         AST.M_PRIVATE, 
         "helper", 
-        List.empty, 
+        JList.of(),
         null, 
-        AST.BlockExpression(location, AST.items(List.empty), null)
+        AST.BlockExpression(location, JList.of(), null)
       )
       
       assert(testBuilder.methodCount == 2)
@@ -165,9 +167,9 @@ class ASTBuilderSpec extends AnyFunSpec with Diagrams {
         location,
         AST.M_PUBLIC,
         "validMethodName",
-        List.empty,
+        JList.of(),
         null,
-        AST.BlockExpression(location, AST.items(List.empty), null)
+        AST.BlockExpression(location, JList.of(), null)
       )
       
       // Invalid method name should throw
@@ -176,9 +178,9 @@ class ASTBuilderSpec extends AnyFunSpec with Diagrams {
           location,
           AST.M_PUBLIC,
           "InvalidMethodName", // Starts with capital
-          List.empty,
+          JList.of(),
           null,
-          AST.BlockExpression(location, AST.items(List.empty), null)
+          AST.BlockExpression(location, JList.of(), null)
         )
       }
       
@@ -189,9 +191,9 @@ class ASTBuilderSpec extends AnyFunSpec with Diagrams {
           location,
           AST.M_PUBLIC,
           "methodWithTooManyArgs",
-          tooManyArgs,
+          tooManyArgs.asJava,
           null,
-          AST.BlockExpression(location, AST.items(List.empty), null)
+          AST.BlockExpression(location, JList.of(), null)
         )
       }
     }

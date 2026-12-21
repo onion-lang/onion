@@ -62,8 +62,8 @@ final class HistoryWritePass(typing: Typing, builtType: String => Option[onion.c
   // What the Onion version reads and writes of this pass.
   /** The units' classes, keyed by name, in the order a Scala `Map` walks them. */
   def classes(units: Array[AST.CompilationUnit]): Array[AST.ClassDeclaration] =
-    units.toSeq.flatMap(_.toplevels).collect { case c: AST.ClassDeclaration => c.name -> c }.toMap.valuesIterator.toArray
-  def members(section: AST.AccessSection): java.util.List[AST.MemberDeclaration] = section.members.asJava
+    units.toSeq.flatMap(_.toplevelsList.asScala.toList).collect { case c: AST.ClassDeclaration => c.name -> c }.toMap.valuesIterator.toArray
+  def members(section: AST.AccessSection): java.util.List[AST.MemberDeclaration] = section.membersList
   def supertypeName(t: AST.TypeNode): String = ContractSupertypes.name(t).orNull
   def text(e: AST.Expression): String = ExpressionText.of(e)
   def reportBroken(file: String, node: AST.Node, items: Array[AnyRef]): Unit =
@@ -106,7 +106,7 @@ final class HistoryWritePass(typing: Typing, builtType: String => Option[onion.c
   }
   private def builtCallees(m: AST.MethodDeclaration): Map[(String, String), HistoryProver.Callee] =
     (for {
-      a <- m.args
+      a <- m.argsList.asScala.toList
       typeName <- Option(a.typeRef).map(_.desc).collect { case AST.ReferenceType(n, _) => n }.toList.distinct
       classType <- builtType(typeName).toList
       method <- classType.methods

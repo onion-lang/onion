@@ -122,7 +122,7 @@ public:
   }
   def checkUnreachableCatchClause(node: AST.TryExpression, catchTypes: TypedAST.Type[], valid: Boolean[], i: Int,
                                   argument: AST.Argument, argType: TypedAST.Type, catchBody: AST.BlockExpression): void =
-    DuplicationChecks::checkUnreachableCatchClause(bodyContext, node.recClauses(), catchTypes, valid, i, argument, argType, catchBody)
+    DuplicationChecks::checkUnreachableCatchClause(bodyContext, node.recClausesList(), catchTypes, valid, i, argument, argType, catchBody)
   def voidInitializerHint(node: AST.LocalVariableDeclaration): Object =
     new SemanticErrorReporter.VoidInitializerHint(node.name(), isCallExpression(node.init()))
   def inScope(context: LocalContext, lower: java.util.function.Supplier[TypedAST.ActionStatement]): TypedAST.ActionStatement =
@@ -231,9 +231,9 @@ public:
   def catchCount(node: AST.TryExpression): Int =
     node.recClausesList().size()
   def catchArgument(node: AST.TryExpression, i: Int): AST.Argument =
-    node.recClausesList().get(i)._1()
+    node.recClausesList().get(i).first()
   def catchBody(node: AST.TryExpression, i: Int): AST.BlockExpression =
-    node.recClausesList().get(i)._2()
+    node.recClausesList().get(i).second()
   def pairForeachTarget(node: AST.ForeachExpression): AST.Expression {
     val collection = node.collection()
     if node.arg().name() == AST::ForeachEntryName() && collection is AST.MethodCall {

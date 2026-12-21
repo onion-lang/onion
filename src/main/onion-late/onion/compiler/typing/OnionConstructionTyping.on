@@ -90,12 +90,8 @@ final class OnionConstructionTyping conforms NamedConstructorResolver {
     xs[2] = c
     return xs
   }
-  static def expressions(list: scala.collection.immutable.List[AST.Expression]): AST.Expression[] {
-    val java = CollectionConverters::asJava(list)
-    val array = new AST.Expression[java.size]
-    for var i: Int = 0; i < array.length; i++ { array[i] = java[i] }
-    return array
-  }
+  static def expressions(list: java.util.List[AST.Expression]): AST.Expression[] =
+    list.toArray(new AST.Expression[0])
   static def withoutNullable(t: TypedAST.Type): TypedAST.Type =
     if t is TypedAST.NullableType { (t as TypedAST.NullableType).innerType() } else { t }
 
@@ -198,7 +194,7 @@ final class OnionConstructionTyping conforms NamedConstructorResolver {
   static def closureOf(arg: AST.Expression): AST.ClosureExpression? {
     if arg is AST.ClosureExpression { return arg as AST.ClosureExpression }
     if arg is AST.BlockExpression {
-      val elements = CollectionConverters::asJava((arg as AST.BlockExpression).elements())
+      val elements = (arg as AST.BlockExpression).elementsList()
       if !elements.isEmpty() {
         val last: Object = elements[elements.size() - 1]
         if last is AST.ClosureExpression { return last as AST.ClosureExpression }
@@ -210,14 +206,14 @@ final class OnionConstructionTyping conforms NamedConstructorResolver {
   static def arityOf(arg: AST.Expression): Int {
     val c: AST.ClosureExpression? = closureOf(arg)
     if c == null { return -1 }
-    return CollectionConverters::asJava((c as AST.ClosureExpression).args()).size()
+    return (c as AST.ClosureExpression).argsList().size()
   }
 
   /** A lambda with an untyped parameter, which needs a target type. */
   static def needsTarget(arg: AST.Expression): Boolean {
     val c: AST.ClosureExpression? = closureOf(arg)
     if c == null { return false }
-    foreach a in CollectionConverters::asJava((c as AST.ClosureExpression).args()) {
+    foreach a in (c as AST.ClosureExpression).argsList() {
       val typeRef: Object? = a.typeRef()
       if typeRef == null { return true }
     }
@@ -440,7 +436,7 @@ final class OnionConstructionTyping conforms NamedConstructorResolver {
 
   /** `new Box("hi")` with nothing expected: the class's type arguments inferred from the arguments (#305). */
   def diamondTypeFromArguments(node: AST.NewObject, context: LocalContext): TypedAST.ClassType? {
-    val nodeArgs = expressions(node.args())
+    val nodeArgs = expressions(node.argsList())
     foreach c in nodeArgs {
       if c is AST.ClosureExpression { return null }
       if c is AST.NamedArgument && (c as AST.NamedArgument).value() is AST.ClosureExpression { return null }
@@ -741,7 +737,7 @@ public:
 
   def typeNewArray(node: AST.NewArray, context: LocalContext): TypedAST.Term {
     val typeRef: TypedAST.Type? = host.mapFromDeclared(node.typeRef())
-    val untypedArgs = expressions(node.args())
+    val untypedArgs = expressions(node.argsList())
     val parameters: TypedAST.Term[]? = host.typedTerms(untypedArgs, context)
     if typeRef == null || parameters == null { return none() }
     val params = parameters as TypedAST.Term[]
@@ -773,7 +769,7 @@ public:
     if elementTypeOrNull == null { return none() }
     val elementType = elementTypeOrNull as TypedAST.Type
     val arrayType = host.loadArray(elementType, 1)
-    val values = expressions(node.values())
+    val values = expressions(node.valuesList())
     val typedValues = new TypedAST.Term[values.length]
     var failed = false
     for var i: Int = 0; i < values.length; i++ {
@@ -989,7 +985,7 @@ public:
       expr is AST.ListLiteral || expr is AST.MapLiteral
 
   def resolveConstructorForMalleableArgs(node: AST.NewObject, typeRef: TypedAST.ClassType, context: LocalContext, indices: Int[]): Object? {
-    val args = expressions(node.args())
+    val args = expressions(node.argsList())
     val prelim = new TypedAST.Term[args.length]
     for var i: Int = 0; i < args.length; i++ {
       if !contains(indices, i) {
@@ -1044,7 +1040,7 @@ public:
   }
 
   def resolveConstructorForClosures(node: AST.NewObject, typeRef: TypedAST.ClassType, context: LocalContext, indices: Int[]): Object? {
-    val args = expressions(node.args())
+    val args = expressions(node.argsList())
     val prelim = new TypedAST.Term[args.length]
     for var i: Int = 0; i < args.length; i++ {
       if !contains(indices, i) {
@@ -1140,7 +1136,7 @@ public:
 
   def typeNewObjectWithNamedArgs(node: AST.NewObject, typeRef: TypedAST.ClassType, context: LocalContext,
                                  positional: TypedAST.Term[], only: TypedAST.ConstructorRef[]): TypedAST.Term {
-    val resolved: Object[]? = resolveConstructorWithNamedArgs(node, expressions(node.args()), typeRef, context, positional, only)
+    val resolved: Object[]? = resolveConstructorWithNamedArgs(node, expressions(node.argsList()), typeRef, context, positional, only)
     if resolved == null { return none() }
     val r = resolved as Object[]
     val ctor = r[0] as TypedAST.ConstructorDefinition
@@ -1271,7 +1267,7 @@ public:
       return none()
     }
     if host.hasNamedArguments(node) { return typeNewObjectWithNamedArgs(node, typeRef, context, noTerms(), noRefs()) }
-    val args = expressions(node.args())
+    val args = expressions(node.argsList())
     // A lambda takes its type from its constructor parameter: resolve the constructor first.
     val closureList = new java.util.ArrayList[java.lang.Integer]()
     for var i: Int = 0; i < args.length; i++ {

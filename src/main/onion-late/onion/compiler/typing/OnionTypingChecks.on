@@ -37,8 +37,8 @@ final class OnionTypingChecks conforms TypingChecks {
 
   /** The last element of a block never falls through: a `throw`, `return`, `break`, `continue`, or an `if` whose two branches do not. */
   static def blockNeverCompletes(block: AST.BlockExpression): Boolean {
-    val elements = block.elements()
-    return !elements.isEmpty() && neverCompletes(elements.last())
+    val elements = block.elementsList()
+    return !elements.isEmpty() && neverCompletes(elements.get(elements.size() - 1))
   }
 
   static def neverCompletes(node: Object): Boolean {

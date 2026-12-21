@@ -1,5 +1,7 @@
 package onion.compiler.typing
 
+import scala.jdk.CollectionConverters.*
+
 import onion.compiler.*
 import onion.compiler.TypedAST.*
 import onion.compiler.typing.session.TypingBodyContext
@@ -132,9 +134,9 @@ object CallSupportGlue {
     val closureArities = untypedClosureIndices.toSeq.flatMap { i =>
       if (i >= argList.length) None
       else argList(i) match {
-        case c: AST.ClosureExpression => Some(i -> c.args.length)
-        case b: AST.BlockExpression => b.elements match {
-          case List(c: AST.ClosureExpression) => Some(i -> c.args.length)
+        case c: AST.ClosureExpression => Some(i -> c.argsList.size())
+        case b: AST.BlockExpression => b.elementsList.asScala.toList match {
+          case List(c: AST.ClosureExpression) => Some(i -> c.argsList.size())
           case _ => None
         }
         case _ => None

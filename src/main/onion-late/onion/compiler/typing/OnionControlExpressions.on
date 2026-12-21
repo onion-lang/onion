@@ -65,13 +65,13 @@ final class OnionControlExpressions conforms ControlExpressions {
   }
 
   def blockInScope(node: AST.BlockExpression, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term {
-    val elements = node.elements()
-    val count = elements.length()
+    val elements = node.elementsList()
+    val count = elements.size()
     if count == 0 { return host.statementTerm(host.nop(node.location()), host.voidType(), node.location()) }
     val terms = new ArrayList[TypedAST.Term]()
     var failed = false
     for var i: Int = 0; i < count; i++ {
-      val element: AST.BlockElement = elements.apply(i)
+      val element: AST.BlockElement = elements.get(i)
       if i < count - 1 || host.isDeclaration(element) {
         val stmt: TypedAST.ActionStatement = host.guarded(element, context, () -> host.translate(element, context))
         terms.add(host.statementTerm(stmt, host.voidType(), element.location()))
@@ -93,9 +93,9 @@ final class OnionControlExpressions conforms ControlExpressions {
    * same class (#3255); null when that does not give exactly that type with no error.
    */
   def pinUnpinnedBranch(block: AST.BlockExpression, term: TypedAST.Term, other: TypedAST.Type, context: LocalContext): TypedAST.Term {
-    val elements = block.elements()
-    if elements.length() != 1 || !host.isSinglePinnable(elements.apply(0)) { return none() }
-    val single = elements.apply(0) as AST.Expression
+    val elements = block.elementsList()
+    if elements.size() != 1 || !host.isSinglePinnable(elements.get(0)) { return none() }
+    val single = elements.get(0) as AST.Expression
     val mineType: Object = term.`type`()
     if !isApplied(mineType) || !isApplied(other) { return none() }
     val mine = applied(mineType)

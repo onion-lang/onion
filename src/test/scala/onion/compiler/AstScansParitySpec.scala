@@ -24,7 +24,7 @@ class AstScansParitySpec extends AnyFunSpec {
     walk(new File(dir))
   }
 
-  /** Every node of a tree, declarations included (which `ASTWalk` itself never enters). */
+  /** Every node of a tree, declarations included (which the executable child visitor never enters). */
   private def nodes(root: Any): Seq[AST.Node] = {
     val out = mutable.ArrayBuffer[AST.Node]()
     def visit(x: Any): Unit = x match {
@@ -75,10 +75,10 @@ class AstScansParitySpec extends AnyFunSpec {
 
               node match {
                 case block: AST.BlockExpression =>
-                  val firstName = block.elements.collectFirst { case d: AST.LocalVariableDeclaration => d.name }.toSet
+                  val firstName = block.elementsList.asScala.toList.collectFirst { case d: AST.LocalVariableDeclaration => d.name }.toSet
                   Seq(Set.empty[String], firstName).foreach { parameters =>
-                    val once = scans.captured(block.elements.asJava, parameters.asJava).asScala.toSet
-                    assert(once == scans.captured(block.elements.asJava, parameters.asJava).asScala.toSet,
+                    val once = scans.captured(block.elementsList, parameters.asJava).asScala.toSet
+                    assert(once == scans.captured(block.elementsList, parameters.asJava).asScala.toSet,
                       s"captured names in the block at ${block.location}")
                   }
                 case _ => ()

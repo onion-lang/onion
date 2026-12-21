@@ -256,7 +256,7 @@ public:
 
   /** A lambda whose parameter types come from the callee, or whose body never returns normally. */
   def hasUntypedParams(closure: AST.ClosureExpression): Boolean {
-    foreach arg in CollectionConverters::asJava(closure.args()) {
+    foreach arg in closure.argsList() {
       val typeRef: AST.TypeNode? = arg.typeRef()
       if typeRef == null { return true }
     }
@@ -276,9 +276,9 @@ public:
   def isClosureWithUntypedParams(expr: AST.Expression): Boolean {
     if CallParts::isClosure(expr) { return hasUntypedParams(CallParts::closure(expr)) }
     if expr is AST.BlockExpression {
-      val elements = (expr as AST.BlockExpression).elements()
+      val elements = (expr as AST.BlockExpression).elementsList()
       if elements.isEmpty() { return false }
-      val last: Object = elements.last()
+      val last: Object = elements.get(elements.size() - 1)
       return CallParts::isClosure(last) && hasUntypedParams(CallParts::closure(last))
     }
     return false
@@ -727,14 +727,14 @@ public:
   /** The `bind`/`map` the rewriter makes from `x <- e` (or the final `map` before `yield`) of a `do[M]` block. */
   def isDoBindStep(node: AST.Node, name: String): Boolean {
     if !(name == "bind" || name == "map") || !(node is AST.MethodCall) { return false }
-    val args = CollectionConverters::asJava((node as AST.MethodCall).args())
+    val args = (node as AST.MethodCall).argsList()
     return args.size() == 1 && CallParts::isClosure(args[0]) && CallParts::closure(args[0]).isDoStep()
   }
 
   /** The `bind` the rewriter makes from a bare statement of a `do[M]` block (its parameter is reserved). */
   def isDoStatementBind(node: AST.Node, name: String): Boolean {
     if name != "bind" || !(node is AST.MethodCall) { return false }
-    val args = CollectionConverters::asJava((node as AST.MethodCall).args())
+    val args = (node as AST.MethodCall).argsList()
     if args.size() != 1 || !CallParts::isClosure(args[0]) { return false }
     val params = host.closureArgs(CallParts::closure(args[0]))
     return params.size() == 1 && params[0].name() == host.doStatementParameter()
@@ -1183,12 +1183,12 @@ public:
     return false
   }
   def callArgs(node: AST.Node): java.util.List[AST.Expression] {
-    if node is AST.MethodCall { return CollectionConverters::asJava((node as AST.MethodCall).args()) }
-    if node is AST.UnqualifiedMethodCall { return CollectionConverters::asJava((node as AST.UnqualifiedMethodCall).args()) }
-    if node is AST.StaticMethodCall { return CollectionConverters::asJava((node as AST.StaticMethodCall).args()) }
+    if node is AST.MethodCall { return (node as AST.MethodCall).argsList() }
+    if node is AST.UnqualifiedMethodCall { return (node as AST.UnqualifiedMethodCall).argsList() }
+    if node is AST.StaticMethodCall { return (node as AST.StaticMethodCall).argsList() }
     return java.util.Collections::emptyList()
   }
-  def closureArgs(c: AST.ClosureExpression): java.util.List[AST.Argument] = CollectionConverters::asJava(c.args())
+  def closureArgs(c: AST.ClosureExpression): java.util.List[AST.Argument] = c.argsList()
   def sourceForm(t: TypedAST.Type): String = OnionTypeForms::sourceForm(t)
   def isByte(t: TypedAST.Type): Boolean = t === TypedAST.BasicType::BYTE
   def ambiguousCallArguments(argTypes: TypedAST.Type[], firstVararg: Boolean, secondVararg: Boolean): Object =

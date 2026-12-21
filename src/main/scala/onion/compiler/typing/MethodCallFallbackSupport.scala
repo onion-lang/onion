@@ -112,7 +112,7 @@ private[compiler] final class MethodCallFallbackSupport(
     untypedClosureIndices: Set[Int]
   ): Option[Term] =
     typeCallWithBidirectionalInferenceCore(
-      node, node.name, node.args, node.typeArgs, target, targetType, context, expected, untypedClosureIndices
+      node, node.name, node.argsList.asScala.toList, node.typeArgsList.asScala.toList, target, targetType, context, expected, untypedClosureIndices
     )
 
   /**

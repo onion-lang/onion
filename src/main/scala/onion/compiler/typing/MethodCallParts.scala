@@ -13,12 +13,12 @@ import scala.jdk.CollectionConverters.*
  * Four kinds of call, typed in Onion (`src/main/onion-late/onion/compiler/typing/OnionMethodCalls.on`):
  * `C::m(..)` and `C::f`, a bare call that a static import answers, `super.m(..)`, and `obj.m(..)`.
  * `CallTypingContext` hands each call over through the traits below. A term
- * of null means the call failed, its error reported. A Scala `Set[Int]` of argument positions, a
- * `List[AST.Expression]` and a type substitution pass through Onion as `AnyRef`, unread there.
+ * of null means the call failed, its error reported. A Scala `Set[Int]` of argument positions and a
+ * type substitution pass through Onion as `AnyRef`, unread there.
  */
 
 trait StaticCalls {
-  def typeStaticCallWithBidirectionalInferenceCore(node: AST.Node, name: String, args: AnyRef, typeArgs: AnyRef, typeRef: ClassType,
+  def typeStaticCallWithBidirectionalInferenceCore(node: AST.Node, name: String, args: java.util.List[AST.Expression], typeArgs: java.util.List[AST.TypeNode], typeRef: ClassType,
                                                    context: LocalContext, expected: Type, untypedClosureIndices: AnyRef, typedArgs: Array[Term]): Term
 }
 
@@ -36,20 +36,20 @@ trait InstanceCalls {
  * What `CallTypingContext` decides itself, beyond handing a call to the class for its kind:
  * the single method of a set, method type arguments, the candidate walk, the target-typed
  * retyping before a call is built, `getX`/`isX` names and the arguments typed ahead of an
- * untyped lambda. A Scala `Seq`, `List`, `Set` or substitution passes through as `AnyRef`.
+ * untyped lambda. A Scala `Set` or substitution passes through as `AnyRef`.
  */
 trait MethodCallLogic {
   def reportDuplicateArgument(node: AST.Node, name: String): Unit
   def selectSingleMethod(node: AST.Node, targetType: ObjectType, name: String, methods: Array[Method], argTypes: Array[Type]): Method
-  def resolveMethodTypeArgs(node: AST.Node, method: Method, params: Array[Term], typeArgs: AnyRef, classSubst: AnyRef, expected: Type): AnyRef
+  def resolveMethodTypeArgs(node: AST.Node, method: Method, params: Array[Term], typeArgs: java.util.List[AST.TypeNode], classSubst: AnyRef, expected: Type): AnyRef
   def existsMethodMatching(sourceType: ObjectType, name: String, filter: java.util.function.Predicate[Method]): Boolean
   def collectMethodsMatching(sourceType: ObjectType, name: String, candidates: JTreeSet[Method], filter: java.util.function.Predicate[Method]): Unit
-  def retypeBeforeBuild(node: AST.Node, method: Method, params: Array[Term], typeArgs: AnyRef, classSubst: AnyRef, expected: Type, context: LocalContext): Unit
-  def mapTypeArgs(typeArgs: AnyRef): Array[Type]
+  def retypeBeforeBuild(node: AST.Node, method: Method, params: Array[Term], typeArgs: java.util.List[AST.TypeNode], classSubst: AnyRef, expected: Type, context: LocalContext): Unit
+  def mapTypeArgs(typeArgs: java.util.List[AST.TypeNode]): Array[Type]
   def tryExtensionMethodCallForSafeNav(node: AST.SafeMethodCall, target: Term, targetType: ObjectType, params: Array[Term], context: LocalContext, expected: Type): Term
   def getter(name: String): String
   def getterBoolean(name: String): String
-  def typePreliminaryParams(args: AnyRef, context: LocalContext, untypedClosureIndices: AnyRef): Array[Term]
+  def typePreliminaryParams(args: java.util.List[AST.Expression], context: LocalContext, untypedClosureIndices: AnyRef): Array[Term]
 }
 
 /** An overload choice as Onion reads it: kind 0 no match, 1 `first` chosen, 2 `first` and `second` tie. */
@@ -64,7 +64,6 @@ final class CallFound(val term: Term)
  * curried builders. Stateless: everything it works on is passed in.
  */
 object MethodCallGlue {
-  private def list(xs: AnyRef): List[AST.Expression] = xs.asInstanceOf[List[AST.Expression]]
   private def indices(xs: AnyRef): Set[Int] = xs.asInstanceOf[Set[Int]]
   private def subst(s: AnyRef): scala.collection.immutable.Map[String, Type] = s.asInstanceOf[scala.collection.immutable.Map[String, Type]]
 
@@ -89,18 +88,18 @@ object MethodCallGlue {
                          params: Array[Term], expected: Type): java.util.List[ApplicableMethod] =
     overloads.collectPartialInstanceApplicables(receiver.asInstanceOf[Type], candidates.asScala, node, params, expected).asJava
   def disambiguateClosures(overloads: CallOverloadSupport, calls: CallTypingContext, applicable: java.util.List[ApplicableMethod], set: AnyRef,
-                           xs: AnyRef, context: LocalContext): java.util.List[ApplicableMethod] =
-    overloads.disambiguateClosureOverloads(applicable.asScala.toList, indices(set), calls.closureSamMatcher(list(xs), context)).asJava
+                           xs: java.util.List[AST.Expression], context: LocalContext): java.util.List[ApplicableMethod] =
+    overloads.disambiguateClosureOverloads(applicable.asScala.toList, indices(set), calls.closureSamMatcher(xs.asScala.toList, context)).asJava
   /** Among tied candidates, those whose lambda slots take the lambda as it is (#2447). */
   def preferDirectLambdaSlots(overloads: CallOverloadSupport, applicable: java.util.List[ApplicableMethod], set: AnyRef,
-                              xs: AnyRef): java.util.List[ApplicableMethod] = {
-    val args = list(xs)
+                              xs: java.util.List[AST.Expression]): java.util.List[ApplicableMethod] = {
+    val args = xs.asScala.toList
     val closureArities = indices(set).toSeq.flatMap { i =>
       if (i >= args.length) None
       else args(i) match {
-        case c: AST.ClosureExpression => Some(i -> c.args.length)
-        case b: AST.BlockExpression => b.elements match {
-          case List(c: AST.ClosureExpression) => Some(i -> c.args.length)
+        case c: AST.ClosureExpression => Some(i -> c.argsList.size())
+        case b: AST.BlockExpression => b.elementsList.asScala.toList match {
+          case List(c: AST.ClosureExpression) => Some(i -> c.argsList.size())
           case _ => None
         }
         case _ => None
@@ -112,9 +111,9 @@ object MethodCallGlue {
                    argTypes: Array[Type]): CallPick =
     pick(overloads.selectMostSpecificApplicable(applicable.asScala.toList, relevant.toSeq, argTypes))
   /** The named-argument overload; null when typing an argument failed (reported). */
-  def pickNamed(overloads: CallOverloadSupport, candidates: JTreeSet[Method], xs: AnyRef, context: LocalContext,
+  def pickNamed(overloads: CallOverloadSupport, candidates: JTreeSet[Method], xs: java.util.List[AST.Expression], context: LocalContext,
                 substFor: java.util.function.Function[Method, AnyRef], pretyped: java.util.IdentityHashMap[AST.Expression, Term]): CallPick =
-    overloads.selectNamedArgumentMethod(candidates, list(xs), context, m => subst(substFor.apply(m)), pretyped).map(pick).orNull
+    overloads.selectNamedArgumentMethod(candidates, xs.asScala.toList, context, m => subst(substFor.apply(m)), pretyped).map(pick).orNull
   private def pick(selection: CandidateSelection[?]): CallPick = selection match {
     case CandidateSelection.NoMatch => new CallPick(0, null, null)
     case CandidateSelection.Selected(v) => new CallPick(1, v.asInstanceOf[AnyRef], null)
@@ -125,13 +124,13 @@ object MethodCallGlue {
       case Right(method) => method
       case Left(flag) => java.lang.Boolean.valueOf(flag)
     }
-  def retypeForExpected(calls: CallTypingContext, target: ObjectType, name: String, xs: AnyRef, params: Array[Term], context: LocalContext,
+  def retypeForExpected(calls: CallTypingContext, target: ObjectType, name: String, xs: java.util.List[AST.Expression], params: Array[Term], context: LocalContext,
                         static: Boolean, receiver: AnyRef): Array[Term] =
-    calls.retypeArgumentsForExpected(target, name, list(xs), params, context, if (static) calls.isStaticMethod else calls.isInstanceMethod,
+    calls.retypeArgumentsForExpected(target, name, xs.asScala.toList, params, context, if (static) calls.isStaticMethod else calls.isInstanceMethod,
       receiver.asInstanceOf[Type]).orNull
-  def retypeForOverloads(calls: CallTypingContext, target: ObjectType, name: String, xs: AnyRef, params: Array[Term], context: LocalContext,
+  def retypeForOverloads(calls: CallTypingContext, target: ObjectType, name: String, xs: java.util.List[AST.Expression], params: Array[Term], context: LocalContext,
                          static: Boolean, receiver: AnyRef, resolves: java.util.function.BiPredicate[Array[Term], Method]): Array[Term] =
-    calls.retypeArgumentsForOverloads(target, name, list(xs), params, context, if (static) calls.isStaticMethod else calls.isInstanceMethod,
+    calls.retypeArgumentsForOverloads(target, name, xs.asScala.toList, params, context, if (static) calls.isStaticMethod else calls.isInstanceMethod,
       receiver.asInstanceOf[Type], (ps, c) => resolves.test(ps, c)).orNull
   def lookupFound(term: Term): AnyRef = MethodFallbackLookup.Found(term)
   def lookupNotFound: AnyRef = MethodFallbackLookup.NotFound
@@ -139,9 +138,9 @@ object MethodCallGlue {
   /** After a call to an erasure-twin extension name: drop the call's own resolution errors (#2475, #2550). */
   def dropTwinResolutionErrors(typing: Typing, start: Int, node: AST.MethodCall): Unit = {
     val callLocation = node.location
-    val argLocations: Set[Location] = node.args.flatMap {
+    val argLocations: Set[Location] = node.argsList.asScala.toList.flatMap {
       case c: AST.ClosureExpression =>
-        c.location :: c.args.flatMap(a => List(a.location) ++ Option(a.typeRef).map(_.location))
+        c.location :: c.argsList.asScala.toList.flatMap(a => List(a.location) ++ Option(a.typeRef).map(_.location))
       case a => List(a.location)
     }.toSet
     typing.reporter_.dropProblemsSince(start) { e =>
@@ -154,14 +153,14 @@ object MethodCallGlue {
   }
   /** `p.copy(..)` on a record: null when `p` is no record or the name is not `copy`. */
   def recordCopy(calls: CallTypingContext, node: AST.MethodCall, context: LocalContext, target: Term, targetType: ObjectType): CallFound =
-    calls.tryRecordCopy(node, node.name, node.args, node.typeArgs, context, target, targetType) {
+    calls.tryRecordCopy(node, node.name, node.argsList.asScala.toList, node.typeArgsList.asScala.toList, context, target, targetType) {
       (receiver, method, finalParams) => new Call(receiver, method, finalParams)
     }.map(r => new CallFound(r.orNull)).orNull
   /** Bidirectional inference with the call built by `build` (null when it fails, reported). */
-  def bidirectionalBuilt(fallback: MethodCallFallbackSupport, node: AST.Node, name: String, xs: AnyRef, typeArgs: AnyRef, target: Term,
+  def bidirectionalBuilt(fallback: MethodCallFallbackSupport, node: AST.Node, name: String, xs: java.util.List[AST.Expression], typeArgs: java.util.List[AST.TypeNode], target: Term,
                          targetType: ObjectType, context: LocalContext, expected: Type, set: AnyRef,
                          build: java.util.function.BiFunction[Method, Array[Term], Term]): Term =
-    fallback.typeCallWithBidirectionalInferenceCore(node, name, list(xs), typeArgs.asInstanceOf[List[AST.TypeNode]], target, targetType,
+    fallback.typeCallWithBidirectionalInferenceCore(node, name, xs.asScala.toList, typeArgs.asScala.toList, target, targetType,
       context, expected, indices(set), (m, ps) => Option(build.apply(m, ps))).orNull
   /** An `Option[Option[Term]]` read as a lookup that answered (`CallFound`) or not (null). */
   def found(answer: Option[Option[Term]]): CallFound = answer.map(r => new CallFound(r.orNull)).orNull

@@ -1,5 +1,7 @@
 package onion.compiler.contracts
 
+import scala.jdk.CollectionConverters.*
+
 import onion.compiler.AST
 import onion.compiler.parser.OnionParser
 import org.scalatest.funspec.AnyFunSpec
@@ -16,9 +18,9 @@ class HistoryProverSpec extends AnyFunSpec {
          |public:
          |  def f($params): void $requires { $body }
          |}""".stripMargin
-    val cls = OnionParser.parse(src).toplevels.collectFirst { case c: AST.ClassDeclaration => c }.get
-    val m = (cls.defaultSection.toSeq ++ cls.sections).flatMap(_.members).collectFirst { case m: AST.MethodDeclaration => m }.get
-    HistoryProver.prove(m, "n", op, Set("n"), cls.invariants)
+    val cls = OnionParser.parse(src).toplevelsList.asScala.toList.collectFirst { case c: AST.ClassDeclaration => c }.get
+    val m = (Option(cls.defaultSectionOrNull).toSeq ++ cls.sectionsList.asScala.toList).flatMap(_.membersList.asScala.toList).collectFirst { case m: AST.MethodDeclaration => m }.get
+    HistoryProver.prove(m, "n", op, Set("n"), cls.invariantsList.asScala.toList)
   }
 
   // #2602: a proof must hold for every run, or there is no proof.
@@ -39,9 +41,9 @@ class HistoryProverSpec extends AnyFunSpec {
         |  var n: Int
         |  def f(k: Int): Int ensures result == 2 { if k > 0 { return 1 } else { return 2 } }
         |}""".stripMargin
-    val cls = OnionParser.parse(src).toplevels.collectFirst { case c: AST.ClassDeclaration => c }.get
-    val m = (cls.defaultSection.toSeq ++ cls.sections).flatMap(_.members).collectFirst { case m: AST.MethodDeclaration => m }.get
-    assert(HistoryProver.proveEnsures(m, m.ensures, Nil, Set("n")) != HistoryProver.Proved)
+    val cls = OnionParser.parse(src).toplevelsList.asScala.toList.collectFirst { case c: AST.ClassDeclaration => c }.get
+    val m = (Option(cls.defaultSectionOrNull).toSeq ++ cls.sectionsList.asScala.toList).flatMap(_.membersList.asScala.toList).collectFirst { case m: AST.MethodDeclaration => m }.get
+    assert(HistoryProver.proveEnsures(m, m.ensuresList.asScala.toList, Nil, Set("n")) != HistoryProver.Proved)
   }
 
   it("proves n = n + k when k is known to be non-negative and the sum cannot overflow") {
@@ -100,9 +102,9 @@ class HistoryProverSpec extends AnyFunSpec {
          |$helper
          |  def f(k: Int): void $fRequires { $body }
          |}""".stripMargin
-    val cls = OnionParser.parse(src).toplevels.collectFirst { case c: AST.ClassDeclaration => c }.get
-    val methods = (cls.defaultSection.toSeq ++ cls.sections).flatMap(_.members).collect { case m: AST.MethodDeclaration => m }
-    HistoryProver.prove(methods.find(_.name == "f").get, "n", ">=", Set("n"), cls.invariants, methods.map(m => m.name -> m).toMap)
+    val cls = OnionParser.parse(src).toplevelsList.asScala.toList.collectFirst { case c: AST.ClassDeclaration => c }.get
+    val methods = (Option(cls.defaultSectionOrNull).toSeq ++ cls.sectionsList.asScala.toList).flatMap(_.membersList.asScala.toList).collect { case m: AST.MethodDeclaration => m }
+    HistoryProver.prove(methods.find(_.name == "f").get, "n", ">=", Set("n"), cls.invariantsList.asScala.toList, methods.map(m => m.name -> m).toMap)
   }
 
   it("uses a pure callee's contract: n = n + step(k) is proved once k satisfies step's requires") {

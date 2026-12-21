@@ -1,5 +1,7 @@
 package onion.compiler.typing
 
+import scala.jdk.CollectionConverters.*
+
 import onion.compiler.*
 import onion.compiler.SemanticError.*
 import onion.compiler.TypedAST.*
@@ -97,7 +99,7 @@ abstract class CallTypingContext {
     classSubst: scala.collection.immutable.Map[String, Type],
     expected: Type
   ): Option[scala.collection.immutable.Map[String, Type]] =
-    Option(callLogic.resolveMethodTypeArgs(node, method, params, typeArgs, classSubst, expected))
+    Option(callLogic.resolveMethodTypeArgs(node, method, params, typeArgs.asJava, classSubst, expected))
       .map(_.asInstanceOf[scala.collection.immutable.Map[String, Type]])
 
   private[typing] def existsMethodMatching(sourceType: ObjectType, name: String, filter: Method => Boolean): Boolean =
@@ -156,7 +158,7 @@ abstract class CallTypingContext {
   ): Option[Term] = {
     // `() -> Option::none()` takes its result type from the call's target type (#3067).
     // The update is made in place: `prepareParams` reads the same array.
-    callLogic.retypeBeforeBuild(node, method, params, typeArgs, classSubst, expected, context)
+    callLogic.retypeBeforeBuild(node, method, params, typeArgs.asJava, classSubst, expected, context)
     Option(invocations.buildResolvedCall(node, method, params, typeArgs, classSubst, expected, context,
       expectedArgs => prepareParams(expectedArgs).orNull, finalParams => buildRawCall(finalParams)))
   }
@@ -272,7 +274,7 @@ abstract class CallTypingContext {
     Option(instanceCalls.typeMethodCallOnObject(node, target, targetType, params, context, expected))
 
   private[typing] def mapTypeArgs(typeArgs: List[AST.TypeNode]): Option[Array[Type]] =
-    Option(callLogic.mapTypeArgs(typeArgs))
+    Option(callLogic.mapTypeArgs(typeArgs.asJava))
 
   private def targetOf(r: Array[AnyRef]): Option[ResolvedMethodTarget] =
     if (r == null) None else Some(ResolvedMethodTarget(r(0).asInstanceOf[Term], r(1).asInstanceOf[ObjectType]))
@@ -401,7 +403,7 @@ abstract class CallTypingContext {
    * Returns null if target is null, otherwise accesses the field.
    */
   private[typing] def typePreliminaryParams(args: Seq[AST.Expression], context: LocalContext, untypedClosureIndices: Set[Int]): Option[Array[Term]] =
-    Option(callLogic.typePreliminaryParams(args, context, untypedClosureIndices))
+    Option(callLogic.typePreliminaryParams(args.asJava, context, untypedClosureIndices))
 
   private[typing] def closureSamMatcher(args: Seq[AST.Expression], context: LocalContext): (Int, Type) => Option[Boolean] =
     (i, samType) => args(i) match {

@@ -1,6 +1,7 @@
 package onion.compiler.contracts
 
-import onion.compiler.contracts.smt.{Rup, Sat}
+import onion.compiler.contracts.smt.{RupCheck, SatSolver}
+import scala.jdk.CollectionConverters.*
 import org.scalatest.funspec.AnyFunSpec
 import scala.util.Random
 
@@ -30,13 +31,16 @@ class SatFuzzSpec extends AnyFunSpec {
     for (_ <- 1 to 3000) {
       val (n, cs) = randomFormula(rnd)
       val expected = brute(n, cs)
-      Sat.solve(n, cs) match {
-        case Sat.Satisfiable(model) =>
+      val solver = new SatSolver(n, cs.asJava, SatSolver.DefaultMaxConflicts)
+      solver.run() match {
+        case SatSolver.SATISFIABLE =>
+          val model = solver.model()
           assert(expected, s"claimed Sat on an Unsat formula: ${cs.map(_.toList)}")
-          assert(Sat.satisfies(model, cs), s"model does not satisfy: ${cs.map(_.toList)}")
-        case Sat.Unsatisfiable(proof) =>
+          assert(cs.forall(_.exists(lit => model(math.abs(lit)) == (lit > 0))), s"model does not satisfy: ${cs.map(_.toList)}")
+        case SatSolver.UNSATISFIABLE =>
           assert(!expected, s"claimed Unsat on a Sat formula: ${cs.map(_.toList)}")
-          assert(Rup.check(n, cs, proof), s"proof does not replay: ${cs.map(_.toList)}")
+          assert(RupCheck.check(n, cs.asJava, solver.proof()), s"proof does not replay: ${cs.map(_.toList)}")
+        case other => fail(s"unexpected solver result $other for ${cs.map(_.toList)}")
       }
     }
   }
@@ -45,8 +49,9 @@ class SatFuzzSpec extends AnyFunSpec {
     val v = (p: Int, h: Int) => p * 3 + h + 1
     val cs = (0 until 4).map(p => (0 until 3).map(h => v(p, h)).toArray) ++
       (for (h <- 0 until 3; p <- 0 until 4; q <- p + 1 until 4) yield Array(-v(p, h), -v(q, h)))
-    Sat.solve(12, cs) match {
-      case Sat.Unsatisfiable(proof) => assert(Rup.check(12, cs, proof))
+    val solver = new SatSolver(12, cs.asJava, SatSolver.DefaultMaxConflicts)
+    solver.run() match {
+      case SatSolver.UNSATISFIABLE => assert(RupCheck.check(12, cs.asJava, solver.proof()))
       case other                    => fail(s"expected Unsat, got $other")
     }
   }

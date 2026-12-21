@@ -1,0 +1,120 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.HashSet
+  java.util.LinkedHashMap
+  onion.compiler.AST
+  onion.compiler.Location
+  onion.compiler.SemanticError
+  onion.compiler.TermWalk
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  onion.compiler.WarningCategory
+  onion.compiler.contracts.ContractClauses
+  onion.compiler.contracts.ExpressionText
+  onion.compiler.contracts.OnionContracts
+  onion.compiler.contracts.ProofResult
+  onion.compiler.toolbox.MessageBundle
+  scala.collection.immutable.Seq as ScalaSeq
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/** Pair declarations with their source units using the last definition of
+ *  each name. Both proof passes must visit the same classes in the same order. */
+final class ContractClasses {
+public:
+  static def declarations(units: AST.CompilationUnit[]): AST.ClassDeclaration[] {
+    val classes = new LinkedHashMap[String, AST.ClassDeclaration]()
+    foreach unit in units {
+      foreach node in CollectionConverters::asJava(unit.toplevels()) {
+        if node is AST.ClassDeclaration {
+          val cls = node as AST.ClassDeclaration
+          classes.put(cls.name(), cls)
+        }
+      }
+    }
+    return classes.values().toArray(new AST.ClassDeclaration[0])
+  }
+  static def unitsOfClasses(units: AST.CompilationUnit[]): AST.CompilationUnit[] {
+    val files = new LinkedHashMap[String, AST.CompilationUnit]()
+    foreach unit in units {
+      foreach node in CollectionConverters::asJava(unit.toplevels()) {
+        if node is AST.ClassDeclaration { files.put((node as AST.ClassDeclaration).name(), unit) }
+      }
+    }
+    return files.values().toArray(new AST.CompilationUnit[0])
+  }
+  static def methods(callees: List[AST.MethodDeclaration]): Map[String, AST.MethodDeclaration] {
+    val methods = new HashMap[String, AST.MethodDeclaration]()
+    foreach m in callees { methods.put(m.name(), m) }
+    return methods
+  }
+  static def supertypeName(t: AST.TypeNode): String {
+    if t == null { return null as String }
+    return new OnionTypingChecks().supertypeName(t)
+  }
+}
+
+final class ContractPassHost(val typing: Typing, val checkingEnsures: Boolean) {
+  val logic: OnionContracts = new OnionContracts()
+public:
+  def report(file: String, location: Location, message: String): void {
+    typing.warningReporter_().setSourceFile(file)
+    val category = if checkingEnsures { WarningCategory::EnsuresNotProved } else { WarningCategory::OverrideBreaksContract }
+    typing.warningReporter_().report(category, location, message)
+  }
+  def proved(text: String): void {
+    if typing.session().config().verbose() { System::err.println("[ensures] proved: " + text) }
+  }
+  def onProved(className: String, methodName: String, location: Location): void =
+    typing.dropProvedEnsuresGuard(className, methodName, location)
+  def reportError(error: SemanticError, location: Location, items: Object[]): void =
+    typing.report(error, location, ScalaInterop::varargs(items))
+  def message(key: String, items: Object[]): String = MessageBundle::apply(key, items)
+
+  def classes(units: AST.CompilationUnit[]): AST.ClassDeclaration[] = ContractClasses::declarations(units)
+  def unitsOfClasses(units: AST.CompilationUnit[]): AST.CompilationUnit[] = ContractClasses::unitsOfClasses(units)
+  def supertypeName(t: AST.TypeNode): String = ContractClasses::supertypeName(t)
+  def text(e: AST.Expression): String = ExpressionText::of(e)
+  def withoutRequires(m: AST.MethodDeclaration): AST.MethodDeclaration = AST::withoutRequires(m)
+  def members(section: AST.AccessSection): List[AST.MemberDeclaration] = CollectionConverters::asJava(section.members())
+  def effective(sup: AST.MethodDeclaration, sub: AST.MethodDeclaration): AST.Expression[] =
+    logic.effective(CollectionConverters::asJava(sup.`requires`()), CollectionConverters::asJava(sup.`ensures`()),
+                    CollectionConverters::asJava(sub.`requires`()), CollectionConverters::asJava(sub.`ensures`()))
+
+  def proveEnsures(method: AST.MethodDeclaration, ensures: List[AST.Expression], assume: List[AST.Expression],
+                   intFields: List[String], callees: List[AST.MethodDeclaration], aliases: String[]): ProofResult {
+    val aliasMap = new HashMap[String, String]()
+    for var i: Int = 0; i < aliases.length; i += 2 { aliasMap.put(aliases[i], aliases[i + 1]) }
+    return logic.proveEnsures(method, ensures, assume, new HashSet[String](intFields), ContractClasses::methods(callees),
+                              new HashMap[String, Map[String, ContractClauses]](), aliasMap)
+  }
+
+  def methods(cd: TypedAST.ClassDefinition): TypedAST.Method[] =
+    CollectionConverters::asJava(cd.methods()).toArray(new TypedAST.Method[0])
+  def terms(xs: ScalaSeq[TypedAST.Term]): TypedAST.Term[] =
+    CollectionConverters::asJava(xs).toArray(new TypedAST.Term[0])
+  def sources(xs: ScalaSeq[AST.Expression]): AST.Expression[] =
+    CollectionConverters::asJava(xs).toArray(new AST.Expression[0])
+
+  def fieldReads(clause: TypedAST.Term, intoClosures: Boolean): TypedAST.RefField[] {
+    val found = new ArrayList[TypedAST.RefField]()
+    TermWalk::exists(clause, intoClosures, false, (n: Object) -> {
+      if n is TypedAST.RefField { found.add(n as TypedAST.RefField) }
+      return false
+    })
+    return found.toArray(new TypedAST.RefField[0])
+  }
+  def fieldWrites(body: TypedAST.ActionStatement): TypedAST.SetField[] {
+    val found = new ArrayList[TypedAST.SetField]()
+    TermWalk::existsIn(body, true, (n: Object) -> {
+      if n is TypedAST.SetField { found.add(n as TypedAST.SetField) }
+      return false
+    })
+    return found.toArray(new TypedAST.SetField[0])
+  }
+  def CONTRACT_JAVA_SUPERCLASS(): SemanticError = SemanticError::valueOf("CONTRACT_JAVA_SUPERCLASS")
+  def CONTRACT_FIELD_NOT_VALUE(): SemanticError = SemanticError::valueOf("CONTRACT_FIELD_NOT_VALUE")
+}

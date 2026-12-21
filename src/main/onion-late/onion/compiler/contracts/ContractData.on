@@ -1,0 +1,51 @@
+module onion.compiler.contracts
+
+import {
+  java.util.ArrayList
+  java.util.LinkedHashMap
+  onion.compiler.AST
+  scala.collection.immutable.List as SList
+}
+
+/** Clauses read from a separately compiled method. Argument names are needed
+ *  to bind its preconditions and postconditions to the actual arguments. */
+record ContractClauses(`requires`: SList[AST.Expression], `ensures`: SList[AST.Expression], params: SList[String]) {
+public:
+  def isEmpty(): Boolean = `requires`().isEmpty() && `ensures`().isEmpty()
+}
+
+final class ContractText {
+public:
+  static def read(text: String): scala.Option[AST.Expression] = scala.Option::apply(new OnionContracts().read(text))
+  static def write(e: AST.Expression): scala.Option[String] = scala.Option::apply(new OnionContracts().write(e))
+}
+
+/** Built-in round-trip laws used by the shape verifier. */
+final class ContractTable {
+public:
+  record RoundTrip(`interface`: String, canPrint: String, printable: String, print: String, parse: String)
+  static val shape: RoundTrip = new RoundTrip("onion.Shape", "canPrint", "printable", "print", "parse")
+  static def forInterface(name: String): scala.Option[RoundTrip] {
+    if name == shape.`interface`() { return new scala.Some(shape) }
+    return scala.Option::empty()
+  }
+}
+
+/** Counterexamples retain their initial values for independent runtime replay. */
+enum ProofKind { Proved, Counterexample, Unsupported }
+record ProofResult(kind: ProofKind, before: Map[String, JInteger])
+
+/** Binding a symbolic word returns a fresh environment. A branch must never
+ *  mutate its sibling's bindings, and joins visit names in a stable order. */
+final class ProverEnv(val bindings: LinkedHashMap[String, Int[]]) {
+public:
+  static def empty(): ProverEnv = new ProverEnv(new LinkedHashMap[String, Int[]]())
+  def bind(name: String, word: Int[]): ProverEnv {
+    val next = new LinkedHashMap[String, Int[]](bindings)
+    next.put(name, word)
+    return new ProverEnv(next)
+  }
+  def get(name: String): Int[] = bindings.get(name)
+  def has(name: String): Boolean = bindings.containsKey(name)
+  def names(): List[String] = new ArrayList[String](bindings.keySet())
+}

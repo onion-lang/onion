@@ -1,6 +1,6 @@
 package onion.compiler.contracts
 
-import onion.compiler.contracts.smt.{BitBlast, Rup, Sat}
+import onion.compiler.contracts.smt.{RupCheck, SatSolver}
 import org.scalatest.funspec.AnyFunSpec
 import scala.util.Random
 
@@ -37,10 +37,10 @@ class BitBlastFuzzSpec extends AnyFunSpec {
       if (cond) eval(t, x, y) else eval(f, x, y)
   }
 
-  private def blast(bb: BitBlast, e: E, x: bb.Word, y: bb.Word): bb.Word = e match {
+  private def blast(bb: Circuit, e: E, x: Array[Int], y: Array[Int]): Array[Int] = e match {
     case X => x
     case Y => y
-    case K(v) => bb.const(W, v.toLong)
+    case K(v) => bb.constant(W, v.toLong)
     case Bin(op, l, r) =>
       val a = blast(bb, l, x, y); val b = blast(bb, r, x, y)
       op match { case "+" => bb.add(a, b); case "-" => bb.sub(a, b); case "*" => bb.mul(a, b)
@@ -68,38 +68,43 @@ class BitBlastFuzzSpec extends AnyFunSpec {
     for (_ <- 1 to 1500) {
       val e = gen(rnd, 1 + rnd.nextInt(3))
       val target = rnd.nextInt(16)
-      val bb = new BitBlast
+      val bb = new Circuit
       val x = bb.fresh(W); val y = bb.fresh(W)
-      bb.assertTrue(bb.eq(blast(bb, e, x, y), bb.const(W, target.toLong)))
+      bb.assertTrue(bb.eq(blast(bb, e, x, y), bb.constant(W, target.toLong)))
       val expected = (for (a <- 0 to M; b <- 0 to M) yield eval(e, a, b) == target).contains(true)
-      bb.solve() match {
-        case Sat.Satisfiable(model) =>
+      val solver = bb.solve()
+      solver.run() match {
+        case SatSolver.SATISFIABLE =>
+          val model = solver.model()
           assert(expected, s"claimed Sat: $e == $target")
           assert(eval(e, bb.valueOf(model, x).toInt, bb.valueOf(model, y).toInt) == target, s"bad model for $e == $target")
-        case Sat.Unsatisfiable(proof) =>
+        case SatSolver.UNSATISFIABLE =>
           assert(!expected, s"claimed Unsat: $e == $target")
-          assert(Rup.check(bb.numVars, bb.allClauses, proof), s"proof does not replay: $e == $target")
+          assert(RupCheck.check(bb.numVars, bb.allClauses, solver.proof()), s"proof does not replay: $e == $target")
+        case other => fail(s"unexpected solver result $other for $e == $target")
       }
     }
   }
 
   it("proves x + y == y + x for 8-bit words (no counterexample)") {
-    val bb = new BitBlast
+    val bb = new Circuit
     val x = bb.fresh(8); val y = bb.fresh(8)
     bb.assertTrue(-bb.eq(bb.add(x, y), bb.add(y, x)))
-    bb.solve() match {
-      case Sat.Unsatisfiable(proof) => assert(Rup.check(bb.numVars, bb.allClauses, proof))
+    val solver = bb.solve()
+    solver.run() match {
+      case SatSolver.UNSATISFIABLE => assert(RupCheck.check(bb.numVars, bb.allClauses, solver.proof()))
       case other                    => fail(s"expected Unsat, got $other")
     }
   }
 
   it("finds the counterexample that n - 1 can be below n, wrapping at the minimum int") {
-    val bb = new BitBlast
+    val bb = new Circuit
     val n = bb.fresh(32)
     // n - 1 > n (signed) happens only when n is the minimum value.
-    bb.assertTrue(bb.slt(n, bb.sub(n, bb.const(32, 1))))
-    bb.solve() match {
-      case Sat.Satisfiable(model) => assert(bb.valueOf(model, n) == 0x80000000L)
+    bb.assertTrue(bb.slt(n, bb.sub(n, bb.constant(32, 1))))
+    val solver = bb.solve()
+    solver.run() match {
+      case SatSolver.SATISFIABLE => assert(bb.valueOf(solver.model(), n) == 0x80000000L)
       case other                  => fail(s"expected Sat, got $other")
     }
   }

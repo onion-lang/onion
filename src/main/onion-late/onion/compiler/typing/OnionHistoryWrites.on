@@ -13,7 +13,7 @@ import {
   onion.compiler.OnionAstScans
   onion.compiler.TypedAST
   onion.compiler.rewrite.Glue
-  onion.compiler.contracts.ProofResult
+  onion.compiler.contracts.ProofKind
 }
 
 /**
@@ -155,11 +155,9 @@ public:
  * Pass 7 of typing (RFC #2557, design 4.1), written in Onion: a write that can break a
  * `history`. A method that lowers `n` under `history n >= old(n)` breaks it for every `n`; one
  * that sets `n` to a constant breaks it when some method raises `n`. What the syntax does not
- * settle goes to the solver, and what nothing settles is W0024. It answers as
- * `HistoryWritePass`, which stays as the stand-in for a compiler built without this class
- * (docs/design/self-hosting-bootstrap.md, "late sources").
+ * settle goes to the solver, and what nothing settles is W0024.
  */
-final class OnionHistoryWrites conforms HistoryWrites {
+final class OnionHistoryWrites {
 public:
   def this {}
 
@@ -734,7 +732,7 @@ public:
             // Otherwise the solver is given the inherited body too (#2787).
             if !viaSuper && allSettled && host.collecting() && intFieldNames(chain).contains(field) {
               val answer = host.prove(m, field, op, intFieldNames(chain), invariantsOf(chain), calleesOf(chain))
-              if answer.kind() == ProofResult::Counterexample() {
+              if answer.kind() == ProofKind::Counterexample {
                 host.repro(file as String, cls, m, field, op, answer.before(), owner.name())
               }
             }
@@ -1153,12 +1151,12 @@ public:
               host.addUnchecked(unitFile as String, cls, m, field, text, lineOf(w.node), noText(), "lambda", "", w.node.location(), noText())
             } else {
               val answer = host.prove(m, field, op, intFields, invariants, callees)
-              if answer.kind() == ProofResult::Counterexample() {
+              if answer.kind() == ProofKind::Counterexample {
                 if host.collecting() { host.repro(unitFile as String, cls, m, field, op, answer.before(), noText()) }
-              } else if answer.kind() == ProofResult::Proved() {
+              } else if answer.kind() == ProofKind::Proved {
                 // A proof may lean on a class invariant only once something checks it (#2602, #2671).
                 if !invariants.isEmpty() && writes &&
-                    host.prove(m, field, op, intFields, none, callees).kind() != ProofResult::Proved() {
+                    host.prove(m, field, op, intFields, none, callees).kind() != ProofKind::Proved {
                   host.addUnchecked(unitFile as String, cls, m, field, text, 0, noText(), "invariant", "", nowhere(), noText())
                 } else {
                   host.addProved(cls.name() + "." + m.name() + ": " + text)

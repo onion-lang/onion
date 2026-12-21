@@ -25,12 +25,10 @@ import {
  *   - the prover of a `history` or an `ensures`: the body is run on symbolic 32-bit words
  *     and the solver is asked whether the clause can fail.
  *
- * It answers as `ExpressionText`, `ContractText`, `EffectiveContract` and `HistoryProver`,
- * the Scala objects that stay as the stand-in for a compiler built without this class
- * (docs/design/self-hosting-bootstrap.md, "late sources"). The prover numbers the solver's
- * variables in the same order as the stand-in, so the two find the same counterexample.
+ * Solver variable numbering is deterministic. A returned counterexample is
+ * independently replayed by verification before it is reported as reproduced.
  */
-final class OnionContracts conforms ContractLogic {
+final class OnionContracts {
   static def absentExpression(): AST.Expression {
     val none: AST.Expression? = null
     return none as AST.Expression
@@ -43,18 +41,18 @@ final class OnionContracts conforms ContractLogic {
 public:
   def this {}
 
-  def text(e: AST.Expression): String = ClauseText::of(e)
+  def text(e: AST.Expression): String = ExpressionText::of(e)
 
   def read(text: String): AST.Expression {
-    val found = ClauseText::read(text)
+    val found = ExpressionText::read(text)
     return if found != null { found as AST.Expression } else { absentExpression() }
   }
 
   def write(e: AST.Expression): String {
-    val text = ClauseText::of(e)
+    val text = ExpressionText::of(e)
     if text.contains("...") { return absentText() }
-    val back = ClauseText::read(text)
-    if back == null || ClauseText::of(back as AST.Expression) != text { return absentText() }
+    val back = ExpressionText::read(text)
+    if back == null || ExpressionText::of(back as AST.Expression) != text { return absentText() }
     return text
   }
 
@@ -82,19 +80,19 @@ public:
 
   def prove(method: AST.MethodDeclaration, field: String, op: String, intFields: java.util.Set[String],
             invariants: java.util.List[AST.Expression], callees: java.util.Map[String, AST.MethodDeclaration],
-            external: java.util.Map[String, java.util.Map[String, HistoryProver.Callee]]): ProofResult {
+            external: java.util.Map[String, java.util.Map[String, ContractClauses]]): ProofResult {
     if method.block() == null || !intFields.contains(field) { return ProofRun::unsupported() }
     val first = new ProofRun(method, field, op, intFields, invariants, callees, external, true)
     val answer = first.run()
     // The callee obligations are a separate question, asked in a circuit of its own, so the
     // negated obligation does not stay in the clauses of the history question.
-    if answer.kind() != ProofResult::Proved() { return answer }
+    if answer.kind() != ProofKind::Proved { return answer }
     return new ProofRun(method, field, op, intFields, invariants, callees, external, false).run()
   }
 
   def proveEnsures(method: AST.MethodDeclaration, ensures: java.util.List[AST.Expression], assume: java.util.List[AST.Expression],
                    intFields: java.util.Set[String], callees: java.util.Map[String, AST.MethodDeclaration],
-                   external: java.util.Map[String, java.util.Map[String, HistoryProver.Callee]],
+                   external: java.util.Map[String, java.util.Map[String, ContractClauses]],
                    aliases: java.util.Map[String, String]): ProofResult {
     if method.block() == null || ensures.isEmpty() { return ProofRun::unsupported() }
     return new ProofRun(method, "", ">=", intFields, assume, callees, external, false).runEnsures(ensures, aliases)
@@ -125,7 +123,7 @@ private:
  * run-time guard and for the `@onion.Contract` a compiled method carries. Only the forms
  * contracts are written in are covered; any other form is shown as `...`.
  */
-final class ClauseText {
+final class ExpressionText {
 public:
   static def of(e: AST.Expression): String {
     select e {
@@ -281,6 +279,24 @@ public:
     return w
   }
 
+  def bitAnd(a: Int[], b: Int[]): Int[] {
+    val out = new Int[a.length]
+    for var i: Int = 0; i < out.length; i++ { out[i] = conj(a[i], b[i]) }
+    return out
+  }
+
+  def bitOr(a: Int[], b: Int[]): Int[] {
+    val out = new Int[a.length]
+    for var i: Int = 0; i < out.length; i++ { out[i] = disj(a[i], b[i]) }
+    return out
+  }
+
+  def bitXor(a: Int[], b: Int[]): Int[] {
+    val out = new Int[a.length]
+    for var i: Int = 0; i < out.length; i++ { out[i] = xor(a[i], b[i]) }
+    return out
+  }
+
   def bitNot(a: Int[]): Int[] {
     val w = new Int[a.length]
     for var i: Int = 0; i < a.length; i++ { w[i] = -a[i] }
@@ -336,6 +352,8 @@ public:
   }
 
   def assertTrue(lit: Int): void { clause1(lit) }
+
+  def solve(): SatSolver = new SatSolver(numVars(), allClauses(), SatSolver::DefaultMaxConflicts)
 
   /** The unsigned value of `w` in `model`. */
   def valueOf(model: Boolean[], w: Int[]): Long {
@@ -407,7 +425,7 @@ final class ProofRun {
   val intFields: java.util.Set[String]
   val invariants: java.util.List[AST.Expression]
   val callees: java.util.Map[String, AST.MethodDeclaration]
-  val external: java.util.Map[String, java.util.Map[String, HistoryProver.Callee]]
+  val external: java.util.Map[String, java.util.Map[String, ContractClauses]]
   val checkObligations: Boolean
   val bb: Circuit = new Circuit()
   /** Conditions the solver may assume (a callee's `ensures`) and must establish (its `requires`). */
@@ -417,12 +435,12 @@ final class ProofRun {
   var returned: Int[]? = null
 
 public:
-  static def unsupported(): ProofResult = new ProofResult(ProofResult::Unsupported(), null)
-  static def proved(): ProofResult = new ProofResult(ProofResult::Proved(), null)
+  static def unsupported(): ProofResult = new ProofResult(ProofKind::Unsupported, null as Map[String, JInteger])
+  static def proved(): ProofResult = new ProofResult(ProofKind::Proved, null as Map[String, JInteger])
 
   def this(method: AST.MethodDeclaration, field: String, op: String, intFields: java.util.Set[String],
            invariants: java.util.List[AST.Expression], callees: java.util.Map[String, AST.MethodDeclaration],
-           external: java.util.Map[String, java.util.Map[String, HistoryProver.Callee]], checkObligations: Boolean) {
+           external: java.util.Map[String, java.util.Map[String, ContractClauses]], checkObligations: Boolean) {
     this.method = method
     this.field = field
     this.op = op
@@ -505,7 +523,7 @@ public:
   }
 
 private:
-  def solve(): SatSolver = new SatSolver(bb.numVars(), bb.allClauses(), 5000)
+  def solve(): SatSolver = bb.solve()
 
   def checkedProof(solver: SatSolver): ProofResult =
     if RupCheck::check(bb.numVars(), bb.allClauses(), solver.proof()) { proved() } else { unsupported() }
@@ -519,7 +537,7 @@ private:
       val model = solver.model()
       val before = new LinkedHashMap[String, JInteger]()
       foreach name in env.names() { before.put(name, JInteger::valueOf(bb.valueOf(model, env.get(name)) as Int)) }
-      return new ProofResult(ProofResult::Counterexample(), before)
+      return new ProofResult(ProofKind::Counterexample, before)
     }
     return unsupported()
   }
@@ -534,7 +552,7 @@ private:
     return env
   }
 
-  /** The invariants and the method's `requires` as literals over `pre`, or null when one is not understood. Every one is encoded, as the stand-in does. */
+  /** The invariants and the method's `requires` as literals over `pre`, or null when one is not understood. Every assumption contributes a literal. */
   def conditions(pre: ProverEnv): ArrayList[Int]? {
     val lits = new ArrayList[Int]()
     var missing = false
@@ -823,9 +841,9 @@ private:
     if typeName == null { return null }
     val methods = external.get(typeName)
     if methods == null { return null }
-    val found = (methods as java.util.Map[String, HistoryProver.Callee]).get(callee)
+    val found = (methods as java.util.Map[String, ContractClauses]).get(callee)
     if found == null { return null }
-    val c = found as HistoryProver.Callee
+    val c = found as ContractClauses
     val names = Glue::list(c.params())
     if names.size() != args.size() { return null }
     val values = actuals(args, env)

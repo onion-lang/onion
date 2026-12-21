@@ -34,9 +34,14 @@ Scala. The parser, the typing passes and the tools can use these directly.
 |---|---|
 | File, string and reader-backed inputs | `InputSource.on`, `source/Sources.on` |
 | Source spans, diagnostic values and context | `Location.on`, `DiagnosticValues.on`, `diagnostics/Diagnostic.on` |
+| Phase diagnostics and failure types | `diagnostics/DiagnosticBag.on`, `exceptions/Exceptions.on` |
 | Error and warning codes, including `--Wno` aliases | `SemanticError.on`, `Warning.on` |
 | Warning collection and localized messages | `WarningReporter.on`, `toolbox/MessageBundle.on` |
 | Syntax error excerpts and expected tokens | `parser/SourceContext.on`, `parser/ExpectedTokenFormatter.on` |
+
+`DiagnosticBag` returns a new snapshot on each addition. `DiagnosticRenderer.on`
+prints warnings before errors and delegates source excerpts and typed class dumps
+to `OnionDiagnosticText.on`. Both are late sources because they use the tree types.
 
 The semantic reporter needs the typed trees, so it is a late source.
 `OnionSemanticLog.on` owns the list, cap and duplicate filtering.

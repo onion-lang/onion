@@ -35,7 +35,7 @@ class MethodArityPruningSpec extends AnyFunSuite:
     val table = new CountingTable
     val owner = new ClassDefinition(null, false, 0, "Owner", null, java.util.Collections.emptyList())
     val method = new MethodDefinition(null, 0, owner, "call", Array(BasicType.INT), BasicType.VOID, null)
-    method.setArgumentsWithDefaults(Array(MethodArgument("value", BasicType.INT, Some(new IntValue(7)))))
+    method.setArgumentsWithDefaults(Array(MethodArgument("value", BasicType.INT, java.util.Optional.of[Term](new IntValue(7)))))
     assert(applicable(method, Array.empty, table))
     assert(table.specializations == 1)
 

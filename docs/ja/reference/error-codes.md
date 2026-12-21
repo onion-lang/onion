@@ -407,7 +407,8 @@ class B extends A {   // E0016: A -> B -> A の循環
 
 クラスまたはインタフェースが、使用できないスーパータイプを `extends`/`conforms`
 しています。スーパータイプが `final` であるか、インタフェースの位置にクラスが
-（またはその逆が）指定されています。
+（またはその逆が）指定されています。別の場所でコンパイルされた `sealed` 型を継承した
+場合もこのエラーです。ラムダも sealed インターフェースを実装できません。
 
 ```onion
 class A extends java.lang.String { public: def this {} }   // E0018: String は final
@@ -1581,6 +1582,19 @@ public:
 対処: 本体を追加するか、`static` を外して通常の abstract インスタンスメソッドとして
 宣言してください。
 
+### `E0120` — 不正なアノテーション宣言
+
+`annotation` 宣言が、クラスファイルに書けない内容になっています。要素の型が使えない型である、
+既定値が要素の型のリテラルでない、`on` や `retention` の名前が存在しない、のどれかです。
+
+```onion
+annotation Route(path: Object)            // E0120: 要素の型に Object は使えない
+annotation Retry(times: Int = "three")    // E0120: 既定値が Int ではない
+```
+
+対処: 要素の型は、プリミティブ、`String`、`Class`、enum、アノテーション、それらの配列に
+してください。既定値にはその型のリテラルを書いてください。
+
 ### `E0096` — private な abstract メソッド
 
 abstract メソッド（本体のない `def`）が private になっています。`public:`/`protected:`
@@ -2203,6 +2217,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `E0117` | `self` is retired; write `this` |
 | `E0118` | the right side of `<-` (or a statement) in a do block must be a value of the monad, but this one is … |
 | `E0119` | `sum` needs a `Numeric` instance for the element type: Int, Long, Double, Float, BigInteger and BigDecimal work; write `xs.sumBy { x -> x.doubleValue() }` for others |
+| `E0120` | annotation …: unknown target, unknown retention, a component type, or a default that is not allowed |
 
 ## 関連項目
 

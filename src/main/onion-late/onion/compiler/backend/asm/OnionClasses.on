@@ -1,7 +1,10 @@
 module onion.compiler.backend.asm
 
 import {
+  onion.compiler.AST
+  onion.compiler.AnnotationTypes
   java.util.ArrayList
+  java.util.HashSet
   onion.compiler.Modifier
   onion.compiler.TypedAST
   org.objectweb.asm.ClassWriter
@@ -97,6 +100,28 @@ final class OnionClasses {
     foreach nested in host.declaredIn(nameOf(classDef)) { innerClass(cw, nested) }
   }
 
+  /** An annotation type's own `@Retention` and `@Target`; with no target it goes anywhere a declaration does. */
+  static def metaAnnotations(cw: ClassWriter, spec: AST.AnnotationSpec): void {
+    val retention = cw.visitAnnotation("Ljava/lang/annotation/Retention;", true)
+    retention.visitEnum("value", "Ljava/lang/annotation/RetentionPolicy;", spec.retention())
+    retention.visitEnd()
+    if spec.targets().isEmpty() { return }
+    val target = cw.visitAnnotation("Ljava/lang/annotation/Target;", true)
+    val kinds = target.visitArray("value")
+    foreach kind in spec.targets() { kinds.visitEnum(null, "Ljava/lang/annotation/ElementType;", kind) }
+    kinds.visitEnd()
+    target.visitEnd()
+  }
+
+  /** The value an annotation component has when it is left out; null for any other method. */
+  static def annotationDefault(classDef: TypedAST.ClassDefinition, method: TypedAST.MethodDefinition): Object? {
+    val spec = classDef.annotationSpec()
+    if spec == null { return null }
+    val written = (spec as AST.AnnotationSpec).defaults()[method.name()]
+    if written == null { return null }
+    return AnnotationTypes::constant(written as AST.Expression, method.returnType())
+  }
+
   def fields(cw: ClassWriter, classDef: TypedAST.ClassDefinition): void {
     val inEnum = Modifier::isEnum(classDef.modifier())
     val all = classDef.fields()
@@ -172,6 +197,7 @@ public:
     var flags: Int = access(modifier)
     if classDef.isInterface() {
       flags = flags | Opcodes::ACC_INTERFACE | Opcodes::ACC_ABSTRACT
+      if classDef.annotationSpec() != null { flags = flags | Opcodes::ACC_ANNOTATION }
     } else if Modifier::isEnum(classDef.modifier()) {
       // java.lang.Enum.valueOf insists on the ACC_ENUM class flag.
       flags = flags | Opcodes::ACC_SUPER | Opcodes::ACC_ENUM
@@ -196,6 +222,16 @@ public:
     cw.visitSource(sourceFile(classDef), null)
     innerClasses(cw, classDef)
 
+    // A sealed type lists its subtypes in the class file, as javac does, so `select` in a
+    // module compiled against it is checked for exhaustiveness.
+    if classDef.isSealed() {
+      val permitted = new HashSet[String]()
+      foreach subtype in classDef.sealedSubtypes() {
+        val subtypeName = AsmUtil::internalName(nameOf(subtype))
+        if permitted.add(subtypeName) { cw.visitPermittedSubclass(subtypeName) }
+      }
+    }
+
     // A record names its components in an annotation: reflection-based code (onion.Json)
     // recognizes a record by it. A marker interface would have been a second supertype.
     if classDef.isRecord() {
@@ -206,6 +242,8 @@ public:
       names.visitEnd()
       annotation.visitEnd()
     }
+
+    if classDef.annotationSpec() != null { metaAnnotations(cw, classDef.annotationSpec() as AST.AnnotationSpec) }
 
     fields(cw, classDef)
 
@@ -224,7 +262,7 @@ public:
     foreach method in classDef.methods() {
       val definition = method as Object as TypedAST.MethodDefinition
       if Modifier::isAbstract(definition.modifier()) || (classDef.isInterface() && definition.getBlock() == null) {
-        members.emitAbstractMethod(cw, definition)
+        members.emitAbstractMethod(cw, definition, annotationDefault(classDef, definition))
       } else {
         members.emitMethod(cw, definition, name)
       }

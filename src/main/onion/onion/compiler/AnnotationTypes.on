@@ -1,0 +1,107 @@
+module onion.compiler
+
+import {
+  java.util.ArrayList
+  java.util.Arrays
+  java.util.List
+}
+
+/**
+ * The rules of an `annotation` declaration, which are the class file's.
+ *
+ *   annotation Route(path: String, method: String = "GET") on METHOD, TYPE retention CLASS
+ *
+ * A component is a primitive, a String, a Class, an enum, another annotation, or an array of
+ * one of these. A default is a literal, or a list of literals for an array.
+ */
+final class AnnotationTypes {
+  static val TARGETS: List[String] = Arrays::asList("TYPE", "FIELD", "METHOD", "PARAMETER", "CONSTRUCTOR",
+    "LOCAL_VARIABLE", "ANNOTATION_TYPE", "PACKAGE", "TYPE_PARAMETER", "TYPE_USE", "MODULE", "RECORD_COMPONENT")
+  static val RETENTIONS: List[String] = Arrays::asList("SOURCE", "CLASS", "RUNTIME")
+
+  static def rawOf(tp: Object): Object =
+    if tp is TypedAST.AppliedClassType { (tp as TypedAST.AppliedClassType).raw() } else { tp }
+
+  static def nameOf(tp: Object): String = (tp as TypedAST.Type).name()
+
+  static def isElement(tp: Object): Boolean {
+    if tp is TypedAST.BasicType { return !(tp === TypedAST.BasicType::VOID) }
+    val raw = rawOf(tp)
+    if !(raw is TypedAST.ClassType) || raw is TypedAST.TypeVariableType { return false }
+    if nameOf(raw) == "java.lang.String" || nameOf(raw) == "java.lang.Class" { return true }
+    if raw is TypedAST.ClassDefinition && (raw as TypedAST.ClassDefinition).annotationSpec() != null { return true }
+    val declared = raw as TypedAST.ClassType
+    if Modifier::isEnum(declared.modifier()) { return true }
+    val parent: Object? = declared.superClass()
+    if parent != null && nameOf(rawOf(parent as Object)) == "java.lang.Enum" { return true }
+    foreach iface in declared.interfaces() {
+      if nameOf(iface) == ANNOTATION { return true }
+    }
+    return false
+  }
+
+  /** A literal's value at the primitive or String type `tp`; null when it is not one of its constants. */
+  static def literal(e: AST.Expression, tp: Object): Object? {
+    if e is AST.Negate {
+      val value = literal((e as AST.Negate).term(), tp)
+      if value is JInteger { return -(value as JInteger).intValue() }
+      if value is JLong { return -(value as JLong).longValue() }
+      if value is JDouble { return -(value as JDouble).doubleValue() }
+      if value is JFloat { return -(value as JFloat).floatValue() }
+      if value is JShort { return JShort::valueOf((-(value as JShort).intValue()) as Short) }
+      if value is JByte { return JByte::valueOf((-(value as JByte).intValue()) as Byte) }
+      return null
+    }
+    if e is AST.StringLiteral { return if nameOf(tp) == "java.lang.String" { (e as AST.StringLiteral).value() } else { null } }
+    if e is AST.BooleanLiteral { return if tp === TypedAST.BasicType::BOOLEAN { (e as AST.BooleanLiteral).value() } else { null } }
+    if e is AST.CharacterLiteral { return if tp === TypedAST.BasicType::CHAR { (e as AST.CharacterLiteral).value() } else { null } }
+    if e is AST.IntegerLiteral {
+      val n = (e as AST.IntegerLiteral).value()
+      if tp === TypedAST.BasicType::INT { return n }
+      if tp === TypedAST.BasicType::LONG { return n as Long }
+      if tp === TypedAST.BasicType::FLOAT { return n as Float }
+      if tp === TypedAST.BasicType::DOUBLE { return n as Double }
+      if tp === TypedAST.BasicType::SHORT && n <= 32767 { return JShort::valueOf(n as Short) }
+      if tp === TypedAST.BasicType::BYTE && n <= 127 { return JByte::valueOf(n as Byte) }
+      return null
+    }
+    if e is AST.LongLiteral { return if tp === TypedAST.BasicType::LONG { (e as AST.LongLiteral).value() } else { null } }
+    if e is AST.FloatLiteral {
+      if tp === TypedAST.BasicType::FLOAT { return (e as AST.FloatLiteral).value() }
+      return if tp === TypedAST.BasicType::DOUBLE { (e as AST.FloatLiteral).value() as Double } else { null }
+    }
+    if e is AST.DoubleLiteral { return if tp === TypedAST.BasicType::DOUBLE { (e as AST.DoubleLiteral).value() } else { null } }
+    return null
+  }
+
+public:
+  static val ANNOTATION: String = "java.lang.annotation.Annotation"
+
+  static def isTarget(name: String): Boolean = TARGETS.contains(name)
+  static def isRetention(name: String): Boolean = RETENTIONS.contains(name)
+  static def targets(): String = String::join(", ", TARGETS)
+  static def retentions(): String = String::join(", ", RETENTIONS)
+
+  static def isComponentType(tp: TypedAST.Type): Boolean {
+    val written: Object = tp
+    if written is TypedAST.ArrayType {
+      val array = written as TypedAST.ArrayType
+      return array.dimension() == 1 && isElement(array.component())
+    }
+    return isElement(written)
+  }
+
+  /** The constant `e` gives a component of type `tp`: a boxed value, or a List of them for an array; null when it is none. */
+  static def constant(e: AST.Expression, tp: TypedAST.Type): Object? {
+    val written: Object = tp
+    if !(written is TypedAST.ArrayType) { return literal(e, written) }
+    if !(e is AST.ListLiteral) { return null }
+    val values = new ArrayList[Object]()
+    foreach element in (e as AST.ListLiteral).elementsList() {
+      val value = literal(element, (written as TypedAST.ArrayType).component())
+      if value == null { return null }
+      values.add(value as Object)
+    }
+    return values
+  }
+}

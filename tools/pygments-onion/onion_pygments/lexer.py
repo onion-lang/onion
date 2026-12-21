@@ -118,6 +118,8 @@ class OnionLexer(RegexLexer):
             # is pinned to the single shape the parser's semantic lookahead accepts -- a
             # variable named `shape` or `tool` has to stay uncoloured.
             (r"tool\b(?=\s+[a-zA-Z_]\w*\s*\()", Keyword.Declaration),
+            (r"annotation\b(?=\s+[a-zA-Z_]\w*\s*\()", Keyword.Declaration),
+            (r"(?:on|retention)\b(?=\s+[A-Z])", Keyword),
             (r"shape\b(?=\s+[a-zA-Z_]\w*\s*=)", Keyword.Declaration),
             (r"requires\b(?=\s*\{)", Keyword),
             # Contract clauses (RFC #2557): a word that starts a line (or follows a signature) and

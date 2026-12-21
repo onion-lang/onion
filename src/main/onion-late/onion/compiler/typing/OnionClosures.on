@@ -178,6 +178,10 @@ final class OnionClosures {
     // The interface that declares the method the lambda implements: `typeRef`, or the
     // superinterface an inherited SAM lives on (#2844).
     val samHolder = host.functionalView(typeRef)
+    if host.isSealed(typeRef) || host.isSealed(samHolder) {
+      host.report(host.ILLEGAL_INHERITANCE(), node, items2(typeRef.name(), "sealedLambda"))
+      return null
+    }
     val classSubst = host.classSubstitution(asType(samHolder))
 
     val implName = implementedMethodName(samHolder, name, argTypes.length)

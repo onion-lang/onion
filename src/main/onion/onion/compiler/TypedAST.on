@@ -656,6 +656,7 @@ public:
     var _extensionReceiverName: Optional[String] = Optional::empty()
     var _ownTypeVariables: TypeVariableType[] = new TypeVariableType[0]
     var _isResolutionComplete: Boolean = false
+    var _annotation: AST.AnnotationSpec? = null
   public:
     def this(location: Location?, isInterface: Boolean, modifier: Int, name: String?, superClass: ClassType?,
         interfaces: List[ClassType]?):
@@ -700,6 +701,10 @@ public:
       if items == null { return TypedAST::emptyList() }
       return Collections::unmodifiableList(Arrays::asList(items))
     }
+
+    /** Set when the interface is an annotation type. */
+    def annotationSpec(): AST.AnnotationSpec? = _annotation
+    def setAnnotationSpec(x: AST.AnnotationSpec?): void { _annotation = x }
 
     def selfType(): ClassType {
       if _ownTypeVariables.length == 0 || _ownTypeVariables.length != _typeParameters.length { return this }

@@ -1,0 +1,115 @@
+import {
+  java.net.URI
+  java.net.URL
+  java.net.URLClassLoader
+  java.nio.file.Files as JFiles
+  java.nio.file.Path
+  onion.tools.CompilerFrontend
+  onion.tools.OnionShell
+  regression.CapturedScript
+  regression.CorpusSuite
+}
+
+/** What a compiled library tells the modules compiled against it: sealed subtypes and annotation types. */
+class SealedClassFileSpec extends CorpusSuite {
+  val library: String = """module lib
+sealed interface Answer[T] {
+  record Yes[T](value: T) conforms Answer[T]
+  record No[T](why: String) conforms Answer[T]
+}
+sealed interface Once { def run(): Int }
+record Never() conforms Once { public: def run(): Int = 0 }
+annotation Route(path: String, method: String = "GET", tries: Int = -3, tags: String[] = ["a", "b"]) on METHOD, TYPE
+annotation Hidden() retention CLASS
+"""
+
+  var built: Path? = null
+
+  def libraryDirectory(): Path {
+    if built == null {
+      val dir = JFiles::createTempDirectory("onion-sealed")
+      val source = JFiles::writeString(dir.resolve("lib.on"), library)
+      val args = new String[3]
+      args[0] = "-d"
+      args[1] = dir.toString()
+      args[2] = source.toString()
+      assertEquals(new CompilerFrontend().run(args), 0)
+      built = dir
+    }
+    return built!!
+  }
+
+  def load(name: String): Class[?] {
+    val urls = new URL[1]
+    urls[0] = libraryDirectory().toUri().toURL()
+    return new URLClassLoader(urls, onion.IO::class.getClassLoader()).loadClass(name)
+  }
+
+  def against(source: String): CapturedScript =
+    captureWith(OnionShell::forClasspath([libraryDirectory().toString()]), source, "None", [])
+
+  def failsWith(code: String, source: String): void {
+    val captured = against(source)
+    assert(!captured.result().succeeded(), source)
+    assert(captured.output().contains(code), captured.output())
+  }
+
+public:
+  def this {
+    test("a sealed interface lists its subtypes") {
+      val names = new java.util.ArrayList[String]()
+      foreach c in load("lib.Answer").getPermittedSubclasses().toList { names.add(c.getName()) }
+      assertEquals(names, ["lib.Answer$Yes", "lib.Answer$No"])
+    }
+    test("a select in another module is exhaustive when it covers every case") {
+      val captured = against("""import { lib.Answer }
+val a: Answer[Int] = new Answer.Yes[Int](3)
+println(select a { case y is Answer.Yes: y.value() + 1; case n is Answer.No: 0 })
+""")
+      assertEquals(captured.output().trim(), "4")
+    }
+    test("E0042 a select in another module that leaves a case out") {
+      failsWith("E0042", """import { lib.Answer }
+val a: Answer[Int] = new Answer.Yes[Int](3)
+val n: Int = select a { case y is Answer.Yes: y.value() }
+""")
+    }
+    test("E0018 a class in another module cannot implement a sealed interface") {
+      failsWith("E0018", "import { lib.Once }\nclass Mine conforms Once { public: def run(): Int = 1 }\n")
+      failsWith("E0018", "import { lib.Once }\nrecord Mine() conforms Once { public: def run(): Int = 1 }\n")
+    }
+    test("E0018 a lambda cannot implement a sealed interface") {
+      failsWith("E0018", "import { lib.Once }\nval f: Once = () -> 1\n")
+      failsWith("E0018", "sealed interface S { def run(): Int }\nval f: S = () -> 1\n")
+    }
+    test("an annotation declaration compiles to an annotation type with defaults") {
+      val route = load("lib.Route")
+      assert(route.isAnnotation())
+      assertEquals(route.getMethod("path").getDefaultValue(), null)
+      assertEquals(route.getMethod("method").getDefaultValue(), "GET")
+      assertEquals(route.getMethod("tries").getDefaultValue(), -3)
+      assertEquals((route.getMethod("tags").getDefaultValue() as String[]).toList, ["a", "b"])
+      assertEquals(annotationText(route), "RUNTIME [METHOD, TYPE]")
+      assertEquals(annotationText(load("lib.Hidden")), "CLASS")
+    }
+    test("E0120 a component, default, target or retention the class file has no form for") {
+      failsWith("E0120", "annotation A(x: Object)\n")
+      failsWith("E0120", "annotation A(x: Int = \"s\")\n")
+      failsWith("E0120", "annotation A() on NOWHERE\n")
+      failsWith("E0120", "annotation A() retention SOMETIMES\n")
+    }
+    test("annotation is still an ordinary name elsewhere") {
+      val captured = against("val annotation = 3\ndef twice(annotation: Int): Int = annotation * 2\nprintln(twice(annotation))\n")
+      assertEquals(captured.output().trim(), "6")
+    }
+  }
+
+  static def annotationText(c: Class[?]): String {
+    val retention = c.getAnnotation(java.lang.annotation.Retention::class) as java.lang.annotation.Retention
+    val target = c.getAnnotation(java.lang.annotation.Target::class)
+    val text = retention.value().toString()
+    return if target == null { text } else { text + " " + (target as java.lang.annotation.Target).value().toList }
+  }
+}
+
+new SealedClassFileSpec().run()

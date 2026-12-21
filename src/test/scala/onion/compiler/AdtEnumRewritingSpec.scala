@@ -32,7 +32,7 @@ class AdtEnumRewritingSpec extends AnyFunSuite {
 
   private def expectedInterface(methods: List[MethodDeclaration] = Nil, params: List[TypeParameter] = Nil): InterfaceDeclaration =
     InterfaceDeclaration(loc, M_PUBLIC | M_SEALED, "Choice", java.util.List.of(), methods.asJava, params.asJava,
-      java.util.List.of(), java.util.List.of())
+      java.util.List.of(), java.util.List.of(), null)
 
   private def expectedRecord(at: Location, name: String, params: List[TypeParameter], fields: List[Argument],
                              parent: TypeNode): RecordDeclaration =

@@ -46,7 +46,7 @@ public:
 
   def createInterfaceDeclaration(location: Location, modifiers: Int, name: String, superTypes: List[AST.TypeNode],
                                  methods: List[AST.MethodDeclaration], typeParameters: List[AST.TypeParameter]): AST.InterfaceDeclaration =
-    new AST.InterfaceDeclaration(location, modifiers, name, superTypes, methods, typeParameters, none(), none())
+    new AST.InterfaceDeclaration(location, modifiers, name, superTypes, methods, typeParameters, none(), none(), null)
 
   def createRecordDeclaration(location: Location, modifiers: Int, name: String, args: List[AST.Argument],
                               typeParameters: List[AST.TypeParameter]): AST.RecordDeclaration =

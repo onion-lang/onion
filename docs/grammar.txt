@@ -8,7 +8,7 @@ shell_comment        ::= '#!' ... EOL
 
 compile_unit         ::= module_decl? import_decl? top_level+ EOF
 top_level            ::= block_element
-                       | modifiers? (class_decl | interface_decl | record_decl | function_decl | global_var_decl)
+                       | modifiers? (class_decl | interface_decl | record_decl | annotation_decl | function_decl | global_var_decl)
 
 module_decl          ::= 'module' id ('.' id)* eos
 
@@ -41,7 +41,9 @@ class_decl            ::= modifiers 'class' id type_params?
 primary_param         ::= ('val' | 'var')? argument
 interface_decl        ::= modifiers 'interface' id type_params?
                          ['conforms' type (',' type)*]
-                         '{' (interface_method_sig | modifiers? nested_type_decl)* '}'
+                         '{' (interface_method_sig | 'static' method_decl | modifiers? nested_type_decl)* '}'
+annotation_decl       ::= modifiers? 'annotation' id '(' args? ')' ['on' id (',' id)*] ['retention' id] eos
+                          -- 'annotation', 'on' and 'retention' are words only here; an argument may have '=' literal
 record_decl           ::= modifiers 'record' id '(' args? ')'
 
 default_section       ::= (modifiers? (member_decl | nested_type_decl))*

@@ -1,0 +1,148 @@
+module onion.tools.project
+
+import {
+  java.io.InputStream
+  java.nio.charset.StandardCharsets
+  java.nio.file.AtomicMoveNotSupportedException
+  java.nio.file.Files
+  java.nio.file.Path
+  java.nio.file.StandardCopyOption
+  java.security.MessageDigest
+  java.util.ArrayList
+  java.util.Collections
+  java.util.HexFormat
+  java.util.LinkedHashSet
+}
+
+/**
+ * What "the same compiler" means to the build cache, written in Onion (`CompilerIdentity`
+ * stays as the entry point for its callers, docs/design/self-hosting-project.md).
+ *
+ * The identity is the version plus a digest of where the compiler was loaded from:
+ *
+ *   - a jar contributes a SHA-256 of its bytes, cached under the user cache directory and keyed
+ *     by the jar's path, size and modification time, so a build does not hash ~30 MB each time;
+ *   - a directory of classes (running from sbt) contributes each file's relative path, size and
+ *     modification time.
+ *
+ * Anything that cannot be read contributes nothing rather than failing the build.
+ */
+final class OnionCompilerIdentity conforms CompilerIdentityParts {
+  /** Bumped when the cache file's format or what the digest covers changes. */
+  static val CacheFormat: String = "onion-compiler-identity-v1"
+
+public:
+  def this {}
+
+  def compute(version: String, locations: java.util.List[Path], cacheDir: Path?): String {
+    val distinct = new LinkedHashSet[Path]()
+    foreach location in locations { distinct.add(location.toAbsolutePath().normalize()) }
+    val parts = new ArrayList[String]()
+    foreach location in distinct {
+      val part = digestOf(location, cacheDir)
+      if part != null { parts.add(part) }
+    }
+    if parts.isEmpty() { return version }
+    return version + "+" + sha256Hex(String::join("\n", parts).getBytes(StandardCharsets::UTF_8))
+  }
+
+  def jarDigest(jar: Path, cacheDir: Path?): String {
+    val key = new ArrayList[String]()
+    key.add(CacheFormat)
+    key.add(jar.toString())
+    key.add(Long::toString(Files::size(jar)))
+    key.add(Long::toString(Files::getLastModifiedTime(jar).toMillis()))
+    var cacheFile: Path? = null
+    if cacheDir != null {
+      val file = cacheDir.resolve("compiler-identity").resolve(sha256Hex(jar.toString().getBytes(StandardCharsets::UTF_8)) + ".txt")
+      cacheFile = file
+      val cached = readCache(file, key)
+      if cached != null { return cached }
+    }
+    var digest = ""
+    try (val in = Files::newInputStream(jar)) {
+      digest = sha256Hex(in)
+    }
+    if cacheFile != null {
+      val lines = new ArrayList[String](key)
+      lines.add(digest)
+      writeCache(cacheFile!!, lines)
+    }
+    return digest
+  }
+
+private:
+  def digestOf(location: Path, cacheDir: Path?): String? {
+    try {
+      if Files::isRegularFile(location) { return "jar:" + jarDigest(location, cacheDir) }
+      if Files::isDirectory(location) { return "dir:" + directoryDigest(location) }
+      return null
+    } catch error: Exception {
+      return null
+    }
+  }
+
+  /** Relative path, size and mtime of every regular file under `root`, in path order. */
+  def directoryDigest(root: Path): String {
+    val lines = new ArrayList[String]()
+    try (val walk = Files::walk(root)) {
+      val each = walk.iterator()
+      while each.hasNext() {
+        val file: Path = each.next()
+        if Files::isRegularFile(file) {
+          val parts = new ArrayList[String]()
+          foreach part in root.relativize(file) { parts.add(part.toString()) }
+          lines.add(String::join("/", parts) + "\t" + Files::size(file) + "\t" + Files::getLastModifiedTime(file).toMillis())
+        }
+      }
+    }
+    Collections::sort(lines)
+    return sha256Hex(String::join("\n", lines).getBytes(StandardCharsets::UTF_8))
+  }
+
+  /** The cached digest, when the file's key lines are exactly `key`. */
+  def readCache(file: Path, key: java.util.List[String]): String? {
+    try {
+      if !Files::isRegularFile(file) { return null }
+      val lines = Files::readAllLines(file, StandardCharsets::UTF_8)
+      if lines.size() != key.size() + 1 { return null }
+      if lines.subList(0, key.size()) != key { return null }
+      val last = lines[lines.size() - 1]
+      return if last.matches("[0-9a-f]{64}") { last } else { null }
+    } catch error: Exception {
+      return null
+    }
+  }
+
+  /** Written to a temporary file and moved into place; a cache that cannot be written is skipped. */
+  def writeCache(file: Path, lines: java.util.List[String]): void {
+    try {
+      Files::createDirectories(file.getParent())
+      val temp = Files::createTempFile(file.getParent(), file.getFileName().toString(), ".tmp")
+      try {
+        Files::write(temp, lines, StandardCharsets::UTF_8)
+        try {
+          Files::move(temp, file, StandardCopyOption::ATOMIC_MOVE, StandardCopyOption::REPLACE_EXISTING)
+        } catch notAtomic: AtomicMoveNotSupportedException {
+          Files::move(temp, file, StandardCopyOption::REPLACE_EXISTING)
+        }
+      } finally {
+        Files::deleteIfExists(temp)
+      }
+    } catch error: Exception {
+    }
+  }
+
+  static def sha256Hex(bytes: Byte[]): String = HexFormat::of().formatHex(MessageDigest::getInstance("SHA-256").digest(bytes))
+
+  static def sha256Hex(in: InputStream): String {
+    val digest = MessageDigest::getInstance("SHA-256")
+    val buffer = new Byte[1 << 16]
+    var read = in.read(buffer)
+    while read >= 0 {
+      digest.update(buffer, 0, read)
+      read = in.read(buffer)
+    }
+    return HexFormat::of().formatHex(digest.digest())
+  }
+}

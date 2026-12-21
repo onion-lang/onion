@@ -385,8 +385,10 @@ object ClassTable {
    * was two different types, and an Onion class could not implement a compiler interface
    * that returns one. `org.objectweb.asm.` is here for the same reason: code generation's
    * interfaces name ASM types, and the ASM the compiler runs on is the one a script runs on too.
+   * `org.eclipse.lsp4j.` likewise: the language server's interface to its part written in Onion
+   * names LSP4J types, and the LSP4J the compiler ships is the one a script runs on.
    */
-  private val SharedPrefixes = Array("java.", "javax.", "jdk.", "sun.", "com.sun.", "onion.", "scala.", "org.objectweb.asm.")
+  private val SharedPrefixes = Array("java.", "javax.", "jdk.", "sun.", "com.sun.", "onion.", "scala.", "org.objectweb.asm.", "org.eclipse.lsp4j.")
 
   def isSharedName(className: String): Boolean = {
     var i = 0

@@ -5,8 +5,7 @@ import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
 
-import scala.jdk.CollectionConverters.IteratorHasAsScala
-import scala.util.Using
+import scala.jdk.CollectionConverters.*
 
 final case class ProjectSource(path: Path, relative: String)
 
@@ -19,28 +18,16 @@ object ProjectLayout:
   def discover(paths: ProjectPaths): Either[ProjectError, ProjectLayout] =
     try
       for
-        productionSources <- sourceFiles(paths.root.resolve("src"), paths.root, _ => true)
-        testSources <- sourceFiles(paths.root.resolve("tests"), paths.root, isTest)
+        productionSources <- sourceFiles(paths.root.resolve("src"), paths.root, testsOnly = false)
+        testSources <- sourceFiles(paths.root.resolve("tests"), paths.root, testsOnly = true)
       yield ProjectLayout(productionSources, testSources)
     catch
       case error: IOException => Left(ProjectError(s"Could not discover project sources: ${error.getMessage}", Some(error)))
 
-  private def sourceFiles(directory: Path, root: Path, include: Path => Boolean): Either[ProjectError, Vector[ProjectSource]] =
+  /** Written in Onion: `OnionProjectFiles.sourceFiles` (regular `.on` files, `*_test.on` under `tests/`, by relative path). */
+  private def sourceFiles(directory: Path, root: Path, testsOnly: Boolean): Either[ProjectError, Vector[ProjectSource]] =
     if !Files.isDirectory(directory, NOFOLLOW_LINKS) then Right(Vector.empty)
     else
-      try
-        val sources = Using.resource(Files.walk(directory)) { paths =>
-          paths.iterator.asScala
-            .filter(path => Files.isRegularFile(path, NOFOLLOW_LINKS) && !Files.isSymbolicLink(path))
-            .filter(path => path.getFileName.toString.endsWith(".on"))
-            .filter(include)
-            .map(path => ProjectSource(path, root.relativize(path).toString.replace('\\', '/')))
-            .toVector
-            .sortBy(_.relative)
-        }
-        Right(sources)
+      try Right(ProjectInOnion.files.sourceFiles(directory, root, testsOnly).asScala.toVector)
       catch
         case error: IOException => Left(ProjectError(s"Could not discover sources in $directory: ${error.getMessage}", Some(error)))
-
-  private def isTest(path: Path): Boolean =
-    path.getFileName.toString.endsWith("_test.on")

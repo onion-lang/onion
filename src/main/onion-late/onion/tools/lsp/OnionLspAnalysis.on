@@ -1,0 +1,757 @@
+module onion.tools.lsp
+
+import {
+  java.util.ArrayList
+  java.util.HashSet
+  java.util.regex.Matcher
+  java.util.regex.Pattern
+  onion.compiler.CompileError
+  onion.compiler.CompileWarning
+  onion.compiler.parser.JJOnionParserConstants as K
+  onion.compiler.parser.OnionLexer
+  onion.compiler.parser.Token
+  org.eclipse.lsp4j.CompletionItem
+  org.eclipse.lsp4j.CompletionItemKind
+  org.eclipse.lsp4j.Diagnostic
+  org.eclipse.lsp4j.DiagnosticSeverity
+  org.eclipse.lsp4j.DocumentSymbol
+  org.eclipse.lsp4j.ParameterInformation
+  org.eclipse.lsp4j.Position
+  org.eclipse.lsp4j.Range as LspRange
+  org.eclipse.lsp4j.SignatureHelp
+  org.eclipse.lsp4j.SignatureInformation
+  org.eclipse.lsp4j.SymbolKind
+  org.eclipse.lsp4j.TextEdit
+}
+
+/**
+ * What the language server works out from a document's text, written in Onion: the symbols it
+ * declares, completion, hover, signature help, rename, semantic tokens and diagnostic ranges.
+ *
+ * It answers as `LspStandIn`, `SourceRegions` and `OnionSemanticTokens` do; they stay as the
+ * stand-in for a build without this class (docs/design/self-hosting-tools.md).
+ */
+final class OnionLspAnalysis conforms LspAnalysis {
+
+  static val KEYWORDS: List[String] = [
+    "class", "interface", "abstract", "final", "static", "public", "private", "protected",
+    "def", "var", "val", "if", "else", "while", "for", "return", "break", "continue",
+    "new", "this", "super", "null", "true", "false", "import", "package",
+    "try", "catch", "finally", "throw", "throws", "enum", "record", "sealed",
+    "select", "case", "otherwise", "extends", "implements"
+  ]
+
+  static val BUILTIN_TYPES: List[String] = [
+    "Int", "Long", "Short", "Byte", "Float", "Double", "Boolean", "Char", "String",
+    "Unit", "Void", "Object", "Array", "List", "Map", "Set", "Option", "Result"
+  ]
+
+  static val STDLIB_CLASSES: List[String] = ["IO", "Strings", "Files", "DateTime", "Http", "Json", "Regex", "Math"]
+
+  static val CLASS_DECL: Pattern = re"(?:abstract\s+)?(?:sealed\s+)?(?:final\s+)?class\s+(\w+)"
+  static val INTERFACE_DECL: Pattern = re"interface\s+(\w+)"
+  static val ENUM_DECL: Pattern = re"enum\s+(\w+)"
+  static val RECORD_DECL: Pattern = re"record\s+(\w+)"
+  static val METHOD_DECL: Pattern = re"def\s+(\w+)\s*[\[(]"
+  static val FIELD_DECL: Pattern = re"(?:static\s+)?(?:val|var)\s+(\w+)\s*:"
+  static val ARGUMENTS: Pattern = re"def\s+\w+\s*\(\s*([^)]+)\)"
+  static val ARGUMENT: Pattern = re"(\w+)\s*:"
+  static val LOCAL_DECL: Pattern = re"^\s*(?:val|var)\s+(\w+)\s*:"
+  static val FIELD_LINE: String = "^\\s{2,3}(?:static\\s+)?(?:val|var)\\s+.*"
+  static val LOCAL_LINE: String = "^\\s{4,}(?:val|var)\\s+.*"
+  static val WORD_BEFORE_CURSOR: Pattern = re"[\w:]+$"
+
+  // ---- Text helpers ----
+
+  static def isWordChar(c: Char): Boolean = Character::isLetterOrDigit(c) || c == '_'
+
+  static def startsWithIgnoringCase(text: String, prefix: String): Boolean = text.toLowerCase().startsWith(prefix.toLowerCase())
+
+  static def range(line: Int, start: Int, end: Int): LspRange = new LspRange(new Position(line, start), new Position(line, end))
+
+  static def stripCr(text: String): String = if text.endsWith("\r") { text.substring(0, text.length() - 1) } else { text }
+
+  static def lineStarts(content: String): List[Int] {
+    val starts = new ArrayList[Int]()
+    starts.add(0)
+    for var i: Int = 0; i < content.length(); i++ {
+      if content.charAt(i) == '\n' { starts.add(i + 1) }
+    }
+    return starts
+  }
+
+  static def offsetOf(starts: List[Int], line: Int, character: Int): Int =
+    if line < 0 || line >= starts.size() { -1 } else { starts[line] + character }
+
+  static def isCode(mask: Boolean[], offset: Int): Boolean = offset >= 0 && offset < mask.length && mask[offset]
+
+  // ---- Comments and literals ----
+
+  static def mark(mask: Boolean[], from: Int, until: Int): void {
+    var k = if from < 0 { 0 } else { from }
+    val end = if until > mask.length { mask.length } else { until }
+    while k < end {
+      mask[k] = false
+      k = k + 1
+    }
+  }
+
+  static def isIdentifierStart(c: Char): Boolean = c == '_' || Character::isLetter(c)
+
+  /** A `'…'` literal: an escape consumes the next character, and a newline ends the scan. */
+  static def markCharLiteral(source: String, start: Int, mask: Boolean[]): Int {
+    var i = start + 1
+    while i < source.length() && source.charAt(i) != '\'' && source.charAt(i) != '\n' {
+      i = i + (if source.charAt(i) == '\\' { 2 } else { 1 })
+    }
+    val end = if i + 1 < source.length() { i + 1 } else { source.length() }
+    mark(mask, start, end)
+    return end
+  }
+
+  /** A `"…"` literal, leaving `#{ … }` interpolation as code; `raw` for a scheme-prefixed one. */
+  static def markStringLiteral(source: String, start: Int, mask: Boolean[], raw: Boolean): Int {
+    var i = start + 1
+    var segmentStart = start
+    while i < source.length() && source.charAt(i) != '"' && source.charAt(i) != '\n' {
+      val c = source.charAt(i)
+      if c == '\\' {
+        i = i + 2
+      } else if !raw && c == '#' && i + 1 < source.length() && source.charAt(i + 1) == '{' {
+        mark(mask, segmentStart, i)
+        val close = matchingBrace(source, i + 1)
+        mark(mask, i, i + 2)
+        mark(mask, close, close + 1)
+        segmentStart = close + 1
+        i = close + 1
+      } else {
+        i = i + 1
+      }
+    }
+    val end = if i + 1 < source.length() { i + 1 } else { source.length() }
+    mark(mask, segmentStart, end)
+    return end
+  }
+
+  static def matchingBrace(source: String, open: Int): Int {
+    var depth = 0
+    for var i: Int = open; i < source.length(); i++ {
+      val c = source.charAt(i)
+      if c == '{' { depth = depth + 1 }
+      else if c == '}' {
+        depth = depth - 1
+        if depth == 0 { return i }
+      }
+    }
+    return source.length()
+  }
+
+  static def mask(source: String): Boolean[] {
+    val mask = new Boolean[source.length()]
+    for var k: Int = 0; k < mask.length; k++ { mask[k] = true }
+    var i = 0
+    while i < source.length() {
+      val c = source.charAt(i)
+      val next = if i + 1 < source.length() { source.charAt(i + 1) } else { ' ' }
+      if c == '/' && next == '/' {
+        val newline = source.indexOf("\n", i)
+        val end = if newline < 0 { source.length() } else { newline }
+        mark(mask, i, end)
+        i = end
+      } else if c == '/' && next == '*' {
+        val close = source.indexOf("*/", i + 2)
+        val end = if close < 0 { source.length() } else { close + 2 }
+        mark(mask, i, end)
+        i = end
+      } else if c == '\'' {
+        i = markCharLiteral(source, i, mask)
+      } else if c == '"' {
+        i = markStringLiteral(source, i, mask, false)
+      } else if isIdentifierStart(c) {
+        // An identifier right before `"` is a scheme prefix: code, while the body is not.
+        var j = i
+        while j < source.length() && isWordChar(source.charAt(j)) { j = j + 1 }
+        if j < source.length() && source.charAt(j) == '"' { i = markStringLiteral(source, j, mask, true) }
+        else { i = j }
+      } else {
+        i = i + 1
+      }
+    }
+    return mask
+  }
+
+  // ---- Semantic tokens ----
+
+  static val T_KEYWORD: Int = 0
+  static val T_COMMENT: Int = 1
+  static val T_STRING: Int = 2
+  static val T_NUMBER: Int = 3
+  static val T_REGEXP: Int = 4
+  static val T_OPERATOR: Int = 5
+  static val T_CLASS: Int = 6
+  static val T_INTERFACE: Int = 7
+  static val T_ENUM: Int = 8
+  static val T_STRUCT: Int = 9
+  static val T_METHOD: Int = 10
+  static val T_PROPERTY: Int = 11
+  static val T_VARIABLE: Int = 12
+  static val T_TYPE: Int = 13
+  static val T_FUNCTION: Int = 14
+
+  static val TOKEN_BUILTIN_TYPES: List[String] = [
+    "Int", "Long", "Short", "Byte", "Float", "Double", "Boolean", "Char", "String",
+    "Object", "Void", "List", "Map", "Set"
+  ]
+
+  static def allLetters(s: String): Boolean {
+    for var i: Int = 0; i < s.length(); i++ {
+      if !Character::isLetter(s.charAt(i)) { return false }
+    }
+    return true
+  }
+
+  static def allOperatorChars(s: String): Boolean {
+    for var i: Int = 0; i < s.length(); i++ {
+      if "+-*/%<>=!&|^~?:".indexOf(String::valueOf(s.charAt(i))) < 0 { return false }
+    }
+    return true
+  }
+
+  /** `kind` 0: keywords, 1: keywords that name a type, 2: operators; read off the parser's own table. */
+  static def fixedKinds(which: Int): HashSet[Int] {
+    val out = new HashSet[Int]()
+    val images = K::tokenImage
+    for var kind: Int = 0; kind < images.length; kind++ {
+      val image = images[kind]
+      if image.length() > 2 && image.startsWith("\"") && image.endsWith("\"") {
+        val fixed = image.substring(1, image.length() - 1)
+        if which == 0 && allLetters(fixed) && !Character::isUpperCase(fixed.charAt(0)) { out.add(kind) }
+        if which == 1 && allLetters(fixed) && Character::isUpperCase(fixed.charAt(0)) { out.add(kind) }
+        if which == 2 && !fixed.isEmpty() && allOperatorChars(fixed) { out.add(kind) }
+      }
+    }
+    return out
+  }
+
+  static val KEYWORD_KINDS: HashSet[Int] = fixedKinds(0)
+  static val TYPE_KEYWORD_KINDS: HashSet[Int] = fixedKinds(1)
+  static val OPERATOR_KINDS: HashSet[Int] = fixedKinds(2)
+
+  /** The token type of a symbol kind; -1 for one with no colour. */
+  static def symbolTokenType(kind: SymbolKind?): Int {
+    if kind === SymbolKind::Class { return T_CLASS }
+    if kind === SymbolKind::Interface { return T_INTERFACE }
+    if kind === SymbolKind::Enum { return T_ENUM }
+    if kind === SymbolKind::Struct { return T_STRUCT }
+    if kind === SymbolKind::Method || kind === SymbolKind::Constructor { return T_METHOD }
+    if kind === SymbolKind::Field || kind === SymbolKind::Property { return T_PROPERTY }
+    if kind === SymbolKind::Variable { return T_VARIABLE }
+    if kind === SymbolKind::Function { return T_FUNCTION }
+    return -1
+  }
+
+  /** The token type of a token; -1 to leave it to the TextMate grammar. */
+  static def tokenType(token: Token, classifier: SemanticClassifier): Int {
+    val kind = token.kind
+    if kind == K::STRING || kind == K::CHARACTER || kind == K::INTERP_STRING || kind == K::MULTI_LINE_STRING { return T_STRING }
+    if kind == K::RE_STRING { return T_REGEXP }
+    if kind == K::FILE_STRING || kind == K::HTTP_STRING || kind == K::SCHEME_STRING { return T_STRING }
+    if kind == K::INTEGER || kind == K::FLOAT { return T_NUMBER }
+    if kind == K::QUOTED_ID { return T_VARIABLE }
+    if kind == K::ID {
+      val declared: SymbolKind? = classifier.kindOf(token.image)
+      val fromSymbol = if declared == null { -1 } else { symbolTokenType(declared) }
+      if fromSymbol >= 0 { return fromSymbol }
+      return if TOKEN_BUILTIN_TYPES.contains(token.image) { T_TYPE } else { -1 }
+    }
+    if TYPE_KEYWORD_KINDS.contains(kind) { return T_TYPE }
+    if KEYWORD_KINDS.contains(kind) { return T_KEYWORD }
+    if OPERATOR_KINDS.contains(kind) { return T_OPERATOR }
+    return -1
+  }
+
+  /** JavaCC's 1-based, tab-expanded column as a 0-based character index. */
+  static def charColumn(lineText: String, expandedColumn: Int): Int {
+    val target = if expandedColumn - 1 < 0 { 0 } else { expandedColumn - 1 }
+    var expanded = 0
+    var index = 0
+    while index < lineText.length() && expanded < target {
+      expanded = if lineText.charAt(index) == '\t' { (expanded / 8 + 1) * 8 } else { expanded + 1 }
+      index = index + 1
+    }
+    return index
+  }
+
+  /** Every token and comment in source order; a comment arrives attached to the token after it. */
+  static def tokensOf(content: String, out: List[Token], comments: List[Boolean]): void {
+    try {
+      val lexer = new OnionLexer(content)
+      var token = lexer.getNextToken()
+      var done = false
+      while !done {
+        val attached = new ArrayList[Token]()
+        var special: Token? = token.specialToken
+        while special != null {
+          attached.add(0, special as Token)
+          special = (special as Token).specialToken
+        }
+        foreach comment in attached {
+          out.add(comment)
+          comments.add(true)
+        }
+        if token.kind == K::EOF { done = true }
+        else {
+          out.add(token)
+          comments.add(false)
+          token = lexer.getNextToken()
+        }
+      }
+    } catch e: Throwable {
+      // A half-typed file is the normal case in an editor: colour what was read.
+    }
+  }
+
+  static def encodeTokens(content: String, classifier: SemanticClassifier): List[Integer] {
+    val lines = content.split("\n", -1)
+    val emitted = new ArrayList[Int[]]()
+    val tokens = new ArrayList[Token]()
+    val comments = new ArrayList[Boolean]()
+    tokensOf(content, tokens, comments)
+    for var t: Int = 0; t < tokens.size(); t++ {
+      val token = tokens[t]
+      val kind = if comments[t] { T_COMMENT } else { tokenType(token, classifier) }
+      if kind >= 0 {
+        val declaration = kind != T_COMMENT && token.kind == K::ID &&
+          classifier.isDeclarationAt(token.image, token.beginLine - 1, token.beginColumn)
+        // A token cannot span lines: one entry per line it occupies.
+        val segments = token.image.split("\n", -1)
+        for var offset: Int = 0; offset < segments.length; offset++ {
+          val line = token.beginLine - 1 + offset
+          val segment = segments[offset]
+          if line >= 0 && line < lines.length && !segment.isEmpty() {
+            val found = lines[line].indexOf(segment)
+            val start = if offset == 0 { charColumn(lines[line], token.beginColumn) } else if found < 0 { 0 } else { found }
+            val entry = new Int[5]
+            entry[0] = line
+            entry[1] = start
+            entry[2] = segment.length()
+            entry[3] = kind
+            entry[4] = if declaration { 1 } else { 0 }
+            emitted.add(entry)
+          }
+        }
+      }
+    }
+    emitted.sort { a, b -> if a[0] != b[0] { Integer::compare(a[0], b[0]) } else { Integer::compare(a[1], b[1]) } }
+    val out = new ArrayList[Integer]()
+    var previousLine = 0
+    var previousStart = 0
+    foreach entry in emitted {
+      val deltaLine = entry[0] - previousLine
+      out.add(deltaLine)
+      out.add(if deltaLine == 0 { entry[1] - previousStart } else { entry[1] })
+      out.add(entry[2])
+      out.add(entry[3])
+      out.add(entry[4])
+      previousLine = entry[0]
+      previousStart = entry[1]
+    }
+    return out
+  }
+
+  // ---- Symbols ----
+
+  static def addAll(out: List[SymbolDefinition], pattern: Pattern, text: String, kind: SymbolKind, uri: String, line: Int, trimmed: String, signature: String): void {
+    val m = pattern.matcher(text)
+    while m.find() { out.add(LspAnalysis::symbol(m.group(1), kind, uri, line, m.start(1), m.end(1), trimmed, signature)) }
+  }
+
+  static def outline(out: List[DocumentSymbol], pattern: Pattern, text: String, kind: SymbolKind, line: Int): void {
+    val m = pattern.matcher(text)
+    if m.find() {
+      val r = range(line, m.start(1), m.end(1))
+      out.add(new DocumentSymbol(m.group(1), kind, r, r))
+    }
+  }
+
+  static def completionKind(kind: SymbolKind): CompletionItemKind {
+    if kind === SymbolKind::Class { return CompletionItemKind::Class }
+    if kind === SymbolKind::Interface { return CompletionItemKind::Interface }
+    if kind === SymbolKind::Enum { return CompletionItemKind::Enum }
+    if kind === SymbolKind::Struct { return CompletionItemKind::Struct }
+    if kind === SymbolKind::Method { return CompletionItemKind::Method }
+    if kind === SymbolKind::Field { return CompletionItemKind::Field }
+    if kind === SymbolKind::Variable { return CompletionItemKind::Variable }
+    return CompletionItemKind::Text
+  }
+
+  static def kindLabel(kind: SymbolKind): String {
+    if kind === SymbolKind::Class { return "class" }
+    if kind === SymbolKind::Interface { return "interface" }
+    if kind === SymbolKind::Enum { return "enum" }
+    if kind === SymbolKind::Struct { return "record" }
+    if kind === SymbolKind::Method { return "method" }
+    if kind === SymbolKind::Field { return "field" }
+    if kind === SymbolKind::Variable { return "variable" }
+    return "symbol"
+  }
+
+  static def kindName(kind: SymbolKind): String {
+    if kind === SymbolKind::Struct { return "Record" }
+    val label = kindLabel(kind)
+    return label.substring(0, 1).toUpperCase() + label.substring(1)
+  }
+
+  static def item(label: String, kind: CompletionItemKind, detail: String): CompletionItem {
+    val item = new CompletionItem(label)
+    item.setKind(kind)
+    item.setDetail(detail)
+    return item
+  }
+
+  static def wordBeforeCursor(line: String, column: Int): String {
+    if column <= 0 || column > line.length() { return "" }
+    val m = WORD_BEFORE_CURSOR.matcher(line.substring(0, column))
+    return if m.find() { m.group() } else { "" }
+  }
+
+  static def keywordDescription(keyword: String): String = select keyword {
+    case "class": "Declares a class type."
+    case "interface": "Declares an interface type."
+    case "abstract": "Marks a class or method as abstract."
+    case "final": "Prevents inheritance or overriding."
+    case "static": "Declares a static member."
+    case "def": "Declares a method or function."
+    case "var": "Declares a mutable variable."
+    case "val": "Declares an immutable variable."
+    case "if": "Conditional branching."
+    case "else": "Alternative branch in conditional."
+    case "while": "Loop construct."
+    case "for": "For loop construct."
+    case "return": "Returns a value from a method."
+    case "new": "Creates a new instance."
+    case "enum": "Declares an enumeration type."
+    case "record": "Declares a record type."
+    case "sealed": "Restricts subclassing."
+    case "select": "Pattern matching expression."
+    else: "Onion language keyword."
+  }
+
+  static def typeDescription(name: String): String = select name {
+    case "Int": "32-bit signed integer."
+    case "Long": "64-bit signed integer."
+    case "Short": "16-bit signed integer."
+    case "Byte": "8-bit signed integer."
+    case "Float": "32-bit floating point."
+    case "Double": "64-bit floating point."
+    case "Boolean": "True or false value."
+    case "Char": "16-bit Unicode character."
+    case "String": "Immutable sequence of characters."
+    case "Unit": "No meaningful value (like void)."
+    case "Option": "Optional value: Some(value) or None."
+    case "Result": "Success or error: Ok(value) or Err(error)."
+    else: "Built-in type."
+  }
+
+  static def moduleDescription(name: String): String = select name {
+    case "IO": "Input/output operations.\n- `IO::println(msg)` - Print with newline\n- `IO::print(msg)` - Print without newline\n- `IO::readLine()` - Read line from stdin"
+    case "Strings": "String manipulation utilities."
+    case "Files": "File system operations."
+    case "DateTime": "Date and time utilities."
+    case "Http": "HTTP client operations."
+    case "Json": "JSON parsing and serialization."
+    case "Regex": "Regular expression operations."
+    case "Math": "Mathematical functions."
+    else: "Standard library module."
+  }
+
+  static def parametersOf(signature: String): List[String] {
+    val out = new ArrayList[String]()
+    val open = signature.indexOf("(")
+    if open < 0 { return out }
+    val close = signature.indexOf(")", open)
+    if close < 0 { return out }
+    val params = signature.substring(open + 1, close).trim()
+    if params.isEmpty() { return out }
+    val parts = params.split(",")
+    for var i: Int = 0; i < parts.length; i++ { out.add(parts[i].trim()) }
+    return out
+  }
+
+  static def activeParameter(line: String, character: Int): Int {
+    var depth = 0
+    var count = 0
+    var i = (if character < line.length() { character } else { line.length() }) - 1
+    while i >= 0 {
+      val c = line.charAt(i)
+      if c == ')' { depth = depth + 1 }
+      else if c == '(' {
+        if depth == 0 { return count }
+        depth = depth - 1
+      } else if c == ',' && depth == 0 {
+        count = count + 1
+      }
+      i = i - 1
+    }
+    return count
+  }
+
+  // ---- Diagnostics ----
+
+  static def charColumnFromExpanded(lineText: String, expandedColumn: Int): Int {
+    val target = if expandedColumn - 1 < 0 { 0 } else { expandedColumn - 1 }
+    var expanded = 0
+    var index = 0
+    while index < lineText.length() && expanded < target {
+      if lineText.charAt(index) == '\t' { expanded = expanded + 8 - expanded % 8 } else { expanded = expanded + 1 }
+      index = index + 1
+    }
+    return index
+  }
+
+  static def isTokenChar(c: Char): Boolean = isWordChar(c) || c == ':' || c == '.'
+
+  static def diagnostic(r: LspRange, severity: DiagnosticSeverity, message: String): Diagnostic {
+    val d = new Diagnostic()
+    d.setRange(r)
+    d.setSeverity(severity)
+    d.setSource("onion")
+    d.setMessage(message)
+    return d
+  }
+
+public:
+  def this { }
+
+  def codeMask(source: String): Boolean[] = mask(source)
+
+  def semanticTokens(content: String, classifier: SemanticClassifier): List[Integer] = encodeTokens(content, classifier)
+
+  def definitions(uri: String, content: String): List[SymbolDefinition] {
+    val out = new ArrayList[SymbolDefinition]()
+    val lines = content.split("\n")
+    for var n: Int = 0; n < lines.length; n++ {
+      val line = lines[n]
+      val trimmed = line.trim()
+      addAll(out, CLASS_DECL, line, SymbolKind::Class, uri, n, trimmed, "")
+      addAll(out, INTERFACE_DECL, line, SymbolKind::Interface, uri, n, trimmed, "")
+      addAll(out, ENUM_DECL, line, SymbolKind::Enum, uri, n, trimmed, "")
+      addAll(out, RECORD_DECL, line, SymbolKind::Struct, uri, n, trimmed, "")
+      addAll(out, METHOD_DECL, line, SymbolKind::Method, uri, n, trimmed, trimmed)
+      if line.matches(FIELD_LINE) { addAll(out, FIELD_DECL, line, SymbolKind::Field, uri, n, trimmed, "") }
+      if line.matches(LOCAL_LINE) { addAll(out, LOCAL_DECL, line, SymbolKind::Variable, uri, n, trimmed, "") }
+      val m = ARGUMENTS.matcher(line)
+      while m.find() {
+        val base = m.start(1)
+        val a = ARGUMENT.matcher(m.group(1))
+        while a.find() {
+          out.add(LspAnalysis::symbol(a.group(1), SymbolKind::Variable, uri, n, base + a.start(1), base + a.end(1), trimmed, ""))
+        }
+      }
+    }
+    return out
+  }
+
+  def documentSymbols(content: String): List[DocumentSymbol] {
+    val out = new ArrayList[DocumentSymbol]()
+    val lines = content.split("\n")
+    for var n: Int = 0; n < lines.length; n++ {
+      val line = lines[n]
+      outline(out, CLASS_DECL, line, SymbolKind::Class, n)
+      outline(out, INTERFACE_DECL, line, SymbolKind::Interface, n)
+      outline(out, ENUM_DECL, line, SymbolKind::Enum, n)
+      outline(out, RECORD_DECL, line, SymbolKind::Struct, n)
+      outline(out, METHOD_DECL, line, SymbolKind::Method, n)
+      if line.matches(FIELD_LINE) { outline(out, FIELD_DECL, line, SymbolKind::Field, n) }
+    }
+    return out
+  }
+
+  def renameEdits(content: String, line: Int, character: Int, newName: String): List[TextEdit] {
+    val text = lineAt(content, line)
+    if character < 0 || character >= text.length() || !isWordChar(text.charAt(character)) { return LspAnalysis::noEdits() }
+    var start = character
+    while start > 0 && isWordChar(text.charAt(start - 1)) { start = start - 1 }
+    var end = character
+    while end < text.length() && isWordChar(text.charAt(end)) { end = end + 1 }
+    val word = text.substring(start, end)
+    val codeMask = mask(content)
+    val starts = lineStarts(content)
+    // Refuse when the cursor is on a comment or a literal rather than on a name.
+    if !isCode(codeMask, offsetOf(starts, line, character)) { return LspAnalysis::noEdits() }
+    val edits = new ArrayList[TextEdit]()
+    val pattern = Pattern::compile("(?<![A-Za-z0-9_])" + Pattern::quote(word) + "(?![A-Za-z0-9_])")
+    val lines = content.split("\n")
+    for var n: Int = 0; n < lines.length; n++ {
+      val m = pattern.matcher(lines[n])
+      while m.find() {
+        if isCode(codeMask, offsetOf(starts, n, m.start())) { edits.add(new TextEdit(range(n, m.start(), m.end()), newName)) }
+      }
+    }
+    return if edits.isEmpty() { LspAnalysis::noEdits() } else { edits }
+  }
+
+  def completions(lineText: String, character: Int, symbols: List[SymbolDefinition]): List[CompletionItem] {
+    val items = new ArrayList[CompletionItem]()
+    val prefix = wordBeforeCursor(lineText, character)
+    foreach k in KEYWORDS { if k.startsWith(prefix) { items.add(item(k, CompletionItemKind::Keyword, "keyword")) } }
+    foreach t in BUILTIN_TYPES { if startsWithIgnoringCase(t, prefix) { items.add(item(t, CompletionItemKind::Class, "type")) } }
+    foreach c in STDLIB_CLASSES {
+      if startsWithIgnoringCase(c, prefix) { items.add(item(c, CompletionItemKind::Module, "standard library")) }
+    }
+    if lineText.contains("IO::") || prefix.startsWith("IO::") {
+      val names = ["println", "print", "readLine"]
+      val docs = ["Prints a line to stdout", "Prints to stdout without newline", "Reads a line from stdin"]
+      for var i: Int = 0; i < names.size(); i++ {
+        val m = item("IO::" + names[i], CompletionItemKind::Method, "IO method")
+        m.setDocumentation(docs[i])
+        items.add(m)
+      }
+    }
+    foreach s in symbols {
+      if startsWithIgnoringCase(s.name(), prefix) { items.add(item(s.name(), completionKind(s.kind()), kindLabel(s.kind()))) }
+    }
+    return items
+  }
+
+  def hoverText(word: String, definition: SymbolDefinition?): String {
+    if KEYWORDS.contains(word) { return "**Keyword**: `" + word + "`\n\n" + keywordDescription(word) }
+    if BUILTIN_TYPES.contains(word) { return "**Type**: `" + word + "`\n\n" + typeDescription(word) }
+    if STDLIB_CLASSES.contains(word) { return "**Module**: `" + word + "`\n\n" + moduleDescription(word) }
+    if definition == null { return LspAnalysis::noText() }
+    val d = definition as SymbolDefinition
+    val shown = if d.lineContent().isEmpty() { "" } else { "\n\n```onion\n" + d.lineContent() + "\n```" }
+    return "**" + kindName(d.kind()) + "**: `" + d.name() + "`" + shown
+  }
+
+  def methodNameBefore(lineText: String, character: Int): String {
+    var depth = 0
+    var i = (if character < lineText.length() { character } else { lineText.length() }) - 1
+    while i >= 0 {
+      val c = lineText.charAt(i)
+      if c == ')' { depth = depth + 1 }
+      else if c == '(' {
+        if depth == 0 {
+          var j = i - 1
+          while j >= 0 && Character::isWhitespace(lineText.charAt(j)) { j = j - 1 }
+          var start = j
+          while start >= 0 && isWordChar(lineText.charAt(start)) { start = start - 1 }
+          return lineText.substring(start + 1, j + 1).trim()
+        }
+        depth = depth - 1
+      }
+      i = i - 1
+    }
+    return ""
+  }
+
+  def signatureHelp(lineText: String, character: Int, definitions: List[SymbolDefinition]): SignatureHelp {
+    val signatures = new ArrayList[SignatureInformation]()
+    foreach d in definitions {
+      if d.kind() === SymbolKind::Method && !d.signature().isEmpty() {
+        val info = new SignatureInformation(d.signature())
+        val params = new ArrayList[ParameterInformation]()
+        foreach p in parametersOf(d.signature()) { params.add(new ParameterInformation(p)) }
+        info.setParameters(params)
+        signatures.add(info)
+      }
+    }
+    if signatures.isEmpty() { return LspAnalysis::noHelp() }
+    val help = new SignatureHelp()
+    help.setSignatures(signatures)
+    help.setActiveSignature(0)
+    help.setActiveParameter(activeParameter(lineText, character))
+    return help
+  }
+
+  def wordAt(lineText: String, column: Int): String {
+    if lineText.isEmpty() || column < 0 || column >= lineText.length() { return "" }
+    var start = column
+    var end = column
+    while start > 0 && isWordChar(lineText.charAt(start - 1)) { start = start - 1 }
+    while end < lineText.length() && isWordChar(lineText.charAt(end)) { end = end + 1 }
+    return if start < end { lineText.substring(start, end) } else { "" }
+  }
+
+  def lineAt(content: String, line: Int): String {
+    val lines = content.split("\n", -1)
+    return if line >= 0 && line < lines.length { lines[line] } else { "" }
+  }
+
+  def locationToRange(location: onion.compiler.Location?, content: String): LspRange {
+    val line = if location == null { 0 } else { Math::max(0, (location as onion.compiler.Location).line() - 1) }
+    val lineText = lineAt(content, line)
+    val column = if location == null { 0 } else { charColumnFromExpanded(lineText, (location as onion.compiler.Location).column()) }
+    // Prefer the extent the parser recorded; scan for the token around the column only without one.
+    if location != null {
+      val l = location as onion.compiler.Location
+      if l.hasSpan() && l.endLineOrNone() == l.line() {
+        val start = charColumnFromExpanded(lineText, l.column())
+        val end = charColumnFromExpanded(lineText, l.endColumnOrNone() + 1)
+        if end > start { return range(line, start, end) }
+      }
+    }
+    if lineText.isEmpty() || column < 0 || column >= lineText.length() { return range(line, column, column) }
+    var start = column
+    while start > 0 && isTokenChar(lineText.charAt(start - 1)) { start = start - 1 }
+    var end = column
+    while end < lineText.length() && isTokenChar(lineText.charAt(end)) { end = end + 1 }
+    if start == end {
+      return if Character::isWhitespace(lineText.charAt(column)) { range(line, column, column) } else { range(line, column, column + 1) }
+    }
+    return range(line, start, end)
+  }
+
+  def errorDiagnostic(error: CompileError, content: String): Diagnostic {
+    val d = new Diagnostic()
+    d.setRange(locationToRange(error.location(), content))
+    d.setSeverity(DiagnosticSeverity::Error)
+    d.setSource("onion")
+    val code: String? = LspAnalysis::errorCode(error)
+    if code != null { d.setCode(code as String) }
+    d.setMessage(error.message())
+    return d
+  }
+
+  def warningDiagnostic(warning: CompileWarning, content: String): Diagnostic {
+    // A library jar's effect-table warning is located in that jar: pin it to the top and say where.
+    val elsewhere = LspAnalysis::isLibraryTableWarning(warning)
+    val location: onion.compiler.Location? = warning.location()
+    val d = new Diagnostic()
+    d.setRange(if elsewhere { range(0, 0, 0) } else { locationToRange(location, content) })
+    d.setSeverity(DiagnosticSeverity::Warning)
+    d.setSource("onion")
+    d.setCode(LspAnalysis::warningCode(warning))
+    if elsewhere {
+      val where = if location == null { 0 } else { (location as onion.compiler.Location).line() }
+      d.setMessage("" + warning.sourceFile() + ":" + where + ": " + warning.message())
+    } else {
+      d.setMessage(warning.message())
+    }
+    return d
+  }
+
+  def internalErrorDiagnostic(error: Throwable): Diagnostic =
+    diagnostic(range(0, 0, 0), DiagnosticSeverity::Error,
+      "Internal compiler error: " + error.getClass().getSimpleName() + ": " + error.getMessage())
+
+  def directiveErrorDiagnostic(content: String, line: Int, column: Int, message: String): Diagnostic {
+    val at = Math::max(0, line - 1)
+    val lineText = stripCr(lineAt(content, at))
+    val start = Math::min(Math::max(0, column - 1), lineText.length())
+    return diagnostic(range(at, start, Math::max(start, lineText.length())), DiagnosticSeverity::Error, message)
+  }
+
+  def directiveBlockDiagnostic(content: String, lines: List[Integer], severity: DiagnosticSeverity, message: String): Diagnostic {
+    val first = Math::max(0, (if lines.isEmpty() { 1 } else { lines[0].intValue() }) - 1)
+    val last = Math::max(first, (if lines.isEmpty() { 1 } else { lines[lines.size() - 1].intValue() }) - 1)
+    val firstText = stripCr(lineAt(content, first))
+    val r = new LspRange(new Position(first, firstText.length() - firstText.stripLeading().length()),
+      new Position(last, stripCr(lineAt(content, last)).length()))
+    return diagnostic(r, severity, message)
+  }
+
+  def projectPendingDiagnostic(): Diagnostic =
+    diagnostic(range(0, 0, 0), DiagnosticSeverity::Information,
+      "Resolving the project's dependencies; this file is checked once they are on the classpath")
+}

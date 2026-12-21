@@ -207,6 +207,8 @@ def total(xs: List[Int]): Int {
 
 - It reads and assigns the locals around it (`sum` above).
 - It may call itself. It is visible from its declaration to the end of the block.
+- Inside the block it hides any function or method of the same name. Arguments it
+  cannot take are a compile error; the outer function is not tried.
 - It is a function value, so it can be passed on: `val f: (Int) -> Int = fact`.
 - The parentheses are required, also with no parameters: `def now(): Long = ...`.
 - Parameters take no default value and no varargs. There are no type parameters, but

@@ -7,7 +7,7 @@ import org.scalatest.funspec.AnyFunSpec
 /** `--contracts runtime` keeps a runtime check only for an `ensures` that was not proved (RFC #2557, 7.4). */
 class ProvedEnsuresGuardSpec extends AnyFunSpec {
   private def classText(src: String, mode: ContractMode): String = {
-    val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10, contracts = mode)
+    val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10).withContracts(mode)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "G.on"))) match {
       case CompilationOutcome.Success(cs) => new String(cs.find(_.className == "M").get.content, "ISO-8859-1")
       case other                          => fail(s"did not compile: $other")

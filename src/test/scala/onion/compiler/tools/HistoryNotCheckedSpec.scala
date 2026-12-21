@@ -13,7 +13,7 @@ class HistoryNotCheckedSpec extends AnyFunSpec {
   private final case class Outcome(errors: Seq[String], w24: Seq[String])
 
   private def compile(src: String, mode: ContractMode = ContractMode.Check): Outcome = {
-    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.On, contracts = mode)
+    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10).withWarningLevel(WarningLevel.On).withContracts(mode)
     val r = new OnionCompiler(config).compileDetailed(Seq(new StreamInputSource(() => new StringReader(src), "H.on")))
     Outcome(r.diagnostics.errors.flatMap(_.errorCode),
       r.diagnostics.warnings.filter(_.category.code == "W0024").map(_.message))
@@ -160,8 +160,10 @@ class HistoryNotCheckedSpec extends AnyFunSpec {
     }
 
     it("is turned off by --Wno W0024") {
-      val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.On,
-        suppressedWarnings = Set(onion.compiler.WarningCategory.HistoryNotChecked), contracts = ContractMode.Check)
+      val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10)
+        .withWarningLevel(WarningLevel.On)
+        .withSuppressedWarnings(Set(onion.compiler.WarningCategory.HistoryNotChecked))
+        .withContracts(ContractMode.Check)
       val src = clock("Long", "0L", "1L", "  def tick(): void { t = t + 1L }")
       val r = new OnionCompiler(config).compileDetailed(Seq(new StreamInputSource(() => new StringReader(src), "H.on")))
       assert(r.diagnostics.warnings.isEmpty && r.diagnostics.errors.isEmpty, r.diagnostics.toString)

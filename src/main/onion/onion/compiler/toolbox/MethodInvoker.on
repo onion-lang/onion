@@ -1,0 +1,32 @@
+/* ************************************************************** *
+ *                                                                *
+ * Copyright (c) 2016-, Kota Mizushima, All rights reserved.  *
+ *                                                                *
+ *                                                                *
+ * This software is distributed under the modified BSD License.   *
+ * ************************************************************** */
+module onion.compiler.toolbox
+
+class InvocationException(reason: Exception) extends RuntimeException(reason) { }
+
+/** Resolve by the runtime classes of the arguments, preserving invocation failures. */
+final class MethodInvoker {
+  static def invoke(owner: Class[?], target: Object?, name: String, args: Object[]): Object? {
+    val types = new Class[?][args.length]
+    for var i = 0; i < args.length; i++ { types[i] = args[i].getClass() }
+    try {
+      return owner.getMethod(name, types).invoke(target, args)
+    } catch e: ReflectiveOperationException {
+      throw new InvocationException(e)
+    } catch e: IllegalArgumentException {
+      throw new InvocationException(e)
+    }
+  }
+
+public:
+  static def call(target: Object, name: String, args: Object[]): Object? =
+    invoke(target.getClass(), target, name, args)
+
+  static def callStatic(owner: Class[?], name: String, args: Object[]): Object? =
+    invoke(owner, null, name, args)
+}

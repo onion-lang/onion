@@ -14,8 +14,10 @@ class BuildRunsOnlyPurePredicatesSpec extends AnyFunSpec {
   private final case class Outcome(errors: Seq[String], w23: Seq[String], stdout: String)
 
   private def compile(src: String, timeoutMillis: Long = 10000L): Outcome = {
-    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.On,
-      contracts = ContractMode.Check, contractTimeoutMillis = timeoutMillis)
+    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10)
+      .withWarningLevel(WarningLevel.On)
+      .withContracts(ContractMode.Check)
+      .withContractTimeoutMillis(timeoutMillis)
     val out = new ByteArrayOutputStream()
     val saved = System.out
     val r =
@@ -368,8 +370,9 @@ class BuildRunsOnlyPurePredicatesSpec extends AnyFunSpec {
     }
 
     it("fails the build under `--warn error`") {
-      val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.Error,
-        contracts = ContractMode.Check)
+      val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10)
+        .withWarningLevel(WarningLevel.Error)
+        .withContracts(ContractMode.Check)
       val src = """def helper(): Boolean { IO::println("B RAN"); return true }
                   |def p(): Boolean ensures result { return helper() }""".stripMargin
       val out = new ByteArrayOutputStream()

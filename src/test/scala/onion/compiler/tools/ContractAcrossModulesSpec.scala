@@ -14,7 +14,7 @@ class ContractAcrossModulesSpec extends AnyFunSpec {
   /** Compile `src` to a directory of class files and return the directory. */
   private def build(src: String): Path = {
     val dir = Files.createTempDirectory("onion-module-a")
-    val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10, contracts = ContractMode.Check)
+    val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10).withContracts(ContractMode.Check)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "A.on"))) match {
       case CompilationOutcome.Success(classes) =>
         classes.foreach { c =>
@@ -29,8 +29,10 @@ class ContractAcrossModulesSpec extends AnyFunSpec {
 
   /** Compile `src` as module B against the class files in `classes`; returns the result and what `--verbose` printed. */
   private def compileAgainst(classes: Path, src: String) = {
-    val config = new CompilerConfig(Seq(classes.toString, "."), null, "UTF-8", "", 10, verbose = true,
-      warningLevel = WarningLevel.On, contracts = ContractMode.Check)
+    val config = new CompilerConfig(Seq(classes.toString, "."), null, "UTF-8", "", 10)
+      .withVerbose(true)
+      .withWarningLevel(WarningLevel.On)
+      .withContracts(ContractMode.Check)
     val buffer = new ByteArrayOutputStream()
     val old = System.err
     System.setErr(new PrintStream(buffer, true, "UTF-8"))

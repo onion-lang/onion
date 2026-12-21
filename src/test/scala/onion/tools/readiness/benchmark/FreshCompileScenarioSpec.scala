@@ -12,14 +12,7 @@ import scala.jdk.CollectionConverters.*
 
 class FreshCompileScenarioSpec extends AnyFunSpec with Matchers:
   private def config =
-    CompilerConfig(
-      classPath = Seq("."),
-      superClass = "",
-      encoding = "UTF-8",
-      outputDirectory = "",
-      maxErrorReports = 20,
-      warningLevel = WarningLevel.Off
-    )
+    CompilerConfig(Seq("."), "", "UTF-8", "", 20).withWarningLevel(WarningLevel.Off)
 
   describe("CompileWorkload"):
     it("counts sources, lines, bytes, and hashes file contents deterministically"):

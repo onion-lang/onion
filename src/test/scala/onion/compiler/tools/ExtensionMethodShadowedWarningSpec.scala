@@ -11,7 +11,7 @@ import java.io.StringReader
 class ExtensionMethodShadowedWarningSpec extends AnyFunSpec {
 
   private def compile(body: String, level: WarningLevel = WarningLevel.On) = {
-    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = level)
+    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10).withWarningLevel(level)
     new OnionCompiler(config)
       .compileDetailed(Seq(new StreamInputSource(() => new StringReader(body), "W.on")))
   }

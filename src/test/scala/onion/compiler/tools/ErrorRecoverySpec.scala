@@ -158,13 +158,7 @@ class ErrorRecoverySpec extends AbstractShellSpec {
   describe("Parsing class error collection") {
 
     // Helper to create a basic config
-    def defaultConfig: CompilerConfig = CompilerConfig(
-      classPath = Seq("."),
-      superClass = "java.lang.Object",
-      encoding = "UTF-8",
-      outputDirectory = ".",
-      maxErrorReports = 10
-    )
+    def defaultConfig: CompilerConfig = CompilerConfig(Seq("."), "java.lang.Object", "UTF-8", ".", 10)
 
     it("collects parse errors without crashing") {
       val parsing = new Parsing(defaultConfig)

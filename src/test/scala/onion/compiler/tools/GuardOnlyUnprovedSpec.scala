@@ -11,7 +11,7 @@ import org.scalatest.funspec.AnyFunSpec
  */
 class GuardOnlyUnprovedSpec extends AnyFunSpec {
   private def classBytes(src: String, mode: ContractMode): String = {
-    val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10, contracts = mode)
+    val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10).withContracts(mode)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "G.on"))) match {
       case CompilationOutcome.Success(classes) =>
         new String(classes.find(_.className == "Counter").get.content, StandardCharsets.ISO_8859_1)

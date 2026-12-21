@@ -62,7 +62,7 @@ class ClassReadingSpec extends AnyFunSpec {
 
   describe("class reading across independent class tables") {
     it("is the reading this build runs") {
-      assert(ClassReading.available != null, "onion.compiler.environment.OnionClassReading is not on the classpath")
+      assert(MemberTypes.reader.getClass == classOf[OnionClassReading], "onion.compiler.environment.OnionClassReading is not on the classpath")
     }
 
     it("finds runtime classes to compare") {

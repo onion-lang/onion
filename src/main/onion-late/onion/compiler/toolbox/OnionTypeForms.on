@@ -1,6 +1,7 @@
 module onion.compiler.toolbox
 
 import {
+  onion.compiler.Modifier
   onion.compiler.TypedAST
 }
 
@@ -12,11 +13,8 @@ import {
  *   a static method `parse` of `Json`                     Json::parse
  *   a default argument's method `f$default$1`             f
  *
- * It answers as `TypeFormatting` does, the Scala object that stays as the stand-in for a
- * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late
- * sources"). The rules are documented there, issue by issue.
  */
-final class OnionTypeForms conforms TypeForms {
+final class OnionTypeForms {
   static def missing(x: Object?): Boolean = x == null
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
   static def isApplied(x: Object): Boolean = x is TypedAST.AppliedClassType
@@ -49,14 +47,16 @@ final class OnionTypeForms conforms TypeForms {
     return simple.replace("$", ".")
   }
 
+public:
   static def isTopLevelContainer(x: Object): Boolean =
     x is TypedAST.ClassDefinition && (x as TypedAST.ClassDefinition).isTopLevelContainer()
 
+private:
   /** The receiver type an extension block's container (`Extension$String`) stands for; null when it is not one. */
   static def extensionReceiver(owner: TypedAST.ClassType): String? {
     if owner is TypedAST.ClassDefinition {
-      val written = ToolboxGlue::extensionReceiverName(owner as TypedAST.ClassDefinition)
-      if written != null { return written }
+      val written = (owner as TypedAST.ClassDefinition).extensionReceiverName()
+      if written.isDefined() { return written.get() }
     }
     val className = nameOf(owner)
     val simple = className.substring(className.lastIndexOf(".") + 1)
@@ -84,9 +84,7 @@ final class OnionTypeForms conforms TypeForms {
   static def brackets(dimension: Int): String = "[]".repeat(Math::max(1, dimension))
 
 public:
-  def this { }
-
-  def sourceForm(tp: TypedAST.Type): String {
+  static def sourceForm(tp: TypedAST.Type): String {
     if missing(tp) { return "<unknown>" }
     if isNullable(tp) {
       val innerType = inner(tp)
@@ -128,8 +126,8 @@ public:
     }
     if tp is TypedAST.WildcardType {
       val w = tp as TypedAST.WildcardType
-      val lower = ToolboxGlue::lowerBound(w)
-      if lower != null { return "? super " + sourceForm(lower) }
+      val lower = w.lowerBound()
+      if lower.isDefined() { return "? super " + sourceForm(lower.get()) }
       if nameOf(w.upperBound()) == "java.lang.Object" { return "?" }
       return "? extends " + sourceForm(w.upperBound())
     }
@@ -139,7 +137,7 @@ public:
   }
 
   /** Like `sourceForm`, but a boxed wrapper keeps the name a program writes for it (`JInteger`). */
-  def componentWrittenForm(component: TypedAST.Type): String {
+  static def componentWrittenForm(component: TypedAST.Type): String {
     if component is TypedAST.ClassType {
       val name = nameOf(component)
       if primitiveName(name) != null { return "J" + name.substring(name.lastIndexOf(".") + 1) }
@@ -147,7 +145,12 @@ public:
     return sourceForm(component)
   }
 
-  def methodReference(owner: TypedAST.ClassType, name: String, isStatic: Boolean): String {
+  static def arrayWrittenForm(arr: TypedAST.ArrayType): String = componentWrittenForm(arr.component()) + brackets(arr.dimension())
+
+  static def methodReference(method: TypedAST.Method): String =
+    methodReference(method.affiliation(), method.name(), Modifier::isStatic(method.modifier()))
+
+  static def methodReference(owner: TypedAST.ClassType, name: String, isStatic: Boolean): String {
     val written = sourceMethodName(name)
     if missing(owner) || isTopLevelContainer(owner) { return written }
     val receiver = extensionReceiver(owner)
@@ -156,7 +159,7 @@ public:
   }
 
   /** `f$default$1$A`, the method computing a default argument, is named after `f` (#2548). */
-  def sourceMethodName(name: String): String {
+  static def sourceMethodName(name: String): String {
     val marker = "$" + "default" + "$"
     var at = name.lastIndexOf(marker)
     while at > 0 {

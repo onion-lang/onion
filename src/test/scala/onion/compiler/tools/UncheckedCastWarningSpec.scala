@@ -13,7 +13,7 @@ import java.io.StringReader
 class UncheckedCastWarningSpec extends AnyFunSpec {
 
   private def compile(source: String) = {
-    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.On)
+    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10).withWarningLevel(WarningLevel.On)
     new OnionCompiler(config)
       .compileDetailed(Seq(new StreamInputSource(() => new StringReader(source), "W.on")))
   }
@@ -113,7 +113,7 @@ class UncheckedCastWarningSpec extends AnyFunSpec {
           |""".stripMargin)
       assert(one.size == 2, one.map(_.formatted))
       assert(one.forall(_.sourceFile == "W.on"), one.map(_.formatted))
-      val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.On)
+      val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10).withWarningLevel(WarningLevel.On)
       val a = "class A {\npublic:\n  static def run(): void { println(\"a\") }\n}\n"
       val b = "class B[T] {\npublic:\n  def get(o: Object): T = o as T\n}\n"
       for (order <- Seq(Seq("B.on" -> b, "A.on" -> a), Seq("A.on" -> a, "B.on" -> b))) {
@@ -127,8 +127,9 @@ class UncheckedCastWarningSpec extends AnyFunSpec {
     }
 
     it("is silenced by --Wno unchecked-cast") {
-      val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.On,
-        suppressedWarnings = Set(onion.compiler.WarningCategory.UncheckedCast))
+      val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10)
+        .withWarningLevel(WarningLevel.On)
+        .withSuppressedWarnings(Set(onion.compiler.WarningCategory.UncheckedCast))
       val result = new OnionCompiler(config).compileDetailed(Seq(new StreamInputSource(
         () => new StringReader(body("val a = o as List[String]\n  println(a.size)")), "W.on")))
       assert(!result.hasErrors)

@@ -22,7 +22,7 @@ class RawJoinSpec extends AbstractShellSpec {
 
   /** Error codes with their line and column, as `code@line:column`. */
   private def errors(body: String): Seq[String] = {
-    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.On)
+    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10).withWarningLevel(WarningLevel.On)
     val result = new OnionCompiler(config)
       .compileDetailed(Seq(new StreamInputSource(() => new StringReader(header + body), "J.on")))
     result.allErrors.map { e =>

@@ -13,8 +13,8 @@ import {
   onion.compiler.CompiledClass
   onion.compiler.CompilerConfig
   onion.compiler.TypedAST
-  onion.compiler.toolbox.Message
-  onion.compiler.toolbox.TypeFormatting
+  onion.compiler.toolbox.MessageBundle
+  onion.compiler.toolbox.OnionTypeForms
   org.jline.reader.Candidate
   org.jline.reader.Completer
   org.jline.reader.EndOfFileException
@@ -381,7 +381,7 @@ private:
       } catch e: UserInterruptException {
         System::out.println("\n" + ReplText::YELLOW + "Use :quit or Ctrl-D to exit" + ReplText::RESET)
       } catch e: EndOfFileException {
-        System::out.println(ReplText::GREEN + "\n" + Message::apply("repl.goodbye") + ReplText::RESET)
+        System::out.println(ReplText::GREEN + "\n" + MessageBundle::apply("repl.goodbye") + ReplText::RESET)
         running = false
       }
     }
@@ -395,7 +395,7 @@ private:
       terminal.writer().flush()
       val line: String? = readPlainInput(reader, terminal)
       if line == null {
-        System::out.println(ReplText::GREEN + "\n" + Message::apply("repl.goodbye") + ReplText::RESET)
+        System::out.println(ReplText::GREEN + "\n" + MessageBundle::apply("repl.goodbye") + ReplText::RESET)
         running = false
       } else {
         val trimmed = line.trim()
@@ -441,7 +441,7 @@ private:
       "     " + sprout + "\n" +
       "   .-' '-.\n" +
       "  (  o.o  )" + ReplText::RESET + "   " + ReplText::BOLD + "Onion REPL v" + OnionVersion::value() + ReplText::RESET + ReplText::GREEN + "\n" +
-      "   '-...-'" + ReplText::RESET + "    " + Message::apply("repl.greeting", help) + "\n")
+      "   '-...-'" + ReplText::RESET + "    " + MessageBundle::apply("repl.greeting", help) + "\n")
   }
 
   def processInput(input: String, terminal: Terminal, reader: LineReader?): Boolean {
@@ -458,7 +458,7 @@ private:
     val arg: String? = if parts.length > 1 { parts[1] } else { null }
 
     if cmd == ":quit" || cmd == ":exit" || cmd == ":q" {
-      System::out.println(ReplText::GREEN + Message::apply("repl.goodbye") + ReplText::RESET)
+      System::out.println(ReplText::GREEN + MessageBundle::apply("repl.goodbye") + ReplText::RESET)
       return false
     }
     if cmd == ":help" || cmd == ":h" || cmd == ":?" {
@@ -530,8 +530,8 @@ private:
         foreach entry: String in classpath { System::out.println(ReplText::CYAN + "-" + ReplText::RESET + " " + entry) }
       }
     } else {
-      System::out.println(ReplText::YELLOW + Message::apply("repl.unknownCommand", cmd) + ReplText::RESET)
-      System::out.println(Message::apply("repl.helpHint", ":help"))
+      System::out.println(ReplText::YELLOW + MessageBundle::apply("repl.unknownCommand", cmd) + ReplText::RESET)
+      System::out.println(MessageBundle::apply("repl.helpHint", ":help"))
     }
     return true
   }
@@ -712,7 +712,7 @@ private:
    * `java.util.Map[java.lang.String, java.lang.Integer]`), for `:type` and result output.
    * Shared with the diagnostic reporter.
    */
-  def formatType(tp: TypedAST.Type): String = TypeFormatting::sourceForm(tp)
+  def formatType(tp: TypedAST.Type): String = OnionTypeForms::sourceForm(tp)
 
   def showAst(expr: String): void {
     val rendered = ReplCompiling::renderAst(config, probeSource(expr, "__repl_ast__"), "repl_ast_" + (inputCounter + 1) + ".on")
@@ -886,7 +886,7 @@ private:
     foreach error: String in ReplCompiling::formatErrors(errors) {
       System::err.println(ReplText::RED + error + ReplText::RESET)
     }
-    System::err.println(ReplText::RED + Message::apply("error.count", JInteger::valueOf(errors.size())) + ReplText::RESET)
+    System::err.println(ReplText::RED + MessageBundle::apply("error.count", JInteger::valueOf(errors.size())) + ReplText::RESET)
   }
 
   def renderBytecode(classes: List[CompiledClass]): String {

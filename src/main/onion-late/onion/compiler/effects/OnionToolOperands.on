@@ -20,10 +20,6 @@ import {
  * with `OnionStaticOperands`, and the fixed operands the effect table attaches to the
  * callee. An effect whose operand cannot be read is reported unresolved, so the plan never
  * implies its list is complete.
- *
- * It finds what the Scala `StaticOperands.standInForTool` finds, which stays as the
- * stand-in for a compiler built without this class (docs/design/self-hosting-bootstrap.md,
- * "late sources").
  */
 final class OnionToolOperands conforms ToolOperands {
   static def terms(args: ScalaSeq[TypedAST.Term]): TypedAST.Term[] {

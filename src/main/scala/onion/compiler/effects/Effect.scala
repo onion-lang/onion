@@ -63,16 +63,5 @@ object Effect {
 
   /** Renders a set the way diagnostics and `--effects` print it: `pure` for the
    *  empty set, otherwise the names sorted and comma-joined (`read,write`). */
-  def render(effects: Set[Effect]): String = {
-    val text = EffectText.inOnion
-    if (text == null) standInRender(effects)
-    else {
-      val found = text.render(effects.toArray.map(_.name))
-      if (onion.compiler.StandIns.checking && found != standInRender(effects)) EffectParts.disagree(s"the text of $effects")
-      found
-    }
-  }
-
-  private def standInRender(effects: Set[Effect]): String =
-    if (effects.isEmpty) "pure" else effects.toSeq.sorted.map(_.name).mkString(",")
+  def render(effects: Set[Effect]): String = EffectText.instance.render(effects.toArray.map(_.name))
 }

@@ -1,25 +1,22 @@
 package onion.compiler.effects
 
-import onion.compiler.{StandIns, TypedAST}
+import onion.compiler.TypedAST
 import onion.compiler.TypedAST._
 
 /**
  * The rest of effect inference as the compiler calls the versions written in Onion
  * (`src/main/onion-late/onion/compiler/effects/`, late sources loaded by name): the effect
  * table's line parser, the fixed point over the program, and the text `--effects` and
- * `--contract` print. The Scala bodies they replace stay as the stand-ins.
+ * `--contract` print.
  */
 private[effects] object EffectParts {
-  /** The instance of `className`, or null when it is absent (the build step that compiles it) or `-Donion.effects=scala`. */
+  /** The instance of `className`; an internal error when the build did not compile it. */
   def load[A](className: String): A =
-    if (System.getProperty("onion.effects", "onion") == "scala") null.asInstanceOf[A]
-    else
-      try Class.forName(className).getConstructor().newInstance().asInstanceOf[A]
-      catch { case _: ClassNotFoundException => null.asInstanceOf[A] }
-
-  /** Fails when a part written in Onion and its stand-in disagree. */
-  def disagree(what: String): Nothing =
-    throw new IllegalStateException(s"the parts written in Onion and their Scala stand-ins disagree: $what")
+    try Class.forName(className).getConstructor().newInstance().asInstanceOf[A]
+    catch {
+      case e: ClassNotFoundException =>
+        throw new IllegalStateException(s"internal error: $className, a compiler part written in Onion, is missing from this build", e)
+    }
 }
 
 /** Where the table parser written in Onion puts each line it reads. */
@@ -37,8 +34,7 @@ trait EffectTableReader {
 }
 
 object EffectTableReader {
-  private val chosen: EffectTableReader = EffectParts.load("onion.compiler.effects.OnionEffectTableReader")
-  def inOnion: EffectTableReader = if (chosen == null || StandIns.forced) null else chosen
+  lazy val instance: EffectTableReader = EffectParts.load("onion.compiler.effects.OnionEffectTableReader")
 }
 
 /** The text `--effects`, diagnostics and `--contract` show. */
@@ -57,8 +53,7 @@ trait EffectText {
 }
 
 object EffectText {
-  private val chosen: EffectText = EffectParts.load("onion.compiler.effects.OnionEffectText")
-  def inOnion: EffectText = if (chosen == null || StandIns.forced) null else chosen
+  lazy val instance: EffectText = EffectParts.load("onion.compiler.effects.OnionEffectText")
 }
 
 /** The program-wide part of inference: library call-backs and the fixed point. */
@@ -80,8 +75,7 @@ trait EffectFixpoint {
 }
 
 object EffectFixpoint {
-  private val chosen: EffectFixpoint = EffectParts.load("onion.compiler.effects.OnionEffectFixpoint")
-  def inOnion: EffectFixpoint = if (chosen == null || StandIns.forced) null else chosen
+  lazy val instance: EffectFixpoint = EffectParts.load("onion.compiler.effects.OnionEffectFixpoint")
 }
 
 /** Where the operand collection written in Onion puts what it finds for one tool. */
@@ -99,8 +93,7 @@ trait ToolOperands {
 }
 
 object ToolOperands {
-  private val chosen: ToolOperands = EffectParts.load("onion.compiler.effects.OnionToolOperands")
-  def inOnion: ToolOperands = if (chosen == null || StandIns.forced) null else chosen
+  lazy val instance: ToolOperands = EffectParts.load("onion.compiler.effects.OnionToolOperands")
 }
 
 /** How a compilation finds the effect tables libraries ship. */
@@ -115,6 +108,5 @@ trait EffectLibraries {
 }
 
 object EffectLibraries {
-  private val chosen: EffectLibraries = EffectParts.load("onion.compiler.effects.OnionEffectLibraries")
-  def inOnion: EffectLibraries = if (chosen == null || StandIns.forced) null else chosen
+  lazy val instance: EffectLibraries = EffectParts.load("onion.compiler.effects.OnionEffectLibraries")
 }

@@ -38,10 +38,6 @@ public:
  * A closure's body is charged to the body that creates it. A program value handed to
  * library code can be called back (`toString`, `hashCode`, ...), so the hand-off reaches
  * the program's overrides (#2601), when the caller asks for that.
- *
- * It answers as the Scala `Collector` in `EffectInference`, which stays as the stand-in for
- * a compiler built without this class (docs/design/self-hosting-bootstrap.md, "late
- * sources").
  */
 final class OnionEffectWalk conforms EffectWalk {
   val state: EffectWalkState

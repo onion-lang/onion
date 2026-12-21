@@ -9,10 +9,6 @@ import {
  * The text effect inference shows (issue #356), written in Onion: an effect set as
  * `--effects` and diagnostics print it, a type as `--effects` names it, and the
  * `staticOperands` fragment `--contract` carries for `--plan` (FRICTION F11).
- *
- * It writes what the Scala `Effect.render`, `EffectInference.typeName` and the
- * `StaticOperands` JSON helpers write; they stay as the stand-ins for a compiler built
- * without this class (docs/design/self-hosting-bootstrap.md, "late sources").
  */
 final class OnionEffectText conforms EffectText {
   internal static def nameOfType(t: Object?): String {

@@ -189,6 +189,35 @@ public class OnionJarSpec {
             "--date=2099-12-31T23:59:59Z", "app.mf");
     }
 
+    @Test public void restoreTimestampsOnExistingDirectories() throws Exception {
+        Path dir = fixture();
+        Path root = dir.resolve("source");
+        Path folder = root.resolve("a");
+        Path file = folder.resolve("hello.txt");
+        compareArchive(dir, dir.resolve("dates.jar"), true, "--create", "-f", "dates.jar",
+            DATE, "source");
+        assertEquals(0, run(dir, true, false, "xf", "dates.jar").status());
+        var paths = List.of(root, folder, file);
+        var expected = new ArrayList<java.nio.file.attribute.FileTime>();
+        for (Path path : paths) {
+            expected.add(Files.getLastModifiedTime(path));
+            Files.setLastModifiedTime(path, java.nio.file.attribute.FileTime.fromMillis(946684800000L));
+        }
+        assertEquals(0, run(dir, false, true, "xf", "dates.jar").status());
+        for (int i = 0; i < paths.size(); i++) {
+            assertEquals(paths.get(i).toString(), expected.get(i), Files.getLastModifiedTime(paths.get(i)));
+        }
+    }
+
+    @Test public void invalidExtractionDirectories() throws Exception {
+        Path dir = fixture();
+        assertEquals(0, run(dir, false, true, "cf", "app.jar", "-C", "source", ".").status());
+        for (String dest : List.of("app.mf", "app.mf/child")) {
+            compare(dir, false, "-x", "-f", "app.jar", "-C", dest);
+            assertFalse(Files.exists(dir.resolve("a/hello.txt")));
+        }
+    }
+
     @Test public void optionsAndErrorsMatchJdk() throws Exception {
         Path dir = fixture();
         compare(dir, false, "--version");

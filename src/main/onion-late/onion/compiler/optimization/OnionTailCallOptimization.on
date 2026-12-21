@@ -19,12 +19,8 @@ import {
  *   }
  *
  * becomes `while true { if n <= 1 { return acc }; t0 = n - 1; t1 = n * acc; n = t0; acc = t1 }`.
- *
- * It rewrites the same methods the same way as `TailCallOptimization`, the Scala phase it
- * replaces, which stays as the stand-in for a compiler built without this class
- * (docs/design/self-hosting-bootstrap.md, "late sources").
  */
-final class OnionTailCallOptimization conforms ClassOptimizer {
+final class OnionTailCallOptimization {
   val config: CompilerConfig
 
   /** A statement with its branch-final `result = v` turned into `return v`, and whether every path returns. */
@@ -38,7 +34,7 @@ public:
   def optimize(classes: List[TypedAST.ClassDefinition]): void {
     foreach classDef in classes {
       val mutualMembers = mutualRecursionMembers(classDef)
-      foreach m in Glue::methods(classDef) {
+      foreach m in TailCallSupport::methods(classDef) {
         if m is TypedAST.MethodDefinition {
           val methodDef = m as TypedAST.MethodDefinition
           if isTailRecursive(methodDef, mutualMembers) {
@@ -61,7 +57,7 @@ private:
    */
   static def mutualRecursionMembers(classDef: TypedAST.ClassDefinition): List[TypedAST.MethodDefinition] {
     val annotated = new ArrayList[TypedAST.MethodDefinition]()
-    foreach m in Glue::methods(classDef) {
+    foreach m in TailCallSupport::methods(classDef) {
       if m is TypedAST.MethodDefinition && (m as TypedAST.MethodDefinition).annotations().contains("TailRecursive") {
         annotated.add(m as TypedAST.MethodDefinition)
       }
@@ -97,7 +93,7 @@ private:
   static def isOptimizable(method: TypedAST.MethodDefinition): Boolean {
     val m = method.modifier()
     return (m & AST::M_PRIVATE()) != 0 || (m & AST::M_STATIC()) != 0 || (m & AST::M_FINAL()) != 0 ||
-      TailCallOptimization::ownerCannotBeExtended(method)
+      TailCallSupport::ownerCannotBeExtended(method)
   }
 
   def containsTailCall(stmts: TypedAST.ActionStatement[], method: TypedAST.MethodDefinition): Boolean {
@@ -178,7 +174,7 @@ private:
       if !(terms[i] is TypedAST.StatementTerm) { return null }
       statements.add((terms[i] as TypedAST.StatementTerm).statement())
     }
-    return new TypedAST.StatementBlock(begin.location(), Glue::seq(statements))
+    return new TypedAST.StatementBlock(begin.location(), TailCallSupport::seq(statements))
   }
 
   /**
@@ -358,10 +354,10 @@ private:
     // each one still sees the old parameter values (`f(n - 1, n * acc)`). The temps come
     // after every local already in the method's frame. A top-level function may have no
     // frame; then the body is scanned.
-    var maxLocalIndex = Glue::maxFrameIndex(method)
+    var maxLocalIndex = TailCallSupport::maxFrameIndex(method)
     if maxLocalIndex < 0 { maxLocalIndex = Math::max(maxInStatements(block.statements()), paramCount - 1) }
     val tempVarOffset = maxLocalIndex + 1
-    if paramCount >= 2 { Glue::setTcoLoopVars(method, tempVarOffset) }
+    if paramCount >= 2 { TailCallSupport::setTcoLoopVars(method, tempVarOffset) }
 
     val transformed = new ArrayList[TypedAST.ActionStatement]()
     val statements = block.statements()
@@ -371,11 +367,11 @@ private:
     // The type checker's default `return` at the end is unreachable after a tail call.
     if transformed.size > 1 && transformed[transformed.size - 1] is TypedAST.Return { transformed.remove(transformed.size - 1) }
 
-    val loopBody = new TypedAST.StatementBlock(null, Glue::seq(transformed))
+    val loopBody = new TypedAST.StatementBlock(null, TailCallSupport::seq(transformed))
     val loop = new TypedAST.ConditionalLoop(new TypedAST.BoolValue(null, true), loopBody)
     val whole = new ArrayList[TypedAST.ActionStatement]()
     whole.add(loop)
-    method.setBlock(new TypedAST.StatementBlock(null, Glue::seq(whole)))
+    method.setBlock(new TypedAST.StatementBlock(null, TailCallSupport::seq(whole)))
   }
 
   /** One statement, with its tail calls replaced. */
@@ -406,7 +402,7 @@ private:
       for var i: Int = 0; i < statements.length; i++ {
         transformed.add(transformStatement(statements[i], method, paramTypes, tempVarOffset))
       }
-      return new TypedAST.StatementBlock(block.location(), Glue::seq(transformed))
+      return new TypedAST.StatementBlock(block.location(), TailCallSupport::seq(transformed))
     }
     if stmt is TypedAST.IfStatement { return transformIf(stmt as TypedAST.IfStatement, method, paramTypes, tempVarOffset) }
     val inner = statementForm(stmt)
@@ -455,14 +451,14 @@ private:
       for var i: Int = 0; i < n - 1; i++ { statements.add(asStatement(terms[i])) }
       statements.add(new TypedAST.Return(null, terms[n - 1]))
     }
-    return new TypedAST.StatementBlock(begin.location(), Glue::seq(statements))
+    return new TypedAST.StatementBlock(begin.location(), TailCallSupport::seq(statements))
   }
 
   /** Whether `owner` is the `java.lang` box class of the primitive `primitive`. */
   static def isBoxClassOf(owner: TypedAST.Type, primitive: TypedAST.Type): Boolean {
     val ownerName = owner.name()
     if !(owner is TypedAST.ClassType) || !(primitive is TypedAST.BasicType) { return false }
-    val boxed: String? = Glue::boxedClassName(primitive as TypedAST.BasicType)
+    val boxed: String? = TailCallSupport::boxedClassName(primitive as TypedAST.BasicType)
     return boxed != null && boxed == ownerName
   }
 
@@ -505,7 +501,7 @@ private:
     if !sunk.returns() {
       statements.add(new TypedAST.Return(null, new TypedAST.Call(call.location(), result, call.method(), new TypedAST.Term[0])))
     }
-    return new TypedAST.StatementBlock(begin.location(), Glue::seq(statements))
+    return new TypedAST.StatementBlock(begin.location(), TailCallSupport::seq(statements))
   }
 
   /** The value a sunk return returns: itself, or unboxed as `unbox` (an unboxing call) does. */
@@ -541,7 +537,7 @@ private:
       three.add(parts[0])
       three.add(sinkReturn(parts[1], result, unbox).statement())
       three.add(sinkReturn(parts[2], result, unbox).statement())
-      return new Sunk(new TypedAST.GuardedCaseBlock(guarded.location(), Glue::seq(three)), false)
+      return new Sunk(new TypedAST.GuardedCaseBlock(guarded.location(), TailCallSupport::seq(three)), false)
     }
     if stmt is TypedAST.StatementBlock && (stmt as TypedAST.StatementBlock).statements().length > 0 {
       val block = stmt as TypedAST.StatementBlock
@@ -550,7 +546,7 @@ private:
       val rebuilt = new ArrayList[TypedAST.ActionStatement]()
       for var i: Int = 0; i < statements.length - 1; i++ { rebuilt.add(statements[i]) }
       rebuilt.add(last.statement())
-      return new Sunk(new TypedAST.StatementBlock(block.location(), Glue::seq(rebuilt)), last.returns())
+      return new Sunk(new TypedAST.StatementBlock(block.location(), TailCallSupport::seq(rebuilt)), last.returns())
     }
     if stmt is TypedAST.IfStatement {
       val ifStmt = stmt as TypedAST.IfStatement
@@ -626,6 +622,6 @@ private:
       }
     }
     assignments.add(new TypedAST.Continue())
-    return new TypedAST.StatementBlock(null, Glue::seq(assignments))
+    return new TypedAST.StatementBlock(null, TailCallSupport::seq(assignments))
   }
 }

@@ -52,24 +52,20 @@ record Pending(code: FinallyCode, holes: Holes)
  * The JVM runs no `finally` by itself. A `return` inside a try must first emit, inline,
  * every `finally` it leaves (`finallyStack`, innermost last); a `break`/`continue` those
  * entered since its loop began.
- *
- * It writes the same instructions as `ControlFlowEmitter`, the Scala class it replaces,
- * which stays as the stand-in for a compiler built without this class
- * (docs/design/self-hosting-bootstrap.md, "late sources").
  */
-final class OnionControlFlow conforms ControlFlow {
+final class OnionControlFlow {
 public:
   val gen: GeneratorAdapter
   val loops: LoopContext
-  val localVars: LocalVarContext
-  val terms: TermSink
-  val statements: StatementSink
+  val localVars: OnionLocalVarContext
+  val terms: OnionCodeVisitor
+  val statements: OnionCodeVisitor
   var finallyStack: ArrayList[Pending] = new ArrayList[Pending]()
 
   static val OBJECT: AsmType = AsmType::getType("Ljava/lang/Object;")
   static val THROWABLE: AsmType = AsmType::getType("Ljava/lang/Throwable;")
 
-  def this(gen: GeneratorAdapter, loops: LoopContext, localVars: LocalVarContext, terms: TermSink, statements: StatementSink) {
+  def this(gen: GeneratorAdapter, loops: LoopContext, localVars: OnionLocalVarContext, terms: OnionCodeVisitor, statements: OnionCodeVisitor) {
     this.gen = gen
     this.loops = loops
     this.localVars = localVars
@@ -82,17 +78,15 @@ public:
   }
 
   def emitBreak(node: TypedAST.Break): void {
-    val named = node.label() != null
-    val target = CodegenGlue::label(if named { loops.endOf(node.label()) } else { loops.currentEnd() })
+    val target = loops.find(node.label())
     if target == null { throw new RuntimeException("Break statement outside of loop") }
-    jumpOut(named, node.label(), target)
+    jumpOut(target as LoopEntry, (target as LoopEntry).end())
   }
 
   def emitContinue(node: TypedAST.Continue): void {
-    val named = node.label() != null
-    val target = CodegenGlue::label(if named { loops.startOf(node.label()) } else { loops.currentStart() })
+    val target = loops.find(node.label())
     if target == null { throw new RuntimeException("Continue statement outside of loop") }
-    jumpOut(named, node.label(), target)
+    jumpOut(target as LoopEntry, (target as LoopEntry).start())
   }
 
   def emitExpressionActionStatement(node: TypedAST.ExpressionActionStatement): void {
@@ -258,7 +252,7 @@ public:
    * box, as any captured local does, so the handler boxes the exception first (#2479).
    */
   def storeCaughtException(binding: ClosureLocalBinding): Int {
-    val exceptionType = CodegenGlue::asmType(binding.tp())
+    val exceptionType = AsmUtil::asmType(binding.tp())
     if !localVars.isBoxed(binding.index()) {
       val slot = localVars.allocateSlot(binding.index(), exceptionType)
       gen.storeLocal(slot)
@@ -266,7 +260,7 @@ public:
     }
     val exceptionSlot = gen.newLocal(exceptionType)
     gen.storeLocal(exceptionSlot)
-    val boxType = CodegenGlue::boxAsmType(binding.tp())
+    val boxType = AsmUtil::boxAsmType(binding.tp())
     gen.newInstance(boxType)
     gen.dup()
     gen.loadLocal(exceptionSlot)
@@ -278,13 +272,13 @@ public:
 private:
   // `break`/`continue`: drop what the enclosing expression pushed, run the finally
   // blocks entered inside the loop, jump.
-  def jumpOut(named: Boolean, label: String, target: Label): void {
+  def jumpOut(loop: LoopEntry, target: Label): void {
     // A jump from inside an operand (`10 + (if c { continue } else { i })`) runs with the
     // enclosing expression's operands still on the stack; the loop's labels expect the
     // stack the loop started with (#2932).
-    val stackAtLoop = if named { loops.stackDepthOf(label) } else { loops.currentStackDepth() }
+    val stackAtLoop = loop.stackDepth()
     foreach pop in CodegenGlue::popsDownTo(gen, stackAtLoop) { gen.visitInsn(pop) }
-    val depth = CodegenGlue::depth(if named { loops.finallyDepthOf(label) } else { loops.currentFinallyDepth() }, -1)
+    val depth = loop.finallyDepth()
     if depth >= 0 { runFinalliesDownTo(depth) }
     gen.goTo(target)
   }
@@ -309,7 +303,7 @@ private:
   // The slot the result on the stack was moved to, or -1 when there is none to keep.
   def storeResultIfNeeded(resultType: TypedAST.Type): Int {
     if resultType === TypedAST.BasicType::VOID() || resultType.isBottomType() { return -1 }
-    val slot = gen.newLocal(CodegenGlue::asmType(resultType))
+    val slot = gen.newLocal(AsmUtil::asmType(resultType))
     gen.storeLocal(slot)
     return slot
   }
@@ -509,14 +503,14 @@ private:
     val resources = node.resources()
     for var i: Int = 0; i < resources.length; i++ {
       val binding = resources[i]._1()
-      val resourceType = CodegenGlue::asmType(binding.tp())
+      val resourceType = AsmUtil::asmType(binding.tp())
       resourceBoxSlots[i] = -1
       if flow.localVars.isBoxed(binding.index()) {
         val slot = gen.newLocal(resourceType)
         resourceSlots[i] = slot
         gen.visitInsn(Opcodes::ACONST_NULL)
         gen.storeLocal(slot)
-        val boxType = CodegenGlue::boxAsmType(binding.tp())
+        val boxType = AsmUtil::boxAsmType(binding.tp())
         gen.newInstance(boxType)
         gen.dup()
         gen.visitInsn(Opcodes::ACONST_NULL)
@@ -543,7 +537,7 @@ private:
       if boxSlot >= 0 {
         gen.loadLocal(boxSlot)
         gen.loadLocal(resourceSlots[i])
-        gen.putField(CodegenGlue::boxAsmType(resources[i]._1().tp()), "value", OnionControlFlow::OBJECT)
+        gen.putField(AsmUtil::boxAsmType(resources[i]._1().tp()), "value", OnionControlFlow::OBJECT)
       }
     }
   }
@@ -579,7 +573,7 @@ private:
     gen.goTo(end)
     val catchTypes = node.catchTypes()
     for var i: Int = 0; i < catchTypes.length; i++ {
-      gen.catchException(region.start(), region.end(), CodegenGlue::asmType(catchTypes[i].tp()))
+      gen.catchException(region.start(), region.end(), AsmUtil::asmType(catchTypes[i].tp()))
       flow.storeCaughtException(catchTypes[i])
       flow.statements.visit(node.catchStatements()[i])
       gen.goTo(end)
@@ -649,7 +643,7 @@ private:
 
     val catchTypes = node.catchTypes()
     for var i: Int = 0; i < catchTypes.length; i++ {
-      flow.catchExcluding(covered.start(), covered.end(), holes, CodegenGlue::asmType(catchTypes[i].tp()))
+      flow.catchExcluding(covered.start(), covered.end(), holes, AsmUtil::asmType(catchTypes[i].tp()))
       val slot = flow.storeCaughtException(catchTypes[i])
       // The matched exception is the primary: a failing close() is suppressed onto it,
       // and the catch body still runs.
@@ -684,7 +678,7 @@ private:
     // exception as primary) or the close failure itself (already closed).
     val catchTypes = node.catchTypes()
     for var i: Int = 0; i < catchTypes.length; i++ {
-      flow.catchExcluding(covered.start(), covered.end(), holes, CodegenGlue::asmType(catchTypes[i].tp()))
+      flow.catchExcluding(covered.start(), covered.end(), holes, AsmUtil::asmType(catchTypes[i].tp()))
       val slot = flow.storeCaughtException(catchTypes[i])
       closeUnlessClosed(closedFlag, slot)
       catchBody(node.catchStatements()[i], end)

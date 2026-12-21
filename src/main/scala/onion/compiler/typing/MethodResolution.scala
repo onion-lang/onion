@@ -101,30 +101,7 @@ private[compiler] object MethodResolution {
 
   private def requiresSpecializedViews(target: ClassType): Boolean =
     val inOnion = Overloads.inOnion
-    if inOnion != null then inOnion.requiresSpecializedViews(target) else standInRequiresSpecializedViews(target)
-
-  private def standInRequiresSpecializedViews(target: ClassType): Boolean =
-    val visited = scala.collection.mutable.HashSet[String]()
-
-    def loop(tp: ClassType): Boolean =
-      if tp == null then false
-      else tp match
-        case _: AppliedClassType =>
-          true
-        case raw if !visited.add(raw.name) =>
-          false
-        case raw =>
-          loop(raw.superClass) || anyInterface(raw, loop)
-
-    def anyInterface(tp: ClassType, f: ClassType => Boolean): Boolean =
-      val ifaces = tp.interfaces
-      var i = 0
-      while i < ifaces.length do
-        if f(ifaces(i)) then return true
-        i += 1
-      false
-
-    loop(target.superClass) || anyInterface(target, loop)
+    inOnion.requiresSpecializedViews(target)
 
   /**
    * Every method named `name` visible on `target` (own, inherited, from interfaces), in
@@ -134,26 +111,7 @@ private[compiler] object MethodResolution {
   def candidatesOf(target: ObjectType, name: String, table: ClassTable): Array[Method] =
     table.methodCandidatesOf(target, name) {
       val inOnion = Overloads.inOnion
-      if inOnion != null then inOnion.collectCandidates(target, name) else standInCollectCandidates(target, name)
-    }
-
-  private def standInCollectCandidates(target: ObjectType, name: String): Array[Method] = {
-      val candidates = new JTreeSet[Method](new MethodComparator)
-      def collectMethods(tp: ObjectType): Unit =
-        if tp == null then return
-        val own = tp.methods(name)
-        var i = 0
-        while i < own.length do
-          candidates.add(own(i))
-          i += 1
-        collectMethods(tp.superClass)
-        val ifaces = tp.interfaces
-        var j = 0
-        while j < ifaces.length do
-          collectMethods(ifaces(j))
-          j += 1
-      collectMethods(target)
-      candidates.toArray(new Array[Method](0))
+      inOnion.collectCandidates(target, name)
     }
 
   private def findMethodsWithViews(

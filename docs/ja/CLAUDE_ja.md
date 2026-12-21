@@ -83,7 +83,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
    - ソーステキスト → 型なしAST (`AST.scala`) に変換
    - `ASTBuilder.scala` を使用してパーサートークンからASTを構築
 
-2. **書き換え** (`src/main/scala/onion/compiler/Rewriting.scala`)
+2. **書き換え** (`src/main/onion-late/onion/compiler/rewrite/OnionRewriting.on`、Onion で記述。`rewrite/RewritingPhase.scala` から読み込む)
    - ASTの変換と正規化
    - 複雑な構文の簡略化
    - 出力: 正規化された型なしAST
@@ -100,7 +100,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
      - `SemanticErrorReporter.scala` - エラー収集
    - 出力: 型付きAST (`TypedAST.scala`)
 
-4. **末尾呼び出し最適化** (`src/main/scala/onion/compiler/optimization/TailCallOptimization.scala`)
+4. **末尾呼び出し最適化** (`src/main/onion-late/onion/compiler/optimization/OnionTailCallOptimization.on`、Onion で記述。`optimization/TailCallOptimization.scala` から読み込む)
    - 末尾再帰メソッド（return位置での自己呼び出し）を検出
    - スタックオーバーフローを防ぐため、末尾再帰をループに変換
    - 戦略:
@@ -111,7 +111,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
    - 深い再帰（例: 10000回以上の呼び出し）でのStackOverflowErrorを防止
    - 出力: 最適化された型付きAST
 
-5. **相互再帰最適化** (`src/main/scala/onion/compiler/optimization/MutualRecursionOptimization.scala`)
+5. **相互再帰最適化** (`src/main/onion-late/onion/compiler/optimization/OnionMutualRecursionOptimization.on`、Onion で記述。`optimization/MutualRecursionOptimization.scala` から読み込む)
    - 末尾呼び出し最適化の後に実行される、独立したフェーズ
    - オプトイン: 互いに呼び出し合う `@TailRecursive` 付きメソッドのグループ（強連結成分として検出される相互再帰）を、
      単一のステートマシンメソッドに変換し、そのグループでスタックが伸び続けないようにする
@@ -320,8 +320,8 @@ Co-Authored-By: ...
 
 - **メインコンパイラロジック**: `src/main/scala/onion/compiler/`
 - **最適化**: `src/main/scala/onion/compiler/optimization/`
-  - `TailCallOptimization.scala` - 末尾再帰 → ループ変換
-  - `MutualRecursionOptimization.scala` - `@TailRecursive` 相互再帰グループ → ステートマシン
+  - `TailCallOptimization.scala` - 末尾再帰 → ループ変換（Onion 版を読み込む）
+  - `MutualRecursionOptimization.scala` - `@TailRecursive` 相互再帰グループ → ステートマシン（Onion 版を読み込む）
 - **パーサー文法**: `grammar/JJOnionParser.jj`
 - **ランタイムライブラリ**: `src/main/java/onion/` (Java)、`src/main/onion/onion/` (Onion)
 - **Batteries（オプションライブラリ）**: `batteries/` (例: `batteries/llm/`)

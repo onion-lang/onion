@@ -26,17 +26,10 @@ trait SignatureReader {
 }
 
 object SignatureReader {
-  private val chosen: SignatureReader =
-    if (System.getProperty("onion.signaturereader", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.backend.asm.OnionSignatureReader").getConstructor().newInstance().asInstanceOf[SignatureReader]
-      catch { case _: ClassNotFoundException => null }
-
-  /**
-   * The reader written in Onion; null in the build step that compiles it, with
-   * `-Donion.signaturereader=scala` and inside `StandIns.run`.
-   */
-  def inOnion: SignatureReader = if (chosen == null || onion.compiler.StandIns.forced) null else chosen
+  /** The version written in Onion. */
+  val inOnion: SignatureReader =
+    try Class.forName("onion.compiler.backend.asm.OnionSignatureReader").getConstructor().newInstance().asInstanceOf[SignatureReader]
+    catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: the compiler's Onion classes are missing (OnionSignatureReader)", e) }
 }
 
 /** The type constructions the Onion reader needs, which Onion cannot spell against Scala's `Option`. */

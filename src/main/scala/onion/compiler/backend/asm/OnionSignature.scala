@@ -112,83 +112,17 @@ object OnionSignature:
 
   /** The text for a method or constructor, when its types say more than its descriptor can. */
   def methodText(arguments: Array[Type], returnType: Type): Option[String] =
-    val encoder = SignatureEncoder.inOnion
-    if encoder != null then Option(encoder.onionMethodText(arguments, returnType)) else standInMethodText(arguments, returnType)
-
-  /** The writer in Scala: what answers in a compiler built without the Onion one. */
-  private def standInMethodText(arguments: Array[Type], returnType: Type): Option[String] =
-    val args = if arguments == null then Array.empty[Type] else arguments
-    val result = if returnType == null then BasicType.VOID else returnType
-    if !(args.exists(needsAttribute) || needsAttribute(result)) then None
-    else
-      val sb = new StringBuilder().append(Version).append(":(")
-      if args.forall(encode(_, sb)) && { sb.append(')'); encode(result, sb) } then Some(sb.toString) else None
+    Option(SignatureEncoder.inOnion.onionMethodText(arguments, returnType))
 
   /** The text for a field, when its type says more than its descriptor can. */
   def fieldText(fieldType: Type): Option[String] =
-    val encoder = SignatureEncoder.inOnion
-    if encoder != null then Option(encoder.onionFieldText(fieldType)) else standInFieldText(fieldType)
-
-  private def standInFieldText(fieldType: Type): Option[String] =
-    if fieldType == null || !needsAttribute(fieldType) then None
-    else
-      val sb = new StringBuilder().append(Version).append(':')
-      if encode(fieldType, sb) then Some(sb.toString) else None
-
-  private def needsAttribute(tp: Type): Boolean = tp match
-    case _: NullableType      => true
-    case tv: TypeVariableType => tv.widen ne tv
-    case ap: AppliedClassType => ap.typeArguments.exists(needsAttribute)
-    case at: ArrayType        => needsAttribute(at.component)
-    case w: WildcardType      => needsAttribute(w.upperBound) || w.lowerBound.exists(needsAttribute)
-    case _                    => false
-
-  /** Appends `tp`; false when the type has no spelling here (nothing is written for the member). */
-  private def encode(tp: Type, sb: StringBuilder): Boolean = tp match
-    case nt: NullableType =>
-      nt.innerType match
-        case BasicType.VOID | _: BottomType | _: NullableType | _: WildcardType => false
-        case inner => sb.append('?'); encode(inner, sb)
-    case BasicType.VOID    => sb.append('V'); true
-    case BasicType.BOOLEAN => sb.append('Z'); true
-    case BasicType.BYTE    => sb.append('B'); true
-    case BasicType.SHORT   => sb.append('S'); true
-    case BasicType.CHAR    => sb.append('C'); true
-    case BasicType.INT     => sb.append('I'); true
-    case BasicType.LONG    => sb.append('J'); true
-    case BasicType.FLOAT   => sb.append('F'); true
-    case BasicType.DOUBLE  => sb.append('D'); true
-    case _: BottomType     => sb.append('N'); true
-    case tv: TypeVariableType =>
-      if tv.widen ne tv then sb.append('!')
-      validName(tv.name) && { sb.append('T').append(tv.name).append(';'); true }
-    case at: ArrayType =>
-      sb.append("[" * at.dimension)
-      encode(at.component, sb)
-    case ap: AppliedClassType =>
-      validName(ap.raw.name) && {
-        sb.append('L').append(ap.raw.name.replace('.', '/')).append('<')
-        ap.typeArguments.forall(encodeArgument(_, sb)) && { sb.append(">;"); true }
-      }
-    case ct: ClassType =>
-      validName(ct.name) && { sb.append('L').append(ct.name.replace('.', '/')).append(';'); true }
-    case _ => false
-
-  private def encodeArgument(tp: Type, sb: StringBuilder): Boolean = tp match
-    case w: WildcardType =>
-      w.lowerBound match
-        case Some(lower) => sb.append('-'); encode(lower, sb)
-        case None =>
-          w.upperBound match
-            case ct: ClassType if ct.name == "java.lang.Object" => sb.append('*'); true
-            case upper                                          => sb.append('+'); encode(upper, sb)
-    case other => encode(other, sb)
-
-  private def validName(name: String): Boolean =
-    name != null && name.nonEmpty && !name.exists(c => c == ';' || c == '<' || c == '>' || c == '[' || c == ':')
+    Option(SignatureEncoder.inOnion.onionFieldText(fieldType))
 
   // ---------------------------------------------------------------------------------------
   // Reading
+
+  // The grammar as a Scala model: the reader itself is written in Onion; `parse` stays as the
+  // executable reference for the grammar above, which the specs check.
 
   /** A parsed type, before its names are resolved against a class table. */
   enum Node:
@@ -289,91 +223,15 @@ object OnionSignature:
   /** How a reader turns the names in a signature into the types of its own compilation. */
   type Resolver = SignatureResolver
 
-  /** The type a node denotes, or null when a name in it does not resolve. */
-  def resolve(node: Node, r: Resolver): Type = node match
-    case Node.Basic(c) =>
-      c match
-        case 'V' => BasicType.VOID
-        case 'Z' => BasicType.BOOLEAN
-        case 'B' => BasicType.BYTE
-        case 'S' => BasicType.SHORT
-        case 'C' => BasicType.CHAR
-        case 'I' => BasicType.INT
-        case 'J' => BasicType.LONG
-        case 'F' => BasicType.FLOAT
-        case 'D' => BasicType.DOUBLE
-        case _   => null
-    case Node.Nothing => BottomType.BOTTOM
-    case Node.Nullable(inner) =>
-      val t = resolve(inner, r)
-      if t == null then null else NullableType.of(t)
-    case Node.Variable(name, nonNull) =>
-      val tv = r.typeVariable(name)
-      if tv == null then null else if nonNull then tv.nonNullView else tv
-    case Node.Array(dimension, component) =>
-      val t = resolve(component, r)
-      if t == null then null else r.array(t, dimension)
-    case Node.Class(binaryName, arguments) =>
-      val raw = r.loadClass(binaryName.replace('/', '.'))
-      if raw == null then null
-      else if arguments.isEmpty then raw
-      else
-        val resolved = arguments.map {
-          case Argument.Unbounded => new WildcardType(r.root, None)
-          case Argument.Extends(bound) =>
-            val t = resolve(bound, r)
-            if t == null then null else new WildcardType(t, None)
-          case Argument.Super(bound) =>
-            val t = resolve(bound, r)
-            if t == null then null else new WildcardType(r.root, Some(t))
-          case Argument.Exact(n) => resolve(n, r)
-        }
-        if resolved.contains(null) then null else TypedAST.AppliedClassType(raw, resolved)
-
   /**
    * A method's or constructor's parameter and return types from its attribute text. None,
    * so that the caller falls back to the descriptor, unless the text parses, resolves and
-   * erases to `descriptor`.
+   * erases to `descriptor`. The reader is written in Onion ([[SignatureReader]]).
    */
   def readMethod(text: String, descriptor: String, r: Resolver): Option[(Array[Type], Type)] =
-    val reader = SignatureReader.inOnion
-    if reader != null then
-      val read = reader.readMethod(text, descriptor, r)
-      if read == null then None else Some((read.init, read.last))
-    else standInReadMethod(text, descriptor, r)
-
-  /** The reader in Scala: what answers in a compiler built without the Onion one. */
-  private def standInReadMethod(text: String, descriptor: String, r: Resolver): Option[(Array[Type], Type)] =
-    guarded {
-      parse(text).flatMap {
-        case Parsed(_, Some(parameters), result) =>
-          val args = parameters.map(resolve(_, r))
-          val ret = resolve(result, r)
-          if args.contains(null) || ret == null then None
-          else
-            val erased = args.map(erasure).mkString("(", "", ")") + erasure(ret)
-            if erased == descriptor then Some((args.toArray, ret)) else None
-        case _ => None
-      }
-    }
+    val read = SignatureReader.inOnion.readMethod(text, descriptor, r)
+    if read == null then None else Some((read.init, read.last))
 
   /** A field's type from its attribute text, under the same rule as [[readMethod]]. */
   def readField(text: String, descriptor: String, r: Resolver): Option[Type] =
-    val reader = SignatureReader.inOnion
-    if reader != null then Option(reader.readField(text, descriptor, r)) else standInReadField(text, descriptor, r)
-
-  private def standInReadField(text: String, descriptor: String, r: Resolver): Option[Type] =
-    guarded {
-      parse(text).flatMap {
-        case Parsed(_, None, result) =>
-          val t = resolve(result, r)
-          if t != null && erasure(t) == descriptor then Some(t) else None
-        case _ => None
-      }
-    }
-
-  private def erasure(tp: Type): String = AsmCodeGeneration.asmType(tp).getDescriptor
-
-  // Reading never fails a compilation: whatever goes wrong, the member is read the old way.
-  private def guarded[A](body: => Option[A]): Option[A] =
-    try body catch case _: RuntimeException | _: StackOverflowError => None
+    Option(SignatureReader.inOnion.readField(text, descriptor, r))

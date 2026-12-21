@@ -12,7 +12,7 @@ back is Onion code: `src/main/onion-late/onion/compiler/backend/asm/OnionSignatu
 It parses the text, resolves its names in the order the Scala reader did, and gives the
 member's types only when they erase to its descriptor.
 
-- `-Donion.signaturereader=scala` forces the Scala stand-in in `OnionSignature`.
+- The Scala stand-in has been removed. `OnionSignature.parse` stays in Scala as the grammar's reference, which the specs check.
 - The resolver it is given is `SignatureResolver` (`OnionSignature.Resolver` stays as its name in Scala).
 
 ## Following the operand stack

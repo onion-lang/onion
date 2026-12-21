@@ -7,9 +7,8 @@ Guide for contributing to the Onion programming language.
 ### Prerequisites
 
 - JDK 17 or later
-- SBT (Scala Build Tool)
 - Git
-- Text editor or IDE (IntelliJ IDEA recommended)
+- A text editor. The VS Code extension in `vscode-onion/` highlights `.on` files
 
 ### Clone the Repository
 
@@ -21,18 +20,19 @@ cd onion
 ### Build the Project
 
 ```bash
-sbt package
+./build.on build
 ```
 
-This will:
-- Download dependencies
-- Build both Onion source trees and the Java runtime, then recompile `src/main/onion` with the new compiler
+This downloads the dependencies and builds the compiler into `target/standalone/dist`.
+On Windows, run `java -jar bootstrap/seed/onion-seed.jar build.on build`.
+[Building from Source](building.md) lists every task.
 
 ## Project Structure
 
 ```
 onion/
-├── build.sbt                 # SBT build configuration
+├── build.on                 # The build, an Onion script
+├── bootstrap/seed/          # The compiler that starts the build
 ├── src/
 │   ├── main/
 │   │   ├── onion/           # Trees, scanner, standard library and other early sources
@@ -43,8 +43,12 @@ onion/
 │   │           ├── IO.java
 │   │           └── ...
 │   └── test/
-│       ├── scala/           # Test suites
-│       └── run/             # Example programs
+│       ├── onion/
+│       │   ├── src/         # Shared test helpers
+│       │   └── tests/       # Test suites, *_test.on
+│       └── run/             # Programs the tests use
+├── batteries/               # Optional libraries
+├── tools/site/              # The documentation site generator
 ├── run/                     # Example Onion programs
 └── docs/                    # Documentation
 ```
@@ -61,26 +65,29 @@ git checkout -b feature/my-new-feature
 
 Edit source files using your preferred editor.
 
-### 3. Compile
+### 3. Build
 
 ```bash
-sbt package
+./build.on build
 ```
 
 ### 4. Run Tests
 
+While you work, [run the suites you touched](building.md#one-suite). Before you open a PR,
+run everything:
+
 ```bash
-sbt testFull
+./build.on test
 ```
 
 ### 5. Test Manually
 
 ```bash
-# Run examples
-sbt 'runScript run/Hello.on'
+# Run a script
+target/standalone/dist/bin/onion run/Hello.on
 
-# Or use the compiler
-sbt 'runMain onion.tools.CompilerFrontend run/Hello.on'
+# Or compile it to class files
+target/standalone/dist/bin/onionc -d /tmp run/Hello.on
 ```
 
 ### 6. Format Code
@@ -110,11 +117,7 @@ Then create a Pull Request on GitHub.
 ### Modifying the Parser
 
 Update `src/main/onion-late/onion/compiler/parser/OnionFastParser.on`.
-
-```bash
-sbt package
-sbt 'testOnly *FastPathParserParitySpec *ErrorRecoveryParitySpec'
-```
+Then build and run `FastPathParserParity_test.on` and `ErrorRecoveryParity_test.on`.
 
 ### Adding a Language Feature
 
@@ -122,35 +125,49 @@ sbt 'testOnly *FastPathParserParitySpec *ErrorRecoveryParitySpec'
 2. Update `AST.on` and, if necessary, `TypedAST.on`.
 3. Update type checking under `Typing.on` and `typing/`.
 4. Update bytecode generation in `backend/BytecodeGenerationPhase.on` and `backend/asm/`.
-5. Add tests and run `python build.py test-bootstrap`.
+5. Add tests and run `./build.on test-bootstrap`.
 
 Before using new syntax in the compiler itself, build a compiler that supports it
-and refresh the seed with `sbt updateSeed`.
+and refresh the seed with `./build.on update-seed`.
 
 ### Adding a Test
 
-Create a new test in `src/test/scala/onion/compiler/tools/`:
+Create `src/test/onion/tests/MyFeature_test.on`. The build runs every `*_test.on` file there.
 
-`onion.tools.Shell` is a ScalaTest helper. Production code uses `onion.tools.OnionShell`.
+<!-- onion-example: fragment reason="Uses the repository's test helpers" -->
+```onion
+import { regression.ShellSuite }
 
-```scala
-package onion.compiler.tools
+class MyFeatureSpec extends ShellSuite {
+public:
+  def this {
+    test("returns the result of main") {
+      val source = """
+class Answer {
+public:
+  static def main(args: String[]): Int = 42
+}
+"""
+      assertSuccess(42, runScript(source, "Answer.on"))
+    }
 
-import onion.tools.Shell
-
-class MyFeatureSpec extends AbstractShellSpec {
-  it("returns the result of main") {
-    val source = "class Answer { public: static def main(args: String[]): Int = 42 }"
-    val result = shell.run(source, "Answer.on", Array())
-    assert(result == Shell.Success(42))
+    test("rejects a String where an Int is expected") {
+      val codes = errorCodes("val x: Int = \"hello\"", "Wrong.on", 10)
+      assert(codes.contains("E0000"), codes.toString())
+    }
   }
 }
+
+new MyFeatureSpec().run()
 ```
 
-Run the test:
+Build the compiler, then run the test:
 
 ```bash
-sbt 'testOnly *MyFeatureSpec'
+cd src/test/onion
+bin=../../../target/standalone/dist/bin
+$bin/onionc -d ../../../target/test-helpers src/*.on
+$bin/onion -classpath ../../../target/test-helpers tests/MyFeature_test.on
 ```
 
 ### Debugging the Compiler
@@ -162,9 +179,12 @@ Add print statements or use a debugger:
 println("AST = " + ast)
 ```
 
-Or use IntelliJ IDEA's debugger:
-1. Set breakpoints
-2. Run tests in debug mode
+Or attach a JVM debugger. This waits for one on port 5005:
+
+```bash
+ONION_JAVA_OPTS=-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=5005 \
+  target/standalone/dist/bin/onionc -d /tmp run/Hello.on
+```
 
 ## Code Organization
 
@@ -205,41 +225,21 @@ Or use IntelliJ IDEA's debugger:
 
 ## Testing Strategy
 
-### Unit Tests
+Tests are Onion classes built on `onion.test.FunSuite`. The helpers in `src/test/onion/src`
+extend it:
 
-Test individual components:
+| Extend | To test |
+|---|---|
+| `ShellSuite` | What a program returns (`runScript`) or prints (`captureScript`) |
+| `CompilerSuite` | Diagnostics: `errorCodes`, `errorMessages`, `errors` |
+| `HintSuite` | A hint in the English and Japanese message bundles |
+| `CliSuite` | A command-line tool |
+| `CorpusSuite` | Files in this repository, such as `run/` and `docs/` |
 
-```scala
-class TypingSpec extends AnyFlatSpec with Matchers {
-  "Type checker" should "infer Int type" in {
-    // Test type inference
-  }
-}
-```
+Error messages follow the locale, and CI runs the suite in English and Japanese. Check
+error codes such as `E0000`, not message text.
 
-### Integration Tests
-
-Test complete compilation:
-
-```scala
-import onion.tools.Shell
-
-class IntegrationSpec extends AbstractShellSpec {
-  it("compiles and runs a program") {
-    val source = """class Greeter { public: static def main(args: String[]): String = "Hello" }"""
-    assert(shell.run(source, "Greeter.on", Array()) == Shell.Success("Hello"))
-  }
-}
-```
-
-### Example-Based Tests
-
-Verify example programs compile and run:
-
-```bash
-sbt testFull
-# Runs all tests including example verification
-```
+The full run also compiles the sample programs and the examples in the docs.
 
 ## Documentation
 
@@ -264,7 +264,7 @@ Update docs in `docs/` directory:
 
 ### Code Style
 
-- Write compiler changes in Onion and tests in ScalaTest.
+- Write compiler changes and tests in Onion.
 - Use meaningful names
 - Keep functions focused
 - Add comments for complex logic
@@ -300,12 +300,6 @@ When creating issues:
 - Include error messages
 - Specify Onion version
 
-## Performance Considerations
-
-- Parser generation is slow; avoid unnecessary recompilation
-- Type checking can be expensive for large files
-- Use incremental compilation when possible
-
 ## Debugging Tips
 
 ### Compiler Crashes
@@ -329,8 +323,8 @@ When creating issues:
 
 ## Release Process
 
-1. Run every suite with `sbt testFull`.
-2. Build and inspect the JAR and distribution ZIP with `sbt "assembly; dist"`.
+1. Run the tests in both locales: `./build.on test --language en`, then `--language ja`.
+2. Build and inspect the JAR and the distribution ZIP with `./build.on assembly` and `./build.on dist`.
 
 See [RELEASING.md](../RELEASING.md) for the full release process.
 

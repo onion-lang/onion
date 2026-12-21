@@ -1,0 +1,180 @@
+#!/usr/bin/env -S java -jar bootstrap/seed/onion-seed.jar
+// Checks a release tag, signs a fresh bundle, or uploads it to the Maven Central Portal:
+//
+//   ./project/release.on version|bundle|upload vX.Y.Z
+//
+// `upload` reads CENTRAL_USERNAME, CENTRAL_PASSWORD and PGP_PASSPHRASE. A release on Maven
+// Central is permanent, so it waits for a manual Publish unless CENTRAL_AUTO_RELEASE is `true`.
+import {
+  java.net.URI
+  java.net.URLEncoder
+  java.net.http.HttpClient
+  java.net.http.HttpRequest
+  java.net.http.HttpResponse
+  java.nio.file.Files as JFiles
+  java.nio.file.Path
+  java.nio.file.StandardCopyOption
+  java.time.Duration
+  java.util.Base64
+  java.util.TreeSet
+}
+
+class ReleaseFailure(message: String) extends RuntimeException(message)
+
+class Release {
+  static val ROOT: Path = Path::of("").toAbsolutePath()
+  static val OUT: Path = ROOT.resolve("target/standalone")
+  static val JAVA: String = Path::of(System::getProperty("java.home"), "bin", "java").toString()
+
+  // `input` goes to standard input, so a passphrase never shows up in the process list.
+  static def run(command: List[String], input: String = ""): void {
+    val process = new ProcessBuilder(command).redirectOutput(ProcessBuilder.Redirect::INHERIT)
+      .redirectError(ProcessBuilder.Redirect::INHERIT).start()
+    try (val stdin = process.getOutputStream()) { stdin.write(input.getBytes("UTF-8")) }
+    if process.waitFor() != 0 { throw new ReleaseFailure(command[0] + " failed") }
+  }
+
+  static def git(args: List[String]): String {
+    val process = new ProcessBuilder(["git"] + args).redirectError(ProcessBuilder.Redirect::INHERIT).start()
+    val output = new String(process.getInputStream().readAllBytes(), "UTF-8")
+    if process.waitFor() != 0 { throw new ReleaseFailure("git " + args[0] + " failed") }
+    return output.trim()
+  }
+
+public:
+  static def version(tag: String): String {
+    if !tag.matches("v[0-9]+\\.[0-9]+\\.[0-9]+(-[A-Za-z0-9]+(\\.[A-Za-z0-9]+)*)?") ||
+       tag.toUpperCase(java.util.Locale::ROOT).contains("SNAPSHOT") {
+      throw new ReleaseFailure("Expected vX.Y.Z or vX.Y.Z-qualifier")
+    }
+    if git(["rev-parse", "HEAD"]) != git(["rev-parse", "refs/tags/" + tag + "^{commit}"]) {
+      throw new ReleaseFailure("Release tag must point at HEAD")
+    }
+    if git(["status", "--porcelain"]) != "" { throw new ReleaseFailure("Release requires a clean checkout") }
+    return tag.substring(1)
+  }
+
+  static def build(version: String): void {
+    run([JAVA, "-jar", "bootstrap/seed/onion-seed.jar", "build.on", "maven", "--version", version])
+  }
+
+  static def sign(version: String): Path {
+    val source = OUT.resolve("maven")
+    val expected = new TreeSet[String]()
+    foreach artifact in ["onion", "onion-llm"] {
+      foreach suffix in [".jar", ".pom", "-sources.jar", "-javadoc.jar"] {
+        expected.add("org/onion-lang/#{artifact}/#{version}/#{artifact}-#{version}#{suffix}")
+      }
+    }
+    // Never include artifacts from an earlier release in a new bundle.
+    val present = new TreeSet[String]()
+    try (val walk = JFiles::walk(source)) {
+      walk.forEach { p -> if JFiles::isRegularFile(p) { present.add(source.relativize(p).toString().replace('\\', '/')) } }
+    }
+    if present != expected { throw new ReleaseFailure("Unexpected Maven artifact set") }
+
+    val work = JFiles::createTempDirectory(OUT, "bundle")
+    try {
+      val stage = work.resolve("staging")
+      foreach name in expected { signFile(source.resolve(name), stage.resolve(name)) }
+      val bundle = work.resolve("central-bundle.zip")
+      run([JAVA, "--limit-modules", "java.base", "-cp", OUT.resolve("dist/onion.jar").toString(), "onion.tools.OnionJar",
+        "cfM", bundle.toString(), "-C", stage.toString(), "."])
+      return JFiles::move(bundle, OUT.resolve("central-bundle.zip"), StandardCopyOption::REPLACE_EXISTING)
+    } finally {
+      val leftovers = new ArrayList[Path]()
+      try (val walk = JFiles::walk(work)) { walk.forEach { p -> leftovers.add(p) } }
+      foreach path in leftovers.reversed() { JFiles::delete(path) }
+    }
+  }
+
+private:
+  static def signFile(from: Path, to: Path): void {
+    JFiles::createDirectories(to.getParent())
+    JFiles::copy(from, to)
+    val passphrase = System::getenv("PGP_PASSPHRASE") ?: ""
+    val command = new ArrayList[String](["gpg", "--batch", "--armor", "--detach-sign"])
+    if passphrase != "" { command.addAll(["--pinentry-mode", "loopback", "--passphrase-fd", "0"]) }
+    command.add(to.toString())
+    run(command, passphrase)
+    run(["gpg", "--batch", "--verify", to + ".asc", to.toString()])
+    // Central requires both of these old checksums besides the signature.
+    val data = JFiles::readAllBytes(to)
+    foreach (suffix, algorithm) in ["md5": "MD5", "sha1": "SHA-1"] {
+      val digest = java.security.MessageDigest::getInstance(algorithm).digest(data)
+      JFiles::writeString(Path::of(to + "." + suffix), java.util.HexFormat::of().formatHex(digest))
+    }
+  }
+}
+
+class Portal(val address: String, val username: String, val password: String) {
+  val client: HttpClient = HttpClient::newBuilder().connectTimeout(Duration::ofSeconds(180L)).build()
+
+  def post(endpoint: String, body: HttpRequest.BodyPublisher, contentType: String): String {
+    val token = Base64::getEncoder().encodeToString((username + ":" + password).getBytes("UTF-8"))
+    val request = HttpRequest::newBuilder(URI::create(address + "/api/v1/publisher/" + endpoint))
+      .timeout(Duration::ofMinutes(10L)).header("Authorization", "Bearer " + token)
+      .header("Content-Type", contentType).POST(body).build()
+    val response = client.send(request, HttpResponse.BodyHandlers::ofString())
+    if response.statusCode() / 100 != 2 {
+      throw new ReleaseFailure("Central " + endpoint.split("\\?")[0] + " returned HTTP " + response.statusCode())
+    }
+    return response.body().trim()
+  }
+
+public:
+  def upload(bundle: Path, version: String, automatic: Boolean, pollSeconds: Long = 10L): void {
+    val boundary = java.util.UUID::randomUUID().toString()
+    val head = "--" + boundary + "\r\nContent-Disposition: form-data; name=\"bundle\"; filename=\"central-bundle.zip\"\r\n" +
+      "Content-Type: application/octet-stream\r\n\r\n"
+    val body = HttpRequest.BodyPublishers::concat(HttpRequest.BodyPublishers::ofString(head),
+      HttpRequest.BodyPublishers::ofFile(bundle), HttpRequest.BodyPublishers::ofString("\r\n--" + boundary + "--\r\n"))
+    val mode = if automatic { "AUTOMATIC" } else { "USER_MANAGED" }
+    val name = URLEncoder::encode("Onion " + version, "UTF-8")
+    val deployment = post("upload?name=" + name + "&publishingType=" + mode, body, "multipart/form-data; boundary=" + boundary)
+    println("Central deployment " + deployment + " (" + mode + ")")
+
+    val deadline = System::nanoTime() + Duration::ofMinutes(30L).toNanos()
+    while System::nanoTime() < deadline {
+      val answer = post("status?id=" + URLEncoder::encode(deployment, "UTF-8"), HttpRequest.BodyPublishers::noBody(), "application/octet-stream")
+      val status = Json::parse(answer)
+      val state = Json::getStringOr(status, "deploymentState", "")
+      if state == "PUBLISHED" || (state == "VALIDATED" && !automatic) {
+        println(state)
+        return
+      }
+      if state == "FAILED" { throw new ReleaseFailure("Central validation failed: " + Json::get(status, "errors")) }
+      Thread::sleep(pollSeconds * 1000L)
+    }
+    throw new ReleaseFailure("Check Central deployment " + deployment + " before retrying")
+  }
+}
+
+def secret(name: String): String {
+  val value = System::getenv(name) ?: ""
+  if value == "" { throw new ReleaseFailure(name + " is not set") }
+  return value
+}
+
+def main(operation: String, tag: String): void {
+  try {
+    if !["version", "bundle", "upload"].contains(operation) { throw new ReleaseFailure("Expected version, bundle or upload") }
+    val version = Release::version(tag)
+    if operation == "version" {
+      println(version)
+      return
+    }
+    Release::build(version)
+    // The build must not have moved the checkout off the tag.
+    Release::version(tag)
+    val bundle = Release::sign(version)
+    println(bundle.toString())
+    if operation == "upload" {
+      new Portal("https://central.sonatype.com", secret("CENTRAL_USERNAME"), secret("CENTRAL_PASSWORD"))
+        .upload(bundle, version, System::getenv("CENTRAL_AUTO_RELEASE") == "true")
+    }
+  } catch failure: ReleaseFailure {
+    System::err.println("release.on: " + failure.getMessage())
+    System::exit(1)
+  }
+}

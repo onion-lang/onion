@@ -5,7 +5,6 @@ build.lib/
 .scala-build/
 
 project/boot
-project/metals.sbt
 project/project
 
 src/main/parser/onion
@@ -21,17 +20,10 @@ onion.jar
 .bloop/
 .metals/
 .vscode/
-.sbt/
 .ivy2/
 .home/
 .xdg/
 .worktrees/
 
-# MkDocs
-site/
-
-# Python build artifacts (tools/pygments-onion)
-__pycache__/
-*.py[cod]
-*.egg-info/
-.venv/
+# The docs site (tools/site)
+/site/

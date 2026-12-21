@@ -1,0 +1,98 @@
+module onion.site
+
+import {
+  java.text.Normalizer
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.HashSet
+}
+
+/** One thing wrong with the documentation. A site with any problem is not published. */
+record Problem(file: String, line: Int, message: String) {
+public:
+  def show(): String = if line > 0 { file() + ":" + line() + ": " + message() } else { file() + ": " + message() }
+}
+
+/** HTML escaping and the text helpers the renderer and the search index share. */
+final class Html {
+public:
+  static def escape(text: String): String =
+    text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+  static def attribute(text: String): String = escape(text).replace("\"", "&quot;")
+
+  /** The text a reader sees: tags removed, entities decoded, white space collapsed. */
+  static def plain(html: String): String {
+    val text = html.replaceAll("(?s)<!--.*?-->", "").replaceAll("(?s)<[^>]+>", "")
+    return decode(text).replaceAll("\\s+", " ").trim()
+  }
+
+  static def decode(text: String): String =
+    text.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'")
+      .replace("&nbsp;", " ").replace("&amp;", "&")
+
+  /** A character of a script written without spaces between words. */
+  static def isWide(c: Char): Boolean =
+    (c >= '\u3000' && c <= '\u30ff') || (c >= '\u3400' && c <= '\u9fff') ||
+    (c >= '\uac00' && c <= '\ud7a3') || (c >= '\uf900' && c <= '\ufaff') || (c >= '\uff01' && c <= '\uff60')
+
+  static def shorten(text: String, limit: Int): String {
+    if text.length() <= limit { return text }
+    var end = limit
+    if !isWide(text.charAt(limit)) {
+      val space = text.lastIndexOf(" ", limit)
+      if space > limit / 2 { end = space }
+    }
+    if Character::isHighSurrogate(text.charAt(end - 1)) { end -= 1 }
+    return text.substring(0, end).trim() + "…"
+  }
+}
+
+/**
+ * Heading ids. The published ids are the ones Python-Markdown gave the site before this
+ * generator, so links from elsewhere keep working: text is reduced to ASCII, which leaves a
+ * Japanese heading an id such as `_3`.
+ *
+ * A link may also use the id GitHub gives the heading (`#型クラス`); the generator turns it
+ * into the published id, so one link works in both places.
+ */
+final class Slugs {
+  val used: HashSet[String] = new HashSet[String]()
+  val githubCounts: HashMap[String, JInteger] = new HashMap[String, JInteger]()
+public:
+  static def slug(text: String): String {
+    val decomposed = Normalizer::normalize(text, Normalizer.Form::NFKD)
+    val ascii = decomposed.replaceAll("[^\\x00-\\x7f]", "")
+    return ascii.replaceAll("[^a-zA-Z0-9_\\s-]", "").trim().toLowerCase(java.util.Locale::ROOT).replaceAll("[-\\s]+", "-")
+  }
+
+  /** Marks an id written in the source as taken. False when it already was. */
+  def reserve(id: String): Boolean = used.add(id)
+
+  /** The id for a heading's text: `overview`, then `overview_1`, `overview_2`. */
+  def unique(text: String): String {
+    var id = slug(text)
+    while id.isEmpty() || used.contains(id) {
+      val cut = id.lastIndexOf("_")
+      if cut >= 0 && id.substring(cut + 1).matches("[0-9]+") {
+        id = id.substring(0, cut) + "_" + (JInteger::parseInt(id.substring(cut + 1)) + 1)
+      } else {
+        id = id + "_1"
+      }
+    }
+    used.add(id)
+    return id
+  }
+
+  /** The id GitHub gives the same heading. */
+  def github(text: String): String {
+    val base = text.trim().toLowerCase(java.util.Locale::ROOT).replaceAll("[^\\p{L}\\p{M}\\p{N}\\p{Pc} -]", "").replace(" ", "-")
+    val seen = githubCounts.get(base)
+    if seen == null {
+      githubCounts.put(base, 1)
+      return base
+    }
+    githubCounts.put(base, seen.intValue() + 1)
+    return base + "-" + seen
+  }
+}

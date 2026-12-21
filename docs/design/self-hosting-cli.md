@@ -62,12 +62,12 @@ the project data model and dependency resolver.
 
 ## Readiness benchmark, ported without a stand-in
 
-`sbt benchmark` (`onion.tools.BenchmarkRunner`) and its performance policy are stage 0 sources.
+The benchmark (`onion.tools.BenchmarkRunner`) and its performance policy are stage 0 sources.
 They never run while the compiler builds, so they need no stand-in: the Scala versions are deleted.
 
 | Part | Onion source | What Scala sees |
 |---|---|---|
-| Runner (`sbt benchmark`, `sbt bench`) | `onion/tools/BenchmarkRunner.on` | `BenchmarkRunner.main`, `buildReport`, `runScenarios`, `effectiveConfig`; Java lists |
+| Runner (`onion.tools.BenchmarkRunner`) | `onion/tools/BenchmarkRunner.on` | `BenchmarkRunner.main`, `buildReport`, `runScenarios`, `effectiveConfig`; Java lists |
 | Model, statistics, options, report | `onion/tools/readiness/benchmark/Benchmark{Model,Statistics,Options,Report}.on` | records, enums with `wireName()` (`ScenarioKind.PROCESS_COLD`), `BenchmarkRunConfig`; null for "none" |
 | Engine (timeouts, deferred session close) | `onion/tools/readiness/benchmark/BenchmarkEngine.on` | `BenchmarkEngine`, `SystemNanoClock`, `BenchmarkExecutor`; interfaces `BenchmarkScenario`, `BenchmarkSession`, `NanoClock` |
 | Environment and git metadata | `onion/tools/readiness/benchmark/BenchmarkMetadata.on` | `EnvironmentMetadata.capture`, `parseOsRelease` (an `OsRelease`), `GitMetadata.capture` (a `GitCapture`) |
@@ -100,5 +100,5 @@ Notes:
 | Check | Result |
 |---|---|
 | The CLI specs (options, console encoding, daemon, script runner, fixpoint) | pass |
-| The readiness benchmark and policy specs, and `sbt benchmark` with the same JSON fields as before | pass |
+| The readiness benchmark and policy specs, and `onion.tools.BenchmarkRunner` with the same JSON fields as before | pass |
 | `testFull` in `en` and `ja` | pass |

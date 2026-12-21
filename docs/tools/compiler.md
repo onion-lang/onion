@@ -400,7 +400,7 @@ Error: Method 'getValue()' not found in class Person
 `onionc` compiles all specified files each time. For large projects, consider:
 
 1. Compile only changed files
-2. Use a build tool (Make, SBT, Gradle)
+2. Use a build tool (Make, Gradle)
 3. Organize code into modules
 
 ## Build Integration

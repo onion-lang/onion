@@ -1,0 +1,125 @@
+import {
+  onion.site.*
+  onion.test.FunSuite
+}
+
+class MarkdownSpec extends FunSuite {
+  /** The HTML of a text that must be free of problems. */
+  def html(text: String): String {
+    val page = Markdown::render("page.md", text)
+    assertEquals(page.problems.map { p -> p.show() }.join("\n"), "")
+    return page.html.toString().trim()
+  }
+
+  def problems(text: String): List[String] = Markdown::render("page.md", text).problems.map { p -> p.show() }
+
+  def rejects(text: String, line: Int, part: String): void {
+    val found = problems(text)
+    assert(found.any { p -> p.startsWith("page.md:" + line + ":") && p.contains(part) }, "expected line " + line + " `" + part + "`, got " + found)
+  }
+
+  def ids(text: String): List[String] = Markdown::render("page.md", text).headings.map { h -> h.id() }
+
+public:
+  def this {
+    test("paragraphs, emphasis and code spans") {
+      assertEquals(html("a *b* **c** _d_ snake_case_name `x < y`"),
+        "<p>a <em>b</em> <strong>c</strong> <em>d</em> snake_case_name <code>x &lt; y</code></p>")
+      assertEquals(html("***both*** and **a *b* c**"), "<p><em><strong>both</strong></em> and <strong>a <em>b</em> c</strong></p>")
+      assertEquals(html("`` `trait` `` 2 * 3 * 4 \\*x\\*"), "<p><code>`trait`</code> 2 * 3 * 4 *x*</p>")
+    }
+    test("emphasis next to Japanese punctuation") {
+      assertEquals(html("これは**「強調」**です。"), "<p>これは<strong>「強調」</strong>です。</p>")
+    }
+    test("a line end between Japanese characters is not a space") {
+      assertEquals(html("日本語の\n文章 and\nEnglish"), "<p>日本語の文章 and\nEnglish</p>")
+    }
+    test("headings carry ids and may name their own") {
+      assertEquals(ids("# One\n## Two {#own}\n## Three {: #third }"), ["one", "own", "third"])
+      assert(html("## A `b`").startsWith("<h2 id=\"a-b\">A <code>b</code><a class=\"anchor\""))
+    }
+    test("text that starts with # and no space is a paragraph") { assertEquals(html("#123 is fixed"), "<p>#123 is fixed</p>") }
+    test("nested lists, tight and loose") {
+      assertEquals(html("- a\n  - b\n- c").replace("\n", ""), "<ul><li>a<ul><li>b</li></ul></li><li>c</li></ul>")
+      assertEquals(html("1. a\n\n2. b").replace("\n", ""), "<ol><li><p>a</p></li><li><p>b</p></li></ol>")
+      assertEquals(html("3. a\n4. b").replace("\n", ""), "<ol start=\"3\"><li>a</li><li>b</li></ol>")
+      assertEquals(html("text\n- a").replace("\n", ""), "<p>text</p><ul><li>a</li></ul>")
+    }
+    test("a list item keeps its lazy lines") { assertEquals(html("- a\nb").replace("\n", " "), "<ul> <li>a b</li> </ul>") }
+    test("task lists") {
+      val shown = html("- [x] done\n- [ ] open")
+      assert(shown.contains("disabled checked aria-label=\"done\"> done"))
+      assert(shown.contains("disabled aria-label=\"to do\"> open"))
+    }
+    test("a fence inside a list item loses the item's indentation only") {
+      assert(html("1. a\n\n   ```text\n   x\n     y\n   ```\n\n2. b").contains("<code class=\"language-text\">x\n  y\n</code>"))
+    }
+    test("tilde and long fences hold shorter ones") {
+      assert(html("~~~text\n```\n~~~").contains(">```\n</code>"))
+      assert(html("````markdown\n```onion\n```\n````").contains(">```onion\n```\n</code>"))
+    }
+    test("table cells keep pipes that belong to code") {
+      val shown = html("| a | b |\n|---|--:|\n| `x | y` | c \\| d |\n| `p \\| q` | |")
+      assert(shown.contains("<td><code>x | y</code></td><td class=\"right\">c | d</td>"), shown)
+      assert(shown.contains("<td><code>p | q</code></td><td class=\"right\"></td>"), shown)
+    }
+    test("notes, open and folded") {
+      assert(html("!!! note \"Read *this*\"\n    Text\n\n    - item").contains("<p class=\"note-title\">Read <em>this</em></p>\n<p>Text</p>\n<ul>"))
+      assert(html("??? tip\n    Text").startsWith("<details class=\"note tip\"><summary class=\"note-title\">Tip</summary>"))
+    }
+    test("quotes, rules, breaks, entities and addresses") {
+      assertEquals(html("> a\n> b\n\n---").replace("\n", " "), "<blockquote> <p>a b</p> </blockquote> <hr>")
+      assertEquals(html("a  \nb &copy; <br> <https://x.org/?a&b>"),
+        "<p>a<br>\nb &copy; <br> <a href=\"https://x.org/?a&amp;b\">https://x.org/?a&amp;b</a></p>")
+    }
+    test("links and images are recorded with their line") {
+      val page = Markdown::render("page.md", "a\n[b `]`](c.md#d \"T\") ![e](f.svg) [g](h_(i))")
+      assertEquals(page.links.map { l -> l.target() + "@" + l.line() }.join(" "), "c.md#d@2 f.svg@2 h_(i)@2")
+      assert(page.html.toString().contains(" title=\"T\">b <code>]</code></a>"))
+      assert(page.html.toString().contains("alt=\"e\""))
+    }
+    test("unsupported syntax is a problem with its line") {
+      rejects("a\n\n    code", 3, "indented code")
+      rejects("Title\n=====", 2, "underlined headings")
+      rejects("a\nb [^1]", 2, "footnotes")
+      rejects("[a][b]", 1, "reference links")
+      rejects("[a]: https://x.org", 1, "reference links")
+      rejects("a\nList<String> x", 2, "HTML")
+      rejects("see https://x.org", 1, "<https://...>")
+      rejects("=== \"Tab\"\n    a", 1, "content tabs")
+      rejects("[a](b.md){.button}", 1, "attributes")
+      rejects("a **b", 1, "unmatched")
+      rejects("a `b", 1, "code span")
+      rejects("```text\na", 1, "never closed")
+      rejects("```onoin\na\n```", 1, "unknown language")
+      rejects("!!! note\ntext", 1, "empty")
+      rejects("!!! nope\n    text", 1, "unknown note type")
+      rejects("| a | b |\n|---|---|\n| c |", 3, "1 cells")
+    }
+    test("the summary is the first paragraph") {
+      assertEquals(Markdown::render("page.md", "# T\n\n![b](c)\n\nA **first** paragraph of the page.").summary, "A first paragraph of the page.")
+    }
+    test("onion code is read by the compiler's scanner") {
+      val code = "val x: Int = 1 // one\nprintln(\"a\\n" + "#" + "{x + 1}\")"
+      val shown = Highlighter::onion(code)
+      assert(shown.contains("<span class=\"k\">val</span>"))
+      assert(shown.contains("<span class=\"t\">Int</span>"))
+      assert(shown.contains("<span class=\"c\">// one</span>"))
+      assert(shown.contains("<span class=\"e\">\\n</span><span class=\"i\">#" + "{</span>x + <span class=\"n\">1</span><span class=\"i\">}</span>"), shown)
+      assertEquals(Html::decode(shown.replaceAll("<[^>]+>", "")), code)
+    }
+    test("soft keywords are marked only where they are keywords") {
+      assert(Highlighter::onion("tool copy(a: String) { }").startsWith("<span class=\"k\">tool"))
+      assertEquals(Highlighter::onion("tool.shape"), "tool.shape")
+      assert(Highlighter::onion("class A conforms B { }").contains("<span class=\"k\">conforms"))
+    }
+    test("shebangs, unicode escapes and raw strings survive") {
+      foreach code in ["#!/usr/bin/env onion\nval a = 1\n", "val s = \"\\u3042 x\" + y // z\n", "val p = re\"\\d+\"\n"] {
+        assertEquals(Html::decode(Highlighter::onion(code).replaceAll("<[^>]+>", "")), code)
+      }
+    }
+    test("a fence the compiler cannot read names its line") { rejects("text\n\n```onion\nval a = 1\nval b = \"open\n```", 5, "cannot read") }
+  }
+}
+
+new MarkdownSpec().run()

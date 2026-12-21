@@ -1,104 +1,80 @@
 # Syntax Highlighting
 
-Onion describes its own lexical surface in three places. Only one of them is authoritative.
+Two highlighters color Onion code. Both follow the compiler's parser.
 
-| Where | File | Used by |
+| What | File | Where the keywords come from |
 |---|---|---|
 | **Source of truth** | `TokenKinds.on` and `OnionFastParser.on` | the compiler |
-| TextMate grammar | `vscode-onion/syntaxes/onion.tmLanguage.json` | VS Code, and any TextMate consumer |
-| Pygments lexer | `tools/pygments-onion/` | this documentation site |
+| This documentation site | `tools/site/src/Highlighter.on` | hard keywords and literals from the compiler's own lexer; soft keywords listed by hand |
+| TextMate grammar, for VS Code and other editors | `vscode-onion/syntaxes/onion.tmLanguage.json` | listed by hand |
 
-## Why there are two highlighters
+- A **hard keyword** is a word the scanner always reads as a keyword, such as `class`.
+- A **soft keyword** is a keyword in one position only, such as `tool` or `shape`.
+  Everywhere else it is an ordinary name.
 
-The docs site is built with MkDocs, which highlights through Pygments. Pygments cannot read
-a TextMate grammar, and Material for MkDocs has no supported path to a TextMate-based
-highlighter that keeps the pages statically generated. So the same lexical surface is
-described twice, in two languages, for two consumers.
+## Adding a Keyword
 
-That is a drift risk, and it had already happened: before the Pygments lexer existed the
-TextMate grammar had rotted to roughly 70% coverage. It was missing `trait`, `instance`, and
-every soft keyword — `tool`, `requires`, `shape`, `law`, `example`, `from`, `derive` — plus
-the scheme-prefixed raw literals (`re"…"`, `file"…"`, `http"…"`), the `|>` pipeline operator,
-and backtick-quoted identifiers. The most distinctive parts of the language were exactly the
-unhighlighted ones, and nothing failed.
+1. Add a hard keyword to `TokenKinds.on`, or a soft one to `OnionFastParser.on`.
+2. Add it to `vscode-onion/syntaxes/onion.tmLanguage.json`.
+3. Add a soft keyword to `isSoftKeyword` in `tools/site/src/Highlighter.on` too.
+4. Build, then [run](building.md#one-suite) `SyntaxHighlightingDrift_test.on`.
 
-## The drift guard
+Color a soft keyword only where the parser accepts it: `val shape = 1` must stay plain.
+In the TextMate grammar, use a lookahead such as `\btool\b(?=\s+[a-zA-Z_]\w*\s*\()`.
 
-`src/test/onion/tests/SyntaxHighlightingDrift_test.on` derives the keyword
-set mechanically from the parser and holds both highlighters to it:
+Keep the TextMate keyword rules before the rule for prefixed strings. The compiler reads
+`return"x"` as a keyword and a string, not as a call to `return`.
 
-- **hard keywords** are the token images in `TokenKinds.on` that are one word;
-- **soft keywords** are the names `OnionFastParser.on` compares an identifier's image with,
-  as in `image(1) == "conforms"`.
+The site uses the lexer in the seed. A new hard keyword is colored there after the next
+`./build.on update-seed`.
 
-It checks both directions. Forward catches a keyword added to the parser and forgotten in a
-highlighter; reverse catches a keyword removed from the parser and left behind as a stale
-entry. It also asserts the extraction itself still finds the language's differentiators, so
-the guard cannot pass vacuously after the parser is reorganised.
+## The Drift Test
 
-## Adding a keyword
+`src/test/onion/tests/SyntaxHighlightingDrift_test.on` reads the keywords from the parser and
+fails when:
 
-1. Add it to `TokenKinds.on` (hard) or to the parser (soft).
-2. Run `python build.py test-onion`. `SyntaxHighlightingDrift_test.on` will fail, naming the keyword.
-3. Add it to `vscode-onion/syntaxes/onion.tmLanguage.json` and to
-   `tools/pygments-onion/onion_pygments/lexer.py`.
+- the TextMate grammar lacks a keyword, or still has one the parser dropped;
+- the TextMate grammar lacks raw strings, `|>` or backtick-quoted names;
+- the site lacks a soft keyword.
 
-For a **soft** keyword, pin the rule to the one shape the parser's lookahead accepts. A soft
-keyword is a legal identifier everywhere else, so `val shape = 1` must stay uncoloured; the
-existing rules use lookaheads such as `\btool\b(?=\s+[a-zA-Z_]\w*\s*\()` for that.
-
-Keyword rules deliberately precede the scheme-literal rules in both highlighters. The compiler's
-scanner pushes a keyword prefix back out of a would-be scheme token, so
-`return"x"` is a keyword followed by a string rather than a call to `return`; matching
-keywords first reproduces that.
-
-## Building the docs locally
+## Building the Docs
 
 ```bash
-pip install mkdocs-material mkdocs-glightbox ./tools/pygments-onion
-mkdocs serve
+java -cp bootstrap/seed/onion-seed.jar onion.tools.CompilerFrontend -d target/site-tool tools/site/src/*.on
+java -cp bootstrap/seed/onion-seed.jar:target/site-tool onion.site.Main build
 ```
 
-Installing `./tools/pygments-onion` is not optional. Without it Pygments has no `onion`
-lexer, every ` ```onion ` fence renders as plain text, and **mkdocs does not warn** — the
-page just looks wrong.
-
-## Checking the fences
-
-A missing rule for a non-keyword form does not show up as a keyword gap. It shows up as a
-Pygments `Error` token, which renders as unstyled text with no build failure. So the fences
-are lexed directly:
+This writes the site to `site/`. To preview it, use the web server in JDK 18 or later:
 
 ```bash
-python tools/pygments-onion/check_docs.py docs README.md
+jwebserver -d "$PWD/site"
 ```
 
-This runs in `.github/workflows/docs.yml` before deploy, and on pull requests. It is how the
-shebang gap was found: seven blocks across five pages were quietly emitting an error token
-for the `#` of `#!/usr/bin/env onion`.
+The build fails, and names the file, when it finds:
+
+- a broken link;
+- a page missing from the navigation in `docs/site.json`;
+- an `onion` code block the compiler's lexer cannot read;
+- a code block with an unknown language name.
+
+`./build.on test-scripts` and `.github/workflows/docs.yml` run the same checks.
 
 ## GitHub
 
-Fenced ` ```onion ` blocks stay **unhighlighted on github.com**, and that cannot be fixed
-from this repository. GitHub resolves a fence's info string against
-[github-linguist](https://github.com/github-linguist/linguist)'s language list, and adding a
-language there requires the extension to have at least 2000 files indexed across a spread of
-repositories. Onion is nowhere near that. A `.gitattributes` `linguist-language` override
-does not help either: it changes how a *file* is classified, not how a fence inside a
-Markdown file is highlighted.
+`onion` code blocks have no color on github.com, and this repository cannot change that.
+GitHub only highlights languages in
+[github-linguist](https://github.com/github-linguist/linguist), which requires at least 2000
+files across many repositories.
 
-What `.gitattributes` does buy is colour for `.on` files themselves, which matters for the
-sample programs under `run/`. They are mapped to Scala for display and excluded from the
-repository language statistics:
+`.on` files do get color. `.gitattributes` tells GitHub to show them as Scala, whose syntax
+is close, and keeps them out of the language statistics:
 
 ```
 *.on linguist-language=Scala linguist-detectable=false
 ```
 
-Shared constructs — `def`, `val`, `var`, `class`, `extends`, `case`, `enum`, strings,
-comments, numbers, and even `re"…"` because Scala has interpolated strings — come out right.
-Onion-only keywords such as `conforms`, `foreach`, `select` and `tool` do not. That is the
-honest cost of borrowing another language's grammar, and it is why the fences are left
-tagged `onion` rather than relabelled: `DocExamplesCompileSpec` and the readiness extractor
-both find Onion code by that tag, and retagging would silently switch off their compile
-checking.
+Shared words such as `def`, `val` and `class` come out right. Onion-only words such as
+`conforms`, `foreach` and `select` stay plain.
+
+Keep code blocks tagged `onion`. The tests that compile the documentation's examples find
+them by that tag.

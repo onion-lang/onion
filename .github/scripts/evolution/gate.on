@@ -1,0 +1,681 @@
+#!/usr/bin/env -S java -jar bootstrap/seed/onion-seed.jar
+// The evolution gates (docs/evolution/GUARDRAILS.md): `evolution/risk-gate`,
+// `evolution/veto-window`, and the `diff=` fingerprint of a panel mark.
+//
+//   java -jar bootstrap/seed/onion-seed.jar .github/scripts/evolution/gate.on risk-gate
+//   java -jar bootstrap/seed/onion-seed.jar .github/scripts/evolution/gate.on veto-window
+//   gh api --paginate repos/<o>/<r>/pulls/<n>/files | java -jar ... gate.on fingerprint
+//
+// JDK and onion.jar only. Talks to the GitHub REST API with the token in GH_TOKEN.
+// With DRY_RUN=1, every write is printed instead of sent.
+//
+// Everything here fails safe: when in doubt, a PR gets the higher tier, an approval is not
+// counted, and a veto is. An answer of an unexpected shape is an error, never a default.
+module evolution
+
+import {
+  java.io.IOException
+  java.net.URI
+  java.net.http.HttpClient
+  java.net.http.HttpRequest
+  java.net.http.HttpResponse
+  java.nio.ByteBuffer
+  java.nio.CharBuffer
+  java.nio.charset.StandardCharsets
+  java.security.MessageDigest
+  java.time.Instant
+  java.time.OffsetDateTime
+  java.time.ZoneOffset
+  java.time.format.DateTimeFormatter
+  java.time.temporal.ChronoUnit
+  java.util.ArrayList
+  java.util.Arrays
+  java.util.HashSet
+  java.util.HexFormat
+  java.util.Map
+  java.util.regex.Pattern
+}
+
+final class EvolutionGate {
+public:
+  static def main(args: String[]): void {
+    val command = if args.length == 1 { args[0] } else { "" }
+    // Fixed here on purpose: no variable can point the gates at another server.
+    val api = "https://api.github.com"
+    select command {
+      case "risk-gate": System::exit(new RiskGate(GitHub::fromEnvironment(api)).run(prNumber()))
+      case "veto-window": System::exit(new VetoWindow(GitHub::fromEnvironment(api), window()).run(prNumber()))
+      case "fingerprint": printFingerprint()
+      else:
+        System::err.println("usage: gate.on risk-gate | veto-window | fingerprint")
+        System::exit(1)
+    }
+  }
+
+  static def prNumber(): String = (System::getenv("PR_NUMBER") ?: "").strip()
+
+  static def window(): Long = VetoWindow::microseconds(System::getenv("WINDOW_HOURS") ?: "")
+
+  /** Prints the value for the `diff=` part of a panel mark; nothing if it cannot be judged. */
+  static def printFingerprint(): void {
+    val fingerprint = Rules::diffFingerprint(Data::concatenated(Data::decode(System::in.readAllBytes())))
+    if fingerprint != null { System::out.println(fingerprint) }
+  }
+}
+
+// ---------------------------------------------------------------- JSON and text
+
+/** Strict access to parsed JSON: a missing or mistyped value throws. */
+final class Data {
+public:
+  /** The value of `key`, or null when it is absent or null. */
+  static def value(node: Object?, key: String): Object? {
+    if !(node is Map) { throw new IllegalArgumentException("Expected a JSON object with '" + key + "'") }
+    return (node as Map).get(key)
+  }
+
+  static def optionalText(node: Object?, key: String): String? {
+    val found = value(node, key)
+    if found != null && !(found is String) { throw new IllegalArgumentException("'" + key + "' is not a string") }
+    return found as String?
+  }
+
+  static def text(node: Object?, key: String): String {
+    val found = optionalText(node, key)
+    if found == null { throw new IllegalArgumentException("'" + key + "' is missing") }
+    return found!!
+  }
+
+  static def number(node: Object?, key: String): Long {
+    val found = value(node, key)
+    if !(found is JLong) { throw new IllegalArgumentException("'" + key + "' is not an integer") }
+    return (found as JLong).longValue()
+  }
+
+  static def list(node: Object?): List[Object] {
+    if !(node is List) { throw new IllegalArgumentException("Expected a JSON array") }
+    return node as List[Object]
+  }
+
+  static def labels(pr: Object): HashSet[String] {
+    val names = new HashSet[String]()
+    foreach label in list(value(pr, "labels")) { names.add(text(label, "name")) }
+    return names
+  }
+
+  static def headSha(pr: Object): String = text(value(pr, "head"), "sha")
+
+  // The JDK's shortcuts replace what they cannot convert with `?`, so two different patches
+  // could get one hash. These coders throw instead.
+  static def decode(bytes: Byte[]): String =
+    StandardCharsets::UTF_8.newDecoder().decode(ByteBuffer::wrap(bytes)).toString()
+
+  static def encode(text: String): Byte[] {
+    val buffer = StandardCharsets::UTF_8.newEncoder().encode(CharBuffer::wrap(text))
+    val bytes = new Byte[buffer.remaining()]
+    buffer.get(bytes)
+    return bytes
+  }
+
+  /** All JSON values in `text`, concatenated: `gh api --paginate` prints one array per page. */
+  static def concatenated(text: String): List[Object] {
+    val out = new ArrayList[Object]()
+    var start = 0
+    var depth = 0
+    var quoted = false
+    var i = 0
+    while i < text.length() {
+      val c = text.charAt(i)
+      if quoted {
+        if c == '\\' { i++ }
+        else if c == '"' { quoted = false }
+      } else if c == '"' {
+        quoted = true
+      } else if c == '[' || c == '{' {
+        depth++
+      } else if c == ']' || c == '}' {
+        depth--
+        if depth == 0 {
+          val page = Json::parse(text.substring(start, i + 1))
+          if page is List { out.addAll(list(page)) } else { out.add(page) }
+          start = i + 1
+        }
+      }
+      i++
+    }
+    if !text.substring(start).isBlank() { throw new IllegalArgumentException("The JSON input is cut off or malformed") }
+    return out
+  }
+}
+
+// ---------------------------------------------------------------- GitHub REST
+
+class HttpFailure(val status: Int, val request: String)
+  extends RuntimeException("HTTP Error " + status + " for " + request) {
+}
+
+final class GitHub(val api: String, val repo: String, val token: String, val dryRun: Boolean) {
+  static val NEXT_PAGE: Pattern = re"<([^>]+)>;\s*rel=\"next\""
+  static val ATTEMPTS: Int = 3
+  static val MAX_REDIRECTS: Int = 10
+
+  // Redirects are followed by hand: a write must never be replayed or turned into a read.
+  val client: HttpClient = HttpClient::newBuilder()
+    .version(HttpClient.Version::HTTP_1_1)
+    .followRedirects(HttpClient.Redirect::NEVER)
+    .build()
+
+  /** One REST call, retried on transient network errors (not on HTTP errors). */
+  def request(method: String, path: String, body: String?): HttpResponse[Byte[]] {
+    var attempt = 0
+    while true {
+      try { return requestOnce(method, path, body) }
+      catch e: IOException {
+        if attempt == ATTEMPTS - 1 { throw e }
+        Thread::sleep(1000L << attempt)
+      }
+      attempt++
+    }
+  }
+
+  def requestOnce(method: String, path: String, body: String?): HttpResponse[Byte[]] {
+    var url = if path.startsWith("http") { path } else { api + path }
+    var redirects = 0
+    while true {
+      // The token goes to the API and nowhere else.
+      if !url.startsWith(api + "/") { throw new IllegalStateException("Refusing to call a URL outside " + api) }
+      val content = if body == null { HttpRequest.BodyPublishers::noBody() }
+                    else { HttpRequest.BodyPublishers::ofString(body!!) }
+      val builder = HttpRequest::newBuilder(URI::create(url)).method(method, content)
+        .header("Authorization", "Bearer " + token)
+        .header("Accept", "application/vnd.github+json")
+        .header("X-GitHub-Api-Version", "2022-11-28")
+      if body != null { builder.header("Content-Type", "application/json") }
+      val response: HttpResponse[Byte[]] = client.send(builder.build(), HttpResponse.BodyHandlers::ofByteArray())
+      val status = response.statusCode()
+      if status >= 200 && status < 300 { return response }
+      val location = response.headers().firstValue("Location").orElse("")
+      val redirected = [301, 302, 303, 307, 308].contains(status) && !location.isEmpty()
+      if method != "GET" || !redirected || redirects == MAX_REDIRECTS {
+        throw new HttpFailure(status, method + " " + path)
+      }
+      url = URI::create(url).resolve(location).toString()
+      redirects++
+    }
+  }
+
+  static def parsed(response: HttpResponse[Byte[]]): Object? {
+    val raw: Byte[] = response.body()
+    return if raw.length == 0 { null } else { Json::parse(Data::decode(raw)) }
+  }
+
+  def write(method: String, path: String, body: Object?, accepted: Int): void {
+    val json: String? = if body == null { null } else { Json::stringify(body) }
+    if dryRun {
+      System::out.println("[dry-run] " + method + " " + path + " " + (json ?: ""))
+      return
+    }
+    try { parsed(request(method, path, json)) }
+    catch e: HttpFailure {
+      if e.status != accepted { throw e }
+    }
+  }
+
+public:
+  /** Reads REPO, GH_TOKEN and DRY_RUN. */
+  static def fromEnvironment(api: String): GitHub {
+    val token = System::getenv("GH_TOKEN") ?: ""
+    // Checked here because the JDK's own error for a bad header would quote the token.
+    if !token.matches("[!-~]+") { throw new IllegalStateException("GH_TOKEN is missing or malformed") }
+    val dryRun = !["", "0", "false"].contains(System::getenv("DRY_RUN") ?: "")
+    return new GitHub(api, System::getenv("REPO") ?: "onion-lang/onion", token, dryRun)
+  }
+
+  def isDryRun(): Boolean = dryRun
+
+  /** Every page of a list endpoint. */
+  def all(path: String): List[Object] {
+    val items = new ArrayList[Object]()
+    var url: String? = path + (if path.contains("?") { "&" } else { "?" }) + "per_page=100"
+    while url != null {
+      val response = request("GET", url!!, null)
+      items.addAll(Data::list(parsed(response)))
+      val next = NEXT_PAGE.matcher(response.headers().firstValue("Link").orElse(""))
+      url = if next.find() { next.group(1) } else { null }
+    }
+    return items
+  }
+
+  def pull(number: Object): Object {
+    val pr = parsed(request("GET", "/repos/" + repo + "/pulls/" + number, null))
+    if !(pr is Map) { throw new IllegalStateException("No pull request in the answer for #" + number) }
+    return pr!!
+  }
+
+  def openPulls(): List[Object] = all("/repos/" + repo + "/pulls?state=open")
+  def comments(number: Long): List[Object] = all("/repos/" + repo + "/issues/" + number + "/comments")
+  def timeline(number: Long): List[Object] = all("/repos/" + repo + "/issues/" + number + "/timeline")
+  def files(number: Long): List[Object] = all("/repos/" + repo + "/pulls/" + number + "/files")
+
+  def setStatus(sha: String, context: String, state: String, description: String): void {
+    // GitHub refuses a description over 140 characters.
+    val short = description.substring(0, Math::min(140, description.length()))
+    write("POST", "/repos/" + repo + "/statuses/" + sha,
+      ["state": state, "context": context, "description": short], 0)
+  }
+
+  def setLabels(pr: Object, add: List[String], remove: List[String]): void {
+    val current = Data::labels(pr)
+    val path = "/repos/" + repo + "/issues/" + Data::number(pr, "number") + "/labels"
+    foreach name in add {
+      if !current.contains(name) { write("POST", path, ["labels": [name]], 0) }
+    }
+    foreach name in remove {
+      // Another run may have removed it already: a 404 is the state we wanted.
+      if current.contains(name) { write("DELETE", path + "/" + Codec::urlEncode(name), null, 404) }
+    }
+  }
+
+  /** Re-read the PR right after writing success: a newer BLOCKED verdict or a new push wins. */
+  def stillApproved(number: Long): Boolean {
+    val pr = pull(number)
+    val prComments = comments(number)
+    return Rules::panelApproval(pr, prComments, Rules::diffFingerprint(files(number))) != null
+  }
+
+  /** Re-read the PR right after writing success: a veto that landed meanwhile wins. */
+  def stillUnvetoed(number: Long): Boolean {
+    val pr = pull(number)
+    val prComments = comments(number)
+    return !Rules::vetoed(pr, prComments, timeline(number))
+  }
+}
+
+// ---------------------------------------------------------------- the rules
+
+/** The minimum tier a diff requires, and why. */
+record Classification(tier: String, reasons: List[String])
+
+/** `tier` is the higher of `computed` (from the diff) and `label`. */
+record EffectiveTier(tier: String, computed: String, label: String?, reasons: List[String])
+
+/** Pure functions over the API's answers. In the patterns, `(?d)` makes `\n` the only line end. */
+final class Rules {
+  // Who may post a panel verdict or a /veto comment. Every actor uses this account today.
+  static val TRUSTED_AUTHORS: List[String] =
+    Arrays::asList((System::getenv("PANEL_AUTHORS") ?: "kmizu").split(",", -1))
+  static val TRUSTED_ASSOCIATIONS: List[String] = ["OWNER", "MEMBER", "COLLABORATOR"]
+
+  // `*` is the only wildcard, and it crosses `/`.
+  static val ULTRAHIGH_PATHS: List[Pattern] = globs([
+    "docs/evolution/GUARDRAILS.md",
+    "docs/evolution/PRINCIPLES.md",
+    // The compiler that runs this gate and signs a release: a jar shows no diff to review.
+    "bootstrap/*",
+    // Every workflow and action: permissions, triggers and gates all live there.
+    ".github/workflows/*",
+    ".github/actions/*",
+    ".github/scripts/*",
+    ".github/CODEOWNERS",
+    "CODEOWNERS",
+    "docs/CODEOWNERS",
+    "LICENSE*"
+  ])
+  static val HIGH_PATHS: List[Pattern] = globs([
+    "grammar/*",
+    "src/main/onion*/onion/compiler/parser/*",
+    "docs/evolution/*",
+    ".github/*",
+    "build.on",
+    "project/*"
+  ])
+  static val SPEC_FILE: Pattern = re"(?d)^(src|batteries/[^/]+/src)/test/onion/.*_test\.on$"
+  static val SECRETS: Pattern = re"secrets\."
+  // The files that say how a release is built, signed and published.
+  static val BUILD_FILES: List[String] = ["build.on", "project/release.on"]
+  static val BUILD_PUBLISHING: Pattern = re"(?diu)^[+-].*(publish|pgp|sonatype|central|credentials|signing)"
+  static val MAJOR_RELEASE_NOTE: Pattern = re"(?d)^docs/releases/([1-9][0-9]*)\.0\.0\.md$"
+  // Every line end a patch line may hide behind, not only `\n`.
+  static val LINE_END: Pattern = re"\r\n|[\n\r\x0B\f\x1C-\x1E\x85\u2028\u2029]"
+
+  static val PANEL_MARK: Pattern = re"^<!-- panel v1 sha=([0-9a-f]{40})(?: diff=([0-9a-f]{64}))? -->"
+  static val VERDICT: Pattern =
+    re"(?dm)^verdict:[\s\x1C-\x1F\x85\p{Z}]*(APPROVED|BLOCKED)[\s\x1C-\x1F\x85\p{Z}]*$"
+  // Not `\b`: what counts as a word differs between Java versions.
+  static val VETO_COMMENT: Pattern = re"(?dm)^/veto(?![\p{L}\p{N}_])"
+
+  static def globs(patterns: List[String]): List[Pattern] =
+    patterns.map { p -> Pattern::compile("\\Q" + p.replace("*", "\\E.*\\Q") + "\\E", Pattern::DOTALL) }
+
+  static def matchesAny(path: String, patterns: List[Pattern]): Boolean {
+    foreach pattern in patterns { if pattern.matcher(path).matches() { return true } }
+    return false
+  }
+
+  static def finds(pattern: Pattern, text: String): Boolean = pattern.matcher(text).find()
+
+  static def anyFinds(pattern: Pattern, lines: List[String]): Boolean {
+    foreach line in lines { if finds(pattern, line) { return true } }
+    return false
+  }
+
+  /** The added and removed lines of a patch, without its file headers. */
+  static def changedLines(patch: String?): List[String] {
+    val changed = new ArrayList[String]()
+    foreach line in LINE_END.split(patch ?: "").toList {
+      val marked = line.startsWith("+") || line.startsWith("-")
+      if marked && !line.startsWith("+++") && !line.startsWith("---") { changed.add(line) }
+    }
+    return changed
+  }
+
+  static def higher(a: String, b: String): String = if TIERS.indexOf(b) > TIERS.indexOf(a) { b } else { a }
+
+  static def labelledTier(pr: Object): String? {
+    val names = Data::labels(pr)
+    var found: String? = null
+    foreach tier in TIERS { if names.contains("risk:" + tier) { found = tier } }
+    return found
+  }
+
+  /** A field as the fingerprint writes it: absent is empty, an explicit null is `None`. */
+  static def hashed(file: Object, key: String): String {
+    val text = Data::optionalText(file, key)
+    return if text != null { text!! } else if (file as Map).containsKey(key) { "None" } else { "" }
+  }
+
+  static def trusted(comment: Object): Boolean {
+    val user = Data::value(comment, "user")
+    val login: String? = if user == null { null } else { Data::optionalText(user, "login") }
+    val association = Data::optionalText(comment, "author_association")
+    return login != null && association != null &&
+      TRUSTED_AUTHORS.contains(login) && TRUSTED_ASSOCIATIONS.contains(association)
+  }
+
+  static def unedited(comment: Object): Boolean {
+    val updated = Data::optionalText(comment, "updated_at")
+    return updated == null || updated == Data::optionalText(comment, "created_at")
+  }
+
+public:
+  static val TIERS: List[String] = ["low", "high", "ultrahigh"]
+
+  // The files API returns at most this many files; beyond it the diff cannot be judged.
+  static val FILES_API_LIMIT: Int = 3000
+
+  /** The minimum tier a PR's diff requires, and why. `files` is the pulls/<n>/files list. */
+  static def classify(files: List[Object]): Classification {
+    val reasons = new ArrayList[String]()
+    var tier = "low"
+    def raiseTo(level: String, why: String): void {
+      tier = higher(tier, level)
+      reasons.add(level + ": " + why)
+    }
+
+    if files.size >= FILES_API_LIMIT {
+      raiseTo("ultrahigh", files.size + " files: too many to judge from the API")
+    }
+    foreach file in files {
+      val status = Data::text(file, "status")
+      val name = Data::text(file, "filename")
+      val previous = Data::optionalText(file, "previous_filename") ?: ""
+      val patch = Data::optionalText(file, "patch")
+      val lines = changedLines(patch)
+      // A rename is judged by both names: moving a guarded file out is as risky as editing it.
+      foreach path in [name, previous] {
+        if path.isEmpty() { continue }
+        if matchesAny(path, ULTRAHIGH_PATHS) { raiseTo("ultrahigh", path) }
+        if finds(MAJOR_RELEASE_NOTE, path) { raiseTo("ultrahigh", "major release note " + path) }
+        if matchesAny(path, HIGH_PATHS) { raiseTo("high", path) }
+      }
+      if status == "removed" && finds(SPEC_FILE, name) { raiseTo("ultrahigh", "deletes spec " + name) }
+      if status == "renamed" && finds(SPEC_FILE, previous) && !finds(SPEC_FILE, name) {
+        raiseTo("ultrahigh", "moves spec " + previous + " out of the suite")
+      }
+      if status == "removed" && name.startsWith("src/") { raiseTo("high", "deletes " + name) }
+      if anyFinds(SECRETS, lines) { raiseTo("ultrahigh", "secrets in " + name) }
+      if BUILD_FILES.contains(name) {
+        if patch == null && status != "removed" {
+          raiseTo("ultrahigh", name + " diff not shown by the API")
+        } else if anyFinds(BUILD_PUBLISHING, lines) {
+          raiseTo("ultrahigh", "publishing or signing settings in " + name)
+        }
+      }
+      if name == "CLAUDE.md" && lines.exists { l -> l.toLowerCase(java.util.Locale::ROOT).contains("evolution") } {
+        raiseTo("high", "CLAUDE.md evolution section")
+      }
+    }
+    return new Classification(tier, reasons)
+  }
+
+  /** The higher of the label and the diff: removing a label never lowers the tier. */
+  static def effectiveTier(pr: Object, files: List[Object]): EffectiveTier {
+    val diff = classify(files)
+    val label = labelledTier(pr)
+    return new EffectiveTier(higher(diff.tier(), label ?: "low"), diff.tier(), label, diff.reasons())
+  }
+
+  /**
+   * A hash of the PR's own change: per file, its name, status and every line of its patch.
+   *
+   * Only each `@@` header is reduced to a hunk separator: its line numbers and heading move
+   * when `main` is merged in, so such a merge keeps the hash. The context lines stay in, so
+   * the same +/- lines next to other code are another change (#2578); a merge that edits a
+   * line next to a hunk changes the hash too, which only means a fresh review. A file with no
+   * patch (binary, or too large) is told apart by its blob sha. Null when the files API was
+   * cut off (`FILES_API_LIMIT`): then the diff cannot be judged and only an exact head matches.
+   */
+  static def diffFingerprint(files: List[Object]): String? {
+    if files.size >= FILES_API_LIMIT { return null }
+    val digest = MessageDigest::getInstance("SHA-256")
+    def add(text: String): void { digest.update(Data::encode(text)) }
+
+    val sorted = new ArrayList[Object](files)
+    // By UTF-8 bytes, which is code point order; String.compareTo orders by UTF-16 unit.
+    sorted.sort { a, b ->
+      val byName = Arrays::compareUnsigned(Data::encode(Data::text(a, "filename")), Data::encode(Data::text(b, "filename")))
+      if byName != 0 { byName }
+      else { Arrays::compareUnsigned(Data::encode(hashed(a, "status")), Data::encode(hashed(b, "status"))) }
+    }
+    foreach file in sorted {
+      add("F\u0000" + Data::text(file, "filename") + "\u0000" + hashed(file, "status") +
+        "\u0000" + hashed(file, "previous_filename") + "\n")
+      val patch = Data::optionalText(file, "patch")
+      if patch == null {
+        add("B\u0000" + hashed(file, "sha") + "\n")
+        continue
+      }
+      foreach line in patch!!.split("\n", -1).toList {
+        add((if line.startsWith("@@") { "@@" } else { line }) + "\n")
+      }
+    }
+    return HexFormat::of().formatHex(digest.digest())
+  }
+
+  /**
+   * The newest panel verdict for the PR's current change, if it approves; else null.
+   *
+   * It counts only if it starts with `<!-- panel v1 sha=<full 40-char sha> -->`, has a
+   * `verdict: APPROVED` line, was written by a trusted author, and was never edited (an edit
+   * would let an old comment's timestamp skip the veto window). Labels are ignored.
+   *
+   * The verdict is for the current change when its sha is the PR's head, or when it also
+   * carries `diff=<fingerprint>` equal to `fingerprint` (the PR's change now, see
+   * `diffFingerprint`): a push that only merges `main` keeps the verdict, any other change
+   * to the PR voids it. A BLOCKED verdict carries over the same way.
+   */
+  static def panelApproval(pr: Object, comments: List[Object], fingerprint: String?): Object? {
+    val head = Data::headSha(pr)
+    var newest: Object? = null
+    foreach comment in comments {
+      val mark = PANEL_MARK.matcher(Data::optionalText(comment, "body") ?: "")
+      if !mark.find() || !trusted(comment) { continue }
+      val carried: String? = mark.group(2)
+      if mark.group(1) == head || (fingerprint != null && carried == fingerprint) { newest = comment }
+    }
+    // Pick the newest verdict first, then judge it: an edited or blocking newest verdict
+    // means no approval, so editing a BLOCKED verdict cannot revive an older APPROVED one.
+    if newest == null || !unedited(newest!!) { return null }
+    val verdict = VERDICT.matcher(Data::text(newest, "body"))
+    return if verdict.find() && verdict.group(1) == "APPROVED" { newest } else { null }
+  }
+
+  /** Whether there is a trusted `/veto` comment. */
+  static def vetoComment(comments: List[Object]): Boolean {
+    foreach comment in comments {
+      if trusted(comment) && finds(VETO_COMMENT, Data::optionalText(comment, "body") ?: "") { return true }
+    }
+    return false
+  }
+
+  /** A veto is permanent: the label now, the label at any point in the timeline, or a
+   * trusted `/veto` comment. Removing the label or the comment does not undo it. */
+  static def vetoed(pr: Object, comments: List[Object], events: List[Object]): Boolean {
+    if Data::labels(pr).contains("veto") { return true }
+    foreach event in events {
+      if Data::value(event, "event") == "labeled" {
+        val label = Data::value(event, "label")
+        if label != null && Data::value(label, "name") == "veto" { return true }
+      }
+    }
+    return vetoComment(comments)
+  }
+}
+
+// ---------------------------------------------------------------- the two checks
+
+/** One check, run on a single PR or on every open one. */
+abstract class Gate(val github: GitHub) {
+public:
+  abstract def evaluate(pr: Object, number: Long, head: String): void
+
+  /** The process exit code: 1 when any PR could not be judged. */
+  def run(number: String): Int {
+    val pulls: List[Object] = if number.isEmpty() { github.openPulls() } else { [github.pull(number)] }
+    var failures = 0
+    foreach listed in pulls {
+      if Data::value(listed, "state") != "open" { continue }
+      val id = Data::number(listed, "number")
+      try {
+        // Fresh state for this PR: the sweep's list may be minutes old.
+        val pr = github.pull(id)
+        evaluate(pr, Data::number(pr, "number"), Data::headSha(pr))
+      } catch e: Exception { // one bad PR must not stop the sweep
+        failures++
+        System::err.println("#" + id + ": error " + e)
+      }
+    }
+    return if failures > 0 { 1 } else { 0 }
+  }
+}
+
+/**
+ * The `evolution/risk-gate` check (docs/evolution/GUARDRAILS.md, "Risk tiers").
+ * 1. Compute the minimum tier from the diff and raise the `risk:*` label to it (never lower).
+ * 2. Post the status: success for `risk:low`; for `risk:high`/`risk:ultrahigh`, success only
+ *    when a panel verdict comment for the current head approves.
+ */
+final class RiskGate(github: GitHub) extends Gate(github) {
+  static val CONTEXT: String = "evolution/risk-gate"
+
+public:
+  override def evaluate(pr: Object, number: Long, head: String): void {
+    val files = github.files(number)
+    val result = Rules::effectiveTier(pr, files)
+    val tier = result.tier()
+    val short = head.substring(0, Math::min(7, head.length()))
+    val others = Rules::TIERS.filter { t -> t != tier }.map { t -> "risk:" + t }
+
+    github.setLabels(pr, ["risk:" + tier], others)
+    System::out.println("#" + number + ": tier=" + tier + " (computed " + result.computed() +
+      ", labelled " + (result.label() ?: "None") + "); " + String::join("; ", result.reasons().take(5)))
+
+    if tier == "low" {
+      github.setStatus(head, CONTEXT, "success", "risk:low: green checks are enough")
+      return
+    }
+    val comments = github.comments(number)
+    if Rules::panelApproval(pr, comments, Rules::diffFingerprint(files)) != null {
+      github.setStatus(head, CONTEXT, "success", "risk:" + tier + ": panel approved " + short)
+      if !github.isDryRun() && !github.stillApproved(number) {
+        github.setStatus(head, CONTEXT, "pending",
+          "risk:" + tier + ": the panel verdict changed while approving " + short)
+        return
+      }
+      github.setLabels(pr, ["panel:approved"], ["panel:changes"])
+    } else {
+      github.setLabels(pr, [], ["panel:approved"])
+      github.setStatus(head, CONTEXT, "pending",
+        "risk:" + tier + ": waiting for a panel verdict on " + short + " (RUNBOOK §4)")
+    }
+  }
+}
+
+/**
+ * The `evolution/veto-window` check (docs/evolution/GUARDRAILS.md, "Veto").
+ * - Not `risk:ultrahigh`: success at once.
+ * - Vetoed (a `veto` label, or a trusted `/veto` comment): pending forever.
+ * - No approving panel verdict for the current head: pending.
+ * - Otherwise success once WINDOW_HOURS (default 48) have passed since that verdict.
+ */
+final class VetoWindow(github: GitHub, val window: Long) extends Gate(github) {
+  static val CONTEXT: String = "evolution/veto-window"
+  static val VETOED: String = "vetoed: only Kota clears a veto, by closing the PR"
+  static val HOURS: Pattern = re"[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?"
+  static val MINUTE: DateTimeFormatter = DateTimeFormatter::ofPattern("uuuu-MM-dd HH:mm")
+  // Far beyond any real window; keeps the date arithmetic from wrapping around.
+  static val MAX_HOURS: Double = 1.0e6
+
+public:
+  /** WINDOW_HOURS as microseconds. Anything but a plain number is an error, not a default. */
+  static def microseconds(hours: String): Long {
+    if hours.isEmpty() { return microseconds("48") }
+    if !HOURS.matcher(hours.strip()).matches() { throw new IllegalArgumentException("WINDOW_HOURS is not a number") }
+    val value = JDouble::parseDouble(hours.strip())
+    if Math::abs(value) > MAX_HOURS { throw new IllegalArgumentException("WINDOW_HOURS is out of range") }
+    return Math::rint(value * 3.6e9) as Long
+  }
+
+  override def evaluate(pr: Object, number: Long, head: String): void {
+    val short = head.substring(0, Math::min(7, head.length()))
+    // The diff, not just the label: removing `risk:ultrahigh` must not skip the window.
+    val files = github.files(number)
+    if Rules::effectiveTier(pr, files).tier() != "ultrahigh" {
+      github.setStatus(head, CONTEXT, "success", "not risk:ultrahigh: no veto window")
+      github.setLabels(pr, [], ["veto-window:open"])
+      System::out.println("#" + number + ": not ultrahigh")
+      return
+    }
+    val comments = github.comments(number)
+    if Rules::vetoed(pr, comments, github.timeline(number)) {
+      // Record a comment veto as a label too: the timeline keeps a `labeled` event even if
+      // the label or the comment is later removed, so the veto stays permanent.
+      if Rules::vetoComment(comments) { github.setLabels(pr, ["veto"], []) }
+      github.setStatus(head, CONTEXT, "pending", VETOED)
+      System::out.println("#" + number + ": vetoed")
+      return
+    }
+    val approval = Rules::panelApproval(pr, comments, Rules::diffFingerprint(files))
+    if approval == null {
+      github.setStatus(head, CONTEXT, "pending", "waiting for a panel approval of " + short)
+      System::out.println("#" + number + ": no panel approval yet")
+      return
+    }
+    val closes = OffsetDateTime::parse(Data::text(approval, "created_at")).plus(window, ChronoUnit::MICROS)
+    val until = MINUTE.format(closes)
+    if !Instant::now().isBefore(closes.toInstant()) {
+      github.setStatus(head, CONTEXT, "success", "veto window closed " + until + " UTC with no veto")
+      if !github.isDryRun() && !(github.stillUnvetoed(number) && github.stillApproved(number)) {
+        github.setStatus(head, CONTEXT, "pending", VETOED)
+        System::out.println("#" + number + ": vetoed while closing the window")
+        return
+      }
+      github.setLabels(pr, [], ["veto-window:open"])
+      System::out.println("#" + number + ": window closed, no veto")
+    } else {
+      github.setStatus(head, CONTEXT, "pending", "veto window open until " + until + " UTC")
+      github.setLabels(pr, ["veto-window:open"], [])
+      System::out.println("#" + number + ": window open until " + until + " UTC")
+    }
+  }
+}

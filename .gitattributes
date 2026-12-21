@@ -16,26 +16,16 @@
 #
 # This affects FILE views only. Fenced ```onion blocks in Markdown resolve through
 # Linguist's language list and cannot be overridden per repository, so they stay plain on
-# github.com. The documentation site highlights them properly via tools/pygments-onion.
+# github.com. The documentation site highlights them properly with the compiler's own lexer.
 *.on linguist-language=Scala linguist-detectable=false
 
-# Scala sources are always checked out with LF line endings.
-#
-# A Scala multi-line string literal takes its line breaks from the file it is written in
-# (unlike a Java text block, which normalizes them), so under `core.autocrlf=true` -- the
-# Git for Windows default -- every `"""...""".stripMargin` in a spec silently became a
-# CRLF string and compared unequal to output the code builds with "\n". The specs then
-# failed only on Windows checkouts. An existing checkout picks this up after
-# `git rm --cached -r -q . && git reset --hard` (or a fresh clone).
-*.scala text eol=lf
-
-# `.on` sources are always checked out with LF line endings too.
+# `.on` sources are always checked out with LF line endings.
 #
 # FreshCompileScenarioSpec compares freshly generated benchmark fixtures byte-for-byte
 # against the `.on` files committed under benchmarks/fixtures/, and OnionFormatterSpec reads
 # every sample under run/ to check the formatter's token/line-break preservation against the
 # file as checked out. Both comparisons silently failed on a Windows checkout with
-# `core.autocrlf=true`, since `.on` files were not covered by the rule above.
+# `core.autocrlf=true`, the Git for Windows default.
 *.on text eol=lf
 
 # Append-only lists that every PR adding a diagnostic extends in the same place, so two

@@ -1,0 +1,227 @@
+module onion.site
+
+import {
+  java.util.ArrayList
+  java.util.Arrays
+  java.util.HashSet
+  onion.compiler.parser.OnionLexer
+  onion.compiler.parser.Token
+  onion.compiler.parser.TokenKinds
+}
+
+/** A token of a code block: its place in the source, its kind and its spelling. */
+record Lexeme(start: Int, end: Int, kind: Int, image: String)
+
+/** The code cannot be read; `offset` is where. */
+class LexFailure(val offset: Int, message: String) extends RuntimeException(message)
+
+/**
+ * Highlights code blocks while the site is built.
+ *
+ * An `onion` block goes through the compiler's own scanner, so the keywords and the literal
+ * forms cannot fall behind the language. Other languages get comments, strings and numbers.
+ */
+final class Highlighter {
+  static val TYPES: HashSet[JInteger] = new HashSet[JInteger](Arrays::asList(
+    TokenKinds::K_BOOLEAN, TokenKinds::K_BYTE, TokenKinds::K_CHAR, TokenKinds::K_DOUBLE, TokenKinds::K_FLOAT,
+    TokenKinds::K_INT, TokenKinds::K_LONG, TokenKinds::K_SHORT, TokenKinds::K_VOID))
+
+  static def span(style: String, text: String): String =
+    "<span class=\"" + style + "\">" + Html::escape(text) + "</span>"
+
+  /**
+   * The tokens and comments of `code` in order. With `inside`, `code` starts inside `#{` and
+   * scanning stops at the `}` that closes it, which is the last lexeme.
+   */
+  static def scan(code: String, inside: Boolean): List[Lexeme] {
+    // The scanner decodes `\u3042` to one character; doubling the backslash in place keeps
+    // every image the length of its spelling, which is how a token's offset is found.
+    val source = code.replaceAll("(?<!\\\\)((?:\\\\\\\\)*)\\\\u", "$1\\\\n")
+    val lexer = new OnionLexer(source)
+    val found = new ArrayList[Lexeme]()
+    var at = 0
+    var depth = 0
+    while true {
+      val token = lexer.getNextToken()
+      val specials = new ArrayList[Token]()
+      var special: Token? = token.specialToken
+      while special != null {
+        specials.add(0, special!!)
+        special = special!!.specialToken
+      }
+      foreach comment in specials {
+        val start = source.indexOf(comment.image, at)
+        at = start + comment.image.length()
+        found.add(new Lexeme(start, at, comment.kind, code.substring(start, at)))
+      }
+      if token.kind == TokenKinds::EOF { return found }
+      while at < source.length() && Character::isWhitespace(source.charAt(at)) { at += 1 }
+      if token.kind == TokenKinds::ERROR || !source.startsWith(token.image, at) {
+        throw new LexFailure(at, "the compiler cannot read " + excerpt(code, at))
+      }
+      val end = at + token.image.length()
+      found.add(new Lexeme(at, end, token.kind, code.substring(at, end)))
+      at = end
+      if inside {
+        if token.kind == TokenKinds::LBRACE { depth += 1 }
+        if token.kind == TokenKinds::RBRACE {
+          if depth == 0 { return found }
+          depth -= 1
+        }
+      }
+    }
+    return found
+  }
+
+  static def excerpt(code: String, at: Int): String {
+    val end = code.indexOf("\n", at)
+    val rest = if end < 0 { code.substring(at) } else { code.substring(at, end) }
+    return "`" + Html::shorten(rest, 40) + "`"
+  }
+
+  static def isKeyword(kind: Int): Boolean = kind >= TokenKinds::K_ABSTRACT && kind <= TokenKinds::K_WHILE
+
+  static def imageAt(tokens: List[Lexeme], index: Int): String =
+    if index >= 0 && index < tokens.size() { tokens[index].image() } else { "" }
+
+  static def isWord(image: String): Boolean = image.matches("[A-Za-z_]\\w*")
+
+  /** Whether an identifier is one of the words that are keywords in one position only. */
+  static def isSoftKeyword(tokens: List[Lexeme], index: Int): Boolean {
+    val before = imageAt(tokens, index - 1)
+    if [".", "?.", "::", "def", "val", "var"].contains(before) { return false }
+    val next = imageAt(tokens, index + 1)
+    val after = imageAt(tokens, index + 2)
+    val startsExpression = !next.isEmpty() && !["=", ",", ";", ":", ".", ")", "]", "}", "::", "|>"].contains(next)
+    return select tokens[index].image() {
+      case "conforms", "in": isWord(next) || next == "[" || next == "(" || startsExpression
+      case "tool", "annotation": isWord(next) && after == "("
+      // `annotation Name(...) on Type, Method retention Runtime`
+      case "on", "retention": Character::isUpperCase((next + " ").charAt(0))
+      case "shape": isWord(next) && after == "="
+      case "law", "example": (isWord(next) && ["(", "{"].contains(after)) || next == "{"
+      case "from": next.startsWith("re\"")
+      case "derive": next == "!"
+      case "requires", "ensures": startsExpression && next != "("
+      case "invariant", "history": startsExpression && next != "("
+      else: false
+    }
+  }
+
+  static def style(tokens: List[Lexeme], index: Int): String {
+    val token = tokens[index]
+    val kind = token.kind()
+    if kind == TokenKinds::MULTI_LINE_COMMENT || kind == TokenKinds::LINE_COMMENT { return "c" }
+    if isKeyword(kind) { return if TYPES.contains(kind) { "t" } else { "k" } }
+    if kind == TokenKinds::ANNOTATION { return "a" }
+    if kind == TokenKinds::FQCN { return "t" }
+    if kind == TokenKinds::CHARACTER { return "s" }
+    val first = token.image().charAt(0)
+    if Character::isDigit(first) || (first == '.' && token.image().length() > 1 && Character::isDigit(token.image().charAt(1))) { return "n" }
+    if kind == TokenKinds::ID {
+      if isSoftKeyword(tokens, index) { return "k" }
+      if Character::isUpperCase(first) { return "t" }
+      if imageAt(tokens, index + 1) == "(" { return "f" }
+    }
+    return ""
+  }
+
+  /** A string with its escapes and `#{...}` parts marked. A raw string has neither escape. */
+  static def literal(image: String, at: Int): String {
+    val quote = image.indexOf("\"")
+    val html = new StringBuilder()
+    if quote > 0 { html.append(span("f", image.substring(0, quote))) }
+    if quote > 0 { return html.append(span("s", image.substring(quote))).toString() }
+    val escapes = !image.startsWith("\"\"\"")
+    var plain = 0
+    var i = 0
+    while i < image.length() {
+      if escapes && image.charAt(i) == '\\' && i + 1 < image.length() {
+        if i > plain { html.append(span("s", image.substring(plain, i))) }
+        html.append(span("e", image.substring(i, i + 2)))
+        i += 2
+        plain = i
+      } else if image.startsWith("#" + "{", i) {
+        if i > plain { html.append(span("s", image.substring(plain, i))) }
+        val rest = image.substring(i + 2)
+        val tokens = try { scan(rest, true) } catch e: LexFailure { throw new LexFailure(at + i + 2 + e.offset, e.getMessage()) }
+        val close = tokens[tokens.size() - 1]
+        html.append(span("i", "#" + "{"))
+        html.append(paint(rest.substring(0, close.start()), tokens.subList(0, tokens.size() - 1), at + i + 2))
+        html.append(span("i", "}"))
+        i += 2 + close.end()
+        plain = i
+      } else {
+        i += 1
+      }
+    }
+    if plain < image.length() { html.append(span("s", image.substring(plain))) }
+    return html.toString()
+  }
+
+  static def paint(code: String, tokens: List[Lexeme], at: Int): String {
+    val html = new StringBuilder()
+    val significant = tokens.filter { t -> t.kind() != TokenKinds::MULTI_LINE_COMMENT && t.kind() != TokenKinds::LINE_COMMENT }
+    var done = 0
+    var place = 0
+    foreach token in tokens {
+      html.append(Html::escape(code.substring(done, token.start())))
+      val comment = token.kind() == TokenKinds::MULTI_LINE_COMMENT || token.kind() == TokenKinds::LINE_COMMENT
+      val image = token.image()
+      if !comment && image.endsWith("\"") && image.length() > 1 {
+        html.append(literal(image, at + token.start()))
+      } else {
+        val name = if comment { "c" } else { style(significant, place) }
+        html.append(if name.isEmpty() { Html::escape(image) } else { span(name, image) })
+      }
+      if !comment { place += 1 }
+      done = token.end()
+    }
+    return html.append(Html::escape(code.substring(done))).toString()
+  }
+
+  static def generic(code: String, pattern: String): String {
+    val matcher = java.util.regex.Pattern::compile(pattern, 8).matcher(code)
+    val html = new StringBuilder()
+    var done = 0
+    while matcher.find() {
+      html.append(Html::escape(code.substring(done, matcher.start())))
+      val name = if matcher.group("c") != null { "c" } else if matcher.group("s") != null { "s" } else { "k" }
+      html.append(span(name, matcher.group()))
+      done = matcher.end()
+    }
+    return html.append(Html::escape(code.substring(done))).toString()
+  }
+
+  static val STRINGS: String = "(?<s>\"(?:\\\\.|[^\"\\\\\\n])*\"|'(?:\\\\.|[^'\\\\\\n])*')"
+  static val HASH: String = "(?<c>(?<=^|\\s)#[^\\n]*)|" + STRINGS + "|(?<k>^\\[[^\\]\\n]+\\]|\\b(?:true|false)\\b)"
+  static val SHELL: String = "(?<c>(?<=^|\\s)#[^\\n]*)|" + STRINGS + "|(?<k>\\b(?:if|then|else|fi|for|do|done|while|export|function)\\b(?!-))"
+  static val JVM: String = "(?<c>//[^\\n]*|/\\*(?s:.*?)\\*/)|" + STRINGS +
+    "|(?<k>\\b(?:abstract|case|catch|class|def|else|enum|extends|false|final|for|fun|if|implements|import|interface|match|new|null|object|override|package|private|protected|public|record|return|sealed|static|this|throw|trait|true|try|val|var|void|when|while|with|yield)\\b)"
+  static val DATA: String = "(?<c>(?!))|" + STRINGS + "|(?<k>\\b(?:true|false|null)\\b)"
+
+public:
+  /** The names a fence may carry. Any other name fails the build, which catches a typo. */
+  static val LANGUAGES: List[String] = ["onion", "bash", "sh", "console", "powershell", "toml", "yaml", "makefile",
+    "properties", "java", "scala", "kotlin", "json", "xml", "html", "css", "javascript", "markdown", "text", ""]
+
+  /** The compiler's reading of `code`, as HTML. Throws `LexFailure` where it cannot read it. */
+  static def onion(code: String): String {
+    // A shebang line is only allowed first, and the compiler drops it before scanning.
+    if code.startsWith("#!") {
+      val end = code.indexOf("\n")
+      val line = if end < 0 { code } else { code.substring(0, end) }
+      return span("c", line) + paint(code.substring(line.length()), scan(code.substring(line.length()), false), line.length())
+    }
+    return paint(code, scan(code, false), 0)
+  }
+
+  static def highlight(language: String, code: String): String = select language {
+    case "onion": onion(code)
+    case "bash", "sh", "console": generic(code, SHELL)
+    case "toml", "yaml", "makefile", "properties", "powershell": generic(code, HASH)
+    case "java", "scala", "kotlin", "javascript": generic(code, JVM)
+    case "json": generic(code, DATA)
+    else: Html::escape(code)
+  }
+}

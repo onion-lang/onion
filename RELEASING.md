@@ -6,8 +6,8 @@ The release version comes from the Git tag pointing at HEAD in a clean checkout.
 
 1. **Make sure `main` is green — in both locales.**
    ```bash
-   python3 build.py test --language en
-   python3 build.py test --language ja
+   ./build.on test --language en
+   ./build.on test --language ja
    ```
    Run the full suite in each locale to catch differences in diagnostic messages.
 
@@ -24,7 +24,7 @@ The release version comes from the Git tag pointing at HEAD in a clean checkout.
    exists (step 4), gather them under the new version and open that change as a PR:
 
    ```bash
-   python3 scripts/changelog/changelog.py cut 0.2.0
+   ./scripts/changelog/changelog.on cut 0.2.0
    ```
 
 4. **Start the release.**
@@ -65,7 +65,7 @@ The release version comes from the Git tag pointing at HEAD in a clean checkout.
 5. **Let CI do the rest.**
    The [release workflow](.github/workflows/release.yml) will:
    - run the test suite,
-   - build the fat jar (`python3 build.py assembly`) and the distribution zip (`python3 build.py dist`),
+   - build the fat jar (`./build.on assembly`) and the distribution zip (`./build.on dist`),
    - verify the release tag points at the checked-out commit,
    - smoke-test the fat jar,
    - generate SHA-256 checksums,
@@ -86,7 +86,7 @@ The release version comes from the Git tag pointing at HEAD in a clean checkout.
 To build the same artifacts locally without creating a release:
 
 ```bash
-python3 build.py release
+./build.on release
 ```
 
 - `target/standalone/onion-assembly.jar`
@@ -98,7 +98,7 @@ Every release also publishes two artifacts to Maven Central:
 
 | Artifact | What it is |
 |---|---|
-| `org.onion-lang:onion` | The compiler, runtime library and tools in a library jar. Its POM lists ASM, JLine, LSP4J, tomlj, coursier `interface` and other JVM dependencies. The compiler runs without Scala. |
+| `org.onion-lang:onion` | The compiler, runtime library and tools in a library jar. Its POM lists ASM, JLine, LSP4J, tomlj, Ivy and other JVM dependencies |
 | `org.onion-lang:onion-llm` | The [LLM battery](docs/batteries/llm.md). Depends on `com.anthropic:anthropic-java`, and on `org.onion-lang:onion` as `provided` |
 
 Each comes with a `-sources.jar`, a `-javadoc.jar`, `.asc` signatures and `.md5`/`.sha1`
@@ -107,7 +107,7 @@ checksums. Only the Maven groupId is `org.onion-lang`; the packages stay `onion.
 ### How it works
 
 The `publish-central` job rebuilds both modules from the tag.
-`python3 project/central.py upload vX.Y.Z` requires a clean checkout with HEAD
+`./project/release.on upload vX.Y.Z` requires a clean checkout with HEAD
 at the given release tag and rejects SNAPSHOT versions. It signs each file with
 GPG, verifies the signatures, packages `target/standalone/central-bundle.zip`
 with `onionjar` and sends it through the [Central Portal API](https://central.sonatype.org/publish/publish-portal-api/).
@@ -163,9 +163,9 @@ bundle as an artifact.
 
 ### Local dry run
 
-Run `python3 build.py maven` to check unsigned artifacts. To test signing,
+Run `./build.on maven` to check unsigned artifacts. To test signing,
 check out a release tag, configure GPG and `PGP_PASSPHRASE`, and run
-`python3 project/central.py bundle vX.Y.Z` with that tag. The command creates
+`./project/release.on bundle vX.Y.Z` with that tag. The command creates
 `target/standalone/central-bundle.zip` locally without uploading it.
 
 ### Depending on the artifacts

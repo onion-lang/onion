@@ -47,7 +47,9 @@ jobs:
       - name: Checkout the gate (base branch only)
         uses: actions/checkout@v4.4.0
         with:
-          sparse-checkout: .github/scripts
+          sparse-checkout: |
+            .github/scripts
+            bootstrap/seed
       - name: Evaluate
         env:
           GH_TOKEN: ${{ github.token }}
@@ -55,4 +57,4 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number || inputs.pr }}
           WINDOW_HOURS: ${{ inputs.window_hours || '48' }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
-        run: python3 .github/scripts/evolution_veto_window.py
+        run: ./.github/scripts/evolution/gate.on veto-window

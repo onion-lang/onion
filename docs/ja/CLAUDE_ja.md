@@ -4,31 +4,51 @@
 
 ## プロジェクト概要
 
-Onionは、JVMバイトコードにコンパイルされる静的型付けのオブジェクト指向プログラミング言語です。コンパイラと CLI は Onion 自身で実装しています。ランタイムの一部には Java を使います。コンパイラの実行に Scala は不要です。
+Onionは、JVMバイトコードにコンパイルされる静的型付けのオブジェクト指向プログラミング言語です。コンパイラ、CLI、ビルド、テストは Onion 自身で書いています。ランタイムライブラリの一部には Java を使います。
 
 **構成:**
-- テスト用の Scala バージョン: 3.3.7
-- Java バージョン: 17
-- SBT バージョン: 2.0.6 (`project/build.properties`)
-- 主要な依存関係: ASM 9.8 (バイトコード), ScalaTest 3.2.19 (テスト)
+- Java: JDK 17 以降。ほかに必要なものはありません。クラスファイルは 17 向けです
+- ビルド: `build.on`。リポジトリに含まれるシードコンパイラ（`bootstrap/seed/onion-seed.jar`）で動く Onion スクリプトです
+- 依存関係: `project/dependencies.lock` でチェックサムごと固定しています（バイトコード用の ASM 9.8、JLine、LSP4J、tomlj、Ivy）
 
 ## ビルドコマンド
 
-- **プロジェクトのコンパイル**: `sbt compile`
-- **テストの実行**: `sbt test`
-- **単一テストスイートの実行**: `sbt 'testOnly *HelloWorldSpec'`
-- **依存関係を含むJARのパッケージ化**: `sbt assembly` (`onion-<version>.jar`を作成)
-- **配布パッケージの作成**: `sbt dist` (target/にlib/, bin/, run/, onion.jarを含むZIPを作成)
-- **Onionスクリプトの実行**: `sbt 'runScript path/to/script.on [args]'`
-- **REPLの起動**: `sbt repl`
-- **クリーンビルド**: `sbt clean`
-- **battery のビルド/テスト**（`batteries/` 配下の任意ライブラリ。例: `onion-llm`）: `python build.py test-llm`、`sbt llm/publishM2` - ルートプロジェクトは battery を集約も依存もしないため、`sbt assembly`/`dist`/`test` や `onion.jar` のサイズには影響しない
-- **両方の Onion ソースをビルド**: `sbt package`
-- **再コンパイルの検証**: `python build.py test-bootstrap`
+チェックアウトのルートで実行します。Windows では
+`java -jar bootstrap/seed/onion-seed.jar build.on <task>` と書きます。
 
-シード（`bootstrap/seed/onion-seed.jar`）で `src/main/onion` をコンパイルし、その結果を使って Java をビルドします。
+| コマンド | 内容 |
+|---|---|
+| `./build.on build` | コンパイラとツールを `target/standalone/dist` に作ります（約 15 秒） |
+| `./build.on dist` | 上に加えて ZIP `target/standalone/onion-dist.zip` を作ります |
+| `./build.on assembly` | 依存関係を含む実行可能 jar `target/standalone/onion-assembly.jar` を作ります |
+| `./build.on test` | すべてのテスト: スクリプト、コアスイート、LLM battery（4 コアで約 8 分） |
+| `./build.on test-onion` | コアスイートだけ。ブートストラップの検査を含みます |
+| `./build.on test-bootstrap` | 両方の Onion ソースを再コンパイルし、クラスファイルをバイト単位で比べます |
+| `./build.on test-llm` | battery `onion-llm` をビルドしてテストします。`onion.jar` に battery は入りません |
+| `./build.on test-scripts` | 進化ゲート、changelog、audit、ドキュメントサイトのスクリプト |
+| `./build.on maven` | 署名前の Maven Central 用成果物を `target/standalone/maven` に作ります |
+| `./build.on release` | 全テストを実行し、実行可能 jar と ZIP を作ります |
+| `./build.on update-seed` | ブートストラップの検査後、シードをこのチェックアウトのコンパイラに置き換えます |
+
+- `--language en|ja` はテストを実行するロケールを指定します。`--offline` はダウンロードを禁止します。
+  `test --with-maven` は Maven 用の成果物も作ります。
+- 差分ビルドはありません。どのタスクも全体をコンパイルするので、古い結果は残りません。
+- 1 つのチェックアウトで 2 つのタスクを同時に実行しないでください。どちらも `target/standalone/dist` を置き換えます。
+
+**ビルドした Onion の実行:** `target/standalone/dist/bin` を PATH に加えます。
+
+- スクリプトの実行: `onion path/to/script.on [args]`
+- REPL の起動: `onion repl`
+- クラスファイルへのコンパイル: `onionc -d out path/to/file.on`
+
+**シードはステージ 0（最初に使うコンパイラ）です。** まず `src/main/onion` をコンパイルし、その結果を使って Java をビルドします。
 次にシードがこれらのクラスを参照して `src/main/onion-late` をコンパイルします。
 新しいコンパイラは `src/main/onion` を再コンパイルします。両方のソースはシードで扱える構文で記述してください。
+[ビルドの順序](https://github.com/onion-lang/onion/blob/main/src/main/onion/README.md)も参照してください。
+
+シードは `build.on`、`project/release.on`、`.github/scripts/evolution/`、
+`scripts/changelog/`、`scripts/maintainability/`、`tools/site/` も実行します。これらにも同じ制限があります。
+新しい機能が必要になったら、先にシードを更新します（[手順](https://github.com/onion-lang/onion/blob/main/bootstrap/seed/README.md)）。
 
 ### コンパイラオプション (onionc/onion用)
 
@@ -201,45 +221,55 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 **Batteries** (`batteries/<name>/`、例: `batteries/llm/`): `onion.jar` の中ではなく隣に、
 独立した Maven アーティファクトとして公開されるオプションライブラリ。スクリプトからは
 `//> using dep "org.onion-lang:onion-<name>:<version>"`、プロジェクトからは
-`[dependencies]` で取り込む。単独ビルドでテストする (`python build.py test-llm`)。
+`[dependencies]` で取り込む。`./build.on test-llm` でテストする。
 `docs/batteries/`（英語）・`docs/ja/batteries/`（日本語）に個別にドキュメントがある。
 最初の battery である `onion-llm`（`batteries/llm/src/main/java/onion/llm/Llm.java`）は、
 Anthropic Messages API 経由で Claude を呼び出し、応答を `Shape` 型付きのレコードとして返す。
 
 ## テスト
 
-**フレームワーク:** ScalaTest 3.2.19
+**フレームワーク:** `onion.test.FunSuite`（`onion.jar` に含まれます）
 
-**テストの場所:** `src/test/scala/onion/compiler/tools/`
+**テストの場所:** スイートは `src/test/onion/tests/*_test.on`、共通のヘルパーは `src/test/onion/src/` です
 
-**基底クラス:** テストは統合テスト用に `AbstractShellSpec` を継承
+**基底クラス:**
+- `ShellSuite` はプログラムを実行します: `assertSuccess(expected, runScript(source, "None"))`
+- `CompilerSuite` はソースをコンパイルして診断を調べます: `errorCodes(source, "Test.on", 10)`
 
-**ロケール非依存性（重要）:** エラーメッセージは日英バイリンガル（`errorMessage.properties` / `errorMessage_ja.properties`）で、JVM のデフォルトロケールから解決されます。リリース CI は**英語**ロケールで実行されますが、ローカル開発環境はしばしば `ja_JP` です。エラー**コード**（`E0002`、`E0069` など）、`Shell.Failure(-1)`、またはロケールに依存しない部分文字列でアサートしてください — `"重複"` のようなローカライズされたメッセージ本文だけでアサートしないこと。さもないとローカルでは通ってもCIでのみ失敗します。
+**JVM は 1 つ（重要）:** すべてのスイートが同じ JVM で動きます。システムプロパティ、
+`System.err`、`System.out`、既定の `Locale` を変えるテストは、`finally` で元に戻してください。
 
-**スイートの実行方法（sbt 2.0.6 — 罠が2つ）:**
+**ロケール非依存性（重要）:** エラーメッセージは日英バイリンガル（`errorMessage.properties` / `errorMessage_ja.properties`）で、JVM のデフォルトロケールから解決されます。CI は両方で実行します。ジョブ `test` が英語、`test-ja` が日本語です。ローカル開発環境はしばしば `ja_JP` です。エラー**コード**（`E0002`、`E0069` など）、`assertFailure(-1, result)`、またはロケールに依存しない部分文字列でアサートしてください — `"重複"` のようなローカライズされたメッセージ本文だけでアサートしないこと。さもないと片方のロケールでは通り、もう片方で失敗します。
+
+**スイートの実行方法:**
 
 ```bash
-sbt shutdown && sbt -Duser.language=en testFull    # 続けて =ja でも実行する
+./build.on test --language en    # 続けて ja でも実行する
 ```
 
-1. **`test` は差分実行です。** sbt 2 では `testQuick` に委譲されるため、ソース無変更での
-   2 回目は `No tests to run` と表示して終了コード 0 を返します。全件実行には `testFull` を使います。
-2. **`-D` は新規サーバにしか届きません。** sbt サーバは実行間で常駐するため、`en` で起動済みの
-   サーバに `-Duser.language=ja` を渡しても何も起きません（`java.util.Locale.getDefault()` は
-   古い方を返し続けます）。先に `sbt shutdown` してください。
+**1 つのスイートだけの実行**は、ビルド済みのコンパイラを使えば 2 秒ほどで終わります:
 
-CI はどちらの影響も受けません。差分実行の状態は `target/` にあり、`setup-java` の
-`cache: 'sbt'` はそこをキャッシュしないため、CI は毎回コールドスタートで全件実行します。
+```bash
+./build.on build                                      # コンパイラを変更するたびに実行
+export PATH="$PWD/target/standalone/dist/bin:$PATH"
+cd src/test/onion                                     # スイートはここからリポジトリを探す
+onionc --warn off -d /tmp/suites src/*.on             # ヘルパー。ビルドごとに 1 回
+CLASSPATH=/tmp/suites onion tests/HelloWorld_test.on  # 失敗したテストがあれば終了コード 1
+```
 
-**テストスイート:**
-- `HelloWorldSpec.scala` - 基本出力
-- `FactorialSpec.scala` - 再帰
-- `StringInterpolationSpec.scala` - 文字列機能
-- `BreakContinueSpec.scala` - 制御フロー
-- `ImportSpec.scala` - モジュールシステム
-- `BeanSpec.scala` - OOP機能
-- `ForeachSpec.scala` - イテレーション
-- `CompilationFailureSpec.scala` - エラー処理
+- 日本語ロケールで実行するには `ONION_JAVA_OPTS="-Xss16m -Duser.language=ja"` を設定します。
+- `Db_test.on` には `CLASSPATH` に `target/standalone/dependencies/h2-2.3.232.jar` も必要です。
+- `MutationFuzz_test.on` は失敗した入力を `target/onion-fuzz/` に残します。
+
+**最初に見るとよいスイート**（`src/test/onion/tests/`）:
+- `HelloWorld_test.on` - 基本出力
+- `Factorial_test.on` - 再帰
+- `StringInterpolation_test.on` - 文字列機能
+- `BreakContinue_test.on` - 制御フロー
+- `Import_test.on` - モジュールシステム
+- `Bean_test.on` - OOP機能
+- `Foreach_test.on` - イテレーション
+- `CompilationFailure_test.on` - エラー処理
 
 **テストリソース:** `src/test/run/` にはテストで使用されるOnionプログラムの例が含まれています
 
@@ -317,9 +347,9 @@ Co-Authored-By: ...
 - **ランタイムライブラリ**: `src/main/java/onion/` (Java)、`src/main/onion/onion/` (Onion)
 - **Batteries（オプションライブラリ）**: `batteries/` (例: `batteries/llm/`)
 - **ツール (CLI)**: `src/main/onion/onion/tools/`, `src/main/onion-late/onion/tools/`
-- **テスト**: `src/test/scala/onion/compiler/tools/`
+- **テスト**: `src/test/onion/tests/`、ヘルパーは `src/test/onion/src/`
 - **テストプログラム**: `src/test/run/` (Onionプログラムの例)
-- **ビルド設定**: `build.sbt`
+- **ビルド**: `build.on`、`project/`（リリーススクリプト、固定した依存関係）、`bootstrap/seed/`
 
 ## 言語構文
 
@@ -668,7 +698,7 @@ try {
 
 ## 実行のエントリーポイント
 
-`onion` コマンド（または `sbt runScript`）を使用する場合、エントリーポイントは以下の順で決定されます：
+`onion` コマンドを使用する場合、エントリーポイントは以下の順で決定されます：
 1. 明示的なクラス定義があり、そのクラスがmainメソッドを持つ場合はそのmainメソッド
 2. 最上位のクラスのmainメソッド
 3. それ以外の場合、最上位の最初の文

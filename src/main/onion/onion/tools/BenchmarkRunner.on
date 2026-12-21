@@ -11,7 +11,7 @@ import {
 }
 
 /**
- * `sbt benchmark`: runs every readiness scenario, writes the JSON report and prints a summary
+ * `java -cp onion.jar onion.tools.BenchmarkRunner`: runs every readiness scenario, writes the JSON report and prints a summary
  * (text or JSON). Exits 2 for a bad command line and 1 when the report did not succeed.
  */
 final class BenchmarkRunner {

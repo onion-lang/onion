@@ -1,4 +1,4 @@
-name: Deploy MkDocs to GitHub Pages
+name: Deploy the docs to GitHub Pages
 
 on:
   # The site documents the latest release, so it deploys from a release tag only:
@@ -11,10 +11,11 @@ on:
   pull_request:
     paths:
       - 'docs/**'
-      - 'mkdocs.yml'
+      - 'README.md'
       - '.github/workflows/docs.yml'
-      # The Pygments lexer decides how every ```onion fence renders.
-      - 'tools/pygments-onion/**'
+      - 'tools/site/**'
+      # The compiler's own lexer decides how every ```onion fence renders.
+      - 'bootstrap/seed/**'
   workflow_dispatch:
 
 permissions:
@@ -29,29 +30,19 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set up Python
-        uses: actions/setup-python@v5.6.0
+      - name: Setup JDK
+        uses: actions/setup-java@v4.9.1
         with:
-          python-version: '3.x'
+          distribution: 'temurin'
+          java-version: '21'
 
-      - name: Install dependencies
-        run: |
-          pip install mkdocs-material
-          pip install mkdocs-glightbox
-          # Registers the `onion` Pygments lexer through an entry point, which is what
-          # makes the ~1200 ```onion fences highlight. Without it they render as plain
-          # text and mkdocs does not complain, so verify the alias resolved.
-          pip install ./tools/pygments-onion
-          python -c "from pygments.lexers import get_lexer_by_name; get_lexer_by_name('onion')"
-
-      - name: Check every ```onion fence lexes
-        # mkdocs does not complain about an unhighlightable fence -- it just renders it as
-        # plain text -- so this has to be an explicit gate.
-        run: python tools/pygments-onion/check_docs.py docs README.md
-
+      # Fails on a broken link, a page missing from the navigation, or an ```onion fence the
+      # compiler's lexer cannot read.
       - name: Build documentation
-        run: mkdocs build --strict
+        run: |
+          java -cp bootstrap/seed/onion-seed.jar onion.tools.CompilerFrontend -d target/site-tool tools/site/src/*.on
+          java -cp bootstrap/seed/onion-seed.jar:target/site-tool onion.site.Main build
 
       - name: Deploy to GitHub Pages
         if: github.event_name != 'pull_request'
-        run: mkdocs gh-deploy --force
+        run: java -cp bootstrap/seed/onion-seed.jar:target/site-tool onion.site.Main deploy

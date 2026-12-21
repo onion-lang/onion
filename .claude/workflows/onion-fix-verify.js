@@ -1,7 +1,7 @@
 export const meta = {
   name: 'onion-fix-verify',
   description: '修正後のOnionコンパイラを多角的に検証する（再現ケース＋周辺リグレッション＋エッジケース）',
-  whenToUse: 'バグ修正やgrammar変更の後、sbt testに加えて挙動レベルの検証をしたいとき。args: { jar: string, fixDescription: string, repros: string[] }',
+  whenToUse: 'バグ修正や構文変更の後、./build.on testに加えて挙動レベルの検証をしたいとき。args: { jar: string, fixDescription: string, repros: string[] }',
   phases: [{ title: 'Verify', detail: '3視点の並列検証' }],
 }
 
@@ -22,7 +22,7 @@ const VERDICT = {
 const COMMON = `Onionコンパイラ（${JAR}）の修正を検証します。
 修正内容: ${FIX}
 プローブ方法: /tmp/verify-<視点番号>-N.on にコードをWrite（3視点が並列で走るので視点ごとにファイル名を分ける） → java -cp ${JAR} onion.tools.ScriptRunner <ファイル>
-sbtは使わない。日本語で簡潔に。`
+build.onは使わない（ビルド済みjarを置き換えるため）。日本語で簡潔に。`
 
 phase('Verify')
 const lenses = [

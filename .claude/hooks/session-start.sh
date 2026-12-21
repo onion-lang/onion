@@ -18,4 +18,4 @@ elif locale -a 2>/dev/null | grep -qi '^C\.UTF-8$'; then
 fi
 
 cd "$CLAUDE_PROJECT_DIR"
-LC_ALL=C.utf8 LANG=C.utf8 python3 build.py build
+LC_ALL=C.utf8 LANG=C.utf8 ./build.on build

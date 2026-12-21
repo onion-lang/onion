@@ -1,0 +1,287 @@
+// Unit tests for the gate logic. Run from the repository root:
+//
+//   java -cp bootstrap/seed/onion-seed.jar onion.tools.CompilerFrontend -d /tmp/gate .github/scripts/evolution/*.on
+//   java -cp /tmp/gate:bootstrap/seed/onion-seed.jar evolution.GateTest
+module evolution
+
+import {
+  java.util.ArrayList
+  java.util.LinkedHashMap
+  onion.test.FunSuite
+}
+
+final class GateTest extends FunSuite {
+  static val HEAD: String = "abcdef1234567890abcdef1234567890abcdef12"
+  static val OLD: String = "1".repeat(40)
+  static val OK_BODY: String = "<!-- panel v1 sha=" + HEAD + " -->\n| lens | verdict |\nverdict: APPROVED"
+  static val BLOCK_BODY: String = "<!-- panel v1 sha=" + HEAD + " -->\nverdict: BLOCKED"
+  static val OCT_1: String = "2026-10-01T00:00:00Z"
+  static val OCT_20: String = "2026-10-20T00:00:00Z"
+  static val OCT_21: String = "2026-10-21T00:00:00Z"
+  static val PARSER: String = "src/main/onion-late/onion/compiler/parser/OnionFastParser.on"
+
+  static def file(name: String, status: String = "modified", patch: String? = "", previous: String? = null): Object {
+    val out = new LinkedHashMap[String, Object?]()
+    out["filename"] = name
+    out["status"] = status
+    out["patch"] = patch
+    if previous != null { out["previous_filename"] = previous }
+    return out
+  }
+
+  static def binary(name: String, sha: String): Object = ["filename": name, "status": "added", "sha": sha]
+
+  static def many(count: Int): List[Object] {
+    val files = new ArrayList[Object]()
+    foreach i in 0..<count { files.add(file("src/a" + i + ".txt", patch = "+x")) }
+    return files
+  }
+
+  static def pr(labels: List[String]): Object {
+    val named: List[Object] = labels.map { l -> ["name": l] }
+    return ["head": ["sha": HEAD], "labels": named]
+  }
+
+  static def comment(body: String, login: String = "kmizu", assoc: String = "OWNER",
+      created: String = OCT_21, updated: String? = null): Object =
+    ["body": body, "user": ["login": login], "author_association": assoc,
+      "created_at": created, "updated_at": updated ?: created]
+
+  static def mark(sha: String, diff: String?, verdict: String): Object {
+    val carried = if diff == null { "" } else { " diff=" + diff }
+    return comment("<!-- panel v1 sha=" + sha + carried + " -->\nverdict: " + verdict)
+  }
+
+  static def tier(files: List[Object]): String = Rules::classify(files).tier()
+  static def tierWith(labels: List[String], files: List[Object]): String =
+    Rules::effectiveTier(pr(labels), files).tier()
+  static def hash(files: List[Object]): String? = Rules::diffFingerprint(files)
+  static def approval(comments: List[Object], diff: String? = null): Object? =
+    Rules::panelApproval(pr([]), comments, diff)
+
+  def same(actual: Object?, expected: Object): void = assert(actual === expected)
+
+  def classifyTests(): void {
+    test("an ordinary source change is low") {
+      assertEquals(tier([file("src/main/java/onion/Colls.java"), file("CHANGELOG.md")]), "low")
+    }
+    test("grammar and meta are high") {
+      assertEquals(tier([file(PARSER)]), "high")
+      assertEquals(tier([file("docs/evolution/RUNBOOK.md")]), "high")
+    }
+    test("guarded files are ultrahigh") {
+      foreach path in ["docs/evolution/GUARDRAILS.md", "docs/evolution/PRINCIPLES.md",
+          ".github/scripts/evolution/gate.on", ".github/workflows/evolution-risk-gate.yml",
+          ".github/workflows/release.yml", ".github/workflows/docs.yml",
+          ".github/workflows/new.yaml", ".github/actions/setup/action.yml",
+          ".github/CODEOWNERS", "LICENSE"] {
+        assert(tier([file(path)]) == "ultrahigh", path)
+      }
+    }
+    test("renaming a guarded file away is ultrahigh") {
+      assertEquals(tier([file("tools/x.on", "renamed", previous = ".github/scripts/evolution/gate.on")]), "ultrahigh")
+    }
+    test("a major release note is ultrahigh but a minor one is not") {
+      assertEquals(tier([file("docs/releases/1.0.0.md", "added")]), "ultrahigh")
+      assertEquals(tier([file("docs/releases/0.9.0.md", "added")]), "low")
+    }
+    test("secrets anywhere are ultrahigh") {
+      assertEquals(tier([file("scripts/deploy.sh", patch = "+TOKEN=${{ secrets.X }}")]), "ultrahigh")
+    }
+    test("build publishing lines are ultrahigh") {
+      assertEquals(tier([file("project/release.on", patch = "+publish(x)")]), "ultrahigh")
+      assertEquals(tier([file("build.on", patch = "+val windows = false")]), "high")
+      assertEquals(tier([file("build.on", patch = null)]), "ultrahigh")
+    }
+    test("deleting or moving a spec is ultrahigh but a resource is high") {
+      val spec = "src/test/onion/tests/Foo_test.on"
+      assertEquals(tier([file(spec, "removed")]), "ultrahigh")
+      assertEquals(tier([file("attic/Foo.txt", "renamed", previous = spec)]), "ultrahigh")
+      assertEquals(tier([file("src/test/run/old.on", "removed")]), "high")
+    }
+    test("too many files is ultrahigh") {
+      assertEquals(tier(many(Rules::FILES_API_LIMIT)), "ultrahigh")
+    }
+  }
+
+  def tierTests(): void {
+    test("removing the label never lowers the tier") {
+      assertEquals(tierWith([], [file("docs/evolution/GUARDRAILS.md")]), "ultrahigh")
+    }
+    test("a higher label is kept") {
+      assertEquals(tierWith(["risk:high"], [file("CHANGELOG.md")]), "high")
+    }
+    test("a lower label loses to the diff") {
+      assertEquals(tierWith(["risk:low"], [file(".github/workflows/build.yml")]), "ultrahigh")
+      assertEquals(tierWith(["risk:low"], [file(PARSER)]), "high")
+      assertEquals(tierWith(["risk:high"], [file("docs/evolution/GUARDRAILS.md")]), "ultrahigh")
+    }
+  }
+
+  /** A verdict follows the PR's own change, not the head SHA: merging main must not void it. */
+  def fingerprintTests(): void {
+    val change = "\n ctx\n-old\n+new\n ctx2"
+    val base: List[Object] = [file("src/A.scala", patch = "@@ -1,3 +1,3 @@" + change)]
+
+    test("hunk positions do not matter") {
+      // Merging main shifts the hunk and can change the heading git puts after `@@`.
+      val shifted: List[Object] = [file("src/A.scala", patch = "@@ -40,3 +52,3 @@ class Other" + change)]
+      assertEquals(hash(base), hash(shifted))
+    }
+    test("context lines matter") {
+      // The same +/- lines next to different code are a different change (#2578).
+      val moved: List[Object] =
+        [file("src/A.scala", patch = "@@ -40,3 +52,3 @@\n different ctx\n-old\n+new\n more ctx")]
+      assertNotEquals(hash(base), hash(moved))
+    }
+    test("a guard removed from another function changes it") {
+      // #2578's repro: the same guard removed from read_report, then from delete_all.
+      val first: List[Object] = [file("app.py", patch = "@@ -1,6 +1,4 @@\n def read_report(user):\n-    if not user.ok:\n" +
+        "-        raise Denied()\n     return report()\n def delete_all(user):\n     if not user.ok:")]
+      val second: List[Object] = [file("app.py", patch = "@@ -4,6 +4,4 @@\n def delete_all(user):\n-    if not user.ok:\n" +
+        "-        raise Denied()\n     wipe()\n")]
+      assertNotEquals(hash(first), hash(second))
+    }
+    test("a line moved to another hunk changes it") {
+      val one: List[Object] = [file("a.py", patch = "@@ -1,2 +1,3 @@\n x\n+guard()\n y\n@@ -9,2 +10,2 @@\n z\n w")]
+      val two: List[Object] = [file("a.py", patch = "@@ -1,2 +1,2 @@\n x\n y\n@@ -9,2 +9,3 @@\n z\n+guard()\n w")]
+      assertNotEquals(hash(one), hash(two))
+    }
+    test("a changed line changes it") {
+      val other: List[Object] = [file("src/A.scala", patch = "@@ -1,3 +1,3 @@\n ctx\n-old\n+newer\n ctx2")]
+      assertNotEquals(hash(base), hash(other))
+    }
+    test("an extra file or a rename changes it") {
+      assertNotEquals(hash(base), hash([base[0], file("B.md", patch = "+x")]))
+      val renamed: List[Object] =
+        [file("src/C.scala", "renamed", "@@ -1,3 +1,3 @@" + change, "src/A.scala")]
+      assertNotEquals(hash(base), hash(renamed))
+    }
+    test("file order does not matter") {
+      val a = file("a.md", patch = "+1")
+      val b = file("b.md", patch = "+2")
+      assertEquals(hash([a, b]), hash([b, a]))
+    }
+    test("a file without a patch is told apart by its blob") {
+      assertNotEquals(hash([binary("img.png", "1".repeat(40))]), hash([binary("img.png", "2".repeat(40))]))
+    }
+    test("too many files cannot be judged") {
+      assertEquals(hash(many(Rules::FILES_API_LIMIT)), null)
+    }
+  }
+
+  def panelDiffTests(): void {
+    val diff = hash([file("a.md", patch = "+1")])
+    val otherDiff = hash([file("a.md", patch = "+2")])
+
+    test("an older head with the same diff still approves") {
+      val c = mark(OLD, diff, "APPROVED")
+      same(approval([c], diff), c)
+    }
+    test("a different diff does not approve") {
+      assertEquals(approval([mark(OLD, diff, "APPROVED")], otherDiff), null)
+    }
+    test("a mark without a diff still needs the exact head") {
+      assertEquals(approval([mark(OLD, null, "APPROVED")], diff), null)
+    }
+    test("no current fingerprint means the head must match") {
+      assertEquals(approval([mark(OLD, diff, "APPROVED")], null), null)
+    }
+    test("a block on the same diff carries over") {
+      assertEquals(approval([mark(HEAD, diff, "APPROVED"), mark(OLD, diff, "BLOCKED")], diff), null)
+    }
+  }
+
+  def panelTests(): void {
+    test("a trusted unedited full-sha approval counts") {
+      val c = comment(OK_BODY)
+      same(approval([c]), c)
+    }
+    test("a short or stale sha does not count") {
+      assertEquals(approval([comment("<!-- panel v1 sha=abcdef1 -->\nverdict: APPROVED")]), null)
+      assertEquals(approval([mark("0".repeat(40), null, "APPROVED")]), null)
+    }
+    test("an outsider cannot approve") {
+      assertEquals(approval([comment(OK_BODY, login = "stranger", assoc = "NONE")]), null)
+      assertEquals(approval([comment(OK_BODY, assoc = "CONTRIBUTOR")]), null)
+    }
+    test("an edited comment does not count") {
+      assertEquals(approval([comment(OK_BODY, created = OCT_1, updated = OCT_21)]), null)
+    }
+    test("the newest verdict wins") {
+      val approve = comment(OK_BODY)
+      val block = comment(BLOCK_BODY)
+      assertEquals(approval([approve, block]), null)
+      same(approval([block, approve]), approve)
+    }
+    test("editing a newer block does not revive an older approval") {
+      val approve = comment(OK_BODY, created = OCT_20)
+      val block = comment(BLOCK_BODY, created = OCT_21, updated = "2026-10-21T01:00:00Z")
+      assertEquals(approval([approve, block]), null)
+    }
+    test("the label alone is ignored") {
+      assertEquals(Rules::panelApproval(pr(["panel:approved"]), [], null), null)
+    }
+  }
+
+  def vetoTests(): void {
+    test("a veto by label or by trusted comment") {
+      assert(Rules::vetoed(pr(["veto"]), [], []))
+      assert(Rules::vetoed(pr([]), [comment("I object.\n/veto")], []))
+      assert(!Rules::vetoed(pr([]), [comment("no veto here, see /vetoes")], []))
+    }
+    test("an outsider cannot veto by comment") {
+      assert(!Rules::vetoed(pr([]), [comment("/veto", login = "stranger", assoc = "NONE")], []))
+    }
+    test("a removed veto label still counts") {
+      val events: List[Object] = [
+        ["event": "labeled", "label": ["name": "veto"]],
+        ["event": "unlabeled", "label": ["name": "veto"]]
+      ]
+      assert(Rules::vetoed(pr([]), [], events))
+    }
+  }
+
+  // What Python did by itself and the JDK does not.
+  def portabilityTests(): void {
+    test("text that is not valid Unicode is an error, not a shared hash") {
+      intercept(java.nio.charset.CharacterCodingException::class) {
+        hash([file("a.md", patch = "+\uD800")])
+      }
+    }
+    test("files are hashed in code point order") {
+      // U+FF5E sorts before U+1F600, but its UTF-16 unit is the larger one.
+      assertEquals(hash([file("\uFF5E"), file("\uD83D\uDE00")]),
+        "f2cf2d146c90be3e45d7c13f67b98c339cbdc497a308f88fd190158b52c113f9")
+    }
+    test("a secret after any line end is seen") {
+      foreach end in ["\n", "\r", "\r\n", "\u000B", "\u000C", "\u001C", "\u0085", "\u2028"] {
+        assertEquals(tier([file("a.sh", patch = "+++ x" + end + "+secrets.X")]), "ultrahigh")
+      }
+    }
+    test("concatenated pages are read as one list") {
+      assertEquals(Data::concatenated("[{\"a\": \"]\\\"[\"}]\n[][{}]").size, 2)
+      intercept(IllegalArgumentException::class) { Data::concatenated("[{}]\n[{}") }
+    }
+    test("the window is hours, 48 by default, and nothing but a number") {
+      assertEquals(VetoWindow::microseconds(""), 48L * 3600000000L)
+      assertEquals(VetoWindow::microseconds("0.5"), 1800000000L)
+      foreach bad in ["x", "1d", "NaN", "Infinity", " ", "1e99"] {
+        intercept(IllegalArgumentException::class) { VetoWindow::microseconds(bad) }
+      }
+    }
+  }
+
+public:
+  def this {
+    classifyTests()
+    tierTests()
+    fingerprintTests()
+    panelDiffTests()
+    panelTests()
+    vetoTests()
+    portabilityTests()
+  }
+
+  static def main(_args: String[]): void { new GateTest().run() }
+}

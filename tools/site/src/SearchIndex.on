@@ -1,0 +1,42 @@
+module onion.site
+
+import {
+  java.util.ArrayList
+  java.util.LinkedHashMap
+}
+
+/**
+ * The search index of one language: one record per heading, as JSON for `site.js`.
+ * `u` is the address, `p` the page's title, `h` the heading below it, `t` the text.
+ */
+final class SearchIndex {
+public:
+  static def records(pages: List[Page]): List[Map[String, Object]] {
+    val found = new ArrayList[Map[String, Object]]()
+    foreach page in pages {
+      val headings = page.content.headings
+      val title = if headings.isEmpty() { page.entry.title } else { headings[0].text() }
+      foreach section in page.content.sections {
+        val heading = section.heading()
+        val text = SearchIndex::words(section.html().toString())
+        // Text above the first heading belongs to the page.
+        if heading != null || !text.isEmpty() {
+          val item = new LinkedHashMap[String, Object]()
+          val top = heading == null || heading!!.level() == 1
+          item.put("u", if top { page.address } else { page.address + "#" + heading!!.id() })
+          item.put("p", title)
+          item.put("h", if top { "" } else { heading!!.text() })
+          item.put("t", text)
+          found.add(item)
+        }
+      }
+    }
+    return found
+  }
+
+  /** Text of blocks kept apart, so a table's cells do not run together. */
+  static def words(html: String): String =
+    Html::plain(html.replaceAll("</(?:td|th|li|p|pre|summary)>|<br>", " "))
+
+  static def json(pages: List[Page]): String = Json::stringify(records(pages))
+}

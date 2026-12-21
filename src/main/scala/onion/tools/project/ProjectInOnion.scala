@@ -240,8 +240,8 @@ object ProjectGlue:
     result.copy(location = Some(location), sourceLine = Option(lineText).map(line -> _))
   def sourceLineText(result: TestCaseResult): String = result.sourceLine.map(_._2).orNull
   def sourceLineNumber(result: TestCaseResult): Int = result.sourceLine.map(_._1).getOrElse(0)
-  def firstUserFrame(error: Throwable): StackTraceElement = onion.tools.RuntimeErrorReporter.firstUserFrame(error).orNull
-  def sourceLine(path: Path, line: Int): String = onion.tools.RuntimeErrorReporter.sourceLine(path, line).orNull
+  def firstUserFrame(error: Throwable): StackTraceElement = onion.tools.RuntimeErrorReporter.firstUserFrame(error)
+  def sourceLine(path: Path, line: Int): String = onion.tools.RuntimeErrorReporter.sourceLine(path, line)
   def excerpt(line: Int, text: String): String = onion.tools.RuntimeErrorReporter.excerpt(line, text)
   def leftOrNull[A, B](result: Either[A, B]): A = result.left.toOption.getOrElse(null.asInstanceOf[A])
   def rightOf[A, B](result: Either[A, B]): B = result.toOption.get

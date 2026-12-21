@@ -7,12 +7,56 @@ import onion.compiler.typing.session.TypingBodyContext
 import onion.compiler.toolbox.Boxing
 import onion.compiler.typing.AssignmentTyping.isReadOnly
 
+/** Assignments: the class written in Onion (`OnionAssignments.on`) implements this. A null
+  * answer is "no term" (the error, if any, is already reported). */
+trait Assignments {
+  def processLocalAssign(node: AST.Assignment, context: LocalContext): Term
+  def processArrayAssign(node: AST.Assignment, context: LocalContext): Term
+  def processMemberAssign(node: AST.Assignment, context: LocalContext): Term
+  def typeAssignment(node: AST.Assignment, context: LocalContext): Term
+  def processStaticFieldAssign(node: AST.Assignment, context: LocalContext): Term
+}
+
+object Assignments {
+  private val chosen: Class[?] =
+    if (System.getProperty("onion.assignments", "onion") == "scala") null
+    else
+      try Class.forName("onion.compiler.typing.OnionAssignments")
+      catch { case _: ClassNotFoundException => null }
+  def create(host: BodyHost): Assignments =
+    if (chosen == null) null
+    else chosen.getConstructor(classOf[BodyHost]).newInstance(host).asInstanceOf[Assignments]
+}
+
 object AssignmentTyping {
   /** A `val` field, including a top-level one whose field is not JVM-final. */
   private[typing] def isReadOnly(field: FieldRef): Boolean = Modifier.isFinal(field.modifier) || (field match {
     case d: FieldDefinition => d.readOnly
     case _ => false
   })
+
+  /** `Iterable[E]` when `target` is `List[E]` and `actual` is an `Iterable[E]` that is not a
+   *  `List`, so it can never be assigned to `target`; otherwise None. */
+  private[typing] def iterableWideningOf(table: ClassTable, target: Type, actual: Type): Option[Type] = {
+    def rawOf(t: Type): Option[ClassType] = t match {
+      case _: TypeVariableType => None
+      case a: AppliedClassType => Some(a.raw)
+      case c: ClassType => Some(c)
+      case _ => None
+    }
+    for {
+      list <- table.load("java.util.List")
+      iterable <- table.load("java.lang.Iterable")
+      targetRaw <- rawOf(target) if targetRaw.name == list.name
+      actualRaw <- rawOf(actual)
+      if !TypeRules.isSuperType(list, actualRaw) && TypeRules.isSuperType(iterable, actualRaw)
+      wider = target match {
+        case a: AppliedClassType if a.typeArguments.length == 1 => AppliedClassType(iterable, scala.collection.immutable.List(a.typeArguments.head))
+        case _ => iterable
+      }
+      if TypeRelations.isAssignableWithBoxing(wider, actual, table)
+    } yield wider
+  }
 }
 
 final class AssignmentTyping(
@@ -21,7 +65,25 @@ final class AssignmentTyping(
   private val body: TypingBodyPass
 ) {
 
-  def processLocalAssign(node: AST.Assignment, context: LocalContext): Term = {
+  private val assignments: Assignments = Assignments.create(new BodyHost(bodyContext, body))
+  private def inOnion: Assignments = if (assignments == null || StandIns.forced) null else assignments
+
+  def processLocalAssign(node: AST.Assignment, context: LocalContext): Term =
+    if (inOnion != null) inOnion.processLocalAssign(node, context) else standInProcessLocalAssign(node, context)
+
+  def processArrayAssign(node: AST.Assignment, context: LocalContext): Term =
+    if (inOnion != null) inOnion.processArrayAssign(node, context) else standInProcessArrayAssign(node, context)
+
+  def processMemberAssign(node: AST.Assignment, context: LocalContext): Term =
+    if (inOnion != null) inOnion.processMemberAssign(node, context) else standInProcessMemberAssign(node, context)
+
+  def typeAssignment(node: AST.Assignment, context: LocalContext): Option[Term] =
+    if (inOnion != null) Option(inOnion.typeAssignment(node, context)) else standInTypeAssignment(node, context)
+
+  def processStaticFieldAssign(node: AST.Assignment, context: LocalContext): Term =
+    if (inOnion != null) inOnion.processStaticFieldAssign(node, context) else standInProcessStaticFieldAssign(node, context)
+
+  private def standInProcessLocalAssign(node: AST.Assignment, context: LocalContext): Term = {
     val id = node.lhs.asInstanceOf[AST.Id]
     val bind = context.lookup(id.name)
     // Target-type the RHS with the variable's declared type so empty
@@ -61,7 +123,7 @@ final class AssignmentTyping(
     if (value != null) new SetLocal(frame, index, leftType, value) else null
   }
 
-  def processArrayAssign(node: AST.Assignment, context: LocalContext): Term = {
+  private def standInProcessArrayAssign(node: AST.Assignment, context: LocalContext): Term = {
     var value = typed(node.rhs, context).getOrElse(null)
     val indexing = node.lhs.asInstanceOf[AST.Indexing]
     val target = typed(indexing.lhs, context).getOrElse(null)
@@ -163,7 +225,7 @@ final class AssignmentTyping(
       }
     }
 
-  def processMemberAssign(node: AST.Assignment, context: LocalContext): Term = {
+  private def standInProcessMemberAssign(node: AST.Assignment, context: LocalContext): Term = {
     node match {
       case AST.Assignment(_, selection@AST.MemberSelection(_, _, _), expression) =>
         val contextClass = bodyContext.definition
@@ -269,7 +331,7 @@ final class AssignmentTyping(
     }
   }
 
-  def typeAssignment(node: AST.Assignment, context: LocalContext): Option[Term] =
+  private def standInTypeAssignment(node: AST.Assignment, context: LocalContext): Option[Term] =
     node.lhs match {
       case id: AST.Id =>
         // A bare name that is an instance field assigns through `this`
@@ -277,24 +339,24 @@ final class AssignmentTyping(
         if (context.lookup(id.name) == null && isImplicitInstanceField(id.name, context)) {
           val rewritten = AST.Assignment(node.location,
             AST.MemberSelection(node.location, AST.CurrentInstance(node.location), id.name), node.rhs)
-          Option(processMemberAssign(rewritten, context))
+          Option(standInProcessMemberAssign(rewritten, context))
         } else if (context.lookup(id.name) == null) {
           // A static field of this class or a top-level var: once the name is found there, a
           // failed assignment is that field's error alone, never a fallback to the local
           // path, which would add a bogus "local variable is not found" (#2319).
           implicitStaticField(id.name) match {
             case Some((owner, field)) => Option(processImplicitStaticFieldAssign(owner, field, node, context))
-            case None => Option(processLocalAssign(node, context))
+            case None => Option(standInProcessLocalAssign(node, context))
           }
         } else {
-          Option(processLocalAssign(node, context))
+          Option(standInProcessLocalAssign(node, context))
         }
       case _: AST.Indexing =>
-        Option(processArrayAssign(node, context))
+        Option(standInProcessArrayAssign(node, context))
       case _: AST.MemberSelection =>
-        Option(processMemberAssign(node, context))
+        Option(standInProcessMemberAssign(node, context))
       case _: AST.StaticMemberSelection =>
-        Option(processStaticFieldAssign(node, context))
+        Option(standInProcessStaticFieldAssign(node, context))
       case _: AST.SafeMemberSelection =>
         // `obj?.field = value`: safe navigation short-circuits to null at
         // runtime, which has no sensible meaning as an assignment target, so
@@ -369,7 +431,7 @@ final class AssignmentTyping(
     }
   }
 
-  def processStaticFieldAssign(node: AST.Assignment, context: LocalContext): Term = {
+  private def standInProcessStaticFieldAssign(node: AST.Assignment, context: LocalContext): Term = {
     node.lhs match {
       case selection: AST.StaticMemberSelection =>
         typing.mapFrom(selection.typeRef) match {
@@ -430,26 +492,8 @@ final class AssignmentTyping(
 
   /** `Iterable[E]` when `target` is `List[E]` and `actual` is an `Iterable[E]` that is not a
    *  `List`, so it can never be assigned to `target`; otherwise None. */
-  private def iterableWideningOf(target: Type, actual: Type): Option[Type] = {
-    def rawOf(t: Type): Option[ClassType] = t match {
-      case _: TypeVariableType => None
-      case a: AppliedClassType => Some(a.raw)
-      case c: ClassType => Some(c)
-      case _ => None
-    }
-    for {
-      list <- bodyContext.table.load("java.util.List")
-      iterable <- bodyContext.table.load("java.lang.Iterable")
-      targetRaw <- rawOf(target) if targetRaw.name == list.name
-      actualRaw <- rawOf(actual)
-      if !TypeRules.isSuperType(list, actualRaw) && TypeRules.isSuperType(iterable, actualRaw)
-      wider = target match {
-        case a: AppliedClassType if a.typeArguments.length == 1 => AppliedClassType(iterable, scala.collection.immutable.List(a.typeArguments.head))
-        case _ => iterable
-      }
-      if TypeRelations.isAssignableWithBoxing(wider, actual, bodyContext.table)
-    } yield wider
-  }
+  private def iterableWideningOf(target: Type, actual: Type): Option[Type] =
+    AssignmentTyping.iterableWideningOf(bodyContext.table, target, actual)
 
   private def tryFindMethod(node: AST.Node, target: ObjectType, name: String, params: Array[Term], receiver: Type = null): Either[Boolean, Method] =
     body.tryFindMethod(node, target, name, params, receiver)

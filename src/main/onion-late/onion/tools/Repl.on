@@ -1,0 +1,944 @@
+module onion.tools
+/* ************************************************************** *
+ *                                                                *
+ * Copyright (c) 2016-, Kota Mizushima, All rights reserved.      *
+ *                                                                *
+ *                                                                *
+ * This software is distributed under the modified BSD License.   *
+ * ************************************************************** */
+
+import {
+  onion.compiler.AST
+  onion.compiler.CompileError
+  onion.compiler.CompiledClass
+  onion.compiler.CompilerConfig
+  onion.compiler.TypedAST
+  onion.compiler.toolbox.Message
+  onion.compiler.toolbox.TypeFormatting
+  org.jline.reader.Candidate
+  org.jline.reader.Completer
+  org.jline.reader.EndOfFileException
+  org.jline.reader.Highlighter
+  org.jline.reader.LineReader
+  org.jline.reader.LineReaderBuilder
+  org.jline.reader.ParsedLine
+  org.jline.reader.UserInterruptException
+  org.jline.reader.impl.DefaultParser
+  org.jline.terminal.Terminal
+  org.jline.terminal.TerminalBuilder
+  org.jline.utils.AttributedString
+  org.jline.utils.AttributedStringBuilder
+  org.jline.utils.AttributedStyle
+  org.objectweb.asm.ClassReader
+  org.objectweb.asm.util.TraceClassVisitor
+  java.io.BufferedReader
+  java.io.ByteArrayOutputStream
+  java.io.File
+  java.io.FileInputStream
+  java.io.FileOutputStream
+  java.io.InputStreamReader
+  java.io.PrintStream
+  java.io.PrintWriter
+  java.io.StringWriter
+  java.nio.charset.Charset
+  java.nio.file.Files
+  java.nio.file.Paths
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.HashSet
+  java.util.List
+  java.util.Map
+  java.util.Set
+  java.util.regex.Pattern
+}
+
+/** One input kept in the session: a declaration or statement (`name` null), or an expression bound to `name`. */
+record ReplSnippet(code: String, name: String?)
+
+/** One `import { ... }` entry of the session. */
+record ReplImport(alias: String, path: String)
+
+/** The REPL's ANSI colors, keywords and commands. */
+final class ReplText {
+public:
+  static val RESET: String = "\u001b[0m"
+  static val BOLD: String = "\u001b[1m"
+  static val RED: String = "\u001b[31m"
+  static val GREEN: String = "\u001b[32m"
+  static val YELLOW: String = "\u001b[33m"
+  static val BLUE: String = "\u001b[34m"
+  static val MAGENTA: String = "\u001b[35m"
+  static val CYAN: String = "\u001b[36m"
+
+  // Onion language keywords for completion
+  static val KEYWORDS: List[String] = [
+    "class", "interface", "abstract", "final", "static", "public", "private", "protected",
+    "def", "var", "val", "if", "else", "while", "for", "return", "break", "continue",
+    "new", "this", "super", "null", "true", "false", "import", "package",
+    "try", "catch", "finally", "throw", "throws", "enum", "record", "sealed",
+    "select", "case", "otherwise", "extends", "implements"
+  ]
+
+  // Built-in types
+  static val TYPES: List[String] = [
+    "Int", "Long", "Short", "Byte", "Float", "Double", "Boolean", "Char", "String", "Unit", "Void",
+    "Object", "Array", "List", "Map", "Set", "Option", "Result"
+  ]
+
+  // REPL commands
+  static val COMMANDS: List[String] = [
+    ":help", ":quit", ":exit", ":clear", ":history", ":imports", ":type", ":ast", ":typed",
+    ":bytecode", ":reset", ":paste", ":load", ":time", ":classpath"
+  ]
+
+private:
+  def this { }
+}
+
+/** Tab completion: commands, keywords, types and the common `IO::` methods. */
+class ReplCompleter conforms Completer {
+public:
+  def this { }
+
+  def complete(reader: LineReader, line: ParsedLine, candidates: List[Candidate]): void {
+    val word = line.word()
+    val wordLower = word.toLowerCase()
+    if word.startsWith(":") {
+      foreach cmd: String in ReplText::COMMANDS {
+        if cmd.startsWith(word) { candidates.add(new Candidate(cmd, cmd, null, null, null, null, true)) }
+      }
+      return
+    }
+    foreach kw: String in ReplText::KEYWORDS {
+      if kw.toLowerCase().startsWith(wordLower) { candidates.add(new Candidate(kw, kw, "keyword", null, null, null, true)) }
+    }
+    foreach t: String in ReplText::TYPES {
+      if t.toLowerCase().startsWith(wordLower) { candidates.add(new Candidate(t, t, "type", null, null, null, true)) }
+    }
+    if word.startsWith("IO::") || wordLower.startsWith("io::") {
+      foreach m: String in ["println", "print", "readLine"] {
+        candidates.add(new Candidate("IO::" + m, "IO::" + m, "IO method", null, null, null, true))
+      }
+    }
+  }
+}
+
+/** Syntax highlighting: keywords, types, strings, numbers and line comments. */
+class ReplHighlighter conforms Highlighter {
+  val keywordSet: Set[String]
+  val typeSet: Set[String]
+  val keywordStyle: AttributedStyle
+  val typeStyle: AttributedStyle
+  val stringStyle: AttributedStyle
+  val numberStyle: AttributedStyle
+  val commentStyle: AttributedStyle
+  var end: Int
+public:
+  def this {
+    this.keywordSet = new HashSet[String](ReplText::KEYWORDS)
+    this.typeSet = new HashSet[String](ReplText::TYPES)
+    this.keywordStyle = AttributedStyle::BOLD.foreground(AttributedStyle::BLUE)
+    this.typeStyle = AttributedStyle::DEFAULT.foreground(AttributedStyle::CYAN)
+    this.stringStyle = AttributedStyle::DEFAULT.foreground(AttributedStyle::GREEN)
+    this.numberStyle = AttributedStyle::DEFAULT.foreground(AttributedStyle::MAGENTA)
+    this.commentStyle = AttributedStyle::DEFAULT.foreground(AttributedStyle::BRIGHT)
+    this.end = 0
+  }
+
+  def highlight(reader: LineReader, buffer: String): AttributedString {
+    val builder = new AttributedStringBuilder()
+    var i = 0
+    while i < buffer.length() {
+      val ch = buffer.charAt(i)
+      if ch == '/' && i + 1 < buffer.length() && buffer.charAt(i + 1) == '/' {
+        builder.styled(commentStyle, buffer.substring(i))
+        i = buffer.length()
+      } else if ch == '"' {
+        val text = readStringLiteral(buffer, i)
+        builder.styled(stringStyle, text)
+        i = end
+      } else if Character::isDigit(ch) {
+        val text = readNumber(buffer, i)
+        builder.styled(numberStyle, text)
+        i = end
+      } else if Character::isLetter(ch) || ch == '_' {
+        val text = readWord(buffer, i)
+        if keywordSet.contains(text) {
+          builder.styled(keywordStyle, text)
+        } else if typeSet.contains(text) {
+          builder.styled(typeStyle, text)
+        } else {
+          builder.append(text)
+        }
+        i = end
+      } else {
+        builder.append(String::valueOf(ch))
+        i += 1
+      }
+    }
+    return builder.toAttributedString()
+  }
+
+  def setErrorPattern(errorPattern: Pattern): void { }
+
+  def setErrorIndex(errorIndex: Int): void { }
+
+private:
+  // Each reader returns the text read and leaves the index after it in `end`.
+  def readWord(buffer: String, start: Int): String {
+    var i = start
+    while i < buffer.length() && (Character::isLetterOrDigit(buffer.charAt(i)) || buffer.charAt(i) == '_') { i += 1 }
+    end = i
+    return buffer.substring(start, i)
+  }
+
+  def readNumber(buffer: String, start: Int): String {
+    var i = start
+    while i < buffer.length() && Character::isDigit(buffer.charAt(i)) { i += 1 }
+    end = i
+    return buffer.substring(start, i)
+  }
+
+  def readStringLiteral(buffer: String, start: Int): String {
+    val sb = new StringBuilder()
+    var i = start
+    var escaped = false
+    while i < buffer.length() {
+      val c = buffer.charAt(i)
+      sb.append(c)
+      if c == '"' && !escaped && i != start {
+        end = i + 1
+        return sb.toString()
+      }
+      escaped = c == '\\' && !escaped
+      i += 1
+    }
+    end = i
+    return sb.toString()
+  }
+}
+
+/**
+ * Interactive REPL for the Onion language, with JLine3 support: tab completion, history,
+ * syntax highlighting and REPL commands.
+ *
+ * Every input is compiled together with the session so far (module, imports, earlier
+ * declarations and results) and run; an expression's value is bound to `resN` and printed
+ * with its static type.
+ */
+class Repl {
+  val classpath: List[String]
+  val encoding: String
+  val config: CompilerConfig
+  val shell: Shell
+  val history: List[String]
+  val sessionSnippets: List[ReplSnippet]
+  val sessionImports: List[ReplImport]
+  val compiledCache: Map[String, ReplSupport.Attempt[List[CompiledClass]]]
+  val typedCache: Map[String, ReplSupport.Attempt[ReplSupport.Analysis]]
+  var sessionModule: String?
+  var resultCounter: Int
+  var inputCounter: Int
+  var dummyCounter: Int
+  var timingEnabled: Boolean
+public:
+  static val PROMPT: String = "onion> "
+  static val CONTINUATION_PROMPT: String = "     | "
+
+  static def main(args: String[]): void {
+    ConsoleEncoding::install()
+    val classpath: List[String] = new ArrayList[String]()
+    classpath.add(".")
+    new Repl(classpath).run()
+  }
+
+  def this(classpath: List[String]) {
+    this.classpath = classpath
+    // UTF-8 by default, like `onion`/`onionc`, so `:load` reads a script the same way
+    // running it does.
+    val fromEnvironment: String? = System::getenv("ONION_ENCODING")
+    this.encoding = if fromEnvironment != null { fromEnvironment } else { "UTF-8" }
+    this.config = ReplSupport::newConfig(classpath, this.encoding)
+    this.shell = ReplSupport::newShell(classpath)
+    this.history = new ArrayList[String]()
+    this.sessionSnippets = new ArrayList[ReplSnippet]()
+    this.sessionImports = new ArrayList[ReplImport]()
+    this.compiledCache = new HashMap[String, ReplSupport.Attempt[List[CompiledClass]]]()
+    this.typedCache = new HashMap[String, ReplSupport.Attempt[ReplSupport.Analysis]]()
+    this.sessionModule = null
+    this.resultCounter = 0
+    this.inputCounter = 0
+    this.dummyCounter = 0
+    this.timingEnabled = false
+  }
+
+  def run(): void {
+    var useJLine = true
+    var terminal: Terminal? = null
+    if System::console() == null {
+      val builder = TerminalBuilder::builder().name("Onion REPL").system(true).dumb(true)
+      // Not a console (a pipe, or mintty): when the launcher switched stdout to UTF-8 (see
+      // ConsoleEncoding), the terminal's own reads and writes follow, so the prompt, the
+      // echoed results and println agree on one encoding.
+      if ConsoleEncoding::stdoutIsUtf8() { builder.encoding(java.nio.charset.StandardCharsets::UTF_8) }
+      terminal = builder.build()
+      useJLine = false
+    } else {
+      // Prefer the system terminal: it puts the terminal into raw mode and manages the echo
+      // attribute itself. The /dev/tty streams path (system=false) does not, so the OS echoes
+      // the typed line in addition to JLine's own rendering: the input then appears twice.
+      // Keep the tty path only as a fallback for when the system terminal is unavailable.
+      terminal = nonDumb(openSystemTerminal("exec"))
+      if terminal == null { terminal = nonDumb(openSystemTerminal(null)) }
+      if terminal == null { terminal = nonDumb(openTtyTerminal("exec")) }
+      if terminal == null { terminal = nonDumb(openTtyTerminal(null)) }
+      if terminal == null {
+        useJLine = false
+        terminal = openSystemTerminal(null)
+        if terminal == null { terminal = TerminalBuilder::builder().name("Onion REPL").system(true).dumb(true).build() }
+      }
+    }
+    val term = terminal as Terminal
+    try {
+      printBanner()
+      if useJLine {
+        runWithReader(buildLineReader(term), term)
+      } else {
+        System::out.println("Warning: running without a full-featured terminal. Line editing is disabled.")
+        runPlain(term)
+      }
+    } finally {
+      term.close()
+    }
+  }
+
+private:
+  // ----- terminal -----
+
+  def nonDumb(terminal: Terminal?): Terminal? {
+    if terminal == null { return null }
+    if terminal.getType() != Terminal::TYPE_DUMB { return terminal }
+    terminal.close()
+    return null
+  }
+
+  def openSystemTerminal(provider: String?): Terminal? {
+    try {
+      val builder = TerminalBuilder::builder().name("Onion REPL").system(true)
+      if provider != null { builder.provider(provider) }
+      return builder.build()
+    } catch e: Exception {
+      return null
+    }
+  }
+
+  def openTtyTerminal(provider: String?): Terminal? {
+    val ttyFile = new File("/dev/tty")
+    if !ttyFile.exists() || !ttyFile.canRead() || !ttyFile.canWrite() { return null }
+    var in: FileInputStream? = null
+    var out: FileOutputStream? = null
+    try {
+      val input = new FileInputStream(ttyFile)
+      in = input
+      val output = new FileOutputStream(ttyFile)
+      out = output
+      val builder = TerminalBuilder::builder().name("Onion REPL").streams(input, output).system(false)
+      if provider != null { builder.provider(provider) }
+      return builder.build()
+    } catch e: Exception {
+      if in != null { in.close() }
+      if out != null { out.close() }
+      return null
+    }
+  }
+
+  def buildLineReader(terminal: Terminal): LineReader =
+    LineReaderBuilder::builder()
+      .terminal(terminal)
+      .completer(new ReplCompleter())
+      .highlighter(new ReplHighlighter())
+      .parser(new DefaultParser())
+      .variable(LineReader::HISTORY_FILE, Paths::get(System::getProperty("user.home"), ".onion_history"))
+      .variable(LineReader::HISTORY_SIZE, JInteger::valueOf(1000))
+      .option(LineReader.Option::HISTORY_BEEP, false)
+      .option(LineReader.Option::HISTORY_IGNORE_DUPS, true)
+      .build()
+
+  // ----- input loop -----
+
+  def runWithReader(reader: LineReader, terminal: Terminal): void {
+    var running = true
+    while running {
+      try {
+        val line: String? = readInput(reader)
+        if line != null {
+          val trimmed = line.trim()
+          if !trimmed.isEmpty() {
+            history.add(trimmed)
+            running = processInput(trimmed, terminal, reader)
+          }
+        }
+      } catch e: UserInterruptException {
+        System::out.println("\n" + ReplText::YELLOW + "Use :quit or Ctrl-D to exit" + ReplText::RESET)
+      } catch e: EndOfFileException {
+        System::out.println(ReplText::GREEN + "\n" + Message::apply("repl.goodbye") + ReplText::RESET)
+        running = false
+      }
+    }
+  }
+
+  def runPlain(terminal: Terminal): void {
+    val reader = new BufferedReader(new InputStreamReader(terminal.input(), terminal.encoding()))
+    var running = true
+    while running {
+      terminal.writer().print(PROMPT)
+      terminal.writer().flush()
+      val line: String? = readPlainInput(reader, terminal)
+      if line == null {
+        System::out.println(ReplText::GREEN + "\n" + Message::apply("repl.goodbye") + ReplText::RESET)
+        running = false
+      } else {
+        val trimmed = line.trim()
+        if !trimmed.isEmpty() {
+          history.add(trimmed)
+          running = processInput(trimmed, terminal, null)
+        }
+      }
+    }
+  }
+
+  def readPlainInput(reader: BufferedReader, terminal: Terminal): String? {
+    val first: String? = reader.readLine()
+    if first == null { return null }
+    val buffer = new StringBuilder(first)
+    while requiresContinuation(buffer.toString()) {
+      terminal.writer().print(CONTINUATION_PROMPT)
+      terminal.writer().flush()
+      val next: String? = reader.readLine()
+      if next == null { return buffer.toString() }
+      buffer.append("\n").append(next)
+    }
+    return buffer.toString()
+  }
+
+  def readInput(reader: LineReader): String? {
+    val first: String? = reader.readLine(PROMPT)
+    if first == null { return null }
+    val buffer = new StringBuilder(first)
+    while requiresContinuation(buffer.toString()) {
+      val next: String? = reader.readLine(CONTINUATION_PROMPT)
+      if next == null { return buffer.toString() }
+      buffer.append("\n").append(next)
+    }
+    return buffer.toString()
+  }
+
+  def printBanner(): void {
+    val sprout = "\\|/"
+    val help = ReplText::YELLOW + ":help" + ReplText::RESET
+    System::out.println(
+      ReplText::GREEN + "\n" +
+      "     " + sprout + "\n" +
+      "   .-' '-.\n" +
+      "  (  o.o  )" + ReplText::RESET + "   " + ReplText::BOLD + "Onion REPL v" + OnionVersion::value() + ReplText::RESET + ReplText::GREEN + "\n" +
+      "   '-...-'" + ReplText::RESET + "    " + Message::apply("repl.greeting", help) + "\n")
+  }
+
+  def processInput(input: String, terminal: Terminal, reader: LineReader?): Boolean {
+    if input.startsWith(":") { return processCommand(input, terminal, reader) }
+    executeCode(input, terminal, reader)
+    return true
+  }
+
+  def usage(text: String): void = System::out.println(ReplText::RED + "Usage: " + text + ReplText::RESET)
+
+  def processCommand(input: String, terminal: Terminal, reader: LineReader?): Boolean {
+    val parts = input.split("\\s+", 2)
+    val cmd = parts[0].toLowerCase()
+    val arg: String? = if parts.length > 1 { parts[1] } else { null }
+
+    if cmd == ":quit" || cmd == ":exit" || cmd == ":q" {
+      System::out.println(ReplText::GREEN + Message::apply("repl.goodbye") + ReplText::RESET)
+      return false
+    }
+    if cmd == ":help" || cmd == ":h" || cmd == ":?" {
+      printHelp()
+    } else if cmd == ":clear" || cmd == ":cls" {
+      terminal.writer().print("\u001b[2J\u001b[H")
+      terminal.writer().flush()
+    } else if cmd == ":history" {
+      for var idx = 0; idx < history.size(); idx += 1 {
+        System::out.println(ReplText::CYAN + String::format("%4d", JInteger::valueOf(idx + 1)) + ReplText::RESET + " " + history.get(idx))
+      }
+    } else if cmd == ":imports" {
+      printImports()
+    } else if cmd == ":type" || cmd == ":t" {
+      if arg != null { showType(arg) } else { usage(":type <expression>") }
+    } else if cmd == ":ast" {
+      if arg != null { showAst(arg) } else { usage(":ast <expression>") }
+    } else if cmd == ":typed" {
+      if arg != null { showTyped(arg) } else { usage(":typed <expression>") }
+    } else if cmd == ":bytecode" || cmd == ":javap" {
+      if arg != null { showBytecode(arg) } else { usage(":bytecode <expression>") }
+    } else if cmd == ":reset" {
+      sessionSnippets.clear()
+      sessionImports.clear()
+      sessionModule = null
+      resultCounter = 0
+      inputCounter = 0
+      compiledCache.clear()
+      typedCache.clear()
+      System::out.println(ReplText::GREEN + "Session reset." + ReplText::RESET)
+    } else if cmd == ":paste" || cmd == ":p" {
+      System::out.println(ReplText::YELLOW + "Entering paste mode (Ctrl-D to finish):" + ReplText::RESET)
+      val lines = new StringBuilder()
+      var count = 0
+      val pasted = new BufferedReader(new InputStreamReader(terminal.input(), terminal.encoding()))
+      var line: String? = pasted.readLine()
+      while line != null {
+        if count > 0 { lines.append("\n") }
+        lines.append(line)
+        count += 1
+        line = pasted.readLine()
+      }
+      if count > 0 {
+        System::out.println(ReplText::YELLOW + "Executing pasted code..." + ReplText::RESET)
+        executeCode(lines.toString(), terminal, null)
+      }
+    } else if cmd == ":load" {
+      if arg != null { loadFile(arg, terminal, reader) } else { usage(":load <file>") }
+    } else if cmd == ":time" {
+      if arg == null {
+        timingEnabled = !timingEnabled
+        System::out.println(ReplText::GREEN + "Timing " + (if timingEnabled { "enabled" } else { "disabled" }) + "." + ReplText::RESET)
+      } else {
+        val mode = arg.trim().toLowerCase()
+        if mode == "on" {
+          timingEnabled = true
+          System::out.println(ReplText::GREEN + "Timing enabled." + ReplText::RESET)
+        } else if mode == "off" {
+          timingEnabled = false
+          System::out.println(ReplText::GREEN + "Timing disabled." + ReplText::RESET)
+        } else {
+          System::out.println(ReplText::RED + "Unknown :time mode: " + mode + ReplText::RESET)
+        }
+      }
+    } else if cmd == ":classpath" {
+      if classpath.isEmpty() {
+        System::out.println("Classpath is empty.")
+      } else {
+        foreach entry: String in classpath { System::out.println(ReplText::CYAN + "-" + ReplText::RESET + " " + entry) }
+      }
+    } else {
+      System::out.println(ReplText::YELLOW + Message::apply("repl.unknownCommand", cmd) + ReplText::RESET)
+      System::out.println(Message::apply("repl.helpHint", ":help"))
+    }
+    return true
+  }
+
+  def printHelp(): void {
+    val y = ReplText::YELLOW
+    val c = ReplText::CYAN
+    val r = ReplText::RESET
+    val b = ReplText::BOLD
+    System::out.println(
+      b + "Available Commands:" + r + "\n" +
+      "  " + y + ":help" + r + ", :h, :?     Show this help message\n" +
+      "  " + y + ":quit" + r + ", :exit, :q  Exit the REPL\n" +
+      "  " + y + ":clear" + r + ", :cls      Clear the screen\n" +
+      "  " + y + ":history" + r + "          Show command history\n" +
+      "  " + y + ":imports" + r + "          Show current imports\n" +
+      "  " + y + ":type" + r + " <expr>      Show the type of an expression\n" +
+      "  " + y + ":ast" + r + " <expr>       Show the parsed AST\n" +
+      "  " + y + ":typed" + r + " <expr>     Show the typed AST summary\n" +
+      "  " + y + ":bytecode" + r + " <expr>  Show generated JVM bytecode for an expression\n" +
+      "  " + y + ":reset" + r + "            Reset the session\n" +
+      "  " + y + ":paste" + r + ", :p        Enter paste mode\n" +
+      "  " + y + ":load" + r + " <file>      Load and execute a file in the session\n" +
+      "  " + y + ":time" + r + " [on|off]    Toggle compile/eval timing\n" +
+      "  " + y + ":classpath" + r + "        Show the current classpath\n" +
+      "\n" +
+      b + "Keyboard Shortcuts:" + r + "\n" +
+      "  " + c + "Tab" + r + "                 Auto-complete\n" +
+      "  " + c + "Ctrl-R" + r + "              Search history\n" +
+      "  " + c + "Ctrl-C" + r + "              Cancel current input\n" +
+      "  " + c + "Ctrl-D" + r + "              Exit REPL\n" +
+      "  " + c + "Up/Down" + r + "             Navigate history\n")
+  }
+
+  // ----- evaluating input -----
+
+  def appended(snippets: List[ReplSnippet], extra: ReplSnippet): List[ReplSnippet] {
+    val next: List[ReplSnippet] = new ArrayList[ReplSnippet](snippets)
+    next.add(extra)
+    return next
+  }
+
+  def executeCode(code: String, terminal: Terminal, reader: LineReader?): void {
+    val fileName = "repl_input_" + (inputCounter + 1) + ".on"
+    val parsed: AST.CompilationUnit? = parseSnippet(code, fileName)
+    if parsed == null { return }
+    val unit = parsed as AST.CompilationUnit
+    val toplevels = ReplSupport::toplevels(unit)
+    val moduleName: String? = ReplSupport::moduleName(unit)
+
+    if moduleName != null {
+      if ReplSupport::hasImports(unit) || !toplevels.isEmpty() {
+        System::out.println(ReplText::RED + "Module declaration must be a standalone input." + ReplText::RESET)
+        return
+      }
+      if sessionModule != null && sessionModule != moduleName {
+        System::out.println(ReplText::RED + "Module already set to " + sessionModule + "." + ReplText::RESET)
+        return
+      }
+      val source = buildSessionSource(moduleName, sessionImports, sessionSnippets, false, null)
+      val started = System::nanoTime()
+      val compiled = compileSession(source, fileName)
+      reportTiming("module", started)
+      if compiled.result() != null {
+        sessionModule = moduleName
+        inputCounter += 1
+      } else {
+        printErrors(compiled.errors())
+      }
+      return
+    }
+
+    if ReplSupport::hasImports(unit) {
+      if !toplevels.isEmpty() {
+        System::out.println(ReplText::RED + "Import clause must be a standalone input." + ReplText::RESET)
+        return
+      }
+      val nextImports: List[ReplImport] = new ArrayList[ReplImport](sessionImports)
+      foreach entry: String[] in ReplSupport::imports(unit) {
+        val imported = new ReplImport(entry[0], entry[1])
+        if !nextImports.contains(imported) { nextImports.add(imported) }
+      }
+      val source = buildSessionSource(sessionModule, nextImports, sessionSnippets, false, null)
+      val started = System::nanoTime()
+      val compiled = compileSession(source, fileName)
+      reportTiming("import", started)
+      if compiled.result() != null {
+        sessionImports.clear()
+        sessionImports.addAll(nextImports)
+        inputCounter += 1
+      } else {
+        printErrors(compiled.errors())
+      }
+      return
+    }
+
+    if toplevels.isEmpty() {
+      System::out.println(ReplText::RED + "No input to evaluate." + ReplText::RESET)
+      return
+    }
+
+    if toplevels.size() != 1 || !isValueExpression(toplevels.get(0)) {
+      val raw = new ReplSnippet(code, null)
+      val source = buildSessionSource(sessionModule, sessionImports, appended(sessionSnippets, raw), false, null)
+      val started = System::nanoTime()
+      val compiled = compileSession(source, fileName)
+      reportTiming("declaration", started)
+      if compiled.result() != null {
+        sessionSnippets.add(raw)
+        inputCounter += 1
+      } else {
+        printErrors(compiled.errors())
+      }
+      return
+    }
+
+    val resName = "res" + resultCounter
+    val exprSnippet = new ReplSnippet(code, resName)
+    val nextSnippets = appended(sessionSnippets, exprSnippet)
+    // Best-effort: resolve the result's static type so the printed line reads
+    // `resN: Type = value` (Scala-REPL style). No type annotation if analysis fails.
+    var resultType: String? = null
+    val analysis = analyzeTypedSession(buildSessionSource(sessionModule, sessionImports, nextSnippets, false, null), fileName)
+    val analyzed: ReplSupport.Analysis? = analysis.result()
+    if analyzed != null {
+      val found: TypedAST.Type? = ReplSupport::snippetType(analyzed, resName)
+      if found != null { resultType = formatType(found) }
+    }
+    val source = buildSessionSource(sessionModule, sessionImports, nextSnippets, true, resultType)
+    val started = System::nanoTime()
+    val compiled = compileSession(source, fileName)
+    reportTiming("expression", started)
+    val classes: List[CompiledClass]? = compiled.result()
+    if classes != null {
+      runClasses(classes, terminal, reader)
+      sessionSnippets.add(exprSnippet)
+      resultCounter += 1
+      inputCounter += 1
+    } else if isVoidAssignmentErrors(compiled.errors()) {
+      val raw = new ReplSnippet(code, null)
+      val fallbackSource = buildSessionSource(sessionModule, sessionImports, appended(sessionSnippets, raw), false, null)
+      val fallbackStarted = System::nanoTime()
+      val fallback = compileSession(fallbackSource, fileName)
+      reportTiming("expression-fallback", fallbackStarted)
+      val fallbackClasses: List[CompiledClass]? = fallback.result()
+      if fallbackClasses != null {
+        runClasses(fallbackClasses, terminal, reader)
+        sessionSnippets.add(raw)
+        inputCounter += 1
+      } else {
+        printErrors(fallback.errors())
+      }
+    } else {
+      printErrors(compiled.errors())
+    }
+  }
+
+  def probeSource(expr: String, resName: String): String =
+    buildSessionSource(sessionModule, sessionImports, appended(sessionSnippets, new ReplSnippet(expr, resName)), false, null)
+
+  def showType(expr: String): void {
+    val analysis = analyzeTypedSession(probeSource(expr, "__repl_type__"), "typecheck.on")
+    val analyzed: ReplSupport.Analysis? = analysis.result()
+    if analyzed == null {
+      printErrors(analysis.errors())
+      return
+    }
+    val found: TypedAST.Type? = ReplSupport::snippetType(analyzed, "__repl_type__")
+    if found != null {
+      System::out.println(ReplText::CYAN + expr + ReplText::RESET + ": " + formatType(found))
+    } else {
+      System::out.println(ReplText::YELLOW + "Type information is unavailable for that expression." + ReplText::RESET)
+    }
+  }
+
+  /**
+   * Formats a type the way it is written in Onion source (`Map[String, Int]` rather than
+   * `java.util.Map[java.lang.String, java.lang.Integer]`), for `:type` and result output.
+   * Shared with the diagnostic reporter.
+   */
+  def formatType(tp: TypedAST.Type): String = TypeFormatting::sourceForm(tp)
+
+  def showAst(expr: String): void {
+    val rendered = ReplSupport::renderAst(config, probeSource(expr, "__repl_ast__"), "repl_ast_" + (inputCounter + 1) + ".on")
+    val text: String? = rendered.result()
+    if text != null { System::out.println(text) } else { printErrors(rendered.errors()) }
+  }
+
+  def showTyped(expr: String): void {
+    val analysis = analyzeTypedSession(probeSource(expr, "__repl_typed__"), "repl_typed_" + (inputCounter + 1) + ".on")
+    val analyzed: ReplSupport.Analysis? = analysis.result()
+    if analyzed != null { System::out.println(ReplSupport::renderTyped(analyzed)) } else { printErrors(analysis.errors()) }
+  }
+
+  def showBytecode(expr: String): void {
+    val compiled = compileSession(probeSource(expr, "__repl_bytecode__"), "repl_bytecode_" + (inputCounter + 1) + ".on")
+    val classes: List[CompiledClass]? = compiled.result()
+    if classes != null { System::out.println(renderBytecode(classes)) } else { printErrors(compiled.errors()) }
+  }
+
+  def printImports(): void {
+    if sessionModule != null { System::out.println(ReplText::CYAN + "module" + ReplText::RESET + " " + sessionModule) }
+    if sessionImports.isEmpty() {
+      System::out.println("No imports.")
+    } else {
+      foreach entry: ReplImport in sessionImports {
+        System::out.println(ReplText::CYAN + "-" + ReplText::RESET + " " + renderImportEntry(entry))
+      }
+    }
+  }
+
+  def parseSnippet(code: String, fileName: String): AST.CompilationUnit? {
+    val attempt = ReplSupport::parse(config, code, fileName)
+    val unit: AST.CompilationUnit? = attempt.result()
+    if unit != null { return unit }
+    if !looksLikeHeaderOnly(code) {
+      printErrors(attempt.errors())
+      return null
+    }
+    // A lone `import`/`module` header: parse it before a placeholder class, then drop that.
+    dummyCounter += 1
+    val dummyName = "__ReplDummy" + dummyCounter + "__"
+    val wrapped = ReplSupport::parse(config, code + "\nclass " + dummyName + " {}", fileName)
+    val wrappedUnit: AST.CompilationUnit? = wrapped.result()
+    if wrappedUnit == null {
+      printErrors(wrapped.errors())
+      return null
+    }
+    return ReplSupport::withoutClass(wrappedUnit, dummyName)
+  }
+
+  def looksLikeHeaderOnly(code: String): Boolean {
+    val trimmed = code.trim()
+    return trimmed.startsWith("import") || trimmed.startsWith("module")
+  }
+
+  def isValueExpression(node: AST.Toplevel): Boolean {
+    if node is AST.LocalVariableDeclaration { return false }
+    if node is AST.ReturnExpression { return false }
+    if node is AST.BreakExpression { return false }
+    if node is AST.ContinueExpression { return false }
+    return node is AST.Expression
+  }
+
+  def isVoidAssignmentErrors(errors: List[CompileError]): Boolean {
+    foreach error: CompileError in errors {
+      val msg = error.message().toLowerCase()
+      val objectMentioned = msg.contains("java.lang.object") || msg.contains("object")
+      val voidMismatch = msg.contains("void") && objectMentioned
+      val code: String? = ReplSupport::errorCode(error)
+      val codeMatches = code != null && code == "E0000" && msg.contains("void")
+      if voidMismatch || codeMatches { return true }
+    }
+    return false
+  }
+
+  def buildSessionSource(moduleName: String?, imports: List[ReplImport], snippets: List[ReplSnippet], printLastResult: Boolean, resultType: String?): String {
+    val builder = new StringBuilder()
+    if moduleName != null { builder.append("module ").append(moduleName).append("\n") }
+    if !imports.isEmpty() {
+      builder.append("import {\n")
+      foreach entry: ReplImport in imports { builder.append("  ").append(renderImportEntry(entry)).append(";\n") }
+      builder.append("}\n")
+    }
+    for var idx = 0; idx < snippets.size(); idx += 1 {
+      val snippet = snippets.get(idx)
+      val name: String? = snippet.name()
+      if name == null {
+        builder.append(snippet.code()).append("\n")
+      } else {
+        builder.append("val ").append(name).append(" = {\n")
+        builder.append(snippet.code()).append("\n")
+        builder.append("}\n")
+        if printLastResult && idx == snippets.size() - 1 {
+          val typePart = if resultType != null { ": " + resultType } else { "" }
+          builder.append("IO::println(\"").append(name).append(typePart).append(" = \" + ").append(name).append(")\n")
+        }
+      }
+    }
+    if snippets.isEmpty() { builder.append("0\n") }
+    return builder.toString()
+  }
+
+  def renderImportEntry(entry: ReplImport): String {
+    val path = entry.path()
+    val index = path.lastIndexOf(".")
+    val last = if index < 0 { path } else { path.substring(index + 1) }
+    return if entry.alias() == "*" || entry.alias() == last { path } else { entry.alias() + " = " + path }
+  }
+
+  def compileSession(source: String, fileName: String): ReplSupport.Attempt[List[CompiledClass]] {
+    val key = source + "\u0000" + fileName
+    val cached: ReplSupport.Attempt[List[CompiledClass]]? = compiledCache.get(key)
+    if cached != null { return cached }
+    val compiled = ReplSupport::compile(config, source, fileName)
+    compiledCache.put(key, compiled)
+    return compiled
+  }
+
+  def analyzeTypedSession(source: String, fileName: String): ReplSupport.Attempt[ReplSupport.Analysis] {
+    val key = source + "\u0000" + fileName
+    val cached: ReplSupport.Attempt[ReplSupport.Analysis]? = typedCache.get(key)
+    if cached != null { return cached }
+    val analysis = ReplSupport::analyze(config, source, fileName)
+    typedCache.put(key, analysis)
+    return analysis
+  }
+
+  def runClasses(classes: List[CompiledClass], terminal: Terminal, reader: LineReader?): void {
+    val original = System::out
+    val buffer = new ByteArrayOutputStream()
+    val stream = new PrintStream(buffer, true, encoding)
+    System::setOut(stream)
+    var output = ""
+    try {
+      ReplSupport::run(shell, classes)
+      stream.flush()
+      output = buffer.toString(encoding)
+    } finally {
+      stream.flush()
+      System::setOut(original)
+    }
+    val separator = System::lineSeparator()
+    val normalized = if output.endsWith(separator) { output } else { output + separator }
+    if !normalized.trim().isEmpty() {
+      if reader != null {
+        reader.printAbove(normalized.substring(0, normalized.length() - separator.length()))
+      } else {
+        terminal.writer().print(normalized)
+        terminal.writer().flush()
+      }
+    }
+  }
+
+  def loadFile(path: String, terminal: Terminal, reader: LineReader?): void {
+    val file = new File(path)
+    if !file.exists() {
+      System::out.println(ReplText::RED + "File not found: " + path + ReplText::RESET)
+      return
+    }
+    executeCode(Files::readString(file.toPath(), Charset::forName(encoding)), terminal, reader)
+  }
+
+  def reportTiming(label: String, started: Long): void {
+    if timingEnabled {
+      val elapsedMs = (System::nanoTime() - started) as Double / 1000000.0
+      System::out.println(ReplText::YELLOW + "[" + label + "]" + ReplText::RESET + " " + String::format("%.2f", JDouble::valueOf(elapsedMs)) + "ms")
+    }
+  }
+
+  def printErrors(errors: List[CompileError]): void {
+    foreach error: String in ReplSupport::formatErrors(errors) {
+      System::err.println(ReplText::RED + error + ReplText::RESET)
+    }
+    System::err.println(ReplText::RED + Message::apply("error.count", JInteger::valueOf(errors.size())) + ReplText::RESET)
+  }
+
+  def renderBytecode(classes: List[CompiledClass]): String {
+    val all = new StringBuilder()
+    foreach compiled: CompiledClass in classes {
+      if all.length() > 0 { all.append("\n\n") }
+      val writer = new StringWriter()
+      val trace = new TraceClassVisitor(new PrintWriter(writer))
+      new ClassReader(compiled.content()).accept(trace, 0)
+      all.append("== ").append(compiled.className()).append(" ==\n").append(writer.toString().trim())
+    }
+    return all.toString()
+  }
+
+  // Whether the input so far is unfinished: an open bracket or string, or a trailing operator.
+  def requiresContinuation(text: String): Boolean {
+    var braceCount = 0
+    var parenCount = 0
+    var bracketCount = 0
+    var inString = false
+    var inTripleString = false
+    var i = 0
+    while i < text.length() {
+      val c = text.charAt(i)
+      if inTripleString {
+        if c == '"' && i + 2 < text.length() && text.charAt(i + 1) == '"' && text.charAt(i + 2) == '"' {
+          inTripleString = false
+          i += 2
+        }
+      } else if inString {
+        if c == '"' && (i == 0 || text.charAt(i - 1) != '\\') { inString = false }
+      } else if c == '"' && i + 2 < text.length() && text.charAt(i + 1) == '"' && text.charAt(i + 2) == '"' {
+        inTripleString = true
+        i += 2
+      } else if c == '"' {
+        inString = true
+      } else if c == '{' { braceCount += 1 }
+      else if c == '}' { braceCount -= 1 }
+      else if c == '(' { parenCount += 1 }
+      else if c == ')' { parenCount -= 1 }
+      else if c == '[' { bracketCount += 1 }
+      else if c == ']' { bracketCount -= 1 }
+      i += 1
+    }
+    if braceCount > 0 || parenCount > 0 || bracketCount > 0 || inString || inTripleString { return true }
+    val trimmed = text.trim()
+    if trimmed.isEmpty() { return false }
+    if trimmed.endsWith("++") || trimmed.endsWith("--") { return false }
+    foreach op: String in [">>>=", ">>=", "<<=", "&&", "||", "==", "!=", "<=", ">=", "+=", "-=",
+                           "*=", "/=", "%=", "&=", "|=", "^=", ">>>", ">>", "<<", "::", "->"] {
+      if trimmed.endsWith(op) { return true }
+    }
+    return "+-*/%=,.:&|^".indexOf(trimmed.charAt(trimmed.length() - 1) as Int) >= 0
+  }
+}

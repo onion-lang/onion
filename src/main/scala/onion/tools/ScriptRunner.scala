@@ -79,7 +79,13 @@ object ScriptRunner {
       val viaDaemon =
         if (!onion.tools.daemon.DaemonClient.enabledByEnvironment) None
         else if (!prefetchDependencies(runnerArgs)) Some(Left(-1))
-        else onion.tools.daemon.DaemonClient.compileScript(runnerArgs)
+        else {
+          val si = scriptIndex(runnerArgs)
+          Option(onion.tools.daemon.DaemonClient.compileScript(runnerArgs, si)).map { outcome =>
+            if (outcome.exitCode != 0) Left(outcome.exitCode)
+            else Right(onion.tools.daemon.CompilerWork.prepared(outcome.bundle, runnerArgs.drop(si + 1)))
+          }
+        }
       viaDaemon match {
         case Some(Left(exitCode)) => exitCode
         case Some(Right(prepared)) => new ScriptRunner().execute(prepared)

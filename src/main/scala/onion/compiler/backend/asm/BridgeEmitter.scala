@@ -51,7 +51,7 @@ object CodegenGlue {
   /** The locals of a closure's method: its parameters, what it captured, and which of its own locals live in a box. */
   def closureLocals(gen: GeneratorAdapter, className: String, captured: java.util.List[onion.compiler.ClosureLocalBinding],
                     argTypes: Array[AsmType], frame: onion.compiler.LocalFrame): LocalVarContext =
-    new ClosureLocalVarContext(gen, className, captured.asScala.toSeq)
+    LocalSlots.closure(gen, className, captured.asScala.toSeq)
       .withParameters(isStatic = false, argTypes)
       .withBoxedVariables(frame)
 

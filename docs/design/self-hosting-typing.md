@@ -59,6 +59,21 @@ stands beside, so its caches (`append` by type, `String.concat`) last as long.
 |---|---|
 | Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
 
+## Typing: `select`
+
+- `select` with every kind of `case` (values, type patterns, record destructuring with nested
+  patterns, regex patterns, `when` guards), the exhaustiveness check (E0042) and bare enum
+  constants: `OnionSelectExpressions.on` (`-Donion.select=scala` forces the stand-in, the
+  original bodies kept in `SelectExpressionTyping` and `DestructuringPatternProcessor`)
+
+Its own Scala host, `SelectHost`, sits beside `BodyHost`: the pattern nodes of the AST,
+scrutinee specialization, the guard's narrowing, the term builders a case becomes, and the
+error codes. It is a separate file so other threads' `BodyHost` changes do not collide.
+
+| Check | Result |
+|---|---|
+| Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
 ## Typing: `?:` and the operators
 
 - `a ?: b`: `OnionElvis.on` (`-Donion.elvis=scala` forces the stand-in)
@@ -70,6 +85,21 @@ stands beside, so its caches (`append` by type, `String.concat`) last as long.
 element, and a `List` or `Map` element (lowered like `xs[i] += 1`). The operator kinds cross into Onion as
 plain values that `BodyHost` turns back into terms, so the Onion code never names a Scala
 enum.
+
+| Check | Result |
+|---|---|
+| Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+## Typing: assignments
+
+`OnionAssignments.on` types every assignment: a local, a bare field name (through `this`,
+or the class for a static field or a top-level `var`), `a[i] = v` on an array or as the
+`set`/`put` call on a `List` or `Map`, `o.f = v` (or the setter `setF(v)`), and `C::f = v`.
+`AssignmentTyping` stays as the stand-in; `-Donion.assignments=scala` forces it.
+
+The check that a `List[E]` variable given another `Iterable[E]` should be declared
+`Iterable[E]` stays in Scala for now, in the `AssignmentTyping` object, and the Onion code
+reaches it through `BodyHost`.
 
 | Check | Result |
 |---|---|

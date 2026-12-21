@@ -1,0 +1,244 @@
+import { regression.ShellSuite }
+
+/**
+ * Tests for the Math standard library module.
+ */
+class MathSpec extends ShellSuite {
+public:
+  def this {
+    // Math module
+    // trigonometric functions
+    test("computes sin(0) correctly") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Double {\n    return OnionMath::sin(0.0)\n  }\n}\n          ", "None")
+      assertSuccess(0.0, result)
+    }
+
+    test("computes cos(0) correctly") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Double {\n    return OnionMath::cos(0.0)\n  }\n}\n          ", "None")
+      assertSuccess(1.0, result)
+    }
+
+    test("computes sin(PI/2) correctly") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Double {\n    return OnionMath::sin(OnionMath::PI / 2.0)\n  }\n}\n          ", "None")
+      assertSuccess(1.0, result)
+    }
+
+    test("computes asin correctly") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Double {\n    return OnionMath::asin(1.0)\n  }\n}\n          ", "None")
+      assertSuccess(java.lang.Math::asin(1.0), result)
+    }
+
+    test("computes acos correctly") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Double {\n    return OnionMath::acos(0.0)\n  }\n}\n          ", "None")
+      assertSuccess(java.lang.Math::acos(0.0), result)
+    }
+
+    test("computes atan correctly") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Double {\n    return OnionMath::atan(1.0)\n  }\n}\n          ", "None")
+      assertSuccess(java.lang.Math::atan(1.0), result)
+    }
+
+    test("computes atan2 correctly") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Double {\n    return OnionMath::atan2(1.0, 1.0)\n  }\n}\n          ", "None")
+      assertSuccess(java.lang.Math::atan2(1.0, 1.0), result)
+    }
+
+    // hyperbolic functions
+    test("computes sinh(0) correctly") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Double {\n    return OnionMath::sinh(0.0)\n  }\n}\n          ", "None")
+      assertSuccess(0.0, result)
+    }
+
+    test("computes cosh(0) correctly") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Double {\n    return OnionMath::cosh(0.0)\n  }\n}\n          ", "None")
+      assertSuccess(1.0, result)
+    }
+
+    test("computes tanh(0) correctly") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Double {\n    return OnionMath::tanh(0.0)\n  }\n}\n          ", "None")
+      assertSuccess(0.0, result)
+    }
+
+    // exponential and logarithmic functions
+    test("computes sqrt correctly") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Double {\n    return OnionMath::sqrt(16.0)\n  }\n}\n          ", "None")
+      assertSuccess(4.0, result)
+    }
+
+    test("computes pow correctly") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Double {\n    return OnionMath::pow(2.0, 10.0)\n  }\n}\n          ", "None")
+      assertSuccess(1024.0, result)
+    }
+
+    test("computes log(e) correctly") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Double {\n    return OnionMath::log(OnionMath::E)\n  }\n}\n          ", "None")
+      assertSuccess(1.0, result)
+    }
+
+    test("computes exp(0) correctly") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Double {\n    return OnionMath::exp(0.0)\n  }\n}\n          ", "None")
+      assertSuccess(1.0, result)
+    }
+
+    test("computes log10 correctly") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Double {\n    return OnionMath::log10(100.0)\n  }\n}\n          ", "None")
+      assertSuccess(2.0, result)
+    }
+
+    test("computes cbrt correctly") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Double {\n    return OnionMath::cbrt(27.0)\n  }\n}\n          ", "None")
+      assertSuccess(java.lang.Math::cbrt(27.0), result)
+    }
+
+    // absolute value
+    test("computes abs of negative double") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Double {\n    return OnionMath::abs(-5.5)\n  }\n}\n          ", "None")
+      assertSuccess(5.5, result)
+    }
+
+    test("computes absInt of negative int") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    return OnionMath::absInt(-42)\n  }\n}\n          ", "None")
+      assertSuccess(42, result)
+    }
+
+    test("computes absFloat of negative float") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Float {\n    return OnionMath::absFloat(-3.5f)\n  }\n}\n          ", "None")
+      assertSuccess(3.5f, result)
+    }
+
+    test("computes absLong of negative long") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Long {\n    return OnionMath::absLong(-100L)\n  }\n}\n          ", "None")
+      assertSuccess(100L, result)
+    }
+
+    // min and max
+    test("computes min correctly") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Double {\n    return OnionMath::min(3.14, 2.71)\n  }\n}\n          ", "None")
+      assertSuccess(2.71, result)
+    }
+
+    test("computes max correctly") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Double {\n    return OnionMath::max(3.14, 2.71)\n  }\n}\n          ", "None")
+      assertSuccess(3.14, result)
+    }
+
+    test("computes minInt correctly") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    return OnionMath::minInt(10, 20)\n  }\n}\n          ", "None")
+      assertSuccess(10, result)
+    }
+
+    test("computes maxInt correctly") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    return OnionMath::maxInt(10, 20)\n  }\n}\n          ", "None")
+      assertSuccess(20, result)
+    }
+
+    test("computes minLong correctly") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Long {\n    return OnionMath::minLong(10L, 20L)\n  }\n}\n          ", "None")
+      assertSuccess(10L, result)
+    }
+
+    test("computes maxLong correctly") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Long {\n    return OnionMath::maxLong(10L, 20L)\n  }\n}\n          ", "None")
+      assertSuccess(20L, result)
+    }
+
+    // rounding functions
+    test("computes floor correctly") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Double {\n    return OnionMath::floor(3.7)\n  }\n}\n          ", "None")
+      assertSuccess(3.0, result)
+    }
+
+    test("computes ceil correctly") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Double {\n    return OnionMath::ceil(3.2)\n  }\n}\n          ", "None")
+      assertSuccess(4.0, result)
+    }
+
+    test("computes round correctly") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Long {\n    return OnionMath::round(3.5)\n  }\n}\n          ", "None")
+      assertSuccess(4L, result)
+    }
+
+    test("computes roundFloat correctly") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    return OnionMath::roundFloat(3.5f)\n  }\n}\n          ", "None")
+      assertSuccess(4, result)
+    }
+
+    // sign functions
+    test("computes signum of a negative double") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Double {\n    return OnionMath::signum(-5.0)\n  }\n}\n          ", "None")
+      assertSuccess(-1.0, result)
+    }
+
+    test("computes signumFloat of a positive float") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Float {\n    return OnionMath::signumFloat(5.0f)\n  }\n}\n          ", "None")
+      assertSuccess(1.0f, result)
+    }
+
+    // angle conversion
+    test("converts degrees to radians correctly") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Double {\n    return OnionMath::toRadians(180.0)\n  }\n}\n          ", "None")
+      assertSuccess(java.lang.Math::toRadians(180.0), result)
+    }
+
+    test("converts radians to degrees correctly") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Double {\n    return OnionMath::toDegrees(OnionMath::PI)\n  }\n}\n          ", "None")
+      assertSuccess(java.lang.Math::toDegrees(java.lang.Math::PI), result)
+    }
+
+    // hypotenuse
+    test("computes hypot correctly") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Double {\n    return OnionMath::hypot(3.0, 4.0)\n  }\n}\n          ", "None")
+      assertSuccess(5.0, result)
+    }
+
+    // clamp
+    test("clamps value within range") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Double {\n    return OnionMath::clamp(5.0, 0.0, 10.0)\n  }\n}\n          ", "None")
+      assertSuccess(5.0, result)
+    }
+
+    test("clamps value below min") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Double {\n    return OnionMath::clamp(-5.0, 0.0, 10.0)\n  }\n}\n          ", "None")
+      assertSuccess(0.0, result)
+    }
+
+    test("clamps value above max") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Double {\n    return OnionMath::clamp(15.0, 0.0, 10.0)\n  }\n}\n          ", "None")
+      assertSuccess(10.0, result)
+    }
+
+    test("clampInt clamps an int value within range") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    return OnionMath::clampInt(5, 0, 10)\n  }\n}\n          ", "None")
+      assertSuccess(5, result)
+    }
+
+    test("clampInt clamps an int value below min") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    return OnionMath::clampInt(-5, 0, 10)\n  }\n}\n          ", "None")
+      assertSuccess(0, result)
+    }
+
+    test("clampInt clamps an int value above max") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    return OnionMath::clampInt(15, 0, 10)\n  }\n}\n          ", "None")
+      assertSuccess(10, result)
+    }
+
+    // random
+    test("generates random number in range [0, 1)") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Boolean {\n    val x = OnionMath::random()\n    if(x < 0.0) { return false; }\n    if(x > 1.0) { return false; }\n    return true\n  }\n}\n          ", "None")
+      assertSuccess(true, result)
+    }
+
+    // constants
+    test("has correct PI value") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Double {\n    return OnionMath::PI\n  }\n}\n          ", "None")
+      assertSuccess(java.lang.Math::PI, result)
+    }
+
+    test("has correct E value") {
+      val result = runScript("\nclass Test {\npublic:\n  static def main(args: String[]): Double {\n    return OnionMath::E\n  }\n}\n          ", "None")
+      assertSuccess(java.lang.Math::E, result)
+    }
+  }
+}
+
+new MathSpec().run()

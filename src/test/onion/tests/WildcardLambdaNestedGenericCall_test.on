@@ -1,0 +1,36 @@
+import { regression.ShellSuite }
+
+/**
+ * Regression for #1972: a lambda declared as `Function1[Int, ?]` whose body is a
+ * nested generic call (`withT { -> v * 2 }`) was rejected with a bogus E0000
+ * ("type Int is expected, but type Object is used"). The unbounded `?` result
+ * collapsed to `Object` and, unlike a literal `Object` result, did not trigger
+ * return-type inference, so the nested call pinned its type argument to Object.
+ */
+class WildcardLambdaNestedGenericCallSpec extends ShellSuite {
+  def run(body: String): onion.tools.ShellOutcome =
+    runScript("""
+class Test {
+public:
+  static def withT[T](body: Function0[T]): T = body.call()
+  static def main(args: String[]): String {
+    $body
+    return "" + f.call(4)
+  }
+}
+""".replace("$body", body), "WildcardLambdaNestedGenericCall.on")
+
+public:
+  def this {
+    // a lambda typed Function1[Int, ?] wrapping a nested generic call
+    test("compiles and runs with an Int-returning body (#1972)") {
+      assertSuccess("8", run("val f: Function1[Int, ?] = (v) -> withT { -> v * 2 }"))
+    }
+
+    test("compiles and runs with a String-returning body (#1972)") {
+      assertSuccess("a4", run("val f: Function1[Int, ?] = (v) -> withT { -> \"a\" + v }"))
+    }
+  }
+}
+
+new WildcardLambdaNestedGenericCallSpec().run()

@@ -1,0 +1,54 @@
+import { regression.ShellSuite }
+
+/**
+ * Walking a list with each element's index had no helper -- `withIndex`, `mapIndexed`,
+ * `zipWithIndex`, `indexed` were all E0005 -- leaving only a C-style `for var i` loop.
+ * `xs.withIndex()` now returns an ordered index -> element Map, so the existing
+ * `foreach (i, x) in xs.withIndex()` form walks it; `mapIndexed`/`forEachIndexed` take
+ * `(i, x)` lambdas; `zipWithIndex`/`indexed` hint at `withIndex`.
+ */
+class IndexedIterationSpec extends ShellSuite {
+  def messagesOf(src: String): String = messages(src, "test.on", 10, """
+""")
+  def eval(body: String): onion.tools.ShellOutcome =
+    runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val xs = ["a", "b", "c"]
+    $body
+  }
+}
+""".replace("$body", body), "None")
+
+public:
+  def this {
+    // indexed iteration
+    test("foreach (i, x) in xs.withIndex() walks index and element in order") {
+      assertSuccess("0A1B2C", eval("""var out = ""
+foreach (i, x) in xs.withIndex() { out = out + i + x.toUpperCase() }
+return out"""))
+    }
+
+    test("mapIndexed") {
+      assertSuccess("[a0, b1, c2]", eval("return \"\" + xs.mapIndexed { i, x -> x + i }"))
+    }
+
+    test("forEachIndexed") {
+      assertSuccess("3", eval("""var n = 0
+xs.forEachIndexed { i, x -> n += i }
+return "" + n"""))
+    }
+
+    test("zipWithIndex and indexed hint at withIndex") {
+      assert(messagesOf("""val xs = [1]
+println(xs.zipWithIndex())
+""").contains(": withIndex"))
+      assert(messagesOf("""val xs = [1]
+println(xs.indexed())
+""").contains(": withIndex"))
+    }
+  }
+}
+
+new IndexedIterationSpec().run()

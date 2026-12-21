@@ -1,0 +1,106 @@
+import { regression.ShellSuite }
+
+class ExtensionErasureDuplicateCallSpec extends ShellSuite {
+  def codes(src: String): List[String?] = allCodes(src, "test.on", 10)
+  val lambdaTwins: String = """extension String {
+  def p(f: (Int) -> Int): String = "i"
+  def p(f: (String) -> String): String = "s"
+}
+"""
+  val swappedLambdaTwins: String = """extension String {
+  def p(f: (String) -> String): String = "s"
+  def p(f: (Int) -> Int): String = "i"
+}
+"""
+  val listTwins: String = """extension String {
+  def q(xs: List[Int]): String = "i"
+  def q(xs: List[String]): String = "s"
+}
+"""
+
+public:
+  def this {
+    // a call to an extension name that has an erasure duplicate in its block (#2475)
+    test("reports only E0084 when the call matches the first twin") {
+      assertEquals(codes(lambdaTwins + """IO::println("a".p((x: Int) -> x))
+"""), ["E0084"])
+    }
+
+    test("reports only E0084 when the call matches the second twin") {
+      assertEquals(codes(lambdaTwins + """IO::println("a".p((x: String) -> x))
+"""), ["E0084"])
+    }
+
+    test("reports only E0084 whichever order the twins are declared in") {
+      assertEquals(codes(swappedLambdaTwins + """IO::println("a".p((x: Int) -> x))
+"""), ["E0084"])
+      assertEquals(codes(swappedLambdaTwins + """IO::println("a".p((x: String) -> x))
+"""), ["E0084"])
+    }
+
+    test("reports only E0084 for non-lambda twins, called with either argument type") {
+      assertEquals(codes(listTwins + """val ys: List[String] = ["a"]
+IO::println("a".q(ys))
+"""), ["E0084"])
+      assertEquals(codes(listTwins + """val ns: List[Int] = [1]
+IO::println("a".q(ns))
+"""), ["E0084"])
+    }
+
+    test("reports only E0084 for a safe call") {
+      assertEquals(codes(listTwins + """val s: String? = "a"
+val ys: List[String] = ["a"]
+IO::println(s?.q(ys))
+"""), ["E0084"])
+    }
+
+    test("still reports an error inside either twin's body") {
+      val src = """extension String {
+  def q(xs: List[Int]): String = "i"
+  def q(xs: List[String]): String = undefinedName
+}
+"""
+      assert(codes(src).contains("E0084"))
+      assert(codes(src).size == 2)
+    }
+
+    test("still reports an error inside the call's own arguments") {
+      val result = codes(listTwins + """IO::println("a".q(undefinedName))
+""")
+      assert(result.contains("E0084"))
+      assert(result.size == 2)
+    }
+
+    test("still reports an error inside a lambda argument (#2550)") {
+      val typed = codes(lambdaTwins + """IO::println("a".p((x: Int) -> undefinedName))
+""")
+      assertEquals(typed.sorted, ["E0002", "E0084"])
+      val untyped = codes(lambdaTwins + """IO::println("a".p { x -> undefinedName2 })
+""")
+      assertEquals(untyped.sorted, ["E0002", "E0084"])
+      val member = codes(lambdaTwins + """IO::println("a".p { x -> x.nope() })
+""")
+      assert(member.contains("E0005") && member.contains("E0084"))
+    }
+
+    test("still reports a type mismatch inside an untyped trailing lambda (#3011)") {
+      val src = lambdaTwins + """IO::println("a".p { x -> val s: String = 3; x })
+"""
+      assertEquals(codes(src).sorted, ["E0000", "E0084"])
+    }
+
+    // extension overloads that differ after erasure
+    test("still resolve") {
+      val result = codes("""extension String {
+  def p(f: (Int) -> Int): String = "i"
+  def p(n: Int): String = "n"
+}
+IO::println("a".p((x: Int) -> x))
+IO::println("a".p(1))
+""")
+      assert(result.isEmpty())
+    }
+  }
+}
+
+new ExtensionErasureDuplicateCallSpec().run()

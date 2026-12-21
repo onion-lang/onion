@@ -30,6 +30,20 @@ public:
     return String::join(separator, lines)
   }
 
+  def allCodes(source: String, file: String, limit: Int): List[String?] {
+    val codes = new ArrayList[String?]()
+    foreach error in errors(source, file, limit) { codes.add(error.errorCodeOrNull()) }
+    return codes
+  }
+
+  def hasCode(problems: List[CompileError], code: String): Boolean =
+    anyDiagnostic(problems, (error: CompileError) -> error.errorCodeOrNull() == code)
+
+  def anyDiagnostic(problems: List[CompileError], matches: (CompileError) -> Boolean): Boolean {
+    foreach problem in problems { if matches(problem) { return true } }
+    return false
+  }
+
   def errorCodes(source: String, file: String, limit: Int): List[String] {
     val codes = new ArrayList[String]()
     foreach error in errors(source, file, limit) {

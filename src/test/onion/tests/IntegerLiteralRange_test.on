@@ -1,0 +1,37 @@
+import { regression.ShellSuite; java.lang.Long as JLong }
+
+/**
+ * Integer literal parsing never throws an internal error (I0000). `Int.MIN` and
+ * `Long.MIN` magnitudes parse (they used to crash the parser with a
+ * NumberFormatException); a genuinely out-of-range literal is a clean error.
+ */
+class IntegerLiteralRangeSpec extends ShellSuite {
+public:
+  def this {
+    test("parses Integer.MIN_VALUE as -2147483648") {
+      assertSuccess(-2147483648, runScript("def main(args: String[]): Int { return -2147483648 }", "None"))
+    }
+
+    test("parses Long.MIN_VALUE") {
+      assertSuccess(JLong::MIN_VALUE, runScript("def main(args: String[]): Long { return -9223372036854775808L }", "None"))
+    }
+
+    test("parses Integer.MAX_VALUE") {
+      assertSuccess(2147483647, runScript("def main(args: String[]): Int { return 2147483647 }", "None"))
+    }
+
+    test("parses a full-width hex pattern") {
+      assertSuccess(-1, runScript("def main(args: String[]): Int { return 0xFFFFFFFF }", "None"))
+    }
+
+    test("reports a clean error for an out-of-range int literal (no crash)") {
+      assertFailure(-1, runScript("def main(args: String[]): void { val i: Int = 5000000000 }", "None"))
+    }
+
+    test("reports a clean error for an out-of-range byte literal") {
+      assertFailure(-1, runScript("def main(args: String[]): void { val b: Byte = 1000B }", "None"))
+    }
+  }
+}
+
+new IntegerLiteralRangeSpec().run()

@@ -1,0 +1,107 @@
+import { regression.ShellSuite }
+
+/**
+ * `select scrutinee { ... }` where `scrutinee: T?` (a nullable value, never
+ * null-checked) either reported the misleading `E0020` ("this method cannot
+ * return a value") in expression position, or compiled with **no diagnostic
+ * at all** in statement position -- a genuine silent miscompile: every case's
+ * `instanceof`-style check fails against a null scrutinee, so the whole
+ * select body silently does nothing at runtime, instead of the null-safety
+ * error (`E0070`, `NULLABLE_MEMBER_ACCESS`) that every other dereference-like
+ * use of a nullable value (member access, indexing, operators, conditions,
+ * `foreach`, destructuring, array size, `throw`, try-with-resources) already
+ * reports.
+ *
+ * `SelectExpressionTyping.typeSelectExpression` never checked the typed
+ * scrutinee for `NullableType` up front: `conditionClass` (used to look up
+ * a sealed/enum hierarchy for the exhaustiveness check) unwrapped
+ * `AppliedClassType` but not `NullableType`, so a nullable scrutinee's raw
+ * class never matched `classDef.isSealed`/`isEnum` and the exhaustiveness
+ * check -- and with it, any diagnostic -- was silently skipped. Fixed by
+ * reporting `NULLABLE_MEMBER_ACCESS` for a `NullableType` scrutinee up
+ * front, mirroring the equivalent `throw`/`foreach`/condition checks.
+ */
+class NullableSelectScrutineeSpec extends ShellSuite {
+  def errorCodes(src: String): List[String] = errorCodes(src, "test.on", 10)
+  val shapeEnum: String = """
+enum Shape {
+  case Circle(radius: Double)
+  case Square(side: Double)
+}
+"""
+
+public:
+  def this {
+    test("reports E0070, not the misleading E0020, for a nullable scrutinee in expression position") {
+      val codes = errorCodes(shapeEnum + """
+class Test {
+public:
+  static def describe(s: Shape?): String = select s {
+    case c is Circle: "circle"
+    case sq is Square: "square"
+  }
+  static def main(args: String[]): Int {
+    IO::println(describe(new Circle(1.0)))
+    return 0
+  }
+}
+""")
+      assert(codes.contains("E0070"), codes.toString())
+      assert(!codes.contains("E0020"), codes.toString())
+    }
+
+    test("reports E0070 instead of silently compiling with no diagnostic in statement position") {
+      val codes = errorCodes(shapeEnum + """
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val s: Shape? = null
+    select s {
+      case c is Circle: IO::println("circle")
+      case sq is Square: IO::println("square")
+    }
+    IO::println("after select")
+    return 0
+  }
+}
+""")
+      assert(codes.contains("E0070"), codes.toString())
+    }
+
+    test("still compiles a genuinely non-nullable, exhaustive select with no errors") {
+      val codes = errorCodes(shapeEnum + """
+class Test {
+public:
+  static def describe(s: Shape): String = select s {
+    case c is Circle: "circle"
+    case sq is Square: "square"
+  }
+  static def main(args: String[]): Int {
+    IO::println(describe(new Circle(1.0)))
+    return 0
+  }
+}
+""")
+      assert(codes.isEmpty(), codes.toString())
+    }
+
+    test("still compiles a nullable scrutinee once asserted non-null with !!") {
+      val codes = errorCodes(shapeEnum + """
+class Test {
+public:
+  static def describe(s: Shape?): String = select s!! {
+    case c is Circle: "circle"
+    case sq is Square: "square"
+  }
+  static def main(args: String[]): Int {
+    IO::println(describe(new Circle(1.0)))
+    return 0
+  }
+}
+""")
+      assert(codes.isEmpty(), codes.toString())
+    }
+  }
+}
+
+new NullableSelectScrutineeSpec().run()

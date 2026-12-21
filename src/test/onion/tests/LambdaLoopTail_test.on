@@ -1,0 +1,35 @@
+import { regression.ShellSuite }
+
+/** A block lambda that ends with a `do`/`while` or a labelled loop runs that loop (#3030). */
+class LambdaLoopTailSpec extends ShellSuite {
+  def count(tail: String): onion.tools.ShellOutcome =
+    runScript("""
+class Test {
+public:
+  static def run(f: () -> void): void { f() }
+  static def main(args: String[]): Int {
+    var n = 0
+    run(() -> { $tail })
+    return n
+  }
+}
+""".replace("$tail", tail), "LambdaLoopTail.on")
+
+public:
+  def this {
+    // a lambda ending with a loop
+    test("runs a trailing do/while") {
+      assertSuccess(1, count("do { n += 1 } while false"))
+    }
+
+    test("runs a trailing labelled while") {
+      assertSuccess(1, count("var i = 0; lbl: while i < 1 { n += 1; i += 1 }"))
+    }
+
+    test("still runs a loop followed by a statement") {
+      assertSuccess(2, count("do { n += 1 } while false; n += 1"))
+    }
+  }
+}
+
+new LambdaLoopTailSpec().run()

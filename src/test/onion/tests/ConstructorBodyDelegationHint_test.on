@@ -1,0 +1,74 @@
+import { regression.ShellSuite }
+
+/**
+ * A Java/Kotlin-style `this(...)` / `super(...)` statement as the first line of a
+ * constructor body. Onion delegates in the header (`def this(s: Int) : this(s, s)`),
+ * so the bare syntax error should point there (#2466).
+ */
+class ConstructorBodyDelegationHintSpec extends ShellSuite {
+  def messages(src: String): String = messages(src, "test.on", 10, """
+""")
+
+public:
+  def this {
+    // constructor delegation written in the body
+    test("hints at the header form for `this(...)` on its own line") {
+      val msgs = messages("""
+class R(val w: Int, val h: Int) {
+public:
+  def this(s: Int) {
+    this(s, s)
+  }
+}
+""")
+      assert(msgs.contains(": this(s, s)"), msgs.toString())
+    }
+
+    test("hints at the extends clause for `def this(..): super(...)`") {
+      val msgs = messages("""
+class Base(a: Int) { public: def this(a: Int, b: Int) { } }
+class Lru(val cap: Int) extends Base(1) {
+public:
+  def this(c: Int, d: Int): super(1, 2) { this.cap = c }
+}
+""")
+      assert(msgs.contains("extends"), msgs.toString())
+      assert(msgs.contains("Hint") || msgs.contains("ヒント"), msgs)
+    }
+
+    test("hints at the header form for a one-line `{ this(s, s) }`") {
+      val msgs = messages("""
+class R(val w: Int, val h: Int) {
+public:
+  def this(s: Int) { this(s, s) }
+}
+""")
+      assert(msgs.contains(": this(s, s)"), msgs.toString())
+    }
+
+    test("hints at the `extends` clause for `super(...)`") {
+      val msgs = messages("""
+class Base(val v: Int)
+class D(val w: Int) extends Base(w) {
+public:
+  def this() {
+    super(1)
+  }
+}
+""")
+      assert(msgs.contains("extends Base(x)"), msgs.toString())
+    }
+
+    test("does not fire for the header form") {
+      val msgs = messages("""
+class R(val w: Int, val h: Int) {
+public:
+  def this(s: Int) : this(s, s) { }
+}
+""")
+      assert(msgs.isEmpty(), msgs.toString())
+    }
+  }
+}
+
+new ConstructorBodyDelegationHintSpec().run()

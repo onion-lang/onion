@@ -1,0 +1,54 @@
+import { regression.ShellSuite }
+
+/**
+ * A boxed value -- a `List[Int]` element (`xs[0]`, an unannotated `foreach i in xs`) --
+ * passed to a Java method overloaded on `int` and `Object` (`StringBuilder.append`) was
+ * E0006 "applicable for both append(Int) and append(Object)". Java picks the overload
+ * reached without unboxing (JLS 15.12.2 phase 1), so `append(Object)` wins; Onion now
+ * does the same. A primitive argument still prefers the primitive overload.
+ */
+class BoxedArgumentOverloadSpec extends ShellSuite {
+  def eval(body: String): onion.tools.ShellOutcome =
+    runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val sb = new StringBuilder()
+    $body
+    return sb.toString()
+  }
+}
+""".replace("$body", body), "None")
+
+public:
+  def this {
+    // a boxed argument to an int/Object overload
+    test("a List element read by index") {
+      assertSuccess("1", eval("""val xs = [1, 2]
+sb.append(xs[0])"""))
+    }
+
+    test("an unannotated foreach variable over a range") {
+      assertSuccess("123", eval("foreach i in 1..3 { sb.append(i) }"))
+    }
+
+    test("an unannotated foreach variable over a List") {
+      assertSuccess("4,5,", eval("foreach i in [4, 5] { sb.append(i).append(\",\") }"))
+    }
+
+    test("a primitive argument still takes the primitive overload") {
+      assertSuccess("7", eval("""val n: Int = 7
+sb.append(n)"""))
+    }
+
+    test("List.remove with a boxed value removes by value, as in Java") {
+      assertSuccess("[10]", eval("""val xs = new java.util.ArrayList[Int]()
+xs.add(10); xs.add(20)
+val v = xs[1]
+xs.remove(v)
+sb.append(xs.toString())"""))
+    }
+  }
+}
+
+new BoxedArgumentOverloadSpec().run()

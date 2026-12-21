@@ -1,0 +1,30 @@
+import { regression.ShellSuite }
+
+class MutualRecursionOverloadSpec extends ShellSuite {
+public:
+  def this {
+    // @TailRecursive mutual recursion with an overload outside the group
+    test("keeps the overload a plain call instead of jumping into the group member") {
+      val script = """
+class M {
+private:
+  static @TailRecursive def a(n: Int): String {
+    if n == 0 { return "A0" }
+    return b(n - 1)
+  }
+  static def a(s: String): String = "other:" + s
+  static @TailRecursive def b(n: Int): String {
+    if n == 0 { return a("x") }
+    return a(n - 1)
+  }
+public:
+  static def main(args: String[]): String = a(3) + "," + a(4)
+}
+"""
+      val result = runScript(script, "MutualRecursionOverload.on")
+      assertSuccess("other:x,A0", result)
+    }
+  }
+}
+
+new MutualRecursionOverloadSpec().run()

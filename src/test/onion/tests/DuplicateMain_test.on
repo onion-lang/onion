@@ -1,0 +1,33 @@
+import { regression.ShellSuite }
+
+/**
+ * A top-level `def main(args: String[])` must be used as the entry point (it is
+ * a public static method on the synthesized top-level class), not collide with a
+ * synthesized main. Historically this produced a ClassFormatError, then a
+ * spurious E0010; now the user's main is simply used ([#189]).
+ */
+class DuplicateMainSpec extends ShellSuite {
+public:
+  def this {
+    // top-level def main(args: String[]) collision
+    test("uses the user's top-level main as the entry point") {
+      val result = runScript("""
+def main(args: String[]): void {
+  IO::println("user main")
+}
+""", "DuplicateMain.on")
+      assertSuccess(null, result)
+    }
+
+    test("does NOT report a duplicate error for zero-arg main") {
+      val result = runScript("""
+def main(): void {
+  IO::println("ok")
+}
+""", "ZeroArgNoDuplicate.on")
+      assertSuccess(null, result)
+    }
+  }
+}
+
+new DuplicateMainSpec().run()

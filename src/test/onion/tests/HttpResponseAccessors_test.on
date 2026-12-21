@@ -1,0 +1,38 @@
+import { regression.ShellSuite }
+
+/**
+ * `Http.Response` exposed `status`/`body`/`headers` only as fields, so `r.status()` -- the
+ * spelling `Server.Response.status()`, `HttpFailure.kind()` and every record accessor use --
+ * was E0005. Accessor methods of the same names now sit beside the fields; both spellings
+ * work.
+ */
+class HttpResponseAccessorsSpec extends ShellSuite {
+  def eval(body: String): onion.tools.ShellOutcome =
+    runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val r = new Http.Response(201, "made", ["Content-Type: text/plain"])
+    $body
+  }
+}
+""".replace("$body", body), "None")
+
+public:
+  def this {
+    // Http.Response accessors
+    test("status(), body() and headers() as methods") {
+      assertSuccess("201made1", eval("return \"\" + r.status() + r.body() + r.headers().size"))
+    }
+
+    test("the fields still work") {
+      assertSuccess("201made", eval("return \"\" + r.status + r.body"))
+    }
+
+    test("prints its status and body size, not an object address (#3301)") {
+      assertSuccess("Http.Response(201, 4 bytes)", eval("return \"\" + r"))
+    }
+  }
+}
+
+new HttpResponseAccessorsSpec().run()

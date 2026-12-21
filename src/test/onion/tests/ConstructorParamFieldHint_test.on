@@ -1,0 +1,39 @@
+import { regression.ShellSuite }
+
+/**
+ * A plain primary-constructor parameter (no `val`/`var`) is not a field, so a method that reads
+ * it is E0002. The error names the fix instead of a similar-looking local (#2515).
+ */
+class ConstructorParamFieldHintSpec extends ShellSuite {
+  def messages(src: String): String = messages(src, "test.on", 10, """
+""")
+
+public:
+  def this {
+    // plain primary constructor parameter read in a method
+    test("says it is a constructor parameter and suggests val") {
+      val msgs = messages("""class Lru(cap: Int) {
+public:
+  def over(n: Int): Boolean = n > cap
+}
+""")
+      assert(msgs.contains("val cap"), msgs.toString())
+    }
+
+    test("does not fire for a val parameter or an unrelated unknown name") {
+      assert(messages("""class Lru(val cap: Int) {
+public:
+  def over(n: Int): Boolean = n > cap
+}
+""") == "")
+      val msgs = messages("""class Lru(cap: Int) {
+public:
+  def over(n: Int): Boolean = n > other
+}
+""")
+      assert(msgs.contains("other") && !msgs.contains("val other"), msgs)
+    }
+  }
+}
+
+new ConstructorParamFieldHintSpec().run()

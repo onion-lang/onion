@@ -1,0 +1,40 @@
+import { regression.ShellSuite }
+
+/** #3530: an empty `[]` passed to a Java method's bounded type variable takes the bound, not `Object`. */
+class EmptyLiteralBoundedJavaTypeVariableSpec extends ShellSuite {
+  def runMain(body: String): onion.tools.ShellOutcome =
+    runScript("""
+class EmptyBound {
+public:
+  static def main(args: String[]): String {
+    $body
+  }
+}
+""".replace("$body", body), "EmptyBound.on")
+
+public:
+  def this {
+    // an empty list literal passed to a bounded Java type variable
+    test("compiles Stats::median([]) and returns the documented 0.0") {
+      assertSuccess("0.0", runMain("return \"\" + Stats::median([])"))
+    }
+
+    test("compiles Stats::average([]) too") {
+      assertSuccess("0.0", runMain("return \"\" + Stats::average([])"))
+    }
+
+    test("still infers from a non-empty literal") {
+      assertSuccess("3.0", runMain("return \"\" + Stats::median([1, 3, 5])"))
+    }
+
+    test("still accepts an unbounded Java type variable") {
+      assertSuccess("0", runMain("return \"\" + Collections::unmodifiableList([]).size"))
+    }
+
+    test("lets a later argument fix the type variable") {
+      assertSuccess("true", runMain("val xs: List[String] = Collections::nCopies(2, \"a\"); return \"\" + Collections::disjoint([], xs)"))
+    }
+  }
+}
+
+new EmptyLiteralBoundedJavaTypeVariableSpec().run()

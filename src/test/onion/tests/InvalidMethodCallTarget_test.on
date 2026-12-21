@@ -1,0 +1,53 @@
+import { regression.ShellSuite }
+
+/**
+ * E0041 (INVALID_METHOD_CALL_TARGET) is reported from several sites in
+ * MethodTargetTypingSupport/ConstructionTyping/AssignmentTyping, but had no
+ * regression coverage at all before this spec.
+ */
+class InvalidMethodCallTargetSpec extends ShellSuite {
+  def errors(src: String): List[onion.compiler.CompileError] = errors(src, "test.on", 10)
+
+public:
+  def this {
+    // indexing a value whose type isn't a usable receiver
+    test("reports E0070, not E0041, when indexing a nullable class-typed value") {
+      val results = errors("""
+class Box {
+public:
+  def this {}
+}
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val b: Box? = null;
+    val v = b[0];
+    return 0;
+  }
+}
+""")
+      assert(hasCode(results, "E0070"))
+      assert(!hasCode(results, "E0041"))
+    }
+
+    test("does not report E0041 when indexing a non-null class-typed value with a get method") {
+      val results = errors("""
+class Box {
+public:
+  def this {}
+  def get(i: Int): Int = i
+}
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val b: Box = new Box();
+    return b[0];
+  }
+}
+""")
+      assert(!hasCode(results, "E0041"))
+    }
+  }
+}
+
+new InvalidMethodCallTargetSpec().run()

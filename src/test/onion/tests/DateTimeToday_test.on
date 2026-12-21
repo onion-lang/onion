@@ -1,0 +1,34 @@
+import { regression.ShellSuite }
+
+/**
+ * `DateTime::today()` was E0005 ("did you mean: day"), though every DateTime value is an
+ * epoch-millis Long and "the start of today" is a staple of date scripts. It now returns
+ * `startOfDay(now())`, in the same default time zone the other DateTime functions use.
+ */
+class DateTimeTodaySpec extends ShellSuite {
+  def eval(body: String): onion.tools.ShellOutcome =
+    runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    $body
+  }
+}
+""".replace("$body", body), "None")
+
+public:
+  def this {
+    // DateTime::today
+    test("is the start of the current day") {
+      assertSuccess("true", eval("""val t = DateTime::today()
+val ok = t == DateTime::startOfDay(DateTime::now()) && DateTime::hour(t) == 0 && DateTime::minute(t) == 0
+return "" + ok"""))
+    }
+
+    test("formats as today's date") {
+      assertSuccess("true", eval("return \"\" + (DateTime::format(DateTime::today(), \"yyyy-MM-dd\") == DateTime::nowString(\"yyyy-MM-dd\"))"))
+    }
+  }
+}
+
+new DateTimeTodaySpec().run()

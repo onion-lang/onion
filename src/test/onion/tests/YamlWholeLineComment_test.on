@@ -1,0 +1,37 @@
+import { regression.ShellSuite }
+
+/** `Yaml::parse` skips whole-line `# comment` lines, as hand-edited config files have them. */
+class YamlWholeLineCommentSpec extends ShellSuite {
+  def parsed(yaml: String): onion.tools.ShellOutcome =
+    runScript("""
+import { onion.Yaml::*; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Yaml::parse("$yaml").toString()
+  }
+}
+""".replace("$yaml", yaml), "None")
+
+public:
+  def this {
+    // Yaml::parse whole-line comments
+    test("skips a leading comment line in a mapping") {
+      assertSuccess("{a=1}", parsed("# header\\na: 1\\n"))
+    }
+
+    test("skips an indented comment between entries") {
+      assertSuccess("{a=1, b=2}", parsed("a: 1\\n  # note\\nb: 2\\n"))
+    }
+
+    test("skips comment lines in a sequence of mappings") {
+      assertSuccess("[{n=a}, {n=b}]", parsed("# list\\n- n: a\\n# between\\n- n: b\\n"))
+    }
+
+    test("a comment-only document is an empty mapping") {
+      assertSuccess("{}", parsed("# nothing\\n"))
+    }
+  }
+}
+
+new YamlWholeLineCommentSpec().run()

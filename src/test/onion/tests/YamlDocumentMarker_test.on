@@ -1,0 +1,59 @@
+import { regression.ShellSuite }
+
+/** `Yaml::parse` skips a leading `---` and a trailing `...`; a second document is rejected. */
+class YamlDocumentMarkerSpec extends ShellSuite {
+  def parsed(yaml: String): onion.tools.ShellOutcome =
+    runScript("""
+import { onion.Yaml::*; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return Yaml::parse("$yaml").toString()
+  }
+}
+""".replace("$yaml", yaml), "None")
+  def parsedOrNull(yaml: String): onion.tools.ShellOutcome =
+    runScript("""
+import { onion.Yaml::*; }
+class Test {
+public:
+  static def main(args: String[]): String {
+    return "" + Yaml::parseOrNull("$yaml")
+  }
+}
+""".replace("$yaml", yaml), "None")
+
+public:
+  def this {
+    // Yaml::parse document markers
+    test("skips a leading --- in a mapping") {
+      assertSuccess("{name=Alice, age=30}", parsed("---\\nname: Alice\\nage: 30\\n"))
+    }
+
+    test("skips a --- after leading comments") {
+      assertSuccess("{a=1}", parsed("# header\\n---\\na: 1\\n"))
+    }
+
+    test("skips a trailing ...") {
+      assertSuccess("{name=Alice}", parsed("name: Alice\\n...\\n"))
+    }
+
+    test("skips --- and ... around a sequence") {
+      assertSuccess("[{n=a}, {n=b}]", parsed("---\\n- n: a\\n- n: b\\n...\\n"))
+    }
+
+    test("a --- alone is an empty mapping") {
+      assertSuccess("{}", parsed("---\\n"))
+    }
+
+    test("rejects a second document") {
+      assertSuccess("null", parsedOrNull("a: 1\\n---\\nb: 2\\n"))
+    }
+
+    test("rejects data after ...") {
+      assertSuccess("null", parsedOrNull("a: 1\\n...\\nb: 2\\n"))
+    }
+  }
+}
+
+new YamlDocumentMarkerSpec().run()

@@ -1,0 +1,71 @@
+import { regression.ShellSuite }
+
+/** `null` never fills a primitive constructor parameter (#2828): it is a compile
+  * error, as for a method call, not a run-time null-value crash. */
+class ConstructorNullPrimitiveSpec extends ShellSuite {
+  def errorCodes(src: String): List[String] = errorCodes(src, "test.on", 10)
+  val cls: String = "\nclass A {\npublic:\n  def this(n: Int) { println(\"I\" + n) }\n}\n    "
+
+public:
+  def this {
+    // null passed to a primitive constructor parameter
+    test("is a compile error") {
+      assertFailure(-1, runScript(cls + """
+new A(null)
+""", "None"))
+    }
+
+    test("is a compile error through `extends A(null)`") {
+      assertFailure(-1, runScript(cls + """
+class B extends A(null)
+new B()
+""", "None"))
+    }
+
+    test("is a compile error through `: this(null)`") {
+      val src = cls.replace("def this(n: Int) { println(\"I\" + n) }", """def this(n: Int) { println("I" + n) }
+  def this : this(null) { }""")
+      assertFailure(-1, runScript(src + """
+new A()
+""", "None"))
+    }
+
+    test("picks the nullable overload for `extends A(null)`, as `new A(null)` does") {
+      val src = "\nclass A {\npublic:\n  def this(s: String?, b: Int = 2) { println(\"S\" + s + b) }\n  def this(n: Int) { println(\"I\" + n) }\n}\nclass B extends A(null)\ndef main(args: String[]): Int { new B(); return 0 }\n        "
+      assertSuccess(0, runScript(src, "None"))
+    }
+
+    test("still accepts an Int argument") {
+      assertSuccess(0, runScript(cls + """
+def main(args: String[]): Int { new A(1); return 0 }
+""", "None"))
+    }
+
+    test("still accepts null for a nullable parameter") {
+      assertSuccess(0, runScript("\nclass B {\npublic:\n  def this(s: String?) { println(\"B\" + s) }\n}\ndef main(args: String[]): Int { new B(null); return 0 }\n        ", "None"))
+    }
+
+    // null passed to a primitive method parameter
+    test("is E0000 for a top-level function") {
+      assertEquals(errorCodes("""def f(n: Int): void { println(n) }
+f(null)
+"""), ["E0000"])
+    }
+
+    test("is E0000 for an instance method") {
+      val src = cls.replace("def this(n: Int) { println(\"I\" + n) }", """def this(n: Int) { }
+  def m(n: Int): void { println(n) }""")
+      assertEquals(errorCodes(src + """
+new A(1).m(null)
+"""), ["E0000"])
+    }
+
+    test("is E0000 for the null among several arguments") {
+      assertEquals(errorCodes("""def h(n: Int, s: String): void { println(s) }
+h(null, "x")
+"""), ["E0000"])
+    }
+  }
+}
+
+new ConstructorNullPrimitiveSpec().run()

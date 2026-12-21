@@ -1,0 +1,39 @@
+import { regression.ShellSuite }
+
+/**
+ * `new P()` for a protected constructor of a class in another package compiled, then the
+ * class failed to load with VerifyError "Bad access to protected <init>" (#2918). Java allows
+ * it only through `super(...)`, so `new` is E0013 and a subclass's `: super(...)` still works.
+ */
+class ProtectedConstructorNewSpec extends ShellSuite {
+  def codes(src: String): List[String?] = allCodes(src, "test.on", 10)
+
+public:
+  def this {
+    // a protected constructor of a class in another package
+    test("new inside a subclass is E0013, not a VerifyError") {
+      val src = """import { java.io.ObjectInputStream }
+class S extends ObjectInputStream {
+public:
+  def this() { }
+  def mk(): ObjectInputStream = new ObjectInputStream()
+}
+println("x")
+"""
+      assertEquals(codes(src), ["E0013"])
+    }
+
+    test("the subclass's own constructor and new of it still compile") {
+      val src = """class L extends ClassLoader {
+public:
+  def this() { }
+  def again(): L = new L()
+}
+println("x")
+"""
+      assert(codes(src).isEmpty())
+    }
+  }
+}
+
+new ProtectedConstructorNewSpec().run()

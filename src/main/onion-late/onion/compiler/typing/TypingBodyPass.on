@@ -8,11 +8,10 @@ import {
   onion.compiler.Typing
   onion.compiler.typing.session.BodyTypingContext
   onion.compiler.typing.session.TypingUnitContext
-  scala.Option
 }
 
 /** One pass per compilation unit. Defaults are scheduled across units before run(). */
-final class TypingBodyPass conforms TypingBody {
+final class TypingBodyPass {
   val typing: Typing
   val unit: AST.CompilationUnit
   val bodyContext: BodyTypingContext
@@ -85,13 +84,13 @@ public:
   }
 
   def owner(): Typing = typing
-  def operators(): Operators = ops
-  def controlExpressionTyping(): ControlExpressions = control
+  def operators(): OnionOperatorTyping = ops
+  def controlExpressionTyping(): OnionControlExpressions = control
   def typeSelectStatement(node: AST.SelectExpression, context: LocalContext): TypedAST.Term =
     selections.typeSelect(node, context, true, null)
-  def methodBodies(): MethodBodies = methods
-  def contractClauses(): ContractClauseTyping = clauses
-  def parameterDefaults(): ParameterDefaults = defaults
+  def methodBodies(): OnionMethodBodies = methods
+  def contractClauses(): OnionContractClauses = clauses
+  def parameterDefaults(): OnionParameterDefaults = defaults
   def predefineRecordDefaults(node: AST.RecordDeclaration): void =
     declarationTyping.predefineRecordDefaults(declarations, node)
 
@@ -104,13 +103,13 @@ public:
     script.finishUnit(top, prepared)
   }
 
-  def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): Option[TypedAST.Term] {
+  def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term? {
     val mark = typing.mutedBoundErrorMark()
-    val result: Option[TypedAST.Term] = Option::apply(dispatch.typed(node, context, expected))
-    if result.isDefined() { typing.put(node, result.get()) }
+    val result: TypedAST.Term? = dispatch.typed(node, context, expected)
+    if result != null { typing.put(node, result) }
     // A muted bound error belongs to this result. Report it only when the term is kept (#2538).
-    typing.claimMutedBoundErrors(mark, node, if result.isDefined() { result.get() } else { null })
-    if result.isDefined() { typing.reportBoundErrorsKeptIn(result.get()) }
+    typing.claimMutedBoundErrors(mark, node, result)
+    if result != null { typing.reportBoundErrorsKeptIn(result) }
     return result
   }
 
@@ -120,27 +119,27 @@ public:
     // Type every argument even after an error, to collect the rest of the diagnostics.
     for var i: Int = 0; i < nodes.length; i++ {
       val result = typed(nodes[i], context, CallParts::noType())
-      if result.isDefined() { terms[i] = result.get() } else { failed = true }
+      if result != null { terms[i] = result } else { failed = true }
     }
     if failed { return CallParts::noTerms() }
     return terms
   }
 
   // A bare identifier can refer to a zero-argument sibling, including a static one (#2299).
-  def trySelfMethodQuiet(node: AST.Id, context: LocalContext): Option[TypedAST.Term] {
+  def trySelfMethodQuiet(node: AST.Id, context: LocalContext): TypedAST.Term? {
     if context.isStatic() {
       val siblings = bodyContext.definition().methods(node.name())
       for var i: Int = 0; i < siblings.length; i++ {
         val m = siblings[i]
         if host.isStaticMember(m.modifier()) && m.arguments().length == 0 {
           val call = new AST.UnqualifiedMethodCall(node.location(), node.name(), java.util.Collections::emptyList(), java.util.Collections::emptyList())
-          return Option::apply(calls.typeUnqualifiedMethodCall(call, context, CallParts::noType()))
+          return calls.typeUnqualifiedMethodCall(call, context, CallParts::noType())
         }
       }
-      return Option::empty()
+      return null
     }
     val target = new AST.CurrentInstance(node.location())
-    return Option::apply(calls.tryMemberSelectionQuiet(new AST.MemberSelection(node.location(), target, node.name()), context))
+    return calls.tryMemberSelectionQuiet(new AST.MemberSelection(node.location(), target, node.name()), context)
   }
 
   def staticMemberSelection(node: AST.StaticMemberSelection): TypedAST.Term {
@@ -162,8 +161,8 @@ public:
     return new TypedAST.StatementBlock(statements)
   }
 
-  def binaryKind(name: String): Object = TypingBody::binaryKind(name)
-  def unaryKind(name: String): Object = TypingBody::unaryKind(name)
+  def binaryKind(name: String): Object = TypedAST.BinaryTerm.Kind::valueOf(name)
+  def unaryKind(name: String): Object = TypedAST.UnaryTerm.Kind::valueOf(name)
 
   def createEqualsForRef(lhs: TypedAST.Term, rhs: TypedAST.Term): TypedAST.Term =
     ops.createEquals(binaryKind("EQUAL"), lhs, rhs)
@@ -180,8 +179,8 @@ public:
   def onionMadeCollection(term: TypedAST.Term): Boolean =
     assign.onionMadeCollection(term)
 
-  def elementReadReceiver(term: TypedAST.Term): Option[TypedAST.Term] =
-    Option::apply(assign.elementReadReceiver(term) as TypedAST.Term)
+  def elementReadReceiver(term: TypedAST.Term): TypedAST.Term? =
+    assign.elementReadReceiver(term)
 
   def processAssignable(node: AST.Node, expected: TypedAST.Type, actual: TypedAST.Term, suppressNullWarning: Boolean): TypedAST.Term =
     assign.processAssignable(node, expected, actual, suppressNullWarning)
@@ -210,11 +209,11 @@ public:
   def processFunctionDeclaration(node: AST.FunctionDeclaration): void =
     typeBodies.processFunctionDeclaration(node)
 
-  def processGlobalVariableDeclaration(node: AST.GlobalVariableDeclaration, context: LocalContext): Option[TypedAST.ActionStatement] =
-    Option::apply(typeBodies.processGlobalVariableDeclaration(node, context))
+  def processGlobalVariableDeclaration(node: AST.GlobalVariableDeclaration, context: LocalContext): TypedAST.ActionStatement? =
+    typeBodies.processGlobalVariableDeclaration(node, context)
 
-  def typeMemberSelection(node: AST.MemberSelection, context: LocalContext): Option[TypedAST.Term] =
-    Option::apply(calls.typeMemberSelection(node, context))
+  def typeMemberSelection(node: AST.MemberSelection, context: LocalContext): TypedAST.Term? =
+    calls.typeMemberSelection(node, context)
 
   def isValidCast(source: TypedAST.Type, destination: TypedAST.Type): Boolean =
     casts.isValidCast(source, destination)
@@ -225,11 +224,11 @@ public:
   def translate(node: AST.BlockElement, context: LocalContext): TypedAST.ActionStatement =
     lowering.translate(node, context)
 
-  def processTopLevelVarDeclaration(node: AST.LocalVariableDeclaration, klass: TypedAST.ClassDefinition, context: LocalContext): Option[TypedAST.ActionStatement] =
-    Option::apply(typeBodies.processTopLevelVarDeclaration(node, klass, context))
+  def processTopLevelVarDeclaration(node: AST.LocalVariableDeclaration, klass: TypedAST.ClassDefinition, context: LocalContext): TypedAST.ActionStatement? =
+    typeBodies.processTopLevelVarDeclaration(node, klass, context)
 
   def defaultValue(typeRef: TypedAST.Type): TypedAST.Term =
-    TypingBody::defaultTerm(typeRef)
+    TypedAST.Term::defaultValue(typeRef)
 
   def findMethod(node: AST.Node, target: TypedAST.ObjectType, name: String): TypedAST.Method =
     lookups.findMethod(node, target, name, new TypedAST.Term[0])
@@ -243,17 +242,17 @@ public:
   def typeNames(types: TypedAST.Type[]): String[] =
     lookups.typeNames(types)
 
-  def tryFindMethod(node: AST.Node, target: TypedAST.ObjectType, name: String, params: TypedAST.Term[], receiver: TypedAST.Type): scala.util.Either[Object, TypedAST.Method] =
-    TypingBody::lookupResult(lookups.tryFindMethod(node, target, name, params, receiver))
+  def tryFindMethod(node: AST.Node, target: TypedAST.ObjectType, name: String, params: TypedAST.Term[], receiver: TypedAST.Type): Object =
+    lookups.tryFindMethod(node, target, name, params, receiver)
 
-  def tryExtensionOperatorMethod(node: AST.Node, name: String, target: TypedAST.Term, targetType: TypedAST.ObjectType, param: TypedAST.Term, expected: TypedAST.Type): Option[TypedAST.Term] =
+  def tryExtensionOperatorMethod(node: AST.Node, name: String, target: TypedAST.Term, targetType: TypedAST.ObjectType, param: TypedAST.Term, expected: TypedAST.Type): TypedAST.Term? =
     calls.tryExtensionOperatorMethod(node, name, target, targetType, param, expected)
 
   def addArgument(arg: AST.Argument, context: LocalContext): TypedAST.Type =
     lookups.addArgument(arg, context)
 
-  def closureMatchesSam(node: AST.ClosureExpression, context: LocalContext, target: TypedAST.Type): Option[Object] =
-    TypingBody::samResult(closures.matchesSam(node, context, target))
+  def closureMatchesSam(node: AST.ClosureExpression, context: LocalContext, target: TypedAST.Type): Int =
+    closures.matchesSam(node, context, target)
 
   // Expression rules used by OnionExpressionDispatch.
   def methodCall(node: AST.MethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
@@ -364,7 +363,7 @@ public:
       case n is AST.Id: return names.typeIdentifier(n, context)
       case n is AST.UnqualifiedFieldReference: return names.typeUnqualifiedFieldReference(n, context)
       case n is AST.StringLiteral: return names.typeStringLiteral(n)
-      case n is AST.NamedArgument: return CallReachParts::term(typed(n.value(), context, expected))
+      case n is AST.NamedArgument: return typed(n.value(), context, expected) as TypedAST.Term
       case n is AST.AdditionAssignment: return compound(n, "ADD", context)
       case n is AST.SubtractionAssignment: return compound(n, "SUBTRACT", context)
       case n is AST.MultiplicationAssignment: return compound(n, "MULTIPLY", context)

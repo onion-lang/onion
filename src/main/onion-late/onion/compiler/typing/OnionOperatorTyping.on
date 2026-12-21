@@ -24,7 +24,7 @@ import {
  * It answers for the body pass, the Scala code that stays as the stand-in for a
  * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
  */
-final class OnionOperatorTyping conforms Operators {
+final class OnionOperatorTyping {
   val host: BodyHost
 
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type

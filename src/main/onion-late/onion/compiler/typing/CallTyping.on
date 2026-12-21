@@ -12,7 +12,7 @@ import {
 final class CallTyping extends CallTypingContext {
   val state: Typing
   val ctx: BodyTypingContext
-  val pass: TypingBody
+  val pass: TypingBodyPass
   val host: BodyHost
   val applicability: OnionApplicability
   val extensionCalls: OnionExtensionCalls
@@ -33,7 +33,7 @@ final class CallTyping extends CallTypingContext {
   val unqualified: OnionUnqualifiedCalls
 
 public:
-  def this(state: Typing, ctx: BodyTypingContext, pass: TypingBody, host: BodyHost) {
+  def this(state: Typing, ctx: BodyTypingContext, pass: TypingBodyPass, host: BodyHost) {
     this.state = state
     this.ctx = ctx
     this.pass = pass
@@ -63,7 +63,7 @@ public:
   def overloadRules(): Applicability = applicability
   def typing(): Typing = state
   def bodyContext(): BodyTypingContext = ctx
-  def body(): TypingBody = pass
+  def body(): TypingBodyPass = pass
   def argumentRetyping(): ArgumentRetyping = retyping
   def extensions(): ExtensionCalls = extensionCalls
   def callArguments(): CallArgumentOps = arguments

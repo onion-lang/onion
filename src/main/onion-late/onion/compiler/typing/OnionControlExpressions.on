@@ -19,7 +19,7 @@ import {
  *
  * sources"). The rules are documented there, issue by issue.
  */
-final class OnionControlExpressions conforms ControlExpressions {
+final class OnionControlExpressions {
   val host: ControlHost
 
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type

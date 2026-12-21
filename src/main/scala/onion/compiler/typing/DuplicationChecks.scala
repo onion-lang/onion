@@ -126,24 +126,8 @@ private[compiler] object DuplicationChecks {
     catchBody: AST.BlockExpression
   ): Unit = {
     val inOnion = DuplicationCheckers.inOnion
-    if (inOnion != null) {
-      val shadowedBy = inOnion.shadowingCatch(recClauses.map(_._2).toArray, catchTypes, validTypes, index, argType, catchBody)
-      if (shadowedBy != null) bodyContext.report(SemanticError.UNREACHABLE_CATCH_CLAUSE, argument, argType, shadowedBy)
-      return
-    }
-    if (!validTypes(index)) return
-    var j = 0
-    var shadowedBy: Type = null
-    while (j < index && shadowedBy == null) {
-      val earlierBody = recClauses(j)._2
-      if (validTypes(j) && earlierBody.location != catchBody.location && TypeRules.isSuperType(catchTypes(j), argType)) {
-        shadowedBy = catchTypes(j)
-      }
-      j += 1
-    }
-    if (shadowedBy != null) {
-      bodyContext.report(SemanticError.UNREACHABLE_CATCH_CLAUSE, argument, argType, shadowedBy)
-    }
+    val shadowedBy = inOnion.shadowingCatch(recClauses.map(_._2).toArray, catchTypes, validTypes, index, argType, catchBody)
+    if (shadowedBy != null) bodyContext.report(SemanticError.UNREACHABLE_CATCH_CLAUSE, argument, argType, shadowedBy)
   }
 
   def checkErasureSignatureCollisions(typing: Typing, clazz: ClassDefinition, fallback: Location): Unit = {

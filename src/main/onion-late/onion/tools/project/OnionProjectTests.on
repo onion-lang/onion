@@ -1,0 +1,387 @@
+module onion.tools.project
+
+import {
+  java.io.ByteArrayOutputStream
+  java.io.IOException
+  java.io.PrintStream
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.LinkOption
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.Collections
+  java.util.Locale
+  java.util.concurrent.locks.ReentrantLock
+  java.lang.Byte as JByte
+  java.lang.Short as JShort
+  java.lang.Integer as JInteger
+  java.lang.Long as JLong
+  java.lang.Float as JFloat
+  java.lang.Double as JDouble
+}
+
+/**
+ * `onion test`, written in Onion (`ProjectTestRunner` stays as the entry point for its
+ * callers, docs/design/self-hosting-project.md).
+ *
+ * Each test source under `tests/` compiles on its own, against the project's classes and dependencies,
+ * into a temporary directory under `target/.onion`, and runs with its output captured. A test
+ * passes when it runs to the end without throwing and returns no nonzero number.
+ */
+final class OnionProjectTests conforms ProjectTesting {
+  static val lock: ReentrantLock = new ReentrantLock()
+
+public:
+  def this {}
+
+  def run(backend: ProjectTestBackend, build: ProjectBuild, out: PrintStream, err: PrintStream, verbose: Boolean): TestRunResult {
+    val sources = new ArrayList[ProjectSource](ProjectGlue::list(build.layout().testSources()))
+    Collections::sort(sources, (a: ProjectSource, b: ProjectSource) -> a.relative().compareTo(b.relative()))
+    val results = new ArrayList[TestCaseResult]()
+    foreach source in sources {
+      val completed = runCase(backend, build, source)
+      results.add(completed.result)
+      renderCase(completed, out, err, verbose)
+    }
+    val result = ProjectGlue::testRun(results)
+    if !results.isEmpty() { out.println() }
+    val failed = ProjectGlue::failed(result)
+    out.println(results.size() + " tests, " + (results.size() - failed) + " passed, " + failed + " failed")
+    return result
+  }
+
+  // 1 for a nonzero number, else 0. A compiler-generated auto-CLI wrapper returns void; a
+  // number only comes from a directly invokable raw-argv main.
+  def exitCode(value: Object?): Int {
+    if value == null || !(value is Number) { return 0 }
+    return if numericZero(value as Number) { 0 } else { 1 }
+  }
+
+private:
+  static def numericZero(number: Number): Boolean {
+    if number is scala.math.BigInt { return (number as scala.math.BigInt).signum() == 0 }
+    if number is scala.math.BigDecimal { return (number as scala.math.BigDecimal).signum() == 0 }
+    if number is java.math.BigDecimal { return (number as java.math.BigDecimal).signum() == 0 }
+    if number is java.math.BigInteger { return (number as java.math.BigInteger).signum() == 0 }
+    if number is JByte { return (number as JByte).byteValue() == 0 }
+    if number is JShort { return (number as JShort).shortValue() == 0 }
+    if number is JInteger { return (number as JInteger).intValue() == 0 }
+    if number is JLong { return (number as JLong).longValue() == 0L }
+    if number is JFloat { return (number as JFloat).floatValue() == 0.0f }
+    if number is JDouble { return (number as JDouble).doubleValue() == 0.0 }
+    return false
+  }
+
+  def runCase(backend: ProjectTestBackend, build: ProjectBuild, source: ProjectSource): CompletedCase {
+    var workspace: ProjectTestWorkspace? = null
+    var completed: CompletedCase? = null
+    var escaping: Throwable? = null
+    var cleanupFailure: Throwable? = null
+    try {
+      val created = backend.createWorkspace(build, source)
+      workspace = created
+      val compiled = backend.compile(build, source, created)
+      val failure: ProjectTestFailure? = ProjectGlue::leftOrNull(compiled)
+      if failure != null {
+        completed = new CompletedCase(failed(source, "", "", failure!!.message()), failure!!.stderr())
+      } else {
+        completed = invoke(backend, build, source, created, ProjectGlue::rightOf(compiled))
+      }
+    } catch error: Throwable {
+      if ProjectGlue::nonFatal(error) {
+        completed = new CompletedCase(failed(source, "", "", "Could not prepare test: " + describe(error)), "")
+      } else {
+        escaping = error
+        throw error
+      }
+    } finally {
+      if workspace != null {
+        try {
+          backend.cleanup(build, source, workspace!!)
+        } catch error: Throwable {
+          if escaping != null { escaping!!.addSuppressed(error) } else { cleanupFailure = error }
+        }
+      }
+    }
+    val done: CompletedCase = completed!!
+    if cleanupFailure == null { return done }
+    val cleanup = "could not clean temporary test output: " + describeMessage(cleanupFailure!!)
+    return new CompletedCase(addFailure(done.result, cleanup), done.diagnostics)
+  }
+
+  def invoke(backend: ProjectTestBackend, build: ProjectBuild, source: ProjectSource, workspace: ProjectTestWorkspace,
+             prepared: PreparedProjectTest): CompletedCase {
+    val captured = capture(backend, build, workspace, prepared)
+    var result: TestCaseResult? = null
+    if captured.thrown != null {
+      result = failed(source, captured.stdout, captured.stderr, "Could not invoke test: " + describe(captured.thrown!!))
+    } else {
+      val program: ProgramResult = captured.result!!
+      if ProjectGlue::isProgramFailure(program) {
+        val base = failed(source, captured.stdout, captured.stderr, ProjectGlue::programMessage(program))
+        val cause: Throwable? = ProjectGlue::programCause(program)
+        result = if cause == null { base } else { locate(build, source, cause!!, base) }
+      } else {
+        val value: Object? = ProjectGlue::programValue(program)
+        if exitCode(value) != 0 {
+          result = failed(source, captured.stdout, captured.stderr, "Test returned nonzero numeric result: " + String::valueOf(value))
+        } else {
+          result = ProjectGlue::testCase(source.relative(), true, captured.stdout, captured.stderr, null, null, 0, null)
+        }
+      }
+    }
+    var current: TestCaseResult = result!!
+    foreach lifecycle in captured.lifecycleFailures {
+      current = addFailure(current, "could not restore captured test streams: " + describe(lifecycle))
+    }
+    return new CompletedCase(current, prepared.diagnostics())
+  }
+
+  /** `primary; additionally, problem`, or the problem capitalized when the case had not failed. */
+  static def addFailure(result: TestCaseResult, problem: String): TestCaseResult {
+    val primary: String? = ProjectGlue::orNull(result.failure())
+    val message = if primary == null { capitalize(problem) } else { primary!! + "; additionally, " + problem }
+    return ProjectGlue::failedCase(result, message)
+  }
+
+  static def capitalize(text: String): String =
+    if text.isEmpty() { text } else { text.substring(0, 1).toUpperCase(Locale::ROOT) + text.substring(1) }
+
+  // The compiler records a bare file name in each class (`x_test.on`), so the first user frame
+  // is mapped back to a project file by name: the test being run first, then the one other
+  // project source of that name. An ambiguous or unknown name is reported without its line.
+  def locate(build: ProjectBuild, source: ProjectSource, cause: Throwable, base: TestCaseResult): TestCaseResult {
+    val frame: StackTraceElement? = ProjectGlue::firstUserFrame(cause)
+    if frame == null { return base }
+    val name: String? = frame!!.getFileName()
+    val line = frame!!.getLineNumber()
+    var file: ProjectSource? = null
+    if named(source, name) {
+      file = source
+    } else {
+      val matches = new ArrayList[ProjectSource]()
+      foreach s in ProjectGlue::productionSources(build.layout()) { if named(s, name) { matches.add(s) } }
+      foreach s in ProjectGlue::list(build.layout().testSources()) { if named(s, name) { matches.add(s) } }
+      if matches.size() == 1 { file = matches[0] }
+    }
+    if file == null {
+      return ProjectGlue::located(base, name + ":" + line, 0, null)
+    }
+    val found: ProjectSource = file!!
+    val text: String? = ProjectGlue::sourceLine(found.path(), line)
+    return ProjectGlue::located(base, found.relative() + ":" + line, line, text as String)
+  }
+
+  static def named(source: ProjectSource, name: String?): Boolean {
+    val fileName: Path? = source.path().getFileName()
+    return fileName != null && fileName!!.toString() == name
+  }
+
+  static def failed(source: ProjectSource, stdout: String, stderr: String, message: String): TestCaseResult =
+    ProjectGlue::testCase(source.relative(), false, stdout, stderr, message, null, 0, null)
+
+  def renderCase(completed: CompletedCase, out: PrintStream, err: PrintStream, verbose: Boolean): void {
+    val result = completed.result
+    out.println("test " + result.source() + " ... " + (if result.passed() { "ok" } else { "FAILED" }))
+    printCaptured(err, completed.diagnostics)
+    if verbose || !result.passed() {
+      printCaptured(out, result.stdout())
+      printCaptured(err, result.stderr())
+    }
+    val message: String? = ProjectGlue::orNull(result.failure())
+    if message != null {
+      val where: String? = ProjectGlue::orNull(result.location())
+      err.println("error: " + (if where == null { result.source() } else { where!! }) + ": " + message)
+      val text: String? = ProjectGlue::sourceLineText(result)
+      if text != null { err.println(ProjectGlue::excerpt(ProjectGlue::sourceLineNumber(result), text!!)) }
+    }
+  }
+
+  static def printCaptured(stream: PrintStream, value: String): void {
+    if !value.isEmpty() {
+      stream.print(value)
+      if !value.endsWith("\n") && !value.endsWith("\r") { stream.println() }
+    }
+  }
+
+  static def describe(error: Throwable): String {
+    val simple: String? = error.getClass().getSimpleName()
+    val name = if simple == null || simple!!.isEmpty() { error.getClass().getName() } else { simple!! }
+    return name + ": " + describeMessage(error)
+  }
+
+  static def describeMessage(error: Throwable): String {
+    val message: String? = error.getMessage()
+    return if message == null || message!!.isEmpty() { error.getClass().getSimpleName() } else { message!! }
+  }
+
+  // System.out and System.err are swapped for buffers while the test runs, one test at a time
+  // in this JVM; a failure to put either back is reported on the test.
+  def capture(backend: ProjectTestBackend, build: ProjectBuild, workspace: ProjectTestWorkspace,
+              prepared: PreparedProjectTest): CapturedRun {
+    lock.lock()
+    try {
+      val originalOut = System::out
+      val originalErr = System::err
+      val stdout = new ByteArrayOutputStream()
+      val stderr = new ByteArrayOutputStream()
+      val capturedOut = new PrintStream(stdout, true, StandardCharsets::UTF_8)
+      val capturedErr = new PrintStream(stderr, true, StandardCharsets::UTF_8)
+      var result: ProgramResult? = null
+      var thrown: Throwable? = new IOException("Test invocation did not complete")
+      val lifecycle = new ArrayList[Throwable]()
+      try {
+        System::setOut(capturedOut)
+        System::setErr(capturedErr)
+        try {
+          result = backend.invoke(build, workspace, prepared)
+          thrown = null
+        } catch error: Throwable {
+          thrown = error
+        }
+      } catch error: Throwable {
+        thrown = error
+      } finally {
+        capturedOut.flush()
+        capturedErr.flush()
+        try {
+          System::setOut(originalOut)
+        } catch error: Throwable {
+          lifecycle.add(error)
+        }
+        try {
+          System::setErr(originalErr)
+        } catch error: Throwable {
+          lifecycle.add(error)
+        }
+      }
+      val captured = new CapturedRun(result, thrown, stdout.toString(StandardCharsets::UTF_8), stderr.toString(StandardCharsets::UTF_8),
+        lifecycle)
+      capturedOut.close()
+      capturedErr.close()
+      return captured
+    } finally {
+      lock.unlock()
+    }
+  }
+}
+
+/** A finished test case and the diagnostics its compilation printed. */
+final class CompletedCase(val result: TestCaseResult, val diagnostics: String)
+
+/** What a captured run gave: its result or what it threw, its output, and failures to restore the streams. */
+final class CapturedRun(val result: ProgramResult?, val thrown: Throwable?, val stdout: String, val stderr: String,
+                     val lifecycleFailures: java.util.List[Throwable])
+
+/**
+ * How `onion test` compiles, runs and cleans up one test: in a temporary directory under
+ * `target/.onion`, after checking that the output paths are the canonical project's.
+ */
+final class OnionTestBackend conforms ProjectTestBackend {
+public:
+  def this {}
+
+  def createWorkspace(build: ProjectBuild, source: ProjectSource): ProjectTestWorkspace {
+    val paths = build.paths()
+    validateOutputTopology(paths)
+    var root: Path? = null
+    try {
+      val created = ProjectInOnion::files().temporaryDirectory(paths.onionState(), "test-", paths.target(),
+        (p: Path) -> p.toRealPath())
+      root = created
+      val classes = Files::createDirectory(created.resolve("classes"))
+      requireRealDirectory(classes, "temporary test classes")
+      return new ProjectTestWorkspace(created, classes)
+    } catch error: Throwable {
+      if !ProjectGlue::nonFatal(error) { throw error }
+      if root != null {
+        try {
+          ProjectInOnion::files().deleteTree(root!!, paths.target())
+        } catch cleanup: Throwable {
+          if !ProjectGlue::nonFatal(cleanup) { throw cleanup }
+          error.addSuppressed(cleanup)
+        }
+      }
+      throw error
+    }
+  }
+
+  def compile(build: ProjectBuild, source: ProjectSource, workspace: ProjectTestWorkspace): scala.util.Either[ProjectTestFailure, PreparedProjectTest] {
+    val bytes = Files::readAllBytes(source.path())
+    // A test compiles against the project's own classes and its dependencies; without the
+    // latter a test cannot mention any type it depends on.
+    val classPath = new ArrayList[String]()
+    classPath.add(build.paths().classes().toString())
+    foreach jar in ProjectGlue::list(build.dependencies().classpath()) { classPath.add(jar.toString()) }
+    val diagnosticBytes = new ByteArrayOutputStream()
+    val diagnosticStream = new PrintStream(diagnosticBytes, true, StandardCharsets::UTF_8)
+    var compiled: CompiledProject? = null
+    try {
+      compiled = ProjectGlue::compileSources(classPath, workspace.classes().toString(), [source.path().toString()],
+        [bytes], diagnosticStream)
+    } finally {
+      diagnosticStream.close()
+    }
+    val diagnostics = diagnosticBytes.toString(StandardCharsets::UTF_8).replace(source.path().toString(), source.relative())
+    val result: CompiledProject = compiled!!
+    if result.hasErrors() { return ProjectGlue::testFailure("Test compilation failed", diagnostics) }
+    val units: java.util.List[onion.compiler.AST.CompilationUnit]? = result.units()
+    if units == null || units!!.isEmpty() {
+      return ProjectGlue::testFailure("Internal project error: successful compilation returned no parsed source units", diagnostics)
+    }
+    if units!!.size() != 1 {
+      return ProjectGlue::testFailure("Internal project error: one test source produced " + units!!.size() + " parsed units",
+        diagnostics)
+    }
+    var entry: EntryPoint? = null
+    try {
+      entry = ProjectInOnion::entryPoints().testEntry(build.paths().root(), units!![0])
+    } catch failure: ProjectFailure {
+      return ProjectGlue::testFailure(failure.error().message(), diagnostics)
+    }
+    if result.classes().isEmpty() {
+      return ProjectGlue::testFailure("Internal project error: successful test compilation returned no classes", diagnostics)
+    }
+    try {
+      ProjectGlue::writeClasses(result.classes())
+    } catch failure: ProjectFailure {
+      return ProjectGlue::testFailure(failure.error().message(), diagnostics)
+    }
+    return ProjectGlue::prepared(entry!!.className(), diagnostics)
+  }
+
+  def invoke(build: ProjectBuild, workspace: ProjectTestWorkspace, prepared: PreparedProjectTest): ProgramResult {
+    val classPath = new ArrayList[Path]()
+    classPath.add(workspace.classes())
+    classPath.add(build.paths().classes())
+    classPath.addAll(ProjectGlue::list(build.dependencies().classpath()))
+    return ProjectInOnion::running().runClass(classPath, prepared.className(), new String[0],
+      ProjectGlue::runnerLoader())
+  }
+
+  def cleanup(build: ProjectBuild, source: ProjectSource, workspace: ProjectTestWorkspace): void {
+    ProjectInOnion::files().deleteTree(workspace.root(), build.paths().target())
+  }
+
+private:
+  def validateOutputTopology(paths: ProjectPaths): void {
+    val root = paths.root().toAbsolutePath().normalize()
+    if root.toRealPath() != root { throw new IOException("Project root is not canonical: " + root) }
+    val target = paths.target().toAbsolutePath().normalize()
+    val onionState = paths.onionState().toAbsolutePath().normalize()
+    val classes = paths.classes().toAbsolutePath().normalize()
+    if target != root.resolve("target") || onionState != target.resolve(".onion") || classes != target.resolve("classes") {
+      throw new IOException("Project test output paths do not belong to the canonical project root")
+    }
+    requireRealDirectory(target, "project target")
+    requireRealDirectory(onionState, "project state directory")
+    requireRealDirectory(classes, "project classes")
+  }
+
+  def requireRealDirectory(path: Path, description: String): void {
+    if Files::isSymbolicLink(path) || !Files::isDirectory(path, LinkOption::NOFOLLOW_LINKS) {
+      throw new IOException(description + " is not a real directory or is symbolic: " + path)
+    }
+    if path.toRealPath() != path.toAbsolutePath().normalize() { throw new IOException(description + " is not canonical: " + path) }
+  }
+}

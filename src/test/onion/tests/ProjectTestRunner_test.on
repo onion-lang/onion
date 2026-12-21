@@ -19,7 +19,14 @@ public:
     return new ProjectTestWorkspace(root, Files::createDirectory(root.resolve("classes")))
   }
 
-  def compile(_build: ProjectBuild, source: ProjectSource, _workspace: ProjectTestWorkspace): Result[PreparedProjectTest, ProjectTestFailure] {
+  def checkWorkspace(build: ProjectBuild, workspace: ProjectTestWorkspace): void {
+    if !workspace.root().startsWith(build.paths().root()) || !Files::isDirectory(workspace.classes()) {
+      throw new AssertionError("Unexpected test workspace " + workspace.root())
+    }
+  }
+
+  def compile(build: ProjectBuild, source: ProjectSource, workspace: ProjectTestWorkspace): Result[PreparedProjectTest, ProjectTestFailure] {
+    checkWorkspace(build, workspace)
     val file = source.relative()
     events.add("compile:" + file)
     if file == "tests/a_bad_test.on" {
@@ -29,7 +36,8 @@ public:
     return Result::ok(new PreparedProjectTest(file, ""))
   }
 
-  def invoke(_build: ProjectBuild, _workspace: ProjectTestWorkspace, prepared: PreparedProjectTest): ProgramResult {
+  def invoke(build: ProjectBuild, workspace: ProjectTestWorkspace, prepared: PreparedProjectTest): ProgramResult {
+    checkWorkspace(build, workspace)
     val file = prepared.className()
     events.add("invoke:" + file)
     if file == "tests/alpha_test.on" { System::out.print("hidden-alpha") }

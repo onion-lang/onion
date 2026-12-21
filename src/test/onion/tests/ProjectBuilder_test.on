@@ -1,0 +1,274 @@
+import {
+  java.io.ByteArrayOutputStream
+  java.io.IOException
+  java.io.PrintStream
+  java.nio.file.Files
+  java.nio.file.LinkOption
+  java.nio.file.Path
+  java.util.Base64
+  java.util.TreeMap
+  java.util.TreeSet
+  onion.tools.CompiledClassFiles
+  onion.tools.project.*
+  regression.Invocation
+  regression.ProjectSuite
+}
+
+class CountingMover(val failure: Int) conforms PathMover {
+public:
+  var calls: Int = 0
+  def move(source: Path, target: Path): void {
+    calls += 1
+    if calls == failure { throw new IOException("injected builder move failure " + calls) }
+    Files::move(source, target)
+  }
+}
+
+class ProjectBuilderSpec extends ProjectSuite {
+  val diagnostics: ByteArrayOutputStream = new ByteArrayOutputStream()
+
+  def fixture(source: String = "module demo\nclass Helper {}\ndef main(): void {}\n"): ProjectPaths {
+    val p = createProject()
+    write(p.root(), "src/main.on", source)
+    return p
+  }
+
+  def builder(identity: String = CompilerIdentity::current(), feature: Int = Runtime::version().feature(),
+              mover: PathMover = new SystemPathMover()): ProjectBuilder =
+    new ProjectBuilder(identity, feature, mover, new OnionProjectRunning())
+
+  def build(p: ProjectPaths, compiler: ProjectBuilder = ProjectBuilder::system()): ProjectBuild {
+    diagnostics.reset()
+    try (val err = new PrintStream(diagnostics, true, "UTF-8")) {
+      return compiler.build(p, ProjectManifest::load(p.manifest()), ProjectLayout::discover(p), err)
+    }
+  }
+
+  def clean(p: ProjectPaths): void {
+    if Files::isDirectory(p.onionState(), LinkOption::NOFOLLOW_LINKS) {
+      foreach name in directoryNames(p.onionState()) {
+        assert(!name.startsWith("staging-") && !name.startsWith("backup-"), name)
+      }
+    }
+  }
+
+  def snapshot(p: ProjectPaths): Map[String, String] {
+    val files = new TreeMap[String, String]()
+    val encoder = Base64::getEncoder()
+    try (val stream = Files::walk(p.classes())) {
+      val paths = stream.iterator()
+      while paths.hasNext() {
+        val path = paths.next()
+        if Files::isRegularFile(path, LinkOption::NOFOLLOW_LINKS) {
+          files.put(p.classes().relativize(path).toString(), encoder.encodeToString(Files::readAllBytes(path)))
+        }
+      }
+    }
+    files.put("build-state.json", encoder.encodeToString(Files::readAllBytes(p.buildState())))
+    return files
+  }
+
+  def checkLink(p: ProjectPaths, link: Path): void {
+    val reason = failureMessage { build(p) }
+    assert(reason.contains("symbolic link"), reason)
+    assertEquals(text(diagnostics), "")
+    assert(Files::isSymbolicLink(link))
+    clean(p)
+  }
+
+  def rebuilt(p: ProjectPaths, previous: String, compiler: ProjectBuilder = ProjectBuilder::system()): String {
+    val result = build(p, compiler)
+    assert(!result.cached())
+    assertNotEquals(result.state().fingerprint(), previous)
+    return result.state().fingerprint()
+  }
+
+  def command(root: Path, verbose: Boolean): Invocation =
+    capture((out: PrintStream, err: PrintStream) -> new ProjectCommands().build(root, verbose, out, err))
+
+public:
+  def this {
+    test("rejects an empty source set before staging") {
+      val p = createProject()
+      val reason = failureMessage { build(p) }
+      assert(reason.contains("production"), reason)
+      assertEquals(text(diagnostics), "")
+      assert(Files::notExists(p.target(), LinkOption::NOFOLLOW_LINKS))
+    }
+
+    test("rejects existing and dangling classes symlinks before staging") {
+      foreach dangling in [false, true] {
+        val p = fixture()
+        Files::createDirectory(p.target())
+        val external = Files::createTempDirectory(scratch(), "external-")
+        val sentinel = write(external, "keep.txt", "keep")
+        val target = if dangling { external.resolve("missing") } else { external }
+        Files::createSymbolicLink(p.classes(), target)
+        checkLink(p, p.classes())
+        assertEquals(Files::readString(sentinel), "keep")
+      }
+    }
+
+    test("rejects existing and dangling state symlinks before staging") {
+      foreach dangling in [false, true] {
+        val p = fixture()
+        Files::createDirectories(p.onionState())
+        val external = Files::createTempDirectory(scratch(), "external-").resolve("state.json")
+        if !dangling { Files::writeString(external, "external-state") }
+        Files::createSymbolicLink(p.buildState(), external)
+        checkLink(p, p.buildState())
+        if !dangling { assertEquals(Files::readString(external), "external-state") }
+      }
+    }
+
+    test("writes deterministic state and qualified class paths") {
+      val p = createProject()
+      write(p.root(), "src/zeta.on", "module demo.z\nclass Zeta {}\ndef main(): void {}\n")
+      write(p.root(), "src/alpha.on", "module demo.a\nclass Alpha {}\ndef main(): void {}\n")
+      val result = build(p)
+      assertEquals(text(diagnostics), "")
+      assert(!result.cached())
+      val state = result.state()
+      val sorted = new TreeSet[String]()
+      sorted.addAll(state.classes())
+      assertEquals(state.classes(), new java.util.ArrayList[String](sorted))
+      assertEquals(state.entryPoints(), [new EntryPoint("demo.a.alphaMain", "src/alpha.on", 3, 1),
+        new EntryPoint("demo.z.zetaMain", "src/zeta.on", 3, 1)])
+      foreach name in state.classes() {
+        val path = CompiledClassFiles::relativePath(name).path()!!
+        assert(Files::isRegularFile(p.classes().resolve(path), LinkOption::NOFOLLOW_LINKS))
+      }
+      assert(sorted.containsAll(["demo.a.Alpha", "demo.a.alphaMain", "demo.z.Zeta", "demo.z.zetaMain"]))
+      assertEquals(BuildState::load(p.buildState()), state)
+      clean(p)
+    }
+
+    test("an exact cache hit does not move or stage output") {
+      val p = fixture()
+      val first = build(p)
+      val mover = new CountingMover(0)
+      val before = snapshot(p)
+      val cached = build(p, builder(mover = mover))
+      assertEquals(text(diagnostics), "")
+      assert(cached.cached())
+      assertEquals(cached.state(), first.state())
+      assertEquals(mover.calls, 0)
+      assertEquals(snapshot(p), before)
+      clean(p)
+    }
+
+    test("each fingerprint input invalidates the cache") {
+      val p = fixture("def main(args: String[]): void {}\n")
+      val helper = write(p.root(), "src/helper.on", "class Helper {}\n")
+      var previous = build(p).state().fingerprint()
+      Files::writeString(p.manifest(), Files::readString(p.manifest()) + "# exact manifest bytes changed\n")
+      previous = rebuilt(p, previous)
+      val main = p.root().resolve("src/main.on")
+      Files::writeString(main, Files::readString(main) + "// exact source bytes changed\n")
+      previous = rebuilt(p, previous)
+      Files::move(helper, p.root().resolve("src/renamed.on"))
+      previous = rebuilt(p, previous)
+      val added = write(p.root(), "src/added.on", "class Added {}\n")
+      previous = rebuilt(p, previous)
+      Files::delete(added)
+      previous = rebuilt(p, previous)
+      previous = rebuilt(p, previous, builder("different-compiler"))
+      rebuilt(p, previous, builder("different-compiler", Runtime::version().feature() + 1))
+    }
+
+    test("changing compiler bytes invalidates a cache even at the same version") {
+      val p = fixture()
+      val jar = write(scratch(), "onion.jar", "compiler with the old effect table")
+      val cache = Files::createDirectory(scratch().resolve("cache"))
+      val identity = new OnionCompilerIdentity()
+      val old = builder(identity.compute("0.2.0", [jar], cache))
+      assert(!build(p, old).cached())
+      assert(build(p, old).cached())
+      Files::writeString(jar, "compiler with the newer, longer effect table")
+      val updated = builder(identity.compute("0.2.0", [jar], cache))
+      assert(!build(p, updated).cached())
+      assert(build(p, updated).cached())
+    }
+
+    test("missing, malformed or incompatible state and missing classes are cache misses") {
+      val p = fixture()
+      val initial = build(p)
+      Files::delete(p.buildState())
+      assert(!build(p).cached())
+      Files::writeString(p.buildState(), "{")
+      assert(!build(p).cached())
+      val state = Files::readString(p.buildState())
+      val key = "\"schemaVersion\": "
+      val incompatible = state.replace(key + BuildState::schema(), key + (BuildState::schema() + 1))
+      assertNotEquals(state, incompatible)
+      Files::writeString(p.buildState(), incompatible)
+      assert(!build(p).cached())
+      val recorded = initial.state().classes().get(0)
+      val file = p.classes().resolve(CompiledClassFiles::relativePath(recorded).path()!!)
+      Files::delete(file)
+      assert(!build(p).cached())
+      assert(Files::isRegularFile(file, LinkOption::NOFOLLOW_LINKS))
+    }
+
+    test("renders compiler warnings and errors on the injected error stream") {
+      val marker = "$"
+      build(fixture("""class Warning {
+public:
+  static def text(): String {
+    val value: String = "hello"
+    return "value is #{marker}value"
+  }
+}
+"""))
+      assert(text(diagnostics).contains("W0013"))
+      assert(text(diagnostics).contains("warning(s)"))
+      val p = fixture("def main(: void {\n")
+      intercept(ProjectFailure::class) { build(p) }
+      assert(text(diagnostics).replace("\\", "/").contains("src/main.on:1:10:"))
+      clean(p)
+    }
+
+    test("requires parsed units for a successful compilation") {
+      val missing = failureMessage { ProjectBuilder::requireParsedUnits(null) }
+      val empty = failureMessage { ProjectBuilder::requireParsedUnits([]) }
+      assert(missing.contains("Internal project error"))
+      assert(missing.contains("parsed source units"))
+      assertEquals(empty, missing)
+    }
+
+    test("a failed rebuild preserves classes and state byte for byte") {
+      val p = fixture()
+      build(p)
+      val before = snapshot(p)
+      write(p.root(), "src/main.on", "def main(: void {\n")
+      intercept(ProjectFailure::class) { build(p) }
+      assert(text(diagnostics).replace("\\", "/").contains("src/main.on:1:10:"))
+      assertEquals(snapshot(p), before)
+      clean(p)
+    }
+
+    test("cleans staging output if promotion fails") {
+      val p = fixture()
+      intercept(ProjectFailure::class) { build(p, builder(mover = new CountingMover(1))) }
+      assert(Files::notExists(p.classes(), LinkOption::NOFOLLOW_LINKS))
+      assert(Files::notExists(p.buildState(), LinkOption::NOFOLLOW_LINKS))
+      clean(p)
+    }
+
+    test("build locates a nested project and reports cache status") {
+      val nested = Files::createDirectories(fixture().root().resolve("nested/work"))
+      assertEquals(command(nested, true), new Invocation(0, "Built demo (2 classes)\n", ""))
+      assertEquals(command(nested, false), new Invocation(0, "Built demo (cached)\n", ""))
+    }
+
+    test("build reports project failures only to stderr") {
+      write(scratch(), "onion.toml", "[package]\nname = 1\nversion = \"1.0.0\"\n")
+      val result = command(scratch(), false)
+      assertEquals(result.exitCode(), 1)
+      assertEquals(result.stdout(), "")
+      assert(result.stderr().startsWith("error: "))
+    }
+  }
+}
+
+new ProjectBuilderSpec().run()

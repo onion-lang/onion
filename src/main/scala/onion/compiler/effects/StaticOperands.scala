@@ -85,6 +85,36 @@ object StaticOperands {
   def forTool(tool: MethodDefinition, units: collection.Set[EffectInference.Unit0],
               classes: Seq[ClassDefinition],
               table: EffectTable.Table = EffectTable.builtin): Seq[(Effect, Operands)] = {
+    val walk = ToolOperands.inOnion
+    if (walk == null) standInForTool(tool, units, classes, table)
+    else {
+      val knownOps = mutable.LinkedHashMap[Effect, mutable.LinkedHashSet[String]]()
+      val open = mutable.Set[Effect]()
+      val argvs = mutable.LinkedHashSet[Seq[Option[String]]]()
+      walk.collect(tool, units, classes, table, new ToolOperandSink {
+        def known(effect: String, operand: String): Unit =
+          knownOps.getOrElseUpdate(Effect.parse(effect).get, mutable.LinkedHashSet[String]()) += operand
+        def unresolved(effect: String): Unit = open += Effect.parse(effect).get
+        def command(argv: java.util.List[String]): Unit = argvs += argv.asScala.toSeq.map(Option(_))
+      })
+      val found = operandsOf(knownOps, open, argvs)
+      if (onion.compiler.StandIns.checking && found != standInForTool(tool, units, classes, table))
+        EffectParts.disagree(s"the static operands of ${tool.name}")
+      found
+    }
+  }
+
+  private def operandsOf(known: mutable.LinkedHashMap[Effect, mutable.LinkedHashSet[String]],
+                         unresolved: mutable.Set[Effect],
+                         commands: mutable.LinkedHashSet[Seq[Option[String]]]): Seq[(Effect, Operands)] =
+    Effect.all.flatMap { e =>
+      known.get(e).filter(_.nonEmpty).map(ops => e -> Operands(ops.toSeq, unresolved.contains(e),
+        if (e == Effect.Exec) commands.toSeq else Nil))
+    }
+
+  private def standInForTool(tool: MethodDefinition, units: collection.Set[EffectInference.Unit0],
+                             classes: Seq[ClassDefinition],
+                             table: EffectTable.Table): Seq[(Effect, Operands)] = {
     val known = mutable.LinkedHashMap[Effect, mutable.LinkedHashSet[String]]()
     val unresolved = mutable.Set[Effect]()
     val commands = mutable.LinkedHashSet[Seq[Option[String]]]()
@@ -115,10 +145,7 @@ object StaticOperands {
         queue.enqueue(callee)
       }
     }
-    Effect.all.flatMap { e =>
-      known.get(e).filter(_.nonEmpty).map(ops => e -> Operands(ops.toSeq, unresolved.contains(e),
-        if (e == Effect.Exec) commands.toSeq else Nil))
-    }
+    operandsOf(known, unresolved, commands)
   }
 
   /**
@@ -128,7 +155,24 @@ object StaticOperands {
    * `"commands":[["gh","pr","list",null,...],...]`, each call site's argument vector
    * with `null` for an argument that is not a literal; `known` stays the command names.
    */
-  def contractFragment(operands: Seq[(Effect, Operands)]): Option[String] =
+  def contractFragment(operands: Seq[(Effect, Operands)]): Option[String] = {
+    val text = EffectText.inOnion
+    if (text == null || operands.isEmpty) standInContractFragment(operands)
+    else {
+      val entries = operands.map { case (e, ops) =>
+        val commands =
+          if (ops.commands.isEmpty) null
+          else ops.commands.map(argv => java.util.Arrays.asList(argv.map(_.orNull)*)).asJava
+        text.operandsEntry(e.name, ops.known.toArray, ops.unresolved, commands)
+      }
+      val found = Some(text.operandsFragment(entries.toArray))
+      if (onion.compiler.StandIns.checking && found != standInContractFragment(operands))
+        EffectParts.disagree("the staticOperands of a contract")
+      found
+    }
+  }
+
+  private def standInContractFragment(operands: Seq[(Effect, Operands)]): Option[String] =
     if (operands.isEmpty) None
     else Some(operands.map { case (e, ops) =>
       val known = ops.known.map(quote).mkString("[", ",", "]")
@@ -139,7 +183,7 @@ object StaticOperands {
       s""""${e.name}":{"known":$known,"unresolved":${ops.unresolved}$commands}"""
     }.mkString("\"staticOperands\":{", ",", "}"))
 
-  private def quote(s: String): String = "\"" + jsonEscape(s) + "\""
+  private def quote(s: String): String = "\"" + standInJsonEscape(s) + "\""
 
   /**
    * Inserts `fragment` as the last key of `tool`'s entry in the contract JSON built by
@@ -148,7 +192,18 @@ object StaticOperands {
    * is the old plan, never a broken one.
    */
   def insertIntoContract(contract: String, toolName: String, fragment: String): String = {
-    val head = "{\"tool\":\"" + jsonEscape(toolName) + "\",\"params\":"
+    val text = EffectText.inOnion
+    if (text == null) standInInsertIntoContract(contract, toolName, fragment)
+    else {
+      val found = text.insertIntoContract(contract, toolName, fragment)
+      if (onion.compiler.StandIns.checking && found != standInInsertIntoContract(contract, toolName, fragment))
+        EffectParts.disagree(s"the contract of $toolName")
+      found
+    }
+  }
+
+  private def standInInsertIntoContract(contract: String, toolName: String, fragment: String): String = {
+    val head = "{\"tool\":\"" + standInJsonEscape(toolName) + "\",\"params\":"
     val start = contract.indexOf(head)
     if (start < 0) return contract
     val capsKey = "\"capabilities\":["
@@ -161,7 +216,17 @@ object StaticOperands {
     contract.substring(0, close + 1) + "," + fragment + contract.substring(close + 1)
   }
 
-  def jsonEscape(s: String): String =
+  def jsonEscape(s: String): String = {
+    val text = EffectText.inOnion
+    if (text == null) standInJsonEscape(s)
+    else {
+      val found = text.jsonEscape(s)
+      if (onion.compiler.StandIns.checking && found != standInJsonEscape(s)) EffectParts.disagree(s"the JSON text of $s")
+      found
+    }
+  }
+
+  private def standInJsonEscape(s: String): String =
     s.flatMap {
       case '"'  => "\\\""
       case '\\' => "\\\\"

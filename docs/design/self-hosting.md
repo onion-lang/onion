@@ -763,10 +763,17 @@ Effect inference (issue #356) reads each body through a walk now written in Onio
 |---|---|
 | Effect walk | every library call's effects, the program methods a body calls, each call site with its line, writes to memory (`mutate`), and the overrides library code can call back |
 | Operand reader | `OnionStaticOperands.on`: the literal path, host, command line or variable name `--plan` shows for a call |
+| Tool operands | `OnionToolOperands.on`: visits every body a `tool` reaches and gathers those operands, per effect |
+| Fixed point | `OnionEffectFixpoint.on`: joins the bodies' effects through the program's calls, and finds the methods library code can call back |
+| Table parser | `OnionEffectTableReader.on`: the `Class#method=effects` lines of the built-in table and of a library's |
+| Text | `OnionEffectText.on`: an effect set as `--effects` prints it, and the `staticOperands` part of `--contract` |
+| Library tables | `OnionEffectLibraries.on`: the classpath entries to look in, and the classes a jar's table may not classify (W0018) |
 
-`-Donion.effects=scala` forces the Scala stand-ins (the `Collector` in `EffectInference`, and
-`StaticOperands`' readers). The fixed point over the program, the effect table and the
-`--effects`/`--contract` rendering stay in Scala: they are Scala collections from end to end.
+`-Donion.effects=scala` forces the Scala stand-ins (the `Collector` in `EffectInference`, the
+bodies kept in `EffectInference`, `EffectTable` and `StaticOperands`, and `Effect.render`).
+Still in Scala: the `Effect` values, the case classes the callers read, and the glue
+that turns Scala collections into Java ones. The stand-ins go once stage 0 can compile the late
+sources (see "Late sources" in self-hosting-bootstrap.md).
 
 | Check | Result |
 |---|---|

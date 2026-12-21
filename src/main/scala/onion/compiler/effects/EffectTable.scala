@@ -1,5 +1,7 @@
 package onion.compiler.effects
 
+import scala.jdk.CollectionConverters._
+
 import java.io.{BufferedReader, File, InputStream, InputStreamReader}
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.ConcurrentHashMap
@@ -87,6 +89,52 @@ object EffectTable {
    *  turn into a silently wrong `unknown`/`pure` verdict downstream. Throws
    *  [[MalformedTableException]] naming `source` and the line. */
   def parseLines(lines: Iterator[String], source: String = ResourcePath): Parsed = {
+    val reader = EffectTableReader.inOnion
+    if (reader == null) standInParseLines(lines, source)
+    else {
+      val all = lines.toSeq
+      val found = scala.util.Try(readWith(reader, all, source))
+      if (onion.compiler.StandIns.checking) {
+        val expected = scala.util.Try(standInParseLines(all.iterator, source))
+        def same(a: scala.util.Try[Parsed], b: scala.util.Try[Parsed]): Boolean = (a, b) match {
+          case (scala.util.Success(x), scala.util.Success(y)) => x == y
+          case (scala.util.Failure(x: MalformedTableException), scala.util.Failure(y: MalformedTableException)) =>
+            x.getMessage == y.getMessage
+          case _ => false
+        }
+        if (!same(found, expected)) EffectParts.disagree(s"the effect table $source")
+      }
+      found.get
+    }
+  }
+
+  /** Builds the table from what the parser written in Onion reads, as the stand-in does. */
+  private def readWith(reader: EffectTableReader, lines: Seq[String], source: String): Parsed = {
+    var exact = Map.empty[(String, String), Set[Effect]]
+    var wildcard = Map.empty[String, Set[Effect]]
+    var exactOps = Map.empty[(String, String), Seq[(Effect, String)]]
+    var wildcardOps = Map.empty[String, Seq[(Effect, String)]]
+    var firstLine = Map.empty[String, Int]
+    reader.read(lines.asJava, new EffectTableSink {
+      def entry(cls: String, method: String, effectNames: Array[String],
+                operandEffects: Array[String], operandValues: Array[String], line: Int): Unit = {
+        val effects = effectNames.map(n => Effect.parse(n).get).toSet
+        val operands = operandEffects.toSeq.map(n => Effect.parse(n).get).zip(operandValues.toSeq)
+        if (!firstLine.contains(cls)) firstLine += (cls -> line)
+        if (method == "*") {
+          wildcard += (cls -> effects)
+          if (operands.nonEmpty) wildcardOps += (cls -> operands) else wildcardOps -= cls
+        } else {
+          exact += ((cls, method) -> effects)
+          if (operands.nonEmpty) exactOps += ((cls, method) -> operands) else exactOps -= ((cls, method))
+        }
+      }
+      def fail(line: Int, detail: String): Unit = throw new MalformedTableException(source, line, detail)
+    })
+    Parsed(exact, wildcard, exactOps, wildcardOps, firstLine)
+  }
+
+  private def standInParseLines(lines: Iterator[String], source: String): Parsed = {
     var exact = Map.empty[(String, String), Set[Effect]]
     var wildcard = Map.empty[String, Set[Effect]]
     var exactOps = Map.empty[(String, String), Seq[(Effect, String)]]
@@ -221,10 +269,50 @@ object EffectTable {
    * an unreadable jar contributes nothing, a malformed table is reported in `problems`.
    */
   def forClasspath(classPath: Seq[String]): Loaded = {
-    val entries = classPath.flatMap(_.split(File.pathSeparator, -1)).filter(_.nonEmpty).distinct
+    val entries = classPathEntries(classPath)
     val results = entries.flatMap(libraryTable)
     val tables = results.flatMap(_.table)
     Loaded(if (tables.isEmpty) builtin else new Table(builtinParsed, tables), results.flatMap(_.problems))
+  }
+
+  private def classPathEntries(classPath: Seq[String]): Seq[String] = {
+    def standIn = classPath.flatMap(_.split(File.pathSeparator, -1)).filter(_.nonEmpty).distinct
+    val libraries = EffectLibraries.inOnion
+    if (libraries == null) standIn
+    else {
+      val found = libraries.entries(classPath.asJava, File.pathSeparator).asScala.toSeq
+      if (onion.compiler.StandIns.checking && found != standIn) EffectParts.disagree("the classpath entries")
+      found
+    }
+  }
+
+  /** The classes `parsed` names that the jar does not contain, in table order. */
+  private def foreignClasses(zip: java.util.zip.ZipFile, parsed: Parsed): Seq[String] = {
+    def standIn = {
+      val inJar: String => Boolean = cls => zip.getEntry(cls.replace('.', '/') + ".class") != null
+      parsed.classes.filterNot(inJar).toSeq.sortBy(c => (parsed.firstLine.getOrElse(c, 0), c))
+    }
+    val libraries = EffectLibraries.inOnion
+    if (libraries == null) standIn
+    else {
+      val lines = new java.util.HashMap[String, Integer]()
+      for ((c, n) <- parsed.firstLine) lines.put(c, Integer.valueOf(n))
+      val found = libraries.foreign(zip, parsed.classes.toSeq.asJava, lines).asScala.toSeq
+      if (onion.compiler.StandIns.checking && found != standIn) EffectParts.disagree("the classes a library table may not classify")
+      found
+    }
+  }
+
+  private def foreignMessage(foreign: Seq[String]): String = {
+    def standIn = s"library effect table entries ignored: ${foreign.mkString(", ")} " +
+      (if (foreign.size == 1) "is" else "are") + " not in this jar, and a library may classify only its own classes"
+    val libraries = EffectLibraries.inOnion
+    if (libraries == null) standIn
+    else {
+      val found = libraries.foreignMessage(foreign.asJava)
+      if (onion.compiler.StandIns.checking && found != standIn) EffectParts.disagree("the message for a foreign class")
+      found
+    }
   }
 
   private def libraryTable(path: String): Option[JarResult] = {
@@ -258,12 +346,11 @@ object EffectTable {
               s"library effect table ignored: cannot read it (${e.getMessage})")))
         }
       val inJar: String => Boolean = cls => zip.getEntry(cls.replace('.', '/') + ".class") != null
-      val foreign = parsed.classes.filterNot(inJar).toSeq.sortBy(c => (parsed.firstLine.getOrElse(c, 0), c))
+      val foreign = foreignClasses(zip, parsed)
       val problems =
         if (foreign.isEmpty) Nil
         else Seq(Problem(ProblemKind.ForeignClass, displayPath, source, parsed.firstLine.getOrElse(foreign.head, 1),
-          s"library effect table entries ignored: ${foreign.mkString(", ")} " +
-            (if (foreign.size == 1) "is" else "are") + " not in this jar, and a library may classify only its own classes"))
+          foreignMessage(foreign)))
       val own = if (foreign.isEmpty) parsed else parsed.restrictTo(inJar)
       JarResult(Some(own).filter(_.classes.nonEmpty), problems)
     } finally zip.close()

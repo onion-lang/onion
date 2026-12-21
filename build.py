@@ -83,18 +83,15 @@ def sources(root, ext):
 
 def build(libs, work):
     early, late = (sources(MAIN / name, "on") for name in ("onion", "onion-late"))
-    initial, java, classes = (work / name for name in ("initial", "java", "classes"))
-    for directory in (initial, java, classes):
+    initial, classes = (work / name for name in ("initial", "classes"))
+    for directory in (initial, classes):
         directory.mkdir(parents=True)
     compiler = ["-Xss16m", "-cp", cp([SEED, *libs]), FRONTEND]
     run("java", *compiler, "-d", initial, *early)
-    run("javac", "--release", 17, "-encoding", "UTF-8", "-proc:none",
-        "-cp", cp([initial, *libs]), "-d", java,
-        *sources(MAIN / "java", "java"))
     resources = MAIN / "resources"
     run("java", "-Donion.bootstrap.classpathFirst=true", *compiler,
-        "-classpath", cp([java, resources, initial, *libs]), "-d", classes, *late)
-    run("java", "-Xss16m", "-cp", cp([java, classes, resources, initial, *libs]),
+        "-classpath", cp([resources, initial, *libs]), "-d", classes, *late)
+    run("java", "-Xss16m", "-cp", cp([classes, resources, initial, *libs]),
         FRONTEND, "-d", classes, *early)
     dist = work / "dist"
     (dist / "lib").mkdir(parents=True)
@@ -112,7 +109,7 @@ def build(libs, work):
     # Restrict the bootstrap JVM to java.base. The packaging operations
     # must work even on a runtime without the JDK jar provider.
     run("java", "--limit-modules", "java.base", "-cp", initial, "onion.tools.OnionJar",
-        "cfm", dist / "onion.jar", manifest_file, "-C", java, ".",
+        "cfm", dist / "onion.jar", manifest_file,
         "-C", classes, ".", "-C", resources, ".")
     # Shaded dependencies can reintroduce Scala without a scala-library jar.
     for archive in dist.rglob("*.jar"):

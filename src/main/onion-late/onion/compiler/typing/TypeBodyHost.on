@@ -106,6 +106,7 @@ public:
     node.ensuresList().toArray(new AST.Expression[0])
   def hasWorkInBody(node: AST.MethodDeclaration): Boolean =
     node.block() != null || !node.requiresList().isEmpty() || !node.ensuresList().isEmpty() || hasDefaults(node.argsList())
+  def processConstructor(node: AST.ConstructorDeclaration): void { body.processConstructorDeclaration(node) }
   def recordMembers(node: AST.RecordDeclaration): AST.MemberDeclaration[] =
     sectionMembers(node.sectionsList())
   def enumMembers(node: AST.EnumDeclaration): AST.MemberDeclaration[] =

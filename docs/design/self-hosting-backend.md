@@ -33,6 +33,16 @@ closure, and the LocalVariableTable rows, are kept by Onion code:
 - `-Donion.localslots=scala` forces the Scala stand-in, `StandInLocalVarContext`.
 - Code generation makes a table through `LocalSlots` (`fresh`, `closure`).
 
+## Closures, accessors and the order of classes
+
+While a class is generated, code generation writes down its closure classes (numbered per
+class, `Host$Closure1`, ...) and the accessors its closures need for protected members of a
+foreign-package superclass (#2910, #3218). The classes of a compilation are generated in
+parallel and handed back in declaration order. Both are Onion code:
+`src/main/onion-late/onion/compiler/backend/asm/OnionClassGeneration.on`.
+
+- `-Donion.classbooks=scala` forces the Scala stand-ins, `StandInClassBook` and `StandInClassScheduler`.
+
 | Check | Result |
 |---|---|
 | Same answers as the stand-in on malformed and well-formed attribute text, and on 400 random instruction streams, and on 300 random slot requests | `BackendBookkeepingParitySpec` |

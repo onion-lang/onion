@@ -655,8 +655,8 @@ The contract logic of RFC #2557 is written in Onion:
 | Prover | runs a body on symbolic 32-bit words and asks the solver whether a `history` or `ensures` can fail |
 | Circuit | the bit-vector gates the prover builds, as clauses for the solver |
 
-`-Donion.contracts.logic=scala` forces the Scala stand-ins (`ExpressionText`, `ContractText`,
-`EffectiveContract`, `HistoryProver`, `BitBlast`).
+The Scala stand-ins (`ExpressionText`, `ContractText`, `EffectiveContract`, `HistoryProver`)
+have been removed.
 
 The prover numbers the solver's variables in the stand-in's order, so both find the same
 counterexample, values included. Under `-Donion.standins=check` each answer is also held to
@@ -681,8 +681,8 @@ Reading the classes a program uses but does not define is written in Onion:
 | Bridges | drops a compiler-made bridge method (#2708) but keeps a visibility bridge (#2837) |
 | Onion facts | parameter names, `T?` and dictionary marks, and `@onion.Contract` clauses in a class file |
 
-`-Donion.classreading=scala` forces the Scala stand-ins (`ClassFileTable`, `AsmRefs`,
-`ReflectionRefs`, `BridgeMethods`). The member objects (`AsmMethodRef` and the like) stay in
+The Scala stand-ins in `ClassFileTable`, `AsmRefs`, `ReflectionRefs` and `BridgeMethods`
+have been removed. The member objects (`AsmMethodRef` and the like) stay in
 Scala: they implement Scala traits with lazy members, and ask the Onion code for each fact.
 
 | Check | Result |
@@ -728,8 +728,8 @@ The code that runs a program's predicates and replays is written in Onion:
 | History replay | sets the fields to the solver's counterexample, calls the method, and checks the history (E0112) |
 | Shape round-trip | `parse(print(v))` for each sample a `Shape` can print (E0114) |
 
-`-Donion.buildrunning=scala` forces the Scala stand-ins (the bodies of `ClosedPredicatePhase`,
-`HistoryReproPhase` and `ShapeContractPhase`). What may run, and how long the build waits,
+The Scala stand-ins (the bodies of `ClosedPredicatePhase`, `HistoryReproPhase` and
+`ShapeContractPhase`) have been removed. What may run, and how long the build waits,
 stays in Scala (`BuildRun`): it asks the effect inference, which is not ported yet.
 
 The choice is made on the compiling thread, before the run starts its own thread, so a
@@ -768,11 +768,11 @@ Effect inference (issue #356) reads each body through a walk now written in Onio
 | Text | `OnionEffectText.on`: an effect set as `--effects` prints it, and the `staticOperands` part of `--contract` |
 | Library tables | `OnionEffectLibraries.on`: the classpath entries to look in, and the classes a jar's table may not classify (W0018) |
 
-`-Donion.effects=scala` forces the Scala stand-ins (the `Collector` in `EffectInference`, the
-bodies kept in `EffectInference`, `EffectTable` and `StaticOperands`, and `Effect.render`).
+The Scala stand-ins (the `Collector` in `EffectInference`, the bodies kept in
+`EffectInference`, `EffectTable` and `StaticOperands`, and `Effect.render`) have been removed.
 Still in Scala: the `Effect` values, the case classes the callers read, and the glue
-that turns Scala collections into Java ones. The stand-ins go once stage 0 can compile the late
-sources (see "Late sources" in self-hosting-bootstrap.md).
+that turns Scala collections into Java ones.
+
 
 | Check | Result |
 |---|---|

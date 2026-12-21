@@ -1,15 +1,14 @@
 package onion.compiler.effects
 
-import onion.compiler.{Location, StandIns, TypedAST}
+import onion.compiler.{Location, TypedAST}
 import onion.compiler.TypedAST._
 
 import scala.collection.mutable
 
 /**
- * The walk that gathers one body's effects, as [[EffectInference]] drives it: the one
- * written in Onion (`src/main/onion-late/onion/compiler/effects/OnionEffectWalk.on`, a late
- * source loaded by name) or the Scala `Collector` it replaces, which stays as the stand-in
- * for a compiler built without it. Both write what they find into an [[EffectWalkState]].
+ * The walk that gathers one body's effects, as [[EffectInference]] drives it, written in
+ * Onion (`src/main/onion-late/onion/compiler/effects/OnionEffectWalk.on`, a late source
+ * loaded by name). It writes what it finds into an [[EffectWalkState]].
  */
 trait EffectWalk {
   def statement(s: ActionStatement): Unit
@@ -28,14 +27,8 @@ trait EffectWalks {
 }
 
 object EffectWalks {
-  private val chosen: EffectWalks =
-    if (System.getProperty("onion.effects", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.effects.OnionEffectWalks").getConstructor().newInstance().asInstanceOf[EffectWalks]
-      catch { case _: ClassNotFoundException => null }
-
-  /** The walk written in Onion; null in the build step that compiles it, with `-Donion.effects=scala` and inside [[StandIns.run]]. */
-  def inOnion: EffectWalks = if (chosen == null || StandIns.forced) null else chosen
+  /** The walk written in Onion. */
+  val inOnion: EffectWalks = EffectParts.load("onion.compiler.effects.OnionEffectWalks")
 }
 
 /** A recorded call: resolved effects for external callees, the unit for internal.

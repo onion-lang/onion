@@ -204,8 +204,8 @@ class Typing(config: CompilerConfig) {
    */
   private[compiler] lazy val effectTable: onion.compiler.effects.EffectTable.Table = {
     import onion.compiler.effects.EffectTable.ProblemKind
-    val loaded = onion.compiler.effects.EffectTable.forClasspath(config.classPath)
-    for (p <- loaded.problems) {
+    val loaded = onion.compiler.effects.EffectTable.forClasspath(config.classPath.asJava)
+    for (p <- loaded.problems.asScala) {
       val at = Location(p.line, 1)
       p.kind match {
         case ProblemKind.Malformed    => globalState.warnings.libraryEffectTableMalformed(p.source, at, p.message)

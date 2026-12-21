@@ -11,10 +11,7 @@ import {
   java.util.HashSet
   java.util.concurrent.ConcurrentHashMap
   java.util.function.Predicate
-  scala.Tuple2
-  scala.collection.immutable.Seq as SSeq
-  scala.collection.immutable.Set as SSet
-  scala.jdk.javaapi.CollectionConverters
+  java.util.Optional
 }
 
 /**
@@ -62,19 +59,20 @@ public:
     def detail(): String = reason
   }
 
+  record MethodKey(className: String, methodName: String)
+  record Operand(effect: Effect, value: String)
+
   /** The parser writes one whole line at a time. A later duplicate replaces the
    *  earlier entry even when the new line declares no fixed operands. */
   final class Parsed(val source: String) {
-    val methods: HashMap[Tuple2[String, String], SSet[Effect]] = new HashMap[Tuple2[String, String], SSet[Effect]]()
-    val defaults: HashMap[String, SSet[Effect]] = new HashMap[String, SSet[Effect]]()
-    val fixed: HashMap[Tuple2[String, String], SSeq[Tuple2[Effect, String]]] =
-      new HashMap[Tuple2[String, String], SSeq[Tuple2[Effect, String]]]()
+    val methods: HashMap[MethodKey, Set[Effect]] = new HashMap[MethodKey, Set[Effect]]()
+    val defaults: HashMap[String, Set[Effect]] = new HashMap[String, Set[Effect]]()
+    val fixed: HashMap[MethodKey, List[Operand]] =
+      new HashMap[MethodKey, List[Operand]]()
     val lines: HashMap[String, JInteger] = new HashMap[String, JInteger]()
   public:
-    def exact(): scala.collection.immutable.Map[Tuple2[String, String], SSet[Effect]] =
-      scala.collection.immutable.Map::from(CollectionConverters::asScala(methods))
-    def wildcard(): scala.collection.immutable.Map[String, SSet[Effect]] =
-      scala.collection.immutable.Map::from(CollectionConverters::asScala(defaults))
+    def exact(): Map[MethodKey, Set[Effect]] = Collections::unmodifiableMap(methods)
+    def wildcard(): Map[String, Set[Effect]] = Collections::unmodifiableMap(defaults)
     def classes(): List[String] = new ArrayList[String](lines.keySet())
     def firstLines(): Map[String, JInteger] = lines
 
@@ -82,43 +80,43 @@ public:
     def entry(cls: String, method: String, names: String[], effects: String[], values: String[], line: Int): void {
       val found = new HashSet[Effect]()
       foreach name in names { found.add(Effect::parse(name).get()) }
-      val operands = new ArrayList[Tuple2[Effect, String]]()
+      val operands = new ArrayList[Operand]()
       for var i: Int = 0; i < effects.length; i++ {
-        operands.add(new Tuple2[Effect, String](Effect::parse(effects[i]).get(), values[i]))
+        operands.add(new Operand(Effect::parse(effects[i]).get(), values[i]))
       }
-      val key = new Tuple2[String, String](cls, method)
+      val key = new MethodKey(cls, method)
       lines.putIfAbsent(cls, JInteger::valueOf(line))
-      val result: SSet[Effect] = CollectionConverters::asScala(found).toSet()
+      val result: Set[Effect] = Collections::unmodifiableSet(found)
       if method == "*" { defaults.put(cls, result) } else { methods.put(key, result) }
-      if operands.isEmpty() { fixed.remove(key) } else { fixed.put(key, CollectionConverters::asScala(operands).toList()) }
+      if operands.isEmpty() { fixed.remove(key) } else { fixed.put(key, Collections::unmodifiableList(operands)) }
     }
 
     def keepOnly(keep: Predicate[String]): void {
       lines.keySet().removeIf { name -> !keep.test(name) }
       defaults.keySet().retainAll(lines.keySet())
-      methods.keySet().removeIf { key -> !lines.containsKey(key._1()) }
-      fixed.keySet().removeIf { key -> !lines.containsKey(key._1()) }
+      methods.keySet().removeIf { key -> !lines.containsKey(key.className()) }
+      fixed.keySet().removeIf { key -> !lines.containsKey(key.className()) }
     }
 
-    def lookup(cls: String, method: String): scala.Option[SSet[Effect]] {
-      val found = methods.get(new Tuple2[String, String](cls, method))
-      if found != null { return new scala.Some(found) }
-      return scala.Option::apply(defaults.get(cls))
+    def lookup(cls: String, method: String): Optional[Set[Effect]] {
+      val found = methods.get(new MethodKey(cls, method))
+      if found != null { return Optional::of(found) }
+      return Optional::ofNullable(defaults.get(cls))
     }
 
-    def operands(cls: String, method: String): SSeq[Tuple2[Effect, String]] {
-      var key = new Tuple2[String, String](cls, method)
-      if !methods.containsKey(key) { key = new Tuple2[String, String](cls, "*") }
+    def operands(cls: String, method: String): List[Operand] {
+      var key = new MethodKey(cls, method)
+      if !methods.containsKey(key) { key = new MethodKey(cls, "*") }
       val result = fixed.get(key)
       if result != null { return result }
-      return CollectionConverters::asScala(new ArrayList[Tuple2[Effect, String]]()).toList()
+      return Collections::emptyList()
     }
   }
 
-  static def parseLines(lines: scala.collection.Iterator[String]): Parsed = parseLines(lines, resourcePath)
-  static def parseLines(lines: scala.collection.Iterator[String], source: String): Parsed {
+  static def parseLines(lines: List[String]): Parsed = parseLines(lines, resourcePath)
+  static def parseLines(lines: List[String], source: String): Parsed {
     val result = new Parsed(source)
-    new EffectTableReader().read(CollectionConverters::asJava(lines.toList()), result)
+    new EffectTableReader().read(lines, result)
     return result
   }
 
@@ -127,9 +125,9 @@ public:
   final class Table(val base: Parsed) {
     val owner: HashMap[String, Parsed] = new HashMap[String, Parsed]()
     def source(cls: String, method: String): Parsed {
-      if EffectTable::builtinFirst(cls) && base.lookup(cls, method).isDefined() { return base }
+      if EffectTable::builtinFirst(cls) && base.lookup(cls, method).isPresent() { return base }
       val lib = owner.get(cls)
-      if lib != null && lib.lookup(cls, method).isDefined() { return lib }
+      if lib != null && lib.lookup(cls, method).isPresent() { return lib }
       return base
     }
   public:
@@ -137,26 +135,22 @@ public:
     def include(parsed: Parsed): void {
       foreach cls in parsed.classes() { owner.putIfAbsent(cls, parsed) }
     }
-    def lookup(cls: String, method: String): scala.Option[SSet[Effect]] = source(cls, method).lookup(cls, method)
-    def operands(cls: String, method: String): SSeq[Tuple2[Effect, String]] = source(cls, method).operands(cls, method)
-    def effectsOrUnknown(cls: String, method: String): SSet[Effect] {
+    def lookup(cls: String, method: String): Optional[Set[Effect]] = source(cls, method).lookup(cls, method)
+    def operands(cls: String, method: String): List[Operand] = source(cls, method).operands(cls, method)
+    def effectsOrUnknown(cls: String, method: String): Set[Effect] {
       val known = lookup(cls, method)
-      if known.isDefined() { return known.get() }
-      return CollectionConverters::asScala(Collections::singleton(Effect::Unknown)).toSet()
+      if known.isPresent() { return known.get() }
+      return Collections::singleton(Effect::Unknown)
     }
   }
 
-  static def lookup(cls: String, method: String): scala.Option[SSet[Effect]] = builtin.lookup(cls, method)
-  static def methodEffects(cls: String, method: String): java.util.Optional[Set[Effect]] {
-    val known = lookup(cls, method)
-    if known.isEmpty() { return java.util.Optional::empty() }
-    return java.util.Optional::of(CollectionConverters::asJava(known.get()))
-  }
-  static def effectsOrUnknown(cls: String, method: String): SSet[Effect] = builtin.effectsOrUnknown(cls, method)
+  static def lookup(cls: String, method: String): Optional[Set[Effect]] = builtin.lookup(cls, method)
+  static def methodEffects(cls: String, method: String): Optional[Set[Effect]] = lookup(cls, method)
+  static def effectsOrUnknown(cls: String, method: String): Set[Effect] = builtin.effectsOrUnknown(cls, method)
 
   enum ProblemKind { Malformed, ForeignClass }
   record Problem(kind: ProblemKind, jar: String, source: String, line: Int, message: String)
-  record Loaded(table: Table, problems: SSeq[Problem])
+  record Loaded(table: Table, problems: List[Problem])
 
   /** A cached result never contains a partially parsed table. Otherwise dropping
    *  one bad line could leave a permissive wildcard in charge of that method. */
@@ -189,10 +183,10 @@ public:
     def table(): Parsed? = parsed
   }
 
-  static def forClasspath(paths: SSeq[String]): Loaded {
+  static def forClasspath(paths: List[String]): Loaded {
     val problems = new ArrayList[Problem]()
     var table = builtin
-    foreach path in new EffectLibraries().entries(CollectionConverters::asJava(paths), File::pathSeparator) {
+    foreach path in new EffectLibraries().entries(paths, File::pathSeparator) {
       val file = new File(path)
       if file.isFile() {
         val result = library(file, path)
@@ -204,6 +198,6 @@ public:
         }
       }
     }
-    return new Loaded(table, CollectionConverters::asScala(problems).toList())
+    return new Loaded(table, Collections::unmodifiableList(problems))
   }
 }

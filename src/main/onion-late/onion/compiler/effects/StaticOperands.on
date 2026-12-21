@@ -6,8 +6,6 @@ import {
   java.util.HashSet
   java.util.LinkedHashSet
   onion.compiler.TypedAST
-  scala.collection.immutable.Seq as ScalaSeq
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /** The operands --plan can name, with a flag for every effect for which a
@@ -21,7 +19,7 @@ final class StaticOperands {
   def fragment(): String? {
     val entries = new ArrayList[String]()
     val text = EffectText::`instance`
-    foreach e in CollectionConverters::asJava(Effect::all) {
+    foreach e in Effect::all {
       val ops = operands.get(e.name())
       if ops == null || ops.isEmpty() { continue }
       var argv: List[List[String]]? = null
@@ -40,7 +38,7 @@ public:
   def unresolved(effect: String): void { open.add(effect) }
   def command(argv: List[String]): void { commands.add(argv) }
 
-  static def forTool(tool: TypedAST.MethodDefinition, units: Set[Object], classes: ScalaSeq[TypedAST.ClassDefinition],
+  static def forTool(tool: TypedAST.MethodDefinition, units: Set[Object], classes: List[TypedAST.ClassDefinition],
                      table: EffectTable.Table): String? {
     val sink = new StaticOperands()
     new OnionToolOperands().collect(tool, units, classes, table, sink)

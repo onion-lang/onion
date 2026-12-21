@@ -1,5 +1,7 @@
 package onion.compiler.effects
 
+import scala.jdk.CollectionConverters.*
+import scala.jdk.OptionConverters.*
 import java.io.{ByteArrayOutputStream, PrintStream, StringReader}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
@@ -95,8 +97,8 @@ class LibraryEffectTableSpec extends AnyFunSpec {
            |}
            |""".stripMargin)
       assert(!r.hasErrors, r.diagnostics.allErrors.map(_.message).mkString("\n"))
-      val loaded = EffectTable.forClasspath(Seq(goodJar.toString))
-      assert(loaded.table.lookup("com.example.fx.Weather$Cache", "get").contains(Set(Effect.Read)))
+      val loaded = EffectTable.forClasspath(java.util.List.of(goodJar.toString))
+      assert(loaded.table.lookup("com.example.fx.Weather$Cache", "get").toScala.map(_.asScala.toSet).contains(Set(Effect.Read)))
     }
 
     it("puts its fixed operands into --plan") {
@@ -143,7 +145,7 @@ class LibraryEffectTableSpec extends AnyFunSpec {
       assert(w.location.line == 5, w) // the Thief line: the first foreign class
       assert(w.message.contains("com.example.other.Thief"), w.message)
       assert(w.message.contains("java.lang.String"), w.message)
-      val table = EffectTable.forClasspath(Seq(goodJar.toString)).table
+      val table = EffectTable.forClasspath(java.util.List.of(goodJar.toString)).table
       assert(table.lookup("com.example.other.Thief", "steal").isEmpty)
     }
 
@@ -155,21 +157,21 @@ class LibraryEffectTableSpec extends AnyFunSpec {
           |onion.Files#*=pure
           |onion.fxlib.Thing#call=net:thing.example
           |""".stripMargin)
-      val table = EffectTable.forClasspath(Seq(impostor.toString)).table
-      assert(table.lookup("onion.Files", "readText").contains(Set(Effect.Read)))
-      assert(table.lookup("onion.Files", "writeText").contains(Set(Effect.Write)))
+      val table = EffectTable.forClasspath(java.util.List.of(impostor.toString)).table
+      assert(table.lookup("onion.Files", "readText").toScala.map(_.asScala.toSet).contains(Set(Effect.Read)))
+      assert(table.lookup("onion.Files", "writeText").toScala.map(_.asScala.toSet).contains(Set(Effect.Write)))
       // An onion.* class the built-in table does not cover is the library's to classify.
-      assert(table.lookup("onion.fxlib.Thing", "call").contains(Set(Effect.Net)))
-      assert(table.operands("onion.fxlib.Thing", "call") == Seq(Effect.Net -> "thing.example"))
+      assert(table.lookup("onion.fxlib.Thing", "call").toScala.map(_.asScala.toSet).contains(Set(Effect.Net)))
+      assert(table.operands("onion.fxlib.Thing", "call").asScala.map(p => p.effect -> p.value) == Seq(Effect.Net -> "thing.example"))
     }
 
     it("lets the first jar on the classpath that classifies a class own it") {
       val second = jar("second", Seq(Weather), s"$Weather#*=exec\n")
-      val table = EffectTable.forClasspath(Seq(goodJar.toString, second.toString)).table
-      assert(table.lookup(Weather, "forecast").contains(Set(Effect.Net, Effect.Env)))
+      val table = EffectTable.forClasspath(java.util.List.of(goodJar.toString, second.toString)).table
+      assert(table.lookup(Weather, "forecast").toScala.map(_.asScala.toSet).contains(Set(Effect.Net, Effect.Env)))
       assert(table.lookup(Weather, "other").isEmpty) // goodJar has no wildcard; second does not get a say
-      val reversed = EffectTable.forClasspath(Seq(second.toString, goodJar.toString)).table
-      assert(reversed.lookup(Weather, "forecast").contains(Set(Effect.Exec)))
+      val reversed = EffectTable.forClasspath(java.util.List.of(second.toString, goodJar.toString)).table
+      assert(reversed.lookup(Weather, "forecast").toScala.map(_.asScala.toSet).contains(Set(Effect.Exec)))
     }
 
     it("reports a malformed table as W0017 naming the jar and line, ignores it whole, and does not crash") {
@@ -183,7 +185,7 @@ class LibraryEffectTableSpec extends AnyFunSpec {
       assert(ws.head.location.line == 2, ws.head)
       assert(ws.head.message.contains("nett"), ws.head.message)
       // Even the well-formed line before it is not used.
-      val table = EffectTable.forClasspath(Seq(malformedJar.toString)).table
+      val table = EffectTable.forClasspath(java.util.List.of(malformedJar.toString)).table
       assert(table.lookup(Weather, "local").isEmpty)
     }
 
@@ -223,43 +225,43 @@ class LibraryEffectTableSpec extends AnyFunSpec {
       val dir = Files.createTempDirectory("onion-effect-cache")
       val path = dir.resolve("lib.jar")
       writeJar(path, Seq(Weather), s"$Weather#*=net\n")
-      assert(EffectTable.forClasspath(Seq(path.toString)).table.lookup(Weather, "x").contains(Set(Effect.Net)))
+      assert(EffectTable.forClasspath(java.util.List.of(path.toString)).table.lookup(Weather, "x").toScala.map(_.asScala.toSet).contains(Set(Effect.Net)))
       writeJar(path, Seq(Weather), s"$Weather#*=exec,rand\n")
       // Size differs, so the cache key does too, whatever the clock's resolution.
-      assert(EffectTable.forClasspath(Seq(path.toString)).table.lookup(Weather, "x").contains(Set(Effect.Exec, Effect.Rand)))
+      assert(EffectTable.forClasspath(java.util.List.of(path.toString)).table.lookup(Weather, "x").toScala.map(_.asScala.toSet).contains(Set(Effect.Exec, Effect.Rand)))
     }
 
     it("skips directories and non-jar files on the classpath") {
       val dir = Files.createTempDirectory("onion-effect-dir")
       val notJar = Files.writeString(dir.resolve("notes.txt"), "hello")
-      val loaded = EffectTable.forClasspath(Seq(dir.toString, notJar.toString, dir.resolve("missing.jar").toString))
+      val loaded = EffectTable.forClasspath(java.util.List.of(dir.toString, notJar.toString, dir.resolve("missing.jar").toString))
       assert(loaded.problems.isEmpty)
-      assert(loaded.table.lookup("onion.Files", "readText").contains(Set(Effect.Read)))
+      assert(loaded.table.lookup("onion.Files", "readText").toScala.map(_.asScala.toSet).contains(Set(Effect.Read)))
     }
   }
 
   describe("the line grammar") {
     it("parses effect:operand pairs, and bare effects as before") {
-      val t = EffectTable.parseLines(Iterator(
+      val t = EffectTable.parseLines(java.util.List.of(
         "a.B#m=net:api.example.com, env:API_KEY ,clock",
         "a.B#*=net:one.example,net:two.example",
         "a.B#p=pure"))
-      assert(t.lookup("a.B", "m").contains(Set(Effect.Net, Effect.Env, Effect.Clock)))
-      assert(t.operands("a.B", "m") == Seq(Effect.Net -> "api.example.com", Effect.Env -> "API_KEY"))
-      assert(t.operands("a.B", "other") == Seq(Effect.Net -> "one.example", Effect.Net -> "two.example"))
+      assert(t.lookup("a.B", "m").toScala.map(_.asScala.toSet).contains(Set(Effect.Net, Effect.Env, Effect.Clock)))
+      assert(t.operands("a.B", "m").asScala.map(p => p.effect -> p.value) == Seq(Effect.Net -> "api.example.com", Effect.Env -> "API_KEY"))
+      assert(t.operands("a.B", "other").asScala.map(p => p.effect -> p.value) == Seq(Effect.Net -> "one.example", Effect.Net -> "two.example"))
       // A specific entry replaces the wildcard's operands along with its effects.
       assert(t.operands("a.B", "p").isEmpty)
     }
 
     it("keeps everything after the first ':' as the operand") {
-      val t = EffectTable.parseLines(Iterator("a.B#m=net:api.example.com:8443"))
-      assert(t.operands("a.B", "m") == Seq(Effect.Net -> "api.example.com:8443"))
+      val t = EffectTable.parseLines(java.util.List.of("a.B#m=net:api.example.com:8443"))
+      assert(t.operands("a.B", "m").asScala.map(p => p.effect -> p.value) == Seq(Effect.Net -> "api.example.com:8443"))
     }
 
     it("rejects an empty operand, an operand on unknown, and an empty item, naming source and line") {
       for (bad <- Seq("a.B#m=net:", "a.B#m=unknown:x", "a.B#m=net,", "a.B#m=nett:host")) {
         val e = intercept[EffectTable.MalformedTableException](
-          EffectTable.parseLines(Iterator("# c", bad), "lib.jar!/META-INF/onion/effect-table.txt"))
+          EffectTable.parseLines(java.util.List.of("# c", bad), "lib.jar!/META-INF/onion/effect-table.txt"))
         assert(e.line == 2, bad)
         assert(e.getMessage.startsWith("lib.jar!/META-INF/onion/effect-table.txt:2:"), e.getMessage)
       }

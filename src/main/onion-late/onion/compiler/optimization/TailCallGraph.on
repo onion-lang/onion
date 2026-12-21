@@ -231,7 +231,7 @@ final class ReturnSinks {
 
 public:
   static def normalizeMethodBody(block: TypedAST.StatementBlock): TypedAST.StatementBlock =
-    new TypedAST.StatementBlock(block.location(), Glue::seq(normalizeAll(block.statements())))
+    new TypedAST.StatementBlock(block.location(), TailCallSupport::seq(normalizeAll(block.statements())))
 
 private:
   static def normalizeAll(statements: TypedAST.ActionStatement[]): List[TypedAST.ActionStatement] {
@@ -249,7 +249,7 @@ private:
     }
     if stmt is TypedAST.StatementBlock {
       val block = stmt as TypedAST.StatementBlock
-      return new TypedAST.StatementBlock(block.location(), Glue::seq(normalizeAll(block.statements())))
+      return new TypedAST.StatementBlock(block.location(), TailCallSupport::seq(normalizeAll(block.statements())))
     }
     if stmt is TypedAST.IfStatement {
       val ifStmt = stmt as TypedAST.IfStatement
@@ -281,7 +281,7 @@ private:
     val statements = new ArrayList[TypedAST.ActionStatement]()
     foreach s in branch.prefix() { statements.add(normalizeStatement(s)) }
     statements.add(returnOf(loc, branch.value()))
-    return new TypedAST.StatementBlock(loc, Glue::seq(statements))
+    return new TypedAST.StatementBlock(loc, TailCallSupport::seq(statements))
   }
 
   /**
@@ -300,7 +300,7 @@ private:
         else { statements.add(new TypedAST.ExpressionActionStatement(t.location(), t)) }
       }
       statements.add(returnOf(loc, terms[terms.length - 1]))
-      return new TypedAST.StatementBlock(loc, Glue::seq(statements))
+      return new TypedAST.StatementBlock(loc, TailCallSupport::seq(statements))
     }
     return new TypedAST.Return(loc, value)
   }

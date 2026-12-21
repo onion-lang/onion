@@ -24,11 +24,11 @@ final class BodyHost(bodyContext: TypingBodyContext, body: TypingBody) {
     body.findMethod(node, target, name, params)
   /** A user-defined operator method for `symbol`; null when there is none. */
   def tryOperatorMethod(node: AST.Node, symbol: String, left: Term, right: Term): Term =
-    body.operatorTyping.tryOperatorMethod(node, symbol, left, right).orNull
+    body.operators.tryOperatorMethod(node, symbol, left, right)
   def reportNullableOperandIfPresent(node: AST.BinaryExpression, left: Term, right: Term): Boolean =
-    body.operatorTyping.reportNullableOperandIfPresent(node, left, right)
+    body.operators.reportNullableOperandIfPresent(node, left, right)
   def numericAddition(node: AST.BinaryExpression, left: Term, right: Term): Term =
-    body.operatorTyping.processNumericExpression(BinaryTerm.Kind.ADD, node, left, right)
+    body.operators.processNumericExpression(BinaryTerm.Kind.ADD, node, left, right)
   def boxing(term: Term): Term = onion.compiler.toolbox.Boxing.boxing(bodyContext.table, term)
   def unboxing(term: Term, target: BasicType): Term = onion.compiler.toolbox.Boxing.unboxing(bodyContext.table, term, target)
   /** The primitive a box stands for; null for any other type. */

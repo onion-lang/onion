@@ -16,7 +16,7 @@ import {
  *   arrays           elements must cast as the JVM sees them (#2309)
  *   W0011            a type argument the run-time check cannot test (#2665)
  *
- * It answers as `ExpressionFormTyping` does, the Scala code that stays as the stand-in for a
+ * It answers for the body pass, the Scala code that stays as the stand-in for a
  * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
  */
 final class OnionCasts conforms Casts {

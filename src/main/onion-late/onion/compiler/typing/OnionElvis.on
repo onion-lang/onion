@@ -13,7 +13,7 @@ import {
  *   fallback    takes the left's slot, so `Long? ?: 5` boxes a Long (#2727)
  *   result      non-null when the fallback cannot be null: `T? ?: T` is `T`
  *
- * It answers as `ExpressionFormTyping.typeElvis` does, the Scala code that stays as the
+ * It answers for the body pass, the Scala code that stays as the
  * stand-in for a compiler built without this class (docs/design/self-hosting-bootstrap.md).
  */
 final class OnionElvis conforms Elvises {

@@ -8,7 +8,7 @@ import onion.compiler.TypedAST.UnaryTerm.Kind as UnaryKind
 /**
  * Which typing rule an expression goes to, as the compiler calls the version written in Onion
  * (`src/main/onion-late/onion/compiler/typing/OnionExpressionDispatch.on`).
- * [[ExpressionDispatchSupport]] delegates here 
+ * The body pass delegates here 
  * (`-Donion.expressiondispatch=scala`). A result of null means no term (the error, if any, is
  * already reported).
  */

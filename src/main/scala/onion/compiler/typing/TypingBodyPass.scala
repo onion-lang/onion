@@ -18,19 +18,22 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
   private val bodyContext = TypingBodyContext.fromTyping(typing, unitContext)
   private val methodCallTyping = new MethodCallTyping(typing, bodyContext, this)
   private val assignmentTyping = new AssignmentTyping(typing, bodyContext, this)
-  val operatorTyping = new OperatorTyping(bodyContext, this)
-  private val expressionFormTyping = new ExpressionFormTyping(typing, bodyContext, this)
-  private val closureTyping = new ClosureTyping(typing, bodyContext, this)
+  val operators: Operators = Operators.create(new BodyHost(bodyContext, this))
+  private val constructionTyping = new ConstructionTyping(typing, bodyContext, this)
+  private val stringInterpolationTyping = new StringInterpolationTyping(bodyContext, this)
+  private val casts: Casts = Casts.create(new BodyHost(bodyContext, this))
+  private val elvises: Elvises = Elvises.create(new BodyHost(bodyContext, this))
+  private val closures: Closures = Closures.create(new ClosureHost(typing, bodyContext, this))
   private val blockElementLowering = new BlockElementLowering(typing, bodyContext, this)
   val controlExpressionTyping = new ControlExpressionTyping(typing, bodyContext, this)
-  private val additionTyping = new AdditionTyping(bodyContext, this)
+  private val additions: Additions = Additions.create(new BodyHost(bodyContext, this))
   private val methodLookupSupport = new MethodLookupSupport(typing, bodyContext)
   private val classInitializerSupport = new ClassInitializerSupport(typing, typed(_, _, _), processAssignable(_, _, _))
   private val methodBodySupport = new MethodBodySupport(typing, unitContext, bodyContext, typed(_, _, _), typedTerms, translate, addReturnNode, processAssignable(_, _, _),
-    expressionFormTyping.resolveConstructorWithNamedArgs(_, _, _, _, _))
+    constructionTyping.resolveConstructorWithNamedArgs(_, _, _, _, _))
   private val entryPointSupport = new EntryPointSupport(typing, addReturnNode)
   private val assignabilitySupport = new AssignabilitySupport(bodyContext)
-  private val expressionDispatchSupport = new ExpressionDispatchSupport(this)
+  private val dispatch: ExpressionDispatch = ExpressionDispatch.create(new ExpressionDispatchHost(this))
   private val patternMatchSupport = new PatternMatchSupport(bodyContext, (node, context) => typed(node, context), createEqualsForRef)
   private val simpleExpressionTypingSupport = new SimpleExpressionTypingSupport(
     bodyContext,
@@ -75,7 +78,7 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
   def defaultJobs(): Seq[DefaultScheduling.Job] = declarationBodySupport.unitDefaultJobs(unit)
 
   def createEqualsForRef(lhs: Term, rhs: Term): Term =
-    operatorTyping.createEquals(EQUAL, lhs, rhs)
+    operators.createEquals(EQUAL, lhs, rhs)
 
   /** Extract smart cast narrowing info from a condition expression. */
   def extractNarrowing(condition: AST.Expression, context: LocalContext): NarrowingInfo =
@@ -143,22 +146,22 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
   def processMemberAssign(node: AST.Assignment, context: LocalContext): Term =
     assignmentTyping.processMemberAssign(node, context)
   def processEquals(kind: BinaryKind, node: AST.BinaryExpression, context: LocalContext): Term =
-    operatorTyping.processEquals(kind, node, context)
+    operators.processEquals(kind, node, context)
 
   def processShiftExpression(kind: BinaryKind, node: AST.BinaryExpression, context: LocalContext): Term =
-    operatorTyping.processShiftExpression(kind, node, context)
+    operators.processShiftExpression(kind, node, context)
 
   def processComparableExpression(node: AST.BinaryExpression, context: LocalContext): Array[Term] =
-    operatorTyping.processComparableExpression(node, context)
+    operators.processComparableExpression(node, context)
 
   def processBitExpression(kind: BinaryKind, node: AST.BinaryExpression, context: LocalContext): Term =
-    operatorTyping.processBitExpression(kind, node, context)
+    operators.processBitExpression(kind, node, context)
 
   def processLogicalExpression(node: AST.BinaryExpression, context: LocalContext): Array[Term] =
-    operatorTyping.processLogicalExpression(node, context)
+    operators.processLogicalExpression(node, context)
 
   def processRefEquals(kind: BinaryKind, node: AST.BinaryExpression, context: LocalContext): Term =
-    operatorTyping.processRefEquals(kind, node, context)
+    operators.processRefEquals(kind, node, context)
   def typedTerms(nodes: Array[AST.Expression], context: LocalContext): Array[Term] = {
     var failed = false
     val result = nodes.map{node => typed(node, context).getOrElse{failed = true; null}}(using onion.compiler.TypedAST.termTag)
@@ -218,46 +221,46 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
     methodCallTyping.typeSuperMethodCall(node, context, expected)
 
   def typeIndexing(node: AST.Indexing, context: LocalContext): Option[Term] =
-    expressionFormTyping.typeIndexing(node, context)
+    constructionTyping.typeIndexing(node, context)
 
   def typeSafeIndexing(node: AST.SafeIndexing, context: LocalContext): Option[Term] =
-    expressionFormTyping.typeSafeIndexing(node, context)
+    constructionTyping.typeSafeIndexing(node, context)
 
   def typeNotNullAssertion(node: AST.NotNullAssertion, context: LocalContext): Option[Term] =
-    expressionFormTyping.typeNotNullAssertion(node, context)
+    Option(casts.typeNotNullAssertion(node, context))
 
   def typeNewArray(node: AST.NewArray, context: LocalContext): Option[Term] =
-    expressionFormTyping.typeNewArray(node, context)
+    constructionTyping.typeNewArray(node, context)
 
   def typeNewArrayWithValues(node: AST.NewArrayWithValues, context: LocalContext): Option[Term] =
-    expressionFormTyping.typeNewArrayWithValues(node, context)
+    constructionTyping.typeNewArrayWithValues(node, context)
 
   def typeNewObject(node: AST.NewObject, context: LocalContext, expected: Type): Option[Term] =
-    expressionFormTyping.typeNewObject(node, context, expected)
+    constructionTyping.typeNewObject(node, context, expected)
 
   def typeStringInterpolation(node: AST.StringInterpolation, context: LocalContext): Option[Term] =
-    expressionFormTyping.typeStringInterpolation(node, context)
+    stringInterpolationTyping.typeStringInterpolation(node, context)
 
   def typeNumericBinary(node: AST.BinaryExpression, kind: BinaryKind, context: LocalContext): Option[Term] =
-    operatorTyping.typeNumericBinary(node, kind, context)
+    Option(operators.typeNumericBinary(node, kind, context))
 
   def typeLogicalBinary(node: AST.BinaryExpression, kind: BinaryKind, context: LocalContext): Option[Term] =
-    operatorTyping.typeLogicalBinary(node, kind, context)
+    Option(operators.typeLogicalBinary(node, kind, context))
 
   def typeComparableBinary(node: AST.BinaryExpression, kind: BinaryKind, context: LocalContext): Option[Term] =
-    operatorTyping.typeComparableBinary(node, kind, context)
+    Option(operators.typeComparableBinary(node, kind, context))
 
   def typeUnaryIntegral(node: AST.UnaryExpression, symbol: String, kind: UnaryKind, context: LocalContext): Option[Term] =
-    operatorTyping.typeUnaryIntegral(node, symbol, kind, context)
+    Option(operators.typeUnaryIntegral(node, symbol, kind, context))
 
   def typeUnaryNumeric(node: AST.UnaryExpression, symbol: String, kind: UnaryKind, context: LocalContext): Option[Term] =
-    operatorTyping.typeUnaryNumeric(node, symbol, kind, context)
+    Option(operators.typeUnaryNumeric(node, symbol, kind, context))
 
   def typeUnaryBoolean(node: AST.UnaryExpression, symbol: String, kind: UnaryKind, context: LocalContext): Option[Term] =
-    operatorTyping.typeUnaryBoolean(node, symbol, kind, context)
+    Option(operators.typeUnaryBoolean(node, symbol, kind, context))
 
   def typePostUpdate(node: AST.Expression, termNode: AST.Expression, symbol: String, binaryKind: BinaryKind, context: LocalContext): Option[Term] =
-    operatorTyping.typePostUpdate(node, termNode, symbol, binaryKind, context)
+    Option(operators.typePostUpdate(node, termNode, symbol, binaryKind, context))
 
   def typeAssignment(node: AST.Assignment, context: LocalContext): Option[Term] =
     assignmentTyping.typeAssignment(node, context)
@@ -266,27 +269,27 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
     assignmentTyping.typeCompoundAssignment(node, lhs, rhs, binaryKind, context)
 
   def typeElvis(node: AST.Elvis, context: LocalContext, expected: Type): Option[Term] =
-    expressionFormTyping.typeElvis(node, context, expected)
+    Option(elvises.typeElvis(node, context, expected))
 
   def typeCast(node: AST.Cast, context: LocalContext): Option[Term] =
-    expressionFormTyping.typeCast(node, context)
+    Option(casts.typeCast(node, context))
 
   /** Whether `source as destination` is accepted, the relation `as` checks. */
   def isValidCast(source: Type, destination: Type): Boolean =
-    expressionFormTyping.isValidCast(source, destination)
+    casts.isValidCast(source, destination)
 
   def castTerm(term: Term, destination: Type): Term =
-    expressionFormTyping.castTerm(term, destination)
+    casts.castTerm(term, destination)
 
   def typeIsInstance(node: AST.IsInstance, context: LocalContext): Option[Term] =
-    expressionFormTyping.typeIsInstance(node, context)
+    Option(casts.typeIsInstance(node, context))
 
   def typeAdditionNode(node: AST.Addition, context: LocalContext): Option[Term] =
-    additionTyping.typeAddition(node, context)
+    Option(additions.typeAddition(node, context))
 
   def typed(node: AST.Expression, context: LocalContext, expected: Type): Option[Term] = {
     val mark = typing.mutedBoundErrorMark
-    val result = expressionDispatchSupport.typed(node, context, expected)
+    val result = Option(dispatch.typed(node, context, expected))
     result.foreach(term => typing.put(node, term))
     // A bound error muted while this call was typed belongs to its result; once a typing
     // with reporting on keeps that term, its bound errors are reported (#2538).
@@ -333,9 +336,13 @@ final class TypingBodyPass(private val typing: Typing, private val unitContext: 
   def addArgument(arg: AST.Argument, context: LocalContext): Type =
     methodLookupSupport.addArgument(arg, context)
   def typeClosureNode(node: AST.ClosureExpression, context: LocalContext, expected: Type): Option[Term] =
-    closureTyping.typeClosure(node, context, expected)
+    Option(closures.typeClosure(node, context, expected))
   def closureMatchesSam(node: AST.ClosureExpression, context: LocalContext, target: Type): Option[Boolean] =
-    closureTyping.matchesSam(node, context, target)
+    closures.matchesSam(node, context, target) match {
+      case 1 => Some(true)
+      case 0 => Some(false)
+      case _ => None
+    }
   def typeLocalVariableDeclarationNode(node: AST.LocalVariableDeclaration, context: LocalContext): Option[Term] = {
     val statement = blockElementLowering.translate(node, context)
     Some(new StatementTerm(node.location, statement, BasicType.VOID))

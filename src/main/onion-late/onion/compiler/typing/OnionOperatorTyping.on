@@ -21,7 +21,7 @@ import {
  *
  * A nullable operand gets E0070, the null-safety error, rather than E0001.
  *
- * It answers as `OperatorTyping` does, the Scala code that stays as the stand-in for a
+ * It answers for the body pass, the Scala code that stays as the stand-in for a
  * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
  */
 final class OnionOperatorTyping conforms Operators {

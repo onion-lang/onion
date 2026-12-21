@@ -14,7 +14,7 @@ import TypeNarrowingAnalysis.NarrowingInfo
  */
 trait TypingBody {
   def owner: Typing
-  def operatorTyping: OperatorTyping
+  def operators: Operators
   def controlExpressionTyping: ControlExpressionTyping
   def run(): Unit
   def defaultJobs(): Seq[DefaultScheduling.Job]

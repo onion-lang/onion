@@ -61,7 +61,7 @@ final class OnionClassTable conforms ClassLookup {
   static def shareable(target: TypedAST.Type): Boolean {
     if target is TypedAST.AppliedClassType {
       val view = target as TypedAST.AppliedClassType
-      if !sharedName((view.raw() as TypedAST.Type).name()) { return false }
+      if !sharedComponent(view.raw()) { return false }
       foreach argument in view.typeArguments() {
         if !shareable(argument) { return false }
       }
@@ -71,6 +71,9 @@ final class OnionClassTable conforms ClassLookup {
   }
 
   static def sharedComponent(component: TypedAST.Type): Boolean {
+    // A source definition is local even under a library prefix. A later run
+    // loading the resulting class file must get its own array component.
+    if component is TypedAST.ClassDefinition { return false }
     if component is TypedAST.BasicType { return true }
     if component is TypedAST.ArrayType { return sharedComponent((component as TypedAST.ArrayType).component()) }
     return component is TypedAST.ClassType && sharedName((component as TypedAST.Type).name())

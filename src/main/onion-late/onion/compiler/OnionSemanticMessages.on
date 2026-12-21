@@ -879,7 +879,7 @@ final class OnionSemanticMessages {
     val at = array(t as Object)
     if at.dimension() != 1 || !at.component().isBasicType() || !SemanticMessages::isArrayPipeline(name) { return null }
     val component: Object = at.component()
-    if component === TypedAST.BasicType::INT() || component === TypedAST.BasicType::LONG() || component === TypedAST.BasicType::DOUBLE() {
+    if component === TypedAST.BasicType::INT || component === TypedAST.BasicType::LONG || component === TypedAST.BasicType::DOUBLE {
       val conversion = "java.util.Arrays::stream(xs).boxed().toList()"
       val snippet = if name == "toList" { conversion } else { conversion + "." + name + "(...)" }
       return format(message("suggestion.primitiveArrayPipeline"), [typeName(at), snippet])

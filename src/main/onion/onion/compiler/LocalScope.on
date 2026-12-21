@@ -1,4 +1,4 @@
-module onion.compiler.locals
+module onion.compiler
 
 import {
   java.util.Objects
@@ -7,7 +7,6 @@ import {
   scala.collection.mutable.HashMap
   scala.collection.immutable.Set as SSet
   scala.jdk.javaapi.CollectionConverters
-  onion.compiler.typing.ScalaInterop
 }
 
 /** A lexical block. Keep the common zero- and one-local scopes inline. A
@@ -54,7 +53,10 @@ public:
   }
 
   def local(name: String): LocalBinding? {
-    if table != null { return ScalaInterop::orNull(table!!.get(name)) }
+    if table != null {
+      val entry = table!!.get(name)
+      return if entry.isDefined() { entry.get() } else { null }
+    }
     return if contains(name) { firstBinding } else { null }
   }
 
@@ -92,7 +94,7 @@ public:
   def names(): SSet[String] {
     val out = new HashSet[String]()
     addNames(out)
-    return ScalaInterop::set(out)
+    return CollectionConverters::asScala(out).toSet()
   }
 
   def allNames(): SSet[String] {
@@ -102,7 +104,7 @@ public:
       scope.addNames(out)
       scope = scope.parent()
     }
-    return ScalaInterop::set(out)
+    return CollectionConverters::asScala(out).toSet()
   }
 
   override def toString(): String {

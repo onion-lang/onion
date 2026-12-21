@@ -97,5 +97,5 @@ final class RetypingHost(typing: Typing, calls: CallTypingContext) {
   // The source.
   def arguments(node: AST.ClosureExpression): Array[AST.Argument] = node.args.toArray
   def elements(node: AST.BlockExpression): Array[AST.Node] = node.elements.toArray[AST.Node]
-  def containsReturn(node: AST.Node): Boolean = ReturnNodeDetector.containsReturn(node)
+  def containsReturn(node: AST.Node): Boolean = new onion.compiler.OnionAstScans().containsReturn(node)
 }

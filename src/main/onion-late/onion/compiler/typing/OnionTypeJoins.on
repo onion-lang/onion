@@ -39,7 +39,7 @@ final class OnionTypeJoins conforms TypeJoins {
   static def isArray(x: Object): Boolean = x is TypedAST.ArrayType
   static def array(x: Object): TypedAST.ArrayType = x as TypedAST.ArrayType
   static def sameClass(left: Object, right: Object): Boolean = left === right || nameOf(left) == nameOf(right)
-  static def isVoid(x: Object): Boolean = x === TypedAST.BasicType::VOID()
+  static def isVoid(x: Object): Boolean = x === TypedAST.BasicType::VOID
   static def absent(): TypedAST.Type {
     val none: TypedAST.Type? = null
     return none as TypedAST.Type

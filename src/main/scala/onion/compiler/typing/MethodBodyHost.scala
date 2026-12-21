@@ -184,7 +184,7 @@ final class MethodBodyHost(
     context.usedNames.foreach(n => recordUsage.accept(n))
   def tryCount: Int = bodyContext.tryCount
   def problemCount: Int = bodyContext.problemCount
-  def setMayContainTry(method: MethodDefinition, value: Boolean): Unit = method.mayContainTry = value
+  def setMayContainTry(method: MethodDefinition, value: Boolean): Unit = method.setMayContainTry(value)
   def returnBlock(location: Location, term: Term): StatementBlock = new StatementBlock(location, new Return(location, term))
   def isStatic(modifier: Int): Boolean = (modifier & AST.M_STATIC) != 0
   def isPublic(modifier: Int): Boolean = (modifier & AST.M_PUBLIC) != 0
@@ -207,16 +207,16 @@ final class MethodBodyHost(
   def reportUnused(context: LocalContext): Unit = typing.reportUnusedVariables(context)
   def withPrologue(context: LocalContext, body: ActionStatement): ActionStatement = {
     val prologue = context.parameterPrologue
-    if prologue.isEmpty then body else new StatementBlock(prologue :+ body*)
+    if prologue.isEmpty then body else new StatementBlock(prologue :+ body)
   }
   def setConstructorBody(constructor: ConstructorDefinition, initializer: Super, block: StatementBlock, context: LocalContext,
                          primaryAssignments: Int): Unit = {
-    constructor.block = block
-    constructor.frame = context.getContextFrame
-    constructor.primaryAssignments = primaryAssignments
+    constructor.setBlock(block)
+    constructor.setFrame(context.getContextFrame)
+    constructor.setPrimaryAssignments(primaryAssignments)
   }
-  def setSuperInitializer(constructor: ConstructorDefinition, initializer: Super): Unit = constructor.superInitializer = initializer
-  def visitChildren(node: AST.Node, visitor: onion.compiler.NodeVisitor): Unit = ASTWalk.visitChildren(node)(visitor.visit)
+  def setSuperInitializer(constructor: ConstructorDefinition, initializer: Super): Unit = constructor.setSuperInitializer(initializer)
+  def visitChildren(node: AST.Node, visitor: onion.compiler.NodeVisitor): Unit = new onion.compiler.OnionAstScans().visitChildren(node, visitor)
   def isReturn(node: AST.Node): Boolean = node.isInstanceOf[AST.ReturnExpression]
   def extensionBlockOf(node: AST.MethodDeclaration): AST.BlockExpression = node.block
   def requiresOf(node: AST.MethodDeclaration): Array[AST.Expression] = node.requires.toArray
@@ -263,14 +263,14 @@ final class MethodBodyHost(
 
   // Contracts, still typed by the Scala code.
   def typePreconditions(method: MethodDefinition, requires: Array[AST.Expression], context: LocalContext): Unit =
-    method.preconditions = pass.contractClauses.typeContractClauses(requires, context, ContractScope.Pre).toSeq
+    method.setPreconditions(pass.contractClauses.typeContractClauses(requires, context, ContractScope.Pre).toSeq)
   def setRequiresText(method: MethodDefinition, requires: Array[AST.Expression]): Unit =
-    method.contractRequiresText = requires.toList.flatMap(onion.compiler.contracts.ContractText.write)
+    method.setContractRequiresText(requires.toList.flatMap(onion.compiler.contracts.ContractText.write))
   def typePostconditions(method: MethodDefinition, ensures: Array[AST.Expression], context: LocalContext): Unit =
-    method.postconditions = pass.contractClauses.typePostconditions(method, ensures, context).toSeq
+    method.setPostconditions(pass.contractClauses.typePostconditions(method, ensures, context).toSeq)
   def setEnsuresText(method: MethodDefinition, ensures: Array[AST.Expression]): Unit = {
-    method.contractEnsuresText = ensures.toList.flatMap(onion.compiler.contracts.ContractText.write)
-    method.assertsResult = ensures.exists { case AST.Id(_, "result") => true; case _ => false }
+    method.setContractEnsuresText(ensures.toList.flatMap(onion.compiler.contracts.ContractText.write))
+    method.setAssertsResult(ensures.exists { case AST.Id(_, "result") => true; case _ => false })
   }
   def postconditionCount(method: MethodDefinition): Int = method.postconditions.size
   def isTrusted(method: MethodDefinition): Boolean = method.annotations.contains("Trusted")
@@ -303,7 +303,7 @@ final class MethodBodyHost(
     bodyContext.warningReporter.report(WarningCategory.ContractNotEnforced, at.location,
       onion.compiler.toolbox.Message("warning.W0026.constructorReturn", classType.name))
   }
-  def newBlock(location: Location, statements: Array[ActionStatement]): StatementBlock = new StatementBlock(location, statements*)
+  def newBlock(location: Location, statements: Array[ActionStatement]): StatementBlock = new StatementBlock(location, statements)
 
   // Contract clauses typed by the Onion code.
   def bindParameters(context: LocalContext, args: Array[AST.Argument], types: Array[Type], body: AST.Node): Unit =
@@ -337,20 +337,20 @@ final class MethodBodyHost(
   def withParametersHidden(context: LocalContext, args: Array[AST.Argument], body: java.util.function.Supplier[AnyRef]): AnyRef =
     context.withHidden(args.map(_.name).toSet)(body.get())
   def addLocal(context: LocalContext, name: String, tp: Type): Int = context.add(name, tp, false)
-  def setPreconditions(method: MethodDefinition, terms: Array[Term]): Unit = method.preconditions = terms.toSeq
-  def setPostconditions(method: MethodDefinition, terms: Array[Term]): Unit = method.postconditions = terms.toSeq
+  def setPreconditions(method: MethodDefinition, terms: Array[Term]): Unit = method.setPreconditions(terms.toSeq)
+  def setPostconditions(method: MethodDefinition, terms: Array[Term]): Unit = method.setPostconditions(terms.toSeq)
   def preconditionsOf(method: MethodDefinition): Array[Term] = method.preconditions.toArray
   def setAssertsResult(method: MethodDefinition, ensures: Array[AST.Expression]): Unit =
-    method.assertsResult = ensures.exists { case AST.Id(_, "result") => true; case _ => false }
+    method.setAssertsResult(ensures.exists { case AST.Id(_, "result") => true; case _ => false })
   def invariantsOf(d: ClassDefinition): Array[Term] = d.invariants.toArray
   def invariantSourcesOf(d: ClassDefinition): Array[AST.Expression] = d.invariantSources.toArray
   def historiesOf(d: ClassDefinition): Array[Term] = d.histories.toArray
   def historySourcesOf(d: ClassDefinition): Array[AST.Expression] = d.historySources.toArray
   def setInvariants(d: ClassDefinition, terms: Array[Term], sources: Array[AST.Expression]): Unit = {
-    d.invariants = terms.toSeq; d.invariantSources = sources.toList
+    d.setInvariants(terms.toSeq); d.setInvariantSources(sources.toList)
   }
   def setHistories(d: ClassDefinition, terms: Array[Term], sources: Array[AST.Expression]): Unit = {
-    d.histories = terms.toSeq; d.historySources = sources.toList
+    d.setHistories(terms.toSeq); d.setHistorySources(sources.toList)
   }
   /** Why a `history` is not a preorder; null when it is one. */
   def historyNotPreorder(h: AST.Expression): String = HistoryPreorder.classify(h) match {
@@ -368,18 +368,7 @@ final class MethodBodyHost(
   def isTopLevelClass(classType: ClassType): Boolean = bodyContext.topLevelClass.exists(_ eq classType)
   def clauseText(source: AST.Expression): String = onion.compiler.contracts.ExpressionText.of(source)
   /** The names a clause mentions as identifiers, anywhere in it. */
-  def identifiersIn(clause: AST.Expression): java.util.Set[String] = {
-    val named = new java.util.HashSet[String]()
-    def walk(n: Any): Unit = n match {
-      case AST.Id(_, name) => named.add(name)
-      case n: AST.Tree => n.components().foreach(walk)
-      case p: Product => p.productIterator.foreach(walk)
-      case it: Iterable[?] => it.foreach(walk)
-      case _ =>
-    }
-    walk(clause)
-    named
-  }
+  def identifiersIn(clause: AST.Expression): java.util.Set[String] = MentionedNames.identifiersIn(clause)
   def identifier(location: Location, name: String): AST.Expression = AST.Id(location, name)
   def stringLiteral(location: Location, value: String): Term = new StringValue(location, value, bodyContext.load("java.lang.String"))
   /** `String.valueOf(term)`, boxed first when primitive. */
@@ -408,7 +397,7 @@ final class MethodBodyHost(
     val isStatic = (method.modifier & AST.M_STATIC) != 0
     val bodyMethod = new MethodDefinition(method.location, AST.M_PRIVATE | (if (isStatic) AST.M_STATIC else 0), classType, method.name + "$body",
       method.arguments, method.returnType, body, method.typeParameters, method.throwsTypes, method.isVararg)
-    bodyMethod.mayContainTry = method.mayContainTry
+    bodyMethod.setMayContainTry(method.mayContainTry)
     bodyMethod.setFrame(context.getContextFrame)
     bodyMethod.setArgumentsWithDefaults(method.argumentsWithDefaults)
     classType.asInstanceOf[ClassDefinition].add(bodyMethod)

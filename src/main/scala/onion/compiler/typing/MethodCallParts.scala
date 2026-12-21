@@ -169,7 +169,7 @@ object MethodCallGlue {
   /** The private synthetic method `access$super$..` that holds a `super.f(..)` for a closure (#2636). */
   def accessorMethod(contextClass: ClassDefinition, name: String, argTypes: Array[Type], method: Method): MethodDefinition =
     new MethodDefinition(null, Modifier.PRIVATE | Modifier.SYNTHETIC, contextClass, name, argTypes, method.returnType, null, method.typeParameters)
-  def block(statements: Array[ActionStatement]): StatementBlock = new StatementBlock(null, statements.toSeq*)
+  def block(statements: Array[ActionStatement]): StatementBlock = new StatementBlock(null, statements)
 }
 
 /** What a fallback lookup answered: a term, nothing to say, or an error already reported. */

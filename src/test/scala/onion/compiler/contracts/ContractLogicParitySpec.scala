@@ -31,6 +31,7 @@ class ContractLogicParitySpec extends AnyFunSpec {
     def visit(x: Any): Unit = x match {
       case n: AST.Node => out += n; n.components().foreach(visit)
       case n: AST.Tree => n.components().foreach(visit)
+      case xs: java.lang.Iterable[?] => xs.forEach(x => visit(x))
       case xs: Iterable[?] => xs.foreach(visit)
       case p: Product => p.productIterator.foreach(visit)
       case _ => ()

@@ -497,8 +497,9 @@ public:
   }
 
   static def walkCalls(node: Object?, name: String, found: ArrayList[Location]): void {
-    if node is AST.Tree {
-      foreach child: Object in (node as AST.Tree).components() { walkCalls(child, name, found) }
+    val parts = AST::parts(node)
+    if parts != null {
+      foreach child: Object in parts { walkCalls(child, name, found) }
     } else if node is scala.Product {
       val it = (node as scala.Product).productIterator()
       while it.hasNext() { walkCalls(it.next(), name, found) }
@@ -934,8 +935,9 @@ final class OnionContractPasses conforms ContractPasses {
       val n = node as AST.MemberSelection
       if n.target() is AST.CurrentInstance && n.name() == field && n.location() != null { return n.location() }
     }
-    if node is AST.Tree {
-      foreach child: Object in (node as AST.Tree).components() {
+    val parts = AST::parts(node)
+    if parts != null {
+      foreach child: Object in parts {
         val position = find(child, field)
         if position != null { return position }
       }

@@ -54,7 +54,7 @@ public:
         val relayed = (localVars as OnionClosureLocalVarContext).capturedAt(frameHere, raw.index())
         boxed = relayed != null && relayed.isBoxed()
       }
-      captured.add(new onion.compiler.locals.ClosureLocalBinding(raw.frameIndex(), raw.index(), raw.tp(), raw.isMutable(), boxed))
+      captured.add(new onion.compiler.ClosureLocalBinding(raw.frameIndex(), raw.index(), raw.tp(), raw.isMutable(), boxed))
     }
 
     val outerThisType: TypedAST.Type? = MethodScans::outerThis(closure.block())
@@ -199,7 +199,7 @@ private:
 
     host.emitBody(gen, body, className, CodegenGlue::closureLocals(gen, className, captured, argTypes, frame))
 
-    val needsDefault = method.returnType() !== TypedAST.BasicType::VOID() && !host.hasReturn(body)
+    val needsDefault = method.returnType() !== TypedAST.BasicType::VOID && !host.hasReturn(body)
     MethodEmitter::ensureReturn(gen, returnType, !needsDefault)
     gen.endMethod()
   }

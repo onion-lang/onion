@@ -469,15 +469,15 @@ public:
 
   override def visitBaseType(descriptor: Char): void {
     var t: TypedAST.Type? = null
-    if descriptor == 'V' { t = TypedAST.BasicType::VOID() }
-    else if descriptor == 'Z' { t = TypedAST.BasicType::BOOLEAN() }
-    else if descriptor == 'B' { t = TypedAST.BasicType::BYTE() }
-    else if descriptor == 'S' { t = TypedAST.BasicType::SHORT() }
-    else if descriptor == 'C' { t = TypedAST.BasicType::CHAR() }
-    else if descriptor == 'I' { t = TypedAST.BasicType::INT() }
-    else if descriptor == 'J' { t = TypedAST.BasicType::LONG() }
-    else if descriptor == 'F' { t = TypedAST.BasicType::FLOAT() }
-    else if descriptor == 'D' { t = TypedAST.BasicType::DOUBLE() }
+    if descriptor == 'V' { t = TypedAST.BasicType::VOID }
+    else if descriptor == 'Z' { t = TypedAST.BasicType::BOOLEAN }
+    else if descriptor == 'B' { t = TypedAST.BasicType::BYTE }
+    else if descriptor == 'S' { t = TypedAST.BasicType::SHORT }
+    else if descriptor == 'C' { t = TypedAST.BasicType::CHAR }
+    else if descriptor == 'I' { t = TypedAST.BasicType::INT }
+    else if descriptor == 'J' { t = TypedAST.BasicType::LONG }
+    else if descriptor == 'F' { t = TypedAST.BasicType::FLOAT }
+    else if descriptor == 'D' { t = TypedAST.BasicType::DOUBLE }
     finish(t)
   }
 

@@ -299,10 +299,15 @@ optimization phases are now in Onion.
 
 ## The AST walks behind typing
 
-`ASTWalk` (the children of a node) and `CapturedVariableScanner` (the variables a closure
-captures, which typing keeps in a box) are written in Onion:
-`src/main/onion-late/onion/compiler/OnionAstScans.on`, a late source. The Scala stand-in
-has been removed: the build compiles late sources with the seed compiler.
+The seed builds `OnionAstScans.on`, `CapturedVariableScanner.on`,
+`AssignedVariableScanner.on` and `typing/MentionedNames.on` from
+`src/main/onion/onion/compiler/` alongside `AST.on`. They can be called
+before the late sources have been compiled.
+
+`OnionAstScans.visitChildren` visits the executable children chosen for each
+node. For example, the return scan stops at a nested closure. Structural
+scans use `AST.parts` to descend through declaration bodies, lists and
+pairs. They can inspect all identifiers, even in nested scopes.
 
 | Check | Result |
 |---|---|

@@ -1,0 +1,124 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.AssignedVariableScanner
+  onion.compiler.CapturedVariableScanner
+  onion.compiler.LocalContext
+  onion.compiler.LocalFrame
+  onion.compiler.Location
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  onion.compiler.typing.session.TypingUnitContext
+  scala.jdk.javaapi.CollectionConverters
+  java.util.ArrayList
+  java.util.HashSet
+}
+
+/** A script shares locals between start and its field initializers. */
+record PreparedTopLevel(
+  context: LocalContext,
+  statements: java.util.List[TypedAST.ActionStatement],
+  fieldInitStatements: java.util.List[TypedAST.ActionStatement],
+  klass: TypedAST.ClassDefinition,
+  argsType: TypedAST.Type,
+  startMethod: TypedAST.MethodDefinition
+)
+
+final class EntryPointHost(val typing: Typing, val body: TypingBody) {
+public:
+  def newMethod(location: Location, modifiers: Int, owner: TypedAST.ClassType, name: String, args: TypedAST.Type[], ret: TypedAST.Type): TypedAST.MethodDefinition {
+    val block: TypedAST.StatementBlock? = null
+    return new TypedAST.MethodDefinition(location, modifiers, owner, name, args, ret, block as TypedAST.StatementBlock,
+      new TypedAST.TypeParameter[0], new TypedAST.ClassType[0], false, ScalaInterop::emptySet())
+  }
+  def block(statements: java.util.List[TypedAST.ActionStatement]): TypedAST.StatementBlock =
+    new TypedAST.StatementBlock(statements)
+  def withVoidReturn(block: TypedAST.StatementBlock): TypedAST.StatementBlock =
+    body.addReturnNode(block, TypedAST.BasicType::VOID)
+  def warnDiscardedTopLevelStatements(location: Location, count: Int): void =
+    typing.warningReporter_().discardedTopLevelStatements(location, count)
+}
+
+final class ClassInitializerHost(val body: TypingBody) {
+public:
+  def typed(init: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    CallReachParts::term(body.typed(init, context, expected))
+  def assignable(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
+    body.processAssignable(node, expected, term, false)
+  def initializer(frame: LocalFrame, store: TypedAST.ActionStatement): TypedAST.ActionStatement {
+    val stores = new TypedAST.ActionStatement[1]
+    stores[0] = store
+    return new TypedAST.FieldInitializerBlock(frame, ScalaInterop::seq(stores))
+  }
+  def constructorsOf(classDef: TypedAST.ClassDefinition): TypedAST.ConstructorRef[] =
+    classDef.constructors()
+  def setBlock(ctor: TypedAST.ConstructorDefinition, statements: java.util.List[TypedAST.ActionStatement]): void =
+    ctor.setBlock(new TypedAST.StatementBlock(statements))
+}
+
+final class TopLevelHost(val typing: Typing, val unitContext: TypingUnitContext, val body: TypingBody) {
+public:
+  def toplevels(unit: AST.CompilationUnit): AST.Toplevel[] =
+    unit.toplevelsList().toArray(new AST.Toplevel[0])
+  def useTopClassMapper(): void {
+    val mapper = typing.findTopClassMapper()
+    if !mapper.isEmpty() { unitContext.`currentMapper_$eq`(mapper.get() as NameResolver) }
+  }
+  def setCurrentDefinition(klass: TypedAST.ClassDefinition): void =
+    unitContext.`currentDefinition_$eq`(klass)
+  def topClassDefinition(): TypedAST.ClassDefinition {
+    val klass: Object? = ScalaInterop::orNull(typing.loadTopClass())
+    if klass is TypedAST.ClassDefinition { return klass as TypedAST.ClassDefinition }
+    val none: TypedAST.ClassDefinition? = null
+    return none as TypedAST.ClassDefinition
+  }
+  def stringArgsType(): TypedAST.ArrayType =
+    typing.loadArray(CallParts::asType(typing.loadRequired("java.lang.String")), 1)
+  def createStartMethod(unit: AST.CompilationUnit, klass: TypedAST.ClassDefinition, argsType: TypedAST.Type): TypedAST.MethodDefinition {
+    val args = new TypedAST.Type[1]
+    args[0] = argsType
+    return entryHost().newMethod(unit.location(), AST::M_PUBLIC(), klass, "start", args, TypedAST.BasicType::VOID)
+  }
+  def allowUninitializedLocals(context: LocalContext): void =
+    context.`allowUninitializedLocal_$eq`(true)
+  def markScriptVariables(context: LocalContext, unit: AST.CompilationUnit, argsBindingName: String): void {
+    // Keep the parser's assignment summary when available. The synthetic args slot is never boxed.
+    val args = new HashSet[String]()
+    args.add(argsBindingName)
+    val elements = new ArrayList[AST.BlockElement]()
+    val assignments = new HashSet[String]()
+    val recorded = unit.topLevelAssignedNamesSet()
+    foreach element: Object in toplevels(unit) {
+      if element is AST.BlockElement {
+        val node = element as AST.BlockElement
+        elements.add(node)
+        if recorded == null { assignments.addAll(CollectionConverters::asJava(AssignedVariableScanner::scan(node))) }
+        context.addClosureAssignedNames(CapturedVariableScanner::assignedInClosures(node))
+      }
+    }
+    context.markAsBoxed(CapturedVariableScanner::scanElements(ScalaInterop::list(elements), ScalaInterop::set(args)))
+    if recorded == null { context.setReassignedNames(ScalaInterop::set(assignments)) }
+    else { context.setReassignedNames(ScalaInterop::set(recorded)) }
+  }
+  def translate(node: AST.BlockElement, context: LocalContext): TypedAST.ActionStatement =
+    body.translate(node, context)
+  def processClass(node: AST.ClassDeclaration): void =
+    body.processClassDeclaration(node)
+  def processInterface(node: AST.InterfaceDeclaration): void =
+    body.processInterfaceDeclaration(node)
+  def processRecord(node: AST.RecordDeclaration): void =
+    body.processRecordDeclaration(node)
+  def processEnum(node: AST.EnumDeclaration): void =
+    body.processEnumDeclaration(node)
+  def processExtension(node: AST.ExtensionDeclaration): void =
+    body.processExtensionDeclaration(node)
+  def processFunction(node: AST.FunctionDeclaration): void =
+    body.processFunctionDeclaration(node)
+  def processTopLevelVar(node: AST.LocalVariableDeclaration, klass: TypedAST.ClassDefinition, context: LocalContext): TypedAST.ActionStatement =
+    ScalaInterop::orNull(body.processTopLevelVarDeclaration(node, klass, context))
+  def processGlobalVariable(node: AST.GlobalVariableDeclaration, context: LocalContext): TypedAST.ActionStatement =
+    ScalaInterop::orNull(body.processGlobalVariableDeclaration(node, context))
+  def entryHost(): EntryPointHost =
+    new EntryPointHost(typing, body)
+}

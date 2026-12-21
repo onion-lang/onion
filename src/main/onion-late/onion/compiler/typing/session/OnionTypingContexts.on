@@ -4,10 +4,9 @@ import {
   java.util.ArrayList
   java.util.IdentityHashMap
   onion.compiler.AST
-  onion.compiler.AssignedNamesGlue
+  onion.compiler.AssignedVariableScanner
   onion.compiler.ClassTable
   onion.compiler.ContractMode
-  onion.compiler.OnionAssignedNames
   onion.compiler.SemanticError
   onion.compiler.StaticImportList
   onion.compiler.TypedAST
@@ -19,7 +18,6 @@ import {
   scala.collection.immutable.Seq as ScalaSeq
   scala.collection.immutable.List as ScalaList
   scala.collection.immutable.Set as Names
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /** Keep imports and postponed bounds with their unit. A structural key would hash
@@ -60,7 +58,6 @@ final class OnionBodyContext conforms BodyContextState {
   val ctx: TypingUnitContext
   val root: TypedAST.ClassType
   var tries: Int = 0
-  val scanner: OnionAssignedNames = new OnionAssignedNames()
   val memo: IdentityHashMap[AST.Node, Names[String]] = new IdentityHashMap[AST.Node, Names[String]]()
   var deferred: Names[String]? = null
 
@@ -97,18 +94,18 @@ public:
    * Only variables outside this set may be narrowed by a top-level null check. */
   def deferredAssignedNames(): Names[String] {
     if deferred != null { return deferred as Names[String] }
-    if ctx.unit() == null { return AssignedNamesGlue::none() }
-    var names = AssignedNamesGlue::none()
+    if ctx.unit() == null { return AssignedVariableScanner::none() }
+    var names = AssignedVariableScanner::none()
     val statements = new ArrayList[Object]()
-    foreach top in CollectionConverters::asJava(ctx.unit().toplevels()) {
+    foreach top in ctx.unit().toplevelsList() {
       if top is AST.BlockElement { statements.add(top) }
-      else { names = AssignedNamesGlue::concat(names, assignedNames(top as AST.Node)) }
+      else { names = AssignedVariableScanner::union(names, assignedNames(top as AST.Node)) }
     }
-    names = AssignedNamesGlue::concat(names, scanner.assignedInLambdas(statements.toArray()))
+    names = AssignedVariableScanner::union(names, AssignedVariableScanner::assignedInLambdas(statements.toArray()))
     deferred = names
     return names
   }
 
   /** The scanner reuses parser annotations and caches subtrees by identity. */
-  def assignedNames(node: AST.Node): Names[String] = scanner.scan(node, memo)
+  def assignedNames(node: AST.Node): Names[String] = AssignedVariableScanner::scan(node, memo)
 }

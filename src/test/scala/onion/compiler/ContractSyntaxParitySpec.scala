@@ -3,6 +3,7 @@ package onion.compiler
 import onion.compiler.parser.{JJOnionParser, OnionParser}
 
 import java.io.StringReader
+import scala.jdk.CollectionConverters.*
 import org.scalatest.funspec.AnyFunSpec
 
 /**
@@ -25,6 +26,7 @@ class ContractSyntaxParitySpec extends AnyFunSpec {
   private def methods(node: Any): List[AST.MethodDeclaration] = node match {
     case m: AST.MethodDeclaration => m :: methods(m.block)
     case n: AST.Tree => n.components().toList.flatMap(methods)
+    case xs: java.lang.Iterable[?] => xs.asScala.toList.flatMap(methods)
     case p: Product => p.productIterator.toList.flatMap(methods)
     case it: Iterable[?]          => it.toList.flatMap(methods)
     case _                        => Nil
@@ -38,6 +40,7 @@ class ContractSyntaxParitySpec extends AnyFunSpec {
     case r: AST.RecordDeclaration    => Clauses(r.name, r.invariants.size, r.histories.size) :: Nil
     case i: AST.InterfaceDeclaration => Clauses(i.name, i.invariants.size, i.histories.size) :: Nil
     case n: AST.Tree => n.components().toList.flatMap(clausesOf)
+    case xs: java.lang.Iterable[?] => xs.asScala.toList.flatMap(clausesOf)
     case p: Product => p.productIterator.toList.flatMap(clausesOf)
     case it: Iterable[?]             => it.toList.flatMap(clausesOf)
     case _                           => Nil
@@ -152,6 +155,7 @@ class ContractSyntaxParitySpec extends AnyFunSpec {
   private def functions(node: Any): List[AST.FunctionDeclaration] = node match {
     case f: AST.FunctionDeclaration => f :: Nil
     case n: AST.Tree => n.components().toList.flatMap(functions)
+    case xs: java.lang.Iterable[?] => xs.asScala.toList.flatMap(functions)
     case p: Product => p.productIterator.toList.flatMap(functions)
     case it: Iterable[?]            => it.toList.flatMap(functions)
     case _                          => Nil

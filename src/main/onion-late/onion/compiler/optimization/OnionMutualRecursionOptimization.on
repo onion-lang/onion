@@ -557,7 +557,7 @@ private:
     callParams[paramCount] = new TypedAST.IntValue(state)
     val call = new TypedAST.CallStatic(null, original.classType(), stateMachine, callParams)
     val statements = new ArrayList[TypedAST.ActionStatement]()
-    if original.returnType() === TypedAST.BasicType::VOID() {
+    if original.returnType() === TypedAST.BasicType::VOID {
       statements.add(new TypedAST.ExpressionActionStatement(null, call))
       statements.add(new TypedAST.Return(null, null))
     } else {
@@ -623,7 +623,7 @@ private:
   /** A member's body with its tail calls to members as state transitions. */
   def transformMethodBodyForStateMachine(body: TypedAST.StatementBlock, group: List[TypedAST.MethodDefinition],
                                          paramCount: Int, returnType: TypedAST.Type): TypedAST.StatementBlock {
-    val isVoid = returnType === TypedAST.BasicType::VOID()
+    val isVoid = returnType === TypedAST.BasicType::VOID
     val statements = transformStatements(body.statements(), true, isVoid, group, paramCount)
     // A `void` member may end without a `return`; in the merged loop that would start the
     // next round in the same state, forever.
@@ -659,25 +659,25 @@ private:
       assignments.add(new TypedAST.ExpressionActionStatement(null, new TypedAST.SetLocal(null, 0, i, paramType, tempRef)))
     }
     assignments.add(new TypedAST.ExpressionActionStatement(null,
-      new TypedAST.SetLocal(null, 0, stateIndex, TypedAST.BasicType::INT(), new TypedAST.IntValue(targetState))))
+      new TypedAST.SetLocal(null, 0, stateIndex, TypedAST.BasicType::INT, new TypedAST.IntValue(targetState))))
     assignments.add(new TypedAST.Continue())
     return new TypedAST.StatementBlock(null, TailCallSupport::seq(assignments))
   }
 
   /** `return` of the type's default value: the state dispatch's unreachable last branch. */
   static def createDefaultReturn(returnType: TypedAST.Type): TypedAST.StatementBlock {
-    if returnType === TypedAST.BasicType::VOID() { return block1(new TypedAST.Return(null, null)) }
+    if returnType === TypedAST.BasicType::VOID { return block1(new TypedAST.Return(null, null)) }
     var value: TypedAST.Term = new TypedAST.NullValue()
-    if returnType === TypedAST.BasicType::INT() || returnType === TypedAST.BasicType::BYTE() ||
-       returnType === TypedAST.BasicType::SHORT() || returnType === TypedAST.BasicType::CHAR() {
+    if returnType === TypedAST.BasicType::INT || returnType === TypedAST.BasicType::BYTE ||
+       returnType === TypedAST.BasicType::SHORT || returnType === TypedAST.BasicType::CHAR {
       value = new TypedAST.IntValue(0)
-    } else if returnType === TypedAST.BasicType::LONG() {
+    } else if returnType === TypedAST.BasicType::LONG {
       value = new TypedAST.LongValue(null, 0L)
-    } else if returnType === TypedAST.BasicType::FLOAT() {
+    } else if returnType === TypedAST.BasicType::FLOAT {
       value = new TypedAST.FloatValue(null, 0.0f)
-    } else if returnType === TypedAST.BasicType::DOUBLE() {
+    } else if returnType === TypedAST.BasicType::DOUBLE {
       value = new TypedAST.DoubleValue(null, 0.0)
-    } else if returnType === TypedAST.BasicType::BOOLEAN() {
+    } else if returnType === TypedAST.BasicType::BOOLEAN {
       value = new TypedAST.BoolValue(null, false)
     }
     return block1(new TypedAST.Return(null, value))

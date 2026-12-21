@@ -178,7 +178,7 @@ final class OnionCalls {
   /** After a `?.` call or access: box a primitive result, and answer null on the null path. */
   def finishSafe(resultType: TypedAST.Type, isNull: org.objectweb.asm.Label, pushesNull: Boolean): void {
     val end = gen.newLabel()
-    if resultType.isBasicType() && !(resultType === TypedAST.BasicType::VOID()) { gen.box(AsmUtil::asmType(resultType)) }
+    if resultType.isBasicType() && !(resultType === TypedAST.BasicType::VOID) { gen.box(AsmUtil::asmType(resultType)) }
     gen.goTo(end)
     gen.visitLabel(isNull)
     gen.pop()
@@ -318,7 +318,7 @@ public:
       gen.invokeVirtual(called.owner(), called.asmMethod())
     }
     // A void call leaves nothing on the stack, so its null path pushes nothing either.
-    finishSafe(method.returnType(), isNull, !(method.returnType() === TypedAST.BasicType::VOID()))
+    finishSafe(method.returnType(), isNull, !(method.returnType() === TypedAST.BasicType::VOID))
   }
 
   /** `target?.extMethod(args)`: the receiver is the static method's first argument. */
@@ -343,7 +343,7 @@ public:
     } else {
       gen.invokeStatic(called.owner(), called.asmMethod())
     }
-    finishSafe(method.returnType(), isNull, !(method.returnType() === TypedAST.BasicType::VOID()))
+    finishSafe(method.returnType(), isNull, !(method.returnType() === TypedAST.BasicType::VOID))
   }
 
   /** `target?.field`: null for a null target, else the field, boxed. */

@@ -1,0 +1,144 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.AssignedVariableScanner
+  onion.compiler.ClassTable
+  onion.compiler.ClosureLocalBinding
+  onion.compiler.LocalContext
+  onion.compiler.Location
+  onion.compiler.Modifier
+  onion.compiler.SemanticError
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  onion.compiler.toolbox.Boxing
+  onion.compiler.typing.session.TypingBodyContext
+}
+
+/** Report joins at the expression whose branches could not be reconciled. */
+final class BranchJoin(val context: TypingBodyContext, val node: AST.Node) conforms JoinReport {
+public:
+  def incompatible(left: TypedAST.Type, right: TypedAST.Type): void {
+    val items = new Object[2]
+    items[0] = left
+    items[1] = right
+    context.report(SemanticError::valueOf("INCOMPATIBLE_TYPE"), node, ScalaInterop::varargs(items))
+  }
+}
+
+final class ControlHost(val typing: Typing, val bodyContext: TypingBodyContext, val body: TypingBody) conforms NarrowingQuestions {
+  val analyzer: OnionNarrowings = new OnionNarrowings()
+  val joins: OnionTypeJoins = new OnionTypeJoins()
+  val checks: OnionTypingChecks = new OnionTypingChecks()
+
+public:
+  def guarded[A](element: AST.Node, context: LocalContext, typeIt: java.util.function.Supplier[A]): A {
+    return FlowNarrowingGuard::typeElement(bodyContext, element, context, typeIt)
+  }
+
+  def typeOf(node: AST.TypeNode): TypedAST.Type = ScalaInterop::orNull(typing.mapFrom(node))
+
+  def fieldNarrowed(name: String): TypedAST.Type {
+    val field: TypedAST.FieldRef? = bodyContext.definition().findField(name)
+    if field != null && Modifier::isFinal(field.modifier()) {
+      val tp = field.`type`()
+      if tp is TypedAST.NullableType { return (tp as TypedAST.NullableType).innerType() }
+    }
+    return CallParts::noType()
+  }
+
+  // Allow flow narrowing only for script variables that deferred code cannot reassign.
+  def fieldFlowNarrowed(name: String): TypedAST.Type {
+    val top = bodyContext.topLevelClass()
+    if top.isEmpty() { return CallParts::noType() }
+    val field: TypedAST.FieldRef? = top.get().field(name)
+    if field == null || Modifier::isFinal(field.modifier()) || !Modifier::isStatic(field.modifier()) ||
+        bodyContext.deferredAssignedNames().contains(name) { return CallParts::noType() }
+    val tp = field.`type`()
+    if tp is TypedAST.NullableType { return (tp as TypedAST.NullableType).innerType() }
+    return CallParts::noType()
+  }
+  def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    CallReachParts::term(body.typed(node, context, expected))
+  def translate(node: AST.BlockElement, context: LocalContext): TypedAST.ActionStatement =
+    body.translate(node, context)
+  def processAssignable(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
+    body.processAssignable(node, expected, term, false)
+  def report(error: SemanticError, node: AST.Node, items: Object[]): void =
+    bodyContext.report(error, node, ScalaInterop::varargs(items))
+  def rootClass(): TypedAST.ClassType =
+    bodyContext.rootClass()
+  def inScope(context: LocalContext, typeIt: java.util.function.Supplier[TypedAST.Term]): TypedAST.Term =
+    context.openScope(ScalaInterop::byName(typeIt)) as TypedAST.Term
+  def isDeclaration(element: AST.BlockElement): Boolean =
+    element is AST.LocalVariableDeclaration || element is AST.DestructuringDeclaration
+  def extractNarrowing(condition: AST.Expression, context: LocalContext): TypeNarrowingAnalysis.NarrowingInfo =
+    analyzer.extract(condition, context, this)
+  def narrowing(condition: AST.Expression, context: LocalContext): Object =
+    extractNarrowing(condition, context)
+  def addBranchNarrowings(context: LocalContext, narrowing: Object, whenTrue: Boolean, condition: AST.Expression): void {
+    val facts = narrowing as TypeNarrowingAnalysis.NarrowingInfo
+    val stable = if whenTrue { facts.positive() } else { facts.negative() }
+    val mutable = if whenTrue { facts.mutablePositive() } else { facts.mutableNegative() }
+    val it = stable.iterator()
+    while it.hasNext() {
+      val entry = it.next()
+      context.addNarrowing(entry._1(), entry._2())
+    }
+    if mutable.isEmpty() { return }
+    val changed = AssignedVariableScanner::scan(condition)
+    val flows = mutable.iterator()
+    while flows.hasNext() {
+      val entry = flows.next()
+      if !changed.contains(entry._1()) { context.addFlowNarrowing(entry._1(), entry._2()) }
+    }
+  }
+  def saveNarrowings(context: LocalContext): Object =
+    context.saveNarrowings()
+  def restoreNarrowings(context: LocalContext, saved: Object): void =
+    context.restoreNarrowings(saved)
+  def leastUpperBound(node: AST.Node, left: TypedAST.Type, right: TypedAST.Type): TypedAST.Type =
+    joins.leastUpperBound(bodyContext.table(), left, right, bodyContext.rootClass(), new BranchJoin(bodyContext, node))
+  def tryUnboxToBoolean(term: TypedAST.Term): TypedAST.Term =
+    Boxing::tryUnboxToBoolean(bodyContext.table(), term)
+  def checkDiscardedBuilderResult(node: AST.Node, term: TypedAST.Term): void {
+    if !typing.reportingEnabled() { return }
+    val receiver: String? = checks.discardedBuilder(term)
+    if receiver == null { return }
+    val owner = receiver.substring(receiver.lastIndexOf(".") + 1)
+    bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
+    bodyContext.warningReporter().discardedBuilderResult(node.location(), owner, (term as TypedAST.Call).method().name())
+  }
+  def suppressedErrorCount(): Long =
+    typing.suppressedErrorCount()
+  def typedQuietly(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    CallReachParts::term(typing.withSuppressedReporting(ScalaInterop::byName(() -> body.typed(node, context, expected))))
+  def sameClass(left: TypedAST.ClassType, right: TypedAST.ClassType): Boolean =
+    TypeRelations::sameClass(left, right)
+  def hasNoLowerBound(w: TypedAST.WildcardType): Boolean =
+    w.lowerBound().isEmpty()
+  def isSinglePinnable(element: AST.BlockElement): Boolean =
+    element is AST.StaticMethodCall || element is AST.UnqualifiedMethodCall || element is AST.ListLiteral || element is AST.MapLiteral
+  def nop(location: Location): TypedAST.ActionStatement =
+    new TypedAST.NOP(location)
+  def ifStatement(condition: TypedAST.Term, thenStatement: TypedAST.ActionStatement, elseStatement: TypedAST.ActionStatement): TypedAST.ActionStatement =
+    new TypedAST.IfStatement(condition, thenStatement, elseStatement)
+  def begin(location: Location, terms: TypedAST.Term[]): TypedAST.Term =
+    new TypedAST.Begin(location, terms)
+  def resultRef(binding: ClosureLocalBinding): TypedAST.Term =
+    new TypedAST.ResultRefLocal(binding)
+  def expressionStatement(location: Location, term: TypedAST.Term): TypedAST.ActionStatement =
+    new TypedAST.ExpressionActionStatement(location, term)
+  def setLocalStatement(binding: ClosureLocalBinding, value: TypedAST.Term): TypedAST.ActionStatement =
+    new TypedAST.ExpressionActionStatement(new TypedAST.SetLocal(binding, value))
+  def statementTerm(statement: TypedAST.ActionStatement, termType: TypedAST.Type, location: Location): TypedAST.Term =
+    new TypedAST.StatementTerm(location, statement, termType)
+  def voidType(): TypedAST.Type =
+    TypedAST.BasicType::VOID
+  def booleanType(): TypedAST.Type =
+    TypedAST.BasicType::BOOLEAN
+  def NULLABLE_MEMBER_ACCESS(): SemanticError =
+    SemanticError::valueOf("NULLABLE_MEMBER_ACCESS")
+  def INCOMPATIBLE_TYPE(): SemanticError =
+    SemanticError::valueOf("INCOMPATIBLE_TYPE")
+}

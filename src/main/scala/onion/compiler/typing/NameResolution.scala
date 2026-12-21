@@ -34,7 +34,7 @@ object NameResolver {
   private[compiler] val PrimitiveTypeNames: Seq[String] = onion.compiler.PrimitiveTypeNames.all
 
   /** `String` resolves only through the default on-demand `java.lang.*` import
-    * (`TypingHeaderPass.buildImports`), so unlike a local class or an explicitly
+    * (`OnionHeaderPass.on`, `buildImports`), so unlike a local class or an explicitly
     * imported one, it never lands in `getCandidateClassNames`'s candidate pool.
     * A typo of it then gets no suggestion at all, or, worse, an unrelated
     * primitive name that happens to be closer in edit distance to the eight

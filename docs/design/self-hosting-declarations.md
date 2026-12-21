@@ -7,9 +7,9 @@ error. The table names the Scala class that still hands each part its input.
 
 | Part | Onion source (`src/main/onion-late/onion/compiler/typing/`) | Called from |
 |---|---|---|
-| Header pass: every declared type gets its name | `OnionHeaderPass.on` | `TypingHeaderPass` |
+| Header pass: every declared type gets its name | `OnionHeaderPass.on` | `Typing`, through the trait `HeaderPass` |
 | A script's top level, field initializers, entry point | `OnionTopLevel.on` | `TopLevelTypingSupport`, `ClassInitializerSupport`, `EntryPointSupport` |
-| Duplication pass: members declared twice, `forward` methods | `OnionDuplicationPass.on` | `TypingDuplicationPass` |
+| Duplication pass: members declared twice, `forward` methods | `OnionDuplicationPass.on` | `Typing`, through the trait `DuplicationPass` |
 | Bodies of declarations, defaults typed ahead | `OnionDeclarationBodies.on` | `DeclarationBodySupport` |
 | Outline pass: type parameters, supertypes, member signatures | `OnionOutlinePass.on` | `TypingOutlinePass` |
 
@@ -75,8 +75,9 @@ The second typing pass is Onion code. For every declared type it settles:
 - extension methods as static methods (E0102 for a second block on one receiver);
 - the script container's functions and globals, and type aliases.
 
-The Onion code reaches the typing through `DuplicationPassHost`, `DeclarationBodyHost` and
-`OutlinePassHost`.
+The header and duplication passes reach the typing themselves (`HeaderPassAccess`,
+`DuplicationAccess`, Onion classes in the same files). The others reach it through
+`DeclarationBodyHost` and `OutlinePassHost`.
 
 | Check | Result |
 |---|---|

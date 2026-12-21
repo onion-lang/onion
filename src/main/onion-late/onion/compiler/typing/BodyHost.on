@@ -207,7 +207,7 @@ public:
   def isTypeVariable(tp: TypedAST.Type): Boolean =
     (tp is TypedAST.TypeVariableType)
   def primitiveOfNonNullBox(tp: TypedAST.Type): TypedAST.Type =
-    ScalaInterop::orNull(ArgumentHelpers::primitiveOfNonNullBox(tp))
+    ArgumentHelpers::primitiveOfNonNullBox(tp)
   def primitiveTypeArgumentNullHint(): Object =
     SemanticErrorReporter::PrimitiveTypeArgumentNullHint
   def isStaticMember(modifier: Int): Boolean =

@@ -19,9 +19,9 @@ import {
  *   inside `[T: Numeric]`, `sum(ys)`                           forwards the caller's own dictionary
  *   `p?.f()`                                                    keeps its nullable result
  *
- * `CallTypingContext` reaches it through the `InvocationBuilder` trait.
+ * `CallTyping` reaches it through the `InvocationBuilder` trait.
  */
-final class OnionInvocationBuilder conforms InvocationBuilder {
+final class OnionInvocationBuilder {
   val host: InvocationBuilderHost
 
   /** The separator Rewriting puts between a trait and its type argument in an instance class name. */

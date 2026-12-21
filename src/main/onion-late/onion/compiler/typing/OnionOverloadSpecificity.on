@@ -16,10 +16,10 @@ import {
  *   most specific wins     by the instantiated, then the declared parameter types
  *   boxing tie-break       an `Int` argument favours `int`, an `Integer` one `Object`
  *
- * It answers as `CallOverloadSupport` does, the Scala code that stays as the stand-in for a
+ * It answers as `OnionApplicability` does, the Scala code that stays as the stand-in for a
  * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
  */
-final class OnionOverloadSpecificity conforms OverloadSpecificity {
+final class OnionOverloadSpecificity {
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
   static def isTypeVariable(x: Object): Boolean = x is TypedAST.TypeVariableType
   static def variable(x: Object): TypedAST.TypeVariableType = x as TypedAST.TypeVariableType

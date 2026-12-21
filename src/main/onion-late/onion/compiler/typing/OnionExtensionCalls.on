@@ -14,7 +14,6 @@ import {
   onion.compiler.TypedAST
   onion.compiler.Typing
   onion.compiler.toolbox.OnionBoxingRules
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /**
@@ -33,7 +32,7 @@ import {
  * `ExtensionMethodFallbackSupport` creates it through the `ExtensionCalls` trait. It reaches the
  * typing state itself, through [[ExtensionCallReach]] below.
  */
-final class OnionExtensionCalls conforms ExtensionCalls {
+final class OnionExtensionCalls {
   val host: ExtensionCallReach
   val candidates: OnionExtensionCandidates
   /** The overload each lambda call site chose, per decision key. */
@@ -314,7 +313,7 @@ final class OnionExtensionCalls conforms ExtensionCalls {
   }
 
 public:
-  def this(typing: Typing, calls: CallTypingContext, base: ExtensionHost, candidates: OnionExtensionCandidates) {
+  def this(typing: Typing, calls: CallTyping, base: ExtensionHost, candidates: OnionExtensionCandidates) {
     this.host = new ExtensionCallReach(typing, calls, base)
     this.candidates = candidates
     this.decisionsAt = new IdentityHashMap[AST.MethodCall, HashMap[Object, TypedAST.ExtensionMethodDefinition]]()
@@ -385,8 +384,8 @@ public:
     return buildExtensionCall(node, target, targetType, params, context, expected, chosen[0])
   }
 
-  def namedArgsExtensionCall(node: AST.Node, name: String, nodeArgs: scala.collection.immutable.List[AST.Expression],
-                             typeArgs: scala.collection.immutable.List[AST.TypeNode], target: TypedAST.Term, targetType: TypedAST.ObjectType,
+  def namedArgsExtensionCall(node: AST.Node, name: String, nodeArgs: java.util.List[AST.Expression],
+                             typeArgs: java.util.List[AST.TypeNode], target: TypedAST.Term, targetType: TypedAST.ObjectType,
                              context: LocalContext, expected: TypedAST.Type, safe: Boolean): TypedAST.Term[] {
     if !isClass(targetType) && !isArray(targetType) { return notHandled() }
     val all = new ArrayList[TypedAST.ExtensionMethodDefinition]()
@@ -710,27 +709,16 @@ record RankedAttempt(term: TypedAST.Term, expectedArgs: TypedAST.Type[], argType
 /** What extension calls reach of the typing in progress, beyond the candidates. */
 final class ExtensionCallReach {
   val typing: Typing
-  val calls: CallTypingContext
+  val calls: CallTyping
   val base: ExtensionHost
-  val overloadSupport: CallOverloadSupport
+  val overloadSupport: OnionApplicability
   val mentionedNames: MentionedNames
 
   static def error(name: String): SemanticError = SemanticError::valueOf(name)
-  static def termArrayOrNull(o: scala.Option[TypedAST.Term[]]): TypedAST.Term[]? {
-    if o.isDefined() { return o.get() }
-    return null
-  }
-  /** The term, or null typed as a term: callers test for null as they did with the Scala host. */
-  static def termOrNull(o: scala.Option[TypedAST.Term]): TypedAST.Term {
-    if o.isDefined() { return o.get() }
-    val absent: TypedAST.Term? = null
-    return absent as TypedAST.Term
-  }
   static def basicOption(bt: TypedAST.BasicType?): java.util.Optional[TypedAST.BasicType] =
     java.util.Optional::ofNullable(bt as TypedAST.BasicType)
   static def objectType(x: Object): TypedAST.ObjectType = x as TypedAST.ObjectType
-  static def scalaList[T](xs: java.util.List[T]): scala.collection.immutable.List[T] = CollectionConverters::asScala(xs).toList()
-  static def emptyList[T](): scala.collection.immutable.List[T] = scalaList(new ArrayList[T]())
+  static def emptyList[T](): java.util.List[T] = new ArrayList[T]()
   static def tail(xs: TypedAST.Term[]): TypedAST.Term[] {
     val result = new TypedAST.Term[xs.length - 1]
     for var i: Int = 1; i < xs.length; i++ { result[i - 1] = xs[i] }
@@ -738,18 +726,18 @@ final class ExtensionCallReach {
   }
   static def withDefaults(method: TypedAST.Method, finalParams: TypedAST.Term[]): TypedAST.Term[] {
     val filled = ArgumentHelpers::fillDefaultArguments(finalParams, method)
-    if filled.isDefined() { return filled.get() }
+    if filled != null { return filled }
     return finalParams
   }
   static def classSubst(container: Object): java.util.Map[String, TypedAST.Type] =
     TypeSubstitution::classSubstitution(container as TypedAST.Type)
 
 public:
-  def this(typing: Typing, calls: CallTypingContext, base: ExtensionHost) {
+  def this(typing: Typing, calls: CallTyping, base: ExtensionHost) {
     this.typing = typing
     this.calls = calls
     this.base = base
-    this.overloadSupport = new CallOverloadSupport(typing, calls)
+    this.overloadSupport = new OnionApplicability(typing, calls)
     this.mentionedNames = new MentionedNames()
   }
 
@@ -765,7 +753,7 @@ public:
 
   // Arguments and terms.
   def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term? =
-    termOrNull(calls.typed(node, context, expected as TypedAST.Type))
+    calls.typed(node, context, expected as TypedAST.Type)
   def types(params: TypedAST.Term[]): TypedAST.Type[] = calls.types(params)
   def arguments(node: AST.MethodCall): AST.Expression[] {
     val args = node.argsList()
@@ -804,27 +792,27 @@ public:
   def buildStaticCall(node: AST.Node, method: TypedAST.Method, staticArgs: TypedAST.Term[], typeArgs: java.util.List[AST.TypeNode],
                       expected: TypedAST.Type?, context: LocalContext, fillDefaults: Boolean): TypedAST.Term {
     val container = method.affiliation()
-    return termOrNull(calls.buildResolvedCall(node, method, staticArgs, scalaList(typeArgs), classSubst(container), expected as TypedAST.Type, context,
+    return calls.buildResolvedCall(node, method, staticArgs, typeArgs, classSubst(container), expected as TypedAST.Type, context,
       (expectedArgs: TypedAST.Type[]) -> prepared(node, method, staticArgs, expectedArgs, fillDefaults),
-      (finalParams: TypedAST.Term[]) -> new TypedAST.CallStatic(objectType(container), method, finalParams) as TypedAST.Term))
+      (finalParams: TypedAST.Term[]) -> new TypedAST.CallStatic(objectType(container), method, finalParams) as TypedAST.Term)
   }
   /** As [[buildStaticCall]], built as `target?.m(..)`: codegen takes the receiver from `target`. */
   def buildSafeStaticCall(node: AST.Node, method: TypedAST.Method, staticArgs: TypedAST.Term[], typeArgs: java.util.List[AST.TypeNode],
                           expected: TypedAST.Type?, context: LocalContext, fillDefaults: Boolean, target: TypedAST.Term,
                           receiverBasicType: TypedAST.BasicType?): TypedAST.Term {
     val container = method.affiliation()
-    return termOrNull(calls.buildResolvedCall(node, method, staticArgs, scalaList(typeArgs), classSubst(container), expected as TypedAST.Type, context,
+    return calls.buildResolvedCall(node, method, staticArgs, typeArgs, classSubst(container), expected as TypedAST.Type, context,
       (expectedArgs: TypedAST.Type[]) -> prepared(node, method, staticArgs, expectedArgs, fillDefaults),
       (finalParams: TypedAST.Term[]) -> new TypedAST.SafeStaticExtensionCall(node.location(), target, objectType(container), method,
-        basicOption(receiverBasicType), tail(finalParams)) as TypedAST.Term))
+        basicOption(receiverBasicType), tail(finalParams)) as TypedAST.Term)
   }
   def prepared(node: AST.Node, method: TypedAST.Method, staticArgs: TypedAST.Term[], expectedArgs: TypedAST.Type[],
-               fillDefaults: Boolean): scala.Option[TypedAST.Term[]] {
-    val processed = termArrayOrNull(calls.processParamsWithExpected(node, staticArgs, expectedArgs, null))
-    if processed == null { return scala.Option::empty() }
+               fillDefaults: Boolean): TypedAST.Term[] {
+    val processed = calls.processParamsWithExpected(node, staticArgs, expectedArgs, null)
+    if processed == null { return null }
     val ps = processed as TypedAST.Term[]
-    if fillDefaults { return scala.Option::apply(withDefaults(method, ps)) }
-    return scala.Option::apply(ps)
+    if fillDefaults { return withDefaults(method, ps) }
+    return ps
   }
   /** An operator method from an `extension` block: its type arguments inferred, its argument
    *  checked, all silently (a miss falls back to the caller's own operator error). */
@@ -833,8 +821,8 @@ public:
     val cs = classSubst(container)
     val methodSubst = GenericMethodTypeArguments::infer(typing, node, method, staticArgs, cs, expected as TypedAST.Type, false)
     val expectedArgs = AppliedTypeViews::args(method, cs, methodSubst)
-    val processed: TypedAST.Term[]? = typing.withSuppressedReporting(() -> termArrayOrNull(calls.processParamsWithExpected(node, staticArgs, expectedArgs, null)))
-    if processed == null { return termOrNull(scala.Option::empty()) }
+    val processed: TypedAST.Term[]? = typing.withSuppressedReporting(() -> calls.processParamsWithExpected(node, staticArgs, expectedArgs, null))
+    if processed == null { return null }
     return TypeSubst::withCast(new TypedAST.CallStatic(objectType(container), method, processed as TypedAST.Term[]),
       TypeSubst::result(method.returnType(), cs, methodSubst))
   }
@@ -854,12 +842,12 @@ public:
     val cs = classSubst(container)
     val finalSubst = GenericMethodTypeArguments::infer(typing, node, method, staticArgs, cs, expected as TypedAST.Type, true)
     val finalExpectedArgs = AppliedTypeViews::paramArgs(method, cs, finalSubst)
-    val processed: TypedAST.Term[]? = termArrayOrNull(calls.processParamsWithExpected(node, staticArgs, finalExpectedArgs, null))
+    val processed: TypedAST.Term[]? = calls.processParamsWithExpected(node, staticArgs, finalExpectedArgs, null)
     if processed == null { return null }
     val ps = processed as TypedAST.Term[]
     val padded = new TypedAST.Term[ps.length + dictionaries]
     for var i: Int = 0; i < ps.length; i++ { padded[i] = ps[i] }
-    val injected: TypedAST.Term[]? = termArrayOrNull(calls.injectDictionaries(node, method, padded, cs, finalSubst, context))
+    val injected: TypedAST.Term[]? = calls.injectDictionaries(node, method, padded, cs, finalSubst, context)
     if injected == null { return null }
     val call = new TypedAST.CallStatic(objectType(container), method, injected as TypedAST.Term[])
     val metArgs = new TypedAST.Type[argCount]
@@ -900,7 +888,7 @@ public:
       val maybe: TypedAST.Term? = p
       if maybe == null { known.add(null) } else { known.add((maybe as TypedAST.Term).`type`()) }
     }
-    return new scala.Tuple4[Object, Object, Object?, Object](targetType, scalaList(known), expected, context.typingViewFor(mentionedNames.of(node.argsList())))
+    return new ExtensionDecisionKey(targetType, known, expected, context.typingViewFor(mentionedNames.of(node.argsList())))
   }
   /** The fits whose lambdas' void/value shapes fit their SAMs, when only SAM conversions fit. */
   def shapedByLambdas(fits: TypedAST.ExtensionMethodDefinition[], expectedArgs: Object[], untypedClosureIndices: Int[],
@@ -911,8 +899,7 @@ public:
     }
     val indices = new java.util.LinkedHashSet[Object]()
     foreach i in untypedClosureIndices { indices.add(i) }
-    val kept = CollectionConverters::asJava(overloadSupport.disambiguateClosureOverloads(scalaList(applicable),
-      CollectionConverters::asScala(indices).toSet(), calls.closureSamMatcher(scalaList(node.argsList()), context)))
+    val kept = MethodCallGlue::disambiguateClosures(overloadSupport, calls, applicable, indices, node.argsList(), context)
     val result = new TypedAST.Method[kept.size()]
     for var i: Int = 0; i < kept.size(); i++ { result[i] = kept[i].method() }
     return result
@@ -925,11 +912,9 @@ public:
     val both = new ArrayList[ApplicableMethod]()
     both.add(x)
     both.add(y)
-    val positions = new ArrayList[Object]()
-    foreach r in ranked { positions.add(r) }
-    val chosen = overloadSupport.selectMostSpecificApplicable(scalaList(both), CollectionConverters::asScala(positions).toSeq(), argTypes)
-    if chosen is CandidateSelection.Selected {
-      if (chosen as CandidateSelection.Selected).value() === x { return -1 }
+    val chosen = MethodCallGlue::mostSpecific(overloadSupport, both, ranked, argTypes)
+    if chosen.kind() == 1 {
+      if chosen.first() === x { return -1 }
       return 1
     }
     return 0
@@ -942,46 +927,38 @@ public:
     return candidates
   }
   def falseLiteral(location: Location): AST.Expression = new AST.BooleanLiteral(location, false)
-  def withReceiver(receiver: AST.Expression, args: scala.collection.immutable.List[AST.Expression]): scala.collection.immutable.List[AST.Expression] {
+  def withReceiver(receiver: AST.Expression, args: java.util.List[AST.Expression]): java.util.List[AST.Expression] {
     val all = new ArrayList[AST.Expression]()
     all.add(receiver)
-    all.addAll(CollectionConverters::asJava(args))
-    return scalaList(all)
+    all.addAll(args)
+    return all
   }
   /** The overload named arguments choose: null when that fails (reported), else a selection. */
-  def selectNamed(candidates: java.util.TreeSet[TypedAST.Method], args: scala.collection.immutable.List[AST.Expression], context: LocalContext,
+  def selectNamed(candidates: java.util.TreeSet[TypedAST.Method], args: java.util.List[AST.Expression], context: LocalContext,
                   pretyped: java.util.IdentityHashMap[AST.Expression, TypedAST.Term]): Object? {
-    val selection = overloadSupport.selectNamedArgumentMethod(candidates, args, context, (m: TypedAST.Method) -> TypeSubstitution::noSubst(), pretyped)
-    if selection.isDefined() { return selection.get() }
-    return null
+    return overloadSupport.named(candidates, args, context, (m: TypedAST.Method) -> TypeSubstitution::noSubst(), pretyped)
   }
   def selectedMethod(selection: Object): TypedAST.Method? {
-    if selection is CandidateSelection.Selected {
-      val v = (selection as CandidateSelection.Selected).value()
-      if v is TypedAST.Method { return v as TypedAST.Method }
-    }
+    val pick = selection as CallPick
+    if pick.kind() == 1 { return pick.first() as TypedAST.Method }
     return null
   }
   def ambiguousMethods(selection: Object): TypedAST.Method[]? {
-    if selection is CandidateSelection.Ambiguous {
-      val a = selection as CandidateSelection.Ambiguous
-      if a.first() is TypedAST.Method && a.second() is TypedAST.Method {
-        val pair = new TypedAST.Method[2]
-        pair[0] = a.first() as TypedAST.Method
-        pair[1] = a.second() as TypedAST.Method
-        return pair
-      }
-    }
-    return null
+    val pick = selection as CallPick
+    if pick.kind() != 2 { return null }
+    val pair = new TypedAST.Method[2]
+    pair[0] = pick.first() as TypedAST.Method
+    pair[1] = pick.second() as TypedAST.Method
+    return pair
   }
   /** No overload takes the named arguments: an unknown name, else no method fits. */
-  def reportNoNamedMatch(node: AST.Node, candidates: java.util.TreeSet[TypedAST.Method], nodeArgs: scala.collection.immutable.List[AST.Expression],
+  def reportNoNamedMatch(node: AST.Node, candidates: java.util.TreeSet[TypedAST.Method], nodeArgs: java.util.List[AST.Expression],
                          targetType: TypedAST.ObjectType, name: String, pretyped: java.util.IdentityHashMap[AST.Expression, TypedAST.Term]): void {
-    val unknown = ArgumentHelpers::findUnknownNamedArg(CollectionConverters::asScala(candidates), nodeArgs)
-    if unknown.isDefined() {
-      val named = unknown.get()
+    val unknown = ArgumentHelpers::findUnknownNamedArg(candidates, nodeArgs)
+    if unknown != null {
+      val named = unknown
       val names = new ArrayList[String]()
-      foreach n in ArgumentHelpers::parameterNameCandidates(CollectionConverters::asScala(candidates)) {
+      foreach n in ArgumentHelpers::parameterNameCandidates(candidates) {
         if n != "this" { names.add(n) }
       }
       val shown = new String[names.size()]
@@ -995,46 +972,46 @@ public:
     }
   }
   /** The extension's static called with named arguments, the receiver pretyped in slot 0. */
-  def buildNamedCall(node: AST.Node, staticMethod: TypedAST.Method, args: scala.collection.immutable.List[AST.Expression],
-                     nodeArgs: scala.collection.immutable.List[AST.Expression], typeArgs: scala.collection.immutable.List[AST.TypeNode],
+  def buildNamedCall(node: AST.Node, staticMethod: TypedAST.Method, args: java.util.List[AST.Expression],
+                     nodeArgs: java.util.List[AST.Expression], typeArgs: java.util.List[AST.TypeNode],
                      context: LocalContext, expected: TypedAST.Type?, pretyped: java.util.IdentityHashMap[AST.Expression, TypedAST.Term],
                      safeTarget: TypedAST.Term?, receiverBasicType: TypedAST.BasicType?): TypedAST.Term {
     val containerClass = staticMethod.affiliation()
     val cs = classSubst(containerClass)
-    val named: TypedAST.Term[]? = termArrayOrNull(calls.processNamedArguments(node, args, staticMethod, context, pretyped))
-    if named == null { return termOrNull(scala.Option::empty()) }
+    val named: TypedAST.Term[]? = calls.processNamedArguments(node, args, staticMethod, context, pretyped)
+    if named == null { return null }
     val params = named as TypedAST.Term[]
     val names = new ArrayList[String]()
     foreach a in staticMethod.argumentsWithDefaults() { names.add(a.name()) }
     if safeTarget == null {
-      return termOrNull(calls.buildResolvedCall(node, staticMethod, params, typeArgs, cs, expected as TypedAST.Type, context,
+      return calls.buildResolvedCall(node, staticMethod, params, typeArgs, cs, expected as TypedAST.Type, context,
         (expectedArgs: TypedAST.Type[]) -> inWrittenOrder(node, params, expectedArgs, staticMethod, args, names, context, false),
-        (finalParams: TypedAST.Term[]) -> new TypedAST.CallStatic(objectType(containerClass), staticMethod, finalParams) as TypedAST.Term))
+        (finalParams: TypedAST.Term[]) -> new TypedAST.CallStatic(objectType(containerClass), staticMethod, finalParams) as TypedAST.Term)
     }
     // The receiver comes from the target in codegen, so the written-order temporaries go
     // among the declared arguments, never slot 0.
     val target = safeTarget as TypedAST.Term
-    return termOrNull(calls.buildResolvedCall(node, staticMethod, params, typeArgs, cs, expected as TypedAST.Type, context,
+    return calls.buildResolvedCall(node, staticMethod, params, typeArgs, cs, expected as TypedAST.Type, context,
       (expectedArgs: TypedAST.Type[]) -> inWrittenOrder(node, params, expectedArgs, staticMethod, nodeArgs, names, context, true),
       (finalParams: TypedAST.Term[]) -> new TypedAST.SafeStaticExtensionCall(node.location(), target, objectType(containerClass), staticMethod,
-        basicOption(receiverBasicType), tail(finalParams)) as TypedAST.Term))
+        basicOption(receiverBasicType), tail(finalParams)) as TypedAST.Term)
   }
   def inWrittenOrder(node: AST.Node, params: TypedAST.Term[], expectedArgs: TypedAST.Type[], method: TypedAST.Method,
-                     args: scala.collection.immutable.List[AST.Expression], names: ArrayList[String], context: LocalContext,
-                     afterReceiver: Boolean): scala.Option[TypedAST.Term[]] {
-    val processed: TypedAST.Term[]? = termArrayOrNull(calls.processParamsWithExpected(node, params, expectedArgs, method))
-    if processed == null { return scala.Option::empty() }
+                     args: java.util.List[AST.Expression], names: ArrayList[String], context: LocalContext,
+                     afterReceiver: Boolean): TypedAST.Term[] {
+    val processed: TypedAST.Term[]? = calls.processParamsWithExpected(node, params, expectedArgs, method)
+    if processed == null { return null }
     val ps = processed as TypedAST.Term[]
     if !afterReceiver {
-      return scala.Option::apply(ArgumentHelpers::evaluateInWrittenOrder(args, CollectionConverters::asScala(names).toSeq(), ps, context))
+      return ArgumentHelpers::evaluateInWrittenOrder(args, names, ps, context)
     }
     val rest = new ArrayList[String]()
     for var i: Int = 1; i < names.size(); i++ { rest.add(names[i]) }
-    val ordered = ArgumentHelpers::evaluateInWrittenOrder(args, CollectionConverters::asScala(rest).toSeq(), tail(ps), context)
+    val ordered = ArgumentHelpers::evaluateInWrittenOrder(args, rest, tail(ps), context)
     val all = new TypedAST.Term[ordered.length + 1]
     all[0] = ps[0]
     for var i: Int = 0; i < ordered.length; i++ { all[i + 1] = ordered[i] }
-    return scala.Option::apply(all)
+    return all
   }
 
   // Reports.
@@ -1053,3 +1030,5 @@ public:
     calls.reportAmbiguousMethod(node, first, second, name, null)
   }
 }
+
+record ExtensionDecisionKey(receiver: Object, known: Object, expected: Object?, scope: Object)

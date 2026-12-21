@@ -10,7 +10,7 @@ import {
   onion.compiler.typing.session.BodyTypingContext
 }
 
-final class CallableHost(val bodyContext: BodyTypingContext, val calls: CallTypingContext) {
+final class CallableHost(val bodyContext: BodyTypingContext, val calls: CallTyping) {
 public:
   def found(term: TypedAST.Term): Object =
     CallBits::items1(term)
@@ -25,7 +25,7 @@ public:
   def callNode(node: AST.UnqualifiedMethodCall): AST.MethodCall =
     new AST.MethodCall(node.location(), new AST.Id(node.location(), node.name()), "call", node.argsList(), java.util.Collections::emptyList[AST.TypeNode]())
   def typeCallOn(node: AST.MethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, params: TypedAST.Term[], context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    ScalaInterop::orNull(calls.typeMethodCallOnObject(node, target, targetType, params, context, expected))
+    calls.typeMethodCallOnObject(node, target, targetType, params, context, expected)
   def definition(): TypedAST.ClassType =
     bodyContext.definition()
   def isTopLevelClass(owner: TypedAST.ClassType): Boolean =

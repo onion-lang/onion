@@ -16,7 +16,7 @@ import {
 
 // Collect applicable methods in lookup order. Ranking must see instantiated
 // parameter types, including those inferred from the call's expected result.
-final class OnionApplicability(val typing: Typing, val calls: CallTypingContext) conforms Applicability {
+final class OnionApplicability(val typing: Typing, val calls: CallTyping) {
   val rank: OnionOverloadSpecificity = new OnionOverloadSpecificity()
   val arguments: OnionArgumentHelpers = new OnionArgumentHelpers()
 
@@ -116,7 +116,7 @@ public:
     for var i: Int = 0; i < args.size(); i++ {
       val arg = args.get(i)
       val value = if arg is AST.NamedArgument { (arg as AST.NamedArgument).value() } else { arg }
-      val term = ScalaInterop::orNull(calls.typed(value, context, null))
+      val term = calls.typed(value, context, null)
       if term == null { failed = true }
       else {
         pretyped.put(value, term)

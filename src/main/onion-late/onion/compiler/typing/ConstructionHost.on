@@ -77,7 +77,7 @@ public:
   def adaptArguments(terms: TypedAST.Term[], formals: TypedAST.Type[]): TypedAST.Term[] =
     OnionBoxingRules::adaptArguments(bodyContext.table(), terms, formals)
   def primitiveOfNonNullBox(slot: TypedAST.Type): TypedAST.BasicType =
-    ScalaInterop::orNull(ArgumentHelpers::primitiveOfNonNullBox(slot))
+    ArgumentHelpers::primitiveOfNonNullBox(slot)
   def primitiveTypeArgumentNullHint(): Object =
     SemanticErrorReporter::PrimitiveTypeArgumentNullHint
   def warnNullToNonNullable(location: Location, typeName: String): void {
@@ -142,7 +142,7 @@ public:
   def evaluateInWrittenOrder(node: AST.NewObject, ctor: TypedAST.ConstructorDefinition, resolved: TypedAST.Term[], context: LocalContext): TypedAST.Term[] {
     val names = new ArrayList[String]()
     foreach arg in ctor.argumentsWithDefaults() { names.add(arg.name()) }
-    return ArgumentHelpers::evaluateInWrittenOrder(ScalaInterop::list(node.argsList()), ScalaInterop::list(names), resolved, context)
+    return ArgumentHelpers::evaluateInWrittenOrder(node.argsList(), names, resolved, context)
   }
   def argumentsWithDefaults(c: TypedAST.ConstructorRef): TypedAST.MethodArgument[] {
     if !(c is TypedAST.ConstructorDefinition) { return null }
@@ -169,7 +169,7 @@ public:
   def hasUpperBound(tp: TypedAST.TypeParameter): Boolean =
     tp.upperBound().isPresent()
   def hasNamedArguments(node: AST.NewObject): Boolean =
-    ArgumentHelpers::hasNamedArguments(ScalaInterop::list(node.argsList()))
+    ArgumentHelpers::hasNamedArguments(node.argsList())
   def defaultsOmittableFrom(c: TypedAST.ConstructorRef): Int =
     (c as TypedAST.ConstructorDefinition).defaultsOmittableFrom()
   def typedTermsQuietly(nodes: AST.Expression[], context: LocalContext): TypedAST.Term[] =
@@ -192,10 +192,10 @@ public:
   def suppressedErrorCount(): Long =
     typing.suppressedErrorCount()
   def reportErrorsMutedInKeptArguments(node: AST.NewObject, formals: TypedAST.Type[], context: LocalContext): void =
-    ArgumentHelpers::reportErrorsMutedInKeptArguments(typing, ScalaInterop::list(node.argsList()), formals,
+    ArgumentHelpers::reportErrorsMutedInKeptArguments(typing, node.argsList(), formals,
       (arg: AST.Expression, formal: TypedAST.Type) -> {
         body.typed(arg, context, formal)
-        return scala.runtime.BoxedUnit::UNIT
+        return
       })
   def ownViewRejects(expected: TypedAST.Type, actual: TypedAST.Type): Boolean =
     TypeRelations::ownViewRejects(bodyContext.table(), expected, actual)

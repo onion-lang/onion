@@ -7,12 +7,12 @@ import {
   onion.compiler.Typing
 }
 
-final class RetypingHost(val typing: Typing, val calls: CallTypingContext) {
+final class RetypingHost(val typing: Typing, val calls: CallTyping) {
 public:
   def typed(expr: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    ScalaInterop::orNull(calls.typed(expr, context, expected))
+    calls.typed(expr, context, expected)
   def typedQuietly(expr: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    ScalaInterop::orNull(typing.withSuppressedReporting(() -> calls.typed(expr, context, expected)))
+    typing.withSuppressedReporting(() -> calls.typed(expr, context, expected))
   def suppressedErrorCount(): Long =
     typing.suppressedErrorCount()
   def candidates(sourceType: TypedAST.ObjectType, name: String, filter: java.util.function.Predicate[TypedAST.Method]): TypedAST.Method[] {

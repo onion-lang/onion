@@ -102,7 +102,7 @@ public:
   def evaluateInWrittenOrder(node: AST.ConstructorDeclaration, ctor: TypedAST.ConstructorDefinition, params: TypedAST.Term[], context: LocalContext): TypedAST.Term[] {
     val names = new ArrayList[String]()
     foreach arg in ctor.argumentsWithDefaults() { names.add(arg.name()) }
-    return ArgumentHelpers::evaluateInWrittenOrder(ScalaInterop::list(node.superInitsList()), ScalaInterop::list(names), params, context)
+    return ArgumentHelpers::evaluateInWrittenOrder(node.superInitsList(), names, params, context)
   }
   def newSuper(targetClass: TypedAST.ClassType, args: TypedAST.Type[], terms: TypedAST.Term[], selfDelegation: Boolean): TypedAST.Super =
     new TypedAST.Super(targetClass, args, terms, selfDelegation)

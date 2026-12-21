@@ -10,11 +10,11 @@ import {
   java.util.ArrayList
 }
 
-final class InvocationBuilderHost(val typing: Typing, val calls: CallTypingContext) {
+final class InvocationBuilderHost(val typing: Typing, val calls: CallTyping) {
 public:
   def resolveMethodTypeArgs(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], typeArgs: Object,
                             classSubst: java.util.Map[String, TypedAST.Type], expected: TypedAST.Type): java.util.Map[String, TypedAST.Type] =
-    ScalaInterop::orNull(calls.resolveMethodTypeArgs(node, method, params, typeArgs as scala.collection.immutable.List[AST.TypeNode], classSubst, expected))
+    calls.resolveMethodTypeArgs(node, method, params, typeArgs as java.util.List[AST.TypeNode], classSubst, expected)
   def paramArgs(method: TypedAST.Method, classSubst: java.util.Map[String, TypedAST.Type],
                 methodSubst: java.util.Map[String, TypedAST.Type]): TypedAST.Type[] =
     AppliedTypeViews::paramArgs(method, classSubst, methodSubst)

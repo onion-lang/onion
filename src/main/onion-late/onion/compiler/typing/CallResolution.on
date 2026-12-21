@@ -1,0 +1,234 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.ClassTable
+  onion.compiler.ClosureLocalBinding
+  onion.compiler.CompileError
+  onion.compiler.LocalContext
+  onion.compiler.Location
+  onion.compiler.Modifier
+  onion.compiler.SemanticErrorReporter
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  onion.compiler.toolbox.OnionBoxingRules
+  java.util.ArrayList
+  java.util.Collection
+  java.util.HashSet
+  java.util.LinkedHashSet
+  java.util.List
+  java.util.Map
+  java.util.Set
+  java.util.TreeSet
+}
+
+interface CopyCallBuilder {
+  def build(receiver: TypedAST.Term, method: TypedAST.Method, params: TypedAST.Term[]): TypedAST.Term
+}
+
+interface ResolvedCallBuilder {
+  def build(method: TypedAST.Method, params: TypedAST.Term[]): TypedAST.Term
+}
+
+record CopyOutcome(term: TypedAST.Term)
+record CallFound(term: TypedAST.Term)
+record CallPick(kind: Int, first: Object, second: Object)
+record ApplicableMethod(method: TypedAST.Method, expectedArgs: TypedAST.Type[], methodSubst: Map[String, TypedAST.Type])
+record BidirectionalChoice(method: TypedAST.Method, first: TypedAST.Method, second: TypedAST.Method)
+
+class ArgumentHelpers {
+  static val helpers: OnionArgumentHelpers = new OnionArgumentHelpers()
+public:
+  // Speculation may have suppressed an error in a nested lambda. Once the call
+  // has a concrete formal type, check that argument with reporting enabled.
+  static def reportErrorsMutedInKeptArguments(typing: Typing, args: List[AST.Expression], expected: TypedAST.Type[],
+      check: java.util.function.BiConsumer[AST.Expression, TypedAST.Type]): void {
+    if !typing.reportingEnabled() || expected == null || helpers.hasNamedArguments(args) { return }
+    for var i: Int = 0; i < args.size() && i < expected.length; i++ {
+      val formal = expected[i]
+      if formal != null && !helpers.mentionsTypeVariable(formal) { check.accept(args.get(i), formal) }
+    }
+  }
+  static def primitiveOfNonNullBox(t: TypedAST.Type): TypedAST.BasicType = helpers.primitiveOfNonNullBox(t)
+  static def hasNamedArguments(args: List[AST.Expression]): Boolean = helpers.hasNamedArguments(args)
+  static def findUnknownNamedArg(candidates: Collection[TypedAST.Method], args: List[AST.Expression]): AST.NamedArgument =
+    helpers.findUnknownNamedArg(candidates, args)
+  static def parameterNameCandidates(candidates: Collection[TypedAST.Method]): String[] =
+    new LinkedHashSet[String](helpers.parameterNames(candidates)).toArray(new String[0])
+  static def fillDefaultArguments(params: TypedAST.Term[], method: TypedAST.Method): TypedAST.Term[] =
+    helpers.fillDefaultArguments(params, method)
+  static def untypedClosureIndicesOf(args: List[AST.Expression]): Set[Integer] {
+    val result = new LinkedHashSet[Integer]()
+    foreach index in helpers.untypedClosureIndices(args) { result.add(index) }
+    return result
+  }
+  static def isClosureWithUntypedParams(expr: AST.Expression): Boolean = helpers.isClosureWithUntypedParams(expr)
+  static def evaluateInWrittenOrder(args: List[AST.Expression], names: List[String], params: TypedAST.Term[], context: LocalContext): TypedAST.Term[] =
+    helpers.evaluateInWrittenOrder(args, names, params, context)
+}
+
+class CallSupportGlue {
+public:
+  static def isVoid(t: TypedAST.Type): Boolean = t === TypedAST.BasicType::VOID
+  static def isDivModElvis(term: TypedAST.BinaryTerm): Boolean {
+    val kind = term.kind()
+    return kind == TypedAST.BinaryTerm.Kind::DIVIDE || kind == TypedAST.BinaryTerm.Kind::MOD || kind == TypedAST.BinaryTerm.Kind::ELVIS
+  }
+  static def begin(terms: TypedAST.Term[]): TypedAST.Term = new TypedAST.Begin(terms)
+  static def newLocal(context: LocalContext, t: TypedAST.Type): ClosureLocalBinding =
+    new ClosureLocalBinding(0, context.add(context.newName(), t, false), t, false, false)
+  static def primitiveOfBoxName(name: String): TypedAST.BasicType = OnionBoxingRules::primitiveOfBoxName(name) as TypedAST.BasicType
+  static def neverReturnsNormally(closure: AST.ClosureExpression): Boolean = OnionTypingChecks::neverReturnsNormally(closure)
+  static def ambiguousCallArguments(args: TypedAST.Type[], firstVararg: Boolean, secondVararg: Boolean): Object =
+    new SemanticErrorReporter.AmbiguousCallArguments(args, firstVararg, secondVararg)
+  static def knownArgumentTypes(params: TypedAST.Term[]): TypedAST.Type[] {
+    val known = new ArrayList[TypedAST.Type]()
+    foreach param in params { if param != null { known.add(param.`type`()) } }
+    return known.toArray(new TypedAST.Type[0])
+  }
+  static def chooseBidirectional(calls: CallTyping, overloads: OnionApplicability, node: AST.Node, args: Object,
+      target: TypedAST.Term, candidates: List[TypedAST.Method], params: TypedAST.Term[], context: LocalContext,
+      expected: TypedAST.Type, untyped: Object): BidirectionalChoice {
+    val methods = overloads.collect(target.`type`(), candidates, node, params, expected, true, null, false)
+    if methods.isEmpty() { return null }
+    val xs = args as List[AST.Expression]
+    val kept = MethodCallGlue::disambiguateClosures(overloads, calls, methods, untyped, xs, context)
+    val known = new Int[params.length]
+    var count = 0
+    for var i: Int = 0; i < params.length; i++ {
+      if params[i] != null { known[count] = i; count++ }
+    }
+    val relevant = java.util.Arrays::copyOf(known, count)
+    val rank = new OnionOverloadSpecificity()
+    var selected = rank.mostSpecific(kept.toArray(new ApplicableMethod[0]), relevant, null)
+    if selected.length > 1 {
+      val direct = MethodCallGlue::preferDirectLambdaSlots(overloads, kept, untyped, xs)
+      selected = rank.mostSpecific(direct.toArray(new ApplicableMethod[0]), relevant, null)
+    }
+    if selected.length == 0 { return new BidirectionalChoice(null, null, null) }
+    if selected.length == 1 { return new BidirectionalChoice(selected[0].method(), null, null) }
+    return new BidirectionalChoice(null, selected[0].method(), selected[1].method())
+  }
+}
+
+class MethodCallGlue {
+  static def compatible(calls: CallTyping, candidate: ApplicableMethod, indices: Set[Integer], xs: List[AST.Expression], context: LocalContext): Boolean {
+    foreach index in indices {
+      val i = index.intValue()
+      if i >= candidate.expectedArgs().length || i >= xs.size() { continue }
+      val arg = xs.get(i)
+      if arg is AST.ClosureExpression && calls.closureMatchesSam(arg as AST.ClosureExpression, context, candidate.expectedArgs()[i]) == 0 { return false }
+    }
+    return true
+  }
+
+public:
+  static def closureIndices(xs: List[AST.Expression], onlyUntyped: Boolean): Object {
+    if onlyUntyped { return ArgumentHelpers::untypedClosureIndicesOf(xs) }
+    val indices = new LinkedHashSet[Integer]()
+    for var i: Int = 0; i < xs.size(); i++ { if xs.get(i) is AST.ClosureExpression { indices.add(i) } }
+    return indices
+  }
+  static def candidates(calls: CallTyping, target: TypedAST.ObjectType, name: String, wantStatic: Boolean): TreeSet[TypedAST.Method] {
+    val set = new TreeSet[TypedAST.Method](new onion.compiler.typed.MethodComparator())
+    calls.collectMethodsMatching(target, name, set, (m: TypedAST.Method) -> calls.isStaticMethod(m) == wantStatic)
+    return set
+  }
+  static def findMethods(table: ClassTable, definition: TypedAST.ClassDefinition, target: TypedAST.ObjectType,
+      name: String, params: TypedAST.Term[], accessibleOnly: Boolean): TypedAST.Method[] {
+    if !accessibleOnly { return MethodResolution::findMethods(target, name, params, table) }
+    return MethodResolution::findMethods(target, name, params, table,
+      (m: TypedAST.Method) -> MemberAccess::isMemberAccessible(m, definition))
+  }
+  static def staticApplicables(overloads: OnionApplicability, owner: TypedAST.ClassType, candidates: Collection[TypedAST.Method],
+      node: AST.Node, params: TypedAST.Term[], expected: TypedAST.Type, mapped: TypedAST.Type[]): List[ApplicableMethod] =
+    overloads.collect(owner, candidates, node, params, expected, false, mapped, false)
+  static def partialApplicables(overloads: OnionApplicability, receiver: Object, candidates: Collection[TypedAST.Method],
+      node: AST.Node, params: TypedAST.Term[], expected: TypedAST.Type): List[ApplicableMethod] =
+    overloads.collect(receiver as TypedAST.Type, candidates, node, params, expected, true, null, false)
+  static def disambiguateClosures(overloads: OnionApplicability, calls: CallTyping, applicable: List[ApplicableMethod],
+      set: Object, xs: List[AST.Expression], context: LocalContext): List[ApplicableMethod] {
+    val indices = set as Set[Integer]
+    if applicable.size() <= 1 || indices.isEmpty() { return applicable }
+    val kept = new ArrayList[ApplicableMethod]()
+    foreach candidate in applicable { if compatible(calls, candidate, indices, xs, context) { kept.add(candidate) } }
+    if kept.isEmpty() { return applicable }
+    return kept
+  }
+  static def preferDirectLambdaSlots(overloads: OnionApplicability, applicable: List[ApplicableMethod], set: Object,
+      xs: List[AST.Expression]): List[ApplicableMethod] {
+    val positions = set as Set[Integer]
+    val indices = new Int[positions.size()]
+    val arities = new Int[positions.size()]
+    var count = 0
+    foreach pos in positions {
+      val i = pos.intValue()
+      if i >= xs.size() { continue }
+      var arg: AST.Node = xs.get(i)
+      if arg is AST.BlockExpression {
+        val body = (arg as AST.BlockExpression).elementsList()
+        if body.size() == 1 { arg = body.get(0) }
+      }
+      if arg is AST.ClosureExpression {
+        indices[count] = i
+        arities[count] = (arg as AST.ClosureExpression).argsList().size()
+        count++
+      }
+    }
+    val kept = new OnionOverloadSpecificity().preferDirectLambdaSlots(applicable.toArray(new ApplicableMethod[0]),
+      java.util.Arrays::copyOf(indices, count), java.util.Arrays::copyOf(arities, count))
+    return java.util.Arrays::asList(kept)
+  }
+
+  static def mostSpecific(overloads: OnionApplicability, applicable: List[ApplicableMethod], relevant: Int[], argTypes: TypedAST.Type[]): CallPick {
+    val best = new OnionOverloadSpecificity().mostSpecific(applicable.toArray(new ApplicableMethod[0]), relevant, argTypes)
+    if best.length == 0 { return new CallPick(0, null, null) }
+    if best.length == 1 { return new CallPick(1, best[0], null) }
+    return new CallPick(2, best[0], best[1])
+  }
+  static def pickNamed(overloads: OnionApplicability, candidates: TreeSet[TypedAST.Method], args: List[AST.Expression], context: LocalContext,
+      subst: java.util.function.Function[TypedAST.Method, Object], pretyped: java.util.IdentityHashMap[AST.Expression, TypedAST.Term]): CallPick =
+    overloads.named(candidates, args, context, (method: TypedAST.Method) -> subst.apply(method) as Map[String, TypedAST.Type], pretyped)
+  static def tryFindMethod(calls: CallTyping, node: AST.Node, target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): Object =
+    calls.tryFindMethod(node, target, name, params, null)
+  static def retypeForExpected(calls: CallTyping, target: TypedAST.ObjectType, name: String, xs: List[AST.Expression], params: TypedAST.Term[],
+      context: LocalContext, wantStatic: Boolean, receiver: Object): TypedAST.Term[] =
+    calls.retypeArgumentsForExpected(target, name, xs, params, context,
+      (m: TypedAST.Method) -> calls.isStaticMethod(m) == wantStatic, receiver as TypedAST.Type)
+  static def retypeForOverloads(calls: CallTyping, target: TypedAST.ObjectType, name: String, xs: List[AST.Expression], params: TypedAST.Term[],
+      context: LocalContext, wantStatic: Boolean, receiver: Object, resolves: java.util.function.BiPredicate[TypedAST.Term[], TypedAST.Method]): TypedAST.Term[] =
+    calls.retypeArgumentsForOverloads(target, name, xs, params, context,
+      (m: TypedAST.Method) -> calls.isStaticMethod(m) == wantStatic, receiver as TypedAST.Type, resolves)
+
+  // Drop only diagnostics at this failed call or its argument sites (#2475, #2550).
+  static def dropTwinResolutionErrors(typing: Typing, start: Int, node: AST.MethodCall): void {
+    val sites = new HashSet[Location]()
+    sites.add(node.location())
+    foreach arg in node.argsList() {
+      sites.add(arg.location())
+      if arg is AST.ClosureExpression {
+        foreach param in (arg as AST.ClosureExpression).argsList() {
+          sites.add(param.location())
+          val tp = param.typeRef()
+          if tp != null { sites.add((tp as AST.TypeNode).location()) }
+        }
+      }
+    }
+    typing.reporter_().dropProblemsSince(start, (e: CompileError) -> {
+      val code = e.errorCodeOrNull()
+      if code == "E0005" { return e.location() == node.location() }
+      return (code == "E0000" || code == "E0006") && sites.contains(e.location())
+    })
+  }
+  static def recordCopy(calls: CallTyping, node: AST.MethodCall, context: LocalContext, target: TypedAST.Term,
+      targetType: TypedAST.ObjectType): CallFound {
+    val outcome = calls.tryRecordCopy(node, node.name(), node.argsList(), node.typeArgsList(), context, target, targetType,
+      (receiver: TypedAST.Term, method: TypedAST.Method, args: TypedAST.Term[]) -> new TypedAST.Call(receiver, method, args))
+    if outcome == null { return null }
+    return new CallFound(outcome.term())
+  }
+  static def interfaces(t: TypedAST.ObjectType): TypedAST.ClassType[] = t.interfaces().toArray(new TypedAST.ClassType[0])
+  static def accessorMethod(owner: TypedAST.ClassDefinition, name: String, args: TypedAST.Type[], method: TypedAST.Method): TypedAST.MethodDefinition =
+    new TypedAST.MethodDefinition(null, Modifier::PRIVATE | Modifier::SYNTHETIC, owner, name, args, method.returnType(), null, method.typeParameters())
+  static def block(statements: TypedAST.ActionStatement[]): TypedAST.StatementBlock = new TypedAST.StatementBlock(null, statements)
+}

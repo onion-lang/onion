@@ -11,7 +11,7 @@ import {
   onion.compiler.TypedAST
 }
 
-final class OnionMethodTargets conforms MethodTargetOps {
+final class OnionMethodTargets {
   val host: MethodTargetHost
 
   static def resolved(term: TypedAST.Term, t: TypedAST.ObjectType): Object[] {

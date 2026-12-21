@@ -360,7 +360,7 @@ public:
     var compiled: CompiledProject? = null
     try {
       compiled = ProjectGlue::compileSources(classPath, workspace.classes().toString(), [source.path().toString()],
-        [bytes], diagnosticStream)
+        [bytes], build.state().topLevelClasses(), diagnosticStream)
     } finally {
       diagnosticStream.close()
     }

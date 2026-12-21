@@ -287,6 +287,43 @@ test tests/b_uses_test.on ... FAILED
       checkCleanup(project)
     }
 
+    test("a test calls the project's top-level functions, on a fresh build and on a cached one") {
+      val project = fixture("""println("must-not-run")
+def twice(n: Int): Int = n * 2
+def greet(name: String, mark: String = "!"): String = "hi " + name + mark
+""")
+      write(project.root(), "src/util/math.on", "module util\ndef thrice(n: Int): Int = twice(n) + n\n")
+      write(project.root(), "tests/calls_test.on", """Assert::equals(42, twice(21))
+Assert::equals(63, thrice(21))
+Assert::equals("hi you!", greet("you"))
+""")
+      write(project.root(), "tests/own_test.on", """def twice(n: Int): Int = n + 100
+Assert::equals(121, twice(21))
+""")
+      foreach round in 1..2 {
+        val result = execute(project.root, verbose = true)
+        assert(result.exitCode == 0, result.stderr)
+        assert(!result.stdout.contains("must-not-run"), result.stdout)
+      }
+      assert(loadBuild(project).cached())
+    }
+
+    test("a test sees no ambiguous function, no class's static method and no other test's helper") {
+      val project = fixture("def pick(): Int = 1\n")
+      write(project.root(), "src/other.on", "def pick(): Int = 2\n")
+      write(project.root(), "src/tools.on", "class Tools { public: static def hidden(): Int = 3 }\n")
+      write(project.root(), "tests/a_test.on", "def helper(): Int = 4\nAssert::equals(4, helper())\n")
+      write(project.root(), "tests/b_test.on", "pick()\n")
+      write(project.root(), "tests/c_test.on", "hidden()\n")
+      write(project.root(), "tests/d_test.on", "helper()\n")
+      val result = execute(project.root)
+      assert(result.stdout.contains("test tests/a_test.on ... ok\n"), result.stderr)
+      foreach name in ["b", "c", "d"] {
+        assert(result.stdout.contains("test tests/" + name + "_test.on ... FAILED\n"))
+        assert(result.stderr.contains("[E0005] tests/" + name + "_test.on") || result.stderr.contains("tests/" + name + "_test.on:1:1: [E0005]"), result.stderr)
+      }
+    }
+
     test("rejects a symlinked target without touching or staging beneath its target") {
       val project = fixture()
       write(project.root(), "tests/safe_test.on", "Assert::isTrue(true)\n")

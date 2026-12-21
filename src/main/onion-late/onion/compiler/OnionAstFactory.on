@@ -19,10 +19,9 @@ import {
  *   unary      + - ! and ++ / -- (the parser tells prefix from postfix)
  *   literal    Boolean, Char, Int, Long, Float, Double, String and null
  *
- * An unknown operator or literal is an IllegalArgumentException. Scala reaches it
- * through `DefaultASTBuilder`; there is no Scala copy (docs/design/self-hosting-parsing.md).
+ * An unknown operator or literal is an IllegalArgumentException.
  */
-final class OnionAstFactory conforms ASTBuilder {
+class OnionAstFactory conforms ASTBuilder {
   // A node's parameters the parser does not give are passed as Scala's defaults would be:
   // `none()` for `Nil`, `nothing()` for `None`, false/0/null otherwise (AST.scala).
   static def none[T](): SList[T] = scala.jdk.javaapi.CollectionConverters::asScala(new java.util.ArrayList[T]()).toList()

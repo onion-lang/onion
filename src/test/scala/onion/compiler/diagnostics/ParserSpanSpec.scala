@@ -1,5 +1,7 @@
 package onion.compiler.diagnostics
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{CompilationOutcome, CompilerConfig, OnionCompiler, StreamInputSource}
 import org.scalatest.funspec.AnyFunSpec
 
@@ -24,7 +26,7 @@ class ParserSpanSpec extends AnyFunSpec {
   }
 
   private def firstError(src: String) = compile(src) match {
-    case CompilationOutcome.Failure(errors) => errors.head
+    case CompileFailed(errors) => errors.head
     case _                                  => fail(s"expected a compile error for:\n$src")
   }
 

@@ -1,5 +1,7 @@
 package onion.compiler
 
+import onion.compiler.CompilerTestApi.*
+
 import org.scalatest.funspec.AnyFunSpec
 
 import java.io.StringReader
@@ -21,7 +23,7 @@ class CallSuggestionCompatibilitySpec extends AnyFunSpec {
   private def e0005(src: String): String = {
     val errs = new OnionCompiler(new CompilerConfig(List("."), null, "UTF-8", "", 10))
       .compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-      case CompilationOutcome.Failure(errs) => errs
+      case CompileFailed(errs) => errs
       case other                            => fail(s"expected a compile failure, got $other")
     }
     val found = errs.filter(_.errorCode.contains("E0005"))

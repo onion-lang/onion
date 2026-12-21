@@ -1,5 +1,7 @@
 package onion.compiler
 
+import onion.compiler.CompilerTestApi.*
+
 import org.scalatest.diagrams.Diagrams
 import org.scalatest.funspec.AnyFunSpec
 
@@ -20,7 +22,7 @@ class SelfReceiverParameterHintSpec extends AnyFunSpec with Diagrams {
   private def errors(src: String): String = {
     val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-      case CompilationOutcome.Failure(es) => es.map(_.message).mkString("\n")
+      case CompileFailed(es) => es.map(_.message).mkString("\n")
       case _ => ""
     }
   }

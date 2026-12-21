@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import java.io.File
 import java.net.URLClassLoader
 import java.nio.file.Files
@@ -68,8 +70,8 @@ class SeparateCompilationNullabilitySpec extends AnyFunSpec with Matchers {
 
   private def compile(source: String, name: String, classPath: Seq[String], out: File): Either[Seq[String], Seq[CompiledClass]] =
     new OnionCompiler(config(classPath, out)).compile(Seq(StringInputSource(source, name))) match
-      case CompilationOutcome.Success(classes) => Right(classes)
-      case CompilationOutcome.Failure(errors)  => Left(errors.map(_.errorCode.getOrElse("syntax")).distinct.sorted)
+      case CompileSucceeded(classes) => Right(classes)
+      case CompileFailed(errors)  => Left(errors.map(_.errorCode.getOrElse("syntax")).distinct.sorted)
 
   private def write(classes: Seq[CompiledClass], dir: File): Unit =
     for c <- classes do
@@ -182,7 +184,7 @@ class SeparateCompilationNullabilitySpec extends AnyFunSpec with Matchers {
     it("keeps the `T?` of an extension method compiled first") {
       // Only the prelude's extensions are offered from class files, so the method is read
       // the way the prelude's are: as the static method of its container class.
-      val table = new ClassTable(lib.getAbsolutePath, Some(ClassTable.shared))
+      val table = new ClassTable(lib.getAbsolutePath, ClassTable.shared)
       val method = table.loadRequired("Extension$List_T").methods("firstOrNull").head
       method.returnType match
         case nullable: TypedAST.NullableType =>

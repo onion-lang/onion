@@ -1,5 +1,7 @@
 package onion.compiler
 
+import onion.compiler.CompilerTestApi.*
+
 import java.io.StringReader
 import java.util.Locale
 import org.scalatest.funspec.AnyFunSpec
@@ -23,7 +25,7 @@ class ContractMessageI18nSpec extends AnyFunSpec {
       .withRunContracts(false)
       .withContracts(ContractMode.Check)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(source), "C.on"))) match {
-      case CompilationOutcome.Failure(errs) => errs.filter(_.errorCode.contains(code)).map(_.message).mkString("\n")
+      case CompileFailed(errs) => errs.filter(_.errorCode.contains(code)).map(_.message).mkString("\n")
       case _                                => ""
     }
   }

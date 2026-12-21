@@ -6,8 +6,6 @@ import {
   java.util.HashSet
   java.util.function.Predicate
   onion.compiler.exceptions.CompilationException
-  scala.Option as ScalaOption
-  scala.jdk.javaapi.CollectionConverters
 }
 
 interface SemanticMessageText {
@@ -142,13 +140,11 @@ public:
 
     val message = messages.render(error, items)
     if !duplicate(position, message) {
-      val ctx: ScalaOption[CompilationContext] = if context == CompilationContext::empty() {
-        ScalaOption::empty()
-      } else { ScalaOption::apply(context) }
-      problems.add(new CompileError(file as String, position as Location, message, ScalaOption::apply(error.errorCode()), ctx))
+      val ctx: CompilationContext? = if context == CompilationContext::empty() { null } else { context }
+      problems.add(new CompileError(file, position, message, error.errorCode(), ctx))
     }
     if problems.size() >= threshold {
-      throw new CompilationException(CollectionConverters::asScala(problems).toList())
+      throw new CompilationException(java.util.List::copyOf(problems))
     }
   }
 
@@ -168,7 +164,7 @@ public:
       }
     }
     if !sites.isEmpty() {
-      problems.removeIf(e -> e.errorCode().contains("E0006") && sites.contains(new Site(e.sourceFile(), e.location())))
+      problems.removeIf(e -> e.errorCodeOrNull() == "E0006" && sites.contains(new Site(e.sourceFile(), e.location())))
     }
   }
 

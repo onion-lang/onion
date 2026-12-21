@@ -7,16 +7,14 @@ import {
   onion.compiler.CompileError
   onion.compiler.CompiledClass
   onion.compiler.diagnostics.DiagnosticBag
-  scala.collection.immutable.Seq as SSeq
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /** A completed run, including artifacts and timings for the phases reached before any error. */
-record CompilationResult(classes: SSeq[CompiledClass], diagnostics: DiagnosticBag, debugArtifacts: DebugArtifacts,
-                         timings: SSeq[PhaseTiming], sourceCount: Int, classpathSize: Int) {
+record CompilationResult(classes: List[CompiledClass], diagnostics: DiagnosticBag, debugArtifacts: DebugArtifacts,
+                         timings: List[PhaseTiming], sourceCount: Int, classpathSize: Int) {
 public:
   def hasErrors(): Boolean = diagnostics.hasErrors()
-  def allErrors(): scala.collection.immutable.Vector[CompileError] = diagnostics.allErrors()
+  def allErrors(): List[CompileError] = diagnostics.allErrors()
 
   def toOutcome(): CompilationOutcome {
     if hasErrors() { return new CompilationOutcome.Failure(allErrors()) }
@@ -26,7 +24,7 @@ public:
   def toCompileProfile(): CompileProfile {
     val phases = new ArrayList[PhaseProfile]()
     var total = 0L
-    foreach timing in CollectionConverters::asJava(timings) {
+    foreach timing in timings {
       phases.add(new PhaseProfile(timing.name(), timing.elapsedNanos(), timing.inputCount(), timing.outputCount()))
       total += timing.elapsedNanos()
     }

@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.tools.Shell
 
 /**
@@ -74,7 +76,7 @@ class GenericRecordSynthesisSpec extends AbstractShellSpec {
       def codes(src: String): Seq[String] =
         new onion.compiler.OnionCompiler(new onion.compiler.CompilerConfig(List("."), null, "UTF-8", "", 10))
           .compile(Seq(new onion.compiler.StreamInputSource(() => new java.io.StringReader(src), "test.on"))) match {
-          case onion.compiler.CompilationOutcome.Failure(errs) => errs.flatMap(_.errorCode)
+          case CompileFailed(errs) => errs.flatMap(_.errorCode)
           case other                                           => fail(s"expected a compile failure, got $other")
         }
       val e62 = codes("record Bad[T](v: T) derive!(Json)\n")

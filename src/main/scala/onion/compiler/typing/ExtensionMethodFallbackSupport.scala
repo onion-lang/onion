@@ -341,7 +341,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
   ): Seq[ExtensionMethodDefinition] = {
     // The receiver hierarchy walk and the per-type name filter depend only on the
     // (receiver type, name) pair; user extensions are all registered before body typing.
-    val found = typing.table_.extensionCandidatesOf(targetType, name, () => collectExtensionMethodsUncached(targetType, name))
+    val found = typing.table_.extensionCandidatesOf(targetType, name, () => collectExtensionMethodsUncached(targetType, name).asJava).asScala.toSeq
     // A primitive receiver widens like a primitive argument: `5.bytes()` reaches
     // `extension Long` (#2724). Only when the whole supertype walk (`Integer`, `Number`,
     // `Comparable`, `Object`) found no extension of that name, so widening never competes

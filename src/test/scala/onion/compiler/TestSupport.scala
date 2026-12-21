@@ -1,5 +1,7 @@
 package onion.compiler
 
+import onion.compiler.CompilerTestApi.*
+
 import scala.jdk.CollectionConverters.*
 
 import java.io.StringReader
@@ -24,7 +26,7 @@ object TestSupport extends Assertions {
 
   /** Create a location with span information */
   def locWithSpan(line: Int, column: Int, endLine: Int, endColumn: Int): Location =
-    Location(line, column, Some(endLine), Some(endColumn))
+    Location(line, column, endLine, endColumn)
 
   // ============================================
   // Parsing Helpers

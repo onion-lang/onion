@@ -8,8 +8,8 @@
 module onion.compiler.exceptions
 
 import {
+  java.util.List
   onion.compiler.CompileError
-  scala.collection.immutable.Seq as SSeq
 }
 
 abstract class OnionException(message: String?, cause: Throwable?) extends RuntimeException(message as String, cause as Throwable) {
@@ -24,11 +24,11 @@ public:
   def this(cause: Throwable?) : this(if cause == null { "Script execution failed" } else { cause.getMessage() }, cause) {}
 }
 
-class CompilationException(val errors: SSeq[CompileError])
+class CompilationException(val errors: List[CompileError])
     extends OnionException(if errors.isEmpty() { "Compilation failed" } else { "Compilation failed with " + errors.size() + " error(s)" })
-    conforms scala.collection.Iterable[CompileError] {
+    conforms java.lang.Iterable[CompileError] {
 public:
-  def problems(): SSeq[CompileError] = errors
+  def problems(): List[CompileError] = errors
   def size(): Int = errors.size()
-  def iterator(): scala.collection.Iterator[CompileError] = errors.iterator()
+  def iterator(): java.util.Iterator[CompileError] = errors.iterator()
 }

@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.CompilationOutcome.Success
 import onion.compiler._
 import onion.compiler.pipeline.{CompileProfileFormat, CompileProfileReporter, CompileProfileSettings}

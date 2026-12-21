@@ -1,5 +1,7 @@
 package onion.compiler
 
+import onion.compiler.CompilerTestApi.*
+
 import org.scalatest.diagrams.Diagrams
 import org.scalatest.funspec.AnyFunSpec
 
@@ -41,7 +43,7 @@ class PackageDeclarationHintI18nSpec extends AnyFunSpec with Diagrams {
         |}
         |""".stripMargin
     val msgs = new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-      case CompilationOutcome.Failure(errors) => errors.map(_.message).mkString("\n")
+      case CompileFailed(errors) => errors.map(_.message).mkString("\n")
       case _ => ""
     }
     // The example module declaration shown in the hint is literal code, identical in
@@ -63,7 +65,7 @@ class PackageDeclarationHintI18nSpec extends AnyFunSpec with Diagrams {
         |}
         |""".stripMargin
     val msgs = new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-      case CompilationOutcome.Failure(errors) => errors.map(_.message).mkString("\n")
+      case CompileFailed(errors) => errors.map(_.message).mkString("\n")
       case _ => ""
     }
     assert(msgs.contains("module main;"), s"expected the hint's example module declaration, got: $msgs")

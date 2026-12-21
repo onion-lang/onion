@@ -1,6 +1,7 @@
 module onion.tools.project
 
 import {
+  java.util.List
   java.io.PrintStream
   java.nio.charset.StandardCharsets
   java.nio.file.Files
@@ -17,7 +18,6 @@ import {
   onion.compiler.WarningLevel
   onion.compiler.diagnostics.DiagnosticRenderer
   onion.tools.CompiledClassWriter
-  scala.jdk.javaapi.CollectionConverters
 }
 
 record CompiledProject(hasErrors: Boolean, classes: List[CompiledClass], units: List[AST.CompilationUnit]?)
@@ -63,9 +63,9 @@ public:
     }
     val compiled = new OnionCompiler(config).compileSources(inputs)
     DiagnosticRenderer::printDiagnostics(compiled.diagnostics(), diagnostics)
-    val parsed = compiled.debugArtifacts().parsedUnits()
-    val units: List[AST.CompilationUnit]? = if parsed.isDefined() { CollectionConverters::asJava(parsed.get()) } else { null }
-    return new CompiledProject(compiled.hasErrors(), CollectionConverters::asJava(compiled.classes()), units)
+    val parsed = compiled.debugArtifacts().parsedUnitsOrNull()
+    val units: List[AST.CompilationUnit]? = parsed
+    return new CompiledProject(compiled.hasErrors(), compiled.classes(), units)
   }
 
   static def writeClasses(classes: List[CompiledClass]): void {

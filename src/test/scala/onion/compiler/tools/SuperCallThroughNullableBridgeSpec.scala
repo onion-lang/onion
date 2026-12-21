@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.tools.Shell
 
 // #3136: in an `Int` / `Int?` / `Int` override chain, `super.f(x)` in the last
@@ -27,7 +29,7 @@ class SuperCallThroughNullableBridgeSpec extends AbstractShellSpec {
           """class A { public: def this {} def f(x: Int): String = "A" }
             |class B extends A { public: def this {} override def f(x: Int?): String = "B" }
             |class C extends B { public: def this {} override def f(x: Int): String = "C" + super.f(x) }""".stripMargin), "test.on"))) match {
-        case onion.compiler.CompilationOutcome.Failure(es) => es.flatMap(_.errorCode)
+        case CompileFailed(es) => es.flatMap(_.errorCode)
         case _ => Seq.empty
       }
       assert(errs.contains("E0068"), s"got: $errs")

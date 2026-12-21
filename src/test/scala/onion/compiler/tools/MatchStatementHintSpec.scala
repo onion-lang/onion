@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{OnionCompiler, CompilerConfig, StreamInputSource, CompilationOutcome}
 import java.io.StringReader
 
@@ -14,7 +16,7 @@ class MatchStatementHintSpec extends AbstractShellSpec {
   private def messages(src: String): Seq[String] = {
     val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-      case CompilationOutcome.Failure(errors) => errors.map(_.message)
+      case CompileFailed(errors) => errors.map(_.message)
       case _ => Seq.empty
     }
   }

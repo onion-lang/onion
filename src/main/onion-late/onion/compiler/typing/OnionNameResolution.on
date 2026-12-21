@@ -392,7 +392,7 @@ final class NameResolutionAccess {
   val typing: onion.compiler.Typing
   val imported: java.util.List[onion.compiler.ImportItem]
   val ownerName: String?
-  var scanMemo: scala.collection.mutable.HashMap[String, scala.Tuple2[TypedAST.ClassType, Object]]? = null
+  var scanMemo: java.util.HashMap[String, onion.compiler.ClassTable.ImportResolution]? = null
 
   static def javaList(xs: scala.collection.Seq[Object]): java.util.List[Object] = scala.jdk.javaapi.CollectionConverters::asJava(xs)
   static def strings(xs: java.util.List[String]): String[] {
@@ -401,11 +401,11 @@ final class NameResolutionAccess {
     return out
   }
   def imports(): java.util.List[onion.compiler.ImportItem] = imported
-  def memo(): scala.collection.mutable.HashMap[String, scala.Tuple2[TypedAST.ClassType, Object]] {
+  def memo(): java.util.HashMap[String, onion.compiler.ClassTable.ImportResolution] {
     if scanMemo == null {
-      scanMemo = typing.table_().importScanMemo(imported as Object) as scala.collection.mutable.HashMap[String, scala.Tuple2[TypedAST.ClassType, Object]]
+      scanMemo = typing.table_().importScanMemo(imported as Object)
     }
-    return scanMemo as scala.collection.mutable.HashMap[String, scala.Tuple2[TypedAST.ClassType, Object]]
+    return scanMemo!!
   }
 public:
   def this(typing: onion.compiler.Typing, imports: java.util.List[onion.compiler.ImportItem], owner: String?) {
@@ -490,7 +490,7 @@ public:
   def loadArray(component: TypedAST.Type, dimension: Int): TypedAST.Type = typing.table_().loadArray(component, dimension)
   def memberClassCandidates(outer: TypedAST.ClassType, prefix: String): String[] {
     val names = new java.util.ArrayList[String]()
-    foreach n in javaList(typing.table_().memberClassCandidates(outer, prefix) as scala.collection.Seq[Object]) { names.add(n as String) }
+    foreach n in typing.table_().memberClassCandidates(outer, prefix) { names.add(n as String) }
     return strings(names)
   }
 
@@ -546,11 +546,11 @@ public:
   def commonDefaultImportNames(): String[] = strings(["String"])
 
   /** The import scan's outcome per simple name, kept while no class is added (see the Onion code). */
-  def isScanMemoized(name: String): Boolean = memo().contains(name)
-  def scanMemoClass(name: String): TypedAST.ClassType? = (memo().apply(name) as scala.Tuple2[Object, Object])._1() as TypedAST.ClassType?
-  def scanMemoGeneration(name: String): Int = ((memo().apply(name) as scala.Tuple2[Object, Object])._2() as Integer).intValue()
+  def isScanMemoized(name: String): Boolean = memo().containsKey(name)
+  def scanMemoClass(name: String): TypedAST.ClassType? = memo().get(name).found()
+  def scanMemoGeneration(name: String): Int = memo().get(name).generation()
   def memoizeScan(name: String, found: TypedAST.ClassType?, generation: Int): void {
-    memo().update(name, new scala.Tuple2[TypedAST.ClassType, Object](found as TypedAST.ClassType, generation as Object))
+    memo().put(name, new onion.compiler.ClassTable.ImportResolution(found, generation))
   }
 
   // Type aliases.

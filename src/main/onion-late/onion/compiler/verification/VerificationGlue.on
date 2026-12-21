@@ -18,33 +18,30 @@ import {
   onion.compiler.effects.EffectInference
   onion.compiler.effects.EffectTable
   onion.compiler.typing.HistoryWritePass
-  scala.Option as SOption
-  scala.collection.immutable.Seq as SSeq
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /** The history checker needs both imported contracts and this build's typed bindings. */
 final class VerificationGlue {
 public:
   static def error(file: String?, location: Location?, message: String, code: String): CompileError =
-    new CompileError(file, location, message, SOption::apply(code))
+    new CompileError(file, location, message, code)
 
-  static def shown(config: CompilerConfig, warnings: List[CompileWarning]): SSeq[CompileWarning] {
+  static def shown(config: CompilerConfig, warnings: List[CompileWarning]): List[CompileWarning] {
     val kept = new ArrayList[CompileWarning]()
     if config.warningLevel() != WarningLevel::Off {
       foreach warning in warnings {
         if !config.suppressedWarnings().contains(warning.category()) { kept.add(warning) }
       }
     }
-    return CollectionConverters::asScala(kept).toSeq()
+    return kept
   }
 
   static def shapeEntry(): ContractTable.RoundTrip = ContractTable::forInterface("onion.Shape").get() as ContractTable.RoundTrip
 
-  static def historyAnalysis(config: CompilerConfig, bindings: SOption[java.util.Map[AST.Node, TypedAST.Node]]): HistoryWritePass {
-    val path = String::join(java.io.File::pathSeparator, CollectionConverters::asJava(config.classPath()))
-    val table = new ClassTable(path, SOption::apply(ClassTable::shared()))
-    return new HistoryWritePass(null, table, if bindings.isDefined() { bindings.get() } else { null })
+  static def historyAnalysis(config: CompilerConfig, bindings: java.util.Map[AST.Node, TypedAST.Node]?): HistoryWritePass {
+    val path = String::join(java.io.File::pathSeparator, config.classPath())
+    val table = new ClassTable(path, ClassTable::shared())
+    return new HistoryWritePass(null, table, bindings)
   }
 
   static def before(repro: HistoryWritePass.Repro): Map[String, JInteger] = repro.before()
@@ -58,7 +55,7 @@ public:
 
 /** The build runs only code whose effects stay inside the program. */
 final class UnitEffects {
-  val typed: SSeq[TypedAST.ClassDefinition]
+  val typed: List[TypedAST.ClassDefinition]
   val table: EffectTable.Table
   val effects: Map[Object, Set[Effect]]
 
@@ -71,10 +68,10 @@ final class UnitEffects {
   }
 
 public:
-  def this(config: CompilerConfig, typed: SSeq[TypedAST.ClassDefinition]) {
+  def this(config: CompilerConfig, typed: List[TypedAST.ClassDefinition]) {
     this.typed = typed
-    this.table = EffectTable::forClasspath(CollectionConverters::asJava(config.classPath())).table()
-    this.effects = EffectInference::inferUnits(CollectionConverters::asJava(typed), table, true).effects()
+    this.table = EffectTable::forClasspath(config.classPath()).table()
+    this.effects = EffectInference::inferUnits(typed, table, true).effects()
   }
 
   def outside(unit: Object): TreeSet[String] {
@@ -89,7 +86,7 @@ public:
   def classInit(cls: TypedAST.ClassDefinition): Object = new EffectInference.ClassInit(cls)
 
   def firstOutsideCall(body: TypedAST.ActionStatement, owner: TypedAST.ClassDefinition): String? {
-    val sites = EffectInference::callSites(body, CollectionConverters::asJava(typed), effects, table, owner, true)
+    val sites = EffectInference::callSites(body, typed, effects, table, owner, true)
     foreach site in sites {
       if !outsideNames(site.effects()).isEmpty() {
         val init = site.initializerOf()

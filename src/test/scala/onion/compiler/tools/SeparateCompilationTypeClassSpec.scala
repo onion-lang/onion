@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import java.io.File
 import java.net.URLClassLoader
 import java.nio.file.Files
@@ -27,25 +29,25 @@ class SeparateCompilationTypeClassSpec extends AnyFunSpec with Matchers {
   private def libraryDir(libSrc: String): File =
     val dir = Files.createTempDirectory("onion-septc").toFile
     compile(libSrc, "NumLib.on", Seq.empty, dir.getAbsolutePath) match
-      case CompilationOutcome.Success(classes) => write(dir, classes)
-      case CompilationOutcome.Failure(errors)  => fail(errors.mkString("; "))
+      case CompileSucceeded(classes) => write(dir, classes)
+      case CompileFailed(errors)  => fail(errors.mkString("; "))
     dir
 
   /** Compiles `client` against `lib`, runs `Client.run()` and returns its result. */
   private def run(client: String, lib: File): AnyRef =
     val out = Files.createTempDirectory("onion-septc-client").toFile
     compile(client, "Client.on", Seq(lib.getAbsolutePath), out.getAbsolutePath) match
-      case CompilationOutcome.Success(classes) =>
+      case CompileSucceeded(classes) =>
         write(out, classes)
         val loader = new URLClassLoader(Array(out.toURI.toURL, lib.toURI.toURL), getClass.getClassLoader)
         loader.loadClass("Client").getMethod("run").invoke(null)
-      case CompilationOutcome.Failure(errors) => fail(errors.mkString("; "))
+      case CompileFailed(errors) => fail(errors.mkString("; "))
 
   private def errors(client: String, lib: File): String =
     val out = Files.createTempDirectory("onion-septc-client").toFile
     compile(client, "Client.on", Seq(lib.getAbsolutePath), out.getAbsolutePath) match
-      case CompilationOutcome.Success(_)      => ""
-      case CompilationOutcome.Failure(errors) => errors.mkString("; ")
+      case CompileSucceeded(_)      => ""
+      case CompileFailed(errors) => errors.mkString("; ")
 
   private val lib =
     """module numlib;
@@ -172,11 +174,11 @@ class SeparateCompilationTypeClassSpec extends AnyFunSpec with Matchers {
       val out = Files.createTempDirectory("onion-septc-batch").toFile
       new OnionCompiler(CompilerConfig(Seq.empty, null, "UTF-8", out.getAbsolutePath, 10))
         .compile(Seq(StringInputSource(lib, "NumLib.on"), StringInputSource(client, "Client.on"))) match
-        case CompilationOutcome.Success(classes) =>
+        case CompileSucceeded(classes) =>
           write(out, classes)
           val loader = new URLClassLoader(Array(out.toURI.toURL), getClass.getClassLoader)
           loader.loadClass("Client").getMethod("run").invoke(null) shouldBe Integer.valueOf(7)
-        case CompilationOutcome.Failure(errors) => fail(errors.mkString("; "))
+        case CompileFailed(errors) => fail(errors.mkString("; "))
     }
   }
 }

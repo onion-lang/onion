@@ -11,7 +11,6 @@ import {
   onion.compiler.toolbox.Similarity
   onion.compiler.toolbox.Systems
   onion.compiler.toolbox.OnionTypeForms
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /**
@@ -23,19 +22,11 @@ import {
 final class OnionSemanticMessages conforms SemanticMessageText {
   static def intOf(item: Object?): Int = if item == null { 0 } else { (item as JInteger).intValue() }
 
-
   static def lowerBoundOf(wildcard: TypedAST.WildcardType): TypedAST.Type? {
     return wildcard.lowerBoundOrNull()
   }
 
-  static def isArrayPipeline(name: String): Boolean {
-    val methods = Typing::builtinExtensions().get(Typing::ArrayExtensionReceiver())
-    if !methods.isDefined() { return false }
-    foreach method in CollectionConverters::asJava(methods.get()) {
-      if method.name() == name { return true }
-    }
-    return false
-  }
+  static def isArrayPipeline(name: String): Boolean = Typing::isArrayPipeline(name)
 
   // ---- Reading items ----
 
@@ -839,7 +830,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
   /** The element type of a List type; null when it has none. */
   static def listElementType(t: Object?): Object? {
     if !isClassType(t) { return null }
-    val views = scala.jdk.javaapi.CollectionConverters::asJava(onion.compiler.typing.AppliedTypeViews::collectAppliedViewsFrom(classType(t as Object)))
+    val views = onion.compiler.typing.AppliedTypeViews::collectAppliedViewsFrom(classType(t as Object))
     foreach entry in views.entrySet() {
       val view = entry.getValue()
       if (entry.getKey() as Object as TypedAST.Type).name() == "java.util.List" && view.typeArguments().length == 1 { return view.typeArguments()[0] }

@@ -1,5 +1,7 @@
 package onion.compiler
 
+import onion.compiler.CompilerTestApi.*
+
 import org.scalatest.diagrams.Diagrams
 import org.scalatest.funspec.AnyFunSpec
 
@@ -23,7 +25,7 @@ class CannotInstantiatePrimitiveTypeHintI18nSpec extends AnyFunSpec with Diagram
   private def compile(src: String): Seq[CompileError] = {
     val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-      case CompilationOutcome.Failure(errors) => errors
+      case CompileFailed(errors) => errors
       case _ => Seq.empty
     }
   }

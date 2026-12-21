@@ -1,5 +1,7 @@
 package onion.compiler.diagnostics
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{CompileError, CompileWarning, WarningCategory}
 import onion.compiler.exceptions.{CompilationException, ScriptException}
 import org.scalatest.funsuite.AnyFunSuite
@@ -13,8 +15,8 @@ class DiagnosticBagSpec extends AnyFunSuite:
     val combined = warnings.addInternals(Seq(internal)).addErrors(Seq(source))
     assert(!warnings.hasErrors())
     assert(combined.hasErrors())
-    assert(combined.warnings() == Vector(warning))
-    assert(combined.allErrors() == Vector(source, internal))
+    assert(combined.warnings().toVector == Vector(warning))
+    assert(combined.allErrors().toVector == Vector(source, internal))
     assert(new DiagnosticException(combined).getMessage == "Compilation produced 2 diagnostic error(s)")
 
   test("collector snapshots stay immutable and exceptions expose the same ordered problems"):
@@ -23,11 +25,11 @@ class DiagnosticBagSpec extends AnyFunSuite:
     val errors = new ErrorCollector()
     errors.add(first)
     val snapshot = errors.result()
-    errors.addAll(Iterator(second))
-    assert(snapshot == Vector(first))
+    errors.addAll(List(second))
+    assert(snapshot.toVector == Vector(first))
     val failure = new CompilationException(errors.result())
     assert(failure.size == 2)
-    assert(failure.toList == List(first, second))
+    assert(failure.problems().toList == List(first, second))
     assert(failure.getMessage == "Compilation failed with 2 error(s)")
     assert(new CompilationException(Seq.empty).getMessage == "Compilation failed")
     val script = new ScriptException(failure)

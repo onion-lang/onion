@@ -91,7 +91,7 @@ private[compiler] object MethodResolution {
         val views = table.appliedViewsOf(ct, () => AppliedTypeViews.collectAppliedViewsFrom(ct))
         findMethodsWithViews(ct, name, params, views, table, visible)
       case ct: ClassType =>
-        findMethodsWithViews(ct, name, params, scala.collection.immutable.Map.empty, table, visible)
+        findMethodsWithViews(ct, name, params, java.util.Collections.emptyMap(), table, visible)
       case _ =>
         target.findMethod(name, params)
 
@@ -111,7 +111,7 @@ private[compiler] object MethodResolution {
     target: ObjectType,
     name: String,
     params: Array[Term],
-    views: scala.collection.immutable.Map[ClassType, AppliedClassType],
+    views: java.util.Map[ClassType, AppliedClassType],
     table: ClassTable,
     visible: Method => Boolean = null
   ): Array[Method] =

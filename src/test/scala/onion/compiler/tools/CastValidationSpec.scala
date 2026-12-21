@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{CompilationOutcome, CompilerConfig, OnionCompiler, StreamInputSource}
 import onion.tools.Shell
 
@@ -464,7 +466,7 @@ class CastValidationSpec extends AbstractShellSpec {
           |""".stripMargin
       val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
       val msgs = new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "NullableListHint.on"))) match {
-        case CompilationOutcome.Failure(errors) => errors.map(_.message).mkString("\n")
+        case CompileFailed(errors) => errors.map(_.message).mkString("\n")
         case _ => ""
       }
       // Code spans are the same in both bundles, so this holds in en and ja.
@@ -477,7 +479,7 @@ class CastValidationSpec extends AbstractShellSpec {
     def castMessages(src: String): String = {
       val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
       new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "CastHint.on"))) match {
-        case CompilationOutcome.Failure(errors) => errors.map(_.message).mkString("\n")
+        case CompileFailed(errors) => errors.map(_.message).mkString("\n")
         case _ => ""
       }
     }

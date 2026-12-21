@@ -1,10 +1,10 @@
 module onion.tools.migrate
 
 import {
+  java.util.List
   java.io.PrintStream
   java.nio.file.Path
   java.util.ArrayList
-  scala.jdk.javaapi.CollectionConverters
   onion.compiler.CompileError
   onion.compiler.CompilerConfig
   onion.compiler.InputSource
@@ -49,17 +49,17 @@ public:
       for var i: Int = 0; i < names.size(); i++ { inputs.add(new StringInputSource(texts[i], names[i])) }
       val result = new OnionCompiler(config).compileSources(inputs)
       val problems = new ArrayList[CompileProblem]()
-      foreach e in CollectionConverters::asJava(result.allErrors()) {
+      foreach e in result.allErrors() {
         val error = e as CompileError
         val location: Location? = error.location()
         val line = if location != null { location!!.line() } else { 0 }
         val column = if location != null { location!!.column() } else { 0 }
-        val code = error.errorCode()
-        val codeText: String? = if code.isDefined() { code.get() as String } else { null }
+        val code = error.errorCodeOrNull()
+        val codeText: String? = code
         problems.add(new CompileProblem(error.sourceFile(), line, column, error.message(), codeText))
       }
       var typed = false
-      foreach t in CollectionConverters::asJava(result.timings()) {
+      foreach t in result.timings() {
         if (t as PhaseTiming).name() == TYPING_PHASE { typed = true }
       }
       return new CompileOutcome(problems, typed)

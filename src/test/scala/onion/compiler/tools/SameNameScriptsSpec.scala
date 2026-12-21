@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{OnionCompiler, CompilerConfig, StreamInputSource, CompilationOutcome}
 import java.io.StringReader
 import org.scalatest.funspec.AnyFunSpec
@@ -14,7 +16,7 @@ class SameNameScriptsSpec extends AnyFunSpec {
     val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
     val inputs = files.map { case (name, src) => new StreamInputSource(() => new StringReader(src), name) }
     new OnionCompiler(config).compile(inputs) match {
-      case CompilationOutcome.Failure(errs) => errs.flatMap(_.code)
+      case CompileFailed(errs) => errs.flatMap(_.code)
       case _ => Seq.empty
     }
   }

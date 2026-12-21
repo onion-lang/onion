@@ -2,7 +2,6 @@ module onion.compiler.diagnostics
 
 import {
   onion.compiler.Location
-  scala.Option as ScalaOption
 }
 
 /** Compile errors and warnings share source coordinates and an optional code. */
@@ -10,5 +9,5 @@ interface Diagnostic {
   def sourceFile(): String?
   def location(): Location?
   def message(): String
-  def code(): ScalaOption[String]
+  def codeOrNull(): String?
 }

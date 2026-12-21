@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import java.io.StringReader
 import onion.compiler.{CompilationOutcome, CompilerConfig, OnionCompiler, StreamInputSource}
 import org.scalatest.funspec.AnyFunSpec
@@ -10,8 +12,8 @@ class DuplicateInstanceSamePackageSpec extends AnyFunSpec {
     val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10)
     val inputs = sources.map { case (name, src) => new StreamInputSource(() => new StringReader(src), name) }
     new OnionCompiler(config).compile(inputs) match {
-      case CompilationOutcome.Success(_)      => ""
-      case CompilationOutcome.Failure(errs)   => errs.map(_.toString).mkString("\n")
+      case CompileSucceeded(_)      => ""
+      case CompileFailed(errs)   => errs.map(_.toString).mkString("\n")
     }
   }
 

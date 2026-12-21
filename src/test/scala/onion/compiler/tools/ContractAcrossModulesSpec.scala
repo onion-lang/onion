@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import java.io.{ByteArrayOutputStream, PrintStream, StringReader}
 import java.nio.file.{Files, Path}
 import onion.compiler.{CompilationOutcome, CompilerConfig, ContractMode, OnionCompiler, StreamInputSource, WarningLevel}
@@ -16,7 +18,7 @@ class ContractAcrossModulesSpec extends AnyFunSpec {
     val dir = Files.createTempDirectory("onion-module-a")
     val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10).withContracts(ContractMode.Check)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "A.on"))) match {
-      case CompilationOutcome.Success(classes) =>
+      case CompileSucceeded(classes) =>
         classes.foreach { c =>
           val f = dir.resolve(c.className.replace('.', '/') + ".class")
           Files.createDirectories(f.getParent)

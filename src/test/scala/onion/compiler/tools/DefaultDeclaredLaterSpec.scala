@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.tools.Shell
 
 /**
@@ -32,8 +34,8 @@ class DefaultDeclaredLaterSpec extends AbstractShellSpec {
       new StreamInputSource(() => new java.io.StringReader(src.stripMargin), name)
     }
     new OnionCompiler(config).compile(sources) match {
-      case CompilationOutcome.Success(_) => true
-      case CompilationOutcome.Failure(errors) => fail(errors.map(_.message).mkString("\n"))
+      case CompileSucceeded(_) => true
+      case CompileFailed(errors) => fail(errors.map(_.message).mkString("\n"))
     }
   }
 
@@ -407,8 +409,8 @@ class DefaultDeclaredLaterSpec extends AbstractShellSpec {
       val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
       val source = new StreamInputSource(() => new java.io.StringReader(src.stripMargin), "Held.on")
       new OnionCompiler(config).compile(Seq(source)) match {
-        case CompilationOutcome.Success(_) => fail("expected a compile error")
-        case CompilationOutcome.Failure(errors) => errors.map(e => s"${e.errorCode.getOrElse("")} ${e.message}").mkString("\n")
+        case CompileSucceeded(_) => fail("expected a compile error")
+        case CompileFailed(errors) => errors.map(e => s"${e.errorCode.getOrElse("")} ${e.message}").mkString("\n")
       }
     }
 
@@ -581,8 +583,8 @@ class DefaultDeclaredLaterSpec extends AbstractShellSpec {
           |""".stripMargin
       val source = new StreamInputSource(() => new java.io.StringReader(src), "P.on")
       new OnionCompiler(config).compile(Seq(source)) match {
-        case CompilationOutcome.Success(_) => fail("expected E0002")
-        case CompilationOutcome.Failure(errors) =>
+        case CompileSucceeded(_) => fail("expected E0002")
+        case CompileFailed(errors) =>
           val text = errors.map(_.message).mkString("\n")
           assert(text.contains("`val v`"), text)
       }

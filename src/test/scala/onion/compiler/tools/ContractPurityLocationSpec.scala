@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import java.io.StringReader
 import onion.compiler.{CompilationOutcome, CompileError, CompilerConfig, ContractMode, OnionCompiler, StreamInputSource}
 import org.scalatest.funspec.AnyFunSpec
@@ -16,7 +18,7 @@ class ContractPurityLocationSpec extends AnyFunSpec {
       .withRunContracts(false)
       .withContracts(ContractMode.Check)
     val errs = new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(source), "C.on"))) match {
-      case CompilationOutcome.Failure(es) => es
+      case CompileFailed(es) => es
       case _                              => Nil
     }
     errs.filter(_.errorCode.contains("E0106")).map(e => (e.location.line, e.location.column))

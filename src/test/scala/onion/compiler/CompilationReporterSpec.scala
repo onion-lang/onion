@@ -1,5 +1,7 @@
 package onion.compiler
 
+import onion.compiler.CompilerTestApi.*
+
 import org.scalatest.diagrams.Diagrams
 import org.scalatest.funspec.AnyFunSpec
 
@@ -11,7 +13,7 @@ class CompilationReporterSpec extends AnyFunSpec with Diagrams {
     val stream = new PrintStream(buffer)
     try {
       CompilationReporter.printErrors(
-        Seq(CompileError("", null, "Internal compiler error", Some("I0000"))),
+        Seq(CompileError("", null, "Internal compiler error", "I0000")),
         stream
       )
       stream.flush()

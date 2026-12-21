@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{OnionCompiler, CompilerConfig, StreamInputSource, CompilationOutcome}
 import java.io.StringReader
 
@@ -12,7 +14,7 @@ class OverrideTargetNotFoundSpec extends AbstractShellSpec {
   private def errors(src: String): Seq[(Option[String], String)] = {
     val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-      case CompilationOutcome.Failure(errs) => errs.map(e => (e.errorCode, e.message))
+      case CompileFailed(errs) => errs.map(e => (e.errorCode, e.message))
       case _ => Seq.empty
     }
   }
@@ -823,7 +825,7 @@ class OverrideTargetNotFoundSpec extends AbstractShellSpec {
     it("maps `--Wno W0029` to W0030") {
       val config = onion.compiler.CompilerConfig(Seq("."), null, "UTF-8", "", 10)
         .withWarningLevel(onion.compiler.WarningLevel.On)
-        .withSuppressedWarnings(onion.compiler.WarningCategory.fromString("W0029").toSet)
+        .withSuppressedWarnings(Option(onion.compiler.WarningCategory.fromStringOrNull("W0029")).toSet)
       val ws = new OnionCompiler(config).compileDetailed(Seq(new StreamInputSource(() => new StringReader(
         """
           |class Base { public: def this {} def f(k: Int): String = "Base" }

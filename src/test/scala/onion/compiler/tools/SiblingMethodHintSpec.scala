@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{OnionCompiler, CompilerConfig, StreamInputSource, CompilationOutcome}
 import java.io.StringReader
 
@@ -13,7 +15,7 @@ class SiblingMethodHintSpec extends AbstractShellSpec {
   private def messagesOf(src: String): String = {
     val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-      case CompilationOutcome.Failure(errs) => errs.map(e => e.code.getOrElse("") + " " + e.message).mkString("\n")
+      case CompileFailed(errs) => errs.map(e => e.code.getOrElse("") + " " + e.message).mkString("\n")
       case _ => ""
     }
   }

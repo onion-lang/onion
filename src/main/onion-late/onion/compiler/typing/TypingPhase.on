@@ -1,6 +1,7 @@
 module onion.compiler.typing
 
 import {
+  java.util.List
   java.util.ArrayList
   onion.compiler.AST
   onion.compiler.CompileWarning
@@ -11,12 +12,10 @@ import {
   onion.compiler.exceptions.CompilationException
   onion.compiler.pipeline.CompilerPhase
   onion.compiler.pipeline.PhaseContext
-  scala.collection.immutable.Seq as SSeq
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /** What typing gives the later phases: the classes, the warnings, and node-to-typed-node bindings. */
-record TypingPhaseResult(classes: SSeq[TypedAST.ClassDefinition], warnings: SSeq[CompileWarning],
+record TypingPhaseResult(classes: List[TypedAST.ClassDefinition], warnings: List[CompileWarning],
                          typedBindings: java.util.Map[AST.Node, TypedAST.Node])
 
 /**
@@ -24,7 +23,7 @@ record TypingPhaseResult(classes: SSeq[TypedAST.ClassDefinition], warnings: SSeq
  * A failed run drops its warnings except a library effect-table warning (W0017/W0018), which is
  * often why the run failed: the E0077 `unknown` a tool gets when the library's table was ignored.
  */
-final class TypingPhase conforms CompilerPhase[SSeq[AST.CompilationUnit], TypingPhaseResult] {
+final class TypingPhase conforms CompilerPhase[List[AST.CompilationUnit], TypingPhaseResult] {
   val config: CompilerConfig
 
   static def keptOnFailure(warning: CompileWarning): Boolean {
@@ -39,17 +38,17 @@ public:
 
   def name(): String = "Typing"
 
-  def run(input: SSeq[AST.CompilationUnit], ctx: PhaseContext): TypingPhaseResult {
+  def run(input: List[AST.CompilationUnit], ctx: PhaseContext): TypingPhaseResult {
     val typing = new Typing(config)
     try {
       val classes = new TypingRun(typing).process(input)
       return new TypingPhaseResult(classes, typing.warnings(), typing.typedBindings())
     } catch e: CompilationException {
       val kept = new ArrayList[CompileWarning]()
-      foreach w: CompileWarning in CollectionConverters::asJava(typing.warnings()) {
+      foreach w: CompileWarning in typing.warnings() {
         if keptOnFailure(w) { kept.add(w) }
       }
-      ctx.addWarnings(CollectionConverters::asScala(kept).toList())
+      ctx.addWarnings(kept)
       throw e
     }
   }

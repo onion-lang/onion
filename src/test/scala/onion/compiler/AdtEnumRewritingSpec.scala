@@ -1,5 +1,7 @@
 package onion.compiler
 
+import onion.compiler.CompilerTestApi.*
+
 import scala.jdk.CollectionConverters.*
 
 import onion.compiler.AST.*
@@ -120,7 +122,7 @@ class AdtEnumRewritingSpec extends AnyFunSuite {
     val input = unit(List(choice(params = List(field))))
     val expected = CompileError("choices.on", loc,
       Message("error.semantic.adtEnumMixesSharedParams", Array[Any]("Choice")),
-      Some(SemanticError.ADT_ENUM_MIXES_SHARED_PARAMS.errorCode))
+      SemanticError.ADT_ENUM_MIXES_SHARED_PARAMS.errorCode)
     val processed = intercept[CompilationException](TestSupport.rewrite(input))
     assert(processed.problems.toList == List(expected))
   }

@@ -1,5 +1,7 @@
 package onion.compiler
 
+import onion.compiler.CompilerTestApi.*
+
 import org.scalatest.diagrams.Diagrams
 import org.scalatest.funspec.AnyFunSpec
 
@@ -11,7 +13,7 @@ class GenericCallNullableTargetMismatchSpec extends AnyFunSpec with Diagrams {
     val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
     val src = s"def ident[T](x: T): T = x\n$body\n"
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-      case CompilationOutcome.Failure(errors) => errors.toSeq
+      case CompileFailed(errors) => errors.toSeq
       case _ => Seq.empty
     }
   }

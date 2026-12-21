@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{OnionCompiler, CompilerConfig, StreamInputSource, CompilationOutcome}
 import java.io.StringReader
 
@@ -9,7 +11,7 @@ class DoBindErrorTypeSpec extends AbstractShellSpec {
   private def errors(src: String): Seq[onion.compiler.CompileError] = {
     val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-      case CompilationOutcome.Failure(es) => es
+      case CompileFailed(es) => es
       case _ => Seq.empty
     }
   }

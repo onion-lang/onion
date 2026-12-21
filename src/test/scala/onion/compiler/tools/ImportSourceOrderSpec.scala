@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import java.io.{File, StringReader}
 import java.nio.file.Files
 import onion.compiler.{CompilationOutcome, CompilerConfig, OnionCompiler, StreamInputSource}
@@ -29,8 +31,8 @@ class ImportSourceOrderSpec extends AnyFunSpec {
     val config = new CompilerConfig(classPath, null, "UTF-8", "", 10)
     val inputs = sources.map { case (name, src) => new StreamInputSource(() => new StringReader(src), name) }
     new OnionCompiler(config).compile(inputs) match {
-      case CompilationOutcome.Success(_)      => Right(())
-      case CompilationOutcome.Failure(errors) => Left(errors.map(_.toString))
+      case CompileSucceeded(_)      => Right(())
+      case CompileFailed(errors) => Left(errors.map(_.toString))
     }
   }
 
@@ -74,13 +76,13 @@ class ImportSourceOrderSpec extends AnyFunSpec {
     val config = new CompilerConfig(Seq("."), null, "UTF-8", dir.getAbsolutePath, 10)
     val inputs = sources.map { case (name, src) => new StreamInputSource(() => new StringReader(src), name) }
     new OnionCompiler(config).compile(inputs) match {
-      case CompilationOutcome.Success(classes) =>
+      case CompileSucceeded(classes) =>
         for (c <- classes) {
           val file = new File(dir, c.className.replace('.', '/') + ".class")
           file.getParentFile.mkdirs()
           Files.write(file.toPath, c.content)
         }
-      case CompilationOutcome.Failure(errors) => fail("library failed: " + errors.mkString("; "))
+      case CompileFailed(errors) => fail("library failed: " + errors.mkString("; "))
     }
     dir.getAbsolutePath
   }

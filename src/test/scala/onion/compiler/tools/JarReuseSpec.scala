@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import java.io.{FileOutputStream, StringReader}
 import java.nio.file.Files
 import java.util.jar.{JarEntry, JarOutputStream}

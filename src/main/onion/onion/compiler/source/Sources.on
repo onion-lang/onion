@@ -9,7 +9,6 @@ import {
   java.util.function.Supplier
   onion.compiler.InputSource
   onion.compiler.toolbox.Inputs
-  scala.collection.immutable.Seq as ScalaSeq
 }
 
 /** A compiler input that can be read again on every compilation. */
@@ -63,9 +62,11 @@ final class InputSourceAdapter {
     def openReader(): Reader = source.openReader()
   }
 public:
-  // Immutable Scala sequences are covariant. Keep the original sequence and order.
-  static def fromInputSources(inputs: ScalaSeq[InputSource]): ScalaSeq[SourceHandle] =
-    inputs as ScalaSeq[SourceHandle]
+  static def fromInputSources(inputs: java.util.List[InputSource]): java.util.List[SourceHandle] {
+    val handles = new java.util.ArrayList[SourceHandle](inputs.size())
+    foreach source in inputs { handles.add(source) }
+    return java.util.List::copyOf(handles)
+  }
 
   static def toInputSource(source: SourceHandle): InputSource {
     if source is InputSource { return source as InputSource }

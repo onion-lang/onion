@@ -1,5 +1,7 @@
 package onion.tools.readiness.benchmark
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{CompilerConfig, WarningLevel}
 import org.scalatest.funspec.AnyFunSpec
 import org.scalatest.matchers.should.Matchers

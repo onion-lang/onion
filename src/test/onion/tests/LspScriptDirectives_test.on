@@ -1,0 +1,163 @@
+import {
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.concurrent.CompletableFuture
+  java.util.concurrent.LinkedBlockingQueue
+  java.util.concurrent.TimeUnit
+  onion.tools.ScriptDirectives
+  onion.tools.lsp.OnionTextDocumentService
+  org.eclipse.lsp4j.*
+  org.eclipse.lsp4j.services.LanguageClient
+  regression.ScriptRepositorySuite
+}
+
+class RecordingClient conforms LanguageClient {
+public:
+  val published: LinkedBlockingQueue[PublishDiagnosticsParams] = new LinkedBlockingQueue[PublishDiagnosticsParams]()
+
+  def this {}
+  def telemetryEvent(event: Object): void {}
+  def publishDiagnostics(params: PublishDiagnosticsParams): void { published.add(params) }
+  def showMessage(message: MessageParams): void {}
+  def logMessage(message: MessageParams): void {}
+  def showMessageRequest(request: ShowMessageRequestParams): CompletableFuture[MessageActionItem] =
+    CompletableFuture::completedFuture(null)
+
+  def next(seconds: Long = 120L): List[Diagnostic] {
+    val params = published.poll(seconds, TimeUnit::SECONDS)
+    if params == null { throw new AssertionError("No diagnostics within " + seconds + " seconds") }
+    return params.getDiagnostics()
+  }
+}
+
+record Opened(client: RecordingClient, service: OnionTextDocumentService, uri: String)
+
+class LspScriptDirectivesSpec extends ScriptRepositorySuite {
+  val usage: String = "import { com.example.oniontest.Greeter }\nIO::println(Greeter::greet())\n"
+
+  def header(): String = """//> using repository "#{publish().toUri()}"
+//> using dep "#{greeter.render()}"
+"""
+
+  def open(content: String, dir: Path): Opened {
+    val uri = write(dir, "script.on", content).toUri().toString()
+    val client = new RecordingClient()
+    val service = new OnionTextDocumentService(null)
+    service.connect(client)
+    service.didOpen(new DidOpenTextDocumentParams(new TextDocumentItem(uri, "onion", 1, content)))
+    return new Opened(client, service, uri)
+  }
+
+  def open(content: String): Opened = open(content, scratch())
+
+  def atSeverity(items: List[Diagnostic], level: DiagnosticSeverity): List[Diagnostic] {
+    val result = new ArrayList[Diagnostic]()
+    foreach d in items {
+      if d.getSeverity() == level { result.add(d) }
+    }
+    return result
+  }
+
+  def missing(items: List[Diagnostic]): Boolean {
+    foreach d in items {
+      if d.getCode() != null && d.getCode().getLeft() == "E0003" { return true }
+    }
+    return false
+  }
+
+public:
+  def this {
+    test("a script missing the directive reports E0003") {
+      assert(missing(open(usage).client().next()))
+    }
+
+    test("a cold resolution publishes an information note and then clears it without E0003") {
+      val client = open(header() + usage).client()
+      val held = client.next()
+      assertEquals(held.size(), 1)
+      assertEquals(held.get(0).getSeverity(), DiagnosticSeverity::Information)
+      assertEquals(held.get(0).getRange().getStart().getLine(), 0)
+      assertEquals(held.get(0).getRange().getEnd().getLine(), 1)
+      val resolved = client.next()
+      assert(!missing(resolved))
+      assert(atSeverity(resolved, DiagnosticSeverity::Error).isEmpty(), resolved.toString())
+      assert(atSeverity(resolved, DiagnosticSeverity::Information).isEmpty())
+    }
+
+    test("an edit reuses the resolved set immediately and reports a type error") {
+      val code = header() + usage
+      val opened = open(code)
+      opened.client().next()
+      opened.client().next()
+      val change = new TextDocumentContentChangeEvent(code + "val n: Int = \"not an int\"\n")
+      opened.service().didChange(new DidChangeTextDocumentParams(
+        new VersionedTextDocumentIdentifier(opened.uri(), 2), [change]))
+      val items = opened.client().next(5L)
+      assert(atSeverity(items, DiagnosticSeverity::Information).isEmpty())
+      assert(!missing(items))
+      assert(!atSeverity(items, DiagnosticSeverity::Error).isEmpty(), items.toString())
+    }
+
+    test("a malformed directive has the CLI message and position") {
+      val code = "//> using dep \"a:b\"\nIO::println(\"hi\")\n"
+      val expected = ScriptDirectives::parse(code).getError()
+      val errors = atSeverity(open(code).client().next(), DiagnosticSeverity::Error)
+      var found = false
+      foreach d in errors {
+        if d.getMessage() == expected.message() {
+          found = true
+          assertEquals(d.getRange().getStart().getLine(), expected.line() - 1)
+          assertEquals(d.getRange().getStart().getCharacter(), expected.column() - 1)
+        }
+      }
+      assert(found, errors.toString())
+    }
+
+    test("a directive after code has the same line as in the CLI") {
+      val client = open("IO::println(\"hi\")\n//> using dep \"a:b:1\"\n").client()
+      val errors = atSeverity(client.next(), DiagnosticSeverity::Error)
+      var found = false
+      foreach d in errors {
+        if d.getMessage().contains("must come before any code") {
+          found = true
+          assertEquals(d.getRange().getStart().getLine(), 1)
+        }
+      }
+      assert(found, errors.toString())
+    }
+
+    test("resolution failure publishes an error on the directives") {
+      val client = open("""//> using repository "#{publish().toUri()}"
+//> using dep "com.example.oniontest:no-such-artifact:9.9.9"
+IO::println("hi")
+""").client()
+      client.next()
+      val errors = atSeverity(client.next(), DiagnosticSeverity::Error)
+      var count = 0
+      foreach d in errors {
+        if d.getRange().getStart().getLine() == 0 {
+          count += 1
+          assert(d.getMessage().contains("no-such-artifact"))
+        }
+      }
+      assertEquals(count, 1)
+    }
+
+    test("project files warn about directives and skip script resolution") {
+      val client = open(header() + usage, createProject().root().resolve("src")).client()
+      val items = client.next(30L)
+      assert(atSeverity(items, DiagnosticSeverity::Information).isEmpty())
+      var count = 0
+      foreach d in atSeverity(items, DiagnosticSeverity::Warning) {
+        if d.getMessage().contains("onion.toml") {
+          count += 1
+          assertEquals(d.getRange().getStart().getLine(), 0)
+        }
+      }
+      assertEquals(count, 1)
+      assert(client.published.poll(2L, TimeUnit::SECONDS) == null)
+    }
+  }
+}
+
+new LspScriptDirectivesSpec().run()

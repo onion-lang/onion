@@ -1,0 +1,143 @@
+import {
+  java.io.DataInputStream
+  java.io.DataOutputStream
+  java.net.StandardProtocolFamily
+  java.net.UnixDomainSocketAddress
+  java.nio.channels.Channels
+  java.nio.channels.ServerSocketChannel
+  java.nio.channels.SocketChannel
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.concurrent.CountDownLatch
+  java.util.concurrent.TimeUnit
+  onion.tools.daemon.*
+  regression.ScriptRepositorySuite
+}
+
+class DaemonSpec extends ScriptRepositorySuite {
+  def supportsSockets(): Boolean {
+    try {
+      ServerSocketChannel::open(StandardProtocolFamily::UNIX).close()
+      return true
+    } catch unsupported: UnsupportedOperationException {
+      return false
+    }
+  }
+
+  def withDaemon(body: (Path) -> void): void {
+    val socket = scratch().resolve("d.sock")
+    val ready = new CountDownLatch(1)
+    val server = new Thread(() -> {
+      OnionDaemon::serve(socket, 60000L, new CompilerWork(), () -> ready.countDown())
+    }, "daemon-under-test")
+    server.setDaemon(true)
+    server.start()
+    try {
+      assert(ready.await(30L, TimeUnit::SECONDS), "daemon did not start")
+      body(socket)
+    } finally {
+      try {
+        DaemonClient::request(socket, new DaemonRequest("stop", "", new String[0]))
+      } finally {
+        server.join(10000L)
+      }
+    }
+    assert(!server.isAlive(), "daemon did not stop")
+  }
+
+  def runner(source: Path, arguments: List[String]): String[] {
+    val args = new ArrayList[String]()
+    foreach arg in DaemonClient::absolutizeRunnerOptions(new String[0], scratch()) { args.add(arg) }
+    args.add(source.toString())
+    args.addAll(arguments)
+    return args.toArray(new String[0])
+  }
+
+  def absolute(cwd: Path, args: List[String]): List[String] {
+    val result = new ArrayList[String]()
+    foreach arg in DaemonClient::absolutize(args.toArray(new String[0]), cwd) { result.add(arg) }
+    return result
+  }
+
+public:
+  def this {
+    if supportsSockets() {
+      test("ping, compile a file, relay diagnostics and stop") {
+        withDaemon((socket: Path) -> {
+          val pong = DaemonClient::request(socket, new DaemonRequest("ping", "", new String[0]))
+          assertEquals(pong.exitCode(), 0)
+          assertEquals(pong.out().trim(), "pong")
+          val work = scratch()
+          val source = write(work, "Hello.on", "IO::println(\"hello from the daemon\")\n")
+          val args = DaemonClient::absolutize(["Hello.on", "-d", "out"].toArray(new String[0]), work)
+          val request = new DaemonRequest("compile", work.toString(), args)
+          val ok = DaemonClient::request(socket, request)
+          assert(ok.exitCode() == 0, ok.err())
+          assert(Files::exists(work.resolve("out/HelloMain.class")))
+          Files::writeString(source, "val x: Int = \"not an int\"\n")
+          val bad = DaemonClient::request(socket, request)
+          assert(bad.exitCode() != 0)
+          assert(bad.err().contains("E0"))
+        })
+      }
+
+      test("return the compiled script and classpath over the daemon protocol") {
+        withDaemon((socket: Path) -> {
+          val source = write(scratch(), "Greet.on", "def main(name: String): Int {\n  IO::println(\"hi \" + name)\n  return 3\n}\n")
+          try (val channel = SocketChannel::open(UnixDomainSocketAddress::of(socket))) {
+            val output = new DataOutputStream(Channels::newOutputStream(channel))
+            val input = new DataInputStream(Channels::newInputStream(channel))
+            DaemonProtocol::writeRequest(output, new DaemonRequest("compile-script", scratch().toString(), runner(source, ["world"])))
+            val response = DaemonProtocol::readResponse(input)
+            assert(response.exitCode() == 0, response.err())
+            val bundle = DaemonProtocol::readBundle(input)
+            assertEquals(bundle.scriptName(), "Greet.on")
+            assertEquals(bundle.classPath().length, 1)
+            assertEquals(bundle.classPath()[0], scratch().toString())
+            var found = false
+            foreach entry in bundle.classes() {
+              if entry.className() == "GreetMain" { found = true }
+              assert(entry.content().length > 0)
+            }
+            assert(found)
+          }
+        })
+      }
+    }
+
+    test("return direct and transitive jars when compiling a script with directives") {
+      val source = write(scratch(), "Deps.on", """//> using repository "#{publish().toUri()}"
+//> using dep "#{greeter.render()}"
+import { com.example.oniontest.Greeter }
+IO::println(Greeter::greet())
+""")
+      val result = OnionDaemon::compileScript(new CompilerWork(), runner(source, []))
+      assert(result.response().exitCode() == 0, result.response().err())
+      val entries = result.bundle()!!.classPath()
+      assertEquals(entries[0], scratch().toString())
+      var direct = false
+      var transitive = false
+      foreach entry in entries {
+        if entry.endsWith("greeter-1.0.0.jar") { direct = true }
+        if entry.endsWith("core-1.0.0.jar") { transitive = true }
+      }
+      assert(direct && transitive)
+    }
+
+    test("make source, -d and -classpath paths absolute and supply defaults") {
+      val windows = java.io.File::separator == "\\"
+      val cwd = Path::of(if windows { "C:\\work\\dir" } else { "/work/dir" })
+      val defaults = absolute(cwd, ["--warn", "off", "a.on", "sub/b.on"])
+      assertEquals(defaults, ["--warn", "off", cwd.resolve("a.on").toString(), cwd.resolve("sub/b.on").toString(),
+        "-d", cwd.toString(), "-classpath", cwd.toString()])
+      val cp = if windows { "lib/a.jar;D:\\abs\\b.jar;\\rooted\\c.jar" } else { "lib/a.jar:/abs/b.jar" }
+      val expected = if windows { "C:\\work\\dir\\lib\\a.jar;D:\\abs\\b.jar;C:\\rooted\\c.jar" }
+        else { "/work/dir/lib/a.jar:/abs/b.jar" }
+      assertEquals(absolute(cwd, ["-d", "out", "-classpath", cp, "x.on"]),
+        ["-d", cwd.resolve("out").toString(), "-classpath", expected, cwd.resolve("x.on").toString()])
+    }
+  }
+}
+
+new DaemonSpec().run()

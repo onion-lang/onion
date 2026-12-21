@@ -1,0 +1,90 @@
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.concurrent.CountDownLatch
+  java.util.concurrent.TimeUnit
+  java.util.concurrent.atomic.AtomicReference
+  onion.tools.lsp.*
+  regression.RepositorySuite
+}
+
+class LspProjectClasspathSpec extends RepositorySuite {
+  def document(): Path = write(createProject().root(), "src/main.on", "IO::println(\"hi\")\n")
+
+  def withJars(): Path = fixture(publish(), greeter, "IO::println(\"hi\")\n").root().resolve("src/main.on")
+
+  def classes(file: Path): String = file.getParent().getParent().resolve("target/classes").toString()
+
+  def checkEntries(file: Path, entries: List[String]): void {
+    assertEquals(entries.size(), 3)
+    assertEquals(entries.get(0), classes(file))
+    assert(entries.get(1).endsWith(".jar"))
+    assert(entries.get(2).endsWith(".jar"))
+  }
+
+public:
+  override def beforeEach(): void {
+    super.beforeEach()
+    LspProjectClasspath::invalidate()
+  }
+
+  def this {
+    test("a standalone file keeps the current directory classpath") {
+      val file = write(scratch(), "scratch.on", "IO::println(\"hi\")\n")
+      assertEquals(LspProjectClasspath::forDocument(file), ["."])
+    }
+
+    test("a URI without a file has no project") {
+      assertEquals(LspProjectClasspath::forDocument(null), ["."])
+    }
+
+    test("the editor sees project build output") {
+      val file = document()
+      assertEquals(LspProjectClasspath::forDocument(file), [classes(file)])
+    }
+
+    test("the editor also sees direct and transitive dependencies") {
+      val file = withJars()
+      checkEntries(file, LspProjectClasspath::forDocument(file))
+    }
+
+    test("an incomplete manifest keeps project classes available") {
+      val file = document()
+      write(file.getParent().getParent(), "onion.toml", "[package]\nname = \n")
+      assertEquals(LspProjectClasspath::forDocument(file), [classes(file)])
+    }
+
+    test("a manifest edit invalidates the cached classpath") {
+      val file = document()
+      assertEquals(LspProjectClasspath::forDocument(file).size(), 1)
+      val path = file.getParent().getParent().resolve("onion.toml")
+      Files::writeString(path, Files::readString(path) + "\n" + stanzas(publish(), greeter))
+      checkEntries(file, LspProjectClasspath::forDocument(file))
+    }
+
+    test("cold resolution returns pending and calls back before the next cache hit") {
+      val file = withJars()
+      val settled = new CountDownLatch(1)
+      val root = new AtomicReference[Path]()
+      val first = LspProjectClasspath::lookup(file, (path: Path) -> {
+        root.set(path)
+        settled.countDown()
+      })
+      assert(first is ClasspathPending)
+      assert(settled.await(60L, TimeUnit::SECONDS))
+      assertEquals(root.get(), file.getParent().getParent())
+      val cached = LspProjectClasspath::lookup(file, (path: Path) -> {})
+      assert(cached is ClasspathReady)
+      checkEntries(file, (cached as ClasspathReady).entries())
+    }
+
+    test("a project without dependencies is ready immediately") {
+      val file = document()
+      val result = LspProjectClasspath::lookup(file, (path: Path) -> {})
+      assert(result is ClasspathReady)
+      assertEquals((result as ClasspathReady).entries(), [classes(file)])
+    }
+  }
+}
+
+new LspProjectClasspathSpec().run()

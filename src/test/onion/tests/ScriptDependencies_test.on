@@ -1,0 +1,237 @@
+import {
+  java.io.PrintStream
+  java.nio.file.Files
+  java.nio.file.Path
+  onion.tools.*
+  onion.tools.project.Dependency
+  regression.Invocation
+  regression.ScriptRepositorySuite
+}
+
+class ScriptDependenciesSpec extends ScriptRepositorySuite {
+  def script(code: String): String = write(scratch(), "deps.on", code).toString()
+
+  def header(): String = """//> using repository "#{publish().toUri()}"
+//> using dep "#{greeter.render()}"
+"""
+
+  def execute(args: List[String], compiler: Boolean = false): Invocation =
+    capture((out: PrintStream, err: PrintStream) -> {
+      val stdout = System::out
+      val stderr = System::err
+      try {
+        System::setOut(out)
+        System::setErr(err)
+        val argv = args.toArray(new String[0])
+        if compiler { return new CompilerFrontend().run(argv) }
+        return ScriptRunner::runMain(argv)
+      } finally {
+        System::setOut(stdout)
+        System::setErr(stderr)
+      }
+    })
+
+  def onionc(args: List[String]): Invocation = execute(args, true)
+
+  def success(result: Invocation): void { assert(result.exitCode() == 0, result.stderr()) }
+
+  def checkJars(entries: List[String]): void {
+    var core = false
+    var direct = false
+    foreach entry in entries {
+      if entry.endsWith("core-1.0.0.jar") { core = true }
+      if entry.endsWith("greeter-1.0.0.jar") { direct = true }
+    }
+    assert(core && direct)
+  }
+
+  def key(deps: List[Dependency], repos: List[String]): String =
+    ScriptDependencies::cacheKey(new ScriptDirectives.Directives(deps, repos))
+
+public:
+  def this {
+    test("a script compiles and runs with a transitive dependency") {
+      val path = script(header() + "import { com.example.oniontest.Greeter }\nIO::println(Greeter::greet())\n")
+      val result = execute([path])
+      success(result)
+      assert(result.stdout().contains(greeting))
+    }
+
+    test("a tool with a directive can plan and then perform a write") {
+      val path = script(header() + """import { com.example.oniontest.Greeter }
+tool save(dst: String): Int requires { write(dst), unknown } {
+  Files::writeText(dst, Greeter::greet())
+  return 0
+}
+""")
+      val target = scratch().resolve("out.txt")
+      val plan = execute([path, target.toString(), "--plan"])
+      success(plan)
+      assert(plan.stdout().contains("plan: `save` would"))
+      assert(plan.stdout().contains("derived from dst = " + target))
+      assert(!Files::exists(target))
+      success(execute([path, target.toString()]))
+      assertEquals(Files::readString(target), greeting)
+    }
+
+    test("the dependency's effect table classifies calls for --plan and --effects") {
+      val path = script("""//> using repository "#{weather().toUri()}"
+//> using dep "#{group}:weather:1.0.0"
+import { com.example.oniontest.Weather }
+tool weather(city: String): Int requires { net, env, console } {
+  IO::println(Weather::forecast(city))
+  return 0
+}
+""")
+      val plan = execute([path, "Osaka", "--plan"])
+      success(plan)
+      val lines = new java.util.ArrayList[String]()
+      foreach line in plan.stdout().split("\n") { lines.add(line.trim()) }
+      assert(lines.contains("net     api.weather.example"))
+      assert(lines.contains("env     WEATHER_KEY"))
+      val effects = execute(["--effects", path, "Osaka", "--plan"])
+      success(effects)
+      assert(effects.stderr().contains("weather(java.lang.String): console,env,net"))
+    }
+
+    test("--effects works with directives") {
+      val path = script(header() + """import { com.example.oniontest.Greeter }
+def greeting(): String = Greeter::greet()
+IO::println(greeting())
+""")
+      val result = execute(["--effects", path])
+      success(result)
+      assert(result.stderr().contains("greeting"))
+      assert(result.stderr().contains("unknown"))
+    }
+
+    test("a late directive stops execution and identifies the line") {
+      val result = execute([script("IO::println(\"never\")\n//> using dep \"a:b:1\"\n")])
+      assert(result.exitCode() != 0)
+      assert(!result.stdout().contains("never"))
+      assert(result.stderr().contains("deps.on:2:1: error:"))
+      assert(result.stderr().contains("must come before any code"))
+    }
+
+    test("an unresolvable dependency fails the run with the resolver's message") {
+      val result = execute([script("""//> using repository "#{publish().toUri()}"
+//> using dep "com.example.oniontest:no-such-artifact:9.9.9"
+IO::println("never")
+""")])
+      assert(result.exitCode() != 0)
+      assert(!result.stdout().contains("never"))
+      assert(result.stderr().contains("Could not resolve dependencies"))
+    }
+
+    test("reuse the cached classpath while its jars exist and refresh after deletion") {
+      val cache = scratch()
+      val directives = new ScriptDirectives.Directives([greeter], [publish().toUri().toString()])
+      val first = ScriptDependencies::resolve(directives, cache, null).get()
+      checkJars(first)
+      val file = cache.resolve("script-deps").resolve(ScriptDependencies::cacheKey(directives) + ".classpath")
+      assert(Files::isRegularFile(file))
+      val jar = Files::createTempFile(cache, "stand-in", ".jar")
+      Files::writeString(file, "onion-script-classpath-v1\n" + jar + "\n")
+      assertEquals(ScriptDependencies::resolve(directives, cache, null).get(), [jar.toString()])
+      Files::delete(jar)
+      assertEquals(ScriptDependencies::resolve(directives, cache, null).get(), first)
+      val lines = Files::readAllLines(file)
+      assertEquals(lines.subList(1, lines.size()), first)
+    }
+
+    test("cache keys ignore dependency order and preserve repository order and versions") {
+      val a = new Dependency("a", "a", "1")
+      val b = new Dependency("b", "b", "1")
+      val xy = ["https://x", "https://y"]
+      assertEquals(key([a, b], xy), key([b, a], xy))
+      assertNotEquals(key([a, b], xy), key([a, b], ["https://y", "https://x"]))
+      assertNotEquals(key([a], []), key([new Dependency("a", "a", "2")], []))
+    }
+
+    test("onionc compiles a file against its directive") {
+      val path = script(header() + """import { com.example.oniontest.Greeter }
+class UsesGreeter {
+public:
+  static def hello(): String { return Greeter::greet() }
+}
+""")
+      val out = scratch().resolve("out")
+      success(onionc(["-d", out.toString(), path]))
+      assert(Files::isRegularFile(out.resolve("UsesGreeter.class")))
+    }
+
+    test("onionc shares the union of directives across files") {
+      val a = write(scratch(), "a.on", header() + "class A {}\n")
+      val b = write(scratch(), "b.on", """import { com.example.oniontest.Greeter }
+class B {
+public:
+  static def hello(): String { return Greeter::greet() }
+}
+""")
+      val out = scratch().resolve("out")
+      success(onionc(["-d", out.toString(), a.toString(), b.toString()]))
+      assert(Files::isRegularFile(out.resolve("B.class")))
+    }
+
+    test("onionc rejects conflicting versions before compiling") {
+      val a = write(scratch(), "a.on", "//> using dep \"com.example:lib:1.0.0\"\nclass A {}\n")
+      val b = write(scratch(), "b.on", "//> using dep \"com.example:lib:2.0.0\"\nclass B {}\n")
+      val out = scratch().resolve("out")
+      val result = onionc(["-d", out.toString(), a.toString(), b.toString()])
+      assert(result.exitCode() != 0)
+      assert(result.stderr().contains("b.on:1:15: error:"))
+      assert(result.stderr().contains("com.example:lib is declared at 1.0.0 in " + a + " and at 2.0.0 here"))
+      assert(!Files::exists(out.resolve("A.class")))
+    }
+
+    test("onionc identifies the file and line of a late directive") {
+      val path = script("class A {}\n//> using dep \"a:b:1\"\n")
+      val result = onionc(["-d", scratch().resolve("out").toString(), path])
+      assert(result.exitCode() != 0)
+      assert(result.stderr().contains("deps.on:2:1: error:"))
+      assert(result.stderr().contains("must come before any code"))
+    }
+
+    test("--print-classpath orders output, explicit classpath and jars without compiling") {
+      val path = script(header() + "class UsesGreeter {}\n")
+      val out = scratch().resolve("out")
+      val lib = scratch().resolve("lib.jar").toString()
+      val result = onionc(["--print-classpath", "-d", out.toString(), "-classpath", lib, path])
+      success(result)
+      val entries = result.stdout().trim().split(java.io.File::pathSeparator, -1)
+      assertEquals(entries.length, 4)
+      assertEquals(entries[0], out.toString())
+      assertEquals(entries[1], lib)
+      checkJars([entries[2], entries[3]])
+      assertEquals(result.stdout().lines().count(), 1L)
+      assert(!Files::exists(out))
+    }
+
+    test("--print-classpath defaults to the current directory") {
+      val result = onionc(["--print-classpath", script("class Plain {}\n")])
+      success(result)
+      assertEquals(result.stdout().trim(), ".")
+      assert(!Files::exists(Path::of("Plain.class")))
+    }
+
+    test("--print-classpath prints no classpath on a directive error") {
+      val result = onionc(["--print-classpath", script("class A {}\n//> using dep \"a:b:1\"\n")])
+      assert(result.exitCode() != 0)
+      assert(result.stdout().trim().isEmpty())
+      assert(result.stderr().contains("deps.on:2:1: error:"))
+    }
+
+    test("--print-classpath reports a missing file") {
+      val result = onionc(["--print-classpath", scratch().resolve("missing.on").toString()])
+      assert(result.exitCode() != 0)
+      assert(result.stdout().trim().isEmpty())
+      assert(result.stderr().contains("missing.on"))
+    }
+
+    test("the runner uses the configured cache directory") {
+      assertEquals(ScriptDependencies::cacheDirectory(), scratch())
+    }
+  }
+}
+
+new ScriptDependenciesSpec().run()

@@ -19,7 +19,15 @@ class RepositorySuite extends ProjectSuite {
     val writer = new ClassWriter(ClassWriter::COMPUTE_MAXS)
     writer.visit(Opcodes::V17, Opcodes::ACC_PUBLIC + Opcodes::ACC_FINAL + Opcodes::ACC_SUPER,
       name, null, "java/lang/Object", null)
-    val signature = "()Ljava/lang/String;"
+    if method == "forecast" {
+      val local = writer.visitMethod(Opcodes::ACC_PUBLIC + Opcodes::ACC_STATIC, "local", "()Ljava/lang/String;", null, null)
+      local.visitCode()
+      local.visitLdcInsn(result)
+      local.visitInsn(Opcodes::ARETURN)
+      local.visitMaxs(0, 0)
+      local.visitEnd()
+    }
+    val signature = if method == "forecast" { "(Ljava/lang/String;)Ljava/lang/String;" } else { "()Ljava/lang/String;" }
     val code = writer.visitMethod(Opcodes::ACC_PUBLIC + Opcodes::ACC_STATIC, method, signature, null, null)
     code.visitCode()
     if method == "greet" {
@@ -49,6 +57,12 @@ class RepositorySuite extends ProjectSuite {
       jar.putNextEntry(new JarEntry(internalName + ".class"))
       jar.write(bytecode(internalName, method, result))
       jar.closeEntry()
+      if method == "forecast" {
+        jar.putNextEntry(new JarEntry("META-INF/onion/effect-table.txt"))
+        val table = group + ".Weather#forecast=net:api.weather.example,env:WEATHER_KEY\n" + group + ".Weather#local=pure\n"
+        jar.write(table.getBytes("UTF-8"))
+        jar.closeEntry()
+      }
     }
     Files::writeString(dir.resolve(base + ".pom"), """<?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0">
@@ -74,15 +88,29 @@ public:
 
   def this {}
 
+  // On Windows, URL class loaders can keep jars open until the test JVM exits.
+  // The build owns this optional parent and cleans it after the JVM has stopped.
+  def repositoryRoot(): Path {
+    val parent: String? = System::getProperty("onion.test.repositories")
+    if parent != null { return Path::of(parent!!) }
+    return scratch()
+  }
+
   def publish(): Path {
-    val repo = Files::createTempDirectory(scratch(), "repo-")
+    val repo = Files::createTempDirectory(repositoryRoot(), "repo-")
     artifact(repo, new Dependency(group, "core", "1.0.0"), "Core", "message", greeting, "")
     artifact(repo, greeter, "Greeter", "greet", "", "<dependencies>" + dependency("core", "1.0.0") + "</dependencies>")
     return repo
   }
 
+  def weather(): Path {
+    val repo = Files::createTempDirectory(repositoryRoot(), "weather-")
+    artifact(repo, new Dependency(group, "weather", "1.0.0"), "Weather", "forecast", "sunny", "")
+    return repo
+  }
+
   def managed(): Path {
-    val repo = Files::createTempDirectory(scratch(), "managed-")
+    val repo = Files::createTempDirectory(repositoryRoot(), "managed-")
     foreach d in [lib, newer] { artifact(repo, d, "Lib", "version", d.version(), "") }
     artifact(repo, mid, "Mid", "name", "mid", "<dependencies>" + dependency("lib", newer.version()) + "</dependencies>")
     artifact(repo, app, "App", "name", "app",

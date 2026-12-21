@@ -17,9 +17,8 @@ import {
  * The text of a semantic error, written in Onion: the message for an error code and the
  * items its report site passes, with the suggestion lines that follow it.
  *
- * It answers as `SemanticErrorReporter.standInMessage` does, the Scala code that stays as
- * the stand-in for a compiler built without this class (docs/design/self-hosting-bootstrap.md,
- * "late sources"). An error it returns null for is still written by the stand-in.
+ * It is the only version: the Scala stand-in is deleted (docs/design/self-hosting-bootstrap.md,
+ * "late sources"). It never returns null; an unknown error reads "Unknown error: NAME".
  */
 final class OnionSemanticMessages conforms SemanticMessages {
   // ---- Reading items ----

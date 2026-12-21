@@ -1,0 +1,65 @@
+/* ************************************************************** *
+ *                                                                *
+ * Copyright (c) 2016-, Kota Mizushima, All rights reserved.  *
+ *                                                                *
+ *                                                                *
+ * This software is distributed under the modified BSD License.   *
+ * ************************************************************** */
+module onion.compiler
+
+import { scala.Option as ScalaOption }
+
+enum WarningLevel { Off, On, Error }
+
+/** Stable diagnostic codes, descriptions and command-line names for --Wno. */
+enum WarningCategory(code: String, description: String, alias: String) {
+  UnusedVariable("W0001", "Unused variable", "unused-variable"),
+  UnusedImport("W0002", "Unused import", "unused-import"),
+  UnreachableCode("W0003", "Unreachable code", "unreachable-code"),
+  DeprecatedFeature("W0004", "Deprecated feature", "deprecated-feature"),
+  ShadowedVariable("W0005", "Shadowed variable", "shadowed-variable"),
+  UnusedParameter("W0006", "Unused parameter", "unused-parameter"),
+  EmptyBlock("W0007", "Empty block", "empty-block"),
+  RedundantCast("W0008", "Redundant cast", "redundant-cast"),
+  PossibleNullDeref("W0009", "Possible null dereference", "null-deref"),
+  UnnecessaryConversion("W0010", "Unnecessary type conversion", "unnecessary-conversion"),
+  UncheckedCast("W0011", "Unchecked cast", "unchecked-cast"),
+  NullToNonNullable("W0012", "Null assigned to non-nullable type", "null-to-non-nullable"),
+  SuspiciousInterpolation("W0013", "Suspicious string interpolation syntax", "suspicious-interpolation"),
+  DiscardedTopLevelStmts("W0014", "Top-level statements ignored because a main is defined", "discarded-toplevel"),
+  PlatformUnboxing("W0015", "Boxed platform value implicitly unboxed to a non-null primitive", "platform-unboxing"),
+  IneffectiveTailRecursive("W0016", "@TailRecursive annotation present but its mutual-recursion group could not be optimized", "ineffective-tail-recursive"),
+  LibraryEffectTableMalformed("W0017", "A library jar's effect table is malformed and was ignored", "malformed-effect-table"),
+  LibraryEffectTableForeignClass("W0018", "A library jar's effect table names classes outside the jar; those entries were ignored", "foreign-effect-entry"),
+  DiscardedBuilderResult("W0019", "The result of an immutable builder method is discarded, so the call has no effect", "discarded-builder-result"),
+  ExtensionMethodShadowed("W0020", "An extension method's name and arity exactly match an existing member, so the extension is never called", "extension-method-shadowed"),
+  HistoryNotProved("W0021", "A method can break a history; the solver found a counterexample", "history-not-proved"),
+  PredicateNotRun("W0023", "The build did not run a contract predicate: it reaches the outside world, or it did not finish in time", "predicate-not-run"),
+  ShapeNotSampled("W0022", "The contract of a Shape was not checked: its value type cannot be sampled", "shape-not-sampled"),
+  ContractNotEnforced("W0026", "A contract clause is not enforced at run time by --contracts runtime", "contract-not-enforced"),
+  ContractTrusted("W0027", "A contract is relied on without being verified (@Trusted)", "contract-trusted"),
+  HistoryNotChecked("W0024", "A method writes a field that a history names, and no check settled whether the history still holds", "history-not-checked"),
+  EnsuresNotProved("W0028", "A method can break its ensures; the solver found a counterexample", "ensures-not-proved"),
+  OverrideBreaksContract("W0025", "An override can break the contract it inherits; the solver found a counterexample", "override-breaks-contract"),
+  UnmarkedNullableOverload("W0030", "A method without `override` looks like an override of an inherited one that differs only by `?` or boxing, but is an overload", "unmarked-nullable-overload"),
+  UnknownImportPackage("W0031", "A wildcard import names a package that holds no class", "unknown-import-package"),
+  TopLevelValOtherEntry("W0032", "A class reads a top-level val that is set only when its own file's script runs; with several files another entry point sees the default value", "top-level-val-other-entry"),
+  FunctionTypeSpelling("W0033", "A function type is written `FunctionN[...]` instead of with an arrow", "function-type-spelling")
+public:
+  static def fromString(value: String): ScalaOption[WarningCategory] {
+    val key = value.trim().toLowerCase()
+    // W0029 was retired in #3291. Both former spellings now name W0030.
+    val name = select key {
+      case "w0029", "unmarked-nullable-override": "unmarked-nullable-overload"
+      case "deprecated": "deprecated-feature"
+      case "possible-null-deref": "null-deref"
+      else: key
+    }
+    foreach category in WarningCategory::values() {
+      if category.code().equalsIgnoreCase(name) || category.toString().toLowerCase() == name || category.alias() == name {
+        return ScalaOption::apply(category)
+      }
+    }
+    return ScalaOption::empty()
+  }
+}

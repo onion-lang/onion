@@ -1,0 +1,90 @@
+import { regression.ShellSuite }
+
+class DefaultArgumentTypeCheckSpec extends ShellSuite {
+
+  def compileErrors(source: String): String {
+    val captured = captureScript(source, "None", [])
+    assertFailure(-1, captured.result())
+    return captured.output()
+  }
+
+public:
+  def this {
+    test("is E0000 on an ordinary function, with no second error at the call") {
+      val out = compileErrors("""def f(p: Int, b: Byte = 200): String = "b=" + b + p
+IO::println(f(1))
+""")
+      assert(out.contains("E0000"), out)
+      assert(!out.contains("E0005"), out)
+    }
+
+    test("is E0000 for a fractional default of a Short") {
+      val out = compileErrors("""def f(p: Int, s: Short = 3.7): String = "s=" + s + p
+IO::println(f(1))
+""")
+      assert(out.contains("E0000"), out)
+    }
+
+    test("is E0000 for a Long default of a Short") {
+      val out = compileErrors("""def f(s: Short = 70000L): String = "s=" + s
+IO::println(f())
+""")
+      assert(out.contains("E0000"), out)
+    }
+
+    test("is E0000 on an auto-CLI main") {
+      val out = compileErrors("""def main(p: Int, b: Byte = 200, s: Short = 100000): void { IO::println("b=" + b + " s=" + s + p) }
+""")
+      assert(out.split("E0000", -1).length - 1 == 2, out)
+    }
+
+    test("is E0000 on a tool") {
+      val out = compileErrors("""tool t(b: Byte = 200) requires { console } { IO::println("b=" + b) }
+""")
+      assert(out.contains("E0000"), out)
+    }
+
+    test("is E0000 on a method and a constructor") {
+      val out = compileErrors("""class C {
+  def compileErrors(source: String): String {
+    val captured = captureScript(source, "None", [])
+    assertFailure(-1, captured.result())
+    return captured.output()
+  }
+
+public:
+  def g(b: Byte = 128): String = "" + b
+  def this(s: Short = 40000) { }
+}
+IO::println(new C().g())
+""")
+      assert(out.split("E0000", -1).length - 1 == 2, out)
+    }
+
+    test("still narrows an in-range Int literal and widens a smaller value") {
+      val captured = captureScript("""def f(b: Byte = -128, s: Short = 32767, c: Char = 'z', l: Long = 7, d: Double = 1.0f, o: Object = 3, n: String? = null): String =
+  "" + b + "," + s + "," + c + "," + l + "," + d + "," + o + "," + n
+IO::println(f())
+""", "None", [])
+      val r = captured.result()
+      val out = captured.output()
+      assert(r.succeeded(), out)
+      assert(out.contains("-128,32767,z,7,1.0,3,null"), out)
+    }
+
+    test("still works on an auto-CLI main and a tool") {
+      val captured = captureScript("def main(p: Int, b: Byte = 100, s: Short = -5): void { IO::println(\"p=\" + p + \" b=\" + b + \" s=\" + s) }", "None", ["1"])
+      val r = captured.result()
+      val out = captured.output()
+      assert(r.succeeded(), out)
+      assert(out.contains("p=1 b=100 s=-5"), out)
+      val captured2 = captureScript("tool t(b: Byte = 20, s: Short = 7) requires { console } { IO::println(\"b=\" + b + \" s=\" + s) }", "None", [])
+      val r2 = captured2.result()
+      val out2 = captured2.output()
+      assertSuccess(0, r2)
+      assert(out2.contains("b=20 s=7"), out2)
+    }
+  }
+}
+
+new DefaultArgumentTypeCheckSpec().run()

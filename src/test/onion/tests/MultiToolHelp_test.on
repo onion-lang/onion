@@ -1,0 +1,32 @@
+import { regression.ShellSuite }
+
+class MultiToolHelpSpec extends ShellSuite {
+  val script: String = """tool greet(name: String): Int requires { console } {
+  IO::println(name)
+  return 0
+}
+
+tool add(a: Int, b: Int): Int requires { console } {
+  IO::println("" + (a + b))
+  return 0
+}
+"""
+
+public:
+  def this {
+    test("separates the global flags from the last subcommand's own options") {
+      val captured = captureScript(script, "None", ["--help"])
+      val r = captured.result()
+      val out = captured.output()
+      assertSuccess(0, r)
+      val addIdx = out.indexOf("usage:", out.indexOf("usage:") + 1)
+      val requiresIdx = out.indexOf("requires: console", addIdx)
+      val planIdx = out.indexOf("--plan")
+      assert(addIdx >= 0 && requiresIdx >= 0 && planIdx > requiresIdx, out)
+      val between = out.substring(requiresIdx, planIdx)
+      assert(between.split("\n", -1).length - 1 >= 2, out)
+    }
+  }
+}
+
+new MultiToolHelpSpec().run()

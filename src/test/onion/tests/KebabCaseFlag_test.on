@@ -1,0 +1,150 @@
+import { regression.ShellSuite }
+
+class KebabCaseFlagSpec extends ShellSuite {
+  val spec: String = "src,makeSample?,outDir="
+  val script: String = """tool gen(outDir: String, makeSample: Boolean = false, maxRows: Int = 10): Int
+  requires { console }
+{
+  IO::println("outDir=" + outDir + " makeSample=" + makeSample + " maxRows=" + maxRows)
+  return 0
+}
+"""
+
+public:
+  def this {
+    test("splits camelCase words and lower-cases them") {
+      assert(onion.Cli::kebab("makeSample") == "make-sample")
+      assert(onion.Cli::kebab("outDir") == "out-dir")
+      assert(onion.Cli::kebab("maxRowsPerSheet") == "max-rows-per-sheet")
+    }
+
+    test("keeps an acronym together and splits the word after it") {
+      assert(onion.Cli::kebab("parseURL") == "parse-url")
+      assert(onion.Cli::kebab("URLPath") == "url-path")
+      assert(onion.Cli::kebab("useHTTPProxy") == "use-http-proxy")
+    }
+
+    test("splits after a digit, and leaves names without capitals alone") {
+      assert(onion.Cli::kebab("level2Name") == "level2-name")
+      assert(onion.Cli::kebab("verbose") == "verbose")
+      assert(onion.Cli::kebab("snake_case") == "snake_case")
+      assert(onion.Cli::kebab("v2") == "v2")
+    }
+
+    test("accepts the kebab-case and the camelCase spelling of a flag") {
+      assertEquals(onion.Cli::tryParse(["a", "--make-sample", "--out-dir", "o"].toArray(new String[0]), spec).get(), ["a", "true", "o"].toArray(new String[0]))
+      assertEquals(onion.Cli::tryParse(["a", "--makeSample", "--outDir=o"].toArray(new String[0]), spec).get(), ["a", "true", "o"].toArray(new String[0]))
+      assertEquals(onion.Cli::tryParse(["a", "--out-dir=o"].toArray(new String[0]), spec).get(), ["a", null, "o"].toArray(new String[0]))
+    }
+
+    test("still rejects a spelling that is neither") {
+      val parsed = onion.Cli::tryParse(["a", "--make_sample"].toArray(new String[0]), spec)
+      assert(parsed.isBad())
+      assert(parsed.defects().stream().anyMatch((d: onion.Defect) -> d.describe().contains("--make_sample")))
+    }
+
+    test("shows the kebab-case spelling in usage") {
+      val parsed = onion.Cli::tryParse(["--help"].toArray(new String[0]), spec)
+      assert(parsed.isBad())
+      val usage = String::join("\n", parsed.defects().stream().map((d: onion.Defect) -> d.describe()).toList())
+      assert(usage.contains("[--make-sample]"), usage)
+      assert(usage.contains("[--out-dir VALUE]"), usage)
+      assert(!usage.contains("--makeSample"), usage)
+    }
+
+    test("binds a kebab-case flag end to end through the synthesized main") {
+      val captured = captureScript("""def main(makeSample: Boolean = false, outDir: String = "out"): void {
+  IO::println("makeSample=" + makeSample + " outDir=" + outDir)
+}
+""", "None", ["--make-sample", "--out-dir", "build"])
+      val r = captured.result()
+      val out = captured.output()
+      assert(r.succeeded(), r.toString() + out)
+      assert(out.contains("makeSample=true outDir=build"), out)
+    }
+
+    test("auto-CLI rejects two parameters that answer to the same flag, at compile time") {
+      val captured = captureScript("""def main(parseURL: Int = 1, parseUrl: Int = 2): void {
+  IO::println(parseURL + parseUrl)
+}
+""", "None", [])
+      val r = captured.result()
+      val out = captured.output()
+      assert(!r.succeeded(), r.toString())
+      assert(out.contains("parseURL") && out.contains("parseUrl"), out)
+      assert(out.contains("--parse-url"), out)
+      assert(out.contains("E0093"), out)
+    }
+
+    test("does not report positionals, which have no flag") {
+      val captured = captureScript("""def main(parseURL: String, parseUrl: String): void {
+  IO::println(parseURL + parseUrl)
+}
+""", "None", ["a", "b"])
+      val r = captured.result()
+      val out = captured.output()
+      assert(r.succeeded(), r.toString() + out)
+      assert(out.contains("ab"), out)
+    }
+
+    test("accepts the kebab-case spelling of a flag and a switch") {
+      val captured = captureScript(script, "None", ["d", "--make-sample", "--max-rows", "3"])
+      val r = captured.result()
+      val out = captured.output()
+      assertSuccess(0, r)
+      assert(out.contains("outDir=d makeSample=true maxRows=3"), out)
+    }
+
+    test("keeps accepting the camelCase spelling") {
+      val captured = captureScript(script, "None", ["d", "--makeSample", "--maxRows=4"])
+      val r = captured.result()
+      val out = captured.output()
+      assertSuccess(0, r)
+      assert(out.contains("outDir=d makeSample=true maxRows=4"), out)
+    }
+
+    test("treats the two spellings as one option") {
+      val captured = captureScript(script, "None", ["d", "--max-rows", "1", "--maxRows", "2"])
+      val r = captured.result()
+      val out = captured.output()
+      assertSuccess(1, r)
+      assert(out.contains("more than once"), out)
+    }
+
+    test("shows the kebab-case spelling in --help and usage") {
+      val captured = captureScript(script, "None", ["--help"])
+      val r = captured.result()
+      val out = captured.output()
+      assertSuccess(0, r)
+      assert(out.contains("[--make-sample]"), out)
+      assert(out.contains("[--max-rows <Int>]"), out)
+      assert(out.contains("--max-rows <int>"), out)
+      assert(!out.contains("--maxRows"), out)
+    }
+
+    test("leaves the contract's parameter names as declared") {
+      val captured = captureScript(script, "None", ["--contract"])
+      val r = captured.result()
+      val out = captured.output()
+      assertSuccess(0, r)
+      assert(out.contains("\"name\":\"makeSample\",\"type\":\"Boolean\",\"role\":\"switch\""), out)
+    }
+
+    test("tool CLI rejects two parameters that answer to the same flag, at compile time") {
+      val captured = captureScript("""tool t(X: Int = 3, x: Int = 4): Int
+  requires { console }
+{
+  IO::println(X + x)
+  return 0
+}
+""", "None", ["--help"])
+      val r = captured.result()
+      val out = captured.output()
+      assert(!r.succeeded(), r.toString())
+      assert(out.contains("`X`") && out.contains("`x`") && out.contains("--x"), out)
+      assert(out.contains("E0093"), out)
+    }
+  }
+}
+
+new KebabCaseFlagSpec().run()

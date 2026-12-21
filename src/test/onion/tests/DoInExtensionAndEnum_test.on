@@ -1,0 +1,57 @@
+import { regression.ShellSuite }
+
+class DoInExtensionAndEnumSpec extends ShellSuite {
+  val prelude: String = """import { onion.Option }
+"""
+
+public:
+  def this {
+    test("runs as its body") {
+      val captured = captureScript(prelude + """extension String { def f(): Option[Int] = do[Option] { x <- Option::some(6); yield x } }
+IO::println("v=" + "a".f().get())
+""", "None", [])
+      val r = captured.result()
+      val out = captured.output()
+      assert(r.succeeded(), out)
+      assert(out.contains("v=6"), out)
+    }
+
+    test("runs as a default argument that the call omits") {
+      val captured = captureScript(prelude + """extension String {
+  def g(o: Option[Int] = do[Option] { x <- Option::some(7); yield x }): Int = o.get() + this.length()
+}
+IO::println("g=" + "ab".g())
+""", "None", [])
+      val r = captured.result()
+      val out = captured.output()
+      assert(r.succeeded(), out)
+      assert(out.contains("g=9"), out)
+    }
+
+    test("builds a constant whose argument is a do block") {
+      val captured = captureScript(prelude + """enum P(o: Option[Int]) { A(Option::some(5)), B(do[Option] { x <- Option::some(5); yield x + 1 }) }
+IO::println("a=" + P::A + " b=" + P::B + " bo=" + P::B.o().get())
+""", "None", [])
+      val r = captured.result()
+      val out = captured.output()
+      assert(r.succeeded(), out)
+      assert(out.contains("a=A b=B bo=6"), out)
+    }
+
+    test("desugars a do block in an enum method") {
+      val captured = captureScript(prelude + """enum Q(n: Int) {
+  X(1), Y(2)
+public:
+  def twice(): Option[Int] = do[Option] { v <- Option::some(n()); yield v * 2 }
+}
+IO::println("y=" + Q::Y.twice().get())
+""", "None", [])
+      val r = captured.result()
+      val out = captured.output()
+      assert(r.succeeded(), out)
+      assert(out.contains("y=4"), out)
+    }
+  }
+}
+
+new DoInExtensionAndEnumSpec().run()

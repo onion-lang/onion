@@ -31,7 +31,10 @@ public:
     }
   }
 
-  def captureScript(script: String, file: String, args: List[String]): CapturedScript {
+  def captureScript(script: String, file: String, args: List[String]): CapturedScript =
+    captureWith(shell, script, file, args)
+
+  def captureWith(runner: OnionShell, script: String, file: String, args: List[String]): CapturedScript {
     val bytes = new ByteArrayOutputStream()
     val stream = new PrintStream(bytes, true, "UTF-8")
     val stdout = System::out
@@ -39,7 +42,7 @@ public:
     try {
       System::setOut(stream)
       System::setErr(stream)
-      val result = runScript(script, file, args.toArray(new String[0]))
+      val result = runner.run(script, file, args.toArray(new String[0]))
       stream.flush()
       return new CapturedScript(result, bytes.toString("UTF-8"))
     } finally {

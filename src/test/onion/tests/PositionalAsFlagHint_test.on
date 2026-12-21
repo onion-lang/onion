@@ -1,0 +1,44 @@
+import { regression.ShellSuite }
+
+class PositionalAsFlagHintSpec extends ShellSuite {
+  val script: String = """tool greet(userName: String, times: Int = 1): Int
+  requires { console }
+{
+  IO::println("hi " + userName)
+  return 0
+}
+"""
+
+public:
+  def this {
+    test("says a flag named after a positional parameter is positional") {
+      val captured = captureScript(script, "None", ["--userName", "kota"])
+      val r = captured.result()
+      val out = captured.output()
+      assertSuccess(1, r)
+      assert(out.contains("`userName` is positional"), out)
+    }
+
+    test("recognizes the kebab-case spelling too") {
+      val captured = captureScript(script, "None", ["--user-name", "kota"])
+      val r = captured.result()
+      val out = captured.output()
+      assert(out.contains("`userName` is positional"), out)
+    }
+
+    test("keeps the plain message for a name that is no parameter") {
+      val captured = captureScript(script, "None", ["kota", "--nope"])
+      val r = captured.result()
+      val out = captured.output()
+      assert(out.contains("unknown option `--nope`") && !out.contains("is positional"), out)
+    }
+
+    test("auto-CLI: " + "says a flag named after a positional parameter is positional") {
+      val parsed = onion.Cli::tryParse(["--src", "a"].toArray(new String[0]), "src,verbose?")
+      assert(parsed.isBad())
+      assert(parsed.defects().stream().anyMatch((d: onion.Defect) -> d.describe().contains("`src` is positional")))
+    }
+  }
+}
+
+new PositionalAsFlagHintSpec().run()

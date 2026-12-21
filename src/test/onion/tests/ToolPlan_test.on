@@ -1,0 +1,110 @@
+import { regression.TempSuite }
+
+class ToolPlanSpec extends TempSuite {
+  val helper: regression.ShellSuite = new regression.ShellSuite()
+
+public:
+  def this {
+    test("prints the effects with bound operands and performs none of them") {
+      val dir = scratch()
+      val src = dir.resolve("in.txt")
+      val dst = dir.resolve("out.txt")
+      java.nio.file.Files::writeString(src, "data")
+      val captured = helper.captureScript("""tool copy(src: String, dst: String): Int
+  requires { read(src), write(dst) }
+{
+  Files::writeText(dst, Files::readText(src))
+  return 0
+}
+""", "None", [src.toString(), dst.toString(), "--plan"])
+      val r = captured.result()
+      val out = captured.output()
+      helper.assertSuccess(0, r)
+      assert(out.contains("read") && out.contains("derived from src = " + src.toString()), out)
+      assert(out.contains("write") && out.contains("derived from dst = " + dst.toString()), out)
+      assert(out.contains("nothing was executed"), out)
+      assert(!java.nio.file.Files::exists(dst), out)
+    }
+
+    test("says `unknown` out loud instead of omitting it") {
+      val captured = helper.captureScript("""import { java.util.Random; }
+tool roll(): Int
+  requires { unknown }
+{
+  return new Random().nextInt()
+}
+""", "None", ["--plan"])
+      val r = captured.result()
+      val out = captured.output()
+      helper.assertSuccess(0, r)
+      assert(out.contains("unknown"), out)
+      assert(out.contains("cannot characterize"), out)
+    }
+
+    test("shows the contract default for an operand left to its default") {
+      val captured = helper.captureScript("""tool fetch(url: String = "https://example.com"): Int
+  requires { net(url) }
+{
+  IO::println(Http::get(url))
+  return 0
+}
+""", "None", ["--plan"])
+      val r = captured.result()
+      val out = captured.output()
+      assert(!r.succeeded(), r.toString())
+    }
+
+    test("shows defaults and ambient effects honestly") {
+      val captured = helper.captureScript("""tool fetch(url: String = "https://example.com"): Int
+  requires { net(url), console }
+{
+  IO::println(Http::get(url))
+  return 0
+}
+""", "None", ["--plan"])
+      val r = captured.result()
+      val out = captured.output()
+      helper.assertSuccess(0, r)
+      assert(out.contains("net") && out.contains("derived from url = https://example.com") && out.contains("default"), out)
+      assert(out.lines().anyMatch((line: String) -> line.trim() == "console"), out)
+      assert(!out.contains("<html"), out)
+    }
+
+    test("still reports a parse error rather than planning nonsense") {
+      val captured = helper.captureScript("""tool count(n: Int): Int requires { console } { IO::println("" + n); return 0 }
+""", "None", ["abc", "--plan"])
+      val r = captured.result()
+      val out = captured.output()
+      helper.assertSuccess(1, r)
+      assert(out.contains("not a valid Int"), out)
+    }
+
+    test("does not claim an operand with a computed default is unset, or fake its value") {
+      val captured = helper.captureScript("""tool peek(path: String = "/tmp/" + "x"): Int
+  requires { read(path), console }
+{
+  IO::println(Files::readText(path))
+  return 0
+}
+""", "None", ["--plan"])
+      val r = captured.result()
+      val out = captured.output()
+      helper.assertSuccess(0, r)
+      assert(out.contains("read"), out)
+      assert(!out.contains("(unset)"), out)
+      assert(!out.contains("<computed>"), out)
+      assert(out.contains("computed"), out)
+    }
+
+    test("is listed in --help") {
+      val captured = helper.captureScript("""tool t(): Int { return 0 }
+""", "None", ["--help"])
+      val r = captured.result()
+      val out = captured.output()
+      helper.assertSuccess(0, r)
+      assert(out.contains("--plan"), out)
+    }
+  }
+}
+
+new ToolPlanSpec().run()

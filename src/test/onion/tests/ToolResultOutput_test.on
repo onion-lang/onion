@@ -1,0 +1,69 @@
+import { regression.ShellSuite }
+
+class ToolResultOutputSpec extends ShellSuite {
+
+public:
+  def this {
+    test("is printed when it is a String") {
+      val captured = captureScript("""tool name(): String {
+  return "Ann"
+}
+""", "None", [])
+      val r = captured.result()
+      val out = captured.output()
+      assertSuccess(0, r)
+      assert(out.trim() == "Ann", out)
+    }
+
+    test("is printed when it is a Long, Boolean or record") {
+      val captured1 = captureScript("""tool big(): Long {
+  return 5000000000L
+}
+""", "None", [])
+      val r1 = captured1.result()
+      val o1 = captured1.output()
+      assertSuccess(0, r1)
+      assert(o1.trim() == "5000000000", o1)
+      val captured2 = captureScript("""tool yes(): Boolean {
+  return true
+}
+""", "None", [])
+      val r2 = captured2.result()
+      val o2 = captured2.output()
+      assertSuccess(0, r2)
+      assert(o2.trim() == "true", o2)
+      val captured3 = captureScript("""record P(x: Int)
+tool p(): P {
+  return new P(3)
+}
+""", "None", [])
+      val r3 = captured3.result()
+      val o3 = captured3.output()
+      assertSuccess(0, r3)
+      assert(o3.trim() == "P(x=3)", o3)
+    }
+
+    test("is still the exit code, and not printed, when it is an Int") {
+      val captured = captureScript("""tool three(): Int {
+  return 3
+}
+""", "None", [])
+      val r = captured.result()
+      val out = captured.output()
+      assertSuccess(3, r)
+      assert(out.trim().isEmpty(), out)
+    }
+
+    test("prints nothing for a void tool") {
+      val captured = captureScript("""tool quiet() {
+}
+""", "None", [])
+      val r = captured.result()
+      val out = captured.output()
+      assertSuccess(0, r)
+      assert(out.trim().isEmpty(), out)
+    }
+  }
+}
+
+new ToolResultOutputSpec().run()

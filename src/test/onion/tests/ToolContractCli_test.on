@@ -1,0 +1,224 @@
+import { regression.ShellSuite }
+
+class ToolContractCliSpec extends ShellSuite {
+  val script: String = """tool greet(name: String, count: Int = 2, loud: Boolean = false): Int
+  requires { console }
+{
+  var i = 0
+  while i < count {
+    if loud { IO::println(name.toUpperCase()) } else { IO::println(name) }
+    i = i + 1
+  }
+  return 0
+}
+"""
+  val computed: String = """tool greet(name: String, times: Int = 1 + 2): Int
+  requires { console }
+{
+  IO::println(name)
+  return 0
+}
+"""
+  val multi: String = """tool add(a: Int, b: Int): Int requires { console } { IO::println("" + (a + b)); return 0 }
+tool mul(a: Int, b: Int): Int requires { console } { IO::println("" + (a * b)); return 0 }
+"""
+
+public:
+  def this {
+    test("prints the machine-readable contract: params, types, roles, defaults, capabilities") {
+      val captured = captureScript(script, "None", ["--contract"])
+      val r = captured.result()
+      val out = captured.output()
+      assertSuccess(0, r)
+      assert(out.contains("\"tool\":\"greet\""), out)
+      assert(out.contains("\"name\":\"name\",\"type\":\"String\",\"role\":\"positional\""), out)
+      assert(out.contains("\"name\":\"count\",\"type\":\"Int\",\"role\":\"flag\",\"default\":\"2\""), out)
+      assert(out.contains("\"name\":\"loud\",\"type\":\"Boolean\",\"role\":\"switch\",\"default\":\"false\""), out)
+      assert(out.contains("\"capabilities\":[\"console\"]"), out)
+      assert(out.contains("\"returns\":\"Int\""), out)
+    }
+
+    test("describes every argument with its type and default, and the capabilities") {
+      val captured = captureScript(script, "None", ["--help"])
+      val r = captured.result()
+      val out = captured.output()
+      assertSuccess(0, r)
+      assert(out.contains("<name>"), out)
+      assert(out.contains("--count <int>"), out)
+      assert(out.contains("(default: 2)"), out)
+      assert(out.contains("--loud"), out)
+      assert(out.contains("requires: console"), out)
+      assert(out.contains("--contract"), out)
+    }
+
+    test("binds positionals, flags and switches, and runs the tool") {
+      val captured = captureScript(script, "None", ["world", "--count", "1", "--loud"])
+      val r = captured.result()
+      val out = captured.output()
+      assertSuccess(0, r)
+      assert(out.contains("WORLD"), out)
+    }
+
+    test("accepts the --name=value form and evaluates absent defaults in-language") {
+      val captured = captureScript(script, "None", ["hi", "--count=3"])
+      val r = captured.result()
+      val out = captured.output()
+      assertSuccess(0, r)
+      assert(out.lines().filter((line: String) -> line == "hi").count() == 3L, out)
+    }
+
+    test("reports a missing positional by name and type, with exit code 1") {
+      val captured = captureScript(script, "None", [])
+      val r = captured.result()
+      val out = captured.output()
+      assertSuccess(1, r)
+      assert(out.contains("<name: String>"), out)
+      assert(out.contains("usage:"), out)
+    }
+
+    test("reports a bad value naming the option and the expected type") {
+      val captured = captureScript(script, "None", ["x", "--count", "many"])
+      val r = captured.result()
+      val out = captured.output()
+      assertSuccess(1, r)
+      assert(out.contains("--count"), out)
+      assert(out.contains("Int"), out)
+    }
+
+    test("rejects an unknown option") {
+      val captured = captureScript(script, "None", ["x", "--nope"])
+      val r = captured.result()
+      val out = captured.output()
+      assertSuccess(1, r)
+      assert(out.contains("--nope"), out)
+    }
+
+    test("rejects a flag given more than once instead of silently taking the last value") {
+      val captured = captureScript(script, "None", ["x", "--count", "1", "--count", "2"])
+      val r = captured.result()
+      val out = captured.output()
+      assertSuccess(1, r)
+      assert(out.contains("--count"), out)
+      assert(out.contains("more than once"), out)
+    }
+
+    test("rejects a switch given more than once") {
+      val captured = captureScript(script, "None", ["x", "--loud", "--loud"])
+      val r = captured.result()
+      val out = captured.output()
+      assertSuccess(1, r)
+      assert(out.contains("--loud"), out)
+      assert(out.contains("more than once"), out)
+    }
+
+    test("`--` ends the options, so a value may start with -- (#437)") {
+      val echo = """tool echo1(s: String): Int requires { console } { IO::println(s); return 0 }
+"""
+      val captured = captureScript(echo, "None", ["--", "--help"])
+      val r = captured.result()
+      val out = captured.output()
+      assertSuccess(0, r)
+      assert(out.lines().toList().contains("--help"), out)
+      assert(!out.contains("usage:"), out)
+    }
+
+    test("`--` also protects a value that looks like a declared flag") {
+      val t = """tool t(s: String, n: Int = 1): Int requires { console } { IO::println(s + n); return 0 }
+"""
+      val captured = captureScript(t, "None", ["--n", "5", "--", "--n"])
+      val r = captured.result()
+      val out = captured.output()
+      assertSuccess(0, r)
+      assert(out.contains("--n5"), out)
+    }
+
+    test("rejects two mode flags rather than silently picking one (#439)") {
+      val t = """tool t(n: Int = 3): Int requires { console } { IO::println("" + n); return 0 }
+"""
+      val captured = captureScript(t, "None", ["--plan", "--contract"])
+      val r = captured.result()
+      val out = captured.output()
+      assertSuccess(1, r)
+      assert(out.contains("only one of"), out)
+      assert(out.contains("--contract") && out.contains("--plan"), out)
+    }
+
+    test("still accepts each mode flag on its own") {
+      val t = """tool t(n: Int = 3): Int requires { console } { IO::println("" + n); return 0 }
+"""
+      assertSuccess(0, captureScript(t, "None", ["--contract"]).result())
+      assertSuccess(0, captureScript(t, "None", ["--help"]).result())
+      assertSuccess(0, captureScript(t, "None", ["--plan"]).result())
+    }
+
+    test("marks a non-literal default as computed instead of faking a literal value in --contract") {
+      val captured = captureScript(computed, "None", ["--contract"])
+      val r = captured.result()
+      val out = captured.output()
+      assertSuccess(0, r)
+      assert(out.contains("\"name\":\"times\",\"type\":\"Int\",\"role\":\"flag\",\"defaultComputed\":true}"), out)
+      assert(!out.contains("<computed>"), out)
+    }
+
+    test("describes a computed default honestly in --help instead of the literal placeholder") {
+      val captured = captureScript(computed, "None", ["--help"])
+      val r = captured.result()
+      val out = captured.output()
+      assertSuccess(0, r)
+      assert(out.contains("(default: computed at call time)"), out)
+      assert(!out.contains("<computed>"), out)
+    }
+
+    test("dispatches on the first argument as a subcommand") {
+      val captured1 = captureScript(multi, "None", ["add", "20", "22"])
+      val r1 = captured1.result()
+      val out1 = captured1.output()
+      assertSuccess(0, r1)
+      assert(out1.contains("42"), out1)
+      val captured2 = captureScript(multi, "None", ["mul", "6", "7"])
+      val r2 = captured2.result()
+      val out2 = captured2.output()
+      assertSuccess(0, r2)
+      assert(out2.contains("42"), out2)
+    }
+
+    test("lists the tools when the subcommand is unknown") {
+      val captured = captureScript(multi, "None", ["div", "1", "2"])
+      val r = captured.result()
+      val out = captured.output()
+      assertSuccess(1, r)
+      assert(out.contains("add") && out.contains("mul"), out)
+    }
+
+    test("emits one contract entry per tool") {
+      val captured = captureScript(multi, "None", ["--contract"])
+      val r = captured.result()
+      val out = captured.output()
+      assertSuccess(0, r)
+      assert(out.contains("\"tool\":\"add\"") && out.contains("\"tool\":\"mul\""), out)
+    }
+
+    test("does not fire when the script has its own main") {
+      val own = script + """def main(): void { IO::println("own main") }
+"""
+      val captured = captureScript(own, "None", [])
+      val r = captured.result()
+      val out = captured.output()
+      assert(r.succeeded(), r.toString())
+      assert(out.contains("own main"), out)
+    }
+
+    test("does not fire when the script has top-level statements") {
+      val stmts = script + """
+IO::println("script body")
+"""
+      val captured = captureScript(stmts, "None", [])
+      val r = captured.result()
+      val out = captured.output()
+      assert(r.succeeded(), r.toString())
+      assert(out.contains("script body"), out)
+    }
+  }
+}
+
+new ToolContractCliSpec().run()

@@ -1,0 +1,180 @@
+import {
+  java.util.HashSet
+  onion.compiler.effects.*
+  regression.EffectSuite
+}
+
+class EffectTableSpec extends EffectSuite {
+  def of(cls: String, method: String): Set[Effect] = EffectTable::effectsOrUnknown(cls, method)
+
+public:
+  def this {
+    test("classifies reads, writes and both-sided operations") {
+      assert(of("onion.Files", "readText") == new HashSet[Effect]([Effect::Read]))
+      assert(of("onion.Files", "writeText") == new HashSet[Effect]([Effect::Write]))
+      assert(of("onion.Files", "delete") == new HashSet[Effect]([Effect::Write]))
+      assert(of("onion.Files", "copy") == new HashSet[Effect]([Effect::Read, Effect::Write]))
+      assert(of("onion.Files", "move") == new HashSet[Effect]([Effect::Read, Effect::Write]))
+      assert(of("onion.FileResource", "text") == new HashSet[Effect]([Effect::Read]))
+      assert(of("onion.FileResource", "append") == new HashSet[Effect]([Effect::Write]))
+    }
+
+    test("knows the path-string helpers never touch the disk") {
+      foreach m in ["ext", "stem", "joinPath", "getFileName", "getParent", "withExtension"] { assert(of("onion.Files", m).isEmpty(), m) }
+    }
+
+    test("classifies getAbsolutePath as env (resolves against the cwd)") {
+      assert(of("onion.Files", "getAbsolutePath") == new HashSet[Effect]([Effect::Env]))
+    }
+
+    test("marks every Proc entry exec via the wildcard") {
+      foreach m in ["run", "exec", "capture", "status", "stdout"] { assert(of("onion.Proc", m) == new HashSet[Effect]([Effect::Exec]), m) }
+    }
+
+    test("splits Http between pure builders and net calls") {
+      assert(of("onion.Http", "get") == new HashSet[Effect]([Effect::Net]))
+      assert(of("onion.Http", "postJson") == new HashSet[Effect]([Effect::Net]))
+      assert(of("onion.Http", "buildUrl").isEmpty())
+      assert(of("onion.Http", "encodeUrl").isEmpty())
+      assert(of("onion.HttpResource", "read") == new HashSet[Effect]([Effect::Net]))
+      assert(of("onion.HttpResource", "url").isEmpty())
+    }
+
+    test("keeps the Http request builder pure until send") {
+      assert(of("onion.Http", "request").isEmpty())
+      foreach m in ["header", "headers", "body", "timeoutSeconds", "timeoutMillis", "method", "url"] { assert(of("onion.Http$Request", m).isEmpty(), m) }
+      assert(of("onion.Http$Request", "send") == new HashSet[Effect]([Effect::Net]))
+      assert(of("onion.Http$Request", "sendOrThrow") == new HashSet[Effect]([Effect::Net]))
+      foreach m in ["kind", "method", "url", "message", "cause", "isTimeout", "isConnect"] { assert(of("onion.Http$HttpFailure", m).isEmpty(), m) }
+      assert(of("onion.Http", "getResponse") == new HashSet[Effect]([Effect::Net]))
+      assert(of("onion.Http", "postResponse") == new HashSet[Effect]([Effect::Net]))
+    }
+
+    test("marks IO console except the pure formatter") {
+      assert(of("onion.IO", "println") == new HashSet[Effect]([Effect::Console]))
+      assert(of("onion.IO", "readLine") == new HashSet[Effect]([Effect::Console]))
+      assert(of("onion.IO", "format").isEmpty())
+    }
+
+    test("marks the exiting Cli entry points console+exec, the rest pure") {
+      assert(of("onion.Cli", "parse") == new HashSet[Effect]([Effect::Console, Effect::Exec]))
+      assert(of("onion.Cli", "requireArgs") == new HashSet[Effect]([Effect::Console, Effect::Exec]))
+      assert(of("onion.Cli", "tryParse").isEmpty())
+      assert(of("onion.Cli", "parseInt").isEmpty())
+    }
+
+    test("confines DateTime's clock to now/nowString") {
+      assert(of("onion.DateTime", "now") == new HashSet[Effect]([Effect::Clock]))
+      assert(of("onion.DateTime", "nowString") == new HashSet[Effect]([Effect::Clock]))
+      assert(of("onion.DateTime", "parse").isEmpty())
+      assert(of("onion.DateTime", "addDays").isEmpty())
+    }
+
+    test("marks Timing clock except the formatters") {
+      assert(of("onion.Timing", "nanos") == new HashSet[Effect]([Effect::Clock]))
+      assert(of("onion.Timing", "sleep") == new HashSet[Effect]([Effect::Clock]))
+      assert(of("onion.Timing", "formatMillis").isEmpty())
+    }
+
+    test("marks all of Rand, and OnionMath's random entry") {
+      assert(of("onion.Rand", "nextInt") == new HashSet[Effect]([Effect::Rand]))
+      assert(of("onion.Rand", "shuffle") == new HashSet[Effect]([Effect::Rand]))
+      assert(of("onion.OnionMath", "random") == new HashSet[Effect]([Effect::Rand]))
+      assert(of("onion.OnionMath", "sin").isEmpty())
+    }
+
+    test("classifies Config: fs load, env reads, pure accessors") {
+      assert(of("onion.Config", "loadJson") == new HashSet[Effect]([Effect::Read]))
+      assert(of("onion.Config", "getEnv") == new HashSet[Effect]([Effect::Env]))
+      assert(of("onion.Config", "getWithEnvOverride") == new HashSet[Effect]([Effect::Env]))
+      assert(of("onion.Config", "getString").isEmpty())
+    }
+
+    test("classifies the JDK effect points") {
+      assert(of("java.lang.System", "getenv") == new HashSet[Effect]([Effect::Env]))
+      assert(of("java.lang.System", "currentTimeMillis") == new HashSet[Effect]([Effect::Clock]))
+      assert(of("java.lang.System", "exit") == new HashSet[Effect]([Effect::Exec]))
+      assert(of("java.lang.Runtime", "exec") == new HashSet[Effect]([Effect::Exec]))
+      assert(of("java.lang.Thread", "sleep") == new HashSet[Effect]([Effect::Clock]))
+      assert(of("java.io.PrintStream", "println") == new HashSet[Effect]([Effect::Console]))
+    }
+
+    test("classifies JDK file I/O: the class that opens a file, java.io.File, java.nio.file") {
+      assert(of("java.io.FileOutputStream", "<init>") == new HashSet[Effect]([Effect::Write]))
+      assert(of("java.io.FileWriter", "write") == new HashSet[Effect]([Effect::Write]))
+      assert(of("java.io.FileInputStream", "<init>") == new HashSet[Effect]([Effect::Read]))
+      assert(of("java.io.RandomAccessFile", "<init>") == new HashSet[Effect]([Effect::Read, Effect::Write]))
+      assert(of("java.io.ByteArrayOutputStream", "write").isEmpty())
+      assert(of("java.io.File", "<init>").isEmpty())
+      assert(of("java.io.File", "exists") == new HashSet[Effect]([Effect::Read]))
+      assert(of("java.io.File", "mkdirs") == new HashSet[Effect]([Effect::Write]))
+      assert(of("java.io.File", "getAbsolutePath") == new HashSet[Effect]([Effect::Env]))
+      assert(of("java.nio.file.Files", "readString") == new HashSet[Effect]([Effect::Read]))
+      assert(of("java.nio.file.Files", "writeString") == new HashSet[Effect]([Effect::Write]))
+      assert(of("java.nio.file.Files", "copy") == new HashSet[Effect]([Effect::Read, Effect::Write]))
+      assert(of("java.nio.file.Paths", "get").isEmpty())
+      assert(of("java.nio.file.Path", "toAbsolutePath") == new HashSet[Effect]([Effect::Env]))
+      assert(of("java.io.BufferedReader", "readLine") == new HashSet[Effect]([Effect::Unknown]))
+    }
+
+    test("reads the clock only through java.time's now, and treats the rest as values") {
+      foreach cls in ["java.time.LocalDate", "java.time.LocalDateTime", "java.time.Instant", "java.time.ZonedDateTime"] { assert(of(cls, "now") == new HashSet[Effect]([Effect::Clock]), cls) }
+      assert(of("java.time.LocalDate", "minusDays").isEmpty())
+      assert(of("java.time.LocalDate", "parse").isEmpty())
+      assert(of("java.time.Duration", "ofSeconds").isEmpty())
+      assert(of("java.time.format.DateTimeFormatter", "ofPattern").isEmpty())
+      assert(of("java.time.ZoneId", "systemDefault") == new HashSet[Effect]([Effect::Env]))
+    }
+
+    test("covers the pure onion stdlib and shape combinators") {
+      foreach cls in ["onion.Json", "onion.Strings", "onion.Shapes", "onion.Outcome", "onion.Origin", "onion.Regex", "onion.Result", "onion.Option"] { assert(of(cls, "anything").isEmpty(), cls) }
+    }
+
+    test("covers common JDK value and collection types") {
+      assert(of("java.lang.String", "length").isEmpty())
+      assert(of("java.util.List", "get").isEmpty())
+      assert(of("java.lang.Object", "<init>").isEmpty())
+      assert(of("java.lang.StringBuilder", "append") == new HashSet[Effect]([Effect::Mutate]))
+      assert(of("java.util.LinkedHashMap", "put") == new HashSet[Effect]([Effect::Mutate]))
+      assert(of("java.lang.Integer", "parseInt").isEmpty())
+    }
+
+    test("covers what the stdlib entry points hand back (nested result and value classes)") {
+      foreach cls in ["onion.Proc$Result", "onion.Http$Response", "onion.Json$Value", "onion.Args$Parsed", "onion.Outcome$Ok", "onion.Result$Err", "onion.Option$Some"] { assert(of(cls, "anything").isEmpty(), cls) }
+    }
+
+    test("treats invoking a function value as pure (charged at creation)") {
+      assert(of("onion.Function1", "call").isEmpty())
+    }
+
+    test("reports an unlisted Java method as unknown, not pure") {
+      assert(of("javax.swing.JFrame", "setVisible") == new HashSet[Effect]([Effect::Unknown]))
+      assert(of("java.io.BufferedReader", "readLine") == new HashSet[Effect]([Effect::Unknown]))
+      assert(of("com.example.Anything", "whatever") == new HashSet[Effect]([Effect::Unknown]))
+    }
+
+    test("reports printStackTrace as console even though Throwable is otherwise pure") {
+      assert(of("java.lang.Throwable", "printStackTrace") == new HashSet[Effect]([Effect::Console]))
+      assert(of("java.lang.Throwable", "getMessage").isEmpty())
+    }
+
+    test("applies specific-beats-wildcard") {
+      val t = EffectTable::parseLines(["a.B#*=exec", "a.B#quiet=pure"])
+      assert(t.exact().get(new EffectTable.MethodKey("a.B", "quiet")).isEmpty())
+      assert(t.wildcard().get("a.B") == new HashSet[Effect]([Effect::Exec]))
+    }
+
+    test("fails loudly on a malformed line rather than dropping it") {
+      intercept(RuntimeException::class) { EffectTable::parseLines(["no-equals-here"]) }
+      intercept(RuntimeException::class) { EffectTable::parseLines(["a.B=read"]) }
+      intercept(RuntimeException::class) { EffectTable::parseLines(["a.B#m=notarealeffect"]) }
+    }
+
+    test("renders pure and sorted effect sets") {
+      assert(Effect::render(new HashSet[Effect]()) == "pure")
+      assert(Effect::render(new HashSet[Effect]([Effect::Write, Effect::Read])) == "read,write")
+    }
+  }
+}
+
+new EffectTableSpec().run()

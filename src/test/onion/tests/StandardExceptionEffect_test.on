@@ -1,0 +1,22 @@
+import {
+  java.util.HashSet
+  onion.compiler.effects.*
+  regression.EffectSuite
+}
+
+class StandardExceptionEffectSpec extends EffectSuite {
+public:
+  def this {
+    foreach name in ["IllegalArgumentException", "IllegalStateException", "UnsupportedOperationException", "ArithmeticException", "IndexOutOfBoundsException", "NullPointerException", "NumberFormatException", "ClassCastException", "Error"] {
+      test("new #{name}(..) is pure") {
+        val source = """class C {
+public:
+  static def f(): void { val e = new #{name}("x") }
+}"""
+        assert(infer(source, "Exc.on").get("C#f").isEmpty())
+      }
+    }
+  }
+}
+
+new StandardExceptionEffectSpec().run()

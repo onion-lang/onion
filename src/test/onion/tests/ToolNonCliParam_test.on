@@ -1,0 +1,29 @@
+import { regression.ShellSuite }
+
+class ToolNonCliParamSpec extends ShellSuite {
+
+public:
+  def this {
+    test("fails to compile instead of silently compiling to a no-op") {
+      val captured = captureScript("""record P(x: Int)
+tool takeRec(p: P): Int requires { console } { IO::println("" + p.x()); return 0 }
+""", "None", [])
+      val r = captured.result()
+      val out = captured.output()
+      assertFailure(-1, r)
+      assert(out.contains("takeRec"), out)
+      assert(out.contains("p"), out)
+    }
+
+    test("still derives a CLI when every tool's parameters are CLI-convertible") {
+      val captured = captureScript("""tool greet(name: String): Int requires { console } { IO::println(name); return 0 }
+""", "None", ["world"])
+      val r = captured.result()
+      val out = captured.output()
+      assertSuccess(0, r)
+      assert(out.contains("world"), out)
+    }
+  }
+}
+
+new ToolNonCliParamSpec().run()

@@ -30,8 +30,8 @@ public:
     val entries: Set[String] = new LinkedHashSet[String]()
     val classes: List[String] = [
       "onion.compiler.OnionCompiler",
-      // The compiler's Onion-written classes: beside the Scala ones in onion.jar, but in a
-      // classpath entry of their own when run from the build.
+      // In a checkout the Java runtime and the compiler can occupy different output directories.
+      "onion.Function0",
       "onion.compiler.parser.OnionScanner",
       "scala.Option",
       "scala.deriving.Mirror",

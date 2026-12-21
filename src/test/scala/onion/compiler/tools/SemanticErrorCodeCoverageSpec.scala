@@ -740,18 +740,21 @@ class SemanticErrorCodeCoverageSpec extends AbstractShellSpec {
 
   describe("drift guard: the dead-code registry") {
     it("codes listed as dead have no report site; every other code has one") {
-      // The compiler is written in Scala and, more and more, in Onion (late sources), so a
-      // report site may be in either.
-      val srcDirs = Seq("src/main/scala", "src/main/onion-late", "src/main/onion").map(java.nio.file.Path.of(_))
+      // Both Onion source trees are required. Transitional checkouts may still have Scala sites.
+      val onionRoots = Seq("src/main/onion", "src/main/onion-late").map(java.nio.file.Path.of(_))
+      val scalaRoot = java.nio.file.Path.of("src/main/scala")
+      val srcDirs = onionRoots ++ Option.when(java.nio.file.Files.isDirectory(scalaRoot))(scalaRoot)
       val sb = new StringBuilder
       srcDirs.foreach { srcDir =>
-        java.nio.file.Files.walk(srcDir).iterator().forEachRemaining { p =>
-          val name = p.toString
-          // The reporter is rendering, not reporting — it names every code by design.
-          if ((name.endsWith(".scala") || name.endsWith(".on")) && !name.endsWith("SemanticError.on")
-              && !name.endsWith("SemanticErrorReporter.scala") && !name.endsWith("OnionSemanticLog.on")
-              && !name.endsWith("OnionSemanticMessages.on"))
-            sb.append(java.nio.file.Files.readString(p)).append('\n')
+        scala.util.Using.resource(java.nio.file.Files.walk(srcDir)) { paths =>
+          paths.iterator().forEachRemaining { p =>
+            val name = p.toString
+            // The reporter names every code when rendering diagnostics.
+            if ((name.endsWith(".scala") || name.endsWith(".on")) && !name.endsWith("SemanticError.on")
+                && !name.endsWith("SemanticErrorReporter.scala") && !name.endsWith("OnionSemanticLog.on")
+                && !name.endsWith("OnionSemanticMessages.on"))
+              sb.append(java.nio.file.Files.readString(p)).append('\n')
+          }
         }
       }
       val allMain = sb.toString

@@ -37,8 +37,7 @@ class EntryPointDiscoverySpec extends AnyFunSuite with Matchers:
       Files.writeString(file, contents)
       file
     }
-    // The cast: Scala reads the element type of a class compiled by Onion by its JVM name.
-    new Parsing(parserConfig).process(files.map(file => new FileInputSource(file.toString))).asInstanceOf[Seq[AST.CompilationUnit]]
+    new Parsing(parserConfig).process(files.map(file => new FileInputSource(file.toString))).asScala.toVector
 
   test("discovers executable src/main.on by convention"):
     val root = Files.createTempDirectory("entry-point-discovery")

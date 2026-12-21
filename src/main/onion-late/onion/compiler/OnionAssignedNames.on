@@ -1,0 +1,106 @@
+module onion.compiler
+
+import {
+  java.util.IdentityHashMap
+  scala.collection.immutable.Set as Names
+}
+
+/**
+ * The local names a subtree assigns, written in Onion: the target of `x = e`, `x += e`,
+ * `x++` and `x--`. A field or an element (`o.f = e`, `xs[i] = e`) rebinds no local.
+ *
+ * Typing asks it to decide whether a parameter or a `var` behaves like a `val`, so that
+ * `if p != null` and `if p is T` may narrow it.
+ *
+ * It answers as `AssignedVariableScanner` does, the Scala object that stays as the stand-in
+ * for a compiler built without this class (docs/design/self-hosting-bootstrap.md, "late
+ * sources"). Sets are built by `AssignedNamesGlue`, so that both give the same Scala set.
+ */
+final class OnionAssignedNames conforms AssignedNames {
+  /** Whether `symbol` assigns: `=`, `+=`, ... but not a comparison that ends in `=`. */
+  static def assigns(symbol: String): Boolean {
+    if !symbol.endsWith("=") { return false }
+    select symbol {
+      case "==", "!=", "<=", ">=", "===", "!==": return false
+      else: return true
+    }
+  }
+
+  static def target(e: AST.Expression): Names[String] {
+    if e is AST.Id { return AssignedNamesGlue::single((e as AST.Id).name()) }
+    return AssignedNamesGlue::none()
+  }
+
+  /** Only what typing asks about is remembered: a body and the control flow whose branches it inspects. */
+  static def memoizable(n: AST.Node): Boolean =
+    n is AST.BlockExpression || n is AST.IfExpression || n is AST.WhileExpression ||
+      n is AST.DoWhileExpression || n is AST.ForExpression || n is AST.ForeachExpression ||
+      n is AST.SelectExpression || n is AST.TryExpression
+
+  static def visitNode(n: AST.Node, memo: IdentityHashMap[AST.Node, Names[String]]): Names[String] {
+    if n is AST.BlockExpression {
+      val parsed: Object? = (n as AST.BlockExpression).assignedNames()
+      if parsed != null { return (n as AST.BlockExpression).assignedNames() } // the parser's answer
+    }
+    val remember = memoizable(n)
+    if remember {
+      val cached: Object? = memo.get(n)
+      if cached != null { return memo.get(n) }
+    }
+    var found = AssignedNamesGlue::none()
+    if n is AST.BinaryExpression && assigns((n as AST.BinaryExpression).symbol()) {
+      found = target((n as AST.BinaryExpression).lhs())
+    } else if n is AST.UnaryExpression {
+      val symbol = (n as AST.UnaryExpression).symbol()
+      if symbol == "++" || symbol == "--" { found = target((n as AST.UnaryExpression).term()) }
+    }
+    found = visitParts(found, AssignedNamesGlue::fields(n), memo)
+    if remember { memo.put(n, found) }
+    return found
+  }
+
+  /** `start` joined, in order, with what each part assigns. */
+  static def visitParts(start: Names[String], parts: Object[], memo: IdentityHashMap[AST.Node, Names[String]]): Names[String] {
+    var found = start
+    for var i: Int = 0; i < parts.length; i++ {
+      found = AssignedNamesGlue::union(found, visitAny(parts[i], memo))
+    }
+    return found
+  }
+
+  static def visitAny(any: Object?, memo: IdentityHashMap[AST.Node, Names[String]]): Names[String] {
+    if any == null || AssignedNamesGlue::isLeaf(any) { return AssignedNamesGlue::none() }
+    if any is AST.Node { return visitNode(any as AST.Node, memo) }
+    val parts: Object? = AssignedNamesGlue::elements(any)
+    return if parts == null { AssignedNamesGlue::none() } else { visitParts(AssignedNamesGlue::none(), parts as Object[], memo) }
+  }
+
+  static def walkLambdas(any: Object?, found: Names[String]): Names[String] {
+    if any == null || AssignedNamesGlue::isLeaf(any) { return found }
+    if any is AST.ClosureExpression {
+      return AssignedNamesGlue::concat(found, visitNode((any as AST.ClosureExpression).body(), new IdentityHashMap[AST.Node, Names[String]]()))
+    }
+    if any is AST.TypeDeclaration || any is AST.FunctionDeclaration {
+      return AssignedNamesGlue::concat(found, visitNode(any as AST.Node, new IdentityHashMap[AST.Node, Names[String]]()))
+    }
+    // An Iterable or an array lists its elements; any other Product (a node, a tuple) its fields.
+    val parts: Object? = AssignedNamesGlue::elements(any)
+    var acc = found
+    if parts != null {
+      val listed = parts as Object[]
+      for var i: Int = 0; i < listed.length; i++ { acc = walkLambdas(listed[i], acc) }
+    }
+    return acc
+  }
+
+public:
+  def this { }
+
+  def scan(node: AST.Node, memo: IdentityHashMap[AST.Node, Names[String]]): Names[String] = visitNode(node, memo)
+
+  def assignedInLambdas(nodes: Object[]): Names[String] {
+    var found = AssignedNamesGlue::none()
+    for var i: Int = 0; i < nodes.length; i++ { found = walkLambdas(nodes[i], found) }
+    return found
+  }
+}

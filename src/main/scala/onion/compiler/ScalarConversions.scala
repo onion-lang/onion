@@ -19,6 +19,9 @@ package onion.compiler
  * missing abstraction (issue #349).
  *
  * One entry per type, here. The four derivations read the columns they need.
+ *
+ * Which type is which kind is answered by Onion code (`OnionComponentTags.on`, see
+ * [[ComponentTags]]); `ofAst` and `ofType` below are its stand-in.
  */
 private[compiler] final case class ScalarConversion(
   /** The name used by the derivations to refer to this kind. */
@@ -61,6 +64,11 @@ private[compiler] object ScalarConversions {
 
   /** The kind for a source-level type, or None when the type is not a supported scalar. */
   def ofAst(typeRef: AST.TypeNode): Option[ScalarConversion] = {
+    val inOnion = ComponentTags.inOnion
+    if (inOnion != null) Option(inOnion.scalarOfAst(typeRef)).flatMap(byTag) else standInOfAst(typeRef)
+  }
+
+  private def standInOfAst(typeRef: AST.TypeNode): Option[ScalarConversion] = {
     if (typeRef == null) return None
     val tag = typeRef.desc match {
       case AST.PrimitiveType(AST.KInt)     => "Int"
@@ -78,7 +86,12 @@ private[compiler] object ScalarConversions {
   }
 
   /** The same question asked of a checked type, for the typing pass. */
-  def ofType(tp: TypedAST.Type): Option[ScalarConversion] = tp match {
+  def ofType(tp: TypedAST.Type): Option[ScalarConversion] = {
+    val inOnion = ComponentTags.inOnion
+    if (inOnion != null) Option(inOnion.scalarOfType(tp)).flatMap(byTag) else standInOfType(tp)
+  }
+
+  private def standInOfType(tp: TypedAST.Type): Option[ScalarConversion] = tp match {
     case TypedAST.BasicType.INT     => byTag("Int")
     case TypedAST.BasicType.LONG    => byTag("Long")
     case TypedAST.BasicType.DOUBLE  => byTag("Double")

@@ -1,0 +1,36 @@
+module regression
+
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  onion.tools.project.ProjectFailure
+  onion.tools.project.ProjectLocator
+  onion.tools.project.ProjectManifest
+  onion.tools.project.ProjectPaths
+}
+
+class ProjectSuite extends TempSuite {
+public:
+  def this {}
+
+  def write(root: Path, relative: String, contents: String): Path {
+    val path = root.resolve(relative)
+    Files::createDirectories(path.getParent())
+    return Files::writeString(path, contents)
+  }
+
+  def write(root: Path, relative: String): Path = write(root, relative, "// fixture\n")
+
+  def manifest(root: Path): Path =
+    write(root, "onion.toml", "[package]\nname = \"example\"\nversion = \"1.0.0\"\n")
+
+  def locateProject(root: Path): ProjectPaths = ProjectLocator::locate(root)
+
+  def load(contents: String): ProjectManifest =
+    ProjectManifest::load(write(scratch(), "onion.toml", contents))
+
+  def failureMessage(operation: Runnable): String =
+    intercept(ProjectFailure::class, operation).error().message()
+
+  def error(contents: String): String = failureMessage { load(contents) }
+}

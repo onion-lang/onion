@@ -1,0 +1,99 @@
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  java.nio.file.attribute.FileTime
+  java.util.ArrayList
+  onion.tools.OnionVersion
+  onion.tools.project.OnionCompilerIdentity
+  regression.ProjectSuite
+}
+
+class CompilerIdentitySpec extends ProjectSuite {
+  val identity: OnionCompilerIdentity = new OnionCompilerIdentity()
+
+  def cacheFile(cache: Path): Path {
+    val files = new ArrayList[Path]()
+    try (val stream = Files::walk(cache)) {
+      val iter = stream.iterator()
+      while iter.hasNext() {
+        val file = iter.next()
+        if Files::isRegularFile(file) { files.add(file) }
+      }
+    }
+    assertEquals(files.size(), 1)
+    return files.get(0)
+  }
+
+  def compilerId(jar: Path, cache: Path?): String = identity.compute("0.2.0", [jar], cache)
+
+public:
+  def this {
+    test("the same jar gives the same version-prefixed identity") {
+      val jar = write(scratch(), "onion.jar", "compiler v1")
+      val cache = scratch().resolve("cache")
+      val first = compilerId(jar, cache)
+      assert(first.startsWith("0.2.0+"))
+      assertEquals(compilerId(jar, cache), first)
+      assertEquals(compilerId(jar, null), first)
+    }
+
+    test("a rebuilt jar with the same version is a different compiler") {
+      val jar = write(scratch(), "onion.jar", "compiler v1")
+      val cache = scratch().resolve("cache")
+      val before = compilerId(jar, cache)
+      Files::writeString(jar, "compiler v1, new effect table")
+      assertNotEquals(compilerId(jar, cache), before)
+    }
+
+    test("different version strings distinguish identical jars") {
+      val jar = write(scratch(), "onion.jar", "compiler")
+      assertNotEquals(compilerId(jar, null), identity.compute("0.3.0", [jar], null))
+    }
+
+    test("the cache uses the path, size and modification time") {
+      val jar = write(scratch(), "onion.jar", "compiler v1")
+      val cache = Files::createDirectory(scratch().resolve("cache"))
+      val real = identity.jarDigest(jar, cache)
+      val entry = cacheFile(cache)
+      val lines = Files::readAllLines(entry)
+      val planted = "f".repeat(64)
+      lines.set(lines.size() - 1, planted)
+      Files::write(entry, lines)
+      assertEquals(identity.jarDigest(jar, cache), planted)
+      Files::setLastModifiedTime(jar, FileTime::fromMillis(Files::getLastModifiedTime(jar).toMillis() + 60000))
+      assertEquals(identity.jarDigest(jar, cache), real)
+      val updated = Files::readAllLines(entry)
+      assertEquals(updated.get(updated.size() - 1), real)
+    }
+
+    test("a malformed cache entry triggers recomputation") {
+      val jar = write(scratch(), "onion.jar", "compiler v1")
+      val cache = Files::createDirectory(scratch().resolve("cache"))
+      val real = identity.jarDigest(jar, cache)
+      Files::writeString(cacheFile(cache), "garbage")
+      assertEquals(identity.jarDigest(jar, cache), real)
+    }
+
+    test("a class directory's identity follows its files") {
+      val table = write(scratch(), "onion/effect-table.txt", "java.io.File#delete write\n")
+      val before = compilerId(scratch(), null)
+      assertEquals(compilerId(scratch(), null), before)
+      Files::writeString(table, "java.io.File#delete write\njava.io.File#mkdir write\n")
+      assertNotEquals(compilerId(scratch(), null), before)
+    }
+
+    test("with no files the identity is the version") {
+      assertEquals(identity.compute("0.2.0", [], null), "0.2.0")
+      assertEquals(compilerId(scratch().resolve("missing.jar"), null), "0.2.0")
+    }
+
+    test("locates and identifies the running compiler") {
+      val locations = identity.locations()
+      assert(!locations.isEmpty())
+      val version = OnionVersion::value()
+      assert(identity.compute(version, locations, null).startsWith(version + "+"))
+    }
+  }
+}
+
+new CompilerIdentitySpec().run()

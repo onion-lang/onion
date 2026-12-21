@@ -1,0 +1,61 @@
+import {
+  regression.ProjectSuite
+  java.nio.file.Files
+  java.nio.file.Path
+}
+
+class ProjectLocatorSpec extends ProjectSuite {
+public:
+  def this {
+    test("finds a manifest in the starting directory and derives conventional paths") {
+      val root = Files::createDirectories(scratch().resolve("project"))
+      val manifestPath = manifest(root)
+      val paths = locateProject(root)
+      assertEquals(paths.root, root.toRealPath())
+      assertEquals(paths.manifest, manifestPath.toRealPath())
+      assertEquals(paths.target, paths.root.resolve("target"))
+      assertEquals(paths.classes, paths.target.resolve("classes"))
+      assertEquals(paths.onionState, paths.target.resolve(".onion"))
+      assertEquals(paths.buildState, paths.onionState.resolve("build-state.json"))
+    }
+
+    test("walks upward to find a manifest") {
+      val root = Files::createDirectories(scratch().resolve("project"))
+      manifest(root)
+      val nested = Files::createDirectories(root.resolve("one/two"))
+      assertEquals(locateProject(nested).root, root.toRealPath())
+    }
+
+    test("uses the nearest nested manifest") {
+      val root = Files::createDirectories(scratch().resolve("project"))
+      manifest(root)
+      val nestedProject = Files::createDirectories(root.resolve("nested"))
+      manifest(nestedProject)
+      val start = Files::createDirectories(nestedProject.resolve("child"))
+      assertEquals(locateProject(start).root, nestedProject.toRealPath())
+    }
+
+    test("accepts a relative starting path") {
+      val root = Files::createDirectories(scratch().resolve("project"))
+      manifest(root)
+      val relative = Path::of("").toAbsolutePath().normalize().relativize(root)
+      assertEquals(locateProject(relative).root, root.toRealPath())
+    }
+
+    test("canonicalizes a symbolic-link starting path") {
+      val root = Files::createDirectories(scratch().resolve("project"))
+      manifest(root)
+      val link = root.getParent.resolve(root.getFileName.toString + "-link")
+      Files::createSymbolicLink(link, root)
+      assertEquals(locateProject(link).root, root.toRealPath())
+    }
+
+    test("reports an absolute normalized starting path when no manifest exists") {
+      val start = scratch().resolve("missing/child")
+      val expected = start.toAbsolutePath.normalize
+      assert(failureMessage(() -> { locateProject(start) }).contains(expected.toString))
+    }
+  }
+}
+
+new ProjectLocatorSpec().run()

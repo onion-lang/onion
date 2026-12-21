@@ -1,0 +1,51 @@
+import {
+  onion.tools.ScriptDirectives
+  onion.tools.project.OnionProjectFiles
+  regression.ProjectSuite
+}
+
+class DependencyVersionSpec extends ProjectSuite {
+  def checkVersion(version: String, expected: Boolean): void {
+    assertEquals(new OnionProjectFiles().isExactVersion(version), expected)
+    val contents = """
+[package]
+name = "h"
+version = "1.0.0"
+[dependencies]
+"a:b" = "#{version}"
+""".substring(1)
+    if expected {
+      load(contents)
+    } else {
+      val text = error(contents)
+      assert(text.startsWith("onion.toml:5:1: dependencies.\"a:b\" must be an exact version"), text)
+      assert(text.contains(version), text)
+    }
+    val coordinate = "a:b:" + version
+    val parsed = ScriptDirectives::parse("//> using dep \"" + coordinate + "\"\n")
+    assertEquals(parsed.isOk(), expected)
+    if !expected {
+      val text = parsed.getError().message()
+      assert(text.contains("must be exact"), text)
+      assert(text.contains(coordinate), text)
+    }
+  }
+
+public:
+  def this {
+    test("the manifest and script directives reject the same ranges and aliases") {
+      foreach version in ["[1.0,2.0)", "(,1.0]", "[1.0,)", "[1.5]", "(1.0,2.0)", "]1.0,2.0[", "1.0,2.0",
+          "1.+", "1.2.+", "+", "LATEST", "latest", "RELEASE", "release", "latest.release", "latest.integration",
+          "latest.milestone", "1.0 beta", " 1.0"] {
+        checkVersion(version, false)
+      }
+    }
+    test("the manifest and script directives accept the same exact versions") {
+      foreach version in ["1.0.0", "42.7.3", "1.0.0+build.5", "2.0.0-RC1", "1.0-SNAPSHOT", "1", "5.5.1"] {
+        checkVersion(version, true)
+      }
+    }
+  }
+}
+
+new DependencyVersionSpec().run()

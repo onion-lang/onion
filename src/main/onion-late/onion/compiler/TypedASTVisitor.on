@@ -1,0 +1,191 @@
+module onion.compiler
+
+/** A typed tree visitor. Visit the frequent locals, calls and constants first. */
+abstract class TypedASTVisitor[T] {
+public:
+  def this {}
+  abstract def visitArrayLength(_: TypedAST.ArrayLength): T;
+  abstract def visitDefaultArgument(_: TypedAST.DefaultArgument): T;
+  abstract def visitRefArray(_: TypedAST.RefArray): T;
+  abstract def visitSetArray(_: TypedAST.SetArray): T;
+  abstract def visitBegin(_: TypedAST.Begin): T;
+  abstract def visitBinaryTerm(_: TypedAST.BinaryTerm): T;
+  abstract def visitBoolValue(_: TypedAST.BoolValue): T;
+  abstract def visitByteValue(_: TypedAST.ByteValue): T;
+  abstract def visitCall(_: TypedAST.Call): T;
+  abstract def visitCallStatic(_: TypedAST.CallStatic): T;
+  abstract def visitCallSuper(_: TypedAST.CallSuper): T;
+  abstract def visitSafeCall(_: TypedAST.SafeCall): T;
+  abstract def visitSafeStaticExtensionCall(_: TypedAST.SafeStaticExtensionCall): T;
+  abstract def visitSafeRefArray(_: TypedAST.SafeRefArray): T;
+  abstract def visitNonNullAssert(_: TypedAST.NonNullAssert): T;
+  abstract def visitSafeFieldAccess(_: TypedAST.SafeFieldAccess): T;
+  abstract def visitAsInstanceOf(_: TypedAST.AsInstanceOf): T;
+  abstract def visitCharacterValue(_: TypedAST.CharacterValue): T;
+  abstract def visitDoubleValue(_: TypedAST.DoubleValue): T;
+  abstract def visitFloatValue(_: TypedAST.FloatValue): T;
+  abstract def visitInstanceOf(_: TypedAST.InstanceOf): T;
+  abstract def visitIntValue(_: TypedAST.IntValue): T;
+  abstract def visitListLiteral(_: TypedAST.ListLiteral): T;
+  abstract def visitMapLiteral(_: TypedAST.MapLiteral): T;
+  abstract def visitRefLocal(_: TypedAST.RefLocal): T;
+  abstract def visitSetLocal(_: TypedAST.SetLocal): T;
+  abstract def visitNewClosure(_: TypedAST.NewClosure): T;
+  abstract def visitLongValue(_: TypedAST.LongValue): T;
+  abstract def visitRefField(_: TypedAST.RefField): T;
+  abstract def visitSetField(_: TypedAST.SetField): T;
+  abstract def visitNewObject(_: TypedAST.NewObject): T;
+  abstract def visitNewArray(_: TypedAST.NewArray): T;
+  abstract def visitNewArrayWithValues(_: TypedAST.NewArrayWithValues): T;
+  abstract def visitNullValue(_: TypedAST.NullValue): T;
+  abstract def visitClassLiteral(_: TypedAST.ClassLiteral): T;
+  abstract def visitShortValue(_: TypedAST.ShortValue): T;
+  abstract def visitRefStaticField(_: TypedAST.RefStaticField): T;
+  abstract def visitSetStaticField(_: TypedAST.SetStaticField): T;
+  abstract def visitStringValue(_: TypedAST.StringValue): T;
+  abstract def visitOuterThis(_: TypedAST.OuterThis): T;
+  abstract def visitThis(_: TypedAST.This): T;
+  abstract def visitUnaryTerm(_: TypedAST.UnaryTerm): T;
+  abstract def visitStatementTerm(_: TypedAST.StatementTerm): T;
+  abstract def visitSynchronizedTerm(_: TypedAST.SynchronizedTerm): T;
+  abstract def visitStatementBlock(_: TypedAST.StatementBlock): T;
+  abstract def visitBreak(_: TypedAST.Break): T;
+  abstract def visitContinue(_: TypedAST.Continue): T;
+  abstract def visitExpressionActionStatement(_: TypedAST.ExpressionActionStatement): T;
+  abstract def visitIfStatement(_: TypedAST.IfStatement): T;
+  abstract def visitConditionalLoop(_: TypedAST.ConditionalLoop): T;
+  abstract def visitNOP(_: TypedAST.NOP): T;
+  abstract def visitReturn(_: TypedAST.Return): T;
+  abstract def visitSynchronized(_: TypedAST.Synchronized): T;
+  abstract def visitThrow(_: TypedAST.Throw): T;
+  abstract def visitTry(_: TypedAST.Try): T;
+
+  def visitTerm(term: TypedAST.Term): T {
+    select term {
+      case n is TypedAST.RefLocal: return visitRefLocal(n)
+      case n is TypedAST.Call: return visitCall(n)
+      case n is TypedAST.CallStatic: return visitCallStatic(n)
+      case n is TypedAST.StringValue: return visitStringValue(n)
+      case n is TypedAST.IntValue: return visitIntValue(n)
+      case n is TypedAST.This: return visitThis(n)
+      case n is TypedAST.AsInstanceOf: return visitAsInstanceOf(n)
+      case n is TypedAST.RefField: return visitRefField(n)
+      case n is TypedAST.BinaryTerm: return visitBinaryTerm(n)
+      case n is TypedAST.StatementTerm: return visitStatementTerm(n)
+      case n is TypedAST.SetLocal: return visitSetLocal(n)
+      case n is TypedAST.NewObject: return visitNewObject(n)
+      case n is TypedAST.RefStaticField: return visitRefStaticField(n)
+      case n is TypedAST.UnaryTerm: return visitUnaryTerm(n)
+      case n is TypedAST.BoolValue: return visitBoolValue(n)
+      case n is TypedAST.ArrayLength: return visitArrayLength(n)
+      case n is TypedAST.DefaultArgument: return visitDefaultArgument(n)
+      case n is TypedAST.RefArray: return visitRefArray(n)
+      case n is TypedAST.SetArray: return visitSetArray(n)
+      case n is TypedAST.Begin: return visitBegin(n)
+      case n is TypedAST.ByteValue: return visitByteValue(n)
+      case n is TypedAST.CallSuper: return visitCallSuper(n)
+      case n is TypedAST.SafeCall: return visitSafeCall(n)
+      case n is TypedAST.SafeStaticExtensionCall: return visitSafeStaticExtensionCall(n)
+      case n is TypedAST.SafeRefArray: return visitSafeRefArray(n)
+      case n is TypedAST.NonNullAssert: return visitNonNullAssert(n)
+      case n is TypedAST.SafeFieldAccess: return visitSafeFieldAccess(n)
+      case n is TypedAST.CharacterValue: return visitCharacterValue(n)
+      case n is TypedAST.DoubleValue: return visitDoubleValue(n)
+      case n is TypedAST.FloatValue: return visitFloatValue(n)
+      case n is TypedAST.InstanceOf: return visitInstanceOf(n)
+      case n is TypedAST.ListLiteral: return visitListLiteral(n)
+      case n is TypedAST.MapLiteral: return visitMapLiteral(n)
+      case n is TypedAST.NewClosure: return visitNewClosure(n)
+      case n is TypedAST.LongValue: return visitLongValue(n)
+      case n is TypedAST.SetField: return visitSetField(n)
+      case n is TypedAST.NewArray: return visitNewArray(n)
+      case n is TypedAST.NewArrayWithValues: return visitNewArrayWithValues(n)
+      case n is TypedAST.NullValue: return visitNullValue(n)
+      case n is TypedAST.ClassLiteral: return visitClassLiteral(n)
+      case n is TypedAST.ShortValue: return visitShortValue(n)
+      case n is TypedAST.SetStaticField: return visitSetStaticField(n)
+      case n is TypedAST.OuterThis: return visitOuterThis(n)
+      case n is TypedAST.SynchronizedTerm: return visitSynchronizedTerm(n)
+      else: throw new scala.MatchError(term)
+    }
+  }
+
+  def visitStatement(stmt: TypedAST.ActionStatement): T {
+    select stmt {
+      case n is TypedAST.StatementBlock: return visitStatementBlock(n)
+      case n is TypedAST.Break: return visitBreak(n)
+      case n is TypedAST.Continue: return visitContinue(n)
+      case n is TypedAST.ExpressionActionStatement: return visitExpressionActionStatement(n)
+      case n is TypedAST.IfStatement: return visitIfStatement(n)
+      case n is TypedAST.ConditionalLoop: return visitConditionalLoop(n)
+      case n is TypedAST.NOP: return visitNOP(n)
+      case n is TypedAST.Return: return visitReturn(n)
+      case n is TypedAST.Synchronized: return visitSynchronized(n)
+      case n is TypedAST.Throw: return visitThrow(n)
+      case n is TypedAST.Try: return visitTry(n)
+      else: throw new scala.MatchError(stmt)
+    }
+  }
+}
+
+/** Override only the nodes of interest. */
+abstract class DefaultTypedASTVisitor[T] extends TypedASTVisitor[T] {
+public:
+  def this {}
+  abstract def defaultValue(): T;
+  override def visitArrayLength(_: TypedAST.ArrayLength): T = defaultValue()
+  override def visitDefaultArgument(_: TypedAST.DefaultArgument): T = defaultValue()
+  override def visitRefArray(_: TypedAST.RefArray): T = defaultValue()
+  override def visitSetArray(_: TypedAST.SetArray): T = defaultValue()
+  override def visitBegin(_: TypedAST.Begin): T = defaultValue()
+  override def visitBinaryTerm(_: TypedAST.BinaryTerm): T = defaultValue()
+  override def visitBoolValue(_: TypedAST.BoolValue): T = defaultValue()
+  override def visitByteValue(_: TypedAST.ByteValue): T = defaultValue()
+  override def visitCall(_: TypedAST.Call): T = defaultValue()
+  override def visitCallStatic(_: TypedAST.CallStatic): T = defaultValue()
+  override def visitCallSuper(_: TypedAST.CallSuper): T = defaultValue()
+  override def visitSafeCall(_: TypedAST.SafeCall): T = defaultValue()
+  override def visitSafeStaticExtensionCall(_: TypedAST.SafeStaticExtensionCall): T = defaultValue()
+  override def visitSafeRefArray(_: TypedAST.SafeRefArray): T = defaultValue()
+  override def visitNonNullAssert(_: TypedAST.NonNullAssert): T = defaultValue()
+  override def visitSafeFieldAccess(_: TypedAST.SafeFieldAccess): T = defaultValue()
+  override def visitAsInstanceOf(_: TypedAST.AsInstanceOf): T = defaultValue()
+  override def visitCharacterValue(_: TypedAST.CharacterValue): T = defaultValue()
+  override def visitDoubleValue(_: TypedAST.DoubleValue): T = defaultValue()
+  override def visitFloatValue(_: TypedAST.FloatValue): T = defaultValue()
+  override def visitInstanceOf(_: TypedAST.InstanceOf): T = defaultValue()
+  override def visitIntValue(_: TypedAST.IntValue): T = defaultValue()
+  override def visitListLiteral(_: TypedAST.ListLiteral): T = defaultValue()
+  override def visitMapLiteral(_: TypedAST.MapLiteral): T = defaultValue()
+  override def visitRefLocal(_: TypedAST.RefLocal): T = defaultValue()
+  override def visitSetLocal(_: TypedAST.SetLocal): T = defaultValue()
+  override def visitNewClosure(_: TypedAST.NewClosure): T = defaultValue()
+  override def visitLongValue(_: TypedAST.LongValue): T = defaultValue()
+  override def visitRefField(_: TypedAST.RefField): T = defaultValue()
+  override def visitSetField(_: TypedAST.SetField): T = defaultValue()
+  override def visitNewObject(_: TypedAST.NewObject): T = defaultValue()
+  override def visitNewArray(_: TypedAST.NewArray): T = defaultValue()
+  override def visitNewArrayWithValues(_: TypedAST.NewArrayWithValues): T = defaultValue()
+  override def visitNullValue(_: TypedAST.NullValue): T = defaultValue()
+  override def visitClassLiteral(_: TypedAST.ClassLiteral): T = defaultValue()
+  override def visitShortValue(_: TypedAST.ShortValue): T = defaultValue()
+  override def visitRefStaticField(_: TypedAST.RefStaticField): T = defaultValue()
+  override def visitSetStaticField(_: TypedAST.SetStaticField): T = defaultValue()
+  override def visitStringValue(_: TypedAST.StringValue): T = defaultValue()
+  override def visitOuterThis(_: TypedAST.OuterThis): T = defaultValue()
+  override def visitThis(_: TypedAST.This): T = defaultValue()
+  override def visitUnaryTerm(_: TypedAST.UnaryTerm): T = defaultValue()
+  override def visitStatementTerm(_: TypedAST.StatementTerm): T = defaultValue()
+  override def visitSynchronizedTerm(_: TypedAST.SynchronizedTerm): T = defaultValue()
+  override def visitStatementBlock(_: TypedAST.StatementBlock): T = defaultValue()
+  override def visitBreak(_: TypedAST.Break): T = defaultValue()
+  override def visitContinue(_: TypedAST.Continue): T = defaultValue()
+  override def visitExpressionActionStatement(_: TypedAST.ExpressionActionStatement): T = defaultValue()
+  override def visitIfStatement(_: TypedAST.IfStatement): T = defaultValue()
+  override def visitConditionalLoop(_: TypedAST.ConditionalLoop): T = defaultValue()
+  override def visitNOP(_: TypedAST.NOP): T = defaultValue()
+  override def visitReturn(_: TypedAST.Return): T = defaultValue()
+  override def visitSynchronized(_: TypedAST.Synchronized): T = defaultValue()
+  override def visitThrow(_: TypedAST.Throw): T = defaultValue()
+  override def visitTry(_: TypedAST.Try): T = defaultValue()
+}

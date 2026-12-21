@@ -938,7 +938,7 @@ public:
 
   // Named arguments.
   def candidateSet(methods: TypedAST.Method[]): java.util.TreeSet[TypedAST.Method] {
-    val candidates = new java.util.TreeSet[TypedAST.Method](new TypedAST.MethodComparator())
+    val candidates = new java.util.TreeSet[TypedAST.Method](new onion.compiler.typed.MethodComparator())
     foreach m in methods { candidates.add(m) }
     return candidates
   }

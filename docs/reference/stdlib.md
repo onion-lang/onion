@@ -1915,6 +1915,14 @@ Hash::sha512(text)         // 128-char hex
 Hash::md5(text) / Hash::sha1(text)   // checksums / interop (not collision-safe)
 ```
 
+To hash bytes as they are, such as a file's, use the `...Bytes` variants. Their digest
+matches `sha256sum`, even for a file that is not UTF-8 text:
+
+```onion
+Hash::sha256Bytes(Files::readBytes("photo.jpg"))   // 64-char hex
+Hash::md5Bytes(bytes) / Hash::sha1Bytes(bytes) / Hash::sha512Bytes(bytes)
+```
+
 Each is also a builtin extension method on `String`, so it can be written as a
 method chain instead of a static call:
 

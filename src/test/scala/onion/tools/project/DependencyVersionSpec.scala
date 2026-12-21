@@ -1,5 +1,7 @@
 package onion.tools.project
 
+import ProjectFixtures.*
+
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.Files
 
@@ -35,7 +37,7 @@ class DependencyVersionSpec extends AnyFunSuite with Matchers:
     val path = directory.resolve("onion.toml")
     Files.writeString(path,
       s"[package]\nname = \"h\"\nversion = \"1.0.0\"\n[dependencies]\n\"a:b\" = \"$version\"\n", UTF_8)
-    ProjectManifest.load(path) match
+    loadManifest(path) match
       case Right(_) => true
       case Left(error) =>
         // A rejection must be the version rule, naming the dependency, at its line.
@@ -44,17 +46,18 @@ class DependencyVersionSpec extends AnyFunSuite with Matchers:
         false
 
   private def directiveAccepts(version: String): Boolean =
-    ScriptDirectives.parse(s"//> using dep \"a:b:$version\"\n") match
-      case Right(_) => true
-      case Left(error) =>
-        error.message should include("must be exact")
-        error.message should include(s"a:b:$version")
-        false
+    val parsed = ScriptDirectives.parse(s"//> using dep \"a:b:$version\"\n")
+    if parsed.isOk then true
+    else
+      val error = parsed.getError
+      error.message should include("must be exact")
+      error.message should include(s"a:b:$version")
+      false
 
   test("the manifest and //> using dep reject the same ranges, dynamic revisions and aliases"):
     rejected.foreach { version =>
       withClue(s"[$version] ") {
-        DependencyVersion.isExact(version) shouldBe false
+        new OnionProjectFiles().isExactVersion(version) shouldBe false
         manifestAccepts(version) shouldBe false
         directiveAccepts(version) shouldBe false
       }
@@ -63,7 +66,7 @@ class DependencyVersionSpec extends AnyFunSuite with Matchers:
   test("the manifest and //> using dep accept the same exact versions"):
     accepted.foreach { version =>
       withClue(s"[$version] ") {
-        DependencyVersion.isExact(version) shouldBe true
+        new OnionProjectFiles().isExactVersion(version) shouldBe true
         manifestAccepts(version) shouldBe true
         directiveAccepts(version) shouldBe true
       }

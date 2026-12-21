@@ -18,11 +18,8 @@ import {
  *   x op= v        `x = x op v`, with the receiver and index of `a[i] op= v` run once
  *
  * A `val` target is E0049; `o?.f = v` and `o?[i] = v` get the lvalue hint.
- *
- * It answers as `AssignmentTyping` does, the Scala code that stays as the stand-in for a
- * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
  */
-final class OnionAssignments conforms Assignments {
+final class OnionAssignments {
   val host: BodyHost
 
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type

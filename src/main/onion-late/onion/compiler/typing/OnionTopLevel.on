@@ -17,9 +17,6 @@ import {
  *   def main(args: String[])    is the entry point itself: `start` is never called, the
  *                               top-level `val`/`var` initializers run first, and any other
  *                               top-level statement is dropped with W0014 (#270, #278)
- *
- * It answers as `EntryPointSupport` does, the Scala class that stays as the stand-in for a
- * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
  */
 final class OnionEntryPoints conforms EntryPoints {
   static def terms1(a: TypedAST.Term): TypedAST.Term[] {
@@ -132,8 +129,6 @@ public:
  *   static val cache = ...        runs in the static initializer
  *
  * A constructor that delegates with `: this(...)` runs none: the one it reaches does.
- *
- * It answers as `ClassInitializerSupport` does, the Scala class that stays as the stand-in.
  */
 final class OnionClassInitializers conforms ClassInitializers {
 public:
@@ -200,10 +195,8 @@ public:
  *   class C { }       typed like any other class
  *
  * The CLI arguments are the local `args`, unless the script declares its own `args` (#2039).
- *
- * It answers as `TopLevelTypingSupport` does, the Scala class that stays as the stand-in.
  */
-final class OnionTopLevelTyping conforms TopLevelTyping {
+final class OnionTopLevelTyping {
 public:
   def this { }
 
@@ -254,17 +247,17 @@ public:
         prepared.context().setMethod(prepared.startMethod())
         prepared.statements().add(host.translate(element as AST.BlockElement, prepared.context()))
       } else if element is AST.ClassDeclaration {
-        host.processClass(element as AST.ClassDeclaration, prepared.context())
+        host.processClass(element as AST.ClassDeclaration)
       } else if element is AST.InterfaceDeclaration {
-        host.processInterface(element as AST.InterfaceDeclaration, prepared.context())
+        host.processInterface(element as AST.InterfaceDeclaration)
       } else if element is AST.RecordDeclaration {
-        host.processRecord(element as AST.RecordDeclaration, prepared.context())
+        host.processRecord(element as AST.RecordDeclaration)
       } else if element is AST.EnumDeclaration {
-        host.processEnum(element as AST.EnumDeclaration, prepared.context())
+        host.processEnum(element as AST.EnumDeclaration)
       } else if element is AST.ExtensionDeclaration {
         host.processExtension(element as AST.ExtensionDeclaration)
       } else if element is AST.FunctionDeclaration {
-        host.processFunction(element as AST.FunctionDeclaration, prepared.context())
+        host.processFunction(element as AST.FunctionDeclaration)
       } else if element is AST.GlobalVariableDeclaration && klass != null {
         prepared.context().setMethod(prepared.startMethod())
         val initializer: Object = host.processGlobalVariable(element as AST.GlobalVariableDeclaration, prepared.context())

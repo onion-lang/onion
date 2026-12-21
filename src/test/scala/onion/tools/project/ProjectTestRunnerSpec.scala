@@ -1,5 +1,8 @@
 package onion.tools.project
 
+import ProjectFixtures.*
+import scala.jdk.CollectionConverters.*
+
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.PrintStream
@@ -36,12 +39,12 @@ class ProjectTestRunnerSpec extends AnyFunSuite with Matchers:
       build: ProjectBuild,
       source: ProjectSource,
       workspace: ProjectTestWorkspace
-    ): Either[ProjectTestFailure, PreparedProjectTest] =
+    ): onion.Result[PreparedProjectTest, ProjectTestFailure] =
       events += s"compile:${source.relative}"
       compileThrows.get(source.relative).foreach(throw _)
       compileFailures.get(source.relative) match
-        case Some(failure) => Left(failure)
-        case None => Right(PreparedProjectTest(source.relative + "Main", ""))
+        case Some(failure) => onion.Result.err(failure)
+        case None => onion.Result.ok(PreparedProjectTest(source.relative + "Main", ""))
 
     override def invoke(
       build: ProjectBuild,
@@ -61,21 +64,21 @@ class ProjectTestRunnerSpec extends AnyFunSuite with Matchers:
       if cleanupFailures(source.relative) then
         throw IOException("cleanup exploded")
       else
-        FileTree.delete(workspace.root, workspace.root.getParent)
+        new OnionProjectFiles().deleteTree(workspace.root, workspace.root.getParent)
 
   test("derives deterministic summary counts"):
     val result = TestRunResult(
       Vector(
-        TestCaseResult("tests/a_test.on", passed = true, "", "", None),
-        TestCaseResult("tests/b_test.on", passed = false, "", "", Some("boom")),
-        TestCaseResult("tests/c_test.on", passed = true, "", "", None)
-      )
+        TestCaseResult("tests/a_test.on", true, "", "", null, null, 0, null),
+        TestCaseResult("tests/b_test.on", false, "", "", "boom", null, 0, null),
+        TestCaseResult("tests/c_test.on", true, "", "", null, null, 0, null)
+      ).asJava
     )
 
     result.passed shouldBe 2
     result.failed shouldBe 1
     result.successful shouldBe false
-    TestRunResult(Vector.empty).successful shouldBe true
+    TestRunResult(java.util.List.of()).successful shouldBe true
 
   test("sorts tests, executes sequentially, continues after failure, and renders exact output"):
     val backend = FakeBackend(
@@ -89,7 +92,7 @@ class ProjectTestRunnerSpec extends AnyFunSuite with Matchers:
           System.err.print("beta-err")
           ProgramResult.Failure(
             "IllegalStateException: boom",
-            Some(IllegalStateException("boom"))
+            IllegalStateException("boom")
           )
         ),
         "tests/zeta_test.on" -> (() => ProgramResult.Success(null))
@@ -101,9 +104,9 @@ class ProjectTestRunnerSpec extends AnyFunSuite with Matchers:
       "tests/alpha_test.on"
     ))
 
-    val invocation = invoke(ProjectTestRunner(backend), build)
+    val invocation = invoke(backend, build)
 
-    invocation.result.cases.map(_.source) shouldBe Vector(
+    invocation.result.cases.asScala.map(_.source) shouldBe Vector(
       "tests/alpha_test.on",
       "tests/beta_test.on",
       "tests/zeta_test.on"
@@ -149,7 +152,7 @@ class ProjectTestRunnerSpec extends AnyFunSuite with Matchers:
     )
     val build = fixture(Vector("tests/z_good_test.on", "tests/a_bad_test.on"))
 
-    val invocation = invoke(ProjectTestRunner(backend), build)
+    val invocation = invoke(backend, build)
 
     invocation.result.failed shouldBe 1
     backend.events should contain("invoke:tests/z_good_test.on")
@@ -174,7 +177,7 @@ class ProjectTestRunnerSpec extends AnyFunSuite with Matchers:
     )
     val build = fixture(Vector("tests/b_good_test.on", "tests/a_broken_test.on"))
 
-    val invocation = invoke(ProjectTestRunner(backend), build)
+    val invocation = invoke(backend, build)
 
     invocation.result.failed shouldBe 1
     backend.events should contain("cleanup:tests/a_broken_test.on")
@@ -195,7 +198,7 @@ class ProjectTestRunnerSpec extends AnyFunSuite with Matchers:
     )
 
     val invocation = invoke(
-      ProjectTestRunner(backend),
+      backend,
       fixture(Vector("tests/passing_test.on")),
       verbose = true
     )
@@ -222,16 +225,16 @@ class ProjectTestRunnerSpec extends AnyFunSuite with Matchers:
     )
 
     val invocation = invoke(
-      ProjectTestRunner(backend),
+      backend,
       fixture(Vector("tests/throws_test.on"))
     )
 
     System.out should be theSameInstanceAs originalOut
     System.err should be theSameInstanceAs originalErr
     invocation.result.failed shouldBe 1
-    invocation.result.cases.head.stdout shouldBe "before-throw"
-    invocation.result.cases.head.stderr shouldBe "error-before-throw"
-    invocation.result.cases.head.failure.value shouldBe
+    invocation.result.cases.asScala.head.stdout shouldBe "before-throw"
+    invocation.result.cases.asScala.head.stderr shouldBe "error-before-throw"
+    invocation.result.cases.asScala.head.failure shouldBe
       "Could not invoke test: IllegalStateException: injected runtime throw"
 
   test("cleanup failures retain the primary test failure"):
@@ -240,7 +243,7 @@ class ProjectTestRunnerSpec extends AnyFunSuite with Matchers:
         "tests/failing_test.on" -> (() =>
           ProgramResult.Failure(
             "AssertionError: primary",
-            Some(AssertionError("primary"))
+            AssertionError("primary")
           )
         )
       ),
@@ -248,18 +251,18 @@ class ProjectTestRunnerSpec extends AnyFunSuite with Matchers:
     )
 
     val invocation = invoke(
-      ProjectTestRunner(backend),
+      backend,
       fixture(Vector("tests/failing_test.on"))
     )
 
-    invocation.result.cases.head.failure.value shouldBe
+    invocation.result.cases.asScala.head.failure shouldBe
       "AssertionError: primary; additionally, could not clean temporary test output: cleanup exploded"
     invocation.result.failed shouldBe 1
 
   test("an empty test set prints exactly the zero summary"):
-    val invocation = invoke(ProjectTestRunner(FakeBackend()), fixture(Vector.empty))
+    val invocation = invoke(FakeBackend(), fixture(Vector.empty))
 
-    invocation.result shouldBe TestRunResult(Vector.empty)
+    invocation.result shouldBe TestRunResult(java.util.List.of())
     invocation.stdout shouldBe "0 tests, 0 passed, 0 failed\n"
     invocation.stderr shouldBe empty
 
@@ -279,18 +282,18 @@ class ProjectTestRunnerSpec extends AnyFunSuite with Matchers:
       Files.writeString(path, "", UTF_8)
       ProjectSource(path, relative)
     }
-    val paths = ProjectLocator.locate(root).toOption.get
+    val paths = locateProject(root).toOption.get
     ProjectBuild(
       paths,
-      ProjectManifest("demo", "1.0.0", manifestPath, Files.readAllBytes(manifestPath)),
-      ProjectLayout(Vector.empty, testSources),
-      BuildState(BuildFingerprint.SchemaVersion, "fingerprint", Vector("mainMain"), Vector.empty),
-      cached = false,
+      ProjectManifest("demo", "1.0.0", manifestPath, Files.readAllBytes(manifestPath), java.util.List.of(), java.util.List.of()),
+      ProjectLayout(java.util.List.of(), testSources.asJava),
+      makeState(BuildState.schema(), "fingerprint", Vector("mainMain"), Vector.empty),
+      false,
       ResolvedDependencies.empty
     )
 
   private def invoke(
-    runner: ProjectTestRunner,
+    backend: ProjectTestBackend,
     build: ProjectBuild,
     verbose: Boolean = false
   ): Invocation =
@@ -299,7 +302,7 @@ class ProjectTestRunnerSpec extends AnyFunSuite with Matchers:
     val out = PrintStream(stdout, true, UTF_8)
     val err = PrintStream(stderr, true, UTF_8)
     val result =
-      try runner.run(build, out, err, verbose)
+      try new OnionProjectTests().run(backend, build, out, err, verbose)
       finally
         out.close()
         err.close()

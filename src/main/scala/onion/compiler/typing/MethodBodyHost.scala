@@ -111,8 +111,7 @@ final class MethodBodyHost(
   typedFn: (AST.Expression, LocalContext, Type) => Option[Term],
   processAssignableFn: (AST.Node, Type, Term) => Term,
   typedTermsFn: (Array[AST.Expression], LocalContext) => Array[Term],
-  resolveWithNamedArgsFn: (AST.Node, List[AST.Expression], ClassType, LocalContext, Array[Term]) =>
-    Option[(ConstructorDefinition, Array[Term], Array[AST.Node])],
+  construction: NamedConstructorResolver,
   translateFn: (AST.BlockElement, LocalContext) => ActionStatement,
   addReturnNodeFn: (ActionStatement, Type) => StatementBlock
 ) {
@@ -131,8 +130,8 @@ final class MethodBodyHost(
     context.withArgumentSlots(typedTermsFn(node.superInits.toArray, context))
   /** The constructor, its arguments and their sources, bound by name with defaults filled; null when it failed (reported). */
   def resolveWithNamedArgs(node: AST.ConstructorDeclaration, targetClass: ClassType, context: LocalContext, positional: Array[Term]): Array[AnyRef] =
-    context.withArgumentSlots(resolveWithNamedArgsFn(node, node.superInits, targetClass, context, positional))
-      .map { case (c, params, sources) => Array[AnyRef](c, params, sources) }.orNull
+    context.withArgumentSlots(construction.resolveConstructorWithNamedArgs(
+      node, node.superInits.toArray, targetClass, context, positional, null))
   def evaluateInWrittenOrder(node: AST.ConstructorDeclaration, ctor: ConstructorDefinition, params: Array[Term], context: LocalContext): Array[Term] =
     ArgumentHelpers.evaluateInWrittenOrder(node.superInits, ctor.argumentsWithDefaults.toSeq.map(_.name), params, context)
   def newSuper(targetClass: ClassType, args: Array[Type], terms: Array[Term], selfDelegation: Boolean): Super =

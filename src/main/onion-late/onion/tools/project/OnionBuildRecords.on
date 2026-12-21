@@ -32,14 +32,12 @@ import {
  * (docs/design/self-hosting-project.md):
  *
  *   - the build state, `target/.onion/build-state.json` (`BuildState`);
- *   - promoting a staged build into `target/` with a rollback (`BuildOutputTransaction`);
+ *   - promoting a staged build into `target/` with a rollback;
  *   - `onion.lock` (`DependencyLock`);
  *   - the machine-local classpath record, `target/.onion/dependency-classpath.json`
  *     (`DependencyClasspathRecord`).
- *
- * Those Scala objects stay as thin entry points for their callers.
  */
-final class OnionBuildRecords conforms BuildRecords {
+final class OnionBuildRecords {
   static val FingerprintPattern: String = "[0-9a-f]{64}"
   static val WindowsDrivePattern: String = "(?i)[a-z]:.*"
   static val LockFileName: String = "onion.lock"
@@ -56,12 +54,12 @@ public:
     val root = new LinkedHashMap[String, Object]()
     root.put("schemaVersion", state.schemaVersion() as Object)
     root.put("fingerprint", state.fingerprint())
-    val classes = new ArrayList[String](ProjectGlue::list(state.classes()))
+    val classes = new ArrayList[String](state.classes())
     Collections::sort(classes)
     val classArray = new ArrayList[Object]()
     foreach c in classes { classArray.add(c) }
     root.put("classes", classArray)
-    val entries = new ArrayList[EntryPoint](ProjectGlue::list(state.entryPoints()))
+    val entries = new ArrayList[EntryPoint](state.entryPoints())
     Collections::sort(entries, (a: EntryPoint, b: EntryPoint) -> compareEntries(a, b))
     val entryArray = new ArrayList[Object]()
     foreach entry in entries {
@@ -87,7 +85,7 @@ public:
     if root == null { throw invalidState("root must be an object") }
     exactFields(root, ["schemaVersion", "fingerprint", "classes", "entryPoints"], "root")
     val schemaVersion = integerField(root, "schemaVersion")
-    if schemaVersion != BuildFingerprint::SchemaVersion() { throw invalidState("unsupported schemaVersion: " + schemaVersion) }
+    if schemaVersion != BuildState::schema() { throw invalidState("unsupported schemaVersion: " + schemaVersion) }
     val fingerprint = stringField(root, "fingerprint")
     if !fingerprint.matches(FingerprintPattern) { throw invalidState("fingerprint must be 64 lowercase hexadecimal characters") }
     val classes = new ArrayList[String]()
@@ -108,11 +106,11 @@ public:
       entries.add(new EntryPoint(className, source, line, column))
     }
     validateEntryPoints(entries, new HashSet[String](classes))
-    return ProjectGlue::buildState(schemaVersion, fingerprint, classes, entries)
+    return new BuildState(schemaVersion, fingerprint, classes, entries)
   }
 
   def validatesOutputs(state: BuildState, classesRoot: Path): Boolean {
-    val classes = ProjectGlue::list(state.classes())
+    val classes = state.classes()
     if classesProblem(classes) != null { return false }
     val root = classesRoot.toAbsolutePath().normalize()
     if !Files::isDirectory(root, LinkOption::NOFOLLOW_LINKS) || Files::isSymbolicLink(root) { return false }
@@ -131,7 +129,7 @@ public:
     var backupRoot: Path? = null
     var primary: Throwable? = null
     try {
-      val created = ProjectInOnion::files().temporaryDirectory(validated.onionState, "backup-", validated.target,
+      val created = new OnionProjectFiles().temporaryDirectory(validated.onionState, "backup-", validated.target,
         (p: Path) -> p.toRealPath())
       backupRoot = created
       if oldStateExisted { mover.move(validated.buildState, created.resolve("build-state.json")) }
@@ -162,19 +160,18 @@ public:
 
   // ------------------------------------------------------------------ onion.lock
 
-  def readLock(file: Path): DependencyLock.Locked {
-    val none: DependencyLock.Locked? = null
-    if !Files::isRegularFile(file) { return none as DependencyLock.Locked }
+  def readLock(file: Path): DependencyLock.Locked? {
+    if !Files::isRegularFile(file) { return null }
     try {
       val toml = Toml::parse(Files::readString(file, StandardCharsets::UTF_8))
       // A lock written by a newer Onion is not read, rather than read wrongly.
       val version: JLong? = toml.getLong("version")
       val schema = if version == null { 0L } else { version.longValue() }
-      if toml.hasErrors() || schema != LockSchemaVersion { return none as DependencyLock.Locked }
+      if toml.hasErrors() || schema != LockSchemaVersion { return null }
       return ProjectGlue::locked(strings(toml.getArray("input.dependencies")), strings(toml.getArray("input.repositories")),
         strings(toml.getArray("input.coordinates")), readArtifacts(toml.getArray("artifact")))
     } catch error: IOException {
-      return none as DependencyLock.Locked
+      return null
     }
   }
 
@@ -185,10 +182,10 @@ public:
     out.append("# mismatch on the next build.\n")
     out.append("version = " + LockSchemaVersion + "\n\n")
     out.append("[input]\n")
-    out.append("dependencies = " + array(ProjectGlue::list(locked.dependencies())) + "\n")
-    out.append("repositories = " + array(ProjectGlue::list(locked.repositories())) + "\n")
-    out.append("coordinates = " + array(ProjectGlue::list(locked.coordinates())) + "\n")
-    foreach entry in sortedArtifacts(ProjectGlue::artifacts(locked)) {
+    out.append("dependencies = " + array(locked.dependencies()) + "\n")
+    out.append("repositories = " + array(locked.repositories()) + "\n")
+    out.append("coordinates = " + array(locked.coordinates()) + "\n")
+    foreach entry in sortedArtifacts(new java.util.ArrayList[DependencyLock.LockedArtifact](locked.artifacts())) {
       out.append("\n[[artifact]]\n")
       out.append("file = " + quote(entry.file()) + "\n")
       out.append("sha256 = " + quote(entry.sha256()) + "\n")
@@ -204,11 +201,11 @@ public:
   def lockKey(locked: DependencyLock.Locked): String {
     val canonical = new StringBuilder()
     section(canonical, "version", [Integer::toString(LockSchemaVersion)])
-    section(canonical, "dependencies", ProjectGlue::list(locked.dependencies()))
-    section(canonical, "repositories", ProjectGlue::list(locked.repositories()))
-    section(canonical, "coordinates", ProjectGlue::list(locked.coordinates()))
+    section(canonical, "dependencies", locked.dependencies())
+    section(canonical, "repositories", locked.repositories())
+    section(canonical, "coordinates", locked.coordinates())
     val artifacts = new ArrayList[String]()
-    foreach a in sortedArtifacts(ProjectGlue::artifacts(locked)) { artifacts.add(a.file() + " " + a.sha256()) }
+    foreach a in sortedArtifacts(new java.util.ArrayList[DependencyLock.LockedArtifact](locked.artifacts())) { artifacts.add(a.file() + " " + a.sha256()) }
     section(canonical, "artifacts", artifacts)
     return sha256Hex(canonical.toString().getBytes(StandardCharsets::UTF_8))
   }
@@ -219,7 +216,7 @@ public:
     val found = fingerprintOf(resolved)
     val lockedSet = new HashSet[String]()
     val lockedByFile = new HashMap[String, String]()
-    foreach a in ProjectGlue::artifacts(locked) {
+    foreach a in new java.util.ArrayList[DependencyLock.LockedArtifact](locked.artifacts()) {
       lockedSet.add(a.file() + "\u0000" + a.sha256())
       lockedByFile.put(a.file(), a.sha256())
     }
@@ -248,7 +245,7 @@ public:
     foreach file in new TreeSet[String](lockedByFile.keySet()) {
       if !foundFiles.contains(file) { vanished.add(file) }
     }
-    val versions = versionDifferences(ProjectGlue::list(locked.coordinates()), ProjectGlue::list(resolved.coordinates()))
+    val versions = versionDifferences(locked.coordinates(), resolved.coordinates())
 
     val report = new StringBuilder("Resolved dependencies do not match " + LockFileName + ":\n")
     if !changed.isEmpty() { report.append("different bytes for the same file:\n" + String::join("\n", changed) + "\n") }
@@ -288,29 +285,28 @@ public:
 
   // Trusted only when keyed to this very lock, every jar is still a regular file, and the
   // (file name, SHA-256) set equals the lock's; a jar is hashed again when its size or mtime moved.
-  def reuseClasspath(file: Path, locked: DependencyLock.Locked): ResolvedDependencies {
-    val none: ResolvedDependencies? = null
+  def reuseClasspath(file: Path, locked: DependencyLock.Locked): ResolvedDependencies? {
     try {
-      if Files::isSymbolicLink(file) || !Files::isRegularFile(file, LinkOption::NOFOLLOW_LINKS) { return none as ResolvedDependencies }
+      if Files::isSymbolicLink(file) || !Files::isRegularFile(file, LinkOption::NOFOLLOW_LINKS) { return null }
       val entries = decodeRecord(Files::readString(file, StandardCharsets::UTF_8), lockKey(locked))
-      if entries == null { return none as ResolvedDependencies }
+      if entries == null { return null }
       val found = new ArrayList[RecordEntry]()
       foreach entry in entries!! {
         val current = refresh(entry)
-        if current == null { return none as ResolvedDependencies }
+        if current == null { return null }
         found.add(current)
       }
       val artifacts = new HashSet[String]()
       foreach e in found { artifacts.add(e.path.getFileName().toString() + "\u0000" + e.sha256) }
       val lockedArtifacts = new HashSet[String]()
-      foreach a in ProjectGlue::artifacts(locked) { lockedArtifacts.add(a.file() + "\u0000" + a.sha256()) }
+      foreach a in new java.util.ArrayList[DependencyLock.LockedArtifact](locked.artifacts()) { lockedArtifacts.add(a.file() + "\u0000" + a.sha256()) }
       // The file count guards a name+hash pair that appears twice collapsing into one.
-      if artifacts != lockedArtifacts || found.size() != lockedArtifacts.size() { return none as ResolvedDependencies }
+      if artifacts != lockedArtifacts || found.size() != lockedArtifacts.size() { return null }
       val classpath = new ArrayList[Path]()
       foreach e in found { classpath.add(e.path) }
-      return ProjectGlue::resolved(ProjectGlue::list(locked.coordinates()), classpath)
+      return new ResolvedDependencies(locked.coordinates(), classpath)
     } catch error: Exception {
-      return none as ResolvedDependencies
+      return null
     }
   }
 
@@ -323,7 +319,7 @@ public:
       root.put("schemaVersion", RecordSchemaVersion)
       root.put("lock", lockKey(locked))
       val jars = new ArrayList[Object]()
-      foreach jar in ProjectGlue::list(resolved.classpath()) {
+      foreach jar in resolved.classpath() {
         val absolute = jar.toAbsolutePath().normalize()
         val encoded = new LinkedHashMap[String, Object]()
         encoded.put("path", absolute.toString())
@@ -409,7 +405,7 @@ private:
     Collections::sort(sorted)
     if sorted != classes { return "classes must be sorted" }
     foreach className in classes {
-      if ProjectGlue::classFile(className) == null { return "unsafe class name: " + className }
+      if onion.tools.CompiledClassFiles::relativePath(className).path() == null { return "unsafe class name: " + className }
     }
     return null
   }
@@ -458,7 +454,7 @@ private:
   }
 
   static def classOutputExists(root: Path, className: String): Boolean {
-    val relative: Path? = ProjectGlue::classFile(className)
+    val relative: Path? = onion.tools.CompiledClassFiles::relativePath(className).path()
     if relative == null { return false }
     val target = root.resolve(relative).normalize()
     return target.startsWith(root) && realDirectories(root, target.getParent()) &&
@@ -556,7 +552,7 @@ private:
 
   def deleteArtifact(path: Path, isTree: Boolean, trustedBoundary: Path): void {
     if isTree {
-      ProjectInOnion::files().deleteTree(path, trustedBoundary)
+      new OnionProjectFiles().deleteTree(path, trustedBoundary)
     } else {
       Files::deleteIfExists(path)
     }
@@ -565,7 +561,7 @@ private:
   def cleanup(path: Path, trustedBoundary: Path): java.util.List[Throwable] {
     val failures = new ArrayList[Throwable]()
     try {
-      ProjectInOnion::files().deleteTree(path, trustedBoundary)
+      new OnionProjectFiles().deleteTree(path, trustedBoundary)
     } catch error: Exception {
       failures.add(error)
     }
@@ -660,7 +656,7 @@ private:
   def fingerprintOf(resolved: ResolvedDependencies): java.util.List[DependencyLock.LockedArtifact] {
     val seen = new HashSet[String]()
     val out = new ArrayList[DependencyLock.LockedArtifact]()
-    foreach file in ProjectGlue::list(resolved.classpath()) {
+    foreach file in resolved.classpath() {
       val artifact = new DependencyLock.LockedArtifact(file.getFileName().toString(), sha256(file))
       if seen.add(artifact.file() + "\u0000" + artifact.sha256()) { out.add(artifact) }
     }

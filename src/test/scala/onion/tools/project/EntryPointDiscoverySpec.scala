@@ -1,5 +1,8 @@
 package onion.tools.project
 
+import ProjectFixtures.*
+import scala.jdk.CollectionConverters.*
+
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -12,6 +15,16 @@ import org.scalatest.funsuite.AnyFunSuite
 import org.scalatest.matchers.should.Matchers
 
 class EntryPointDiscoverySpec extends AnyFunSuite with Matchers:
+  // Scala 3 cannot resolve the nested Scala AST type from Onion's JVM signatures.
+  // Keep the reflective boundary here until the AST itself moves to Onion.
+  private val entries = new OnionEntryPoints()
+
+  private def discoverEntries(root: Path, units: Seq[AST.CompilationUnit]) =
+    attempt:
+      val discover = entries.getClass.getMethod("discover", classOf[Path], classOf[java.util.List[?]])
+      try discover.invoke(entries, root, units.asJava).asInstanceOf[java.util.List[EntryPoint]].asScala.toVector
+      catch case wrapped: java.lang.reflect.InvocationTargetException => throw wrapped.getCause
+
   private val parserConfig =
     CompilerConfig(Seq("."), null, "UTF-8", "", 10)
 
@@ -33,14 +46,14 @@ class EntryPointDiscoverySpec extends AnyFunSuite with Matchers:
     // name now that its location spans the whole call, and pointing at the method rather
     // than at the scope-resolution operator is what a reader expects of "the entry point
     // is here".
-    EntryPointDiscovery.discover(root, units).toOption.value shouldBe
+    discoverEntries(root, units).toOption.value shouldBe
       Vector(EntryPoint("mainMain", "src/main.on", 1, 5))
 
   test("does not treat declaration-only src/main.on as executable"):
     val root = Files.createTempDirectory("entry-point-discovery")
     val units = parse(root, "src/main.on" -> "class Helper {}")
 
-    EntryPointDiscovery.discover(root, units).toOption.value shouldBe Vector.empty
+    discoverEntries(root, units).toOption.value shouldBe Vector.empty
 
   test("discovers an explicit top-level main and retains its location"):
     val root = Files.createTempDirectory("entry-point-discovery")
@@ -53,7 +66,7 @@ class EntryPointDiscoverySpec extends AnyFunSuite with Matchers:
           |""".stripMargin
     )
 
-    EntryPointDiscovery.discover(root, units).toOption.value shouldBe
+    discoverEntries(root, units).toOption.value shouldBe
       Vector(EntryPoint("runnerMain", "src/runner.on", 3, 3))
 
   test("explicit main wins when src/main.on also satisfies the convention"):
@@ -67,7 +80,7 @@ class EntryPointDiscoverySpec extends AnyFunSuite with Matchers:
           |""".stripMargin
     )
 
-    EntryPointDiscovery.discover(root, units).toOption.value shouldBe
+    discoverEntries(root, units).toOption.value shouldBe
       Vector(EntryPoint("mainMain", "src/main.on", 3, 3))
 
   test("ignores helper functions types extensions and globals"):
@@ -84,7 +97,7 @@ class EntryPointDiscoverySpec extends AnyFunSuite with Matchers:
           |""".stripMargin
     )
 
-    EntryPointDiscovery.discover(root, units).toOption.value shouldBe Vector.empty
+    discoverEntries(root, units).toOption.value shouldBe Vector.empty
 
   test("a tool-only source is an entrypoint: the compiler synthesizes its CLI main"):
     val root = Files.createTempDirectory("entry-point-discovery")
@@ -100,14 +113,14 @@ class EntryPointDiscoverySpec extends AnyFunSuite with Matchers:
           |""".stripMargin
     )
 
-    EntryPointDiscovery.discover(root, units).toOption.value shouldBe
+    discoverEntries(root, units).toOption.value shouldBe
       Vector(EntryPoint("mainMain", "src/main.on", 3, 1))
 
   test("a tool in any production source counts, not only src/main.on"):
     val root = Files.createTempDirectory("entry-point-discovery")
     val units = parse(root, "src/cli.on" -> "tool ping(): Int { return 0 }\n")
 
-    EntryPointDiscovery.discover(root, units).toOption.value.map(_.source) shouldBe
+    discoverEntries(root, units).toOption.value.map(_.source) shouldBe
       Vector("src/cli.on")
 
   test("tools beside top-level statements are not a CLI, so they add no candidate"):
@@ -122,7 +135,7 @@ class EntryPointDiscoverySpec extends AnyFunSuite with Matchers:
           |""".stripMargin
     )
 
-    EntryPointDiscovery.discover(root, units).toOption.value shouldBe Vector.empty
+    discoverEntries(root, units).toOption.value shouldBe Vector.empty
 
   test("a tool source and an explicit main elsewhere are two candidates"):
     val root = Files.createTempDirectory("entry-point-discovery")
@@ -132,7 +145,7 @@ class EntryPointDiscoverySpec extends AnyFunSuite with Matchers:
       "src/runner.on" -> "def main(): void {}\n"
     )
 
-    EntryPointDiscovery.discover(root, units).toOption.value.map(_.source) shouldBe
+    discoverEntries(root, units).toOption.value.map(_.source) shouldBe
       Vector("src/cli.on", "src/runner.on")
 
   test("returns multiple candidates in deterministic source order"):
@@ -143,7 +156,7 @@ class EntryPointDiscoverySpec extends AnyFunSuite with Matchers:
       "src/alpha.on" -> "def main(): void {}"
     )
 
-    EntryPointDiscovery.discover(root, parsed.reverse).toOption.value shouldBe Vector(
+    discoverEntries(root, parsed.reverse).toOption.value shouldBe Vector(
       EntryPoint("alphaMain", "src/alpha.on", 1, 1),
       EntryPoint("zetaMain", "src/zeta.on", 1, 1)
     )
@@ -158,7 +171,7 @@ class EntryPointDiscoverySpec extends AnyFunSuite with Matchers:
           |""".stripMargin
     )
 
-    EntryPointDiscovery.discover(root, units).toOption.value shouldBe
+    discoverEntries(root, units).toOption.value shouldBe
       Vector(EntryPoint("demo.cli.runnerMain", "src/runner.on", 2, 1))
 
   test("rejects generated top-level class collisions when only one unit is an entry"):
@@ -169,7 +182,7 @@ class EntryPointDiscoverySpec extends AnyFunSuite with Matchers:
       "src/second/helper.on" -> "class Second {}"
     )
 
-    val error = EntryPointDiscovery.discover(root, units).swap.toOption.value
+    val error = discoverEntries(root, units).swap.toOption.value
 
     error.message should include("helperMain")
     error.message should include("src/first/helper.on")
@@ -184,7 +197,7 @@ class EntryPointDiscoverySpec extends AnyFunSuite with Matchers:
       Files.createSymbolicLink(sourceDirectory.resolve("runner.on"), outside.resolve("runner.on"))
     val unit = outsideUnit.copy(sourceFile = linkedSource.toString)
 
-    val error = EntryPointDiscovery.discover(root, Seq(unit)).swap.toOption.value
+    val error = discoverEntries(root, Seq(unit)).swap.toOption.value
 
     error.message should include(outside.resolve("runner.on").toRealPath().toString)
 
@@ -198,5 +211,6 @@ class EntryPointDiscoverySpec extends AnyFunSuite with Matchers:
           |""".stripMargin
     ).head
 
-    EntryPointDiscovery.testEntry(root, unit).toOption.value shouldBe
+    val testEntry = entries.getClass.getMethod("testEntry", classOf[Path], classOf[AST.CompilationUnit])
+    testEntry.invoke(entries, root, unit) shouldBe
       EntryPoint("demo.tests.helper_testMain", "tests/helper_test.on", 1, 1)

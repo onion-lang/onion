@@ -9,8 +9,7 @@ import scala.jdk.CollectionConverters.*
 /** Field initializers. Written in Onion (`OnionTopLevel.on`, through [[ClassInitializers]]). */
 private[compiler] final class ClassInitializerSupport(
   typing: Typing,
-  typed: (AST.Expression, LocalContext, Type) => Option[Term],
-  processAssignable: (AST.Node, Type, Term) => Term
+  body: TypingBody
 ) {
   def collectFieldInitializer(
     node: AST.FieldDeclaration,
@@ -32,7 +31,7 @@ private[compiler] final class ClassInitializerSupport(
       collectInitializer(node.modifiers, node.init, field, definition, instanceInitializers, staticInitializers)
     }
 
-  private def host = new ClassInitializerHost(typed, processAssignable)
+  private def host = new ClassInitializerHost(body.typed(_, _, _), body.processAssignable(_, _, _))
 
   def injectInstanceInitializers(classDef: ClassDefinition, initializers: Seq[ActionStatement]): Unit = {
     TopLevelParts.classInitializersInOnion.injectInstanceInitializers(host, classDef, new java.util.ArrayList(initializers.asJava))

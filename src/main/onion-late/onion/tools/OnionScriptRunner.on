@@ -60,7 +60,7 @@ public:
       return 0
     }
     if prefix.contains("-v") || prefix.contains("--version") {
-      scala.Console::out().println("Onion Script Runner version " + OnionVersion::value())
+      System::out.println("Onion Script Runner version " + OnionVersion::value())
       return 0
     }
     val verbose = prefix.contains("--verbose")
@@ -175,7 +175,7 @@ public:
   }
 
   static def printUsage(): void {
-    scala.Console::out().println(
+    System::out.println(
       "Onion Script Runner version " + OnionVersion::value() + "\n" +
       "\n" +
       "Usage: onion [options] <source_file> [arguments...]\n" +

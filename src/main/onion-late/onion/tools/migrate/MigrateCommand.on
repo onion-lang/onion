@@ -38,11 +38,7 @@ final class MigrateGlue {
 
 public:
   /** `path`, or the `.on` files under it, as `onion fmt` walks them. */
-  static def expand(path: Path): List[Path] {
-    val out = new ArrayList[Path]()
-    foreach p in CollectionConverters::asJava(FormatCommand::expand(path)) { out.add(p as Path) }
-    return out
-  }
+  static def expand(path: Path): List[Path] = FormatCommand::expand(path)
 
   /** Compiles `texts` together under `names` against `classpath`, writing and running nothing. */
   static def check(names: List[String], texts: List[String], classpath: List[String], maxErrors: Int): CompileOutcome {

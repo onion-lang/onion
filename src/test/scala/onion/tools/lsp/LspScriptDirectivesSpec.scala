@@ -122,7 +122,7 @@ class LspScriptDirectivesSpec extends AnyFunSuite with Matchers:
   test("a malformed directive is an error at its line, with the message the CLI prints"):
     val content = "//> using dep \"a:b\"\nIO::println(\"hi\")\n"
     val Opened(client, _, _) = open(content)
-    val expected = ScriptDirectives.parse(content).swap.toOption.get
+    val expected = ScriptDirectives.parse(content).getError
 
     val diagnostics = client.next()
     val directive = errors(diagnostics).find(_.getMessage == expected.message)

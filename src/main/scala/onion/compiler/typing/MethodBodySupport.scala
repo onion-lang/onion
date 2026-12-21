@@ -10,15 +10,12 @@ private[compiler] final class MethodBodySupport(
   typing: Typing,
   unitContext: TypingUnitContext,
   bodyContext: TypingBodyContext,
-  typed: (AST.Expression, LocalContext, Type) => Option[Term],
-  typedTerms: (Array[AST.Expression], LocalContext) => Array[Term],
-  translate: (AST.BlockElement, LocalContext) => ActionStatement,
-  addReturnNode: (ActionStatement, Type) => StatementBlock,
-  processAssignable: (AST.Node, Type, Term) => Term,
-  resolveConstructorWithNamedArgs: (AST.Node, List[AST.Expression], ClassType, LocalContext, Array[Term]) =>
-    Option[(ConstructorDefinition, Array[Term], Array[AST.Node])]
+  body: TypingBody,
+  construction: NamedConstructorResolver
 ) {
-  private lazy val host = new MethodBodyHost(typing, unitContext, bodyContext, this, typed, processAssignable, typedTerms, resolveConstructorWithNamedArgs, translate, addReturnNode)
+  private lazy val host = new MethodBodyHost(typing, unitContext, bodyContext, this,
+    body.typed(_, _, _), body.processAssignable(_, _, _), body.typedTerms,
+    construction, body.translate, body.addReturnNode)
   private lazy val defaults: ParameterDefaults = ParameterDefaults.create(host)
   private lazy val constructorBodies: ConstructorBodies = ConstructorBodies.create(host)
   private lazy val bodies: MethodBodies = MethodBodies.create(host)
@@ -227,11 +224,11 @@ private[compiler] final class MethodBodySupport(
     // class method's do (#2577); before, they were parsed and then dropped.
     if (node.requires.nonEmpty) staticMethod.preconditions = typeContractClauses(node.requires, context, ContractScope.Pre)
     val triesBefore = bodyContext.tryCount
-    val extTranslated = translate(node.block, context)
+    val extTranslated = body.translate(node.block, context)
     staticMethod.mayContainTry = bodyContext.tryCount != triesBefore
     checkMissingReturn(staticMethod.returnType, extTranslated, staticMethod.name, node.block)
     if (node.ensures.nonEmpty) staticMethod.postconditions = typePostconditions(staticMethod, node.ensures, context)
-    val translatedBlock = addReturnNode(withPrologue(context, extTranslated), staticMethod.returnType)
+    val translatedBlock = body.addReturnNode(withPrologue(context, extTranslated), staticMethod.returnType)
     staticMethod.setBlock(translatedBlock)
     staticMethod.setFrame(context.getContextFrame)
     extMethod.setBlock(translatedBlock)

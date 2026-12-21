@@ -1,0 +1,373 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.ClosureLocalBinding
+  onion.compiler.LocalContext
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  onion.compiler.typing.session.TypingBodyContext
+  onion.compiler.typing.session.TypingUnitContext
+  scala.Option
+}
+
+/** One pass per compilation unit. Defaults are scheduled across units before run(). */
+final class TypingBodyPass conforms TypingBody {
+  val typing: Typing
+  val unit: AST.CompilationUnit
+  val bodyContext: TypingBodyContext
+  val host: BodyHost
+  val calls: MethodCallTyping
+  val assignments: OnionAssignments
+  val ops: OnionOperatorTyping
+  val construction: OnionConstructionTyping
+  val interpolation: OnionStringInterpolations
+  val casts: OnionCasts
+  val elvises: OnionElvis
+  val closures: OnionClosures
+  val lowering: OnionBlockElements
+  val controlHost: ControlHost
+  val control: OnionControlExpressions
+  val selections: OnionSelectExpressions
+  val attempts: OnionTryExpressions
+  val additions: OnionAdditions
+  val lookups: OnionMethodLookups
+  val patterns: OnionPatternEquals
+  val assign: AssignabilitySupport
+  val dispatch: OnionExpressionDispatch
+  val literals: OnionCollectionLiterals
+  val names: OnionNames
+  val methods: MethodBodySupport
+  val declarations: DeclarationBodySupport
+  val typeBodies: OnionTypeBodies
+  val top: TopLevelHost
+
+public:
+  def this(typing: Typing, unitContext: TypingUnitContext) {
+    this.typing = typing
+    unit = unitContext.unit()
+    bodyContext = TypingBodyContext::fromTyping(typing, unitContext)
+    host = new BodyHost(bodyContext, this)
+    calls = new MethodCallTyping(typing, bodyContext, this)
+    assignments = new OnionAssignments(host)
+    ops = new OnionOperatorTyping(host)
+    construction = new OnionConstructionTyping(new ConstructionHost(typing, bodyContext, this))
+    interpolation = new OnionStringInterpolations(host)
+    casts = new OnionCasts(host)
+    elvises = new OnionElvis(host)
+    closures = new OnionClosures(new ClosureHost(typing, bodyContext, this))
+    lowering = new OnionBlockElements(new LoweringHost(typing, bodyContext, this))
+    controlHost = new ControlHost(typing, bodyContext, this)
+    control = new OnionControlExpressions(controlHost)
+    selections = new OnionSelectExpressions(typing, bodyContext, this, control)
+    attempts = new OnionTryExpressions(host)
+    additions = new OnionAdditions(host)
+    lookups = new OnionMethodLookups(new LookupHost(typing, bodyContext))
+    patterns = new OnionPatternEquals(new PatternHost(bodyContext, this))
+    assign = new AssignabilitySupport(bodyContext)
+    dispatch = new OnionExpressionDispatch(this)
+    literals = new OnionCollectionLiterals(host)
+    names = new OnionNames(host)
+    methods = new MethodBodySupport(typing, unitContext, bodyContext, this, construction)
+    declarations = new DeclarationBodySupport(typing, unitContext, bodyContext,
+      new ClassInitializerSupport(typing, this), methods, this)
+    typeBodies = new OnionTypeBodies(new TypeBodyHost(
+      typing, unitContext, bodyContext, this, methods, declarations, assign))
+    top = new TopLevelHost(typing, unitContext, new EntryPointSupport(typing, this), this)
+  }
+
+  def owner(): Typing = typing
+  def operators(): Operators = ops
+  def controlExpressionTyping(): ControlExpressions = control
+  def typeSelectStatement(node: AST.SelectExpression, context: LocalContext): TypedAST.Term =
+    selections.typeSelect(node, context, true, null)
+  def assignability(): AssignabilitySupport = assign
+  def defaultJobs(): java.util.List[DefaultJob] = new OnionDeclarationBodies().unitDefaultJobs(declarations, unit)
+
+  def run(): void {
+    val script = new OnionTopLevelTyping()
+    val prepared = script.prepareUnit(top, unit)
+    script.processToplevels(top, top.toplevels(unit), prepared)
+    script.finishUnit(top, prepared)
+  }
+
+  def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): Option[TypedAST.Term] {
+    val mark = typing.mutedBoundErrorMark()
+    val result: Option[TypedAST.Term] = Option::apply(dispatch.typed(node, context, expected))
+    if result.isDefined() { typing.put(node, result.get()) }
+    // A muted bound error belongs to this result. Report it only when the term is kept (#2538).
+    typing.claimMutedBoundErrors(mark, node, result)
+    if result.isDefined() { typing.reportBoundErrorsKeptIn(result.get()) }
+    return result
+  }
+
+  def typedTerms(nodes: AST.Expression[], context: LocalContext): TypedAST.Term[] {
+    val terms = new TypedAST.Term[nodes.length]
+    var failed = false
+    // Type every argument even after an error, to collect the rest of the diagnostics.
+    for var i: Int = 0; i < nodes.length; i++ {
+      val result = typed(nodes[i], context, CallParts::noType())
+      if result.isDefined() { terms[i] = result.get() } else { failed = true }
+    }
+    if failed { return CallParts::noTerms() }
+    return terms
+  }
+
+  // A bare identifier can refer to a zero-argument sibling, including a static one (#2299).
+  def trySelfMethodQuiet(node: AST.Id, context: LocalContext): Option[TypedAST.Term] {
+    if context.isStatic() {
+      val siblings = bodyContext.definition().methods(node.name())
+      for var i: Int = 0; i < siblings.length; i++ {
+        val m = siblings[i]
+        if host.isStaticMember(m.modifier()) && m.arguments().length == 0 {
+          val call = new AST.UnqualifiedMethodCall(node.location(), node.name(), AST::emptyList(), AST::emptyList())
+          return calls.typeUnqualifiedMethodCall(call, context, CallParts::noType())
+        }
+      }
+      return Option::empty()
+    }
+    val target = new AST.CurrentInstance(node.location())
+    return calls.tryMemberSelectionQuiet(new AST.MemberSelection(node.location(), target, node.name()), context)
+  }
+
+  def staticMemberSelection(node: AST.StaticMemberSelection): TypedAST.Term {
+    val resolved = CallReachParts::term(calls.typeStaticMemberSelection(node))
+    if resolved is TypedAST.RefStaticField {
+      val ref = resolved as TypedAST.RefStaticField
+      if !host.isMemberAccessible(ref.field(), bodyContext.definition()) {
+        host.report(host.FIELD_NOT_ACCESSIBLE(), node, CallParts::items3(ref.target(), node.name(), bodyContext.definition()))
+        return CallParts::noTerm()
+      }
+    }
+    return resolved
+  }
+
+  def addReturnNode(node: TypedAST.ActionStatement, returnType: TypedAST.Type): TypedAST.StatementBlock {
+    val statements = new java.util.ArrayList[TypedAST.ActionStatement]()
+    statements.add(node)
+    statements.add(new TypedAST.Return(defaultValue(returnType)))
+    return new TypedAST.StatementBlock(statements)
+  }
+
+  def binaryKind(name: String): Object = TypingBody::binaryKind(name)
+  def unaryKind(name: String): Object = TypingBody::unaryKind(name)
+
+  def createEqualsForRef(lhs: TypedAST.Term, rhs: TypedAST.Term): TypedAST.Term =
+    ops.createEquals(binaryKind("EQUAL"), lhs, rhs)
+
+  def extractNarrowing(condition: AST.Expression, context: LocalContext): TypeNarrowingAnalysis.NarrowingInfo =
+    controlHost.extractNarrowing(condition, context)
+
+  def processNodes(nodes: AST.Expression[], typeRef: TypedAST.Type, bind: ClosureLocalBinding, context: LocalContext): TypedAST.Term =
+    patterns.processNodes(nodes, typeRef, bind, context)
+
+  def knownNonNullBoxed(actual: TypedAST.Term): Boolean =
+    assign.knownNonNullBoxed(actual)
+
+  def onionMadeCollection(term: TypedAST.Term): Boolean =
+    assign.onionMadeCollection(term)
+
+  def elementReadReceiver(term: TypedAST.Term): Option[TypedAST.Term] =
+    assign.elementReadReceiver(term)
+
+  def processAssignable(node: AST.Node, expected: TypedAST.Type, actual: TypedAST.Term, suppressNullWarning: Boolean): TypedAST.Term =
+    assign.processAssignable(node, expected, actual, suppressNullWarning)
+
+  def processMethodDeclaration(node: AST.MethodDeclaration): void =
+    typeBodies.processMethodDeclaration(node)
+
+  def processConstructorDeclaration(node: AST.ConstructorDeclaration): void =
+    methods.processConstructorDeclaration(node)
+
+  def processClassDeclaration(node: AST.ClassDeclaration): void =
+    declarations.processClassDeclaration(node)
+
+  def processRecordDeclaration(node: AST.RecordDeclaration): void =
+    typeBodies.processRecordDeclaration(node)
+
+  def processInterfaceDeclaration(node: AST.InterfaceDeclaration): void =
+    typeBodies.processInterfaceDeclaration(node)
+
+  def processEnumDeclaration(node: AST.EnumDeclaration): void =
+    typeBodies.processEnumDeclaration(node)
+
+  def processExtensionDeclaration(node: AST.ExtensionDeclaration): void =
+    declarations.processExtensionDeclaration(node)
+
+  def processFunctionDeclaration(node: AST.FunctionDeclaration): void =
+    typeBodies.processFunctionDeclaration(node)
+
+  def processGlobalVariableDeclaration(node: AST.GlobalVariableDeclaration, context: LocalContext): Option[TypedAST.ActionStatement] =
+    Option::apply(typeBodies.processGlobalVariableDeclaration(node, context))
+
+  def typeMemberSelection(node: AST.MemberSelection, context: LocalContext): Option[TypedAST.Term] =
+    calls.typeMemberSelection(node, context)
+
+  def isValidCast(source: TypedAST.Type, destination: TypedAST.Type): Boolean =
+    casts.isValidCast(source, destination)
+
+  def castTerm(term: TypedAST.Term, destination: TypedAST.Type): TypedAST.Term =
+    casts.castTerm(term, destination)
+
+  def translate(node: AST.BlockElement, context: LocalContext): TypedAST.ActionStatement =
+    lowering.translate(node, context)
+
+  def processTopLevelVarDeclaration(node: AST.LocalVariableDeclaration, klass: TypedAST.ClassDefinition, context: LocalContext): Option[TypedAST.ActionStatement] =
+    Option::apply(typeBodies.processTopLevelVarDeclaration(node, klass, context))
+
+  def defaultValue(typeRef: TypedAST.Type): TypedAST.Term =
+    TypingBody::defaultTerm(typeRef)
+
+  def findMethod(node: AST.Node, target: TypedAST.ObjectType, name: String): TypedAST.Method =
+    lookups.findMethod(node, target, name, new TypedAST.Term[0])
+
+  def findMethod(node: AST.Node, target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method =
+    lookups.findMethod(node, target, name, params)
+
+  def types(terms: TypedAST.Term[]): TypedAST.Type[] =
+    lookups.types(terms)
+
+  def typeNames(types: TypedAST.Type[]): String[] =
+    lookups.typeNames(types)
+
+  def tryFindMethod(node: AST.Node, target: TypedAST.ObjectType, name: String, params: TypedAST.Term[], receiver: TypedAST.Type): scala.util.Either[Object, TypedAST.Method] =
+    TypingBody::lookupResult(lookups.tryFindMethod(node, target, name, params, receiver))
+
+  def tryExtensionOperatorMethod(node: AST.Node, name: String, target: TypedAST.Term, targetType: TypedAST.ObjectType, param: TypedAST.Term, expected: TypedAST.Type): Option[TypedAST.Term] =
+    calls.tryExtensionOperatorMethod(node, name, target, targetType, param, expected)
+
+  def addArgument(arg: AST.Argument, context: LocalContext): TypedAST.Type =
+    lookups.addArgument(arg, context)
+
+  def closureMatchesSam(node: AST.ClosureExpression, context: LocalContext, target: TypedAST.Type): Option[Object] =
+    TypingBody::samResult(closures.matchesSam(node, context, target))
+
+  // Expression rules used by OnionExpressionDispatch.
+  def methodCall(node: AST.MethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    CallReachParts::term(calls.typeMethodCall(node, context, expected))
+  def unqualifiedMethodCall(node: AST.UnqualifiedMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    CallReachParts::term(calls.typeUnqualifiedMethodCall(node, context, expected))
+  def memberSelection(node: AST.MemberSelection, context: LocalContext): TypedAST.Term =
+    CallReachParts::term(calls.typeMemberSelection(node, context))
+  def staticMethodCall(node: AST.StaticMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    CallReachParts::term(calls.typeStaticMethodCall(node, context, expected))
+  def stringInterpolation(node: AST.StringInterpolation, context: LocalContext): TypedAST.Term =
+    interpolation.typeInterpolation(node, context)
+  def addition(node: AST.Addition, context: LocalContext): TypedAST.Term =
+    additions.typeAddition(node, context)
+  def numericBinary(node: AST.BinaryExpression, kind: Object, context: LocalContext): TypedAST.Term =
+    ops.typeNumericBinary(node, kind, context)
+  def assignment(node: AST.Assignment, context: LocalContext): TypedAST.Term =
+    assignments.typeAssignment(node, context)
+  def logicalBinary(node: AST.BinaryExpression, kind: Object, context: LocalContext): TypedAST.Term =
+    ops.typeLogicalBinary(node, kind, context)
+  def bitBinary(node: AST.BinaryExpression, kind: Object, context: LocalContext): TypedAST.Term =
+    ops.processBitExpression(kind, node, context)
+  def shift(node: AST.BinaryExpression, kind: Object, context: LocalContext): TypedAST.Term =
+    ops.processShiftExpression(kind, node, context)
+  def comparison(node: AST.BinaryExpression, kind: Object, context: LocalContext): TypedAST.Term =
+    ops.typeComparableBinary(node, kind, context)
+  def equality(node: AST.BinaryExpression, kind: Object, context: LocalContext): TypedAST.Term =
+    ops.processEquals(kind, node, context)
+  def referenceEquality(node: AST.BinaryExpression, kind: Object, context: LocalContext): TypedAST.Term =
+    ops.processRefEquals(kind, node, context)
+  def elvis(node: AST.Elvis, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    elvises.typeElvis(node, context, expected)
+  def indexing(node: AST.Indexing, context: LocalContext): TypedAST.Term =
+    construction.typeIndexing(node, context)
+  def safeIndexing(node: AST.SafeIndexing, context: LocalContext): TypedAST.Term =
+    construction.typeSafeIndexing(node, context)
+  def notNullAssertion(node: AST.NotNullAssertion, context: LocalContext): TypedAST.Term =
+    casts.typeNotNullAssertion(node, context)
+  def cast(node: AST.Cast, context: LocalContext): TypedAST.Term =
+    casts.typeCast(node, context)
+  def closure(node: AST.ClosureExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    closures.typeClosure(node, context, expected)
+  def isInstance(node: AST.IsInstance, context: LocalContext): TypedAST.Term =
+    casts.typeIsInstance(node, context)
+  def safeMemberSelection(node: AST.SafeMemberSelection, context: LocalContext): TypedAST.Term =
+    CallReachParts::term(calls.typeSafeMemberSelection(node, context))
+  def safeMethodCall(node: AST.SafeMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    CallReachParts::term(calls.typeSafeMethodCall(node, context, expected))
+  def unaryNumeric(node: AST.UnaryExpression, symbol: String, kind: Object, context: LocalContext): TypedAST.Term =
+    ops.typeUnaryNumeric(node, symbol, kind, context)
+  def unaryBoolean(node: AST.UnaryExpression, symbol: String, kind: Object, context: LocalContext): TypedAST.Term =
+    ops.typeUnaryBoolean(node, symbol, kind, context)
+  def unaryIntegral(node: AST.UnaryExpression, symbol: String, kind: Object, context: LocalContext): TypedAST.Term =
+    ops.typeUnaryIntegral(node, symbol, kind, context)
+  def newArray(node: AST.NewArray, context: LocalContext): TypedAST.Term =
+    construction.typeNewArray(node, context)
+  def newArrayWithValues(node: AST.NewArrayWithValues, context: LocalContext): TypedAST.Term =
+    construction.typeNewArrayWithValues(node, context)
+  def newObject(node: AST.NewObject, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    construction.typeNewObject(node, context, expected)
+  def postUpdate(node: AST.Expression, term: AST.Expression, symbol: String, kind: Object, context: LocalContext): TypedAST.Term =
+    ops.typePostUpdate(node, term, symbol, kind, context)
+  def classLiteral(node: AST.ClassLiteral): TypedAST.Term =
+    CallReachParts::term(calls.typeClassLiteral(node))
+  def superMethodCall(node: AST.SuperMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    CallReachParts::term(calls.typeSuperMethodCall(node, context, expected))
+  def block(node: AST.BlockExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    control.typeBlockExpression(node, context, expected)
+  def breakExpression(node: AST.BreakExpression, context: LocalContext): TypedAST.Term =
+    new TypedAST.StatementTerm(node.location(), translate(node, context), host.bottomType())
+  def continueExpression(node: AST.ContinueExpression, context: LocalContext): TypedAST.Term =
+    new TypedAST.StatementTerm(node.location(), translate(node, context), host.bottomType())
+  def foreachExpression(node: AST.ForeachExpression, context: LocalContext): TypedAST.Term =
+    new TypedAST.StatementTerm(node.location(), translate(node, context), host.voidType())
+  def forExpression(node: AST.ForExpression, context: LocalContext): TypedAST.Term =
+    new TypedAST.StatementTerm(node.location(), translate(node, context), host.voidType())
+  def ifExpression(node: AST.IfExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    control.typeIfExpression(node, context, expected)
+  def returnExpression(node: AST.ReturnExpression, context: LocalContext): TypedAST.Term =
+    new TypedAST.StatementTerm(node.location(), translate(node, context), host.bottomType())
+  def selectExpression(node: AST.SelectExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    selections.typeSelect(node, context, false, expected)
+  def synchronizedExpression(node: AST.SynchronizedExpression, context: LocalContext): TypedAST.Term =
+    attempts.typeSynchronized(node, context)
+  def throwExpression(node: AST.ThrowExpression, context: LocalContext): TypedAST.Term =
+    new TypedAST.StatementTerm(node.location(), translate(node, context), host.bottomType())
+  def tryExpression(node: AST.TryExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    attempts.typeTry(node, context, expected)
+  def whileExpression(node: AST.WhileExpression, context: LocalContext): TypedAST.Term =
+    new TypedAST.StatementTerm(node.location(), translate(node, context), host.voidType())
+  def loopStatement(node: AST.Expression, context: LocalContext): TypedAST.Term =
+    new TypedAST.StatementTerm(node.location(), translate(node, context), host.voidType())
+
+  def simple(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    select node {
+      case n is AST.CharacterLiteral: return new TypedAST.CharacterValue(n.location(), n.value())
+      case n is AST.ByteLiteral: return new TypedAST.ByteValue(n.location(), n.value())
+      case n is AST.ShortLiteral: return new TypedAST.ShortValue(n.location(), n.value())
+      case n is AST.IntegerLiteral: return new TypedAST.IntValue(n.location(), n.value(), n.hexEndsInB())
+      case n is AST.LongLiteral: return new TypedAST.LongValue(n.location(), n.value())
+      case n is AST.FloatLiteral: return new TypedAST.FloatValue(n.location(), n.value())
+      case n is AST.DoubleLiteral: return new TypedAST.DoubleValue(n.location(), n.value())
+      case n is AST.BooleanLiteral: return new TypedAST.BoolValue(n.location(), n.value())
+      case n is AST.NullLiteral: return new TypedAST.NullValue(n.location())
+      case n is AST.ListLiteral: return literals.typeListLiteral(n, context, expected)
+      case n is AST.MapLiteral: return literals.typeMapLiteral(n, context, expected)
+      case n is AST.CurrentInstance: return names.typeCurrentInstance(n, context)
+      case n is AST.Id: return names.typeIdentifier(n, context)
+      case n is AST.UnqualifiedFieldReference: return names.typeUnqualifiedFieldReference(n, context)
+      case n is AST.StringLiteral: return names.typeStringLiteral(n)
+      case n is AST.NamedArgument: return CallReachParts::term(typed(n.value(), context, expected))
+      case n is AST.AdditionAssignment: return compound(n, "ADD", context)
+      case n is AST.SubtractionAssignment: return compound(n, "SUBTRACT", context)
+      case n is AST.MultiplicationAssignment: return compound(n, "MULTIPLY", context)
+      case n is AST.DivisionAssignment: return compound(n, "DIVIDE", context)
+      case n is AST.ModuloAssignment: return compound(n, "MOD", context)
+      case n is AST.BitAndAssignment: return compound(n, "BIT_AND", context)
+      case n is AST.BitOrAssignment: return compound(n, "BIT_OR", context)
+      case n is AST.XorAssignment: return compound(n, "XOR", context)
+      case n is AST.LeftShiftAssignment: return compound(n, "BIT_SHIFT_L2", context)
+      case n is AST.MathRightShiftAssignment: return compound(n, "BIT_SHIFT_R2", context)
+      case n is AST.LogicalRightShiftAssignment: return compound(n, "BIT_SHIFT_R3", context)
+      else: return CallParts::noTerm()
+    }
+  }
+
+private:
+  def compound(node: AST.BinaryExpression, name: String, context: LocalContext): TypedAST.Term =
+    assignments.typeCompoundAssignment(node, node.lhs(), node.rhs(), binaryKind(name), context)
+}

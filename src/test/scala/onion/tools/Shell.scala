@@ -12,7 +12,7 @@ class Shell(val classLoader: ClassLoader, val classpath: Seq[String]) {
   private val shell = new OnionShell(classLoader, classpath.asJava)
 
   def run(script: String, fileName: String, args: Array[String]): Shell.Result =
-    Shell.result(shell.run(script, fileName, args))
+    Shell.result(shell.run(script, fileName, args, Console.err))
 
   /** Compile-only check: true if the script compiles with no errors (does NOT run it). */
   def compiles(script: String, fileName: String): Boolean = shell.compiles(script, fileName)

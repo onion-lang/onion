@@ -28,10 +28,9 @@ import {
  *   guard               `case x when c:` narrows the body as an `if` would (#304)
  *   exhaustiveness      sealed Onion and Java hierarchies, enums and Boolean (E0042)
  *
- * `ControlExpressionTyping` creates it through the `SelectExpressions` trait. It reaches the
- * typing state itself, through [[SelectReach]] below.
+ * SelectReach supplies the typing state for each case.
  */
-final class OnionSelectExpressions conforms SelectExpressions {
+final class OnionSelectExpressions {
   val host: BodyHost
   val sel: SelectReach
 
@@ -806,13 +805,13 @@ final class OnionSelectExpressions conforms SelectExpressions {
   }
 
 public:
-  def this(typing: Typing, bodyContext: TypingBodyContext, body: TypingBody, control: ControlExpressionTyping) {
+  def this(typing: Typing, bodyContext: TypingBodyContext, body: TypingBody, control: OnionControlExpressions) {
     this.host = new BodyHost(bodyContext, body)
     this.sel = new SelectReach(typing, bodyContext, body, control)
     this.regexBinding = noBinding()
   }
 
-  def typeSelect(node: AST.SelectExpression, context: LocalContext, asStatement: Boolean, expected: TypedAST.Type): TypedAST.Term {
+  def typeSelect(node: AST.SelectExpression, context: LocalContext, asStatement: Boolean, expected: TypedAST.Type?): TypedAST.Term {
     // The expected type reaches each case and the else branch (#300).
     var branchExpected: TypedAST.Type? = null
     val expectedOrNull: TypedAST.Type? = expected
@@ -963,18 +962,13 @@ final class SelectReach {
   val typing: Typing
   val bodyContext: TypingBodyContext
   val body: TypingBody
-  val control: ControlExpressionTyping
+  val control: OnionControlExpressions
 
   static def error(name: String): SemanticError = SemanticError::valueOf(name)
 
   static def seqOf(items: Object[]): scala.collection.immutable.Seq[Object] {
     val list = new ArrayList[Object]()
     foreach x in items { list.add(x) }
-    return CollectionConverters::asScala(list).toSeq()
-  }
-  static def typeSeq(types: TypedAST.Type[]): scala.collection.immutable.Seq[TypedAST.Type] {
-    val list = new ArrayList[TypedAST.Type]()
-    foreach t in types { list.add(t) }
     return CollectionConverters::asScala(list).toSeq()
   }
   static def statementSeq(statements: TypedAST.ActionStatement[]): scala.collection.immutable.Seq[TypedAST.ActionStatement] {
@@ -984,7 +978,7 @@ final class SelectReach {
   }
 
 public:
-  def this(typing: Typing, bodyContext: TypingBodyContext, body: TypingBody, control: ControlExpressionTyping) {
+  def this(typing: Typing, bodyContext: TypingBodyContext, body: TypingBody, control: OnionControlExpressions) {
     this.typing = typing
     this.bodyContext = bodyContext
     this.body = body
@@ -1089,12 +1083,10 @@ public:
     return acc
   }
   def checkErasedJoinAgainst(expected: TypedAST.Type, join: TypedAST.Type, types: TypedAST.Type[]): TypedAST.Type =
-    control.checkErasedJoinAgainst(expected, join, typeSeq(types))
+    control.checkErasedJoinAgainst(expected, join, types)
   /** The join of `types`, its error reported; null when there is none. */
   def foldLub(node: AST.Node, types: TypedAST.Type[]): TypedAST.Type? {
-    val found = control.foldLub(node, typeSeq(types))
-    if found.isDefined() { return found.get() }
-    return null
+    return control.foldLub(node, types)
   }
   /**
    * Narrows by the positive facts of a case's guard (#304): a `val` outright, a `var` flow

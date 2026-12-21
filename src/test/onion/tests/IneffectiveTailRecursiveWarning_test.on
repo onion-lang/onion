@@ -1,0 +1,315 @@
+import {
+  regression.WarningSuite
+  onion.compiler.WarningLevel
+}
+
+class IneffectiveTailRecursiveWarningSpec extends WarningSuite {
+  val publicGroup: String = """
+class Parity {
+public:
+  @TailRecursive
+  def isEven(n: Int): Boolean {
+    if n == 0 { return true }
+    return isOdd(n - 1)
+  }
+  @TailRecursive
+  def isOdd(n: Int): Boolean {
+    if n == 0 { return false }
+    return isEven(n - 1)
+  }
+}
+"""
+
+  def w16(source: String): List[onion.compiler.CompileWarning] {
+    val result = compileWarnings(source)
+    assert(!result.hasErrors(), result.diagnostics().toString())
+    return warnings(result, "W0016")
+  }
+
+public:
+  def this {
+    test("is silenced by --Wno W0016 (#2654)") {
+      val result = compileWarnings(publicGroup, WarningLevel::On, "W.on", ["."], java.util.Set::of(onion.compiler.WarningCategory::IneffectiveTailRecursive))
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0016").isEmpty())
+    }
+
+    test("is silenced by --warn off (#2654)") {
+      val result = compileWarnings(publicGroup, WarningLevel::Off)
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0016").isEmpty())
+    }
+
+    test("does not fire for an out-of-order nested call in a member (#2800)") {
+      val result = compileWarnings("""
+class M {
+private:
+  static def f(a: Int, b: Int): Int = a - b
+  static def id(i: Int): Int = i
+  static @TailRecursive def ev(n: Int, s: Int): Boolean = if n == 0 { true } else { od(n - 1, s) }
+  static @TailRecursive def od(n: Int, s: Int): Boolean = if n == 0 { false } else { ev(s = f(b = id(1), a = id(s)), n = n - 1) }
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      val w16 = warnings(result, "W0016")
+      assert(w16.isEmpty())
+    }
+
+    test("warns for a lone overridable @TailRecursive method (#3032)") {
+      val result = compileWarnings("""
+class C {
+  var base: Int
+public:
+  def this { base = 7 }
+  @TailRecursive
+  def sum(n: Int, acc: Long): Long = if n == 0 { acc + base } else { sum(n - 1, acc + n) }
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      val w16 = warnings(result, "W0016")
+      assert(w16.size() == 1)
+      assert(w16.get(0).message().contains("sum"))
+    }
+
+    test("does not warn for a lone private @TailRecursive method that becomes a loop (#3032)") {
+      val result = compileWarnings("""
+class C {
+private:
+  @TailRecursive
+  def sum(n: Int, acc: Long): Long = if n == 0 { acc } else { sum(n - 1, acc + n) }
+public:
+  def run(n: Int): Long = sum(n, 0L)
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0016").isEmpty())
+    }
+
+    test("warns when the annotated group is not private") {
+      val result = compileWarnings("""
+class Parity {
+public:
+  @TailRecursive
+  def isEven(n: Int): Boolean {
+    if n == 0 { return true }
+    return isOdd(n - 1)
+  }
+  @TailRecursive
+  def isOdd(n: Int): Boolean {
+    if n == 0 { return false }
+    return isEven(n - 1)
+  }
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      val w16 = warnings(result, "W0016")
+      assert(w16.size() == 2)
+      assert(w16.stream().allMatch((w: onion.compiler.CompileWarning) -> w.message().contains("must be private")))
+    }
+
+    test("does not warn when the private group is optimized successfully") {
+      val result = compileWarnings("""
+class Parity {
+private:
+  @TailRecursive
+  def isEven(n: Int): Boolean {
+    if n == 0 { return true }
+    return isOdd(n - 1)
+  }
+  @TailRecursive
+  def isOdd(n: Int): Boolean {
+    if n == 0 { return false }
+    return isEven(n - 1)
+  }
+public:
+  def check(n: Int): Boolean = isEven(n)
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0016").isEmpty())
+    }
+
+    test("warns when the group's parameter lists don't match") {
+      val result = compileWarnings("""
+class Parity {
+private:
+  @TailRecursive
+  def isEven(n: Int): Boolean {
+    if n == 0 { return true }
+    return isOdd(n - 1, 0)
+  }
+  @TailRecursive
+  def isOdd(n: Int, extra: Int): Boolean {
+    if n == 0 { return false }
+    return isEven(n - 1)
+  }
+public:
+  def check(n: Int): Boolean = isEven(n)
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      val w16 = warnings(result, "W0016")
+      assert(w16.size() == 2)
+      assert(w16.stream().allMatch((w: onion.compiler.CompileWarning) -> w.message().contains("parameter")))
+    }
+
+    test("warns instead of crashing when the group reads an instance field via `this`") {
+      val result = compileWarnings("""
+class Accumulator {
+private:
+  val base: Int
+public:
+  def this(base: Int) { this.base = base }
+private:
+  @TailRecursive
+  def stateA(n: Int, acc: Int): Int {
+    if n <= 0 { return acc }
+    return stateB(n - 1, acc + this.base)
+  }
+  @TailRecursive
+  def stateB(n: Int, acc: Int): Int {
+    if n <= 0 { return acc }
+    return stateA(n - 1, acc - this.base)
+  }
+public:
+  def run(n: Int): Int = stateA(n, 0)
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(hasCode(result.allErrors(), "I0000") == false, "must not crash with an internal compiler error (I0000)")
+      val w16 = warnings(result, "W0016")
+      assert(w16.size() == 2)
+      assert(w16.stream().allMatch((w: onion.compiler.CompileWarning) -> w.message().contains("this")))
+    }
+
+    test("fails compilation under warnings-as-errors") {
+      val result = compileWarnings("""
+class Parity {
+public:
+  @TailRecursive
+  def isEven(n: Int): Boolean {
+    if n == 0 { return true }
+    return isOdd(n - 1)
+  }
+  @TailRecursive
+  def isOdd(n: Int): Boolean {
+    if n == 0 { return false }
+    return isEven(n - 1)
+  }
+}
+""", WarningLevel::Error)
+      assert(result.hasErrors(), result.diagnostics().toString())
+    }
+
+    test("prints overload parameter types the way the source writes them (#2407)") {
+      val result = compileWarnings("""
+class M {
+private:
+  static @TailRecursive def a(n: Int): String {
+    if n == 0 { return "A0" }
+    return b(n - 1)
+  }
+  static def a(xs: List[String], m: Map[String, Int]?, k: Int[]): String = "other"
+  static @TailRecursive def b(n: Int): String {
+    if n == 0 { return a(["x"], null, new Int[0]) }
+    return a(n - 1)
+  }
+public:
+  static def main(args: String[]): void { IO::println(a(3)) }
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      val w16 = warnings(result, "W0016")
+      assert(w16.size() > 0)
+      assert(w16.stream().allMatch((w: onion.compiler.CompileWarning) -> w.message().contains("a(List[String], Map[String, Int]?, Int[])")))
+    }
+
+    test("names an out-of-group overload with its parameter types (#2371)") {
+      val result = compileWarnings("""
+class M {
+private:
+  static @TailRecursive def a(n: Int): String {
+    if n == 0 { return "A0" }
+    return b(n - 1)
+  }
+  static def a(s: String): String = "other:" + s
+  static @TailRecursive def b(n: Int): String {
+    if n == 0 { return a("x") }
+    return a(n - 1)
+  }
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      val w16 = warnings(result, "W0016")
+      assert(w16.size() > 0)
+      assert(w16.stream().allMatch((w: onion.compiler.CompileWarning) -> w.message().contains("non-group methods: a(String)")))
+    }
+
+    test("warns when every group call goes through a call's result") {
+      val ws = w16("""
+class M {
+public:
+  def this { }
+  static def mk(): M { return new M() }
+private:
+  @TailRecursive def a(n: Int): Int {
+    if n <= 0 { return 0 }
+    return mk().b(n - 1)
+  }
+  @TailRecursive def b(n: Int): Int {
+    if n <= 0 { return 1 }
+    return mk().a(n - 1)
+  }
+}
+""")
+      assert(ws.stream().anyMatch((w: onion.compiler.CompileWarning) -> w.message().contains("'a'")))
+      assert(ws.stream().anyMatch((w: onion.compiler.CompileWarning) -> w.message().contains("'b'")))
+      foreach w in ws {
+        val first = w.message().contains("'a'")
+        val caller = if first { "a" } else { "b" }
+        val callee = if first { "b" } else { "a" }
+        assertEquals(w.message(), onion.compiler.toolbox.MessageBundle::apply("warning.W0016.foreign", caller, callee))
+      }
+    }
+
+    test("warns for a call through a field (`next!!.sum2(..)`)") {
+      val ws = w16("""
+class Node {
+  val next: Node?
+  val v: Int
+public:
+  def this(v: Int, n: Node?) { this.v = v; next = n }
+private:
+  @TailRecursive def sum(acc: Long): Long { if next == null { return acc + v }
+    return next!!.sum2(acc + v) }
+  @TailRecursive def sum2(acc: Long): Long { if next == null { return acc + v }
+    return next!!.sum(acc + v) }
+}
+""")
+      assert(ws.size() == 2)
+    }
+
+    test("stays silent for a call through another object to a method without the annotation") {
+      val ws = w16("""
+class P {
+  val peer: P?
+public:
+  def this { peer = null }
+  def other(n: Int): Int = n
+private:
+  @TailRecursive def a(n: Int): Int {
+    if n <= 0 { return 0 }
+    return a(n - 1)
+  }
+  @TailRecursive def b(n: Int): Int {
+    if n <= 0 { return 0 }
+    return peer!!.other(n)
+  }
+}
+""")
+      assert(ws.isEmpty())
+    }
+  }
+}
+
+new IneffectiveTailRecursiveWarningSpec().run()

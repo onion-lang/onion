@@ -1,0 +1,68 @@
+module regression
+
+import {
+  java.util.ArrayList
+  onion.compiler.CompilerConfig
+  onion.compiler.CompileWarning
+  onion.compiler.InputSource
+  onion.compiler.OnionCompiler
+  onion.compiler.StringInputSource
+  onion.compiler.WarningCategory
+  onion.compiler.WarningLevel
+  onion.compiler.pipeline.CompilationResult
+}
+
+class WarningSuite extends ShellSuite {
+public:
+  def this {}
+
+  def compileWarnings(source: String, level: WarningLevel = WarningLevel::On, file: String = "W.on",
+                      classPath: List[String] = ["."], suppressed: java.util.Set[WarningCategory] = new java.util.HashSet[WarningCategory]()): CompilationResult {
+    val config = new CompilerConfig(classPath, null, "UTF-8", "", 10)
+      .withWarningLevel(level).withSuppressedWarnings(suppressed)
+    val inputs = new ArrayList[InputSource]()
+    inputs.add(new StringInputSource(source, file))
+    return new OnionCompiler(config).compileDetailed(inputs)
+  }
+
+  def warnings(result: CompilationResult, code: String): List[CompileWarning] {
+    val found = new ArrayList[CompileWarning]()
+    foreach warning in result.diagnostics().warnings() {
+      if warning.category().code() == code { found.add(warning) }
+    }
+    return found
+  }
+
+  def checkedWarnings(source: String, code: String, file: String = "W.on"): List[CompileWarning] {
+    val result = compileWarnings(source, WarningLevel::On, file)
+    assert(!result.hasErrors(), result.diagnostics().toString())
+    return warnings(result, code)
+  }
+
+  def warningMessages(source: String, code: String, file: String = "W.on"): List[String] {
+    val messages = new ArrayList[String]()
+    foreach warning in checkedWarnings(source, code, file) { messages.add(warning.message()) }
+    return messages
+  }
+
+  def compileFiles(files: List[InputSource]): CompilationResult {
+    val config = new CompilerConfig(["."], null, "UTF-8", "", 10)
+    return new OnionCompiler(config).compileDetailed(files)
+  }
+
+  def fileCodes(files: List[InputSource], includeErrors: Boolean = false): List[String] {
+    val result = compileFiles(files)
+    val codes = new ArrayList[String]()
+    foreach warning in result.diagnostics().warnings() { codes.add(warning.category().code()) }
+    if includeErrors { codes.addAll(presentCodes(result.allErrors())) }
+    return codes
+  }
+
+  def w12Lines(source: String): List[Integer] {
+    val result = compileWarnings(source)
+    assert(!result.hasErrors(), result.diagnostics().toString())
+    val lines = new ArrayList[Integer]()
+    foreach warning in warnings(result, "W0012") { lines.add(warning.location()!!.line()) }
+    return lines
+  }
+}

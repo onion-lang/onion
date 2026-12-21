@@ -1,0 +1,51 @@
+import {
+  regression.WarningSuite
+}
+
+class NullToNonNullableSuperCallSpec extends WarningSuite {
+public:
+  def this {
+    test("warns for extends P(null) and : this(a, null)") {
+      val lines = w12Lines("""class P(val n: String)
+class C extends P(null) { }
+class D(val a: Int, val b: String) {
+public:
+  def this(a: Int) : this(a, null) { }
+}
+""")
+      assertEquals(lines, [2, 5])
+    }
+
+    test("stays silent for a nullable parameter and a Java superclass") {
+      val lines = w12Lines("""class P(val n: String?)
+class C extends P(null) { }
+class T extends java.lang.Thread(null as java.lang.Runnable) { }
+""")
+      assert(lines.isEmpty())
+    }
+
+    test("substitutes a generic parent's type arguments before deciding") {
+      val lines = w12Lines("""class G[T](val x: T)
+class H extends G[String?](null) { }
+class W[U] extends G[U](null) { }
+class S extends G[String](null) { }
+""")
+      assertEquals(lines, [4])
+    }
+
+    test("stays silent for : this(null) into a bare type parameter, warns for a non-null bound") {
+      val lines = w12Lines("""class D[T](val a: T) {
+public:
+  def this() : this(null) { }
+}
+class B[T extends Object](val a: T) {
+public:
+  def this() : this(null) { }
+}
+""")
+      assertEquals(lines, [7])
+    }
+  }
+}
+
+new NullToNonNullableSuperCallSpec().run()

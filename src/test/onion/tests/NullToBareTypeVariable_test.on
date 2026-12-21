@@ -1,0 +1,50 @@
+import {
+  regression.WarningSuite
+}
+
+class NullToBareTypeVariableSpec extends WarningSuite {
+public:
+  def this {
+    test("does not warn inside the generic class (the issue's repro)") {
+      val lines = w12Lines("""class D[T](val a: T) {
+public:
+  def m(x: T): void { }
+  def k(): void { m(null); val d = new D[T](null) }
+  def j(): void { this.m(null); val y: T = null }
+}
+println("ok")
+""")
+      assert(lines.isEmpty())
+    }
+
+    test("still warns for [T extends Object]") {
+      val lines = w12Lines("""class E[T extends Object](val a: T) {
+public:
+  def m(x: T): void { }
+  def k(): void {
+    m(null)
+    val e = new E[T](null)
+    val y: T = null
+  }
+}
+println("ok")
+""")
+      assertEquals(lines, [5, 6, 7])
+    }
+
+    test("still warns when the receiver pins T to a non-null type") {
+      val lines = w12Lines("""class D[T](val a: T) {
+public:
+  def m(x: T): void { }
+}
+new D[String]("a").m(null)
+new D[Object]("a").m(null)
+new D[String?]("a").m(null)
+val d = new D[String](null)
+""")
+      assertEquals(lines, [5, 6, 8])
+    }
+  }
+}
+
+new NullToBareTypeVariableSpec().run()

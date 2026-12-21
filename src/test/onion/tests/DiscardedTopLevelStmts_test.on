@@ -1,0 +1,48 @@
+import {
+  regression.WarningSuite
+}
+
+class DiscardedTopLevelStmtsSpec extends WarningSuite {
+public:
+  def this {
+    test("warns when bare top-level statements coexist with a main") {
+      val result = compileWarnings("""
+IO::println("bare one")
+IO::println("bare two")
+def main(args: String[]): void { IO::println("main") }
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0014").size() == 1)
+    }
+
+    test("does NOT warn for a top-level val/var field initializer with a main") {
+      val result = compileWarnings("""
+val greeting: String = "hi"
+def main(args: String[]): void { IO::println(greeting) }
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0014").isEmpty())
+    }
+
+    test("does NOT warn when there is no main (top-level statements run)") {
+      val result = compileWarnings("""
+IO::println("this runs")
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0014").isEmpty())
+    }
+
+    test("names the source file even when it is the very first warning of the compilation (#2241)") {
+      val result = compileWarnings("""
+IO::println("bare")
+def main(args: String[]): void { IO::println("main") }
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      val warnings = warnings(result, "W0014")
+      assert(warnings.size() == 1)
+      assert(warnings.get(0).sourceFile() == "W.on")
+    }
+  }
+}
+
+new DiscardedTopLevelStmtsSpec().run()

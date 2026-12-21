@@ -1,0 +1,71 @@
+import {
+  regression.WarningSuite
+  onion.compiler.WarningLevel
+}
+
+class DiscardedBuilderResultWarningSpec extends WarningSuite {
+  def compile(body: String, level: WarningLevel = WarningLevel::On): onion.compiler.pipeline.CompilationResult =
+    compileWarnings("""
+class Test {
+public:
+  static def main(args: String[]): void {
+#{body}
+  }
+}
+""", level)
+
+public:
+  def this {
+    test("warns when a header() step is dropped as a statement") {
+      val result = compile("""    val req = Http::request("GET", "http://localhost/")
+    req.header("A", "b")
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0019").size() == 1)
+    }
+
+    test("warns when the dropped step is the only statement of an if branch") {
+      val result = compile("""    val req = Http::request("GET", "http://localhost/")
+    if args.length > 0 { req.header("A", "b") }
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0019").size() == 1)
+    }
+
+    test("does not warn when the result is bound or chained") {
+      val result = compile("""    val req = Http::request("GET", "http://localhost/")
+    val r2 = req.header("A", "b")
+    val r3 = req.header("A", "b").header("C", "d")
+    IO::println(r2.toString() + r3.toString())
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0019").isEmpty())
+    }
+
+    test("does not warn for a mutable Java builder such as StringBuilder") {
+      val result = compile("""    val sb = new StringBuilder()
+    sb.append("x")
+    IO::println(sb.toString())
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0019").isEmpty())
+    }
+
+    test("does not warn for Future::onSuccess, which mutates and returns this") {
+      val result = compile("""    val f: Future[String] = Future::async { "x" }
+    f.onSuccess((s) -> IO::println(s))
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0019").isEmpty())
+    }
+
+    test("fails compilation under warnings-as-errors") {
+      val result = compile("""    val req = Http::request("GET", "http://localhost/")
+    req.header("A", "b")
+""", WarningLevel::Error)
+      assert(result.hasErrors(), result.diagnostics().toString())
+    }
+  }
+}
+
+new DiscardedBuilderResultWarningSpec().run()

@@ -1,0 +1,33 @@
+import {
+  regression.WarningSuite
+  onion.compiler.StringInputSource
+}
+
+class TopLevelValOtherEntrySpec extends WarningSuite {
+  val a: String = """val k = Math::abs(0 - 5)
+class K { public: static def get(): Int = k }
+"""
+
+  val b: String = """class Main { public: static def main(args: String[]): void { println(K::get()) } }
+"""
+
+public:
+  def this {
+    test("warns when another file is compiled with it") {
+      assert(fileCodes([new StringInputSource(a, "A.on"), new StringInputSource(b, "B.on")]).contains("W0032"))
+    }
+
+    test("does not warn in a single-file script") {
+      assert(!fileCodes([new StringInputSource(a, "A.on")]).contains("W0032"))
+    }
+
+    test("does not warn for a literal val (it is a class-file constant)") {
+      val lit = """val k = 5
+class K { public: static def get(): Int = k }
+"""
+      assert(!fileCodes([new StringInputSource(lit, "A.on"), new StringInputSource(b, "B.on")]).contains("W0032"))
+    }
+  }
+}
+
+new TopLevelValOtherEntrySpec().run()

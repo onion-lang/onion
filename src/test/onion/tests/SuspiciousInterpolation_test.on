@@ -1,0 +1,84 @@
+import {
+  regression.WarningSuite
+}
+
+class SuspiciousInterpolationSpec extends WarningSuite {
+public:
+  def this {
+    test("warns on ${expr} form") {
+      val result = compileWarnings("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val a: String = "hi"
+    return "value is ${a}"
+  }
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0013").size() == 1)
+    }
+
+    test("warns on $identifier form") {
+      val result = compileWarnings("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val a: String = "hi"
+    return "var is $a"
+  }
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0013").size() == 1)
+    }
+
+    test("does NOT warn on a lone $ before a digit (price string)") {
+      val result = compileWarnings("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    return "the price is $5 and $10"
+  }
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0013").isEmpty())
+    }
+
+    test("does NOT warn on a trailing or standalone $") {
+      val result = compileWarnings("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    return "cost: $" + " and $"
+  }
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0013").isEmpty())
+    }
+
+    test("emits at most one warning per literal") {
+      val result = compileWarnings("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val a: String = "hi"
+    return "two vars $a and ${a} in one literal"
+  }
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0013").size() == 1)
+    }
+
+    test(("does NOT warn on plain strings or #" + "{} interpolation")) {
+      val result = compileWarnings(("\nclass Test {\npublic:\n  static def main(args: String[]): String {\n    val a: String = \"hi\"\n    return \"plain string, and #" + "{a} interpolated, and #" + "{a} again\"\n  }\n}\n"))
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0013").isEmpty())
+    }
+  }
+}
+
+new SuspiciousInterpolationSpec().run()

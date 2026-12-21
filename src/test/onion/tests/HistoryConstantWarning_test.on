@@ -1,0 +1,35 @@
+import {
+  regression.WarningSuite
+}
+
+class HistoryConstantWarningSpec extends WarningSuite {
+  def w24(source: String): List[String] = warningMessages(source, "W0024", "H.on")
+
+public:
+  def this {
+    test("stays silent for a constant history on a class that writes a field") {
+      val src = """class ConstHist {
+  var total: Int
+  history 1 >= 0
+public:
+  def this { total = 0 }
+  def add(k: Int): void { total = total + k }
+}"""
+      assert(w24(src).isEmpty())
+    }
+
+    test("still warns for a history over a method call") {
+      val src = """class CallHist {
+  var total: Int
+  history x() >= old(x())
+public:
+  def this { total = 0 }
+  def x(): Int = total
+  def add(k: Int): void { total = k }
+}"""
+      assert(w24(src).size() == 1)
+    }
+  }
+}
+
+new HistoryConstantWarningSpec().run()

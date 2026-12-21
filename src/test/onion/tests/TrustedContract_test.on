@@ -1,0 +1,45 @@
+import {
+  regression.WarningSuite
+}
+
+class TrustedContractSpec extends WarningSuite {
+  def w27(source: String): List[String] = warningMessages(source, "W0027", "T.on")
+
+public:
+  def this {
+    test("lists a @Trusted method that states a contract") {
+      val src = """class Math2 {
+public:
+  @Trusted
+  def double(x: Int): Int
+    requires x >= 0
+    ensures result >= x
+  { return x * 2 }
+}"""
+      val ws = w27(src)
+      assert(ws.size() == 1 && ws.get(0).contains("'double'"), ws.toString())
+    }
+
+    test("says nothing about a method that is not @Trusted") {
+      val src = """class Math2 {
+public:
+  def double(x: Int): Int
+    requires x >= 0
+    ensures result >= x
+  { return x * 2 }
+}"""
+      assert(w27(src).isEmpty())
+    }
+
+    test("says nothing about a @Trusted method with no contract: there is nothing to trust") {
+      val src = """class Math2 {
+public:
+  @Trusted
+  def double(x: Int): Int { return x * 2 }
+}"""
+      assert(w27(src).isEmpty())
+    }
+  }
+}
+
+new TrustedContractSpec().run()

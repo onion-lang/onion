@@ -1,0 +1,67 @@
+import {
+  regression.WarningSuite
+  onion.compiler.WarningLevel
+}
+
+class NullToNonNullableSpec extends WarningSuite {
+public:
+  def this {
+    test("warns on declaration and assignment, but not for nullable targets") {
+      val result = compileWarnings("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val s: String = null
+    val ok: String? = null
+    var t: String = "x"
+    t = null
+    return "" + s + ok + t
+  }
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      val w12 = warnings(result, "W0012")
+      assert(w12.size() == 2)
+    }
+
+    test("fails compilation under warnings-as-errors") {
+      val result = compileWarnings("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val s: String = null
+    return s
+  }
+}
+""", WarningLevel::Error)
+      assert(result.hasErrors(), result.diagnostics().toString())
+    }
+
+    test("warns when null is passed as a non-nullable argument") {
+      val result = compileWarnings("""
+class Test {
+public:
+  static def shout(s: String): String { return s + "!" }
+  static def main(args: String[]): String {
+    return shout(null)
+  }
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0012").size() > 0)
+    }
+
+    test("names the source file even when it is the very first warning of the compilation (#2238)") {
+      val result = compileWarnings("""
+def f(s: String): String = s
+val a = f(null)
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      val w12 = warnings(result, "W0012")
+      assert(w12.size() == 1)
+      assert(w12.get(0).sourceFile() == "W.on")
+    }
+  }
+}
+
+new NullToNonNullableSpec().run()

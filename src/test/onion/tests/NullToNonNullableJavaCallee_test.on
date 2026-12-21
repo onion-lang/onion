@@ -1,0 +1,112 @@
+import {
+  regression.WarningSuite
+  onion.compiler.WarningLevel
+}
+
+class NullToNonNullableJavaCalleeSpec extends WarningSuite {
+  def libraryDir(source: String): java.nio.file.Path {
+    val dir = java.nio.file.Files::createTempDirectory("onion-w0012-lib").toRealPath()
+    library = dir
+    val result = compileWarnings(source, WarningLevel::Off, "Lib.on", [])
+    assert(!result.hasErrors(), result.diagnostics().toString())
+    foreach c in result.classes() {
+      val file = dir.resolve(c.className().replace(".", "/") + ".class")
+      java.nio.file.Files::createDirectories(file.getParent())
+      java.nio.file.Files::write(file, c.content())
+    }
+    return dir
+  }
+
+  var library: java.nio.file.Path? = null
+
+public:
+  def afterEach(): void {
+    if library != null {
+      val path = library!!
+      new onion.tools.project.OnionProjectFiles().deleteTree(path, path.getParent())
+      library = null
+    }
+  }
+
+  def this {
+    test("does not warn when null is passed to a Java static method's Object/varargs parameter") {
+      val result = compileWarnings("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    return String::format("%s", null)
+  }
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      val w12 = warnings(result, "W0012")
+      assert(w12.isEmpty())
+    }
+
+    test("does not warn when null is passed into a Java static generic vararg method") {
+      val result = compileWarnings("""
+import { java.util.Arrays }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val xs = Arrays::asList(1, null)
+    return "" + xs.size()
+  }
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      val w12 = warnings(result, "W0012")
+      assert(w12.isEmpty())
+    }
+
+    test("still warns when null is passed to an Onion-declared method's non-nullable parameter") {
+      val result = compileWarnings("""
+class Test {
+public:
+  static def shout(s: String): String { return s + "!" }
+  static def main(args: String[]): String {
+    return shout(null)
+  }
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0012").size() > 0)
+    }
+
+    test("still warns when the callee is an Onion class compiled separately (tests/ against src/)") {
+      val dir = libraryDir("""class Lib {
+public:
+  static def shout(s: String): String { return s + "!" }
+}
+""")
+      val result = compileWarnings("""class Test {
+public:
+  static def main(args: String[]): String {
+    return Lib::shout(null)
+  }
+}
+""", WarningLevel::On, "W.on", [dir.toString()])
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0012").size() > 0)
+    }
+
+    test("still warns when a Java parameter is the receiver's own type argument (List[String].add)") {
+      val result = compileWarnings("""import { java.util.ArrayList; java.util.HashMap }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val xs: List[String] = new ArrayList[String]()
+    xs.add(null)
+    val m: Map[String, String] = new HashMap[String, String]()
+    m.put("k", null)
+    return "" + xs.size()
+  }
+}
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0012").size() == 2)
+    }
+  }
+}
+
+new NullToNonNullableJavaCalleeSpec().run()

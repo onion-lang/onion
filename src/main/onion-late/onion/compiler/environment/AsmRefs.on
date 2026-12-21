@@ -25,7 +25,6 @@ import {
   org.objectweb.asm.tree.FieldNode
   org.objectweb.asm.tree.MethodNode
   scala.Option as SOption
-  scala.collection.immutable.List as SList
   scala.jdk.javaapi.CollectionConverters
 }
 
@@ -85,13 +84,13 @@ public:
     return OnionTypeConversions::fromAsm(table, AsmType::getType(field.desc))
   }
 
-  static def clauses(node: MethodNode, name: String): SList[AST.Expression] {
+  static def clauses(node: MethodNode, name: String): List[AST.Expression] {
     val expressions = new ArrayList[AST.Expression]()
     foreach text in reader.contractTexts(node, name) {
       val parsed = ContractText::read(text)
       if parsed.isDefined() { expressions.add(parsed.get()) }
     }
-    return CollectionConverters::asScala(expressions).toList()
+    return List::copyOf(expressions)
   }
 
   /** Rebuild a type parameter's bounds from the compiler-supplied dictionary arguments. */
@@ -195,7 +194,7 @@ public:
     synchronized def contract(): ContractClauses {
       if clauses == null {
         clauses = new ContractClauses(MemberTypes::clauses(node, "requires"), MemberTypes::clauses(node, "ensures"),
-          CollectionConverters::asScala(MemberTypes::reader.contractTexts(node, "params")).toList())
+          List::copyOf(MemberTypes::reader.contractTexts(node, "params")))
       }
       return clauses!!
     }

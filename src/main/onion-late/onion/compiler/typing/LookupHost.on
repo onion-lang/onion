@@ -5,10 +5,10 @@ import {
   onion.compiler.SemanticError
   onion.compiler.TypedAST
   onion.compiler.Typing
-  onion.compiler.typing.session.TypingBodyContext
+  onion.compiler.typing.session.BodyTypingContext
 }
 
-final class LookupHost(val typing: Typing, val bodyContext: TypingBodyContext) {
+final class LookupHost(val typing: Typing, val bodyContext: BodyTypingContext) {
 public:
   def findMethods(target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method[] =
     MethodResolution::findMethods(target, name, params, bodyContext.table())

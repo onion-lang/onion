@@ -17,8 +17,8 @@ import onion.compiler.TypedAST.*
  * A type of null means the node did not resolve (its error reported).
  */
 trait TypeNodeResolution {
-  def mapFrom(typeNode: AST.TypeNode, mapper: NameResolver, banRaw: Boolean): Type
-  def mapFromExtensionReceiver(typeNode: AST.TypeNode, mapper: NameResolver): Type
+  def mapFrom(typeNode: AST.TypeNode, mapper: TypeNameResolver, banRaw: Boolean): Type
+  def mapFromExtensionReceiver(typeNode: AST.TypeNode, mapper: TypeNameResolver): Type
   /** Each argument's declared type (a vararg's as an array); null when any does not resolve. */
   def typesOf(arguments: JList[AST.Argument]): Array[Type]
   /** The type parameters declared by `nodes`, in order, each a [[TypeParam]]. */

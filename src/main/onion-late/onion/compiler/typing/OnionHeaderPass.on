@@ -362,15 +362,15 @@ final class HeaderPassAccess {
     val declared: AST.ModuleDeclaration? = unit().`module`()
     return if declared != null { declared.name() } else { null }
   }
-  def resolverFor(name: String, imports: Imports[ImportItem]): NameResolver =
-    new NameResolver(onion.compiler.typing.session.NameResolutionContext::fromTyping(typing, imports), name)
+  def resolverFor(name: String, imports: Imports[ImportItem]): TypeNameResolver =
+    new OnionNameResolution(typing, imports, name)
 public:
   def this(typing: onion.compiler.Typing, unitContext: onion.compiler.typing.session.TypingUnitContext) {
     this.typing = typing
     this.unitContext = unitContext
   }
 
-  def unit(): AST.CompilationUnit = unitContext.unit()
+  def unit(): AST.CompilationUnit = unitContext.unit
   def table(): onion.compiler.ClassTable = typing.table_()
   def rootClass(): TypedAST.ClassType = typing.table_().rootClass()
   def topClass(): String = typing.topClass()
@@ -381,7 +381,7 @@ public:
     val m = moduleName()
     return if m != null { m + ".*" } else { "*" }
   }
-  def setStaticImports(list: StaticImportList): void { unitContext.`staticImports_$eq`(list) }
+  def setStaticImports(list: StaticImportList): void { unitContext.setStaticImports(list) }
 
   def toplevels(): AST.Toplevel[] {
     val xs = unit().toplevelsList()

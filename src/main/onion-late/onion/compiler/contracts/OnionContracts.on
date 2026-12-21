@@ -9,7 +9,6 @@ import {
   onion.compiler.NodeVisitor
   onion.compiler.OnionAstScans
   onion.compiler.parser.OnionParser
-  onion.compiler.rewrite.Glue
   onion.compiler.contracts.smt.SatSolver
   onion.compiler.contracts.smt.RupCheck
   scala.collection.immutable.List as SList
@@ -844,11 +843,11 @@ private:
     val found = (methods as java.util.Map[String, ContractClauses]).get(callee)
     if found == null { return null }
     val c = found as ContractClauses
-    val names = Glue::list(c.params())
+    val names = c.params()
     if names.size() != args.size() { return null }
     val values = actuals(args, env)
     if values == null { return null }
-    return contracted(names, values as ArrayList[Int[]], Glue::list(c.`requires`()), Glue::list(c.`ensures`()))
+    return contracted(names, values as ArrayList[Int[]], c.`requires`(), c.`ensures`())
   }
 
   /** A fresh result; the callee's scope binds its parameters to the actuals and `result` to that word. */

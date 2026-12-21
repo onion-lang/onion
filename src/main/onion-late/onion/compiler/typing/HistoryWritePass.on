@@ -20,7 +20,6 @@ import {
   onion.compiler.environment.AsmRefs
   onion.compiler.generics.Erasure
   scala.Option as SOption
-  scala.collection.immutable.Map as SMap
   scala.collection.immutable.Seq as SSeq
   scala.jdk.javaapi.CollectionConverters
 }
@@ -28,7 +27,7 @@ import {
 /** During typing, report broken histories and remove runtime guards only
  *  after a proof. During verification, collect counterexamples for replay
  *  using the bindings saved by typing and the build's dependency classes. */
-final class HistoryWritePass(val typing: Typing?, val dependencies: ClassTable?, val bindings: SOption[SMap[AST.Node, TypedAST.Node]]) {
+final class HistoryWritePass(val typing: Typing?, val dependencies: ClassTable?, val bindings: SOption[java.util.Map[AST.Node, TypedAST.Node]]) {
   val proofs: ArrayList[String] = new ArrayList[String]()
   val pending: ArrayList[Unchecked] = new ArrayList[Unchecked]()
   val examples: ArrayList[Repro] = new ArrayList[Repro]()
@@ -56,7 +55,7 @@ final class HistoryWritePass(val typing: Typing?, val dependencies: ClassTable?,
   }
 
 public:
-  def this(typing: Typing): this(typing, null, SOption::empty[SMap[AST.Node, TypedAST.Node]]()) {}
+  def this(typing: Typing): this(typing, null, SOption::empty[java.util.Map[AST.Node, TypedAST.Node]]()) {}
 
   record Repro(sourceFile: String, cls: AST.ClassDeclaration, method: AST.MethodDeclaration, field: String, op: String,
                before: Map[String, JInteger], declaredIn: String) {
@@ -125,7 +124,7 @@ public:
     logic.prove(method, field, op, new HashSet[String](intFields), invariants, ContractClasses::methods(callees), builtCallees(method))
   def typed(node: AST.Node): TypedAST.Node {
     if typing != null { return ScalaInterop::orNull(typing!!.typedNodeOf(node)) }
-    if bindings.isDefined() { return ScalaInterop::orNull(bindings.get().get(node)) }
+    if bindings.isDefined() { return bindings.get().get(node) }
     return null as TypedAST.Node
   }
   def descriptor(t: TypedAST.Type): String = Erasure::asmType(t).getDescriptor()

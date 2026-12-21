@@ -515,7 +515,7 @@ public:
   }
 
   def toplevels(): AST.Toplevel[] {
-    val xs = unitContext.unit().toplevelsList()
+    val xs = unitContext.unit.toplevelsList()
     val out = new AST.Toplevel[xs.size()]
     var i = 0
     val it = xs.iterator()
@@ -524,13 +524,13 @@ public:
   }
   def useTopClassMapper(): void {
     val m = typing.findTopClassMapper()
-    if !m.isEmpty() { unitContext.`currentMapper_$eq`(m.get() as NameResolver) }
+    if !m.isEmpty() { unitContext.setCurrentMapper(m.get() as TypeNameResolver) }
   }
   /** Makes `clazz` the class being checked, with its own name resolver. */
   def enter(clazz: TypedAST.ClassDefinition): void {
-    unitContext.`currentDefinition_$eq`(clazz)
+    unitContext.setCurrentDefinition(clazz)
     val m = typing.find(clazz.name())
-    if !m.isEmpty() { unitContext.`currentMapper_$eq`(m.get() as NameResolver) }
+    if !m.isEmpty() { unitContext.setCurrentMapper(m.get() as TypeNameResolver) }
   }
   def currentDefinition(): TypedAST.ClassDefinition = unitContext.currentDefinition()
   /** The typed node of a declaration; null when it has none. */

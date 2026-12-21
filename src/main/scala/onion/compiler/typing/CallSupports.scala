@@ -4,7 +4,7 @@ import scala.jdk.CollectionConverters.*
 
 import onion.compiler.*
 import onion.compiler.TypedAST.*
-import onion.compiler.typing.session.TypingBodyContext
+import onion.compiler.typing.session.BodyTypingContext
 
 import scala.jdk.javaapi.CollectionConverters
 

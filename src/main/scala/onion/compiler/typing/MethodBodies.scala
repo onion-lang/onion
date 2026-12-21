@@ -2,7 +2,7 @@ package onion.compiler.typing
 
 import onion.compiler.*
 import onion.compiler.TypedAST.*
-import onion.compiler.typing.session.{TypingBodyContext, TypingUnitContext}
+import onion.compiler.typing.session.{BodyTypingContext, TypingUnitContext}
 
 /** Default arguments used by the method and type body hosts. */
 trait ParameterDefaults {

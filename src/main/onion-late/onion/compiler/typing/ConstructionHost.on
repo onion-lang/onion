@@ -10,7 +10,7 @@ import {
   onion.compiler.TypedAST
   onion.compiler.Typing
   onion.compiler.toolbox.OnionBoxingRules
-  onion.compiler.typing.session.TypingBodyContext
+  onion.compiler.typing.session.BodyTypingContext
   java.util.ArrayList
 }
 
@@ -24,7 +24,7 @@ public:
   def isVararg(): Boolean = vararg
 }
 
-final class ConstructionHost(val typing: Typing, val bodyContext: TypingBodyContext, val body: TypingBody) {
+final class ConstructionHost(val typing: Typing, val bodyContext: BodyTypingContext, val body: TypingBody) {
   // A vararg failure reported here must not produce a second not-found diagnostic.
   val sentinel: Object = new Object()
 public:

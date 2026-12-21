@@ -15,7 +15,7 @@ import {
   onion.compiler.SemanticError
   onion.compiler.StaticImportItem
   onion.compiler.Typing
-  onion.compiler.typing.session.TypingBodyContext
+  onion.compiler.typing.session.BodyTypingContext
   scala.jdk.javaapi.CollectionConverters
 }
 
@@ -180,7 +180,7 @@ final class OnionStaticCalls conforms StaticCalls {
     host.staticApplicables(typeRef, candidates, node, params, expected as TypedAST.Type, CallBits::noTypes2())
 
 public:
-  def this(calls: CallTypingContext, bodyContext: TypingBodyContext?, fallback: MethodCallFallbackSupport?) {
+  def this(calls: CallTypingContext, bodyContext: BodyTypingContext?, fallback: MethodCallFallbackSupport?) {
     this.host = new MethodCallReach(calls, bodyContext, fallback)
   }
 
@@ -422,7 +422,7 @@ final class OnionStaticImportCalls conforms StaticImportCalls {
   }
 
 public:
-  def this(calls: CallTypingContext, bodyContext: TypingBodyContext?, fallback: MethodCallFallbackSupport?) {
+  def this(calls: CallTypingContext, bodyContext: BodyTypingContext?, fallback: MethodCallFallbackSupport?) {
     this.host = new MethodCallReach(calls, bodyContext, fallback)
     this.memo = new HashMap[String, ArrayList[ImportedStatics]]()
   }
@@ -525,7 +525,7 @@ final class OnionSuperCalls {
   }
 
 public:
-  def this(calls: CallTypingContext, bodyContext: TypingBodyContext?, fallback: MethodCallFallbackSupport?) {
+  def this(calls: CallTypingContext, bodyContext: BodyTypingContext?, fallback: MethodCallFallbackSupport?) {
     this.host = new MethodCallReach(calls, bodyContext, fallback)
   }
 
@@ -746,7 +746,7 @@ final class OnionInstanceCalls conforms InstanceCalls {
   def newCall(target: TypedAST.Term, m: TypedAST.Method, params: TypedAST.Term[]): TypedAST.Term = new TypedAST.Call(target, m, params)
 
 public:
-  def this(calls: CallTypingContext, bodyContext: TypingBodyContext?, fallback: MethodCallFallbackSupport?) {
+  def this(calls: CallTypingContext, bodyContext: BodyTypingContext?, fallback: MethodCallFallbackSupport?) {
     this.host = new MethodCallReach(calls, bodyContext, fallback)
   }
 
@@ -953,7 +953,7 @@ final class OnionMethodCallLogic conforms MethodCallLogic {
     prefix + Character::toString(Character::toUpperCase(name.charAt(0))) + name.substring(1)
 
 public:
-  def this(calls: CallTypingContext, bodyContext: TypingBodyContext?, fallback: MethodCallFallbackSupport?) {
+  def this(calls: CallTypingContext, bodyContext: BodyTypingContext?, fallback: MethodCallFallbackSupport?) {
     this.host = new MethodCallReach(calls, bodyContext, fallback)
   }
 
@@ -1057,7 +1057,7 @@ public:
  */
 final class MethodCallReach {
   val calls: CallTypingContext
-  val bodyContext: TypingBodyContext?
+  val bodyContext: BodyTypingContext?
   val fallback: MethodCallFallbackSupport?
   val typing: Typing
   val overloads: CallOverloadSupport
@@ -1078,7 +1078,7 @@ final class MethodCallReach {
   static def fly(fallback: MethodCallFallbackSupport?): MethodCallFallbackSupport = fallback as MethodCallFallbackSupport
 
 public:
-  def this(calls: CallTypingContext, bodyContext: TypingBodyContext?, fallback: MethodCallFallbackSupport?) {
+  def this(calls: CallTypingContext, bodyContext: BodyTypingContext?, fallback: MethodCallFallbackSupport?) {
     this.calls = calls
     this.bodyContext = bodyContext
     this.fallback = fallback
@@ -1095,13 +1095,13 @@ public:
   def table(): ClassTable = typing.table_()
   /** The class whose body is typed; for a `C::m(..)` call, the one the typing session names. */
   def definition(): TypedAST.ClassDefinition {
-    if bodyContext != null { return (bodyContext as TypingBodyContext).definition() }
+    if bodyContext != null { return (bodyContext as BodyTypingContext).definition() }
     return typing.currentDefinition()
   }
   def rootClass(): TypedAST.ClassType = typing.rootClass()
   def report(error: SemanticError, node: AST.Node, items: Object[]): void {
     if bodyContext != null {
-      (bodyContext as TypingBodyContext).report(error, node, CallReachParts::seqOf(items))
+      (bodyContext as BodyTypingContext).report(error, node, CallReachParts::seqOf(items))
     } else {
       typing.report(error, node, CallReachParts::seqOf(items))
     }
@@ -1112,8 +1112,8 @@ public:
     val resolved: Object = typing.withSuppressedReporting(() -> JBoolean::valueOf(typing.mapFrom(node).isDefined()))
     return (resolved as JBoolean).booleanValue()
   }
-  def loadOrNull(name: String): TypedAST.ClassType = unwrap((bodyContext as TypingBodyContext).loadOption(name))
-  def staticImportItems(): StaticImportItem[] = (bodyContext as TypingBodyContext).staticImportedList().getItems()
+  def loadOrNull(name: String): TypedAST.ClassType = unwrap((bodyContext as BodyTypingContext).loadOption(name))
+  def staticImportItems(): StaticImportItem[] = (bodyContext as BodyTypingContext).staticImportedList().getItems()
 
   // ---- arguments
   def args(xs: java.util.List[AST.Expression]): AST.Expression[] = expressionArray(xs)
@@ -1161,7 +1161,7 @@ public:
     return false
   }
   def findMethods(target: TypedAST.ObjectType, name: String, params: TypedAST.Term[], accessibleOnly: Boolean): TypedAST.Method[] {
-    val context = bodyContext as TypingBodyContext
+    val context = bodyContext as BodyTypingContext
     return MethodCallGlue::findMethods(context.table(), context.definition(), target, name, params, accessibleOnly)
   }
   def staticApplicables(typeRef: TypedAST.ClassType, candidates: java.util.Collection[TypedAST.Method], node: AST.Node, params: TypedAST.Term[],

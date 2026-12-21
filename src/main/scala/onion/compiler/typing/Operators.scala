@@ -7,7 +7,7 @@ import onion.compiler.TypedAST.BinaryTerm.Kind as BinaryKind
 import onion.compiler.TypedAST.BinaryTerm.Kind.*
 import onion.compiler.TypedAST.UnaryTerm.Kind as UnaryKind
 import onion.compiler.TypedAST.UnaryTerm.Kind.*
-import onion.compiler.typing.session.TypingBodyContext
+import onion.compiler.typing.session.BodyTypingContext
 
 /**
  * The binary and unary operators typed. `OnionOperatorTyping.on` implements it.

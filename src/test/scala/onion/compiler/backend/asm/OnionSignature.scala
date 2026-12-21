@@ -1,21 +1,5 @@
 package onion.compiler.backend.asm
 
-import java.nio.charset.StandardCharsets.UTF_8
-
-import onion.compiler.TypedAST
-import onion.compiler.TypedAST.{
-  AppliedClassType,
-  ArrayType,
-  BasicType,
-  BottomType,
-  ClassType,
-  NullableType,
-  Type,
-  TypeVariableType,
-  WildcardType
-}
-import org.objectweb.asm.{Attribute, ByteVector, ClassReader, ClassWriter, FieldVisitor, Label, MethodVisitor}
-
 /**
  * The `OnionSignature` class-file attribute: a member's types as Onion sees them.
  *
@@ -60,69 +44,9 @@ object OnionSignature:
   val Name: String = "OnionSignature"
   val Version: Int = 1
 
-  // ---------------------------------------------------------------------------------------
-  // The attribute
-
-  /** The attribute as ASM carries it; `value` is null when the content could not be read. */
-  final class Attr(val value: String) extends Attribute(Name):
-    def this() = this(null)
-
-    override protected def read(
-      reader: ClassReader, offset: Int, length: Int, charBuffer: Array[Char],
-      codeAttributeOffset: Int, labels: Array[Label]
-    ): Attribute =
-      try
-        val bytes = new Array[Byte](length)
-        var i = 0
-        while i < length do
-          bytes(i) = reader.readByte(offset + i).toByte
-          i += 1
-        new Attr(new String(bytes, UTF_8))
-      catch case _: RuntimeException => new Attr(null)
-
-    override protected def write(
-      writer: ClassWriter, code: Array[Byte], codeLength: Int, maxStack: Int, maxLocals: Int
-    ): ByteVector =
-      val bytes = value.getBytes(UTF_8)
-      new ByteVector(bytes.length).putByteArray(bytes, 0, bytes.length)
-
-  /** What a ClassReader must be given to hand the attribute over instead of skipping it. */
-  def prototypes: Array[Attribute] = Array(new Attr())
-
-  /** The signature text among a member's non-standard attributes, or null. */
-  def find(attrs: java.util.List[Attribute]): String =
-    if attrs == null then null
-    else
-      var found: String = null
-      val it = attrs.iterator
-      while it.hasNext && found == null do
-        it.next() match
-          case a: Attr => found = a.value
-          case _       =>
-      found
-
-  // ---------------------------------------------------------------------------------------
-  // Writing
-
-  def emitMethod(mv: MethodVisitor, arguments: Array[Type], returnType: Type): Unit =
-    methodText(arguments, returnType).foreach(text => mv.visitAttribute(new Attr(text)))
-
-  def emitField(fv: FieldVisitor, fieldType: Type): Unit =
-    fieldText(fieldType).foreach(text => fv.visitAttribute(new Attr(text)))
-
-  /** The text for a method or constructor, when its types say more than its descriptor can. */
-  def methodText(arguments: Array[Type], returnType: Type): Option[String] =
-    Option(SignatureEncoder.inOnion.onionMethodText(arguments, returnType))
-
-  /** The text for a field, when its type says more than its descriptor can. */
-  def fieldText(fieldType: Type): Option[String] =
-    Option(SignatureEncoder.inOnion.onionFieldText(fieldType))
-
-  // ---------------------------------------------------------------------------------------
-  // Reading
-
-  // The grammar as a Scala model: the reader itself is written in Onion; `parse` stays as the
-  // executable reference for the grammar above, which the specs check.
+  // Exercise the production attribute while keeping this grammar model independent of the reader.
+  type Attr = OnionSignatureAttr
+  def prototypes = MemberMetadata.prototypes()
 
   /** A parsed type, before its names are resolved against a class table. */
   enum Node:
@@ -219,19 +143,3 @@ object OnionSignature:
       case '+' => next(); Argument.Extends(tpe())
       case '-' => next(); Argument.Super(tpe())
       case _   => Argument.Exact(tpe())
-
-  /** How a reader turns the names in a signature into the types of its own compilation. */
-  type Resolver = SignatureResolver
-
-  /**
-   * A method's or constructor's parameter and return types from its attribute text. None,
-   * so that the caller falls back to the descriptor, unless the text parses, resolves and
-   * erases to `descriptor`. The reader is written in Onion ([[SignatureReader]]).
-   */
-  def readMethod(text: String, descriptor: String, r: Resolver): Option[(Array[Type], Type)] =
-    val read = SignatureReader.inOnion.readMethod(text, descriptor, r)
-    if read == null then None else Some((read.init, read.last))
-
-  /** A field's type from its attribute text, under the same rule as [[readMethod]]. */
-  def readField(text: String, descriptor: String, r: Resolver): Option[Type] =
-    Option(SignatureReader.inOnion.readField(text, descriptor, r))

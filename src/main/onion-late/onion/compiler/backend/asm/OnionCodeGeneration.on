@@ -24,30 +24,30 @@ import {
  */
 final class ClassGenState {
   var hostClass: TypedAST.ClassDefinition
-  var classBook: ClassBook
-  var closureEmitter: ClosureEmitter? = null
-  internal var lastVisitor: CodeVisitor? = null
+  var classBook: OnionClassBook
+  var closureEmitter: OnionClosures? = null
+  internal var lastVisitor: OnionCodeVisitor? = null
   internal var lastGen: GeneratorAdapter? = null
-  internal var lastLocals: LocalVarContext? = null
+  internal var lastLocals: OnionLocalVarContext? = null
   internal var lastClass: String? = null
 public:
-  def this(host: TypedAST.ClassDefinition, book: ClassBook) {
+  def this(host: TypedAST.ClassDefinition, book: OnionClassBook) {
     this.hostClass = host
     this.classBook = book
   }
   def host(): TypedAST.ClassDefinition = hostClass
-  def book(): ClassBook = classBook
-  def closures(): ClosureEmitter = closureEmitter as ClosureEmitter
-  def setClosures(emitter: ClosureEmitter): void { closureEmitter = emitter }
+  def book(): OnionClassBook = classBook
+  def closures(): OnionClosures = closureEmitter as OnionClosures
+  def setClosures(emitter: OnionClosures): void { closureEmitter = emitter }
 }
 
 /** What the closure emitter asks while it writes the closures of one class. */
-final class GenerationClosureHost conforms ClosureHost {
+final class GenerationClosureHost {
   val owner: OnionCodeGeneration
-  val book: ClassBook
+  val book: OnionClassBook
   val fileName: String
 public:
-  def this(owner: OnionCodeGeneration, book: ClassBook, fileName: String) {
+  def this(owner: OnionCodeGeneration, book: OnionClassBook, fileName: String) {
     this.owner = owner
     this.book = book
     this.fileName = fileName
@@ -57,10 +57,10 @@ public:
     book.addClosure(new CompiledClass(className, owner.outputDirectory(), bytes))
   }
   def sourceFile(): String = fileName
-  def emitRefLocal(gen: GeneratorAdapter, ref: TypedAST.RefLocal, localVars: LocalVarContext): void {
+  def emitRefLocal(gen: GeneratorAdapter, ref: TypedAST.RefLocal, localVars: OnionLocalVarContext): void {
     owner.emitRefLocal(gen, ref, localVars)
   }
-  def emitBody(gen: GeneratorAdapter, body: TypedAST.ActionStatement, className: String, localVars: LocalVarContext): void {
+  def emitBody(gen: GeneratorAdapter, body: TypedAST.ActionStatement, className: String, localVars: OnionLocalVarContext): void {
     owner.emitStatement(gen, body, className, localVars)
   }
   def hasReturn(body: TypedAST.ActionStatement): Boolean {
@@ -71,15 +71,15 @@ public:
 }
 
 /** The accessors and super-call targets the call emitter asks for, in the method `gen` writes. */
-final class GenerationCallHost conforms CallHost {
+final class GenerationCallHost {
   val owner: OnionCodeGeneration
   val gen: GeneratorAdapter
   val inClosure: Boolean
 public:
-  def this(owner: OnionCodeGeneration, gen: GeneratorAdapter, localVars: LocalVarContext) {
+  def this(owner: OnionCodeGeneration, gen: GeneratorAdapter, localVars: OnionLocalVarContext) {
     this.owner = owner
     this.gen = gen
-    this.inClosure = localVars is ClosureLocalVarContext
+    this.inClosure = localVars is OnionClosureLocalVarContext
   }
   def adapt(actual: TypedAST.Type, expected: AsmType): void { OnionCodeGeneration::adaptValue(gen, actual, expected) }
   def methodAccessor(method: TypedAST.Method, targetType: TypedAST.Type): String {
@@ -99,34 +99,34 @@ public:
 }
 
 /** What the code visitor asks of the generator. */
-final class GenerationVisitorHost conforms VisitorHost {
+final class GenerationVisitorHost {
   val owner: OnionCodeGeneration
 public:
   def this(owner: OnionCodeGeneration) { this.owner = owner }
-  def emitRefLocal(gen: GeneratorAdapter, ref: TypedAST.RefLocal, localVars: LocalVarContext): void {
+  def emitRefLocal(gen: GeneratorAdapter, ref: TypedAST.RefLocal, localVars: OnionLocalVarContext): void {
     owner.emitRefLocal(gen, ref, localVars)
   }
-  def emitSetLocal(gen: GeneratorAdapter, set: TypedAST.SetLocal, className: String, localVars: LocalVarContext): void {
+  def emitSetLocal(gen: GeneratorAdapter, set: TypedAST.SetLocal, className: String, localVars: OnionLocalVarContext): void {
     owner.emitSetLocal(gen, set, className, localVars)
   }
-  def emitNewClosure(gen: GeneratorAdapter, closure: TypedAST.NewClosure, className: String, localVars: LocalVarContext): void {
+  def emitNewClosure(gen: GeneratorAdapter, closure: TypedAST.NewClosure, className: String, localVars: OnionLocalVarContext): void {
     owner.emitNewClosure(gen, closure, className, localVars)
   }
-  def emitStatement(gen: GeneratorAdapter, statement: TypedAST.ActionStatement, className: String, localVars: LocalVarContext): void {
+  def emitStatement(gen: GeneratorAdapter, statement: TypedAST.ActionStatement, className: String, localVars: OnionLocalVarContext): void {
     owner.emitStatement(gen, statement, className, localVars)
   }
-  def callHost(gen: GeneratorAdapter, localVars: LocalVarContext): CallHost = new GenerationCallHost(owner, gen, localVars)
+  def callHost(gen: GeneratorAdapter, localVars: OnionLocalVarContext): GenerationCallHost = new GenerationCallHost(owner, gen, localVars)
 }
 
 /** What the class, member and local emitters ask of the generator. */
-final class GenerationClassHost conforms ClassHost {
+final class GenerationClassHost {
   val owner: OnionCodeGeneration
 public:
   def this(owner: OnionCodeGeneration) { this.owner = owner }
-  def emitValue(gen: GeneratorAdapter, value: TypedAST.Term, className: String, localVars: LocalVarContext): void {
+  def emitValue(gen: GeneratorAdapter, value: TypedAST.Term, className: String, localVars: OnionLocalVarContext): void {
     owner.emitExpression(gen, value, className, localVars)
   }
-  def emitStatements(gen: GeneratorAdapter, statements: TypedAST.ActionStatement[], className: String, localVars: LocalVarContext): void {
+  def emitStatements(gen: GeneratorAdapter, statements: TypedAST.ActionStatement[], className: String, localVars: OnionLocalVarContext): void {
     owner.emitStatements(gen, statements, className, localVars)
   }
   def adapt(gen: GeneratorAdapter, actual: TypedAST.Type, expected: AsmType): void { OnionCodeGeneration::adaptValue(gen, actual, expected) }
@@ -156,14 +156,15 @@ public:
  * one class; nested closure generation stays on the same thread. Closure classes are
  * numbered per host class (`Host$Closure1`, ...), whatever order the classes finish in.
  */
-final class OnionCodeGeneration conforms ClassGenerator {
+final class OnionCodeGeneration {
+  static val PARALLEL: Boolean = !JBoolean::getBoolean("onion.codegen.sequential") && Runtime::getRuntime().availableProcessors() > 1
   val compilerConfig: CompilerConfig
   val genState: ThreadLocal[ClassGenState] = new ThreadLocal[ClassGenState]()
   var nestedByHost: LinkedHashMap[String, ArrayList[TypedAST.ClassDefinition]] = new LinkedHashMap[String, ArrayList[TypedAST.ClassDefinition]]()
-  var bridgeEmitter: BridgeEmitter
-  var classEmitter: ClassEmitter
-  var localEmitter: LocalEmitter
-  var visitorHost: VisitorHost
+  var bridgeEmitter: OnionBridgeMethods
+  var classEmitter: OnionClasses
+  var localEmitter: OnionLocals
+  var visitorHost: GenerationVisitorHost
 
   static def hostNameOf(nestedName: String): String = nestedName.substring(0, nestedName.lastIndexOf('$'))
 
@@ -186,19 +187,19 @@ final class OnionCodeGeneration conforms ClassGenerator {
    * holds the open loops, and a later `continue` or `break` emitted through a fresh one
    * would find none (#2913). It is put back afterwards.
    */
-  def visiting(gen: GeneratorAdapter, className: String, localVars: LocalVarContext,
+  def visiting(gen: GeneratorAdapter, className: String, localVars: OnionLocalVarContext,
                statements: TypedAST.ActionStatement[]?, value: TypedAST.Term?): void {
     val st = state()
     val reuse = st.lastVisitor != null && st.lastGen === gen && st.lastLocals === localVars && st.lastClass == className
     if reuse {
-      run(st.lastVisitor as CodeVisitor, statements, value)
+      run(st.lastVisitor as OnionCodeVisitor, statements, value)
       return
     }
     val outer = st.lastVisitor
     val outerGen = st.lastGen
     val outerLocals = st.lastLocals
     val outerClass = st.lastClass
-    val v = OnionCodeVisitor::create(gen, className, localVars, visitorHost) as CodeVisitor
+    val v = new OnionCodeVisitor(gen, className, localVars, visitorHost)
     st.lastVisitor = v
     st.lastGen = gen
     st.lastLocals = localVars
@@ -215,7 +216,7 @@ final class OnionCodeGeneration conforms ClassGenerator {
     }
   }
 
-  static def run(v: CodeVisitor, statements: TypedAST.ActionStatement[]?, value: TypedAST.Term?): void {
+  static def run(v: OnionCodeVisitor, statements: TypedAST.ActionStatement[]?, value: TypedAST.Term?): void {
     if statements != null {
       foreach s in statements as TypedAST.ActionStatement[] { v.visitStatement(s) }
     }
@@ -223,11 +224,11 @@ final class OnionCodeGeneration conforms ClassGenerator {
   }
 
   def generateIsolated(classDef: TypedAST.ClassDefinition): CompiledClass[] {
-    val st = new ClassGenState(classDef, CodegenGlue::book(classDef))
+    val st = new ClassGenState(classDef, new OnionClassBook(classDef))
     st.setClosures(new OnionClosures(new GenerationClosureHost(this, st.book(), sourceFileName(classDef))))
     val previous: ClassGenState? = genState.get()
     genState.set(st)
-    CodegenGlue::resetScans()
+    MethodScans::reset()
     try {
       val main = new CompiledClass(classDef.name(), outputDirectory(), classEmitter.emitClass(classDef))
       val closures = st.book().closures()
@@ -236,7 +237,7 @@ final class OnionCodeGeneration conforms ClassGenerator {
       for var i: Int = 0; i < closures.size(); i++ { all[i + 1] = closures.get(i) }
       return all
     } finally {
-      CodegenGlue::resetScans()
+      MethodScans::reset()
       if previous == null { genState.remove() } else { genState.set(previous as ClassGenState) }
     }
   }
@@ -252,7 +253,7 @@ public:
 
   def config(): CompilerConfig = compilerConfig
   def outputDirectory(): String = compilerConfig.outputDirectory()
-  def bridges(): BridgeEmitter = bridgeEmitter
+  def bridges(): OnionBridgeMethods = bridgeEmitter
   def state(): ClassGenState = genState.get() as ClassGenState
 
   def generate(classes: TypedAST.ClassDefinition[]): CompiledClass[] {
@@ -269,7 +270,7 @@ public:
       }
     }
     nestedByHost = nested
-    return CodegenGlue::scheduler().generateAll(classes, CodegenGlue::parallelClasses(), { cd -> generateIsolated(cd) })
+    return new OnionClassScheduler().generateAll(classes, OnionCodeGeneration::PARALLEL, { cd -> generateIsolated(cd) })
   }
 
   /** The nested types declared in the body of the type with this JVM name. */
@@ -305,39 +306,39 @@ public:
 
   /** The descriptor of a field accessor: it takes the instance (if any), and the value when it writes. */
   def accessorDescriptor(field: TypedAST.FieldRef, write: Boolean): String {
-    val fieldType = CodegenGlue::asmType(field.`type`())
+    val fieldType = AsmUtil::asmType(field.`type`())
     val isStatic = Modifier::isStatic(field.modifier())
     val params = new ArrayList[AsmType]()
-    if !isStatic { params.add(CodegenGlue::objectType(currentHostName())) }
+    if !isStatic { params.add(AsmUtil::objectType(currentHostName())) }
     if write { params.add(fieldType) }
     val array = new AsmType[params.size()]
     for var i: Int = 0; i < array.length; i++ { array[i] = params.get(i) }
     return CodegenGlue::methodDescriptor(if write { AsmType::VOID_TYPE } else { fieldType }, array)
   }
 
-  def emitStatements(gen: GeneratorAdapter, statements: TypedAST.ActionStatement[], className: String, localVars: LocalVarContext): void {
+  def emitStatements(gen: GeneratorAdapter, statements: TypedAST.ActionStatement[], className: String, localVars: OnionLocalVarContext): void {
     visiting(gen, className, localVars, statements, null)
   }
 
-  def emitStatement(gen: GeneratorAdapter, statement: TypedAST.ActionStatement, className: String, localVars: LocalVarContext): void {
+  def emitStatement(gen: GeneratorAdapter, statement: TypedAST.ActionStatement, className: String, localVars: OnionLocalVarContext): void {
     val one = new TypedAST.ActionStatement[1]
     one[0] = statement
     visiting(gen, className, localVars, one, null)
   }
 
-  def emitExpression(gen: GeneratorAdapter, value: TypedAST.Term, className: String, localVars: LocalVarContext): void {
+  def emitExpression(gen: GeneratorAdapter, value: TypedAST.Term, className: String, localVars: OnionLocalVarContext): void {
     visiting(gen, className, localVars, null, value)
   }
 
-  def emitRefLocal(gen: GeneratorAdapter, ref: TypedAST.RefLocal, localVars: LocalVarContext): void {
+  def emitRefLocal(gen: GeneratorAdapter, ref: TypedAST.RefLocal, localVars: OnionLocalVarContext): void {
     localEmitter.emitRefLocal(gen, ref, localVars)
   }
 
-  def emitSetLocal(gen: GeneratorAdapter, set: TypedAST.SetLocal, className: String, localVars: LocalVarContext): void {
+  def emitSetLocal(gen: GeneratorAdapter, set: TypedAST.SetLocal, className: String, localVars: OnionLocalVarContext): void {
     localEmitter.emitSetLocal(gen, set, className, localVars)
   }
 
-  def emitNewClosure(gen: GeneratorAdapter, closure: TypedAST.NewClosure, className: String, localVars: LocalVarContext): void {
+  def emitNewClosure(gen: GeneratorAdapter, closure: TypedAST.NewClosure, className: String, localVars: OnionLocalVarContext): void {
     state().closures().emitNewClosure(gen, closure, className, localVars)
   }
 
@@ -367,11 +368,11 @@ public:
    */
   static def adaptValue(gen: GeneratorAdapter, actual: TypedAST.Type, expected: AsmType): void {
     if actual is TypedAST.BasicType && isReference(expected) {
-      val primitive = CodegenGlue::asmType(actual)
+      val primitive = AsmUtil::asmType(actual)
       if primitive.getSort() == AsmType::LONG {
-        gen.invokeStatic(CodegenGlue::objectType("java.lang.Long"), new AsmMethod("valueOf", "(J)Ljava/lang/Long;"))
+        gen.invokeStatic(AsmUtil::objectType("java.lang.Long"), new AsmMethod("valueOf", "(J)Ljava/lang/Long;"))
       } else if primitive.getSort() == AsmType::DOUBLE {
-        gen.invokeStatic(CodegenGlue::objectType("java.lang.Double"), new AsmMethod("valueOf", "(D)Ljava/lang/Double;"))
+        gen.invokeStatic(AsmUtil::objectType("java.lang.Double"), new AsmMethod("valueOf", "(D)Ljava/lang/Double;"))
       } else {
         gen.valueOf(primitive)
       }

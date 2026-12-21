@@ -22,9 +22,11 @@ class OnionSemanticTokensSpec extends AnyFunSpec {
     symbols: Map[String, SymbolKind] = Map.empty,
     declarations: Set[(String, Int)] = Set.empty
   ): Seq[Decoded] = {
-    val raw = OnionSemanticTokens
-      .encode(content, symbols.get, (name, line, _) => declarations.contains((name, line)))
-      .asScala.map(_.intValue).toSeq
+    val classifier = new SemanticClassifier {
+      def kindOf(name: String): SymbolKind = symbols.get(name).orNull
+      def isDeclarationAt(name: String, line: Int, column: Int): Boolean = declarations.contains((name, line))
+    }
+    val raw = LspAnalysis.current.semanticTokens(content, classifier).asScala.map(_.intValue).toSeq
     assert(raw.size % 5 == 0, "the protocol requires exactly five integers per token")
     var line = 0
     var start = 0

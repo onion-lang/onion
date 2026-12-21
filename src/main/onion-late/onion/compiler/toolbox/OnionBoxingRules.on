@@ -1,0 +1,189 @@
+module onion.compiler.toolbox
+
+import {
+  java.util.WeakHashMap
+  onion.compiler.ClassTable
+  onion.compiler.TypedAST
+}
+
+/**
+ * Boxing and unboxing of primitive values, written in Onion.
+ *
+ *   an Int where an Object is expected        Integer.valueOf(i)
+ *   an Int where a Long? is expected          Long.valueOf((long) i)
+ *   an Integer where a long is expected       i.longValue()
+ *
+ * It answers as `Boxing` does, the Scala object that stays as the stand-in for a compiler
+ * built without this class (docs/design/self-hosting-bootstrap.md, "late sources"). The
+ * rules are documented there, issue by issue.
+ */
+final class OnionBoxingRules conforms BoxingRules {
+  // Per class table, by the primitive's index: its box class, `valueOf` and `xxxValue()`.
+  val boxedTypes: WeakHashMap[ClassTable, TypedAST.ClassType[]] = new WeakHashMap[ClassTable, TypedAST.ClassType[]]()
+  val valueOfMethods: WeakHashMap[ClassTable, TypedAST.Method[]] = new WeakHashMap[ClassTable, TypedAST.Method[]]()
+  val unboxMethods: WeakHashMap[ClassTable, TypedAST.Method[]] = new WeakHashMap[ClassTable, TypedAST.Method[]]()
+
+  static def none(): TypedAST.BasicType {
+    val absent: TypedAST.BasicType? = null
+    return absent as TypedAST.BasicType
+  }
+
+  static def noTerms(): TypedAST.Term[] = new TypedAST.Term[0]
+
+  static def isVoid(x: Object): Boolean = x === TypedAST.BasicType::VOID()
+
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+
+  static def nameOf(x: Object): String = (x as TypedAST.Type).name()
+
+  /** The primitive's row in the box table. */
+  static def indexOf(primitive: TypedAST.BasicType): Int {
+    val primitives = ToolboxGlue::boxedPrimitives()
+    for var i: Int = 0; i < primitives.length; i++ {
+      if primitives[i] === primitive { return i }
+    }
+    throw new RuntimeException("unknown boxed type")
+  }
+
+  /** The primitive a `java.lang` box class stands for, by exact name; null for any other. */
+  static def primitiveOfBoxName(name: String): TypedAST.BasicType? {
+    val names = ToolboxGlue::boxNames()
+    for var i: Int = 0; i < names.length; i++ {
+      if names[i] == name { return ToolboxGlue::boxedPrimitives()[i] }
+    }
+    return null
+  }
+
+  static def unboxMethodName(target: TypedAST.BasicType): String {
+    if target === TypedAST.BasicType::BOOLEAN() { return "booleanValue" }
+    if target === TypedAST.BasicType::BYTE() { return "byteValue" }
+    if target === TypedAST.BasicType::SHORT() { return "shortValue" }
+    if target === TypedAST.BasicType::CHAR() { return "charValue" }
+    if target === TypedAST.BasicType::INT() { return "intValue" }
+    if target === TypedAST.BasicType::LONG() { return "longValue" }
+    if target === TypedAST.BasicType::FLOAT() { return "floatValue" }
+    if target === TypedAST.BasicType::DOUBLE() { return "doubleValue" }
+    throw new IllegalArgumentException("cannot unbox to " + target)
+  }
+
+  def methodsOf(cache: WeakHashMap[ClassTable, TypedAST.Method[]], table: ClassTable): TypedAST.Method[] {
+    var methods = cache.get(table)
+    if methods == null {
+      methods = new TypedAST.Method[ToolboxGlue::boxNames().length]
+      cache.put(table, methods)
+    }
+    return methods as TypedAST.Method[]
+  }
+
+  def valueOfMethod(table: ClassTable, node: TypedAST.Term, primitive: TypedAST.BasicType): TypedAST.Method {
+    val index = indexOf(primitive)
+    val methods = methodsOf(valueOfMethods, table)
+    val cached: Object? = methods[index]
+    if cached != null { return methods[index] }
+    val boxed = boxedType(table, primitive)
+    val args = new TypedAST.Term[1]
+    args[0] = node
+    val candidates = boxed.findMethod("valueOf", args)
+    if candidates.length != 1 { throw new RuntimeException("couldn't find valueOf method for " + nameOf(boxed)) }
+    methods[index] = candidates[0]
+    return candidates[0]
+  }
+
+  def unboxMethod(table: ClassTable, primitive: TypedAST.BasicType, methodName: String): TypedAST.Method {
+    val index = indexOf(primitive)
+    val methods = methodsOf(unboxMethods, table)
+    val cached: Object? = methods[index]
+    if cached != null { return methods[index] }
+    val candidates = boxedType(table, primitive).findMethod(methodName, noTerms())
+    if candidates.length != 1 { throw new RuntimeException("couldn't find " + methodName + " method") }
+    methods[index] = candidates[0]
+    return candidates[0]
+  }
+
+  /** The primitive a numeric `java.lang` box widens from, as a primitive does (Integer -> long). */
+  def widensTo(table: ClassTable, sourceType: TypedAST.Type, target: TypedAST.BasicType): Boolean {
+    val from = unboxedType(table, sourceType)
+    if from === none() { return false }
+    return (from.isInteger() || from.isReal()) && (target.isInteger() || target.isReal()) &&
+      ToolboxGlue::isAssignable(target, from)
+  }
+
+public:
+  def this { }
+
+  def boxedType(table: ClassTable, primitive: TypedAST.BasicType): TypedAST.ClassType {
+    val index = indexOf(primitive)
+    var cache = boxedTypes.get(table)
+    if cache == null {
+      cache = new TypedAST.ClassType[ToolboxGlue::boxNames().length]
+      boxedTypes.put(table, cache)
+    }
+    val types = cache as TypedAST.ClassType[]
+    val cached: Object? = types[index]
+    if cached != null { return types[index] }
+    val loaded = table.loadRequired(ToolboxGlue::boxNames()[index])
+    types[index] = loaded
+    return loaded
+  }
+
+  def boxing(table: ClassTable, node: TypedAST.Term): TypedAST.Term {
+    val tp = node.`type`()
+    if !tp.isBasicType() || isVoid(tp) { throw new IllegalArgumentException("node type must be boxable type") }
+    val primitive = tp as TypedAST.BasicType
+    val boxed = boxedType(table, primitive)
+    val method = valueOfMethod(table, node, primitive)
+    val args = new TypedAST.Term[1]
+    args[0] = node
+    return new TypedAST.CallStatic(boxed, method, args)
+  }
+
+  def boxForSlot(table: ClassTable, term: TypedAST.Term, formal: TypedAST.Type): TypedAST.Term {
+    val slotType = if formal is TypedAST.NullableType { (formal as TypedAST.NullableType).innerType() } else { formal }
+    val slot = if slotType is TypedAST.BasicType { slotType as TypedAST.BasicType } else { unboxedType(table, slotType) }
+    val from = term.`type`()
+    var widened = term
+    if !(slot === none()) && !isVoid(slot) && !(slot === TypedAST.BasicType::BOOLEAN()) && slot != from &&
+        ToolboxGlue::isAssignable(slot, from) {
+      widened = new TypedAST.AsInstanceOf(term.location(), term, slot)
+    }
+    return boxing(table, widened)
+  }
+
+  def adaptArgument(table: ClassTable, p: TypedAST.Term, f: TypedAST.Type): TypedAST.Term {
+    if !f.isBasicType() && p.isBasicType() { return boxForSlot(table, p, f) }
+    if f is TypedAST.BasicType && p.isBasicType() && f != p.`type`() {
+      return new TypedAST.AsInstanceOf(p.location(), p, f as TypedAST.BasicType)
+    }
+    return p
+  }
+
+  def unboxedType(table: ClassTable, tp: TypedAST.Type): TypedAST.BasicType {
+    if !tp.isObjectType() { return none() }
+    if tp is TypedAST.ClassType {
+      val byName = primitiveOfBoxName(nameOf(tp))
+      if byName != null { return byName }
+    }
+    val primitives = ToolboxGlue::boxedPrimitives()
+    for var i: Int = 0; i < primitives.length; i++ {
+      if ToolboxGlue::isAssignable(asType(boxedType(table, primitives[i])), tp) { return primitives[i] }
+    }
+    return none()
+  }
+
+  def unboxing(table: ClassTable, node: TypedAST.Term, targetType: TypedAST.BasicType): TypedAST.Term {
+    val sourceType = node.`type`()
+    if !sourceType.isObjectType() { throw new IllegalArgumentException("node type must be object type") }
+    val boxed = boxedType(table, targetType)
+    val direct = ToolboxGlue::isAssignable(asType(boxed), sourceType)
+    val widens = !direct && widensTo(table, sourceType, targetType)
+    if !widens && !direct { throw new IllegalArgumentException("cannot unbox " + sourceType + " to " + targetType) }
+    val methodName = unboxMethodName(targetType)
+    if widens {
+      // Integer.longValue(), not Long.longValue(): the call's receiver is the narrower box.
+      val found = boxedType(table, unboxedType(table, sourceType)).findMethod(methodName, noTerms())
+      if found.length != 1 { throw new RuntimeException("couldn't find " + methodName + " method") }
+      return new TypedAST.Call(node, found[0], noTerms())
+    }
+    return new TypedAST.Call(node, unboxMethod(table, targetType, methodName), noTerms())
+  }
+}

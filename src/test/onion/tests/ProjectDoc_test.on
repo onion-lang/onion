@@ -1,0 +1,76 @@
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  regression.ProjectSuite
+}
+
+class ProjectDocSpec extends ProjectSuite {
+  def project(): Path {
+    val root = Files::createDirectory(scratch().resolve("project"))
+    write(root, "onion.toml", "[package]\nname = \"docdemo\"\nversion = \"0.1.0\"\n")
+    write(root, "src/main.on", """/**
+ * A greeter.
+ */
+class Greeter {
+public:
+  /** Greets someone by name. */
+  def greet(name: String): String = "hello " + name
+}
+""")
+    return root
+  }
+
+public:
+  def this {
+    test("documents the project sources by default") {
+      val root = project()
+      val result = invoke(["doc"], root)
+      assert(result.exitCode() == 0, result.stderr())
+      assert(Files::isRegularFile(root.resolve("target/doc/index.html")))
+      assert(Files::isRegularFile(root.resolve("target/doc/Greeter.html")))
+    }
+
+    test("carries class and method comments into the report") {
+      val root = project()
+      assertEquals(invoke(["doc"], root).exitCode(), 0)
+      val html = Files::readString(root.resolve("target/doc/Greeter.html"))
+      assert(html.contains("A greeter"))
+      assert(html.contains("Greets someone by name"))
+    }
+
+    test("honours an explicit output directory") {
+      val root = project()
+      assertEquals(invoke(["doc", "-d", root.resolve("api").toString()], root).exitCode(), 0)
+      assert(Files::isRegularFile(root.resolve("api/index.html")))
+    }
+
+    test("accepts explicit sources outside a project") {
+      val root = project()
+      val loose = Files::createDirectory(scratch().resolve("loose"))
+      val result = invoke(["doc", "-d", loose.resolve("out").toString(), root.resolve("src/main.on").toString()], loose)
+      assert(result.exitCode() == 0, result.stderr())
+      assert(Files::isRegularFile(loose.resolve("out/Greeter.html")))
+    }
+
+    test("explains how to run without a project") {
+      val result = invoke(["doc"], scratch())
+      assertEquals(result.exitCode(), 2)
+      assert(result.stderr().contains("onion.toml"))
+      assert(result.stderr().contains("Name source files explicitly"))
+    }
+
+    test("rejects an unknown option") {
+      val result = invoke(["doc", "--html"], project())
+      assertEquals(result.exitCode(), 2)
+      assert(result.stderr().contains("--html"))
+    }
+
+    test("reports a missing output directory argument") {
+      val result = invoke(["doc", "-d"], project())
+      assertEquals(result.exitCode(), 2)
+      assert(result.stderr().contains("-d requires"))
+    }
+  }
+}
+
+new ProjectDocSpec().run()

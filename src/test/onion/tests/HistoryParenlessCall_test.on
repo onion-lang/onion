@@ -1,0 +1,75 @@
+import {
+  regression.HistorySuite
+}
+
+class HistoryParenlessCallSpec extends HistorySuite {
+  def counter(history: String): String = """class Counter {
+  var total: Int
+  var hits: Int
+  history #{history}
+public:
+  def this { total = 0; hits = 0 }
+  def snap: Int = total
+  def add(k: Int): void { total = total - k }
+}"""
+
+  def inherited(history: String): String = """class Base {
+protected:
+  var total: Int
+public:
+  def this { total = 0 }
+  def snap: Int = total
+  def sub(k: Int): void { total = total - k }
+}
+class Up extends Base {
+  history #{history}
+public:
+  def this { }
+}"""
+
+  def w24(source: String): List[String] = warningMessages(source, "W0024", "H.on")
+
+public:
+  def this {
+    test("warns for a paren-less method call, as for the call with parentheses") {
+      val bare = w24(counter("snap >= old(snap)"))
+      val parens = w24(counter("snap() >= old(snap())"))
+      assert(parens.size() == 1, parens.toString())
+      assert(bare.size() == 1, bare.toString())
+      assert(bare.get(0).contains("add"), bare.toString())
+    }
+
+    test("warns for `this.snap >= old(this.snap)`") {
+      val ws = w24(counter("this.snap >= old(this.snap)"))
+      assert(ws.size() == 1, ws.toString())
+    }
+
+    test("warns for a paren-less call conjoined with a field relation") {
+      val ws = w24(counter("snap >= old(snap) && hits >= old(hits)"))
+      assert(ws.stream().anyMatch((m: String) -> m.contains("add")), ws.toString())
+    }
+
+    test("still checks a real field relation by syntax: no W0024 for a proved field") {
+      val src = """class Up {
+  var total: Int
+  history total >= old(total)
+public:
+  def this { total = 0 }
+  def keep(): void { total = total }
+}"""
+      assert(w24(src).isEmpty())
+    }
+
+    test("warns at an inherited writer for a history over a method call (#3238)") {
+      foreach h in ["snap >= old(snap)", "snap() >= old(snap())"] {
+        val ws = w24(inherited(h))
+        assert(ws.size() == 1, ws.toString())
+        assert(ws.get(0).contains("sub"), ws.toString())
+        assert(ws.get(0).contains("`Up`"), ws.toString())
+        assert(!ws.get(0).contains("x >= old(x)"), ws.toString())
+      }
+    }
+  }
+}
+
+new HistoryParenlessCallSpec().run()

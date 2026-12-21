@@ -1,0 +1,86 @@
+module regression
+
+import {
+  java.io.ByteArrayOutputStream
+  java.io.PrintStream
+  java.util.ArrayList
+  onion.compiler.CompilerConfig
+  onion.compiler.ContractMode
+  onion.compiler.InputSource
+  onion.compiler.OnionCompiler
+  onion.compiler.StringInputSource
+  onion.compiler.pipeline.CompilationResult
+}
+
+record HistoryLocation(file: String?, line: Int)
+record HistoryResult(errors: List[String], messages: List[String], warnings: List[String],
+                     w21: List[String], w24: List[String], w24Lines: List[Integer],
+                     errorColumns: List[Integer], locations: List[HistoryLocation])
+
+record ProofOutput(errors: List[String], stderr: String)
+
+class HistorySuite extends WarningSuite {
+  def analyze(result: CompilationResult): HistoryResult {
+    val errors = result.diagnostics().errors()
+    val messages = new ArrayList[String]()
+    val columns = new ArrayList[Integer]()
+    val locations = new ArrayList[HistoryLocation]()
+    foreach error in errors {
+      val at = error.location()
+      messages.add(error.message())
+      columns.add(if at == null { 0 } else { at!!.column() })
+      locations.add(new HistoryLocation(error.sourceFile(), if at == null { 0 } else { at!!.line() }))
+    }
+    val codes = new ArrayList[String]()
+    val unproved = new ArrayList[String]()
+    val unchecked = new ArrayList[String]()
+    val lines = new ArrayList[Integer]()
+    foreach warning in result.diagnostics().warnings() {
+      val code = warning.category().code()
+      codes.add(code)
+      if code == "W0021" { unproved.add(warning.message()) }
+      if code == "W0024" {
+        unchecked.add(warning.message())
+        val at = warning.location()
+        lines.add(if at == null { 0 } else { at!!.line() })
+      }
+    }
+    return new HistoryResult(presentCodes(errors), messages, codes, unproved, unchecked, lines, columns, locations)
+  }
+
+  def input(source: String, file: String): InputSource = new StringInputSource(source, file)
+
+  def config(): CompilerConfig =
+    new CompilerConfig(["."], null, "UTF-8", "", 10).withContracts(ContractMode::Check)
+
+public:
+  def this {}
+
+  def compile(source: String, mode: ContractMode = ContractMode::Check, file: String = "H.on"): HistoryResult {
+    val compiler = new OnionCompiler(config().withContracts(mode))
+    return analyze(compiler.compileDetailed([input(source, file)]))
+  }
+
+  def historyFiles(files: List[InputSource]): HistoryResult =
+    analyze(new OnionCompiler(config()).compileDetailed(files))
+
+  def historyCodes(source: String): List[String] {
+    val compiler = new OnionCompiler(config().withRunContracts(false))
+    return presentCodes(compiler.compileDetailed([input(source, "C.on")]).allErrors())
+  }
+
+  def proof(source: String, verbose: Boolean): ProofOutput {
+    val compiler = new OnionCompiler(config().withVerbose(verbose))
+    val buffer = new ByteArrayOutputStream()
+    val saved = System::err
+    try (val stream = new PrintStream(buffer, true, "UTF-8")) {
+      try {
+        System::setErr(stream)
+        val result = compiler.compileDetailed([input(source, "P.on")])
+        return new ProofOutput(presentCodes(result.diagnostics().errors()), buffer.toString("UTF-8"))
+      } finally {
+        System::setErr(saved)
+      }
+    }
+  }
+}

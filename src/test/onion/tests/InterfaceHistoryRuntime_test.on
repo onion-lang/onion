@@ -1,0 +1,42 @@
+import {
+  java.lang.reflect.InvocationTargetException
+  onion.compiler.CompilerConfig
+  onion.compiler.ContractMode
+  onion.compiler.InputSource
+  onion.compiler.OnionClassLoader
+  onion.compiler.OnionCompiler
+  onion.compiler.StringInputSource
+  onion.test.FunSuite
+}
+
+class InterfaceHistoryRuntimeSpec extends FunSuite {
+public:
+  def this {
+    test("an implementation that breaks its interface history throws ContractViolation") {
+      val source: InputSource = new StringInputSource("""interface P {
+  def x(): Int
+  history x() >= old(x())
+}
+class Q conforms P {
+  var v: Int
+public:
+  def this { v = 0 }
+  def x(): Int = v
+  def setX(k: Int): void { v = k }
+}""", "Q.on")
+      val config = new CompilerConfig(["."], null, "UTF-8", "", 10).withContracts(ContractMode::Runtime)
+      val result = new OnionCompiler(config).compileDetailed([source])
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      try (val loader = new OnionClassLoader(getClass().getClassLoader(), [], result.classes())) {
+        val cls = loader.loadClass("Q")
+        val q = cls.getConstructor().newInstance()
+        val setter = cls.getMethod("setX", Integer::TYPE)
+        setter.invoke(q, Integer::valueOf(7))
+        val failure = intercept(InvocationTargetException::class) { setter.invoke(q, Integer::valueOf(2)) }
+        assertEquals(failure.getCause().getClass().getName(), "onion.ContractViolation")
+      }
+    }
+  }
+}
+
+new InterfaceHistoryRuntimeSpec().run()

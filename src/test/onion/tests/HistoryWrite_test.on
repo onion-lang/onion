@@ -1,0 +1,95 @@
+import {
+  regression.HistorySuite
+}
+
+class HistoryWriteSpec extends HistorySuite {
+  val counter: String = """class Counter {
+  invariant n >= 0 && n < 1000000
+  history n >= old(n)
+public:
+  var n: Int
+  def this { n = 0 }
+  def inc(): void { n = n + 1 }
+}"""
+
+public:
+  def this {
+    test("accepts Counter itself") {
+      assert(historyCodes(counter).isEmpty())
+    }
+
+    test("rejects a subtype whose reset sets n to 0, because inc raises n") {
+      val src = counter + """
+class ResettableCounter extends Counter {
+public:
+  def reset(): void { n = 0 }
+}"""
+      assert(historyCodes(src).contains("E0109"))
+    }
+
+    test("accepts a subtype that only raises n") {
+      val src = counter + """
+class Fast extends Counter {
+public:
+  def bump(): void { n = n + 10 }
+}"""
+      assert(historyCodes(src).isEmpty())
+    }
+
+    test("rejects a method that lowers n") {
+      val src = counter + """
+class Down extends Counter {
+public:
+  def dec(): void { n = n - 1 }
+}"""
+      assert(historyCodes(src).contains("E0109"))
+    }
+
+    test("does not blame a parameter that shares the field's name") {
+      val src = counter + """
+class P extends Counter {
+public:
+  def f(n: Int): void { n = 0 }
+}"""
+      assert(historyCodes(src).isEmpty())
+    }
+
+    test("is fine once an invariant says n stays 0, so n never rises above its start") {
+      val src = """class Flag {
+  invariant n == 0
+  history n >= old(n)
+public:
+  var n: Int
+  def this { n = 0 }
+  def clear(): void { n = 0 }
+}"""
+      assert(historyCodes(src).isEmpty())
+    }
+
+    test("rejects any write outside a constructor") {
+      val src = """class P {
+  history x == old(x)
+public:
+  var x: Int
+  def this { x = 1 }
+  def move(): void { x = 2 }
+}"""
+      assert(historyCodes(src).contains("E0109"))
+    }
+
+    test("binds the implementing class too (design 4.2)") {
+      val src = """interface Monotone {
+  history n >= old(n)
+}
+class Impl conforms Monotone {
+public:
+  var n: Int
+  def this { n = 5 }
+  def dec(): void { n = n - 1 }
+}"""
+      assert(historyCodes(src).contains("E0109"))
+    }
+  }
+}
+
+new HistoryWriteSpec().run()

@@ -1,0 +1,458 @@
+import {
+  regression.HistorySuite
+  regression.HistoryLocation
+  onion.compiler.InputSource
+  onion.compiler.StringInputSource
+}
+
+class HistoryInheritedMethodSpec extends HistorySuite {
+  def program(baseMethod: String, upBody: String = ""): String = """class Base {
+protected:
+  var n: Int
+public:
+  def this { n = 10 }
+  #{baseMethod}
+  def get(): Int = n
+}
+class Up extends Base {
+  history n >= old(n)
+public:
+  def inc(): void requires n < 1000 { n = n + 1 }
+  #{upBody}
+}
+val u = new Up(); u.inc(); println(u.get())"""
+
+  def multiLevel(mid: String, up: String): String = """class A {
+protected:
+  var n: Int
+public:
+  def this { n = 10 }
+  def dec(): void { n = n - 1 }
+}
+class B extends A {
+public:
+  #{mid}
+}
+class C extends B {
+  history n >= old(n)
+public:
+  #{up}
+}"""
+
+  def src(first: String, second: String): String = """class Base {
+protected:
+  var n: Int
+  var s: String
+public:
+  def this { n = 10; s = "" }
+  #{first}
+  #{second}
+  def get(): Int = n
+}
+class Up extends Base {
+  history n >= old(n)
+public:
+  override def set(x: Int): void { if n < 1000 { n = n + 1 } }
+  override def set(x: String): void { super.set(x) }
+}
+val u = new Up(); u.set("a"); println(u.get())"""
+
+  val lowersInt: String = "def set(x: Int): void { n = n - 1 }"
+
+  val keepsString: String = "def set(x: String): void { s = x }"
+
+  val lowersString: String = "def set(x: String): void { n = n - 1 }"
+
+  val keepsInt: String = "def set(x: Int): void { s = \"\" + x }"
+
+  def viaLambda(first: String, second: String): String =
+    src(first, second).replace("{ super.set(x) }", "{ val f: () -> void = () -> super.set(x); f() }")
+
+public:
+  def this {
+    test("is E0109 for an inherited method that lowers the field (the issue's repro)") {
+      val o = compile(program("def dec(): void { n = n - 1 }"))
+      assert(o.errors() == ["E0109"], o.toString())
+      assert(o.messages().stream().anyMatch((m: String) -> m.contains("Up") && m.contains("Base") && m.contains("dec")), o.toString())
+    }
+
+    test("is E0109 for an inherited `n--` and `n -= 2`") {
+      assert(compile(program("def dec(): void { n-- }")).errors() == ["E0109"])
+      assert(compile(program("def dec(): void { n -= 2 }")).errors() == ["E0109"])
+    }
+
+    test("is E0109 for an inherited reset to a constant, since `inc` raises the field") {
+      val o = compile(program("def reset(): void { n = 0 }"))
+      assert(o.errors() == ["E0109"], o.toString())
+    }
+
+    test("accepts the inherited method once the subclass overrides it") {
+      val o = compile(program("def dec(): void { n = n - 1 }", "def dec(): void { }"))
+      assert(o.errors().isEmpty(), o.toString())
+    }
+
+    test("accepts an inherited method that only raises (bounded by a requires) or reads the field") {
+      val o = compile(program("def bump(): void requires n < 1000 { n = n + 2 }"))
+      assert(o.errors().isEmpty(), o.toString())
+      assert(o.w24().isEmpty(), o.toString())
+    }
+
+    test("warns W0024 for an inherited write the syntax does not settle") {
+      val o = compile(program("def scale(k: Int): void { n = n * k }"))
+      assert(o.errors().isEmpty(), o.toString())
+      assert(o.w24().stream().anyMatch((m: String) -> m.contains("Base.scale") && m.contains("Up")), o.toString())
+    }
+
+    test("reports a history the superclass declares itself once, at the superclass") {
+      val src = """class Base {
+  history n >= old(n)
+protected:
+  var n: Int
+public:
+  def this { n = 10 }
+  def dec(): void { n = n - 1 }
+}
+class Up extends Base {
+public:
+  def inc(): void { n = n + 1 }
+}"""
+      assert(compile(src).errors() == ["E0109"])
+    }
+
+    test("follows an inherited method two levels up, and stops at the nearest override") {
+      val src = """class A {
+protected:
+  var n: Int
+public:
+  def this { n = 10 }
+  def dec(): void { n = n - 1 }
+  def drop(): void { n = n - 5 }
+}
+class B extends A {
+public:
+  def drop(): void { }
+}
+class C extends B {
+  history n >= old(n)
+}"""
+      val o = compile(src)
+      assert(o.errors() == ["E0109"], o.toString())
+      assert(o.messages().stream().anyMatch((m: String) -> m.contains("dec")) && !o.messages().stream().anyMatch((m: String) -> m.contains("drop")), o.toString())
+    }
+
+    test("does not count a private method of the subclass as an override") {
+      val o = compile(program("def dec(): void { n = n - 1 }", "private: def dec(): void { }"))
+      assert(o.errors() == ["E0109"], o.toString())
+    }
+
+    test("checks an inherited private write, and names the non-private method that reaches it") {
+      val o = compile(program("""def dec(): void { lower() }
+private:
+  def lower(): void { n = n - 1 }
+public:"""))
+      assert(o.errors() == ["E0109"], o.toString())
+      assert(o.messages().stream().anyMatch((m: String) -> m.contains("`dec`") && !m.contains("`lower`")), o.toString())
+    }
+
+    test("still finds the private write when the subclass declares a private method of the same name") {
+      val o = compile(program("""def dec(): void { lower() }
+private:
+  def lower(): void { n = n - 1 }
+public:""", "private: def lower(): void { }"))
+      assert(o.errors() == ["E0109"], o.toString())
+    }
+
+    test("does not report a private write that no inherited method reaches") {
+      val o = compile(program("""def dec(): void { lower() }
+private:
+  def lower(): void { n = n - 1 }
+public:""", "def dec(): void { }"))
+      assert(o.errors().isEmpty(), o.toString())
+    }
+
+    test("reports the inherited write in the superclass's file, whatever the file order") {
+      val base = """class Base {
+protected:
+  var n: Int
+public:
+  def this { n = 10 }
+  def dec(): void { n = n - 1 }
+}"""
+      val up = """class Up extends Base {
+  history n >= old(n)
+public:
+  def inc(): void { n = n + 1 }
+}"""
+      val first: InputSource = new StringInputSource(base, "mf/Base.on")
+      val second: InputSource = new StringInputSource(up, "mf/Up.on")
+      foreach order in [[first, second], [second, first]] {
+        val o = historyFiles(order)
+        assertEquals(o.errors(), ["E0109"])
+        assertEquals(o.locations(), [new HistoryLocation("mf/Base.on", 6)])
+      }
+    }
+
+    test("reports a class's own write in its own file, whatever the file order") {
+      val base = """class Base {
+  history n >= old(n)
+protected:
+  var n: Int
+public:
+  def this { n = 10 }
+  def dec(): void { n = n - 1 }
+}"""
+      val other = """class Other {
+public:
+  def f(): Int = 1
+}"""
+      val first: InputSource = new StringInputSource(base, "a/Base.on")
+      val second: InputSource = new StringInputSource(other, "a/Other.on")
+      foreach order in [[first, second], [second, first]] {
+        val o = historyFiles(order)
+        assertEquals(o.errors(), ["E0109"])
+        assertEquals(o.locations(), [new HistoryLocation("a/Base.on", 7)])
+      }
+    }
+
+    test("accepts an inherited write to a superclass field the subclass shadows") {
+      val src = """class Base {
+protected:
+  var n: Int
+public:
+  def this { n = 10 }
+  def dec(): void { n = n - 1 }
+  def baseN(): Int = n
+}
+class Up extends Base {
+  var n: Int
+  history n >= old(n)
+public:
+  def this { n = 0 }
+  def inc(): void requires n < 1000 { n = n + 1 }
+  def upN(): Int = n
+}
+val u = new Up(); u.inc(); u.dec(); println("" + u.upN() + " " + u.baseN())"""
+      val o = compile(src)
+      assert(o.errors().isEmpty(), o.toString())
+    }
+
+    test("reports a history that both classes declare once") {
+      val src = """class Base {
+  history n >= old(n)
+protected:
+  var n: Int
+public:
+  def this { n = 10 }
+  def dec(): void { n = n - 1 }
+}
+class Up extends Base {
+  history n >= old(n)
+public:
+  def inc(): void { n = n + 1 }
+}"""
+      val o = compile(src)
+      assert(o.errors() == ["E0109"], o.toString())
+      assert(!o.messages().stream().anyMatch((m: String) -> m.contains("inherits")), o.toString())
+    }
+
+    test("reports a history declared in a middle class once, at the class that declares it") {
+      val src = """class A {
+protected:
+  var n: Int
+public:
+  def this { n = 10 }
+  def dec(): void { n = n - 1 }
+}
+class B extends A {
+  history n >= old(n)
+}
+class C extends B {
+}"""
+      val o = compile(src)
+      assert(o.errors() == ["E0109"], o.toString())
+      assert(o.messages().stream().anyMatch((m: String) -> m.contains("`B`") && !m.contains("`C`")), o.toString())
+    }
+
+    test("is E0112 for an inherited `n = n + 1` that can overflow a subclass history (#2787)") {
+      val src = """class Base {
+protected:
+  var n: Int
+public:
+  def this { n = 10 }
+  def inc(): void { n = n + 1 }
+  def get(): Int = n
+}
+class Up extends Base {
+  history n >= old(n)
+public:
+  def this { }
+  def bump(): void requires n < 1000 { n = n + 2 }
+}
+val u = new Up(); u.inc(); u.bump(); println(u.get())"""
+      assert(compile(src).errors() == ["E0112"])
+    }
+
+    test("accepts an inherited `n = n + 1` that a `requires` keeps from overflowing (#2787)") {
+      val src = """class Base {
+protected:
+  var n: Int
+public:
+  def this { n = 10 }
+  def inc(): void requires n < 1000 { n = n + 1 }
+  def get(): Int = n
+}
+class Up extends Base {
+  history n >= old(n)
+public:
+  def this { }
+}
+val u = new Up(); u.inc(); println(u.get())"""
+      assert(compile(src).errors().isEmpty())
+    }
+
+    test("names the subclass and the superclass in an inherited E0112, one error per subclass (#2787)") {
+      val src = """class Base {
+protected:
+  var n: Int
+public:
+  def this { n = 10 }
+  def inc(): void { n = n + 1 }
+  def get(): Int = n
+}
+class Up extends Base {
+  history n >= old(n)
+public:
+  def this { }
+}
+class Up2 extends Base {
+  history n >= old(n)
+public:
+  def this { }
+}
+val u = new Up(); u.inc(); println(u.get())"""
+      val o = compile(src)
+      assert(o.errors() == ["E0112", "E0112"], o.toString())
+      assert(o.messages().stream().anyMatch((m: String) -> m.contains("`Up`") && m.contains("`Base`") && m.contains("`inc`")), o.toString())
+      assert(o.messages().stream().anyMatch((m: String) -> m.contains("`Up2`") && m.contains("`Base`")), o.toString())
+      assert(new java.util.HashSet[String](o.messages()).size() == 2, o.toString())
+    }
+
+    test("is E0109 for an override that calls a lowering `super` method (the #2782 repro)") {
+      val o = compile(program("def dec(): void { n = n - 1 }", "override def dec(): void { super.dec() }"))
+      assert(o.errors() == ["E0109"], o.toString())
+      assert(o.messages().stream().anyMatch((m: String) -> m.contains("super.dec") && m.contains("`Base`") && !m.contains("without overriding")), o.toString())
+    }
+
+    test("is E0109 when any method of the subclass calls the lowering `super` method") {
+      val o = compile(program("def dec(): void { n = n - 1 }", """override def dec(): void { }
+  def twice(): void { super.dec(); super.dec() }"""))
+      assert(o.errors() == ["E0109"], o.toString())
+    }
+
+    test("warns W0024, not an error, for an override that calls a `super` method that only raises the field") {
+      val o = compile(program("def bump(): void { n = n + 2 }", "override def bump(): void { super.bump() }"))
+      assert(o.errors().isEmpty(), o.toString())
+      assert(o.w24().stream().anyMatch((m: String) -> m.contains("Base.bump") && m.contains("super.bump")), o.toString())
+    }
+
+    test("warns W0024 for a `super` method whose write the syntax does not settle, without saying it is not overridden") {
+      val o = compile(program("def scale(k: Int): void { n = n * k }", "override def scale(k: Int): void { super.scale(k) }"))
+      assert(o.errors().isEmpty(), o.toString())
+      assert(o.w24().stream().anyMatch((m: String) -> m.contains("Base.scale") && m.contains("super.scale") && !m.contains("without overriding")), o.toString())
+    }
+
+    test("follows a `super` call to a private write the superclass method reaches") {
+      val o = compile(program("""def dec(): void { lower() }
+private:
+  def lower(): void { n = n - 1 }
+public:""", "override def dec(): void { super.dec() }"))
+      assert(o.errors() == ["E0109"], o.toString())
+    }
+
+    test("follows `super` through a middle class, both from the subclass and from an inherited override") {
+      assert(compile(multiLevel("", "override def dec(): void { super.dec() }")).errors() == ["E0109"])
+      assert(compile(multiLevel("override def dec(): void { super.dec() }", "")).errors() == ["E0109"])
+      assert(compile(multiLevel("override def dec(): void { }", "override def dec(): void { super.dec() }")).errors().isEmpty())
+    }
+
+    test("accepts the call when the overload it runs does not lower the field, in either declaration order") {
+      foreach o in [compile(src(lowersInt, keepsString)), compile(src(keepsString, lowersInt))] {
+        assert(o.errors().isEmpty(), o.toString())
+        assert(o.w24().isEmpty(), o.toString())
+      }
+    }
+
+    test("follows the overload a `super` call inside a lambda runs") {
+      val ok = compile(viaLambda(lowersInt, keepsString))
+      assert(ok.errors().isEmpty() && ok.w24().isEmpty(), ok.toString())
+      assert(compile(viaLambda(keepsInt, lowersString)).errors() == ["E0109"])
+    }
+
+    test("is E0109 when the overload it runs lowers the field, in either declaration order") {
+      assert(compile(src(keepsInt, lowersString)).errors() == ["E0109"])
+      assert(compile(src(lowersString, keepsInt)).errors() == ["E0109"])
+    }
+
+    test("does not hide an inherited method that lowers the field (the issue's repro)") {
+      val o = compile(program("def dec(k: Int): void { n = n - 1 }", "def dec(k: Long): void { }"))
+      assert(o.errors() == ["E0109"], o.toString())
+      assert(o.messages().stream().anyMatch((m: String) -> m.contains("Base") && m.contains("dec")), o.toString())
+    }
+
+    test("warns W0024 when an override reaches a raising write through super") {
+      val src = """class Base {
+protected:
+  var n: Int
+public:
+  def this { n = 10 }
+  def inc(): void { n = n + 1 }
+  def get(): Int = n
+}
+class Up extends Base {
+  history n >= old(n)
+public:
+  def this { }
+  override def inc(): void { super.inc() }
+}
+val u = new Up(); u.inc(); println(u.get())"""
+      val o = compile(src)
+      assert(o.w24().size() > 0, o.toString())
+    }
+
+    test("does not hide an inherited method whose parameter is the box of the subclass's primitive") {
+      val o = compile(program("def dec(k: JInteger): void { n = n - 1 }", "def dec(k: Int): void { }"))
+      assert(o.errors() == ["E0109"], o.toString())
+    }
+
+    test("still lets an override with the same parameter types replace it") {
+      val o = compile(program("def dec(k: Int): void { n = n - 1 }", "override def dec(k: Int): void { }"))
+      assert(o.errors().isEmpty(), o.toString())
+      assert(o.w24().isEmpty(), o.toString())
+    }
+
+    test("does not hide an inherited override whose `super` call lowers the field (the #2870 repro)") {
+      val src = """class A {
+protected:
+  var n: Int
+public:
+  def this { n = 10 }
+  def set(x: Int): void { }
+  def set(x: String): void { n = n - 1 }
+  def get(): Int = n
+}
+class B extends A {
+public:
+  override def set(x: Int): void { super.set("q") }
+}
+class C extends B {
+  history n >= old(n)
+public:
+  override def set(x: String): void { }
+}
+val c = new C(); c.set(1); println(c.get())"""
+      assert(compile(src).errors() == ["E0109"], compile(src).toString())
+    }
+  }
+}
+
+new HistoryInheritedMethodSpec().run()

@@ -198,3 +198,20 @@ the stand-in; `-Donion.unqualified=scala` forces it.
 | Check | Result |
 |---|---|
 | Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+## Typing: access rules, a call's receiver, and `expr.name`
+
+- `OnionMemberAccess.on` (`-Donion.memberaccess=scala` forces the stand-ins):
+  - `OnionAccessRules`: which types and members a class may reach (`internal`, protected
+    through a receiver, #2900, and protected constructors through `new`, #2918). Stand-in
+    `MemberAccess`.
+  - `OnionMethodTargets`: the receiver a method is looked up on (a primitive boxed, `Int?`
+    retyped, a wildcard's bound, E0057 for a bare `[T]`, a `do[M]` step of another monad).
+    Stand-in `MethodTargetTypingSupport`.
+  - `OnionMemberSelectionTyping`: `expr.name` as a field, a getter, then a zero-argument
+    extension. Stand-in `MemberSelectionTypingSupport`.
+- Their Scala host is `MemberAccessHost.scala`.
+
+| Check | Result |
+|---|---|
+| Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |

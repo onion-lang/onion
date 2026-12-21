@@ -1,0 +1,385 @@
+module onion.compiler.typing
+
+import {
+  java.util.HashSet
+  java.util.List
+  java.util.Objects
+  java.util.Set
+  onion.compiler.AST
+  onion.compiler.LocalContext
+  onion.compiler.Modifier
+  onion.compiler.Typing
+  onion.compiler.TypedAST
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/**
+ * Access rules, the receiver of a method call, and `expr.name`, written in Onion:
+ *
+ *   OnionAccessRules            which types and members a class may reach (internal, protected, #2900, #2918)
+ *   OnionMethodTargets          the receiver a method is looked up on (boxing, `?.`, wildcards, `do[M]` steps)
+ *   OnionMemberSelectionTyping  `expr.name`: a field, a getter, then a zero-argument extension
+ *
+ * Each answers as the Scala class of the same role (`MemberAccess`,
+ * `MethodTargetTypingSupport`, `MemberSelectionTypingSupport`), which stays as the stand-in for
+ * a compiler built without these classes (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionAccessRules conforms AccessRuleOps {
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+
+  static def packageOf(t: TypedAST.ClassType): String {
+    val name = asType(t).name()
+    val index = name.lastIndexOf(".")
+    if index >= 0 { return name.substring(0, index) }
+    return ""
+  }
+
+  static def hasSamePackage(a: TypedAST.ClassType, b: TypedAST.ClassType): Boolean = packageOf(a) == packageOf(b)
+
+  static def has(modifier: Int, flag: Int): Boolean = (modifier & flag) != 0
+
+  /** The class a receiver type erases to; null for anything else. */
+  static def erasedClass(t: TypedAST.Type?): TypedAST.ClassType? {
+    if t == null { return null }
+    val u = t as TypedAST.Type
+    if u is TypedAST.NullableType { return erasedClass((u as TypedAST.NullableType).innerType()) }
+    if u is TypedAST.TypeVariableType { return erasedClass(asType((u as TypedAST.TypeVariableType).upperBound())) }
+    if u is TypedAST.AppliedClassType { return (u as TypedAST.AppliedClassType).raw() }
+    if u is TypedAST.ClassType { return u as TypedAST.ClassType }
+    return null
+  }
+
+  static def isSubclassOf(cls: TypedAST.ClassType, context: TypedAST.ClassType): Boolean {
+    var current: TypedAST.ClassType? = cls
+    var steps = 0
+    while current != null && steps < 1000 {
+      val c = current as TypedAST.ClassType
+      if Objects::equals(c, context) || asType(c).name() == asType(context).name() { return true }
+      current = c.superClass()
+      steps += 1
+    }
+    return false
+  }
+
+  static def protectedReceiverAllowed(member: TypedAST.MemberRef, context: TypedAST.ClassType?, receiver: TypedAST.Type?): Boolean {
+    val modifier = member.modifier()
+    val owner: TypedAST.ClassType? = member.affiliation()
+    if has(modifier, AST::M_PUBLIC()) || !has(modifier, AST::M_PROTECTED()) || has(modifier, AST::M_STATIC()) { return true }
+    if owner == null || context == null { return true }
+    val o = owner as TypedAST.ClassType
+    val c = context as TypedAST.ClassType
+    if Objects::equals(o, c) || hasSamePackage(o, c) { return true }
+    val cls = erasedClass(receiver)
+    if cls == null { return true }
+    return isSubclassOf(cls as TypedAST.ClassType, c)
+  }
+
+public:
+  def this { }
+
+  def isTypeAccessible(target: TypedAST.ClassType, context: TypedAST.ClassType): Boolean {
+    if hasSamePackage(target, context) { return true }
+    return !has(target.modifier(), AST::M_INTERNAL())
+  }
+
+  def isMemberAccessible(member: TypedAST.MemberRef, context0: TypedAST.ClassType): Boolean {
+    val context: TypedAST.ClassType? = context0
+    val targetType: TypedAST.ClassType? = member.affiliation()
+    val modifier = member.modifier()
+    if Objects::equals(targetType, context) { return true }
+    if !has(modifier, AST::M_PUBLIC() | AST::M_PROTECTED() | AST::M_PRIVATE()) {
+      // Package access: an `internal` member, or a Java member with no access modifier
+      return targetType != null && context != null &&
+        hasSamePackage(targetType as TypedAST.ClassType, context as TypedAST.ClassType)
+    }
+    if MemberAccessGlue::isSuperType(asType(targetType), asType(context)) {
+      return has(modifier, AST::M_PROTECTED()) || has(modifier, AST::M_PUBLIC())
+    }
+    return has(modifier, AST::M_PUBLIC())
+  }
+
+  /** A protected instance member reached only because `context` subclasses its owner also needs
+   *  the receiver to be `context` or a subclass of it (JLS 6.6.2.1, #2900). */
+  def isMemberAccessibleThrough(member: TypedAST.MemberRef, context: TypedAST.ClassType, receiver: TypedAST.Type): Boolean =
+    isMemberAccessible(member, context) && protectedReceiverAllowed(member, context, receiver)
+
+  /** A protected constructor of a class in another package is callable only through `super(...)`,
+   *  never `new` (JLS 6.6.2.2, #2918). */
+  def isConstructorAccessibleByNew(ctor: TypedAST.MemberRef, context0: TypedAST.ClassType): Boolean {
+    if !isMemberAccessible(ctor, context0) { return false }
+    val context: TypedAST.ClassType? = context0
+    val owner: TypedAST.ClassType? = ctor.affiliation()
+    val protectedOnly = !has(ctor.modifier(), AST::M_PUBLIC()) && has(ctor.modifier(), AST::M_PROTECTED())
+    if !protectedOnly || owner == null || context == null { return true }
+    val o = owner as TypedAST.ClassType
+    val c = context as TypedAST.ClassType
+    return Objects::equals(o, c) || hasSamePackage(o, c)
+  }
+
+  def findField(target0: TypedAST.ObjectType, name: String): TypedAST.FieldRef {
+    val target: TypedAST.ObjectType? = target0
+    if target == null { val none: TypedAST.FieldRef? = null; return none as TypedAST.FieldRef }
+    val t = target as TypedAST.ObjectType
+    val direct: TypedAST.FieldRef? = t.field(name)
+    if direct != null { return direct as TypedAST.FieldRef }
+    val superClass: TypedAST.ClassType? = t.superClass()
+    if superClass != null {
+      val fromSuper: TypedAST.FieldRef? = findField(superClass as TypedAST.ObjectType, name)
+      if fromSuper != null { return fromSuper as TypedAST.FieldRef }
+    }
+    foreach iface: TypedAST.ClassType in MemberAccessGlue::interfacesOf(t) {
+      val found: TypedAST.FieldRef? = findField(iface as TypedAST.ObjectType, name)
+      if found != null { return found as TypedAST.FieldRef }
+    }
+    val none: TypedAST.FieldRef? = null
+    return none as TypedAST.FieldRef
+  }
+
+  def ensureTypeAccessible(typing: Typing, node: AST.Node, target: TypedAST.ObjectType, context: TypedAST.ClassType): Boolean {
+    if asType(target).isArrayType() {
+      // The component may be nullable (String?[]) or itself an array: only a plain class carries
+      // accessibility to check.
+      var component = (target as TypedAST.ArrayType).component()
+      if component is TypedAST.NullableType { component = (component as TypedAST.NullableType).innerType() }
+      if component is TypedAST.ClassType && !isTypeAccessible(component as TypedAST.ClassType, context) {
+        MemberAccessGlue::reportNotAccessible(typing, node, target, context)
+        return false
+      }
+      return true
+    }
+    if asType(target) is TypedAST.ClassType {
+      if isTypeAccessible(asType(target) as TypedAST.ClassType, context) { return true }
+      MemberAccessGlue::reportNotAccessible(typing, node, target, context)
+      return false
+    }
+    // Anything else (a wildcard) is no accessibility target: skip the check.
+    return true
+  }
+}
+
+final class OnionMethodTargets conforms MethodTargetOps {
+  val host: MethodTargetHost
+
+  static def resolved(term: TypedAST.Term, t: TypedAST.ObjectType): Object[] {
+    val r = new Object[2]
+    r[0] = term
+    r[1] = t
+    return r
+  }
+
+  static def none(): Object[] { val n: Object[]? = null; return n as Object[] }
+
+  static def erasedName(t: TypedAST.ClassType): String {
+    if asType(t) is TypedAST.AppliedClassType { return asType((asType(t) as TypedAST.AppliedClassType).raw()).name() }
+    return asType(t).name()
+  }
+
+  static def asType(x: Object?): TypedAST.Type = x as TypedAST.Type
+
+  def conformsByName(t0: TypedAST.ClassType?, target: String, seen: Set[String]): Boolean {
+    if t0 == null { return false }
+    val t = t0 as TypedAST.ClassType
+    if !seen.add(erasedName(t)) { return false }
+    if erasedName(t) == target { return true }
+    if conformsByName(t.superClass(), target, seen) { return true }
+    foreach iface: TypedAST.ClassType in host.interfacesOf(t) {
+      if conformsByName(iface, target, seen) { return true }
+    }
+    return false
+  }
+
+  def stepClosure(node: AST.Node): AST.ClosureExpression? {
+    if !(node is AST.MethodCall) { return null }
+    val args = host.methodCallArgs(node as AST.MethodCall)
+    if args.size() != 1 || !CallParts::isClosure(args[0]) { return null }
+    return CallParts::closure(args[0])
+  }
+
+  /** The `bind` the rewriter makes from a bare statement of a `do[M]` block. */
+  def isDoStatementBind(node: AST.Node, name: String): Boolean {
+    if name != "bind" { return false }
+    val c = stepClosure(node)
+    if c == null { return false }
+    val params = host.closureArgs(c as AST.ClosureExpression)
+    return params.size() == 1 && params[0].name() == host.doStatementParameter()
+  }
+
+  /** The `bind`/`map` the rewriter makes from `x <- e` of a `do[M]` block (#3124). */
+  def isDoBindStep(node: AST.Node, name: String): Boolean {
+    if !(name == "bind" || name == "map") { return false }
+    val c = stepClosure(node)
+    return c != null && (c as AST.ClosureExpression).isDoStep()
+  }
+
+  /** A `do[M]` step whose value is a class that is not an `M` (#3415). */
+  def isStepOfAnotherMonad(node: AST.Node, name: String, receiver: TypedAST.ObjectType): Boolean {
+    if !(name == "bind" || name == "map") { return false }
+    val c = stepClosure(node)
+    if c == null { return false }
+    val monad: TypedAST.Type? = host.doMonad(c as AST.ClosureExpression)
+    if monad == null { return false }
+    val m = monad as TypedAST.Type
+    if !(m is TypedAST.ClassType) || m is TypedAST.TypeVariableType { return false }
+    if !(asType(receiver) is TypedAST.ClassType) || asType(receiver) is TypedAST.TypeVariableType { return false }
+    return !conformsByName(asType(receiver) as TypedAST.ClassType, erasedName(m as TypedAST.ClassType), new HashSet[String]())
+  }
+
+  /** The receiver a method can be looked up on: an object type as is, a primitive boxed, a
+   *  wildcard through its upper bound. */
+  def resolve(node: AST.Node, name: String, target: TypedAST.Term, targetType: TypedAST.Type, isNullablePrimitive: Boolean): Object[] {
+    if targetType is TypedAST.ObjectType {
+      val objType = targetType as TypedAST.ObjectType
+      if isStepOfAnotherMonad(node, name, objType) {
+        val hint = if isDoStatementBind(node, name) { host.doStatementVoidHint() } else { host.doBindVoidHint() }
+        host.report(host.DO_STEP_NOT_MONAD(), node, CallParts::items2(objType, hint))
+        return none()
+      }
+      return resolved(target, objType)
+    }
+    if targetType is TypedAST.BasicType {
+      val basicType = targetType as TypedAST.BasicType
+      if host.isVoid(basicType) {
+        if isDoStatementBind(node, name) {
+          host.report(host.DO_STEP_NOT_MONAD(), node, CallParts::items2(basicType, host.doStatementVoidHint()))
+        } else if isDoBindStep(node, name) {
+          host.report(host.DO_STEP_NOT_MONAD(), node, CallParts::items2(basicType, host.doBindVoidHint()))
+        } else {
+          host.report(host.CANNOT_CALL_METHOD_ON_PRIMITIVE(), node, CallParts::items2(basicType, name))
+        }
+        return none()
+      }
+      if isNullablePrimitive {
+        // A nullable primitive (Int?) is already boxed at runtime: retype the target to the boxed
+        // class instead of boxing it again.
+        val boxedType = host.boxedType(basicType)
+        return resolved(new TypedAST.AsInstanceOf(target, asType(boxedType)), boxedType)
+      }
+      val boxed = host.boxing(target)
+      return resolved(boxed, boxed.`type`() as TypedAST.ObjectType)
+    }
+    if targetType is TypedAST.WildcardType {
+      val upper = (targetType as TypedAST.WildcardType).upperBound()
+      if upper is TypedAST.ObjectType {
+        return resolved(new TypedAST.AsInstanceOf(target, asType(upper)), upper as TypedAST.ObjectType)
+      }
+    }
+    host.report(host.INVALID_METHOD_CALL_TARGET(), node, CallParts::items1(target.`type`()))
+    return none()
+  }
+
+public:
+  def this(host: MethodTargetHost) {
+    this.host = host
+  }
+
+  def normalizeMethodCallTarget(node: AST.MethodCall, target: TypedAST.Term): Object[] {
+    val t = target.`type`()
+    // A bare [T] ranges over nullable types, so its values can't be dereferenced until null is
+    // excluded (platform variables from Java classes stay permissive).
+    if host.isNullableTypeVariable(t) {
+      host.report(host.TYPE_PARAMETER_MAY_BE_NULL(), node, CallParts::items1(t.displayName()))
+      return none()
+    }
+    if t is TypedAST.NullableType {
+      host.report(host.NULLABLE_MEMBER_ACCESS(), node, CallParts::items1(t.displayName()))
+      return none()
+    }
+    return resolve(node, node.name(), target, t, false)
+  }
+
+  /** `?.` accepts a nullable receiver: the call is typed against the inner type. */
+  def normalizeSafeMethodCallTarget(node: AST.SafeMethodCall, target: TypedAST.Term): Object[] {
+    val t = target.`type`()
+    if t is TypedAST.NullableType {
+      return resolve(node, node.name(), target, (t as TypedAST.NullableType).innerType(), true)
+    }
+    return resolve(node, node.name(), target, t, false)
+  }
+}
+
+final class OnionMemberSelectionTyping conforms MemberSelectionTypingOps {
+  val host: MemberSelectionTypingHost
+
+  static def nothing(): TypedAST.Term { val n: TypedAST.Term? = null; return n as TypedAST.Term }
+
+  static def withCast(term: TypedAST.Term, t: TypedAST.Type): TypedAST.Term {
+    if t === term.`type`() { return term }
+    return new TypedAST.AsInstanceOf(term, t)
+  }
+
+  /** Field or getter first, then a zero-argument extension (a built-in like `List.size()` is not
+   *  shadowed by a prelude extension of the same name); nothing is reported on a miss. */
+  def resolveQuiet(node: AST.MemberSelection, resolved: ResolvedMemberSelectionTarget, context: LocalContext,
+                   allowStaticSelf: Boolean): TypedAST.Term? {
+    val r: ResolvedMemberSelection? = host.resolve(node, host.targetType(resolved), node.name(), false)
+    if r != null { return buildResolved(node, resolved, context, r as ResolvedMemberSelection, false, allowStaticSelf) }
+    return host.zeroArgExtension(node, host.targetTerm(resolved), host.targetType(resolved), context)
+  }
+
+  def buildResolved(node: AST.MemberSelection, resolved: ResolvedMemberSelectionTarget, context: LocalContext,
+                    r: ResolvedMemberSelection, report: Boolean, allowStaticSelf: Boolean): TypedAST.Term? {
+    val receiver = host.targetTerm(resolved)
+    if host.isArrayLength(r) { return new TypedAST.ArrayLength(receiver) }
+    val field: TypedAST.FieldRef? = host.fieldOf(r)
+    if field != null {
+      val f = field as TypedAST.FieldRef
+      val ref = new TypedAST.RefField(receiver, f)
+      var narrowedRef: TypedAST.Term = ref
+      // Smart-cast an explicit `this.field` read of a `val` field narrowed by a preceding null
+      // check, as a bare name is; a `var` could change between the check and the use.
+      if host.isCurrentInstance(node.target()) && Modifier::isFinal(f.modifier()) {
+        val nt: TypedAST.Type? = host.fieldNarrowing(context, node.name())
+        if nt != null && nt !== ref.`type`() { narrowedRef = new TypedAST.AsInstanceOf(ref, nt as TypedAST.Type) }
+      }
+      return withCast(narrowedRef, host.inheritedType(narrowedRef.`type`(), receiver, f.affiliation()))
+    }
+    val method = host.getterOf(r)
+    if Modifier::isStatic(method.modifier()) {
+      if allowStaticSelf {
+        // A bare name falling back to a zero-argument sibling (#2013) can land on a static one,
+        // such as a script's own `def`: call it the static way (#2248).
+        val call = new TypedAST.CallStatic(method.affiliation(), method, new TypedAST.Term[0])
+        return withCast(call, host.inheritedType(method.returnType(), receiver, method.affiliation()))
+      }
+      // An explicit receiver selecting a static method is illegal, as `expr.staticMethod()` is
+      // (#2249 review).
+      if report { host.reportIllegalMethodCall(node, method) }
+      return null
+    }
+    val call = new TypedAST.Call(receiver, method, new TypedAST.Term[0])
+    return withCast(call, host.inheritedType(method.returnType(), receiver, method.affiliation()))
+  }
+
+public:
+  def this(host: MemberSelectionTypingHost) {
+    this.host = host
+  }
+
+  def typeMemberSelection(node: AST.MemberSelection, context: LocalContext): TypedAST.Term {
+    val target: TypedAST.Term? = host.typed(node.target(), context)
+    if target == null { return nothing() }
+    val resolved: ResolvedMemberSelectionTarget? = host.normalize(node, target as TypedAST.Term)
+    if resolved == null { return nothing() }
+    val rs = resolved as ResolvedMemberSelectionTarget
+    val quiet = resolveQuiet(node, rs, context, false)
+    if quiet != null { return quiet as TypedAST.Term }
+    // Neither found: resolving again with reporting on emits the right diagnostic.
+    val r: ResolvedMemberSelection? = host.resolve(node, host.targetType(rs), node.name(), true)
+    if r == null { return nothing() }
+    val built = buildResolved(node, rs, context, r as ResolvedMemberSelection, true, false)
+    if built == null { return nothing() }
+    return built as TypedAST.Term
+  }
+
+  /** The probe behind the bare-name self-method fallback (#2013): the only caller allowed to
+   *  resolve a static sibling. */
+  def tryMemberSelectionQuiet(node: AST.MemberSelection, context: LocalContext): TypedAST.Term {
+    val target: TypedAST.Term? = host.typed(node.target(), context)
+    if target == null { return nothing() }
+    val resolved: ResolvedMemberSelectionTarget? = host.normalize(node, target as TypedAST.Term)
+    if resolved == null { return nothing() }
+    val quiet = resolveQuiet(node, resolved as ResolvedMemberSelectionTarget, context, true)
+    if quiet == null { return nothing() }
+    return quiet as TypedAST.Term
+  }
+}

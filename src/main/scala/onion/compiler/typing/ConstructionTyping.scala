@@ -396,7 +396,12 @@ final class ConstructionTyping(
     }
   }
 
-  def typeNewObject(node: AST.NewObject, context: LocalContext, expected: Type = null): Option[Term] = boundary {
+  def typeNewObject(node: AST.NewObject, context: LocalContext, expected: Type = null): Option[Term] = {
+    val onionPart = inOnion
+    if (onionPart != null) Option(onionPart.typeNewObject(node, context, expected)) else standInTypeNewObject(node, context, expected)
+  }
+
+  private def standInTypeNewObject(node: AST.NewObject, context: LocalContext, expected: Type): Option[Term] = boundary {
     val typeRef = diamondType(node, expected).orElse(diamondTypeFromArguments(node, context)).getOrElse {
       typing.mapFromDeclared(node.typeRef) match {
         case Some(ct: ClassType) => ct
@@ -778,6 +783,17 @@ final class ConstructionTyping(
    * Some(None) when it reported an error itself; Some(Some(term)) on success.
    */
   private def varargConstruction(node: AST.NewObject, typeRef: ClassType, parameters: Array[Term]): Option[Option[Term]] = {
+    val onionPart = inOnion
+    if (onionPart == null) standInVarargConstruction(node, typeRef, parameters)
+    else onionPart.varargConstruction(node, typeRef, parameters) match {
+      case null => None
+      case r if r eq ConstructionHost.reported => Some(None)
+      case t: Term => Some(Some(t))
+      case other => throw new IllegalStateException(String.valueOf(other))
+    }
+  }
+
+  private def standInVarargConstruction(node: AST.NewObject, typeRef: ClassType, parameters: Array[Term]): Option[Option[Term]] = {
     val table = bodyContext.table
     def formalsOf(c: ConstructorRef): Array[Type] = typeRef match {
       case applied: TypedAST.AppliedClassType =>
@@ -847,7 +863,12 @@ final class ConstructionTyping(
    * builds a NewObject; the paths that skipped it compiled a private
    * constructor call that threw IllegalAccessError at run time (#2827).
    */
-  private def constructorAccessible(node: AST.NewObject, ctor: ConstructorRef): Boolean =
+  private def constructorAccessible(node: AST.NewObject, ctor: ConstructorRef): Boolean = {
+    val onionPart = inOnion
+    if (onionPart != null) onionPart.constructorAccessible(node, ctor) else standInConstructorAccessible(node, ctor)
+  }
+
+  private def standInConstructorAccessible(node: AST.NewObject, ctor: ConstructorRef): Boolean =
     MemberAccess.isConstructorAccessibleByNew(ctor, bodyContext.definition) || {
       bodyContext.report(METHOD_NOT_ACCESSIBLE, node, ctor.affiliation, "new", ctor.getArgs, bodyContext.definition)
       false
@@ -875,6 +896,12 @@ final class ConstructionTyping(
    *  for a method parameter (#2991): the stored value is unboxed later and crashes then.
    *  True when it reported. */
   private def nullIntoPrimitiveTypeArgument(args: Array[? <: AST.Node], params: Array[Term], declared: Array[Type], formals: Array[Type]): Boolean = {
+    val onionPart = inOnion
+    if (onionPart != null) onionPart.nullIntoPrimitiveTypeArgument(args.asInstanceOf[Array[AST.Node]], params, declared, formals)
+    else standInNullIntoPrimitiveTypeArgument(args, params, declared, formals)
+  }
+
+  private def standInNullIntoPrimitiveTypeArgument(args: Array[? <: AST.Node], params: Array[Term], declared: Array[Type], formals: Array[Type]): Boolean = {
     var reported = false
     var i = 0
     while (i < params.length && i < args.length && i < formals.length && i < declared.length) {
@@ -893,7 +920,13 @@ final class ConstructionTyping(
   /** W0012 for a `null` argument to an Onion-declared constructor's non-null
    *  parameter, as a method call already warns (#2464). A Java constructor's
    *  parameter nullness is unknown, so it stays silent (#2116). */
-  private def warnNullArguments(ctor: ConstructorRef, args: Array[? <: AST.Node], params: Array[Term], formals: Array[Type]): Unit =
+  private def warnNullArguments(ctor: ConstructorRef, args: Array[? <: AST.Node], params: Array[Term], formals: Array[Type]): Unit = {
+    val onionPart = inOnion
+    if (onionPart != null) onionPart.warnNullArguments(ctor, args.asInstanceOf[Array[AST.Node]], params, formals)
+    else standInWarnNullArguments(ctor, args, params, formals)
+  }
+
+  private def standInWarnNullArguments(ctor: ConstructorRef, args: Array[? <: AST.Node], params: Array[Term], formals: Array[Type]): Unit =
     if (ctor.isInstanceOf[ConstructorDefinition]) {
       var i = 0
       while (i < params.length && i < args.length && i < formals.length) {
@@ -911,7 +944,12 @@ final class ConstructionTyping(
   /** Whether `actual` can fill a parameter declared `formal`, either through
     * ordinary boxing-aware assignability or -- for a literal like `-3` against
     * a `Byte`/`Short`/`Char` formal -- constant narrowing (issue #374). */
-  private def formalAccepts(formal: Type, actual: Term): Boolean =
+  private def formalAccepts(formal: Type, actual: Term): Boolean = {
+    val onionPart = inOnion
+    if (onionPart != null) onionPart.formalAccepts(formal, actual) else standInFormalAccepts(formal, actual)
+  }
+
+  private def standInFormalAccepts(formal: Type, actual: Term): Boolean =
     TypeRelations.isConstructorArgAssignable(formal, actual.`type`, bodyContext.table) ||
       (formal match {
         case bt: BasicType => ConstantNarrowing.constantIntOf(actual).exists(v => ConstantNarrowing.fits(bt, v))
@@ -924,7 +962,12 @@ final class ConstructionTyping(
    * narrowing. Argument adaptation (boxing, numeric conversion) happens once
    * the caller has settled on the unique match, in `adaptToFormals`.
    */
-  private def findConstructorWithBoxing(
+  private def findConstructorWithBoxing(typeRef: ClassType, parameters: Array[Term]): Array[ConstructorRef] = {
+    val onionPart = inOnion
+    if (onionPart != null) onionPart.findConstructorWithBoxing(typeRef, parameters) else standInFindConstructorWithBoxing(typeRef, parameters)
+  }
+
+  private def standInFindConstructorWithBoxing(
     typeRef: ClassType,
     parameters: Array[Term]
   ): Array[ConstructorRef] = {
@@ -947,7 +990,12 @@ final class ConstructionTyping(
    * already rejected. Only for an applied type (`Box[T]`, `Box[String]`): there every slot
    * left as a type variable is the caller's own; a raw `new Box(3)` still infers `T`.
    */
-  private def primitiveIntoTypeVariable(typeRef: ClassType, formal: Type, arg: Term): Boolean =
+  private def primitiveIntoTypeVariable(typeRef: ClassType, formal: Type, arg: Term): Boolean = {
+    val onionPart = inOnion
+    if (onionPart != null) onionPart.primitiveIntoTypeVariable(typeRef, formal, arg) else standInPrimitiveIntoTypeVariable(typeRef, formal, arg)
+  }
+
+  private def standInPrimitiveIntoTypeVariable(typeRef: ClassType, formal: Type, arg: Term): Boolean =
     typeRef.isInstanceOf[TypedAST.AppliedClassType] && primitiveIntoTypeVariable(formal, arg)
 
   private def primitiveIntoTypeVariable(formal: Type, arg: Term): Boolean =
@@ -980,6 +1028,18 @@ final class ConstructionTyping(
    * changed, so the caller falls back to the original not-found diagnostic.
    */
   private def retypeConstructorArguments(
+    typeRef: ClassType,
+    args: Array[AST.Expression],
+    params: Array[Term],
+    context: LocalContext,
+    fits: (ConstructorRef, Array[Term]) => Boolean
+  ): Option[Array[Term]] = {
+    val onionPart = inOnion
+    if (onionPart != null) Option(onionPart.retypeConstructorArguments(typeRef, args, params, context, (c, p) => fits(c, p)))
+    else standInRetypeConstructorArguments(typeRef, args, params, context, fits)
+  }
+
+  private def standInRetypeConstructorArguments(
     typeRef: ClassType,
     args: Array[AST.Expression],
     params: Array[Term],
@@ -1048,7 +1108,12 @@ final class ConstructionTyping(
     * generic static/unqualified/new-object call, or a collection literal
     * (whose element/entry types are target-typed). Mirrors
     * [[ArgumentExpectedTypeRetyping.isMalleable]] for constructor arguments. */
-  private def isMalleableArgument(expr: AST.Expression): Boolean = expr match {
+  private def isMalleableArgument(expr: AST.Expression): Boolean = {
+    val onionPart = inOnion
+    if (onionPart != null) onionPart.isMalleableArgument(expr) else standInIsMalleableArgument(expr)
+  }
+
+  private def standInIsMalleableArgument(expr: AST.Expression): Boolean = expr match {
     case _: AST.StaticMethodCall => true
     case _: AST.UnqualifiedMethodCall => true
     case _: AST.NewObject => true
@@ -1073,6 +1138,22 @@ final class ConstructionTyping(
    * Some(None) means the one match is not accessible (E0013 is reported).
    */
   private def resolveConstructorForMalleableArgs(
+    node: AST.NewObject,
+    typeRef: ClassType,
+    context: LocalContext,
+    indices: Set[Int]
+  ): Option[Option[Term]] = {
+    val onionPart = inOnion
+    if (onionPart == null) standInResolveConstructorForMalleableArgs(node, typeRef, context, indices)
+    else onionPart.resolveConstructorForMalleableArgs(node, typeRef, context, indices.toArray.sorted) match {
+      case null => None
+      case r if r eq ConstructionHost.reported => Some(None)
+      case t: Term => Some(Some(t))
+      case other => throw new IllegalStateException(String.valueOf(other))
+    }
+  }
+
+  private def standInResolveConstructorForMalleableArgs(
     node: AST.NewObject,
     typeRef: ClassType,
     context: LocalContext,
@@ -1143,7 +1224,12 @@ final class ConstructionTyping(
     * (a single abstract non-Object method) whose SAM takes `arity` arguments.
     * Used to disambiguate constructor overloads at a closure argument position
     * (e.g. Thread(Runnable) vs Thread(String) for `new Thread(() -> ...)`). */
-  private def closureCanTarget(formal: Type, arity: Int): Boolean = formal match {
+  private def closureCanTarget(formal: Type, arity: Int): Boolean = {
+    val onionPart = inOnion
+    if (onionPart != null) onionPart.closureCanTarget(formal, arity) else standInClosureCanTarget(formal, arity)
+  }
+
+  private def standInClosureCanTarget(formal: Type, arity: Int): Boolean = formal match {
     // A nullable function type `F?` takes a lambda as `F` does (#3514, as #3318 for methods).
     case n: NullableType => closureCanTarget(n.innerType, arity)
     case target: ClassType =>
@@ -1164,6 +1250,22 @@ final class ConstructionTyping(
   }
 
   private def resolveConstructorForClosures(
+    node: AST.NewObject,
+    typeRef: ClassType,
+    context: LocalContext,
+    indices: Set[Int]
+  ): Option[Option[Term]] = {
+    val onionPart = inOnion
+    if (onionPart == null) standInResolveConstructorForClosures(node, typeRef, context, indices)
+    else onionPart.resolveConstructorForClosures(node, typeRef, context, indices.toArray.sorted) match {
+      case null => None
+      case r if r eq ConstructionHost.reported => Some(None)
+      case t: Term => Some(Some(t))
+      case other => throw new IllegalStateException(String.valueOf(other))
+    }
+  }
+
+  private def standInResolveConstructorForClosures(
     node: AST.NewObject,
     typeRef: ClassType,
     context: LocalContext,
@@ -1321,6 +1423,18 @@ final class ConstructionTyping(
     context: LocalContext,
     positional: Array[Term] = null,
     only: Seq[ConstructorRef] = null
+  ): Option[Term] = {
+    val onionPart = inOnion
+    if (onionPart != null) Option(onionPart.typeNewObjectWithNamedArgs(node, typeRef, context, positional, if (only == null) null else only.toArray))
+    else standInTypeNewObjectWithNamedArgs(node, typeRef, context, positional, only)
+  }
+
+  private def standInTypeNewObjectWithNamedArgs(
+    node: AST.NewObject,
+    typeRef: ClassType,
+    context: LocalContext,
+    positional: Array[Term] = null,
+    only: Seq[ConstructorRef] = null
   ): Option[Term] =
     resolveConstructorWithNamedArgs(node, node.args, typeRef, context, positional, only)
       .filter { case (ctor, _, _) => constructorAccessible(node, ctor) }
@@ -1355,6 +1469,20 @@ final class ConstructionTyping(
    * (#2660).
    */
   def resolveConstructorWithNamedArgs(
+    node: AST.Node,
+    args: List[AST.Expression],
+    typeRef: ClassType,
+    context: LocalContext,
+    positional: Array[Term] = null,
+    only: Seq[ConstructorRef] = null
+  ): Option[(ConstructorDefinition, Array[Term], Array[AST.Node])] = {
+    val onionPart = inOnion
+    if (onionPart == null) standInResolveConstructorWithNamedArgs(node, args, typeRef, context, positional, only)
+    else Option(onionPart.resolveConstructorWithNamedArgs(node, args.toArray, typeRef, context, positional, if (only == null) null else only.toArray))
+      .map(r => (r(0).asInstanceOf[ConstructorDefinition], r(1).asInstanceOf[Array[Term]], r(2).asInstanceOf[Array[AST.Node]]))
+  }
+
+  private def standInResolveConstructorWithNamedArgs(
     node: AST.Node,
     args: List[AST.Expression],
     typeRef: ClassType,

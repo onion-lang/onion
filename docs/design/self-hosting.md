@@ -225,12 +225,9 @@ blocks, `case` enums, a record's `from`/`derive!`/`shape` clauses, trait instanc
 and the command line of a `main` or a file of `tool`s. It is the first whole phase
 in Onion.
 
-- It is a late source, like the parser. The Scala `Rewriting` stays as its stand-in:
-  stage 1 compiles the late sources with it, and every later compile uses the Onion one.
-- `-Donion.rewriting=scala` forces the stand-in. `-Donion.rewriting=check` runs both
-  and fails when they disagree.
-- The Scala `Rewriting` goes when the pin moves to a release that has
-  `-Donion.bootstrap.classpathFirst` (see the bootstrap document).
+- It is a late source, like the parser. The Scala `Rewriting` was its stand-in until the
+  seed compiler (`bootstrap/seed/`) took over compiling the late sources; it is now deleted,
+  with `-Donion.rewriting`.
 
 | Check | Result |
 |---|---|
@@ -256,8 +253,8 @@ The phase that turns a self-call in tail position into a loop is now
 `src/main/onion-late/onion/compiler/optimization/OnionTailCallOptimization.on`.
 It is the first part in Onion that works on the typed tree.
 
-- A late source; the Scala `TailCallOptimization` is its stand-in, forced with
-  `-Donion.tco=scala`. It goes with the same pin move as the Scala `Rewriting`.
+- A late source. Its Scala stand-in is deleted, with `-Donion.tco`; the Scala
+  `TailCallOptimization` only loads it.
 - With `--verbose` it prints the four documented `[TCO]` lines; the Scala phase's
   step-by-step trace is gone.
 
@@ -280,9 +277,9 @@ The pass that merges a group of `@TailRecursive` methods into one state machine 
 return sinking it shares with tail call optimization in `TailCallGraph.on`. Both
 optimization phases are now in Onion.
 
-- Late sources; the Scala `MutualRecursionOptimization` (with `TailCallGraphAnalysis`,
-  `StronglyConnectedComponents`, `ReturnSinking`) is the stand-in, forced by the same
-  `-Donion.tco=scala`.
+- Late sources. The Scala stand-in (`MutualRecursionOptimization` with
+  `TailCallGraphAnalysis`, `StronglyConnectedComponents`, `ReturnSinking`) is deleted; the
+  Scala `MutualRecursionOptimization` only loads it.
 - A group of three or more whose members call several others may number its states in
   another order than the Scala pass: that one follows hash order, this one the order
   of the calls in the source.
@@ -655,8 +652,8 @@ The contract logic of RFC #2557 is written in Onion:
 | Prover | runs a body on symbolic 32-bit words and asks the solver whether a `history` or `ensures` can fail |
 | Circuit | the bit-vector gates the prover builds, as clauses for the solver |
 
-`-Donion.contracts.logic=scala` forces the Scala stand-ins (`ExpressionText`, `ContractText`,
-`EffectiveContract`, `HistoryProver`, `BitBlast`).
+The Scala stand-ins (`ExpressionText`, `ContractText`, `EffectiveContract`, `HistoryProver`)
+have been removed.
 
 The prover numbers the solver's variables in the stand-in's order, so both find the same
 counterexample, values included. Under `-Donion.standins=check` each answer is also held to
@@ -681,8 +678,8 @@ Reading the classes a program uses but does not define is written in Onion:
 | Bridges | drops a compiler-made bridge method (#2708) but keeps a visibility bridge (#2837) |
 | Onion facts | parameter names, `T?` and dictionary marks, and `@onion.Contract` clauses in a class file |
 
-`-Donion.classreading=scala` forces the Scala stand-ins (`ClassFileTable`, `AsmRefs`,
-`ReflectionRefs`, `BridgeMethods`). The member objects (`AsmMethodRef` and the like) stay in
+The Scala stand-ins in `ClassFileTable`, `AsmRefs`, `ReflectionRefs` and `BridgeMethods`
+have been removed. The member objects (`AsmMethodRef` and the like) stay in
 Scala: they implement Scala traits with lazy members, and ask the Onion code for each fact.
 
 | Check | Result |
@@ -728,8 +725,8 @@ The code that runs a program's predicates and replays is written in Onion:
 | History replay | sets the fields to the solver's counterexample, calls the method, and checks the history (E0112) |
 | Shape round-trip | `parse(print(v))` for each sample a `Shape` can print (E0114) |
 
-`-Donion.buildrunning=scala` forces the Scala stand-ins (the bodies of `ClosedPredicatePhase`,
-`HistoryReproPhase` and `ShapeContractPhase`). What may run, and how long the build waits,
+The Scala stand-ins (the bodies of `ClosedPredicatePhase`, `HistoryReproPhase` and
+`ShapeContractPhase`) have been removed. What may run, and how long the build waits,
 stays in Scala (`BuildRun`): it asks the effect inference, which is not ported yet.
 
 The choice is made on the compiling thread, before the run starts its own thread, so a
@@ -798,8 +795,8 @@ library class a bare call belongs to, and the rest.
 - The errors with their own hints (`E0000`, `E0002`, `E0003`, `E0005`, `E0006`, `E0021`, ...)
   have their own functions.
 - `SemanticErrorReporter` keeps the bookkeeping: the list of errors, duplicates, the cap,
-  the class and method being compiled. Its `standInMessage` is the Scala stand-in;
-  `-Donion.messages=scala` forces it.
+  the class and method being compiled. The Scala stand-in and `-Donion.messages` are
+  deleted.
 
 | Check | Result |
 |---|---|
@@ -819,10 +816,9 @@ How an error, a warning and a typed class read is written in Onion:
 - A warning: `[code] file:line:col: warning: message`.
 - A class of `--dump-typed-ast`: its header, fields and methods.
 
-`DiagnosticRenderer` keeps the printing and its `standIn...` bodies;
-`-Donion.diagnostictext=scala` forces them. The text is made after the compilation that
-`-Donion.standins=check` repeats, so under check mode every rendering is also made by the
-stand-in and compared on the spot.
+`DiagnosticRenderer` keeps the printing. `-Donion.diagnostictext` is deleted, and the
+compiler always uses the Onion text. The old Scala bodies stay only for
+`DiagnosticTextParitySpec`, and go with it.
 
 | Check | Result |
 |---|---|

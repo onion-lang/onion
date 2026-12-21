@@ -1,12 +1,12 @@
 # Self-hosting: typing `new`, arrays and indexing
 
-How the compiler types `xs[i]`, `new T[n]` and `new C(...)`, written in Onion. The Scala code
-stays as the stand-in, and `-Donion.standins=check` compares the two (see
+How the compiler types `xs[i]`, `new T[n]` and `new C(...)`, written in Onion. The Scala
+stand-in is deleted: `ConstructionTyping` only delegates (see
 [self-hosting-bootstrap.md](self-hosting-bootstrap.md), "Late sources").
 
 | Part | Onion source (`src/main/onion-late/onion/compiler/typing/`) | Stand-in | Forced by |
 |---|---|---|---|
-| Indexing and array creation | `OnionConstructionTyping.on` | `ConstructionTyping` | `-Donion.construction=scala` |
+| Indexing and array creation | `OnionConstructionTyping.on` | deleted (`ConstructionTyping` delegates) | deleted |
 
 ## Indexing and array creation
 

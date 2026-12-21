@@ -9,8 +9,7 @@ import scala.jdk.CollectionConverters.*
 /**
  * The bodies of declarations as the compiler calls the version written in Onion
  * (`src/main/onion-late/onion/compiler/typing/OnionDeclarationBodies.on`).
- * [[DeclarationBodySupport]] delegates here and keeps its Scala bodies as the stand-in
- * (`-Donion.declarationbodies=scala`); each method is documented there.
+ * [[DeclarationBodySupport]] delegates here; the Onion class is required.
  */
 trait DeclarationBodies {
   def processClassDeclaration(host: DeclarationBodyHost, node: AST.ClassDeclaration): Unit
@@ -21,14 +20,12 @@ trait DeclarationBodies {
 }
 
 object DeclarationBodies {
-  private val chosen: DeclarationBodies =
-    if (System.getProperty("onion.declarationbodies", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.typing.OnionDeclarationBodies").getConstructor().newInstance().asInstanceOf[DeclarationBodies]
-      catch { case _: ClassNotFoundException => null }
+  private lazy val chosen: DeclarationBodies =
+    try Class.forName("onion.compiler.typing.OnionDeclarationBodies").getConstructor().newInstance().asInstanceOf[DeclarationBodies]
+    catch { case e: ClassNotFoundException => throw new IllegalStateException("internal error: OnionDeclarationBodies, written in Onion, is not on the classpath", e) }
 
-  /** The version written in Onion; null in the build step that compiles it, with `-Donion.declarationbodies=scala` and inside [[StandIns.run]]. */
-  def inOnion: DeclarationBodies = if (chosen == null || StandIns.forced) null else chosen
+  /** The version written in Onion (`OnionDeclarationBodies.on`); the compiler has no other. */
+  def inOnion: DeclarationBodies = chosen
 }
 
 /** What a held-back default tells its declaration: the top-level names that hold it, and the functions in between. */

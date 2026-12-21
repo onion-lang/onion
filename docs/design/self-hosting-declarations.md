@@ -1,16 +1,17 @@
 # Self-hosting: typing the declarations
 
-The typing passes that read declarations, rather than method bodies, written in Onion. Each
-keeps its Scala code as the stand-in, and `-Donion.standins=check` compares the two (see
-[self-hosting-bootstrap.md](self-hosting-bootstrap.md), "Late sources").
+The typing passes that read declarations, rather than method bodies, written in Onion (see
+[self-hosting-bootstrap.md](self-hosting-bootstrap.md), "Late sources"). Their Scala stand-ins
+are removed: the seed compiler builds these sources, and a missing Onion class is an internal
+error. The table names the Scala class that still hands each part its input.
 
-| Part | Onion source (`src/main/onion-late/onion/compiler/typing/`) | Stand-in | Forced by |
-|---|---|---|---|
-| Header pass: every declared type gets its name | `OnionHeaderPass.on` | `TypingHeaderPass` | `-Donion.headerpass=scala` |
-| A script's top level, field initializers, entry point | `OnionTopLevel.on` | `TopLevelTypingSupport`, `ClassInitializerSupport`, `EntryPointSupport` | `-Donion.toplevel=scala` |
-| Duplication pass: members declared twice, `forward` methods | `OnionDuplicationPass.on` | `TypingDuplicationPass` | `-Donion.duplicationpass=scala` |
-| Bodies of declarations, defaults typed ahead | `OnionDeclarationBodies.on` | `DeclarationBodySupport` | `-Donion.declarationbodies=scala` |
-| Outline pass: type parameters, supertypes, member signatures | `OnionOutlinePass.on` | `TypingOutlinePass` | `-Donion.outlinepass=scala` |
+| Part | Onion source (`src/main/onion-late/onion/compiler/typing/`) | Called from |
+|---|---|---|
+| Header pass: every declared type gets its name | `OnionHeaderPass.on` | `TypingHeaderPass` |
+| A script's top level, field initializers, entry point | `OnionTopLevel.on` | `TopLevelTypingSupport`, `ClassInitializerSupport`, `EntryPointSupport` |
+| Duplication pass: members declared twice, `forward` methods | `OnionDuplicationPass.on` | `TypingDuplicationPass` |
+| Bodies of declarations, defaults typed ahead | `OnionDeclarationBodies.on` | `DeclarationBodySupport` |
+| Outline pass: type parameters, supertypes, member signatures | `OnionOutlinePass.on` | `TypingOutlinePass` |
 
 ## Header pass
 

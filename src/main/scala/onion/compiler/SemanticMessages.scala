@@ -4,30 +4,21 @@ package onion.compiler
  * The text of a semantic error, as the compiler calls the part written in Onion
  * (`src/main/onion-late/onion/compiler/OnionSemanticMessages.on`, a late source loaded by
  * name). [[SemanticErrorReporter]] keeps the bookkeeping (the error list, duplicates, the
- * cap, the context) and its Scala `standInMessage` as the stand-in for a compiler built
- * without the Onion class.
+ * cap, the context).
  */
 trait SemanticMessages {
-  /**
-   * The message for `error` reported with `items`, suggestions included; null for an error
-   * this implementation leaves to the stand-in.
-   */
+  /** The message for `error` reported with `items`, suggestions included. */
   def render(error: SemanticError, items: Array[AnyRef]): String
 }
 
 object SemanticMessages {
-  private val chosen: SemanticMessages =
-    if (System.getProperty("onion.messages", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.OnionSemanticMessages").getConstructor().newInstance().asInstanceOf[SemanticMessages]
-      catch { case _: ClassNotFoundException => null }
-
-  /** The messages written in Onion; null in the build step that compiles them, with `-Donion.messages=scala` and inside [[StandIns.run]]. */
-  def inOnion: SemanticMessages = if (chosen == null || StandIns.forced) null else chosen
+  /** The messages written in Onion. */
+  val inOnion: SemanticMessages =
+    typing.LateClass.load("onion.compiler.OnionSemanticMessages").getConstructor().newInstance().asInstanceOf[SemanticMessages]
 
   // ---- What the Onion code asks of Scala values it cannot name ----
 
-  /** The name an error is known by in the stand-in's table (`INCOMPATIBLE_TYPE`). */
+  /** The name an error is known by in the message table (`INCOMPATIBLE_TYPE`). */
   def nameOf(error: SemanticError): String = error.toString
 
   def isDoStatementVoidHint(item: AnyRef): Boolean = item == SemanticErrorReporter.DoStatementVoidHint

@@ -14,7 +14,7 @@ import onion.compiler.toolbox.Message
 
 /**
  * One source file parsed, its syntax errors rendered. `OnionSourceParsing.on` implements it;
- * [[Parsing]] keeps the stand-in.
+ * [[Parsing]] calls it.
  */
 trait SourceFileParsing {
   /** Parses `source`: its unit goes to `units`, or its syntax errors to `problems`. */
@@ -22,14 +22,14 @@ trait SourceFileParsing {
 }
 
 object SourceFileParsing {
-  private val chosen: Class[?] =
-    if (System.getProperty("onion.parsing", "onion") == "scala") null
-    else
-      try Class.forName("onion.compiler.OnionSourceParsing")
-      catch { case _: ClassNotFoundException => null }
+  private lazy val implementation: Class[?] =
+    try Class.forName("onion.compiler.OnionSourceParsing")
+    catch {
+      case e: ClassNotFoundException =>
+        throw new IllegalStateException("internal error: the file parsing (OnionSourceParsing) is missing from this build", e)
+    }
   def create(host: ParsingHost): SourceFileParsing =
-    if (chosen == null) null
-    else chosen.getConstructor(classOf[ParsingHost]).newInstance(host).asInstanceOf[SourceFileParsing]
+    implementation.getConstructor(classOf[ParsingHost]).newInstance(host).asInstanceOf[SourceFileParsing]
 }
 
 /**
@@ -55,7 +55,7 @@ final class ParsingHost(val maxErrorsPerFile: Int) {
   def named(unit: AST.CompilationUnit, sourceFile: String): AST.CompilationUnit = unit.copy(sourceFile = sourceFile)
   def sourceContext(text: String, line: Int, column: Int): SourceContext = SourceContext.at(text, line, column)
   def error(sourceFile: String, location: Location, message: String): CompileError = CompileError(sourceFile, location, message)
-  /** A file that cannot be read: no file and no location, as the stand-in reports it. */
+  /** A file that cannot be read: reported with no file and no location. */
   def readError(name: String): CompileError = CompileError(null, null, Message("error.parsing.read_error", name))
   def message(key: String): String = Message(key)
   def message(key: String, arguments: Array[AnyRef]): String = Message(key, arguments.map(a => a: Any))

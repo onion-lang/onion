@@ -6,7 +6,7 @@ import onion.compiler.exceptions.CompilationException
 import onion.compiler.pipeline.{CompilerPhase, PhaseContext}
 import onion.compiler.toolbox.Message
 
-import java.lang.reflect.{Modifier, ParameterizedType}
+import java.lang.reflect.Modifier
 import scala.collection.mutable.ArrayBuffer
 
 /**
@@ -55,22 +55,10 @@ final class ShapeContractPhase(config: CompilerConfig) extends CompilerPhase[Seq
 
   private var running: BuildRunning = null
 
-  private def isConcreteShape(c: Class[?]): Boolean =
-    if (running != null) BuildRunning.checked(running.isConcreteShape(c, ShapeName), standInIsConcreteShape(c), s"whether ${c.getName} is a shape")
-    else standInIsConcreteShape(c)
-
-  private def standInIsConcreteShape(c: Class[?]): Boolean =
-    !c.isInterface && !Modifier.isAbstract(c.getModifiers) && c.getInterfaces.exists(_.getName == ShapeName)
+  private def isConcreteShape(c: Class[?]): Boolean = running.isConcreteShape(c, ShapeName)
 
   /** The `T` of `Shape<T>` as the class declares it, or none when it is not a plain class. */
-  private def valueType(c: Class[?]): Option[Class[?]] =
-    if (running != null) BuildRunning.checked(Option(running.valueType(c, ShapeName)), standInValueType(c), s"the value type of ${c.getName}")
-    else standInValueType(c)
-
-  private def standInValueType(c: Class[?]): Option[Class[?]] =
-    c.getGenericInterfaces.collectFirst {
-      case p: ParameterizedType if p.getRawType.getTypeName == ShapeName => p.getActualTypeArguments.head
-    }.collect { case k: Class[?] => k }
+  private def valueType(c: Class[?]): Option[Class[?]] = Option(running.valueType(c, ShapeName))
 
   private def check(c: Class[?], cc: CompiledClass, loader: ClassLoader, build: BuildRun,
                     errors: ArrayBuffer[CompileError], warnings: ArrayBuffer[CompileWarning]): Unit = {
@@ -89,9 +77,8 @@ final class ShapeContractPhase(config: CompilerConfig) extends CompilerPhase[Seq
     // The run only computes its finding; it is recorded here, so a run given up on adds nothing later.
     val inOnion = running
     build.timed(loader)(
-      if (inOnion == null) runRoundTrip(c, tpe, loader)
-      else BuildRunning.checked(inOnion.runRoundTrip(c, tpe, ShapeName, entry.canPrint, entry.printable, entry.print, entry.parse,
-        config.contractSamples, config.contractSeed).toOption, runRoundTrip(c, tpe, loader), s"the round-trip of ${c.getName}")) match {
+      inOnion.runRoundTrip(c, tpe, ShapeName, entry.canPrint, entry.printable, entry.print, entry.parse,
+        config.contractSamples, config.contractSeed).toOption) match {
       case None =>
         warnings += CompileWarning(file, null, WarningCategory.PredicateNotRun,
           Message("warning.shapeNotRun.timeout", Array[Any](simple, config.contractTimeoutMillis.toString)))
@@ -103,34 +90,6 @@ final class ShapeContractPhase(config: CompilerConfig) extends CompilerPhase[Seq
           Message("error.semantic.shapeContractBroken", Array[Any](simple, why,
             s"--contract-seed ${config.contractSeed} --contract-samples ${config.contractSamples}")),
           Some(SemanticError.SHAPE_CONTRACT_BROKEN.errorCode))
-    }
-  }
-
-  /** `None` when the round-trip holds or is not checkable now; `Left` why it was not checked; `Right` how it broke. */
-  private def runRoundTrip(c: Class[?], tpe: Class[?], loader: ClassLoader): Option[Either[String, String]] = {
-    val shape = try {
-      val ctor = c.getDeclaredConstructor()
-      ctor.setAccessible(true)
-      ctor.newInstance().asInstanceOf[AnyRef]
-    } catch { case _: Throwable => return Some(Left("it has no no-argument constructor")) }
-    val values = ArgGenerator.generateValues(tpe, loader, config.contractSamples, config.contractSeed)
-      .getOrElse { return Some(Left(s"values of type ${tpe.getSimpleName} cannot be sampled")) }
-    // The round-trip calls the interface's own methods, so the JVM dispatches each call to the
-    // instance method that implements it (or the library default). That is exactly what
-    // `shapeEffects` checks: a static method or an unrelated overload of the same name is never
-    // run (panel block at 9ba150d).
-    val iface = c.getInterfaces.find(_.getName == ShapeName).get
-    def own(name: String, params: Class[?]*) = try Some(iface.getMethod(name, params*)) catch { case _: NoSuchMethodException => None }
-    val canPrint = iface.getMethod(entry.canPrint)
-    val print = own(entry.print, classOf[Object])
-    val printable = own(entry.printable, classOf[Object])
-    val parse = own(entry.parse, classOf[String])
-    (print, parse) match {
-      case (Some(p), Some(r)) =>
-        val canPrintNow: Boolean = try canPrint.invoke(shape).asInstanceOf[java.lang.Boolean].booleanValue catch { case _: Throwable => false }
-        if (!canPrintNow) None
-        else values.iterator.map(v => roundTrip(shape, p, r, printable, v)).collectFirst { case Some(why) => Right(why) }
-      case _ => Some(Left("it does not declare parse and print"))
     }
   }
 
@@ -161,24 +120,4 @@ final class ShapeContractPhase(config: CompilerConfig) extends CompilerPhase[Seq
         .map(m => n -> build.methodEffects(Some(m.getDeclaringClass.getName), n, m.getParameterCount, static = false))
     }.collectFirst { case (n, effects) if effects.nonEmpty => notRun(effects, s"`$n`") }
   }
-
-  /** `None` when `v` is not printable or round-trips; otherwise how it failed. */
-  private def roundTrip(shape: AnyRef, print: java.lang.reflect.Method, parse: java.lang.reflect.Method,
-                        printable: Option[java.lang.reflect.Method], v: AnyRef): Option[String] =
-    try {
-      val admitted = printable.forall(_.invoke(shape, v).asInstanceOf[java.lang.Boolean].booleanValue)
-      if (!admitted) None
-      else {
-        val text = print.invoke(shape, v).asInstanceOf[String]
-        val back = parse.invoke(shape, text)
-        val isOk = back.getClass.getMethod("isOk").invoke(back).asInstanceOf[java.lang.Boolean].booleanValue
-        val got = if (isOk) back.getClass.getMethod("get").invoke(back) else null
-        if (isOk && java.util.Objects.equals(got, v)) None
-        else Some(s"for ${v} the text \"$text\" reads back as ${if (isOk) String.valueOf(got) else "a defect"}")
-      }
-    } catch {
-      case e: java.lang.reflect.InvocationTargetException =>
-        Some(s"for ${v} it threw ${Option(e.getCause).getOrElse(e).getClass.getSimpleName}")
-      case e: Throwable => Some(s"for ${v} it threw ${e.getClass.getSimpleName}")
-    }
 }

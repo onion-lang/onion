@@ -59,25 +59,7 @@ final class TypingOutlinePass(private val typing: Typing, private val unitContex
    * type-parameter arity (Object bounds) for every generic type in this unit.
    */
   def registerTypeParameterPlaceholders(): Unit = {
-    val onion = OutlinePass.inOnion
-    if (onion != null) onion.registerTypeParameterPlaceholders(new OutlinePassHost(typing, unitContext)) else standInRegisterTypeParameterPlaceholders()
-  }
-
-  private def standInRegisterTypeParameterPlaceholders(): Unit = {
-    typing.findTopClassMapper.foreach(unitContext.currentMapper = _)
-    // Phase A: register a placeholder type-parameter arity (Object bounds) for every
-    // generic type BEFORE any bounds are resolved, so a self-referential bound like
-    // `class C[T extends C[T]]` can resolve `C[T]` (C is already known to be generic)
-    // while its own bounds are resolved in the pre-pass below.
-    def placeholders(node: AST.Node, tps: List[AST.TypeParameter]): Unit =
-      if (tps.nonEmpty) typing.kernelNodeOf[ClassDefinition](node).foreach(
-        _.setTypeParameters(tps.map(tp => TypedAST.TypeParameter(tp.name, Some(rootClass))).toArray))
-    unit.toplevels.foreach {
-      case node: AST.ClassDeclaration => placeholders(node, node.typeParameters)
-      case node: AST.InterfaceDeclaration => placeholders(node, node.typeParameters)
-      case node: AST.RecordDeclaration => placeholders(node, node.typeParameters)
-      case _ =>
-    }
+    OutlinePass.inOnion.registerTypeParameterPlaceholders(new OutlinePassHost(typing, unitContext))
   }
 
   /**
@@ -85,106 +67,11 @@ final class TypingOutlinePass(private val typing: Typing, private val unitContex
    * file already has its type parameters when an earlier file names it (`Crate[Int]`, #2853).
    */
   def registerTypeParameters(): Unit = {
-    val onion = OutlinePass.inOnion
-    if (onion != null) onion.registerTypeParameters(new OutlinePassHost(typing, unitContext)) else standInRegisterTypeParameters()
-  }
-
-  private def standInRegisterTypeParameters(): Unit = {
-    // Pre-pass: register every declared type's type parameters before any
-    // hierarchy resolution, so 'class A : B[String]' works even when B is
-    // declared later in the file, or in a later file.
-    unit.toplevels.foreach {
-      case node: AST.ClassDeclaration =>
-        typing.kernelNodeOf[ClassDefinition](node).foreach { definition =>
-          find(definition.name).foreach(unitContext.currentMapper = _)
-          val tps = createTypeParams(node.typeParameters)
-          declaredTypeParams_(node) = tps
-          definition.setTypeParameters(tps.map(p => TypedAST.TypeParameter(p.name, Some(p.upperBound), p.variableType.nullability, p.constraints)).toArray)
-          definition.ownTypeVariables = tps.map(_.variableType).toArray
-        }
-      case node: AST.InterfaceDeclaration =>
-        typing.kernelNodeOf[ClassDefinition](node).foreach { definition =>
-          find(definition.name).foreach(unitContext.currentMapper = _)
-          val tps = createTypeParams(node.typeParameters)
-          declaredTypeParams_(node) = tps
-          definition.setTypeParameters(tps.map(p => TypedAST.TypeParameter(p.name, Some(p.upperBound), p.variableType.nullability, p.constraints)).toArray)
-          definition.ownTypeVariables = tps.map(_.variableType).toArray
-        }
-      case node: AST.RecordDeclaration =>
-        typing.kernelNodeOf[ClassDefinition](node).foreach { definition =>
-          find(definition.name).foreach(unitContext.currentMapper = _)
-          val tps = createTypeParams(node.typeParameters)
-          declaredTypeParams_(node) = tps
-          definition.setTypeParameters(tps.map(p => TypedAST.TypeParameter(p.name, Some(p.upperBound), p.variableType.nullability, p.constraints)).toArray)
-          definition.ownTypeVariables = tps.map(_.variableType).toArray
-        }
-      case _ =>
-    }
+    OutlinePass.inOnion.registerTypeParameters(new OutlinePassHost(typing, unitContext))
   }
 
   def run(): Unit = {
-    val onion = OutlinePass.inOnion
-    if (onion != null) onion.run(new OutlinePassHost(typing, unitContext)) else standInRun()
-  }
-
-  private def standInRun(): Unit = {
-    typing.findTopClassMapper.foreach(unitContext.currentMapper = _)
-    unit.toplevels.foreach {
-      case node: AST.ClassDeclaration => processClassDeclaration(node)
-      case node: AST.InterfaceDeclaration => processInterfaceDeclaration(node)
-      case node: AST.RecordDeclaration => processRecordDeclaration(node)
-      case node: AST.EnumDeclaration => processEnumDeclaration(node)
-      case node: AST.ExtensionDeclaration => atTopLevel(processExtensionDeclaration(node))
-      case node: AST.GlobalVariableDeclaration => atTopLevel(processGlobalVariableDeclaration(node))
-      case node: AST.FunctionDeclaration => atTopLevel(processFunctionDeclaration(node))
-      case node: AST.TypeAliasDeclaration => atTopLevel(processTypeAliasDeclaration(node))
-      case _ =>
-    }
-  }
-
-  /**
-   * A top-level declaration resolves names as the unit does, not as the type declared just
-   * before it: that type's resolver also sees the types nested in it.
-   */
-  private def atTopLevel(process: => Unit): Unit = {
-    typing.findTopClassMapper.foreach(unitContext.currentMapper = _)
-    process
-  }
-
-  private def processClassDeclaration(node: AST.ClassDeclaration): Unit = typing.kernelNodeOf[ClassDefinition](node).foreach { definition =>
-    constructorCount = 0
-    unitContext.currentDefinition = definition
-    find(definition.name).foreach(unitContext.currentMapper = _)
-
-    val classTypeParams = declaredTypeParams_.getOrElse(node, createTypeParams(node.typeParameters))
-    declaredTypeParams_(node) = classTypeParams
-    definition_.setTypeParameters(classTypeParams.map(p => TypedAST.TypeParameter(p.name, Some(p.upperBound), p.variableType.nullability, p.constraints)).toArray)
-    definition_.ownTypeVariables = classTypeParams.map(_.variableType).toArray
-    constructTypeHierarchy(definition_, MutableSet[ClassType]())
-    if (cyclic(definition_)) { report(SemanticError.CYCLIC_INHERITANCE, node, definition_.name); typing.cyclicDefinitions += definition_ }
-
-    openTypeParams(emptyTypeParams ++ classTypeParams) {
-      node.defaultSection.foreach(processAccessSection)
-      node.sections.foreach(processAccessSection)
-    }
-
-    if (constructorCount == 0) definition_.addDefaultConstructor
-  }
-
-  private def processInterfaceDeclaration(node: AST.InterfaceDeclaration): Unit = typing.kernelNodeOf[ClassDefinition](node).foreach { definition =>
-    unitContext.currentDefinition = definition
-    find(definition.name).foreach(unitContext.currentMapper = _)
-
-    val interfaceTypeParams = declaredTypeParams_.getOrElse(node, createTypeParams(node.typeParameters))
-    declaredTypeParams_(node) = interfaceTypeParams
-    definition_.setTypeParameters(interfaceTypeParams.map(p => TypedAST.TypeParameter(p.name, Some(p.upperBound), p.variableType.nullability, p.constraints)).toArray)
-    definition_.ownTypeVariables = interfaceTypeParams.map(_.variableType).toArray
-    constructTypeHierarchy(definition_, MutableSet[ClassType]())
-    if (cyclic(definition_)) { report(SemanticError.CYCLIC_INHERITANCE, node, definition_.name); typing.cyclicDefinitions += definition_ }
-
-    openTypeParams(emptyTypeParams ++ interfaceTypeParams) {
-      node.methods.foreach(processInterfaceMethodDeclaration)
-    }
+    OutlinePass.inOnion.run(new OutlinePassHost(typing, unitContext))
   }
 
   private def processRecordDeclaration(node: AST.RecordDeclaration): Unit = typing.kernelNodeOf[ClassDefinition](node).foreach { definition =>
@@ -604,181 +491,6 @@ final class TypingOutlinePass(private val typing: Typing, private val unitContex
    */
   private def isDataDerivableType(tp: Type): Boolean = isFromReDerivableType(tp)
 
-  private def processEnumDeclaration(node: AST.EnumDeclaration): Unit = typing.kernelNodeOf[ClassDefinition](node).foreach { definition =>
-    unitContext.currentDefinition = definition
-    find(definition.name).foreach(unitContext.currentMapper = _)
-
-    // Enum extends java.lang.Enum<E>
-    definition_.setSuperClass(loadRequired("java.lang.Enum"))
-    definition_.setInterfaces(Array.empty)
-    definition_.setResolutionComplete(true)
-
-    val paramTypes: Array[Type] = typesOf(node.params).map(_.toArray).getOrElse(Array.empty)
-
-    // Create static final fields for each enum constant
-    node.constants.zipWithIndex.foreach { case (constant, _) =>
-      val fieldModifier = Modifier.PUBLIC | Modifier.STATIC | Modifier.FINAL
-      val field = new FieldDefinition(constant.location, fieldModifier, definition_, constant.name, definition_)
-      definition_.add(field)
-    }
-
-    // Record-style parameters become private final fields with public
-    // accessors (the synthetic-getter codegen path emits the bodies)
-    node.params.zip(paramTypes).foreach { case (param, paramType) =>
-      val field = new FieldDefinition(node.location, Modifier.PRIVATE | Modifier.FINAL, definition_, param.name, paramType)
-      definition_.add(field)
-      val getter = new MethodDefinition(node.location, Modifier.PUBLIC, definition_, param.name, Array.empty, paramType, null)
-      definition_.add(getter)
-    }
-
-    // Create values() static method that returns array of all constants
-    val valuesModifier = Modifier.PUBLIC | Modifier.STATIC
-    val valuesMethod = new MethodDefinition(
-      node.location, valuesModifier, definition_, "values",
-      Array.empty, table_.loadArray(definition_, 1), null
-    )
-    definition_.add(valuesMethod)
-
-    // Create valueOf(String) static method
-    val stringType = loadRequired("java.lang.String")
-    val valueOfModifier = Modifier.PUBLIC | Modifier.STATIC
-    val valueOfMethod = new MethodDefinition(
-      node.location, valueOfModifier, definition_, "valueOf",
-      Array(stringType), definition_, null
-    )
-    definition_.add(valueOfMethod)
-
-    // Create private constructor(String name, int ordinal, params...)
-    // The constructor calls super(name, ordinal) on java.lang.Enum and
-    // stores each parameter into its field
-    val ctorModifier = Modifier.PRIVATE
-    locally {
-      val ctorArgs = Array[Type](stringType, BasicType.INT) ++ paramTypes
-      // Create super initializer that passes both parameters to Enum constructor
-      val superArgs = Array[Type](stringType, BasicType.INT)
-      // Reference to constructor parameters (index 0 = name, index 1 = ordinal)
-      val superTerms = Array[Term](
-        new RefLocal(new ClosureLocalBinding(0, 0, stringType, false)),
-        new RefLocal(new ClosureLocalBinding(0, 1, BasicType.INT, false))
-      )
-      val superInit = new TypedAST.Super(definition_.superClass, superArgs, superTerms)
-      val fieldStores: Array[ActionStatement] = node.params.zip(paramTypes).zipWithIndex.map { case ((param, paramType), i) =>
-        val field = definition_.field(param.name)
-        val paramRef = new RefLocal(new ClosureLocalBinding(0, i + 2, paramType, false))
-        new ExpressionActionStatement(new SetField(new This(definition_), field, paramRef)): ActionStatement
-      }.toArray
-      val block = if (fieldStores.isEmpty) null else new StatementBlock(fieldStores.toIndexedSeq*)
-      val ctor = new ConstructorDefinition(node.location, ctorModifier, definition_, ctorArgs, block, superInit)
-      definition_.add(ctor)
-    }
-
-    // User-defined members (access sections after the constant list)
-    node.sections.foreach(processAccessSection)
-  }
-
-  private def processExtensionDeclaration(node: AST.ExtensionDeclaration): Unit = typing.kernelNodeOf[ClassDefinition](node).foreach { definition =>
-    // The container class was registered in HeaderPass
-    unitContext.currentDefinition = definition
-    find(definition.name).foreach(unitContext.currentMapper = _)
-
-    // Resolve the receiver type (the type being extended). An extension on a
-    // generic type applies across all instantiations under erasure, so the
-    // receiver is a raw-exempt position (like `is`/`as`); use the lenient
-    // resolver rather than the declared (raw-banning) one. `mapFromExtensionReceiver`
-    // (rather than plain `mapFrom`) adds a dedicated hint for `extension List[T] { ... }`,
-    // where `T` is meant as a fresh type parameter -- `extension` has no such syntax.
-    // The block's own type parameters (`extension[K, V] Map[K, V]`) are in scope for the
-    // receiver type and for every method. Each method carries them in front of its own, so
-    // the receiver is argument 0 of a generic static method and a call infers them from it.
-    val blockTypeParams = declaredTypeParams_.getOrElseUpdate(node, createTypeParams(node.typeParameters))
-    openTypeParams(typeParams_ ++ blockTypeParams) {
-    typing.mapFromExtensionReceiver(node.receiverType).foreach { receiverType =>
-      // Get the FQCN for the receiver type (for extension method lookup).
-      // Primitive receivers are registered under their boxed class name because
-      // method-call targets are boxed before extension resolution.
-      val receiverFqcn = receiverType match {
-        case ct: ClassType => ct.name
-        case _: ArrayType => Typing.ArrayExtensionReceiver  // looked up by array receivers
-        case bt: BasicType if bt != BasicType.VOID => Boxing.boxedType(typing.table_, bt).name
-        case _ => receiverType.toString
-      }
-
-      // The same type spelled two ways (`List` and `java.util.List`) is one receiver: the
-      // second block is a duplicate even though its written form differs (#2294).
-      if (!typing.claimExtensionReceiver(receiverType.toString, definition))
-        typing.report(SemanticError.DUPLICATE_EXTENSION_BLOCK, node, TypeCheckingHelpers.writtenForm(node.receiverType.desc))
-      else
-      // Process each method in the extension
-      for (method <- node.methods) {
-        processExtensionMethodDeclaration(method, receiverType, receiverFqcn, blockTypeParams)
-      }
-
-      // Add default constructor to container class
-      definition.addDefaultConstructor
-    }
-    }
-  }
-
-  private def processExtensionMethodDeclaration(
-    node: AST.MethodDeclaration,
-    receiverType: Type,
-    receiverFqcn: String,
-    blockTypeParams: Seq[TypeParam]
-  ): Unit = {
-    val methodTypeParams = blockTypeParams ++ createTypeParams(node.typeParameters)
-    declaredTypeParams_(node) = methodTypeParams
-
-    openTypeParams(typeParams_ ++ methodTypeParams) {
-      val argsOption = typesOf(node.args)
-      val returnTypeOption =
-        if (node.returnType == null) {
-          report(SemanticError.RETURN_TYPE_REQUIRED, node, s"extension ${receiverFqcn}.${node.name}")
-          None
-        } else mapFrom(node.returnType)
-
-      for (args <- argsOption; returnType <- returnTypeOption) {
-        // Extension methods are always public and static in the container class
-        val modifier = Modifier.PUBLIC | Modifier.STATIC
-        val throwsTypes = node.throwsTypes.flatMap(t => mapFrom(t).collect { case ct: ClassType => ct }).toArray
-        val hasVararg = node.args.lastOption.exists(_.isVararg)
-
-        // Create ExtensionMethodDefinition
-        val extensionMethod = new ExtensionMethodDefinition(
-          node.location,
-          modifier,
-          receiverType,
-          definition_,  // container class
-          node.name,
-          args.toArray,
-          returnType,
-          null,  // block will be set in BodyPass
-          methodTypeParams.map(p => TypedAST.TypeParameter(p.name, Some(p.upperBound), p.variableType.nullability, p.constraints)).toArray
-        )
-        put(node, extensionMethod)
-
-        // Register the extension method for lookup during method resolution
-        registerExtensionMethod(receiverFqcn, extensionMethod)
-
-        // Also create a static method in the container class
-        // The static method has an extra first parameter for the receiver
-        val staticArgs = Array(receiverType) ++ args.toArray
-        val staticMethod = new MethodDefinition(
-          node.location,
-          modifier,
-          definition_,
-          node.name,
-          staticArgs,
-          returnType,
-          null,
-          methodTypeParams.map(p => TypedAST.TypeParameter(p.name, Some(p.upperBound), p.variableType.nullability, p.constraints)).toArray,
-          throwsTypes,
-          hasVararg
-        )
-        definition_.add(staticMethod)
-      }
-    }
-  }
-
   private def processAccessSection(section: AST.AccessSection): Unit = {
     unitContext.currentAccess = section.modifiers
     section.members.foreach {
@@ -786,63 +498,6 @@ final class TypingOutlinePass(private val typing: Typing, private val unitContex
       case node: AST.MethodDeclaration => processMethodDeclaration(node)
       case node: AST.ConstructorDeclaration => processConstructorDeclaration(node)
       case node: AST.DelegatedFieldDeclaration => processDelegatedFieldDeclaration(node)
-    }
-  }
-
-  private def processGlobalVariableDeclaration(node: AST.GlobalVariableDeclaration): Unit = mapFrom(node.typeRef).foreach { typeRef =>
-    // Strip M_FINAL: the initializer runs in `start` (a regular method), and JVM
-    // forbids writing a static-final field from anywhere other than <clinit>.
-    // Onion's own type-checker still enforces val immutability at the language level.
-    val modifier = (node.modifiers | AST.M_PUBLIC) & ~AST.M_FINAL
-    loadTopClass match {
-      case classType: ClassDefinition =>
-        val field = new FieldDefinition(node.location, modifier, classType, node.name, typeRef)
-        field.readOnly = AST.hasModifier(node.modifiers, AST.M_FINAL)
-        put(node, field)
-        classType.add(field)
-      case _ =>
-        // The top-level class was resolved to something other than a source
-        // class definition (e.g., a classpath collision); skip rather than crash.
-        ()
-    }
-  }
-
-  private def processFunctionDeclaration(node: AST.FunctionDeclaration): Unit = {
-    val functionTypeParams = createTypeParams(node.typeParameters)
-    declaredTypeParams_(node) = functionTypeParams
-    openTypeParams(emptyTypeParams ++ functionTypeParams) {
-      val argsOption = typesOf(node.args)
-      val returnTypeOption =
-        if (node.returnType == null) {
-          // A `tool` declaration's return type is genuinely optional, both in the
-          // grammar (`tool_decl`'s `[":" ty=return_type()]`) and in the documented
-          // syntax (`tool name(args) [: T] ...`); an omitted one defaults to void,
-          // same as writing `: void` explicitly. Every other top-level function still
-          // requires an explicit return type.
-          if (node.annotations.exists(_.name == "onion.tool")) Some(BasicType.VOID)
-          else {
-            report(SemanticError.RETURN_TYPE_REQUIRED, node, node.name)
-            None
-          }
-        } else mapFrom(node.returnType)
-      for (args <- argsOption; returnType <- returnTypeOption) {
-        loadTopClass match {
-          case classType: ClassDefinition =>
-            // final: top-level functions are never overridden, and marking them so
-            // lets tail-call optimization rewrite direct self-recursion into a loop.
-            val modifier = node.modifiers | AST.M_PUBLIC | AST.M_FINAL | AST.M_STATIC
-            val throwsTypes = node.throwsTypes.flatMap(t => mapFrom(t).collect { case ct: ClassType => ct }).toArray
-            val hasVararg = node.args.lastOption.exists(_.isVararg)
-            val annotations = node.annotations.map(_.name).toSet
-            val typeParams = functionTypeParams.map(p => TypedAST.TypeParameter(p.name, Some(p.upperBound), p.variableType.nullability, p.constraints)).toArray
-            val method = new MethodDefinition(node.location, modifier, classType, node.name, args.toArray, returnType, null, typeParams, throwsTypes, hasVararg, annotations)
-            put(node, method)
-            classType.add(method)
-          case _ =>
-            // Top-level class not available as a source definition; skip.
-            ()
-        }
-      }
     }
   }
 
@@ -916,47 +571,6 @@ final class TypingOutlinePass(private val typing: Typing, private val unitContex
     }
   }
 
-  private def processInterfaceMethodDeclaration(node: AST.MethodDeclaration): Unit = {
-    val methodTypeParams = createTypeParams(node.typeParameters)
-    declaredTypeParams_(node) = methodTypeParams
-    openTypeParams(typeParams_ ++ methodTypeParams) {
-      val argsOption = typesOf(node.args)
-      val returnTypeOption =
-        if (node.returnType == null) {
-          report(SemanticError.RETURN_TYPE_REQUIRED, node, s"${definition_.name}.${node.name}")
-          None
-        } else mapFrom(node.returnType)
-      for (args <- argsOption; returnType <- returnTypeOption) {
-        // A body makes this a default (non-abstract) method.  Preserve the
-        // static modifier when present: ADT case-enum static factory methods
-        // (e.g. `static def fromScore(...)`) arrive here via desugarAdtEnum
-        // and must retain M_STATIC so collectMethodsMatching(isStaticMethod)
-        // can find them for a `Grade::fromScore(x)` call site.
-        val isStatic = (node.modifiers & AST.M_STATIC) != 0
-        val modifier =
-          if (isStatic) AST.M_PUBLIC | AST.M_STATIC
-          else if (node.block == null) AST.M_PUBLIC | AST.M_ABSTRACT
-          else AST.M_PUBLIC
-        val throwsTypes = node.throwsTypes.flatMap(t => mapFrom(t).collect { case ct: ClassType => ct }).toArray
-        val hasVararg = node.args.lastOption.exists(_.isVararg)
-        val method = new MethodDefinition(
-          node.location,
-          modifier,
-          definition_,
-          node.name,
-          args.toArray,
-          returnType,
-          null,
-          methodTypeParams.map(p => TypedAST.TypeParameter(p.name, Some(p.upperBound), p.variableType.nullability, p.constraints)).toArray,
-          throwsTypes,
-          hasVararg
-        )
-        put(node, method)
-        definition_.add(method)
-      }
-    }
-  }
-
   private def processConstructorDeclaration(node: AST.ConstructorDeclaration): Unit = {
     constructorCount += 1
     val argsOption = typesOf(node.args)
@@ -985,24 +599,6 @@ final class TypingOutlinePass(private val typing: Typing, private val unitContex
       case _ =>
         report(SemanticError.INTERFACE_REQUIRED, node, typeRef)
     }
-  }
-
-  private def cyclic(start: ClassDefinition): Boolean = {
-    // `A[T]` and `A[U]` are different applied types but the same class, so the
-    // walk goes through the raw class: a cycle via a generic supertype is a cycle.
-    def loop(node: ClassType, visited: Set[ClassType]): Boolean = node != null && {
-      val raw = node match {
-        case applied: AppliedClassType => applied.raw
-        case other => other
-      }
-      if (visited.contains(raw)) true
-      else {
-        val next = visited + raw
-        loop(raw.superClass, next) || raw.interfaces.exists(loop(_, next))
-      }
-    }
-
-    loop(start, Set.empty)
   }
 
   /**
@@ -1117,25 +713,4 @@ final class TypingOutlinePass(private val typing: Typing, private val unitContex
     }
   }
 
-  private def processTypeAliasDeclaration(node: AST.TypeAliasDeclaration): Unit = {
-    val moduleName = if (unit.module != null) unit.module.name else null
-    val fqcn = createFQCN(moduleName, node.name)
-
-    typeAliases_.get(fqcn).foreach { entry =>
-      // Create type parameters for generic aliases
-      val aliasTypeParams = createTypeParams(node.typeParameters)
-
-      // Update entry with resolved type parameters
-      typeAliases_(fqcn) = entry.copy(typeParameters = aliasTypeParams)
-
-      // Validate target type can be resolved
-      openTypeParams(emptyTypeParams ++ aliasTypeParams) {
-        val mapper = new NameResolver(NameResolutionContext.fromTyping(typing, entry.imports))
-        val targetType = mapper.map(node.targetType.desc)
-        if (targetType == null) {
-          report(SemanticError.CLASS_NOT_FOUND, node.targetType, node.targetType.desc.toString, mapper.getCandidateClassNames)
-        }
-      }
-    }
-  }
 }

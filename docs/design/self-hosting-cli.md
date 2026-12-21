@@ -25,9 +25,9 @@ These are stage 0 sources. The Scala versions are gone.
 | Runtime error report (`onion script.on`, `onion test`) | `onion/tools/RuntimeErrorReporter.on` | `render`; `firstUserFrame` and `sourceLine` return null for "none" |
 | Compile daemon (`ONION_DAEMON=1`) | `onion/tools/daemon/*.on` | `DaemonClient`, `OnionDaemon`, `DaemonProtocol`; the daemon runs requests through `CompilerWork` (Scala, loaded by name) |
 | Markdown example extractor (readiness checks) | `onion/tools/readiness/docs/MarkdownExampleExtractor.on` | `MarkdownExampleExtractor.extract`, `DocumentationDirectives.parse`; Java lists |
-| `//> using` directives: where they stand, how a line splits | `onion/tools/ScriptDirectiveScanner.on` | `ScriptDirectiveScanner.scan` (directives up to the first problem, and that problem), `directiveLines`; `ScriptDirectives` (Scala) still checks what a value means, because that needs the project model |
+| `//> using` directives: where they stand, how a line splits | `onion/tools/ScriptDirectiveScanner.on` | `ScriptDirectiveScanner.scan` (directives up to the first problem, and that problem), `directiveLines`; what a value means is checked by the late source below |
 | Class file writer (`onionc -d`, `onion build`) | `onion/tools/CompiledClassFiles.on` | `CompiledClassFiles.writeAll`, `relativePath`; `CompiledClassWriter` (Scala) only turns `CompiledClass` into `ClassFileEntry` and the result into `Either`. Stage 0, so the build's own `onionc -d` runs it too |
-| Script classpath cache and cache directory | `onion/tools/ScriptClasspathCache.on` | `key`, `file`, `read` (null for a miss), `write`, `directory` (null when unknown); `ScriptDependencies` (Scala) keeps resolving, which needs the project's resolver |
+| Script classpath cache and cache directory | `onion/tools/ScriptClasspathCache.on` | `key`, `file`, `read` (null for a miss), `write`, `directory` (null when unknown); resolving is the late source below |
 | Script entry point (`onion script.on`, the test shell) | `onion/tools/ScriptEntryPoint.on` | `ScriptEntryPoint.find` (an `EntryPointSearch`); `Shell` (Scala) still compiles and invokes, because it needs the compiler |
 | `onion` subcommand arguments and usage text | `onion/tools/OnionCliArguments.on` | `usage`, `projectName`, `optionalVerbose`, `run`, `test` (null when not accepted), `usageError`; `OnionCli` (Scala) only dispatches to the project, fmt, migrate, REPL and script commands |
 
@@ -47,12 +47,13 @@ Notes:
 
 ## Ported as a late source, without a stand-in
 
-The REPL uses this build's compiler classes, so it is a late source. It is not run while the
-compiler builds, so it needs no Scala stand-in: the Scala version is deleted.
+These parts use this build's compiler or project classes, so they are late sources. None of
+them runs while the compiler builds, so none needs a Scala stand-in: the Scala version is deleted.
 
 | Part | Onion source | How Scala reaches it |
 |---|---|---|
 | REPL (`onion repl`, `onion-repl`) | `onion-late/onion/tools/Repl.on` | by name: the launchers name `onion.tools.Repl`, `onion repl` calls its `main` reflectively |
+| `//> using` values (exact versions, no `::`, repository URLs, one version per module, the union over several files) and resolving a script's jars through the classpath cache | `onion-late/onion/tools/OnionScriptDirectives.on` | `ScriptDirectives.parse`/`parseAll` and `ScriptDependencies` delegate through the traits `ScriptDirectiveRules` and `ScriptClasspaths`; each answer is an `Object` (one side of an `Either`) |
 
 `ReplSupport` (Scala) hands the REPL the compiler's results as Java collections and nulls, and
 makes the one case-class copy Onion cannot (dropping the placeholder class of a lone `import`).

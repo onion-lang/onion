@@ -1,13 +1,9 @@
 package onion.tools
 
 import java.io.PrintStream
-import java.nio.charset.{Charset, StandardCharsets}
-import java.nio.file.{Files, Path, Paths}
+import java.nio.file.Path
 
 import scala.jdk.CollectionConverters.*
-import scala.util.control.NonFatal
-
-import onion.tools.project.DependencyResolver
 
 /**
  * Turns a script's `//> using` directives (see [[ScriptDirectives]]) into classpath entries,
@@ -22,6 +18,8 @@ import onion.tools.project.DependencyResolver
  * directive set, keyed by a hash of the sorted dependencies and the ordered repositories, in
  * `<cache dir>/script-deps/<hash>.classpath`, and reused as long as every jar it names still
  * exists. A cache that cannot be read or written only costs that second; it never fails a run.
+ *
+ * Written in Onion: `OnionScriptDirectives` (src/main/onion-late/onion/tools/OnionScriptDirectives.on).
  */
 object ScriptDependencies {
 
@@ -35,28 +33,11 @@ object ScriptDependencies {
 
   /**
    * The classpath entries the directives of several sources compiled together add (what
-   * `onionc a.on b.on` uses): the union of their directives (see [[ScriptDirectives.parseAll]];
-   * two versions of one module across files is an error, as it is within one), resolved and
-   * cached exactly as a single script's are. Files that cannot be read add nothing.
+   * `onionc a.on b.on` uses): the union of their directives (see [[ScriptDirectives.parseAll]]),
+   * resolved and cached exactly as a single script's are. Files that cannot be read add nothing.
    */
-  def classpathForSources(files: Seq[String], encoding: String, progress: PrintStream): Either[String, Seq[String]] = {
-    val sources = files.flatMap { file =>
-      try Some(file -> new String(Files.readAllBytes(Paths.get(file)), charset(encoding)))
-      catch { case NonFatal(_) => None }
-    }
-    ScriptDirectives.parseAll(sources) match {
-      case Left(error) => Left(error)
-      case Right(directives) if directives.isEmpty => Right(Seq.empty)
-      case Right(directives) =>
-        resolve(directives, cacheDirectory(), progress).left.map { message =>
-          // Name the files that asked for something: they are where the fix goes.
-          val declaring = sources.collect {
-            case (file, text) if ScriptDirectives.parse(text).exists(!_.isEmpty) => file
-          }
-          s"${declaring.mkString(", ")}: error: $message"
-        }
-    }
-  }
+  def classpathForSources(files: Seq[String], encoding: String, progress: PrintStream): Either[String, Seq[String]] =
+    answer(ScriptInOnion.parts.classpathForSources(files.asJava, encoding, progress))
 
   /** Resolves `directives`, through the cache under `cacheDir` when there is one. */
   def resolve(
@@ -74,20 +55,8 @@ object ScriptDependencies {
     directives: ScriptDirectives.Directives,
     cacheDir: Option[Path],
     progress: Option[PrintStream]
-  ): Either[String, Seq[String]] = {
-    val cacheFile = cacheFileFor(directives, cacheDir)
-    cacheFile.flatMap(readCache) match {
-      case Some(hit) => Right(hit)
-      case None =>
-        DependencyResolver.resolve(directives.dependencies, directives.repositories, progress) match {
-          case Left(error) => Left(error.message)
-          case Right(resolved) =>
-            val jars = resolved.classpath.map(_.toAbsolutePath.toString)
-            cacheFile.foreach(writeCache(_, jars))
-            Right(jars)
-        }
-    }
-  }
+  ): Either[String, Seq[String]] =
+    answer(ScriptInOnion.parts.resolve(directives, cacheDir.orNull, progress.orNull))
 
   /**
    * The cached classpath for `directives`, without resolving: None when there is no usable
@@ -95,20 +64,11 @@ object ScriptDependencies {
    * block on the network (the language server) can ask before deciding to resolve.
    */
   def cached(directives: ScriptDirectives.Directives, cacheDir: Option[Path]): Option[Seq[String]] =
-    cacheFileFor(directives, cacheDir).flatMap(readCache)
-
-  private def cacheFileFor(directives: ScriptDirectives.Directives, cacheDir: Option[Path]): Option[Path] =
-    cacheDir.map(ScriptClasspathCache.file(_, cacheKey(directives)))
+    Option(ScriptInOnion.parts.cached(directives, cacheDir.orNull)).map(_.asScala.toSeq)
 
   /** The cache key: see [[ScriptClasspathCache.key]] (written in Onion, with the cache file format). */
   private[tools] def cacheKey(directives: ScriptDirectives.Directives): String =
-    ScriptClasspathCache.key(directives.dependencies.map(_.render).asJava, directives.repositories.asJava)
-
-  private def readCache(file: Path): Option[Seq[String]] =
-    Option(ScriptClasspathCache.read(file)).map(_.asScala.toSeq)
-
-  private def writeCache(file: Path, jars: Seq[String]): Unit =
-    ScriptClasspathCache.write(file, jars.asJava)
+    ScriptInOnion.parts.cacheKey(directives)
 
   /**
    * Where Onion keeps caches: `-Donion.cache.dir`, else `$ONION_CACHE_DIR`, else the
@@ -116,6 +76,9 @@ object ScriptDependencies {
    */
   def cacheDirectory(): Option[Path] = Option(ScriptClasspathCache.directory())
 
-  private def charset(name: String): Charset =
-    try Charset.forName(name) catch { case NonFatal(_) => StandardCharsets.UTF_8 }
+  private def answer(result: AnyRef): Either[String, Seq[String]] = result match {
+    case error: String => Left(error)
+    case jars: java.util.List[?] => Right(jars.asScala.toSeq.map(_.toString))
+    case other => throw new IllegalStateException(s"internal error: unexpected answer $other")
+  }
 }

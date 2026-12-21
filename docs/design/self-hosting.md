@@ -793,8 +793,8 @@ library class a bare call belongs to, and the rest.
 - The errors with their own hints (`E0000`, `E0002`, `E0003`, `E0005`, `E0006`, `E0021`, ...)
   have their own functions.
 - `SemanticErrorReporter` keeps the bookkeeping: the list of errors, duplicates, the cap,
-  the class and method being compiled. Its `standInMessage` is the Scala stand-in;
-  `-Donion.messages=scala` forces it.
+  the class and method being compiled. The Scala stand-in and `-Donion.messages` are
+  deleted.
 
 | Check | Result |
 |---|---|
@@ -814,10 +814,9 @@ How an error, a warning and a typed class read is written in Onion:
 - A warning: `[code] file:line:col: warning: message`.
 - A class of `--dump-typed-ast`: its header, fields and methods.
 
-`DiagnosticRenderer` keeps the printing and its `standIn...` bodies;
-`-Donion.diagnostictext=scala` forces them. The text is made after the compilation that
-`-Donion.standins=check` repeats, so under check mode every rendering is also made by the
-stand-in and compared on the spot.
+`DiagnosticRenderer` keeps the printing. `-Donion.diagnostictext` is deleted, and the
+compiler always uses the Onion text. The old Scala bodies stay only for
+`DiagnosticTextParitySpec`, and go with it.
 
 | Check | Result |
 |---|---|

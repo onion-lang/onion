@@ -797,7 +797,7 @@ public:
   }
   def noTypeArguments(): scala.collection.immutable.List[AST.TypeNode] = emptyList()
   def toListCall(node: AST.MethodCall): AST.MethodCall =
-    new AST.MethodCall(node.location(), node.target(), "toList", emptyList(), emptyList())
+    new AST.MethodCall(node.location(), node.target(), "toList", AST::items(emptyList()), AST::items(emptyList()))
 
   // Building calls.
   /** `container.method(staticArgs)` with its arguments checked; `fillDefaults` fills left-out
@@ -938,7 +938,7 @@ public:
 
   // Named arguments.
   def candidateSet(methods: TypedAST.Method[]): java.util.TreeSet[TypedAST.Method] {
-    val candidates = new java.util.TreeSet[TypedAST.Method](new TypedAST.MethodComparator())
+    val candidates = new java.util.TreeSet[TypedAST.Method](new onion.compiler.typed.MethodComparator())
     foreach m in methods { candidates.add(m) }
     return candidates
   }

@@ -263,6 +263,11 @@ final class OnionDeclarationBodies {
     } else if x is scala.collection.IterableOnce {
       val items = (x as scala.collection.IterableOnce).iterator()
       while items.hasNext() { visitMentions(items.next(), names) }
+    } else if x is AST.Tree {
+      val tree = x as AST.Tree
+      val name = tree.declaredName()
+      if name != null { names.add(name) }
+      foreach child: Object in tree.components() { visitMentions(child, names) }
     } else if x is scala.Product {
       // Any node's `name` field counts, so no call form (`super.g()`, a trait call, a member
       // selection) can hide a dependency.

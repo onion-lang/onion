@@ -740,14 +740,18 @@ class SemanticErrorCodeCoverageSpec extends AbstractShellSpec {
 
   describe("drift guard: the dead-code registry") {
     it("codes listed as dead have no report site; every other code has one") {
-      val srcDir = java.nio.file.Path.of("src/main/scala")
-      val sources = java.nio.file.Files.walk(srcDir).iterator()
+      // The compiler is written in Scala and, more and more, in Onion (late sources), so a
+      // report site may be in either.
+      val srcDirs = Seq("src/main/scala", "src/main/onion-late", "src/main/onion").map(java.nio.file.Path.of(_))
       val sb = new StringBuilder
-      sources.forEachRemaining { p =>
-        // The reporter is rendering, not reporting — it names every code by design.
-        if (p.toString.endsWith(".scala") && !p.toString.endsWith("SemanticError.scala")
-            && !p.toString.endsWith("SemanticErrorReporter.scala"))
-          sb.append(java.nio.file.Files.readString(p)).append('\n')
+      srcDirs.foreach { srcDir =>
+        java.nio.file.Files.walk(srcDir).iterator().forEachRemaining { p =>
+          val name = p.toString
+          // The reporter is rendering, not reporting — it names every code by design.
+          if ((name.endsWith(".scala") || name.endsWith(".on")) && !name.endsWith("SemanticError.scala")
+              && !name.endsWith("SemanticErrorReporter.scala") && !name.endsWith("OnionSemanticMessages.on"))
+            sb.append(java.nio.file.Files.readString(p)).append('\n')
+        }
       }
       val allMain = sb.toString
       val declared = """case object (\w+) extends SemanticError""".r

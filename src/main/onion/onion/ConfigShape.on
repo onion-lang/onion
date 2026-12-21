@@ -1,0 +1,466 @@
+module onion
+
+import {
+  java.util.ArrayList
+  java.util.HashSet
+  java.util.LinkedHashMap
+  java.util.List
+  java.util.Map
+  java.util.Objects
+  java.util.Set
+}
+
+/**
+ * A lossless shape over a commented `key = value` config document (issue #362).
+ *
+ * The format, deliberately small: one entry per line as `key = value` (the first `=`
+ * splits; spacing around it is free), `#`-lines are comments, blank lines are blank
+ * lines. A value runs to the end of the line, except that whitespace followed by `#`
+ * starts a trailing comment (#3165); quote a value that needs `" #"`.
+ *
+ * As a plain `Shape` it behaves like the JSON/YAML document shapes: components are
+ * matched to keys by name, a missing key or an unconvertible value is a positioned
+ * `Defect`, and `print` renders a canonical document (L1).
+ *
+ * A `String` component's value is read trimmed of surrounding whitespace, same as every
+ * other scalar, unless it is in double quotes (#2229): `print` quotes a value that is
+ * padded or starts with `"`, so L1 holds for every `String`. Inside the quotes only `\"`
+ * and `\\` are escapes; a quoted value with no closing quote, or a bare quote inside, is
+ * a `Defect`.
+ *
+ * What earns the name lossless is the other pair. `parseLossless` keeps a `Residue`
+ * recording every line verbatim (comments, blank lines, unknown keys, key order, the
+ * spacing around each `=`, even the original spelling of each value) and `printLossless`
+ * reassembles it. Three guarantees, all pinned by spec:
+ *
+ * - unedited documents reproduce byte for byte (L2): `printLossless(v, r) == t` whenever
+ *   `parseLossless(t)` yielded `(v, r)`
+ * - an edited component re-renders only its own value slot; everything else, including
+ *   `"007"`-style spellings of other values, survives
+ * - an unchanged component keeps its original spelling even though the typed value
+ *   round-tripped through `Int`: `007` stays `007` unless the program actually changed
+ *   the value
+ */
+final class ConfigShape[T] conforms Shape[T] {
+  val names: List[String]
+  val tags: List[String]
+  val build: List[Object] -> T
+  val explode: T -> List[Object]
+
+public:
+  def this(names: List[String], tags: List[String], build: List[Object] -> T,
+           explode: (T -> List[Object])?) {
+    this.names = names
+    this.tags = tags
+    this.build = build
+    this.explode = explode as T -> List[Object]
+  }
+
+  def parse(text: String, origin: Origin): Outcome[T] {
+    val full = parseLossless(text, origin)
+    if full.isBad() { return Outcome::bad(full.defects()) }
+    return Outcome::ok(full.get().value())
+  }
+
+  def canPrint(): Boolean = true
+
+  /**
+   * Canonical rendering: declaration order, `key = value`, newline-terminated. A
+   * nullable (`T?`) component holding `null` has no value to write, because the format
+   * has no null literal distinct from the text `"null"`. So its line is omitted entirely,
+   * matching how an absent key parses back to `null` (#1969).
+   */
+  def print(value: T): String {
+    val parts = explode.call(value)
+    val sb = new StringBuilder()
+    for var i = 0; i < names.size(); i++ {
+      val v: Object? = parts[i]
+      if v != null { sb.append(entry(i, v)).append('\n') }
+    }
+    return sb.toString()
+  }
+
+  def describe(): String = "config(" + String::join(", ", names) + ")"
+
+  override def isLossless(): Boolean = true
+
+  override def parseLossless(text: String, origin: Origin): Outcome[Lossless[T]] {
+    val source = if origin == null { "<input>" } else { origin.source() }
+    // A leading byte order mark is an encoding marker, not part of the first key; the
+    // residue remembers it so render writes the file back as it was (#3035).
+    val bom = text.startsWith(BOM)
+    val content = if bom { text.substring(1) } else { text }
+    val trailingNewline = content.endsWith("\n")
+    val lines = scan(if trailingNewline { content.substring(0, content.length() - 1) } else { content })
+
+    val defects: List[Defect] = new ArrayList[Defect]()
+    val keyToLine = indexKeys(lines, source, defects)
+    val entryLines: Map[String, JInteger] = new LinkedHashMap[String, JInteger]()
+    val values: List[Object] = new ArrayList[Object]()
+    for var c = 0; c < names.size(); c++ {
+      val name = names[c]
+      val at = keyToLine[name]
+      if at != null { entryLines[name] = at }
+      val read = if at == null {
+        readAbsent(name, tags[c], keyToLine, source, origin)
+      } else {
+        readSlot(name, baseTag(tags[c]), lines[at].valueRaw!!, Origin::atLine(source, at + 1))
+      }
+      if read.isOk() { values.add(read.get()) } else { defects.addAll(read.defects()) }
+    }
+    if !defects.isEmpty() { return Outcome::bad(defects) }
+
+    val residue = new ConfigResidue(this, lines, entryLines, values, trailingNewline, bom)
+    return Outcome::ok(new Lossless[T](build.call(values), residue, this))
+  }
+
+  override def printLossless(value: T, residue: Residue): String {
+    if !(residue is ConfigResidue) {
+      throw new IllegalArgumentException(
+        "residue was not produced by " + describe() + "; refusing to misrender through it")
+    }
+    val r = residue as ConfigResidue
+    if !sameShape(r.owner) {
+      throw new IllegalArgumentException("residue was produced by " + r.owner.describe() + ", not " + describe())
+    }
+
+    // An unchanged component keeps its original spelling ("007" stays "007"). A nullable
+    // (`T?`) component edited to `null` has no line to replace, so its line is deleted,
+    // and one edited from absent to non-null has none to find, so one is appended: the
+    // format has no null literal distinct from the text "null" (#1969).
+    val parts = explode.call(value)
+    val replacements: Map[JInteger, String] = new LinkedHashMap[JInteger, String]()
+    val deletions: Set[JInteger] = new HashSet[JInteger]()
+    val insertions: List[String] = new ArrayList[String]()
+    for var c = 0; c < names.size(); c++ {
+      val at = r.entryLines[names[c]]
+      val now: Object? = parts[c]
+      if at == null {
+        if now != null { insertions.add(entry(c, now)) }
+      } else if !Objects::equals(now, r.parsedValues[c]) {
+        if now == null { deletions.add(at) } else { replacements[at] = slot(c, now) }
+      }
+    }
+    return reassemble(r, replacements, deletions, insertions)
+  }
+
+private:
+  /** The byte order mark. */
+  static val BOM: String = "\uFEFF"
+
+  // ------------------------------------------------------------- document model
+
+  /** One source line, kept verbatim. An entry line additionally knows its pieces. */
+  internal final class Line {
+    internal val raw: String          // the exact source line, no terminator
+    internal val key: String?         // trimmed key, or null for comment/blank/malformed
+    internal val prefix: String?      // "key   = ", everything before the value, verbatim
+    internal val valueRaw: String?    // the value text, verbatim
+
+    internal def this(raw: String, key: String?, prefix: String?, valueRaw: String?) {
+      this.raw = raw
+      this.key = key
+      this.prefix = prefix
+      this.valueRaw = valueRaw
+    }
+
+    /** Whether the line is neither an entry, a comment nor blank. */
+    internal def isMalformed(): Boolean {
+      val trimmed = raw.trim()
+      return key == null && !trimmed.isEmpty() && !trimmed.startsWith("#")
+    }
+  }
+
+  internal final class ConfigResidue conforms Residue {
+    internal val owner: ConfigShape[?]
+    internal val lines: List[Line]
+    internal val entryLines: Map[String, JInteger]   // component name -> index into lines
+    internal val parsedValues: List[Object]          // typed values as parsed, for unchanged-detection
+    internal val trailingNewline: Boolean
+    internal val bom: Boolean                        // the text began with a byte order mark; render keeps it
+
+    internal def this(owner: ConfigShape[?], lines: List[Line], entryLines: Map[String, JInteger],
+                      parsedValues: List[Object], trailingNewline: Boolean, bom: Boolean) {
+      this.owner = owner
+      this.lines = lines
+      this.entryLines = entryLines
+      this.parsedValues = parsedValues
+      this.trailingNewline = trailingNewline
+      this.bom = bom
+    }
+
+    /** Whether the document ends its lines with CRLF. */
+    internal def crlf(): Boolean {
+      foreach line in lines { if line.raw.endsWith("\r") { return true } }
+      return false
+    }
+  }
+
+  // ------------------------------------------------------------- reading
+
+  static def scan(text: String): List[Line] {
+    val out: List[Line] = new ArrayList[Line]()
+    foreach raw in text.split("\n", -1) {
+      val trimmed = raw.trim()
+      val eq = raw.indexOf("=")
+      if trimmed.isEmpty() || trimmed.startsWith("#") || eq < 0 {
+        // A malformed line is kept too: parse reports it.
+        out.add(new Line(raw, null, null, null))
+      } else {
+        val start = valueStart(raw, eq)
+        out.add(new Line(raw, raw.substring(0, eq).trim(), raw.substring(0, start), raw.substring(start)))
+      }
+    }
+    return out
+  }
+
+  static def valueStart(raw: String, eq: Int): Int {
+    var i = eq + 1
+    while i < raw.length() && raw.charAt(i) == ' ' { i++ }
+    return i
+  }
+
+  /** Each key's line index. A malformed line or a repeated key is added to `defects`. */
+  static def indexKeys(lines: List[Line], source: String, defects: List[Defect]): Map[String, JInteger] {
+    val keyToLine: Map[String, JInteger] = new LinkedHashMap[String, JInteger]()
+    for var i = 0; i < lines.size(); i++ {
+      val line = lines[i]
+      val key = line.key
+      if key == null {
+        if line.isMalformed() {
+          defects.add(Defect::at(Origin::atLine(source, i + 1), "",
+            "`key = value`, a `#` comment, or a blank line", line.raw.trim()))
+        }
+      } else if keyToLine.containsKey(key) {
+        defects.add(Defect::at(Origin::atLine(source, i + 1), key,
+          "a single occurrence of `" + key + "`", "a duplicate"))
+      } else {
+        keyToLine[key] = i
+      }
+    }
+    return keyToLine
+  }
+
+  /**
+   * A component whose key is not in the document. A trailing "?" in the tag marks a
+   * nullable (`T?`) component, which reads as a real `null` instead of a defect, the same
+   * semantics json/yaml have (#1969).
+   */
+  def readAbsent(name: String, tag: String, keyToLine: Map[String, JInteger],
+                 source: String, origin: Origin): Outcome[Object] {
+    if tag.endsWith("?") { return MappedShape::absent() }
+    val near = nearMiss(name, keyToLine.keySet())
+    if near == null { return Outcome::bad(Defect::at(origin, name, tag, "absent")) }
+    val nearLine = (keyToLine[near] as Int) + 1
+    return Outcome::bad(Defect::at(Origin::atLine(source, nearLine), name, tag,
+      "absent (did you mean \"" + near + "\" on line " + nearLine + "?)"))
+  }
+
+  /** A component read out of its value slot. */
+  static def readSlot(name: String, baseTag: String, valueRaw: String, at: Origin): Outcome[Object] {
+    val spelled = valueForRead(baseTag, withoutComment(valueRaw), at, name)
+    if spelled.isBad() { return Outcome::bad(spelled.defects()) }
+    return Scalars::read(baseTag, spelled.get(), at, name)
+  }
+
+  /**
+   * An unknown key in the document that looks like a misspelling of `name`: equal
+   * ignoring case, or within edit distance 2. Keys that another component owns are never
+   * offered. Keys stay case-sensitive; this only feeds the defect text (#2996).
+   */
+  def nearMiss(name: String, keys: Set[String]): String? {
+    var best: String? = null
+    var bestDistance = 3
+    foreach key in keys {
+      if names.contains(key) { continue }
+      val d = if key.equalsIgnoreCase(name) { 0 } else { editDistance(name, key) }
+      if d < bestDistance {
+        best = key
+        bestDistance = d
+      }
+    }
+    return best
+  }
+
+  static def editDistance(a: String, b: String): Int {
+    var prev = new Int[b.length() + 1]
+    var cur = new Int[b.length() + 1]
+    for var j = 0; j <= b.length(); j++ { prev[j] = j }
+    for var i = 1; i <= a.length(); i++ {
+      cur[0] = i
+      for var j = 1; j <= b.length(); j++ {
+        val cost = if a.charAt(i - 1) == b.charAt(j - 1) { 0 } else { 1 }
+        cur[j] = Math::min(Math::min(cur[j - 1] + 1, prev[j] + 1), prev[j - 1] + cost)
+      }
+      val swapped = prev
+      prev = cur
+      cur = swapped
+    }
+    return prev[b.length()]
+  }
+
+  /**
+   * The text to hand `Scalars::read` for one component: trimmed for every tag, except a
+   * `String` value that starts with `"`, which is read as the quoted form `render` writes
+   * (#2229). Inside the quotes only `\"` and `\\` are escapes; any other backslash is
+   * kept literally, so `\n` stays two characters. A quoted value with no closing `"`, or
+   * with an unescaped `"` before its end, is a positioned `Defect` rather than a guess at
+   * what was meant.
+   */
+  static def valueForRead(baseTag: String, rawValue: String, at: Origin, name: String): Outcome[String] {
+    val trimmed = rawValue.trim()
+    if baseTag != "String" || !trimmed.startsWith("\"") { return Outcome::ok(trimmed) }
+    val last = trimmed.length() - 1
+    val sb = new StringBuilder(trimmed.length())
+    var i = 1
+    while i <= last {
+      val c = trimmed.charAt(i)
+      if c == '\\' && i < last && (trimmed.charAt(i + 1) == '"' || trimmed.charAt(i + 1) == '\\') {
+        i++
+        sb.append(trimmed.charAt(i))
+      } else if c != '"' {
+        sb.append(c)
+      } else if i == last {
+        return Outcome::ok(sb.toString())
+      } else {
+        return Outcome::bad(Defect::at(at, name, "a quoted String with `\\\"` for each `\"` inside it", trimmed))
+      }
+      i++
+    }
+    return Outcome::bad(Defect::at(at, name,
+      "a closing `\"` (write `\\\\` for a backslash, `\\\"` for a quote)", trimmed))
+  }
+
+  /**
+   * Where a trailing comment starts in a value slot, or -1: the first whitespace run that
+   * is followed by `#`, outside a double-quoted value (#3165). A `#` glued to the value
+   * (`a#b`) or opening it (`#tag`) is value text.
+   */
+  static def commentAt(v: String): Int {
+    var i = skipBlanks(v, 0)
+    if i < v.length() && v.charAt(i) == '"' { i = afterQuoted(v, i) }
+    while i < v.length() {
+      val next = skipBlanks(v, i)
+      if next == i {
+        i++
+      } else if next < v.length() && v.charAt(next) == '#' {
+        return i
+      } else {
+        i = next
+      }
+    }
+    return -1
+  }
+
+  /** The first index from `from` on that is neither a space nor a tab. */
+  static def skipBlanks(v: String, from: Int): Int {
+    var i = from
+    while i < v.length() && (v.charAt(i) == ' ' || v.charAt(i) == '\t') { i++ }
+    return i
+  }
+
+  /** The index just past the quoted text opening at `open`, or the end when it never closes. */
+  static def afterQuoted(v: String, open: Int): Int {
+    var i = open + 1
+    while i < v.length() {
+      val c = v.charAt(i)
+      if c == '"' { return i + 1 }
+      i += if c == '\\' && i + 1 < v.length() { 2 } else { 1 }
+    }
+    return i
+  }
+
+  /** The value slot without its trailing comment. */
+  static def withoutComment(v: String): String {
+    val at = commentAt(v)
+    return if at < 0 { v } else { v.substring(0, at) }
+  }
+
+  // ------------------------------------------------------------- printing
+
+  /** Component `index` as a canonical `key = value` line. */
+  def entry(index: Int, v: Object): String = names[index] + " = " + slot(index, v)
+
+  /**
+   * Component `index` as the text of its value slot.
+   *
+   * A `key = value` line runs to the end of the line, so a value whose rendered form
+   * contains a line break cannot be represented at all: printing it would silently
+   * split into an extra line indistinguishable from a real entry, corrupting the
+   * document instead of merely failing L2. Refuse rather than misrender.
+   */
+  def slot(index: Int, v: Object): String {
+    val rendered = render(v, tags[index])
+    if rendered.contains("\n") || rendered.contains("\r") {
+      throw new IllegalArgumentException("config value for '" + names[index] +
+        "' contains a line break, which the line-based `key = value` format cannot represent: " + rendered)
+    }
+    return rendered
+  }
+
+  static def render(v: Object, tag: String): String {
+    if v is String && baseTag(tag) == "String" && needsQuoting(v) { return "\"" + escapeQuoted(v) + "\"" }
+    return String::valueOf(v)
+  }
+
+  /**
+   * Whether a `String` value must be quoted to survive `print` then `parse` (#2229): one
+   * with leading/trailing whitespace would otherwise come back trimmed, and one already
+   * spelled with a leading `"` would otherwise be misread as this very quoting
+   * convention on the next parse.
+   */
+  static def needsQuoting(s: String): Boolean =
+    s != s.trim() || s.startsWith("\"") || s.contains(" #") || s.contains("\t#")
+
+  static def escapeQuoted(s: String): String = s.replace("\\", "\\\\").replace("\"", "\\\"")
+
+  /** The residue's lines, with the edits applied, joined back into a document. */
+  static def reassemble(r: ConfigResidue, replacements: Map[JInteger, String],
+                        deletions: Set[JInteger], insertions: List[String]): String {
+    val sb = new StringBuilder()
+    var firstOut = true
+    for var i = 0; i < r.lines.size(); i++ {
+      if deletions.contains(i) { continue }
+      if !firstOut { sb.append('\n') }
+      firstOut = false
+      val line = r.lines[i]
+      val replacement = replacements[i]
+      sb.append(if replacement == null { line.raw } else { edited(line, replacement) })
+    }
+    // A CRLF document keeps its terminator style on appended lines too (#2130).
+    val crlf = r.crlf()
+    foreach inserted in insertions {
+      if !firstOut {
+        if crlf && (sb.length() == 0 || sb.charAt(sb.length() - 1) != '\r') { sb.append('\r') }
+        sb.append('\n')
+      }
+      firstOut = false
+      sb.append(inserted)
+    }
+    if r.trailingNewline {
+      if crlf && !insertions.isEmpty() { sb.append('\r') }
+      sb.append('\n')
+    }
+    return if r.bom { BOM + sb } else { sb.toString() }
+  }
+
+  /**
+   * An entry line with another value in its slot. A trailing `# comment` belongs to the
+   * line, not the value, so it stays (#3165). A CRLF document's lines keep their CR
+   * inside `valueRaw`, so an edited line keeps its terminator style too.
+   */
+  static def edited(line: Line, replacement: String): String {
+    val old = line.valueRaw!!
+    val cr = if old.endsWith("\r") { "\r" } else { "" }
+    val comment = commentAt(old)
+    val tail = if comment < 0 { cr } else { old.substring(comment) }
+    return line.prefix!! + replacement + tail
+  }
+
+  def sameShape(other: ConfigShape[?]): Boolean =
+    other === this || (names == other.names && tags == other.tags)
+
+  /** A component's tag, stripped of the trailing "?" that marks it nullable. */
+  static def baseTag(tag: String): String =
+    if tag.endsWith("?") { tag.substring(0, tag.length() - 1) } else { tag }
+}

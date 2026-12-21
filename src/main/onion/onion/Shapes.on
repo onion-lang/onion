@@ -1,0 +1,164 @@
+module onion
+
+import {
+  java.util.ArrayList
+  java.util.List
+}
+
+/**
+ * Ways of building a `Shape`.
+ *
+ * These are what a `shape` declaration lowers to. They are ordinary API, so a shape the
+ * compiler cannot derive can still be written by hand.
+ */
+final class Shapes {
+public:
+  /**
+   * A shape backed by an anchored regular expression: one capture group per component.
+   *
+   * Component failures accumulate. Reading `"abc,def"` as two `Int`s reports two defects,
+   * not the first one, which is the whole reason `Outcome` exists rather than `Result`.
+   *
+   * - `pattern`: the regular expression, matched against the whole text
+   * - `names`: component names, used as the `path` of any defect
+   * - `tags`: component scalar kinds, in the vocabulary of the conversion table
+   * - `build`: assembles the converted components into a value
+   * - `printer`: renders a value back, or `null` when the pattern has no unique rendering
+   *   and the shape is therefore read-only
+   */
+  static def regex[T](pattern: String, names: List[String], tags: List[String],
+                      build: List[Object] -> T, printer: (T -> String)?): Shape[T] =
+    new RegexShape[T](pattern, names, tags, build, printer)
+
+  /**
+   * A read-only shape, for a pattern with no unique rendering: the five-argument `regex`
+   * with a `null` printer. The `shape ... = re"..."` declaration uses this overload for a
+   * non-invertible pattern, so the code it generates never passes a literal `null`.
+   */
+  static def regex[T](pattern: String, names: List[String], tags: List[String],
+                      build: List[Object] -> T): Shape[T] =
+    new RegexShape[T](pattern, names, tags, build, null)
+
+  /**
+   * A shape over a JSON document: one key per component, looked up by name.
+   *
+   * - `names`: component names, used both as document keys and as defect paths
+   * - `tags`: component scalar kinds
+   * - `build`: assembles the read components into a value
+   * - `explode`: the component values of a value, in declaration order, or `null` for a
+   *   read-only shape
+   */
+  static def json[T](names: List[String], tags: List[String],
+                     build: List[Object] -> T, explode: (T -> List[Object])?): Shape[T] =
+    new MappedShape[T](MappedShape::JSON, names, tags, build, explode)
+
+  /**
+   * A shape over a JSON document whose components may be lists, nested objects, or
+   * absent. `tags` extends the scalar vocabulary:
+   *
+   * - `Nested`: an object read by the shape `nested[i]` supplies, a function called once,
+   *   on first use, so a record may contain itself
+   * - `List[K]`: an array of `K` (a scalar kind or `Nested`)
+   * - a trailing `?`: the key may be absent or `null`
+   *
+   * A defect inside a structure names the whole path to it (`actions[2]`, `owner.name`),
+   * and every element of every array is read, so one bad element never hides another.
+   *
+   * `nested` holds, for each component, a `() -> Object` returning the nested shape when
+   * its tag names `Nested`, and `null` otherwise.
+   */
+  static def json[T](names: List[String], tags: List[String], nested: List[Object]?,
+                     build: List[Object] -> T, explode: (T -> List[Object])?): Shape[T] =
+    new MappedShape[T](MappedShape::JSON, names, tags, nested, build, explode)
+
+  /**
+   * A lossless shape over a commented `key = value` config document. Unlike `json` and
+   * `yaml` this one also supports `Shape.parseLossless` and `Shape.printLossless`:
+   * comments, blank lines, spacing, key order, unknown keys and unchanged values'
+   * spellings all survive a round trip (L2). See `ConfigShape`.
+   */
+  static def config[T](names: List[String], tags: List[String],
+                       build: List[Object] -> T, explode: (T -> List[Object])?): Shape[T] =
+    new ConfigShape[T](names, tags, build, explode)
+
+  /** A shape over a flat YAML document. */
+  static def yaml[T](names: List[String], tags: List[String],
+                     build: List[Object] -> T, explode: (T -> List[Object])?): Shape[T] =
+    new MappedShape[T](MappedShape::YAML, names, tags, build, explode)
+
+private:
+  def this { }
+
+  internal final class RegexShape[T] conforms Shape[T] {
+    val pattern: String
+    val names: List[String]
+    val tags: List[String]
+    val build: List[Object] -> T
+    val printer: (T -> String)?
+
+    internal def this(pattern: String, names: List[String], tags: List[String],
+                      build: List[Object] -> T, printer: (T -> String)?) {
+      this.pattern = pattern
+      this.names = List::copyOf(names)
+      this.tags = List::copyOf(tags)
+      this.build = build
+      this.printer = printer
+    }
+
+  public:
+    def parse(text: String, origin: Origin): Outcome[T] {
+      val groups = Regex::matchGroups(text, pattern)
+      if groups == null {
+        // A non-match belongs to the whole text, not to any one component, so its
+        // path is empty. That is what distinguishes it from a bad field.
+        return Outcome::bad(Defect::at(origin, "", "match of /" + pattern + "/", abbreviate(text)))
+      }
+      val parts: List[Object] = new ArrayList[Object](tags.size())
+      val problems: List[Defect] = new ArrayList[Defect]()
+      for var i = 0; i < tags.size(); i++ {
+        val name = if i < names.size() { names[i] } else { String::valueOf(i) }
+        val read = readGroup(tags[i], text, groups, i, origin, name)
+        if read.isOk() { parts.add(read.get()) } else { problems.addAll(read.defects()) }
+      }
+      if !problems.isEmpty() { return Outcome::bad(problems) }
+      return Outcome::ok(build.call(parts))
+    }
+
+    def canPrint(): Boolean = printer != null
+
+    def print(value: T): String {
+      val render = printer
+      if render == null {
+        throw new UnsupportedOperationException("shape " + describe() + " is not invertible, so it cannot print")
+      }
+      return render.call(value)
+    }
+
+    def describe(): String = "re\"" + pattern + "\""
+
+  private:
+    /**
+     * One component, out of its capture group.
+     *
+     * A nullable component (`Int?`, ...) cannot read its value off `groups`: that list
+     * comes from `Regex::matchGroups`, which substitutes the non-null "" for an unmatched
+     * group. That is right for the non-nullable `case re"..." (a, b):` bindings it was
+     * built for, and wrong for a component that should read "absent" as null.
+     * `Regex::captureGroup` re-runs the same (cached) anchored match without it.
+     */
+    def readGroup(tag: String, text: String, groups: List[String], index: Int,
+                  origin: Origin, name: String): Outcome[Object] {
+      if !tag.endsWith("?") {
+        return Scalars::read(tag, if index < groups.size() { groups[index] } else { "" }, origin, name)
+      }
+      val raw = Regex::captureGroup(text, pattern, index + 1)
+      if raw == null { return MappedShape::absent() }
+      return Scalars::read(tag.substring(0, tag.length() - 1), raw, origin, name)
+    }
+
+    static def abbreviate(text: String?): String {
+      if text == null { return "null" }
+      return if text.length() <= 40 { text } else { text.substring(0, 37) + "..." }
+    }
+  }
+}

@@ -1,0 +1,23 @@
+module onion
+
+/** `Shape.xmap`: the same boundary, seen as a different type. */
+internal final class XmapShape[T, U] conforms Shape[U] {
+  val underlying: Shape[T]
+  val `forward`: T -> U
+  val backward: U -> T
+
+  internal def this(underlying: Shape[T], `forward`: T -> U, backward: U -> T) {
+    this.underlying = underlying
+    this.`forward` = `forward`
+    this.backward = backward
+  }
+
+public:
+  def parse(text: String, origin: Origin): Outcome[U] = underlying.parse(text, origin).map(`forward`)
+
+  def canPrint(): Boolean = underlying.canPrint()
+
+  def print(value: U): String = underlying.print(backward.call(value))
+
+  def describe(): String = underlying.describe()
+}

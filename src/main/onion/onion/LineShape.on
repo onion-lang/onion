@@ -1,0 +1,44 @@
+module onion
+
+import { java.util.List }
+
+/** `Shape.lines()`: one value per line, all or nothing. */
+internal final class LineShape[T] conforms Shape[List[T]] {
+  val element: Shape[T]
+
+  internal def this(element: Shape[T]) { this.element = element }
+
+public:
+  def parse(text: String, origin: Origin): Outcome[List[T]] = Outcome::all(element.eachLine(text, origin))
+
+  def canPrint(): Boolean = element.canPrint()
+
+  def print(values: List[T]): String {
+    val sb = new StringBuilder()
+    var i = 0
+    foreach v in values {
+      val rendered = element.print(v)
+      requireRenderable(i, rendered)
+      if sb.length() > 0 { sb.append('\n') }
+      sb.append(rendered)
+      i++
+    }
+    return sb.toString()
+  }
+
+  def describe(): String = element.describe() + " per line"
+
+private:
+  /**
+   * One value per line runs to the end of the line, so an element whose rendering
+   * contains a line break cannot be represented at all: printing it would silently
+   * split into an extra line indistinguishable from a real element, corrupting the
+   * document instead of merely failing L1. Refuse rather than misrender.
+   */
+  static def requireRenderable(index: Int, rendered: String): void {
+    if rendered.contains("\n") || rendered.contains("\r") {
+      throw new IllegalArgumentException("element at index " + index +
+        " contains a line break, which the one-per-line format cannot represent: " + rendered)
+    }
+  }
+}

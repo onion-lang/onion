@@ -1,0 +1,221 @@
+module onion
+
+import {
+  java.util.ArrayList
+  java.util.List
+}
+
+/**
+ * A partial, potentially bidirectional correspondence between external text and a typed
+ * value: the declarative data boundary.
+ *
+ * Onion has four mechanisms that each approximate this: `record ... from re"..."`,
+ * `derive!(Json, Yaml)`, auto-CLI, and the resource literals. They share no
+ * vocabulary, enumerate the same component types separately, and disagree about how
+ * failure is reported. `Shape` is the abstraction they were approximating.
+ *
+ * The two laws, which must not be conflated:
+ *
+ *   L1  round-trip      parse(print(v)) == Ok(v)     guaranteed wherever print exists
+ *   L2  normalization   print(parse(t)) == t         FALSE in general
+ *
+ * L2 fails for ordinary reasons: `"007"` is a perfectly good `Int` that prints back as
+ * `"7"`, and `{ "a":1 }` and `{"a": 1}` parse alike. A shape that satisfies L2 as well is
+ * lossless, which is rare, valuable, and what a lens is built on. Most shapes are L1-only,
+ * and saying so is the difference between a reversible language and one that claims to be.
+ *
+ * Printing is not always derivable. `canPrint()` exists because a shape can be genuinely
+ * read-only: a regex with a `\s+` separator has no unique rendering. The record derivation
+ * silently omits `format` in that case, so a user gets "method not found" for a method
+ * they were never told would be missing. A shape says instead.
+ *
+ * `T` is the type read out of the text.
+ */
+interface Shape[T] {
+
+  /**
+   * Reads a value, reporting every reason it could not be read. `origin` says where the
+   * text came from; it positions any defect.
+   */
+  def parse(text: String, origin: Origin): Outcome[T]
+
+  /** Reads a value from text with no known provenance. */
+  def parse(text: String): Outcome[T] = parse(text, Origin::atLine("<input>", 1))
+
+  /**
+   * Whether this shape can render a value back, that is, whether L1 is available at
+   * all. Check before `print`.
+   */
+  def canPrint(): Boolean
+
+  /**
+   * Renders a value back to text, satisfying L1.
+   *
+   * Throws UnsupportedOperationException when `canPrint()` is false. The message names
+   * the shape, because "this shape is not invertible" is useless if you cannot tell
+   * which one.
+   */
+  def print(value: T): String
+
+  /**
+   * Whether `value` is one this shape can print and read back. The round-trip law L1
+   * holds on this domain, not on every value of `T`: a fixed-width shape cannot print a
+   * name longer than its column. The default is every value; a shape that has a narrower
+   * domain overrides this. The build checks `parse(print(v)) == Ok(v)` for each sampled
+   * `v` that is printable (RFC #2557, design section 5.1).
+   */
+  def printable(value: T): Boolean = true
+
+  /** A description of what this shape reads, for diagnostics. */
+  def describe(): String
+
+  // ------------------------------------------------------------- losslessness
+
+  /**
+   * Whether this shape is lossless: whether it can satisfy L2 by carrying the
+   * unconsumed parts of the input as a `Residue`. Most shapes are not, and this
+   * default says so instead of letting them pretend.
+   */
+  def isLossless(): Boolean = false
+
+  /**
+   * Reads a value and the residue of everything around it, such that
+   * `printLossless(r.value(), r.residue())` reproduces the input byte for byte.
+   *
+   * Throws UnsupportedOperationException when `isLossless()` is false: asking a lossy
+   * shape for a residue is a programming error, not a data defect, and answering with an
+   * empty residue would quietly break L2.
+   */
+  def parseLossless(text: String, origin: Origin): Outcome[Lossless[T]] {
+    throw new UnsupportedOperationException(
+      "shape " + describe() + " is not lossless; parseLossless has no meaning for it")
+  }
+
+  /** `parseLossless` against text with no known provenance. */
+  def parseLossless(text: String): Outcome[Lossless[T]] = parseLossless(text, Origin::atLine("<input>", 1))
+
+  /**
+   * Renders a value through the residue of the text it was read from. Unchanged parts
+   * are reproduced exactly: comments, spacing, key order, even the original spelling
+   * of an unchanged value. Only deliberately changed values re-render.
+   *
+   * Throws UnsupportedOperationException when `isLossless()` is false, and
+   * IllegalArgumentException when the residue was produced by another shape.
+   */
+  def printLossless(value: T, residue: Residue): String {
+    throw new UnsupportedOperationException(
+      "shape " + describe() + " is not lossless; printLossless has no meaning for it")
+  }
+
+  // ------------------------------------------------------------- JSON Schema
+
+  /**
+   * Whether this shape can describe the documents it reads as a JSON Schema. True for a
+   * `shape name = json` shape (and `Shapes::json`); false for every other shape, which
+   * says so here instead of answering with a schema that does not match what it reads.
+   */
+  def hasJsonSchema(): Boolean = false
+
+  /**
+   * The JSON Schema of the documents this shape reads, as JSON text: an `object`
+   * with one property per component, `required` listing every non-nullable one,
+   * and `additionalProperties: false`; lists become `array`s and nested records nested
+   * objects, described the same way. This is the form an LLM's structured-output mode
+   * takes, so the record is the one description of the answer. A record that contains
+   * itself, directly or through another, is described once under a top-level `$defs` and
+   * referenced by `$ref` everywhere it recurs.
+   *
+   * Throws UnsupportedOperationException when `hasJsonSchema()` is false.
+   */
+  def jsonSchema(): String {
+    throw new UnsupportedOperationException(
+      "shape " + describe() + " has no JSON Schema; only a json shape does")
+  }
+
+  /**
+   * This shape's JSON Schema, with `text` attached as `component`'s `"description"`: the
+   * field guidance a hand-written schema carries, without a language change (RFC #1960,
+   * option 3). Parsing and printing are unaffected. Chainable, e.g.
+   * `s.describe("owner", "who is responsible").describe("task", "what to do")`.
+   *
+   * Throws UnsupportedOperationException when `hasJsonSchema()` is false, and
+   * IllegalArgumentException when no component of this shape is named `component`.
+   */
+  def describe(component: String, text: String): Shape[T] {
+    throw new UnsupportedOperationException(
+      "shape " + describe() + " has no JSON Schema, so its components cannot be described")
+  }
+
+  // ------------------------------------------------------------- combinators
+
+  /**
+   * Reads one value per line, keeping both the values and the reasons the other lines
+   * could not be read.
+   *
+   * Each line's defects are positioned on that line, so a failure says which line of
+   * which file. Pair with `Outcome::values` and `Outcome::defects` to get the rows and
+   * the problems separately:
+   *
+   *   val each = rowShape.eachLine(text, origin)
+   *   val rows = Outcome::values(each)     // the 995 that read
+   *   val bad  = Outcome::defects(each)    // the 5 that did not
+   *
+   * This is deliberately not an `Outcome[List[T]]`: a log file where 995 of 1000 lines
+   * parsed is exactly the case where a partial result is worth having, and where a
+   * record's `parseAll` returns those 995 rows with no trace that the other five
+   * existed. Use `lines()` when a partial result is meaningless instead.
+   */
+  def eachLine(text: String?, origin: Origin?): List[Outcome[T]] {
+    val results: List[Outcome[T]] = new ArrayList[Outcome[T]]()
+    if text == null { return results }
+    val split = text.split("\\r?\\n", -1)
+    // A trailing newline is a line terminator, not an empty final record.
+    val count = if split[split.length - 1].isEmpty() { split.length - 1 } else { split.length }
+    val source = if origin == null { "<input>" } else { origin.source() }
+    for var i = 0; i < count; i++ {
+      results.add(parse(split[i], Origin::atLine(source, i + 1)).onLine(i + 1))
+    }
+    return results
+  }
+
+  /** `eachLine` against text with no known provenance. */
+  def eachLine(text: String?): List[Outcome[T]] = eachLine(text, Origin::atLine("<input>", 1))
+
+  /**
+   * One value per line, all or nothing: every bad line's defect is reported together.
+   *
+   * Prints one value per line, so L1 holds for the list as long as it holds for the
+   * element. An element whose rendering contains a newline cannot be represented at
+   * all, because it would split into a bogus extra line, so `print` refuses
+   * (IllegalArgumentException) rather than corrupt the document.
+   */
+  def lines(): Shape[List[T]] = new LineShape[T](this)
+
+  /**
+   * Repetition with a literal separator, all or nothing.
+   *
+   * The separator is literal text, not a pattern: a shape describes a correspondence
+   * and a regex separator would have no unique rendering, so `print` could not exist.
+   * Defects carry the origin given to `parse`, not a line of their own, since a separated
+   * list need not be laid out one per line. An element whose rendering contains the
+   * separator is indistinguishable from a real boundary on reparse, so `print` refuses
+   * (IllegalArgumentException) rather than corrupt the document.
+   */
+  def sepBy(separator: String): Shape[List[T]] = new SepByShape[T](this, separator)
+
+  /**
+   * Transports this shape along an isomorphism.
+   *
+   * Both directions are required: a one-way `map` would silently destroy `print`, which
+   * is the asymmetry a bidirectional description has to respect.
+   */
+  def xmap[U](`forward`: T -> U, backward: U -> T): Shape[U] = new XmapShape[T, U](this, `forward`, backward)
+
+  /**
+   * This shape, or `other` when it does not read.
+   *
+   * When neither reads, the defects of both are reported: the user is being told which
+   * spellings were tried, and hiding one of them helps nobody. Prints with this shape.
+   */
+  def orElse(other: Shape[T]): Shape[T] = new OrElseShape[T](this, other)
+}

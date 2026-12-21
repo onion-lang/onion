@@ -32,7 +32,7 @@ object ScalaInterop {
   def orNull[A >: Null](value: Option[A]): A = value.orNull
 
   /** `scope ++ params`: Onion cannot call a symbolic method. */
-  def scopeWith(scope: TypeParamScope, params: JList[TypeParam]): TypeParamScope = scope ++ params.asScala.toSeq
+  def scopeWith(scope: TypeParamScope, params: JList[TypeParam]): TypeParamScope = scope.extended(params)
   /** Links the placeholder that stood in for a type parameter to the parameter it became (#2308): a Scala setter. */
   def link(placeholder: onion.compiler.TypedAST.TypeVariableType, resolved: onion.compiler.TypedAST.TypeVariableType): Unit =
     placeholder.setResolvedParameter(resolved)

@@ -6,7 +6,7 @@ import {
   onion.compiler.LocalContext
   onion.compiler.TypedAST
   onion.compiler.Typing
-  onion.compiler.typing.session.TypingBodyContext
+  onion.compiler.typing.session.BodyTypingContext
   onion.compiler.typing.session.TypingUnitContext
   scala.Option
 }
@@ -15,7 +15,7 @@ import {
 final class TypingBodyPass conforms TypingBody {
   val typing: Typing
   val unit: AST.CompilationUnit
-  val bodyContext: TypingBodyContext
+  val bodyContext: BodyTypingContext
   val host: BodyHost
   val calls: CallTyping
   val assignments: OnionAssignments
@@ -49,8 +49,8 @@ final class TypingBodyPass conforms TypingBody {
 public:
   def this(typing: Typing, unitContext: TypingUnitContext) {
     this.typing = typing
-    unit = unitContext.unit()
-    bodyContext = TypingBodyContext::fromTyping(typing, unitContext)
+    unit = unitContext.unit
+    bodyContext = new onion.compiler.typing.session.OnionBodyContext(typing, unitContext)
     host = new BodyHost(bodyContext, this)
     calls = new CallTyping(typing, bodyContext, this, host)
     assignments = new OnionAssignments(host)

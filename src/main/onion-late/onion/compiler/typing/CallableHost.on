@@ -7,10 +7,10 @@ import {
   onion.compiler.Modifier
   onion.compiler.SemanticError
   onion.compiler.TypedAST
-  onion.compiler.typing.session.TypingBodyContext
+  onion.compiler.typing.session.BodyTypingContext
 }
 
-final class CallableHost(val bodyContext: TypingBodyContext, val calls: CallTypingContext) {
+final class CallableHost(val bodyContext: BodyTypingContext, val calls: CallTypingContext) {
 public:
   def found(term: TypedAST.Term): Object =
     MethodCallGlue::lookupFound(term)

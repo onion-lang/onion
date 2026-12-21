@@ -9,7 +9,7 @@ reads "deleted" exists only in Onion now; the Scala class named only delegates (
 |---|---|---|---|
 | Which receiver a selection reads, and what `name` is on it | `OnionMemberSelections.on` | deleted | deleted (trait `MemberSelections`) |
 | `x?.name` and `x?.m(..)` | `OnionSafeNavigations.on` | deleted | deleted (trait `SafeNavigations`) |
-| The type a written type name means | `OnionNameResolution.on` | deleted | `NameResolver` |
+| The type a written type name means | `OnionNameResolution.on` | deleted | `TypeNameResolver` |
 | Which `extension` methods a call can mean | `OnionExtensionCandidates.on` | deleted | `ExtensionMethodFallbackSupport` |
 | The call built against the chosen extension | `OnionExtensionCalls.on` | deleted | `ExtensionMethodFallbackSupport` |
 
@@ -28,10 +28,10 @@ The rules stay in Onion:
 - `?.` on a static getter or method is E0018 (#2298)
 - an untyped lambda argument is typed on a non-null view of the receiver (#3007)
 
-Type names are resolved by `OnionNameResolution.on`, one per `NameResolver`. It reads the
-names in scope itself (its class `NameResolutionAccess`); only an alias's target, which needs
-a Scala context copy, is read back through the resolver. The order a simple name is looked up
-in:
+`OnionNameResolution.on` implements `TypeNameResolver` for each declaration.
+`NameResolutionAccess` reads the owner's imports and type parameters. A type
+alias resolves its target with the alias's own imports and parameters, then
+restores the caller's scope. A simple name is looked up in this order.
 
 1. a type parameter in scope (it also shadows a `type` alias, #2510)
 2. a type nested in the owner, or in a class around it, innermost first

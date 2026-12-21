@@ -1,13 +1,13 @@
 package onion.compiler
 
-import onion.compiler.typing.NameResolver
+import onion.compiler.typing.TypeNameSuggestions
 import org.scalatest.funspec.AnyFunSpec
 
 import java.io.StringReader
 
 /**
  * `PrimitiveTypeNames` (Onion's eight capitalized primitive keywords) used to be
- * listed twice: once in `typing.NameResolver` (class-not-found suggestions -- a
+ * listed twice: once in `typing.TypeNameResolver` (class-not-found suggestions -- a
  * lowercase `int` reads as an ordinary unresolved reference type and gets "did you
  * mean `Int`?") and again in `parser.SyntaxHintClassifier` (the
  * `hint.primitive_dot_static` syntax hint for `Int.parseInt(...)`-style mistakes).
@@ -29,8 +29,8 @@ class PrimitiveTypeNamesConsistencySpec extends AnyFunSpec {
     assert(PrimitiveTypeNames.all == Seq("Int", "Long", "Short", "Byte", "Char", "Float", "Double", "Boolean"))
   }
 
-  it("is the same list NameResolver suggests for an unresolved lowercase primitive") {
-    assert(NameResolver.PrimitiveTypeNames == PrimitiveTypeNames.all)
+  it("is the same list TypeNameResolver suggests for an unresolved lowercase primitive") {
+    assert(TypeNameSuggestions.primitiveTypeNames().toSeq == PrimitiveTypeNames.all)
   }
 
   it("fires the primitive_dot_static hint for every name in PrimitiveTypeNames.all") {

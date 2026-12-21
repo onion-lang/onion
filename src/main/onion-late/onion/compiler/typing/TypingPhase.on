@@ -17,7 +17,7 @@ import {
 
 /** What typing gives the later phases: the classes, the warnings, and node-to-typed-node bindings. */
 record TypingPhaseResult(classes: SSeq[TypedAST.ClassDefinition], warnings: SSeq[CompileWarning],
-                         typedBindings: scala.collection.immutable.Map[AST.Node, TypedAST.Node])
+                         typedBindings: java.util.Map[AST.Node, TypedAST.Node])
 
 /**
  * Phase 3: untyped trees to typed classes. The work is `Typing`; this only runs it.

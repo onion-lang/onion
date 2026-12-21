@@ -5,13 +5,13 @@ import {
   onion.compiler.LocalContext
   onion.compiler.TypedAST
   onion.compiler.Typing
-  onion.compiler.typing.session.TypingBodyContext
+  onion.compiler.typing.session.BodyTypingContext
 }
 
 /** The call typers of a single compilation unit share the same body and lookup state. */
 final class CallTyping extends CallTypingContext {
   val state: Typing
-  val ctx: TypingBodyContext
+  val ctx: BodyTypingContext
   val pass: TypingBody
   val host: BodyHost
   val fallback: MethodCallFallbackSupport
@@ -31,7 +31,7 @@ final class CallTyping extends CallTypingContext {
   val unqualified: OnionUnqualifiedCalls
 
 public:
-  def this(state: Typing, ctx: TypingBodyContext, pass: TypingBody, host: BodyHost) {
+  def this(state: Typing, ctx: BodyTypingContext, pass: TypingBody, host: BodyHost) {
     this.state = state
     this.ctx = ctx
     this.pass = pass
@@ -56,7 +56,7 @@ public:
   }
 
   def typing(): Typing = state
-  def bodyContext(): TypingBodyContext = ctx
+  def bodyContext(): BodyTypingContext = ctx
   def body(): TypingBody = pass
   def argumentRetyping(): ArgumentExpectedTypeRetyping = retyping
   def methodCallFallbackSupport(): MethodCallFallbackSupport = fallback

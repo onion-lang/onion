@@ -14,7 +14,7 @@ import {
   onion.compiler.TypedAST
   onion.compiler.SemanticError
   onion.compiler.Typing
-  onion.compiler.typing.session.TypingBodyContext
+  onion.compiler.typing.session.BodyTypingContext
   scala.jdk.javaapi.CollectionConverters
 }
 
@@ -805,7 +805,7 @@ final class OnionSelectExpressions {
   }
 
 public:
-  def this(typing: Typing, bodyContext: TypingBodyContext, body: TypingBody, control: OnionControlExpressions) {
+  def this(typing: Typing, bodyContext: BodyTypingContext, body: TypingBody, control: OnionControlExpressions) {
     this.host = new BodyHost(bodyContext, body)
     this.sel = new SelectReach(typing, bodyContext, body, control)
     this.regexBinding = noBinding()
@@ -960,7 +960,7 @@ public:
  */
 final class SelectReach {
   val typing: Typing
-  val bodyContext: TypingBodyContext
+  val bodyContext: BodyTypingContext
   val body: TypingBody
   val control: OnionControlExpressions
 
@@ -973,7 +973,7 @@ final class SelectReach {
   }
 
 public:
-  def this(typing: Typing, bodyContext: TypingBodyContext, body: TypingBody, control: OnionControlExpressions) {
+  def this(typing: Typing, bodyContext: BodyTypingContext, body: TypingBody, control: OnionControlExpressions) {
     this.typing = typing
     this.bodyContext = bodyContext
     this.body = body

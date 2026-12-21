@@ -1,0 +1,183 @@
+module onion.tools.project
+
+import {
+  java.io.PrintStream
+  java.lang.reflect.InvocationTargetException
+  java.lang.reflect.Method
+  java.lang.reflect.Modifier
+  java.net.URL
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.Collections
+  java.util.LinkedHashSet
+  coursierapi.Cache
+  coursierapi.Fetch
+  coursierapi.Logger
+  coursierapi.MavenRepository
+  coursierapi.Module
+  coursierapi.Repository
+  coursierapi.ResolutionParams
+  coursierapi.error.CoursierError
+  onion.compiler.ExplicitClasspathClassLoader
+}
+
+/**
+ * Running a built program and resolving its dependencies, written in Onion
+ * (`ProjectClassRunner` and `DependencyResolver` stay as the entry points for their callers,
+ * docs/design/self-hosting-project.md).
+ */
+final class OnionProjectRunning conforms ProjectRunning {
+public:
+  def this {}
+
+  // The program runs in its own class loader, which is also the thread's context loader while
+  // it runs; both are put back, and a failure doing so is added to the program's own.
+  def runClass(classPath: java.util.List[Path], className: String, args: String[], parent: ClassLoader): ProgramResult {
+    val thread = Thread::currentThread()
+    val previousLoader: ClassLoader? = thread.getContextClassLoader()
+    var loader: ExplicitClasspathClassLoader? = null
+    var contextChanged = false
+    var outcome: ProgramResult? = null
+    try {
+      val urls = new URL[classPath.size()]
+      for var i: Int = 0; i < classPath.size(); i++ { urls[i] = classPath[i].toUri().toURL() }
+      val created = new ExplicitClasspathClassLoader(urls, parent)
+      loader = created
+      thread.setContextClassLoader(created)
+      contextChanged = true
+      outcome = invoke(created, className, args)
+    } catch error: Throwable {
+      if !isFatal(error) {
+        outcome = runtimeFailure(className, error)
+      } else {
+        throw error
+      }
+    } finally {
+      if contextChanged {
+        try {
+          thread.setContextClassLoader(previousLoader as ClassLoader)
+        } catch error: Exception {
+          outcome = withLifecycleFailure(outcome, "restore the context class loader", error)
+        }
+      }
+      if loader != null {
+        try {
+          loader!!.close()
+        } catch error: Exception {
+          outcome = withLifecycleFailure(outcome, "close the project class loader", error)
+        }
+      }
+    }
+    if outcome == null { return ProjectGlue::programFailure("Could not initialize entrypoint " + className, null) }
+    return outcome!!
+  }
+
+  // Declared repositories go before the defaults: an internal mirror wins over Maven Central,
+  // and a coordinate only it has costs no failed public round trip. Forced versions (the
+  // lock's whole set) are imposed wherever the module appears rather than added as roots, so
+  // each stays under the POM that manages its version.
+  def resolve(dependencies: java.util.List[Dependency], repositories: java.util.List[String], progress: PrintStream?,
+              forced: java.util.List[Dependency]): ResolvedDependencies {
+    if dependencies.isEmpty() { return ProjectGlue::resolved(new ArrayList[String](), new ArrayList[Path]()) }
+    val cache = if progress != null {
+      Cache::create().withLogger(Logger::progressBars(progress!!))
+    } else {
+      Cache::create().withLogger(Logger::nop())
+    }
+    var fetch = Fetch::create().withCache(cache)
+    if !repositories.isEmpty() {
+      val all = new ArrayList[Repository]()
+      foreach url in repositories { all.add(MavenRepository::of(url)) }
+      all.addAll(fetch.getRepositories())
+      val array = new Repository[all.size()]
+      for var i: Int = 0; i < all.size(); i++ { array[i] = all[i] }
+      fetch = fetch.withRepositories(array)
+    }
+    foreach d in dependencies {
+      fetch = fetch.addDependencies(coursierapi.Dependency::of(d.group(), d.artifact(), d.version()))
+    }
+    if !forced.isEmpty() {
+      val current: ResolutionParams? = fetch.getResolutionParams()
+      var params = if current == null { ResolutionParams::create() } else { ResolutionParams::of(current!!) }
+      foreach pin in forced { params = params.forceVersion(Module::of(pin.group(), pin.artifact()), pin.version()) }
+      fetch = fetch.withResolutionParams(params)
+    }
+    try {
+      val result = fetch.fetchResult()
+      val coordinates = new LinkedHashSet[String]()
+      foreach resolved in result.getDependencies() {
+        val m = resolved.getModule()
+        coordinates.add(m.getOrganization() + ":" + m.getName() + ":" + resolved.getVersion())
+      }
+      val sorted = new ArrayList[String](coordinates)
+      Collections::sort(sorted)
+      val classpath = new ArrayList[Path]()
+      foreach file in result.getFiles() { classpath.add(file.toPath()) }
+      return ProjectGlue::resolved(sorted, classpath)
+    } catch error: CoursierError {
+      throw ProjectGlue::failure("Could not resolve dependencies: " + error.getMessage(), error)
+    }
+  }
+
+  def lifecycleFailure(current: ProgramResult?, action: String, error: Throwable): ProgramResult =
+    withLifecycleFailure(current, action, error)
+
+private:
+  def invoke(loader: ClassLoader, className: String, args: String[]): ProgramResult {
+    try {
+      val entryClass = Class::forName(className, false, loader)
+      var main: Method? = null
+      try {
+        main = entryClass.getDeclaredMethod("main", args.getClass())
+      } catch error: NoSuchMethodException {
+        return ProjectGlue::programFailure("Entrypoint " + className + ".main(String[]) was not found", error)
+      }
+      val method: Method = main!!
+      if !Modifier::isPublic(method.getModifiers()) {
+        return ProjectGlue::programFailure("Entrypoint " + className + ".main(String[]) is not public", null)
+      }
+      if !Modifier::isStatic(method.getModifiers()) {
+        return ProjectGlue::programFailure("Entrypoint " + className + ".main(String[]) is not static", null)
+      }
+      val invokeArgs = new Object[1]
+      invokeArgs[0] = args
+      return ProjectGlue::programSuccess(method.invoke(null, invokeArgs))
+    } catch error: ClassNotFoundException {
+      return ProjectGlue::programFailure("Entrypoint class " + className + " was not found", error)
+    } catch error: InvocationTargetException {
+      val cause: Throwable? = error.getCause()
+      val thrown: Throwable = if cause == null { error } else { cause!! }
+      return ProjectGlue::programFailure(describe(thrown), thrown)
+    } catch error: Throwable {
+      if isFatal(error) { throw error }
+      return runtimeFailure(className, error)
+    }
+  }
+
+  /** As Scala's NonFatal, plus a LinkageError, which counts as the program's failure. */
+  static def isFatal(error: Throwable): Boolean =
+    (error is VirtualMachineError) || (error is ThreadDeath) || (error is InterruptedException) ||
+    (error is scala.util.control.ControlThrowable)
+
+  static def runtimeFailure(className: String, error: Throwable): ProgramResult =
+    ProjectGlue::programFailure("Could not invoke entrypoint " + className + ": " + describe(error), error)
+
+  def withLifecycleFailure(current: ProgramResult?, action: String, error: Throwable): ProgramResult {
+    if current != null && ProjectGlue::isProgramFailure(current!!) {
+      val primary: Throwable? = ProjectGlue::programCause(current!!)
+      if primary != null {
+        primary!!.addSuppressed(error)
+        return current!!
+      }
+      return ProjectGlue::programFailure(ProjectGlue::programMessage(current!!), error)
+    }
+    return ProjectGlue::programFailure("Could not " + action + ": " + describe(error), error)
+  }
+
+  static def describe(error: Throwable): String {
+    val simple: String? = error.getClass().getSimpleName()
+    val name = if simple == null || simple.isEmpty() { error.getClass().getName() } else { simple!! }
+    val message: String? = error.getMessage()
+    return name + ": " + (if message == null { "" } else { message!! })
+  }
+}

@@ -6,6 +6,7 @@ import onion.compiler.typing.session.TypingUnitContext
 
 import scala.collection.mutable.Buffer
 
+/** A script's top level. Written in Onion (`OnionTopLevel.on`, through [[TopLevelTyping]]); these Scala bodies are its stand-in and must be changed with it. */
 private[compiler] final class TopLevelTypingSupport(
   typing: Typing,
   unitContext: TypingUnitContext,
@@ -20,23 +21,35 @@ private[compiler] final class TopLevelTypingSupport(
   processGlobalVariableDeclaration: (AST.GlobalVariableDeclaration, LocalContext) => Option[ActionStatement],
   processTopLevelVarDeclaration: (AST.LocalVariableDeclaration, ClassDefinition, LocalContext) => Option[ActionStatement]
 ) {
-  final case class PreparedUnit(
-    context: LocalContext,
-    statements: Buffer[ActionStatement],
-    fieldInitStatements: Buffer[ActionStatement],
-    klass: ClassDefinition,
-    argsType: Type,
-    startMethod: MethodDefinition
-  )
+  type PreparedUnit = PreparedTopLevel
+
+  private def host = new TopLevelHost(typing, unitContext, entryPointSupport, translate, processClassDeclaration,
+    processInterfaceDeclaration, processRecordDeclaration, processEnumDeclaration, processExtensionDeclaration,
+    processFunctionDeclaration, processGlobalVariableDeclaration, processTopLevelVarDeclaration)
 
   def prepareUnit(unit: AST.CompilationUnit): PreparedUnit = {
+    val inOnion = TopLevelParts.topLevelInOnion
+    if (inOnion != null) inOnion.prepareUnit(host, unit) else standInPrepareUnit(unit)
+  }
+
+  def processToplevels(toplevels: Seq[AST.Toplevel], prepared: PreparedUnit): Unit = {
+    val inOnion = TopLevelParts.topLevelInOnion
+    if (inOnion != null) inOnion.processToplevels(host, toplevels.toArray, prepared) else standInProcessToplevels(toplevels, prepared)
+  }
+
+  def finishUnit(prepared: PreparedUnit): Unit = {
+    val inOnion = TopLevelParts.topLevelInOnion
+    if (inOnion != null) inOnion.finishUnit(host, prepared) else standInFinishUnit(prepared)
+  }
+
+  private def standInPrepareUnit(unit: AST.CompilationUnit): PreparedUnit = {
     val context = new LocalContext
     // Top-level `val`/`var` declarations are lowered to static fields, which get
     // a default/constructor init, so an uninitialized top-level `val` is allowed
     // here (issue #280 targets uninitialized *local* vals only).
     context.allowUninitializedLocal = true
-    val statements = Buffer[ActionStatement]()
-    val fieldInitStatements = Buffer[ActionStatement]()
+    val statements = new java.util.ArrayList[ActionStatement]()
+    val fieldInitStatements = new java.util.ArrayList[ActionStatement]()
     typing.findTopClassMapper.foreach(unitContext.currentMapper = _)
     val klass = typing.loadTopClass.collect { case cd: ClassDefinition => cd }.orNull
     val argsType = entryPointSupport.stringArgsType
@@ -81,10 +94,10 @@ private[compiler] final class TopLevelTypingSupport(
     context.addClosureAssignedNames(blockElements.iterator.flatMap(e =>
       CapturedVariableScanner.assignedInClosures(e, n => AssignedVariableScanner.scan(n))).toSet)
     context.add(argsBindingName, argsType)
-    PreparedUnit(context, statements, fieldInitStatements, klass, argsType, startMethod)
+    new PreparedTopLevel(context, statements, fieldInitStatements, klass, argsType, startMethod)
   }
 
-  def processToplevels(toplevels: Seq[AST.Toplevel], prepared: PreparedUnit): Unit = {
+  private def standInProcessToplevels(toplevels: Seq[AST.Toplevel], prepared: PreparedUnit): Unit = {
     for (element <- toplevels) {
       if (!element.isInstanceOf[AST.TypeDeclaration]) {
         unitContext.currentDefinition = prepared.klass
@@ -100,13 +113,13 @@ private[compiler] final class TopLevelTypingSupport(
               // (as before) but is also recorded so it can be run before the
               // user's `def main` when one exists (otherwise `start` is never
               // called and the field keeps its default — see #270).
-              prepared.statements += stmt
-              prepared.fieldInitStatements += stmt
-            case None => prepared.statements += translate(node, prepared.context)
+              prepared.statements.add(stmt)
+              prepared.fieldInitStatements.add(stmt)
+            case None => prepared.statements.add(translate(node, prepared.context))
           }
         case node: AST.BlockElement =>
           prepared.context.setMethod(prepared.startMethod)
-          prepared.statements += translate(node, prepared.context)
+          prepared.statements.add(translate(node, prepared.context))
         case node: AST.ClassDeclaration =>
           processClassDeclaration(node, prepared.context)
         case node: AST.InterfaceDeclaration =>
@@ -123,8 +136,8 @@ private[compiler] final class TopLevelTypingSupport(
           prepared.context.setMethod(prepared.startMethod)
           processGlobalVariableDeclaration(node, prepared.context) match {
             case Some(stmt) =>
-              prepared.statements += stmt
-              prepared.fieldInitStatements += stmt
+              prepared.statements.add(stmt)
+              prepared.fieldInitStatements.add(stmt)
             case None =>
           }
         case _ =>
@@ -132,7 +145,7 @@ private[compiler] final class TopLevelTypingSupport(
     }
   }
 
-  def finishUnit(prepared: PreparedUnit): Unit = {
+  private def standInFinishUnit(prepared: PreparedUnit): Unit = {
     if (prepared.klass != null) {
       entryPointSupport.attachStartAndMain(
         prepared.klass,

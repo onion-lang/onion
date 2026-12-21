@@ -6,6 +6,7 @@ import onion.compiler.TypedAST.*
 import scala.jdk.CollectionConverters.*
 import scala.collection.mutable.Buffer
 
+/** A script's entry point. Written in Onion (`OnionTopLevel.on`, through [[EntryPoints]]); these Scala bodies are its stand-in and must be changed with it. */
 private[compiler] final class EntryPointSupport(
   typing: Typing,
   addReturnNode: (ActionStatement, Type) => StatementBlock
@@ -20,7 +21,14 @@ private[compiler] final class EntryPointSupport(
   ): MethodDefinition =
     new MethodDefinition(unit.location, AST.M_PUBLIC, klass, "start", Array[Type](argsType), BasicType.VOID, null)
 
+  private def host = new EntryPointHost(typing, addReturnNode)
+
   def createMain(top: ClassType, ref: Method, name: String, args: Array[Type], ret: Type): MethodDefinition = {
+    val inOnion = TopLevelParts.entryPointsInOnion
+    if (inOnion != null) inOnion.createMain(host, top, ref, name, args, ret) else standInCreateMain(top, ref, name, args, ret)
+  }
+
+  private def standInCreateMain(top: ClassType, ref: Method, name: String, args: Array[Type], ret: Type): MethodDefinition = {
     val method = new MethodDefinition(null, AST.M_STATIC | AST.M_PUBLIC, top, name, args, ret, null)
     val frame = new LocalFrame(null)
     val params = new Array[Term](args.length)
@@ -40,6 +48,19 @@ private[compiler] final class EntryPointSupport(
   }
 
   def attachStartAndMain(
+    klass: ClassDefinition,
+    startMethod: MethodDefinition,
+    statements: java.util.List[ActionStatement],
+    fieldInitStatements: java.util.List[ActionStatement],
+    context: LocalContext,
+    argsType: Type
+  ): Unit = {
+    val inOnion = TopLevelParts.entryPointsInOnion
+    if (inOnion != null) inOnion.attachStartAndMain(host, klass, startMethod, statements, fieldInitStatements, context, argsType)
+    else standInAttachStartAndMain(klass, startMethod, statements.asScala, fieldInitStatements.asScala, context, argsType)
+  }
+
+  private def standInAttachStartAndMain(
     klass: ClassDefinition,
     startMethod: MethodDefinition,
     statements: Buffer[ActionStatement],
@@ -83,7 +104,7 @@ private[compiler] final class EntryPointSupport(
           typing.warningReporter_.discardedTopLevelStatements(loc, bareExecs.size)
         }
       case None =>
-        klass.add(createMain(klass, startMethod, "main", Array[Type](argsType), BasicType.VOID))
+        klass.add(standInCreateMain(klass, startMethod, "main", Array[Type](argsType), BasicType.VOID))
     }
   }
 

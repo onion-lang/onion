@@ -10,6 +10,7 @@ package onion.tools
 import onion.compiler.{CompiledClass, CompilerConfig}
 import onion.compiler.exceptions.ScriptException
 import onion.tools.option._
+import scala.jdk.CollectionConverters.*
 import onion.tools.CompilerOptions.*
 
 /**
@@ -61,7 +62,7 @@ class CompilerFrontend {
 
   private val commandLineParser = new CommandLineParser(
     (sharedOptionConfigs :+ OptionConfig(OUTPUT, true) :+ OptionConfig(NO_DEBUG_INFO, false) :+
-      OptionConfig(PRINT_CLASSPATH, false))*
+      OptionConfig(PRINT_CLASSPATH, false)).asJava
   )
 
   def run(commandLine: Array[String], verbose: Boolean = false): Int = {
@@ -73,15 +74,15 @@ class CompilerFrontend {
     result match {
       case None => -1
       case Some(success) =>
-        val params: Array[String] = success.arguments.toArray
+        val params: Array[String] = success.arguments.asScala.toArray
         if (params.length == 0) {
           printUsage()
           return -1
         }
         createConfig(success, verbose) match {
           case None => -1
-          case Some(baseConfig) if success.options.contains(PRINT_CLASSPATH) =>
-            printClasspath(success.options.toMap, baseConfig, params.toSeq)
+          case Some(baseConfig) if success.options.containsKey(PRINT_CLASSPATH) =>
+            printClasspath(success.options.asScala.toMap, baseConfig, params.toSeq)
           case Some(baseConfig) =>
             // `//> using dep` directives of the files being compiled, as `onion script.on`
             // reads them: their union joins the compile classpath (after -classpath).
@@ -99,7 +100,7 @@ class CompilerFrontend {
             if (config.dumpTypedAst) emitTypedAstDump(result)
             emitDiagnostics(result)
             emitProfile(config, result)
-            if (!result.hasErrors && success.options.contains(SHOW_EFFECTS)) emitEffects(config, result)
+            if (!result.hasErrors && success.options.containsKey(SHOW_EFFECTS)) emitEffects(config, result)
             if (result.hasErrors) -1
             else if (generateFiles(result.classes)) 0
             else -1
@@ -128,7 +129,7 @@ class CompilerFrontend {
         System.err.println(message)
         -1
       case Right(jars) =>
-        val explicit = options.get(CLASSPATH).collect { case ValuedParam(path) => pathArray(path).toSeq }.getOrElse(Seq.empty)
+        val explicit = options.get(CLASSPATH).collect { case p: ValuedParam => pathArray(p.value()).toSeq }.getOrElse(Seq.empty)
         val entries = (config.outputDirectory +: (explicit ++ jars)).filter(_.nonEmpty).distinct
         System.out.println(entries.mkString(java.io.File.pathSeparator))
         System.out.flush()
@@ -145,9 +146,12 @@ class CompilerFrontend {
    */
   private[tools] def prefetchDependencies(commandLine: Array[String]): Boolean =
     commandLineParser.parse(commandLine) match {
-      case ParseSuccess(options, arguments) if arguments.nonEmpty =>
-        val encoding = options.get(ENCODING).collect { case ValuedParam(value) => value }.getOrElse(DEFAULT_ENCODING)
-        ScriptDependencies.classpathForSources(arguments.toSeq, encoding, System.err) match {
+      case success: ParseSuccess if !success.arguments.isEmpty =>
+        val encoding = success.options.get(ENCODING) match {
+          case p: ValuedParam => p.value()
+          case _ => DEFAULT_ENCODING
+        }
+        ScriptDependencies.classpathForSources(success.arguments.asScala.toSeq, encoding, System.err) match {
           case Left(message) =>
             System.err.println(message)
             false
@@ -215,8 +219,8 @@ class CompilerFrontend {
   }
 
   private def createConfig(result: ParseSuccess, verbose: Boolean): Option[CompilerConfig] = {
-    val option: Map[String, CommandLineParam] = result.options.toMap
-    val outputDirectory = option.get(OUTPUT).collect { case ValuedParam(value) => value }.getOrElse(DEFAULT_OUTPUT)
-    configFrom(option, outputDirectory, verbose, emitDebugInfo = !option.get(NO_DEBUG_INFO).contains(NoValuedParam))
+    val option: Map[String, CommandLineParam] = result.options.asScala.toMap
+    val outputDirectory = option.get(OUTPUT).collect { case p: ValuedParam => p.value() }.getOrElse(DEFAULT_OUTPUT)
+    configFrom(option, outputDirectory, verbose, emitDebugInfo = !option.get(NO_DEBUG_INFO).exists(_.isInstanceOf[NoValuedParam]))
   }
 }

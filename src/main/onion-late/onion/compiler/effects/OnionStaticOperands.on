@@ -286,7 +286,7 @@ final class OnionStaticOperands conforms OperandReader {
     return -1
   }
 
-  static def operandOf(className: String, methodName: String, method: TypedAST.Method, target: TypedAST.Term,
+  internal static def operandOf(className: String, methodName: String, method: TypedAST.Method, target: TypedAST.Term,
                        args: TypedAST.Term[], depth: Int, effect: String, locals: Map[JInteger, TypedAST.Term]): String? {
     val m: TypedAST.Method? = method
     val arg0 = if args.length > 0 { resolve(args[0], locals, depth, FUEL) } else { null }
@@ -323,7 +323,7 @@ final class OnionStaticOperands conforms OperandReader {
    * name, then each further argument if it is an exact literal (or a once-assigned `val`
    * of one), null otherwise. Null when there is no such vector.
    */
-  static def argvOf(className: String, methodName: String, args: TypedAST.Term[], depth: Int,
+  internal static def argvOf(className: String, methodName: String, args: TypedAST.Term[], depth: Int,
                     locals: Map[JInteger, TypedAST.Term]): List[String]? {
     val index = commandIndex(methodName)
     if index < 0 || className != "onion.Proc" || index >= args.length { return null }

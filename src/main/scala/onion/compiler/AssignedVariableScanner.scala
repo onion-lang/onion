@@ -8,6 +8,9 @@ package onion.compiler
  * Used to decide whether method parameters can participate in smart casts:
  * a parameter that is never assigned behaves like a val, so `if p != null`
  * and `if p is T` can safely narrow it.
+ *
+ * The compiler calls the version written in Onion (`OnionAssignedNames.on`, see
+ * [[AssignedNames]]); the bodies here are its stand-in.
  */
 object AssignedVariableScanner {
 
@@ -26,6 +29,11 @@ object AssignedVariableScanner {
    * unit is walked once. Subtrees without an assignment share the empty set.
    */
   def scan(node: AST.Node, memo: java.util.IdentityHashMap[AST.Node, Set[String]]): Set[String] = {
+    val inOnion = AssignedNames.inOnion
+    if (inOnion != null) inOnion.scan(node, memo) else standInScan(node, memo)
+  }
+
+  private def standInScan(node: AST.Node, memo: java.util.IdentityHashMap[AST.Node, Set[String]]): Set[String] = {
     def union(a: Set[String], b: Set[String]): Set[String] =
       if (b.isEmpty) a else if (a.isEmpty) b else a ++ b
 
@@ -104,6 +112,12 @@ object AssignedVariableScanner {
    * in the straight-line code around it.
    */
   def assignedInLambdas(nodes: Iterable[AST.Node]): Set[String] = {
+    val inOnion = AssignedNames.inOnion
+    if (inOnion != null) inOnion.assignedInLambdas(nodes.iterator.map(n => n: AnyRef).toArray)
+    else standInAssignedInLambdas(nodes)
+  }
+
+  private def standInAssignedInLambdas(nodes: Iterable[AST.Node]): Set[String] = {
     var acc: Set[String] = Set.empty
     def walk(any: Any): Unit = any match {
       case c: AST.ClosureExpression => acc = acc ++ scan(c.body)

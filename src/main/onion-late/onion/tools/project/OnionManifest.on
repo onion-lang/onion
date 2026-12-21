@@ -1,0 +1,210 @@
+module onion.tools.project
+
+import {
+  java.io.IOException
+  java.net.URI
+  java.net.URISyntaxException
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.Collections
+  java.util.regex.Pattern
+  org.tomlj.Toml
+  org.tomlj.TomlArray
+  org.tomlj.TomlParseError
+  org.tomlj.TomlPosition
+  org.tomlj.TomlTable
+}
+
+/**
+ * `onion.toml`, read and checked, written in Onion (`ProjectManifest` stays as the entry point
+ * for its callers, docs/design/self-hosting-project.md).
+ *
+ * ```toml
+ * [package]
+ * name = "demo"
+ * version = "0.1.0"
+ *
+ * [dependencies]
+ * "org.postgresql:postgresql" = "42.7.3"
+ *
+ * [[repositories]]
+ * url = "https://nexus.example.com/repository/maven-public"
+ * ```
+ *
+ * Every error names the file, line and column of the key at fault when tomlj knows it.
+ */
+final class OnionManifest conforms ManifestReader {
+  static val SemVer: Pattern = Pattern::compile(
+    "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)" +
+    "(?:-((?:0|[1-9]\\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)" +
+    "(?:\\.(?:0|[1-9]\\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*))?" +
+    "(?:\\+([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?$")
+  static val PackageName: Pattern = Pattern::compile("[A-Za-z][A-Za-z0-9_-]*")
+  static val PackageTableHeader: Pattern = Pattern::compile("(?m)^[ \\t]*\\[[ \\t]*package[ \\t]*\\][ \\t]*(?:#.*)?$")
+  /** `group:artifact`: exactly one colon, neither half empty, no whitespace. */
+  static val Coordinate: Pattern = Pattern::compile("([^\\s:]+):([^\\s:]+)")
+  static val RepositoryShape: String = "repositories must be declared as [[repositories]] tables with a url string"
+
+public:
+  def this {}
+
+  def load(path: Path): ProjectManifest {
+    var read: Byte[]? = null
+    try {
+      read = Files::readAllBytes(path)
+    } catch error: IOException {
+      throw ProjectGlue::failure("Could not read project manifest: " + error.getMessage(), error)
+    }
+    val bytes: Byte[] = read!!
+    var parsed: org.tomlj.TomlParseResult? = null
+    try {
+      parsed = Toml::parse(path)
+    } catch error: IOException {
+      throw ProjectGlue::failure("Could not parse project manifest: " + error.getMessage(), error)
+    } catch deep: StackOverflowError {
+      throw ProjectGlue::failure("Could not parse project manifest: too deeply nested", deep)
+    }
+    val result: org.tomlj.TomlParseResult = parsed!!
+    if result.hasErrors() {
+      val errors = new ArrayList[TomlParseError](result.errors())
+      Collections::sort(errors, (a: TomlParseError, b: TomlParseError) -> compareErrors(a, b))
+      val lines = new ArrayList[String]()
+      foreach e in errors { lines.add(renderPosition(path, e.position(), e.getMessage())) }
+      throw ProjectGlue::failure(String::join("\n", lines))
+    }
+    val packageTable = validateStructure(path, bytes, result)
+    val name = validateValue(path, packageTable, "name")
+    if !validName(name) { throw failureAt(path, packageTable, "name", "Invalid package name: " + name) }
+    val version = validateValue(path, packageTable, "version")
+    if !validVersion(version) { throw failureAt(path, packageTable, "version", "Invalid package version: " + version) }
+    val dependencies = parseDependencies(path, result)
+    val repositories = parseRepositories(path, result)
+    return ProjectGlue::manifest(name, version, path, bytes, dependencies, repositories)
+  }
+
+  def validName(value: String): Boolean = PackageName.matcher(value).matches()
+
+  def validVersion(value: String): Boolean = SemVer.matcher(value).matches()
+
+  // Only absolute `http`/`https`/`file` URLs: a relative or misspelled entry would otherwise
+  // come back from the resolver as a failure blamed on a dependency.
+  def validRepository(value: String): Boolean {
+    try {
+      val uri = new URI(value)
+      val scheme: String? = uri.getScheme()
+      return uri.isAbsolute() && (scheme == "http" || scheme == "https" || scheme == "file")
+    } catch error: URISyntaxException {
+      return false
+    }
+  }
+
+private:
+  def validateStructure(path: Path, bytes: Byte[], root: TomlTable): TomlTable {
+    if !root.contains("package") { throw ProjectGlue::failure("Missing required [package] table") }
+    if !PackageTableHeader.matcher(new String(bytes, StandardCharsets::UTF_8)).find() {
+      throw failureAt(path, root, "package", "package must be declared with [package]")
+    }
+    if !root.isTable("package") { throw failureAt(path, root, "package", "package must be a table") }
+    val unknown = sortedKeys(root)
+    unknown.removeAll(["package", "dependencies", "repositories"])
+    if !unknown.isEmpty() {
+      val key = unknown[0]
+      if root.isTable(key) { throw failureAt(path, root, key, "Unknown root table: " + key) }
+      throw failureAt(path, root, key, "Unknown root key: " + key)
+    }
+    if root.contains("dependencies") && !root.isTable("dependencies") {
+      throw failureAt(path, root, "dependencies", "dependencies must be a table")
+    }
+    if root.contains("repositories") && !root.isArray("repositories") {
+      throw failureAt(path, root, "repositories", RepositoryShape)
+    }
+    val packageTable: TomlTable = root.getTable("package")
+    val extra = sortedKeys(packageTable)
+    extra.removeAll(["name", "version"])
+    if !extra.isEmpty() { throw failureAt(path, packageTable, extra[0], "Unknown package key: " + extra[0]) }
+    return packageTable
+  }
+
+  // Every lookup by coordinate goes through the `List` overloads: the `String` ones read their
+  // argument as a dotted key path, which would split `org.postgresql:postgresql` apart.
+  // Sorted by coordinate, so reordering the file cannot change the build fingerprint.
+  def parseDependencies(path: Path, root: TomlTable): java.util.List[Dependency] {
+    val out = new ArrayList[Dependency]()
+    if !root.contains("dependencies") { return out }
+    val table: TomlTable = root.getTable("dependencies")
+    foreach key in sortedKeys(table) {
+      val at: java.util.List[String] = java.util.List::of(key)
+      val coordinate = Coordinate.matcher(key)
+      if !coordinate.matches() {
+        throw failureAt(path, table, at, "Invalid dependency coordinate: " + key + " (expected \"group:artifact\")")
+      }
+      if !table.isString(at) { throw versionFailure(path, table, at, key) }
+      val version: String = table.getString(at)
+      if version.isEmpty() { throw versionFailure(path, table, at, key) }
+      if !ProjectInOnion::files().isExactVersion(version) {
+        throw failureAt(path, table, at, "dependencies.\"" + key +
+          "\" must be an exact version, not a range or \"latest\" (found \"" + version + "\")")
+      }
+      out.add(new Dependency(coordinate.group(1), coordinate.group(2), version))
+    }
+    return out
+  }
+
+  // An array of tables, so it can be written anywhere in the file and keeps its order, which is
+  // resolution precedence.
+  def parseRepositories(path: Path, root: TomlTable): java.util.List[String] {
+    val out = new ArrayList[String]()
+    if !root.contains("repositories") { return out }
+    val array: TomlArray = root.getArray("repositories")
+    for var i: Int = 0; i < array.size(); i++ {
+      val item: Object? = array.get(i)
+      if !(item is TomlTable) { throw failureAt(path, root, "repositories", RepositoryShape) }
+      val entry = item as TomlTable
+      val extra = sortedKeys(entry)
+      extra.remove("url")
+      if !extra.isEmpty() { throw failureAt(path, entry, extra[0], "Unknown repository key: " + extra[0]) }
+      if !entry.isString("url") { throw failureAt(path, root, "repositories", RepositoryShape) }
+      val url: String = entry.getString("url")
+      if !validRepository(url) { throw failureAt(path, entry, "url", "Invalid repository URL: " + url) }
+      out.add(url)
+    }
+    return out
+  }
+
+  def validateValue(path: Path, table: TomlTable, key: String): String {
+    if !table.contains(key) { throw ProjectGlue::failure("Missing required package key: " + key) }
+    if !table.isString(key) { throw failureAt(path, table, key, "package." + key + " must be a string") }
+    return table.getString(key)
+  }
+
+  static def versionFailure(path: Path, table: TomlTable, at: java.util.List[String], key: String): ProjectFailure =
+    failureAt(path, table, at, "dependencies.\"" + key + "\" must be a version string")
+
+  static def sortedKeys(table: TomlTable): java.util.List[String] {
+    val keys = new ArrayList[String](table.keySet())
+    Collections::sort(keys)
+    return keys
+  }
+
+  static def failureAt(path: Path, table: TomlTable, key: String, message: String): ProjectFailure =
+    failureAt(path, table, java.util.List::of(key), message)
+
+  static def failureAt(path: Path, table: TomlTable, at: java.util.List[String], message: String): ProjectFailure {
+    val position: TomlPosition? = table.inputPositionOf(at)
+    if position == null { return ProjectGlue::failure(message) }
+    return ProjectGlue::failure(renderPosition(path, position, message))
+  }
+
+  static def renderPosition(path: Path, position: TomlPosition, message: String): String =
+    path.getFileName().toString() + ":" + position.line() + ":" + position.column() + ": " + message
+
+  static def compareErrors(a: TomlParseError, b: TomlParseError): Int {
+    val byLine = Integer::compare(a.position().line(), b.position().line())
+    if byLine != 0 { return byLine }
+    val byColumn = Integer::compare(a.position().column(), b.position().column())
+    if byColumn != 0 { return byColumn }
+    return a.getMessage().compareTo(b.getMessage())
+  }
+}

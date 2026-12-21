@@ -10,13 +10,56 @@ import onion.compiler.TypedAST.UnaryTerm.Kind.*
 import onion.compiler.toolbox.Boxing
 import onion.compiler.typing.session.TypingBodyContext
 
+/**
+ * The binary and unary operators typed. `OnionOperatorTyping.on` implements it; [[OperatorTyping]]
+ * keeps the stand-in. A kind is a `BinaryTerm.Kind` or `UnaryTerm.Kind`, passed through; a
+ * result of null means the operands failed (the error is reported).
+ */
+trait Operators {
+  def createEquals(kind: AnyRef, lhs: Term, rhs: Term): Term
+  def processEquals(kind: AnyRef, node: AST.BinaryExpression, context: LocalContext): Term
+  def processShiftExpression(kind: AnyRef, node: AST.BinaryExpression, context: LocalContext): Term
+  def processComparableExpression(node: AST.BinaryExpression, context: LocalContext): Array[Term]
+  def processBitExpression(kind: AnyRef, node: AST.BinaryExpression, context: LocalContext): Term
+  def processLogicalExpression(node: AST.BinaryExpression, context: LocalContext): Array[Term]
+  def processRefEquals(kind: AnyRef, node: AST.BinaryExpression, context: LocalContext): Term
+  def typeNumericBinary(node: AST.BinaryExpression, kind: AnyRef, context: LocalContext): Term
+  def tryOperatorMethod(node: AST.Node, symbol: String, left: Term, right: Term): Term
+  def reportNullableOperandIfPresent(node: AST.BinaryExpression, left: Term, right: Term): Boolean
+  def typeLogicalBinary(node: AST.BinaryExpression, kind: AnyRef, context: LocalContext): Term
+  def typeComparableBinary(node: AST.BinaryExpression, kind: AnyRef, context: LocalContext): Term
+  def typeUnaryNumeric(node: AST.UnaryExpression, symbol: String, kind: AnyRef, context: LocalContext): Term
+  def typeUnaryIntegral(node: AST.UnaryExpression, symbol: String, kind: AnyRef, context: LocalContext): Term
+  def typeUnaryBoolean(node: AST.UnaryExpression, symbol: String, kind: AnyRef, context: LocalContext): Term
+  def reportNullableUnaryOperandIfPresent(node: AST.UnaryExpression, term: Term): Boolean
+  def processNumericExpression(kind: AnyRef, node: AST.BinaryExpression, lt: Term, rt: Term): Term
+  def typePostUpdate(node: AST.Expression, termNode: AST.Expression, symbol: String, kind: AnyRef, context: LocalContext): Term
+}
+
+object Operators {
+  private val chosen: Class[?] =
+    if (System.getProperty("onion.operators", "onion") == "scala") null
+    else
+      try Class.forName("onion.compiler.typing.OnionOperatorTyping")
+      catch { case _: ClassNotFoundException => null }
+  def create(host: BodyHost): Operators =
+    if (chosen == null) null
+    else chosen.getConstructor(classOf[BodyHost]).newInstance(host).asInstanceOf[Operators]
+}
+
 final class OperatorTyping(
   private val bodyContext: TypingBodyContext,
   private val body: TypingBodyPass
 ) {
   import OperatorTyping.*
 
-  def createEquals(kind: BinaryKind, lhs: Term, rhs: Term): Term = {
+  private val operators: Operators = Operators.create(new BodyHost(bodyContext, body))
+  private def onion: Operators = if (operators == null || StandIns.forced) null else operators
+
+  def createEquals(kind: BinaryKind, lhs: Term, rhs: Term): Term =
+    if (onion != null) onion.createEquals(kind, lhs, rhs) else standInCreateEquals(kind, lhs, rhs)
+
+  private def standInCreateEquals(kind: BinaryKind, lhs: Term, rhs: Term): Term = {
     lhs.`type` match {
       case target: ObjectType =>
         val params = Array[Term](new AsInstanceOf(rhs, bodyContext.rootClass))
@@ -62,7 +105,10 @@ final class OperatorTyping(
   private def referenceEquals(kind: BinaryKind, lhs: Term, rhs: Term): Term =
     new BinaryTerm(kind, BasicType.BOOLEAN, lhs, rhs)
 
-  def processEquals(kind: BinaryKind, node: AST.BinaryExpression, context: LocalContext): Term = {
+  def processEquals(kind: BinaryKind, node: AST.BinaryExpression, context: LocalContext): Term =
+    if (onion != null) onion.processEquals(kind, node, context) else standInProcessEquals(kind, node, context)
+
+  private def standInProcessEquals(kind: BinaryKind, node: AST.BinaryExpression, context: LocalContext): Term = {
     var left: Term = typed(node.lhs, context).getOrElse(null)
     var right: Term = typed(node.rhs, context).getOrElse(null)
     if (left == null || right == null) return null
@@ -100,7 +146,10 @@ final class OperatorTyping(
     new BinaryTerm(kind, BasicType.BOOLEAN, left, right)
   }
 
-  def processShiftExpression(kind: BinaryKind, node: AST.BinaryExpression, context: LocalContext): Term = {
+  def processShiftExpression(kind: BinaryKind, node: AST.BinaryExpression, context: LocalContext): Term =
+    if (onion != null) onion.processShiftExpression(kind, node, context) else standInProcessShiftExpression(kind, node, context)
+
+  private def standInProcessShiftExpression(kind: BinaryKind, node: AST.BinaryExpression, context: LocalContext): Term = {
     var left: Term = typed(node.lhs, context).getOrElse(null)
     var right: Term = typed(node.rhs, context).getOrElse(null)
     if (left == null || right == null) return null
@@ -144,7 +193,10 @@ final class OperatorTyping(
     new BinaryTerm(kind, leftResultType, left, right)
   }
 
-  def processComparableExpression(node: AST.BinaryExpression, context: LocalContext): Array[Term] = {
+  def processComparableExpression(node: AST.BinaryExpression, context: LocalContext): Array[Term] =
+    if (onion != null) onion.processComparableExpression(node, context) else standInProcessComparableExpression(node, context)
+
+  private def standInProcessComparableExpression(node: AST.BinaryExpression, context: LocalContext): Array[Term] = {
     val leftRaw = typed(node.lhs, context).getOrElse(null)
     val rightRaw = typed(node.rhs, context).getOrElse(null)
     if (leftRaw == null || rightRaw == null) return null
@@ -171,7 +223,10 @@ final class OperatorTyping(
     }
   }
 
-  def processBitExpression(kind: BinaryKind, node: AST.BinaryExpression, context: LocalContext): Term = {
+  def processBitExpression(kind: BinaryKind, node: AST.BinaryExpression, context: LocalContext): Term =
+    if (onion != null) onion.processBitExpression(kind, node, context) else standInProcessBitExpression(kind, node, context)
+
+  private def standInProcessBitExpression(kind: BinaryKind, node: AST.BinaryExpression, context: LocalContext): Term = {
     val leftRaw = typed(node.lhs, context).getOrElse(null)
     val rightRaw = typed(node.rhs, context).getOrElse(null)
     if (leftRaw == null || rightRaw == null) return null
@@ -198,7 +253,10 @@ final class OperatorTyping(
     new BinaryTerm(kind, resultType, newLeft, newRight)
   }
 
-  def processLogicalExpression(node: AST.BinaryExpression, context: LocalContext): Array[Term] = {
+  def processLogicalExpression(node: AST.BinaryExpression, context: LocalContext): Array[Term] =
+    if (onion != null) onion.processLogicalExpression(node, context) else standInProcessLogicalExpression(node, context)
+
+  private def standInProcessLogicalExpression(node: AST.BinaryExpression, context: LocalContext): Array[Term] = {
     val leftRaw = typed(node.lhs, context).getOrElse(null)
     if (leftRaw == null) return null
     val left = Boxing.tryUnboxToBoolean(bodyContext.table, leftRaw)
@@ -251,7 +309,10 @@ final class OperatorTyping(
     }
   }
 
-  def processRefEquals(kind: BinaryKind, node: AST.BinaryExpression, context: LocalContext): Term = {
+  def processRefEquals(kind: BinaryKind, node: AST.BinaryExpression, context: LocalContext): Term =
+    if (onion != null) onion.processRefEquals(kind, node, context) else standInProcessRefEquals(kind, node, context)
+
+  private def standInProcessRefEquals(kind: BinaryKind, node: AST.BinaryExpression, context: LocalContext): Term = {
     val leftRaw = typed(node.lhs, context).getOrElse(null)
     val rightRaw = typed(node.rhs, context).getOrElse(null)
     if (leftRaw == null || rightRaw == null) return null
@@ -280,6 +341,9 @@ final class OperatorTyping(
   }
 
   def typeNumericBinary(node: AST.BinaryExpression, kind: BinaryKind, context: LocalContext): Option[Term] =
+    if (onion != null) Option(onion.typeNumericBinary(node, kind, context)) else standInTypeNumericBinary(node, kind, context)
+
+  private def standInTypeNumericBinary(node: AST.BinaryExpression, kind: BinaryKind, context: LocalContext): Option[Term] =
     for {
       leftRaw <- typed(node.lhs, context)
       rightRaw <- typed(node.rhs, context)
@@ -304,6 +368,9 @@ final class OperatorTyping(
    */
 
   def tryOperatorMethod(node: AST.Node, symbol: String, left: Term, right: Term): Option[Term] =
+    if (onion != null) Option(onion.tryOperatorMethod(node, symbol, left, right)) else standInTryOperatorMethod(node, symbol, left, right)
+
+  private def standInTryOperatorMethod(node: AST.Node, symbol: String, left: Term, right: Term): Option[Term] =
     operatorMethodNames.get(symbol).flatMap { methodName =>
       left.`type` match {
         case targetType: ObjectType if right.`type`.isObjectType || right.`type`.isBasicType =>
@@ -336,6 +403,9 @@ final class OperatorTyping(
    * its own generic report.
    */
   private[typing] def reportNullableOperandIfPresent(node: AST.BinaryExpression, left: Term, right: Term): Boolean =
+    if (onion != null) onion.reportNullableOperandIfPresent(node, left, right) else standInReportNullableOperandIfPresent(node, left, right)
+
+  private def standInReportNullableOperandIfPresent(node: AST.BinaryExpression, left: Term, right: Term): Boolean =
     left.`type` match {
       case nullable: NullableType =>
         bodyContext.report(NULLABLE_MEMBER_ACCESS, node.lhs, nullable.displayName, "operator")
@@ -349,12 +419,18 @@ final class OperatorTyping(
         }
     }
 
-  def typeLogicalBinary(node: AST.BinaryExpression, kind: BinaryKind, context: LocalContext): Option[Term] = {
+  def typeLogicalBinary(node: AST.BinaryExpression, kind: BinaryKind, context: LocalContext): Option[Term] =
+    if (onion != null) Option(onion.typeLogicalBinary(node, kind, context)) else standInTypeLogicalBinary(node, kind, context)
+
+  private def standInTypeLogicalBinary(node: AST.BinaryExpression, kind: BinaryKind, context: LocalContext): Option[Term] = {
     val ops = processLogicalExpression(node, context)
     if (ops == null) None else Some(new BinaryTerm(kind, BasicType.BOOLEAN, ops(0), ops(1)))
   }
 
-  def typeComparableBinary(node: AST.BinaryExpression, kind: BinaryKind, context: LocalContext): Option[Term] = {
+  def typeComparableBinary(node: AST.BinaryExpression, kind: BinaryKind, context: LocalContext): Option[Term] =
+    if (onion != null) Option(onion.typeComparableBinary(node, kind, context)) else standInTypeComparableBinary(node, kind, context)
+
+  private def standInTypeComparableBinary(node: AST.BinaryExpression, kind: BinaryKind, context: LocalContext): Option[Term] = {
     val leftRaw = typed(node.lhs, context).getOrElse(null)
     val rightRaw = typed(node.rhs, context).getOrElse(null)
     if (leftRaw == null || rightRaw == null) return None
@@ -388,6 +464,9 @@ final class OperatorTyping(
   }
 
   def typeUnaryNumeric(node: AST.UnaryExpression, symbol: String, kind: UnaryKind, context: LocalContext): Option[Term] =
+    if (onion != null) Option(onion.typeUnaryNumeric(node, symbol, kind, context)) else standInTypeUnaryNumeric(node, symbol, kind, context)
+
+  private def standInTypeUnaryNumeric(node: AST.UnaryExpression, symbol: String, kind: UnaryKind, context: LocalContext): Option[Term] =
     typed(node.term, context).flatMap { termRaw =>
       val term = Boxing.tryUnboxToNumeric(bodyContext.table, termRaw, numericTypes.contains)
       if (!hasNumericType(term)) {
@@ -408,6 +487,9 @@ final class OperatorTyping(
 
   /** ~x — integral operands only; byte/short/char promote to int like Java. */
   def typeUnaryIntegral(node: AST.UnaryExpression, symbol: String, kind: UnaryKind, context: LocalContext): Option[Term] =
+    if (onion != null) Option(onion.typeUnaryIntegral(node, symbol, kind, context)) else standInTypeUnaryIntegral(node, symbol, kind, context)
+
+  private def standInTypeUnaryIntegral(node: AST.UnaryExpression, symbol: String, kind: UnaryKind, context: LocalContext): Option[Term] =
     typed(node.term, context).flatMap { termRaw =>
       val term = Boxing.tryUnboxToNumeric(bodyContext.table, termRaw, numericTypes.contains)
       term.`type` match {
@@ -423,6 +505,9 @@ final class OperatorTyping(
     }
 
   def typeUnaryBoolean(node: AST.UnaryExpression, symbol: String, kind: UnaryKind, context: LocalContext): Option[Term] =
+    if (onion != null) Option(onion.typeUnaryBoolean(node, symbol, kind, context)) else standInTypeUnaryBoolean(node, symbol, kind, context)
+
+  private def standInTypeUnaryBoolean(node: AST.UnaryExpression, symbol: String, kind: UnaryKind, context: LocalContext): Option[Term] =
     typed(node.term, context).flatMap { termRaw =>
       val term = Boxing.tryUnboxToBoolean(bodyContext.table, termRaw)
       if (term.`type` != BasicType.BOOLEAN) {
@@ -442,6 +527,9 @@ final class OperatorTyping(
    * can skip its own generic report.
    */
   private[typing] def reportNullableUnaryOperandIfPresent(node: AST.UnaryExpression, term: Term): Boolean =
+    if (onion != null) onion.reportNullableUnaryOperandIfPresent(node, term) else standInReportNullableUnaryOperandIfPresent(node, term)
+
+  private def standInReportNullableUnaryOperandIfPresent(node: AST.UnaryExpression, term: Term): Boolean =
     term.`type` match {
       case nullable: NullableType =>
         bodyContext.report(NULLABLE_MEMBER_ACCESS, node.term, nullable.displayName, "operator")
@@ -490,7 +578,11 @@ final class OperatorTyping(
     )))
   }
 
-  def typePostUpdate(node: AST.Expression, termNode: AST.Expression, symbol: String, binaryKind: BinaryKind, context: LocalContext): Option[Term] = {
+  def typePostUpdate(node: AST.Expression, termNode: AST.Expression, symbol: String, binaryKind: BinaryKind, context: LocalContext): Option[Term] =
+    if (onion != null) Option(onion.typePostUpdate(node, termNode, symbol, binaryKind, context))
+    else standInTypePostUpdate(node, termNode, symbol, binaryKind, context)
+
+  private def standInTypePostUpdate(node: AST.Expression, termNode: AST.Expression, symbol: String, binaryKind: BinaryKind, context: LocalContext): Option[Term] = {
     val operand = typed(termNode, context).getOrElse(null)
     if (operand == null) return None
     termNode match {
@@ -618,7 +710,10 @@ final class OperatorTyping(
     })
   }
 
-  def processNumericExpression(kind: BinaryKind, node: AST.BinaryExpression, lt: Term, rt: Term): Term = {
+  def processNumericExpression(kind: BinaryKind, node: AST.BinaryExpression, lt: Term, rt: Term): Term =
+    if (onion != null) onion.processNumericExpression(kind, node, lt, rt) else standInProcessNumericExpression(kind, node, lt, rt)
+
+  private def standInProcessNumericExpression(kind: BinaryKind, node: AST.BinaryExpression, lt: Term, rt: Term): Term = {
     if ((!hasNumericType(lt)) || (!hasNumericType(rt))) {
       if (!reportNullableOperandIfPresent(node, lt, rt))
         bodyContext.report(INCOMPATIBLE_OPERAND_TYPE, node, node.symbol, Array[Type](lt.`type`, rt.`type`))

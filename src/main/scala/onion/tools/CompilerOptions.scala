@@ -80,8 +80,8 @@ object CompilerOptions {
 
   /** Reports the invalid and value-less options of a failed parse, one line each. */
   def printFailure(failure: ParseFailure): Unit = {
-    failure.invalidOptions.foreach { opt => printError(Message("error.command.invalidArgument", opt.value)) }
-    failure.lackedOptions.foreach { opt => printError(Message("error.command.noArgument", opt.value)) }
+    failure.invalidOptions.forEach { opt => printError(Message("error.command.invalidArgument", opt.value())) }
+    failure.lackedOptions.forEach { opt => printError(Message("error.command.noArgument", opt.value())) }
   }
 
   /**
@@ -95,8 +95,8 @@ object CompilerOptions {
     emitDebugInfo: Boolean = true
   ): Option[CompilerConfig] = {
     val classpath = checkClasspath(option.get(CLASSPATH))
-    val dumpAst = option.get(DUMP_AST).contains(NoValuedParam)
-    val dumpTypedAst = option.get(DUMP_TYPED_AST).contains(NoValuedParam)
+    val dumpAst = option.get(DUMP_AST).exists(_.isInstanceOf[NoValuedParam])
+    val dumpTypedAst = option.get(DUMP_TYPED_AST).exists(_.isInstanceOf[NoValuedParam])
     for {
       encoding <- checkEncoding(option.get(ENCODING))
       maxErrorReport <- checkMaxErrorReport(option.get(MAX_ERROR))
@@ -125,19 +125,19 @@ object CompilerOptions {
 
   /** A positive integer option, falling back to `default` when absent or unparsable. */
   def intParam(option: Map[String, CommandLineParam], name: String, default: Int): Int =
-    option.get(name).collect { case ValuedParam(v) => v }
+    option.get(name).collect { case p: ValuedParam => p.value() }
       .flatMap(v => v.toIntOption).filter(_ > 0).getOrElse(default)
 
   /** A long option, falling back to `default` when absent or unparsable. */
   def longParam(option: Map[String, CommandLineParam], name: String, default: Long): Long =
-    option.get(name).collect { case ValuedParam(v) => v }
+    option.get(name).collect { case p: ValuedParam => p.value() }
       .flatMap(v => v.toLongOption).getOrElse(default)
 
   def parseCompileProfile(option: Map[String, CommandLineParam]): Option[CompileProfileSettings] = {
-    val enabled = option.get(PROFILE_COMPILE).contains(NoValuedParam)
+    val enabled = option.get(PROFILE_COMPILE).exists(_.isInstanceOf[NoValuedParam])
     val format = option.get(PROFILE_FORMAT) match {
-      case None | Some(NoValuedParam) => Some(CompileProfileFormat.Text)
-      case Some(ValuedParam(value)) =>
+      case Some(p: ValuedParam) =>
+        val value = p.value()
         value.toLowerCase match {
           case "text" => Some(CompileProfileFormat.Text)
           case "json" => Some(CompileProfileFormat.Json)
@@ -145,12 +145,13 @@ object CompilerOptions {
             printError(s"Invalid profile format: $value")
             None
         }
+      case _ => Some(CompileProfileFormat.Text)
     }
     format.map { selected =>
       CompileProfileSettings(
         enabled = enabled,
         format = selected,
-        output = option.get(PROFILE_OUTPUT).collect { case ValuedParam(value) => value }
+        output = option.get(PROFILE_OUTPUT).collect { case p: ValuedParam => p.value() }
       )
     }
   }
@@ -205,32 +206,35 @@ object CompilerOptions {
   }
 
   def checkClasspath(param: Option[CommandLineParam]): Array[String] = param match {
-    case Some(ValuedParam(classpath)) => pathArray(classpath)
-    case Some(NoValuedParam) | None => DEFAULT_CLASSPATH
+    case Some(p: ValuedParam) => pathArray(p.value())
+    case _ => DEFAULT_CLASSPATH
   }
 
   def checkEncoding(param: Option[CommandLineParam]): Option[String] = param match {
-    case None | Some(NoValuedParam) => Some(DEFAULT_ENCODING)
-    case Some(ValuedParam(encoding)) =>
+    case Some(p: ValuedParam) =>
+      val encoding = p.value()
       try { "".getBytes(encoding); Some(encoding) }
       catch {
         case _: UnsupportedEncodingException =>
           printError(Message("error.command.invalidEncoding", ENCODING))
           None
       }
+    case _ => Some(DEFAULT_ENCODING)
   }
 
   def checkMaxErrorReport(param: Option[CommandLineParam]): Option[Int] = param match {
-    case None | Some(NoValuedParam) => Some(DEFAULT_MAX_ERROR)
-    case Some(ValuedParam(text)) =>
+    case Some(p: ValuedParam) =>
+      val text = p.value()
       text.toIntOption.filter(_ > 0).orElse {
         printError(Message("error.command.requireNaturalNumber", MAX_ERROR))
         None
       }
+    case _ => Some(DEFAULT_MAX_ERROR)
   }
 
   def parseWarningLevel(param: Option[CommandLineParam]): Option[WarningLevel] = param match {
-    case Some(ValuedParam(value)) =>
+    case Some(p: ValuedParam) =>
+      val value = p.value()
       value.toLowerCase match {
         case "off" => Some(WarningLevel.Off)
         case "on" => Some(WarningLevel.On)
@@ -239,14 +243,15 @@ object CompilerOptions {
           printError(Message("error.command.invalidArgument", WARN_LEVEL))
           None
       }
-    case Some(NoValuedParam) =>
+    case Some(_) =>
       printError(Message("error.command.noArgument", WARN_LEVEL))
       None
     case None => Some(WarningLevel.On)
   }
 
   def parseContractMode(param: Option[CommandLineParam]): Option[ContractMode] = param match {
-    case Some(ValuedParam(value)) =>
+    case Some(p: ValuedParam) =>
+      val value = p.value()
       ContractMode.fromName(value) match {
         case Some(mode) if ContractMode.isAvailable(mode) => Some(mode)
         case Some(reserved) =>
@@ -257,21 +262,22 @@ object CompilerOptions {
           printError(Message("error.command.contractsInvalidMode", CONTRACTS, value))
           None
       }
-    case Some(NoValuedParam) =>
+    case Some(_) =>
       printError(Message("error.command.noArgument", CONTRACTS))
       None
     case None => Some(ContractMode.Check)
   }
 
   def parseSuppressedWarnings(param: Option[CommandLineParam]): Option[Set[WarningCategory]] = param match {
-    case Some(ValuedParam(value)) =>
+    case Some(p: ValuedParam) =>
+      val value = p.value()
       val tokens = value.split(",").map(_.trim).filter(_.nonEmpty)
       val parsed = tokens.flatMap(t => WarningCategory.fromString(t))
       if (parsed.length != tokens.length) {
         printError(Message("error.command.invalidArgument", SUPPRESS_WARNINGS))
         None
       } else Some(parsed.toSet)
-    case Some(NoValuedParam) =>
+    case Some(_) =>
       printError(Message("error.command.noArgument", SUPPRESS_WARNINGS))
       None
     case None => Some(Set.empty)

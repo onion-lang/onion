@@ -1,0 +1,147 @@
+module onion.tools.lsp
+
+import {
+  java.io.InputStream
+  java.io.OutputStream
+  java.util.ArrayList
+  java.util.concurrent.CompletableFuture
+  org.eclipse.lsp4j.*
+  org.eclipse.lsp4j.jsonrpc.Launcher
+  org.eclipse.lsp4j.jsonrpc.messages.Either as LspEither
+  org.eclipse.lsp4j.services.LanguageClient
+  org.eclipse.lsp4j.services.LanguageClientAware
+  org.eclipse.lsp4j.services.LanguageServer
+  org.eclipse.lsp4j.services.TextDocumentService
+  org.eclipse.lsp4j.services.WorkspaceService
+}
+
+/**
+ * The Onion language server (`onion-lsp`): diagnostics, completion, hover, definition,
+ * signature help, outline, workspace symbols, rename, semantic tokens and formatting.
+ */
+class OnionLanguageServer conforms LanguageServer, LanguageClientAware {
+  var client: LanguageClient?
+  val textDocumentService: OnionTextDocumentService
+  val workspaceService: OnionWorkspaceService
+  var shutdownRequested: Boolean
+
+  static def capabilities(): ServerCapabilities {
+    val capabilities = new ServerCapabilities()
+    // Text document sync: the full document, for simplicity
+    val sync = new TextDocumentSyncOptions()
+    sync.setOpenClose(true)
+    sync.setChange(TextDocumentSyncKind::Full)
+    sync.setSave(new SaveOptions(true))
+    capabilities.setTextDocumentSync(sync)
+    val completion = new CompletionOptions()
+    completion.setTriggerCharacters(java.util.Arrays::asList(".", ":", "<"))
+    completion.setResolveProvider(false)
+    capabilities.setCompletionProvider(completion)
+    capabilities.setHoverProvider(true)
+    capabilities.setDefinitionProvider(true)
+    capabilities.setDocumentSymbolProvider(true)
+    capabilities.setWorkspaceSymbolProvider(true)
+    val signatureHelp = new SignatureHelpOptions()
+    signatureHelp.setTriggerCharacters(java.util.Arrays::asList("(", ","))
+    capabilities.setSignatureHelpProvider(signatureHelp)
+    capabilities.setRenameProvider(true)
+    // Formatting, sharing its implementation with `onion fmt`
+    capabilities.setDocumentFormattingProvider(true)
+    // Semantic tokens: the colouring a TextMate grammar cannot produce, since it sees only the
+    // shape of a line and not what the document declares a name to be.
+    val tokens = new SemanticTokensWithRegistrationOptions()
+    tokens.setLegend(new SemanticTokensLegend(OnionSemanticTokens::TokenTypes, OnionSemanticTokens::TokenModifiers))
+    tokens.setFull(true)
+    capabilities.setSemanticTokensProvider(tokens)
+    return capabilities
+  }
+
+public:
+  def this {
+    client = null
+    shutdownRequested = false
+    textDocumentService = new OnionTextDocumentService(this)
+    workspaceService = new OnionWorkspaceService(this)
+  }
+
+  static def main(args: String[]): void {
+    startServer(System::in, System::out)
+  }
+
+  static def startServer(in: InputStream, out: OutputStream): void {
+    val server = new OnionLanguageServer()
+    val launcher = Launcher::createLauncher(server, Class::forName("org.eclipse.lsp4j.services.LanguageClient") as Class[LanguageClient], in, out)
+    server.connect(launcher.getRemoteProxy())
+    launcher.startListening()
+  }
+
+  def getClient(): LanguageClient? = client
+
+  def connect(client: LanguageClient): void {
+    this.client = client
+    textDocumentService.connect(client)
+  }
+
+  def initialize(params: InitializeParams): CompletableFuture[InitializeResult] =
+    CompletableFuture::supplyAsync {
+      val result = new InitializeResult(capabilities())
+      result.setServerInfo(new ServerInfo("Onion Language Server", "1.0.0"))
+      result
+    }
+
+  def initialized(params: InitializedParams): void {
+    val c = client
+    if c != null { (c as LanguageClient).logMessage(new MessageParams(MessageType::Info, "Onion Language Server initialized")) }
+  }
+
+  def shutdown(): CompletableFuture[Object] {
+    shutdownRequested = true
+    val none: Object? = null
+    return CompletableFuture::completedFuture(none as Object)
+  }
+
+  def exit(): void {
+    System::exit(if shutdownRequested { 0 } else { 1 })
+  }
+
+  def getTextDocumentService(): TextDocumentService = textDocumentService
+
+  def getWorkspaceService(): WorkspaceService = workspaceService
+}
+
+/** The workspace side of the language server: configuration, watched files, workspace symbols. */
+class OnionWorkspaceService conforms WorkspaceService {
+  val server: OnionLanguageServer
+
+  def log(message: String): void {
+    val client = server.getClient()
+    if client != null { (client as LanguageClient).logMessage(new MessageParams(MessageType::Info, message)) }
+  }
+
+public:
+  def this(server: OnionLanguageServer) {
+    this.server = server
+  }
+
+  def didChangeConfiguration(params: DidChangeConfigurationParams): void {
+    log("Configuration updated")
+  }
+
+  def didChangeWatchedFiles(params: DidChangeWatchedFilesParams): void {
+    val changes: List[FileEvent]? = params.getChanges()
+    if changes != null && !(changes as List[FileEvent]).isEmpty() { log("Watched files changed: " + (changes as List[FileEvent]).size() + " files") }
+  }
+
+  def symbol(params: WorkspaceSymbolParams): CompletableFuture[LspEither[List[SymbolInformation], List[WorkspaceSymbol]]] =
+    CompletableFuture::supplyAsync {
+      val query: String? = params.getQuery()
+      val service = server.getTextDocumentService() as OnionTextDocumentService
+      val symbols = new ArrayList[WorkspaceSymbol]()
+      foreach s in service.searchSymbols(if query == null { "" } else { query as String }) {
+        val where: LspEither[org.eclipse.lsp4j.Location, WorkspaceSymbolLocation] = LspEither::forLeft(s.toLocation())
+        symbols.add(new WorkspaceSymbol(s.name(), s.kind(), where))
+      }
+      val answer: LspEither[List[SymbolInformation], List[WorkspaceSymbol]] = LspEither::forRight(symbols as List[WorkspaceSymbol])
+      answer
+    }
+}

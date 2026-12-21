@@ -1,0 +1,444 @@
+module onion.tools.lsp
+
+import {
+  java.net.URI
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.Collections
+  java.util.concurrent.CompletableFuture
+  java.util.concurrent.ConcurrentHashMap
+  onion.compiler.CompilerConfig
+  onion.compiler.InputSource
+  onion.compiler.OnionCompiler
+  onion.compiler.StringInputSource
+  onion.tools.ScriptDirectives
+  org.eclipse.lsp4j.*
+  org.eclipse.lsp4j.jsonrpc.messages.Either as LspEither
+  org.eclipse.lsp4j.services.LanguageClient
+  org.eclipse.lsp4j.services.TextDocumentService
+}
+
+/** An open document's text and version. */
+record DocumentState(content: String, version: Int)
+
+/**
+ * What a document's `//> using` directives mean for validating it now: compile with these
+ * extra jars, or hold (dependencies are resolving); publish `notes` either way.
+ */
+record ScriptPlan(compile: Boolean, jars: List[String], notes: List[Diagnostic])
+
+/**
+ * The text document side of the language server: diagnostics, completion, hover,
+ * definition, signature help, outline, rename, semantic tokens and formatting.
+ * What each answer says comes from `OnionLspAnalysis`; this class keeps the open documents,
+ * the symbol table and the validation.
+ */
+class OnionTextDocumentService conforms TextDocumentService {
+  val server: OnionLanguageServer?
+  val analysis: OnionLspAnalysis
+  val documents: ConcurrentHashMap[String, DocumentState]
+  val symbolTable: SymbolTable
+  /** The directive set (by key) each open standalone script declares, for revalidation. */
+  val scriptKeys: ConcurrentHashMap[String, String]
+  /**
+   * The jars each open script last validated with, kept for while its header is momentarily
+   * malformed (half-typed): validating without them would underline every imported type for
+   * the length of one keystroke.
+   */
+  val lastScriptJars: ConcurrentHashMap[String, List[String]]
+  val scriptClasspath: LspScriptClasspath
+  var client: LanguageClient?
+  val lock: java.util.concurrent.locks.ReentrantLock
+
+  static def extractPath(uri: String): Path? {
+    try {
+      return java.nio.file.Paths::get(new URI(uri))
+    } catch e: Exception {
+      return null
+    }
+  }
+
+  static def extractFileName(uri: String): String {
+    try {
+      val path: String? = new URI(uri).getPath()
+      if path == null { return "unknown.on" }
+      val parts = (path as String).split("/")
+      return if parts.length == 0 { "unknown.on" } else { parts[parts.length - 1] }
+    } catch e: Exception {
+      return "unknown.on"
+    }
+  }
+
+  static def directiveLines(content: String): List[Integer] {
+    val out = new ArrayList[Integer]()
+    foreach n in scala.jdk.javaapi.CollectionConverters::asJava(ScriptDirectives::directiveLines(content)) { out.add(n as Integer) }
+    return out
+  }
+
+  def publish(uri: String, diagnostics: List[Diagnostic]): void {
+    val c = client
+    if c != null { (c as LanguageClient).publishDiagnostics(new PublishDiagnosticsParams(uri, diagnostics)) }
+  }
+
+  def updateSymbolTable(uri: String, content: String): void {
+    symbolTable.clear(uri)
+    foreach s in analysis.definitions(uri, content) { symbolTable.add(s) }
+  }
+
+  def revalidate(uri: String): void {
+    lock.lock()
+    try {
+      val state: DocumentState? = documents.get(uri)
+      if state != null { validateDocument(uri, (state as DocumentState).content()) }
+    } finally {
+      lock.unlock()
+    }
+  }
+
+  /**
+   * Validates under a lock, because a background dependency resolution revalidates too:
+   * without it, diagnostics for older text could be published after those for newer.
+   */
+  def validateDocument(uri: String, content: String): void {
+    lock.lock()
+    try {
+      val fileName = extractFileName(uri)
+      val path = extractPath(uri)
+      val plan = scriptDependencies(uri, path, content)
+      val diagnostics = new ArrayList[Diagnostic](plan.notes())
+      if plan.compile() {
+        val found = LspProjectClasspath::lookup(path) { root -> onProjectSettled(root) }
+        if found is ClasspathReady {
+          val classpath = new ArrayList[String]((found as ClasspathReady).entries())
+          classpath.addAll(plan.jars())
+          try {
+            val sources = new ArrayList[InputSource]()
+            sources.add(new StringInputSource(content, fileName))
+            val result = new OnionCompiler(CompilerConfig::forEditor(classpath))
+              .compileDetailed(scala.jdk.javaapi.CollectionConverters::asScala(sources).toSeq())
+            foreach e in scala.jdk.javaapi.CollectionConverters::asJava(result.diagnostics().errors()) {
+              diagnostics.add(analysis.errorDiagnostic(e, content))
+            }
+            foreach w in scala.jdk.javaapi.CollectionConverters::asJava(result.diagnostics().warnings()) {
+              diagnostics.add(analysis.warningDiagnostic(w, content))
+            }
+          } catch e: Throwable {
+            // A compiler crash must never bring down the language server.
+            diagnostics.add(analysis.internalErrorDiagnostic(e))
+          }
+        } else {
+          diagnostics.add(analysis.projectPendingDiagnostic())
+        }
+      }
+      publish(uri, diagnostics)
+    } finally {
+      lock.unlock()
+    }
+  }
+
+  /** Validates again every open document of the project whose dependencies have just resolved. */
+  def onProjectSettled(root: Path): void {
+    foreach uri in new ArrayList[String](documents.keySet()) {
+      val path = extractPath(uri)
+      if path != null {
+        val own: Path? = LspProjectClasspath::projectRoot(path as Path)
+        if own != null && (own as Path) == root { revalidate(uri) }
+      }
+    }
+  }
+
+  def noDirectives(uri: String): ScriptPlan {
+    scriptKeys.remove(uri)
+    lastScriptJars.remove(uri)
+    return new ScriptPlan(true, new ArrayList[String](), new ArrayList[Diagnostic]())
+  }
+
+  static def one(d: Diagnostic): List[Diagnostic] {
+    val out = new ArrayList[Diagnostic]()
+    out.add(d)
+    return out
+  }
+
+  /**
+   * A file inside a project takes its dependencies from `onion.toml`, as `onion build` does, so
+   * its directives are not resolved; a warning says so. A standalone script's directives are
+   * parsed exactly as `onion script.on` parses them: a malformed one is an error at its line,
+   * and a well-formed set is resolved in the background. Until it is, diagnostics are held:
+   * the compiler would report every type the dependency provides as not found.
+   */
+  def scriptDependencies(uri: String, path: Path?, content: String): ScriptPlan {
+    val root: Path? = if path == null { null } else { LspProjectClasspath::projectRoot(path as Path) }
+    if root != null {
+      val lines = directiveLines(content)
+      if lines.isEmpty() { return noDirectives(uri) }
+      scriptKeys.remove(uri)
+      lastScriptJars.remove(uri)
+      return new ScriptPlan(true, new ArrayList[String](), one(analysis.directiveBlockDiagnostic(content, lines, DiagnosticSeverity::Warning,
+        "`//> using` directives are not used inside a project: `onion build` (and this editor) take " +
+          "dependencies from " + (root as Path).resolve("onion.toml") + ". Declare them under [dependencies] there; " +
+          "`onion` and `onionc` still read these directives when given this file directly.")))
+    }
+    val parsed = ScriptDirectives::parse(content)
+    if parsed.isLeft() {
+      val error = parsed.swap().toOption().get()
+      val kept: List[String]? = lastScriptJars.get(uri)
+      return new ScriptPlan(true, if kept == null { new ArrayList[String]() } else { kept as List[String] },
+        one(analysis.directiveErrorDiagnostic(content, error.line(), error.column(), error.message())))
+    }
+    val directives = parsed.toOption().get()
+    if directives.isEmpty() { return noDirectives(uri) }
+    scriptKeys.put(uri, scriptClasspath.keyOf(directives))
+    val found = scriptClasspath.lookup(directives)
+    if found is ClasspathReady {
+      val jars = (found as ClasspathReady).entries()
+      lastScriptJars.put(uri, jars)
+      return new ScriptPlan(true, jars, new ArrayList[Diagnostic]())
+    }
+    if found is ClasspathFailed {
+      lastScriptJars.remove(uri)
+      return new ScriptPlan(true, new ArrayList[String](), one(analysis.directiveBlockDiagnostic(content, directiveLines(content),
+        DiagnosticSeverity::Error, (found as ClasspathFailed).message())))
+    }
+    return new ScriptPlan(false, new ArrayList[String](), one(analysis.directiveBlockDiagnostic(content, directiveLines(content),
+      DiagnosticSeverity::Information, "Resolving the `//> using` dependencies; this file is checked once they are on the classpath")))
+  }
+
+  def revalidateScripts(key: String): void {
+    foreach entry in new ArrayList[java.util.Map.Entry[String, String]](scriptKeys.entrySet()) {
+      if entry.getValue() == key { revalidate(entry.getKey()) }
+    }
+  }
+
+public:
+  /** @param server the server this service belongs to; null in tests that drive the service alone */
+  def this(server: OnionLanguageServer?) {
+    this.server = server
+    analysis = new OnionLspAnalysis()
+    documents = new ConcurrentHashMap[String, DocumentState]()
+    symbolTable = new SymbolTable()
+    scriptKeys = new ConcurrentHashMap[String, String]()
+    lastScriptJars = new ConcurrentHashMap[String, List[String]]()
+    lock = new java.util.concurrent.locks.ReentrantLock()
+    client = null
+    val keys = scriptKeys
+    scriptClasspath = new LspScriptClasspath({ key -> keys.containsValue(key) }, { key -> revalidateScripts(key) })
+  }
+
+  def connect(client: LanguageClient): void {
+    this.client = client
+  }
+
+  def didOpen(params: DidOpenTextDocumentParams): void {
+    val uri = params.getTextDocument().getUri()
+    val content = params.getTextDocument().getText()
+    documents.put(uri, new DocumentState(content, params.getTextDocument().getVersion()))
+    updateSymbolTable(uri, content)
+    validateDocument(uri, content)
+  }
+
+  def didChange(params: DidChangeTextDocumentParams): void {
+    val uri = params.getTextDocument().getUri()
+    val changes = params.getContentChanges()
+    if !changes.isEmpty() {
+      val content = changes[changes.size() - 1].getText()
+      documents.put(uri, new DocumentState(content, params.getTextDocument().getVersion()))
+      updateSymbolTable(uri, content)
+      validateDocument(uri, content)
+    }
+  }
+
+  def didClose(params: DidCloseTextDocumentParams): void {
+    val uri = params.getTextDocument().getUri()
+    documents.remove(uri)
+    symbolTable.clear(uri)
+    scriptKeys.remove(uri)
+    lastScriptJars.remove(uri)
+    publish(uri, Collections::emptyList())
+  }
+
+  def didSave(params: DidSaveTextDocumentParams): void {
+    val uri = params.getTextDocument().getUri()
+    val state: DocumentState? = documents.get(uri)
+    if state != null {
+      val content = (state as DocumentState).content()
+      // Saving is the signal to retry a dependency resolution that failed.
+      val parsed = ScriptDirectives::parse(content)
+      if parsed.isRight() && !parsed.toOption().get().isEmpty() { scriptClasspath.retryIfFailed(parsed.toOption().get()) }
+      validateDocument(uri, content)
+    }
+  }
+
+  def completion(params: CompletionParams): CompletableFuture[LspEither[List[CompletionItem], CompletionList]] =
+    CompletableFuture::supplyAsync {
+      val state: DocumentState? = documents.get(params.getTextDocument().getUri())
+      val position = params.getPosition()
+      val items: List[CompletionItem] =
+        if state == null { new ArrayList[CompletionItem]() }
+        else {
+          val line = analysis.lineAt((state as DocumentState).content(), position.getLine())
+          analysis.completions(line, position.getCharacter(), symbolTable.allSymbols())
+        }
+      LspEither::forLeft(items)
+    }
+
+  def hover(params: HoverParams): CompletableFuture[Hover] =
+    CompletableFuture::supplyAsync {
+      val uri = params.getTextDocument().getUri()
+      val position = params.getPosition()
+      val state: DocumentState? = documents.get(uri)
+      var hover: Hover? = null
+      if state != null {
+        val word = analysis.wordAt(analysis.lineAt((state as DocumentState).content(), position.getLine()), position.getCharacter())
+        val defs = symbolTable.lookupInUri(word, uri)
+        val text = analysis.hoverText(word, if defs.isEmpty() { null } else { defs[0] })
+        if text != null {
+          val content = new MarkupContent()
+          content.setKind(MarkupKind::MARKDOWN)
+          content.setValue(text as String)
+          hover = new Hover(content)
+        }
+      }
+      hover as Hover
+    }
+
+  def definition(params: DefinitionParams): CompletableFuture[LspEither[List[org.eclipse.lsp4j.Location], List[LocationLink]]] =
+    CompletableFuture::supplyAsync {
+      val uri = params.getTextDocument().getUri()
+      val position = params.getPosition()
+      val state: DocumentState? = documents.get(uri)
+      val locations = new ArrayList[org.eclipse.lsp4j.Location]()
+      if state != null {
+        val word = analysis.wordAt(analysis.lineAt((state as DocumentState).content(), position.getLine()), position.getCharacter())
+        if !word.isEmpty() {
+          // The current document first, then every document.
+          val local = symbolTable.lookupInUri(word, uri)
+          foreach d in (if local.isEmpty() { symbolTable.lookup(word) } else { local }) { locations.add(d.toLocation()) }
+        }
+      }
+      LspEither::forLeft(locations as List[org.eclipse.lsp4j.Location])
+    }
+
+  def signatureHelp(params: SignatureHelpParams): CompletableFuture[SignatureHelp] =
+    CompletableFuture::supplyAsync {
+      val uri = params.getTextDocument().getUri()
+      val position = params.getPosition()
+      val state: DocumentState? = documents.get(uri)
+      var help: SignatureHelp? = null
+      if state != null {
+        val line = analysis.lineAt((state as DocumentState).content(), position.getLine())
+        val method = analysis.methodNameBefore(line, position.getCharacter())
+        if !method.isEmpty() { help = analysis.signatureHelp(line, position.getCharacter(), symbolTable.lookupInUri(method, uri)) }
+      }
+      help as SignatureHelp
+    }
+
+  def documentSymbol(params: DocumentSymbolParams): CompletableFuture[List[LspEither[SymbolInformation, DocumentSymbol]]] =
+    CompletableFuture::supplyAsync {
+      val state: DocumentState? = documents.get(params.getTextDocument().getUri())
+      val symbols = new ArrayList[LspEither[SymbolInformation, DocumentSymbol]]()
+      if state != null {
+        foreach s in analysis.documentSymbols((state as DocumentState).content()) {
+          val right: LspEither[SymbolInformation, DocumentSymbol] = LspEither::forRight(s)
+          symbols.add(right)
+        }
+      }
+      symbols as List[LspEither[SymbolInformation, DocumentSymbol]]
+    }
+
+  /**
+   * Rename is file-local and not scope-aware: it rewrites every code occurrence of the
+   * identifier in the open document, and never a word inside a comment or a string literal.
+   * A `#{ … }` interpolation is code, so the `count` in `"n=#{count}"` is renamed with the rest.
+   */
+  def rename(params: RenameParams): CompletableFuture[WorkspaceEdit] =
+    CompletableFuture::supplyAsync {
+      val uri = params.getTextDocument().getUri()
+      val state: DocumentState? = documents.get(uri)
+      val newName: String? = params.getNewName()
+      var edit: WorkspaceEdit? = null
+      if state != null && newName != null && !(newName as String).isEmpty() {
+        val position = params.getPosition()
+        val edits = analysis.renameEdits((state as DocumentState).content(), position.getLine(), position.getCharacter(), newName as String)
+        if edits != null {
+          val changes = new java.util.HashMap[String, List[TextEdit]]()
+          changes.put(uri, edits as List[TextEdit])
+          val made = new WorkspaceEdit()
+          made.setChanges(changes)
+          edit = made
+        }
+      }
+      edit as WorkspaceEdit
+    }
+
+  /**
+   * Semantic tokens: what the document declares each identifier to be. One it does not
+   * declare gets no token, and the editor falls back to its TextMate grammar.
+   */
+  def semanticTokensFull(params: SemanticTokensParams): CompletableFuture[SemanticTokens] =
+    CompletableFuture::supplyAsync {
+      val uri = params.getTextDocument().getUri()
+      val state: DocumentState? = documents.get(uri)
+      if state == null { new SemanticTokens(Collections::emptyList()) }
+      else {
+        val table = symbolTable
+        val classifier = new DocumentClassifier(table, uri)
+        new SemanticTokens(analysis.semanticTokens((state as DocumentState).content(), classifier))
+      }
+    }
+
+  /**
+   * Formatting, sharing its implementation with `onion fmt`. The result is one edit replacing
+   * the whole document, offered only when the formatted text lexes to the same tokens.
+   */
+  def formatting(params: DocumentFormattingParams): CompletableFuture[List[TextEdit]] =
+    CompletableFuture::supplyAsync {
+      val state: DocumentState? = documents.get(params.getTextDocument().getUri())
+      val edits = new ArrayList[TextEdit]()
+      if state != null {
+        val content = (state as DocumentState).content()
+        val result = onion.tools.format.OnionFormatter::format(content)
+        val safe = result.changed() &&
+          onion.tools.format.OnionFormatter::signature(result.text()) == onion.tools.format.OnionFormatter::signature(content)
+        if safe {
+          val lines = content.split("\n", -1)
+          val end = new Position(lines.length - 1, lines[lines.length - 1].length())
+          edits.add(new TextEdit(new org.eclipse.lsp4j.Range(new Position(0, 0), end), result.text()))
+        }
+      }
+      edits as List[TextEdit]
+    }
+
+  /** Every indexed symbol, across all open documents, whose name contains `query`, ignoring case. */
+  def searchSymbols(query: String): List[SymbolDefinition] {
+    val lower = query.toLowerCase()
+    val out = new ArrayList[SymbolDefinition]()
+    foreach s in symbolTable.allSymbols() { if s.name().toLowerCase().contains(lower) { out.add(s) } }
+    return out
+  }
+
+  /** A compiler location as an editor range, in `content`. */
+  def locationToRange(location: onion.compiler.Location?, content: String): org.eclipse.lsp4j.Range =
+    analysis.locationToRange(location, content)
+}
+
+/** The symbols of one document, as semantic tokens ask about them. */
+class DocumentClassifier conforms SemanticClassifier {
+  val table: SymbolTable
+  val uri: String
+
+public:
+  def this(table: SymbolTable, uri: String) {
+    this.table = table
+    this.uri = uri
+  }
+
+  def kindOf(name: String): SymbolKind? {
+    val defs = table.lookupInUri(name, uri)
+    return if defs.isEmpty() { null } else { defs[0].kind() }
+  }
+
+  def isDeclarationAt(name: String, line: Int, column: Int): Boolean {
+    foreach s in table.lookupInUri(name, uri) { if s.line() == line { return true } }
+    return false
+  }
+}

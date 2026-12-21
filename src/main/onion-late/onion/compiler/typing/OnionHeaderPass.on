@@ -411,7 +411,7 @@ public:
 
   def memberClassCandidates(outer: TypedAST.ClassType, prefix: String): String[] {
     val out = new ArrayList[String]()
-    foreach n in scala.jdk.javaapi.CollectionConverters::asJava(typing.table_().memberClassCandidates(outer, prefix)) { out.add(n as String) }
+    foreach n in typing.table_().memberClassCandidates(outer, prefix) { out.add(n as String) }
     return strings(out)
   }
   /** Some class registered so far is declared in package `pkg`. */

@@ -27,8 +27,7 @@ record ReplAnalysis(rewritten: List[AST.CompilationUnit], typed: List[TypedAST.C
                     bindings: Map[AST.Node, TypedAST.Node])
 
 /**
- * How the REPL (`Repl.on`) parses, types, compiles and runs a session source. Java collections
- * and options from the compiler become Java collections and nullable values here.
+ * Parse, type, compile and run a REPL session source.
  */
 final class ReplCompiling {
   static def sources(text: String, fileName: String): List[InputSource] {

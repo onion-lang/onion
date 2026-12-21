@@ -103,6 +103,6 @@ public:
     contracts.checkOverrides(host, units)
     if typing.contractsEnabled() { contracts.verifyEnsures(new ContractPassHost(typing, true), units) }
     contracts.checkFraming(host, classes)
-    return scala.jdk.javaapi.CollectionConverters::asJava(typing.finish())
+    return typing.finish()
   }
 }

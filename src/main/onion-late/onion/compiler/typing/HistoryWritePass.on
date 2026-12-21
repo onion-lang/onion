@@ -37,10 +37,10 @@ final class HistoryWritePass(val typing: Typing?, val dependencies: ClassTable?,
       val tp = arg.typeRef()
       if tp == null || !(tp.desc() is AST.ReferenceType) { continue }
       val name = (tp.desc() as AST.ReferenceType).name()
-      val loaded = dependencies!!.load(name)
-      if loaded.isEmpty() { continue }
+      val loaded = dependencies!!.loadOrNull(name)
+      if loaded == null { continue }
       val methods = new HashMap[String, ContractClauses]()
-      foreach method in loaded.get().methods() {
+      foreach method in loaded.methods() {
         if method is AsmRefs.AsmMethodRef {
           val contract = (method as AsmRefs.AsmMethodRef).contract()
           if !contract.isEmpty() { methods.put(method.name(), contract) }

@@ -8,7 +8,6 @@ import {
   onion.compiler.Modifier
   onion.compiler.TypedAST
   onion.compiler.toolbox.Systems
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /**

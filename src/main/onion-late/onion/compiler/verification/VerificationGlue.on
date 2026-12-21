@@ -40,7 +40,7 @@ public:
 
   static def historyAnalysis(config: CompilerConfig, bindings: java.util.Map[AST.Node, TypedAST.Node]?): HistoryWritePass {
     val path = String::join(java.io.File::pathSeparator, config.classPath())
-    val table = new ClassTable(path, scala.Option::apply(ClassTable::shared()))
+    val table = new ClassTable(path, ClassTable::shared())
     return new HistoryWritePass(null, table, bindings)
   }
 

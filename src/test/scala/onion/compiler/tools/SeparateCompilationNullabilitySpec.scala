@@ -184,7 +184,7 @@ class SeparateCompilationNullabilitySpec extends AnyFunSpec with Matchers {
     it("keeps the `T?` of an extension method compiled first") {
       // Only the prelude's extensions are offered from class files, so the method is read
       // the way the prelude's are: as the static method of its container class.
-      val table = new ClassTable(lib.getAbsolutePath, Some(ClassTable.shared))
+      val table = new ClassTable(lib.getAbsolutePath, ClassTable.shared)
       val method = table.loadRequired("Extension$List_T").methods("firstOrNull").head
       method.returnType match
         case nullable: TypedAST.NullableType =>

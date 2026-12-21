@@ -104,7 +104,7 @@ private[typing] object TypeCheckingHelpers {
     case (ap: AppliedClassType, o: AppliedClassType) if containsTypeVariable(ap) || containsTypeVariable(o) =>
       val view =
         if (TypeRelations.sameClass(ap.raw, o.raw)) Some(o)
-        else table.appliedViewsOf(o, () => AppliedTypeViews.collectAppliedViewsFrom(o))
+        else table.appliedViewsOf(o, () => AppliedTypeViews.collectAppliedViewsFrom(o)).asScala
           .collectFirst { case (raw, v) if TypeRelations.sameClass(raw, ap.raw) => v }
       view.forall { v =>
         v.typeArguments.length == ap.typeArguments.length &&

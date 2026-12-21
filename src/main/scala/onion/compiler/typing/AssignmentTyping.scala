@@ -20,8 +20,8 @@ object AssignmentTyping {
       case _ => None
     }
     for {
-      list <- table.load("java.util.List")
-      iterable <- table.load("java.lang.Iterable")
+      list <- Option(table.loadOrNull("java.util.List"))
+      iterable <- Option(table.loadOrNull("java.lang.Iterable"))
       targetRaw <- rawOf(target) if targetRaw.name == list.name
       actualRaw <- rawOf(actual)
       if !TypeRules.isSuperType(list, actualRaw) && TypeRules.isSuperType(iterable, actualRaw)

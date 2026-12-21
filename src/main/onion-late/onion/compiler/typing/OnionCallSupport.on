@@ -1170,10 +1170,7 @@ public:
   def clashedName(cd: TypedAST.ClassDefinition, name: String): Boolean = cd.clashedGeneratedMethodNames().contains(name)
   def methodsOf(obj: TypedAST.ObjectType): java.util.List[TypedAST.Method] = obj.methods()
   def loadOrNull(name: String): TypedAST.ClassType {
-    val found = bodyContext.table().load(name)
-    if found.isDefined() { return found.get() }
-    val absent: TypedAST.ClassType? = null
-    return absent as TypedAST.ClassType
+    return bodyContext.table().loadOrNull(name)
   }
   def staticallyImportsRandomInt(): Boolean {
     foreach item in bodyContext.staticImportedList().getItems() {

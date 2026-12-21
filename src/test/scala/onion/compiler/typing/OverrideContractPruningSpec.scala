@@ -9,7 +9,7 @@ import org.scalatest.funsuite.AnyFunSuite
 class OverrideContractPruningSpec extends AnyFunSuite:
   private class CountingTable extends ClassTable(""):
     val erasedNames = scala.collection.mutable.ArrayBuffer.empty[String]
-    override def erasedParamsOf(method: Method, compute: () => String): String =
+    override def erasedParamsOf(method: Method, compute: java.util.function.Supplier[String]): String =
       erasedNames += method.name
       super.erasedParamsOf(method, compute)
 

@@ -41,8 +41,8 @@ final class AssignmentConversion(val host: BodyHost) {
   }
 
   def receiverIs(call: TypedAST.Call, name: String): Boolean {
-    val found = host.table().load(name)
-    return found.isDefined() && host.isAssignable(asType(found.get()), call.target().`type`())
+    val found = host.table().loadOrNull(name)
+    return found != null && host.isAssignable(asType(found), call.target().`type`())
   }
 
   // Each operation either returns an existing element or throws (#3071).

@@ -86,6 +86,9 @@ object Typing {
   /** Pseudo receiver name for extension methods on array types. */
   final val ArrayExtensionReceiver = "<array>"
 
+  def isArrayPipeline(name: String): Boolean =
+    builtinExtensions.getOrElse(ArrayExtensionReceiver, Nil).exists(_.name == name)
+
   /**
    * The bundled collection utilities' static helpers, as extension methods keyed by the
    * FQCN of their first parameter's type -- so scripts write `list.map { x -> ... }`
@@ -117,7 +120,7 @@ object Typing {
     val out = scala.collection.mutable.LinkedHashMap[String, scala.collection.mutable.ListBuffer[ExtensionMethodDefinition]]()
     for {
       containerName <- _root_.onion.compiler.typing.ExtensionMethodFallbackSupport.BuiltinExtensionContainers
-      container <- table.load(containerName)
+      container <- Option(table.loadOrNull(containerName))
       method <- container.methods.asScala
       if Modifier.isStatic(method.modifier) && Modifier.isPublic(method.modifier) && method.arguments.nonEmpty
     } {
@@ -177,7 +180,7 @@ class Typing(config: CompilerConfig) {
     loop(descriptor, 0)
   }
   private val globalState = TypingGlobalState(
-    new ClassTable(classpath(config.classPath.asScala.toSeq), if (ClassTable.classpathFirst) None else Some(ClassTable.shared)),
+    new ClassTable(classpath(config.classPath.asScala.toSeq), if (ClassTable.classpathFirst) null else ClassTable.shared),
     new AstBindingIndex,
     Map[String, TypeNameResolver](),
     // Identity-keyed for the same reason as AstBindingIndex: a structural key hashes the
@@ -260,11 +263,11 @@ class Typing(config: CompilerConfig) {
 
   private[compiler] def contractsEnabled: Boolean = config.contracts != ContractMode.Off
 
-  private[compiler] def finish(): Seq[ClassDefinition] = {
+  private[compiler] def finish(): java.util.List[ClassDefinition] = {
     reportMutedRetiredSelf()
     reportMutedLoopJumps()
     diagnostics.finishOrThrow()
-    table_.classes.values.asScala.toSeq
+    table_.classes.values
   }
 
   /**
@@ -483,15 +486,15 @@ class Typing(config: CompilerConfig) {
 
   def createFQCN(moduleName: String, simpleName: String): String =
     if (moduleName != null) moduleName + "." + simpleName else simpleName // no copy for the common module-less case
-  def load(name: String): Option[ClassType] = table_.load(name)
+  def load(name: String): Option[ClassType] = Option(table_.loadOrNull(name))
   /** Loads a class the compiler itself depends on; throws if the classpath is broken. */
   def loadRequired(name: String): ClassType = table_.loadRequired(name)
   /** The top-level container class; absent when the unit has only type declarations. */
   /** The top-level containers of the other source files compiled together with this one (#1931). */
   def otherTopLevelClasses: List[ClassType] =
-    topLevelContainerOwners.keys.filter(_ != topClass).toList.sorted.flatMap(n => table_.load(n))
+    topLevelContainerOwners.keys.filter(_ != topClass).toList.sorted.flatMap(n => Option(table_.loadOrNull(n)))
 
-  def loadTopClass: Option[ClassType] = if (ownsTopClass) table_.load(topClass) else None
+  def loadTopClass: Option[ClassType] = if (ownsTopClass) Option(table_.loadOrNull(topClass)) else None
   /** Which unit's top-level code became each container class (`xMain`). */
   private[compiler] val topLevelContainerOwners = scala.collection.mutable.Map[String, AST.CompilationUnit]()
   /** The file that declared each class, by name (full path, for E0008 notes). */
@@ -515,7 +518,7 @@ class Typing(config: CompilerConfig) {
   def problems: Array[CompileError] = diagnostics.problems
   /** Error count so far; used to checkpoint speculative closure-body typing (issue #316). */
   private[compiler] def problemCount: Int = diagnostics.problemCount
-  def warnings: Seq[CompileWarning] = diagnostics.warnings
+  def warnings: java.util.List[CompileWarning] = diagnostics.warnings
   def typedBindings: java.util.Map[AST.Node, TypedAST.Node] = session.global.bindings.allTypedBindings
   def sourceClasses: Array[ClassDefinition] = table_.classes.values.asScala.toArray
   def topClass: String = {

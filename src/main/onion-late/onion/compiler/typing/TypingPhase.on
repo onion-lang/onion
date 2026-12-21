@@ -42,10 +42,10 @@ public:
     val typing = new Typing(config)
     try {
       val classes = new TypingRun(typing).process(input)
-      return new TypingPhaseResult(classes, scala.jdk.javaapi.CollectionConverters::asJava(typing.warnings()), typing.typedBindings())
+      return new TypingPhaseResult(classes, typing.warnings(), typing.typedBindings())
     } catch e: CompilationException {
       val kept = new ArrayList[CompileWarning]()
-      foreach w: CompileWarning in scala.jdk.javaapi.CollectionConverters::asJava(typing.warnings()) {
+      foreach w: CompileWarning in typing.warnings() {
         if keptOnFailure(w) { kept.add(w) }
       }
       ctx.addWarnings(kept)

@@ -66,9 +66,10 @@ class ProjectDistributionSpec extends AnyFunSuite with Matchers:
         run(onionBin, project, "clean") shouldBe Invocation(0, "Cleaned target\n", "")
         Files.notExists(project.resolve("target")) shouldBe true
 
-        val jars = Files.list(dist.resolve("lib")).iterator().asScala
-          .map(_.getFileName.toString)
-          .toVector
+        val jars = scala.util.Using.resource(Files.list(dist.resolve("lib"))) { files =>
+          files.iterator().asScala.map(_.getFileName.toString).toVector
+        }
+        jars.filter(jar => jar.startsWith("scala-library-") || jar.startsWith("scala3-library_3-")) shouldBe empty
         jars.exists(_.startsWith("tomlj-")) shouldBe true
         // slf4j-api comes in transitively via the coursier interface jar with no
         // binding; slf4j-nop must ship alongside it or every script that logs through

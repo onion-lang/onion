@@ -44,13 +44,6 @@ public:
       val location: String? = codeLocation(Class::forName(name, false, loader))
       if location != null { entries.add(location) }
     }
-    // Older compiler builds still need these on a child JVM's classpath.
-    foreach name: String in ["scala.Option", "scala.deriving.Mirror"] {
-      if loader.getResource(name.replace('.', '/') + ".class") != null {
-        val location = codeLocation(Class::forName(name, false, loader))
-        if location != null { entries.add(location) }
-      }
-    }
     // The message bundle can sit in its own classpath entry (a resources directory beside
     // the classes directory), and the REPL reads it to greet the user.
     val resource: String? = resourceLocation(Class::forName("onion.compiler.OnionCompiler", false, loader).getClassLoader(), "errorMessage.properties")

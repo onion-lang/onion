@@ -10,6 +10,7 @@ keeps its Scala code as the stand-in, and `-Donion.standins=check` compares the 
 | A script's top level, field initializers, entry point | `OnionTopLevel.on` | `TopLevelTypingSupport`, `ClassInitializerSupport`, `EntryPointSupport` | `-Donion.toplevel=scala` |
 | Duplication pass: members declared twice, `forward` methods | `OnionDuplicationPass.on` | `TypingDuplicationPass` | `-Donion.duplicationpass=scala` |
 | Bodies of declarations, defaults typed ahead | `OnionDeclarationBodies.on` | `DeclarationBodySupport` | `-Donion.declarationbodies=scala` |
+| Outline pass: type parameters, supertypes, member signatures | `OnionOutlinePass.on` | `TypingOutlinePass` | `-Donion.outlinepass=scala` |
 
 ## Header pass
 
@@ -60,7 +61,21 @@ constructor), E0088 (a cycle of delegating constructors) and E0021 for the impli
 `super()`. So is the list of default jobs typed ahead of every body (#2653): one per
 declaration with defaults, the names its defaults mention, and what a held-back one records.
 
-The Onion code reaches the typing through `DuplicationPassHost` and `DeclarationBodyHost`.
+## Outline pass
+
+The second typing pass is Onion code. For every declared type it settles:
+
+- type parameters, first as placeholders so a bound like `class C[T extends C[T]]` resolves;
+- supertypes: a cycle is E0016, a class where an interface belongs E0018 or E0023;
+- the signatures of fields, methods and constructors, in every access section;
+- what a record generates (accessors, constructor, `equals`, `hashCode`, `toString`, `copy`)
+  and what its `from re"..."`, `derive!` and `shape` clauses add (E0059 to E0063, E0076);
+- enum constants, `values()`, `valueOf()` and the private constructor;
+- extension methods as static methods (E0102 for a second block on one receiver);
+- the script container's functions and globals, and type aliases.
+
+The Onion code reaches the typing through `DuplicationPassHost`, `DeclarationBodyHost` and
+`OutlinePassHost`.
 
 | Check | Result |
 |---|---|

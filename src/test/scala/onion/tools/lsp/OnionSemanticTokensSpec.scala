@@ -26,7 +26,7 @@ class OnionSemanticTokensSpec extends AnyFunSpec {
       def kindOf(name: String): SymbolKind = symbols.get(name).orNull
       def isDeclarationAt(name: String, line: Int, column: Int): Boolean = declarations.contains((name, line))
     }
-    val raw = LspAnalysis.current.semanticTokens(content, classifier).asScala.map(_.intValue).toSeq
+    val raw = new OnionLspAnalysis().semanticTokens(content, classifier).asScala.map(_.intValue).toSeq
     assert(raw.size % 5 == 0, "the protocol requires exactly five integers per token")
     var line = 0
     var start = 0

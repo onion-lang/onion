@@ -1,0 +1,294 @@
+module onion.tools.project
+
+import {
+  java.io.IOException
+  java.io.PrintStream
+  java.nio.file.Files
+  java.nio.file.LinkOption
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.Collections
+  java.util.LinkedHashSet
+  java.util.TreeSet
+  onion.compiler.CompiledClass
+}
+
+/**
+ * `onion build`, written in Onion (`ProjectBuilder` stays as the entry point for its callers,
+ * docs/design/self-hosting-project.md):
+ *
+ *   1. the output paths are checked to belong to the canonical project root;
+ *   2. the sources are read, and the dependencies resolved (through `onion.lock` when it
+ *      answers this manifest, and through the classpath record when this machine has it);
+ *   3. the fingerprint of all that is compared with the last build's: a match whose classes
+ *      are all still there is the cached build;
+ *   4. otherwise the sources compile into a staging directory, which then replaces
+ *      `target/classes` and the build state in one promotion.
+ */
+final class OnionProjectBuilder conforms ProjectBuilding {
+public:
+  def this {}
+
+  def build(host: BuilderHost, paths: ProjectPaths, manifest: ProjectManifest, layout: ProjectLayout,
+            err: PrintStream): ProjectBuild {
+    val sources = ProjectGlue::productionSources(layout)
+    if sources.isEmpty() { throw ProjectGlue::failure("Project has no production sources") }
+    validatePaths(paths)
+    val contents = readSources(sources)
+    // Resolution happens before the fingerprint because its result is part of it.
+    val resolved = resolveDependencies(host, paths, manifest, err)
+    val relatives = new ArrayList[String]()
+    foreach source in sources { relatives.add(source.relative()) }
+    val fingerprint = ProjectInOnion::files().fingerprint(manifest.bytes(), relatives, contents, host.compilerIdentity(),
+      host.javaFeature(), ProjectGlue::list(resolved.coordinates()))
+    val cached = cachedBuild(paths, manifest, layout, fingerprint, resolved)
+    if cached != null { return cached!! }
+    return compile(host, paths, manifest, layout, sources, contents, fingerprint, resolved, err)
+  }
+
+private:
+  // A usable lock is honoured by resolving the manifest's own dependencies with every locked
+  // version forced; the artifacts are then checked against the recorded hashes. A lock whose
+  // classpath this machine has already verified is taken as it stands. With no usable lock the
+  // result is written out; a lock that cannot be written is only a warning, and a classpath
+  // record that cannot be written is not even that.
+  def resolveDependencies(host: BuilderHost, paths: ProjectPaths, manifest: ProjectManifest, err: PrintStream): ResolvedDependencies {
+    val records = ProjectInOnion::records()
+    val lockFile = DependencyLock::path(paths)
+    val dependencies = ProjectGlue::list(manifest.dependencies())
+    val repositories = ProjectGlue::list(manifest.repositories())
+    val found: DependencyLock.Locked? = records.readLock(lockFile)
+    if found != null && found!!.matches(manifest) {
+      val locked: DependencyLock.Locked = found!!
+      val recorded: ResolvedDependencies? = records.reuseClasspath(DependencyClasspathRecord::path(paths), locked)
+      if recorded != null { return recorded!! }
+      val resolved = host.resolve(dependencies, repositories, err, pinned(ProjectGlue::list(locked.coordinates())))
+      records.verifyLock(locked, resolved)
+      remember(paths, locked, resolved)
+      return resolved
+    }
+    val resolved = host.resolve(dependencies, repositories, err, new ArrayList[Dependency]())
+    if !dependencies.isEmpty() {
+      val problem: String? = ProjectGlue::messageOf(DependencyLock::write(paths, manifest, resolved))
+      if problem != null {
+        err.println("warning: " + problem)
+      } else {
+        // Read back rather than rebuilt, so the record is keyed by exactly what the next build reads.
+        val written: DependencyLock.Locked? = records.readLock(lockFile)
+        if written != null { remember(paths, written!!, resolved) }
+      }
+    }
+    return resolved
+  }
+
+  /** Best effort: a record that cannot be written costs the next build a resolution. */
+  def remember(paths: ProjectPaths, locked: DependencyLock.Locked, resolved: ResolvedDependencies): void {
+    if ProjectGlue::list(resolved.classpath()).isEmpty() { return }
+    try {
+      createRealDirectory(paths.target(), paths.root(), "project target")
+      createRealDirectory(paths.onionState(), paths.target(), "project state directory")
+      ProjectInOnion::records().writeClasspath(DependencyClasspathRecord::path(paths), locked, resolved)
+    } catch error: Throwable {
+      if !ProjectGlue::nonFatal(error) { throw error }
+    }
+  }
+
+  /** `group:artifact:version` back into a dependency; anything malformed is skipped. */
+  static def pinned(coordinates: java.util.List[String]): java.util.List[Dependency] {
+    val out = new ArrayList[Dependency]()
+    foreach coordinate in coordinates {
+      val parts = coordinate.split(":")
+      if parts.length == 3 && !parts[0].isEmpty() && !parts[1].isEmpty() && !parts[2].isEmpty() {
+        out.add(new Dependency(parts[0], parts[1], parts[2]))
+      }
+    }
+    return out
+  }
+
+  def cachedBuild(paths: ProjectPaths, manifest: ProjectManifest, layout: ProjectLayout, fingerprint: String,
+                  resolved: ResolvedDependencies): ProjectBuild? {
+    val statePath = paths.buildState()
+    if Files::isSymbolicLink(statePath) || !Files::isRegularFile(statePath, LinkOption::NOFOLLOW_LINKS) { return null }
+    var state: BuildState? = null
+    try {
+      state = ProjectInOnion::records().decodeState(Files::readString(statePath, java.nio.charset.StandardCharsets::UTF_8))
+    } catch failure: ProjectFailure {
+      return null
+    } catch error: IOException {
+      return null
+    }
+    val loaded: BuildState = state!!
+    if loaded.fingerprint() != fingerprint || !ProjectInOnion::records().validatesOutputs(loaded, paths.classes()) { return null }
+    return ProjectGlue::build(paths, manifest, layout, loaded, true, resolved)
+  }
+
+  def compile(host: BuilderHost, paths: ProjectPaths, manifest: ProjectManifest, layout: ProjectLayout,
+              sources: java.util.List[ProjectSource], contents: java.util.List[Byte[]], fingerprint: String,
+              resolved: ResolvedDependencies, err: PrintStream): ProjectBuild {
+    val staging = createStaging(paths)
+    var built: ProjectBuild? = null
+    var failure: ProjectFailure? = null
+    try {
+      built = compileStaged(host, paths, manifest, layout, sources, contents, fingerprint, resolved, staging, err)
+    } catch failed: ProjectFailure {
+      failure = failed
+    } catch error: Throwable {
+      if !ProjectGlue::nonFatal(error) { throw error }
+      failure = ProjectGlue::failure("Could not build project: " + describe(error), error)
+    }
+    var cleanup: Throwable? = null
+    try {
+      ProjectInOnion::files().deleteTree(staging, paths.target())
+    } catch error: Throwable {
+      if !ProjectGlue::nonFatal(error) { throw error }
+      cleanup = error
+    }
+    if cleanup != null {
+      val problem: Throwable = cleanup!!
+      if failure == null {
+        throw ProjectGlue::failure("Could not clean build staging directory: " + describe(problem), problem)
+      }
+      val error = failure!!.error()
+      val primary: Throwable? = ProjectGlue::orNull(error.cause())
+      if primary != null {
+        primary!!.addSuppressed(problem)
+        throw failure!!
+      }
+      val standIn = new IOException(error.message())
+      standIn.addSuppressed(problem)
+      throw ProjectGlue::failure(error.message(), standIn)
+    }
+    if failure != null { throw failure!! }
+    return built!!
+  }
+
+  def compileStaged(host: BuilderHost, paths: ProjectPaths, manifest: ProjectManifest, layout: ProjectLayout,
+                    sources: java.util.List[ProjectSource], contents: java.util.List[Byte[]], fingerprint: String,
+                    resolved: ResolvedDependencies, staging: Path, err: PrintStream): ProjectBuild {
+    val classPath = new ArrayList[String]()
+    foreach jar in ProjectGlue::list(resolved.classpath()) { classPath.add(jar.toString()) }
+    val names = new ArrayList[String]()
+    foreach source in sources { names.add(source.path().toString()) }
+    val compiled = ProjectGlue::compileSources(classPath, staging.resolve("classes").toString(), names, contents, err)
+    if compiled.hasErrors() { throw ProjectGlue::failure("Project compilation failed") }
+    val units: java.util.List[onion.compiler.AST.CompilationUnit]? = compiled.units()
+    if units == null || units!!.isEmpty() {
+      throw ProjectGlue::failure("Internal project error: successful compilation returned no parsed source units")
+    }
+    val entryPoints = ProjectInOnion::entryPoints().discover(paths.root(), units!!)
+    ProjectGlue::writeClasses(compiled.classes())
+    val classNames = new TreeSet[String]()
+    foreach c in compiled.classes() { classNames.add((c as CompiledClass).className()) }
+    if classNames.isEmpty() { throw ProjectGlue::failure("Internal project error: successful compilation returned no classes") }
+    val distinct = new ArrayList[EntryPoint](new LinkedHashSet[EntryPoint](entryPoints))
+    Collections::sort(distinct, (a: EntryPoint, b: EntryPoint) -> compareEntries(a, b))
+    val state = ProjectGlue::buildState(BuildFingerprint::SchemaVersion(), fingerprint, new ArrayList[String](classNames), distinct)
+    val statePath = staging.resolve("build-state.json")
+    try {
+      Files::writeString(statePath, ProjectInOnion::records().encodeState(state), java.nio.charset.StandardCharsets::UTF_8)
+    } catch error: IOException {
+      throw ProjectGlue::failure("Could not write build state " + statePath + ": " + error.getMessage(), error)
+    }
+    ProjectInOnion::records().promote(paths, staging, host.mover())
+    return ProjectGlue::build(paths, manifest, layout, state, false, resolved)
+  }
+
+  static def compareEntries(a: EntryPoint, b: EntryPoint): Int {
+    val bySource = a.source().compareTo(b.source())
+    if bySource != 0 { return bySource }
+    val byLine = Integer::compare(a.line(), b.line())
+    if byLine != 0 { return byLine }
+    val byColumn = Integer::compare(a.column(), b.column())
+    if byColumn != 0 { return byColumn }
+    return a.className().compareTo(b.className())
+  }
+
+  def readSources(sources: java.util.List[ProjectSource]): java.util.List[Byte[]] {
+    val contents = new ArrayList[Byte[]]()
+    try {
+      foreach source in sources { contents.add(Files::readAllBytes(source.path())) }
+    } catch error: Throwable {
+      if !ProjectGlue::nonFatal(error) { throw error }
+      throw ProjectGlue::failure("Could not read project source: " + describe(error), error)
+    }
+    return contents
+  }
+
+  def validatePaths(paths: ProjectPaths): void {
+    try {
+      val root = paths.root().toAbsolutePath().normalize()
+      val canonicalRoot = root.toRealPath()
+      val target = paths.target().toAbsolutePath().normalize()
+      val onionState = paths.onionState().toAbsolutePath().normalize()
+      val classes = paths.classes().toAbsolutePath().normalize()
+      val buildState = paths.buildState().toAbsolutePath().normalize()
+      if canonicalRoot != root { throw ProjectGlue::failure("Project root is not canonical: " + root) }
+      if target != root.resolve("target") || classes != target.resolve("classes") || onionState != target.resolve(".onion") ||
+         buildState != onionState.resolve("build-state.json") {
+        throw ProjectGlue::failure("Project output paths do not belong to the canonical project root")
+      }
+      if Files::exists(target, LinkOption::NOFOLLOW_LINKS) &&
+         (Files::isSymbolicLink(target) || !Files::isDirectory(target, LinkOption::NOFOLLOW_LINKS)) {
+        throw ProjectGlue::failure("Project target is not a real directory: " + target)
+      }
+      if Files::exists(onionState, LinkOption::NOFOLLOW_LINKS) &&
+         (Files::isSymbolicLink(onionState) || !Files::isDirectory(onionState, LinkOption::NOFOLLOW_LINKS)) {
+        throw ProjectGlue::failure("Project state path is not a real directory: " + onionState)
+      }
+      if Files::isSymbolicLink(classes) { throw ProjectGlue::failure("Project classes path is a symbolic link: " + classes) }
+      if Files::isSymbolicLink(buildState) {
+        throw ProjectGlue::failure("Project build-state path is a symbolic link: " + buildState)
+      }
+    } catch failed: ProjectFailure {
+      throw failed
+    } catch error: Throwable {
+      if !ProjectGlue::nonFatal(error) { throw error }
+      throw ProjectGlue::failure("Could not validate project output paths: " + describe(error), error)
+    }
+  }
+
+  def createStaging(paths: ProjectPaths): Path {
+    var staging: Path? = null
+    try {
+      createRealDirectory(paths.target(), paths.root(), "project target")
+      createRealDirectory(paths.onionState(), paths.target(), "project state directory")
+      val created = ProjectInOnion::files().temporaryDirectory(paths.onionState(), "staging-", paths.target(),
+        (p: Path) -> p.toRealPath())
+      staging = created
+      Files::createDirectory(created.resolve("classes"))
+      return created
+    } catch error: Throwable {
+      if !ProjectGlue::nonFatal(error) { throw error }
+      if staging != null {
+        try {
+          ProjectInOnion::files().deleteTree(staging!!, paths.target())
+        } catch cleanup: Throwable {
+          if !ProjectGlue::nonFatal(cleanup) { throw cleanup }
+          error.addSuppressed(cleanup)
+        }
+      }
+      throw ProjectGlue::failure("Could not create build staging directory: " + describe(error), error)
+    }
+  }
+
+  static def createRealDirectory(path: Path, parent: Path, description: String): void {
+    val normalized = path.toAbsolutePath().normalize()
+    val canonicalParent = parent.toAbsolutePath().normalize().toRealPath()
+    if normalized.getParent() != canonicalParent {
+      throw new IOException(description + " is outside its canonical parent: " + normalized)
+    }
+    if Files::exists(normalized, LinkOption::NOFOLLOW_LINKS) {
+      if Files::isSymbolicLink(normalized) || !Files::isDirectory(normalized, LinkOption::NOFOLLOW_LINKS) {
+        throw new IOException(description + " is not a real directory: " + normalized)
+      }
+    } else {
+      Files::createDirectory(normalized)
+    }
+    if normalized.toRealPath() != normalized { throw new IOException(description + " is not canonical: " + normalized) }
+  }
+
+  static def describe(error: Throwable): String {
+    val message: String? = error.getMessage()
+    return if message == null || message!!.isEmpty() { error.getClass().getSimpleName() } else { message!! }
+  }
+}

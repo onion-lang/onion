@@ -16,10 +16,13 @@ These passes are Onion code:
 | `ensures` proofs | each `ensures` against its body: proved, or W0028 with a counterexample |
 | Override proofs | an override's body against the effective contract (W0025) |
 | Framing | value-typed fields only in a clause (E0110), a Java superclass under a clause (E0111) |
+| Purity | a contract clause with an effect (E0106), and the call it points at |
+| Capabilities | a `tool`'s undeclared effect (E0077), unused capability (E0078), bad capability (E0079), and the operands `--plan` shows |
 
 - `-Donion.contractpasses=scala` forces the Scala stand-ins.
-- The Onion code reaches the compiler through `ContractPassHost`, a small Scala class. It also
-  hands over the Scala maps' iteration order, so warnings come out in the same order.
+- The Onion code reaches the compiler through `ContractPassHost` and `EffectPassHost`, small
+  Scala classes. They hand over the Scala maps' iteration order, so reports come out in the same
+  order, and run the effect inference, which purity and capabilities read.
 - The `ensures` guard split (`EnsuresGuardSupport`) never refuses a method, so it has no logic
   to port.
 

@@ -18,6 +18,13 @@ import onion.compiler.effects.{Effect, EffectInference, EffectTable}
 final class ContractPurityPass(typing: Typing) {
 
   def run(classes: Seq[ClassDefinition]): Unit = {
+    val inOnion = ContractPasses.inOnion
+    if (inOnion == null) standIn(classes)
+    else inOnion.checkPurity(new EffectPassHost(typing), classes.toArray)
+  }
+
+  /** The Scala stand-in for the Onion code ([[ContractPasses]]). */
+  def standIn(classes: Seq[ClassDefinition]): Unit = {
     val withContracts: Seq[MethodDefinition] = for {
       cd <- classes
       m  <- cd.methods.toSeq

@@ -10,14 +10,14 @@ import scala.io.Source
 import scala.jdk.CollectionConverters.*
 
 /**
- * The contract logic is written in Onion (`OnionContracts`, a late source). `ExpressionText`,
- * `ContractText`, `EffectiveContract` and `HistoryProver` keep their Scala bodies as the stand-in
- * in the build step that compiles it, so both must answer alike: the same clause text, the same
- * effective contract, and the same proof or counterexample (the solver's variables are numbered in
- * the same order, so even the counterexample's values agree).
+ * The contract logic is written in Onion (`OnionContracts`, a late source); the Scala stand-in is
+ * gone. This spec runs it over every Onion source in the repository and over generated classes,
+ * and checks what holds without a second implementation: a stored clause reads back as the same
+ * text, each proof answers the same twice (the solver's variables are numbered deterministically),
+ * and an effective contract drops a precondition exactly when either side has none.
  */
 class ContractLogicParitySpec extends AnyFunSpec {
-  private val logic = ContractLogic.available
+  private val logic = ContractLogic.inOnion
 
   private def under(dir: String): Seq[File] = {
     def walk(f: File): Seq[File] =
@@ -57,23 +57,19 @@ class ContractLogicParitySpec extends AnyFunSpec {
       for (field <- intFields.toSeq.sorted; op <- Seq(">=", "<=", "==")) {
         val inOnion = answered(logic.prove(m, field, op, intFields.asJava, cls.invariants.asJava, callees.asJava,
           new java.util.HashMap[String, java.util.Map[String, HistoryProver.Callee]]()))
-        val inScala = HistoryProver.standInProve(m, field, op, intFields, cls.invariants, callees, Map.empty)
-        assert(inOnion == inScala, s"${cls.name}.${m.name}: history $field $op old($field)")
+        val again = HistoryProver.prove(m, field, op, intFields, cls.invariants, callees, Map.empty)
+        assert(inOnion == again, s"${cls.name}.${m.name}: history $field $op old($field)")
       }
       if (m.ensures.nonEmpty) {
         val inOnion = answered(logic.proveEnsures(m, m.ensures.asJava, cls.invariants.asJava, intFields.asJava, callees.asJava,
           new java.util.HashMap[String, java.util.Map[String, HistoryProver.Callee]](), new java.util.HashMap[String, String]()))
-        val inScala = HistoryProver.standInProveEnsures(m, m.ensures, cls.invariants, intFields, callees, Map.empty, Map.empty)
-        assert(inOnion == inScala, s"${cls.name}.${m.name}: ensures")
+        val again = HistoryProver.proveEnsures(m, m.ensures, cls.invariants, intFields, callees, Map.empty, Map.empty)
+        assert(inOnion == again, s"${cls.name}.${m.name}: ensures")
       }
     }
   }
 
-  describe("the contract logic written in Onion matches the Scala stand-in") {
-    it("is the logic this build runs") {
-      assert(logic != null, "onion.compiler.contracts.OnionContracts is not on the classpath")
-    }
-
+  describe("the contract logic written in Onion") {
     Seq("run", "src/test/run", "src/main/onion", "src/main/onion-late").foreach { dir =>
       under(dir).foreach { f =>
         it(s"${f.getPath}: the same clause text, stored text and proofs") {
@@ -85,9 +81,13 @@ class ContractLogicParitySpec extends AnyFunSpec {
             val all = nodes(unit)
             all.foreach {
               case e: AST.Expression =>
-                val text = ExpressionText.standIn(e)
-                assert(logic.text(e) == text, s"the text of $e")
-                if (!text.contains("...")) assert(Option(logic.write(e)) == ContractText.standInWrite(e), s"the stored text of $e")
+                val text = logic.text(e)
+                assert(text != null, s"the text of $e")
+                Option(logic.write(e)).foreach { stored =>
+                  assert(!stored.contains("...") && stored == text, s"the stored text of $e")
+                  val back = Option(logic.read(stored))
+                  assert(back.map(logic.text).contains(text), s"the stored text of $e reads back")
+                }
               case _ =>
             }
             all.foreach {
@@ -123,7 +123,7 @@ class ContractLogicParitySpec extends AnyFunSpec {
     }
 
     it("builds the same effective contract of an override") {
-      def exprs(texts: String*): List[AST.Expression] = texts.toList.map(t => ContractText.standInRead(t).get)
+      def exprs(texts: String*): List[AST.Expression] = texts.toList.map(t => ContractText.read(t).get)
       val cases = Seq(
         (exprs("x > 0"), exprs("result > 0"), exprs("x >= 0"), exprs("result >= 0")),
         (Nil, exprs("result > 0"), exprs("x >= 0"), Nil),
@@ -131,14 +131,17 @@ class ContractLogicParitySpec extends AnyFunSpec {
         (Nil, Nil, Nil, Nil))
       cases.foreach { case (supR, supE, subR, subE) =>
         val both = logic.effective(supR.asJava, supE.asJava, subR.asJava, subE.asJava)
-        val inScala = EffectiveContract.standIn(EffectiveContract.Clauses(supR, supE), EffectiveContract.Clauses(subR, subE))
-        assert(EffectiveContract.Effective(Option(both(0)), Option(both(1))) == inScala)
+        val effective = EffectiveContract.of(EffectiveContract.Clauses(supR, supE), EffectiveContract.Clauses(subR, subE))
+        assert(EffectiveContract.Effective(Option(both(0)), Option(both(1))) == effective)
+        assert(effective.pre.isDefined == (supR.nonEmpty && subR.nonEmpty))
+        assert(effective.post.isDefined == (supE.nonEmpty || subE.nonEmpty))
       }
     }
 
     it("reads a stored clause back alike, and refuses what does not parse") {
-      Seq("n >= old(n)", "xs.size() > i", "Math::max(a, b) == c", "!(a && b)", "-x + 1", "\"s\" == t", "x ===", "")
-        .foreach(t => assert(Option(logic.read(t)) == ContractText.standInRead(t), t))
+      Seq("n >= old(n)", "xs.size() > i", "Math::max(a, b) == c", "!(a && b)", "-x + 1", "\"s\" == t")
+        .foreach(t => assert(Option(logic.read(t)).isDefined, t))
+      Seq("x ===", "").foreach(t => assert(logic.read(t) == null, t))
     }
   }
 }

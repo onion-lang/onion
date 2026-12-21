@@ -7,6 +7,7 @@ import {
   java.util.LinkedHashSet
   java.util.List
   onion.compiler.AST
+  onion.compiler.AnnotationTypes
   onion.compiler.Location
   onion.compiler.Modifier
   onion.compiler.TypedAST
@@ -44,6 +45,14 @@ final class OnionOutlinePass {
     val items = new Object[1]
     items[0] = a
     return items
+  }
+
+  static def items3(a: Object, b: Object, c: Object): Object[] {
+    val result = new Object[3]
+    result[0] = a
+    result[1] = b
+    result[2] = c
+    return result
   }
 
   static def items2(a: Object, b: Object): Object[] {
@@ -104,7 +113,7 @@ final class OnionOutlinePass {
     return null
   }
 
-  static def validateSuperType(run: OutlineRun, node: AST.TypeNode?, mustBeInterface: Boolean, mapper: TypeNameResolver): TypedAST.ClassType? {
+  static def validateSuperType(run: OutlineRun, subtype: String, node: AST.TypeNode?, mustBeInterface: Boolean, mapper: TypeNameResolver): TypedAST.ClassType? {
     val host = run.host
     if node == null { return defaultSuper(run, mustBeInterface) }
     val written = node as AST.TypeNode
@@ -127,12 +136,17 @@ final class OnionOutlinePass {
     if !mustBeInterface && !isInterface && Modifier::isFinal(typeRef.modifier()) {
       host.report(host.ILLEGAL_INHERITANCE(), written, items2(nameOf(typeRef), "finalSuper"))
     }
+    // The JVM refuses to load a subtype that a sealed class file does not list.
+    val permitted = rawOf(typeRef).javaPermittedSubclassNames()
+    if !permitted.isEmpty() && !permitted.contains(subtype) {
+      host.report(host.ILLEGAL_INHERITANCE(), written, items2(nameOf(rawOf(typeRef)), "sealedSuper"))
+    }
     return typeRef
   }
 
-  static def addSuperInterfaces(run: OutlineRun, nodes: List[AST.TypeNode], resolver: TypeNameResolver, interfaces: List[TypedAST.ClassType]): void {
+  static def addSuperInterfaces(run: OutlineRun, subtype: String, nodes: List[AST.TypeNode], resolver: TypeNameResolver, interfaces: List[TypedAST.ClassType]): void {
     foreach typeSpec in nodes {
-      val superType: Object = validateSuperType(run, typeSpec, true, resolver)
+      val superType: Object = validateSuperType(run, subtype, typeSpec, true, resolver)
       if superType != null { interfaces.add(superType as TypedAST.ClassType) }
     }
   }
@@ -148,13 +162,13 @@ final class OnionOutlinePass {
     if resolver != null && ast is AST.InterfaceDeclaration {
       val declaration = ast as AST.InterfaceDeclaration
       host.withTypeParams(host.declaredOr(declaration, declaration.typeParametersList()), true, () -> {
-        addSuperInterfaces(run, declaration.superInterfacesList(), resolver as TypeNameResolver, interfaces)
+        addSuperInterfaces(run, nameOf(node), declaration.superInterfacesList(), resolver as TypeNameResolver, interfaces)
       })
     } else if resolver != null && ast is AST.ClassDeclaration {
       val declaration = ast as AST.ClassDeclaration
       host.withTypeParams(host.declaredOr(declaration, declaration.typeParametersList()), true, () -> {
-        superClass[0] = validateSuperType(run, declaration.superClass(), false, resolver as TypeNameResolver) as TypedAST.ClassType
-        addSuperInterfaces(run, declaration.superInterfacesList(), resolver as TypeNameResolver, interfaces)
+        superClass[0] = validateSuperType(run, nameOf(node), declaration.superClass(), false, resolver as TypeNameResolver) as TypedAST.ClassType
+        addSuperInterfaces(run, nameOf(node), declaration.superInterfacesList(), resolver as TypeNameResolver, interfaces)
       })
     }
     constructTypeHierarchy(run, superClass[0], visit)
@@ -274,10 +288,12 @@ final class OnionOutlinePass {
       val args: Object = host.typesOf(node.argsList())
       val returnType: Object = returnTypeOf(run, node, nameOf(host.currentDefinition()) + "." + node.name())
       if args != null && returnType != null {
-        // A body makes it a default method. A static one (an ADT case-enum's factory, from
-        // the enum's desugaring) stays static, so `Grade::fromScore(x)` finds it.
+        // A body makes it a default method. A static one (written `static def`, or an ADT
+        // case-enum's factory) stays static, so `Grade::fromScore(x)` finds it.
         val block: Object = node.block()
-        val modifier = if (node.modifiers() & Modifier::STATIC) != 0 {
+        val isStatic = (node.modifiers() & Modifier::STATIC) != 0
+        if isStatic && block == null { host.report(host.STATIC_METHOD_WITHOUT_BODY(), node, items1(node.name())) }
+        val modifier = if isStatic {
           Modifier::PUBLIC | Modifier::STATIC
         } else if block == null {
           Modifier::PUBLIC | Modifier::ABSTRACT
@@ -368,6 +384,39 @@ final class OnionOutlinePass {
     host.withTypeParams(interfaceTypeParams, true, () -> {
       foreach m in node.methodsList() { processInterfaceMethod(run, m) }
     })
+    val spec = node.annotationOrNull()
+    if spec != null {
+      val parents = new TypedAST.ClassType[1]
+      parents[0] = host.annotationType()
+      definition.setInterfaces(parents)
+      checkAnnotation(run, node, spec as AST.AnnotationSpec)
+      definition.setAnnotationSpec(spec)
+    }
+  }
+
+  /** What an annotation type may hold is fixed by the class file format (E0120). */
+  static def checkAnnotation(run: OutlineRun, node: AST.InterfaceDeclaration, spec: AST.AnnotationSpec): void {
+    val host = run.host
+    foreach target in spec.targets() {
+      if !AnnotationTypes::isTarget(target) {
+        host.report(host.ILLEGAL_ANNOTATION_DECLARATION(), node, items3(node.name(), "target", target + " (" + AnnotationTypes::targets() + ")"))
+      }
+    }
+    if !AnnotationTypes::isRetention(spec.retention()) {
+      host.report(host.ILLEGAL_ANNOTATION_DECLARATION(), node,
+        items3(node.name(), "retention", spec.retention() + " (" + AnnotationTypes::retentions() + ")"))
+    }
+    foreach component in node.methodsList() {
+      val tp: Object = host.mapFrom(component.returnType())
+      if tp != null {
+        val default_: AST.Expression? = spec.defaults()[component.name()]
+        if !AnnotationTypes::isComponentType(tp as TypedAST.Type) {
+          host.report(host.ILLEGAL_ANNOTATION_DECLARATION(), component, items3(node.name(), "component", component.name()))
+        } else if default_ != null && AnnotationTypes::constant(default_ as AST.Expression, tp as TypedAST.Type) == null {
+          host.report(host.ILLEGAL_ANNOTATION_DECLARATION(), component, items3(node.name(), "default", component.name()))
+        }
+      }
+    }
   }
 
   // ----- records -----
@@ -725,7 +774,7 @@ final class OnionOutlinePass {
     val interfaces = new ArrayList[TypedAST.ClassType]()
     host.withTypeParams(recordTypeParams, true, () -> {
       foreach typeSpec in node.superInterfacesList() {
-        val superType: Object = validateSuperType(run, typeSpec, true, host.currentMapper())
+        val superType: Object = validateSuperType(run, nameOf(definition), typeSpec, true, host.currentMapper())
         if superType != null {
           interfaces.add(superType as TypedAST.ClassType)
           val owner: Object = sealedOwnerOf(superType as TypedAST.ClassType)

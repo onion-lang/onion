@@ -1061,12 +1061,18 @@ public:
     def declaredName(): String? = name
   }
 
+  /**
+   * What makes an interface an annotation type: the element kinds it may be written on
+   * (`METHOD`), its retention (`RUNTIME`), and the components' defaults by name.
+   */
+  record AnnotationSpec(targets: List[String], retention: String, defaults: Map[String, Expression])
+
   record InterfaceDeclaration(location: Location, modifiers: Int, name: String, superInterfacesList: List[TypeNode],
       methodsList: List[MethodDeclaration], typeParametersList: List[TypeParameter], invariantsList: List[Expression],
-      historiesList: List[Expression]) conforms TypeDeclaration {
+      historiesList: List[Expression], annotationOrNull: AnnotationSpec?) conforms TypeDeclaration {
   public:
     def components(): Object[] = AST::values(location(), modifiers(), name(), superInterfacesList(), methodsList(), typeParametersList(),
-        invariantsList(), historiesList())
+        invariantsList(), historiesList(), annotationOrNull())
     def declaredName(): String? = name
   }
 

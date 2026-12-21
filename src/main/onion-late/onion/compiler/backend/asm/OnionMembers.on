@@ -285,7 +285,8 @@ public:
     gen.endMethod()
   }
 
-  def emitAbstractMethod(cw: ClassWriter, node: TypedAST.MethodDefinition): void {
+  /** A method with no body. `default_` is an annotation component's default value, a List for an array. */
+  def emitAbstractMethod(cw: ClassWriter, node: TypedAST.MethodDefinition, default_: Object?): void {
     var access: Int = host.access(node.modifier()) | Opcodes::ACC_ABSTRACT
     if node.isVararg() { access = access | Opcodes::ACC_VARARGS }
     val argTypes = asmTypes(node.arguments())
@@ -293,6 +294,17 @@ public:
     val signature = CodegenGlue::methodSignature(node.typeParameters(), node.arguments(), node.returnType())
     val mv = cw.visitMethod(access, node.name(), descriptor, signature, exceptions(node))
     describe(mv, node, argTypes.length)
+    if default_ != null {
+      val av = mv.visitAnnotationDefault()
+      if default_ is java.util.List {
+        val values = av.visitArray(null)
+        foreach value: Object in (default_ as java.util.List[Object]) { values.visit(null, value) }
+        values.visitEnd()
+      } else {
+        av.visit(null, default_ as Object)
+      }
+      av.visitEnd()
+    }
     mv.visitEnd()
   }
 

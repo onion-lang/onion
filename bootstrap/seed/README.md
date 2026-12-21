@@ -5,9 +5,12 @@ OCaml keeps `boot/ocamlc`. The build runs it to compile the Onion sources of the
 and its library (`src/main/onion`, `src/main/onion-late`); nothing ships it.
 
 - Refresh it with `python3 build.py update-seed` when a source in the build needs a feature it lacks.
-- The first Scala-free seed was built from `af1e48d56` with `sbt updateSeed` on JDK 25.
-  Its 1,509 class files target Java 17. Its SHA-256 is
-  `03824554d3966c3ba7502fde3d6f3394642bbd29d3390b40dea0e8d6f6983538`.
+- When the class files themselves change shape, the check fails on the first run. Copy the
+  built `onion.jar` over the seed, then run `update-seed` again: the new compiler must now
+  reproduce itself.
+- The current seed was built on 2026-12-21 from the change that added `static def` in
+  interfaces and `annotation` declarations. Its SHA-256 is
+  `95e0d750fb7f429da1feeb20855b630f6f9aaf526457655367cc2b8cb570a35d`.
 - Refresh rarely. Each copy adds a binary to the history. Verify a fresh build
   and both source roots in `BootstrapFixpointSpec` after updating it.
 

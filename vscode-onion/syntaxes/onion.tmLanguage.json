@@ -196,7 +196,11 @@
         {
           "comment": "Soft keywords. Each is a perfectly good identifier elsewhere, so every rule is pinned to the one shape the parser's lookahead accepts; a bare `tool` or `shape` variable must stay uncoloured.",
           "name": "storage.type.tool.onion",
-          "match": "\\b(tool)\\b(?=\\s+[a-zA-Z_][a-zA-Z0-9_]*\\s*\\()"
+          "match": "\\b(tool|annotation)\\b(?=\\s+[a-zA-Z_][a-zA-Z0-9_]*\\s*\\()"
+        },
+        {
+          "name": "keyword.other.annotation.onion",
+          "match": "(?:(?<=\\))\\s+\\b(on)|\\b(retention))\\b(?=\\s+[A-Z])"
         },
         {
           "name": "keyword.other.requires.onion",

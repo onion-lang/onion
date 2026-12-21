@@ -168,6 +168,13 @@ public:
     return false
   }
 
+  /** Sealed, here or in the class file it was read from: only its own subtypes may implement it. */
+  static def isSealed(tp: TypedAST.ClassType): Boolean {
+    val raw: Object = rawOf(tp)
+    if raw is TypedAST.ClassDefinition { return (raw as TypedAST.ClassDefinition).isSealed() }
+    return !(raw as TypedAST.ClassType).javaPermittedSubclassNames().isEmpty()
+  }
+
   /**
    * The type whose declared methods hold `target`'s functional method: `target` itself when
    * it declares an abstract method, or else the one superinterface that does, at the type

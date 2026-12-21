@@ -2,6 +2,7 @@ module onion.compiler.typing
 
 import {
   onion.compiler.AST
+  onion.compiler.AnnotationTypes
   onion.compiler.ClassTable
   onion.compiler.ClosureLocalBinding
   onion.compiler.DeriveMarkers
@@ -55,6 +56,8 @@ public:
     typing.rootClass()
   def stringType(): TypedAST.ClassType =
     typing.loadRequired("java.lang.String")
+  def annotationType(): TypedAST.ClassType =
+    typing.loadRequired(AnnotationTypes::ANNOTATION)
   def enumType(): TypedAST.ClassType =
     typing.loadRequired("java.lang.Enum")
   def arrayOf(tp: TypedAST.Type): TypedAST.Type =
@@ -335,6 +338,8 @@ public:
     SemanticError::valueOf("INTERFACE_REQUIRED")
   def INCOMPATIBLE_TYPE(): SemanticError =
     SemanticError::valueOf("INCOMPATIBLE_TYPE")
+  def ILLEGAL_ANNOTATION_DECLARATION(): SemanticError =
+    SemanticError::valueOf("ILLEGAL_ANNOTATION_DECLARATION")
   def ILLEGAL_INHERITANCE(): SemanticError =
     SemanticError::valueOf("ILLEGAL_INHERITANCE")
 }

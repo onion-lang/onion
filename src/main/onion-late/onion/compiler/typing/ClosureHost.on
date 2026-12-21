@@ -124,6 +124,8 @@ public:
     tp.methods().toArray(new TypedAST.Method[0])
   def isAbstract(method: TypedAST.Method): Boolean =
     Modifier::isAbstract(method.modifier())
+  def isSealed(tp: TypedAST.ClassType): Boolean =
+    AppliedTypeViews::isSealed(tp)
   def functionalView(tp: TypedAST.ClassType): TypedAST.ClassType =
     AppliedTypeViews::functionalView(tp)
   def classSubstitution(tp: TypedAST.Type): Object =
@@ -211,6 +213,8 @@ public:
     node.argsList().toArray(new AST.Argument[0])
   def INTERFACE_REQUIRED(): SemanticError =
     SemanticError::valueOf("INTERFACE_REQUIRED")
+  def ILLEGAL_INHERITANCE(): SemanticError =
+    SemanticError::valueOf("ILLEGAL_INHERITANCE")
   def LAMBDA_ARITY_MISMATCH(): SemanticError =
     SemanticError::valueOf("LAMBDA_ARITY_MISMATCH")
   def METHOD_NOT_FOUND(): SemanticError =

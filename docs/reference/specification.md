@@ -214,12 +214,33 @@ interface Greeter {
   def name(): String                                  // abstract
   def greet(): String { return "Hello, " + this.name() }  // default method
   def shout(): String = "HEY " + this.name()          // expression body
+  static def polite(name: String): String = "Dear " + name  // Greeter::polite("Ann")
 }
 ```
 
 Methods with bodies compile to JVM default methods. `sealed interface`
 restricts implementations to the compilation unit and enables
-exhaustiveness checking in `select`.
+exhaustiveness checking in `select`. The class file lists the subtypes, as
+Java's does. So a `select` in another module is checked too, and a class or
+lambda there cannot implement the interface (E0018).
+
+### Annotation Types
+
+```onion
+annotation Route(path: String, method: String = "GET") on METHOD, TYPE retention RUNTIME
+```
+
+This declares an annotation type for Java code and reflection to use.
+
+- A component is a primitive, `String`, `Class`, an enum, another annotation, or
+  a one-dimensional array of these.
+- A default is a literal, or a list of literals for an array.
+- `on` lists `java.lang.annotation.ElementType` names. Leave it out to allow
+  every declaration.
+- `retention` is `SOURCE`, `CLASS` or `RUNTIME` (the default).
+
+Anything else is E0120. Onion code cannot write such an annotation on its own
+declarations yet.
 
 ### Nested Types
 

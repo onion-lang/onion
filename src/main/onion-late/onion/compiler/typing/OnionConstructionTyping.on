@@ -1026,6 +1026,7 @@ public:
     val name: String? = asType(rawOf(target)).name()
     val raw = rawOf(host.functionalView(target))
     if name != null && (name as String).matches("onion\\.Function\\d+") { return true }
+    if AppliedTypeViews::isSealed(target) { return false }
     val abstractNames = new java.util.HashSet[String]()
     var arityFits = false
     foreach m in host.methodsOf(raw) {

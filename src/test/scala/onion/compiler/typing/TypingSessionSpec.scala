@@ -23,6 +23,16 @@ class TypingSessionSpec extends AnyFunSpec with Diagrams {
     AST.TypeNode(location, AST.ReferenceType(name, qualified = true), isRelaxed = false)
 
   describe("Typing session") {
+    it("keeps structurally equal compilation units separate") {
+      val session = new Typing(config).session
+      val first = unit("Same")
+      val second = unit("Same")
+      assert(first == second)
+      val original = session.activate(first)
+      assert(session.activate(second) ne original)
+      assert(session.activate(first) eq original)
+    }
+
     it("resets unit-local state while preserving unit-specific static imports") {
       val typing = new Typing(config)
       val unit1 = unit("One")

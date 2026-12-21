@@ -93,7 +93,7 @@ public:
   def superInitsOf(node: AST.ConstructorDeclaration): AST.Expression[] =
     node.superInitsList().toArray(new AST.Expression[0])
   def hasNamedSuperArguments(node: AST.ConstructorDeclaration): Boolean =
-    CallSupports::helpers().hasNamedArguments(node.superInitsList())
+    ArgumentHelpers::hasNamedArguments(node.superInitsList())
   def typedSuperInits(node: AST.ConstructorDeclaration, context: LocalContext): TypedAST.Term[] =
     context.withArgumentSlots(() -> pass.typedTerms(superInitsOf(node), context))
   def resolveWithNamedArgs(node: AST.ConstructorDeclaration, targetClass: TypedAST.ClassType, context: LocalContext, positional: TypedAST.Term[]): Object[] =

@@ -24,7 +24,8 @@ class ContractSyntaxParitySpec extends AnyFunSpec {
 
   private def methods(node: Any): List[AST.MethodDeclaration] = node match {
     case m: AST.MethodDeclaration => m :: methods(m.block)
-    case p: Product               => p.productIterator.toList.flatMap(methods)
+    case n: AST.Tree => n.components().toList.flatMap(methods)
+    case p: Product => p.productIterator.toList.flatMap(methods)
     case it: Iterable[?]          => it.toList.flatMap(methods)
     case _                        => Nil
   }
@@ -36,7 +37,8 @@ class ContractSyntaxParitySpec extends AnyFunSpec {
     case c: AST.ClassDeclaration     => Clauses(c.name, c.invariants.size, c.histories.size) :: Nil
     case r: AST.RecordDeclaration    => Clauses(r.name, r.invariants.size, r.histories.size) :: Nil
     case i: AST.InterfaceDeclaration => Clauses(i.name, i.invariants.size, i.histories.size) :: Nil
-    case p: Product                  => p.productIterator.toList.flatMap(clausesOf)
+    case n: AST.Tree => n.components().toList.flatMap(clausesOf)
+    case p: Product => p.productIterator.toList.flatMap(clausesOf)
     case it: Iterable[?]             => it.toList.flatMap(clausesOf)
     case _                           => Nil
   }
@@ -149,7 +151,8 @@ class ContractSyntaxParitySpec extends AnyFunSpec {
   /** Top-level functions with their clauses. */
   private def functions(node: Any): List[AST.FunctionDeclaration] = node match {
     case f: AST.FunctionDeclaration => f :: Nil
-    case p: Product                 => p.productIterator.toList.flatMap(functions)
+    case n: AST.Tree => n.components().toList.flatMap(functions)
+    case p: Product => p.productIterator.toList.flatMap(functions)
     case it: Iterable[?]            => it.toList.flatMap(functions)
     case _                          => Nil
   }

@@ -152,7 +152,7 @@ public:
       if d1.length == d2.length && isMoreSpecific(d1, d2, relevant) && !isMoreSpecific(d2, d1, relevant) { return -1 }
       if d1.length == d2.length && isMoreSpecific(d2, d1, relevant) && !isMoreSpecific(d1, d2, relevant) { return 1 }
       // Still tied: a declaration-independent order, so every compilation picks the same one.
-      if new TypedAST.MethodComparator().compare(a2.method(), a1.method()) < 0 { return 1 }
+      if new onion.compiler.typed.MethodComparator().compare(a2.method(), a1.method()) < 0 { return 1 }
       return -1
     }
     if oneMore { return -1 }

@@ -1,0 +1,237 @@
+module onion.compiler.typed
+
+import {
+  onion.compiler.TypedAST
+  onion.compiler.TypeChecks
+  java.util.IdentityHashMap
+}
+
+/** Assignability, overload specificity and the type argument checks shared by both.
+ *  Scala's ClassType is a trait extending the abstract class Type. Its erased JVM
+ *  interface does not express that edge, so use asType at that boundary. */
+final class TypeRules conforms TypeChecks {
+  val memo: ThreadLocal[IdentityHashMap[TypedAST.ClassType, IdentityHashMap[TypedAST.ClassType, JBoolean]]] =
+    new ThreadLocal[IdentityHashMap[TypedAST.ClassType, IdentityHashMap[TypedAST.ClassType, JBoolean]]]()
+
+  static def asType(value: Object): TypedAST.Type = value as TypedAST.Type
+  static def variable(value: Object): Boolean = value is TypedAST.TypeVariableType
+  static def applied(value: Object): Boolean = value is TypedAST.AppliedClassType
+  static def isObject(value: Object): Boolean = value is TypedAST.ClassType && asType(value).name() == "java.lang.Object"
+  static def erasedTop(value: Object): Boolean = isObject(value) && !applied(value) && !variable(value)
+
+  static def upper(tp: TypedAST.Type): TypedAST.Type {
+    if variable(tp) { return asType((tp as TypedAST.TypeVariableType).upperBound()) }
+    if tp is TypedAST.WildcardType { return (tp as TypedAST.WildcardType).upperBound() }
+    return tp
+  }
+
+  // A variable chain reaches another variable only through identity. In particular,
+  // two unrelated variables with the same upper bound are not interchangeable.
+  def chainAccepts(left: TypedAST.Type, right: TypedAST.Type): Boolean {
+    var t = right
+    while variable(t) || t is TypedAST.WildcardType {
+      if left === t { return true }
+      t = upper(t)
+    }
+    if variable(left) || left is TypedAST.WildcardType { return false }
+    return isSuperType(left, t)
+  }
+
+  def arrays(left: TypedAST.ArrayType, right: TypedAST.ArrayType): Boolean {
+    val l = left.base()
+    val r = right.base()
+    if l.isBasicType() || r.isBasicType() { return l == r }
+    return isSuperType(l, r)
+  }
+
+  // Keep positive and negative answers local to the compiling thread. Classes
+  // are compared by identity, including the class loader and type arguments.
+  def classes(left: TypedAST.ClassType, right: TypedAST.ClassType): Boolean {
+    if right == null { return false }
+    if left === right { return true }
+    var cache = memo.get()
+    if cache == null {
+      cache = new IdentityHashMap[TypedAST.ClassType, IdentityHashMap[TypedAST.ClassType, JBoolean]]()
+      memo.set(cache)
+    }
+    var row = cache.get(left)
+    if row == null {
+      if cache.size() >= 4096 { cache.clear() }
+      row = new IdentityHashMap[TypedAST.ClassType, JBoolean]()
+      cache.put(left, row)
+    }
+    val known = row.get(right)
+    if known != null { return known.booleanValue() }
+    val result = compareClasses(left, right)
+    row.put(right, JBoolean::valueOf(result))
+    return result
+  }
+
+  def compareClasses(left: TypedAST.ClassType, right: TypedAST.ClassType): Boolean {
+    if applied(right) && left === (right as TypedAST.AppliedClassType).raw() { return true }
+    if applied(left) {
+      val required = left as TypedAST.AppliedClassType
+      if !applied(right) && !variable(right) { return classes(required.raw(), right) }
+      if applied(right) {
+        val actual = right as TypedAST.AppliedClassType
+        val expectedArgs = required.typeArguments()
+        val actualArgs = actual.typeArguments()
+        if required.raw() === actual.raw() && expectedArgs.length == actualArgs.length {
+          for var i: Int = 0; i < expectedArgs.length; i++ {
+            if !argumentMatches(expectedArgs[i], actualArgs[i]) { return false }
+          }
+          return true
+        }
+      }
+    }
+    if classes(left, right.superClass()) { return true }
+    val interfaces = right.interfaces().iterator()
+    while interfaces.hasNext() {
+      if classes(left, interfaces.next()) { return true }
+    }
+    return false
+  }
+
+  def argumentMatches(expected: TypedAST.Type, actual: TypedAST.Type): Boolean {
+    if expected is TypedAST.WildcardType {
+      val w = expected as TypedAST.WildcardType
+      if w.lowerBound().isEmpty() {
+        if actual is TypedAST.WildcardType {
+          val a = actual as TypedAST.WildcardType
+          return a.lowerBound().isEmpty() && isSuperType(w.upperBound(), a.upperBound())
+        }
+        return isSuperType(w.upperBound(), actual)
+      }
+      val lower = w.lowerBound().get()
+      if actual is TypedAST.WildcardType {
+        val bound = (actual as TypedAST.WildcardType).lowerBound()
+        if bound.isEmpty() { return false }
+        if variable(bound.get()) && !erasedTop(lower) { return chainAccepts(bound.get(), lower) }
+        return isSuperType(bound.get(), lower)
+      }
+      val lowerIsVariable = variable(lower) || (lower is TypedAST.NullableType && variable((lower as TypedAST.NullableType).innerType()))
+      if variable(actual) && !erasedTop(lower) && !lowerIsVariable { return chainAccepts(actual, lower) }
+      return superWildcardAccepts(actual, lower)
+    }
+    if variable(expected) { return isSuperType(expected, actual) }
+    if actual is TypedAST.WildcardType { return false }
+    if applied(expected) && applied(actual) { return isSuperType(expected, actual) }
+    return expected === actual
+  }
+
+  // Char widens to Int, but neither Byte nor Short widens to Char.
+  static def rank(t: TypedAST.BasicType): Int {
+    if t === TypedAST.BasicType::BYTE() { return 0 }
+    if t === TypedAST.BasicType::SHORT() || t === TypedAST.BasicType::CHAR() { return 1 }
+    if t === TypedAST.BasicType::INT() { return 2 }
+    if t === TypedAST.BasicType::LONG() { return 3 }
+    if t === TypedAST.BasicType::FLOAT() { return 4 }
+    if t === TypedAST.BasicType::DOUBLE() { return 5 }
+    return -1
+  }
+
+  static def primitives(left: TypedAST.BasicType, right: TypedAST.BasicType): Boolean {
+    if left === right { return true }
+    if left === TypedAST.BasicType::CHAR() { return false }
+    val from = rank(right)
+    return from >= 0 && from < rank(left)
+  }
+
+public:
+  def this {}
+
+  def emptyCollectionLiteralAccepts(expected: TypedAST.Type, arg: TypedAST.Term): Boolean {
+    val empty = (arg is TypedAST.ListLiteral && (arg as TypedAST.ListLiteral).elements().length == 0) ||
+                (arg is TypedAST.MapLiteral && (arg as TypedAST.MapLiteral).keys().length == 0)
+    if !empty || !applied(expected) || !applied(arg.`type`()) { return false }
+    return isSuperType(asType((expected as TypedAST.AppliedClassType).raw()), asType((arg.`type`() as TypedAST.AppliedClassType).raw()))
+  }
+
+  def isSuperType(left: TypedAST.Type, right: TypedAST.Type): Boolean {
+    if left == null || right == null { return false }
+    if right.isBottomType() { return true }
+    if left.isBottomType() { return false }
+
+    if left is TypedAST.NullableType {
+      val l = (left as TypedAST.NullableType).innerType()
+      if right is TypedAST.NullableType {
+        val r = (right as TypedAST.NullableType).innerType()
+        // Nullable primitives are boxed. No Integer-to-Long conversion (#2730).
+        if l.isBasicType() && r.isBasicType() { return l === r }
+        return isSuperType(l, r)
+      }
+      return isSuperType(l, right) || right.isNullType()
+    }
+    if right is TypedAST.NullableType {
+      if isObject(left) { return true }
+      if !variable(left) { return false }
+      val v = left as TypedAST.TypeVariableType
+      if !v.acceptsNullable() { return false }
+      val inner = (right as TypedAST.NullableType).innerType()
+      return isSuperType(asType(v.upperBound()), inner) ||
+        (inner is TypedAST.BasicType && inner !== TypedAST.BasicType::VOID() && isObject(v.upperBound()))
+    }
+    // Resolve the placeholder for an F-bound such as A extends Animal[A].
+    if variable(left) && variable(right) &&
+       (left as TypedAST.TypeVariableType).declared() === (right as TypedAST.TypeVariableType).declared() { return true }
+    // Only a multi-level chain requires identity here. A single type variable
+    // can stand for distinct method instantiations during overload resolution.
+    if variable(right) && variable(upper(right)) { return chainAccepts(left, right) }
+    if right is TypedAST.WildcardType && variable(upper(right)) { return chainAccepts(left, upper(right)) }
+    val l = upper(left)
+    val r = upper(right)
+    if l.isBasicType() { return r.isBasicType() && primitives(l as TypedAST.BasicType, r as TypedAST.BasicType) }
+    if l.isClassType() {
+      if r.isClassType() { return classes(l as TypedAST.ClassType, r as TypedAST.ClassType) }
+      if r.isArrayType() { return l === (r as TypedAST.ArrayType).superClass() }
+      return r.isNullType()
+    }
+    if l.isArrayType() {
+      if r.isArrayType() { return arrays(l as TypedAST.ArrayType, r as TypedAST.ArrayType) }
+      return r.isNullType()
+    }
+    return false
+  }
+
+  def isAssignable(left: TypedAST.Type, right: TypedAST.Type): Boolean = isSuperType(left, right)
+
+  def superWildcardAccepts(actual: TypedAST.Type, lower: TypedAST.Type): Boolean {
+    if actual is TypedAST.NullableType {
+      val inner = (actual as TypedAST.NullableType).innerType()
+      if lower is TypedAST.NullableType { return superWildcardAccepts(inner, (lower as TypedAST.NullableType).innerType()) }
+      if variable(lower) { return superWildcardAccepts(inner, lower) }
+    }
+    if variable(actual) {
+      val t = actual as TypedAST.TypeVariableType
+      if lower is TypedAST.NullableType {
+        val inner = (lower as TypedAST.NullableType).innerType()
+        if variable(inner) {
+          return t.nullability() == TypedAST.Nullability::valueOf("Nullable") && superWildcardAccepts(actual, inner)
+        }
+      }
+      if variable(lower) { return chainAccepts(asType(t.widen()), asType((lower as TypedAST.TypeVariableType).widen())) }
+    }
+    return isSuperType(actual, lower)
+  }
+
+  def isSuperTypeByIdentity(left: TypedAST.Type, right: TypedAST.Type): Boolean = chainAccepts(left, right)
+
+  // Overload ordering compares the underlying numeric types, even when both
+  // parameters are nullable and therefore cannot widen at an assignment.
+  def isSuperTypeForSpecificity(left: TypedAST.Type, right: TypedAST.Type): Boolean {
+    if left is TypedAST.NullableType && right is TypedAST.NullableType {
+      val l = (left as TypedAST.NullableType).innerType()
+      val r = (right as TypedAST.NullableType).innerType()
+      if l.isBasicType() && r.isBasicType() { return isSuperType(l, r) }
+    }
+    return isSuperType(left, right)
+  }
+
+  def isAllSuperType(left: TypedAST.Type[], right: TypedAST.Type[]): Boolean {
+    val end = Math::min(left.length, right.length)
+    for var i: Int = 0; i < end; i++ {
+      if !isSuperTypeForSpecificity(left[i], right[i]) { return false }
+    }
+    return true
+  }
+}

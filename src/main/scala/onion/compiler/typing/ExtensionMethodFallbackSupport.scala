@@ -110,7 +110,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
     node: AST.MethodCall,
     params: Array[Term]
   ): Boolean = {
-    val lambdaIndices = node.args.indices.filter(i => node.args(i).isInstanceOf[AST.ClosureExpression])
+    val lambdaIndices = node.args.indices.filter(i => node.argsList.get(i).isInstanceOf[AST.ClosureExpression])
     overloads.exists { o =>
       !(o eq selected) && o.arguments.length == params.length && lambdaIndices.exists { i =>
         val p = o.arguments(i)
@@ -182,7 +182,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
           collectExtensionMethods(targetType, node.name).isEmpty =>
         selectApplicableExtensionMethod(targetType, "toList", Array.empty, widen = false) match {
           case CandidateSelection.Selected(toList) =>
-            val toListNode = node.copy(name = "toList", args = Nil, typeArgs = Nil)
+            val toListNode = node.copy(node.location, node.target, "toList", java.util.Collections.emptyList(), java.util.Collections.emptyList())
             buildExtensionCall(toListNode, target, targetType, Array.empty, context, null, toList).collect {
               case term if term.`type`.isInstanceOf[ObjectType] &&
                   collectExtensionMethods(term.`type`.asInstanceOf[ObjectType], node.name).nonEmpty =>

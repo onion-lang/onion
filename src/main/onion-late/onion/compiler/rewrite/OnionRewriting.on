@@ -94,7 +94,7 @@ final class OnionRewriting conforms UnitRewriter {
     return AST::listOf(items)
   }
   static def block(loc: Location, elements: List[AST.BlockElement]): AST.BlockExpression =
-    new AST.BlockExpression(loc, AST::listOf(elements), null)
+    new AST.BlockExpression(loc, elements, null)
   static def block1(loc: Location, a: AST.BlockElement): AST.BlockExpression {
     val items = new ArrayList[AST.BlockElement]()
     items.add(a)
@@ -106,9 +106,9 @@ final class OnionRewriting conforms UnitRewriter {
   static def str(loc: Location, value: String): AST.Expression = new AST.StringLiteral(loc, value)
   static def id(loc: Location, name: String): AST.Expression = new AST.Id(loc, name)
   static def staticCall(loc: Location, typeRef: AST.TypeNode, name: String, args: SList[AST.Expression]): AST.Expression =
-    new AST.StaticMethodCall(loc, typeRef, name, args)
+    new AST.StaticMethodCall(loc, typeRef, name, AST::items(args), java.util.Collections::emptyList[AST.TypeNode]())
   static def call(loc: Location, target: AST.Expression, name: String, args: SList[AST.Expression]): AST.Expression =
-    new AST.MethodCall(loc, target, name, args)
+    new AST.MethodCall(loc, target, name, AST::items(args), java.util.Collections::emptyList[AST.TypeNode]())
   static def finalLocal(loc: Location, name: String, typeRef: AST.TypeNode?, init: AST.Expression): AST.BlockElement =
     new AST.LocalVariableDeclaration(loc, AST::M_FINAL(), name, slot(typeRef), init)
 
@@ -244,7 +244,7 @@ private:
         // instance at call sites, and the body uses `!!` before calling.
         val applied = new ArrayList[AST.TypeDescriptor]()
         applied.add(new AST.ReferenceType(tp.name(), false))
-        val dictType = new AST.TypeNode(loc, new AST.NullableType(new AST.ParameterizedType(constraint.desc(), AST::listOf(applied))), false)
+        val dictType = new AST.TypeNode(loc, new AST.NullableType(new AST.ParameterizedType(constraint.desc(), applied)), false)
         args.add(new AST.Argument(loc, paramName, dictType, new AST.NullLiteral(loc), false))
         dicts.put(traitName + "::" + tp.name(), paramName)
       }
@@ -301,7 +301,7 @@ private:
         done = false
       }
     }
-    return if desc === typeRef.desc() { typeRef } else { Glue::withDesc(typeRef, desc) }
+    return if desc === typeRef.desc() { typeRef } else { AST::withDesc(typeRef, desc) }
   }
 
   /**
@@ -313,7 +313,7 @@ private:
   def dealiasDeep(typeRef: AST.TypeNode?): AST.TypeNode? {
     if typeRef == null { return null }
     val desc = dealiasDesc(typeRef.desc(), new HashSet[String]())
-    return if desc === typeRef.desc() { typeRef } else { Glue::withDesc(typeRef, desc) }
+    return if desc === typeRef.desc() { typeRef } else { AST::withDesc(typeRef, desc) }
   }
 
   def dealiasDesc(desc: AST.TypeDescriptor, seen: Set[String]): AST.TypeDescriptor {
@@ -342,7 +342,7 @@ private:
         if m !== a { same = false }
         mapped.add(m)
       }
-      return if same { desc } else { new AST.ParameterizedType(p.component(), AST::listOf(mapped)) }
+      return if same { desc } else { new AST.ParameterizedType(p.component(), mapped) }
     }
     if desc is AST.ArrayType {
       val component = (desc as AST.ArrayType).component()
@@ -455,7 +455,7 @@ private:
         val declaration = top as AST.ExtensionDeclaration
         val methods = new ArrayList[AST.MethodDeclaration]()
         foreach m in Glue::list(declaration.methods()) { methods.add(rewriteMethodDeclaration(m)) }
-        tops.add(Glue::withMethods(declaration, methods))
+        tops.add(AST::withMethods(declaration, methods))
       } else if top is AST.BlockElement {
         // Top-level statements need desugaring too (do-notation et al.)
         tops.add(rewriteBlockElement(top as AST.BlockElement))
@@ -465,7 +465,7 @@ private:
     }
     appendToolCliMain(tops)
     appendAutoCliCall(tops)
-    return Glue::withToplevels(unit, tops)
+    return AST::withToplevels(unit, tops)
   }
 
   /**
@@ -628,7 +628,7 @@ private:
       }
       val body = new ArrayList[AST.BlockElement]()
       body.addAll(cliBindings(loc, tool.args(), callArgs, bound))
-      val invocation = new AST.UnqualifiedMethodCall(loc, tool.name(), exprs(cliFinalArgs(loc, callArgs, bound)))
+      val invocation = new AST.UnqualifiedMethodCall(loc, tool.name(), AST::items(exprs(cliFinalArgs(loc, callArgs, bound))), java.util.Collections::emptyList[AST.TypeNode]())
       // An Int-returning tool's result is the exit code. Any other non-void result is
       // printed on stdout, then the tool exits 0 (#3579).
       var isVoid: Boolean = tool.returnType() == null
@@ -655,9 +655,9 @@ private:
     val mainArgs = new ArrayList[AST.Argument]()
     mainArgs.add(new AST.Argument(loc, "args",
       new AST.TypeNode(loc, new AST.ArrayType(new AST.ReferenceType("String", false)), false), null, false))
-    toplevels.add(new AST.FunctionDeclaration(loc, 0, "main", AST::listOf(mainArgs),
+    toplevels.add(new AST.FunctionDeclaration(loc, 0, "main", mainArgs,
       new AST.TypeNode(loc, new AST.PrimitiveType(AST::K_INT()), false),
-      block(loc, statements), NO_TYPE_PARAMS, NO_TYPES, NO_ANNOTATIONS))
+      block(loc, statements), AST::items(NO_TYPE_PARAMS), AST::items(NO_TYPES), AST::items(NO_ANNOTATIONS), java.util.Collections::emptyList[AST.Expression](), java.util.Collections::emptyList[AST.Expression]()))
   }
 
   static def jsonEscape(s: String): String {
@@ -855,7 +855,7 @@ private:
         }
       }
     }
-    toplevels.add(new AST.UnqualifiedMethodCall(loc, "main", exprs(argExprs)))
+    toplevels.add(new AST.UnqualifiedMethodCall(loc, "main", AST::items(exprs(argExprs)), java.util.Collections::emptyList[AST.TypeNode]()))
   }
 
   def appendScalarMainCall(toplevels: ArrayList[AST.Toplevel], f: AST.FunctionDeclaration): void {
@@ -863,7 +863,7 @@ private:
     val args = Glue::list(f.args())
     // Zero-arg main: emit a direct call with no CLI preamble
     if args.isEmpty() {
-      toplevels.add(new AST.UnqualifiedMethodCall(loc, "main", NO_EXPRS))
+      toplevels.add(new AST.UnqualifiedMethodCall(loc, "main", AST::items(NO_EXPRS), java.util.Collections::emptyList[AST.TypeNode]()))
       return
     }
     val collisions = flagSpellingCollisions("main", f.args())
@@ -897,7 +897,7 @@ private:
     }
     toplevels.add(decl)
     toplevels.addAll(cliBindings(loc, f.args(), argExprs, bound))
-    toplevels.add(new AST.UnqualifiedMethodCall(loc, "main", exprs(cliFinalArgs(loc, argExprs, bound))))
+    toplevels.add(new AST.UnqualifiedMethodCall(loc, "main", AST::items(exprs(cliFinalArgs(loc, argExprs, bound))), java.util.Collections::emptyList[AST.TypeNode]()))
   }
 
   /**
@@ -1046,7 +1046,7 @@ private:
       val name = kind.substring("enum:".length())
       val choices = new ArrayList[AST.Expression]()
       foreach constant in cliEnums.get(name) { choices.add(str(loc, constant)) }
-      val chosen = staticCall(loc, cliType, "choice", exprs3(str(loc, paramName), raw, new AST.ListLiteral(loc, exprs(choices))))
+      val chosen = staticCall(loc, cliType, "choice", exprs3(str(loc, paramName), raw, new AST.ListLiteral(loc, AST::items(exprs(choices)))))
       return staticCall(loc, new AST.TypeNode(loc, new AST.ReferenceType(name, false), false), "valueOf", exprs1(chosen))
     }
     val k: ScalarConversion? = Glue::scalarByTag(kind)
@@ -1075,7 +1075,7 @@ private:
     try {
       val defaultSection: AST.AccessSection? = Glue::orNull(declaration.defaultSection())
       val newDefault: AST.AccessSection? = if defaultSection == null { null } else { rewriteAccessSection(defaultSection) }
-      return Glue::withSections(declaration, newDefault as AST.AccessSection, rewriteAccessSections(declaration.sections()))
+      return AST::withSections(declaration, newDefault as AST.AccessSection, rewriteAccessSections(declaration.sections()))
     } finally {
       typeParamsInScope = savedNames
       dictScope = savedDicts
@@ -1096,14 +1096,14 @@ private:
 
   def rewriteEnumDeclaration(declaration: AST.EnumDeclaration): AST.EnumDeclaration {
     val constants = new ArrayList[AST.EnumConstant]()
-    foreach c in Glue::list(declaration.constants()) { constants.add(Glue::withConstantArgs(c, rewriteExpressions(c.args()))) }
-    return Glue::withEnumParts(declaration, rewriteDefaults(declaration.params()), constants, rewriteAccessSections(declaration.sections()))
+    foreach c in Glue::list(declaration.constants()) { constants.add(AST::withConstantArgs(c, rewriteExpressions(c.args()))) }
+    return AST::withEnumParts(declaration, rewriteDefaults(declaration.params()), constants, rewriteAccessSections(declaration.sections()))
   }
 
   def rewriteInterfaceDeclaration(declaration: AST.InterfaceDeclaration): AST.InterfaceDeclaration {
     val methods = new ArrayList[AST.MethodDeclaration]()
     foreach m in Glue::list(declaration.methods()) { methods.add(rewriteMethodDeclaration(m)) }
-    return Glue::withInterfaceMethods(declaration, methods)
+    return AST::withInterfaceMethods(declaration, methods)
   }
 
   /**
@@ -1174,7 +1174,7 @@ private:
    * classes.
    */
   def lowerInstanceDeclaration(declaration: AST.InstanceDeclaration): AST.ClassDeclaration =
-    Glue::instanceClass(declaration, mangleInstanceClassName(declaration.traitType().desc()))
+    AST::instanceClass(declaration, mangleInstanceClassName(declaration.traitType().desc()))
 
   static def boxedPrimitiveName(kind: AST.PrimitiveTypeKind): String {
     if kind === AST::K_INT() { return "Integer" }
@@ -1253,9 +1253,9 @@ private:
   def lowerToInstanceClass(node: AST.TraitMethodCall, rewrittenArgs: SList[AST.Expression]): AST.Expression {
     val descs = new ArrayList[AST.TypeDescriptor]()
     foreach t in Glue::list(node.typeArgs()) { descs.add(t.desc()) }
-    val applied = new AST.ParameterizedType(node.traitType().desc(), AST::listOf(descs))
+    val applied = new AST.ParameterizedType(node.traitType().desc(), descs)
     val classNode = new AST.TypeNode(node.location(), new AST.ReferenceType(mangleInstanceClassName(applied), false), false)
-    return new AST.MethodCall(node.location(), new AST.NewObject(node.location(), classNode, NO_EXPRS), node.name(), rewrittenArgs, NO_TYPES)
+    return new AST.MethodCall(node.location(), new AST.NewObject(node.location(), classNode, AST::items(NO_EXPRS)), node.name(), AST::items(rewrittenArgs), AST::items(NO_TYPES))
   }
 
   def lowerTraitMethodCall(node: AST.TraitMethodCall): AST.Expression {
@@ -1269,7 +1269,7 @@ private:
           // Abstract `Trait[T]::m(args)` becomes `dict$Trait$T!!.m(args)`, a call on the
           // synthesized dictionary parameter (never null: filled at the call site).
           val dictRef = new AST.NotNullAssertion(node.location(), id(node.location(), dictParamName))
-          return new AST.MethodCall(node.location(), dictRef, node.name(), rewrittenArgs, NO_TYPES)
+          return new AST.MethodCall(node.location(), dictRef, node.name(), AST::items(rewrittenArgs), AST::items(NO_TYPES))
         }
       }
     }
@@ -1289,8 +1289,8 @@ private:
       // `port: Port` (`type Port = Int`) converts like `port: Int` (#2507). The record
       // itself keeps the types as written: typing resolves them in the alias's own scope.
       val dealiased = new ArrayList[AST.Argument]()
-      foreach a in Glue::list(written.args()) { dealiased.add(Glue::withArgType(a, slot(dealiasDeep(a.typeRef())))) }
-      val declaration = Glue::withRecordArgs(written, dealiased)
+      foreach a in Glue::list(written.args()) { dealiased.add(AST::withArgType(a, slot(dealiasDeep(a.typeRef())))) }
+      val declaration = AST::withRecordArgs(written, dealiased)
       // A componentless record has nothing to derive into, so no methods are synthesized.
       val derivable = declaration.args().nonEmpty()
       val generated = new ArrayList[AST.MethodDeclaration]()
@@ -1326,7 +1326,7 @@ private:
       // generic over the record's own type parameters (#2321).
       val all = new ArrayList[AST.MethodDeclaration]()
       foreach m in generated {
-        all.add(if declaration.typeParameters().isEmpty() { m } else { Glue::genericOver(m, declaration.typeParameters()) })
+        all.add(if declaration.typeParameters().isEmpty() { m } else { AST::genericOver(m, declaration.typeParametersList()) })
       }
       // A record's own methods need the same body-level rewriting a class's sections get.
       val newSections = rewriteAccessSections(declaration.sections())
@@ -1335,7 +1335,7 @@ private:
       val newArgs = rewriteDefaults(written.args())
       // `shapes` is deliberately kept: typing validates each pattern (E0059) and its
       // capture-group count against the components (E0060).
-      return Glue::recordResult(written, declaration, newArgs, newSections, all)
+      return AST::recordResult(written, declaration, newArgs, newSections, all)
     } finally {
       typeParamsInScope = savedNames
       dictScope = savedDicts
@@ -1361,14 +1361,14 @@ private:
     if declaration.typeParameters().isEmpty() { return raw }
     val params = new ArrayList[AST.TypeDescriptor]()
     foreach tp in Glue::list(declaration.typeParameters()) { params.add(new AST.ReferenceType(tp.name(), false)) }
-    return new AST.ParameterizedType(raw, AST::listOf(params))
+    return new AST.ParameterizedType(raw, params)
   }
 
   /** `onion.Shape[R]` for the record. */
   static def shapeTypeOf(loc: Location, declaration: AST.RecordDeclaration): AST.TypeNode {
     val params = new ArrayList[AST.TypeDescriptor]()
     params.add(recordDescriptor(declaration))
-    return new AST.TypeNode(loc, new AST.ParameterizedType(new AST.ReferenceType("onion.Shape", true), AST::listOf(params)), false)
+    return new AST.TypeNode(loc, new AST.ParameterizedType(new AST.ReferenceType("onion.Shape", true), params), false)
   }
 
   static def noArgs(): SList[AST.Argument] = AST::emptyList()
@@ -1382,9 +1382,9 @@ private:
   /** A closure of `arity` parameters whose body returns `result`. */
   static def returningLambda(loc: Location, arity: Int, args: SList[AST.Argument], result: AST.Expression): AST.Expression =
     new AST.ClosureExpression(loc, new AST.TypeNode(loc, new AST.ReferenceType("onion.Function" + arity, true), true), "call",
-      args, null, block1(loc, new AST.ReturnExpression(loc, result)))
+      AST::items(args), null, block1(loc, new AST.ReturnExpression(loc, result)))
   static def publicStatic(loc: Location, name: String, args: SList[AST.Argument], returnType: AST.TypeNode, body: AST.BlockExpression): AST.MethodDeclaration =
-    new AST.MethodDeclaration(loc, AST::M_PUBLIC() | AST::M_STATIC(), name, args, returnType, body)
+    new AST.MethodDeclaration(loc, AST::M_PUBLIC() | AST::M_STATIC(), name, AST::items(args), returnType, body, java.util.Collections::emptyList[AST.TypeParameter](), java.util.Collections::emptyList[AST.TypeNode](), java.util.Collections::emptyList[AST.Annotation](), java.util.Collections::emptyList[AST.Expression](), java.util.Collections::emptyList[AST.Expression]())
 
   /**
    * The difference from the regex form is what printing means: a regex drops values into
@@ -1421,7 +1421,7 @@ private:
       values.add(call(loc, id(loc, "__v"), a.name(), NO_EXPRS))
       names.add(a.name())
     }
-    val explodeLambda = returningLambda(loc, 1, args1(plainArg(loc, "__v", recordType)), new AST.ListLiteral(loc, exprs(values)))
+    val explodeLambda = returningLambda(loc, 1, args1(plainArg(loc, "__v", recordType)), new AST.ListLiteral(loc, AST::items(exprs(values))))
     val callArgs = new ArrayList[AST.Expression]()
     callArgs.add(shapeStringList(loc, names))
     callArgs.add(shapeStringList(loc, tags))
@@ -1440,7 +1440,7 @@ private:
           nested.add(syntheticCast(loc, new AST.NullLiteral(loc), objectType))
         }
       }
-      callArgs.add(new AST.ListLiteral(loc, exprs(nested)))
+      callArgs.add(new AST.ListLiteral(loc, AST::items(exprs(nested))))
     }
     callArgs.add(shapeBuildLambda(loc, declaration, recordType, tags))
     callArgs.add(explodeLambda)
@@ -1466,13 +1466,13 @@ private:
   static def shapeStringList(loc: Location, values: List[String]): AST.Expression {
     val items = new ArrayList[AST.Expression]()
     foreach v in values { items.add(str(loc, v)) }
-    return new AST.ListLiteral(loc, exprs(items))
+    return new AST.ListLiteral(loc, AST::items(exprs(items)))
   }
 
   static def objectListType(loc: Location): AST.TypeNode {
     val params = new ArrayList[AST.TypeDescriptor]()
     params.add(new AST.ReferenceType("java.lang.Object", true))
-    return new AST.TypeNode(loc, new AST.ParameterizedType(new AST.ReferenceType("java.util.List", true), AST::listOf(params)), false)
+    return new AST.TypeNode(loc, new AST.ParameterizedType(new AST.ReferenceType("java.util.List", true), params), false)
   }
 
   /** `{ __p -> new R(__p[0] as K0, ...) }`, shared by every shape source. */
@@ -1483,7 +1483,7 @@ private:
     for var i: Int = 0; i < components.size(); i += 1 {
       ctorArgs.add(syntheticCast(loc, new AST.Indexing(loc, id(loc, partsName), int(loc, i)), partTypeNodeFor(loc, components.get(i), tags.get(i))))
     }
-    return returningLambda(loc, 1, args1(plainArg(loc, partsName, objectListType(loc))), new AST.NewObject(loc, recordType, exprs(ctorArgs)))
+    return returningLambda(loc, 1, args1(plainArg(loc, partsName, objectListType(loc))), new AST.NewObject(loc, recordType, AST::items(exprs(ctorArgs))))
   }
 
   /**
@@ -1596,7 +1596,7 @@ private:
   static def applied1(loc: Location, base: AST.TypeDescriptor, argument: AST.TypeDescriptor): AST.TypeNode {
     val params = new ArrayList[AST.TypeDescriptor]()
     params.add(argument)
-    return new AST.TypeNode(loc, new AST.ParameterizedType(base, AST::listOf(params)), false)
+    return new AST.TypeNode(loc, new AST.ParameterizedType(base, params), false)
   }
 
   /**
@@ -1636,7 +1636,7 @@ private:
     // --- parse(s: String): Name? ---
     val groupNames = new ArrayList[String]()
     for var i: Int = 0; i < components.size(); i += 1 { groupNames.add("__g" + i) }
-    val regexPattern = new AST.RegexPattern(loc, pattern, AST::listOf(groupNames))
+    val regexPattern = new AST.RegexPattern(loc, pattern, groupNames)
     val regexClassType = typeOf(loc, "onion.Regex")
     val nullableStringType = new AST.TypeNode(loc, new AST.NullableType(new AST.ReferenceType("String", false)), false)
     // A nullable component (`T?`) cannot read its value off the `__gN` binding: that
@@ -1666,8 +1666,8 @@ private:
       }
     }
     // Build to Name? so the select unifies cleanly with the `else: null` branch.
-    matched.add(syntheticCast(loc, new AST.NewObject(loc, recordType, exprs(ctorArgs)), nullableRecordType))
-    val selectExpr = new AST.SelectExpression(loc, id(loc, "__s"), Glue::oneCase(regexPattern, block(loc, matched)),
+    matched.add(syntheticCast(loc, new AST.NewObject(loc, recordType, AST::items(exprs(ctorArgs))), nullableRecordType))
+    val selectExpr = new AST.SelectExpression(loc, id(loc, "__s"), AST::patternCases(Glue::oneCase(regexPattern, block(loc, matched))),
       block1(loc, new AST.NullLiteral(loc)))
     val tryBody = block1(loc, new AST.ReturnExpression(loc, selectExpr))
     // IllegalArgumentException rather than NumberFormatException: the latter is a subtype,
@@ -1675,7 +1675,7 @@ private:
     // reports a malformed field this way too (#349).
     val catchArg = plainArg(loc, "__nfe", simpleType(loc, "IllegalArgumentException"))
     val catchBody = block1(loc, new AST.ReturnExpression(loc, new AST.NullLiteral(loc)))
-    val parseTry = new AST.TryExpression(loc, Glue::noResources(), tryBody, Glue::oneCatch(catchArg, catchBody), null)
+    val parseTry = new AST.TryExpression(loc, AST::items(Glue::noResources()), tryBody, AST::items(Glue::oneCatch(catchArg, catchBody)), null)
     val parseMethod = publicStatic(loc, "parse", args1(plainArg(loc, "__s", stringType)), nullableRecordType, block1(loc, parseTry))
 
     // --- parseAll(text: String): List[Name] ---
@@ -1683,7 +1683,7 @@ private:
     val arrayListType = applied1(loc, new AST.ReferenceType("ArrayList", false), recordDescriptor(declaration))
     // Declare the accumulator with the List[Name] return type and widen the freshly built
     // ArrayList to it via a cast, so `return __acc` matches without E0000.
-    val accDecl = finalLocal(loc, "__acc", listType, syntheticCast(loc, new AST.NewObject(loc, arrayListType, NO_EXPRS), listType))
+    val accDecl = finalLocal(loc, "__acc", listType, syntheticCast(loc, new AST.NewObject(loc, arrayListType, AST::items(NO_EXPRS)), listType))
     val linesCall = staticCall(loc, simpleType(loc, "Strings"), "lines", exprs1(id(loc, "__text")))
     val rDecl = finalLocal(loc, "__r", nullableRecordType, staticCall(loc, recordRef, "parse", exprs1(id(loc, "__line"))))
     val guardedAdd = new AST.IfExpression(loc,
@@ -1759,7 +1759,7 @@ private:
     val mapParams = new ArrayList[AST.TypeDescriptor]()
     mapParams.add(new AST.ReferenceType("String", false))
     mapParams.add(new AST.ReferenceType("Object", false))
-    val mapType = new AST.TypeNode(loc, new AST.ParameterizedType(new AST.ReferenceType("Map", false), AST::listOf(mapParams)), false)
+    val mapType = new AST.TypeNode(loc, new AST.ParameterizedType(new AST.ReferenceType("Map", false), mapParams), false)
     val jsonType = simpleType(loc, "Json")
     val components = Glue::list(declaration.args())
 
@@ -1803,7 +1803,7 @@ private:
         val wrongType = new AST.LogicalAnd(loc,
           new AST.NotEqual(loc, id(loc, rawTmp), new AST.NullLiteral(loc)),
           new AST.Equal(loc, id(loc, gotTmp), new AST.NullLiteral(loc)))
-        val throwStmt = new AST.ThrowExpression(loc, new AST.NewObject(loc, illegalArgType, exprs1(str(loc, arg.name() + ": wrong type"))))
+        val throwStmt = new AST.ThrowExpression(loc, new AST.NewObject(loc, illegalArgType, AST::items(exprs1(str(loc, arg.name() + ": wrong type")))))
         getterStmts.add(new AST.IfExpression(loc, wrongType, block1(loc, throwStmt), null))
         ctorArgs.add(id(loc, gotTmp))
       } else {
@@ -1822,11 +1822,11 @@ private:
         }
       }
     }
-    val buildExpr = syntheticCast(loc, new AST.NewObject(loc, recordType, exprs(ctorArgs)), nullableRecordType)
+    val buildExpr = syntheticCast(loc, new AST.NewObject(loc, recordType, AST::items(exprs(ctorArgs))), nullableRecordType)
     getterStmts.add(new AST.ReturnExpression(loc, buildExpr))
     val catchArg = plainArg(loc, "__e", simpleType(loc, "Exception"))
     val catchBody = block1(loc, new AST.ReturnExpression(loc, new AST.NullLiteral(loc)))
-    val fromMapTry = new AST.TryExpression(loc, Glue::noResources(), block(loc, getterStmts), Glue::oneCatch(catchArg, catchBody), null)
+    val fromMapTry = new AST.TryExpression(loc, AST::items(Glue::noResources()), block(loc, getterStmts), AST::items(Glue::oneCatch(catchArg, catchBody)), null)
     val fromMapMethod = publicStatic(loc, "fromMap", args1(plainArg(loc, "__m", objectType)), nullableRecordType, block1(loc, fromMapTry))
 
     val methods = new ArrayList[AST.MethodDeclaration]()
@@ -1853,8 +1853,8 @@ private:
     val fromMapCall = staticCall(loc, recordRef, "fromMap", exprs1(staticCall(loc, fmtType, "parse", exprs1(id(loc, "__s")))))
     val fromCatchArg = plainArg(loc, "__e", simpleType(loc, "Exception"))
     val fromCatchBody = block1(loc, new AST.ReturnExpression(loc, new AST.NullLiteral(loc)))
-    val fromTry = new AST.TryExpression(loc, Glue::noResources(), block1(loc, new AST.ReturnExpression(loc, fromMapCall)),
-      Glue::oneCatch(fromCatchArg, fromCatchBody), null)
+    val fromTry = new AST.TryExpression(loc, AST::items(Glue::noResources()), block1(loc, new AST.ReturnExpression(loc, fromMapCall)),
+      AST::items(Glue::oneCatch(fromCatchArg, fromCatchBody)), null)
     val fromMethod = publicStatic(loc, "from" + format, args1(plainArg(loc, "__s", stringType)), nullableRecordType, block1(loc, fromTry))
 
     // toXxx(v: Name): String  ==  Xxx::stringify(toMap(v))
@@ -1899,7 +1899,7 @@ private:
     val arrayListType = applied1(loc, new AST.ReferenceType("ArrayList", false), recordDescriptor(declaration))
     val objectsType = applied1(loc, new AST.ReferenceType("List", false), new AST.ReferenceType("Object", false))
 
-    val accDecl = finalLocal(loc, "__acc", listType, syntheticCast(loc, new AST.NewObject(loc, arrayListType, NO_EXPRS), listType))
+    val accDecl = finalLocal(loc, "__acc", listType, syntheticCast(loc, new AST.NewObject(loc, arrayListType, AST::items(NO_EXPRS)), listType))
     val asArrayCall = staticCall(loc, jsonType, "asArray", exprs1(staticCall(loc, parseType, "parseOrNull", exprs1(id(loc, "__s")))))
     val arrDecl = finalLocal(loc, "__arr", objectsType, asArrayCall)
 
@@ -2006,7 +2006,7 @@ private:
     }
     val args = new ArrayList[AST.Argument](Glue::list(rewriteDefaults(declaration.args())))
     args.addAll(dictParams)
-    return Glue::withFunctionParts(declaration, args, slot(newBlock))
+    return AST::withFunctionParts(declaration, args, slot(newBlock))
   }
 
   /** A default argument is an expression like any other: `do[M]` in it needs desugaring too (#3050). */
@@ -2018,9 +2018,9 @@ private:
         result.add(a)
       } else if d is AST.DoExpression {
         val doExpr = d as AST.DoExpression
-        result.add(Glue::withDefault(a, desugarDoExpression(doExpr, elementTypeHintFor(doExpr.monadType(), a.typeRef()))))
+        result.add(AST::withDefault(a, desugarDoExpression(doExpr, elementTypeHintFor(doExpr.monadType(), a.typeRef()))))
       } else {
-        result.add(Glue::withDefault(a, rewriteExpression(d)))
+        result.add(AST::withDefault(a, rewriteExpression(d)))
       }
     }
     return AST::listOf(result)
@@ -2042,7 +2042,7 @@ private:
         val desugared = desugarDoExpression(doExpr, elementTypeHintFor(doExpr.monadType(), returnType))
         val replaced = new ArrayList[AST.BlockElement]()
         replaced.add(new AST.ReturnExpression(ret.location(), desugared))
-        return new AST.BlockExpression(body.location(), AST::listOf(replaced), body.assignedNames())
+        return new AST.BlockExpression(body.location(), replaced, body.assignedNamesSet())
       }
     }
     return rewriteBlockOrNull(body)
@@ -2055,7 +2055,7 @@ private:
   def rewriteAccessSection(section: AST.AccessSection): AST.AccessSection {
     val members = new ArrayList[AST.MemberDeclaration]()
     foreach member in Glue::list(section.members()) { members.add(rewriteMemberDeclaration(member)) }
-    return new AST.AccessSection(section.location(), section.modifiers(), AST::listOf(members))
+    return new AST.AccessSection(section.location(), section.modifiers(), members)
   }
 
   def rewriteMemberDeclaration(member: AST.MemberDeclaration): AST.MemberDeclaration {
@@ -2082,7 +2082,7 @@ private:
     }
     val args = new ArrayList[AST.Argument](Glue::list(rewriteDefaults(method.args())))
     args.addAll(dictParams)
-    return Glue::withMethodParts(method, args, slot(newBlock))
+    return AST::withMethodParts(method, args, slot(newBlock))
   }
 
   def rewriteFieldDeclaration(field: AST.FieldDeclaration): AST.FieldDeclaration =
@@ -2095,8 +2095,8 @@ private:
   def rewriteConstructorDeclaration(constructor: AST.ConstructorDeclaration): AST.ConstructorDeclaration {
     val superInits = rewriteExpressions(constructor.superInits())
     val newBlock = rewriteBlockOrNull(constructor.block())
-    return new AST.ConstructorDeclaration(constructor.location(), constructor.modifiers(), rewriteDefaults(constructor.args()),
-      superInits, slot(newBlock), constructor.selfDelegation(), constructor.primary(), constructor.primaryAssignments())
+    return new AST.ConstructorDeclaration(constructor.location(), constructor.modifiers(), AST::items(rewriteDefaults(constructor.args())),
+      AST::items(superInits), slot(newBlock), constructor.selfDelegation(), constructor.primary(), constructor.primaryAssignments())
   }
 
 public:
@@ -2107,7 +2107,7 @@ private:
     if body == null { return null }
     val elements = new ArrayList[AST.BlockElement]()
     foreach element in Glue::list(body.elements()) { elements.add(rewriteBlockElement(element)) }
-    return new AST.BlockExpression(body.location(), AST::listOf(elements), body.assignedNames())
+    return new AST.BlockExpression(body.location(), elements, body.assignedNamesSet())
   }
 
   /** `rewriteBlockOrNull` for a slot of the AST, which holds null for "absent". */
@@ -2136,7 +2136,7 @@ private:
     }
     if element is AST.DestructuringDeclaration {
       val d = element as AST.DestructuringDeclaration
-      return new AST.DestructuringDeclaration(d.location(), d.modifiers(), d.names(), rewriteExpression(d.init()))
+      return new AST.DestructuringDeclaration(d.location(), d.modifiers(), AST::items(d.names()), rewriteExpression(d.init()))
     }
     return rewriteExpression(element as AST.Expression)
   }
@@ -2240,9 +2240,9 @@ public:
     }
     if expr is AST.SelectExpression {
       val s = expr as AST.SelectExpression
-      val cases = new ArrayList[Tuple2[SList[AST.Pattern], AST.BlockExpression]]()
-      foreach c in Glue::list(s.cases()) { cases.add(AST::pair(c._1(), rewriteBody(c._2()))) }
-      return new AST.SelectExpression(s.location(), rewriteExpression(s.condition()), AST::listOf(cases), rewriteBody(s.elseBlock()))
+      val cases = new ArrayList[Tuple2[java.util.List[AST.Pattern], AST.BlockExpression]]()
+      foreach c in s.casesList() { cases.add(AST::pair(c._1(), rewriteBody(c._2()))) }
+      return new AST.SelectExpression(s.location(), rewriteExpression(s.condition()), cases, rewriteBody(s.elseBlock()))
     }
     if expr is AST.SynchronizedExpression {
       val s = expr as AST.SynchronizedExpression
@@ -2258,7 +2258,7 @@ public:
       foreach r in Glue::list(t.resources()) { resources.add(rewriteLocal(r)) }
       val clauses = new ArrayList[Tuple2[AST.Argument, AST.BlockExpression]]()
       foreach c in Glue::list(t.recClauses()) { clauses.add(AST::pair(c._1(), rewriteBody(c._2()))) }
-      return new AST.TryExpression(t.location(), AST::listOf(resources), rewriteBody(t.tryBlock()), AST::listOf(clauses), rewriteBody(t.finBlock()))
+      return new AST.TryExpression(t.location(), resources, rewriteBody(t.tryBlock()), clauses, rewriteBody(t.finBlock()))
     }
     if expr is AST.WhileExpression {
       val w = expr as AST.WhileExpression
@@ -2288,7 +2288,7 @@ public:
     }
     if expr is AST.ClosureExpression {
       val c = expr as AST.ClosureExpression
-      return new AST.ClosureExpression(c.location(), c.typeRef(), c.mname(), c.args(), c.returns(), rewriteBody(c.body()))
+      return new AST.ClosureExpression(c.location(), c.typeRef(), c.mname(), c.argsList(), c.returns(), rewriteBody(c.body()))
     }
     if expr is AST.CurrentInstance || expr is AST.Id { return expr }
     if expr is AST.IsInstance {
@@ -2297,13 +2297,13 @@ public:
     }
     if expr is AST.ListLiteral {
       val l = expr as AST.ListLiteral
-      return new AST.ListLiteral(l.location(), rewriteExpressions(l.elements()))
+      return new AST.ListLiteral(l.location(), AST::items(rewriteExpressions(l.elements())))
     }
     if expr is AST.MapLiteral {
       val m = expr as AST.MapLiteral
       val entries = new ArrayList[Tuple2[AST.Expression, AST.Expression]]()
       foreach entry in Glue::list(m.entries()) { entries.add(AST::pair(rewriteExpression(entry._1()), rewriteExpression(entry._2()))) }
-      return new AST.MapLiteral(m.location(), AST::listOf(entries))
+      return new AST.MapLiteral(m.location(), entries)
     }
     if expr is AST.MemberSelection {
       val m = expr as AST.MemberSelection
@@ -2311,7 +2311,7 @@ public:
     }
     if expr is AST.MethodCall {
       val m = expr as AST.MethodCall
-      return new AST.MethodCall(m.location(), rewriteNullable(m.target()), m.name(), rewriteExpressions(m.args()), m.typeArgs())
+      return new AST.MethodCall(m.location(), rewriteNullable(m.target()), m.name(), AST::items(rewriteExpressions(m.args())), m.typeArgsList())
     }
     // Safe call (null-safe)
     if expr is AST.SafeMemberSelection {
@@ -2320,24 +2320,24 @@ public:
     }
     if expr is AST.SafeMethodCall {
       val m = expr as AST.SafeMethodCall
-      return new AST.SafeMethodCall(m.location(), rewriteExpression(m.target()), m.name(), rewriteExpressions(m.args()), m.typeArgs())
+      return new AST.SafeMethodCall(m.location(), rewriteExpression(m.target()), m.name(), AST::items(rewriteExpressions(m.args())), m.typeArgsList())
     }
     if expr is AST.NewArray {
       val n = expr as AST.NewArray
-      return new AST.NewArray(n.location(), n.typeRef(), rewriteExpressions(n.args()))
+      return new AST.NewArray(n.location(), n.typeRef(), AST::items(rewriteExpressions(n.args())))
     }
     if expr is AST.NewArrayWithValues {
       val n = expr as AST.NewArrayWithValues
-      return new AST.NewArrayWithValues(n.location(), n.typeRef(), rewriteExpressions(n.values()))
+      return new AST.NewArrayWithValues(n.location(), n.typeRef(), AST::items(rewriteExpressions(n.values())))
     }
     if expr is AST.NewObject {
       val n = expr as AST.NewObject
-      return new AST.NewObject(n.location(), n.typeRef(), rewriteExpressions(n.args()))
+      return new AST.NewObject(n.location(), n.typeRef(), AST::items(rewriteExpressions(n.args())))
     }
     if expr is AST.UnqualifiedFieldReference { return expr }
     if expr is AST.UnqualifiedMethodCall {
       val m = expr as AST.UnqualifiedMethodCall
-      return new AST.UnqualifiedMethodCall(m.location(), m.name(), rewriteExpressions(m.args()), m.typeArgs())
+      return new AST.UnqualifiedMethodCall(m.location(), m.name(), AST::items(rewriteExpressions(m.args())), m.typeArgsList())
     }
     if expr is AST.NamedArgument {
       val n = expr as AST.NamedArgument
@@ -2347,16 +2347,16 @@ public:
     if expr is AST.ClassLiteral { return expr }
     if expr is AST.StaticMethodCall {
       val m = expr as AST.StaticMethodCall
-      return new AST.StaticMethodCall(m.location(), m.typeRef(), m.name(), rewriteExpressions(m.args()), m.typeArgs())
+      return new AST.StaticMethodCall(m.location(), m.typeRef(), m.name(), AST::items(rewriteExpressions(m.args())), m.typeArgsList())
     }
     if expr is AST.TraitMethodCall { return lowerTraitMethodCall(expr as AST.TraitMethodCall) }
     if expr is AST.StringInterpolation {
       val s = expr as AST.StringInterpolation
-      return new AST.StringInterpolation(s.location(), s.parts(), rewriteExpressions(s.expressions()))
+      return new AST.StringInterpolation(s.location(), AST::items(s.parts()), AST::items(rewriteExpressions(s.expressions())))
     }
     if expr is AST.SuperMethodCall {
       val m = expr as AST.SuperMethodCall
-      return new AST.SuperMethodCall(m.location(), m.name(), rewriteExpressions(m.args()), m.typeArgs())
+      return new AST.SuperMethodCall(m.location(), m.name(), AST::items(rewriteExpressions(m.args())), m.typeArgsList())
     }
     throw new IllegalStateException("an expression the rewriting phase does not know: " + expr.getClass().getName())
   }
@@ -2522,11 +2522,11 @@ private:
   static def withTypeArgument(expr: AST.Expression, typeNode: AST.TypeNode): AST.Expression {
     if expr is AST.StaticMethodCall {
       val c = expr as AST.StaticMethodCall
-      return new AST.StaticMethodCall(c.location(), c.typeRef(), c.name(), c.args(), types1(typeNode))
+      return new AST.StaticMethodCall(c.location(), c.typeRef(), c.name(), c.argsList(), AST::items(types1(typeNode)))
     }
     if expr is AST.UnqualifiedMethodCall {
       val c = expr as AST.UnqualifiedMethodCall
-      return new AST.UnqualifiedMethodCall(c.location(), c.name(), c.args(), types1(typeNode))
+      return new AST.UnqualifiedMethodCall(c.location(), c.name(), c.argsList(), AST::items(types1(typeNode)))
     }
     return expr
   }
@@ -2636,7 +2636,7 @@ private:
 
   static def doClosure(loc: Location, parameter: String, body: AST.BlockExpression): AST.ClosureExpression =
     new AST.ClosureExpression(loc, new AST.TypeNode(loc, new AST.ReferenceType("onion.Function1", true), true), "call",
-      args1(new AST.Argument(loc, parameter, null, null, false)), null, body)
+      AST::items(args1(new AST.Argument(loc, parameter, null, null, false))), null, body)
 
   /** Desugars the statements of a do block from index `from`. `leading` is true at the block's start. */
   def desugarDoStatements(loc: Location, monadType: AST.TypeNode, statements: List[Object], from: Int, leading: Boolean): AST.Expression {

@@ -16,12 +16,9 @@ import onion.compiler.Location;
 import onion.compiler.Parser;
 import onion.compiler.toolbox.*;
 import scala.Tuple2;
-import scala.collection.immutable.*;
-import scala.collection.mutable.ArrayBuffer;
-import scala.collection.mutable.Buffer;
-import scala.Option;
-import scala.Option$;
-import static onion.compiler.AST.append;
+import java.util.List;
+import java.util.Set;
+import java.util.Collections;
 import java.util.Stack;
 import java.util.ArrayList;
 
@@ -58,10 +55,10 @@ public class JJOnionParser implements Parser {
    */
   private final java.util.ArrayDeque<java.util.HashSet<String>> assignedScopes = new java.util.ArrayDeque<java.util.HashSet<String>>();
   private void enterAssignScope() { assignedScopes.push(new java.util.HashSet<String>()); }
-  private scala.collection.immutable.Set<String> leaveAssignScope() {
+  private Set<String> leaveAssignScope() {
     java.util.HashSet<String> s = assignedScopes.pop();
     if (!assignedScopes.isEmpty()) assignedScopes.peek().addAll(s);
-    return AST.toScalaSet(s);
+    return s;
   }
   /** Names assigned by the top-level block elements of the unit (see AST.CompilationUnit.topLevelAssignedNames). */
   private final java.util.HashSet<String> unitAssigned = new java.util.HashSet<String>();
@@ -217,10 +214,10 @@ public class JJOnionParser implements Parser {
     String entryName = AST.ForeachEntryName();
     AST.TypeNode entryType = new AST.TypeNode(loc, new AST.ReferenceType("java.util.Map$Entry", true), false);
     AST.Argument entryArg = new AST.Argument(loc, entryName, entryType, null, false);
-    AST.Expression entrySet = new AST.MethodCall(loc, mapExpr, "entrySet", (List<AST.Expression>)AST.NIL());
-    AST.Expression getKey = new AST.MethodCall(loc, new AST.Id(loc, entryName), "getKey", (List<AST.Expression>)AST.NIL());
-    AST.Expression getValue = new AST.MethodCall(loc, new AST.Id(loc, entryName), "getValue", (List<AST.Expression>)AST.NIL());
-    ArrayBuffer<AST.BlockElement> elems = new ArrayBuffer<AST.BlockElement>();
+    AST.Expression entrySet = new AST.MethodCall(loc, mapExpr, "entrySet", Collections.emptyList(), Collections.emptyList());
+    AST.Expression getKey = new AST.MethodCall(loc, new AST.Id(loc, entryName), "getKey", Collections.emptyList(), Collections.emptyList());
+    AST.Expression getValue = new AST.MethodCall(loc, new AST.Id(loc, entryName), "getValue", Collections.emptyList(), Collections.emptyList());
+    ArrayList<AST.BlockElement> elems = new ArrayList<AST.BlockElement>();
     append(elems, new AST.LocalVariableDeclaration(loc, AST.M_FINAL(), kName, null, getKey));
     append(elems, new AST.LocalVariableDeclaration(loc, AST.M_FINAL(), vName, null, getValue));
     append(elems, body);
@@ -229,7 +226,7 @@ public class JJOnionParser implements Parser {
   }
 
   private AST.Expression rangeNew(Location loc, AST.Expression start, AST.Expression end, boolean inclusive) {
-    ArrayBuffer<AST.Expression> args = new ArrayBuffer<AST.Expression>();
+    ArrayList<AST.Expression> args = new ArrayList<AST.Expression>();
     append(args, start);
     append(args, end);
     append(args, new AST.BooleanLiteral(loc, inclusive));
@@ -379,36 +376,36 @@ public class JJOnionParser implements Parser {
   /** `Type::name` is a member selection, unless a trailing lambda follows: then it is a call with that one argument. */
   private AST.Expression staticMemberOrCall(Token colon2, Token name, AST.TypeNode ty, AST.ClosureExpression tl) {
     if (tl == null) return new AST.StaticMemberSelection(p(colon2), ty, c(name));
-    List<AST.Expression> es = (List<AST.Expression>)AST.NIL();
-    es = AST.appendToList(es, tl);
-    return new AST.StaticMethodCall(through(name), ty, c(name), es);
+    List<AST.Expression> es = Collections.emptyList();
+    es = appendTrailing(es, tl);
+    return new AST.StaticMethodCall(through(name), ty, c(name), es, Collections.emptyList());
   }
 
   private AST.Expression pipeInto(Location loc, AST.Expression value, AST.Expression rhs) throws ParseException {
     if (rhs instanceof AST.UnqualifiedMethodCall) {
       AST.UnqualifiedMethodCall c = (AST.UnqualifiedMethodCall) rhs;
-      return new AST.UnqualifiedMethodCall(loc, c.name(), AST.prependToList(c.args(), value), c.typeArgs());
+      return new AST.UnqualifiedMethodCall(loc, c.name(), prependToList(c.argsList(), value), c.typeArgsList());
     } else if (rhs instanceof AST.Id) {
       AST.Id id = (AST.Id) rhs;
-      ArrayBuffer<AST.Expression> args = new ArrayBuffer<AST.Expression>();
+      ArrayList<AST.Expression> args = new ArrayList<AST.Expression>();
       append(args, value);
-      return new AST.UnqualifiedMethodCall(loc, id.name(), toList(args));
+      return new AST.UnqualifiedMethodCall(loc, id.name(), toList(args), Collections.emptyList());
     } else if (rhs instanceof AST.MethodCall) {
       AST.MethodCall c = (AST.MethodCall) rhs;
-      return new AST.MethodCall(loc, c.target(), c.name(), AST.prependToList(c.args(), value), c.typeArgs());
+      return new AST.MethodCall(loc, c.target(), c.name(), prependToList(c.argsList(), value), c.typeArgsList());
     } else if (rhs instanceof AST.MemberSelection) {
       AST.MemberSelection s = (AST.MemberSelection) rhs;
-      ArrayBuffer<AST.Expression> args = new ArrayBuffer<AST.Expression>();
+      ArrayList<AST.Expression> args = new ArrayList<AST.Expression>();
       append(args, value);
-      return new AST.MethodCall(loc, s.target(), s.name(), toList(args));
+      return new AST.MethodCall(loc, s.target(), s.name(), toList(args), Collections.emptyList());
     } else if (rhs instanceof AST.StaticMethodCall) {
       AST.StaticMethodCall c = (AST.StaticMethodCall) rhs;
-      return new AST.StaticMethodCall(loc, c.typeRef(), c.name(), AST.prependToList(c.args(), value), c.typeArgs());
+      return new AST.StaticMethodCall(loc, c.typeRef(), c.name(), prependToList(c.argsList(), value), c.typeArgsList());
     } else if (rhs instanceof AST.StaticMemberSelection) {
       AST.StaticMemberSelection s = (AST.StaticMemberSelection) rhs;
-      ArrayBuffer<AST.Expression> args = new ArrayBuffer<AST.Expression>();
+      ArrayList<AST.Expression> args = new ArrayList<AST.Expression>();
       append(args, value);
-      return new AST.StaticMethodCall(loc, s.typeRef(), s.name(), toList(args));
+      return new AST.StaticMethodCall(loc, s.typeRef(), s.name(), toList(args), Collections.emptyList());
     } else {
       ParseException e = new ParseException(
         "the right-hand side of |> must be a call or a function name");
@@ -424,9 +421,9 @@ public class JJOnionParser implements Parser {
   private AST.Expression schemeCall(Token t, int prefixLen) {
     String name = t.image.substring(0, prefixLen);
     String raw = t.image.substring(prefixLen + 1, t.image.length() - 1);
-    ArrayBuffer<AST.Expression> args = new ArrayBuffer<AST.Expression>();
+    ArrayList<AST.Expression> args = new ArrayList<AST.Expression>();
     append(args, new AST.StringLiteral(p(t), raw));
-    return new AST.UnqualifiedMethodCall(p(t), name, toList(args));
+    return new AST.UnqualifiedMethodCall(p(t), name, toList(args), Collections.emptyList());
   }
 
   /**
@@ -596,8 +593,8 @@ public class JJOnionParser implements Parser {
    * is unambiguous; as a field ({@code var history}) or a method ({@code def history()}) it
    * follows {@code var} or {@code def}.
    */
-  private ArrayBuffer<AST.Expression> invariantClauses = new ArrayBuffer<AST.Expression>();
-  private ArrayBuffer<AST.Expression> historyClauses = new ArrayBuffer<AST.Expression>();
+  private ArrayList<AST.Expression> invariantClauses = new ArrayList<AST.Expression>();
+  private ArrayList<AST.Expression> historyClauses = new ArrayList<AST.Expression>();
 
   /**
    * The class, record and enum bodies being parsed, innermost first, each by its JVM-style
@@ -634,7 +631,7 @@ public class JJOnionParser implements Parser {
     }
   }
 
-  private void drainHoistedTypes(ArrayBuffer<AST.Toplevel> tops) {
+  private void drainHoistedTypes(ArrayList<AST.Toplevel> tops) {
     for (AST.TypeDeclaration nested : hoistedTypes) append(tops, nested);
     hoistedTypes.clear();
     typeHosts.clear();
@@ -751,24 +748,30 @@ public class JJOnionParser implements Parser {
     return false;
   }
 
-  private <T> Option<T> option(T value) {
-    return Option$.MODULE$.apply(value);
+  private static <A> void append(List<A> buffer, A element) {
+    buffer.add(element);
   }
 
-  /*
-   * workaround for Scala types being used from Java
-   */
-  private static <A> List<A> toList(Buffer<A> buffer) {
-    return (List<A>)buffer.toList();
+  private static <A> List<A> toList(ArrayList<A> buffer) {
+    return Collections.unmodifiableList(buffer);
   }
 
-  /*
-   * workaround for Scala types being used from Java
-   */
   private static <A> List<A> asList(A element) {
-    ArrayBuffer<A> buffer = new ArrayBuffer<A>();
-    append(buffer, element);
-    return (List<A>)buffer.toList();
+    return Collections.singletonList(element);
+  }
+
+  private static <A> List<A> appendTrailing(List<A> args, A last) {
+    if (last == null) return args;
+    List<A> result = new ArrayList<A>(args);
+    result.add(last);
+    return Collections.unmodifiableList(result);
+  }
+
+  private static <A> List<A> prependToList(List<A> args, A first) {
+    List<A> result = new ArrayList<A>(args.size() + 1);
+    result.add(first);
+    result.addAll(args);
+    return Collections.unmodifiableList(result);
   }
 
   /*
@@ -1121,8 +1124,8 @@ public class JJOnionParser implements Parser {
     // Remove quotes
     str = str.substring(1, str.length() - 1);
 
-    ArrayBuffer<String> parts = new ArrayBuffer<String>();
-    ArrayBuffer<AST.Expression> expressions = new ArrayBuffer<AST.Expression>();
+    ArrayList<String> parts = new ArrayList<String>();
+    ArrayList<AST.Expression> expressions = new ArrayList<AST.Expression>();
 
     int start = 0;
     int pos = 0;
@@ -1206,8 +1209,8 @@ public class JJOnionParser implements Parser {
     // Remove the triple quotes (""" from start and end)
     str = normalizeMultiLineEol(str.substring(3, str.length() - 3));
 
-    ArrayBuffer<String> parts = new ArrayBuffer<String>();
-    ArrayBuffer<AST.Expression> expressions = new ArrayBuffer<AST.Expression>();
+    ArrayList<String> parts = new ArrayList<String>();
+    ArrayList<AST.Expression> expressions = new ArrayList<AST.Expression>();
 
     int start = 0;
     int pos = 0;
@@ -1609,7 +1612,7 @@ TOKEN:{
 
 AST.CompilationUnit unit() :{
   AST.ModuleDeclaration module = null; AST.ImportClause imports = null;
-  AST.Toplevel top = null;  ArrayBuffer<AST.Toplevel> tops = new ArrayBuffer<AST.Toplevel>();
+  AST.Toplevel top = null;  ArrayList<AST.Toplevel> tops = new ArrayList<AST.Toplevel>();
 }{
   [module=module_decl()]
   [imports=import_decl()]
@@ -1624,11 +1627,11 @@ AST.CompilationUnit unit() :{
       if (!collectError(errorToken, expectedSummary(e), expectedAll(e))) { throw e; }
       if (!skipToToplevelSyncPoint()) {
         // EOF reached while recovering: return what we have, errors are collected
-        return new AST.CompilationUnit(p(1, 1), null, module, imports, toList(tops), needsBodyRewrite, AST.toScalaSet(unitAssigned));
+        return new AST.CompilationUnit(p(1, 1), null, module, imports, toList(tops), needsBodyRewrite, unitAssigned);
       }
     }
   )+ <EOF> {
-    return new AST.CompilationUnit(p(1, 1),  null, module, imports, toList(tops), needsBodyRewrite, AST.toScalaSet(unitAssigned));
+    return new AST.CompilationUnit(p(1, 1),  null, module, imports, toList(tops), needsBodyRewrite, unitAssigned);
   }
 }
 
@@ -1664,8 +1667,8 @@ AST.ImportClause import_decl() :{
   Token t = null, n, star, alias = null, staticMethod = null;
   StringBuffer sb;
   String s = null;
-  ArrayBuffer<Tuple2<String, String>> imports = new ArrayBuffer<Tuple2<String, String>>();
-  ArrayBuffer<Tuple2<String, String>> staticImports = new ArrayBuffer<Tuple2<String, String>>();
+  ArrayList<Tuple2<String, String>> imports = new ArrayList<Tuple2<String, String>>();
+  ArrayList<Tuple2<String, String>> staticImports = new ArrayList<Tuple2<String, String>>();
 }{
   t="import" "{"
     ( {sb = new StringBuffer(); alias = null; staticMethod = null; enterSection();}
@@ -1727,9 +1730,9 @@ AST.ExtensionDeclaration extension_decl() : {
   Token t;
   AST.TypeNode receiverType;
   AST.MethodDeclaration method;
-  ArrayBuffer<AST.MethodDeclaration> methods = new ArrayBuffer<AST.MethodDeclaration>();
+  ArrayList<AST.MethodDeclaration> methods = new ArrayList<AST.MethodDeclaration>();
   int mset = 0;
-  List<AST.TypeParameter> tparams = scala.collection.immutable.List$.MODULE$.<AST.TypeParameter>empty();
+  List<AST.TypeParameter> tparams = Collections.emptyList();
 }{
   t="extension" [tparams=type_params()] receiverType=type() "{"
     ({mset = 0;} [mset=modifiers()] method=method_decl(mset) {append(methods, method);})*
@@ -1745,7 +1748,7 @@ AST.InstanceDeclaration instance_decl() : {
   Token t;
   AST.TypeNode traitType;
   AST.MethodDeclaration method;
-  ArrayBuffer<AST.MethodDeclaration> methods = new ArrayBuffer<AST.MethodDeclaration>();
+  ArrayList<AST.MethodDeclaration> methods = new ArrayList<AST.MethodDeclaration>();
   int mset = 0;
 }{
   t="instance" traitType=type() "{"
@@ -1772,7 +1775,7 @@ AST.GlobalVariableDeclaration var_decl(int modifiers) : {
 
 AST.TypeAliasDeclaration type_alias_decl(int modifiers) : {
   Token t, name;
-  List<AST.TypeParameter> tparams = scala.collection.immutable.List$.MODULE$.<AST.TypeParameter>empty();
+  List<AST.TypeParameter> tparams = Collections.emptyList();
   AST.TypeNode targetType;
 }{
   {enterSection();}
@@ -1785,19 +1788,19 @@ AST.FunctionDeclaration fun_decl(int modifiers) : {
   Token t1, t2;
   Token ct;
   AST.Expression ce;
-  ArrayBuffer<AST.Expression> reqs = new ArrayBuffer<AST.Expression>();
-  ArrayBuffer<AST.Expression> enss = new ArrayBuffer<AST.Expression>();
-  List<AST.Argument> args = (List<AST.Argument>)AST.NIL();
+  ArrayList<AST.Expression> reqs = new ArrayList<AST.Expression>();
+  ArrayList<AST.Expression> enss = new ArrayList<AST.Expression>();
+  List<AST.Argument> args = Collections.emptyList();
   AST.TypeNode ty = null;
   AST.BlockExpression b = null;
   AST.Expression e = null;
-  List<AST.TypeParameter> tparams = scala.collection.immutable.List$.MODULE$.<AST.TypeParameter>empty();
-  List<AST.TypeNode> throwsTypes = scala.collection.immutable.List$.MODULE$.<AST.TypeNode>empty();
-  List<AST.Annotation> anns = scala.collection.immutable.List$.MODULE$.<AST.Annotation>empty();
+  List<AST.TypeParameter> tparams = Collections.emptyList();
+  List<AST.TypeNode> throwsTypes = Collections.emptyList();
+  List<AST.Annotation> anns = Collections.emptyList();
 }{
   anns=annotations() t1="def" t2=id() [tparams=type_params()] ["(" args=args() ")"] [":" ty=return_type()] [throwsTypes=throws_clause()]
   ( LOOKAHEAD({contractClauseAhead()}) ct=<ID> {enterCondition();} ce=pipeline() {leaveCondition();}
-    { if (ct.image.equals("requires")) reqs.addOne(ce); else enss.addOne(ce); }
+    { if (ct.image.equals("requires")) reqs.add(ce); else enss.add(ce); }
   )*
   (  (b=block() | {enterSection();} eos()) {
        return new AST.FunctionDeclaration(p(t1), modifiers, c(t2), args, ty, b, tparams, throwsTypes, anns, toList(reqs), toList(enss));
@@ -1817,7 +1820,7 @@ AST.FunctionDeclaration fun_decl(int modifiers) : {
 
 List<AST.TypeNode> throws_clause() : {
   AST.TypeNode ty;
-  ArrayBuffer<AST.TypeNode> types = new ArrayBuffer<AST.TypeNode>();
+  ArrayList<AST.TypeNode> types = new ArrayList<AST.TypeNode>();
 }{
   "throws" ty=class_type() {append(types, ty);}
   ("," ty=class_type() {append(types, ty);})*
@@ -1839,10 +1842,10 @@ List<AST.TypeNode> throws_clause() : {
  */
 AST.FunctionDeclaration tool_decl() : {
   Token t1, t2;
-  List<AST.Argument> args = (List<AST.Argument>)AST.NIL();
+  List<AST.Argument> args = Collections.emptyList();
   AST.TypeNode ty = null;
   AST.BlockExpression b = null;
-  ArrayBuffer<AST.Annotation> anns = new ArrayBuffer<AST.Annotation>();
+  ArrayList<AST.Annotation> anns = new ArrayList<AST.Annotation>();
   String cap = null;
 }{
   t1=<ID> t2=id() { append(anns, new AST.Annotation(p(t1), "onion.tool")); }
@@ -1858,9 +1861,9 @@ AST.FunctionDeclaration tool_decl() : {
   {
     return new AST.FunctionDeclaration(
       p(t1), 0, c(t2), args, ty, b,
-      scala.collection.immutable.List$.MODULE$.<AST.TypeParameter>empty(),
-      scala.collection.immutable.List$.MODULE$.<AST.TypeNode>empty(),
-      toList(anns));
+      Collections.emptyList(),
+      Collections.emptyList(),
+      toList(anns), Collections.emptyList(), Collections.emptyList());
   }
 }
 
@@ -1875,11 +1878,11 @@ AST.TypeDeclaration type_decl(int modifiers) :{AST.TypeDeclaration ty = null;}{
   (ty=interface_decl(modifiers) | ty=trait_decl(modifiers) | ty=class_decl(modifiers) | ty=record_decl(modifiers) | ty=enum_decl(modifiers)) {return ty;}
 }
 
-AST.BlockExpression block():{Token t; List<AST.BlockElement> elements = (List<AST.BlockElement>)AST.NIL(); AST.BlockExpression s;}{
+AST.BlockExpression block():{Token t; List<AST.BlockElement> elements = Collections.emptyList(); AST.BlockExpression s;}{
   t="{" {enterAssignScope(); enterOperand();} eols() [ LOOKAHEAD({ getToken(1).kind != RBRACE }) elements=block_elements() ] eols() "}" {leaveCondition(); return new AST.BlockExpression(p(t), elements, leaveAssignScope());}
 }
 
-List<AST.BlockElement> block_elements():{ AST.BlockElement element; ArrayBuffer<AST.BlockElement> elements = new ArrayBuffer<AST.BlockElement>(); }{
+List<AST.BlockElement> block_elements():{ AST.BlockElement element; ArrayList<AST.BlockElement> elements = new ArrayList<AST.BlockElement>(); }{
   // Absorb any EOL tokens left behind between elements. Statement-form elements
   // (local_var_declaration, throw, break, ...) consume their own terminator via
   // eos_or_block_end, but control-flow elements used in statement position
@@ -1916,12 +1919,12 @@ int modifiers():{ mset = 0; Token t = null, last = null; }{
 /** One {@code invariant e} or {@code history e} clause of a type body, collected into the buffers. */
 void type_clause() : { Token kw; AST.Expression e; }{
   {enterSection();} kw=<ID> e=pipeline() eos_or_block_end() {
-    if (kw.image.equals("invariant")) invariantClauses.addOne(e); else historyClauses.addOne(e);
+    if (kw.image.equals("invariant")) invariantClauses.add(e); else historyClauses.add(e);
   }
 }
 
 AST.AccessSection default_section() : {
-  ArrayBuffer<AST.MemberDeclaration> members = new ArrayBuffer<AST.MemberDeclaration>();
+  ArrayList<AST.MemberDeclaration> members = new ArrayList<AST.MemberDeclaration>();
   AST.MemberDeclaration m; int mset; Location location;
 }{
   {mset = 0;}
@@ -1940,7 +1943,7 @@ AST.AccessSection default_section() : {
 }
 
 AST.AccessSection access_section() :{
-  ArrayBuffer<AST.MemberDeclaration> members = new ArrayBuffer<AST.MemberDeclaration>();
+  ArrayList<AST.MemberDeclaration> members = new ArrayList<AST.MemberDeclaration>();
   Token t; int mset; AST.MemberDeclaration m;
   int sectionType = 0;
 }{
@@ -1965,8 +1968,8 @@ AST.AccessSection access_section() :{
  */
 Location nested_type_decl(int mset, int access) : {
   AST.TypeDeclaration ty;
-  ArrayBuffer<AST.Expression> hostInvariants = invariantClauses;
-  ArrayBuffer<AST.Expression> hostHistories = historyClauses;
+  ArrayList<AST.Expression> hostInvariants = invariantClauses;
+  ArrayList<AST.Expression> hostHistories = historyClauses;
   boolean hostInRecordBody = inRecordBody;
 }{
   ( ty=class_decl(mset) | ty=record_decl(mset) | ty=interface_decl(mset) | ty=enum_decl(mset) )
@@ -1990,10 +1993,9 @@ AST.ClassDeclaration class_decl(int mset) : {
   Token t1, t2; AST.TypeNode ty1 = null, ty2 = null;
   AST.AccessSection sec1 = null;
   AST.AccessSection sec2 = null;
-  Option<AST.AccessSection> sec3 = null;
-  ArrayBuffer<AST.TypeNode> ty2s = new ArrayBuffer<AST.TypeNode>();
-  ArrayBuffer<AST.AccessSection> sec2s = new ArrayBuffer<AST.AccessSection>();
-  List<AST.TypeParameter> tparams = scala.collection.immutable.List$.MODULE$.<AST.TypeParameter>empty();
+  ArrayList<AST.TypeNode> ty2s = new ArrayList<AST.TypeNode>();
+  ArrayList<AST.AccessSection> sec2s = new ArrayList<AST.AccessSection>();
+  List<AST.TypeParameter> tparams = Collections.emptyList();
   java.util.ArrayList<AST.Argument> primaryParams = null;
   java.util.ArrayList<Integer> primaryKinds = null; // 0=plain, 1=val, 2=var
   List<AST.Expression> superArgs = null;
@@ -2008,16 +2010,15 @@ AST.ClassDeclaration class_decl(int mset) : {
   // `conforms` is a soft keyword: recognized only in this supertype position, so it
   // stays usable as an ordinary identifier (a `def conforms(..)` still parses).
   [ LOOKAHEAD({getToken(1).image.equals("conforms")}) <ID> ty2=type() {append(ty2s, ty2);} ("," ty2=type() {append(ty2s, ty2);})*]
-  { invariantClauses = new ArrayBuffer<AST.Expression>(); historyClauses = new ArrayBuffer<AST.Expression>(); }
+  { invariantClauses = new ArrayList<AST.Expression>(); historyClauses = new ArrayList<AST.Expression>(); }
   ( "{"
     ( LOOKAHEAD({typeClauseAhead()}) type_clause() )*
-    [sec1=default_section()] { sec3 = option(sec1); }
+    [sec1=default_section()]
     (sec2=access_section() {append(sec2s, sec2);})*
     "}" [";"]
   | ";"   // body-less: class Dog(name: String, val breed: String) extends Animal(name);
   | LOOKAHEAD({getToken(1).kind != LBRACE}) {}
   ) {
-    if (sec3 == null) { sec3 = option(sec1); }
     // A class has a primary constructor when it wrote a parameter list, or arguments on the
     // `extends` clause, or both. `class A extends B(args) { }` with no parameter list is a
     // no-arg primary that calls B(args) -- the same reading Kotlin and Scala give it. A
@@ -2034,9 +2035,9 @@ AST.ClassDeclaration class_decl(int mset) : {
       // constructor-only (usable for super arguments). The typer counts on the
       // synthesized block holding those assignments and nothing else -- see
       // AST.ConstructorDeclaration.primaryAssignments.
-      ArrayBuffer<AST.MemberDeclaration> members = new ArrayBuffer<AST.MemberDeclaration>();
-      ArrayBuffer<AST.BlockElement> assigns = new ArrayBuffer<AST.BlockElement>();
-      ArrayBuffer<AST.Argument> ctorArgs = new ArrayBuffer<AST.Argument>();
+      ArrayList<AST.MemberDeclaration> members = new ArrayList<AST.MemberDeclaration>();
+      ArrayList<AST.BlockElement> assigns = new ArrayList<AST.BlockElement>();
+      ArrayList<AST.Argument> ctorArgs = new ArrayList<AST.Argument>();
       for (int i = 0; i < primaryParams.size(); i++) {
         AST.Argument param = primaryParams.get(i);
         int k = primaryKinds.get(i);
@@ -2049,7 +2050,7 @@ AST.ClassDeclaration class_decl(int mset) : {
             new AST.Id(param.location(), param.name())));
         }
       }
-      List<AST.Expression> superInits = superArgs != null ? superArgs : (List<AST.Expression>)AST.NIL();
+      List<AST.Expression> superInits = superArgs != null ? superArgs : Collections.emptyList();
       // Java cannot see Scala default arguments, so every field is passed explicitly:
       // selfDelegation = false, primary = true, primaryAssignments = the count above.
       append(members, new AST.ConstructorDeclaration(
@@ -2060,9 +2061,9 @@ AST.ClassDeclaration class_decl(int mset) : {
     }
     popTypeHost();
     return new AST.ClassDeclaration(
-      p(t1), mset, c(t2), ty1, toList(ty2s), sec3, toList(sec2s), tparams, hasPrimary,
+      p(t1), mset, c(t2), ty1, toList(ty2s), sec1, toList(sec2s), tparams, hasPrimary,
       toList(invariantClauses), toList(historyClauses)
-    );
+    , null);
   }
 }
 
@@ -2071,12 +2072,12 @@ AST.RecordDeclaration record_decl(int mset) : {
   AST.TypeNode superType;
   AST.AccessSection sec;
   AST.BlockExpression lb, eb;
-  ArrayBuffer<AST.TypeNode> superTypes = new ArrayBuffer<AST.TypeNode>();
-  List<AST.TypeParameter> tparams = scala.collection.immutable.List$.MODULE$.<AST.TypeParameter>empty();
+  ArrayList<AST.TypeNode> superTypes = new ArrayList<AST.TypeNode>();
+  List<AST.TypeParameter> tparams = Collections.emptyList();
   String fromRaw = null;
-  ArrayBuffer<String> deriveBuf = new ArrayBuffer<String>();
-  ArrayBuffer<AST.ShapeClause> shapeBuf = new ArrayBuffer<AST.ShapeClause>();
-  ArrayBuffer<AST.AccessSection> sections = new ArrayBuffer<AST.AccessSection>();
+  ArrayList<String> deriveBuf = new ArrayList<String>();
+  ArrayList<AST.ShapeClause> shapeBuf = new ArrayList<AST.ShapeClause>();
+  ArrayList<AST.AccessSection> sections = new ArrayList<AST.AccessSection>();
   Token st, srt;
 }{
   t1="record" t2=id() { pushTypeHost(c(t2)); } [tparams=type_params()] "(" args=args() ")"
@@ -2103,7 +2104,7 @@ AST.RecordDeclaration record_decl(int mset) : {
   // records can carry behaviour (methods) alongside their `shape` clauses, all enclosed together.
   // `shape` is a soft keyword recognized only here (guarded by a LOOKAHEAD on the tokens that
   // follow), so it stays usable as an ordinary identifier everywhere else.
-  { invariantClauses = new ArrayBuffer<AST.Expression>(); historyClauses = new ArrayBuffer<AST.Expression>(); }
+  { invariantClauses = new ArrayList<AST.Expression>(); historyClauses = new ArrayList<AST.Expression>(); }
   [ "{" {inRecordBody = true;}
     ( sec=access_section() {append(sections, sec);}
     | LOOKAHEAD({typeClauseAhead()}) type_clause()
@@ -2132,9 +2133,9 @@ AST.InterfaceDeclaration interface_decl(int mset) : {
   Token start, name; int nmset;
   AST.TypeNode superType;
   AST.MethodDeclaration signature;
-  ArrayBuffer<AST.TypeNode> superTypes = new ArrayBuffer<AST.TypeNode>();
-  ArrayBuffer<AST.MethodDeclaration> signatures = new ArrayBuffer<AST.MethodDeclaration>();
-  List<AST.TypeParameter> tparams = scala.collection.immutable.List$.MODULE$.<AST.TypeParameter>empty();
+  ArrayList<AST.TypeNode> superTypes = new ArrayList<AST.TypeNode>();
+  ArrayList<AST.MethodDeclaration> signatures = new ArrayList<AST.MethodDeclaration>();
+  List<AST.TypeParameter> tparams = Collections.emptyList();
 }{
   start = "interface" name = id() { pushTypeHost(c(name)); } [tparams=type_params()]
   [ LOOKAHEAD({getToken(1).image.equals("conforms")}) <ID>
@@ -2144,7 +2145,7 @@ AST.InterfaceDeclaration interface_decl(int mset) : {
   // Body optional, mirroring class_decl: `interface Marker`, `interface Marker;`,
   // and `interface Marker { ... }` all parse (a bare marker interface used to be a
   // syntax error even though a bare class was allowed).
-  { invariantClauses = new ArrayBuffer<AST.Expression>(); historyClauses = new ArrayBuffer<AST.Expression>(); }
+  { invariantClauses = new ArrayList<AST.Expression>(); historyClauses = new ArrayList<AST.Expression>(); }
   ( "{"
       ( LOOKAHEAD({typeClauseAhead()}) type_clause()
       // A type nested in an interface is public, as its methods are
@@ -2170,15 +2171,15 @@ AST.InterfaceDeclaration trait_decl(int mset) : {
   Token start, name; int nmset;
   AST.TypeNode superType;
   AST.MethodDeclaration signature;
-  ArrayBuffer<AST.TypeNode> superTypes = new ArrayBuffer<AST.TypeNode>();
-  ArrayBuffer<AST.MethodDeclaration> signatures = new ArrayBuffer<AST.MethodDeclaration>();
-  List<AST.TypeParameter> tparams = scala.collection.immutable.List$.MODULE$.<AST.TypeParameter>empty();
+  ArrayList<AST.TypeNode> superTypes = new ArrayList<AST.TypeNode>();
+  ArrayList<AST.MethodDeclaration> signatures = new ArrayList<AST.MethodDeclaration>();
+  List<AST.TypeParameter> tparams = Collections.emptyList();
 }{
   start = "trait" name = id() { pushTypeHost(c(name)); } [tparams=type_params()]
   [ LOOKAHEAD({getToken(1).image.equals("conforms")}) <ID>
     superType = type() {append(superTypes, superType);}
     ("," superType = type() {append(superTypes, superType);})*
-  ] { invariantClauses = new ArrayBuffer<AST.Expression>(); historyClauses = new ArrayBuffer<AST.Expression>(); }
+  ] { invariantClauses = new ArrayList<AST.Expression>(); historyClauses = new ArrayList<AST.Expression>(); }
   "{"
     ( LOOKAHEAD({typeClauseAhead()}) type_clause()
     // As in an interface: a type nested in a trait is public
@@ -2198,17 +2199,17 @@ AST.EnumDeclaration enum_decl(int mset) : {
   Token start, name;
   AST.EnumConstant constant;
   AST.AccessSection sec;
-  List<AST.Argument> params = (List<AST.Argument>)AST.NIL();
-  List<AST.TypeParameter> tparams = scala.collection.immutable.List$.MODULE$.<AST.TypeParameter>empty();
-  ArrayBuffer<AST.EnumConstant> constants = new ArrayBuffer<AST.EnumConstant>();
-  ArrayBuffer<AST.AccessSection> sections = new ArrayBuffer<AST.AccessSection>();
+  List<AST.Argument> params = Collections.emptyList();
+  List<AST.TypeParameter> tparams = Collections.emptyList();
+  ArrayList<AST.EnumConstant> constants = new ArrayList<AST.EnumConstant>();
+  ArrayList<AST.AccessSection> sections = new ArrayList<AST.AccessSection>();
 }{
   // Type parameters make sense only for an ADT (`case`) enum, which desugars to
   // a sealed interface + records; a homogeneous enum becomes a java.lang.Enum,
   // which cannot be generic. Accepted here and rejected in Rewriting so the
   // message can say why rather than being a bare syntax error.
   start = "enum" name = id() { pushTypeHost(c(name)); } [tparams=type_params()] ["(" params = args() ")"] "{"
-  { invariantClauses = new ArrayBuffer<AST.Expression>(); historyClauses = new ArrayBuffer<AST.Expression>(); }
+  { invariantClauses = new ArrayList<AST.Expression>(); historyClauses = new ArrayList<AST.Expression>(); }
   (
     // Scala-3-style HETEROGENEOUS (ADT) enum: one-or-more `case`-keyword cases,
     // each carrying its OWN record-style fields (or none, for a singleton). No
@@ -2243,7 +2244,7 @@ AST.EnumDeclaration enum_decl(int mset) : {
 // (`name: Type`), NOT value terms, so each case declares its own fields.
 AST.EnumConstant enum_case_constant() : {
   Token name;
-  List<AST.Argument> fields = (List<AST.Argument>)AST.NIL();
+  List<AST.Argument> fields = Collections.emptyList();
 }{
   "case" name = id() ["(" fields = args() ")"] {
     return AST.enumCaseConstant(p(name), c(name), fields);
@@ -2252,7 +2253,7 @@ AST.EnumConstant enum_case_constant() : {
 
 AST.EnumConstant enum_constant() : {
   Token name;
-  List<AST.Expression> args = (List<AST.Expression>)AST.NIL();
+  List<AST.Expression> args = Collections.emptyList();
 }{
   name = id() ["(" args = terms() ")"] {
     return AST.enumConstant(p(name), c(name), args);
@@ -2271,8 +2272,8 @@ AST.EnumConstant enum_constant() : {
 // SyntaxHintClassifier explains the removed form to anyone who still writes it.
 AST.ConstructorDeclaration constructor_decl(int mset) : {
   Token t;
-  List<AST.Argument> args = (List<AST.Argument>)AST.NIL();
-  List<AST.Expression> params = (List<AST.Expression>)AST.NIL();
+  List<AST.Argument> args = Collections.emptyList();
+  List<AST.Expression> params = Collections.emptyList();
   AST.BlockExpression block;
   boolean selfDelegation = false;
 }{
@@ -2284,7 +2285,7 @@ AST.ConstructorDeclaration constructor_decl(int mset) : {
 }
 
 List<AST.Annotation> annotations() : {
-  ArrayBuffer<AST.Annotation> anns = new ArrayBuffer<AST.Annotation>();
+  ArrayList<AST.Annotation> anns = new ArrayList<AST.Annotation>();
   Token t;
   String name;
 }{
@@ -2303,21 +2304,21 @@ AST.MethodDeclaration method_decl(int mset) : {
   Token t;
   Token ct;
   AST.Expression ce;
-  ArrayBuffer<AST.Expression> reqs = new ArrayBuffer<AST.Expression>();
-  ArrayBuffer<AST.Expression> enss = new ArrayBuffer<AST.Expression>();
-  List<AST.Argument> args = (List<AST.Argument>)AST.NIL();
+  ArrayList<AST.Expression> reqs = new ArrayList<AST.Expression>();
+  ArrayList<AST.Expression> enss = new ArrayList<AST.Expression>();
+  List<AST.Argument> args = Collections.emptyList();
   AST.TypeNode ty = null;
   AST.BlockExpression b = null;
   AST.Expression e = null;
-  List<AST.TypeParameter> tparams = scala.collection.immutable.List$.MODULE$.<AST.TypeParameter>empty();
-  List<AST.TypeNode> throwsTypes = scala.collection.immutable.List$.MODULE$.<AST.TypeNode>empty();
-  List<AST.Annotation> anns = scala.collection.immutable.List$.MODULE$.<AST.Annotation>empty();
+  List<AST.TypeParameter> tparams = Collections.emptyList();
+  List<AST.TypeNode> throwsTypes = Collections.emptyList();
+  List<AST.Annotation> anns = Collections.emptyList();
 }{
   anns=annotations() {enterSection();} "def" t=id() [tparams=type_params()] ["(" args=args() ")"] [":" ty=return_type()] [throwsTypes=throws_clause()]
   ( LOOKAHEAD({contractClauseAhead()}) eols() ct=<ID> {enterCondition();} ce=pipeline() {leaveCondition();}
-    { if (ct.image.equals("requires")) reqs.addOne(ce); else enss.addOne(ce); }
+    { if (ct.image.equals("requires")) reqs.add(ce); else enss.add(ce); }
   )*
-  ( LOOKAHEAD({(reqs.nonEmpty() || enss.nonEmpty()) && methodBodyAheadAfterClauses() && getToken(1).kind == EOL}) <EOL> )*
+  ( LOOKAHEAD({(!reqs.isEmpty() || !enss.isEmpty()) && methodBodyAheadAfterClauses() && getToken(1).kind == EOL}) <EOL> )*
   (  "=" eols() {enterAssignScope();} e=term() eos_or_block_end() {
        List<AST.BlockElement> bodyElems = isVoidReturnType(ty)
          ? asList((AST.BlockElement) e)
@@ -2344,21 +2345,21 @@ AST.MethodDeclaration interface_method_decl() : {
   Token n;
   Token ct;
   AST.Expression ce;
-  ArrayBuffer<AST.Expression> reqs = new ArrayBuffer<AST.Expression>();
-  ArrayBuffer<AST.Expression> enss = new ArrayBuffer<AST.Expression>();
-  List<AST.Argument> args = (List<AST.Argument>)AST.NIL();
+  ArrayList<AST.Expression> reqs = new ArrayList<AST.Expression>();
+  ArrayList<AST.Expression> enss = new ArrayList<AST.Expression>();
+  List<AST.Argument> args = Collections.emptyList();
   AST.TypeNode ty  = null;
   AST.BlockExpression b = null;
   AST.Expression e = null;
-  List<AST.TypeParameter> tparams = scala.collection.immutable.List$.MODULE$.<AST.TypeParameter>empty();
-  List<AST.TypeNode> throwsTypes = scala.collection.immutable.List$.MODULE$.<AST.TypeNode>empty();
+  List<AST.TypeParameter> tparams = Collections.emptyList();
+  List<AST.TypeNode> throwsTypes = Collections.emptyList();
 }{
   {enterSection();}
   "def" n=id() [tparams=type_params()] ["(" args=args() ")"] [":" ty=return_type()] [throwsTypes=throws_clause()]
   ( LOOKAHEAD({contractClauseAhead()}) eols() ct=<ID> {enterCondition();} ce=pipeline() {leaveCondition();}
-    { if (ct.image.equals("requires")) reqs.addOne(ce); else enss.addOne(ce); }
+    { if (ct.image.equals("requires")) reqs.add(ce); else enss.add(ce); }
   )*
-  ( LOOKAHEAD({(reqs.nonEmpty() || enss.nonEmpty()) && methodBodyAheadAfterClauses() && getToken(1).kind == EOL}) <EOL> )*
+  ( LOOKAHEAD({(!reqs.isEmpty() || !enss.isEmpty()) && methodBodyAheadAfterClauses() && getToken(1).kind == EOL}) <EOL> )*
   (  "=" eols() {enterAssignScope();} e=term() eos_or_block_end() {
        List<AST.BlockElement> bodyElems = isVoidReturnType(ty)
          ? asList((AST.BlockElement) e)
@@ -2366,17 +2367,17 @@ AST.MethodDeclaration interface_method_decl() : {
        return new AST.MethodDeclaration(
          p(n), AST.M_PUBLIC(), c(n), args, ty,
          new AST.BlockExpression(p(n), bodyElems, leaveAssignScope()),
-         tparams, throwsTypes, scala.collection.immutable.List$.MODULE$.<AST.Annotation>empty(), toList(reqs), toList(enss)
+         tparams, throwsTypes, Collections.emptyList(), toList(reqs), toList(enss)
        );
      }
   |  {leaveSection();} b=block() {
        // A body makes this a default method
-       return new AST.MethodDeclaration(p(n), AST.M_PUBLIC(), c(n), args, ty, b, tparams, throwsTypes, scala.collection.immutable.List$.MODULE$.<AST.Annotation>empty(), toList(reqs), toList(enss));
+       return new AST.MethodDeclaration(p(n), AST.M_PUBLIC(), c(n), args, ty, b, tparams, throwsTypes, Collections.emptyList(), toList(reqs), toList(enss));
      }
   |  eos_or_block_end() {
        // No body: an abstract interface method. eos_or_block_end (not eos) so a
        // one-line `interface A { def f(): Int }` terminates at the `}`.
-       return new AST.MethodDeclaration(p(n), AST.M_PUBLIC(), c(n), args, ty, null, tparams, throwsTypes, scala.collection.immutable.List$.MODULE$.<AST.Annotation>empty(), toList(reqs), toList(enss));
+       return new AST.MethodDeclaration(p(n), AST.M_PUBLIC(), c(n), args, ty, null, tparams, throwsTypes, Collections.emptyList(), toList(reqs), toList(enss));
      }
   )
 }
@@ -2436,16 +2437,16 @@ AST.TypeNode raw_type() :{AST.TypeNode ty; Token n; StringBuilder sb = new Strin
 
 // Parses a type parameter list: [T], [T extends Bound]
 List<AST.TypeParameter> type_params() : {
-  ArrayBuffer<AST.TypeParameter> params = new ArrayBuffer<AST.TypeParameter>();
+  ArrayList<AST.TypeParameter> params = new ArrayList<AST.TypeParameter>();
   Token name; AST.TypeNode bound = null; AST.TypeNode con = null;
-  ArrayBuffer<AST.TypeNode> cons = null;
+  ArrayList<AST.TypeNode> cons = null;
 }{
-  "[" name=id() [<K_EXTENDS> bound=type()] {cons = new ArrayBuffer<AST.TypeNode>();}
+  "[" name=id() [<K_EXTENDS> bound=type()] {cons = new ArrayList<AST.TypeNode>();}
       [":" con=constraint_ref() {append(cons, con);} ("+" con=constraint_ref() {append(cons, con);})*]
-      { params.append(new AST.TypeParameter(p(name), c(name), option(bound), toList(cons))); bound = null; }
-  ("," name=id() [<K_EXTENDS> bound=type()] {cons = new ArrayBuffer<AST.TypeNode>();}
+      { params.add(new AST.TypeParameter(p(name), c(name), bound, toList(cons))); bound = null; }
+  ("," name=id() [<K_EXTENDS> bound=type()] {cons = new ArrayList<AST.TypeNode>();}
       [":" con=constraint_ref() {append(cons, con);} ("+" con=constraint_ref() {append(cons, con);})*]
-      { params.append(new AST.TypeParameter(p(name), c(name), option(bound), toList(cons))); bound = null; })*
+      { params.add(new AST.TypeParameter(p(name), c(name), bound, toList(cons))); bound = null; })*
   "]" { return toList(params); }
 }
 
@@ -2459,7 +2460,7 @@ AST.TypeNode constraint_ref() : { AST.TypeNode ty; }{
 // Parses a type argument list: [String], [Foo[Bar]], etc.
 List<AST.TypeNode> type_arguments() : {
   AST.TypeNode ty;
-  ArrayBuffer<AST.TypeNode> args = new ArrayBuffer<AST.TypeNode>();
+  ArrayList<AST.TypeNode> args = new ArrayList<AST.TypeNode>();
 }{
   "[" eols()
     ty=type() { append(args, ty); }
@@ -2496,8 +2497,8 @@ AST.TypeNode type_no_arrow() : {AST.TypeNode t;}{
 // enclosing syntactic lookahead (trailing_lambda_head) is scanning, so a flag could not do
 // this job.
 AST.TypeNode type_impl() : {
-  int d = 0; ArrayBuffer<AST.TypeDescriptor> args = new ArrayBuffer<AST.TypeDescriptor>();
-  ArrayBuffer<AST.TypeDescriptor> fargs = new ArrayBuffer<AST.TypeDescriptor>();
+  int d = 0; ArrayList<AST.TypeDescriptor> args = new ArrayList<AST.TypeDescriptor>();
+  ArrayList<AST.TypeDescriptor> fargs = new ArrayList<AST.TypeDescriptor>();
   AST.TypeNode arg, c, r;
   boolean isRelaxed = false;
   AST.TypeDescriptor core = null;
@@ -2512,12 +2513,12 @@ AST.TypeNode type_impl() : {
     LOOKAHEAD( "?" )
       start="?" {
         loc = p(start);
-        scala.Option<AST.TypeDescriptor> upperBound = scala.Option.apply(null);
-        scala.Option<AST.TypeDescriptor> lowerBound = scala.Option.apply(null);
+        AST.TypeDescriptor upperBound = null;
+        AST.TypeDescriptor lowerBound = null;
       }
       [ LOOKAHEAD(<K_EXTENDS> | <K_SUPER>)
-        ( <K_EXTENDS> arg=type() { upperBound = scala.Option.apply(arg.desc()); }
-        | <K_SUPER> arg=type() { lowerBound = scala.Option.apply(arg.desc()); }
+        ( <K_EXTENDS> arg=type() { upperBound = arg.desc(); }
+        | <K_SUPER> arg=type() { lowerBound = arg.desc(); }
         )
       ] {
         core = new AST.WildcardType(upperBound, lowerBound);
@@ -2535,9 +2536,9 @@ AST.TypeNode type_impl() : {
       eols() ")"
       ( LOOKAHEAD(<QUESTION>)
         {
-          if (!(fargs.size() == 1 && fargs.apply(0) instanceof AST.FunctionType)) throw generateParseException();
+          if (!(fargs.size() == 1 && fargs.get(0) instanceof AST.FunctionType)) throw generateParseException();
           // `(A -> B)?`: the parentheses only group a function type so `?` applies to all of it (#3319).
-          core = fargs.apply(0);
+          core = fargs.get(0);
           loc = p(start);
         }
       | eols() <ARROW> eols() r=return_type() {
@@ -2586,7 +2587,7 @@ AST.Argument argument() :{Token t; AST.TypeNode type; AST.Expression defaultValu
 
 // A parameter list may break across lines: after `(`, after a `,` and before `)`. A member's
 // header is read with newlines significant, so the breaks are skipped here by hand.
-List<AST.Argument> args() :{ArrayBuffer<AST.Argument> as = new ArrayBuffer<AST.Argument>(); AST.Argument a;}{
+List<AST.Argument> args() :{ArrayList<AST.Argument> as = new ArrayList<AST.Argument>(); AST.Argument a;}{
   eols() [a = argument() {append(as, a);} eols() ("," eols() a = argument() {append(as, a);} eols())*] {return toList(as);}
 }
 
@@ -2605,13 +2606,13 @@ AST.Argument lambda_argument(boolean parenthesized) :{Token t; AST.TypeNode type
 // argument type. Kept out of type_impl() so type_no_arrow() can omit it.
 AST.TypeNode function_type_tail(AST.TypeNode arg) :{AST.TypeNode r;}{
   <ARROW> eols() r=return_type() {
-    ArrayBuffer<AST.TypeDescriptor> ps = new ArrayBuffer<AST.TypeDescriptor>();
+    ArrayList<AST.TypeDescriptor> ps = new ArrayList<AST.TypeDescriptor>();
     append(ps, arg.desc());
     return new AST.TypeNode(arg.location(), new AST.FunctionType(toList(ps), r.desc()), arg.isRelaxed());
   }
 }
 
-List<AST.Argument> lambda_args(boolean parenthesized) :{ArrayBuffer<AST.Argument> as = new ArrayBuffer<AST.Argument>(); AST.Argument a;}{
+List<AST.Argument> lambda_args(boolean parenthesized) :{ArrayList<AST.Argument> as = new ArrayList<AST.Argument>(); AST.Argument a;}{
   [a = lambda_argument(parenthesized) {append(as, a);} ("," a = lambda_argument(parenthesized) {append(as, a);})*] {return toList(as);}
 }
 
@@ -2713,7 +2714,7 @@ void eos_or_block_end() :{} {
 
 AST.BlockElement local_var_declaration() :{
   Token keyword, t; int declMods = 0; AST.TypeNode ty = null; AST.Expression e = null;
-  ArrayBuffer<String> names = new ArrayBuffer<String>();
+  ArrayList<String> names = new ArrayList<String>();
 }{
   {enterSection();}
   (keyword="val" {declMods = AST.M_FINAL();} | keyword="var" {declMods = 0;})
@@ -2733,7 +2734,7 @@ AST.BlockElement local_var_declaration() :{
 // It is a local `val` holding a closure, and may call itself.
 AST.BlockElement local_fun_declaration() :{
   Token t1, t2;
-  List<AST.Argument> args = (List<AST.Argument>)AST.NIL();
+  List<AST.Argument> args = Collections.emptyList();
   AST.TypeNode ty = null;
   AST.BlockExpression b = null;
   AST.Expression e = null;
@@ -2792,7 +2793,7 @@ AST.LocalVariableDeclaration resource_decl() :{
 
 List<AST.LocalVariableDeclaration> resource_list() :{
   AST.LocalVariableDeclaration r;
-  ArrayBuffer<AST.LocalVariableDeclaration> rs = new ArrayBuffer<AST.LocalVariableDeclaration>();
+  ArrayList<AST.LocalVariableDeclaration> rs = new ArrayList<AST.LocalVariableDeclaration>();
 }{
   r=resource_decl() {append(rs, r);} (";" eols() r=resource_decl() {append(rs, r);})*
   {return toList(rs);}
@@ -2800,8 +2801,8 @@ List<AST.LocalVariableDeclaration> resource_list() :{
 
 AST.TryExpression try_expression() :{
   Token t; AST.Argument a; AST.BlockExpression b1, b2, b3 = null; AST.TypeNode ety;
-  List<AST.LocalVariableDeclaration> resources = (List<AST.LocalVariableDeclaration>)AST.NIL();
-  ArrayBuffer<Tuple2<AST.Argument,AST.BlockExpression>> as = new ArrayBuffer<Tuple2<AST.Argument, AST.BlockExpression>>();
+  List<AST.LocalVariableDeclaration> resources = Collections.emptyList();
+  ArrayList<Tuple2<AST.Argument,AST.BlockExpression>> as = new ArrayList<Tuple2<AST.Argument, AST.BlockExpression>>();
   java.util.ArrayList<AST.TypeNode> extraTypes;
 }{
   t="try" [LOOKAHEAD(2) "(" resources=resource_list() ")"]
@@ -2824,7 +2825,7 @@ AST.Expression expression_element() :{AST.Expression e;}{
   e=assignable() eos_or_block_end() {return e;}
 }
 
-AST.IfExpression if_expression() :{Token t; AST.Expression e; AST.BlockExpression b1, b2 = null; AST.IfExpression elif = null; ArrayBuffer<AST.BlockElement> elifElems = new ArrayBuffer<AST.BlockElement>();}{
+AST.IfExpression if_expression() :{Token t; AST.Expression e; AST.BlockExpression b1, b2 = null; AST.IfExpression elif = null; ArrayList<AST.BlockElement> elifElems = new ArrayList<AST.BlockElement>();}{
   t="if" {enterCondition();} e=term() {leaveCondition();} b1=block()
   [ LOOKAHEAD({elseFollows()}) eols() "else"
     ( b2=block()
@@ -2848,7 +2849,7 @@ AST.Pattern case_pattern() :{
 AST.Pattern simple_pattern() :{
   Token t, n; AST.Expression e; AST.TypeNode ty; StringBuilder dotted;
   List<AST.Pattern> bindings;
-  ArrayBuffer<String> names = new ArrayBuffer<String>();
+  ArrayList<String> names = new ArrayList<String>();
 }{
   LOOKAHEAD({getToken(1).kind == ID && getToken(1).image.equals("_")})
   t=<ID> { return new AST.WildcardPattern(p(t)); }
@@ -2887,7 +2888,7 @@ AST.Pattern destructuring_field_pattern() :{
 }
 
 List<AST.Pattern> destructuring_bindings() :{
-  AST.Pattern pat; ArrayBuffer<AST.Pattern> bindings = new ArrayBuffer<AST.Pattern>();
+  AST.Pattern pat; ArrayList<AST.Pattern> bindings = new ArrayList<AST.Pattern>();
 }{
   [pat=destructuring_field_pattern() { append(bindings, pat); } ("," pat=destructuring_field_pattern() { append(bindings, pat); })*]
   { return toList(bindings); }
@@ -2895,9 +2896,9 @@ List<AST.Pattern> destructuring_bindings() :{
 
 AST.SelectExpression select_expression() :{
   Token t1, t2; AST.Expression e1; AST.Pattern p;
-  ArrayBuffer<AST.Pattern> patterns = new ArrayBuffer<AST.Pattern>();
+  ArrayList<AST.Pattern> patterns = new ArrayList<AST.Pattern>();
   List<AST.BlockElement> ss = null;
-  ArrayBuffer<Tuple2<List<AST.Pattern>, AST.BlockExpression>> branches = new ArrayBuffer<Tuple2<List<AST.Pattern>, AST.BlockExpression>>();
+  ArrayList<Tuple2<List<AST.Pattern>, AST.BlockExpression>> branches = new ArrayList<Tuple2<List<AST.Pattern>, AST.BlockExpression>>();
   AST.BlockExpression elseBlock = null ;
 }{
   t1="select" {enterCondition();} e1=term() {leaveCondition();} eols() "{" eols()
@@ -2905,13 +2906,13 @@ AST.SelectExpression select_expression() :{
       LOOKAHEAD({la("case")})
       t2="case" p=case_pattern() {append(patterns, p);} ("," p=case_pattern() {append(patterns, p);})* ":" eols() {enterAssignScope();} ss=block_elements() {
         append(branches, new Tuple2<List<AST.Pattern>, AST.BlockExpression>(toList(patterns), new AST.BlockExpression(p(t2), ss, leaveAssignScope())));
-        patterns = new ArrayBuffer<AST.Pattern>();
+        patterns = new ArrayList<AST.Pattern>();
       }
       eols()
     )*
     eols()
     [LOOKAHEAD({la("else")})
-      t2="else" ":" eols() { ss = (List<AST.BlockElement>)AST.NIL(); enterAssignScope(); } [ LOOKAHEAD({ blockElementFollows() }) ss=block_elements() ] { elseBlock = new AST.BlockExpression(p(t2), ss, leaveAssignScope()); }
+      t2="else" ":" eols() { ss = Collections.emptyList(); enterAssignScope(); } [ LOOKAHEAD({ blockElementFollows() }) ss=block_elements() ] { elseBlock = new AST.BlockExpression(p(t2), ss, leaveAssignScope()); }
     ]
   eols() "}" {
     return new AST.SelectExpression(p(t1), e1, toList(branches), elseBlock);
@@ -3153,8 +3154,8 @@ AST.Expression mul_operand() :{Token t; AST.Expression e;}{
 }
 
 AST.Expression primary_suffix() : {
-  Token t, n; AST.Expression e, a = null; List<AST.Expression> args = (List<AST.Expression>)AST.NIL();
-  List<AST.TypeNode> tas = (List<AST.TypeNode>)AST.NIL();
+  Token t, n; AST.Expression e, a = null; List<AST.Expression> args = Collections.emptyList();
+  List<AST.TypeNode> tas = Collections.emptyList();
   AST.TypeNode type;
   AST.ClosureExpression tl = null;
 }{
@@ -3170,7 +3171,7 @@ AST.Expression primary_suffix() : {
   | t=<SAFE_INDEX> eols() a=term() eols() "]"                                                     {e = new AST.SafeIndexing(p(t), e, a);}
   | e=dot_suffix(e)
   | e=safe_access_suffix(e)
-  | t=<K_AS> eols() type=type()                                                                    {e = new AST.Cast(p(t), e, type);}
+  | t=<K_AS> eols() type=type()                                                                    {e = new AST.Cast(p(t), e, type, false);}
   | t="++"                                                                                        {noteAssigned(e); e = new AST.PostIncrement(p(t), e);}
   | t=<NOT_NULL>                                                                                  {e = new AST.NotNullAssertion(p(t), e);}
   | t="--"                                                                                        {noteAssigned(e); e = new AST.PostDecrement(p(t), e);}
@@ -3179,23 +3180,23 @@ AST.Expression primary_suffix() : {
 }
 
 AST.Expression dot_suffix(AST.Expression e) : {
-  Token t, n; List<AST.Expression> args = (List<AST.Expression>)AST.NIL();
-  List<AST.TypeNode> tas = (List<AST.TypeNode>)AST.NIL(); AST.ClosureExpression tl = null;
+  Token t, n; List<AST.Expression> args = Collections.emptyList();
+  List<AST.TypeNode> tas = Collections.emptyList(); AST.ClosureExpression tl = null;
 }{
   t="." eols() n=id() (
       LOOKAHEAD( type_arguments() ( eols() "(" | type_args_lambda_ahead() ) )
         tas=type_arguments() [ LOOKAHEAD( eols() "(" ) eols() "(" eols() args=terms() ")" ]
         tl=trailing_lambda_opt()
-          { args = AST.appendToList(args, tl); tl = null; e = new AST.MethodCall(through(n), e, c(n), args, tas); }
+          { args = appendTrailing(args, tl); tl = null; e = new AST.MethodCall(through(n), e, c(n), args, tas); }
     | LOOKAHEAD(1) "(" eols() args=terms() ")"
         tl=trailing_lambda_opt()
-          { args = AST.appendToList(args, tl); tl = null; e = new AST.MethodCall(through(n), e, c(n), args); }
+          { args = appendTrailing(args, tl); tl = null; e = new AST.MethodCall(through(n), e, c(n), args, Collections.emptyList()); }
     | tl=trailing_lambda_opt() {
         if (tl != null) {
-          args = (List<AST.Expression>)AST.NIL();
-          args = AST.appendToList(args, tl);
+          args = Collections.emptyList();
+          args = appendTrailing(args, tl);
           tl = null;
-          e = new AST.MethodCall(through(n), e, c(n), args);
+          e = new AST.MethodCall(through(n), e, c(n), args, Collections.emptyList());
         } else {
           e = new AST.MemberSelection(p(t), e, c(n));
         }
@@ -3204,23 +3205,23 @@ AST.Expression dot_suffix(AST.Expression e) : {
 }
 
 AST.Expression safe_access_suffix(AST.Expression e) : {
-  Token t, n; List<AST.Expression> args = (List<AST.Expression>)AST.NIL();
-  List<AST.TypeNode> tas = (List<AST.TypeNode>)AST.NIL(); AST.ClosureExpression tl = null;
+  Token t, n; List<AST.Expression> args = Collections.emptyList();
+  List<AST.TypeNode> tas = Collections.emptyList(); AST.ClosureExpression tl = null;
 }{
   t=<SAFE_ACCESS> eols() n=id() (
       LOOKAHEAD( type_arguments() ( eols() "(" | type_args_lambda_ahead() ) )
         tas=type_arguments() [ LOOKAHEAD( eols() "(" ) eols() "(" eols() args=terms() ")" ]
         tl=trailing_lambda_opt()
-          { args = AST.appendToList(args, tl); tl = null; e = new AST.SafeMethodCall(p(t), e, c(n), args, tas); }
+          { args = appendTrailing(args, tl); tl = null; e = new AST.SafeMethodCall(p(t), e, c(n), args, tas); }
     | LOOKAHEAD(1) "(" eols() args=terms() ")"
         tl=trailing_lambda_opt()
-          { args = AST.appendToList(args, tl); tl = null; e = new AST.SafeMethodCall(p(t), e, c(n), args); }
+          { args = appendTrailing(args, tl); tl = null; e = new AST.SafeMethodCall(p(t), e, c(n), args, Collections.emptyList()); }
     | tl=trailing_lambda_opt() {
         if (tl != null) {
-          args = (List<AST.Expression>)AST.NIL();
-          args = AST.appendToList(args, tl);
+          args = Collections.emptyList();
+          args = appendTrailing(args, tl);
           tl = null;
-          e = new AST.SafeMethodCall(p(t), e, c(n), args);
+          e = new AST.SafeMethodCall(p(t), e, c(n), args, Collections.emptyList());
         } else {
           e = new AST.SafeMemberSelection(p(t), e, c(n));
         }
@@ -3231,9 +3232,9 @@ AST.Expression safe_access_suffix(AST.Expression e) : {
 /** The `Type::member` forms of primary, reached only when staticAccessAhead() holds. */
 AST.Expression static_access_primary() : {
   Token n = null, t; AST.TypeNode ty = null; AST.Expression e;
-  List<AST.Expression> es = (List<AST.Expression>)AST.NIL();
-  List<AST.Argument> args = (List<AST.Argument>)AST.NIL();
-  List<AST.TypeNode> tas = (List<AST.TypeNode>)AST.NIL();
+  List<AST.Expression> es = Collections.emptyList();
+  List<AST.Argument> args = Collections.emptyList();
+  List<AST.TypeNode> tas = Collections.emptyList();
   AST.BlockExpression body;
   AST.ClosureExpression tl = null;
 }{
@@ -3246,31 +3247,31 @@ AST.Expression static_access_primary() : {
     { return new AST.ClassLiteral(p(t), ty); }
 | LOOKAHEAD( class_type() type_arguments() "::" ) ty=class_type() tas=type_arguments() t="::" n=id() "(" es=terms() ")"
     tl=trailing_lambda_opt()
-    { es = AST.appendToList(es, tl); needsBodyRewrite = true; return new AST.TraitMethodCall(through(n), ty, tas, c(n), es); }
+    { es = appendTrailing(es, tl); needsBodyRewrite = true; return new AST.TraitMethodCall(through(n), ty, tas, c(n), es); }
 | LOOKAHEAD( boxed_class_type() "::" id() type_arguments() ( "(" | type_args_lambda_ahead() ) ) ty=boxed_class_type() t="::" n=id() tas=type_arguments() [ LOOKAHEAD(1) "(" es=terms() ")" ]
     tl=trailing_lambda_opt()
-    { es = AST.appendToList(es, tl); return new AST.StaticMethodCall(through(n), ty, c(n), es, tas); }
+    { es = appendTrailing(es, tl); return new AST.StaticMethodCall(through(n), ty, c(n), es, tas); }
 | LOOKAHEAD( boxed_class_type() "::" id() "(" ) ty=boxed_class_type() t="::" n=id() "(" es=terms() ")"
     tl=trailing_lambda_opt()
-    { es = AST.appendToList(es, tl); return new AST.StaticMethodCall(through(n), ty, c(n), es); }
+    { es = appendTrailing(es, tl); return new AST.StaticMethodCall(through(n), ty, c(n), es, Collections.emptyList()); }
 | LOOKAHEAD( boxed_class_type() "::" ) ty=boxed_class_type() t="::" n=id()
     tl=trailing_lambda_opt()
     { return staticMemberOrCall(t, n, ty, tl); }
 | LOOKAHEAD( dotted_class_type() "::" id() type_arguments() ( "(" | type_args_lambda_ahead() ) ) ty=dotted_class_type() t="::" n=id() tas=type_arguments() [ LOOKAHEAD(1) "(" es=terms() ")" ]
     tl=trailing_lambda_opt()
-    { es = AST.appendToList(es, tl); return new AST.StaticMethodCall(through(n), ty, c(n), es, tas); }
+    { es = appendTrailing(es, tl); return new AST.StaticMethodCall(through(n), ty, c(n), es, tas); }
 | LOOKAHEAD( dotted_class_type() "::" id() "(" ) ty=dotted_class_type() t="::" n=id() "(" es=terms() ")"
     tl=trailing_lambda_opt()
-    { es = AST.appendToList(es, tl); return new AST.StaticMethodCall(through(n), ty, c(n), es); }
+    { es = appendTrailing(es, tl); return new AST.StaticMethodCall(through(n), ty, c(n), es, Collections.emptyList()); }
 | LOOKAHEAD( dotted_class_type() "::" ) ty=dotted_class_type() t="::" n=id()
     tl=trailing_lambda_opt()
     { return staticMemberOrCall(t, n, ty, tl); }
 | LOOKAHEAD( class_type() "::" id() type_arguments() ( "(" | type_args_lambda_ahead() ) ) ty=class_type() t="::" n=id() tas=type_arguments() [ LOOKAHEAD(1) "(" es=terms() ")" ]
     tl=trailing_lambda_opt()
-    { es = AST.appendToList(es, tl); return new AST.StaticMethodCall(through(n), ty, c(n), es, tas); }
+    { es = appendTrailing(es, tl); return new AST.StaticMethodCall(through(n), ty, c(n), es, tas); }
 | LOOKAHEAD(4) ty=class_type() t="::" n=id() "(" es=terms()  ")"
     tl=trailing_lambda_opt()
-    { es = AST.appendToList(es, tl); return new AST.StaticMethodCall(through(n), ty, c(n), es); }
+    { es = appendTrailing(es, tl); return new AST.StaticMethodCall(through(n), ty, c(n), es, Collections.emptyList()); }
 | LOOKAHEAD(2) ty=class_type() t="::" n=id()
     tl=trailing_lambda_opt()
     { return staticMemberOrCall(t, n, ty, tl); }
@@ -3285,19 +3286,19 @@ AST.Expression lambda_or_paren() : { AST.Expression e; }{
 
 AST.Expression primary() : {
   Token n = null, t; AST.TypeNode ty = null; AST.Expression e;
-  List<AST.Expression> es = (List<AST.Expression>)AST.NIL();
-  List<AST.Argument> args = (List<AST.Argument>)AST.NIL();
-  List<AST.TypeNode> tas = (List<AST.TypeNode>)AST.NIL();
+  List<AST.Expression> es = Collections.emptyList();
+  List<AST.Argument> args = Collections.emptyList();
+  List<AST.TypeNode> tas = Collections.emptyList();
   AST.BlockExpression body;
   AST.ClosureExpression tl = null;
 }{
   LOOKAHEAD( "super" eols() "." eols() id() type_arguments() ( "(" | type_args_lambda_ahead() ) )
     t="super" eols() "." eols() n=id() tas=type_arguments() [ LOOKAHEAD(1) "(" es=terms() ")" ]
     tl=trailing_lambda_opt()
-    { es = AST.appendToList(es, tl); return new AST.SuperMethodCall(p(t), c(n), es, tas); }
+    { es = appendTrailing(es, tl); return new AST.SuperMethodCall(p(t), c(n), es, tas); }
 | t="super" eols() "." eols() n=id() [LOOKAHEAD(2) "(" es=terms() ")"]
     tl=trailing_lambda_opt()
-    { es = AST.appendToList(es, tl); return new AST.SuperMethodCall(through(n), c(n), es); }
+    { es = appendTrailing(es, tl); return new AST.SuperMethodCall(through(n), c(n), es, Collections.emptyList()); }
 // Every alternative below needs a `::` after a type. Peeking for that first spares the
 // full syntactic type scans -- eleven of them, per primary -- on the common case.
 // During a syntactic scan the guard is skipped (a peek there would lex ahead in the
@@ -3310,23 +3311,23 @@ AST.Expression primary() : {
 /** The alternatives of primary after the `Type::` forms. */
 AST.Expression primary_rest() : {
   Token n = null, t; AST.TypeNode ty = null; AST.Expression e;
-  List<AST.Expression> es = (List<AST.Expression>)AST.NIL();
-  List<AST.Argument> args = (List<AST.Argument>)AST.NIL();
-  List<AST.TypeNode> tas = (List<AST.TypeNode>)AST.NIL();
+  List<AST.Expression> es = Collections.emptyList();
+  List<AST.Argument> args = Collections.emptyList();
+  List<AST.TypeNode> tas = Collections.emptyList();
   AST.BlockExpression body;
   AST.ClosureExpression tl = null;
 }{
   LOOKAHEAD( id() type_arguments() ( "(" | type_args_lambda_ahead() ) ) t=id() tas=type_arguments() [ LOOKAHEAD(1) "(" es=terms() ")" ]
     tl=trailing_lambda_opt()
-    { es = AST.appendToList(es, tl); return new AST.UnqualifiedMethodCall(through(t), c(t), es, tas); }
+    { es = appendTrailing(es, tl); return new AST.UnqualifiedMethodCall(through(t), c(t), es, tas); }
 | LOOKAHEAD(2) t=id() "(" es=terms() ")"
     tl=trailing_lambda_opt()
-    { es = AST.appendToList(es, tl); return new AST.UnqualifiedMethodCall(through(t), c(t), es); }
+    { es = appendTrailing(es, tl); return new AST.UnqualifiedMethodCall(through(t), c(t), es, Collections.emptyList()); }
 | LOOKAHEAD(2, id() <ARROW>) e=arrow_anonymous_function()                 {return e;}
 | LOOKAHEAD(1) t=id() tl=trailing_lambda_opt() {
     if (tl == null) return new AST.Id(p(t), c(t));
-    es = AST.appendToList(es, tl);
-    return new AST.UnqualifiedMethodCall(through(t), c(t), es);
+    es = appendTrailing(es, tl);
+    return new AST.UnqualifiedMethodCall(through(t), c(t), es, Collections.emptyList());
   }
 | {enterDefault();} t="[" {enterOperand();} eols() e=bracket_literal_rest(t) {leaveCondition(); leaveDefault();} {return e;}
 // A parenthesised lambda is `( ... ) ->`; matching the parenthesis by depth is a token peek,
@@ -3336,8 +3337,8 @@ AST.Expression primary_rest() : {
 | LOOKAHEAD("new" raw_type() "[" "]" "{") t="new" ty=raw_type() "[" "]" "{" eols() es=terms() "}"
     { return new AST.NewArrayWithValues(p(t), ty, es); }
 | t="new" ty=raw_type() {
-    ArrayBuffer<AST.Expression> sizes = new ArrayBuffer<AST.Expression>();
-    ArrayBuffer<AST.TypeDescriptor> newTas = new ArrayBuffer<AST.TypeDescriptor>();
+    ArrayList<AST.Expression> sizes = new ArrayList<AST.Expression>();
+    ArrayList<AST.TypeDescriptor> newTas = new ArrayList<AST.TypeDescriptor>();
     AST.TypeNode taNode = null;
   }
   // Generic instantiation: new C[T, ...] or new C[T, ...](args). A bracketed
@@ -3388,7 +3389,7 @@ AST.Expression argument_expr() :{Token n; AST.Expression e;}{
   | LOOKAHEAD({ true }) e=term()  {return e;}
 }
 
-List<AST.Expression> terms() :{AST.Expression arg; ArrayBuffer<AST.Expression> args = new ArrayBuffer<AST.Expression>();}{
+List<AST.Expression> terms() :{AST.Expression arg; ArrayList<AST.Expression> args = new ArrayList<AST.Expression>();}{
   // eols() before each argument and at the end lets argument lists span
   // multiple lines: f(\n a,\n b\n)
   // Leading newlines are consumed before the choice: with them inside the optional, JavaCC
@@ -3404,8 +3405,8 @@ List<AST.Expression> terms() :{AST.Expression arg; ArrayBuffer<AST.Expression> a
 // ([], [1, 2]) or a map literal ([:], ["a": 1, "b": 2]).
 AST.Expression bracket_literal_rest(Token t) :{
   AST.Expression first, k, v;
-  ArrayBuffer<AST.Expression> elems = new ArrayBuffer<AST.Expression>();
-  ArrayBuffer<Tuple2<AST.Expression, AST.Expression>> entries = new ArrayBuffer<Tuple2<AST.Expression, AST.Expression>>();
+  ArrayList<AST.Expression> elems = new ArrayList<AST.Expression>();
+  ArrayList<Tuple2<AST.Expression, AST.Expression>> entries = new ArrayList<Tuple2<AST.Expression, AST.Expression>>();
 }{
   ":" eols() "]" { return new AST.MapLiteral(p(t), toList(entries)); }
 | "]" { return new AST.ListLiteral(p(t), toList(elems)); }
@@ -3423,7 +3424,7 @@ AST.Expression bracket_literal_rest(Token t) :{
 
 AST.ClosureExpression arrow_anonymous_function() :{
   Token t;
-  List<AST.Argument> args = (List<AST.Argument>)AST.NIL();
+  List<AST.Argument> args = Collections.emptyList();
   AST.BlockExpression body = null;
   AST.TypeNode ty = null;
   AST.Expression eb = null;
@@ -3431,7 +3432,7 @@ AST.ClosureExpression arrow_anonymous_function() :{
   {enterDefault();}
   ( t="(" args=lambda_args(true) ")"
   | t=id() {
-      ArrayBuffer<AST.Argument> single = new ArrayBuffer<AST.Argument>();
+      ArrayList<AST.Argument> single = new ArrayList<AST.Argument>();
       append(single, new AST.Argument(p(t), c(t), null, null, false));
       args = toList(single);
     }
@@ -3445,7 +3446,7 @@ AST.ClosureExpression arrow_anonymous_function() :{
     // Expression body: (x: Int) -> x * 2. Leave the EOL-skipping default
     // state first so the newline after the expression terminates it.
   | {leaveDefault(); enterAssignScope();} eb=term() {
-      ArrayBuffer<AST.BlockElement> bodyElems = new ArrayBuffer<AST.BlockElement>();
+      ArrayList<AST.BlockElement> bodyElems = new ArrayList<AST.BlockElement>();
       append(bodyElems, eb);
       body = new AST.BlockExpression(eb.location(), toList(bodyElems), leaveAssignScope());
       ty = new AST.TypeNode(p(t), new AST.ReferenceType("onion.Function" + args.size(), true), true);
@@ -3471,7 +3472,7 @@ AST.DoExpression do_expression() :{
 
 List<Object> do_clauses() :{
   Object stmt;
-  ArrayBuffer<Object> stmts = new ArrayBuffer<Object>();
+  ArrayList<Object> stmts = new ArrayList<Object>();
 }{
   // Inside a do-block the lexer is in DEFAULT state, so newlines are skipped
   // rather than emitted as EOL tokens. Clauses are therefore separated by an
@@ -3504,8 +3505,8 @@ Object do_clause() :{
 // reason a reader could see.
 AST.ClosureExpression trailing_lambda() :{
   Token t, prev;
-  List<AST.Argument> args = (List<AST.Argument>)AST.NIL();
-  List<AST.BlockElement> stmts = (List<AST.BlockElement>)AST.NIL();
+  List<AST.Argument> args = Collections.emptyList();
+  List<AST.BlockElement> stmts = Collections.emptyList();
   AST.BlockExpression body;
   AST.TypeNode ty = null;
 }{

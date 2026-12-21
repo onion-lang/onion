@@ -1,0 +1,200 @@
+module onion.tools
+
+import {
+  java.util.ArrayList
+  java.util.List
+}
+
+/** One value of a `//> using` directive, with the 1-based column it starts at. */
+record ScannedValue(text: String, column: Int)
+
+/** A well-formed `//> using <key> <value>...` line: its 1-based line, the key and the values. */
+record ScannedDirective(line: Int, key: String, values: List[ScannedValue])
+
+/** A directive the scanner could not accept, at a 1-based line and column. */
+record DirectiveProblem(line: Int, column: Int, message: String)
+
+/**
+ * What the scanner read: the well-formed directives in file order, up to the first problem,
+ * and that problem (null when there is none).
+ */
+record DirectiveScan(directives: List[ScannedDirective], problem: DirectiveProblem?)
+
+/** The position of one `//>` line: a 0-based line index and the 1-based column of `//>`. */
+record DirectiveLine(index: Int, column: Int)
+
+/** The `//>` lines of the leading comment block, and the first line of code (-1 when none). */
+record LeadingBlock(lines: List[DirectiveLine], firstCodeLine: Int)
+
+/**
+ * The lexical half of `//> using` directives: where they may stand and how a line splits
+ * into a key and values. What a value means (a Maven coordinate, a repository URL) is checked
+ * by the caller, `ScriptDirectives`, which knows the project model.
+ *
+ * Directives are read only from the leading comment block: an optional `#!` line, then blank
+ * lines, `//` line comments and block comments, up to the first token of code. After it, a
+ * `//> using` line is a problem saying it must move up.
+ */
+final class ScriptDirectiveScanner {
+public:
+  /** Scans a script's text. The problem, if any, is the first in file order. */
+  static def scan(text: String): DirectiveScan {
+    val lines = splitLines(text)
+    val block = leadingBlock(lines)
+    val directives: List[ScannedDirective] = new ArrayList[ScannedDirective]()
+    foreach at: DirectiveLine in block.lines() {
+      val line = lines[at.index()]
+      val problem = parseDirective(line, at.index() + 1, at.column(), directives)
+      if problem != null {
+        return new DirectiveScan(directives, problem)
+      }
+    }
+    val start = block.firstCodeLine()
+    if start >= 0 {
+      for var i: Int = start; i < lines.length; i++ {
+        if usingLine(lines[i]) {
+          return new DirectiveScan(directives, new DirectiveProblem(i + 1, lines[i].indexOf("//>") + 1,
+            "`//> using` directives must come before any code, in the comment block at the top of the script"))
+        }
+      }
+    }
+    return new DirectiveScan(directives, null)
+  }
+
+  /** The 1-based lines of the `//>` lines in the leading comment block, well-formed or not. */
+  static def directiveLines(text: String): List[Integer] {
+    val result: List[Integer] = new ArrayList[Integer]()
+    foreach at: DirectiveLine in leadingBlock(splitLines(text)).lines() {
+      result.add(at.index() + 1)
+    }
+    return result
+  }
+
+  static def splitLines(text: String): String[] {
+    var body = text
+    if body.startsWith("\uFEFF") { body = body.substring(1) }
+    return body.split("\r\n|\r|\n", -1)
+  }
+
+  /** A `//> using` line anywhere: spaces or tabs, `//>`, spaces or tabs, then the word `using`. */
+  static def usingLine(line: String): Boolean {
+    var pos = 0
+    while pos < line.length() && (line.charAt(pos) == ' ' || line.charAt(pos) == '\t') { pos = pos + 1 }
+    if !line.startsWith("//>", pos) { return false }
+    pos = pos + 3
+    while pos < line.length() && (line.charAt(pos) == ' ' || line.charAt(pos) == '\t') { pos = pos + 1 }
+    if !line.startsWith("using", pos) { return false }
+    val after = pos + 5
+    return after >= line.length() || !wordChar(line.charAt(after))
+  }
+
+  static def leadingBlock(lines: String[]): LeadingBlock {
+    val directives: List[DirectiveLine] = new ArrayList[DirectiveLine]()
+    var inBlockComment = false
+    var i = 0
+    while i < lines.length {
+      val line = lines[i]
+      if i == 0 && line.startsWith("#!") {
+        i = i + 1
+      } else {
+        var pos = 0
+        while pos < line.length() {
+          if inBlockComment {
+            val end = line.indexOf("*/", pos)
+            if end < 0 {
+              pos = line.length()
+            } else {
+              inBlockComment = false
+              pos = end + 2
+            }
+          } else {
+            val c = line.charAt(pos)
+            if c == ' ' || c == '\t' || c == '\f' {
+              pos = pos + 1
+            } else if line.startsWith("//>", pos) {
+              directives.add(new DirectiveLine(i, pos + 1))
+              pos = line.length()
+            } else if line.startsWith("//", pos) {
+              pos = line.length()
+            } else if line.startsWith("/*", pos) {
+              inBlockComment = true
+              pos = pos + 2
+            } else {
+              return new LeadingBlock(directives, i)
+            }
+          }
+        }
+        i = i + 1
+      }
+    }
+    return new LeadingBlock(directives, -1)
+  }
+
+private:
+  /** Java's regex `\b` after `using`: the next character is not a word character. */
+  static def wordChar(c: Char): Boolean =
+    (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_'
+
+  /** Adds the directive on `line` to `into`, or returns why it is malformed. */
+  static def parseDirective(line: String, lineNumber: Int, column: Int, into: List[ScannedDirective]): DirectiveProblem? {
+    val tokens: List[ScannedValue] = new ArrayList[ScannedValue]()
+    val tokenProblem = tokenize(line, column - 1 + 3, lineNumber, tokens)
+    if tokenProblem != null { return tokenProblem }
+    val malformed = new DirectiveProblem(lineNumber, column,
+      "Malformed directive; expected `//> using dep \"group:artifact:version\"` or `//> using repository \"url\"`")
+    if tokens.isEmpty() { return malformed }
+    val word = tokens[0]
+    if word.text() != "using" {
+      return new DirectiveProblem(lineNumber, word.column(), "Unknown directive `" + word.text() + "`; only `//> using ...` is supported")
+    }
+    if tokens.size() == 1 { return malformed }
+    val key = tokens[1]
+    if !dependencyKey(key.text()) && !repositoryKey(key.text()) {
+      return new DirectiveProblem(lineNumber, key.column(),
+        "Unsupported directive `using " + key.text() + "`; an Onion script supports `using dep` and `using repository`")
+    }
+    if tokens.size() == 2 {
+      return new DirectiveProblem(lineNumber, key.column(), "`using " + key.text() + "` needs at least one value")
+    }
+    into.add(new ScannedDirective(lineNumber, key.text(), new ArrayList[ScannedValue](tokens.subList(2, tokens.size()))))
+    return null
+  }
+
+  /**
+   * Whitespace-separated tokens from `from` on, each with its 1-based column. A token is a
+   * double-quoted string (no escapes) or a bare run of non-whitespace. A bare token that
+   * starts with `//` begins a trailing comment, which ends the line.
+   */
+  static def tokenize(line: String, from: Int, lineNumber: Int, tokens: List[ScannedValue]): DirectiveProblem? {
+    var pos = from
+    while pos < line.length() {
+      val c = line.charAt(pos)
+      if c == ' ' || c == '\t' {
+        pos = pos + 1
+      } else if line.startsWith("//", pos) {
+        pos = line.length()
+      } else if c == '"' {
+        val end = line.indexOf('"', pos + 1)
+        if end < 0 { return new DirectiveProblem(lineNumber, pos + 1, "Unterminated string in directive") }
+        val value = line.substring(pos + 1, end)
+        if value.isEmpty() { return new DirectiveProblem(lineNumber, pos + 1, "Empty value in directive") }
+        tokens.add(new ScannedValue(value, pos + 1))
+        pos = end + 1
+        if pos < line.length() && !Character::isWhitespace(line.charAt(pos)) {
+          return new DirectiveProblem(lineNumber, pos + 1, "Expected whitespace after a quoted value")
+        }
+      } else {
+        var end = pos
+        while end < line.length() && !Character::isWhitespace(line.charAt(end)) { end = end + 1 }
+        tokens.add(new ScannedValue(line.substring(pos, end), pos + 1))
+        pos = end
+      }
+    }
+    return null
+  }
+
+public:
+  static def dependencyKey(key: String): Boolean = key == "dep" || key == "deps"
+
+  static def repositoryKey(key: String): Boolean = key == "repository" || key == "repositories"
+}

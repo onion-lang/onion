@@ -24,6 +24,18 @@ private[compiler] final class MethodBodySupport(
   private def defaultsInOnion: ParameterDefaults = if (defaults == null || StandIns.forced) null else defaults
   private lazy val bodies: MethodBodies = MethodBodies.create(host)
   private def bodiesInOnion: MethodBodies = if (bodies == null || StandIns.forced) null else bodies
+  private lazy val clauses: ContractClauseTyping = ContractClauseTyping.create(host)
+  private def clausesInOnion: ContractClauseTyping = if (clauses == null || StandIns.forced) null else clauses
+
+  /** Parameter binding for [[MethodBodyHost]]: the Onion version when there is one. */
+  private[typing] def bindParametersOf(context: LocalContext, args: List[AST.Argument], types: Array[Type], body: AST.Node): Unit = {
+    val onionPart = bodiesInOnion
+    if (onionPart != null) onionPart.bindParameters(context, args.toArray, types, body) else bindParameters(context, args, types, body)
+  }
+  private[typing] def prepareMethodContextOf(method: MethodDefinition, args: List[AST.Argument], block: AST.BlockExpression): LocalContext = {
+    val onionPart = bodiesInOnion
+    if (onionPart != null) onionPart.prepareMethodContext(method, args.toArray, block) else prepareMethodContext(method, args, block)
+  }
 
   /** A method's arguments with their defaults, owned by the method (for [[MethodBodyHost]]). */
   private[typing] def argumentsWithDefaultsOfMethod(method: MethodDefinition, args: List[AST.Argument], types: Array[Type], context: LocalContext): Array[TypedAST.MethodArgument] =
@@ -114,8 +126,10 @@ private[compiler] final class MethodBodySupport(
     (supers ++ ifaces).distinct.flatMap(d => d.historySources.zip(d.histories))
   }
 
-  private[typing] def inheritedHistorySources(definition: ClassDefinition): List[AST.Expression] =
-    inheritedHistories(definition).map(_._1)
+  private[typing] def inheritedHistorySources(definition: ClassDefinition): List[AST.Expression] = {
+    val onionPart = clausesInOnion
+    if (onionPart != null) onionPart.inheritedHistorySources(definition).toList else inheritedHistories(definition).map(_._1)
+  }
 
   /** The fields a clause's term reads, by declaring class and name. */
   private def fieldsRead(term: Term): Set[(String, String)] = {
@@ -128,7 +142,12 @@ private[compiler] final class MethodBodySupport(
   }
 
   /** W0026: a clause that `--contracts runtime` does not enforce. Never silent. */
-  private[typing] def warnNotGuarded(method: MethodDefinition, at: AST.Node, why: String): Unit =
+  private[typing] def warnNotGuarded(method: MethodDefinition, at: AST.Node, why: String): Unit = {
+    val onionPart = clausesInOnion
+    if (onionPart != null) onionPart.warnNotGuarded(method, at, why) else standInWarnNotGuarded(method, at, why)
+  }
+
+  private def standInWarnNotGuarded(method: MethodDefinition, at: AST.Node, why: String): Unit =
     bodyContext.warningReporter.setSourceFile(bodyContext.sourceFile)
     bodyContext.warningReporter.report(WarningCategory.ContractNotEnforced, at.location,
       onion.compiler.toolbox.Message("warning.W0026", method.name, why))
@@ -138,6 +157,20 @@ private[compiler] final class MethodBodySupport(
    * gets a new frame with the same parameters in the same slots, and the guard as its body.
    */
   private[typing] def splitIntoBodyAndGuard(
+    method: MethodDefinition,
+    args: List[AST.Argument],
+    block: AST.BlockExpression,
+    requires: List[AST.Expression],
+    ensures: List[AST.Expression],
+    body: StatementBlock,
+    context: LocalContext
+  ): Unit = {
+    val onionPart = clausesInOnion
+    if (onionPart != null) onionPart.splitIntoBodyAndGuard(method, args.toArray, block, requires.toArray, ensures.toArray, body, context)
+    else standInSplitIntoBodyAndGuard(method, args, block, requires, ensures, body, context)
+  }
+
+  private def standInSplitIntoBodyAndGuard(
     method: MethodDefinition,
     args: List[AST.Argument],
     block: AST.BlockExpression,
@@ -255,6 +288,18 @@ private[compiler] final class MethodBodySupport(
     body: ActionStatement,
     args: List[AST.Argument],
     context: LocalContext
+  ): ActionStatement = {
+    val onionPart = clausesInOnion
+    if (onionPart != null) onionPart.withRequiresGuards(method, sources.toArray, body, args.toArray, context)
+    else standInWithRequiresGuards(method, sources, body, args, context)
+  }
+
+  private def standInWithRequiresGuards(
+    method: MethodDefinition,
+    sources: List[AST.Expression],
+    body: ActionStatement,
+    args: List[AST.Argument],
+    context: LocalContext
   ): ActionStatement =
     if (bodyContext.contractMode != ContractMode.Runtime || method.preconditions.isEmpty) body
     else {
@@ -334,6 +379,17 @@ private[compiler] final class MethodBodySupport(
     requires: List[AST.Expression],
     ensures: List[AST.Expression]
   ): Unit = {
+    val onionPart = clausesInOnion
+    if (onionPart != null) onionPart.processBodilessContracts(method, args.toArray, requires.toArray, ensures.toArray)
+    else standInProcessBodilessContracts(method, args, requires, ensures)
+  }
+
+  private def standInProcessBodilessContracts(
+    method: MethodDefinition,
+    args: List[AST.Argument],
+    requires: List[AST.Expression],
+    ensures: List[AST.Expression]
+  ): Unit = {
     val context = new LocalContext
     if (method.modifier & AST.M_STATIC) != 0 then context.setStatic(true)
     context.setMethod(method)
@@ -356,6 +412,17 @@ private[compiler] final class MethodBodySupport(
     context: LocalContext,
     scope: ContractScope,
     keyword: String = null
+  ): Seq[Term] = {
+    val onionPart = clausesInOnion
+    if (onionPart != null && keyword == null) onionPart.typeContractClauses(clauses.toArray, context, scope).toSeq
+    else standInTypeContractClauses(clauses, context, scope, keyword)
+  }
+
+  private def standInTypeContractClauses(
+    clauses: List[AST.Expression],
+    context: LocalContext,
+    scope: ContractScope,
+    keyword: String
   ): Seq[Term] = {
     val word = if (keyword != null) keyword else scope match {
       case ContractScope.Pre       => "requires"
@@ -416,6 +483,16 @@ private[compiler] final class MethodBodySupport(
     invariants: List[AST.Expression],
     histories: List[AST.Expression]
   ): Unit = {
+    val onionPart = clausesInOnion
+    if (onionPart != null) onionPart.processTypeContracts(definition, invariants.toArray, histories.toArray)
+    else standInProcessTypeContracts(definition, invariants, histories)
+  }
+
+  private def standInProcessTypeContracts(
+    definition: ClassDefinition,
+    invariants: List[AST.Expression],
+    histories: List[AST.Expression]
+  ): Unit = {
     if (invariants.nonEmpty || histories.nonEmpty) {
       val context = new LocalContext
       context.setStatic(false)
@@ -438,7 +515,13 @@ private[compiler] final class MethodBodySupport(
   }
 
   /** `ensures`: the parameters, the object, `old(e)`, and `result` unless the method is `void`. */
-  private[typing] def typePostconditions(method: MethodDefinition, clauses: List[AST.Expression], context: LocalContext): Seq[Term] =
+  private[typing] def typePostconditions(method: MethodDefinition, clauses: List[AST.Expression], context: LocalContext): Seq[Term] = {
+    val onionPart = clausesInOnion
+    if (onionPart != null) onionPart.typePostconditions(method, clauses.toArray, context).toSeq
+    else standInTypePostconditions(method, clauses, context)
+  }
+
+  private def standInTypePostconditions(method: MethodDefinition, clauses: List[AST.Expression], context: LocalContext): Seq[Term] =
     if (method.returnType == BasicType.VOID || bodyContext.contractMode == ContractMode.Off)
       typeContractClauses(clauses, context, ContractScope.Post)
     else
@@ -821,6 +904,12 @@ private[compiler] final class MethodBodySupport(
 
   /** `if !(clause) throw new ContractViolation("Class.method() <what> failed: invariant <clause>")`. */
   private[typing] def invariantGuard(classType: ClassType, methodName: String, clause: Term, source: AST.Expression, what: String): ActionStatement = {
+    val onionPart = clausesInOnion
+    if (onionPart != null) onionPart.invariantGuard(classType, methodName, clause, source, what)
+    else standInInvariantGuard(classType, methodName, clause, source, what)
+  }
+
+  private def standInInvariantGuard(classType: ClassType, methodName: String, clause: Term, source: AST.Expression, what: String): ActionStatement = {
     val strings = bodyContext.load("java.lang.String")
     val violation = bodyContext.load("onion.ContractViolation")
     val ctor = violation.findConstructor(Array[Term](new StringValue(null, "", strings)))

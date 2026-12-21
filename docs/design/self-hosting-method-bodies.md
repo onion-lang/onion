@@ -9,6 +9,7 @@ the two (see [self-hosting-bootstrap.md](self-hosting-bootstrap.md), "Late sourc
 | Default arguments | `OnionParameterDefaults.on` | `-Donion.parameterdefaults=scala` |
 | Constructor delegation | `OnionConstructorBodies.on` | `-Donion.constructorbodies=scala` |
 | Body setup | `OnionMethodBodies.on` | `-Donion.methodbodies=scala` |
+| Contract clauses | `OnionContractClauses.on` | `-Donion.contractclauses=scala` |
 
 ## Default arguments
 
@@ -53,7 +54,23 @@ After the body:
 - Under `--contracts runtime`, a constructor checks the class's `invariant` after its body.
   A body with its own `return` is not checked and warns W0026 instead.
 
-The contract clauses (`requires`, `ensures`, `invariant`, `history`) are still typed by the
-Scala code.
+## Contract clauses
+
+`requires`, `ensures`, `invariant` and `history` (RFC #2557) are typed as conditions:
+
+- A clause that is not a condition gets the clause hint (#2605). With `--contracts off`
+  each clause is E0105.
+- `result` exists only in `ensures`; `old(e)` only in `ensures` and `history`.
+- A `history` that is not a preorder is reported.
+
+Under `--contracts runtime`:
+
+- A `requires` becomes a guard at the top of the body. Its message shows the parameters the
+  clause names (#3613).
+- With an `ensures`, or a class `invariant`/`history`, the body moves to a private
+  `m$body` and `m` becomes the guard.
+- A superclass's or an interface's `history` guards the subclass too, when it reads the
+  same fields there (#2731, #2735).
+- A clause the guard cannot enforce warns W0026.
 
 The Onion code reaches the typing through `MethodBodyHost`.

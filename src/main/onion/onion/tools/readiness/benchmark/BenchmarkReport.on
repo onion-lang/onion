@@ -1,0 +1,38 @@
+module onion.tools.readiness.benchmark
+
+import {
+  java.time.Instant
+  java.util.List
+  onion.tools.readiness.policy.AbsolutePerformanceEvaluation
+  onion.tools.readiness.policy.AbsolutePerformancePolicy
+  onion.tools.readiness.policy.PolicyOverallStatus
+}
+
+/** The whole benchmark report: what ran where, every result, and the absolute policy's verdict. */
+record PerformanceBenchmarkReport(schemaVersion: Int, generatedAt: String, git: GitMetadata, environment: EnvironmentMetadata, runConfig: BenchmarkRunConfig, scenarios: List[ScenarioResult], failures: List[BenchmarkFailure], policy: AbsolutePerformanceEvaluation) {
+public:
+  /** No failure, every scenario succeeded, and the policy did not fail. */
+  def succeeded(): Boolean {
+    if !failures().isEmpty() { return false }
+    foreach scenario: ScenarioResult in scenarios() {
+      if !scenario.succeeded() { return false }
+    }
+    return policy().overallStatus() != PolicyOverallStatus::FAIL
+  }
+
+  /** The JSON report's schema version. */
+  static def currentSchemaVersion(): Int = 3
+
+  /** A report generated now, with the policy evaluated over `scenarios`. */
+  static def create(git: GitMetadata, environment: EnvironmentMetadata, runConfig: BenchmarkRunConfig, scenarios: List[ScenarioResult], failures: List[BenchmarkFailure]): PerformanceBenchmarkReport =
+    new PerformanceBenchmarkReport(
+      currentSchemaVersion(),
+      Instant::now().toString(),
+      git,
+      environment,
+      runConfig,
+      scenarios,
+      failures,
+      AbsolutePerformancePolicy::evaluate(environment, scenarios)
+    )
+}

@@ -1,0 +1,197 @@
+module onion.tools.readiness.benchmark
+
+import {
+  java.util.ArrayList
+  java.util.LinkedHashMap
+  java.util.List
+  java.util.Map
+  onion.tools.readiness.policy.AbsolutePerformanceCheck
+  onion.tools.readiness.policy.AbsolutePerformanceEvaluation
+  onion.tools.readiness.policy.PolicyCheckStatus
+}
+
+/**
+ * The report as JSON (field order fixed, nanoseconds raw) and as a short text summary.
+ * The JSON is written by `onion.Json`, a Java class of this build that a stage 0 source can
+ * only reach by name.
+ */
+final class BenchmarkRender {
+public:
+  static def json(report: PerformanceBenchmarkReport): String {
+    val stringify = Class::forName("onion.Json").getMethod("stringifyPretty", Class::forName("java.lang.Object"))
+    return stringify.invoke(null, reportObject(report)) as String
+  }
+
+  static def text(report: PerformanceBenchmarkReport): String {
+    val lines: List[String] = new ArrayList[String]()
+    lines.add("benchmark schema=" + report.schemaVersion() + " commit=" + report.git().commit())
+    lines.add("  absolute-policy=" + report.policy().overallStatus().wireName() + " reference-lane=" + report.policy().referenceLane())
+    foreach check: AbsolutePerformanceCheck in report.policy().checks() {
+      if check.status() == PolicyCheckStatus::FAIL || check.status() == PolicyCheckStatus::UNKNOWN {
+        lines.add("    " + check.scenarioId() + " " + check.status().wireName() + ": " + check.message())
+      }
+    }
+    foreach failure: BenchmarkFailure in report.failures() {
+      lines.add("  FAILED [" + failure.category().wireName() + "]: " + failure.message())
+    }
+    foreach scenario: ScenarioResult in report.scenarios() {
+      val summary: BenchmarkSummary? = scenario.summary()
+      if summary != null {
+        lines.add(String::format(
+          "  %-40s median=%.2fms p95=%.2fms %d measured",
+          scenario.metadata().id(),
+          JDouble::valueOf(millis(summary.medianNanos())),
+          JDouble::valueOf(millis(summary.p95Nanos())),
+          JInteger::valueOf(scenario.measurements().size())
+        ))
+      } else {
+        val failure: BenchmarkFailure? = scenario.failure()
+        val message = if failure != null { failure.message() } else { "missing summary" }
+        lines.add("  " + scenario.metadata().id() + " FAILED: " + message)
+      }
+    }
+    return String::join(System::lineSeparator(), lines)
+  }
+
+private:
+  def this { }
+
+  static def reportObject(report: PerformanceBenchmarkReport): Map[String, Object?] {
+    val environment = report.environment()
+    val env = obj()
+    env.put("javaVendor", environment.javaVendor())
+    env.put("javaVersion", environment.javaVersion())
+    env.put("osName", environment.osName())
+    env.put("osArch", environment.osArch())
+    env.put("osReleaseId", environment.osReleaseId())
+    env.put("osReleaseVersion", environment.osReleaseVersion())
+    env.put("processors", JInteger::valueOf(environment.processors()))
+    env.put("totalMemoryBytes", JLong::valueOf(environment.totalMemoryBytes()))
+    env.put("maxHeapBytes", JLong::valueOf(environment.maxHeapBytes()))
+    env.put("garbageCollectors", strings(environment.garbageCollectors()))
+    env.put("jvmArguments", strings(environment.jvmArguments()))
+
+    val scenarios = arr()
+    foreach scenario: ScenarioResult in report.scenarios() { scenarios.add(scenarioObject(scenario)) }
+    val failures = arr()
+    foreach failure: BenchmarkFailure in report.failures() { failures.add(failureObject(failure)) }
+
+    val result = obj()
+    result.put("schemaVersion", JInteger::valueOf(report.schemaVersion()))
+    result.put("generatedAt", report.generatedAt())
+    result.put("commit", report.git().commit())
+    result.put("dirty", JBoolean::valueOf(report.git().dirty()))
+    result.put("environment", env)
+    result.put("runConfig", runConfigObject(report.runConfig()))
+    result.put("scenarios", scenarios)
+    result.put("failures", failures)
+    result.put("policy", policyObject(report.policy()))
+    return result
+  }
+
+  static def policyObject(value: AbsolutePerformanceEvaluation): Object {
+    val checks = arr()
+    foreach check: AbsolutePerformanceCheck in value.checks() { checks.add(policyCheckObject(check)) }
+    val result = obj()
+    result.put("referenceLane", JBoolean::valueOf(value.referenceLane()))
+    result.put("applicabilityReason", value.applicabilityReason())
+    result.put("overallStatus", value.overallStatus().wireName())
+    result.put("checks", checks)
+    return result
+  }
+
+  static def policyCheckObject(value: AbsolutePerformanceCheck): Object {
+    val result = obj()
+    result.put("scenarioId", value.scenarioId())
+    result.put("status", value.status().wireName())
+    result.put("medianNanos", value.medianNanos())
+    result.put("p95Nanos", value.p95Nanos())
+    result.put("medianCeilingNanos", JLong::valueOf(value.medianCeilingNanos()))
+    result.put("p95CeilingNanos", JLong::valueOf(value.p95CeilingNanos()))
+    result.put("message", value.message())
+    return result
+  }
+
+  static def scenarioObject(value: ScenarioResult): Object {
+    val warmups = arr()
+    foreach observation: IterationObservation in value.warmups() { warmups.add(observationObject(observation)) }
+    val measurements = arr()
+    foreach observation: IterationObservation in value.measurements() { measurements.add(observationObject(observation)) }
+    val summary: BenchmarkSummary? = value.summary()
+    val failure: BenchmarkFailure? = value.failure()
+    val result = obj()
+    result.put("id", value.metadata().id())
+    result.put("kind", value.metadata().kind().wireName())
+    result.put("workload", value.metadata().workload())
+    result.put("workloadHash", value.metadata().workloadHash())
+    result.put("runConfig", runConfigObject(value.runConfig()))
+    result.put("warmups", warmups)
+    result.put("measurements", measurements)
+    result.put("summary", if summary != null { summaryObject(summary) } else { null })
+    result.put("failure", if failure != null { failureObject(failure) } else { null })
+    return result
+  }
+
+  static def runConfigObject(value: BenchmarkRunConfig): Object {
+    val result = obj()
+    result.put("warmupIterations", JInteger::valueOf(value.warmupIterations()))
+    result.put("measuredIterations", JInteger::valueOf(value.measuredIterations()))
+    result.put("timeoutMillis", JLong::valueOf(value.timeoutMillis()))
+    return result
+  }
+
+  static def observationObject(value: IterationObservation): Object {
+    val metrics = value.sourceMetrics()
+    val sourceMetrics = obj()
+    sourceMetrics.put("sourceCount", JInteger::valueOf(metrics.sourceCount()))
+    sourceMetrics.put("lineCount", JInteger::valueOf(metrics.lineCount()))
+    sourceMetrics.put("byteCount", JLong::valueOf(metrics.byteCount()))
+    sourceMetrics.put("generatedClasses", JInteger::valueOf(metrics.generatedClasses()))
+    val phases = arr()
+    foreach phase: PhaseObservation in value.phases() {
+      val entry = obj()
+      entry.put("name", phase.name())
+      entry.put("elapsedNanos", JLong::valueOf(phase.elapsedNanos()))
+      entry.put("inputCount", JInteger::valueOf(phase.inputCount()))
+      entry.put("outputCount", JInteger::valueOf(phase.outputCount()))
+      phases.add(entry)
+    }
+    val result = obj()
+    result.put("index", JInteger::valueOf(value.index()))
+    result.put("kind", value.kind().wireName())
+    result.put("elapsedNanos", JLong::valueOf(value.elapsedNanos()))
+    result.put("exitCode", JInteger::valueOf(value.exitCode()))
+    result.put("sourceMetrics", sourceMetrics)
+    result.put("phases", phases)
+    return result
+  }
+
+  static def summaryObject(value: BenchmarkSummary): Object {
+    val result = obj()
+    result.put("medianNanos", JLong::valueOf(value.medianNanos()))
+    result.put("p95Nanos", JLong::valueOf(value.p95Nanos()))
+    result.put("minNanos", JLong::valueOf(value.minNanos()))
+    result.put("maxNanos", JLong::valueOf(value.maxNanos()))
+    return result
+  }
+
+  static def failureObject(value: BenchmarkFailure): Object {
+    val result = obj()
+    result.put("category", value.category().wireName())
+    result.put("message", value.message())
+    result.put("iteration", value.iteration())
+    return result
+  }
+
+  static def obj(): Map[String, Object?] = new LinkedHashMap[String, Object?]()
+
+  static def arr(): List[Object] = new ArrayList[Object]()
+
+  static def strings(values: List[String]): List[Object] {
+    val result = arr()
+    foreach value: String in values { result.add(value) }
+    return result
+  }
+
+  static def millis(nanos: Long): Double = (nanos as Double) / 1000000.0
+}

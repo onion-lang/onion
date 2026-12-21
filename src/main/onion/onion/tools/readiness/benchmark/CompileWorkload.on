@@ -1,0 +1,64 @@
+module onion.tools.readiness.benchmark
+
+import {
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+  java.security.MessageDigest
+  java.util.ArrayList
+  java.util.List
+}
+
+/** A fixed set of source files under a root, with their size and a SHA-256 over names and contents. */
+record CompileWorkload(id: String, label: String, root: Path, relativeFiles: List[String], sourceCount: Int, lineCount: Int, byteCount: Long, workloadHash: String) {
+public:
+  /** The sources' absolute paths, in order. */
+  def paths(): List[Path] {
+    val result: List[Path] = new ArrayList[Path]()
+    foreach relative: String in relativeFiles() { result.add(root().resolve(relative)) }
+    return result
+  }
+
+  /** Reads and hashes the files; each must exist under `root`. */
+  static def fromFiles(root: Path, id: String, label: String, relativeFiles: List[String]): CompileWorkload {
+    BenchmarkRequire::check(!relativeFiles.isEmpty(), "compile workload requires at least one source")
+    val normalizedRoot = root.toAbsolutePath().normalize()
+    val digest = MessageDigest::getInstance("SHA-256")
+    var lines = 0
+    var bytes = 0L
+    foreach relative: String in relativeFiles {
+      val path = normalizedRoot.resolve(relative).normalize()
+      BenchmarkRequire::check(path.startsWith(normalizedRoot), "workload source escapes root: " + relative)
+      BenchmarkRequire::check(Files::isRegularFile(path), "workload source does not exist: " + relative)
+      val content = Files::readAllBytes(path)
+      digest.update(relative.getBytes(StandardCharsets::UTF_8))
+      digest.update(0 as Byte)
+      digest.update(content)
+      bytes += content.length
+      lines += countLines(new String(content, StandardCharsets::UTF_8))
+    }
+    return new CompileWorkload(id, label, normalizedRoot, relativeFiles, relativeFiles.size(), lines, bytes, hex(digest.digest()))
+  }
+
+  /** Lowercase hexadecimal, two digits a byte. */
+  static def hex(bytes: Byte[]): String {
+    val digits = "0123456789abcdef"
+    val result = new StringBuilder()
+    foreach b: Byte in bytes {
+      val value = b & 255
+      result.append(digits.charAt(value / 16))
+      result.append(digits.charAt(value % 16))
+    }
+    return result.toString()
+  }
+
+private:
+  static def countLines(content: String): Int {
+    if content.isEmpty() { return 0 }
+    var count = 0
+    for var i = 0; i < content.length(); i += 1 {
+      if content.charAt(i) == '\n' { count += 1 }
+    }
+    return count + (if content.endsWith("\n") { 0 } else { 1 })
+  }
+}

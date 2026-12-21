@@ -6,6 +6,7 @@ import org.scalatest.OptionValues
 
 import java.util.concurrent.{CountDownLatch, ExecutorService, Executors, TimeUnit}
 import java.util.concurrent.atomic.AtomicBoolean
+import scala.jdk.CollectionConverters.*
 
 class BenchmarkEngineSpec extends AnyFunSpec with Matchers with OptionValues:
   private final class SequenceClock(values: Seq[Long]) extends NanoClock:
@@ -13,7 +14,7 @@ class BenchmarkEngineSpec extends AnyFunSpec with Matchers with OptionValues:
     override def nanoTime(): Long = iterator.next()
 
   private def metadata =
-    ScenarioMetadata("steady-fresh:test", ScenarioKind.SteadyFresh, "test", "hash")
+    ScenarioMetadata("steady-fresh:test", ScenarioKind.STEADY_FRESH, "test", "hash")
 
   // The timeout counts from submit, so a thread that has not started yet can
   // time out a task that never ran (#3141). Start it first, and give the
@@ -26,16 +27,16 @@ class BenchmarkEngineSpec extends AnyFunSpec with Matchers with OptionValues:
 
   private def payload =
     IterationPayload(
-      phases = Vector.empty,
-      sourceMetrics = SourceMetrics(1, 1, 1L, 1),
-      exitCode = 0
+      Vector.empty[PhaseObservation].asJava,
+      SourceMetrics(1, 1, 1L, 1),
+      0
     )
 
   describe("BenchmarkEngine"):
     it("keeps warmups separate and summarizes only measurements"):
       var calls = 0
       val scenario = new BenchmarkScenario:
-        override val metadata: ScenarioMetadata = BenchmarkEngineSpec.this.metadata
+        override def metadata(): ScenarioMetadata = BenchmarkEngineSpec.this.metadata
         override def open(): BenchmarkSession = new BenchmarkSession:
           override def runIteration(index: Int): IterationPayload =
             calls += 1
@@ -50,19 +51,19 @@ class BenchmarkEngineSpec extends AnyFunSpec with Matchers with OptionValues:
       val result = try engine.run(scenario) finally engine.close()
 
       calls shouldBe 3
-      result.warmups.map(_.elapsedNanos) shouldBe Vector(5L)
-      result.measurements.map(_.elapsedNanos) shouldBe Vector(7L, 11L)
-      result.summary shouldBe Some(BenchmarkSummary(9L, 11L, 7L, 11L))
-      result.failure shouldBe None
+      result.warmups.asScala.map(_.elapsedNanos) shouldBe Seq(5L)
+      result.measurements.asScala.map(_.elapsedNanos) shouldBe Seq(7L, 11L)
+      result.summary shouldBe BenchmarkSummary(9L, 11L, 7L, 11L)
+      result.failure shouldBe null
 
     it("returns completed observations when a later iteration fails"):
       var calls = 0
       val scenario = new BenchmarkScenario:
-        override val metadata: ScenarioMetadata = BenchmarkEngineSpec.this.metadata
+        override def metadata(): ScenarioMetadata = BenchmarkEngineSpec.this.metadata
         override def open(): BenchmarkSession = new BenchmarkSession:
           override def runIteration(index: Int): IterationPayload =
             calls += 1
-            if calls == 3 then throw BenchmarkScenarioException("compiler failed")
+            if calls == 3 then throw new BenchmarkScenarioException("compiler failed")
             payload
 
       val executor = Executors.newSingleThreadExecutor()
@@ -75,15 +76,15 @@ class BenchmarkEngineSpec extends AnyFunSpec with Matchers with OptionValues:
 
       result.warmups.size shouldBe 1
       result.measurements.size shouldBe 1
-      result.summary shouldBe None
-      result.failure.value.category shouldBe FailureCategory.ScenarioFailure
-      result.failure.value.iteration shouldBe Some(1)
+      result.summary shouldBe null
+      Option(result.failure).value.category shouldBe FailureCategory.SCENARIO_FAILURE
+      Option(result.failure).value.iteration shouldBe Integer.valueOf(1)
 
     it("marks an iteration timeout as a scenario failure"):
       val entered = new CountDownLatch(1)
       val release = new CountDownLatch(1)
       val scenario = new BenchmarkScenario:
-        override val metadata: ScenarioMetadata = BenchmarkEngineSpec.this.metadata
+        override def metadata(): ScenarioMetadata = BenchmarkEngineSpec.this.metadata
         override def open(): BenchmarkSession = new BenchmarkSession:
           override def runIteration(index: Int): IterationPayload =
             entered.countDown()
@@ -93,7 +94,7 @@ class BenchmarkEngineSpec extends AnyFunSpec with Matchers with OptionValues:
       val executor = started(Executors.newSingleThreadExecutor())
       val engine = new BenchmarkEngine(
         BenchmarkRunConfig(0, 1, iterationTimeoutMillis),
-        NanoClock.System,
+        new SystemNanoClock(),
         executor
       )
       val result =
@@ -103,8 +104,8 @@ class BenchmarkEngineSpec extends AnyFunSpec with Matchers with OptionValues:
           engine.close()
 
       entered.getCount shouldBe 0L
-      result.failure.value.message should include ("timed out")
-      result.measurements shouldBe empty
+      Option(result.failure).value.message should include ("timed out")
+      result.measurements.asScala shouldBe empty
 
     it("defers session cleanup when a timed-out iteration ignores interruption"):
       val entered = new CountDownLatch(1)
@@ -113,7 +114,7 @@ class BenchmarkEngineSpec extends AnyFunSpec with Matchers with OptionValues:
       val running = new AtomicBoolean(false)
       val closeWhileRunning = new AtomicBoolean(false)
       val scenario = new BenchmarkScenario:
-        override val metadata: ScenarioMetadata = BenchmarkEngineSpec.this.metadata
+        override def metadata(): ScenarioMetadata = BenchmarkEngineSpec.this.metadata
         override def open(): BenchmarkSession = new BenchmarkSession:
           override def runIteration(index: Int): IterationPayload =
             running.set(true)
@@ -131,7 +132,7 @@ class BenchmarkEngineSpec extends AnyFunSpec with Matchers with OptionValues:
       val executor = started(Executors.newSingleThreadExecutor())
       val engine = new BenchmarkEngine(
         BenchmarkRunConfig(0, 1, iterationTimeoutMillis),
-        NanoClock.System,
+        new SystemNanoClock(),
         executor
       )
       val result =
@@ -145,14 +146,14 @@ class BenchmarkEngineSpec extends AnyFunSpec with Matchers with OptionValues:
           engine.close()
 
       closed.await(1L, TimeUnit.SECONDS) shouldBe true
-      result.failure.value.message should include ("timed out")
+      Option(result.failure).value.message should include ("timed out")
 
     it("rejects nonzero scenario exit codes"):
       val scenario = new BenchmarkScenario:
-        override val metadata: ScenarioMetadata = BenchmarkEngineSpec.this.metadata
+        override def metadata(): ScenarioMetadata = BenchmarkEngineSpec.this.metadata
         override def open(): BenchmarkSession = new BenchmarkSession:
           override def runIteration(index: Int): IterationPayload =
-            payload.copy(exitCode = 7)
+            IterationPayload(payload.phases, payload.sourceMetrics, 7)
 
       val executor = Executors.newSingleThreadExecutor()
       val engine = new BenchmarkEngine(
@@ -162,13 +163,13 @@ class BenchmarkEngineSpec extends AnyFunSpec with Matchers with OptionValues:
       )
       val result = try engine.run(scenario) finally engine.close()
 
-      result.measurements shouldBe empty
-      result.failure.value.category shouldBe FailureCategory.ScenarioFailure
-      result.failure.value.message should include ("exit code 7")
+      result.measurements.asScala shouldBe empty
+      Option(result.failure).value.category shouldBe FailureCategory.SCENARIO_FAILURE
+      Option(result.failure).value.message should include ("exit code 7")
 
     it("classifies invalid timing data as an invalid measurement"):
       val scenario = new BenchmarkScenario:
-        override val metadata: ScenarioMetadata = BenchmarkEngineSpec.this.metadata
+        override def metadata(): ScenarioMetadata = BenchmarkEngineSpec.this.metadata
         override def open(): BenchmarkSession = new BenchmarkSession:
           override def runIteration(index: Int): IterationPayload = payload
 
@@ -180,12 +181,12 @@ class BenchmarkEngineSpec extends AnyFunSpec with Matchers with OptionValues:
       )
       val result = try engine.run(scenario) finally engine.close()
 
-      result.measurements shouldBe empty
-      result.failure.value.category shouldBe FailureCategory.InvalidMeasurement
+      result.measurements.asScala shouldBe empty
+      Option(result.failure).value.category shouldBe FailureCategory.INVALID_MEASUREMENT
 
     it("records the effective run configuration in the scenario result"):
       val scenario = new BenchmarkScenario:
-        override val metadata: ScenarioMetadata = BenchmarkEngineSpec.this.metadata
+        override def metadata(): ScenarioMetadata = BenchmarkEngineSpec.this.metadata
         override def open(): BenchmarkSession = new BenchmarkSession:
           override def runIteration(index: Int): IterationPayload = payload
 

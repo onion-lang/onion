@@ -10,67 +10,69 @@ import onion.tools.readiness.policy.{
 import org.scalatest.funspec.AnyFunSpec
 import org.scalatest.matchers.should.Matchers
 
+import scala.jdk.CollectionConverters.*
+
 class BenchmarkRenderSpec extends AnyFunSpec with Matchers:
   private val scenario =
     ScenarioResult(
       ScenarioMetadata(
         "steady-fresh:onionc:hello",
-        ScenarioKind.SteadyFresh,
+        ScenarioKind.STEADY_FRESH,
         "run/Hello.on",
         "abc"
       ),
-      runConfig = BenchmarkRunConfig(0, 1, 30000L),
-      warmups = Vector.empty,
-      measurements = Vector(
+      BenchmarkRunConfig(0, 1, 30000L),
+      Vector.empty[IterationObservation].asJava,
+      Vector(
         IterationObservation(
           0,
-          ObservationKind.Measurement,
+          ObservationKind.MEASUREMENT,
           1000000L,
-          Vector(PhaseObservation("Parsing", 100L, 1, 1)),
+          Vector(PhaseObservation("Parsing", 100L, 1, 1)).asJava,
           SourceMetrics(1, 1, 10L, 1),
           0
         )
-      ),
-      summary = Some(BenchmarkSummary(1000000L, 1000000L, 1000000L, 1000000L)),
-      failure = None
+      ).asJava,
+      BenchmarkSummary(1000000L, 1000000L, 1000000L, 1000000L),
+      null
     )
 
   private val report =
     PerformanceBenchmarkReport(
-      schemaVersion = PerformanceBenchmarkReport.CurrentSchemaVersion,
-      generatedAt = "2026-07-24T00:00:00Z",
-      git = GitMetadata("deadbeef", dirty = false),
-      environment = EnvironmentMetadata(
-        javaVendor = "Eclipse Adoptium",
-        javaVersion = "21",
-        osName = "Linux",
-        osArch = "amd64",
-        osReleaseId = "ubuntu",
-        osReleaseVersion = "24.04",
-        processors = 2,
-        totalMemoryBytes = 4294967296L,
-        maxHeapBytes = 2147483648L,
-        garbageCollectors = Vector("G1 Young Generation", "G1 Old Generation"),
-        jvmArguments = Vector("-Xmx2g")
+      PerformanceBenchmarkReport.currentSchemaVersion(),
+      "2026-07-24T00:00:00Z",
+      GitMetadata("deadbeef", false),
+      EnvironmentMetadata(
+        "Eclipse Adoptium",
+        "21",
+        "Linux",
+        "amd64",
+        "ubuntu",
+        "24.04",
+        2,
+        4294967296L,
+        2147483648L,
+        Vector("G1 Young Generation", "G1 Old Generation").asJava,
+        Vector("-Xmx2g").asJava
       ),
-      runConfig = BenchmarkRunConfig(0, 1, 30000L),
-      scenarios = Vector(scenario),
-      failures = Vector.empty,
-      policy = AbsolutePerformanceEvaluation(
-        referenceLane = true,
-        applicabilityReason = "reference environment matched",
-        checks = Vector(
+      BenchmarkRunConfig(0, 1, 30000L),
+      Vector(scenario).asJava,
+      Vector.empty[BenchmarkFailure].asJava,
+      AbsolutePerformanceEvaluation(
+        true,
+        "reference environment matched",
+        Vector(
           AbsolutePerformanceCheck(
-            scenarioId = "steady-fresh:onionc:hello",
-            status = PolicyCheckStatus.Pass,
-            medianNanos = Some(1000000L),
-            p95Nanos = Some(1000000L),
-            medianCeilingNanos = 150000000L,
-            p95CeilingNanos = 300000000L,
-            message = "within absolute ceiling"
+            "steady-fresh:onionc:hello",
+            PolicyCheckStatus.PASS,
+            java.lang.Long.valueOf(1000000L),
+            java.lang.Long.valueOf(1000000L),
+            150000000L,
+            300000000L,
+            "within absolute ceiling"
           )
-        ),
-        overallStatus = PolicyOverallStatus.Pass
+        ).asJava,
+        PolicyOverallStatus.PASS
       )
     )
 
@@ -78,7 +80,7 @@ class BenchmarkRenderSpec extends AnyFunSpec with Matchers:
     it("writes schema-versioned JSON with raw nanosecond observations"):
       val json = BenchmarkRender.json(report)
       Json.parseOrNull(json) should not be null
-      PerformanceBenchmarkReport.CurrentSchemaVersion shouldBe 3
+      PerformanceBenchmarkReport.currentSchemaVersion() shouldBe 3
       json should include ("\"schemaVersion\": 3")
       json should include ("\"elapsedNanos\": 1000000")
       json should include ("\"kind\": \"steady-fresh\"")

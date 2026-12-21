@@ -24,8 +24,6 @@ import {
   org.objectweb.asm.tree.ClassNode
   org.objectweb.asm.tree.FieldNode
   org.objectweb.asm.tree.MethodNode
-  scala.Option as SOption
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /** Source-level types from a class file. A usable OnionSignature takes precedence over a JVM Signature. */
@@ -88,7 +86,7 @@ public:
     val expressions = new ArrayList[AST.Expression]()
     foreach text in reader.contractTexts(node, name) {
       val parsed = ContractText::read(text)
-      if parsed.isDefined() { expressions.add(parsed.get()) }
+      if parsed.isPresent() { expressions.add(parsed.get()) }
     }
     return List::copyOf(expressions)
   }

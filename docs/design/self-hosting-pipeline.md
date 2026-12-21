@@ -9,7 +9,8 @@ parsing -> rewriting -> typing -> tail calls -> mutual recursion -> bytecode -> 
 
 | Part | Onion source |
 |---|---|
-| The phase loop, the phase list, the request, the default run | `pipeline/PipelineRunner.on` |
+| The phase loop, the phase list, the request | `pipeline/PipelineRunner.on` |
+| Public entry point for files and in-memory sources | `OnionCompiler.on` |
 | Parsing phase and the per-file parse loop | `parser/ParsingPhase.on`, `Parsing.on` |
 | Typing phase (runs `Typing`) | `typing/TypingPhase.on` |
 | Bytecode phase | `backend/BytecodeGenerationPhase.on` |
@@ -28,11 +29,13 @@ What the loop does:
 
 ## What stays in Scala, and why
 
-`OnionCompiler` stays as a thin Scala facade: Scala tools still call it. It loads the Onion run
-(`DefaultCompilerRun`) by name through the `CompilerRun` trait. These types stay too, because
-Scala code still names them: `CompilerPhase`, `PhaseContext` (the verification and rewriting
+`OnionCompiler` constructs the pipeline directly. Its `compileSources` method
+accepts a JVM list. The overloads accepting a Scala `Seq` remain available for
+callers that use them.
+
+Scala code still names `CompilerPhase`, `PhaseContext` (the verification and rewriting
 phases), `CompilationResult`, `CompilationOutcome`, `DebugArtifacts`, `PhaseTiming`,
-`CompileProfile*` (the facade and `CompilerConfig`), `Processor` (`Typing`, the optimizations),
+`CompileProfile*` (`CompilerConfig`), `Processor` (`Typing`, the optimizations),
 and `ASTBuilder` (the JavaCC parser, which is Java). Move each once its Scala users are gone
 ([self-hosting-endgame.md](self-hosting-endgame.md), "The rule: top-down").
 

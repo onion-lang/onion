@@ -40,7 +40,7 @@ import {
  * `--warn error`, warnings become errors after typing, after the optimizations and after the
  * contract checks. Each phase's time and input/output sizes are recorded for the profile.
  *
- * `OnionCompiler` reaches it by name; there is no Scala copy (docs/design/self-hosting-pipeline.md).
+ * `OnionCompiler` constructs the runner directly (docs/design/self-hosting-pipeline.md).
  */
 final class PipelineRunner {
   val phases: CompilationPhases
@@ -230,13 +230,4 @@ public:
     }
     return result
   }
-}
-
-/** One compilation with the compiler's own phases; `OnionCompiler` loads it by name. */
-final class DefaultCompilerRun conforms onion.compiler.CompilerRun {
-public:
-  def this { }
-  def compile(sources: SSeq[onion.compiler.InputSource], config: CompilerConfig): CompilationResult =
-    new PipelineRunner(PipelineRunner::defaultPhases(config))
-      .run(new CompilationRequest(onion.compiler.source.InputSourceAdapter::fromInputSources(sources), config))
 }

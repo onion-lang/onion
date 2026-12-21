@@ -47,7 +47,7 @@ public:
     try {
       val inputs = new ArrayList[InputSource]()
       for var i: Int = 0; i < names.size(); i++ { inputs.add(new StringInputSource(texts[i], names[i])) }
-      val result = new OnionCompiler(config).compileDetailed(CollectionConverters::asScala(inputs).toSeq())
+      val result = new OnionCompiler(config).compileSources(inputs)
       val problems = new ArrayList[CompileProblem]()
       foreach e in CollectionConverters::asJava(result.allErrors()) {
         val error = e as CompileError

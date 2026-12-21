@@ -1,0 +1,42 @@
+import {
+  java.nio.file.Path
+  java.util.ArrayList
+  onion.compiler.CompilerConfig
+  onion.compiler.FileInputSource
+  onion.compiler.InputSource
+  onion.compiler.OnionCompiler
+  onion.compiler.exceptions.CompilationException
+  regression.CorpusSuite
+}
+
+class CompilerCrashRegressionSpec extends CorpusSuite {
+  def checkFile(file: Path, group: String): void {
+    test(group + " compiles without crashing on " + file.getFileName()) {
+      val inputs = new ArrayList[InputSource]()
+      inputs.add(new FileInputSource(file.toString()))
+      val config = new CompilerConfig(["."], null, "UTF-8", "", 10)
+      try {
+        val result = new OnionCompiler(config).compileDetailed(inputs)
+        foreach error in result.allErrors() {
+          assert(error.errorCodeOrNull() != "I0000", error.message())
+        }
+      } catch e: CompilationException {
+        // Invalid input can legitimately stop compilation with a user diagnostic.
+      }
+    }
+  }
+
+  def corpus(directory: String): void {
+    val files = filesIn(directory, ".on")
+    test("finds programs in " + directory) { assert(!files.isEmpty()) }
+    foreach file in files { checkFile(file, directory) }
+  }
+
+public:
+  def this {
+    corpus("src/test/resources/crash-corpus")
+    corpus("run")
+  }
+}
+
+new CompilerCrashRegressionSpec().run()

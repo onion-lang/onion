@@ -1,0 +1,97 @@
+import {
+  java.lang.Integer as JInt
+  java.lang.Long as JLong
+  java.nio.file.Files
+  java.util.ArrayList
+  java.util.Collections
+  java.util.Random
+  java.util.regex.MatchResult
+  java.util.regex.Pattern
+  onion.compiler.exceptions.CompilationException
+  regression.CorpusSuite
+}
+
+/** Keep the seed, sorted input order and sequence of random draws reproducible. */
+class MutationFuzzSpec extends CorpusSuite {
+  val rng: Random = new Random(JLong::parseLong(System::getProperty("onion.fuzz.seed", "20260610")))
+  val perFile: Int = JInt::parseInt(System::getProperty("onion.fuzz.mutations", "60"))
+  val budget: Int = JInt::parseInt(System::getProperty("onion.fuzz.maxTotal", "3000"))
+  val words: Pattern = Pattern::compile("[A-Za-z][A-Za-z0-9]*")
+  val braces: Pattern = Pattern::compile("[{}]")
+
+  def replaceOne(src: String, pattern: Pattern, replacement: String): String {
+    val matches = pattern.matcher(src).results().toList()
+    if matches.isEmpty() { return src }
+    val hit: MatchResult = matches.get(rng.nextInt(matches.size()))
+    return src.substring(0, hit.start()) + replacement + src.substring(hit.end())
+  }
+
+  def mutate(src: String): String {
+    select rng.nextInt(7) {
+      case 0:
+        if src.length() < 10 { return src }
+        val start = rng.nextInt(src.length() - 5)
+        val length = 1 + rng.nextInt(java.lang.Math::min(20, src.length() - start - 1))
+        return src.substring(0, start) + src.substring(start + length)
+      case 1:
+        val lines = new ArrayList[String](src.lines().toList())
+        if lines.size() < 2 { return src }
+        Collections::swap(lines, rng.nextInt(lines.size()), rng.nextInt(lines.size()))
+        return String::join("\n", lines)
+      case 2: return replaceOne(src, braces, "")
+      case 3:
+        if src.length() < 10 { return src }
+        return src.substring(0, 5 + rng.nextInt(src.length() - 5))
+      case 4: return replaceOne(src, words, "null")
+      case 5:
+        val lines = new ArrayList[String](src.lines().toList())
+        if lines.isEmpty() { return src }
+        val index = rng.nextInt(lines.size())
+        lines.add(index + 1, lines.get(index))
+        return String::join("\n", lines)
+      else: return src.replaceFirst("String", "Int")
+    }
+  }
+
+  def crash(source: String): String {
+    try {
+      foreach error in errors(source, "Fuzz.on", 10) {
+        if error.errorCodeOrNull() == "I0000" { return "I0000: " + error.message() }
+      }
+    } catch e: CompilationException {
+      // Expected rejection of invalid source.
+    } catch e: Throwable {
+      return "ESCAPED " + e.getClass().getName() + ": " + e.getMessage()
+    }
+    return ""
+  }
+
+public:
+  def this {
+    test("no mutant of the run/ examples crashes the compiler") {
+      val seeds = filesIn("run", ".on")
+      assert(!seeds.isEmpty())
+      val count = java.lang.Math::max(1, java.lang.Math::min(perFile, budget / seeds.size()))
+      val failures = new ArrayList[String]()
+      foreach seed in seeds {
+        val original = Files::readString(seed)
+        for var i = 0; i < count; i++ {
+          var code = original
+          val steps = 1 + rng.nextInt(3)
+          for var j = 0; j < steps; j++ { code = mutate(code) }
+          val reason = crash(code)
+          if !reason.isEmpty() {
+            val dir = Files::createDirectories(repo("target/onion-fuzz"))
+            val name = seed.getFileName().toString()
+            val output = dir.resolve(name.substring(0, name.length() - 3) + "-" + i + ".on")
+            Files::writeString(output, code)
+            failures.add(output.toString() + " " + reason)
+          }
+        }
+      }
+      assert(failures.isEmpty(), failures.size() + " mutants crashed the compiler:\n" + String::join("\n", failures))
+    }
+  }
+}
+
+new MutationFuzzSpec().run()

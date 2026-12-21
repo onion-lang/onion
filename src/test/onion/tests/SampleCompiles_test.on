@@ -1,0 +1,31 @@
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  regression.CorpusSuite
+}
+
+class SampleCompilesSpec extends CorpusSuite {
+  def sample(file: Path): void {
+    val name = file.getFileName().toString()
+    test("compiler accepts run/" + name) {
+      val problems = errorMessages(Files::readString(file), name, 100)
+      assert(problems.isEmpty(), String::join("\n", problems))
+    }
+    test("shell accepts run/" + name) {
+      assert(compiles(Files::readString(file), name))
+    }
+  }
+
+public:
+  def this {
+    val files = filesIn("run", ".on")
+    test("finds sample programs") { assert(!files.isEmpty()) }
+    test("shell corpus has distinct sample names") {
+      assert(!files.isEmpty())
+      assertEquals(new java.util.HashSet[Path](files).size(), files.size())
+    }
+    foreach file in files { sample(file) }
+  }
+}
+
+new SampleCompilesSpec().run()

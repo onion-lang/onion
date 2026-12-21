@@ -1,0 +1,28 @@
+module regression
+
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.Collections
+}
+
+class CorpusSuite extends ShellSuite {
+public:
+  def this {}
+
+  def repo(path: String): Path = Path::of("../../..").resolve(path)
+
+  def filesIn(directory: String, suffix: String): List[Path] {
+    val files = new ArrayList[Path]()
+    try (val stream = Files::list(repo(directory))) {
+      val each = stream.iterator()
+      while each.hasNext() {
+        val file: Path = each.next()
+        if Files::isRegularFile(file) && file.toString().endsWith(suffix) { files.add(file) }
+      }
+    }
+    Collections::sort(files)
+    return files
+  }
+}

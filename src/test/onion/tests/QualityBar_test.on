@@ -1,0 +1,90 @@
+import {
+  java.lang.Integer as JInt
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.HashMap
+  java.util.regex.Pattern
+  onion.compiler.SemanticError
+  regression.CorpusSuite
+}
+
+class QualityBarSpec extends CorpusSuite {
+  def rows(path: String): Map[String, String] {
+    val result = new HashMap[String, String]()
+    foreach line in Files::readAllLines(repo(path)) {
+      if line.startsWith("| ") {
+        val cells = line.split("\\|")
+        if cells.length > 5 && cells[1].trim().matches("\\d+") {
+          result.put(cells[1].trim(), cells[4].trim())
+        }
+      }
+    }
+    return result
+  }
+
+  def number(rows: Map[String, String], key: String): Int {
+    assert(rows.containsKey(key), "Missing row " + key)
+    val matcher = Pattern::compile("\\d+").matcher(rows.get(key))
+    assert(matcher.find(), rows.get(key))
+    return JInt::parseInt(matcher.group())
+  }
+
+  def checkCount(recorded: Int, actual: Int, tolerance: Int): void {
+    assert(recorded <= actual && actual - recorded <= tolerance,
+      "Recorded " + recorded + ", measured " + actual + ", tolerance " + tolerance)
+  }
+
+  // Generated cases count once here. Keep the historical bounds on this approximation.
+  def declared(root: String, suffix: String): Int {
+    val declaration = Pattern::compile("\\b(?:it|they|test)\\s*\\(")
+    var total = 0
+    try (val walk = Files::walk(repo(root))) {
+      val each = walk.iterator()
+      while each.hasNext() {
+        val file: Path = each.next()
+        if file.toString().endsWith(suffix) {
+          val matcher = declaration.matcher(Files::readString(file))
+          while matcher.find() { total += 1 }
+        }
+      }
+    }
+    assert(total > 0, "No declarations in " + root)
+    return total
+  }
+
+public:
+  def this {
+    val en = rows("docs/quality-bar.md")
+    val ja = rows("docs/ja/quality-bar.md")
+    val samples = filesIn("run", ".on")
+    test("sample count tracks run/*.on") {
+      checkCount(number(en, "2"), samples.size(), 20)
+    }
+    test("large program count tracks samples with at least 100 lines") {
+      var large = 0
+      foreach sample in samples { if Files::readAllLines(sample).size() >= 100 { large += 1 } }
+      checkCount(number(en, "3"), large, 20)
+    }
+    test("English and Japanese guides have the recorded number of files") {
+      val guides = filesIn("docs/guide", ".md").size()
+      assertEquals(filesIn("docs/ja/guide", ".md").size(), guides)
+      assertEquals(number(en, "6"), guides)
+    }
+    test("diagnostic count tracks SemanticError") {
+      checkCount(number(en, "7"), SemanticError::values().length, 10)
+    }
+    test("recorded test count tracks the declarations in both runners") {
+      val nativeCount = declared("src/test/onion/tests", "_test.on") +
+        declared("batteries/llm/src/test/onion/tests", "_test.on")
+      val total = nativeCount + declared("src/test/scala", ".scala")
+      val recorded = number(en, "1")
+      assert(recorded >= total * 9 / 10 && recorded <= total * 2,
+        "Recorded " + recorded + " tests for " + total + " declarations")
+    }
+    test("the Japanese copy carries the same measured figures") {
+      foreach key in ["1", "2", "3", "6", "7"] { assertEquals(number(ja, key), number(en, key)) }
+    }
+  }
+}
+
+new QualityBarSpec().run()

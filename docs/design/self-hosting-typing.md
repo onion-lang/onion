@@ -182,8 +182,11 @@ check. The E0003 hints (the qualified form, E0124 for a class name) are there to
   (`-Donion.expressiondispatch=scala`, stand-in `ExpressionDispatchSupport`). Operator kinds
   cross as opaque values the host names once, when the class is created.
 
-Each has its own Scala host (`TypeNodeHost`, `ExpressionDispatchHost`), so other threads'
-`BodyHost` changes do not collide.
+The written-type part has no Scala host any more: `Typing` calls it through the trait
+`TypeNodeResolution`, and `OnionTypeNodes.on` reaches the typing itself (its class
+`TypeNodeAccess`). What Onion cannot spell in Scala, such as a `case object` error, a Scala
+collection, a by-name or varargs argument, goes through `ScalaInterop`, one small Scala object
+shared by every folded part. The dispatch part keeps its host (`ExpressionDispatchHost`).
 
 | Check | Result |
 |---|---|

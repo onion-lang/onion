@@ -1,0 +1,37 @@
+package onion.compiler.typing
+
+import java.util.{List => JList, Map => JMap}
+import java.util.function.Supplier
+import scala.jdk.CollectionConverters.*
+
+import onion.compiler.SemanticError
+
+/**
+ * What code written in Onion cannot spell when it calls the Scala parts of the compiler:
+ * a Scala `case object`, a varargs or by-name argument, a Scala collection built from a Java
+ * one. Generic on purpose: each method serves every Onion part that talks to Scala directly,
+ * and the object goes when the Scala it bridges to does (docs/design/self-hosting-endgame.md).
+ */
+object ScalaInterop {
+  /** The semantic error named `name` (`"CLASS_NOT_FOUND"`); Onion cannot name a Scala case object. */
+  def semanticError(name: String): SemanticError =
+    Class.forName("onion.compiler.SemanticError$" + name + "$").getField("MODULE$").get(null).asInstanceOf[SemanticError]
+
+  /** `items` as the `Seq` a Scala varargs parameter takes. */
+  def varargs(items: Array[AnyRef]): Seq[AnyRef] = items.toSeq
+
+  def list[A](items: JList[A]): List[A] = items.asScala.toList
+  def map[K, V](entries: JMap[K, V]): Map[K, V] = entries.asScala.toMap
+  def emptyMap[K, V]: Map[K, V] = Map.empty
+  def orNull[A >: Null](value: Option[A]): A = value.orNull
+
+  /** `scope ++ params`: Onion cannot call a symbolic method. */
+  def scopeWith(scope: TypeParamScope, params: JList[TypeParam]): TypeParamScope = scope ++ params.asScala.toSeq
+  /** Links the placeholder that stood in for a type parameter to the parameter it became (#2308): a Scala setter. */
+  def link(placeholder: onion.compiler.TypedAST.TypeVariableType, resolved: onion.compiler.TypedAST.TypeVariableType): Unit =
+    placeholder.resolvedParameter = resolved
+
+  /** A by-name argument evaluated from `block`. */
+  def byName[A](block: Supplier[A]): () => A = () => block.get()
+  def thunk(block: Runnable): () => Unit = () => block.run()
+}

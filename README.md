@@ -313,6 +313,7 @@ Parsing -> Rewriting -> Typing -> Tail call optimization
 - [TypingRun](src/main/onion-late/onion/compiler/typing/TypingRun.on) processes declarations, members and bodies across all source files before checking duplicates, effects and contracts.
 - With Python 3.10+ and a JDK, run `python build.py dist` to build `target/standalone/onion-dist.zip` without sbt. The first run downloads the dependencies pinned in `project/dependencies.lock`. Use `--offline` once cached.
 - `python build.py assembly` creates a self-contained `target/standalone/onion-assembly.jar`. Run it with `java -jar target/standalone/onion-assembly.jar --help`.
+- `python build.py maven` builds and verifies binaries, source archives, Javadoc and POMs for both Maven modules under `target/standalone/maven`. The default version is `0.0.0-local`. This command does not sign or upload files.
 - `python build.py test-onion` runs the [Onion test suites](src/test/onion/tests) with the built-in [FunSuite](docs/tools/project-cli.md#named-tests-in-onion). It needs neither JUnit nor ScalaTest.
 - `python build.py test` rebuilds the compiler, runs the Onion suites including bootstrap and JDK jar compatibility checks, then packages and tests the LLM battery against a local fake service. No API key is needed. Run the existing full suite as well while tests migrate from ScalaTest.
 - Use `python build.py test-llm` for the battery alone. The old `test-java` command now runs the same core suites as `test-onion`. A successful battery run writes `target/standalone/onion-llm.jar`.

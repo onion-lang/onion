@@ -177,7 +177,7 @@ public sealed interface Option<T> permits Option.Some, Option.None {
     <U> Option<U> flatMap(Function1<T, Option<U>> f);
 
     /**
-     * Monadic bind used by do-notation: do[Option] '{' x <- opt; ... '}'.
+     * Monadic bind used by do-notation: do[Option] '{' x &lt;- opt; ... '}'.
      */
     default <U> Option<U> bind(Function1<T, Option<U>> f) {
         return flatMap(f);

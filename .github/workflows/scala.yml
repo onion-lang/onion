@@ -16,7 +16,7 @@ jobs:
         distribution: 'temurin'
         java-version: '21'
     - name: Bootstrap and test the compiler and LLM battery without sbt
-      run: python3 build.py test
+      run: python3 build.py test --with-maven
     - name: Check the source installer and its standalone jar
       env:
         ONION_INSTALL_DIR: ${{ runner.temp }}/onion-local

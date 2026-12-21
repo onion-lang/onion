@@ -14,17 +14,13 @@ import {
  *   a < b       push a, push b, compare and branch, leaving true or false
  *   a && b      push a; if false the answer is false, else it is b
  *   a ?: b      push a; if it is null, drop it and push b
- *
- * It writes the same instructions as `TermEmitter`, the Scala class it replaces, which
- * stays as the stand-in for a compiler built without this class
- * (docs/design/self-hosting-bootstrap.md, "late sources").
  */
-final class OnionOperators conforms OperatorEmitter {
+final class OnionOperators {
   val gen: GeneratorAdapter
-  val sink: TermSink
+  val sink: OnionCodeVisitor
 
 public:
-  def this(gen: GeneratorAdapter, sink: TermSink) {
+  def this(gen: GeneratorAdapter, sink: OnionCodeVisitor) {
     this.gen = gen
     this.sink = sink
   }
@@ -70,7 +66,7 @@ public:
         sink.visit(node.operand())
       case "MINUS":
         sink.visit(node.operand())
-        gen.math(GeneratorAdapter::NEG, CodegenGlue::asmType(node.`type`()))
+        gen.math(GeneratorAdapter::NEG, AsmUtil::asmType(node.`type`()))
         // `-x` keeps a Byte/Short operand's type, but `ineg` works on the whole int:
         // narrow back, or `-(-128B)` leaves 128 in a Byte slot (#2297). Char is left
         // alone so `-c` stays the int Java gives (-97 for 'a').
@@ -108,14 +104,14 @@ public:
 private:
   def arithmetic(node: TypedAST.BinaryTerm, operation: Int, tp: TypedAST.Type): void {
     pushOperands(node)
-    gen.math(operation, CodegenGlue::asmType(tp))
+    gen.math(operation, AsmUtil::asmType(tp))
   }
 
   def comparison(node: TypedAST.BinaryTerm, mode: Int): void {
     pushOperands(node)
     val isTrue = gen.newLabel()
     val end = gen.newLabel()
-    gen.ifCmp(CodegenGlue::asmType(node.lhs().`type`()), mode, isTrue)
+    gen.ifCmp(AsmUtil::asmType(node.lhs().`type`()), mode, isTrue)
     gen.push(false)
     gen.goTo(end)
     gen.visitLabel(isTrue)
@@ -141,12 +137,12 @@ private:
   // pushed lhs would be lost on the exceptional path (#669). Both go through locals then.
   // `&&`, `||` and `?:` do not need this: their branch consumes lhs before rhs runs.
   def pushOperands(node: TypedAST.BinaryTerm): void {
-    if TermContainsTry::contains(node.rhs()) {
+    if MethodScans::contains(node.rhs()) {
       sink.visit(node.lhs())
-      val left = gen.newLocal(CodegenGlue::asmType(node.lhs().`type`()))
+      val left = gen.newLocal(AsmUtil::asmType(node.lhs().`type`()))
       gen.storeLocal(left)
       sink.visit(node.rhs())
-      val right = gen.newLocal(CodegenGlue::asmType(node.rhs().`type`()))
+      val right = gen.newLocal(AsmUtil::asmType(node.rhs().`type`()))
       gen.storeLocal(right)
       gen.loadLocal(left)
       gen.loadLocal(right)

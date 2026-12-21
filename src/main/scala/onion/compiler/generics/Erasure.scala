@@ -1,22 +1,16 @@
 package onion.compiler.generics
 
 import onion.compiler.TypedAST
-import onion.compiler.backend.asm.AsmCodeGeneration
-import org.objectweb.asm.{Type => AsmType}
+import org.objectweb.asm.{Type as AsmType}
 
-/**
-  * Erasure helpers for the Onion generics implementation.
-  *
-  * Onion uses an erasure-based model on the JVM, so type variables and type applications
-  * must be erased consistently across typing and bytecode generation.
-  */
-object Erasure {
-  /**
-    * Compute the erased ASM type for a TypedAST type.
-    * Delegates to the code generator's own.
-    */
-  def asmType(tp: TypedAST.Type): AsmType = AsmCodeGeneration.asmType(tp)
+/** The JVM types shared by typing and code generation. AsmUtil.on implements both operations. */
+trait TypeErasure:
+  def erased(tp: TypedAST.Type): AsmType
+  def descriptor(result: TypedAST.Type, args: Array[TypedAST.Type]): String
 
-  def methodDescriptor(ret: TypedAST.Type, args: Array[TypedAST.Type]): String =
-    AsmType.getMethodDescriptor(asmType(ret), args.map(asmType)*)
-}
+object Erasure:
+  private lazy val types = Class.forName("onion.compiler.backend.asm.AsmUtil")
+    .getConstructor().newInstance().asInstanceOf[TypeErasure]
+
+  def asmType(tp: TypedAST.Type): AsmType = types.erased(tp)
+  def methodDescriptor(ret: TypedAST.Type, args: Array[TypedAST.Type]): String = types.descriptor(ret, args)

@@ -27,7 +27,7 @@ import {
  *
  * It emits the same bridges as `BridgeMethodEmitter`, the Scala class it replaced.
  */
-final class OnionBridgeMethods conforms BridgeEmitter {
+final class OnionBridgeMethods {
   /** A supertype, with the type arguments its own type parameters stand for here. */
   record Source(raw: TypedAST.ClassType, subst: HashMap[String, TypedAST.Type])
 
@@ -131,7 +131,7 @@ private:
     // bridged to an own primitive one: a `null` through the base would throw (#3229).
     if !Modifier::isAbstract(slot.modifier()) {
       for var i: Int = 0; i < ownArgs.length; i++ {
-        if !isReference(CodegenGlue::asmType(ownArgs[i])) && isReference(CodegenGlue::asmType(slotArgs[i])) &&
+        if !isReference(AsmUtil::asmType(ownArgs[i])) && isReference(AsmUtil::asmType(slotArgs[i])) &&
            !(slotArgs[i] is TypedAST.TypeVariableType) { return false }
       }
     }
@@ -163,15 +163,15 @@ private:
     // impl (inherited or own) must not freeze the bridge (#2680).
     val access = (asmModifier(impl.modifier()) & ~Opcodes::ACC_FINAL) | Opcodes::ACC_BRIDGE | Opcodes::ACC_SYNTHETIC
     val bridgeArgTypes = new AsmType[slotArgs.length]
-    for var i: Int = 0; i < slotArgs.length; i++ { bridgeArgTypes[i] = CodegenGlue::asmType(slotArgs[i]) }
-    val bridgeReturnType = CodegenGlue::asmType(slot.returnType())
-    val gen = CodegenGlue::newGenerator(cw, access, slot.name(), bridgeReturnType, bridgeArgTypes)
+    for var i: Int = 0; i < slotArgs.length; i++ { bridgeArgTypes[i] = AsmUtil::asmType(slotArgs[i]) }
+    val bridgeReturnType = AsmUtil::asmType(slot.returnType())
+    val gen = MethodEmitter::newGenerator(cw, access, slot.name(), bridgeReturnType, bridgeArgTypes)
 
-    val ownerType = CodegenGlue::objectType(classDef.name())
+    val ownerType = AsmUtil::objectType(classDef.name())
     gen.loadThis()
     for var i: Int = 0; i < bridgeArgTypes.length; i++ {
       gen.loadArg(i)
-      val desired = CodegenGlue::asmType(implArgs[i])
+      val desired = AsmUtil::asmType(implArgs[i])
       val provided = bridgeArgTypes[i]
       if desired != provided {
         if isReference(provided) && !isReference(desired) {
@@ -190,7 +190,7 @@ private:
     } else {
       gen.invokeVirtual(ownerType, new AsmMethod(impl.name(), implDesc))
     }
-    val implReturn = CodegenGlue::asmType(impl.returnType())
+    val implReturn = AsmUtil::asmType(impl.returnType())
     if implReturn != AsmType::VOID_TYPE && !isReference(implReturn) && isReference(bridgeReturnType) {
       gen.valueOf(implReturn)
     }
@@ -419,17 +419,17 @@ private:
 
   static def paramDesc(args: TypedAST.Type[]): String {
     val text = new StringBuilder("(")
-    foreach arg in args { text.append(CodegenGlue::asmType(arg).getDescriptor()) }
+    foreach arg in args { text.append(AsmUtil::asmType(arg).getDescriptor()) }
     return text.append(')').toString()
   }
 
   static def methodDesc(returnType: TypedAST.Type, args: TypedAST.Type[]): String =
-    paramDesc(args) + CodegenGlue::asmType(returnType).getDescriptor()
+    paramDesc(args) + AsmUtil::asmType(returnType).getDescriptor()
 
   // The bridge returns what the inherited method returns: the same JVM type (`void`,
   // `int`, ...) or a covariant reference.
   static def isBridgeableReturn(inherited: TypedAST.Type, own: TypedAST.Type): Boolean =
-    CodegenGlue::asmType(inherited) == CodegenGlue::asmType(own) ||
+    AsmUtil::asmType(inherited) == AsmUtil::asmType(own) ||
     (!inherited.isBasicType() && !own.isBasicType() && CodegenGlue::isSuperType(inherited, own))
 
   static def isBridgeCompatible(implArg: TypedAST.Type, specializedArg: TypedAST.Type): Boolean {

@@ -1,0 +1,92 @@
+module onion.compiler.backend.asm
+
+import {
+  java.nio.charset.StandardCharsets
+  onion.compiler.ClassTable
+  onion.compiler.TypedAST
+  org.objectweb.asm.Attribute
+  org.objectweb.asm.ByteVector
+  org.objectweb.asm.ClassReader
+  org.objectweb.asm.ClassWriter
+  org.objectweb.asm.FieldVisitor
+  org.objectweb.asm.Label
+  org.objectweb.asm.MethodVisitor
+}
+
+/** UTF-8 text independent of the constant pool, so copying an unknown attribute preserves it. */
+final class OnionSignatureAttr(val text: String?) extends Attribute("OnionSignature") {
+public:
+  def value(): String? = text
+
+  override def read(reader: ClassReader, offset: Int, length: Int, chars: Char[],
+                    codeOffset: Int, labels: Label[]): Attribute {
+    try {
+      val bytes = new Byte[length]
+      for var i: Int = 0; i < length; i++ { bytes[i] = reader.readByte(offset + i) as Byte }
+      return new OnionSignatureAttr(new String(bytes, StandardCharsets::UTF_8))
+    } catch e: RuntimeException {
+      return new OnionSignatureAttr(null)
+    }
+  }
+
+  override def write(writer: ClassWriter, code: Byte[], codeLength: Int, maxStack: Int, maxLocals: Int): ByteVector {
+    val bytes = (text as String).getBytes(StandardCharsets::UTF_8)
+    return new ByteVector(bytes.length).putByteArray(bytes, 0, bytes.length)
+  }
+}
+
+/** A type variable is resolved in the member's scope before the enclosing class's. */
+final class SignatureResolver(val table: ClassTable, val env: java.util.Map[String, TypedAST.TypeVariableType]) {
+public:
+  def loadClass(name: String): TypedAST.ClassType = table.loadOrNull(name)
+  def typeVariable(name: String): TypedAST.TypeVariableType = env.get(name)
+  def array(component: TypedAST.Type, dimension: Int): TypedAST.Type = table.loadArray(component, dimension) as TypedAST.Type
+  def root(): TypedAST.ClassType = table.loadRequired("java.lang.Object")
+}
+
+final class MemberMetadata {
+public:
+  static val SIGNATURES: OnionGenericSignatures = new OnionGenericSignatures()
+  // The nullable marker is read only for older class files. New ones record every nested nullable type.
+  static val NULLABLE: String = "Lonion/internal/Nullable;"
+  static val DICTIONARY: String = "Lonion/internal/Dictionary;"
+
+  def this {}
+
+  static def prototypes(): Attribute[] {
+    val attrs = new Attribute[1]
+    attrs[0] = new OnionSignatureAttr(null)
+    return attrs
+  }
+
+  static def find(attrs: List[Attribute]?): String? {
+    if attrs != null {
+      foreach attr in (attrs as List[Attribute]) {
+        if attr is OnionSignatureAttr {
+          val text = (attr as OnionSignatureAttr).value()
+          if text != null { return text }
+        }
+      }
+    }
+    return null
+  }
+
+  static def emitMethod(mv: MethodVisitor, args: TypedAST.Type[], result: TypedAST.Type): void {
+    val text = MemberMetadata::SIGNATURES.onionMethodText(args, result)
+    if text != null { mv.visitAttribute(new OnionSignatureAttr(text)) }
+  }
+
+  static def emitField(fv: FieldVisitor, tp: TypedAST.Type): void {
+    val text = MemberMetadata::SIGNATURES.onionFieldText(tp)
+    if text != null { fv.visitAttribute(new OnionSignatureAttr(text)) }
+  }
+
+  /** A type-class dictionary is passed after all ordinary arguments, in declaration order. */
+  static def emitParameters(mv: MethodVisitor, args: TypedAST.Type[], count: Int): void {
+    if args == null || count <= 0 { return }
+    mv.visitAnnotableParameterCount(args.length, false)
+    for var i: Int = args.length - count; i < args.length; i++ {
+      mv.visitParameterAnnotation(i, DICTIONARY, false).visitEnd()
+    }
+  }
+}

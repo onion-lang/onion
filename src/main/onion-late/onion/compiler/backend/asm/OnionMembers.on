@@ -31,13 +31,9 @@ import {
  * an object until that call returns, and the verifier does not let it wait in a local
  * across a `try`; so where an argument may run one, or is a default, every argument goes
  * into a local before `this` is loaded.
- *
- * It writes the same instructions as the methods of `AsmCodeGeneration` it replaces,
- * which stay as the stand-in for a compiler built without this class
- * (docs/design/self-hosting-bootstrap.md, "late sources").
  */
-final class OnionMembers conforms MemberEmitter {
-  val host: MemberHost
+final class OnionMembers {
+  val host: GenerationClassHost
 
   static val NONE: AsmType[] = new AsmType[0]
   static val RECORDS: OnionRecordMethods = new OnionRecordMethods()
@@ -48,7 +44,7 @@ final class OnionMembers conforms MemberEmitter {
 
   static def asmTypes(types: TypedAST.Type[]): AsmType[] {
     val result = new AsmType[types.length]
-    for var i: Int = 0; i < types.length; i++ { result[i] = CodegenGlue::asmType(types[i]) }
+    for var i: Int = 0; i < types.length; i++ { result[i] = AsmUtil::asmType(types[i]) }
     return result
   }
 
@@ -58,7 +54,7 @@ final class OnionMembers conforms MemberEmitter {
     val none: String[]? = null
     if thrown.length == 0 { return none as String[] }
     val names = new String[thrown.length]
-    for var i: Int = 0; i < thrown.length; i++ { names[i] = CodegenGlue::internalName(nameOf(thrown[i])) }
+    for var i: Int = 0; i < thrown.length; i++ { names[i] = AsmUtil::internalName(nameOf(thrown[i])) }
     return names
   }
 
@@ -131,8 +127,8 @@ final class OnionMembers conforms MemberEmitter {
   /** What a later compilation reads back from a method. */
   static def describe(mv: MethodVisitor, node: TypedAST.MethodDefinition, count: Int): void {
     parameterNames(mv, node.argumentsWithDefaults(), count)
-    NullabilityMetadata::emitParameters(mv, node.arguments(), dictionaryCount(node))
-    OnionSignature::emitMethod(mv, node.arguments(), node.returnType())
+    MemberMetadata::emitParameters(mv, node.arguments(), dictionaryCount(node))
+    MemberMetadata::emitMethod(mv, node.arguments(), node.returnType())
     contract(mv, node)
   }
 
@@ -163,18 +159,18 @@ final class OnionMembers conforms MemberEmitter {
   }
 
   /** The call a constructor starts with: `super(...)`, `this(...)`, or Object's constructor. */
-  def superCall(gen: GeneratorAdapter, ctor: TypedAST.ConstructorDefinition, className: String, localVars: LocalVarContext): void {
+  def superCall(gen: GeneratorAdapter, ctor: TypedAST.ConstructorDefinition, className: String, localVars: OnionLocalVarContext): void {
     val initializer = ctor.superInitializer()
     if initializer == null {
       gen.loadThis()
-      gen.invokeConstructor(CodegenGlue::objectType("java/lang/Object"), AsmMethod::getMethod("void <init>()"))
+      gen.invokeConstructor(AsmUtil::objectType("java/lang/Object"), AsmMethod::getMethod("void <init>()"))
       return
     }
     val argTypes = asmTypes(initializer.arguments())
     val terms = initializer.terms()
     var viaLocals: Boolean = false
     for var i: Int = 0; i < terms.length; i++ {
-      if (terms[i] is TypedAST.DefaultArgument) || TermContainsTry::contains(terms[i]) { viaLocals = true }
+      if (terms[i] is TypedAST.DefaultArgument) || MethodScans::contains(terms[i]) { viaLocals = true }
     }
     if viaLocals {
       val slots = new Int[terms.length]
@@ -189,8 +185,8 @@ final class OnionMembers conforms MemberEmitter {
               throw new IllegalStateException("constructor default " + method.name() + " is not static")
             }
             for var j: Int = 0; j < d.index(); j++ { gen.loadLocal(slots[j]) }
-            val descriptor = CodegenGlue::methodDescriptor(CodegenGlue::asmType(method.returnType()), asmTypes(method.arguments()))
-            gen.visitMethodInsn(Opcodes::INVOKESTATIC, CodegenGlue::internalName(nameOf(method.affiliation())), method.name(),
+            val descriptor = CodegenGlue::methodDescriptor(AsmUtil::asmType(method.returnType()), asmTypes(method.arguments()))
+            gen.visitMethodInsn(Opcodes::INVOKESTATIC, AsmUtil::internalName(nameOf(method.affiliation())), method.name(),
                                 descriptor, method.affiliation().isInterface())
           else:
             host.emitValue(gen, arg, className, localVars)
@@ -210,11 +206,11 @@ final class OnionMembers conforms MemberEmitter {
     }
     var target: String = "java/lang/Object"
     if initializer.selfDelegation() {
-      target = CodegenGlue::internalName(nameOf(ctor.classType()))
+      target = AsmUtil::internalName(nameOf(ctor.classType()))
     } else if ctor.classType().superClass() != null {
-      target = CodegenGlue::internalName(nameOf(ctor.classType().superClass()))
+      target = AsmUtil::internalName(nameOf(ctor.classType().superClass()))
     }
-    gen.invokeConstructor(CodegenGlue::objectType(target), new AsmMethod("<init>", CodegenGlue::methodDescriptor(AsmType::VOID_TYPE, argTypes)))
+    gen.invokeConstructor(AsmUtil::objectType(target), new AsmMethod("<init>", CodegenGlue::methodDescriptor(AsmType::VOID_TYPE, argTypes)))
   }
 
   /** The code the compiler writes for a record's method. */
@@ -242,7 +238,7 @@ final class OnionMembers conforms MemberEmitter {
   }
 
 public:
-  def this(host: MemberHost) {
+  def this(host: GenerationClassHost) {
     this.host = host
   }
 
@@ -250,15 +246,15 @@ public:
     val argTypes = asmTypes(ctor.arguments())
     val signature = CodegenGlue::methodSignature(ctor.typeParameters(), ctor.arguments(), TypedAST.BasicType::VOID() as TypedAST.Type)
     val access = host.access(ctor.modifier()) | (if ctor.isVararg() { Opcodes::ACC_VARARGS } else { 0 })
-    val gen = CodegenGlue::newMethod(cw, access, "<init>", AsmType::VOID_TYPE, argTypes, null, signature)
-    OnionSignature::emitMethod(gen, ctor.arguments(), TypedAST.BasicType::VOID() as TypedAST.Type)
+    val gen = MethodEmitter::newGenerator(cw, access, "<init>", AsmType::VOID_TYPE, argTypes, null, signature)
+    MemberMetadata::emitMethod(gen, ctor.arguments(), TypedAST.BasicType::VOID() as TypedAST.Type)
 
     if ctor.location() != null {
       val label = gen.mark()
       gen.visitLineNumber(ctor.location().line(), label)
     }
 
-    val localVars = LocalSlots::fresh(gen).withParameters(false, argTypes).withBoxedVariables(ctor.frame())
+    val localVars = new OnionLocalVarContext(gen).withParameters(false, argTypes).withBoxedVariables(ctor.frame())
     superCall(gen, ctor, className, localVars)
 
     if ctor.block() != null {
@@ -273,7 +269,7 @@ public:
         if !Modifier::isStatic(fields[i].modifier()) && argIndex < ctor.arguments().length {
           gen.loadThis()
           gen.loadArg(argIndex)
-          gen.putField(CodegenGlue::objectType(className), fields[i].name(), CodegenGlue::asmType(fields[i].`type`()))
+          gen.putField(AsmUtil::objectType(className), fields[i].name(), AsmUtil::asmType(fields[i].`type`()))
           argIndex++
         }
       }
@@ -283,8 +279,8 @@ public:
   }
 
   def emitStaticInitializer(cw: ClassWriter, className: String, statements: TypedAST.ActionStatement[]): void {
-    val gen = CodegenGlue::newMethod(cw, Opcodes::ACC_STATIC, "<clinit>", AsmType::VOID_TYPE, OnionMembers::NONE, null, null)
-    val localVars = LocalSlots::fresh(gen).withParameters(true, OnionMembers::NONE)
+    val gen = MethodEmitter::newGenerator(cw, Opcodes::ACC_STATIC, "<clinit>", AsmType::VOID_TYPE, OnionMembers::NONE, null, null)
+    val localVars = new OnionLocalVarContext(gen).withParameters(true, OnionMembers::NONE)
     host.emitStatements(gen, statements, className, localVars)
     gen.returnValue()
     gen.endMethod()
@@ -294,7 +290,7 @@ public:
     var access: Int = host.access(node.modifier()) | Opcodes::ACC_ABSTRACT
     if node.isVararg() { access = access | Opcodes::ACC_VARARGS }
     val argTypes = asmTypes(node.arguments())
-    val descriptor = CodegenGlue::methodDescriptor(CodegenGlue::asmType(node.returnType()), argTypes)
+    val descriptor = CodegenGlue::methodDescriptor(AsmUtil::asmType(node.returnType()), argTypes)
     val signature = CodegenGlue::methodSignature(node.typeParameters(), node.arguments(), node.returnType())
     val mv = cw.visitMethod(access, node.name(), descriptor, signature, exceptions(node))
     describe(mv, node, argTypes.length)
@@ -305,9 +301,9 @@ public:
     var access: Int = host.access(node.modifier())
     if node.isVararg() { access = access | Opcodes::ACC_VARARGS }
     val argTypes = asmTypes(node.arguments())
-    val returnType = CodegenGlue::asmType(node.returnType())
+    val returnType = AsmUtil::asmType(node.returnType())
     val signature = CodegenGlue::methodSignature(node.typeParameters(), node.arguments(), node.returnType())
-    val gen = CodegenGlue::newMethod(cw, access, node.name(), returnType, argTypes, exceptions(node), signature)
+    val gen = MethodEmitter::newGenerator(cw, access, node.name(), returnType, argTypes, exceptions(node), signature)
     describe(gen, node, argTypes.length)
 
     // The range of every LocalVariableTable entry starts here: before any code.
@@ -318,20 +314,24 @@ public:
 
     val isStatic = Modifier::isStatic(node.modifier())
     // Names first: the parameters are recorded for the debugger as they are numbered.
-    val localVars = LocalSlots::fresh(gen).withNames(node.getFrame()).withParameters(isStatic, argTypes).withBoxedVariables(node.getFrame())
-    if !isStatic { localVars.withThis(CodegenGlue::objectType(className).getDescriptor()) }
+    val localVars = new OnionLocalVarContext(gen).withNames(node.getFrame()).withParameters(isStatic, argTypes).withBoxedVariables(node.getFrame())
+    if !isStatic { localVars.withThis(AsmUtil::objectType(className).getDescriptor()) }
 
     // A tail-recursive method's loop variables get their slots before the body.
-    val loopIndexes = CodegenGlue::tcoIndexes(node)
-    val loopTypes = CodegenGlue::tcoTypes(node)
-    if loopIndexes != null {
+    val variables = node.getTcoLoopVars()
+    if variables.isDefined() {
+      val pairs = variables.get()
       if host.verbose() {
-        System::err.println("[CodeGen] Pre-allocating " + loopIndexes.length + " TCO loop variable slots for " + node.name())
+        System::err.println("[CodeGen] Pre-allocating " + pairs.size() + " TCO loop variable slots for " + node.name())
       }
-      for var i: Int = 0; i < loopIndexes.length; i++ {
-        val slot = localVars.allocateSlot(loopIndexes[i], CodegenGlue::asmType(loopTypes[i]))
+      val it = pairs.iterator()
+      while it.hasNext() {
+        val pair = it.next()
+        val index = (pair._1() as JInteger).intValue()
+        val tpe = pair._2()
+        val slot = localVars.allocateSlot(index, AsmUtil::asmType(tpe))
         if host.verbose() {
-          System::err.println("[CodeGen]   TypedAST index " + loopIndexes[i] + " -> JVM slot " + slot + " (" + loopTypes[i].name() + ")")
+          System::err.println("[CodeGen]   TypedAST index " + index + " -> JVM slot " + slot + " (" + tpe.name() + ")")
         }
       }
     }
@@ -347,11 +347,11 @@ public:
     val isEnumHelper = !hasBody && isStatic && inEnum && (node.name() == "values" || node.name() == "valueOf")
 
     if hasBody {
-      val previous = CodegenGlue::enterMethod(node.mayContainTry())
+      val previous = MethodScans::enter(node.mayContainTry())
       try {
         host.emitStatements(gen, node.block().statements(), className, localVars)
       } finally {
-        CodegenGlue::leaveMethod(previous)
+        MethodScans::leave(previous)
       }
     } else if isEnumHelper {
       val records = OnionMembers::RECORDS
@@ -369,17 +369,17 @@ public:
       if target != null {
         gen.loadThis()
         for var i: Int = 0; i < argTypes.length; i++ { gen.loadArg(i) }
-        gen.visitMethodInsn(Opcodes::INVOKESPECIAL, CodegenGlue::internalName(nameOf(target)), node.name(),
+        gen.visitMethodInsn(Opcodes::INVOKESPECIAL, AsmUtil::internalName(nameOf(target)), node.name(),
                             CodegenGlue::methodDescriptor(returnType, argTypes), true)
       }
     } else if isAccessor {
       gen.loadThis()
-      gen.getField(CodegenGlue::objectType(className), node.name(), returnType)
+      gen.getField(AsmUtil::objectType(className), node.name(), returnType)
     }
 
     if !isAccessor && !isRecordMethod && !isEnumHelper && !isForward {
       val needsDefault = !hasBody || !host.hasReturn(node.block().statements())
-      CodegenGlue::ensureReturn(gen, returnType, !needsDefault)
+      MethodEmitter::ensureReturn(gen, returnType, !needsDefault)
     } else {
       gen.returnValue()
     }
@@ -389,7 +389,7 @@ public:
     if host.debugInfo() {
       // Before endMethod: that closes the method, and a later entry would be dropped.
       val methodEnd = gen.mark()
-      val locals = CodegenGlue::debugLocals(localVars)
+      val locals = localVars.debugLocalArray()
       for var i: Int = 0; i < locals.length; i++ {
         // A compiler-made temporary (`symbol#0`) appears nowhere in the source (#3104).
         if !locals[i].name().startsWith("symbol#") {

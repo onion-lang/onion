@@ -1,0 +1,99 @@
+module onion.compiler.backend.asm
+
+import {
+  java.util.ArrayDeque
+  java.util.ArrayList
+  org.objectweb.asm.ClassWriter
+  org.objectweb.asm.Label
+  org.objectweb.asm.Opcodes
+  org.objectweb.asm.Type as AsmType
+  org.objectweb.asm.commons.GeneratorAdapter
+}
+
+/** ASM cannot load classes still being compiled when it computes a stack map. */
+final class RobustClassWriter(flags: Int) extends ClassWriter(flags) {
+public:
+  override def getCommonSuperClass(first: String, second: String): String {
+    try { return super.getCommonSuperClass(first, second) }
+    catch e: TypeNotPresentException { return "java/lang/Object" }
+  }
+}
+
+/** The two depths at loop entry tell a jump which operands to pop and which finally blocks to run. */
+record LoopEntry(name: String?, start: Label, end: Label, finallyDepth: Int, stackDepth: Int)
+
+final class LoopContext {
+  val entries: ArrayDeque[LoopEntry] = new ArrayDeque[LoopEntry]()
+public:
+  def this {}
+  def push(name: String?, start: Label, end: Label, finallyDepth: Int, stackDepth: Int): void {
+    entries.push(new LoopEntry(name, start, end, finallyDepth, stackDepth))
+  }
+  def pop(): void { entries.pop() }
+
+  def find(name: String?): LoopEntry? {
+    foreach entry in entries {
+      if name == null || entry.name() == name { return entry }
+    }
+    return null
+  }
+}
+
+/** Slot numbers here have already been remapped by the generator. Send the debug rows straight to its visitor. */
+final class DebugGeneratorAdapter(access: Int, name: String, desc: String, val tracker: OnionTrackingVisitor)
+    extends GeneratorAdapter(Opcodes::ASM9, tracker, access, name, desc) {
+  val lines: ArrayList[Label] = new ArrayList[Label]()
+
+  static def offset(label: Label): Int {
+    try { return label.getOffset() }
+    catch e: IllegalStateException { return -1 }
+  }
+public:
+  def stackTracker(): OnionTrackingVisitor = tracker
+
+  def emitLocalVariableEntry(name: String, descriptor: String, start: Label, end: Label, slot: Int): void {
+    tracker.visitLocalVariable(name, descriptor, null, start, end, slot)
+  }
+
+  override def visitLineNumber(line: Int, start: Label): void {
+    lines.add(start)
+    super.visitLineNumber(line, start)
+  }
+
+  def hasLineNumberAt(label: Label): Boolean {
+    val at = offset(label)
+    if at < 0 { return false }
+    foreach start in lines { if offset(start) == at { return true } }
+    return false
+  }
+}
+
+final class MethodEmitter {
+public:
+  def this {}
+
+  static def newGenerator(cw: ClassWriter, access: Int, name: String, result: AsmType, args: AsmType[]): DebugGeneratorAdapter =
+    newGenerator(cw, access, name, result, args, null, null)
+
+  static def newGenerator(cw: ClassWriter, access: Int, name: String, result: AsmType, args: AsmType[],
+                          exceptions: String[]?, signature: String?): DebugGeneratorAdapter {
+    val desc = CodegenGlue::methodDescriptor(result, args)
+    val visitor = cw.visitMethod(access, name, desc, signature as String, exceptions as String[])
+    val tracker = OnionStackTrackers::track(visitor, access, name, desc)
+    val gen = new DebugGeneratorAdapter(access, name, desc, tracker)
+    gen.visitCode()
+    return gen
+  }
+
+  static def ensureReturn(gen: GeneratorAdapter, result: AsmType, hasReturn: Boolean): void {
+    if hasReturn { return }
+    val sort = result.getSort()
+    if sort == AsmType::BOOLEAN { gen.push(false) }
+    else if sort >= AsmType::CHAR && sort <= AsmType::INT { gen.push(0) }
+    else if sort == AsmType::LONG { gen.push(0L) }
+    else if sort == AsmType::FLOAT { gen.push(0.0f) }
+    else if sort == AsmType::DOUBLE { gen.push(0.0) }
+    else if sort != AsmType::VOID { gen.visitInsn(Opcodes::ACONST_NULL) }
+    gen.returnValue()
+  }
+}

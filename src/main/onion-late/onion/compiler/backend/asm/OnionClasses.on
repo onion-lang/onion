@@ -21,13 +21,9 @@ import {
  *   5. the constructors, the static initializer and the methods (`OnionMembers`)
  *   6. bridge methods, then the accessors its closures asked for
  *   7. its closures, as nest members
- *
- * It writes the same class file as `AsmCodeGeneration.generateClass`, the Scala method it
- * replaces, which stays as the stand-in for a compiler built without this class
- * (docs/design/self-hosting-bootstrap.md, "late sources").
  */
-final class OnionClasses conforms ClassEmitter {
-  val host: ClassHost
+final class OnionClasses {
+  val host: GenerationClassHost
   val members: OnionMembers
 
   /** The character that separates a nested type's name from its host's in a JVM name. */
@@ -63,7 +59,7 @@ final class OnionClasses conforms ClassEmitter {
   static def hostOf(nestedName: String): String = nestedName.substring(0, nestedName.lastIndexOf(OnionClasses::DOLLAR))
 
   static def innerClass(cw: ClassWriter, nested: TypedAST.ClassDefinition): void {
-    val jvmName = CodegenGlue::internalName(nameOf(nested))
+    val jvmName = AsmUtil::internalName(nameOf(nested))
     var flags: Int = Opcodes::ACC_STATIC
     if (nested.modifier() & Modifier::NESTED_PUBLIC) != 0 {
       flags = flags | Opcodes::ACC_PUBLIC
@@ -117,9 +113,9 @@ final class OnionClasses conforms ClassEmitter {
       if (declared is TypedAST.FieldDefinition) && Modifier::isStatic(field.modifier()) {
         constant = (declared as TypedAST.FieldDefinition).constantValue()
       }
-      val fv = cw.visitField(flags, field.name(), CodegenGlue::asmType(field.`type`()).getDescriptor(),
-                             GenericSignatureEncoder::fieldSignature(field.`type`()), constant as Object)
-      OnionSignature::emitField(fv, field.`type`())
+      val fv = cw.visitField(flags, field.name(), AsmUtil::asmType(field.`type`()).getDescriptor(),
+                             MemberMetadata::SIGNATURES.fieldSignature(field.`type`()), constant as Object)
+      MemberMetadata::emitField(fv, field.`type`())
       fv.visitEnd()
     }
   }
@@ -128,12 +124,12 @@ final class OnionClasses conforms ClassEmitter {
   def accessors(cw: ClassWriter, className: String): void {
     foreach accessor in host.accessors() {
       if accessor.field() != null {
-        val field = accessor.field()
-        val fieldType = CodegenGlue::asmType(field.`type`())
-        val ownerType = CodegenGlue::objectType(accessor.owner())
+        val field = accessor.field() as TypedAST.FieldRef
+        val fieldType = AsmUtil::asmType(field.`type`())
+        val ownerType = AsmUtil::objectType(accessor.owner() as String)
         val isStatic = Modifier::isStatic(field.modifier())
         val descriptor = host.fieldAccessorDescriptor(field, accessor.write())
-        val gen = CodegenGlue::newMethod(cw, Opcodes::ACC_PUBLIC | Opcodes::ACC_STATIC | Opcodes::ACC_SYNTHETIC, accessor.name(),
+        val gen = MethodEmitter::newGenerator(cw, Opcodes::ACC_PUBLIC | Opcodes::ACC_STATIC | Opcodes::ACC_SYNTHETIC, accessor.name(),
                                          AsmType::getReturnType(descriptor), AsmType::getArgumentTypes(descriptor), null, null)
         gen.visitCode()
         if !isStatic { gen.loadArg(0) }
@@ -146,16 +142,16 @@ final class OnionClasses conforms ClassEmitter {
         gen.returnValue()
         gen.endMethod()
       } else {
-        val method = accessor.method()
+        val method = accessor.method() as TypedAST.Method
         val args = method.arguments()
         val argTypes = new AsmType[args.length]
-        for var i: Int = 0; i < args.length; i++ { argTypes[i] = CodegenGlue::asmType(args[i]) }
-        val returnType = CodegenGlue::asmType(method.returnType())
-        val gen = CodegenGlue::newMethod(cw, Opcodes::ACC_PUBLIC | Opcodes::ACC_SYNTHETIC, accessor.name(), returnType, argTypes, null, null)
+        for var i: Int = 0; i < args.length; i++ { argTypes[i] = AsmUtil::asmType(args[i]) }
+        val returnType = AsmUtil::asmType(method.returnType())
+        val gen = MethodEmitter::newGenerator(cw, Opcodes::ACC_PUBLIC | Opcodes::ACC_SYNTHETIC, accessor.name(), returnType, argTypes, null, null)
         gen.visitCode()
         gen.loadThis()
         gen.loadArgs()
-        gen.invokeVirtual(CodegenGlue::objectType(className), new AsmMethod(method.name(), CodegenGlue::methodDescriptor(returnType, argTypes)))
+        gen.invokeVirtual(AsmUtil::objectType(className), new AsmMethod(method.name(), CodegenGlue::methodDescriptor(returnType, argTypes)))
         gen.returnValue()
         gen.endMethod()
       }
@@ -163,7 +159,7 @@ final class OnionClasses conforms ClassEmitter {
   }
 
 public:
-  def this(host: ClassHost) {
+  def this(host: GenerationClassHost) {
     this.host = host
     this.members = new OnionMembers(host)
   }
@@ -184,18 +180,18 @@ public:
       flags = flags | Opcodes::ACC_SUPER
     }
 
-    val name = CodegenGlue::internalName(nameOf(classDef))
+    val name = AsmUtil::internalName(nameOf(classDef))
     val hasSuperClass = !classDef.isInterface() && classDef.superClass() != null
-    val superName = if hasSuperClass { CodegenGlue::internalName(nameOf(classDef.superClass())) } else { "java/lang/Object" }
+    val superName = if hasSuperClass { AsmUtil::internalName(nameOf(classDef.superClass())) } else { "java/lang/Object" }
     val interfaceNames = new ArrayList[String]()
-    foreach implemented in CollectionConverters::asJava(classDef.interfaces()) { interfaceNames.add(CodegenGlue::internalName(nameOf(implemented))) }
+    foreach implemented in CollectionConverters::asJava(classDef.interfaces()) { interfaceNames.add(AsmUtil::internalName(nameOf(implemented))) }
     val interfaces = new String[interfaceNames.size()]
     for var i: Int = 0; i < interfaces.length; i++ { interfaces[i] = interfaceNames.get(i) }
 
     // An interface has no superclass in a class signature.
     var extended: TypedAST.ClassType? = null
     if !classDef.isInterface() { extended = classDef.superClass() }
-    val signature = GenericSignatureEncoder::classSignature(classDef.typeParameters(), extended as TypedAST.ClassType, classDef.interfaces())
+    val signature = MemberMetadata::SIGNATURES.classSignature(classDef.typeParameters(), extended as TypedAST.ClassType, CollectionConverters::asJava(classDef.interfaces()))
 
     cw.visit(Opcodes::V17, flags, name, signature, superName, interfaces)
     cw.visitSource(sourceFile(classDef), null)

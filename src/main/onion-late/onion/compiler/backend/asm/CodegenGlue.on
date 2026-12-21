@@ -1,0 +1,70 @@
+module onion.compiler.backend.asm
+
+import {
+  onion.compiler.ClosureLocalBinding
+  onion.compiler.LocalFrame
+  onion.compiler.TypedAST
+  onion.compiler.toolbox.Boxing
+  org.objectweb.asm.Type as AsmType
+  org.objectweb.asm.commons.GeneratorAdapter
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/** Shared conversions between the typed tree and ASM. */
+final class CodegenGlue {
+public:
+  def this {}
+
+  static def methodDescriptor(result: AsmType, args: AsmType[]): String = AsmType::getMethodDescriptor(result, args)
+  static def methodSignature(parameters: TypedAST.TypeParameter[], args: TypedAST.Type[], result: TypedAST.Type): String =
+    MemberMetadata::SIGNATURES.methodSignature(parameters, args, result)
+
+  static def isSuperType(left: TypedAST.Type, right: TypedAST.Type): Boolean = TypedAST.TypeRules::isSuperType(left, right)
+  static def applied(raw: TypedAST.ClassType, args: List[TypedAST.Type]): TypedAST.Type =
+    (TypedAST.AppliedClassType::apply(raw, CollectionConverters::asScala(args).toList()) as Object) as TypedAST.Type
+  static def nullable(tp: TypedAST.Type): TypedAST.Type = TypedAST.NullableType::of(tp)
+  static def boxedClassName(primitive: TypedAST.BasicType): String = Boxing::boxedClassName(primitive).get()
+
+  static def closureLocals(gen: GeneratorAdapter, name: String, captured: List[ClosureLocalBinding],
+                           args: AsmType[], frame: LocalFrame): OnionLocalVarContext {
+    val bindings = new ClosureLocalBinding[captured.size()]
+    for var i: Int = 0; i < bindings.length; i++ { bindings[i] = captured.get(i) }
+    return new OnionClosureLocalVarContext(gen, name, bindings).withParameters(false, args).withBoxedVariables(frame)
+  }
+
+  static def slot(locals: OnionLocalVarContext, index: Int, tp: AsmType): Int {
+    val n = locals.slotIndex(index)
+    return if n >= 0 { n } else { locals.getOrAllocateSlot(index, tp) }
+  }
+
+  static def recordNames(owner: TypedAST.ClassDefinition): String[] {
+    val components = owner.recordComponents()
+    if !components.isDefined() { return new String[0] }
+    val pairs = components.get()
+    val names = new String[pairs.length]
+    for var i: Int = 0; i < names.length; i++ { names[i] = pairs[i]._1() }
+    return names
+  }
+
+  static def recordTypes(owner: TypedAST.ClassDefinition): TypedAST.Type[] {
+    val components = owner.recordComponents()
+    if !components.isDefined() { return new TypedAST.Type[0] }
+    val pairs = components.get()
+    val types = new TypedAST.Type[pairs.length]
+    for var i: Int = 0; i < types.length; i++ { types[i] = pairs[i]._2() }
+    return types
+  }
+
+  static def stackDepth(gen: GeneratorAdapter): Int {
+    if gen is DebugGeneratorAdapter { return (gen as DebugGeneratorAdapter).stackTracker().depth() }
+    return -1
+  }
+
+  static def popsDownTo(gen: GeneratorAdapter, depth: Int): Int[] {
+    if gen is DebugGeneratorAdapter && depth >= 0 {
+      val pops = (gen as DebugGeneratorAdapter).stackTracker().popsDownTo(depth)
+      if pops != null { return pops }
+    }
+    return new Int[0]
+  }
+}

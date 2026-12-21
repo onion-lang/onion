@@ -25,8 +25,8 @@ finishes, including on failure.
 - `OnionLocalSlots.on` maps typed local indexes to JVM slots and tracks captures and boxes.
 - `OnionStackTracking.on` records the operand stack. A jump out of an expression drops
   operands above the loop's starting depth and runs the pending finally blocks (#2932).
-- `AsmUtil.on` computes erased types and JVM descriptors. Scala callers in typing share
-  this implementation through `generics/Erasure.scala`.
+- The seed builds `AsmUtil.on` and `generics/Erasure.on` together. Typing and emission
+  use the same erased types and JVM descriptors, including nullable primitive boxes.
 
 ## Separate compilation
 

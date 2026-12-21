@@ -254,9 +254,6 @@ class Typing(config: CompilerConfig) {
 
   private[compiler] var unitCount: Int = 1
 
-  private[compiler] def checkHistoryWrites(source: Seq[AST.CompilationUnit]): Unit =
-    new onion.compiler.typing.HistoryWritePass(this, typedOf = lookupKernelNode).run(source)
-
   private[compiler] def contractsEnabled: Boolean = config.contracts != ContractMode.Off
 
   private[compiler] def finish(): Seq[ClassDefinition] = {

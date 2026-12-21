@@ -1,0 +1,65 @@
+/* ************************************************************** *
+ *                                                                *
+ * Copyright (c) 2016-, Kota Mizushima, All rights reserved.  *
+ *                                                                *
+ *                                                                *
+ * This software is distributed under the modified BSD License.   *
+ * ************************************************************** */
+module onion.compiler
+
+import {
+  java.util.Arrays
+  java.util.List
+  scala.Option as SOption
+  scala.collection.immutable.Seq as SSeq
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/** Precompute each import's qualified name or prefix once for all lookups. */
+final class ImportItem {
+  val name: String
+  val segments: SSeq[String]
+  val qualified: String
+  val prefix: String?
+
+public:
+  def this(simpleName: String, fqcn: String[]) :
+    this(simpleName, CollectionConverters::asScala(Arrays::asList(fqcn)).toList()) { }
+
+  def this(simpleName: String, fqcn: SSeq[String]) {
+    name = simpleName
+    segments = fqcn
+    val parts: List[String] = CollectionConverters::asJava(fqcn)
+    qualified = String::join(".", parts)
+    // The default package has just one segment (`*`), so it needs no leading dot.
+    prefix = if simpleName != "*" || parts.isEmpty() { null }
+             else if parts.size() == 1 { "" }
+             else { String::join(".", parts.subList(0, parts.size() - 1)) + "." }
+  }
+
+  def simpleName(): String = name
+  def fqcn(): SSeq[String] = segments
+  def isOnDemand(): Boolean = name == "*"
+
+  def resolve(simpleName: String): String? {
+    if isOnDemand() {
+      if prefix == null { return null }
+      return prefix!! + simpleName
+    }
+    return if name == simpleName { qualified } else { null }
+  }
+
+  def matches(simpleName: String): SOption[String] {
+    val result = resolve(simpleName)
+    if result == null { return SOption::empty[String]() }
+    return SOption::apply(result)
+  }
+
+  override def equals(other: Object?): Boolean {
+    if !(other is ImportItem) { return false }
+    val that = other as ImportItem
+    return name == that.name && segments == that.segments
+  }
+  override def hashCode(): Int = name.hashCode() * 31 + segments.hashCode()
+  override def toString(): String = "ImportItem(" + name + "," + segments + ")"
+}

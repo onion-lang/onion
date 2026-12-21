@@ -11,16 +11,37 @@ import {
   onion.compiler.toolbox.Similarity
   onion.compiler.toolbox.Systems
   onion.compiler.toolbox.OnionTypeForms
+  scala.jdk.javaapi.CollectionConverters
 }
 
 /**
  * The text of a semantic error, written in Onion: the message for an error code and the
  * items its report site passes, with the suggestion lines that follow it.
  *
- * It is the only version: the Scala stand-in is deleted (docs/design/self-hosting-bootstrap.md,
- * "late sources"). It never returns null; an unknown error reads "Unknown error: NAME".
+ * An unknown error reads "Unknown error: NAME".
  */
-final class OnionSemanticMessages {
+final class OnionSemanticMessages conforms SemanticMessageText {
+  static def intOf(item: Object?): Int = if item == null { 0 } else { (item as JInteger).intValue() }
+
+  static def stringList(names: scala.collection.immutable.Seq[String]?): java.util.List[String] {
+    if names == null { return new ArrayList[String]() }
+    return CollectionConverters::asJava(names)
+  }
+
+  static def lowerBoundOf(wildcard: TypedAST.WildcardType): TypedAST.Type? {
+    val bound = wildcard.lowerBound()
+    return if bound.isDefined() { bound.get() } else { null }
+  }
+
+  static def isArrayPipeline(name: String): Boolean {
+    val methods = Typing::builtinExtensions().get(Typing::ArrayExtensionReceiver())
+    if !methods.isDefined() { return false }
+    foreach method in CollectionConverters::asJava(methods.get()) {
+      if method.name() == name { return true }
+    }
+    return false
+  }
+
   // ---- Reading items ----
 
   static def absent(): String {
@@ -263,14 +284,14 @@ final class OnionSemanticMessages {
       case "c": return classTypeName(item)
       case "o": return objectTypeName(item)
       case "w": return writtenTypeName(item)
-      case "i": return String::valueOf(SemanticMessages::intOf(item))
+      case "i": return String::valueOf(intOf(item))
       case "x": return item.toString()
       case "a": return indefiniteArticled(str(item))
       case "A": return indefiniteArticled(typeName(item))
-      case "n": return pluralizeCount(SemanticMessages::intOf(item), words[0])
+      case "n": return pluralizeCount(intOf(item), words[0])
       case "N": return pluralizeCount(JInteger::parseInt(str(item)), words[0])
-      case "v": return pluralizeVerbOnly(SemanticMessages::intOf(item), words[0], words[1])
-      case "b": return pluralizeCountVerb(SemanticMessages::intOf(item), words[0], words[1], words[2])
+      case "v": return pluralizeVerbOnly(intOf(item), words[0], words[1])
+      case "b": return pluralizeCountVerb(intOf(item), words[0], words[1], words[2])
       case "B": return pluralizeCountVerb(JInteger::parseInt(str(item)), words[0], words[1], words[2])
       case "r": return message("error.semantic.illegalInheritanceReason." + str(item))
       case "m": return message("error.semantic.contractMisplaced.in" + str(item))
@@ -399,7 +420,7 @@ final class OnionSemanticMessages {
         val n = fields[i].name()
         if !candidates.contains(n) { candidates.add(n) }
       }
-      foreach m in SemanticMessages::methodList(obj.methods()) {
+      foreach m in CollectionConverters::asJava(obj.methods()) {
         if m.arguments().length == 0 && !isDefaultArgumentMethod(m.name()) && !candidates.contains(m.name()) { candidates.add(m.name()) }
       }
     }
@@ -588,7 +609,7 @@ final class OnionSemanticMessages {
   /** DUPLICATE_METHOD for a record: a component accessor, a body method or an Object method clashing (#2391, #2396, #2746). */
   static def duplicateRecordMethod(items: Object[]): String? {
     if items.length <= 3 { return null }
-    val clash = SemanticMessages::recordComponentClash(items[3])
+    val clash = if items[3] is SemanticErrorReporter.RecordComponentClash { items[3] as SemanticErrorReporter.RecordComponentClash } else { null }
     if clash != null {
       val key =
         if clash.otherReturnType() { "error.semantic.recordComponentOtherReturnType" }
@@ -596,11 +617,11 @@ final class OnionSemanticMessages {
         else { "error.semantic.recordComponentClashesGeneratedMethod" }
       return format(message(key), [typeName(items[0]), str(items[1]), typeName(clash.componentType())])
     }
-    val redefined = SemanticMessages::recordAccessorRedefined(items[3])
+    val redefined = if items[3] is SemanticErrorReporter.RecordAccessorRedefined { items[3] as SemanticErrorReporter.RecordAccessorRedefined } else { null }
     if redefined != null {
       return format(message("error.semantic.recordBodyRedefinesAccessor"), [typeName(items[0]), str(items[1]), typeName(redefined.componentType())])
     }
-    val objectMethod = SemanticMessages::recordObjectMethodClash(items[3])
+    val objectMethod = if items[3] is SemanticErrorReporter.RecordObjectMethodClash { items[3] as SemanticErrorReporter.RecordObjectMethodClash } else { null }
     if objectMethod != null {
       val key = if objectMethod.isStatic() { "error.semantic.recordObjectMethodStatic" } else { "error.semantic.recordObjectMethodPrivate" }
       return format(message(key), [typeName(items[0]), str(items[1]), typeNames(typeArray(items[2]))])
@@ -625,7 +646,7 @@ final class OnionSemanticMessages {
   static def isWildcard(x: Object?): Boolean = x is TypedAST.WildcardType
   static def wildcard(x: Object): TypedAST.WildcardType = x as TypedAST.WildcardType
   static def typeOf(x: Object): TypedAST.Type = x as TypedAST.Type
-  static def isSuperType(left: Object, right: Object): Boolean = SemanticMessages::isSuperType(typeOf(left), typeOf(right))
+  static def isSuperType(left: Object, right: Object): Boolean = TypedAST.TypeRules::isSuperType(typeOf(left), typeOf(right))
 
   static def boxedName(b: TypedAST.BasicType): String {
     val name = (b as Object as TypedAST.Type).name()
@@ -859,7 +880,7 @@ final class OnionSemanticMessages {
   static def iterablePassedForList(targetType: Object?, name: String, argTypes: TypedAST.Type[]): Boolean {
     if !isObjectType(targetType) { return false }
     val sameArity = new ArrayList[TypedAST.Method]()
-    foreach m in SemanticMessages::methodList(objectType(targetType as Object).methods()) {
+    foreach m in CollectionConverters::asJava(objectType(targetType as Object).methods()) {
       if m.name() == name && !m.isVararg() && m.argumentCount() == argTypes.length { sameArity.add(m) }
     }
     if sameArity.isEmpty() { return false }
@@ -877,7 +898,7 @@ final class OnionSemanticMessages {
   static def primitiveArrayPipelineHint(t: Object?, name: String): String? {
     if !isArray(t) { return null }
     val at = array(t as Object)
-    if at.dimension() != 1 || !at.component().isBasicType() || !SemanticMessages::isArrayPipeline(name) { return null }
+    if at.dimension() != 1 || !at.component().isBasicType() || !isArrayPipeline(name) { return null }
     val component: Object = at.component()
     if component === TypedAST.BasicType::INT || component === TypedAST.BasicType::LONG || component === TypedAST.BasicType::DOUBLE {
       val conversion = "java.util.Arrays::stream(xs).boxed().toList()"
@@ -905,7 +926,7 @@ final class OnionSemanticMessages {
     // A private member of a class compiled elsewhere can never be called, so it is no suggestion.
     val fromSource = obj is TypedAST.ClassDefinition
     val byName = new java.util.LinkedHashMap[String, ArrayList[TypedAST.Method]]()
-    foreach m in SemanticMessages::methodList(obj.methods()) {
+    foreach m in CollectionConverters::asJava(obj.methods()) {
       val visible = fromSource || !Modifier::isPrivate(m.modifier())
       val sameKind = calledStatically < 0 || Modifier::isStatic(m.modifier()) == (calledStatically == 1)
       if visible && sameKind && !isDefaultArgumentMethod(m.name()) {
@@ -1240,14 +1261,14 @@ final class OnionSemanticMessages {
     val sameName = new ArrayList[TypedAST.Method]()
     if isObjectType(targetType) {
       val hidden: java.util.Set[Object]? = if items.length > 11 && items[11] != null { items[11] as java.util.Set[Object] } else { null }
-      foreach m in SemanticMessages::methodList(objectType(targetType as Object).methods()) {
+      foreach m in CollectionConverters::asJava(objectType(targetType as Object).methods()) {
         if m.name() == name && (hidden == null || !(hidden as java.util.Set[Object]).contains(m)) { sameName.add(m) }
       }
     }
     // A bare call inside an `extension` block: the receiver `this` is bound to.
     val extensionCandidates = new ArrayList[TypedAST.Method]()
     if items.length > 4 && items[4] != null {
-      foreach m in SemanticMessages::methodList(objectType(items[4]).methods()) {
+      foreach m in CollectionConverters::asJava(objectType(items[4]).methods()) {
         if m.name() == name { extensionCandidates.add(m) }
       }
     }
@@ -1273,7 +1294,7 @@ final class OnionSemanticMessages {
       // A sibling whose name extends this one and takes these very arguments is the likelier fix.
       var sibling: TypedAST.Method? = null
       val headStatic = Modifier::isStatic(sameName[0].modifier())
-      foreach m in SemanticMessages::methodList(objectType(targetType as Object).methods()) {
+      foreach m in CollectionConverters::asJava(objectType(targetType as Object).methods()) {
         if sibling == null && m.name() != name && m.name().startsWith(name) && !Modifier::isPrivate(m.modifier()) &&
             Modifier::isStatic(m.modifier()) == headStatic && m.arguments().length == argTypes.length {
           var fits = true
@@ -1332,7 +1353,7 @@ final class OnionSemanticMessages {
     }
     // A hex literal ending in `B` where a same-named method takes a Byte: said after the rest.
     val withHexDigitB =
-      if items.length > 8 && SemanticMessages::isHexDigitBHint(items[8]) { andThen(suggestion, message("suggestion.hexDigitB")) } else { suggestion }
+      if items.length > 8 && (items[8] === SemanticErrorReporter::HexDigitBHint) { andThen(suggestion, message("suggestion.hexDigitB")) } else { suggestion }
     // `shout(s)` with `s: String?` for `shout(x: String)`: name the argument (#2722).
     val nullableArg = nullableArgument(sameName, argTypes, false)
     val withNullable = if nullableArg != null { andThen(withHexDigitB, nullableArgumentHint(nullableArg as Object[])) } else { withHexDigitB }
@@ -1366,8 +1387,8 @@ final class OnionSemanticMessages {
       if roots == null && m is TypedAST.MethodDefinition {
         val d = m as TypedAST.MethodDefinition
         if d.defaultsPending() && fitsLeadingParameters(d.arguments(), d.defaultsOmittableFrom(), argTypes) {
-          roots = SemanticMessages::stringList(d.defaultsHeldBackBy())
-          via = SemanticMessages::stringList(d.defaultsHeldBackVia())
+          roots = stringList(d.defaultsHeldBackBy())
+          via = stringList(d.defaultsHeldBackVia())
         }
       }
     }
@@ -1413,8 +1434,8 @@ final class OnionSemanticMessages {
         if roots == null && ctor is TypedAST.ConstructorDefinition {
           val d = ctor as TypedAST.ConstructorDefinition
           if d.defaultsPending() && fitsLeadingParameters(d.arguments(), d.defaultsOmittableFrom(), argTypes) {
-            roots = SemanticMessages::stringList(d.defaultsHeldBackBy())
-            via = SemanticMessages::stringList(d.defaultsHeldBackVia())
+            roots = stringList(d.defaultsHeldBackBy())
+            via = stringList(d.defaultsHeldBackVia())
           }
         }
       }
@@ -1496,7 +1517,7 @@ final class OnionSemanticMessages {
     if isNullable(tp) { return mentionsTypeVariable(inner(tp as Object)) }
     if isWildcard(tp) {
       val w = wildcard(tp as Object)
-      return mentionsTypeVariable(w.upperBound()) || mentionsTypeVariable(SemanticMessages::lowerBoundOf(w))
+      return mentionsTypeVariable(w.upperBound()) || mentionsTypeVariable(lowerBoundOf(w))
     }
     return false
   }
@@ -1584,11 +1605,11 @@ final class OnionSemanticMessages {
     val baseMessage = format(message("error.semantic.ambiguousMethod"),
       [container(item1[0]), name1, writtenFunctions(typeArray(item1[2])), container(item2[0]), name2, writtenFunctions(typeArray(item2[2]))])
     var hint: String? = null
-    if items.length > 2 && SemanticMessages::isLambdaOverloadHint(items[2]) {
+    if items.length > 2 && (items[2] === SemanticErrorReporter::LambdaOverloadHint) {
       // Two overloads in different extension blocks: only a rename helps (#2475).
       hint = message(if !same(item1[0], item2[0]) { "suggestion.lambdaOverloadReceiverTie" } else { "suggestion.lambdaOverloadAmbiguous" })
     } else if items.length > 2 {
-      val call = SemanticMessages::ambiguousCallArguments(items[2])
+      val call = if items[2] is SemanticErrorReporter.AmbiguousCallArguments { items[2] as SemanticErrorReporter.AmbiguousCallArguments } else { null }
       if call != null {
         hint = genericOverloadCastHint(name1, typeArray(item1[2]), call.firstVararg(), typeArray(item2[2]), call.secondVararg(), call.argTypes())
         if hint == null {
@@ -1637,15 +1658,15 @@ final class OnionSemanticMessages {
     } else if isListType(expected) && isArray(actual) {
       castArray = array(actual as Object)
     }
-    val castSource = SemanticMessages::castSource(extra)
+    val castSource = if extra is SemanticErrorReporter.CastSource { extra as SemanticErrorReporter.CastSource } else { null }
     val sourceNullable = castSource != null && castSource.nullable()
     val sourceName: String? = if castSource != null { castSource.name() } else { null }
     val sourceRef = (if sourceName != null { sourceName as String } else { "xs" }) + (if sourceNullable { "!!" } else { "" })
-    val contractClause = SemanticMessages::contractClauseHint(extra)
-    val widen = SemanticMessages::widenToIterableHint(extra)
-    val primitiveTypeArgumentNull = SemanticMessages::isPrimitiveTypeArgumentNullHint(extra)
-    val doBindErrorType = SemanticMessages::isDoBindErrorTypeHint(extra)
-    val voidInitializer = SemanticMessages::voidInitializerHint(extra)
+    val contractClause = if extra is SemanticErrorReporter.ContractClauseHint { extra as SemanticErrorReporter.ContractClauseHint } else { null }
+    val widen = if extra is SemanticErrorReporter.WidenToIterableHint { extra as SemanticErrorReporter.WidenToIterableHint } else { null }
+    val primitiveTypeArgumentNull = (extra === SemanticErrorReporter::PrimitiveTypeArgumentNullHint)
+    val doBindErrorType = (extra === SemanticErrorReporter::DoBindErrorTypeHint)
+    val voidInitializer = if extra is SemanticErrorReporter.VoidInitializerHint { extra as SemanticErrorReporter.VoidInitializerHint } else { null }
     val noCast = castArray != null || widen != null || primitiveTypeArgumentNull || doBindErrorType || voidInitializer != null ||
       castSource != null || contractClause != null
     val expectedText = if castArray != null && isArray(expected) { OnionTypeForms::arrayWrittenForm(array(expected as Object)) } else { typeName(expected) }
@@ -1655,7 +1676,7 @@ final class OnionSemanticMessages {
     var hint: String? = null
     if contractClause != null {
       hint = format1(message("suggestion.contractClauseBoolean"), contractClause.keyword())
-    } else if SemanticMessages::isHexDigitBHint(extra) {
+    } else if (extra === SemanticErrorReporter::HexDigitBHint) {
       hint = message("suggestion.hexDigitB")
     } else if doBindErrorType {
       hint = message("suggestion.doBindErrorType")
@@ -1708,7 +1729,7 @@ public:
         // `super` inside an `extension` method: name the real reason (#2688).
         if items.length > 0 && isTrue(items[0]) { return message("error.semantic.superInExtension") }
       case "DO_STEP_NOT_MONAD":
-        if items.length > 1 && SemanticMessages::isDoStatementVoidHint(items[1]) {
+        if items.length > 1 && (items[1] === SemanticErrorReporter::DoStatementVoidHint) {
           return appendSuggestion(format1(message("error.semantic.doStatementVoid"), typeName(items[0])), message("suggestion.doStatementVoid"))
         }
         return format1(message("error.semantic.doBindValue"), typeName(items[0]))
@@ -1754,7 +1775,7 @@ public:
         if text != null { return text as String }
       case "DUPLICATE_GENERATED_METHOD":
         if items.length > 3 {
-          val clash = SemanticMessages::generatedMethodClashesComponent(items[3])
+          val clash = if items[3] is SemanticErrorReporter.GeneratedMethodClashesComponent { items[3] as SemanticErrorReporter.GeneratedMethodClashesComponent } else { null }
           if clash != null {
             return format(message("error.semantic.generatedMethodClashesComponent"), [typeName(items[0]), str(items[1]), typeName(clash.componentType())])
           }

@@ -174,7 +174,7 @@ object TypeRelationChecks {
 object TypingGlue {
   /** A class's views of itself and of each supertype, with the type arguments it fixes. */
   def views(table: ClassTable, target: ClassType): Array[AppliedClassType] =
-    table.appliedViewsOf(target)(AppliedTypeViews.collectAppliedViewsFrom(target)).valuesIterator.toArray
+    table.appliedViewsOf(target, () => AppliedTypeViews.collectAppliedViewsFrom(target)).valuesIterator.toArray
   /** A type variable's bound, with the variable itself where an F-bound names it. */
   def selfBound(tv: TypeVariableType): Type =
     TypeSubstitution.substituteType(tv.upperBound, Map(tv.name -> tv), Map.empty, defaultToBound = false)
@@ -200,7 +200,7 @@ object TypingGlue {
   def viewIn(views: Views, raw: ClassType): AppliedClassType = views.getOrElse(raw, null)
   /** A class's view of `raw`, the first by class or name, from the table's memo; null when it has none. */
   def cachedViewOf(table: ClassTable, target: ClassType, raw: ClassType): AppliedClassType =
-    table.appliedViewsOf(target)(AppliedTypeViews.collectAppliedViewsFrom(target))
+    table.appliedViewsOf(target, () => AppliedTypeViews.collectAppliedViewsFrom(target))
       .collectFirst { case (viewRaw, view) if TypeRelations.sameClass(viewRaw, raw) => view }.orNull
   /** A class's view of `raw`: the one kept for that class, else the first of that name; null when it has none. */
   def viewByClassOrName(target: ClassType, raw: ClassType): AppliedClassType = {

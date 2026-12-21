@@ -1,0 +1,130 @@
+module onion.compiler.effects
+
+import {
+  java.io.BufferedReader
+  java.io.File
+  java.io.IOException
+  java.io.InputStreamReader
+  java.nio.charset.StandardCharsets
+  java.util.ArrayList
+  java.util.Collections
+  java.util.Comparator
+  java.util.LinkedHashSet
+  java.util.zip.ZipFile
+}
+
+/**
+ * How a compilation finds the effect tables libraries ship (issue #357), written in Onion.
+ *
+ *   - `entries` splits a classpath into its distinct entries;
+ *   - `readJar` reads one jar's table, reports what is wrong with it, and keeps only the
+ *     entries for the jar's own classes;
+ *   - `foreign` lists the classes a jar's table names but the jar does not contain: a
+ *     library may classify only its own classes, so those lines are ignored (W0018);
+ *   - `foreignMessage` says so.
+ */
+final class EffectLibraries {
+  static def table(): String = EffectTable::LibraryResourcePath
+
+  static def linesOf(zip: ZipFile, entry: java.util.zip.ZipEntry): List[String] {
+    val out = new ArrayList[String]()
+    try (val reader = new BufferedReader(new InputStreamReader(zip.getInputStream(entry), StandardCharsets::UTF_8))) {
+      var line: String? = reader.readLine()
+      while line != null {
+        out.add(line as String)
+        line = reader.readLine()
+      }
+    }
+    return out
+  }
+
+  static def readOpen(zip: ZipFile, displayPath: String, host: EffectTable.Library): void {
+    val entry: java.util.zip.ZipEntry? = zip.getEntry(table())
+    if entry == null { return }
+    val source = displayPath + "!/" + table()
+    var lines: List[String]? = null
+    try {
+      lines = linesOf(zip, entry as java.util.zip.ZipEntry)
+    } catch e: IOException {
+      host.problem(true, source, 1, "library effect table ignored: cannot read it (" + e.getMessage() + ")")
+      return
+    }
+    if !host.parse(lines as List[String], source) { return }
+    val firstLines = host.firstLines()
+    val foreignOnes = foreign(zip, host.classes(), firstLines)
+    if foreignOnes.size() > 0 {
+      val first = firstLines.get(foreignOnes.get(0))
+      host.problem(false, source, if first == null { 1 } else { first.intValue() }, foreignMessage(foreignOnes))
+      host.keepOnly { cls -> zip.getEntry(cls.replace(".", "/") + ".class") != null }
+    }
+  }
+
+public:
+  def this { }
+
+  def readJar(file: File, displayPath: String, host: EffectTable.Library): void {
+    var opened: ZipFile? = null
+    try {
+      opened = new ZipFile(file)
+    } catch e: IOException {
+      return  // not a jar
+    }
+    val zip = opened as ZipFile
+    try {
+      readOpen(zip, displayPath, host)
+    } finally {
+      zip.close()
+    }
+  }
+
+  def entries(classPath: List[String], separator: String): List[String] {
+    val out = new LinkedHashSet[String]()
+    foreach path in classPath {
+      foreach entry in path.split(java.util.regex.Pattern::quote(separator), -1) {
+        if entry.length() > 0 { out.add(entry) }
+      }
+    }
+    return new ArrayList[String](out)
+  }
+
+  internal static def foreign(zip: ZipFile, classes: List[String], firstLine: Map[String, JInteger]): List[String] {
+    val out = new ArrayList[String]()
+    foreach cls in classes {
+      if zip.getEntry(cls.replace(".", "/") + ".class") == null { out.add(cls) }
+    }
+    // In the order the table names them, then by name.
+    Collections::sort(out, new FirstLineOrder(firstLine))
+    return out
+  }
+
+  internal static def foreignMessage(foreign: List[String]): String {
+    val names = new StringBuilder()
+    for var i: Int = 0; i < foreign.size(); i++ {
+      if i > 0 { names.append(", ") }
+      names.append(foreign.get(i))
+    }
+    val verb = if foreign.size() == 1 { "is" } else { "are" }
+    return "library effect table entries ignored: " + names.toString() + " " + verb +
+      " not in this jar, and a library may classify only its own classes"
+  }
+}
+
+/** Orders class names by the first table line that names them, then by name. */
+final class FirstLineOrder conforms Comparator[String] {
+  val firstLine: Map[String, JInteger]
+
+  def lineOf(cls: String): Int {
+    val line = firstLine.get(cls)
+    return if line == null { 0 } else { line.intValue() }
+  }
+
+public:
+  def this(firstLine: Map[String, JInteger]) {
+    this.firstLine = firstLine
+  }
+
+  def compare(a: String, b: String): Int {
+    val byLine = JInteger::compare(lineOf(a), lineOf(b))
+    return if byLine != 0 { byLine } else { a.compareTo(b) }
+  }
+}

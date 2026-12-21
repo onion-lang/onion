@@ -8,25 +8,12 @@ import {
   onion.compiler.Modifier
   onion.compiler.TypedAST
   onion.compiler.toolbox.OnionTypeForms
-  scala.collection.Set as AnySet
   scala.collection.immutable.Seq as ScalaSeq
   scala.jdk.javaapi.CollectionConverters
 }
 
-/** Makes the effect walks written in Onion; `EffectWalks` loads it by name. */
-final class OnionEffectWalks conforms EffectWalks {
+final class OnionEffectWalks {
 public:
-  def this { }
-
-  def create(state: EffectWalkState, units: AnySet[Object], classes: ScalaSeq[TypedAST.ClassDefinition],
-             table: EffectTable.Table, inConstructor: Boolean, owner: TypedAST.ClassDefinition,
-             inClassInit: Boolean, callbacks: Boolean): EffectWalk =
-    new OnionEffectWalk(state, units, classes, table, inConstructor, owner, inClassInit, callbacks)
-
-  def walkUnit(state: EffectWalkState, unit: Object, units: AnySet[Object], classes: ScalaSeq[TypedAST.ClassDefinition],
-               table: EffectTable.Table, callbacks: Boolean): void =
-    OnionEffectWalks::walkInto(state, unit, units, classes, table, callbacks)
-
   /** The class a unit's body belongs to; a reference to that class needs no initializer run. */
   static def ownerOf(unit: Object): TypedAST.ClassDefinition? {
     if unit is TypedAST.MethodDefinition {
@@ -42,7 +29,7 @@ public:
   }
 
   /** Walks one inference unit: a method's body, a constructor's body and super call, or a class's static initializers. */
-  static def walkInto(state: EffectWalkState, unit: Object, units: AnySet[Object], classes: ScalaSeq[TypedAST.ClassDefinition],
+  static def walkInto(state: EffectWalkState, unit: Object, units: Set[Object], classes: ScalaSeq[TypedAST.ClassDefinition],
                       table: EffectTable.Table, callbacks: Boolean): void {
     val walk = new OnionEffectWalk(state, units, classes, table, unit is TypedAST.ConstructorDefinition,
       ownerOf(unit), unit is EffectInference.ClassInit, callbacks)
@@ -77,9 +64,9 @@ public:
  * library code can be called back (`toString`, `hashCode`, ...), so the hand-off reaches
  * the program's overrides (#2601), when the caller asks for that.
  */
-final class OnionEffectWalk conforms EffectWalk {
+final class OnionEffectWalk {
   val state: EffectWalkState
-  val units: AnySet[Object]
+  val units: Set[Object]
   val classes: ScalaSeq[TypedAST.ClassDefinition]
   val classList: List[TypedAST.ClassDefinition]
   val table: EffectTable.Table
@@ -156,7 +143,7 @@ final class OnionEffectWalk conforms EffectWalk {
   }
 
   def libraryCallbacks(): Map[String, List[TypedAST.MethodDefinition]] {
-    if callbackMethods == null { callbackMethods = EffectsGlue::libraryCallbacks(classes, units) }
+    if callbackMethods == null { callbackMethods = EffectInference::libraryCallbacks(classes, units) }
     return callbackMethods as Map[String, List[TypedAST.MethodDefinition]]
   }
 
@@ -169,7 +156,7 @@ final class OnionEffectWalk conforms EffectWalk {
     if cls == null { return }
     foreach cd in programChain(nameOf(cls)) {
       if cd.staticInitializers().length > 0 && !ownerInitialized(nameOf(cd)) {
-        val init = EffectsGlue::classInit(cd)
+        val init = new EffectInference.ClassInit(cd)
         if state.callee(init) { state.internalSite(location as Location, nameOf(cd) + " (static initializer)", init, false) }
       }
     }
@@ -292,7 +279,7 @@ final class OnionEffectWalk conforms EffectWalk {
       if methods != null {
         foreach md in methods {
           if only == null || only.contains(md.name()) {
-            val cb = EffectsGlue::callback(md)
+            val cb = new EffectInference.Callback(md)
             if state.callee(cb) { state.internalSite(location as Location, reference(md), cb, false) }
           }
         }
@@ -463,7 +450,7 @@ final class OnionEffectWalk conforms EffectWalk {
   }
 
 public:
-  def this(state: EffectWalkState, units: AnySet[Object], classes: ScalaSeq[TypedAST.ClassDefinition],
+  def this(state: EffectWalkState, units: Set[Object], classes: ScalaSeq[TypedAST.ClassDefinition],
            table: EffectTable.Table, inConstructor: Boolean, owner: TypedAST.ClassDefinition?,
            inClassInit: Boolean, callbacks: Boolean) {
     this.state = state
@@ -504,7 +491,10 @@ public:
       }
       return
     }
-    foreach tp in EffectsGlue::recordComponentTypes(rec) {
+    val components = rec.recordComponents()
+    if components.isEmpty() { return }
+    foreach pair in components.get() {
+      val tp = pair._2()
       if !(tp is TypedAST.BasicType) && !(tp is TypedAST.ArrayType) {
         foreach cd in compatible(tp) {
           foreach om in methodsOf(cd) {
@@ -573,11 +563,11 @@ public:
         toLibrary(termList(t.term(), noTerms()), here(t.location()), null)
       case y is TypedAST.Synchronized: termOrNull(y.term()); statementOrNull(y.statement())
       case t is TypedAST.Try:
-        val resources = EffectsGlue::resources(t)
-        foreach r in resources { termOrNull(r) }
+        val resources = t.resources()
+        foreach r in resources { termOrNull(r._2()) }
         statementOrNull(t.tryStatement())
         // Leaving the block calls each resource's `close()`: a program class's own runs then.
-        foreach r in resources { closes(r, here(t.location())) }
+        foreach r in resources { closes(r._2(), here(t.location())) }
         foreach handler in t.catchStatements() { statementOrNull(handler) }
         statementOrNull(t.finallyStatement())
       case b is TypedAST.Break: return

@@ -1,0 +1,13 @@
+module onion.compiler
+
+import {
+  onion.compiler.parser.SyntaxHintRules
+  scala.collection.immutable.Seq as SSeq
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/** Keep name-resolution suggestions in sync with the primitive syntax hints. */
+final class PrimitiveTypeNames {
+public:
+  static val all: SSeq[String] = CollectionConverters::asScala(SyntaxHintRules::primitiveTypeNames()).toList()
+}

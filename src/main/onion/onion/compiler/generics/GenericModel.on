@@ -1,0 +1,14 @@
+module onion.compiler.generics
+
+import {
+  onion.compiler.AST
+  scala.Option as SOption
+  scala.collection.immutable.List as SList
+}
+
+/** Models for generic declarations and type applications. */
+final class GenericModel {
+public:
+  record TypeParameter(name: String, upperBound: SOption[AST.TypeNode])
+  record TypeApplication(target: AST.TypeNode, arguments: SList[AST.TypeNode])
+}

@@ -1,0 +1,33 @@
+/* ************************************************************** *
+ *                                                                *
+ * Copyright (c) 2016-, Kota Mizushima, All rights reserved.  *
+ *                                                                *
+ *                                                                *
+ * This software is distributed under the modified BSD License.   *
+ * ************************************************************** */
+module onion.compiler
+
+import {
+  java.util.HashMap
+}
+
+/** One canonical reference per name, shared by all compilations. */
+final class Symbol {
+  static val symbols: HashMap[String, Symbol] = new HashMap[String, Symbol]()
+  val value: String
+
+  def this(name: String) { value = name }
+
+public:
+  def name(): String = value
+
+  static def apply(name: String): Symbol {
+    synchronized (symbols) {
+      val known = symbols.get(name)
+      if known != null { return known }
+      val fresh = new Symbol(name)
+      symbols.put(name, fresh)
+      return fresh
+    }
+  }
+}

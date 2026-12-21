@@ -1,0 +1,45 @@
+module onion.compiler
+
+import {
+  java.io.BufferedReader
+  java.io.InputStreamReader
+  java.nio.charset.StandardCharsets
+  java.util.ArrayList
+  java.util.List
+  scala.collection.immutable.Seq as SSeq
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/** Load the default static imports on first use, ignoring blanks and comments. */
+final class DefaultStaticImports {
+  static val resource: String = "onion/default-static-imports.txt"
+  static val entries: List[String] = List::copyOf(read())
+
+  static def read(): List[String] {
+    val loader: ClassLoader? = Thread::currentThread().getContextClassLoader()
+    val owner = loader ?: Class::forName("onion.compiler.DefaultStaticImports").getClassLoader()
+    val input = owner.getResourceAsStream(resource)
+    val result = new ArrayList[String]()
+    if input != null {
+      val reader = new BufferedReader(new InputStreamReader(input, StandardCharsets::UTF_8))
+      try {
+        var line: String? = reader.readLine()
+        while line != null {
+          val entry = line.trim()
+          if !entry.isEmpty() && !entry.startsWith("#") && !entry.startsWith("//") {
+            result.add(entry)
+          }
+          line = reader.readLine()
+        }
+      } finally {
+        reader.close()
+      }
+    }
+    if result.isEmpty() { return ["java.lang.Math", "onion.IO"] }
+    return result
+  }
+
+public:
+  static def names(): List[String] = entries
+  static def classes(): SSeq[String] = CollectionConverters::asScala(entries).toList()
+}

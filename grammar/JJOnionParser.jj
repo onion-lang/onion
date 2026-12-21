@@ -1177,11 +1177,11 @@ public class JJOnionParser implements Parser {
           if (neg) at++;
           Token num = exprParser.getToken(at);
           if (num.kind != INTEGER) throw new ParseException("Unexpected input in string interpolation");
-          width = OnionParser.interpolationWidth(num.image, neg);
+          width = Interpolation.interpolationWidth(num.image, neg);
           left = exprParser.getToken(at + 1).kind;
         }
         if (left != EOF && left != EOL) throw new ParseException("Unexpected input in string interpolation");
-        expr = OnionParser.withWidth(expr, width);
+        expr = Interpolation.withWidth(expr, width);
         needsBodyRewrite |= exprParser.needsBodyRewrite;
         append(expressions, expr);
       } catch (Exception e) {
@@ -1262,11 +1262,11 @@ public class JJOnionParser implements Parser {
           if (neg) at++;
           Token num = exprParser.getToken(at);
           if (num.kind != INTEGER) throw new ParseException("Unexpected input in string interpolation");
-          width = OnionParser.interpolationWidth(num.image, neg);
+          width = Interpolation.interpolationWidth(num.image, neg);
           left = exprParser.getToken(at + 1).kind;
         }
         if (left != EOF && left != EOL) throw new ParseException("Unexpected input in string interpolation");
-        expr = OnionParser.withWidth(expr, width);
+        expr = Interpolation.withWidth(expr, width);
         needsBodyRewrite |= exprParser.needsBodyRewrite;
         append(expressions, expr);
       } catch (Exception e) {

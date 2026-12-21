@@ -88,7 +88,7 @@ public:
     node.recClausesList().get(i).second()
   def checkUnreachableCatchClause(node: AST.TryExpression, catchTypes: TypedAST.Type[], valid: Boolean[], i: Int,
                                   argument: AST.Argument, argType: TypedAST.Type, catchBody: AST.BlockExpression): void =
-    DuplicationChecks::checkUnreachableCatchClause(bodyContext, node.recClausesList(), catchTypes, valid, i, argument, argType, catchBody)
+    DuplicationHost::checkUnreachableCatchClause(bodyContext, node, catchTypes, valid, i, argument, argType, catchBody)
   def countTry(): void { bodyContext.`tryCount_$eq`(bodyContext.tryCount() + 1) }
   def tryStatement(location: Location, bindings: ClosureLocalBinding[], inits: TypedAST.Term[], tryStatement: TypedAST.ActionStatement,
                    catchBindings: ClosureLocalBinding[], catchStatements: TypedAST.ActionStatement[], finallyStatement: TypedAST.ActionStatement): TypedAST.ActionStatement {
@@ -218,7 +218,7 @@ public:
   def primitiveOfNonNullBox(tp: TypedAST.Type): TypedAST.Type =
     ScalaInterop::orNull(ArgumentHelpers::primitiveOfNonNullBox(tp))
   def primitiveTypeArgumentNullHint(): Object =
-    CallReachParts::scalaObject("onion.compiler.SemanticErrorReporter" + "$" + "PrimitiveTypeArgumentNullHint" + "$")
+    SemanticErrorReporter::PrimitiveTypeArgumentNullHint
   def isStaticMember(modifier: Int): Boolean =
     (modifier & AST::M_STATIC()) != 0
   def isFinalMember(modifier: Int): Boolean =
@@ -328,9 +328,9 @@ public:
   def primitiveOfBoxName(name: String): TypedAST.Type =
     OnionBoxingRules::primitiveOfBoxName(name) as TypedAST.Type
   def doBindErrorHint(): Object =
-    CallReachParts::scalaObject("onion.compiler.SemanticErrorReporter" + "$" + "DoBindErrorTypeHint" + "$")
+    SemanticErrorReporter::DoBindErrorTypeHint
   def hexDigitBHint(): Object =
-    CallReachParts::scalaObject("onion.compiler.SemanticErrorReporter" + "$" + "HexDigitBHint" + "$")
+    SemanticErrorReporter::HexDigitBHint
   def warnPlatformUnboxing(location: Location, from: String, to: String): void {
     bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
     bodyContext.warningReporter().platformUnboxing(location, from, to)

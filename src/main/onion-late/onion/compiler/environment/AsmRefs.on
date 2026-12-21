@@ -128,7 +128,7 @@ public:
 
 final class AsmRefs {
 public:
-  class AsmMethodRef conforms ImportedMethod {
+  class AsmMethodRef conforms TypedAST.Method {
     val node: MethodNode
     val owner: TypedAST.ClassType
     val types: MemberTypes

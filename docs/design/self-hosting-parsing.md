@@ -1,9 +1,14 @@
 # Self-hosting: the parsing glue
 
-The code around the two parsers, written in Onion. The parsers themselves were ported
-earlier: the handwritten one is `OnionFastParser.on`, and the JavaCC grammar stays the
-specification. Each part is a late source (`src/main/onion-late/onion/compiler/`), and has no
-Scala copy.
+The seed builds `parser/OnionLexer.on` and `parser/Interpolation.on` before
+JavaCC. The lexer tracks the token manager's lexical state and reads tokens
+from `OnionScanner.on`. Both parsers use `Interpolation` to lower string fields
+with a width to the same padding calls.
+
+`parser/OnionParser.on` and `parser/OnionFastParser.on` build after JavaCC so
+the handwritten parser reads this checkout's token kinds. `OnionParser.create`
+constructs it directly. A stackless `OnionParser.Fail` signals a fallback to
+JavaCC. Recovery keeps the expected token kinds at the deepest point of failure.
 
 | Part | Onion source | Reached from Scala through |
 |---|---|---|

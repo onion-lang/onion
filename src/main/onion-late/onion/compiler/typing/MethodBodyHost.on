@@ -380,8 +380,6 @@ public:
   }
   def isRuntimeContracts(): Boolean =
     bodyContext.contractMode() == ContractMode::valueOf("Runtime")
-  def ensuresRefusal(method: TypedAST.MethodDefinition, ensures: AST.Expression[]): String =
-    ScalaInterop::orNull(EnsuresGuardSupport::refusal(method, ScalaInterop::list(Arrays::asList(ensures))))
   def untypedRefusal(): String =
     MessageBundle::apply("warning.W0026.untyped")
   def warnNotGuarded(method: TypedAST.MethodDefinition, at: AST.Node, why: String): void =
@@ -491,8 +489,8 @@ public:
     d.setHistorySources(ScalaInterop::list(Arrays::asList(sources)))
   }
   def historyNotPreorder(h: AST.Expression): String {
-    val verdict = HistoryPreorder::classify(h)
-    if verdict is HistoryPreorder.NotPreorder { return (verdict as HistoryPreorder.NotPreorder).reason() }
+    val reason: String? = new OnionContractPasses().classifyHistory(h)
+    if reason != null && !reason.isEmpty() { return reason }
     return noString()
   }
   def reportHistoryNotPreorder(h: AST.Expression, reason: String): void {

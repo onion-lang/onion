@@ -1,0 +1,120 @@
+module onion.compiler.effects
+
+import {
+  java.util.Arrays
+  onion.compiler.TypedAST
+}
+
+/**
+ * The text effect inference shows (issue #356), written in Onion: an effect set as
+ * `--effects` and diagnostics print it, a type as `--effects` names it, and the
+ * `staticOperands` fragment `--contract` carries for `--plan` (FRICTION F11).
+ */
+final class EffectText {
+  internal static def nameOfType(t: Object?): String {
+    if t == null { return "?" }
+    if t is TypedAST.ArrayType { return nameOfType((t as TypedAST.ArrayType).component()) + "[]" }
+    return (t as TypedAST.Type).name()
+  }
+
+  static def quote(s: String): String = "\"" + escape(s) + "\""
+
+  static def escape(s: String): String {
+    val out = new StringBuilder()
+    for var i: Int = 0; i < s.length(); i++ {
+      val c = s.charAt(i)
+      if c == '"' {
+        out.append("\\\"")
+      } else if c == '\\' {
+        out.append("\\\\")
+      } else if c == '\n' {
+        out.append("\\n")
+      } else if c == '\r' {
+        out.append("\\r")
+      } else if c == '\t' {
+        out.append("\\t")
+      } else if c < ' ' {
+        val code: Int = c
+        out.append("\\").append("u").append(String::format("%04x", JInteger::valueOf(code)))
+      } else {
+        out.append(c)
+      }
+    }
+    return out.toString()
+  }
+
+  static def join(items: String[]): String {
+    val out = new StringBuilder()
+    for var i: Int = 0; i < items.length; i++ {
+      if i > 0 { out.append(",") }
+      out.append(items[i])
+    }
+    return out.toString()
+  }
+
+public:
+  def this { }
+  static val `instance`: EffectText = new EffectText()
+
+  def render(names: String[]): String {
+    if names.length == 0 { return "pure" }
+    val sorted = Arrays::copyOf(names, names.length)
+    Arrays::sort(sorted as Object[])
+    return join(sorted)
+  }
+
+  def typeName(t: TypedAST.Type): String = nameOfType(t)
+
+  def jsonEscape(s: String): String = escape(s)
+
+  /**
+   * Inserts `fragment` as the last key of `toolName`'s entry in the contract JSON
+   * (`{"tool":"name","params":...,"capabilities":[...]}`). The contract comes back
+   * unchanged when the entry cannot be found: a plan without literal operands is the old
+   * plan, never a broken one.
+   */
+  def insertIntoContract(contract: String, toolName: String, fragment: String): String {
+    val head = "{\"tool\":\"" + escape(toolName) + "\",\"params\":"
+    val start = contract.indexOf(head)
+    if start < 0 { return contract }
+    val capsKey = "\"capabilities\":["
+    val capsAt = contract.indexOf(capsKey, start)
+    if capsAt < 0 { return contract }
+    // Capability entries are `name` or `name(param)`, so the first `]}` after the key
+    // closes this entry.
+    val close = contract.indexOf("]}", capsAt + capsKey.length())
+    if close < 0 { return contract }
+    return contract.substring(0, close + 1) + "," + fragment + contract.substring(close + 1)
+  }
+
+  def operandsEntry(effect: String, known: String[], unresolved: Boolean, commands: List[List[String]]): String {
+    val out = new StringBuilder()
+    out.append(quote(effect)).append(":{\"known\":[")
+    for var i: Int = 0; i < known.length; i++ {
+      if i > 0 { out.append(",") }
+      out.append(quote(known[i]))
+    }
+    out.append("],\"unresolved\":").append(if unresolved { "true" } else { "false" })
+    val lines: Object? = commands
+    if lines != null {
+      out.append(",\"commands\":[")
+      var first = true
+      foreach argv in commands {
+        if !first { out.append(",") }
+        first = false
+        out.append("[")
+        for var i: Int = 0; i < argv.size(); i++ {
+          if i > 0 { out.append(",") }
+          val arg: String? = argv.get(i)
+          out.append(if arg == null { "null" } else { quote(arg) })
+        }
+        out.append("]")
+      }
+      out.append("]")
+    }
+    out.append("}")
+    return out.toString()
+  }
+
+  def operandsFragment(entries: String[]): String = "\"staticOperands\":{" + join(entries) + "}"
+}

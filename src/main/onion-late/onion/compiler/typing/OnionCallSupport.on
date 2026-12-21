@@ -15,6 +15,7 @@ import {
   onion.compiler.LocalContext
   onion.compiler.Modifier
   onion.compiler.SemanticError
+  onion.compiler.SemanticErrorReporter
   onion.compiler.TypedAST
   onion.compiler.Typing
   onion.compiler.toolbox.OnionBoxingRules
@@ -1094,8 +1095,6 @@ final class CallReachParts {
 public:
   def this { }
   static def error(name: String): SemanticError = SemanticError::valueOf(name)
-  /** A Scala `case object` (an error hint), by its class name. */
-  static def scalaObject(className: String): Object = Class::forName(className).getField("MODULE$").get(null)
   static def seqOf(items: Object[]): scala.collection.immutable.Seq[Object] {
     val list = new ArrayList[Object]()
     foreach x in items { list.add(x) }
@@ -1151,7 +1150,7 @@ public:
   def defaultsPending(method: TypedAST.Method): Boolean =
     method is TypedAST.MethodDefinition && (method as TypedAST.MethodDefinition).defaultsPending()
   def newArray(arrayType: TypedAST.ArrayType, values: TypedAST.Term[]): TypedAST.Term = new TypedAST.NewArrayWithValues(arrayType, values)
-  def primitiveTypeArgumentNullHint(): Object = CallReachParts::scalaObject("onion.compiler.SemanticErrorReporter$PrimitiveTypeArgumentNullHint$")
+  def primitiveTypeArgumentNullHint(): Object = SemanticErrorReporter::PrimitiveTypeArgumentNullHint
   def INCOMPATIBLE_TYPE(): SemanticError = CallReachParts::error("INCOMPATIBLE_TYPE")
   def UNKNOWN_PARAMETER_NAME(): SemanticError = CallReachParts::error("UNKNOWN_PARAMETER_NAME")
   def DUPLICATE_ARGUMENT(): SemanticError = CallReachParts::error("DUPLICATE_ARGUMENT")
@@ -1193,9 +1192,9 @@ public:
   def isByte(t: TypedAST.Type): Boolean = t === TypedAST.BasicType::BYTE
   def ambiguousCallArguments(argTypes: TypedAST.Type[], firstVararg: Boolean, secondVararg: Boolean): Object =
     CallSupportGlue::ambiguousCallArguments(argTypes, firstVararg, secondVararg)
-  def hexDigitBHint(): Object = CallReachParts::scalaObject("onion.compiler.SemanticErrorReporter$HexDigitBHint$")
-  def doBindVoidHint(): Object = CallReachParts::scalaObject("onion.compiler.SemanticErrorReporter$DoBindVoidHint$")
-  def doStatementVoidHint(): Object = CallReachParts::scalaObject("onion.compiler.SemanticErrorReporter$DoStatementVoidHint$")
+  def hexDigitBHint(): Object = SemanticErrorReporter::HexDigitBHint
+  def doBindVoidHint(): Object = SemanticErrorReporter::DoBindVoidHint
+  def doStatementVoidHint(): Object = SemanticErrorReporter::DoStatementVoidHint
   def doStatementParameter(): String = AST::DoStatementParameter()
   def DO_STEP_NOT_MONAD(): SemanticError = CallReachParts::error("DO_STEP_NOT_MONAD")
   def METHOD_NOT_FOUND(): SemanticError = CallReachParts::error("METHOD_NOT_FOUND")

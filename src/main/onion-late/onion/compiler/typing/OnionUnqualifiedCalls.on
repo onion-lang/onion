@@ -24,9 +24,9 @@ import {
  * An argument that fails with no expected type (a bare generic `new Leaf()`) is retried
  * against the parameter type of the only candidate before the call is given up.
  *
- * `MethodCallTyping` reaches it through the `UnqualifiedCalls` trait.
+ * `CallTypingContext` reaches it through the `UnqualifiedCalls` trait.
  */
-final class OnionUnqualifiedCalls conforms UnqualifiedCalls {
+final class OnionUnqualifiedCalls {
   val host: UnqualifiedHost
 
   static def none(): TypedAST.Term {

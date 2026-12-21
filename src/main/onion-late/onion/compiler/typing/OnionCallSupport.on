@@ -32,7 +32,7 @@ import {
  *   OnionRecordCopy       `p.copy()` and `p.copy(y = 9)` on a record
  *   OnionCallFallback     choosing the overload for a call with untyped lambda arguments
  *
- * `ArgumentHelpers`, `MethodCallTyping` and `MethodCallFallbackSupport` hand the work over
+ * `ArgumentHelpers`, `CallTypingContext` and `MethodCallFallbackSupport` hand the work over
  * through the traits in `CallSupports.scala`. They reach the typing state themselves, through the reach classes below.
  */
 final class CallParts {
@@ -451,11 +451,8 @@ final class OnionCallArguments conforms CallArgumentOps {
   }
 
 public:
-  def this(bodyContext: TypingBodyContext,
-           typedFn: scala.Function3[AST.Expression, LocalContext, TypedAST.Type, scala.Option[TypedAST.Term]],
-           assignable: scala.Function3[AST.Node, TypedAST.Type, TypedAST.Term, TypedAST.Term],
-           assignableForJava: scala.Function3[AST.Node, TypedAST.Type, TypedAST.Term, TypedAST.Term]) {
-    this.host = new CallArgumentReach(bodyContext, typedFn, assignable, assignableForJava)
+  def this(bodyContext: TypingBodyContext, pass: TypingBody) {
+    this.host = new CallArgumentReach(bodyContext, pass)
     this.helpers = new OnionArgumentHelpers()
   }
 
@@ -810,7 +807,7 @@ final class OnionRecordCopy conforms RecordCopyOps {
   }
 
 public:
-  def this(typing: Typing, calls: MethodCallTyping, extensions: ExtensionMethodFallbackSupport?, overloads: CallOverloadSupport?) {
+  def this(typing: Typing, calls: CallTypingContext, extensions: ExtensionMethodFallbackSupport?, overloads: CallOverloadSupport?) {
     this.host = new CallReach(typing, calls, extensions, overloads)
     this.helpers = new OnionArgumentHelpers()
   }
@@ -959,7 +956,7 @@ final class OnionCallFallback conforms CallFallbackOps {
   }
 
 public:
-  def this(typing: Typing, calls: MethodCallTyping, extensions: ExtensionMethodFallbackSupport?, overloads: CallOverloadSupport?) {
+  def this(typing: Typing, calls: CallTypingContext, extensions: ExtensionMethodFallbackSupport?, overloads: CallOverloadSupport?) {
     this.host = new CallReach(typing, calls, extensions, overloads)
   }
 
@@ -1126,24 +1123,17 @@ public:
 /** What argument preparation reaches of the typing in progress. */
 final class CallArgumentReach {
   val bodyContext: TypingBodyContext
-  val typedFn: scala.Function3[AST.Expression, LocalContext, TypedAST.Type, scala.Option[TypedAST.Term]]
-  val assignable: scala.Function3[AST.Node, TypedAST.Type, TypedAST.Term, TypedAST.Term]
-  val assignableForJava: scala.Function3[AST.Node, TypedAST.Type, TypedAST.Term, TypedAST.Term]
+  val pass: TypingBody
 public:
-  def this(bodyContext: TypingBodyContext,
-           typedFn: scala.Function3[AST.Expression, LocalContext, TypedAST.Type, scala.Option[TypedAST.Term]],
-           assignable: scala.Function3[AST.Node, TypedAST.Type, TypedAST.Term, TypedAST.Term],
-           assignableForJava: scala.Function3[AST.Node, TypedAST.Type, TypedAST.Term, TypedAST.Term]) {
+  def this(bodyContext: TypingBodyContext, pass: TypingBody) {
     this.bodyContext = bodyContext
-    this.typedFn = typedFn
-    this.assignable = assignable
-    this.assignableForJava = assignableForJava
+    this.pass = pass
   }
   def typed(expr: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
-    CallReachParts::term(typedFn.apply(expr, context, expected))
-  def processAssignable(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term = assignable.apply(node, expected, term)
+    CallReachParts::term(pass.typed(expr, context, expected))
+  def processAssignable(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term = pass.processAssignable(node, expected, term, false)
   def processAssignableForJavaCallee(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
-    assignableForJava.apply(node, expected, term)
+    pass.processAssignable(node, expected, term, true)
   def report(error: SemanticError, node: AST.Node, items: Object[]): void { bodyContext.report(error, node, CallReachParts::seqOf(items)) }
   def isSuperType(a: TypedAST.Type, b: TypedAST.Type): Boolean = TypingGlue::isSuperType(a, b)
   def containsTypeVariable(t: TypedAST.Type): Boolean = TypingGlue::containsTypeVariable(t)
@@ -1216,15 +1206,15 @@ public:
 
 /**
  * What record `copy` and bidirectional call inference reach: the rest of method-call typing
- * (`MethodCallTyping`), the overload machinery, substitutions and inference.
+ * (`CallTypingContext`), the overload machinery, substitutions and inference.
  */
 final class CallReach {
   val typing: Typing
-  val calls: MethodCallTyping
+  val calls: CallTypingContext
   val extensions: ExtensionMethodFallbackSupport?
   val overloads: CallOverloadSupport?
 public:
-  def this(typing: Typing, calls: MethodCallTyping, extensions: ExtensionMethodFallbackSupport?, overloads: CallOverloadSupport?) {
+  def this(typing: Typing, calls: CallTypingContext, extensions: ExtensionMethodFallbackSupport?, overloads: CallOverloadSupport?) {
     this.typing = typing
     this.calls = calls
     this.extensions = extensions

@@ -14,9 +14,6 @@ import scala.jdk.javaapi.CollectionConverters
  */
 object CallSupports {
   private val argumentHelpersClass = LateClass.load("onion.compiler.typing.OnionArgumentHelpers")
-  private val callArgumentsClass = LateClass.load("onion.compiler.typing.OnionCallArguments")
-  private val reportingClass = LateClass.load("onion.compiler.typing.OnionCallReporting")
-  private val recordCopyClass = LateClass.load("onion.compiler.typing.OnionRecordCopy")
   private val fallbackClass = LateClass.load("onion.compiler.typing.OnionCallFallback")
 
   /** The Onion argument helpers (stateless, one for the compiler). */
@@ -24,12 +21,7 @@ object CallSupports {
 
   private def make[T](cls: Class[?], args: AnyRef*): T = cls.getConstructors()(0).newInstance(args*).asInstanceOf[T]
 
-  def callArguments(bodyContext: TypingBodyContext, typed: (AST.Expression, LocalContext, Type) => Option[Term],
-                    assignable: (AST.Node, Type, Term) => Term, assignableForJava: (AST.Node, Type, Term) => Term): CallArgumentOps =
-    make(callArgumentsClass, bodyContext, typed, assignable, assignableForJava)
-  def reporting(bodyContext: TypingBodyContext): CallReportingOps = make(reportingClass, bodyContext)
-  def recordCopy(typing: Typing, calls: MethodCallTyping): RecordCopyOps = make(recordCopyClass, typing, calls, null, null)
-  def fallback(typing: Typing, calls: MethodCallTyping, extensions: ExtensionMethodFallbackSupport, overloads: CallOverloadSupport): CallFallbackOps =
+  def fallback(typing: Typing, calls: CallTypingContext, extensions: ExtensionMethodFallbackSupport, overloads: CallOverloadSupport): CallFallbackOps =
     make(fallbackClass, typing, calls, extensions, overloads)
 }
 
@@ -129,7 +121,7 @@ object CallSupportGlue {
    * Overload selection among the instance candidates for the lambda-argument path:
    * `null` when none is applicable, else a [[BidirectionalChoice]].
    */
-  def chooseBidirectional(calls: MethodCallTyping, overloads: CallOverloadSupport, node: AST.Node, args: AnyRef, target: Term, candidates: java.util.List[Method], params: Array[Term],
+  def chooseBidirectional(calls: CallTypingContext, overloads: CallOverloadSupport, node: AST.Node, args: AnyRef, target: Term, candidates: java.util.List[Method], params: Array[Term],
                           context: LocalContext, expected: Type, untyped: AnyRef): BidirectionalChoice = {
     val argList = args.asInstanceOf[List[AST.Expression]]
     val untypedClosureIndices = untyped.asInstanceOf[Set[Int]]

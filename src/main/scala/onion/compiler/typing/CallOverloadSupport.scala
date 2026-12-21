@@ -39,7 +39,7 @@ object OverloadSpecificity {
 
 private[compiler] final class CallOverloadSupport(
   typing: Typing,
-  calls: MethodCallTyping
+  calls: CallTypingContext
 ) {
   /**
    * Picks the overload a call with named arguments means. Parameter names come first: an
@@ -47,7 +47,7 @@ private[compiler] final class CallOverloadSupport(
    * When more than one overload is left, the arguments' types decide, as for a positional
    * call (#2756): `f(name = "s")` beside `f(name: Long)` and `f(name: String)` is the
    * `String` one. Each argument is then typed once, here, and kept in `pretyped` for
-   * [[MethodCallTyping.processNamedArguments]] to reuse. None when an argument fails to
+   * [[CallTypingContext.processNamedArguments]] to reuse. None when an argument fails to
    * type (its error is already reported).
    */
   def selectNamedArgumentMethod(

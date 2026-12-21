@@ -4,7 +4,6 @@ import {
   java.util.ArrayList
   java.util.IdentityHashMap
   onion.compiler.AST
-  onion.compiler.AssignedVariableScanner
   onion.compiler.ClassTable
   onion.compiler.ContractMode
   onion.compiler.SemanticError
@@ -14,27 +13,21 @@ import {
   onion.compiler.SemanticErrorReporter
   onion.compiler.typing.TypeParam
   onion.compiler.typing.TypeAliasEntry
-  scala.collection.mutable.Map as SMap
-  scala.collection.mutable.HashMap as SHashMap
-  scala.collection.mutable.HashSet as SHashSet
   onion.compiler.WarningReporter
   onion.compiler.typing.TypeNameResolver
   onion.compiler.typing.TypeParamScope
-  scala.Option as ScalaOption
-  scala.collection.immutable.Seq as ScalaSeq
-  scala.collection.immutable.List as ScalaList
   java.util.Set as Names
 }
 
 final class TypeAliasRegistry {
 public:
-  val entries: SHashMap[String, TypeAliasEntry] = new SHashMap[String, TypeAliasEntry]()
-  val resolutionStack: SHashSet[String] = new SHashSet[String]()
+  val entries: java.util.HashMap[String, TypeAliasEntry] = new java.util.HashMap[String, TypeAliasEntry]()
+  val resolutionStack: java.util.HashSet[String] = new java.util.HashSet[String]()
   def this {}
 }
 
-record TypingGlobalState(table: ClassTable, bindings: AstBindingIndex, mappers: SMap[String, TypeNameResolver],
-                         declaredTypeParams: SMap[AST.Node, ScalaSeq[TypeParam]], typeAliases: TypeAliasRegistry,
+record TypingGlobalState(table: ClassTable, bindings: AstBindingIndex, mappers: java.util.Map[String, TypeNameResolver],
+                         declaredTypeParams: java.util.Map[AST.Node, List[TypeParam]], typeAliases: TypeAliasRegistry,
                          extensions: ExtensionTable, diagnostics: SemanticErrorReporter, warnings: WarningReporter)
 
 /** Each unit keeps its own imports, active declaration and deferred bound checks.
@@ -128,16 +121,16 @@ interface BodyTypingContext {
   def rootClass(): TypedAST.ClassType
   def sourceFile(): String
   def load(name: String): TypedAST.ClassType
-  def loadOption(name: String): ScalaOption[TypedAST.ClassType]
-  def topLevelClass(): ScalaOption[TypedAST.ClassType]
+  def loadOption(name: String): TypedAST.ClassType?
+  def topLevelClass(): TypedAST.ClassType?
   def unitCount(): Int
-  def otherTopLevelClasses(): ScalaList[TypedAST.ClassType]
+  def otherTopLevelClasses(): List[TypedAST.ClassType]
   def warningReporter(): WarningReporter
   def contractMode(): ContractMode
   def reportLoopJumpOutsideLoop(error: SemanticError, node: AST.Node): void
   def acceptLoopJump(node: AST.Node): void
   def reportRetiredSelf(node: AST.Node): void
-  def report(error: SemanticError, node: AST.Node, items: ScalaSeq[Object]): void
+  def report(error: SemanticError, node: AST.Node, items: Object[]): void
   def problemCount(): Int
   def dropProblemsSince(start: Int): void
   def tryCount(): Int

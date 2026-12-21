@@ -59,7 +59,7 @@ public:
   def isRelaxed(node: AST.TypeNode): Boolean =
     node.isRelaxed()
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    bodyContext.report(error, node, ScalaInterop::varargs(items))
+    bodyContext.report(error, node, items)
   def rootClass(): TypedAST.ClassType =
     bodyContext.rootClass()
   def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =

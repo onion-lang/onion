@@ -34,7 +34,7 @@ public:
   def isMemberAccessible(member: TypedAST.MemberRef, context: TypedAST.ClassType): Boolean =
     MemberAccess::isMemberAccessible(member, context)
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    bodyContext.report(error, node, ScalaInterop::varargs(items))
+    bodyContext.report(error, node, items)
   def table(): ClassTable =
     bodyContext.table()
   def findMethod(node: AST.Node, target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method =
@@ -156,16 +156,8 @@ public:
     val facts = body.extractNarrowing(condition, context)
     val stable = if whenTrue { facts.positive() } else { facts.negative() }
     val mutable = if whenTrue { facts.mutablePositive() } else { facts.mutableNegative() }
-    val it = stable.iterator()
-    while it.hasNext() {
-      val entry = it.next()
-      context.addNarrowing(entry._1(), entry._2())
-    }
-    val flows = mutable.iterator()
-    while flows.hasNext() {
-      val entry = flows.next()
-      context.addFlowNarrowing(entry._1(), entry._2())
-    }
+    foreach (name, tp) in stable { context.addNarrowing(name, tp) }
+    foreach (name, tp) in mutable { context.addFlowNarrowing(name, tp) }
   }
   def binaryTerm(kind: Object, tp: TypedAST.Type, left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term =
     new TypedAST.BinaryTerm((kind as TypedAST.BinaryTerm.Kind), tp, left, right)
@@ -228,7 +220,7 @@ public:
   def fieldOf(owner: Object, name: String): TypedAST.FieldRef =
     (owner as TypedAST.ClassType).field(name)
   def topLevelClass(): Object =
-    ScalaInterop::orNull(bodyContext.topLevelClass())
+    bodyContext.topLevelClass()
   def isPrimaryParameter(name: String): Boolean =
     bodyContext.definition().primaryParameterNames().contains(name)
   def localNames(context: LocalContext): String[] =
@@ -340,7 +332,7 @@ public:
     bodyContext.warningReporter().nullToNonNullable(location, typeName)
   }
   def isTopLevelClass(tp: Object): Boolean =
-    bodyContext.topLevelClass().contains(tp)
+    bodyContext.topLevelClass() === tp
   def flowNarrowing(context: LocalContext, name: String): TypedAST.Type? =
     context.getFlowNarrowing(name)
   def fieldNarrowing(context: LocalContext, name: String): TypedAST.Type? =

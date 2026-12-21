@@ -89,7 +89,7 @@ public:
   def typedTerms(nodes: AST.Expression[], context: LocalContext): TypedAST.Term[] =
     body.typedTerms(nodes, context)
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    bodyContext.report(error, node, ScalaInterop::varargs(items))
+    bodyContext.report(error, node, items)
   def rootClass(): TypedAST.ClassType =
     bodyContext.rootClass()
   def types(terms: TypedAST.Term[]): TypedAST.Type[] =

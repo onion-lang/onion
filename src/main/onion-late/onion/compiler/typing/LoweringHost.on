@@ -111,7 +111,7 @@ public:
   def isNullableTypeVariable(tv: TypedAST.TypeVariableType): Boolean =
     TypingGlue::nullabilityOf(tv) == "Nullable"
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    bodyContext.report(error, node, ScalaInterop::varargs(items))
+    bodyContext.report(error, node, items)
   def reportLoopJumpOutsideLoop(error: SemanticError, node: AST.Node): void =
     bodyContext.reportLoopJumpOutsideLoop(error, node)
   def acceptLoopJump(node: AST.Node): void =

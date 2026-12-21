@@ -64,7 +64,7 @@ public:
       val args = new Object[2]
       args[0] = argType
       args[1] = shadow
-      bodyContext.report(SemanticError::valueOf("UNREACHABLE_CATCH_CLAUSE"), argument, ScalaInterop::varargs(args))
+      bodyContext.report(SemanticError::valueOf("UNREACHABLE_CATCH_CLAUSE"), argument, args)
     }
   }
 

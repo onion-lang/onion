@@ -1,7 +1,7 @@
 package onion.compiler.tools
 
 import onion.compiler.StandIns
-import onion.compiler.pipeline.{CompileProfile, CompileProfileFormat, CompileProfileReporter, PhaseProfile, ProfileText}
+import onion.compiler.pipeline.{CompileProfile, CompileProfileFormat, CompileProfileReporter, PhaseProfile}
 import org.scalatest.funspec.AnyFunSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -19,8 +19,9 @@ class ProfileTextParitySpec extends AnyFunSpec with Matchers {
   )
 
   describe("the profile text written in Onion") {
-    it("is loaded") {
-      ProfileText.inOnion should not be null
+    it("renders the text and JSON forms") {
+      CompileProfileReporter.render(profile, CompileProfileFormat.Text) should startWith ("compile-profile")
+      CompileProfileReporter.render(profile, CompileProfileFormat.Json) should include ("\"name\":\"Name \\\"with\\\" quotes\\nand a newline\"")
     }
 
     it("matches the Scala stand-in in every format") {

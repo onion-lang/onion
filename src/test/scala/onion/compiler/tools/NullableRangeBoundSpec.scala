@@ -15,7 +15,7 @@ import java.io.StringReader
  * destructuring) already reports.
  *
  * The parser desugars `a..b`/`a..<b` into `new onion.Range(a, b, inclusive)`
- * (`OnionParser.rangeNew`/the JavaCC grammar's equivalent production), so a
+ * (`OnionFastParser.rangeNew`), so a
  * nullable bound never dereferences anything directly -- it just fails
  * `ConstructionTyping.typeNewObject`'s ordinary constructor-overload
  * resolution, which reports the generic constructor-not-found error and

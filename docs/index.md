@@ -138,7 +138,6 @@ val display: String = name ?: "unknown"  // Elvis operator for default value
 
 - [Type Classes](design/type-classes.md) - `trait`/`instance`, coherence, and dictionary passing
 - [Generics Design](GENERICS_DESIGN.md) - Erasure-based generics design
-- [Parser Refactoring](parser-refactoring.md) - Separating grammar from AST building
 - [Quality Bar](quality-bar.md) - Measurable practical-quality indicators
 
 ## Project History
@@ -146,7 +145,7 @@ val display: String = name ?: "unknown"  // Elvis operator for default value
 Onion began in Java in 2005. Today the compiler is written in Onion and compiles its own sources.
 Parts of the runtime use Java. The tests use ScalaTest, and the compiler runs without Scala.
 
-1. **Parsing** - The handwritten Onion parser produces an untyped AST. A JavaCC-generated parser provides a second implementation for comparison.
+1. **Parsing** - The handwritten Onion parser produces an untyped AST.
 2. **Rewriting** - AST normalization and transformation
 3. **Type Checking** - Type inference, name resolution, overload resolution, and typed AST construction
 4. **Tail-Call Optimization** - Self-recursive loop lowering

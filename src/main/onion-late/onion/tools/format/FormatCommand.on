@@ -65,7 +65,7 @@ import {
  * state-dependent and the parser drives those states, so a token manager run on its own
  * never emits the `EOL` tokens a parse would see — the first version of this produced every
  * file on a single line. Positions were the obvious substitute and are subtly wrong on their
- * own: JavaCC advances a column to the next multiple of eight for a tab, so rebuilding
+ * own: the scanner advances a column to the next multiple of eight for a tab, so rebuilding
  * whitespace from columns turned two tab-indented sample programs into eight-space-indented
  * ones — 110 lines of churn in one file, from a formatter that had just declared it would
  * not touch indentation. Whitespace is therefore sliced out of the original text.

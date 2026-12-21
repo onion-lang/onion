@@ -1,6 +1,7 @@
 import {
   java.util.TreeSet
   java.util.regex.Pattern
+  onion.compiler.parser.TokenKinds
   regression.ReferenceSuite
 }
 
@@ -23,16 +24,16 @@ class SyntaxHighlightingDriftSpec extends ReferenceSuite {
 
 public:
   def this {
-    val grammar = read("grammar/JJOnionParser.jj")
     val lexer = read("tools/pygments-onion/onion_pygments/lexer.py")
     val syntax = read("vscode-onion/syntaxes/onion.tmLanguage.json")
     val hard = new TreeSet[String]()
-    val tokens = Pattern::compile("<K_[A-Z_]+\\s*:([^>]*)>").matcher(grammar)
-    while tokens.find() { hard.addAll(find(tokens.group(1), "\"([a-zA-Z][a-zA-Z0-9_]*)\"")) }
-    val identifier = "\"([a-zA-Z_][a-zA-Z0-9_]*)\"\\)"
-    val soft = find(grammar, "getToken\\(\\d+\\)\\.image\\.equals\\(" + identifier)
-    soft.addAll(find(grammar, "\\bla\\d*\\(" + identifier))
-    soft.addAll(find(grammar, "\\bsoftAt\\(\\w+,\\s*" + identifier))
+    // The keywords are the token images that are one quoted word. K_VOID has two spellings.
+    foreach image in TokenKinds::IMAGES { hard.addAll(find(image, "^\"([a-zA-Z]\\w*)\"$")) }
+    hard.add("void")
+    hard.add("Unit")
+    // The parser compares an identifier's image with each soft keyword.
+    val parser = read("src/main/onion-late/onion/compiler/parser/OnionFastParser.on")
+    val soft = find(parser, "\\b(?:img|image(?:\\(\\d\\))?) == \"([a-zA-Z_]\\w*)\"")
     soft.removeAll(hard)
     soft.remove("_")
     val keywords = new TreeSet[String]()
@@ -52,7 +53,7 @@ public:
       }
     }
 
-    test("the grammar yields hard and soft keywords") {
+    test("the parser yields hard and soft keywords") {
       assert(hard.size() >= 60)
       assert(!soft.isEmpty())
       foreach word in ["tool", "requires", "shape", "conforms", "from", "in"] { assert(soft.contains(word), word) }

@@ -22,19 +22,16 @@ unavailable; ordinary environments may use `sbt` directly.
 8. Mutate its key or priority locally and confirm the focused test fails.
 9. Run focused tests and both locale `testFull` suites.
 
-Do not edit generated JavaCC sources. Change
-`grammar/JJOnionParser.jj` only when accepted syntax changes; a hint for rejected
-foreign syntax usually needs no grammar change.
+Change `OnionFastParser.on` only when accepted syntax changes; a hint for rejected
+foreign syntax usually needs no parser change.
 
 ## Change accepted syntax
 
 1. Add parser tests for success, rejection boundaries, locations, and recovery.
-2. Edit `grammar/JJOnionParser.jj`.
-3. Update `ASTBuilder` only if the grammar's semantic value changes.
+2. Edit `src/main/onion-late/onion/compiler/parser/OnionFastParser.on`.
+3. Update `docs/grammar.txt`.
 4. Add rewriting or typing tests before downstream changes.
-5. Run `sbt --server compile` to regenerate parser output under `target/`.
-6. Confirm generated files are not tracked.
-7. Run parser, recovery, samples, English, and Japanese suites.
+5. Run parser, recovery, samples, English, and Japanese suites.
 
 ## Add a rewriting transformation
 

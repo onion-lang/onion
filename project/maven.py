@@ -9,7 +9,7 @@ DESCRIPTIONS = {
     "onion-llm": "Onion battery for Claude with Shape-typed structured output",
 }
 DIRECT = {
-    "onion": {"asm", "asm-commons", "asm-tree", "asm-util", "javacc", "jline",
+    "onion": {"asm", "asm-commons", "asm-tree", "asm-util", "jline",
               "org.eclipse.lsp4j", "tomlj", "ivy", "slf4j-nop"},
     "onion-llm": {"anthropic-java"},
 }

@@ -152,7 +152,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
 
     it("rejects empty do expression at parse time") {
       // Empty do expressions are rejected by the parser, not the rewriter
-      import onion.compiler.parser.ParseException
+      import onion.compiler.parser.OnionParser
       val source =
         """class Test {
           |public:
@@ -161,7 +161,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
           |  }
           |}""".stripMargin
 
-      assertThrows[ParseException] {
+      assertThrows[OnionParser.Fail] {
         parseUnit(source)
       }
     }

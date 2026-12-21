@@ -1,14 +1,12 @@
 module regression
 
 import {
-  java.io.StringReader
   java.nio.file.Files
   java.nio.file.Path
   java.util.ArrayList
   java.util.Collections
   onion.compiler.AST
-  onion.compiler.parser.JJOnionParser
-  onion.compiler.parser.ParseException
+  onion.compiler.parser.OnionParser
 }
 
 /** Walk declarations too, independently of the scanner for executable children. */
@@ -49,8 +47,7 @@ public:
   def relative(file: Path): String = repo("").relativize(file).toString().replace("\\", "/")
 
   def parseFile(file: Path): AST.CompilationUnit? {
-    val parser = new JJOnionParser(new StringReader(Files::readString(file)))
-    try { return parser.unit() }
-    catch e: ParseException { return null }
+    try { return OnionParser::parse(Files::readString(file)) }
+    catch e: OnionParser.Fail { return null }
   }
 }

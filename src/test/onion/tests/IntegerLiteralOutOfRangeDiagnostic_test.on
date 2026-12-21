@@ -1,11 +1,7 @@
 import {
   onion.compiler.toolbox.MessageBundle
   regression.CompilerSuite
-  java.io.StringReader
-  onion.compiler.parser.JJOnionParser
   onion.compiler.parser.OnionParser
-  onion.compiler.parser.ParseException
-  onion.compiler.AST
 }
 
 class IntegerLiteralOutOfRangeDiagnosticSpec extends CompilerSuite {
@@ -15,25 +11,17 @@ class IntegerLiteralOutOfRangeDiagnosticSpec extends CompilerSuite {
       val expected = MessageBundle::apply(key)
       assert(String::join("\n", messages).contains(expected), messages.toString())
     }
-    test("JavaCC rejects " + code) {
-      intercept(ParseException::class) {
-        new JJOnionParser(new StringReader(code + "\n")).unit()
-      }
+    test("the parser rejects " + code) {
+      intercept(OnionParser.Fail::class) { OnionParser::parse(code + "\n") }
     }
   }
 
-  def compareIfAccepted(source: String): void {
-    var fast: AST.CompilationUnit? = null
-    try { fast = OnionParser::parse(source) } catch e: OnionParser.Fail { return }
-    assertEquals(fast, new JJOnionParser(new StringReader(source)).unit())
-  }
-
   def accepted(code: String): void {
-    test("accepts " + code + " with matching syntax trees") {
+    test("accepts " + code + "") {
       val source = code + "\n"
       val problems = errors(source, "Test.on", 10)
       assert(problems.isEmpty(), problems.toString())
-      compareIfAccepted(source)
+      assertEquals(OnionParser::parse(source).toplevelsList().size(), 1)
     }
   }
 

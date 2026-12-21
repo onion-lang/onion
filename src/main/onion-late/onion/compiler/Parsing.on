@@ -7,9 +7,8 @@ import {
 }
 
 /**
- * The parsing phase's work, in Onion: every source parsed by `OnionSourceParsing`, the
- * handwritten parser first, JavaCC with `-Donion.parser.javacc=true`. Up to `-maxErrorReport`
- * syntax errors are collected per file; any error fails the phase with all of them.
+ * The parsing phase's work, in Onion: every source parsed by `OnionSourceParsing`.
+ * Up to `-maxErrorReport` syntax errors are collected per file; any error fails the phase with all of them.
  * There is no Scala copy (docs/design/self-hosting-parsing.md).
  */
 final class Parsing {

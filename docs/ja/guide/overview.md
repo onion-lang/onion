@@ -131,7 +131,7 @@ val window: JFrame = new JFrame("Title")
 ```
 ソースファイル (.on)
     ↓
-[構文解析] JavaCC → 型なしAST
+[構文解析] 字句と文法 → 型なしAST
     ↓
 [書き換え] 正規化
     ↓

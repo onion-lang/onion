@@ -9,7 +9,7 @@ lazy val onion = (project in file(".")).settings(onionSettings, publishingSettin
 //
 // Stage 0 is a compiler checked into the repository, the seed (bootstrap/seed/onion-seed.jar),
 // as OCaml keeps boot/ocamlc (docs/design/self-hosting-bootstrap.md):
-//   src/main/onion:      compiled by the seed before the Java runtime and parser, so Java can
+//   src/main/onion:      compiled by the seed before the Java runtime, so Java can
 //                        call a class written in Onion like any other class file. Stage 1, the
 //                        compiler this build has just built, compiles them again for onion.jar;
 //   src/main/onion-late: compiler parts that use this build's Java and early Onion classes,
@@ -29,7 +29,6 @@ lazy val stage0 = (project in file("bootstrap/stage0")).settings(
     "org.ow2.asm" % "asm-commons" % "9.8",
     "org.ow2.asm" % "asm-tree" % "9.8",
     "org.ow2.asm" % "asm-util" % "9.8",
-    "net.java.dev.javacc" % "javacc" % "5.0",
     "org.jline" % "jline" % "3.25.1",
     "org.eclipse.lsp4j" % "org.eclipse.lsp4j" % "0.21.1",
     "org.tomlj" % "tomlj" % "1.1.1",
@@ -120,35 +119,6 @@ inline def distTask(target: File, out: File, artifact: File, classpath: Classpat
   IO.zip(files, target / s"onion-dist-$version.zip", Some(System.currentTimeMillis()))
 }
 
-inline def javacc(classpath: Classpath, output: File, log: Logger): Seq[File] = {
-  val parserOutput = output / "onion" / "compiler" / "parser"
-  // Regenerate from scratch. JavaCC overwrites same-named files but never removes
-  // ones it no longer emits, so a grammar change that adds or removes a token would
-  // otherwise leave orphaned *.java behind and break the build until the directory is
-  // cleaned by hand. Wiping it first makes `.jj` edits self-sufficient under sbt.
-  IO.delete(parserOutput)
-  IO.createDirectory(parserOutput)
-  Fork.java(
-    ForkOptions().withOutputStrategy(
-      OutputStrategy.LoggedOutput(log)
-    ),
-    "-cp" ::
-    Path.makeString(classpath.map(_.data).map(fileConverter.value.toPath).map(_.toFile)) ::
-    List(
-      "javacc",
-      "-UNICODE_INPUT=true",
-      "-JAVA_UNICODE_ESCAPE=true",
-      "-BUILD_TOKEN_MANAGER=true",
-      s"-OUTPUT_DIRECTORY=${parserOutput.toString}",
-      "grammar/JJOnionParser.jj"
-    )
-  ) match {
-    case exitCode if exitCode != 0 => sys.error("Nonzero exit code returned from javacc: " + exitCode)
-    case 0 =>
-  }
-  (output ** "*.java").get()
-}
-
 lazy val onionSettings = Seq(
   scalaVersion := "3.3.7",
   name := "onion",
@@ -175,10 +145,6 @@ lazy val onionSettings = Seq(
     p.contains("/src/main/java/onion/") && !p.contains("/src/main/java/onion/compiler/")
   },
   Compile / doc / javacOptions := Seq("-Xdoclint:none", "-quiet", "-encoding", "UTF-8"),
-  // Generated parser sources come in via sourceGenerators (managedSources); listing
-  // sourceManaged here too made them unmanaged as well, so the directory was scanned
-  // before javacc's IO.delete ran and a regenerate-from-scratch tripped over the
-  // already-scanned (now removed) files. Keep only the hand-written source roots.
   Compile / unmanagedSourceDirectories  := {
     Seq((Compile / javaSource).value)
   },
@@ -190,7 +156,6 @@ lazy val onionSettings = Seq(
     "org.ow2.asm" % "asm-commons" % "9.8",
     "org.ow2.asm" % "asm-tree" % "9.8",
     "org.ow2.asm" % "asm-util" % "9.8",
-    "net.java.dev.javacc" % "javacc" % "5.0",
     "org.jline" % "jline" % "3.25.1",
     "org.eclipse.lsp4j" % "org.eclipse.lsp4j" % "0.21.1",
     "org.tomlj" % "tomlj" % "1.1.1",
@@ -251,21 +216,6 @@ lazy val onionSettings = Seq(
     val dir = (target.value / "stage0-classes").toPath
     (Test / unmanagedClasspath).value.filterNot(a => conv.toPath(a.data) == dir)
   },
-  Compile / sourceGenerators += Def.task {
-    val cp = (Compile / externalDependencyClasspath).value
-    val dir = (Compile / sourceManaged).value
-    val s = streams.value
-    val parser = dir / "java" / "onion" / "compiler" / "parser" / "JJOnionParser.java"
-    val grammar = new java.io.File("grammar") / "JJOnionParser.jj"
-    if(grammar.lastModified() > parser.lastModified()) {
-      javacc(cp, dir / "java", s.log)
-    } else {
-      // Up to date: still report the already-generated sources so they stay on the
-      // compile source path. They are managedSources now (no longer also listed as
-      // unmanaged), so an empty Seq() here would drop the parser from the build.
-      (dir / "java" ** "*.java").get()
-    }
-  }.taskValue,
   // The prelude and the standard-library classes written in Onion: Onion source under
   // src/main/onion, compiled by the compiler this build has just compiled, and shipped as
   // class files in onion.jar. The compiler finds the classes on its own classpath and

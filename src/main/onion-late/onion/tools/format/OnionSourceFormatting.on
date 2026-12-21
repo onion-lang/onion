@@ -3,7 +3,7 @@ module onion.tools.format
 import {
   java.util.ArrayList
   java.util.HashSet
-  onion.compiler.parser.JJOnionParserConstants
+  onion.compiler.parser.TokenKinds
   onion.compiler.parser.OnionLexer
   onion.compiler.parser.Token
 }
@@ -85,7 +85,7 @@ final class OnionSourceFormatting {
         comments.add(comment)
         raw.add(comment)
       }
-      if token.kind == JJOnionParserConstants::EOF {
+      if token.kind == TokenKinds::EOF {
         done = true
       } else {
         raw.add(token)
@@ -194,7 +194,7 @@ public:
       foreach comment in specialsOf(token) {
         out.add(new TokenImage(-1, comment.image))
       }
-      if token.kind == JJOnionParserConstants::EOF {
+      if token.kind == TokenKinds::EOF {
         done = true
       } else {
         out.add(new TokenImage(token.kind, token.image))

@@ -1,8 +1,7 @@
 package onion.compiler.tools
 
-import java.io.StringReader
 
-import onion.compiler.parser.{JJOnionParser, OnionParser}
+import onion.compiler.parser.OnionParser
 import onion.tools.Shell
 
 /**
@@ -62,11 +61,9 @@ class LocalFunctionSpec extends AbstractShellSpec {
       assert(Shell.Success(1224) == shell.run(program, "LocalFunctions.on", Array()))
     }
 
-    it("is accepted by the handwritten parser, with the JavaCC parser's AST") {
-      val fast =
-        try OnionParser.parse(program)
-        catch { case f: OnionParser.Fail => fail(s"the handwritten parser rejected the program: $f") }
-      assert(fast == new JJOnionParser(new StringReader(program)).unit())
+    it("is accepted by the parser") {
+      try OnionParser.parse(program)
+      catch { case f: OnionParser.Fail => fail(s"the parser rejected the program: $f") }
     }
 
     it("lets a function value assigned to a local call itself by name") {

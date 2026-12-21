@@ -1,7 +1,7 @@
 # Self-hosting — plan and findings
 
-The compiler and tools are written in Onion. The Java runtime and the generated
-JavaCC parser remain part of the JVM build. ScalaTest runs the tests, and sbt
+The compiler and tools are written in Onion. The Java runtime remains part of
+the JVM build. ScalaTest runs the tests, and sbt
 orchestrates the build. Neither the bootstrap compiler nor the distributed
 compiler requires a Scala library.
 

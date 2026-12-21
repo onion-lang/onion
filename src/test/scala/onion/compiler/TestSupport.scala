@@ -4,8 +4,7 @@ import onion.compiler.CompilerTestApi.*
 
 import scala.jdk.CollectionConverters.*
 
-import java.io.StringReader
-import onion.compiler.parser.JJOnionParser
+import onion.compiler.parser.OnionParser
 import org.scalatest.Assertions
 
 /**
@@ -34,7 +33,7 @@ object TestSupport extends Assertions {
 
   /** Parse a complete compilation unit from source code */
   def parseUnit(source: String): AST.CompilationUnit = {
-    new JJOnionParser(new StringReader(source)).unit()
+    OnionParser.parse(source)
   }
 
   /** Parse an expression from source code */

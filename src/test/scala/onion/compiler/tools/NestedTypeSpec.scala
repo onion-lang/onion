@@ -305,10 +305,8 @@ class NestedTypeSpec extends AbstractShellSpec {
         """
       assert(Shell.Success(121) == run(source, "NestedInTrait.on"))
       val text = source.stripMargin
-      val fast =
-        try onion.compiler.parser.OnionParser.parse(text)
-        catch { case f: onion.compiler.parser.OnionParser.Fail => fail(s"the handwritten parser rejected the program: $f") }
-      assert(fast == new onion.compiler.parser.JJOnionParser(new java.io.StringReader(text)).unit())
+      try onion.compiler.parser.OnionParser.parse(text)
+      catch { case f: onion.compiler.parser.OnionParser.Fail => fail(s"the parser rejected the program: $f") }
     }
 
     it("sees the interface's other nested types by simple name") {

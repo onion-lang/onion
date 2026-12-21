@@ -1,33 +1,31 @@
 module onion.compiler.parser
 
 /**
- * The scanner behind `OnionLexer`: source text in, JavaCC `Token`s out. The first part of
+ * The scanner behind `OnionLexer`: source text in, `Token`s out. The first part of
  * the compiler written in Onion (docs/design/self-hosting.md, step 4).
  *
- * It produces the same token stream as the generated `JJOnionParserTokenManager`: kinds,
- * images, positions, special-token chains, and the two lexical states, which differ only in
- * whether a newline is skipped or becomes an `EOL` token.
+ * It gives each token its kind (`TokenKinds`), image and position, and chains the comments
+ * before it. The two lexical states differ only in whether a newline is skipped or becomes
+ * an `EOL` token.
  *
- * Fidelity notes, each pinned by the token-golden comparison over `run/` and `src/test/run/`:
- *  - Java unicode escapes are decoded before scanning, with `JavaCharStream`'s
+ * Rules it keeps:
+ *  - Java unicode escapes are decoded before scanning, with Java's
  *    backslash-parity rule and its column bookkeeping (`column += 4` per escape, tab stops
  *    of 8), because the build generates the parser with `JAVA_UNICODE_ESCAPE=true`.
  *  - Maximal munch, ties to the earlier-declared token: `//` beats `/=`, keywords beat `ID`,
  *    `re"`/`file"`/`http"` beat the generic scheme string.
  *  - A scheme string whose prefix is a keyword (`return"x"`) is re-cut into the keyword
- *    followed by a string, exactly as the grammar's one lexical action does.
+ *    followed by a string.
  *  - A token that fails part-way falls back to its longest accepted prefix, and a character
  *    that starts nothing is an `ERROR` token rather than an exception.
  *
- * Token kinds are looked up by image in the generated `tokenImage` table when the class
- * loads, never named as constants: the build compiles this file with a released compiler
- * first (stage 0), whose constants may be numbered differently from this checkout's.
+ * Token kinds are looked up by image in `TokenKinds::IMAGES` when the class loads.
  */
 final class OnionScanner {
   static val TAB_SIZE: Int = 8
   static val IN_STATEMENT: Int = 1
 
-  static val IMAGES: String[] = JJOnionParserConstants::tokenImage
+  static val IMAGES: String[] = TokenKinds::IMAGES
 
   static val EOF: Int = kindOf("<EOF>")
   static val EOL: Int = kindOf("<EOL>")
@@ -145,7 +143,7 @@ final class OnionScanner {
   val cols: Int[]
   var n: Int
 
-  // The position cursor of the fast path: the line/column JavaCharStream would have
+  // The position cursor of the fast path: the line/column the decoder would have
   // recorded for chars[cursorIndex], advanced with the same rules as `decode`.
   var cursorIndex: Int
   var cursorLine: Int
@@ -155,7 +153,7 @@ final class OnionScanner {
   var pos: Int
   var pendingSpecial: Token?
 
-  // The state of `decode`, which replays JavaCharStream.readChar.
+  // The state of `decode`, which counts lines and columns as it goes.
   var dLine: Int
   var dColumn: Int
   var dPrevCR: Boolean
@@ -252,7 +250,7 @@ private:
   // ---------------------------------------------------------------- tables
 
   static def kindOf(image: String): Int {
-    val images = JJOnionParserConstants::tokenImage
+    val images = TokenKinds::IMAGES
     for var i = 0; i < images.length; i++ {
       if images[i] == image { return i }
     }
@@ -333,7 +331,7 @@ private:
     }
     // `cursorPrevLF` doubles as "the next character starts a new line": a line terminator is
     // counted on its own line and the character after it opens the next one. A CR followed by
-    // LF is one terminator: the CR defers to the LF (JavaCC's SimpleCharStream does the same).
+    // LF is one terminator: the CR defers to the LF.
     var i = cursorIndex
     var line = cursorLine
     var col = cursorColumn
@@ -379,7 +377,7 @@ private:
     return cols[index]
   }
 
-  // Exactly JavaCharStream.UpdateLineColumn, minus the buffer bookkeeping.
+  // Moves the position past `c`; a tab goes to the next multiple of eight.
   def decodeUpdate(c: Char): void {
     dColumn += 1
     if dPrevLF {
@@ -413,8 +411,8 @@ private:
   }
 
   /**
-   * Replays `JavaCharStream.readChar` over the raw text: unicode escapes become one char,
-   * every char gets the line/column the stream would have recorded for it.
+   * Decodes the raw text: unicode escapes become one char,
+   * every char gets the line/column of its spelling in the source.
    */
   def decode(): Int {
     dLine = 1
@@ -506,8 +504,8 @@ private:
   }
 
   def eofToken(): Token {
-    val t = Token::newToken(EOF, "")
-    // JavaCC reports the position of the last character it consumed.
+    val t = new Token(EOF, "")
+    // EOF is at the position of the last character.
     if n > 0 {
       t.beginLine = lineAt(n - 1)
       t.beginColumn = columnAt(n - 1)
@@ -531,7 +529,7 @@ private:
    */
   def errorToken(image: String, at: Int): Token {
     pos = at + 1
-    val t = Token::newToken(ERROR, image)
+    val t = new Token(ERROR, image)
     t.beginLine = lineAt(at)
     t.beginColumn = columnAt(at)
     t.endLine = t.beginLine
@@ -550,7 +548,7 @@ private:
         image = new String(chars, start, end - start)
       }
     }
-    val t = Token::newToken(kind, image)
+    val t = new Token(kind, image)
     t.beginLine = lineAt(start)
     t.beginColumn = columnAt(start)
     t.endLine = lineAt(end - 1)
@@ -660,8 +658,8 @@ private:
     if i < n && chars[i] == '"' {
       val end = rawStringEnd(i + 1)
       if end >= 0 {
-        // A scheme string is the longest match. If its prefix is a keyword the grammar's
-        // lexical action gives the string back and emits the keyword alone.
+        // A scheme string is the longest match. If its prefix is a keyword, the
+        // string is given back and the keyword is a token of its own.
         if kw != -1 { return emit(kw, start, i) }
         if isWord(start, i, "re") { return emit(RE_STRING, start, end) }
         if isWord(start, i, "file") { return emit(FILE_STRING, start, end) }
@@ -765,8 +763,7 @@ private:
   /**
    * After `#{`: INTERP_BODY then `}`; returns the index after `}` or -1.
    *
-   * Brace nesting itself is unbounded here (a plain counter, unlike the finite unroll
-   * `INTERP_BODY` is forced into in `grammar/JJOnionParser.jj`) so this always finds the
+   * Brace nesting itself is unbounded here (a plain counter), so this always finds the
    * real end of the interpolation body and the enclosing STRING token is tokenized
    * correctly regardless of nesting depth. The parser, which re-parses this same body once
    * the token exists, is what enforces the depth limit, with a dedicated diagnostic

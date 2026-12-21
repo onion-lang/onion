@@ -8,7 +8,7 @@ import scala.jdk.javaapi.CollectionConverters
 /**
  * Building a resolved call, written in Onion (`OnionInvocationBuilder.on`): the method's type
  * arguments, the dictionaries a `[T: Trait]` method takes, and the cast of the result.
- * `MethodInvocationBuilderSupport` keeps its signatures and hands the work to it.
+ * `MethodCallTyping` hands the work to it.
  */
 trait InvocationBuilder {
   /** The method's type arguments for the call; null when they cannot be inferred (reported). */
@@ -75,3 +75,9 @@ final class InvocationBuilderHost(typing: Typing, calls: MethodCallTyping) {
   def withCast(term: Term, t: Type): Term = TypeSubst.withCast(term, t)
   def nullableOf(t: Type): Type = NullableType.of(t)
 }
+
+/** A call's method type arguments, and the parameter types they give. */
+private[typing] final case class ResolvedMethodInvocation(
+  methodSubst: scala.collection.immutable.Map[String, Type],
+  expectedArgs: Array[Type]
+)

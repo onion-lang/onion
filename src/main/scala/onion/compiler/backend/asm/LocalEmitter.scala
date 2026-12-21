@@ -20,15 +20,6 @@ trait LocalEmitter {
   def emitSetLocal(gen: GeneratorAdapter, set: SetLocal, className: String, localVars: LocalVarContext): Unit
 }
 
-object LocalEmitter {
-  private lazy val implementation: java.lang.reflect.Constructor[?] =
-    try Class.forName("onion.compiler.backend.asm.OnionLocals").getConstructor(classOf[LocalHost])
-    catch { case e: ClassNotFoundException => throw BackendLoader.missing(e) }
-
-  /** An emitter written in Onion. */
-  def create(host: LocalHost): LocalEmitter =
-    implementation.newInstance(host).asInstanceOf[LocalEmitter]
-}
 
 /**
  * The bodies of the methods the compiler writes for a record (`equals`, `hashCode`,

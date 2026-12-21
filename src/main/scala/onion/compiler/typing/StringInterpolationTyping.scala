@@ -24,7 +24,7 @@ object StringInterpolations {
 
 final class StringInterpolationTyping(
   private val bodyContext: TypingBodyContext,
-  private val body: TypingBodyPass
+  private val body: TypingBody
 ) {
   private val inOnion: StringInterpolations = StringInterpolations.create(new BodyHost(bodyContext, body))
 

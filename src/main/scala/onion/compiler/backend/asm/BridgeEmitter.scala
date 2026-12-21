@@ -8,29 +8,24 @@ import org.objectweb.asm.commons.GeneratorAdapter
 import scala.jdk.CollectionConverters._
 
 /**
- * The bridge methods of a class, as code generation asks the emitter written in Onion
- * for them (`src/main/onion-late/onion/compiler/backend/asm/OnionBridgeMethods.on`, a
- * late source loaded by name). One instance serves one code generation: it remembers
- * what each superclass inherits.
+ * The bridge methods of a class, written by `OnionBridgeMethods.on`. One instance serves
+ * one code generation: it remembers what each superclass inherits.
  */
 trait BridgeEmitter {
   def emitBridges(cw: ClassWriter, classDef: TypedAST.ClassDefinition): Unit
 }
 
-object BridgeEmitter {
-  private lazy val implementation: java.lang.reflect.Constructor[?] =
-    try Class.forName("onion.compiler.backend.asm.OnionBridgeMethods").getConstructor()
-    catch { case e: ClassNotFoundException => throw BackendLoader.missing(e) }
-
-  /**
-   * A fresh emitter written in Onion.
-   */
-  def create(): BridgeEmitter =
-    implementation.newInstance().asInstanceOf[BridgeEmitter]
-}
-
 /** What the code generation written in Onion asks of the Scala side. */
 object CodegenGlue {
+  /** The book of one class: its closures and the accessors they need. */
+  def book(host: TypedAST.ClassDefinition): ClassBook = ClassBooks.book(host)
+  def scheduler: ClassScheduler = ClassBooks.scheduler
+  def parallelClasses: Boolean = AsmCodeGeneration.parallelClasses
+  /** Forgets what the term scans remembered of the previous class. */
+  def resetScans(): Unit = {
+    TermContainsTry.reset()
+    CapturedVariableCollector.reset()
+  }
   def asmType(tp: TypedAST.Type): AsmType = AsmCodeGeneration.asmType(tp)
   def objectType(name: String): AsmType = AsmUtil.objectType(name)
   def newGenerator(cw: ClassWriter, access: Int, name: String, returnType: AsmType, argTypes: Array[AsmType]): GeneratorAdapter =

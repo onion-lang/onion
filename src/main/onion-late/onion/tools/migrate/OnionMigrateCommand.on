@@ -49,7 +49,7 @@ import {
  * comments, except the rewritten ones. Anything else would be a bug in a rule, and the file is
  * left alone and reported.
  */
-final class OnionMigrateCommand conforms MigrateTool {
+final class OnionMigrateCommand {
   static val USAGE: String = "Usage: onion migrate [--check] [-classpath <path>] <path>..."
 
   /** The arguments, or the error that stops the command. */

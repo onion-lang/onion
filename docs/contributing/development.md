@@ -206,7 +206,7 @@ Or use IntelliJ IDEA's debugger:
 - Symbol management
 - Scope handling
 
-**Error Handling** (`SemanticError.scala`, `CompilationReporter.scala`):
+**Error Handling** (`SemanticError.scala`, `CompilationReporter.on`):
 - Error collection
 - Error formatting
 

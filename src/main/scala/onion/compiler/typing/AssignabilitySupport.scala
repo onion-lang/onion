@@ -478,8 +478,8 @@ private[compiler] final class AssignabilitySupport(
         // the only problem is a missing null check. Covers a `val`/`var`
         // declaration's initializer, a `return` value, a plain reassignment,
         // and a field initializer, all of which share this helper -- mirrors
-        // the sibling receiver-nullability checks (MethodTargetTypingSupport.
-        // normalizeMethodCallTarget, MemberSelectionResolutionSupport.
+        // the sibling receiver-nullability checks (MethodCallTyping.
+        // normalizeMethodCallTarget, MethodCallTyping.
         // normalizeMemberSelectionTarget), which already special-case
         // NullableType up front for their own (dereference-target) cases.
         // A bare `T` slot takes null, so null is not why an `Object?` failed

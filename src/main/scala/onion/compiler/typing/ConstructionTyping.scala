@@ -14,7 +14,7 @@ import scala.util.boundary.break
 final class ConstructionTyping(
   private val typing: Typing,
   private val bodyContext: TypingBodyContext,
-  private val body: TypingBodyPass
+  private val body: TypingBody
 ) {
 
   private val inOnion: Constructions = Constructions.create(new ConstructionHost(typing, bodyContext, body))

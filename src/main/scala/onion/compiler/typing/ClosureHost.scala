@@ -7,13 +7,13 @@ import onion.compiler.typing.session.TypingBodyContext
 import scala.jdk.CollectionConverters.*
 
 /**
- * Lambdas typed. `OnionClosures.on` implements it; [[ClosureTyping]] calls it.
+ * Lambdas typed. `OnionClosures.on` implements it; The body pass calls it.
  * A result of null means the lambda failed (the error is reported).
  */
 trait Closures {
   def typeClosure(node: AST.ClosureExpression, context: LocalContext, expected: Type): Term
   /** Whether the lambda's body fits `target`'s single method as value or void: 1 yes, 0 no,
-   *  -1 unknown (see [[ClosureTyping.matchesSam]]). */
+   *  -1 unknown (see TypingBodyPass.closureMatchesSam). */
   def matchesSam(node: AST.ClosureExpression, context: LocalContext, target: Type): Int
 }
 
@@ -33,7 +33,7 @@ object Closures {
  * lambda body is typed in, the typed tree's Scala-only shapes (sequences, options, tuples)
  * and the helpers shared with the rest of the typing.
  */
-final class ClosureHost(typing: Typing, bodyContext: TypingBodyContext, body: TypingBodyPass) {
+final class ClosureHost(typing: Typing, bodyContext: TypingBodyContext, body: TypingBody) {
   private val mentionedNames = new MentionedNames
 
   // The typing in progress.

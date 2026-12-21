@@ -16,8 +16,7 @@ import {
  *   member      an array has `length`/`size` only; otherwise an accessible field, then the
  *               zero-argument method `name`, `getName`, `isName`, in that order
  *
- * It answers as `MemberSelectionResolutionSupport` does, the Scala code that stays as the
- * stand-in for a compiler built without this class (docs/design/self-hosting-bootstrap.md).
+ * `MethodCallTyping` reaches it through the `MemberSelections` trait.
  */
 final class OnionMemberSelections conforms MemberSelections {
   val host: MemberSelectionHost

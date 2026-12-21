@@ -10,10 +10,11 @@ import java.util.{TreeSet => JTreeSet}
 final class MethodCallTyping(
   private[typing] val typing: Typing,
   private val bodyContext: TypingBodyContext,
-  private val body: TypingBodyPass
+  private val body: TypingBody
 ) {
-  private val callArgumentTypingSupport = new CallArgumentTypingSupport(bodyContext, typed(_, _, _), processAssignable, processAssignableForJavaCallee)
-  private val methodInvocationBuilderSupport = new MethodInvocationBuilderSupport(typing, this)
+  private lazy val callArguments: CallArgumentOps =
+    CallSupports.callArguments(bodyContext, typed(_, _, _), processAssignable, processAssignableForJavaCallee)
+  private lazy val invocations: InvocationBuilder = InvocationBuilders.create(new InvocationBuilderHost(typing, this))
   /** The parts below written in Onion (`OnionMethodCalls.on`). */
   private lazy val onion: MethodCallLogic =
     MethodCallParts.methodCallLogic(this, bodyContext, methodCallFallbackSupport)
@@ -21,17 +22,19 @@ final class MethodCallTyping(
   private[typing] def reportDuplicateArgument(node: AST.Node, name: String): Unit =
     onion.reportDuplicateArgument(node, name)
 
-  private val methodCallReportingSupport = new MethodCallReportingSupport(bodyContext)
-  private val methodTargetTypingSupport = new MethodTargetTypingSupport(bodyContext)
-  private val memberSelectionResolutionSupport = new MemberSelectionResolutionSupport(typing, bodyContext, this)
-  private val memberSelectionTypingSupport = new MemberSelectionTypingSupport(this)
+  private lazy val reporting: CallReportingOps = CallSupports.reporting(bodyContext)
   private val methodCallFallbackSupport = new MethodCallFallbackSupport(typing, this)
-  private val recordCopySupport = new RecordCopySupport(this)
-  private val instanceMethodCallSupport = new InstanceMethodCallSupport(bodyContext, this, methodCallFallbackSupport)
-  private val safeNavigationTypingSupport = new SafeNavigationTypingSupport(bodyContext, this)
-  private val staticMethodCallSupport = new StaticMethodCallSupport(typing, this)
-  private val unqualifiedMethodCallSupport = new UnqualifiedMethodCallSupport(bodyContext, this, methodCallFallbackSupport, staticMethodCallSupport)
-  private val superMethodCallSupport = new SuperMethodCallSupport(bodyContext, this, methodCallFallbackSupport)
+  private lazy val recordCopies: RecordCopyOps = CallSupports.recordCopy(typing, this)
+  /** Each kind of call and member reference, typed in Onion (src/main/onion-late/onion/compiler/typing). */
+  private lazy val methodTargets: MethodTargetOps = MemberAccesses.targets(new MethodTargetHost(bodyContext))
+  private lazy val memberSelectionTyping: MemberSelectionTypingOps = MemberAccesses.selections(new MemberSelectionTypingHost(this))
+  private lazy val memberSelections: MemberSelections = MemberSelections.create(new MemberSelectionHost(typing, bodyContext, this))
+  private lazy val safeNavigations: SafeNavigations = SafeNavigations.create(new MemberSelectionHost(typing, bodyContext, this))
+  private lazy val instanceCalls: InstanceCalls = MethodCallParts.instanceCalls(this, bodyContext, methodCallFallbackSupport)
+  private lazy val staticCalls: StaticCalls = MethodCallParts.staticCalls(this)
+  private lazy val superCalls: SuperCalls = MethodCallParts.superCalls(this, bodyContext, methodCallFallbackSupport)
+  private lazy val unqualifiedCalls: UnqualifiedCalls =
+    UnqualifiedCalls.create(new UnqualifiedHost(bodyContext, this, methodCallFallbackSupport, staticCalls))
   private val argumentRetyping = new ArgumentExpectedTypeRetyping(typing, this)
 
   /**
@@ -127,7 +130,9 @@ final class MethodCallTyping(
     classSubst: scala.collection.immutable.Map[String, Type],
     expected: Type
   ): Option[ResolvedMethodInvocation] =
-    methodInvocationBuilderSupport.resolveInvocation(node, method, params, typeArgs, classSubst, expected)
+    Option(invocations.methodTypeArguments(node, method, params, typeArgs, classSubst, expected)).map { methodSubst =>
+      ResolvedMethodInvocation(methodSubst, TypeSubst.paramArgs(method, classSubst, methodSubst))
+    }
 
   /** Whether any method of `name` accepted by `filter` exists in the hierarchy: the walk of
     * `collectMethodsMatching` with an early exit and no candidate set. */
@@ -161,7 +166,7 @@ final class MethodCallTyping(
     expectedArgs: Array[Type],
     method: Method = null
   ): Option[Array[Term]] =
-    callArgumentTypingSupport.processParamsWithExpected(node, params, expectedArgs, method)
+    Option(callArguments.processParamsWithExpected(node, params, expectedArgs, method))
 
   /** Process parameters with args and expected types, returns None on error */
   private[typing] def processParamsWithArgs(
@@ -170,7 +175,7 @@ final class MethodCallTyping(
     expectedArgs: Array[Type],
     method: Method = null
   ): Option[Array[Term]] =
-    callArgumentTypingSupport.processParamsWithArgs(args, params, expectedArgs, method)
+    Option(callArguments.processParamsWithArgs(scala.jdk.javaapi.CollectionConverters.asJava(args), params, expectedArgs, method))
 
   /**
    * Wrap parameters for vararg method call.
@@ -182,7 +187,7 @@ final class MethodCallTyping(
     params: Array[Term],
     expectedArgs: Array[Type]
   ): Array[Term] =
-    callArgumentTypingSupport.wrapVarargParams(method, params, expectedArgs)
+    callArguments.wrapVarargParams(method, params, expectedArgs)
 
   private[typing] def prepareCallParams(
     node: AST.Node,
@@ -191,7 +196,7 @@ final class MethodCallTyping(
     params: Array[Term],
     expectedArgs: Array[Type]
   ): Option[Array[Term]] =
-    callArgumentTypingSupport.prepareCallParams(node, args, method, params, expectedArgs)
+    Option(callArguments.prepareCallParams(node, scala.jdk.javaapi.CollectionConverters.asJava(args), method, params, expectedArgs))
 
   private[typing] def isAssignableWithBoxing(target: Type, source: Type): Boolean = {
     TypeRelations.isAssignableWithBoxing(target, source, typing.table_)
@@ -212,10 +217,11 @@ final class MethodCallTyping(
     // `() -> Option::none()` takes its result type from the call's target type (#3067).
     // The update is made in place: `prepareParams` reads the same array.
     onion.retypeBeforeBuild(node, method, params, typeArgs, classSubst, expected, context)
-    methodInvocationBuilderSupport.buildResolvedCall(node, method, params, typeArgs, classSubst, expected, context)(prepareParams, buildRawCall)
+    Option(invocations.buildResolvedCall(node, method, params, typeArgs, classSubst, expected, context,
+      expectedArgs => prepareParams(expectedArgs).orNull, finalParams => buildRawCall(finalParams)))
   }
 
-  /** Fills a `[T: Trait]` method's trailing dictionary slots (see MethodInvocationBuilderSupport). */
+  /** Fills a `[T: Trait]` method's trailing dictionary slots (written in Onion: `OnionInvocationBuilder.on`). */
   private[typing] def injectDictionaries(
     node: AST.Node,
     method: Method,
@@ -224,7 +230,7 @@ final class MethodCallTyping(
     methodSubst: scala.collection.immutable.Map[String, Type],
     context: LocalContext
   ): Option[Array[Term]] =
-    methodInvocationBuilderSupport.injectDictionaries(node, method, finalParams, classSubst, methodSubst, context)
+    Option(invocations.injectDictionaries(node, method, finalParams, classSubst, methodSubst, context))
 
   private[typing] def castCall(
     call: Term,
@@ -232,31 +238,31 @@ final class MethodCallTyping(
     classSubst: scala.collection.immutable.Map[String, Type],
     methodSubst: scala.collection.immutable.Map[String, Type]
   ): Term =
-    methodInvocationBuilderSupport.castCall(call, method, classSubst, methodSubst)
+    invocations.castCall(call, method, classSubst, methodSubst)
 
   private[typing] def normalizeMethodCallTarget(
     node: AST.MethodCall,
     target: Term
   ): Option[ResolvedMethodTarget] =
-    methodTargetTypingSupport.normalizeMethodCallTarget(node, target)
+    targetOf(methodTargets.normalizeMethodCallTarget(node, target))
 
   private[typing] def normalizeSafeMethodCallTarget(
     node: AST.SafeMethodCall,
     target: Term
   ): Option[ResolvedMethodTarget] =
-    methodTargetTypingSupport.normalizeSafeMethodCallTarget(node, target)
+    targetOf(methodTargets.normalizeSafeMethodCallTarget(node, target))
 
   private[typing] def normalizeMemberSelectionTarget(
     node: AST.MemberSelection,
     target: Term
   ): Option[ResolvedMemberSelectionTarget] =
-    memberSelectionResolutionSupport.normalizeMemberSelectionTarget(node, target)
+    Option(memberSelections.normalizeMemberSelectionTarget(node, target))
 
   private[typing] def normalizeSafeMemberSelectionTarget(
     node: AST.SafeMemberSelection,
     target: Term
   ): Option[ResolvedMemberSelectionTarget] =
-    memberSelectionResolutionSupport.normalizeSafeMemberSelectionTarget(node, target)
+    Option(memberSelections.normalizeSafeMemberSelectionTarget(node, target))
 
   private[typing] def resolveMemberSelection(
     node: AST.Node,
@@ -264,7 +270,7 @@ final class MethodCallTyping(
     name: String,
     reportErrorIfMissing: Boolean = true
   ): Option[ResolvedMemberSelection] =
-    memberSelectionResolutionSupport.resolveMemberSelection(node, targetType, name, reportErrorIfMissing)
+    Option(memberSelections.resolveMemberSelection(node, targetType, name, reportErrorIfMissing))
 
   private[typing] def reportMethodNotFound(
     node: AST.Node,
@@ -276,10 +282,10 @@ final class MethodCallTyping(
     calledStatically: Boolean = false,
     argDisplay: String = null
   ): Unit =
-    methodCallReportingSupport.reportMethodNotFound(node, targetType, name, argTypes, isUnqualifiedCall, extensionReceiverHint, calledStatically, argDisplay)
+    reporting.reportMethodNotFound(node, targetType, name, argTypes, isUnqualifiedCall, extensionReceiverHint, calledStatically, argDisplay)
 
   private[typing] def untypedArgumentDisplay(args: List[AST.Expression], pretyped: java.util.IdentityHashMap[AST.Expression, Term]): String =
-    methodCallReportingSupport.untypedArgumentDisplay(args, pretyped)
+    reporting.untypedArgumentDisplay(scala.jdk.javaapi.CollectionConverters.asJava(args), pretyped)
 
   /** Error count so far; a checkpoint before typing a trailing-closure body and a
    *  comparison after tells whether the body itself reported an error, so a
@@ -292,7 +298,7 @@ final class MethodCallTyping(
     methods: Array[Method],
     argTypes: Array[Type] = null
   ): Unit =
-    methodCallReportingSupport.reportAmbiguousMethods(node, name, methods, argTypes)
+    reporting.reportAmbiguousMethod(node, methods(0), methods(1), name, argTypes)
 
   private[typing] def reportAmbiguousMethod(
     node: AST.Node,
@@ -301,7 +307,7 @@ final class MethodCallTyping(
     name: String = null,
     argTypes: Array[Type] = null
   ): Unit =
-    methodCallReportingSupport.reportAmbiguousMethod(node, first, second, name, argTypes)
+    reporting.reportAmbiguousMethod(node, first, second, name, argTypes)
 
   private[typing] def reportAmbiguousSignature(
     node: AST.Node,
@@ -313,7 +319,7 @@ final class MethodCallTyping(
     secondArguments: Array[Type],
     hint: AnyRef = null
   ): Unit =
-    methodCallReportingSupport.reportAmbiguousSignature(
+    reporting.reportAmbiguousSignature(
       node,
       firstAffiliation,
       firstName,
@@ -329,38 +335,57 @@ final class MethodCallTyping(
     method: Method,
     name: String
   ): Unit =
-    methodCallReportingSupport.reportIllegalMethodCall(node, method, name)
+    reporting.reportIllegalMethodCall(node, method, name)
 
   def typeMemberSelection(node: AST.MemberSelection, context: LocalContext): Option[Term] =
-    memberSelectionTypingSupport.typeMemberSelection(node, context)
+    Option(memberSelectionTyping.typeMemberSelection(node, context))
 
   /** Quiet probe variant of [[typeMemberSelection]]; see its doc for why. */
   private[typing] def tryMemberSelectionQuiet(node: AST.MemberSelection, context: LocalContext): Option[Term] =
-    memberSelectionTypingSupport.tryMemberSelectionQuiet(node, context)
+    Option(memberSelectionTyping.tryMemberSelectionQuiet(node, context))
 
   def typeMethodCall(node: AST.MethodCall, context: LocalContext, expected: Type = null): Option[Term] =
-    instanceMethodCallSupport.typeMethodCall(node, context, expected)
+    Option(instanceCalls.typeMethodCall(node, context, expected))
 
   private[typing] def typeMethodCallOnObject(node: AST.MethodCall, target: Term, targetType: ObjectType, params: Array[Term], context: LocalContext, expected: Type = null): Option[Term] =
-    instanceMethodCallSupport.typeMethodCallOnObject(node, target, targetType, params, context, expected)
+    Option(instanceCalls.typeMethodCallOnObject(node, target, targetType, params, context, expected))
 
   def typeUnqualifiedMethodCall(node: AST.UnqualifiedMethodCall, context: LocalContext, expected: Type = null): Option[Term] =
-    unqualifiedMethodCallSupport.typeUnqualifiedMethodCall(node, context, expected)
+    Option(unqualifiedCalls.typeUnqualifiedMethodCall(node, context, expected))
 
   private[typing] def mapTypeArgs(typeArgs: List[AST.TypeNode]): Option[Array[Type]] =
     Option(onion.mapTypeArgs(typeArgs))
 
   def typeStaticMemberSelection(node: AST.StaticMemberSelection): Option[Term] =
-    staticMethodCallSupport.typeStaticMemberSelection(node)
+    Option(staticCalls.typeStaticMemberSelection(node))
 
-  def typeClassLiteral(node: AST.ClassLiteral): Option[Term] =
-    staticMethodCallSupport.typeClassLiteral(node)
+  /** `Type::class`: a `Class[Type]` (a generic class is its raw type, as in Java's `List.class`). */
+  def typeClassLiteral(node: AST.ClassLiteral): Option[Term] = {
+    val target = typing.mapFrom(node.typeRef) match {
+      case Some(ct: ClassType) => Some(ct)
+      case Some(other) =>
+        typing.report(INCOMPATIBLE_TYPE, node.typeRef, typing.rootClass, other)
+        None
+      case None => None
+    }
+    target.map { target =>
+      val raw = target match {
+        case applied: AppliedClassType => applied.raw
+        case other => other
+      }
+      val classClass = typing.loadRequired("java.lang.Class")
+      new ClassLiteral(node.location, raw, AppliedClassType(classClass, List(raw)))
+    }
+  }
+
+  private def targetOf(r: Array[AnyRef]): Option[ResolvedMethodTarget] =
+    if (r == null) None else Some(ResolvedMethodTarget(r(0).asInstanceOf[Term], r(1).asInstanceOf[ObjectType]))
 
   def typeStaticMethodCall(node: AST.StaticMethodCall, context: LocalContext, expected: Type = null): Option[Term] =
-    staticMethodCallSupport.typeStaticMethodCall(node, context, expected)
+    Option(staticCalls.typeStaticMethodCall(node, context, expected))
 
   def typeSuperMethodCall(node: AST.SuperMethodCall, context: LocalContext, expected: Type = null): Option[Term] =
-    superMethodCallSupport.typeSuperMethodCall(node, context, expected)
+    Option(superCalls.typeSuperMethodCall(node, context, expected))
 
   private[typing] def typed(node: AST.Expression, context: LocalContext, expected: Type = null): Option[Term] =
     body.typed(node, context, expected)
@@ -459,13 +484,14 @@ final class MethodCallTyping(
     context: LocalContext,
     pretyped: java.util.IdentityHashMap[AST.Expression, Term] = null
   ): Option[Array[Term]] =
-    callArgumentTypingSupport.processNamedArguments(node, args, method, context, pretyped)
+    Option(callArguments.processNamedArguments(node, scala.jdk.javaapi.CollectionConverters.asJava(args), method, context, pretyped))
 
   /**
    * Record `copy` sugar: `p.copy()` (full clone, zero args) and
    * `p.copy(y = 9)` (partial copy via named arguments). `buildRawCall` wraps
    * the resolved `copy` method + final args into the caller's call term
    * (`Call` for a plain access, `SafeCall` for a `?.` access).
+   * None: not copy sugar; Some(None): it is, error reported; Some(Some(term)): typed.
    */
   private[typing] def tryRecordCopy(
     node: AST.Node,
@@ -476,7 +502,15 @@ final class MethodCallTyping(
     target: Term,
     targetType: ObjectType
   )(buildCallOn: (Term, Method, Array[Term]) => Term): Option[Option[Term]] =
-    recordCopySupport.tryRecordCopy(node, name, args, typeArgs, context, target, targetType)(buildCallOn)
+  {
+    val builder = new CopyCallBuilder {
+      def build(receiver: Term, method: Method, params: Array[Term]): Term = buildCallOn(receiver, method, params)
+    }
+    recordCopies.tryRecordCopy(node, name, scala.jdk.javaapi.CollectionConverters.asJava(args), typeArgs, context, target, targetType, builder) match {
+      case null => None
+      case outcome => Some(Option(outcome.term))
+    }
+  }
 
   // hasNamedArguments delegated to ArgumentHelpers object
 
@@ -485,14 +519,14 @@ final class MethodCallTyping(
    * Returns null if target is null, otherwise accesses the field.
    */
   def typeSafeMemberSelection(node: AST.SafeMemberSelection, context: LocalContext): Option[Term] =
-    safeNavigationTypingSupport.typeSafeMemberSelection(node, context)
+    Option(safeNavigations.typeSafeMemberSelection(node, context))
 
   /**
    * Type a safe method call: expr?.method(args)
    * Returns null if target is null, otherwise calls the method.
    */
   def typeSafeMethodCall(node: AST.SafeMethodCall, context: LocalContext, expected: Type = null): Option[Term] =
-    safeNavigationTypingSupport.typeSafeMethodCall(node, context, expected)
+    Option(safeNavigations.typeSafeMethodCall(node, context, expected))
 
   /**
    * The arguments typed ahead of overload resolution for a call with untyped-parameter

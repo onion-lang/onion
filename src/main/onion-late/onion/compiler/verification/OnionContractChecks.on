@@ -37,7 +37,7 @@ import {
  *     broken round-trip is `E0114`.
  *
  * Only code whose effects stay inside the program is run, and only for as long as the build
- * waits (#2601); the rest gets W0023 saying why. `PipelineRunner` loads this phase by name.
+ * waits (#2601); the rest gets W0023 saying why.
  */
 final class OnionContractChecksPhase conforms CompilerPhase[ScalaSeq[CompiledClass], ScalaSeq[CompiledClass]] {
   val config: CompilerConfig

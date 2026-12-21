@@ -5,7 +5,7 @@ import org.scalatest.funspec.AnyFunSpec
 /**
  * Drift guard for CLAUDE.md's "Compilation Pipeline" diagram and "Core Compiler Phases"
  * list (and their Japanese translation in docs/ja/CLAUDE_ja.md) against the real phase
- * sequence wired up in `PipelineRunner.scala`. `MutualRecursionOptimization` runs as its
+ * sequence wired up in `PipelineRunner.on`. `MutualRecursionOptimization` runs as its
  * own phase, right after `TailCallOptimization` and before code generation — but the
  * top-level CLAUDE.md files were only ever showing a 5-step pipeline (Parsing, Rewriting,
  * Type Checking, Tail Call Optimization, Code Generation), silently skipping it, unlike
@@ -29,7 +29,7 @@ class ClaudeMdPipelinePhaseParitySpec extends AnyFunSpec {
     val en = read("CLAUDE.md")
     assert(en.contains("Mutual Recursion Optimization"),
       "CLAUDE.md's Compilation Pipeline diagram doesn't mention Mutual Recursion Optimization, " +
-      "a real phase run by PipelineRunner.scala between Tail Call Optimization and Code Generation")
+      "a real phase run by PipelineRunner.on between Tail Call Optimization and Code Generation")
     assert(en.contains("MutualRecursionOptimization.scala"),
       "CLAUDE.md's Core Compiler Phases list doesn't reference optimization/MutualRecursionOptimization.scala")
   }

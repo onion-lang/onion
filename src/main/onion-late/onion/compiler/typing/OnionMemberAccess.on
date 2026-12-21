@@ -20,9 +20,7 @@ import {
  *   OnionMethodTargets          the receiver a method is looked up on (boxing, `?.`, wildcards, `do[M]` steps)
  *   OnionMemberSelectionTyping  `expr.name`: a field, a getter, then a zero-argument extension
  *
- * Each answers as the Scala class of the same role (`MemberAccess`,
- * `MethodTargetTypingSupport`, `MemberSelectionTypingSupport`), which stays as the stand-in for
- * a compiler built without these classes (docs/design/self-hosting-bootstrap.md, "late sources").
+ * Scala reaches them through `MemberAccess` and `MethodCallTyping`.
  */
 final class OnionAccessRules conforms AccessRuleOps {
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type

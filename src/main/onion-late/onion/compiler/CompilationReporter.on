@@ -1,0 +1,29 @@
+module onion.compiler
+
+import {
+  java.io.PrintStream
+  onion.compiler.diagnostics.DiagnosticRenderer
+}
+
+/**
+ * Compiler errors printed or formatted the way every launcher shows them, in Onion. There is
+ * no Scala copy (docs/design/self-hosting-pipeline.md).
+ */
+final class CompilationReporter {
+public:
+  def this { }
+
+  /** Prints `errors` to `out`. */
+  static def printErrors(errors: scala.collection.immutable.Seq[CompileError], out: PrintStream): void {
+    DiagnosticRenderer::printErrors(errors, out)
+  }
+
+  /** Prints `errors` to the console's error stream. */
+  static def printErrors(errors: scala.collection.immutable.Seq[CompileError]): void {
+    DiagnosticRenderer::printErrors(errors, scala.Console::err())
+  }
+
+  /** `errors` as the lines `printErrors` would print. */
+  static def formatErrors(errors: scala.collection.immutable.Seq[CompileError]): scala.collection.immutable.Seq[String] =
+    DiagnosticRenderer::formatErrors(errors)
+}

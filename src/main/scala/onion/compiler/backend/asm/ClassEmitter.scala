@@ -29,13 +29,3 @@ trait ClassHost extends MemberHost {
 trait ClassEmitter {
   def emitClass(classDef: ClassDefinition): Array[Byte]
 }
-
-object ClassEmitter {
-  private lazy val implementation: java.lang.reflect.Constructor[?] =
-    try Class.forName("onion.compiler.backend.asm.OnionClasses").getConstructor(classOf[ClassHost])
-    catch { case e: ClassNotFoundException => throw BackendLoader.missing(e) }
-
-  /** An emitter written in Onion. */
-  def create(host: ClassHost): ClassEmitter =
-    implementation.newInstance(host).asInstanceOf[ClassEmitter]
-}

@@ -92,7 +92,7 @@ private:
 /**
  * The scenarios the runner measures. The compile scenarios need the compiler, which a stage 0
  * source cannot see, so the runner loads the implementation by name
- * (`onion.tools.readiness.benchmark.DefaultScenarioCatalog`, Scala).
+ * (`onion.tools.readiness.benchmark.DefaultScenarioCatalog`, a late source).
  */
 interface ScenarioCatalog {
   def scenarios(repoRoot: Path, runtime: JvmRuntime, timeoutMillis: Long): List[BenchmarkScenario]

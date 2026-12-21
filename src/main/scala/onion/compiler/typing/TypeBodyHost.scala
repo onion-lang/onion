@@ -13,7 +13,7 @@ final class TypeBodyHost private[typing] (
   typing: Typing,
   unitContext: TypingUnitContext,
   bodyContext: TypingBodyContext,
-  body: TypingBodyPass,
+  body: TypingBody,
   methodBodySupport: MethodBodySupport,
   declarationBodySupport: DeclarationBodySupport,
   assignabilitySupport: AssignabilitySupport

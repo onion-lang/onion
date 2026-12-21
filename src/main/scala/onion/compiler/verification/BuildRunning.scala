@@ -3,13 +3,8 @@ package onion.compiler.verification
 import onion.compiler.{AST, Location}
 
 /**
- * What the build runs of a program, as the compiler calls the code written in Onion
- * (`src/main/onion-late/onion/compiler/verification/OnionBuildRunning.on`, a late source loaded by
- * name): finding the closed and sampled predicates and running them ([[ClosedPredicatePhase]]),
- * replaying a history counterexample ([[HistoryReproPhase]]), and the round-trip a `Shape` owes
- * ([[ShapeContractPhase]]). The phases keep deciding what may run ([[BuildRun]]) and how long
- * to wait.
- *
+ * Operations implemented by OnionBuildRunning.on for the contract checks in
+ * OnionContractChecks.on. The checks decide what may run and how long to wait.
  * Every answer that can be absent is `null` here, never an `Option`.
  */
 trait BuildRunning {

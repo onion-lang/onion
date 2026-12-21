@@ -2,15 +2,15 @@
 
 Four kinds of method call are typed in Onion:
 `src/main/onion-late/onion/compiler/typing/OnionMethodCalls.on`.
-Their Scala stand-ins are deleted; each Scala class below only hands the call over.
+Their Scala stand-ins are deleted. `MethodCallTyping` hands each call over through a trait.
 
-| Call | Onion class | Reached from Scala through |
+| Call | Onion class | Scala trait |
 |---|---|---|
-| `C::m(..)`, `C::f` | `OnionStaticCalls` | `StaticMethodCallSupport` |
-| `m(..)` answered by a static import | `OnionStaticImportCalls` | `StaticImportMethodCallSupport` |
-| `super.m(..)` | `OnionSuperCalls` | `SuperMethodCallSupport` |
-| `obj.m(..)` | `OnionInstanceCalls` | `InstanceMethodCallSupport` |
-| what every call shares | `OnionMethodCallLogic` | `MethodCallTyping` |
+| `C::m(..)`, `C::f` | `OnionStaticCalls` | `StaticCalls` |
+| `m(..)` answered by a static import | `OnionStaticImportCalls` | `StaticImportCalls` |
+| `super.m(..)` | `OnionSuperCalls` | `SuperCalls` |
+| `obj.m(..)` | `OnionInstanceCalls` | `InstanceCalls` |
+| what every call shares | `OnionMethodCallLogic` | `MethodCallLogic` |
 
 What the Onion code decides:
 

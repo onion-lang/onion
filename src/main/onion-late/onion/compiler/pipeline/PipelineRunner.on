@@ -1,0 +1,242 @@
+module onion.compiler.pipeline
+
+import {
+  onion.compiler.AST
+  onion.compiler.CompilerConfig
+  onion.compiler.TypedAST
+  onion.compiler.backend.BytecodeGenerationPhase
+  onion.compiler.optimization.MutualRecursionOptimization
+  onion.compiler.optimization.TailCallOptimization
+  onion.compiler.parser.ParsingPhase
+  onion.compiler.rewrite.RewritingPhase
+  onion.compiler.source.SourceHandle
+  onion.compiler.typing.TypingPhase
+  onion.compiler.typing.TypingPhaseResult
+  onion.compiler.verification.OnionContractChecksPhase
+  scala.collection.immutable.Seq as SSeq
+  java.lang.ClassFormatError
+  java.lang.InterruptedException
+  java.lang.LinkageError
+  java.lang.VerifyError
+  java.lang.VirtualMachineError
+  java.util.ArrayList
+  onion.compiler.CompileError
+  onion.compiler.CompileWarning
+  onion.compiler.CompiledClass
+  onion.compiler.WarningLevel
+  onion.compiler.exceptions.CompilationException
+  scala.Option as ScalaOption
+  scala.jdk.javaapi.CollectionConverters
+  scala.util.control.ControlThrowable
+}
+
+/**
+ * The compiler's phases run in order, in Onion:
+ *
+ *   parsing -> rewriting -> typing -> tail calls -> mutual recursion -> bytecode -> contract checks
+ *
+ * A phase that throws `CompilationException` stops the run with its errors. Any other failure
+ * (a crash, or bytecode the JVM rejects) is an internal error, I0000, naming the phase. With
+ * `--warn error`, warnings become errors after typing, after the optimizations and after the
+ * contract checks. Each phase's time and input/output sizes are recorded for the profile.
+ *
+ * `OnionCompiler` reaches it by name; there is no Scala copy (docs/design/self-hosting-pipeline.md).
+ */
+final class PipelineRunner {
+  val phases: CompilationPhases
+
+  static def emptySeq[T](): scala.collection.immutable.Seq[T] =
+    CollectionConverters::asScala(new ArrayList[T]()).toList()
+
+  static def one[T](x: T): scala.collection.immutable.Seq[T] {
+    val xs = new ArrayList[T]()
+    xs.add(x)
+    return CollectionConverters::asScala(xs).toList()
+  }
+
+  /** How many items a phase took or gave: a sequence's or an array's length; 1 for anything else. */
+  static def countOf(value: Object?): Int {
+    if value == null { return 0 }
+    if value is scala.collection.Seq { return (value as scala.collection.Seq[Object]).size() }
+    if value.getClass().isArray() { return java.lang.reflect.Array::getLength(value) }
+    return 1
+  }
+
+  /** The `--warn error` check: true when warnings must now fail the run. */
+  static def warningsFail(ctx: PhaseContext): Boolean =
+    ctx.config().warningLevel() == WarningLevel::valueOf("Error") && ctx.diagnostics().warnings().nonEmpty()
+
+  static def promoteWarnings(ctx: PhaseContext): void {
+    val errors = new ArrayList[CompileError]()
+    foreach w: CompileWarning in CollectionConverters::asJava(ctx.diagnostics().warnings()) {
+      errors.add(new CompileError(w.sourceFile(), w.location(), w.message(), w.code(), ScalaOption::empty()))
+    }
+    ctx.addErrors(CollectionConverters::asScala(errors).toList())
+  }
+
+  static def internalError(phaseName: String, failure: Throwable): CompileError {
+    var message = failure.getClass().getSimpleName()
+    val m: String? = failure.getMessage()
+    if m != null && !(m as String).isEmpty() { message = m as String }
+    val trace = new StringBuilder()
+    var shown = 0
+    foreach e: StackTraceElement in failure.getStackTrace() {
+      if shown < 5 && e.getClassName().startsWith("onion.") {
+        if shown > 0 { trace.append("\n") }
+        trace.append("    at " + e.getClassName() + "." + e.getMethodName() + "(" + e.getFileName() + ":" + e.getLineNumber() + ")")
+        shown = shown + 1
+      }
+    }
+    var detail = message
+    if shown > 0 { detail = message + "\n" + trace.toString() }
+    val none: String? = null
+    return new CompileError(none as String, null, "Internal compiler error in " + phaseName + ": " + detail,
+      new scala.Some("I0000"), ScalaOption::empty())
+  }
+
+  /** Whether `failure` must propagate rather than become an internal error (Scala's `NonFatal`, inverted). */
+  static def fatal(failure: Throwable): Boolean =
+    failure is VirtualMachineError || failure is ThreadDeath || failure is InterruptedException ||
+      failure is LinkageError || failure is ControlThrowable
+
+  static def time(ctx: PhaseContext, name: String, start: Long, input: Object?, output: Object?): void {
+    ctx.timings().addOne(new PhaseTiming(name, System::nanoTime() - start, countOf(input), countOf(output)))
+  }
+
+  /** `phase` run on `input`; null when it failed, its errors then recorded in `ctx`. */
+  static def runPhase[I, O](phase: CompilerPhase[I, O], input: I, ctx: PhaseContext): O? {
+    val start = System::nanoTime()
+    try {
+      val output = phase.run(input, ctx)
+      time(ctx, phase.name(), start, input, output)
+      return output
+    } catch e: CompilationException {
+      time(ctx, phase.name(), start, input, null)
+      ctx.addErrors(e.problems())
+      return null
+    } catch e: Throwable {
+      // Bytecode the JVM rejects is a compiler bug: report it (I0000), do not crash.
+      if fatal(e) && !(e is VerifyError) && !(e is ClassFormatError) { throw e }
+      time(ctx, phase.name(), start, input, null)
+      ctx.addInternals(one(internalError(phase.name(), e)))
+      return null
+    }
+  }
+
+  static def result(classes: scala.collection.immutable.Seq[CompiledClass], ctx: PhaseContext, request: CompilationRequest): CompilationResult =
+    new CompilationResult(classes, ctx.diagnostics(), ctx.debugArtifacts(), ctx.timings().toList(), request.sources().size(),
+      request.config().classPath().size())
+
+  static def failed(ctx: PhaseContext, request: CompilationRequest): CompilationResult = result(emptySeq(), ctx, request)
+
+public:
+  def this(phases: CompilationPhases) {
+    this.phases = phases
+  }
+
+  /** The compiler's own phases, for `config`. */
+  static def defaultPhases(config: CompilerConfig): CompilationPhases =
+    new CompilationPhases(new ParsingPhase(config), new RewritingPhase(config), new TypingPhase(config),
+      new TailCallPhase(config), new MutualRecursionPhase(config), new BytecodeGenerationPhase(config),
+      new OnionContractChecksPhase(config))
+
+  def run(request: CompilationRequest): CompilationResult {
+    val ctx = new PhaseContext(request.config())
+
+    val parsed = runPhase(phases.parsing(), request.sources(), ctx)
+    if parsed == null { return failed(ctx, request) }
+    ctx.setParsedUnits(parsed)
+
+    val rewritten = runPhase(phases.rewriting(), parsed, ctx)
+    if rewritten == null { return failed(ctx, request) }
+    ctx.setRewrittenUnits(rewritten)
+
+    val typed = runPhase(phases.typing(), rewritten, ctx)
+    if typed == null { return failed(ctx, request) }
+    ctx.setTypedClasses(typed.classes())
+    ctx.setTypedBindings(typed.typedBindings())
+    ctx.addWarnings(typed.warnings())
+    if warningsFail(ctx) {
+      promoteWarnings(ctx)
+      return failed(ctx, request)
+    }
+
+    val tail = runPhase(phases.tailCallOptimization(), typed.classes(), ctx)
+    if tail == null { return failed(ctx, request) }
+
+    val mutual = runPhase(phases.mutualRecursionOptimization(), tail, ctx)
+    if mutual == null { return failed(ctx, request) }
+    if warningsFail(ctx) {
+      promoteWarnings(ctx)
+      return failed(ctx, request)
+    }
+
+    val classes = runPhase(phases.bytecodeGeneration(), mutual, ctx)
+    if classes == null { return failed(ctx, request) }
+
+    // Law and example checks on the generated classes; a failure fails compilation.
+    val checked = runPhase(phases.lawCheck(), classes, ctx)
+    if checked == null { return failed(ctx, request) }
+    // W0021/W0024/W0025 come from the checks, after the earlier promotions (#2595).
+    if warningsFail(ctx) {
+      promoteWarnings(ctx)
+      return failed(ctx, request)
+    }
+    return result(checked, ctx, request)
+  }
+}
+
+/** The seven phases a run goes through, in order. */
+record CompilationPhases(
+  parsing: CompilerPhase[SSeq[SourceHandle], SSeq[AST.CompilationUnit]],
+  rewriting: CompilerPhase[SSeq[AST.CompilationUnit], SSeq[AST.CompilationUnit]],
+  typing: CompilerPhase[SSeq[AST.CompilationUnit], TypingPhaseResult],
+  tailCallOptimization: CompilerPhase[SSeq[TypedAST.ClassDefinition], SSeq[TypedAST.ClassDefinition]],
+  mutualRecursionOptimization: CompilerPhase[SSeq[TypedAST.ClassDefinition], SSeq[TypedAST.ClassDefinition]],
+  bytecodeGeneration: CompilerPhase[SSeq[TypedAST.ClassDefinition], SSeq[onion.compiler.CompiledClass]],
+  lawCheck: CompilerPhase[SSeq[onion.compiler.CompiledClass], SSeq[onion.compiler.CompiledClass]])
+
+/** What a run compiles, and how. */
+record CompilationRequest(sources: SSeq[SourceHandle], config: CompilerConfig)
+
+/** Phase 4: tail-recursive methods to loops. */
+final class TailCallPhase conforms CompilerPhase[SSeq[TypedAST.ClassDefinition], SSeq[TypedAST.ClassDefinition]] {
+  val config: CompilerConfig
+public:
+  def this(config: CompilerConfig) { this.config = config }
+  def name(): String = "TailCallOptimization"
+  def run(input: SSeq[TypedAST.ClassDefinition], ctx: PhaseContext): SSeq[TypedAST.ClassDefinition] =
+    new TailCallOptimization(config).process(input)
+}
+
+/**
+ * Phase 5: `@TailRecursive` mutual-recursion groups to state machines. Its W0016 warnings honour
+ * `--warn off` and `--Wno` like every other warning (#2654).
+ */
+final class MutualRecursionPhase conforms CompilerPhase[SSeq[TypedAST.ClassDefinition], SSeq[TypedAST.ClassDefinition]] {
+  val config: CompilerConfig
+public:
+  def this(config: CompilerConfig) { this.config = config }
+  def name(): String = "MutualRecursionOptimization"
+  def run(input: SSeq[TypedAST.ClassDefinition], ctx: PhaseContext): SSeq[TypedAST.ClassDefinition] {
+    val optimization = new MutualRecursionOptimization(config)
+    val result = optimization.process(input)
+    if config.warningLevel() != WarningLevel::valueOf("Off") {
+      val kept = new ArrayList[CompileWarning]()
+      foreach w: CompileWarning in CollectionConverters::asJava(optimization.collectedWarnings()) {
+        if !config.suppressedWarnings().contains(w.category()) { kept.add(w) }
+      }
+      ctx.addWarnings(CollectionConverters::asScala(kept).toList())
+    }
+    return result
+  }
+}
+
+/** One compilation with the compiler's own phases; `OnionCompiler` loads it by name. */
+final class DefaultCompilerRun conforms onion.compiler.CompilerRun {
+public:
+  def this { }
+  def compile(sources: SSeq[onion.compiler.InputSource], config: CompilerConfig): CompilationResult =
+    new PipelineRunner(PipelineRunner::defaultPhases(config))
+      .run(new CompilationRequest(onion.compiler.source.InputSourceAdapter::fromInputSources(sources), config))
+}

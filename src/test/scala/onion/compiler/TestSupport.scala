@@ -1,5 +1,7 @@
 package onion.compiler
 
+import scala.jdk.CollectionConverters.*
+
 import java.io.StringReader
 import onion.compiler.parser.JJOnionParser
 import org.scalatest.Assertions
@@ -38,9 +40,9 @@ object TestSupport extends Assertions {
     // Wrap expression in a function to parse it
     val wrapped = s"""class _Test_ { public: def _test_(): Object = $source }"""
     val unit = parseUnit(wrapped)
-    val clazz = unit.toplevels.head.asInstanceOf[AST.ClassDeclaration]
-    val method = clazz.sections.head.members.head.asInstanceOf[AST.MethodDeclaration]
-    method.block.elements.head match {
+    val clazz = unit.toplevelsList.get(0).asInstanceOf[AST.ClassDeclaration]
+    val method = clazz.sectionsList.get(0).membersList.get(0).asInstanceOf[AST.MethodDeclaration]
+    method.block.elementsList.get(0) match {
       case AST.ReturnExpression(_, result) => result
       case body: AST.Expression => body
       case other => other.asInstanceOf[AST.Expression]
@@ -51,8 +53,8 @@ object TestSupport extends Assertions {
   def parseBlock(source: String): AST.BlockExpression = {
     val wrapped = s"""class _Test_ { public: def _test_(): Void $source }"""
     val unit = parseUnit(wrapped)
-    val clazz = unit.toplevels.head.asInstanceOf[AST.ClassDeclaration]
-    val method = clazz.sections.head.members.head.asInstanceOf[AST.MethodDeclaration]
+    val clazz = unit.toplevelsList.get(0).asInstanceOf[AST.ClassDeclaration]
+    val method = clazz.sectionsList.get(0).membersList.get(0).asInstanceOf[AST.MethodDeclaration]
     method.block
   }
 
@@ -127,15 +129,15 @@ object TestSupport extends Assertions {
 
   /** Create a method call */
   def methodCall(target: AST.Expression, name: String, args: AST.Expression*): AST.MethodCall =
-    AST.MethodCall(defaultLoc, target, name, AST.items(args.toList), java.util.Collections.emptyList())
+    AST.MethodCall(defaultLoc, target, name, args.toList.asJava, java.util.Collections.emptyList())
 
   /** Create an unqualified method call */
   def call(name: String, args: AST.Expression*): AST.UnqualifiedMethodCall =
-    AST.UnqualifiedMethodCall(defaultLoc, name, AST.items(args.toList), java.util.Collections.emptyList())
+    AST.UnqualifiedMethodCall(defaultLoc, name, args.toList.asJava, java.util.Collections.emptyList())
 
   /** Create a static method call */
   def staticCall(typeRef: AST.TypeNode, name: String, args: AST.Expression*): AST.StaticMethodCall =
-    AST.StaticMethodCall(defaultLoc, typeRef, name, AST.items(args.toList), java.util.Collections.emptyList())
+    AST.StaticMethodCall(defaultLoc, typeRef, name, args.toList.asJava, java.util.Collections.emptyList())
 
   // ============================================
   // Compound Expression Helpers
@@ -143,7 +145,7 @@ object TestSupport extends Assertions {
 
   /** Create a block expression */
   def block(elements: AST.BlockElement*): AST.BlockExpression =
-    AST.BlockExpression(defaultLoc, AST.items(elements.toList), null)
+    AST.BlockExpression(defaultLoc, elements.toList.asJava, null)
 
   /** Compatibility helper for expression block elements. */
   def exprBox(expr: AST.Expression): AST.Expression =
@@ -217,7 +219,7 @@ object TestSupport extends Assertions {
 
   /** Create a do expression */
   def doExpr(monadType: AST.TypeNode, statements: Any*): AST.DoExpression =
-    AST.DoExpression(defaultLoc, monadType, AST.items(statements.toList))
+    AST.DoExpression(defaultLoc, monadType, statements.toList.asJava)
 
   // ============================================
   // Declaration Helpers
@@ -236,7 +238,7 @@ object TestSupport extends Assertions {
     modifiers: Int = 0,
     typeParameters: List[AST.TypeParameter] = Nil
   ): AST.MethodDeclaration =
-    AST.MethodDeclaration(defaultLoc, modifiers, name, AST.items(args), returnType, body, AST.items(typeParameters), java.util.Collections.emptyList(), java.util.Collections.emptyList(), java.util.Collections.emptyList(), java.util.Collections.emptyList())
+    AST.MethodDeclaration(defaultLoc, modifiers, name, args.asJava, returnType, body, typeParameters.asJava, java.util.Collections.emptyList(), java.util.Collections.emptyList(), java.util.Collections.emptyList(), java.util.Collections.emptyList())
 
   /** Create a field declaration */
   def fieldDecl(
@@ -256,11 +258,11 @@ object TestSupport extends Assertions {
     modifiers: Int = 0,
     typeParameters: List[AST.TypeParameter] = Nil
   ): AST.ClassDeclaration =
-    AST.ClassDeclaration(defaultLoc, modifiers, name, superClass, AST.items(interfaces), null, AST.items(sections), AST.items(typeParameters), false, java.util.Collections.emptyList(), java.util.Collections.emptyList(), null)
+    AST.ClassDeclaration(defaultLoc, modifiers, name, superClass, interfaces.asJava, null, sections.asJava, typeParameters.asJava, false, java.util.Collections.emptyList(), java.util.Collections.emptyList(), null)
 
   /** Create an access section (public, private, protected) */
   def accessSection(modifier: Int, members: AST.MemberDeclaration*): AST.AccessSection =
-    AST.AccessSection(defaultLoc, modifier, AST.items(members.toList))
+    AST.AccessSection(defaultLoc, modifier, members.toList.asJava)
 
   /** Create a compilation unit */
   def compilationUnit(
@@ -268,7 +270,7 @@ object TestSupport extends Assertions {
     sourceFile: String = "test.on",
     module: AST.ModuleDeclaration = null
   ): AST.CompilationUnit =
-    AST.CompilationUnit(defaultLoc, sourceFile, module, AST.ImportClause(defaultLoc, java.util.Collections.emptyList(), java.util.Collections.emptyList()), AST.items(toplevels), true, null)
+    AST.CompilationUnit(defaultLoc, sourceFile, module, AST.ImportClause(defaultLoc, java.util.Collections.emptyList(), java.util.Collections.emptyList()), toplevels.asJava, true, null)
 
   // ============================================
   // Closure Helpers
@@ -281,7 +283,7 @@ object TestSupport extends Assertions {
     returnType: AST.TypeNode = null
   ): AST.ClosureExpression = {
     val funcType = refType(s"onion.Function${args.length}", qualified = true)
-    AST.ClosureExpression(defaultLoc, funcType, "call", AST.items(args), returnType, body)
+    AST.ClosureExpression(defaultLoc, funcType, "call", args.asJava, returnType, body)
   }
 
   // ============================================

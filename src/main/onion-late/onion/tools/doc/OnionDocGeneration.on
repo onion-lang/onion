@@ -155,16 +155,16 @@ private:
     if desc is AST.NullableType { return renderDesc((desc as AST.NullableType).inner()) + "?" }
     if desc is AST.ParameterizedType {
       val p = desc as AST.ParameterizedType
-      return renderDesc(p.component()) + "[" + renderDescs(list(p.params())) + "]"
+      return renderDesc(p.component()) + "[" + renderDescs(p.paramsList()) + "]"
     }
     if desc is AST.FunctionType {
       val f = desc as AST.FunctionType
-      return "(" + renderDescs(list(f.params())) + ") -> " + renderDesc(f.result())
+      return "(" + renderDescs(f.paramsList()) + ") -> " + renderDesc(f.result())
     }
     if desc is AST.WildcardType {
       val w = desc as AST.WildcardType
-      val upper: AST.TypeDescriptor? = orNull(w.upperBound())
-      val lower: AST.TypeDescriptor? = orNull(w.lowerBound())
+      val upper: AST.TypeDescriptor? = w.upperBoundOrNull()
+      val lower: AST.TypeDescriptor? = w.lowerBoundOrNull()
       if upper != null && lower == null { return "? extends " + renderDesc(upper) }
       if upper == null && lower != null { return "? super " + renderDesc(lower) }
       return "?"
@@ -219,7 +219,7 @@ private:
 
   static def renderMethod(m: AST.MethodDeclaration): String =
     visibility(m.modifiers()) + staticWord(m.modifiers()) + overrideWord(m.modifiers()) + "def " + m.name() +
-      renderTypeParams(list(m.typeParameters())) + "(" + renderArgs(list(m.args())) + "): " +
+      renderTypeParams(m.typeParametersList()) + "(" + renderArgs(m.argsList()) + "): " +
       renderType(m.returnType())
 
   static def conformsClause(interfaces: List[AST.TypeNode]): String =
@@ -313,39 +313,39 @@ private:
       } else if m is AST.ConstructorDeclaration {
         val c = m as AST.ConstructorDeclaration
         constructors.add(member("constructor", "new",
-          visibility(c.modifiers()) + "def this(" + renderArgs(list(c.args())) + ")", c.location(), comments))
+          visibility(c.modifiers()) + "def this(" + renderArgs(c.argsList()) + ")", c.location(), comments))
       }
     }
   }
 
   static def sectionMembers(sections: List[AST.AccessSection]): List[AST.MemberDeclaration] {
     val out = new ArrayList[AST.MemberDeclaration]()
-    foreach s in sections { out.addAll(list(s.members())) }
+    foreach s in sections { out.addAll(s.membersList()) }
     return out
   }
 
   static def classType(c: AST.ClassDeclaration, comments: HashMap[Int, DocComment]): DocType {
     val sections = new ArrayList[AST.AccessSection]()
-    val first: AST.AccessSection? = orNull(c.defaultSection())
+    val first: AST.AccessSection? = c.defaultSectionOrNull()
     if first != null { sections.add(first as AST.AccessSection) }
-    sections.addAll(list(c.sections()))
+    sections.addAll(c.sectionsList())
     val constructors = new ArrayList[DocMember]()
     val methods = new ArrayList[DocMember]()
     val fields = new ArrayList[DocMember]()
     partition(sectionMembers(sections), comments, constructors, methods, fields)
     val superClass: AST.TypeNode? = c.superClass()
-    val signature = "class " + c.name() + renderTypeParams(list(c.typeParameters())) +
+    val signature = "class " + c.name() + renderTypeParams(c.typeParametersList()) +
       (if superClass == null { "" } else { " extends " + renderType(superClass) }) +
-      conformsClause(list(c.superInterfaces()))
+      conformsClause(c.superInterfacesList())
     return new DocType("class", c.name(), signature, lineOf(c.location()), docAt(comments, c.location()),
       constructors, methods, fields)
   }
 
   static def interfaceType(i: AST.InterfaceDeclaration, comments: HashMap[Int, DocComment]): DocType {
     val methods = new ArrayList[DocMember]()
-    foreach m in list(i.methods()) { methods.add(member("method", m.name(), renderMethod(m), m.location(), comments)) }
-    val signature = "interface " + i.name() + renderTypeParams(list(i.typeParameters())) +
-      conformsClause(list(i.superInterfaces()))
+    foreach m in i.methodsList() { methods.add(member("method", m.name(), renderMethod(m), m.location(), comments)) }
+    val signature = "interface " + i.name() + renderTypeParams(i.typeParametersList()) +
+      conformsClause(i.superInterfacesList())
     return new DocType("interface", i.name(), signature, lineOf(i.location()), docAt(comments, i.location()),
       new ArrayList[DocMember](), methods, new ArrayList[DocMember]())
   }
@@ -354,11 +354,11 @@ private:
     val constructors = new ArrayList[DocMember]()
     val methods = new ArrayList[DocMember]()
     val fields = new ArrayList[DocMember]()
-    val args = list(r.args())
+    val args = r.argsList()
     foreach a in args { fields.add(member("field", a.name(), a.name() + ": " + renderType(a.typeRef()), a.location(), comments)) }
-    partition(sectionMembers(list(r.sections())), comments, constructors, methods, fields)
-    val signature = "record " + r.name() + renderTypeParams(list(r.typeParameters())) + "(" + renderArgs(args) + ")" +
-      conformsClause(list(r.superInterfaces()))
+    partition(sectionMembers(r.sectionsList()), comments, constructors, methods, fields)
+    val signature = "record " + r.name() + renderTypeParams(r.typeParametersList()) + "(" + renderArgs(args) + ")" +
+      conformsClause(r.superInterfacesList())
     return new DocType("record", r.name(), signature, lineOf(r.location()), docAt(comments, r.location()),
       constructors, methods, fields)
   }
@@ -368,12 +368,12 @@ private:
     val methods = new ArrayList[DocMember]()
     val fields = new ArrayList[DocMember]()
     val names = new ArrayList[String]()
-    foreach k in list(e.constants()) {
+    foreach k in e.constantsList() {
       names.add(k.name())
       fields.add(member("field", k.name(), k.name(), k.location(), comments))
     }
-    partition(sectionMembers(list(e.sections())), comments, constructors, methods, fields)
-    val params = list(e.params())
+    partition(sectionMembers(e.sectionsList()), comments, constructors, methods, fields)
+    val params = e.paramsList()
     val signature = "enum " + e.name() + (if params.isEmpty() { "" } else { "(" + renderArgs(params) + ")" }) +
       " { " + joined(names, ", ") + " }"
     return new DocType("enum", e.name(), signature, lineOf(e.location()), docAt(comments, e.location()),
@@ -622,7 +622,7 @@ public:
     val unit = parser.unit()
     val comments = scanComments(sourceText)
     val types = new ArrayList[DocType]()
-    foreach top in list(unit.toplevels()) {
+    foreach top in unit.toplevelsList() {
       if top is AST.TypeDeclaration {
         var d = top as AST.TypeDeclaration
         // A nested type reaches the top level as `Host$Name`; document it as it is written, `Host.Name`

@@ -1,5 +1,7 @@
 package onion.compiler
 
+import scala.jdk.CollectionConverters.*
+
 import org.scalatest.funspec.AnyFunSpec
 import org.scalatest.diagrams.Diagrams
 import java.util.{List as JList}
@@ -189,7 +191,7 @@ class ASTBuilderSpec extends AnyFunSpec with Diagrams {
           location,
           AST.M_PUBLIC,
           "methodWithTooManyArgs",
-          AST.items(tooManyArgs),
+          tooManyArgs.asJava,
           null,
           AST.BlockExpression(location, JList.of(), null)
         )

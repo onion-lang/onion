@@ -11,10 +11,7 @@ import {
   java.util.List
   java.util.Set
   java.util.Collections
-  scala.collection.immutable.List as SList
-  scala.collection.immutable.Set as SSet
   scala.Option as SOption
-  scala.jdk.javaapi.CollectionConverters as Convert
 }
 
 /** Parsed syntax. A node's components follow its constructor order.
@@ -29,11 +26,6 @@ public:
 
   static def values(items: Object...): Object[] = items
 
-  /** Collection views for consumers of the earlier Scala syntax API. */
-  static def listOf[A](elements: List[A]): SList[A] = Convert::asScala(elements).toList()
-  static def emptyList[A](): SList[A] = listOf(Collections::emptyList[A]())
-  static def optionOf[A](value: A): SOption[A] = SOption::apply(value)
-  static def noOption[A](): SOption[A] = SOption::empty[A]()
   /** A pair in an import, map literal, catch clause or select branch. */
   record Pair[A, B](first: A, second: B) conforms Tree {
   public:
@@ -41,16 +33,6 @@ public:
   }
 
   static def pair[A, B](first: A, second: B): Pair[A, B] = new Pair[A, B](first, second)
-  static def toScalaSet(names: Set[String]): SSet[String] = Convert::asScala(names).toSet[String]()
-  static def items[A](xs: SList[A]): List[A] = Convert::asJava(xs)
-  static def optional[A](option: SOption[A]): A {
-    if option.isEmpty() { return null as A }
-    return option.get()
-  }
-  static def nameSet(names: SSet[String]): Set[String]? {
-    if names == null { return null }
-    return Convert::asJava(names)
-  }
   /** Immediate values of a tree, container, or pair. A leaf has no parts.
    * A visit over these values includes declarations and closure bodies, unlike
    * the expression visitor, which chooses the executable children of each node.
@@ -266,7 +248,7 @@ public:
     def components(): Object[] = AST::values(kind())
     override def toString(): String = kind.toString()
     static def unapply(node: PrimitiveType): SOption[PrimitiveTypeKind] =
-      AST::optionOf(node.kind())
+      SOption::apply(node.kind())
   }
 
   record ReferenceType(name: String, qualified: Boolean) conforms TypeDescriptor {
@@ -275,25 +257,23 @@ public:
     def declaredName(): String? = name
     override def toString(): String = name
     static def unapply(node: ReferenceType): SOption[scala.Tuple2[String, JBoolean]] =
-      AST::optionOf(new scala.Tuple2[String, JBoolean](node.name(), node.qualified()))
+      SOption::apply(new scala.Tuple2[String, JBoolean](node.name(), node.qualified()))
   }
 
   record ParameterizedType(component: TypeDescriptor, paramsList: List[TypeDescriptor]) conforms TypeDescriptor {
   public:
     def components(): Object[] = AST::values(component(), paramsList())
     override def toString(): String = component.toString() + "[" + AST::joined(paramsList, ",") + "]"
-    def params(): SList[TypeDescriptor] = AST::listOf(paramsList)
-    static def unapply(node: ParameterizedType): SOption[scala.Tuple2[TypeDescriptor, SList[TypeDescriptor]]] =
-      AST::optionOf(new scala.Tuple2[TypeDescriptor, SList[TypeDescriptor]](node.component(), node.params()))
+    static def unapply(node: ParameterizedType): SOption[scala.Tuple2[TypeDescriptor, List[TypeDescriptor]]] =
+      SOption::apply(new scala.Tuple2[TypeDescriptor, List[TypeDescriptor]](node.component(), node.paramsList()))
   }
 
   record FunctionType(paramsList: List[TypeDescriptor], result: TypeDescriptor) conforms TypeDescriptor {
   public:
     def components(): Object[] = AST::values(paramsList(), result())
     override def toString(): String = "(" + AST::joined(paramsList, ", ") + ") -> " + result.toString()
-    def params(): SList[TypeDescriptor] = AST::listOf(paramsList)
-    static def unapply(node: FunctionType): SOption[scala.Tuple2[SList[TypeDescriptor], TypeDescriptor]] =
-      AST::optionOf(new scala.Tuple2[SList[TypeDescriptor], TypeDescriptor](node.params(), node.result()))
+    static def unapply(node: FunctionType): SOption[scala.Tuple2[List[TypeDescriptor], TypeDescriptor]] =
+      SOption::apply(new scala.Tuple2[List[TypeDescriptor], TypeDescriptor](node.paramsList(), node.result()))
   }
 
   record ArrayType(component: TypeDescriptor) conforms TypeDescriptor {
@@ -301,15 +281,13 @@ public:
     def components(): Object[] = AST::values(component())
     override def toString(): String = component.toString() + "[]"
     static def unapply(node: ArrayType): SOption[TypeDescriptor] =
-      AST::optionOf(node.component())
+      SOption::apply(node.component())
   }
 
   record WildcardType(upperBoundOrNull: TypeDescriptor, lowerBoundOrNull: TypeDescriptor) conforms TypeDescriptor {
   public:
     def components(): Object[] = AST::values(upperBoundOrNull(), lowerBoundOrNull())
     override def toString(): String = "?" + (if upperBoundOrNull == null { "" } else { " extends " + upperBoundOrNull }) + (if lowerBoundOrNull == null { "" } else { " super " + lowerBoundOrNull })
-    def upperBound(): SOption[TypeDescriptor] = AST::optionOf(upperBoundOrNull)
-    def lowerBound(): SOption[TypeDescriptor] = AST::optionOf(lowerBoundOrNull)
   }
 
   record NullableType(inner: TypeDescriptor) conforms TypeDescriptor {
@@ -317,7 +295,7 @@ public:
     def components(): Object[] = AST::values(inner())
     override def toString(): String = inner.toString() + "?"
     static def unapply(node: NullableType): SOption[TypeDescriptor] =
-      AST::optionOf(node.inner())
+      SOption::apply(node.inner())
   }
 
   record TypeNode(location: Location, desc: TypeDescriptor, isRelaxed: Boolean) conforms Node {
@@ -339,8 +317,6 @@ public:
   public:
     def components(): Object[] = AST::values(location(), sourceFile(), `module`(), imports(), toplevelsList(), needsBodyRewrite(),
         topLevelAssignedNamesSet())
-    def toplevels(): SList[Toplevel] = AST::listOf(toplevelsList)
-    def topLevelAssignedNames(): SSet[String]? = if topLevelAssignedNamesSet == null { null } else { AST::toScalaSet(topLevelAssignedNamesSet) }
   }
 
   record ModuleDeclaration(location: Location, name: String) conforms Node {
@@ -359,7 +335,7 @@ public:
     def components(): Object[] = AST::values(location(), lhs(), rhs())
     def symbol(): String = "+"
     static def unapply(node: Addition): SOption[scala.Tuple3[Location, Expression, Expression]] =
-      AST::optionOf(new scala.Tuple3[Location, Expression, Expression](node.location(), node.lhs(), node.rhs()))
+      SOption::apply(new scala.Tuple3[Location, Expression, Expression](node.location(), node.lhs(), node.rhs()))
   }
 
   record AdditionAssignment(location: Location, lhs: Expression, rhs: Expression) conforms BinaryExpression {
@@ -367,7 +343,7 @@ public:
     def components(): Object[] = AST::values(location(), lhs(), rhs())
     def symbol(): String = "+="
     static def unapply(node: AdditionAssignment): SOption[scala.Tuple3[Location, Expression, Expression]] =
-      AST::optionOf(new scala.Tuple3[Location, Expression, Expression](node.location(), node.lhs(), node.rhs()))
+      SOption::apply(new scala.Tuple3[Location, Expression, Expression](node.location(), node.lhs(), node.rhs()))
   }
 
   record Assignment(location: Location, lhs: Expression, rhs: Expression) conforms BinaryExpression {
@@ -375,7 +351,7 @@ public:
     def components(): Object[] = AST::values(location(), lhs(), rhs())
     def symbol(): String = "="
     static def unapply(node: Assignment): SOption[scala.Tuple3[Location, Expression, Expression]] =
-      AST::optionOf(new scala.Tuple3[Location, Expression, Expression](node.location(), node.lhs(), node.rhs()))
+      SOption::apply(new scala.Tuple3[Location, Expression, Expression](node.location(), node.lhs(), node.rhs()))
   }
 
   record BitAnd(location: Location, lhs: Expression, rhs: Expression) conforms BinaryExpression {
@@ -389,7 +365,7 @@ public:
     def components(): Object[] = AST::values(location(), lhs(), rhs())
     def symbol(): String = "&="
     static def unapply(node: BitAndAssignment): SOption[scala.Tuple3[Location, Expression, Expression]] =
-      AST::optionOf(new scala.Tuple3[Location, Expression, Expression](node.location(), node.lhs(), node.rhs()))
+      SOption::apply(new scala.Tuple3[Location, Expression, Expression](node.location(), node.lhs(), node.rhs()))
   }
 
   record BitOr(location: Location, lhs: Expression, rhs: Expression) conforms BinaryExpression {
@@ -403,21 +379,21 @@ public:
     def components(): Object[] = AST::values(location(), lhs(), rhs())
     def symbol(): String = "|="
     static def unapply(node: BitOrAssignment): SOption[scala.Tuple3[Location, Expression, Expression]] =
-      AST::optionOf(new scala.Tuple3[Location, Expression, Expression](node.location(), node.lhs(), node.rhs()))
+      SOption::apply(new scala.Tuple3[Location, Expression, Expression](node.location(), node.lhs(), node.rhs()))
   }
 
   record BooleanLiteral(location: Location, value: Boolean) conforms Expression {
   public:
     def components(): Object[] = AST::values(location(), value())
     static def unapply(node: BooleanLiteral): SOption[scala.Tuple2[Location, JBoolean]] =
-      AST::optionOf(new scala.Tuple2[Location, JBoolean](node.location(), node.value()))
+      SOption::apply(new scala.Tuple2[Location, JBoolean](node.location(), node.value()))
   }
 
   record ByteLiteral(location: Location, value: Byte) conforms Expression {
   public:
     def components(): Object[] = AST::values(location(), value())
     static def unapply(node: ByteLiteral): SOption[scala.Tuple2[Location, JByte]] =
-      AST::optionOf(new scala.Tuple2[Location, JByte](node.location(), node.value()))
+      SOption::apply(new scala.Tuple2[Location, JByte](node.location(), node.value()))
   }
 
   record Cast(location: Location, src: Expression, to: TypeNode, synthetic: Boolean) conforms Expression {
@@ -429,7 +405,7 @@ public:
   public:
     def components(): Object[] = AST::values(location(), value())
     static def unapply(node: CharacterLiteral): SOption[scala.Tuple2[Location, java.lang.Character]] =
-      AST::optionOf(new scala.Tuple2[Location, java.lang.Character](node.location(), node.value()))
+      SOption::apply(new scala.Tuple2[Location, java.lang.Character](node.location(), node.value()))
   }
 
   /** Rewriting marks closures that represent do-bindings and steps. These annotations are
@@ -456,10 +432,9 @@ public:
     override def equals(other: Object): Boolean = other is ClosureExpression && java.util.Arrays::equals(components(),
         (other as ClosureExpression).components())
     def components(): Object[] = AST::values(location(), typeRef(), mname(), argsList(), returns(), body())
-    def args(): SList[Argument] = AST::listOf(rawargsList)
-    static def unapply(node: ClosureExpression): SOption[scala.Tuple6[Location, TypeNode, String, SList[Argument], TypeNode, BlockExpression]] =
-      AST::optionOf(new scala.Tuple6[Location, TypeNode, String, SList[Argument], TypeNode, BlockExpression](node.location(),
-        node.typeRef(), node.mname(), node.args(), node.returns() as TypeNode, node.body()))
+    static def unapply(node: ClosureExpression): SOption[scala.Tuple6[Location, TypeNode, String, List[Argument], TypeNode, BlockExpression]] =
+      SOption::apply(new scala.Tuple6[Location, TypeNode, String, List[Argument], TypeNode, BlockExpression](node.location(),
+        node.typeRef(), node.mname(), node.argsList(), node.returns() as TypeNode, node.body()))
   }
 
   /** The parser retains whether the source used self instead of this. */
@@ -474,7 +449,7 @@ public:
         (other as CurrentInstance).components())
     def components(): Object[] = AST::values(location())
     static def unapply(node: CurrentInstance): SOption[Location] =
-      AST::optionOf(node.location())
+      SOption::apply(node.location())
   }
 
   record Division(location: Location, lhs: Expression, rhs: Expression) conforms BinaryExpression {
@@ -488,14 +463,14 @@ public:
     def components(): Object[] = AST::values(location(), lhs(), rhs())
     def symbol(): String = "/="
     static def unapply(node: DivisionAssignment): SOption[scala.Tuple3[Location, Expression, Expression]] =
-      AST::optionOf(new scala.Tuple3[Location, Expression, Expression](node.location(), node.lhs(), node.rhs()))
+      SOption::apply(new scala.Tuple3[Location, Expression, Expression](node.location(), node.lhs(), node.rhs()))
   }
 
   record DoubleLiteral(location: Location, value: Double) conforms Expression {
   public:
     def components(): Object[] = AST::values(location(), value())
     static def unapply(node: DoubleLiteral): SOption[scala.Tuple2[Location, JDouble]] =
-      AST::optionOf(new scala.Tuple2[Location, JDouble](node.location(), node.value()))
+      SOption::apply(new scala.Tuple2[Location, JDouble](node.location(), node.value()))
   }
 
   record Elvis(location: Location, lhs: Expression, rhs: Expression) conforms BinaryExpression {
@@ -514,7 +489,7 @@ public:
   public:
     def components(): Object[] = AST::values(location(), value())
     static def unapply(node: FloatLiteral): SOption[scala.Tuple2[Location, JFloat]] =
-      AST::optionOf(new scala.Tuple2[Location, JFloat](node.location(), node.value()))
+      SOption::apply(new scala.Tuple2[Location, JFloat](node.location(), node.value()))
   }
 
   record GreaterOrEqual(location: Location, lhs: Expression, rhs: Expression) conforms BinaryExpression {
@@ -534,7 +509,7 @@ public:
     def components(): Object[] = AST::values(location(), name())
     def declaredName(): String? = name
     static def unapply(node: Id): SOption[scala.Tuple2[Location, String]] =
-      AST::optionOf(new scala.Tuple2[Location, String](node.location(), node.name()))
+      SOption::apply(new scala.Tuple2[Location, String](node.location(), node.name()))
   }
 
   record Indexing(location: Location, lhs: Expression, rhs: Expression) conforms BinaryExpression {
@@ -554,7 +529,7 @@ public:
   public:
     def components(): Object[] = AST::values(location(), value(), hexEndsInB())
     static def unapply(node: IntegerLiteral): SOption[scala.Tuple3[Location, java.lang.Integer, JBoolean]] =
-      AST::optionOf(new scala.Tuple3[Location, java.lang.Integer, JBoolean](node.location(), node.value(), node.hexEndsInB()))
+      SOption::apply(new scala.Tuple3[Location, java.lang.Integer, JBoolean](node.location(), node.value(), node.hexEndsInB()))
   }
 
   record IsInstance(location: Location, target: Expression, typeRef: TypeNode) conforms Expression {
@@ -573,7 +548,7 @@ public:
     def components(): Object[] = AST::values(location(), lhs(), rhs())
     def symbol(): String = "<<="
     static def unapply(node: LeftShiftAssignment): SOption[scala.Tuple3[Location, Expression, Expression]] =
-      AST::optionOf(new scala.Tuple3[Location, Expression, Expression](node.location(), node.lhs(), node.rhs()))
+      SOption::apply(new scala.Tuple3[Location, Expression, Expression](node.location(), node.lhs(), node.rhs()))
   }
 
   record LessThan(location: Location, lhs: Expression, rhs: Expression) conforms BinaryExpression {
@@ -585,7 +560,6 @@ public:
   record ListLiteral(location: Location, elementsList: List[Expression]) conforms Expression {
   public:
     def components(): Object[] = AST::values(location(), elementsList())
-    def elements(): SList[Expression] = AST::listOf(elementsList)
   }
 
   record MapLiteral(location: Location, entriesList: List[Pair[Expression, Expression]]) conforms Expression {
@@ -616,21 +590,21 @@ public:
     def components(): Object[] = AST::values(location(), lhs(), rhs())
     def symbol(): String = ">>>="
     static def unapply(node: LogicalRightShiftAssignment): SOption[scala.Tuple3[Location, Expression, Expression]] =
-      AST::optionOf(new scala.Tuple3[Location, Expression, Expression](node.location(), node.lhs(), node.rhs()))
+      SOption::apply(new scala.Tuple3[Location, Expression, Expression](node.location(), node.lhs(), node.rhs()))
   }
 
   record LongLiteral(location: Location, value: Long) conforms Expression {
   public:
     def components(): Object[] = AST::values(location(), value())
     static def unapply(node: LongLiteral): SOption[scala.Tuple2[Location, JLong]] =
-      AST::optionOf(new scala.Tuple2[Location, JLong](node.location(), node.value()))
+      SOption::apply(new scala.Tuple2[Location, JLong](node.location(), node.value()))
   }
 
   record ShortLiteral(location: Location, value: Short) conforms Expression {
   public:
     def components(): Object[] = AST::values(location(), value())
     static def unapply(node: ShortLiteral): SOption[scala.Tuple2[Location, JShort]] =
-      AST::optionOf(new scala.Tuple2[Location, JShort](node.location(), node.value()))
+      SOption::apply(new scala.Tuple2[Location, JShort](node.location(), node.value()))
   }
 
   record MathLeftShift(location: Location, lhs: Expression, rhs: Expression) conforms BinaryExpression {
@@ -650,7 +624,7 @@ public:
     def components(): Object[] = AST::values(location(), lhs(), rhs())
     def symbol(): String = ">>="
     static def unapply(node: MathRightShiftAssignment): SOption[scala.Tuple3[Location, Expression, Expression]] =
-      AST::optionOf(new scala.Tuple3[Location, Expression, Expression](node.location(), node.lhs(), node.rhs()))
+      SOption::apply(new scala.Tuple3[Location, Expression, Expression](node.location(), node.lhs(), node.rhs()))
   }
 
   record MemberSelection(location: Location, target: Expression, name: String) conforms Expression {
@@ -658,18 +632,16 @@ public:
     def components(): Object[] = AST::values(location(), target(), name())
     def declaredName(): String? = name
     static def unapply(node: MemberSelection): SOption[scala.Tuple3[Location, Expression, String]] =
-      AST::optionOf(new scala.Tuple3[Location, Expression, String](node.location(), node.target(), node.name()))
+      SOption::apply(new scala.Tuple3[Location, Expression, String](node.location(), node.target(), node.name()))
   }
 
   record MethodCall(location: Location, target: Expression, name: String, argsList: List[Expression], typeArgsList: List[TypeNode]) conforms Expression {
   public:
     def components(): Object[] = AST::values(location(), target(), name(), argsList(), typeArgsList())
     def declaredName(): String? = name
-    def args(): SList[Expression] = AST::listOf(argsList)
-    def typeArgs(): SList[TypeNode] = AST::listOf(typeArgsList)
-    static def unapply(node: MethodCall): SOption[scala.Tuple5[Location, Expression, String, SList[Expression], SList[TypeNode]]] =
-      AST::optionOf(new scala.Tuple5[Location, Expression, String, SList[Expression], SList[TypeNode]](node.location(), node.target(),
-        node.name(), node.args(), node.typeArgs()))
+    static def unapply(node: MethodCall): SOption[scala.Tuple5[Location, Expression, String, List[Expression], List[TypeNode]]] =
+      SOption::apply(new scala.Tuple5[Location, Expression, String, List[Expression], List[TypeNode]](node.location(), node.target(),
+        node.name(), node.argsList(), node.typeArgsList()))
   }
 
   record SafeMemberSelection(location: Location, target: Expression, name: String) conforms Expression {
@@ -683,8 +655,6 @@ public:
   public:
     def components(): Object[] = AST::values(location(), target(), name(), argsList(), typeArgsList())
     def declaredName(): String? = name
-    def args(): SList[Expression] = AST::listOf(argsList)
-    def typeArgs(): SList[TypeNode] = AST::listOf(typeArgsList)
   }
 
   record Modulo(location: Location, lhs: Expression, rhs: Expression) conforms BinaryExpression {
@@ -698,7 +668,7 @@ public:
     def components(): Object[] = AST::values(location(), lhs(), rhs())
     def symbol(): String = "%="
     static def unapply(node: ModuloAssignment): SOption[scala.Tuple3[Location, Expression, Expression]] =
-      AST::optionOf(new scala.Tuple3[Location, Expression, Expression](node.location(), node.lhs(), node.rhs()))
+      SOption::apply(new scala.Tuple3[Location, Expression, Expression](node.location(), node.lhs(), node.rhs()))
   }
 
   record Multiplication(location: Location, lhs: Expression, rhs: Expression) conforms BinaryExpression {
@@ -706,7 +676,7 @@ public:
     def components(): Object[] = AST::values(location(), lhs(), rhs())
     def symbol(): String = "*"
     static def unapply(node: Multiplication): SOption[scala.Tuple3[Location, Expression, Expression]] =
-      AST::optionOf(new scala.Tuple3[Location, Expression, Expression](node.location(), node.lhs(), node.rhs()))
+      SOption::apply(new scala.Tuple3[Location, Expression, Expression](node.location(), node.lhs(), node.rhs()))
   }
 
   record MultiplicationAssignment(location: Location, lhs: Expression, rhs: Expression) conforms BinaryExpression {
@@ -714,7 +684,7 @@ public:
     def components(): Object[] = AST::values(location(), lhs(), rhs())
     def symbol(): String = "*="
     static def unapply(node: MultiplicationAssignment): SOption[scala.Tuple3[Location, Expression, Expression]] =
-      AST::optionOf(new scala.Tuple3[Location, Expression, Expression](node.location(), node.lhs(), node.rhs()))
+      SOption::apply(new scala.Tuple3[Location, Expression, Expression](node.location(), node.lhs(), node.rhs()))
   }
 
   record Negate(location: Location, term: Expression) conforms UnaryExpression {
@@ -722,25 +692,22 @@ public:
     def components(): Object[] = AST::values(location(), term())
     def symbol(): String = "-"
     static def unapply(node: Negate): SOption[scala.Tuple2[Location, Expression]] =
-      AST::optionOf(new scala.Tuple2[Location, Expression](node.location(), node.term()))
+      SOption::apply(new scala.Tuple2[Location, Expression](node.location(), node.term()))
   }
 
   record NewArray(location: Location, typeRef: TypeNode, argsList: List[Expression]) conforms Expression {
   public:
     def components(): Object[] = AST::values(location(), typeRef(), argsList())
-    def args(): SList[Expression] = AST::listOf(argsList)
   }
 
   record NewArrayWithValues(location: Location, typeRef: TypeNode, valuesList: List[Expression]) conforms Expression {
   public:
     def components(): Object[] = AST::values(location(), typeRef(), valuesList())
-    def values(): SList[Expression] = AST::listOf(valuesList)
   }
 
   record NewObject(location: Location, typeRef: TypeNode, argsList: List[Expression]) conforms Expression {
   public:
     def components(): Object[] = AST::values(location(), typeRef(), argsList())
-    def args(): SList[Expression] = AST::listOf(argsList)
   }
 
   record Not(location: Location, term: Expression) conforms UnaryExpression {
@@ -748,7 +715,7 @@ public:
     def components(): Object[] = AST::values(location(), term())
     def symbol(): String = "!"
     static def unapply(node: Not): SOption[scala.Tuple2[Location, Expression]] =
-      AST::optionOf(new scala.Tuple2[Location, Expression](node.location(), node.term()))
+      SOption::apply(new scala.Tuple2[Location, Expression](node.location(), node.term()))
   }
 
   record NotEqual(location: Location, lhs: Expression, rhs: Expression) conforms BinaryExpression {
@@ -756,14 +723,14 @@ public:
     def components(): Object[] = AST::values(location(), lhs(), rhs())
     def symbol(): String = "!="
     static def unapply(node: NotEqual): SOption[scala.Tuple3[Location, Expression, Expression]] =
-      AST::optionOf(new scala.Tuple3[Location, Expression, Expression](node.location(), node.lhs(), node.rhs()))
+      SOption::apply(new scala.Tuple3[Location, Expression, Expression](node.location(), node.lhs(), node.rhs()))
   }
 
   record NullLiteral(location: Location) conforms Expression {
   public:
     def components(): Object[] = AST::values(location())
     static def unapply(node: NullLiteral): SOption[Location] =
-      AST::optionOf(node.location())
+      SOption::apply(node.location())
   }
 
   record Posit(location: Location, term: Expression) conforms UnaryExpression {
@@ -818,10 +785,8 @@ public:
   public:
     def components(): Object[] = AST::values(location(), name(), argsList(), typeArgsList())
     def declaredName(): String? = name
-    def args(): SList[Expression] = AST::listOf(argsList)
-    def typeArgs(): SList[TypeNode] = AST::listOf(typeArgsList)
-    static def unapply(node: UnqualifiedMethodCall): SOption[scala.Tuple4[Location, String, SList[Expression], SList[TypeNode]]] =
-      AST::optionOf(new scala.Tuple4[Location, String, SList[Expression], SList[TypeNode]](node.location(), node.name(), node.args(), node.typeArgs()))
+    static def unapply(node: UnqualifiedMethodCall): SOption[scala.Tuple4[Location, String, List[Expression], List[TypeNode]]] =
+      SOption::apply(new scala.Tuple4[Location, String, List[Expression], List[TypeNode]](node.location(), node.name(), node.argsList(), node.typeArgsList()))
   }
 
   record NamedArgument(location: Location, name: String, value: Expression) conforms Expression {
@@ -846,11 +811,9 @@ public:
   public:
     def components(): Object[] = AST::values(location(), typeRef(), name(), argsList(), typeArgsList())
     def declaredName(): String? = name
-    def args(): SList[Expression] = AST::listOf(argsList)
-    def typeArgs(): SList[TypeNode] = AST::listOf(typeArgsList)
-    static def unapply(node: StaticMethodCall): SOption[scala.Tuple5[Location, TypeNode, String, SList[Expression], SList[TypeNode]]] =
-      AST::optionOf(new scala.Tuple5[Location, TypeNode, String, SList[Expression], SList[TypeNode]](node.location(), node.typeRef(),
-        node.name(), node.args(), node.typeArgs()))
+    static def unapply(node: StaticMethodCall): SOption[scala.Tuple5[Location, TypeNode, String, List[Expression], List[TypeNode]]] =
+      SOption::apply(new scala.Tuple5[Location, TypeNode, String, List[Expression], List[TypeNode]](node.location(), node.typeRef(),
+        node.name(), node.argsList(), node.typeArgsList()))
   }
 
   /** Rewriting resolves a dictionary for the ground type arguments. */
@@ -859,22 +822,18 @@ public:
   public:
     def components(): Object[] = AST::values(location(), traitType(), typeArgsList(), name(), argsList())
     def declaredName(): String? = name
-    def typeArgs(): SList[TypeNode] = AST::listOf(typeArgsList)
-    def args(): SList[Expression] = AST::listOf(argsList)
   }
 
   record StringLiteral(location: Location, value: String) conforms Expression {
   public:
     def components(): Object[] = AST::values(location(), value())
     static def unapply(node: StringLiteral): SOption[scala.Tuple2[Location, String]] =
-      AST::optionOf(new scala.Tuple2[Location, String](node.location(), node.value()))
+      SOption::apply(new scala.Tuple2[Location, String](node.location(), node.value()))
   }
 
   record StringInterpolation(location: Location, partsList: List[String], expressionsList: List[Expression]) conforms Expression {
   public:
     def components(): Object[] = AST::values(location(), partsList(), expressionsList())
-    def parts(): SList[String] = AST::listOf(partsList)
-    def expressions(): SList[Expression] = AST::listOf(expressionsList)
   }
 
   record Subtraction(location: Location, lhs: Expression, rhs: Expression) conforms BinaryExpression {
@@ -882,7 +841,7 @@ public:
     def components(): Object[] = AST::values(location(), lhs(), rhs())
     def symbol(): String = "-"
     static def unapply(node: Subtraction): SOption[scala.Tuple3[Location, Expression, Expression]] =
-      AST::optionOf(new scala.Tuple3[Location, Expression, Expression](node.location(), node.lhs(), node.rhs()))
+      SOption::apply(new scala.Tuple3[Location, Expression, Expression](node.location(), node.lhs(), node.rhs()))
   }
 
   record SubtractionAssignment(location: Location, lhs: Expression, rhs: Expression) conforms BinaryExpression {
@@ -890,15 +849,13 @@ public:
     def components(): Object[] = AST::values(location(), lhs(), rhs())
     def symbol(): String = "-="
     static def unapply(node: SubtractionAssignment): SOption[scala.Tuple3[Location, Expression, Expression]] =
-      AST::optionOf(new scala.Tuple3[Location, Expression, Expression](node.location(), node.lhs(), node.rhs()))
+      SOption::apply(new scala.Tuple3[Location, Expression, Expression](node.location(), node.lhs(), node.rhs()))
   }
 
   record SuperMethodCall(location: Location, name: String, argsList: List[Expression], typeArgsList: List[TypeNode]) conforms Expression {
   public:
     def components(): Object[] = AST::values(location(), name(), argsList(), typeArgsList())
     def declaredName(): String? = name
-    def args(): SList[Expression] = AST::listOf(argsList)
-    def typeArgs(): SList[TypeNode] = AST::listOf(typeArgsList)
   }
 
   record XOR(location: Location, lhs: Expression, rhs: Expression) conforms BinaryExpression {
@@ -912,7 +869,7 @@ public:
     def components(): Object[] = AST::values(location(), lhs(), rhs())
     def symbol(): String = "^="
     static def unapply(node: XorAssignment): SOption[scala.Tuple3[Location, Expression, Expression]] =
-      AST::optionOf(new scala.Tuple3[Location, Expression, Expression](node.location(), node.lhs(), node.rhs()))
+      SOption::apply(new scala.Tuple3[Location, Expression, Expression](node.location(), node.lhs(), node.rhs()))
   }
 
   record DoBinding(location: Location, name: String, expr: Expression) conforms Node {
@@ -930,7 +887,6 @@ public:
   record DoExpression(location: Location, monadType: TypeNode, statementsList: List[Object]) conforms Expression {
   public:
     def components(): Object[] = AST::values(location(), monadType(), statementsList())
-    def statements(): SList[Object] = AST::listOf(statementsList)
   }
 
   /** An expression pattern inherits the location of the expression it matches. */
@@ -954,7 +910,6 @@ public:
   record DestructuringPattern(location: Location, constructor: String, bindingsList: List[Pattern]) conforms Pattern {
   public:
     def components(): Object[] = AST::values(location(), constructor(), bindingsList())
-    def bindings(): SList[Pattern] = AST::listOf(bindingsList)
   }
 
   record BindingPattern(location: Location, name: String) conforms Pattern {
@@ -966,7 +921,6 @@ public:
   record RegexPattern(location: Location, pattern: String, bindingsList: List[String]) conforms Pattern {
   public:
     def components(): Object[] = AST::values(location(), pattern(), bindingsList())
-    def bindings(): SList[String] = AST::listOf(bindingsList)
   }
 
   record GuardedPattern(location: Location, pattern: Pattern, guard: Expression) conforms Pattern {
@@ -996,8 +950,6 @@ public:
   record BlockExpression(location: Location, elementsList: List[BlockElement], assignedNamesSet: Set[String]?) conforms Expression {
   public:
     def components(): Object[] = AST::values(location(), elementsList(), assignedNamesSet())
-    def elements(): SList[BlockElement] = AST::listOf(elementsList)
-    def assignedNames(): SSet[String]? = if assignedNamesSet == null { null } else { AST::toScalaSet(assignedNamesSet) }
   }
 
   record BreakExpression(location: Location, label: String) conforms Expression {
@@ -1025,7 +977,7 @@ public:
   public:
     def components(): Object[] = AST::values(location(), init(), condition(), update(), block())
     static def unapply(node: ForExpression): SOption[scala.Tuple5[Location, ForInitializer, Expression, Expression, BlockExpression]] =
-      AST::optionOf(new scala.Tuple5[Location, ForInitializer, Expression, Expression, BlockExpression](node.location(), node.init(),
+      SOption::apply(new scala.Tuple5[Location, ForInitializer, Expression, Expression, BlockExpression](node.location(), node.init(),
         node.condition(), node.update(), node.block()))
   }
 
@@ -1033,7 +985,7 @@ public:
   public:
     def components(): Object[] = AST::values(location(), condition(), thenBlock(), elseBlock())
     static def unapply(node: IfExpression): SOption[scala.Tuple4[Location, Expression, BlockExpression, BlockExpression]] =
-      AST::optionOf(new scala.Tuple4[Location, Expression, BlockExpression, BlockExpression](node.location(), node.condition(),
+      SOption::apply(new scala.Tuple4[Location, Expression, BlockExpression, BlockExpression](node.location(), node.condition(),
         node.thenBlock(), node.elseBlock()))
   }
 
@@ -1042,21 +994,20 @@ public:
     def components(): Object[] = AST::values(location(), modifiers(), name(), typeRef(), init())
     def declaredName(): String? = name
     static def unapply(node: LocalVariableDeclaration): SOption[scala.Tuple5[Location, java.lang.Integer, String, TypeNode, Expression]] =
-      AST::optionOf(new scala.Tuple5[Location, java.lang.Integer, String, TypeNode, Expression](node.location(), node.modifiers(),
+      SOption::apply(new scala.Tuple5[Location, java.lang.Integer, String, TypeNode, Expression](node.location(), node.modifiers(),
         node.name(), node.typeRef(), node.init()))
   }
 
   record DestructuringDeclaration(location: Location, modifiers: Int, namesList: List[String], init: Expression) conforms BlockElement {
   public:
     def components(): Object[] = AST::values(location(), modifiers(), namesList(), init())
-    def names(): SList[String] = AST::listOf(namesList)
   }
 
   record ReturnExpression(location: Location, result: Expression) conforms Expression {
   public:
     def components(): Object[] = AST::values(location(), result())
     static def unapply(node: ReturnExpression): SOption[scala.Tuple2[Location, Expression]] =
-      AST::optionOf(new scala.Tuple2[Location, Expression](node.location(), node.result()))
+      SOption::apply(new scala.Tuple2[Location, Expression](node.location(), node.result()))
   }
 
   record SelectExpression(location: Location, condition: Expression, casesList: List[Pair[List[Pattern], BlockExpression]],
@@ -1079,7 +1030,6 @@ public:
       recClausesList: List[Pair[Argument, BlockExpression]], finBlock: BlockExpression) conforms Expression {
   public:
     def components(): Object[] = AST::values(location(), resourcesList(), tryBlock(), recClausesList(), finBlock())
-    def resources(): SList[LocalVariableDeclaration] = AST::listOf(resourcesList)
   }
 
   record DoWhileExpression(location: Location, block: BlockExpression, condition: Expression) conforms Expression {
@@ -1091,7 +1041,7 @@ public:
   public:
     def components(): Object[] = AST::values(location(), condition(), block())
     static def unapply(node: WhileExpression): SOption[scala.Tuple3[Location, Expression, BlockExpression]] =
-      AST::optionOf(new scala.Tuple3[Location, Expression, BlockExpression](node.location(), node.condition(), node.block()))
+      SOption::apply(new scala.Tuple3[Location, Expression, BlockExpression](node.location(), node.condition(), node.block()))
   }
 
   record FunctionDeclaration(location: Location, modifiers: Int, name: String, argsList: List[Argument], returnType: TypeNode,
@@ -1101,12 +1051,6 @@ public:
     def components(): Object[] = AST::values(location(), modifiers(), name(), argsList(), returnType(), block(), typeParametersList(),
         throwsTypesList(), annotationsList(), requiresList(), ensuresList())
     def declaredName(): String? = name
-    def args(): SList[Argument] = AST::listOf(argsList)
-    def typeParameters(): SList[TypeParameter] = AST::listOf(typeParametersList)
-    def throwsTypes(): SList[TypeNode] = AST::listOf(throwsTypesList)
-    def annotations(): SList[Annotation] = AST::listOf(annotationsList)
-    def requires(): SList[Expression] = AST::listOf(requiresList)
-    def ensures(): SList[Expression] = AST::listOf(ensuresList)
   }
 
   record GlobalVariableDeclaration(location: Location, modifiers: Int, name: String, typeRef: TypeNode, init: Expression) conforms Toplevel {
@@ -1114,7 +1058,7 @@ public:
     def components(): Object[] = AST::values(location(), modifiers(), name(), typeRef(), init())
     def declaredName(): String? = name
     static def unapply(node: GlobalVariableDeclaration): SOption[scala.Tuple5[Location, java.lang.Integer, String, TypeNode, Expression]] =
-      AST::optionOf(new scala.Tuple5[Location, java.lang.Integer, String, TypeNode, Expression](node.location(), node.modifiers(),
+      SOption::apply(new scala.Tuple5[Location, java.lang.Integer, String, TypeNode, Expression](node.location(), node.modifiers(),
         node.name(), node.typeRef(), node.init()))
   }
 
@@ -1123,32 +1067,26 @@ public:
   public:
     def components(): Object[] = AST::values(location(), modifiers(), name(), typeParametersList(), targetType())
     def declaredName(): String? = name
-    def typeParameters(): SList[TypeParameter] = AST::listOf(typeParametersList)
   }
 
   record ExtensionDeclaration(location: Location, receiverType: TypeNode, methodsList: List[MethodDeclaration],
       typeParametersList: List[TypeParameter]) conforms Toplevel {
   public:
     def components(): Object[] = AST::values(location(), receiverType(), methodsList(), typeParametersList())
-    def methods(): SList[MethodDeclaration] = AST::listOf(methodsList)
-    def typeParameters(): SList[TypeParameter] = AST::listOf(typeParametersList)
   }
 
   record InstanceDeclaration(location: Location, modifiers: Int, traitType: TypeNode, methodsList: List[MethodDeclaration]) conforms Toplevel {
   public:
     def components(): Object[] = AST::values(location(), modifiers(), traitType(), methodsList())
-    def methods(): SList[MethodDeclaration] = AST::listOf(methodsList)
   }
 
   record TypeParameter(location: Location, name: String, upperBoundOrNull: TypeNode, constraintsList: List[TypeNode]) conforms Node {
   public:
     def components(): Object[] = AST::values(location(), name(), upperBoundOrNull(), constraintsList())
     def declaredName(): String? = name
-    def upperBound(): SOption[TypeNode] = AST::optionOf(upperBoundOrNull)
-    def constraints(): SList[TypeNode] = AST::listOf(constraintsList)
-    static def unapply(node: TypeParameter): SOption[scala.Tuple4[Location, String, SOption[TypeNode], SList[TypeNode]]] =
-      AST::optionOf(new scala.Tuple4[Location, String, SOption[TypeNode], SList[TypeNode]](node.location(), node.name(), node.upperBound(),
-        node.constraints()))
+    static def unapply(node: TypeParameter): SOption[scala.Tuple4[Location, String, TypeNode, List[TypeNode]]] =
+      SOption::apply(new scala.Tuple4[Location, String, TypeNode, List[TypeNode]](node.location(), node.name(), node.upperBoundOrNull(),
+        node.constraintsList()))
   }
 
   record Annotation(location: Location, name: String) conforms Node {
@@ -1164,12 +1102,6 @@ public:
     def components(): Object[] = AST::values(location(), modifiers(), name(), argsList(), returnType(), block(), typeParametersList(),
         throwsTypesList(), annotationsList(), requiresList(), ensuresList())
     def declaredName(): String? = name
-    def args(): SList[Argument] = AST::listOf(argsList)
-    def typeParameters(): SList[TypeParameter] = AST::listOf(typeParametersList)
-    def throwsTypes(): SList[TypeNode] = AST::listOf(throwsTypesList)
-    def annotations(): SList[Annotation] = AST::listOf(annotationsList)
-    def requires(): SList[Expression] = AST::listOf(requiresList)
-    def ensures(): SList[Expression] = AST::listOf(ensuresList)
   }
 
   record FieldDeclaration(location: Location, modifiers: Int, name: String, typeRef: TypeNode, init: Expression) conforms MemberDeclaration {
@@ -1177,7 +1109,7 @@ public:
     def components(): Object[] = AST::values(location(), modifiers(), name(), typeRef(), init())
     def declaredName(): String? = name
     static def unapply(node: FieldDeclaration): SOption[scala.Tuple5[Location, java.lang.Integer, String, TypeNode, Expression]] =
-      AST::optionOf(new scala.Tuple5[Location, java.lang.Integer, String, TypeNode, Expression](node.location(), node.modifiers(),
+      SOption::apply(new scala.Tuple5[Location, java.lang.Integer, String, TypeNode, Expression](node.location(), node.modifiers(),
         node.name(), node.typeRef(), node.init()))
   }
 
@@ -1196,14 +1128,11 @@ public:
     def components(): Object[] = AST::values(location(), modifiers(), argsList(), superInitsList(), block(), selfDelegation(), primary(),
         primaryAssignments())
     def name(): String = "new"
-    def args(): SList[Argument] = AST::listOf(argsList)
-    def superInits(): SList[Expression] = AST::listOf(superInitsList)
   }
 
   record AccessSection(location: Location, modifiers: Int, membersList: List[MemberDeclaration]) conforms Node {
   public:
     def components(): Object[] = AST::values(location(), modifiers(), membersList())
-    def members(): SList[MemberDeclaration] = AST::listOf(membersList)
   }
 
   /** A from-pattern generates parse and parseAll. The rewriting pass fills in synthesized
@@ -1217,17 +1146,6 @@ public:
         fromPatternOrNull(), derivesList(), synthesizedMethodsList(), sectionsList(), shapesList(), synthesisArgTypesList(),
         invariantsList(), historiesList())
     def declaredName(): String? = name
-    def typeParameters(): SList[TypeParameter] = AST::listOf(typeParametersList)
-    def args(): SList[Argument] = AST::listOf(argsList)
-    def superInterfaces(): SList[TypeNode] = AST::listOf(superInterfacesList)
-    def fromPattern(): SOption[String] = AST::optionOf(fromPatternOrNull)
-    def derives(): SList[String] = AST::listOf(derivesList)
-    def synthesizedMethods(): SList[MethodDeclaration] = AST::listOf(synthesizedMethodsList)
-    def sections(): SList[AccessSection] = AST::listOf(sectionsList)
-    def shapes(): SList[ShapeClause] = AST::listOf(shapesList)
-    def synthesisArgTypes(): SList[TypeNode] = AST::listOf(synthesisArgTypesList)
-    def invariants(): SList[Expression] = AST::listOf(invariantsList)
-    def histories(): SList[Expression] = AST::listOf(historiesList)
   }
 
   /** A named record boundary that reads a regular expression or document format. */
@@ -1241,14 +1159,14 @@ public:
   public:
     def components(): Object[] = AST::values(pattern())
     static def unapply(node: RegexSource): SOption[String] =
-      AST::optionOf(node.pattern())
+      SOption::apply(node.pattern())
   }
 
   record FormatSource(format: String) conforms ShapeSource {
   public:
     def components(): Object[] = AST::values(format())
     static def unapply(node: FormatSource): SOption[String] =
-      AST::optionOf(node.format())
+      SOption::apply(node.format())
   }
 
   record ClassDeclaration(location: Location, modifiers: Int, name: String, superClass: TypeNode?, superInterfacesList: List[TypeNode],
@@ -1259,13 +1177,6 @@ public:
     def components(): Object[] = AST::values(location(), modifiers(), name(), superClass(), superInterfacesList(), defaultSectionOrNull(),
         sectionsList(), typeParametersList(), hasPrimary(), invariantsList(), historiesList(), loweredInstanceOrNull())
     def declaredName(): String? = name
-    def superInterfaces(): SList[TypeNode] = AST::listOf(superInterfacesList)
-    def defaultSection(): SOption[AccessSection] = AST::optionOf(defaultSectionOrNull as AccessSection)
-    def sections(): SList[AccessSection] = AST::listOf(sectionsList)
-    def typeParameters(): SList[TypeParameter] = AST::listOf(typeParametersList)
-    def invariants(): SList[Expression] = AST::listOf(invariantsList)
-    def histories(): SList[Expression] = AST::listOf(historiesList)
-    def loweredInstance(): SOption[TypeNode] = AST::optionOf(loweredInstanceOrNull)
   }
 
   record InterfaceDeclaration(location: Location, modifiers: Int, name: String, superInterfacesList: List[TypeNode],
@@ -1275,11 +1186,6 @@ public:
     def components(): Object[] = AST::values(location(), modifiers(), name(), superInterfacesList(), methodsList(), typeParametersList(),
         invariantsList(), historiesList())
     def declaredName(): String? = name
-    def superInterfaces(): SList[TypeNode] = AST::listOf(superInterfacesList)
-    def methods(): SList[MethodDeclaration] = AST::listOf(methodsList)
-    def typeParameters(): SList[TypeParameter] = AST::listOf(typeParametersList)
-    def invariants(): SList[Expression] = AST::listOf(invariantsList)
-    def histories(): SList[Expression] = AST::listOf(historiesList)
   }
 
   /** A non-null field list denotes a case, including a singleton case with zero fields. */
@@ -1288,8 +1194,6 @@ public:
     def components(): Object[] = AST::values(location(), name(), argsList(), caseFieldsOrNull())
     def declaredName(): String? = name
     def isCase(): Boolean = caseFieldsOrNull != null
-    def args(): SList[Expression] = AST::listOf(argsList)
-    def caseFields(): SOption[SList[Argument]] = if caseFieldsOrNull == null { AST::noOption[SList[Argument]]() } else { AST::optionOf(AST::listOf(caseFieldsOrNull)) }
   }
 
   record EnumDeclaration(location: Location, modifiers: Int, name: String, paramsList: List[Argument], constantsList: List[EnumConstant],
@@ -1299,11 +1203,5 @@ public:
     def components(): Object[] = AST::values(location(), modifiers(), name(), paramsList(), constantsList(), sectionsList(),
         typeParametersList(), invariantsList(), historiesList())
     def declaredName(): String? = name
-    def params(): SList[Argument] = AST::listOf(paramsList)
-    def constants(): SList[EnumConstant] = AST::listOf(constantsList)
-    def sections(): SList[AccessSection] = AST::listOf(sectionsList)
-    def typeParameters(): SList[TypeParameter] = AST::listOf(typeParametersList)
-    def invariants(): SList[Expression] = AST::listOf(invariantsList)
-    def histories(): SList[Expression] = AST::listOf(historiesList)
   }
 }

@@ -347,13 +347,13 @@ private:
     // For the synthetic bind lambda, point at its last expression, with the monad result types.
     if node is AST.ClosureExpression {
       val closure = node as AST.ClosureExpression
-      if closure.isDoBind() && closure.body().elements().nonEmpty() {
+      if closure.isDoBind() && !closure.body().elementsList().isEmpty() {
         val want = result(expected)
         val got = result(actual)
         if want != null && got != null {
           var hint: Object? = null
           if isResult(want) && isResult(got) { hint = host.doBindErrorHint() }
-          incompatible(closure.body().elements().last() as AST.Node, want as TypedAST.Type, got as TypedAST.Type, hint)
+          incompatible(closure.body().elementsList().get(closure.body().elementsList().size() - 1) as AST.Node, want as TypedAST.Type, got as TypedAST.Type, hint)
           return
         }
       }

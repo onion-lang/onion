@@ -1,5 +1,7 @@
 package onion.compiler
 
+import scala.jdk.CollectionConverters.*
+
 import onion.compiler.parser.{JJOnionParser, OnionParser}
 
 import java.io.{File, StringReader}
@@ -31,9 +33,9 @@ class FastPathParserParitySpec extends AnyFunSpec {
     val fast = OnionParser.parse(source)
     val fallback = new JJOnionParser(new StringReader(source)).unit()
     assert(fast == fallback)
-    val classes = fast.toplevels.collect { case cls: AST.ClassDeclaration => cls }
-    assert(classes.map(_.invariants.size) == List(1, 0))
-    assert(classes.map(_.histories.size) == List(1, 0))
+    val classes = fast.toplevelsList.asScala.toList.collect { case cls: AST.ClassDeclaration => cls }
+    assert(classes.map(_.invariantsList.size) == List(1, 0))
+    assert(classes.map(_.historiesList.size) == List(1, 0))
   }
 
   it("appends a trailing closure after existing arguments") {
@@ -41,10 +43,10 @@ class FastPathParserParitySpec extends AnyFunSpec {
     val fast = OnionParser.parse(source)
     val fallback = new JJOnionParser(new StringReader(source)).unit()
     assert(fast == fallback)
-    val call = fallback.toplevels.head.asInstanceOf[AST.UnqualifiedMethodCall]
-    assert(call.args.size == 2)
-    assert(call.args.head.asInstanceOf[AST.IntegerLiteral].value == 42)
-    assert(call.args.last.isInstanceOf[AST.ClosureExpression])
+    val call = fallback.toplevelsList.get(0).asInstanceOf[AST.UnqualifiedMethodCall]
+    assert(call.argsList.size == 2)
+    assert(call.argsList.get(0).asInstanceOf[AST.IntegerLiteral].value == 42)
+    assert(call.argsList.asScala.toList.last.isInstanceOf[AST.ClosureExpression])
   }
 
   private def samples: Seq[File] =

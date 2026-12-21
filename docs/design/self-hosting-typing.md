@@ -198,3 +198,21 @@ the stand-in; `-Donion.unqualified=scala` forces it.
 | Check | Result |
 |---|---|
 | Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+## Typing: declaration bodies
+
+`OnionTypeBodies.on` walks the bodies of declarations:
+
+- a method's body, contract clauses and parameter defaults (an `abstract` method with a
+  body is an error);
+- a record's synthesized and user methods, an interface's default methods;
+- each enum constant, lowered to `A = new E("A", 0, ..)` in the static initializer, its
+  arguments bound as `new R(..)` binds a record's;
+- a script's top-level `var`/`val`, a public static field of the script class.
+
+It reaches the typing pass through `TypeBodyHost`. `TypingBodyPass` stays as the stand-in;
+`-Donion.typebodies=scala` forces it.
+
+| Check | Result |
+|---|---|
+| Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |

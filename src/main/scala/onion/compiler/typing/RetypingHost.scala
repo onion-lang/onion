@@ -10,7 +10,7 @@ import scala.jdk.CollectionConverters.*
 
 /**
  * Call arguments re-typed against the parameter a call resolves to. `OnionArgumentRetyping.on`
- * implements it; [[ArgumentExpectedTypeRetyping]] delegates to it. An answer of null means
+ * implements it; [[ArgumentExpectedTypeRetyping]] calls it. An answer of null means
  * "nothing changed" (the Scala `None`).
  */
 trait ArgumentRetyping {
@@ -29,9 +29,14 @@ trait ArgumentRetyping {
 }
 
 object ArgumentRetyping {
-  private val chosen: Class[?] = LateClass.load("onion.compiler.typing.OnionArgumentRetyping")
+  private lazy val implementation: Class[?] =
+    try Class.forName("onion.compiler.typing.OnionArgumentRetyping")
+    catch {
+      case e: ClassNotFoundException =>
+        throw new IllegalStateException("internal error: the argument re-typing (OnionArgumentRetyping) is missing from this build", e)
+    }
   def create(host: RetypingHost): ArgumentRetyping =
-    chosen.getConstructor(classOf[RetypingHost]).newInstance(host).asInstanceOf[ArgumentRetyping]
+    implementation.getConstructor(classOf[RetypingHost]).newInstance(host).asInstanceOf[ArgumentRetyping]
 }
 
 /** What the argument re-typing written in Onion reaches of the typing in progress. */

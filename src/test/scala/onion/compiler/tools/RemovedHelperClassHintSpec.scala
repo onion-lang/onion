@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{CompilerConfig, OnionCompiler, StreamInputSource, CompilationOutcome}
 
 import java.io.StringReader
@@ -26,7 +28,7 @@ class RemovedHelperClassHintSpec extends AbstractShellSpec {
   describe("a call through a removed helper class") {
     it("is E0003 naming the removal and the value-method form, with no did-you-mean") {
       compile(src) match {
-        case CompilationOutcome.Failure(errors) =>
+        case CompileFailed(errors) =>
           assert(errors.flatMap(_.errorCode).count(_ == "E0003") == 3, errors.map(_.message))
           for (cls <- Seq("Iterables", "Sets", "Maps")) {
             val m = errors.map(_.message).find(_.contains(cls)).getOrElse(fail(s"no error names $cls"))

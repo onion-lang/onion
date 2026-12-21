@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{OnionCompiler, CompilerConfig, StreamInputSource, CompilationOutcome}
 import onion.tools.Shell
 import java.io.StringReader
@@ -13,12 +15,12 @@ class ListLiteralNullPrimitiveSpec extends AbstractShellSpec {
   }
 
   private def errorCodes(src: String): Seq[String] = outcome(src) match {
-    case CompilationOutcome.Failure(errors) => errors.flatMap(_.errorCode)
+    case CompileFailed(errors) => errors.flatMap(_.errorCode)
     case _ => Seq.empty
   }
 
   private def errors(src: String): Seq[onion.compiler.CompileError] = outcome(src) match {
-    case CompilationOutcome.Failure(errors) => errors
+    case CompileFailed(errors) => errors
     case _ => Seq.empty
   }
 

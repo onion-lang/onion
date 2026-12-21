@@ -9,7 +9,6 @@ import {
   onion.compiler.StaticImportList
   onion.compiler.TypedAST
   onion.compiler.toolbox.Paths
-  scala.collection.immutable.Seq as Imports
 }
 
 /**
@@ -69,7 +68,7 @@ final class OnionHeaderPass {
     return imports
   }
 
-  static def buildImports(host: HeaderPassAccess): Imports[ImportItem] {
+  static def buildImports(host: HeaderPassAccess): java.util.List[ImportItem] {
     val imports = defaultImports(host)
     val pairs = host.importPairs()
     for var i: Int = 0; i < pairs.length; i = i + 2 {
@@ -93,7 +92,7 @@ final class OnionHeaderPass {
         }
       }
     }
-    return host.importSeq(imports)
+    return imports
   }
 
   static def missing(host: HeaderPassAccess, name: String): Boolean {
@@ -126,7 +125,7 @@ final class OnionHeaderPass {
     return pkg
   }
 
-  static def registerClass(host: HeaderPassAccess, declaration: AST.ClassDeclaration, imports: Imports[ImportItem]): void {
+  static def registerClass(host: HeaderPassAccess, declaration: AST.ClassDeclaration, imports: java.util.List[ImportItem]): void {
     val unit = host.unit()
     val node = host.newClass(declaration.location(), declaration.modifiers(), host.fqcn(declaration.name()), null, null)
     node.setSourceFile(Paths::nameOf(unit.sourceFile()))
@@ -157,7 +156,7 @@ final class OnionHeaderPass {
   }
 
   /** An interface, record or enum: an entry under `modifiers`, unless the name is taken. */
-  static def registerType(host: HeaderPassAccess, declaration: AST.Node, node: TypedAST.ClassDefinition, writtenModifiers: Int, imports: Imports[ImportItem]): void {
+  static def registerType(host: HeaderPassAccess, declaration: AST.Node, node: TypedAST.ClassDefinition, writtenModifiers: Int, imports: java.util.List[ImportItem]): void {
     node.setSourceFile(Paths::nameOf(host.unit().sourceFile()))
     val name = nameOf(node)
     val existing: Object = host.table().clashingClass(name)
@@ -187,7 +186,7 @@ final class OnionHeaderPass {
     return "Unknown"
   }
 
-  static def registerExtension(host: HeaderPassAccess, declaration: AST.ExtensionDeclaration, imports: Imports[ImportItem]): void {
+  static def registerExtension(host: HeaderPassAccess, declaration: AST.ExtensionDeclaration, imports: java.util.List[ImportItem]): void {
     // The container class is named after the receiver type.
     val receiverTypeName = descName(declaration.receiverType().desc())
     val containerClassName = host.fqcn("Extension$" + receiverTypeName.replace(".", "_"))
@@ -206,7 +205,7 @@ final class OnionHeaderPass {
     host.registerExtension(declaration, node)
   }
 
-  static def registerTypeAlias(host: HeaderPassAccess, declaration: AST.TypeAliasDeclaration, imports: Imports[ImportItem]): void {
+  static def registerTypeAlias(host: HeaderPassAccess, declaration: AST.TypeAliasDeclaration, imports: java.util.List[ImportItem]): void {
     val fqcn = host.fqcn(declaration.name())
     if host.hasTypeAlias(fqcn) {
       host.report(host.DUPLICATE_TYPE_ALIAS(), declaration, items1(fqcn))
@@ -220,7 +219,7 @@ final class OnionHeaderPass {
     host.registerTypeAlias(fqcn, declaration, imports)
   }
 
-  static def registerTopLevelContainer(host: HeaderPassAccess, imports: Imports[ImportItem]): void {
+  static def registerTopLevelContainer(host: HeaderPassAccess, imports: java.util.List[ImportItem]): void {
     val unit = host.unit()
     val topClass = host.topClass()
     // Two scripts with the same file name (d1/x.on, d2/x.on) would both become `xMain`.
@@ -362,7 +361,7 @@ final class HeaderPassAccess {
     val declared: AST.ModuleDeclaration? = unit().`module`()
     return if declared != null { declared.name() } else { null }
   }
-  def resolverFor(name: String, imports: Imports[ImportItem]): TypeNameResolver =
+  def resolverFor(name: String, imports: java.util.List[ImportItem]): TypeNameResolver =
     new OnionNameResolution(typing, imports, name)
 public:
   def this(typing: onion.compiler.Typing, unitContext: onion.compiler.typing.session.TypingUnitContext) {
@@ -407,11 +406,10 @@ public:
 
   def importItem(name: String, dotted: String): ImportItem = new ImportItem(name, dotted.split("\\."))
   def importItem(name: String, segments: String[]): ImportItem = new ImportItem(name, segments)
-  def importSeq(items: java.util.List[ImportItem]): Imports[ImportItem] = ScalaInterop::list(items)
 
   def memberClassCandidates(outer: TypedAST.ClassType, prefix: String): String[] {
     val out = new ArrayList[String]()
-    foreach n in scala.jdk.javaapi.CollectionConverters::asJava(typing.table_().memberClassCandidates(outer, prefix)) { out.add(n as String) }
+    foreach n in typing.table_().memberClassCandidates(outer, prefix) { out.add(n as String) }
     return strings(out)
   }
   /** Some class registered so far is declared in package `pkg`. */
@@ -442,13 +440,13 @@ public:
   def markTopLevelContainer(node: TypedAST.ClassDefinition): void { node.setTopLevelContainer(true) }
 
   /** Adds a declared type to the class table, binds it to its declaration and gives it its name resolver. */
-  def register(declaration: AST.Node, node: TypedAST.ClassDefinition, imports: Imports[ImportItem]): void {
+  def register(declaration: AST.Node, node: TypedAST.ClassDefinition, imports: java.util.List[ImportItem]): void {
     typing.table_().classes().add(node)
     typing.put(declaration, node)
     typing.add(node.name(), resolverFor(node.name(), imports))
   }
   /** The script's container: registered like a declared type, with a default constructor, bound to the unit. */
-  def registerContainer(node: TypedAST.ClassDefinition, imports: Imports[ImportItem]): void {
+  def registerContainer(node: TypedAST.ClassDefinition, imports: java.util.List[ImportItem]): void {
     typing.table_().classes().add(node)
     node.addDefaultConstructor()
     typing.put(unit(), node)
@@ -478,11 +476,11 @@ public:
   def addScriptOverClass(name: String): void { typing.scriptOverClassNames().add(name) }
   def addDuplicateScriptUnit(): void { typing.duplicateScriptUnits().add(unit()) }
 
-  def hasTypeAlias(fqcn: String): Boolean = typing.typeAliases_().contains(fqcn)
+  def hasTypeAlias(fqcn: String): Boolean = typing.typeAliases_().containsKey(fqcn)
   /** Records an alias with no type parameters yet: the outline pass fills them in. */
-  def registerTypeAlias(fqcn: String, declaration: AST.TypeAliasDeclaration, imports: Imports[ImportItem]): void {
-    val noParams: Imports[TypeParam] = ScalaInterop::list(new ArrayList[TypeParam]())
-    typing.typeAliases_().update(fqcn, new TypeAliasEntry(fqcn, noParams, declaration.targetType().desc(), declaration, imports))
+  def registerTypeAlias(fqcn: String, declaration: AST.TypeAliasDeclaration, imports: java.util.List[ImportItem]): void {
+    val noParams = new ArrayList[TypeParam]()
+    typing.typeAliases_().put(fqcn, new TypeAliasEntry(fqcn, noParams, declaration.targetType().desc(), declaration, imports))
   }
 
   def report(e: onion.compiler.SemanticError, node: AST.Node, items: Object[]): void {

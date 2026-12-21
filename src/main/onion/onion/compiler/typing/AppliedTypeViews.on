@@ -1,12 +1,14 @@
 module onion.compiler.typing
 
 import {
+  onion.compiler.ClassTable
+  java.util.Arrays
   java.util.ArrayList
   java.util.HashMap
   java.util.HashSet
   onion.compiler.Modifier
   onion.compiler.TypedAST
-  scala.collection.immutable.Map as Subst
+  java.util.Map as Subst
 }
 
 /**
@@ -19,12 +21,8 @@ import {
  *   functionalView(UnaryOperator[String])    Function[String, String], which declares `apply`
  *   specializeFromScrutinee(Some, Opt[Int])  Some[Int]
  *   args(add(elem: T), {T -> String})        [String]
- *
- * It answers as `AppliedTypeViews`, `FunctionalInterfaces` and `TypeSubst` do, the Scala
- * objects that stay as the stand-in for a compiler built without this class
- * (docs/design/self-hosting-bootstrap.md, "late sources").
  */
-final class OnionTypeViews conforms TypeViews {
+final class AppliedTypeViews {
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
   static def nameOf(x: Object): String = (x as TypedAST.Type).name()
   static def isApplied(x: Object): Boolean = x is TypedAST.AppliedClassType
@@ -33,7 +31,7 @@ final class OnionTypeViews conforms TypeViews {
   static def variable(x: Object): TypedAST.TypeVariableType = x as TypedAST.TypeVariableType
   static def isClassType(x: Object): Boolean = x is TypedAST.ClassType
   static def classType(x: Object): TypedAST.ClassType = x as TypedAST.ClassType
-  static def noSubst(): Subst[String, TypedAST.Type] = TypingGlue::noSubst()
+  static def noSubst(): Subst[String, TypedAST.Type] = TypeSubstitution::noSubst()
 
   /** The class of a class type: an applied type's own, a plain one itself. */
   static def rawOf(x: Object): TypedAST.ClassType = if isApplied(x) { applied(x).raw() } else { classType(x) }
@@ -59,7 +57,7 @@ final class OnionTypeViews conforms TypeViews {
     if nameOf(sup) != "java.lang.Enum" || classType(sup).typeParameters().length != 1 { return null }
     val own = new TypedAST.Type[1]
     own[0] = asType(raw)
-    return TypingGlue::applied(classType(sup), own)
+    return AppliedTypeViews::appliedType(classType(sup), own)
   }
 
   /** What tells one view from another: the class and the names of its type arguments. */
@@ -75,21 +73,21 @@ final class OnionTypeViews conforms TypeViews {
   }
 
   /** Adds the view of `current` and of everything above it, read under `subst`. */
-  def traverse(current: Object, subst: Subst[String, TypedAST.Type], visited: HashSet[String],
+  static def traverse(current: Object, subst: Subst[String, TypedAST.Type], visited: HashSet[String],
                found: ArrayList[TypedAST.AppliedClassType]): void {
     if current == null { return }
     if isApplied(current) {
       val written = applied(current).typeArguments()
       val arguments = new TypedAST.Type[written.length]
       for var i: Int = 0; i < written.length; i++ {
-        arguments[i] = TypingGlue::substitute(written[i], subst, noSubst(), false)
+        arguments[i] = TypeSubstitution::substituteType(written[i], subst, noSubst(), false)
       }
-      val view = TypingGlue::applied(applied(current).raw(), arguments)
+      val view = AppliedTypeViews::appliedType(applied(current).raw(), arguments)
       val key = keyOf(view)
       if visited.contains(key) { return }
       visited.add(key)
       found.add(view)
-      val next = TypingGlue::substOf(parameterNames(view.raw()), view.typeArguments())
+      val next = TypeSubstitution::substOf(parameterNames(view.raw()), view.typeArguments())
       traverse(view.raw().superClass(), next, visited, found)
       foreach implemented in view.raw().interfaces() { traverse(implemented, next, visited, found) }
       return
@@ -99,12 +97,12 @@ final class OnionTypeViews conforms TypeViews {
     val key = nameOf(raw)
     if visited.contains(key) { return }
     visited.add(key)
-    found.add(TypingGlue::applied(raw, new TypedAST.Type[0]))
+    found.add(AppliedTypeViews::appliedType(raw, new TypedAST.Type[0]))
     traverse(raw.superClass(), subst, visited, found)
     foreach implemented in raw.interfaces() { traverse(implemented, subst, visited, found) }
   }
 
-  def declaredAbstracts(ct: Object): ArrayList[TypedAST.Method] {
+  static def declaredAbstracts(ct: Object): ArrayList[TypedAST.Method] {
     val result = new ArrayList[TypedAST.Method]()
     foreach m in rawOf(ct).methods() {
       if Modifier::isAbstract(m.modifier()) && !isPublicObjectMethod(m) { result.add(m) }
@@ -113,7 +111,7 @@ final class OnionTypeViews conforms TypeViews {
   }
 
   /** A default or concrete method of that name may already implement it. */
-  def hasConcrete(ct: Object, name: String): Boolean {
+  static def hasConcrete(ct: Object, name: String): Boolean {
     foreach m in rawOf(ct).methods() {
       if m.name() == name && !Modifier::isAbstract(m.modifier()) && !Modifier::isStatic(m.modifier()) { return true }
     }
@@ -121,7 +119,7 @@ final class OnionTypeViews conforms TypeViews {
   }
 
   /** Solves `names` by reading `formal` against `actual`; the first answer for a name stays. */
-  def unify(formal: TypedAST.Type, actual: TypedAST.Type, names: HashSet[String], solved: HashMap[String, TypedAST.Type]): void {
+  static def unify(formal: TypedAST.Type, actual: TypedAST.Type, names: HashSet[String], solved: HashMap[String, TypedAST.Type]): void {
     if isTypeVariable(formal) {
       val name = variable(formal).name()
       if names.contains(name) && !solved.containsKey(name) { solved.put(name, actual) }
@@ -135,20 +133,19 @@ final class OnionTypeViews conforms TypeViews {
   }
 
 public:
-  def this { }
 
   /**
    * The views of `target`, itself first, in the order they are met going up. A later view
    * of the same class replaces an earlier one where the caller keeps one per class.
    */
-  def appliedViews(target: TypedAST.ClassType): TypedAST.AppliedClassType[] {
+  static def appliedViews(target: TypedAST.ClassType): TypedAST.AppliedClassType[] {
     val found = new ArrayList[TypedAST.AppliedClassType]()
     val visited = new HashSet[String]()
     if isApplied(target) {
       traverse(target, noSubst(), visited, found)
     } else {
       visited.add(nameOf(target))
-      found.add(TypingGlue::applied(target, new TypedAST.Type[0]))
+      found.add(AppliedTypeViews::appliedType(target, new TypedAST.Type[0]))
       val asEnum = enumSuperView(target)
       if asEnum != null {
         traverse(asEnum, noSubst(), visited, found)
@@ -163,7 +160,7 @@ public:
   }
 
   /** `equals`/`hashCode`/`toString` redeclared abstract do not count (Java's rule, e.g. `Comparator.equals`). */
-  def isPublicObjectMethod(m: TypedAST.Method): Boolean {
+  static def isPublicObjectMethod(m: TypedAST.Method): Boolean {
     val name = m.name()
     val arguments = m.arguments()
     if name == "equals" { return arguments.length == 1 && nameOf(arguments[0]) == "java.lang.Object" }
@@ -177,9 +174,9 @@ public:
    * arguments `target` gives it (`UnaryOperator[String]` -> `Function[String, String]`).
    * `target` unchanged when it is not an interface or no single inherited name exists.
    */
-  def functionalView(target: TypedAST.ClassType): TypedAST.ClassType {
+  static def functionalView(target: TypedAST.ClassType): TypedAST.ClassType {
     if !rawOf(target).isInterface() || declaredAbstracts(target).size > 0 { return target }
-    val views = TypingGlue::viewsOf(target)
+    val views = AppliedTypeViews::viewsOf(target)
     val declaring = new ArrayList[TypedAST.AppliedClassType]()
     val names = new ArrayList[String]()
     for var i: Int = 0; i < views.length; i++ {
@@ -201,11 +198,11 @@ public:
   }
 
   /** A method's argument types under the two substitutions. */
-  def args(method: TypedAST.Method, classSubst: Subst[String, TypedAST.Type], methodSubst: Subst[String, TypedAST.Type]): TypedAST.Type[] {
+  static def args(method: TypedAST.Method, classSubst: Subst[String, TypedAST.Type], methodSubst: Subst[String, TypedAST.Type]): TypedAST.Type[] {
     val declared = method.arguments()
     val result = new TypedAST.Type[declared.length]
     for var i: Int = 0; i < declared.length; i++ {
-      result[i] = TypingGlue::substitute(declared[i], classSubst, methodSubst, true)
+      result[i] = TypeSubstitution::substituteType(declared[i], classSubst, methodSubst, true)
     }
     return result
   }
@@ -215,14 +212,14 @@ public:
    * (nullable) type variable that nothing binds here collapses to the nullable form of its
    * bound (`Object?`), because a bare `[T]` admits null (#2500).
    */
-  def paramArgs(method: TypedAST.Method, classSubst: Subst[String, TypedAST.Type], methodSubst: Subst[String, TypedAST.Type]): TypedAST.Type[] {
+  static def paramArgs(method: TypedAST.Method, classSubst: Subst[String, TypedAST.Type], methodSubst: Subst[String, TypedAST.Type]): TypedAST.Type[] {
     val declared = method.arguments()
     val result = args(method, classSubst, methodSubst)
     for var i: Int = 0; i < declared.length; i++ {
       if isTypeVariable(declared[i]) {
         val tv = variable(declared[i])
-        if TypingGlue::nullabilityOf(tv) == "Nullable" && !TypingGlue::binds(methodSubst, tv.name()) && !TypingGlue::binds(classSubst, tv.name()) {
-          result[i] = TypingGlue::nullable(result[i])
+        if tv.nullability().toString() == "Nullable" && !methodSubst.containsKey(tv.name()) && !classSubst.containsKey(tv.name()) {
+          result[i] = TypedAST.NullableType::of(result[i])
         }
       }
     }
@@ -233,19 +230,19 @@ public:
    * The type arguments of a class matched out of a scrutinee: `Some` out of an `Opt[String]`
    * is a `Some[String]` (#311). Anything not solved that way keeps the type as written.
    */
-  def specializeFromScrutinee(matched: TypedAST.Type, scrutinee: TypedAST.Type): TypedAST.Type {
+  static def specializeFromScrutinee(matched: TypedAST.Type, scrutinee: TypedAST.Type): TypedAST.Type {
     if !isClassType(matched) || isApplied(matched) || !isApplied(scrutinee) { return matched }
     val raw = classType(matched)
     val parameters = parameterNames(raw)
     if parameters.length == 0 { return matched }
     val given = applied(scrutinee)
     // The matched class is the scrutinee's own: its type arguments line up one to one.
-    if sameClass(raw, given.raw()) { return asType(TypingGlue::applied(raw, given.typeArguments())) }
+    if sameClass(raw, given.raw()) { return asType(AppliedTypeViews::appliedType(raw, given.typeArguments())) }
 
     val names = new HashSet[String]()
     for var i: Int = 0; i < parameters.length; i++ { names.add(parameters[i]) }
     val solved = new HashMap[String, TypedAST.Type]()
-    val views = TypingGlue::viewsOf(raw)
+    val views = AppliedTypeViews::viewsOf(raw)
     for var i: Int = 0; i < views.length; i++ {
       if sameClass(views[i].raw(), given.raw()) {
         unify(asType(views[i]), asType(given), names, solved)
@@ -257,6 +254,40 @@ public:
       if !solved.containsKey(parameters[i]) { return matched }
       arguments[i] = solved[parameters[i]]
     }
-    return asType(TypingGlue::applied(raw, arguments))
+    return asType(AppliedTypeViews::appliedType(raw, arguments))
   }
+
+  static def collectAppliedViewsFrom(target: TypedAST.ClassType): java.util.Map[TypedAST.ClassType, TypedAST.AppliedClassType] {
+    val result = new java.util.LinkedHashMap[TypedAST.ClassType, TypedAST.AppliedClassType]()
+    foreach view in appliedViews(target) { result.put(view.raw(), view) }
+    return result
+  }
+
+  static def cached(table: ClassTable, target: TypedAST.ClassType): java.util.Map[TypedAST.ClassType, TypedAST.AppliedClassType] =
+    table.appliedViewsOf(target, () -> collectAppliedViewsFrom(target))
+
+  static def views(table: ClassTable, target: TypedAST.ClassType): TypedAST.AppliedClassType[] =
+    cached(table, target).values().toArray(new TypedAST.AppliedClassType[0])
+
+  static def viewsOf(target: TypedAST.ClassType): TypedAST.AppliedClassType[] =
+    collectAppliedViewsFrom(target).values().toArray(new TypedAST.AppliedClassType[0])
+
+  static def cachedViewOf(table: ClassTable, target: TypedAST.ClassType, raw: TypedAST.ClassType): TypedAST.AppliedClassType {
+    foreach (viewRaw, view) in cached(table, target) {
+      if sameClass(viewRaw, raw) { return view }
+    }
+    return null
+  }
+
+  static def viewByClassOrName(target: TypedAST.ClassType, raw: TypedAST.ClassType): TypedAST.AppliedClassType {
+    val views = collectAppliedViewsFrom(target)
+    if views.containsKey(raw) { return views.get(raw) }
+    foreach (viewRaw, view) in views {
+      if viewRaw.name() == raw.name() { return view }
+    }
+    return null
+  }
+
+  static def appliedType(raw: TypedAST.ClassType, arguments: TypedAST.Type[]): TypedAST.AppliedClassType =
+    TypedAST.AppliedClassType::apply(raw, Arrays::asList(arguments))
 }

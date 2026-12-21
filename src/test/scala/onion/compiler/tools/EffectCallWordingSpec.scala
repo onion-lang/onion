@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import java.io.StringReader
 import onion.compiler.{CompilationOutcome, CompileError, CompilerConfig, ContractMode, OnionCompiler, StreamInputSource}
 import org.scalatest.funspec.AnyFunSpec
@@ -17,7 +19,7 @@ class EffectCallWordingSpec extends AnyFunSpec {
       .withRunContracts(false)
       .withContracts(ContractMode.Check)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(source), "C.on"))) match {
-      case CompilationOutcome.Failure(es) => es
+      case CompileFailed(es) => es
       case other                          => fail(s"expected a compile failure, got $other")
     }
   }

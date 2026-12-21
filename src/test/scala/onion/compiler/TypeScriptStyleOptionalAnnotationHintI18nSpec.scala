@@ -1,5 +1,7 @@
 package onion.compiler
 
+import onion.compiler.CompilerTestApi.*
+
 import org.scalatest.diagrams.Diagrams
 import org.scalatest.funspec.AnyFunSpec
 
@@ -40,7 +42,7 @@ class TypeScriptStyleOptionalAnnotationHintI18nSpec extends AnyFunSpec with Diag
         |}
         |""".stripMargin
     val msgs = new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-      case CompilationOutcome.Failure(errors) => errors.map(_.message).mkString("\n")
+      case CompileFailed(errors) => errors.map(_.message).mkString("\n")
       case _ => ""
     }
     // The example code in the hint is literal, identical in both bundles, so this
@@ -60,7 +62,7 @@ class TypeScriptStyleOptionalAnnotationHintI18nSpec extends AnyFunSpec with Diag
         |}
         |""".stripMargin
     val msgs = new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-      case CompilationOutcome.Failure(errors) => errors.map(_.message).mkString("\n")
+      case CompileFailed(errors) => errors.map(_.message).mkString("\n")
       case _ => ""
     }
     assert(msgs.contains("count: Int?"), s"expected the hint's fixed-up example, got: $msgs")

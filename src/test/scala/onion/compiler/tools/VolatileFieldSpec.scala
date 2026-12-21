@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{OnionCompiler, CompilerConfig, StreamInputSource, CompilationOutcome}
 import java.io.StringReader
 import java.lang.reflect.Modifier as M
@@ -13,8 +15,8 @@ class VolatileFieldSpec extends AbstractShellSpec {
     val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10)
     val input = new StreamInputSource(() => new StringReader(source.stripMargin), "Volatile.on")
     new OnionCompiler(config).compile(Seq(input)) match {
-      case CompilationOutcome.Success(classes) => classes.map(c => c.className -> c.content).toMap
-      case CompilationOutcome.Failure(errs) => fail(s"expected a clean compile, got: ${errs.map(_.message)}")
+      case CompileSucceeded(classes) => classes.map(c => c.className -> c.content).toMap
+      case CompileFailed(errs) => fail(s"expected a clean compile, got: ${errs.map(_.message)}")
     }
   }
 

@@ -1,5 +1,7 @@
 package onion.compiler
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.exceptions.CompilationException
 import onion.compiler.parser.JJOnionParser
 import onion.compiler.rewrite.RewritingPhase

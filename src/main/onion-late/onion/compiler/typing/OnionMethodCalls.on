@@ -180,7 +180,7 @@ final class OnionStaticCalls {
     host.staticApplicables(typeRef, candidates, node, params, expected as TypedAST.Type, CallBits::noTypes2())
 
 public:
-  def this(calls: CallTypingContext, bodyContext: BodyTypingContext?, fallback: MethodCallFallbackSupport?) {
+  def this(calls: CallTypingContext, bodyContext: BodyTypingContext?, fallback: OnionCallFallback?) {
     this.host = new MethodCallReach(calls, bodyContext, fallback)
   }
 
@@ -422,7 +422,7 @@ final class OnionStaticImportCalls {
   }
 
 public:
-  def this(calls: CallTypingContext, bodyContext: BodyTypingContext?, fallback: MethodCallFallbackSupport?) {
+  def this(calls: CallTypingContext, bodyContext: BodyTypingContext?, fallback: OnionCallFallback?) {
     this.host = new MethodCallReach(calls, bodyContext, fallback)
     this.memo = new HashMap[String, ArrayList[ImportedStatics]]()
   }
@@ -525,7 +525,7 @@ final class OnionSuperCalls {
   }
 
 public:
-  def this(calls: CallTypingContext, bodyContext: BodyTypingContext?, fallback: MethodCallFallbackSupport?) {
+  def this(calls: CallTypingContext, bodyContext: BodyTypingContext?, fallback: OnionCallFallback?) {
     this.host = new MethodCallReach(calls, bodyContext, fallback)
   }
 
@@ -746,7 +746,7 @@ final class OnionInstanceCalls conforms InstanceCalls {
   def newCall(target: TypedAST.Term, m: TypedAST.Method, params: TypedAST.Term[]): TypedAST.Term = new TypedAST.Call(target, m, params)
 
 public:
-  def this(calls: CallTypingContext, bodyContext: BodyTypingContext?, fallback: MethodCallFallbackSupport?) {
+  def this(calls: CallTypingContext, bodyContext: BodyTypingContext?, fallback: OnionCallFallback?) {
     this.host = new MethodCallReach(calls, bodyContext, fallback)
   }
 
@@ -953,7 +953,7 @@ final class OnionMethodCallLogic conforms MethodCallLogic {
     prefix + Character::toString(Character::toUpperCase(name.charAt(0))) + name.substring(1)
 
 public:
-  def this(calls: CallTypingContext, bodyContext: BodyTypingContext?, fallback: MethodCallFallbackSupport?) {
+  def this(calls: CallTypingContext, bodyContext: BodyTypingContext?, fallback: OnionCallFallback?) {
     this.host = new MethodCallReach(calls, bodyContext, fallback)
   }
 
@@ -1058,7 +1058,7 @@ public:
 final class MethodCallReach {
   val calls: CallTypingContext
   val bodyContext: BodyTypingContext?
-  val fallback: MethodCallFallbackSupport?
+  val fallback: OnionCallFallback?
   val typing: Typing
   val overloads: CallOverloadSupport
 
@@ -1072,13 +1072,13 @@ final class MethodCallReach {
     return nothing()
   }
   static def expressions(xs: java.util.List[AST.Expression]): scala.collection.immutable.List[AST.Expression] = CollectionConverters::asScala(xs).toList()
-  static def subst(s: Object): scala.collection.immutable.Map[String, TypedAST.Type] = CallReachParts::subst(s)
+  static def subst(s: Object): java.util.Map[String, TypedAST.Type] = CallReachParts::subst(s)
   static def typeArgList(xs: java.util.List[AST.TypeNode]): scala.collection.immutable.List[AST.TypeNode] = CollectionConverters::asScala(xs).toList()
   static def expressionArray(xs: java.util.List[AST.Expression]): AST.Expression[] = xs.toArray(new AST.Expression[0])
-  static def fly(fallback: MethodCallFallbackSupport?): MethodCallFallbackSupport = fallback as MethodCallFallbackSupport
+  static def fly(fallback: OnionCallFallback?): OnionCallFallback = fallback as OnionCallFallback
 
 public:
-  def this(calls: CallTypingContext, bodyContext: BodyTypingContext?, fallback: MethodCallFallbackSupport?) {
+  def this(calls: CallTypingContext, bodyContext: BodyTypingContext?, fallback: OnionCallFallback?) {
     this.calls = calls
     this.bodyContext = bodyContext
     this.fallback = fallback
@@ -1101,7 +1101,7 @@ public:
   def rootClass(): TypedAST.ClassType = typing.rootClass()
   def report(error: SemanticError, node: AST.Node, items: Object[]): void {
     if bodyContext != null {
-      (bodyContext as BodyTypingContext).report(error, node, CallReachParts::seqOf(items))
+      (bodyContext as BodyTypingContext).report(error, node, items)
     } else {
       typing.report(error, node, CallReachParts::seqOf(items))
     }
@@ -1112,7 +1112,7 @@ public:
     val resolved: Object = typing.withSuppressedReporting(() -> JBoolean::valueOf(typing.mapFrom(node).isDefined()))
     return (resolved as JBoolean).booleanValue()
   }
-  def loadOrNull(name: String): TypedAST.ClassType = unwrap((bodyContext as BodyTypingContext).loadOption(name))
+  def loadOrNull(name: String): TypedAST.ClassType = (bodyContext as BodyTypingContext).loadOption(name) as TypedAST.ClassType
   def staticImportItems(): StaticImportItem[] = (bodyContext as BodyTypingContext).staticImportedList().getItems()
 
   // ---- arguments
@@ -1223,11 +1223,11 @@ public:
   def preliminaryParamTypes(method: TypedAST.Method, classSubst: Object, methodSubst: Object): TypedAST.Type[] {
     val formals = method.arguments()
     val result = new TypedAST.Type[formals.length]
-    for var i: Int = 0; i < formals.length; i++ { result[i] = TypingGlue::substitute(formals[i], subst(classSubst), subst(methodSubst), false) }
+    for var i: Int = 0; i < formals.length; i++ { result[i] = TypeSubstitution::substituteType(formals[i], subst(classSubst), subst(methodSubst), false) }
     return result
   }
   def paramArgs(method: TypedAST.Method, classSubst: Object, methodSubst: Object): TypedAST.Type[] =
-    TypeSubst::paramArgs(method, subst(classSubst), subst(methodSubst))
+    AppliedTypeViews::paramArgs(method, subst(classSubst), subst(methodSubst))
   def castResult(call: TypedAST.Term, method: TypedAST.Method, classSubst: Object, methodSubst: Object): TypedAST.Term =
     TypeSubst::withCast(call, TypeSubst::result(method.returnType(), subst(classSubst), subst(methodSubst)))
 
@@ -1278,7 +1278,7 @@ public:
   // ---- instance calls and their fallbacks
   def normalizeTarget(node: AST.MethodCall, target: TypedAST.Term): ResolvedMethodTarget = unwrap(calls.normalizeMethodCallTarget(node, target))
   def hasErasureTwinExtension(targetType: TypedAST.ObjectType, name: String, target: TypedAST.Term): Boolean =
-    fly(fallback).hasErasureTwinExtension(targetType, name, target)
+    calls.extensions().hasErasureTwinExtension(targetType, name, target)
   /** After a call to an erasure-twin extension name: drop the call's own resolution errors (#2475, #2550). */
   def dropTwinResolutionErrors(start: Int, node: AST.MethodCall): void { MethodCallGlue::dropTwinResolutionErrors(typing, start, node) }
   /** `p.copy(..)` on a record: null when `p` is no record or the name is not `copy`. */
@@ -1286,24 +1286,30 @@ public:
     MethodCallGlue::recordCopy(calls, node, context, target, targetType)
   def bidirectional(node: AST.MethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, context: LocalContext, expected: TypedAST.Type?,
                     set: Object): TypedAST.Term =
-    unwrap(fly(fallback).typeMethodCallWithBidirectionalInference(node, target, targetType, context, expected as TypedAST.Type,
-      set as scala.collection.immutable.Set[Object]))
+    fly(fallback).typeCallCore(node, node.name(), node.argsList(), expressions(node.argsList()), target, targetType,
+      context, expected as TypedAST.Type, set, null)
   /** Bidirectional inference with the call built by `build` (null when it fails, reported). */
   def bidirectionalBuilt(node: AST.Node, name: String, xs: java.util.List[AST.Expression], typeArgs: java.util.List[AST.TypeNode], target: TypedAST.Term?, targetType: TypedAST.ObjectType,
                          context: LocalContext, expected: TypedAST.Type?, set: Object,
                          build: java.util.function.BiFunction[TypedAST.Method, TypedAST.Term[], TypedAST.Term]): TypedAST.Term =
-    MethodCallGlue::bidirectionalBuilt(fly(fallback), node, name, xs, typeArgs, target as TypedAST.Term, targetType, context, expected as TypedAST.Type, set, build)
+    fly(fallback).typeCallCore(node, name, xs, expressions(xs), target as TypedAST.Term, targetType, context,
+      expected as TypedAST.Type, set, (method: TypedAST.Method, params: TypedAST.Term[]) -> build.apply(method, params))
   def extensionCall(node: AST.MethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, params: TypedAST.Term[], context: LocalContext,
                     expected: TypedAST.Type?): TypedAST.Term =
-    unwrap(fly(fallback).tryExtensionMethodCall(node, target, targetType, params, context, expected as TypedAST.Type, false))
+    calls.extensions().tryExtensionMethodCall(node, target, targetType, params, context, expected as TypedAST.Type, false)
   def userExtensionWithTypedArguments(node: AST.MethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, params: TypedAST.Term[],
                                       context: LocalContext, expected: TypedAST.Type?): CallFound =
-    MethodCallGlue::found(fly(fallback).tryUserExtensionWithTypedArguments(node, target, targetType, params, context, expected as TypedAST.Type))
+    extensionResult(calls.extensions().tryUserExtensionWithTypedArguments(node, target, targetType, params, context, expected as TypedAST.Type))
+  def extensionResult(terms: TypedAST.Term[]): CallFound {
+    if terms == null { return null }
+    return new CallFound(terms[0])
+  }
   def extensionCallWithNamedArgs(node: AST.MethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, context: LocalContext,
                                  expected: TypedAST.Type?): CallFound =
-    MethodCallGlue::found(fly(fallback).tryExtensionMethodCallWithNamedArgs(node, target, targetType, context, expected as TypedAST.Type))
+    extensionResult(calls.extensions().namedArgsExtensionCall(node, node.name(), expressions(node.argsList()),
+      ScalaInterop::list(node.typeArgsList()), target, targetType, context, expected as TypedAST.Type, false))
   def isAmbiguousExtensionCall(targetType: TypedAST.ObjectType, name: String, params: TypedAST.Term[], target: TypedAST.Term): Boolean =
-    fly(fallback).isAmbiguousExtensionCall(targetType, name, params, target)
+    calls.extensions().isAmbiguousExtensionCall(targetType, name, params, target)
   def getter(name: String): String = calls.getter(name)
   def getterBoolean(name: String): String = calls.getterBoolean(name)
   def untypedArgumentDisplay(xs: java.util.List[AST.Expression], pretyped: java.util.IdentityHashMap[AST.Expression, TypedAST.Term]?): String =
@@ -1322,7 +1328,7 @@ public:
     MemberAccess::isMemberAccessible(member, context, receiver as TypedAST.Type)
 
   // ---- super calls
-  def isSuperType(a: Object, b: Object): Boolean = TypingGlue::isSuperType(a as TypedAST.Type, b as TypedAST.Type)
+  def isSuperType(a: Object, b: Object): Boolean = TypedAST.TypeRules::isSuperType(a as TypedAST.Type, b as TypedAST.Type)
   def interfacesOf(ct: TypedAST.ClassType): TypedAST.ClassType[] = MethodCallGlue::interfaces(ct)
   def nameOf(t: Object): String = (t as TypedAST.Type).name()
   def isVoid(t: TypedAST.Type): Boolean = t === TypedAST.BasicType::VOID
@@ -1350,12 +1356,12 @@ public:
   }
   def safeNavExtension(node: AST.SafeMethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, params: TypedAST.Term[],
                        context: LocalContext, expected: TypedAST.Type?): TypedAST.Term =
-    unwrap(fly(fallback).tryExtensionMethodCallForSafeNav(node, target, targetType, params, context, expected as TypedAST.Type))
+    calls.extensions().tryExtensionMethodCallForSafeNav(node, target, targetType, params, context, expected as TypedAST.Type)
   def suppressed(body: java.util.function.Supplier[TypedAST.Term?]): TypedAST.Term =
     typing.withSuppressedReporting(() -> body.get()) as TypedAST.Term
   def reportTyping(error: SemanticError, node: AST.Node, items: Object[]): void { typing.report(error, node, CallReachParts::seqOf(items)) }
-  def getPrefix(): String = MethodNames::GET_PREFIX()
-  def isPrefix(): String = MethodNames::IS_PREFIX()
+  def getPrefix(): String = "get"
+  def isPrefix(): String = "is"
   def DUPLICATE_ARGUMENT(): SemanticError = error("DUPLICATE_ARGUMENT")
   def TYPE_ARGUMENT_MUST_BE_REFERENCE(): SemanticError = error("TYPE_ARGUMENT_MUST_BE_REFERENCE")
   def INCOMPATIBLE_TYPE(): SemanticError = error("INCOMPATIBLE_TYPE")

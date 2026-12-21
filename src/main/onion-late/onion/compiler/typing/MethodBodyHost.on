@@ -29,7 +29,6 @@ import {
   java.util.HashSet
   java.util.Set as Names
   onion.compiler.OldValue
-  scala.jdk.javaapi.CollectionConverters
 }
 
 record PreparedDefaults(arguments: TypedAST.MethodArgument[], used: java.util.Set[String])
@@ -118,7 +117,7 @@ public:
     val args = c.getArgs()
     val result = new TypedAST.Type[args.length]
     for var i: Int = 0; i < args.length; i++ {
-      result[i] = TypeSubstitution::substituteType(args[i], subst, ScalaInterop::emptyMap(), false)
+      result[i] = TypeSubstitution::substituteType(args[i], subst, TypeSubstitution::noSubst(), false)
     }
     return result
   }
@@ -165,7 +164,7 @@ public:
     return result
   }
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    bodyContext.report(error, node, ScalaInterop::varargs(items))
+    bodyContext.report(error, node, items)
   def THIS_BEFORE_CONSTRUCTOR_DELEGATION(): SemanticError =
     SemanticError::valueOf("THIS_BEFORE_CONSTRUCTOR_DELEGATION")
   def METHOD_NOT_ACCESSIBLE(): SemanticError =
@@ -197,9 +196,9 @@ public:
     return none as TypedAST.ExtensionMethodDefinition
   }
   def withMethodTypeParams(node: AST.MethodDeclaration, body: Runnable): void {
-    val own = typing.declaredTypeParams_().get(node)
-    if own.isEmpty() { body.run(); return }
-    val scope = unitContext.currentTypeParams().extended(scala.jdk.javaapi.CollectionConverters::asJava(own.get() as scala.collection.immutable.Seq[TypeParam]))
+    val own: java.util.List[TypeParam]? = typing.declaredTypeParams_().get(node)
+    if own == null { body.run(); return }
+    val scope = unitContext.currentTypeParams().extended(own)
     val previous = typing.typeParams_()
     typing.setTypeParams(scope)
     try { body.run() } finally { typing.setTypeParams(previous) }
@@ -271,7 +270,7 @@ public:
   def definitelyReturns(statement: TypedAST.ActionStatement): Boolean =
     OnionTypingChecks::definitelyReturns(statement)
   def isAssignable(target: TypedAST.Type, source: TypedAST.Type): Boolean =
-    TypingGlue::isAssignable(target, source)
+    TypedAST.TypeRules::isAssignable(target, source)
   def statementsOf(block: TypedAST.StatementBlock): TypedAST.ActionStatement[] =
     block.statements()
   def reportMissingReturn(at: AST.Node, name: String, returnType: TypedAST.Type, line: Integer): void {
@@ -508,7 +507,7 @@ public:
       MessageBundle::apply("warning.W0026", method.name(), why))
   }
   def isTopLevelClass(classType: TypedAST.ClassType): Boolean =
-    bodyContext.topLevelClass().isDefined() && bodyContext.topLevelClass().get() === classType
+    bodyContext.topLevelClass() === classType
   def clauseText(source: AST.Expression): String =
     ExpressionText::of(source)
   def identifiersIn(clause: AST.Expression): java.util.Set[String] =

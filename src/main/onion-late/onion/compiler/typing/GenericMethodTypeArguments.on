@@ -6,7 +6,7 @@ import {
   onion.compiler.SemanticError
   onion.compiler.TypedAST
   onion.compiler.Typing
-  scala.collection.immutable.Map as Subst
+  java.util.Map as Subst
 }
 
 /** Check explicit method arguments or infer them from the call and its expected result. */
@@ -45,12 +45,12 @@ public:
     for var i: Int = 0; i < parameters.length; i++ {
       boxed.put(parameters[i].name(), typing.boxedTypeArgument(mappedArgs[i]))
     }
-    val subst = ScalaInterop::map(boxed)
+    val subst = boxed
     val host = new InferenceHost(typing, node, reportErrors, classSubst, null as TypedAST.Type)
     for var i: Int = 0; i < parameters.length; i++ {
       val parameter = parameters[i]
       val upper0 = parameter.upperBound().orElse(typing.rootClass() as TypedAST.Type)
-      val upper = TypingGlue::substitute(upper0, classSubst, subst, true)
+      val upper = TypeSubstitution::substituteType(upper0, classSubst, subst, true)
       val arg = mappedArgs[i]
       val nullable = arg is TypedAST.NullableType
       val inner = if nullable { (arg as TypedAST.NullableType).innerType() } else { arg }
@@ -90,23 +90,23 @@ public:
    *  awaiting an expected parameter type, so they do not constrain a variable. */
   static def inferWithoutDefaults(typing: Typing, node: AST.Node, method: TypedAST.Method, args: TypedAST.Term[],
                                   classSubst: Subst[String, TypedAST.Type], expectedReturn: TypedAST.Type): Subst[String, TypedAST.Type] {
-    if method.typeParameters().length == 0 { return TypingGlue::noSubst() }
-    return ScalaInterop::map(constraints(typing, node, method, args, classSubst, expectedReturn, true).constrainedOnly())
+    if method.typeParameters().length == 0 { return TypeSubstitution::noSubst() }
+    return constraints(typing, node, method, args, classSubst, expectedReturn, true).constrainedOnly()
   }
 
   static def infer(typing: Typing, node: AST.Node, method: TypedAST.Method, args: TypedAST.Term[],
                    classSubst: Subst[String, TypedAST.Type], expectedReturn: TypedAST.Type, reportErrors: Boolean): Subst[String, TypedAST.Type] {
-    if method.typeParameters().length == 0 { return TypingGlue::noSubst() }
-    return ScalaInterop::map(constraints(typing, node, method, args, classSubst, expectedReturn, reportErrors).withDefaults())
+    if method.typeParameters().length == 0 { return TypeSubstitution::noSubst() }
+    return constraints(typing, node, method, args, classSubst, expectedReturn, reportErrors).withDefaults()
   }
 
   /** Overload selection must discard a method whose bounds have no solution (#2431). */
   static def inferApplicable(typing: Typing, node: AST.Node, method: TypedAST.Method, args: TypedAST.Term[],
                              classSubst: Subst[String, TypedAST.Type], expectedReturn: TypedAST.Type): Subst[String, TypedAST.Type]? {
-    if method.typeParameters().length == 0 { return TypingGlue::noSubst() }
+    if method.typeParameters().length == 0 { return TypeSubstitution::noSubst() }
     val run = constraints(typing, node, method, args, classSubst, expectedReturn, false)
     val result = run.withDefaults()
     if run.limitsConflict() { return null }
-    return ScalaInterop::map(result)
+    return result
   }
 }

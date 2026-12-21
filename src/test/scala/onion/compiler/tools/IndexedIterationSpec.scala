@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.tools.Shell
 import onion.compiler.{OnionCompiler, CompilerConfig, StreamInputSource, CompilationOutcome}
 import java.io.StringReader
@@ -30,7 +32,7 @@ class IndexedIterationSpec extends AbstractShellSpec {
   private def messagesOf(src: String): String = {
     val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-      case CompilationOutcome.Failure(errs) => errs.map(_.message).mkString("\n")
+      case CompileFailed(errs) => errs.map(_.message).mkString("\n")
       case _ => ""
     }
   }

@@ -17,7 +17,7 @@ private[typing] enum CandidateSelection[+A] {
 private[typing] final case class ApplicableMethod(
   method: Method,
   expectedArgs: Array[Type],
-  methodSubst: scala.collection.immutable.Map[String, Type]
+  methodSubst: java.util.Map[String, Type]
 )
 
 /**
@@ -54,7 +54,7 @@ private[compiler] final class CallOverloadSupport(
     candidates: JTreeSet[Method],
     args: List[AST.Expression],
     context: LocalContext,
-    classSubstFor: Method => scala.collection.immutable.Map[String, Type],
+    classSubstFor: Method => java.util.Map[String, Type],
     pretyped: java.util.IdentityHashMap[AST.Expression, Term]
   ): Option[CandidateSelection[Method]] = {
     val pick = calls.overloadRules.named(candidates, args.asJava, context, method => classSubstFor(method), pretyped)
@@ -147,8 +147,8 @@ private[compiler] final class CallOverloadSupport(
     typeRef: ClassType,
     method: Method,
     params: Array[Term],
-    classSubst: scala.collection.immutable.Map[String, Type],
-    methodSubst: scala.collection.immutable.Map[String, Type],
+    classSubst: java.util.Map[String, Type],
+    methodSubst: java.util.Map[String, Type],
     context: LocalContext
   ): Option[Term] =
     Option(calls.overloadRules.build(node, typeRef, method, params, classSubst, methodSubst, context))
@@ -157,11 +157,11 @@ private[compiler] final class CallOverloadSupport(
 /** Typed boundary for the remaining Scala call sites. */
 trait Applicability {
   def named(candidates: java.util.Collection[Method], args: java.util.List[AST.Expression], context: LocalContext,
-            classSubst: java.util.function.Function[Method, scala.collection.immutable.Map[String, Type]],
+            classSubst: java.util.function.Function[Method, java.util.Map[String, Type]],
             pretyped: java.util.IdentityHashMap[AST.Expression, Term]): CallPick
   def collect(receiver: Type, candidates: java.util.Collection[Method], node: AST.Node, params: Array[Term],
               expected: Type, partial: Boolean, mapped: Array[Type], report: Boolean): java.util.List[ApplicableMethod]
   def build(node: AST.Node, owner: ClassType, method: Method, params: Array[Term],
-            classSubst: scala.collection.immutable.Map[String, Type], methodSubst: scala.collection.immutable.Map[String, Type],
+            classSubst: java.util.Map[String, Type], methodSubst: java.util.Map[String, Type],
             context: LocalContext): Term
 }

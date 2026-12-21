@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{OnionCompiler, CompilerConfig, StreamInputSource, CompilationOutcome}
 import onion.tools.Shell
 import java.io.StringReader
@@ -10,7 +12,7 @@ class SelfRetiredSpec extends AbstractShellSpec {
   private def errors(src: String): Seq[(String, Int, Int)] = {
     val config = new CompilerConfig(List("."), null, "UTF-8", "", 100)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-      case CompilationOutcome.Failure(errs) =>
+      case CompileFailed(errs) =>
         errs.map(e => (e.errorCode.getOrElse(""), e.location.line, e.location.column))
       case _ => Seq.empty
     }

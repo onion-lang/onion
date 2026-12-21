@@ -808,7 +808,7 @@ final class OnionRecordCopy conforms RecordCopyOps {
   }
 
 public:
-  def this(typing: Typing, calls: CallTypingContext, extensions: ExtensionMethodFallbackSupport?, overloads: CallOverloadSupport?) {
+  def this(typing: Typing, calls: CallTypingContext, extensions: ExtensionCalls?, overloads: CallOverloadSupport?) {
     this.host = new CallReach(typing, calls, extensions, overloads)
     this.helpers = new OnionArgumentHelpers()
   }
@@ -929,7 +929,7 @@ public:
   }
 }
 
-final class OnionCallFallback conforms CallFallbackOps {
+final class OnionCallFallback {
   val host: CallReach
 
   /**
@@ -957,7 +957,7 @@ final class OnionCallFallback conforms CallFallbackOps {
   }
 
 public:
-  def this(typing: Typing, calls: CallTypingContext, extensions: ExtensionMethodFallbackSupport?, overloads: CallOverloadSupport?) {
+  def this(typing: Typing, calls: CallTypingContext, extensions: ExtensionCalls?, overloads: CallOverloadSupport?) {
     this.host = new CallReach(typing, calls, extensions, overloads)
   }
 
@@ -1110,7 +1110,7 @@ public:
     val absent: TypedAST.Term[]? = null
     return absent as TypedAST.Term[]
   }
-  static def subst(s: Object): scala.collection.immutable.Map[String, TypedAST.Type] = s as scala.collection.immutable.Map[String, TypedAST.Type]
+  static def subst(s: Object): java.util.Map[String, TypedAST.Type] = s as java.util.Map[String, TypedAST.Type]
   static def expressions(args: Object): scala.collection.immutable.List[AST.Expression] = args as scala.collection.immutable.List[AST.Expression]
   static def indices(untyped: Object): scala.collection.immutable.Set[Object] = untyped as scala.collection.immutable.Set[Object]
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
@@ -1132,9 +1132,9 @@ public:
   def processAssignable(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term = pass.processAssignable(node, expected, term, false)
   def processAssignableForJavaCallee(node: AST.Node, expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term =
     pass.processAssignable(node, expected, term, true)
-  def report(error: SemanticError, node: AST.Node, items: Object[]): void { bodyContext.report(error, node, CallReachParts::seqOf(items)) }
-  def isSuperType(a: TypedAST.Type, b: TypedAST.Type): Boolean = TypingGlue::isSuperType(a, b)
-  def containsTypeVariable(t: TypedAST.Type): Boolean = TypingGlue::containsTypeVariable(t)
+  def report(error: SemanticError, node: AST.Node, items: Object[]): void { bodyContext.report(error, node, items) }
+  def isSuperType(a: TypedAST.Type, b: TypedAST.Type): Boolean = TypedAST.TypeRules::isSuperType(a, b)
+  def containsTypeVariable(t: TypedAST.Type): Boolean = TypeCheckingHelpers::containsTypeVariable(t)
   def dictionaryCount(method: TypedAST.Method): Int {
     var n = 0
     foreach p in method.typeParameters() { n = n + p.constraints().size() }
@@ -1165,15 +1165,12 @@ public:
   def this(bodyContext: BodyTypingContext) {
     this.bodyContext = bodyContext
   }
-  def report(error: SemanticError, node: AST.Node, items: Object[]): void { bodyContext.report(error, node, CallReachParts::seqOf(items)) }
+  def report(error: SemanticError, node: AST.Node, items: Object[]): void { bodyContext.report(error, node, items) }
   def isAccessible(member: TypedAST.MemberRef): Boolean = MemberAccess::isMemberAccessible(member, bodyContext.definition())
   def clashedName(cd: TypedAST.ClassDefinition, name: String): Boolean = cd.clashedGeneratedMethodNames().contains(name)
   def methodsOf(obj: TypedAST.ObjectType): java.util.List[TypedAST.Method] = obj.methods()
   def loadOrNull(name: String): TypedAST.ClassType {
-    val found = bodyContext.table().load(name)
-    if found.isDefined() { return found.get() }
-    val absent: TypedAST.ClassType? = null
-    return absent as TypedAST.ClassType
+    return bodyContext.table().loadOrNull(name)
   }
   def staticallyImportsRandomInt(): Boolean {
     foreach item in bodyContext.staticImportedList().getItems() {
@@ -1209,10 +1206,10 @@ public:
 final class CallReach {
   val typing: Typing
   val calls: CallTypingContext
-  val extensions: ExtensionMethodFallbackSupport?
+  val extensions: ExtensionCalls?
   val overloads: CallOverloadSupport?
 public:
-  def this(typing: Typing, calls: CallTypingContext, extensions: ExtensionMethodFallbackSupport?, overloads: CallOverloadSupport?) {
+  def this(typing: Typing, calls: CallTypingContext, extensions: ExtensionCalls?, overloads: CallOverloadSupport?) {
     this.typing = typing
     this.calls = calls
     this.extensions = extensions
@@ -1282,7 +1279,7 @@ public:
   }
   def classSubstitution(t: TypedAST.Type): Object = TypeSubstitution::classSubstitution(t)
   def substituteWithBound(t: TypedAST.Type, classSubst: Object): TypedAST.Type =
-    TypingGlue::substitute(t, CallReachParts::subst(classSubst), TypingGlue::noSubst(), true)
+    TypeSubstitution::substituteType(t, CallReachParts::subst(classSubst), TypeSubstitution::noSubst(), true)
   def boxForSlot(term: TypedAST.Term, slot: TypedAST.Type): TypedAST.Term = OnionBoxingRules::boxForSlot(typing.table_(), term, slot)
   def withCast(term: TypedAST.Term, t: TypedAST.Type): TypedAST.Term = TypeSubst::withCast(term, t)
   def withClassOnly(t: TypedAST.Type, target: TypedAST.Type): TypedAST.Type = TypeSubst::withClassOnly(t, target)
@@ -1309,9 +1306,16 @@ public:
   def typePreliminaryParams(args: Object, context: LocalContext, untyped: Object): TypedAST.Term[] =
     CallReachParts::terms(calls.typePreliminaryParams(CallReachParts::expressions(args), context, untyped as scala.collection.immutable.Set[Object]))
   def tryExtensionBidirectional(node: AST.MethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, context: LocalContext,
-                                expected: TypedAST.Type, untyped: Object): TypedAST.Term =
-    CallReachParts::term((extensions as ExtensionMethodFallbackSupport).tryExtensionMethodCallBidirectional(node, target, targetType, context,
-      expected, untyped as scala.collection.immutable.Set[Object]))
+                                expected: TypedAST.Type, untyped: Object): TypedAST.Term {
+    val indices = CallReachParts::indices(untyped)
+    val positions = new Int[indices.size()]
+    var used = 0
+    for var i: Int = 0; i < node.argsList().size(); i++ {
+      if indices.contains(i) { positions[used] = i; used++ }
+    }
+    return (extensions as ExtensionCalls).tryExtensionMethodCallBidirectional(node, target, targetType, context,
+      expected, positions)
+  }
   def candidatesOf(targetType: TypedAST.ObjectType, name: String): TypedAST.Method[] = MethodResolution::candidatesOf(targetType, name, typing.table_())
   def isStatic(m: TypedAST.Method): Boolean = (m.modifier() & AST::M_STATIC()) != 0
   /** The argument types known before the lambdas are typed, in the order the Scala version reported them. */
@@ -1330,9 +1334,9 @@ public:
   def infer(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], classSubst: Object, expected: TypedAST.Type): Object =
     GenericMethodTypeArguments::infer(typing, node, method, params, CallReachParts::subst(classSubst), expected, true)
   def substitute(t: TypedAST.Type, classSubst: Object, methodSubst: Object): TypedAST.Type =
-    TypingGlue::substitute(t, CallReachParts::subst(classSubst), CallReachParts::subst(methodSubst), false)
+    TypeSubstitution::substituteType(t, CallReachParts::subst(classSubst), CallReachParts::subst(methodSubst), false)
   def paramArgs(method: TypedAST.Method, classSubst: Object, methodSubst: Object): TypedAST.Type[] =
-    TypeSubst::paramArgs(method, CallReachParts::subst(classSubst), CallReachParts::subst(methodSubst))
+    AppliedTypeViews::paramArgs(method, CallReachParts::subst(classSubst), CallReachParts::subst(methodSubst))
   def resultType(method: TypedAST.Method, classSubst: Object, methodSubst: Object): TypedAST.Type =
     TypeSubst::result(method.returnType(), CallReachParts::subst(classSubst), CallReachParts::subst(methodSubst))
   def prepareCallParams(node: AST.Node, args: Object, method: TypedAST.Method, params: TypedAST.Term[], expectedArgs: TypedAST.Type[]): TypedAST.Term[] =

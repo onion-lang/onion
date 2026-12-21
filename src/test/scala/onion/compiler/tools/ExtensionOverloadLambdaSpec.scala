@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{OnionCompiler, CompilerConfig, StreamInputSource, CompilationOutcome, WarningLevel}
 import onion.tools.Shell
 import java.io.StringReader
@@ -12,7 +14,7 @@ class ExtensionOverloadLambdaSpec extends AbstractShellSpec {
   private def errorCodes(src: String): Seq[Option[String]] = {
     val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-      case CompilationOutcome.Failure(errs) => errs.map(_.errorCode)
+      case CompileFailed(errs) => errs.map(_.errorCode)
       case _ => Seq.empty
     }
   }
@@ -381,7 +383,7 @@ class ExtensionOverloadLambdaSpec extends AbstractShellSpec {
           |""".stripMargin
       val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
       new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "h.on"))) match {
-        case CompilationOutcome.Failure(errs) =>
+        case CompileFailed(errs) =>
           assert(errs.map(_.errorCode) == Seq(Some("E0006")))
           assert(errs.head.message.contains("5L"), errs.head.message)
         case other => fail(s"expected E0006, got $other")
@@ -396,7 +398,7 @@ class ExtensionOverloadLambdaSpec extends AbstractShellSpec {
           |""".stripMargin
       val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
       new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "t.on"))) match {
-        case CompilationOutcome.Failure(errs) =>
+        case CompileFailed(errs) =>
           assert(errs.map(_.errorCode) == Seq(Some("E0006")))
           // The exact-type and typed-lambda advice does not apply to this tie.
           assert(!errs.head.message.contains("5L"), errs.head.message)

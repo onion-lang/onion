@@ -103,16 +103,16 @@ class OnionScriptSpec extends AnyFunSpec {
     it("rejects a select that leaves out an LlmError case (E0042)") {
       val missing = script.linesIterator.filterNot(_.contains("LlmError.Transport")).mkString("\n")
       val compiler = new onion.compiler.OnionCompiler(
-        new onion.compiler.CompilerConfig(Seq(), null, "UTF-8", "", 10))
+        new onion.compiler.CompilerConfig(java.util.List.of[String](), null, "UTF-8", "", 10))
       val thread = Thread.currentThread
       val previous = thread.getContextClassLoader
       thread.setContextClassLoader(getClass.getClassLoader)
       val result =
-        try compiler.compileDetailed(Seq(new onion.compiler.StreamInputSource(
+        try compiler.compileDetailed(java.util.List.of[onion.compiler.InputSource](new onion.compiler.StreamInputSource(
           () => new java.io.StringReader(missing), "Missing.on")))
         finally thread.setContextClassLoader(previous)
       assert(result.hasErrors)
-      assert(result.diagnostics.allErrors.flatMap(_.code).contains("E0042"), result.diagnostics.allErrors)
+      assert(result.diagnostics.allErrors.stream().anyMatch(_.codeOrNull() == "E0042"), result.diagnostics.allErrors)
     }
   }
 }

@@ -12,12 +12,8 @@ import {
  *   T?      takes what T takes, plus null and an S? whose S fits T (#2332)
  *   List[T] takes a List[T] or an ArrayList[T]; not a List[B] for T extends B (invariant)
  *   Collection[? extends T]   takes a List[T] (#2341)
- *
- * It answers as `AssignabilitySupport`'s object does, the Scala code that stays as the
- * stand-in for a compiler built without this class (docs/design/self-hosting-bootstrap.md,
- * "late sources").
  */
-final class OnionAssignability conforms Assignability {
+final class AssignabilitySupport {
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
   static def isApplied(x: Object): Boolean = x is TypedAST.AppliedClassType
   static def applied(x: Object): TypedAST.AppliedClassType = x as TypedAST.AppliedClassType
@@ -36,22 +32,22 @@ final class OnionAssignability conforms Assignability {
   /** A type variable, or the nullable form of one. */
   static def variableLike(t: TypedAST.Type): Boolean = isTypeVariable(t) || (isNullable(t) && isTypeVariable(inner(t)))
 
-  def containsTypeVariable(tp: TypedAST.Type): Boolean = TypingGlue::containsTypeVariable(tp)
+  static def containsTypeVariable(tp: TypedAST.Type): Boolean = TypeCheckingHelpers::containsTypeVariable(tp)
 
   /** One type argument against another; type arguments are invariant. */
-  def argumentFits(e: TypedAST.Type, a: TypedAST.Type, table: ClassTable): Boolean {
+  static def argumentFits(e: TypedAST.Type, a: TypedAST.Type, table: ClassTable): Boolean {
     if isWildcard(e) && !isWildcard(a) {
       val w = wildcard(e)
-      val lower = TypingGlue::lowerBound(w)
+      val lower = w.lowerBoundOrNull()
       if lower != null {
         // `? super L` with a variable on either side: the rule overload resolution uses (#2367, #2399).
-        if variableLike(lower) || variableLike(a) { return TypingGlue::superWildcardAccepts(a, lower) }
+        if variableLike(lower) || variableLike(a) { return TypedAST.TypeRules::superWildcardAccepts(a, lower) }
         return structurallyAssignable(a, lower, table, false)
       }
       // A bound that is a type variable is abstract: only that variable, or one whose bound
       // chain reaches it, fits. An `Object` must not pass because it erases the same.
       val upper: Object = w.upperBound()
-      if isTypeVariable(upper) { return TypingGlue::isSuperTypeByIdentity(asType(upper), a) }
+      if isTypeVariable(upper) { return TypedAST.TypeRules::isSuperTypeByIdentity(asType(upper), a) }
       return structurallyAssignable(asType(upper), a, table, false)
     }
     // `List[T]` is not a `List[B]` for `T extends B`: a `List[B]` view could store what
@@ -61,7 +57,7 @@ final class OnionAssignability conforms Assignability {
     return structurallyAssignable(e, a, table, true)
   }
 
-  def argumentsMatch(expected: TypedAST.AppliedClassType, view: TypedAST.AppliedClassType, table: ClassTable): Boolean {
+  static def argumentsMatch(expected: TypedAST.AppliedClassType, view: TypedAST.AppliedClassType, table: ClassTable): Boolean {
     val wanted = expected.typeArguments()
     val given = view.typeArguments()
     if wanted.length != given.length { return false }
@@ -72,19 +68,18 @@ final class OnionAssignability conforms Assignability {
   }
 
 public:
-  def this { }
 
   /**
    * Whether `actual` fills `expected` by the assignment rule. `nested` is inside a type
    * argument, where a variable must not widen to its bound.
    */
-  def structurallyAssignable(expected: TypedAST.Type, actual: TypedAST.Type, table: ClassTable, nested: Boolean): Boolean {
+  static def structurallyAssignable(expected: TypedAST.Type, actual: TypedAST.Type, table: ClassTable, nested: Boolean): Boolean {
     // `null` fills any reference slot; W0012 already speaks of nullability (#283).
     if actual.isNullType() { return !expected.isBasicType() }
     if isTypeVariable(expected) {
       // The variable itself, not its erased bound: only the identity-aware chain walk can
       // tell a T whose bound passes through it from one that shares a root (#2259).
-      return TypingGlue::isSuperType(expected, actual) && TypingGlue::fitsTypeVariable(variable(expected), actual)
+      return TypedAST.TypeRules::isSuperType(expected, actual) && TypeCheckingHelpers::fitsTypeVariable(variable(expected), actual)
     }
     if isNullable(expected) && isTypeVariable(inner(expected)) {
       val unwrapped = if isNullable(actual) { inner(actual) } else { actual }
@@ -95,7 +90,7 @@ public:
       val aa = applied(actual)
       if sameClass(ae.raw(), aa.raw()) { return argumentsMatch(ae, aa, table) }
       // Different classes: read `actual` as `expected`'s class (ArrayList[T] is a List[T], #269).
-      val views = TypingGlue::views(table, aa)
+      val views = AppliedTypeViews::views(table, aa)
       for var i: Int = 0; i < views.length; i++ {
         if sameClass(views[i].raw(), ae.raw()) && argumentsMatch(ae, views[i], table) { return true }
       }
@@ -103,37 +98,37 @@ public:
     }
     // `T extends Comparable[T]` is a `Comparable[T]`, as a call argument is (#2338).
     if isApplied(expected) && isTypeVariable(actual) && !nested &&
-        TypingGlue::typeVariableFitsAppliedBound(applied(expected), variable(actual), table) { return true }
+        TypeRelations::typeVariableFitsAppliedBound(applied(expected), variable(actual), table) { return true }
     if isApplied(expected) && containsTypeVariable(expected) {
       return isClassType(actual) && sameClass(applied(expected).raw(), classType(actual))
     }
     // Erased generic slots hold boxes, so an `int` result fills `Function1[T, Integer]` (#319).
-    return TypingGlue::assignableWithBoxing(expected, actual, table)
+    return TypeRelations::isAssignableWithBoxing(expected, actual, table)
   }
 
   /** The rule `processAssignable` applies, as a plain test (#2332). */
-  def fitsWithoutConversion(expected: TypedAST.Type, actual: TypedAST.Type, table: ClassTable): Boolean =
-    if containsTypeVariable(expected) { structurallyAssignable(expected, actual, table, false) } else { TypingGlue::assignableWithBoxing(expected, actual, table) }
+  static def fitsWithoutConversion(expected: TypedAST.Type, actual: TypedAST.Type, table: ClassTable): Boolean =
+    if containsTypeVariable(expected) { structurallyAssignable(expected, actual, table, false) } else { TypeRelations::isAssignableWithBoxing(expected, actual, table) }
 
   /**
    * An argument fills a slot that mentions a class type variable by the assignment rule
    * (#2676, #2677). A primitive, `null` and an empty collection literal are converted or
    * adopted later, so they pass.
    */
-  def typeVariableSlotFits(slot: TypedAST.Type, argument: TypedAST.Term, table: ClassTable): Boolean {
+  static def typeVariableSlotFits(slot: TypedAST.Type, argument: TypedAST.Term, table: ClassTable): Boolean {
     if !containsTypeVariable(slot) || argument == null { return true }
     val actual: Object = argument.`type`()
     if actual == null { return true }
     val given = asType(actual)
     if given.isBasicType() || given.isNullType() || given.isBottomType() { return true }
-    return TypingGlue::emptyCollectionLiteralAccepts(slot, argument) || fitsWithoutConversion(slot, given, table)
+    return TypedAST.TypeRules::emptyCollectionLiteralAccepts(slot, argument) || fitsWithoutConversion(slot, given, table)
   }
 
   /**
    * A lambda's result is free when it never returns (`Function0[Nothing]`) or its only
    * value is `null`: it then takes the slot's type (#3003, #3018).
    */
-  def lambdaResultIsFree(term: TypedAST.Term): Boolean {
+  static def lambdaResultIsFree(term: TypedAST.Term): Boolean {
     if term is TypedAST.NewClosure {
       val closure = term as TypedAST.NewClosure
       if closure.producesOnlyNull() { return true }
@@ -148,4 +143,10 @@ public:
     }
     return false
   }
+
+  static def structurallyAssignable(expected: TypedAST.Type, actual: TypedAST.Type, table: ClassTable): Boolean =
+    structurallyAssignable(expected, actual, table, false)
+
+  static def lambdaSlotFits(slot: TypedAST.Type, term: TypedAST.Term, table: ClassTable): Boolean =
+    typeVariableSlotFits(slot, term, table) || lambdaResultIsFree(term)
 }

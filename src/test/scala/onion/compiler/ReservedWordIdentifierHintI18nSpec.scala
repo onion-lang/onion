@@ -1,5 +1,7 @@
 package onion.compiler
 
+import onion.compiler.CompilerTestApi.*
+
 import org.scalatest.diagrams.Diagrams
 import org.scalatest.funspec.AnyFunSpec
 
@@ -35,7 +37,7 @@ class ReservedWordIdentifierHintI18nSpec extends AnyFunSpec with Diagrams {
         |IO::println(class)
         |""".stripMargin
     val msgs = new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-      case CompilationOutcome.Failure(errors) => errors.map(_.message).mkString("\n")
+      case CompileFailed(errors) => errors.map(_.message).mkString("\n")
       case _ => ""
     }
     // The backtick-escaped word is literal, identical in both bundles, so this
@@ -51,7 +53,7 @@ class ReservedWordIdentifierHintI18nSpec extends AnyFunSpec with Diagrams {
         |IO::println("x")
         |""".stripMargin
     val msgs = new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-      case CompilationOutcome.Failure(errors) => errors.map(_.message).mkString("\n")
+      case CompileFailed(errors) => errors.map(_.message).mkString("\n")
       case _ => ""
     }
     assert(msgs.contains(en.getString("error.parsing.hint.duplicate_import_block")) ||

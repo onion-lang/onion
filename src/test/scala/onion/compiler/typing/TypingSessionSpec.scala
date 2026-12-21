@@ -1,5 +1,7 @@
 package onion.compiler.typing
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.*
 import onion.compiler.TypedAST
 import onion.compiler.TypedAST.*
@@ -40,7 +42,7 @@ class TypingSessionSpec extends AnyFunSpec with Diagrams {
       staticImports.add(new StaticImportItem("java.lang.Math", true))
       context1.setStaticImports(staticImports)
       context1.setCurrentAccess(42)
-      val typeParam = TypeParam("T", new TypedAST.TypeVariableType("T", typing.rootClass), typing.rootClass, Nil)
+      val typeParam = TypeParam("T", new TypedAST.TypeVariableType("T", typing.rootClass), typing.rootClass, java.util.List.of())
       typing.setTypeParams(typing.emptyTypeParams.extended(java.util.List.of(typeParam)))
 
       typing.withSuppressedReporting {
@@ -73,10 +75,10 @@ class TypingSessionSpec extends AnyFunSpec with Diagrams {
       val aliasDecl = AST.TypeAliasDeclaration(location, 0, "Alias", java.util.Collections.emptyList(), typeNode("java.lang.String"))
       val aliasEntry = TypeAliasEntry(
         "example.Alias",
-        Seq.empty,
+        java.util.List.of(),
         aliasDecl.targetType.desc,
         aliasDecl,
-        Seq.empty
+        java.util.List.of()
       )
 
       val container = ClassDefinition.newClass(location, Modifier.PUBLIC, "example.ExtensionContainer", typing.rootClass, Array.empty[ClassType])
@@ -92,11 +94,11 @@ class TypingSessionSpec extends AnyFunSpec with Diagrams {
       )
 
       typing.session.activate(unit1)
-      typing.typeAliases_("example.Alias") = aliasEntry
+      typing.typeAliases_.put("example.Alias", aliasEntry)
       typing.registerExtensionMethod("java.lang.String", extensionMethod)
 
       typing.session.activate(unit2)
-      assert(typing.typeAliases_.get("example.Alias").contains(aliasEntry))
+      assert(typing.typeAliases_.get("example.Alias") == aliasEntry)
       // The registry also holds builtin String extensions (onion.Strings); the
       // user-registered method must remain visible across the unit switch.
       assert(typing.lookupExtensionMethods("java.lang.String").contains(extensionMethod))

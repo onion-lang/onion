@@ -7,7 +7,6 @@
  * ************************************************************** */
 module onion.compiler
 
-import { scala.Option as ScalaOption }
 
 enum WarningLevel { Off, On, Error }
 
@@ -46,7 +45,7 @@ enum WarningCategory(code: String, description: String, alias: String) {
   TopLevelValOtherEntry("W0032", "A class reads a top-level val that is set only when its own file's script runs; with several files another entry point sees the default value", "top-level-val-other-entry"),
   FunctionTypeSpelling("W0033", "A function type is written `FunctionN[...]` instead of with an arrow", "function-type-spelling")
 public:
-  static def fromString(value: String): ScalaOption[WarningCategory] {
+  static def fromStringOrNull(value: String): WarningCategory? {
     val key = value.trim().toLowerCase()
     // W0029 was retired in #3291. Both former spellings now name W0030.
     val name = select key {
@@ -57,9 +56,9 @@ public:
     }
     foreach category in WarningCategory::values() {
       if category.code().equalsIgnoreCase(name) || category.toString().toLowerCase() == name || category.alias() == name {
-        return ScalaOption::apply(category)
+        return category
       }
     }
-    return ScalaOption::empty()
+    return null
   }
 }

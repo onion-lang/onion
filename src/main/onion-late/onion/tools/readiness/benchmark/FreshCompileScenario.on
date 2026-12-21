@@ -1,12 +1,12 @@
 module onion.tools.readiness.benchmark
 
 import {
+  java.util.List
   java.nio.charset.StandardCharsets
   java.nio.file.Files
   java.nio.file.Path
   java.security.MessageDigest
   java.util.ArrayList
-  scala.jdk.javaapi.CollectionConverters
   onion.compiler.CompileError
   onion.compiler.CompilerConfig
   onion.compiler.FileInputSource
@@ -59,11 +59,11 @@ public:
     val result = new OnionCompiler(compilerConfig).compileSources(sources)
     if result.hasErrors() {
       val messages = new ArrayList[String]()
-      foreach e in CollectionConverters::asJava(result.allErrors()) { messages.add((e as CompileError).message()) }
+      foreach e in result.allErrors() { messages.add((e as CompileError).message()) }
       throw new BenchmarkScenarioException("compilation failed for " + workload.label() + ": " + String::join("; ", messages))
     }
     val phases = new ArrayList[PhaseObservation]()
-    foreach t in CollectionConverters::asJava(result.timings()) {
+    foreach t in result.timings() {
       val phase = t as PhaseTiming
       phases.add(new PhaseObservation(phase.name(), phase.elapsedNanos(), phase.inputCount(), phase.outputCount()))
     }

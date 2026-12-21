@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import java.io.StringReader
 import onion.compiler.{CompilationOutcome, CompilerConfig, ContractMode, OnionCompiler, StreamInputSource}
 import org.scalatest.funspec.AnyFunSpec
@@ -11,7 +13,7 @@ class ContractFramingSpec extends AnyFunSpec {
       .withRunContracts(false)
       .withContracts(ContractMode.Check)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "C.on"))) match {
-      case CompilationOutcome.Failure(errs) => errs.flatMap(_.errorCode)
+      case CompileFailed(errs) => errs.flatMap(_.errorCode)
       case _                                => Nil
     }
   }
@@ -22,7 +24,7 @@ class ContractFramingSpec extends AnyFunSpec {
       .withRunContracts(false)
       .withContracts(ContractMode.Check)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "C.on"))) match {
-      case CompilationOutcome.Failure(errs) =>
+      case CompileFailed(errs) =>
         errs.filter(_.errorCode.contains("E0110")).map(e => Option(e.location).fold("none")(l => s"${l.line}:${l.column}"))
       case _ => Nil
     }

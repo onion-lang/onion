@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import java.io.StringReader
 import onion.compiler.{CompilationOutcome, CompilerConfig, ContractMode, OnionCompiler, StreamInputSource}
 import org.objectweb.asm.{ClassReader, Opcodes}
@@ -13,7 +15,7 @@ class ContractInClassFileSpec extends AnyFunSpec {
   private def compile(src: String): Seq[(String, Array[Byte])] = {
     val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10).withContracts(ContractMode.Check)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "M.on"))) match {
-      case CompilationOutcome.Success(classes) => classes.map(c => c.className -> c.content)
+      case CompileSucceeded(classes) => classes.map(c => c.className -> c.content)
       case other                               => fail(s"did not compile: $other")
     }
   }

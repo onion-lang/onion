@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{OnionCompiler, CompilerConfig, StreamInputSource, CompilationOutcome}
 import onion.tools.Shell
 import java.io.StringReader
@@ -17,7 +19,7 @@ class ClassUsedAsValueSpec extends AbstractShellSpec {
   private def errorCodes(src: String): Seq[String] = {
     val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-      case CompilationOutcome.Failure(errors) => errors.flatMap(_.errorCode)
+      case CompileFailed(errors) => errors.flatMap(_.errorCode)
       case _ => Seq.empty
     }
   }
@@ -58,7 +60,7 @@ class ClassUsedAsValueSpec extends AbstractShellSpec {
           |  }
           |}
           |""".stripMargin), "test.on"))) match {
-      case CompilationOutcome.Failure(errors) => errors.map(_.message).mkString("\n")
+      case CompileFailed(errors) => errors.map(_.message).mkString("\n")
       case _ => ""
     }
     assert(msgs.contains("System::"), s"expected the message to name the System:: fix, got: $msgs")
@@ -131,7 +133,7 @@ class ClassUsedAsValueSpec extends AbstractShellSpec {
           |  }
           |}
           |""".stripMargin), "test.on"))) match {
-      case CompilationOutcome.Failure(errors) => errors.map(_.message).mkString("\n")
+      case CompileFailed(errors) => errors.map(_.message).mkString("\n")
       case _ => ""
     }
     assert(msgs.contains("is Animal"), s"expected the message to also name the `is Animal` pattern fix, got: $msgs")

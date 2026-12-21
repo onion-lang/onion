@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import java.io.StringReader
 import onion.compiler.{CompilationOutcome, CompilerConfig, ContractMode, OnionCompiler, StreamInputSource}
 import org.scalatest.funspec.AnyFunSpec
@@ -9,7 +11,7 @@ class ClosedPredicateSpec extends AnyFunSpec {
   private def codes(src: String, mode: ContractMode = ContractMode.Check): Seq[String] = {
     val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10).withContracts(mode)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "C.on"))) match {
-      case CompilationOutcome.Failure(errs) => errs.flatMap(_.errorCode)
+      case CompileFailed(errs) => errs.flatMap(_.errorCode)
       case _                                => Nil
     }
   }
@@ -26,7 +28,7 @@ class ClosedPredicateSpec extends AnyFunSpec {
     val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10).withContracts(ContractMode.Check)
     val src = "def boom(): Boolean\n  ensures result\n  = \"a\".charAt(5) == 'a'\n"
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "C.on"))) match {
-      case CompilationOutcome.Failure(errs) =>
+      case CompileFailed(errs) =>
         val e = errs.find(_.errorCode.contains("E0113")).getOrElse(fail("no E0113"))
         if (java.util.Locale.getDefault.getLanguage == "ja") assert(e.message.contains("投げました"), e.message)
         else {
@@ -51,7 +53,7 @@ class ClosedPredicateSpec extends AnyFunSpec {
     val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10).withContracts(ContractMode.Check)
     val src = "class Other {\npublic:\n  static def check(): Boolean = false\n}\ndef check(): Boolean\n  ensures result\n  = true\n"
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "C.on"))) match {
-      case CompilationOutcome.Failure(errs) => fail(errs.map(_.message).mkString("\n"))
+      case CompileFailed(errs) => fail(errs.map(_.message).mkString("\n"))
       case _                                => succeed
     }
   }
@@ -64,7 +66,7 @@ class ClosedPredicateSpec extends AnyFunSpec {
       new StreamInputSource(() => new StringReader(other), "A.on"),
       new StreamInputSource(() => new StringReader(pred), "B.on")))
     outcome match {
-      case CompilationOutcome.Failure(errs) => fail(errs.map(_.message).mkString("\n"))
+      case CompileFailed(errs) => fail(errs.map(_.message).mkString("\n"))
       case _                                => succeed
     }
   }
@@ -73,7 +75,7 @@ class ClosedPredicateSpec extends AnyFunSpec {
     val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10).withContracts(ContractMode.Check)
     val src = "val unused = 1\ndef sums(): Boolean\n  ensures result\n  = 1 + 1 == 3\nprintln(\"ran\")\n"
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "C.on"))) match {
-      case CompilationOutcome.Failure(errs) =>
+      case CompileFailed(errs) =>
         val e = errs.find(_.errorCode.contains("E0113")).getOrElse(fail("no E0113"))
         assert(e.message.contains("false"), e.message) // "returned false" (en) / "false を返しました" (ja)
       case _ => fail("a false predicate must be E0113")

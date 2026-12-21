@@ -1,6 +1,7 @@
 module onion.tools.lsp
 
 import {
+  java.util.List
   java.util.ArrayList
   java.util.HashSet
   java.util.regex.Matcher
@@ -712,8 +713,8 @@ public:
     d.setRange(locationToRange(error.location(), content))
     d.setSeverity(DiagnosticSeverity::Error)
     d.setSource("onion")
-    val code = error.errorCode()
-    if code.isDefined() { d.setCode(code.get()) }
+    val code = error.errorCodeOrNull()
+    if code != null { d.setCode(code) }
     d.setMessage(error.message())
     return d
   }

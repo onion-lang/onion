@@ -14,13 +14,12 @@ import {
   onion.compiler.toolbox.OnionBoxingRules
   onion.compiler.toolbox.MessageBundle
   onion.compiler.typing.session.BodyTypingContext
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /** Operations on the active unit shared by expression typing and lowering. */
 final class BodyHost(val bodyContext: BodyTypingContext, val body: TypingBody) {
   static def asType(value: Object): TypedAST.Type = value as TypedAST.Type
-  static def emptyTypes(): scala.collection.immutable.Map[String, TypedAST.Type] = ScalaInterop::emptyMap()
+  static def emptyTypes(): java.util.Map[String, TypedAST.Type] = TypeSubstitution::noSubst()
 
 public:
   def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
@@ -34,7 +33,7 @@ public:
   def isMemberAccessible(member: TypedAST.MemberRef, context: TypedAST.ClassType): Boolean =
     MemberAccess::isMemberAccessible(member, context)
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    bodyContext.report(error, node, ScalaInterop::varargs(items))
+    bodyContext.report(error, node, items)
   def table(): ClassTable =
     bodyContext.table()
   def findMethod(node: AST.Node, target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method =
@@ -203,7 +202,7 @@ public:
     method.typeParameters().length > 0
   def indexedSlots(target: TypedAST.Term, method: TypedAST.Method): TypedAST.Type[] {
     val subst = TypeSubstitution::hierarchySubstitution(target.`type`(), method.affiliation(), TypeSubstitution::isSelfReceiver(target))
-    return TypeSubst::paramArgs(method, subst, emptyTypes())
+    return AppliedTypeViews::paramArgs(method, subst, emptyTypes())
   }
   def isTypeVariable(tp: TypedAST.Type): Boolean =
     (tp is TypedAST.TypeVariableType)
@@ -220,7 +219,7 @@ public:
   def fieldOf(owner: Object, name: String): TypedAST.FieldRef =
     (owner as TypedAST.ClassType).field(name)
   def topLevelClass(): Object =
-    ScalaInterop::orNull(bodyContext.topLevelClass())
+    bodyContext.topLevelClass()
   def isPrimaryParameter(name: String): Boolean =
     bodyContext.definition().primaryParameterNames().contains(name)
   def localNames(context: LocalContext): String[] =
@@ -230,7 +229,7 @@ public:
   def isIntegerType(tp: TypedAST.Type): Boolean =
     (tp as TypedAST.BasicType).isInteger()
   def isNullableTypeVariable(tp: TypedAST.Type): Boolean =
-    tp is TypedAST.TypeVariableType && TypingGlue::nullabilityOf(tp as TypedAST.TypeVariableType) == "Nullable"
+    tp is TypedAST.TypeVariableType && (tp as TypedAST.TypeVariableType).nullability().toString() == "Nullable"
   def displayName(tp: TypedAST.Type): String =
     tp.displayName()
   def isClassType(tp: TypedAST.Type): Boolean =
@@ -238,7 +237,7 @@ public:
   def objectType(tp: TypedAST.Type): TypedAST.ObjectType =
     (tp as TypedAST.ObjectType)
   def ensureTypeAccessible(node: AST.Node, target: TypedAST.ObjectType): Boolean =
-    MemberAccess::ensureTypeAccessible(body.owner(), node, target, bodyContext.definition())
+    MemberAccess::ensureTypeAccessible(bodyContext, node, target, bodyContext.definition())
   def findField(target: TypedAST.ObjectType, name: String): TypedAST.FieldRef =
     MemberAccess::findField(target, name)
   def isMemberAccessibleThrough(field: TypedAST.FieldRef, receiver: TypedAST.ObjectType): Boolean =
@@ -295,16 +294,16 @@ public:
   def listOf(element: TypedAST.Type): TypedAST.Type {
     val types = new TypedAST.Type[1]
     types[0] = element
-    return asType(TypingGlue::applied(load("java.util.List"), types))
+    return asType(AppliedTypeViews::appliedType(load("java.util.List"), types))
   }
   def mapOf(key: TypedAST.Type, value: TypedAST.Type): TypedAST.Type {
     val types = new TypedAST.Type[2]
     types[0] = key
     types[1] = value
-    return asType(TypingGlue::applied(load("java.util.Map"), types))
+    return asType(AppliedTypeViews::appliedType(load("java.util.Map"), types))
   }
   def nullableOf(tp: TypedAST.Type): TypedAST.Type =
-    TypingGlue::nullable(tp)
+    TypedAST.NullableType::of(tp)
   def joinsStrictly(upper: TypedAST.Type, other: TypedAST.Type): Boolean =
     TypeCheckingHelpers::joinsStrictly(bodyContext.table(), upper, other)
   def boundOf(tp: TypedAST.Type): TypedAST.Type =
@@ -314,7 +313,7 @@ public:
   def fitsWithoutConversion(expected: TypedAST.Type, actual: TypedAST.Type): Boolean =
     AssignabilitySupport::fitsWithoutConversion(expected, actual, table())
   def isAssignable(left: TypedAST.Type, right: TypedAST.Type): Boolean =
-    TypingGlue::isAssignable(left, right)
+    TypedAST.TypeRules::isAssignable(left, right)
   def isBareNullableTypeVariable(tp: TypedAST.Type): Boolean =
     TypeRelations::isBareNullableTypeVariable(tp)
   def primitiveOfBoxName(name: String): TypedAST.Type =
@@ -332,7 +331,7 @@ public:
     bodyContext.warningReporter().nullToNonNullable(location, typeName)
   }
   def isTopLevelClass(tp: Object): Boolean =
-    bodyContext.topLevelClass().contains(tp)
+    bodyContext.topLevelClass() === tp
   def flowNarrowing(context: LocalContext, name: String): TypedAST.Type? =
     context.getFlowNarrowing(name)
   def fieldNarrowing(context: LocalContext, name: String): TypedAST.Type? =

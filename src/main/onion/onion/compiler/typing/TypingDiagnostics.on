@@ -1,7 +1,6 @@
 module onion.compiler.typing
 
 import {
-  scala.jdk.javaapi.CollectionConverters
   java.util.Arrays
   onion.compiler.CompileError
   onion.compiler.LocalContext
@@ -11,7 +10,6 @@ import {
   onion.compiler.WarningReporter
   onion.compiler.exceptions.CompilationException
   onion.compiler.typing.session.TypingSession
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /** Diagnostic state follows the active unit. Count errors hidden by speculative
@@ -31,7 +29,7 @@ public:
   def finishOrThrow(): void {
     val errors = problems()
     if errors.length > 0 {
-      throw new CompilationException(CollectionConverters::asScala(Arrays::asList(errors)).toList())
+      throw new CompilationException(java.util.List::copyOf(Arrays::asList(errors)))
     }
   }
 

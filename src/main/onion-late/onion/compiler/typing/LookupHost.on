@@ -13,7 +13,7 @@ public:
   def findMethods(target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method[] =
     MethodResolution::findMethods(target, name, params, bodyContext.table())
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    bodyContext.report(error, node, ScalaInterop::varargs(items))
+    bodyContext.report(error, node, items)
   def definition(): TypedAST.ClassType =
     bodyContext.definition()
   def isAccessible(member: TypedAST.MemberRef, receiver: TypedAST.Type): Boolean =

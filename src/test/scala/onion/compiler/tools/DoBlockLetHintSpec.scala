@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{OnionCompiler, CompilerConfig, StreamInputSource, CompilationOutcome}
 import java.io.StringReader
 
@@ -12,12 +14,12 @@ class DoBlockLetHintSpec extends AbstractShellSpec {
   }
 
   private def messages(src: String): Seq[String] = compile(src) match {
-    case CompilationOutcome.Failure(errors) => errors.map(_.message)
+    case CompileFailed(errors) => errors.map(_.message)
     case _ => Seq.empty
   }
 
   private def compiles(src: String): Boolean = compile(src) match {
-    case CompilationOutcome.Failure(errors) => fail(errors.map(_.message).mkString("\n"))
+    case CompileFailed(errors) => fail(errors.map(_.message).mkString("\n"))
     case _ => true
   }
 

@@ -54,7 +54,7 @@ final class CallFound(val term: Term)
  */
 object MethodCallGlue {
   private def indices(xs: AnyRef): Set[Int] = xs.asInstanceOf[Set[Int]]
-  private def subst(s: AnyRef): scala.collection.immutable.Map[String, Type] = s.asInstanceOf[scala.collection.immutable.Map[String, Type]]
+  private def subst(s: AnyRef): java.util.Map[String, Type] = s.asInstanceOf[java.util.Map[String, Type]]
 
   /** The positions of the untyped lambdas (`onlyUntyped`) or of every lambda, as a Scala `Set`. */
   def closureIndices(xs: List[AST.Expression], onlyUntyped: Boolean): AnyRef =
@@ -130,7 +130,7 @@ object MethodCallGlue {
       case a => List(a.location)
     }.toSet
     typing.reporter_.dropProblemsSince(start, e => {
-      e.errorCode.exists {
+      Option(e.errorCodeOrNull).exists {
         case "E0005" => e.location == callLocation
         case "E0000" | "E0006" => e.location == callLocation || argLocations.contains(e.location)
         case _ => false
@@ -143,11 +143,6 @@ object MethodCallGlue {
       (receiver, method, finalParams) => new Call(receiver, method, finalParams)
     }.map(r => new CallFound(r.orNull)).orNull
   /** Bidirectional inference with the call built by `build` (null when it fails, reported). */
-  def bidirectionalBuilt(fallback: MethodCallFallbackSupport, node: AST.Node, name: String, xs: java.util.List[AST.Expression], typeArgs: java.util.List[AST.TypeNode], target: Term,
-                         targetType: ObjectType, context: LocalContext, expected: Type, set: AnyRef,
-                         build: java.util.function.BiFunction[Method, Array[Term], Term]): Term =
-    fallback.typeCallWithBidirectionalInferenceCore(node, name, xs.asScala.toList, typeArgs.asScala.toList, target, targetType,
-      context, expected, indices(set), (m, ps) => Option(build.apply(m, ps))).orNull
   /** An `Option[Option[Term]]` read as a lookup that answered (`CallFound`) or not (null). */
   def found(answer: Option[Option[Term]]): CallFound = answer.map(r => new CallFound(r.orNull)).orNull
   def interfaces(t: ObjectType): Array[ClassType] = t.interfaces.toArray(new Array[ClassType](0))

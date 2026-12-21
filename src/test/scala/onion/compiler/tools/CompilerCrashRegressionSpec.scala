@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import java.io.File
 
 import onion.compiler.{CompilerConfig, FileInputSource, OnionCompiler}

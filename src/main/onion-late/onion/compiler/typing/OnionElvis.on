@@ -23,7 +23,7 @@ final class OnionElvis {
   static def isTypeVariable(x: Object): Boolean = x is TypedAST.TypeVariableType
   static def variable(x: Object): TypedAST.TypeVariableType = x as TypedAST.TypeVariableType
   static def nullableVariable(t: TypedAST.Type): Boolean =
-    isTypeVariable(t) && TypingGlue::nullabilityOf(variable(t)) == "Nullable"
+    isTypeVariable(t) && variable(t).nullability().toString() == "Nullable"
   static def none(): TypedAST.Term {
     val absent: TypedAST.Term? = null
     return absent as TypedAST.Term
@@ -44,7 +44,7 @@ final class OnionElvis {
   static def definitelyNonNull(t: TypedAST.Type): Boolean {
     if isNullable(t) { return false }
     if t.isNullType() { return false }
-    if isTypeVariable(t) { return TypingGlue::nullabilityOf(variable(t)) == "NonNull" }
+    if isTypeVariable(t) { return variable(t).nullability().toString() == "NonNull" }
     return true
   }
 
@@ -70,7 +70,7 @@ public:
     val right = if right0.isBasicType() && !leftNonNull.isBasicType() { host.boxForSlot(right0, leftT) } else { right0 }
     val rightNonNull = nonNullOf(right.`type`())
     // `o ?: 5` with `o: Comparable[String]?`: the erasure fits, the arguments do not (#2649).
-    if leftT.isBasicType() || (!leftNonNull.isBottomType() && (!TypingGlue::isAssignable(leftNonNull, rightNonNull) ||
+    if leftT.isBasicType() || (!leftNonNull.isBottomType() && (!TypedAST.TypeRules::isAssignable(leftNonNull, rightNonNull) ||
         host.ownViewRejects(leftNonNull, rightNonNull))) {
       val types = new TypedAST.Type[2]
       types[0] = leftT

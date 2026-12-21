@@ -1,5 +1,7 @@
 package onion.compiler
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.parser.{JJOnionParser, JJOnionParserConstants as K, OnionLexer, Token}
 
 import java.io.{File, StringReader}

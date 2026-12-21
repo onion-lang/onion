@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import java.io.StringReader
 import onion.compiler.{CompilationOutcome, CompilerConfig, ContractMode, OnionCompiler, StreamInputSource}
 import onion.compiler.contracts.smt.SatSolver
@@ -36,7 +38,7 @@ class EnsuresProverBudgetSpec extends AnyFunSpec {
   }
 
   private def classText(outcome: CompilationOutcome): String = outcome match {
-    case CompilationOutcome.Success(cs) => new String(cs.find(_.className == "Acct").get.content, "ISO-8859-1")
+    case CompileSucceeded(cs) => new String(cs.find(_.className == "Acct").get.content, "ISO-8859-1")
     case other                          => fail(s"did not compile: $other")
   }
 

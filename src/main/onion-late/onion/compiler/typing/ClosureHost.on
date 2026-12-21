@@ -14,7 +14,6 @@ import {
   onion.compiler.Typing
   onion.compiler.toolbox.OnionBoxingRules
   onion.compiler.typing.session.BodyTypingContext
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /** The parameter types are local to the lambda. The result is fixed by its target. */
@@ -35,7 +34,7 @@ record LambdaReturnKey(node: AST.ClosureExpression, arguments: java.util.List[Ty
 
 final class ClosureHost(val typing: Typing, val bodyContext: BodyTypingContext, val body: TypingBody) {
   val mentionedNames: MentionedNames = new MentionedNames()
-  val joins: OnionTypeJoins = new OnionTypeJoins()
+
 
   def closureFrame(context: LocalContext, block: java.util.function.Supplier[Object]): Object {
     val wasInClosure = context.isClosure()
@@ -59,7 +58,7 @@ public:
   def isRelaxed(node: AST.TypeNode): Boolean =
     node.isRelaxed()
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
-    bodyContext.report(error, node, ScalaInterop::varargs(items))
+    bodyContext.report(error, node, items)
   def rootClass(): TypedAST.ClassType =
     bodyContext.rootClass()
   def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
@@ -126,13 +125,13 @@ public:
   def isAbstract(method: TypedAST.Method): Boolean =
     Modifier::isAbstract(method.modifier())
   def functionalView(tp: TypedAST.ClassType): TypedAST.ClassType =
-    FunctionalInterfaces::functionalView(tp)
+    AppliedTypeViews::functionalView(tp)
   def classSubstitution(tp: TypedAST.Type): Object =
     TypeSubstitution::classSubstitution(tp)
   def substitute(tp: TypedAST.Type, classSubst: Object, defaultToBound: Boolean): TypedAST.Type =
-    TypeSubstitution::substituteType(tp, classSubst as scala.collection.immutable.Map[String, TypedAST.Type], ScalaInterop::emptyMap(), defaultToBound)
+    TypeSubstitution::substituteType(tp, classSubst as java.util.Map[String, TypedAST.Type], TypeSubstitution::noSubst(), defaultToBound)
   def noSubstitution(): Object =
-    ScalaInterop::emptyMap()
+    TypeSubstitution::noSubst()
   def effectiveType(tp: TypedAST.Type): TypedAST.Type =
     TypeCheckingHelpers::effectiveType(tp)
   def containsTypeVariable(tp: TypedAST.Type): Boolean =
@@ -142,13 +141,13 @@ public:
   def isAssignableWithBoxing(expected: TypedAST.Type, actual: TypedAST.Type): Boolean =
     TypeRelations::isAssignableWithBoxing(expected, actual, bodyContext.table(), true)
   def leastUpperBound(node: AST.Node, left: TypedAST.Type, right: TypedAST.Type): TypedAST.Type =
-    joins.leastUpperBound(bodyContext.table(), left, right, bodyContext.rootClass(), new BranchJoin(bodyContext, node))
+    TypeCheckingHelpers::leastUpperBound(bodyContext.table(), left, right, bodyContext.rootClass(), new BranchJoin(bodyContext, node))
   def boxedType(bt: TypedAST.BasicType): TypedAST.ClassType =
     OnionBoxingRules::boxedType(bodyContext.table(), bt)
   def unboxedType(tp: TypedAST.Type): TypedAST.BasicType =
     OnionBoxingRules::unboxedType(bodyContext.table(), tp)
   def applied(raw: TypedAST.ClassType, args: TypedAST.Type[]): TypedAST.ClassType =
-    TypingGlue::applied(raw, args)
+    AppliedTypeViews::appliedType(raw, args)
   def isApplied(tp: TypedAST.Type): Boolean =
     (tp is TypedAST.AppliedClassType)
   def rawOf(tp: TypedAST.ClassType): TypedAST.ClassType {

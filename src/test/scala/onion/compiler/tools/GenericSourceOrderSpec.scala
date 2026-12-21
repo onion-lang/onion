@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import java.io.StringReader
 import onion.compiler.{CompilationOutcome, CompilerConfig, OnionCompiler, StreamInputSource}
 import org.scalatest.funspec.AnyFunSpec
@@ -14,8 +16,8 @@ class GenericSourceOrderSpec extends AnyFunSpec {
     val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10)
     val inputs = sources.map { case (name, src) => new StreamInputSource(() => new StringReader(src), name) }
     new OnionCompiler(config).compile(inputs) match {
-      case CompilationOutcome.Success(_)      => Right(())
-      case CompilationOutcome.Failure(errors) => Left(errors.map(_.toString))
+      case CompileSucceeded(_)      => Right(())
+      case CompileFailed(errors) => Left(errors.map(_.toString))
     }
   }
 

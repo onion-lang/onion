@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import java.io.StringReader
 import onion.compiler.{CompilationOutcome, CompilerConfig, ContractMode, OnionCompiler, StreamInputSource}
 import org.scalatest.funspec.AnyFunSpec
@@ -9,7 +11,7 @@ class ProvedEnsuresGuardSpec extends AnyFunSpec {
   private def classText(src: String, mode: ContractMode): String = {
     val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10).withContracts(mode)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "G.on"))) match {
-      case CompilationOutcome.Success(cs) => new String(cs.find(_.className == "M").get.content, "ISO-8859-1")
+      case CompileSucceeded(cs) => new String(cs.find(_.className == "M").get.content, "ISO-8859-1")
       case other                          => fail(s"did not compile: $other")
     }
   }

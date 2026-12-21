@@ -1,5 +1,7 @@
 package onion.compiler
 
+import onion.compiler.CompilerTestApi.*
+
 import org.scalatest.funspec.AnyFunSpec
 
 import java.io.StringReader
@@ -13,7 +15,7 @@ class DoBlockErrorRecoverySpec extends AnyFunSpec {
   private def errors(src: String): Seq[CompileError] = {
     val config = new CompilerConfig(List("."), null, "UTF-8", "", 10)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-      case CompilationOutcome.Failure(es) => es.toSeq
+      case CompileFailed(es) => es.toSeq
       case _ => Seq.empty
     }
   }

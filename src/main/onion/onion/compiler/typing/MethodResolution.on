@@ -1,6 +1,8 @@
 module onion.compiler.typing
 
 import {
+  java.util.function.Predicate
+  java.lang.Boolean as JBoolean
   java.util.ArrayList
   java.util.Collections
   java.util.Comparator
@@ -9,8 +11,8 @@ import {
   java.util.TreeSet
   onion.compiler.ClassTable
   onion.compiler.TypedAST
-  scala.collection.immutable.Map as Subst
-  scala.collection.immutable.Set as Names
+  java.util.Map as Subst
+  java.util.Set as Names
 }
 
 /**
@@ -26,7 +28,7 @@ import {
  * It orders two methods by which is the more specific, so it sorts the applicable ones.
  */
 final class OverloadCheck conforms Comparator[TypedAST.Method] {
-  val views: Subst[TypedAST.ClassType, TypedAST.AppliedClassType]
+  val views: java.util.Map[TypedAST.ClassType, TypedAST.AppliedClassType]
   val params: TypedAST.Term[]
   val table: ClassTable
 
@@ -60,17 +62,17 @@ final class OverloadCheck conforms Comparator[TypedAST.Method] {
   def typeOf(index: Int): TypedAST.Type = params[index].`type`()
 
   def assignable(target: TypedAST.Type, source: TypedAST.Type): Boolean =
-    TypingGlue::assignableWithBoxing(target, source, table)
+    TypeRelations::isAssignableWithBoxing(target, source, table)
 
-  def boxed(primitive: TypedAST.Type): TypedAST.ClassType = TypingGlue::boxedType(table, basic(primitive))
+  def boxed(primitive: TypedAST.Type): TypedAST.ClassType = onion.compiler.toolbox.OnionBoxingRules::boxedType(table, basic(primitive))
 
   /** The substitution the receiver gives the class that declares `method`. */
   def ownerSubst(method: TypedAST.Method): Subst[String, TypedAST.Type] {
     val owner: Object = method.affiliation()
     val raw = if isApplied(owner) { applied(owner).raw() } else { classType(owner) }
-    val view = TypingGlue::viewIn(views, raw)
-    if view == null { return TypingGlue::noSubst() }
-    return TypingGlue::substOf(parameterNames(view.raw()), view.typeArguments())
+    val view = views.get(raw)
+    if view == null { return TypeSubstitution::noSubst() }
+    return TypeSubstitution::substOf(parameterNames(view.raw()), view.typeArguments())
   }
 
   /**
@@ -85,7 +87,7 @@ final class OverloadCheck conforms Comparator[TypedAST.Method] {
     val read = new TypedAST.Type[declared.length]
     val subst = ownerSubst(method)
     for var i: Int = 0; i < declared.length; i++ {
-      read[i] = TypingGlue::substitute(declared[i], subst, TypingGlue::noSubst(), false)
+      read[i] = TypeSubstitution::substituteType(declared[i], subst, TypeSubstitution::noSubst(), false)
     }
     table.rememberSpecializedArgs(views, method, read)
     return read
@@ -105,7 +107,7 @@ final class OverloadCheck conforms Comparator[TypedAST.Method] {
     if isNullable(tp) { return mentionsOwn(inner(tp), own) }
     if isWildcard(tp) {
       if mentionsOwn(wildcard(tp).upperBound(), own) { return true }
-      val lower = TypingGlue::lowerBound(wildcard(tp))
+      val lower = wildcard(tp).lowerBoundOrNull()
       return lower != null && mentionsOwn(lower, own)
     }
     return false
@@ -126,7 +128,7 @@ final class OverloadCheck conforms Comparator[TypedAST.Method] {
   }
 
   static def extendsUnknown(argument: TypedAST.Type): Boolean =
-    isWildcard(argument) && TypingGlue::lowerBound(wildcard(argument)) == null && isWildcard(wildcard(argument).upperBound())
+    isWildcard(argument) && wildcard(argument).lowerBoundOrNull() == null && isWildcard(wildcard(argument).upperBound())
 
   /**
    * A parameter typed by a bare wildcard came from a receiver whose type argument is unknown
@@ -134,7 +136,7 @@ final class OverloadCheck conforms Comparator[TypedAST.Method] {
    */
   def writesIntoUnknown(formal: TypedAST.Type, actual: TypedAST.Type): Boolean {
     if isWildcard(formal) {
-      val lower = TypingGlue::lowerBound(wildcard(formal))
+      val lower = wildcard(formal).lowerBoundOrNull()
       if lower != null { return !actual.isNullType() && !assignable(lower, actual) }
       return !actual.isNullType()
     }
@@ -172,11 +174,11 @@ final class OverloadCheck conforms Comparator[TypedAST.Method] {
       val bound: Object = variable(expected).upperBound()
       // `T extends B` with B another parameter of the method: the inference checks it (#2987).
       if isTypeVariable(bound) && own.contains(variable(bound).name()) { return true }
-      if actual.isBasicType() { return TypingGlue::isSuperType(asType(bound), asType(boxed(actual))) }
-      return TypingGlue::isSuperType(asType(bound), actual)
+      if actual.isBasicType() { return TypedAST.TypeRules::isSuperType(asType(bound), asType(boxed(actual))) }
+      return TypedAST.TypeRules::isSuperType(asType(bound), actual)
     }
     if isWildcard(expected) && mentionsOwn(expected, own) {
-      val lower = TypingGlue::lowerBound(wildcard(expected))
+      val lower = wildcard(expected).lowerBoundOrNull()
       if lower != null { return matches(lower, actual, own, nested) }
       return matches(wildcard(expected).upperBound(), actual, own, nested)
     }
@@ -188,7 +190,7 @@ final class OverloadCheck conforms Comparator[TypedAST.Method] {
       }
       // The classes differ (`Collection[...]` against `ArrayList[...]`): read the actual
       // as the formal's class.
-      val view = TypingGlue::viewByClassOrName(applied(actual), applied(expected).raw())
+      val view = AppliedTypeViews::viewByClassOrName(applied(actual), applied(expected).raw())
       if view != null {
         return formals.length == view.typeArguments().length && allArgumentsMatch(formals, view.typeArguments(), own)
       }
@@ -205,7 +207,7 @@ final class OverloadCheck conforms Comparator[TypedAST.Method] {
       if nested { return false }
       // A plain class reaches the formal through its own view of it: `String` is a
       // `Comparable[String]`, so `[T](c: Comparable[T])` can bind T (#2845).
-      val view = TypingGlue::cachedViewOf(table, classType(actual), applied(expected).raw())
+      val view = AppliedTypeViews::cachedViewOf(table, classType(actual), applied(expected).raw())
       if view == null { return false }
       val seen = view.typeArguments()
       if formals.length != seen.length { return false }
@@ -222,7 +224,7 @@ final class OverloadCheck conforms Comparator[TypedAST.Method] {
   /** A plain class fits an applied formal through its own view of it, with equal arguments. */
   def viewFits(formal: TypedAST.Type, actual: TypedAST.Type): Boolean {
     if !isApplied(formal) || !isClassType(actual) || isApplied(actual) { return false }
-    val view = TypingGlue::cachedViewOf(table, classType(actual), applied(formal).raw())
+    val view = AppliedTypeViews::cachedViewOf(table, classType(actual), applied(formal).raw())
     if view == null { return false }
     val seen = view.typeArguments()
     val wanted = applied(formal).typeArguments()
@@ -246,7 +248,7 @@ final class OverloadCheck conforms Comparator[TypedAST.Method] {
       val formal = formals[k]
       val actual = actuals[k]
       if isApplied(formal) && isClassType(actual) && !isApplied(actual) && !sameClass(applied(formal).raw(), classType(actual)) {
-        val view = TypingGlue::cachedViewOf(table, classType(actual), applied(formal).raw())
+        val view = AppliedTypeViews::cachedViewOf(table, classType(actual), applied(formal).raw())
         if view != null {
           val wanted = applied(formal).typeArguments()
           val seen = view.typeArguments()
@@ -268,11 +270,11 @@ final class OverloadCheck conforms Comparator[TypedAST.Method] {
       types[at] = bound[name]
       at = at + 1
     }
-    val subst = TypingGlue::substOf(names, types)
+    val subst = TypeSubstitution::substOf(names, types)
     // The check the call gets after selection, so a candidate that passes cannot fail there.
     for var k: Int = 0; k < formals.length; k++ {
       if mentionsBound(formals[k], bound) {
-        val formal = TypingGlue::substitute(formals[k], TypingGlue::noSubst(), subst, false)
+        val formal = TypeSubstitution::substituteType(formals[k], TypeSubstitution::noSubst(), subst, false)
         if mentionsOwn(formal, own) {
           if !matches(formal, actuals[k], own, false) { return false }
         } else {
@@ -288,8 +290,8 @@ final class OverloadCheck conforms Comparator[TypedAST.Method] {
     val actual = typeOf(index)
     if !own.isEmpty() && mentionsOwn(formal, own) { return matches(formal, actual, own, false) }
     if writesIntoUnknown(formal, actual) { return false }
-    if assignable(formal, actual) || TypingGlue::emptyCollectionLiteralAccepts(formal, params[index]) { return true }
-    return narrowConstants && isBasic(formal) && TypingGlue::constantFits(basic(formal), params[index])
+    if assignable(formal, actual) || TypedAST.TypeRules::emptyCollectionLiteralAccepts(formal, params[index]) { return true }
+    return narrowConstants && isBasic(formal) && OnionTypingChecks::fitsLiteral(basic(formal), params[index])
   }
 
   /** Each argument paired with its slot: a fixed one, or the varargs component. */
@@ -337,7 +339,7 @@ final class OverloadCheck conforms Comparator[TypedAST.Method] {
   }
 
 public:
-  def this(views: Subst[TypedAST.ClassType, TypedAST.AppliedClassType], params: TypedAST.Term[], table: ClassTable) {
+  def this(views: java.util.Map[TypedAST.ClassType, TypedAST.AppliedClassType], params: TypedAST.Term[], table: ClassTable) {
     this.views = views
     this.params = params
     this.table = table
@@ -371,7 +373,7 @@ public:
       }
       if params.length == expected.length {
         val last = typeOf(params.length - 1)
-        if last.isArrayType() && TypingGlue::isSuperType(varargType, last) { return true }
+        if last.isArrayType() && TypedAST.TypeRules::isSuperType(varargType, last) { return true }
         if inferred { return matches(component, last, own, false) && agreeOverSlots(expected, component, fixed, own) }
         return assignable(component, last)
       }
@@ -409,7 +411,7 @@ public:
     val fixed = if method.isVararg() { expected.length - 1 } else { expected.length }
     for var i: Int = 0; i < params.length && i < fixed; i++ {
       val inferred = !own.isEmpty() && mentionsOwn(expected[i], own)
-      if !inferred && !TypingGlue::typeVariableSlotFits(expected[i], params[i], table) { return false }
+      if !inferred && !AssignabilitySupport::typeVariableSlotFits(expected[i], params[i], table) { return false }
     }
     return true
   }
@@ -436,15 +438,15 @@ public:
     if last == null { return false }
     if asType(last).isNullType() { return true }
     val declared = method.arguments()
-    return asType(last).isArrayType() && declared.length > 0 && TypingGlue::isSuperType(declared[declared.length - 1], asType(last))
+    return asType(last).isArrayType() && declared.length > 0 && TypedAST.TypeRules::isSuperType(declared[declared.length - 1], asType(last))
   }
 
   /** Negative when `m1` is the more specific, positive when `m2` is, zero when neither. */
   def compare(m1: TypedAST.Method, m2: TypedAST.Method): Int {
     val a1 = specializedArgs(m1)
     val a2 = specializedArgs(m2)
-    if TypingGlue::isAllSuperType(a2, a1) { return -1 }
-    if TypingGlue::isAllSuperType(a1, a2) { return 1 }
+    if TypedAST.TypeRules::isAllSuperType(a2, a1) { return -1 }
+    if TypedAST.TypeRules::isAllSuperType(a1, a2) { return 1 }
     return primitiveTiebreak(a1, a2)
   }
 }
@@ -455,15 +457,12 @@ public:
  *   1. candidates: every method of that name on the receiver and above it
  *   2. applicable: those whose parameters take the arguments (boxing, varargs, generics)
  *   3. most specific: `f(String)` over `f(Object)`; two that tie are both returned
- *
- * It answers as `MethodResolution` does, the Scala object that stays as the stand-in for a
- * compiler built without this class (docs/design/self-hosting-bootstrap.md, "late sources").
  */
-final class OnionOverloads conforms Overloads {
+final class MethodResolution {
   static def isApplied(x: Object): Boolean = x is TypedAST.AppliedClassType
 
   /** Something above `current` is a generic class with its arguments given. */
-  def reachesApplied(current: Object, visited: HashSet[String]): Boolean {
+  static def reachesApplied(current: Object, visited: HashSet[String]): Boolean {
     if current == null { return false }
     if isApplied(current) { return true }
     val raw = current as TypedAST.ClassType
@@ -471,14 +470,14 @@ final class OnionOverloads conforms Overloads {
     return reachesApplied(raw.superClass(), visited) || anyInterfaceReaches(raw, visited)
   }
 
-  def anyInterfaceReaches(tp: TypedAST.ClassType, visited: HashSet[String]): Boolean {
+  static def anyInterfaceReaches(tp: TypedAST.ClassType, visited: HashSet[String]): Boolean {
     foreach implemented in tp.interfaces() {
       if reachesApplied(implemented, visited) { return true }
     }
     return false
   }
 
-  def collect(current: Object, name: String, candidates: TreeSet[TypedAST.Method]): void {
+  static def collect(current: Object, name: String, candidates: TreeSet[TypedAST.Method]): void {
     if current == null { return }
     val tp = current as TypedAST.ObjectType
     val own = tp.methods(name)
@@ -494,16 +493,15 @@ final class OnionOverloads conforms Overloads {
   }
 
 public:
-  def this { }
 
   /** The receiver's supertypes fix type arguments, so its methods must be read through views. */
-  def requiresSpecializedViews(target: TypedAST.ClassType): Boolean {
+  static def requiresSpecializedViews(target: TypedAST.ClassType): Boolean {
     val visited = new HashSet[String]()
     return reachesApplied(target.superClass(), visited) || anyInterfaceReaches(target, visited)
   }
 
   /** Every method named `name` on `target` and above it, in `MethodComparator` order. */
-  def collectCandidates(target: TypedAST.ObjectType, name: String): TypedAST.Method[] {
+  static def collectCandidates(target: TypedAST.ObjectType, name: String): TypedAST.Method[] {
     val candidates = new TreeSet[TypedAST.Method](new onion.compiler.typed.MethodComparator())
     collect(target, name, candidates)
     val result = new TypedAST.Method[candidates.size]
@@ -516,8 +514,8 @@ public:
   }
 
   /** The methods among `all` the call means: none, the one, or the ones that tie. */
-  def choose(all: TypedAST.Method[], params: TypedAST.Term[],
-             views: Subst[TypedAST.ClassType, TypedAST.AppliedClassType], table: ClassTable): TypedAST.Method[] {
+  static def choose(all: TypedAST.Method[], params: TypedAST.Term[],
+             views: java.util.Map[TypedAST.ClassType, TypedAST.AppliedClassType], table: ClassTable): TypedAST.Method[] {
     val check = new OverloadCheck(views, params, table)
     // Java never narrows an int literal while resolving a call, so `println(75)` is
     // println(int). Narrowing (`takesByte(100)`) only rescues a call nothing else accepts.
@@ -553,5 +551,29 @@ public:
     val only = new TypedAST.Method[1]
     only[0] = selected[0]
     return only
+  }
+
+  static def candidatesOf(target: TypedAST.ObjectType, name: String, table: ClassTable): TypedAST.Method[] =
+    table.methodCandidatesOf(target, name, () -> collectCandidates(target, name))
+
+  static def findMethods(target: TypedAST.ObjectType, name: String, params: TypedAST.Term[], table: ClassTable): TypedAST.Method[] =
+    findMethods(target, name, params, table, null)
+
+  /** Resolve among visible members only, before comparing overloads (JLS 15.12.2.1). */
+  static def findMethods(target: TypedAST.ObjectType, name: String, params: TypedAST.Term[], table: ClassTable,
+                         visible: Predicate[TypedAST.Method]?): TypedAST.Method[] {
+    if !(target is TypedAST.ClassType) { return target.findMethod(name, params) }
+    val ct = target as TypedAST.ClassType
+    var views: java.util.Map[TypedAST.ClassType, TypedAST.AppliedClassType] = Collections::emptyMap()
+    if ct is TypedAST.AppliedClassType || table.specializedViewsRequired(ct, () -> JBoolean::valueOf(requiresSpecializedViews(ct))) {
+      views = AppliedTypeViews::cached(table, ct)
+    }
+    val all = candidatesOf(ct, name, table)
+    if visible == null { return choose(all, params, views, table) }
+    val filtered = new ArrayList[TypedAST.Method]()
+    foreach method in all {
+      if visible.test(method) { filtered.add(method) }
+    }
+    return choose(filtered.toArray(new TypedAST.Method[0]), params, views, table)
   }
 }

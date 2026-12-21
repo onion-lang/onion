@@ -35,7 +35,7 @@ import {
  */
 final class OnionExtensionCalls conforms ExtensionCalls {
   val host: ExtensionCallReach
-  val candidates: ExtensionCandidates
+  val candidates: OnionExtensionCandidates
   /** The overload each lambda call site chose, per decision key. */
   val decisionsAt: IdentityHashMap[AST.MethodCall, HashMap[Object, TypedAST.ExtensionMethodDefinition]]
   /** The keys under which a lambda call site fitted no overload, or two equally. */
@@ -314,7 +314,7 @@ final class OnionExtensionCalls conforms ExtensionCalls {
   }
 
 public:
-  def this(typing: Typing, calls: CallTypingContext, base: ExtensionHost, candidates: ExtensionCandidates) {
+  def this(typing: Typing, calls: CallTypingContext, base: ExtensionHost, candidates: OnionExtensionCandidates) {
     this.host = new ExtensionCallReach(typing, calls, base)
     this.candidates = candidates
     this.decisionsAt = new IdentityHashMap[AST.MethodCall, HashMap[Object, TypedAST.ExtensionMethodDefinition]]()
@@ -741,7 +741,7 @@ final class ExtensionCallReach {
     if filled.isDefined() { return filled.get() }
     return finalParams
   }
-  static def classSubst(container: Object): scala.collection.immutable.Map[String, TypedAST.Type] =
+  static def classSubst(container: Object): java.util.Map[String, TypedAST.Type] =
     TypeSubstitution::classSubstitution(container as TypedAST.Type)
 
 public:
@@ -756,9 +756,9 @@ public:
   def collect(targetType: TypedAST.ObjectType, name: String, widen: Boolean): TypedAST.ExtensionMethodDefinition[] = base.collect(targetType, name, widen)
   def mostSpecific(chosen: TypedAST.ExtensionMethodDefinition[], targetType: TypedAST.ObjectType, params: TypedAST.Term[]): TypedAST.ExtensionMethodDefinition[] =
     base.mostSpecific(chosen, targetType, params)
-  def isSuperType(left: TypedAST.Type, right: TypedAST.Type): Boolean = TypingGlue::isSuperType(left, right)
-  def isAssignable(left: TypedAST.Type, right: TypedAST.Type): Boolean = TypingGlue::isAssignable(left, right)
-  def isAllSuperType(a: TypedAST.Type[], b: TypedAST.Type[]): Boolean = TypingGlue::isAllSuperType(a, b)
+  def isSuperType(left: TypedAST.Type, right: TypedAST.Type): Boolean = TypedAST.TypeRules::isSuperType(left, right)
+  def isAssignable(left: TypedAST.Type, right: TypedAST.Type): Boolean = TypedAST.TypeRules::isAssignable(left, right)
+  def isAllSuperType(a: TypedAST.Type[], b: TypedAST.Type[]): Boolean = TypedAST.TypeRules::isAllSuperType(a, b)
   def isAssignableWithBoxing(left: TypedAST.Type, right: TypedAST.Type): Boolean = calls.isAssignableWithBoxing(left, right)
   def isStatic(m: TypedAST.Method): Boolean = Modifier::isStatic(m.modifier())
   def erasedSignatureKey(m: TypedAST.Method): Object = DuplicationHost::erasedSignatureKey(m)
@@ -792,7 +792,7 @@ public:
     }
     val boundArray = new TypedAST.Type[bounds.size()]
     for var i: Int = 0; i < bounds.size(); i++ { boundArray[i] = bounds[i] }
-    return TypingGlue::applied(ap.raw(), boundArray)
+    return AppliedTypeViews::appliedType(ap.raw(), boundArray)
   }
   def noTypeArguments(): java.util.List[AST.TypeNode] = java.util.Collections::emptyList()
   def toListCall(node: AST.MethodCall): AST.MethodCall =
@@ -832,7 +832,7 @@ public:
     val container = method.affiliation()
     val cs = classSubst(container)
     val methodSubst = GenericMethodTypeArguments::infer(typing, node, method, staticArgs, cs, expected as TypedAST.Type, false)
-    val expectedArgs = TypeSubst::args(method, cs, methodSubst)
+    val expectedArgs = AppliedTypeViews::args(method, cs, methodSubst)
     val processed: TypedAST.Term[]? = typing.withSuppressedReporting(() -> termArrayOrNull(calls.processParamsWithExpected(node, staticArgs, expectedArgs, null)))
     if processed == null { return termOrNull(scala.Option::empty()) }
     return TypeSubst::withCast(new TypedAST.CallStatic(objectType(container), method, processed as TypedAST.Term[]),
@@ -844,7 +844,7 @@ public:
     val subst = GenericMethodTypeArguments::inferWithoutDefaults(typing, node, method, knownStatic, cs, expected as TypedAST.Type)
     val formals = method.arguments()
     val result = new TypedAST.Type[formals.length]
-    for var i: Int = 0; i < formals.length; i++ { result[i] = TypingGlue::substitute(formals[i], cs, subst, false) }
+    for var i: Int = 0; i < formals.length; i++ { result[i] = TypeSubstitution::substituteType(formals[i], cs, subst, false) }
     return result
   }
   /** The lambda call built once every argument is typed; null when an argument does not fit (reported). */
@@ -853,7 +853,7 @@ public:
     val container = method.affiliation()
     val cs = classSubst(container)
     val finalSubst = GenericMethodTypeArguments::infer(typing, node, method, staticArgs, cs, expected as TypedAST.Type, true)
-    val finalExpectedArgs = TypeSubst::paramArgs(method, cs, finalSubst)
+    val finalExpectedArgs = AppliedTypeViews::paramArgs(method, cs, finalSubst)
     val processed: TypedAST.Term[]? = termArrayOrNull(calls.processParamsWithExpected(node, staticArgs, finalExpectedArgs, null))
     if processed == null { return null }
     val ps = processed as TypedAST.Term[]
@@ -877,8 +877,8 @@ public:
     foreach m in methods { sorted.add(m) }
     // Scala's sortWith: a stable sort by "less than", here "the receiver is more specific".
     java.util.Collections::sort(sorted, (a: TypedAST.Method, b: TypedAST.Method) -> {
-      if TypingGlue::isSuperType(b.arguments()[0], a.arguments()[0]) { return -1 }
-      if TypingGlue::isSuperType(a.arguments()[0], b.arguments()[0]) { return 1 }
+      if TypedAST.TypeRules::isSuperType(b.arguments()[0], a.arguments()[0]) { return -1 }
+      if TypedAST.TypeRules::isSuperType(a.arguments()[0], b.arguments()[0]) { return 1 }
       return 0
     })
     val result = new TypedAST.Method[sorted.size()]
@@ -907,7 +907,7 @@ public:
                       node: AST.MethodCall, context: LocalContext): TypedAST.Method[] {
     val applicable = new ArrayList[ApplicableMethod]()
     for var i: Int = 0; i < fits.length; i++ {
-      applicable.add(new ApplicableMethod(fits[i], expectedArgs[i] as TypedAST.Type[], TypingGlue::noSubst()))
+      applicable.add(new ApplicableMethod(fits[i], expectedArgs[i] as TypedAST.Type[], TypeSubstitution::noSubst()))
     }
     val indices = new java.util.LinkedHashSet[Object]()
     foreach i in untypedClosureIndices { indices.add(i) }
@@ -920,8 +920,8 @@ public:
   /** -1 when `ma` ranks above `mb` at `ranked` positions (all when empty), as class overloads do; 1 the reverse; 0 neither. */
   def rankBySpecificity(ma: TypedAST.Method, a: TypedAST.Type[], mb: TypedAST.Method, b: TypedAST.Type[], argTypes: TypedAST.Type[],
                         ranked: Int[]): Int {
-    val x = new ApplicableMethod(ma, a, TypingGlue::noSubst())
-    val y = new ApplicableMethod(mb, b, TypingGlue::noSubst())
+    val x = new ApplicableMethod(ma, a, TypeSubstitution::noSubst())
+    val y = new ApplicableMethod(mb, b, TypeSubstitution::noSubst())
     val both = new ArrayList[ApplicableMethod]()
     both.add(x)
     both.add(y)
@@ -951,7 +951,7 @@ public:
   /** The overload named arguments choose: null when that fails (reported), else a selection. */
   def selectNamed(candidates: java.util.TreeSet[TypedAST.Method], args: scala.collection.immutable.List[AST.Expression], context: LocalContext,
                   pretyped: java.util.IdentityHashMap[AST.Expression, TypedAST.Term]): Object? {
-    val selection = overloadSupport.selectNamedArgumentMethod(candidates, args, context, (m: TypedAST.Method) -> TypingGlue::noSubst(), pretyped)
+    val selection = overloadSupport.selectNamedArgumentMethod(candidates, args, context, (m: TypedAST.Method) -> TypeSubstitution::noSubst(), pretyped)
     if selection.isDefined() { return selection.get() }
     return null
   }

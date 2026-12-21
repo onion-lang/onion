@@ -1,5 +1,7 @@
 package onion.compiler
 
+import onion.compiler.CompilerTestApi.*
+
 import org.scalatest.funspec.AnyFunSpec
 
 import java.io.StringReader
@@ -17,7 +19,7 @@ class JsonShapeComponentSpec extends AnyFunSpec {
   private def errors(src: String): Seq[CompileError] =
     new OnionCompiler(new CompilerConfig(List("."), null, "UTF-8", "", 10))
       .compile(Seq(new StreamInputSource(() => new StringReader(src), "test.on"))) match {
-      case CompilationOutcome.Failure(errs) => errs
+      case CompileFailed(errs) => errs
       case _                                => Seq.empty
     }
 

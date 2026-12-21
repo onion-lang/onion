@@ -7,25 +7,17 @@
  * ************************************************************** */
 module onion.compiler
 
-import { scala.Option as ScalaOption }
 
 /** 1-based source position. Keep the optional span unboxed: every token and most
  * AST nodes carry a location. A negative end means the span is absent. */
 final class Location(val startLine: Int, val startColumn: Int, val lastLine: Int, val lastColumn: Int) {
-  static def asInt(value: ScalaOption[?]): Int = if value.isDefined() { (value.get() as JInteger).intValue() } else { -1 }
-  static def asOption(value: Int): ScalaOption[JInteger] =
-    if value < 0 { ScalaOption::empty() } else { ScalaOption::apply(JInteger::valueOf(value)) }
-
 public:
   def this(line: Int, column: Int) : this(line, column, -1, -1) {}
-  def this(line: Int, column: Int, endLine: ScalaOption[?], endColumn: ScalaOption[?]) : this(line, column, asInt(endLine), asInt(endColumn)) {}
 
   def line(): Int = startLine
   def column(): Int = startColumn
   def endLineOrNone(): Int = lastLine
   def endColumnOrNone(): Int = lastColumn
-  def endLine(): ScalaOption[JInteger] = asOption(lastLine)
-  def endColumn(): ScalaOption[JInteger] = asOption(lastColumn)
   def hasSpan(): Boolean = lastLine >= 0 && lastColumn >= 0
 
   def spanLength(): Int = if hasSpan() && lastLine == startLine {

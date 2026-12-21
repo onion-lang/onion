@@ -495,7 +495,7 @@ public:
   def setTypeParams(scope: Object): void { typing.setTypeParams(scope as TypeParamScope) }
   /** `scope` with `params` added. */
   def extended(scope: Object, params: java.util.List[TypeParam]): Object =
-    ScalaInterop::scopeWith(scope as TypeParamScope, params)
+    (scope as TypeParamScope).extended(params)
 
   def withDeferredBoundChecks(block: java.util.function.Supplier[Object]): Object =
     typing.withDeferredBoundChecks(ScalaInterop::byName(block))
@@ -505,7 +505,7 @@ public:
 
   def newTypeParam(name: String, variable: TypedAST.TypeVariableType, upper: TypedAST.ClassType,
                    constraints: java.util.List[TypedAST.ClassType]): TypeParam =
-    new TypeParam(name, variable, upper, ScalaInterop::list(constraints))
+    new TypeParam(name, variable, upper, constraints)
   def variableOf(param: TypeParam): TypedAST.TypeVariableType = param.variableType()
   /** A type variable bounded by `upper`: nullable (bare `[T]`, `[T extends B?]`), non-null (`[T extends B]`) or platform. */
   def newTypeVariable(name: String, upper: TypedAST.ClassType, nullability: String): TypedAST.TypeVariableType =
@@ -522,7 +522,7 @@ public:
   }
 
   def substituteType(tp: TypedAST.Type, subst: java.util.Map[String, TypedAST.Type]): TypedAST.Type =
-    TypeSubstitution::substituteType(tp, ScalaInterop::map(subst), ScalaInterop::emptyMap(), false)
+    TypeSubstitution::substituteType(tp, subst, TypeSubstitution::noSubst(), false)
   def isAssignable(target: TypedAST.Type, source: TypedAST.Type): Boolean = TypedAST.TypeRules::isAssignable(target, source)
   def isSuperTypeByIdentity(variable: TypedAST.Type, arg: TypedAST.Type): Boolean = TypedAST.TypeRules::isSuperTypeByIdentity(variable, arg)
   def appliedViewMismatch(upper: TypedAST.AppliedClassType, arg: TypedAST.AppliedClassType): Boolean =

@@ -218,7 +218,7 @@ final class OnionNameResolution conforms TypeNameResolver {
   }
 
 public:
-  def this(typing: onion.compiler.Typing, imports: scala.collection.immutable.Seq[onion.compiler.ImportItem], owner: String?) {
+  def this(typing: onion.compiler.Typing, imports: java.util.List[onion.compiler.ImportItem], owner: String?) {
     this.host = new NameResolutionAccess(typing, imports, owner)
   }
 
@@ -390,9 +390,9 @@ public:
 /** Imports, nested classes and aliases visible in this declaration. */
 final class NameResolutionAccess {
   val typing: onion.compiler.Typing
-  val imported: scala.collection.immutable.Seq[onion.compiler.ImportItem]
+  val imported: java.util.List[onion.compiler.ImportItem]
   val ownerName: String?
-  var scanMemo: scala.collection.mutable.HashMap[String, scala.Tuple2[TypedAST.ClassType, Object]]? = null
+  var scanMemo: java.util.HashMap[String, onion.compiler.ClassTable.ImportResolution]? = null
 
   static def javaList(xs: scala.collection.Seq[Object]): java.util.List[Object] = scala.jdk.javaapi.CollectionConverters::asJava(xs)
   static def strings(xs: java.util.List[String]): String[] {
@@ -400,15 +400,15 @@ final class NameResolutionAccess {
     for var i: Int = 0; i < xs.size(); i++ { out[i] = xs.get(i) }
     return out
   }
-  def imports(): java.util.List[onion.compiler.ImportItem] = scala.jdk.javaapi.CollectionConverters::asJava(imported)
-  def memo(): scala.collection.mutable.HashMap[String, scala.Tuple2[TypedAST.ClassType, Object]] {
+  def imports(): java.util.List[onion.compiler.ImportItem] = imported
+  def memo(): java.util.HashMap[String, onion.compiler.ClassTable.ImportResolution] {
     if scanMemo == null {
-      scanMemo = typing.table_().importScanMemo(imported as Object) as scala.collection.mutable.HashMap[String, scala.Tuple2[TypedAST.ClassType, Object]]
+      scanMemo = typing.table_().importScanMemo(imported as Object)
     }
-    return scanMemo as scala.collection.mutable.HashMap[String, scala.Tuple2[TypedAST.ClassType, Object]]
+    return scanMemo!!
   }
 public:
-  def this(typing: onion.compiler.Typing, imports: scala.collection.immutable.Seq[onion.compiler.ImportItem], owner: String?) {
+  def this(typing: onion.compiler.Typing, imports: java.util.List[onion.compiler.ImportItem], owner: String?) {
     this.typing = typing
     this.imported = imports
     this.ownerName = owner
@@ -490,15 +490,15 @@ public:
   def loadArray(component: TypedAST.Type, dimension: Int): TypedAST.Type = typing.table_().loadArray(component, dimension)
   def memberClassCandidates(outer: TypedAST.ClassType, prefix: String): String[] {
     val names = new java.util.ArrayList[String]()
-    foreach n in javaList(typing.table_().memberClassCandidates(outer, prefix) as scala.collection.Seq[Object]) { names.add(n as String) }
+    foreach n in typing.table_().memberClassCandidates(outer, prefix) { names.add(n as String) }
     return strings(names)
   }
 
   // Names in scope.
   def typeParameter(name: String): TypedAST.TypeVariableType? {
     val found = typing.typeParams_().get(name)
-    if found.isEmpty() { return null }
-    return (found.get() as TypeParam).variableType()
+    if found == null { return null }
+    return found.variableType()
   }
   def moduleName(): String? {
     val declared: AST.ModuleDeclaration? = typing.unit_().`module`()
@@ -546,41 +546,39 @@ public:
   def commonDefaultImportNames(): String[] = strings(["String"])
 
   /** The import scan's outcome per simple name, kept while no class is added (see the Onion code). */
-  def isScanMemoized(name: String): Boolean = memo().contains(name)
-  def scanMemoClass(name: String): TypedAST.ClassType? = (memo().apply(name) as scala.Tuple2[Object, Object])._1() as TypedAST.ClassType?
-  def scanMemoGeneration(name: String): Int = ((memo().apply(name) as scala.Tuple2[Object, Object])._2() as Integer).intValue()
+  def isScanMemoized(name: String): Boolean = memo().containsKey(name)
+  def scanMemoClass(name: String): TypedAST.ClassType? = memo().get(name).found()
+  def scanMemoGeneration(name: String): Int = memo().get(name).generation()
   def memoizeScan(name: String, found: TypedAST.ClassType?, generation: Int): void {
-    memo().update(name, new scala.Tuple2[TypedAST.ClassType, Object](found as TypedAST.ClassType, generation as Object))
+    memo().put(name, new onion.compiler.ClassTable.ImportResolution(found, generation))
   }
 
   // Type aliases.
   def hasAliases(): Boolean = !typing.typeAliases_().isEmpty()
   def alias(fqcn: String): TypeAliasEntry? {
-    val found = typing.typeAliases_().get(fqcn)
-    if found.isEmpty() { return null }
-    return found.get() as TypeAliasEntry
+    return typing.typeAliases_().get(fqcn)
   }
-  def aliasParameterCount(entry: TypeAliasEntry): Int = entry.typeParameters().length()
+  def aliasParameterCount(entry: TypeAliasEntry): Int = entry.typeParameters().size()
   def isResolvingAlias(entry: TypeAliasEntry): Boolean = typing.typeAliasResolutionStack_().contains(entry.fqcn())
-  def enterAlias(entry: TypeAliasEntry): void { typing.typeAliasResolutionStack_().addOne(entry.fqcn()) }
-  def leaveAlias(entry: TypeAliasEntry): void { typing.typeAliasResolutionStack_().subtractOne(entry.fqcn()) }
+  def enterAlias(entry: TypeAliasEntry): void { typing.typeAliasResolutionStack_().add(entry.fqcn()) }
+  def leaveAlias(entry: TypeAliasEntry): void { typing.typeAliasResolutionStack_().remove(entry.fqcn()) }
   /** The alias's target read where it is declared: its own parameters only in scope (#2510). */
   def aliasTarget(entry: TypeAliasEntry): TypedAST.Type? {
     val mapper = new OnionNameResolution(typing, entry.imports(), null)
     val saved = typing.typeParams_()
-    val parameters = scala.jdk.javaapi.CollectionConverters::asJava(entry.typeParameters())
+    val parameters = entry.typeParameters()
     typing.setTypeParams(new TypeParamScope().extended(parameters))
     try { return mapper.map(entry.targetDescriptor()) }
     finally { typing.setTypeParams(saved) }
   }
   /** `target` with the alias's parameters replaced by `args`. */
   def substituteAliasArguments(target: TypedAST.Type, entry: TypeAliasEntry, args: TypedAST.Type[]): TypedAST.Type {
-    val parameters = scala.jdk.javaapi.CollectionConverters::asJava(entry.typeParameters())
+    val parameters = entry.typeParameters()
     val subst = new java.util.HashMap[String, TypedAST.Type]()
     for var i: Int = 0; i < parameters.size() && i < args.length; i++ {
       subst.put(parameters.get(i).name(), args[i])
     }
-    return TypeSubstitution::substituteType(target, ScalaInterop::map(subst), ScalaInterop::emptyMap(), false)
+    return TypeSubstitution::substituteType(target, subst, TypeSubstitution::noSubst(), false)
   }
   def report(e: onion.compiler.SemanticError, node: AST.Node, items: Object[]): void {
     typing.report(e, node, ScalaInterop::varargs(items))

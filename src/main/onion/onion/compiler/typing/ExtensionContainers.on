@@ -1,0 +1,39 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.Arrays
+}
+
+// Registration order determines which container owns a duplicate signature.
+class ExtensionContainers {
+  static def prefixed(suffix: String): String = "onion.prelude.Extension$" + suffix
+public:
+  static def prelude(): String[] {
+    val names = new ArrayList[String]()
+    foreach suffix in "Set_T Map_K_V List_T List_C Iterable_T onion_Range int_Array long_Array double_Array float_Array boolean_Array char_Array byte_Array short_Array".split(" ") {
+      names.add(prefixed(suffix))
+    }
+    return names.toArray(new String[0])
+  }
+
+  static def builtins(): String[] {
+    val names = new ArrayList[String]()
+    names.add(prefixed("Set_T"))
+    names.add(prefixed("Map_K_V"))
+    names.add(prefixed("List_T"))
+    names.add("onion.Colls")
+    names.add(prefixed("Iterable_T"))
+    foreach suffix in "Strings Hash Codec Text Stats Format".split(" ") { names.add("onion." + suffix) }
+    foreach name in prelude() { if !names.contains(name) { names.add(name) } }
+    return names.toArray(new String[0])
+  }
+
+  static def wider(name: String): String[] {
+    val boxes = "java.lang.Byte java.lang.Short java.lang.Integer java.lang.Long java.lang.Float java.lang.Double".split(" ")
+    for var i: Int = 0; i < boxes.length; i++ {
+      if name == boxes[i] { return Arrays::copyOfRange(boxes, i + 1, boxes.length) }
+    }
+    return new String[0]
+  }
+}

@@ -4,7 +4,6 @@ import {
   java.util.ArrayList
   java.util.List
   java.util.Map
-  scala.jdk.javaapi.CollectionConverters
   onion.compiler.AST
   onion.compiler.CompilationReporter
   onion.compiler.CompileError
@@ -28,25 +27,24 @@ record ReplAnalysis(rewritten: List[AST.CompilationUnit], typed: List[TypedAST.C
                     bindings: Map[AST.Node, TypedAST.Node])
 
 /**
- * How the REPL (`Repl.on`) parses, types, compiles and runs a session source. Scala collections
- * and options from the compiler become Java collections and nullable values here.
+ * Parse, type, compile and run a REPL session source.
  */
 final class ReplCompiling {
-  static def sources(text: String, fileName: String): scala.collection.immutable.Seq[InputSource] {
+  static def sources(text: String, fileName: String): List[InputSource] {
     val list = new ArrayList[InputSource]()
     list.add(new StringInputSource(text, fileName))
-    return CollectionConverters::asScala(list).toSeq()
+    return list
   }
 
   static def detailed(config: CompilerConfig, text: String, fileName: String): CompilationResult =
     new OnionCompiler(config).compileDetailed(sources(text, fileName))
 
   static def errorsOf(result: CompilationResult): List[CompileError] =
-    CollectionConverters::asJava(result.allErrors())
+    result.allErrors()
 
-  static def units(units: scala.Option[scala.collection.immutable.Seq[AST.CompilationUnit]]): List[AST.CompilationUnit] {
+  static def units(units: List[AST.CompilationUnit]?): List[AST.CompilationUnit] {
     val out = new ArrayList[AST.CompilationUnit]()
-    if units.isDefined() { out.addAll(CollectionConverters::asJava(units.get())) }
+    if units != null { out.addAll(units) }
     return out
   }
 
@@ -56,11 +54,11 @@ public:
   /** Parses one snippet. */
   static def parse(config: CompilerConfig, code: String, fileName: String): ReplAttempt[AST.CompilationUnit] {
     try {
-      val unit = new Parsing(config).process(sources(code, fileName)).head()
+      val unit = new Parsing(config).process(sources(code, fileName)).get(0)
       return new ReplAttempt[AST.CompilationUnit](unit, new ArrayList[CompileError]())
     } catch e: CompilationException {
       val none: AST.CompilationUnit? = null
-      return new ReplAttempt[AST.CompilationUnit](none as AST.CompilationUnit, CollectionConverters::asJava(e.problems()))
+      return new ReplAttempt[AST.CompilationUnit](none as AST.CompilationUnit, e.problems())
     }
   }
 
@@ -107,7 +105,7 @@ public:
       val none: List[CompiledClass]? = null
       return new ReplAttempt[List[CompiledClass]](none as List[CompiledClass], errorsOf(result))
     }
-    return new ReplAttempt[List[CompiledClass]](CollectionConverters::asJava(result.classes()), new ArrayList[CompileError]())
+    return new ReplAttempt[List[CompiledClass]](result.classes(), new ArrayList[CompileError]())
   }
 
   /** Types a session source. */
@@ -119,13 +117,11 @@ public:
     }
     val artifacts = result.debugArtifacts()
     val typed = new ArrayList[TypedAST.ClassDefinition]()
-    if artifacts.typedClasses().isDefined() { typed.addAll(CollectionConverters::asJava(artifacts.typedClasses().get())) }
-    val bindings: Map[AST.Node, TypedAST.Node] = if artifacts.typedBindings().isDefined() {
-      artifacts.typedBindings().get()
-    } else {
+    val classes = artifacts.typedClassesOrNull()
+    if classes != null { typed.addAll(classes) }
+    val bindings: Map[AST.Node, TypedAST.Node] = artifacts.typedBindingsOrNull() ?:
       new java.util.HashMap[AST.Node, TypedAST.Node]()
-    }
-    return new ReplAttempt[ReplAnalysis](new ReplAnalysis(units(artifacts.rewrittenUnits()), typed, bindings),
+    return new ReplAttempt[ReplAnalysis](new ReplAnalysis(units(artifacts.rewrittenUnitsOrNull()), typed, bindings),
       new ArrayList[CompileError]())
   }
 
@@ -136,12 +132,12 @@ public:
       val none: String? = null
       return new ReplAttempt[String](none as String, errorsOf(result))
     }
-    val parsed = CollectionConverters::asScala(units(result.debugArtifacts().parsedUnits())).toSeq()
+    val parsed = units(result.debugArtifacts().parsedUnitsOrNull())
     return new ReplAttempt[String](DiagnosticRenderer::renderAst(parsed), new ArrayList[CompileError]())
   }
 
   static def renderTyped(analysis: ReplAnalysis): String =
-    DiagnosticRenderer::renderTyped(CollectionConverters::asScala(analysis.typed()).toSeq())
+    DiagnosticRenderer::renderTyped(analysis.typed())
 
   /** The static type of the session value `name` (`val name = { ... }`, the last one), or null. */
   static def snippetType(analysis: ReplAnalysis, name: String): TypedAST.Type? {
@@ -163,15 +159,15 @@ public:
 
   static def formatErrors(errors: List[CompileError]): List[String] {
     val out = new ArrayList[String]()
-    foreach line in CollectionConverters::asJava(CompilationReporter::formatErrors(CollectionConverters::asScala(errors).toSeq())) {
+    foreach line in CompilationReporter::formatErrors(errors) {
       out.add(line as String)
     }
     return out
   }
 
   static def errorCode(error: CompileError): String? {
-    val code = error.code()
-    if code.isDefined() { return code.get() as String }
+    val code = error.codeOrNull()
+    if code != null { return code }
     return null
   }
 

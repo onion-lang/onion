@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import java.io.StringReader
 
 import onion.compiler.{CompilerConfig, OnionClassLoader, OnionCompiler, StreamInputSource}
@@ -29,9 +31,9 @@ class TopLevelVarSpec extends AnyFunSpec {
       .compileDetailed(Seq(new StreamInputSource(() => new StringReader(source), "TopLevelVar.on")))
     assert(!result.hasErrors, s"failed to compile: ${result.allErrors.map(_.message).mkString("; ")}")
     import scala.jdk.CollectionConverters.*
-    val loader = new OnionClassLoader(this.getClass.getClassLoader, java.util.List.of("."), result.classes.asJava)
+    val loader = new OnionClassLoader(this.getClass.getClassLoader, java.util.List.of("."), result.classes)
     // The synthetic script class is the one carrying `main(String[])`.
-    val scriptClass = result.classes.iterator
+    val scriptClass = result.classes.asScala.iterator
       .map(c => Class.forName(c.className, true, loader))
       .find(cl =>
         try { cl.getMethod("main", classOf[Array[String]]); true }

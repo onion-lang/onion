@@ -1,0 +1,68 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.Modifier
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  java.util.HashSet
+  scala.jdk.javaapi.CollectionConverters
+}
+
+final class ExtensionHost(val typing: Typing, val calls: CallTypingContext) {
+  val resolver: OnionExtensionCandidates = new OnionExtensionCandidates(this)
+  val builtin: HashSet[String] = new HashSet[String]()
+  val prelude: HashSet[String] = new HashSet[String]()
+
+  def prepend(receiver: TypedAST.Type, args: TypedAST.Type[]): TypedAST.Type[] {
+    val result = new TypedAST.Type[args.length + 1]
+    result[0] = receiver
+    System::arraycopy(args, 0, result, 1, args.length)
+    return result
+  }
+public:
+  def candidates(): OnionExtensionCandidates = resolver
+
+  def collect(targetType: TypedAST.ObjectType, name: String, widen: Boolean): TypedAST.ExtensionMethodDefinition[] {
+    val found = typing.table_().extensionCandidatesOf(targetType, name,
+      () -> java.util.Arrays::asList(resolver.collectUncached(targetType, name)))
+    if found.isEmpty() && widen { return resolver.widened(targetType, name) }
+    return found.toArray(new TypedAST.ExtensionMethodDefinition[0])
+  }
+
+  def lookupExtensionMethods(name: String): TypedAST.ExtensionMethodDefinition[] =
+    CollectionConverters::asJava(typing.lookupExtensionMethods(name)).toArray(new TypedAST.ExtensionMethodDefinition[0])
+  def arrayExtensionReceiver(): String = "<array>"
+  def wideningReceivers(name: String): String[] = ExtensionContainers::wider(name)
+  def isBuiltinContainer(name: String): Boolean {
+    if builtin.isEmpty() { foreach entry in ExtensionContainers::builtins() { builtin.add(entry) } }
+    return builtin.contains(name)
+  }
+  def isPreludeContainer(name: String): Boolean {
+    if prelude.isEmpty() { foreach entry in ExtensionContainers::prelude() { prelude.add(entry) } }
+    return prelude.contains(name)
+  }
+  def isSuperType(left: TypedAST.Type, right: TypedAST.Type): Boolean = TypedAST.TypeRules::isSuperType(left, right)
+  def isAssignable(left: TypedAST.Type, right: TypedAST.Type): Boolean = TypedAST.TypeRules::isAssignable(left, right)
+  def isAssignableWithBoxing(left: TypedAST.Type, right: TypedAST.Type): Boolean = calls.isAssignableWithBoxing(left, right)
+  def typeArguments(tp: TypedAST.AppliedClassType): TypedAST.Type[] = tp.typeArguments()
+  def isStatic(m: TypedAST.Method): Boolean = Modifier::isStatic(m.modifier())
+  def isAbstract(m: TypedAST.Method): Boolean = Modifier::isAbstract(m.modifier())
+  def constraintCount(p: TypedAST.TypeParameter): Int = p.constraints().size()
+  def interfacesOf(tp: TypedAST.ObjectType): TypedAST.ClassType[] = tp.interfaces().toArray(new TypedAST.ClassType[0])
+  def allMethods(ct: TypedAST.ClassType): TypedAST.Method[] = ct.methods().toArray(new TypedAST.Method[0])
+  def closureArity(c: AST.ClosureExpression): Int = c.argsList().size()
+
+  // Include the receiver when ranking an extension as its backing static method.
+  def mostSpecific(chosen: TypedAST.ExtensionMethodDefinition[], receiver: TypedAST.ObjectType, params: TypedAST.Term[]): TypedAST.ExtensionMethodDefinition[] {
+    val methods = new ApplicableMethod[chosen.length]
+    for var i: Int = 0; i < chosen.length; i++ {
+      val m = chosen[i]
+      methods[i] = new ApplicableMethod(m, prepend(m.receiverType(), m.arguments()), TypeSubstitution::noSubst())
+    }
+    val selected = new OnionOverloadSpecificity().mostSpecific(methods, new Int[0], prepend(receiver, calls.types(params)))
+    val result = new TypedAST.ExtensionMethodDefinition[selected.length]
+    for var i: Int = 0; i < result.length; i++ { result[i] = selected[i].method() as TypedAST.ExtensionMethodDefinition }
+    return result
+  }
+}

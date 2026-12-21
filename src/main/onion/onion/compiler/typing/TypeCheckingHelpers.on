@@ -1,10 +1,21 @@
 module onion.compiler.typing
 
 import {
+  java.util.StringJoiner
+  onion.compiler.AST
   java.util.ArrayList
   java.util.LinkedHashMap
   onion.compiler.ClassTable
   onion.compiler.TypedAST
+}
+
+interface JoinReport {
+  def incompatible(left: TypedAST.Type, right: TypedAST.Type): void
+}
+
+final class SilentJoinReport conforms JoinReport {
+public:
+  def incompatible(left: TypedAST.Type, right: TypedAST.Type): void {}
 }
 
 /**
@@ -17,12 +28,8 @@ import {
  *   if c { 1 } else { "s" }                   Object: the Int is boxed first
  *   if c { [1] } else { ["s"] }               List[?]: the arguments differ
  *   if c { t } else { "s" }, t: T             T's bound joined with String
- *
- * It answers as `TypeCheckingHelpers` does, the Scala object that stays as the stand-in
- * for a compiler built without this class (docs/design/self-hosting-bootstrap.md, "late
- * sources"). The rules are documented there, issue by issue.
  */
-final class OnionTypeJoins conforms TypeJoins {
+final class TypeCheckingHelpers {
   static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
   static def nameOf(x: Object): String = (x as TypedAST.Type).name()
   static def isTypeVariable(x: Object): Boolean = x is TypedAST.TypeVariableType
@@ -46,7 +53,7 @@ final class OnionTypeJoins conforms TypeJoins {
 
   /** A wildcard read at its bound: the lower one when it has one, else the upper. */
   static def atBound(w: TypedAST.WildcardType): TypedAST.Type {
-    val lower = TypingGlue::lowerBound(w)
+    val lower = w.lowerBoundOrNull()
     return if lower != null { lower } else { w.upperBound() }
   }
 
@@ -60,19 +67,19 @@ final class OnionTypeJoins conforms TypeJoins {
   }
 
   /** The bound a type variable joins through: a bound that mentions a type variable joins as its raw class. */
-  def joinBound(tv: TypedAST.TypeVariableType): TypedAST.Type {
+  static def joinBound(tv: TypedAST.TypeVariableType): TypedAST.Type {
     val bound: Object = tv.upperBound()
     return if isApplied(bound) && containsTypeVariable(asType(bound)) { asType(applied(bound).raw()) } else { asType(bound) }
   }
 
-  def joinsInto(upper: TypedAST.Type, other: TypedAST.Type): Boolean {
-    if !TypingGlue::isSuperType(upper, other) { return false }
+  static def joinsInto(upper: TypedAST.Type, other: TypedAST.Type): Boolean {
+    if !TypedAST.TypeRules::isSuperType(upper, other) { return false }
     if isTypeVariable(upper) { return fitsTypeVariable(variable(upper), other) }
     if isNullable(upper) && isTypeVariable(inner(upper)) { return fitsTypeVariable(variable(inner(upper)), other) }
     return true
   }
 
-  def sameArgument(expected: TypedAST.Type, actual: TypedAST.Type): Boolean {
+  static def sameArgument(expected: TypedAST.Type, actual: TypedAST.Type): Boolean {
     if isWildcard(expected) { return true }
     if isTypeVariable(expected) && isTypeVariable(actual) { return variable(expected).declared() === variable(actual).declared() }
     if isApplied(expected) && isApplied(actual) && sameClass(applied(expected).raw(), applied(actual).raw()) {
@@ -89,7 +96,7 @@ final class OnionTypeJoins conforms TypeJoins {
   }
 
   /** Type arguments that mention a type variable must match exactly; others keep the loose rule. */
-  def argumentsFit(table: ClassTable, upper: TypedAST.Type, other: TypedAST.Type): Boolean {
+  static def argumentsFit(table: ClassTable, upper: TypedAST.Type, other: TypedAST.Type): Boolean {
     if isNullable(upper) && isNullable(other) { return argumentsFit(table, inner(upper), inner(other)) }
     if isNullable(upper) { return argumentsFit(table, inner(upper), other) }
     if !isApplied(upper) || !isApplied(other) { return true }
@@ -100,7 +107,7 @@ final class OnionTypeJoins conforms TypeJoins {
     if sameClass(wanted.raw(), given.raw()) {
       view = given
     } else {
-      val views = TypingGlue::views(table, given)
+      val views = AppliedTypeViews::views(table, given)
       for var i: Int = 0; i < views.length && view == null; i++ {
         if sameClass(views[i].raw(), wanted.raw()) { view = views[i] }
       }
@@ -140,21 +147,21 @@ final class OnionTypeJoins conforms TypeJoins {
   static def nearestCommonAncestor(left: TypedAST.ClassType, right: TypedAST.ClassType, rootClass: TypedAST.ClassType): TypedAST.Type {
     var candidate: TypedAST.ClassType? = left.superClass()
     while candidate != null {
-      if !(candidate === rootClass) && nameOf(candidate) != "java.lang.Object" && TypingGlue::isSuperType(asType(candidate), asType(right)) {
+      if !(candidate === rootClass) && nameOf(candidate) != "java.lang.Object" && TypedAST.TypeRules::isSuperType(asType(candidate), asType(right)) {
         return asType(candidate)
       }
       candidate = candidate.superClass()
     }
     val shared = new ArrayList[TypedAST.ClassType]()
     foreach implemented in interfacesOf(left) {
-      if !(implemented === rootClass) && TypingGlue::isSuperType(asType(implemented), asType(right)) { shared.add(implemented) }
+      if !(implemented === rootClass) && TypedAST.TypeRules::isSuperType(asType(implemented), asType(right)) { shared.add(implemented) }
     }
     // Drop an interface another shared one extends.
     val mostSpecific = new ArrayList[TypedAST.ClassType]()
     foreach one in shared {
       var extendedByAnother: Boolean = false
       foreach another in shared {
-        if !(another === one) && TypingGlue::isSuperType(asType(one), asType(another)) { extendedByAnother = true }
+        if !(another === one) && TypedAST.TypeRules::isSuperType(asType(one), asType(another)) { extendedByAnother = true }
       }
       if !extendedByAnother { mostSpecific.add(one) }
     }
@@ -162,10 +169,9 @@ final class OnionTypeJoins conforms TypeJoins {
   }
 
 public:
-  def this { }
 
   /** `Collection[? extends String]` read as `Collection[String]`: what an argument is retyped against (#3171). */
-  def wildcardsAtBounds(formal: TypedAST.Type): TypedAST.Type {
+  static def wildcardsAtBounds(formal: TypedAST.Type): TypedAST.Type {
     if !isApplied(formal) { return formal }
     val arguments = applied(formal).typeArguments()
     var any: Boolean = false
@@ -178,10 +184,10 @@ public:
         read[i] = arguments[i]
       }
     }
-    return if any { asType(TypingGlue::applied(applied(formal).raw(), read)) } else { formal }
+    return if any { asType(AppliedTypeViews::appliedType(applied(formal).raw(), read)) } else { formal }
   }
 
-  def containsTypeVariable(tp: TypedAST.Type): Boolean {
+  static def containsTypeVariable(tp: TypedAST.Type): Boolean {
     if isTypeVariable(tp) { return true }
     if isApplied(tp) {
       val arguments = applied(tp).typeArguments()
@@ -194,7 +200,7 @@ public:
     if isNullable(tp) { return containsTypeVariable(inner(tp)) }
     if isWildcard(tp) {
       // `? extends U` carries a type variable through its bound (#259).
-      val lower = TypingGlue::lowerBound(wildcard(tp))
+      val lower = wildcard(tp).lowerBoundOrNull()
       return containsTypeVariable(wildcard(tp).upperBound()) || (lower != null && containsTypeVariable(lower))
     }
     return false
@@ -205,32 +211,32 @@ public:
    * that variable; fitting its bound is not enough (#2308). A Java type variable keeps the
    * loose rule.
    */
-  def fitsTypeVariable(tv: TypedAST.TypeVariableType, actual: TypedAST.Type): Boolean =
-    TypingGlue::nullabilityOf(tv) == "Platform" || isValueOf(tv, actual)
+  static def fitsTypeVariable(tv: TypedAST.TypeVariableType, actual: TypedAST.Type): Boolean =
+    tv.nullability().toString() == "Platform" || isValueOf(tv, actual)
 
   /** Whether `other` joins into `upper`: a type variable takes only its own values, and type arguments that mention one must match (#2332). */
-  def joinsStrictly(table: ClassTable, upper: TypedAST.Type, other: TypedAST.Type): Boolean =
+  static def joinsStrictly(table: ClassTable, upper: TypedAST.Type, other: TypedAST.Type): Boolean =
     joinsInto(upper, other) && argumentsFit(table, upper, other)
 
   /** The bound a type variable (or a nullable one) joins through, nullable when the variable may hold null; null for any other type. */
-  def boundOf(tp: TypedAST.Type): TypedAST.Type {
+  static def boundOf(tp: TypedAST.Type): TypedAST.Type {
     if isTypeVariable(tp) {
       val bound = joinBound(variable(tp))
-      return if TypingGlue::nullabilityOf(variable(tp)) == "Nullable" { TypingGlue::nullable(bound) } else { bound }
+      return if variable(tp).nullability().toString() == "Nullable" { TypedAST.NullableType::of(bound) } else { bound }
     }
-    if isNullable(tp) && isTypeVariable(inner(tp)) { return TypingGlue::nullable(joinBound(variable(inner(tp)))) }
+    if isNullable(tp) && isTypeVariable(inner(tp)) { return TypedAST.NullableType::of(joinBound(variable(inner(tp)))) }
     return absent()
   }
 
-  def leastUpperBound(table: ClassTable, left: TypedAST.Type, right: TypedAST.Type, rootClass: TypedAST.ClassType, report: JoinReport): TypedAST.Type {
+  static def leastUpperBound(table: ClassTable, left: TypedAST.Type, right: TypedAST.Type, rootClass: TypedAST.ClassType, report: JoinReport): TypedAST.Type {
     if left == null || right == null { return absent() }
     if left.isBottomType() { return right }
     if right.isBottomType() { return left }
     if left === right { return left }
     if left.isNullType() && right.isNullType() { return left }
     // null joined with a reference type is the nullable form of that type.
-    if left.isNullType() && !right.isNullType() && right.isObjectType() && !right.isNullable() { return TypingGlue::nullable(right) }
-    if right.isNullType() && !left.isNullType() && left.isObjectType() && !left.isNullable() { return TypingGlue::nullable(left) }
+    if left.isNullType() && !right.isNullType() && right.isObjectType() && !right.isNullable() { return TypedAST.NullableType::of(right) }
+    if right.isNullType() && !left.isNullType() && left.isObjectType() && !left.isNullable() { return TypedAST.NullableType::of(left) }
     if isVoid(left) || isVoid(right) {
       if isVoid(left) && isVoid(right) { return left }
       report.incompatible(left, right)
@@ -251,9 +257,9 @@ public:
           return asType(applied(left).raw())
         }
         val anything = new TypedAST.Type[arguments.length]
-        val any = asType(TypingGlue::wildcard(asType(rootClass), absent()))
+        val any = asType(new TypedAST.WildcardType(asType(rootClass), absent()))
         for var i: Int = 0; i < anything.length; i++ { anything[i] = any }
-        return asType(TypingGlue::applied(applied(left).raw(), anything))
+        return asType(AppliedTypeViews::appliedType(applied(left).raw(), anything))
       }
       if isClassType(left) && isClassType(right) {
         // The nearest common ancestor; erased when its arguments do not fit both branches.
@@ -265,7 +271,7 @@ public:
       }
       if isArray(left) && isArray(right) && array(left).dimension() == array(right).dimension() {
         // Arrays are covariant on the JVM: the array of the components' join, when that is a reference type.
-        val component = leastUpperBound(table, array(left).component(), array(right).component(), rootClass, TypingGlue::silent())
+        val component = leastUpperBound(table, array(left).component(), array(right).component(), rootClass, TypeCheckingHelpers::silent)
         if component != null && !component.isBasicType() { return asType(array(left).table().loadArray(component, array(left).dimension())) }
         return asType(rootClass)
       }
@@ -273,17 +279,17 @@ public:
     }
     // One side is a primitive, the other a reference: box the primitive and join (#308).
     if left.isBasicType() && !right.isBasicType() {
-      return leastUpperBound(table, asType(TypingGlue::boxedType(table, left as Object as TypedAST.BasicType)), right, rootClass, report)
+      return leastUpperBound(table, asType(onion.compiler.toolbox.OnionBoxingRules::boxedType(table, left as Object as TypedAST.BasicType)), right, rootClass, report)
     }
     if right.isBasicType() && !left.isBasicType() {
-      return leastUpperBound(table, left, asType(TypingGlue::boxedType(table, right as Object as TypedAST.BasicType)), rootClass, report)
+      return leastUpperBound(table, left, asType(onion.compiler.toolbox.OnionBoxingRules::boxedType(table, right as Object as TypedAST.BasicType)), rootClass, report)
     }
     report.incompatible(left, right)
     return absent()
   }
 
   /** Whether two lists of types are the same objects, position by position. */
-  def sameTypes(left: TypedAST.Type[], right: TypedAST.Type[]): Boolean {
+  static def sameTypes(left: TypedAST.Type[], right: TypedAST.Type[]): Boolean {
     if left.length != right.length { return false }
     for var i: Int = 0; i < left.length; i++ {
       if !(left[i] === right[i]) { return false }
@@ -292,13 +298,43 @@ public:
   }
 
   /** Whether two types are the same, a primitive matching its box (`Int` and `java.lang.Integer`). */
-  def sameOrBoxed(table: ClassTable, a: TypedAST.Type, b: TypedAST.Type): Boolean {
+  static def sameOrBoxed(table: ClassTable, a: TypedAST.Type, b: TypedAST.Type): Boolean {
     if a === b { return true }
-    if a.isBasicType() && isClassType(b) && !isVoid(a) { return TypingGlue::boxedType(table, a as Object as TypedAST.BasicType) === b }
-    if isClassType(a) && b.isBasicType() && !isVoid(b) { return TypingGlue::boxedType(table, b as Object as TypedAST.BasicType) === a }
+    if a.isBasicType() && isClassType(b) && !isVoid(a) { return onion.compiler.toolbox.OnionBoxingRules::boxedType(table, a as Object as TypedAST.BasicType) === b }
+    if isClassType(a) && b.isBasicType() && !isVoid(b) { return onion.compiler.toolbox.OnionBoxingRules::boxedType(table, b as Object as TypedAST.BasicType) === a }
     return false
   }
 
   /** A wildcard collapsed to its bound; any other type itself. */
-  def effectiveType(tp: TypedAST.Type): TypedAST.Type = if isWildcard(tp) { atBound(wildcard(tp)) } else { tp }
+  static def effectiveType(tp: TypedAST.Type): TypedAST.Type = if isWildcard(tp) { atBound(wildcard(tp)) } else { tp }
+
+  static val silent: JoinReport = new SilentJoinReport()
+
+  /** Keep the source spelling in diagnostics, including the parentheses of multi-parameter functions. */
+  static def writtenForm(desc: AST.TypeDescriptor): String {
+    if desc is AST.PrimitiveType {
+      val kind = (desc as AST.PrimitiveType).kind().toString()
+      return kind.substring(0, 1).toUpperCase(java.util.Locale::ROOT) + kind.substring(1)
+    }
+    if desc is AST.ParameterizedType {
+      val p = desc as AST.ParameterizedType
+      val args = new StringJoiner(", ", "[", "]")
+      foreach tp in p.paramsList() { args.add(writtenForm(tp)) }
+      return writtenForm(p.component()) + args.toString()
+    }
+    if desc is AST.ArrayType { return writtenForm((desc as AST.ArrayType).component()) + "[]" }
+    if desc is AST.NullableType { return writtenForm((desc as AST.NullableType).inner()) + "?" }
+    if desc is AST.FunctionType {
+      val f = desc as AST.FunctionType
+      val ps = f.paramsList()
+      val result = " -> " + writtenForm(f.result())
+      if ps.size() == 1 && (ps.get(0) is AST.PrimitiveType || ps.get(0) is AST.ReferenceType) {
+        return writtenForm(ps.get(0)) + result
+      }
+      val args = new StringJoiner(", ", "(", ")")
+      foreach tp in ps { args.add(writtenForm(tp)) }
+      return args.toString() + result
+    }
+    return desc.toString()
+  }
 }

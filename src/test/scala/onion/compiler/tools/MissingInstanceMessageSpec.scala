@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import onion.compiler.{CompilerConfig, OnionCompiler, StreamInputSource, CompilationOutcome}
 
 import java.io.StringReader
@@ -15,7 +17,7 @@ class MissingInstanceMessageSpec extends AbstractShellSpec {
 
   private def errorsOf(code: String) =
     new OnionCompiler(newConfig).compile(Seq(new StreamInputSource(() => new StringReader(code), "Test.on"))) match {
-      case CompilationOutcome.Failure(errors) => errors
+      case CompileFailed(errors) => errors
       case other => fail(s"expected a compile failure, got: $other")
     }
 

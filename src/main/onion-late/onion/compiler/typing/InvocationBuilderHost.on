@@ -8,17 +8,16 @@ import {
   onion.compiler.TypedAST
   onion.compiler.Typing
   java.util.ArrayList
-  scala.jdk.javaapi.CollectionConverters
 }
 
 final class InvocationBuilderHost(val typing: Typing, val calls: CallTypingContext) {
 public:
   def resolveMethodTypeArgs(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], typeArgs: Object,
-                            classSubst: scala.collection.immutable.Map[String, TypedAST.Type], expected: TypedAST.Type): scala.collection.immutable.Map[String, TypedAST.Type] =
+                            classSubst: java.util.Map[String, TypedAST.Type], expected: TypedAST.Type): java.util.Map[String, TypedAST.Type] =
     ScalaInterop::orNull(calls.resolveMethodTypeArgs(node, method, params, typeArgs as scala.collection.immutable.List[AST.TypeNode], classSubst, expected))
-  def paramArgs(method: TypedAST.Method, classSubst: scala.collection.immutable.Map[String, TypedAST.Type],
-                methodSubst: scala.collection.immutable.Map[String, TypedAST.Type]): TypedAST.Type[] =
-    TypeSubst::paramArgs(method, classSubst, methodSubst)
+  def paramArgs(method: TypedAST.Method, classSubst: java.util.Map[String, TypedAST.Type],
+                methodSubst: java.util.Map[String, TypedAST.Type]): TypedAST.Type[] =
+    AppliedTypeViews::paramArgs(method, classSubst, methodSubst)
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
     typing.report(error, node, ScalaInterop::varargs(items))
   def CLASS_NOT_FOUND(): SemanticError =
@@ -44,23 +43,23 @@ public:
     tp.constraints()
   def lookupLocal(context: LocalContext, name: String): ClosureLocalBinding =
     context.lookup(name)
-  def substGet(subst: scala.collection.immutable.Map[String, TypedAST.Type], name: String): TypedAST.Type =
-    ScalaInterop::orNull(subst.get(name))
-  def substEntries(subst: scala.collection.immutable.Map[String, TypedAST.Type]): java.util.List[Object] {
+  def substGet(subst: java.util.Map[String, TypedAST.Type], name: String): TypedAST.Type =
+    subst.get(name)
+  def substEntries(subst: java.util.Map[String, TypedAST.Type]): java.util.List[Object] {
     val out = new ArrayList[Object]()
-    foreach entry in CollectionConverters::asJava(subst).entrySet() {
+    foreach entry in subst.entrySet() {
       out.add(entry.getKey())
       out.add(entry.getValue())
     }
     return out
   }
-  def substOf(keys: String[], values: TypedAST.Type[]): scala.collection.immutable.Map[String, TypedAST.Type] {
+  def substOf(keys: String[], values: TypedAST.Type[]): java.util.Map[String, TypedAST.Type] {
     val result = new java.util.LinkedHashMap[String, TypedAST.Type]()
     for var i: Int = 0; i < keys.length; i++ { result.put(keys[i], values[i]) }
-    return ScalaInterop::map(result)
+    return result
   }
-  def resultType(t: TypedAST.Type, classSubst: scala.collection.immutable.Map[String, TypedAST.Type],
-                 methodSubst: scala.collection.immutable.Map[String, TypedAST.Type]): TypedAST.Type =
+  def resultType(t: TypedAST.Type, classSubst: java.util.Map[String, TypedAST.Type],
+                 methodSubst: java.util.Map[String, TypedAST.Type]): TypedAST.Type =
     TypeSubst::result(t, classSubst, methodSubst)
   def withCast(term: TypedAST.Term, t: TypedAST.Type): TypedAST.Term =
     TypeSubst::withCast(term, t)

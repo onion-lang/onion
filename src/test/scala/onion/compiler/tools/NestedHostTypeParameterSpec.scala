@@ -1,5 +1,7 @@
 package onion.compiler.tools
 
+import onion.compiler.CompilerTestApi.*
+
 import java.io.StringReader
 import onion.compiler.{CompilationOutcome, CompilerConfig, OnionCompiler, StreamInputSource}
 import org.scalatest.funspec.AnyFunSpec
@@ -9,8 +11,8 @@ class NestedHostTypeParameterSpec extends AnyFunSpec {
   private def errors(src: String): String = {
     val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10)
     new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(src), "t.on"))) match {
-      case CompilationOutcome.Success(_)    => ""
-      case CompilationOutcome.Failure(errs) => errs.map(_.toString).mkString("\n")
+      case CompileSucceeded(_)    => ""
+      case CompileFailed(errs) => errs.map(_.toString).mkString("\n")
     }
   }
 

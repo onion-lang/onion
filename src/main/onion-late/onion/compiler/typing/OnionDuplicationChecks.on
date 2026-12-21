@@ -10,7 +10,7 @@ import {
   onion.compiler.Location
   onion.compiler.Modifier
   onion.compiler.TypedAST
-  scala.collection.immutable.Map as Subst
+  java.util.Map as Subst
   scala.collection.immutable.Set as Names
 }
 
@@ -135,7 +135,7 @@ final class OnionDuplicationChecks {
 
   /** The substitution a view gives its class's type parameters. */
   static def substOf(view: TypedAST.AppliedClassType): Subst[String, TypedAST.Type] =
-    TypingGlue::substOf(parameterNames(view.raw()), view.typeArguments())
+    TypeSubstitution::substOf(parameterNames(view.raw()), view.typeArguments())
 
   static def specialize(types: TypedAST.Type[], subst: Subst[String, TypedAST.Type]): TypedAST.Type[] {
     val result = new TypedAST.Type[types.length]
@@ -144,7 +144,7 @@ final class OnionDuplicationChecks {
   }
 
   static def specializeOne(tp: TypedAST.Type, subst: Subst[String, TypedAST.Type]): TypedAST.Type =
-    TypingGlue::substitute(tp, subst, TypingGlue::noSubst(), true)
+    TypeSubstitution::substituteType(tp, subst, TypeSubstitution::noSubst(), true)
 
   static def signatureKey(m: TypedAST.Method): String =
     m.name() + "\n" + DuplicationHost::methodDescriptor(m.returnType(), m.arguments())
@@ -199,7 +199,7 @@ final class OnionDuplicationChecks {
   /** The same JVM type, or a covariant reference: what a bridge can pass on. */
   static def bridgeableReturn(inherited: TypedAST.Type, own: TypedAST.Type): Boolean =
     DuplicationHost::descriptor(inherited) == DuplicationHost::descriptor(own) ||
-      (!inherited.isBasicType() && !own.isBasicType() && TypingGlue::isSuperType(inherited, own))
+      (!inherited.isBasicType() && !own.isBasicType() && TypedAST.TypeRules::isSuperType(inherited, own))
 
   /**
    * `own` takes the base's parameter types exactly (#3291): the same JVM type, the same
@@ -266,7 +266,7 @@ final class OnionDuplicationChecks {
   }
 
   static def primitiveAwareSuperType(implArg: TypedAST.Type, contractArg: TypedAST.Type, host: DuplicationHost): Boolean {
-    if TypingGlue::isSuperType(implArg, contractArg) { return true }
+    if TypedAST.TypeRules::isSuperType(implArg, contractArg) { return true }
     if isBoxable(implArg) && isClassType(contractArg) { return nameOf(host.boxed(implArg)) == nameOf(contractArg) }
     if isClassType(implArg) && isBoxable(contractArg) { return nameOf(host.boxed(contractArg)) == nameOf(implArg) }
     // `Int?` is a nullable `java.lang.Integer`, the same slot as `JInteger` (#3179).
@@ -277,7 +277,7 @@ final class OnionDuplicationChecks {
   }
 
   static def assignableAcrossBoxing(contractType: TypedAST.Type, implType: TypedAST.Type, host: DuplicationHost): Boolean {
-    if TypingGlue::isAssignable(contractType, implType) { return true }
+    if TypedAST.TypeRules::isAssignable(contractType, implType) { return true }
     if isBoxable(contractType) && isClassType(implType) { return nameOf(host.boxed(contractType)) == nameOf(implType) }
     if isClassType(contractType) && isBoxable(implType) { return nameOf(host.boxed(implType)) == nameOf(contractType) }
     return false
@@ -468,7 +468,7 @@ public:
             // unboxes or widens.
             val boxedByBridge = view.raw().typeParameters().length > 0 && view.typeArguments().length > 0 &&
               !Modifier::isAbstract(impl.modifier()) && !specializedRet.isBasicType() &&
-              isBoxable(impl.returnType()) && TypingGlue::isSuperType(specializedRet, host.boxed(impl.returnType()))
+              isBoxable(impl.returnType()) && TypedAST.TypeRules::isSuperType(specializedRet, host.boxed(impl.returnType()))
             val descriptorClash = !isTypeVariable(contract.returnType()) && !boxedByBridge &&
               (specializedRet.isBasicType() || impl.returnType().isBasicType()) && specializedRet != impl.returnType()
             if descriptorClash {
@@ -622,7 +622,7 @@ public:
     val none: TypedAST.Type? = null
     if !validTypes[index] { return none as TypedAST.Type }
     for var j: Int = 0; j < index; j++ {
-      if validTypes[j] && bodies[j].location() != catchBody.location() && TypingGlue::isSuperType(catchTypes[j], argType) {
+      if validTypes[j] && bodies[j].location() != catchBody.location() && TypedAST.TypeRules::isSuperType(catchTypes[j], argType) {
         return catchTypes[j]
       }
     }
@@ -699,7 +699,7 @@ public:
         foreach d in all {
           var overridden = false
           foreach other in all {
-            if !(other.owner === d.owner) && TypingGlue::isSuperType(asType(d.owner), asType(other.owner)) && !TypingGlue::isSuperType(asType(other.owner), asType(d.owner)) { overridden = true }
+            if !(other.owner === d.owner) && TypedAST.TypeRules::isSuperType(asType(d.owner), asType(other.owner)) && !TypedAST.TypeRules::isSuperType(asType(other.owner), asType(d.owner)) { overridden = true }
           }
           if !overridden { specific.add(d) }
         }

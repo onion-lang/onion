@@ -19,7 +19,7 @@ abstract class CallTypingContext {
   def invocations: InvocationBuilder
   def callLogic: MethodCallLogic
   def reporting: CallReportingOps
-  def methodCallFallbackSupport: MethodCallFallbackSupport
+  def extensions: ExtensionCalls
   def recordCopies: RecordCopyOps
   def methodTargets: MethodTargetOps
   def memberSelections: MemberSelections
@@ -60,7 +60,7 @@ abstract class CallTypingContext {
     method: Method,
     args: Seq[AST.Expression],
     params: Array[Term],
-    classSubst: scala.collection.immutable.Map[String, Type],
+    classSubst: java.util.Map[String, Type],
     context: LocalContext,
     expected: Type
   ): Array[Term] =
@@ -98,11 +98,11 @@ abstract class CallTypingContext {
     method: Method,
     params: Array[Term],
     typeArgs: List[AST.TypeNode],
-    classSubst: scala.collection.immutable.Map[String, Type],
+    classSubst: java.util.Map[String, Type],
     expected: Type
-  ): Option[scala.collection.immutable.Map[String, Type]] =
+  ): Option[java.util.Map[String, Type]] =
     Option(callLogic.resolveMethodTypeArgs(node, method, params, typeArgs.asJava, classSubst, expected))
-      .map(_.asInstanceOf[scala.collection.immutable.Map[String, Type]])
+      .map(_.asInstanceOf[java.util.Map[String, Type]])
 
   private[typing] def existsMethodMatching(sourceType: ObjectType, name: String, filter: Method => Boolean): Boolean =
     callLogic.existsMethodMatching(sourceType, name, m => filter(m))
@@ -151,7 +151,7 @@ abstract class CallTypingContext {
     method: Method,
     params: Array[Term],
     typeArgs: List[AST.TypeNode],
-    classSubst: scala.collection.immutable.Map[String, Type],
+    classSubst: java.util.Map[String, Type],
     expected: Type,
     context: LocalContext
   )(
@@ -169,8 +169,8 @@ abstract class CallTypingContext {
     node: AST.Node,
     method: Method,
     finalParams: Array[Term],
-    classSubst: scala.collection.immutable.Map[String, Type],
-    methodSubst: scala.collection.immutable.Map[String, Type],
+    classSubst: java.util.Map[String, Type],
+    methodSubst: java.util.Map[String, Type],
     context: LocalContext
   ): Option[Array[Term]] =
     Option(invocations.injectDictionaries(node, method, finalParams, classSubst, methodSubst, context))
@@ -306,7 +306,7 @@ abstract class CallTypingContext {
     context: LocalContext,
     expected: Type
   ): Option[Term] =
-    methodCallFallbackSupport.tryZeroArgExtensionAccess(node, name, target, targetType, context, expected)
+    Option(extensions.tryZeroArgExtensionAccess(node, name, target, targetType, context, expected))
 
   private[typing] def tryZeroArgExtensionAccessForSafeNav(
     node: AST.Node,
@@ -316,7 +316,7 @@ abstract class CallTypingContext {
     context: LocalContext,
     expected: Type
   ): Option[Term] =
-    methodCallFallbackSupport.tryZeroArgExtensionAccessForSafeNav(node, name, target, targetType, context, expected)
+    Option(extensions.tryZeroArgExtensionAccessForSafeNav(node, name, target, targetType, context, expected))
 
   private[typing] def tryExtensionMethodCallForSafeNav(
     node: AST.SafeMethodCall,
@@ -335,7 +335,8 @@ abstract class CallTypingContext {
     context: LocalContext,
     expected: Type
   ): Option[Option[Term]] =
-    methodCallFallbackSupport.tryExtensionMethodCallWithNamedArgsForSafeNav(node, target, targetType, context, expected)
+    Option(extensions.namedArgsExtensionCall(node, node.name, node.argsList.asScala.toList, node.typeArgsList.asScala.toList,
+      target, targetType, context, expected, true)).map(result => Option(result(0)))
 
   private[typing] def tryExtensionOperatorMethod(
     node: AST.Node,
@@ -345,7 +346,7 @@ abstract class CallTypingContext {
     param: Term,
     expected: Type
   ): Option[Term] =
-    methodCallFallbackSupport.tryExtensionOperatorMethod(node, name, target, targetType, param, expected)
+    Option(extensions.tryExtensionOperatorMethod(node, name, target, targetType, param, expected))
 
   private[typing] def types(terms: Array[Term]): Array[Type] =
     body.types(terms)

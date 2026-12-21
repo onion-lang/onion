@@ -35,6 +35,6 @@ public:
   def inheritedType(typ: TypedAST.Type, receiver: TypedAST.Term, declaring: TypedAST.ClassType): TypedAST.Type {
     // A member can be declared on an ancestor with different type arguments (#2033).
     val subst = TypeSubstitution::hierarchySubstitution(receiver.`type`(), declaring, TypeSubstitution::isSelfReceiver(receiver))
-    return TypeSubst::result(typ, subst, ScalaInterop::emptyMap())
+    return TypeSubst::result(typ, subst, TypeSubstitution::noSubst())
   }
 }

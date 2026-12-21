@@ -2,9 +2,9 @@ module onion.compiler.effects
 
 import {
   java.util.ArrayList
-  scala.collection.immutable.Seq as SSeq
-  scala.collection.immutable.Set as SSet
-  scala.jdk.javaapi.CollectionConverters
+  java.util.Collections
+  java.util.HashSet
+  java.util.Optional
 }
 
 /**
@@ -52,26 +52,26 @@ public:
   static val Mutate: Effect = new Effect("mutate")
 
   /** The internal mutation effect cannot appear in a tool declaration. */
-  static val all: SSeq[Effect] =
-    CollectionConverters::asScala([Read, Write, Net, Exec, Env, Clock, Rand, Console, Unknown]).toList()
-  static val `internal`: SSet[Effect] = CollectionConverters::asScala([Mutate]).toSet()
-  static val parameterized: SSet[Effect] = CollectionConverters::asScala([Read, Write, Net, Exec]).toSet()
+  static val all: List[Effect] =
+    Collections::unmodifiableList([Read, Write, Net, Exec, Env, Clock, Rand, Console, Unknown])
+  static val `internal`: Set[Effect] = Collections::singleton(Mutate)
+  static val parameterized: Set[Effect] = Collections::unmodifiableSet(new HashSet[Effect]([Read, Write, Net, Exec]))
 
-  static def parseCapability(name: String): scala.Option[Effect] {
-    foreach e in CollectionConverters::asJava(all) {
-      if e.name() == name { return new scala.Some(e) }
+  static def parseCapability(name: String): Optional[Effect] {
+    foreach e in all {
+      if e.name() == name { return Optional::of(e) }
     }
-    return scala.Option::empty()
+    return Optional::empty()
   }
 
-  static def parse(name: String): scala.Option[Effect] {
-    if name == Mutate.name() { return new scala.Some(Mutate) }
+  static def parse(name: String): Optional[Effect] {
+    if name == Mutate.name() { return Optional::of(Mutate) }
     return parseCapability(name)
   }
 
-  static def render(effects: SSet[Effect]): String {
+  static def render(effects: Set[Effect]): String {
     val names = new ArrayList[String]()
-    foreach effect in CollectionConverters::asJava(effects) { names.add(effect.name()) }
+    foreach effect in effects { names.add(effect.name()) }
     return EffectText::`instance`.render(names.toArray(new String[0]))
   }
 }

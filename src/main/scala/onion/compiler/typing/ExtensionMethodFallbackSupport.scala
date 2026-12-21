@@ -335,12 +335,6 @@ private[compiler] final class ExtensionMethodFallbackSupport(
     }
   }
 
-  private def isPublicObjectMethod(m: Method): Boolean = m.name match {
-    case "equals" => m.arguments.length == 1 && m.arguments(0).name == "java.lang.Object"
-    case "hashCode" | "toString" => m.arguments.isEmpty
-    case _ => false
-  }
-
   private def collectExtensionMethods(
     targetType: ObjectType,
     name: String,
@@ -356,43 +350,6 @@ private[compiler] final class ExtensionMethodFallbackSupport(
     // (`xs[0]` of a `List[Int]`) does not widen, as a boxed argument does not.
     if (found.nonEmpty || !widen) found
     else inOnion.widened(targetType, name).toSeq
-  }
-
-  /** `extension List[Int]` and `extension List[String]` can both declare `describe`: a block
-   *  whose type arguments differ from the receiver's own (`List[Int]`) is not a candidate
-   *  (#2457). A raw receiver type, or a different class, is not compared. A type argument
-   *  that mentions a type parameter (`extension[T] List[T]`) is left to inference. */
-  private def receiverArgumentsMatch(declared: Type, actual: ClassType): Boolean =
-    (declared, actual) match {
-      case (d: AppliedClassType, a: AppliedClassType) if d.raw.name == a.raw.name && d.typeArguments.length == a.typeArguments.length =>
-        d.typeArguments.zip(a.typeArguments).forall { (x, y) =>
-          mentionsTypeVariable(x) || (TypeRules.isSuperType(x, y) && TypeRules.isSuperType(y, x))
-        }
-      case _ => true
-    }
-
-  private def mentionsTypeVariable(tp: Type): Boolean = tp match {
-    case _: TypeVariableType => true
-    case a: AppliedClassType => a.typeArguments.exists(mentionsTypeVariable)
-    case a: ArrayType => mentionsTypeVariable(a.component)
-    case _ => false
-  }
-
-  /** A `T[]` receiver cannot bind `T` to a primitive, as in Java (#2458), so a primitive
-   *  array (`Int[]`) is matched only against a receiver of exactly its own array type. */
-  private def arrayReceiverAccepts(receiverType: Type, actual: ArrayType): Boolean = {
-    def primitiveArray(t: Type): Boolean = t match {
-      case a: ArrayType => a.dimension == 1 && a.component.isBasicType
-      case _ => false
-    }
-    if (primitiveArray(actual) || primitiveArray(receiverType)) receiverType match {
-      case a: ArrayType => a.dimension == actual.dimension && a.component == actual.component
-      case _ => false
-    }
-    else receiverType match {
-      case a: ArrayType => TypeRules.isAssignable(a, actual)
-      case _ => true
-    }
   }
 
   private def withDefaults(method: Method, finalParams: Array[Term]): Array[Term] =

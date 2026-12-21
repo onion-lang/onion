@@ -33,8 +33,10 @@ class ShapeBuildRunsOnlyPureSpec extends AnyFunSpec {
 
   /** As `build`, with each warning's code and message. */
   private def buildDetailed(src: String, timeoutMillis: Long = 10000L): (String, Seq[String], Seq[(String, String)]) = {
-    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.On, contracts = ContractMode.Check,
-      contractTimeoutMillis = timeoutMillis)
+    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10)
+      .withWarningLevel(WarningLevel.On)
+      .withContracts(ContractMode.Check)
+      .withContractTimeoutMillis(timeoutMillis)
     val out = new ByteArrayOutputStream
     val saved = System.out
     val r = try {

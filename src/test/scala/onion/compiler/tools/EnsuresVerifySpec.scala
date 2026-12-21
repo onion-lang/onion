@@ -7,8 +7,10 @@ import org.scalatest.funspec.AnyFunSpec
 /** Every method's `ensures` is proved against its body (RFC #2557, design 6). */
 class EnsuresVerifySpec extends AnyFunSpec {
   private def run(src: String) = {
-    val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10, verbose = true,
-      warningLevel = WarningLevel.On, contracts = ContractMode.Check)
+    val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10)
+      .withVerbose(true)
+      .withWarningLevel(WarningLevel.On)
+      .withContracts(ContractMode.Check)
     val buffer = new ByteArrayOutputStream()
     val old = System.err
     System.setErr(new PrintStream(buffer, true, "UTF-8"))

@@ -12,7 +12,9 @@ import org.scalatest.funspec.AnyFunSpec
 class ContractPurityLocationSpec extends AnyFunSpec {
 
   private def e0106(source: String): Seq[(Int, Int)] = {
-    val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10, runContracts = false, contracts = ContractMode.Check)
+    val config = new CompilerConfig(Seq("."), null, "UTF-8", "", 10)
+      .withRunContracts(false)
+      .withContracts(ContractMode.Check)
     val errs = new OnionCompiler(config).compile(Seq(new StreamInputSource(() => new StringReader(source), "C.on"))) match {
       case CompilationOutcome.Failure(es) => es
       case _                              => Nil

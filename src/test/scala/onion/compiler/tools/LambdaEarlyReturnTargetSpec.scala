@@ -18,7 +18,7 @@ class LambdaEarlyReturnTargetSpec extends AbstractShellSpec {
     shell.run("import { onion.Option; java.util.List; }\n" + body, name, Array())
 
   private def w12Lines(source: String): Seq[Int] = {
-    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.On)
+    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10).withWarningLevel(WarningLevel.On)
     val result = new OnionCompiler(config)
       .compileDetailed(Seq(new StreamInputSource(() => new StringReader(source), "W.on")))
     assert(!result.hasErrors, s"unexpected errors: ${result.diagnostics}")

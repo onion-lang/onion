@@ -2,19 +2,12 @@ package onion.compiler.verification
 
 import org.scalatest.funspec.AnyFunSpec
 
-/**
- * ArgGenerator produces the sample values every `law` is checked against, and until
- * now it had no tests at all: the sample count and the RNG seed were private constants
- * duplicated across two files, so nothing pinned that a counterexample was reproducible
- * or that widening the search actually widened it.
- *
- * Both are now settings, and these are the specs that hold them to their contract.
- */
+/** Deterministic sampling for law checking, including reproducible counterexamples. */
 class ArgGeneratorSpec extends AnyFunSpec {
 
-  private val loader = getClass.getClassLoader
+  import scala.jdk.CollectionConverters.*
   private def gen(t: Class[?], samples: Int = 40, seed: Long = 42L): Option[List[AnyRef]] =
-    ArgGenerator.generateValues(t, loader, samples, seed)
+    Option(SampleValues.generate(t.asInstanceOf[Class[AnyRef]], samples, seed)).map(_.asScala.toList)
 
   describe("determinism and the seed") {
     it("produces identical values for the same seed") {

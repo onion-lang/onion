@@ -7,7 +7,7 @@ import org.scalatest.funspec.AnyFunSpec
 /** A history proved through a call: the callee's contract stands in for its body (RFC #2557, design 7.3). */
 class HistoryCallProofSpec extends AnyFunSpec {
   private def compile(src: String): (Seq[String], String) = {
-    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, verbose = true, contracts = ContractMode.Check)
+    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10).withVerbose(true).withContracts(ContractMode.Check)
     val buffer = new ByteArrayOutputStream()
     val old = System.err
     System.setErr(new PrintStream(buffer, true, "UTF-8"))

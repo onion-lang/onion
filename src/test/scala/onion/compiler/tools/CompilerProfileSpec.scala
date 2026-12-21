@@ -13,14 +13,8 @@ class CompilerProfileSpec extends AnyFunSpec with Matchers {
   describe("compile profiling") {
     it("writes a JSON phase profile when enabled") {
       val output = Files.createTempFile("onion-compile-profile", ".json")
-      val config = CompilerConfig(
-        classPath = Seq("."),
-        superClass = "",
-        encoding = "UTF-8",
-        outputDirectory = "",
-        maxErrorReports = 10,
-        compileProfile = new CompileProfileSettings(true, CompileProfileFormat.Json, output.toString)
-      )
+      val config = CompilerConfig(Seq("."), "", "UTF-8", "", 10)
+        .withCompileProfile(new CompileProfileSettings(true, CompileProfileFormat.Json, output.toString))
 
       val compiler = new OnionCompiler(config)
       val result = compiler.compileDetailed(

@@ -64,8 +64,7 @@ class SeparateCompilationNullabilitySpec extends AnyFunSpec with Matchers {
       |""".stripMargin
 
   private def config(classPath: Seq[String], out: File): CompilerConfig =
-    CompilerConfig(classPath = classPath, superClass = null, encoding = "UTF-8",
-      outputDirectory = out.getAbsolutePath, maxErrorReports = 20)
+    CompilerConfig(classPath, null, "UTF-8", out.getAbsolutePath, 20)
 
   private def compile(source: String, name: String, classPath: Seq[String], out: File): Either[Seq[String], Seq[CompiledClass]] =
     new OnionCompiler(config(classPath, out)).compile(Seq(StringInputSource(source, name))) match

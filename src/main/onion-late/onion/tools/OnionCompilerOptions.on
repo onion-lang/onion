@@ -25,7 +25,7 @@ import {
   onion.compiler.pipeline.CompileProfileSettings
   onion.compiler.toolbox.MessageBundle
   onion.compiler.toolbox.Systems
-  onion.compiler.verification.ArgGenerator
+  onion.compiler.verification.SampleValues
   onion.tools.option.CommandLineParam
   onion.tools.option.NoValuedParam
   onion.tools.option.OptionConfig
@@ -149,8 +149,8 @@ public:
     return CompilerConfig::forTools(
       java.util.Arrays::asList(classpath), "", encoding as String, outputDirectory, (maxErrorReport as Integer).intValue(), verbose,
       level as WarningLevel, suppressed as Set[WarningCategory], dumpAst, dumpTypedAst, profile as CompileProfileSettings,
-      emitDebugInfo, longParam(options, CONTRACT_SEED, ArgGenerator::DefaultSeed()),
-      intParam(options, CONTRACT_SAMPLES, ArgGenerator::DefaultSamples()), contracts as ContractMode)
+      emitDebugInfo, longParam(options, CONTRACT_SEED, SampleValues::DEFAULT_SEED),
+      intParam(options, CONTRACT_SAMPLES, SampleValues::DEFAULT_SAMPLES), contracts as ContractMode)
   }
 
   /** A positive integer option, falling back to `default` when absent or unparsable. */

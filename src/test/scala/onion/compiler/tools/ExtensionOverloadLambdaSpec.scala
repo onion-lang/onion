@@ -293,7 +293,7 @@ class ExtensionOverloadLambdaSpec extends AbstractShellSpec {
           |  u + t
           |})))
           |""".stripMargin
-      val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.On)
+      val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10).withWarningLevel(WarningLevel.On)
       val result = new OnionCompiler(config).compileDetailed(Seq(new StreamInputSource(() => new StringReader(src), "w.on")))
       val w12 = result.diagnostics.warnings.filter(_.category.code == "W0012")
       assert(w12.length == 1, s"got: ${w12.map(w => s"${w.location} ${w.message}")}")
@@ -327,7 +327,7 @@ class ExtensionOverloadLambdaSpec extends AbstractShellSpec {
           |}
           |IO::println("a".outer { p -> null })
           |""".stripMargin
-      val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = WarningLevel.On)
+      val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10).withWarningLevel(WarningLevel.On)
       val result = new OnionCompiler(config).compileDetailed(Seq(new StreamInputSource(() => new StringReader(src), "w.on")))
       val w12 = result.diagnostics.warnings.filter(_.category.code == "W0012")
       assert(w12.length == 1 && w12.head.message.contains("java.lang.Object"), s"got: ${w12.map(_.message)}")

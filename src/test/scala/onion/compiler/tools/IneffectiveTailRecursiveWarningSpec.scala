@@ -21,7 +21,7 @@ class IneffectiveTailRecursiveWarningSpec extends AnyFunSpec {
     level: WarningLevel = WarningLevel.On,
     suppressed: Set[onion.compiler.WarningCategory] = Set.empty
   ) = {
-    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10, warningLevel = level, suppressedWarnings = suppressed)
+    val config = CompilerConfig(Seq("."), null, "UTF-8", "", 10).withWarningLevel(level).withSuppressedWarnings(suppressed)
     new OnionCompiler(config)
       .compileDetailed(Seq(new StreamInputSource(() => new StringReader(source), "W.on")))
   }

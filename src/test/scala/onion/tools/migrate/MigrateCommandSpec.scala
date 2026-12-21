@@ -195,7 +195,7 @@ class MigrateCommandSpec extends AnyFunSuite with Matchers:
          |  $member
          |}
          |""".stripMargin
-    val config = onion.compiler.CompilerConfig(Seq(), null, "UTF-8", "", 10, runContracts = false)
+    val config = onion.compiler.CompilerConfig(Seq(), null, "UTF-8", "", 10).withRunContracts(false)
     val classes = new onion.compiler.OnionCompiler(config)
       .compileOrThrow(Seq(onion.compiler.StringInputSource(base, "Base.on")))
     classes.foreach(c => Files.write(dir.resolve(c.className + ".class"), c.content))
@@ -877,7 +877,7 @@ class MigrateCommandSpec extends AnyFunSuite with Matchers:
         |  static def example(f: () -> Boolean): void { IO::println("ran example: " + f()) }
         |}
         |""".stripMargin
-    val config = onion.compiler.CompilerConfig(Seq(), null, "UTF-8", "", 10, runContracts = false)
+    val config = onion.compiler.CompilerConfig(Seq(), null, "UTF-8", "", 10).withRunContracts(false)
     new onion.compiler.OnionCompiler(config)
       .compileOrThrow(Seq(onion.compiler.StringInputSource(lib, "lib.on")))
       .foreach { c =>

@@ -206,8 +206,8 @@ class LibraryEffectTableSpec extends AnyFunSpec {
     }
 
     it("can be silenced with --Wno") {
-      val config = CompilerConfig(Seq(malformedJar.toString), null, "UTF-8", "", 100,
-        suppressedWarnings = Set(onion.compiler.WarningCategory.LibraryEffectTableMalformed))
+      val config = CompilerConfig(Seq(malformedJar.toString), null, "UTF-8", "", 100)
+        .withSuppressedWarnings(Set(onion.compiler.WarningCategory.LibraryEffectTableMalformed))
       val r = new OnionCompiler(config).compileDetailed(Seq(new StreamInputSource(() => new StringReader(
         s"""import { $Weather }
            |tool weather(city: String): Int requires { unknown, console } {

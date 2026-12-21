@@ -32,12 +32,19 @@ Scala. The parser, the typing passes and the tools can use these directly.
 
 | Area | Early Onion source |
 |---|---|
+| Compiler options and contract modes | `CompilerConfig.on` |
+| Contract sample values, sample count and seed | `verification/SampleValues.on` |
 | File, string and reader-backed inputs | `InputSource.on`, `source/Sources.on` |
 | Source spans, diagnostic values and context | `Location.on`, `DiagnosticValues.on`, `diagnostics/Diagnostic.on` |
 | Phase diagnostics and failure types | `diagnostics/DiagnosticBag.on`, `exceptions/Exceptions.on` |
 | Error and warning codes, including `--Wno` aliases | `SemanticError.on`, `Warning.on` |
 | Warning collection and localized messages | `WarningReporter.on`, `toolbox/MessageBundle.on` |
 | Syntax error excerpts and expected tokens | `parser/SourceContext.on`, `parser/ExpectedTokenFormatter.on` |
+
+`CompilerConfig` keeps the five-argument constructor. For optional settings use
+`config.withWarningLevel(level)` or `config.withContracts(mode)`. Each call returns
+a new configuration and preserves other settings. `CompilerConfig.forEditor`
+disables contract execution so validation never runs a half-written predicate.
 
 `DiagnosticBag` returns a new snapshot on each addition. `DiagnosticRenderer.on`
 prints warnings before errors and delegates source excerpts and typed class dumps

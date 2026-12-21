@@ -87,7 +87,7 @@ class PipelineRunnerSpec extends AnyFunSpec with Matchers {
     }
 
     it("promotes warnings to errors when warning level is error") {
-      val config = CompilerConfig(Seq("."), "", "UTF-8", "", 10, warningLevel = WarningLevel.Error)
+      val config = CompilerConfig(Seq("."), "", "UTF-8", "", 10).withWarningLevel(WarningLevel.Error)
       val request = new CompilationRequest(
         Seq(
           new StreamInputSource(

@@ -179,8 +179,8 @@ public:
     val result = new TypedAST.Type[typeParams.length]
     for var i: Int = 0; i < typeParams.length; i++ {
       val name = typeParams[i].name()
-      if !bindings.contains(name) { return null }
-      result[i] = bindings.apply(name)
+      if !bindings.containsKey(name) { return null }
+      result[i] = bindings.get(name)
     }
     return result
   }

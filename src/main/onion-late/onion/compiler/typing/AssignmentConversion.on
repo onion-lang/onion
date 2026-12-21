@@ -88,8 +88,8 @@ final class AssignmentConversion(val host: BodyHost) {
     foreach p in method.typeParameters() { if p.name() == name { return false } }
     if !readsElement(call) { return false }
     val bindings = TypeSubstitution::hierarchySubstitution(call.target().`type`(), method.affiliation(), false)
-    val arg = bindings.get(name)
-    return arg.isDefined() && nonNullArgument(arg.get())
+    val arg: TypedAST.Type? = bindings.get(name)
+    return arg != null && nonNullArgument(arg)
   }
 
   // sum uses a standard Numeric zero. min/max return an element of the input.

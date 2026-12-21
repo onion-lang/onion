@@ -12,7 +12,6 @@ class JvmRuntimeSpec extends AnyFunSpec with Matchers:
       val runtime = JvmRuntime.current()
 
       Files.isRegularFile(runtime.javaExecutable) shouldBe true
-      runtime.classPath should include ("scala")
       runtime.classPath.split(java.io.File.pathSeparator).exists { entry =>
         entry.contains("classes") || entry.endsWith(".jar")
       } shouldBe true
@@ -23,6 +22,9 @@ class JvmRuntimeSpec extends AnyFunSpec with Matchers:
       scala.util.Using.resource(new java.net.URLClassLoader(urls, ClassLoader.getPlatformClassLoader)): loader =>
         for name <- Seq("onion.Function0", "onion.compiler.OnionCompiler", "onion.tools.ScriptRunner") do
           loader.loadClass(name).getName shouldBe name
+        // Test dependencies must never leak into the compiler's child JVM.
+        for name <- Seq("scala.Option", "scala.deriving.Mirror") do
+          assertThrows[ClassNotFoundException](loader.loadClass(name))
 
   describe("SystemProcessLauncher"):
     it("captures stdout, stderr, and exit code"):

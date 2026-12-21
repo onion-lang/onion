@@ -1,6 +1,6 @@
 package onion.compiler.rewrite
 
-import onion.compiler.{AST, ASTWalk, CompileError, CompilerConfig, JsonShapeComponents, Location, ScalarConversion, ScalarConversions, SemanticError, ShapeFormats}
+import onion.compiler.{AST, CompileError, CompilerConfig, JsonShapeComponents, Location, ScalarConversion, ScalarConversions, SemanticError, ShapeFormats}
 import onion.compiler.exceptions.CompilationException
 import onion.compiler.toolbox.Message
 
@@ -39,20 +39,6 @@ object Glue {
   def duplicateTraitInstance: String = SemanticError.DUPLICATE_TRAIT_INSTANCE.errorCode
   def duplicateExtensionBlock: String = SemanticError.DUPLICATE_EXTENSION_BLOCK.errorCode
 
-  /** The names of the identifiers under `node`, itself included. */
-  def idNames(node: AST.Node): java.util.Set[String] = {
-    val names = new java.util.HashSet[String]()
-    def visit(n: AST.Node): Unit = {
-      n match {
-        case id: AST.Id => names.add(id.name)
-        case _ => ()
-      }
-      ASTWalk.visitChildren(n)(visit)
-    }
-    visit(node)
-    names
-  }
-
   def firstJsonClause(record: AST.RecordDeclaration): AST.ShapeClause = JsonShapeComponents.firstJsonClause(record).orNull
   def shapeFactoryFor(format: String): String = ShapeFormats.factoryFor(format).orNull
   def isJsonFormat(format: String): Boolean = JsonShapeComponents.isJsonFormat(format)
@@ -60,13 +46,6 @@ object Glue {
   def isPlainJsonScalar(tag: String): Boolean = JsonShapeComponents.isPlainScalar(tag)
   def nestedJsonRecordOf(typeRef: AST.TypeNode): AST.TypeDescriptor = JsonShapeComponents.nestedRecordOfAst(typeRef).orNull
   def hiddenShapeMethod: String = JsonShapeComponents.HiddenShapeMethod
-
-  // Scala tuples in a list, which Onion has no literal for.
-  def oneCase(pattern: AST.Pattern, body: AST.BlockExpression): List[(List[AST.Pattern], AST.BlockExpression)] =
-    List((List(pattern), body))
-  def oneCatch(arg: AST.Argument, body: AST.BlockExpression): List[(AST.Argument, AST.BlockExpression)] =
-    List((arg, body))
-  def noResources: List[AST.LocalVariableDeclaration] = Nil
 
   def plainError(location: Location, message: String): CompileError = CompileError("", location, message)
 

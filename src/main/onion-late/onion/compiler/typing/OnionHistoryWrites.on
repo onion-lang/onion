@@ -263,21 +263,14 @@ final class HistoryAnalysis(val host: HistoryWritePass) {
   /** Two clauses spelled the same, wherever they are written. */
   static def sameClause(a: Object?, b: Object?): Boolean {
     if a is Location && b is Location { return true }
-    if a is AST.Tree && b is AST.Tree {
-      if a.getClass() != b.getClass() { return false }
-      val left = (a as AST.Tree).components()
-      val right = (b as AST.Tree).components()
+    if a is AST.Tree && b is AST.Tree && a.getClass() != b.getClass() { return false }
+    if a is java.util.Set || b is java.util.Set { return java.util.Objects::equals(a, b) }
+    val left = AST::parts(a)
+    val right = AST::parts(b)
+    if left != null && right != null {
+      if left.length != right.length { return false }
       for var i: Int = 0; i < left.length; i++ {
         if !sameClause(left[i], right[i]) { return false }
-      }
-      return true
-    }
-    if a is scala.Product && b is scala.Product {
-      val x = a as scala.Product
-      val y = b as scala.Product
-      if x.getClass() != y.getClass() || x.productArity() != y.productArity() { return false }
-      for var i: Int = 0; i < x.productArity(); i++ {
-        if !sameClause(x.productElement(i), y.productElement(i)) { return false }
       }
       return true
     }

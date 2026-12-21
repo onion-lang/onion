@@ -1,0 +1,51 @@
+module onion.compiler.typing
+
+import {
+  java.util.HashSet
+  java.util.IdentityHashMap
+  onion.compiler.AST
+  scala.collection.immutable.Set as Names
+}
+
+/** An over-approximation for narrowing memo keys. The cache lives for one typing
+ * session and compares nodes by identity. All strings count here, including
+ * member names that are not themselves identifier nodes.
+ */
+final class MentionedNames {
+  val memo: IdentityHashMap[Object, Names[String]] = new IdentityHashMap[Object, Names[String]]()
+
+  static def collect(value: Object?, names: HashSet[String], identifiersOnly: Boolean): void {
+    if value is String {
+      if !identifiersOnly { names.add(value as String) }
+      return
+    }
+    if value is AST.Id {
+      names.add((value as AST.Id).name())
+      return
+    }
+    val parts = AST::parts(value)
+    if parts != null {
+      foreach part: Object in parts { collect(part, names, identifiersOnly) }
+    }
+  }
+
+public:
+  def this {}
+
+  def of(node: Object): Names[String] {
+    val cached: Names[String]? = memo.get(node)
+    if cached != null { return cached }
+    val names = new HashSet[String]()
+    collect(node, names, false)
+    val result = AST::toScalaSet(names)
+    memo.put(node, result)
+    return result
+  }
+
+  /** All identifier nodes in a contract, even inside a nested closure. */
+  static def identifiersIn(clause: AST.Expression): java.util.Set[String] {
+    val names = new HashSet[String]()
+    collect(clause, names, true)
+    return names
+  }
+}

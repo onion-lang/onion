@@ -1,0 +1,112 @@
+module onion.compiler.verification
+
+import {
+  java.util.ArrayList
+  java.util.List
+  java.util.Map
+  java.util.TreeSet
+  onion.compiler.AST
+  onion.compiler.ClassTable
+  onion.compiler.CompileError
+  onion.compiler.CompileWarning
+  onion.compiler.CompilerConfig
+  onion.compiler.Location
+  onion.compiler.TypedAST
+  onion.compiler.WarningLevel
+  onion.compiler.contracts.ContractTable
+  onion.compiler.effects.Effect
+  onion.compiler.effects.EffectInference
+  onion.compiler.effects.EffectTable
+  onion.compiler.typing.HistoryWritePass
+  scala.Option as SOption
+  scala.collection.immutable.Map as SMap
+  scala.collection.immutable.Seq as SSeq
+  scala.collection.immutable.Set as SSet
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/** The history checker needs both imported contracts and this build's typed bindings. */
+final class VerificationGlue {
+public:
+  static def error(file: String?, location: Location?, message: String, code: String): CompileError =
+    new CompileError(file, location, message, SOption::apply(code))
+
+  static def shown(config: CompilerConfig, warnings: List[CompileWarning]): SSeq[CompileWarning] {
+    val kept = new ArrayList[CompileWarning]()
+    if config.warningLevel() != WarningLevel::Off {
+      foreach warning in warnings {
+        if !config.suppressedWarnings().contains(warning.category()) { kept.add(warning) }
+      }
+    }
+    return CollectionConverters::asScala(kept).toSeq()
+  }
+
+  static def shapeEntry(): ContractTable.RoundTrip = ContractTable::forInterface("onion.Shape").get() as ContractTable.RoundTrip
+
+  static def historyAnalysis(config: CompilerConfig, bindings: SOption[SMap[AST.Node, TypedAST.Node]]): HistoryWritePass {
+    val path = String::join(java.io.File::pathSeparator, CollectionConverters::asJava(config.classPath()))
+    val table = new ClassTable(path, SOption::apply(ClassTable::shared()))
+    return new HistoryWritePass(null, (name: String) -> table.load(name),
+      (node: AST.Node) -> if bindings.isDefined() { bindings.get().get(node) } else { SOption::empty[TypedAST.Node]() })
+  }
+
+  static def before(repro: HistoryWritePass.Repro): Map[String, JInteger] {
+    val values = new java.util.HashMap[String, JInteger]()
+    val entries = repro.before().iterator()
+    while entries.hasNext() {
+      val pair = entries.next()
+      values.put(pair._1(), pair._2() as JInteger)
+    }
+    return values
+  }
+
+  static def argNames(repro: HistoryWritePass.Repro): List[String] {
+    val names = new ArrayList[String]()
+    foreach arg in repro.method().argsList() { names.add(arg.name()) }
+    return names
+  }
+}
+
+/** The build runs only code whose effects stay inside the program. */
+final class UnitEffects {
+  val typed: SSeq[TypedAST.ClassDefinition]
+  val table: EffectTable.Table
+  val effects: SMap[Object, SSet[Effect]]
+
+  static def outsideNames(set: SSet[Effect]): TreeSet[String] {
+    val names = new TreeSet[String]()
+    foreach effect in CollectionConverters::asJava(set) {
+      if effect.name() != "mutate" { names.add(effect.name()) }
+    }
+    return names
+  }
+
+public:
+  def this(config: CompilerConfig, typed: SSeq[TypedAST.ClassDefinition]) {
+    this.typed = typed
+    this.table = EffectTable::forClasspath(config.classPath()).table()
+    this.effects = EffectInference::inferUnits(typed, table, true)._2()
+  }
+
+  def outside(unit: Object): TreeSet[String] {
+    val found = effects.get(unit)
+    if found.isDefined() { return outsideNames(found.get()) }
+    val unknown = new TreeSet[String]()
+    unknown.add("unknown")
+    return unknown
+  }
+
+  def known(unit: Object): Boolean = effects.contains(unit)
+  def classInit(cls: TypedAST.ClassDefinition): Object = new EffectInference.ClassInit(cls)
+
+  def firstOutsideCall(body: TypedAST.ActionStatement, owner: TypedAST.ClassDefinition): String? {
+    val sites = EffectInference::callSites(body, typed, effects, table, owner, true)
+    foreach site in CollectionConverters::asJava(sites) {
+      if !outsideNames(site.effects()).isEmpty() {
+        val init = site.initializerOf()
+        return if init.isDefined() { "init:" + init.get() } else { "call:" + site.callee() }
+      }
+    }
+    return null
+  }
+}

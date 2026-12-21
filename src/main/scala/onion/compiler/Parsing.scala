@@ -36,12 +36,22 @@ class Parsing(config: CompilerConfig) extends AnyRef
 
   def newEnvironment(source: Seq[InputSource]): Null = null
 
+  private val fileParsing: SourceFileParsing = SourceFileParsing.create(new ParsingHost(maxErrorsPerFile))
+  private def inOnion: SourceFileParsing = if (fileParsing == null || StandIns.forced) null else fileParsing
+
   def processBody(source: Seq[InputSource], environment: Null): Seq[AST.CompilationUnit] = {
     val buffer = new ArrayBuffer[AST.CompilationUnit]()
     val problems = new ArrayBuffer[CompileError]()
 
     for (i <- source.indices) {
-      parseFile(source(i), buffer, problems)
+      val parsing = inOnion
+      if (parsing != null) {
+        val units = new java.util.ArrayList[AST.CompilationUnit]()
+        val errors = new java.util.ArrayList[CompileError]()
+        parsing.parseFile(source(i), units, errors)
+        units.forEach(buffer += _)
+        errors.forEach(problems += _)
+      } else standInParseFile(source(i), buffer, problems)
     }
 
     if (problems.nonEmpty) throw new CompilationException(problems.toSeq)
@@ -67,7 +77,7 @@ class Parsing(config: CompilerConfig) extends AnyRef
     } else text
   }
 
-  private def parseFile(
+  private def standInParseFile(
     source: InputSource,
     units: ArrayBuffer[AST.CompilationUnit],
     problems: ArrayBuffer[CompileError]

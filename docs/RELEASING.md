@@ -84,18 +84,15 @@ is no manual `version := ...` line to update in `build.sbt`.
      java -cp onion-<version>.jar onion.tools.ScriptRunner run/Hello.on
      ```
 
-## After the release: move the stage 0 pin
+## The stage 0 seed
 
-The build compiles `src/main/onion` with a released compiler first
-([the bootstrap](design/self-hosting-bootstrap.md)). Moving the pin lets those sources use
-what the new release added.
+The build compiles `src/main/onion` and `src/main/onion-late` with a compiler checked into
+the repository, `bootstrap/seed/onion-seed.jar` ([the bootstrap](design/self-hosting-bootstrap.md)).
+A release does not change it.
 
-1. Wait until the new version is on Maven Central.
-2. Set `stage0Version` in `build.sbt` to it, in an ordinary pull request.
-3. In the same pull request, drop any workaround that was waiting for it (search
-   `src/main/onion` for the old form).
-
-Not urgent: an old pin keeps working as long as the sources compile with it.
+- Refresh it with `sbt updateSeed`, in an ordinary pull request, when a source in the build
+  needs a feature the seed lacks. Drop the workaround in the same pull request.
+- Not urgent otherwise: an old seed keeps working as long as the sources compile with it.
 
 ## Local artifact inspection
 

@@ -1,0 +1,36 @@
+module onion.compiler
+
+/** A processing step with its own per-input environment. */
+abstract class Processor[A, B, E] {
+protected:
+  abstract def processBody(source: A, environment: E): B;
+  def preprocess(source: A): void { }
+  def postprocess(source: A, result: B): void { }
+
+public:
+  def this { }
+  abstract def newEnvironment(source: A): E;
+
+  final def process(source: A): B {
+    preprocess(source)
+    val result = processBody(source, newEnvironment(source))
+    postprocess(source, result)
+    return result
+  }
+
+  def andThen[C, D](nextUnit: Processor[B, C, D]): Processor[A, C, Object?] =
+    new ProcessorChain[A, B, C, E, D](this, nextUnit)
+}
+
+final class ProcessorChain[A, B, C, E, D] extends Processor[A, C, Object?] {
+  val first: Processor[A, B, E]
+  val second: Processor[B, C, D]
+protected:
+  override def processBody(source: A, environment: Object?): C = second.process(first.process(source))
+public:
+  def this(first: Processor[A, B, E], second: Processor[B, C, D]) {
+    this.first = first
+    this.second = second
+  }
+  override def newEnvironment(source: A): Object? = null
+}

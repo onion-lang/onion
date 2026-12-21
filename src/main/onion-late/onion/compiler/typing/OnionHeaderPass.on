@@ -403,14 +403,10 @@ public:
     if imports == null { return new String[0] }
     return pairs(imports.staticImportsList())
   }
-  def defaultStaticImports(): String[] {
-    val out = new ArrayList[String]()
-    foreach c in scala.jdk.javaapi.CollectionConverters::asJava(onion.compiler.DefaultStaticImports::classes()) { out.add(c as String) }
-    return strings(out)
-  }
+  def defaultStaticImports(): String[] = onion.compiler.DefaultStaticImports::names().toArray(new String[0])
 
-  def importItem(name: String, dotted: String): ImportItem = new ImportItem(name, ScalaInterop::seq(dotted.split("\\.")))
-  def importItem(name: String, segments: String[]): ImportItem = new ImportItem(name, ScalaInterop::seq(segments))
+  def importItem(name: String, dotted: String): ImportItem = new ImportItem(name, dotted.split("\\."))
+  def importItem(name: String, segments: String[]): ImportItem = new ImportItem(name, segments)
   def importSeq(items: java.util.List[ImportItem]): Imports[ImportItem] = ScalaInterop::list(items)
 
   def memberClassCandidates(outer: TypedAST.ClassType, prefix: String): String[] {

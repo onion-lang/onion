@@ -1,0 +1,18 @@
+module onion.compiler
+
+import {
+  scala.Option as SOption
+  scala.collection.immutable.Seq as SSeq
+}
+
+/** Success or failure of a compilation, with extractors for Scala callers. */
+sealed interface CompilationOutcome {
+  record Success(classes: SSeq[CompiledClass]) conforms CompilationOutcome {
+  public:
+    static def unapply(value: Success): SOption[SSeq[CompiledClass]] = new scala.Some(value.classes())
+  }
+  record Failure(errors: SSeq[CompileError]) conforms CompilationOutcome {
+  public:
+    static def unapply(value: Failure): SOption[SSeq[CompileError]] = new scala.Some(value.errors())
+  }
+}

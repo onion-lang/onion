@@ -1,0 +1,57 @@
+module onion.compiler
+
+import {
+  java.nio.charset.Charset
+  java.util.ArrayList
+  java.util.List
+  onion.compiler.exceptions.CompilationException
+  onion.compiler.pipeline.CompilationRequest
+  onion.compiler.pipeline.CompilationResult
+  onion.compiler.pipeline.PipelineRunner
+  onion.compiler.source.InputSourceAdapter
+  scala.collection.immutable.Seq as SSeq
+  scala.jdk.javaapi.CollectionConverters
+}
+
+/** Compile files or in-memory sources, with a fresh set of phases for every request. */
+class OnionCompiler {
+  val settings: CompilerConfig
+
+  def sourceCharset(): Charset {
+    try {
+      return Charset::forName(settings.encoding())
+    } catch e: Exception {
+      return Charset::defaultCharset()
+    }
+  }
+
+  static def checked(result: CompilationResult): SSeq[CompiledClass] {
+    if result.hasErrors() { throw new CompilationException(result.allErrors()) }
+    return result.classes()
+  }
+
+public:
+  def this(config: CompilerConfig) { this.settings = config }
+  def config(): CompilerConfig = settings
+
+  def compile(fileNames: String[]): CompilationOutcome = compileDetailed(fileNames).toOutcome()
+  def compile(sources: SSeq[InputSource]): CompilationOutcome = compileDetailed(sources).toOutcome()
+
+  def compileDetailed(fileNames: String[]): CompilationResult {
+    val charset = sourceCharset()
+    val sources = new ArrayList[InputSource]()
+    foreach name in fileNames { sources.add(new FileInputSource(name, charset)) }
+    return compileSources(sources)
+  }
+
+  def compileSources(sources: List[InputSource]): CompilationResult =
+    compileDetailed(CollectionConverters::asScala(sources).toSeq())
+
+  def compileDetailed(sources: SSeq[InputSource]): CompilationResult {
+    val request = new CompilationRequest(InputSourceAdapter::fromInputSources(sources), settings)
+    return new PipelineRunner(PipelineRunner::defaultPhases(settings)).run(request)
+  }
+
+  def compileOrThrow(fileNames: String[]): SSeq[CompiledClass] = checked(compileDetailed(fileNames))
+  def compileOrThrow(sources: SSeq[InputSource]): SSeq[CompiledClass] = checked(compileDetailed(sources))
+}

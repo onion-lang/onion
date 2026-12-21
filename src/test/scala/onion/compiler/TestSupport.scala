@@ -302,15 +302,15 @@ object TestSupport extends Assertions {
 
   /** Rewrite a compilation unit */
   def rewrite(unit: AST.CompilationUnit): AST.CompilationUnit =
-    onion.compiler.rewrite.RewritingPhase.rewrite(rewritingConfig, Seq(unit)).head
+    ScalaAstInterop.rewrite(rewritingConfig, Seq(unit)).head
 
   /** Rewrite an expression */
   def rewriteExpression(expr: AST.Expression): AST.Expression =
-    createRewriting.rewriteExpression(expr)
+    ScalaAstInterop.rewriteExpression(createRewriting, expr)
 
   /** Rewrite a block expression */
   def rewriteBlock(block: AST.BlockExpression): AST.BlockExpression =
-    createRewriting.rewriteBlockExpression(block)
+    ScalaAstInterop.rewriteBlock(createRewriting, block)
 
   // ============================================
   // Assertion Helpers

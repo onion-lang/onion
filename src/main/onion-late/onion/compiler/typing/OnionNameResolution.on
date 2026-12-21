@@ -491,7 +491,7 @@ public:
   def compiledClassCount(): Int = context.typing().table_().classes().size()
   def compiledClassNames(): String[] {
     val names = new java.util.ArrayList[String]()
-    foreach c in javaList(context.typing().table_().classes().values() as scala.collection.Seq[Object]) { names.add((c as TypedAST.ClassDefinition).name()) }
+    foreach c in context.typing().table_().classes().values() { names.add((c as TypedAST.ClassDefinition).name()) }
     return strings(names)
   }
   def loadArray(component: TypedAST.Type, dimension: Int): TypedAST.Type = context.typing().table_().loadArray(component, dimension)

@@ -9,7 +9,12 @@ parsing -> rewriting -> typing -> tail calls -> mutual recursion -> bytecode -> 
 
 | Part | Onion source |
 |---|---|
-| The phase loop, the phase list, the request, the default run | `pipeline/PipelineRunner.on` |
+| The phase loop, the phase list, the request | `pipeline/PipelineRunner.on` |
+| Public entry point for files and in-memory sources | `OnionCompiler.on` |
+| Per-run diagnostics, intermediate trees and timers | `pipeline/PhaseContext.on` |
+| Result and profile construction | `pipeline/CompilationResult.on` |
+| Profile settings and records | `src/main/onion/onion/compiler/pipeline/CompileProfile.on` (stage 0) |
+| Rewriting phase | `rewrite/RewritingPhase.on` |
 | Parsing phase and the per-file parse loop | `parser/ParsingPhase.on`, `Parsing.on` |
 | Typing phase (runs `Typing`) | `typing/TypingPhase.on` |
 | Bytecode phase | `backend/BytecodeGenerationPhase.on` |
@@ -28,20 +33,22 @@ What the loop does:
 
 ## What stays in Scala, and why
 
-`OnionCompiler` stays as a thin Scala facade: Scala tools still call it. It loads the Onion run
-(`DefaultCompilerRun`) by name through the `CompilerRun` trait. These types stay too, because
-Scala code still names them: `CompilerPhase`, `PhaseContext` (the verification and rewriting
-phases), `CompilationResult`, `CompilationOutcome`, `DebugArtifacts`, `PhaseTiming`,
-`CompileProfile*` (the facade and `CompilerConfig`), `Processor` (`Typing`, the optimizations),
-and `ASTBuilder` (the JavaCC parser, which is Java). Move each once its Scala users are gone
-([self-hosting-endgame.md](self-hosting-endgame.md), "The rule: top-down").
+`OnionCompiler` constructs the pipeline directly. Its `compileSources` method
+accepts a JVM list. The overloads accepting a Scala `Seq` remain available for
+callers that use them.
+
+`CompilerConfig` reads the profile settings during the Scala build, so profile
+records live in stage 0. `CompilationOutcome.on` provides nested success and failure
+records with extractors that let Scala callers continue to pattern match. The typing and optimization
+implementations use the Scala `Processor` type.
 
 ## A trap for specs
 
 A class compiled by Onion names a member of a Scala object by its JVM name
 (`AST$CompilationUnit`) in its generic signature, and Scala cannot resolve it. A spec that
 receives such a type casts it (`.asInstanceOf[Seq[AST.CompilationUnit]]`) or builds the value
-reflectively (`PipelineRunnerSpec`).
+reflectively (`PipelineRunnerSpec`). The tests also use `ScalaAstInterop` to supply the
+missing inner-class metadata for the rewriting and effect checks.
 
 ## History
 

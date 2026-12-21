@@ -43,7 +43,7 @@ final class OnionShell {
     try {
       val sources = new ArrayList[InputSource]()
       sources.add(new StringInputSource(script, fileName))
-      return new OnionCompiler(config).compileDetailed(CollectionConverters::asScala(sources).toSeq())
+      return new OnionCompiler(config).compileSources(sources)
     } finally {
       thread.setContextClassLoader(previous as ClassLoader)
     }
@@ -93,8 +93,7 @@ public:
     val thread = Thread::currentThread()
     val previous: ClassLoader? = thread.getContextClassLoader()
     try {
-      val loader = new OnionClassLoader(classLoader, CollectionConverters::asScala(classpath).toSeq(),
-        CollectionConverters::asScala(classes).toSeq())
+      val loader = new OnionClassLoader(classLoader, classpath, classes)
       thread.setContextClassLoader(loader)
       val search = ScriptEntryPoint::find(loader, names)
       val method = search.method()

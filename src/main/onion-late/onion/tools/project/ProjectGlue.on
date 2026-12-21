@@ -61,7 +61,7 @@ public:
     for var i: Int = 0; i < names.size(); i++ {
       inputs.add(new StringInputSource(new String(contents[i], StandardCharsets::UTF_8), names[i]))
     }
-    val compiled = new OnionCompiler(config).compileDetailed(CollectionConverters::asScala(inputs).toSeq())
+    val compiled = new OnionCompiler(config).compileSources(inputs)
     DiagnosticRenderer::printDiagnostics(compiled.diagnostics(), diagnostics)
     val parsed = compiled.debugArtifacts().parsedUnits()
     val units: List[AST.CompilationUnit]? = if parsed.isDefined() { CollectionConverters::asJava(parsed.get()) } else { null }

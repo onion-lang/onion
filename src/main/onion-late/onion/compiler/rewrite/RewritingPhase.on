@@ -1,0 +1,29 @@
+module onion.compiler.rewrite
+
+import {
+  java.util.List
+  onion.compiler.AST
+  onion.compiler.CompilerConfig
+  onion.compiler.pipeline.CompilerPhase
+  onion.compiler.pipeline.PhaseContext
+  scala.collection.immutable.Seq as SSeq
+  scala.jdk.javaapi.CollectionConverters
+}
+
+interface UnitRewriter {
+  def rewriteAll(source: List[AST.CompilationUnit]): List[AST.CompilationUnit]
+  def rewriteExpression(expression: AST.Expression): AST.Expression
+  def rewriteBlockExpression(block: AST.BlockExpression): AST.BlockExpression
+}
+
+/** Phase 2: lower surface syntax before typing. */
+final class RewritingPhase conforms CompilerPhase[SSeq[AST.CompilationUnit], SSeq[AST.CompilationUnit]] {
+  val config: CompilerConfig
+public:
+  def this(config: CompilerConfig) { this.config = config }
+  def name(): String = "Rewriting"
+  def run(input: SSeq[AST.CompilationUnit], ctx: PhaseContext): SSeq[AST.CompilationUnit] = rewrite(config, input)
+  static def create(config: CompilerConfig): UnitRewriter = new OnionRewriting(config)
+  static def rewrite(config: CompilerConfig, input: SSeq[AST.CompilationUnit]): SSeq[AST.CompilationUnit] =
+    CollectionConverters::asScala(create(config).rewriteAll(CollectionConverters::asJava(input))).toSeq()
+}

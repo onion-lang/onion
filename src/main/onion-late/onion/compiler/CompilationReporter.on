@@ -20,7 +20,7 @@ public:
 
   /** Prints `errors` to the console's error stream. */
   static def printErrors(errors: scala.collection.immutable.Seq[CompileError]): void {
-    DiagnosticRenderer::printErrors(errors, scala.Console::err())
+    DiagnosticRenderer::printErrors(errors, System::err)
   }
 
   /** `errors` as the lines `printErrors` would print. */

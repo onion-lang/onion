@@ -112,7 +112,7 @@ public:
 
   /** A class loader over the classpath and the classes just compiled. */
   static def loaderFor(config: CompilerConfig, classes: ScalaSeq[CompiledClass]): OnionClassLoader =
-    new OnionClassLoader(OnionClassLoader::class.getClassLoader(), config.classPath(), classes)
+    new OnionClassLoader(OnionClassLoader::class.getClassLoader(), CollectionConverters::asJava(config.classPath()), CollectionConverters::asJava(classes))
 
   /** Adds what `--warn off` and `--Wno` leave of `warnings`, then fails with `errors`, if any. */
   static def report(config: CompilerConfig, ctx: PhaseContext, warnings: List[CompileWarning], errors: List[CompileError]): void {
@@ -474,7 +474,7 @@ public:
 
   def run(classes: ScalaSeq[CompiledClass], ctx: PhaseContext): void {
     if !ContractRuns::checking(config) { return }
-    val units: ScalaSeq[AST.CompilationUnit]? = VerificationGlue::rewrittenUnits(ctx)
+    val units: ScalaSeq[AST.CompilationUnit]? = ctx.rewrittenUnits()
     if units == null { return }
     val running = new OnionBuildRunning()
     val candidates = new ArrayList[PredicateCandidate]()
@@ -487,7 +487,7 @@ public:
     thread.setContextClassLoader(loader)
     val errors = new ArrayList[CompileError]()
     val warnings = new ArrayList[CompileWarning]()
-    val build = new OnionBuildRun(config, VerificationGlue::typedClasses(ctx))
+    val build = new OnionBuildRun(config, ctx.typedClasses())
     val names = new ArrayList[String]()
     foreach cc in CollectionConverters::asJava(classes) { names.add(cc.className()) }
     val notRun = ContractRuns::category("PredicateNotRun")
@@ -580,9 +580,9 @@ public:
     // `runtime` is `check` plus guards, so it replays the same counterexamples (#3614, RFC #3630).
     val mode = config.contracts()
     if (mode != ContractMode::valueOf("Check") && mode != ContractMode::valueOf("Runtime")) || !config.runContracts() { return }
-    val units: ScalaSeq[AST.CompilationUnit]? = VerificationGlue::rewrittenUnits(ctx)
+    val units: ScalaSeq[AST.CompilationUnit]? = ctx.rewrittenUnits()
     if units == null { return }
-    val analysis = VerificationGlue::historyAnalysis(config, ctx)
+    val analysis = VerificationGlue::historyAnalysis(config, ctx.debugArtifacts().typedBindings())
     val repros = VerificationGlue::counterexamples(analysis, units as ScalaSeq[AST.CompilationUnit])
     // A proved history prints nothing by default; --verbose lists what the solver proved.
     if config.verbose() {
@@ -600,7 +600,7 @@ public:
     val errors = new ArrayList[CompileError]()
     val warnings = new ArrayList[CompileWarning]()
     try {
-      val build = new OnionBuildRun(config, VerificationGlue::typedClasses(ctx))
+      val build = new OnionBuildRun(config, ctx.typedClasses())
       val running = new OnionBuildRunning()
       foreach r in repros {
         val location = r.method().location()
@@ -765,7 +765,7 @@ public:
     thread.setContextClassLoader(loader)
     val errors = new ArrayList[CompileError]()
     val warnings = new ArrayList[CompileWarning]()
-    val build = new OnionBuildRun(config, VerificationGlue::typedClasses(ctx))
+    val build = new OnionBuildRun(config, ctx.typedClasses())
     val running = new OnionBuildRunning()
     try {
       foreach cc in CollectionConverters::asJava(classes) {

@@ -5,16 +5,14 @@ import org.scalatest.funspec.AnyFunSpec
 import org.scalatest.matchers.should.Matchers
 
 class ProfileTextSpec extends AnyFunSpec with Matchers {
-  private val profile = CompileProfile(
-    sourceCount = 2,
-    classpathSize = 3,
-    generatedClasses = 4,
-    phases = Vector(
-      PhaseProfile("Parsing", 3_204_511L, 2, 2),
-      PhaseProfile("Name \"with\" quotes\nand a newline", 17L, 0, 1),
-      PhaseProfile("CodeGeneration", 41_000_000_123L, 7, 4)
+  private val profile = new CompileProfile(
+    2, 3, 4,
+    java.util.List.of(
+      new PhaseProfile("Parsing", 3_204_511L, 2, 2),
+      new PhaseProfile("Name \"with\" quotes\nand a newline", 17L, 0, 1),
+      new PhaseProfile("CodeGeneration", 41_000_000_123L, 7, 4)
     ),
-    totalElapsedNanos = 41_003_204_651L
+    41_003_204_651L
   )
 
   describe("the profile text written in Onion") {

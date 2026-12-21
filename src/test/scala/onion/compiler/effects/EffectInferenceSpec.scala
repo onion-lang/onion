@@ -16,7 +16,7 @@ class EffectInferenceSpec extends AnyFunSpec {
     val result = new OnionCompiler(config)
       .compileDetailed(Seq(new StreamInputSource(() => new StringReader(source), "Effects.on")))
     assert(!result.hasErrors, s"compile failed: ${result.allErrors.map(_.message).mkString("; ")}")
-    val typed = result.debugArtifacts.typedClasses.getOrElse(Seq.empty)
+    val typed = onion.compiler.ScalaAstInterop.typedClasses(result.debugArtifacts).getOrElse(Seq.empty)
     EffectInference.infer(typed)
       .map(me => s"${me.className}#${me.methodName}" -> me.effects).toMap
   }

@@ -1,0 +1,76 @@
+import { regression.ReferenceSuite }
+
+class DateTimeCoverageSpec extends ReferenceSuite {
+  def runBool(body: String, expected: Object?): void {
+    val source = """class Test {
+public:
+  static def main(args: String[]): Boolean {
+""" + body + """
+  }
+}
+"""
+    assertSuccess(expected, runScript(source, "DateTimeCoverageBool.on"))
+  }
+
+public:
+  def this {
+    test("addHours adds hours to a timestamp") {
+      runBool("""val t = DateTime::of(2024, 3, 15, 10, 0, 0)
+""" + """val expected = DateTime::of(2024, 3, 15, 14, 0, 0)
+""" + "return DateTime::addHours(t, 4) == expected", true)
+    }
+
+    test("addMinutes adds minutes to a timestamp") {
+      runBool("""val t = DateTime::of(2024, 3, 15, 10, 0, 0)
+""" + """val expected = DateTime::of(2024, 3, 15, 11, 30, 0)
+""" + "return DateTime::addMinutes(t, 90) == expected", true)
+    }
+
+    test("addSeconds adds seconds to a timestamp") {
+      runBool("""val t = DateTime::of(2024, 3, 15, 10, 0, 0)
+""" + """val expected = DateTime::of(2024, 3, 15, 10, 2, 5)
+""" + "return DateTime::addSeconds(t, 125) == expected", true)
+    }
+
+    test("diff returns the millisecond difference between two timestamps") {
+      runBool("""val t1 = DateTime::of(2024, 3, 15, 10, 0, 5)
+""" + """val t2 = DateTime::of(2024, 3, 15, 10, 0, 0)
+""" + "return DateTime::diff(t1, t2) == 5000L", true)
+    }
+
+    test("diffSeconds returns the whole-second difference between two timestamps") {
+      runBool("""val t1 = DateTime::of(2024, 3, 15, 10, 1, 30)
+""" + """val t2 = DateTime::of(2024, 3, 15, 10, 0, 0)
+""" + "return DateTime::diffSeconds(t1, t2) == 90L", true)
+    }
+
+    test("dayOfYear returns the day-of-year ordinal") {
+      runBool("""val t = DateTime::of(2024, 3, 15, 12, 0, 0)
+""" + "return DateTime::dayOfYear(t) == 75", true)
+    }
+
+    test("startOfDay returns midnight for the given day") {
+      runBool("""val t = DateTime::of(2024, 3, 15, 14, 37, 21)
+""" + """val expected = DateTime::of(2024, 3, 15, 0, 0, 0)
+""" + "return DateTime::startOfDay(t) == expected", true)
+    }
+
+    test("endOfDay returns 23:59:59 for the given day") {
+      runBool("""val t = DateTime::of(2024, 3, 15, 14, 37, 21)
+""" + """val end = DateTime::endOfDay(t)
+""" + "return DateTime::hour(end) == 23 && DateTime::minute(end) == 59 && DateTime::second(end) == 59", true)
+    }
+
+    test("nowString returns a non-empty ISO-formatted string") {
+      runBool("""val s = DateTime::nowString()
+""" + "return s.length > 0 && s.indexOf(\"T\") >= 0", true)
+    }
+
+    test("nowString(pattern) formats the current time with a custom pattern") {
+      runBool("""val s = DateTime::nowString("yyyy")
+""" + "return s == (DateTime::year(DateTime::now())).toString()", true)
+    }
+  }
+}
+
+new DateTimeCoverageSpec().run()

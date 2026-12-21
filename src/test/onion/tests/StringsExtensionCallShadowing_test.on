@@ -1,0 +1,84 @@
+import { regression.ReferenceSuite }
+
+class StringsExtensionCallShadowingSpec extends ReferenceSuite {
+  def runBool(body: String, expected: Object?): void {
+    val source = """class Test {
+public:
+  static def main(args: String[]): Boolean {
+""" + body + """
+  }
+}
+"""
+    assertSuccess(expected, runScript(source, "StringsShadowBool.on"))
+  }
+
+  def runStr(body: String, expected: Object?): void {
+    val source = """class Test {
+public:
+  static def main(args: String[]): String {
+""" + body + """
+  }
+}
+"""
+    assertSuccess(expected, runScript(source, "StringsShadowStr.on"))
+  }
+
+public:
+  def this {
+    test("split() reaches the native String.split, not Strings::split -- it returns an array, not a List") {
+      runBool("return \"a,b,c\".split(\",\").length == 3", true)
+    }
+
+    test("substring() reaches the native String.substring -- it throws on an out-of-range start instead of returning \"\"") {
+      val thrown = intercept(onion.compiler.exceptions.ScriptException::class) {
+        runScript("""class Test {
+public:
+  static def main(args: String[]): String {
+""" + """    return "abc".substring(10)
+  }
+}
+""", "StringsShadowSubstring.on")
+      }
+      assert(thrown.getCause() is StringIndexOutOfBoundsException)
+    }
+
+    test("repeat() reaches the native String.repeat -- it throws on a negative count instead of returning \"\"") {
+      val thrown = intercept(onion.compiler.exceptions.ScriptException::class) {
+        runScript("""class Test {
+public:
+  static def main(args: String[]): String {
+""" + """    return "abc".repeat(-1)
+  }
+}
+""", "StringsShadowRepeat.on")
+      }
+      assert(thrown.getCause() is IllegalArgumentException)
+    }
+
+    test("the static Strings:: form keeps onion.Strings's safe behavior for the same inputs") {
+      runStr("return Strings::substring(\"abc\", 10)", "")
+      runStr("return Strings::repeat(\"abc\", -1)", "")
+    }
+
+    test("non-colliding Strings methods behave identically via extension-call and static-call syntax") {
+      runStr("return \"Hello\".upper()", "HELLO")
+      runBool("return \"Hello\".startsWith(\"He\")", true)
+    }
+
+    test("docs/reference/stdlib.md's Strings Module section warns about the five shadowed methods") {
+      val doc = moduleSection("docs/reference/stdlib.md", "## Strings Module")
+      foreach marker in ["s.split(", "s.substring(", "s.lines()", "s.chars()", "s.repeat(", "java.lang.String"] {
+        assert(doc.contains(marker), marker)
+      }
+    }
+
+    test("docs/ja/reference/stdlib.md's Strings section warns about the five shadowed methods") {
+      val doc = moduleSection("docs/ja/reference/stdlib.md", "## Strings モジュール")
+      foreach marker in ["s.split(", "s.substring(", "s.lines()", "s.chars()", "s.repeat(", "java.lang.String"] {
+        assert(doc.contains(marker), marker)
+      }
+    }
+  }
+}
+
+new StringsExtensionCallShadowingSpec().run()

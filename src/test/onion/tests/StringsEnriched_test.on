@@ -1,0 +1,84 @@
+import { regression.ReferenceSuite }
+
+class StringsEnrichedSpec extends ReferenceSuite {
+  def run(body: String, expected: Object?): void {
+    val source = """class Test {
+public:
+  static def main(args: String[]): String {
+""" + body + """
+  }
+}
+"""
+    assertSuccess(expected, runScript(source, "StringsEnriched.on"))
+  }
+
+  def runInt(body: String, expected: Object?): void {
+    val source = """class Test {
+public:
+  static def main(args: String[]): Int {
+""" + body + """
+  }
+}
+"""
+    assertSuccess(expected, runScript(source, "StringsEnrichedInt.on"))
+  }
+
+public:
+  def this {
+    test("capitalize and capitalizeWords adjust case") {
+      run("return Strings::capitalize(\"hello\") + \"|\" + Strings::capitalizeWords(\"a b c\")", "Hello|A B C")
+    }
+
+    test("removePrefix and removeSuffix strip affixes") {
+      run("return Strings::removePrefix(\"unhappy\", \"un\") + \"|\" + Strings::removeSuffix(\"running\", \"ing\")", "happy|runn")
+    }
+
+    test("truncate cuts to length with a suffix") {
+      run("return Strings::truncate(\"hello world\", 8, \"...\")", "hello...")
+    }
+
+    test("chars and truncate keep an emoji (surrogate pair) whole") {
+      run("return Strings::chars(\"a\\uD83D\\uDE00b\").size() + \"|\" + Strings::truncate(\"\\uD83D\\uDE00\\uD83D\\uDE00\\uD83D\\uDE00\", 3, \"\").length()", "3|2")
+    }
+
+    test("truncate never ends in half an emoji when the cut lands inside the suffix") {
+      run("return Strings::truncate(\"abcdef\", 1, \"\\uD83D\\uDE00\").length() + \"|\" + Strings::truncate(\"abcdef\", 3, \"\\uD83D\\uDE00\\uD83D\\uDE00\").length()", "0|2")
+    }
+
+    test("center pads on both sides") {
+      run("return Strings::center(\"hi\", 6, '*')", "**hi**")
+    }
+
+    test("ifBlank falls back on blank input") {
+      run("return Strings::ifBlank(\"   \", \"default\") + Strings::ifBlank(\"x\", \"y\")", "defaultx")
+    }
+
+    test("count, containsIgnoreCase, equalsIgnoreCase, words, chars") {
+      runInt("""val c = Strings::count("banana", "a")
+""" + """val ci = if Strings::containsIgnoreCase("Hello", "ELL") { 10 } else { 0 }
+""" + """val ei = if Strings::equalsIgnoreCase("ABC", "abc") { 100 } else { 0 }
+""" + """val w = Strings::words("  a  b   c ").size
+""" + """val ch = Strings::chars("abc").size()
+""" + "return c + ci + ei + w + ch", 119)
+    }
+
+    test("null-safe int parsers return values or fallback") {
+      runInt("""val ok = Strings::toIntOrNull("42") ?: -1
+""" + """val bad = Strings::toIntOrNull("xx") ?: -1
+""" + """val orv = Strings::toIntOr("nope", 7)
+""" + "return ok + bad + orv", 48)
+    }
+
+    test("toLongOrNull parses longs") {
+      run("""val lng = Strings::toLongOrNull("100") ?: 0L
+""" + "return Long::toString(lng)", "100")
+    }
+
+    test("toDoubleOrNull parses decimals") {
+      run("""val d = Strings::toDoubleOrNull("3.5") ?: 0.0
+""" + "return Double::toString(d)", "3.5")
+    }
+  }
+}
+
+new StringsEnrichedSpec().run()

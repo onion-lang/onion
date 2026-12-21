@@ -28,6 +28,17 @@ public:
     return String::join("\n", lines.subList(start, index))
   }
 
+  def moduleSection(path: String, heading: String): String {
+    val lines = read(path).lines().toList()
+    var index = 0
+    while index < lines.size() && !lines.get(index).contains(heading) { index += 1 }
+    assert(index < lines.size(), "Missing heading " + heading)
+    val start = index + 1
+    index = start
+    while index < lines.size() && !lines.get(index).startsWith("## ") { index += 1 }
+    return String::join("\n", lines.subList(start, index))
+  }
+
   def methodNames(container: String): TreeSet[String] {
     val names = new TreeSet[String]()
     foreach method in Class::forName(container).getMethods() {

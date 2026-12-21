@@ -1,0 +1,63 @@
+import { regression.ReferenceSuite }
+
+class StringsEndsWithExtensionCallShadowingSpec extends ReferenceSuite {
+  val nullPlatformString: String = """
+val m: HashMap[String, String] = new HashMap[String, String]
+val s: String = m.get("missing") as String
+"""
+
+  def runBool(body: String, expected: Object?): void {
+    val source = """class Test {
+public:
+  static def main(args: String[]): Boolean {
+""" + body + """
+  }
+}
+"""
+    assertSuccess(expected, runScript(source, "StringsEndsWithShadowBool.on"))
+  }
+
+  def expectNpe(body: String, fileName: String): void {
+    val thrown = intercept(onion.compiler.exceptions.ScriptException::class) {
+      runScript("""class Test {
+public:
+  static def main(args: String[]): void {
+""" + body + """
+  }
+}
+""", fileName)
+    }
+    assert(thrown.getCause() is NullPointerException)
+  }
+
+public:
+  def this {
+    test("s.endsWith(x) on a null platform String reaches the native String.endsWith and throws NullPointerException") {
+      expectNpe(nullPlatformString + """    s.endsWith("x")
+""", "StringsEndsWithShadowNpe.on")
+    }
+
+    test("Strings::endsWith(s, x) on the same null platform String is null-safe and returns false instead") {
+      runBool(nullPlatformString + "    return Strings::endsWith(s, \"x\")", false)
+    }
+
+    test("for a non-null receiver, extension-call and static-call syntax agree") {
+      runBool("return \"hello\".endsWith(\"lo\")", true)
+      runBool("return Strings::endsWith(\"hello\", \"lo\")", true)
+    }
+
+    test("docs/reference/stdlib.md's Strings Module section warns about endsWith() shadowing") {
+      val doc = moduleSection("docs/reference/stdlib.md", "## Strings Module")
+      assert(doc.contains("s.endsWith("), "docs/reference/stdlib.md's Strings Module section is missing an endsWith() shadowing-warning marker")
+      assert(doc.contains("NullPointerException"), "docs/reference/stdlib.md's Strings Module section is missing a NullPointerException marker")
+    }
+
+    test("docs/ja/reference/stdlib.md's Strings section warns about endsWith() shadowing") {
+      val doc = moduleSection("docs/ja/reference/stdlib.md", "## Strings モジュール")
+      assert(doc.contains("s.endsWith("), "docs/ja/reference/stdlib.md's Strings section is missing an endsWith() shadowing-warning marker")
+      assert(doc.contains("NullPointerException"), "docs/ja/reference/stdlib.md's Strings section is missing a NullPointerException marker")
+    }
+  }
+}
+
+new StringsEndsWithExtensionCallShadowingSpec().run()

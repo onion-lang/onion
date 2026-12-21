@@ -1,0 +1,98 @@
+import { regression.ReferenceSuite }
+
+class RegexExtensionCallShadowingSpec extends ReferenceSuite {
+  val nullPlatformString: String = """
+val m: HashMap[String, String] = new HashMap[String, String]
+val s: String = m.get("missing") as String
+"""
+
+  def runStr(body: String, expected: Object?): void {
+    val source = """class Test {
+public:
+  static def main(args: String[]): String {
+""" + body + """
+  }
+}
+"""
+    assertSuccess(expected, runScript(source, "RegexShadowStr.on"))
+  }
+
+  def runBool(body: String, expected: Object?): void {
+    val source = """class Test {
+public:
+  static def main(args: String[]): Boolean {
+""" + body + """
+  }
+}
+"""
+    assertSuccess(expected, runScript(source, "RegexShadowBool.on"))
+  }
+
+  def expectNpe(body: String, fileName: String): void {
+    val thrown = intercept(onion.compiler.exceptions.ScriptException::class) {
+      runScript("""class Test {
+public:
+  static def main(args: String[]): void {
+""" + body + """
+  }
+}
+""", fileName)
+    }
+    assert(thrown.getCause() is NullPointerException)
+  }
+
+public:
+  def this {
+    test("s.replace(pattern, replacement) treats pattern as a literal substring, not a regex") {
+      runStr("return \"a1b22c333\".replace(\"\\\\d+\", \"-\")", "a1b22c333")
+    }
+
+    test("Regex::replace(s, pattern, replacement) treats the same pattern as a regex") {
+      runStr("return Regex::replace(\"a1b22c333\", \"\\\\d+\", \"-\")", "a-b-c-")
+    }
+
+    test("s.matches(pattern) and Regex::matches(s, pattern) agree for a non-null receiver") {
+      runBool("return \"abc123\".matches(\"[a-z]+\\\\d+\")", true)
+      runBool("return Regex::matches(\"abc123\", \"[a-z]+\\\\d+\")", true)
+    }
+
+    test("s.replaceFirst(pattern, replacement) and Regex::replaceFirst agree for a non-null receiver") {
+      runStr("return \"a1b22c333\".replaceFirst(\"\\\\d+\", \"-\")", "a-b22c333")
+      runStr("return Regex::replaceFirst(\"a1b22c333\", \"\\\\d+\", \"-\")", "a-b22c333")
+    }
+
+    test("s.matches(pattern) on a null platform String throws NullPointerException") {
+      expectNpe(nullPlatformString + """    s.matches("x")
+""", "RegexShadowMatchesNpe.on")
+    }
+
+    test("Regex::matches(s, pattern) on the same null platform String is null-safe and returns false") {
+      runBool(nullPlatformString + "    return Regex::matches(s, \"x\")", false)
+    }
+
+    test("s.replace(pattern, replacement) on a null platform String throws NullPointerException") {
+      expectNpe(nullPlatformString + """    s.replace("x", "y")
+""", "RegexShadowReplaceNpe.on")
+    }
+
+    test("Regex::replace(s, pattern, replacement) on the same null platform String is null-safe and returns \"\"") {
+      runStr(nullPlatformString + "    return Regex::replace(s, \"x\", \"y\")", "")
+    }
+
+    test("docs/reference/stdlib.md's Regex module section warns about extension-call shadowing") {
+      val doc = moduleSection("docs/reference/stdlib.md", "## Regex")
+      assert(doc.contains("shadow"), "docs/reference/stdlib.md's Regex section does not mention extension-call shadowing at all")
+      assert(doc.contains("`replace`") && doc.contains("`matches`"), "docs/reference/stdlib.md's Regex section does not name the shadowed methods")
+      assert(doc.contains("s.replace("), "docs/reference/stdlib.md's Regex section is missing an s.replace(...) shadowing example")
+    }
+
+    test("docs/ja/reference/stdlib.md's Regex section warns about extension-call shadowing") {
+      val doc = moduleSection("docs/ja/reference/stdlib.md", "## Regex")
+      assert(doc.contains("シャドー") || doc.contains("shadow"), "docs/ja/reference/stdlib.md's Regex section does not mention extension-call shadowing at all")
+      assert(doc.contains("`replace`") && doc.contains("`matches`"), "docs/ja/reference/stdlib.md's Regex section does not name the shadowed methods")
+      assert(doc.contains("s.replace("), "docs/ja/reference/stdlib.md's Regex section is missing an s.replace(...) shadowing example")
+    }
+  }
+}
+
+new RegexExtensionCallShadowingSpec().run()

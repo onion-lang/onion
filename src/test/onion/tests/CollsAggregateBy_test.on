@@ -1,0 +1,71 @@
+import { regression.ReferenceSuite }
+
+class CollsAggregateBySpec extends ReferenceSuite {
+  val person: String = "record Person(name: String, age: Int)"
+
+  def runInt(prelude: String, body: String, expected: Object?): void {
+    val source = prelude + """
+class Test {
+public:
+  static def main(args: String[]): Int {
+""" + body + """
+  }
+}
+"""
+    assertSuccess(expected, runScript(source, "AggregateBy.on"))
+  }
+
+  def runStr(prelude: String, body: String, expected: Object?): void {
+    val source = prelude + """
+class Test {
+public:
+  static def main(args: String[]): String {
+""" + body + """
+  }
+}
+"""
+    assertSuccess(expected, runScript(source, "AggregateByStr.on"))
+  }
+
+public:
+  def this {
+    test("sumBy and averageBy over a numeric selector") {
+      runInt(person, """val ps = [new Person("A", 30), new Person("B", 45), new Person("C", 15)]
+""" + "return (Colls::sumBy(ps, (p) -> p.age()) as Int) + (ps.averageBy((p) -> p.age()) as Int)", 120)
+    }
+
+    test("maxBy and minBy return the element, not the key") {
+      runStr(person, """val ps = [new Person("Alice", 30), new Person("Bob", 45), new Person("Carol", 25)]
+""" + "return ps.maxBy((p) -> p.age()).name() + \"|\" + ps.minBy((p) -> p.age()).name()", "Bob|Carol")
+    }
+
+    test("sumBy chains after filter") {
+      runInt(person, """val ps = [new Person("A", 30), new Person("B", 45), new Person("C", 15)]
+""" + "return ps.filter { p -> (p as Person).age() > 20 }.sumBy((p) -> p.age()) as Int", 75)
+    }
+
+    test("sumBy/averageBy/maxBy/minBy honor their documented empty-list contract") {
+      runStr(person, """val ps: List[Person] = []
+""" + """val sumOk = Colls::sumBy(ps, (p) -> p.age()) == 0.0
+""" + """val avgOk = ps.averageBy((p) -> p.age()) == 0.0
+""" + """val maxNull = ps.maxBy((p) -> p.age()) == null
+""" + """val minNull = ps.minBy((p) -> p.age()) == null
+""" + "return if sumOk && avgOk && maxNull && minNull { \"ok\" } else { \"fail\" }", "ok")
+    }
+
+    test("draws n elements, capped at the list size") {
+      runInt("import { onion.Rand }", """val xs = [1, 2, 3, 4, 5]
+""" + "return Rand::sample(xs, 3).size() + Rand::sample(xs, 100).size() + Rand::sample(xs, 0).size()", 8)
+    }
+
+    test("returns distinct elements from the source") {
+      runInt("import { onion.Rand }", """val xs = [1, 2, 3, 4, 5]
+""" + """val picked = Rand::sample(xs, 3)
+""" + """var ok = 0
+""" + """foreach p: Int in picked { if xs.contains(p) { ok = ok + 1 } }
+""" + "return ok", 3)
+    }
+  }
+}
+
+new CollsAggregateBySpec().run()

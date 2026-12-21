@@ -1,0 +1,32 @@
+import { regression.ReferenceSuite }
+
+class FilesPathSpec extends ReferenceSuite {
+  def runStr(body: String, expected: Object?): void {
+    val source = """import { onion.Files }
+""" + """class Test {
+public:
+  static def main(args: String[]): String {
+""" + body + """
+  }
+}
+"""
+    assertSuccess(expected, runScript(source, "FilesPath.on"))
+  }
+
+public:
+  def this {
+    test("ext returns the extension, empty for none or dotfiles") {
+      runStr("return Files::ext(\"dir/report.txt\") + \"|\" + Files::ext(\"README\") + \"|\" + Files::ext(\".gitignore\")", "txt||")
+    }
+
+    test("stem returns the name without directory or extension") {
+      runStr("return Files::stem(\"dir/report.txt\") + \"|\" + Files::stem(\"README\")", "report|README")
+    }
+
+    test("withExtension replaces the extension (leading dot ignored)") {
+      runStr("return Files::withExtension(\"file.txt\", \"md\") + \"|\" + Files::withExtension(\"data.csv\", \".json\")", "file.md|data.json")
+    }
+  }
+}
+
+new FilesPathSpec().run()

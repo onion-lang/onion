@@ -15,6 +15,11 @@ import onion.compiler.exceptions.CompilationException
  */
 class RewritingSpec extends AnyFunSpec with Diagrams {
 
+  private object Arguments {
+    def unapplySeq(args: java.util.List[AST.Expression]): Some[Seq[AST.Expression]] =
+      Some(args.asScala.toSeq)
+  }
+
   // ============================================
   // Do Notation Desugaring Tests
   // ============================================
@@ -47,7 +52,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
 
       val result = extractDoExpression(source)
       result match {
-        case AST.StaticMethodCall(_, typeRef, "successful", List(AST.IntegerLiteral(_, 42, _)), _) =>
+        case AST.StaticMethodCall(_, typeRef, "successful", Arguments(AST.IntegerLiteral(_, 42, _)), _) =>
           assert(typeRef.desc.toString == "Future")
         case other =>
           fail(s"Expected StaticMethodCall to Future::successful, got: $other")
@@ -67,7 +72,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
 
       val result = extractDoExpression(source)
       result match {
-        case AST.StaticMethodCall(_, typeRef, "successful", List(AST.IntegerLiteral(_, 42, _)), _) =>
+        case AST.StaticMethodCall(_, typeRef, "successful", Arguments(AST.IntegerLiteral(_, 42, _)), _) =>
           assert(typeRef.desc.toString == "Future")
         case other =>
           fail(s"Expected StaticMethodCall to Future::successful, got: $other")
@@ -89,7 +94,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
 
       val result = extractDoExpression(source)
       result match {
-        case AST.MethodCall(_, _: AST.UnqualifiedMethodCall, "map", List(closure: AST.ClosureExpression), _) =>
+        case AST.MethodCall(_, _: AST.UnqualifiedMethodCall, "map", Arguments(closure: AST.ClosureExpression), _) =>
           assert(closure.argsList.get(0).name == "x")
         case other =>
           fail(s"Expected MethodCall to map, got: $other")
@@ -110,10 +115,10 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
 
       val result = extractDoExpression(source)
       result match {
-        case AST.MethodCall(_, _, "bind", List(outerClosure: AST.ClosureExpression), _) =>
+        case AST.MethodCall(_, _, "bind", Arguments(outerClosure: AST.ClosureExpression), _) =>
           assert(outerClosure.argsList.get(0).name == "x")
           outerClosure.body.elementsList.get(0) match {
-            case AST.MethodCall(_, _, "map", List(innerClosure: AST.ClosureExpression), _) =>
+            case AST.MethodCall(_, _, "map", Arguments(innerClosure: AST.ClosureExpression), _) =>
               assert(innerClosure.argsList.get(0).name == "y")
             case other =>
               fail(s"Expected nested MethodCall to map, got: $other")
@@ -137,7 +142,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
 
       val result = extractDoExpression(source)
       result match {
-        case AST.MethodCall(_, _, "bind", List(closure: AST.ClosureExpression), _) =>
+        case AST.MethodCall(_, _, "bind", Arguments(closure: AST.ClosureExpression), _) =>
           assert(closure.argsList.get(0).name == "_unused")
         case other =>
           fail(s"Expected MethodCall to bind with _unused arg, got: $other")
@@ -438,7 +443,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val result = rewriteExpression(expr)
 
       result match {
-        case AST.MethodCall(_, AST.Id(_, "obj"), "foo", List(_, _), _) =>
+        case AST.MethodCall(_, AST.Id(_, "obj"), "foo", Arguments(_, _), _) =>
           // Success
         case other =>
           fail(s"Expected MethodCall, got: $other")
@@ -450,7 +455,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val result = rewriteExpression(expr)
 
       result match {
-        case AST.UnqualifiedMethodCall(_, "foo", List(_, _), _) =>
+        case AST.UnqualifiedMethodCall(_, "foo", Arguments(_, _), _) =>
           // Success
         case other =>
           fail(s"Expected UnqualifiedMethodCall, got: $other")
@@ -462,7 +467,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val result = rewriteExpression(expr)
 
       result match {
-        case AST.StaticMethodCall(_, _, "abs", List(AST.IntegerLiteral(_, -42, _)), _) =>
+        case AST.StaticMethodCall(_, _, "abs", Arguments(AST.IntegerLiteral(_, -42, _)), _) =>
           // Success
         case other =>
           fail(s"Expected StaticMethodCall, got: $other")

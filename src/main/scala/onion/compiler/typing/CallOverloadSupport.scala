@@ -6,7 +6,7 @@ import onion.compiler.TypedAST.*
 import java.util.{TreeSet => JTreeSet}
 
 
-import ArgumentHelpers.{extractNamedArgInfo, filterByNamedArgs, fillDefaultArguments}
+import scala.jdk.CollectionConverters.*
 
 private[typing] enum CandidateSelection[+A] {
   case NoMatch
@@ -57,88 +57,13 @@ private[compiler] final class CallOverloadSupport(
     classSubstFor: Method => scala.collection.immutable.Map[String, Type],
     pretyped: java.util.IdentityHashMap[AST.Expression, Term]
   ): Option[CandidateSelection[Method]] = {
-    val info = extractNamedArgInfo(args)
-    val byName = filterByNamedArgs(candidates, info)
-
-    if (byName.isEmpty) Some(CandidateSelection.NoMatch)
-    else if (byName.length == 1) Some(CandidateSelection.Selected(byName.head))
-    else {
-      val complete = byName.filter(method => coversRequiredParameters(method, args, info))
-      if (complete.length == 1) Some(CandidateSelection.Selected(complete.head))
-      else if (complete.isEmpty) Some(CandidateSelection.Ambiguous(byName(0), byName(1)))
-      else narrowNamedByArgumentTypes(complete, args, info, context, classSubstFor, pretyped)
-    }
-  }
-
-  /** The parameter slot each argument fills, in the order written; -1 for a name the method lacks. */
-  private def namedArgumentSlots(method: Method, args: List[AST.Expression], info: ArgumentHelpers.NamedArgInfo): List[Int] = {
-    val paramNames = method.argumentsWithDefaults.map(_.name)
-    args.zipWithIndex.map {
-      case (named: AST.NamedArgument, _) => paramNames.indexOf(named.name)
-      case (_, index) => if (index < info.positionalCount) index else -1
-    }
-  }
-
-  private def coversRequiredParameters(method: Method, args: List[AST.Expression], info: ArgumentHelpers.NamedArgInfo): Boolean = {
-    val filled = namedArgumentSlots(method, args, info).toSet
-    method.argumentsWithDefaults.indices.forall(i => filled.contains(i) || method.argumentsWithDefaults()(i).defaultValue.isPresent)
-  }
-
-  private def narrowNamedByArgumentTypes(
-    applicable: List[Method],
-    args: List[AST.Expression],
-    info: ArgumentHelpers.NamedArgInfo,
-    context: LocalContext,
-    classSubstFor: Method => scala.collection.immutable.Map[String, Type],
-    pretyped: java.util.IdentityHashMap[AST.Expression, Term]
-  ): Option[CandidateSelection[Method]] = {
-    val ambiguous = CandidateSelection.Ambiguous(applicable(0), applicable(1))
-    // A vararg overload's slots do not map one to one; keep today's answer for it.
-    if (applicable.exists(_.isVararg)) return Some(ambiguous)
-
-    val values = args.map {
-      case named: AST.NamedArgument => named.value
-      case positional => positional
-    }
-    var failed = false
-    val terms = values.map { value =>
-      calls.typed(value, context, null) match {
-        case Some(term) => pretyped.put(value, term); term
-        case None => failed = true; null
+    val pick = calls.overloadRules.named(candidates, args.asJava, context, method => classSubstFor(method), pretyped)
+    Option(pick).map { result =>
+      result.kind match {
+        case 0 => CandidateSelection.NoMatch
+        case 1 => CandidateSelection.Selected(result.first.asInstanceOf[Method])
+        case _ => CandidateSelection.Ambiguous(result.first.asInstanceOf[Method], result.second.asInstanceOf[Method])
       }
-    }
-    if (failed) return None
-
-    val fitting = applicable.flatMap { method =>
-      val slots = namedArgumentSlots(method, args, info)
-      val formals = TypeSubst.args(method, classSubstFor(method), scala.collection.immutable.Map.empty)
-      val projected = slots.map(slot => if (slot >= 0 && slot < formals.length) formals(slot) else null).toArray
-      val fits = projected.indices.forall { i =>
-        val formal = projected(i)
-        formal != null && (
-          TypeCheckingHelpers.containsTypeVariable(formal) ||
-            calls.isAssignableWithBoxing(formal, terms(i).`type`) ||
-            TypeRules.emptyCollectionLiteralAccepts(formal, terms(i))
-        )
-      }
-      Option.when(fits)(ApplicableMethod(method, projected, scala.collection.immutable.Map.empty))
-    }
-
-    fitting match {
-      case Nil => Some(ambiguous)
-      case only :: Nil => Some(CandidateSelection.Selected(only.method))
-      case several =>
-        selectMostSpecificApplicable(several, argTypes = terms.map(_.`type`).toArray) match {
-          case CandidateSelection.Selected(best) =>
-            // Two overloads can take the same types in a different order (`k(a: Int, b: String)`
-            // and `k(b: String, a: Int)` called as `k(a = 1, b = "x")`): neither is more specific.
-            several.find(other => (other ne best) && isMoreSpecific(other.expectedArgs, best.expectedArgs, Nil)) match {
-              case Some(tie) => Some(CandidateSelection.Ambiguous(best.method, tie.method))
-              case None => Some(CandidateSelection.Selected(best.method))
-            }
-          case CandidateSelection.Ambiguous(a, b) => Some(CandidateSelection.Ambiguous(a.method, b.method))
-          case CandidateSelection.NoMatch => Some(ambiguous)
-        }
     }
   }
 
@@ -151,33 +76,8 @@ private[compiler] final class CallOverloadSupport(
     mappedTypeArgs: Option[Array[Type]] = None,
     reportExplicitTypeArgErrors: Boolean = false
   ): List[ApplicableMethod] =
-    val classSubst = TypeSubstitution.classSubstitution(typeRef) // same for every candidate
-    candidates.flatMap { method =>
-      val methodSubstOpt = mappedTypeArgs match {
-        case Some(mapped) =>
-          GenericMethodTypeArguments.explicitFromMappedArgs(
-            typing,
-            node,
-            method,
-            mapped,
-            classSubst,
-            reportErrors = reportExplicitTypeArgErrors
-          )
-        case None =>
-          // Applicability collection over all candidates: suppress bound-check
-          // errors so a discarded bounded overload cannot leak its constraint
-          // onto the call (issue #298). The selected method is re-inferred with
-          // errors on in buildResolvedCall/resolveMethodTypeArgs.
-          // A candidate whose limits leave no type argument does not apply (#2431).
-          GenericMethodTypeArguments.inferApplicable(typing, node, method, params, classSubst, expected)
-      }
-      methodSubstOpt.flatMap { methodSubst =>
-        val expectedArgs = TypeSubst.args(method, classSubst, methodSubst)
-        Option.when(isStaticApplicable(method, expectedArgs, params))(
-          ApplicableMethod(method, expectedArgs, methodSubst)
-        )
-      }
-    }.toList
+    calls.overloadRules.collect(typeRef, candidates.toList.asJava, node, params, expected, false,
+      mappedTypeArgs.orNull, reportExplicitTypeArgErrors).asScala.toList
 
   def collectPartialInstanceApplicables(
     receiverType: Type,
@@ -186,46 +86,10 @@ private[compiler] final class CallOverloadSupport(
     params: Array[Term],
     expected: Type
   ): List[ApplicableMethod] = {
-    val knownParams = params.filter(_ != null)
-    val knownParamIndices = params.zipWithIndex.collect {
-      case (term, index) if term != null => (index, term)
-    }
-    val argsCount = params.length
-
-    val classSubst = TypeSubstitution.classSubstitution(receiverType) // same for every candidate
-    candidates.flatMap { method =>
-      val methodArgCount = method.argumentCount
-      val countOk =
-        if (method.isVararg) argsCount >= method.minArguments
-        else argsCount >= method.minArguments && argsCount <= methodArgCount
-
-      if (!countOk) None
-      else {
-        // Applicability collection: suppress bound errors so a discarded bounded
-        // overload cannot leak its constraint onto the call (issue #298).
-        // A candidate whose limits leave no type argument does not apply (#2431).
-        GenericMethodTypeArguments.inferApplicable(typing, node, method, knownParams, classSubst, expected).flatMap { methodSubst =>
-          val expectedArgs = TypeSubst.args(method, classSubst, methodSubst)
-          Option.when(
-            knownParamIndices.forall { case (index, term) =>
-              isApplicableAtIndex(method, expectedArgs, index, term.`type`) ||
-                (index < expectedArgs.length && TypeRules.emptyCollectionLiteralAccepts(expectedArgs(index), term))
-            }
-          )(ApplicableMethod(method, expectedArgs, methodSubst))
-        }
-      }
-    }.toList
+    calls.overloadRules.collect(receiverType, candidates.toList.asJava, node, params, expected, true,
+      null, false).asScala.toList
   }
 
-  /**
-   * SAM overload disambiguation: at a closure-argument position, drop candidates
-   * whose functional-interface parameter is value/void incompatible with the
-   * lambda body (e.g. `submit(() -> 42)` keeps submit(Callable), drops
-   * submit(Runnable)). `matchesSam(i, samParamType)` is Some(true/false) when the
-   * compatibility is known and None when it is not (then the candidate is kept).
-   * Returns the original list unchanged unless filtering leaves a smaller,
-   * non-empty set.
-   */
   def disambiguateClosureOverloads(
     applicable: List[ApplicableMethod],
     closureIndices: Set[Int],
@@ -287,59 +151,17 @@ private[compiler] final class CallOverloadSupport(
     methodSubst: scala.collection.immutable.Map[String, Type],
     context: LocalContext
   ): Option[Term] =
-    fillDefaultArguments(params, method)
-      .flatMap(filled => calls.injectDictionaries(node, method, filled, classSubst, methodSubst, context))
-      .map { finalParams =>
-      val call = new CallStatic(typeRef, method, finalParams)
-      val castType = TypeSubst.result(method.returnType, classSubst, methodSubst)
-      TypeSubst.withCast(call, castType)
-    }
+    Option(calls.overloadRules.build(node, typeRef, method, params, classSubst, methodSubst, context))
+}
 
-  private def isStaticApplicable(
-    method: Method,
-    expectedArgs: Array[Type],
-    params: Array[Term]
-  ): Boolean = OverloadSpecificity.inOnion match {
-    case onion => onion.isStaticApplicable(method, expectedArgs, params, typing.table_)
-  }
-
-  private def isApplicableAtIndex(
-    method: Method,
-    expectedArgs: Array[Type],
-    index: Int,
-    actualType: Type
-  ): Boolean =
-    if (!method.isVararg || expectedArgs.isEmpty) {
-      index < expectedArgs.length && calls.isAssignableWithBoxing(expectedArgs(index), actualType)
-    } else {
-      val fixedArgCount = expectedArgs.length - 1
-      if (index < fixedArgCount) {
-        calls.isAssignableWithBoxing(expectedArgs(index), actualType)
-      } else {
-        if (!expectedArgs.last.isArrayType) return false
-        val varargType = expectedArgs.last.asInstanceOf[ArrayType]
-        val componentType = varargType.base
-        if (index == fixedArgCount) {
-          (actualType.isArrayType && TypeRules.isSuperType(varargType, actualType)) ||
-            calls.isAssignableWithBoxing(componentType, actualType)
-        } else {
-          calls.isAssignableWithBoxing(componentType, actualType)
-        }
-      }
-    }
-
-  private def isMoreSpecific(
-    candidate: Array[Type],
-    baseline: Array[Type],
-    relevantIndices: Seq[Int]
-  ): Boolean =
-    if (relevantIndices.nonEmpty) {
-      relevantIndices.forall { index =>
-        index < candidate.length &&
-        index < baseline.length &&
-        TypeRules.isSuperTypeForSpecificity(baseline(index), candidate(index))
-      }
-    } else {
-      TypeRules.isAllSuperType(baseline, candidate)
-    }
+/** Typed boundary for the remaining Scala call sites. */
+trait Applicability {
+  def named(candidates: java.util.Collection[Method], args: java.util.List[AST.Expression], context: LocalContext,
+            classSubst: java.util.function.Function[Method, scala.collection.immutable.Map[String, Type]],
+            pretyped: java.util.IdentityHashMap[AST.Expression, Term]): CallPick
+  def collect(receiver: Type, candidates: java.util.Collection[Method], node: AST.Node, params: Array[Term],
+              expected: Type, partial: Boolean, mapped: Array[Type], report: Boolean): java.util.List[ApplicableMethod]
+  def build(node: AST.Node, owner: ClassType, method: Method, params: Array[Term],
+            classSubst: scala.collection.immutable.Map[String, Type], methodSubst: scala.collection.immutable.Map[String, Type],
+            context: LocalContext): Term
 }

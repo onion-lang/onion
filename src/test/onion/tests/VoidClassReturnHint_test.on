@@ -1,0 +1,74 @@
+import { regression.ShellSuite }
+
+/**
+ * `Void` (capitalized) is not Onion's value-less return type -- that is
+ * lowercase `void`. Writing `Void` resolves silently to the ordinary
+ * reference type `java.lang.Void` (legitimate for Java interop, but only
+ * usable via `return null`), so a method declared `(): Void` then reports
+ * either E0020 (`return;` with no value) or E0067 (a body that never
+ * returns) with no hint that the fix is likely just `void` (lowercase).
+ * This is an easy typo coming from Kotlin's `Unit`, C#/Java's boxed `Void`
+ * generic, or plain capitalization habit.
+ */
+class VoidClassReturnHintSpec extends ShellSuite {
+  def messages(src: String): List[String] = codedMessages(src, "test.on", 10)
+
+public:
+  def this {
+    // a `(): Void` method whose body never returns a value
+    test("hints that `void` (lowercase) was probably meant") {
+      val msgs = String::join("\n", messages("""
+class Foo {
+public:
+  def bar(): Void {
+    IO::println("hi")
+  }
+}
+"""))
+      assert(msgs.contains("E0067"), msgs.toString())
+      assert(msgs.contains("void"), msgs.toString())
+    }
+
+    // a `(): Void` method using a bare `return;`
+    test("a `(): Void` method using a bare `return;` / hints that `void` (lowercase) was probably meant") {
+      val msgs = String::join("\n", messages("""
+class Foo {
+public:
+  def bar(): Void {
+    return;
+  }
+}
+"""))
+      assert(msgs.contains("E0020"), msgs.toString())
+      assert(msgs.contains("void"), msgs.toString())
+    }
+
+    // a correct `(): void` method
+    test("does not fire the Void hint") {
+      val msgs = String::join("\n", messages("""
+class Foo {
+public:
+  def bar(): void {
+    IO::println("hi")
+  }
+}
+"""))
+      assert(msgs.isEmpty(), msgs.toString())
+    }
+
+    // a `(): Void` method that correctly returns null
+    test("a `(): Void` method that correctly returns null / does not fire the Void hint") {
+      val msgs = String::join("\n", messages("""
+class Foo {
+public:
+  def bar(): Void {
+    return null
+  }
+}
+"""))
+      assert(msgs.isEmpty(), msgs.toString())
+    }
+  }
+}
+
+new VoidClassReturnHintSpec().run()

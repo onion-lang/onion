@@ -1,0 +1,89 @@
+import { regression.ShellSuite }
+
+/**
+ * #2916: a private instance method called with named arguments or an untyped
+ * lambda argument took a resolution path with no access check, so it compiled
+ * and threw IllegalAccessError at run time. `new A().pim(7)` was already E0013.
+ * The instance-method twin of #2827 (constructors).
+ */
+class InstanceMethodAccessSpec extends ShellSuite {
+  def codes(src: String): List[String] = codesOrDefault(src, "test.on", 10, "?")
+  val privateA: String = """class A {
+public:
+  def this() { }
+""" + """  def insideNamed(): Int = pim(b = 3, a = 7) + this.pim(b = 1, a = 1)
+""" + """  def insideLambda(): Int = lam((x) -> x + 1) + this.lam { x -> x }
+""" + """private:
+  def pim(a: Int, b: Int = 2): Int { return a + b }
+""" + """  def lam(f: (Int) -> Int): Int { return f(1) }
+}
+"""
+  val protectedA: String = """class A {
+public:
+  def this() { }
+""" + """protected:
+  def pim(a: Int, b: Int = 2): Int { return a + b }
+""" + """  def lam(f: (Int) -> Int): Int { return f(1) }
+}
+"""
+
+public:
+  def this {
+    test("rejects a private method called with named arguments (#2916)") {
+      assertEquals(codes(privateA + """println(new A().pim(b = 3, a = 7))
+"""), ["E0013"])
+    }
+
+    test("rejects a private method that takes an untyped lambda (#2916)") {
+      assertEquals(codes(privateA + """println(new A().lam((x) -> x + 1))
+"""), ["E0013"])
+    }
+
+    test("rejects a private method that takes a trailing lambda (#2916)") {
+      assertEquals(codes(privateA + """println(new A().lam { x -> x + 1 })
+"""), ["E0013"])
+    }
+
+    test("rejects named arguments through a safe call too (#2916)") {
+      assertEquals(codes(privateA + """println(new A()?.pim(b = 3, a = 7))
+"""), ["E0013"])
+    }
+
+    test("rejects a protected method reached that way from a class that is not a subclass (#2916)") {
+      assertEquals(codes(protectedA + """println(new A().pim(b = 3, a = 7))
+"""), ["E0013"])
+      assertEquals(codes(protectedA + """println(new A().lam((x) -> x + 1))
+"""), ["E0013"])
+    }
+
+    test("rejects an inherited private method called unqualified from a subclass (#2916)") {
+      val sub = """class B extends A {
+public:
+  def this() { }
+"""
+      assertEquals(codes(privateA + sub + """  def go(): Int = pim(b = 3, a = 7)
+}
+"""), ["E0013"])
+      assertEquals(codes(privateA + sub + """  def go(): Int = lam((x) -> x + 1)
+}
+"""), ["E0013"])
+    }
+
+    test("still allows those private methods from within the class (#2916)") {
+      assertSuccess(15, runScript(privateA + """def main(args: String[]): Int = new A().insideNamed() + new A().insideLambda()
+""", "None"))
+    }
+
+    test("still allows a subclass to reach the protected methods that way (#2916)") {
+      assertSuccess(8, runScript(protectedA + """class B extends A {
+public:
+  def this() { }
+""" + """  def go(): Int = pim(b = 1, a = 1) + lam((x) -> x) + this.pim(a = 2) + this.lam { x -> x }
+}
+""" + """def main(args: String[]): Int = new B().go()
+""", "None"))
+    }
+  }
+}
+
+new InstanceMethodAccessSpec().run()

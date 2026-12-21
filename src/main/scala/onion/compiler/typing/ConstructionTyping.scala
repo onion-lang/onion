@@ -17,6 +17,9 @@ final class ConstructionTyping(
   private val body: TypingBodyPass
 ) {
 
+  private val constructions: Constructions = Constructions.create(new ConstructionHost(typing, bodyContext, body))
+  private def inOnion: Constructions = if (constructions == null || StandIns.forced) null else constructions
+
   /**
    * `m[1]` on a `Map[Long, V]`: widen a primitive index to the key's own primitive, as
    * `val k: Long = 1` does. Boxed as it stands, the Int becomes an Integer, which never
@@ -40,7 +43,12 @@ final class ConstructionTyping(
     }
   }
 
-  def typeIndexing(node: AST.Indexing, context: LocalContext): Option[Term] =
+  def typeIndexing(node: AST.Indexing, context: LocalContext): Option[Term] = {
+    val onionPart = inOnion
+    if (onionPart != null) Option(onionPart.typeIndexing(node, context)) else standInTypeIndexing(node, context)
+  }
+
+  private def standInTypeIndexing(node: AST.Indexing, context: LocalContext): Option[Term] =
     for {
       target <- typed(node.lhs, context)
       indexRaw <- typed(node.rhs, context)
@@ -97,7 +105,12 @@ final class ConstructionTyping(
    * use a null-guarded load (SafeRefArray); collections route through a
    * SafeCall to get(), so the element type widens to nullable either way.
    */
-  def typeSafeIndexing(node: AST.SafeIndexing, context: LocalContext): Option[Term] =
+  def typeSafeIndexing(node: AST.SafeIndexing, context: LocalContext): Option[Term] = {
+    val onionPart = inOnion
+    if (onionPart != null) Option(onionPart.typeSafeIndexing(node, context)) else standInTypeSafeIndexing(node, context)
+  }
+
+  private def standInTypeSafeIndexing(node: AST.SafeIndexing, context: LocalContext): Option[Term] =
     for {
       target <- typed(node.lhs, context)
       indexRaw <- typed(node.rhs, context)
@@ -138,6 +151,11 @@ final class ConstructionTyping(
     } yield result
 
   def typeNewArray(node: AST.NewArray, context: LocalContext): Option[Term] = {
+    val onionPart = inOnion
+    if (onionPart != null) Option(onionPart.typeNewArray(node, context)) else standInTypeNewArray(node, context)
+  }
+
+  private def standInTypeNewArray(node: AST.NewArray, context: LocalContext): Option[Term] = {
     val typeRefOpt = typing.mapFromDeclared(node.typeRef, bodyContext.mapper)
     val untypedArgs = node.args.toArray
     val parameters = typedTerms(untypedArgs, context)
@@ -164,6 +182,11 @@ final class ConstructionTyping(
   }
 
   def typeNewArrayWithValues(node: AST.NewArrayWithValues, context: LocalContext): Option[Term] = {
+    val onionPart = inOnion
+    if (onionPart != null) Option(onionPart.typeNewArrayWithValues(node, context)) else standInTypeNewArrayWithValues(node, context)
+  }
+
+  private def standInTypeNewArrayWithValues(node: AST.NewArrayWithValues, context: LocalContext): Option[Term] = {
     val elementTypeOpt = typing.mapFromDeclared(node.typeRef, bodyContext.mapper)
     if (elementTypeOpt.isEmpty) return None
     val elementType = elementTypeOpt.get

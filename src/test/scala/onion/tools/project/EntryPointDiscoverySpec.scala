@@ -195,7 +195,7 @@ class EntryPointDiscoverySpec extends AnyFunSuite with Matchers:
     val sourceDirectory = Files.createDirectories(root.resolve("src"))
     val linkedSource =
       Files.createSymbolicLink(sourceDirectory.resolve("runner.on"), outside.resolve("runner.on"))
-    val unit = outsideUnit.copy(sourceFile = linkedSource.toString)
+    val unit = onion.compiler.AST.withSourceFile(outsideUnit, linkedSource.toString)
 
     val error = discoverEntries(root, Seq(unit)).swap.toOption.value
 

@@ -57,8 +57,8 @@ final class BodyHost(bodyContext: TypingBodyContext, body: TypingBody) {
   def bottomType: Type = BottomType.BOTTOM
   def voidType: Type = BasicType.VOID
   def catchCount(node: AST.TryExpression): Int = node.recClauses.length
-  def catchArgument(node: AST.TryExpression, i: Int): AST.Argument = node.recClauses(i)._1
-  def catchBody(node: AST.TryExpression, i: Int): AST.BlockExpression = node.recClauses(i)._2
+  def catchArgument(node: AST.TryExpression, i: Int): AST.Argument = node.recClausesList.get(i)._1
+  def catchBody(node: AST.TryExpression, i: Int): AST.BlockExpression = node.recClausesList.get(i)._2
   def checkUnreachableCatchClause(node: AST.TryExpression, catchTypes: Array[Type], valid: Array[Boolean], i: Int,
                                   argument: AST.Argument, argType: Type, catchBody: AST.BlockExpression): Unit =
     DuplicationChecks.checkUnreachableCatchClause(bodyContext, node.recClauses, catchTypes, valid, i, argument, argType, catchBody)
@@ -217,7 +217,7 @@ final class BodyHost(bodyContext: TypingBodyContext, body: TypingBody) {
       case BasicType.CHAR => AST.K_CHAR
       case _ => null
     }
-    if (kind != null) new AST.Cast(loc, operation, new AST.TypeNode(loc, new AST.PrimitiveType(kind), false)) else operation
+    if (kind != null) new AST.Cast(loc, operation, new AST.TypeNode(loc, new AST.PrimitiveType(kind), false), false) else operation
   }
   // List and map literals (OnionCollectionLiterals.on)
   def listElements(node: AST.ListLiteral): Array[AST.Expression] = node.elements.toArray

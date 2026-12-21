@@ -50,8 +50,7 @@ final class OnionSourceParsing {
 
   /** The unit with the file it was read from (its other fields as parsed). */
   static def named(unit: AST.CompilationUnit, sourceFile: String): AST.CompilationUnit =
-    unit.copy(unit.location(), sourceFile, unit.`module`(), unit.imports(), unit.toplevels(), unit.needsBodyRewrite(),
-      unit.topLevelAssignedNames())
+    AST::withSourceFile(unit, sourceFile)
 
   static def error(sourceFile: String?, location: Location?, message: String): CompileError =
     new CompileError(sourceFile as String, location as Location, message, ScalaOption::empty(), ScalaOption::empty())

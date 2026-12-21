@@ -39,8 +39,8 @@ final class OnionAssignedNames conforms AssignedNames {
 
   static def visitNode(n: AST.Node, memo: IdentityHashMap[AST.Node, Names[String]]): Names[String] {
     if n is AST.BlockExpression {
-      val parsed: Object? = (n as AST.BlockExpression).assignedNames()
-      if parsed != null { return (n as AST.BlockExpression).assignedNames() } // the parser's answer
+      val parsed = (n as AST.BlockExpression).assignedNames()
+      if parsed != null { return parsed } // the parser's answer
     }
     val remember = memoizable(n)
     if remember {
@@ -83,7 +83,7 @@ final class OnionAssignedNames conforms AssignedNames {
     if any is AST.TypeDeclaration || any is AST.FunctionDeclaration {
       return AssignedNamesGlue::concat(found, visitNode(any as AST.Node, new IdentityHashMap[AST.Node, Names[String]]()))
     }
-    // An Iterable or an array lists its elements; any other Product (a node, a tuple) its fields.
+    // An Iterable or an array lists its elements; a node or tuple supplies its fields.
     val parts: Object? = AssignedNamesGlue::elements(any)
     var acc = found
     if parts != null {

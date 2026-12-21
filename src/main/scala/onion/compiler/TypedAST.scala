@@ -1428,14 +1428,12 @@ object TypedAST {
   }
 
   abstract class AbstractClassType extends AbstractObjectType with ClassType {
-    private val constructorRefFinder: TypedAST.ConstructorFinder = new TypedAST.ConstructorFinder()
-
-    def findConstructor(params: Array[TypedAST.Term]): Array[TypedAST.ConstructorRef] = constructorRefFinder.find(this, params)
+    def findConstructor(params: Array[TypedAST.Term]): Array[TypedAST.ConstructorRef] = members.findConstructor(this, params, null)
 
     def findConstructor(
       params: Array[TypedAST.Term],
       prefer: TypedAST.ConstructorRef => Boolean
-    ): Array[TypedAST.ConstructorRef] = constructorRefFinder.find(this, params, prefer)
+    ): Array[TypedAST.ConstructorRef] = members.findConstructor(this, params, prefer)
 
     def isClassType: Boolean = true
 
@@ -1446,13 +1444,10 @@ object TypedAST {
    * @author Kota Mizushima
    */
   abstract class AbstractObjectType extends ObjectType {
-    private val methodRefFinder: TypedAST.MethodFinder = new TypedAST.MethodFinder
-    private val fieldRefFinder: TypedAST.FieldFinder   = new TypedAST.FieldFinder
-
-    def findField(name: String): TypedAST.FieldRef = fieldRefFinder.find(this, name)
+    def findField(name: String): TypedAST.FieldRef = members.findField(this, name)
 
     def findMethod(name: String, params: Array[TypedAST.Term]): Array[TypedAST.Method] = {
-      methodRefFinder.find(this, name, params)
+      members.findMethod(this, name, params)
     }
 
     def isBasicType: Boolean =  false
@@ -1575,42 +1570,6 @@ object TypedAST {
     def memberClassNames: Seq[String] = Nil
   }
 
-  class ConstructorFinder {
-    def find(
-      target: TypedAST.ClassType,
-      args: Array[TypedAST.Term],
-      prefer: TypedAST.ConstructorRef => Boolean = _ => true
-    ): Array[TypedAST.ConstructorRef] = {
-      if (target == null) return Array.empty
-      val matched = target.constructors.filter(c => matcher.matches(c.getArgs, args))
-      if (matched.isEmpty) return Array.empty
-      val matching =
-        if (matched.length < 2) matched
-        else {
-          val preferred = matched.filter(prefer)
-          if (preferred.nonEmpty) preferred else matched
-        }
-      val sorted = matching.sortWith((c1, c2) => sorter.compare(c1, c2) < 0)
-      if (sorted.length < 2 || isAmbiguous(sorted(0), sorted(1))) sorted
-      else Array(sorted(0))
-    }
-
-    private def isAmbiguous(constructor1: TypedAST.ConstructorRef, constructor2: TypedAST.ConstructorRef): Boolean = {
-      sorter.compare(constructor1, constructor2) >= 0
-    }
-
-    private final val sorter: Comparator[TypedAST.ConstructorRef] = new Comparator[TypedAST.ConstructorRef] {
-      def compare(c1: TypedAST.ConstructorRef, c2: TypedAST.ConstructorRef): Int = {
-        val arg1: Array[TypedAST.Type] = c1.getArgs
-        val arg2: Array[TypedAST.Type] = c2.getArgs
-        if (TypeRules.isAllSuperType(arg2, arg1)) return -1
-        if (TypeRules.isAllSuperType(arg1, arg2)) return 1
-        0
-      }
-    }
-    private final val matcher: TypedAST.ParameterMatcher = new TypedAST.StandardParameterMatcher
-  }
-
   trait ConstructorRef extends MemberRef {
     def affiliation: TypedAST.ClassType
 
@@ -1625,41 +1584,12 @@ object TypedAST {
   /**
    * @author Kota Mizushima
    */
-  class ConstructorComparator extends Comparator[TypedAST.ConstructorRef] {
-    def compare(c1: TypedAST.ConstructorRef, c2: TypedAST.ConstructorRef): Int = {
-      val args1: Array[TypedAST.Type] = c1.getArgs
-      val args2: Array[TypedAST.Type] = c2.getArgs
-      val result: Int = args1.length - args2.length
-      if (result != 0) return result
-      var i = 0
-      while (i < args1.length) {
-        if (args1(i) ne args2(i)) return args1(i).name.compareTo(args2(i).name)
-        i += 1
-      }
-      0
-    }
-  }
-
-  class FieldFinder {
-    def find(target: TypedAST.ObjectType, name: String): TypedAST.FieldRef = {
-      if (target == null) null
-      else Option(target.field(name))
-        .orElse(Option(find(target.superClass, name)))
-        .orElse(target.interfaces.view.map(i => find(i, name)).find(_ != null))
-        .orNull
-    }
-  }
-
   trait FieldRef extends MemberRef {
     def modifier: Int
 
     def affiliation: TypedAST.ClassType
 
     def `type`: TypedAST.Type
-  }
-
-  class FieldComparator extends Comparator[TypedAST.FieldRef] {
-    def compare(o1: TypedAST.FieldRef, o2: TypedAST.FieldRef): Int =  o1.name.compareTo(o2.name)
   }
 
   trait MemberRef extends Named {
@@ -1673,52 +1603,6 @@ object TypedAST {
   /**
    * @author Kota Mizushima
    */
-  class MethodFinder {
-    def find(target: TypedAST.ObjectType, name: String, arguments: Array[TypedAST.Term]): Array[TypedAST.Method] = {
-      val methods: Set[TypedAST.Method] = new TreeSet[TypedAST.Method](new TypedAST.MethodComparator)
-      find(methods, target, name, arguments)
-      // Java-style phasing: a fixed-arity match beats vararg matches
-      val all = methods.asScala.toArray
-      // Zero or one candidate needs no filtering or sorting; that is the common case.
-      if (all.length <= 1) return all
-      val candidates = {
-        val fixedArity = all.filter(m => !m.isVararg || matcher.matches(m.arguments, arguments))
-        if (fixedArity.nonEmpty) fixedArity else all
-      }
-      val sorted = candidates.sortWith((m1, m2) => sorter.compare(m1, m2) < 0)
-      if (sorted.length < 2 || isAmbiguous(sorted(0), sorted(1))) sorted
-      else Array(sorted(0))
-    }
-
-    def isAmbiguous(method1: TypedAST.Method, method2: TypedAST.Method): Boolean =  sorter.compare(method1, method2) >= 0
-
-    private def find(methods: Set[TypedAST.Method], target: TypedAST.ObjectType, name: String, params: Array[TypedAST.Term]): Unit = {
-      if (target == null) return
-      val ms: Array[TypedAST.Method] = target.methods(name)
-      for (m <- ms) {
-        if (matcher.matches(m.arguments, params)) methods.add(m)
-        else if (m.isVararg && matcher.matchesVararg(m.arguments, params)) methods.add(m)
-      }
-      val superClass: TypedAST.ClassType = target.superClass
-      find(methods, superClass, name, params)
-      val interfaces = target.interfaces
-      for (anInterface <- interfaces) {
-        find(methods, anInterface, name, params)
-      }
-    }
-
-    private final val sorter: Comparator[TypedAST.Method] = new Comparator[TypedAST.Method] {
-      def compare(m1: TypedAST.Method, m2: TypedAST.Method): Int = {
-        val arg1: Array[TypedAST.Type] = m1.arguments
-        val arg2: Array[TypedAST.Type] = m2.arguments
-        if (TypeRules.isAllSuperType(arg2, arg1)) return -1
-        if (TypeRules.isAllSuperType(arg1, arg2)) return 1
-        0
-      }
-    }
-    private final val matcher: TypedAST.ParameterMatcher  = new TypedAST.StandardParameterMatcher
-  }
-
   /**
    * Represents a method argument with optional default value.
    */
@@ -1795,27 +1679,11 @@ object TypedAST {
     }
   }
 
+  private lazy val members =
+    Class.forName("onion.compiler.typed.MemberLookup").getConstructor().newInstance().asInstanceOf[MemberLookup]
+
   class MethodComparator extends Comparator[TypedAST.Method] {
-    def compare(m1: TypedAST.Method, m2: TypedAST.Method): Int = {
-      var result: Int = m1.name.compareTo(m2.name)
-      if (result != 0) return result
-      val count = m1.argumentCount
-      result = count - m2.argumentCount
-      if (result != 0) return result
-      var i = 0
-      while (i < count) {
-        val arg1 = m1.argumentTypeAt(i)
-        val arg2 = m2.argumentTypeAt(i)
-        // Two methods' own type parameters are distinct objects with the same name (`T`),
-        // so a tie here must fall through to the later parameters (#2445).
-        if (arg1 ne arg2) {
-          result = arg1.name.compareTo(arg2.name)
-          if (result != 0) return result
-        }
-        i += 1
-      }
-      0
-    }
+    def compare(m1: TypedAST.Method, m2: TypedAST.Method): Int = members.compareMethods(m1, m2)
   }
 
   object NullType {
@@ -1930,77 +1798,6 @@ object TypedAST {
   /**
    * @author Kota Mizushima
    */
-  trait ParameterMatcher {
-    def matches(arguments: Array[TypedAST.Type], parameters: Array[TypedAST.Term]): Boolean
-    def matchesVararg(arguments: Array[TypedAST.Type], parameters: Array[TypedAST.Term]): Boolean
-  }
-
-  /**
-   * @author Kota Mizushima
-   */
-  class StandardParameterMatcher extends ParameterMatcher {
-    def matches(arguments: Array[TypedAST.Type], parameters: Array[TypedAST.Term]): Boolean = {
-      if (arguments == null || parameters == null) return false
-      if (arguments.length != parameters.length) false
-      else {
-        var i = 0
-        while (i < arguments.length) {
-          if (!TypeRules.isSuperType(arguments(i), parameters(i).`type`) &&
-              !TypeRules.emptyCollectionLiteralAccepts(arguments(i), parameters(i))) return false
-          i += 1
-        }
-        true
-      }
-    }
-
-    def matchesVararg(arguments: Array[TypedAST.Type], parameters: Array[TypedAST.Term]): Boolean = {
-      if (arguments == null || parameters == null) return false
-      if (arguments.isEmpty) return false
-      val lastArgType = arguments.last
-      // Vararg parameter must be an array type
-      if (!lastArgType.isArrayType) return false
-      val arrayType = lastArgType.asInstanceOf[ArrayType]
-      val componentType = arrayType.base
-
-      val fixedArgCount = arguments.length - 1
-
-      // Must have at least the fixed arguments
-      if (parameters.length < fixedArgCount) return false
-
-      // Check fixed arguments match
-      var i = 0
-      while (i < fixedArgCount) {
-        if (!TypeRules.isSuperType(arguments(i), parameters(i).`type`)) return false
-        i += 1
-      }
-
-      // Check vararg portion
-      if (parameters.length == arguments.length) {
-        // Could be either: passing an array directly, or passing one element
-        val lastParamType = parameters.last.`type`
-        // Check if it's a direct array pass
-        if (lastParamType.isArrayType && TypeRules.isSuperType(lastArgType, lastParamType)) {
-          return true
-        }
-        // Check if it's a single element that matches component type
-        TypeRules.isSuperType(componentType, lastParamType)
-      } else if (parameters.length > arguments.length) {
-        // Multiple vararg elements - all must match component type
-        i = fixedArgCount
-        while (i < parameters.length) {
-          if (!TypeRules.isSuperType(componentType, parameters(i).`type`)) return false
-          i += 1
-        }
-        true
-      } else if (parameters.length == fixedArgCount) {
-        // No vararg elements - empty array will be passed
-        true
-      } else {
-        false
-      }
-    }
-  }
-
   abstract sealed class Type {
     def name: String
 
@@ -2023,403 +1820,41 @@ object TypedAST {
     def isNullable: Boolean = false
   }
 
+  /** Scala callers and older Onion call sites enter through this bridge. */
   object TypeRules {
-    /**
-     * An empty collection literal (`[]` / `[:]`) has element type Object before
-     * overload resolution, so with invariant type arguments it does not match a
-     * `List[String]` / `Map[K, V]` parameter by assignability. But an empty
-     * literal is compatible with any parameterization of the same collection, so
-     * accept it during resolution; the argument is target-typed to the parameter
-     * type once the method is chosen (see AssignabilitySupport.processAssignable).
-     */
-    def emptyCollectionLiteralAccepts(expected: TypedAST.Type, arg: TypedAST.Term): Boolean = {
-      val isEmptyLiteral = arg match {
-        case ll: TypedAST.ListLiteral => ll.elements.isEmpty
-        case ml: TypedAST.MapLiteral => ml.keys.isEmpty
-        case _ => false
-      }
-      isEmptyLiteral && ((expected, arg.`type`) match {
-        case (e: TypedAST.AppliedClassType, a: TypedAST.AppliedClassType) => isSuperType(e.raw, a.raw)
-        case _ => false
-      })
-    }
-
-    def isSuperType(left: TypedAST.Type, right: TypedAST.Type): Boolean = {
-      if (left == null || right == null) return false
-      if (right.isBottomType) return true
-      if (left.isBottomType) return right.isBottomType
-
-      // Handle NullableType
-      (left, right) match {
-        // T? ← T? : check inner types
-        // Two nullable primitives hold boxes, and a box never converts to another box
-        // (`Integer` is not a `Long`), so `Int?` fits `Long?` only as the same primitive:
-        // numeric widening would compile and then throw ClassCastException (#2730).
-        case (l: TypedAST.NullableType, r: TypedAST.NullableType)
-            if l.innerType.isBasicType && r.innerType.isBasicType =>
-          return l.innerType eq r.innerType
-        case (l: TypedAST.NullableType, r: TypedAST.NullableType) =>
-          return isSuperType(l.innerType, r.innerType)
-        // T? ← T : allowed (widening)
-        case (l: TypedAST.NullableType, _) =>
-          return isSuperType(l.innerType, right) || right.isNullType
-        // Object ← T? : allowed (null is a valid Object reference, so
-        // nullable values can flow into printing/collections/equals)
-        case (l: TypedAST.ClassType, _: TypedAST.NullableType) if l.name == "java.lang.Object" =>
-          return true
-        // T (nullable-bound type variable) ← S? : a bare [T] ranges over
-        // nullable types too, so S? is a valid instantiation when S fits
-        // the bound
-        case (tv: TypedAST.TypeVariableType, r: TypedAST.NullableType) if tv.acceptsNullable =>
-          return isSuperType(tv.upperBound, r.innerType) || (r.innerType match
-            // `Int?` (a `List[Int?]`'s element) holds a boxed Integer, which an unbounded T
-            // takes: without this no generic extension applied to a `List[Int?]`.
-            case bt: TypedAST.BasicType => bt != TypedAST.BasicType.VOID && (tv.upperBound match
-              case ct: TypedAST.ClassType => ct.name == "java.lang.Object"
-              case _ => false)
-            case _ => false)
-        // T ← T? : NOT allowed (requires explicit unwrap)
-        case (_, _: TypedAST.NullableType) =>
-          return false
-        case _ => // continue with normal logic
-      }
-
-      // The same declared parameter, seen through its placeholder: inside
-      // `[A extends Animal[A]]`, `me()` reached through the bound yields the
-      // placeholder `A`, whose own bound is the root class (#2308).
-      (left, right) match {
-        case (l: TypedAST.TypeVariableType, r: TypedAST.TypeVariableType) if l.declared eq r.declared => return true
-        case _ =>
-      }
-
-      // A type variable's own bound can itself be another type variable
-      // (`[B, T extends B]`) -- a genuine multi-level chain. Only THIS
-      // specific shape takes the identity-aware chain walk; an ordinary
-      // single-level type variable (whose own bound is already a concrete
-      // class/interface -- the overwhelming majority of type variables in
-      // the codebase, including every generic *method* type parameter
-      // used in extension-method overload resolution) falls straight
-      // through to the pre-existing one-level unwrap below, UNCHANGED.
-      // Widening this check to every type variable regressed a Set's map/
-      // filter chaining: two method type parameters are, correctly,
-      // distinct object instances per call site, so an identity match can
-      // never succeed for them, and the stricter rejection broke a case
-      // that was never about chained class bounds at all. Gating on
-      // "right's own immediate bound is itself a type variable" scopes
-      // the new behavior to exactly the shape #2259 is about, leaving
-      // every single-level case bit-for-bit as it was before this fix.
-      right match {
-        case rtv: TypedAST.TypeVariableType if rtv.upperBound.isInstanceOf[TypedAST.TypeVariableType] =>
-          return rightVariableChainAccepts(left, rtv)
-        case rw: TypedAST.WildcardType if rw.upperBound.isInstanceOf[TypedAST.TypeVariableType] =>
-          return rightVariableChainAccepts(left, rw.upperBound)
-        case _ => // an ordinary single-level variable, a wildcard, or already concrete; continue below
-      }
-      val l = left match {
-        case tv: TypedAST.TypeVariableType => tv.upperBound
-        case w: TypedAST.WildcardType => w.upperBound
-        case _ => left
-      }
-      val r = right match {
-        case tv: TypedAST.TypeVariableType => tv.upperBound
-        case w: TypedAST.WildcardType => w.upperBound
-        case _ => right
-      }
-      if (l.isBasicType) {
-        if (r.isBasicType) {
-          return isSuperTypeForBasic(l.asInstanceOf[TypedAST.BasicType], r.asInstanceOf[TypedAST.BasicType])
-        }
-        return false
-      }
-      if (l.isClassType) {
-        if (r.isClassType) {
-          return isSuperTypeForClass(l.asInstanceOf[TypedAST.ClassType], r.asInstanceOf[TypedAST.ClassType])
-        }
-        if (r.isArrayType) {
-          return l eq r.asInstanceOf[TypedAST.ArrayType].superClass
-        }
-        if (r.isNullType) {
-          return true
-        }
-        return false
-      }
-      if (l.isArrayType) {
-        if (r.isArrayType) {
-          return isSuperTypeForArray(l.asInstanceOf[TypedAST.ArrayType], r.asInstanceOf[TypedAST.ArrayType])
-        }
-        if (r.isNullType) {
-          return true
-        }
-        return false
-      }
-      false
-    }
-
-    def isAssignable(left: TypedAST.Type, right: TypedAST.Type): Boolean = isSuperType(left, right)
-
-    /**
-     * `? super lower` accepts the type argument `actualArg` when `actualArg` is a
-     * supertype of `lower`. Two type variables are related only by identity: erased to
-     * Object they would otherwise match, and `Comparator[U]` would sort a `List[T]` (#2367).
-     * `T?` is a view of the declared `T`, so it is looked through (#2399).
-     */
+    private val checks =
+      Class.forName("onion.compiler.typed.TypeRules").getConstructor().newInstance().asInstanceOf[TypeChecks]
+    def emptyCollectionLiteralAccepts(expected: TypedAST.Type, arg: TypedAST.Term): Boolean =
+      checks.emptyCollectionLiteralAccepts(expected, arg)
+    def isSuperType(left: TypedAST.Type, right: TypedAST.Type): Boolean =
+      checks.isSuperType(left, right)
+    def isAssignable(left: TypedAST.Type, right: TypedAST.Type): Boolean =
+      checks.isAssignable(left, right)
     def superWildcardAccepts(actualArg: TypedAST.Type, lower: TypedAST.Type): Boolean =
-      (actualArg, lower) match {
-        // `T?` super `T?`, and `T?` super `T`: compare the declared variables.
-        case (an: TypedAST.NullableType, ln: TypedAST.NullableType) => superWildcardAccepts(an.innerType, ln.innerType)
-        case (an: TypedAST.NullableType, lt: TypedAST.TypeVariableType) => superWildcardAccepts(an.innerType, lt)
-        // A non-null variable is not a supertype of a nullable one: a `Comparator[T]`
-        // would be handed the `List[T?]`'s nulls. A bare `[T]` already admits null.
-        case (at: TypedAST.TypeVariableType, ln: TypedAST.NullableType) if ln.innerType.isInstanceOf[TypedAST.TypeVariableType] =>
-          at.nullability == Nullability.Nullable && superWildcardAccepts(at, ln.innerType)
-        case (at: TypedAST.TypeVariableType, lt: TypedAST.TypeVariableType) =>
-          isSuperTypeByIdentity(at.widen, lt.widen)
-        case _ => isSuperType(actualArg, lower)
-      }
-
-    /**
-     * Like isSuperType, but never falls back to comparing erased classes:
-     * for callers that already know `left` is still abstract (an
-     * unresolved type variable whose own value isn't fixed yet -- e.g. a
-     * bound substituted from an enclosing, not-yet-instantiated generic
-     * context, as in `new Holder[P, Q](q)` inside `class Mk[P, Q]`), only
-     * genuine identity through `right`'s own bound chain can prove the
-     * relationship; two otherwise-unrelated variables must not pass just
-     * because they erase to the same root class (#2259 review repro).
-     * `isSuperType`'s own chain walk already does this once `right`'s own
-     * bound is itself another type variable (a declared, multi-level
-     * chain); this is the same walk, usable directly when `right` may be
-     * an ordinary, single-level variable instead.
-     */
-    def isSuperTypeByIdentity(left: TypedAST.Type, right: TypedAST.Type): Boolean = rightVariableChainAccepts(left, right)
-
-    /** `java.lang.Object` itself, the type an unbound type variable erases to. */
-    private def isErasedTop(t: TypedAST.Type): Boolean = t match {
-      case ct: TypedAST.ClassType => !ct.isInstanceOf[TypedAST.AppliedClassType] &&
-        !ct.isInstanceOf[TypedAST.TypeVariableType] && ct.name == "java.lang.Object"
-      case _ => false
-    }
-
-    /**
-     * Walks a type variable's own bound chain (the `right` side of
-     * isSuperType, which started out as a type variable) looking for a
-     * link that *is* `left` by identity. Bounds are acyclic by
-     * construction (`createTypeParams` builds this graph bottom-up, so it
-     * cannot cycle back on itself even for a mutually-referencing
-     * declaration), so this always terminates. Once the chain reaches a
-     * concrete type without ever matching `left`, `left` being itself
-     * still an unrelated, unresolved type variable must not be accepted
-     * just because its own erased bound happens to coincide with this
-     * chain's -- that erasure-equality shortcut is exactly #2259's
-     * unsoundness; `left` being concrete defers to the ordinary check.
-     */
-    private def rightVariableChainAccepts(left: TypedAST.Type, right: TypedAST.Type): Boolean = {
-      right match {
-        case rtv: TypedAST.TypeVariableType =>
-          (rtv eq left) || rightVariableChainAccepts(left, rtv.upperBound)
-        case rw: TypedAST.WildcardType =>
-          (rw eq left) || rightVariableChainAccepts(left, rw.upperBound)
-        case concrete =>
-          left match {
-            case _: TypedAST.TypeVariableType | _: TypedAST.WildcardType => false
-            case _ => isSuperType(left, concrete)
-          }
-      }
-    }
-
-    private def isSuperTypeForArray(left: TypedAST.ArrayType, right: TypedAST.ArrayType): Boolean = {
-      val lb = left.base
-      val rb = right.base
-      // Arrays are covariant only in a REFERENCE component (`String[] <: Object[]`).
-      // Primitive-component arrays are INVARIANT on the JVM — `int[]` is not a
-      // `long[]` — so a primitive element must match exactly. Delegating to the
-      // general `isSuperType` here wrongly accepted `int[] <: long[]` via numeric
-      // widening of the element type, which then made codegen insert a checkcast to
-      // the wrong array type and fail at runtime (#310).
-      if (lb.isBasicType || rb.isBasicType) lb == rb
-      else isSuperType(lb, rb)
-    }
-
-    // The walk below is repeated for the same (left, right) pair at every call site that
-    // resolves against the same receiver, and a failed check -- the common outcome in overload
-    // resolution -- walks the whole hierarchy. Subtyping between two class types is fixed for
-    // the life of both, and class types compare by identity, so the answer is memoized per
-    // thread. A stale entry from an earlier compilation is harmless (its keys are unreachable
-    // instances); the map is emptied when it grows large so it cannot leak without bound.
-    private val subtypeMemo = new ThreadLocal[java.util.IdentityHashMap[TypedAST.ClassType, java.util.IdentityHashMap[TypedAST.ClassType, java.lang.Boolean]]] {
-      override def initialValue() = new java.util.IdentityHashMap
-    }
-
-    private def isSuperTypeForClass(left: TypedAST.ClassType, right: TypedAST.ClassType): Boolean = {
-      if (right == null) return false
-      if (left eq right) return true
-      // Identity maps on purpose: a hashed map would call the types' hashCode, which for an
-      // applied type is not identity-based (measured slower than the walk it replaces).
-      val memo = subtypeMemo.get
-      var byRight = memo.get(left)
-      if (byRight == null) {
-        if (memo.size >= 4096) memo.clear()
-        byRight = new java.util.IdentityHashMap[TypedAST.ClassType, java.lang.Boolean]()
-        memo.put(left, byRight)
-      }
-      val cached = byRight.get(right)
-      if (cached != null) return cached.booleanValue
-      val result = isSuperTypeForClassUncached(left, right)
-      byRight.put(right, java.lang.Boolean.valueOf(result))
-      result
-    }
-
-    private def isSuperTypeForClassUncached(left: TypedAST.ClassType, right: TypedAST.ClassType): Boolean = {
-
-      (left, right) match
-        case (lraw, rapp: TypedAST.AppliedClassType) if lraw eq rapp.raw =>
-          return true
-        // Java raw-type erasure compatibility: an applied expected type
-        // (e.g. List[String]) accepts a RAW actual (a plain ClassType, e.g.
-        // `new ArrayList()`) of the same OR a sub class. Under erasure the raw
-        // actual is unchecked-assignable to any parameterization of a supertype,
-        // so we compare against the erased (raw) form of the expected type.
-        case (lapp: TypedAST.AppliedClassType, rraw: TypedAST.ClassType)
-          if !rraw.isInstanceOf[TypedAST.AppliedClassType]
-            && !rraw.isInstanceOf[TypedAST.TypeVariableType] =>
-          return isSuperTypeForClass(lapp.raw, rraw)
-        case (lapp: TypedAST.AppliedClassType, rapp: TypedAST.AppliedClassType)
-          if (lapp.raw eq rapp.raw) && lapp.typeArguments.length == rapp.typeArguments.length =>
-          val expectedArgs = lapp.typeArguments
-          val actualArgs = rapp.typeArguments
-          var i = 0
-          while (i < expectedArgs.length) {
-            val expectedArg = expectedArgs(i)
-            val actualArg = actualArgs(i)
-            val matches = (expectedArg, actualArg) match
-              // Expected: ? extends E
-              case (w: TypedAST.WildcardType, _) if w.lowerBound.isEmpty =>
-                actualArg match
-                  case aw: TypedAST.WildcardType if aw.lowerBound.isEmpty =>
-                    // ? extends E ← ? extends A: A must be subtype of E
-                    isSuperType(w.upperBound, aw.upperBound)
-                  case aw: TypedAST.WildcardType if aw.lowerBound.isDefined =>
-                    // ? extends E ← ? super A: incompatible (covariant vs contravariant)
-                    false
-                  case _ =>
-                    // ? extends E ← A: A must be subtype of E
-                    isSuperType(w.upperBound, actualArg)
-              // Expected: ? super E
-              case (w: TypedAST.WildcardType, _) if w.lowerBound.isDefined =>
-                actualArg match
-                  case aw: TypedAST.WildcardType if aw.lowerBound.isDefined =>
-                    // ? super E ← ? super A: E must be subtype of A (contravariant).
-                    // A type variable A is a supertype only by identity (#2397).
-                    aw.lowerBound.get match
-                      case at: TypedAST.TypeVariableType if !isErasedTop(w.lowerBound.get) =>
-                        isSuperTypeByIdentity(at, w.lowerBound.get)
-                      case lower => isSuperType(lower, w.lowerBound.get)
-                  case aw: TypedAST.WildcardType if aw.lowerBound.isEmpty =>
-                    // ? super E ← ? extends A: incompatible
-                    false
-                  case _ =>
-                    // ? super E ← A: A must be supertype of E. A type variable A is
-                    // a supertype of E only by identity (E is A, or E's bound chain
-                    // reaches A): erased to Object it would otherwise match anything,
-                    // and `Comparator[U]` would sort a `List[T]` (#2367) or a
-                    // `List[String]` (#2397). A variable E, nullable or not, goes through
-                    // superWildcardAccepts, which also keeps a `Comparator[T]` off a
-                    // `List[T?]` (#2399).
-                    // A slot of `? super Object` keeps the erased check: that is what an
-                    // inherited `sort(c)` reached through `this` in `Sub[S] extends
-                    // ArrayList[S]` expects, since `this` carries no type arguments (#2400).
-                    val lower = w.lowerBound.get
-                    val lowerIsVariable = lower match
-                      case _: TypedAST.TypeVariableType => true
-                      case n: TypedAST.NullableType => n.innerType.isInstanceOf[TypedAST.TypeVariableType]
-                      case _ => false
-                    actualArg match
-                      case at: TypedAST.TypeVariableType if !isErasedTop(lower) && !lowerIsVariable =>
-                        isSuperTypeByIdentity(at, lower)
-                      case _ => superWildcardAccepts(actualArg, lower)
-              // Expected: type variable T (respects the variable's
-              // nullability: NonNull T rejects nullable actuals)
-              case (tv: TypedAST.TypeVariableType, _) =>
-                isSuperType(tv, actualArg)
-              // Expected: concrete type, Actual: wildcard - not directly assignable
-              case (_, _: TypedAST.WildcardType) =>
-                false
-              // Both parameterized (e.g. List[T] nested inside List[List[T]]):
-              // recurse so nested type arguments are matched structurally (and a
-              // nested type variable can unify) instead of failing on identity.
-              case (_: TypedAST.AppliedClassType, _: TypedAST.AppliedClassType) =>
-                isSuperType(expectedArg, actualArg)
-              // Both concrete types: must be identical
-              case _ =>
-                expectedArg eq actualArg
-            if (!matches) return false
-            i += 1
-          }
-          return true
-        case _ =>
-      if (isSuperTypeForClass(left, right.superClass)) return true
-      // An index loop: `exists` on the interface Vector allocated an iterator and a closure
-      // per class on the walk, and a failed check walks the whole hierarchy -- which is the
-      // common outcome during overload resolution. It was the top allocation site.
-      val ifaces = right.interfaces
-      var i = 0
-      while (i < ifaces.length) {
-        if (isSuperTypeForClass(left, ifaces(i))) return true
-        i += 1
-      }
-      false
-    }
-
-    private def isSuperTypeForBasic(left: TypedAST.BasicType, right: TypedAST.BasicType): Boolean =
-      left match
-        case BasicType.DOUBLE =>
-          (right eq BasicType.CHAR) || (right eq BasicType.BYTE) || (right eq BasicType.SHORT) ||
-            (right eq BasicType.INT) || (right eq BasicType.LONG) || (right eq BasicType.FLOAT) ||
-            (right eq BasicType.DOUBLE)
-        case BasicType.FLOAT =>
-          (right eq BasicType.CHAR) || (right eq BasicType.BYTE) || (right eq BasicType.SHORT) ||
-            (right eq BasicType.INT) || (right eq BasicType.LONG) || (right eq BasicType.FLOAT)
-        case BasicType.LONG =>
-          (right eq BasicType.CHAR) || (right eq BasicType.BYTE) || (right eq BasicType.SHORT) ||
-            (right eq BasicType.INT) || (right eq BasicType.LONG)
-        case BasicType.INT =>
-          (right eq BasicType.CHAR) || (right eq BasicType.BYTE) || (right eq BasicType.SHORT) ||
-            (right eq BasicType.INT)
-        case BasicType.SHORT =>
-          (right eq BasicType.BYTE) || (right eq BasicType.SHORT)
-        case BasicType.BOOLEAN =>
-          right eq BasicType.BOOLEAN
-        case BasicType.BYTE =>
-          right eq BasicType.BYTE
-        case BasicType.CHAR =>
-          right eq BasicType.CHAR
-        case BasicType.VOID =>
-          right eq BasicType.VOID
-
-    /** Check if all types in arg1 are supertypes of corresponding types in arg2 */
-    /** Overload specificity for one parameter: is `left` at least as general as `right`?
-      * Assignability, except that two nullable primitives rank by their primitives:
-      * `Int?` does not convert to `Long?` (#2730), yet `f(Int?)` is still more specific
-      * than `f(Long?)`, as `f(Int)` is than `f(Long)`. */
+      checks.superWildcardAccepts(actualArg, lower)
+    def isSuperTypeByIdentity(left: TypedAST.Type, right: TypedAST.Type): Boolean =
+      checks.isSuperTypeByIdentity(left, right)
     def isSuperTypeForSpecificity(left: TypedAST.Type, right: TypedAST.Type): Boolean =
-      (left, right) match {
-        case (l: TypedAST.NullableType, r: TypedAST.NullableType)
-            if l.innerType.isBasicType && r.innerType.isBasicType =>
-          isSuperType(l.innerType, r.innerType)
-        case _ => isSuperType(left, right)
-      }
-
-    /** Overload specificity over a parameter list: see `isSuperTypeForSpecificity`. */
-    def isAllSuperType(arg1: Array[TypedAST.Type], arg2: Array[TypedAST.Type]): Boolean = {
-      val limit = if (arg1.length < arg2.length) arg1.length else arg2.length
-      var i = 0
-      while (i < limit) {
-        if (!isSuperTypeForSpecificity(arg1(i), arg2(i))) return false
-        i += 1
-      }
-      true
-    }
+      checks.isSuperTypeForSpecificity(left, right)
+    def isAllSuperType(arg1: Array[TypedAST.Type], arg2: Array[TypedAST.Type]): Boolean =
+      checks.isAllSuperType(arg1, arg2)
   }
-
   class TypeRules
+}
+
+trait TypeChecks {
+  def emptyCollectionLiteralAccepts(expected: TypedAST.Type, arg: TypedAST.Term): Boolean
+  def isSuperType(left: TypedAST.Type, right: TypedAST.Type): Boolean
+  def isAssignable(left: TypedAST.Type, right: TypedAST.Type): Boolean
+  def superWildcardAccepts(actualArg: TypedAST.Type, lower: TypedAST.Type): Boolean
+  def isSuperTypeByIdentity(left: TypedAST.Type, right: TypedAST.Type): Boolean
+  def isSuperTypeForSpecificity(left: TypedAST.Type, right: TypedAST.Type): Boolean
+  def isAllSuperType(arg1: Array[TypedAST.Type], arg2: Array[TypedAST.Type]): Boolean
+}
+
+trait MemberLookup {
+  def compareMethods(left: TypedAST.Method, right: TypedAST.Method): Int
+  def findField(target: TypedAST.ObjectType, name: String): TypedAST.FieldRef
+  def findConstructor(target: TypedAST.ClassType, params: Array[TypedAST.Term], prefer: TypedAST.ConstructorRef => Boolean): Array[TypedAST.ConstructorRef]
+  def findMethod(target: TypedAST.ObjectType, name: String, params: Array[TypedAST.Term]): Array[TypedAST.Method]
 }

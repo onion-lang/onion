@@ -95,7 +95,7 @@ final class MemberSelectionHost(
   def hasNamedArguments(node: AST.SafeMethodCall): Boolean = ArgumentHelpers.hasNamedArguments(node.args)
   def hasUntypedLambdas(node: AST.SafeMethodCall): Boolean = ArgumentHelpers.untypedClosureIndicesOf(node.args).nonEmpty
   def argumentCount(node: AST.SafeMethodCall): Int = node.args.length
-  def plainCall(node: AST.SafeMethodCall): AST.MethodCall = AST.MethodCall(node.location, node.target, node.name, node.args, node.typeArgs)
+  def plainCall(node: AST.SafeMethodCall): AST.MethodCall = AST.MethodCall(node.location, node.target, node.name, AST.items(node.args), AST.items(node.typeArgs))
   def castTerm(location: Location, target: Term, tp: Type): Term = new AsInstanceOf(location, target, tp)
   def typeMethodCallOnObject(node: AST.MethodCall, target: Term, targetType: ObjectType, context: LocalContext, expected: Type): Term =
     calls.typeMethodCallOnObject(node, target, targetType, null, context, expected).orNull

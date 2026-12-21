@@ -245,7 +245,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val result = rewriteExpression(expr)
 
       result match {
-        case AST.Not(_, AST.BooleanLiteral(_, true)) =>
+        case AST.Not(_, AST.BooleanLiteral(_, flag)) if flag.booleanValue() =>
           // Success
         case other =>
           fail(s"Expected Not(true), got: $other")
@@ -325,7 +325,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val result = rewriteExpression(expr)
 
       result match {
-        case AST.IfExpression(_, AST.BooleanLiteral(_, true), thenB, elseB) =>
+        case AST.IfExpression(_, AST.BooleanLiteral(_, flag), thenB, elseB) if flag.booleanValue() =>
           assert(thenB != null)
           assert(elseB != null)
         case other =>
@@ -357,7 +357,7 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val result = rewriteExpression(expr)
 
       result match {
-        case AST.WhileExpression(_, AST.BooleanLiteral(_, true), bodyBlock) =>
+        case AST.WhileExpression(_, AST.BooleanLiteral(_, flag), bodyBlock) if flag.booleanValue() =>
           assert(bodyBlock != null)
         case other =>
           fail(s"Expected WhileExpression, got: $other")
@@ -521,8 +521,8 @@ class RewritingSpec extends AnyFunSpec with Diagrams {
       val resultField = resultClass.sections.head.members.head.asInstanceOf[AST.FieldDeclaration]
 
       result.toplevels.head match {
-        case AST.ClassDeclaration(_, _, _, _, _, _, sections, _, _, _, _, _) =>
-          sections.head.members.head match {
+        case declaration: AST.ClassDeclaration =>
+          declaration.sections.head.members.head match {
             case AST.FieldDeclaration(_, _, "x", _, AST.IntegerLiteral(_, 42, _)) =>
               // Success
             case other =>

@@ -505,7 +505,7 @@ public:
 
   /** Every method named `name` on `target` and above it, in `MethodComparator` order. */
   def collectCandidates(target: TypedAST.ObjectType, name: String): TypedAST.Method[] {
-    val candidates = new TreeSet[TypedAST.Method](new TypedAST.MethodComparator())
+    val candidates = new TreeSet[TypedAST.Method](new onion.compiler.typed.MethodComparator())
     collect(target, name, candidates)
     val result = new TypedAST.Method[candidates.size]
     var at = 0

@@ -1,0 +1,71 @@
+import {
+  java.nio.file.Files
+  java.nio.file.LinkOption
+  java.nio.file.Path
+  regression.Invocation
+  regression.ProjectSuite
+}
+
+class ProjectLifecycleSpec extends ProjectSuite {
+  def create(name: String): Path {
+    val result = invoke(["new", name], scratch())
+    val root = scratch().resolve(name).toRealPath()
+    assertEquals(result, new Invocation(0, "Created " + root + "\n", ""))
+    return root
+  }
+
+  def build(root: Path, name: String): void {
+    val result = invoke(["build"], root)
+    assertEquals(result.exitCode(), 0)
+    assertEquals(result.stderr(), "")
+    assert(result.stdout().matches("Built " + name + " \\(\\d+ classes\\)\\n"), result.stdout())
+  }
+
+  def clean(root: Path, cwd: Path): void {
+    assertEquals(invoke(["clean"], cwd), new Invocation(0, "Cleaned target\n", ""))
+    assert(Files::notExists(root.resolve("target"), LinkOption::NOFOLLOW_LINKS))
+  }
+
+  def lifecycle(name: String, nested: Boolean): void {
+    val root = create(name)
+    val cwd = if nested { Files::createDirectories(root.resolve("work/deep")) } else { root }
+    build(cwd, name)
+    assertEquals(invoke(["build"], cwd), new Invocation(0, "Built " + name + " (cached)\n", ""))
+    assertEquals(invoke(["run"], cwd), new Invocation(0, "", ""))
+    assertEquals(invoke(["test"], cwd),
+      new Invocation(0, "test tests/main_test.on / MainSuite / addition ... ok\n\n1 tests, 1 passed, 0 failed\n", ""))
+    clean(root, cwd)
+  }
+
+public:
+  def this {
+    test("creates, builds, reuses, runs, tests and cleans a project") { lifecycle("hello", false) }
+    test("finds the project from a nested directory") { lifecycle("nested-app", true) }
+
+    test("clean is idempotent and preserves siblings") {
+      val root = create("tidy")
+      build(root, "tidy")
+      assert(Files::isDirectory(root.resolve("target")))
+      val sibling = write(root, "keep.txt", "keep")
+      clean(root, root)
+      assertEquals(Files::readString(sibling), "keep")
+      clean(root, root)
+      assertEquals(Files::readString(sibling), "keep")
+    }
+
+    test("clean rejects a symlinked target and preserves its contents") {
+      val root = create("linked")
+      val outside = Files::createDirectory(scratch().resolve("external"))
+      val sentinel = write(outside, "keep.txt", "keep")
+      val target = Files::createSymbolicLink(root.resolve("target"), outside)
+      val result = invoke(["clean"], root)
+      assertEquals(result.exitCode(), 1)
+      assertEquals(result.stdout(), "")
+      assert(result.stderr().contains("symbolic link"), result.stderr())
+      assert(Files::isSymbolicLink(target))
+      assertEquals(Files::readString(sentinel), "keep")
+    }
+  }
+}
+
+new ProjectLifecycleSpec().run()

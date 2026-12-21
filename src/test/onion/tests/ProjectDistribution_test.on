@@ -102,7 +102,7 @@ public:
       assertEquals(invoke(launcher, project, ["run"]), new Invocation(0, "Hello, greeter!\n", ""))
       val result = invoke(launcher, project, ["test"])
       assert(result.status() == 0, result.errors())
-      assertEquals(result.output(), "test tests/main_test.on ... ok\n\n1 tests, 1 passed, 0 failed\n")
+      assertEquals(result.output(), "test tests/main_test.on / MainSuite / addition ... ok\n\n1 tests, 1 passed, 0 failed\n")
       assertEquals(invoke(launcher, project, ["clean"]), new Invocation(0, "Cleaned target\n", ""))
       assert(Files::notExists(project.resolve("target")))
       checkLibraries(dist)

@@ -48,7 +48,18 @@ def main(): void {
 生成されるテスト:
 
 ```onion
-Assert::equals(4, 2 + 2)
+import { onion.test.FunSuite }
+
+class MainSuite extends FunSuite {
+public:
+  def this {
+    test("addition") {
+      assertEquals(2 + 2, 4)
+    }
+  }
+}
+
+new MainSuite().run()
 ```
 
 ## コマンド
@@ -474,7 +485,7 @@ new MathSuite().run()
 
 ```text
 $ onion test
-test tests/main_test.on ... ok
+test tests/main_test.on / MainSuite / addition ... ok
 
 1 tests, 1 passed, 0 failed
 ```

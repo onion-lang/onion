@@ -647,7 +647,7 @@ public:
     new TypedAST.TypeVariableType(name, upper, TypedAST.Nullability::valueOf("Platform"))
 
   static def typeParameter(name: String, upper: TypedAST.ClassType): TypedAST.TypeParameter {
-    val bounds = scala.jdk.javaapi.CollectionConverters::asScala(new java.util.ArrayList[TypedAST.ClassType]()).toList()
+    val bounds = new java.util.ArrayList[TypedAST.ClassType]()
     return new TypedAST.TypeParameter(name, new scala.Some(upper as TypedAST.Type), TypedAST.Nullability::valueOf("Platform"), bounds)
   }
 
@@ -657,7 +657,7 @@ public:
   }
 
   static def applied(raw: TypedAST.ClassType, args: java.util.List[TypedAST.Type]): TypedAST.AppliedClassType =
-    TypedAST.AppliedClassType::apply(raw, scala.jdk.javaapi.CollectionConverters::asScala(args).toList())
+    TypedAST.AppliedClassType::apply(raw, args)
 
   static def wildcard(upper: TypedAST.Type, lower: TypedAST.Type): TypedAST.WildcardType =
     new TypedAST.WildcardType(upper, scala.Option::apply(lower))

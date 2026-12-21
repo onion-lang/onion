@@ -8,7 +8,6 @@ import {
   onion.compiler.LocalFrame
   onion.compiler.Modifier
   onion.compiler.TypedAST
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /**
@@ -507,13 +506,6 @@ final class DuplicationAccess {
   val checkerHost: DuplicationHost
   val unitContext: onion.compiler.typing.session.TypingUnitContext
   static def error(name: String): onion.compiler.SemanticError = ScalaInterop::semanticError(name)
-  static def methodArray(xs: scala.collection.Seq[TypedAST.Method]): TypedAST.Method[] {
-    val out = new TypedAST.Method[xs.size()]
-    var i = 0
-    val it = xs.iterator()
-    while it.hasNext() { out[i] = it.next() as TypedAST.Method; i++ }
-    return out
-  }
 public:
   def this(typing: onion.compiler.Typing, unitContext: onion.compiler.typing.session.TypingUnitContext) {
     this.typing = typing
@@ -552,7 +544,7 @@ public:
     if found.isEmpty() { return null }
     return found.get() as TypedAST.ClassType
   }
-  def methodsOf(tp: TypedAST.ClassType): TypedAST.Method[] = methodArray(tp.methods())
+  def methodsOf(tp: TypedAST.ClassType): TypedAST.Method[] = tp.methods().toArray(new TypedAST.Method[0])
   def interfacesOf(tp: TypedAST.ClassType): TypedAST.ClassType[] {
     val xs = tp.interfaces()
     val out = new TypedAST.ClassType[xs.size()]
@@ -601,10 +593,10 @@ public:
                 block: TypedAST.StatementBlock): TypedAST.MethodDefinition {
     val noLocation: onion.compiler.Location? = null
     return new TypedAST.MethodDefinition(noLocation as onion.compiler.Location, modifiers, owner, name, args, ret, block,
-      new TypedAST.TypeParameter[0], new TypedAST.ClassType[0], false, ScalaInterop::emptySet())
+      new TypedAST.TypeParameter[0], new TypedAST.ClassType[0], false, TypedAST::emptySet())
   }
   def block(statements: TypedAST.ActionStatement[]): TypedAST.StatementBlock =
-    new TypedAST.StatementBlock(ScalaInterop::seq(statements))
+    new TypedAST.StatementBlock(null, statements)
 
   def checkClass(clazz: TypedAST.ClassDefinition, location: onion.compiler.Location): void {
     checks.overrideContracts(checkerHost, clazz, location, false, ScalaInterop::emptyMap())

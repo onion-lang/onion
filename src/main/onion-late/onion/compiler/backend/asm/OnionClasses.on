@@ -8,7 +8,6 @@ import {
   org.objectweb.asm.Opcodes
   org.objectweb.asm.Type as AsmType
   org.objectweb.asm.commons.Method as AsmMethod
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /**
@@ -184,14 +183,14 @@ public:
     val hasSuperClass = !classDef.isInterface() && classDef.superClass() != null
     val superName = if hasSuperClass { AsmUtil::internalName(nameOf(classDef.superClass())) } else { "java/lang/Object" }
     val interfaceNames = new ArrayList[String]()
-    foreach implemented in CollectionConverters::asJava(classDef.interfaces()) { interfaceNames.add(AsmUtil::internalName(nameOf(implemented))) }
+    foreach implemented in classDef.interfaces() { interfaceNames.add(AsmUtil::internalName(nameOf(implemented))) }
     val interfaces = new String[interfaceNames.size()]
     for var i: Int = 0; i < interfaces.length; i++ { interfaces[i] = interfaceNames.get(i) }
 
     // An interface has no superclass in a class signature.
     var extended: TypedAST.ClassType? = null
     if !classDef.isInterface() { extended = classDef.superClass() }
-    val signature = MemberMetadata::SIGNATURES.classSignature(classDef.typeParameters(), extended as TypedAST.ClassType, CollectionConverters::asJava(classDef.interfaces()))
+    val signature = MemberMetadata::SIGNATURES.classSignature(classDef.typeParameters(), extended as TypedAST.ClassType, classDef.interfaces())
 
     cw.visit(Opcodes::V17, flags, name, signature, superName, interfaces)
     cw.visitSource(sourceFile(classDef), null)
@@ -222,7 +221,7 @@ public:
     if initializers.length > 0 { members.emitStaticInitializer(cw, name, initializers) }
 
     // An interface method with a body is a default method: it has code.
-    foreach method in CollectionConverters::asJava(classDef.methods()) {
+    foreach method in classDef.methods() {
       val definition = method as Object as TypedAST.MethodDefinition
       if Modifier::isAbstract(definition.modifier()) || (classDef.isInterface() && definition.getBlock() == null) {
         members.emitAbstractMethod(cw, definition)

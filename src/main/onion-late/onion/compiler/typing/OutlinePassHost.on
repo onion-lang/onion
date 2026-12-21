@@ -127,7 +127,7 @@ public:
     val result = new ArrayList[TypedAST.TypeParameter]()
     foreach param in CollectionConverters::asJava(params) {
       result.add(new TypedAST.TypeParameter(param.name(), scala.Option::apply(CallParts::asType(param.upperBound())),
-        param.variableType().nullability(), param.constraints()))
+        param.variableType().nullability(), scala.jdk.javaapi.CollectionConverters::asJava(param.constraints())))
     }
     return result.toArray(new TypedAST.TypeParameter[0])
   }
@@ -142,7 +142,7 @@ public:
     val params = new ArrayList[TypedAST.TypeParameter]()
     foreach node in nodes {
       params.add(new TypedAST.TypeParameter(node.name(), scala.Option::apply(CallParts::asType(rootClass())),
-        TypedAST.Nullability::Platform, ScalaInterop::list(new ArrayList[TypedAST.ClassType]())))
+        TypedAST.Nullability::Platform, new ArrayList[TypedAST.ClassType]()))
     }
     definition.setTypeParameters(params.toArray(new TypedAST.TypeParameter[0]))
   }
@@ -185,7 +185,7 @@ public:
   def nameOf(tp: TypedAST.Type): String =
     tp.name()
   def interfacesOf(tp: TypedAST.ClassType): TypedAST.ClassType[] =
-    CollectionConverters::asJava(tp.interfaces()).toArray(new TypedAST.ClassType[0])
+    tp.interfaces().toArray(new TypedAST.ClassType[0])
   def methodsOf(tp: TypedAST.ClassType, name: String): TypedAST.Method[] =
     tp.methods(name)
   def isObjectType(tp: TypedAST.Type): Boolean =
@@ -218,7 +218,7 @@ public:
   }
   def newMethod(location: Location, modifiers: Int, owner: TypedAST.ClassType, name: String, args: TypedAST.Type[], ret: TypedAST.Type,
     typeParams: TypedAST.TypeParameter[], throwsTypes: TypedAST.ClassType[], vararg: Boolean, annotations: SSet[String]): TypedAST.MethodDefinition =
-    new TypedAST.MethodDefinition(location, modifiers, owner, name, args, ret, null, typeParams, throwsTypes, vararg, annotations)
+    new TypedAST.MethodDefinition(location, modifiers, owner, name, args, ret, null, typeParams, throwsTypes, vararg, scala.jdk.javaapi.CollectionConverters::asJava(annotations))
   def newMethod(location: Location, modifiers: Int, owner: TypedAST.ClassType, name: String, args: TypedAST.Type[], ret: TypedAST.Type): TypedAST.MethodDefinition =
     new TypedAST.MethodDefinition(location, modifiers, owner, name, args, ret, null)
   def newExtensionMethod(location: Location, modifiers: Int, receiverType: TypedAST.Type, container: TypedAST.ClassType, name: String,
@@ -254,7 +254,7 @@ public:
     definition.setRecordComponents(parts.toArray(array))
   }
   def setClashedGeneratedMethodNames(definition: TypedAST.ClassDefinition, names: java.util.Collection[String]): void =
-    definition.setClashedGeneratedMethodNames(ScalaInterop::set(new HashSet[String](names)))
+    definition.setClashedGeneratedMethodNames(new HashSet[String](names))
   def isDerivable(tp: TypedAST.Type): Boolean =
     ScalarConversions::isDerivable(tp)
   def isDerivableOrNullable(tp: TypedAST.Type): Boolean =

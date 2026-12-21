@@ -1137,7 +1137,7 @@ public:
   def containsTypeVariable(t: TypedAST.Type): Boolean = TypingGlue::containsTypeVariable(t)
   def dictionaryCount(method: TypedAST.Method): Int {
     var n = 0
-    foreach p in method.typeParameters() { n = n + p.constraints().length }
+    foreach p in method.typeParameters() { n = n + p.constraints().size() }
     return n
   }
   def hasTypeParameter(method: TypedAST.Method, name: String): Boolean {
@@ -1168,7 +1168,7 @@ public:
   def report(error: SemanticError, node: AST.Node, items: Object[]): void { bodyContext.report(error, node, CallReachParts::seqOf(items)) }
   def isAccessible(member: TypedAST.MemberRef): Boolean = MemberAccess::isMemberAccessible(member, bodyContext.definition())
   def clashedName(cd: TypedAST.ClassDefinition, name: String): Boolean = cd.clashedGeneratedMethodNames().contains(name)
-  def methodsOf(obj: TypedAST.ObjectType): java.util.List[TypedAST.Method] = CollectionConverters::asJava(obj.methods())
+  def methodsOf(obj: TypedAST.ObjectType): java.util.List[TypedAST.Method] = obj.methods()
   def loadOrNull(name: String): TypedAST.ClassType {
     val found = bodyContext.table().load(name)
     if found.isDefined() { return found.get() }

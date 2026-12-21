@@ -30,7 +30,7 @@ public:
   def newMethod(location: Location, modifiers: Int, owner: TypedAST.ClassType, name: String, args: TypedAST.Type[], ret: TypedAST.Type): TypedAST.MethodDefinition {
     val block: TypedAST.StatementBlock? = null
     return new TypedAST.MethodDefinition(location, modifiers, owner, name, args, ret, block as TypedAST.StatementBlock,
-      new TypedAST.TypeParameter[0], new TypedAST.ClassType[0], false, ScalaInterop::emptySet())
+      new TypedAST.TypeParameter[0], new TypedAST.ClassType[0], false, TypedAST::emptySet())
   }
   def block(statements: java.util.List[TypedAST.ActionStatement]): TypedAST.StatementBlock =
     new TypedAST.StatementBlock(statements)
@@ -49,7 +49,7 @@ public:
   def initializer(frame: LocalFrame, store: TypedAST.ActionStatement): TypedAST.ActionStatement {
     val stores = new TypedAST.ActionStatement[1]
     stores[0] = store
-    return new TypedAST.FieldInitializerBlock(frame, ScalaInterop::seq(stores))
+    return new TypedAST.FieldInitializerBlock(frame, Arrays::asList(stores))
   }
   def constructorsOf(classDef: TypedAST.ClassDefinition): TypedAST.ConstructorRef[] =
     classDef.constructors()

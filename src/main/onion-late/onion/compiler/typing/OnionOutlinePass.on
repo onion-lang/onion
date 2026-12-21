@@ -10,7 +10,6 @@ import {
   onion.compiler.Location
   onion.compiler.Modifier
   onion.compiler.TypedAST
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /** One unit's outline pass: the host, and how many constructors the class being outlined declares. */

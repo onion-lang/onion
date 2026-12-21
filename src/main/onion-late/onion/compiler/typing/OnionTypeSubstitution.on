@@ -4,7 +4,6 @@ import {
   java.util.HashSet
   onion.compiler.TypedAST
   scala.collection.immutable.Map as Subst
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /**
@@ -81,7 +80,7 @@ final class OnionTypeSubstitution conforms TypeSubstitutions {
     if nameOf(current) == targetName { return subst }
     val parents = new java.util.ArrayList[TypedAST.ClassType]()
     if current.superClass() != null { parents.add(current.superClass()) }
-    if current.interfaces() != null { parents.addAll(CollectionConverters::asJava(current.interfaces())) }
+    if current.interfaces() != null { parents.addAll(current.interfaces()) }
     val below = new HashSet[String](seen)
     below.add(nameOf(current))
     foreach parent in parents {

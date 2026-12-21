@@ -6,7 +6,6 @@ import {
   java.util.IdentityHashMap
   java.util.LinkedHashMap
   java.util.function.Predicate
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /**
@@ -20,7 +19,56 @@ import {
  *   - `captures` lists the outer locals a closure body uses, and `outerThis` the outer
  *     `this` it refers to: both become fields of the closure's class.
  */
-final class OnionTermScans conforms TermScans {
+final class OnionTermScans {
+  /** Preserve traversal of extension nodes that are not one of the compiler's
+   *  built-in terms. Discover accessor methods once per concrete class. */
+  static val accessors: java.util.concurrent.ConcurrentHashMap[Class[?], java.lang.reflect.Method[]] =
+    new java.util.concurrent.ConcurrentHashMap[Class[?], java.lang.reflect.Method[]]()
+
+  static def discover(cls: Class[?]): java.lang.reflect.Method[] {
+    val found = new ArrayList[java.lang.reflect.Method]()
+    foreach m in cls.getMethods() {
+      if m.getParameterCount() != 0 || m.getName().contains("$") { continue }
+      val tp = m.getReturnType()
+      if TypedAST.Term::class.isAssignableFrom(tp) || TypedAST.ActionStatement::class.isAssignableFrom(tp) ||
+         tp.isArray() || java.util.List::class.isAssignableFrom(tp) { found.add(m) }
+    }
+    return found.toArray(new java.lang.reflect.Method[0])
+  }
+
+  static def otherChildren(node: Object): Object[] {
+    val out = new ArrayList[Object]()
+    if node is scala.Product {
+      val entries = (node as scala.Product).productIterator()
+      while entries.hasNext() {
+        val child = entries.next()
+        if child != null { out.add(child) }
+      }
+      return out.toArray()
+    }
+    val getters = accessors.computeIfAbsent(node.getClass(), { cls -> OnionTermScans::discover(cls) })
+    foreach getter in getters {
+      try {
+        val value = getter.invoke(node)
+        if value == null { continue }
+        if value.getClass().isArray() {
+          for var i: Int = 0; i < java.lang.reflect.Array::getLength(value); i++ {
+            val child = java.lang.reflect.Array::get(value, i)
+            if child != null { out.add(child) }
+          }
+        } else if value is java.util.List {
+          foreach child in (value as List[Object]) { if child != null { out.add(child) } }
+        } else {
+          out.add(value)
+        }
+      } catch failure: Throwable {
+        // A failing optional accessor contributes no children.
+      }
+    }
+    return out.toArray()
+  }
+
+
 public:
   def this {}
 
@@ -101,7 +149,7 @@ public:
         return parts.toArray()
       else:
         // A node class this walk does not know: found through its accessors, in Scala.
-        return TermWalk::otherChildren(node)
+        return OnionTermScans::otherChildren(node)
     }
   }
 

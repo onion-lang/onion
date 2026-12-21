@@ -43,7 +43,7 @@ object MemberAccessGlue {
   def reportNotAccessible(typing: Typing, node: AST.Node, target: ObjectType, context: ClassType): Unit =
     typing.report(SemanticError.CLASS_NOT_ACCESSIBLE, node, target, context)
   def isSuperType(target: Type, context: Type): Boolean = TypeRules.isSuperType(target, context)
-  def interfacesOf(t: ObjectType): java.util.List[ClassType] = CollectionConverters.asJava(t.interfaces)
+  def interfacesOf(t: ObjectType): java.util.List[ClassType] = t.interfaces
 }
 
 final class MethodTargetHost(bodyContext: TypingBodyContext) {
@@ -69,7 +69,7 @@ final class MethodTargetHost(bodyContext: TypingBodyContext) {
   def isVoid(t: BasicType): Boolean = t == BasicType.VOID
   def boxedType(t: BasicType): ObjectType = OnionBoxingRules.boxedType(bodyContext.table, t).asInstanceOf[ObjectType]
   def boxing(target: Term): Term = OnionBoxingRules.boxing(bodyContext.table, target)
-  def interfacesOf(t: ClassType): java.util.List[ClassType] = CollectionConverters.asJava(t.interfaces)
+  def interfacesOf(t: ClassType): java.util.List[ClassType] = t.interfaces
 }
 
 final class MemberSelectionTypingHost(calls: CallTypingContext) {

@@ -460,7 +460,7 @@ public:
     return null
   }
   def applied(raw: TypedAST.ClassType, args: TypedAST.Type[]): TypedAST.Type =
-    (TypedAST.AppliedClassType::apply(raw, ScalaInterop::list(java.util.Arrays::asList(args))) as Object) as TypedAST.Type
+    (TypedAST.AppliedClassType::apply(raw, java.util.Arrays::asList(args)) as Object) as TypedAST.Type
   /** `? extends upper`, with `super lower` when `hasLower` (a lower bound that did not resolve stays as null). */
   def wildcard(upper: TypedAST.Type, hasLower: Boolean, lower: TypedAST.Type?): TypedAST.Type =
     new TypedAST.WildcardType(upper, ScalaInterop::lowerBound(hasLower, lower as TypedAST.Type))

@@ -137,7 +137,7 @@ private[compiler] final class ExtensionMethodFallbackSupport(
             case w: WildcardType => w.lowerBound.isEmpty
             case _ => false
           } =>
-        val read = AppliedClassType(ap.raw, ap.typeArguments.toList.map(_.asInstanceOf[WildcardType].upperBound))
+        val read = AppliedClassType(ap.raw, ap.typeArguments.toList.map(_.asInstanceOf[WildcardType].upperBound).asJava)
         Some((new AsInstanceOf(node.location, target, read), read))
       case _ => None
     }

@@ -53,9 +53,9 @@ final class ExtensionHost(typing: Typing, calls: CallTypingContext, collect: (Ob
   def typeArguments(tp: AppliedClassType): Array[Type] = tp.typeArguments
   def isStatic(m: Method): Boolean = Modifier.isStatic(m.modifier)
   def isAbstract(m: Method): Boolean = Modifier.isAbstract(m.modifier)
-  def constraintCount(p: TypeParameter): Int = p.constraints.length
-  def interfacesOf(tp: ObjectType): Array[ClassType] = tp.interfaces.toArray
-  def allMethods(ct: ClassType): Array[Method] = ct.methods.toArray
+  def constraintCount(p: TypeParameter): Int = p.constraints.size
+  def interfacesOf(tp: ObjectType): Array[ClassType] = tp.interfaces.toArray(new Array[ClassType](0))
+  def allMethods(ct: ClassType): Array[Method] = ct.methods.toArray(new Array[Method](0))
   def closureArity(c: AST.ClosureExpression): Int = c.argsList.size()
 
   /** The most specific of `chosen`, the receiver ranked as the first parameter, as class

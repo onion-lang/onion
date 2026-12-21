@@ -7,7 +7,6 @@ import {
   onion.compiler.toolbox.OnionBoxingRules
   org.objectweb.asm.Type as AsmType
   org.objectweb.asm.commons.GeneratorAdapter
-  scala.jdk.javaapi.CollectionConverters
 }
 
 /** Shared conversions between the typed tree and ASM. */
@@ -21,7 +20,7 @@ public:
 
   static def isSuperType(left: TypedAST.Type, right: TypedAST.Type): Boolean = TypedAST.TypeRules::isSuperType(left, right)
   static def applied(raw: TypedAST.ClassType, args: List[TypedAST.Type]): TypedAST.Type =
-    (TypedAST.AppliedClassType::apply(raw, CollectionConverters::asScala(args).toList()) as Object) as TypedAST.Type
+    (TypedAST.AppliedClassType::apply(raw, args) as Object) as TypedAST.Type
   static def nullable(tp: TypedAST.Type): TypedAST.Type = TypedAST.NullableType::of(tp)
   static def boxedClassName(primitive: TypedAST.BasicType): String = OnionBoxingRules::boxedClassName(primitive)!!
 

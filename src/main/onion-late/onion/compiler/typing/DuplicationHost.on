@@ -89,7 +89,7 @@ public:
   def supertypeViews(clazz: TypedAST.ClassType): TypedAST.AppliedClassType[] =
     viewsOf(clazz, true)
   def methodsOf(tp: TypedAST.ClassType): TypedAST.Method[] =
-    CollectionConverters::asJava(tp.methods()).toArray(new TypedAST.Method[0])
+    tp.methods().toArray(new TypedAST.Method[0])
   def boxed(tp: TypedAST.Type): TypedAST.Type =
     typing.boxedTypeArgument(tp)
   def unboxed(tp: TypedAST.ClassType): TypedAST.BasicType =

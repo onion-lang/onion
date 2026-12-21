@@ -75,7 +75,7 @@ final class RetypingHost(typing: Typing, calls: CallTypingContext) {
     case _ => Array()
   }
   def isApplied(tp: Type): Boolean = tp.isInstanceOf[AppliedClassType]
-  def applied(of: Type, args: Array[Type]): Type = AppliedClassType(of.asInstanceOf[AppliedClassType].raw, args.toList)
+  def applied(of: Type, args: Array[Type]): Type = AppliedClassType(of.asInstanceOf[AppliedClassType].raw, java.util.Arrays.asList(args*))
   def nullableOf(tp: Type): Type = NullableType.of(tp)
   def nullableInner(tp: Type): Type = tp match {
     case n: NullableType => n.innerType

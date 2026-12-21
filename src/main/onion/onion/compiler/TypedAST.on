@@ -5,12 +5,7 @@ import {
   java.util.HashMap
   java.util.Arrays
   java.util.concurrent.ConcurrentHashMap
-  scala.collection.immutable.Seq as SSeq
-  scala.collection.immutable.List as SList
-  scala.collection.immutable.Map as SMap
-  scala.collection.immutable.Set as SSet
-  scala.collection.mutable.HashMap as MutableMap
-  scala.jdk.javaapi.CollectionConverters
+  java.util.Collections
 }
 
 /** Typed trees, shared by the type checker, optimizations and bytecode generator.
@@ -86,10 +81,9 @@ public:
   /** A lexical sequence, retaining the source location for labels and stack traces. */
   class StatementBlock(origin: Location?, val body: ActionStatement[]) extends ActionStatement(origin) {
   public:
-    def this(origin: Location?, statements: SSeq[ActionStatement]): this(origin,
-        CollectionConverters::asJava(statements).toArray(new ActionStatement[0])) {}
+    def this(origin: Location?, statements: List[ActionStatement]): this(origin,
+        statements.toArray(new ActionStatement[0])) {}
     def this(statements: List[ActionStatement]): this(null, statements.toArray(new ActionStatement[0])) {}
-    def this(statements: SSeq[ActionStatement]): this(null, statements) {}
     def this(): this(null, new ActionStatement[0]) {}
     def this(origin: Location?, statement: ActionStatement): this(origin, StatementBlock::one(statement)) {}
     def this(statement: ActionStatement): this(null, StatementBlock::one(statement)) {}
@@ -101,13 +95,13 @@ public:
     }
   }
 
-  final class FieldInitializerBlock(val owner: LocalFrame, body: SSeq[ActionStatement]) extends StatementBlock(null, body) {
+  final class FieldInitializerBlock(val owner: LocalFrame, body: List[ActionStatement]) extends StatementBlock(null, body) {
   public:
     def frame(): LocalFrame = owner
   }
 
-  class GuardedCaseBlock(origin: Location?, body: SSeq[ActionStatement]) extends StatementBlock(origin, body)
-  class GuardedBody(origin: Location?, body: SSeq[ActionStatement]) extends StatementBlock(origin, body)
+  class GuardedCaseBlock(origin: Location?, body: List[ActionStatement]) extends StatementBlock(origin, body)
+  class GuardedBody(origin: Location?, body: List[ActionStatement]) extends StatementBlock(origin, body)
   class VerifierResultInit(term: Term) extends ExpressionActionStatement(null, term)
   /** Compiler-owned result of an if, select or try expression. */
   class ResultRefLocal(bind: ClosureLocalBinding) extends RefLocal(bind)
@@ -627,52 +621,52 @@ public:
   /** A source class, filled in as outline, header and body typing complete.
    *  Field order and method traversal order are part of deterministic emission. */
   class ClassDefinition(val _location: Location?, val _isInterface: Boolean, val _modifier: Int, val _name: String?,
-      var _superClass: ClassType?, var _interfaces: SSeq[ClassType]?,
+      var _superClass: ClassType?, var _interfaces: List[ClassType]?,
       var _typeParameters: TypeParameter[]) extends AbstractClassType() conforms Node, Named {
     val overloads: MultiTable[Method] = new MultiTable[Method]()
     val declaredFields: OrderedTable[FieldRef] = new OrderedTable[FieldRef]()
     val ctors: ArrayList[ConstructorRef] = new ArrayList[ConstructorRef]()
     val children: ArrayList[ClassType] = new ArrayList[ClassType]()
-    val history: MutableMap[scala.Tuple2[String, String], IfStatement] = new MutableMap[scala.Tuple2[String, String], IfStatement]()
-    val ensures: MutableMap[scala.Tuple2[String, Location], SSeq[IfStatement]] =
-      new MutableMap[scala.Tuple2[String, Location], SSeq[IfStatement]]()
+    val history: HashMap[scala.Tuple2[String, String], IfStatement] = new HashMap[scala.Tuple2[String, String], IfStatement]()
+    val ensures: HashMap[scala.Tuple2[String, Location], List[IfStatement]] =
+      new HashMap[scala.Tuple2[String, Location], List[IfStatement]]()
     var cache: HashMap[String, Method[]]? = null
     var components: scala.Option[scala.Tuple2[String, Type][]] = scala.Option::empty()
     var initializers: ActionStatement[] = new ActionStatement[0]
     var sourceFile: String? = null
-    var _primaryParameterNames: SSet[String] = TypedAST::emptySet()
-    var _clashedGeneratedMethodNames: SSet[String] = TypedAST::emptySet()
-    var _invariants: SSeq[Term] = TypedAST::emptyList()
-    var _histories: SSeq[Term] = TypedAST::emptyList()
-    var _invariantSources: SList[AST.Expression] = TypedAST::emptyList()
-    var _historySources: SList[AST.Expression] = TypedAST::emptyList()
+    var _primaryParameterNames: Set[String] = TypedAST::emptySet()
+    var _clashedGeneratedMethodNames: Set[String] = TypedAST::emptySet()
+    var _invariants: List[Term] = TypedAST::emptyList()
+    var _histories: List[Term] = TypedAST::emptyList()
+    var _invariantSources: List[AST.Expression] = TypedAST::emptyList()
+    var _historySources: List[AST.Expression] = TypedAST::emptyList()
     var _isTopLevelContainer: Boolean = false
     var _extensionReceiverName: scala.Option[String] = scala.Option::empty()
     var _ownTypeVariables: TypeVariableType[] = new TypeVariableType[0]
     var _isResolutionComplete: Boolean = false
   public:
     def this(location: Location?, isInterface: Boolean, modifier: Int, name: String?, superClass: ClassType?,
-        interfaces: SSeq[ClassType]?):
+        interfaces: List[ClassType]?):
       this(location, isInterface, modifier, name, superClass, interfaces, new TypeParameter[0]) {}
     def location(): Location = _location as Location
     def isInterface(): Boolean = _isInterface
     def modifier(): Int = _modifier
     def name(): String = _name as String
     def superClass(): ClassType = _superClass as ClassType
-    def interfaces(): SSeq[ClassType] = _interfaces as SSeq[ClassType]
+    def interfaces(): List[ClassType] = _interfaces as List[ClassType]
     def typeParameters(): TypeParameter[] = _typeParameters
-    def primaryParameterNames(): SSet[String] = _primaryParameterNames
-    def setPrimaryParameterNames(x: SSet[String]): void { _primaryParameterNames = x }
-    def clashedGeneratedMethodNames(): SSet[String] = _clashedGeneratedMethodNames
-    def setClashedGeneratedMethodNames(x: SSet[String]): void { _clashedGeneratedMethodNames = x }
-    def invariants(): SSeq[Term] = _invariants
-    def setInvariants(x: SSeq[Term]): void { _invariants = x }
-    def histories(): SSeq[Term] = _histories
-    def setHistories(x: SSeq[Term]): void { _histories = x }
-    def invariantSources(): SList[AST.Expression] = _invariantSources
-    def setInvariantSources(x: SList[AST.Expression]): void { _invariantSources = x }
-    def historySources(): SList[AST.Expression] = _historySources
-    def setHistorySources(x: SList[AST.Expression]): void { _historySources = x }
+    def primaryParameterNames(): Set[String] = _primaryParameterNames
+    def setPrimaryParameterNames(x: Set[String]): void { _primaryParameterNames = x }
+    def clashedGeneratedMethodNames(): Set[String] = _clashedGeneratedMethodNames
+    def setClashedGeneratedMethodNames(x: Set[String]): void { _clashedGeneratedMethodNames = x }
+    def invariants(): List[Term] = _invariants
+    def setInvariants(x: List[Term]): void { _invariants = x }
+    def histories(): List[Term] = _histories
+    def setHistories(x: List[Term]): void { _histories = x }
+    def invariantSources(): List[AST.Expression] = _invariantSources
+    def setInvariantSources(x: List[AST.Expression]): void { _invariantSources = x }
+    def historySources(): List[AST.Expression] = _historySources
+    def setHistorySources(x: List[AST.Expression]): void { _historySources = x }
     def isTopLevelContainer(): Boolean = _isTopLevelContainer
     def setTopLevelContainer(x: Boolean): void { _isTopLevelContainer = x }
     def extensionReceiverName(): scala.Option[String] = _extensionReceiverName
@@ -690,20 +684,20 @@ public:
       new ClassDefinition(location, false, modifier, name, parent, ClassDefinition::parents(interfaces))
     static def newClass(modifier: Int, name: String): ClassDefinition =
       new ClassDefinition(null, false, modifier, name, null, null)
-    static def parents(items: ClassType[]): SSeq[ClassType] {
+    static def parents(items: ClassType[]): List[ClassType] {
       if items == null { return TypedAST::emptyList() }
-      return CollectionConverters::asScala(Arrays::asList(items)).toList()
+      return Collections::unmodifiableList(Arrays::asList(items))
     }
 
     def selfType(): ClassType {
       if _ownTypeVariables.length == 0 || _ownTypeVariables.length != _typeParameters.length { return this }
       val args = new ArrayList[Type]()
       foreach v in _ownTypeVariables { args.add(v) }
-      return AppliedClassType::apply(this, CollectionConverters::asScala(args).toList())
+      return AppliedClassType::apply(this, args)
     }
 
-    def historyGuards(): MutableMap[scala.Tuple2[String, String], IfStatement] = history
-    def ensuresGuards(): MutableMap[scala.Tuple2[String, Location], SSeq[IfStatement]] = ensures
+    def historyGuards(): HashMap[scala.Tuple2[String, String], IfStatement] = history
+    def ensuresGuards(): HashMap[scala.Tuple2[String, Location], List[IfStatement]] = ensures
     def setInterfaces(parents: ClassType[]): void { _interfaces = ClassDefinition::parents(parents) }
     def setSourceFile(value: String): void { sourceFile = value }
     def getSourceFile(): String = sourceFile as String
@@ -723,7 +717,7 @@ public:
     def constructors(): ConstructorRef[] = ctors.toArray(new ConstructorRef[0])
     def fields(): FieldRef[] = declaredFields.values().toArray(new FieldRef[0])
     def field(name: String): FieldRef = declaredFields.getOrNull(name) as FieldRef
-    def methods(): SSeq[Method] = CollectionConverters::asScala(overloads.values()).toList()
+    def methods(): List[Method] = overloads.values()
     def methods(name: String): Method[] {
       if cache == null { cache = new HashMap[String, Method[]]() }
       val known = cache!!.get(name)
@@ -742,8 +736,8 @@ public:
     var _vararg: Boolean = false
     var _frame: LocalFrame? = null
     var _primaryAssignments: Int = 0
-    var _defaultsHeldBackBy: SSeq[String]? = null
-    var _defaultsHeldBackVia: SSeq[String] = TypedAST::emptyList()
+    var _defaultsHeldBackBy: List[String]? = null
+    var _defaultsHeldBackVia: List[String] = TypedAST::emptyList()
     var _defaultsOmittableFrom: Int = 2147483647
   public:
     def this(location: Location?, modifier: Int, classType: ClassType, arguments: Type[], block: StatementBlock,
@@ -762,10 +756,10 @@ public:
     def setFrame(x: LocalFrame): void { _frame = x }
     def primaryAssignments(): Int = _primaryAssignments
     def setPrimaryAssignments(x: Int): void { _primaryAssignments = x }
-    def defaultsHeldBackBy(): SSeq[String] = _defaultsHeldBackBy as SSeq[String]
-    def setDefaultsHeldBackBy(x: SSeq[String]): void { _defaultsHeldBackBy = x }
-    def defaultsHeldBackVia(): SSeq[String] = _defaultsHeldBackVia
-    def setDefaultsHeldBackVia(x: SSeq[String]): void { _defaultsHeldBackVia = x }
+    def defaultsHeldBackBy(): List[String] = _defaultsHeldBackBy as List[String]
+    def setDefaultsHeldBackBy(x: List[String]): void { _defaultsHeldBackBy = x }
+    def defaultsHeldBackVia(): List[String] = _defaultsHeldBackVia
+    def setDefaultsHeldBackVia(x: List[String]): void { _defaultsHeldBackVia = x }
     def defaultsOmittableFrom(): Int = _defaultsOmittableFrom
     def setDefaultsOmittableFrom(x: Int): void { _defaultsOmittableFrom = x }
     def setBlock(x: StatementBlock): void { _block = x }
@@ -796,23 +790,25 @@ public:
     }
   }
 
+  record LoopVariable(index: Int, valueType: Type)
+
   /** A source method. A closure inside the body has its own frame and try regions.
    *  The tail-call pass records any extra loop variables separately from arguments. */
   class MethodDefinition(val _location: Location?, val _modifier: Int, val _classType: ClassType, val _name: String,
       val _arguments: Type[], val _returnType: Type, var _block: StatementBlock, val _typeParameters: TypeParameter[],
-      val _throwsTypes: ClassType[], val _vararg: Boolean, val _annotations: SSet[String]) conforms Node, Method {
+      val _throwsTypes: ClassType[], val _vararg: Boolean, val _annotations: Set[String]) conforms Node, Method {
     var defaults: MethodArgument[]? = null
     var frame: LocalFrame? = null
     var closure: Boolean = false
-    var tco: scala.Option[SSeq[scala.Tuple2[Object, Type]]] = scala.Option::empty()
+    var tco: scala.Option[List[LoopVariable]] = scala.Option::empty()
     var _mayContainTry: Boolean = true
-    var _preconditions: SSeq[Term] = TypedAST::emptyList()
-    var _postconditions: SSeq[Term] = TypedAST::emptyList()
+    var _preconditions: List[Term] = TypedAST::emptyList()
+    var _postconditions: List[Term] = TypedAST::emptyList()
     var _assertsResult: Boolean = false
-    var _contractRequiresText: SSeq[String] = TypedAST::emptyList()
-    var _contractEnsuresText: SSeq[String] = TypedAST::emptyList()
-    var _defaultsHeldBackBy: SSeq[String]? = null
-    var _defaultsHeldBackVia: SSeq[String] = TypedAST::emptyList()
+    var _contractRequiresText: List[String] = TypedAST::emptyList()
+    var _contractEnsuresText: List[String] = TypedAST::emptyList()
+    var _defaultsHeldBackBy: List[String]? = null
+    var _defaultsHeldBackVia: List[String] = TypedAST::emptyList()
     var _defaultsOmittableFrom: Int = 2147483647
   public:
     def this(location: Location?, modifier: Int, classType: ClassType, name: String, arguments: Type[],
@@ -841,23 +837,23 @@ public:
     def typeParameters(): TypeParameter[] = _typeParameters
     def throwsTypes(): ClassType[] = _throwsTypes
     def vararg(): Boolean = _vararg
-    def annotations(): SSet[String] = _annotations
+    def annotations(): Set[String] = _annotations
     def mayContainTry(): Boolean = _mayContainTry
     def setMayContainTry(x: Boolean): void { _mayContainTry = x }
-    def preconditions(): SSeq[Term] = _preconditions
-    def setPreconditions(x: SSeq[Term]): void { _preconditions = x }
-    def postconditions(): SSeq[Term] = _postconditions
-    def setPostconditions(x: SSeq[Term]): void { _postconditions = x }
+    def preconditions(): List[Term] = _preconditions
+    def setPreconditions(x: List[Term]): void { _preconditions = x }
+    def postconditions(): List[Term] = _postconditions
+    def setPostconditions(x: List[Term]): void { _postconditions = x }
     def assertsResult(): Boolean = _assertsResult
     def setAssertsResult(x: Boolean): void { _assertsResult = x }
-    def contractRequiresText(): SSeq[String] = _contractRequiresText
-    def setContractRequiresText(x: SSeq[String]): void { _contractRequiresText = x }
-    def contractEnsuresText(): SSeq[String] = _contractEnsuresText
-    def setContractEnsuresText(x: SSeq[String]): void { _contractEnsuresText = x }
-    def defaultsHeldBackBy(): SSeq[String] = _defaultsHeldBackBy as SSeq[String]
-    def setDefaultsHeldBackBy(x: SSeq[String]): void { _defaultsHeldBackBy = x }
-    def defaultsHeldBackVia(): SSeq[String] = _defaultsHeldBackVia
-    def setDefaultsHeldBackVia(x: SSeq[String]): void { _defaultsHeldBackVia = x }
+    def contractRequiresText(): List[String] = _contractRequiresText
+    def setContractRequiresText(x: List[String]): void { _contractRequiresText = x }
+    def contractEnsuresText(): List[String] = _contractEnsuresText
+    def setContractEnsuresText(x: List[String]): void { _contractEnsuresText = x }
+    def defaultsHeldBackBy(): List[String] = _defaultsHeldBackBy as List[String]
+    def setDefaultsHeldBackBy(x: List[String]): void { _defaultsHeldBackBy = x }
+    def defaultsHeldBackVia(): List[String] = _defaultsHeldBackVia
+    def setDefaultsHeldBackVia(x: List[String]): void { _defaultsHeldBackVia = x }
     def defaultsOmittableFrom(): Int = _defaultsOmittableFrom
     def setDefaultsOmittableFrom(x: Int): void { _defaultsOmittableFrom = x }
     def setBlock(x: StatementBlock): void { _block = x }
@@ -878,8 +874,8 @@ public:
     def setFrame(value: LocalFrame): void { frame = value }
     def setClosure(value: Boolean): void { closure = value }
     def hasClosure(): Boolean = closure
-    def setTcoLoopVars(items: SSeq[scala.Tuple2[Object, Type]]): void { tco = new scala.Some(items) }
-    def getTcoLoopVars(): scala.Option[SSeq[scala.Tuple2[Object, Type]]] = tco
+    def setTcoLoopVars(items: List[LoopVariable]): void { tco = new scala.Some(items) }
+    def getTcoLoopVars(): scala.Option[List[LoopVariable]] = tco
     def hasTcoLoopVars(): Boolean = tco.isDefined()
   }
 
@@ -908,7 +904,7 @@ public:
     def isStatic(): Boolean = true
   }
 
-  static def emptySet(): SSet[String] = CollectionConverters::asScala(new java.util.HashSet[String]()).toSet()
+  static def emptySet(): Set[String] = Collections::emptySet()
 
   class Member(val flags: Int, val owner: Type) conforms Node {
   public:
@@ -979,7 +975,7 @@ public:
   }
 
   enum Nullability { NonNull, Nullable, Platform }
-  record TypeParameter(name: String, upperBound: scala.Option[Type], nullability: Nullability, constraints: SList[ClassType])
+  record TypeParameter(name: String, upperBound: scala.Option[Type], nullability: Nullability, constraints: List[ClassType])
   record MethodArgument(name: String, argType: Type, defaultValue: scala.Option[Term])
 
   interface ObjectType conforms Type {
@@ -989,8 +985,8 @@ public:
     def isInterface(): Boolean
     def modifier(): Int
     def superClass(): ClassType
-    def interfaces(): SSeq[ClassType]
-    def methods(): SSeq[Method]
+    def interfaces(): List[ClassType]
+    def methods(): List[Method]
     def methods(name: String): Method[]
     def fields(): FieldRef[]
     def field(name: String): FieldRef
@@ -1004,8 +1000,8 @@ public:
     def findConstructor(params: Term[]): ConstructorRef[]
     def findConstructor(params: Term[], prefer: scala.Function1[ConstructorRef, Object]): ConstructorRef[]
     def typeParameters(): TypeParameter[] = new TypeParameter[0]
-    def javaPermittedSubclassNames(): SSeq[String] = TypedAST::emptyList()
-    def memberClassNames(): SSeq[String] = TypedAST::emptyList()
+    def javaPermittedSubclassNames(): List[String] = TypedAST::emptyList()
+    def memberClassNames(): List[String] = TypedAST::emptyList()
   }
 
   abstract class AbstractObjectType conforms ObjectType {
@@ -1034,14 +1030,14 @@ public:
 
   class ArrayType(val element: Type, val dimensions: Int, val classes: ArrayLoader) extends AbstractObjectType() {
     val root: ClassType = classes.loadRequired("java.lang.Object")
-    val parents: SSeq[ClassType] = ArrayType::parentsOf(classes)
+    val parents: List[ClassType] = ArrayType::parentsOf(classes)
     var descriptor: String = "[".repeat(dimensions) + element.name()
 
-    static def parentsOf(table: ArrayLoader): SSeq[ClassType] {
+    static def parentsOf(table: ArrayLoader): List[ClassType] {
       val out = new ArrayList[ClassType]()
       out.add(table.loadRequired("java.io.Serializable"))
       out.add(table.loadRequired("java.lang.Cloneable"))
-      return CollectionConverters::asScala(out).toList()
+      return Collections::unmodifiableList(out)
     }
   public:
     def name(): String = descriptor
@@ -1054,8 +1050,8 @@ public:
     def isInterface(): Boolean = false
     def modifier(): Int = 0
     def superClass(): ClassType = root
-    def interfaces(): SSeq[ClassType] = parents
-    def methods(): SSeq[Method] = root.methods()
+    def interfaces(): List[ClassType] = parents
+    def methods(): List[Method] = root.methods()
     def methods(name: String): Method[] = root.methods(name)
     def fields(): FieldRef[] = root.fields()
     def field(name: String): FieldRef = root.field(name)
@@ -1109,8 +1105,8 @@ public:
     def isInterface(): Boolean = bound.isInterface()
     def modifier(): Int = bound.modifier()
     def superClass(): ClassType = bound.superClass()
-    def interfaces(): SSeq[ClassType] = bound.interfaces()
-    def methods(): SSeq[Method] = bound.methods()
+    def interfaces(): List[ClassType] = bound.interfaces()
+    def methods(): List[Method] = bound.methods()
     def methods(name: String): Method[] = bound.methods(name)
     def fields(): FieldRef[] = bound.fields()
     def field(name: String): FieldRef = bound.field(name)
@@ -1123,11 +1119,11 @@ public:
     // Separate single-argument instantiations so the common case hashes in O(1).
     static val single: ConcurrentHashMap[ClassType, ConcurrentHashMap[Type, AppliedClassType]] =
       new ConcurrentHashMap[ClassType, ConcurrentHashMap[Type, AppliedClassType]]()
-    static val many: ConcurrentHashMap[ClassType, ConcurrentHashMap[SList[Type], AppliedClassType]] =
-      new ConcurrentHashMap[ClassType, ConcurrentHashMap[SList[Type], AppliedClassType]]()
+    static val many: ConcurrentHashMap[ClassType, ConcurrentHashMap[List[Type], AppliedClassType]] =
+      new ConcurrentHashMap[ClassType, ConcurrentHashMap[List[Type], AppliedClassType]]()
 
     var base: ClassType? = null
-    var parents: SSeq[ClassType]? = null
+    var parents: List[ClassType]? = null
     var substitution: HashMap[String, Type]? = null
 
     def replacements(): HashMap[String, Type] {
@@ -1151,7 +1147,7 @@ public:
             if arg !== next { changed = true }
             out.add(next)
           }
-          if changed { return AppliedClassType::apply(applied.raw(), CollectionConverters::asScala(out).toList()) }
+          if changed { return AppliedClassType::apply(applied.raw(), Collections::unmodifiableList(out)) }
         case array is ArrayType:
           val updated = substitute(array.component())
           if updated !== array.component() { return array.table().loadArray(updated, array.dimension()) }
@@ -1168,10 +1164,10 @@ public:
     }
 
   public:
-    static def apply(raw: ClassType, arguments: SList[Type]): AppliedClassType {
-      if !arguments.isEmpty() && arguments.tail().isEmpty() {
+    static def apply(raw: ClassType, arguments: List[Type]): AppliedClassType {
+      if arguments.size() == 1 {
         val perClass = single.computeIfAbsent(raw, { _ -> new ConcurrentHashMap[Type, AppliedClassType]() })
-        val arg = arguments.head()
+        val arg = arguments.get(0)
         val cached = perClass.get(arg)
         if cached != null { return cached }
         val items = new Type[1]
@@ -1180,11 +1176,14 @@ public:
         val winner = perClass.putIfAbsent(arg, fresh)
         return if winner == null { fresh } else { winner }
       }
-      val all = many.computeIfAbsent(raw, { _ -> new ConcurrentHashMap[SList[Type], AppliedClassType]() })
+      val all = many.computeIfAbsent(raw, { _ -> new ConcurrentHashMap[List[Type], AppliedClassType]() })
       val cached = all.get(arguments)
       if cached != null { return cached }
-      val fresh = new AppliedClassType(raw, CollectionConverters::asJava(arguments).toArray(new Type[0]))
-      val winner = all.putIfAbsent(arguments, fresh)
+      // A caller may reuse its argument buffer. The cache key must not change
+      // after insertion, even if that buffer or the exposed argument array does.
+      val key = new ArrayList[Type](arguments)
+      val fresh = new AppliedClassType(raw, key.toArray(new Type[0]))
+      val winner = all.putIfAbsent(key, fresh)
       return if winner == null { fresh } else { winner }
     }
 
@@ -1205,17 +1204,17 @@ public:
         return base as ClassType
       }
     }
-    def interfaces(): SSeq[ClassType] {
+    def interfaces(): List[ClassType] {
       synchronized (this) {
         if parents == null {
           val out = new ArrayList[ClassType]()
-          foreach tp in CollectionConverters::asJava(original.interfaces()) { out.add(substitute(tp) as ClassType) }
-          parents = CollectionConverters::asScala(out).toList()
+          foreach tp in original.interfaces() { out.add(substitute(tp) as ClassType) }
+          parents = Collections::unmodifiableList(out)
         }
-        return parents as SSeq[ClassType]
+        return parents as List[ClassType]
       }
     }
-    def methods(): SSeq[Method] = original.methods()
+    def methods(): List[Method] = original.methods()
     def methods(name: String): Method[] = original.methods(name)
     def fields(): FieldRef[] = original.fields()
     def field(name: String): FieldRef = original.field(name)
@@ -1244,12 +1243,12 @@ public:
     def isVararg(): Boolean = false
     def argumentsWithDefaults(): MethodArgument[] = TypedAST::positional(arguments())
     def minArguments(): Int = TypedAST::required(argumentsWithDefaults())
-    def tableEffects(): scala.Option[SSet[onion.compiler.effects.Effect]] =
-      onion.compiler.effects.EffectTable::lookup(affiliation().name(), name())
-    def effects(): SSet[onion.compiler.effects.Effect] {
+    def tableEffects(): scala.Option[Set[onion.compiler.effects.Effect]] =
+      onion.compiler.effects.EffectTable::methodEffects(affiliation().name(), name())
+    def effects(): Set[onion.compiler.effects.Effect] {
       val known = tableEffects()
       if known.isDefined() { return known.get() }
-      return CollectionConverters::asScala(java.util.Collections::singleton(onion.compiler.effects.Effect::parse("unknown").get())).toSet()
+      return Collections::singleton(onion.compiler.effects.Effect::Unknown)
     }
   }
 
@@ -1264,7 +1263,7 @@ public:
     foreach arg in args { if arg.defaultValue().isEmpty() { count += 1 } }
     return count
   }
-  static def emptyList[T](): SList[T] = CollectionConverters::asScala(new ArrayList[T]()).toList()
+  static def emptyList[T](): List[T] = Collections::emptyList()
 
 class MethodComparator extends onion.compiler.typed.MethodComparator()
   class TypeRules {

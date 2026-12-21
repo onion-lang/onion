@@ -222,7 +222,6 @@ object ProjectGlue:
   def locate(cwd: Path): Either[ProjectError, ProjectPaths] = ProjectLocator.locate(cwd)
   def discover(paths: ProjectPaths): Either[ProjectError, ProjectLayout] = ProjectLayout.discover(paths)
   def newBuilder(): ProjectBuilder = ProjectBuilder()
-  def generateDoc(args: Array[String]): Int = onion.tools.doc.OnionDoc.run(args)
   /** Writes a new project's file, refusing one that is already there. */
   def writeNewFile(path: Path, name: String): Unit =
     java.nio.file.Files.writeString(path, ProjectInOnion.files.scaffoldContents(path.getFileName.toString, name),

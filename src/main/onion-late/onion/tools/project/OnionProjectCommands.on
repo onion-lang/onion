@@ -192,7 +192,7 @@ private:
     args[0] = "-d"
     args[1] = outDir
     for var i: Int = 0; i < sources.size(); i++ { args[i + 2] = sources[i] }
-    val exit = ProjectGlue::generateDoc(args)
+    val exit = onion.tools.doc.OnionDoc::run(args)
     if exit == 0 { out.println("Documented " + sources.size() + " source(s) into " + outDir) }
     return exit
   }

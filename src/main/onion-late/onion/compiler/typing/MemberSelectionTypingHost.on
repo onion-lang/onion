@@ -1,0 +1,40 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.LocalContext
+  onion.compiler.TypedAST
+}
+
+final class MemberSelectionTypingHost(val calls: CallTypingContext) {
+public:
+  def typed(node: AST.Expression, context: LocalContext): TypedAST.Term =
+    ScalaInterop::orNull(calls.typed(node, context, null))
+  def normalize(node: AST.MemberSelection, target: TypedAST.Term): ResolvedMemberSelectionTarget =
+    ScalaInterop::orNull(calls.normalizeMemberSelectionTarget(node, target))
+  def targetTerm(r: ResolvedMemberSelectionTarget): TypedAST.Term =
+    r.term()
+  def targetType(r: ResolvedMemberSelectionTarget): TypedAST.ObjectType =
+    r.targetType()
+  def resolve(node: AST.MemberSelection, targetType: TypedAST.ObjectType, name: String, report: Boolean): ResolvedMemberSelection =
+    ScalaInterop::orNull(calls.resolveMemberSelection(node, targetType, name, report))
+  def isArrayLength(r: ResolvedMemberSelection): Boolean =
+    r is ResolvedArrayLengthSelection
+  def fieldOf(r: ResolvedMemberSelection): TypedAST.FieldRef =
+    if r is ResolvedFieldSelection { (r as ResolvedFieldSelection).field() } else { null }
+  def getterOf(r: ResolvedMemberSelection): TypedAST.Method =
+    if r is ResolvedGetterSelection { (r as ResolvedGetterSelection).method() } else { null }
+  def zeroArgExtension(node: AST.MemberSelection, term: TypedAST.Term, targetType: TypedAST.ObjectType, context: LocalContext): TypedAST.Term =
+    ScalaInterop::orNull(calls.tryZeroArgExtensionAccess(node, node.name(), term, targetType, context, null))
+  def reportIllegalMethodCall(node: AST.MemberSelection, method: TypedAST.Method): void =
+    calls.reportIllegalMethodCall(node, method, node.name())
+  def fieldNarrowing(context: LocalContext, name: String): TypedAST.Type =
+    ScalaInterop::orNull(context.getFieldNarrowing(name))
+  def isCurrentInstance(node: AST.Expression): Boolean =
+    (node is AST.CurrentInstance)
+  def inheritedType(typ: TypedAST.Type, receiver: TypedAST.Term, declaring: TypedAST.ClassType): TypedAST.Type {
+    // A member can be declared on an ancestor with different type arguments (#2033).
+    val subst = TypeSubstitution::hierarchySubstitution(receiver.`type`(), declaring, TypeSubstitution::isSelfReceiver(receiver))
+    return TypeSubst::result(typ, subst, ScalaInterop::emptyMap())
+  }
+}

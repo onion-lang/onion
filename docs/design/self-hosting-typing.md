@@ -58,3 +58,18 @@ stands beside, so its caches (`append` by type, `String.concat`) last as long.
 | Check | Result |
 |---|---|
 | Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |
+
+## Typing: `select`
+
+- `select` with every kind of `case` (values, type patterns, record destructuring with nested
+  patterns, regex patterns, `when` guards), the exhaustiveness check (E0042) and bare enum
+  constants: `OnionSelectExpressions.on` (`-Donion.select=scala` forces the stand-in, the
+  original bodies kept in `SelectExpressionTyping` and `DestructuringPatternProcessor`)
+
+Its own Scala host, `SelectHost`, sits beside `BodyHost`: the pattern nodes of the AST,
+scrutinee specialization, the guard's narrowing, the term builders a case becomes, and the
+error codes. It is a separate file so other threads' `BodyHost` changes do not collide.
+
+| Check | Result |
+|---|---|
+| Same class files, errors and warnings as the stand-in | the whole suite with `-Donion.standins=check`: no difference |

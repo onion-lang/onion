@@ -1,0 +1,953 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.HashSet
+  java.util.Set
+  java.util.regex.Pattern
+  java.util.regex.PatternSyntaxException
+  onion.compiler.AST
+  onion.compiler.ClosureLocalBinding
+  onion.compiler.LocalContext
+  onion.compiler.Location
+  onion.compiler.Modifier
+  onion.compiler.TypedAST
+}
+
+/**
+ * `select`, typed in Onion: pattern matching with guards, destructuring and exhaustiveness.
+ *
+ *   value pattern       `case 1, 2:` compares by value; an Int label fits a Byte/Short/Char scrutinee
+ *   type pattern        `case s is String:` binds at the scrutinee's type arguments (#311)
+ *   record pattern      `case Point(x, y):`, nested to any depth, with nested type patterns
+ *   regex pattern       `case re"(\d+)" (n):`, checked when compiled (E0059, E0060)
+ *   guard               `case x when c:` narrows the body as an `if` would (#304)
+ *   exhaustiveness      sealed Onion and Java hierarchies, enums and Boolean (E0042)
+ *
+ * It answers as `SelectExpressionTyping` and `DestructuringPatternProcessor` do, the Scala
+ * code that stays as the stand-in for a compiler built without this class
+ * (docs/design/self-hosting-bootstrap.md, "late sources").
+ */
+final class OnionSelectExpressions conforms SelectExpressions {
+  val host: BodyHost
+  val sel: SelectHost
+
+  static val NO_BINDINGS: Int = 0
+  static val SINGLE: Int = 1
+  static val MULTI: Int = 2
+  static val REGEX: Int = 3
+
+  /** One step of a record binding's access path: a cast, then the component's getter (none: cast only). */
+  record AccessStep(castType: TypedAST.ClassType, getter: TypedAST.Method?)
+
+  record BindingEntry(name: String, bindingType: TypedAST.Type, path: List[AccessStep])
+
+  /**
+   * What a case binds. SINGLE: `name` at `bindingType`. MULTI: a record pattern of
+   * `bindingType`, its `entries` and the `nested` conditions of its inner patterns.
+   * REGEX: one String per name, read out of `groupsVar`.
+   */
+  record Binding(kind: Int, name: String?, bindingType: TypedAST.Type?, entries: List[BindingEntry],
+                 nested: List[TypedAST.Term], groupsVar: ClosureLocalBinding?, names: List[String])
+
+  /** A case's condition (null: it failed, reported), what it binds, and its guard. */
+  record Patterns(cond: TypedAST.Term?, binding: Binding, hasWildcard: Boolean, guard: AST.Expression?)
+
+  /** A typed case: what it binds, the locals it set up, its guard as written and as typed. */
+  record CaseData(binding: Binding, varBinds: List[ClosureLocalBinding], guard: AST.Expression?, guardTerm: TypedAST.Term?)
+
+  /** A record pattern's instanceof check and its bindings. */
+  record Destructured(check: TypedAST.Term, binding: Binding)
+
+  /** Everything the case branches are built from. */
+  record Built(node: AST.SelectExpression, context: LocalContext, bind: ClosureLocalBinding, resultVar: ClosureLocalBinding?,
+               resultType: TypedAST.Type, conditions: List[TypedAST.Term], terms: List[TypedAST.Term],
+               nodes: List[AST.BlockExpression], data: List[CaseData])
+
+  // ---------------------------------------------------------------- small helpers
+
+  static def asType(x: Object): TypedAST.Type = x as TypedAST.Type
+  static def classType(x: Object): TypedAST.ClassType = x as TypedAST.ClassType
+  static def objectType(x: Object): TypedAST.ObjectType = x as TypedAST.ObjectType
+  static def isNullable(x: Object): Boolean = x is TypedAST.NullableType
+  static def isApplied(x: Object): Boolean = x is TypedAST.AppliedClassType
+  static def rawOf(x: Object): TypedAST.Type {
+    if x is TypedAST.AppliedClassType { return asType((x as TypedAST.AppliedClassType).raw()) }
+    return x as TypedAST.Type
+  }
+  static def isClassDefinition(x: Object): Boolean = x is TypedAST.ClassDefinition
+  static def definition(x: Object): TypedAST.ClassDefinition = x as TypedAST.ClassDefinition
+  static def isClassType(x: Object): Boolean = x is TypedAST.ClassType
+  static def isBasic(x: Object): Boolean = x is TypedAST.BasicType
+  static def same(a: Object?, b: Object?): Boolean = java.util.Objects::equals(a, b)
+  static def absent(x: Object?): Boolean = x == null
+
+  static def none(): TypedAST.Term {
+    val absentTerm: TypedAST.Term? = null
+    return absentTerm as TypedAST.Term
+  }
+  static def typeSlot(x: TypedAST.Type?): TypedAST.Type = x as TypedAST.Type
+  static def termSlot(x: TypedAST.Term?): TypedAST.Term = x as TypedAST.Term
+  static def statementSlot(x: TypedAST.ActionStatement?): TypedAST.ActionStatement = x as TypedAST.ActionStatement
+
+  static def termArray(list: List[TypedAST.Term]): TypedAST.Term[] {
+    val a = new TypedAST.Term[list.size()]
+    for var i: Int = 0; i < list.size(); i++ { a[i] = list[i] }
+    return a
+  }
+  static def statementArray(list: List[TypedAST.ActionStatement]): TypedAST.ActionStatement[] {
+    val a = new TypedAST.ActionStatement[list.size()]
+    for var i: Int = 0; i < list.size(); i++ { a[i] = list[i] }
+    return a
+  }
+  static def typeArray(list: List[TypedAST.Type]): TypedAST.Type[] {
+    val a = new TypedAST.Type[list.size()]
+    for var i: Int = 0; i < list.size(); i++ { a[i] = list[i] }
+    return a
+  }
+  static def items0(): Object[] = new Object[0]
+  static def items1(a: Object): Object[] {
+    val xs = new Object[1]
+    xs[0] = a
+    return xs
+  }
+  static def items2(a: Object, b: Object): Object[] {
+    val xs = new Object[2]
+    xs[0] = a
+    xs[1] = b
+    return xs
+  }
+  static def items3(a: Object, b: Object, c: Object): Object[] {
+    val xs = new Object[3]
+    xs[0] = a
+    xs[1] = b
+    xs[2] = c
+    return xs
+  }
+  static def noTerms(): TypedAST.Term[] = new TypedAST.Term[0]
+
+  static def noBinding(): Binding =
+    new Binding(NO_BINDINGS, null, null, new ArrayList[BindingEntry](), new ArrayList[TypedAST.Term](), null, new ArrayList[String]())
+  static def single(name: String, tp: TypedAST.Type): Binding =
+    new Binding(SINGLE, name, tp, new ArrayList[BindingEntry](), new ArrayList[TypedAST.Term](), null, new ArrayList[String]())
+  static def failed(): Patterns = new Patterns(null, noBinding(), false, null)
+
+  def ref(bind: ClosureLocalBinding): TypedAST.Term = new TypedAST.RefLocal(bind)
+
+  def newBinding(context: LocalContext, tp: TypedAST.Type, mutable: Boolean): ClosureLocalBinding =
+    new ClosureLocalBinding(0, context.add(context.newName(), tp, mutable), tp, mutable, false)
+
+  def typed(node: AST.Expression, context: LocalContext): TypedAST.Term? = host.typed(node, context, typeSlot(null))
+
+  def typeBlock(node: AST.BlockExpression, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term? =
+    host.typeBlockExpression(node, context, typeSlot(expected))
+
+  /** `base` followed down `path`: each step a cast (boxing a primitive first, #2726), then the getter. */
+  def accessor(base: TypedAST.Term, path: List[AccessStep]): TypedAST.Term {
+    var current = base
+    foreach step in path {
+      val cast: TypedAST.Term = new TypedAST.AsInstanceOf(host.asReference(current), asType(step.castType()))
+      val getter = step.getter()
+      current = if getter == null { cast } else { new TypedAST.Call(cast, getter as TypedAST.Method, noTerms()) }
+    }
+    return current
+  }
+
+  static def plusStep(path: List[AccessStep], step: AccessStep): List[AccessStep] {
+    val out: List[AccessStep] = new ArrayList[AccessStep](path)
+    out.add(step)
+    return out
+  }
+
+  // ---------------------------------------------------------------- record patterns
+
+  /** A record's getter for a component: the zero-argument method of its name, else the first. */
+  static def fieldGetter(cls: TypedAST.ObjectType, name: String): TypedAST.Method? {
+    val getters = cls.methods(name)
+    if getters.length == 0 { return null }
+    foreach m in getters {
+      if m.arguments().length == 0 { return m }
+    }
+    return getters[0]
+  }
+
+  /** An Onion record, or a Java record written with its dotted name (`Result.Ok`, #1932); null when neither (reported). */
+  def resolveRecordClass(node: AST.Node, name: String): TypedAST.ClassType? {
+    // Scope-aware first, as `new` and a type pattern resolve it: a nested record shadows a top-level one (#3632).
+    val mapped: TypedAST.Type? = sel.mapFrom(sel.recordTypeNode(node.location(), name))
+    if mapped != null {
+      if isClassDefinition(mapped) { return classType(mapped) }
+      if isClassType(mapped) && sel.isRecordClass(classType(mapped)) { return classType(mapped) }
+    }
+    val loaded: TypedAST.ClassType? = sel.loadOrNone(name)
+    if loaded != null && isClassDefinition(loaded) { return loaded }
+    sel.reportTyping(sel.NOT_A_RECORD_TYPE(), node, items1(name))
+    return null
+  }
+
+  /** A record's components: an Onion record's fields, a Java record's instance fields, in order. */
+  static def componentsOf(ct: TypedAST.ClassType): List[TypedAST.FieldRef] {
+    val out: List[TypedAST.FieldRef] = new ArrayList[TypedAST.FieldRef]()
+    val all = ct.fields()
+    val onion = isClassDefinition(ct)
+    foreach f in all {
+      if onion || !Modifier::isStatic(f.modifier()) { out.add(f) }
+    }
+    return out
+  }
+
+  def destructure(dp: AST.DestructuringPattern, bind: ClosureLocalBinding, context: LocalContext): Destructured? {
+    val constructor = dp.constructor()
+    val found = resolveRecordClass(dp, constructor)
+    if found == null { return null }
+    val recordType = found as TypedAST.ClassType
+    // A raw record name: recover the type arguments from the scrutinee (#311).
+    val applied = sel.specializeFromScrutinee(asType(recordType), bind.tp())
+    val fields = componentsOf(recordType)
+    val patterns = sel.fieldPatterns(dp)
+    if patterns.size() != fields.size() {
+      sel.reportTyping(sel.WRONG_BINDING_COUNT(), dp, items3(fields.size(), patterns.size(), constructor))
+      return null
+    }
+    val check: TypedAST.Term = new TypedAST.InstanceOf(ref(bind), asType(recordType))
+    val entries: List[BindingEntry] = new ArrayList[BindingEntry]()
+    val nested: List[TypedAST.Term] = new ArrayList[TypedAST.Term]()
+    for var i: Int = 0; i < fields.size(); i++ {
+      val field = fields[i]
+      val getter = fieldGetter(objectType(recordType), field.name())
+      if getter == null {
+        sel.reportTyping(sel.NOT_A_RECORD_TYPE(), dp, items1(constructor))
+        return null
+      }
+      val path: List[AccessStep] = new ArrayList[AccessStep]()
+      path.add(new AccessStep(recordType, getter))
+      val fieldType = sel.withClassOnly(field.`type`(), applied)
+      if !nestedFieldPattern(patterns[i], fieldType, path, entries, nested, dp, bind) { return null }
+    }
+    return new Destructured(check, new Binding(MULTI, null, asType(recordType), entries, nested, null, new ArrayList[String]()))
+  }
+
+  /** One component's pattern, to any depth; false when it fails (reported). */
+  def nestedFieldPattern(pattern: AST.Pattern, fieldType: TypedAST.Type, path: List[AccessStep], entries: List[BindingEntry],
+                         nested: List[TypedAST.Term], parent: AST.Node, bind: ClosureLocalBinding): Boolean {
+    if pattern is AST.WildcardPattern { return true }
+    if pattern is AST.BindingPattern {
+      entries.add(new BindingEntry((pattern as AST.BindingPattern).name(), fieldType, path))
+      return true
+    }
+    if pattern is AST.DestructuringPattern {
+      val inner = pattern as AST.DestructuringPattern
+      val ctorName = inner.constructor()
+      val found = resolveRecordClass(inner, ctorName)
+      if found == null { return false }
+      val nestedType = found as TypedAST.ClassType
+      val nestedFields = componentsOf(nestedType)
+      val fieldPats = sel.fieldPatterns(inner)
+      if fieldPats.size() != nestedFields.size() {
+        sel.reportTyping(sel.WRONG_BINDING_COUNT(), inner, items3(nestedFields.size(), fieldPats.size(), ctorName))
+        return false
+      }
+      // The enclosing field's type is the scrutinee for this record's own type arguments.
+      val nestedApplied = sel.specializeFromScrutineeBare(asType(nestedType), fieldType)
+      val fieldAccess = accessor(ref(bind), path)
+      nested.add(new TypedAST.InstanceOf(host.asReference(fieldAccess), asType(nestedType)))
+      for var i: Int = 0; i < nestedFields.size(); i++ {
+        val field = nestedFields[i]
+        val getter = fieldGetter(objectType(nestedType), field.name())
+        if getter == null {
+          sel.reportTyping(sel.NOT_A_RECORD_TYPE(), inner, items1(ctorName))
+          return false
+        }
+        val nestedPath = plusStep(path, new AccessStep(nestedType, getter))
+        val nestedFieldType = sel.withClassOnly(field.`type`(), nestedApplied)
+        if !nestedFieldPattern(fieldPats[i], nestedFieldType, nestedPath, entries, nested, inner, bind) { return false }
+      }
+      return true
+    }
+    if pattern is AST.TypePattern {
+      // `Add(l, n is Num)`: an instanceof on the component, bound at the narrowed type (#299).
+      val tp = pattern as AST.TypePattern
+      val mapped: TypedAST.Type? = sel.mapFrom(tp.typeRef())
+      if mapped == null { return false }
+      val m = mapped as TypedAST.Type
+      if !m.isObjectType() {
+        sel.reportTyping(host.INCOMPATIBLE_TYPE(), tp, items2(sel.typingRootClass(), m))
+        return false
+      }
+      nested.add(new TypedAST.InstanceOf(host.asReference(accessor(ref(bind), path)), m))
+      // A final cast-only step down to the narrowed type, so the loaded value has it.
+      entries.add(new BindingEntry(tp.name(), m, plusStep(path, new AccessStep(classType(m), null))))
+      return true
+    }
+    sel.reportTyping(sel.NOT_A_RECORD_TYPE(), parent, items1("unsupported pattern type in destructuring: " + sel.patternClassName(pattern)))
+    return false
+  }
+
+  // ---------------------------------------------------------------- patterns
+
+  static def introducesBinding(p: AST.Pattern): Boolean {
+    if p is AST.TypePattern || p is AST.DestructuringPattern || p is AST.RegexPattern || p is AST.BindingPattern { return true }
+    if p is AST.GuardedPattern { return introducesBinding((p as AST.GuardedPattern).pattern()) }
+    return false
+  }
+
+  /** `case CONST:` over an enum scrutinee, unless a local of that name shadows it, is `EnumType::CONST`. */
+  def rewriteBareEnumConstants(patterns: List[AST.Pattern], conditionType: TypedAST.Type, context: LocalContext): List[AST.Pattern] {
+    val raw = rawOf(conditionType)
+    if !isClassDefinition(raw) { return patterns }
+    val cd = definition(raw)
+    if !Modifier::isEnum(cd.modifier()) { return patterns }
+    val constants = enumConstants(cd)
+    val out: List[AST.Pattern] = new ArrayList[AST.Pattern]()
+    foreach p in patterns {
+      var rewritten: AST.Pattern = p
+      if p is AST.ExpressionPattern {
+        val expr = (p as AST.ExpressionPattern).expr()
+        if expr is AST.Id {
+          val id = expr as AST.Id
+          val local: Object? = context.lookup(id.name())
+          if constants.contains(id.name()) && local == null {
+            rewritten = sel.enumConstantPattern(id.location(), cd.name(), id.name())
+          }
+        }
+      }
+      out.add(rewritten)
+    }
+    return out
+  }
+
+  /** An enum's constants: its static final fields of its own type, in field order. */
+  static def enumConstants(cd: TypedAST.ClassDefinition): List[String] {
+    val out: List[String] = new ArrayList[String]()
+    foreach f in cd.fields() {
+      if Modifier::isStatic(f.modifier()) && Modifier::isFinal(f.modifier()) && f.`type`().name() == cd.name() { out.add(f.name()) }
+    }
+    return out
+  }
+
+  /** A guard typed with a case's bindings in a scope of their own; null when it fails. */
+  def guardInScope(guard: AST.Expression, binding: Binding, context: LocalContext): TypedAST.Term? {
+    if binding.kind() == SINGLE {
+      context.add(binding.name() as String, binding.bindingType() as TypedAST.Type, false)
+    } else if binding.kind() == MULTI {
+      foreach e in binding.entries() { context.add(e.name(), e.bindingType(), false) }
+    } else if binding.kind() == REGEX {
+      val stringType = host.load("java.lang.String")
+      foreach n in binding.names() { context.add(n, asType(stringType), false) }
+    }
+    return typed(guard, context)
+  }
+
+  /** The condition of a value pattern (`case 1:`); null when it fails (reported). */
+  def expressionPattern(expr: AST.Expression, conditionType: TypedAST.Type, bind: ClosureLocalBinding, context: LocalContext): TypedAST.Term? {
+    val typedLabel = typed(expr, context)
+    if typedLabel == null { return null }
+    val label = typedLabel as TypedAST.Term
+    // A primitive label against a boxed scrutinee compares by value, as `==` does (#2933).
+    var unboxedScrutinee: TypedAST.BasicType? = null
+    if label.isBasicType() && !isNullable(conditionType) { unboxedScrutinee = host.unboxedType(conditionType) }
+    val labelTarget: TypedAST.Type = if unboxedScrutinee != null { asType(unboxedScrutinee) } else { conditionType }
+    val labelType = label.`type`()
+    // An Int label matches a Byte/Short/Char scrutinee, compared by value as Java's switch does.
+    val narrowableIntLabel = same(labelType, sel.intType()) &&
+      (same(labelTarget, sel.byteType()) || same(labelTarget, sel.shortType()) || same(labelTarget, sel.charType()))
+    // A constant label must fit the scrutinee type, as `val b: Byte = 300` must (#2376).
+    var labelOutOfRange = false
+    if narrowableIntLabel {
+      val constant: Integer? = sel.intConstant(label)
+      if constant != null {
+        val v: Int = constant as Int
+        if same(labelTarget, sel.byteType()) {
+          labelOutOfRange = v < -128 || v > 127
+        } else if same(labelTarget, sel.shortType()) {
+          labelOutOfRange = v < -32768 || v > 32767
+        } else {
+          labelOutOfRange = v < 0 || v > 65535
+        }
+      }
+    }
+    if (!sel.isAssignable(labelTarget, labelType) && !narrowableIntLabel) || labelOutOfRange {
+      host.report(host.INCOMPATIBLE_TYPE(), expr, items2(labelTarget, labelType))
+      return null
+    }
+    var normalized: TypedAST.Term = label
+    if narrowableIntLabel {
+      normalized = label
+    } else if label.isBasicType() && !same(labelType, labelTarget) {
+      normalized = new TypedAST.AsInstanceOf(label, labelTarget)
+    } else if label.isReferenceType() && !same(labelType, host.rootClass()) {
+      normalized = new TypedAST.AsInstanceOf(label, asType(host.rootClass()))
+    }
+    if normalized.isReferenceType() { return sel.createEqualsForRef(ref(bind), normalized) }
+    val scrutinee: TypedAST.Term = if unboxedScrutinee != null {
+      host.unboxing(ref(bind), unboxedScrutinee as TypedAST.BasicType)
+    } else {
+      ref(bind)
+    }
+    val subject: TypedAST.Term = if narrowableIntLabel { new TypedAST.AsInstanceOf(scrutinee, asType(sel.intType())) } else { scrutinee }
+    return sel.equal(subject, normalized)
+  }
+
+  /** The patterns of one case, joined with `||`: the condition, what it binds, and its guard. */
+  def processPatterns(patterns: List[AST.Pattern], conditionType: TypedAST.Type, bind: ClosureLocalBinding, context: LocalContext): Patterns {
+    var binding = noBinding()
+    var hasWildcard = false
+    var guard: AST.Expression? = null
+
+    // Two or more alternatives where one binds: each would overwrite the case's one binding (#2105).
+    if patterns.size() > 1 {
+      foreach p in patterns {
+        if introducesBinding(p) {
+          host.report(sel.MULTIPLE_BINDING_PATTERNS_IN_CASE(), p, items0())
+          return failed()
+        }
+      }
+    }
+
+    val conditions: List[TypedAST.Term] = new ArrayList[TypedAST.Term]()
+    foreach p in patterns {
+      if p is AST.WildcardPattern {
+        hasWildcard = true
+        conditions.add(new TypedAST.BoolValue((p as AST.WildcardPattern).location(), true))
+      } else if p is AST.ExpressionPattern {
+        val cond = expressionPattern((p as AST.ExpressionPattern).expr(), conditionType, bind, context)
+        if cond == null { return failed() }
+        conditions.add(cond as TypedAST.Term)
+      } else if p is AST.TypePattern {
+        val typePattern = p as AST.TypePattern
+        val mappedOrNull: TypedAST.Type? = sel.mapFrom(typePattern.typeRef())
+        if mappedOrNull == null { return failed() }
+        val mapped = mappedOrNull as TypedAST.Type
+        val primitive = isBasic(mapped) && !host.isVoid(mapped) && conditionType.isObjectType()
+        if !primitive && !mapped.isObjectType() {
+          host.report(host.INCOMPATIBLE_TYPE(), typePattern, items2(sel.tableRootClass(), mapped))
+          return failed()
+        }
+        if primitive {
+          // `case n is Long:` tests the boxed wrapper, as `o is Long` does, and binds the unboxed value (#2721).
+          binding = single(typePattern.name(), mapped)
+          conditions.add(new TypedAST.InstanceOf(ref(bind), mapped))
+        } else {
+          // The check is on the erased class; the binding recovers the scrutinee's type arguments (#311).
+          val check: TypedAST.Term = new TypedAST.InstanceOf(host.asReference(ref(bind)), mapped)
+          binding = single(typePattern.name(), sel.specializeFromScrutinee(mapped, conditionType))
+          conditions.add(check)
+        }
+      } else if p is AST.BindingPattern {
+        val bp = p as AST.BindingPattern
+        hasWildcard = true
+        binding = single(bp.name(), conditionType)
+        conditions.add(new TypedAST.BoolValue(bp.location(), true))
+      } else if p is AST.RegexPattern {
+        val cond = regexPattern(p as AST.RegexPattern, conditionType, bind, context)
+        if cond == null { return failed() }
+        binding = regexBinding
+        conditions.add(cond as TypedAST.Term)
+      } else if p is AST.DestructuringPattern {
+        val d = destructure(p as AST.DestructuringPattern, bind, context)
+        if d == null { return failed() }
+        binding = d.binding()
+        conditions.add(d.check())
+      } else if p is AST.GuardedPattern {
+        val gp = p as AST.GuardedPattern
+        val innerPatterns: List[AST.Pattern] = new ArrayList[AST.Pattern]()
+        innerPatterns.add(gp.pattern())
+        val inner = processPatterns(innerPatterns, conditionType, bind, context)
+        if inner.cond() == null { return failed() }
+        binding = inner.binding()
+        if inner.hasWildcard() { hasWildcard = true }
+        // Typed here, in a scope of its own, only to check it; the case types it again with its bindings.
+        val innerBinding = inner.binding()
+        val guardTerm: TypedAST.Term? = if innerBinding.kind() == NO_BINDINGS {
+          typed(gp.guard(), context)
+        } else {
+          host.inScope(context, () -> termSlot(guardInScope(gp.guard(), innerBinding, context)))
+        }
+        if guardTerm == null { return failed() }
+        val checked: TypedAST.Term? = sel.ensureBoolean(gp.guard(), guardTerm as TypedAST.Term)
+        if checked == null { return failed() }
+        guard = gp.guard()
+        conditions.add(inner.cond() as TypedAST.Term)
+      }
+    }
+    if conditions.isEmpty() { return failed() }
+    var combined = conditions[0]
+    for var i: Int = 1; i < conditions.size(); i++ { combined = sel.either(combined, conditions[i]) }
+    return new Patterns(combined, binding, hasWildcard, guard)
+  }
+
+  /** The binding the last regex pattern made; read right after `regexPattern` returns. */
+  var regexBinding: Binding
+
+  /** `case re"..." (g1, g2):` over a String: the groups are read once, as part of the condition. */
+  def regexPattern(rp: AST.RegexPattern, conditionType: TypedAST.Type, bind: ClosureLocalBinding, context: LocalContext): TypedAST.Term? {
+    val loc = rp.location()
+    val stringType = host.load("java.lang.String")
+    if !sel.isAssignable(asType(stringType), conditionType) {
+      host.report(host.INCOMPATIBLE_TYPE(), rp, items2(stringType, conditionType))
+      return null
+    }
+    val text = rp.pattern()
+    var groupCount = 0
+    try {
+      groupCount = Pattern::compile(text).matcher("").groupCount()
+    } catch e: PatternSyntaxException {
+      host.report(sel.REGEX_PATTERN_INVALID(), rp, items1(e.getDescription() + " (at index " + e.getIndex() + ")"))
+      return null
+    }
+    val names = sel.regexNames(rp)
+    if !names.isEmpty() && names.size() != groupCount {
+      host.report(sel.REGEX_GROUP_MISMATCH(), rp, items2("" + groupCount, "" + names.size()))
+      return null
+    }
+    val regexType = host.load("onion.Regex")
+    val groupsMethod: TypedAST.Method? = sel.matchGroups(regexType)
+    if groupsMethod == null { return null }
+    val method = groupsMethod as TypedAST.Method
+    // (g = Regex::matchGroups(subject, pattern)) != null: anchored, null on no match.
+    val groupsType = method.returnType()
+    val gVar = newBinding(context, groupsType, true)
+    val args = new TypedAST.Term[2]
+    args[0] = ref(bind)
+    args[1] = new TypedAST.StringValue(loc, text, asType(stringType))
+    val groupsCall: TypedAST.Term = new TypedAST.CallStatic(objectType(regexType), method, args)
+    regexBinding = new Binding(REGEX, null, null, new ArrayList[BindingEntry](), new ArrayList[TypedAST.Term](), gVar, names)
+    val begin = new TypedAST.Term[2]
+    begin[0] = new TypedAST.SetLocal(gVar, groupsCall)
+    begin[1] = sel.notEqual(ref(gVar), new TypedAST.NullValue(loc))
+    return new TypedAST.Begin(loc, begin)
+  }
+
+  // ---------------------------------------------------------------- cases
+
+  /** A case body, narrowed first by the positive facts of its guard (#304). */
+  def caseBody(guard: AST.Expression?, thenBlock: AST.BlockExpression, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term? {
+    if guard == null { return typeBlock(thenBlock, context, expected) }
+    val saved = sel.narrowByGuard(guard as AST.Expression, context)
+    val result = typeBlock(thenBlock, context, expected)
+    sel.restoreNarrowings(context, saved)
+    return result
+  }
+
+  /** The guard typed with the case's bindings in scope: null when there is none; the typed term may itself be null. */
+  def typedGuard(guard: AST.Expression?, context: LocalContext): TypedAST.Term? {
+    if guard == null { return null }
+    val g = guard as AST.Expression
+    val term = typed(g, context)
+    return sel.ensureBoolean(g, termSlot(term))
+  }
+
+  /**
+   * A binding case typed in its own scope: its locals, its guard, then its body. `wildcard`
+   * is set when the case is a catch-all (an unguarded pattern that matches the whole
+   * scrutinee type). Null when the body fails.
+   */
+  def bindingCase(binding: Binding, guard: AST.Expression?, thenBlock: AST.BlockExpression, conditionType: TypedAST.Type,
+                  context: LocalContext, expected: TypedAST.Type?, data: List[CaseData], wildcard: Boolean[]): TypedAST.Term? {
+    val varBinds: List[ClosureLocalBinding] = new ArrayList[ClosureLocalBinding]()
+    if binding.kind() == SINGLE {
+      val tp = binding.bindingType() as TypedAST.Type
+      val index = context.add(binding.name() as String, tp, false)
+      varBinds.add(new ClosureLocalBinding(0, index, tp, false, false))
+    } else if binding.kind() == MULTI {
+      foreach e in binding.entries() {
+        val index = context.add(e.name(), e.bindingType(), false)
+        varBinds.add(new ClosureLocalBinding(0, index, e.bindingType(), false, false))
+      }
+    } else {
+      val stringType = asType(host.load("java.lang.String"))
+      foreach n in binding.names() {
+        val index = context.add(n, stringType, false)
+        varBinds.add(new ClosureLocalBinding(0, index, stringType, false, false))
+      }
+    }
+    val guardTerm = typedGuard(guard, context)
+    data.add(new CaseData(binding, varBinds, guard, guardTerm))
+    // An unguarded type or record pattern over the scrutinee's whole type is a catch-all.
+    if guard == null && binding.kind() != REGEX && sel.isSuperType(binding.bindingType() as TypedAST.Type, conditionType) {
+      wildcard[0] = true
+    }
+    return caseBody(guard, thenBlock, context, expected)
+  }
+
+  // ---------------------------------------------------------------- exhaustiveness
+
+  static def isSubtypeMatch(sel: SelectHost, matched: TypedAST.Type, sealedSubtype: TypedAST.ClassType): Boolean {
+    // A type pattern over a generic hierarchy binds a parameterization; compare on the raw class (#311).
+    val matchedRaw = rawOf(matched)
+    if !isClassType(matchedRaw) { return false }
+    return asType(matchedRaw).name() == asType(sealedSubtype).name() || sel.isSuperType(matchedRaw, asType(sealedSubtype))
+  }
+
+  static def anyMatches(sel: SelectHost, matched: List[TypedAST.Type], subtype: TypedAST.ClassType): Boolean {
+    foreach m in matched {
+      if isSubtypeMatch(sel, m, subtype) { return true }
+    }
+    return false
+  }
+
+  /**
+   * The permitted subclasses of a sealed Java class no matched type covers; null when one of
+   * them is not on the classpath. A sealed permitted subclass is covered when all of its own are.
+   */
+  def uncoveredJavaPermitted(sealedClass: TypedAST.ClassType, matched: List[TypedAST.Type], seen: Set[String]): List[TypedAST.ClassType]? {
+    val missing: List[TypedAST.ClassType] = new ArrayList[TypedAST.ClassType]()
+    foreach permittedName in sel.permittedNames(sealedClass) {
+      val loaded: TypedAST.ClassType? = sel.loadOrNull(permittedName)
+      if loaded == null { return null }
+      val permitted = loaded as TypedAST.ClassType
+      if !anyMatches(sel, matched, permitted) {
+        if !sel.permittedNames(permitted).isEmpty() && !seen.contains(asType(permitted).name()) {
+          val deeper: Set[String] = new HashSet[String](seen)
+          deeper.add(asType(sealedClass).name())
+          val rest = uncoveredJavaPermitted(permitted, matched, deeper)
+          if rest == null { return null }
+          missing.addAll(rest as List[TypedAST.ClassType])
+        } else {
+          missing.add(permitted)
+        }
+      }
+    }
+    return missing
+  }
+
+  /** The types the unguarded type and record patterns matched. */
+  static def unguardedMatched(data: List[CaseData]): List[TypedAST.Type] {
+    val out: List[TypedAST.Type] = new ArrayList[TypedAST.Type]()
+    foreach d in data {
+      val kind = d.binding().kind()
+      if d.guard() == null && (kind == SINGLE || kind == MULTI) { out.add(d.binding().bindingType() as TypedAST.Type) }
+    }
+    return out
+  }
+
+  static def isConstantRef(p: AST.Pattern): Boolean =
+    p is AST.ExpressionPattern && (p as AST.ExpressionPattern).expr() is AST.StaticMemberSelection
+
+  static def isBooleanLabel(p: AST.Pattern, value: Boolean): Boolean {
+    if !(p is AST.ExpressionPattern) { return false }
+    val expr = (p as AST.ExpressionPattern).expr()
+    return expr is AST.BooleanLiteral && (expr as AST.BooleanLiteral).value() == value
+  }
+
+  /**
+   * The exhaustiveness check of a select with no `else` and no catch-all. Answers 1 when it
+   * is exhaustive, 2 when it reported E0042 (or the null-safety error), 0 otherwise.
+   */
+  def exhaustiveness(node: AST.SelectExpression, conditionType: TypedAST.Type, cases: List[List[AST.Pattern]], data: List[CaseData]): Int {
+    // A nullable scrutinee is never exhaustive: no pattern matches null itself.
+    if isNullable(conditionType) {
+      host.report(host.NULLABLE_MEMBER_ACCESS(), node.condition(),
+        items2((conditionType as Object as TypedAST.NullableType).displayName(), "select"))
+      return 2
+    }
+    val conditionClass = rawOf(conditionType)
+    if isClassDefinition(conditionClass) && definition(conditionClass).isSealed() {
+      val matched = unguardedMatched(data)
+      if matched.isEmpty() { return 0 }
+      val missing: List[TypedAST.Type] = new ArrayList[TypedAST.Type]()
+      foreach subtype in definition(conditionClass).sealedSubtypes() {
+        if !anyMatches(sel, matched, subtype) { missing.add(asType(subtype)) }
+      }
+      if !missing.isEmpty() {
+        host.report(sel.NON_EXHAUSTIVE_PATTERN_MATCH(), node, items2(conditionType, typeArray(missing)))
+        return 2
+      }
+      return 1
+    }
+    if isClassType(conditionClass) && !isClassDefinition(conditionClass) && !sel.permittedNames(classType(conditionClass)).isEmpty() {
+      // A Java `sealed ... permits` hierarchy, checked against the class file's PermittedSubclasses.
+      val matched = unguardedMatched(data)
+      if matched.isEmpty() { return 0 }
+      val missing = uncoveredJavaPermitted(classType(conditionClass), matched, new HashSet[String]())
+      // A permitted subclass off the classpath: coverage cannot be decided.
+      if missing == null { return 0 }
+      val m = missing as List[TypedAST.ClassType]
+      if m.isEmpty() { return 1 }
+      val types: List[TypedAST.Type] = new ArrayList[TypedAST.Type]()
+      foreach c in m { types.add(asType(c)) }
+      host.report(sel.NON_EXHAUSTIVE_PATTERN_MATCH(), node, items2(conditionType, typeArray(types)))
+      return 2
+    }
+    if isClassDefinition(conditionClass) && Modifier::isEnum(definition(conditionClass).modifier()) {
+      // Exhaustive when every constant appears in a constant-reference case.
+      val constantNames = enumConstants(definition(conditionClass))
+      val matchedNames: Set[String] = new HashSet[String]()
+      var allConstantRefs = true
+      foreach patterns in cases {
+        foreach p in patterns {
+          if isConstantRef(p) {
+            matchedNames.add(((p as AST.ExpressionPattern).expr() as AST.StaticMemberSelection).name())
+          } else {
+            allConstantRefs = false
+          }
+        }
+      }
+      if !allConstantRefs || matchedNames.isEmpty() { return 0 }
+      val missing: List[String] = new ArrayList[String]()
+      foreach n in constantNames {
+        if !matchedNames.contains(n) { missing.add(n) }
+      }
+      if missing.isEmpty() { return 1 }
+      val names = new String[missing.size()]
+      for var i: Int = 0; i < missing.size(); i++ { names[i] = missing[i] }
+      host.report(sel.NON_EXHAUSTIVE_PATTERN_MATCH(), node, items2(conditionType, names))
+      return 2
+    }
+    if sel.isBoolean(conditionClass) {
+      // Both `true` and `false` as unguarded labels cover every value.
+      var coversTrue = false
+      var coversFalse = false
+      for var i: Int = 0; i < cases.size(); i++ {
+        if data[i].guard() == null {
+          foreach p in cases[i] {
+            if isBooleanLabel(p, true) { coversTrue = true }
+            if isBooleanLabel(p, false) { coversFalse = true }
+          }
+        }
+      }
+      if coversTrue && coversFalse { return 1 }
+    }
+    return 0
+  }
+
+  // ---------------------------------------------------------------- branches
+
+  /**
+   * The cases from `caseIndex` on, as nested ifs. A guarded case records in `taken` that it
+   * ran, so the remaining cases are emitted once, after it: emitting them in both the
+   * guard-failed and the pattern-failed branch duplicated their bodies.
+   */
+  def caseBranches(b: Built, caseIndex: Int, fallback: TypedAST.ActionStatement?): TypedAST.ActionStatement? {
+    if caseIndex >= b.terms().size() { return fallback }
+    val node = b.node()
+    val context = b.context()
+    val loc = node.location()
+    val term = b.terms()[caseIndex]
+    val caseNode = b.nodes()[caseIndex]
+    val resultVar = b.resultVar()
+    val baseStatement: TypedAST.ActionStatement = if resultVar == null {
+      host.termToStatement(caseNode, term)
+    } else {
+      host.assignBranch(caseNode, term, resultVar as ClosureLocalBinding, b.resultType())
+    }
+    val data = b.data()[caseIndex]
+    val binding = data.binding()
+    val varBinds = data.varBinds()
+
+    var taken: ClosureLocalBinding? = null
+    if data.guard() != null && data.guardTerm() != null {
+      taken = newBinding(context, asType(sel.booleanType()), true)
+    }
+    var innerBody: TypedAST.ActionStatement = baseStatement
+    if taken != null {
+      val markTaken: TypedAST.ActionStatement =
+        new TypedAST.ExpressionActionStatement(new TypedAST.SetLocal(taken as ClosureLocalBinding, new TypedAST.BoolValue(loc, true)))
+      val guarded = new TypedAST.ActionStatement[2]
+      guarded[0] = markTaken
+      guarded[1] = baseStatement
+      innerBody = new TypedAST.IfStatement(data.guardTerm() as TypedAST.Term, sel.guardedBody(loc, guarded), new TypedAST.NOP(loc))
+    }
+
+    var body: TypedAST.ActionStatement = innerBody
+    if binding.kind() == SINGLE {
+      val cast: TypedAST.Term = new TypedAST.AsInstanceOf(ref(b.bind()), binding.bindingType() as TypedAST.Type)
+      val statements = new TypedAST.ActionStatement[2]
+      statements[0] = new TypedAST.ExpressionActionStatement(new TypedAST.SetLocal(varBinds[0], cast))
+      statements[1] = innerBody
+      body = sel.block(caseNode.location(), statements)
+    } else if binding.kind() == MULTI {
+      val recordType = binding.bindingType() as TypedAST.Type
+      val castValue: TypedAST.Term = new TypedAST.AsInstanceOf(ref(b.bind()), recordType)
+      val castVar = newBinding(context, recordType, false)
+      val statements: List[TypedAST.ActionStatement] = new ArrayList[TypedAST.ActionStatement]()
+      statements.add(new TypedAST.ExpressionActionStatement(new TypedAST.SetLocal(castVar, castValue)))
+      val entries = binding.entries()
+      for var i: Int = 0; i < varBinds.size(); i++ {
+        val varBind = varBinds[i]
+        val access = accessor(ref(b.bind()), entries[i].path())
+        // The getter may return an unsubstituted type variable: narrow or unbox to the binding's type.
+        statements.add(new TypedAST.ExpressionActionStatement(new TypedAST.SetLocal(varBind, sel.withCast(access, varBind.tp()))))
+      }
+      statements.add(innerBody)
+      body = sel.block(caseNode.location(), statementArray(statements))
+    } else if binding.kind() == REGEX {
+      // Each name reads its group out of the list the condition stored.
+      val stringType = asType(host.load("java.lang.String"))
+      val getMethod = sel.listGet()
+      val statements: List[TypedAST.ActionStatement] = new ArrayList[TypedAST.ActionStatement]()
+      for var i: Int = 0; i < varBinds.size(); i++ {
+        val index = new TypedAST.Term[1]
+        index[0] = new TypedAST.IntValue(i)
+        val element: TypedAST.Term = new TypedAST.Call(ref(binding.groupsVar() as ClosureLocalBinding), getMethod, index)
+        statements.add(new TypedAST.ExpressionActionStatement(new TypedAST.SetLocal(varBinds[i], new TypedAST.AsInstanceOf(element, stringType))))
+      }
+      statements.add(innerBody)
+      body = sel.block(caseNode.location(), statementArray(statements))
+    }
+
+    val rest = caseBranches(b, caseIndex + 1, fallback)
+    if taken != null {
+      // taken = false; if (pattern) { bindings; if (guard) { taken = true; body } }; if (!taken) { rest }
+      val t = taken as ClosureLocalBinding
+      val init: TypedAST.ActionStatement = new TypedAST.ExpressionActionStatement(new TypedAST.SetLocal(t, new TypedAST.BoolValue(loc, false)))
+      val matched: TypedAST.ActionStatement = new TypedAST.IfStatement(b.conditions()[caseIndex], body, new TypedAST.NOP(loc))
+      val notTaken = sel.negate(ref(t))
+      val statements = new TypedAST.ActionStatement[3]
+      statements[0] = init
+      statements[1] = matched
+      statements[2] = new TypedAST.IfStatement(notTaken, statementSlot(rest), new TypedAST.NOP(loc))
+      return sel.guardedCaseBlock(loc, statements)
+    }
+    return new TypedAST.IfStatement(b.conditions()[caseIndex], body, statementSlot(rest))
+  }
+
+public:
+  def this(host: BodyHost, sel: SelectHost) {
+    this.host = host
+    this.sel = sel
+    this.regexBinding = noBinding()
+  }
+
+  def typeSelect(node: AST.SelectExpression, context: LocalContext, asStatement: Boolean, expected: TypedAST.Type): TypedAST.Term {
+    // The expected type reaches each case and the else branch (#300).
+    var branchExpected: TypedAST.Type? = null
+    val expectedOrNull: TypedAST.Type? = expected
+    if expectedOrNull != null {
+      val e = expectedOrNull as TypedAST.Type
+      if !e.isBottomType() && !host.isVoid(e) { branchExpected = e }
+    }
+    val typedCondition = typed(node.condition(), context)
+    if typedCondition == null { return none() }
+    val condition = typedCondition as TypedAST.Term
+    val conditionType = condition.`type`()
+    if host.isVoid(conditionType) {
+      // A void call has no value to select on (#2891).
+      host.report(host.IS_NOT_BOXABLE_TYPE(), node.condition(), items1(conditionType))
+      return none()
+    }
+
+    val name = context.newName()
+    val index = context.add(name, conditionType, true)
+    val bind = context.lookup(name)
+
+    val cases: List[List[AST.Pattern]] = new ArrayList[List[AST.Pattern]]()
+    val caseNodes: List[AST.BlockExpression] = new ArrayList[AST.BlockExpression]()
+    for var i: Int = 0; i < sel.caseCount(node); i++ {
+      cases.add(rewriteBareEnumConstants(sel.casePatterns(node, i), conditionType, context))
+      caseNodes.add(sel.caseBody(node, i))
+    }
+
+    val caseConditions: List[TypedAST.Term] = new ArrayList[TypedAST.Term]()
+    val caseTerms: List[TypedAST.Term] = new ArrayList[TypedAST.Term]()
+    val data: List[CaseData] = new ArrayList[CaseData]()
+    val wildcard = new Boolean[1]
+    wildcard[0] = false
+
+    for var i: Int = 0; i < cases.size(); i++ {
+      val thenBlock = caseNodes[i]
+      val p = processPatterns(cases[i], conditionType, bind, context)
+      if p.hasWildcard() { wildcard[0] = true }
+      if p.cond() == null { return none() }
+      var combined = p.cond() as TypedAST.Term
+      val binding = p.binding()
+      if binding.kind() == MULTI {
+        foreach nested in binding.nested() { combined = sel.both(combined, nested) }
+      }
+      caseConditions.add(combined)
+      val guard = p.guard()
+      var term: TypedAST.Term? = null
+      if binding.kind() == NO_BINDINGS {
+        val guardTerm = typedGuard(guard, context)
+        data.add(new CaseData(binding, new ArrayList[ClosureLocalBinding](), guard, guardTerm))
+        term = caseBody(guard, thenBlock, context, branchExpected)
+      } else {
+        val expectedHere = branchExpected
+        term = host.inScope(context, () -> termSlot(bindingCase(binding, guard, thenBlock, conditionType, context, expectedHere, data, wildcard)))
+      }
+      if term == null { return none() }
+      caseTerms.add(term as TypedAST.Term)
+    }
+
+    var isExhaustive = wildcard[0]
+    var reportedNonExhaustive = false
+    if node.elseBlock() == null && !wildcard[0] {
+      val verdict = exhaustiveness(node, conditionType, cases, data)
+      if verdict == 1 { isExhaustive = true }
+      if verdict == 2 { reportedNonExhaustive = true }
+    }
+
+    var elseTerm: TypedAST.Term? = null
+    val elseBlock: AST.BlockExpression? = node.elseBlock()
+    if elseBlock != null {
+      elseTerm = typeBlock(elseBlock as AST.BlockExpression, context, branchExpected)
+    } else {
+      elseTerm = host.statementTerm(new TypedAST.NOP(node.location()), host.voidType(), node.location())
+    }
+    if elseTerm == null { return none() }
+
+    var resultType: TypedAST.Type? = null
+    if elseBlock == null && !isExhaustive {
+      // After E0042 an expression select takes the expected type, so no second E0020 follows.
+      resultType = if reportedNonExhaustive && !asStatement && branchExpected != null { branchExpected } else { host.voidType() }
+    } else {
+      val branchTypes: List[TypedAST.Type] = new ArrayList[TypedAST.Type]()
+      foreach t in caseTerms { branchTypes.add(t.`type`()) }
+      if elseBlock != null { branchTypes.add((elseTerm as TypedAST.Term).`type`()) }
+      val types = typeArray(branchTypes)
+      // Silent first, so an all-returning statement select still yields BOTTOM (E0067);
+      // in statement position the branches need not unify (#297).
+      val join: TypedAST.Type? = sel.foldLubSilent(types)
+      if join != null {
+        resultType = sel.checkErasedJoinAgainst(typeSlot(branchExpected), join as TypedAST.Type, types)
+      } else if asStatement {
+        resultType = host.voidType()
+      } else {
+        resultType = sel.foldLub(node, types)
+      }
+    }
+    if resultType == null { return none() }
+    val rt = resultType as TypedAST.Type
+
+    var resultVar: ClosureLocalBinding? = null
+    if !rt.isBottomType() && !host.isVoid(rt) { resultVar = newBinding(context, rt, true) }
+
+    var elseStatement: TypedAST.ActionStatement? = null
+    if elseBlock == null && isExhaustive && resultVar != null {
+      // An unreachable fallback, so the JVM verifier sees the result assigned.
+      elseStatement = new TypedAST.VerifierResultInit(new TypedAST.SetLocal(resultVar as ClosureLocalBinding, sel.defaultValue(rt)))
+    } else if elseBlock == null {
+      elseStatement = null
+    } else if resultVar == null {
+      elseStatement = host.termToStatement(elseBlock as AST.BlockExpression, elseTerm as TypedAST.Term)
+    } else {
+      elseStatement = host.assignBranch(elseBlock as AST.BlockExpression, elseTerm as TypedAST.Term, resultVar as ClosureLocalBinding, rt)
+    }
+
+    val built = new Built(node, context, bind, resultVar, rt, caseConditions, caseTerms, caseNodes, data)
+    var fallback: TypedAST.ActionStatement? = elseStatement
+    if elseStatement == null && caseTerms.isEmpty() { fallback = new TypedAST.NOP(node.location()) }
+    val branches = caseBranches(built, 0, fallback)
+
+    val statements: List[TypedAST.ActionStatement] = new ArrayList[TypedAST.ActionStatement]()
+    statements.add(new TypedAST.ExpressionActionStatement(new TypedAST.SetLocal(0, index, conditionType, condition)))
+    // The verifier cannot see that a guarded case's flag implies the result was assigned.
+    if resultVar != null {
+      var anyGuarded = false
+      foreach d in data {
+        if d.guardTerm() != null { anyGuarded = true }
+      }
+      if anyGuarded {
+        statements.add(new TypedAST.VerifierResultInit(new TypedAST.SetLocal(resultVar as ClosureLocalBinding, sel.defaultValue(rt))))
+      }
+    }
+    statements.add(statementSlot(branches))
+    val statement = sel.block(condition.location(), statementArray(statements))
+
+    if resultVar == null { return host.statementTerm(statement, rt, node.location()) }
+    val parts = new TypedAST.Term[2]
+    parts[0] = host.statementTerm(statement, host.voidType(), node.location())
+    parts[1] = new TypedAST.ResultRefLocal(resultVar as ClosureLocalBinding)
+    return new TypedAST.Begin(node.location(), parts)
+  }
+}

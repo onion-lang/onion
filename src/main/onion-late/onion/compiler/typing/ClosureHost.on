@@ -206,9 +206,9 @@ public:
   def containsReturn(node: AST.Node): Boolean =
     ReturnNodeDetector::containsReturn(node)
   def elements(node: AST.BlockExpression): AST.Node[] =
-    CollectionConverters::asJava(node.elements()).toArray(new AST.Node[0])
+    node.elementsList().toArray(new AST.Node[0])
   def arguments(node: AST.ClosureExpression): AST.Argument[] =
-    CollectionConverters::asJava(node.args()).toArray(new AST.Argument[0])
+    node.argsList().toArray(new AST.Argument[0])
   def INTERFACE_REQUIRED(): SemanticError =
     SemanticError::valueOf("INTERFACE_REQUIRED")
   def LAMBDA_ARITY_MISMATCH(): SemanticError =

@@ -14,6 +14,9 @@ import TypeNarrowingAnalysis.NarrowingInfo
  * Types control-flow expressions: blocks, if, loops and jump expressions.
  * `select` and `try`/`synchronized` are handled by [[SelectExpressionTyping]]
  * and [[TryExpressionTyping]]; shared branch-building helpers live here.
+ *
+ * Blocks, `if` and the branch helpers are typed by Onion code (`OnionControlExpressions.on`,
+ * see [[ControlExpressions]]); the bodies here are its stand-in, `-Donion.control=scala`.
  */
 final class ControlExpressionTyping(
   private val typing: Typing,
@@ -23,6 +26,9 @@ final class ControlExpressionTyping(
 
   private val selectTyping = new SelectExpressionTyping(typing, bodyContext, body, this)
   private val tryTyping = new TryExpressionTyping(typing, bodyContext, body, this)
+
+  private val inOnion: ControlExpressions = ControlExpressions.create(new ControlHost(typing, bodyContext, body))
+  private def onion: ControlExpressions = if (inOnion == null || StandIns.forced) null else inOnion
 
   /**
    * Extracts type narrowing information from a condition expression.
@@ -59,6 +65,9 @@ final class ControlExpressionTyping(
     }
 
   def typeBlockExpression(node: AST.BlockExpression, context: LocalContext, expected: Type = null): Option[Term] =
+    if (onion != null) Option(onion.typeBlockExpression(node, context, expected)) else standInTypeBlockExpression(node, context, expected)
+
+  private def standInTypeBlockExpression(node: AST.BlockExpression, context: LocalContext, expected: Type): Option[Term] =
     context.openScope {
       if (node.elements.isEmpty) {
         Some(statementTerm(new NOP(node.location), BasicType.VOID, node.location))
@@ -92,7 +101,10 @@ final class ControlExpressionTyping(
       }
     }
 
-  def typeIfExpression(node: AST.IfExpression, context: LocalContext, expected: Type = null): Option[Term] = boundary {
+  def typeIfExpression(node: AST.IfExpression, context: LocalContext, expected: Type = null): Option[Term] =
+    if (onion != null) Option(onion.typeIfExpression(node, context, expected)) else standInTypeIfExpression(node, context, expected)
+
+  private def standInTypeIfExpression(node: AST.IfExpression, context: LocalContext, expected: Type): Option[Term] = boundary {
     context.openScope {
       val conditionRaw = typed(node.condition, context).getOrElse(break(None))
       val condition = ensureBoolean(node.condition, conditionRaw)
@@ -220,6 +232,9 @@ final class ControlExpressionTyping(
 
   /** Ensures the term is boolean, unboxing if needed. Returns the term (possibly unboxed). */
   private[typing] def ensureBoolean(node: AST.Node, term: Term): Term =
+    if (onion != null) onion.ensureBoolean(node, term) else standInEnsureBoolean(node, term)
+
+  private def standInEnsureBoolean(node: AST.Node, term: Term): Term =
     TypeCheckingHelpers.ensureBoolean(bodyContext.table, node, term,
       (n, actual) => reportNonBooleanCondition(n, actual))
 
@@ -237,7 +252,10 @@ final class ControlExpressionTyping(
       bodyContext.report(INCOMPATIBLE_TYPE, node, BasicType.BOOLEAN, actual)
   }
 
-  private[typing] def termToStatement(node: AST.Node, term: Term): ActionStatement = term match {
+  private[typing] def termToStatement(node: AST.Node, term: Term): ActionStatement =
+    if (onion != null) onion.termToStatement(node, term) else standInTermToStatement(node, term)
+
+  private def standInTermToStatement(node: AST.Node, term: Term): ActionStatement = term match {
     case stmtTerm: StatementTerm => stmtTerm.statement
     case _ =>
       DiscardedBuilderResultCheck.check(typing, bodyContext, node, term)
@@ -251,7 +269,11 @@ final class ControlExpressionTyping(
    * returned as a `List[T]`, or an `Option[String]` branch assigned to an
    * `Option[Int]` (#3241), stays an error, at that branch.
    */
-  private[typing] def checkErasedJoinAgainst(expected: Type, join: Type, branchTypes: Seq[Type]): Type = {
+  private[typing] def checkErasedJoinAgainst(expected: Type, join: Type, branchTypes: Seq[Type]): Type =
+    if (onion != null) onion.checkErasedJoinAgainst(expected, join, branchTypes.toArray)
+    else standInCheckErasedJoinAgainst(expected, join, branchTypes)
+
+  private def standInCheckErasedJoinAgainst(expected: Type, join: Type, branchTypes: Seq[Type]): Type = {
     def strip(t: Type): Type = t match {
       case n: NullableType => n.innerType
       case other => other
@@ -304,6 +326,9 @@ final class ControlExpressionTyping(
   }
 
   private[typing] def assignBranch(node: AST.Node, term: Term, resultVar: ClosureLocalBinding, resultType: Type): ActionStatement =
+    if (onion != null) onion.assignBranch(node, term, resultVar, resultType) else standInAssignBranch(node, term, resultVar, resultType)
+
+  private def standInAssignBranch(node: AST.Node, term: Term, resultVar: ClosureLocalBinding, resultType: Type): ActionStatement =
     if (term.`type`.isBottomType) {
       termToStatement(node, term)
     } else {
@@ -326,7 +351,10 @@ final class ControlExpressionTyping(
     TypeCheckingHelpers.leastUpperBound(bodyContext.table, node, left, right, bodyContext.rootClass,
       (n, l, r) => bodyContext.report(INCOMPATIBLE_TYPE, n, l, r))
 
-  private[typing] def foldLub(node: AST.Node, types: Seq[Type]): Option[Type] = boundary {
+  private[typing] def foldLub(node: AST.Node, types: Seq[Type]): Option[Type] =
+    if (onion != null) Option(onion.foldLub(node, types.toArray)) else standInFoldLub(node, types)
+
+  private def standInFoldLub(node: AST.Node, types: Seq[Type]): Option[Type] = boundary {
     types.reduceOption { (acc, t) =>
       val result = leastUpperBound(node, acc, t)
       if (result == null) break(None)

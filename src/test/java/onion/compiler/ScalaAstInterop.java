@@ -1,5 +1,6 @@
 package onion.compiler;
 
+import onion.compiler.environment.ReflectionRefs;
 import onion.compiler.pipeline.DebugArtifacts;
 import onion.compiler.rewrite.RewritingPhase;
 import onion.compiler.rewrite.UnitRewriter;
@@ -13,6 +14,10 @@ import scala.collection.immutable.Seq;
  */
 public final class ScalaAstInterop {
     private ScalaAstInterop() {}
+
+    public static TypedAST.ClassType reflectedClass(Class<?> klass, ClassTable table) {
+        return new ReflectionRefs.ReflectClassType(klass, table);
+    }
 
     public static Seq<AST.CompilationUnit> rewrite(CompilerConfig config, Seq<AST.CompilationUnit> units) {
         return RewritingPhase.rewrite(config, units);

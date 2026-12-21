@@ -112,7 +112,7 @@ public:
 
   /** A class loader over the classpath and the classes just compiled. */
   static def loaderFor(config: CompilerConfig, classes: ScalaSeq[CompiledClass]): OnionClassLoader =
-    new OnionClassLoader(OnionClassLoader::class.getClassLoader(), config.classPath(), classes)
+    new OnionClassLoader(OnionClassLoader::class.getClassLoader(), CollectionConverters::asJava(config.classPath()), CollectionConverters::asJava(classes))
 
   /** Adds what `--warn off` and `--Wno` leave of `warnings`, then fails with `errors`, if any. */
   static def report(config: CompilerConfig, ctx: PhaseContext, warnings: List[CompileWarning], errors: List[CompileError]): void {

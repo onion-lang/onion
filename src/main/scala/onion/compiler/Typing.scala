@@ -246,7 +246,7 @@ class Typing(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Compi
   /** Under `--contracts runtime` a proved `ensures` needs no guard: take it out of the guarded method. */
   private def dropProvedEnsuresGuard(className: String, methodName: String, location: Location): Unit =
     if (config.contracts == ContractMode.Runtime)
-      table_.classes.get(className).foreach { definition =>
+      Option(table_.classes.getOrNull(className)).foreach { definition =>
         definition.ensuresGuards.remove((methodName, location)).foreach { guards =>
           definition.methods.collect { case m: MethodDefinition if m.name == methodName && m.location == location => m }.foreach { m =>
             val kept = m.block.statements.filterNot(st => guards.exists(_ eq st))
@@ -288,9 +288,9 @@ class Typing(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Compi
     // effect inference is cross-unit — and runs before finishOrThrow so violations
     // surface as ordinary semantic errors. Effects are erased at this line: nothing
     // downstream (optimizers, backend) sees them.
-    new onion.compiler.typing.CapabilityCheckPass(this).run(table_.classes.values.toSeq)
+    new onion.compiler.typing.CapabilityCheckPass(this).run(table_.classes.values.asScala.toSeq)
     // Pass 6 (RFC #2557): a contract expression must be pure. Same reason to run here.
-    new onion.compiler.typing.ContractPurityPass(this).run(table_.classes.values.toSeq)
+    new onion.compiler.typing.ContractPurityPass(this).run(table_.classes.values.asScala.toSeq)
     // RFC #2557: a write that breaks a `history`, decided from the syntax alone.
     new onion.compiler.typing.HistoryWritePass(this, typedOf = lookupKernelNode).run(source)
     // RFC #2557 design 4: an override's body against the effective contract.
@@ -309,11 +309,11 @@ class Typing(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Compi
       (className, methodName, location) => dropProvedEnsuresGuard(className, methodName, location)
     ).run(source)
     // RFC #2557 3.2: an invariant or history may name only value-typed fields.
-    new onion.compiler.typing.ContractFramingPass(this).run(table_.classes.values.toSeq)
+    new onion.compiler.typing.ContractFramingPass(this).run(table_.classes.values.asScala.toSeq)
     reportMutedRetiredSelf()
     reportMutedLoopJumps()
     diagnostics.finishOrThrow()
-    table_.classes.values.toSeq
+    table_.classes.values.asScala.toSeq
   }
 
   def processHeader(unit: AST.CompilationUnit): Unit = {
@@ -606,7 +606,7 @@ class Typing(config: CompilerConfig) extends AnyRef with Processor[Seq[AST.Compi
   private[compiler] def problemCount: Int = diagnostics.problemCount
   def warnings: Seq[CompileWarning] = diagnostics.warnings
   def typedBindings: scala.collection.immutable.Map[AST.Node, TypedAST.Node] = session.global.bindings.allTypedBindings
-  def sourceClasses: Array[ClassDefinition] = table_.classes.values.toArray
+  def sourceClasses: Array[ClassDefinition] = table_.classes.values.asScala.toArray
   def topClass: String = {
     val module = unit_.module
     val moduleName = if (module != null) module.name else null

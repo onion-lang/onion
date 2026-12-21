@@ -420,7 +420,7 @@ public:
   }
   /** Some class registered so far is declared in package `pkg`. */
   def declaresPackage(pkg: String): Boolean {
-    foreach c in scala.jdk.javaapi.CollectionConverters::asJava(typing.table_().classes().values()) {
+    foreach c in typing.table_().classes().values() {
       if (c as TypedAST.ClassDefinition).name().startsWith(pkg + ".") { return true }
     }
     return false

@@ -27,7 +27,7 @@ class ClasspathDefaultArgumentSpec extends AnyFunSpec {
     val out = Files.createTempDirectory("onion-cp-defaults")
     compile(Seq("."), "Par.on" -> par) match {
       case CompilationOutcome.Success(classes) =>
-        val written = CompiledClassWriter.writeAll(classes.map(c => c.copy(outputPath = out.toString)).asJava)
+        val written = CompiledClassWriter.writeAll(classes.map(c => c.copy(c.className, out.toString, c.content)).asJava)
         assert(written.error == null, String.valueOf(written.error))
       case other => fail(other.toString)
     }
@@ -58,7 +58,7 @@ class ClasspathDefaultArgumentSpec extends AnyFunSpec {
     val out = Files.createTempDirectory("onion-cp-named")
     compile(Seq("."), "Cx.on" -> cx) match {
       case CompilationOutcome.Success(classes) =>
-        val written = CompiledClassWriter.writeAll(classes.map(c => c.copy(outputPath = out.toString)).asJava)
+        val written = CompiledClassWriter.writeAll(classes.map(c => c.copy(c.className, out.toString, c.content)).asJava)
         assert(written.error == null, String.valueOf(written.error))
       case other => fail(other.toString)
     }

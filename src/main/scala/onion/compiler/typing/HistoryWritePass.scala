@@ -46,7 +46,7 @@ final class HistoryWritePass(typing: Typing, builtType: String => Option[onion.c
    * simple relation can be proved, and so only that kind is ever found in the table.
    */
   def dropGuard(className: String, methodName: String, clause: String): Unit =
-    typing.table_.classes.get(className).foreach { definition =>
+    Option(typing.table_.classes.getOrNull(className)).foreach { definition =>
       definition.historyGuards.remove((methodName, clause)).foreach { guard =>
         definition.methods.collect { case m: onion.compiler.TypedAST.MethodDefinition if m.name == methodName => m }
           .foreach { m =>

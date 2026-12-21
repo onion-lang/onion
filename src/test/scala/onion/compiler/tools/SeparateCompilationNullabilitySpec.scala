@@ -84,7 +84,7 @@ class SeparateCompilationNullabilitySpec extends AnyFunSpec with Matchers {
   private def libraryDir(rewrite: Array[Byte] => Array[Byte] = identity): File =
     val dir = newDir(Files.createTempDirectory("onion-sepnull").toFile, "lib")
     compile(library, "Lib.on", Seq.empty, dir) match
-      case Right(classes) => write(classes.map(c => c.copy(content = rewrite(c.content))), dir)
+      case Right(classes) => write(classes.map(c => c.copy(c.className, c.outputPath, rewrite(c.content))), dir)
       case Left(codes)    => fail(s"the library did not compile: $codes")
     dir
 

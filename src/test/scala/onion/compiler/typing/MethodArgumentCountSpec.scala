@@ -3,7 +3,6 @@ package onion.compiler.typing
 import onion.compiler.ClassTable
 import onion.compiler.TypedAST.*
 import onion.compiler.environment.AsmRefs.AsmMethodRef
-import onion.compiler.environment.ReflectionRefs.ReflectClassType
 import org.objectweb.asm.Opcodes
 import org.objectweb.asm.tree.MethodNode
 import org.scalatest.funsuite.AnyFunSuite
@@ -58,7 +57,7 @@ class MethodArgumentCountSpec extends AnyFunSuite:
 
   test("reflection argument count and defensive arrays agree"):
     val table = new ClassTable("")
-    val owner = new ReflectClassType(classOf[java.lang.String], table)
+    val owner = onion.compiler.ScalaAstInterop.reflectedClass(classOf[java.lang.String], table)
     val methods = owner.methods("substring")
     assert(methods.map(_.argumentCount).sorted.toSeq == Seq(1, 2))
     methods.foreach { method =>

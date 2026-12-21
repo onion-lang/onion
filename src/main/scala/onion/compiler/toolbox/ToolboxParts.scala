@@ -40,22 +40,6 @@ object BoxingRules {
   val inOnion: BoxingRules = ToolboxGlue.load("onion.compiler.toolbox.OnionBoxingRules")
 }
 
-/**
- * Reading a JVM class (by reflection or as an ASM descriptor) as an Onion type, as the
- * compiler calls the version written in Onion
- * (`src/main/onion-late/onion/compiler/toolbox/OnionTypeConversions.on`).
- * [[onion.compiler.OnionTypeConversion]] delegates here.
- */
-trait TypeConversions {
-  def fromClass(table: ClassTable, klass: Class[AnyRef]): TypedAST.Type
-  def fromAsm(table: ClassTable, asmType: org.objectweb.asm.Type): TypedAST.Type
-}
-
-object TypeConversions {
-  /** The version written in Onion. */
-  val inOnion: TypeConversions = ToolboxGlue.load("onion.compiler.toolbox.OnionTypeConversions")
-}
-
 /** What the toolbox parts written in Onion ask of Scala: nested objects, `Option`s and the loader. */
 object ToolboxGlue {
   private[toolbox] def load[A](className: String): A =

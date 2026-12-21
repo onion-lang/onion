@@ -1,0 +1,85 @@
+module onion.compiler
+
+import {
+  java.util.ArrayList
+  java.util.Collections
+  java.util.Comparator
+  java.util.LinkedHashMap
+  java.util.List
+}
+
+/** A declaration that can be looked up by name. */
+interface Named {
+  def name(): String
+}
+
+/** One declaration per name. Replacing a definition preserves its position. */
+final class OrderedTable[E extends Named] {
+  val mapping: LinkedHashMap[String, E] = new LinkedHashMap[String, E]()
+
+public:
+  def this {}
+  def add(entry: E): void { mapping.put(entry.name(), entry) }
+  def getOrNull(key: String): E? = mapping.get(key)
+  def values(): List[E] = List::copyOf(mapping.values())
+  def size(): Int = mapping.size()
+}
+
+/**
+ * An immutable overload list per name. Appending is rare. Repeated lookup and
+ * iteration over the full set should require no allocation or mutation.
+ */
+final class MultiTable[E extends Named] {
+  val mapping: LinkedHashMap[String, List[E]] = new LinkedHashMap[String, List[E]]()
+  var cached: List[E]? = null
+  var capacity: Int = 16
+
+public:
+  def this {}
+
+  /** True if the name already had at least one overload. */
+  def add(entry: E): Boolean {
+    if mapping.size() + 1 >= capacity * 3 / 4 { capacity *= 2 }
+    val before: List[E]? = mapping.get(entry.name())
+    val after = new ArrayList[E]()
+    if before != null { after.addAll(before) }
+    after.add(entry)
+    mapping.put(entry.name(), Collections::unmodifiableList(after))
+    cached = null
+    return before != null
+  }
+
+  def get(key: String): List[E] = mapping.getOrDefault(key, Collections::emptyList())
+
+  def values(): List[E] {
+    val previous: List[E]? = cached
+    if previous != null { return previous }
+    val all = new ArrayList[E]()
+    val names = new ArrayList[String](mapping.keySet())
+    names.sort(new MethodOrder(capacity - 1))
+    foreach name in names { all.addAll(mapping.get(name)) }
+    val entries = Collections::unmodifiableList(all)
+    cached = entries
+    return entries
+  }
+}
+
+/**
+ * The seed emits method groups in hash bucket order, sorting each bucket by
+ * signed hash. Keep that order and insertion order for equal hashes. Closure
+ * numbering follows method traversal, so changing the order changes class files.
+ */
+final class MethodOrder(val mask: Int) conforms Comparator[String] {
+  static def spread(name: String): Int {
+    val hash = name.hashCode()
+    return hash ^ (hash >>> 16)
+  }
+
+public:
+  def compare(left: String, right: String): Int {
+    val a = spread(left)
+    val b = spread(right)
+    val bucket = (a & mask) - (b & mask)
+    return if bucket == 0 { Integer::compare(a, b) } else { bucket }
+  }
+}

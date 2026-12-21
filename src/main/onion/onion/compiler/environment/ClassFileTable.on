@@ -1,0 +1,153 @@
+module onion.compiler.environment
+
+import {
+  java.io.File
+  java.io.IOException
+  java.net.URL
+  java.util.ArrayList
+  java.util.Collections
+  java.util.HashSet
+  java.util.concurrent.ConcurrentHashMap
+  java.util.zip.ZipFile
+  onion.compiler.ExplicitClasspathClassLoader
+}
+
+/** Class bytes and package discovery for a single classpath. */
+final class ClassFileTable {
+  static val jdkPackages: java.util.Set[String] = bootPackages()
+
+  static def bootPackages(): java.util.Set[String] {
+    val packages = new HashSet[String]()
+    foreach m in ModuleLayer::boot().modules() { packages.addAll(m.getPackages()) }
+    return Collections::unmodifiableSet(packages)
+  }
+
+  /** `File.toURI` stats the path to decide on a trailing slash, so the URL is kept by path and that bit. */
+  static val urls: ConcurrentHashMap[String, URL] = new ConcurrentHashMap[String, URL]()
+  static val jarPackageCache: ConcurrentHashMap[String, java.util.Set[String]] = new ConcurrentHashMap[String, java.util.Set[String]]()
+  /** What the cache holds for a class that is not there: no class file is empty. */
+  static val MISSING: Byte[] = new Byte[0]
+
+  val classPathString: String
+  val classLoader: ClassLoader
+  val bytesCache: ConcurrentHashMap[String, Byte[]] = new ConcurrentHashMap[String, Byte[]]()
+
+public:
+  def this(classPath: String) {
+    this.classPathString = classPath
+    this.classLoader = createClassLoader(classPath)
+  }
+
+  /**
+   * Whether `pkg` (`java.util`) holds at least one class somewhere a program can reach: the JDK,
+   * the classpath (directories and jars, whether or not a jar records directory entries), or the
+   * running compiler (`onion.*`). Used to warn on a wildcard import that names nothing (#2198).
+   */
+  def packageExists(pkg: String): Boolean {
+    val path = pkg.replace('.', '/')
+    if pkg == "onion" || pkg.startsWith("onion.") { return true }
+    if jdkPackages.contains(pkg) { return true }
+    if classLoader.getResource(path) != null { return true }
+    foreach entry in Strings::splitAll(classPathString, File::pathSeparator) {
+      if !entry.isEmpty() {
+        val file = new File(entry)
+        if file.isDirectory() {
+          if new File(file, path).isDirectory() { return true }
+        } else if file.isFile() {
+          if jarPackages(file).contains(pkg) { return true }
+        }
+      }
+    }
+    return false
+  }
+
+  /** The bytes of a class file, or null when the classpath has none. */
+  def loadBytes(className: String): Byte[] {
+    val cached = bytesCache.get(className)
+    if cached != null { return orNull(cached as Byte[]) }
+    val resourcePath = className.replace('.', '/') + ".class"
+    val input = classLoader.getResourceAsStream(resourcePath)
+    var loaded = MISSING
+    if input != null {
+      try {
+        loaded = input.readAllBytes()
+      } catch e: IOException {
+        loaded = MISSING
+      } finally {
+        input.close()
+      }
+    }
+    bytesCache.putIfAbsent(className, loaded)
+    return orNull(loaded)
+  }
+
+private:
+  static def orNull(bytes: Byte[]): Byte[] {
+    if bytes === MISSING {
+      val none: Byte[]? = null
+      return none as Byte[]
+    }
+    return bytes
+  }
+
+  static def createClassLoader(classPath: String): ClassLoader {
+    val found = new ArrayList[URL]()
+    foreach path in Strings::splitAll(classPath, File::pathSeparator) {
+      if !path.isEmpty() {
+        val file = new File(path)
+        val key = if file.isDirectory() { path + File::separator } else { path }
+        var url = urls.get(key)
+        if url == null {
+          urls.putIfAbsent(key, file.toURI().toURL())
+          url = urls.get(key)
+        }
+        found.add(url as URL)
+      }
+    }
+    return new ExplicitClasspathClassLoader(found.toArray(new URL[0]), Thread::currentThread().getContextClassLoader())
+  }
+
+  /** The packages that hold a `.class` entry in `jar`, found from the entry names. */
+  static def jarPackages(jar: File): java.util.Set[String] {
+    val key = jar.getPath() + "@" + jar.lastModified()
+    val known = jarPackageCache.get(key)
+    if known != null { return known as java.util.Set[String] }
+    val packages = new HashSet[String]()
+    try {
+      val zip = new ZipFile(jar)
+      try {
+        val entries = zip.entries()
+        while entries.hasMoreElements() {
+          val n = entries.nextElement().getName()
+          if n.endsWith(".class") && n.contains("/") { packages.add(n.substring(0, n.lastIndexOf('/')).replace('/', '.')) }
+        }
+      } finally {
+        zip.close()
+      }
+    } catch e: IOException {
+      packages.clear()
+    }
+    val fixed = Collections::unmodifiableSet(packages)
+    jarPackageCache.putIfAbsent(key, fixed)
+    return jarPackageCache.get(key) as java.util.Set[String]
+  }
+}
+
+/** `String.split(sep, -1)`, retaining empty entries for the caller to skip. */
+final class Strings {
+public:
+  static def splitAll(text: String, separator: String): java.util.List[String] {
+    val out = new ArrayList[String]()
+    var from = 0
+    while true {
+      val at = text.indexOf(separator, from)
+      if at < 0 {
+        out.add(text.substring(from))
+        return out
+      }
+      out.add(text.substring(from, at))
+      from = at + separator.length()
+    }
+    return out
+  }
+}

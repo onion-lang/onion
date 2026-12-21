@@ -12,6 +12,10 @@ trait TypingBody {
   def controlExpressionTyping: ControlExpressions
   def typeSelectStatement(node: AST.SelectExpression, context: LocalContext): Term
   def run(): Unit
+  def methodBodies: MethodBodies
+  def parameterDefaults: ParameterDefaults
+  def contractClauses: ContractClauseTyping
+  def predefineRecordDefaults(node: AST.RecordDeclaration): Unit
   def createEqualsForRef(lhs: Term, rhs: Term): Term
   def extractNarrowing(condition: AST.Expression, context: LocalContext): NarrowingInfo
   def processNodes(nodes: Array[AST.Expression], typeRef: Type, bind: ClosureLocalBinding, context: LocalContext): Term

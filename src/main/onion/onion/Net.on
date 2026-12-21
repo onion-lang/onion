@@ -301,6 +301,9 @@ public:
 
     def isClosed(): Boolean = socket.isClosed()
 
+    /** "Listener on port 8080". */
+    override def toString(): String = "Listener on port " + port()
+
     /** Idempotent. A blocked `accept` fails once this happens, which is how to stop one. */
     def close(): void {
       try {

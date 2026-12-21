@@ -243,6 +243,15 @@ public:
     /** The port actually bound, which is the one to use after starting on 0. */
     def port(): Int = server.getAddress().getPort()
 
+    /** "Server on 127.0.0.1:8080", or "Server on port 8080" when every address is bound. */
+    override def toString(): String {
+      val bound = server.getAddress().getAddress()
+      if bound.isAnyLocalAddress() { return "Server on port " + port() }
+      val host = bound.getHostAddress()
+      // An IPv6 address goes in brackets, as in a URL.
+      return "Server on " + (if host.contains(":") { "[" + host + "]" } else { host }) + ":" + port()
+    }
+
     /** Blocks until the process ends. What a `main` calls after wiring the routes. */
     def await(): void {
       try {

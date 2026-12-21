@@ -104,19 +104,6 @@ def build(libs, work):
     dist.rename(destination)
 
 
-def run_tests(root, work, classpath):
-    tests = root / "java"
-    suite = sources(tests, "java")
-    run("javac", "--release", 17, "-encoding", "UTF-8", "-proc:none",
-        "-cp", cp(classpath), "-d", work, *suite)
-    specs = [".".join(f.relative_to(tests).with_suffix("").parts)
-             for f in suite if f.name.endswith("Spec.java")]
-    if not specs:
-        raise SystemExit(f"No Java test suites found under {tests}")
-    run("java", "-Xss16m", "-cp", cp([work, root / "resources", *classpath]),
-        "org.junit.runner.JUnitCore", *specs)
-
-
 def test_llm(work, compiler, offline):
     root = Path("batteries/llm/src")
     classes = work / "llm"
@@ -127,7 +114,8 @@ def test_llm(work, compiler, offline):
     jar = work / "onion-llm.jar"
     run("java", "--limit-modules", "java.base", "-cp", compiler, "onion.tools.OnionJar",
         "cf", jar, "-C", classes, ".", "-C", root / "main/resources", ".")
-    run_tests(root / "test", work / "llm-tests", [jar, *deps, *dependencies("test", offline)])
+    run("java", "-Xss16m", "-cp", cp([jar, *deps]), "onion.tools.OnionCli",
+        "test", "--report-xml", OUT / "llm-tests.xml", cwd=root / "test/onion")
     jar.replace(OUT / jar.name)
 
 

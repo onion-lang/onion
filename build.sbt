@@ -211,8 +211,6 @@ lazy val onionSettings = Seq(
     // A pure-Java in-memory database, test scope only, so onion.Db can be tested against
     // a real JDBC driver without a server and without growing the shipped jar.
     "com.h2database" % "h2" % "2.3.232" % "test",
-    "junit" % "junit" % "4.13.2" % Test,
-    "com.github.sbt" % "junit-interface" % "0.13.3" % Test,
     "org.scala-lang" % "scala3-library_3" % scalaVersion.value % Test,
     "org.scalatest" %% "scalatest" % "3.2.19" % "test"
   ),
@@ -441,7 +439,7 @@ addCommandAlias("centralStage",
 // inside) onion.jar: a script pulls it in with `//> using dep`, a project with
 // `[dependencies]`. The root project neither aggregates nor depends on a battery, so
 // `sbt assembly`/`dist`/`test` and the size of onion.jar are exactly what they were;
-// build or test one by name (`sbt llm/test`, `sbt llm/publishM2`).
+// build or test one by name (`python build.py test-llm`, `sbt llm/publishM2`).
 //
 // The Onion runtime (onion.Result, onion.Shape, ...) is a *provided* dependency, and stays
 // one now that org.onion-lang:onion is on Maven Central: every Onion script already runs
@@ -462,12 +460,7 @@ lazy val llm = (project in file("batteries/llm"))
     compile / javacOptions ++= Seq("--release", "17", "-Xlint:unchecked", "-encoding", "UTF-8"),
     // Javadoc runs on the published -javadoc.jar; keep it from failing on doc lint.
     doc / javacOptions := Seq("-Xdoclint:none", "-quiet", "-encoding", "UTF-8"),
-    libraryDependencies ++= Seq(
-      "com.anthropic" % "anthropic-java" % "2.68.0",
-      "junit" % "junit" % "4.13.2" % Test,
-      "com.github.sbt" % "junit-interface" % "0.13.3" % Test
-    ),
-    Test / parallelExecution := false
+    libraryDependencies += "com.anthropic" % "anthropic-java" % "2.68.0"
   )
 
 run / fork := true

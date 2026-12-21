@@ -1,0 +1,119 @@
+module fixture
+
+import {
+  com.fasterxml.jackson.databind.JsonNode
+  com.fasterxml.jackson.databind.ObjectMapper
+  com.sun.net.httpserver.HttpExchange
+  com.sun.net.httpserver.HttpHandler
+  com.sun.net.httpserver.HttpServer
+  java.net.InetSocketAddress
+  java.net.ServerSocket
+  java.nio.charset.StandardCharsets
+  java.util.HashMap
+  java.util.Locale
+  java.util.concurrent.ConcurrentLinkedQueue
+  onion.llm.Claude
+  onion.llm.Llm
+  onion.test.FunSuite
+}
+
+record Request(method: String, uri: String, headers: Map[String, String], body: String) {
+public:
+  def json(): JsonNode = new ObjectMapper().readTree(body)
+
+  def prompt(): String {
+    val content = json().path("messages").path(0).path("content")
+    if content.isTextual() { return content.asText() }
+    return content.path(0).path("text").asText()
+  }
+}
+
+record Reply(status: Int, body: String, headers: Map[String, String])
+
+/** Loopback-only fixture. The client uses a dummy key and never calls a live model. */
+class FakeAnthropic conforms AutoCloseable, HttpHandler {
+  val server: HttpServer = HttpServer::create(new InetSocketAddress("127.0.0.1", 0), 0)
+  val captured: ConcurrentLinkedQueue[Request] = new ConcurrentLinkedQueue[Request]()
+  val respond: (Request) -> Reply
+
+public:
+  def this(handler: (Request) -> Reply) {
+    respond = handler
+    server.createContext("/", this)
+    server.start()
+  }
+
+  def handle(exchange: HttpExchange): void {
+    try {
+      val headers = new HashMap[String, String]()
+      val source = exchange.getRequestHeaders()
+      foreach key in source.keySet() {
+        headers.put(key.toLowerCase(Locale::ROOT), String::join(",", source.get(key)))
+      }
+      val request = new Request(exchange.getRequestMethod(), exchange.getRequestURI().toString(),
+        headers, new String(exchange.getRequestBody().readAllBytes(), StandardCharsets::UTF_8))
+      captured.add(request)
+      val reply = respond(request)
+      val bytes = reply.body().getBytes(StandardCharsets::UTF_8)
+      val dest = exchange.getResponseHeaders()
+      dest.add("content-type", "application/json")
+      dest.add("request-id", "req_fake")
+      foreach key in reply.headers().keySet() { dest.add(key, reply.headers().get(key)) }
+      exchange.sendResponseHeaders(reply.status(), bytes.length)
+      exchange.getResponseBody().write(bytes)
+    } finally { exchange.close() }
+  }
+
+  def url(): String = "http://127.0.0.1:" + server.getAddress().getPort()
+  def client(): Claude = Llm::claude().baseUrl(url()).apiKey("test-key")
+  def requests(): List[Request] = new java.util.ArrayList[Request](captured)
+  def last(): Request {
+    val all = requests()
+    return all.get(all.size() - 1)
+  }
+  def close(): void = server.stop(0)
+}
+
+class LlmSuite extends FunSuite {
+public:
+  def this {}
+
+  def json(): ObjectMapper = new ObjectMapper()
+
+  def message(text: String): Reply = message(text, "end_turn")
+
+  def message(text: String, stop: String): Reply {
+    val body = """{"id":"msg_fake","type":"message","role":"assistant","model":"claude-opus-5-5",
+ "content":[{"type":"thinking","thinking":"","signature":"sig_fake"},{"type":"text","text":%s}],
+ "stop_reason":%s,"stop_sequence":null,"usage":{"input_tokens":12,"output_tokens":34}}
+"""
+    return new Reply(200, String::format(body, json().writeValueAsString(text),
+      json().writeValueAsString(stop)), new HashMap[String, String]())
+  }
+
+  def refusal(category: String, explanation: String): Reply {
+    val body = """{"id":"msg_fake","type":"message","role":"assistant","model":"claude-opus-5-5",
+ "content":[],"stop_reason":"refusal","stop_sequence":null,
+ "stop_details":{"type":"refusal","category":%s,"explanation":%s},
+ "usage":{"input_tokens":12,"output_tokens":0}}
+"""
+    return new Reply(200, String::format(body, json().writeValueAsString(category),
+      json().writeValueAsString(explanation)), new HashMap[String, String]())
+  }
+
+  def error(status: Int, kind: String, detail: String, retry: Boolean): Reply {
+    val headers = new HashMap[String, String]()
+    if retry { headers.put("retry-after-ms", "1") }
+    else { headers.put("x-should-retry", "false") }
+    val body = """{"type":"error","error":{"type":%s,"message":%s},"request_id":"req_fake"}
+"""
+    return new Reply(status, String::format(body, json().writeValueAsString(kind),
+      json().writeValueAsString(detail)), headers)
+  }
+
+  def deadUrl(): String {
+    try (val socket = new ServerSocket(0)) {
+      return "http://127.0.0.1:" + socket.getLocalPort()
+    }
+  }
+}

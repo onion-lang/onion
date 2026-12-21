@@ -6,7 +6,7 @@
 - `src/main/java/onion/` provides runtime support (`IO`, `FunctionN`, collections helpers).
 - `grammar/JJOnionParser.jj` is the JavaCC grammar; generated sources land under `target/`.
 - `src/main/resources/` contains compiler resources (default static imports, messages).
-- `src/test/scala/` contains ScalaTest/JUnit suites; `src/test/run/` has sample programs used by tests.
+- `src/test/scala/` contains remaining ScalaTest suites; `src/test/run/` has sample programs used by tests.
 - `run/` hosts manual examples, `docs/` holds language/reference docs, `bin/` ships CLI scripts.
 
 ## Build, Test, and Development Commands
@@ -27,7 +27,7 @@
 - Test suites end with `Spec` (e.g., `HelloWorldSpec.scala`).
 
 ## Testing Guidelines
-- ScalaTest is the test framework.
+- Write new tests in Onion with `onion.test.FunSuite` under `src/test/onion/tests`. Run `python build.py test` for the core and LLM suites.
 - Add regression tests for compiler behavior and update `run/` samples when syntax changes.
 - Prefer targeted suites for quick checks, then run `sbt testFull` before submitting.
 

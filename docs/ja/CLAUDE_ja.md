@@ -23,7 +23,7 @@ Onionは、JVMバイトコードにコンパイルされる静的型付けのオ
 - **Onionスクリプトの実行**: `sbt 'runScript path/to/script.on [args]'`
 - **REPLの起動**: `sbt repl`
 - **クリーンビルド**: `sbt clean`
-- **battery のビルド/テスト**（`batteries/` 配下の任意ライブラリ。例: `onion-llm`）: `sbt llm/test`、`sbt llm/publishM2` - ルートプロジェクトは battery を集約も依存もしないため、`sbt assembly`/`dist`/`test` や `onion.jar` のサイズには影響しない
+- **battery のビルド/テスト**（`batteries/` 配下の任意ライブラリ。例: `onion-llm`）: `python build.py test-llm`、`sbt llm/publishM2` - ルートプロジェクトは battery を集約も依存もしないため、`sbt assembly`/`dist`/`test` や `onion.jar` のサイズには影響しない
 - **両方の Onion ソースをビルド**: `sbt package`
 - **再コンパイルの検証**: `python build.py test-bootstrap`
 
@@ -203,7 +203,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 **Batteries** (`batteries/<name>/`、例: `batteries/llm/`): `onion.jar` の中ではなく隣に、
 独立した Maven アーティファクトとして公開されるオプションライブラリ。スクリプトからは
 `//> using dep "org.onion-lang:onion-<name>:<version>"`、プロジェクトからは
-`[dependencies]` で取り込む。sbt のサブプロジェクト名でビルド/テストする (`sbt llm/test`)。
+`[dependencies]` で取り込む。単独ビルドでテストする (`python build.py test-llm`)。
 `docs/batteries/`（英語）・`docs/ja/batteries/`（日本語）に個別にドキュメントがある。
 最初の battery である `onion-llm`（`batteries/llm/src/main/java/onion/llm/Llm.java`）は、
 Anthropic Messages API 経由で Claude を呼び出し、応答を `Shape` 型付きのレコードとして返す。

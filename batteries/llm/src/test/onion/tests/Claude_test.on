@@ -1,0 +1,193 @@
+import {
+  fixture.FakeAnthropic
+  fixture.LlmSuite
+  fixture.Request
+  java.nio.charset.StandardCharsets
+  java.util.ArrayList
+  java.util.HashMap
+  onion.llm.Llm
+  onion.llm.LlmError
+}
+
+record Action(owner: String, task: String) { shape doc = json }
+record Summary(title: String, actions: List[Action], risk: Int?) { shape doc = json }
+
+class ClaudeSpec extends LlmSuite {
+  val answer: String = """{"title":"Weekly sync","actions":[{"owner":"Sato","task":"design review"},{"owner":"Suzuki","task":"re-estimate"}],"risk":2}"""
+
+  def err[T](result: Result[T, LlmError]): LlmError {
+    assert(result.isErr(), "expected an Err, got " + result)
+    return result.getError()
+  }
+
+public:
+  def this {
+    test("reads nested record through shape") {
+      try (val fake = new FakeAnthropic((r: Request) -> message(answer))) {
+        val result = fake.client().ask(Summary::doc(), "Summarize: notes")
+        assert(result.isOk(), result.toString())
+        val s = result.get()
+        assertEquals(s.title(), "Weekly sync")
+        assertEquals(s.actions().size(), 2)
+        assertEquals(s.actions().get(0).owner(), "Sato")
+        assertEquals(s.actions().get(1).owner(), "Suzuki")
+        assertEquals(s.risk(), 2)
+      }
+    }
+
+    test("sends model effort schema and default fallbacks") {
+      try (val fake = new FakeAnthropic((r: Request) -> message(answer))) {
+        fake.client().system("You summarize meetings.").ask(Summary::doc(), "Summarize: notes")
+        val req = fake.last()
+        assertEquals(req.method(), "POST")
+        assert(req.uri().startsWith("/v1/messages"))
+        assertEquals(req.headers().get("x-api-key"), "test-key")
+        var fallback = false
+        foreach part in req.headers().getOrDefault("anthropic-beta", "").split(",") {
+          if part.trim() == "server-side-fallback-2026-07-01" { fallback = true }
+        }
+        assert(fallback)
+        val json = req.json()
+        assertEquals(json.path("model").asText(), "claude-opus-5-5")
+        assertEquals(json.path("max_tokens").asLong(), 16000L)
+        val output = json.path("output_config")
+        assertEquals(output.path("effort").asText(), "medium")
+        assertEquals(output.path("format").path("type").asText(), "json_schema")
+        assertEquals(output.path("format").path("schema"), new com.fasterxml.jackson.databind.ObjectMapper().readTree(Summary::doc().jsonSchema()))
+        assert(json.path("fallbacks").isTextual())
+        assertEquals(json.path("fallbacks").asText(), "default")
+        assert(!json.has("thinking"))
+        assert(!json.has("temperature"))
+        assert(json.path("system").toString().contains("You summarize meetings."))
+        assertEquals(req.prompt(), "Summarize: notes")
+      }
+    }
+
+    test("invalid reports all paths and raw text") {
+      val bad = """{"title":"x","actions":[{"owner":"Sato","task":"a"},{"owner":7,"task":"b"}],"risk":"high"}"""
+      try (val fake = new FakeAnthropic((r: Request) -> message(bad))) {
+        val e = err(fake.client().ask(Summary::doc(), "p")) as LlmError.Invalid
+        val paths = new ArrayList[String]()
+        foreach defect in e.defects() { paths.add(defect.path()) }
+        assert(paths.contains("actions[1].owner"), paths.toString())
+        assert(paths.contains("risk"), paths.toString())
+        assertEquals(e.rawText(), bad)
+      }
+    }
+
+    test("rejects missing schema before sending") {
+      try (val fake = new FakeAnthropic((r: Request) -> message(answer))) {
+        val shape = Shapes::regex[String]("(.*)", ["s"], ["String"], (l: List[Object]) -> l.get(0) as String, null)
+        val e = intercept(IllegalArgumentException::class) { fake.client().ask(shape, "p") }
+        assert(e.getMessage().contains("JSON Schema"))
+        assert(fake.requests().isEmpty())
+      }
+    }
+
+    test("refusal precedes empty content") {
+      try (val fake = new FakeAnthropic((r: Request) -> refusal("cyber", "This request was declined."))) {
+        val client = fake.client()
+        val expected = new LlmError.Refusal("cyber", "This request was declined.")
+        assertEquals(err(client.ask(Summary::doc(), "p")), expected)
+        assertEquals(err(client.text("p")), expected)
+      }
+    }
+
+    test("truncated keeps partial text") {
+      val partial = "{\"title\":\"cut"
+      try (val fake = new FakeAnthropic((r: Request) -> message(partial, "max_tokens"))) {
+        assertEquals(err(fake.client().ask(Summary::doc(), "p")), new LlmError.Truncated("max_tokens", partial))
+      }
+    }
+
+    test("bad request is sent once") {
+      try (val fake = new FakeAnthropic((r: Request) -> error(400, "invalid_request_error", "max_tokens: too large", false))) {
+        assertEquals(err(fake.client().text("p")), new LlmError.Api(400, "invalid_request_error", "max_tokens: too large", false))
+        assertEquals(fake.requests().size(), 1)
+      }
+    }
+
+    test("rate limit is retryable") {
+      try (val fake = new FakeAnthropic((r: Request) -> error(429, "rate_limit_error", "slow down", false))) {
+        assertEquals(err(fake.client().text("p")), new LlmError.Api(429, "rate_limit_error", "slow down", true))
+      }
+    }
+
+    test("server error preserves two sdk retries") {
+      try (val fake = new FakeAnthropic((r: Request) -> error(500, "api_error", "internal", true))) {
+        assertEquals(err(fake.client().text("p")), new LlmError.Api(500, "api_error", "internal", true))
+        assertEquals(fake.requests().size(), 3)
+      }
+    }
+
+    test("refused connection is transport error") {
+      val e = err(Llm::claude().baseUrl(deadUrl()).apiKey("test-key").text("p")) as LlmError.Transport
+      assert(!e.message().isEmpty())
+      assert(e.cause() != null)
+    }
+
+    test("text skips thinking and omits format") {
+      try (val fake = new FakeAnthropic((r: Request) -> message("こんにちは"))) {
+        assertEquals(fake.client().effort("low").text("Say hi in Japanese").get(), "こんにちは")
+        val output = fake.last().json().path("output_config")
+        assertEquals(output.path("effort").asText(), "low")
+        assert(!output.has("format"))
+      }
+    }
+
+    test("builder is immutable and validates immediately") {
+      val base = Llm::claude()
+      val tuned = base.model("claude-sonnet-5-5").effort("HIGH").maxTokens(2000).fallbacks(false)
+      assertEquals(base.model(), "claude-opus-5-5")
+      assertEquals(base.effort(), "medium")
+      assertEquals(base.maxTokens(), 16000)
+      assert(base.fallbacksEnabled())
+      assertEquals(tuned.model(), "claude-sonnet-5-5")
+      assertEquals(tuned.effort(), "high")
+      assertEquals(tuned.maxTokens(), 2000)
+      assert(!tuned.fallbacksEnabled())
+      intercept(IllegalArgumentException::class) { base.effort("extreme") }
+      intercept(IllegalArgumentException::class) { base.maxTokens(0) }
+      intercept(IllegalArgumentException::class) { base.baseUrl("localhost:8080") }
+      intercept(IllegalArgumentException::class) { base.model(" ") }
+    }
+
+    test("disabling fallbacks removes field and header") {
+      try (val fake = new FakeAnthropic((r: Request) -> message("ok"))) {
+        fake.client().fallbacks(false).text("p")
+        val req = fake.last()
+        assert(!req.json().has("fallbacks"))
+        assert(!req.headers().getOrDefault("anthropic-beta", "").contains("server-side-fallback"))
+      }
+    }
+
+    test("effect table names only public methods") {
+      val effects = new HashMap[String, String]()
+      try (val input = Llm::class.getClassLoader().getResourceAsStream("META-INF/onion/effect-table.txt")) {
+        assert(input != null)
+        foreach raw in new String(input.readAllBytes(), StandardCharsets::UTF_8).split("\\R") {
+          val line = raw.trim()
+          if line.isEmpty() || line.startsWith("#") { continue }
+          val entry = line.split("=", 2)
+          val target = entry[0].split("#", 2)
+          val cls = Class::forName(target[0])
+          if target[1] != "*" {
+            var found = false
+            foreach method in cls.getMethods() {
+              if method.getName() == target[1] { found = true }
+            }
+            assert(found, entry[0])
+          }
+          effects.put(entry[0], entry[1])
+        }
+      }
+      foreach method in ["ask", "text"] {
+        assertEquals(effects.get("onion.llm.Claude#" + method), "net:api.anthropic.com,env:ANTHROPIC_API_KEY")
+      }
+      assertEquals(effects.get("onion.llm.Claude#*"), "pure")
+      assertEquals(effects.get("onion.llm.LlmError#*"), "pure")
+    }
+  }
+}
+
+new ClaudeSpec().run()

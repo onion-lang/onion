@@ -260,7 +260,7 @@ def summarizeAgainst(fixture: String): Result[Summary, LlmError] {
 変わりません。名前を指定して扱います:
 
 ```bash
-sbt llm/test          # Java API と Onion スクリプトのテスト（ローカルのフェイク API 相手）
+python build.py test-llm          # Java API と Onion スクリプトのテスト（ローカルのフェイク API 相手）
 sbt llm/package       # target/out/jvm/u/onion-llm/onion-llm-<version>.jar
 sbt llm/publishM2     # ~/.m2/repository にインストール
 ```
